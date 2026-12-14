@@ -3,37 +3,21 @@ import { POPULAR_RVG_SENSORS } from "../../radiology/directRvgFileValidation";
 
 export const DiagnosticImagingSensorsList: React.FC = () => {
 	return (
-		<div
-			style={{
-				padding: 16,
-				borderRadius: 8,
-				background: "var(--paper-strong, #ffffff)",
-				border: "1px solid var(--glass-border, rgba(0,0,0,0.08))",
-				display: "flex",
-				flexDirection: "column",
-				gap: 10,
-			}}
-		>
-			<h4 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>
-				Поддерживаемые датчики визиографов (Zero-Configuration):
-			</h4>
-			<div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+		<details className="rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] p-3 text-xs text-[var(--ink)]">
+			<summary className="cursor-pointer font-semibold select-none list-none flex items-center justify-between gap-2">
+				<span className="min-w-0">Поддерживаемые датчики визиографов ({POPULAR_RVG_SENSORS.length})</span>
+				<span className="text-[var(--ink-muted)] font-normal whitespace-nowrap shrink-0">Показать список</span>
+			</summary>
+			<div className="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-[var(--line)]">
 				{POPULAR_RVG_SENSORS.map((s) => (
 					<span
 						key={s.id}
-						style={{
-							padding: "4px 8px",
-							borderRadius: 6,
-							background: "var(--surface, #f1f5f9)",
-							border: "1px solid var(--line, #e2e8f0)",
-							fontSize: 12,
-							fontWeight: 600,
-						}}
+						className="px-2 py-1 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-medium"
 					>
-						✓ {s.name} ({s.resolution})
+						{s.name}
 					</span>
 				))}
 			</div>
-		</div>
+		</details>
 	);
 };

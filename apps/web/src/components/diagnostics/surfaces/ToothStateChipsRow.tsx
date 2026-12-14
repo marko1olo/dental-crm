@@ -2,6 +2,7 @@ import React from "react";
 import { Check } from "lucide-react";
 import type { ToothData, ToothState } from "../../odontogram/ToothChart";
 import { TOOTH_STATES } from "../toothSurfacesConstants";
+import { DenteButton } from "../../ui";
 
 interface ToothStateChipsRowProps {
 	toothData?: ToothData | undefined;
@@ -17,9 +18,10 @@ export const ToothStateChipsRow: React.FC<ToothStateChipsRowProps> = ({
 			{TOOTH_STATES.map((st) => {
 				const isSelected = (toothData?.state ?? "Healthy") === st.id;
 				return (
-					<button
+					<DenteButton
 						key={st.id}
-						type="button"
+						variant={isSelected ? "primary" : "secondary"}
+						size="sm"
 						onClick={() => onStateChange(st.id)}
 						className={`dente-touch-chip ${isSelected ? "active" : ""}`}
 						style={{
@@ -28,10 +30,10 @@ export const ToothStateChipsRow: React.FC<ToothStateChipsRowProps> = ({
 							backgroundColor: isSelected ? st.color : undefined,
 						}}
 						data-testid={`state-chip-${st.id}`}
+						rightIcon={isSelected ? <Check size={13} /> : undefined}
 					>
-						<span>{st.label}</span>
-						{isSelected && <Check size={13} />}
-					</button>
+						{st.label}
+					</DenteButton>
 				);
 			})}
 		</div>

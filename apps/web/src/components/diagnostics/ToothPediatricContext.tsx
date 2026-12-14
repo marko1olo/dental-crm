@@ -15,6 +15,7 @@ import { PediatricParentMemoModal } from "../pediatric/PediatricParentMemoModal"
 import type { ToothData } from "../odontogram/ToothChart";
 import type { RootResorptionStage } from "../odontogram/anatomicalGeometriesTypes";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 
 export interface ToothPediatricContextProps {
 	toothNumber: number;
@@ -181,59 +182,63 @@ export const ToothPediatricContext: React.FC<ToothPediatricContextProps> = ({
 					<label className="dente-field-label mb-0">
 						Физиологическая резорбция корней молочного зуба:
 					</label>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleInsertResorptionProtocol}
-						className="dente-secondary-btn h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center cursor-pointer"
 						title={`Внести запись о резорбции корней зуба #${toothNumber} в карту`}
+						leftIcon={<FileText size={14} />}
 					>
-						<FileText size={14} />
-						<span>Внести в карту</span>
-					</button>
+						Внести в карту
+					</DenteButton>
 				</div>
 				<div className="dente-resorption-grid">
 					{RESORPTION_STAGES.map((st) => {
 						const isSelected = selectedResorption === st.stage;
 						return (
-							<button
+							<DenteButton
 								key={st.id}
-								type="button"
+								variant={isSelected ? "primary" : "secondary"}
+								size="md"
+								multiline
 								onClick={() => handleResorptionChange(st.stage)}
 								className={`dente-resorption-btn ${isSelected ? "selected" : ""}`}
 							>
-								<span className="resorption-title">{st.label}</span>
-								<span className="resorption-sub">{st.sub}</span>
+								<span className="resorption-title block">{st.label}</span>
+								<span className="resorption-sub block">{st.sub}</span>
 								{isSelected && <Check size={13} className="resorption-check" />}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 			</div>
 
 			<div className="dente-pediatric-footer flex flex-wrap items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={handleInsertPsychologicalProtocol}
-					className="dente-secondary-btn min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg text-xs font-medium transition flex items-center gap-2 cursor-pointer"
+					leftIcon={<FileText className="w-4 h-4 shrink-0" />}
 				>
-					<FileText className="w-4 h-4 shrink-0" />
-					<span>Вставить статус Франкла в карту</span>
-				</button>
+					Вставить статус Франкла в карту
+				</DenteButton>
 
 				{onOpenEndo && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => onOpenEndo(toothNumber)}
-						className="dente-secondary-btn min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg text-xs font-medium transition flex items-center gap-2 cursor-pointer text-[var(--primary)] border-[var(--primary)]/30 hover:bg-[var(--primary-soft)]"
+						className="text-[var(--primary)] border-[var(--primary)]/30 hover:bg-[var(--primary-soft)]"
 						title="Открыть эндодонтический журнал каналов для молочного зуба"
+						leftIcon={<Activity className="w-4 h-4 shrink-0" />}
 					>
-						<Activity className="w-4 h-4 shrink-0" />
-						<span>Каналы (Metapex/ZOE)</span>
-					</button>
+						Каналы (Metapex/ZOE)
+					</DenteButton>
 				)}
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={() => {
 						if (onOpenParentMemo) {
 							onOpenParentMemo();
@@ -241,11 +246,10 @@ export const ToothPediatricContext: React.FC<ToothPediatricContextProps> = ({
 							setIsLocalMemoOpen(true);
 						}
 					}}
-					className="dente-primary-action-btn min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-medium transition flex items-center gap-2 cursor-pointer shadow-xs active:scale-95"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 				>
-					<Printer className="w-4 h-4 shrink-0" />
-					<span>Печать памятки для родителей</span>
-				</button>
+					Печать памятки для родителей
+				</DenteButton>
 			</div>
 
 			{isLocalMemoOpen && (

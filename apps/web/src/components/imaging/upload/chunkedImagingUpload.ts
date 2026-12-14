@@ -3,21 +3,12 @@
  * Mandate 8b/8c: <= 250 строк, 4 MB чанки, concurrency = 1 для HDD, нулевое чтение всего файла в RAM (только file.slice).
  */
 
-import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
-import { clientLogger } from "../../../services/logging/clientLogger.js";
-import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards.js";
+import {
+	completeImagingChunkUploadApi,
+	initImagingChunkUploadApi,
+	uploadImagingChunkPartApi,
+} from "../../../services/imagingApi.js";
 import type { ImagingStudy } from "../types.js";
-
-function toImagingStudy(value: unknown): ImagingStudy | undefined {
-	if (!isPlainRecord(value)) return undefined;
-	const id = readOptionalStringProp(value, "id");
-	const kind = readOptionalStringProp(value, "kind");
-	const title = readOptionalStringProp(value, "title");
-	const capturedAt = readOptionalStringProp(value, "capturedAt");
-	if (!id || !kind || !title || !capturedAt) return undefined;
-	return { ...value, id, kind, title, capturedAt };
-}
 
 export const DEFAULT_CHUNK_SIZE_BYTES = 4 * 1024 * 1024;
 const HDD_YIELD_THROTTLE_MS = 25;
@@ -196,20 +187,6 @@ async function sleepMs(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function readChunkedImagingError(res: Response, fallback: string, stage: string): Promise<string> {
-	let rawErr: unknown = null;
-	try {
-		rawErr = await res.json();
-	} catch (parseErr) {
-		clientLogger.warn(`[chunkedImagingUpload] ${stage} error JSON parse failed`, {
-			status: res.status,
-			error: String(parseErr),
-		});
-	}
-	const unwrapped = unwrapApiEnvelope(rawErr);
-	return readOptionalStringProp(unwrapped, "message") ?? readOptionalStringProp(rawErr, "message") ?? fallback;
-}
-
 export async function uploadImagingScanChunked(params: ChunkedUploadParams): Promise<ChunkedUploadResult> {
 	const chunkSizeBytes = params.chunkSizeBytes || DEFAULT_CHUNK_SIZE_BYTES;
 	const totalChunks = Math.max(1, Math.ceil(params.file.size / chunkSizeBytes));
@@ -218,50 +195,33 @@ export async function uploadImagingScanChunked(params: ChunkedUploadParams): Pro
 	const fileSha256 = await computeFileSha256Streaming(params.file, chunkSizeBytes);
 	params.onProgress?.(8);
 
-	const initRes = await fetch("/api/imaging/chunks/init", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": makeUuid(),
-		}),
-		body: JSON.stringify({
-			patientId: params.patientId,
-			visitId: params.visitId ?? null,
-			kind: params.kind,
-			title: params.title,
-			toothCode: params.toothCode ?? null,
-			region: params.region ?? null,
-			fileName: params.file.name,
-			fileSizeBytes: params.file.size,
-			totalChunks,
-			chunkSizeBytes,
-			fileSha256,
-		}),
-	});
-
-	if (!initRes.ok) {
-		const error = await readChunkedImagingError(
-			initRes,
-			`Ошибка инициализации загрузки (${initRes.status})`,
-			"init",
+	let uploadId: string;
+	let uploadedChunks: number[];
+	try {
+		const initResult = await initImagingChunkUploadApi(
+			{
+				patientId: params.patientId,
+				visitId: params.visitId ?? null,
+				kind: params.kind,
+				title: params.title,
+				toothCode: params.toothCode ?? null,
+				region: params.region ?? null,
+				fileName: params.file.name,
+				fileSizeBytes: params.file.size,
+				totalChunks,
+				chunkSizeBytes,
+				fileSha256,
+			},
+			{ idempotencyKey: makeUuid() },
 		);
-		return { success: false, error };
+		uploadId = initResult.uploadId;
+		uploadedChunks = initResult.uploadedChunks;
+	} catch (initErr: unknown) {
+		return {
+			success: false,
+			error: initErr instanceof Error ? initErr.message : "Ошибка инициализации загрузки",
+		};
 	}
-
-	const rawInit: unknown = await initRes.json();
-	const initUnwrapped = unwrapApiEnvelope(rawInit);
-	const initData = isPlainRecord(initUnwrapped)
-		? initUnwrapped
-		: isPlainRecord(rawInit)
-			? rawInit
-			: null;
-	const uploadId = initData ? readOptionalStringProp(initData, "uploadId") : undefined;
-	if (!uploadId) {
-		return { success: false, error: "Сервер не вернул идентификатор чанковой загрузки" };
-	}
-	const uploadedChunks = Array.isArray(initData?.uploadedChunks)
-		? initData.uploadedChunks.filter((idx): idx is number => typeof idx === "number")
-		: [];
 	const completedSet = new Set<number>(uploadedChunks);
 	const pendingIndices: number[] = [];
 	for (let i = 0; i < totalChunks; i++) {
@@ -278,26 +238,11 @@ export async function uploadImagingScanChunked(params: ChunkedUploadParams): Pro
 		let lastError = "Сбой передачи фрагмента";
 		for (let attempt = 1; attempt <= MAX_CHUNK_RETRIES; attempt++) {
 			try {
-				const res = await fetch(
-					`/api/imaging/chunks/${encodeURIComponent(uploadId)}/part?index=${chunkIndex}&sha256=${chunkSha}`,
-					{
-						method: "PUT",
-						headers: denteClinicalMutationHeaders({
-							"Content-Type": "application/octet-stream",
-							"x-chunk-index": String(chunkIndex),
-							"x-chunk-sha256": chunkSha,
-						}),
-						body: sliceBuf,
-					},
-				);
-				if (res.ok) {
-					completedSet.add(chunkIndex);
-					const pct = Math.min(92, 10 + Math.round((completedSet.size / totalChunks) * 80));
-					params.onProgress?.(pct);
-					return;
-				}
-				const lastErrMsg = await readChunkedImagingError(res, `HTTP ${res.status}`, `part:${chunkIndex}`);
-				lastError = lastErrMsg;
+				await uploadImagingChunkPartApi(uploadId, chunkIndex, chunkSha, sliceBuf);
+				completedSet.add(chunkIndex);
+				const pct = Math.min(92, 10 + Math.round((completedSet.size / totalChunks) * 80));
+				params.onProgress?.(pct);
+				return;
 			} catch (err) {
 				lastError = err instanceof Error ? err.message : String(err);
 			}
@@ -321,31 +266,16 @@ export async function uploadImagingScanChunked(params: ChunkedUploadParams): Pro
 		return { success: false, error: err instanceof Error ? err.message : String(err) };
 	}
 
-	const completeRes = await fetch(`/api/imaging/chunks/${encodeURIComponent(uploadId)}/complete`, {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": makeUuid(),
-		}),
-		body: JSON.stringify({}),
-	});
-
-	if (!completeRes.ok) {
-		const error = await readChunkedImagingError(
-			completeRes,
-			`Ошибка финализации снимка (${completeRes.status})`,
-			"complete",
-		);
-		return { success: false, error };
+	try {
+		const study = await completeImagingChunkUploadApi(uploadId, {
+			idempotencyKey: makeUuid(),
+		});
+		params.onProgress?.(100);
+		return { success: true, study };
+	} catch (completeErr: unknown) {
+		return {
+			success: false,
+			error: completeErr instanceof Error ? completeErr.message : "Ошибка финализации снимка",
+		};
 	}
-
-	const rawComplete: unknown = await completeRes.json();
-	const completeUnwrapped = unwrapApiEnvelope(rawComplete);
-	const completeObj = isPlainRecord(completeUnwrapped)
-		? completeUnwrapped
-		: isPlainRecord(rawComplete)
-			? rawComplete
-			: null;
-	params.onProgress?.(100);
-	return { success: true, study: toImagingStudy(completeObj?.study) };
 }

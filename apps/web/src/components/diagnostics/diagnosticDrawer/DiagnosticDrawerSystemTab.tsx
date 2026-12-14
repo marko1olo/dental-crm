@@ -1,5 +1,6 @@
 import React from "react";
 import { Download } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface DiagnosticDrawerSystemTabProps {
 	userRole?: string | null | undefined;
@@ -47,35 +48,24 @@ export const DiagnosticDrawerSystemTab: React.FC<DiagnosticDrawerSystemTabProps>
 				</div>
 			</div>
 
-			<div
-				style={{
-					padding: 16,
-					borderRadius: 8,
-					background: "var(--paper-strong, #ffffff)",
-					border: "1px solid var(--glass-border, rgba(0,0,0,0.08))",
-					display: "flex",
-					flexDirection: "column",
-					gap: 12,
-				}}
-			>
-				<h4 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+			<div className="p-4 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-3">
+				<h4 className="m-0 text-[15px] font-bold text-[var(--ink)]">
 					Экспорт диагностического пакета
 				</h4>
-				<p style={{ margin: 0, fontSize: 13, color: "var(--muted, #64748b)", lineHeight: 1.5 }}>
+				<p className="m-0 text-[13px] text-[var(--ink-muted)] leading-relaxed">
 					Диагностический отчет содержит полную техническую информацию о состоянии системы,
 					параметрах браузера, последних 500 событиях консоли и 200 сетевых запросах.
 					Все пароли, токены и номера банковских карт автоматически маскируются (152-ФЗ).
 				</p>
 				<div>
-					<button
-						type="button"
-						className="dente-diagnostic-action-btn dente-diagnostic-primary-btn"
-						style={{ minHeight: 36, height: 36, padding: "0 16px", fontSize: 13, fontWeight: 600 }}
+					<DenteButton
+						variant="primary"
+						size="md"
 						onClick={onExportReport}
+						leftIcon={<Download size={16} />}
 					>
-						<Download size={16} />
-						<span>Выгрузить диагностический отчет (.json)</span>
-					</button>
+						Выгрузить диагностический отчет (.json)
+					</DenteButton>
 				</div>
 			</div>
 		</div>

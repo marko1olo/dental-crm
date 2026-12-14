@@ -2,6 +2,7 @@ import React from "react";
 import { Contrast, Paperclip, RefreshCw, ZoomIn } from "lucide-react";
 import { DentalPanoramicArch, DentalForm043 } from "../../icons/DentalIcons";
 import { ToothRvgSliders } from "./ToothRvgSliders";
+import { DenteButton } from "../../ui";
 
 interface ToothRvgControlsProps {
 	toothNumber: number;
@@ -37,35 +38,38 @@ export const ToothRvgControls: React.FC<ToothRvgControlsProps> = ({
 	return (
 		<div className="dente-rvg-controls-col">
 			<div className="dente-rvg-btn-group">
-				<button
-					type="button"
+				<DenteButton
+					variant={isInverted ? "primary" : "secondary"}
+					size="sm"
 					onClick={onToggleInverted}
 					className={`dente-rvg-ctrl-btn ${isInverted ? "active" : ""}`}
 					title="Инвертировать цвета (негатив для костных балок)"
+					leftIcon={<Contrast size={14} />}
 				>
-					<Contrast size={14} />
-					<span>Негатив</span>
-				</button>
+					Негатив
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant={isZoomedApex ? "primary" : "secondary"}
+					size="sm"
 					onClick={onToggleZoomApex}
 					className={`dente-rvg-ctrl-btn ${isZoomedApex ? "active" : ""}`}
 					title="Увеличение апекса (лупа корня)"
+					leftIcon={<ZoomIn size={14} />}
 				>
-					<ZoomIn size={14} />
-					<span>Зум апекса</span>
-				</button>
+					Зум апекса
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onResetFilters}
 					className="dente-rvg-ctrl-btn"
 					title="Сбросить фильтры"
+					leftIcon={<RefreshCw size={14} />}
 				>
-					<RefreshCw size={14} />
-					<span>Сброс</span>
-				</button>
+					Сброс
+				</DenteButton>
 			</div>
 
 			<ToothRvgSliders
@@ -76,37 +80,34 @@ export const ToothRvgControls: React.FC<ToothRvgControlsProps> = ({
 			/>
 
 			<div className="dente-rvg-actions-row">
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="sm"
 					onClick={onOpenFilePicker}
-					className="dente-primary-action-btn"
 					data-testid="attach-rvg-scan-btn"
-					style={{ fontSize: 11, minHeight: 36, gap: 4 }}
 					title="Прикрепить прицельный снимок к зубу"
+					leftIcon={<Paperclip size={13} />}
 				>
-					<Paperclip size={13} />
-					<span>Прикрепить снимок</span>
-				</button>
+					Прикрепить снимок
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onCopyXrayReport}
-					className="dente-secondary-btn"
-					style={{ fontSize: 11, minHeight: 36, gap: 4 }}
+					leftIcon={<DentalForm043 size={13} />}
 				>
-					<DentalForm043 size={13} />
-					<span>Вставить в карту</span>
-				</button>
+					Вставить в карту
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onOpenFullRadiology?.(toothNumber)}
-					className="dente-secondary-btn"
-					style={{ fontSize: 11, minHeight: 36, gap: 4 }}
+					leftIcon={<DentalPanoramicArch size={13} />}
 				>
-					<DentalPanoramicArch size={13} />
-					<span>Студия снимков...</span>
-				</button>
+					Студия снимков...
+				</DenteButton>
 			</div>
 		</div>
 	);

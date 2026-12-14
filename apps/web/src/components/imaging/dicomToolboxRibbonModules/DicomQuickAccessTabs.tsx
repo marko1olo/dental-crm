@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { DenteSegmented } from "../../ui/DenteSegmented.js";
 import { DICOM_TAB_LABELS } from "./dicomRibbonConstants.js";
 import type { DicomTabType } from "./types.js";
 
@@ -20,31 +21,24 @@ export const DicomQuickAccessTabs: React.FC<DicomQuickAccessTabsProps> = ({
 }) => {
 	return (
 		<div className="flex items-center gap-1.5 shrink-0">
-			<span className="bg-[var(--teal)] text-[var(--on-teal,white)] font-extrabold text-xs px-2.5 py-1 rounded-md tracking-wider shrink-0">
+			<span className="bg-[var(--primary)] text-white font-bold text-xs px-2.5 py-1 rounded-md tracking-wider shrink-0">
 				DENTE КТ
 			</span>
-			<div className="dente-segmented-bar shrink-0">
-				{TABS.map((tab) => {
-					const isActive = activeTab === tab;
-					const testId =
-						tab === "MPR"
-							? "btn-dicom-switch-mpr"
-							: tab === "SECTION"
-								? "btn-dicom-switch-sectioning"
-								: undefined;
-					return (
-						<button
-							key={tab}
-							type="button"
-							data-testid={testId}
-							onClick={() => onTabChange(tab)}
-							className={`dente-segmented-item ${isActive ? "active" : ""}`}
-						>
-							{DICOM_TAB_LABELS[tab]}
-						</button>
-					);
-				})}
-			</div>
+			<DenteSegmented
+				size="sm"
+				ariaLabel="Режимы КТ"
+				value={activeTab}
+				onChange={onTabChange}
+				options={TABS.map((tab) => ({
+					value: tab,
+					label: DICOM_TAB_LABELS[tab],
+					...(tab === "MPR"
+						? { testId: "btn-dicom-switch-mpr" }
+						: tab === "SECTION"
+							? { testId: "btn-dicom-switch-sectioning" }
+							: {}),
+				}))}
+			/>
 		</div>
 	);
 };

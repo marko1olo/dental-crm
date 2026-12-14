@@ -2,7 +2,6 @@ import React, { useState, useRef, useCallback } from 'react';
 import { MoveHorizontal, MoveVertical, RefreshCw, Camera, Upload, X, RotateCcw, Maximize2, Minimize2 } from 'lucide-react';
 import { clientLogger } from '../../services/logging/clientLogger';
 import { calculateSplitClipPath, calculateWiperWheelDelta, calculateKeyboardWiperDelta } from './photoProtocolMath';
-import { DEMO_BEFORE_SMILE_SVG, DEMO_AFTER_SMILE_SVG } from './patientPresentationDemoData';
 import { DenteButton } from '../ui/DenteButton';
 import { DenteSegmented } from '../ui/DenteSegmented';
 
@@ -82,7 +81,6 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 	const [internalSplit, setInternalSplit] = useState<number>(50);
 	const [orientation, setOrientation] = useState<'vertical' | 'horizontal'>('vertical');
 	const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-	const [showDemoFallback, setShowDemoFallback] = useState<boolean>(false);
 	const containerRef = useRef<HTMLDivElement | null>(null);
 
 	const effectiveSplit = typeof sliderPosition === 'number' ? sliderPosition : internalSplit;
@@ -99,12 +97,11 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 	const rawBefore = beforeImageUrl || beforeUrl || null;
 	const rawAfter = afterImageUrl || afterUrl || null;
 
-	const hasBothPhotos = Boolean(rawBefore && rawAfter);
 	const hasAtLeastOnePhoto = Boolean(rawBefore || rawAfter);
-	const isEmpty = !hasAtLeastOnePhoto && !showDemoFallback;
+	const isEmpty = !hasAtLeastOnePhoto;
 
-	const effectiveBefore = rawBefore || (showDemoFallback ? DEMO_BEFORE_SMILE_SVG : null);
-	const effectiveAfter = rawAfter || (showDemoFallback ? DEMO_AFTER_SMILE_SVG : null);
+	const effectiveBefore = rawBefore;
+	const effectiveAfter = rawAfter;
 
 	const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
 		try {
@@ -153,6 +150,11 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 	};
 
 	const clipPathStyle = calculateSplitClipPath(effectiveSplit, orientation);
+	const clampedSplit = Math.max(0, Math.min(100, Number.isFinite(effectiveSplit) ? effectiveSplit : 50));
+	const beforeClipPathStyle =
+		orientation === 'vertical'
+			? `polygon(0% 0%, ${clampedSplit}% 0%, ${clampedSplit}% 100%, 0% 100%)`
+			: `polygon(0% 0%, 100% 0%, 100% ${clampedSplit}%, 0% ${clampedSplit}%)`;
 
 	return (
 		<div
@@ -283,15 +285,17 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 			) : (
 				<div
 					ref={containerRef}
-					className={`ba-slider-container relative w-full rounded-2xl overflow-hidden bg-[var(--paper-strong)] shadow-inner ${
+					className={`ba-slider-container relative w-full mx-auto rounded-2xl overflow-hidden bg-[var(--paper-strong)] shadow-inner ${
 						compact
 							? `ba-slider-compact ${isFullscreen ? 'h-[70vh]' : 'h-[145px] sm:h-[190px] lg:h-[195px] xl:h-[275px]'}`
 							: isFullscreen
 								? 'h-[70vh]'
-								: 'h-[280px] sm:h-[460px]'
+								: 'max-w-4xl h-[280px] sm:h-[380px]'
 					}`}
 					tabIndex={0}
 					role="slider"
+					aria-valuemin={0}
+					aria-valuemax={100}
 					aria-valuenow={effectiveSplit}
 					aria-label="Шторка сравнения снимков До и После"
 					onPointerDown={handlePointerDown}
@@ -305,49 +309,53 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 						touchAction: 'none',
 					}}
 				>
-					{/* Слой ДО */}
-					{effectiveBefore ? (
-						<img
-							src={effectiveBefore}
-							alt={beforeLabel}
-							className={`absolute inset-0 w-full h-full pointer-events-none ${
-								compact ? 'object-cover object-center' : 'object-contain'
-							}`}
-							loading="lazy"
-						/>
-					) : (
-						<div className="absolute inset-0 flex items-center justify-center bg-[var(--paper-soft)] text-[var(--ink-muted)] text-xs font-medium">
-							Ожидает снимок ДО
-						</div>
-					)}
+					{/* Слой ДО (изолирован собственным непрозрачным слоем и clip-path) */}
 					<div
-						className="absolute top-2.5 left-2.5 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none"
+						className="absolute inset-0 bg-[var(--paper-strong)] pointer-events-none"
+						style={{ clipPath: beforeClipPathStyle }}
+					>
+						{effectiveBefore ? (
+							<img
+								src={effectiveBefore}
+								alt={beforeLabel}
+								className={`w-full h-full pointer-events-none ${
+									compact ? 'object-cover object-center' : 'object-contain'
+								}`}
+							/>
+						) : (
+							<div className="w-full h-full flex items-center justify-center bg-[var(--paper-soft)] text-[var(--ink-muted)] text-xs font-medium">
+								Ожидает снимок ДО
+							</div>
+						)}
+					</div>
+					<div
+						className="absolute top-2.5 left-2.5 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none z-10"
 						style={{ backgroundColor: 'rgba(18, 18, 20, 0.86)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.16)' }}
 					>
 						{beforeLabel} {beforeShade ? `(${beforeShade})` : ''}
 					</div>
 
-					{/* Слой ПОСЛЕ (с clip-path) */}
-					{effectiveAfter ? (
-						<img
-							src={effectiveAfter}
-							alt={afterLabel}
-							className={`absolute inset-0 w-full h-full pointer-events-none ${
-								compact ? 'object-cover object-center' : 'object-contain'
-							}`}
-							style={{ clipPath: clipPathStyle }}
-							loading="lazy"
-						/>
-					) : (
-						<div
-							className="absolute inset-0 flex items-center justify-center bg-[var(--paper-soft)] text-[var(--ink-muted)] text-xs font-medium"
-							style={{ clipPath: clipPathStyle }}
-						>
-							Ожидает снимок ПОСЛЕ
-						</div>
-					)}
+					{/* Слой ПОСЛЕ (непрозрачный фон под прозрачными PNG-рендерами) */}
 					<div
-						className="absolute bottom-2.5 right-2.5 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none"
+						className="absolute inset-0 bg-[var(--paper-strong)] pointer-events-none"
+						style={{ clipPath: clipPathStyle }}
+					>
+						{effectiveAfter ? (
+							<img
+								src={effectiveAfter}
+								alt={afterLabel}
+								className={`w-full h-full pointer-events-none ${
+									compact ? 'object-cover object-center' : 'object-contain'
+								}`}
+							/>
+						) : (
+							<div className="w-full h-full flex items-center justify-center bg-[var(--paper-soft)] text-[var(--ink-muted)] text-xs font-medium">
+								Ожидает снимок ПОСЛЕ
+							</div>
+						)}
+					</div>
+					<div
+						className="absolute top-2.5 right-2.5 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none z-10"
 						style={{ backgroundColor: 'rgba(18, 18, 20, 0.86)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.16)' }}
 					>
 						{afterLabel} {afterShade ? `(${afterShade})` : ''}
@@ -384,16 +392,6 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 						</div>
 					</div>
 
-					{/* Интерактивный ползунок range для тач-скринов и ассистивных технологий */}
-					<input
-						type="range"
-						min={0}
-						max={100}
-						value={effectiveSplit}
-						onChange={(e) => updateSplit(Number(e.target.value))}
-						aria-label="Ползунок шторки сравнения"
-						className="absolute inset-0 opacity-0 cursor-ew-resize w-full h-full z-10"
-					/>
 					{overlaySlot}
 				</div>
 			)}

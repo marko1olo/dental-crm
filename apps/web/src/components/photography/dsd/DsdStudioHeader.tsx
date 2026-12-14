@@ -1,4 +1,4 @@
-import React, { RefObject } from 'react';
+import React from 'react';
 import { Sparkles, X, Upload, Image as ImageIcon } from 'lucide-react';
 import { DenteButton } from '../../ui/DenteButton';
 import type { DsdPatientPhotoOption } from './DsdAestheticStudioModal';
@@ -9,8 +9,7 @@ interface DsdStudioHeaderProps {
 	effectivePhotos: DsdPatientPhotoOption[];
 	activePhotoUrl: string;
 	setActivePhotoUrl: (url: string) => void;
-	fileInputRef: RefObject<HTMLInputElement | null>;
-	handleFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	onUploadPhoto: () => void;
 	onClose: () => void;
 }
 
@@ -20,8 +19,7 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 	effectivePhotos,
 	activePhotoUrl,
 	setActivePhotoUrl,
-	fileInputRef,
-	handleFileChange,
+	onUploadPhoto,
 	onClose,
 }) => {
 	return (
@@ -40,7 +38,13 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 						</span>
 					</div>
 					<div className="text-xs text-[var(--muted)] truncate">
-						Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> • Врач: {doctorName}
+						{patientName.trim() && patientName.trim() !== 'Пациент' ? (
+							<>
+								Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> • Врач: {doctorName}
+							</>
+						) : (
+							<>Цифровое моделирование улыбки • Врач: {doctorName}</>
+						)}
 					</div>
 				</div>
 			</div>
@@ -74,7 +78,7 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 					type="button"
 					variant="secondary"
 					size="sm"
-					onClick={() => fileInputRef.current?.click()}
+					onClick={onUploadPhoto}
 					leftIcon={<Upload className="w-3.5 h-3.5" />}
 					className="text-xs font-semibold"
 					title="Загрузить другое фото"
@@ -82,13 +86,6 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 				>
 					<span className="hidden sm:inline">Загрузить фото</span>
 				</DenteButton>
-				<input
-					ref={fileInputRef}
-					type="file"
-					accept="image/*"
-					className="hidden"
-					onChange={handleFileChange}
-				/>
 
 				<DenteButton
 					type="button"

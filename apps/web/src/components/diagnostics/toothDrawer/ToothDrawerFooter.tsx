@@ -1,6 +1,7 @@
 import React from "react";
 import type { ToothData } from "../../odontogram/ToothChart";
 import { getToothStateLabelRu } from "../../odontogram/chart/toothChartTypes";
+import { DenteButton } from "../../ui";
 
 interface ToothDrawerFooterProps {
 	toothNumber: number;
@@ -23,22 +24,24 @@ export const ToothDrawerFooter: React.FC<ToothDrawerFooterProps> = ({
 				</span>
 			</div>
 			<div className="footer-actions flex items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onClose}
 					className="dente-drawer-btn-secondary"
 					data-testid="tooth-drawer-cancel-btn"
 				>
-					Закрыть
-				</button>
-				<button
-					type="button"
+					Отмена
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={onClose}
 					className="dente-drawer-btn-primary"
 					data-testid="tooth-drawer-primary-cta-btn"
 				>
 					Готово
-				</button>
+				</DenteButton>
 			</div>
 		</footer>
 	);

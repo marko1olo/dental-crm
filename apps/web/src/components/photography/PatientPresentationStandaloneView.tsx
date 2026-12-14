@@ -63,6 +63,7 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 			>
 				<div
 					data-testid="patient-presentation-view"
+					data-fullscreen-backdrop="true"
 					className="dente-patient-presentation-root fixed inset-0 z-[100] overflow-y-auto p-4 sm:p-6"
 					style={{
 						backgroundColor: state.colors.bg,
@@ -86,6 +87,7 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 		>
 		<div
 			data-testid="patient-presentation-view"
+			data-fullscreen-backdrop="true"
 			className="dente-patient-presentation-root fixed inset-0 z-[100] flex flex-col overflow-hidden select-none"
 			style={{
 				backgroundColor: state.colors.bg,

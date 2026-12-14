@@ -5,6 +5,7 @@
 
 import React from "react";
 import { AlertCircle, Box, Calendar, CheckCircle, Eye, Grid3X3, Settings } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 interface Props {
 	studyId: string;
@@ -68,44 +69,48 @@ export const CtStudyHeader: React.FC<Props> = ({
 
 			<div className="flex items-center gap-2 flex-wrap">
 				{onOpenControl && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid={`btn-patient-study-control-${studyId}`}
 						onClick={() => onOpenControl(studyId)}
-						className="inline-flex items-center gap-1.5 h-8 px-3 text-[13px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer shadow-2xs"
 						title="Проверить сопоставление с DICOM"
+						leftIcon={<Settings className="w-3.5 h-3.5 text-[var(--muted)]" />}
 					>
-						<Settings className="w-3.5 h-3.5 text-[var(--muted)]" />
-						<span>Контроль</span>
-					</button>
+						Контроль
+					</DenteButton>
 				)}
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					data-testid={`btn-launch-3d-studio-${studyId}`}
 					onClick={() => { if (onOpenStudio) onOpenStudio(studyId); else onLaunchStudioModal(); }}
-					className="inline-flex items-center gap-1.5 h-8 px-3.5 text-[13px] font-semibold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+					leftIcon={<Box className="w-3.5 h-3.5" />}
 				>
-					<Box className="w-3.5 h-3.5" />
-					<span>3D КЛКТ Студия</span>
-				</button>
-				<button
+					3D КЛКТ Студия
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid="btn-ct-sectioning-open"
 					onClick={onOpenSectioning}
-					className="inline-flex items-center gap-1.5 h-8 px-3 text-[13px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer shadow-2xs"
+					leftIcon={<Grid3X3 className="w-3.5 h-3.5 text-[var(--muted)]" />}
 				>
-					<Grid3X3 className="w-3.5 h-3.5 text-[var(--muted)]" />
-					<span>Раздел (Кросс-секции)</span>
-				</button>
-				<button
+					Раздел (Кросс-секции)
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid="btn-ct-2d-open"
 					onClick={onOpen2d}
-					className="inline-flex items-center gap-1.5 h-8 px-3 text-[13px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer shadow-2xs"
+					leftIcon={<Eye className="w-3.5 h-3.5 text-[var(--muted)]" />}
 				>
-					<Eye className="w-3.5 h-3.5 text-[var(--muted)]" />
-					<span>2D Срез</span>
-				</button>
+					2D Срез
+				</DenteButton>
 			</div>
 		</div>
 	);

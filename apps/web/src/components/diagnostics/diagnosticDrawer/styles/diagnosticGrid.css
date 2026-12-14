@@ -19,6 +19,13 @@
 	gap: 4px;
 }
 
+@media (max-width: 768px) {
+	.dente-diagnostic-metric-card {
+		padding: 10px 12px;
+		gap: 2px;
+	}
+}
+
 .dente-diagnostic-metric-label {
 	font-size: 12px;
 	color: var(--muted);

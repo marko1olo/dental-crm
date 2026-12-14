@@ -1,0 +1,748 @@
+/**
+ * imagingApi.ts — Единый типизированный HTTP-транспорт лучевой диагностики и периодонтограммы (H-10 / W11 SSOT).
+ *
+ * Инварианты:
+ * - Авторизация строго через `denteClinicalReadHeaders` / `denteClinicalMutationHeaders` (`staffToken || clinicToken`),
+ *   0 вызовов `denteAdminSecretRequestHeaders` и 0 заголовков `x-dente-admin-secret`.
+ * - Каждая мутация (`POST` / `PUT` / `PATCH` / `DELETE`) несёт RFC 9562 UUIDv7 `Idempotency-Key`.
+ * - Честный разбор ответа: строгая проверка `res.ok`, `unwrapApiEnvelope`, валидаторы/type-guards
+ *   и `readApiErrorMessage` — никаких тихих `.catch(() => null/[])` и ложных успехов при 4xx/5xx.
+ * - Поддержка `AbortSignal` для мгновенной отмены при смене пациента/снимка или размонтировании.
+ */
+
+import { generateUuidV7 } from "@dental/shared";
+import {
+	HttpResponseError,
+	isPlainRecord,
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../lib/apiResponseHandler";
+import {
+	denteAdminSecretHeaderName,
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
+import { clientLogger } from "./logging/clientLogger";
+import { readOptionalStringProp } from "../utils/typeGuards";
+import type { ImagingStudy, ViewerRulerMeasurement } from "../components/imaging/types";
+import type {
+	DicomDaemonStatus,
+	PendingStudyItem,
+} from "../components/imaging/dicomImportModal/types";
+
+export interface ImagingRequestOptions {
+	readonly headers?: HeadersInit | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+function headersInitToRecord(headers: HeadersInit | undefined): Record<string, string> {
+	const result: Record<string, string> = {};
+	if (!headers) return result;
+	if (headers instanceof Headers) {
+		headers.forEach((value, key) => {
+			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
+				result[key] = value;
+			}
+		});
+		return result;
+	}
+	if (Array.isArray(headers)) {
+		for (const [key, value] of headers) {
+			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
+				result[key] = value;
+			}
+		}
+		return result;
+	}
+	for (const [key, value] of Object.entries(headers)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		if (typeof value === "string") {
+			result[key] = value;
+		}
+	}
+	return result;
+}
+
+export function buildImagingReadHeaders(
+	extra?: HeadersInit | undefined,
+): Record<string, string> {
+	return denteClinicalReadHeaders({
+		Accept: "application/json",
+		...headersInitToRecord(extra),
+	});
+}
+
+export function buildImagingMutationHeaders(
+	extra?: HeadersInit | undefined,
+	idempotencyKey?: string | undefined,
+	options?: { readonly contentType?: string | null | undefined },
+): Record<string, string> {
+	const cleaned = headersInitToRecord(extra);
+	const merged: Record<string, string> = {
+		Accept: "application/json",
+		...(options?.contentType === null
+			? {}
+			: { "Content-Type": options?.contentType ?? "application/json" }),
+		...cleaned,
+	};
+	const resolvedIdempotency =
+		idempotencyKey?.trim() ||
+		cleaned["Idempotency-Key"]?.trim() ||
+		generateUuidV7();
+	merged["Idempotency-Key"] = resolvedIdempotency;
+	return denteClinicalMutationHeaders(merged);
+}
+
+async function readJsonPayloadStrict(
+	res: Response,
+	fallbackErrorMessage: string,
+): Promise<unknown> {
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, fallbackErrorMessage);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const text = typeof res.text === "function" ? await res.text() : "";
+	if (text.trim().length > 0) {
+		try {
+			return JSON.parse(text);
+		} catch (err: unknown) {
+			clientLogger.warn("[imagingApi] Некорректный JSON-ответ сервера", err, {
+				module: "ImagingApi",
+			});
+			throw new HttpResponseError(
+				`${fallbackErrorMessage}: некорректный JSON-ответ сервера`,
+				res.status,
+			);
+		}
+	}
+	if (typeof res.json === "function" && typeof res.text !== "function") {
+		return res.json();
+	}
+	return null;
+}
+
+/**
+ * Pure synchronous conversion from a `data:` URI to `Blob` without network `fetch`.
+ */
+export function dataUrlToBlob(dataUrl: string): Blob {
+	const commaIdx = dataUrl.indexOf(",");
+	if (!dataUrl.startsWith("data:") || commaIdx === -1) {
+		throw new Error("Некорректный формат data URL изображения");
+	}
+	const meta = dataUrl.slice(5, commaIdx);
+	const dataPart = dataUrl.slice(commaIdx + 1);
+	const mimeMatch = /^([^;]+)/.exec(meta);
+	const mimeType = mimeMatch?.[1]?.trim() || "application/octet-stream";
+	const isBase64 = /;base64$/i.test(meta) || meta.toLowerCase().includes(";base64;");
+
+	if (isBase64) {
+		const binary = atob(dataPart);
+		const bytes = new Uint8Array(binary.length);
+		for (let i = 0; i < binary.length; i++) {
+			bytes[i] = binary.charCodeAt(i);
+		}
+		return new Blob([bytes], { type: mimeType });
+	}
+	const decodedText = decodeURIComponent(dataPart);
+	return new Blob([decodedText], { type: mimeType });
+}
+
+export function parseImagingStudyRecord(value: unknown): ImagingStudy | undefined {
+	if (!isPlainRecord(value)) return undefined;
+	const id = readOptionalStringProp(value, "id");
+	const kind = readOptionalStringProp(value, "kind");
+	const title = readOptionalStringProp(value, "title");
+	const capturedAt = readOptionalStringProp(value, "capturedAt");
+	if (!id || !kind || !title || !capturedAt) return undefined;
+	return { ...value, id, kind, title, capturedAt };
+}
+
+function readNumberProp(obj: unknown, key: string): number | undefined {
+	if (!isPlainRecord(obj)) return undefined;
+	const val = obj[key];
+	if (typeof val === "number" && Number.isFinite(val)) return val;
+	if (typeof val === "string" && val.trim() !== "") {
+		const num = Number(val);
+		if (Number.isFinite(num)) return num;
+	}
+	return undefined;
+}
+
+// ============================================================================
+// 1. PREVIEW BLOBS & 3D SCAN SESSIONS
+// ============================================================================
+
+export async function fetchImagingPreviewBlobApi(
+	endpoint: string,
+	options?: ImagingRequestOptions,
+): Promise<Blob> {
+	const res = await fetch(endpoint, {
+		method: "GET",
+		headers: denteClinicalReadHeaders(headersInitToRecord(options?.headers)),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось загрузить превью снимка");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return res.blob();
+}
+
+export interface ScanSessionManifestResult {
+	readonly occlusionMatrix?: readonly number[] | undefined;
+	readonly files: ReadonlyArray<{
+		readonly fileName: string;
+		readonly url: string;
+		readonly role: string;
+	}>;
+}
+
+export async function fetchScanSessionManifestApi(
+	sessionId: string,
+	options?: ImagingRequestOptions,
+): Promise<ScanSessionManifestResult> {
+	const res = await fetch(`/api/v1/scans/sessions/${encodeURIComponent(sessionId)}`, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить 3D-сессию сканирования");
+	const payload = unwrapApiEnvelope(raw);
+	const record = isPlainRecord(payload) ? payload : isPlainRecord(raw) ? raw : null;
+	if (!record) {
+		return { files: [] };
+	}
+	const rawMatrix = record.occlusionMatrix;
+	const occlusionMatrix = Array.isArray(rawMatrix)
+		? rawMatrix.filter((v): v is number => typeof v === "number" && Number.isFinite(v))
+		: undefined;
+	const rawFiles = Array.isArray(record.files) ? record.files : [];
+	const files: Array<{ fileName: string; url: string; role: string }> = [];
+	for (const f of rawFiles) {
+		if (!isPlainRecord(f)) continue;
+		const fileName = typeof f.fileName === "string" ? f.fileName : "";
+		const urlStr = typeof f.url === "string" ? f.url : "";
+		const url = urlStr || `/api/v1/scans/files/${encodeURIComponent(sessionId)}/${encodeURIComponent(fileName)}`;
+		const role = typeof f.role === "string" ? f.role.toLowerCase() : "";
+		files.push({ fileName, url, role });
+	}
+	return {
+		...(occlusionMatrix && occlusionMatrix.length === 16 ? { occlusionMatrix } : {}),
+		files,
+	};
+}
+
+export async function fetchScanMeshBufferApi(
+	url: string,
+	options?: ImagingRequestOptions,
+): Promise<ArrayBuffer> {
+	const isLocalStatic = url.startsWith("blob:") || url.startsWith("data:");
+	const res = await fetch(url, {
+		method: "GET",
+		...(isLocalStatic ? {} : { headers: denteClinicalReadHeaders(headersInitToRecord(options?.headers)) }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `Не удалось загрузить 3D-модель (${res.status})`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	return res.arrayBuffer();
+}
+
+// ============================================================================
+// 2. DICOM DAEMON & IMPORT QUEUE
+// ============================================================================
+
+export interface DicomDaemonStatusResponse extends DicomDaemonStatus {
+	readonly enabled?: boolean | undefined;
+	readonly watchPaths?: string[] | undefined;
+	readonly lastScanDurationMs?: number | undefined;
+	readonly totalDiscoveredFolders?: number | undefined;
+}
+
+function parseDicomDaemonStatus(raw: unknown): DicomDaemonStatusResponse | null {
+	if (!isPlainRecord(raw)) return null;
+	if (typeof raw.isRunning !== "boolean") return null;
+	const activeRoots = Array.isArray(raw.activeRoots)
+		? raw.activeRoots.filter((item): item is string => typeof item === "string")
+		: [];
+	const watchPaths = Array.isArray(raw.watchPaths)
+		? raw.watchPaths.filter((item): item is string => typeof item === "string")
+		: undefined;
+	return {
+		isRunning: raw.isRunning,
+		activeRoots,
+		lastScanAt: readOptionalStringProp(raw, "lastScanAt") ?? null,
+		autoBoundCount: typeof raw.autoBoundCount === "number" ? raw.autoBoundCount : 0,
+		pendingReviewCount: typeof raw.pendingReviewCount === "number" ? raw.pendingReviewCount : 0,
+		unassignedCount: typeof raw.unassignedCount === "number" ? raw.unassignedCount : 0,
+		...(typeof raw.enabled === "boolean" ? { enabled: raw.enabled } : {}),
+		...(watchPaths ? { watchPaths } : {}),
+		...(typeof raw.lastScanDurationMs === "number" ? { lastScanDurationMs: raw.lastScanDurationMs } : {}),
+		...(typeof raw.totalDiscoveredFolders === "number" ? { totalDiscoveredFolders: raw.totalDiscoveredFolders } : {}),
+	};
+}
+
+export async function fetchDicomDaemonStatusApi(
+	options?: ImagingRequestOptions,
+): Promise<DicomDaemonStatusResponse | null> {
+	const res = await fetch("/api/imaging/daemon/status", {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось получить статус службы импорта КТ");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || obj.success === false) {
+		const msg = readOptionalStringProp(obj, "message") ?? "Не удалось получить статус службы КТ";
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseDicomDaemonStatus(obj.status);
+}
+
+export interface DicomDaemonPendingResponse {
+	readonly pendingStudies: PendingStudyItem[];
+	readonly count: number;
+}
+
+export async function fetchDicomDaemonPendingApi(
+	options?: ImagingRequestOptions,
+): Promise<DicomDaemonPendingResponse> {
+	const res = await fetch("/api/imaging/daemon/pending", {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось получить очередь КТ-снимков");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || obj.success === false) {
+		const msg = readOptionalStringProp(obj, "message") ?? "Не удалось загрузить очередь КТ";
+		throw new HttpResponseError(msg, res.status);
+	}
+	const pendingStudies: PendingStudyItem[] = Array.isArray(obj.pendingStudies)
+		? obj.pendingStudies.filter(isPlainRecord).map((s) => ({
+				id: readOptionalStringProp(s, "id") ?? "",
+				title: readOptionalStringProp(s, "title") ?? "Исследование КТ",
+				patientId: readOptionalStringProp(s, "patientId") ?? null,
+				patientFullName: readOptionalStringProp(s, "patientFullName") ?? null,
+				kind: readOptionalStringProp(s, "kind") ?? "cbct",
+				modality: readOptionalStringProp(s, "modality") ?? null,
+				capturedAt: readOptionalStringProp(s, "capturedAt") ?? new Date().toISOString(),
+				storagePath: readOptionalStringProp(s, "storagePath") ?? null,
+				sliceCount: typeof s.sliceCount === "number" ? s.sliceCount : null,
+				dimensions: readOptionalStringProp(s, "dimensions") ?? null,
+				voxelSpacing: readOptionalStringProp(s, "voxelSpacing") ?? null,
+				fileSizeBytes: typeof s.fileSizeBytes === "number" ? s.fileSizeBytes : null,
+				bindingStatus: readOptionalStringProp(s, "bindingStatus") ?? "unassigned",
+				bindingConfidence: typeof s.bindingConfidence === "number" ? s.bindingConfidence : 0,
+				dicomPatientName: readOptionalStringProp(s, "dicomPatientName") ?? null,
+				dicomPatientId: readOptionalStringProp(s, "dicomPatientId") ?? null,
+				dicomBirthDate: readOptionalStringProp(s, "dicomBirthDate") ?? null,
+				aiSummary: readOptionalStringProp(s, "aiSummary") ?? null,
+			}))
+		: [];
+	const count = typeof obj.count === "number" ? obj.count : pendingStudies.length;
+	return { pendingStudies, count };
+}
+
+export async function triggerDicomDaemonScanNowApi(
+	options?: ImagingRequestOptions,
+): Promise<{ readonly success: boolean; readonly message?: string | undefined }> {
+	const res = await fetch("/api/imaging/daemon/scan-now", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось запустить сканирование КТ");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	return {
+		success: Boolean(obj?.success ?? true),
+		message: readOptionalStringProp(obj, "message"),
+	};
+}
+
+export async function bindDicomDaemonPatientApi(
+	studyId: string,
+	patientId: string,
+	options?: ImagingRequestOptions,
+): Promise<{ readonly success: boolean; readonly message?: string | undefined }> {
+	const res = await fetch("/api/imaging/daemon/bind-patient", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({ studyId, patientId }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось привязать КТ к пациенту");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	return {
+		success: Boolean(obj?.success ?? true),
+		message: readOptionalStringProp(obj, "message"),
+	};
+}
+
+export async function dismissDicomDaemonStudyApi(
+	studyId: string,
+	options?: ImagingRequestOptions,
+): Promise<{ readonly success: boolean; readonly message?: string | undefined }> {
+	const res = await fetch("/api/imaging/daemon/dismiss", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({ studyId }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось скрыть снимок из очереди");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	return {
+		success: Boolean(obj?.success ?? true),
+		message: readOptionalStringProp(obj, "message"),
+	};
+}
+
+// ============================================================================
+// 3. IMAGING STUDIES UPLOAD, CHUNKED TRANSFER & CREATION
+// ============================================================================
+
+export async function createImagingStudyApi(
+	payload: Record<string, unknown>,
+	options?: ImagingRequestOptions,
+): Promise<{ readonly id?: string | undefined; readonly fileUrl?: string | undefined; readonly study?: ImagingStudy | undefined }> {
+	const res = await fetch("/api/imaging/studies", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось сохранить снимок в карту");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	const studyCandidate = obj && isPlainRecord(obj.study) ? obj.study : obj;
+	return {
+		id: readOptionalStringProp(obj, "id") ?? readOptionalStringProp(studyCandidate, "id"),
+		fileUrl: readOptionalStringProp(obj, "fileUrl") ?? readOptionalStringProp(studyCandidate, "fileUrl"),
+		study: parseImagingStudyRecord(studyCandidate),
+	};
+}
+
+export async function uploadImagingFileMultipartApi(
+	formData: FormData,
+	options?: ImagingRequestOptions,
+): Promise<ImagingStudy | undefined> {
+	const res = await fetch("/api/imaging/upload", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey, {
+			contentType: null,
+		}),
+		body: formData,
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить снимок");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const studyCandidate = isPlainRecord(unwrapped)
+		? (unwrapped.study ?? unwrapped)
+		: isPlainRecord(raw)
+			? raw.study
+			: undefined;
+	return parseImagingStudyRecord(studyCandidate);
+}
+
+export async function initImagingChunkUploadApi(
+	payload: Record<string, unknown>,
+	options?: ImagingRequestOptions,
+): Promise<{ readonly uploadId: string; readonly uploadedChunks: number[] }> {
+	const res = await fetch("/api/imaging/chunks/init", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Ошибка инициализации чанковой загрузки");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const data = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	const uploadId = data ? readOptionalStringProp(data, "uploadId") : undefined;
+	if (!uploadId) {
+		throw new HttpResponseError("Сервер не вернул идентификатор чанковой загрузки", res.status);
+	}
+	const uploadedChunks = Array.isArray(data?.uploadedChunks)
+		? data.uploadedChunks.filter((idx): idx is number => typeof idx === "number")
+		: [];
+	return { uploadId, uploadedChunks };
+}
+
+export async function uploadImagingChunkPartApi(
+	uploadId: string,
+	chunkIndex: number,
+	chunkSha: string,
+	chunkBuffer: ArrayBuffer,
+	options?: ImagingRequestOptions,
+): Promise<void> {
+	const res = await fetch(
+		`/api/imaging/chunks/${encodeURIComponent(uploadId)}/part?index=${chunkIndex}&sha256=${chunkSha}`,
+		{
+			method: "PUT",
+			headers: buildImagingMutationHeaders(
+				{
+					...headersInitToRecord(options?.headers),
+					"x-chunk-index": String(chunkIndex),
+					"x-chunk-sha256": chunkSha,
+				},
+				options?.idempotencyKey,
+				{ contentType: "application/octet-stream" },
+			),
+			body: chunkBuffer,
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `Ошибка передачи фрагмента (${res.status})`);
+		throw new HttpResponseError(msg, res.status);
+	}
+}
+
+export async function completeImagingChunkUploadApi(
+	uploadId: string,
+	options?: ImagingRequestOptions,
+): Promise<ImagingStudy | undefined> {
+	const res = await fetch(`/api/imaging/chunks/${encodeURIComponent(uploadId)}/complete`, {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Ошибка финализации загрузки снимка");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	return parseImagingStudyRecord(obj?.study);
+}
+
+export async function uploadPatientCameraAttachmentApi(
+	patientId: string,
+	formData: FormData,
+	options?: ImagingRequestOptions,
+): Promise<string | undefined> {
+	const res = await fetch(`/api/files/patients/${encodeURIComponent(patientId)}/attachments`, {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey, {
+			contentType: null,
+		}),
+		body: formData,
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить вложение снимка");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const payload = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	return (
+		(payload ? readOptionalStringProp(payload.attachment, "storagePath") : undefined) ??
+		(payload ? readOptionalStringProp(payload.file, "url") : undefined)
+	);
+}
+
+// ============================================================================
+// 4. MEASUREMENTS, VIEWER SESSION & AI ANALYSIS
+// ============================================================================
+
+export async function fetchStudyMeasurementsApi(
+	studyId: string,
+	options?: ImagingRequestOptions,
+): Promise<ViewerRulerMeasurement[]> {
+	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/measurements`, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить измерения снимка");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const list = Array.isArray(unwrapped) ? unwrapped : Array.isArray(raw) ? raw : [];
+	const results: ViewerRulerMeasurement[] = [];
+	for (let index = 0; index < list.length; index++) {
+		const item = list[index];
+		if (!isPlainRecord(item)) continue;
+		const id = readOptionalStringProp(item, "id") ?? generateUuidV7();
+		const coords = isPlainRecord(item.coordinates) ? item.coordinates : {};
+		const startNested = isPlainRecord(coords.start) ? coords.start : undefined;
+		const endNested = isPlainRecord(coords.end) ? coords.end : undefined;
+		const measures = isPlainRecord(item.measurements) ? item.measurements : {};
+		const lengthMm =
+			readNumberProp(measures, "lengthMm") ??
+			readNumberProp(measures, "distanceMm") ??
+			readNumberProp(measures, "value") ??
+			0;
+		const distanceMm =
+			readNumberProp(measures, "distanceMm") ??
+			readNumberProp(measures, "lengthMm") ??
+			readNumberProp(measures, "value") ??
+			0;
+		const notes = readOptionalStringProp(item, "notes");
+		const toothCode = readOptionalStringProp(item, "toothCode");
+		results.push({
+			id,
+			startX: readNumberProp(coords, "startX") ?? readNumberProp(startNested, "x") ?? 0,
+			startY: readNumberProp(coords, "startY") ?? readNumberProp(startNested, "y") ?? 0,
+			endX: readNumberProp(coords, "endX") ?? readNumberProp(endNested, "x") ?? 0,
+			endY: readNumberProp(coords, "endY") ?? readNumberProp(endNested, "y") ?? 0,
+			lengthMm,
+			distanceMm,
+			label: notes || (toothCode ? `Зуб ${toothCode}` : undefined),
+		});
+	}
+	return results;
+}
+
+export async function fetchStudyViewerSessionApi(
+	studyId: string,
+	options?: ImagingRequestOptions,
+): Promise<Record<string, unknown> | undefined> {
+	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/viewer-session`, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить состояние просмотрщика");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (obj && isPlainRecord(obj.session) && isPlainRecord(obj.session.state)) {
+		return obj.session.state;
+	}
+	return undefined;
+}
+
+export async function saveStudyMeasurementsApi(
+	studyId: string,
+	toothCode: string | null | undefined,
+	rulerMeasurements: ViewerRulerMeasurement[],
+	options?: ImagingRequestOptions,
+): Promise<void> {
+	const payload = {
+		measurements: rulerMeasurements.map((m) => ({
+			id: m.id,
+			toothCode: toothCode ?? null,
+			annotationType: "distance",
+			coordinates: { startX: m.startX, startY: m.startY, endX: m.endX, endY: m.endY },
+			measurements: { lengthMm: m.lengthMm, distanceMm: m.distanceMm ?? m.lengthMm },
+			notes: m.label ?? null,
+		})),
+	};
+	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/measurements`, {
+		method: "PUT",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось сохранить измерения снимка");
+		throw new HttpResponseError(msg, res.status);
+	}
+}
+
+export async function analyzeImagingStudyApi(
+	studyId: string,
+	options?: ImagingRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/analyze`, {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Разбор снимка не выполнен");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const payloadObj = isPlainRecord(unwrapped)
+		? unwrapped
+		: isPlainRecord(raw)
+			? raw
+			: null;
+	const analysisResult = payloadObj && isPlainRecord(payloadObj.analysisResult)
+		? payloadObj.analysisResult
+		: null;
+	if (!analysisResult) {
+		throw new HttpResponseError("Ответ сервера не удалось прочитать", res.status);
+	}
+	return analysisResult;
+}
+
+export async function analyzeDicomImagePayloadApi(
+	imageBase64: string,
+	options?: ImagingRequestOptions,
+): Promise<{ readonly report: string; readonly toothStates: Record<string, string> }> {
+	const res = await fetch("/api/imaging/ai-analysis", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({ imageBase64 }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Сервис анализа снимков недоступен");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	const report = readOptionalStringProp(obj, "report") ?? "";
+	const rawStates = obj && isPlainRecord(obj.toothStates) ? obj.toothStates : {};
+	const toothStates: Record<string, string> = {};
+	for (const [key, val] of Object.entries(rawStates)) {
+		if (typeof val === "string") {
+			toothStates[key] = val;
+		}
+	}
+	return { report, toothStates };
+}
+
+export async function saveToothStatesBatchApi(
+	patientId: string,
+	toothNumbers: readonly number[],
+	state: string,
+	options?: ImagingRequestOptions,
+): Promise<void> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/tooth-states/batch`, {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({ toothNumbers, state }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось обновить зубную формулу");
+		throw new HttpResponseError(msg, res.status);
+	}
+}
+
+export async function fetchActiveTelegramChatLinksCountApi(
+	patientId: string,
+	options?: ImagingRequestOptions,
+): Promise<number> {
+	const params = new URLSearchParams({
+		subjectType: "patient",
+		subjectId: patientId,
+	});
+	const res = await fetch(`/api/telegram/chat-links?${params.toString()}`, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось проверить привязку Telegram у пациента");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || !Array.isArray(obj.items)) {
+		return 0;
+	}
+	return obj.items.filter(
+		(item) => isPlainRecord(item) && item.status === "active",
+	).length;
+}
+
+export async function savePeriodontogramBatchApi(
+	patientId: string,
+	payload: Record<string, unknown>,
+	options?: ImagingRequestOptions,
+): Promise<void> {
+	const res = await fetch(`/api/periodontogram/${encodeURIComponent(patientId)}`, {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Ошибка сохранения статуса пародонта");
+		throw new HttpResponseError(msg, res.status);
+	}
+}

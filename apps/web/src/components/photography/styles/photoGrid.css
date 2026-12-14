@@ -186,26 +186,26 @@
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;
-		gap: 6px;
+		gap: 4px;
 	}
 
 	.photo-grid-controls-left {
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 6px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 4px;
 		width: 100%;
 	}
 
 	.photo-grid-upload-actions {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 6px;
-		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		width: auto;
 	}
 
 	.photo-grid-upload-actions .photo-touch-btn {
-		min-width: 0;
+		min-width: 44px;
 		min-height: 44px;
 		padding: 0 10px;
 		white-space: nowrap;

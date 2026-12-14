@@ -69,10 +69,10 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 	];
 
 	const modeItems: ReadonlyArray<{ readonly id: DentalMaterialMode; readonly label: string; readonly shortLabel: string }> = [
-		{ id: "truecolor", label: "24-bit Цвет", shortLabel: "Цвет" },
+		{ id: "truecolor", label: "Цвет 3D", shortLabel: "Цвет" },
 		{ id: "occlusion", label: "Окклюзия", shortLabel: "Окклюзия" },
 		{ id: "undercut", label: "Поднутрения", shortLabel: "Поднутр." },
-		{ id: "wireframe", label: "Сетка STL", shortLabel: "Сетка" },
+		{ id: "wireframe", label: "Сетка 3D", shortLabel: "Сетка" },
 	];
 
 	return (

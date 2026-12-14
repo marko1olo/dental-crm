@@ -3,6 +3,8 @@ import { RotateCw, FlipHorizontal, Sun, Sliders, Check } from 'lucide-react';
 import { PhotoProtocolSlotDefinition, PhotoSlotRecord } from './photoGridPresets';
 import { VitaShadeSelector } from './VitaShadeSelector';
 import { DenteButton } from '../ui/DenteButton';
+import { DenteInput } from '../ui/DenteInput';
+import { DenteSlider } from '../ui/DenteSlider';
 
 export interface PhotoCalibrationDrawerProps {
 	slotDef: PhotoProtocolSlotDefinition;
@@ -45,10 +47,10 @@ export const PhotoCalibrationDrawer: React.FC<PhotoCalibrationDrawerProps> = ({
 				</DenteButton>
 			</div>
 
-			{record.imageUrl && (
+			{(record.previewUrl || record.imageUrl) && (
 				<div style={{ position: 'relative', width: '100%', height: '240px', background: '#020617', borderRadius: '8px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
 					<img
-						src={record.imageUrl}
+						src={record.previewUrl || record.imageUrl}
 						alt={slotDef.titleRu}
 						style={{
 							maxHeight: '100%',
@@ -70,38 +72,37 @@ export const PhotoCalibrationDrawer: React.FC<PhotoCalibrationDrawerProps> = ({
 				</DenteButton>
 			</div>
 
-			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-				<div>
-					<label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '2px' }}>Яркость: {record.brightness || 0}%</label>
-					<input type="range" min="-50" max="50" value={record.brightness || 0} onChange={(e) => onUpdateRecord({ brightness: parseInt(e.target.value, 10) })} style={{ width: '100%' }} />
-				</div>
-				<div>
-					<label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '2px' }}>Контраст: {record.contrast || 0}%</label>
-					<input type="range" min="-50" max="50" value={record.contrast || 0} onChange={(e) => onUpdateRecord({ contrast: parseInt(e.target.value, 10) })} style={{ width: '100%' }} />
-				</div>
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+				<DenteSlider
+					label="Яркость"
+					min={-50}
+					max={50}
+					step={1}
+					value={record.brightness || 0}
+					onChange={(val) => onUpdateRecord({ brightness: val })}
+					unit="%"
+				/>
+				<DenteSlider
+					label="Контраст"
+					min={-50}
+					max={50}
+					step={1}
+					value={record.contrast || 0}
+					onChange={(val) => onUpdateRecord({ contrast: val })}
+					unit="%"
+				/>
 			</div>
 
-			<div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-				<label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink, #0f172a)' }}>Привязка к зубу FDI:</label>
-				<input
-					type="text"
+			<div className="flex items-center gap-2 flex-wrap">
+				<label className="text-xs font-bold text-[var(--ink)]">Привязка к зубу FDI:</label>
+				<DenteInput
 					placeholder="Напр. 16, 21, 36..."
 					value={record.toothCode ? String(record.toothCode) : ''}
 					onChange={(e) => onUpdateRecord({ toothCode: e.target.value.trim() })}
 					data-testid="input-photo-tooth-code"
-					style={{
-						width: '120px',
-						minHeight: '32px',
-						padding: '4px 8px',
-						borderRadius: '6px',
-						border: '1px solid var(--line, #cbd5e1)',
-						background: 'var(--paper, #fff)',
-						color: 'var(--ink, #0f172a)',
-						fontSize: '12px',
-						fontWeight: 700,
-					}}
+					className="w-32 font-bold"
 				/>
-				<span style={{ fontSize: '11px', color: 'var(--muted, #64748b)' }}>(прикрепление к зубной формуле)</span>
+				<span className="text-[11px] text-[var(--muted)]">(прикрепление к зубной формуле)</span>
 			</div>
 
 			<div>

@@ -1,6 +1,7 @@
 import React from "react";
 import type { NetworkLogEntry } from "@dental/shared";
 import { Clock, Check, Copy } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface DiagnosticDrawerNetworkTabProps {
 	filteredNetworkLogs: readonly NetworkLogEntry[];
@@ -60,19 +61,19 @@ export const DiagnosticDrawerNetworkTab: React.FC<DiagnosticDrawerNetworkTabProp
 								)}
 								<span className="dente-diagnostic-time shrink-0">{net.timestamp.slice(11, 23)}</span>
 							</div>
-							<button
-								type="button"
-								className="dente-diagnostic-action-btn shrink-0"
-								style={{ minHeight: 26, height: 26, padding: "2px 8px", fontSize: 11 }}
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								className="dente-diagnostic-action-btn shrink-0 min-h-[26px] h-[26px] px-2 text-[11px]"
 								onClick={(e) => {
 									e.stopPropagation();
 									handleCopyCorrelationId(net.correlationId);
 								}}
 								title="Копировать Correlation ID"
+								leftIcon={copiedCorrelationId === net.correlationId ? <Check size={12} color="var(--ok-fg)" /> : <Copy size={12} />}
 							>
-								{copiedCorrelationId === net.correlationId ? <Check size={12} color="var(--ok-fg)" /> : <Copy size={12} />}
-								<span>{net.correlationId.slice(0, 16)}…</span>
-							</button>
+								{net.correlationId.slice(0, 16)}…
+							</DenteButton>
 						</div>
 
 						<div className="dente-diagnostic-message truncate min-w-0" style={{ fontFamily: "monospace", fontSize: 12 }} title={net.url}>

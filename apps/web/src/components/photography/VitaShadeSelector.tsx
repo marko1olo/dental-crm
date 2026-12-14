@@ -14,6 +14,7 @@ import { VitaShadeSwatches } from './VitaShadeSwatches';
 import { showToast } from '../GlobalToast';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { DenteButton } from '../ui/DenteButton';
+import { DenteInput } from '../ui/DenteInput';
 
 export interface VitaStratificationState {
 	cervical: string;
@@ -96,8 +97,13 @@ export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 				</div>
 			</div>
 
-			<div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-				<input type="text" placeholder="Поиск оттенка (A2, 2M2, BL2)..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ flex: 1, minHeight: '34px', padding: '2px 8px', borderRadius: '6px', border: '1px solid var(--line, #cbd5e1)', background: 'var(--paper, #fff)', color: 'var(--ink, #0f172a)', fontSize: '12px' }} />
+			<div className="flex gap-2 items-center">
+				<DenteInput
+					placeholder="Поиск оттенка (A2, 2M2, BL2)..."
+					value={searchQuery}
+					onChange={(e) => setSearchQuery(e.target.value)}
+					className="flex-1"
+				/>
 				<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${showStrat ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setShowStrat(!showStrat)}>Стратификация</DenteButton>
 			</div>
 

@@ -4,6 +4,7 @@ import { ToothDeciduous } from "../../icons/DentalIcons";
 import { ToothPediatricContext } from "../ToothPediatricContext";
 import type { ToothData } from "../../odontogram/ToothChart";
 import type { WarmAccordionSection } from "./toothDrawerTypes";
+import { DenteButton } from "../../ui";
 
 interface ToothDrawerPediatricAccordionProps {
 	toothNumber: number;
@@ -36,20 +37,25 @@ export const ToothDrawerPediatricAccordion: React.FC<ToothDrawerPediatricAccordi
 
 	return (
 		<section className="dente-accordion-item">
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="md"
+				multiline
+				fullWidth
 				onClick={() => toggleSection("pediatric")}
-				className={`dente-accordion-trigger ${isExpanded ? "expanded" : ""}`}
+				className={`dente-accordion-trigger justify-between ${isExpanded ? "expanded" : ""}`}
 			>
-				<div className="trigger-left">
-					<ToothDeciduous size={16} className="text-[var(--primary)]" />
-					<span className="trigger-title">Детский прием (Шкала Франкла и резорбция)</span>
+				<div className="flex items-center justify-between gap-2 w-full min-w-0">
+					<div className="trigger-left">
+						<ToothDeciduous size={16} className="text-[var(--primary)]" />
+						<span className="trigger-title">Детский прием (Шкала Франкла и резорбция)</span>
+					</div>
+					<div className="trigger-right">
+						<span className="trigger-summary">Психологическая адаптация</span>
+						{isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+					</div>
 				</div>
-				<div className="trigger-right">
-					<span className="trigger-summary">Психологическая адаптация</span>
-					{isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-				</div>
-			</button>
+			</DenteButton>
 
 			{isExpanded && (
 				<div className="dente-accordion-content animate-in">

@@ -9,8 +9,9 @@
  * - Мандат 8e / 11: Честные рентген-снимки, лучевая нагрузка в мкЗв, инверсия негатива, зум, нулевые синтетические SVG.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Camera, Contrast, Scan, X, ZoomIn, ZoomOut } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton.js";
 
 export interface PatientDiagnosticScan {
 	readonly id: string;
@@ -41,7 +42,7 @@ export const DEFAULT_PATIENT_SCANS: readonly PatientDiagnosticScan[] = [
 		dateRu: "28.08.2026",
 		toothFdi: "16",
 		doseMicroSv: 2.0,
-		previewUrl: "/radiology/sample_rvg_tooth16.jpg",
+		previewUrl: "",
 		conclusionRu:
 			"Каналы запломбированы до физиологической верхушки, деструкции костной ткани не выявлено.",
 	},
@@ -52,7 +53,7 @@ export const DEFAULT_PATIENT_SCANS: readonly PatientDiagnosticScan[] = [
 		modalityRu: "Панорама ОПТГ",
 		dateRu: "15.08.2026",
 		doseMicroSv: 14.0,
-		previewUrl: "/radiology/sample_trg_cephalogram.jpg",
+		previewUrl: "",
 		conclusionRu:
 			"Панорамная томография (ОПТГ): костная ткань челюстей стабильна, анатомические ориентиры без патологических очагов, корни зубов интактны.",
 	},
@@ -63,7 +64,7 @@ export const DEFAULT_PATIENT_SCANS: readonly PatientDiagnosticScan[] = [
 		modalityRu: "Телерентгенограмма ТРГ",
 		dateRu: "14.07.2026",
 		doseMicroSv: 18.0,
-		previewUrl: "/radiology/sample_trg_cephalogram.jpg",
+		previewUrl: "",
 		conclusionRu:
 			"Телерентгенограмма в боковой проекции: анатомические ориентиры стабильны, соотношение челюстей нормогнатическое, угол ANB 2.5°.",
 	},
@@ -84,6 +85,23 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 }) => {
 	const [scanZoom, setScanZoom] = useState<number>(1);
 	const [scanInvert, setScanInvert] = useState<boolean>(false);
+	const [imgLoadError, setImgLoadError] = useState<boolean>(false);
+
+	useEffect(() => {
+		setImgLoadError(false);
+	}, [scan?.id, scan?.previewUrl]);
+
+	useEffect(() => {
+		if (!scan || typeof window === "undefined") return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "Escape") {
+				e.preventDefault();
+				onClose();
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [scan, onClose]);
 
 	if (!scan) return null;
 
@@ -104,265 +122,138 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 
 	return (
 		<div
-			style={{
-				position: "fixed",
-				inset: 0,
-				zIndex: 100,
-				backgroundColor: "rgba(0, 0, 0, 0.8)",
-				backdropFilter: "blur(4px)",
-				display: "flex",
-				alignItems: "center",
-				justifyContent: "center",
-				padding: "16px",
-			}}
+			data-fullscreen-backdrop="true"
+			data-radiology-darkroom="true"
+			data-theme="dark"
 			role="dialog"
 			aria-modal="true"
 			data-testid="plan-scan-viewer-modal"
+			onClick={(e) => {
+				if (e.target === e.currentTarget) onClose();
+			}}
+			className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 max-md:items-end max-md:p-0"
+			style={
+				{
+					"--paper": "#0f151b",
+					"--paper-soft": "#151e26",
+					"--paper-strong": "#1b2631",
+					"--ink": "#f1f5f9",
+					"--ink-muted": "#94a3b8",
+					"--muted": "#94a3b8",
+					"--line": "#1e2933",
+					"--line-strong": "#2d3c4a",
+				} as React.CSSProperties
+			}
 		>
-			<div
-				style={{
-					backgroundColor: "var(--paper)",
-					border: "1px solid var(--line)",
-					borderRadius: "16px",
-					maxWidth: "540px",
-					width: "100%",
-					maxHeight: "90vh",
-					display: "flex",
-					flexDirection: "column",
-					overflow: "hidden",
-					boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.5)",
-				}}
-			>
-				{/* Header */}
-				<div
-					style={{
-						padding: "12px 16px",
-						borderBottom: "1px solid var(--line)",
-						display: "flex",
-						justifyContent: "space-between",
-						alignItems: "center",
-						backgroundColor: "var(--paper-soft)",
-					}}
-				>
-					<div>
-						<h3
-							style={{
-								margin: 0,
-								fontSize: "14px",
-								fontWeight: 700,
-								color: "var(--ink)",
-							}}
-						>
-							{scan.titleRu}
-						</h3>
-						<span style={{ fontSize: "12px", color: "var(--ink-muted)" }}>
-							{scan.modalityRu} &bull; {scan.dateRu} &bull; Доза: {scan.doseMicroSv} мкЗв
-						</span>
-					</div>
-
-					<button
-						type="button"
-						onClick={onClose}
-						style={{
-							minHeight: "44px",
-							minWidth: "44px",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							background: "transparent",
-							border: "none",
-							color: "var(--ink-muted)",
-							cursor: "pointer",
-							borderRadius: "8px",
-						}}
-						aria-label="Закрыть снимок"
-						data-testid="close-scan-modal-btn"
-					>
-						<X size={20} />
-					</button>
+			<div className="w-full max-w-[560px] max-h-[90dvh] rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none border border-[#1e2933] bg-[#0f151b] text-slate-100 shadow-2xl flex flex-col overflow-hidden">
+				<div className="hidden max-md:flex justify-center pt-2.5 pb-1 shrink-0 pointer-events-none">
+					<div className="w-9 h-1.5 rounded-full bg-[#2d3c4a]" />
 				</div>
 
-				{/* Quick Scan Switcher Bar (RVG tooth 1.6, Panoramic OPTG, TRG) */}
+				<div className="px-4 py-3 border-b border-[#1e2933] bg-[#0f151b] flex items-center justify-between gap-3 shrink-0">
+					<div className="min-w-0">
+						<h3 className="m-0 text-sm font-bold text-slate-100 truncate">
+							{scan.titleRu}
+						</h3>
+						<span className="text-xs text-slate-400">
+							{scan.modalityRu ?? "Рентгенография"} · {scan.dateRu ?? ""} · Доза: {scan.doseMicroSv ?? 0} мкЗв
+						</span>
+					</div>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={onClose}
+						aria-label="Закрыть снимок"
+						data-testid="close-scan-modal-btn"
+						className="text-slate-400 hover:text-white shrink-0"
+						leftIcon={<X size={18} />}
+					/>
+				</div>
+
 				{activeScans.length > 1 && (
 					<div
 						data-testid="scan-switcher-bar"
-						style={{
-							display: "flex",
-							gap: "6px",
-							padding: "8px 16px",
-							backgroundColor: "var(--paper-soft)",
-							borderBottom: "1px solid var(--line)",
-							overflowX: "auto",
-						}}
+						className="flex gap-1.5 px-4 py-2 bg-[#0f151b] border-b border-[#1e2933] overflow-x-auto shrink-0"
 					>
 						{activeScans.map((s) => {
 							const isActive = s.id === scan.id;
 							return (
-								<button
+								<DenteButton
 									key={s.id}
 									type="button"
+									variant={isActive ? "primary" : "secondary"}
+									size="sm"
 									data-testid={`switch-scan-btn-${s.id}`}
 									onClick={() => handleSwitchScan(s)}
-									style={{
-										padding: "6px 10px",
-										minHeight: "36px",
-										borderRadius: "8px",
-										border: `1px solid ${isActive ? "var(--primary)" : "var(--line)"}`,
-										backgroundColor: isActive
-											? "var(--primary-soft, rgba(13, 148, 136, 0.15))"
-											: "var(--paper)",
-										color: isActive
-											? "var(--primary)"
-											: "var(--ink-muted)",
-										fontSize: "12px",
-										fontWeight: isActive ? 600 : 500,
-										cursor: "pointer",
-										whiteSpace: "nowrap",
-										display: "flex",
-										alignItems: "center",
-										gap: "6px",
-									}}
+									leftIcon={<Scan size={14} />}
 								>
-									<Scan size={14} />
-									<span>{s.modalityRu || s.titleRu}</span>
-								</button>
+									{s.modalityRu || s.titleRu}
+								</DenteButton>
 							);
 						})}
 					</div>
 				)}
 
-				{/* Quick Toolbar */}
-				<div
-					style={{
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "space-between",
-						padding: "8px 16px",
-						backgroundColor: "var(--paper)",
-						borderBottom: "1px solid var(--line)",
-						flexWrap: "wrap",
-						gap: "6px",
-					}}
-				>
-					<div
-						style={{
-							display: "flex",
-							gap: "6px",
-							flexWrap: "wrap",
-							alignItems: "center",
-						}}
-					>
-						<button
+				<div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#0f151b] border-b border-[#1e2933] shrink-0">
+					<div className="flex items-center gap-1.5 flex-wrap">
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="scan-zoom-in-btn"
 							onClick={() => setScanZoom((z) => Math.min(2.5, z + 0.25))}
-							style={{
-								padding: "4px 8px",
-								minHeight: "36px",
-								borderRadius: "8px",
-								border: "1px solid var(--line)",
-								backgroundColor: "var(--paper-soft)",
-								color: "var(--ink)",
-								fontSize: "12px",
-								cursor: "pointer",
-								display: "flex",
-								alignItems: "center",
-								gap: "4px",
-							}}
 							title="Увеличить +"
 							aria-label="Увеличить +"
+							leftIcon={<ZoomIn size={14} />}
 						>
-							<ZoomIn size={14} />
-							<span>Увеличить +</span>
-						</button>
-						<button
+							Увеличить +
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="scan-zoom-out-btn"
 							onClick={() => setScanZoom((z) => Math.max(0.75, z - 0.25))}
-							style={{
-								padding: "4px 8px",
-								minHeight: "36px",
-								borderRadius: "8px",
-								border: "1px solid var(--line)",
-								backgroundColor: "var(--paper-soft)",
-								color: "var(--ink)",
-								fontSize: "12px",
-								cursor: "pointer",
-								display: "flex",
-								alignItems: "center",
-								gap: "4px",
-							}}
 							title="Уменьшить -"
 							aria-label="Уменьшить -"
+							leftIcon={<ZoomOut size={14} />}
 						>
-							<ZoomOut size={14} />
-							<span>Уменьшить -</span>
-						</button>
-						<button
+							Уменьшить -
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant={scanInvert ? "primary" : "secondary"}
+							size="sm"
 							data-testid="scan-invert-btn"
 							onClick={() => setScanInvert((inv) => !inv)}
-							style={{
-								padding: "4px 8px",
-								minHeight: "36px",
-								borderRadius: "8px",
-								border: `1px solid ${scanInvert ? "var(--primary)" : "var(--line)"}`,
-								backgroundColor: scanInvert
-									? "var(--primary)"
-									: "var(--paper-soft)",
-								color: scanInvert ? "#ffffff" : "var(--ink)",
-								fontSize: "12px",
-								cursor: "pointer",
-								display: "flex",
-								alignItems: "center",
-								gap: "4px",
-							}}
 							title="Инвертировать негатив"
 							aria-label="Инвертировать негатив"
+							leftIcon={<Contrast size={14} />}
 						>
-							<Contrast size={14} />
-							<span>Инвертировать негатив</span>
-						</button>
+							Инвертировать негатив
+						</DenteButton>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						data-testid="scan-reset-btn"
 						onClick={handleReset}
-						style={{
-							padding: "4px 8px",
-							minHeight: "36px",
-							borderRadius: "8px",
-							border: "none",
-							backgroundColor: "transparent",
-							color: "var(--ink-muted)",
-							fontSize: "12px",
-							fontWeight: 600,
-							cursor: "pointer",
-						}}
 					>
 						Сброс
-					</button>
+					</DenteButton>
 				</div>
 
-				{/* Image Canvas Container */}
-				<div
-					style={{
-						position: "relative",
-						backgroundColor: "var(--paper-dark, #020617)",
-						height: "300px",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "center",
-						overflow: "hidden",
-					}}
-				>
-					{scan.previewUrl ? (
+				<div className="relative bg-[#090d11] h-[320px] flex items-center justify-center overflow-hidden">
+					{scan.previewUrl && !imgLoadError ? (
 						<img
 							src={scan.previewUrl}
 							alt={scan.titleRu}
 							loading="lazy"
 							decoding="async"
+							onError={() => setImgLoadError(true)}
 							style={{
 								maxWidth: "100%",
 								maxHeight: "100%",
@@ -375,47 +266,21 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 					) : (
 						<div
 							data-testid="modal-scan-empty-placeholder"
-							style={{
-								display: "flex",
-								flexDirection: "column",
-								alignItems: "center",
-								gap: "8px",
-								color: "var(--ink-muted)",
-							}}
+							className="flex flex-col items-center gap-2 text-slate-400"
 						>
-							<Camera size={36} style={{ opacity: 0.5 }} />
-							<span style={{ fontSize: "12px", fontWeight: 600 }}>
+							<Camera size={36} className="opacity-50" />
+							<span className="text-xs font-semibold">
 								Файл снимка не прикреплен
 							</span>
 						</div>
 					)}
 				</div>
 
-				{/* Conclusion */}
-				<div
-					style={{
-						padding: "12px 16px",
-						backgroundColor: "var(--paper-soft)",
-						borderTop: "1px solid var(--line)",
-						fontSize: "12px",
-					}}
-				>
-					<strong
-						style={{
-							color: "var(--primary)",
-							display: "block",
-							marginBottom: "2px",
-						}}
-					>
+				<div className="px-4 py-3 bg-[#0f151b] border-t border-[#1e2933] text-xs shrink-0">
+					<strong className="text-[var(--primary)] block mb-0.5">
 						Заключение врача-рентгенолога:
 					</strong>
-					<p
-						style={{
-							margin: 0,
-							color: "var(--ink)",
-							lineHeight: "1.4",
-						}}
-					>
+					<p className="m-0 text-slate-200 leading-snug">
 						{scan.conclusionRu}
 					</p>
 				</div>

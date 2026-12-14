@@ -1,7 +1,8 @@
 import React from "react";
-import { Search, X, Trash2, Download } from "lucide-react";
+import { Search, Trash2, Download } from "lucide-react";
 import type { LogLevel } from "@dental/shared";
 import type { TabKind } from "./diagnosticDrawerTypes";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 const LOG_LEVEL_FILTERS: ReadonlyArray<"ALL" | LogLevel> = ["ALL", "DEBUG", "INFO", "WARN", "ERROR", "AUDIT"];
 
@@ -38,80 +39,70 @@ export const DiagnosticDrawerToolbar: React.FC<DiagnosticDrawerToolbarProps> = (
 
 	return (
 		<div className="dente-diagnostic-toolbar">
-			<div className="dente-search-wrap flex-1 min-w-[180px]">
-				<Search size={14} className="dente-search-icon" />
-				<input
-					type="text"
-					className="dente-search-input"
-					placeholder="Поиск по сообщениям, URL или Correlation ID..."
-					value={searchQuery}
-					onChange={(e) => setSearchQuery(e.target.value)}
-				/>
-				{searchQuery && (
-					<button
-						type="button"
-						className="dente-search-clear"
-						onClick={() => setSearchQuery("")}
-						aria-label="Очистить поиск"
-					>
-						<X size={14} />
-					</button>
-				)}
-			</div>
+			<DenteInput
+				containerClassName="flex-1 min-w-[180px]"
+				leftIcon={<Search size={14} />}
+				placeholder="Поиск по сообщениям, URL или Correlation ID..."
+				value={searchQuery}
+				onChange={(e) => setSearchQuery(e.target.value)}
+				onClear={() => setSearchQuery("")}
+			/>
 
 			{activeTab === "logs" && (
 				<div className="dente-diagnostic-filter-group">
-					<select
-						className="dente-diagnostic-select"
-						value={logLevelFilter}
-						onChange={(e) => {
-							if (isLogLevelFilter(e.target.value)) {
-								setLogLevelFilter(e.target.value);
-							}
-						}}
-						aria-label="Фильтр уровня логов"
-					>
-						<option value="ALL">Все уровни</option>
-						<option value="DEBUG">DEBUG</option>
-						<option value="INFO">INFO</option>
-						<option value="WARN">WARN</option>
-						<option value="ERROR">ERROR</option>
-						<option value="AUDIT">AUDIT</option>
-					</select>
+					<div className="min-w-[140px]">
+						<DenteSelect
+							ariaLabel="Фильтр уровня логов"
+							value={logLevelFilter}
+							onChange={(val) => {
+								if (isLogLevelFilter(val)) {
+									setLogLevelFilter(val);
+								}
+							}}
+							options={[
+								{ value: "ALL", label: "Все уровни" },
+								{ value: "DEBUG", label: "DEBUG" },
+								{ value: "INFO", label: "INFO" },
+								{ value: "WARN", label: "WARN" },
+								{ value: "ERROR", label: "ERROR" },
+								{ value: "AUDIT", label: "AUDIT" },
+							]}
+						/>
+					</div>
 
-					<select
-						className="dente-diagnostic-select"
-						value={selectedModule}
-						onChange={(e) => setSelectedModule(e.target.value)}
-						aria-label="Фильтр модуля"
-					>
-						<option value="ALL">Все модули</option>
-						{availableModules.map((mod) => (
-							<option key={mod} value={mod}>{mod}</option>
-						))}
-					</select>
+					<div className="min-w-[150px]">
+						<DenteSelect
+							ariaLabel="Фильтр модуля"
+							value={selectedModule}
+							onChange={setSelectedModule}
+							options={[
+								{ value: "ALL", label: "Все модули" },
+								...availableModules.map((mod) => ({ value: mod, label: mod })),
+							]}
+						/>
+					</div>
 				</div>
 			)}
 
 			<div className="dente-diagnostic-filter-group">
-				<button
-					type="button"
-					className="dente-diagnostic-action-btn"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onClearLogs}
 					title="Очистить текущие логи"
+					leftIcon={<Trash2 size={14} />}
 				>
-					<Trash2 size={14} />
-					<span>Очистить</span>
-				</button>
-				<button
-					type="button"
-					className="dente-diagnostic-action-btn dente-diagnostic-primary-btn"
+					Очистить
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					size="sm"
 					onClick={onExportReport}
 					title="Скачать полный диагностический отчет .json"
+					leftIcon={<Download size={14} />}
 				>
-					<Download size={14} />
-					<span>Экспорт .json</span>
-				</button>
+					Экспорт .json
+				</DenteButton>
 			</div>
 		</div>
 	);

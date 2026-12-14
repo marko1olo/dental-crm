@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Download, Printer, RefreshCw } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 import type { ImagingStudy } from "../types.js";
 import { ImagingToothVisitGroup } from "./ImagingToothVisitGroup.js";
 import { downloadStudyImageAsJpg, printStudyForPatient } from "../imagingExportPrintHelper.js";
@@ -63,40 +64,46 @@ export const ImagingToolbarRightActions: React.FC<Props> = ({
 			/>
 			{previewSrc && (
 				<>
-					<button
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						className={actionBtnClass}
 						type="button"
 						data-testid="btn-print-xray"
 						title="Печать снимка с протоколом для пациента"
 						aria-label="Печать снимка"
 						onClick={handlePrint}
+						leftIcon={<Printer size={13} aria-hidden="true" />}
 					>
-						<Printer size={13} aria-hidden="true" />
-						<span className="text-xs font-semibold">Печать</span>
-					</button>
-					<button
+						Печать
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						className={actionBtnClass}
 						type="button"
 						data-testid="btn-download-jpg"
 						title="Скачать снимок в формате JPG"
 						aria-label="Скачать снимок JPG"
 						onClick={handleDownloadJpg}
+						leftIcon={<Download size={13} aria-hidden="true" />}
 					>
-						<Download size={13} aria-hidden="true" />
-						<span className="text-xs font-semibold">JPG</span>
-					</button>
+						JPG
+					</DenteButton>
 				</>
 			)}
-			<button
-				className="viewer-tool-button h-8 px-3 rounded-xl border border-[#26332f] bg-[#141c19] text-[#cbd5e1] hover:text-[#f8fafc] hover:bg-[#1d2824] active:scale-95 transition-all inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer shadow-2xs"
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				className="viewer-tool-button h-8 px-3 rounded-xl border border-[#26332f] bg-[#141c19] text-[#cbd5e1] hover:text-[#f8fafc] hover:bg-[#1d2824]"
 				type="button"
 				title="Сбросить все параметры просмотра"
 				aria-label="Сбросить настройки снимка"
 				onClick={onReset}
+				leftIcon={<RefreshCw size={13} aria-hidden="true" />}
 			>
-				<RefreshCw size={13} aria-hidden="true" />
-				<span className="text-xs font-semibold">Сброс</span>
-			</button>
+				Сброс
+			</DenteButton>
 		</div>
 	);
 };

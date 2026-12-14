@@ -9,6 +9,7 @@ import { ClinicalRulerOverlay } from "./clinicalImageViewer/ClinicalRulerOverlay
 import { ClinicalEmptyDropzone } from "./clinicalImageViewer/ClinicalEmptyDropzone.js";
 import { useClinicalImageInteractions } from "./clinicalImageViewer/useClinicalImageInteractions.js";
 import { VisionOverlayLayer } from "./VisionOverlayLayer.js";
+import { DenteButton } from "../ui/DenteButton.js";
 
 export type { ClinicalImageViewerProps, ViewerRulerMeasurement };
 export { extractTransformParams };
@@ -86,7 +87,7 @@ export function ClinicalImageViewer({
 
 	return (
 		<div
-			className="clinical-image-container relative w-full h-full min-h-[300px] max-h-full flex-1 flex items-center justify-center overflow-hidden bg-[#090d0c] text-[#f1f5f9] rounded-xl border border-[#1f2926] shadow-inner"
+			className="clinical-image-container relative w-full h-full min-h-[240px] max-h-full flex-1 flex flex-col overflow-hidden bg-[#090d0c] text-[#f1f5f9] rounded-xl border border-[#1f2926] shadow-inner"
 			data-radiology-darkroom="true"
 			ref={containerRef}
 			role={isRulerActive || isPanActive ? "region" : "img"}
@@ -95,65 +96,72 @@ export function ClinicalImageViewer({
 			onMouseDown={handleMouseDown}
 			style={containerStyle}
 		>
-			{(toothCode || studyTitle) && (
-				<div className="clinical-darkroom-hud absolute top-2 left-2 z-20 pointer-events-none px-2.5 py-1 rounded-md bg-[#090d0c]/88 border border-[var(--primary)]/40 text-[#f1f5f9] text-xs font-semibold flex items-center gap-2 shadow-xs">
-					{toothCode && <span className="text-[#5eead4] font-mono font-bold">Зуб #{toothCode}</span>}
-					<span className="text-[#cbd5e1] font-normal max-w-[260px]">{studyTitle || "Рентген-снимок"}</span>
+			{(toothCode || studyTitle || isRulerActive || (studyId && attentionZones && attentionZones.length > 0)) && (
+				<div className="clinical-darkroom-passport shrink-0 flex items-center justify-between gap-2 px-3 py-1 bg-[#0e1412] border-b border-[#1f2926] text-xs">
+					<div className="flex items-center gap-2 min-w-0">
+						{toothCode && <span className="text-[#5eead4] font-mono font-bold shrink-0">Зуб #{toothCode}</span>}
+						{(toothCode || studyTitle) && (
+							<span className="text-[#cbd5e1] truncate">{studyTitle || "Рентген-снимок"}</span>
+						)}
+					</div>
+					<div className="flex items-center gap-2 shrink-0">
+						{isRulerActive && (
+							<span className={isCalibrated === false ? "text-amber-400 font-medium" : "text-[#5eead4] font-mono font-medium"}>
+								{isCalibrated === false
+									? `⚠️ Требуется калибровка (${pixelSpacingMm} мм/пкс)`
+									: `Калибровка: ${pixelSpacingMm} мм/пкс`}
+							</span>
+						)}
+						{studyId && attentionZones && attentionZones.length > 0 && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => setOverlayVisible((prev) => !prev)}
+								data-testid="vision-overlay-toggle-btn"
+								className="px-2 py-0.5 rounded-md bg-[#151d1b] border border-[var(--primary)]/40 text-[#f1f5f9] text-xs font-medium hover:bg-[#1c2623]"
+							>
+								{overlayVisible
+									? `Скрыть области (${attentionZones.length})`
+									: `Подсветка снимка (${attentionZones.length})`}
+							</DenteButton>
+						)}
+					</div>
 				</div>
 			)}
 
-			{isRulerActive && (
-				<div className="clinical-darkroom-hud absolute top-2 right-2 z-20 pointer-events-none px-2.5 py-1 rounded-md bg-[#090d0c]/88 border border-white/15 text-[#f1f5f9] text-xs flex items-center gap-1.5 shadow-xs">
-					{isCalibrated === false ? (
-						<span className="text-amber-400 font-medium">⚠️ Требуется калибровка ({pixelSpacingMm} мм/пкс)</span>
-					) : (
-						<span className="text-[#5eead4] font-mono font-medium">Калибровка: {pixelSpacingMm} мм/пкс</span>
-					)}
-				</div>
-			)}
+			<div className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden bg-[#090d0c]">
+				<img
+					ref={imageRef}
+					src={resolvedImageUrl}
+					alt={studyTitle || "Рентгеновский снимок"}
+					decoding="async"
+					className="clinical-xray-img max-w-none transition-transform duration-75 select-none"
+					style={{
+						filter: viewerFilter,
+						transform: viewerTransform ?? "none",
+						transformOrigin: "center center",
+					}}
+					onError={() => setImageLoadError(true)}
+				/>
 
-			<img
-				ref={imageRef}
-				src={resolvedImageUrl}
-				alt={studyTitle || "Рентгеновский снимок"}
-				decoding="async"
-				className="clinical-xray-img max-w-none transition-transform duration-75 select-none"
-				style={{
-					filter: viewerFilter,
-					transform: viewerTransform ?? "none",
-					transformOrigin: "center center",
-				}}
-				onError={() => setImageLoadError(true)}
-			/>
+				<ClinicalRulerOverlay
+					activeMeasurements={activeMeasurements}
+					isRulerActive={isRulerActive}
+					transformStr={viewerTransform}
+					drawingRuler={drawingRuler}
+					onDeleteMeasurement={deleteMeasurement}
+				/>
 
-			<ClinicalRulerOverlay
-				activeMeasurements={activeMeasurements}
-				isRulerActive={isRulerActive}
-				transformStr={viewerTransform}
-				drawingRuler={drawingRuler}
-				onDeleteMeasurement={deleteMeasurement}
-			/>
-
-			{studyId && attentionZones && attentionZones.length > 0 && (
-				<>
-					<button
-						type="button"
-						onClick={() => setOverlayVisible((prev) => !prev)}
-						data-testid="vision-overlay-toggle-btn"
-						className="absolute top-2 right-2 z-20 px-2.5 py-1 max-md:min-h-[44px] max-md:px-3 rounded-md bg-[#090d0c]/88 border border-[var(--primary)]/40 text-[#f1f5f9] text-xs font-medium cursor-pointer hover:bg-[#151d1b]"
-					>
-						{overlayVisible
-							? `Скрыть области (${attentionZones.length})`
-							: `Подсветка снимка (${attentionZones.length})`}
-					</button>
+				{studyId && attentionZones && attentionZones.length > 0 && (
 					<VisionOverlayLayer
 						studyId={studyId}
 						deviceModel={deviceModel}
 						zones={attentionZones}
 						visible={overlayVisible}
 					/>
-				</>
-			)}
+				)}
+			</div>
 		</div>
 	);
 }

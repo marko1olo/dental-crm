@@ -1,6 +1,7 @@
 import React from "react";
 import { Check } from "lucide-react";
 import { ToothCaries } from "../../../icons/DentalIcons";
+import { DenteButton } from "../../../ui";
 import {
 	TOP_12_AMBULATORY_PRESETS,
 	type DentalIcd10Item,
@@ -25,18 +26,19 @@ export const Icd10QuickPresets: React.FC<Icd10QuickPresetsProps> = ({
 				{TOP_12_AMBULATORY_PRESETS.map((preset) => {
 					const isSelected = selectedCode === preset.code;
 					return (
-						<button
+						<DenteButton
 							key={preset.code}
-							type="button"
+							variant="ghost"
+							size="sm"
 							className={`min-w-0 icd10-preset-chip ${isSelected ? "is-selected" : ""}`}
 							onClick={() => onSelectDiagnosis(preset)}
 							data-testid={`top12-preset-${preset.code}`}
 							title={`${preset.code} — ${preset.titleRu}`}
+							rightIcon={isSelected ? <Check size={16} color="var(--teal)" aria-hidden="true" /> : undefined}
 						>
-							<span className="icd10-chip-code shrink-0">{preset.code}</span>
+							<span className="icd10-chip-code shrink-0 mr-1.5">{preset.code}</span>
 							<span className="icd10-chip-title truncate min-w-0">{preset.shortTitleRu}</span>
-							{isSelected && <Check size={16} color="var(--teal)" aria-hidden="true" className="shrink-0 ml-1" />}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

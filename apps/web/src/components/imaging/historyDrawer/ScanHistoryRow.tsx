@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Loader2, ScanLine, Trash2, ZoomIn } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { XrayHistoryItem } from "./types";
 
 interface Props {
@@ -23,15 +24,13 @@ export const ScanHistoryRow: React.FC<Props> = ({
 
 	return (
 		<div key={scan.id} data-testid={`xray-scan-history-row-${scan.id}`} style={{ display: "flex", alignItems: "stretch", gap: "6px" }}>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => onLoadHistoryScan(scan)}
 				data-testid={`xray-scan-open-${scan.id}`}
-				style={{
-					flex: 1, display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px",
-					borderRadius: "8px", border: "1px solid var(--line)", background: "var(--paper-soft)",
-					cursor: "pointer", textAlign: "left", transition: "all 0.15s", minWidth: 0,
-				}}
+				className="flex-1 h-auto !justify-start px-3 py-2.5 min-w-0 text-left font-normal"
 			>
 				<div
 					style={{
@@ -52,24 +51,19 @@ export const ScanHistoryRow: React.FC<Props> = ({
 					</div>
 				</div>
 				<ZoomIn size={14} style={{ color: "var(--muted)", flexShrink: 0 }} />
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				data-testid={`xray-scan-delete-${scan.id}`}
 				aria-label={`Удалить снимок ${scan.originalFilename ?? scan.id}`}
 				title="Удалить из архива"
 				disabled={isDeleting}
 				onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDeleteScan(scan); }}
-				style={{
-					width: "32px", height: "32px", minHeight: "32px", flexShrink: 0, borderRadius: "6px",
-					border: "1px solid var(--line)", background: "var(--paper)",
-					color: isDeleting ? "var(--muted)" : "var(--rust, #c62828)",
-					cursor: isDeleting ? "wait" : "pointer",
-					display: "flex", alignItems: "center", justifyContent: "center",
-				}}
-			>
-				{isDeleting ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />}
-			</button>
+				className="shrink-0"
+				leftIcon={isDeleting ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" className="text-[var(--danger)]" />}
+			/>
 		</div>
 	);
 };

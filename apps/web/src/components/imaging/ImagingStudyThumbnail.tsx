@@ -102,9 +102,9 @@ export function ImagingStudyThumbnail({
 			<img
 				src={src}
 				alt=""
-				loading="lazy"
+				loading="eager"
 				decoding="async"
-				className="w-full h-full object-cover"
+				className="w-full h-full object-cover bg-[#090d11]"
 				onError={() => setHasError(true)}
 			/>
 		);
@@ -114,9 +114,9 @@ export function ImagingStudyThumbnail({
 		<img
 			src={src}
 			alt=""
-			loading="lazy"
+			loading="eager"
 			decoding="async"
-			className="w-12 h-12 object-cover rounded-lg shrink-0 aspect-square border border-[var(--line)] bg-[var(--paper-soft)]"
+			className="w-12 h-12 object-cover rounded-lg shrink-0 aspect-square border border-[#23303d] bg-[#090d11]"
 			style={{
 				width: "48px",
 				height: "48px",

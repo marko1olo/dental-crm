@@ -47,8 +47,8 @@ export const BeforeAfterSideBySideView: React.FC<BeforeAfterSideBySideViewProps>
 
 			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', width: '100%', height: '520px' }}>
 				<div style={panelStyle}>
-					{beforeSlotRecord.imageUrl ? (
-						<img src={beforeSlotRecord.imageUrl} alt="До лечения" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scale(${zoomScale}) rotate(${beforeRotation}deg) translate(${panOffset.x}px, ${panOffset.y}px)` }} />
+					{(beforeSlotRecord.previewUrl || beforeSlotRecord.imageUrl) ? (
+						<img src={beforeSlotRecord.previewUrl || beforeSlotRecord.imageUrl} alt="До лечения" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scale(${zoomScale}) rotate(${beforeRotation}deg) translate(${panOffset.x}px, ${panOffset.y}px)` }} />
 					) : (
 						<div data-testid="side-by-side-before-placeholder" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', color: 'var(--muted, #64748b)' }}>
 							<Camera size={32} style={{ opacity: 0.5 }} /><span style={{ fontSize: '12px', fontWeight: 600 }}>Нет кадра «До»</span>
@@ -60,8 +60,8 @@ export const BeforeAfterSideBySideView: React.FC<BeforeAfterSideBySideViewProps>
 				</div>
 
 				<div style={panelStyle}>
-					{afterSlotRecord.imageUrl ? (
-						<img src={afterSlotRecord.imageUrl} alt="После лечения" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scale(${zoomScale}) rotate(${afterRotation}deg) translate(${panOffset.x}px, ${panOffset.y}px)` }} />
+					{(afterSlotRecord.previewUrl || afterSlotRecord.imageUrl) ? (
+						<img src={afterSlotRecord.previewUrl || afterSlotRecord.imageUrl} alt="После лечения" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scale(${zoomScale}) rotate(${afterRotation}deg) translate(${panOffset.x}px, ${panOffset.y}px)` }} />
 					) : (
 						<div data-testid="side-by-side-after-placeholder" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', color: 'var(--muted, #64748b)' }}>
 							<Camera size={32} style={{ opacity: 0.5 }} /><span style={{ fontSize: '12px', fontWeight: 600 }}>Нет кадра «После»</span>

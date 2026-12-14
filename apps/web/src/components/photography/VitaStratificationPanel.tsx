@@ -1,6 +1,8 @@
 import React from 'react';
 import { Layers } from 'lucide-react';
 import { STUMP_NATURAL_DIE_SHADES, SHADE_SWATCH_MAP } from '../lab/labShadesData';
+import { DenteInput } from '../ui/DenteInput';
+import { DenteSelect } from '../ui/DenteSelect';
 import type { VitaStratificationState } from './VitaShadeSelector';
 
 export interface VitaStratificationPanelProps {
@@ -22,30 +24,31 @@ export const VitaStratificationPanel: React.FC<VitaStratificationPanelProps> = (
 			</div>
 			<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
 				{zones.map((z) => (
-					<div key={z.key} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-						<span style={{ fontSize: '11px', fontWeight: 700 }}>{z.label}:</span>
-						<span style={{ fontSize: '10px', color: 'var(--muted, #64748b)' }}>{z.desc}</span>
-						<input
-							type="text"
+					<div key={z.key} className="flex flex-col gap-0.5">
+						<span className="text-[11px] font-bold text-[var(--ink)]">{z.label}:</span>
+						<span className="text-[10px] text-[var(--muted)]">{z.desc}</span>
+						<DenteInput
 							value={strat[z.key] || ''}
 							onChange={(e) => onChange({ [z.key]: e.target.value.toUpperCase() })}
-							style={{ minHeight: '32px', padding: '2px 6px', borderRadius: '6px', border: '1px solid var(--line, #cbd5e1)', background: 'var(--paper, #fff)', color: 'var(--ink, #0f172a)', fontSize: '12px', fontWeight: 700 }}
+							className="font-bold"
 						/>
 					</div>
 				))}
-				<div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-					<span style={{ fontSize: '11px', fontWeight: 700 }}>Цвет культи (ND):</span>
-					<span style={{ fontSize: '10px', color: 'var(--muted, #64748b)' }}>Культевая шкала</span>
-					<select
+				<div className="flex flex-col gap-0.5">
+					<span className="text-[11px] font-bold text-[var(--ink)]">Цвет культи (ND):</span>
+					<span className="text-[10px] text-[var(--muted)]">Культевая шкала</span>
+					<DenteSelect
+						ariaLabel="Цвет культи (ND)"
 						value={strat.stump || ''}
-						onChange={(e) => onChange({ stump: e.target.value })}
-						style={{ minHeight: '32px', padding: '2px 6px', borderRadius: '6px', border: '1px solid var(--line, #cbd5e1)', background: 'var(--paper, #fff)', color: 'var(--ink, #0f172a)', fontSize: '12px', fontWeight: 700 }}
-					>
-						<option value="">Не выбрано</option>
-						{STUMP_NATURAL_DIE_SHADES.map((nd) => (
-							<option key={nd.id} value={nd.id}>{nd.name}</option>
-						))}
-					</select>
+						onChange={(value) => onChange({ stump: value })}
+						options={[
+							{ value: '', label: 'Не выбрано' },
+							...STUMP_NATURAL_DIE_SHADES.map((nd) => ({
+								value: nd.id,
+								label: nd.name,
+							})),
+						]}
+					/>
 				</div>
 			</div>
 		</div>

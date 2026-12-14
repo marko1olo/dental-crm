@@ -1,6 +1,7 @@
 import React from "react";
 import { Wifi, WifiOff, RefreshCw } from "lucide-react";
 import type { OfflineStore } from "../../../store/offlineStore.js";
+import { DenteButton } from "../../ui";
 
 interface DiagnosticDrawerOfflineTabProps {
 	offlineStore: OfflineStore;
@@ -48,20 +49,24 @@ export const DiagnosticDrawerOfflineTab: React.FC<DiagnosticDrawerOfflineTabProp
 				</div>
 			</div>
 
-			<div style={{ display: "flex", gap: 10 }}>
-				<button
-					type="button"
-					className="dente-diagnostic-action-btn dente-diagnostic-primary-btn"
-					aria-busy={offlineStore.isSyncing}
+			<div className="flex flex-wrap gap-2.5">
+				<DenteButton
+					variant="primary"
+					size="md"
+					loading={offlineStore.isSyncing}
 					onClick={() => { if (!offlineStore.isSyncing) offlineStore.syncOutbox(); }}
+					leftIcon={<RefreshCw size={15} />}
 				>
-					<RefreshCw size={15} className={offlineStore.isSyncing ? "dente-spin" : ""} />
-					<span>{offlineStore.isSyncing ? "Синхронизация..." : "Синхронизировать сейчас"}</span>
-				</button>
-				<button type="button" className="dente-diagnostic-action-btn" onClick={() => offlineStore.refreshQueue()}>
-					<RefreshCw size={15} />
-					<span>Обновить статус</span>
-				</button>
+					{offlineStore.isSyncing ? "Синхронизация..." : "Синхронизировать сейчас"}
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
+					onClick={() => offlineStore.refreshQueue()}
+					leftIcon={<RefreshCw size={15} />}
+				>
+					Обновить статус
+				</DenteButton>
 			</div>
 
 			{offlineStore.pendingMutations.length > 0 && (

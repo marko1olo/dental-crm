@@ -4,6 +4,7 @@
 
 import React from "react";
 import { FolderSearch, RefreshCw, X } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface DicomImportHeaderProps {
 	isScanning: boolean;
@@ -35,24 +36,25 @@ export const DicomImportHeader: React.FC<DicomImportHeaderProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
+					loading={isScanning}
 					onClick={onScanNow}
-					disabled={isScanning}
-					className="inline-flex items-center gap-1.5 h-8 px-3.5 text-[13px] font-semibold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs active:scale-95 transition-all cursor-pointer disabled:opacity-50"
 					data-testid="btn-dicom-daemon-scan-now"
+					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} />}
 				>
-					<RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} />
-					<span>{isScanning ? "Сканирование..." : "Сканировать сейчас"}</span>
-				</button>
-				<button
+					{isScanning ? "Сканирование..." : "Сканировать сейчас"}
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="h-8 w-8 flex items-center justify-center rounded-lg border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
 					aria-label="Закрыть"
-				>
-					<X className="w-4 h-4" />
-				</button>
+					leftIcon={<X className="w-4 h-4" />}
+				/>
 			</div>
 		</div>
 	);

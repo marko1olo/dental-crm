@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { ImagingExportOptions } from "../types";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { fetchActiveTelegramChatLinksCountApi } from "../../../services/imagingApi";
 import { exportCanvasToJpeg } from "../../radiology/radiologyDicomExporter.js";
 import { exportSnapshotToClinicalRecord } from "../../radiology/radiologyExportService.js";
 import type { ImagingExportModalProps } from "./types";
@@ -114,17 +115,7 @@ export function useImagingExport(props: ImagingExportModalProps) {
 
 		setIsSaving(true);
 		try {
-			const params = new URLSearchParams({
-				subjectType: "patient",
-				subjectId: patientId,
-			});
-			const res = await fetch(`/api/telegram/chat-links?${params.toString()}`);
-			if (!res.ok) {
-				showToast("Не удалось проверить статус привязки Telegram у пациента.", "error");
-				return;
-			}
-			const rawData: unknown = await res.json();
-			const activeLinkCount = countActiveTelegramLinks(rawData);
+			const activeLinkCount = await fetchActiveTelegramChatLinksCountApi(patientId);
 
 			if (activeLinkCount === 0) {
 				showToast("Telegram не привязан к карточке пациента. Привязка настраивается в карточке.", "warning");
@@ -136,8 +127,9 @@ export function useImagingExport(props: ImagingExportModalProps) {
 				"success",
 			);
 			onClose();
-		} catch {
-			showToast("Ошибка связи с сервером при отправке в Telegram.", "error");
+		} catch (err: unknown) {
+			clientLogger.warn("[useImagingExport] Telegram export check failed", err);
+			showToast(err instanceof Error ? err.message : "Ошибка связи с сервером при отправке в Telegram.", "error");
 		} finally {
 			setIsSaving(false);
 		}

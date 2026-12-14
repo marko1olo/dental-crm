@@ -5,6 +5,7 @@
 
 import React, { useState } from "react";
 import { FolderSearch } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton.js";
 import { DicomImportManagerModal } from "./DicomImportManagerModal.js";
 import { useDicomDaemonStatus, type DicomDaemonStatusPayload } from "./autodetect/useDicomDaemonStatus.js";
 
@@ -27,10 +28,12 @@ export const DicomAutoDetectStatusBadge: React.FC<DicomAutoDetectStatusBadgeProp
 
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => setIsModalOpen(true)}
-				className={`inline-flex items-center gap-2 px-2.5 py-1 text-xs font-medium rounded-full transition-all duration-200 border cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-offset-1 ${className}`}
+				className={`rounded-full px-2.5 gap-2 ${className}`}
 				style={{
 					background: hasPending ? "var(--warn-soft, rgba(234, 179, 8, 0.12))" : "var(--paper, #ffffff)",
 					borderColor: hasPending ? "var(--warn, #eab308)" : "var(--line, #e2e8f0)",
@@ -68,7 +71,7 @@ export const DicomAutoDetectStatusBadge: React.FC<DicomAutoDetectStatusBadgeProp
 				) : (
 					<span className="text-xs opacity-75">{isDaemonActive ? "активен" : "остановлен"}</span>
 				)}
-			</button>
+			</DenteButton>
 
 			{isModalOpen && (
 				<DicomImportManagerModal

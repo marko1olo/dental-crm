@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Camera, Folder, Scan, UploadCloud } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface Props {
 	onPickFiles: () => void;
@@ -21,52 +22,56 @@ export const ImagingStageButtons: React.FC<Props> = ({
 }) => {
 	return (
 		<div className="flex flex-col items-center gap-2.5 w-full pt-1">
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="md"
 				data-testid="btn-empty-state-upload-xray"
 				onClick={onPickFiles}
-				className="secondary-button h-10 px-5 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)] shadow-xs cursor-pointer transition-colors active:scale-98"
 				title="Загрузить снимок RVG, КТ, ОПТГ, DICOM или фотопротокол"
+				leftIcon={<UploadCloud size={16} aria-hidden="true" className="text-[var(--primary)] shrink-0" />}
 			>
-				<UploadCloud size={16} aria-hidden="true" className="text-[var(--primary)] shrink-0" />
-				<span>Загрузить снимок</span>
-			</button>
+				Загрузить снимок
+			</DenteButton>
 
 			<div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
 				{onPickFolder && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onPickFolder}
-						className="secondary-button h-8 px-2.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
 						title="Выбрать папку КЛКТ или серию срезов"
+						leftIcon={<Folder size={13} className="text-[var(--ink-muted)]" />}
 					>
-						<Folder size={13} className="text-[var(--ink-muted)]" />
-						<span>Папка КТ</span>
-					</button>
+						Папка КТ
+					</DenteButton>
 				)}
 
 				{onOpenRvgCapture && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenRvgCapture}
-						className="secondary-button h-8 px-2.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
 						title="Прямой захват с визиографа (Vatech, EzSensor, KaVo)"
+						leftIcon={<Scan size={13} className="text-[var(--primary)]" />}
 					>
-						<Scan size={13} className="text-[var(--primary)]" />
-						<span>Захват RVG</span>
-					</button>
+						Захват RVG
+					</DenteButton>
 				)}
 
 				{onCaptureCamera && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onCaptureCamera}
-						className="secondary-button h-8 px-2.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
 						title="Снимок с веб-камеры или негатоскопа"
+						leftIcon={<Camera size={13} className="text-[var(--ink-muted)]" />}
 					>
-						<Camera size={13} className="text-[var(--ink-muted)]" />
-						<span>Камера</span>
-					</button>
+						Камера
+					</DenteButton>
 				)}
 			</div>
 		</div>

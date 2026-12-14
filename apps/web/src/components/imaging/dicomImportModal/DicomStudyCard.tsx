@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Layers, UserCheck, Trash2 } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { PendingStudyItem } from "./types";
 
 interface DicomStudyCardProps {
@@ -58,26 +59,28 @@ export const DicomStudyCard: React.FC<DicomStudyCardProps> = ({
 				{study.patientId && (() => {
 					const targetPatientId = study.patientId;
 					return (
-						<button
+						<DenteButton
 							type="button"
-							disabled={isPending}
+							variant="secondary"
+							size="sm"
+							loading={isPending}
 							onClick={() => onBind(study.id, targetPatientId)}
-							className="inline-flex items-center gap-1.5 h-8 px-3 text-[13px] font-semibold rounded-lg text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+							leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
 						>
-							<UserCheck className="w-3.5 h-3.5" />
-							<span>Привязать к карте</span>
-						</button>
+							Привязать к карте
+						</DenteButton>
 					);
 				})()}
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					disabled={isPending}
 					onClick={() => onDismiss(study.id)}
-					className="h-8 w-8 flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-rose-600 hover:border-rose-400/50 transition-colors cursor-pointer shadow-2xs"
 					title="Скрыть снимок"
-				>
-					<Trash2 className="w-4 h-4" />
-				</button>
+					aria-label="Скрыть снимок"
+					leftIcon={<Trash2 className="w-4 h-4" />}
+				/>
 			</div>
 		</div>
 	);

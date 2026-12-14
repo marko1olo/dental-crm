@@ -1,5 +1,6 @@
 import React from "react";
 import type { SurfaceKey } from "../toothSurfacesConstants";
+import { DenteButton } from "../../ui";
 
 interface ToothSurfacesComboRowProps {
 	currentSurfaces: SurfaceKey[];
@@ -21,39 +22,43 @@ export const ToothSurfacesComboRow: React.FC<ToothSurfacesComboRowProps> = ({
 			<span className="dente-surface-label">
 				Выбор поверхностей поражения: <strong>{currentSurfaces.length > 0 ? currentSurfaces.join("") : "Интактно"}</strong>
 			</span>
-			<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-				<button
-					type="button"
+			<div className="flex items-center gap-1.5">
+				<DenteButton
+					variant={isMOD ? "primary" : "secondary"}
+					size="sm"
 					onClick={() => onSetSurfaces(["M", "O", "D"])}
 					className={`dente-surface-quick-combo-btn ${isMOD ? "active" : ""}`}
 					title="Медиально-окклюзионно-дистальная (MOD)"
 				>
 					MOD
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant={isMO ? "primary" : "secondary"}
+					size="sm"
 					onClick={() => onSetSurfaces(["M", "O"])}
 					className={`dente-surface-quick-combo-btn ${isMO ? "active" : ""}`}
 					title="Медиально-окклюзионная (MO)"
 				>
 					MO
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant={isOD ? "primary" : "secondary"}
+					size="sm"
 					onClick={() => onSetSurfaces(["O", "D"])}
 					className={`dente-surface-quick-combo-btn ${isOD ? "active" : ""}`}
 					title="Окклюзионно-дистальная (OD)"
 				>
 					OD
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClearSurfaces}
 					className="dente-text-action-btn"
 					title="Очистить поверхности (интактно)"
 				>
 					Сбросить
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

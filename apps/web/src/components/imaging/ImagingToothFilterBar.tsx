@@ -1,4 +1,6 @@
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton.js";
+import { DenteSelect } from "../ui/DenteSelect.js";
 import { FDI_TOOTH_GROUPS } from "./fdiToothOptions.js";
 
 export interface ImagingToothFilterBarProps {
@@ -22,58 +24,50 @@ export const ImagingToothFilterBar: React.FC<ImagingToothFilterBarProps> = ({
 				<span className="text-[11px] font-bold text-[var(--muted)] px-1 shrink-0">
 					Зуб:
 				</span>
-				<button
+				<DenteButton
 					type="button"
-					className={`h-6 min-h-[24px] px-2 rounded text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
-						effectiveToothFilter === "all"
-							? "bg-[var(--primary)] text-white shadow-2xs"
-							: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-					}`}
+					variant={effectiveToothFilter === "all" ? "primary" : "secondary"}
+					size="sm"
+					className="h-7 min-h-[28px] px-2 text-[11px] font-semibold shrink-0"
 					onClick={() => onToothChange("all")}
 					data-testid="tooth-filter-all"
 				>
 					Все
-				</button>
+				</DenteButton>
 				{availableTeeth.map((tooth) => {
 					const isSelected = effectiveToothFilter === tooth;
 					return (
-						<button
+						<DenteButton
 							key={tooth}
 							type="button"
-							className={`h-6 min-h-[24px] px-2 rounded text-[11px] font-semibold font-mono shrink-0 transition-colors cursor-pointer ${
-								isSelected
-									? "bg-[var(--primary)] text-white shadow-2xs"
-									: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--primary)]"
-							}`}
+							variant={isSelected ? "primary" : "secondary"}
+							size="sm"
+							className="h-7 min-h-[28px] px-2 text-[11px] font-semibold font-mono shrink-0"
 							onClick={() => onToothChange(isSelected ? "all" : tooth)}
 							data-testid={`tooth-filter-${tooth}`}
 							title={`Показать снимки для зуба ${tooth}`}
 						>
 							#{tooth}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
 			<div className="flex items-center gap-1 shrink-0">
-				<select
-					className="h-6 min-h-[24px] px-1.5 text-[11px] font-medium rounded bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-teal-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--teal)]"
+				<DenteSelect
 					value={effectiveToothFilter}
-					onChange={(e) => onToothChange(e.target.value)}
-					data-testid="fdi-tooth-select"
-					aria-label="Выбрать зуб по формуле FDI"
-					title="Выбрать любой зуб по классификации FDI (11..48, 51..85)"
-				>
-					<option value="all">Выбор зуба</option>
-					{FDI_TOOTH_GROUPS.map((grp) => (
-						<optgroup key={grp.label} label={grp.label}>
-							{grp.options.map((opt) => (
-								<option key={opt.value} value={opt.value}>
-									{opt.label}
-								</option>
-							))}
-						</optgroup>
-					))}
-				</select>
+					onChange={onToothChange}
+					testId="fdi-tooth-select"
+					ariaLabel="Выбрать зуб по формуле FDI"
+					options={[
+						{ value: "all", label: "Выбор зуба" },
+						...FDI_TOOTH_GROUPS.flatMap((grp) =>
+							grp.options.map((opt) => ({
+								value: opt.value,
+								label: `${grp.label}: ${opt.label}`,
+							})),
+						),
+					]}
+				/>
 			</div>
 		</section>
 	);

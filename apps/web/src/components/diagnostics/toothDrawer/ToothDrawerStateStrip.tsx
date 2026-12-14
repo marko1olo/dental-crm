@@ -1,5 +1,6 @@
 import React from "react";
 import type { ToothState } from "../../odontogram/ToothChart";
+import { DenteButton } from "../../ui";
 
 interface ToothDrawerStateStripProps {
 	currentState: ToothState;
@@ -27,16 +28,17 @@ export const ToothDrawerStateStrip: React.FC<ToothDrawerStateStripProps> = ({
 			{TOOTH_STATE_OPTIONS.map((opt) => {
 				const isSelected = currentState === opt.state;
 				return (
-					<button
+					<DenteButton
 						key={opt.state}
-						type="button"
+						variant={isSelected ? "primary" : "secondary"}
+						size="sm"
 						onClick={() => onQuickStateSelect(opt.state)}
 						className={`dente-state-quick-chip ${isSelected ? "active" : ""}`}
 						data-testid={`tooth-card-state-${opt.state}`}
 						title={opt.label}
 					>
-						<span>{opt.label}</span>
-					</button>
+						{opt.label}
+					</DenteButton>
 				);
 			})}
 		</div>

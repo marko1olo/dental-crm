@@ -3,11 +3,12 @@
  */
 
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export const COMPACT_FILTER_TABS: Array<{ key: string; label: string }> = [
 	{ key: "all", label: "Все" },
 	{ key: "periapical", label: "RVG" },
-	{ key: "opg", label: "Панорама ОПТГ" },
+	{ key: "opg", label: "ОПТГ" },
 	{ key: "cbct", label: "КТ" },
 	{ key: "photo", label: "Фото" },
 ];
@@ -30,20 +31,22 @@ export const ImagingHeaderFilterTabs: React.FC<Props> = ({
 			{COMPACT_FILTER_TABS.map((tab) => {
 				const isSelected = imagingKindFilter === tab.key;
 				return (
-					<button
+					<DenteButton
 						key={tab.key}
 						type="button"
+						variant="ghost"
+						size="sm"
 						role="tab"
 						aria-selected={isSelected}
 						onClick={() => setImagingKindFilter(tab.key)}
-						className={`h-8 min-h-[32px] px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+						className={`h-8 min-h-[32px] px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
 							isSelected
 								? "bg-[var(--paper-soft)] text-[var(--ink)] font-bold shadow-xs border border-[var(--line)]"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] border border-transparent"
+								: "text-[var(--ink-muted)]"
 						}`}
 					>
 						{tab.label}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</nav>

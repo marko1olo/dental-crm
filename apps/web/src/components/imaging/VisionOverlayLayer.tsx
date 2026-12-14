@@ -9,7 +9,7 @@ import { Check, Eye, EyeOff, MapPin, Sparkles, X } from "lucide-react";
 import type { RadiologyFeedbackCalibrationResponse } from "@dental/shared";
 import { showToast } from "../GlobalToast";
 import { submitRadiologyAiFeedback } from "../copilot/client/v2v5AiBrainApi";
-import { DenteBadge, DenteButton } from "../ui/index.js";
+import { DenteBadge, DenteButton, DenteSelect } from "../ui/index.js";
 
 export const VISION_GOST_DISCLAIMER_RU =
 	"Вспомогательная визуальная навигация, не является диагнозом";
@@ -206,14 +206,23 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 						: "#14b8a6";
 
 				return (
-					<button
+					<div
 						key={key}
-						type="button"
+						role="button"
+						tabIndex={0}
 						data-testid={`vision-zone-box-${effectiveTooth || key}`}
 						onClick={() => {
 							setSelectedKey(isSelected ? null : key);
 							setReassignTargetTooth(effectiveTooth || "36");
 							setIsReassigning(false);
+						}}
+						onKeyDown={(e) => {
+							if (e.key === "Enter" || e.key === " ") {
+								e.preventDefault();
+								setSelectedKey(isSelected ? null : key);
+								setReassignTargetTooth(effectiveTooth || "36");
+								setIsReassigning(false);
+							}
 						}}
 						aria-label={`Область внимания зуб ${effectiveTooth}: ${zone.label}`}
 						style={{
@@ -230,7 +239,7 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 						<span className="absolute -top-6 left-0 px-1.5 py-0.5 rounded bg-[#090d0c]/92 text-[11px] font-medium text-[#f1f5f9] whitespace-nowrap shadow-sm">
 							{effectiveTooth ? `Зуб ${effectiveTooth}` : zone.label}
 						</span>
-					</button>
+					</div>
 				);
 			})}
 
@@ -268,19 +277,17 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 
 					{isReassigning ? (
 						<div className="flex items-center gap-1.5">
-							<select
-								aria-label="Выберите зуб"
+							<DenteSelect
+								ariaLabel="Выберите зуб"
 								value={reassignTargetTooth}
-								onChange={(e) => setReassignTargetTooth(e.target.value)}
-								data-testid="vision-reassign-tooth-select"
-								className="h-9 max-md:h-11 flex-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2 text-xs text-[var(--ink)]"
-							>
-								{FDI_TEETH_OPTIONS.map((code) => (
-									<option key={code} value={code}>
-										Зуб {code}
-									</option>
-								))}
-							</select>
+								onChange={setReassignTargetTooth}
+								testId="vision-reassign-tooth-select"
+								className="flex-1"
+								options={FDI_TEETH_OPTIONS.map((code) => ({
+									value: code,
+									label: `Зуб ${code}`,
+								}))}
+							/>
 							<DenteButton
 								type="button"
 								variant="primary"

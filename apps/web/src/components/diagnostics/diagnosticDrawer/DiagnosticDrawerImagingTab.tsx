@@ -9,19 +9,31 @@ import { usePatientStore } from "../../../store/patientStore";
 import { useVisitStore } from "../../../store/visitStore";
 import { DiagnosticImagingMetricsGrid } from "./DiagnosticImagingMetricsGrid";
 import { DiagnosticImagingSensorsList } from "./DiagnosticImagingSensorsList";
+import { ResponsiveModalSurface } from "../../ui";
 
-export const DiagnosticDrawerImagingTab: React.FC = () => {
+export interface DiagnosticDrawerImagingTabProps {
+	readonly onOverlayActiveChange?: ((active: boolean) => void) | undefined;
+}
+
+export const DiagnosticDrawerImagingTab: React.FC<DiagnosticDrawerImagingTabProps> = ({
+	onOverlayActiveChange,
+}) => {
 	const [isPhotoOpen, setIsPhotoOpen] = useState(false);
 	const [isRvgOpen, setIsRvgOpen] = useState(false);
 	const [isViewerOpen, setIsViewerOpen] = useState(false);
 	const [isCheckingSensors, setIsCheckingSensors] = useState(false);
-	const [sensorStatus, setSensorStatus] = useState<string>("Готов к захвату (Auto-Trigger)");
+	const [sensorStatus, setSensorStatus] = useState<string>("Готов к съёмке с датчика");
+
+	React.useEffect(() => {
+		onOverlayActiveChange?.(isPhotoOpen || isRvgOpen || isViewerOpen);
+		return () => onOverlayActiveChange?.(false);
+	}, [isPhotoOpen, isRvgOpen, isViewerOpen, onOverlayActiveChange]);
 
 	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const patientCoreDraft = usePatientStore((s) => s.patientCoreDraft);
 	const activeToothNumber = useVisitStore((s) => s.activeToothNumber);
 
-	const patientName = patientCoreDraft.fullName?.trim() || (selectedPatientId ? `Пациент #${selectedPatientId}` : "Пациент не выбран");
+	const patientName = patientCoreDraft.fullName?.trim() || "Медкарта приёма";
 	const patientId = selectedPatientId || undefined;
 	const activeTooth = activeToothNumber ? String(activeToothNumber) : undefined;
 
@@ -47,51 +59,40 @@ export const DiagnosticDrawerImagingTab: React.FC = () => {
 
 	return (
 		<div className="dente-diagnostic-imaging-tab" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-			<div className="flex items-center justify-between pb-1">
-				<span className="text-xs font-semibold text-[var(--muted)]">
-					Радиодиагностика и снимки
-				</span>
-				<button
-					type="button"
-					onClick={() => setIsViewerOpen(true)}
-					className="px-2.5 py-1 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs transition-all"
-					data-testid="btn-open-study-viewer"
-				>
-					Открыть 2D просмотрщик
-				</button>
-			</div>
-
 			<DiagnosticImagingMetricsGrid
 				sensorStatus={sensorStatus}
 				isCheckingSensors={isCheckingSensors}
 				onOpenPhoto={() => setIsPhotoOpen(true)}
 				onOpenRvg={() => setIsRvgOpen(true)}
+				onOpenViewer={() => setIsViewerOpen(true)}
 				onCheckSensors={handleCheckSensors}
 			/>
 
 			<DiagnosticImagingSensorsList />
 
-			{isViewerOpen && (
-				<div
-					className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm p-4 sm:p-8 flex items-center justify-center animate-in fade-in"
-					data-testid="modal-visiograph-study-viewer"
-				>
-					<div className="w-full max-w-4xl h-[620px] max-h-[90vh]">
-						<SensorStudyViewer
-							patientName={patientName}
-							toothFdiCode={activeTooth || "11"}
-							onClose={() => setIsViewerOpen(false)}
-						/>
-					</div>
+			<ResponsiveModalSurface
+				open={isViewerOpen}
+				onClose={() => setIsViewerOpen(false)}
+				title="Просмотрщик 2D-снимков"
+				subtitle={patientName}
+				size="xl"
+				testId="modal-visiograph-study-viewer"
+			>
+				<div className="w-full h-[620px] max-h-[75vh] rounded-xl overflow-hidden bg-[#090d11]">
+					<SensorStudyViewer
+						patientName={patientName}
+						toothFdiCode={activeTooth || "11"}
+						onClose={() => setIsViewerOpen(false)}
+					/>
 				</div>
-			)}
+			</ResponsiveModalSurface>
 
 			{isPhotoOpen && (
 				<ClinicalPhotoProtocolModal
 					isOpen={true}
 					onClose={() => setIsPhotoOpen(false)}
 					patientName={patientName}
-					patientId={patientId || "pat_walkin"}
+					patientId={patientId}
 					doctorName="Лечащий врач"
 				/>
 			)}

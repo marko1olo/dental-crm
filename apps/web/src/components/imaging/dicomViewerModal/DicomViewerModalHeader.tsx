@@ -1,7 +1,9 @@
 import React from "react";
-import { Check, CheckCircle2, ChevronDown, FileText, Layers, Loader2, Sparkles, X, Zap } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, FileText, Layers, Sparkles, X, Zap } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
+import { DenteSegmented } from "../../ui/DenteSegmented.js";
 import { RADIOLOGY_STANDARD_PROTOCOLS } from "../../radiology/radiologyProtocols.js";
-import { RadiologyQuickFiltersPanel, type RadiologyQuickFilterState } from "../../radiology/RadiologyQuickFiltersPanel.js";
+import type { RadiologyQuickFilterState } from "../../radiology/RadiologyQuickFiltersPanel.js";
 
 export interface DicomViewerModalHeaderProps {
 	readonly title: string;
@@ -35,62 +37,109 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 	isNormaApplied, onInsertNormaToEmk, onInsertNormaTo043, isProtocolsDropdownOpen, setIsProtocolsDropdownOpen,
 	appliedProtocolId, onApplyProtocol, protocolsDropdownRef, isAnalyzing, aiReport,
 	onRunAiAnalysis, hasAiFindings, selectedFindingCodesCount, onToggleFindingsDrawer,
-	quickFilterState, onQuickFilterChange, onReset, onClose,
+	onClose,
 }) => {
-	const btnStyle = "border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2.5 py-1 shadow-2xs hover:border-[var(--teal)] transition-colors text-xs cursor-pointer inline-flex items-center gap-1.5 shrink-0";
 	const handleNormaClick = onInsertNormaToEmk ?? onInsertNormaTo043 ?? (() => {});
 
 	return (
-		<div className="h-[42px] min-h-[42px] bg-[var(--paper)] border-b border-[var(--line)] flex items-center justify-between px-3 gap-2 select-none flex-nowrap shrink-0 overflow-x-auto">
-			<div className="flex items-center gap-2 shrink-0">
-				<span className="bg-[var(--primary)] text-white font-extrabold text-[11px] px-2 py-0.5 rounded">RVG / DICOM</span>
-				<div className="flex items-center gap-0.5 bg-[var(--paper-soft)] rounded-lg p-0.5 border border-[var(--line)]">
-					<button type="button" onClick={() => onSwitchViewMode("2d")} className={`h-6 px-2 text-[11px] font-bold rounded cursor-pointer ${viewMode === "2d" ? "bg-[var(--teal-surface)] text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}>2D Срез</button>
-					<button type="button" data-testid="btn-dicom-switch-mpr" onClick={() => onSwitchViewMode("3d_mpr")} className="h-6 px-2 text-[11px] font-bold rounded cursor-pointer inline-flex items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--primary)]" title="Открыть каноническую 3D/MPR студию КЛКТ"><Layers size={11} /> 3D/MPR студия</button>
+		<div className="h-12 min-h-[48px] bg-[#0f151b] border-b border-[#1e2933] flex items-center justify-between px-3 gap-2 select-none flex-nowrap shrink-0 overflow-hidden text-slate-100">
+			<div className="flex items-center gap-2 min-w-0">
+				<span className="bg-[var(--primary)] text-white font-bold text-[11px] px-2 py-0.5 rounded shrink-0">RVG / DICOM</span>
+				<DenteSegmented
+					size="sm"
+					ariaLabel="Режим просмотра"
+					value={viewMode === "3d_mpr" ? "3d_mpr" : "2d"}
+					onChange={(val) => onSwitchViewMode(val === "3d_mpr" ? "3d_mpr" : "2d")}
+					options={[
+						{ value: "2d", label: "2D Срез" },
+						{ value: "3d_mpr", label: "3D/MPR студия", icon: <Layers size={12} />, testId: "btn-dicom-switch-mpr" },
+					]}
+				/>
+				<div className="hidden lg:flex flex-col ml-1 min-w-0 max-w-[320px]">
+					<div className="text-[11px] font-bold text-slate-100 truncate">{title} {toothFdiCode ? `· Зуб ${toothFdiCode}` : ""}</div>
+					<div className="text-[10px] text-slate-400 truncate">{patientName ? `${patientName} · ` : ""}{studyDate || "сегодня"}</div>
 				</div>
-				<div className="hidden sm:flex flex-col ml-1 max-w-[200px]">
-					<div className="text-[11px] font-bold text-[var(--ink)] truncate">{title} {toothFdiCode ? `· Зуб ${toothFdiCode}` : ""}</div>
-					<div className="text-[10px] text-[var(--ink-muted)] truncate">{patientName ? `${patientName} · ` : ""}{studyDate || "сегодня"}</div>
-				</div>
-			</div>
-
-			<div className="hidden md:flex items-center shrink-0">
-				<RadiologyQuickFiltersPanel filterState={quickFilterState} onFilterChange={onQuickFilterChange} onReset={onReset} orientation="horizontal" />
 			</div>
 
 			<div className="flex items-center gap-1.5 shrink-0">
-				<button type="button" data-testid="btn-dicom-norma-043" data-testid-emk="btn-dicom-norma-emk" onClick={handleNormaClick} className={`h-7 px-2.5 text-xs font-bold rounded-lg border cursor-pointer inline-flex items-center gap-1.5 ${isNormaApplied ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200"}`}>
-					{isNormaApplied ? <CheckCircle2 size={13} /> : <Zap size={13} className="text-emerald-500" />}
-					<span>{isNormaApplied ? "Норма внесена" : "Норма: патологии нет"}</span>
-				</button>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					data-testid="btn-dicom-norma-043"
+					onClick={handleNormaClick}
+					className={isNormaApplied ? "border-[var(--primary)] bg-[#143d38] text-[#5eead4]" : ""}
+					leftIcon={isNormaApplied ? <CheckCircle2 size={13} /> : <Zap size={13} className="text-[var(--primary)]" />}
+				>
+					{isNormaApplied ? "Норма внесена" : "Норма: патологии нет"}
+				</DenteButton>
 
 				<div className="relative" ref={protocolsDropdownRef}>
-					<button type="button" data-testid="btn-dicom-protocols-menu" onClick={() => setIsProtocolsDropdownOpen((p) => !p)} className={btnStyle}>
-						<FileText size={13} className="text-[var(--primary)]" /> <span>Протоколы</span> <ChevronDown size={11} />
-					</button>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						data-testid="btn-dicom-protocols-menu"
+						onClick={() => setIsProtocolsDropdownOpen((p) => !p)}
+						leftIcon={<FileText size={13} className="text-[var(--primary)]" />}
+						rightIcon={<ChevronDown size={11} />}
+					>
+						Протоколы
+					</DenteButton>
 					{isProtocolsDropdownOpen && (
-						<div className="absolute top-full right-0 mt-1 min-w-[240px] bg-[var(--paper)] border border-[var(--line)] rounded-lg shadow-2xl z-[40] p-1 flex flex-col gap-0.5">
+						<div className="absolute top-full right-0 mt-1 min-w-[240px] bg-[#0f151b] border border-[#1e2933] rounded-lg shadow-2xl z-[40] p-1 flex flex-col gap-0.5">
 							{RADIOLOGY_STANDARD_PROTOCOLS.map((preset) => (
-								<button key={preset.id} type="button" onClick={() => onApplyProtocol(preset)} data-testid={`btn-dicom-protocol-${preset.id}`} className={`w-full text-left px-2 py-1.5 rounded text-xs flex items-center gap-2 cursor-pointer ${appliedProtocolId === preset.id ? "bg-[var(--teal-surface)] text-[var(--primary)]" : "text-[var(--ink)] hover:bg-[var(--paper-soft)]"}`}>
-									<Check size={12} className={appliedProtocolId === preset.id ? "opacity-100" : "opacity-0"} />
-									<span>{preset.titleRu}</span>
-								</button>
+								<DenteButton
+									key={preset.id}
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => onApplyProtocol(preset)}
+									data-testid={`btn-dicom-protocol-${preset.id}`}
+									className={`w-full !justify-start px-2 py-1.5 text-xs ${appliedProtocolId === preset.id ? "bg-[#143d38] text-[#5eead4]" : "text-slate-100"}`}
+									leftIcon={<Check size={12} className={appliedProtocolId === preset.id ? "opacity-100" : "opacity-0"} />}
+								>
+									{preset.titleRu}
+								</DenteButton>
 							))}
 						</div>
 					)}
 				</div>
 
-				<button type="button" data-testid="btn-dicom-run-ai" onClick={onRunAiAnalysis} disabled={isAnalyzing} className={btnStyle}>
-					{isAnalyzing ? <><Loader2 size={13} className="animate-spin" /><span>Анализ...</span></> : <><Sparkles size={13} className="text-[var(--teal)]" /><span>{aiReport ? "ИИ-повтор" : "ИИ-анализ"}</span></>}
-				</button>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					data-testid="btn-dicom-run-ai"
+					onClick={onRunAiAnalysis}
+					loading={isAnalyzing}
+					leftIcon={<Sparkles size={13} className="text-[var(--primary)]" />}
+				>
+					{isAnalyzing ? "Анализ..." : aiReport ? "ИИ-повтор" : "ИИ-анализ"}
+				</DenteButton>
 
 				{hasAiFindings && (
-					<button type="button" onClick={onToggleFindingsDrawer} className={btnStyle}>
-						<Sparkles size={12} className="text-teal-400" /> <span>Находки ({selectedFindingCodesCount})</span>
-					</button>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={onToggleFindingsDrawer}
+						leftIcon={<Sparkles size={12} className="text-[var(--primary)]" />}
+					>
+						Находки ({selectedFindingCodesCount})
+					</DenteButton>
 				)}
 
-				<button type="button" onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-700 text-slate-400 hover:text-white cursor-pointer ml-1" title="Закрыть (Esc)"><X size={15} /></button>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={onClose}
+					aria-label="Закрыть"
+					title="Закрыть (Esc)"
+					className="text-slate-400 hover:text-white ml-1"
+					leftIcon={<X size={15} />}
+				/>
 			</div>
 		</div>
 	);

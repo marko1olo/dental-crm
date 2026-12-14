@@ -2,9 +2,16 @@
  * useDicomImportManager.ts — Управление очередью демона и привязкой исследований (Мандат 8b <= 120 строк).
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { showToast } from "../../GlobalToast.js";
-import { denteClinicalReadHeaders, denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	bindDicomDaemonPatientApi,
+	dismissDicomDaemonStudyApi,
+	fetchDicomDaemonPendingApi,
+	fetchDicomDaemonStatusApi,
+	triggerDicomDaemonScanNowApi,
+} from "../../../services/imagingApi";
 import type { PendingStudyItem, DicomImportTabType, DicomDaemonStatus } from "./types";
 
 export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void) {
@@ -14,54 +21,60 @@ export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void
 	const [isLoading, setIsLoading] = useState<boolean>(true);
 	const [isScanning, setIsScanning] = useState<boolean>(false);
 	const [actionPendingId, setActionPendingId] = useState<string | null>(null);
+	const loadAbortRef = useRef<AbortController | null>(null);
 
 	const loadData = useCallback(async () => {
+		loadAbortRef.current?.abort();
+		const controller = new AbortController();
+		loadAbortRef.current = controller;
 		try {
 			setIsLoading(true);
-			const [studiesRes, statusRes] = await Promise.all([
-				fetch("/api/imaging/daemon/pending", { headers: denteClinicalReadHeaders() }),
-				fetch("/api/imaging/daemon/status", { headers: denteClinicalReadHeaders() }),
+			const [pendingRes, statusRes] = await Promise.allSettled([
+				fetchDicomDaemonPendingApi({ signal: controller.signal }),
+				fetchDicomDaemonStatusApi({ signal: controller.signal }),
 			]);
-			if (studiesRes.ok) {
-				const sData = await studiesRes.json();
-				if (sData.success && Array.isArray(sData.pendingStudies)) {
-					setStudies(sData.pendingStudies);
-				}
+			if (controller.signal.aborted) return;
+			if (pendingRes.status === "fulfilled") {
+				setStudies(pendingRes.value.pendingStudies);
 			}
-			if (statusRes.ok) {
-				const stData = await statusRes.json();
-				if (stData.success && stData.status) {
-					setDaemonStatus(stData.status);
-				}
+			if (statusRes.status === "fulfilled" && statusRes.value) {
+				setDaemonStatus(statusRes.value);
 			}
-		} catch {
+		} catch (err: unknown) {
+			if (err instanceof DOMException && err.name === "AbortError") return;
+			clientLogger.warn("[useDicomImportManager] Failed to load DICOM daemon queue", err);
 			showToast("Не удалось загрузить статус демона КТ", "error");
 		} finally {
-			setIsLoading(false);
+			if (!controller.signal.aborted) {
+				setIsLoading(false);
+			}
 		}
 	}, []);
 
 	useEffect(() => {
-		if (isOpen) void loadData();
+		if (isOpen) {
+			void loadData();
+		} else {
+			loadAbortRef.current?.abort();
+		}
+		return () => {
+			loadAbortRef.current?.abort();
+		};
 	}, [isOpen, loadData]);
 
 	const handleScanNow = async () => {
 		try {
 			setIsScanning(true);
-			const res = await fetch("/api/imaging/daemon/scan-now", {
-				method: "POST",
-				headers: { "Content-Type": "application/json", ...denteClinicalMutationHeaders() },
-			});
-			if (!res.ok) throw new Error("HTTP error " + res.status);
-			const data = await res.json();
+			const data = await triggerDicomDaemonScanNowApi();
 			if (data.success) {
 				showToast(data.message || "Сканирование завершено", "success");
 				await loadData();
 			} else {
 				showToast(data.message || "Ошибка сканирования", "error");
 			}
-		} catch {
-			showToast("Сетевой сбой при запуске сканирования", "error");
+		} catch (err: unknown) {
+			clientLogger.warn("[useDicomImportManager] Scan now failed", err);
+			showToast(err instanceof Error ? err.message : "Сетевой сбой при запуске сканирования", "error");
 		} finally {
 			setIsScanning(false);
 		}
@@ -70,13 +83,7 @@ export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void
 	const handleBindPatient = async (studyId: string, patientId: string) => {
 		try {
 			setActionPendingId(studyId);
-			const res = await fetch("/api/imaging/daemon/bind-patient", {
-				method: "POST",
-				headers: { "Content-Type": "application/json", ...denteClinicalMutationHeaders() },
-				body: JSON.stringify({ studyId, patientId }),
-			});
-			if (!res.ok) throw new Error("HTTP error " + res.status);
-			const data = await res.json();
+			const data = await bindDicomDaemonPatientApi(studyId, patientId);
 			if (data.success) {
 				showToast(data.message || "Исследование КТ привязано к пациенту", "success");
 				setStudies((prev) => prev.filter((s) => s.id !== studyId));
@@ -84,8 +91,9 @@ export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void
 			} else {
 				showToast(data.message || "Не удалось привязать КТ", "error");
 			}
-		} catch {
-			showToast("Сбой запроса привязки", "error");
+		} catch (err: unknown) {
+			clientLogger.warn("[useDicomImportManager] Bind patient failed", err);
+			showToast(err instanceof Error ? err.message : "Сбой запроса привязки", "error");
 		} finally {
 			setActionPendingId(null);
 		}
@@ -94,19 +102,14 @@ export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void
 	const handleDismiss = async (studyId: string) => {
 		try {
 			setActionPendingId(studyId);
-			const res = await fetch("/api/imaging/daemon/dismiss", {
-				method: "POST",
-				headers: { "Content-Type": "application/json", ...denteClinicalMutationHeaders() },
-				body: JSON.stringify({ studyId }),
-			});
-			if (!res.ok) throw new Error("HTTP error " + res.status);
-			const data = await res.json();
+			const data = await dismissDicomDaemonStudyApi(studyId);
 			if (data.success) {
 				showToast("Снимок скрыт из очереди", "info");
 				setStudies((prev) => prev.filter((s) => s.id !== studyId));
 			}
-		} catch {
-			showToast("Не удалось скрыть снимок", "error");
+		} catch (err: unknown) {
+			clientLogger.warn("[useDicomImportManager] Dismiss study failed", err);
+			showToast(err instanceof Error ? err.message : "Не удалось скрыть снимок", "error");
 		} finally {
 			setActionPendingId(null);
 		}

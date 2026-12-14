@@ -1,0 +1,30 @@
+/* Darkroom workspace grid proportions: >= 68% primary viewport, compact <= 310px series list */
+@media (min-width: 1025px) {
+	.imaging-layout:has([data-radiology-darkroom="true"]) {
+		grid-template-columns: minmax(0, 1fr) 310px;
+	}
+}
+
+.imaging-series-gallery .imaging-row {
+	grid-template-columns: 60px minmax(0, 1fr);
+	padding: 10px;
+	gap: 10px;
+}
+
+.imaging-series-gallery .imaging-row img {
+	width: 60px;
+	height: 54px;
+}
+
+.imaging-series-gallery .imaging-row-actions {
+	grid-column: 1 / -1;
+	justify-content: flex-end;
+}
+
+.imaging-darkroom-rail .dente-ui-btn {
+	width: 32px;
+	height: 32px;
+	min-height: 32px;
+	padding-left: 0;
+	padding-right: 0;
+}

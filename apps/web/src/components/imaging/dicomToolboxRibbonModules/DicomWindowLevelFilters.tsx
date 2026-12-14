@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import { checkboxLabelStyle } from "./dicomRibbonConstants.js";
+import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
 import type { DicomViewportExtended } from "./types.js";
 
 interface Props {
@@ -18,70 +18,47 @@ export const DicomWindowLevelFilters: React.FC<Props> = ({
 }) => {
 	return (
 		<div
-			style={{
-				display: "grid",
-				gridTemplateColumns: "1fr 1fr",
-				gap: "6px",
-				backgroundColor: "#131b2e",
-				padding: "8px",
-				borderRadius: "6px",
-				border: "1px solid #1e293b",
-			}}
+			data-theme="dark"
+			className="grid grid-cols-2 gap-1.5 bg-[#151e26] text-[#f1f5f9] p-2 rounded-lg border border-[#23303d]"
+			style={
+				{
+					"--paper": "#0f151b",
+					"--paper-soft": "#151e26",
+					"--ink": "#f1f5f9",
+					"--line": "#2d3c4a",
+				} as React.CSSProperties
+			}
 		>
-			<label style={checkboxLabelStyle}>
-				<input
-					type="checkbox"
-					checked={Boolean(viewportState.smooth)}
-					onChange={(e) => onViewportChange({ smooth: e.target.checked })}
-					style={{ accentColor: "#0d9488" }}
-				/>
-				<span>Сглаживание</span>
-			</label>
-			<label style={checkboxLabelStyle}>
-				<input
-					type="checkbox"
-					checked={viewportState.sharpen > 0}
-					onChange={(e) => onViewportChange({ sharpen: e.target.checked ? 35 : 0 })}
-					style={{ accentColor: "#8b5cf6" }}
-				/>
-				<span>Резкость</span>
-			</label>
-			<label style={checkboxLabelStyle}>
-				<input
-					type="checkbox"
-					checked={Boolean(viewportState.mip)}
-					onChange={(e) => onViewportChange({ mip: e.target.checked })}
-					style={{ accentColor: "#0d9488" }}
-				/>
-				<span>MIP</span>
-			</label>
-			<label style={checkboxLabelStyle}>
-				<input
-					type="checkbox"
-					checked={Boolean(viewportState.maxRes)}
-					onChange={(e) => onViewportChange({ maxRes: e.target.checked })}
-					style={{ accentColor: "#8b5cf6" }}
-				/>
-				<span>Макс. резкость</span>
-			</label>
-			<label style={checkboxLabelStyle}>
-				<input
-					type="checkbox"
-					checked={Boolean(viewportState.vr)}
-					onChange={(e) => onViewportChange({ vr: e.target.checked })}
-					style={{ accentColor: "#0d9488" }}
-				/>
-				<span>VR (3D)</span>
-			</label>
-			<label style={checkboxLabelStyle}>
-				<input
-					type="checkbox"
-					checked={Boolean(viewportState.invert)}
-					onChange={(e) => onViewportChange({ invert: e.target.checked })}
-					style={{ accentColor: "#3b82f6" }}
-				/>
-				<span>Инверсия</span>
-			</label>
+			<DenteCheckbox
+				checked={Boolean(viewportState.smooth)}
+				onCheckedChange={(checked) => onViewportChange({ smooth: checked })}
+				label={<span className="text-xs">Сглаживание</span>}
+			/>
+			<DenteCheckbox
+				checked={viewportState.sharpen > 0}
+				onCheckedChange={(checked) => onViewportChange({ sharpen: checked ? 35 : 0 })}
+				label={<span className="text-xs">Резкость</span>}
+			/>
+			<DenteCheckbox
+				checked={Boolean(viewportState.mip)}
+				onCheckedChange={(checked) => onViewportChange({ mip: checked })}
+				label={<span className="text-xs">MIP</span>}
+			/>
+			<DenteCheckbox
+				checked={Boolean(viewportState.maxRes)}
+				onCheckedChange={(checked) => onViewportChange({ maxRes: checked })}
+				label={<span className="text-xs">Макс. резкость</span>}
+			/>
+			<DenteCheckbox
+				checked={Boolean(viewportState.vr)}
+				onCheckedChange={(checked) => onViewportChange({ vr: checked })}
+				label={<span className="text-xs">VR (3D)</span>}
+			/>
+			<DenteCheckbox
+				checked={Boolean(viewportState.invert)}
+				onCheckedChange={(checked) => onViewportChange({ invert: checked })}
+				label={<span className="text-xs">Инверсия</span>}
+			/>
 		</div>
 	);
 };

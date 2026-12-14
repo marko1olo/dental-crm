@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui";
 
 export const RUBRIC_FILTER_TABS = [
 	{ id: "ALL", label: "Все диагнозы" },
@@ -27,9 +28,10 @@ export const Icd10RubricTabs: React.FC<Icd10RubricTabsProps> = ({
 			{RUBRIC_FILTER_TABS.map((tab) => {
 				const isActive = activeRubricTab === tab.id;
 				return (
-					<button
+					<DenteButton
 						key={tab.id}
-						type="button"
+						variant="ghost"
+						size="sm"
 						role="tab"
 						aria-selected={isActive}
 						data-active={isActive}
@@ -37,7 +39,7 @@ export const Icd10RubricTabs: React.FC<Icd10RubricTabsProps> = ({
 						onClick={() => onSelectTab(tab.id)}
 					>
 						{tab.label}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

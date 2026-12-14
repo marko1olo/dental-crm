@@ -2,6 +2,7 @@ import React from "react";
 import type { SurfaceKey, BlackClassificationMacro } from "../toothSurfacesConstants";
 import { ToothSurfacesComboRow } from "./ToothSurfacesComboRow";
 import { ToothBlackMacrosRow } from "./ToothBlackMacrosRow";
+import { DenteButton } from "../../ui";
 
 interface ToothSurfacesCrossDiagramProps {
 	currentSurfaces: SurfaceKey[];
@@ -30,62 +31,72 @@ export const ToothSurfacesCrossDiagram: React.FC<ToothSurfacesCrossDiagramProps>
 
 			<div className="dente-surface-diagram-container">
 				<div className="dente-surface-cross-layout">
-					<button
-						type="button"
+					<DenteButton
+						variant={currentSurfaces.includes("V") ? "primary" : "secondary"}
+						size="md"
+						multiline
 						onClick={() => onToggleSurface("V")}
 						className={`dente-surface-tile tile-top ${currentSurfaces.includes("V") ? "selected" : ""}`}
 						title="Вестибулярная / Щечная поверхность (V/B)"
 						data-testid="surface-btn-V"
 					>
-						<span className="tile-letter">V</span>
-						<span className="tile-name">Вестиб.</span>
-					</button>
+						<span className="tile-letter block">V</span>
+						<span className="tile-name block">Вестиб.</span>
+					</DenteButton>
 
 					<div className="dente-surface-middle-row">
-						<button
-							type="button"
+						<DenteButton
+							variant={currentSurfaces.includes("M") ? "primary" : "secondary"}
+							size="md"
+							multiline
 							onClick={() => onToggleSurface("M")}
 							className={`dente-surface-tile tile-left ${currentSurfaces.includes("M") ? "selected" : ""}`}
 							title="Медиальная поверхность (M)"
 							data-testid="surface-btn-M"
 						>
-							<span className="tile-letter">M</span>
-							<span className="tile-name">Медиал.</span>
-						</button>
+							<span className="tile-letter block">M</span>
+							<span className="tile-name block">Медиал.</span>
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant={currentSurfaces.includes("O") ? "primary" : "secondary"}
+							size="md"
+							multiline
 							onClick={() => onToggleSurface("O")}
 							className={`dente-surface-tile tile-center ${currentSurfaces.includes("O") ? "selected" : ""}`}
 							title={isFrontal ? "Режущий край (Incisal)" : "Окклюзионная поверхность (Occlusal)"}
 							data-testid="surface-btn-O"
 						>
-							<span className="tile-letter">{isFrontal ? "I" : "O"}</span>
-							<span className="tile-name">{isFrontal ? "Реж." : "Окклюз."}</span>
-						</button>
+							<span className="tile-letter block">{isFrontal ? "I" : "O"}</span>
+							<span className="tile-name block">{isFrontal ? "Реж." : "Окклюз."}</span>
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant={currentSurfaces.includes("D") ? "primary" : "secondary"}
+							size="md"
+							multiline
 							onClick={() => onToggleSurface("D")}
 							className={`dente-surface-tile tile-right ${currentSurfaces.includes("D") ? "selected" : ""}`}
 							title="Дистальная поверхность (D)"
 							data-testid="surface-btn-D"
 						>
-							<span className="tile-letter">D</span>
-							<span className="tile-name">Дистал.</span>
-						</button>
+							<span className="tile-letter block">D</span>
+							<span className="tile-name block">Дистал.</span>
+						</DenteButton>
 					</div>
 
-					<button
-						type="button"
+					<DenteButton
+						variant={currentSurfaces.includes("L") ? "primary" : "secondary"}
+						size="md"
+						multiline
 						onClick={() => onToggleSurface("L")}
 						className={`dente-surface-tile tile-bottom ${currentSurfaces.includes("L") ? "selected" : ""}`}
 						title="Язычная / Нёбная поверхность (L/P)"
 						data-testid="surface-btn-L"
 					>
-						<span className="tile-letter">L</span>
-						<span className="tile-name">Язычн.</span>
-					</button>
+						<span className="tile-letter block">L</span>
+						<span className="tile-name block">Язычн.</span>
+					</DenteButton>
 				</div>
 			</div>
 

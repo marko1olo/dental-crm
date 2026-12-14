@@ -6,6 +6,7 @@
 import React from "react";
 import { Check } from "lucide-react";
 import { TOOTH_STATE_LABELS } from "../../odontogram/ToothChart";
+import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
 import type { planVisiographFindings } from "../visiographFindings.js";
 
 interface Props {
@@ -49,39 +50,28 @@ export const DicomAiFindingsList: React.FC<Props> = ({
 								const isChecked = selectedFindingCodes.has(t.code);
 								const isApplied = appliedToothCodes.includes(t.code);
 								return (
-									<label
-										key={t.code}
-										style={{
-											display: "flex",
-											alignItems: "center",
-											gap: "10px",
-											cursor: isApplied ? "default" : "pointer",
-											fontSize: "13px",
-											color: isApplied ? "var(--success, #4ade80)" : "var(--ink, #e2e8f0)",
-											userSelect: "none",
-										}}
-									>
-										<input
-											type="checkbox"
+									<div key={t.code} className="flex items-center gap-2">
+										<DenteCheckbox
 											checked={isChecked}
 											disabled={isApplied}
-											onChange={(e) => {
+											onCheckedChange={(checked) => {
 												const next = new Set(selectedFindingCodes);
-												if (e.target.checked) next.add(t.code);
+												if (checked) next.add(t.code);
 												else next.delete(t.code);
 												setSelectedFindingCodes(next);
 											}}
-											style={{ width: "16px", height: "16px", cursor: "pointer", accentColor: "var(--primary, #0d9488)" }}
-										/>
-										<span className="flex items-center gap-1">
-											<span>Зуб #{t.code} — {stateLabel}</span>
-											{isApplied && (
-												<span className="inline-flex items-center gap-0.5 text-emerald-400 font-semibold ml-1">
-													<Check size={12} /> внесено
+											label={
+												<span className="flex items-center gap-1 text-xs">
+													<span>Зуб #{t.code} — {stateLabel}</span>
+													{isApplied && (
+														<span className="inline-flex items-center gap-0.5 text-emerald-400 font-semibold ml-1">
+															<Check size={12} /> внесено
+														</span>
+													)}
 												</span>
-											)}
-										</span>
-									</label>
+											}
+										/>
+									</div>
 								);
 							})}
 						</div>

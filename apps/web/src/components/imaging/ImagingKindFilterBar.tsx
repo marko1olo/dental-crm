@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../ui/DenteButton.js";
 
 export interface ImagingKindFilterBarProps {
 	imagingKindFilter: string;
@@ -18,7 +19,9 @@ export function ImagingKindFilterBar({
 	}
 	return (
 		<div className="imaging-kind-filter" role="tablist" aria-label="Фильтр типа снимка">
-			<button
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`focus:ring-2 focus:ring-teal-600 focus:outline-none transition-colors ${imagingKindFilter === "all" ? "active" : ""}`}
 				type="button"
 				role="tab"
@@ -26,9 +29,11 @@ export function ImagingKindFilterBar({
 				onClick={() => setImagingKindFilter("all")}
 			>
 				Все
-			</button>
+			</DenteButton>
 			{(imagingKindOptions ?? []).map((kind: string) => (
-				<button
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					className={`focus:ring-2 focus:ring-teal-600 focus:outline-none transition-colors ${imagingKindFilter === kind ? "active" : ""}`}
 					key={kind}
 					type="button"
@@ -37,7 +42,7 @@ export function ImagingKindFilterBar({
 					onClick={() => setImagingKindFilter(kind)}
 				>
 					{imagingKindLabels[kind] || kind}
-				</button>
+				</DenteButton>
 			))}
 		</div>
 	);

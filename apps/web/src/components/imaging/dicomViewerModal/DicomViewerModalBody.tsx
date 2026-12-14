@@ -1,6 +1,5 @@
 import React, { Suspense } from "react";
 import { DicomViewport } from "../DicomViewport.js";
-import { RadiologyClinicalHud } from "../../radiology/RadiologyClinicalHud.js";
 import { RadiologyCalibratedScaleRuler } from "../../radiology/RadiologyCalibratedScaleRuler.js";
 import { DicomAiFindingsDrawer } from "../DicomAiFindingsDrawer.js";
 import { RadiologyFilmstripDock, type RadiologyFilmstripItem } from "../../radiology/RadiologyFilmstripDock.js";
@@ -52,13 +51,6 @@ export const DicomViewerModalBody: React.FC<DicomViewerModalBodyProps> = ({
 							onAddMeasurement={onAddMeasurement}
 						/>
 					</Suspense>
-
-					<RadiologyClinicalHud
-						patientName={patientName || "—"}
-						toothFdi={toothFdiCode}
-						modalityLabel="IO-СЕНСОР"
-						studyDate={studyDate || "сегодня"}
-					/>
 
 					<RadiologyCalibratedScaleRuler
 						zoom={viewportState.zoom}

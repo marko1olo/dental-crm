@@ -1,10 +1,25 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import { Scan } from "lucide-react";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useSafeObjectUrl } from "../../hooks/useMemoryLeakGuard";
 import { ToothRvgViewport } from "./rvg/ToothRvgViewport";
 import { ToothRvgControls } from "./rvg/ToothRvgControls";
+
+function openRvgFilePicker(onSelected: (file: File) => void): void {
+	if (typeof document === "undefined") return;
+	const picker = document.createElement("input");
+	picker.type = "file";
+	picker.accept = "image/*,.dcm";
+	picker.style.display = "none";
+	picker.onchange = () => {
+		const file = picker.files?.[0];
+		if (file) onSelected(file);
+		picker.remove();
+	};
+	document.body.appendChild(picker);
+	picker.click();
+}
 
 export interface ToothRvgThumbnailProps {
 	toothNumber: number;
@@ -33,7 +48,6 @@ export const ToothRvgThumbnail: React.FC<ToothRvgThumbnailProps> = ({
 	const [contrast, setContrast] = useState<number>(100);
 	const [brightness, setBrightness] = useState<number>(100);
 	const [isZoomedApex, setIsZoomedApex] = useState<boolean>(false);
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 
 	const rawSource = scanImageBlob ?? scanImageUrl;
 	const resolvedImageUrl = useSafeObjectUrl(rawSource, {
@@ -93,7 +107,6 @@ export const ToothRvgThumbnail: React.FC<ToothRvgThumbnailProps> = ({
 					contrast={contrast}
 					brightness={brightness}
 					isZoomedApex={isZoomedApex}
-					fileInputRef={fileInputRef}
 					onAttachScan={onAttachScan}
 				/>
 
@@ -108,7 +121,12 @@ export const ToothRvgThumbnail: React.FC<ToothRvgThumbnailProps> = ({
 					onResetFilters={handleResetFilters}
 					onChangeBrightness={setBrightness}
 					onChangeContrast={setContrast}
-					onOpenFilePicker={() => fileInputRef.current?.click()}
+					onOpenFilePicker={() =>
+						openRvgFilePicker((file) => {
+							onAttachScan?.(file);
+							showToast(`Снимок прикреплен к зубу #${toothNumber}`, "success");
+						})
+					}
 					onCopyXrayReport={handleCopyXrayReport}
 					onOpenFullRadiology={onOpenFullRadiology}
 				/>

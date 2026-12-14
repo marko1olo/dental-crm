@@ -3,26 +3,14 @@
  * Mandate 8b: строго <= 120 строк.
  */
 
-import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
+import { generateUuidV7 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
-import { clientLogger } from "../../services/logging/clientLogger.js";
-import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards.js";
+import { uploadImagingFileMultipartApi } from "../../services/imagingApi.js";
 import { showToast } from "../GlobalToast.js";
 import { inferStudyKind, type InferredImagingKind } from "./upload/inferStudyKind.js";
 import { createLocalFallbackStudy } from "./upload/localFallbackStudy.js";
 import { uploadImagingScanChunked } from "./upload/chunkedImagingUpload.js";
 import type { ImagingStudy } from "./types.js";
-
-function toImagingStudy(value: unknown): ImagingStudy | undefined {
-	if (!isPlainRecord(value)) return undefined;
-	const id = readOptionalStringProp(value, "id");
-	const kind = readOptionalStringProp(value, "kind");
-	const title = readOptionalStringProp(value, "title");
-	const capturedAt = readOptionalStringProp(value, "capturedAt");
-	if (!id || !kind || !title || !capturedAt) return undefined;
-	return { ...value, id, kind, title, capturedAt };
-}
 
 const CHUNKED_UPLOAD_THRESHOLD_BYTES = 2 * 1024 * 1024;
 
@@ -88,7 +76,6 @@ export async function uploadImagingScanFile(
 
 		options.onProgress?.(25);
 		const formData = new FormData();
-		formData.append("file", file, file.name);
 		formData.append("patientId", effectivePatientId);
 		if (options.visitId) formData.append("visitId", options.visitId);
 		if (options.doctorId) formData.append("doctorId", options.doctorId);
@@ -96,55 +83,25 @@ export async function uploadImagingScanFile(
 		formData.append("title", title);
 		if (options.toothCode) formData.append("toothCode", options.toothCode);
 		if (options.region) formData.append("region", options.region);
+		formData.append("file", file, file.name);
 
-		const idempotencyKey = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-			? crypto.randomUUID()
-			: `imaging-upload-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-
-		const res = await fetch("/api/imaging/upload", {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Idempotency-Key": idempotencyKey,
-			}),
-			body: formData,
-		});
-
-		if (res.ok) {
-			const rawData: unknown = await res.json();
-			const unwrapped = unwrapApiEnvelope(rawData);
-			const studyCandidate = isPlainRecord(unwrapped)
-				? (unwrapped.study ?? unwrapped)
-				: isPlainRecord(rawData)
-					? rawData.study
-					: undefined;
+		try {
+			const uploadedStudy = await uploadImagingFileMultipartApi(formData, {
+				idempotencyKey: generateUuidV7(),
+			});
 			options.onProgress?.(100);
 			showToast(`Снимок «${title}» успешно загружен`, "success");
-			return { success: true, study: toImagingStudy(studyCandidate) };
+			return { success: true, study: uploadedStudy };
+		} catch (uploadErr: unknown) {
+			if (isDemoShowcaseMode() || (typeof navigator !== "undefined" && !navigator.onLine)) {
+				const fallbackStudy = createLocalFallbackStudy(file, { patientId: effectivePatientId, visitId: options.visitId, kind, title, toothCode: options.toothCode, region: options.region });
+				showToast(`Снимок «${title}» добавлен локально`, "info");
+				return { success: true, study: fallbackStudy };
+			}
+			const errorMsg = uploadErr instanceof Error ? uploadErr.message : "Ошибка загрузки снимка";
+			showToast(`Не удалось загрузить снимок: ${errorMsg}`, "error");
+			return { success: false, error: errorMsg };
 		}
-
-		if (isDemoShowcaseMode() || !navigator.onLine) {
-			const fallbackStudy = createLocalFallbackStudy(file, { patientId: effectivePatientId, visitId: options.visitId, kind, title, toothCode: options.toothCode, region: options.region });
-			showToast(`Снимок «${title}» добавлен локально`, "info");
-			return { success: true, study: fallbackStudy };
-		}
-
-		let rawErrData: unknown = null;
-		let parseDetail = "";
-		try {
-			rawErrData = await res.json();
-		} catch (parseErr) {
-			clientLogger.warn("[imagingUploadService] Failed to parse error JSON", parseErr, {
-				status: res.status,
-			});
-			parseDetail = parseErr instanceof Error ? `: ${parseErr.message}` : "";
-		}
-		const errPayload = unwrapApiEnvelope(rawErrData);
-		const errorMsg =
-			readOptionalStringProp(errPayload, "message") ??
-			readOptionalStringProp(rawErrData, "message") ??
-			`Ошибка сервера (${res.status})${parseDetail}`;
-		showToast(`Не удалось загрузить снимок: ${errorMsg}`, "error");
-		return { success: false, error: errorMsg };
 	} catch (err: unknown) {
 		if (isDemoShowcaseMode() || !navigator.onLine) {
 			const fallbackStudy = createLocalFallbackStudy(file, { patientId: effectivePatientId, visitId: options.visitId, kind, title, toothCode: options.toothCode, region: options.region });

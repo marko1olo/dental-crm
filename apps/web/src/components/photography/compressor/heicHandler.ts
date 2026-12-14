@@ -5,6 +5,7 @@
 import { decodeHeicImage } from '../../../services/imaging/heicDecoder';
 import { isHeicFileNameOrMime } from '@dental/shared';
 import { clientLogger } from '../../../services/logging/clientLogger';
+import { dataUrlToBlob } from '../../../services/imagingApi';
 
 export async function tryDecodeHeic(
 	fileOrBlob: File | Blob,
@@ -23,9 +24,9 @@ export async function tryDecodeHeic(
 				preserveColorProfile: true,
 				applyExifRotation: true,
 			});
-			const res = await fetch(decoded.dataUrl);
-			if (res.ok) {
-				return await res.blob();
+			const blob = dataUrlToBlob(decoded.dataUrl);
+			if (blob) {
+				return blob;
 			}
 		} catch (err: unknown) {
 			clientLogger.debug('HEIC decode fallback to standard Image loader', err, { module: 'heicHandler', fileName });

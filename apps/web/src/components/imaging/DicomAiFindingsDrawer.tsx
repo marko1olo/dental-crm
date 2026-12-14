@@ -11,6 +11,7 @@ import { AlertTriangle, Info, Sparkles, X } from "lucide-react";
 import type { planVisiographFindings } from "./visiographFindings.js";
 import { DicomAiFindingsList } from "./aiFindings/DicomAiFindingsList.js";
 import { DicomAiFindingsFooter } from "./aiFindings/DicomAiFindingsFooter.js";
+import { DenteButton } from "../ui/DenteButton.js";
 
 export interface DicomAiFindingsDrawerProps {
 	readonly isOpen: boolean;
@@ -34,19 +35,23 @@ export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 	return (
 		<div
 			data-testid="dicom-ai-findings-drawer"
-			style={{
-				width: "360px", backgroundColor: "var(--paper)", borderLeft: "1px solid var(--line)",
-				display: "flex", flexDirection: "column", zIndex: 10, boxShadow: "-4px 0 20px rgba(0, 0, 0, 0.4)",
-			}}
+			className="w-[340px] max-w-full bg-[#0f151b] border-l border-[#1e2933] text-[#f1f5f9] flex flex-col z-10 shadow-2xl"
 		>
-			<div style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "space-between", backgroundColor: "var(--paper-soft)" }}>
-				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<Sparkles size={16} color="var(--primary, #0d9488)" />
-					<span style={{ fontWeight: 700, fontSize: "13px", color: "var(--ink, #f8fafc)" }}>Находки ИИ (Предварительный разбор)</span>
+			<div className="px-4 py-3 border-b border-[#1e2933] flex items-center justify-between bg-[#141c24]">
+				<div className="flex items-center gap-2">
+					<Sparkles size={16} className="text-[var(--primary)]" />
+					<span className="font-bold text-xs text-[#f8fafc]">Области внимания (разбор снимка)</span>
 				</div>
-				<button type="button" onClick={onClose} style={{ background: "transparent", border: "none", color: "var(--ink-muted, #94a3b8)", cursor: "pointer", padding: "4px" }} title="Скрыть панель">
-					<X size={16} />
-				</button>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={onClose}
+					aria-label="Скрыть панель"
+					title="Скрыть панель"
+					className="text-slate-400 hover:text-white"
+					leftIcon={<X size={16} />}
+				/>
 			</div>
 
 			<div style={{ flex: 1, overflowY: "auto", padding: "16px", display: "flex", flexDirection: "column", gap: "14px" }}>

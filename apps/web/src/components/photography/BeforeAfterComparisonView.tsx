@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { MoveHorizontal, Columns, Layers, ExternalLink } from 'lucide-react';
 import { DenteButton } from '../ui/DenteButton';
+import { DenteSegmented } from '../ui/DenteSegmented';
+import { DenteSelect } from '../ui/DenteSelect';
 import { PhotoProtocolPreset, PhotoSlotRecord } from './photoGridPresets';
 import { BeforeAfterSplitSlider } from './BeforeAfterSplitSlider';
 import { BeforeAfterSideBySideView } from './BeforeAfterSideBySideView';
@@ -33,8 +35,8 @@ export const BeforeAfterComparisonView: React.FC<BeforeAfterComparisonViewProps>
 
 	const beforeRec = slotsData[beforeSlotId] || { slotId: beforeSlotId };
 	const afterRec = slotsData[afterSlotId] || { slotId: afterSlotId };
-	const beforeImg = beforePhotoUrl || beforeRec.imageUrl;
-	const afterImg = afterPhotoUrl || afterRec.imageUrl;
+	const beforeImg = beforePhotoUrl || beforeRec.previewUrl || beforeRec.imageUrl;
+	const afterImg = afterPhotoUrl || afterRec.previewUrl || afterRec.imageUrl;
 
 	const handlePopout = () => {
 		openPatientPresentationWindow({
@@ -49,75 +51,38 @@ export const BeforeAfterComparisonView: React.FC<BeforeAfterComparisonViewProps>
 			<div className="flex justify-between items-center flex-wrap gap-2 w-full">
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">До:</span>
-					<select
+					<DenteSelect
+						ariaLabel="Снимок До"
 						value={beforeSlotId}
-						onChange={(e) => onBeforeSlotChange?.(e.target.value)}
-						className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
-					>
-						{preset.slots.map((s) => (
-							<option key={s.id} value={s.id}>
-								{s.shortLabelRu}
-							</option>
-						))}
-					</select>
+						onChange={(value) => onBeforeSlotChange?.(value)}
+						options={preset.slots.map((s) => ({
+							value: s.id,
+							label: s.shortLabelRu,
+						}))}
+					/>
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">После:</span>
-					<select
+					<DenteSelect
+						ariaLabel="Снимок После"
 						value={afterSlotId}
-						onChange={(e) => onAfterSlotChange?.(e.target.value)}
-						className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
-					>
-						{preset.slots.map((s) => (
-							<option key={s.id} value={s.id}>
-								{s.shortLabelRu}
-							</option>
-						))}
-					</select>
+						onChange={(value) => onAfterSlotChange?.(value)}
+						options={preset.slots.map((s) => ({
+							value: s.id,
+							label: s.shortLabelRu,
+						}))}
+					/>
 				</div>
 				<div className="flex gap-1.5 items-center flex-wrap">
-					<div className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] inline-flex items-center gap-1">
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => setViewMode('split')}
-							leftIcon={<MoveHorizontal className="w-3.5 h-3.5 shrink-0" />}
-							className={`h-7 px-2.5 rounded-lg text-xs font-medium ${
-								viewMode === 'split'
-									? 'bg-[var(--paper)] text-[var(--ink)] shadow-xs'
-									: 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-							}`}
-						>
-							Сплит
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => setViewMode('side_by_side')}
-							leftIcon={<Columns className="w-3.5 h-3.5 shrink-0" />}
-							className={`h-7 px-2.5 rounded-lg text-xs font-medium ${
-								viewMode === 'side_by_side'
-									? 'bg-[var(--paper)] text-[var(--ink)] shadow-xs'
-									: 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-							}`}
-						>
-							Рядом
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => setViewMode('blend')}
-							leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}
-							className={`h-7 px-2.5 rounded-lg text-xs font-medium ${
-								viewMode === 'blend'
-									? 'bg-[var(--paper)] text-[var(--ink)] shadow-xs'
-									: 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-							}`}
-						>
-							Наложение
-						</DenteButton>
-					</div>
+					<DenteSegmented
+						ariaLabel="Режим сравнения До и После"
+						size="sm"
+						value={viewMode}
+						onChange={setViewMode}
+						options={[
+							{ value: 'split', label: 'Сплит', icon: <MoveHorizontal className="w-3.5 h-3.5 shrink-0" /> },
+							{ value: 'side_by_side', label: 'Рядом', icon: <Columns className="w-3.5 h-3.5 shrink-0" /> },
+							{ value: 'blend', label: 'Наложение', icon: <Layers className="w-3.5 h-3.5 shrink-0" /> },
+						]}
+					/>
 					<DenteButton
 						type="button"
 						variant="secondary"

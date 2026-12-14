@@ -1,6 +1,6 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { showToast } from "../GlobalToast";
-import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { analyzeImagingStudyApi } from "../../services/imagingApi";
 import { logger } from "../../utils/logger";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import { type ImagingStudy, imagingStudyHasFile } from "./types";
@@ -108,6 +108,13 @@ export function useImagingAiAnalysis({
 	>({});
 	const [isAnalyzingAI, setIsAnalyzingAI] = useState(false);
 	const [enhancementOn, setEnhancementOn] = useState(false);
+	const aiAbortRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		return () => {
+			aiAbortRef.current?.abort();
+		};
+	}, [selectedImagingStudy?.id]);
 
 	const selectedStudyHasFile = imagingStudyHasFile(selectedImagingStudy);
 
@@ -120,51 +127,20 @@ export function useImagingAiAnalysis({
 			);
 			return;
 		}
+		aiAbortRef.current?.abort();
+		const controller = new AbortController();
+		aiAbortRef.current = controller;
 		const studyId = selectedImagingStudy.id;
 		setIsAnalyzingAI(true);
 		try {
 			const headers = auth && typeof auth.denteClinicalMutationHeaders === "function"
-				? auth.denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-					})
-				: { "Content-Type": "application/json" };
-			const res = await fetch(`/api/imaging/studies/${studyId}/analyze`, {
-				method: "POST",
+				? auth.denteClinicalMutationHeaders()
+				: undefined;
+			const analysisResult = await analyzeImagingStudyApi(studyId, {
 				headers,
+				signal: controller.signal,
 			});
-			const rawBody = await res.text();
-			let parsedRaw: unknown = null;
-			try {
-				parsedRaw = rawBody.trim() ? JSON.parse(rawBody) : null;
-			} catch (parseErr) {
-				logger.warn("[imaging analyze] Invalid JSON response", parseErr);
-				parsedRaw = null;
-			}
-			const unwrapped = unwrapApiEnvelope(parsedRaw);
-			const payloadObj = isPlainRecord(unwrapped)
-				? unwrapped
-				: isPlainRecord(parsedRaw)
-					? parsedRaw
-					: null;
-			const analysisResult = payloadObj && isPlainRecord(payloadObj.analysisResult)
-				? payloadObj.analysisResult
-				: null;
-
-			if (!res.ok) {
-				const serverMessage =
-					readOptionalStringProp(payloadObj, "message") ??
-					readOptionalStringProp(parsedRaw, "message") ??
-					"";
-				showToast(
-					serverMessage || "Разбор снимка не выполнен. Проверьте, что файл снимка загружен.",
-					"error",
-				);
-				return;
-			}
-			if (!analysisResult) {
-				showToast("Ответ сервера не удалось прочитать. Повторите разбор снимка.", "error");
-				return;
-			}
+			if (controller.signal.aborted) return;
 
 			const summary = readOptionalStringProp(analysisResult, "summary") ?? "";
 			const toothUpdates = normalizeToothUpdatesList(analysisResult.toothUpdates);
@@ -179,11 +155,15 @@ export function useImagingAiAnalysis({
 
 			setEnhancementOn(true);
 			showToast("Анализ рентген-снимка завершён", "success");
-		} catch (error) {
+		} catch (error: unknown) {
+			if (error instanceof DOMException && error.name === "AbortError") return;
 			logger.error("[imaging analyze] error", error);
-			showToast("Сервер не ответил на разбор снимка. Проверьте связь.", "error");
+			const msg = error instanceof Error ? error.message : "Сервер не ответил на разбор снимка. Проверьте связь.";
+			showToast(msg, "error");
 		} finally {
-			setIsAnalyzingAI(false);
+			if (!controller.signal.aborted) {
+				setIsAnalyzingAI(false);
+			}
 		}
 	}, [selectedImagingStudy, selectedStudyHasFile, auth]);
 

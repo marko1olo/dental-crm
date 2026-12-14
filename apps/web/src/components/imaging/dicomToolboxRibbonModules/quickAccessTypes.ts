@@ -42,6 +42,7 @@ export interface DicomRibbonControllerResult {
 }
 
 export interface DicomQuickAccessBarProps {
+	readonly layout?: "dock" | "ribbon" | undefined;
 	readonly activeTool: string;
 	readonly onSelectTool: (tool: string) => void;
 	readonly activeTab: DicomTabType;

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Camera, ExternalLink } from 'lucide-react';
 import { DenteButton } from '../ui/DenteButton';
+import { DenteSlider } from '../ui/DenteSlider';
 import type { PhotoSlotRecord } from './photoGridPresets';
 import { openPatientPresentationWindow } from './presentationSyncProtocol';
 
@@ -28,8 +29,8 @@ export const BeforeAfterBlendView: React.FC<BeforeAfterBlendViewProps> = ({
 			onOpenPatientPresentation();
 		} else {
 			openPatientPresentationWindow({
-				beforeImageUrl: beforeSlotRecord.imageUrl,
-				afterImageUrl: afterSlotRecord.imageUrl,
+				beforeImageUrl: beforeSlotRecord.previewUrl || beforeSlotRecord.imageUrl,
+				afterImageUrl: afterSlotRecord.previewUrl || afterSlotRecord.imageUrl,
 				beforeShade: beforeSlotRecord.detectedVitaShade,
 				afterShade: afterSlotRecord.detectedVitaShade,
 				blendOpacity,
@@ -42,18 +43,17 @@ export const BeforeAfterBlendView: React.FC<BeforeAfterBlendViewProps> = ({
 
 	return (
 		<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', width: '100%', maxWidth: '1100px' }}>
-			<div style={{ display: 'flex', alignItems: 'center', gap: '12px', width: '100%', flexWrap: 'wrap' }}>
-				<span style={{ fontSize: '13px', fontWeight: 600 }}>Прозрачность наложения:</span>
-				<input
-					type="range"
-					min="0"
-					max="1"
-					step="0.05"
+			<div className="flex items-center gap-3 w-full flex-wrap">
+				<DenteSlider
+					label="Прозрачность наложения"
+					min={0}
+					max={1}
+					step={0.05}
 					value={blendOpacity}
-					onChange={(e) => onBlendOpacityChange(parseFloat(e.target.value))}
-					style={{ flex: 1, minWidth: '160px' }}
+					onChange={onBlendOpacityChange}
+					formatValue={(val) => `${Math.round(val * 100)}%`}
+					className="flex-1 min-w-[200px]"
 				/>
-				<span style={{ fontSize: '13px', fontWeight: 700, minWidth: '40px' }}>{Math.round(blendOpacity * 100)}%</span>
 
 				<DenteButton
 					type="button"
@@ -70,13 +70,13 @@ export const BeforeAfterBlendView: React.FC<BeforeAfterBlendViewProps> = ({
 			</div>
 
 			<div style={{ position: 'relative', width: '100%', height: '520px', background: 'var(--paper-strong, #020617)', borderRadius: '16px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-				{beforeSlotRecord.imageUrl && (
-					<img src={beforeSlotRecord.imageUrl} alt="До" loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
+				{(beforeSlotRecord.previewUrl || beforeSlotRecord.imageUrl) && (
+					<img src={beforeSlotRecord.previewUrl || beforeSlotRecord.imageUrl} alt="До" loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
 				)}
-				{afterSlotRecord.imageUrl && (
-					<img src={afterSlotRecord.imageUrl} alt="После" loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', opacity: blendOpacity }} />
+				{(afterSlotRecord.previewUrl || afterSlotRecord.imageUrl) && (
+					<img src={afterSlotRecord.previewUrl || afterSlotRecord.imageUrl} alt="После" loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', opacity: blendOpacity }} />
 				)}
-				{!beforeSlotRecord.imageUrl && !afterSlotRecord.imageUrl && (
+				{!(beforeSlotRecord.previewUrl || beforeSlotRecord.imageUrl) && !(afterSlotRecord.previewUrl || afterSlotRecord.imageUrl) && (
 					<div
 						data-testid="blend-empty-placeholder"
 						style={{

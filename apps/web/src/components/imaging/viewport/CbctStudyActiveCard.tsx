@@ -4,6 +4,7 @@
 
 import React, { Suspense } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { DicomArchiveUploader } from "../../dicom/DicomArchiveUploader";
 import type { ImagingStudy } from "../types";
 
@@ -56,28 +57,32 @@ export const CbctStudyActiveCard: React.FC<Props> = ({
 				</div>
 
 				<div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						data-testid="btn-open-cbct-studio"
 						onClick={onOpenCbctStudio}
-						className="h-9 max-md:h-11 px-3.5 text-sm font-medium rounded-lg bg-[var(--primary)] hover:opacity-95 text-white shadow-xs active:scale-98 transition-all flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none"
+						className="flex-1 sm:flex-none"
 						title="Открыть 3D-студию КЛКТ с панорамой, срезами и анализом нерва"
+						leftIcon={<Sparkles size={14} className="shrink-0" />}
 					>
-						<Sparkles size={14} className="shrink-0" />
-						<span>3D Студия имплантации</span>
-					</button>
+						3D Студия имплантации
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="btn-load-dicomweb-pacs"
 						onClick={onLoadFromDicomweb}
-						disabled={isDicomwebLoading}
-						className="h-8 px-3 text-[13px] font-medium rounded-lg border border-[var(--line-strong,var(--line))] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] hover:border-[var(--teal)]/40 transition-all shadow-2xs active:scale-98 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 flex-1 sm:flex-none"
+						loading={isDicomwebLoading}
+						className="flex-1 sm:flex-none"
 						title="Запросить срезы из архива КЛКТ 3D"
+						leftIcon={<RefreshCw size={13} className={`shrink-0 text-[var(--teal)] ${isDicomwebLoading ? "animate-spin" : ""}`} />}
 					>
-						<RefreshCw size={13} className={`shrink-0 text-[var(--teal)] ${isDicomwebLoading ? "animate-spin" : ""}`} />
-						<span>{isDicomwebLoading ? (dicomwebLoadProgress ?? "Загрузка...") : "Загрузить из PACS"}</span>
-					</button>
+						{isDicomwebLoading ? (dicomwebLoadProgress ?? "Загрузка...") : "Загрузить из PACS"}
+					</DenteButton>
 				</div>
 			</div>
 

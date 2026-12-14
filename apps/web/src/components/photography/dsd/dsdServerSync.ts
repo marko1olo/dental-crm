@@ -1,8 +1,11 @@
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
-import { generateUuidV7, type DsdAnalysisData } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { type DsdAnalysisData } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { enqueueOfflineMutation } from "../../../services/offline/storage/syncQueue/idbBatchOperations";
+import {
+	fetchPatientPhotoProtocolApi,
+	savePatientPhotoProtocolApi,
+} from "../../../services/photographyApi";
 import type { DsdCalibrationState, DsdFacialLandmarks } from "./DsdCanvasOverlay";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -84,25 +87,12 @@ export async function loadDsdLandmarksFromServer(
 		return null;
 	}
 	try {
-		const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/photo-protocol`, {
-			method: "GET",
-			headers: denteClinicalReadHeaders(),
-			...(signal ? { signal } : {}),
-		});
-		if (!res.ok) {
-			clientLogger.warn(
-				`[DsdServerSync] Server returned HTTP ${res.status} while loading DSD landmarks`,
-				undefined,
-				{ module: "DsdServerSync" },
-			);
-			return null;
-		}
-		const rawJson: unknown = await res.json();
-		const payload = unwrapApiEnvelope(rawJson);
-		if (!isPlainRecord(payload) || !isPlainRecord(payload.protocol)) {
-			return null;
-		}
-		const slots = isPlainRecord(payload.protocol.slots) ? payload.protocol.slots : null;
+		const protocol = await fetchPatientPhotoProtocolApi(
+			patientId,
+			signal ? { signal } : undefined,
+		);
+		if (!protocol) return null;
+		const slots = isPlainRecord(protocol.slots) ? protocol.slots : null;
 		if (!slots) return null;
 
 		const targetSlot = isPlainRecord(slots[slotId])
@@ -204,29 +194,7 @@ export async function persistDsdLandmarksToServerOrOutbox(
 	}
 
 	try {
-		const res = await fetch(endpoint, {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(bodyPayload),
-		});
-		if (!res.ok) {
-			clientLogger.warn(
-				`[DsdServerSync] Server returned HTTP ${res.status}, enqueueing DSD draft into offline outbox`,
-				undefined,
-				{ module: "DsdServerSync" },
-			);
-			await enqueueOfflineMutation({
-				entityType: "PATIENT_DRAFT",
-				entityId: patientId,
-				action: "update",
-				endpoint,
-				payload: bodyPayload,
-			});
-			return { mode: "outbox" };
-		}
+		await savePatientPhotoProtocolApi(patientId, bodyPayload);
 		return { mode: "server" };
 	} catch (err: unknown) {
 		clientLogger.warn("[DsdServerSync] Network failure saving DSD landmarks, saved to outbox", err, {

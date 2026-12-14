@@ -2,6 +2,7 @@ import React from "react";
 import { Copy, CheckCheck, X } from "lucide-react";
 import { Icd10SeverityBadge } from "./Icd10SeverityBadge";
 import type { DentalIcd10Item } from "../../icd10DentalCatalog";
+import { DenteButton } from "../../../ui";
 
 export const COMMON_FDI_TEETH = [
 	11, 12, 13, 14, 15, 16, 17, 18,
@@ -42,25 +43,27 @@ export const Icd10SelectedPreview: React.FC<Icd10SelectedPreviewProps> = ({
 					</div>
 				</div>
 				<div className="icd10-preview-actions">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						className="icd10-preview-btn"
 						onClick={() => onCopyCode(currentSelectedItem.code)}
 						title="Скопировать код МКБ-10"
+						leftIcon={copied ? <CheckCheck size={16} color="var(--ok-fg)" /> : <Copy size={16} />}
 					>
-						{copied ? <CheckCheck size={16} color="var(--ok-fg)" /> : <Copy size={16} />}
 						{copied ? "Скопировано" : "Код"}
-					</button>
+					</DenteButton>
 					{onClear && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							className="icd10-preview-btn"
 							onClick={onResetAll}
 							title="Сбросить выбор"
+							leftIcon={<X size={16} />}
 						>
-							<X size={16} />
 							Сброс
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -79,15 +82,16 @@ export const Icd10SelectedPreview: React.FC<Icd10SelectedPreviewProps> = ({
 					{COMMON_FDI_TEETH.map((tooth) => {
 						const isToothSelected = localTooth === tooth;
 						return (
-							<button
+							<DenteButton
 								key={tooth}
-								type="button"
+								variant={isToothSelected ? "primary" : "secondary"}
+								size="sm"
 								className={`icd10-tooth-quick-btn ${isToothSelected ? "is-selected" : ""}`}
 								onClick={() => onSelectTooth(tooth)}
 								title={`Выбрать зуб ${tooth}`}
 							>
 								{tooth}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

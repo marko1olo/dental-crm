@@ -50,5 +50,9 @@ export function formatStudyRegion(
 
 export function formatStudySourceName(sourceName?: string | null): string {
 	if (!sourceName) return "Загружено";
-	return SOURCE_NAME_LABELS[sourceName] ?? sourceName;
+	const trimmed = sourceName.trim();
+	if (/\.(png|jpe?g|webp|tiff?|bmp|dcm|dicom|stl|ply|obj)$/i.test(trimmed)) {
+		return "Загружено с ПК";
+	}
+	return SOURCE_NAME_LABELS[trimmed] ?? trimmed;
 }

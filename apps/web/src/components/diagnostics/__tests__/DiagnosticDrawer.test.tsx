@@ -64,12 +64,12 @@ describe("DiagnosticDrawer HUD Component", () => {
 		);
 
 		assert.ok(html.includes("dente-diagnostic-drawer"), "Drawer modal should be rendered");
-		assert.ok(html.includes("Диагностика и Observability"), "Title should be present");
-		assert.ok(html.includes("Консоль логов"), "Logs tab should be present");
-		assert.ok(html.includes("Сетевые запросы"), "Network tab should be present");
-		assert.ok(html.includes("Офлайн-очередь"), "Offline tab should be present");
-		assert.ok(html.includes("Системный отчет"), "System report tab should be present");
-		assert.ok(html.includes("Рентген и Снимки"), "Imaging tab should be present");
+		assert.ok(html.includes("Диагностика клиники"), "Title should be present");
+		assert.ok(html.includes("Журнал"), "Logs tab should be present");
+		assert.ok(html.includes("Сеть"), "Network tab should be present");
+		assert.ok(html.includes("Офлайн"), "Offline tab should be present");
+		assert.ok(html.includes("Система"), "System report tab should be present");
+		assert.ok(html.includes("Снимки"), "Imaging tab should be present");
 		assert.ok(html.includes("Server started"), "Log entry should be rendered");
 	});
 });

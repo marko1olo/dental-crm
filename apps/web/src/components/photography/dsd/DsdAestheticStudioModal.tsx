@@ -15,7 +15,6 @@ import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom';
 import { clientLogger } from '../../../services/logging/clientLogger';
 import type { DsdAnalysisData } from '@dental/shared';
-import { generateUuidV7 } from '@dental/shared';
 import {
 	DsdCanvasOverlay,
 	type DsdCanvasGuideFlags,
@@ -27,11 +26,11 @@ import { DsdStudioHeader } from './DsdStudioHeader';
 import { DsdEmptyState } from './DsdEmptyState';
 import { showToast } from '../../GlobalToast';
 import { compressChairsidePhotoToBlobUrl } from '../chairsidePhotoCompressor';
-import { denteClinicalMutationHeaders } from '../../../lib/denteRequestHeaders';
-import { isPlainRecord } from '../../../lib/apiResponseHandler';
 import { DenteButton } from '../../ui/DenteButton';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { uploadPhotographyAttachmentApi } from "../../../services/photographyApi";
+import { openPhotoFilePicker } from "../photoFilePicker";
 import {
 	loadDsdLandmarksFromServer,
 	persistDsdLandmarksToServerOrOutbox,
@@ -82,6 +81,25 @@ export const DEFAULT_DSD_CALIBRATION: DsdCalibrationState = {
 	knownMm: 10,
 };
 
+export const INTRAORAL_DSD_LANDMARKS: DsdFacialLandmarks = {
+	...DEFAULT_DSD_LANDMARKS,
+	midlineTop: { x: 500, y: 150 },
+	midlineBottom: { x: 500, y: 840 },
+	commissureLeft: { x: 200, y: 455 },
+	commissureRight: { x: 800, y: 455 },
+	smileArcCenter: { x: 500, y: 500 },
+	incisalCenter: { x: 500, y: 480 },
+	teethArchOrigin: { x: 500, y: 315 },
+	teethArchWidth: 440,
+	teethArchHeight: 165,
+};
+
+export const INTRAORAL_DSD_CALIBRATION: DsdCalibrationState = {
+	p1: { x: 430, y: 270 },
+	p2: { x: 570, y: 270 },
+	knownMm: 10,
+};
+
 const DEFAULT_LANDMARKS = DEFAULT_DSD_LANDMARKS;
 const DEFAULT_CALIBRATION = DEFAULT_DSD_CALIBRATION;
 
@@ -128,7 +146,6 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 
 	const [rotationDegrees, setRotationDegrees] = useState<number>(0);
 	const [activeMobileTab, setActiveMobileTab] = useState<'canvas' | 'metrics'>('canvas');
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const createdBlobUrlsRef = useRef<Set<string>>(new Set());
 	const pendingBlobFilesRef = useRef<Map<string, { blob: Blob; fileName: string }>>(new Map());
 
@@ -157,9 +174,15 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 		};
 	}, []);
 
+	const isIntraoralSource = useMemo(() => {
+		if (slotId && slotId !== 'portrait_smile' && slotId !== 'portrait_rest') return true;
+		const activeOpt = effectivePhotos.find((p) => p.url === activePhotoUrl);
+		return Boolean(activeOpt && /(intraoral|окклюз|прикус|боков)/i.test(`${activeOpt.id} ${activeOpt.label ?? ''}`));
+	}, [slotId, effectivePhotos, activePhotoUrl]);
+
 	// Переключатели направляющих
 	const [guides, setGuides] = useState<DsdCanvasGuideFlags>({
-		bipupillary: true,
+		bipupillary: !isIntraoralSource,
 		midline: true,
 		smileArc: true,
 		goldenRatio: true,
@@ -168,13 +191,13 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 
 	// Гидратация состояния: серверный фотопротокол -> initialLandmarks -> дефолт
 	const [landmarks, setLandmarks] = useState<DsdFacialLandmarks>(() => ({
-		...DEFAULT_LANDMARKS,
+		...(isIntraoralSource ? INTRAORAL_DSD_LANDMARKS : DEFAULT_LANDMARKS),
 		...initialLandmarks,
 	}));
 
 	// Калибровочная линейка (10 мм)
 	const [calibration, setCalibration] = useState<DsdCalibrationState>(() => ({
-		...DEFAULT_CALIBRATION,
+		...(isIntraoralSource ? INTRAORAL_DSD_CALIBRATION : DEFAULT_CALIBRATION),
 		...initialCalibration,
 	}));
 
@@ -260,18 +283,17 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 
 	// Сброс ориентиров к эстетической норме
 	const handleResetToNorm = useCallback(() => {
-		setLandmarks(DEFAULT_LANDMARKS);
-		setCalibration(DEFAULT_CALIBRATION);
+		const nextLandmarks = isIntraoralSource ? INTRAORAL_DSD_LANDMARKS : DEFAULT_LANDMARKS;
+		const nextCalibration = isIntraoralSource ? INTRAORAL_DSD_CALIBRATION : DEFAULT_CALIBRATION;
+		setLandmarks(nextLandmarks);
+		setCalibration(nextCalibration);
 		setRotationDegrees(0);
-		scheduleServerSave(DEFAULT_LANDMARKS, DEFAULT_CALIBRATION);
+		scheduleServerSave(nextLandmarks, nextCalibration);
 		showToast('Направляющие DSD возвращены к канонической норме Wheeler', 'info');
-	}, [scheduleServerSave]);
+	}, [isIntraoralSource, scheduleServerSave]);
 
 	// Загрузка собственного фото пациента с WebP сжатием до 1920x1080 (PHO-04)
-	const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
-		if (!file) return;
-
+	const handleSelectedFile = useCallback(async (file: File) => {
 		try {
 			let comp: { blobUrl: string; blob: Blob } | null = null;
 			try {
@@ -300,12 +322,21 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 			createdBlobUrlsRef.current.add(fallbackUrl);
 			pendingBlobFilesRef.current.set(fallbackUrl, { blob: file, fileName: file.name });
 			setActivePhotoUrl(fallbackUrl);
-		} finally {
-			if (fileInputRef.current) fileInputRef.current.value = '';
 		}
-	};
+	}, []);
 
-	// Применение к плану лечения и заказ-наряду ЗТЛ в 1 клик (Мандаты 8e, 8k, PHO-02)
+	const triggerPhotoUpload = useCallback(() => {
+		openPhotoFilePicker({
+			accept: 'image/*',
+			multiple: false,
+			onFilesSelected: (files) => {
+				const file = files[0];
+				if (file) void handleSelectedFile(file);
+			},
+		});
+	}, [handleSelectedFile]);
+
+	// Применение к плану лечения и заказ-наряду ЗТЛ (Мандаты 8e, 8k, PHO-02)
 	const handleApplyToTreatmentPlanAndLab = useCallback(
 		async (analysis: Partial<DsdAnalysisData>) => {
 			let persistedPhotoUrl = activePhotoUrl;
@@ -318,43 +349,13 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 					return;
 				}
 				try {
-					const uploadEndpoint = visitId
-						? `/api/files/visits/${visitId}/attachments`
-						: `/api/files/patients/${patientId}/attachments`;
-					const formData = new FormData();
-					formData.append('file', pendingFile.blob, pendingFile.fileName);
-					const uploadRes = await fetch(uploadEndpoint, {
-						method: 'POST',
-						headers: denteClinicalMutationHeaders({
-							'Idempotency-Key': generateUuidV7(),
-						}),
-						body: formData,
+					const uploadFormData = new FormData();
+					uploadFormData.append('file', pendingFile.blob, pendingFile.fileName);
+					const uploadedUrl = await uploadPhotographyAttachmentApi({
+						visitId,
+						patientId,
+						formData: uploadFormData,
 					});
-					if (!uploadRes.ok) {
-						showToast(`Не удалось загрузить портрет DSD на сервер (${uploadRes.status})`, 'error');
-						return;
-					}
-					let rawUploadJson: unknown = null;
-					try {
-						rawUploadJson = await uploadRes.json();
-					} catch (parseErr) {
-						clientLogger.warn('Failed parsing DSD upload JSON', parseErr, { module: 'DsdAestheticStudioModal' });
-						showToast('Сервер вернул некорректный ответ при загрузке фото', 'error');
-						return;
-					}
-					const rootObj = isPlainRecord(rawUploadJson) ? rawUploadJson : undefined;
-					const fileObj = rootObj && isPlainRecord(rootObj.file) ? rootObj.file : undefined;
-					const dataObj = rootObj && isPlainRecord(rootObj.data) ? rootObj.data : undefined;
-					const dataFileObj = dataObj && isPlainRecord(dataObj.file) ? dataObj.file : undefined;
-					const uploadedUrl = typeof fileObj?.url === 'string'
-						? fileObj.url
-						: typeof dataFileObj?.url === 'string'
-							? dataFileObj.url
-							: undefined;
-					if (!uploadedUrl || uploadedUrl.startsWith('blob:')) {
-						showToast('Сервер не вернул постоянный URL загруженного фото', 'error');
-						return;
-					}
 					persistedPhotoUrl = uploadedUrl;
 				} catch (uploadErr: unknown) {
 					showToast(
@@ -443,12 +444,13 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 	const modalContent = (
 		<div
 			className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-md overflow-hidden select-none animate-in fade-in duration-150"
+			data-fullscreen-backdrop="true"
 			role="dialog"
 			aria-modal="true"
 			data-testid="digital-smile-design-modal"
 			data-qa="dsd-aesthetic-studio-modal"
 		>
-			<div className="relative w-full h-full max-w-7xl max-h-[96vh] max-sm:max-h-full bg-[var(--paper)] border border-[var(--line)] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[var(--ink)]">
+			<div className="relative w-full h-full max-w-[95vw] xl:max-w-[1380px] max-h-[96vh] max-sm:max-h-full bg-[var(--paper)] border border-[var(--line)] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[var(--ink)]">
 				{/* Apple HIG: Mobile Drag Handle */}
 				<div
 					className="sm:hidden w-9 h-1.5 bg-[var(--line)] rounded-full mx-auto my-2 shrink-0"
@@ -462,8 +464,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 					effectivePhotos={effectivePhotos}
 					activePhotoUrl={activePhotoUrl}
 					setActivePhotoUrl={setActivePhotoUrl}
-					fileInputRef={fileInputRef}
-					handleFileChange={handleFileChange}
+					onUploadPhoto={triggerPhotoUpload}
 					onClose={onClose}
 				/>
 
@@ -509,32 +510,35 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 					>
 						{!activePhotoUrl ? (
 							<DsdEmptyState
-								onUploadClick={() => fileInputRef.current?.click()}
+								onUploadClick={triggerPhotoUpload}
 							/>
 						) : (
 							<DsdCanvasOverlay
 								imageUrl={activePhotoUrl}
-								guides={guides}
+								guides={{ ...guides, bipupillary: guides.bipupillary && !isIntraoralSource }}
 								landmarks={landmarks}
 								calibration={calibration}
 								rotationDegrees={rotationDegrees}
+								showInterpupillary={!isIntraoralSource}
 								onLandmarksChange={handleLandmarksChange}
 								onCalibrationChange={handleCalibrationChange}
 							/>
 						)}
 					</div>
 
-					{/* Правая панель метрик и ЗТЛ спецификации (360-400px) */}
+					{/* Правая панель метрик и ЗТЛ спецификации (320-340px для >=65% холста на ПК) */}
 					<div
-						className={`w-full sm:w-[360px] lg:w-[400px] shrink-0 h-full ${
+						className={`w-full sm:w-[320px] lg:w-[340px] shrink-0 h-full ${
 							activeMobileTab === 'metrics' ? 'block' : 'max-sm:hidden'
 						}`}
 					>
 						<DsdMetricsSidebar
 							landmarks={landmarks}
 							calibration={calibration}
-							guides={guides}
+							guides={{ ...guides, bipupillary: guides.bipupillary && !isIntraoralSource }}
 							rotationDegrees={rotationDegrees}
+							hasPhoto={Boolean(activePhotoUrl)}
+							isIntraoralMode={isIntraoralSource}
 							onToggleGuide={handleToggleGuide}
 							onRotatePhoto={handleRotatePhoto}
 							onAutoLevel={handleAutoLevel}

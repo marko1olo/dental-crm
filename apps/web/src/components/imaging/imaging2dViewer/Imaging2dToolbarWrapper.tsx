@@ -8,7 +8,7 @@ import type { ImagingViewerState } from "../types.js";
 import { ImagingToolbar } from "../ImagingToolbar.js";
 import type { Imaging2dViewerSectionProps } from "./types.js";
 
-export const Imaging2dToolbarWrapper: React.FC<Imaging2dViewerSectionProps> = (p) => {
+export const Imaging2dToolbarWrapper: React.FC<Imaging2dViewerSectionProps & { readonly isCorrectionOpen?: boolean | undefined }> = (p) => {
 	const handleReset = () => {
 		if (p.defaultImagingViewerState) {
 			p.setImagingViewerState({
@@ -84,6 +84,7 @@ export const Imaging2dToolbarWrapper: React.FC<Imaging2dViewerSectionProps> = (p
 			activePatient={p.activePatient}
 			effectivePreviewUrl={p.effectivePreviewUrl}
 			showNotes={false}
+			isCorrectionOpen={p.isCorrectionOpen}
 			{...(p.onAttachToTooth ? { onAttachToTooth: p.onAttachToTooth } : {})}
 			{...(p.onAttachToVisit ? { onAttachToVisit: p.onAttachToVisit } : {})}
 		/>

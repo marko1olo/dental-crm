@@ -19,6 +19,25 @@ export interface ClinicalPhotoProtocolHeaderProps {
 	readonly onSaveProtocol: (slots: Record<string, PhotoSlotRecord>, presetId: string) => void;
 	readonly onClose: () => void;
 	readonly onOpenQrBridge?: () => void;
+	readonly showSaveInHeader?: boolean | undefined;
+}
+
+function formatCompactPersonName(name: string): string {
+	const trimmed = name.trim();
+	if (
+		!trimmed ||
+		/^(?:пациент(?:\s|$|#)|лечащий\s+врач$|дежурный\s+врач$|врач\s+приёма$)/i.test(trimmed)
+	) {
+		return trimmed;
+	}
+	const parts = trimmed.split(/\s+/).filter((p) => /^[A-Za-zА-Яа-яЁё-]+$/.test(p));
+	if (parts.length >= 3) {
+		return `${parts[0]} ${parts[1]?.[0] ?? ''}.${parts[2]?.[0] ?? ''}.`;
+	}
+	if (parts.length === 2) {
+		return `${parts[0]} ${parts[1]?.[0] ?? ''}.`;
+	}
+	return trimmed;
 }
 
 export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderProps> = ({
@@ -35,9 +54,14 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 	onSaveProtocol,
 	onClose,
 	onOpenQrBridge,
+	showSaveInHeader = true,
 }) => {
 	const trimmedName = patientName.trim();
-	const hasExplicitPatientName = Boolean(trimmedName) && trimmedName !== 'Пациент';
+	const hasExplicitPatientName =
+		Boolean(trimmedName) &&
+		!/^(?:пациент(?:\s+не\s+выбран|\s*#.*)?|медкарта\s+приёма)$/i.test(trimmedName);
+	const compactDoctorName = formatCompactPersonName(doctorName);
+	const compactPatientName = formatCompactPersonName(trimmedName);
 
 	return (
 		<div className="photo-protocol-header">
@@ -48,15 +72,28 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 					<div className="photo-protocol-subtitle">
 						{hasExplicitPatientName ? (
 							<>
-								<strong className="font-semibold text-[var(--ink)]">{trimmedName}</strong>
-								<span className="photo-protocol-subtitle-meta">
-									{" "}({patientCardNumber}) • Врач: {doctorName}
+								<strong className="font-semibold text-[var(--ink)] max-sm:hidden">{trimmedName}</strong>
+								<strong className="font-semibold text-[var(--ink)] sm:hidden">{compactPatientName}</strong>
+								<span className="max-sm:hidden">
+									{patientCardNumber && patientCardNumber !== 'Медкарта' ? ` (${patientCardNumber})` : ''} • Врач: {doctorName}
+								</span>
+								<span className="sm:hidden">
+									{compactDoctorName && !/^лечащий\s+врач$/i.test(compactDoctorName)
+										? ` • Врач: ${compactDoctorName}`
+										: ' • Фотопротокол'}
 								</span>
 							</>
 						) : (
 							<>
-								{patientCardNumber === 'Медкарта' ? 'Медкарта' : `Медкарта (${patientCardNumber})`}
-								<span className="photo-protocol-subtitle-meta"> • Врач: {doctorName}</span>
+								{patientCardNumber && patientCardNumber !== 'Медкарта'
+									? `Медкарта (${patientCardNumber})`
+									: 'Медкарта приёма'}
+								<span className="max-sm:hidden"> • Врач: {doctorName}</span>
+								<span className="sm:hidden">
+									{compactDoctorName && !/^лечащий\s+врач$/i.test(compactDoctorName)
+										? ` • Врач: ${compactDoctorName}`
+										: ' • Фотопротокол'}
+								</span>
 							</>
 						)}
 					</div>
@@ -84,9 +121,11 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 					</DenteButton>
 				)}
 				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn photo-action-screen" data-testid="btn-patient-presentation-popout" onClick={() => openPatientPresentationWindow({ clinicName, patientName, mode: 'split' })} title="Экран пациента" leftIcon={<ExternalLink size={15} />}>Экран</DenteButton>
-				<DenteButton type="button" variant="primary" size="sm" className="photo-touch-btn primary photo-action-save" onClick={() => onSaveProtocol(slotsData, activePresetId)} data-testid="btn-save-photo-protocol" title={hasActiveUploads ? 'Идет фоновая загрузка снимков' : 'Сохранить клинический фотопротокол'} leftIcon={isSaving ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle size={15} />}>
-					{isSaving ? 'Сохранение...' : 'Сохранить'}
-				</DenteButton>
+				{showSaveInHeader && (
+					<DenteButton type="button" variant="primary" size="sm" className="photo-touch-btn primary photo-action-save" onClick={() => onSaveProtocol(slotsData, activePresetId)} data-testid="btn-save-photo-protocol" title={hasActiveUploads ? 'Идет фоновая загрузка снимков' : 'Сохранить клинический фотопротокол'} leftIcon={isSaving ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle size={15} />}>
+						{isSaving ? 'Сохранение...' : 'Сохранить'}
+					</DenteButton>
+				)}
 			</div>
 			<DenteButton type="button" variant="ghost" size="sm" className="photo-touch-btn photo-protocol-close-btn" onClick={onClose} title="Закрыть" aria-label="Закрыть"><X size={18} /></DenteButton>
 		</div>

@@ -1,5 +1,6 @@
 import React from "react";
 import { Activity, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface DiagnosticDrawerHeaderProps {
 	onClose: () => void;
@@ -10,20 +11,18 @@ export const DiagnosticDrawerHeader: React.FC<DiagnosticDrawerHeaderProps> = ({ 
 		<div className="dente-diagnostic-header">
 			<div className="dente-diagnostic-title-group">
 				<Activity size={20} color="var(--brand-primary, var(--teal))" />
-				<h2 className="dente-diagnostic-title">Диагностика и Observability</h2>
-				<span className="dente-diagnostic-env-tag">
-					{import.meta.env?.MODE || "development"}
-				</span>
+				<h2 className="dente-diagnostic-title">Диагностика клиники</h2>
 			</div>
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className="dente-diagnostic-close-btn"
 				onClick={onClose}
 				title="Закрыть (Esc)"
 				aria-label="Закрыть панель диагностики"
 			>
 				<X size={20} />
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

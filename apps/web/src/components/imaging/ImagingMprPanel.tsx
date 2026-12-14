@@ -6,6 +6,7 @@ import { lazyWithRetry } from "../../lib/lazyWithRetry";
 import { ImagingMprHeaderSummary } from "./imagingMprPanel/ImagingMprHeaderSummary";
 import { ImagingMprRoadmapSection } from "./imagingMprPanel/ImagingMprRoadmapSection";
 import type { ImagingMprPanelProps } from "./imagingMprPanel/types";
+import { DenteButton } from "../ui/DenteButton";
 import "../../styles/modules/imaging-mpr.css";
 import "../../styles/modules/mpr-crosshairs.css";
 
@@ -83,15 +84,16 @@ export function ImagingMprPanel(props: ImagingMprPanelProps) {
 								</p>
 							</div>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							onClick={() => setIsStudioOpen(true)}
-							className="dente-btn-primary h-9 min-h-[36px] px-4 text-xs font-semibold rounded-xl flex items-center gap-2 shrink-0"
 							data-testid="mpr-open-studio-btn"
+							leftIcon={<Maximize2 className="w-4 h-4" />}
 						>
-							<Maximize2 className="w-4 h-4" />
-							<span>Открыть 3D/MPR студию КЛКТ</span>
-						</button>
+							Открыть 3D/MPR студию КЛКТ
+						</DenteButton>
 					</div>
 
 					<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--line-subtle)] text-xs">

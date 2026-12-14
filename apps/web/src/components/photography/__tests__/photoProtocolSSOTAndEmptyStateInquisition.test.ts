@@ -22,8 +22,7 @@ import { BeforeAfterSplitSlider } from "../BeforeAfterSplitSlider";
 import { ClinicalPhotoProtocolModal } from "../ClinicalPhotoProtocolModal";
 import { LabPhotoExportDrawer } from "../LabPhotoExportDrawer";
 import {
-	DEMO_AFTER_SMILE_SVG,
-	DEMO_BEFORE_SMILE_SVG,
+	DEMO_PATIENT_PRESENTATION_PAYLOAD,
 } from "../patientPresentationDemoData";
 import { STANDARD_12_SLOT_PROTOCOL } from "../photoGridPresets";
 
@@ -78,9 +77,8 @@ describe("Photo Protocol SSOT, Empty State & Persistence Inquisition Suite", () 
 	});
 
 	it("[PHO-06] Elimination of cartoon yellow smile SVG, honest empty state indicator", () => {
-		assert.equal(DEMO_BEFORE_SMILE_SVG.includes("#f5e6cb"), false, "DEMO_BEFORE_SMILE_SVG must not use cartoon yellow #f5e6cb");
-		assert.equal(DEMO_BEFORE_SMILE_SVG.includes("#ecd1a7"), false, "DEMO_BEFORE_SMILE_SVG must not use cartoon yellow #ecd1a7");
-		assert.equal(decodeURIComponent(DEMO_AFTER_SMILE_SVG).includes("<svg"), true);
+		assert.equal(DEMO_PATIENT_PRESENTATION_PAYLOAD.beforeImageUrl, null);
+		assert.equal(DEMO_PATIENT_PRESENTATION_PAYLOAD.afterImageUrl, null);
 
 		const sliderHtml = renderToStaticMarkup(
 			React.createElement(BeforeAfterSplitSlider, {

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { MprAxisGuidance, MprProjectionCompassLabels } from "../../../mprControlMath";
 import type { MprClinicalPresetFit } from "../../../mprClinicalStatus";
 
@@ -98,15 +99,17 @@ export function ImagingMprAxisVisualizer({
 				</small>
 				<div className={`mpr-preset-fit ${mprNearestClinicalPreset?.exact ? "exact" : ""}`} data-testid="ct-mpr-preset-fit">
 					<span>{mprNearestClinicalPreset?.label ?? "пользовательский протокол"}</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={applyNearestMprClinicalPreset}
 						disabled={!mprControlsReady || !mprNearestClinicalPreset?.deltas?.length || !mprNearestClinicalPreset?.title}
 						aria-label={`Подогнать КТ-срезы под ближайший клинический протокол: ${mprNearestClinicalPreset?.label ?? ""}`}
 						title={`Подогнать под протокол: ${mprNearestClinicalPreset?.label ?? ""}`}
 					>
 						Подогнать
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

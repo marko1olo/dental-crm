@@ -73,9 +73,10 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 							data-testid="btn-batch-photo-upload"
 							onClick={onBatchUploadClick}
 							title="Пакетная загрузка снимков"
+							aria-label="Загрузить снимки"
 							leftIcon={<UploadCloud size={15} />}
 						>
-							Загрузить
+							<span className="max-sm:sr-only">Загрузить</span>
 						</DenteButton>
 						{onNativeCameraCapture && (
 							<DenteButton
@@ -86,9 +87,10 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 								data-testid="btn-native-camera-capture"
 								onClick={onNativeCameraCapture}
 								title="Снять снимок камерой устройства"
+								aria-label="Снять камерой"
 								leftIcon={<Camera size={15} />}
 							>
-								Камера
+								<span className="max-sm:sr-only">Камера</span>
 							</DenteButton>
 						)}
 					</div>

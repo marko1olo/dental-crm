@@ -2,8 +2,9 @@
  * ImagingHeaderActions.tsx — Быстрые действия панели снимков и кнопка «Ещё» (Мандат 8b <= 120 строк).
  */
 
-import React, { useRef } from "react";
-import { Activity, Camera, ChevronDown, FileText, MoreHorizontal, Scan, UploadCloud } from "lucide-react";
+import React from "react";
+import { Activity, ChevronDown, MoreHorizontal, Scan, UploadCloud } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { ImagingHeaderMoreMenu } from "./ImagingHeaderMoreMenu";
 
 interface Props {
@@ -32,58 +33,61 @@ export const ImagingHeaderActions: React.FC<Props> = (props) => {
 	} = props;
 
 	return (
-		<div className="imaging-actions flex items-center gap-1.5 shrink-0">
-			<button
-				className="primary-button h-9 min-h-[36px] px-3.5 text-xs font-bold shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white shadow-xs cursor-pointer transition-colors active:scale-98"
+		<div className="imaging-actions flex flex-wrap items-center gap-1.5 shrink-0">
+			<DenteButton
+				variant="primary"
+				size="md"
 				type="button"
 				data-testid="imaging-pick-dicom-files"
 				onClick={onPickFiles}
 				disabled={isBrowserImagingFolderPicking}
 				title="Загрузить отдельные снимки"
+				leftIcon={<UploadCloud aria-hidden="true" size={16} className="shrink-0" />}
 			>
-				<UploadCloud aria-hidden="true" size={16} className="shrink-0" />
-				<span>+ Загрузить снимок</span>
-			</button>
+				Загрузить
+			</DenteButton>
 
-			<button
-				className="secondary-button h-9 min-h-[36px] px-3 text-xs font-semibold shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors shadow-xs"
+			<DenteButton
+				variant="secondary"
+				size="md"
 				type="button"
 				data-testid="imaging-open-3d-mpr"
 				onClick={onOpenCbctStudio}
 				title="3D КЛКТ Студия: панорама, срезы, импланты"
+				leftIcon={<Activity aria-hidden="true" size={16} className="shrink-0 text-[var(--primary)]" />}
 			>
-				<Activity aria-hidden="true" size={16} className="shrink-0 text-[var(--primary)]" />
-				<span>3D КТ</span>
-			</button>
+				3D КТ
+			</DenteButton>
 
 			{onOpenRvgCapture && (
-				<button
-					className="secondary-button h-9 min-h-[36px] px-3 text-xs font-semibold shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors shadow-xs"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					data-testid="imaging-rvg-capture-btn"
 					onClick={onOpenRvgCapture}
 					title="Прямой захват RVG"
+					leftIcon={<Scan aria-hidden="true" size={16} className="shrink-0 text-[var(--primary)]" />}
 				>
-					<Scan aria-hidden="true" size={16} className="shrink-0 text-[var(--primary)]" />
-					<span>Захват RVG</span>
-				</button>
+					Захват RVG
+				</DenteButton>
 			)}
 
 			<div className="relative shrink-0" ref={moreMenuRef}>
-				<button
-					className={`secondary-button h-9 min-h-[36px] px-3 text-xs font-semibold shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl border transition-colors cursor-pointer shadow-xs ${
-						isMoreMenuOpen ? "border-[var(--primary)] text-[var(--ink)] bg-[var(--paper-soft)]" : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-					}`}
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					data-testid="imaging-more-menu-btn"
 					aria-label="Дополнительные клинические модули"
 					aria-expanded={isMoreMenuOpen}
 					onClick={() => setIsMoreMenuOpen((v) => !v)}
+					className={isMoreMenuOpen ? "border-[var(--primary)] bg-[var(--paper-soft)]" : ""}
+					leftIcon={<MoreHorizontal size={16} aria-hidden="true" />}
+					rightIcon={<ChevronDown size={14} aria-hidden="true" className="text-[var(--ink-muted)]" />}
 				>
-					<MoreHorizontal size={16} aria-hidden="true" />
-					<span>Ещё</span>
-					<ChevronDown size={14} aria-hidden="true" className="text-[var(--ink-muted)]" />
-				</button>
+					Ещё
+				</DenteButton>
 				<ImagingHeaderMoreMenu isOpen={isMoreMenuOpen} onClose={() => setIsMoreMenuOpen(false)} {...props} />
 			</div>
 		</div>

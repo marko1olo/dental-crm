@@ -4,6 +4,19 @@
  */
 
 import React from "react";
+import {
+	Contrast,
+	FlipHorizontal,
+	Hand,
+	RefreshCw,
+	RotateCcw,
+	RotateCw,
+	Ruler,
+	Sparkles,
+	ZoomIn,
+	ZoomOut,
+} from "lucide-react";
+import { DenteButton } from "../ui/DenteButton.js";
 import type { ImagingStudy, ImagingViewerState, ViewerRulerMeasurement } from "./types.js";
 import { ImagingOrientationGroup } from "./imagingToolbar/ImagingOrientationGroup.js";
 import { ImagingZoomPanGroup } from "./imagingToolbar/ImagingZoomPanGroup.js";
@@ -43,6 +56,7 @@ export interface ImagingToolbarProps {
 	onAttachToTooth?: ((toothCode: string) => Promise<void> | void) | undefined;
 	onAttachToVisit?: ((visitId: string) => Promise<void> | void) | undefined;
 	showNotes?: boolean;
+	isCorrectionOpen?: boolean | undefined;
 }
 
 export function ImagingToolbar(props: ImagingToolbarProps) {
@@ -57,29 +71,151 @@ export function ImagingToolbar(props: ImagingToolbarProps) {
 	} = props;
 
 	const previewSrc = effectivePreviewUrl || selectedImagingStudy?.previewUrl;
+	const { isCorrectionOpen = false } = props;
+	const railBtnCls = "rounded-lg justify-center text-[#e2e8f0] hover:bg-[#1d2824]";
+	const activeRailCls = "rounded-lg justify-center border border-[#0d9488] bg-[#143d38] text-[#ccfbf1]";
 
 	return (
-		<div className="imaging-viewer-toolbar flex flex-col gap-1.5 p-2 bg-[#0e1412] border-b border-[#1f2926] text-[#f1f5f9]" role="toolbar" aria-label="Настройки снимка">
-			<div className="imaging-viewer-tools flex flex-wrap items-center justify-between gap-1.5 min-h-[36px]">
-				<div className="flex items-center gap-1.5 flex-wrap">
-					<ImagingOrientationGroup imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} />
-					<ImagingZoomPanGroup imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} isPanActive={isPanActive} setIsPanActive={setIsPanActive} setIsRulerActive={setIsRulerActive} />
-					<ImagingFilterRulerGroup imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} enhancementOn={enhancementOn} setEnhancementOn={setEnhancementOn} isRulerActive={isRulerActive} setIsRulerActive={setIsRulerActive} setIsPanActive={setIsPanActive} rulerMeasurements={rulerMeasurements} setRulerMeasurements={setRulerMeasurements} />
-				</div>
-
-				<ImagingToolbarRightActions
-					selectedImagingStudy={selectedImagingStudy}
-					activeAppointment={activeAppointment}
-					activePatient={activePatient}
-					previewSrc={previewSrc}
-					rulerMeasurementsCount={rulerMeasurements.length}
-					onAttachToTooth={onAttachToTooth}
-					onAttachToVisit={onAttachToVisit}
-					onReset={onReset}
+		<div className="imaging-darkroom-rail-wrap flex h-full shrink-0" role="toolbar" aria-label="Настройки снимка">
+			{/* Компактная вертикальная левая рейка Darkroom (без многоэтажной стены над снимком) */}
+			<div className="imaging-darkroom-rail w-11 shrink-0 flex flex-col items-center gap-1 py-2 px-1 bg-[#0e1412] border-r border-[#1f2926] overflow-y-auto">
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={railBtnCls}
+					type="button"
+					title="Повернуть влево"
+					aria-label="Повернуть снимок влево"
+					onClick={() => setImagingViewerState((state) => ({ ...state, rotationDeg: (state.rotationDeg || 0) - 90 }))}
+					leftIcon={<RotateCcw size={14} aria-hidden="true" />}
+				/>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={railBtnCls}
+					type="button"
+					title="Повернуть вправо"
+					aria-label="Повернуть снимок вправо"
+					onClick={() => setImagingViewerState((state) => ({ ...state, rotationDeg: (state.rotationDeg || 0) + 90 }))}
+					leftIcon={<RotateCw size={14} aria-hidden="true" />}
+				/>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={imagingViewerState.flipHorizontal ? activeRailCls : railBtnCls}
+					type="button"
+					title="Отразить горизонтально"
+					aria-label="Отразить снимок по горизонтали"
+					aria-pressed={Boolean(imagingViewerState.flipHorizontal)}
+					onClick={() => setImagingViewerState((state) => ({ ...state, flipHorizontal: !state.flipHorizontal }))}
+					leftIcon={<FlipHorizontal size={14} aria-hidden="true" />}
+				/>
+				<div className="w-6 h-px bg-[#1f2926] my-0.5 shrink-0" />
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={railBtnCls}
+					type="button"
+					title="Увеличить"
+					aria-label="Увеличить снимок"
+					onClick={() => setImagingViewerState((state) => ({ ...state, zoom: Math.min(3.0, Number(((state.zoom || 1) + 0.15).toFixed(2))) }))}
+					leftIcon={<ZoomIn size={14} aria-hidden="true" />}
+				/>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={railBtnCls}
+					type="button"
+					title="Уменьшить"
+					aria-label="Уменьшить снимок"
+					onClick={() => setImagingViewerState((state) => ({ ...state, zoom: Math.max(0.75, Number(((state.zoom || 1) - 0.15).toFixed(2))) }))}
+					leftIcon={<ZoomOut size={14} aria-hidden="true" />}
+				/>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={isPanActive ? activeRailCls : railBtnCls}
+					type="button"
+					title="Перемещение снимка (Пан)"
+					aria-label="Режим перемещения снимка"
+					aria-pressed={isPanActive}
+					onClick={() => {
+						setIsPanActive((prev) => !prev);
+						if (!isPanActive) setIsRulerActive(false);
+					}}
+					leftIcon={<Hand size={14} aria-hidden="true" />}
+				/>
+				<div className="w-6 h-px bg-[#1f2926] my-0.5 shrink-0" />
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={imagingViewerState.inverted ? activeRailCls : railBtnCls}
+					type="button"
+					title="Негатив"
+					aria-label="Инверсия снимка (негатив)"
+					aria-pressed={Boolean(imagingViewerState.inverted)}
+					onClick={() => setImagingViewerState((state) => ({ ...state, inverted: !state.inverted }))}
+					leftIcon={<Contrast size={14} aria-hidden="true" />}
+				/>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={enhancementOn ? activeRailCls : railBtnCls}
+					type="button"
+					title="Чёткость костных структур"
+					aria-label="Переключить локальную чёткость снимка"
+					aria-pressed={enhancementOn}
+					onClick={() => setEnhancementOn((prev) => !prev)}
+					leftIcon={<Sparkles size={14} aria-hidden="true" />}
+				/>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={isRulerActive ? activeRailCls : railBtnCls}
+					type="button"
+					title="Калиброванная линейка (мм)"
+					aria-label="Включить режим калиброванной линейки"
+					aria-pressed={isRulerActive}
+					onClick={() => {
+						setIsRulerActive((prev) => !prev);
+						if (!isRulerActive) setIsPanActive(false);
+					}}
+					leftIcon={<Ruler size={14} aria-hidden="true" />}
+				/>
+				<div className="w-6 h-px bg-[#1f2926] my-0.5 shrink-0" />
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					className={railBtnCls}
+					type="button"
+					title="Сбросить все параметры просмотра"
+					aria-label="Сбросить настройки снимка"
+					onClick={onReset}
+					leftIcon={<RefreshCw size={14} aria-hidden="true" />}
 				/>
 			</div>
 
-			<ImagingBrightnessContrastSliders imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} />
+			{/* Свёрнутая по умолчанию боковая панель тонкой коррекции, пресетов и привязки */}
+			{isCorrectionOpen && (
+				<div className="w-[236px] shrink-0 bg-[#0e1412] border-r border-[#1f2926] p-2.5 flex flex-col gap-3 overflow-y-auto text-[#f1f5f9]">
+					<ImagingBrightnessContrastSliders imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} />
+					<div className="flex flex-wrap gap-1.5">
+						<ImagingOrientationGroup imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} />
+						<ImagingZoomPanGroup imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} isPanActive={isPanActive} setIsPanActive={setIsPanActive} setIsRulerActive={setIsRulerActive} />
+						<ImagingFilterRulerGroup imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} enhancementOn={enhancementOn} setEnhancementOn={setEnhancementOn} isRulerActive={isRulerActive} setIsRulerActive={setIsRulerActive} setIsPanActive={setIsPanActive} rulerMeasurements={rulerMeasurements} setRulerMeasurements={setRulerMeasurements} />
+					</div>
+					<ImagingToolbarRightActions
+						selectedImagingStudy={selectedImagingStudy}
+						activeAppointment={activeAppointment}
+						activePatient={activePatient}
+						previewSrc={previewSrc}
+						rulerMeasurementsCount={rulerMeasurements.length}
+						onAttachToTooth={onAttachToTooth}
+						onAttachToVisit={onAttachToVisit}
+						onReset={onReset}
+					/>
+				</div>
+			)}
 
 			{showNotes && (
 				<>

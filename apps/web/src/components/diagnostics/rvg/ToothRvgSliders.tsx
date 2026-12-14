@@ -1,5 +1,6 @@
 import React from "react";
 import { Contrast, Sun } from "lucide-react";
+import { DenteSlider } from "../../ui";
 
 interface ToothRvgSlidersProps {
 	brightness: number;
@@ -15,34 +16,30 @@ export const ToothRvgSliders: React.FC<ToothRvgSlidersProps> = ({
 	onChangeContrast,
 }) => {
 	return (
-		<>
+		<div className="flex flex-col gap-2 w-full">
 			<div className="dente-rvg-slider-row">
-				<Sun size={14} color="var(--muted, #64748b)" />
-				<input
-					type="range"
-					min="60"
-					max="160"
+				<Sun size={14} className="text-[var(--ink-muted)] shrink-0" />
+				<DenteSlider
+					min={60}
+					max={160}
 					value={brightness}
-					onChange={(e) => onChangeBrightness(Number(e.target.value))}
-					className="dente-mini-slider"
-					title="Яркость снимка"
+					onChange={onChangeBrightness}
+					unit="%"
+					ariaLabel="Яркость снимка"
 				/>
-				<span className="slider-label">{brightness}%</span>
 			</div>
 
 			<div className="dente-rvg-slider-row">
-				<Contrast size={14} color="var(--muted, #64748b)" />
-				<input
-					type="range"
-					min="60"
-					max="180"
+				<Contrast size={14} className="text-[var(--ink-muted)] shrink-0" />
+				<DenteSlider
+					min={60}
+					max={180}
 					value={contrast}
-					onChange={(e) => onChangeContrast(Number(e.target.value))}
-					className="dente-mini-slider"
-					title="Контраст снимка"
+					onChange={onChangeContrast}
+					unit="%"
+					ariaLabel="Контраст снимка"
 				/>
-				<span className="slider-label">{contrast}%</span>
 			</div>
-		</>
+		</div>
 	);
 };

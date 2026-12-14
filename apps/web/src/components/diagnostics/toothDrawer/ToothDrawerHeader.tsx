@@ -4,6 +4,7 @@ import type { ToothState } from "../../odontogram/ToothChart";
 import { getToothStateLabelRu } from "../../odontogram/chart/toothChartTypes";
 import { getLocusTransitionDescription } from "@dental/shared";
 import type { SuggestedRecall } from "./toothDrawerTypes";
+import { DenteButton } from "../../ui";
 
 interface ToothDrawerHeaderProps {
 	toothNumber: number;
@@ -54,18 +55,20 @@ export const ToothDrawerHeader: React.FC<ToothDrawerHeaderProps> = ({
 			</div>
 
 			<div className="dente-drawer-header-actions">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onTriggerRecall}
 					className="dente-recall-quick-btn"
 					data-testid="tooth-card-set-recall-btn"
 					title={`Назначить вызов: ${suggestedRecall.label}`}
+					leftIcon={<BellPlus size={14} />}
 				>
-					<BellPlus size={14} className="shrink-0" />
-					<span>Вызов ({suggestedRecall.label})</span>
-				</button>
-				<button
-					type="button"
+					Вызов ({suggestedRecall.label})
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
 					className="dente-drawer-close-btn"
 					title="Закрыть (Esc)"
@@ -73,7 +76,7 @@ export const ToothDrawerHeader: React.FC<ToothDrawerHeaderProps> = ({
 					data-testid="tooth-drawer-close-btn"
 				>
 					<X size={20} />
-				</button>
+				</DenteButton>
 			</div>
 		</header>
 	);

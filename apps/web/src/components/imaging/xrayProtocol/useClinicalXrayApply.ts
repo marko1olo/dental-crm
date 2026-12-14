@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { ToothState } from "../../odontogram/ToothChart.js";
 import { showToast } from "../../GlobalToast.js";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext.js";
+import { saveToothStatesBatchApi } from "../../../services/imagingApi.js";
 import { logger } from "../../../utils/logger.js";
 import type { ToothUpdate } from "./types.js";
 import { mapFindingToToothState, parseFdiToothNumber } from "./helpers.js";
@@ -49,19 +50,18 @@ export function useClinicalXrayApply({
 
 			if (patientId && stateToTeeth.size > 0) {
 				const mutationHeaders = appLogic?.denteClinicalMutationHeaders
-					? appLogic.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
-					: { "Content-Type": "application/json" };
+					? appLogic.denteClinicalMutationHeaders()
+					: undefined;
 
 				for (const [state, toothNumbers] of stateToTeeth.entries()) {
-					const res = await fetch(`/api/patients/${patientId}/tooth-states/batch`, {
-						method: "POST",
-						headers: mutationHeaders,
-						body: JSON.stringify({ toothNumbers, state }),
-					});
-					if (res.ok) {
+					try {
+						await saveToothStatesBatchApi(patientId, toothNumbers, state, {
+							headers: mutationHeaders,
+						});
 						appliedCount += toothNumbers.length;
-					} else {
-						logger.warn(`[ClinicalXray] batch update failed for state ${state}: ${res.status}`);
+					} catch (batchErr: unknown) {
+						logger.warn(`[ClinicalXray] batch update failed for state ${state}`, batchErr);
+						throw batchErr;
 					}
 				}
 			} else {

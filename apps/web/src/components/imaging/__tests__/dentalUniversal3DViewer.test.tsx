@@ -26,7 +26,6 @@ import {
 	OCCLUSION_THRESHOLDS_MM,
 	generateOcclusionHeatmapColors,
 	generateUndercutHighlightColors,
-	createProceduralDentalArch,
 } from "../DentalUniversal3DViewer.js";
 import { transformPoint4x4 } from "@dental/shared";
 
@@ -117,16 +116,16 @@ describe("DentalUniversal3DViewer — WebGL 3D & Clinical Engine Specs", () => {
 		assert.ok(hasUndercutColor, "Must identify downward-facing facets as undercuts");
 	});
 
-	test("6. Procedural dual arch generator creates valid geometry with 24-bit TrueColor attributes", () => {
-		const upper = createProceduralDentalArch(true);
-		assert.ok(upper.attributes.position);
-		assert.ok(upper.attributes.normal);
-		assert.ok(upper.attributes.color, "TrueColor PLY standard requires vertex color attribute");
-		assert.ok(upper.attributes.position.count > 100);
-
-		const lower = createProceduralDentalArch(false);
-		assert.ok(lower.attributes.position);
-		assert.ok(lower.attributes.color);
+	test("6. Honest Empty State: renders upload invitation without substituting procedural fake arches", () => {
+		const html = renderToString(
+			React.createElement(DentalUniversal3DViewer, {
+				patientName: "Тестов Т.Т.",
+				toothCode: 21,
+			}),
+		);
+		assert.ok(html.includes('data-testid="3d-viewer-empty-state"'));
+		assert.ok(html.includes('data-testid="load-3d-scan-file-btn"'));
+		assert.equal(html.includes('data-testid="load-demo-3d-model-btn"'), false);
 	});
 
 	test("7. Apple HIG compliance: 0 cartoon emojis and single Primary CTA «В лабораторию»", () => {

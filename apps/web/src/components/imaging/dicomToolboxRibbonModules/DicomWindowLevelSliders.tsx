@@ -4,7 +4,8 @@
  */
 
 import React from "react";
-import { numberInputStyle } from "./dicomRibbonConstants.js";
+import { DenteInput } from "../../ui/DenteInput.js";
+import { DenteSlider } from "../../ui/DenteSlider.js";
 
 interface Props {
 	windowWidth: number;
@@ -18,58 +19,60 @@ export const DicomWindowLevelSliders: React.FC<Props> = ({
 	onViewportChange,
 }) => {
 	return (
-		<>
-			<div style={{ marginBottom: "8px" }}>
-				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "3px" }}>
-					<span style={{ color: "#94a3b8" }}>Ширина:</span>
-					<input
+		<div className="space-y-3 mb-2">
+			<div className="space-y-1.5">
+				<div className="flex items-center justify-between gap-2">
+					<span className="text-xs text-[var(--ink-muted)]">Ширина (WW):</span>
+					<DenteInput
 						type="number"
 						min={1}
 						max={10000}
-						value={windowWidth}
+						value={String(windowWidth)}
 						onChange={(e) => {
 							const val = Number.parseInt(e.target.value, 10);
 							if (!Number.isNaN(val) && val > 0) onViewportChange({ windowWidth: val });
 						}}
-						style={numberInputStyle}
+						className="w-24 text-right font-mono"
+						aria-label="Ширина окна WW"
 					/>
 				</div>
-				<input
-					type="range"
+				<DenteSlider
+					ariaLabel="Ползунок ширины окна"
 					min={100}
 					max={8000}
 					step={50}
 					value={windowWidth}
-					onChange={(e) => onViewportChange({ windowWidth: Number(e.target.value) })}
-					style={{ width: "100%", accentColor: "#0d9488", cursor: "pointer" }}
+					onChange={(val) => onViewportChange({ windowWidth: val })}
+					showValueBadge={false}
 				/>
 			</div>
 
-			<div style={{ marginBottom: "10px" }}>
-				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "3px" }}>
-					<span style={{ color: "#94a3b8" }}>Уровень:</span>
-					<input
+			<div className="space-y-1.5">
+				<div className="flex items-center justify-between gap-2">
+					<span className="text-xs text-[var(--ink-muted)]">Уровень (WL):</span>
+					<DenteInput
 						type="number"
 						min={-1000}
 						max={3000}
-						value={windowCenter}
+						value={String(windowCenter)}
 						onChange={(e) => {
 							const val = Number.parseInt(e.target.value, 10);
 							if (!Number.isNaN(val)) onViewportChange({ windowCenter: val });
 						}}
-						style={numberInputStyle}
+						className="w-24 text-right font-mono"
+						aria-label="Уровень окна WL"
 					/>
 				</div>
-				<input
-					type="range"
+				<DenteSlider
+					ariaLabel="Ползунок уровня окна"
 					min={-500}
 					max={2500}
 					step={25}
 					value={windowCenter}
-					onChange={(e) => onViewportChange({ windowCenter: Number(e.target.value) })}
-					style={{ width: "100%", accentColor: "#8b5cf6", cursor: "pointer" }}
+					onChange={(val) => onViewportChange({ windowCenter: val })}
+					showValueBadge={false}
 				/>
 			</div>
-		</>
+		</div>
 	);
 };

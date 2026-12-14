@@ -6,6 +6,7 @@
 
 import React from "react";
 import { Ruler } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 import type { CaliperMeasurement } from "./dental3dTypes.js";
 
 export interface Dental3dCaliperToastProps {
@@ -47,14 +48,15 @@ export const Dental3dCaliperToast: React.FC<Dental3dCaliperToastProps> = ({
 				)}
 			</div>
 			{caliperMeasurement && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClearCaliper}
-					className="text-[11px] font-semibold px-2 py-0.5 rounded-md hover:text-rose-500 cursor-pointer border-0"
-					style={{ color: "var(--muted)", backgroundColor: "transparent" }}
+					className="text-[11px] font-semibold px-2 py-0.5 text-slate-300 hover:text-rose-400"
 				>
 					Сброс
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

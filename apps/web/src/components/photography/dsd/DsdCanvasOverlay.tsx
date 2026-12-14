@@ -36,6 +36,7 @@ export interface DsdCanvasOverlayProps {
 	landmarks: DsdFacialLandmarks;
 	calibration: DsdCalibrationState;
 	rotationDegrees: number;
+	showInterpupillary?: boolean | undefined;
 	onLandmarksChange: (landmarks: DsdFacialLandmarks) => void;
 	onCalibrationChange: (calibration: DsdCalibrationState) => void;
 	onAutoLevelClick?: () => void;
@@ -47,6 +48,7 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 	landmarks,
 	calibration,
 	rotationDegrees,
+	showInterpupillary = true,
 	onLandmarksChange,
 	onCalibrationChange,
 }) => {
@@ -204,8 +206,8 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 				preserveAspectRatio="none"
 				className="absolute inset-0 w-full h-full pointer-events-auto touch-none"
 			>
-				{/* 1. Межзрачковая линия (Interpupillary line) */}
-				{guides.bipupillary && (
+				{/* 1. Межзрачковая линия (строго только на портретных фото с лицом) */}
+				{guides.bipupillary && showInterpupillary && (
 					<g className="dsd-guide-bipupillary">
 						<line
 							x1={landmarks.leftPupil.x - 300}

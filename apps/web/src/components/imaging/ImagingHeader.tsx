@@ -62,7 +62,7 @@ export function ImagingHeader(props: ImagingHeaderProps) {
 
 	return (
 		<header
-			className="imaging-unified-toolbar flex items-center justify-between gap-2 h-12 min-h-[48px] max-h-[52px] px-3 py-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-xs select-none w-full max-w-[100vw] overflow-x-clip"
+			className="imaging-unified-toolbar !h-auto !max-h-none !overflow-visible flex flex-wrap items-center justify-between gap-2 min-h-[48px] px-3 py-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-xs select-none w-full max-w-full"
 			data-testid="imaging-unified-toolbar"
 			aria-label="Панель управления снимками"
 		>

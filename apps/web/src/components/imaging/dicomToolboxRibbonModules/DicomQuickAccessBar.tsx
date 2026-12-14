@@ -11,6 +11,7 @@ import { DicomQuickAccessPresets } from "./DicomQuickAccessPresets.js";
 import { DicomQuickAccessActions } from "./DicomQuickAccessActions.js";
 
 export const DicomQuickAccessBar: React.FC<DicomQuickAccessBarProps> = ({
+	layout = "ribbon",
 	activeTool,
 	onSelectTool,
 	activeTab,
@@ -40,12 +41,53 @@ export const DicomQuickAccessBar: React.FC<DicomQuickAccessBarProps> = ({
 	onToggleFullscreen,
 	onClose,
 }) => {
+	if (layout === "dock") {
+		return (
+			<aside
+				id="dicom-mpr-toolbar"
+				data-testid="dicom-toolbox-ribbon"
+				data-tour="imaging-filter"
+				className="w-[210px] max-md:w-14 shrink-0 bg-[#0f151b] border-r border-[#1e2933] text-slate-100 p-2 flex flex-col gap-3 overflow-y-auto select-none"
+			>
+				<div className="flex flex-col gap-1.5">
+					<span className="max-md:hidden text-[11px] font-semibold text-slate-400 px-1">
+						Инструменты
+					</span>
+					<DicomQuickAccessTools
+						layout="dock"
+						activeTool={activeTool}
+						onSelectTool={onSelectTool}
+						isMeasureMenuOpen={isMeasureMenuOpen}
+						onToggleMeasureMenu={onToggleMeasureMenu}
+						onCloseMeasureMenu={onCloseMeasureMenu}
+						measureMenuRef={measureMenuRef}
+						onOpenHuProfile={onOpenHuProfile}
+						onInstantScreenCapture={onInstantScreenCapture}
+					/>
+				</div>
+
+				<div className="flex flex-col gap-1.5 pt-2 border-t border-[#1e2933]">
+					<DicomQuickAccessPresets
+						layout="dock"
+						viewportState={viewportState}
+						onViewportChange={onViewportChange}
+						isWindowPanelOpen={isWindowPanelOpen}
+						onToggleWindowPanel={onToggleWindowPanel}
+						isClippingPanelOpen={isClippingPanelOpen}
+						onToggleClippingPanel={onToggleClippingPanel}
+						isClippingApplied={isClippingApplied}
+					/>
+				</div>
+			</aside>
+		);
+	}
+
 	return (
 		<div
 			id="dicom-mpr-toolbar"
 			data-testid="dicom-toolbox-ribbon"
 			data-tour="imaging-filter"
-			className="overflow-x-auto scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x shrink-0 px-2 flex items-center justify-between gap-2 select-none flex-nowrap whitespace-nowrap bg-[var(--paper)] border-b border-[var(--line)] text-[var(--ink)] h-10 min-h-[40px]"
+			className="overflow-x-auto scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x shrink-0 px-2 flex items-center justify-between gap-2 select-none flex-nowrap whitespace-nowrap bg-[#0f151b] border-b border-[#1e2933] text-slate-100 h-11 min-h-[44px]"
 		>
 			<DicomQuickAccessTabs activeTab={activeTab} onTabChange={onTabChange} />
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { Contrast, Ruler, Sparkles } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 import type { ImagingViewerState, ViewerRulerMeasurement } from "../types.js";
 
 export interface ImagingFilterRulerGroupProps {
@@ -35,7 +36,9 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 
 	return (
 		<div className="inline-flex items-center rounded-xl border border-[#26332f] bg-[#141c19] p-0.5 shadow-2xs shrink-0 gap-0.5" role="group" aria-label="Фильтры контраста и измерения">
-			<button
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`${btnBase} ${isInverted ? activeToggleCls : idleToggleCls}`}
 				type="button"
 				data-testid="filter-preset-invert"
@@ -43,11 +46,13 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 				aria-label="Инвертировать снимок в негатив"
 				aria-pressed={isInverted}
 				onClick={() => setImagingViewerState((state) => ({ ...state, inverted: !state.inverted }))}
+				leftIcon={<Contrast size={14} aria-hidden="true" />}
 			>
-				<Contrast size={14} aria-hidden="true" />
-				<span>Негатив</span>
-			</button>
-			<button
+				Негатив
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`${btnBase} ${isBoneActive ? activeToggleCls : idleToggleCls}`}
 				type="button"
 				data-testid="filter-preset-bone"
@@ -60,9 +65,11 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 					brightness: isBoneActive ? 1.0 : 1.10,
 				}))}
 			>
-				<span>Кость</span>
-			</button>
-			<button
+				Кость
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`${btnBase} ${isEndoActive ? activeToggleCls : idleToggleCls}`}
 				type="button"
 				data-testid="filter-preset-endo"
@@ -75,20 +82,24 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 					brightness: isEndoActive ? 1.0 : 1.15,
 				}))}
 			>
-				<span>Эндо</span>
-			</button>
-			<button
+				Эндо
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`${btnBase} ${enhancementOn ? activeToggleCls : idleToggleCls}`}
 				type="button"
 				title="Улучшение контраста костных структур"
 				aria-label="Переключить локальную чёткость снимка"
 				aria-pressed={enhancementOn}
 				onClick={() => setEnhancementOn((prev: boolean) => !prev)}
+				leftIcon={<Sparkles size={14} aria-hidden="true" />}
 			>
-				<Sparkles size={14} aria-hidden="true" />
-				<span>Чёткость</span>
-			</button>
-			<button
+				Чёткость
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`${btnBase} ${isRulerActive ? activeToggleCls : idleToggleCls}`}
 				type="button"
 				title="Калиброванная линейка (измерение расстояний в мм)"
@@ -98,24 +109,26 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 					setIsRulerActive((prev: boolean) => !prev);
 					if (!isRulerActive) setIsPanActive(false);
 				}}
+				leftIcon={<Ruler size={14} aria-hidden="true" />}
 			>
-				<Ruler size={14} aria-hidden="true" />
 				<span>Линейка</span>
 				{rulerMeasurements.length > 0 && (
 					<span className="ml-0.5 px-1.5 py-0.5 bg-[var(--teal-strong,#0f766e)] text-[10px] rounded-full text-white font-bold">
 						{rulerMeasurements.length}
 					</span>
 				)}
-			</button>
+			</DenteButton>
 			{rulerMeasurements.length > 0 && (
-				<button
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					type="button"
-					className="h-8 px-2 rounded-lg text-xs text-[#94a3b8] hover:text-rose-400 hover:bg-[#1d2824] transition-all cursor-pointer font-semibold"
+					className="h-8 px-2 rounded-lg text-xs text-[#94a3b8] hover:text-rose-400 hover:bg-[#1d2824] font-semibold"
 					title="Удалить все измерения линейки"
 					onClick={() => setRulerMeasurements([])}
 				>
 					Очистить
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

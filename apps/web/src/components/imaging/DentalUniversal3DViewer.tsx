@@ -12,11 +12,13 @@
  */
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { UploadCloud, FileBox, AlertCircle, Loader2, Box } from "lucide-react";
-import { isDemoShowcaseMode } from "../../lib/demoMode.js";
+import { createPortal } from "react-dom";
+import { UploadCloud, AlertCircle, Loader2, Box, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton.js";
 import { isLowSpecDevice } from "../../lib/hardwareCapabilities/domAdapter.js";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
+import { isPlainRecord } from "../../lib/apiResponseHandler.js";
+import { fetchScanSessionManifestApi } from "../../services/imagingApi.js";
+import { openImagingFilePicker } from "./imagingFilePicker.js";
 import type {
 	DentalArchLayer,
 	DentalMaterialMode,
@@ -64,7 +66,6 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 }) => {
 	const canvasContainerRef = useRef<HTMLDivElement | null>(null);
 	const engineRef = useRef<Dental3DSceneEngine | null>(null);
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 
 	const [isLoading, setIsLoading] = useState(false);
 	const [loadingMessage, setLoadingMessage] = useState("Инициализация 3D сцены...");
@@ -133,6 +134,25 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 		};
 	}, []);
 
+	useEffect(() => {
+		const engine = engineRef.current;
+		const container = canvasContainerRef.current;
+		if (!engine || !container) return;
+		engine.reattachToContainer(container);
+		const resizeObserver =
+			typeof ResizeObserver !== "undefined"
+				? new ResizeObserver(() => engine.reattachToContainer(container))
+				: null;
+		resizeObserver?.observe(container);
+		const rafId = requestAnimationFrame(() => engine.reattachToContainer(container));
+		const timerId = setTimeout(() => engine.reattachToContainer(container), 60);
+		return () => {
+			resizeObserver?.disconnect();
+			cancelAnimationFrame(rafId);
+			clearTimeout(timerId);
+		};
+	}, [isFullscreen]);
+
 	// Apply initial or updated occlusion matrix
 	useEffect(() => {
 		if (engineRef.current) {
@@ -158,49 +178,30 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 				if (sessionId && typeof fetch !== "undefined") {
 					try {
 						setLoadingMessage("Загрузка сессии интраорального сканирования...");
-						const res = await fetch(`/api/v1/scans/sessions/${encodeURIComponent(sessionId)}`, {
-							headers: denteClinicalReadHeaders(),
+						const session = await fetchScanSessionManifestApi(sessionId, {
 							signal: abortController.signal,
 						});
-						if (!res.ok) {
-							console.warn(`[DentalUniversal3DViewer] Study manifest HTTP ${res.status}`);
-						} else if (!abortController.signal.aborted) {
-							const rawPayload: unknown = await res.json();
-							const session = unwrapApiEnvelope(rawPayload);
-							if (isPlainRecord(session)) {
-								const rawMatrix = session["occlusionMatrix"];
-								if (Array.isArray(rawMatrix)) {
-									const numericMatrix = rawMatrix.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-									if (numericMatrix.length === 16) {
-										engine.setOcclusionMatrix(numericMatrix);
-									}
-								}
-								const rawFiles = session["files"];
-								if (Array.isArray(rawFiles)) {
-									for (const f of rawFiles) {
-										if (!isPlainRecord(f)) continue;
-										const fileNameStr = typeof f["fileName"] === "string" ? f["fileName"] : "";
-										const urlStr = typeof f["url"] === "string" ? f["url"] : "";
-										const fileUrl = urlStr || `/api/v1/scans/files/${sessionId}/${encodeURIComponent(fileNameStr)}`;
-										const ext = inferMeshFormat(fileNameStr, "ply");
-										const role = (typeof f["role"] === "string" ? f["role"] : "").toLowerCase();
-										if (role.includes("upper")) {
-											await engine.loadFromUrl(fileUrl, ext, "upper");
-											loadedAny = true;
-										} else if (role.includes("lower") || role.includes("mandible")) {
-											await engine.loadFromUrl(fileUrl, ext, "lower");
-											loadedAny = true;
-										} else if (role.includes("bite")) {
-											await engine.loadFromUrl(fileUrl, ext, "bite");
-											loadedAny = true;
-										} else if (role.includes("prep")) {
-											await engine.loadFromUrl(fileUrl, ext, "prep");
-											loadedAny = true;
-										} else if (role.includes("scanbody")) {
-											await engine.loadFromUrl(fileUrl, ext, "scanbody");
-											loadedAny = true;
-										}
-									}
+						if (!abortController.signal.aborted) {
+							if (session.occlusionMatrix && session.occlusionMatrix.length === 16) {
+								engine.setOcclusionMatrix([...session.occlusionMatrix]);
+							}
+							for (const f of session.files) {
+								const ext = inferMeshFormat(f.fileName, "ply");
+								if (f.role.includes("upper")) {
+									await engine.loadFromUrl(f.url, ext, "upper");
+									loadedAny = true;
+								} else if (f.role.includes("lower") || f.role.includes("mandible")) {
+									await engine.loadFromUrl(f.url, ext, "lower");
+									loadedAny = true;
+								} else if (f.role.includes("bite")) {
+									await engine.loadFromUrl(f.url, ext, "bite");
+									loadedAny = true;
+								} else if (f.role.includes("prep")) {
+									await engine.loadFromUrl(f.url, ext, "prep");
+									loadedAny = true;
+								} else if (f.role.includes("scanbody")) {
+									await engine.loadFromUrl(f.url, ext, "scanbody");
+									loadedAny = true;
 								}
 							}
 						}
@@ -361,19 +362,6 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 		}
 	}, []);
 
-	const handleLoadDemoPreset = useCallback(() => {
-		const engine = engineRef.current;
-		if (!engine) return;
-		setIsLoading(true);
-		setLoadingMessage("Загрузка демонстрационного образца челюстей...");
-		try {
-			engine.loadProceduralDefaultArches();
-			setHasModelsLoaded(true);
-		} finally {
-			setIsLoading(false);
-		}
-	}, []);
-
 	const handleDrop = useCallback(
 		(e: React.DragEvent) => {
 			e.preventDefault();
@@ -389,23 +377,40 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 		[processFile],
 	);
 
-	const handleFileInputChange = useCallback(
-		(e: React.ChangeEvent<HTMLInputElement>) => {
-			const files = e.target.files;
-			if (files && files.length > 0) {
-				for (let i = 0; i < files.length; i++) {
-					const f = files[i];
-					if (f) processFile(f);
+	const handleOpenScanFilePicker = useCallback(() => {
+		openImagingFilePicker({
+			accept: ".ply,.stl,.obj,.zip",
+			multiple: true,
+			onFilesSelected: (files) => {
+				for (const f of files) {
+					void processFile(f);
 				}
-			}
-		},
-		[processFile],
-	);
+			},
+		});
+	}, [processFile]);
 
-	return (
+	const viewerContent = (
 		<div
-			className={`relative w-full h-full min-h-[460px] flex flex-col rounded-xl overflow-hidden bg-slate-950 text-slate-100 border border-[var(--line)] select-none ${className}`}
-			style={style}
+			data-radiology-darkroom="true"
+			data-theme="dark"
+			className={
+				isFullscreen
+					? `fixed inset-0 z-[200] w-screen h-screen flex flex-col rounded-none overflow-hidden bg-[#090d11] text-slate-100 select-none ${className}`
+					: `relative w-full h-full min-h-[460px] flex flex-col rounded-xl overflow-hidden bg-[#090d11] text-slate-100 border border-[#1e2933] select-none ${className}`
+			}
+			style={
+				{
+					...style,
+					"--paper": "#0f151b",
+					"--paper-soft": "#151e26",
+					"--paper-strong": "#1b2631",
+					"--ink": "#f1f5f9",
+					"--ink-muted": "#94a3b8",
+					"--muted": "#94a3b8",
+					"--line": "#1e2933",
+					"--line-strong": "#2d3c4a",
+				} as React.CSSProperties
+			}
 			onDragOver={(e) => {
 				e.preventDefault();
 				setIsDragOver(true);
@@ -417,17 +422,6 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 			onDrop={handleDrop}
 			data-testid="dental-universal-3d-viewer"
 		>
-			{/* Hidden Native File Input */}
-			<input
-				ref={fileInputRef}
-				type="file"
-				multiple
-				accept=".ply,.stl,.obj,.zip"
-				onChange={handleFileInputChange}
-				className="hidden"
-				data-testid="hidden-3d-file-input"
-			/>
-
 			{/* Main Interactive Toolbar */}
 			<Dental3dToolbar
 				patientName={patientName}
@@ -444,7 +438,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 				caliperMeasurement={caliperMeasurement}
 				onClearCaliper={handleClearCaliper}
 				onResetCamera={handleResetCamera}
-				onOpenFilePicker={() => fileInputRef.current?.click()}
+				onOpenFilePicker={handleOpenScanFilePicker}
 				onOpenLabOrder={onOpenLabOrder ? handleOpenLabOrder : undefined}
 				onPopout={onPopout}
 				onClose={onClose}
@@ -470,7 +464,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 			{/* Честный пустой стейт при отсутствии реального файла скана */}
 			{!hasModelsLoaded && !isLoading && (
 				<div
-					className={`absolute inset-0 z-30 flex flex-col items-center justify-center p-6 text-center select-text ${
+					className={`absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center select-text ${
 						isLowSpec ? "bg-slate-950" : "bg-slate-950/90 backdrop-blur-xs"
 					}`}
 					data-testid="3d-viewer-empty-state"
@@ -482,28 +476,19 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 						Интраоральный 3D-скан отсутствует
 					</h4>
 					<p className="text-xs text-slate-400 mt-1 max-w-md leading-relaxed">
-						Загрузите файлы сканирования челюстей (.stl, .ply, .obj) со сканера 3Shape, Medit, iTero или перетащите их в это окно
+						Загрузите файлы сканирования челюстей (.stl, .ply, .obj) с интраорального 3D-сканера или перетащите их в это окно
 					</p>
 					<div className="mt-4 flex items-center gap-2.5 flex-wrap justify-center">
-						<button
+						<DenteButton
 							type="button"
-							onClick={() => fileInputRef.current?.click()}
-							className="h-9 px-4 rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] text-xs font-semibold inline-flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+							variant="primary"
+							size="md"
+							onClick={handleOpenScanFilePicker}
 							data-testid="load-3d-scan-file-btn"
+							leftIcon={<UploadCloud className="w-4 h-4" />}
 						>
-							<UploadCloud className="w-4 h-4" />
-							<span>Загрузить скан (.stl / .ply)</span>
-						</button>
-						{isDemoShowcaseMode() && (
-							<button
-								type="button"
-								onClick={handleLoadDemoPreset}
-								className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium transition-all cursor-pointer"
-								data-testid="load-demo-3d-model-btn"
-							>
-								Загрузить демо-образец
-							</button>
-						)}
+							Загрузить скан (.stl / .ply)
+						</DenteButton>
 					</div>
 				</div>
 			)}
@@ -534,13 +519,15 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 						<p className="font-semibold text-red-300">Ошибка 3D-модуля</p>
 						<p className="mt-0.5 leading-snug text-red-200/90">{errorMessage}</p>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setErrorMessage(null)}
-						className="text-red-400 hover:text-red-200 cursor-pointer"
-					>
-						✕
-					</button>
+						aria-label="Скрыть ошибку"
+						className="text-red-400 hover:text-red-200"
+						leftIcon={<X className="w-4 h-4" />}
+					/>
 				</div>
 			)}
 
@@ -557,10 +544,16 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 						Отпустите файл для загрузки
 					</h4>
 					<p className="text-xs text-teal-200 mt-1 max-w-sm">
-						Поддерживаются файлы оптических сканеров 3Shape, Medit, iTero (.ply, .stl, .obj или .zip)
+						Поддерживаются файлы оптических 3D-сканеров (.ply, .stl, .obj или .zip)
 					</p>
 				</div>
 			)}
 		</div>
 	);
+
+	if (isFullscreen && typeof document !== "undefined") {
+		return createPortal(viewerContent, document.body);
+	}
+
+	return viewerContent;
 };

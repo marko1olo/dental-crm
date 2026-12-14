@@ -1,11 +1,13 @@
 import React from "react";
-import { Camera, Radio, HardDrive, RefreshCw, ShieldCheck } from "lucide-react";
+import { Camera, Radio, HardDrive, RefreshCw, Eye } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface DiagnosticImagingMetricsGridProps {
 	sensorStatus: string;
 	isCheckingSensors: boolean;
 	onOpenPhoto: () => void;
 	onOpenRvg: () => void;
+	onOpenViewer: () => void;
 	onCheckSensors: () => void;
 }
 
@@ -14,88 +16,103 @@ export const DiagnosticImagingMetricsGrid: React.FC<DiagnosticImagingMetricsGrid
 	isCheckingSensors,
 	onOpenPhoto,
 	onOpenRvg,
+	onOpenViewer,
 	onCheckSensors,
 }) => {
 	return (
-		<div className="dente-diagnostic-grid">
-			<div className="dente-diagnostic-metric-card" data-testid="metric-photo-protocol">
-				<div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-					<Camera size={16} className="text-blue-500" />
-					<span className="dente-diagnostic-metric-label">Фотопротокол</span>
+		<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+			<div className="dente-diagnostic-metric-card" data-testid="metric-2d-viewer">
+				<div className="flex items-center gap-1.5 mb-0.5">
+					<Eye size={16} className="text-[var(--primary)]" />
+					<span className="dente-diagnostic-metric-label">Просмотр исследований</span>
 				</div>
-				<span className="dente-diagnostic-metric-value" style={{ fontSize: 13 }}>
-					6/12 слотов, VITA, FDI
+				<span className="text-sm font-semibold text-[var(--ink)]">
+					Снимки пациента
 				</span>
-				<span style={{ fontSize: 11, color: "var(--muted, #64748b)", marginTop: 2 }}>
-					Вставка Ctrl+V, экспорт PDF
+				<span className="text-xs text-[var(--muted)]">
+					Калиброванные замеры и фильтры контраста
 				</span>
-				<button
-					type="button"
-					className="dente-diagnostic-btn mt-3"
-					onClick={onOpenPhoto}
-					data-testid="btn-open-diagnostic-photo"
-					style={{ minHeight: 38, width: "100%", justifyContent: "center" }}
+				<DenteButton
+					variant="secondary"
+					size="md"
+					fullWidth
+					className="mt-2"
+					onClick={onOpenViewer}
+					data-testid="btn-open-study-viewer"
 				>
-					Открыть фотопротокол
-				</button>
+					Открыть 2D просмотрщик
+				</DenteButton>
 			</div>
 
 			<div className="dente-diagnostic-metric-card" data-testid="metric-rvg-sensor">
-				<div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-					<Radio size={16} className="text-teal-500" />
+				<div className="flex items-center gap-1.5 mb-0.5">
+					<Radio size={16} className="text-[var(--primary)]" />
 					<span className="dente-diagnostic-metric-label">Радиовизиограф RVG</span>
 				</div>
-				<span className="dente-diagnostic-metric-value" style={{ fontSize: 13 }}>
-					Мгновенный захват &lt;50мс
+				<span className="text-sm font-semibold text-[var(--ink)]">
+					Съёмка прицельного снимка
 				</span>
-				<span style={{ fontSize: 11, color: "var(--muted, #64748b)", marginTop: 2 }}>
+				<span className="text-xs text-[var(--muted)]">
 					{sensorStatus}
 				</span>
-				<button
-					type="button"
-					className="dente-diagnostic-btn mt-3 primary"
+				<DenteButton
+					variant="primary"
+					size="md"
+					fullWidth
+					className="mt-2"
 					onClick={onOpenRvg}
 					data-testid="btn-open-diagnostic-rvg"
-					style={{ minHeight: 38, width: "100%", justifyContent: "center" }}
 				>
 					Запустить захват RVG
-				</button>
+				</DenteButton>
+			</div>
+
+			<div className="dente-diagnostic-metric-card" data-testid="metric-photo-protocol">
+				<div className="flex items-center gap-1.5 mb-0.5">
+					<Camera size={16} className="text-[var(--primary)]" />
+					<span className="dente-diagnostic-metric-label">Фотопротокол</span>
+				</div>
+				<span className="text-sm font-semibold text-[var(--ink)]">
+					Серия клинических снимков
+				</span>
+				<span className="text-xs text-[var(--muted)]">
+					Сетка ракурсов и сравнение до и после
+				</span>
+				<DenteButton
+					variant="secondary"
+					size="md"
+					fullWidth
+					className="mt-2"
+					onClick={onOpenPhoto}
+					data-testid="btn-open-diagnostic-photo"
+				>
+					Открыть фотопротокол
+				</DenteButton>
 			</div>
 
 			<div className="dente-diagnostic-metric-card" data-testid="metric-hot-folder">
-				<div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-					<HardDrive size={16} className="text-amber-500" />
-					<span className="dente-diagnostic-metric-label">Hot Folder & PACS</span>
+				<div className="flex items-center gap-1.5 mb-0.5">
+					<HardDrive size={16} className="text-[var(--primary)]" />
+					<span className="dente-diagnostic-metric-label">Оборудование и шлюзы</span>
 				</div>
-				<span className="dente-diagnostic-metric-value" style={{ fontSize: 13 }}>
-					C:\RadiologyDropzone\
+				<span className="text-sm font-semibold text-[var(--ink)]">
+					Подключение рентген-папок
 				</span>
-				<span style={{ fontSize: 11, color: "var(--muted, #64748b)", marginTop: 2 }}>
-					DICOM 3.0 / TIFF автоподхват
+				<span className="text-xs text-[var(--muted)]">
+					Автоматический приём новых исследований
 				</span>
-				<button
-					type="button"
-					className="dente-diagnostic-btn mt-3"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					fullWidth
+					loading={isCheckingSensors}
+					className="mt-2"
 					onClick={onCheckSensors}
 					data-testid="btn-check-sensors"
-					style={{ minHeight: 38, width: "100%", justifyContent: "center" }}
+					leftIcon={<RefreshCw size={13} />}
 				>
-					<RefreshCw size={13} className={isCheckingSensors ? "animate-spin" : ""} />
-					<span>Проверить шлюзы</span>
-				</button>
-			</div>
-
-			<div className="dente-diagnostic-metric-card" data-testid="metric-ebm-compliance">
-				<div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-					<ShieldCheck size={16} className="text-emerald-500" />
-					<span className="dente-diagnostic-metric-label">Автономия врача и доказательность</span>
-				</div>
-				<span className="dente-diagnostic-metric-value" style={{ fontSize: 13 }}>
-					Ноль блокировок сохранения
-				</span>
-				<span style={{ fontSize: 11, color: "var(--muted, #64748b)", marginTop: 2 }}>
-					FDI 11..48 привязка, честный DICOM
-				</span>
+					Проверить подключение
+				</DenteButton>
 			</div>
 		</div>
 	);

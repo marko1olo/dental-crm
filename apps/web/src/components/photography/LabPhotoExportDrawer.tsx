@@ -3,8 +3,9 @@ import { Download, Printer, Send } from 'lucide-react';
 import { PhotoProtocolPreset, PhotoSlotRecord } from './photoGridPresets';
 import { showToast } from '../GlobalToast';
 import { exportCollageAsPng, exportCollageAsPdf } from './photoProtocolEngine';
-import { VitaShadeSelector } from './VitaShadeSelector';
 import { DenteButton } from '../ui/DenteButton';
+import { DenteTextarea } from '../ui/DenteTextarea';
+import { VitaShadeSelector } from './VitaShadeSelector';
 import { clientLogger } from '../../services/logging/clientLogger';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 
@@ -43,8 +44,8 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 		doctorName,
 		beforeTitle: preset.slots[0]?.shortLabelRu || 'До',
 		afterTitle: preset.slots[1]?.shortLabelRu || 'После',
-		beforeImageUrl: slotsData[preset.slots[0]?.id || '']?.imageUrl,
-		afterImageUrl: slotsData[preset.slots[1]?.id || '']?.imageUrl,
+		beforeImageUrl: slotsData[preset.slots[0]?.id || '']?.previewUrl || slotsData[preset.slots[0]?.id || '']?.imageUrl,
+		afterImageUrl: slotsData[preset.slots[1]?.id || '']?.previewUrl || slotsData[preset.slots[1]?.id || '']?.imageUrl,
 		beforeShade: selectedShade,
 		afterShade: selectedShade,
 	});
@@ -84,18 +85,23 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 				/>
 			</div>
 
-			<div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-				<label style={{ fontSize: '12px', fontWeight: 700 }}>Техническое задание и комментарий технику (ЗТЛ):</label>
-				<textarea rows={2} value={labComment} onChange={(e) => setLabComment(e.target.value)} placeholder="Укажите особенности прозрачности, мамелонов, анатомии..." style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid var(--line, #cbd5e1)', background: 'var(--paper, #fff)', color: 'var(--ink, #0f172a)', fontSize: '12px' }} />
+			<div className="flex flex-col gap-1">
+				<DenteTextarea
+					label="Техническое задание и комментарий технику (ЗТЛ):"
+					rows={2}
+					value={labComment}
+					onChange={(e) => setLabComment(e.target.value)}
+					placeholder="Укажите особенности прозрачности, мамелонов, анатомии..."
+				/>
 			</div>
 
 			<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px', maxHeight: '180px', overflowY: 'auto' }}>
 				{preset.slots.map((slot) => {
 					const rec = slotsData[slot.id];
 					return (
-						<div key={slot.id} style={{ border: '1px solid var(--line, #e2e8f0)', borderRadius: '6px', overflow: 'hidden', background: 'var(--paper, #fff)' }}>
-							<div style={{ height: '70px', background: 'var(--surface, #0f172a)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-								{rec?.imageUrl ? <img src={rec.imageUrl} alt={slot.shortLabelRu} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '10px', color: '#94a3b8' }}>Нет фото</span>}
+						<div key={slot.id} className="border border-[var(--line)] rounded-md overflow-hidden bg-[var(--paper)]">
+							<div className="h-[70px] bg-[var(--paper-soft)] flex items-center justify-center">
+								{(rec?.previewUrl || rec?.imageUrl) ? <img src={rec.previewUrl || rec.imageUrl} alt={slot.shortLabelRu} className="w-full h-full object-cover" /> : <span className="text-[10px] text-[var(--muted)]">Нет фото</span>}
 							</div>
 							<div style={{ padding: '3px', fontSize: '10px', fontWeight: 600, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{slot.shortLabelRu}</div>
 						</div>

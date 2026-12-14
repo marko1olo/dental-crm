@@ -27,8 +27,9 @@ export const DicomToolboxRibbon: React.FC<DicomToolboxRibbonProps> = (props) => 
 	const controller = useDicomToolboxRibbonController(props);
 
 	return (
-		<>
+		<div className={props.layout === "ribbon" ? "relative" : "relative flex shrink-0"}>
 			<DicomQuickAccessBar
+				layout={props.layout ?? "ribbon"}
 				activeTool={props.activeTool}
 				onSelectTool={props.onSelectTool}
 				activeTab={controller.activeTab}
@@ -90,7 +91,7 @@ export const DicomToolboxRibbon: React.FC<DicomToolboxRibbonProps> = (props) => 
 				onClose={() => controller.setIsHuModalOpen(false)}
 				onInsertToProtocol={controller.handleInsertHuToProtocol}
 			/>
-		</>
+		</div>
 	);
 };
 

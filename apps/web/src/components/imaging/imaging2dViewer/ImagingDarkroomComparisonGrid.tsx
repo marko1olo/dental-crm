@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from "react";
+import { DenteSelect } from "../../ui/DenteSelect.js";
 import { ClinicalImageViewer } from "../ClinicalImageViewer.js";
 import { useImagingPreviewBlob } from "../useImagingPreviewBlob.js";
 import { RvgSensorVectorVisualizer } from "../viewport/RvgSensorVectorVisualizer.js";
@@ -134,24 +135,19 @@ const DarkroomPane: React.FC<DarkroomPaneProps> = ({
 					Слот {slotIndex + 1} · {Math.round(activeZoom * 100)}%
 				</span>
 				{allStudies.length > 0 ? (
-					<select
-						aria-label={`Выбор снимка для слота ${slotIndex + 1}`}
-						className="h-7 flex-1 min-w-0 max-w-full rounded-md border border-white/15 bg-[#111715] px-2 text-xs text-[#f1f5f9] focus:outline-none focus:border-[#0d9488]"
+					<DenteSelect
+						ariaLabel={`Выбор снимка для слота ${slotIndex + 1}`}
 						value={study?.id ?? ""}
-						onChange={(e) => onSelectStudyId(slotIndex, e.target.value)}
-					>
-						{allStudies.map((candidate) => {
+						onChange={(val) => onSelectStudyId(slotIndex, val)}
+						className="flex-1 min-w-0 max-w-full"
+						options={allStudies.map((candidate) => {
 							const kindText = imagingKindLabels[candidate.kind] || candidate.title || "Снимок";
 							const compactLabel = candidate.toothCode
 								? `#${candidate.toothCode} · ${kindText.split(" ")[0]}`
 								: (candidate.title || kindText);
-							return (
-								<option key={candidate.id} value={candidate.id}>
-									{compactLabel}
-								</option>
-							);
+							return { value: candidate.id, label: compactLabel };
 						})}
-					</select>
+					/>
 				) : (
 					<span className="text-xs text-[#94a3b8]">{studyLabel}</span>
 				)}

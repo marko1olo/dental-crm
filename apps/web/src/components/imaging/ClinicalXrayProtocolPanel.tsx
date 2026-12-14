@@ -7,6 +7,7 @@ import React from "react";
 import { Check, CheckCircle, FileText, Loader2, Printer } from "lucide-react";
 import type { ToothUpdate, ClinicalXrayProtocolPanelProps } from "./xrayProtocol/types.js";
 import { useClinicalXrayApply } from "./xrayProtocol/useClinicalXrayApply.js";
+import { DenteButton } from "../ui/DenteButton.js";
 
 export type { ToothUpdate, ClinicalXrayProtocolPanelProps };
 
@@ -44,9 +45,14 @@ export function ClinicalXrayProtocolPanel({
 						</span>
 					)}
 					{onPrint && (
-						<button className="sa-icon-btn shrink-0" onClick={onPrint} title="Распечатать протокол рентгенодиагностики" type="button">
-							<Printer size={14} />
-						</button>
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							className="sa-icon-btn shrink-0"
+							onClick={onPrint}
+							title="Распечатать протокол рентгенодиагностики"
+							leftIcon={<Printer size={14} />}
+						/>
 					)}
 				</div>
 			</div>
@@ -60,24 +66,17 @@ export function ClinicalXrayProtocolPanel({
 						</div>
 						<div className="text-[11px] text-[var(--muted)] truncate">В зубную формулу и дневник приёма медицинской карты</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
-						className={`h-8 px-3 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
-							isApplied
-								? "bg-[var(--success-soft)] text-[var(--success)] border border-[var(--success)]/30 cursor-default"
-								: "bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-2xs"
-						}`}
-						disabled={isApplying || isApplied}
+						variant="primary"
+						size="sm"
+						loading={isApplying}
+						leftIcon={isApplied ? <Check size={12} /> : <CheckCircle size={12} />}
 						onClick={handleApplyFindings}
+						className={isApplied ? "bg-[var(--success-soft)] text-[var(--success)] border border-[var(--success)]/30" : ""}
 					>
-						{isApplying ? (
-							<><Loader2 size={12} className="animate-spin" /><span>Перенос...</span></>
-						) : isApplied ? (
-							<><Check size={12} /><span>Перенесено</span></>
-						) : (
-							<><CheckCircle size={12} /><span>В карту</span></>
-						)}
-					</button>
+						{isApplying ? "Перенос..." : isApplied ? "Перенесено" : "В карту"}
+					</DenteButton>
 				</div>
 
 				<div className="sa-summary-section mt-2 text-xs leading-relaxed text-[var(--ink)]">{summary}</div>

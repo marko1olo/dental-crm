@@ -4,6 +4,8 @@
  */
 
 import React from "react";
+import { X } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 import type { ViewerRulerMeasurement } from "../types.js";
 
 interface Props {
@@ -40,14 +42,16 @@ export const ImagingMeasurementsList: React.FC<Props> = ({
 					</div>
 					<div className="flex items-center gap-2 shrink-0 font-mono font-semibold text-[var(--ink)]">
 						<span>{(m.distanceMm ?? m.lengthMm ?? 0).toFixed(1)} мм</span>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onMeasurementsChange(measurements.filter((_, i) => i !== idx))}
-							className="text-[var(--muted)] hover:text-red-400 cursor-pointer"
 							title="Удалить замер"
-						>
-							×
-						</button>
+							aria-label="Удалить замер"
+							className="!h-6 !w-6 !p-0 text-[var(--muted)] hover:text-red-400"
+							leftIcon={<X size={12} />}
+						/>
 					</div>
 				</div>
 			))}

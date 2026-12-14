@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { generateUuidV7 } from "@dental/shared";
 import { Camera, Check, RefreshCw, Smartphone, AlertCircle, Wifi, Cloud, WifiOff } from "lucide-react";
 import { compressChairsidePhotoToBlobUrl } from "../chairsidePhotoCompressor";
 import { showToast } from "../../GlobalToast";
-import {
-	isPlainRecord,
-	readApiErrorMessage,
-	unwrapApiEnvelope,
-} from "../../../lib/apiResponseHandler";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	fetchMobilePhotoBridgeSessionApi,
+	uploadMobilePhotoBridgeSlotApi,
+} from "../../../services/photographyApi";
+import { openPhotoFilePicker } from "../photoFilePicker";
 import { DenteButton } from "../../ui/DenteButton";
 import {
 	diagnosePhotoBridgeTransport,
@@ -108,7 +108,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 	const [error, setError] = useState<string | null>(null);
 	const [secondsRemaining, setSecondsRemaining] = useState<number>(900);
 
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
+	const sessionAbortRef = useRef<AbortController | null>(null);
 
 	const runTransportCheck = useCallback(async () => {
 		setIsCheckingTransport(true);
@@ -127,36 +127,19 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 
 	// Загрузка метаданных сессии с бэкенда
 	const fetchSession = useCallback(async (activeToken: string) => {
+		sessionAbortRef.current?.abort();
+		const controller = new AbortController();
+		sessionAbortRef.current = controller;
 		setIsLoadingSession(true);
 		setError(null);
 		try {
 			const diag = await runTransportCheck();
+			if (controller.signal.aborted) return;
 			const baseOrigin = diag.activeOrigin ? diag.activeOrigin.replace(/\/+$/, "") : "";
-			const sessionUrl = baseOrigin
-				? `${baseOrigin}/api/photo-bridge/session/${activeToken}`
-				: `/api/photo-bridge/session/${activeToken}`;
-
-			let res: Response;
-			try {
-				res = await fetch(sessionUrl);
-			} catch (lanErr: unknown) {
-				if (baseOrigin) {
-					clientLogger.warn("[MobilePhotoUploadPage] Active origin session fetch failed, falling back to relative URL", lanErr, {
-						module: "Photography",
-					});
-					res = await fetch(`/api/photo-bridge/session/${activeToken}`);
-				} else {
-					throw lanErr;
-				}
-			}
-
-			if (!res.ok) {
-				const errMsg = await readApiErrorMessage(res, "Сессия не найдена или срок действия истек.");
-				throw new Error(errMsg);
-			}
-			const rawData: unknown = await res.json();
-			const unwrapped = unwrapApiEnvelope(rawData);
-			const data = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawData) ? rawData : null;
+			const data = await fetchMobilePhotoBridgeSessionApi(activeToken, baseOrigin, {
+				signal: controller.signal,
+			});
+			if (controller.signal.aborted) return;
 			if (!data) {
 				throw new Error("Сервер вернул некорректные данные сессии.");
 			}
@@ -203,7 +186,9 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 			const msg = err instanceof Error ? err.message : String(err);
 			setError(msg || "Сессия не найдена или срок действия истек.");
 		} finally {
-			setIsLoadingSession(false);
+			if (!controller.signal.aborted) {
+				setIsLoadingSession(false);
+			}
 		}
 	}, [runTransportCheck]);
 
@@ -214,6 +199,9 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 			setIsLoadingSession(false);
 			setError("Отсутствует токен сессии. Отсканируйте QR-код на экране монитора врача.");
 		}
+		return () => {
+			sessionAbortRef.current?.abort();
+		};
 	}, [token, fetchSession]);
 
 	// Таймер обратного отсчета
@@ -240,59 +228,27 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 		setIsUploading(true);
 		setPendingRetry(null);
 		try {
-			const fd = new FormData();
-			fd.append("file", uploadBlob, safeFilename);
-			fd.append("slotId", targetSlotId);
-
-			const relativePath = `/api/photo-bridge/upload/${token}?slotId=${targetSlotId}`;
 			const baseOrigin = transportDiag?.activeOrigin
 				? transportDiag.activeOrigin.replace(/\/+$/, "")
 				: "";
-			const primaryUrl = baseOrigin ? `${baseOrigin}${relativePath}` : relativePath;
 
-			let uploadRes: Response;
+			let serverUrl = "";
 			try {
-				uploadRes = await fetch(primaryUrl, {
-					method: "POST",
-					headers: {
-						"Idempotency-Key": generateUuidV7(),
-					},
-					body: fd,
-				});
-			} catch (networkErr: unknown) {
-				if (baseOrigin) {
-					clientLogger.warn("[MobilePhotoUploadPage] Primary upload channel failed, retrying fallback", networkErr, {
-						module: "Photography",
-					});
-					uploadRes = await fetch(relativePath, {
-						method: "POST",
-						headers: {
-							"Idempotency-Key": generateUuidV7(),
-						},
-						body: fd,
-					});
-				} else {
-					throw networkErr;
-				}
-			}
-
-			if (!uploadRes.ok) {
+				const uploadFormData = new FormData();
+				uploadFormData.append("file", uploadBlob, safeFilename);
+				const uploadResult = await uploadMobilePhotoBridgeSlotApi(
+					token,
+					targetSlotId,
+					uploadFormData,
+					baseOrigin,
+				);
+				serverUrl = uploadResult.photoUrl ?? "";
+			} catch (uploadErr: unknown) {
 				if (previewBlobUrl && previewBlobUrl.startsWith("blob:")) {
 					URL.revokeObjectURL(previewBlobUrl);
 				}
-				const errMsg = await readApiErrorMessage(uploadRes, "Ошибка отправки снимка на сервер.");
-				throw new Error(errMsg);
+				throw uploadErr;
 			}
-
-			const rawUploadJson: unknown = await uploadRes.json();
-			const unwrappedUpload = unwrapApiEnvelope(rawUploadJson);
-			const uploadObj = isPlainRecord(unwrappedUpload)
-				? unwrappedUpload
-				: isPlainRecord(rawUploadJson)
-					? rawUploadJson
-					: null;
-			const serverPhoto = uploadObj && isPlainRecord(uploadObj.photo) ? uploadObj.photo : null;
-			const serverUrl = serverPhoto && typeof serverPhoto.url === "string" ? serverPhoto.url : "";
 
 			let photoUrl = serverUrl;
 			if (serverUrl) {
@@ -352,14 +308,12 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 			showToast(errMsg || "Не удалось загрузить снимок.", "error");
 		} finally {
 			setIsUploading(false);
-			if (fileInputRef.current) fileInputRef.current.value = "";
 		}
 	};
 
 	// Обработка сделанного снимка
-	const handleFileCaptured = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
-		if (!file || !token) return;
+	const handleCapturedFile = async (file: File) => {
+		if (!token) return;
 
 		const compressed = await compressChairsidePhotoToBlobUrl(file, {
 			maxDimension: 1920,
@@ -378,7 +332,16 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 
 	const triggerCamera = () => {
 		if (isUploading) return;
-		fileInputRef.current?.click();
+		openPhotoFilePicker({
+			accept: "image/*",
+			capture: "environment",
+			onFilesSelected: (files) => {
+				const file = files[0];
+				if (file) {
+					void handleCapturedFile(file);
+				}
+			},
+		});
 	};
 
 	const formatTimer = (sec: number) => {
@@ -435,17 +398,6 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 			className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col pb-28 select-none overflow-x-clip max-w-[100vw]"
 			data-testid="mobile-photo-upload-page"
 		>
-			{/* Скрытый нативный инпут камеры смартфона */}
-			<input
-				ref={fileInputRef}
-				type="file"
-				accept="image/*"
-				capture="environment"
-				onChange={handleFileCaptured}
-				className="hidden"
-				data-testid="mobile-camera-input"
-			/>
-
 			{/* Мобильная шапка Apple HIG (<= 56px, 1 строка) */}
 			<header className="sticky top-0 z-30 flex items-center justify-between px-4 h-14 bg-[var(--paper)]/95 backdrop-blur-md border-b border-[var(--line)]">
 				<div className="flex items-center gap-2.5 truncate">

@@ -5,6 +5,7 @@
 
 import React from "react";
 import { UploadCloud } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { ImagingStudy } from "../types";
 
 export interface RvgSensorVectorVisualizerProps {
@@ -85,15 +86,17 @@ export function RvgSensorVectorVisualizer({
 				)}
 
 				{onAttachFile && (
-					<button
+					<DenteButton
 						type="button"
-						className="primary-button mt-1.5 text-xs py-1.5 px-4 inline-flex items-center gap-1.5 font-semibold cursor-pointer shadow-xs"
+						variant="primary"
+						size="sm"
+						className="mt-1.5"
 						onClick={onAttachFile}
 						title="Прикрепить файл снимка к исследованию"
+						leftIcon={<UploadCloud size={14} />}
 					>
-						<UploadCloud size={14} />
-						<span>Загрузить снимок</span>
-					</button>
+						Загрузить снимок
+					</DenteButton>
 				)}
 			</div>
 		</div>

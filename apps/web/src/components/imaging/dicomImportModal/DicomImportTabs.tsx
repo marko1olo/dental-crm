@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Sliders } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { DicomImportTabType } from "./types";
 
 interface DicomImportTabsProps {
@@ -25,8 +26,10 @@ export const DicomImportTabs: React.FC<DicomImportTabsProps> = ({
 			style={{ borderColor: "var(--line, #e2e8f0)", background: "var(--paper-soft)" }}
 		>
 			<div className="dente-segmented-bar" data-testid="dicom-daemon-tabs">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onTabChange("pending")}
 					className={`dente-segmented-item ${activeTab === "pending" ? "active" : ""}`}
 					data-testid="dicom-tab-pending"
@@ -37,10 +40,12 @@ export const DicomImportTabs: React.FC<DicomImportTabsProps> = ({
 							{pendingCount}
 						</span>
 					)}
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onTabChange("unassigned")}
 					className={`dente-segmented-item ${activeTab === "unassigned" ? "active" : ""}`}
 					data-testid="dicom-tab-unassigned"
@@ -51,17 +56,19 @@ export const DicomImportTabs: React.FC<DicomImportTabsProps> = ({
 							{unassignedCount}
 						</span>
 					)}
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onTabChange("settings")}
 					className={`dente-segmented-item ${activeTab === "settings" ? "active" : ""}`}
 					data-testid="dicom-tab-settings"
+					leftIcon={<Sliders className="w-3.5 h-3.5" />}
 				>
-					<Sliders className="w-3.5 h-3.5" />
-					<span>Папки и демон</span>
-				</button>
+					Папки и демон
+				</DenteButton>
 			</div>
 		</div>
 	);

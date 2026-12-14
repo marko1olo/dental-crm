@@ -1,21 +1,11 @@
 /**
  * apps/web/src/components/imaging/dental3d/dental3dProcedural.ts
  *
- * Procedural Anatomical Arches & Realistic TrueColor Synthesis.
+ * TrueColor vertex-shading synthesis for monochrome dental STL/OBJ scans.
  */
 
 import * as THREE from "three";
 import type { DentalArchLayer } from "./dental3dTypes.js";
-import { createProceduralDentalArch } from "./dental3dMath.js";
-
-export function createProceduralArches(): {
-	upperGeom: THREE.BufferGeometry;
-	lowerGeom: THREE.BufferGeometry;
-} {
-	const upperGeom = createProceduralDentalArch(true);
-	const lowerGeom = createProceduralDentalArch(false);
-	return { upperGeom, lowerGeom };
-}
 
 export function synthesizeTrueColorForGeometry(
 	geometry: THREE.BufferGeometry,

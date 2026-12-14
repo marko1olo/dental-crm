@@ -56,16 +56,50 @@
 
 /* Tab Navigation */
 .dente-diagnostic-tabs {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	min-height: 42px;
-	padding: 4px 16px;
+	display: block;
+	padding: 8px 16px;
 	background: var(--paper-strong);
 	border-bottom: 1px solid var(--glass-border);
-	overflow-x: auto;
-	scrollbar-width: thin;
-	-webkit-overflow-scrolling: touch;
+	flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+	.dente-diagnostic-tabs {
+		padding: 6px 10px;
+	}
+
+	.dente-diagnostic-tabs .dente-segmented-bar {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 3px;
+		width: 100%;
+	}
+
+	.dente-diagnostic-tabs .dente-segmented-bar .dente-segmented-pill {
+		display: none;
+	}
+
+	.dente-diagnostic-tabs .dente-segmented-bar [role="tab"] {
+		width: 100%;
+		min-width: 0;
+		min-height: 44px;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+		white-space: nowrap;
+		padding: 4px 2px;
+		font-size: 11px;
+		line-height: 1.1;
+		gap: 3px;
+		border: 1px solid transparent;
+		border-radius: 8px;
+	}
+
+	.dente-diagnostic-tabs .dente-segmented-bar [role="tab"][aria-selected="true"] {
+		background: var(--paper);
+		color: var(--primary);
+		box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.08));
+	}
 }
 
 .dente-diagnostic-tab-btn {

@@ -1,8 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { showToast } from "../../GlobalToast.js";
 import { logger } from "../../../utils/logger.js";
+import {
+	analyzeDicomImagePayloadApi,
+	saveToothStatesBatchApi,
+} from "../../../services/imagingApi.js";
+import { openImagingFilePicker } from "../imagingFilePicker.js";
 import { planVisiographFindings } from "../visiographFindings.js";
-import { TOOTH_STATE_LABELS } from "../../odontogram/ToothChart.js";
 
 export function useDicomViewerModalAi(
 	currentImageSrc: string | null,
@@ -20,38 +24,53 @@ export function useDicomViewerModalAi(
 	const [formulaFailure, setFormulaFailure] = useState<string | null>(null);
 	const [showFindingsDrawer, setShowFindingsDrawer] = useState(false);
 	const analysisInFlightRef = useRef(false);
+	const aiAbortRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		return () => {
+			aiAbortRef.current?.abort();
+		};
+	}, [selectedPatientId, currentImageSrc]);
 
 	const handleRunAiAnalysis = async () => {
 		if (!currentImageSrc) {
-			fileInputRef.current?.click();
+			if (fileInputRef.current) {
+				fileInputRef.current.click();
+			} else {
+				openImagingFilePicker({ accept: "image/*,.dcm,.rvg,.png,.jpg,.jpeg,.tiff,.bmp", onFilesSelected: () => {} });
+			}
 			showToast("Выберите снимок RVG/DICOM для анализа", "info");
 			return;
 		}
 		if (analysisInFlightRef.current || isAnalyzing) return;
+		aiAbortRef.current?.abort();
+		const controller = new AbortController();
+		aiAbortRef.current = controller;
 		analysisInFlightRef.current = true;
 		setIsAnalyzing(true);
 		setFormulaFailure(null);
 		try {
-			const res = await fetch("/api/imaging/ai-analysis", {
-				method: "POST",
-				headers: denteClinicalReadHeaders({ "Content-Type": "application/json" }),
-				body: JSON.stringify({ imageBase64: currentImageSrc }),
+			const data = await analyzeDicomImagePayloadApi(currentImageSrc, {
+				headers: denteClinicalReadHeaders(),
+				signal: controller.signal,
 			});
-			if (!res.ok) throw new Error(`AI сервис недоступен (HTTP ${res.status})`);
-			const data = await res.json();
+			if (controller.signal.aborted) return;
 			setAiReport(data.report);
 			setAiToothStates(data.toothStates);
 			const plan = planVisiographFindings(data.toothStates);
 			setSelectedFindingCodes(new Set(plan.groups.flatMap((g) => g.teeth.map((t) => t.code))));
 			setShowFindingsDrawer(true);
-			showToast("ИИ-анализ снимка завершён", "success");
+			showToast("Анализ снимка завершён", "success");
 		} catch (err: unknown) {
+			if (err instanceof DOMException && err.name === "AbortError") return;
 			logger.error("[DicomViewerModal] AI failed:", err);
-			const msg = err instanceof Error ? err.message : "Не удалось выполнить ИИ-анализ снимка";
+			const msg = err instanceof Error ? err.message : "Не удалось выполнить анализ снимка";
 			showToast(msg, "error");
 		} finally {
 			analysisInFlightRef.current = false;
-			setIsAnalyzing(false);
+			if (!controller.signal.aborted) {
+				setIsAnalyzing(false);
+			}
 		}
 	};
 
@@ -59,7 +78,7 @@ export function useDicomViewerModalAi(
 		if (!aiToothStates || !selectedPatientId) return;
 		const plan = planVisiographFindings(aiToothStates);
 		if (selectedFindingCodes.size === 0) {
-			showToast("Отметьте хотя бы одну находку ИИ для переноса в зубную формулу", "info");
+			showToast("Отметьте хотя бы одну область внимания для переноса в зубную формулу", "info");
 			return;
 		}
 		setIsApplyingToChart(true);
@@ -69,24 +88,27 @@ export function useDicomViewerModalAi(
 			const teethToApply = group.teeth.filter((t) => selectedFindingCodes.has(t.code));
 			if (teethToApply.length === 0) continue;
 			try {
-				const res = await fetch(`/api/patients/${selectedPatientId}/tooth-states/batch`, {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
-					body: JSON.stringify({ toothNumbers: teethToApply.map((t) => t.toothNumber), state: group.state }),
-				});
-				if (res.ok) appliedCodes.push(...teethToApply.map((t) => t.code));
-			} catch (err) {
+				await saveToothStatesBatchApi(
+					selectedPatientId,
+					teethToApply.map((t) => t.toothNumber),
+					group.state,
+					{ headers: denteClinicalMutationHeaders() },
+				);
+				appliedCodes.push(...teethToApply.map((t) => t.code));
+			} catch (err: unknown) {
 				logger.error("[DicomViewerModal] chart update error", err);
+				setFormulaFailure(err instanceof Error ? err.message : "Не удалось обновить зубную формулу");
 			}
 		}
 		if (appliedCodes.length > 0) {
 			setAppliedToothCodes((prev) => Array.from(new Set([...prev, ...appliedCodes])));
-			showToast(`В зубную формулу внесено находок: ${appliedCodes.length}`, "success");
+			showToast(`В зубную формулу внесено позиций: ${appliedCodes.length}`, "success");
 		}
 		setIsApplyingToChart(false);
 	};
 
 	const resetAiState = () => {
+		aiAbortRef.current?.abort();
 		setAiReport(null);
 		setAiToothStates(null);
 		setSelectedFindingCodes(new Set());

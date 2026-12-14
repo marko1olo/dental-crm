@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { showToast } from '../GlobalToast';
 import { logger } from '../../utils/logger';
-import { useCameraStream, PREFERRED_CAMERA_KEY } from './camera/useCameraStream';
-import { CameraHeader } from './camera/CameraHeader';
+import { useCameraStream } from './camera/useCameraStream';
+import { DenteSelect } from '../ui/DenteSelect';
+import { ResponsiveModalSurface } from '../ui/ResponsiveModalSurface';
 import { CameraViewport } from './camera/CameraViewport';
 import { CameraFooter } from './camera/CameraFooter';
 
@@ -55,13 +56,48 @@ export const IntraoralCameraModal: React.FC<IntraoralCameraModalProps> = ({ isOp
 	// WebRTC: navigator.mediaDevices.getUserMedia, navigator.mediaDevices.enumerateDevices, dente_preferred_camera_device_id, track.stop()
 
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm animate-in fade-in duration-150">
-			<div className="w-full max-w-3xl rounded-xl border border-[var(--line-strong)] bg-[var(--paper)] shadow-2xl flex flex-col overflow-hidden max-h-[95vh]">
-				<CameraHeader videoDevices={videoDevices} selectedDeviceId={selectedDeviceId} capturedDataUrl={capturedDataUrl} onDeviceSelect={handleDeviceSelect} onClose={onClose} />
-				<CameraViewport videoRef={videoRef} capturedDataUrl={capturedDataUrl} isLoading={isLoading} errorMessage={errorMessage} onRetryStream={() => startStream(selectedDeviceId)} />
-				<CameraFooter capturedDataUrl={capturedDataUrl} isProcessing={isProcessing} onCapture={captureFrame} onRetake={() => { setCapturedDataUrl(null); setCapturedBlob(null); if (videoRef.current && stream) videoRef.current.srcObject = stream; }} onConfirm={confirmAndUpload} />
-			</div>
-		</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Быстрый снимок: Интраоральная / Веб-камера"
+			size="lg"
+			testId="intraoral-camera-modal"
+			headerActions={
+				videoDevices.length > 1 && !capturedDataUrl ? (
+					<DenteSelect
+						ariaLabel="Выберите камеру"
+						value={selectedDeviceId}
+						onChange={handleDeviceSelect}
+						className="max-w-[200px]"
+						options={videoDevices.map((dev, idx) => ({
+							value: dev.deviceId,
+							label: dev.label || `Камера ${idx + 1}`,
+						}))}
+					/>
+				) : undefined
+			}
+			footer={
+				<CameraFooter
+					capturedDataUrl={capturedDataUrl}
+					isProcessing={isProcessing}
+					onCapture={captureFrame}
+					onRetake={() => {
+						setCapturedDataUrl(null);
+						setCapturedBlob(null);
+						if (videoRef.current && stream) videoRef.current.srcObject = stream;
+					}}
+					onConfirm={confirmAndUpload}
+				/>
+			}
+		>
+			<CameraViewport
+				videoRef={videoRef}
+				capturedDataUrl={capturedDataUrl}
+				isLoading={isLoading}
+				errorMessage={errorMessage}
+				onRetryStream={() => startStream(selectedDeviceId)}
+			/>
+		</ResponsiveModalSurface>
 	);
 };
 

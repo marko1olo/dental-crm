@@ -4,7 +4,8 @@
  */
 
 import React, { useState } from "react";
-import { Link2, Sparkles, Unlink2 } from "lucide-react";
+import { Link2, SlidersHorizontal, Sparkles, Unlink2 } from "lucide-react";
+import "./imagingDarkroomLayout.css";
 import { ImagingViewport } from "./ImagingViewport.js";
 import { ImagingSessionNotesSection } from "./imagingToolbar/ImagingSessionNotesSection.js";
 import { ClinicalXrayProtocolPanel } from "./ClinicalXrayProtocolPanel.js";
@@ -31,6 +32,7 @@ export type { Imaging2dViewerSectionProps };
 export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 	const [layoutMode, setLayoutMode] = useState<DarkroomLayoutMode>("1x1");
 	const [syncZoomPan, setSyncZoomPan] = useState<boolean>(true);
+	const [isCorrectionOpen, setIsCorrectionOpen] = useState<boolean>(false);
 	const {
 		selectedImagingStudy, localImageIds, browserPickedImagingFolder,
 		computedViewerImageStyle, effectivePreviewUrl, isPreviewLoading,
@@ -72,11 +74,24 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 		<div
 			className="flex flex-col w-full rounded-xl overflow-hidden bg-[#090d0c] border border-[#1f2926] text-[#f1f5f9]"
 			data-radiology-darkroom="true"
+			data-theme="dark"
+			style={
+				{
+					"--paper": "#0f151b",
+					"--paper-soft": "#16202a",
+					"--paper-strong": "#1b2631",
+					"--surface": "#090d11",
+					"--ink": "#f1f5f9",
+					"--ink-2": "#cbd5e1",
+					"--ink-muted": "#94a3b8",
+					"--muted": "#94a3b8",
+					"--line": "#243242",
+					"--line-strong": "#334155",
+				} as React.CSSProperties
+			}
 		>
-			<Imaging2dToolbarWrapper {...props} />
-
 			<div
-				className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#090d0c] border-b border-[#1f2926] text-[#f1f5f9]"
+				className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#0e1412] border-b border-[#1f2926] text-[#f1f5f9]"
 			>
 				<div className="flex items-center gap-2 flex-wrap">
 					<DenteSegmented
@@ -102,6 +117,18 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 					)}
 				</div>
 				<div className="flex items-center gap-2">
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						type="button"
+						aria-expanded={isCorrectionOpen}
+						data-testid="btn-darkroom-correction-toggle"
+						className={isCorrectionOpen ? "border-[#0d9488] bg-[#143d38] text-[#ccfbf1]" : "bg-[#151d1b] border-[#26332f] text-[#f1f5f9] hover:bg-[#1c2623]"}
+						leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
+						onClick={() => setIsCorrectionOpen((prev) => !prev)}
+					>
+						Коррекция
+					</DenteButton>
 					{selectedImagingStudy && selectedStudyHasFile && onAnalyzeAI && (
 						<DenteButton
 							variant="secondary"
@@ -116,62 +143,64 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 							{isAnalyzingAI ? "Анализ..." : "Анализ снимка"}
 						</DenteButton>
 					)}
-					<span className="text-xs text-[#94a3b8]">
-						{layoutMode === "1x1" ? "Тёмная комната просмотра" : `Сравнение: ${comparisonStudies.length} сним.`}
-					</span>
 				</div>
 			</div>
 
-			{layoutMode === "1x1" ? (
-				<ImagingViewport
-					selectedImagingStudy={selectedImagingStudy}
-					localImageIds={localImageIds}
-					setLocalImageIds={props.setLocalImageIds}
-					browserPickedImagingFolder={browserPickedImagingFolder}
-					imagingViewerState={props.imagingViewerState ?? props.defaultImagingViewerState ?? defaultImagingViewerState}
-					setImagingViewerState={props.setImagingViewerState}
-					computedViewerImageStyle={computedViewerImageStyle}
-					effectivePreviewUrl={effectivePreviewUrl ?? null}
-					isPreviewLoading={isPreviewLoading}
-					previewLoadError={Boolean(previewLoadError)}
-					selectedStudyHasFile={selectedStudyHasFile}
-					imagingKindLabels={imagingKindLabels}
-					isDicomwebLoading={isDicomwebLoading}
-					dicomwebLoadProgress={dicomwebLoadProgress}
-					onOpenCbctStudio={onOpenCbctStudio}
-					onLoadFromDicomweb={onLoadFromDicomweb}
-					enhancementOn={enhancementOn}
-					isRulerActive={isRulerActive}
-					currentPixelSpacingMm={currentPixelSpacingMm}
-					rulerMeasurements={rulerMeasurements}
-					setRulerMeasurements={setRulerMeasurements}
-					isPanActive={isPanActive}
-					onAttachFile={pickBrowserImagingFiles}
-					isAnalyzingAI={isAnalyzingAI}
-					onAnalyzeAI={onAnalyzeAI}
-					selectedStudySummary={selectedStudySummary}
-					selectedStudyAttentionZones={selectedStudyAttentionZones}
-					pendingAiProposal={pendingAiProposal}
-					setPendingAiProposal={setPendingAiProposal}
-					{...(onStudyUploaded ? { onStudyUploaded } : {})}
-				/>
-			) : (
-				<ImagingDarkroomComparisonGrid
-					layoutMode={layoutMode}
-					studies={comparisonStudies}
-					primaryStudy={selectedImagingStudy}
-					syncZoomPan={syncZoomPan}
-					imagingViewerState={props.imagingViewerState ?? props.defaultImagingViewerState ?? defaultImagingViewerState}
-					setImagingViewerState={props.setImagingViewerState}
-					computedViewerImageStyle={computedViewerImageStyle}
-					enhancementOn={enhancementOn}
-					isPanActive={isPanActive}
-					imagingKindLabels={imagingKindLabels}
-					imagingPreviewSource={imagingPreviewSource}
-					auth={auth}
-					onAttachFile={pickBrowserImagingFiles}
-				/>
-			)}
+			<div className="flex flex-1 min-h-0 overflow-hidden">
+				<Imaging2dToolbarWrapper {...props} isCorrectionOpen={isCorrectionOpen} />
+				<div className="flex-1 min-w-0 min-h-0 flex flex-col p-2 bg-[#090d0c]">
+					{layoutMode === "1x1" ? (
+						<ImagingViewport
+							selectedImagingStudy={selectedImagingStudy}
+							localImageIds={localImageIds}
+							setLocalImageIds={props.setLocalImageIds}
+							browserPickedImagingFolder={browserPickedImagingFolder}
+							imagingViewerState={props.imagingViewerState ?? props.defaultImagingViewerState ?? defaultImagingViewerState}
+							setImagingViewerState={props.setImagingViewerState}
+							computedViewerImageStyle={computedViewerImageStyle}
+							effectivePreviewUrl={effectivePreviewUrl ?? null}
+							isPreviewLoading={isPreviewLoading}
+							previewLoadError={Boolean(previewLoadError)}
+							selectedStudyHasFile={selectedStudyHasFile}
+							imagingKindLabels={imagingKindLabels}
+							isDicomwebLoading={isDicomwebLoading}
+							dicomwebLoadProgress={dicomwebLoadProgress}
+							onOpenCbctStudio={onOpenCbctStudio}
+							onLoadFromDicomweb={onLoadFromDicomweb}
+							enhancementOn={enhancementOn}
+							isRulerActive={isRulerActive}
+							currentPixelSpacingMm={currentPixelSpacingMm}
+							rulerMeasurements={rulerMeasurements}
+							setRulerMeasurements={setRulerMeasurements}
+							isPanActive={isPanActive}
+							onAttachFile={pickBrowserImagingFiles}
+							isAnalyzingAI={isAnalyzingAI}
+							onAnalyzeAI={onAnalyzeAI}
+							selectedStudySummary={selectedStudySummary}
+							selectedStudyAttentionZones={selectedStudyAttentionZones}
+							pendingAiProposal={pendingAiProposal}
+							setPendingAiProposal={setPendingAiProposal}
+							{...(onStudyUploaded ? { onStudyUploaded } : {})}
+						/>
+					) : (
+						<ImagingDarkroomComparisonGrid
+							layoutMode={layoutMode}
+							studies={comparisonStudies}
+							primaryStudy={selectedImagingStudy}
+							syncZoomPan={syncZoomPan}
+							imagingViewerState={props.imagingViewerState ?? props.defaultImagingViewerState ?? defaultImagingViewerState}
+							setImagingViewerState={props.setImagingViewerState}
+							computedViewerImageStyle={computedViewerImageStyle}
+							enhancementOn={enhancementOn}
+							isPanActive={isPanActive}
+							imagingKindLabels={imagingKindLabels}
+							imagingPreviewSource={imagingPreviewSource}
+							auth={auth}
+							onAttachFile={pickBrowserImagingFiles}
+						/>
+					)}
+				</div>
+			</div>
 
 			{(isRulerActive || rulerMeasurements.length > 0) && (
 				<div className="imaging-measurements-dock border-t border-[#1f2926] bg-[#0e1412] p-2 text-[#f1f5f9]">

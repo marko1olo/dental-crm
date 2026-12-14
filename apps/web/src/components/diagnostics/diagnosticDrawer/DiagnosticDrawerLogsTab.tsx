@@ -2,6 +2,7 @@ import React from "react";
 import type { ClientLogEntry } from "@dental/shared";
 import { Check, Copy } from "lucide-react";
 import { safeFormatJson } from "./safeFormatJson";
+import { DenteButton } from "../../ui";
 
 interface DiagnosticDrawerLogsTabProps {
 	filteredLogs: readonly ClientLogEntry[];
@@ -60,19 +61,19 @@ export const DiagnosticDrawerLogsTab: React.FC<DiagnosticDrawerLogsTabProps> = (
 							{log.correlationId && (() => {
 								const corrId = log.correlationId;
 								return (
-								<button
-									type="button"
-									className="dente-diagnostic-action-btn shrink-0"
-									style={{ minHeight: 26, height: 26, padding: "2px 8px", fontSize: 11 }}
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									className="dente-diagnostic-action-btn shrink-0 min-h-[26px] h-[26px] px-2 text-[11px]"
 									onClick={(e) => {
 										e.stopPropagation();
 										handleCopyCorrelationId(corrId);
 									}}
 									title="Копировать Correlation ID"
+									leftIcon={copiedCorrelationId === corrId ? <Check size={12} color="var(--ok-fg)" /> : <Copy size={12} />}
 								>
-									{copiedCorrelationId === corrId ? <Check size={12} color="var(--ok-fg)" /> : <Copy size={12} />}
-									<span>{corrId.slice(0, 16)}…</span>
-								</button>
+									{corrId.slice(0, 16)}…
+								</DenteButton>
 								);
 							})()}
 						</div>

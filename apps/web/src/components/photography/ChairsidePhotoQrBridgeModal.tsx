@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { createPortal } from "react-dom";
 import {
 	Smartphone,
 	CheckCircle,
 	Copy,
 	Clock,
-	X,
 	ExternalLink,
 	RefreshCw,
 	AlertCircle,
@@ -13,20 +11,18 @@ import {
 	Cloud,
 	WifiOff,
 } from "lucide-react";
-import { generateQrCodeSvg, generateUuidV7 } from "@dental/shared";
+import { generateQrCodeSvg } from "@dental/shared";
 import { showToast } from "../GlobalToast";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../lib/denteRequestHeaders";
-import {
-	isPlainRecord,
-	readApiErrorMessage,
-	unwrapApiEnvelope,
-} from "../../lib/apiResponseHandler";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	createPhotoBridgeSessionApi,
+	deletePhotoBridgeSessionApi,
+	pollPhotoBridgeSessionApi,
+} from "../../services/photographyApi";
 import { getPresetById } from "./photoGridPresets";
 import { DenteButton } from "../ui/DenteButton";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import {
 	diagnosePhotoBridgeTransport,
 	parsePhotoBridgeSessionCreateResponse,
@@ -127,6 +123,7 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 
 	const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 	const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+	const createAbortRef = useRef<AbortController | null>(null);
 	const knownPhotoIdsRef = useRef<Set<string>>(new Set());
 
 	const mobileUrl = buildPhotoBridgeMobileUrl({
@@ -158,6 +155,10 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 
 	const createSession = useCallback(async () => {
 		if (!patientId) return;
+		createAbortRef.current?.abort();
+		const controller = new AbortController();
+		createAbortRef.current = controller;
+
 		setIsLoading(true);
 		setError(null);
 		setReceivedPhotos([]);
@@ -177,27 +178,17 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 				descriptionRu: s.descriptionRu,
 			}));
 
-			const res = await fetch("/api/photo-bridge/session", {
-				method: "POST",
-				headers: {
-					...denteClinicalMutationHeaders(),
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				},
-				body: JSON.stringify({
+			const rawData = await createPhotoBridgeSessionApi(
+				{
 					patientId,
 					visitId: visitId || null,
 					presetId,
 					slots: slotsPayload,
-				}),
-			});
+				},
+				{ signal: controller.signal },
+			);
+			if (controller.signal.aborted) return;
 
-			if (!res.ok) {
-				const msg = await readApiErrorMessage(res, "Не удалось создать QR-сессию");
-				throw new Error(msg);
-			}
-
-			const rawData: unknown = await res.json();
 			const parsed = parsePhotoBridgeSessionCreateResponse(rawData);
 			if (!parsed) {
 				throw new Error("Сервер вернул некорректные данные QR-сессии");
@@ -214,13 +205,16 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 				lan: parsed.lanProbeOrigin,
 			});
 		} catch (err: unknown) {
+			if (err instanceof DOMException && err.name === "AbortError") return;
 			clientLogger.warn("[ChairsidePhotoQrBridge] Session creation failed", err, {
 				module: "Photography",
 			});
 			const msg = err instanceof Error ? err.message : String(err);
 			setError(msg || "Не удалось создать QR-сессию. Проверьте подключение к серверу.");
 		} finally {
-			setIsLoading(false);
+			if (!controller.signal.aborted) {
+				setIsLoading(false);
+			}
 		}
 	}, [patientId, visitId, presetId, runTransportCheck]);
 
@@ -229,10 +223,14 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 		if (isOpen) {
 			void createSession();
 		} else {
+			createAbortRef.current?.abort();
 			if (pollTimerRef.current) clearInterval(pollTimerRef.current);
 			if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
 			setToken(null);
 		}
+		return () => {
+			createAbortRef.current?.abort();
+		};
 	}, [isOpen, createSession]);
 
 	// Таймер обратного отсчета (15 минут)
@@ -257,25 +255,25 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 	// Реактивный поллинг поступления снимков со смартфона врача
 	useEffect(() => {
 		if (!token || !isOpen) return;
+		const controller = new AbortController();
 
 		const pollSession = async () => {
 			try {
-				const res = await fetch(`/api/photo-bridge/poll/${token}`, {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) return;
-				const rawData: unknown = await res.json();
-				const unwrapped = unwrapApiEnvelope(rawData);
-				const photosRaw =
-					isPlainRecord(unwrapped) && Array.isArray(unwrapped.photos)
-						? unwrapped.photos
-						: isPlainRecord(rawData) && Array.isArray(rawData.photos)
-							? rawData.photos
-							: null;
+				const photosRaw = await pollPhotoBridgeSessionApi(token, { signal: controller.signal });
+				if (controller.signal.aborted) return;
 
-				if (photosRaw && photosRaw.length > 0) {
+				const unwrapped = unwrapApiEnvelope(photosRaw);
+				const candidates: readonly unknown[] = Array.isArray(unwrapped)
+					? unwrapped
+					: isPlainRecord(unwrapped) && Array.isArray(unwrapped.photos)
+						? unwrapped.photos
+						: Array.isArray(photosRaw)
+							? photosRaw
+							: [];
+
+				if (candidates.length > 0) {
 					const newItems: PhotoBridgeItem[] = [];
-					for (const candidate of photosRaw) {
+					for (const candidate of candidates) {
 						if (isPhotoBridgeItem(candidate) && !knownPhotoIdsRef.current.has(candidate.id)) {
 							knownPhotoIdsRef.current.add(candidate.id);
 							newItems.push(candidate);
@@ -288,6 +286,7 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 					}
 				}
 			} catch (pollErr: unknown) {
+				if (pollErr instanceof DOMException && pollErr.name === "AbortError") return;
 				clientLogger.warn("[ChairsidePhotoQrBridge] Polling request failed", pollErr, {
 					module: "Photography",
 				});
@@ -297,6 +296,7 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 		// Опрос каждые 2 секунды во время активной сессии
 		pollTimerRef.current = setInterval(pollSession, 2000);
 		return () => {
+			controller.abort();
 			if (pollTimerRef.current) clearInterval(pollTimerRef.current);
 		};
 	}, [token, isOpen, onPhotoReceived]);
@@ -317,20 +317,10 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 	};
 
 	const handleCloseAndTerminate = async () => {
+		createAbortRef.current?.abort();
 		if (token) {
 			try {
-				const delRes = await fetch(`/api/photo-bridge/session/${token}`, {
-					method: "DELETE",
-					headers: {
-						...denteClinicalMutationHeaders(),
-						"Idempotency-Key": generateUuidV7(),
-					},
-				});
-				if (!delRes.ok) {
-					clientLogger.warn(`[photo-bridge] DELETE session returned HTTP ${delRes.status}`, undefined, {
-						module: "Photography",
-					});
-				}
+				await deletePhotoBridgeSessionApi(token);
 			} catch (err: unknown) {
 				clientLogger.warn("[photo-bridge] Failed to close session cleanly", err, {
 					module: "Photography",
@@ -340,62 +330,49 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 		onClose();
 	};
 
-	if (!isOpen) return null;
-
 	const formatMinutes = (sec: number) => {
 		const m = Math.floor(sec / 60);
 		const s = sec % 60;
 		return `${m}:${s < 10 ? "0" : ""}${s}`;
 	};
 
-	const modalNode = (
-		<div
-			className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			data-dente-modal-surface="true"
-			data-testid="chairside-photo-qr-bridge-modal"
-		>
-			<div className="relative w-full max-w-lg bg-[var(--paper)] border border-[var(--line)] rounded-t-[24px] sm:rounded-2xl shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden text-[var(--ink)]">
-				{/* Mobile Drag Handle */}
-				<div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0 bg-[var(--paper)] pointer-events-none">
-					<div className="w-9 h-1.5 rounded-full bg-[var(--line)]" />
-				</div>
-
-				{/* Header */}
-				<header className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)] bg-[var(--paper)] shrink-0">
-					<div className="flex items-center gap-3 min-w-0">
-						<div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--primary)]/20 shrink-0">
-							<Smartphone size={20} />
-						</div>
-						<div className="min-w-0">
-							<h2 className="text-base font-bold m-0 flex items-center gap-2 flex-wrap">
-								<span>Фото-мост со смартфона</span>
-								<span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20">
-									Приём у кресла
-								</span>
-							</h2>
-							<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5 leading-snug">
-								Пациент: <strong>{patientName}</strong> · Вход не требуется
-							</p>
-						</div>
-					</div>
-
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={() => void handleCloseAndTerminate()}
+			title="Фото-мост со смартфона"
+			subtitle={
+				patientName && patientName.trim() !== "Пациент"
+					? `Пациент: ${patientName.trim()}`
+					: "Быстрая передача снимков со смартфона"
+			}
+			size="md"
+			testId="chairside-photo-qr-bridge-modal"
+			footer={
+				<div className="flex items-center justify-end gap-2 w-full">
 					<DenteButton
 						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={handleCloseAndTerminate}
-						className="w-9 h-9 max-md:min-h-[44px] max-md:min-w-[44px] !p-0 rounded-xl text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
-						title="Закрыть"
-						aria-label="Закрыть"
+						variant="secondary"
+						size="md"
+						className="max-sm:flex-1 max-md:min-h-[44px]"
+						onClick={() => void handleCloseAndTerminate()}
 					>
-						<X size={16} />
+						Отмена
 					</DenteButton>
-				</header>
-
-				{/* Body */}
-				<div className="p-5 flex flex-col items-center gap-4 bg-[var(--paper-soft)] overflow-y-auto">
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						className="max-sm:flex-1 max-md:min-h-[44px]"
+						onClick={() => void handleCloseAndTerminate()}
+						data-testid="btn-close-qr-bridge"
+					>
+						{receivedPhotos.length > 0 ? `Готово (${receivedPhotos.length})` : "Готово"}
+					</DenteButton>
+				</div>
+			}
+		>
+			<div className="bg-[var(--paper-soft)] flex flex-col items-center gap-4 -mx-6 -my-5 px-6 py-5">
 					{isLoading ? (
 						<div className="flex flex-col items-center justify-center py-12 gap-3">
 							<RefreshCw size={32} className="animate-spin text-[var(--primary)]" />
@@ -448,31 +425,37 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 									<div className="min-w-0">
 										<div className="text-xs font-semibold text-[var(--ink)] leading-snug">
 											{isCheckingTransport
-												? "Проверка канала связи..."
-												: transportDiag?.labelRu ?? "Определение канала связи"}
+												? "Подключение к смартфону..."
+												: transportDiag?.channel === "offline"
+													? "Нет связи с сервером клиники"
+													: "Смартфон готов к передаче снимков"}
 										</div>
 										<div className="text-xs text-[var(--ink-muted)] leading-snug">
 											{isCheckingTransport
-												? "Ищем локальный шлюз клиники"
-												: transportDiag?.detailRu ?? "Доступны локальный и облачный режимы"}
+												? "Проверка доступности канала"
+												: transportDiag?.channel === "offline"
+													? "Проверьте подключение к сети и повторите"
+													: "Отсканируйте код камерой телефона"}
 										</div>
 									</div>
 								</div>
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									loading={isCheckingTransport}
-									onClick={() => void runTransportCheck({ token, lan: lanProbeOrigin })}
-									className="shrink-0 max-md:min-h-[44px]"
-									data-testid="btn-recheck-photo-transport"
-								>
-									Повторить
-								</DenteButton>
+								{transportDiag?.channel === "offline" && (
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										loading={isCheckingTransport}
+										onClick={() => void runTransportCheck({ token, lan: lanProbeOrigin })}
+										className="shrink-0 max-md:min-h-[44px]"
+										data-testid="btn-recheck-photo-transport"
+									>
+										Повторить
+									</DenteButton>
+								)}
 							</div>
 
 							{/* QR Code Container */}
-							<div className="relative bg-white p-3.5 rounded-2xl shadow-md border-2 border-[var(--primary)]/30 flex items-center justify-center">
+							<div className="relative bg-white p-3.5 rounded-2xl shadow-sm border border-[var(--line)] flex items-center justify-center">
 								{qrSvg ? (
 									<div
 										className="w-[210px] h-[210px] flex items-center justify-center"
@@ -484,7 +467,6 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 										QR-код
 									</div>
 								)}
-								<div className="absolute inset-0 pointer-events-none rounded-2xl border-4 border-[var(--primary)]/20" />
 							</div>
 
 							{/* Instructions & Timer */}
@@ -498,14 +480,13 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 								</p>
 							</div>
 
-							{/* Direct Link Copy Button */}
-							<div className="w-full flex flex-col sm:flex-row sm:items-center gap-2 bg-[var(--paper)] p-2.5 rounded-xl border border-[var(--line)]">
+							{/* Direct Link Copy Button without exposing raw session tokens on layer 1 */}
+							<div className="w-full flex items-center justify-between gap-2 bg-[var(--paper)] p-2.5 rounded-xl border border-[var(--line)]">
 								<div
-									title={mobileUrl}
 									aria-label="Ссылка для смартфона"
-									className="flex-1 min-w-0 text-xs text-[var(--ink-muted)] font-mono px-1.5 break-all leading-relaxed select-all"
+									className="flex-1 min-w-0 text-xs font-medium text-[var(--ink-muted)] px-1.5 whitespace-nowrap"
 								>
-									{mobileUrl}
+									Ссылка готова
 								</div>
 								<div className="flex items-center justify-end gap-1.5 shrink-0">
 									<DenteButton
@@ -555,31 +536,9 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 							)}
 						</>
 					)}
-				</div>
-
-				{/* Нижняя панель с одной основной кнопкой завершения */}
-				<footer className="flex items-center justify-between gap-3 px-5 py-3 border-t border-[var(--line)] bg-[var(--paper)] shrink-0">
-					<span className="text-xs text-[var(--ink-muted)]">
-						{receivedPhotos.length > 0 ? `Загружено: ${receivedPhotos.length} снимков` : "Ожидание снимков..."}
-					</span>
-
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="md"
-						onClick={handleCloseAndTerminate}
-						className="rounded-xl max-md:min-h-[44px]"
-						data-testid="btn-close-qr-bridge"
-						leftIcon={<CheckCircle size={16} />}
-					>
-						{receivedPhotos.length > 0 ? "Готово (сохранить)" : "Готово"}
-					</DenteButton>
-				</footer>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(modalNode, document.body) : modalNode;
 };
 
 export default ChairsidePhotoQrBridgeModal;

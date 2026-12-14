@@ -3,6 +3,7 @@ import {
 	type BlackClassificationMacro,
 	BLACK_MACROS,
 } from "../toothSurfacesConstants";
+import { DenteButton } from "../../ui";
 
 interface ToothBlackMacrosRowProps {
 	onApplyMacro: (macro: BlackClassificationMacro) => void;
@@ -15,15 +16,16 @@ export const ToothBlackMacrosRow: React.FC<ToothBlackMacrosRowProps> = ({
 		<div className="dente-macros-chips-row">
 			<span className="dente-macros-title">По Блэку:</span>
 			{BLACK_MACROS.map((macro) => (
-				<button
+				<DenteButton
 					key={macro.id}
-					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onApplyMacro(macro)}
 					className="dente-macro-chip"
 					title={macro.titleRu}
 				>
 					{macro.label}
-				</button>
+				</DenteButton>
 			))}
 		</div>
 	);

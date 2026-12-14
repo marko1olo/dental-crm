@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { CbctWorkbenchPlane } from "../../../constants/imagingConstants";
 
 export interface ImagingMprPlaneGridProps {
@@ -31,7 +32,10 @@ export function ImagingMprPlaneGrid({
 						? ""
 						: mprUnavailableProjectionLabel;
 				return (
-					<button
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						multiline
 						className={`mpr-plane ${mprProjection === plane.key ? "active" : ""}`}
 						key={plane.key}
 						type="button"
@@ -45,7 +49,7 @@ export function ImagingMprPlaneGrid({
 						{planeUnavailableReason ? (
 							<small className="mpr-plane-unavailable">{planeUnavailableReason}</small>
 						) : null}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

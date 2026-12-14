@@ -4,7 +4,6 @@ import {
 	SHARPEN_KERNEL_3X3,
 	SMOOTH_KERNEL_3X3,
 	apply2DConvolutionFilter,
-	buildDicomTonalLUT,
 	type DicomViewportState,
 } from "../rvgViewerEngine.js";
 import {
@@ -50,25 +49,45 @@ export function updateDicomFilteredBuffer(
 	offCtx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
 	try {
-		const imgData = offCtx.getImageData(0, 0, targetWidth, targetHeight);
-		const lut = buildDicomTonalLUT({
-			windowWidth: viewportState.windowWidth,
-			windowCenter: viewportState.windowCenter,
-			invert: viewportState.invert,
-			gamma: viewportState.gamma,
-		});
+		const isDefaultTone =
+			viewportState.windowWidth === 2000 &&
+			viewportState.windowCenter === 500 &&
+			!viewportState.invert &&
+			(viewportState.gamma ?? 1.0) === 1.0;
 
-		for (let i = 0; i < imgData.data.length; i += 4) {
-			const r = imgData.data[i] ?? 0;
-			const g = imgData.data[i + 1] ?? 0;
-			const b = imgData.data[i + 2] ?? 0;
-			imgData.data[i] = lut[r] ?? r;
-			imgData.data[i + 1] = lut[g] ?? g;
-			imgData.data[i + 2] = lut[b] ?? b;
+		if (!isDefaultTone) {
+			const imgData = offCtx.getImageData(0, 0, targetWidth, targetHeight);
+			const effectiveWw = Math.max(12, (viewportState.windowWidth / 2000) * 255);
+			const effectiveWl = 128 + ((viewportState.windowCenter - 500) / 2000) * 255;
+			const gamma = Math.max(0.1, Math.min(4.0, viewportState.gamma || 1.0));
+			const invGamma = 1.0 / gamma;
+			const minVal = effectiveWl - effectiveWw / 2;
+			const maxVal = effectiveWl + effectiveWw / 2;
+			const range = Math.max(1, maxVal - minVal);
+			const lut = new Uint8Array(256);
+			for (let i = 0; i < 256; i++) {
+				const normalized = i <= minVal ? 0 : i >= maxVal ? 255 : ((i - minVal) / range) * 255;
+				let clamped = Math.round(Math.max(0, Math.min(255, 255 * (normalized / 255) ** invGamma)));
+				if (viewportState.invert) clamped = 255 - clamped;
+				lut[i] = clamped;
+			}
+
+			for (let i = 0; i < imgData.data.length; i += 4) {
+				const r = imgData.data[i] ?? 0;
+				const g = imgData.data[i + 1] ?? 0;
+				const b = imgData.data[i + 2] ?? 0;
+				imgData.data[i] = lut[r] ?? r;
+				imgData.data[i + 1] = lut[g] ?? g;
+				imgData.data[i + 2] = lut[b] ?? b;
+			}
+			offCtx.putImageData(imgData, 0, 0);
 		}
 
 		const isWithinLimit = targetWidth <= 2600 && targetHeight <= 2600;
-		if (!isLowSpec && isWithinLimit) {
+		const hasConvolution =
+			viewportState.smooth || viewportState.maxRes || viewportState.sharpen > 0 || viewportState.emboss;
+		if (!isLowSpec && isWithinLimit && hasConvolution) {
+			const imgData = offCtx.getImageData(0, 0, targetWidth, targetHeight);
 			if (viewportState.smooth) {
 				imgData.data.set(apply2DConvolutionFilter(imgData.data, targetWidth, targetHeight, SMOOTH_KERNEL_3X3));
 			}
@@ -80,9 +99,8 @@ export function updateDicomFilteredBuffer(
 			} else if (viewportState.emboss) {
 				imgData.data.set(apply2DConvolutionFilter(imgData.data, targetWidth, targetHeight, EMBOSS_SHADOW_KERNEL_3X3, 128));
 			}
+			offCtx.putImageData(imgData, 0, 0);
 		}
-
-		offCtx.putImageData(imgData, 0, 0);
 	} catch (err) {
 		clientLogger.warn("[dicomBufferFilter] Pixel filter fallback to clean drawImage", err);
 	}

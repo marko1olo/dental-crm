@@ -45,10 +45,14 @@ test("fetchStudyMeasurementsAndSession validates payload records and handles !ok
 		assert.equal(okResult.measurements[0]?.label, "Зуб 16");
 		assert.deepEqual(okResult.sessionState, { zoom: 1.5 });
 
-		globalThis.fetch = async () => new Response(null, { status: 500 });
-		const failResult = await fetchStudyMeasurementsAndSession("study-1", {});
-		assert.deepEqual(failResult.measurements, []);
-		assert.equal(failResult.sessionState, undefined);
+		globalThis.fetch = async () => new Response(JSON.stringify({ message: "Server failure" }), {
+			status: 500,
+			headers: { "Content-Type": "application/json" },
+		});
+		await assert.rejects(
+			() => fetchStudyMeasurementsAndSession("study-1", {}),
+			(err: unknown) => err instanceof Error && err.message.includes("Server failure"),
+		);
 	} finally {
 		globalThis.fetch = originalFetch;
 	}

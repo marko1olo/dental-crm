@@ -16,13 +16,23 @@ import { captureAndAttachPatientPhoto } from '../../native/mobile/cameraScannerB
 import { ChairsidePhotoQrBridgeModal } from './ChairsidePhotoQrBridgeModal';
 import { DsdCanvasOverlay, type DsdCanvasGuideFlags, type DsdFacialLandmarks, type DsdCalibrationState } from './dsd/DsdCanvasOverlay';
 import { DsdMetricsSidebar } from './dsd/DsdMetricsSidebar';
-import { DEFAULT_DSD_LANDMARKS, DEFAULT_DSD_CALIBRATION } from './dsd/DsdAestheticStudioModal';
+import {
+	DEFAULT_DSD_LANDMARKS,
+	DEFAULT_DSD_CALIBRATION,
+	INTRAORAL_DSD_LANDMARKS,
+	INTRAORAL_DSD_CALIBRATION,
+} from './dsd/DsdAestheticStudioModal';
 import { type DsdAnalysisData, matchPhotoProtocolSlot, isSlotMatching } from '@dental/shared';
 
 import './clinicalPhotography.css';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { DenteButton } from '../ui/DenteButton';
+import { DenteSegmented } from '../ui/DenteSegmented';
+import { dataUrlToBlob } from '../../services/imagingApi';
+import { getCachedActiveStaffUser } from '../../lib/offlineStorage';
+import { useAppStore } from '../../store/appStore';
+import { openPhotoFilePicker } from './photoFilePicker';
 
 export interface ClinicalPhotoProtocolModalProps {
 	isOpen: boolean;
@@ -56,14 +66,25 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 		toothCode,
 	} = props;
 
-	// Динамические клинические реквизиты без чужого хардкода (Мандат 8ap / PHO-07)
-	const effectiveCardNumber = patientCardNumber || (patientId ? `К-${patientId.slice(0, 6).toUpperCase()}` : 'Медкарта');
-	const effectiveDoctorName = doctorName || 'Лечащий врач';
+	// Динамические клинические реквизиты без чужого хардкода и утечки UUID
+	const isUuidPatientId = Boolean(patientId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(patientId));
+	const effectiveCardNumber =
+		patientCardNumber?.trim() ||
+		(patientId && !isUuidPatientId ? `К-${patientId.slice(0, 6).toUpperCase()}` : '');
+	const storeDoctorName = useAppStore((s) => s.activeDoctorName);
+	const cachedStaff = getCachedActiveStaffUser();
+	const cachedDoctorName =
+		cachedStaff && typeof cachedStaff === 'object' && 'fullName' in cachedStaff && typeof cachedStaff.fullName === 'string' && cachedStaff.fullName.trim()
+			? cachedStaff.fullName.trim()
+			: '';
+	const explicitDoctorProp = doctorName?.trim() && doctorName.trim() !== 'Лечащий врач' ? doctorName.trim() : '';
+	const effectiveDoctorName = explicitDoctorProp || cachedDoctorName || storeDoctorName?.trim() || 'Лечащий врач';
 
 	const createdBlobUrlsRef = useRef<Set<string>>(new Set());
 	useEffect(() => () => { createdBlobUrlsRef.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
 	const [isQrBridgeOpen, setIsQrBridgeOpen] = useState(false);
+	const [dsdMobileTab, setDsdMobileTab] = useState<'canvas' | 'metrics'>('canvas');
 
 	// DSD Состояние (единый SSOT Мандат 8bf)
 	const [dsdGuides, setDsdGuides] = useState<DsdCanvasGuideFlags>({
@@ -75,12 +96,14 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 	});
 	const [dsdLandmarks, setDsdLandmarks] = useState<DsdFacialLandmarks>(DEFAULT_DSD_LANDMARKS);
 	const [dsdCalibration, setDsdCalibration] = useState<DsdCalibrationState>(DEFAULT_DSD_CALIBRATION);
+	const [hasCustomDsdLandmarks, setHasCustomDsdLandmarks] = useState(false);
+	const [hasCustomDsdCalibration, setHasCustomDsdCalibration] = useState(false);
 	const [dsdRotation, setDsdRotation] = useState<number>(0);
 
 	const {
 		activePreset, setActivePreset, slotsData, setSlotsData, activeViewMode, setActiveViewMode,
 		activeFilter, setActiveFilter, selectedSlotForEdit, setSelectedSlotForEdit,
-		dragOverSlotId, setDragOverSlotId, fileInputRef, currentSlotRef,
+		dragOverSlotId, setDragOverSlotId, currentSlotRef,
 		isSaving, hasActiveUploads,
 		updateSlotRecord, uploadPhotoToBackend, handleUpload, handleSaveProtocol,
 	} = usePhotoProtocolUpload(props, createdBlobUrlsRef);
@@ -90,7 +113,15 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 
 	const handleApplyDsdFromProtocol = useCallback(
 		(analysis: Partial<DsdAnalysisData>) => {
-			const targetSlotId = 'portrait_smile';
+			const hasPortrait = Boolean(
+				slotsData['portrait_smile']?.previewUrl ||
+				slotsData['portrait_smile']?.imageUrl ||
+				slotsData['portrait_rest']?.previewUrl ||
+				slotsData['portrait_rest']?.imageUrl,
+			);
+			const targetSlotId = hasPortrait
+				? (slotsData['portrait_smile'] ? 'portrait_smile' : 'portrait_rest')
+				: 'intraoral_frontal_occlusion';
 			const currentSlot = slotsData[targetSlotId];
 			updateSlotRecord(targetSlotId, {
 				...currentSlot,
@@ -162,8 +193,10 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 		}
 
 		try {
-			const dataResponse = await fetch(result.dataUrl);
-			const rawBlob = await dataResponse.blob();
+			const rawBlob = dataUrlToBlob(result.dataUrl);
+			if (!rawBlob) {
+				throw new Error('Некорректный формат кадра с камеры');
+			}
 			const compressed = await compressChairsidePhotoToBlobUrl(rawBlob, { maxDimension: 1920, quality: 0.85 });
 			createdBlobUrlsRef.current.add(compressed.blobUrl);
 
@@ -216,7 +249,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 		// Пакетная загрузка: ищем пустые слоты
 		const emptySlotIds = activePreset.slots
 			.map((s) => s.id)
-			.filter((id) => !slotsData[id]?.imageUrl);
+			.filter((id) => !slotsData[id]?.imageUrl && !slotsData[id]?.previewUrl);
 
 		files.forEach((file) => {
 			const matched = matchPhotoProtocolSlot(file.name);
@@ -273,18 +306,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 	}
 
 	const modalContent = (
-		<div className="photo-protocol-modal-backdrop fixed inset-0">
-			<input
-				type="file"
-				ref={fileInputRef}
-				style={{ display: 'none' }}
-				multiple
-				accept="image/*"
-				onChange={(e) => {
-					handleFilesSelected(Array.from(e.target.files || []));
-					if (fileInputRef.current) fileInputRef.current.value = '';
-				}}
-			/>
+		<div className="photo-protocol-modal-backdrop fixed inset-0" data-fullscreen-backdrop="true">
 			<div
 				className="photo-protocol-modal"
 				role="dialog"
@@ -307,8 +329,9 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 					onSaveProtocol={handleSaveProtocol}
 					onClose={onClose}
 					onOpenQrBridge={() => setIsQrBridgeOpen(true)}
+					showSaveInHeader={false}
 				/>
-				<div className="photo-protocol-body">
+				<div className={`photo-protocol-body min-h-0 ${activeViewMode === 'dsd' ? '!p-0 !overflow-hidden' : ''}`}>
 					{activeViewMode === 'grid' && (
 						<PhotoGridSixSlots
 							preset={activePreset}
@@ -319,14 +342,22 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 							onFilterChange={setActiveFilter}
 							onBatchUploadClick={() => {
 								currentSlotRef.current = null;
-								fileInputRef.current?.click();
+								openPhotoFilePicker({
+									accept: 'image/*',
+									multiple: true,
+									onFilesSelected: handleFilesSelected,
+								});
 							}}
 							onNativeCameraCapture={() => {
 								void handleNativeCameraCapture();
 							}}
 							onTriggerUploadSlot={(id) => {
 								currentSlotRef.current = id;
-								fileInputRef.current?.click();
+								openPhotoFilePicker({
+									accept: 'image/*',
+									multiple: false,
+									onFilesSelected: handleFilesSelected,
+								});
 							}}
 							onEditSlot={setSelectedSlotForEdit}
 							onDeleteSlot={(id, e) => {
@@ -371,17 +402,42 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 							doctorName={effectiveDoctorName}
 						/>
 					)}
-					{activeViewMode === 'dsd' && (
-						<div className="w-full h-full min-h-[500px] flex max-sm:flex-col overflow-hidden bg-[var(--paper-soft)]">
-							<div className="flex-1 relative flex items-center justify-center p-2 sm:p-4 overflow-hidden">
-								{(() => {
-									const effectiveDsdImage =
-										slotsData['portrait_smile']?.imageUrl ||
-										slotsData['intraoral_frontal_occlusion']?.imageUrl ||
-										Object.values(slotsData).find((s) => s.imageUrl)?.imageUrl;
+					{activeViewMode === 'dsd' && (() => {
+						const portraitDsdImage =
+							slotsData['portrait_smile']?.previewUrl ||
+							slotsData['portrait_smile']?.imageUrl ||
+							slotsData['portrait_rest']?.previewUrl ||
+							slotsData['portrait_rest']?.imageUrl;
+						const intraoralFrontalImage =
+							slotsData['intraoral_frontal_occlusion']?.previewUrl ||
+							slotsData['intraoral_frontal_occlusion']?.imageUrl;
+						const isPortraitDsd = Boolean(portraitDsdImage);
+						const effectiveDsdImage = portraitDsdImage || intraoralFrontalImage;
+						const isIntraoralDsd = !isPortraitDsd && Boolean(intraoralFrontalImage);
+						const activeLandmarks = isIntraoralDsd && !hasCustomDsdLandmarks ? INTRAORAL_DSD_LANDMARKS : dsdLandmarks;
+						const activeCalibration = isIntraoralDsd && !hasCustomDsdCalibration ? INTRAORAL_DSD_CALIBRATION : dsdCalibration;
+						const activeGuides: DsdCanvasGuideFlags = isIntraoralDsd
+							? { ...dsdGuides, bipupillary: false }
+							: dsdGuides;
 
-									if (!effectiveDsdImage) {
-										return (
+						return (
+							<div className="w-full flex-1 min-h-0 h-full flex flex-col overflow-hidden bg-[var(--paper-soft)]">
+								<div className="sm:hidden px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper)] shrink-0">
+									<DenteSegmented
+										fullWidth
+										size="sm"
+										ariaLabel="Раздел эстетического анализа"
+										value={dsdMobileTab}
+										onChange={setDsdMobileTab}
+										options={[
+											{ value: 'canvas', label: 'Холст' },
+											{ value: 'metrics', label: 'Замеры и ЗТЛ' },
+										]}
+									/>
+								</div>
+								<div className="flex-1 min-h-0 flex max-sm:flex-col overflow-hidden">
+									<div className={`flex-1 min-w-0 min-h-0 relative flex items-center justify-center p-3 sm:p-4 overflow-hidden ${dsdMobileTab === 'canvas' ? 'flex' : 'max-sm:hidden'}`}>
+										{!effectiveDsdImage ? (
 											<div
 												data-testid="dsd-empty-prompt"
 												className="flex flex-col items-center justify-center w-full h-full text-[var(--ink-muted)] gap-3 p-6 text-center"
@@ -390,14 +446,14 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 													<Camera size={32} />
 												</div>
 												<div className="text-base font-semibold text-[var(--ink)]">
-													Фотография улыбки не загружена
+													Портретное фото улыбки не загружено
 												</div>
 												<div className="text-xs text-[var(--ink-muted)] max-w-sm">
-													Загрузите портретное фото пациента с улыбкой в ячейку «Портрет с улыбкой» для построения эстетических ориентиров DSD.
+													Загрузите портретное фото анфас с улыбкой (слот «Анфас улыбка») или снимок фронтальной окклюзии для DSD-анализа.
 												</div>
 												<DenteButton
 													type="button"
-													variant="primary"
+													variant="secondary"
 													size="md"
 													onClick={() => setActiveViewMode('grid')}
 													className="mt-2 rounded-xl text-xs font-semibold"
@@ -405,67 +461,91 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 													Перейти к загрузке фото
 												</DenteButton>
 											</div>
-										);
-									}
-
-									return (
-										<DsdCanvasOverlay
-											imageUrl={effectiveDsdImage}
-											guides={dsdGuides}
-											landmarks={dsdLandmarks}
-											calibration={dsdCalibration}
+										) : (
+											<DsdCanvasOverlay
+												imageUrl={effectiveDsdImage}
+												guides={activeGuides}
+												landmarks={activeLandmarks}
+												calibration={activeCalibration}
+												rotationDegrees={dsdRotation}
+												showInterpupillary={!isIntraoralDsd}
+												onLandmarksChange={(next) => {
+													setHasCustomDsdLandmarks(true);
+													setDsdLandmarks(next);
+												}}
+												onCalibrationChange={(next) => {
+													setHasCustomDsdCalibration(true);
+													setDsdCalibration(next);
+												}}
+											/>
+										)}
+									</div>
+									<div className={`w-full sm:w-[320px] lg:w-[340px] shrink-0 h-full min-h-0 border-l border-[var(--line)] ${dsdMobileTab === 'metrics' ? 'flex flex-col flex-1 overflow-hidden' : 'max-sm:hidden'}`}>
+										<DsdMetricsSidebar
+											landmarks={activeLandmarks}
+											calibration={activeCalibration}
+											guides={activeGuides}
 											rotationDegrees={dsdRotation}
-											onLandmarksChange={setDsdLandmarks}
-											onCalibrationChange={setDsdCalibration}
+											hasPhoto={Boolean(effectiveDsdImage)}
+											isIntraoralMode={isIntraoralDsd}
+											primaryActionVariant="secondary"
+											onToggleGuide={(k) => setDsdGuides((prev) => ({ ...prev, [k]: !prev[k] }))}
+											onRotatePhoto={(d) => setDsdRotation((prev) => (prev + d) % 360)}
+											onAutoLevel={() => {
+												const dx = activeLandmarks.rightPupil.x - activeLandmarks.leftPupil.x;
+												const dy = activeLandmarks.rightPupil.y - activeLandmarks.leftPupil.y;
+												const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+												setDsdRotation(-angle);
+											}}
+											onApplyToTreatmentPlanAndLab={handleApplyDsdFromProtocol}
+											onResetToNorm={() => {
+												setHasCustomDsdLandmarks(false);
+												setHasCustomDsdCalibration(false);
+												setDsdLandmarks(isIntraoralDsd ? INTRAORAL_DSD_LANDMARKS : DEFAULT_DSD_LANDMARKS);
+												setDsdCalibration(isIntraoralDsd ? INTRAORAL_DSD_CALIBRATION : DEFAULT_DSD_CALIBRATION);
+												setDsdRotation(0);
+											}}
 										/>
-									);
-								})()}
+									</div>
+								</div>
 							</div>
-							<div className="w-full sm:w-[360px] lg:w-[400px] shrink-0 h-full border-l border-[var(--line)]">
-								<DsdMetricsSidebar
-									landmarks={dsdLandmarks}
-									calibration={dsdCalibration}
-									guides={dsdGuides}
-									rotationDegrees={dsdRotation}
-									onToggleGuide={(k) => setDsdGuides((prev) => ({ ...prev, [k]: !prev[k] }))}
-									onRotatePhoto={(d) => setDsdRotation((prev) => (prev + d) % 360)}
-									onAutoLevel={() => {
-										const dx = dsdLandmarks.rightPupil.x - dsdLandmarks.leftPupil.x;
-										const dy = dsdLandmarks.rightPupil.y - dsdLandmarks.leftPupil.y;
-										const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-										setDsdRotation(-angle);
-									}}
-									onApplyToTreatmentPlanAndLab={handleApplyDsdFromProtocol}
-									onResetToNorm={() => {
-										setDsdLandmarks(DEFAULT_DSD_LANDMARKS);
-										setDsdRotation(0);
-									}}
-								/>
-							</div>
-						</div>
-					)}
+						);
+					})()}
 				</div>
-				<div className="photo-protocol-mobile-footer">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						className="min-h-[44px] shrink-0"
-						onClick={() => setIsQrBridgeOpen(true)}
-						leftIcon={<QrCode size={16} />}
-					>
-						QR
-					</DenteButton>
+				<div className="photo-protocol-footer">
+					<div className="flex items-center gap-2">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							className="max-md:min-h-[44px] shrink-0"
+							onClick={onClose}
+							data-testid="btn-cancel-photo-protocol"
+						>
+							Отмена
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							className="sm:hidden min-h-[44px] min-w-[44px] !px-2.5 shrink-0"
+							onClick={() => setIsQrBridgeOpen(true)}
+							aria-label="Передача фото по QR"
+							leftIcon={<QrCode size={16} />}
+						>
+							<span className="sr-only">QR</span>
+						</DenteButton>
+					</div>
 					<DenteButton
 						type="button"
 						variant="primary"
 						size="md"
-						className="flex-1 min-w-0 min-h-[48px]"
+						className="max-md:flex-1 max-md:min-w-0 max-md:min-h-[48px]"
 						onClick={() => void handleSaveProtocol()}
-						data-testid="btn-save-photo-protocol-mobile"
+						data-testid="btn-save-photo-protocol"
 						leftIcon={isSaving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
 					>
-						{isSaving ? 'Сохранение...' : 'Сохранить в карту'}
+						{isSaving ? 'Сохранение...' : 'Сохранить'}
 					</DenteButton>
 				</div>
 			</div>

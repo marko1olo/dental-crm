@@ -39,6 +39,7 @@
 	border-radius: 16px;
 	width: 100%;
 	max-width: 1400px;
+	height: min(92vh, 880px);
 	max-height: 94vh;
 	display: flex;
 	flex-direction: column;
@@ -54,6 +55,7 @@
 
 .photo-protocol-body {
 	flex: 1;
+	min-height: 0;
 	overflow-y: auto;
 	padding: 24px;
 	display: flex;
@@ -110,8 +112,8 @@
 	}
 
 	.photo-protocol-body {
-		padding: 10px 12px;
-		gap: 10px;
+		padding: 8px 10px;
+		gap: 8px;
 	}
 
 	.photo-slots-grid {

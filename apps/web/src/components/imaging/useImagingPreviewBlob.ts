@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
+import { fetchImagingPreviewBlobApi } from "../../services/imagingApi.js";
 import { imagingStudyHasFile } from "./types";
 import type { ImagingStudy } from "./types";
 import { resolveStudyPreviewEndpoint } from "./studyPreviewResolver";
@@ -77,15 +78,10 @@ export function useImagingPreviewBlob({
 
 		const abortController = new AbortController();
 
-		fetch(endpoint, {
-			method: "GET",
+		fetchImagingPreviewBlobApi(endpoint, {
 			headers,
 			signal: abortController.signal,
 		})
-			.then(async (res) => {
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				return res.blob();
-			})
 			.then((blob) => {
 				if (isCancelled || abortController.signal.aborted) return;
 				const url = URL.createObjectURL(blob);

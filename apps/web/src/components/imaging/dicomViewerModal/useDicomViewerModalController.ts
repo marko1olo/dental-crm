@@ -10,6 +10,7 @@ import { RADIOLOGY_STANDARD_PROTOCOLS, applyRadiologyProtocolToForm043 } from ".
 import type { RadiologyFilmstripItem } from "../../radiology/RadiologyFilmstripDock.js";
 import type { DicomViewerModalProps } from "./types.js";
 import { useDicomViewerModalAi } from "./useDicomViewerModalAi.js";
+import { createImagingStudyApi } from "../../../services/imagingApi.js";
 import { teardownViewportCanvases } from "../../../utils/viewportTeardownHelper.js";
 import { logger } from "../../../utils/logger.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
@@ -159,14 +160,9 @@ export function useDicomViewerModalController(props: DicomViewerModalProps) {
 				return;
 			}
 			try {
-				const headers = denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				});
-				const res = await fetch("/api/imaging/studies", {
-					method: "POST",
-					headers,
-					body: JSON.stringify({
+				const headers = denteClinicalMutationHeaders();
+				const created = await createImagingStudyApi(
+					{
 						patientId: targetPatientId,
 						title: file.name,
 						imageBase64: dataUrl,
@@ -174,16 +170,11 @@ export function useDicomViewerModalController(props: DicomViewerModalProps) {
 						sourceName: file.name.slice(0, 160),
 						...(toothFdiCode ? { toothCode: String(toothFdiCode) } : {}),
 						kind: "periapical",
-					}),
-				});
-				if (res.ok) {
-					const json = await res.json();
-					const scan = json?.data ?? json;
-					if (scan?.id) setActiveStudyId(scan.id);
-					showToast(`Снимок «${file.name}» сохранен в хранилище клиники`, "success");
-				} else {
-					showToast(`Снимок «${file.name}» открыт в просмотрщике`, "info");
-				}
+					},
+					{ headers },
+				);
+				if (created.id) setActiveStudyId(created.id);
+				showToast(`Снимок «${file.name}» сохранен в хранилище клиники`, "success");
 			} catch (err) {
 				logger.error("Failed to auto-upload scan to PACS archive", err);
 				showToast(`Снимок «${file.name}» открыт в просмотрщике`, "info");

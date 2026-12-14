@@ -30,6 +30,7 @@ export type DicomViewportExtended = DicomViewportState & {
 };
 
 export interface DicomToolboxRibbonProps {
+	readonly layout?: "dock" | "ribbon" | undefined;
 	readonly activeTool: string;
 	readonly onSelectTool: (tool: string) => void;
 	readonly viewportState: DicomViewportExtended;

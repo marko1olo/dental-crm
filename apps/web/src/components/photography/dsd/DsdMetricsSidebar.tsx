@@ -13,6 +13,9 @@ import {
 import type { DsdAnalysisData, DsdToothMetric, DsdAestheticMaterial } from '@dental/shared';
 import type { DsdCanvasGuideFlags, DsdFacialLandmarks, DsdCalibrationState } from './DsdCanvasOverlay';
 import { DenteButton } from '../../ui/DenteButton';
+import { DenteSegmented } from '../../ui/DenteSegmented';
+import { DenteSelect } from '../../ui/DenteSelect';
+import { DenteTextarea } from '../../ui/DenteTextarea';
 
 function isDsdAestheticMaterial(value: string): value is DsdAestheticMaterial {
 	return (
@@ -33,6 +36,9 @@ export interface DsdMetricsSidebarProps {
 	onAutoLevel: () => void;
 	onApplyToTreatmentPlanAndLab: (analysis: Partial<DsdAnalysisData>) => void;
 	onResetToNorm: () => void;
+	hasPhoto?: boolean | undefined;
+	isIntraoralMode?: boolean | undefined;
+	primaryActionVariant?: 'primary' | 'secondary' | undefined;
 }
 
 export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
@@ -45,12 +51,16 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 	onAutoLevel,
 	onApplyToTreatmentPlanAndLab,
 	onResetToNorm,
+	hasPhoto = true,
+	isIntraoralMode = false,
+	primaryActionVariant = 'primary',
 }) => {
 	const [selectedMaterial, setSelectedMaterial] = useState<DsdAestheticMaterial>('emax_lithium_disilicate');
 	const [selectedVitaShade, setSelectedVitaShade] = useState('A2');
 	const [selectedTranslucency, setSelectedTranslucency] = useState<'HT' | 'LT' | 'MO' | 'HO'>('HT');
 	const [doctorNotes, setDoctorNotes] = useState('');
 	const [isCopied, setIsCopied] = useState(false);
+	const [activeSection, setActiveSection] = useState<'metrics' | 'lab'>('metrics');
 
 	// Вычисление масштаба: пикселей на мм
 	const calibDx = calibration.p2.x - calibration.p1.x;
@@ -134,45 +144,62 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 	return (
 		<div className="flex flex-col h-full bg-[var(--paper)] border-l border-[var(--line)] text-[var(--ink)] overflow-hidden">
 			{/* Шапка боковой панели */}
-			<div className="p-2.5 sm:p-3 border-b border-[var(--line)] flex items-center justify-between shrink-0">
-				<div className="flex items-center gap-2">
-					<Sparkles className="w-5 h-5 text-[var(--primary)]" />
-					<h3 className="text-sm sm:text-base font-bold">Эстетический анализ (DSD)</h3>
+			<div className="px-3 py-2 border-b border-[var(--line)] flex flex-col gap-2 shrink-0">
+				<div className="flex items-center justify-between gap-2">
+					<div className="flex items-center gap-2 min-w-0">
+						<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<h3 className="text-sm font-bold truncate">Эстетический анализ (DSD)</h3>
+					</div>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={onResetToNorm}
+						className="text-xs px-2.5 shrink-0"
+						title="Сбросить направляющие к канонической норме"
+					>
+						К норме
+					</DenteButton>
 				</div>
-				<DenteButton
-					type="button"
-					variant="secondary"
+				<DenteSegmented
+					fullWidth
 					size="sm"
-					onClick={onResetToNorm}
-					className="text-xs px-2.5"
-					title="Сбросить направляющие к канонической норме"
-				>
-					К норме
-				</DenteButton>
+					ariaLabel="Панель замеров и заказа ЗТЛ"
+					value={activeSection}
+					onChange={setActiveSection}
+					options={[
+						{ value: 'metrics', label: 'Замеры и оси', testId: 'tab-dsd-metrics-section' },
+						{ value: 'lab', label: 'Заказ ЗТЛ', testId: 'tab-dsd-lab-order' },
+					]}
+				/>
 			</div>
 
-			<div className="p-2.5 sm:p-3 space-y-2.5 flex-1 min-h-0 overflow-y-auto">
-				{/* 1. Направляющие слои (Toggle chips) */}
-				<div>
-					<div className="text-xs font-semibold text-[var(--muted,#64748b)] mb-2 flex items-center gap-1.5">
+			<div className="px-3 py-2.5 pb-4 flex flex-col gap-2 flex-1 min-h-0 overflow-y-auto">
+				{activeSection === 'metrics' && (
+					<>
+						{/* 1. Направляющие слои */}
+						<div className="max-sm:order-3">
+							<div className="text-xs font-semibold text-[var(--muted,#64748b)] mb-1.5 flex items-center gap-1.5">
 						<Eye className="w-3.5 h-3.5" />
 						<span>Направляющие оверлеи:</span>
 					</div>
 					<div className="grid grid-cols-2 gap-1.5">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={() => onToggleGuide('bipupillary')}
-							rightIcon={guides.bipupillary ? <Check className="w-3.5 h-3.5" /> : undefined}
-							className={`text-xs px-2 justify-between font-medium ${
-								guides.bipupillary
-									? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]'
-									: 'opacity-65'
-							}`}
-						>
-							Зрачковая линия
-						</DenteButton>
+						{hasPhoto && !isIntraoralMode && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => onToggleGuide('bipupillary')}
+								rightIcon={guides.bipupillary ? <Check className="w-3.5 h-3.5" /> : undefined}
+								className={`text-xs px-2 justify-between font-medium ${
+									guides.bipupillary
+										? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-semibold'
+										: 'opacity-70'
+								}`}
+							>
+								Зрачковая линия
+							</DenteButton>
+						)}
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -181,8 +208,8 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 							rightIcon={guides.midline ? <Check className="w-3.5 h-3.5" /> : undefined}
 							className={`text-xs px-2 justify-between font-medium ${
 								guides.midline
-									? 'bg-[var(--danger-soft)] border-[var(--danger)] text-[var(--danger-ink)]'
-									: 'opacity-65'
+									? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-semibold'
+									: 'opacity-70'
 							}`}
 						>
 							Средняя линия
@@ -195,8 +222,8 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 							rightIcon={guides.smileArc ? <Check className="w-3.5 h-3.5" /> : undefined}
 							className={`text-xs px-2 justify-between font-medium ${
 								guides.smileArc
-									? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]'
-									: 'opacity-65'
+									? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-semibold'
+									: 'opacity-70'
 							}`}
 						>
 							Дуга улыбки
@@ -209,8 +236,8 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 							rightIcon={guides.goldenRatio ? <Check className="w-3.5 h-3.5" /> : undefined}
 							className={`text-xs px-2 justify-between font-medium ${
 								guides.goldenRatio
-									? 'bg-[var(--warning-soft)] border-[var(--warning)] text-[var(--warning-ink)]'
-									: 'opacity-65'
+									? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-semibold'
+									: 'opacity-70'
 							}`}
 						>
 							Золотое сечение
@@ -233,7 +260,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 				</div>
 
 				{/* 2. Быстрое выравнивание горизонта фото */}
-				<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
+				<div className="max-sm:order-4 p-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
 					<div className="flex items-center justify-between text-xs">
 						<span className="font-semibold text-[var(--muted)]">Ориентация фото:</span>
 						<span className="font-mono text-[var(--primary)] font-bold">
@@ -241,17 +268,27 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 						</span>
 					</div>
 					<div className="flex items-center gap-1.5">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={onAutoLevel}
-							leftIcon={<Sliders className="w-3.5 h-3.5" />}
-							className="flex-1 px-2 border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-semibold"
-							title="Автоматически повернуть фото строго параллельно зрачковой линии"
-						>
-							Выровнять по зрачкам
-						</DenteButton>
+						{!hasPhoto ? (
+							<span className="flex-1 text-[11px] text-[var(--ink-muted)] leading-snug">
+								Ожидается снимок для выравнивания
+							</span>
+						) : !isIntraoralMode ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onAutoLevel}
+								leftIcon={<Sliders className="w-3.5 h-3.5 text-[var(--primary)]" />}
+								className="flex-1 px-2 text-xs font-semibold"
+								title="Автоматически повернуть фото строго параллельно зрачковой линии"
+							>
+								Выровнять по зрачкам
+							</DenteButton>
+						) : (
+							<span className="flex-1 text-[11px] text-[var(--ink-muted)] leading-snug">
+								Интраоральный кадр: лицевая зрачковая ось отключена
+							</span>
+						)}
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -266,136 +303,149 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 					</div>
 				</div>
 
-				{/* 3. Измеренные клинические параметры */}
-				<div className="space-y-2">
-					<div className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
-						<Activity className="w-3.5 h-3.5" />
-						<span>Клинические параметры:</span>
-					</div>
-					<div className="grid grid-cols-2 gap-2 text-xs">
-						<div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]">
-							<div className="text-[11px] text-[var(--muted)]">Зрачковый крен</div>
-							<div className="font-bold text-[var(--primary)] mt-0.5">
-								{bipupillaryTilt >= 0 ? '+' : ''}
-								{bipupillaryTilt.toFixed(1)}°
+				{/* 3. Измеренные клинические параметры (скрываются до реальной загрузки фото) */}
+				{hasPhoto && (
+					<>
+						<div className="max-sm:order-1 space-y-1.5">
+							<div className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
+								<Activity className="w-3.5 h-3.5" />
+								<span>Клинические параметры:</span>
+							</div>
+							<div className="grid grid-cols-2 gap-1.5 text-xs">
+								{!isIntraoralMode && (
+									<div className="px-2 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]">
+										<div className="text-[11px] text-[var(--muted)]">Зрачковый крен</div>
+										<div className="font-bold text-[var(--ink)] mt-0.5">
+											{bipupillaryTilt >= 0 ? '+' : ''}
+											{bipupillaryTilt.toFixed(1)}°
+										</div>
+									</div>
+								)}
+								<div className={`px-2 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] ${isIntraoralMode ? 'col-span-2' : ''}`}>
+									<div className="text-[11px] text-[var(--muted)]">Сдвиг средней линии</div>
+									<div className={`font-bold mt-0.5 ${Math.abs(midlineOffsetMm) >= 1.5 ? 'text-[var(--danger)]' : 'text-[var(--ink)]'}`}>
+										{midlineOffsetMm} мм
+									</div>
+								</div>
+								<div className="px-2 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] col-span-2">
+									<div className="text-[11px] text-[var(--muted)]">Линия улыбки</div>
+									<div className="font-semibold text-[var(--ink)] mt-0.5">
+										{smileDescription}
+									</div>
+								</div>
 							</div>
 						</div>
-						<div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]">
-							<div className="text-[11px] text-[var(--muted)]">Сдвиг средней линии</div>
-							<div className="font-bold text-[var(--danger)] mt-0.5">
-								{midlineOffsetMm} мм
-							</div>
-						</div>
-						<div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] col-span-2">
-							<div className="text-[11px] text-[var(--muted)]">Линия улыбки (Smile Arc)</div>
-							<div className="font-semibold text-[var(--primary)] mt-0.5">
-								{smileDescription}
-							</div>
-						</div>
-					</div>
-				</div>
 
-				{/* 4. Таблица пропорций резцов Wheeler 2.5D */}
-				<div className="space-y-1.5">
-					<div className="text-xs font-semibold text-[var(--muted,#64748b)] flex items-center justify-between">
-						<span>Пропорции резцов Wheeler 2.5D:</span>
-						<span className="font-mono text-[11px] text-[var(--warning,#f59e0b)]">
-							W/L: {ratioWH}%
-						</span>
-					</div>
-					<div className="border border-[var(--line)] rounded-lg overflow-hidden text-xs">
-						<div className="grid grid-cols-4 bg-[var(--paper-soft)] p-1.5 font-bold text-[11px] text-[var(--ink-muted)] border-b border-[var(--line)]">
-							<span>Зуб</span>
-							<span>Ширина</span>
-							<span>Высота</span>
-							<span>Пропорция</span>
+						{/* 4. Таблица пропорций фронтальных зубов */}
+						<div className="max-sm:order-2 space-y-1">
+							<div className="text-xs font-semibold text-[var(--muted,#64748b)] flex items-center justify-between">
+								<span>Пропорции фронтальных зубов:</span>
+								<span className="font-mono text-[11px] text-[var(--ink-muted)]">
+									W/L: {ratioWH}%
+								</span>
+							</div>
+							<div className="border border-[var(--line)] rounded-lg overflow-hidden text-xs">
+								<div className="grid grid-cols-4 bg-[var(--paper-soft)] px-2 py-1 font-bold text-[11px] text-[var(--ink-muted)] border-b border-[var(--line)]">
+									<span>Зуб</span>
+									<span>Ширина</span>
+									<span>Высота</span>
+									<span>Пропорция</span>
+								</div>
+								<div className="divide-y divide-[var(--line)] font-mono text-[11px]">
+									<div className="grid grid-cols-4 px-2 py-1">
+										<span className="font-bold">11 / 21</span>
+										<span>{centralWidthMm} мм</span>
+										<span>{centralHeightMm} мм</span>
+										<span className="text-[var(--ink-muted)] font-bold">100%</span>
+									</div>
+									<div className="grid grid-cols-4 px-2 py-1">
+										<span className="font-bold">12 / 22</span>
+										<span>{lateralWidthMm} мм</span>
+										<span>{Math.round(centralHeightMm * 0.88 * 10) / 10} мм</span>
+										<span className="text-[var(--ink-muted)]">61.8%</span>
+									</div>
+									<div className="grid grid-cols-4 px-2 py-1">
+										<span className="font-bold">13 / 23</span>
+										<span>{canineWidthMm} мм</span>
+										<span>{Math.round(centralHeightMm * 0.95 * 10) / 10} мм</span>
+										<span className="text-[var(--ink-muted)]">38.2%</span>
+									</div>
+								</div>
+							</div>
 						</div>
-						<div className="divide-y divide-[var(--line)] font-mono text-[11px]">
-							<div className="grid grid-cols-4 p-1.5">
-								<span className="font-bold">11 / 21</span>
-								<span>{centralWidthMm} мм</span>
-								<span>{centralHeightMm} мм</span>
-								<span className="text-[var(--warning,#f59e0b)] font-bold">100% (база)</span>
-							</div>
-							<div className="grid grid-cols-4 p-1.5">
-								<span className="font-bold">12 / 22</span>
-								<span>{lateralWidthMm} мм</span>
-								<span>{Math.round(centralHeightMm * 0.88 * 10) / 10} мм</span>
-								<span className="text-[var(--warning,#f59e0b)]">61.8%</span>
-							</div>
-							<div className="grid grid-cols-4 p-1.5">
-								<span className="font-bold">13 / 23</span>
-								<span>{canineWidthMm} мм</span>
-								<span>{Math.round(centralHeightMm * 0.95 * 10) / 10} мм</span>
-								<span className="text-[var(--warning,#f59e0b)]">38.2%</span>
-							</div>
-						</div>
-					</div>
-				</div>
+					</>
+				)}
 
-				{/* 5. Рекомендация для лаборатории ЗТЛ */}
-				<div className="space-y-2 pt-2 border-t border-[var(--line)]">
-					<div className="text-xs font-semibold text-[var(--ink-muted)]">
-						Параметры заказ-наряда ЗТЛ:
-					</div>
-					<div className="grid grid-cols-2 gap-2 text-xs">
+						{!hasPhoto && (
+							<div className="px-2.5 py-2 rounded-lg border border-dashed border-[var(--line)] bg-[var(--paper-soft)] text-[11px] text-[var(--ink-muted)] leading-snug">
+								Для расчёта наклона и пропорций улыбки загрузите фото в «Анфас улыбка».
+							</div>
+						)}
+					</>
+				)}
+
+				{activeSection === 'lab' && (
+					<div className="space-y-2.5">
+						<div className="text-xs font-semibold text-[var(--ink-muted)]">
+							Параметры заказ-наряда ЗТЛ:
+						</div>
+						<div className="flex flex-col gap-2.5 text-xs">
+							<div>
+								<label className="text-[11px] text-[var(--ink-muted)] block mb-1">Материал</label>
+								<DenteSelect
+									ariaLabel="Материал реставрации"
+									value={selectedMaterial}
+									onChange={(value) => {
+										if (isDsdAestheticMaterial(value)) {
+											setSelectedMaterial(value);
+										}
+									}}
+									options={[
+										{ value: 'emax_lithium_disilicate', label: 'IPS e.max (Дисиликат)' },
+										{ value: 'zirconia_multilayer', label: 'Цирконий Multi-layer' },
+										{ value: 'feldspathic_ceramic', label: 'Полевошпатовая керамика' },
+										{ value: 'composite', label: 'Композит (Mock-up)' },
+									]}
+								/>
+							</div>
+							<div>
+								<label className="text-[11px] text-[var(--muted,#64748b)] block mb-1">Цвет VITA</label>
+								<div className="flex flex-wrap gap-1.5">
+									{['BL2', 'A1', 'A2', 'A3', 'B1'].map((shade) => (
+										<DenteButton
+											key={shade}
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => setSelectedVitaShade(shade)}
+											className={`flex-1 min-w-[44px] text-xs font-bold ${
+												selectedVitaShade === shade
+													? 'bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]'
+													: ''
+											}`}
+										>
+											{shade}
+										</DenteButton>
+									))}
+								</div>
+							</div>
+						</div>
+
 						<div>
-							<label className="text-[11px] text-[var(--ink-muted)] block mb-1">Материал</label>
-							<select
-								value={selectedMaterial}
-								onChange={(e) => {
-									if (isDsdAestheticMaterial(e.target.value)) {
-										setSelectedMaterial(e.target.value);
-									}
-								}}
-								className="w-full px-2 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium cursor-pointer"
-							>
-								<option value="emax_lithium_disilicate">IPS e.max (Дисиликат)</option>
-								<option value="zirconia_multilayer">Цирконий Multi-layer</option>
-								<option value="feldspathic_ceramic">Полевошпатовая керамика</option>
-								<option value="composite">Композит (Mock-up)</option>
-							</select>
-						</div>
-						<div>
-							<label className="text-[11px] text-[var(--muted,#64748b)] block mb-1">Цвет VITA</label>
-							<div className="flex gap-1">
-								{['BL2', 'A1', 'A2', 'A3', 'B1'].map((shade) => (
-									<DenteButton
-										key={shade}
-										type="button"
-										variant="secondary"
-										size="sm"
-										onClick={() => setSelectedVitaShade(shade)}
-										className={`flex-1 !px-1 min-w-[36px] text-xs font-bold [&>span]:overflow-visible ${
-											selectedVitaShade === shade
-												? 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]'
-												: ''
-										}`}
-									>
-										{shade}
-									</DenteButton>
-								))}
-							</div>
+							<DenteTextarea
+								label="Заметки для зубного техника / плана:"
+								rows={2}
+								value={doctorNotes}
+								onChange={(e) => setDoctorNotes(e.target.value)}
+								placeholder="Примечание для техника (необязательно)"
+							/>
 						</div>
 					</div>
-
-					<div>
-						<label className="text-[11px] text-[var(--muted,#64748b)] block mb-1">
-							Заметки для зубного техника / плана:
-						</label>
-						<textarea
-							rows={2}
-							value={doctorNotes}
-							onChange={(e) => setDoctorNotes(e.target.value)}
-							placeholder="Пример: удлинить режущий край 11, 21 на 1.0 мм, закрыть диастему..."
-							className="w-full text-xs p-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
-						/>
-					</div>
-				</div>
+				)}
 			</div>
 
 			{/* Подвал действий: 1 Primary CTA + вторичные */}
-			<div className="p-2.5 sm:p-3 border-t border-[var(--line)] bg-[var(--paper-soft)] flex flex-col gap-1.5 shrink-0">
+			<div className="px-3 py-2 border-t border-[var(--line)] bg-[var(--paper-soft)] flex flex-col gap-1.5 shrink-0">
 				<div className="flex items-center gap-2">
 					<DenteButton
 						type="button"
@@ -410,15 +460,14 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 					</DenteButton>
 				</div>
 
-				{/* РОBНО 1 PRIMARY CTA: Никогда не disabled (Мандат 8e / 8am) */}
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant={primaryActionVariant}
 					size="lg"
 					fullWidth
 					onClick={handleApply}
 					leftIcon={<Send className="w-4 h-4" />}
-					className="rounded-xl font-bold text-xs sm:text-sm shadow-md"
+					className="rounded-xl font-bold text-xs sm:text-sm"
 					data-testid="btn-apply-dsd-to-plan-and-lab"
 				>
 					Применить к плану лечения и ЗТЛ

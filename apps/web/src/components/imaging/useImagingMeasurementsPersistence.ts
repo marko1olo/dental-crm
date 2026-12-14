@@ -39,13 +39,18 @@ export function useImagingMeasurementsPersistence({
 		}
 
 		let isCancelled = false;
+		const controller = new AbortController();
 		setIsHydratingMeasurements(true);
 
 		const hydrate = async () => {
 			try {
 				const headers = auth?.denteClinicalReadHeaders ? auth.denteClinicalReadHeaders() : {};
-				const { measurements, sessionState } = await fetchStudyMeasurementsAndSession(studyId, headers);
-				if (!isCancelled) {
+				const { measurements, sessionState } = await fetchStudyMeasurementsAndSession(
+					studyId,
+					headers,
+					controller.signal,
+				);
+				if (!isCancelled && !controller.signal.aborted) {
 					setRulerMeasurements(measurements);
 					lastSavedMeasurementsHashRef.current = JSON.stringify(measurements);
 					if (sessionState && setImagingViewerState) {
@@ -65,16 +70,20 @@ export function useImagingMeasurementsPersistence({
 					}
 				}
 			} catch (err) {
+				if (err instanceof DOMException && err.name === "AbortError") return;
 				clientLogger.warn("Failed to hydrate imaging measurements / viewer session", err, {
 					module: "useImagingMeasurementsPersistence",
 				});
 			} finally {
-				if (!isCancelled) setIsHydratingMeasurements(false);
+				if (!isCancelled && !controller.signal.aborted) setIsHydratingMeasurements(false);
 			}
 		};
 
 		void hydrate();
-		return () => { isCancelled = true; };
+		return () => {
+			isCancelled = true;
+			controller.abort();
+		};
 	}, [selectedImagingStudy?.id, auth, setImagingViewerState]);
 
 	useEffect(() => {

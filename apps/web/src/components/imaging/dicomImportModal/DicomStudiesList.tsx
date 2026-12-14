@@ -4,6 +4,7 @@
 
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { PendingStudyItem } from "./types";
 import { DicomStudyCard } from "./DicomStudyCard";
 
@@ -68,13 +69,14 @@ export const DicomStudiesList: React.FC<DicomStudiesListProps> = ({
 						<p className="font-medium text-xs">{study.title} ({study.sliceCount ?? 0} ср.)</p>
 						<p className="text-xs text-[var(--muted)]">ФИО в DICOM: {study.dicomPatientName ?? "—"}</p>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onDismiss(study.id)}
-						className="h-8 px-3 text-[13px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer shadow-2xs"
 					>
 						Скрыть
-					</button>
+					</DenteButton>
 				</div>
 			))}
 		</div>

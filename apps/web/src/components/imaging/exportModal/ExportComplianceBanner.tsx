@@ -4,6 +4,7 @@
 
 import React from "react";
 import { ShieldCheck } from "lucide-react";
+import { DenteCheckbox } from "../../ui/DenteCheckbox";
 
 interface ExportComplianceBannerProps {
 	isAnonymized: boolean;
@@ -35,16 +36,13 @@ export const ExportComplianceBanner: React.FC<ExportComplianceBannerProps> = ({
 					</span>
 				</div>
 			</div>
-			<label className="flex items-center gap-1.5 cursor-pointer shrink-0 min-h-[44px] select-none text-xs font-semibold">
-				<input
-					type="checkbox"
-					checked={isAnonymized}
-					onChange={(e) => onToggleAnonymized(e.target.checked)}
-					data-testid="checkbox-152fz-anonymize"
-					className="w-4 h-4 rounded accent-[var(--teal,#0d9488)] cursor-pointer"
-				/>
-				<span>152-ФЗ</span>
-			</label>
+			<DenteCheckbox
+				checked={isAnonymized}
+				onCheckedChange={onToggleAnonymized}
+				data-testid="checkbox-152fz-anonymize"
+				label={<span className="text-xs font-semibold">152-ФЗ</span>}
+				containerClassName="shrink-0"
+			/>
 		</div>
 	);
 };

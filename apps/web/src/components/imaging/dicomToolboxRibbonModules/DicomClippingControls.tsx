@@ -5,7 +5,7 @@
 
 import React from "react";
 import { isStringUnionValue } from "../../../utils/typeGuards.js";
-import { DenteSegmented } from "../../ui";
+import { DenteSegmented, DenteSelect } from "../../ui";
 import type { ClippingDir, ClippingPlane, ClippingRef } from "./types.js";
 
 const CLIPPING_PLANES: readonly ClippingPlane[] = ["sagittal", "coronal", "axial", "custom"];
@@ -30,52 +30,38 @@ export const DicomClippingControls: React.FC<Props> = ({
 }) => {
 	return (
 		<div className="space-y-2.5 text-xs">
-			<div>
-				<label
-					htmlFor="dicom-clip-plane"
-					className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1"
-				>
-					Плоскость среза
-				</label>
-				<select
-					id="dicom-clip-plane"
-					value={clippingPlane}
-					onChange={(e) => {
-						if (isStringUnionValue(e.target.value, CLIPPING_PLANES)) {
-							onChangeClippingPlane(e.target.value);
-						}
-					}}
-					className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-				>
-					<option value="sagittal">Сагиттальная</option>
-					<option value="coronal">Фронтальная</option>
-					<option value="axial">Аксиальная</option>
-					<option value="custom">По наклонной плоскости</option>
-				</select>
-			</div>
+			<DenteSelect
+				id="dicom-clip-plane"
+				label="Плоскость среза"
+				value={clippingPlane}
+				onChange={(val) => {
+					if (isStringUnionValue(val, CLIPPING_PLANES)) {
+						onChangeClippingPlane(val);
+					}
+				}}
+				options={[
+					{ value: "sagittal", label: "Сагиттальная" },
+					{ value: "coronal", label: "Фронтальная" },
+					{ value: "axial", label: "Аксиальная" },
+					{ value: "custom", label: "По наклонной плоскости" },
+				]}
+			/>
 
-			<div>
-				<label
-					htmlFor="dicom-clip-ref"
-					className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1"
-				>
-					Анатомический ориентир
-				</label>
-				<select
-					id="dicom-clip-ref"
-					value={clippingRef}
-					onChange={(e) => {
-						if (isStringUnionValue(e.target.value, CLIPPING_REFS)) {
-							onChangeClippingRef(e.target.value);
-						}
-					}}
-					className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-				>
-					<option value="user">Текущая позиция</option>
-					<option value="arch_center">Центр зубной дуги</option>
-					<option value="symphysis">Подбородочный симфиз</option>
-				</select>
-			</div>
+			<DenteSelect
+				id="dicom-clip-ref"
+				label="Анатомический ориентир"
+				value={clippingRef}
+				onChange={(val) => {
+					if (isStringUnionValue(val, CLIPPING_REFS)) {
+						onChangeClippingRef(val);
+					}
+				}}
+				options={[
+					{ value: "user", label: "Текущая позиция" },
+					{ value: "arch_center", label: "Центр зубной дуги" },
+					{ value: "symphysis", label: "Подбородочный симфиз" },
+				]}
+			/>
 
 			<div>
 				<span className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">

@@ -2,6 +2,7 @@ import React from "react";
 import { Activity, Scan } from "lucide-react";
 import { ToothMolar, DentalSyringe, ToothDeciduous } from "../../icons/DentalIcons";
 import type { WarmAccordionSection } from "./toothDrawerTypes";
+import { DenteButton } from "../../ui";
 
 interface ToothDrawerQuickTabsProps {
 	activeSection: WarmAccordionSection;
@@ -17,53 +18,58 @@ export const ToothDrawerQuickTabs: React.FC<ToothDrawerQuickTabsProps> = ({
 	return (
 		<nav className="dente-drawer-quick-tabs" aria-label="Разделы клинического контекста">
 			{isPediatricTooth && (
-				<button
-					type="button"
+				<DenteButton
+					variant={activeSection === "pediatric" ? "primary" : "secondary"}
+					size="sm"
 					onClick={() => setActiveSection("pediatric")}
 					className={`dente-quick-tab-btn pediatric ${activeSection === "pediatric" ? "active" : ""}`}
 					data-testid="tooth-quick-tab-pediatric"
+					leftIcon={<ToothDeciduous size={14} />}
 				>
-					<ToothDeciduous size={14} />
-					<span>1. Детский прием</span>
-				</button>
+					1. Детский прием
+				</DenteButton>
 			)}
 
-			<button
-				type="button"
+			<DenteButton
+				variant={activeSection === "surfaces_endo" ? "primary" : "secondary"}
+				size="sm"
 				onClick={() => setActiveSection("surfaces_endo")}
 				className={`dente-quick-tab-btn ${activeSection === "surfaces_endo" ? "active" : ""}`}
+				leftIcon={<ToothMolar size={14} />}
 			>
-				<ToothMolar size={14} />
-				<span>{isPediatricTooth ? "2. MOD & Поверхности" : "1. MOD & Каналы"}</span>
-			</button>
+				{isPediatricTooth ? "2. MOD & Поверхности" : "1. MOD & Каналы"}
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant={activeSection === "anesthesia" ? "primary" : "secondary"}
+				size="sm"
 				onClick={() => setActiveSection("anesthesia")}
 				className={`dente-quick-tab-btn ${activeSection === "anesthesia" ? "active" : ""}`}
+				leftIcon={<DentalSyringe size={14} />}
 			>
-				<DentalSyringe size={14} />
-				<span>{isPediatricTooth ? "3. Анестезия" : "2. Анестезия"}</span>
-			</button>
+				{isPediatricTooth ? "3. Анестезия" : "2. Анестезия"}
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant={activeSection === "rvg_xray" ? "primary" : "secondary"}
+				size="sm"
 				onClick={() => setActiveSection("rvg_xray")}
 				className={`dente-quick-tab-btn ${activeSection === "rvg_xray" ? "active" : ""}`}
+				leftIcon={<Scan size={14} />}
 			>
-				<Scan size={14} />
-				<span>{isPediatricTooth ? "4. Снимок RVG" : "3. Снимок RVG"}</span>
-			</button>
+				{isPediatricTooth ? "4. Снимок RVG" : "3. Снимок RVG"}
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant={activeSection === "perio" ? "primary" : "secondary"}
+				size="sm"
 				onClick={() => setActiveSection("perio")}
 				className={`dente-quick-tab-btn ${activeSection === "perio" ? "active" : ""}`}
 				data-testid="tooth-quick-tab-perio"
+				leftIcon={<Activity size={14} />}
 			>
-				<Activity size={14} />
-				<span>{isPediatricTooth ? "5. Пародонт" : "4. Пародонт"}</span>
-			</button>
+				{isPediatricTooth ? "5. Пародонт" : "4. Пародонт"}
+			</DenteButton>
 		</nav>
 	);
 };

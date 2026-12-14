@@ -14,6 +14,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
+import { fetchScanMeshBufferApi } from "../../../services/imagingApi.js";
 import type {
 	DentalArchLayer,
 	DentalMaterialMode,
@@ -30,10 +31,7 @@ import { Dental3dCaliperController } from "./dental3dCaliperController.js";
 import { Dental3dKinematics } from "./dental3dKinematics.js";
 import { disposeMaterialWithTextures, disposeThreeMesh, teardownThreeScene } from "./dental3dDisposal.js";
 import { webGlContextLeaseManager } from "../webgl/WebGlContextLeaseManager.js";
-import {
-	createProceduralArches,
-	synthesizeTrueColorForGeometry,
-} from "./dental3dProcedural.js";
+import { synthesizeTrueColorForGeometry } from "./dental3dProcedural.js";
 
 export class Dental3DSceneEngine {
 	private container: HTMLElement;
@@ -147,8 +145,9 @@ export class Dental3DSceneEngine {
 		this.scene.add(rim);
 	}
 
-	public updateThemeBackground(theme: "light" | "dark"): void {
-		this.scene.background = new THREE.Color(theme === "light" ? 0xf8fafc : 0x090d16);
+	public updateThemeBackground(_theme: "light" | "dark"): void {
+		// Darkroom canvas must stay dark (#090d11) in both light and dark clinic themes.
+		this.scene.background = new THREE.Color(0x090d11);
 	}
 
 	private startRenderLoop(): void {
@@ -170,6 +169,17 @@ export class Dental3DSceneEngine {
 		this.camera.aspect = w / h;
 		this.camera.updateProjectionMatrix();
 		this.renderer.setSize(w, h);
+	}
+
+	public reattachToContainer(nextContainer: HTMLElement): void {
+		if (!this.renderer || !nextContainer) return;
+		this.container = nextContainer;
+		const dom = this.renderer.domElement;
+		if (dom.parentElement !== nextContainer) {
+			nextContainer.innerHTML = "";
+			nextContainer.appendChild(dom);
+		}
+		this.handleResize();
 	}
 
 	// ─── MODEL LOADING ───────────────────────────────────────────────
@@ -248,34 +258,9 @@ export class Dental3DSceneEngine {
 	}
 
 	public async loadFromUrl(url: string, format: "ply" | "stl" | "obj", layer: DentalArchLayer): Promise<void> {
-		const res = await fetch(url);
-		if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке 3D модели: ${url}`);
-		const buffer = await res.arrayBuffer();
+		const buffer = await fetchScanMeshBufferApi(url);
 		const filename = url.split("/").pop() || "scan";
 		await this.loadGeometryFromBuffer(buffer, format, layer, filename);
-	}
-
-	public loadProceduralDefaultArches(): void {
-		const { upperGeom, lowerGeom } = createProceduralArches();
-
-		const upperColor = upperGeom.attributes.color;
-		if (upperColor instanceof THREE.BufferAttribute) {
-			this.originalColorsMap.set(upperGeom, upperColor.clone());
-		}
-		this.upperMesh = new THREE.Mesh(upperGeom, this.createMaterialForMode(this.currentMaterialMode, upperGeom, "upper"));
-		this.upperMesh.name = "upper_arch_procedural";
-		this.rootGroup.add(this.upperMesh);
-
-		const lowerColor = lowerGeom.attributes.color;
-		if (lowerColor instanceof THREE.BufferAttribute) {
-			this.originalColorsMap.set(lowerGeom, lowerColor.clone());
-		}
-		this.lowerMesh = new THREE.Mesh(lowerGeom, this.createMaterialForMode(this.currentMaterialMode, lowerGeom, "lower"));
-		this.lowerMesh.name = "lower_arch_procedural";
-		this.rootGroup.add(this.lowerMesh);
-
-		this.recalculateOcclusionAndMaterials();
-		this.fitCameraToScene();
 	}
 
 	private extractFirstMesh(obj: THREE.Object3D): THREE.Mesh | null {

@@ -2,6 +2,7 @@ import React from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { showToast } from "../../GlobalToast";
 import type { ToothContextDrawerProps } from "./toothDrawerTypes";
+import { DenteButton } from "../../ui";
 
 interface ToothSomaticStatusBannerProps {
 	patient: ToothContextDrawerProps["patient"];
@@ -38,18 +39,19 @@ export const ToothSomaticStatusBanner: React.FC<ToothSomaticStatusBannerProps> =
 				<ShieldCheck size={14} className="shrink-0" />
 				<span className="truncate min-w-0 font-bold" title="Соматически здоров (ASA I) • Норма">✓ Соматически здоров (ASA I) • Норма</span>
 			</div>
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => {
 					onInsertToProtocol?.("Соматический статус: Соматически здоров / физиологическая норма. Аллергологический анамнез не отягощен.");
 					showToast("Соматическая норма внесена в медицинскую карту", "success", 2000);
 				}}
-				className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)] transition-colors shrink-0 ml-2 cursor-pointer"
+				className="ml-2"
 				title="Вставить соматическую норму в медицинскую карту"
 				data-testid="tooth-somatic-norm-btn"
 			>
 				В протокол
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

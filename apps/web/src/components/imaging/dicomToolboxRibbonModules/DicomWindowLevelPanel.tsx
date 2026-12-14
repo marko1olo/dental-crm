@@ -5,6 +5,7 @@
 
 import React from "react";
 import { RotateCcw } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 import { showToast } from "../../GlobalToast.js";
 import { RESET_WINDOW_PRESET } from "./dicomRibbonConstants.js";
 import type { DicomWindowLevelPanelProps } from "./types.js";
@@ -53,14 +54,15 @@ export const DicomWindowLevelPanel: React.FC<DicomWindowLevelPanelProps> = ({
 				<span style={{ fontWeight: 700, color: "var(--ink)" }}>
 					Управление окнами
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={handleReset}
-					style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer" }}
 					title="Сброс окна"
-				>
-					<RotateCcw size={12} />
-				</button>
+					aria-label="Сброс окна"
+					leftIcon={<RotateCcw size={12} />}
+				/>
 			</div>
 
 			<DicomWindowLevelSliders

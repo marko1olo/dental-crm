@@ -3,8 +3,8 @@
  */
 
 import React from 'react';
-import { Video, X } from 'lucide-react';
-import { DenteButton } from '../../ui/DenteButton';
+import { Video } from 'lucide-react';
+import { DenteSelect } from '../../ui/DenteSelect';
 
 interface CameraHeaderProps {
 	videoDevices: MediaDeviceInfo[];
@@ -28,31 +28,17 @@ export const CameraHeader: React.FC<CameraHeaderProps> = ({
 
 			<div className="flex items-center gap-3">
 				{videoDevices.length > 1 && !capturedDataUrl && (
-					<select
+					<DenteSelect
+						ariaLabel="Выберите интраоральную камеру или веб-камеру"
 						value={selectedDeviceId}
-						onChange={(e) => onDeviceSelect(e.target.value)}
-						className="text-xs bg-[var(--paper)] border border-[var(--line)] rounded-md px-2 py-1 text-[var(--ink)] max-w-[200px] truncate"
-						title="Выберите интраоральную камеру или веб-камеру"
-					>
-						{videoDevices.map((dev, idx) => (
-							<option key={dev.deviceId || idx} value={dev.deviceId}>
-								{dev.label || `Камера ${idx + 1}`}
-							</option>
-						))}
-					</select>
+						onChange={onDeviceSelect}
+						className="max-w-[200px]"
+						options={videoDevices.map((dev, idx) => ({
+							value: dev.deviceId,
+							label: dev.label || `Камера ${idx + 1}`,
+						}))}
+					/>
 				)}
-
-				<DenteButton
-					type="button"
-					variant="ghost"
-					size="md"
-					onClick={onClose}
-					className="p-1 text-[var(--muted)] hover:text-[var(--ink)] min-h-[36px] min-w-[36px]"
-					title="Закрыть (Esc)"
-					aria-label="Закрыть"
-				>
-					<X className="w-4 h-4" />
-				</DenteButton>
 			</div>
 		</div>
 	);

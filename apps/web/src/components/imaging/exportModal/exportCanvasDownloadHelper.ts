@@ -19,6 +19,7 @@ import {
 	exportCanvasToPng,
 	triggerBinaryDownload,
 } from "../../radiology/radiologyDicomExporter.js";
+import { dataUrlToBlob } from "../../../services/imagingApi.js";
 import type { ImagingExportOptions } from "../types";
 
 export interface CanvasExportParams {
@@ -76,11 +77,11 @@ export async function processCanvasDownload(params: CanvasExportParams): Promise
 		triggerBinaryDownload(dicomBytes, `${filenameBase}.dcm`, "application/dicom");
 	} else if (options.format === "png") {
 		const dataUri = exportCanvasToPng(outputCanvas);
-		const blob = await (await fetch(dataUri)).blob();
+		const blob = dataUrlToBlob(dataUri);
 		triggerBinaryDownload(blob, `${filenameBase}.png`, "image/png");
 	} else {
 		const dataUri = exportCanvasToJpeg(outputCanvas, options.quality ?? 0.95);
-		const blob = await (await fetch(dataUri)).blob();
+		const blob = dataUrlToBlob(dataUri);
 		triggerBinaryDownload(blob, `${filenameBase}.jpg`, "image/jpeg");
 	}
 

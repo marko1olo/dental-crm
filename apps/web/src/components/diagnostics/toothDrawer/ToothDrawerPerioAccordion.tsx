@@ -1,19 +1,20 @@
 /**
  * ToothDrawerPerioAccordion.tsx — Сквозная связь одонтограммы с пародонтологией (Мандаты 8e, 8am).
  * Отображение глубины карманов (мм), степени подвижности (0..III) и кровоточивости BOP для выбранного зуба.
- * Автономные 1-клик нормы и перенос в дневник приёма.
+ * Автономные нормы и перенос в дневник приёма.
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Activity, ChevronDown, ChevronUp, ExternalLink, FileText, Check } from "lucide-react";
 import { showToast } from "../../GlobalToast";
 import { useVisitStore } from "../../../store/visitStore";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { isPlainRecord, readApiErrorMessage } from "../../../lib/apiResponseHandler";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { savePeriodontogramBatchApi } from "../../../services/imagingApi";
 import type { WarmAccordionSection } from "./toothDrawerTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { DenteButton } from "../../ui";
 
 export interface ToothDrawerPerioAccordionProps {
 	readonly toothNumber: number;
@@ -191,6 +192,14 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 	}, [toothNumber, patientId]);
 
 	// Сохранение обновлений пародонта в локальный кэш и бэкенд
+	const perioAbortRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		return () => {
+			perioAbortRef.current?.abort();
+		};
+	}, [patientId, toothNumber]);
+
 	const persistPerioChange = useCallback(
 		(newDepth: number, newMobility: 0 | 1 | 2 | 3, newBop: boolean, newCalc: boolean) => {
 			if (!patientId?.trim()) return;
@@ -266,13 +275,13 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 			const furcationB = existingTooth?.furcationBuccal ?? furcStr;
 			const furcationL = existingTooth?.furcationLingual ?? furcStr;
 
-			void fetch(`/api/periodontogram/${encodeURIComponent(patientId.trim())}`, {
-				method: "POST",
-				headers: getDenteAuthHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": crypto.randomUUID(),
-				}),
-				body: JSON.stringify({
+			perioAbortRef.current?.abort();
+			const controller = new AbortController();
+			perioAbortRef.current = controller;
+
+			void savePeriodontogramBatchApi(
+				patientId.trim(),
+				{
 					teeth: [{ toothNumber, isPresent: true, isImplant, mobility: newMobility, furcationBuccal: furcationB, furcationLingual: furcationL }],
 					sites: [
 						{ toothNumber, siteCode: "DV", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
@@ -282,20 +291,15 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 						{ toothNumber, siteCode: "L", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
 						{ toothNumber, siteCode: "ML", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
 					],
-				}),
-			})
-				.then(async (res) => {
-					if (!res.ok) {
-						const msg = await readApiErrorMessage(res, "Ошибка сохранения статуса пародонта");
-						showToast(msg, "error");
-					}
-				})
-				.catch((err: unknown) => {
-					clientLogger.warn("[ToothDrawerPerioAccordion] Network error saving perio status", err, {
-						module: "ToothDrawerPerioAccordion",
-					});
-					showToast(err instanceof Error ? err.message : "Ошибка сети при сохранении пародонта", "error");
+				},
+				{ signal: controller.signal },
+			).catch((err: unknown) => {
+				if (err instanceof DOMException && err.name === "AbortError") return;
+				clientLogger.warn("[ToothDrawerPerioAccordion] Error saving perio status", err, {
+					module: "ToothDrawerPerioAccordion",
 				});
+				showToast(err instanceof Error ? err.message : "Ошибка сети при сохранении пародонта", "error");
+			});
 		},
 		[toothNumber, patientId],
 	);
@@ -371,28 +375,33 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 
 	return (
 		<section className="dente-accordion-item" data-testid="tooth-perio-accordion">
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="md"
+				multiline
+				fullWidth
 				onClick={() => toggleSection("perio")}
-				className={`dente-accordion-trigger ${isExpanded ? "expanded" : ""}`}
+				className={`dente-accordion-trigger justify-between ${isExpanded ? "expanded" : ""}`}
 				data-testid="tooth-perio-accordion-trigger"
 			>
-				<div className="trigger-left min-w-0 flex-1">
-					<div className="flex items-center gap-2 min-w-0">
-						<Activity size={16} className="shrink-0 text-[var(--primary)]" />
-						<span className="trigger-title truncate font-semibold text-xs text-[var(--ink)]">4. Пародонтология</span>
+				<div className="flex items-center justify-between gap-2 w-full min-w-0">
+					<div className="trigger-left min-w-0 flex-1">
+						<div className="flex items-center gap-2 min-w-0">
+							<Activity size={16} className="shrink-0 text-[var(--primary)]" />
+							<span className="trigger-title truncate font-semibold text-xs text-[var(--ink)]">4. Пародонтология</span>
+						</div>
+						<span className="trigger-summary text-[11px] font-semibold pl-6 block sm:inline sm:pl-2">
+							Карман: <strong className={depthCategory === "norm" ? "text-emerald-600 dark:text-emerald-400" : depthCategory === "moderate" ? "text-amber-600 dark:text-amber-400" : "text-rose-600 dark:text-rose-400"}>{probingDepth} мм</strong>
+							{" • "}
+							Подв: <strong className={mobility === 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>{mobility === 0 ? "0" : `${mobility} ст.`}</strong>
+							{hasBop && <span className="ml-1 text-rose-500 font-bold">• BOP+</span>}
+						</span>
 					</div>
-					<span className="trigger-summary text-[11px] font-semibold pl-6 block sm:inline sm:pl-2">
-						Карман: <strong className={depthCategory === "norm" ? "text-emerald-600 dark:text-emerald-400" : depthCategory === "moderate" ? "text-amber-600 dark:text-amber-400" : "text-rose-600 dark:text-rose-400"}>{probingDepth} мм</strong>
-						{" • "}
-						Подв: <strong className={mobility === 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>{mobility === 0 ? "0" : `${mobility} ст.`}</strong>
-						{hasBop && <span className="ml-1 text-rose-500 font-bold">• BOP+</span>}
-					</span>
+					<div className="trigger-right shrink-0">
+						{isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+					</div>
 				</div>
-				<div className="trigger-right shrink-0">
-					{isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-				</div>
-			</button>
+			</DenteButton>
 
 			{isExpanded && (
 				<div className="dente-accordion-content animate-in p-3 space-y-3 bg-[var(--paper)] text-[var(--ink)]">
@@ -406,15 +415,16 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 						</div>
 						<div className="grid grid-cols-9 gap-1">
 							{DEPTH_OPTIONS.map((d) => (
-								<button
+								<DenteButton
 									key={d}
-									type="button"
+									variant={probingDepth === d ? "primary" : "secondary"}
+									size="sm"
 									onClick={() => handleDepthSelect(d)}
-									className={`min-h-[44px] sm:min-h-[36px] rounded-lg text-xs font-bold font-mono transition-all border cursor-pointer ${probingDepth === d ? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs" : "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"}`}
+									className="font-mono font-bold px-0"
 									data-testid={`perio-depth-btn-${d}`}
 								>
 									{d}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -427,78 +437,79 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 						</div>
 						<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
 							{MOBILITY_OPTIONS.map((m) => (
-								<button
+								<DenteButton
 									key={m.level}
-									type="button"
+									variant={mobility === m.level ? "primary" : "secondary"}
+									size="sm"
 									onClick={() => handleMobilitySelect(m.level)}
-									className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-lg text-xs font-semibold transition-all border cursor-pointer ${mobility === m.level ? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs" : "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"}`}
 									data-testid={`perio-mobility-btn-${m.level}`}
 									title={m.desc}
 								>
 									{m.label}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
 
 					{/* Кровоточивость BOP и зубной камень */}
 					<div className="flex items-center gap-2 flex-wrap pt-1">
-						<button
-							type="button"
+						<DenteButton
+							variant={hasBop ? "destructive" : "secondary"}
+							size="sm"
 							onClick={handleToggleBop}
-							className={`min-h-[44px] sm:min-h-[36px] h-9 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${hasBop ? "bg-rose-500 text-white border-rose-500 shadow-xs" : "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"}`}
 							data-testid="perio-bop-toggle-btn"
+							leftIcon={<span className="w-2 h-2 rounded-full bg-current inline-block" />}
 						>
-							<span className="w-2 h-2 rounded-full bg-current" />
 							{hasBop ? "Кровоточивость BOP: Да (+)" : "Кровоточивость BOP: Нет (-)"}
-						</button>
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant={hasCalculus ? "destructive" : "secondary"}
+							size="sm"
 							onClick={() => {
 								const next = !hasCalculus;
 								setHasCalculus(next);
 								persistPerioChange(probingDepth, mobility, hasBop, next);
 							}}
-							className={`min-h-[44px] sm:min-h-[36px] h-9 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${hasCalculus ? "bg-amber-500 text-white border-amber-500 shadow-xs" : "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"}`}
 							data-testid="perio-calculus-toggle-btn"
 						>
 							{hasCalculus ? "Зубной камень (+)" : "Зубной камень (-)"}
-						</button>
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={handleSetNorm}
-							className="min-h-[44px] sm:min-h-[36px] h-9 px-3 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] transition-colors cursor-pointer ml-auto"
+							className="ml-auto"
 							data-testid="perio-set-norm-btn"
 							title="Установить норму (2 мм, 0 ст., без кровоточивости)"
+							leftIcon={<Check size={14} className="text-emerald-600" />}
 						>
-							<Check size={14} className="inline mr-1 text-emerald-600" />
 							Норма
-						</button>
+						</DenteButton>
 					</div>
 
 					{/* Действия: Вставить в дневник и Студия пародонтологии */}
 					<div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)] flex-wrap">
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={handleOpenStudio}
-							className="min-h-[44px] sm:min-h-[36px] h-9 px-3 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
 							data-testid="perio-open-studio-btn"
+							leftIcon={<ExternalLink size={14} />}
 						>
-							<ExternalLink size={14} />
-							<span>Студия пародонтологии (карта)</span>
-						</button>
+							Студия пародонтологии (карта)
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant="primary"
+							size="sm"
 							onClick={handleInsertToDiary}
-							className="min-h-[44px] sm:min-h-[36px] h-9 px-3.5 rounded-lg text-xs font-bold bg-[var(--primary)] text-white hover:opacity-95 active:scale-98 inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-all"
 							data-testid="perio-insert-diary-btn"
+							leftIcon={<FileText size={14} />}
 						>
-							<FileText size={14} />
-							<span>Вставить в дневник</span>
-						</button>
+							Вставить в дневник
+						</DenteButton>
 					</div>
 				</div>
 			)}

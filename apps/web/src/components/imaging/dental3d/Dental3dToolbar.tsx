@@ -31,6 +31,7 @@ import type {
 	LayerVisibilityState,
 	CaliperMeasurement,
 } from "./dental3dTypes.js";
+import { DenteButton } from "../../ui/DenteButton.js";
 import { Dental3dMobileToolbar } from "./Dental3dMobileToolbar.js";
 import { Dental3dCaliperToast } from "./Dental3dCaliperToast.js";
 
@@ -92,10 +93,10 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 	];
 
 	const modeItems: ReadonlyArray<{ readonly id: DentalMaterialMode; readonly label: string; readonly shortLabel: string }> = [
-		{ id: "truecolor", label: "24-bit Цвет", shortLabel: "Цвет" },
+		{ id: "truecolor", label: "Цвет 3D", shortLabel: "Цвет" },
 		{ id: "occlusion", label: "Окклюзия", shortLabel: "Окклюзия" },
 		{ id: "undercut", label: "Поднутрения", shortLabel: "Поднутр." },
-		{ id: "wireframe", label: "Сетка STL", shortLabel: "Сетка" },
+		{ id: "wireframe", label: "Сетка 3D", shortLabel: "Сетка" },
 	];
 
 	return (
@@ -124,7 +125,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 
 						{patientName && (
 							<span
-								className="text-xs font-semibold px-2 py-0.5 rounded-md truncate max-w-[200px]"
+								className="text-xs font-semibold px-2 py-0.5 rounded-md truncate max-w-[280px]"
 								style={{
 									backgroundColor: "var(--primary-soft)",
 									color: "var(--primary)",
@@ -147,104 +148,88 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 								title={`Зуб FDI: ${displayTooth}`}
 								data-testid="viewer3d-tooth-badge"
 							>
-								{`Зуб № ${displayTooth}`}
+								{`Зуб №${displayTooth}`}
 							</span>
 						)}
 					</div>
 
 					{/* Right Actions: File, Reset, Popout, Lab Order, Fullscreen, Close */}
 					<div className="flex items-center gap-2 shrink-0 ml-auto">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onOpenFilePicker}
-							className="h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer border"
-							style={{
-								backgroundColor: "var(--paper)",
-								borderColor: "var(--line)",
-								color: "var(--ink)",
-							}}
 							title="Загрузить сканы челюстей (.ply, .stl, .obj, .zip)"
 							data-testid="btn-open-3d-file"
+							leftIcon={<FolderOpen className="w-3.5 h-3.5 text-[var(--muted)]" />}
 						>
-							<FolderOpen className="w-3.5 h-3.5 text-[var(--muted)]" />
-							<span>Файл</span>
-						</button>
+							Файл
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onResetCamera}
-							className="h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer border"
-							style={{
-								backgroundColor: "var(--paper)",
-								borderColor: "var(--line)",
-								color: "var(--ink)",
-							}}
 							title="Сброс камеры в анатомический ракурс"
 							data-testid="btn-reset-camera"
+							leftIcon={<RotateCcw className="w-3.5 h-3.5 text-[var(--muted)]" />}
 						>
-							<RotateCcw className="w-3.5 h-3.5 text-[var(--muted)]" />
-							<span>Сброс камеры</span>
-						</button>
+							Сброс камеры
+						</DenteButton>
 
 						{onPopout && !isStandalone && (
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={onPopout}
-								className="h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer border"
-								style={{
-									backgroundColor: "var(--paper-soft)",
-									borderColor: "var(--line)",
-									color: "var(--primary)",
-								}}
 								title="Открыть на 2-м мониторе врача/пациента"
 								data-testid="btn-scan3d-popout"
+								leftIcon={<ExternalLink className="w-3.5 h-3.5 text-[var(--primary)]" />}
 							>
-								<ExternalLink className="w-3.5 h-3.5" />
-								<span>На 2-й монитор</span>
-							</button>
+								На 2-й монитор
+							</DenteButton>
 						)}
 
 						{onOpenLabOrder && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="sm"
 								onClick={onOpenLabOrder}
-								className="h-8 px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-								style={{
-									backgroundColor: "var(--primary)",
-									color: "var(--paper-strong)",
-									border: "1px solid var(--primary)",
-								}}
 								title="Создать зуботехнический наряд в лабораторию"
 								data-testid="btn-create-lab-order-from-3d"
+								leftIcon={<Send className="w-3.5 h-3.5" />}
 							>
-								<Send className="w-3.5 h-3.5" />
-								<span>В лабораторию</span>
-							</button>
+								В лабораторию
+							</DenteButton>
 						)}
 
 						{onToggleFullscreen && (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onToggleFullscreen}
-								className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer"
-								style={{ color: "var(--ink-muted)", backgroundColor: "transparent" }}
 								title={isFullscreen ? "Свернуть" : "На весь экран"}
-							>
-								{isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-							</button>
+								aria-label={isFullscreen ? "Свернуть" : "На весь экран"}
+								leftIcon={isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+							/>
 						)}
 
 						{onClose && (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onClose}
-								className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer"
-								style={{ color: "var(--ink-muted)", backgroundColor: "transparent" }}
 								title="Закрыть окно (Esc)"
+								aria-label="Закрыть"
 								data-testid="btn-close-3d-scan-modal"
-							>
-								<X className="w-4 h-4" />
-							</button>
+								leftIcon={<X className="w-4 h-4" />}
+							/>
 						)}
 					</div>
 				</div>
@@ -274,23 +259,23 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 						{layerItems.map((layer) => {
 							const isVisible = layerVisibility[layer.id];
 							return (
-								<button
+								<DenteButton
 									key={layer.id}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onToggleLayer(layer.id)}
-									className="h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer border"
-									style={{
-										backgroundColor: isVisible ? "var(--paper)" : "transparent",
-										borderColor: isVisible ? "var(--line)" : "transparent",
-										color: isVisible ? "var(--ink)" : "var(--ink-muted)",
-										fontWeight: isVisible ? 600 : 500,
-									}}
+									className={`h-7 px-2.5 text-xs ${
+										isVisible
+											? "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] font-semibold"
+											: "text-[var(--ink-muted)]"
+									}`}
 									title={`Видимость слоя: ${layer.label}`}
 									data-testid={`layer-toggle-${layer.id}`}
+									leftIcon={isVisible ? <Eye className="w-3 h-3 text-[var(--primary)]" /> : <EyeOff className="w-3 h-3 text-[var(--muted)]" />}
 								>
-									{isVisible ? <Eye className="w-3 h-3 text-[var(--primary)]" /> : <EyeOff className="w-3 h-3 text-[var(--muted)]" />}
-									<span>{layer.label}</span>
-								</button>
+									{layer.label}
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -306,60 +291,52 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 						{modeItems.map((mode) => {
 							const isActive = materialMode === mode.id;
 							return (
-								<button
+								<DenteButton
 									key={mode.id}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onChangeMaterialMode(mode.id)}
-									className={`h-7 px-3 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap border ${isActive ? "text-white" : ""}`}
-									style={{
-										backgroundColor: isActive ? "var(--primary)" : "transparent",
-										borderColor: isActive ? "var(--primary)" : "transparent",
-										color: isActive ? undefined : "var(--ink-muted)",
-										fontWeight: isActive ? 600 : 500,
-									}}
+									className={`h-7 px-3 text-xs whitespace-nowrap ${
+										isActive
+											? "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] font-semibold shadow-xs"
+											: "text-[var(--ink-muted)]"
+									}`}
 									title={`Режим отображения: ${mode.label}`}
 									data-testid={`material-mode-${mode.id}`}
 								>
 									{mode.label}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
 
 					{/* Group 3: Kinematic Bite & Caliper Buttons */}
 					<div className="flex items-center gap-2 shrink-0 ml-auto">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onToggleBite}
-							className="h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer border"
-							style={{
-								backgroundColor: isBiteClosed ? "var(--primary-soft)" : "var(--paper)",
-								borderColor: isBiteClosed ? "var(--primary-line)" : "var(--line)",
-								color: isBiteClosed ? "var(--primary)" : "var(--ink)",
-								fontWeight: isBiteClosed ? 600 : 500,
-							}}
+							className={isBiteClosed ? "bg-[var(--primary-soft)] border-[var(--primary-line)] text-[var(--primary)] font-semibold" : ""}
 							title={isBiteClosed ? "Челюсти сомкнуты в прикусе (кликните чтобы разомкнуть)" : "Челюсти разомкнуты для обзора окклюзии"}
 							data-testid="btn-toggle-bite"
 						>
-							<span>{isBiteClosed ? "Смыкание: Прикус" : "Разомкнуты"}</span>
-						</button>
+							{isBiteClosed ? "Смыкание: Прикус" : "Разомкнуты"}
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onToggleCaliper}
-							className="h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer border"
-							style={{
-								backgroundColor: isCaliperActive ? "var(--warning-soft)" : "var(--paper)",
-								borderColor: isCaliperActive ? "var(--warning-line)" : "var(--line)",
-								color: isCaliperActive ? "var(--warning)" : "var(--ink)",
-								fontWeight: isCaliperActive ? 600 : 500,
-							}}
+							className={isCaliperActive ? "bg-[var(--warning-soft)] border-[var(--warning-line)] text-[var(--warning)] font-semibold" : ""}
 							title="Микрометрический штангенциркуль — кликните 2 точки на челюсти для замера"
 							data-testid="btn-toggle-caliper"
+							leftIcon={<Ruler className="w-3.5 h-3.5" />}
 						>
-							<Ruler className="w-3.5 h-3.5" />
-							<span>Штангенциркуль</span>
-						</button>
+							Штангенциркуль
+						</DenteButton>
 					</div>
 				</div>
 			</div>

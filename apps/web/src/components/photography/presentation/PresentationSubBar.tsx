@@ -6,6 +6,7 @@ import React from 'react';
 import { MoveHorizontal, MoveVertical } from 'lucide-react';
 import { PatientPresentationState } from './types';
 import { DenteButton } from '../../ui/DenteButton';
+import { DenteSlider } from '../../ui/DenteSlider';
 
 interface PresentationSubBarProps {
 	state: PatientPresentationState;
@@ -55,16 +56,16 @@ export const PresentationSubBar: React.FC<PresentationSubBarProps> = ({
 				)}
 
 				{mode === 'blend' && (
-					<div style={{ display: 'flex', alignItems: 'center', gap: '12px', width: '280px', maxWidth: '100%' }}>
-						<span style={{ color: 'var(--ink-muted, #94a3b8)', fontSize: '12px' }}>Прозрачность:</span>
-						<input
-							type="range" min="0" max="1" step="0.02" value={blendOpacity}
-							onChange={(e) => onBlendOpacityChange(parseFloat(e.target.value))}
-							style={{ flex: 1, accentColor: 'var(--primary, #0d9488)' }}
+					<div style={{ width: '280px', maxWidth: '100%' }}>
+						<DenteSlider
+							label="Прозрачность"
+							min={0}
+							max={1}
+							step={0.02}
+							value={blendOpacity}
+							onChange={onBlendOpacityChange}
+							formatValue={(val) => `${Math.round(val * 100)}%`}
 						/>
-						<span style={{ color: 'var(--accent-text, #0d9488)', fontWeight: 700, fontSize: '12px', minWidth: '36px', fontVariantNumeric: 'tabular-nums' }}>
-							{Math.round(blendOpacity * 100)}%
-						</span>
 					</div>
 				)}
 			</div>
