@@ -471,6 +471,75 @@ html[data-a11y-font="xx-large"] aside span {
 	font-size: 13px;
 }
 
+/* При масштабе 130%/150% удерживаем компактный px-ритм сайдбара, чтобы пункты меню и футер (Планшет) не подрезались */
+html[data-a11y-font="x-large"] .sidebar,
+html[data-a11y-font="xx-large"] .sidebar {
+	height: 100dvh;
+	max-height: 100dvh;
+	padding: 8px 8px 6px;
+}
+
+html[data-a11y-font="x-large"] .sidebar .brand-mark,
+html[data-a11y-font="xx-large"] .sidebar .brand-mark {
+	padding: 2px 4px 6px;
+}
+
+html[data-a11y-font="x-large"] .sidebar nav,
+html[data-a11y-font="xx-large"] .sidebar nav {
+	flex: 1 1 0%;
+	min-height: 0;
+	gap: 1px;
+	padding-bottom: 4px;
+}
+
+html[data-a11y-font="x-large"] .sidebar .nav-item,
+html[data-a11y-font="xx-large"] .sidebar .nav-item {
+	padding: 4.5px 8px;
+	min-height: 38px;
+	line-height: 1.2;
+}
+
+html[data-a11y-font="x-large"] .sidebar .nav-copy,
+html[data-a11y-font="xx-large"] .sidebar .nav-copy {
+	gap: 1px;
+	line-height: 1.2;
+}
+
+html[data-a11y-font="x-large"] .sidebar .nav-label,
+html[data-a11y-font="xx-large"] .sidebar .nav-label {
+	font-size: 13px;
+	line-height: 1.25;
+}
+
+html[data-a11y-font="x-large"] .sidebar .nav-copy small,
+html[data-a11y-font="x-large"] .sidebar .nav-hint,
+html[data-a11y-font="xx-large"] .sidebar .nav-copy small,
+html[data-a11y-font="xx-large"] .sidebar .nav-hint {
+	font-size: 11px;
+	line-height: 1.2;
+	margin-top: 0;
+}
+
+html[data-a11y-font="x-large"] .sidebar .sidebar-footer,
+html[data-a11y-font="xx-large"] .sidebar .sidebar-footer {
+	gap: 4px;
+	padding-top: 6px;
+	padding-bottom: 2px;
+}
+
+html[data-a11y-font="x-large"] .sidebar .sidebar-footer .dente-ui-btn,
+html[data-a11y-font="xx-large"] .sidebar .sidebar-footer .dente-ui-btn,
+html[data-a11y-font="x-large"] .sidebar .sidebar-footer summary,
+html[data-a11y-font="xx-large"] .sidebar .sidebar-footer summary,
+html[data-a11y-font="x-large"] .sidebar .sidebar-control-pill,
+html[data-a11y-font="xx-large"] .sidebar .sidebar-control-pill {
+	min-height: 30px;
+	height: auto;
+	padding-block: 4px;
+	font-size: 12px;
+	line-height: 1.2;
+}
+
 /* Поповер пульта клиники сохраняет компактный px-ритм, чтобы весь пульт помещался без обрезки */
 html[data-a11y-font="x-large"] [data-testid="clinic-control-center-popover"],
 html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] {

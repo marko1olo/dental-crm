@@ -159,6 +159,8 @@ html.dark .sidebar .nav-item.active,
 .nav-copy {
 	display: flex;
 	flex-direction: column;
+	gap: 1px;
+	line-height: 1.25;
 	min-width: 0;
 	max-width: 100%;
 	overflow: hidden;
@@ -167,6 +169,7 @@ html.dark .sidebar .nav-item.active,
 }
 .nav-label {
 	font-size: 13.5px;
+	line-height: 1.25;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -259,18 +262,19 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 		padding-bottom: 4px;
 	}
 	.nav-item {
-		padding: 3.5px 8px;
+		padding: 4.5px 8px;
 		gap: 8px;
 		font-size: 13px;
 		min-width: 0;
-		min-height: 36px;
+		min-height: 38px;
 	}
 	.nav-copy small {
 		margin-top: 0;
-		line-height: 1.15;
+		line-height: 1.2;
 	}
 	.nav-label {
 		font-size: 13px;
+		line-height: 1.25;
 	}
 	.sidebar-footer {
 		padding-top: 8px;

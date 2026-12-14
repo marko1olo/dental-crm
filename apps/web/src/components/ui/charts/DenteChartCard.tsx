@@ -521,7 +521,11 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 							data-testid="dente-chart-brush-overlay"
 							aria-hidden="true"
 							style={brushOverlayStyle}
-							className="pointer-events-none absolute inset-y-2 z-10 rounded-md bg-[var(--primary)]/15 border-x border-[var(--primary)]/60"
+							className={
+								dragSelection
+									? "pointer-events-none absolute top-2 bottom-7 z-10 rounded-md bg-[var(--primary)]/10 border-x border-[var(--primary)]/50"
+									: "pointer-events-none absolute top-0 h-[3px] z-10 rounded-full bg-[var(--primary)]/85"
+							}
 						/>
 					) : null}
 					{children}
