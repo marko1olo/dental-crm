@@ -64,9 +64,12 @@ import {
 	transcribeYandexSpeechKit,
 } from "./rfSttProviders.js";
 import {
+	assertAiPrivacyAllowsOutbound,
 	assertAiQuotaAvailable,
 	isRfOrLocalAiTarget,
+	isValidPrivacyOrgUuid,
 	recordAiUsage,
+	releaseAiQuotaReservation,
 	resolveClinicAiPrivacyPolicy,
 	resolveCurrentOrganizationId,
 	runWithAiPrivacyContext,
@@ -583,9 +586,8 @@ export async function transcribeSpeechChunk(
 	let usedProviderId: SpeechGatewayProvider = gateway.providerId;
 	let usedProviderLabel = gateway.providerLabel;
 
-	const privacyPolicy = await resolveClinicAiPrivacyPolicy(
-		options?.organizationId ?? resolveCurrentOrganizationId(),
-	);
+	const effectiveOrgId = resolveCurrentOrganizationId(options?.organizationId);
+	const privacyPolicy = await resolveClinicAiPrivacyPolicy(effectiveOrgId);
 	const audioSeconds = Math.max(
 		1,
 		Math.round((input.durationMs ?? 5_000) / 1000),
@@ -654,12 +656,14 @@ export async function transcribeSpeechChunk(
 						usedProviderLabel = providerLabels.on_device_stt;
 						responseStatus = "transcribed";
 						await recordAiUsage({
+							organizationId: effectiveOrgId,
 							provider: "on_device_stt",
 							model: "on_device_stt",
 							feature: "speech_stt",
 							privacyMode: privacyPolicy.privacyMode,
 							isByok: false,
 							audioSeconds,
+							costBucket: "voice_stt",
 							isLocal: true,
 						});
 					}
@@ -685,165 +689,196 @@ export async function transcribeSpeechChunk(
 				"В режиме 152-ФЗ \"rf_only\" зарубежные STT-провайдеры заблокированы; настройте Yandex SpeechKit, Sber SaluteSpeech или локальный Whisper/Vosk.",
 			);
 		} else {
-			await assertAiQuotaAvailable(resolveCurrentOrganizationId(), {
-				isByok: privacyPolicy.routingMode === "custom_byok",
-			});
-
-			await runWithAiPrivacyContext(
-				{
-					organizationId: resolveCurrentOrganizationId() ?? undefined,
-					privacyMode: privacyPolicy.privacyMode,
-					feature: "speech_stt",
+			let sttReservationId: string | undefined;
+			let sttUsageRecorded = false;
+			if (effectiveOrgId && isValidPrivacyOrgUuid(effectiveOrgId)) {
+				const quotaRes = await assertAiQuotaAvailable(effectiveOrgId, {
 					isByok: privacyPolicy.routingMode === "custom_byok",
-				},
-				async () => {
-					if (isRfOnly || privacyPolicy.preferredSttProvider === "yandex_speechkit") {
-						if (hasYandexStt) {
+					hasByokKey: privacyPolicy.routingMode === "custom_byok",
+					provider: isRfOnly ? "yandex_speechkit" : gateway.providerId,
+					estimatedRequestedTokens: Math.max(100, audioSeconds * 50),
+					reserve: true,
+				});
+				sttReservationId = quotaRes.reservationId;
+			}
+
+			try {
+				await runWithAiPrivacyContext(
+					{
+						organizationId: effectiveOrgId ?? undefined,
+						privacyMode: privacyPolicy.privacyMode,
+						feature: "speech_stt",
+						isByok: privacyPolicy.routingMode === "custom_byok",
+					},
+					async () => {
+						if (isRfOnly || privacyPolicy.preferredSttProvider === "yandex_speechkit") {
+							if (hasYandexStt) {
+								try {
+									const yandexRes = await transcribeYandexSpeechKit({
+										audio,
+										mimeType: input.mimeType,
+										language: input.language,
+									});
+									if (yandexRes.text) {
+										transcript = yandexRes.text;
+										responseStatus = "transcribed";
+										usedProviderLabel = "Yandex SpeechKit (РФ)";
+										await recordAiUsage({
+											organizationId: effectiveOrgId,
+											provider: "yandex_speechkit",
+											model: "speechkit-v1",
+											feature: "speech_stt",
+											privacyMode: privacyPolicy.privacyMode,
+											isByok: privacyPolicy.routingMode === "custom_byok",
+											audioSeconds,
+											costBucket: "voice_stt",
+											reservationId: sttReservationId,
+										});
+										sttUsageRecorded = true;
+										return;
+									}
+								} catch (err: unknown) {
+									warnings.push(
+										publicSpeechProviderFailure("Yandex SpeechKit", err),
+									);
+								}
+							}
+							if (hasSaluteStt) {
+								try {
+									const saluteRes = await transcribeSaluteSpeech({
+										audio,
+										mimeType: input.mimeType,
+									});
+									if (saluteRes.text) {
+										transcript = saluteRes.text;
+										responseStatus = "transcribed";
+										usedProviderLabel = "Sber SaluteSpeech (РФ)";
+										await recordAiUsage({
+											organizationId: effectiveOrgId,
+											provider: "salute_speech",
+											model: "salutespeech-v1",
+											feature: "speech_stt",
+											privacyMode: privacyPolicy.privacyMode,
+											isByok: privacyPolicy.routingMode === "custom_byok",
+											audioSeconds,
+											costBucket: "voice_stt",
+											reservationId: sttReservationId,
+										});
+										sttUsageRecorded = true;
+										return;
+									}
+								} catch (err: unknown) {
+									warnings.push(
+										publicSpeechProviderFailure("Sber SaluteSpeech", err),
+									);
+								}
+							}
+						}
+
+						const rawAttempts =
+							input.preferredProvider && input.preferredProvider !== "none"
+								? [
+										input.preferredProvider,
+										...gateway.fallbackProviderIds.filter(
+											(id) => id !== input.preferredProvider,
+										),
+									]
+								: gateway.fallbackProviderIds.length
+									? [...gateway.fallbackProviderIds]
+									: [gateway.providerId];
+						if (!rawAttempts.includes("on_device_stt")) {
+							rawAttempts.push("on_device_stt");
+						}
+						const providerAttempts = isRfOnly
+							? rawAttempts.filter((id) => id === "on_device_stt" || isRfOrLocalAiTarget(id))
+							: rawAttempts;
+
+						for (const providerId of providerAttempts) {
+							if (
+								!isWiredServerProvider(providerId) &&
+								!isLocalSpeechProvider(providerId)
+							) {
+								continue;
+							}
+							// Defense-in-depth 152-FZ outbound check per candidate STT provider.
+							if (providerId !== "on_device_stt") {
+								assertAiPrivacyAllowsOutbound(privacyPolicy.privacyMode, providerId);
+							}
 							try {
-								const yandexRes = await transcribeYandexSpeechKit({
+								const providerResult = await transcribeWithProvider({
+									providerId,
 									audio,
 									mimeType: input.mimeType,
 									language: input.language,
+									specialty: input.specialty ?? null,
+									source: input.source,
+									warnings,
 								});
-								if (yandexRes.text) {
-									transcript = yandexRes.text;
-									responseStatus = "transcribed";
-									usedProviderLabel = "Yandex SpeechKit (РФ)";
-									await recordAiUsage({
-										provider: "yandex_speechkit",
-										model: "speechkit-v1",
-										feature: "speech_stt",
-										privacyMode: privacyPolicy.privacyMode,
-										isByok: privacyPolicy.routingMode === "custom_byok",
-										audioSeconds,
-									});
-									return;
-								}
-							} catch (err: unknown) {
-								warnings.push(
-									publicSpeechProviderFailure("Yandex SpeechKit", err),
-								);
-							}
-						}
-						if (hasSaluteStt) {
-							try {
-								const saluteRes = await transcribeSaluteSpeech({
-									audio,
-									mimeType: input.mimeType,
-								});
-								if (saluteRes.text) {
-									transcript = saluteRes.text;
-									responseStatus = "transcribed";
-									usedProviderLabel = "Sber SaluteSpeech (РФ)";
-									await recordAiUsage({
-										provider: "salute_speech",
-										model: "salutespeech-v1",
-										feature: "speech_stt",
-										privacyMode: privacyPolicy.privacyMode,
-										isByok: privacyPolicy.routingMode === "custom_byok",
-										audioSeconds,
-									});
-									return;
-								}
-							} catch (err: unknown) {
-								warnings.push(
-									publicSpeechProviderFailure("Sber SaluteSpeech", err),
-								);
-							}
-						}
-					}
-
-					const rawAttempts =
-						input.preferredProvider && input.preferredProvider !== "none"
-							? [
-									input.preferredProvider,
-									...gateway.fallbackProviderIds.filter(
-										(id) => id !== input.preferredProvider,
-									),
-								]
-							: gateway.fallbackProviderIds.length
-								? [...gateway.fallbackProviderIds]
-								: [gateway.providerId];
-					if (!rawAttempts.includes("on_device_stt")) {
-						rawAttempts.push("on_device_stt");
-					}
-					const providerAttempts = isRfOnly
-						? rawAttempts.filter((id) => id === "on_device_stt" || isRfOrLocalAiTarget(id))
-						: rawAttempts;
-
-					for (const providerId of providerAttempts) {
-						if (
-							!isWiredServerProvider(providerId) &&
-							!isLocalSpeechProvider(providerId)
-						) {
-							continue;
-						}
-						try {
-							const providerResult = await transcribeWithProvider({
-								providerId,
-								audio,
-								mimeType: input.mimeType,
-								language: input.language,
-								specialty: input.specialty ?? null,
-								source: input.source,
-								warnings,
-							});
-							usedProviderId = providerId;
-							usedProviderLabel = providerLabels[providerId];
-							confidence = providerResult.confidence;
-							warnings.push(...providerResult.warnings);
-							if (providerResult.text) {
-								const hallucinationCheck = isHallucinatedTranscript(
-									providerResult.text,
-								);
-								if (hallucinationCheck.hallucinated) {
-									warnings.push(
-										`Фрагмент распознан как шум и не добавлен в текст (${hallucinationCheck.reason}).`,
+								usedProviderId = providerId;
+								usedProviderLabel = providerLabels[providerId];
+								confidence = providerResult.confidence;
+								warnings.push(...providerResult.warnings);
+								if (providerResult.text) {
+									const hallucinationCheck = isHallucinatedTranscript(
+										providerResult.text,
 									);
-									if (localTranscript) {
-										transcript = localTranscript;
-										responseStatus = "fallback_text";
+									if (hallucinationCheck.hallucinated) {
+										warnings.push(
+											`Фрагмент распознан как шум и не добавлен в текст (${hallucinationCheck.reason}).`,
+										);
+										if (localTranscript) {
+											transcript = localTranscript;
+											responseStatus = "fallback_text";
+										} else {
+											transcript = "";
+											responseStatus = "transcribed";
+										}
+										break;
 									} else {
-										transcript = "";
+										transcript = providerResult.text;
 										responseStatus = "transcribed";
+										await recordAiUsage({
+											organizationId: effectiveOrgId,
+											provider: providerId,
+											model: providerId,
+											feature: "speech_stt",
+											privacyMode: privacyPolicy.privacyMode,
+											isByok: privacyPolicy.routingMode === "custom_byok",
+											audioSeconds,
+											costBucket: "voice_stt",
+											isLocal: providerId === "on_device_stt",
+											reservationId: sttReservationId,
+										});
+										sttUsageRecorded = true;
+										break;
 									}
+								}
+								warnings.push(`${providerLabels[providerId]} не вернул текст.`);
+								if (localTranscript) {
+									transcript = localTranscript;
+									responseStatus = "fallback_text";
 									break;
+								}
+							} catch (error) {
+								if (error instanceof OnDeviceSttUnavailableError) {
+									// Quietly skip unconfigured on-device STT fallback unless it was explicitly chosen
+									if (providerId === gateway.providerId) {
+										warnings.push(error.message);
+									}
 								} else {
-									transcript = providerResult.text;
-									responseStatus = "transcribed";
-									await recordAiUsage({
-										provider: providerId,
-										model: providerId,
-										feature: "speech_stt",
-										privacyMode: privacyPolicy.privacyMode,
-										isByok: privacyPolicy.routingMode === "custom_byok",
-										audioSeconds,
-										isLocal: providerId === "on_device_stt",
-									});
-									break;
+									warnings.push(
+										publicSpeechProviderFailure(providerLabels[providerId], error),
+									);
 								}
-							}
-							warnings.push(`${providerLabels[providerId]} не вернул текст.`);
-							if (localTranscript) {
-								transcript = localTranscript;
-								responseStatus = "fallback_text";
-								break;
-							}
-						} catch (error) {
-							if (error instanceof OnDeviceSttUnavailableError) {
-								// Quietly skip unconfigured on-device STT fallback unless it was explicitly chosen
-								if (providerId === gateway.providerId) {
-									warnings.push(error.message);
-								}
-							} else {
-								warnings.push(
-									publicSpeechProviderFailure(providerLabels[providerId], error),
-								);
 							}
 						}
-					}
-				},
-			);
+					},
+				);
+			} finally {
+				if (sttReservationId && !sttUsageRecorded && effectiveOrgId) {
+					await releaseAiQuotaReservation(effectiveOrgId, sttReservationId);
+				}
+			}
 
 			if (responseStatus === "failed") {
 				transcript = localTranscript;
@@ -872,7 +907,7 @@ export async function transcribeSpeechChunk(
 	});
 
 	const chunk = await recordSpeechTranscriptionChunk({
-		organizationId: options?.organizationId ?? null,
+		organizationId: effectiveOrgId ?? null,
 		recordingId: input.recordingId,
 		chunkIndex: input.chunkIndex,
 		source: input.source,

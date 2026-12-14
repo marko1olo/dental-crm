@@ -1,18 +1,21 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
+import type { TenantDb } from "../../db/client.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	type AiPrivacyMode,
 	AiPrivacySession,
 	assertAiPrivacyAllowsOutbound,
 	getActiveAiPrivacyContext,
+	isValidPrivacyOrgUuid,
 	type ResolvedAiPrivacyPolicy,
-	resolveClinicAiPrivacyPolicy,
+	resolveClinicAiPrivacyPolicyInTx,
 	resolveCurrentOrganizationId,
 } from "./aiPrivacyFirewall.js";
 
 const logger = createApiLogger("aiQuotaService");
 
 const DEFAULT_MONTHLY_TOKEN_BUDGET = 1_000_000;
+export const AI_QUOTA_RESERVATION_TTL_MS = 10 * 60_000;
 
 export class AiQuotaExceededError extends Error {
 	readonly code = "AI_QUOTA_EXCEEDED";
@@ -72,20 +75,7 @@ export interface AiQuotaCheckResult {
 /**
  * Вычисляет начало текущего месяца в таймзоне клиники (IANA) без сдвигов UTC.
  */
-async function resolveClinicMonthStartUtc(organizationId: string): Promise<Date> {
-	const [{ withTenantReadCtx }, { clinics }] = await Promise.all([
-		import("../../db/rls.js"),
-		import("../../db/schema.js"),
-	]);
-	const timeZone = await withTenantReadCtx(organizationId, async (tx) => {
-		const [row] = await tx
-			.select({ timezone: clinics.timezone })
-			.from(clinics)
-			.where(eq(clinics.organizationId, organizationId))
-			.limit(1);
-		return row?.timezone?.trim() || "Europe/Moscow";
-	});
-
+function computeMonthStartUtcForTimeZone(timeZone: string): Date {
 	const now = new Date();
 	try {
 		const parts = new Intl.DateTimeFormat("en-CA", {
@@ -123,87 +113,78 @@ async function resolveClinicMonthStartUtc(organizationId: string): Promise<Date>
 	}
 }
 
-export async function assertAiQuotaAvailable(
-	organizationId?: string | null | undefined,
-	options?:
-		| {
-				readonly isByok?: boolean | undefined;
-				readonly hasByokKey?: boolean | undefined;
-				readonly provider?: string | undefined;
-				readonly estimatedRequestedTokens?: number | undefined;
-				readonly reserve?: boolean | undefined;
-		  }
-		| undefined,
+async function resolveClinicMonthStartUtcInTx(
+	tx: TenantDb,
+	organizationId: string,
+): Promise<Date> {
+	const { clinics } = await import("../../db/schema.js");
+	const [row] = await tx
+		.select({ timezone: clinics.timezone })
+		.from(clinics)
+		.where(eq(clinics.organizationId, organizationId))
+		.limit(1);
+	const timeZone = row?.timezone?.trim() || "Europe/Moscow";
+	return computeMonthStartUtcForTimeZone(timeZone);
+}
+
+/**
+ * Deletes stale `__quota_reservation__` rows older than `ttlMs` within the active
+ * advisory-locked tenant TX so crashed/aborted LLM or STT calls never permanently leak quota.
+ */
+export async function sweepStaleAiQuotaReservationsInTx(
+	tx: TenantDb,
+	organizationId: string,
+	ttlMs: number = AI_QUOTA_RESERVATION_TTL_MS,
+): Promise<number> {
+	const { aiUsageLedger } = await import("../../db/schema.js");
+	const cutoff = new Date(Date.now() - Math.max(1_000, ttlMs));
+	const deleted = await tx
+		.delete(aiUsageLedger)
+		.where(
+			and(
+				eq(aiUsageLedger.organizationId, organizationId),
+				eq(aiUsageLedger.feature, "__quota_reservation__"),
+				lt(aiUsageLedger.createdAt, cutoff),
+			),
+		)
+		.returning({ id: aiUsageLedger.id });
+	return deleted.length;
+}
+
+async function evaluateAndReserveQuotaInTx(
+	tx: TenantDb,
+	resolvedOrgId: string,
+	params: {
+		readonly isByok: boolean;
+		readonly hasByokKey?: boolean | undefined;
+		readonly provider?: string | undefined;
+		readonly rawBudget: unknown;
+		readonly estimatedRequestedTokens?: number | undefined;
+		readonly reserve?: boolean | undefined;
+		readonly reservationTtlMs?: number | undefined;
+	},
 ): Promise<AiQuotaCheckResult> {
-	const resolvedOrgId = resolveCurrentOrganizationId(organizationId);
-	if (!resolvedOrgId) {
-		throw new AiQuotaOrganizationRequiredError();
-	}
-
-	const [{ resolveEffectiveSettings }, { withTenantWriteCtx }, { aiUsageLedger }] =
-		await Promise.all([
-			import("../../services/settings/clinicSettingsEngine.js"),
-			import("../../db/rls.js"),
-			import("../../db/schema.js"),
-		]);
-
-	const settings = await resolveEffectiveSettings(resolvedOrgId, {
-		keys: ["ai.llm.routing_mode", "ai.llm.monthly_token_budget"],
-	});
-
-	const routingMode =
-		settings["ai.llm.routing_mode"]?.value === "custom_byok"
-			? "custom_byok"
-			: "server_managed";
-	const isByok = options?.isByok === true || routingMode === "custom_byok";
-	const normalizedProvider = (options?.provider ?? "").trim().toLowerCase();
+	const { aiUsageLedger } = await import("../../db/schema.js");
+	const normalizedProvider = (params.provider ?? "").trim().toLowerCase();
 	const isKeylessLocal =
-		normalizedProvider === "ollama" || normalizedProvider === "local_ollama";
+		normalizedProvider === "ollama" ||
+		normalizedProvider === "local_ollama" ||
+		normalizedProvider === "on_device_stt";
 
-	if (isByok && !options?.hasByokKey && !isKeylessLocal) {
+	if (params.isByok && !params.hasByokKey && !isKeylessLocal) {
 		throw new AiByokKeyRequiredError();
 	}
 
-	const rawBudget = settings["ai.llm.monthly_token_budget"]?.value;
 	const budgetTokens =
-		typeof rawBudget === "number" && Number.isFinite(rawBudget) && rawBudget >= 0
-			? Math.trunc(rawBudget)
+		typeof params.rawBudget === "number" &&
+		Number.isFinite(params.rawBudget) &&
+		params.rawBudget >= 0
+			? Math.trunc(params.rawBudget)
 			: DEFAULT_MONTHLY_TOKEN_BUDGET;
 
-	const monthStart = await resolveClinicMonthStartUtc(resolvedOrgId);
+	const monthStart = await resolveClinicMonthStartUtcInTx(tx, resolvedOrgId);
 
-	if (isByok) {
-		const usedTokens = await withTenantWriteCtx(resolvedOrgId, async (tx) => {
-			const [agg] = await tx
-				.select({
-					totalTokens: sql<number>`COALESCE(SUM(${aiUsageLedger.promptTokens} + ${aiUsageLedger.completionTokens}), 0)::int`,
-				})
-				.from(aiUsageLedger)
-				.where(
-					and(
-						eq(aiUsageLedger.organizationId, resolvedOrgId),
-						gte(aiUsageLedger.createdAt, monthStart),
-						eq(aiUsageLedger.isByok, false),
-					),
-				);
-			return agg?.totalTokens ?? 0;
-		});
-		return {
-			allowed: true,
-			isByok: true,
-			usedTokens,
-			budgetTokens,
-			remainingTokens: null,
-		};
-	}
-
-	const requested = Math.max(0, Math.trunc(options?.estimatedRequestedTokens ?? 0));
-	const quotaOutcome = await withTenantWriteCtx(resolvedOrgId, async (tx) => {
-		// Serialize per-org quota check + reservation to eliminate TOCTOU races across concurrent requests.
-		await tx.execute(
-			sql`SELECT pg_advisory_xact_lock(hashtext('ai_quota:' || ${resolvedOrgId}))`,
-		);
-
+	if (params.isByok) {
 		const [agg] = await tx
 			.select({
 				totalTokens: sql<number>`COALESCE(SUM(${aiUsageLedger.promptTokens} + ${aiUsageLedger.completionTokens}), 0)::int`,
@@ -216,51 +197,114 @@ export async function assertAiQuotaAvailable(
 					eq(aiUsageLedger.isByok, false),
 				),
 			);
-		const usedTokens = agg?.totalTokens ?? 0;
-
-		if (
-			budgetTokens <= 0 ||
-			usedTokens >= budgetTokens ||
-			(requested > 0 && usedTokens + requested > budgetTokens)
-		) {
-			throw new AiQuotaExceededError(resolvedOrgId, usedTokens, budgetTokens);
-		}
-
-		let reservationId: string | undefined;
-		if (options?.reserve === true && requested > 0) {
-			const [reserved] = await tx
-				.insert(aiUsageLedger)
-				.values({
-					organizationId: resolvedOrgId,
-					userId: null,
-					provider: normalizedProvider || "pending",
-					model: "pending",
-					feature: "__quota_reservation__",
-					privacyMode: "anonymized_cloud",
-					isByok: false,
-					promptTokens: requested,
-					completionTokens: 0,
-					audioSeconds: 0,
-					estimatedCostKopecks: 0,
-				})
-				.returning({ id: aiUsageLedger.id });
-			reservationId = reserved?.id;
-		}
-
 		return {
-			usedTokens,
-			reservationId,
+			allowed: true,
+			isByok: true,
+			usedTokens: agg?.totalTokens ?? 0,
+			budgetTokens,
+			remainingTokens: null,
 		};
-	});
+	}
+
+	const requested = Math.max(0, Math.trunc(params.estimatedRequestedTokens ?? 0));
+	// Serialize per-org stale-reservation sweep + quota check + reservation to eliminate TOCTOU races.
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtext('ai_quota:' || ${resolvedOrgId}))`,
+	);
+
+	await sweepStaleAiQuotaReservationsInTx(
+		tx,
+		resolvedOrgId,
+		params.reservationTtlMs ?? AI_QUOTA_RESERVATION_TTL_MS,
+	);
+
+	const [agg] = await tx
+		.select({
+			totalTokens: sql<number>`COALESCE(SUM(${aiUsageLedger.promptTokens} + ${aiUsageLedger.completionTokens}), 0)::int`,
+		})
+		.from(aiUsageLedger)
+		.where(
+			and(
+				eq(aiUsageLedger.organizationId, resolvedOrgId),
+				gte(aiUsageLedger.createdAt, monthStart),
+				eq(aiUsageLedger.isByok, false),
+			),
+		);
+	const usedTokens = agg?.totalTokens ?? 0;
+
+	if (
+		budgetTokens <= 0 ||
+		usedTokens >= budgetTokens ||
+		(requested > 0 && usedTokens + requested > budgetTokens)
+	) {
+		throw new AiQuotaExceededError(resolvedOrgId, usedTokens, budgetTokens);
+	}
+
+	let reservationId: string | undefined;
+	if (params.reserve === true && requested > 0) {
+		const [reserved] = await tx
+			.insert(aiUsageLedger)
+			.values({
+				organizationId: resolvedOrgId,
+				userId: null,
+				provider: normalizedProvider || "pending",
+				model: "pending",
+				feature: "__quota_reservation__",
+				privacyMode: "anonymized_cloud",
+				isByok: false,
+				promptTokens: requested,
+				completionTokens: 0,
+				audioSeconds: 0,
+				estimatedCostKopecks: 0,
+			})
+			.returning({ id: aiUsageLedger.id });
+		reservationId = reserved?.id;
+	}
 
 	return {
 		allowed: true,
 		isByok: false,
-		usedTokens: quotaOutcome.usedTokens,
+		usedTokens,
 		budgetTokens,
-		remainingTokens: Math.max(0, budgetTokens - quotaOutcome.usedTokens - requested),
-		...(quotaOutcome.reservationId ? { reservationId: quotaOutcome.reservationId } : {}),
+		remainingTokens: Math.max(0, budgetTokens - usedTokens - requested),
+		...(reservationId ? { reservationId } : {}),
 	};
+}
+
+export async function assertAiQuotaAvailable(
+	organizationId?: string | null | undefined,
+	options?:
+		| {
+				readonly isByok?: boolean | undefined;
+				readonly hasByokKey?: boolean | undefined;
+				readonly provider?: string | undefined;
+				readonly estimatedRequestedTokens?: number | undefined;
+				readonly reserve?: boolean | undefined;
+				readonly reservationTtlMs?: number | undefined;
+		  }
+		| undefined,
+): Promise<AiQuotaCheckResult> {
+	const resolvedOrgId = resolveCurrentOrganizationId(organizationId);
+	if (!resolvedOrgId || !isValidPrivacyOrgUuid(resolvedOrgId)) {
+		throw new AiQuotaOrganizationRequiredError();
+	}
+
+	const { withTenantWriteCtx } = await import("../../db/rls.js");
+	return withTenantWriteCtx(resolvedOrgId, async (tx) => {
+		const policyWithBudget = await resolveClinicAiPrivacyPolicyInTx(tx, resolvedOrgId);
+		const isByok =
+			options?.isByok === true || policyWithBudget.routingMode === "custom_byok";
+
+		return evaluateAndReserveQuotaInTx(tx, resolvedOrgId, {
+			isByok,
+			hasByokKey: options?.hasByokKey,
+			provider: options?.provider,
+			rawBudget: policyWithBudget.monthlyTokenBudgetRaw,
+			estimatedRequestedTokens: options?.estimatedRequestedTokens,
+			reserve: options?.reserve,
+			reservationTtlMs: options?.reservationTtlMs,
+		});
+	});
 }
 
 interface ModelPricingKopecks {
@@ -548,9 +592,11 @@ export interface PreparedAiOutboundGuard {
 	readonly quota: AiQuotaCheckResult;
 	readonly isByok: boolean;
 	readonly session: AiPrivacySession;
+	/** Idempotent cleanup releasing any pending `__quota_reservation__` on error/abort. */
+	readonly releaseReservation: () => Promise<void>;
 }
 
-export async function prepareAiOutboundGuard(input: {
+export interface PrepareAiOutboundGuardInput {
 	readonly organizationId?: string | null | undefined;
 	readonly userId?: string | null | undefined;
 	readonly provider?: string | undefined;
@@ -562,8 +608,13 @@ export async function prepareAiOutboundGuard(input: {
 	readonly hasByokKey?: boolean | undefined;
 	readonly estimatedRequestedTokens?: number | undefined;
 	readonly reserve?: boolean | undefined;
+	readonly reservationTtlMs?: number | undefined;
 	readonly knownPiiNames?: readonly (string | null | undefined)[] | undefined;
-}): Promise<PreparedAiOutboundGuard> {
+}
+
+export async function prepareAiOutboundGuard(
+	input: PrepareAiOutboundGuardInput,
+): Promise<PreparedAiOutboundGuard> {
 	const ctx = getActiveAiPrivacyContext();
 	const organizationId = resolveCurrentOrganizationId(input.organizationId);
 	const userId = input.userId ?? ctx?.userId ?? null;
@@ -574,23 +625,48 @@ export async function prepareAiOutboundGuard(input: {
 		input.provider,
 	);
 
-	const policy = await resolveClinicAiPrivacyPolicy(
-		organizationId,
-		input.privacyModeOverride,
-	);
-	assertAiPrivacyAllowsOutbound(policy.privacyMode, provider, input.baseUrl);
+	if (!organizationId || !isValidPrivacyOrgUuid(organizationId)) {
+		throw new AiQuotaOrganizationRequiredError();
+	}
 
-	const effectiveIsByok =
-		input.isByok === true ||
-		ctx?.isByok === true ||
-		policy.routingMode === "custom_byok";
+	const { withTenantWriteCtx } = await import("../../db/rls.js");
 
-	const quota = await assertAiQuotaAvailable(organizationId, {
-		isByok: effectiveIsByok,
-		hasByokKey: input.hasByokKey,
-		provider,
-		estimatedRequestedTokens: input.estimatedRequestedTokens,
-		reserve: input.reserve,
+	// Single short PG TX (replaces 3-5 separate pre-flight TXs); closed strictly BEFORE any network LLM/STT I/O.
+	const { policy, quota } = await withTenantWriteCtx(organizationId, async (tx) => {
+		const policyWithBudget = await resolveClinicAiPrivacyPolicyInTx(
+			tx,
+			organizationId,
+			input.privacyModeOverride,
+		);
+		const resolvedPolicy: ResolvedAiPrivacyPolicy = {
+			privacyMode: policyWithBudget.privacyMode,
+			maskPatientPhi: policyWithBudget.maskPatientPhi,
+			routingMode: policyWithBudget.routingMode,
+			preferredSttProvider: policyWithBudget.preferredSttProvider,
+		};
+
+		assertAiPrivacyAllowsOutbound(
+			resolvedPolicy.privacyMode,
+			provider,
+			input.baseUrl,
+		);
+
+		const effectiveIsByok =
+			input.isByok === true ||
+			ctx?.isByok === true ||
+			resolvedPolicy.routingMode === "custom_byok";
+
+		const resolvedQuota = await evaluateAndReserveQuotaInTx(tx, organizationId, {
+			isByok: effectiveIsByok,
+			hasByokKey: input.hasByokKey,
+			provider,
+			rawBudget: policyWithBudget.monthlyTokenBudgetRaw,
+			estimatedRequestedTokens: input.estimatedRequestedTokens,
+			reserve: input.reserve,
+			reservationTtlMs: input.reservationTtlMs,
+		});
+
+		return { policy: resolvedPolicy, quota: resolvedQuota };
 	});
 
 	const maskEnabled =
@@ -606,6 +682,13 @@ export async function prepareAiOutboundGuard(input: {
 		}
 	}
 
+	let reservationReleased = false;
+	const releaseReservation = async (): Promise<void> => {
+		if (reservationReleased || !quota.reservationId) return;
+		reservationReleased = true;
+		await releaseAiQuotaReservation(organizationId, quota.reservationId);
+	};
+
 	return {
 		organizationId,
 		userId,
@@ -615,6 +698,28 @@ export async function prepareAiOutboundGuard(input: {
 		quota,
 		isByok: quota.isByok,
 		session,
+		releaseReservation,
 	};
+}
+
+/**
+ * Wraps an outbound AI/STT call with `prepareAiOutboundGuard` and guarantees that any
+ * `__quota_reservation__` row is released in `finally` if the call fails or aborts.
+ */
+export async function withAiOutboundGuard<T>(
+	input: PrepareAiOutboundGuardInput,
+	fn: (guard: PreparedAiOutboundGuard) => Promise<T>,
+): Promise<T> {
+	const guard = await prepareAiOutboundGuard(input);
+	let succeeded = false;
+	try {
+		const result = await fn(guard);
+		succeeded = true;
+		return result;
+	} finally {
+		if (!succeeded) {
+			await guard.releaseReservation();
+		}
+	}
 }
 

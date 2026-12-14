@@ -20,7 +20,12 @@ import {
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
+	assertAiPrivacyAllowsOutbound,
 	getActiveAiPrivacyContext,
+	isRfOrLocalAiTarget,
+	resolveClinicAiPrivacyPolicy,
+	resolveCurrentOrganizationId,
+	type AiPrivacyMode,
 } from "../ai/privacy/index.js";
 import { agentRouterClient } from "../ai/agentRouterClient.js";
 import {
@@ -382,6 +387,8 @@ async function callOpenAiCompatiblePolish(input: {
 	transcript: string;
 	specialty: DentalSpecialty;
 	apiKey: string;
+	organizationId?: string | null | undefined;
+	userId?: string | null | undefined;
 }): Promise<{ normalizedTranscript: string; warnings: string[] }> {
 	if (!input.config.baseUrl || !input.config.modelName) {
 		throw new Error("Дополнительная очистка диктовки не настроена.");
@@ -390,6 +397,8 @@ async function callOpenAiCompatiblePolish(input: {
 	let content = "";
 	try {
 		const completion = await agentRouterClient.createChatCompletion({
+			organizationId: input.organizationId ?? undefined,
+			userId: input.userId ?? undefined,
 			model: input.config.modelName,
 			provider: input.config.provider,
 			baseUrl: input.config.baseUrl,
@@ -478,8 +487,16 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 	config: SpeechPolishConfig;
 	transcript: string;
 	specialty: DentalSpecialty;
+	organizationId?: string | null | undefined;
+	userId?: string | null | undefined;
+	privacyMode?: AiPrivacyMode | undefined;
 }): Promise<{ normalizedTranscript: string; warnings: string[] }> {
-	if (getActiveAiPrivacyContext()?.privacyMode === "rf_only") {
+	const effectivePrivacyMode =
+		input.privacyMode ?? getActiveAiPrivacyContext()?.privacyMode;
+	if (effectivePrivacyMode === "disabled") {
+		assertAiPrivacyAllowsOutbound("disabled", input.config.provider, input.config.baseUrl ?? undefined);
+	}
+	if (effectivePrivacyMode === "rf_only") {
 		const rfTarget = resolveConfiguredRfFallbackTarget();
 		if (rfTarget) {
 			return await callOpenAiCompatiblePolish({
@@ -498,8 +515,26 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 				transcript: input.transcript,
 				specialty: input.specialty,
 				apiKey: rfTarget.apiKey,
+				organizationId: input.organizationId,
+				userId: input.userId,
 			});
 		}
+		if (
+			input.config.neuralEnabled &&
+			input.config.explicitApiKey &&
+			isRfOrLocalAiTarget(input.config.provider, input.config.baseUrl ?? undefined)
+		) {
+			return await callOpenAiCompatiblePolish({
+				...input,
+				apiKey: input.config.explicitApiKey,
+			});
+		}
+		// Strictly forbid falling through to foreign Gemini/Groq cascade in rf_only mode.
+		assertAiPrivacyAllowsOutbound(
+			"rf_only",
+			input.config.provider,
+			input.config.baseUrl ?? undefined,
+		);
 	}
 
 	let primaryError: unknown = null;
@@ -610,6 +645,8 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 				transcript: input.transcript,
 				specialty: input.specialty,
 				apiKey: keyCandidate.value,
+				organizationId: input.organizationId,
+				userId: input.userId,
 			});
 
 			recordProviderKeySuccess(fallbackKeyProviderId, keyCandidate);
@@ -641,6 +678,10 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 
 export async function polishSpeechTranscript(
 	input: SpeechTranscriptPolishRequest,
+	options?: {
+		readonly organizationId?: string | null | undefined;
+		readonly userId?: string | null | undefined;
+	},
 ): Promise<SpeechTranscriptPolishResponse> {
 	const deterministic = normalizeDentalSpeechTranscript(
 		input.transcript,
@@ -651,8 +692,14 @@ export async function polishSpeechTranscript(
 	let modelName: string | null = null;
 	const neuralWarnings: string[] = [];
 
+	const effectiveOrgId = resolveCurrentOrganizationId(options?.organizationId);
+	const privacyPolicy = await resolveClinicAiPrivacyPolicy(effectiveOrgId);
 	const config = createSpeechPolishConfig();
-	if (config.neuralEnabled) {
+	if (config.neuralEnabled && privacyPolicy.privacyMode === "disabled") {
+		neuralWarnings.push(
+			"Дополнительная серверная очистка диктовки отключена политикой 152-ФЗ клиники (режим: disabled); сохранен локальный разбор.",
+		);
+	} else if (config.neuralEnabled) {
 		if (normalizedTranscript.length > config.maxTranscriptChars) {
 			neuralWarnings.push(
 				"Дополнительная очистка диктовки пропущена: расшифровка длиннее настроенного лимита.",
@@ -663,6 +710,9 @@ export async function polishSpeechTranscript(
 					config,
 					transcript: normalizedTranscript,
 					specialty: input.specialty,
+					organizationId: effectiveOrgId,
+					userId: options?.userId ?? null,
+					privacyMode: privacyPolicy.privacyMode,
 				});
 				const safety = safetyCheckNeuralPolish(
 					normalizedTranscript,
@@ -675,10 +725,20 @@ export async function polishSpeechTranscript(
 					modelName = config.modelName;
 				}
 			} catch (error) {
-				const message = speechPolishFailureReason(error);
-				neuralWarnings.push(
-					`Дополнительная очистка диктовки не выполнена; сохранен локальный текст: ${message}`,
-				);
+				if (error instanceof AiPrivacyBlockedError) {
+					neuralWarnings.push(
+						`Дополнительная очистка диктовки заблокирована политикой 152-ФЗ (${error.privacyMode}); сохранен локальный текст.`,
+					);
+				} else if (error instanceof AiQuotaExceededError) {
+					neuralWarnings.push(
+						"Дополнительная очистка диктовки пропущена: исчерпана месячная квота ИИ клиники; сохранен локальный текст.",
+					);
+				} else {
+					const message = speechPolishFailureReason(error);
+					neuralWarnings.push(
+						`Дополнительная очистка диктовки не выполнена; сохранен локальный текст: ${message}`,
+					);
+				}
 			}
 		}
 	}

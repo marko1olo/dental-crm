@@ -5,13 +5,11 @@
  * and 4 GB RAM OOM guard for local on-device STT models.
  */
 
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream, existsSync, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { promisify } from "node:util";
 import type {
 	OnDeviceSttModelCatalogEntry,
 	OnDeviceSttModelRuntimeState,
@@ -26,9 +24,9 @@ import {
 	isModelSafeForHardware,
 	ON_DEVICE_STT_CATALOG,
 } from "./catalog.js";
+import { extractTarGzSafely } from "./tarGzExtractor.js";
 
 const logger = createApiLogger("onDeviceSttManager");
-const execFileAsync = promisify(execFile);
 
 interface MutableProgressState {
 	status: OnDeviceSttModelStatus;
@@ -470,10 +468,7 @@ export async function downloadOnDeviceSttModel(
 		}
 
 		if (entry.archiveFormat === "tar_gz") {
-			await execFileAsync("tar", ["-xzf", tmpPath, "-C", modelDir], {
-				timeout: 60_000,
-				windowsHide: true,
-			});
+			await extractTarGzSafely(tmpPath, modelDir);
 			await fs.rm(tmpPath, { force: true });
 		} else {
 			await fs.rename(tmpPath, weightsPath);

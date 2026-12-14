@@ -16,7 +16,7 @@
  */
 
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import {
 	buildAscTimestampIdKeysetCondition,
@@ -160,6 +160,20 @@ export class TaskQueueService {
 	}
 
 	/**
+	 * Проверка наличия зарегистрированного обработчика для задачи.
+	 */
+	static hasHandler(taskName: string): boolean {
+		return TaskQueueService.handlers.has(taskName);
+	}
+
+	/**
+	 * Возвращает список всех зарегистрированных имён задач.
+	 */
+	static getRegisteredTaskNames(): string[] {
+		return Array.from(TaskQueueService.handlers.keys());
+	}
+
+	/**
 	 * Постановка задачи в персистентную очередь с multi-tenant привязкой и дедупликацией по idempotencyKey.
 	 */
 	static async enqueue(
@@ -248,6 +262,25 @@ export class TaskQueueService {
 		queueName: string,
 		optionsOrOrgId?: DequeueOptions | string | null | undefined,
 	): Promise<SystemBackgroundJob | null> {
+		return TaskQueueService.dequeueNextFromQueues([queueName], optionsOrOrgId);
+	}
+
+	/**
+	 * Атомарный захват следующей готовой к выполнению задачи из набора очередей за O(1) idle-проб.
+	 * Избегает O(Q * N_orgs) пустых READ WRITE транзакций на пустых очередях,
+	 * сохраняя строгую RLS-изоляцию при захвате тенантных задач и уважая PG_POOL_MAX <= 10.
+	 */
+	static async dequeueNextFromQueues(
+		queueNames: readonly string[],
+		optionsOrOrgId?: DequeueOptions | string | null | undefined,
+	): Promise<SystemBackgroundJob | null> {
+		const uniqueQueues = Array.from(
+			new Set(queueNames.map((q) => q.trim()).filter((q) => q.length > 0)),
+		);
+		if (uniqueQueues.length === 0) {
+			return null;
+		}
+
 		let targetOrgId: string | null | undefined;
 		if (typeof optionsOrOrgId === "string") {
 			targetOrgId = optionsOrOrgId;
@@ -257,13 +290,18 @@ export class TaskQueueService {
 			targetOrgId = optionsOrOrgId.organizationId;
 		}
 
+		const queueCondition =
+			uniqueQueues.length === 1
+				? eq(systemBackgroundJobs.queueName, uniqueQueues[0] ?? "default")
+				: inArray(systemBackgroundJobs.queueName, uniqueQueues);
+
 		const claimCandidate = async (
 			tx: TenantDb,
 			scopeOrgId: string | null | undefined,
 		): Promise<SystemBackgroundJob | null> => {
 			const now = new Date();
 			const conditions: (SQL | undefined)[] = [
-				eq(systemBackgroundJobs.queueName, queueName),
+				queueCondition,
 				eq(systemBackgroundJobs.status, "pending"),
 				lte(systemBackgroundJobs.scheduledFor, now),
 			];
@@ -282,7 +320,7 @@ export class TaskQueueService {
 				.select()
 				.from(systemBackgroundJobs)
 				.where(and(...validConditions))
-				.orderBy(asc(systemBackgroundJobs.scheduledFor))
+				.orderBy(asc(systemBackgroundJobs.scheduledFor), asc(systemBackgroundJobs.id))
 				.limit(1)
 				.for("update", { skipLocked: true });
 
@@ -313,18 +351,52 @@ export class TaskQueueService {
 			return withSuperuserBypass((tx) => claimCandidate(tx, null));
 		}
 
-		let claimed: SystemBackgroundJob | null = null;
-		await forEachActiveOrganization(
-			async (orgId, tx) => {
-				if (claimed) return;
-				claimed = await claimCandidate(tx, orgId);
-			},
-			{ mode: "read_write" },
-		);
-		if (claimed) {
-			return claimed;
+		// Lightweight 1-query peek across all watched queues so idle workers never fan out
+		// into O(queues * orgs) empty READ WRITE transactions every second.
+		const candidateOrgIds = await withSuperuserBypass(async (tx) => {
+			const now = new Date();
+			const pendingRows = await tx
+				.select({ organizationId: systemBackgroundJobs.organizationId })
+				.from(systemBackgroundJobs)
+				.where(
+					and(
+						queueCondition,
+						eq(systemBackgroundJobs.status, "pending"),
+						lte(systemBackgroundJobs.scheduledFor, now),
+					),
+				)
+				.orderBy(asc(systemBackgroundJobs.scheduledFor), asc(systemBackgroundJobs.id))
+				.limit(16);
+
+			const seen = new Set<string | null>();
+			const ordered: Array<string | null> = [];
+			for (const row of pendingRows) {
+				const key = row.organizationId ?? null;
+				if (!seen.has(key)) {
+					seen.add(key);
+					ordered.push(key);
+				}
+			}
+			return ordered;
+		});
+
+		if (candidateOrgIds.length === 0) {
+			return null;
 		}
-		return withSuperuserBypass((tx) => claimCandidate(tx, null));
+
+		for (const candidateOrgId of candidateOrgIds) {
+			const claimed =
+				candidateOrgId === null
+					? await withSuperuserBypass((tx) => claimCandidate(tx, null))
+					: await withTenantWriteCtx(candidateOrgId, (tx) =>
+							claimCandidate(tx, candidateOrgId),
+						);
+			if (claimed) {
+				return claimed;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -570,7 +642,18 @@ export class TaskQueueService {
 		logger?: WorkerOptions["logger"] | undefined,
 		options?: DequeueOptions | undefined,
 	): Promise<{ processed: boolean; job?: SystemBackgroundJob | undefined }> {
-		const job = await TaskQueueService.dequeueNext(queueName, options);
+		return TaskQueueService.processNextFromQueues([queueName], logger, options);
+	}
+
+	/**
+	 * Выполнение одного шага обработки следующей задачи из набора очередей.
+	 */
+	static async processNextFromQueues(
+		queueNames: readonly string[],
+		logger?: WorkerOptions["logger"] | undefined,
+		options?: DequeueOptions | undefined,
+	): Promise<{ processed: boolean; job?: SystemBackgroundJob | undefined }> {
+		const job = await TaskQueueService.dequeueNextFromQueues(queueNames, options);
 		if (!job) {
 			return { processed: false };
 		}
@@ -579,28 +662,36 @@ export class TaskQueueService {
 		if (!handler) {
 			const errorMsg = `No handler registered for task: ${job.taskName}`;
 			logger?.error?.(
-				`[TaskQueue] ${errorMsg} (jobId: ${job.id}, queue: ${queueName})`,
+				`[TaskQueue] ${errorMsg} (jobId: ${job.id}, queue: ${job.queueName})`,
 			);
-			await TaskQueueService.failJob(job.id, new Error(errorMsg));
+			await TaskQueueService.failJob(job.id, new Error(errorMsg), {
+				...(job.organizationId ? { organizationId: job.organizationId } : {}),
+			});
 			return { processed: true, job };
 		}
 
 		try {
 			logger?.info?.(
-				`[TaskQueue] Executing ${job.taskName} (jobId: ${job.id}, attempt: ${job.retryCount}/${job.maxRetries})`,
+				`[TaskQueue] Executing ${job.taskName} (jobId: ${job.id}, queue: ${job.queueName}, attempt: ${job.retryCount}/${job.maxRetries})`,
 			);
 			await handler({
 				job,
 				...(logger !== undefined ? { logger } : {}),
 			});
-			await TaskQueueService.completeJob(job.id);
+			await TaskQueueService.completeJob(
+				job.id,
+				undefined,
+				job.organizationId ?? undefined,
+			);
 			logger?.info?.(`[TaskQueue] Completed ${job.taskName} (jobId: ${job.id})`);
 		} catch (err) {
 			const error = err instanceof Error ? err : new Error(String(err));
 			logger?.error?.(
 				`[TaskQueue] Failed ${job.taskName} (jobId: ${job.id}): ${error.message}`,
 			);
-			await TaskQueueService.failJob(job.id, error);
+			await TaskQueueService.failJob(job.id, error, {
+				...(job.organizationId ? { organizationId: job.organizationId } : {}),
+			});
 		}
 
 		return { processed: true, job };
@@ -827,17 +918,20 @@ export class TaskQueueService {
 				await backgroundTaskGovernor.runWithSemaphore(
 					`task_queue:${queues.join(",")}`,
 					async () => {
-						for (const queue of queues) {
-							let hadWork = true;
-							while (hadWork && running) {
-								const res = await TaskQueueService.processNext(
-									queue,
-									logger,
-									targetOrgId !== undefined
-										? { organizationId: targetOrgId }
-										: undefined,
-								);
-								hadWork = res.processed;
+						let hadWork = true;
+						let drainedInTick = 0;
+						const maxPerTick = 20;
+						while (hadWork && running && drainedInTick < maxPerTick) {
+							const res = await TaskQueueService.processNextFromQueues(
+								queues,
+								logger,
+								targetOrgId !== undefined
+									? { organizationId: targetOrgId }
+									: undefined,
+							);
+							hadWork = res.processed;
+							if (hadWork) {
+								drainedInTick += 1;
 							}
 						}
 					},

@@ -23,6 +23,18 @@ import {
 	resolveNetworkShieldProxyUrl,
 } from "../ai/network/networkShield.js";
 import {
+	AiByokKeyRequiredError,
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+	assertAiPrivacyAllowsOutbound,
+	assertAiQuotaAvailable,
+	isValidPrivacyOrgUuid,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+	resolveClinicAiPrivacyPolicy,
+	type PreparedAiOutboundGuard,
+} from "../ai/privacy/index.js";
+import {
 	GeminiBidiBridge,
 	MANDATORY_DENTAL_BIDI_TERMS,
 	type GeminiBidiTranscriptEvent,
@@ -219,6 +231,48 @@ export async function registerSpeechLiveRoutes(
 			});
 		}
 
+		// Pre-flight 152-FZ privacy firewall & AI quota enforcement before issuing Live WS ticket.
+		const geminiEndpoint =
+			process.env.GEMINI_BIDI_WS_ENDPOINT ||
+			"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+		const headerKey = request.headers["x-gemini-api-key"];
+		const hasByokKey = typeof headerKey === "string" && headerKey.trim().length > 0;
+		try {
+			const policy = await resolveClinicAiPrivacyPolicy(organizationId);
+			assertAiPrivacyAllowsOutbound(policy.privacyMode, "google", geminiEndpoint);
+			if (isValidPrivacyOrgUuid(organizationId)) {
+				await assertAiQuotaAvailable(organizationId, {
+					isByok: hasByokKey || policy.routingMode === "custom_byok",
+					hasByokKey,
+					provider: "google",
+				});
+			}
+		} catch (guardErr: unknown) {
+			if (guardErr instanceof AiPrivacyBlockedError) {
+				return reply.status(403).send({
+					ok: false,
+					error: guardErr.code,
+					message: guardErr.message,
+					privacyMode: guardErr.privacyMode,
+				});
+			}
+			if (guardErr instanceof AiQuotaExceededError) {
+				return reply.status(429).send({
+					ok: false,
+					error: guardErr.code,
+					message: guardErr.message,
+				});
+			}
+			if (guardErr instanceof AiByokKeyRequiredError) {
+				return reply.status(402).send({
+					ok: false,
+					error: guardErr.code,
+					message: guardErr.message,
+				});
+			}
+			throw guardErr;
+		}
+
 		let secret: string;
 		try {
 			secret = authTokenSecret();
@@ -275,8 +329,40 @@ export async function registerSpeechLiveRoutes(
 
 			let activeSession: VerifiedWsSession | null = resolveInitialWsSession(request);
 			let bridge: GeminiBidiBridge | null = null;
+			let bridgeGuard: PreparedAiOutboundGuard | null = null;
+			let bridgeStarting = false;
+			let bridgeConnectedAtMs: number | null = null;
+			let bridgeUsageFinalized = false;
+			let clientClosed = false;
 			let authTimer: ReturnType<typeof setTimeout> | null = null;
 			let closedByAuthFailure = false;
+
+			const finalizeBridgeQuotaAndUsage = (modelUsed: string) => {
+				if (bridgeUsageFinalized) return;
+				bridgeUsageFinalized = true;
+				const guard = bridgeGuard;
+				if (!guard || !guard.organizationId) return;
+				if (bridgeConnectedAtMs !== null) {
+					const audioSeconds = Math.max(
+						1,
+						Math.round((Date.now() - bridgeConnectedAtMs) / 1000),
+					);
+					void recordAiUsage({
+						organizationId: guard.organizationId,
+						userId: guard.userId,
+						provider: "google",
+						model: modelUsed,
+						feature: "speech_live_bidi",
+						privacyMode: guard.policy.privacyMode,
+						isByok: guard.isByok,
+						audioSeconds,
+						costBucket: "voice_stt",
+						reservationId: guard.quota.reservationId,
+					});
+				} else {
+					void guard.releaseReservation();
+				}
+			};
 
 			const clearAuthTimer = () => {
 				if (authTimer) {
@@ -301,7 +387,7 @@ export async function registerSpeechLiveRoutes(
 				}
 			};
 
-			const startBridge = (
+			const startBridge = async (
 				session: VerifiedWsSession,
 				overrides?: {
 					specialty?: DentalSpecialty | undefined;
@@ -310,11 +396,78 @@ export async function registerSpeechLiveRoutes(
 					model?: string | undefined;
 				},
 			) => {
-				if (bridge) return;
+				if (bridge || bridgeStarting || clientClosed) return;
+				bridgeStarting = true;
 				const specialty = overrides?.specialty ?? baseSpecialty;
 				const sampleRate = overrides?.sampleRate ?? baseSampleRate;
 				const customTerms = overrides?.customTerms ?? baseCustomTerms;
 				const model = overrides?.model ?? baseModel;
+				const effectiveModel =
+					model || process.env.GEMINI_BIDI_MODEL || "models/gemini-3.5-transcribe-live";
+				const geminiEndpoint =
+					process.env.GEMINI_BIDI_WS_ENDPOINT ||
+					"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+
+				// Enforce 152-FZ AiPrivacyFirewall + AI quota BEFORE initiating outbound Google WS.
+				try {
+					if (isValidPrivacyOrgUuid(session.organizationId)) {
+						bridgeGuard = await prepareAiOutboundGuard({
+							organizationId: session.organizationId,
+							userId: session.userId,
+							provider: "google",
+							model: effectiveModel,
+							baseUrl: geminiEndpoint,
+							feature: "speech_live_bidi",
+							isByok: Boolean(apiKey),
+							hasByokKey: Boolean(apiKey),
+							estimatedRequestedTokens: 500,
+							reserve: true,
+						});
+					} else {
+						const policy = await resolveClinicAiPrivacyPolicy(session.organizationId);
+						assertAiPrivacyAllowsOutbound(policy.privacyMode, "google", geminiEndpoint);
+					}
+				} catch (guardErr: unknown) {
+					bridgeStarting = false;
+					const errCode =
+						guardErr instanceof AiPrivacyBlockedError ||
+						guardErr instanceof AiQuotaExceededError ||
+						guardErr instanceof AiByokKeyRequiredError
+							? guardErr.code
+							: "AI_OUTBOUND_GUARD_BLOCKED";
+					const wsCloseCode =
+						guardErr instanceof AiPrivacyBlockedError
+							? 4003
+							: guardErr instanceof AiQuotaExceededError
+								? 4029
+								: guardErr instanceof AiByokKeyRequiredError
+									? 4002
+									: 1011;
+					const errMsg =
+						guardErr instanceof Error ? guardErr.message : String(guardErr);
+					request.log.warn(
+						{ orgId: session.organizationId, code: errCode, message: errMsg },
+						"[speechLive] Blocked outbound Gemini BiDi bridge by 152-FZ / Quota guard",
+					);
+					if (clientSocket.readyState === clientSocket.OPEN) {
+						clientSocket.send(
+							JSON.stringify({
+								type: "error",
+								code: errCode,
+								message: errMsg,
+								timestampMs: Date.now(),
+							}),
+						);
+						clientSocket.close(wsCloseCode, errCode);
+					}
+					return;
+				}
+
+				if (clientClosed) {
+					bridgeStarting = false;
+					finalizeBridgeQuotaAndUsage(effectiveModel);
+					return;
+				}
 
 				request.log.info(
 					{
@@ -333,10 +486,17 @@ export async function registerSpeechLiveRoutes(
 					customTerms,
 					model,
 					apiKey,
+					organizationId: session.organizationId,
+					userId: session.userId,
+					skipOutboundGuard: true,
 				});
 				bridge = activeBridge;
+				bridgeStarting = false;
 
 				activeBridge.on("setup_complete", () => {
+					if (bridgeConnectedAtMs === null) {
+						bridgeConnectedAtMs = Date.now();
+					}
 					if (clientSocket.readyState === clientSocket.OPEN) {
 						clientSocket.send(
 							JSON.stringify({
@@ -423,6 +583,7 @@ export async function registerSpeechLiveRoutes(
 				});
 
 				activeBridge.on("close", (code: number, reason: string) => {
+					finalizeBridgeQuotaAndUsage(effectiveModel);
 					request.log.info(
 						{ code, reason },
 						"[speechLive] Gemini BiDi Bridge closed",
@@ -432,16 +593,19 @@ export async function registerSpeechLiveRoutes(
 					}
 				});
 
-				activeBridge.connect().catch((connectErr) => {
+				activeBridge.connect().catch((connectErr: unknown) => {
+					finalizeBridgeQuotaAndUsage(effectiveModel);
+					const connectMsg =
+						connectErr instanceof Error ? connectErr.message : String(connectErr);
 					request.log.error(
-						{ err: connectErr.message },
+						{ err: connectMsg },
 						"[speechLive] Failed to initiate Gemini BiDi Bridge connection",
 					);
 					if (clientSocket.readyState === clientSocket.OPEN) {
 						clientSocket.send(
 							JSON.stringify({
 								type: "error",
-								message: `Connection failed: ${connectErr.message}`,
+								message: `Connection failed: ${connectMsg}`,
 								timestampMs: Date.now(),
 							}),
 						);
@@ -451,7 +615,7 @@ export async function registerSpeechLiveRoutes(
 			};
 
 			if (activeSession) {
-				startBridge(activeSession);
+				void startBridge(activeSession);
 			} else {
 				authTimer = setTimeout(() => {
 					if (!activeSession) {
@@ -520,7 +684,7 @@ export async function registerSpeechLiveRoutes(
 							? authMsg.customTerms.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
 							: undefined;
 
-						startBridge(verified, {
+						void startBridge(verified, {
 							specialty: initSpecialty,
 							sampleRate: initSampleRate,
 							customTerms: initCustomTerms,
@@ -537,6 +701,35 @@ export async function registerSpeechLiveRoutes(
 							);
 						}
 						return;
+					}
+
+					if (!treatAsBinary) {
+						const rawText = data.toString().trim();
+						if (rawText.startsWith("{")) {
+							try {
+								const parsedControl: unknown = JSON.parse(rawText);
+								if (
+									typeof parsedControl === "object" &&
+									parsedControl !== null &&
+									Reflect.get(parsedControl, "type") === "ping"
+								) {
+									if (clientSocket.readyState === clientSocket.OPEN) {
+										clientSocket.send(
+											JSON.stringify({
+												type: "pong",
+												timestampMs: Date.now(),
+											}),
+										);
+									}
+									return;
+								}
+							} catch (parseErr: unknown) {
+								request.log.debug(
+									{ err: safeLogError(parseErr) },
+									"[speechLive] Non-JSON control frame before bridge ready",
+								);
+							}
+						}
 					}
 
 					const activeBridge = bridge;
@@ -606,7 +799,11 @@ export async function registerSpeechLiveRoutes(
 			});
 
 			clientSocket.on("close", (code: number, reason: Buffer) => {
+				clientClosed = true;
 				clearAuthTimer();
+				finalizeBridgeQuotaAndUsage(
+					baseModel || process.env.GEMINI_BIDI_MODEL || "models/gemini-3.5-transcribe-live",
+				);
 				request.log.info(
 					{ code, reason: reason.toString("utf8") },
 					"[speechLive] Client WebSocket disconnected",
@@ -615,7 +812,11 @@ export async function registerSpeechLiveRoutes(
 			});
 
 			clientSocket.on("error", (err: Error) => {
+				clientClosed = true;
 				clearAuthTimer();
+				finalizeBridgeQuotaAndUsage(
+					baseModel || process.env.GEMINI_BIDI_MODEL || "models/gemini-3.5-transcribe-live",
+				);
 				request.log.error(
 					{ err: err.message },
 					"[speechLive] Client WebSocket socket error",

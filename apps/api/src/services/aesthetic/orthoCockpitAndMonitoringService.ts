@@ -6,7 +6,7 @@ import {
 	type SubmitDoctorCheckinVerdictInput,
 	type SubmitPatientAlignerCheckinInput,
 } from "@dental/shared";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
@@ -260,7 +260,7 @@ export async function listOrthoRemoteInbox(
 		.orderBy(desc(patientAlignerHomeCheckins.createdAt))
 		.limit(60);
 
-	// Load historical checkins per patient to provide instant N-1 split comparison
+	// Load historical checkins for all patients in a single batched window query (0 N+1 queries)
 	const allPatientIds = Array.from(new Set(rows.map((r) => r.patientId)));
 	const previousByCheckinId = new Map<
 		string,
@@ -274,31 +274,73 @@ export async function listOrthoRemoteInbox(
 		}
 	>();
 
-	for (const patId of allPatientIds) {
-		const history = await tx
-			.select({
-				id: patientAlignerHomeCheckins.id,
-				alignerStep: patientAlignerHomeCheckins.alignerStep,
-				front: patientAlignerHomeCheckins.angleFrontStorageKey,
-				left: patientAlignerHomeCheckins.angleLeftStorageKey,
-				right: patientAlignerHomeCheckins.angleRightStorageKey,
-				createdAt: patientAlignerHomeCheckins.createdAt,
-			})
-			.from(patientAlignerHomeCheckins)
-			.where(
-				and(
-					eq(patientAlignerHomeCheckins.organizationId, organizationId),
-					eq(patientAlignerHomeCheckins.patientId, patId),
+	if (allPatientIds.length > 0) {
+		const rankedHistory = tx.$with("ranked_ortho_checkin_history").as(
+			tx
+				.select({
+					id: patientAlignerHomeCheckins.id,
+					patientId: patientAlignerHomeCheckins.patientId,
+					alignerStep: patientAlignerHomeCheckins.alignerStep,
+					front: patientAlignerHomeCheckins.angleFrontStorageKey,
+					left: patientAlignerHomeCheckins.angleLeftStorageKey,
+					right: patientAlignerHomeCheckins.angleRightStorageKey,
+					createdAt: patientAlignerHomeCheckins.createdAt,
+					rn: sql<number>`row_number() over (partition by ${patientAlignerHomeCheckins.patientId} order by ${patientAlignerHomeCheckins.createdAt} desc, ${patientAlignerHomeCheckins.id} desc)`.as(
+						"rn",
+					),
+				})
+				.from(patientAlignerHomeCheckins)
+				.where(
+					and(
+						eq(patientAlignerHomeCheckins.organizationId, organizationId),
+						inArray(patientAlignerHomeCheckins.patientId, allPatientIds),
+					),
 				),
-			)
-			.orderBy(desc(patientAlignerHomeCheckins.createdAt))
-			.limit(12);
+		);
 
-		for (let i = 0; i < history.length; i += 1) {
-			const cur = history[i];
-			const prev = history[i + 1];
-			if (cur && prev) {
-				previousByCheckinId.set(cur.id, prev);
+		const batchedHistory = await tx
+			.with(rankedHistory)
+			.select({
+				id: rankedHistory.id,
+				patientId: rankedHistory.patientId,
+				alignerStep: rankedHistory.alignerStep,
+				front: rankedHistory.front,
+				left: rankedHistory.left,
+				right: rankedHistory.right,
+				createdAt: rankedHistory.createdAt,
+			})
+			.from(rankedHistory)
+			.where(lte(rankedHistory.rn, 12))
+			.orderBy(
+				asc(rankedHistory.patientId),
+				desc(rankedHistory.createdAt),
+				desc(rankedHistory.id),
+			);
+
+		const historyByPatient = new Map<string, typeof batchedHistory>();
+		for (const entry of batchedHistory) {
+			const bucket = historyByPatient.get(entry.patientId);
+			if (bucket) {
+				bucket.push(entry);
+			} else {
+				historyByPatient.set(entry.patientId, [entry]);
+			}
+		}
+
+		for (const history of historyByPatient.values()) {
+			for (let i = 0; i < history.length; i += 1) {
+				const cur = history[i];
+				const prev = history[i + 1];
+				if (cur && prev) {
+					previousByCheckinId.set(cur.id, {
+						id: prev.id,
+						alignerStep: prev.alignerStep,
+						front: prev.front,
+						left: prev.left,
+						right: prev.right,
+						createdAt: prev.createdAt,
+					});
+				}
 			}
 		}
 	}

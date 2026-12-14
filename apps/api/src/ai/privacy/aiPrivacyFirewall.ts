@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import dicomParser from "dicom-parser";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import type { TenantDb } from "../../db/client.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError, sanitizeUrlCredentials } from "../../observability/logger.js";
@@ -91,6 +92,106 @@ export interface ResolvedAiPrivacyPolicy {
 		| "browser_fallback";
 }
 
+const PRIVACY_ORG_UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidPrivacyOrgUuid(value: string | null | undefined): value is string {
+	return typeof value === "string" && PRIVACY_ORG_UUID_RE.test(value.trim());
+}
+
+export interface ClinicAiPrivacyPolicyWithBudget extends ResolvedAiPrivacyPolicy {
+	readonly monthlyTokenBudgetRaw: unknown;
+}
+
+export const AI_PRIVACY_AND_QUOTA_SETTING_KEYS = [
+	"ai.privacy.compliance_mode",
+	"clinic.aiPrivacyMode",
+	"ai.privacy.mask_patient_phi",
+	"ai.llm.routing_mode",
+	"ai.voice.stt_provider",
+	"ai.llm.monthly_token_budget",
+] as const;
+
+/**
+ * Resolves organization-scoped AI privacy & quota settings within an already open tenant TX.
+ * Strictly filters `scopeType = "org"` + `scopeId = organizationId` so branch/user rows
+ * can never override or weaken organization-wide 152-FZ compliance mode.
+ */
+export async function resolveClinicAiPrivacyPolicyInTx(
+	tx: TenantDb,
+	organizationId: string,
+	overrideMode?: AiPrivacyMode | undefined,
+): Promise<ClinicAiPrivacyPolicyWithBudget> {
+	const ctx = aiPrivacyContextStorage.getStore();
+	const effectiveOverride = overrideMode ?? ctx?.privacyMode;
+	const envDefault = normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE);
+
+	const { clinicSettingsV2 } = await import("../../db/schema.js");
+	const rows = await tx
+		.select({
+			settingKey: clinicSettingsV2.settingKey,
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				eq(clinicSettingsV2.scopeType, "org"),
+				eq(clinicSettingsV2.scopeId, organizationId),
+				inArray(clinicSettingsV2.settingKey, [...AI_PRIVACY_AND_QUOTA_SETTING_KEYS]),
+			),
+		);
+
+	const byKey = new Map<string, unknown>();
+	for (const row of rows) {
+		byKey.set(row.settingKey, row.valueJson);
+	}
+
+	let privacyMode: AiPrivacyMode =
+		effectiveOverride ?? envDefault ?? "anonymized_cloud";
+	if (!effectiveOverride) {
+		const canonical = normalizeAiPrivacyMode(byKey.get("ai.privacy.compliance_mode"));
+		const legacy = normalizeAiPrivacyMode(byKey.get("clinic.aiPrivacyMode"));
+		privacyMode = canonical ?? legacy ?? envDefault ?? "anonymized_cloud";
+	}
+
+	let maskPatientPhi = true;
+	const rawMask = byKey.get("ai.privacy.mask_patient_phi");
+	if (typeof rawMask === "boolean") {
+		maskPatientPhi = rawMask;
+	}
+	if (privacyMode === "anonymized_cloud" && !maskPatientPhi) {
+		// По требованиям 152-ФЗ (ст. 10, 12) облачная передача без обезличивания запрещена.
+		maskPatientPhi = true;
+	}
+
+	let routingMode: "server_managed" | "custom_byok" =
+		ctx?.isByok ? "custom_byok" : "server_managed";
+	if (byKey.get("ai.llm.routing_mode") === "custom_byok") {
+		routingMode = "custom_byok";
+	}
+
+	let preferredSttProvider: ResolvedAiPrivacyPolicy["preferredSttProvider"] =
+		"gemini_live";
+	const sttRaw = byKey.get("ai.voice.stt_provider");
+	if (
+		sttRaw === "gemini_live" ||
+		sttRaw === "yandex_speechkit" ||
+		sttRaw === "whisper_local" ||
+		sttRaw === "browser_fallback"
+	) {
+		preferredSttProvider = sttRaw;
+	}
+
+	return {
+		privacyMode,
+		maskPatientPhi,
+		routingMode,
+		preferredSttProvider,
+		monthlyTokenBudgetRaw: byKey.get("ai.llm.monthly_token_budget"),
+	};
+}
+
 export async function resolveClinicAiPrivacyPolicy(
 	organizationId?: string | null | undefined,
 	overrideMode?: AiPrivacyMode | undefined,
@@ -100,79 +201,26 @@ export async function resolveClinicAiPrivacyPolicy(
 	const envDefault = normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE);
 	const resolvedOrgId = resolveCurrentOrganizationId(organizationId);
 
-	let privacyMode: AiPrivacyMode =
+	if (resolvedOrgId && isValidPrivacyOrgUuid(resolvedOrgId)) {
+		const { withTenantReadCtx } = await import("../../db/rls.js");
+		const resolved = await withTenantReadCtx(resolvedOrgId, (tx) =>
+			resolveClinicAiPrivacyPolicyInTx(tx, resolvedOrgId, effectiveOverride),
+		);
+		return {
+			privacyMode: resolved.privacyMode,
+			maskPatientPhi: resolved.maskPatientPhi,
+			routingMode: resolved.routingMode,
+			preferredSttProvider: resolved.preferredSttProvider,
+		};
+	}
+
+	const privacyMode: AiPrivacyMode =
 		effectiveOverride ?? envDefault ?? "anonymized_cloud";
-	let maskPatientPhi = true;
-	let routingMode: "server_managed" | "custom_byok" =
-		ctx?.isByok ? "custom_byok" : "server_managed";
-	let preferredSttProvider: ResolvedAiPrivacyPolicy["preferredSttProvider"] =
-		"gemini_live";
-
-	if (resolvedOrgId) {
-		const [{ resolveEffectiveSettings }, { withTenantReadCtx }, { clinicSettingsV2 }] =
-			await Promise.all([
-				import("../../services/settings/clinicSettingsEngine.js"),
-				import("../../db/rls.js"),
-				import("../../db/schema.js"),
-			]);
-		const effective = await resolveEffectiveSettings(resolvedOrgId, {
-			keys: [
-				"ai.privacy.compliance_mode",
-				"ai.privacy.mask_patient_phi",
-				"ai.llm.routing_mode",
-				"ai.voice.stt_provider",
-			],
-		});
-
-		if (!effectiveOverride) {
-			const complianceEntry = effective["ai.privacy.compliance_mode"];
-			const canonical = normalizeAiPrivacyMode(complianceEntry?.value);
-			// Поддержка legacy-ключа clinic.aiPrivacyMode, если он записан напрямую в clinic_settings_v2.
-			let legacyMode: AiPrivacyMode | null = null;
-			const hasExplicitCanonical =
-				complianceEntry !== undefined &&
-				complianceEntry.effectiveScope !== "default";
-			if (!hasExplicitCanonical) {
-				legacyMode = await withTenantReadCtx(resolvedOrgId, async (tx) => {
-					const [legacyRow] = await tx
-						.select({ valueJson: clinicSettingsV2.valueJson })
-						.from(clinicSettingsV2)
-						.where(eq(clinicSettingsV2.settingKey, "clinic.aiPrivacyMode"))
-						.limit(1);
-					return normalizeAiPrivacyMode(legacyRow?.valueJson);
-				});
-			}
-			privacyMode = legacyMode ?? canonical ?? envDefault ?? "anonymized_cloud";
-		}
-
-		const rawMask = effective["ai.privacy.mask_patient_phi"]?.value;
-		if (typeof rawMask === "boolean") {
-			maskPatientPhi = rawMask;
-		}
-		if (effective["ai.llm.routing_mode"]?.value === "custom_byok") {
-			routingMode = "custom_byok";
-		}
-		const sttRaw = effective["ai.voice.stt_provider"]?.value;
-		if (
-			sttRaw === "gemini_live" ||
-			sttRaw === "yandex_speechkit" ||
-			sttRaw === "whisper_local" ||
-			sttRaw === "browser_fallback"
-		) {
-			preferredSttProvider = sttRaw;
-		}
-	}
-
-	if (privacyMode === "anonymized_cloud" && !maskPatientPhi) {
-		// По требованиям 152-ФЗ (ст. 10, 12) облачная передача без обезличивания запрещена.
-		maskPatientPhi = true;
-	}
-
 	return {
 		privacyMode,
-		maskPatientPhi,
-		routingMode,
-		preferredSttProvider,
+		maskPatientPhi: true,
+		routingMode: ctx?.isByok ? "custom_byok" : "server_managed",
+		preferredSttProvider: "gemini_live",
 	};
 }
 
@@ -187,6 +235,7 @@ const RF_OR_LOCAL_PROVIDER_IDS = new Set<string>([
 	"local",
 	"local_whisper",
 	"whisper_local",
+	"on_device_stt",
 	"vosk_local",
 	"vosk",
 	"ollama",
@@ -199,6 +248,40 @@ const RF_OR_LOCAL_PROVIDER_IDS = new Set<string>([
 	"rf_custom",
 ]);
 
+const FOREIGN_AI_PROVIDER_IDS = new Set<string>([
+	"openai",
+	"openai_transcribe",
+	"anthropic",
+	"claude",
+	"google",
+	"google_speech",
+	"gemini",
+	"gemini_live",
+	"gemini_transcribe_live",
+	"gemini_bidi",
+	"vertex",
+	"groq",
+	"groq_whisper",
+	"deepseek",
+	"agentrouter",
+	"openrouter",
+	"deepgram",
+	"deepgram_streaming",
+	"assemblyai",
+	"assemblyai_async",
+	"cloudflare",
+	"cloudflare_whisper",
+	"elevenlabs",
+	"azure_openai",
+	"bedrock",
+	"cohere",
+	"perplexity",
+	"together",
+	"fireworks",
+	"xai",
+	"grok",
+]);
+
 const ALLOWED_RF_PROVIDER_HOSTS: readonly string[] = [
 	"llm.api.cloud.yandex.net",
 	"iam.api.cloud.yandex.net",
@@ -209,27 +292,71 @@ const ALLOWED_RF_PROVIDER_HOSTS: readonly string[] = [
 	"smartspeech.sber.ru",
 	"salute.sber.ru",
 	"salutespeech.sber.ru",
-	"relay.dentecrm.ru",
 ];
+
+const SEALED_RELAY_HOSTS: readonly string[] = ["relay.dentecrm.ru"];
+
+function isKnownForeignAiProvider(normalizedProvider: string): boolean {
+	if (!normalizedProvider) return false;
+	if (FOREIGN_AI_PROVIDER_IDS.has(normalizedProvider)) return true;
+	return (
+		normalizedProvider.startsWith("openai") &&
+			normalizedProvider !== "openai_compatible" ||
+		normalizedProvider.includes("anthropic") ||
+		normalizedProvider.includes("claude") ||
+		normalizedProvider.includes("gemini") ||
+		normalizedProvider.includes("google") ||
+		normalizedProvider.includes("groq") ||
+		normalizedProvider.includes("deepseek") ||
+		normalizedProvider.includes("agentrouter") ||
+		normalizedProvider.includes("openrouter") ||
+		normalizedProvider.includes("deepgram") ||
+		normalizedProvider.includes("assemblyai") ||
+		normalizedProvider.includes("cloudflare") ||
+		normalizedProvider.includes("elevenlabs")
+	);
+}
+
+function isSealedRelayHost(host: string): boolean {
+	return SEALED_RELAY_HOSTS.some(
+		(relayHost) => host === relayHost || host.endsWith(`.${relayHost}`),
+	);
+}
+
+function isLoopbackOrLanHost(host: string): boolean {
+	return (
+		host === "localhost" ||
+		host === "127.0.0.1" ||
+		host === "::1" ||
+		host === "[::1]" ||
+		host.startsWith("10.") ||
+		host.startsWith("192.168.") ||
+		/^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+		host.endsWith(".local")
+	);
+}
 
 export function isRfOrLocalUrl(rawUrl: string): boolean {
 	try {
 		const parsed = new URL(rawUrl);
 		const host = parsed.hostname.toLowerCase();
+		if (isLoopbackOrLanHost(host)) {
+			return true;
+		}
 		if (
-			host === "localhost" ||
-			host === "127.0.0.1" ||
-			host === "::1" ||
-			host.startsWith("10.") ||
-			host.startsWith("192.168.") ||
-			/^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-			host.endsWith(".local")
+			ALLOWED_RF_PROVIDER_HOSTS.some(
+				(allowed) => host === allowed || host.endsWith(`.${allowed}`),
+			)
 		) {
 			return true;
 		}
-		return ALLOWED_RF_PROVIDER_HOSTS.some(
-			(allowed) => host === allowed || host.endsWith(`.${allowed}`),
-		);
+		// Sealed relay is ONLY an RF-sovereign URL on its explicit /rf-gateway/* path,
+		// NEVER on /ai-gateway/* (which forwards to foreign LLM providers).
+		if (isSealedRelayHost(host)) {
+			const pathname = parsed.pathname.toLowerCase();
+			return pathname === "/rf-gateway" || pathname.startsWith("/rf-gateway/");
+		}
+		return false;
 	} catch (err: unknown) {
 		logger.debug(
 			{ err: safeLogError(err), url: sanitizeUrlCredentials(rawUrl) },
@@ -244,22 +371,48 @@ export function isRfOrLocalAiTarget(
 	baseUrl?: string | undefined,
 ): boolean {
 	const normalized = providerOrTarget.trim().toLowerCase();
-	if (RF_OR_LOCAL_PROVIDER_IDS.has(normalized)) {
-		return true;
+	// 1. Explicitly reject foreign providers regardless of proxy/relay baseUrl (closes MINE-38 relay.dentecrm.ru bypass).
+	if (isKnownForeignAiProvider(normalized)) {
+		return false;
 	}
-	if (
+
+	// 2. Recognized RF sovereign or on-device/local providers.
+	const isVerifiedRfOrLocalProvider =
+		RF_OR_LOCAL_PROVIDER_IDS.has(normalized) ||
 		normalized.includes("yandex") ||
 		normalized.includes("gigachat") ||
 		normalized.includes("salute") ||
 		normalized.includes("vosk") ||
 		normalized.includes("whisper_local") ||
-		normalized.includes("ollama")
-	) {
+		normalized.includes("on_device_stt") ||
+		normalized.includes("ollama");
+
+	if (isVerifiedRfOrLocalProvider) {
+		if (baseUrl && baseUrl.trim().length > 0) {
+			return isRfOrLocalUrl(baseUrl);
+		}
 		return true;
 	}
-	if (baseUrl && isRfOrLocalUrl(baseUrl)) {
-		return true;
+
+	// 3. Generic targets (e.g. "openai_compatible" / "custom"): allowed ONLY when pointing directly
+	// to loopback/LAN or an explicit sovereign RF provider host (NEVER via sealed relay).
+	if (baseUrl && baseUrl.trim().length > 0) {
+		try {
+			const parsed = new URL(baseUrl);
+			const host = parsed.hostname.toLowerCase();
+			if (isSealedRelayHost(host)) {
+				return false;
+			}
+			return isRfOrLocalUrl(baseUrl);
+		} catch (err: unknown) {
+			logger.debug(
+				{ err: safeLogError(err), url: sanitizeUrlCredentials(baseUrl) },
+				"[aiPrivacyFirewall] Invalid baseUrl while checking generic AI target",
+			);
+			return false;
+		}
 	}
+
 	return false;
 }
 

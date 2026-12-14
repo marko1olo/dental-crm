@@ -1,11 +1,15 @@
 export {
+	AI_PRIVACY_AND_QUOTA_SETTING_KEYS,
 	AiPrivacyBlockedError,
 	AiPrivacySession,
 	assertAiPrivacyAllowsOutbound,
 	getActiveAiPrivacyContext,
 	isRfOrLocalAiTarget,
+	isRfOrLocalUrl,
+	isValidPrivacyOrgUuid,
 	normalizeAiPrivacyMode,
 	resolveClinicAiPrivacyPolicy,
+	resolveClinicAiPrivacyPolicyInTx,
 	resolveCurrentOrganizationId,
 	runWithAiPrivacyContext,
 	stripBinaryPiiMetadata,
@@ -13,9 +17,11 @@ export {
 	type AiPrivacyCategory,
 	type AiPrivacyContextValue,
 	type AiPrivacyMode,
+	type ClinicAiPrivacyPolicyWithBudget,
 	type ResolvedAiPrivacyPolicy,
 } from "./aiPrivacyFirewall.js";
 export {
+	AI_QUOTA_RESERVATION_TTL_MS,
 	AiByokKeyRequiredError,
 	AiQuotaExceededError,
 	AiQuotaOrganizationRequiredError,
@@ -25,7 +31,10 @@ export {
 	prepareAiOutboundGuard,
 	recordAiUsage,
 	releaseAiQuotaReservation,
+	sweepStaleAiQuotaReservationsInTx,
+	withAiOutboundGuard,
 	type AiQuotaCheckResult,
+	type PrepareAiOutboundGuardInput,
 	type PreparedAiOutboundGuard,
 	type RecordAiUsageInput,
 } from "./aiQuotaService.js";

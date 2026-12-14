@@ -10,6 +10,15 @@ import { URL } from "node:url";
 import WebSocket, { type ClientOptions, type Data } from "ws";
 import { getNetworkShieldWsAgent } from "../../ai/network/networkShield.js";
 import {
+	assertAiPrivacyAllowsOutbound,
+	getActiveAiPrivacyContext,
+	isValidPrivacyOrgUuid,
+	normalizeAiPrivacyMode,
+	prepareAiOutboundGuard,
+	resolveCurrentOrganizationId,
+	type PreparedAiOutboundGuard,
+} from "../../ai/privacy/index.js";
+import {
 	keyRetryLimit,
 	recordProviderKeyFailure,
 	recordProviderKeySuccess,
@@ -242,6 +251,7 @@ export class GeminiBidiBridge extends EventEmitter {
 
 	/**
 	 * Establishes the WebSocket connection to Google Gemini.
+	 * Enforces 152-FZ AiPrivacyFirewall + AI quota guard before opening any outbound socket.
 	 */
 	public async connect(): Promise<void> {
 		if (this.isClosed) {
@@ -251,7 +261,46 @@ export class GeminiBidiBridge extends EventEmitter {
 			return;
 		}
 
-		await this.initiateSocketConnection();
+		let preparedGuard: PreparedAiOutboundGuard | null = null;
+		if (this.options.skipOutboundGuard !== true) {
+			const endpointStr = this.options.endpoint || DEFAULT_GEMINI_BIDI_ENDPOINT;
+			const orgId = resolveCurrentOrganizationId(this.options.organizationId);
+			if (orgId && isValidPrivacyOrgUuid(orgId)) {
+				preparedGuard = await prepareAiOutboundGuard({
+					organizationId: orgId,
+					userId: this.options.userId ?? null,
+					provider: "google",
+					model: this.options.model || DEFAULT_GEMINI_BIDI_MODEL,
+					baseUrl: endpointStr,
+					feature: "speech_live_bidi",
+					privacyModeOverride: this.options.privacyModeOverride,
+					isByok: Boolean(this.options.apiKey),
+					hasByokKey: Boolean(this.options.apiKey),
+					estimatedRequestedTokens: 500,
+					reserve: true,
+				});
+			} else {
+				const activeMode =
+					this.options.privacyModeOverride ??
+					getActiveAiPrivacyContext()?.privacyMode ??
+					normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE);
+				if (activeMode === "disabled" || activeMode === "rf_only") {
+					assertAiPrivacyAllowsOutbound(activeMode, "google", endpointStr);
+				}
+			}
+		}
+
+		try {
+			await this.initiateSocketConnection();
+		} catch (err) {
+			if (preparedGuard) {
+				await preparedGuard.releaseReservation();
+			}
+			throw err;
+		}
+		if (preparedGuard) {
+			await preparedGuard.releaseReservation();
+		}
 	}
 
 	private async initiateSocketConnection(): Promise<void> {

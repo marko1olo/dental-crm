@@ -624,11 +624,12 @@ export async function registerMdlpRoutes(
 		authOptions: mdlpReadAuthOptions,
 		handler: async ({ organizationId, request, reply }) => handleGetAnestheticsCatalog(organizationId, request, reply),
 	});
-	defineTenantQuery(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/disposal-act",
 		permission: mdlpWritePermission,
 		authOptions: mdlpWriteAuthOptions,
+		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => handleGenerateAct(tx, organizationId, request, reply),
 	});
 	defineTenantQuery(app, {

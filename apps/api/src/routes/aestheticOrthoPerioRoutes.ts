@@ -28,6 +28,7 @@ import {
 } from "../db/schema.js";
 import { safeLogError } from "../observability/logger.js";
 import { resolvePublicRouteIndex } from "../security/publicRouteIndex.js";
+import { executeIdempotentMutationTx } from "../security/unifiedAuthPerimeter.js";
 import {
 	AestheticPerioServiceError,
 	createGnathoAssessment,
@@ -369,7 +370,8 @@ export async function registerAestheticOrthoPerioRoutes(
 		},
 	});
 
-	// Patient PWA Home Aligner/Bracket Monitoring endpoints (aligned with ALLOWED_RELAY_ROUTES)
+	// Patient PWA Home Aligner/Bracket Monitoring endpoints (authenticated via patient portal JWT,
+	// aligned with ALLOWED_RELAY_ROUTES and routes/portal/* canonical pattern).
 	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/portal/ortho/checkins",
@@ -424,10 +426,28 @@ export async function registerAestheticOrthoPerioRoutes(
 				});
 			}
 			try {
-				const out = await withTenantWriteCtx(auth.organizationId, async (tx) =>
-					submitPatientAlignerCheckin(tx, auth.organizationId, auth.patientId, body),
-				);
-				return reply.code(201).send({ ok: true, data: out });
+				if (request._idempotencyContext) {
+					const out = await withTenantWriteCtx(auth.organizationId, (tx) =>
+						submitPatientAlignerCheckin(tx, auth.organizationId, auth.patientId, body),
+					);
+					return reply.code(201).send({ ok: true, data: out });
+				}
+				await executeIdempotentMutationTx({
+					request,
+					reply,
+					organizationId: auth.organizationId,
+					requireHeader: false,
+					execute: async (tx) => {
+						const out = await submitPatientAlignerCheckin(
+							tx,
+							auth.organizationId,
+							auth.patientId,
+							body,
+						);
+						return reply.code(201).send({ ok: true, data: out });
+					},
+				});
+				return reply;
 			} catch (err) {
 				request.log.warn({ err: safeLogError(err) }, "Portal ortho checkin failed");
 				return handleAestheticError(err, reply);
@@ -458,27 +478,42 @@ export async function registerAestheticOrthoPerioRoutes(
 					message: "Клиника не найдена.",
 				});
 			}
-			const appRow = await withTenantReadCtx(pri.organizationId, async (tx) => {
-				const [row] = await tx
-					.select({ isEnabled: clinicMobileApps.isEnabled })
-					.from(clinicMobileApps)
-					.where(eq(clinicMobileApps.clinicSlug, params.clinicSlug))
-					.limit(1);
-				return row ?? null;
-			});
-			if (!appRow?.isEnabled) {
-				return reply.code(404).send({
-					ok: false,
-					error: "CLINIC_APP_NOT_FOUND",
-					message: "Мобильный кабинет клиники отключён.",
-				});
-			}
 
 			try {
-				const out = await withTenantWriteCtx(auth.organizationId, async (tx) =>
-					submitPatientAlignerCheckin(tx, auth.organizationId, auth.patientId, body),
-				);
-				return reply.code(201).send({ ok: true, data: out });
+				const runSlugCheckin = async (tx: Parameters<typeof submitPatientAlignerCheckin>[0]) => {
+					const [appRow] = await tx
+						.select({ isEnabled: clinicMobileApps.isEnabled })
+						.from(clinicMobileApps)
+						.where(eq(clinicMobileApps.clinicSlug, params.clinicSlug))
+						.limit(1);
+					if (!appRow?.isEnabled) {
+						return reply.code(404).send({
+							ok: false,
+							error: "CLINIC_APP_NOT_FOUND",
+							message: "Мобильный кабинет клиники отключён.",
+						});
+					}
+					const out = await submitPatientAlignerCheckin(
+						tx,
+						auth.organizationId,
+						auth.patientId,
+						body,
+					);
+					return reply.code(201).send({ ok: true, data: out });
+				};
+
+				// Single atomic tenant TX (replaces double read+write TX); avoid double idempotency lock when idempotencyPlugin is active.
+				if (request._idempotencyContext) {
+					return await withTenantWriteCtx(auth.organizationId, runSlugCheckin);
+				}
+				await executeIdempotentMutationTx({
+					request,
+					reply,
+					organizationId: auth.organizationId,
+					requireHeader: false,
+					execute: runSlugCheckin,
+				});
+				return reply;
 			} catch (err) {
 				request.log.warn({ err: safeLogError(err) }, "Slug portal ortho checkin failed");
 				return handleAestheticError(err, reply);

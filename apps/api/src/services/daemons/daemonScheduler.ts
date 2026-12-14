@@ -413,7 +413,6 @@ export class DaemonScheduler {
 						this.options.advisoryLockPool,
 					);
 					if (!lock.acquired) continue;
-					this.lastExecutedDateHourMinute.set(globalDedupeKey, globalDedupeValue);
 					try {
 						const semResult = await backgroundTaskGovernor.runWithSemaphore(
 							`daemon:${job.name}`,
@@ -421,8 +420,13 @@ export class DaemonScheduler {
 							{ skipIfPoolBusy: true },
 						);
 						if (semResult.executed) {
+							this.lastExecutedDateHourMinute.set(globalDedupeKey, globalDedupeValue);
 							executedJobs.push(job.name);
 							this.log(`Successfully completed global job «${job.name}».`);
+						} else {
+							this.log(
+								`Global job «${job.name}» deferred: PG pool has waiting HTTP queries.`,
+							);
 						}
 					} catch (err: unknown) {
 						const errorMsg = err instanceof Error ? err.message : String(err);
@@ -459,9 +463,6 @@ export class DaemonScheduler {
 				this.log(
 					`Executing scheduled job «${job.name}» for ${dueOrgs.length} clinic(s) (${job.description})...`,
 				);
-				for (const item of dueOrgs) {
-					this.lastExecutedDateHourMinute.set(`${job.name}:${item.orgId}`, item.dedupeValue);
-				}
 
 				try {
 					let ranAny = false;
@@ -476,6 +477,12 @@ export class DaemonScheduler {
 							{ skipIfPoolBusy: true },
 						);
 						if (semResult.executed) {
+							// Record deduplication key ONLY after semaphore acquisition & execution
+							// so a transient PG pool busy deferral never drops the clinic until tomorrow.
+							this.lastExecutedDateHourMinute.set(
+								`${job.name}:${item.orgId}`,
+								item.dedupeValue,
+							);
 							ranAny = true;
 						} else {
 							this.log(
@@ -515,9 +522,8 @@ export class DaemonScheduler {
 				!this.options.advisoryLockPool &&
 				currentNow.getTime() - this.lastAgentHeartbeatAtMs >= 5 * 60_000
 			) {
-				this.lastAgentHeartbeatAtMs = currentNow.getTime();
 				try {
-					await backgroundTaskGovernor.runWithSemaphore(
+					const heartbeatResult = await backgroundTaskGovernor.runWithSemaphore(
 						"daemon:agent_scheduled_heartbeat",
 						() =>
 							this.triggerAgentScheduledTasksTick({
@@ -528,6 +534,9 @@ export class DaemonScheduler {
 							}),
 						{ skipIfPoolBusy: true },
 					);
+					if (heartbeatResult.executed) {
+						this.lastAgentHeartbeatAtMs = currentNow.getTime();
+					}
 				} catch (heartbeatErr: unknown) {
 					const msg =
 						heartbeatErr instanceof Error

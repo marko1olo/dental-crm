@@ -19,8 +19,10 @@ import {
 	type SpeechProviderKeyCandidate,
 } from "./keyPool.js";
 import {
+	assertAiPrivacyAllowsOutbound,
 	assertAiQuotaAvailable,
 	getActiveAiPrivacyContext,
+	isValidPrivacyOrgUuid,
 	normalizeAiPrivacyMode,
 	resolveClinicAiPrivacyPolicy,
 	resolveCurrentOrganizationId,
@@ -308,21 +310,19 @@ export class GeminiLiveSession extends EventEmitter {
 		const endpointStr =
 			this.config.endpoint || DEFAULT_GEMINI_LIVE_WS_ENDPOINT;
 		const orgId = resolveCurrentOrganizationId();
-		if (orgId) {
+		if (orgId && isValidPrivacyOrgUuid(orgId)) {
 			const policy = await resolveClinicAiPrivacyPolicy(orgId);
-			if (policy.privacyMode === "disabled" || policy.privacyMode === "rf_only") {
-				const { assertAiPrivacyAllowsOutbound } = await import("../ai/privacy/index.js");
-				assertAiPrivacyAllowsOutbound(policy.privacyMode, "google", endpointStr);
-			}
+			assertAiPrivacyAllowsOutbound(policy.privacyMode, "google", endpointStr);
 			await assertAiQuotaAvailable(orgId, {
 				isByok: Boolean(this.config.apiKey) || policy.routingMode === "custom_byok",
+				hasByokKey: Boolean(this.config.apiKey),
+				provider: "google",
 			});
 		} else {
 			const activeMode =
 				getActiveAiPrivacyContext()?.privacyMode ??
 				normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE);
 			if (activeMode === "disabled" || activeMode === "rf_only") {
-				const { assertAiPrivacyAllowsOutbound } = await import("../ai/privacy/index.js");
 				assertAiPrivacyAllowsOutbound(activeMode, "google", endpointStr);
 			}
 		}

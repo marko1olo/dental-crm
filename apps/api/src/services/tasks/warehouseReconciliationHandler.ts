@@ -1,0 +1,170 @@
+import { isValidUuid } from "@dental/shared";
+import { withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { reverseVisitConsumablesTx } from "../../routes/inventory/storno/stornoOperationHandlers.js";
+import { upsertProactiveClinicalAlerts } from "../daemons/proactiveAlertsRepository.js";
+import { TaskQueueService, type TaskHandlerContext } from "./TaskQueueService.js";
+
+const logger = createApiLogger("warehouseReconciliationHandler");
+
+export const WAREHOUSE_QUEUE_NAME = "warehouse" as const;
+export const WAREHOUSE_MANUAL_RECONCILIATION_TASK = "warehouse_manual_reconciliation" as const;
+
+export interface WarehouseReconciliationResult {
+	readonly status: "reconciled" | "already_processed" | "escalated_manual_alert" | "skipped_invalid_payload";
+	readonly restoredCount: number;
+	readonly visitId: string | null;
+	readonly invoiceId: string | null;
+	readonly reason?: string | undefined;
+}
+
+export async function handleWarehouseManualReconciliationJob(
+	ctx: TaskHandlerContext,
+): Promise<WarehouseReconciliationResult> {
+	const { job } = ctx;
+	const orgId = job.organizationId;
+	const payload = isPlainRecord(job.payload) ? job.payload : {};
+	const visitId = typeof payload.visitId === "string" ? payload.visitId.trim() : null;
+	const invoiceId = typeof payload.invoiceId === "string" ? payload.invoiceId.trim() : null;
+	const reason =
+		typeof payload.reason === "string" && payload.reason.trim().length > 0
+			? payload.reason.trim()
+			: "full_refund_storno_failed";
+	const originalErrorMessage =
+		typeof payload.errorMessage === "string" ? payload.errorMessage.trim() : "";
+
+	if (!orgId || !isValidUuid(orgId) || !visitId || !isValidUuid(visitId)) {
+		logger.warn(
+			{ jobId: job.id, organizationId: orgId, visitId },
+			"[WarehouseQueue] Skipping warehouse_manual_reconciliation with invalid orgId or visitId",
+		);
+		return {
+			status: "skipped_invalid_payload",
+			restoredCount: 0,
+			visitId,
+			invoiceId,
+			reason: "invalid_organization_or_visit_id",
+		};
+	}
+
+	const idempotencyKey =
+		(typeof job.idempotencyKey === "string" && job.idempotencyKey.trim()) ||
+		`warehouse_reconcile:${orgId}:${visitId}`;
+
+	let retryFailure: unknown = null;
+	const stornoOutcome = await withTenantWriteCtx(orgId, async (tx) => {
+		try {
+			return await withSavepoint(tx, async (spTx) =>
+				reverseVisitConsumablesTx(spTx, {
+					organizationId: orgId,
+					visitId,
+					userId: null,
+					reason: "full_refund",
+					notes: "Фоновое авто-сторно расходников после полного возврата оплаты визита",
+					idempotencyKey,
+				}),
+			);
+		} catch (err: unknown) {
+			retryFailure = err;
+			return null;
+		}
+	});
+
+	if (stornoOutcome) {
+		const status = stornoOutcome.alreadyProcessed ? "already_processed" : "reconciled";
+		logger.info(
+			{
+				jobId: job.id,
+				organizationId: orgId,
+				visitId,
+				invoiceId,
+				status,
+				restoredCount: stornoOutcome.restoredItems.length,
+			},
+			"[WarehouseQueue] Completed warehouse_manual_reconciliation",
+		);
+		return {
+			status,
+			restoredCount: stornoOutcome.restoredItems.length,
+			visitId,
+			invoiceId,
+		};
+	}
+
+	const retryErrorText =
+		retryFailure instanceof Error ? retryFailure.message : String(retryFailure ?? originalErrorMessage);
+	const isFinalAttempt = job.retryCount >= job.maxRetries;
+
+	if (!isFinalAttempt) {
+		logger.warn(
+			{
+				err: safeLogError(retryFailure),
+				jobId: job.id,
+				organizationId: orgId,
+				visitId,
+				attempt: job.retryCount,
+				maxRetries: job.maxRetries,
+			},
+			"[WarehouseQueue] Auto-storno retry failed; rethrowing for exponential backoff retry",
+		);
+		throw retryFailure instanceof Error
+			? retryFailure
+			: new Error(retryErrorText || "Warehouse reconciliation retry failed");
+	}
+
+	// Final attempt exhausted: escalate cleanly into proactive_clinical_alerts so head nurse / admin reconciles stock.
+	await upsertProactiveClinicalAlerts(orgId, [
+		{
+			organizationId: orgId,
+			alertDomain: "sanpin_inventory",
+			dedupeKey: `warehouse_reconcile:${visitId}`,
+			visitId,
+			severity: "warning",
+			title: "Требуется ручная сверка списания расходников после возврата",
+			message: `Не удалось автоматически вернуть расходники по визиту ${visitId.slice(0, 8)} (${reason}). ${retryErrorText || originalErrorMessage}`.trim(),
+			payloadJson: {
+				kind: "warehouse_manual_reconciliation",
+				jobId: job.id,
+				visitId,
+				invoiceId,
+				reason,
+				originalErrorMessage,
+				lastRetryError: retryErrorText,
+				escalatedAt: new Date().toISOString(),
+			},
+		},
+	]);
+
+	logger.warn(
+		{
+			jobId: job.id,
+			organizationId: orgId,
+			visitId,
+			invoiceId,
+			lastRetryError: retryErrorText,
+		},
+		"[WarehouseQueue] Escalated unresolved warehouse_manual_reconciliation to proactive alerts",
+	);
+
+	return {
+		status: "escalated_manual_alert",
+		restoredCount: 0,
+		visitId,
+		invoiceId,
+		reason: retryErrorText || reason,
+	};
+}
+
+let warehouseHandlersRegistered = false;
+
+export function registerWarehouseTaskHandlers(): void {
+	if (warehouseHandlersRegistered && TaskQueueService.hasHandler(WAREHOUSE_MANUAL_RECONCILIATION_TASK)) {
+		return;
+	}
+	warehouseHandlersRegistered = true;
+	TaskQueueService.registerHandler(
+		WAREHOUSE_MANUAL_RECONCILIATION_TASK,
+		handleWarehouseManualReconciliationJob,
+	);
+}

@@ -6,9 +6,12 @@ import {
 	getHddFastifyLoggerConfig,
 } from "../lib/hddPerformanceConfig.js";
 import { defaultDaemonScheduler } from "../services/daemons/index.js";
-import { registerRevenueTaskHandlers } from "../services/daemons/revenueTaskHandlers.js";
-import { registerOpenPlatformTaskHandlers } from "../services/openPlatform/index.js";
-import { registerV3B6TaskHandlers } from "../services/v3b6/taskHandlers.js";
+import {
+	assertRuntimeTaskQueuesAndHandlersReady,
+	CANONICAL_DEDICATED_WORKER_QUEUES,
+	CANONICAL_MAIN_WORKER_QUEUES,
+	registerAllRuntimeTaskHandlers,
+} from "../services/tasks/runtimeQueueRegistry.js";
 import {
 	startLanDiscoveryService,
 	stopLanDiscoveryService,
@@ -227,15 +230,17 @@ export async function startDenteApiServer(
 		};
 
 		// Фоновый обработчик персистентных очередей задач (PostgreSQL FOR UPDATE SKIP LOCKED)
-		registerRevenueTaskHandlers();
-		registerOpenPlatformTaskHandlers();
-		registerV3B6TaskHandlers();
+		registerAllRuntimeTaskHandlers();
+		assertRuntimeTaskQueuesAndHandlersReady([
+			...CANONICAL_MAIN_WORKER_QUEUES,
+			...CANONICAL_DEDICATED_WORKER_QUEUES,
+		]);
 		taskQueueWorker = TaskQueueService.startWorker({
-			queues: ["default", "system", "communications", "sync", "revenue_autopilot"],
+			queues: [...CANONICAL_MAIN_WORKER_QUEUES],
 			logger: app.log,
 		});
 		telephonySttWorker = TaskQueueService.startWorker({
-			queues: ["telephony_stt"],
+			queues: [...CANONICAL_DEDICATED_WORKER_QUEUES],
 			concurrency: 1,
 			logger: app.log,
 		});

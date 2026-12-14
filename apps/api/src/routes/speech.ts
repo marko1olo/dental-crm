@@ -16,6 +16,12 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
+import {
+	AiByokKeyRequiredError,
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+	runWithAiPrivacyContext,
+} from "../ai/privacy/index.js";
 import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx } from "../db/rls.js";
@@ -417,11 +423,33 @@ async function handleSpeechTranscribeChunk(
 	};
 
 	try {
-		const result = await transcribeSpeechChunk(scopedInput, { organizationId });
+		const result = await runWithAiPrivacyContext(
+			{ organizationId, feature: "speech_stt" },
+			() => transcribeSpeechChunk(scopedInput, { organizationId }),
+		);
 		return reply
 			.code(result.chunk.status === "failed" ? 503 : 201)
 			.send(speechTranscriptionResponseSchema.parse(result));
 	} catch (error) {
+		if (error instanceof AiPrivacyBlockedError) {
+			return reply.code(403).send({
+				error: error.code,
+				message: error.message,
+				privacyMode: error.privacyMode,
+			});
+		}
+		if (error instanceof AiQuotaExceededError) {
+			return reply.code(429).send({
+				error: error.code,
+				message: error.message,
+			});
+		}
+		if (error instanceof AiByokKeyRequiredError) {
+			return reply.code(402).send({
+				error: error.code,
+				message: error.message,
+			});
+		}
 		if (error instanceof SpeechChunkPayloadError) {
 			return sendSpeechChunkRejection(
 				reply,
@@ -443,6 +471,8 @@ async function handleSpeechTranscribeChunk(
 }
 
 async function handleSpeechPolishTranscript(
+	organizationId: string,
+	userId: string | null,
 	body: unknown,
 	reply: FastifyReply,
 ) {
@@ -455,9 +485,34 @@ async function handleSpeechPolishTranscript(
 		});
 	}
 	const input = parsedInput.data;
-	return speechTranscriptPolishResponseSchema.parse(
-		await polishSpeechTranscript(input),
-	);
+	try {
+		const polished = await runWithAiPrivacyContext(
+			{ organizationId, userId: userId ?? undefined, feature: "speech_polish" },
+			() => polishSpeechTranscript(input, { organizationId, userId }),
+		);
+		return speechTranscriptPolishResponseSchema.parse(polished);
+	} catch (error) {
+		if (error instanceof AiPrivacyBlockedError) {
+			return reply.code(403).send({
+				error: error.code,
+				message: error.message,
+				privacyMode: error.privacyMode,
+			});
+		}
+		if (error instanceof AiQuotaExceededError) {
+			return reply.code(429).send({
+				error: error.code,
+				message: error.message,
+			});
+		}
+		if (error instanceof AiByokKeyRequiredError) {
+			return reply.code(402).send({
+				error: error.code,
+				message: error.message,
+			});
+		}
+		throw error;
+	}
 }
 
 const SPEECH_READ_PERMISSION = {
@@ -573,7 +628,12 @@ export async function registerSpeechRoutes(app: FastifyInstance) {
 		path: "/api/speech/polish-transcript",
 		permission: SPEECH_WRITE_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
-		handler: async ({ request, reply }) =>
-			handleSpeechPolishTranscript(request.body, reply),
+		handler: async ({ organizationId, principal, request, reply }) =>
+			handleSpeechPolishTranscript(
+				organizationId,
+				principal.userId ?? null,
+				request.body,
+				reply,
+			),
 	});
 }

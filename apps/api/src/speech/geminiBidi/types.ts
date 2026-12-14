@@ -6,6 +6,7 @@
 import type { DentalSpecialty } from "@dental/shared";
 import type WebSocket from "ws";
 import type { ClientOptions } from "ws";
+import type { AiPrivacyMode } from "../../ai/privacy/index.js";
 
 /** Canonical Google Gemini Live STT WebSocket endpoint */
 export const DEFAULT_GEMINI_BIDI_ENDPOINT =
@@ -151,6 +152,10 @@ export interface GeminiBidiBridgeOptions {
 	readonly maxRetryAttempts?: number | undefined;
 	readonly maxBufferSizeBytes?: number | undefined;
 	readonly providerId?: ("google_speech" | "gemini_transcribe_live") | undefined;
+	readonly organizationId?: string | null | undefined;
+	readonly userId?: string | null | undefined;
+	readonly privacyModeOverride?: AiPrivacyMode | undefined;
+	readonly skipOutboundGuard?: boolean | undefined;
 	readonly wsFactory?:
 		| ((
 				url: string,
