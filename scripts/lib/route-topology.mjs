@@ -995,15 +995,27 @@ export function callSitesOf(entry) {
 export function classifySurface(routePath) {
 	if (/\/webhook(\/|$)|\/webhooks(\/|$)|\/receipts\//.test(routePath))
 		return "вебхук (зовёт чужая система)";
-	if (routePath.startsWith("/api/public/"))
+	if (routePath.startsWith("/api/public/") || routePath.startsWith("/api/v1/public/"))
 		return "публичная поверхность (виджет на сайте)";
 	if (routePath.startsWith("/api/portal/"))
 		return "портал пациента (клиента нет в этом репозитории)";
 	if (routePath.startsWith("/api/ws/")) return "живые обновления (WebSocket)";
 	if (routePath.startsWith("/api/dicomweb/"))
 		return "DICOMweb (зовёт внешняя станция)";
-	if (/^\/api\/(health|healthz|ready|metrics|version)$/.test(routePath))
+	if (/^\/api\/(health|health\/ready|healthz|ready|metrics|version)$/.test(routePath))
 		return "служебный";
+	if (routePath.startsWith("/api/telegram/webapp/") || /^\/api\/(?:p|g)\/:param$/.test(routePath) || /^\/api\/(?:p|g)\//.test(routePath))
+		return "внешний клиент (Mini App / короткая ссылка)";
+	if (
+		routePath.startsWith("/api/v1/integrations/") ||
+		routePath.startsWith("/api/open/") ||
+		routePath.startsWith("/api/lab-exchange/partner/")
+	)
+		return "внешняя интеграция / S2S (1C, OpenAPI, партнёр ЗТЛ)";
+	if (routePath.startsWith("/api/schedule/ical/") || routePath.startsWith("/api/schedule/caldav/"))
+		return "внешний календарь (CalDAV / iCal)";
+	if (/^\/api\/mobile\/(?:bundle\.zip|health|version\.json)$/.test(routePath))
+		return "мобильное приложение / OTA";
 	return "внутренний экран";
 }
 

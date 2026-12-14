@@ -16,7 +16,10 @@ import {
 import { registerAnesthesiaRoutes } from "../../routes/anesthesia.js";
 import { registerLabOrderRoutes } from "../../routes/lab/index.js";
 import { registerPrescriptionRoutes } from "../../routes/prescriptions.js";
-import { createDemonstrationGostCmsSignature } from "@dental/shared";
+import {
+	calculateAnestheticSafety,
+	createDemonstrationGostCmsSignature,
+} from "@dental/shared";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -320,10 +323,10 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 	// 1. АНЕСТЕЗИОЛОГИЧЕСКИЙ МОДУЛЬ: КАЛЬКУЛЯТОР И ПРОТОКОЛЫ
 	// =========================================================================
 	describe("1. ПЕНТЕСТ АНЕСТЕЗИИ: КАЛЬКУЛЯТОР, ВАЛИДАЦИЯ И ЖУРНАЛ", () => {
-		it("1.1. Отклоняет расчет безопасности с отрицательным весом пациента (HTTP 400)", async (t) => {
+		it("1.1. POST /api/anesthesia/calculate-safety удалён по мандату 8y и logs отклоняет отрицательный вес пациента (HTTP 400)", async (t) => {
 			if (!dbAvailable) return t.skip();
 
-			const res = await app.inject({
+			const removedRes = await app.inject({
 				method: "POST",
 				url: "/api/anesthesia/calculate-safety",
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
@@ -333,34 +336,38 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 					carpulesAdministered: 1.0,
 				},
 			});
+			assert.equal(removedRes.statusCode, 404);
 
-			console.log(`[PENTEST 1.1] calculate-safety negative weight status: ${res.statusCode} | body: ${res.body}`);
-			assert.equal(res.statusCode, 400);
-			const body = JSON.parse(res.body);
-			assert.equal(body.message, "Некорректные параметры расчета безопасности анестетика");
-		});
-
-		it("1.2. Выявляет токсическую передозировку при превышении максимальной дозы (HTTP 200 с флагом isAnestheticOverdose)", async (t) => {
-			if (!dbAvailable) return t.skip();
-
-			// Ребенок 15 кг, пытаются ввести 8 карпул Артикаина (544 мг при макс 75 мг!)
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/anesthesia/calculate-safety",
+				url: "/api/anesthesia/logs",
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
 				payload: {
 					drug: "articaine",
-					patientWeightKg: 15,
-					patientAgeYears: 5,
-					carpulesAdministered: 8.0,
+					patientWeightKg: -70,
+					carpulesAdministered: 1.0,
 				},
 			});
 
-			console.log(`[PENTEST 1.2] calculate-safety toxic overdose status: ${res.statusCode}`);
-			assert.equal(res.statusCode, 200);
+			assert.equal(res.statusCode, 400);
 			const body = JSON.parse(res.body);
-			assert.equal(body.calculation.isAnestheticOverdose, true, "Должен быть выставлен флаг передозировки анестетика");
-			assert.ok(body.calculation.clinicalWarnings.some((w: string) => w.includes("ПРЕВЫШЕНА ТОКСИЧЕСКАЯ ДОЗА")));
+			assert.equal(body.message, "Некорректные параметры протокола анестезии");
+		});
+
+		it("1.2. Внутренний расчёт дозировки при сохранении протокола фиксирует передозировку без блокирующего калькулятора (8y)", () => {
+			const calcRes = calculateAnestheticSafety({
+				drug: "articaine",
+				concentrationPct: 4.0,
+				vasoconstrictor: "1:200000",
+				carpuleVolumeMl: 1.7,
+				carpulesAdministered: 8.0,
+				patientWeightKg: 15,
+				patientAgeYears: 5,
+				asaClass: "ASA_I",
+				hasCardiovascularDisease: false,
+			});
+			assert.equal(calcRes.isAnestheticOverdose, true, "Должен быть выставлен флаг передозировки анестетика");
+			assert.ok(calcRes.clinicalWarnings.some((w: string) => w.includes("ПРЕВЫШЕНА ТОКСИЧЕСКАЯ ДОЗА")));
 		});
 
 		it("1.3. Отклоняет создание протокола анестезии с отрицательным весом (HTTP 400)", async (t) => {

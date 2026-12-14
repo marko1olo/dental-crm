@@ -294,6 +294,26 @@ export const rfVpbxRoutes: FastifyPluginAsync<RfVpbxRoutesOptions> = async (
 				method: "POST",
 				path,
 				paramsSchema,
+				verifySignature: async (request, reply) => {
+					const contentLength = Number(request.headers["content-length"] ?? 0);
+					if (Number.isFinite(contentLength) && contentLength > 512 * 1024) {
+						reply.code(413).send({
+							error: "PayloadTooLarge",
+							message: "Размер тела webhook ВАТС превышает 512 КБ.",
+						});
+						return false;
+					}
+					const rawBodyBuffer = extractRawBodyBuffer(request);
+					if (rawBodyBuffer.length > 512 * 1024) {
+						reply.code(413).send({
+							error: "PayloadTooLarge",
+							message: "Размер тела webhook ВАТС превышает 512 КБ.",
+						});
+						return false;
+					}
+					// Tenant-scoped cryptographic HMAC/token verification is enforced fail-closed in processRfVpbxWebhookService
+					return true;
+				},
 				handler: async ({
 					params,
 					runTenantReadTx,

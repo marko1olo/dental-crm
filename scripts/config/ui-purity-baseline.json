@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "DENTE Frontend UI Purity & UI Kit Migration Ratchet (purity stays 0; UI Kit migration ceilings only fall).",
-  "updatedAt": "2026-12-07T18:13:32.064Z",
+  "updatedAt": "2026-12-14T12:30:02.233Z",
   "limits": {
     "circus_or_neon_button": 0,
     "table_row_primary_fence": 0,
@@ -27,15 +27,15 @@
     "reverse_auth_token_order": 0,
     "swallowed_fetch_or_json_fallback": 0,
     "browser_blocking_dialog": 0,
-    "raw_button_outside_ui_kit": 1058,
+    "raw_button_outside_ui_kit": 284,
     "raw_table_outside_ui_kit": 0,
-    "raw_input_outside_ui_kit": 728,
-    "raw_checkbox_radio_outside_ui_kit": 275,
-    "raw_select_outside_ui_kit": 287,
-    "raw_textarea_outside_ui_kit": 198,
-    "raw_slider_date_file_outside_ui_kit": 191,
-    "raw_modal_overlay_outside_ui_kit": 121,
-    "inline_style_token_bypass": 20,
-    "clinical_admin_secret_leak": 41
+    "raw_input_outside_ui_kit": 340,
+    "raw_checkbox_radio_outside_ui_kit": 154,
+    "raw_select_outside_ui_kit": 109,
+    "raw_textarea_outside_ui_kit": 134,
+    "raw_slider_date_file_outside_ui_kit": 86,
+    "raw_modal_overlay_outside_ui_kit": 52,
+    "inline_style_token_bypass": 0,
+    "clinical_admin_secret_leak": 0
   }
 }

@@ -11,6 +11,7 @@
 
 import crypto from "node:crypto";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -42,6 +43,7 @@ import {
 } from "./acquiringProviderAdapter.js";
 
 export const ALFA_DEFAULT_BASE_URL = "https://pay.alfabank.ru/payment/rest";
+const logger = createApiLogger("alfaBankAdapter");
 
 export interface AlfaBankAdapterConfig {
 	readonly userName?: string | undefined;
@@ -529,7 +531,11 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 				if (isPlainRecord(parsedParams)) {
 					payloadOrgId = readStringProp(parsedParams, "organizationId");
 				}
-			} catch {
+			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err) },
+					"[alfaBankAdapter] Failed to parse jsonParams metadata for organizationId hint",
+				);
 				payloadOrgId = undefined;
 			}
 		}

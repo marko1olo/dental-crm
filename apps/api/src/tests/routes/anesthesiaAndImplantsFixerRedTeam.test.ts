@@ -197,14 +197,16 @@ describe("RED TEAM FIXER: ANESTHESIA, IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATIO
 			assert.ok(body.id);
 
 			// Проверка списания со склада (было 10 карпул, списано 2 -> осталось 8)
-			const [inv] = await db.select().from(inventoryItems).where(eq(inventoryItems.id, INVENTORY_ITEM_ID));
-			assert.equal(Number(inv?.stockQuantity), 8);
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				const [inv] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, INVENTORY_ITEM_ID));
+				assert.equal(Number(inv?.stockQuantity), 8);
 
-			// Проверка цены в смете (2 карпулы по 1400 ₽ = 2800 ₽, а НЕ 950 ₽)
-			const items = await db.select().from(treatmentItems).where(and(eq(treatmentItems.organizationId, ORG_ID), eq(treatmentItems.visitId, VISIT_ID)));
-			assert.equal(items.length, 1);
-			assert.equal(items[0]?.unitPriceKopecks, 140000);
-			assert.equal(items[0]?.priceKopecks, 280000);
+				// Проверка цены в смете (2 карпулы по 1400 ₽ = 2800 ₽, а НЕ 950 ₽)
+				const items = await tx.select().from(treatmentItems).where(and(eq(treatmentItems.organizationId, ORG_ID), eq(treatmentItems.visitId, VISIT_ID)));
+				assert.equal(items.length, 1);
+				assert.equal(items[0]?.unitPriceKopecks, 140000);
+				assert.equal(items[0]?.priceKopecks, 280000);
+			});
 		});
 	});
 
@@ -212,7 +214,10 @@ describe("RED TEAM FIXER: ANESTHESIA, IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATIO
 		it("2.1. Удаление анестезии выполняет сторно склада (+2 карпулы) и откат связанной позиции сметы", async (t) => {
 			if (!dbAvailable) return t.skip();
 
-			const [log] = await db.select().from(anesthesiaLogs).where(eq(anesthesiaLogs.organizationId, ORG_ID)).limit(1);
+			const log = await withFixtureTenant(ORG_ID, async (tx) => {
+				const [row] = await tx.select().from(anesthesiaLogs).where(eq(anesthesiaLogs.organizationId, ORG_ID)).limit(1);
+				return row;
+			});
 			assert.ok(log, "Запись анестезии должна существовать");
 
 			const res = await app.inject({
@@ -227,17 +232,19 @@ describe("RED TEAM FIXER: ANESTHESIA, IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATIO
 			assert.equal(body.deletedId, log.id);
 			assert.equal(body.storno?.carpulesReturned, 2);
 
-			// Проверка склада: 8 + 2 = 10 карпул восстановлено
-			const [inv] = await db.select().from(inventoryItems).where(eq(inventoryItems.id, INVENTORY_ITEM_ID));
-			assert.equal(Number(inv?.stockQuantity), 10);
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				// Проверка склада: 8 + 2 = 10 карпул восстановлено
+				const [inv] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, INVENTORY_ITEM_ID));
+				assert.equal(Number(inv?.stockQuantity), 10);
 
-			// Проверка сметы: связанная позиция анестезии удалена
-			const items = await db.select().from(treatmentItems).where(and(eq(treatmentItems.organizationId, ORG_ID), eq(treatmentItems.visitId, VISIT_ID)));
-			assert.equal(items.length, 0);
+				// Проверка сметы: связанная позиция анестезии удалена
+				const items = await tx.select().from(treatmentItems).where(and(eq(treatmentItems.organizationId, ORG_ID), eq(treatmentItems.visitId, VISIT_ID)));
+				assert.equal(items.length, 0);
 
-			// Проверка логов: запись удалена
-			const deletedLogs = await db.select().from(anesthesiaLogs).where(eq(anesthesiaLogs.id, log.id));
-			assert.equal(deletedLogs.length, 0);
+				// Проверка логов: запись удалена
+				const deletedLogs = await tx.select().from(anesthesiaLogs).where(eq(anesthesiaLogs.id, log.id));
+				assert.equal(deletedLogs.length, 0);
+			});
 		});
 	});
 

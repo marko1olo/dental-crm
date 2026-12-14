@@ -12,6 +12,7 @@
 
 import crypto from "node:crypto";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -46,6 +47,7 @@ import {
 
 export const TOCHKA_DEFAULT_BASE_URL =
 	"https://enter.tochka.com/uapi/acquiring/v1.0";
+const logger = createApiLogger("tochkaBankAdapter");
 
 export interface TochkaBankAdapterConfig {
 	readonly bearerToken: string;
@@ -152,7 +154,11 @@ function verifyTochkaJwtToken(
 		if (isPlainRecord(headerJson) && typeof headerJson.alg === "string") {
 			alg = headerJson.alg.toUpperCase();
 		}
-	} catch {
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err) },
+			"[tochkaBankAdapter] Malformed JWS header in webhook token",
+		);
 		return null;
 	}
 
@@ -174,7 +180,11 @@ function verifyTochkaJwtToken(
 				config.webhookPublicKeyPem,
 				Buffer.from(sigB64, "base64url"),
 			);
-		} catch {
+		} catch (err: unknown) {
+			logger.warn(
+				{ err: safeLogError(err) },
+				"[tochkaBankAdapter] JWS RS256 signature verification failed",
+			);
 			sigOk = false;
 		}
 	}
@@ -185,7 +195,11 @@ function verifyTochkaJwtToken(
 			Buffer.from(payloadB64, "base64url").toString("utf8"),
 		);
 		return isPlainRecord(payloadJson) ? payloadJson : null;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err) },
+			"[tochkaBankAdapter] Malformed JWS payload JSON in webhook token",
+		);
 		return null;
 	}
 }
@@ -403,8 +417,17 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 		if (amountStr) {
 			try {
 				paidKop = parseDecimalStringToKopecksBigInt(amountStr);
-			} catch {
-				paidKop = 0n;
+			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err), operationId: input.providerPaymentId },
+					"[tochkaBankAdapter] Malformed decimal amount in payment status response",
+				);
+				throw new AcquiringGatewayError(
+					"tochka",
+					"ACQUIRING_INVALID_RESPONSE",
+					"Некорректный формат суммы в ответе Точка Банка.",
+					502,
+				);
 			}
 		} else {
 			paidKop = readBigIntProp(op, "amount") ?? 0n;
@@ -576,8 +599,17 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 		if (amountStr) {
 			try {
 				amountKop = parseDecimalStringToKopecksBigInt(amountStr);
-			} catch {
-				amountKop = 0n;
+			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err) },
+					"[tochkaBankAdapter] Malformed decimal amount in webhook payload",
+				);
+				throw new AcquiringWebhookVerificationError(
+					"tochka",
+					"Некорректный формат суммы в уведомлении Точка Банка.",
+					401,
+					"ACQUIRING_AMOUNT_MISMATCH",
+				);
 			}
 		} else {
 			amountKop = readBigIntProp(dataObj, "amount") ?? 0n;

@@ -44,6 +44,7 @@
     "check:i18n": "node --max-old-space-size=2048 scripts/check-i18n.mjs",
     "check:backend-rot": "node --max-old-space-size=2048 scripts/check-backend-rot.mjs",
     "check:tracked-ignored": "node --max-old-space-size=2048 scripts/check-tracked-ignored.mjs",
+    "check:scripts-budget": "node --max-old-space-size=1024 scripts/check-scripts-budget.mjs",
     "check:dynamic-imports": "node --max-old-space-size=2048 scripts/check-dynamic-imports.mjs",
     "check:env-contract": "node --import tsx scripts/check-env-contract.mjs",
     "check:guarded-headers": "node --max-old-space-size=2048 scripts/check-guarded-route-headers.mjs",

@@ -366,7 +366,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								archTitle={lowerArchTitle}
 							/>
 						</div>
-						<div className="md:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-[var(--paper)]/85 to-transparent" aria-hidden="true" />
+						<div className="md:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-px bg-[var(--line)]/70" aria-hidden="true" />
 					</div>
 				</OdontogramSharedDefsContext.Provider>
 			</OdontogramIdPrefixContext.Provider>

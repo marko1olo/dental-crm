@@ -6,14 +6,14 @@
     "z-any": 0,
     "double-cast": 0,
     "as-never": 0,
-    "record-cast": 158,
-    "type-assertion": 3070,
-    "non-null-assertion": 538,
+    "record-cast": 84,
+    "type-assertion": 2537,
+    "non-null-assertion": 438,
     "ts-suppression": 0,
     "linter-suppression": 0,
-    "empty-catch": 87,
+    "empty-catch": 69,
     "documented-swallow": 0,
-    "silent-catch": 157,
+    "silent-catch": 77,
     "swallowed-promise": 0,
     "console-noise": 0,
     "prod-imports-test-code": 0,
@@ -30,12 +30,12 @@
     "test-source-grep": 0,
     "test-swallowed-assertion": 0,
     "test-self-mock": 0,
-    "test-early-return-guard": 969,
-    "test-unsafe-double-cast": 1100
+    "test-early-return-guard": 955,
+    "test-unsafe-double-cast": 1020
   },
   "floors": {
-    "prodFiles": 11942,
-    "testFiles": 2701,
-    "tests": 20682
+    "prodFiles": 12079,
+    "testFiles": 2749,
+    "tests": 20891
   }
 }

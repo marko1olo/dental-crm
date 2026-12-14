@@ -13,6 +13,7 @@
 import crypto from "node:crypto";
 import { generateUuidV7, isUuidV7 } from "@dental/shared";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -45,6 +46,7 @@ import {
 } from "./acquiringProviderAdapter.js";
 
 export const YOOKASSA_DEFAULT_BASE_URL = "https://api.yookassa.ru/v3";
+const logger = createApiLogger("yookassaV3Adapter");
 
 /** Official YooKassa notification source IPv4/IPv6 CIDR allowlist */
 export const YOOKASSA_OFFICIAL_WEBHOOK_CIDRS: readonly string[] = [
@@ -192,7 +194,11 @@ function readYookassaAmountKopecks(
 	if (!valueStr) return undefined;
 	try {
 		return parseDecimalStringToKopecksBigInt(valueStr);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), fieldName },
+			"[yookassaV3Adapter] Malformed decimal amount field in YooKassa payload",
+		);
 		return undefined;
 	}
 }

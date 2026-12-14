@@ -9,12 +9,12 @@ import {
 } from "@dental/shared";
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineTenantMutation, defineTenantQuery, type TenantMutationContext } from "../../core/routeFactories.js";
+import { defineTenantMutation, type TenantMutationContext } from "../../core/routeFactories.js";
 import { withSavepoint } from "../../db/rls.js";
 import { anesthesiaLogs, patients, serviceCatalogItems, treatmentItems, users, visits } from "../../db/schema.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { TreatmentConsumablesService } from "../../services/treatmentConsumablesService.js";
-import { calculateSafetyBodySchema, createAnesthesiaLogBodySchema, UUID_REGEX } from "./schemas.js";
+import { createAnesthesiaLogBodySchema, UUID_REGEX } from "./schemas.js";
 
 type QuickCarpuleDeductionResult = Awaited<ReturnType<typeof TreatmentConsumablesService.quickWriteoffCarpules>>;
 type TreatmentItemRecord = typeof treatmentItems.$inferSelect;
@@ -25,25 +25,6 @@ const ANESTHESIA_AUTH = {
 } as const;
 
 export function registerLogsCreateRoute(app: FastifyInstance): void {
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/anesthesia/calculate-safety",
-		permission: "clinical.read",
-		authOptions: ANESTHESIA_AUTH,
-		handler: async ({ principal, request, reply }) => {
-			const staffRole = principal.role ?? null;
-			const evalAccess = evaluateClinicalAccess(staffRole);
-			if (!evalAccess.hasClinicalAccess) {
-				return reply.code(403).send({ error: "PermissionDenied", permission: "clinical.anesthesia.calculate", role: staffRole, message: `Отказ в доступе к калькулятору анестезии: ${evalAccess.reason}` });
-			}
-			const parsed = calculateSafetyBodySchema.safeParse(request.body);
-			if (!parsed.success) {
-				return reply.status(400).send({ message: "Некорректные параметры расчета безопасности анестетика", errors: parsed.error.format() });
-			}
-			const calculation = calculateAnestheticSafety(parsed.data);
-			return reply.status(200).send({ success: true, calculation });
-		},
-	});
 	const createLogHandler = async ({ organizationId: orgId, principal, tx, request, reply }: TenantMutationContext) => {
 		const staffRole = principal.role ?? null;
 		const evalAccess = evaluateClinicalAccess(staffRole);

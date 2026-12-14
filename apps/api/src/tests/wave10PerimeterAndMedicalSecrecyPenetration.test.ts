@@ -656,8 +656,8 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		assert.strictEqual(body.permission, "clinical.write");
 	});
 
-	await suite.test("18. POST /api/anesthesia/calculate-safety — маркетолог блокируется с 403 при вызове клинического калькулятора доз", async () => {
-		const res = await app.inject({
+	await suite.test("18. POST /api/anesthesia/calculate-safety удалён по мандату 8y и POST /api/anesthesia/logs отклоняет маркетолога с 403", async () => {
+		const removedRes = await app.inject({
 			method: "POST",
 			url: "/api/anesthesia/calculate-safety",
 			headers: {
@@ -669,15 +669,30 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 				patientWeightKg: 75,
 			},
 		});
+		assert.strictEqual(removedRes.statusCode, 404);
+
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/anesthesia/logs",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": marketerToken,
+			},
+			payload: {
+				patientId: "00000000-0000-4000-8000-000000000001",
+				drug: "articaine",
+				patientWeightKg: 75,
+			},
+		});
 
 		assert.strictEqual(
 			res.statusCode,
 			403,
-			"Маркетолог не имеет доступа к клиническому расчету безопасности дозировок",
+			"Маркетолог не имеет права создавать протоколы анестезиологического пособия",
 		);
 		const body = JSON.parse(res.payload);
 		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.read");
+		assert.strictEqual(body.permission, "clinical.write");
 	});
 
 	await suite.test("19. DELETE /api/anesthesia/logs/:id — маркетолог блокируется с 403 при попытке удаления протокола анестезии", async () => {

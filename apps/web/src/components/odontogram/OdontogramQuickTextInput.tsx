@@ -141,7 +141,7 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					size="sm"
 					onClick={handleApply}
 					className="max-md:min-h-[44px] max-md:h-11 max-md:px-3 shrink-0"

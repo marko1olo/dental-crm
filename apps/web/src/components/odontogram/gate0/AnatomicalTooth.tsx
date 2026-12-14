@@ -1,7 +1,11 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useId } from "react";
 import type { ToothSurfaceKey } from "@dental/shared";
 import type { Tooth46ContainerProps } from "./tooth46Types";
-import { ToothNumberContext } from "./OdontogramSharedDefsContext";
+import {
+	OdontogramIdPrefixContext,
+	ToothNumberContext,
+	useOdontogramIdPrefix,
+} from "./OdontogramSharedDefsContext";
 import { Tooth11Container } from "./teeth/tooth11/Tooth11Container";
 import { Tooth12Container } from "./teeth/tooth12/Tooth12Container";
 import { Tooth13Container } from "./teeth/tooth13/Tooth13Container";
@@ -97,20 +101,22 @@ export function areAnatomicalToothPropsEqual(prev: AnatomicalToothProps, next: A
 
 export const AnatomicalTooth: React.FC<AnatomicalToothProps> = React.memo((props) => {
 	const { toothNumber, onClick, onSurfaceSelect, isFlipped: isFlippedProp, badgeRadius, badgeCy, ...rest } = props;
+	const existingPrefix = useOdontogramIdPrefix();
+	const rawLocalUid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 	const Component = getToothComponent(toothNumber);
-	if (!Component) return null;
-
-	const isFlipped = isFlippedProp ?? ((toothNumber >= 21 && toothNumber <= 38) || (toothNumber >= 61 && toothNumber <= 75));
-	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
-	const effectiveBadgeRadius = badgeRadius ?? 15.5;
-	const effectiveBadgeCy = badgeCy ?? (isUpper ? (effectiveBadgeRadius > 14 ? 17.5 : (effectiveBadgeRadius > 10 ? 16.0 : 14.0)) : (effectiveBadgeRadius > 14 ? 194.5 : (effectiveBadgeRadius > 10 ? 176.0 : 160.0)));
 	const handleClick = useCallback(
 		(e: React.MouseEvent<SVGSVGElement>) => {
 			onClick?.(e, toothNumber);
 		},
 		[onClick, toothNumber],
 	);
-	return (
+	if (!Component) return null;
+
+	const isFlipped = isFlippedProp ?? ((toothNumber >= 21 && toothNumber <= 38) || (toothNumber >= 61 && toothNumber <= 75));
+	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
+	const effectiveBadgeRadius = badgeRadius ?? 15.5;
+	const effectiveBadgeCy = badgeCy ?? (isUpper ? (effectiveBadgeRadius > 14 ? 17.5 : (effectiveBadgeRadius > 10 ? 16.0 : 14.0)) : (effectiveBadgeRadius > 14 ? 194.5 : (effectiveBadgeRadius > 10 ? 176.0 : 160.0)));
+	const inner = (
 		<ToothNumberContext.Provider value={toothNumber}>
 			<Component
 				{...rest}
@@ -122,5 +128,15 @@ export const AnatomicalTooth: React.FC<AnatomicalToothProps> = React.memo((props
 				onSurfaceSelect={onSurfaceSelect}
 			/>
 		</ToothNumberContext.Provider>
+	);
+
+	if (existingPrefix) {
+		return inner;
+	}
+
+	return (
+		<OdontogramIdPrefixContext.Provider value={`t-${toothNumber}-${rawLocalUid}`}>
+			{inner}
+		</OdontogramIdPrefixContext.Provider>
 	);
 }, areAnatomicalToothPropsEqual);

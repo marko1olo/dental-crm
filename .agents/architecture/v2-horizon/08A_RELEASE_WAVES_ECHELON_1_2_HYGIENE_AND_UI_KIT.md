@@ -435,7 +435,7 @@
 
 ---
 
-### `W11` · Полная Зачистка `imaging/`, `radiology/`, `diagnostics/` & `photography/` (`414` raw, Darkroom Канон и РЗН-Граница, `F3 / F11`)
+### `W11` · Полная Зачистка `imaging/`, `radiology/`, `diagnostics/` & `photography/` (`414` raw, Darkroom Канон и РЗН-Граница, `F3 / F11`) — **🟡 PARTIAL (`H-10`: `imaging/`, `diagnostics/`, `photography/` ✅ DONE `283→0` raw, `174/174` PASS, `31 PNG ACCEPT`; `radiology/` `6acdb58d` 🔒 IN PROGRESS)**
 **Приоритет:** 🟠 P1 (визуальная диагностика, рентген Darkroom и фотопротокол без белых пятен и утечек `ObjectURL`) | **DDL:** Нет
 
 #### I. Контекст, живая телеметрия на диске и бизнес-цена дефекта
@@ -461,7 +461,7 @@
 
 ---
 
-### `W12` · Финальный Хвост UI Kit 2.0: `emr/`, `visit/`, `emergency/`, `anesthesia/`, `copilot/`, `portal/`, `marketing/`, `egisz/` (`370` raw → `0`)
+### `W12` · Финальный Хвост UI Kit 2.0: `emr/`, `visit/`, `emergency/`, `anesthesia/`, `copilot/`, `portal/`, `marketing/`, `egisz/` (`370` raw → `0`) — **🟡 PARTIAL (`documents/` `W12B ✅ DONE`, `doctor/doctor-portal/clinicalAiPersonalize` `W12D ✅ DONE 16 PNG ACCEPT`, `W12A` ✅ DONE `24/24 X-Ray PASS`, `W12B2` & `W12C` 🔒 IN PROGRESS)**
 **Приоритет:** 🟠 P1 (полное обнуление сырого UI по всему приложению, разбивается на 3 параллельных Disjoint-слота) | **DDL:** Нет
 
 #### I. Контекст, живая телеметрия на диске и бизнес-цена дефекта

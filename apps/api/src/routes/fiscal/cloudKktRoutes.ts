@@ -20,6 +20,7 @@ import {
 } from "../../core/routeFactories.js";
 import { fiscalReceiptQueue } from "../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
 import { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
 	CloudKktGatewayError,
@@ -39,6 +40,8 @@ import {
 	loadClinicCloudKktContextInTx,
 } from "../../services/kkt/providers/index.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
+
+const logger = createApiLogger("cloudKktRoutes");
 
 const CLOUD_KKT_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
@@ -144,7 +147,11 @@ function toParsedWebhookBody(
 		try {
 			const parsed: unknown = JSON.parse(text);
 			if (isPlainRecord(parsed)) return parsed;
-		} catch {
+		} catch (err: unknown) {
+			logger.warn(
+				{ err: safeLogError(err), rawLength: rawBuffer.length },
+				"[cloudKkt] Malformed JSON webhook payload",
+			);
 			return {};
 		}
 	}
