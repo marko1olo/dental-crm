@@ -110,11 +110,20 @@ describe("Registry Modules Isolated Unit Tests (registryModules/)", () => {
 
 	it("Security: neutralizes CSV formula injection and escapes serviceDate XSS in A4 HTML", () => {
 		assert.equal(escapeCsvCell("=CMD('calc')"), "'=CMD('calc')");
+		assert.equal(escapeCsvCell(" =CMD('calc')"), "' =CMD('calc')");
 		assert.equal(escapeCsvCell("+SUM(A1:A2)"), "'+SUM(A1:A2)");
+		assert.equal(escapeCsvCell(" +1"), "' +1");
 		assert.equal(escapeCsvCell("@HYPERLINK"), "'@HYPERLINK");
+		assert.equal(escapeCsvCell("\tfoo"), "'\tfoo");
+		assert.equal(escapeCsvCell("\r=1+1"), '"\'\r=1+1"');
 		assert.equal(escapeCsvCell("-cmd"), "'-cmd");
+		assert.equal(escapeCsvCell(" -2+3"), "' -2+3");
 		assert.equal(escapeCsvCell(-1500), "-1500");
+		assert.equal(escapeCsvCell("-1500"), "-1500");
 		assert.equal(escapeCsvCell("-1500.50"), "-1500.50");
+		assert.equal(escapeCsvCell("-1500,50"), '"-1500,50"');
+		assert.equal(escapeCsvCell("Оплата; нал", { delimiter: ";" }), '"Оплата; нал"');
+		assert.equal(escapeCsvCell("Иванов, И.И.", { delimiter: "," }), '"Иванов, И.И."');
 
 		const xssData: DmsRegistryData = {
 			...sampleRegistry,

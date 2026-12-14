@@ -119,7 +119,7 @@ export function AnalyticsHeaderBar({
 				</h2>
 
 				{/* Навигация по подразделам аналитики */}
-				<div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
+				<div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto max-w-full min-w-0">
 					<DenteSegmented
 						ariaLabel="Разделы аналитики"
 						size="sm"

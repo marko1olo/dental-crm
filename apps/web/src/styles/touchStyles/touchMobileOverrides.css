@@ -72,4 +72,35 @@
 		overscroll-behavior: contain;
 		touch-action: pan-y;
 	}
+
+	input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+	select,
+	textarea {
+		font-size: 16px;
+	}
+}
+
+html.mobile-touch-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.mobile-touch-shell select,
+html.mobile-touch-shell textarea {
+	font-size: 16px;
+}
+
+@media (max-height: 500px) and (max-width: 960px) {
+	input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+	select,
+	textarea {
+		font-size: 16px;
+	}
+
+	.dente-ui-btn,
+	.clinical-action-btn {
+		min-height: 44px;
+	}
+
+	.studio-modal-container,
+	.dente-modal-surface,
+	.bottom-sheet-surface {
+		max-height: 92dvh;
+	}
 }

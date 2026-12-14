@@ -24,7 +24,7 @@ export const PnlSummaryCards: React.FC<PnlSummaryCardsProps> = ({ report }) => {
 			</div>
 
 			<div className="pnl-kpi-card">
-				<span className="pnl-kpi-label">Себестоимость (COGS)</span>
+				<span className="pnl-kpi-label">Себестоимость лечения</span>
 				<span className="pnl-kpi-val cogs">
 					<DenteMoney kopecks={rublesToKopecks(report.totalCogsRub)} size="md" align="left" emphasize="debt" className="!text-[19px] !font-extrabold" />
 				</span>
@@ -43,7 +43,7 @@ export const PnlSummaryCards: React.FC<PnlSummaryCardsProps> = ({ report }) => {
 			</div>
 
 			<div className="pnl-kpi-card">
-				<span className="pnl-kpi-label">Расходы клиники (OPEX)</span>
+				<span className="pnl-kpi-label">Операционные расходы</span>
 				<span className="pnl-kpi-val">
 					<DenteMoney kopecks={rublesToKopecks(report.totalOpexRub)} size="md" align="left" className="!text-[19px] !font-extrabold" />
 				</span>
@@ -51,7 +51,7 @@ export const PnlSummaryCards: React.FC<PnlSummaryCardsProps> = ({ report }) => {
 			</div>
 
 			<div className="pnl-kpi-card">
-				<span className="pnl-kpi-label">EBITDA</span>
+				<span className="pnl-kpi-label">Операционная прибыль</span>
 				<span className="pnl-kpi-val ebitda">
 					<DenteMoney kopecks={rublesToKopecks(report.ebitdaRub)} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--info-fg,var(--ink))]" />
 				</span>

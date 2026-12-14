@@ -1,6 +1,8 @@
 import type React from "react";
-import { Download, PlusCircle, Printer, ShieldCheck } from "lucide-react";
-import type { ManagerialPnlReport } from "@dental/shared";
+import { Download, FileDown, PlusCircle, Printer, ShieldCheck } from "lucide-react";
+import { escapeCsvCell, type ManagerialPnlReport } from "@dental/shared";
+import { exportManagerialPnlPdf } from "../../shared/financialReportPdfExporter";
+import { showToast } from "../../../GlobalToast";
 import { DenteButton } from "../../../ui";
 
 export interface PnlActionFooterProps {
@@ -43,7 +45,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 			...report.statutoryExpenses.map((e) => [e.titleRu, e.costNature, String(e.amountRub), `${e.shareOfExpensesPct}%`]),
 		];
 
-		const csvContent = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+		const csvContent = rows.map((r) => r.map((c) => escapeCsvCell(c)).join(";")).join("\r\n");
 		const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");
@@ -53,6 +55,15 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 		link.click();
 		document.body.removeChild(link);
 		URL.revokeObjectURL(url);
+	};
+
+	const handleExportPdf = () => {
+		if (typeof document === "undefined") return;
+		if (!report) {
+			showToast("Данные отчёта ещё загружаются — попробуйте через пару секунд", "info");
+			return;
+		}
+		exportManagerialPnlPdf(report, periodLabel);
 	};
 
 	return (
@@ -84,6 +95,18 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 					leftIcon={<Download className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
 					<span>Экспорт CSV</span>
+				</DenteButton>
+
+				<DenteButton
+					type="button"
+					variant="secondary"
+					className="pnl-footer-btn-secondary"
+					onClick={handleExportPdf}
+					title="Скачать управленческий отчёт в PDF"
+					data-testid="pnl-export-pdf-btn"
+					leftIcon={<FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />}
+				>
+					<span>Скачать PDF</span>
 				</DenteButton>
 
 				<DenteButton

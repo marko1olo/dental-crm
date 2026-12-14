@@ -4,6 +4,7 @@
  * RFC 4180 CSV Export with UTF-8 BOM for Microsoft Excel
  */
 
+import { escapeCsvCell as sharedEscapeCsvCell } from "@dental/shared";
 import {
 	CATEGORY_LABELS,
 	SPECIALTY_LABELS,
@@ -17,19 +18,9 @@ export const UTF8_BOM = "\uFEFF";
 
 export function escapeCsvCell(
 	value: string | number | undefined | null,
-	delimiter: string,
+	delimiter = ";",
 ): string {
-	if (value === null || value === undefined) return "";
-	const str = String(value);
-	if (
-		str.includes(delimiter) ||
-		str.includes('"') ||
-		str.includes("\n") ||
-		str.includes("\r")
-	) {
-		return `"${str.replace(/"/g, '""')}"`;
-	}
-	return str;
+	return sharedEscapeCsvCell(value, { delimiter });
 }
 
 /**

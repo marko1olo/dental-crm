@@ -1,4 +1,5 @@
 import {
+	escapeCsvCell,
 	type GeneralCleaningJournalRecord,
 	type GeneralCleaningLog,
 	generateGeneralCleaningJournalPrintHtml,
@@ -91,7 +92,10 @@ export function exportGeneralCleaningLogsCsv(logs: GeneralCleaningLog[]): void {
 		l.uvIrradiationMinutes ?? "",
 		l.operatorName || "",
 	]);
-	const csvContent = [headers.join(";"), ...rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";"))].join("\r\n");
+	const csvContent = [
+		headers.map((h) => escapeCsvCell(h, { delimiter: ";" })).join(";"),
+		...rows.map((r) => r.map((c) => escapeCsvCell(c, { delimiter: ";" })).join(";")),
+	].join("\r\n");
 	const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");

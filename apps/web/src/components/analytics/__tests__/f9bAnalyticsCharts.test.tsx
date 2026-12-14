@@ -44,6 +44,7 @@ import {
 	ExecutiveFinancialSummary,
 	buildExecutiveFinancialChartModel,
 	createEmptySummary,
+	filterTimeseriesByBrushRange,
 	type FinancialSummaryData,
 } from "../ExecutiveFinancialSummary";
 
@@ -373,5 +374,29 @@ describe("F9-B Analytics Charts (6G Verification)", () => {
 		);
 		assert.ok(cardHtml.includes("curator-stage-action-btn"), "Кнопка этапа использует curator-stage-action-btn для переноса на мобильных без клиппинга");
 		assert.ok(cardHtml.includes("col-span-2"), "Название плана лечения занимает полную ширину сетки на мобильных");
+	});
+
+	test("H-33: filterTimeseriesByBrushRange и buildExecutiveFinancialChartModel пересчитывают выручку за выбранный интервал", () => {
+		const summary: FinancialSummaryData = {
+			...createEmptySummary(),
+			totalRevenueKopecks: 600_000,
+			timeseries: [
+				{ bucketKey: "2026-12-01", label: "01.12", revenueKopecks: 100_000, previousPeriodKopecks: 80_000, paymentsCount: 2 },
+				{ bucketKey: "2026-12-02", label: "02.12", revenueKopecks: 200_000, previousPeriodKopecks: 150_000, paymentsCount: 3 },
+				{ bucketKey: "2026-12-03", label: "03.12", revenueKopecks: 300_000, previousPeriodKopecks: 250_000, paymentsCount: 5 },
+			],
+			isEmpty: false,
+		};
+		const filtered = filterTimeseriesByBrushRange(summary.timeseries ?? [], {
+			fromDate: "2026-12-02",
+			toDate: "2026-12-03",
+		});
+		assert.equal(filtered.length, 2);
+		const model = buildExecutiveFinancialChartModel(summary, {
+			fromDate: "2026-12-02",
+			toDate: "2026-12-03",
+		});
+		assert.equal(model.filteredRevenueKopecks, 500_000);
+		assert.equal(model.brushPoints.length, 3);
 	});
 });

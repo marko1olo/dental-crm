@@ -74,17 +74,23 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 						<span className="text-[11px] font-semibold text-[var(--ink-muted)] block">
 							Услуги по направлениям
 						</span>
-						<div className="grid grid-cols-2 gap-1.5 text-xs">
-							{data.serviceStructure.map((s) => (
-								<div
-									key={s.category}
-									className="p-1.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]/40 flex flex-col justify-between"
-								>
-									<span className="text-[11px] text-[var(--ink-muted)] truncate">{normalizeServiceCategoryRu(s.category)}</span>
-									<span className="font-semibold text-[var(--ink)] mt-0.5">{s.formattedRevenue}</span>
-								</div>
-							))}
-						</div>
+						{data.serviceStructure.length > 0 ? (
+							<div className="grid grid-cols-2 gap-1.5 text-xs">
+								{data.serviceStructure.map((s, idx) => (
+									<div
+										key={`${s.category}-${idx}`}
+										className="p-1.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]/40 flex flex-col justify-between"
+									>
+										<span className="text-[11px] text-[var(--ink-muted)] truncate">{normalizeServiceCategoryRu(s.category)}</span>
+										<span className="font-semibold text-[var(--ink)] mt-0.5">{s.formattedRevenue}</span>
+									</div>
+								))}
+							</div>
+						) : (
+							<div className="p-3 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]/50 text-xs text-[var(--ink-muted)] text-center">
+								Нет оказанных услуг за выбранный период
+							</div>
+						)}
 					</div>
 				</div>
 
@@ -101,7 +107,11 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 					</div>
 
 					<div className="space-y-2">
-						{data.doctors.map((doc, idx) => (
+						{data.doctors.length === 0 ? (
+							<div className="p-4 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]/60 text-xs text-[var(--ink-muted)] text-center">
+								Нет проведённых приёмов по специалистам за выбранный период.
+							</div>
+						) : data.doctors.map((doc, idx) => (
 							<div
 								key={doc.id}
 								className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]/60 flex flex-col gap-1.5 text-xs"
@@ -122,7 +132,7 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 									<div className="flex items-center gap-3">
 										<span>{doc.visitsCount} визитов ({doc.chairHours}ч)</span>
 										<span className="font-medium text-[var(--primary)]">
-											Recall {doc.rebookingPercent}%
+											Повторная явка {doc.rebookingPercent}%
 										</span>
 									</div>
 								</div>
@@ -132,15 +142,15 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 				</div>
 			</div>
 
-			{/* 3 Секция: Когорты удержания пациентов Recall (3/6/12 мес) и WhatsApp */}
+			{/* 3 Секция: Когорты возвращаемости пациентов (3/6/12 мес) и WhatsApp */}
 			<div className="p-3.5 sm:p-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-3">
 				<div className="flex items-center justify-between">
 					<h2 className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-1.5">
 						<Activity className="w-3.5 h-3.5 text-current" />
-						Удержание пациентов по когортам визитов (Recall ≥ 70%)
+						Возвращаемость пациентов (норма ≥ 70%)
 					</h2>
 					<span className="text-xs text-[var(--ink-muted)] hidden sm:inline">
-						Генерация сообщения WhatsApp
+						Генерация сообщения в мессенджер
 					</span>
 				</div>
 
@@ -186,7 +196,7 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 											onCopyWhatsapp(cohort.messageTemplate, cohort.cohortKey)
 										}
 										clinicalAutonomy
-										title="Скопировать шаблон приглашения в WhatsApp"
+										title="Скопировать шаблон приглашения в мессенджер"
 										leftIcon={
 											isCopied ? (
 												<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />
@@ -195,7 +205,7 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 											)
 										}
 									>
-										{isCopied ? "Скопировано в буфер!" : "Шаблон WhatsApp"}
+										{isCopied ? "Скопировано в буфер!" : "В мессенджер"}
 									</DenteButton>
 								</div>
 							);

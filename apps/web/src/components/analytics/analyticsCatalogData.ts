@@ -14,7 +14,13 @@
 import { isPlainRecord } from "../../lib/apiResponseHandler.js";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
-import { formatCurrency, formatKopecksToRub, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	escapeCsvCell,
+	formatCurrency,
+	formatKopecksToRub,
+	kopecksToRubles,
+	rublesToKopecks,
+} from "@dental/shared";
 
 function calcSharePercent(numerator: number, denominator: number): number {
 	if (denominator <= 0) return 0;
@@ -382,22 +388,32 @@ export async function fetchClinicAnalyticsSSOT(
 			? payload.topProcedures.filter(isPlainRecord)
 			: [];
 		const totalProcCount = rawProcs.reduce((acc: number, p) => acc + (readNumProp(p, "count") ?? 0), 0);
-		const serviceStructure: ServiceCategoryDistribution[] = rawProcs.map((p) => {
+		const groupedProcs = new Map<string, { count: number; revenueKopecks: number }>();
+		for (const p of rawProcs) {
+			const cat = normalizeServiceCategoryRu(readStrProp(p, "title") || readStrProp(p, "category") || "Процедура");
 			const rawRevKop = readNumProp(p, "revenueKopecks");
 			const revKop =
 				rawRevKop !== undefined
 					? Math.round(rawRevKop)
 					: rublesToKopecks(readNumProp(p, "revenueRub") ?? 0);
 			const count = readNumProp(p, "count") ?? 0;
-			const sharePct = calcSharePercent(count, totalProcCount);
-			return {
-				category: normalizeServiceCategoryRu(readStrProp(p, "title") || readStrProp(p, "category") || "Процедура"),
-				count,
-				revenueKopecks: revKop,
-				sharePercent: sharePct,
-				formattedRevenue: formatKopecksToRubles(revKop),
-			};
-		});
+			const prev = groupedProcs.get(cat);
+			if (prev) {
+				prev.count += count;
+				prev.revenueKopecks += revKop;
+			} else {
+				groupedProcs.set(cat, { count, revenueKopecks: revKop });
+			}
+		}
+		const serviceStructure: ServiceCategoryDistribution[] = Array.from(groupedProcs.entries()).map(
+			([category, agg]) => ({
+				category,
+				count: agg.count,
+				revenueKopecks: agg.revenueKopecks,
+				sharePercent: calcSharePercent(agg.count, totalProcCount),
+				formattedRevenue: formatKopecksToRubles(agg.revenueKopecks),
+			}),
+		);
 
 		const repeatPct =
 			typeof kpis.repeatPatientsPercent === "number"
@@ -466,29 +482,50 @@ export function exportAnalyticsToCsv(data: ClinicAnalyticsSSOT, clinicName?: str
 	if (typeof window === "undefined" && typeof globalThis.document === "undefined") return;
 
 	const resolvedClinicName = (clinicName || "").trim() || "DENTE CRM";
+	const row = (cells: readonly (string | number | undefined | null)[]): string =>
+		cells.map((c) => escapeCsvCell(c, { delimiter: "," })).join(",");
+
 	const lines: string[] = [
-		`"${resolvedClinicName} — Управленческая аналитика и финансовый отчет"`,
-		`"Период:","${data.periodLabel}"`,
-		`"Дата выгрузки:","${new Date().toLocaleDateString("ru-RU")} ${new Date().toLocaleTimeString("ru-RU")}"`,
-		`"Выручка кассы (₽):",${kopecksToRubles(data.revenueKopecks)}`,
-		`"Средний чек (₽):",${kopecksToRubles(data.averageCheckKopecks)}`,
-		`"Загрузка кресел (%):",${data.chairOccupancyPercent}`,
-		`"Повторная явка пациентов (%):",${data.rebookingRatePercent}`,
-		`"Всего визитов:",${data.totalVisitsCount}`,
-		`"Завершенных приёмов:",${data.completedVisitsCount}`,
-		`"Неявок (No-Show):",${data.noShowVisitsCount}`,
+		row([`${resolvedClinicName} — Управленческая аналитика и финансовый отчет`]),
+		row(["Период:", data.periodLabel]),
+		row([
+			"Дата выгрузки:",
+			`${new Date().toLocaleDateString("ru-RU")} ${new Date().toLocaleTimeString("ru-RU")}`,
+		]),
+		row(["Выручка кассы (₽):", kopecksToRubles(data.revenueKopecks)]),
+		row(["Средний чек (₽):", kopecksToRubles(data.averageCheckKopecks)]),
+		row(["Загрузка кресел (%):", data.chairOccupancyPercent]),
+		row(["Повторная явка пациентов (%):", data.rebookingRatePercent]),
+		row(["Всего визитов:", data.totalVisitsCount]),
+		row(["Завершенных приёмов:", data.completedVisitsCount]),
+		row(["Неявок (No-Show):", data.noShowVisitsCount]),
 		"",
-		`"Структура оплат (касса)"`,
-		`"Способ оплаты","Сумма (₽)","Доля (%)"`,
-		...data.paymentBreakdown.methods.map(
-			(m) => `"${m.label}",${kopecksToRubles(m.amountKopecks)},${m.percent}`,
+		row(["Структура оплат (касса)"]),
+		row(["Способ оплаты", "Сумма (₽)", "Доля (%)"]),
+		...data.paymentBreakdown.methods.map((m) =>
+			row([m.label, kopecksToRubles(m.amountKopecks), m.percent]),
 		),
 		"",
-		`"Рейтинг врачей клиники"`,
-		`"Врач","Специальность","Выручка (₽)","Приёмов","Часов в кресле","Средний чек (₽)","Повторная запись (%)"`,
-		...data.doctors.map(
-			(d) =>
-				`"${d.name}","${d.specialty}",${kopecksToRubles(d.revenueKopecks)},${d.visitsCount},${d.chairHours},${kopecksToRubles(d.averageCheckKopecks)},${d.rebookingPercent}`,
+		row(["Рейтинг врачей клиники"]),
+		row([
+			"Врач",
+			"Специальность",
+			"Выручка (₽)",
+			"Приёмов",
+			"Часов в кресле",
+			"Средний чек (₽)",
+			"Повторная запись (%)",
+		]),
+		...data.doctors.map((d) =>
+			row([
+				d.name,
+				d.specialty,
+				kopecksToRubles(d.revenueKopecks),
+				d.visitsCount,
+				d.chairHours,
+				kopecksToRubles(d.averageCheckKopecks),
+				d.rebookingPercent,
+			]),
 		),
 	];
 

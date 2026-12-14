@@ -18,6 +18,8 @@ export interface DenteVirtualTableProps<T> {
 	readonly overscan?: number | undefined;
 	readonly onRowClick?: ((row: T, index: number) => void) | undefined;
 	readonly renderMobileCard?: ((row: T, index: number) => React.ReactNode) | undefined;
+	readonly footerCells?: readonly React.ReactNode[] | undefined;
+	readonly mobileFooter?: React.ReactNode | undefined;
 	readonly emptyState?: React.ReactNode | undefined;
 	readonly ariaLabel?: string | undefined;
 	readonly className?: string | undefined;
@@ -39,6 +41,8 @@ export function DenteVirtualTable<T>({
 	overscan = 4,
 	onRowClick,
 	renderMobileCard,
+	footerCells,
+	mobileFooter,
 	emptyState,
 	ariaLabel = "Таблица данных",
 	className = "",
@@ -109,7 +113,7 @@ export function DenteVirtualTable<T>({
 				{/* Desktop Virtualized Table */}
 				<table
 					aria-label={ariaLabel}
-					className="w-full border-collapse text-left max-md:hidden"
+					className="dente-table w-full border-collapse text-left max-md:hidden"
 				>
 					<thead className="sticky top-0 z-10 bg-[var(--paper-soft)] border-b border-[var(--line)]">
 						<tr>
@@ -184,6 +188,30 @@ export function DenteVirtualTable<T>({
 							</tr>
 						) : null}
 					</tbody>
+					{footerCells && footerCells.length > 0 ? (
+						<tfoot className="sticky bottom-0 z-10 bg-[var(--paper-soft)] border-t border-[var(--line)]">
+							<tr>
+								{columns.map((col, idx) => (
+									<td
+										key={col.key}
+										className={[
+											"px-3 py-2.5 text-xs font-bold text-[var(--ink)] whitespace-nowrap",
+											col.align === "right"
+												? "text-right"
+												: col.align === "center"
+													? "text-center"
+													: "text-left",
+											col.widthClass || "",
+										]
+											.filter(Boolean)
+											.join(" ")}
+									>
+										{footerCells[idx] ?? null}
+									</td>
+								))}
+							</tr>
+						</tfoot>
+					) : null}
 				</table>
 
 				{/* Mobile Apple HIG GroupedList Polymorphism (<= 768px) */}
@@ -256,6 +284,10 @@ export function DenteVirtualTable<T>({
 
 					{bottomSpacerPx > 0 ? (
 						<div aria-hidden="true" style={{ height: bottomSpacerPx }} />
+					) : null}
+
+					{mobileFooter ? (
+						<div className="w-full px-4 py-2.5 bg-[var(--paper-soft)]">{mobileFooter}</div>
 					) : null}
 				</div>
 			</div>

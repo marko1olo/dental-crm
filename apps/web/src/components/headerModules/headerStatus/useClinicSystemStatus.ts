@@ -173,7 +173,7 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 	const connectionLabel = !isBrowserOnline
 		? "Офлайн"
 		: isReconnecting
-			? "Повторное подключение..."
+			? "Подключение"
 			: isOnline
 				? "Клиника онлайн"
 				: "Офлайн-режим";

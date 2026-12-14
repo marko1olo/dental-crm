@@ -7,7 +7,7 @@
  * Инвариант: отсутствие вызовов toISOString (календарные даты передаются на сервер как есть).
  */
 
-import { formatRubles } from "@dental/shared";
+import { escapeCsvCell, formatRubles } from "@dental/shared";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 
 export interface DoctorPayrollItem {
@@ -137,16 +137,19 @@ export function exportDoctorPayrollToCsv(
 		"К выплате (руб)",
 	];
 
+	const rowLine = (cells: readonly (string | number | undefined | null)[]): string =>
+		cells.map((c) => escapeCsvCell(c)).join(";");
+
 	const csvLines: string[] = [
-		`"Ведомость начисления заработной платы врачам — ${periodLabel}"`,
-		headers.map((h) => `"${h}"`).join(";"),
+		rowLine([`Ведомость начисления заработной платы врачам — ${periodLabel}`]),
+		rowLine(headers),
 	];
 
 	for (const row of rows) {
 		csvLines.push(
-			[
-				`"${row.doctorName.replace(/"/g, '""')}"`,
-				`"${row.specialty.replace(/"/g, '""')}"`,
+			rowLine([
+				row.doctorName,
+				row.specialty,
 				row.appointmentsCompleted,
 				Math.round(row.servicesRenderedRub),
 				Math.round(row.materialsCostRub),
@@ -154,23 +157,23 @@ export function exportDoctorPayrollToCsv(
 				Math.round(row.netRevenueRub),
 				`${row.commissionPercent.toFixed(1)}%`,
 				Math.round(row.payoutRub),
-			].join(";"),
+			]),
 		);
 	}
 
 	if (totals) {
 		csvLines.push(
-			[
-				`"Итого по клинике"`,
-				`"-"`,
+			rowLine([
+				"Итого по клинике",
+				"-",
 				totals.totalAppointmentsCompleted,
 				Math.round(totals.totalServicesRenderedRub),
 				Math.round(totals.totalMaterialsCostRub),
 				Math.round(totals.totalLabCostRub),
 				Math.round(totals.totalNetRevenueRub),
-				`"-"`,
+				"-",
 				Math.round(totals.totalPayoutRub),
-			].join(";"),
+			]),
 		);
 	}
 
@@ -198,16 +201,19 @@ export function exportAssistantPayrollToCsv(
 		"К выплате на руки (руб)",
 	];
 
+	const rowLine = (cells: readonly (string | number | undefined | null)[]): string =>
+		cells.map((c) => escapeCsvCell(c)).join(";");
+
 	const csvLines: string[] = [
-		`"Ведомость начисления заработной платы ассистентам — ${periodLabel}"`,
-		headers.map((h) => `"${h}"`).join(";"),
+		rowLine([`Ведомость начисления заработной платы ассистентам — ${periodLabel}`]),
+		rowLine(headers),
 	];
 
 	for (const row of rows) {
 		csvLines.push(
-			[
-				`"${row.assistantName.replace(/"/g, '""')}"`,
-				`"${row.role.replace(/"/g, '""')}"`,
+			rowLine([
+				row.assistantName,
+				row.role,
 				row.shiftsCount,
 				row.hoursWorked,
 				row.appointmentsAssisted,
@@ -217,7 +223,7 @@ export function exportAssistantPayrollToCsv(
 				Math.round(row.radiographPayoutRub + row.surgeryPayoutRub),
 				Math.round(row.ndflTaxRub),
 				Math.round(row.payoutRub),
-			].join(";"),
+			]),
 		);
 	}
 

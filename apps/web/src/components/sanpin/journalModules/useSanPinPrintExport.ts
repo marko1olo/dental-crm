@@ -5,6 +5,7 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
+import { escapeCsvCell } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { handleGenerateMonthlySterilizationLog } from "../AutoclavePrintHelpers";
@@ -29,11 +30,41 @@ export function useSanPinPrintExport(
 	};
 
 	const handleExportCsv = () => {
-		const header = "Дата,Время,Цикл,Автоклав,Температура C,Давление бар,Экспозиция мин,Индикатор,Результат,Крафт-пакеты,Оператор\n";
-		const rows = filteredCycles.map((c) =>
-			`"${c.date}","${c.time}","№${c.cycleNumber}","${c.autoclaveCode} (${c.autoclaveModel})",${c.temperatureC},${c.pressureBar},${c.durationMin},"${c.indicatorClass} класс","${c.isIndicatorNorm ? "Норма" : "Брак"}","${c.pouchCodes.join("; ")}","${c.operatorName}"`
-		).join("\n");
-		const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+		const header = [
+			"Дата",
+			"Время",
+			"Цикл",
+			"Автоклав",
+			"Температура C",
+			"Давление бар",
+			"Экспозиция мин",
+			"Индикатор",
+			"Результат",
+			"Крафт-пакеты",
+			"Оператор",
+		]
+			.map((h) => escapeCsvCell(h, { delimiter: "," }))
+			.join(",");
+		const rows = filteredCycles
+			.map((c) =>
+				[
+					c.date,
+					c.time,
+					`№${c.cycleNumber}`,
+					`${c.autoclaveCode} (${c.autoclaveModel})`,
+					c.temperatureC,
+					c.pressureBar,
+					c.durationMin,
+					`${c.indicatorClass} класс`,
+					c.isIndicatorNorm ? "Норма" : "Брак",
+					c.pouchCodes.join("; "),
+					c.operatorName,
+				]
+					.map((cell) => escapeCsvCell(cell, { delimiter: "," }))
+					.join(","),
+			)
+			.join("\r\n");
+		const blob = new Blob([`\uFEFF${header}\r\n${rows}`], { type: "text/csv;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
 		const now = new Date();
 		const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;

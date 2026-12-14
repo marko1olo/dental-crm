@@ -1,6 +1,6 @@
 # ⚡ DENTE CRM — Полная Обойма Боевых Карточек для Субагентов Hydrogen (`H-1 → H-32`, Zero-Guessing Execution Pack)
 
-> **Дата актуализации:** `2026-12-10` | **Синхронизировано с:** `HEAD = 3c815af616+` (`DDL 0343` в `main`) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**12 томов `08A..08L`, 60 волн `W01–W60`**)
+> **Дата актуализации:** `2026-12-14` | **Синхронизировано с:** `HEAD = aa1e601fcb+` (`DDL 0343` в `main`, слот `0344` выдан `W18`) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**13 томов `08A..08M`, 65 волн `W01–W65`**)
 > **Главная идея:** Неоны (`High`) закрыли самые тяжёлые архитектурные мины и расписали до байта каждый контракт в `08A–08L`. **Гидрогены (`Medium`)** берут любую **свободную (`⏳ OPEN`)** карточку ниже (`H-2..H-32`), читают указанный раздел тома `08A–08L` целиком и доводят её до `100% DONE` с первого прохода — **НЕ повторяя уже закрытые `✅ DONE` и НЕ залезая в `🔒 IN PROGRESS`!**
 
 ---
@@ -18,15 +18,18 @@
   - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов — `✅ DONE 4dcbe4af9c`)
   - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
-  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (`525e4b6ec9`), **`H-9` (`W10`)** (`299d27fe2f`), **`H-24` (`W50`)** (`823fd25130`), **`H-26` (`W52`)** (`48/48 + 5/5 PASS`, `api/shared/n8n tsc=0`, `openapi:check=0`, `backend-rot=0`), **`Dentist-Chats-Verbatim-Miner`** (`DENTIST_CHATS_PAIN_MINING_VERBATIM_DOSSIER.md`) — **`✅ DONE`**!
-- **🔒 СЕЙЧАС В РАБОТЕ (`5/6` кодовых слотов — СТОП-ЗОНЫ!):**
+  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (`525e4b6ec9`), **`H-9` (`W10`)** (`299d27fe2f`), **`H-24` (`W50`)** (`823fd25130`), **`H-26` (`W52`)** (`aa1e601fcb`), **`Dentist-Chats-Verbatim-Miner`** (`823fd25130`), **`H-17 / W23-A`** (`f5a3cb83cf`: `taxDeductionBatchService 1814L→40L` + `commerceMl.ts 1201L→199L` + XXE `400`, `62/62 PASS`, `api tsc=0`, `openapi:check=0`) — **`✅ DONE`**!
+- **🔒 СЕЙЧАС В РАБОТЕ (`6/6` кодовых слотов — СТОП-ЗОНЫ!):**
   - `H-7` (`f73732ef`: `W08` `settings/` & `settings-onboarding/`)
   - `H-10` (`6353420a`: `W11` `imaging/`, `diagnostics/`, `photography/`)
   - `H-30` (`ff22f379`: `W57C` 3D WebP Hybrid + `ArchGingivalMarginOverlay`)
-  - `H-33 P1` (`6ecbbd95`: `W61` Фаза 1 — CSV/charts/A4 PDF/scale, доработка по `REJECT` `aff05e87`)
   - `W07-R / H-34 UI` (`3c58acf5`: `#schedule` редизайн единым каноном карточек и шкалы времени)
-- **🟡 PARTIAL (код/UI DONE, остался только DDL-хвост):**
+  - **`W18`** (`DDL 0344`: `PaymentFiscalSaga`, 3-филиальный клиринг, `acquiring_reconcile`, ФФД 1.2 + `components/billing/**`)
+  - **`H-11 / W12A`** (`emr/`, `visit/`, `treatment-plans/`, `orthodontics/`, `anesthesia/`, `emergency/` UI Kit 2.0 + `fetch` API)
+- **🟡 PARTIAL (часть закрыта в `main`, остаток открыт):**
+  - `H-33` (`W61`: **Phase 1 ✅ DONE** — CSV Formula Injection вне `settings/`, `DenteChartCard` Brush/Hatch, кириллический A4 PDF, CSS DAG `data-density`/`reduced_motion`/`150%`, `WEB_TSC_8192=0`, `42/42` + `12/12` PASS, `9 PNG 2× flash ACCEPT`; **Phase 2 ⏳ OPEN** — подключение `useSettingsV2.ts`/`DoctorThemeSelectorCard`/1-ZIP поддержки после закрытия `H-7`)
   - `H-15` (`W21` — `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `offlineMergeReconcilerService` + `OfflineConflictResolutionDialog` в `main`; остаётся DDL `0345_sync_outbox_tombstones_and_backfill.sql` + `syncTombstonesService`/`mediaBackfillWorker`)
+  - `H-17` (`W23` — **`W23-A ✅ DONE`**; **`W23-B/C/D ⏳ OPEN`** — `structured.ts`, `photoBridgeRoutes.ts`, `cloudRelayClient.ts`, `financialArmorService.ts` и др.)
 - **🟢 СВОБОДНЫ В ОЧЕРЕДИ ЗАПУСКА (`⏳ OPEN`, без коллизий DDL брать строго по порядку из `00_MASTER_EXECUTION_ORDER.md`!):**
   1. *Сразу на ближайшие свободные слоты (0 DDL):* **`H-33 Фаза 2`** (сразу после `H-7`), **`H-26`** (`W52` CalDAV/Payme/Click/Kaspi/Stripe/n8n — следующий запуск на слот `H-24`), **`H-28`** (`W53+W55` L0 Self-Heal + `dente-diag.zip` после `H-7`), **`H-11`** (`W12A/B/C`), **`H-12`** (`W13+W14`), **`H-17`** (`W23A/B/C`), **`H-18`** (`W25`), **`H-4..H-6`** (`W06B–D`).
   2. *Затем DDL-волны строго по 1 слоту на DDL-вершину (`0344+`):* `W18` (`0344`) → `H-15 tail` (`0345`) → `H-19A..F` (`W32–W37`) → `H-34 P2` (`W62` Пн–Вс графики/отпуска), `H-35` (`W63/W47` Склад ⇄ У кресел), `H-36` (`W64` СФР/премии/налоги), `H-37` (`W65` после `W57C`) → `H-31 + H-32` (`W58–W60`) → `H-38..H-46` (`0364..0371`, подтверждённые дыры из фидбека врачей; `H-42` `0` DDL после `W57C`!) → `H-20A..F` (`W38–W48`) → финал **`H-2`/`H-3`/`W30`/`W31`**!
@@ -101,7 +104,7 @@
 - **Цель:** Заменить `~280` raw контролов на Darkroom UI Kit 2.0, перевести `fetch` в клиенты с `AbortController`, проверить `URL.revokeObjectURL` на всех unmount и `check:med-device-redlines = EXIT 0`.
 - **DoD:** `check:ui-purity` + `check:med-device-redlines` = **`EXIT 0`**; `4-State PNG` + `flash` = **`ACCEPT`**.
 
-### Карточка `H-11` · ⏳ OPEN · UI Kit 2.0 Финальный Хвост `W12A / W12B / W12C` (`370` raw → `0` по всему вебу!)
+### Карточка `H-11` · 🔒 IN PROGRESS (`W12A`; `W12B/W12C` ⏳ OPEN) · UI Kit 2.0 Финальный Хвост `W12A / W12B / W12C` (`370` raw → `0` по всему вебу!)
 - **Том-опора:** [`08A` (`W12`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
 - **Резать на 3 независимых Гидрогена:** `W12A` (`emr/`, `visit/`, `emergency/`, `anesthesia/`, `orthodontics/`, `treatment-plans/` + фиксация `dir="ltr"` на контейнере Wheeler из `08G`!), `W12B` (`copilot/`, `ui/`, `workspace/`, `headerModules/`, `doctor-portal/` + фикс обрезания `"Автономный кабинет врача D..."`), `W12C` (`egisz/`, `communications/`, `marketing/`, `portal/`).
 - **DoD:** `npm run check:ui-purity` по всему фронту = **`0` (`EXIT 0`)**; `4-State PNG` по каждому пакету + `flash` = **`ACCEPT`**.
@@ -125,7 +128,7 @@
 
 ### Карточка `H-16` · ✅ DONE (`W22`) · Распил `AppLogicContext` (`128 → 5` Zustand v5 + `useShallow`, `0` лишних ре-рендеров, `48/48` тестов, `2× flash ACCEPT`)
 
-### Карточка `H-17` · ⏳ OPEN · Распил Топ-Монолитов Бэкенда (`taxDeductionBatchService` 1814L + `commerceMl` + `photoBridgeRoutes`, `W23`)
+### Карточка `H-17` · 🟡 PARTIAL (`W23-A ✅ DONE`; `W23-B/C/D ⏳ OPEN`) · Распил Топ-Монолитов Бэкенда (`taxDeductionBatchService` 1814L→40L + `commerceMl` 1201L→199L + `photoBridgeRoutes`, `W23`)
 - **Том-опора:** [`08B` (`W23`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) + скилл `decomposer`!
 - **Резать на 3 параллельных Гидрогена (`W23A/B/C`):** 3-слойная нарезка `Routes (<=250L) -> Service (<=350L) -> Pure/Repo (<=350L)`, XXE-защита в `commerceMlXmlParser`, проверка под `DENTE_STRICT_TENANT_DB_TRAP=1`.
 - **DoD:** `api tsc = 0`, `check:backend-rot = 0`, `openapi:check = 0`, тесты всех извлечённых `*.pure.ts` = **`PASS`**.
@@ -239,7 +242,7 @@
 
 ## 🎯 ЭШЕЛОН XIII (`08M`): Конкурентный Рывок, Закрытие Багов и Бухгалтерия (`W61–W65`, `H-33..H-37`)
 
-### Карточка `H-33` · ⏳ OPEN · CSV Formula Injection Fix, Реальные `table_density` / `reduced_motion`, 150% + Live Preview, Графики Brush/PDF и 1-ZIP Поддержка (`W61`)
+### Карточка `H-33` · 🟡 PARTIAL (`Phase 1 ✅ DONE` — CSV вне `settings/`, Charts Brush, A4 PDF, `150%`/density/reduced-motion CSS; `Phase 2` `settings/` ждёт `H-7`) · CSV Formula Injection Fix, Реальные `table_density` / `reduced_motion`, 150% + Live Preview, Графики Brush/PDF и 1-ZIP Поддержка (`W61`)
 - **Том-опора:** [`08M` (Волна `W61`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08M_COMPETITIVE_PARITY_PLUS_UX_PAYROLL_WAREHOUSE_AND_SECURITY_WAVES.md) + [`DENTAL_FIRST_COMPETITIVE_DEEP_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/docs/competitive-audit/DENTAL_FIRST_COMPETITIVE_DEEP_AUDIT.md)
 - **Скоуп (`0` DDL, строго не трогать `features/settings-onboarding/**` пока не закрыт `H-7` `f73732ef`! Можно начать с `shared/ + analytics/ + finance/pnl/ + styles/ + ui/charts/`):** `packages/shared/src/insurance/registryModules/registrySanitizer.ts`, `apps/web/src/components/analytics/{analyticsCsvUtils.ts,ExecutiveAnalyticsStudioModal.tsx}`, `apps/web/src/components/finance/pnl/dashboardModules/PnlActionFooter.tsx`, `apps/web/src/components/payroll/DoctorPayrollReport.tsx`, `apps/web/src/components/ui/charts/DenteChartCard.tsx`, `apps/web/src/styles/contrast-fixes.css`, `apps/web/src/styles/02-*.css`, `apps/web/src/lib/themeClasses.ts`, `apps/web/src/components/headerModules/headerStatus/StatusBlockQuickActions.tsx` (+ после закрытия `H-7`: `useSettingsV2.ts`, `DoctorThemeSelectorCard.tsx`, `ItAdminDiagnosticsTab.tsx`, `OfflineBackupVaultPanel.tsx`).
 - **Ключевые инварианты:** 1) Перевести `analyticsCsvUtils.ts`, `PnlActionFooter.tsx` и все остальные CSV-экспорты на единый `escapeCsvCell` против `=`, `+`, `@`, `-` (не портя отрицательные числа `-1500.00` в числовых колонках!); 2) В `syncImmediateClientEffects` прокинуть `data-density="compact"` и `data-reduced-motion="true"` с привязкой к пользователю (на `<=768px` тач-цели остаются `>=44px`, + landscape `max-height:500px` + `16px` на input от автозума iOS!); 3) Убрать `14px/16px !important` в `contrast-fixes.css`, ввести 4-ю ступень `150%` через `--dente-font-scale` + `--schedule-slot-height` + `<AppearanceLivePreviewCard />` + 4 WCAG AAA акцента `--primary`; 4) В `DenteChartCard` добавить `area|line|bar`, drag-brush `onRangeSelect` и SVG-штриховку; 5) Нативный кириллический A4 PDF-экспорт финансов; 6) 1-ZIP обращение в поддержку с проверкой magic bytes PNG/JPEG/WebP и `0` ПДн + напоминание о бэкапе (`1/7/30d`, round-trip check & % сжатия) + 2-шаговый предохранитель сброса + защита открытого `isDirty`-ввода от перезаписи фоновым рефетчем + гомоглиф-проверка логина (`O/0`, `I/l/1`).

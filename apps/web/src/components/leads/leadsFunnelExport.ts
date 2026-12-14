@@ -4,7 +4,13 @@
  * Extracted per Mandate 8s (Anti-Bloat & Modular Architecture)
  */
 
+import { escapeCsvCell } from "@dental/shared";
 import type { FunnelAnalysisResult } from "./leadsFunnelTypes";
+
+const csvCell = (val: string | number | null | undefined): string =>
+	escapeCsvCell(val, { delimiter: ";" });
+const joinCsvRow = (cells: ReadonlyArray<string | number | null | undefined>): string =>
+	cells.map((c) => csvCell(c)).join(";");
 
 /**
  * Экспорт результатов сквозной воронки в CSV (BOM \uFEFF для корректного открытия в Excel РФ)
@@ -17,7 +23,7 @@ export function exportFunnelReportCsv(result: FunnelAnalysisResult): string {
 
 	lines.push("ОТЧЕТ СКВОЗНОЙ ВОРОНКИ И МАРКЕТИНГОВОЙ АНАЛИТИКИ CRM ДЕНТЕ");
 	lines.push(
-		`Период:;${result.period};Всего обращений в выборке:;${result.filteredLeadsCount}`,
+		joinCsvRow(["Период:", result.period, "Всего обращений в выборке:", result.filteredLeadsCount]),
 	);
 	lines.push("");
 
@@ -66,7 +72,14 @@ export function exportFunnelReportCsv(result: FunnelAnalysisResult): string {
 	);
 	for (const st of result.stages) {
 		lines.push(
-			`"${st.label}";${st.count};${st.conversionFromFirstPercent}%;${st.conversionFromPrevPercent}%;${st.dropCount};${st.dropRatePercent}%`,
+			joinCsvRow([
+				st.label,
+				st.count,
+				`${st.conversionFromFirstPercent}%`,
+				`${st.conversionFromPrevPercent}%`,
+				st.dropCount,
+				`${st.dropRatePercent}%`,
+			]),
 		);
 	}
 	lines.push("");
@@ -78,7 +91,22 @@ export function exportFunnelReportCsv(result: FunnelAnalysisResult): string {
 	);
 	for (const ch of result.channels) {
 		lines.push(
-			`"${ch.channelLabel}";${ch.spendRub};${ch.leadsCount};${ch.bookedCount};${ch.showUpCount};${ch.paidCount};${ch.conversionRatePercent}%;${ch.revenueRub};${ch.avgBillRub};${ch.cplRub};${ch.cacRub};${ch.romiPercent}%;"${ch.efficiencyRating}";"${ch.recommendation}"`,
+			joinCsvRow([
+				ch.channelLabel,
+				ch.spendRub,
+				ch.leadsCount,
+				ch.bookedCount,
+				ch.showUpCount,
+				ch.paidCount,
+				`${ch.conversionRatePercent}%`,
+				ch.revenueRub,
+				ch.avgBillRub,
+				ch.cplRub,
+				ch.cacRub,
+				`${ch.romiPercent}%`,
+				ch.efficiencyRating,
+				ch.recommendation,
+			]),
 		);
 	}
 

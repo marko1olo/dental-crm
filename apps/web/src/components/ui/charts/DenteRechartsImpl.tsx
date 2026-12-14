@@ -26,6 +26,12 @@ import {
 	type RechartsTooltipPayloadEntry,
 } from "./DenteChartTooltip";
 import {
+	buildChartHatchPatternId,
+	ChartHatchPatterns,
+	type ChartHatchPatternKind,
+	resolveHatchPatternKind,
+} from "./chartHatchPatterns";
+import {
 	formatAxisKopecks,
 	formatChartPercent,
 	formatCompactBarKopecks,
@@ -47,6 +53,7 @@ export interface ChartSeriesSpec {
 	readonly color?: string | undefined;
 	readonly dashed?: boolean | undefined;
 	readonly stackId?: string | undefined;
+	readonly hatchPattern?: ChartHatchPatternKind | undefined;
 }
 
 export interface DenteAreaChartProps {
@@ -56,6 +63,8 @@ export interface DenteAreaChartProps {
 	readonly height?: number | undefined;
 	readonly valueMode?: "kopecks" | "number" | "percent" | undefined;
 	readonly showKopecks?: boolean | undefined;
+	readonly variant?: "area" | "line" | undefined;
+	readonly smooth?: boolean | undefined;
 	readonly targetValue?: number | undefined;
 	readonly targetLabel?: string | undefined;
 	readonly disableAnimation?: boolean | undefined;
@@ -117,6 +126,7 @@ export interface DenteDonutDatum {
 	readonly label: string;
 	readonly valueKopecks: number;
 	readonly color?: string | undefined;
+	readonly hatchPattern?: ChartHatchPatternKind | undefined;
 }
 
 export interface DenteDonutChartProps {
@@ -124,6 +134,7 @@ export interface DenteDonutChartProps {
 	readonly centerLabel?: string | undefined;
 	readonly centerKopecks?: number | bigint | null | undefined;
 	readonly showKopecks?: boolean | undefined;
+	readonly showHatchPatterns?: boolean | undefined;
 	readonly height?: number | undefined;
 	readonly disableAnimation?: boolean | undefined;
 	readonly className?: string | undefined;
@@ -507,6 +518,8 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 	height = 240,
 	valueMode = "kopecks",
 	showKopecks = false,
+	variant = "area",
+	smooth = false,
 	targetValue,
 	targetLabel,
 	disableAnimation = false,
@@ -516,11 +529,20 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 	const uid = useId().replace(/:/g, "");
 	const hidden = toHiddenSet(hiddenKeys);
 	const chartData = resolveMutableData(data);
+	const curveType = smooth ? "monotone" : "linear";
+	const isLineOnly = variant === "line";
+
+	const ChartContainer = isLineOnly ? ComposedChart : AreaChart;
 
 	return (
-		<div style={{ height }} className={`w-full min-w-0 ${className}`}>
+		<div
+			style={{ height }}
+			data-chart-variant={variant}
+			data-chart-smooth={String(smooth)}
+			className={`w-full min-w-0 ${className}`}
+		>
 			<ResponsiveContainer width="100%" height={height} minWidth={0} initialDimension={{ width: 480, height }}>
-				<AreaChart data={chartData} margin={{ top: 14, right: 12, left: 0, bottom: 4 }}>
+				<ChartContainer data={chartData} margin={{ top: 14, right: 12, left: 0, bottom: 4 }}>
 					<defs>
 						{series.map((s, idx) => {
 							const color = resolveSeriesColor(idx, s.color);
@@ -595,10 +617,27 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 					{series.map((s, idx) => {
 						if (hidden.has(s.dataKey)) return null;
 						const color = resolveSeriesColor(idx, s.color);
+						if (isLineOnly) {
+							return (
+								<Line
+									key={s.dataKey}
+									type={curveType}
+									dataKey={s.dataKey}
+									name={s.label}
+									stroke={color}
+									strokeWidth={2}
+									{...(s.dashed ? { strokeDasharray: "5 4" } : {})}
+									isAnimationActive={!disableAnimation}
+									animationDuration={220}
+									dot={{ r: 2.5, strokeWidth: 1.5, fill: color, stroke: "var(--paper)" }}
+									activeDot={{ r: 4, strokeWidth: 1.5, stroke: "var(--paper)" }}
+								/>
+							);
+						}
 						return (
 							<Area
 								key={s.dataKey}
-								type="monotone"
+								type={curveType}
 								dataKey={s.dataKey}
 								name={s.label}
 								stroke={color}
@@ -612,7 +651,7 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 							/>
 						);
 					})}
-				</AreaChart>
+				</ChartContainer>
 			</ResponsiveContainer>
 		</div>
 	);
@@ -698,6 +737,14 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 					margin={{ top: height <= 125 ? 12 : 20, right: isVerticalBars ? 42 : 12, left: isVerticalBars ? 8 : 0, bottom: height <= 125 ? 2 : 4 }}
 				>
 					<defs>
+						<ChartHatchPatterns
+							uid={uid}
+							items={series.map((s, idx) => ({
+								idSuffix: `bar-${idx}`,
+								color: resolveSeriesColor(idx, s.color),
+								pattern: s.hatchPattern ?? "solid",
+							}))}
+						/>
 						{series.map((s, idx) => {
 							const color = resolveSeriesColor(idx, s.color);
 							return (
@@ -854,7 +901,10 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 					{series.map((s, idx) => {
 						if (hidden.has(s.dataKey)) return null;
 						const color = resolveSeriesColor(idx, s.color);
-						const posGradUrl = `url(#${uid}-bar-${idx})`;
+						const hasHatch = Boolean(s.hatchPattern && s.hatchPattern !== "solid");
+						const posGradUrl = hasHatch
+							? `url(#${buildChartHatchPatternId(uid, `bar-${idx}`)})`
+							: `url(#${uid}-bar-${idx})`;
 						const negGradUrl = `url(#${negGradId})`;
 						return (
 							<Bar
@@ -1173,10 +1223,12 @@ export const DenteDonutChartInner: React.FC<DenteDonutChartProps> = ({
 	centerLabel = "Итого",
 	centerKopecks,
 	showKopecks = false,
+	showHatchPatterns = true,
 	height = 220,
 	disableAnimation = false,
 	className = "",
 }) => {
+	const uid = useId().replace(/:/g, "");
 	const computedTotal = data.reduce(
 		(acc, item) => acc + (Number.isFinite(item.valueKopecks) ? Math.max(0, item.valueKopecks) : 0),
 		0,
@@ -1186,11 +1238,22 @@ export const DenteDonutChartInner: React.FC<DenteDonutChartProps> = ({
 	const chartData = positiveData.map((item, idx) => ({
 		...item,
 		resolvedColor: resolveSeriesColor(idx, item.color),
+		resolvedHatch: resolveHatchPatternKind(idx, item.hatchPattern),
+	}));
+	const hatchItems = chartData.map((item) => ({
+		idSuffix: item.key,
+		color: item.resolvedColor,
+		pattern: showHatchPatterns ? item.resolvedHatch : ("solid" as const),
 	}));
 
 	return (
 		<div className={`space-y-3 min-w-0 max-w-full ${className}`}>
 			<div style={{ height }} className="relative w-full min-w-0">
+				<svg aria-hidden="true" width={0} height={0} className="absolute pointer-events-none overflow-hidden">
+					<defs>
+						<ChartHatchPatterns uid={uid} items={hatchItems} />
+					</defs>
+				</svg>
 				<ResponsiveContainer width="100%" height={height} minWidth={0} initialDimension={{ width: 280, height }}>
 					<PieChart>
 						<Pie
@@ -1208,7 +1271,14 @@ export const DenteDonutChartInner: React.FC<DenteDonutChartProps> = ({
 							animationDuration={180}
 						>
 							{chartData.map((entry) => (
-								<Cell key={entry.key} fill={entry.resolvedColor} />
+								<Cell
+									key={entry.key}
+									fill={
+										showHatchPatterns && entry.resolvedHatch !== "solid"
+											? `url(#${buildChartHatchPatternId(uid, entry.key)})`
+											: entry.resolvedColor
+									}
+								/>
 							))}
 						</Pie>
 						<Tooltip

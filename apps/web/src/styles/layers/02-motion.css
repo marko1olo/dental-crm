@@ -141,7 +141,27 @@
 	[data-low-spec="true"] .dente-popover-enter,
 	[data-low-spec="true"] .dente-segmented-pill,
 	[data-low-spec="true"] .dente-accordion-content,
-	[data-low-spec="true"] .dente-atmosphere-drift {
+	[data-low-spec="true"] .dente-atmosphere-drift,
+	html[data-reduced-motion="true"] .animate-soft-fade-in,
+	html[data-reduced-motion="true"] .dente-backdrop-enter,
+	html[data-reduced-motion="true"] .dente-dialog-enter,
+	html[data-reduced-motion="true"] .dente-popover-enter,
+	html[data-reduced-motion="true"] .tap-feedback,
+	html[data-reduced-motion="true"] .card-lift,
+	html[data-reduced-motion="true"] .dente-segmented-pill,
+	html[data-reduced-motion="true"] .dente-segmented-bar [role="tab"],
+	html[data-reduced-motion="true"] .dente-accordion-content,
+	html[data-reduced-motion="true"] .dente-atmosphere-drift,
+	[data-reduced-motion="true"] .animate-soft-fade-in,
+	[data-reduced-motion="true"] .dente-backdrop-enter,
+	[data-reduced-motion="true"] .dente-dialog-enter,
+	[data-reduced-motion="true"] .dente-popover-enter,
+	[data-reduced-motion="true"] .tap-feedback,
+	[data-reduced-motion="true"] .card-lift,
+	[data-reduced-motion="true"] .dente-segmented-pill,
+	[data-reduced-motion="true"] .dente-segmented-bar [role="tab"],
+	[data-reduced-motion="true"] .dente-accordion-content,
+	[data-reduced-motion="true"] .dente-atmosphere-drift {
 		animation-duration: 0.001ms;
 		animation-iteration-count: 1;
 		transition-duration: 0.001ms;
@@ -153,7 +173,10 @@
 	html.low-spec-mode .dente-atmosphere-drift,
 	.low-spec-mode .card-lift:hover,
 	.low-spec-mode .tap-feedback:active,
-	.low-spec-mode .dente-atmosphere-drift {
+	.low-spec-mode .dente-atmosphere-drift,
+	[data-reduced-motion="true"] .card-lift:hover,
+	[data-reduced-motion="true"] .tap-feedback:active,
+	[data-reduced-motion="true"] .dente-atmosphere-drift {
 		transform: none;
 	}
 

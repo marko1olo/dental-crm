@@ -10,6 +10,7 @@ import { DentePrintEngine } from "../print/DentePrintEngine";
 import {
 	basisPointsFromPercent,
 	computeEffectiveDoctorBaseAfterRefund,
+	escapeCsvCell,
 	formatKopecksToRubles,
 	percentageOfKopecks,
 	resolveIdentItemBasis,
@@ -62,9 +63,38 @@ export function exportDoctorPayrollToCsv(
 	allDoctorsSummaries: readonly { doctor: PayrollDoctorProfile; summary: DoctorPayrollSummary }[],
 	periodDates: { labelRu: string; startIso: string; endIso: string }
 ): void {
-	const header = "Табельный ID;Врач;Специальность;Период;Оплата приёма (руб);Вычет Лаб (руб);Вычет Мат (руб);Чистая база (руб);Ставка %;Начислено (руб);К выплате (руб)\n";
-	const rows = allDoctorsSummaries.map(({ doctor: d, summary: s }) => `${d.id};"${d.name}";"${d.specialtyTitleRu}";"${periodDates.labelRu}";${formatKopecksToRubles(s.totalGrossKopecks)};${formatKopecksToRubles(s.totalLabCostKopecks)};${formatKopecksToRubles(s.totalMaterialCostKopecks)};${formatKopecksToRubles(s.totalNetBaseKopecks)};${d.commissionPercent}%;${formatKopecksToRubles(s.doctorAccruedKopecks)};${formatKopecksToRubles(s.payoutKopecks)}`);
-	const blob = new Blob(["\uFEFF" + header + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+	const headers = [
+		"Табельный ID",
+		"Врач",
+		"Специальность",
+		"Период",
+		"Оплата приёма (руб)",
+		"Вычет Лаб (руб)",
+		"Вычет Мат (руб)",
+		"Чистая база (руб)",
+		"Ставка %",
+		"Начислено (руб)",
+		"К выплате (руб)",
+	];
+	const header = headers.map((h) => escapeCsvCell(h)).join(";");
+	const rows = allDoctorsSummaries.map(({ doctor: d, summary: s }) =>
+		[
+			d.id,
+			d.name,
+			d.specialtyTitleRu,
+			periodDates.labelRu,
+			formatKopecksToRubles(s.totalGrossKopecks),
+			formatKopecksToRubles(s.totalLabCostKopecks),
+			formatKopecksToRubles(s.totalMaterialCostKopecks),
+			formatKopecksToRubles(s.totalNetBaseKopecks),
+			`${d.commissionPercent}%`,
+			formatKopecksToRubles(s.doctorAccruedKopecks),
+			formatKopecksToRubles(s.payoutKopecks),
+		]
+			.map((c) => escapeCsvCell(c))
+			.join(";"),
+	);
+	const blob = new Blob(["\uFEFF" + [header, ...rows].join("\r\n")], { type: "text/csv;charset=utf-8;" });
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
 	a.href = url;

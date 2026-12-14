@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import React from "react";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	DenteAreaChart,
@@ -16,11 +17,15 @@ import {
 	DenteSparkline,
 	DenteWaterfallChart,
 	buildWaterfallChartModel,
+	computeChartBrushRange,
 	formatAxisKopecks,
 	formatChartKopecks,
 	formatCompactBarKopecks,
 	readIsLowSpecChartMode,
+	type ChartDateRange,
+	type ChartVisualizationType,
 } from "../index";
+import { setupMockDom, findNodeByTestId, clickNode, type MockDomNode } from "../../../lab/__tests__/helpers/dentalLabTestDomHelper";
 import {
 	DenteAreaChartInner,
 	DenteBarChartInner,
@@ -314,7 +319,7 @@ test("Recharts wrappers isolate gradient IDs across 2+ charts and disable animat
 	assert.equal(consoleErrors.length, 0, `Unexpected console.error: ${consoleErrors.join(" | ")}`);
 
 	// Verify .low-spec-mode detection helper activates instant non-animated chart mode
-	const prevDoc = globalThis.document;
+	const prevDoc = Reflect.get(globalThis, "document");
 	try {
 		const fakeRoot = {
 			classList: { contains: (cls: string) => cls === "low-spec-mode" },
@@ -326,10 +331,15 @@ test("Recharts wrappers isolate gradient IDs across 2+ charts and disable animat
 		});
 		assert.equal(readIsLowSpecChartMode(), true);
 	} finally {
-		Object.defineProperty(globalThis, "document", {
-			configurable: true,
-			value: prevDoc,
-		});
+		if (prevDoc === undefined) {
+			Reflect.deleteProperty(globalThis, "document");
+		} else {
+			Object.defineProperty(globalThis, "document", {
+				configurable: true,
+				writable: true,
+				value: prevDoc,
+			});
+		}
 	}
 });
 
@@ -703,4 +713,283 @@ test("DenteRechartsTooltipAdapter resolveFooter renders hint for under-corridor 
 	);
 	assert.ok(optimalHtml.includes("78%"));
 	assert.ok(!optimalHtml.includes("Нажмите, чтобы открыть свободные окна"));
+});
+
+test("H-33 Charts: DenteAreaChart line/smooth, Donut/Bar SVG hatch patterns, and DenteProportionBar hatch", () => {
+	const areaData = [
+		{ day: "01.12", rev: 10_000_00 },
+		{ day: "02.12", rev: 15_000_00 },
+		{ day: "03.12", rev: 12_000_00 },
+	];
+
+	const lineHtml = renderToStaticMarkup(
+		<DenteAreaChartInner
+			data={areaData}
+			xKey="day"
+			variant="line"
+			smooth={false}
+			disableAnimation
+			series={[{ dataKey: "rev", label: "Выручка" }]}
+		/>,
+	);
+	assertCleanChartMarkup(lineHtml, "DenteAreaChartInner.line");
+	assert.ok(lineHtml.includes('data-chart-variant="line"'));
+	assert.ok(lineHtml.includes('data-chart-smooth="false"'));
+	assert.equal(lineHtml.includes("recharts-area-area"), false, "Line variant disables area fill");
+	assert.ok(lineHtml.includes("recharts-wrapper"), "Line variant renders Recharts container");
+
+	const smoothAreaHtml = renderToStaticMarkup(
+		<DenteAreaChartInner
+			data={areaData}
+			xKey="day"
+			variant="area"
+			smooth={true}
+			disableAnimation
+			series={[{ dataKey: "rev", label: "Выручка" }]}
+		/>,
+	);
+	assert.ok(smoothAreaHtml.includes('data-chart-variant="area"'));
+	assert.ok(smoothAreaHtml.includes('data-chart-smooth="true"'));
+
+	const donutHtml = renderToStaticMarkup(
+		<div className="space-y-4">
+			<DenteDonutChartInner
+				disableAnimation
+				data={[
+					{ key: "cash", label: "Наличные", valueKopecks: 500_000 },
+					{ key: "card", label: "Карты", valueKopecks: 800_000 },
+				]}
+			/>
+			<DenteDonutChartInner
+				disableAnimation
+				data={[
+					{ key: "cash", label: "Наличные", valueKopecks: 200_000 },
+					{ key: "sbp", label: "СБП", valueKopecks: 300_000 },
+				]}
+			/>
+		</div>,
+	);
+	assertCleanChartMarkup(donutHtml, "DenteDonutChartInner.hatchPatterns");
+	assert.ok(donutHtml.includes("<pattern"), "Donut renders accessible SVG <pattern> hatch definitions");
+	const patternIds = [...donutHtml.matchAll(/<pattern[^>]+id="([^"]+)"/g)].map((m) => m[1]);
+	assert.ok(patternIds.length >= 4);
+	assert.equal(new Set(patternIds).size, patternIds.length, "SVG hatch pattern IDs must be isolated per instance");
+
+	const propHtml = renderToStaticMarkup(
+		<DenteProportionBar
+			segments={[
+				{ key: "cash", label: "Наличные", amountKopecks: 400_000 },
+				{ key: "card", label: "Карты", amountKopecks: 600_000 },
+			]}
+		/>,
+	);
+	assert.ok(propHtml.includes("repeating-linear-gradient") || propHtml.includes("radial-gradient"));
+});
+
+test("H-33 Charts: DenteChartCard switches area|line|bar, toggles smooth, and commits drag-brush range", async () => {
+	const points = [
+		{ date: "2026-12-01", label: "01.12" },
+		{ date: "2026-12-02", label: "02.12" },
+		{ date: "2026-12-03", label: "03.12" },
+		{ date: "2026-12-04", label: "04.12" },
+	];
+	assert.deepEqual(computeChartBrushRange(points, 3, 1), {
+		fromDate: "2026-12-02",
+		toDate: "2026-12-04",
+	});
+
+	const prevWindow = Reflect.get(globalThis, "window");
+	const prevDoc = Reflect.get(globalThis, "document");
+	const hasExistingDoc = typeof document !== "undefined" && typeof document.createElement === "function";
+	const mockSetup = hasExistingDoc ? null : setupMockDom();
+	try {
+		const targetDoc = mockSetup ? mockSetup.doc : document;
+		const mountContainer = targetDoc.createElement("div");
+		if (targetDoc.body && "appendChild" in targetDoc.body && typeof targetDoc.body.appendChild === "function") {
+			Reflect.apply(targetDoc.body.appendChild, targetDoc.body, [mountContainer]);
+		}
+		Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+		const root = createRoot(Reflect.get({ el: mountContainer }, "el"));
+		const chartTypes: ChartVisualizationType[] = [];
+		const smoothValues: boolean[] = [];
+		const ranges: (ChartDateRange | null)[] = [];
+
+		const Harness: React.FC = () => {
+			const [chartType, setChartType] = React.useState<ChartVisualizationType>("area");
+			const [smooth, setSmooth] = React.useState<boolean>(false);
+			const [range, setRange] = React.useState<ChartDateRange | null>(null);
+			return (
+				<DenteChartCard
+					title="Динамика выручки"
+					chartType={chartType}
+					onChartTypeChange={(next) => {
+						chartTypes.push(next);
+						setChartType(next);
+					}}
+					smooth={smooth}
+					onSmoothChange={(next) => {
+						smoothValues.push(next);
+						setSmooth(next);
+					}}
+					brushPoints={points}
+					selectedRange={range}
+					onRangeSelect={(next) => {
+						ranges.push(next);
+						setRange(next);
+					}}
+				>
+					<div data-testid="mock-chart-body">{`${chartType}:${String(smooth)}`}</div>
+				</DenteChartCard>
+			);
+		};
+
+		await act(async () => {
+			root.render(<Harness />);
+		});
+
+		if (hasExistingDoc) {
+			const containerEl: HTMLElement = Reflect.get({ el: mountContainer }, "el");
+			const buttons = Array.from(containerEl.querySelectorAll("button"));
+			const lineTab = buttons.find((b) => b.textContent?.includes("Линия"));
+			const barTab = buttons.find((b) => b.textContent?.includes("Столбцы"));
+			const smoothBtn = buttons.find((b) => b.textContent?.includes("Сглаживание"));
+			assert.ok(lineTab && barTab && smoothBtn, "Card must render type tabs and smooth toggle");
+
+			await act(async () => {
+				smoothBtn.click();
+				lineTab.click();
+				barTab.click();
+			});
+			assert.deepEqual(smoothValues, [true]);
+			assert.deepEqual(chartTypes, ["line", "bar"]);
+
+			const canvasEl = containerEl.querySelector('[data-testid="dente-chart-canvas"]');
+			assert.ok(canvasEl instanceof HTMLElement, "Brushable chart canvas must exist");
+			canvasEl.getBoundingClientRect = () => ({
+				left: 0,
+				width: 400,
+				top: 0,
+				right: 400,
+				bottom: 240,
+				height: 240,
+				x: 0,
+				y: 0,
+				toJSON: () => ({}),
+			});
+
+			const makeMouseEvt = (type: string, clientX: number) => {
+				const EvtCtor = globalThis.MouseEvent ?? Event;
+				return new EvtCtor(type, {
+					bubbles: true,
+					cancelable: true,
+					button: 0,
+					clientX,
+				});
+			};
+
+			await act(async () => {
+				canvasEl.dispatchEvent(makeMouseEvt("mousedown", 50));
+			});
+			await act(async () => {
+				canvasEl.dispatchEvent(makeMouseEvt("mousemove", 250));
+			});
+			await act(async () => {
+				canvasEl.dispatchEvent(makeMouseEvt("mouseup", 250));
+			});
+			assert.deepEqual(ranges.at(-1), { fromDate: "2026-12-01", toDate: "2026-12-03" });
+
+			const resetBtn = containerEl.querySelector('[data-testid="dente-chart-reset-range"]');
+			assert.ok(resetBtn instanceof HTMLElement, "Reset range button must appear after selecting range");
+			await act(async () => {
+				resetBtn.click();
+			});
+			assert.equal(ranges.at(-1), null);
+			containerEl.remove();
+		} else if (mockSetup) {
+			const readMockNodeText = (node: MockDomNode): string => {
+				const own = node.textContent ?? "";
+				const kids = (node.children ?? []).map(readMockNodeText).join("");
+				return own + kids;
+			};
+			const findButtonsByText = (node: MockDomNode, text: string, acc: MockDomNode[] = []): MockDomNode[] => {
+				if (node.tagName === "BUTTON" && readMockNodeText(node).includes(text)) acc.push(node);
+				for (const child of node.children ?? []) findButtonsByText(child, text, acc);
+				return acc;
+			};
+			const dispatchBubble = (start: MockDomNode, ev: Record<string, unknown> & { type: string }) => {
+				let cur: MockDomNode | null | undefined = start;
+				const fullEv = { target: start, currentTarget: start, preventDefault: () => {}, stopPropagation: () => {}, ...ev };
+				while (cur) {
+					fullEv.currentTarget = cur;
+					cur.dispatchEvent(fullEv);
+					cur = cur.parentNode;
+				}
+			};
+
+			const lineTab = findButtonsByText(mockSetup.doc.body, "Линия")[0];
+			const barTab = findButtonsByText(mockSetup.doc.body, "Столбцы")[0];
+			const smoothBtn = findButtonsByText(mockSetup.doc.body, "Сгладить")[0];
+			assert.ok(lineTab && barTab && smoothBtn, "Card must render type tabs and smooth toggle");
+
+			await act(async () => {
+				dispatchBubble(smoothBtn, { type: "click", button: 0, bubbles: true });
+				dispatchBubble(lineTab, { type: "click", button: 0, bubbles: true });
+				dispatchBubble(barTab, { type: "click", button: 0, bubbles: true });
+			});
+			assert.deepEqual(smoothValues, [true]);
+			assert.deepEqual(chartTypes, ["line", "bar"]);
+
+			const canvas = findNodeByTestId(mockSetup.doc.body, "dente-chart-canvas");
+			assert.ok(canvas, "Brushable chart canvas must exist");
+			Object.assign(canvas, {
+				getBoundingClientRect: () => ({
+					left: 0,
+					width: 400,
+					top: 0,
+					right: 400,
+					bottom: 240,
+					height: 240,
+					x: 0,
+					y: 0,
+					toJSON: () => ({}),
+				}),
+			});
+
+			await act(async () => {
+				dispatchBubble(canvas, { type: "mousedown", button: 0, clientX: 50, bubbles: true });
+			});
+			await act(async () => {
+				dispatchBubble(canvas, { type: "mousemove", clientX: 250, bubbles: true });
+			});
+			await act(async () => {
+				dispatchBubble(canvas, { type: "mouseup", button: 0, clientX: 250, bubbles: true });
+			});
+
+			assert.deepEqual(ranges.at(-1), { fromDate: "2026-12-01", toDate: "2026-12-03" });
+
+			const resetBtn = findNodeByTestId(mockSetup.doc.body, "dente-chart-reset-range");
+			assert.ok(resetBtn, "Reset range button must appear after selecting range");
+			await act(async () => {
+				dispatchBubble(resetBtn, { type: "click", button: 0, bubbles: true });
+			});
+			assert.equal(ranges.at(-1), null);
+		}
+
+		await act(async () => {
+			root.unmount();
+		});
+	} finally {
+		if (!hasExistingDoc) {
+			if (prevDoc === undefined) {
+				Reflect.deleteProperty(globalThis, "document");
+			} else {
+				Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: prevDoc });
+			}
+			if (prevWindow === undefined) {
+				Reflect.deleteProperty(globalThis, "window");
+			} else {
+				Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: prevWindow });
+			}
+		}
+	}
 });

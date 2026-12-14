@@ -28,11 +28,9 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 	};
 
 	const serverStateText = isOnline
-		? syncLatencyMs !== null
-			? `Подключено (${syncLatencyMs} мс)`
-			: "Подключено"
+		? "Подключено"
 		: isReconnecting
-			? "Повторное подключение..."
+			? "Подключение"
 			: "Нет связи с сервером";
 
 	return (
@@ -53,24 +51,24 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 				>
 					{isOnline ? (
 						<>
-							<Wifi size={11} /> {syncLatencyMs !== null ? `${syncLatencyMs} мс` : "В сети"}
+							<Wifi size={11} className="shrink-0" /> В сети
 						</>
 					) : isReconnecting ? (
 						<>
-							<RefreshCw size={11} className="animate-spin" /> Повторное подключение…
+							<RefreshCw size={11} className="animate-spin shrink-0" /> Подключение
 						</>
 					) : (
 						<>
-							<WifiOff size={11} /> Офлайн
+							<WifiOff size={11} className="shrink-0" /> Офлайн
 						</>
 					)}
 				</span>
 			</div>
 
-			<div className="text-xs text-[var(--ink-muted,var(--muted))] space-y-1 mb-2.5">
+			<div className="text-xs text-[var(--ink-muted,var(--muted))] space-y-0.5 mb-1.5">
 				<div className="flex items-center justify-between gap-2">
-					<span>Сервер клиники (API):</span>
-					<strong className="text-[var(--ink)] font-mono tabular-nums text-right">
+					<span>Сервер клиники:</span>
+					<strong className="text-[var(--ink)] text-right">
 						{serverStateText}
 					</strong>
 				</div>
@@ -86,14 +84,14 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 						{pendingMutationCount > 0 ? `${pendingMutationCount} в очереди` : "0 в очереди"}
 					</strong>
 				</div>
-				<div className="flex items-center justify-between gap-2" data-testid="cc-l2-offline-buffer-row">
-					<span className="flex items-center gap-1.5">
+				<div className="flex flex-wrap items-center justify-between gap-2" data-testid="cc-l2-offline-buffer-row">
+					<span className="inline-flex items-center gap-1.5 min-w-0">
 						<HardDrive size={12} className="text-current shrink-0" />
-						<span>Локальное хранилище карты:</span>
+						<span>Хранилище карты:</span>
 					</span>
-					<strong className="text-[var(--ink)] font-mono tabular-nums text-xs flex items-center gap-1">
+					<strong className="text-[var(--ink)] font-mono tabular-nums text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
 						<span
-							className={`w-1.5 h-1.5 rounded-full inline-block ${
+							className={`w-1.5 h-1.5 rounded-full inline-block shrink-0 ${
 								l2PatientSnapshotsCount > 0
 									? "bg-[var(--primary)]"
 									: "bg-[var(--ink-muted,var(--muted))]"
@@ -108,25 +106,27 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 				</div>
 			</div>
 
-			<button
-				type="button"
-				onClick={() => void handleManualSync()}
-				className="w-full h-9 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-			>
-				<RefreshCw size={14} className={isSyncing ? "animate-spin shrink-0" : "shrink-0"} />
-				<span>{isSyncing ? "Синхронизация..." : "Синхронизировать сейчас"}</span>
-			</button>
+			<div className="grid grid-cols-2 gap-2">
+				<button
+					type="button"
+					onClick={() => void handleManualSync()}
+					className="w-full h-9 min-h-[40px] md:min-h-[34px] md:h-[34px] px-2.5 rounded-lg text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+				>
+					<RefreshCw size={13} className={isSyncing ? "animate-spin shrink-0 text-[var(--primary)]" : "shrink-0 text-[var(--primary)]"} />
+					<span>{isSyncing ? "Синхр..." : "Синхронизация"}</span>
+				</button>
 
-			<button
-				type="button"
-				onClick={handleOpenQr}
-				className="w-full h-9 min-h-[44px] sm:min-h-[36px] mt-2 px-3.5 rounded-lg text-sm font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
-				data-testid="cc-lan-qr-connect-btn"
-				title="Подключить телефон или планшет врача у кресла по Wi-Fi"
-			>
-				<QrCode size={14} className="text-[var(--primary)] shrink-0" />
-				<span>Подключить по Wi-Fi (QR)</span>
-			</button>
+				<button
+					type="button"
+					onClick={handleOpenQr}
+					className="w-full h-9 min-h-[40px] sm:min-h-[36px] px-2.5 rounded-lg text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+					data-testid="cc-lan-qr-connect-btn"
+					title="Подключить телефон или планшет врача у кресла по Wi-Fi"
+				>
+					<QrCode size={13} className="text-[var(--primary)] shrink-0" />
+					<span>Wi-Fi (QR)</span>
+				</button>
+			</div>
 		</div>
 	);
 }

@@ -18,9 +18,7 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	background: rgba(0, 0, 0, 0.65);
-	backdrop-filter: blur(8px);
-	-webkit-backdrop-filter: blur(8px);
+	background: #020617;
 	overflow-y: auto;
 	overflow-x: clip;
 	padding: 0.75rem 1rem;
@@ -217,15 +215,23 @@
 
 /* 7. НИЖНИЙ ТУЛБАР И РОДНОЙ PRIMARY CTA */
 .studio-footer {
+	position: relative;
+	z-index: 30;
+	isolation: isolate;
 	height: 4rem;
 	padding: 0 1.25rem;
 	border-top: 1px solid var(--line);
-	background: var(--paper);
+	background-color: var(--paper-strong, #ffffff);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.75rem;
 	flex-shrink: 0;
+}
+
+[data-theme="dark"] .studio-footer,
+.dark .studio-footer {
+	background-color: var(--paper-strong, #15211f);
 }
 
 @media (max-width: 640px) {

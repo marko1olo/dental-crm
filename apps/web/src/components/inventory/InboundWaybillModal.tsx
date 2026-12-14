@@ -1,6 +1,6 @@
 import { Box, CheckCircle2, FileDown, Printer, Zap } from "lucide-react";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { escapeCsvCell, generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
@@ -336,16 +336,17 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 
 	const handleExportCsv = () => {
 		const headers = ["Наименование", "Количество", "Ед. изм.", "Цена (руб.)", "Сумма (руб.)", "Партия", "Срок годности"];
+		const csvCell = (val: string | number | null | undefined) => escapeCsvCell(val, { delimiter: ";" });
 		const rows = lines.map((l) => [
-			`"${(l.name || "").replace(/"/g, '""')}"`,
-			l.quantity,
-			`"${l.unit || "шт."}"`,
-			l.priceRub,
-			l.quantity * l.priceRub,
-			`"${l.lotNumber || ""}"`,
-			`"${l.expirationDate || ""}"`,
+			csvCell(l.name || ""),
+			csvCell(l.quantity),
+			csvCell(l.unit || "шт."),
+			csvCell(l.priceRub),
+			csvCell(l.quantity * l.priceRub),
+			csvCell(l.lotNumber || ""),
+			csvCell(l.expirationDate || ""),
 		]);
-		const csvContent = "\uFEFF" + [headers.join(";"), ...rows.map((r) => r.join(";"))].join("\r\n");
+		const csvContent = "\uFEFF" + [headers.map((h) => csvCell(h)).join(";"), ...rows.map((r) => r.join(";"))].join("\r\n");
 		const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");

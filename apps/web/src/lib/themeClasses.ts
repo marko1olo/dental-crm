@@ -39,7 +39,14 @@ export type ThemeMode =
 	| "warm_sand"
 	| "auto";
 
-export type A11yFontSize = "normal" | "large" | "x-large";
+export type A11yFontSize = "normal" | "large" | "x-large" | "xx-large";
+
+export const A11Y_FONT_SCALE_MAP: Readonly<Record<A11yFontSize, number>> = {
+	normal: 1,
+	large: 1.15,
+	"x-large": 1.3,
+	"xx-large": 1.5,
+};
 
 /** Что именно выставляется на корневом элементе. */
 export type ResolvedTheme = {
@@ -107,9 +114,19 @@ export function resolveTheme(
 	};
 }
 
+export interface ThemeTargetElement {
+	dataset: Record<string, string | undefined>;
+	classList: { toggle: (token: string, force?: boolean) => boolean };
+	style: {
+		colorScheme: string;
+		setProperty?: (property: string, value: string) => void;
+		removeProperty?: (property: string) => string | void;
+	};
+}
+
 /** Применение к <html>. Вынесено рядом, чтобы порядок действий был один. */
 export function applyThemeToRoot(
-	root: HTMLElement,
+	root: ThemeTargetElement,
 	resolved: ResolvedTheme,
 ): void {
 	root.dataset.theme = resolved.theme;
@@ -121,7 +138,14 @@ export function applyThemeToRoot(
 	root.classList.toggle("a11y-contrast", isA11y);
 	if (resolved.a11yFontSize) {
 		root.dataset.a11yFont = resolved.a11yFontSize;
+		const scale = A11Y_FONT_SCALE_MAP[resolved.a11yFontSize] ?? 1;
+		if (typeof root.style?.setProperty === "function") {
+			root.style.setProperty("--dente-font-scale", String(scale));
+		}
 	} else {
 		delete root.dataset.a11yFont;
+		if (typeof root.style?.removeProperty === "function") {
+			root.style.removeProperty("--dente-font-scale");
+		}
 	}
 }

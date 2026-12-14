@@ -1,6 +1,6 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-10`)
 
-> **Актуальный срез:** `2026-12-13` (`HEAD = 823fd25130`, ветка `main`; вершина DDL в `main` = **`0343`**, следующий свободный слот = **`0344`**!)
+> **Актуальный срез:** `2026-12-14` (`HEAD = aa1e601fcb+`, ветка `main`; вершина DDL в `main` = **`0343`**, слот **`0344`** занят активным `🔒 W18`, следующий свободный слот = **`0345`**!)
 > **Назначение:** Единая точка правды по порядку исполнения **65+ волн (`08A..08M`)**, владельцам SSOT-контрактов и **строго монотонной очереди DDL (`0341..0371`)** (`PG18` `FORCE RLS` vs Zero-PHI `dente_control_plane`). Правило анти-коллизии DDL: 1 DDL-воркер в моменте, либо следующий свободный номер присваивается строго по порядку коммита на L1 без дырок в `_journal.json`.
 > **📦 Архив завершённых планов (`16` документов `v1/v2` на 2.3+ МБ перенесены в `_archive/`):** см. [`_archive/README_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/README_ARCHIVE.md). В рутинной работе архив **НЕ читать**!
 
@@ -45,7 +45,7 @@
 | **`0341`** | `W15` (`DB-01`) | **🟡 PARTIAL / DB-01 DONE (`5cc4dfe7`)** | `restrict_fk_finance_clinical`: `38→0` `ON DELETE CASCADE → RESTRICT` в 13 фин/клин. схемах + `moneyBigint.ts` + `check:backend-rot=0` (остаток W15: 228 `bigint mode:"number"` в `services/finance|payroll`) |
 | **`0342`** | `W16` | **✅ DONE (`5cc4dfe7`)** | `normalize_text_dates_and_tz`: `31→0` `TEXT`-дат (`30 DATE` + `1 TIMESTAMPTZ`) + `dente_date_iso_immutable` GIN + VIEW + `clinicTime.ts` + `check:backend-rot=0` |
 | **`0343`** | `W17` (`H-13`) | **✅ DONE (`W17+W09`)** | `i18n_currency_and_cis_profiles`: `country_code`, 6 валют (`RUB..KGS`), `translations JSONB`, `country_fiscal_codes` (17-зн. ИКПУ РУз + КНД 1151156 Код 1/2, `FORCE RLS`, `RESTRICT`) |
-| **`0344`** | `W18` | ⏳ OPEN | `fiscal_saga_clearing_and_acquiring`: `fiscal_saga_jobs`, `interbranch_clearing_entries`, `acquiring_reconcile_*` |
+| **`0344`** | `W18` | 🔒 IN PROGRESS (`Neon-W18`, 2026-12-14) | `fiscal_saga_clearing_and_acquiring`: `fiscal_saga_jobs`, `interbranch_clearing_entries`, `acquiring_reconcile_*` |
 | **`0345`** | `W21` (`H-15`) | ⏳ OPEN | `sync_outbox_tombstones_and_backfill`: `sync_tombstones`, `migration_media_backfill_queue`, `HYB-05` `lz4`/retention |
 | **`0346`** | `W33–W37` (`H-19`) | ⏳ OPEN | `v3_ztl_udi_aggregators_signage_kz`: ЗТЛ `stlHeaderScrubber`, `implant_passports`, `ortho_stage_ledgers`, ДМС/агрегаторы, `MA-3` музыка, `KZ` WebKassa |
 | **`0347–0348`** | `W38` | ⏳ OPEN | `v4_case_coordinator_cadence` + `v4_slot_gap_filler_claims` (`SKIP LOCKED`) |

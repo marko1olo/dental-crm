@@ -8,6 +8,11 @@ import {
 	buildRfc4180Csv,
 	generateManagerReportsCsv,
 } from "../components/analytics/analyticsCsvUtils.js";
+import { generateDoctorPayrollCsv } from "../components/payroll/exports/payrollCsvExporter.js";
+import { exportFunnelReportCsv } from "../components/leads/leadsFunnelExport.js";
+import { exportDoseJournalToCsv } from "../components/radiology/doseSheet/radiationDoseCsvExport.js";
+import { exportLoyaltyLedgerToCsv } from "../components/loyalty/loyaltyCatalogData.js";
+import { exportWaybillToCsv } from "../components/inventory/acceptanceWaybills/acceptanceWaybillCsvExport.js";
 
 describe("reportsCsvExport — RFC 4180 CSV Engine & Safe Division (Mandates 8d, 8e, 8n)", () => {
 	it("safeDivide guarantees 0 occurrences of division by zero", () => {
@@ -219,5 +224,178 @@ describe("reportsCsvExport — RFC 4180 CSV Engine & Safe Division (Mandates 8d,
 		assert.ok(csv.includes("Сидоров С."), "Contains masked debtor name");
 		assert.ok(csv.includes("Петров П."), "Contains masked prepaying patient name");
 		assert.ok(csv.includes("50000"), "Contains revenue amount");
+	});
+
+	it("DF-BUG-01: neutralizes formula injection (=, +, @, \\t, \\r, -cmd) across exporters while preserving negative numbers", () => {
+		// Direct escapeCsvField checks with leading whitespace and decimal comma/dot
+		assert.strictEqual(escapeCsvField("=CMD('calc')"), "'=CMD('calc')");
+		assert.strictEqual(escapeCsvField(" =HYPERLINK(\"http://x\")"), "\"' =HYPERLINK(\"\"http://x\"\")\"");
+		assert.strictEqual(escapeCsvField(" +1+1"), "' +1+1");
+		assert.strictEqual(escapeCsvField("@SUM(A1)"), "'@SUM(A1)");
+		assert.strictEqual(escapeCsvField("\t=1"), "'\t=1");
+		assert.strictEqual(escapeCsvField("-bad"), "'-bad");
+		assert.strictEqual(escapeCsvField(-1200.5), "-1200.5");
+		assert.strictEqual(escapeCsvField("-1200.50"), "-1200.50");
+		assert.strictEqual(escapeCsvField("-1200,50"), '"-1200,50"');
+
+		// Payroll exporter
+		const payrollCsv = generateDoctorPayrollCsv([
+			{
+				doctorId: "d1",
+				doctorName: "=CMD('calc')",
+				specialtyTitleRu: "@Evil",
+				periodLabelRu: "Декабрь 2026",
+				totalGrossRevenueKop: 150000,
+				totalLabDeductionsKop: 0,
+				totalMaterialDeductionsKop: 0,
+				netCommissionBaseKop: 150000,
+				baseCommissionPercent: 30,
+				earnedBaseCommissionKop: 45000,
+				kpiBonusPercent: 0,
+				kpiBonusEarnedKop: 0,
+				totalAccruedKop: 45000,
+				ndfl13TaxKop: 5850,
+				ndflTaxKop: 5850,
+				netPayoutToDoctorKop: -120050,
+				totalRefundClawbackKop: 0,
+				breakdownByDepartment: [],
+			},
+		]);
+		assert.ok(payrollCsv.startsWith("\uFEFF"));
+		assert.ok(payrollCsv.includes("'=CMD('calc')"));
+		assert.ok(payrollCsv.includes("'@Evil"));
+		assert.ok(payrollCsv.includes("-1200.50"));
+
+		// Funnel exporter
+		const funnelCsv = exportFunnelReportCsv({
+			period: "=1+1",
+			filteredLeadsCount: 1,
+			summary: {
+				totalLeads: 1,
+				bookedLeads: 1,
+				bookingRatePercent: 100,
+				showUpLeads: 1,
+				showUpRatePercent: 100,
+				agreedPlanLeads: 1,
+				planAcceptanceRatePercent: 100,
+				paidLeads: 1,
+				overallConversionPercent: 100,
+				totalMarketingSpendRub: 1000,
+				totalRevenueRub: 5000,
+				netMarketingProfitRub: 4000,
+				avgBillRub: 5000,
+				cplRub: 1000,
+				cpsRub: 1000,
+				cacRub: 1000,
+				romiPercent: 300,
+				ltvEstimatedRub: 10000,
+				ltvToCacRatio: 10,
+			},
+			stages: [
+				{
+					stageKey: "lead",
+					label: "+SUM(A1)",
+					count: 1,
+					conversionFromFirstPercent: 100,
+					conversionFromPrevPercent: 100,
+					dropCount: 0,
+					dropRatePercent: 0,
+				},
+			],
+			channels: [
+				{
+					channelKey: "web",
+					channelLabel: "@IMPORTXML",
+					spendRub: 1000,
+					leadsCount: 1,
+					bookedCount: 1,
+					showUpCount: 1,
+					paidCount: 1,
+					conversionRatePercent: 100,
+					revenueRub: 5000,
+					avgBillRub: 5000,
+					cplRub: 1000,
+					cacRub: 1000,
+					romiPercent: 300,
+					efficiencyRating: "Высокая",
+					recommendation: "-cmd",
+				},
+			],
+		});
+		assert.ok(funnelCsv.startsWith("\uFEFF"));
+		assert.ok(funnelCsv.includes("'=1+1"));
+		assert.ok(funnelCsv.includes("'+SUM(A1)"));
+		assert.ok(funnelCsv.includes("'@IMPORTXML"));
+		assert.ok(funnelCsv.includes("'-cmd"));
+
+		// Radiology dose exporter
+		const doseCsv = exportDoseJournalToCsv([
+			{
+				studyDate: "2026-12-10",
+				modalityLabel: "=CMD()",
+				anatomicalArea: "Челюсть",
+				doctorName: "+Doctor",
+				effectiveDoseMicrosv: 42,
+			},
+		]);
+		assert.ok(doseCsv.startsWith("\uFEFF"));
+		assert.ok(doseCsv.includes("'=CMD()"));
+		assert.ok(doseCsv.includes("'+Doctor"));
+
+		// Loyalty ledger exporter
+		const loyaltyCsv = exportLoyaltyLedgerToCsv([
+			{
+				id: "l1",
+				timestampIso: "2026-12-10T10:00:00Z",
+				patientId: "p1",
+				patientName: " =HYPERLINK()",
+				operationType: "accrual",
+				operationTypeRu: "Начисление",
+				invoiceAmountKop: 100000,
+				pointsDeltaRub: -500,
+				balanceAfterRub: 1200,
+				noteRu: "@note",
+			},
+		]);
+		assert.ok(loyaltyCsv.startsWith("\uFEFF"));
+		assert.ok(loyaltyCsv.includes("' =HYPERLINK()"));
+		assert.ok(loyaltyCsv.includes("'@note"));
+		assert.ok(loyaltyCsv.includes("-500"));
+
+		// Acceptance waybill exporter
+		const waybillCsv = exportWaybillToCsv({
+			id: "wb-1",
+			waybillNumber: "123",
+			waybillDate: "2026-12-10",
+			supplierName: "Поставщик",
+			supplierInn: "7700000000",
+			receiverName: "Склад",
+			receiverPosition: "Завсклад",
+			postedAt: "2026-12-10T10:00:00Z",
+			totalSubtotalKopecks: 10000,
+			totalVatKopecks: 0,
+			totalAmountKopecks: 10000,
+			items: [
+				{
+					id: "i1",
+					name: "=1+1",
+					category: "Материалы",
+					unit: "шт",
+					batchNumber: "-badBatch",
+					expirationDate: "2028-01-01",
+					quantity: 2,
+					unitPriceKopecks: 5000,
+					lineSubtotalKopecks: 10000,
+					vatRate: 0,
+					vatKopecks: 0,
+					lineTotalKopecks: 10000,
+					fefoStatus: "ok",
+					daysUntilExpiration: 400,
+				},
+			],
+		});
+		assert.ok(waybillCsv.startsWith("\uFEFF"));
+		assert.ok(waybillCsv.includes("'=1+1"));
+		assert.ok(waybillCsv.includes("'-badBatch"));
 	});
 });

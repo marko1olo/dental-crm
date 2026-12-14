@@ -4,7 +4,7 @@
  * Канонический экспорт и печать наряда ЗТЛ по Мандатам 8b, 8e.
  */
 
-import { generateQrCodeSvg as sharedGenerateQrCodeSvg } from "@dental/shared";
+import { escapeCsvCell, generateQrCodeSvg as sharedGenerateQrCodeSvg } from "@dental/shared";
 import { generateBarcodeSvg as canonicalCode128BarcodeSvg } from "./labMath";
 import type { DentalLabWorkflowOrder } from "./dentalLabWorkflowModel";
 import {
@@ -273,9 +273,11 @@ export function exportDentalLabOrdersToCsv(orders: readonly DentalLabWorkflowOrd
 	];
 
 	const escapeCsv = (val: unknown): string => {
-		if (val === null || val === undefined) return '""';
-		const str = String(val).replace(/"/g, '""');
-		return `"${str}"`;
+		if (val === null || val === undefined) return "";
+		if (typeof val === "string" || typeof val === "number" || typeof val === "boolean") {
+			return escapeCsvCell(val, { delimiter: ";" });
+		}
+		return escapeCsvCell(String(val), { delimiter: ";" });
 	};
 
 	const rows = orders.map((ord) => {
@@ -317,5 +319,5 @@ export function exportDentalLabOrdersToCsv(orders: readonly DentalLabWorkflowOrd
 		].join(";");
 	});
 
-	return `\uFEFF${headers.join(";")}\r\n${rows.join("\r\n")}`;
+	return `\uFEFF${headers.map((h) => escapeCsv(h)).join(";")}\r\n${rows.join("\r\n")}`;
 }

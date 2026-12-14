@@ -101,7 +101,7 @@ describe("Режим для слабовидящих: useThemeStore", () => {
 		assert.equal(useThemeStore.getState().isAccessibilityMode, false);
 	});
 
-	it("setA11yFontSize() переключает размер шрифта между normal, large и x-large", () => {
+	it("setA11yFontSize() переключает размер шрифта между normal, large, x-large и xx-large (150%)", () => {
 		const store = useThemeStore.getState();
 		assert.equal(store.a11yFontSize, "normal");
 
@@ -110,6 +110,9 @@ describe("Режим для слабовидящих: useThemeStore", () => {
 
 		store.setA11yFontSize("x-large");
 		assert.equal(useThemeStore.getState().a11yFontSize, "x-large");
+
+		store.setA11yFontSize("xx-large");
+		assert.equal(useThemeStore.getState().a11yFontSize, "xx-large");
 
 		store.setA11yFontSize("normal");
 		assert.equal(useThemeStore.getState().a11yFontSize, "normal");

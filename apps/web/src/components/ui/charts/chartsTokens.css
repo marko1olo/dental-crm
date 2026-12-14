@@ -143,9 +143,17 @@
 	html.low-spec-mode .dente-chart-grid-cell,
 	.low-spec-mode .dente-chart-grid-cell,
 	html.low-spec-mode .dente-chart-svg *,
-	.low-spec-mode .dente-chart-svg * {
+	.low-spec-mode .dente-chart-svg *,
+	[data-reduced-motion="true"] .dente-chart-grid-cell,
+	[data-reduced-motion="true"] .dente-chart-svg * {
 		transition-duration: 0.001ms;
 		animation-duration: 0.001ms;
+	}
+
+	.recharts-wrapper:focus,
+	.recharts-surface:focus,
+	[data-testid="dente-chart-canvas"]:focus {
+		outline: none;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

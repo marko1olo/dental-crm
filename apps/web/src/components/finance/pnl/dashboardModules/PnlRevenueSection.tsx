@@ -85,7 +85,7 @@ const DEPT_COLUMNS: readonly DenteVirtualColumn<PnlDepartmentKopecksRow>[] = [
 	},
 	{
 		key: "marginPct",
-		header: "Рент.",
+		header: "Маржа %",
 		align: "right",
 		render: (dept) => (
 			<span className="font-mono tabular-nums font-semibold">{dept.marginPct}%</span>
@@ -147,11 +147,11 @@ export const PnlWaterfallChartCard: React.FC<PnlRevenueSectionProps> = ({ report
 				title: "Нет движений по выручке и расходам",
 				description: "Диаграмма формирования прибыли появится после проведения оплат или расходов за выбранный период.",
 			}}
-			heightDesktopPx={260}
-			heightMobilePx={225}
+			heightDesktopPx={isEmpty ? 110 : 185}
+			heightMobilePx={isEmpty ? 115 : 180}
 			className="pnl-waterfall-card"
 		>
-			<DenteWaterfallChart steps={steps} height={isMobile ? 225 : 255} />
+			<DenteWaterfallChart steps={steps} height={isMobile ? 160 : isEmpty ? 110 : 180} />
 		</DenteChartCard>
 	);
 };
@@ -160,6 +160,7 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 	const departmentRows = useMemo(() => buildPnlDepartmentKopecksRows(report), [report]);
 	const cashBoxRows = useMemo(() => buildPnlCashBoxKopecksRows(report), [report]);
 	const grossRevenueKopecks = rublesToKopecks(report.grossRevenueRub);
+	const directCostsKopecks = rublesToKopecks(report.totalCogsRub);
 	const grossProfitKopecks = rublesToKopecks(report.grossProfitRub);
 
 	return (
@@ -168,7 +169,7 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 
 			<div className="pnl-grid-two-col">
 				{/* Направления клиники */}
-				<div className="space-y-2">
+				<div className="space-y-2 min-w-0">
 					<h3 className="pnl-section-title">
 						<PieChart
 							className="w-4 h-4 text-[var(--primary-text,var(--accent-text))] shrink-0"
@@ -181,8 +182,27 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 						columns={DEPT_COLUMNS}
 						getRowKey={(dept) => dept.department}
 						rowHeightPx={52}
-						containerHeightPx={340}
+						containerHeightPx={departmentRows.length <= 3 ? 190 : 220}
 						ariaLabel="Выручка по отделениям"
+						footerCells={[
+							<span key="label">Итого выручка</span>,
+							<DenteMoney key="rev" kopecks={grossRevenueKopecks} size="xs" />,
+							<span key="share" className="font-mono tabular-nums text-[var(--ink-muted)]">100%</span>,
+							<DenteMoney key="cogs" kopecks={directCostsKopecks} size="xs" emphasize="debt" />,
+							<DenteMoney key="margin" kopecks={grossProfitKopecks} size="xs" emphasize="positive" />,
+							<span key="pct" className="font-mono tabular-nums text-[var(--ink-muted)]">{report.grossMarginPct}%</span>,
+							<span key="avg" className="text-[var(--ink-muted)]">—</span>,
+						]}
+						mobileFooter={
+							<div className="flex items-center justify-between gap-2 text-xs font-bold">
+								<span>Итого выручка</span>
+								<div className="flex items-center gap-3">
+									<DenteMoney kopecks={grossRevenueKopecks} size="xs" />
+									<DenteMoney kopecks={grossProfitKopecks} size="xs" emphasize="positive" />
+									<span className="font-mono tabular-nums text-[var(--ink-muted)]">{report.grossMarginPct}%</span>
+								</div>
+							</div>
+						}
 						renderMobileCard={(dept) => (
 							<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1 text-xs">
 								<div className="flex items-center justify-between gap-2">
@@ -200,24 +220,10 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 							</div>
 						)}
 					/>
-					<div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-bold">
-						<span>Итого выручка</span>
-						<div className="flex items-center gap-4">
-							<DenteMoney kopecks={grossRevenueKopecks} size="sm" />
-							<DenteMoney
-								kopecks={grossProfitKopecks}
-								size="sm"
-								emphasize="positive"
-							/>
-							<span className="font-mono tabular-nums text-[var(--ink-muted)]">
-								{report.grossMarginPct}%
-							</span>
-						</div>
-					</div>
 				</div>
 
 				{/* Кассовые счета */}
-				<div className="space-y-2">
+				<div className="space-y-2 min-w-0">
 					<h3 className="pnl-section-title">
 						<Wallet
 							className="w-4 h-4 text-[var(--primary-text,var(--accent-text))] shrink-0"
@@ -229,12 +235,25 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 						rows={cashBoxRows}
 						columns={CASHBOX_COLUMNS}
 						getRowKey={(box) => box.boxId}
-						rowHeightPx={46}
-						containerHeightPx={340}
+						rowHeightPx={44}
+						containerHeightPx={cashBoxRows.length === 0 ? 115 : 220}
 						ariaLabel="Поступления по кассам"
+						footerCells={[
+							<span key="label">Итого по кассам</span>,
+							<span key="type" />,
+							<DenteMoney key="rev" kopecks={grossRevenueKopecks} size="xs" />,
+							<span key="share" className="font-mono tabular-nums text-[var(--ink-muted)]">100%</span>,
+						]}
+						mobileFooter={
+							<div className="flex items-center justify-between gap-2 text-xs font-bold">
+								<span>Итого по кассам</span>
+								<DenteMoney kopecks={grossRevenueKopecks} size="xs" />
+							</div>
+						}
 						emptyState={
 							<DenteEmptyState
-								icon={<Wallet className="w-8 h-8 stroke-1" />}
+								compact
+								icon={<Wallet className="w-7 h-7 stroke-1" />}
 								title="Нет поступлений в кассах за период"
 							/>
 						}
@@ -251,10 +270,12 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 							</div>
 						)}
 					/>
-					<div className="flex items-center justify-between px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-bold">
-						<span>Итого по кассам</span>
-						<DenteMoney kopecks={grossRevenueKopecks} size="sm" />
-					</div>
+					{cashBoxRows.length === 0 ? (
+						<div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-bold">
+							<span>Итого по кассам</span>
+							<DenteMoney kopecks={grossRevenueKopecks} size="sm" />
+						</div>
+					) : null}
 				</div>
 			</div>
 		</div>

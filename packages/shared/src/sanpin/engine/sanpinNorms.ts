@@ -4,6 +4,7 @@
  * ============================================================================
  */
 
+import { escapeCsvCell as sharedEscapeCsvCell } from "../../insurance/registryModules/registrySanitizer.js";
 import type {
 	ChamberControlPointDefinition,
 	ClinicLegalInfo,
@@ -259,7 +260,13 @@ export function resolveConsolidatedForm257Records(
 }
 
 export function escapeCsvField(val: unknown): string {
-	if (val === null || val === undefined) return '""';
-	const str = String(val).replace(/"/g, '""');
-	return `"${str}"`;
+	if (val === null || val === undefined) return "";
+	if (
+		typeof val === "string" ||
+		typeof val === "number" ||
+		typeof val === "boolean"
+	) {
+		return sharedEscapeCsvCell(val);
+	}
+	return sharedEscapeCsvCell(String(val));
 }

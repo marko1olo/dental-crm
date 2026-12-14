@@ -29,7 +29,7 @@ export function WorkspaceTopBarStatusAndSearch({
 	const hasBranchSelector = !branchContext.isSoloDoctor && branchContext.branches.length > 1;
 
 	return (
-		<div className="topbar-context flex-1 sm:flex-initial sm:shrink-0 min-w-0 flex items-center flex-nowrap overflow-visible gap-1.5 sm:gap-3 z-10">
+		<div className="topbar-context flex-1 sm:flex-initial sm:shrink min-w-0 flex items-center flex-nowrap overflow-visible gap-1.5 sm:gap-2.5 z-10">
 			{/* Бренд логотип DENTE */}
 			<div className="topbar-brand w-6 h-6 flex items-center justify-center text-[var(--primary-text,var(--teal-text,#0f766e))] shrink-0">
 				<Stethoscope size={18} className="text-[var(--primary-text,var(--teal-text,#0f766e))]" aria-hidden="true" />
@@ -46,7 +46,10 @@ export function WorkspaceTopBarStatusAndSearch({
 					className="truncate whitespace-nowrap text-ellipsis overflow-hidden text-xs sm:text-sm font-bold leading-tight m-0 text-[var(--ink)]"
 					title={formatDisplayClinicName(clinicName)}
 				>
-					<span>{formatDisplayClinicName(clinicName)}</span>
+					<span className="sm:hidden">
+						{formatDisplayClinicName(clinicName).replace(/^Автономный кабинет врача\s*/i, "Кабинет ") || "DENTE"}
+					</span>
+					<span className="hidden sm:inline">{formatDisplayClinicName(clinicName)}</span>
 				</h1>
 			</div>
 

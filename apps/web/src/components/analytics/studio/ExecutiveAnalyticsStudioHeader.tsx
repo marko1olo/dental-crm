@@ -43,12 +43,8 @@ export const ExecutiveAnalyticsStudioHeader: React.FC<ExecutiveAnalyticsStudioHe
 					<div className="flex items-center gap-2 min-w-0">
 						<h1 id={titleId} className="studio-header-title">
 							<span className="sm:hidden">Аналитика клиники</span>
-							<span className="hidden sm:inline">Управленческая аналитика клиники</span>
+							<span className="hidden sm:inline">Управленческая аналитика</span>
 						</h1>
-						<span className="hidden md:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0">
-							<span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
-							Касса клиники
-						</span>
 					</div>
 				</div>
 

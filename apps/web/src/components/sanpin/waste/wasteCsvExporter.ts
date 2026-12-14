@@ -1,3 +1,4 @@
+import { escapeCsvCell } from "@dental/shared";
 import {
 	getDecontaminationMethod,
 	getMedicalWasteClass,
@@ -5,6 +6,9 @@ import {
 	getWasteStorageLocation,
 } from "./medicalWastePresets.js";
 import type { MedicalWasteJournalRecord } from "./types";
+
+const csvCell = (val: string | number | boolean | null | undefined): string =>
+	escapeCsvCell(val, { delimiter: ";" });
 
 export function exportWasteJournalToCsv(records: readonly MedicalWasteJournalRecord[]): string {
 	const headers = [
@@ -21,22 +25,22 @@ export function exportWasteJournalToCsv(records: readonly MedicalWasteJournalRec
 		const storageDef = getWasteStorageLocation(r.storageLocation);
 
 		return [
-			(index + 1).toString(),
-			r.timestamp,
-			`"${classDef.nameRu}"`,
-			`"${r.departmentNameRu}"`,
-			`"${packDef.nameRu}"`,
-			r.packageCount.toString(),
-			r.grossWeightKg.toFixed(2),
-			r.tareWeightKg.toFixed(2),
-			r.netWeightKg.toFixed(2),
-			`"${r.sealNumber || ""}"`,
-			`"${r.barcode}"`,
-			`"${decontamDef.nameRu}${r.decontamDisinfectantName ? ` (${r.decontamDisinfectantName})` : ""}"`,
-			`"${storageDef.nameRu}"`,
-			`"${r.operatorStaffFullName}, ${r.operatorStaffPosition}"`,
-			r.status === "accumulating" ? "Накопление" : "Передано на вывоз",
-			`"${r.transferActNumber || ""}"`,
+			csvCell(index + 1),
+			csvCell(r.timestamp),
+			csvCell(classDef.nameRu),
+			csvCell(r.departmentNameRu),
+			csvCell(packDef.nameRu),
+			csvCell(r.packageCount),
+			csvCell(r.grossWeightKg.toFixed(2)),
+			csvCell(r.tareWeightKg.toFixed(2)),
+			csvCell(r.netWeightKg.toFixed(2)),
+			csvCell(r.sealNumber || ""),
+			csvCell(r.barcode),
+			csvCell(`${decontamDef.nameRu}${r.decontamDisinfectantName ? ` (${r.decontamDisinfectantName})` : ""}`),
+			csvCell(storageDef.nameRu),
+			csvCell(`${r.operatorStaffFullName}, ${r.operatorStaffPosition}`),
+			csvCell(r.status === "accumulating" ? "Накопление" : "Передано на вывоз"),
+			csvCell(r.transferActNumber || ""),
 		];
 	});
 

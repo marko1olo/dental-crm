@@ -1,5 +1,8 @@
 import type { WarehouseInventoryAuditDocument } from "./warehouseAuditTypes.js";
-import { kopecksToRubles } from "@dental/shared";
+import { escapeCsvCell, kopecksToRubles } from "@dental/shared";
+
+const csvCell = (val: string | number | boolean | null | undefined): string =>
+	escapeCsvCell(val, { delimiter: ";" });
 
 export function exportInventoryToCsv(doc: WarehouseInventoryAuditDocument): string {
 	const header = [
@@ -16,14 +19,14 @@ export function exportInventoryToCsv(doc: WarehouseInventoryAuditDocument): stri
 		const discRu = it.discrepancyType === "surplus" ? "Излишек" : it.discrepancyType === "shortage" ? "Недостача" : "Норма";
 
 		return [
-			idx + 1, `"${it.sku.replace(/"/g, '""')}"`, `"${it.nameRu.replace(/"/g, '""')}"`,
-			`"${it.category.replace(/"/g, '""')}"`, `"${it.unitRu}"`, `"${it.okeiCode}"`,
-			`"${it.batchNumber.replace(/"/g, '""')}"`, it.expiryDate, `"${fefoRu}"`,
-			it.bookQuantity, it.actualQuantity, it.discrepancyQuantity, `"${discRu}"`,
+			idx + 1, it.sku, it.nameRu,
+			it.category, it.unitRu, it.okeiCode,
+			it.batchNumber, it.expiryDate, fefoRu,
+			it.bookQuantity, it.actualQuantity, it.discrepancyQuantity, discRu,
 			kopecksToRubles(it.unitCostKopecks).toFixed(2), kopecksToRubles(it.bookTotalKopecks).toFixed(2),
 			kopecksToRubles(it.actualTotalKopecks).toFixed(2), surplusRub, shortageRub,
-			`"${(it.storageLocationRu || "").replace(/"/g, '""')}"`,
-		].join(";");
+			it.storageLocationRu || "",
+		].map((c) => csvCell(c)).join(";");
 	});
 
 	return `\uFEFF${[header, ...rows].join("\r\n")}`;
@@ -44,11 +47,11 @@ export function exportDiscrepanciesCsv(doc: WarehouseInventoryAuditDocument): st
 		const shortageSum = it.discrepancyType === "shortage" ? kopecksToRubles(Math.abs(it.discrepancyCostKopecks)).toFixed(2) : "0.00";
 
 		return [
-			idx + 1, `"${it.sku.replace(/"/g, '""')}"`, `"${it.nameRu.replace(/"/g, '""')}"`,
-			`"${it.batchNumber.replace(/"/g, '""')}"`, it.expiryDate, it.bookQuantity,
+			idx + 1, it.sku, it.nameRu,
+			it.batchNumber, it.expiryDate, it.bookQuantity,
 			it.actualQuantity, surplusQty, surplusSum, shortageQty, shortageSum,
 			kopecksToRubles(it.unitCostKopecks).toFixed(2),
-		].join(";");
+		].map((c) => csvCell(c)).join(";");
 	});
 
 	return `\uFEFF${[header, ...rows].join("\r\n")}`;

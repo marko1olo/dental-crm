@@ -13,6 +13,7 @@
 import React, { useEffect, useId, useState } from "react";
 import { Calendar } from "lucide-react";
 import { logger } from "../../utils/logger";
+import { exportExecutiveAnalyticsPdf } from "../finance/shared/financialReportPdfExporter";
 import {
 	type AnalyticsPeriod,
 	type ClinicAnalyticsSSOT,
@@ -97,6 +98,10 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 		}
 	};
 
+	const handleExportPdf = () => {
+		exportExecutiveAnalyticsPdf(data);
+	};
+
 	const refreshData = () => {
 		setIsLoading(true);
 		setHasError(false);
@@ -136,7 +141,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 			aria-labelledby={titleId}
 			data-testid="executive-analytics-studio-modal"
 		>
-			<div className="studio-modal-container max-w-5xl">
+			<div className="studio-modal-container max-w-5xl flex flex-col overflow-hidden">
 				{/* 1. Шапка студии, переключатели периодов и Apple HIG Drag Handle */}
 				<ExecutiveAnalyticsStudioHeader
 					titleId={titleId}
@@ -146,7 +151,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 				/>
 
 				{/* 2. Основное тело: 3 доминантных столпа (Apple Health / Cards) */}
-				<main className="p-3 sm:p-5 space-y-4 overflow-y-auto max-h-[calc(90vh-120px)] pb-8 sm:pb-6">
+				<main className="flex-1 min-h-0 p-3 sm:p-4 space-y-2.5 overflow-y-auto pb-5">
 					{hasError && (
 						<div
 							className="p-3.5 rounded-xl border border-[var(--danger-line,var(--danger-soft))] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-between text-xs"
@@ -167,18 +172,20 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 					{/* Честное пустое состояние (Empty State) при отсутствии записей и оплат за период */}
 					{isEmptyState && (
 						<div
-							className="p-6 sm:p-8 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-center space-y-2.5"
+							className="p-3.5 sm:p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-center gap-3 text-left"
 							data-testid="analytics-empty-state"
 						>
-							<div className="w-10 h-10 rounded-full bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center mx-auto text-[var(--ink-muted)]">
-								<Calendar className="w-5 h-5" />
+							<div className="w-9 h-9 rounded-full bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center shrink-0 text-[var(--ink-muted)]">
+								<Calendar className="w-4 h-4" />
 							</div>
-							<h2 className="text-sm sm:text-base font-bold text-[var(--ink)]">
-								За выбранный период операций не зафиксировано
-							</h2>
-							<p className="text-xs text-[var(--ink-muted)] max-w-md mx-auto leading-relaxed">
-								В базе данных клиники отсутствуют проведённые приёмы и фискальные чеки за выбранный период ({data.periodLabel}). Выберите другой период или создайте запись в расписании.
-							</p>
+							<div className="min-w-0">
+								<h2 className="text-sm font-bold text-[var(--ink)] m-0">
+									За выбранный период операций не зафиксировано
+								</h2>
+								<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5 leading-relaxed">
+									За выбранный период ({data.periodLabel}) проведённых приёмов и чеков нет.
+								</p>
+							</div>
 						</div>
 					)}
 
@@ -200,6 +207,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 					onRefresh={refreshData}
 					onPrint={handlePrint}
 					onExport={handleExport}
+					onExportPdf={handleExportPdf}
 				/>
 			</div>
 		</div>

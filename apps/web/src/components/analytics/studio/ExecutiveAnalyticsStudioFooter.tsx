@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { CheckCircle2, Download, Printer, RefreshCw } from "lucide-react";
+import { CheckCircle2, Download, FileDown, Printer, RefreshCw } from "lucide-react";
 import { DenteButton } from "../../ui";
 
 export interface ExecutiveAnalyticsStudioFooterProps {
@@ -15,6 +15,7 @@ export interface ExecutiveAnalyticsStudioFooterProps {
 	readonly onRefresh: () => void;
 	readonly onPrint: () => void;
 	readonly onExport: () => void;
+	readonly onExportPdf?: (() => void) | undefined;
 }
 
 export const ExecutiveAnalyticsStudioFooter: React.FC<ExecutiveAnalyticsStudioFooterProps> = ({
@@ -23,9 +24,10 @@ export const ExecutiveAnalyticsStudioFooter: React.FC<ExecutiveAnalyticsStudioFo
 	onRefresh,
 	onPrint,
 	onExport,
+	onExportPdf,
 }) => {
 	return (
-		<footer className="studio-footer">
+		<footer className="studio-footer bg-[var(--paper-strong)]">
 			<div className="flex items-center gap-2 min-w-0">
 				<DenteButton
 					variant="secondary"
@@ -48,6 +50,20 @@ export const ExecutiveAnalyticsStudioFooter: React.FC<ExecutiveAnalyticsStudioFo
 				>
 					<span className="hidden sm:inline">Печать</span>
 				</DenteButton>
+
+				{onExportPdf ? (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={onExportPdf}
+						clinicalAutonomy
+						leftIcon={<FileDown className="w-4 h-4 shrink-0" />}
+						title="Скачать управленческий отчёт в PDF"
+						data-testid="studio-export-pdf-btn"
+					>
+						<span>Скачать PDF</span>
+					</DenteButton>
+				) : null}
 
 				<span className="text-[11px] text-[var(--ink-muted)] truncate hidden md:inline">
 					Данные синхронизированы с кассой
@@ -73,7 +89,7 @@ export const ExecutiveAnalyticsStudioFooter: React.FC<ExecutiveAnalyticsStudioFo
 					<span>Отчет сохранен!</span>
 				) : (
 					<>
-						<span className="hidden sm:inline">✓ Экспорт управленческого отчёта</span>
+						<span className="hidden sm:inline">Экспорт управленческого отчёта</span>
 						<span className="sm:hidden">Экспорт отчёта</span>
 					</>
 				)}

@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
-import { BarChart3, TrendingDown, TrendingUp } from "lucide-react";
+import { BarChart3, RotateCcw, TrendingDown, TrendingUp } from "lucide-react";
+import { DenteButton } from "../DenteButton";
 import { DenteCard } from "../DenteCard";
 import { DenteEmptyState } from "../DenteEmptyState";
 import { DenteMoney } from "../DenteMoney";
@@ -9,6 +10,37 @@ import { formatChartPercent } from "./chartFormatting";
 import "./chartsTokens.css";
 
 export type ChartPeriod = "day" | "week" | "month" | "quarter" | "year";
+export type ChartVisualizationType = "area" | "line" | "bar";
+
+export interface ChartDateRange {
+	readonly fromDate: string;
+	readonly toDate: string;
+}
+
+export interface ChartBrushPoint {
+	readonly date: string;
+	readonly label: string;
+}
+
+export function computeChartBrushRange(
+	points: readonly ChartBrushPoint[],
+	startIndex: number,
+	endIndex: number,
+): ChartDateRange | null {
+	if (points.length === 0) return null;
+	const maxIdx = points.length - 1;
+	const clampedStart = Math.max(0, Math.min(maxIdx, startIndex));
+	const clampedEnd = Math.max(0, Math.min(maxIdx, endIndex));
+	const lo = Math.min(clampedStart, clampedEnd);
+	const hi = Math.max(clampedStart, clampedEnd);
+	const startPoint = points[lo];
+	const endPoint = points[hi];
+	if (!startPoint || !endPoint) return null;
+	return {
+		fromDate: startPoint.date,
+		toDate: endPoint.date,
+	};
+}
 
 export interface ChartDeltaBadge {
 	readonly valuePct: number;
@@ -46,6 +78,14 @@ export interface DenteChartCardProps {
 	readonly period?: ChartPeriod | undefined;
 	readonly onPeriodChange?: ((period: ChartPeriod) => void) | undefined;
 	readonly periodOptions?: readonly DenteSegmentedOption<ChartPeriod>[] | undefined;
+	readonly chartType?: ChartVisualizationType | undefined;
+	readonly onChartTypeChange?: ((next: ChartVisualizationType) => void) | undefined;
+	readonly chartTypeOptions?: readonly DenteSegmentedOption<ChartVisualizationType>[] | undefined;
+	readonly smooth?: boolean | undefined;
+	readonly onSmoothChange?: ((smooth: boolean) => void) | undefined;
+	readonly brushPoints?: readonly ChartBrushPoint[] | undefined;
+	readonly selectedRange?: ChartDateRange | null | undefined;
+	readonly onRangeSelect?: ((range: ChartDateRange | null) => void) | undefined;
 	readonly legend?: readonly ChartLegendItem[] | undefined;
 	readonly hiddenSeriesKeys?: ReadonlySet<string> | readonly string[] | undefined;
 	readonly onToggleSeries?: ((key: string) => void) | undefined;
@@ -68,6 +108,12 @@ const DEFAULT_PERIOD_OPTIONS: readonly DenteSegmentedOption<ChartPeriod>[] = [
 	{ value: "year", label: "Год" },
 ];
 
+const DEFAULT_CHART_TYPE_OPTIONS: readonly DenteSegmentedOption<ChartVisualizationType>[] = [
+	{ value: "area", label: "Область" },
+	{ value: "line", label: "Линия" },
+	{ value: "bar", label: "Столбцы" },
+];
+
 /**
  * Stripe-grade analytical container card for DENTE Chart System 1.0.
  * Features compact KPI + delta badge, neutral DenteSegmented period selector,
@@ -83,6 +129,14 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 	period,
 	onPeriodChange,
 	periodOptions = DEFAULT_PERIOD_OPTIONS,
+	chartType,
+	onChartTypeChange,
+	chartTypeOptions = DEFAULT_CHART_TYPE_OPTIONS,
+	smooth,
+	onSmoothChange,
+	brushPoints,
+	selectedRange = null,
+	onRangeSelect,
 	legend,
 	hiddenSeriesKeys,
 	onToggleSeries,
@@ -99,6 +153,8 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 }) => {
 	const canvasRef = useRef<HTMLDivElement | null>(null);
 	const [scrubIndex, setScrubIndex] = useState<number | null>(null);
+	const dragStartRef = useRef<{ index: number; clientX: number; moved: boolean } | null>(null);
+	const [dragSelection, setDragSelection] = useState<{ start: number; end: number } | null>(null);
 
 	const hiddenSet = useMemo(() => {
 		if (!hiddenSeriesKeys) return new Set<string>();
@@ -127,12 +183,139 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 		}
 	};
 
+	const canBrushSelect = Boolean(onRangeSelect && brushPoints && brushPoints.length >= 2);
+
+	const resolveBrushIndexFromClientX = (clientX: number): number => {
+		if (!brushPoints || brushPoints.length === 0 || !canvasRef.current) return 0;
+		const rect = canvasRef.current.getBoundingClientRect();
+		const width = rect.width > 0 ? rect.width : canvasRef.current.clientWidth || 600;
+		const ratio = Math.max(0, Math.min(0.9999, (clientX - rect.left) / width));
+		return Math.min(brushPoints.length - 1, Math.floor(ratio * brushPoints.length));
+	};
+
+	const handleBrushMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+		if (!canBrushSelect || e.button !== 0) return;
+		const startIdx = resolveBrushIndexFromClientX(e.clientX);
+		dragStartRef.current = { index: startIdx, clientX: e.clientX, moved: false };
+		setDragSelection({ start: startIdx, end: startIdx });
+	};
+
+	const handleBrushMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+		const active = dragStartRef.current;
+		if (!active || !canBrushSelect) return;
+		const nextIdx = resolveBrushIndexFromClientX(e.clientX);
+		if (Math.abs(e.clientX - active.clientX) >= 4 || nextIdx !== active.index) {
+			active.moved = true;
+		}
+		setDragSelection({ start: active.index, end: nextIdx });
+	};
+
+	const commitBrushSelection = (e: React.MouseEvent<HTMLDivElement>) => {
+		const active = dragStartRef.current;
+		dragStartRef.current = null;
+		if (!active || !canBrushSelect || !brushPoints || !onRangeSelect) {
+			setDragSelection(null);
+			return;
+		}
+		const endIdx = resolveBrushIndexFromClientX(e.clientX);
+		const didMove = active.moved || endIdx !== active.index;
+		setDragSelection(null);
+		if (!didMove) return;
+		const nextRange = computeChartBrushRange(brushPoints, active.index, endIdx);
+		if (nextRange) {
+			onRangeSelect(nextRange);
+		}
+	};
+
+	const cancelBrushSelection = () => {
+		dragStartRef.current = null;
+		setDragSelection(null);
+	};
+
+	const brushOverlayStyle = useMemo(() => {
+		if (!brushPoints || brushPoints.length === 0) return null;
+		const total = brushPoints.length;
+		if (dragSelection) {
+			const lo = Math.min(dragSelection.start, dragSelection.end);
+			const hi = Math.max(dragSelection.start, dragSelection.end);
+			const leftPct = (lo / total) * 100;
+			const widthPct = Math.max(((hi - lo + 1) / total) * 100, 4);
+			return { left: `${leftPct}%`, width: `${Math.min(100 - leftPct, widthPct)}%` };
+		}
+		if (selectedRange) {
+			const startIdx = brushPoints.findIndex((p) => p.date >= selectedRange.fromDate);
+			let endIdx = -1;
+			for (let i = brushPoints.length - 1; i >= 0; i -= 1) {
+				const pt = brushPoints[i];
+				if (pt && pt.date <= selectedRange.toDate) {
+					endIdx = i;
+					break;
+				}
+			}
+			if (startIdx !== -1 && endIdx !== -1 && endIdx >= startIdx) {
+				const leftPct = (startIdx / total) * 100;
+				const widthPct = Math.max(((endIdx - startIdx + 1) / total) * 100, 4);
+				return { left: `${leftPct}%`, width: `${Math.min(100 - leftPct, widthPct)}%` };
+			}
+		}
+		return null;
+	}, [dragSelection, selectedRange, brushPoints]);
+
 	const isPositiveDelta = delta ? (delta.invertPolarity ? delta.valuePct <= 0 : delta.valuePct >= 0) : true;
 	const deltaSignPrefix = delta && delta.valuePct > 0 ? "+" : "";
 
+	const hasTypeControl = chartType !== undefined && onChartTypeChange !== undefined;
+	const hasSmoothControl =
+		smooth !== undefined &&
+		onSmoothChange !== undefined &&
+		(chartType === undefined || chartType !== "bar");
 	const headerControls =
-		headerRightSlot || (period !== undefined && onPeriodChange) ? (
+		headerRightSlot ||
+		hasTypeControl ||
+		hasSmoothControl ||
+		(period !== undefined && onPeriodChange) ||
+		(selectedRange && onRangeSelect) ? (
 			<div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 max-w-full min-w-0">
+				{selectedRange && onRangeSelect ? (
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={() => onRangeSelect(null)}
+						leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
+						data-testid="dente-chart-reset-range"
+					>
+						<span>Сбросить период</span>
+					</DenteButton>
+				) : null}
+				{hasTypeControl || hasSmoothControl ? (
+					<div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
+						{hasTypeControl ? (
+							<DenteSegmented
+								size="sm"
+								ariaLabel={`Вид графика: ${title}`}
+								options={chartTypeOptions}
+								value={chartType}
+								onChange={onChartTypeChange}
+								className="max-md:[&_[role='tab']]:min-w-[44px] max-md:[&_[role='tab']]:min-h-[44px]"
+							/>
+						) : null}
+						{hasSmoothControl ? (
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								aria-pressed={smooth}
+								onClick={() => onSmoothChange(!smooth)}
+								className={`max-md:min-h-[44px] border ${
+									smooth
+										? "border-[var(--primary)]/50 bg-[var(--primary)]/10 text-[var(--primary)]"
+										: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+								}`}
+							>
+								<span>Сгладить</span>
+							</DenteButton>
+						) : null}
+					</div>
+				) : null}
 				{headerRightSlot}
 				{period !== undefined && onPeriodChange ? (
 					<DenteSegmented
@@ -156,14 +339,25 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 		<DenteCard
 			className={`max-w-full overflow-hidden min-w-0 ${className}`}
 		>
-			<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 mb-3 min-w-0">
+			<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-2 sm:mb-3 min-w-0">
 				<div className="min-w-0 flex-1">
 					<h2 className="m-0 text-sm sm:text-base font-semibold leading-snug text-[var(--ink)] break-words">
 						{title}
 					</h2>
-					{activeScrubPoint || subtitle ? (
-						<p className="m-0 mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)] break-words">
-							{activeScrubPoint ? `Выбрано: ${activeScrubPoint.label}` : subtitle}
+					{activeScrubPoint || selectedRange || subtitle ? (
+						<p
+							className={[
+								"m-0 mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)] break-words",
+								!activeScrubPoint && !selectedRange ? "hidden sm:block" : "",
+							]
+								.filter(Boolean)
+								.join(" ")}
+						>
+							{activeScrubPoint
+								? `Выбрано: ${activeScrubPoint.label}`
+								: selectedRange
+									? `Выбран интервал: ${selectedRange.fromDate} — ${selectedRange.toDate}`
+									: subtitle}
 						</p>
 					) : null}
 				</div>
@@ -172,7 +366,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 				) : null}
 			</div>
 			{showKpiRow ? (
-				<div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 mb-3 border-b border-[var(--line)] min-w-0">
+				<div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 mb-2 sm:pb-3 sm:mb-3 border-b border-[var(--line)] min-w-0">
 					<div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
 						{displayFormatted !== undefined ? (
 							<span
@@ -276,6 +470,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 				</div>
 			) : isEmpty ? (
 				<DenteEmptyState
+					compact={heightDesktopPx <= 180}
 					icon={<BarChart3 className="w-10 h-10" strokeWidth={1.75} />}
 					title={emptyState?.title ?? "Недостаточно данных для графика"}
 					description={
@@ -288,6 +483,11 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 			) : (
 				<div
 					ref={canvasRef}
+					data-testid="dente-chart-canvas"
+					onMouseDown={canBrushSelect ? handleBrushMouseDown : undefined}
+					onMouseMove={canBrushSelect ? handleBrushMouseMove : undefined}
+					onMouseUp={canBrushSelect ? commitBrushSelection : undefined}
+					onMouseLeave={canBrushSelect ? cancelBrushSelection : undefined}
 					onTouchStart={
 						scrubPoints && scrubPoints.length > 0
 							? (e) => {
@@ -309,8 +509,21 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 					style={{
 						minHeight: `clamp(${heightMobilePx}px, 24vw, ${heightDesktopPx}px)`,
 					}}
-					className="relative w-full min-w-0 max-w-full overflow-hidden"
+					className={[
+						"relative w-full min-w-0 max-w-full overflow-hidden",
+						canBrushSelect ? "select-none cursor-crosshair" : "",
+					]
+						.filter(Boolean)
+						.join(" ")}
 				>
+					{brushOverlayStyle ? (
+						<div
+							data-testid="dente-chart-brush-overlay"
+							aria-hidden="true"
+							style={brushOverlayStyle}
+							className="pointer-events-none absolute inset-y-2 z-10 rounded-md bg-[var(--primary)]/15 border-x border-[var(--primary)]/60"
+						/>
+					) : null}
 					{children}
 				</div>
 			)}

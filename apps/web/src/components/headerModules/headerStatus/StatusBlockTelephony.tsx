@@ -20,22 +20,22 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 		<div className="dnt-cc-section">
 			<div className="dnt-cc-section-header">
 				<span className="dnt-cc-section-title">
-					<Headphones size={13} className="text-[var(--teal)]" />
-					<span>SIP Телефония (АТС)</span>
+					<Headphones size={13} className="text-[var(--teal)] shrink-0" />
+					<span>Телефония</span>
 				</span>
-				<span className="text-[10px] font-mono text-[var(--muted,#475569)]">
+				<span className="text-[10px] font-mono text-[var(--muted,#475569)] shrink-0">
 					{`АТС · Л${activeLineId}`}
 				</span>
 			</div>
 
 			{/* Agent state selector */}
-			<div className="grid grid-cols-3 gap-1.5 mb-2.5">
+			<div className="grid grid-cols-3 gap-1.5 mb-1.5">
 				{AGENT_STATES.map((st) => (
 					<button
 						key={st.id}
 						type="button"
 						onClick={() => setAgentState(st.id)}
-						className={`min-h-[44px] py-1.5 px-2 rounded-lg text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+						className={`min-h-[44px] md:min-h-[32px] py-1 px-2 rounded-lg text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
 							agentState === st.id
 								? `${st.color} shadow-xs`
 								: "bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--muted,#475569)] border-[var(--line,#e2e8f0)] hover:text-[var(--ink,#0f172a)]"
@@ -53,7 +53,7 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 					<button
 						type="button"
 						onClick={() => switchLine(activeLineId === 1 ? 2 : 1)}
-						className="dnt-cc-btn dnt-cc-btn--secondary !min-h-[44px] !px-2.5 text-xs font-mono"
+						className="dnt-cc-btn dnt-cc-btn--secondary min-h-[44px] md:min-h-[34px] px-2.5 text-xs font-mono"
 						title="Переключить телефонную линию"
 					>
 						Линия: Л{activeLineId}
@@ -62,7 +62,7 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 					<button
 						type="button"
 						onClick={toggleMute}
-						className="dnt-cc-btn dnt-cc-btn--secondary !min-h-[44px] !min-w-[44px] !p-2"
+						className="dnt-cc-btn dnt-cc-btn--secondary min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-[34px] p-1.5"
 						title={isMuted ? "Включить звонок" : "Выключить звонок"}
 						aria-label={isMuted ? "Включить звонок" : "Выключить звонок"}
 					>
@@ -78,7 +78,7 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 							window.location.hash = "#telephony";
 						}
 					}}
-					className="dnt-cc-btn dnt-cc-btn--secondary !min-h-[44px] text-xs"
+					className="dnt-cc-btn dnt-cc-btn--secondary min-h-[44px] md:min-h-[34px] gap-2 px-3 text-xs"
 					title="Открыть журнал вызовов"
 				>
 					<PhoneCall size={14} className="text-emerald-500 shrink-0" />

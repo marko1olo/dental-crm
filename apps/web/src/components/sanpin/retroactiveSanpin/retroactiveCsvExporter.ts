@@ -1,4 +1,8 @@
+import { escapeCsvCell } from "@dental/shared";
 import type { RetroactiveDayRecord } from "./types.js";
+
+const csvCell = (val: string | number | boolean | null | undefined): string =>
+	escapeCsvCell(val, { delimiter: ";" });
 
 /**
  * Exports batch records to standard RFC 4180 CSV with UTF-8 BOM
@@ -42,35 +46,38 @@ export function exportRetroactiveBatchToCsv(days: readonly RetroactiveDayRecord[
 		d.date,
 		d.dayOfWeekRu,
 		d.isWorkingDay ? "Да" : "Нет",
-		`"${d.cabinetsListRu}"`,
+		d.cabinetsListRu,
 		d.visitsCount,
 		d.traysProcessedCount,
 		d.psoSampleCount,
 		d.isAzopyramNegative ? "Отрицательная (Норма)" : "Положительная (Брак)",
 		d.isPhenolphthaleinNegative ? "Отрицательная (Норма)" : "Положительная (Брак)",
 		d.isPsoApproved ? "Допущено" : "Брак",
-		`"${d.psoDetergent}"`,
+		d.psoDetergent,
 		d.autoclaveCyclesCount,
-		`"${d.autoclaveRegimeTitle}"`,
+		d.autoclaveRegimeTitle,
 		d.autoclaveTemperature,
 		d.autoclavePressure,
 		d.points5Passed ? "100% СРАБОТКА (Норма)" : "Брак",
-		`"${d.indicatorTradeName}"`,
+		d.indicatorTradeName,
 		d.recirculatorOperatingHours,
-		`"${d.cleaningTypeRu}"`,
-		`"${d.cleaningDisinfectant}"`,
-		`"${d.cabinetsReadinessMessageRu}"`,
+		d.cleaningTypeRu,
+		d.cleaningDisinfectant,
+		d.cabinetsReadinessMessageRu,
 		d.wasteClassBWeightKg,
 		d.wasteClassAWeightKg,
 		d.refrigeratorTempMorning,
 		d.refrigeratorTempEvening,
 		d.roomTempMorning,
 		d.roomHumidityMorning,
-		`"${d.nurseFullName}"`,
-		`"${d.electronicStampHash}"`,
-		`"${d.notes.replace(/"/g, '""')}"`,
+		d.nurseFullName,
+		d.electronicStampHash,
+		d.notes,
 	]);
 
-	const csvContent = [headers.join(";"), ...rows.map((r) => r.join(";"))].join("\r\n");
+	const csvContent = [
+		headers.map((h) => csvCell(h)).join(";"),
+		...rows.map((r) => r.map((c) => csvCell(c)).join(";")),
+	].join("\r\n");
 	return BOM + csvContent;
 }

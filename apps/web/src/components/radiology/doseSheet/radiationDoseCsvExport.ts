@@ -1,3 +1,4 @@
+import { escapeCsvCell } from "@dental/shared";
 import { normalizeDoseRecord } from "./radiationDoseRecord.js";
 import type { DoseRecord } from "./types.js";
 
@@ -34,7 +35,9 @@ export function exportDoseJournalToCsv(
 		"Доза (мЗв)",
 		"Врач",
 		"Обоснование врача",
-	].join(delimiter);
+	]
+		.map((h) => escapeCsvCell(h, { delimiter }))
+		.join(delimiter);
 
 	const rows = normalized.map((r) => {
 		const reason = r.isEmergencyJustified
@@ -43,16 +46,18 @@ export function exportDoseJournalToCsv(
 
 		return [
 			r.studyDate,
-			`"${r.modalityLabel}"`,
-			`"${r.anatomicalArea}"`,
-			`"${(r.teethFdi || []).join(", ")}"`,
-			`"${r.apparatusModel}"`,
+			r.modalityLabel,
+			r.anatomicalArea,
+			(r.teethFdi || []).join(", "),
+			r.apparatusModel,
 			r.effectiveDoseMicrosv,
 			r.effectiveDoseMsv,
-			`"${r.doctorName}"`,
-			`"${reason}"`,
-		].join(delimiter);
+			r.doctorName,
+			reason,
+		]
+			.map((c) => escapeCsvCell(c, { delimiter }))
+			.join(delimiter);
 	});
 
-	return [...metaLines, headers, ...rows].join("\n");
+	return `\uFEFF${[...metaLines, headers, ...rows].join("\r\n")}`;
 }

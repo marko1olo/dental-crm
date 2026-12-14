@@ -17,7 +17,7 @@ export type ThemeMode =
 	| "cyber_xray"
 	| "warm_sand";
 
-export type A11yFontSize = "normal" | "large" | "x-large";
+export type A11yFontSize = "normal" | "large" | "x-large" | "xx-large";
 
 const THEME_STORAGE_KEY = "dente_theme_mode";
 const THEME_PREV_STORAGE_KEY = "dente_theme_mode_prev";
@@ -41,7 +41,12 @@ function isThemeMode(value: unknown): value is ThemeMode {
 }
 
 function isA11yFontSize(value: unknown): value is A11yFontSize {
-	return value === "normal" || value === "large" || value === "x-large";
+	return (
+		value === "normal" ||
+		value === "large" ||
+		value === "x-large" ||
+		value === "xx-large"
+	);
 }
 
 function readThemeMode(): ThemeMode {

@@ -1,18 +1,39 @@
+export interface EscapeCsvCellOptions {
+	readonly delimiter?: string | undefined;
+}
+
 /**
- * Escapes a cell value for standard CSV format.
+ * Escapes a cell value for standard RFC 4180 CSV format and neutralizes
+ * spreadsheet formula injection (=, +, @, leading tab/CR, or non-numeric leading -),
+ * including leading whitespace, while preserving explicit negative numbers (-1500, -1500.50, -1500,50).
  */
-export function escapeCsvCell(value: string | number | undefined | null): string {
+export function escapeCsvCell(
+	value: string | number | boolean | undefined | null,
+	options?: EscapeCsvCellOptions | number | undefined,
+): string {
 	if (value === undefined || value === null) return "";
+	if (typeof value === "boolean") {
+		return value ? "true" : "false";
+	}
 	if (typeof value === "number") {
 		return Number.isFinite(value) ? String(value) : "";
 	}
 	const raw = String(value);
-	// Neutralize spreadsheet formula injection (=, +, @, leading tab/CR, or non-numeric leading -)
-	const safe =
-		/^[\t\r]*[=+@]/.test(raw) || /^[\t\r]*-(?!\d+(?:[.,]\d+)?$)/.test(raw)
-			? `'${raw}`
-			: raw;
-	if (safe.includes(";") || safe.includes('"') || safe.includes("\n") || safe.includes("\r")) {
+	const isExplicitNegativeNumber = /^ *-\d+(?:[.,]\d+)?$/.test(raw);
+	const startsWithFormulaTrigger =
+		/^[ \t\r]*[\t\r=+@]/.test(raw) ||
+		(/^[ \t\r]*-/.test(raw) && !isExplicitNegativeNumber);
+	const safe = startsWithFormulaTrigger ? `'${raw}` : raw;
+	const delimiter =
+		typeof options === "object" && options !== null ? options.delimiter : undefined;
+	if (
+		safe.includes(",") ||
+		safe.includes(";") ||
+		safe.includes('"') ||
+		safe.includes("\n") ||
+		safe.includes("\r") ||
+		(delimiter ? safe.includes(delimiter) : false)
+	) {
 		return `"${safe.replace(/"/g, '""')}"`;
 	}
 	return safe;

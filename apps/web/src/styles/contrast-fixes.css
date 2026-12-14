@@ -277,7 +277,7 @@ html.dark .document-package-item-sub {
 /* --- Контрастность плейсхолдеров в Cyber X-Ray и темных темах (WCAG AA >= 4.5:1) --- */
 :is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"]) textarea::placeholder,
 :is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"]) input::placeholder {
-	color: #94a3b8 !important; /* slate-400: идеальный контраст >= 4.5:1 на темных фонах #081026 / #030712 */
+	color: #cbd5e1 !important; /* slate-300: высокий контраст плейсхолдеров на темных фонах */
 }
 
 /* --- 10. Автоматическая контрастность текста на бирюзовых заливках (WCAG AAA) ---
@@ -393,32 +393,136 @@ html.a11y-contrast,
 
 /* Масштабирование шрифта для слабовидящих (ГОСТ Р 52872-2019 / WCAG AAA) */
 html[data-a11y-font="normal"] {
-	font-size: 100%;
+	--dente-font-scale: 1;
+	font-size: calc(100% * var(--dente-font-scale, 1));
 }
 
 html[data-a11y-font="large"] {
-	font-size: 115% !important;
+	--dente-font-scale: 1.15;
+	font-size: calc(100% * var(--dente-font-scale, 1.15));
 }
 
 html[data-a11y-font="x-large"] {
-	font-size: 130% !important;
+	--dente-font-scale: 1.3;
+	font-size: calc(100% * var(--dente-font-scale, 1.3));
+}
+
+html[data-a11y-font="xx-large"] {
+	--dente-font-scale: 1.5;
+	font-size: calc(100% * var(--dente-font-scale, 1.5));
 }
 
 html[data-a11y-font="large"] body {
-	font-size: 15px;
 	line-height: 1.6;
 }
 
 html[data-a11y-font="x-large"] body {
-	font-size: 17px;
+	line-height: 1.65;
+}
+
+html[data-a11y-font="xx-large"] body {
 	line-height: 1.7;
 }
 
-html[data-a11y-font="large"] :is(button, input, select, textarea) {
-	font-size: 14px !important;
+/* При крупном масштабе защищаем навигационную шапку, сайдбар и поповер пульта от коллизий и обрезаний */
+html[data-a11y-font="x-large"] .topbar,
+html[data-a11y-font="xx-large"] .topbar {
+	font-size: 13px;
+	gap: 8px;
+	padding-inline: 12px;
+	overflow: hidden;
 }
 
-html[data-a11y-font="x-large"] :is(button, input, select, textarea) {
-	font-size: 16px !important;
+html[data-a11y-font="x-large"] .topbar-context,
+html[data-a11y-font="xx-large"] .topbar-context {
+	flex: 0 1 230px;
+	min-width: 0;
+	max-width: 230px;
+}
+
+html[data-a11y-font="x-large"] .topbar-clinic,
+html[data-a11y-font="xx-large"] .topbar-clinic {
+	min-width: 0;
+	max-width: 190px;
+	flex-shrink: 1;
+}
+
+html[data-a11y-font="xx-large"] .topbar .eyebrow {
+	display: none;
+}
+
+html[data-a11y-font="xx-large"] .topbar .topbar-command-hub {
+	flex: 1 1 180px;
+	min-width: 165px;
+}
+
+html[data-a11y-font="xx-large"] .topbar kbd {
+	display: none;
+}
+
+html[data-a11y-font="xx-large"] .topbar h1,
+html[data-a11y-font="xx-large"] .topbar span,
+html[data-a11y-font="xx-large"] .topbar button,
+html[data-a11y-font="xx-large"] .topbar input,
+html[data-a11y-font="xx-large"] aside,
+html[data-a11y-font="xx-large"] aside button,
+html[data-a11y-font="xx-large"] aside a,
+html[data-a11y-font="xx-large"] aside span {
+	font-size: 13px;
+}
+
+/* Поповер пульта клиники сохраняет компактный px-ритм, чтобы весь пульт помещался без обрезки */
+html[data-a11y-font="x-large"] [data-testid="clinic-control-center-popover"],
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] {
+	top: 48px;
+	bottom: auto;
+	width: 416px;
+	max-width: calc(100vw - 32px);
+	max-height: calc(100dvh - 56px);
+	overflow-y: auto;
+	font-size: 12px;
+	padding: 8px 12px;
+}
+
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-section {
+	padding: 7px 10px;
+	margin-bottom: 6px;
+}
+
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-section-header {
+	margin-bottom: 5px;
+}
+
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-btn {
+	min-height: 30px;
+	padding: 4px 8px;
+	font-size: 11px;
+}
+
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] h3 {
+	font-size: 13px;
+}
+
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] p,
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] span,
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] strong,
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] button {
+	font-size: 12px;
+	line-height: 1.3;
+}
+
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-section {
+	padding: 7px 10px;
+	margin-bottom: 5px;
+}
+
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-section-header {
+	margin-bottom: 5px;
+}
+
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-btn,
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-a11y-toggle-btn {
+	min-height: 34px;
+	padding: 5px 10px;
 }
 

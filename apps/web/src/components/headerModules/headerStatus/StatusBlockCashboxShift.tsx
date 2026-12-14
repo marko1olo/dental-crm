@@ -50,14 +50,14 @@ export function StatusBlockCashboxShift({
 				</span>
 			</div>
 
-			<div className="grid grid-cols-2 gap-2 text-xs mb-3">
-				<div className="p-2 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))]">
-					<span className="text-[10px] text-[var(--muted,#475569)] block">Смена №</span>
+			<div className="grid grid-cols-2 gap-1.5 text-xs mb-1.5">
+				<div className="p-1.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))]">
+					<span className="text-[10px] text-[var(--muted,#475569)] block">Кассовая смена</span>
 					<strong className="text-[var(--ink,#0f172a)] font-mono text-sm">
 						№ {shiftNumber}
 					</strong>
 				</div>
-				<div className="p-2 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))]">
+				<div className="p-1.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))]">
 					<span className="text-[10px] text-[var(--muted,#475569)] block">Касса и чеки</span>
 					<strong className="text-emerald-600 dark:text-emerald-400 font-semibold text-xs flex items-center gap-1">
 						<ShieldCheck size={12} /> ККТ АТОЛ Онлайн
@@ -69,20 +69,20 @@ export function StatusBlockCashboxShift({
 				<button
 					type="button"
 					onClick={handleOpenReport}
-					className="dnt-cc-btn dnt-cc-btn--secondary flex-1 min-h-[44px]"
+					className="dnt-cc-btn dnt-cc-btn--secondary flex-1 min-h-[44px] md:min-h-[34px] gap-2"
 					title="Снять промежуточный отчет без закрытия смены"
 				>
-					<FileText size={14} />
-					<span>Текущий отчет</span>
+					<FileText size={14} className="shrink-0" />
+					<span>Текущий отчёт</span>
 				</button>
 
 				<button
 					type="button"
 					onClick={handleShiftAction}
-					className={`dnt-cc-btn flex-1 min-h-[44px] ${isShiftOpen ? "dnt-cc-btn--secondary" : "dnt-cc-btn--primary"}`}
+					className={`dnt-cc-btn flex-1 min-h-[44px] md:min-h-[34px] gap-2 ${isShiftOpen ? "dnt-cc-btn--secondary" : "dnt-cc-btn--primary"}`}
 					title={isShiftOpen ? "Закрыть смену и сформировать отчет" : "Открыть новую кассовую смену"}
 				>
-					{isShiftOpen ? <CreditCard size={14} /> : <Play size={14} />}
+					{isShiftOpen ? <CreditCard size={14} className="shrink-0" /> : <Play size={14} className="shrink-0" />}
 					<span>{isShiftOpen ? "Закрыть смену" : "Открыть смену"}</span>
 				</button>
 			</div>

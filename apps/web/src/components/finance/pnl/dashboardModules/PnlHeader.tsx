@@ -44,7 +44,7 @@ export const PnlHeader: React.FC<PnlHeaderProps> = ({
 			<div className="pnl-header-title-box">
 				<h2 className="pnl-title">
 					<BarChart3 className="w-4 h-4 pnl-title-icon shrink-0" aria-hidden="true" />
-					<span>Управленческий отчёт P&L (Прибыли и убытки)</span>
+					<span>Отчёт о прибылях и убытках</span>
 				</h2>
 				<div className="hidden xl:inline-flex">
 					<DenteBadge tone="neutral">{badgeText}</DenteBadge>

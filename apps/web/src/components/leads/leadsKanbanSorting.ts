@@ -2,6 +2,7 @@
  * DENTE Dental CRM — Leads Kanban Sorting and CSV Helpers
  */
 
+import { escapeCsvCell } from "@dental/shared";
 import type { Lead } from "../../store/leadsStore";
 import { getLeadSlaStatus } from "./leadsKanbanSla";
 
@@ -81,15 +82,18 @@ export function exportLeadsToCsv(leads: Lead[], columnTitle?: string): string {
 		const tags = Array.isArray(lead.clinicalTags)
 			? lead.clinicalTags.join(", ")
 			: "";
-		const sanitize = (val: string | null | undefined) =>
-			`"${(val || "").replace(/"/g, '""').replace(/[\r\n]+/g, " ")}"`;
+		const sanitize = (val: string | number | null | undefined) =>
+			escapeCsvCell(
+				typeof val === "string" ? val.replace(/[\r\n]+/g, " ") : val,
+				{ delimiter: ";" },
+			);
 		return [
 			sanitize(lead.id),
 			sanitize(lead.name),
 			sanitize(lead.phone),
 			sanitize(lead.source),
 			sanitize(lead.status),
-			lead.expectedRevenue ? Number(lead.expectedRevenue) : 0,
+			sanitize(lead.expectedRevenue ? Number(lead.expectedRevenue) : 0),
 			sanitize(sla.label),
 			sanitize(lead.notes),
 			sanitize(tags),
@@ -97,6 +101,8 @@ export function exportLeadsToCsv(leads: Lead[], columnTitle?: string): string {
 		].join(";");
 	});
 
-	const meta = columnTitle ? `# Выгрузка этапа: ${columnTitle}\n` : "";
+	const meta = columnTitle
+		? `${escapeCsvCell(`# Выгрузка этапа: ${columnTitle.replace(/[\r\n]+/g, " ")}`, { delimiter: ";" })}\n`
+		: "";
 	return `${BOM + meta + header}\n${rows.join("\n")}`;
 }

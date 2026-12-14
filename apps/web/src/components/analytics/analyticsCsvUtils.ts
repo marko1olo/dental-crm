@@ -5,7 +5,7 @@
  * Sweet Spot: 60-90 строк (Мандат 8b).
  */
 
-import { formatInitialsOnly } from "@dental/shared";
+import { escapeCsvCell, formatInitialsOnly } from "@dental/shared";
 
 export function safeDivide(
 	numerator: unknown,
@@ -46,21 +46,30 @@ export function escapeCsvField(value: unknown): string {
 	if (value === null || value === undefined) {
 		return "";
 	}
-	const str = String(value);
 	if (
-		str.includes('"') ||
-		str.includes(",") ||
-		str.includes(";") ||
-		str.includes("\n") ||
-		str.includes("\r")
+		typeof value === "string" ||
+		typeof value === "number" ||
+		typeof value === "boolean"
 	) {
-		return `"${str.replace(/"/g, '""')}"`;
+		return escapeCsvCell(value);
 	}
-	return str;
+	return escapeCsvCell(String(value));
 }
 
 export function formatCsvRow(fields: readonly unknown[], delimiter = ";"): string {
-	return fields.map(escapeCsvField).join(delimiter);
+	return fields
+		.map((field) => {
+			if (field === null || field === undefined) return "";
+			if (
+				typeof field === "string" ||
+				typeof field === "number" ||
+				typeof field === "boolean"
+			) {
+				return escapeCsvCell(field, { delimiter });
+			}
+			return escapeCsvCell(String(field), { delimiter });
+		})
+		.join(delimiter);
 }
 
 export function buildRfc4180Csv(

@@ -25,7 +25,7 @@ import {
 import { printPricelistA4 } from "../../settings/pricesTab/pricesExportPrintHelpers";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast as showGlobalToast } from "../../GlobalToast";
-import { kopecksToRubles, rublesToKopecks, type DentalSpecialty } from "@dental/shared";
+import { escapeCsvCell, kopecksToRubles, rublesToKopecks, type DentalSpecialty } from "@dental/shared";
 import {
 	STATUTORY_VAT_EXEMPTION_NOTE,
 	type DoctorSpecialty,
@@ -355,18 +355,20 @@ export function usePricelistStudioState({
 	};
 
 	const handleExportCsv = () => {
+		const rowLine = (cells: readonly (string | number | undefined | null)[]): string =>
+			cells.map((c) => escapeCsvCell(c)).join(";");
 		const csvRows = [
-			"Код;Категория;Наименование процедуры;Цена (руб);Себестоимость (руб);Длительность (мин);Активна",
+			rowLine(["Код", "Категория", "Наименование процедуры", "Цена (руб)", "Себестоимость (руб)", "Длительность (мин)", "Активна"]),
 			...items.map((i) =>
-				[
+				rowLine([
 					i.code,
 					i.category,
-					`"${i.title.replace(/"/g, '""')}"`,
+					i.title,
 					kopecksToRublesExact(i.priceKopecks),
 					kopecksToRublesExact(i.costKopecks),
 					i.durationMin,
 					i.isActive ? "Да" : "Нет",
-				].join(";"),
+				]),
 			),
 		];
 		const blob = new Blob(["\uFEFF" + csvRows.join("\r\n")], {

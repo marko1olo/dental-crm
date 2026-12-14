@@ -58,16 +58,16 @@
 	align-items: center;
 	gap: 10px;
 	flex-wrap: nowrap;
-	min-width: fit-content !important;
-	flex-shrink: 0 !important;
-	overflow: visible;
+	min-width: 0;
+	flex-shrink: 1;
+	overflow: hidden;
 }
 .topbar-clinic {
 	display: flex;
 	flex-direction: column;
-	min-width: 140px !important;
+	min-width: 0;
 	max-width: 320px;
-	flex-shrink: 0 !important;
+	flex-shrink: 1;
 }
 .topbar h1 {
 	margin: 0;

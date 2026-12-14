@@ -5,10 +5,25 @@
 
 import type { ConsolidatedStaffPayrollSummary } from "../payrollStaffTypes";
 import type { DoctorPayrollResult } from "@dental/shared/payroll";
-import { formatKopecksToRubles } from "@dental/shared";
+import { escapeCsvCell, formatKopecksToRubles } from "@dental/shared";
 
 export function generateDoctorPayrollCsv(results: readonly DoctorPayrollResult[]): string {
-	const header = "Табельный ID;Врач;Специальность;Период;Выручка (руб);Вычет Лаб (руб);Вычет Мат (руб);Базовый %;Начислено (руб);KPI %;KPI Премия (руб);НДФЛ 13% (руб);К выплате на руки (руб);Сторно возвратов (руб)\n";
+	const headers = [
+		"Табельный ID",
+		"Врач",
+		"Специальность",
+		"Период",
+		"Выручка (руб)",
+		"Вычет Лаб (руб)",
+		"Вычет Мат (руб)",
+		"Базовый %",
+		"Начислено (руб)",
+		"KPI %",
+		"KPI Премия (руб)",
+		"НДФЛ 13% (руб)",
+		"К выплате на руки (руб)",
+		"Сторно возвратов (руб)",
+	];
 	const rows = results.map((r) => {
 		const grossRub = formatKopecksToRubles(r.totalGrossRevenueKop);
 		const labRub = formatKopecksToRubles(r.totalLabDeductionsKop);
@@ -19,19 +34,50 @@ export function generateDoctorPayrollCsv(results: readonly DoctorPayrollResult[]
 		const netRub = formatKopecksToRubles(r.netPayoutToDoctorKop);
 		const stornoRub = formatKopecksToRubles(r.totalRefundClawbackKop);
 
-		return `${r.doctorId};"${r.doctorName}";"${r.specialtyTitleRu}";"${r.periodLabelRu}";${grossRub};${labRub};${matRub};${r.baseCommissionPercent}%;${baseEarnedRub};${r.kpiBonusPercent}%;${kpiEarnedRub};${taxRub};${netRub};${stornoRub}`;
+		return [
+			r.doctorId,
+			r.doctorName,
+			r.specialtyTitleRu,
+			r.periodLabelRu,
+			grossRub,
+			labRub,
+			matRub,
+			`${r.baseCommissionPercent}%`,
+			baseEarnedRub,
+			`${r.kpiBonusPercent}%`,
+			kpiEarnedRub,
+			taxRub,
+			netRub,
+			stornoRub,
+		]
+			.map((c) => escapeCsvCell(c))
+			.join(";");
 	});
 
-	return "\uFEFF" + header + rows.join("\n");
+	return "\uFEFF" + [headers.map((h) => escapeCsvCell(h)).join(";"), ...rows].join("\r\n");
 }
 
 export function generateStaffPayrollCsv(summary: ConsolidatedStaffPayrollSummary): string {
+	const rowLine = (cells: readonly (string | number | undefined | null)[]): string =>
+		cells.map((c) => escapeCsvCell(c)).join(";");
+
 	const headerLines = [
-		`\uFEFFГонорарная ведомость начислений персонала клиники;Расчет вознаграждения сотрудников`,
-		`Организация:;"${summary.clinicName}";ИНН/КПП:;"${summary.organizationInn} / ${summary.organizationKpp}"`,
-		`Период:;"${summary.periodLabelRu}";Дата составления:;"${summary.generatedAtIso.slice(0, 10)}"`,
-		``,
-		`№ п/п;Табельный номер;ФИО работника;Должность;Подразделение;Отработано дней;Отработано часов;Базовое начисление (руб);Премии и надбавки (руб);Всего начислено (руб)`,
+		rowLine(["Гонорарная ведомость начислений персонала клиники", "Расчет вознаграждения сотрудников"]),
+		rowLine(["Организация:", summary.clinicName, "ИНН/КПП:", `${summary.organizationInn} / ${summary.organizationKpp}`]),
+		rowLine(["Период:", summary.periodLabelRu, "Дата составления:", summary.generatedAtIso.slice(0, 10)]),
+		"",
+		rowLine([
+			"№ п/п",
+			"Табельный номер",
+			"ФИО работника",
+			"Должность",
+			"Подразделение",
+			"Отработано дней",
+			"Отработано часов",
+			"Базовое начисление (руб)",
+			"Премии и надбавки (руб)",
+			"Всего начислено (руб)",
+		]),
 	];
 
 	const rows = summary.records.map((r, index) => {
@@ -75,13 +121,34 @@ export function generateStaffPayrollCsv(summary: ConsolidatedStaffPayrollSummary
 		}
 
 		const grossRub = formatKopecksToRubles(r.grossPayoutBeforeTaxKop);
-		return `${rowNum};${r.employeeTabNumber};"${r.employeeFullName}";"${r.positionRu}";"${r.departmentRu}";${days};${hours.toFixed(1)};${baseAccruedRub};${bonusAccruedRub};${grossRub}`;
+		return rowLine([
+			rowNum,
+			r.employeeTabNumber,
+			r.employeeFullName,
+			r.positionRu,
+			r.departmentRu,
+			days,
+			hours.toFixed(1),
+			baseAccruedRub,
+			bonusAccruedRub,
+			grossRub,
+		]);
 	});
 
 	const totalGrossRub = formatKopecksToRubles(summary.totalGrossPayoutKop);
-	const totalLine = `ИТОГО ПО КЛИНИКЕ;;;;"${summary.totalEmployeesCount} сотр.";;;;${totalGrossRub}`;
+	const totalLine = rowLine([
+		"ИТОГО ПО КЛИНИКЕ",
+		"",
+		"",
+		"",
+		`${summary.totalEmployeesCount} сотр.`,
+		"",
+		"",
+		"",
+		totalGrossRub,
+	]);
 
-	return headerLines.join("\n") + "\n" + rows.join("\n") + "\n" + totalLine;
+	return "\uFEFF" + [...headerLines, ...rows, totalLine].join("\r\n");
 }
 
 // Canonical Clinical Exports

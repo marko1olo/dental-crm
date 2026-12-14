@@ -3,6 +3,7 @@
  * Поддерживает: JSON-пакет по схеме РКН, CSV с UTF-8 BOM для Excel, текстовый и HTML Акт проверки журнала.
  */
 
+import { escapeCsvCell } from '@dental/shared';
 import {
 	AUDIT_EVENT_METADATA,
 	type AuditTrailEntry,
@@ -113,11 +114,8 @@ export function exportAuditTrailToCsv(entries: readonly AuditTrailEntry[]): stri
 		'Хэш пред. блока',
 	];
 
-	const escapeCsv = (val: string | number | undefined | null): string => {
-		if (val === undefined || val === null) return '""';
-		const str = String(val).replace(/"/g, '""');
-		return `"${str}"`;
-	};
+	const escapeCsv = (val: string | number | undefined | null): string =>
+		escapeCsvCell(val);
 
 	const rows = entries.map((e) => [
 		e.sequenceNumber,
@@ -163,8 +161,8 @@ export function generate152FzAuditActText(
 		day: 'numeric',
 	});
 
-	const firstDate = entries.length > 0 ? entries[0]!.timestamp : '—';
-	const lastDate = entries.length > 0 ? entries[entries.length - 1]!.timestamp : '—';
+	const firstDate = entries[0]?.timestamp ?? '—';
+	const lastDate = entries[entries.length - 1]?.timestamp ?? '—';
 
 	let report = `================================================================================\n`;
 	report += `           АКТ ПРОВЕРКИ ЖУРНАЛА УЧЕТА ОБРАЩЕНИЙ И ДОСТУПА К ПДн           \n`;
@@ -189,12 +187,12 @@ export function generate152FzAuditActText(
 
 	report += `2. СТАТИСТИКА СОБЫТИЙ ПО КАТЕГОРИЯМ 152-ФЗ:\n`;
 	report += `--------------------------------------------------------------------------------\n`;
-	const counts: Record<string, number> = {};
+	const counts = new Map<AuditEventType, number>();
 	for (const e of entries) {
-		counts[e.eventType] = (counts[e.eventType] || 0) + 1;
+		counts.set(e.eventType, (counts.get(e.eventType) ?? 0) + 1);
 	}
-	for (const [type, count] of Object.entries(counts)) {
-		const meta = AUDIT_EVENT_METADATA[type as AuditEventType];
+	for (const [type, count] of counts.entries()) {
+		const meta = AUDIT_EVENT_METADATA[type];
 		report += ` • ${meta?.labelRu ?? type}: ${count} операций\n`;
 	}
 	report += `\n`;

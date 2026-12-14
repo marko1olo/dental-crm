@@ -1,3 +1,4 @@
+import { escapeCsvCell } from "@dental/shared";
 import { getDiscrepancyReason } from "../clinicalWriteoffPresets.js";
 import type { ClinicalWriteoffDocument } from "../clinicalWriteoffEngine.js";
 import { kopecksToRubles } from "../clinicalWriteoffEngine.js";
@@ -22,26 +23,28 @@ export function exportClinicalWriteoffToCsv(
 
 			rows.push(
 				[
-					`"${doc.actNumber}"`,
+					doc.actNumber,
 					doc.actDate,
-					`"${doc.patientName}"`,
-					`"${doc.doctorFullName}"`,
-					`"${doc.cabinetNameRu}"`,
-					`"${line.serviceCode}"`,
-					`"${line.nameRu}"`,
-					`"${line.sku}"`,
-					`"${line.lotNumber || ""}"`,
-					`"${line.serialNumber || ""}"`,
-					`"${line.expirationDate || ""}"`,
-					`"${line.unit}"`,
+					doc.patientName,
+					doc.doctorFullName,
+					doc.cabinetNameRu,
+					line.serviceCode,
+					line.nameRu,
+					line.sku,
+					line.lotNumber || "",
+					line.serialNumber || "",
+					line.expirationDate || "",
+					line.unit,
 					line.standardQuantity.toString(),
 					line.actualQuantity.toString(),
 					line.discrepancyQuantity.toString(),
 					unitRub.toFixed(2),
 					totalRub.toFixed(2),
-					`"${line.discrepancyNotes || reasonDef.labelRu}"`,
-					`"${doc.status}"`,
-				].join(";"),
+					line.discrepancyNotes || reasonDef.labelRu,
+					doc.status,
+				]
+					.map((c) => escapeCsvCell(c, { delimiter: ";" }))
+					.join(";"),
 			);
 		}
 	}

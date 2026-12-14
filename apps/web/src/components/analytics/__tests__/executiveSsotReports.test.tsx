@@ -50,7 +50,7 @@ describe("Executive SSOT Analytics Screens", () => {
 		assert.ok(html.includes("Оказано услуг"), "Отображает оказано услуг");
 		assert.ok(html.includes("Списано техкарт"), "Отображает списание материалов");
 		assert.ok(html.includes("Лаборатория (ЗТЛ)"), "Отображает расходы зуботехнической лаборатории ЗТЛ");
-		assert.ok(html.includes("Чистая выручка (Net)"), "Отображает Net Revenue");
+		assert.ok(html.includes("Чистая выручка"), "Отображает чистую выручку");
 		assert.ok(html.includes("Итого к выплате (ФОТ)"), "Отображает итого к выплате");
 		assert.ok(!(/\sdisabled(?==|[\s>])/.test(html)), "Кнопки никогда не disabled (Мандат 8e)");
 		assert.ok(!html.includes("NaN"), "Не содержит утечек NaN");
@@ -79,9 +79,9 @@ describe("Executive SSOT Analytics Screens", () => {
 		);
 
 		assert.ok(html.includes("executive-dashboard-root"), "Содержит корневой контейнер");
-		assert.ok(html.includes("Финансовый пульт"), "Содержит таб Финансовый пульт");
-		assert.ok(html.includes("Зарплаты врачей (к выплате)"), "Содержит таб Зарплаты врачей");
-		assert.ok(html.includes("Загрузка кресел"), "Содержит таб Загрузка кресел");
+		assert.ok(html.includes("executive-tab-financial") && html.includes("Финансы"), "Содержит таб Финансы");
+		assert.ok(html.includes("executive-tab-payroll") && html.includes("Зарплаты"), "Содержит таб Зарплаты");
+		assert.ok(html.includes("executive-tab-chairs") && html.includes("Кресла"), "Содержит таб Кресла");
 	});
 
 	test("Recall WhatsApp генератор формирует чистое приглашение без regex-парсинга", () => {

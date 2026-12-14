@@ -1,5 +1,8 @@
-import { formatKopecksToRubles } from "@dental/shared";
+import { escapeCsvCell, formatKopecksToRubles } from "@dental/shared";
 import type { AcceptanceWaybillDocument } from "../acceptanceWaybillsTypes.js";
+
+const csvCell = (val: string | number | boolean | null | undefined): string =>
+	escapeCsvCell(val, { delimiter: ";" });
 
 /**
  * Экспорт накладной в CSV с разделителем точка с запятой и кодировкой UTF-8.
@@ -25,10 +28,10 @@ export function exportWaybillToCsv(waybill: AcceptanceWaybillDocument): string {
 
 	const rows = waybill.items.map((item, idx) => [
 		idx + 1,
-		`"${item.name.replace(/"/g, '""')}"`,
-		`"${item.category.replace(/"/g, '""')}"`,
+		item.name,
+		item.category,
 		item.unit,
-		`"${item.batchNumber.replace(/"/g, '""')}"`,
+		item.batchNumber,
 		item.expirationDate,
 		item.quantity,
 		formatKopecksToRubles(item.unitPriceKopecks),
@@ -39,8 +42,8 @@ export function exportWaybillToCsv(waybill: AcceptanceWaybillDocument): string {
 		item.fefoStatus,
 		item.daysUntilExpiration,
 		item.barcode || "",
-	]);
+	].map((c) => csvCell(c)));
 
-	const csvContent = [headers.join(";"), ...rows.map((r) => r.join(";"))].join("\r\n");
+	const csvContent = [headers.map((h) => csvCell(h)).join(";"), ...rows.map((r) => r.join(";"))].join("\r\n");
 	return `\uFEFF${csvContent}`;
 }

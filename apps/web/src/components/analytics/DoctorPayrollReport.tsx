@@ -6,7 +6,7 @@
  */
 
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Calculator, Download, Printer, RefreshCw } from "lucide-react";
+import { Calculator, Download, FileDown, Printer, RefreshCw } from "lucide-react";
 import { z } from "zod";
 import {
 	rublesToKopecks,
@@ -20,6 +20,7 @@ import { showToast } from "../GlobalToast";
 import type { DoctorPayrollStudioModalProps } from "../payroll/DoctorPayrollStudioModal";
 import { DenteButton, DenteCard, DenteMoney, DenteSegmented } from "../ui";
 import { AssistantPayrollTable } from "./AssistantPayrollTable";
+import { exportDoctorPayrollReportPdf } from "../finance/shared/financialReportPdfExporter";
 import {
 	type AssistantPayrollItem,
 	type DoctorPayrollItem,
@@ -317,6 +318,11 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 		exportAssistantPayrollToCsv(assistantRows, periodLabel);
 	};
 
+	const handleExportPdf = () => {
+		const periodLabel = PERIOD_LABELS[activePeriod] ?? activePeriod;
+		exportDoctorPayrollReportPdf(rows, assistantRows, roleTab, periodLabel);
+	};
+
 	const totalAssistantShifts = assistantRows.reduce((acc, r) => acc + r.shiftsCount, 0);
 	const totalAssistantHours = assistantRows.reduce((acc, r) => acc + r.hoursWorked, 0);
 	const totalAssistantRadiographs = assistantRows.reduce((acc, r) => acc + r.radiographCount, 0);
@@ -382,6 +388,18 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						title="Экспорт в CSV"
 					>
 						<span className="hidden sm:inline">Экспорт CSV</span>
+					</DenteButton>
+
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={handleExportPdf}
+						clinicalAutonomy
+						leftIcon={<FileDown className="w-4 h-4 shrink-0" />}
+						title="Скачать расчётную ведомость в PDF"
+						data-testid="payroll-export-pdf-btn"
+					>
+						<span className="hidden sm:inline">Скачать PDF</span>
 					</DenteButton>
 
 					<DenteButton
@@ -494,7 +512,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 					</DenteCard>
 
 					<DenteCard padding="sm">
-						<div className="text-xs text-[var(--ink-muted)] mb-1">Чистая выручка (Net)</div>
+						<div className="text-xs text-[var(--ink-muted)] mb-1">Чистая выручка</div>
 						<div className="text-xl font-bold text-[var(--ink)]">
 							{loading ? (
 								"..."

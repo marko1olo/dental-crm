@@ -79,7 +79,7 @@ export const DoctorPayrollTable: React.FC<DoctorPayrollTableProps> = ({
 			},
 			{
 				key: "netRevenue",
-				header: "Чистая выручка (Net)",
+				header: "Чистая выручка",
 				align: "right",
 				render: (row) => (
 					<DenteMoney

@@ -1,4 +1,6 @@
 import {
+	calculateKopecksSharePercent,
+	calculateMarginPercentFromKopecks,
 	rublesToKopecks,
 	type CashBoxKind,
 	type ManagerialPnlReport,
@@ -151,7 +153,8 @@ export function buildPnlWaterfallSteps(
 export function buildPnlDepartmentKopecksRows(
 	report: ManagerialPnlReportPayload,
 ): readonly PnlDepartmentKopecksRow[] {
-	return report.departmentRevenue.map((dept) => ({
+	const grossRevenueKopecks = resolveReportGrossRevenueKopecks(report);
+	const mappedRows: PnlDepartmentKopecksRow[] = report.departmentRevenue.map((dept) => ({
 		department: dept.department,
 		titleRu: dept.titleRu,
 		revenueKopecks: rublesToKopecks(dept.revenueRub),
@@ -162,6 +165,40 @@ export function buildPnlDepartmentKopecksRows(
 		marginKopecks: rublesToKopecks(dept.marginRub),
 		marginPct: dept.marginPct,
 	}));
+	const attributedKopecks = mappedRows.reduce((acc, row) => acc + row.revenueKopecks, 0);
+	const unattributedKopecks = Math.max(0, grossRevenueKopecks - attributedKopecks);
+	const rows = [...mappedRows];
+	if (unattributedKopecks > 0) {
+		const existingIdx = rows.findIndex((row) => row.department === "unassigned");
+		const unattributedPct = calculateKopecksSharePercent(unattributedKopecks, grossRevenueKopecks);
+		if (existingIdx >= 0) {
+			const prev = rows[existingIdx];
+			if (prev) {
+				const nextRevenue = prev.revenueKopecks + unattributedKopecks;
+				const nextMargin = nextRevenue - prev.directCostsKopecks;
+				rows[existingIdx] = {
+					...prev,
+					revenueKopecks: nextRevenue,
+					sharePct: calculateKopecksSharePercent(nextRevenue, grossRevenueKopecks),
+					marginKopecks: nextMargin,
+					marginPct: calculateMarginPercentFromKopecks(nextMargin, nextRevenue),
+				};
+			}
+		} else {
+			rows.push({
+				department: "unassigned",
+				titleRu: "Прямые счета и прочие услуги",
+				revenueKopecks: unattributedKopecks,
+				sharePct: unattributedPct,
+				servicesCount: 0,
+				averageBillKopecks: unattributedKopecks,
+				directCostsKopecks: 0,
+				marginKopecks: unattributedKopecks,
+				marginPct: 100,
+			});
+		}
+	}
+	return rows.sort((a, b) => b.revenueKopecks - a.revenueKopecks);
 }
 
 export function buildPnlCashBoxKopecksRows(

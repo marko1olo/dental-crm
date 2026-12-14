@@ -95,12 +95,12 @@ export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps>
 				<div>
 					<div className="flex items-center justify-between gap-2 mb-1.5">
 						<span className="text-xs font-semibold text-[var(--ink-muted)]">
-							Средний чек и Recall
+							Средний чек и явка
 						</span>
 						<span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${rebookingBadgeClass}`}>
 							{data.rebookingStatus === "healthy"
-								? `✓ Recall ${data.rebookingRatePercent}%`
-								: `Recall ${data.rebookingRatePercent}%`}
+								? `✓ Возврат ${data.rebookingRatePercent}%`
+								: `Возврат ${data.rebookingRatePercent}%`}
 						</span>
 					</div>
 					<div className="studio-kpi-value mb-2">

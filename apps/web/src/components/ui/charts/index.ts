@@ -29,11 +29,24 @@ export {
 } from "./clinicKpiTargetPreset";
 
 export {
+	buildChartHatchPatternId,
+	ChartHatchPatterns,
+	DEFAULT_CHART_HATCH_CYCLE,
+	resolveHatchPatternKind,
+	type ChartHatchPatternItem,
+	type ChartHatchPatternKind,
+} from "./chartHatchPatterns";
+
+export {
 	DenteChartCard,
+	computeChartBrushRange,
+	type ChartBrushPoint,
+	type ChartDateRange,
 	type ChartDeltaBadge,
 	type ChartLegendItem,
 	type ChartPeriod,
 	type ChartScrubPoint,
+	type ChartVisualizationType,
 	type DenteChartCardProps,
 	type DenteChartEmptyConfig,
 } from "./DenteChartCard";

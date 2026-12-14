@@ -16,20 +16,26 @@ import {
 	Wallet,
 } from "lucide-react";
 import { z } from "zod";
-import { formatKopecksRu, rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { DenteButton, DenteCard, DenteMoney, DenteSegmented, DenteSelect } from "../ui";
+import { DenteVirtualTable } from "../ui/DenteVirtualTable";
 import {
 	DenteAreaChart,
+	DenteBarChart,
 	DenteChartCard,
 	DenteProportionBar,
+	type ChartBrushPoint,
 	type ChartDataRow,
+	type ChartDateRange,
 	type ChartDeltaBadge,
 	type ChartScrubPoint,
+	type ChartVisualizationType,
 	type ProportionSegment,
 } from "../ui/charts";
 
@@ -181,10 +187,31 @@ function buildDemoFinancialSummary(): FinancialSummaryData {
 export interface ExecutiveFinancialChartModel {
 	readonly chartRows: readonly ChartDataRow[];
 	readonly scrubPoints: readonly ChartScrubPoint[];
+	readonly brushPoints: readonly ChartBrushPoint[];
+	readonly filteredSeries: readonly FinancialTimeseriesPoint[];
+	readonly filteredRevenueKopecks: number;
 	readonly delta: ChartDeltaBadge | null;
 	readonly hasSeriesData: boolean;
 	readonly paymentSegments: readonly ProportionSegment[];
 	readonly totalRevenueKopecks: number;
+}
+
+export function filterTimeseriesByBrushRange(
+	series: readonly FinancialTimeseriesPoint[],
+	range: ChartDateRange | null | undefined,
+): readonly FinancialTimeseriesPoint[] {
+	if (!range || series.length === 0) return series;
+	const startIdx = series.findIndex((pt) => (pt.bucketKey || pt.label) === range.fromDate);
+	const endIdx = series.findIndex((pt) => (pt.bucketKey || pt.label) === range.toDate);
+	if (startIdx >= 0 && endIdx >= 0) {
+		const lo = Math.min(startIdx, endIdx);
+		const hi = Math.max(startIdx, endIdx);
+		return series.slice(lo, hi + 1);
+	}
+	return series.filter((pt) => {
+		const key = pt.bucketKey || pt.label;
+		return key >= range.fromDate && key <= range.toDate;
+	});
 }
 
 /**
@@ -192,12 +219,15 @@ export interface ExecutiveFinancialChartModel {
  */
 export function buildExecutiveFinancialChartModel(
 	data: FinancialSummaryData | null,
+	selectedRange?: ChartDateRange | null | undefined,
 ): ExecutiveFinancialChartModel {
 	const totalRevenueKopecks = resolveKopecks(data?.totalRevenueKopecks, data?.totalRevenueRub);
 	const rawSeries = data?.timeseries ?? [];
+	const filteredSeries = filterTimeseriesByBrushRange(rawSeries, selectedRange);
 
 	const chartRows: ChartDataRow[] = rawSeries.map((pt) => ({
 		label: pt.label,
+		bucketKey: pt.bucketKey,
 		revenueKopecks: Math.round(pt.revenueKopecks),
 		previousPeriodKopecks: Math.round(pt.previousPeriodKopecks),
 	}));
@@ -207,12 +237,19 @@ export function buildExecutiveFinancialChartModel(
 		valueKopecks: Math.round(pt.revenueKopecks),
 	}));
 
+	const brushPoints: ChartBrushPoint[] = rawSeries.map((pt) => ({
+		date: pt.bucketKey || pt.label,
+		label: pt.label,
+	}));
+
 	const hasSeriesData =
 		rawSeries.length > 0 &&
 		rawSeries.some((pt) => pt.revenueKopecks !== 0 || pt.previousPeriodKopecks !== 0);
 
-	const currSum = rawSeries.reduce((sum, pt) => sum + Math.round(pt.revenueKopecks), 0);
-	const prevSum = rawSeries.reduce((sum, pt) => sum + Math.round(pt.previousPeriodKopecks), 0);
+	const activeSeries = selectedRange ? filteredSeries : rawSeries;
+	const currSum = activeSeries.reduce((sum, pt) => sum + Math.round(pt.revenueKopecks), 0);
+	const prevSum = activeSeries.reduce((sum, pt) => sum + Math.round(pt.previousPeriodKopecks), 0);
+	const filteredRevenueKopecks = selectedRange ? currSum : totalRevenueKopecks;
 	const delta: ChartDeltaBadge | null =
 		hasSeriesData && prevSum > 0
 			? {
@@ -256,6 +293,9 @@ export function buildExecutiveFinancialChartModel(
 	return {
 		chartRows,
 		scrubPoints,
+		brushPoints,
+		filteredSeries,
+		filteredRevenueKopecks,
 		delta,
 		hasSeriesData,
 		paymentSegments,
@@ -295,14 +335,20 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	const [summary, setSummary] = useState<FinancialSummaryData | null>(null);
 	const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(() => new Set());
 	const [selectedMethod, setSelectedMethod] = useState<string | null>(null);
+	const [chartType, setChartType] = useState<ChartVisualizationType>("area");
+	const [smoothChart, setSmoothChart] = useState<boolean>(false);
+	const isMobile = useIsMobile();
+	const [selectedRange, setSelectedRange] = useState<ChartDateRange | null>(null);
 
 	useEffect(() => {
 		setActivePeriod(period);
+		setSelectedRange(null);
 	}, [period]);
 
 	const handlePeriodSelect = useCallback(
 		(p: string) => {
 			setActivePeriod(p);
+			setSelectedRange(null);
 			if (onPeriodChange) onPeriodChange(p);
 		},
 		[onPeriodChange],
@@ -361,7 +407,10 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	}, [activePeriod, fetchSummary]);
 
 	const data = summary;
-	const chartModel = useMemo(() => buildExecutiveFinancialChartModel(data), [data]);
+	const chartModel = useMemo(
+		() => buildExecutiveFinancialChartModel(data, selectedRange),
+		[data, selectedRange],
+	);
 
 	return (
 		<div className="space-y-2.5 sm:space-y-5 max-md:pb-24" data-testid="executive-financial-summary">
@@ -425,14 +474,16 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 							"..."
 						) : (
 							<DenteMoney
-								kopecks={chartModel.totalRevenueKopecks}
+								kopecks={chartModel.filteredRevenueKopecks}
 								size="hero"
 								align="left"
 							/>
 						)}
 					</div>
-					<div className="text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1">
-						За {PERIOD_LABELS[activePeriod]?.toLowerCase() || "период"}
+					<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1">
+						{selectedRange
+							? `Интервал: ${selectedRange.fromDate} — ${selectedRange.toDate}`
+							: `За ${PERIOD_LABELS[activePeriod]?.toLowerCase() || "период"}`}
 					</div>
 				</DenteCard>
 
@@ -444,32 +495,36 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight font-mono tabular-nums">
 						{loading ? "..." : (data?.invoicesCount || 0).toLocaleString("ru-RU")}
 					</div>
-					<div className="text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1 flex items-center gap-1 flex-wrap">
+					<div className="hidden sm:flex text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1 items-center gap-1 flex-wrap">
 						<span>На сумму</span>
-						<span className="font-semibold text-[var(--ink)] tabular-nums">
-							{formatKopecksRu(resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub))}
-						</span>
+						<DenteMoney
+							kopecks={resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub)}
+							size="xs"
+							align="left"
+						/>
 					</div>
 				</DenteCard>
 
 				<div className="col-span-2 sm:col-span-1">
 					<DenteCard padding="sm">
-						<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-0.5 sm:mb-1">
-							<span>Средний чек</span>
-							<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<div className="flex sm:block items-center justify-between gap-2">
+							<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] sm:mb-1 gap-1.5">
+								<span>Средний чек</span>
+								<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							</div>
+							<div className="text-base sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
+								{loading ? (
+									"..."
+								) : (
+									<DenteMoney
+										kopecks={resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)}
+										size={isMobile ? "md" : "hero"}
+										align="left"
+									/>
+								)}
+							</div>
 						</div>
-						<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-							{loading ? (
-								"..."
-							) : (
-								<DenteMoney
-									kopecks={resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)}
-									size="hero"
-									align="left"
-								/>
-							)}
-						</div>
-						<div className="text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1">
+						<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-1">
 							Выручка на один завершённый наряд
 						</div>
 					</DenteCard>
@@ -479,8 +534,15 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 			<DenteChartCard
 				title="Динамика выручки"
 				subtitle={`Текущий период (${PERIOD_LABELS[activePeriod]?.toLowerCase() || "месяц"}) против прошлого периода`}
-				primaryMetricKopecks={chartModel.totalRevenueKopecks}
+				primaryMetricKopecks={chartModel.filteredRevenueKopecks}
 				delta={chartModel.delta}
+				chartType={chartType}
+				onChartTypeChange={setChartType}
+				smooth={smoothChart}
+				onSmoothChange={setSmoothChart}
+				brushPoints={chartModel.brushPoints}
+				selectedRange={selectedRange}
+				onRangeSelect={setSelectedRange}
 				legend={CHART_LEGEND}
 				hiddenSeriesKeys={hiddenSeries}
 				onToggleSeries={handleToggleSeries}
@@ -492,25 +554,125 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					description: "График сравнения с прошлым периодом появится после проведения оплат или возвратов.",
 				}}
 				heightDesktopPx={250}
-				heightMobilePx={200}
+				heightMobilePx={170}
 			>
-				<DenteAreaChart
-					data={chartModel.chartRows}
-					xKey="label"
-					valueMode="kopecks"
-					hiddenKeys={hiddenSeries}
-					height={240}
-					series={[
-						{ dataKey: "revenueKopecks", label: "Текущий период", color: "var(--chart-series-1)" },
-						{
-							dataKey: "previousPeriodKopecks",
-							label: "Прошлый период",
-							color: "var(--chart-series-2)",
-							dashed: true,
-						},
-					]}
-				/>
+				{chartType === "bar" ? (
+					<DenteBarChart
+						data={chartModel.chartRows}
+						xKey="label"
+						valueMode="kopecks"
+						hiddenKeys={hiddenSeries}
+						height={isMobile ? 168 : 240}
+						series={[
+							{
+								dataKey: "revenueKopecks",
+								label: "Текущий период",
+								color: "var(--chart-series-1)",
+								hatchPattern: "diagonal",
+							},
+							{
+								dataKey: "previousPeriodKopecks",
+								label: "Прошлый период",
+								color: "var(--chart-series-2)",
+								hatchPattern: "dots",
+							},
+						]}
+					/>
+				) : (
+					<DenteAreaChart
+						data={chartModel.chartRows}
+						xKey="label"
+						valueMode="kopecks"
+						variant={chartType}
+						smooth={smoothChart}
+						hiddenKeys={hiddenSeries}
+						height={isMobile ? 168 : 240}
+						series={[
+							{ dataKey: "revenueKopecks", label: "Текущий период", color: "var(--chart-series-1)" },
+							{
+								dataKey: "previousPeriodKopecks",
+								label: "Прошлый период",
+								color: "var(--chart-series-2)",
+								dashed: true,
+							},
+						]}
+					/>
+				)}
 			</DenteChartCard>
+
+			{selectedRange && chartModel.filteredSeries.length > 0 ? (
+				<DenteCard padding="md" data-testid="financial-summary-range-table">
+					<div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+						<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
+							Выборка за интервал {selectedRange.fromDate} — {selectedRange.toDate}
+						</h3>
+						<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+							{chartModel.filteredSeries.length} периодов
+						</span>
+					</div>
+					<DenteVirtualTable
+						ariaLabel="Выборка динамики выручки за выбранный интервал"
+						rows={chartModel.filteredSeries}
+						getRowKey={(pt) => pt.bucketKey || pt.label}
+						containerHeightPx={260}
+						columns={[
+							{
+								key: "label",
+								header: "Дата и период",
+								render: (pt) => <span className="text-[var(--ink)]">{pt.label}</span>,
+							},
+							{
+								key: "revenue",
+								header: "Выручка",
+								align: "right",
+								render: (pt) => <DenteMoney kopecks={Math.round(pt.revenueKopecks)} size="xs" />,
+							},
+							{
+								key: "prev",
+								header: "Прошлый период",
+								align: "right",
+								render: (pt) => (
+									<DenteMoney
+										kopecks={Math.round(pt.previousPeriodKopecks)}
+										size="xs"
+										emphasize="muted"
+									/>
+								),
+							},
+							{
+								key: "count",
+								header: "Операций",
+								align: "right",
+								render: (pt) => (
+									<span className="font-mono tabular-nums text-[var(--ink-2)]">
+										{pt.paymentsCount ?? 0}
+									</span>
+								),
+							},
+						]}
+						renderMobileCard={(pt) => (
+							<div className="flex items-center justify-between gap-3 py-1">
+								<div className="min-w-0">
+									<div className="text-sm font-medium text-[var(--ink)]">{pt.label}</div>
+									<div className="text-xs text-[var(--ink-muted)]">
+										Операций: {pt.paymentsCount ?? 0}
+									</div>
+								</div>
+								<div className="text-right shrink-0">
+									<DenteMoney kopecks={Math.round(pt.revenueKopecks)} size="sm" />
+									<div>
+										<DenteMoney
+											kopecks={Math.round(pt.previousPeriodKopecks)}
+											size="xs"
+											emphasize="muted"
+										/>
+									</div>
+								</div>
+							</div>
+						)}
+					/>
+				</DenteCard>
+			) : null}
 
 			<DenteCard padding="md">
 				<div className="flex flex-wrap items-center justify-between gap-2 mb-4">

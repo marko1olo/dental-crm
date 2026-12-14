@@ -1,4 +1,11 @@
+import { escapeCsvCell } from "@dental/shared";
 import type { MonthSanpinBatchResult, ShiftSanpinAutoCloseResult } from "./types.js";
+
+const csvCell = (val: string | number | boolean | null | undefined): string =>
+	escapeCsvCell(val, { delimiter: ";" });
+
+const joinCsvRow = (cells: ReadonlyArray<string | number | boolean | null | undefined>): string =>
+	cells.map((c) => csvCell(c)).join(";");
 
 export function exportShiftSanpinDossierToCsv(shift: ShiftSanpinAutoCloseResult): string {
 	const BOM = "\uFEFF";
@@ -12,11 +19,11 @@ export function exportShiftSanpinDossierToCsv(shift: ShiftSanpinAutoCloseResult)
 
 	const rows = shift.form257Records.map((cycle, idx) => {
 		const pso = shift.psoBatches[idx] || shift.psoBatches[0];
-		return [
+		return joinCsvRow([
 			shift.date,
 			cycle.cycleNumber,
-			`"${cycle.sterilizerBrandModel}"`,
-			`"${cycle.regimeNameRu}"`,
+			cycle.sterilizerBrandModel,
+			cycle.regimeNameRu,
 			cycle.actualTemperatureCelsius,
 			cycle.actualPressureBar,
 			cycle.actualExposureMinutes,
@@ -30,12 +37,12 @@ export function exportShiftSanpinDossierToCsv(shift: ShiftSanpinAutoCloseResult)
 			`+${shift.microclimate.psychrometerLog.morningTempCelsius}°C (${shift.microclimate.psychrometerLog.morningHumidityPercent}%)`,
 			shift.bactericidal.operatingHours,
 			shift.waste.classBWeightKg,
-			`"${shift.operatorStaffFullName}"`,
-			`"${cycle.digitalStampHash}"`,
-		].join(";");
+			shift.operatorStaffFullName,
+			cycle.digitalStampHash,
+		]);
 	});
 
-	return BOM + [headers.join(";"), ...rows].join("\r\n");
+	return BOM + [joinCsvRow(headers), ...rows].join("\r\n");
 }
 
 export function exportMonthSanpinDossierToCsv(month: MonthSanpinBatchResult): string {
@@ -47,7 +54,7 @@ export function exportMonthSanpinDossierToCsv(month: MonthSanpinBatchResult): st
 		"Отходы Б (кг)", "Отходы А (кг)", "Штамп ЭЦП",
 	];
 
-	const rows = month.shiftResults.map((s) => [
+	const rows = month.shiftResults.map((s) => joinCsvRow([
 		s.date,
 		s.visitsCount,
 		s.traysCount,
@@ -62,10 +69,10 @@ export function exportMonthSanpinDossierToCsv(month: MonthSanpinBatchResult): st
 		s.bactericidal.operatingHours,
 		s.waste.classBWeightKg,
 		s.waste.classAWeightKg,
-		`"${s.digitalStampHash}"`,
-	].join(";"));
+		s.digitalStampHash,
+	]));
 
-	const summaryRow = [
+	const summaryRow = joinCsvRow([
 		`ИТОГО ЗА МЕСЯЦ (${month.monthLabelRu})`,
 		month.aggregateStats.totalVisits,
 		month.aggregateStats.totalTraysProcessed,
@@ -81,7 +88,7 @@ export function exportMonthSanpinDossierToCsv(month: MonthSanpinBatchResult): st
 		month.aggregateStats.totalWasteBWeightKg,
 		month.aggregateStats.totalWasteAWeightKg,
 		"ОПЕЧАТАНО",
-	].join(";");
+	]);
 
-	return BOM + [headers.join(";"), ...rows, summaryRow].join("\r\n");
+	return BOM + [joinCsvRow(headers), ...rows, summaryRow].join("\r\n");
 }

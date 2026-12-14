@@ -11,6 +11,7 @@ import { StatusBlockCashboxShift } from "./StatusBlockCashboxShift.js";
 import { StatusBlockTelephony } from "./StatusBlockTelephony.js";
 import { StatusBlockOfflineSync } from "./StatusBlockOfflineSync.js";
 import { StatusBlockQuickActions } from "./StatusBlockQuickActions.js";
+import { staffRoleLabels } from "../../../workspaceUiLabels.js";
 import type { ClinicControlCenterPopoverProps } from "./headerStatusTypes.js";
 
 export function ClinicControlCenterPopover({
@@ -36,12 +37,13 @@ export function ClinicControlCenterPopover({
 	if (!isOpen) return null;
 
 	const desktopPositionClass = isSidebar
-		? "fixed bottom-16 left-4 z-[40] w-[360px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-96px)] overflow-y-auto rounded-2xl bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink)] border border-[var(--line-strong,var(--line))] p-4 shadow-2xl overflow-x-clip"
-		: "fixed top-14 right-4 z-[40] w-[372px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-80px)] overflow-y-auto rounded-2xl bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink)] border border-[var(--line-strong,var(--line))] p-4 shadow-2xl overflow-x-clip";
+		? "fixed bottom-16 left-4 z-[40] w-[360px] max-w-[calc(100vw-32px)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink)] border border-[var(--line-strong,var(--line))] p-4 shadow-2xl overflow-x-clip"
+		: "fixed top-14 right-4 z-[40] w-[372px] max-w-[calc(100vw-32px)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink)] border border-[var(--line-strong,var(--line))] p-4 shadow-2xl overflow-x-clip";
 
 	const content = (
 		<section
 			ref={popoverRef}
+			data-testid="clinic-control-center-popover"
 			className={isMobile ? "dnt-cc-mobile-sheet fixed bottom-0 left-0 right-0 z-[50] rounded-t-[24px] bg-[var(--paper-strong,var(--paper,#ffffff))] max-h-[85vh] overflow-y-auto p-4 border-t border-[var(--line)] shadow-2xl overflow-x-clip" : desktopPositionClass}
 			aria-label="Центр управления клиникой"
 		>
@@ -52,24 +54,27 @@ export function ClinicControlCenterPopover({
 			)}
 
 			{/* Popover Header */}
-			<div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--line,#e2e8f0)]">
+			<div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--line,#e2e8f0)]">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-8 h-8 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-soft)] flex items-center justify-center text-[var(--teal)] shrink-0">
-						<Activity size={16} />
+					<div className="w-7 h-7 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-soft)] flex items-center justify-center text-[var(--teal)] shrink-0">
+						<Activity size={15} />
 					</div>
 					<div className="min-w-0">
 						<h3 className="text-xs font-semibold tracking-tight text-[var(--ink,#0f172a)] truncate">
 							Пульт клиники
 						</h3>
 						<p className="text-[10px] text-[var(--muted,#475569)] truncate">
-							{dashboard?.clinicName || "Клиника DENTE"} · {ctx?.selectedWorkspaceRole ? String(ctx.selectedWorkspaceRole) : "Администратор"}
+							{dashboard?.clinicName || "Клиника DENTE"} ·{" "}
+							{ctx?.selectedWorkspaceRole
+								? (staffRoleLabels[ctx.selectedWorkspaceRole] ?? String(ctx.selectedWorkspaceRole))
+								: "Администратор"}
 						</p>
 					</div>
 				</div>
 				<button
 					type="button"
 					onClick={onClose}
-					className="min-h-[44px] min-w-[44px] p-2 rounded-lg text-[var(--muted,#475569)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,rgba(0,0,0,0.05))] transition-colors inline-flex items-center justify-center cursor-pointer"
+					className="min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] p-1.5 rounded-lg text-[var(--muted,#475569)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,rgba(0,0,0,0.05))] transition-colors inline-flex items-center justify-center cursor-pointer"
 					aria-label="Закрыть пульт"
 				>
 					<X size={16} />

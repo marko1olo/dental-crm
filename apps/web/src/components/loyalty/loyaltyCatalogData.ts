@@ -5,6 +5,7 @@
  */
 
 import {
+	escapeCsvCell,
 	generateLuhn16Certificate,
 	validateLuhn16Certificate,
 	generateLuhn16Certificate as generateGiftCertificateSerial,
@@ -365,11 +366,9 @@ export interface LoyaltyLedgerEntry {
 
 export function exportLoyaltyLedgerToCsv(entries: readonly LoyaltyLedgerEntry[]): string {
 	const BOM = "\uFEFF", headers = ["ID операции", "Дата и время", "Пациент", "Номер медкарты", "Тип операции", "Сумма счета (руб)", "Изменение баллов (+/-)", "Баланс баллов после", "Способ оплаты", "Кассовый чек", "Сотрудник / Кассир", "Примечание"];
-	function escapeCsv(value: string | number | undefined | null): string {
-		if (value === undefined || value === null) return '""';
-		return `"${String(value).replace(/"/g, '""')}"`;
-	}
-	const rows: string[] = [headers.map((h) => `"${h}"`).join(";")];
+	const escapeCsv = (value: string | number | undefined | null): string =>
+		escapeCsvCell(value, { delimiter: ";" });
+	const rows: string[] = [headers.map((h) => escapeCsv(h)).join(";")];
 	for (const entry of entries) {
 		const invoiceRub = kopecksToNumericString(entry.invoiceAmountKop), deltaStr = entry.pointsDeltaRub > 0 ? `+${entry.pointsDeltaRub}` : `${entry.pointsDeltaRub}`;
 		rows.push([escapeCsv(entry.id), escapeCsv(entry.timestampIso), escapeCsv(entry.patientName), escapeCsv(entry.medicalCardNumber), escapeCsv(entry.operationTypeRu), escapeCsv(invoiceRub), escapeCsv(deltaStr), escapeCsv(entry.balanceAfterRub.toFixed(0)), escapeCsv(entry.paymentMethodRu), escapeCsv(entry.fiscalReceiptNumber ?? "—"), escapeCsv(entry.staffNameRu), escapeCsv(entry.noteRu)].join(";"));
