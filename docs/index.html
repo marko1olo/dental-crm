@@ -102,7 +102,7 @@
         <div class="hero-header">
           <div class="hero-pill">
             <span class="hero-dot"></span>
-            <span>PostgreSQL 18 · Fastify 5 · React 19 · DICOM 3D MPR · Electron / PWA</span>
+            <span>PostgreSQL 18 · Fastify 5 · React 19 · DICOM 3D MPR · Electron 35 · Capacitor 8</span>
           </div>
           <h1 class="hero-title">
             Стоматологическая система,<br>
@@ -198,17 +198,29 @@
         <span class="section-tag">Живой интерфейс</span>
         <h2 class="section-title">Ключевые экраны системы</h2>
         <p class="section-desc">
-          Актуальные снимки рабочего интерфейса из сборок React 19 и Fastify 5.
+          Актуальные снимки рабочего интерфейса React 19 + Fastify 5 (десктоп 1440×900 в светлой/тёмной темах и мобильный контур 390×844).
         </p>
 
         <div class="gallery-grid">
           <article class="gallery-card">
             <div class="gallery-media">
-              <img src="screenshots/showcase/chairside-odontogram.png" alt="Рабочее место врача и анатомическая зубная формула FDI" loading="lazy">
+              <img src="screenshots/showcase/chairside-odontogram.png" alt="Приём у кресла и гибридная 3D одонтограмма Wheeler (светлая тема)" loading="lazy">
             </div>
             <div class="gallery-caption">
-              <h3 class="gallery-title">Приём у кресла и зубная формула FDI</h3>
-              <p class="gallery-desc">Пакетная разметка зубов и поверхностей, быстрый текстовый ввод, пассивные предупреждения об аллергиях и мгновенное заполнение нормы.</p>
+              <span class="gallery-badge">Desktop · Светлая тема</span>
+              <h3 class="gallery-title">Приём у кресла и 3D-гибридная одонтограмма FDI</h3>
+              <p class="gallery-desc">Постоянный (11–48) и сменный прикус (51–85), полупрозрачный контур десны, окклюзионная кривая, поверхности M/O/D/V/L и расчёт предварительной сметы на лету.</p>
+            </div>
+          </article>
+
+          <article class="gallery-card">
+            <div class="gallery-media">
+              <img src="screenshots/showcase/chairside-odontogram-dark.png" alt="Приём у кресла и гибридная 3D одонтограмма Wheeler (тёмная тема)" loading="lazy">
+            </div>
+            <div class="gallery-caption">
+              <span class="gallery-badge">Desktop · Тёмная тема</span>
+              <h3 class="gallery-title">Одонтограмма в тёмном клиническом режиме</h3>
+              <p class="gallery-desc">Контрастная анатомическая формула для работы в затемнённом кабинете: мгновенное заполнение нормы, пакетное выделение и быстрый клавиатурный ввод.</p>
             </div>
           </article>
 
@@ -217,28 +229,53 @@
               <img src="screenshots/showcase/cbct-mpr-studio.png" alt="3D КЛКТ студия и мультипланарная реконструкция DICOM" loading="lazy">
             </div>
             <div class="gallery-caption">
-              <h3 class="gallery-title">3D КЛКТ / DICOM студия</h3>
-              <p class="gallery-desc">Аксиальный, корональный и сагиттальный срезы, 3D-объём, панорамная реконструкция ОПТГ и пресеты плотности кости.</p>
+              <span class="gallery-badge">Darkroom · 600×600×312</span>
+              <h3 class="gallery-title">3D КЛКТ / DICOM студия (MPR + 3D Volume)</h3>
+              <p class="gallery-desc">Синхронизированные аксиальный, корональный и сагиттальный срезы, 3D-рендер объёма и пресеты плотности Хаунсфилда прямо в браузере через WebWorker.</p>
             </div>
           </article>
 
           <article class="gallery-card">
             <div class="gallery-media">
-              <img src="screenshots/showcase/schedule-grid.png" alt="Расписание кресел и сводка смены" loading="lazy">
+              <img src="screenshots/showcase/cbct-panoramic.png" alt="Панорамная реконструкция ОПТГ и кросс-секции альвеолярного гребня" loading="lazy">
             </div>
             <div class="gallery-caption">
-              <h3 class="gallery-title">Расписание приёмов и сводка смены</h3>
-              <p class="gallery-desc">Сетка кабинетов, статусы визитов в реальном времени, календарь дня и быстрая запись без обязательного выбора ассистента.</p>
+              <span class="gallery-badge">Имплантология · ОПТГ</span>
+              <h3 class="gallery-title">Панорама ОПТГ и кросс-секции гребня</h3>
+              <p class="gallery-desc">Криволинейная панорамная реконструкция по дуге челюсти с миллиметровой сеткой и шестью ортогональными срезами для планирования имплантации.</p>
             </div>
           </article>
 
           <article class="gallery-card">
             <div class="gallery-media">
-              <img src="screenshots/showcase/treatment-plans.png" alt="Сравнительный конструктор планов лечения" loading="lazy">
+              <img src="screenshots/showcase/schedule-grid.png" alt="Расписание кресел клиники в светлой теме" loading="lazy">
             </div>
             <div class="gallery-caption">
-              <h3 class="gallery-title">Планы лечения в 3 вариантах</h3>
-              <p class="gallery-desc">Наглядное сравнение базового, оптимального и премиального маршрутов лечения с этапами, сроками и графиком оплат.</p>
+              <span class="gallery-badge">Регистратура · День</span>
+              <h3 class="gallery-title">Сетка расписания по врачам и креслам</h3>
+              <p class="gallery-desc">Поминутный таймлайн кабинетов, статусы визитов, клинические метки зубов и запись пациента в пару действий без обязательного выбора ассистента.</p>
+            </div>
+          </article>
+
+          <article class="gallery-card">
+            <div class="gallery-media">
+              <img src="screenshots/showcase/schedule-week-dark.png" alt="Недельная лента расписания в тёмной теме" loading="lazy">
+            </div>
+            <div class="gallery-caption">
+              <span class="gallery-badge">Регистратура · Неделя</span>
+              <h3 class="gallery-title">Недельная лента приёмов (Dark Mode)</h3>
+              <p class="gallery-desc">Быстрое переключение режима дня и недели, сквозная фильтрация по врачам и мгновенное открытие карточки визита из любого слота.</p>
+            </div>
+          </article>
+
+          <article class="gallery-card">
+            <div class="gallery-media">
+              <img src="screenshots/showcase/treatment-plans.png" alt="Сравнительный конструктор планов лечения Эконом Оптимум Премиум" loading="lazy">
+            </div>
+            <div class="gallery-caption">
+              <span class="gallery-badge">Презентация · 3 тарифа</span>
+              <h3 class="gallery-title">Планы лечения: Эконом / Оптимум / Премиум</h3>
+              <p class="gallery-desc">Наглядное сравнение трёх вариантов реабилитации с графиком рассрочки и автоматическим расчётом налогового вычета 13% НДФЛ.</p>
             </div>
           </article>
 
@@ -247,8 +284,42 @@
               <img src="screenshots/showcase/cashbox-checkout.png" alt="Касса и комбинированная оплата приёма" loading="lazy">
             </div>
             <div class="gallery-caption">
-              <h3 class="gallery-title">Касса и сплит-оплата в целых копейках</h3>
-              <p class="gallery-desc">Наличные, банковская карта, СБП QR, семейный депозит и рассрочка. Свободные скидки врача вплоть до 100% гарантийного акта.</p>
+              <span class="gallery-badge">Финансы · BIGINT</span>
+              <h3 class="gallery-title">Сплит-касса в целых копейках</h3>
+              <p class="gallery-desc">Наличные, эквайринг, СБП QR, семейный депозит, рассрочка и гарантийные скидки врача до 100% без ошибок округления.</p>
+            </div>
+          </article>
+
+          <article class="gallery-card">
+            <div class="gallery-media">
+              <img src="screenshots/showcase/documents-catalog.png" alt="Реестр медицинских документов и бланков" loading="lazy">
+            </div>
+            <div class="gallery-caption">
+              <span class="gallery-badge">Документы · 17 бланков</span>
+              <h3 class="gallery-title">Реестр клинических форм и договоров</h3>
+              <p class="gallery-desc">Быстрый выпуск договоров, информированных согласий, справок на вычет КНД 1151156 и печатных бланков из контекста пациента.</p>
+            </div>
+          </article>
+
+          <article class="gallery-card">
+            <div class="gallery-media">
+              <img src="screenshots/showcase/documents-consent-a4.png" alt="Печатный лист А4 информированного добровольного согласия" loading="lazy">
+            </div>
+            <div class="gallery-caption">
+              <span class="gallery-badge">Печать А4 · Автозаполнение</span>
+              <h3 class="gallery-title">Гидратированный бланк ИДС и медкарты</h3>
+              <p class="gallery-desc">Автоподстановка реквизитов клиники, паспортных данных пациента, перечня вмешательств и фиксация подписи с хешем целостности.</p>
+            </div>
+          </article>
+
+          <article class="gallery-card">
+            <div class="gallery-media">
+              <img src="screenshots/showcase/schedule-quick-booking-dark.png" alt="Быстрая запись на приём и подбор свободного окна (Dark Mode)" loading="lazy">
+            </div>
+            <div class="gallery-caption">
+              <span class="gallery-badge">Запись · Без трения</span>
+              <h3 class="gallery-title">Быстрая запись на приём (Dark Mode)</h3>
+              <p class="gallery-desc">Мгновенная запись пациента по ФИО или телефону с выбором кабинета и процедуры без обязательного ассистента.</p>
             </div>
           </article>
 
@@ -257,8 +328,44 @@
               <img src="screenshots/showcase/patient-portal-dark.png" alt="Личный кабинет пациента в тёмной теме" loading="lazy">
             </div>
             <div class="gallery-caption">
-              <h3 class="gallery-title">Кабинет пациента (PWA)</h3>
-              <p class="gallery-desc">Предстоящие визиты, QR-код для регистрации на стойке, семейный баланс, планы лечения и онлайн-запись со смартфона.</p>
+              <span class="gallery-badge">Портал пациента · PWA Dark Mode</span>
+              <h3 class="gallery-title">Личный кабинет и семейный депозит</h3>
+              <p class="gallery-desc">Единый семейный баланс, персональный QR-пропуск для стойки администратора, онлайн-оплата приёма через СБП, утверждённые планы лечения и подписание согласий по SMS с любого смартфона.</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="gallery-grid-mobile">
+          <article class="gallery-card">
+            <div class="gallery-media-mobile">
+              <img src="screenshots/showcase/chairside-odontogram-mobile.png" alt="Мобильная одонтограмма 390x844" loading="lazy">
+            </div>
+            <div class="gallery-caption">
+              <span class="gallery-badge">Mobile · 390×844</span>
+              <h3 class="gallery-title">Сенсорная зубная формула</h3>
+              <p class="gallery-desc">Хитбоксы >= 44px, горизонтальная прокрутка дуги без дрейфа десны и быстрая панель ввода.</p>
+            </div>
+          </article>
+
+          <article class="gallery-card">
+            <div class="gallery-media-mobile">
+              <img src="screenshots/showcase/cbct-mobile-darkroom.png" alt="Мобильный КЛКТ просмотрщик 390x844" loading="lazy">
+            </div>
+            <div class="gallery-caption">
+              <span class="gallery-badge">Mobile · Darkroom</span>
+              <h3 class="gallery-title">Аксиальный срез КЛКТ у кресла</h3>
+              <p class="gallery-desc">Переключение проекций, маркер имплантата и переход к смете одной кнопкой в зоне большого пальца.</p>
+            </div>
+          </article>
+
+          <article class="gallery-card">
+            <div class="gallery-media-mobile">
+              <img src="screenshots/showcase/schedule-mobile.png" alt="Мобильное расписание 390x844" loading="lazy">
+            </div>
+            <div class="gallery-caption">
+              <span class="gallery-badge">Mobile · HIG</span>
+              <h3 class="gallery-title">Расписание для планшета и телефона</h3>
+              <p class="gallery-desc">Компактная недельная полоса без нагромождения и плавающая кнопка новой записи внизу экрана.</p>
             </div>
           </article>
         </div>

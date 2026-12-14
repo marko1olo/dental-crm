@@ -125,5 +125,5 @@ For UI changes, capture the **4-state proof** on the live app (`http://127.0.0.1
 ## 6. Where to Pick Work
 
 1. [`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — current slots, file scopes already claimed, next queue.
-2. [`07_HYDROGEN_READY_TASK_CARDS.md`](.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) — self-contained task cards `H-1..H-46` with scope and DoD.
+2. [`07_HYDROGEN_READY_TASK_CARDS.md`](.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) — self-contained task cards `H-1..H-62` with scope and DoD.
 3. [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md) — open debt items (`ROT-*`) and active claims; do not touch files inside a claimed scope.

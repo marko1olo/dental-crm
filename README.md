@@ -1,20 +1,27 @@
 <div align="center">
 
-<img src="apps/web/public/icon.svg" width="88" height="88" alt="DENTE Dental CRM Logo" />
+<a href="https://marko1olo.github.io/dental-crm/">
+  <img src="assets/banner.svg" alt="DENTE Dental CRM — Local-First Clinical MIS &amp; 3D CBCT Platform" width="100%" />
+</a>
+
+<br /><br />
 
 # DENTE Dental CRM
 
-**Local-First Clinical & Practice Management Platform for Dentistry**  
-*Локально-первичная МИС и CRM для частных стоматологических кабинетов и клиник*
+**Local-First Clinical MIS, 3D CBCT Workstation &amp; Practice Operating System**  
+*Локально-первичная МИС и CRM для частных стоматологических кабинетов (1–3 кресла) и сетевых клиник*
 
-[![GitHub Pages](https://img.shields.io/badge/Showcase-GitHub%20Pages-0d9488?style=for-the-badge&logo=github)](https://marko1olo.github.io/dental-crm/)
+[![GitHub Pages](https://img.shields.io/badge/Live%20Showcase-GitHub%20Pages-0d9488?style=for-the-badge&logo=github)](https://marko1olo.github.io/dental-crm/)
 [![React 19](https://img.shields.io/badge/React-19-61dafb?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![Fastify 5](https://img.shields.io/badge/Fastify-5-000000?style=for-the-badge&logo=fastify&logoColor=white)](https://fastify.dev/)
+[![Fastify 5](https://img.shields.io/badge/Fastify-5.3-000000?style=for-the-badge&logo=fastify&logoColor=white)](https://fastify.dev/)
 [![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169e1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178c6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Drizzle ORM](https://img.shields.io/badge/Drizzle-0.45-c5f74f?style=for-the-badge&logo=drizzle&logoColor=black)](https://orm.drizzle.team/)
+[![Electron 35](https://img.shields.io/badge/Electron-35-47848f?style=for-the-badge&logo=electron&logoColor=white)](electron/package.json)
+[![Capacitor 8](https://img.shields.io/badge/Capacitor-8-119eff?style=for-the-badge&logo=capacitor&logoColor=white)](capacitor.config.ts)
 [![License](https://img.shields.io/badge/License-Source--Available-334155?style=for-the-badge)](LICENSE.md)
 
-[Interactive Showcase](https://marko1olo.github.io/dental-crm/) · [Screenshots](#screenshots) · [Quickstart](#quickstart) · [Architecture](#repository-map) · [Roadmap](#status--roadmap) · [Documentation map](#documentation-map) · [Contributing](CONTRIBUTING.md) · [Docs Hub](docs/README.md)
+[Interactive Showcase](https://marko1olo.github.io/dental-crm/) · [Screenshots](#screenshots) · [Metrics](#architecture-at-a-glance) · [Quickstart](#quickstart) · [Repository Map](#repository-map) · [Roadmap](#status--roadmap) · [Documentation](#documentation-map) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -22,14 +29,12 @@
 
 ## Overview / О проекте
 
-**DENTE** is a TypeScript monorepo implementing a full-stack clinical workspace and practice management system for outpatient dental clinics — built first for **solo practitioners and 1–3 chair practices**, while scaling cleanly to multi-chair and multi-branch teams.
+**DENTE** is a TypeScript monorepo implementing a full-stack clinical workspace and practice management platform for outpatient dentistry — designed first for **solo practitioners and 1–3 chair clinics** (`solo_doctor` capabilities without mandatory assistants or payer INN friction at the chair), while scaling to multi-chair and multi-branch clinics.
 
-Unlike cloud-only SaaS CRMs or rigid legacy monoliths, DENTE is built around four engineering principles:
-
-1. **Local-First Data Sovereignty:** Runs directly on clinic hardware (Windows, macOS, Linux, or Docker) backed by native **PostgreSQL 18** with Row-Level Security (`FORCE ROW LEVEL SECURITY`) and a client-side IndexedDB outbox for unstable connections.
-2. **Doctor Autonomy at the Chair:** Primary clinical actions (*Save*, *Print*, *Complete Visit*, *Checkout*) are never artificially disabled because of secondary fields. Physiological norms populate immediately, drafts autosave continuously, and physicians can apply warranty discounts up to 100% without administrative lockouts.
-3. **Integer-Exact Financial Ledger:** All invoices, split payments (cash, card terminal, SBP QR, family deposit, installments), refunds, and doctor payroll calculations operate in integer minor units (`BIGINT` kopecks) to avoid floating-point rounding drift.
-4. **Multi-Platform Reach:** Ships as a React 19 Web/PWA client, a standalone Windows Desktop app (`electron/`), an Android Capacitor wrapper (`android/`), and a 24/7 VPS relay + public booking stack (`deploy/`, `apps/cloud-relay/`).
+1. **Local-First Data Sovereignty:** Runs directly on clinic hardware (Windows, macOS, Linux, or Docker) backed by native **PostgreSQL 18** with `FORCE ROW LEVEL SECURITY` (`5` tenant-safe `routeFactories`), plus a client-side IndexedDB outbox, `sync_tombstones` (`DDL 0345`), and LAN warm-standby fencing (`dente.local` TLS) for unstable internet links.
+2. **Doctor Autonomy at the Chair:** Primary clinical CTAs (*Save*, *Print*, *Complete Visit*, *Checkout*) never lock behind secondary form fields. Physiological norms populate immediately, clinical notes autosave continuously, and physicians can apply warranty discounts up to 100% without admin PIN roadblocks.
+3. **Integer-Exact Financial Ledger:** Invoices, split payments (cash, acquiring terminal, SBP QR, family deposit, installments), refunds ledger (`refunded`), Hamilton-apportioned mixed VAT receipts, and doctor payroll run in integer minor units (`BIGINT` kopecks — no floating-point rounding drift).
+4. **Cross-Platform Runtime:** Ships as a React 19 Web/PWA client, standalone Windows Desktop app (`electron/`), Android Capacitor wrapper (`android/`), and 24/7 VPS cloud relay + public booking stack (`deploy/`, `apps/cloud-relay/`).
 
 <div align="center">
   <img src="assets/readme-care-path.svg" alt="DENTE Connected Clinic Workflow" width="100%" />
@@ -37,55 +42,84 @@ Unlike cloud-only SaaS CRMs or rigid legacy monoliths, DENTE is built around fou
 
 ---
 
+## Architecture at a Glance
+
+Verified directly against repository gates (`2026-12-14`, `main` @ `5f1efba0e4`):
+
+| Layer | Verified Scale on `main` | Key Guarantees |
+| :--- | :--- | :--- |
+| **PostgreSQL 18 & Drizzle ORM** | **`323`** Drizzle / **`324`** PG18 tables, **`5 081`** columns, **`49`** enums (`105` schema files), **`29`** active SQL migrations (`0000`..`0346`) | `check:migration-drift = 0`, `FORCE ROW LEVEL SECURITY`, `RESTRICT` FK on finance/clinical tables (`DDL 0341`, `0346`), native `DATE`/`TIMESTAMPTZ` (`DDL 0342`), Batch A+B `136` `bigint({ mode: "bigint" })` columns (`H-53`) |
+| **Fastify 5 API & OpenAPI 3.1** | **`1 661`** API operations across **`1 423`** unique paths (`1 182` route files, `3 503` TS files) | `check:backend-rot = 0` (`3 899` files, 24 AST rules), `check:doors = 0`, `check:route-factories = 0`, `openapi:generate -- --check = 0` |
+| **React 19 Web & PWA** | **`10 008`** TypeScript / TSX modules, shared `@dental/shared` domain contracts (`1 486` TS files) | Desktop HIG (`h-9`) + Mobile HIG (`<=768px`, `>=44×44px` touch targets, `0px` horizontal overflow), Zustand v5 + React Query v5 |
+| **Imaging, Sync & DR** | Cornerstone3D + Three.js + DICOM WebWorkers + `DENTETB2` encrypted archive | Low-spec 4 GB / Intel UHD darkroom mode, zero-copy MPR/OPG slicing, 2-pass FK-DAG backup/restore, 12 sync upcasters |
+
+---
+
 ## Screenshots
 
-All screenshots below are real captures from the React 19 + Fastify 5 application (`1440×900`):
+All captures below are real screenshots from the React 19 + Fastify 5 application (`1440×900` desktop & `390×844` mobile) stored in [`docs/screenshots/showcase/`](docs/screenshots/showcase/) (`15` curated frames):
 
-### Chairside Visit & Interactive FDI Odontogram
-Anatomical permanent (`11–48`) and pediatric (`51–85`) tooth charts with surface-level tracking (`M/O/D/V/L`), batch selection, shorthand keyboard input, passive allergy warnings, and physiological norm presets.
+### 1. Chairside Visit & 3D-Hybrid Wheeler Odontogram (Light & Dark)
+Interactive permanent (`11–48`) and pediatric (`51–85`) dental chart with translucent gingiva, occlusal curves, `M/O/D/V/L` surface tracking, keyboard shorthand entry, live fee estimates, and light/dark UI parity.
 
-![Chairside Workspace and Wheeler 2.5D Odontogram](docs/screenshots/showcase/chairside-odontogram.png)
+| Light Mode (`1440×900`) | Dark Mode (`1440×900`) |
+| :---: | :---: |
+| ![Chairside 3D Odontogram Light](docs/screenshots/showcase/chairside-odontogram.png) | ![Chairside 3D Odontogram Dark](docs/screenshots/showcase/chairside-odontogram-dark.png) |
 
-### 3D CBCT / DICOM Multi-Planar Studio
-Browser-based CBCT workstation with synchronized Axial, Coronal, Sagittal, 3D volume rendering, curved OPG panoramic reconstruction, cross-sections, Hounsfield window presets, and implant planning.
+### 2. 3D CBCT / DICOM Darkroom Workstation
+In-browser CBCT workstation with synchronized Axial, Coronal, Sagittal MPR slices, 3D volume rendering, curved OPG panoramic reconstruction with cross-sections, Hounsfield bone presets, and implant placement tools.
 
-| 3D MPR & Volume View | Panoramic OPG & Cross-Sections |
+| 3D MPR & Volume View (`600×600×312`) | Panoramic OPG & Ridge Cross-Sections |
 | :---: | :---: |
 | ![3D CBCT MPR Studio](docs/screenshots/showcase/cbct-mpr-studio.png) | ![CBCT Panoramic OPG](docs/screenshots/showcase/cbct-panoramic.png) |
 
-### Schedule, Treatment Plans, Cashbox & Patient Portal
+### 3. Schedule, Multi-Variant Treatment Plans & Integer-Exact Cashbox
 
-| Multi-Chair Schedule | Tiered Treatment Plans (Economy / Optimum / Premium) |
+| Day Grid by Chair (`1440×900` Light) | Weekly Agenda Timeline (`1440×900` Dark) |
 | :---: | :---: |
-| ![Schedule Grid](docs/screenshots/showcase/schedule-grid.png) | ![Treatment Plans Comparison](docs/screenshots/showcase/treatment-plans.png) |
+| ![Schedule Day Grid Light](docs/screenshots/showcase/schedule-grid.png) | ![Schedule Agenda Week Dark](docs/screenshots/showcase/schedule-week-dark.png) |
 
-| Split Cashbox & Discounts | Patient Portal (PWA Dark Mode) |
+| Tiered Plans (Economy / ★ Optimum / Premium) | Split Cashbox, Discounts & Family Deposit |
 | :---: | :---: |
-| ![Cashbox Split Checkout](docs/screenshots/showcase/cashbox-checkout.png) | ![Patient Portal Dark](docs/screenshots/showcase/patient-portal-dark.png) |
+| ![Treatment Plans Comparison](docs/screenshots/showcase/treatment-plans.png) | ![Cashbox Split Checkout](docs/screenshots/showcase/cashbox-checkout.png) |
+
+### 4. Clinical Documents, Quick Booking & Patient Portal (PWA)
+
+| 17 Clinical & Legal Templates Registry | Hydrated A4 Informed Consent Preview |
+| :---: | :---: |
+| ![Documents Catalog Light](docs/screenshots/showcase/documents-catalog.png) | ![Hydrated A4 Consent Form](docs/screenshots/showcase/documents-consent-a4.png) |
+
+| Zero-Friction Quick Booking (Dark Mode) | Patient Portal PWA (Dark Mode) |
+| :---: | :---: |
+| ![Quick Booking Dark](docs/screenshots/showcase/schedule-quick-booking-dark.png) | ![Patient Portal Dark](docs/screenshots/showcase/patient-portal-dark.png) |
+
+### 5. Apple Mobile HIG (`390×844` Thumb-Zone First)
+
+| Dental Chart (`390×844`) | CBCT Axial Slice (`390×844`) | Mobile Schedule (`390×844`) |
+| :---: | :---: | :---: |
+| ![Mobile Odontogram 390px](docs/screenshots/showcase/chairside-odontogram-mobile.png) | ![Mobile CBCT Darkroom 390px](docs/screenshots/showcase/cbct-mobile-darkroom.png) | ![Mobile Schedule 390px](docs/screenshots/showcase/schedule-mobile.png) |
 
 ---
 
 ## Core Capabilities
 
-- **Scheduling & Front Desk:** Multi-chair timeline and agenda views, fast appointment creation without mandatory assistant assignment, waitlist matching, emergency buffers, and waiting lounge display.
-- **Clinical EMR & Odontogram:** Structured visit diary (Complaints / Status / ICD-10 / Treatment) with debounced autosave, clinical templates, dental voice dictation pipeline (Gemini Live / STT with privacy controls), periodontal PSR screening, and printable clinical forms/consents.
-- **Diagnostics & Imaging:** 2D RVG viewer and 3D CBCT/DICOM MPR studio (`@cornerstonejs/core`, `three`, `dicom-parser`, WebWorkers) with implant collision and bone density tools.
-- **Treatment Plans & Finance:** Side-by-side Economy / Optimum / Premium plan presenter, installment schedules, integer-exact cashbox with multi-tender split payments, family deposits, refunds ledger (`refunded` status, non-cash bypasses the cash drawer), doctor payroll (3 discount models, advances, chair rental, prior-debt carry-over), Hamilton-apportioned mixed VAT receipts, and tax-deduction certificates (codes 1 / 2) with XML export.
-- **Back-Office & Operations:** Quiet background warehouse consumption via procedure BOMs (with soft negative stock so chairside care never stalls), dental lab order tracking (+ guest lab portal), sterilization batch logs, omnichannel messaging (Telegram, WhatsApp, VK, SMS, telephony webhooks), and clinic migration tools (dry-run reconciliation report + rollback).
-- **Integrations (RF / CIS / Global):** Acquiring (T-Bank, YooKassa, Alfa, Tochka, Stripe, Kaspi, Payme, Click), cloud VPBX telephony (MegaFon, Beeline, MTS, Sipuni, Rostelecom), messenger bridges, cloud KKT + 1C EnterpriseData + EDO, aggregator booking feeds, Zero-PHI CalDAV, HL7 FHIR R4, and an `n8n` node package (`packages/n8n-nodes-dente`).
-- **Offline & Sync:** IndexedDB outbox with UUIDv7 `Idempotency-Key`, per-tooth 3-way merge, temp-ID resolver, storage quota guard, LAN `dente.local` TLS and warm standby.
-- **Patient Facing:** Online booking page, one-tap confirmation links, and installable PWA patient cabinet.
+- **Scheduling & Front Desk:** Multi-chair day grid & weekly agenda views, quick booking without mandatory assistant selection, waitlist matching, emergency slots, and Zero-PHI waiting lounge display.
+- **Clinical EMR & Odontogram:** Structured visit diary (Complaints / Status / ICD-10 / Treatment) with debounced autosave, clinical templates, voice dictation pipeline (Gemini Live BiDi + offline STT fallback), periodontal PSR charting, and passive allergy banners.
+- **Diagnostics & 3D CBCT:** 2D RVG sensor viewer and 3D CBCT/DICOM MPR studio (`@cornerstonejs/core`, `three`, `dicom-parser`, WebWorkers) with curved OPG panoramic reconstruction and bone density presets.
+- **Treatment Plans & Finance:** Side-by-side Economy / ★ Optimum / Premium plan presenter, installment schedules, split checkout (`BIGINT` kopecks), refunds ledger (`refunded` status, non-cash bypasses drawer), doctor payroll (3 discount models, advances, chair rental, prior-debt carry-over), Hamilton-apportioned mixed VAT receipts, and tax-deduction XML (`КНД 1151156` codes 1 / 2).
+- **Back-Office & Operations:** Quiet background BOM consumable write-offs (soft negative stock so clinical work never stalls), dental lab tracking + guest lab portal, sterilization autoclave logs, omnichannel messaging, and dry-run migration reconciliation with rollback.
+- **Integrations (RF / CIS / Global):** Acquiring (T-Bank, YooKassa, Alfa, Tochka, Stripe, Kaspi, Payme, Click), cloud VPBX telephony, messenger bridges, cloud KKT + 1C EnterpriseData + EDO, aggregator booking (2-phase slot lock), Zero-PHI CalDAV, HL7 FHIR R4, and `n8n` nodes (`packages/n8n-nodes-dente`).
+- **Offline & Sync:** IndexedDB outbox with UUIDv7 `Idempotency-Key`, 12 schema upcasters, `sync_tombstones`, temp-ID chain resolver, storage quota guard, LAN `dente.local` TLS & warm standby fencing.
+- **Patient Facing:** Public online booking page, one-tap confirmation links, and installable PWA patient portal.
 
 ---
 
 ## Quickstart
 
 ### Prerequisites
-
-Verified against root `package.json`:
 - **Node.js** `>= 22.0.0` (CI runs Node 24)
 - **npm** `>= 10.0.0`
-- **PostgreSQL 18** on `127.0.0.1:5432` (or Docker Compose)
+- **PostgreSQL 18** on `127.0.0.1:5432` (or fallback `5438`, or Docker Compose)
 
 ### 1. Local Development (Web + API)
 
@@ -119,7 +153,7 @@ After startup:
 - **Fastify API (`@dental/api`):** `http://127.0.0.1:4100`
 - **Public Website (`@dental/website`):** `npm run dev -w @dental/website` -> `http://127.0.0.1:4321`
 
-### 2. Docker Compose (Root Stack)
+### 2. Docker Compose & On-Premises Installers
 
 ```bash
 # Configure mandatory variables in .env:
@@ -128,19 +162,10 @@ docker compose up -d --build
 ```
 
 Services in `docker-compose.yml`: `postgres` (internal `5432`), `api` (`npm run db:migrate && node dist/server.js`, internal `4100`), `web` (Nginx on port `80`).  
-For 24/7 cloud VPS relay + Caddy TLS + Redis booking queue, see [`deploy/README.md`](deploy/README.md).
-
-### 3. CLI Utilities & On-Premises Installers
-
-```bash
-npm run dente:doctor     # 8-point check: OS, Node, ports, LAN IP, disk space, PostgreSQL
-npm run dente:preflight  # Stale postmaster.pid cleanup, port 5432/5438 check, migrations audit
-npm run dente:info       # Clinic LAN URLs + terminal QR code for tablet onboarding
-```
-
-- **macOS (`launchd` service):** [`installer/macos/README.md`](installer/macos/README.md) (`bash installer/macos/install-macos.sh`, serves on port `4000`)
-- **Windows (`WinSW` + Inno Setup):** [`installer/windows/README.md`](installer/windows/README.md) (`Setup-DenteLanNetwork.ps1`, `build-installer.ps1`)
-- **Desktop Electron / Android Capacitor:** `npm run build:desktop`, `npm run build:mobile`, `npm run build:pwa`
+- **24/7 Cloud VPS Relay (`Caddy` + `Redis` + `cloud-relay`):** [`deploy/README.md`](deploy/README.md)
+- **CLI Diagnostics (`doctor` / `preflight` / `info`):** `npm run dente:doctor`, `npm run dente:preflight`, `npm run dente:info`
+- **macOS (`launchd`) & Windows (`WinSW` + Inno Setup):** [`installer/macos/README.md`](installer/macos/README.md) · [`installer/windows/README.md`](installer/windows/README.md)
+- **Desktop / Android / PWA builds:** `npm run build:desktop`, `npm run build:mobile`, `npm run build:pwa`
 
 ---
 
@@ -148,18 +173,18 @@ npm run dente:info       # Clinic LAN URLs + terminal QR code for tablet onboard
 
 | Directory | Package / Purpose | Details |
 | :--- | :--- | :--- |
-| [`apps/web`](apps/web/README.md) | `@dental/web` | React 19 + Vite 6 + Tailwind v4 + Zustand + Cornerstone3D SPA |
-| [`apps/api`](apps/api/README.md) | `@dental/api` | Fastify 5 + Drizzle ORM 0.45 (`316` `pgTable` definitions in `105` schema files; `0000` baseline + monotonic SQL migrations, top in `main` = `0343`) |
+| [`apps/web`](apps/web/README.md) | `@dental/web` | React 19 + Vite 6 + Tailwind v4 + Zustand 5 + Cornerstone3D SPA (`10 008` files) |
+| [`apps/api`](apps/api/README.md) | `@dental/api` | Fastify 5 + Drizzle ORM 0.45 (`323` Drizzle / `324` PG18 tables, `105` schema files, `29` SQL migrations `0000..0346`) |
 | [`apps/website`](apps/website/README.md) | `@dental/website` | Public product landing & SSG site |
 | [`apps/cloud-relay`](apps/cloud-relay/README.md) | `@dental/cloud-relay` | WebSocket relay tunnel connecting on-prem clinic servers with cloud portals |
-| [`packages/shared`](packages/shared/README.md) | `@dental/shared` | Shared Zod contracts, integer money math (`money.ts`), FDI/perio/treatment/CBCT domain engines, generated OpenAPI 3.1 client |
-| `packages/n8n-nodes-dente` | `n8n-nodes-dente` | Community `n8n` nodes for the Open Platform webhooks/API |
+| [`packages/shared`](packages/shared/README.md) | `@dental/shared` | Shared Zod contracts, `BIGINT` money math (`money.ts`), FDI/perio/treatment/CBCT engines, generated OpenAPI 3.1 client |
+| `packages/n8n-nodes-dente` | `n8n-nodes-dente` | Community `n8n` nodes for Open Platform webhooks/API |
 | [`electron`](electron/package.json) | `@dental/desktop` | Windows Electron 35 standalone runtime |
 | `android/` | Capacitor 8 | Native Android build target (`ru.dente.crm`) |
 | [`deploy`](deploy/README.md) | Cloud VPS pack | Production Caddy v2 + Redis + `booking-server` + `cloud-relay` Compose stack |
 | [`installer`](installer/README.md) | On-Premises installers | macOS LaunchAgent and Windows Service (`WinSW` / Inno Setup) scripts |
-| [`docs`](docs/README.md) | Knowledge Hub & Pages | Technical specs, deployment/CLI guides, and GitHub Pages showcase (`docs/index.html`) |
-| `scripts/` | Tooling & Gates | Typecheck guard, encoding checks, AST purity/ratchet checks, OpenAPI generator, `dente-cli.mjs` |
+| [`docs`](docs/README.md) | Knowledge Hub & Pages | Technical specs, deployment/CLI guides, curated showcase PNGs, and GitHub Pages (`docs/index.html`) |
+| `scripts/` | Tooling & Gates | Typecheck guard, encoding checks, AST backend/UI purity checks, route-topology analyzer, OpenAPI generator, `dente-cli.mjs` |
 | `.agents/` | Engineering governance | Canonical specs, domain bibles, release plans (`architecture/v2-horizon/`) — see [Documentation map](#documentation-map) |
 
 ---
@@ -167,33 +192,33 @@ npm run dente:info       # Clinic LAN URLs + terminal QR code for tablet onboard
 ## Verification & Quality Checks
 
 ```bash
-npm run typecheck                  # 6-stage TypeScript check (@dental/shared, @dental/api, @dental/web)
-npm run check:encoding             # Strict UTF-8 without BOM across repository files
-npm run check:diff                 # Staged-diff safety: no `any`, silent catch, secrets, hacks
-npm run check:ratchet              # Monotonic quality ratchet (casts, `!`, empty catch, fake tests)
-npm run check:migration-drift      # Drizzle schema ⇄ SQL migrations parity (must be 0)
-npm run check:dynamic-imports      # Dynamic import integrity check
-npm run check:env-contract         # Validates required production env vars against .env.example
-npm run audit:dice -- --strict     # Random architectural sample audit (lines, API doors, schema fields, UI buttons)
-npm test -w @dental/shared         # Shared domain unit tests
-npm test -w @dental/web            # Frontend unit & component tests
-npm test -w @dental/api            # API & PostgreSQL integration tests
+npm run typecheck -w @dental/shared  # Shared domain TypeScript check (0 errors)
+npm run typecheck -w @dental/api     # Backend Fastify + Drizzle TypeScript check (0 errors)
+npm run openapi:generate -- --check  # OpenAPI 3.1.0 & typed client parity (0 warnings)
+npm run check:migration-drift        # Drizzle schema <-> SQL migrations parity (0 drift)
+npm run check:backend-rot            # 24-rule backend AST check (PG18, TX, FORCE RLS, money)
+npm run check:doors                  # Single-door UI & API schema guard
+npm run check:route-factories        # Tenant route factory & permission enforcement
+npm run check:encoding               # Strict UTF-8 without BOM across 20,100+ files
+npm run check:diff                   # Staged-diff safety (no `any`, silent catch, secrets, leaks)
+npm run check:ratchet -- --no-tighten # Monotonic quality ratchet (casts, `!`, empty catch, test quality)
+npm run audit:dice -- --strict       # Randomized architectural audit (200/200 sample)
 ```
 
-The full 15-gate Definition of Done (incl. live `check:ui-xray` and 4-state screenshots: desktop 1440×900 / mobile 390×844 × light / dark) is described in [`GEMINI.md`](GEMINI.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md).
+> **Typecheck note:** `@dental/shared` and `@dental/api` build cleanly at `0` TypeScript errors on `main` (`5f1efba0e4`). Repo-wide `npm run typecheck:raw` and `tsconfig.tests.json` alignment are closing alongside active `H-53` Batch C+D (`bigint` test fixtures) and the remaining web UI Kit 2.0 waves (`W12B2`, `W12C`, `H-49P2`). See [`GEMINI.md`](GEMINI.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full 15-gate Definition of Done.
 
 ---
 
 ## Status & Roadmap
 
-DENTE is under active engineering development toward a 5-clinic pilot (`PILOT-0`). Snapshot as of **2026-12-14** (`main` @ `b8efdf752d`); the live source of truth is [`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md).
+Snapshot as of **2026-12-14** (`main` @ `5f1efba0e4`, top SQL migration = `0346`); live tracking in [`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) and [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md).
 
-| Track | State |
+| Track | Honest State |
 | :--- | :--- |
-| **Done in `main`** | Monorepo TypeScript build at 0 errors; PostgreSQL 18 schema with `FORCE ROW LEVEL SECURITY` and route factories (strict tenant DB trap on by default); `RESTRICT` FKs on finance/clinical data and `DATE`/`TIMESTAMPTZ` normalization (DDL `0341`/`0342`); CIS currencies, IKPU and BIN/IIN profiles (DDL `0343`); PgBouncer-safe RLS; `DENTETB2` encrypted backup/restore; Zustand v5 store split; Wheeler 2.0 odontogram with warm VITA palette; CBCT darkroom for 4 GB / Intel UHD; UI Kit 2.0 in schedule, patients, documents; sealed AI gateway + on-device STT; RF cluster pack and A/B desktop updater; full RF/CIS/global integration bus (waves `W49–W52`); migration torture engine; CSV formula-injection guard and A4 finance PDFs. |
-| **In progress** | Schedule redesign (`W07R`), settings (`W08`), imaging (`W11`) and clinical core (`W12A`) UI Kit migration, 3D-hybrid odontogram underlay (`W57C`), fiscal saga + inter-branch clearing + acquiring reconciliation (DDL `0344`, `W18`). |
-| **Next** | Offline tombstones (DDL `0345`), 70-screen E2E + 15-gate pilot certification (`W30–W31`), Schedule 2.0 with breaks/swaps (`W62`), warehouse ⇄ chair stock (`W63`), payroll/tax calendar (`W64`), doctor price overrides (`W65`), and the dentist-pain backlog `H-38..H-46` (DDL `0361–0371`). |
-| **Horizon v4 (2027–2028)** | AI care coordinator, longitudinal perio/endo tracking, quality control & SaMD traceability, open platform SDK, CFO data room, Zero-PHI control plane with licensing and partner revenue share. |
+| **Shipped in `main`** | PostgreSQL 18 core with `FORCE ROW LEVEL SECURITY` (`DENTE_STRICT_TENANT_DB_TRAP=1`), 5 tenant route factories, PgBouncer-safe RLS; `RESTRICT` FKs (`DDL 0341`, `0346`), `DATE`/`TIMESTAMPTZ` normalization (`DDL 0342`), CIS multi-currency + IKPU (`DDL 0343`), `PaymentFiscalSaga` + 3-branch clearing + acquiring reconciliation (`DDL 0344`, `W18`), `sync_tombstones` + `PgOfflineReconcilerStore` + 12 upcasters (`DDL 0345`, `W21`); Batch A+B `136` `bigint` columns (`H-53`); backend monolith split batches `W23-A/B` (`H-17`); route-topology AST wrapper tracing (`H-57AB`); `DENTETB2` encrypted DR (`W20`); Zustand v5 split; Wheeler 2.5D + hybrid 3D odontogram (`W57A–C`); CBCT darkroom for 4 GB (`W11`); UI Kit 2.0 in schedule (`W07`/`W07R`), patients (`W10`), documents (`W09`/`W12B`), clinical core (`W12A`), copilot (`P0`); RF/CIS/global integration buses (`W49–W52`); CSV injection guard + A4 finance PDFs (`H-33 P1`); hybrid LAN TLS + warm standby (`W29`). |
+| **In Progress** | Web UI Kit 2.0 & HIG polish waves (`W12B2` shell/header/endo, `W12C` EGISZ/comms/marketing/portal), multi-layer odontogram (`H-49P2 + H-42`), `H-53` Batch C+D (remaining `94` `bigint` schema columns), quality-ratchet burn (`H-58B`). |
+| **Next Queue** | Settings UI Kit (`W08`) & `H-33 P2`, dead-route & client-duplicate cleanup (`H-57B–D`, `MINE-44`), remaining backend monolith splits (`W23-C/D`), Zero-PHI Control Plane & research offload (`H-55`/`H-56`), 70-screen E2E + `check:ui-xray` certification (`W30–W31`), desktop/mobile offline hardening (`08N` `H-59..62`), Schedule 2.0 + warehouse-to-chair + dentist-pain backlog (`W62–W67`, `H-34..48`). |
+| **Horizon v4 (2027–2028)** | AI care coordinator (`SlotGapFiller`), longitudinal perio/endo tracking, quality control QMS (`785н`), open platform `@dente/sdk`, and CFO `Zero-PHI` Data Room. |
 
 ---
 
@@ -206,16 +231,10 @@ DENTE is under active engineering development toward a 5-clinic pilot (`PILOT-0`
 | Clinical end-user workflows | [`docs/CLINICAL_USER_MANUAL.md`](docs/CLINICAL_USER_MANUAL.md) |
 | Engineering rules (46 mandates, 15 gates) | [`GEMINI.md`](GEMINI.md), [`AGENTS.md`](AGENTS.md), [`.agents/AGENTS.md`](.agents/AGENTS.md), [`.agents/INDEX.md`](.agents/INDEX.md) |
 | Domain specs | [`.agents/DATABASE.md`](.agents/DATABASE.md), [`.agents/BILLING_AND_FINANCE.md`](.agents/BILLING_AND_FINANCE.md), [`.agents/ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md`](.agents/ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md), [`.agents/WAREHOUSE_AND_SUPPLY.md`](.agents/WAREHOUSE_AND_SUPPLY.md), [`.agents/DOCUMENTS_LIFECYCLE.md`](.agents/DOCUMENTS_LIFECYCLE.md), [`.agents/MOBILE_DESIGN_APPLE_HIG.md`](.agents/MOBILE_DESIGN_APPLE_HIG.md), [`.agents/AI_ASSISTANT_RULES.md`](.agents/AI_ASSISTANT_RULES.md) |
-| Release plan & execution order | [`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) (DDL queue, active slots) → [`08_RELEASE_MASTERPLAN_42_WAVES.md`](.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (65 waves, volumes `08A..08M`) → [`07_HYDROGEN_READY_TASK_CARDS.md`](.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) (task cards `H-1..H-46`) |
-| Live debt & active claims | [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md) |
-| Historical reports (read-only, not current) | `API_DISCREPANCY_REPORT.md`, `ARCHITECT_HANDOVER.md`, `FINAL_INVESTIGATION_REPORT.md`, `HANDOVER_AUDIT_2026-07-26.md`, `implementation_plan.md`, `ORIGINAL_REQUEST.md`, `TEST_READY.md`, `BACKLOG.md`, `*_ARCHIVE.md` |
+| Release plan & execution order | [`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) → [`08_RELEASE_MASTERPLAN_42_WAVES.md`](.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (67 waves, `08A..08P`) → [`07_HYDROGEN_READY_TASK_CARDS.md`](.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) (`H-1..H-62`) |
+| Live debt, active claims & mines | [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md), [`GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md`](.agents/architecture/v2-horizon/GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md) |
 
-## Community
+## Community & License
 
-- **Contributing Guide:** [`CONTRIBUTING.md`](CONTRIBUTING.md)
-- **Security Policy:** [`SECURITY.md`](SECURITY.md)
-- **Code of Conduct:** [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
-
-## License
-
-Source code and usage terms are governed by [`LICENSE.md`](LICENSE.md) (**Source-Available Commercial License** — free to inspect, study, audit, and contribute; commercial clinical redistribution requires agreement with the author). *(Note: workspace `package.json` metadata currently still carries legacy `"license": "MIT"` fields pending alignment with `LICENSE.md`.)*
+- **Contributing Guide:** [`CONTRIBUTING.md`](CONTRIBUTING.md) · **Security Policy:** [`SECURITY.md`](SECURITY.md) · **Code of Conduct:** [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- **License:** Governed by [`LICENSE.md`](LICENSE.md) (**Source-Available Commercial License** — free to inspect, study, audit, and contribute; commercial clinical redistribution requires agreement with the author). *(Workspace `package.json` metadata currently retains legacy `MIT`/`ISC` license strings pending alignment with `LICENSE.md`.)*

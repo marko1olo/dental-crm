@@ -38,7 +38,7 @@ graph TD
 
     subgraph Storage_Layer ["Слой данных (Native PostgreSQL 18.4)"]
         PG["PostgreSQL 18.4 (127.0.0.1:5432 / :5438)"]
-        Tables["305 таблиц базы данных с Row-Level Security"]
+        Tables["323 таблицы (5081 колонка) с FORCE RLS"]
     end
 
     UI --> Zustand

@@ -8,8 +8,8 @@
 
 | Документ | Назначение |
 | --- | --- |
-| [README.md](../README.md) | Главная витрина проекта, обзор возможностей, скриншоты и Quickstart |
-| [README_ARCHITECTURE.md](../README_ARCHITECTURE.md) | Краткая карта модулей монорепозитория, БД (`316` определений `pgTable`, срез `2026-12-14`) и контуров |
+| [README.md](../README.md) | Главная витрина проекта, обзор возможностей, актуальные скриншоты и Quickstart |
+| [README_ARCHITECTURE.md](../README_ARCHITECTURE.md) | Карта модулей монорепозитория, БД (`323` Drizzle / `324` PG18 табл., `DDL 0346`) и OpenAPI (`1 661` ops) |
 | [PROJECT.md](../PROJECT.md) | Паспорт проекта: назначение, стек, статус подсистем, машинные гейты |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Подробное описание архитектуры UI, API, БД, 3D КЛКТ/MPR и защиты данных |
 | [00-product-architecture.md](00-product-architecture.md) | Продуктовая архитектура, роли сотрудников и клинические потоки |
@@ -56,7 +56,7 @@
 - [Мобильная эргономика (Apple HIG)](../.agents/MOBILE_DESIGN_APPLE_HIG.md)
 - [Одонтограмма Wheeler 2.5D](../.agents/ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md)
 - [Очередь исполнения и DDL-арбитраж](../.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)
-- [Мастер-план релиза: 65 волн, тома `08A..08M`](../.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md)
-- [Карточки задач `H-1..H-46`](../.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)
+- [Мастер-план релиза: 67 волн, тома `08A..08P`](../.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md)
+- [Карточки задач `H-1..H-62`](../.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)
 - [Живой реестр долга и активных замков](../SYSTEMIC_ROT_RATCHET.md)
 - [Дорожная карта интернационализации и мультирегиональности (i18n/l10n)](../.agents/architecture/v2-horizon/GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md)

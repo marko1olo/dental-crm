@@ -19,8 +19,8 @@
 
 ## База данных и миграции
 
-- Схемы описаны в `src/db/schema/` (**101** файл, **305** определений `pgTable` / `pgTableWithSchema`).
-- Активные SQL-миграции находятся в `drizzle/` (**21** актуальный `.sql`-файл от `0000_canonical_baseline.sql` до `0334_v3_f2_hybrid_branch_leases_and_zero_brick_fleet.sql`, плюс `meta/` и `_archive/`). Подробности — в [drizzle/README.md](drizzle/README.md).
+- Схемы описаны в `src/db/schema/` (**105** файлов, **323** таблицы Drizzle / **324** таблицы PG18, **5 081** колонка, **49** enum).
+- Активные SQL-миграции находятся в `drizzle/` (**29** актуальных `.sql`-файлов от `0000_canonical_baseline.sql` до `0346_restrict_remaining_clinical_finance_fk.sql`, плюс `meta/` и `_archive/`). Подробности — в [drizzle/README.md](drizzle/README.md).
 - Денежные суммы и расчёты ведутся в целых копейках (`BIGINT`) через единые хелперы из `@dental/shared`.
 
 ---
