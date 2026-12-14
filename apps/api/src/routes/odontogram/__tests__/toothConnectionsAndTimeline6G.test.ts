@@ -1,0 +1,621 @@
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import {
+	imagingStudies,
+	invoiceItems,
+	labItems,
+	labOrders,
+	organizations,
+	patientInvoices,
+	patients,
+	payments,
+	serviceCatalogItems,
+	toothStates,
+	treatmentItems,
+	treatmentPlanItemsNew,
+	treatmentPlans,
+	users,
+	visitDiaries,
+	visits,
+	warrantyCertificates,
+	xrayScans,
+} from "../../../db/schema.js";
+import { authTokenSecret } from "../../../security/authSecret.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../../tests/support/fixtureOrganizations.js";
+import { createTenantTestApp } from "../../../tests/support/tenantTestApp.js";
+import { signToken } from "../../../utils/cryptoHelper.js";
+import { registerOdontogramRoutes } from "../index.js";
+import { fetchToothConnectionsAndTimeline } from "../toothHistoryTimeline.js";
+
+const FIXTURE = "toothConnectionsAndTimeline6G";
+const ORG_ID = fixtureUuid(FIXTURE, 1);
+const PATIENT_ID = fixtureUuid(FIXTURE, 2);
+const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
+const SERVICE_ID = fixtureUuid(FIXTURE, 4);
+const PLAN_ID = fixtureUuid(FIXTURE, 5);
+const PLAN_ITEM_ID = fixtureUuid(FIXTURE, 6);
+const VISIT_16_ID = fixtureUuid(FIXTURE, 7);
+const VISIT_17_ID = fixtureUuid(FIXTURE, 8);
+const DIARY_16_ID = fixtureUuid(FIXTURE, 9);
+const DIARY_17_ID = fixtureUuid(FIXTURE, 10);
+const INVOICE_PARTIAL_ID = fixtureUuid(FIXTURE, 11);
+const INVOICE_REFUND_ID = fixtureUuid(FIXTURE, 12);
+const LAB_ORDER_ID = fixtureUuid(FIXTURE, 13);
+const STUDY_16_ID = fixtureUuid(FIXTURE, 14);
+const STUDY_17_ID = fixtureUuid(FIXTURE, 15);
+const XRAY_16_ID = fixtureUuid(FIXTURE, 16);
+const WARRANTY_CERT_ID = fixtureUuid(FIXTURE, 17);
+const TREATMENT_ITEM_16_COMPLETED = fixtureUuid(FIXTURE, 18);
+const TREATMENT_ITEM_16_PROPOSED = fixtureUuid(FIXTURE, 19);
+const TREATMENT_ITEM_17_COMPLETED = fixtureUuid(FIXTURE, 20);
+
+describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)", () => {
+	const secret = authTokenSecret();
+	const doctorToken = signToken(
+		{
+			organizationId: ORG_ID,
+			userId: DOCTOR_ID,
+			role: "doctor",
+			fullName: "Доктор Соколова Анна",
+		},
+		secret,
+	);
+	const marketerToken = signToken(
+		{
+			organizationId: ORG_ID,
+			userId: fixtureUuid(FIXTURE, 99),
+			role: "marketer",
+			fullName: "Маркетолог Петров",
+		},
+		secret,
+	);
+	const clinicToken = signToken({ organizationId: ORG_ID }, secret);
+
+	before(async () => {
+		await purgeFixtureOrganizations([ORG_ID]);
+
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника Сквозных Связей H-49",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Соколова Анна Викторовна",
+					email: "sokolova.h49@test.local",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
+					organizationId: ORG_ID,
+					fullName: "Орлов Михаил Сергеевич",
+					phone: "+79001112233",
+				})
+				.onConflictDoNothing();
+
+			await tx.insert(serviceCatalogItems).values({
+				id: SERVICE_ID,
+				organizationId: ORG_ID,
+				code: "SRV-CER-16",
+				title: "Коронка из диоксида циркония (полная анатомия)",
+				priceKopecks: 3_200_000,
+			});
+
+			await tx.insert(toothStates).values({
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				toothNumber: 16,
+				state: "Crown",
+				surfaces: ["O", "M", "D"],
+				clinicalData: { isExternalWork: false },
+			});
+
+			await tx.insert(toothStates).values({
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				toothNumber: 36,
+				state: "Crown",
+				surfaces: ["O"],
+				clinicalData: { isExternalWork: true },
+			});
+
+			const tBase = new Date("2026-08-01T09:00:00Z");
+			const t2 = new Date("2026-08-05T10:00:00Z");
+			const t3 = new Date("2026-08-10T11:00:00Z");
+			const t4 = new Date("2026-08-12T12:00:00Z");
+
+			await tx.insert(visits).values([
+				{
+					id: VISIT_16_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					status: "signed",
+					createdAt: tBase,
+					updatedAt: tBase,
+				},
+				{
+					id: VISIT_17_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					status: "signed",
+					createdAt: tBase,
+					updatedAt: tBase,
+				},
+			]);
+
+			await tx.insert(visitDiaries).values([
+				{
+					id: DIARY_16_ID,
+					organizationId: ORG_ID,
+					visitId: VISIT_16_ID,
+					patientId: PATIENT_ID,
+					doctorId: DOCTOR_ID,
+					diagnosisTooth: "16",
+					diagnosisIcd10: "K02.1",
+					treatmentDescription: "Препарирование под циркониевую коронку зуба 16",
+					createdAt: tBase,
+					updatedAt: tBase,
+				},
+				{
+					id: DIARY_17_ID,
+					organizationId: ORG_ID,
+					visitId: VISIT_17_ID,
+					patientId: PATIENT_ID,
+					doctorId: DOCTOR_ID,
+					diagnosisTooth: "17",
+					diagnosisIcd10: "K02.0",
+					treatmentDescription: "Профилактический осмотр зуба 17",
+					createdAt: tBase,
+					updatedAt: tBase,
+				},
+			]);
+
+			await tx.insert(treatmentPlans).values({
+				id: PLAN_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				doctorId: DOCTOR_ID,
+				name: "Ортопедическое восстановление 16",
+				title: "Восстановление жевательной эффективности",
+				status: "Active",
+				totalPriceKopecks: 3_200_000,
+				totalPrice: "32000.00",
+				createdAt: tBase,
+			});
+
+			await tx.insert(treatmentPlanItemsNew).values({
+				id: PLAN_ITEM_ID,
+				organizationId: ORG_ID,
+				planId: PLAN_ID,
+				toothNumber: 16,
+				priceId: SERVICE_ID,
+				quantity: 1,
+				price: "32000.00",
+				discount: "0.00",
+				phase: 2,
+				isBundle: false,
+				createdAt: tBase,
+			});
+
+			await tx.insert(treatmentItems).values([
+				{
+					id: TREATMENT_ITEM_16_COMPLETED,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_16_ID,
+					treatmentPlanId: PLAN_ID,
+					serviceId: SERVICE_ID,
+					toothCode: "16",
+					title: "Фиксация постоянной коронки",
+					quantity: "1",
+					priceKopecks: 3_200_000,
+					unitPriceKopecks: 3_200_000,
+					status: "completed",
+				},
+				{
+					id: TREATMENT_ITEM_16_PROPOSED,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_16_ID,
+					treatmentPlanId: PLAN_ID,
+					serviceId: SERVICE_ID,
+					toothCode: "16",
+					title: "Полировка окклюзионной поверхности",
+					quantity: "1",
+					priceKopecks: 150_000,
+					unitPriceKopecks: 150_000,
+					status: "proposed",
+				},
+				{
+					id: TREATMENT_ITEM_17_COMPLETED,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_17_ID,
+					treatmentPlanId: PLAN_ID,
+					serviceId: SERVICE_ID,
+					toothCode: "17",
+					title: "Полировка зуба 17 (не должен попасть в выборку 16)",
+					quantity: "1",
+					priceKopecks: 100_000,
+					unitPriceKopecks: 100_000,
+					status: "completed",
+				},
+			]);
+
+			await tx.insert(patientInvoices).values([
+				{
+					id: INVOICE_PARTIAL_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					treatmentPlanId: PLAN_ID,
+					visitId: VISIT_16_ID,
+					totalPriceKopecks: 3_200_000,
+					status: "issued",
+					issuedAt: t2,
+					createdAt: t2,
+				},
+				{
+					id: INVOICE_REFUND_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					treatmentPlanId: PLAN_ID,
+					visitId: VISIT_16_ID,
+					totalPriceKopecks: 500_000,
+					status: "refunded",
+					issuedAt: t3,
+					createdAt: t3,
+				},
+			]);
+
+			await tx.insert(invoiceItems).values([
+				{
+					organizationId: ORG_ID,
+					invoiceId: INVOICE_PARTIAL_ID,
+					name: "Коронка циркониевая на зуб 16",
+					quantity: "1",
+					unitPriceKopecks: 3_200_000,
+					totalPriceKopecks: 3_200_000,
+					toothCode: "16",
+				},
+				{
+					organizationId: ORG_ID,
+					invoiceId: INVOICE_REFUND_ID,
+					name: "Временная пластмассовая коронка 16 (возврат)",
+					quantity: "1",
+					unitPriceKopecks: 500_000,
+					totalPriceKopecks: 500_000,
+					toothCode: "16",
+				},
+			]);
+
+			await tx.insert(payments).values([
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_16_ID,
+					invoiceId: INVOICE_PARTIAL_ID,
+					amountKopecks: 1_500_000,
+					method: "card",
+					status: "paid",
+					paidAt: t2,
+				},
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_16_ID,
+					invoiceId: INVOICE_REFUND_ID,
+					amountKopecks: 500_000,
+					method: "cash",
+					status: "refunded",
+					paidAt: t3,
+				},
+			]);
+
+			await tx.insert(labOrders).values({
+				id: LAB_ORDER_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				treatmentPlanId: PLAN_ID,
+				doctorId: DOCTOR_ID,
+				doctorName: "Соколова А.В.",
+				laboratoryName: "Лаборатория ДентАрт",
+				orderNumber: "ZTL-2026-160",
+				secureToken: `sec-h49-${ORG_ID.slice(0, 8)}`,
+				toothFdi: "16",
+				material: "zirconia_multilayer_gradient",
+				colorVita: "A2",
+				status: "in_progress",
+				dueDate: t4,
+				priceKopecks: 950_000,
+				createdAt: t2,
+			});
+
+			await tx.insert(labItems).values({
+				organizationId: ORG_ID,
+				labOrderId: LAB_ORDER_ID,
+				toothFdi: 16,
+				restorationType: "crown_monolithic",
+				material: "zirconia_multilayer_gradient",
+				shadeFinal: "A2",
+			});
+
+			await tx.insert(imagingStudies).values([
+				{
+					id: STUDY_16_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_16_ID,
+					doctorId: DOCTOR_ID,
+					kind: "periapical",
+					title: "Контрольный снимок зуба 16",
+					toothCode: "16",
+					capturedAt: t3,
+					sourceKind: "manual_upload",
+					sourceName: "Vatech RVG",
+					modality: "IO",
+				},
+				{
+					id: STUDY_17_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_17_ID,
+					doctorId: DOCTOR_ID,
+					kind: "periapical",
+					title: "Контрольный снимок зуба 17 (чужой зуб)",
+					toothCode: "17",
+					capturedAt: t3,
+					sourceKind: "manual_upload",
+					sourceName: "Vatech RVG",
+					modality: "IO",
+				},
+			]);
+
+			await tx.insert(xrayScans).values({
+				id: XRAY_16_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				visitId: VISIT_16_ID,
+				kind: "periapical",
+				toothCode: "16",
+				originalFilename: "tooth16-post.png",
+				status: "done",
+				capturedAt: t4,
+			});
+
+			await tx.insert(warrantyCertificates).values([
+				{
+					id: WARRANTY_CERT_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_16_ID,
+					certificateNumber: "GAR-2026-016",
+					status: "active",
+					itemsJson: [{ toothNumber: 16, serviceTitle: "Коронка циркониевая" }],
+					warrantyMonths: 24,
+					serviceLifeMonths: 120,
+					issuedAt: t3,
+					expiresAt: new Date("2028-08-10T11:00:00Z"),
+					integritySha256: "sha256-h49-test-16",
+				},
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_16_ID,
+					certificateNumber: "GAR-2026-036-EXT",
+					status: "active",
+					itemsJson: [{ toothNumber: 36, serviceTitle: "Коронка внешняя" }],
+					warrantyMonths: 24,
+					serviceLifeMonths: 120,
+					issuedAt: t3,
+					expiresAt: new Date("2028-08-10T11:00:00Z"),
+					integritySha256: "sha256-h49-test-36",
+				},
+			]);
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([ORG_ID]);
+	});
+
+	test("Bug #1/#2/#3 fixes & full connections payload for tooth 16 (without raw UUID or English status leaks)", async () => {
+		const res = await fetchToothConnectionsAndTimeline(
+			ORG_ID,
+			PATIENT_ID,
+			16,
+			undefined,
+			undefined,
+			{ limit: 50, offset: 0 },
+		);
+
+		assert.equal(res.patientId, PATIENT_ID);
+		assert.equal(res.toothNumber, 16);
+		assert.equal(res.toothState.stateRu, "коронка");
+		assert.equal(res.toothState.isExternalWork, false);
+
+		// Bug #1: raw service UUID must NEVER leak into timeline descriptions; catalog title must appear
+		const serialized = JSON.stringify(res);
+		assert.ok(
+			!serialized.includes(`- ${SERVICE_ID}`),
+			"Raw priceId UUID leaked into timeline description",
+		);
+		const planEvent = res.events.find((e) => e.type === "plan");
+		assert.ok(planEvent, "Plan event must exist");
+		assert.ok(
+			planEvent.description.includes("Коронка из диоксида циркония"),
+			`Expected resolved service catalog title, got: ${planEvent.description}`,
+		);
+
+		// Bug #2: procedure status must be Russian, never [Статус: completed] or [Статус: proposed]
+		const procEvents = res.events.filter((e) => e.type === "treatment_procedure");
+		assert.equal(procEvents.length, 2, "Only 2 procedures for tooth 16 expected (17 filtered out)");
+		assert.ok(
+			procEvents.every((e) => !/\[Статус:\s*(completed|proposed|in_progress)/i.test(e.description)),
+			"English raw status leaked into treatment_procedure description",
+		);
+		assert.ok(procEvents.some((e) => e.description.includes("(Выполнена)")));
+		assert.ok(procEvents.some((e) => e.description.includes("(Запланирована)")));
+
+		// Bug #3: SQL filtering excludes tooth 17 diaries, procedures, and studies
+		assert.equal(res.connections.diaries.length, 1);
+		assert.equal(res.connections.diaries[0]?.diaryId, DIARY_16_ID);
+		assert.equal(res.connections.scans.length, 2);
+		assert.ok(res.connections.scans.every((s) => s.studyId !== STUDY_17_ID));
+
+		// Invoices + payments (*Kopecks & partial / refunded)
+		assert.equal(res.connections.invoices.length, 2);
+		const partialInv = res.connections.invoices.find(
+			(i) => i.invoiceId === INVOICE_PARTIAL_ID,
+		);
+		assert.ok(partialInv);
+		assert.equal(partialInv.paymentStatus, "partial");
+		assert.equal(partialInv.paymentStatusRu, "Частично");
+		assert.equal(partialInv.totalKopecks, 3_200_000);
+		assert.equal(partialInv.paidKopecks, 1_500_000);
+		assert.equal(partialInv.debtKopecks, 1_700_000);
+		assert.equal(partialInv.totalKopecksStr, "3200000");
+
+		const refundInv = res.connections.invoices.find(
+			(i) => i.invoiceId === INVOICE_REFUND_ID,
+		);
+		assert.ok(refundInv);
+		assert.equal(refundInv.paymentStatus, "refunded");
+		assert.equal(refundInv.paymentStatusRu, "Возврат");
+
+		// Lab order
+		assert.equal(res.connections.labOrders.length, 1);
+		assert.equal(res.connections.labOrders[0]?.orderNumber, "ZTL-2026-160");
+		assert.equal(res.connections.labOrders[0]?.statusRu, "В работе у техника");
+
+		// Warranty
+		assert.equal(res.connections.warranty.hasActiveWarranty, true);
+		assert.equal(res.connections.warranty.status, "active");
+		assert.equal(res.connections.warranty.certificateNumber, "GAR-2026-016");
+
+		// Deep-links
+		assert.equal(res.links.latestPlanId, PLAN_ID);
+		assert.equal(res.links.latestLabOrderId, LAB_ORDER_ID);
+		assert.equal(res.links.latestCertificateId, WARRANTY_CERT_ID);
+		assert.ok(res.links.latestInvoiceId !== null);
+		assert.ok(res.links.latestVisitId !== null);
+		assert.ok(res.links.latestStudyId !== null);
+	});
+
+	test("isExternalWork tooth (36) excludes clinic warranty even if a certificate exists", async () => {
+		const res = await fetchToothConnectionsAndTimeline(ORG_ID, PATIENT_ID, 36);
+		assert.equal(res.toothState.isExternalWork, true);
+		assert.equal(res.connections.warranty.isExternalWork, true);
+		assert.equal(res.connections.warranty.hasActiveWarranty, false);
+		assert.equal(res.connections.warranty.status, "external_no_warranty");
+		assert.equal(res.connections.warranty.certificates.length, 0);
+	});
+
+	test("Pagination limit/offset works accurately without losing total count", async () => {
+		const page1 = await fetchToothConnectionsAndTimeline(
+			ORG_ID,
+			PATIENT_ID,
+			16,
+			undefined,
+			undefined,
+			{ limit: 2, offset: 0 },
+		);
+		const page2 = await fetchToothConnectionsAndTimeline(
+			ORG_ID,
+			PATIENT_ID,
+			16,
+			undefined,
+			undefined,
+			{ limit: 2, offset: 2 },
+		);
+
+		assert.ok(page1.pagination.total >= 5);
+		assert.equal(page1.events.length, 2);
+		assert.equal(page1.pagination.hasMore, true);
+		assert.equal(page2.events.length, 2);
+		assert.notEqual(
+			`${page1.events[0]?.type}:${page1.events[0]?.description}`,
+			`${page2.events[0]?.type}:${page2.events[0]?.description}`,
+		);
+	});
+
+	test("HTTP GET /api/odontogram/tooth-connections/:patientId/:toothId enforces 152-FZ RBAC, FDI validation & returns 200", async () => {
+		const app = createTenantTestApp();
+		await registerOdontogramRoutes(app);
+		await app.ready();
+
+		try {
+			// Marketer denied
+			const forbiddenRes = await app.inject({
+				method: "GET",
+				url: `/api/odontogram/tooth-connections/${PATIENT_ID}/16`,
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": marketerToken,
+				},
+			});
+			assert.equal(forbiddenRes.statusCode, 403);
+
+			// Invalid FDI tooth 99 rejected by Zod
+			const badToothRes = await app.inject({
+				method: "GET",
+				url: `/api/odontogram/tooth-connections/${PATIENT_ID}/99`,
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": doctorToken,
+				},
+			});
+			assert.equal(badToothRes.statusCode, 400);
+
+			// Missing patient -> 404
+			const missingPatientRes = await app.inject({
+				method: "GET",
+				url: `/api/odontogram/tooth-connections/${fixtureUuid(FIXTURE, 404)}/16`,
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": doctorToken,
+				},
+			});
+			assert.equal(missingPatientRes.statusCode, 404);
+
+			// Valid doctor request
+			const okRes = await app.inject({
+				method: "GET",
+				url: `/api/odontogram/tooth-connections/${PATIENT_ID}/16?limit=3&offset=0`,
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": doctorToken,
+				},
+			});
+			assert.equal(okRes.statusCode, 200);
+			const body = JSON.parse(okRes.payload);
+			assert.equal(body.success, true);
+			assert.equal(body.toothNumber, 16);
+			assert.equal(body.events.length, 3);
+			assert.equal(body.pagination.hasMore, true);
+			assert.equal(body.summary.invoicesCount, 2);
+			assert.equal(body.summary.labOrdersCount, 1);
+			assert.equal(body.summary.hasActiveWarranty, true);
+			assert.equal(body.summary.totalInvoicedKopecks, 3_200_000);
+			assert.equal(body.summary.totalPaidKopecks, 1_500_000);
+			assert.equal(body.summary.totalDebtKopecks, 1_700_000);
+		} finally {
+			await app.close();
+		}
+	});
+});

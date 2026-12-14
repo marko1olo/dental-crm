@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { registerPortalAppointmentsRoutes } from "./portalAppointmentsRoutes.js";
 import { registerPortalImagingRoutes } from "./portalImagingRoutes.js";
+import { registerPortalOdontogramRoutes } from "./portalOdontogramRoutes.js";
 import { registerPortalAuthRoutes } from "./portalAuthRoutes.js";
 import { registerPortalTelegramAuthRoutes } from "./portalTelegramAuthRoutes.js";
 import { registerPortalDocumentsRoutes } from "./portalDocumentsRoutes.js";
@@ -24,6 +25,7 @@ export * from "./portalTaxCertRoutes.js";
 export * from "./portalFamilyRoutes.js";
 export * from "./portalImagingRoutes.js";
 export * from "./portalAppointmentsRoutes.js";
+export * from "./portalOdontogramRoutes.js";
 
 /**
  * Canonical Fastify plugin for the Patient Personal Portal API (/api/portal/*)
@@ -41,6 +43,7 @@ export const portalRoutes: FastifyPluginAsync = async (
 	await registerPortalPaymentsRoutes(server);
 	await registerPortalImagingRoutes(server);
 	await registerPortalAppointmentsRoutes(server);
+	await registerPortalOdontogramRoutes(server);
 };
 
 export const patientPortalRoutes = portalRoutes;

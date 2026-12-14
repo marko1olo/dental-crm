@@ -1,87 +1,91 @@
 /**
- * DENTE Dental CRM — Tooth History Chronicle & Event Ledger
+ * DENTE Dental CRM — Tooth History Chronicle & Connections Styles
  * Strictly <= 110 lines per Mandate 8b
  */
-.tooth-history-panel {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	width: 100%;
-	padding: 8px;
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line, #e2e8f0);
-	border-radius: 12px;
-}
+@layer components {
+	.tooth-history-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		width: 100%;
+		padding: 16px;
+		background: var(--paper);
+		border: 1px solid var(--line);
+		border-radius: 16px;
+		color: var(--ink);
+		overflow-x: clip;
+	}
 
-.tooth-history-timeline {
-	position: relative;
-	padding-left: 20px;
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-}
+	.tooth-history-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--line);
+	}
 
-.tooth-history-timeline::before {
-	content: "";
-	position: absolute;
-	left: 6px;
-	top: 4px;
-	bottom: 4px;
-	width: 2px;
-	background: var(--line, #e2e8f0);
-}
+	.tooth-history-timeline {
+		position: relative;
+		padding-left: 22px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
 
-.tooth-history-event-card {
-	position: relative;
-	padding: 8px 12px;
-	background: var(--paper-soft, #f8fafc);
-	border: 1px solid var(--line, #e2e8f0);
-	border-radius: 8px;
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
+	.tooth-history-timeline::before {
+		content: "";
+		position: absolute;
+		left: 7px;
+		top: 6px;
+		bottom: 6px;
+		width: 2px;
+		background: var(--line);
+	}
 
-.tooth-history-event-card::before {
-	content: "";
-	position: absolute;
-	left: -18px;
-	top: 12px;
-	width: 8px;
-	height: 8px;
-	border-radius: 9999px;
-	background: var(--teal, #0d9488);
-	border: 2px solid var(--paper, #ffffff);
-}
+	.tooth-history-event-card {
+		position: relative;
+		padding: 12px 14px;
+		background: var(--paper-soft);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
 
-.tooth-history-event-meta {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	font-size: 11px;
-	color: var(--muted, #64748b);
-}
+	.tooth-history-event-card::before {
+		content: "";
+		position: absolute;
+		left: -19px;
+		top: 16px;
+		width: 10px;
+		height: 10px;
+		border-radius: 9999px;
+		background: var(--primary);
+		border: 2px solid var(--paper);
+	}
 
-.tooth-history-event-title {
-	font-size: 13px;
-	font-weight: 700;
-	color: var(--ink, #0f172a);
-}
+	.tooth-history-conn-card {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 12px;
+		border-radius: 12px;
+		border: 1px solid var(--line);
+		background: var(--paper-soft);
+	}
 
-:is([data-theme="dark"], html.dark) .tooth-history-panel {
-	background: var(--paper, #0f172a);
-	border-color: rgba(255, 255, 255, 0.12);
-}
+	:is([data-theme="dark"], html.dark) .tooth-history-panel {
+		background: var(--paper);
+		border-color: var(--line);
+	}
 
-:is([data-theme="dark"], html.dark) .tooth-history-timeline::before {
-	background: rgba(255, 255, 255, 0.15);
-}
-
-:is([data-theme="dark"], html.dark) .tooth-history-event-card {
-	background: var(--paper-soft, #1e293b);
-	border-color: rgba(255, 255, 255, 0.1);
-}
-
-:is([data-theme="dark"], html.dark) .tooth-history-event-card::before {
-	border-color: #0f172a;
+	:is([data-theme="dark"], html.dark) .tooth-history-event-card,
+	:is([data-theme="dark"], html.dark) .tooth-history-conn-card {
+		background: var(--paper-soft);
+		border-color: var(--line);
+	}
 }

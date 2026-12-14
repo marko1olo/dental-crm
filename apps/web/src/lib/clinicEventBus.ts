@@ -67,6 +67,7 @@ export interface ClinicEventMap {
 	readonly "cashbox:refresh": ClinicEventDetail;
 	readonly "cashbox:updated": ClinicEventDetail;
 	readonly "invoice:created": ClinicEventDetail;
+	readonly "invoice:settled": ClinicEventDetail;
 	readonly "invoices:updated": ClinicEventDetail;
 	readonly "billing:add-item": ClinicEventDetail;
 	readonly "billing:remove-items": ClinicEventDetail;
@@ -133,6 +134,7 @@ export interface ClinicEventMap {
 	readonly "cart:add-items": ClinicEventDetail;
 
 	readonly "lab:order-created": ClinicEventDetail;
+	readonly "labOrder:updated": ClinicEventDetail;
 	readonly "lab:order-status-changed": ClinicEventDetail;
 	readonly "lab:order-ready": ClinicEventDetail;
 	readonly "lab:orders-batch-updated": ClinicEventDetail;

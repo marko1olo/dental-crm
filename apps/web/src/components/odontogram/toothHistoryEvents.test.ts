@@ -201,3 +201,63 @@ test("события treatment_procedure и diary_revision распознают�
 	assert.equal(events[1]?.author, "Смирнов А.В.");
 });
 
+import { mapToothTimelineDtoToEvent } from "./toothHistoryEvents";
+
+test("новые типы связей (invoice, lab_order, warranty, periodontogram) и links парсятся через mapToothTimelineDtoToEvent", () => {
+	const invoiceDto = mapToothTimelineDtoToEvent({
+		type: "invoice",
+		date: "2026-08-05T10:00:00.000Z",
+		description: "Счёт СЧ-12345678 на сумму 32 000 ₽",
+		authorId: "Касса клиники",
+		amountKopecks: 3_200_000,
+		statusLabel: "Частично",
+		links: {
+			invoiceId: "inv-uuid-1",
+			visitId: "vis-uuid-1",
+		},
+	});
+	assert.ok(invoiceDto !== null);
+	assert.equal(invoiceDto.kind, "invoice");
+	assert.equal(invoiceDto.amountKopecks, 3_200_000);
+	assert.equal(invoiceDto.statusLabel, "Частично");
+	assert.equal(invoiceDto.links?.invoiceId, "inv-uuid-1");
+	assert.equal(invoiceDto.visitId, "vis-uuid-1");
+
+	const labDto = mapToothTimelineDtoToEvent({
+		type: "lab_order",
+		date: "2026-08-06T12:00:00.000Z",
+		description: "Наряд ЗТЛ-160: Коронка · Диоксид циркония",
+		authorId: "Лаборатория ДентАрт",
+		statusLabel: "В работе",
+		links: { labOrderId: "lab-uuid-1" },
+	});
+	assert.ok(labDto !== null);
+	assert.equal(labDto.kind, "lab_order");
+	assert.equal(labDto.links?.labOrderId, "lab-uuid-1");
+
+	const warrantyDto = mapToothTimelineDtoToEvent({
+		type: "warranty",
+		date: "2026-08-10T11:00:00.000Z",
+		description: "Гарантийный сертификат GAR-2026-016 (24 мес.)",
+		authorId: "Гарантийный реестр",
+		statusLabel: "Действует",
+		links: { certificateId: "cert-uuid-1" },
+	});
+	assert.ok(warrantyDto !== null);
+	assert.equal(warrantyDto.kind, "warranty");
+	assert.equal(warrantyDto.links?.certificateId, "cert-uuid-1");
+
+	const perioDto = mapToothTimelineDtoToEvent({
+		type: "periodontogram",
+		date: "2026-08-11T09:00:00.000Z",
+		description: "Пародонтологическая карта: макс. карман 5 мм",
+		authorId: "Пародонтолог",
+		studyId: "perio-snap-1",
+		links: { studyId: "perio-snap-1" },
+	});
+	assert.ok(perioDto !== null);
+	assert.equal(perioDto.kind, "periodontogram");
+	assert.equal(perioDto.studyId, "perio-snap-1");
+});
+
+
