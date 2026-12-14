@@ -12,6 +12,7 @@ import type { ToothData } from "../../chart/types/toothRendererTypes";
 import { scopeOdontogramId, useOdontogramIdPrefix } from "../OdontogramSharedDefsContext";
 import type { Tooth46LayerFlags } from "../tooth46Types";
 import { resolveRaster3dClinicalModel } from "./Raster3dPathologyOverlay";
+import { getVector25dCejSpec } from "./tooth3dAnchorManifest";
 
 export interface Vector25dParityOverlayProps {
 	readonly toothNumber: number;
@@ -57,7 +58,8 @@ export const Vector25dParityOverlay: React.FC<Vector25dParityOverlayProps> = Rea
 
 	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
 	const dir = isUpper ? 1 : -1;
-	const cejY = isUpper ? 124 : 94;
+	const vecCej = getVector25dCejSpec(toothNumber);
+	const cejY = vecCej.zenithY;
 	const connY = isUpper ? 162 : 56;
 	const ponticGradId = scopeOdontogramId(prefix, `v25d-pontic-grad-${toothNumber}`);
 	const isGoldPontic = m.crown?.material.gradientKey === "gold";

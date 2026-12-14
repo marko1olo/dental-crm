@@ -9,6 +9,7 @@ export {
 	buildPlannedCrownOutlinePath,
 	buildRootClipPath,
 	getAllCanonical3dSpriteUrls,
+	getCanonicalArchMidlineGapPx,
 	getCanonicalCellWidthPx,
 	getCrownDirection,
 	getCrownHeightPx,
@@ -19,6 +20,7 @@ export {
 	getPxPerMm,
 	getSurfaceZones,
 	getTooth3dAnchor,
+	getVector25dCejSpec,
 	isPediatricFdi,
 	isRightQuadrantFdi,
 	RASTER_3D_LOWER_BRIDGE_BRACKET_Y,
@@ -29,11 +31,13 @@ export {
 	RASTER_3D_VIEWBOX_TOP,
 	sampleCejY,
 	TOOTH_3D_ANCHOR_MAP,
+	WHEELER_COMPACT_BREAKPOINT_PX,
 	type OdontogramRenderMode,
 	type Tooth3dApexSpec,
 	type Tooth3dSpriteSpec,
 	type Tooth3dSurfaceLetter,
 	type Tooth3dSurfaceZone,
+	type Vector25dCejSpec,
 } from "./tooth3dAnchorManifest";
 
 export {

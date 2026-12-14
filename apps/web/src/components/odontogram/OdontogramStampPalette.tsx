@@ -96,7 +96,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Healthy",
 		label: "Здоров",
 		testId: "quick-trigger-healthy-btn",
-		colorDotClass: "bg-[#0d9488]",
+		colorDotClass: "bg-[#10b981]",
 		description: "Норма (Интактный)",
 		categories: ["therapy"],
 	},
@@ -104,7 +104,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Caries",
 		label: "Кариес",
 		testId: "quick-trigger-caries-btn",
-		colorDotClass: "bg-[#d97706]",
+		colorDotClass: "bg-[#ef4444]",
 		description: "Кариозное поражение (C)",
 		categories: ["therapy"],
 	},
@@ -112,7 +112,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Defective_Restoration",
 		label: "Дефект пломбы",
 		testId: "quick-trigger-defective-btn",
-		colorDotClass: "bg-[#d97706]",
+		colorDotClass: "bg-[#ef4444]",
 		description: "Дефект пломбы / краевое прилегание",
 		categories: ["therapy"],
 	},
@@ -120,7 +120,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Filled",
 		label: "Пломба",
 		testId: "quick-trigger-filling-btn",
-		colorDotClass: "ring-2 ring-[#0d9488] bg-transparent",
+		colorDotClass: "ring-2 ring-[#0284c7] bg-transparent",
 		description: "Пломбированный зуб",
 		categories: ["therapy"],
 	},
@@ -128,7 +128,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Pulpitis",
 		label: "Пульпит",
 		testId: "quick-trigger-pulpitis-btn",
-		colorDotClass: "bg-[#dc2626]",
+		colorDotClass: "bg-[#f97316]",
 		description: "Воспаление пульпы",
 		categories: ["endo_surgery"],
 	},
@@ -136,7 +136,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Periodontitis",
 		label: "Периодонтит",
 		testId: "quick-trigger-periodontitis-btn",
-		colorDotClass: "bg-[#dc2626]",
+		colorDotClass: "bg-[#9333ea]",
 		description: "Периодонтит",
 		categories: ["endo_surgery"],
 	},
@@ -160,7 +160,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Crown",
 		label: "Коронка",
 		testId: "quick-trigger-crown-btn",
-		colorDotClass: "bg-[#0d9488]",
+		colorDotClass: "bg-[#d97706]",
 		description: "Ортопедическая коронка",
 		categories: ["ortho_perio"],
 	},
@@ -168,7 +168,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Bridge",
 		label: "Мост",
 		testId: "quick-trigger-bridge-btn",
-		colorDotClass: "bg-[#0d9488]",
+		colorDotClass: "bg-[#d97706]",
 		description: "Мостовидный протез",
 		categories: ["ortho_perio"],
 	},
@@ -176,7 +176,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Veneer",
 		label: "Винир",
 		testId: "quick-trigger-veneer-btn",
-		colorDotClass: "bg-[#0d9488]",
+		colorDotClass: "bg-[#0284c7]",
 		description: "Керамический винир",
 		categories: ["ortho_perio"],
 	},
@@ -184,7 +184,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Inlay",
 		label: "Вкладка",
 		testId: "quick-trigger-inlay-btn",
-		colorDotClass: "bg-[#0d9488]",
+		colorDotClass: "bg-[#0284c7]",
 		description: "Культевая / керамическая вкладка",
 		categories: ["ortho_perio"],
 	},
@@ -192,7 +192,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Implant",
 		label: "Имплант",
 		testId: "quick-trigger-implant-btn",
-		colorDotClass: "bg-[#64748b]",
+		colorDotClass: "bg-[#6366f1]",
 		description: "Дентальный имплантат",
 		categories: ["endo_surgery", "ortho_perio"],
 	},
@@ -208,7 +208,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Calculus",
 		label: "Зубной камень",
 		testId: "quick-trigger-calculus-btn",
-		colorDotClass: "bg-[#d97706]",
+		colorDotClass: "bg-[#78350f]",
 		description: "Минерализованные зубные отложения",
 		categories: ["therapy", "ortho_perio"],
 	},
@@ -436,10 +436,10 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 						{compact && activeCategory === "all" && (
 							<DenteButton
 								type="button"
-								variant="ghost"
+								variant="secondary"
 								size="sm"
 								onClick={() => setShowAllQuickStamps((prev) => !prev)}
-								className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11"
+								className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11 max-md:px-3"
 								data-testid="toggle-all-quick-stamps-btn"
 							>
 								<span>{showAllQuickStamps ? "Свернуть" : `Ещё (+${STAMP_OPTIONS.length - CORE_QUICK_STAMP_STATES.size})`}</span>

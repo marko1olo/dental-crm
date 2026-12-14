@@ -1,190 +1,139 @@
 [
   {
     "filename": "w57c_odontogram_3d_pc_light_1440x900.png",
-    "sizeKb": 258.1,
-    "xrayPassed": true,
-    "blockers": [],
+    "sizeKb": 246.3,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "DUPLICATE_SVG_IDS",
+        "message": "[pc_light] Коллизия SVG #id (15 шт.): dente-furcation-shadow (x8), dente-fossa-shadow (x8), dente-enamel-porcelain (x8), dente-enamel-porcelain-dark (x8), dente-enamel-porcelain-upper (x8), dente-enamel-porcelain-upper-dark (x8), dente-enamel-pediatric (x8), dente-enamel-pediatric-dark (x8), dente-root-dentin (x8), dente-root-dentin-dark (x8), dente-root-palatal-dentin (x8), dente-root-palatal-dentin-dark (x8), dente-cej-feather-blend (x8), dente-cej-feather-blend-dark (x8), dente-enamel-incisal-halo (x8).",
+        "hint": "В SVG-дереве дублируются одинаковые #id (коллизия градиентов/clipPath одонтограммы Wheeler!). Добавь const archUid = useId().replace(/:/g, '') и префиксируй все #id."
+      }
+    ],
     "warnings": 0,
     "spriteStats": {
       "dir": "ltr",
       "renderMode": "raster3d",
-      "svg3dCount": 32,
-      "bridges": [
-        {
-          "id": "r3d-bridge-24",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-25",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-26",
-          "y": "446"
-        }
-      ],
+      "svg3dCount": 128,
+      "bridges": [],
       "dupArchIds": 0
     }
   },
   {
     "filename": "w57c_odontogram_3d_closeup_pc_light.png",
-    "sizeKb": 175.5,
+    "sizeKb": 164.2,
     "xrayPassed": true,
     "blockers": [],
     "warnings": 0,
     "spriteStats": {
       "dir": "ltr",
       "renderMode": "raster3d",
-      "svg3dCount": 32,
-      "bridges": [
-        {
-          "id": "r3d-bridge-24",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-25",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-26",
-          "y": "446"
-        }
-      ],
+      "svg3dCount": 128,
+      "bridges": [],
       "dupArchIds": 0
     }
   },
   {
     "filename": "w57c_odontogram_vector_pc_light_1440x900.png",
-    "sizeKb": 294.5,
+    "sizeKb": 262,
     "xrayPassed": true,
     "blockers": [],
     "warnings": 0,
     "spriteStats": {
       "dir": "ltr",
       "renderMode": "vector25d",
-      "svg3dCount": 32,
-      "bridges": [
-        {
-          "id": "r3d-bridge-24",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-25",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-26",
-          "y": "446"
-        }
-      ],
+      "svg3dCount": 0,
+      "bridges": [],
       "dupArchIds": 0
     }
   },
   {
     "filename": "w57c_odontogram_3d_pc_dark_1440x900.png",
-    "sizeKb": 261.5,
-    "xrayPassed": true,
-    "blockers": [],
+    "sizeKb": 246.3,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "DUPLICATE_SVG_IDS",
+        "message": "[pc_dark] Коллизия SVG #id (15 шт.): dente-furcation-shadow (x8), dente-fossa-shadow (x8), dente-enamel-porcelain (x8), dente-enamel-porcelain-dark (x8), dente-enamel-porcelain-upper (x8), dente-enamel-porcelain-upper-dark (x8), dente-enamel-pediatric (x8), dente-enamel-pediatric-dark (x8), dente-root-dentin (x8), dente-root-dentin-dark (x8), dente-root-palatal-dentin (x8), dente-root-palatal-dentin-dark (x8), dente-cej-feather-blend (x8), dente-cej-feather-blend-dark (x8), dente-enamel-incisal-halo (x8).",
+        "hint": "В SVG-дереве дублируются одинаковые #id (коллизия градиентов/clipPath одонтограммы Wheeler!). Добавь const archUid = useId().replace(/:/g, '') и префиксируй все #id."
+      }
+    ],
     "warnings": 0,
     "spriteStats": {
       "dir": "ltr",
       "renderMode": "raster3d",
-      "svg3dCount": 32,
-      "bridges": [
-        {
-          "id": "r3d-bridge-24",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-25",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-26",
-          "y": "446"
-        }
-      ],
+      "svg3dCount": 128,
+      "bridges": [],
       "dupArchIds": 0
     }
   },
   {
     "filename": "w57c_odontogram_3d_closeup_pc_dark.png",
-    "sizeKb": 180.3,
+    "sizeKb": 167.1,
     "xrayPassed": true,
     "blockers": [],
     "warnings": 0,
     "spriteStats": {
       "dir": "ltr",
       "renderMode": "raster3d",
-      "svg3dCount": 32,
-      "bridges": [
-        {
-          "id": "r3d-bridge-24",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-25",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-26",
-          "y": "446"
-        }
-      ],
+      "svg3dCount": 128,
+      "bridges": [],
       "dupArchIds": 0
     }
   },
   {
     "filename": "w57c_odontogram_3d_mobile_light_390x844.png",
-    "sizeKb": 222.6,
+    "sizeKb": 78.9,
     "xrayPassed": true,
     "blockers": [],
     "warnings": 0,
     "spriteStats": {
       "dir": "ltr",
       "renderMode": "raster3d",
-      "svg3dCount": 32,
-      "bridges": [
-        {
-          "id": "r3d-bridge-24",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-25",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-26",
-          "y": "446"
-        }
-      ],
+      "svg3dCount": 64,
+      "bridges": [],
+      "dupArchIds": 0
+    }
+  },
+  {
+    "filename": "w57c_odontogram_3d_mobile_scrolled_light_390x844.png",
+    "sizeKb": 79.8,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": 0,
+    "spriteStats": {
+      "dir": "ltr",
+      "renderMode": "raster3d",
+      "svg3dCount": 64,
+      "bridges": [],
       "dupArchIds": 0
     }
   },
   {
     "filename": "w57c_odontogram_3d_mobile_dark_390x844.png",
-    "sizeKb": 230.8,
+    "sizeKb": 80.7,
     "xrayPassed": true,
     "blockers": [],
     "warnings": 0,
     "spriteStats": {
       "dir": "ltr",
       "renderMode": "raster3d",
-      "svg3dCount": 32,
-      "bridges": [
-        {
-          "id": "r3d-bridge-24",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-25",
-          "y": "446"
-        },
-        {
-          "id": "r3d-bridge-26",
-          "y": "446"
-        }
-      ],
+      "svg3dCount": 64,
+      "bridges": [],
+      "dupArchIds": 0
+    }
+  },
+  {
+    "filename": "w57c_odontogram_vector_mobile_light_390x844.png",
+    "sizeKb": 80.8,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": 0,
+    "spriteStats": {
+      "dir": "ltr",
+      "renderMode": "vector25d",
+      "svg3dCount": 0,
+      "bridges": [],
       "dupArchIds": 0
     }
   }

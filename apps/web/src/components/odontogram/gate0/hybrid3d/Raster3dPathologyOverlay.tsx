@@ -46,7 +46,7 @@ export interface MaterialVisual {
 	readonly gloss: boolean;
 	readonly ring: string;
 	readonly isMetal: boolean;
-	readonly gradientKey?: "gold" | "metal" | undefined;
+	readonly gradientKey?: "gold" | "metal" | "ponticZirc" | undefined;
 }
 
 type MaterialKey =
@@ -65,9 +65,9 @@ const MATERIALS: Readonly<Record<MaterialKey, MaterialVisual>> = {
 	composite: { fill: "#93c5fd", opacity: 0.54, gloss: true, ring: "#3b82f6", isMetal: false },
 	amalgam: { fill: "#5b6270", opacity: 0.86, gloss: true, ring: "#334155", isMetal: true },
 	gic: { fill: "#4fd1c5", opacity: 0.62, gloss: false, ring: "#0f766e", isMetal: false },
-	ceramic: { fill: "#c7d7fe", opacity: 0.5, gloss: true, ring: "#4f46e5", isMetal: false },
-	emax: { fill: "#bae6fd", opacity: 0.48, gloss: true, ring: "#0284c7", isMetal: false },
-	zirconia: { fill: "#dbeafe", opacity: 0.44, gloss: true, ring: "#4f46e5", isMetal: false },
+	ceramic: { fill: "#c7d7fe", opacity: 0.42, gloss: true, ring: "#4f46e5", isMetal: false, gradientKey: "ponticZirc" },
+	emax: { fill: "#bae6fd", opacity: 0.38, gloss: true, ring: "#0284c7", isMetal: false, gradientKey: "ponticZirc" },
+	zirconia: { fill: "#dbeafe", opacity: 0.36, gloss: true, ring: "#4f46e5", isMetal: false, gradientKey: "ponticZirc" },
 	gold: { fill: "#d4a12a", opacity: 0.8, gloss: true, ring: "#92400e", isMetal: true, gradientKey: "gold" },
 	metal: { fill: "#94a3b8", opacity: 0.84, gloss: true, ring: "#334155", isMetal: true, gradientKey: "metal" },
 	temporary: { fill: "#f6cf76", opacity: 0.64, gloss: false, ring: "#d97706", isMetal: false },
@@ -539,8 +539,16 @@ export const Raster3dPathologyOverlay: React.FC<Raster3dLayerComponentProps> = (
 								: m.crown.material.fill
 						}
 						opacity={m.crown.material.opacity}
-						style={multiplyStyle}
+						style={m.crown.material.gradientKey === "ponticZirc" ? undefined : multiplyStyle}
 					/>
+					{m.crown.material.gradientKey === "ponticZirc" && (
+						<path
+							d={crownPath}
+							fill={m.crown.material.fill}
+							opacity={0.14}
+							style={multiplyStyle}
+						/>
+					)}
 					{m.crown.planned && (
 						<>
 							<path d={crownPath} fill={`url(#${sid("stripes")})`} opacity="0.65" />
@@ -558,8 +566,18 @@ export const Raster3dPathologyOverlay: React.FC<Raster3dLayerComponentProps> = (
 						<path
 							d={crownPath}
 							fill={`url(#${sid("gloss")})`}
-							opacity={m.crown.material.isMetal ? 0.85 : 0.65}
+							opacity={m.crown.material.isMetal ? 0.85 : 0.72}
 							style={screenStyle}
+						/>
+					)}
+					{!m.crown.showPfmMargin && !m.crown.planned && m.crown.material.gradientKey === "ponticZirc" && (
+						<path
+							d={buildCejCurvePath(g, -4, 4)}
+							fill="none"
+							stroke={m.crown.defective ? "#dc2626" : m.crown.material.ring}
+							strokeOpacity={m.crown.defective ? 0.9 : 0.72}
+							strokeWidth="4.2"
+							strokeDasharray={m.crown.defective ? "10 6" : undefined}
 						/>
 					)}
 					{m.crown.showPfmMargin && (
@@ -941,6 +959,8 @@ export const Raster3dPerioAndGingivaOverlay: React.FC<Raster3dLayerComponentProp
 	const collarMid = (collarL + collarR) * 0.5;
 	const collarEdgeY = sampleCejY(g, collarL) - dir * recPx * 0.4;
 	const collarApexY = sampleCejY(g, collarMid) - dir * recPx;
+	// Quadratic Bezier midpoint sits at 0.25*P0 + 0.5*P1 + 0.25*P2, so set control Y = 2*apex - edge to pass directly through collarApexY
+	const collarCtrlY = 2 * collarApexY - collarEdgeY;
 
 	// Curved periodontal mobility parentheses (( )) kept strictly inside tooth lane (0px neighbor overlap)
 	const mobY0 = yCrown(0.36);
@@ -981,7 +1001,7 @@ export const Raster3dPerioAndGingivaOverlay: React.FC<Raster3dLayerComponentProp
 			{!isEdentulous && m.gumTone !== "normal" && (
 				<g mask={`url(#${sid("sil")})`} data-testid={`r3d-gum-collar-${toothNumber}`}>
 					<path
-						d={`M ${collarL.toFixed(1)} ${collarEdgeY.toFixed(1)} Q ${collarMid.toFixed(1)} ${collarApexY.toFixed(1)} ${collarR.toFixed(1)} ${collarEdgeY.toFixed(1)}`}
+						d={`M ${collarL.toFixed(1)} ${collarEdgeY.toFixed(1)} Q ${collarMid.toFixed(1)} ${collarCtrlY.toFixed(1)} ${collarR.toFixed(1)} ${collarEdgeY.toFixed(1)}`}
 						fill="none"
 						stroke="#dc2626"
 						strokeOpacity="0.88"

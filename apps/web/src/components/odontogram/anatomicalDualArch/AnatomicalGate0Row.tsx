@@ -9,6 +9,7 @@ import type { ToothData } from "../ToothChart";
 import type { OdontogramRenderMode } from "../gate0/hybrid3d";
 import { AnatomicalGate0Cell } from "./AnatomicalGate0Cell";
 import { ArchGingivalMarginOverlay } from "./ArchGingivalMarginOverlay";
+import { WHEELER_COMPACT_BREAKPOINT_PX } from "../gate0/hybrid3d/tooth3dAnchorManifest";
 
 export interface AnatomicalGate0RowProps {
 	readonly isUpper: boolean;
@@ -57,6 +58,21 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 	archTitle,
 }) => {
 	const selectedSet = React.useMemo(() => new Set(selectedTeeth), [selectedTeeth]);
+	const archRowRef = React.useRef<HTMLDivElement | null>(null);
+	const [isCompactViewport, setIsCompactViewport] = React.useState<boolean>(() =>
+		typeof window !== "undefined" &&
+		typeof window.matchMedia === "function" &&
+		window.matchMedia(`(max-width: ${WHEELER_COMPACT_BREAKPOINT_PX - 1}px)`).matches,
+	);
+
+	React.useEffect(() => {
+		if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+		const mq = window.matchMedia(`(max-width: ${WHEELER_COMPACT_BREAKPOINT_PX - 1}px)`);
+		const sync = () => setIsCompactViewport(mq.matches);
+		sync();
+		mq.addEventListener("change", sync);
+		return () => mq.removeEventListener("change", sync);
+	}, []);
 
 	const useRowArchGingivalOverlay = showGingivalMargin;
 	const fullArchOrder = React.useMemo(() => [...leftTeeth, ...rightTeeth], [leftTeeth, rightTeeth]);
@@ -84,6 +100,7 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 						showGingivalMargin={showGingivalMargin && !useRowArchGingivalOverlay}
 						hasLeftBridgeNeighbor={leftNeighbor !== undefined ? isBridgeTooth(teethDataMap.get(leftNeighbor)) : false}
 						hasRightBridgeNeighbor={rightNeighbor !== undefined ? isBridgeTooth(teethDataMap.get(rightNeighbor)) : false}
+						isCompactViewport={isCompactViewport}
 						onClick={onToothClick}
 					/>
 				);
@@ -93,7 +110,7 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 
 	return (
 		<div
-			className={`flex flex-col items-center w-full ${isUpper ? "order-1" : "order-3"}`}
+			className={`flex flex-col items-start md:items-center w-full ${isUpper ? "order-1" : "order-3"}`}
 			data-testid={isUpper ? "anatomical-arch-upper" : "anatomical-arch-lower"}
 		>
 			{archTitle && isUpper && (
@@ -101,8 +118,8 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 					{archTitle}
 				</div>
 			)}
-			<div className="flex items-start justify-center w-max min-w-full sm:w-full">
-				<div className="relative inline-flex items-start justify-center gap-0.5">
+			<div className="flex items-start justify-start md:justify-center w-max min-w-full sm:w-full">
+				<div ref={archRowRef} className="relative inline-flex items-start justify-center gap-0.5">
 					{renderQuadrant(leftTeeth, isUpper ? "quadrant-1" : "quadrant-4")}
 					<div
 						className="flex flex-col items-center justify-center mx-1 sm:mx-1.5 self-stretch select-none"
@@ -122,6 +139,8 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 							isDark={isDark}
 							zoom={zoom}
 							renderMode={renderMode}
+							isCompactViewport={isCompactViewport}
+							rowRef={archRowRef}
 						/>
 					)}
 				</div>

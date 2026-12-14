@@ -15,12 +15,25 @@
   "crampedModalSections": [],
   "squeezedWorkSurfacesCount": 0,
   "squeezedWorkSurfaces": [],
-  "primaryCtaCount": 0,
-  "modalPrimaryCtaCount": 0,
+  "primaryCtaCount": 1,
+  "modalPrimaryCtaCount": 1,
   "workspacePrimaryCtaCount": 0,
   "tableRowPrimaryButtonsCount": 0,
   "tableRowPrimaryButtons": [],
-  "primaryCtas": [],
+  "primaryCtas": [
+    {
+      "text": "Применить",
+      "rect": {
+        "x": 240,
+        "y": 654,
+        "w": 125,
+        "h": 44
+      },
+      "selector": "button[data-testid=\"odontogram-quick-input-apply-btn\"].dente-ui-btn.box-border.appearance-none",
+      "inTableRow": false,
+      "inModal": true
+    }
+  ],
   "duplicatePrimaryLabelsCount": 0,
   "duplicatePrimaryLabels": [],
   "duplicateCloseButtonsCount": 0,
@@ -30,7 +43,7 @@
   "containerOverflowControls": [],
   "textCollisionsCount": 0,
   "textCollisions": [],
-  "distinctFontSizesCount": 4,
+  "distinctFontSizesCount": 5,
   "typographyBloatCount": 0,
   "typographyBloat": [],
   "styleBloatCount": 0,
@@ -77,21 +90,8 @@
   "w57cSpriteStats": {
     "dir": "ltr",
     "renderMode": "raster3d",
-    "svg3dCount": 32,
-    "bridges": [
-      {
-        "id": "r3d-bridge-24",
-        "y": "446"
-      },
-      {
-        "id": "r3d-bridge-25",
-        "y": "446"
-      },
-      {
-        "id": "r3d-bridge-26",
-        "y": "446"
-      }
-    ],
+    "svg3dCount": 64,
+    "bridges": [],
     "dupArchIds": 0
   }
 }

@@ -305,4 +305,18 @@
 		gap: 3px !important;
 		font-size: 12px !important;
 	}
+	.odontogram-stamp-tool-btn,
+	.odontogram-stamp-inspection-btn {
+		min-height: 44px;
+		height: 44px;
+		max-height: none;
+		padding: 0 12px;
+		font-size: 13px;
+	}
+	.odontogram-unified-console button,
+	.odontogram-unified-console [role="tab"],
+	.odontogram-unified-console [role="radio"] {
+		min-height: 44px;
+		max-height: none;
+	}
 }

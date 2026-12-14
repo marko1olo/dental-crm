@@ -25,6 +25,7 @@ export interface AnatomicalGate0CellProps {
 	readonly onClick?: ((e: React.MouseEvent<HTMLElement>, toothNumber: number) => void) | undefined;
 	readonly hasLeftBridgeNeighbor?: boolean | undefined;
 	readonly hasRightBridgeNeighbor?: boolean | undefined;
+	readonly isCompactViewport?: boolean | undefined;
 }
 
 function getWheelerToothWidthClass(toothNumber: number): string {
@@ -57,6 +58,7 @@ function areAnatomicalGate0CellPropsEqual(
 	if (prev.showGingivalMargin !== next.showGingivalMargin) return false;
 	if (prev.hasLeftBridgeNeighbor !== next.hasLeftBridgeNeighbor) return false;
 	if (prev.hasRightBridgeNeighbor !== next.hasRightBridgeNeighbor) return false;
+	if (prev.isCompactViewport !== next.isCompactViewport) return false;
 	if (prev.onClick !== next.onClick) return false;
 
 	if (prev.toothData === next.toothData) return true;
@@ -104,6 +106,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 	onClick,
 	hasLeftBridgeNeighbor,
 	hasRightBridgeNeighbor,
+	isCompactViewport,
 }) => {
 	const flags = useMemo(
 		() => toothDataToGate0Flags(toothData ?? { toothNumber, state: "Healthy" }),
@@ -168,10 +171,11 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 						isDark={isDark}
 						zoom={zoom}
 						showGingivalMargin={showGingivalMargin}
-						badgeRadius={13.5}
+						badgeRadius={isCompactViewport ? 16.5 : 13.5}
 						badgeCy={isUpper ? 16 : 176}
 						hasLeftBridgeNeighbor={hasLeftBridgeNeighbor}
 						hasRightBridgeNeighbor={hasRightBridgeNeighbor}
+						isCompactViewport={isCompactViewport}
 					/>
 				) : (
 					<>
@@ -191,7 +195,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 								layers={vectorLayers}
 								isDark={isDark}
 								zoom={zoom}
-								badgeRadius={13.5}
+								badgeRadius={isCompactViewport ? 17.5 : 13.5}
 								badgeCy={isUpper ? 16 : 176}
 							/>
 						</div>

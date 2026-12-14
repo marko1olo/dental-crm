@@ -110,6 +110,7 @@ export interface Raster3dToothLayerProps {
 	readonly forceVectorFallback?: boolean | undefined;
 	readonly hasLeftBridgeNeighbor?: boolean | undefined;
 	readonly hasRightBridgeNeighbor?: boolean | undefined;
+	readonly isCompactViewport?: boolean | undefined;
 }
 
 export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(({
@@ -125,6 +126,7 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 	forceVectorFallback = false,
 	hasLeftBridgeNeighbor,
 	hasRightBridgeNeighbor,
+	isCompactViewport,
 }) => {
 	const svgRef = useRef<SVGSVGElement | null>(null);
 	const g = getTooth3dAnchor(toothNumber);
@@ -176,7 +178,12 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 	const pxPerUnit = svgHeightPx / RASTER_3D_VIEWBOX_HEIGHT;
 
 	// Scale strictly by height; fit horizontal viewBox to cell width so adjacent teeth join seamlessly.
-	const targetWidthPx = measuredCellW ?? (zoom <= 0.85 ? getCanonicalCellWidthPx(toothNumber) : g.w * pxPerUnit);
+	const compactViewport =
+		isCompactViewport ??
+		(typeof window !== "undefined" &&
+			typeof window.matchMedia === "function" &&
+			window.matchMedia("(max-width: 639px)").matches);
+	const targetWidthPx = measuredCellW ?? (zoom <= 0.85 ? getCanonicalCellWidthPx(toothNumber, compactViewport) : g.w * pxPerUnit);
 	const viewBoxW = targetWidthPx / pxPerUnit;
 	const viewBoxX = (g.w - viewBoxW) * 0.5;
 	const laneBleed = 0.75 / pxPerUnit;
@@ -209,11 +216,12 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 	})();
 
 	// Map canonical ToothStatusBadge (cx=50, cy=16 upper / cy=176 lower) onto the 676-unit sprite canvas
-	const badgeScale = 2.55;
-	const badgeTargetY = g.lower ? 574 : -22;
+	const isCompactBadge = compactViewport || zoom < 0.7;
+	const badgeScale = isCompactBadge ? 3.55 : 2.55;
+	const badgeTargetY = g.lower ? (isCompactBadge ? 566 : 574) : (isCompactBadge ? -14 : -22);
 	const badgeTranslateX = g.w * 0.5 - 50 * badgeScale;
 	const badgeTranslateY = badgeTargetY - effectiveBadgeCy * badgeScale;
-	const effectiveBadgeR = Math.min(badgeRadius, 13.4);
+	const effectiveBadgeR = isCompactBadge ? Math.min(badgeRadius, 15.5) : Math.min(badgeRadius, 13.4);
 
 	const sharedProps = {
 		toothNumber,

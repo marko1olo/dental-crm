@@ -6,7 +6,7 @@
  * Мандаты 8ar, 8as, 8e (Автономия врача), 8b (Sweet spot <= 300 строк).
  */
 
-import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ToothData, ToothState } from "./ToothChart";
 import { AnatomicalGate0Row } from "./anatomicalDualArch/AnatomicalGate0Row";
 import {
@@ -130,6 +130,8 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	}, [teethData, teethDataMap]);
 
 	const dark = isDark ?? (typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
+	const archScrollRef = useRef<HTMLDivElement | null>(null);
+	const didCenterMobileScrollRef = useRef(false);
 	const [isMobileViewport, setIsMobileViewport] = useState<boolean>(
 		() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches,
 	);
@@ -186,6 +188,20 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 		};
 	}, [effectiveMode, showWisdomTeeth]);
 
+	useEffect(() => {
+		if (!isMobileViewport) {
+			didCenterMobileScrollRef.current = false;
+			return;
+		}
+		const el = archScrollRef.current;
+		if (!el || didCenterMobileScrollRef.current) return;
+		const maxScroll = el.scrollWidth - el.clientWidth;
+		if (maxScroll > 8) {
+			el.scrollLeft = Math.round(maxScroll * 0.5);
+			didCenterMobileScrollRef.current = true;
+		}
+	}, [isMobileViewport, effectiveRenderMode, q1.length]);
+
 	const upperArchTitle = useMemo(() => {
 		if (effectiveMode === "pediatric") return "Верхняя молочная челюсть (55–65)";
 		if (effectiveMode === "mixed") return "Верхняя челюсть (сменный прикус)";
@@ -240,12 +256,15 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 			<OdontogramIdPrefixContext.Provider value={archPrefix}>
 				<OdontogramSharedDefsContext.Provider value={true}>
 					<OdontogramGlobalSharedDefs idPrefix={archPrefix} />
-					<div className="md:hidden w-full flex items-center justify-between px-2 py-0 text-[11px] leading-[1.25] text-[var(--ink-muted)]">
+					<div className="md:hidden w-full flex items-center justify-between px-2 py-0 mb-1 text-[11px] leading-[1.25] text-[var(--ink-muted)]">
 						<span>← Листайте зубную дугу →</span>
 						<span className="font-medium">18–28 / 48–38</span>
 					</div>
 					<div className="relative w-full max-w-[1000px] mx-auto">
-						<div className="w-full flex flex-col items-center justify-center gap-0.5 max-md:gap-0 py-0.5 max-md:py-0 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+						<div
+							ref={archScrollRef}
+							className="w-full flex flex-col items-start md:items-center justify-center gap-0.5 max-md:gap-0 py-0.5 max-md:py-0 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+						>
 							<AnatomicalGate0Row
 								isUpper={true}
 								leftTeeth={q1}
@@ -261,7 +280,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 							/>
 
 							{/* Окклюзионная плоскость смыкания + компактный переключатель 3D / Вектор и десны */}
-							<div className="relative z-20 w-full max-w-4xl flex items-center justify-center gap-3 my-1 max-md:my-0 order-2" title="Окклюзионная плоскость смыкания">
+							<div className="relative z-20 w-full max-w-4xl max-md:sticky max-md:left-0 max-md:w-[min(calc(100vw-2rem),100%)] flex items-center justify-center gap-3 my-1 max-md:my-0 order-2" title="Окклюзионная плоскость смыкания">
 								<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
 								<span className="text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none shrink-0">
 									Окклюзионная линия

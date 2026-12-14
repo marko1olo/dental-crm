@@ -374,14 +374,34 @@ export function buildMissingSocketOutlinePath(g: Tooth3dSpriteSpec): string {
 	const dir = getCrownDirection(g);
 	const cx = (g.crownL + g.crownR) * 0.5;
 	const crownW = g.crownR - g.crownL;
+	const hwCrown = crownW * 0.34;
+	const hwNeck = crownW * 0.27;
+	const hwApex = Math.max(7, crownW * 0.11);
+	const occY = g.crownEdge - dir * 10;
+	const neckY = g.cejMean;
+
+	const sortedApices = [...g.apices].sort((a, b) => a.x - b.x);
+	const leftApex = sortedApices[0];
+	const rightApex = sortedApices[sortedApices.length - 1];
+	if (leftApex && rightApex && sortedApices.length >= 2 && rightApex.x - leftApex.x >= crownW * 0.25) {
+		const hwRootTip = Math.max(7, crownW * 0.085);
+		const furcX = g.furcation?.x ?? (leftApex.x + rightApex.x) * 0.5;
+		const furcY = g.furcation?.y ?? (neckY - dir * 56);
+		return (
+			`M ${(cx - hwCrown).toFixed(1)} ${occY.toFixed(1)} ` +
+			`Q ${(cx - hwNeck).toFixed(1)} ${neckY.toFixed(1)} ${(leftApex.x - hwRootTip).toFixed(1)} ${leftApex.y.toFixed(1)} ` +
+			`Q ${leftApex.x.toFixed(1)} ${(leftApex.y - dir * 12).toFixed(1)} ${(leftApex.x + hwRootTip).toFixed(1)} ${leftApex.y.toFixed(1)} ` +
+			`Q ${(furcX - hwRootTip * 0.8).toFixed(1)} ${((leftApex.y + furcY) * 0.5).toFixed(1)} ${furcX.toFixed(1)} ${furcY.toFixed(1)} ` +
+			`Q ${(furcX + hwRootTip * 0.8).toFixed(1)} ${((rightApex.y + furcY) * 0.5).toFixed(1)} ${(rightApex.x - hwRootTip).toFixed(1)} ${rightApex.y.toFixed(1)} ` +
+			`Q ${rightApex.x.toFixed(1)} ${(rightApex.y - dir * 12).toFixed(1)} ${(rightApex.x + hwRootTip).toFixed(1)} ${rightApex.y.toFixed(1)} ` +
+			`Q ${(cx + hwNeck).toFixed(1)} ${neckY.toFixed(1)} ${(cx + hwCrown).toFixed(1)} ${occY.toFixed(1)} ` +
+			`Q ${cx.toFixed(1)} ${(occY + dir * 14).toFixed(1)} ${(cx - hwCrown).toFixed(1)} ${occY.toFixed(1)} Z`
+		);
+	}
+
 	const primaryApex = getPrimaryApex(g);
 	const apexY = primaryApex ? primaryApex.y : (dir === 1 ? g.top + 12 : g.bottom - 12);
 	const apexX = primaryApex ? primaryApex.x : cx;
-	const hwCrown = crownW * 0.34;
-	const hwNeck = crownW * 0.25;
-	const hwApex = crownW * 0.12;
-	const occY = g.crownEdge - dir * 10;
-	const neckY = g.cejMean;
 	return (
 		`M ${(cx - hwCrown).toFixed(1)} ${occY.toFixed(1)} ` +
 		`Q ${(cx - hwNeck).toFixed(1)} ${neckY.toFixed(1)} ${(apexX - hwApex).toFixed(1)} ${apexY.toFixed(1)} ` +
@@ -524,10 +544,80 @@ export function getNaturalScaledWidthPx(fdi: number, zoom = 0.76): number {
 	return (g.w * 218 * zoom) / RASTER_3D_VIEWBOX_HEIGHT;
 }
 
-/** Desktop cell width matching getWheelerToothWidthClass() for SSR / initial layout stability (CLS = 0). */
-export function getCanonicalCellWidthPx(fdi: number): number {
+export const WHEELER_COMPACT_BREAKPOINT_PX = 640;
+
+export interface Vector25dCejSpec {
+	readonly papillaY: number;
+	readonly zenithY: number;
+	readonly neckLeftX: number;
+	readonly neckRightX: number;
+}
+
+const VECTOR_25D_UPPER_CEJ: Readonly<Record<number, Vector25dCejSpec>> = {
+	1: { papillaY: 148, zenithY: 136, neckLeftX: 30, neckRightX: 70 },
+	2: { papillaY: 147, zenithY: 136, neckLeftX: 33, neckRightX: 67 },
+	3: { papillaY: 148, zenithY: 136, neckLeftX: 31, neckRightX: 69 },
+	4: { papillaY: 147, zenithY: 138, neckLeftX: 27, neckRightX: 73 },
+	5: { papillaY: 147, zenithY: 138, neckLeftX: 27, neckRightX: 73 },
+	6: { papillaY: 146, zenithY: 137, neckLeftX: 20, neckRightX: 80 },
+	7: { papillaY: 146, zenithY: 137, neckLeftX: 22, neckRightX: 78 },
+	8: { papillaY: 146, zenithY: 137, neckLeftX: 24, neckRightX: 76 },
+};
+
+const VECTOR_25D_LOWER_CEJ: Readonly<Record<number, Vector25dCejSpec>> = {
+	1: { papillaY: 62, zenithY: 72, neckLeftX: 34, neckRightX: 66 },
+	2: { papillaY: 62, zenithY: 72, neckLeftX: 33, neckRightX: 67 },
+	3: { papillaY: 61, zenithY: 72, neckLeftX: 30, neckRightX: 70 },
+	4: { papillaY: 62, zenithY: 71, neckLeftX: 29, neckRightX: 71 },
+	5: { papillaY: 62, zenithY: 71, neckLeftX: 28, neckRightX: 72 },
+	6: { papillaY: 63, zenithY: 72, neckLeftX: 20, neckRightX: 80 },
+	7: { papillaY: 63, zenithY: 72, neckLeftX: 22, neckRightX: 78 },
+	8: { papillaY: 64, zenithY: 72, neckLeftX: 24, neckRightX: 76 },
+};
+
+const VECTOR_25D_PED_UPPER_INCISOR: Vector25dCejSpec = { papillaY: 140, zenithY: 130, neckLeftX: 27, neckRightX: 73 };
+const VECTOR_25D_PED_UPPER_CANINE: Vector25dCejSpec = { papillaY: 140, zenithY: 130, neckLeftX: 28, neckRightX: 72 };
+const VECTOR_25D_PED_UPPER_MOLAR: Vector25dCejSpec = { papillaY: 137, zenithY: 128, neckLeftX: 22, neckRightX: 78 };
+const VECTOR_25D_PED_LOWER_INCISOR: Vector25dCejSpec = { papillaY: 64, zenithY: 74, neckLeftX: 28, neckRightX: 72 };
+const VECTOR_25D_PED_LOWER_CANINE: Vector25dCejSpec = { papillaY: 64, zenithY: 74, neckLeftX: 30, neckRightX: 70 };
+const VECTOR_25D_PED_LOWER_MOLAR: Vector25dCejSpec = { papillaY: 67, zenithY: 76, neckLeftX: 22, neckRightX: 78 };
+
+/** Exact CEJ coordinates in 100x218 Wheeler 2.0 SVG space (includes upper translate(0, 32)). */
+export function getVector25dCejSpec(fdi: number): Vector25dCejSpec {
 	const pos = fdi % 10;
 	const isUpper = fdi < 30 || (fdi >= 50 && fdi < 70);
+	if (isPediatricFdi(fdi)) {
+		if (isUpper) {
+			if (pos === 4 || pos === 5) return VECTOR_25D_PED_UPPER_MOLAR;
+			if (pos === 3) return VECTOR_25D_PED_UPPER_CANINE;
+			return VECTOR_25D_PED_UPPER_INCISOR;
+		}
+		if (pos === 4 || pos === 5) return VECTOR_25D_PED_LOWER_MOLAR;
+		if (pos === 3) return VECTOR_25D_PED_LOWER_CANINE;
+		return VECTOR_25D_PED_LOWER_INCISOR;
+	}
+	const table = isUpper ? VECTOR_25D_UPPER_CEJ : VECTOR_25D_LOWER_CEJ;
+	return table[pos] ?? (isUpper ? VECTOR_25D_UPPER_CEJ[6] : VECTOR_25D_LOWER_CEJ[6]) ?? {
+		papillaY: isUpper ? 146 : 63,
+		zenithY: isUpper ? 137 : 72,
+		neckLeftX: 24,
+		neckRightX: 76,
+	};
+}
+
+/** Cell width matching getWheelerToothWidthClass() across desktop (>=640px) and mobile (<640px). */
+export function getCanonicalCellWidthPx(fdi: number, isCompactViewport = false): number {
+	const pos = fdi % 10;
+	const isUpper = fdi < 30 || (fdi >= 50 && fdi < 70);
+	if (isCompactViewport) {
+		if (pos === 1 || pos === 2) {
+			if (isUpper) return pos === 1 ? 46 : 40;
+			return 42;
+		}
+		if (pos === 3) return isUpper ? 44 : 42;
+		if (pos === 4 || pos === 5) return 50;
+		return 56;
+	}
 	if (pos === 1 || pos === 2) {
 		if (isUpper) return pos === 1 ? 42 : 38;
 		return 32;
@@ -535,4 +625,9 @@ export function getCanonicalCellWidthPx(fdi: number): number {
 	if (pos === 3) return 40;
 	if (pos === 4 || pos === 5) return 46;
 	return 60;
+}
+
+/** Sagittal midline divider gap in px (mx-1/mx-1.5 + 2px bar + row gap-0.5 on both sides). */
+export function getCanonicalArchMidlineGapPx(isCompactViewport = false): number {
+	return isCompactViewport ? 14 : 18;
 }

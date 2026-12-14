@@ -26,8 +26,11 @@ import type { ToothData } from "../../../ToothChart";
 import { buildGingivalArchGeometry } from "../../../anatomicalDualArch/ArchGingivalMarginOverlay";
 import {
 	getAllCanonical3dSpriteUrls,
+	getCanonicalArchMidlineGapPx,
+	getCanonicalCellWidthPx,
 	getFurcationPoint,
 	getTooth3dAnchor,
+	getVector25dCejSpec,
 	markOdontogram3dSpriteFailed,
 	RASTER_3D_LOWER_BRIDGE_BRACKET_Y,
 	RASTER_3D_UPPER_BRIDGE_BRACKET_Y,
@@ -365,5 +368,120 @@ describe("W57C Hybrid 3D Odontogram 6G Verification Suite", () => {
 		assert.ok(htmlToggles.includes('data-testid="btn-odontogram-render-mode"'));
 		assert.ok(htmlToggles.includes('data-testid="btn-odontogram-gingival-margin"'));
 		assert.ok(htmlToggles.includes("Десневая линия"));
+	});
+
+	it("7. Aligns mobile (<640px) vs desktop (>=640px) gingival arch X/Y to real cell widths in raster3d and vector25d", () => {
+		const htmlArch = renderToStaticMarkup(React.createElement(WheelerToothArch, { showWisdomTeeth: true }));
+		for (const fdi of ALL_32_FDI) {
+			const expectedMob = getCanonicalCellWidthPx(fdi, true);
+			const expectedDesk = getCanonicalCellWidthPx(fdi, false);
+			const cellPattern = new RegExp(`data-testid="anatomical-tooth-cell-${fdi}"[^>]*class="([^"]*)"`);
+			const match = htmlArch.match(cellPattern);
+			assert.ok(match?.[1], `Cell ${fdi} class must render`);
+			assert.ok(
+				match[1].includes(`w-[${expectedMob}px]`),
+				`Cell ${fdi} must include mobile width w-[${expectedMob}px], got: ${match[1]}`,
+			);
+			assert.ok(
+				match[1].includes(`sm:w-[${expectedDesk}px]`),
+				`Cell ${fdi} must include desktop width sm:w-[${expectedDesk}px], got: ${match[1]}`,
+			);
+		}
+
+		const upperLeft = [18, 17, 16, 15, 14, 13, 12, 11];
+		const upperRight = [21, 22, 23, 24, 25, 26, 27, 28];
+		const lowerLeft = [48, 47, 46, 45, 44, 43, 42, 41];
+		const lowerRight = [31, 32, 33, 34, 35, 36, 37, 38];
+		const emptyMap = new Map<number, ToothData>();
+
+		const mobUpper = buildGingivalArchGeometry({
+			isUpper: true,
+			leftTeeth: upperLeft,
+			rightTeeth: upperRight,
+			teethDataMap: emptyMap,
+			renderMode: "raster3d",
+			zoom: 0.48,
+			isCompactViewport: true,
+		});
+		const mobLower = buildGingivalArchGeometry({
+			isUpper: false,
+			leftTeeth: lowerLeft,
+			rightTeeth: lowerRight,
+			teethDataMap: emptyMap,
+			renderMode: "raster3d",
+			zoom: 0.48,
+			isCompactViewport: true,
+		});
+		const deskLower = buildGingivalArchGeometry({
+			isUpper: false,
+			leftTeeth: lowerLeft,
+			rightTeeth: lowerRight,
+			teethDataMap: emptyMap,
+			renderMode: "raster3d",
+			zoom: 0.76,
+			isCompactViewport: false,
+		});
+
+		assert.equal(mobUpper.totalWidth, 810, "Mobile upper arch totalWidth must equal 810px (398 + 14 + 398)");
+		assert.equal(mobLower.totalWidth, 802, "Mobile lower arch totalWidth must equal 802px (394 + 14 + 394)");
+		assert.equal(deskLower.totalWidth, 770, "Desktop lower arch totalWidth must equal 770px (376 + 18 + 376)");
+		assert.equal(getCanonicalArchMidlineGapPx(true), 14);
+		assert.equal(getCanonicalArchMidlineGapPx(false), 18);
+
+		const c31Mob = mobLower.cells.find((c) => c.toothNumber === 31);
+		const c31Desk = deskLower.cells.find((c) => c.toothNumber === 31);
+		assert.ok(c31Mob && c31Desk);
+		assert.equal(c31Mob.xEnd - c31Mob.xStart, 42, "Mobile lower central incisor 31 span must be 42px");
+		assert.equal(c31Desk.xEnd - c31Desk.xStart, 32, "Desktop lower central incisor 31 span must be 32px");
+
+		// Vector 2.5D mode must lock zenithY and papillaY onto real Wheeler 2.0 CEJ coordinates (including upper +32 translate)
+		const vecUpper = buildGingivalArchGeometry({
+			isUpper: true,
+			leftTeeth: upperLeft,
+			rightTeeth: upperRight,
+			teethDataMap: emptyMap,
+			renderMode: "vector25d",
+			zoom: 0.48,
+			isCompactViewport: true,
+		});
+		const vecLower = buildGingivalArchGeometry({
+			isUpper: false,
+			leftTeeth: lowerLeft,
+			rightTeeth: lowerRight,
+			teethDataMap: emptyMap,
+			renderMode: "vector25d",
+			zoom: 0.48,
+			isCompactViewport: true,
+		});
+		const c11Vec = vecUpper.cells.find((c) => c.toothNumber === 11);
+		const c41Vec = vecLower.cells.find((c) => c.toothNumber === 41);
+		assert.ok(c11Vec && c41Vec);
+		assert.equal(c11Vec.zenithY, getVector25dCejSpec(11).zenithY);
+		assert.equal(c11Vec.papillaY, getVector25dCejSpec(11).papillaY);
+		assert.equal(c41Vec.zenithY, getVector25dCejSpec(41).zenithY);
+		assert.equal(c41Vec.papillaY, getVector25dCejSpec(41).papillaY);
+
+		// Live measuredLayout override must win over canonical defaults
+		const customSpans = new Map<number, { readonly xStart: number; readonly xEnd: number }>();
+		let cur = 0;
+		for (const fdi of [...lowerLeft, ...lowerRight]) {
+			const w = fdi === 31 ? 55 : 40;
+			customSpans.set(fdi, { xStart: cur, xEnd: cur + w });
+			cur += fdi === 41 ? w + 22 : w;
+		}
+		const measuredGeo = buildGingivalArchGeometry({
+			isUpper: false,
+			leftTeeth: lowerLeft,
+			rightTeeth: lowerRight,
+			teethDataMap: emptyMap,
+			renderMode: "raster3d",
+			zoom: 0.48,
+			isCompactViewport: true,
+			measuredLayout: { totalWidth: cur, spansByTooth: customSpans },
+		});
+		const c31Measured = measuredGeo.cells.find((c) => c.toothNumber === 31);
+		assert.ok(c31Measured);
+		assert.equal(c31Measured.xEnd - c31Measured.xStart, 55);
+		assert.equal(measuredGeo.totalWidth, cur);
 	});
 });

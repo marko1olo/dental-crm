@@ -15,12 +15,25 @@
   "crampedModalSections": [],
   "squeezedWorkSurfacesCount": 0,
   "squeezedWorkSurfaces": [],
-  "primaryCtaCount": 0,
-  "modalPrimaryCtaCount": 0,
+  "primaryCtaCount": 1,
+  "modalPrimaryCtaCount": 1,
   "workspacePrimaryCtaCount": 0,
   "tableRowPrimaryButtonsCount": 0,
   "tableRowPrimaryButtons": [],
-  "primaryCtas": [],
+  "primaryCtas": [
+    {
+      "text": "Применить",
+      "rect": {
+        "x": 1241,
+        "y": 656,
+        "w": 106,
+        "h": 32
+      },
+      "selector": "button[data-testid=\"odontogram-quick-input-apply-btn\"].dente-ui-btn.box-border.appearance-none",
+      "inTableRow": false,
+      "inModal": true
+    }
+  ],
   "duplicatePrimaryLabelsCount": 0,
   "duplicatePrimaryLabels": [],
   "duplicateCloseButtonsCount": 0,
@@ -59,8 +72,24 @@
   "disabledCriticalCtas": [],
   "brokenImagesCount": 0,
   "brokenImages": [],
-  "duplicateSvgIdsCount": 0,
-  "duplicateSvgIds": [],
+  "duplicateSvgIdsCount": 15,
+  "duplicateSvgIds": [
+    "dente-furcation-shadow (x8)",
+    "dente-fossa-shadow (x8)",
+    "dente-enamel-porcelain (x8)",
+    "dente-enamel-porcelain-dark (x8)",
+    "dente-enamel-porcelain-upper (x8)",
+    "dente-enamel-porcelain-upper-dark (x8)",
+    "dente-enamel-pediatric (x8)",
+    "dente-enamel-pediatric-dark (x8)",
+    "dente-root-dentin (x8)",
+    "dente-root-dentin-dark (x8)",
+    "dente-root-palatal-dentin (x8)",
+    "dente-root-palatal-dentin-dark (x8)",
+    "dente-cej-feather-blend (x8)",
+    "dente-cej-feather-blend-dark (x8)",
+    "dente-enamel-incisal-halo (x8)"
+  ],
   "stackedModalsCount": 0,
   "modalOccludedByNavCount": 0,
   "modalOccludedByNav": [],
@@ -77,21 +106,8 @@
   "w57cSpriteStats": {
     "dir": "ltr",
     "renderMode": "raster3d",
-    "svg3dCount": 32,
-    "bridges": [
-      {
-        "id": "r3d-bridge-24",
-        "y": "446"
-      },
-      {
-        "id": "r3d-bridge-25",
-        "y": "446"
-      },
-      {
-        "id": "r3d-bridge-26",
-        "y": "446"
-      }
-    ],
+    "svg3dCount": 128,
+    "bridges": [],
     "dupArchIds": 0
   }
 }

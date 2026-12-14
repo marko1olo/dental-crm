@@ -141,17 +141,17 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 
 				<DenteButton
 					type="button"
-					variant="secondary"
+					variant="primary"
 					size="sm"
 					onClick={handleApply}
-					className="max-md:min-h-[44px] max-md:px-2.5 shrink-0"
+					className="max-md:min-h-[44px] max-md:h-11 max-md:px-3 shrink-0"
 					data-testid="odontogram-quick-input-apply-btn"
 					title={
 						parseResult.items.length > 0
 							? `Применить ${parseResult.items.length} зубных статусов`
 							: "Применить формулу (нажмите для подсказки)"
 					}
-					leftIcon={<Check className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Check className="w-4 h-4 shrink-0 text-current" />}
 				>
 					<span>Применить</span>
 				</DenteButton>
