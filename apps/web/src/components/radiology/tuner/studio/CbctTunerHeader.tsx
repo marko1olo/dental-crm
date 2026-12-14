@@ -15,7 +15,7 @@ import {
 	X,
 } from "lucide-react";
 import { TUNER_PATIENTS } from "../useCbctTunerData";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteSelect } from "../../../ui";
 
 export interface CbctTunerHeaderProps {
 	readonly selectedPatientId: string;
@@ -55,19 +55,18 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					Тюнер контраста
 				</span>
 
-				<select
-					aria-label="Выбор пациента КЛКТ"
-					value={selectedPatientId}
-					onChange={(e) => onSelectPatientId(e.target.value)}
-					className="bg-zinc-900 border border-zinc-700 text-cyan-300 text-[11px] sm:text-xs font-semibold rounded px-2 py-1.5 focus:outline-none focus:border-cyan-400 cursor-pointer max-w-[130px] sm:max-w-[200px] lg:max-w-none truncate min-h-[36px]"
-					data-testid="cbct-tuner-patient-select"
-				>
-					{TUNER_PATIENTS.map((p) => (
-						<option key={p.id} value={p.id}>
-							{p.name}
-						</option>
-					))}
-				</select>
+				<div className="min-w-[130px] sm:min-w-[180px]">
+					<DenteSelect
+						ariaLabel="Выбор пациента КЛКТ"
+						value={selectedPatientId}
+						options={TUNER_PATIENTS.map((p) => ({
+							value: p.id,
+							label: p.name,
+						}))}
+						onChange={onSelectPatientId}
+						testId="cbct-tuner-patient-select"
+					/>
+				</div>
 			</div>
 
 			{/* Center: Mobile View Switcher (<= 1024px) */}

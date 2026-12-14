@@ -1,7 +1,7 @@
 import React from "react";
 import { Activity, Contrast, Layers, Sliders, Sparkles } from "lucide-react";
 import { RVG_FILTER_PRESETS, type RvgFilterPreset, type RvgFilterValues } from "./rvgFilterTypes.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSlider } from "../../ui";
 
 export interface RvgFineTuningPanelProps {
 	filters: RvgFilterValues;
@@ -58,22 +58,16 @@ export function RvgFineTuningPanel({
 				</span>
 
 				{SLIDER_CONFIGS.map((s) => (
-					<div key={s.key} className="rvg-slider-control-row flex flex-col gap-1">
-						<div className="rvg-slider-label-bar flex justify-between text-xs text-[var(--muted,#94a3b8)]">
-							<span>{s.label}</span>
-							<span className={`font-mono font-bold ${s.key === "clahe" || s.key === "sharpness" ? "text-[var(--teal,#14b8a6)]" : "text-[var(--ink,#c9d1d9)]"}`}>
-								{s.isFormatted ? (Number(filters[s.key])).toFixed(2) : `${filters[s.key]}%`}
-							</span>
-						</div>
-						<input
-							type="range"
+					<div key={s.key} className="rvg-slider-control-row">
+						<DenteSlider
+							label={s.label}
 							min={s.min}
 							max={s.max}
 							step={s.step}
 							value={Number(filters[s.key])}
-							onChange={(e) => onSliderChange(s.key, Number(e.target.value))}
-							className="rvg-slider-input w-full accent-[var(--teal,#14b8a6)]"
-							data-testid={`rvg-slider-${s.key}`}
+							formatValue={(val) => (s.isFormatted ? val.toFixed(2) : `${val}%`)}
+							onChange={(val) => onSliderChange(s.key, val)}
+							testId={`rvg-slider-${s.key}`}
 						/>
 					</div>
 				))}

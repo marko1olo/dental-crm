@@ -6,7 +6,7 @@
 
 import React from "react";
 import type { TunerParams, TunerProjectionMode } from "../cbctTunerTypes";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteCheckbox, DenteSlider } from "../../../ui";
 
 export interface CbctSlidersPanelProps {
 	readonly params: TunerParams;
@@ -20,176 +20,109 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 	return (
 		<div className="flex flex-col gap-3">
 			{/* 1. Window Width (WW) */}
-			<div className="flex flex-col gap-1">
-				<div className="flex justify-between text-xs">
-					<span className="text-zinc-300 font-semibold">Ширина окна (Window Width):</span>
-					<span className="font-mono text-cyan-400 font-bold">{params.windowWidth} HU</span>
-				</div>
-				<div className="flex items-center min-h-[44px] py-1 touch-none">
-					<input
-						type="range"
-						aria-label="Ширина окна (Window Width)"
-						min={400}
-						max={5000}
-						step={25}
-						value={params.windowWidth}
-						onChange={(e) =>
-							onSetParams((p) => ({ ...p, windowWidth: Number(e.target.value) }))
-						}
-						className="w-full cbct-slider cbct-slider--cyan"
-						data-testid="cbct-slider-window-width"
-					/>
-				</div>
-				<div className="flex justify-between text-[10px] text-zinc-500 font-mono">
-					<span>400 (высокий контраст)</span>
-					<span>5000 (мягкий обзор)</span>
-				</div>
-			</div>
+			<DenteSlider
+				label="Ширина окна (Window Width)"
+				min={400}
+				max={5000}
+				step={25}
+				value={params.windowWidth}
+				unit="HU"
+				onChange={(val) => onSetParams((p) => ({ ...p, windowWidth: val }))}
+				showMinMax
+				className="cbct-slider--cyan"
+				testId="cbct-slider-window-width"
+			/>
 
 			{/* 2. Window Level (WL) */}
-			<div className="flex flex-col gap-1">
-				<div className="flex justify-between text-xs">
-					<span className="text-zinc-300 font-semibold">Уровень окна (Window Level):</span>
-					<span className="font-mono text-cyan-400 font-bold">{params.windowLevel} HU</span>
-				</div>
-				<div className="flex items-center min-h-[44px] py-1 touch-none">
-					<input
-						type="range"
-						aria-label="Уровень окна (Window Level)"
-						min={-200}
-						max={2000}
-						step={25}
-						value={params.windowLevel}
-						onChange={(e) =>
-							onSetParams((p) => ({ ...p, windowLevel: Number(e.target.value) }))
-						}
-						className="w-full cbct-slider cbct-slider--cyan"
-						data-testid="cbct-slider-window-level"
-					/>
-				</div>
-				<div className="flex justify-between text-[10px] text-zinc-500 font-mono">
-					<span>-200 (мягкие ткани)</span>
-					<span>2000 (дентин/эмаль)</span>
-				</div>
-			</div>
+			<DenteSlider
+				label="Уровень окна (Window Level)"
+				min={-200}
+				max={2000}
+				step={25}
+				value={params.windowLevel}
+				unit="HU"
+				onChange={(val) => onSetParams((p) => ({ ...p, windowLevel: val }))}
+				showMinMax
+				className="cbct-slider--cyan"
+				testId="cbct-slider-window-level"
+			/>
 
 			{/* 3. Gamma */}
-			<div className="flex flex-col gap-1">
-				<div className="flex justify-between text-xs">
-					<span className="text-zinc-300 font-semibold">Гамма (Нелинейность):</span>
-					<span className="font-mono text-amber-300 font-bold">{params.gamma.toFixed(2)}</span>
-				</div>
-				<div className="flex items-center min-h-[44px] py-1 touch-none">
-					<input
-						type="range"
-						aria-label="Гамма (Нелинейность)"
-						min={0.5}
-						max={2.5}
-						step={0.05}
-						value={params.gamma}
-						onChange={(e) =>
-							onSetParams((p) => ({ ...p, gamma: Number(e.target.value) }))
-						}
-						className="w-full cbct-slider cbct-slider--amber"
-						data-testid="cbct-slider-gamma"
-					/>
-				</div>
-				<div className="flex justify-between text-[10px] text-zinc-500 font-mono">
-					<span>0.5 (ярче тени)</span>
-					<span>1.0 (линейно)</span>
-					<span>2.5 (глубже кость)</span>
-				</div>
-			</div>
+			<DenteSlider
+				label="Гамма (Нелинейность)"
+				min={0.5}
+				max={2.5}
+				step={0.05}
+				value={params.gamma}
+				formatValue={(val) => val.toFixed(2)}
+				onChange={(val) => onSetParams((p) => ({ ...p, gamma: val }))}
+				showMinMax
+				className="cbct-slider--amber"
+				testId="cbct-slider-gamma"
+			/>
 
 			{/* 4. Soft-Knee Enamel Compression */}
 			<div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-zinc-900 border border-zinc-800">
-				<div className="flex items-center justify-between text-xs">
-					<label className="flex items-center gap-2 cursor-pointer font-semibold text-emerald-300 min-h-[36px]">
-						<input
-							type="checkbox"
-							checked={params.useSoftKnee}
-							onChange={(e) =>
-								onSetParams((p) => ({ ...p, useSoftKnee: e.target.checked }))
-							}
-							className="w-4 h-4 rounded bg-zinc-800 border-zinc-700 text-emerald-500 focus:ring-0 cursor-pointer"
-							data-testid="cbct-checkbox-soft-knee"
-						/>
-						<span>Потолок эмали (Soft-Knee)</span>
-					</label>
-					<span className="font-mono text-emerald-400 font-bold text-xs">
+				<div className="flex items-center justify-between text-xs gap-2">
+					<DenteCheckbox
+						label="Потолок эмали (Soft-Knee)"
+						checked={params.useSoftKnee}
+						onCheckedChange={(checked) =>
+							onSetParams((p) => ({ ...p, useSoftKnee: checked }))
+						}
+						data-testid="cbct-checkbox-soft-knee"
+					/>
+					<span className="font-mono text-emerald-400 font-bold text-xs shrink-0">
 						{params.useSoftKnee ? `${params.softKneeCeiling} / 255` : "ВЫКЛ"}
 					</span>
 				</div>
 				{params.useSoftKnee && (
-					<div className="flex items-center min-h-[44px] py-1 touch-none">
-						<input
-							type="range"
-							aria-label="Потолок компрессии эмали"
-							min={120}
-							max={255}
-							step={1}
-							value={params.softKneeCeiling}
-							onChange={(e) =>
-								onSetParams((p) => ({ ...p, softKneeCeiling: Number(e.target.value) }))
-							}
-							className="w-full cbct-slider cbct-slider--emerald"
-							data-testid="cbct-slider-soft-knee"
-						/>
-					</div>
+					<DenteSlider
+						ariaLabel="Потолок компрессии эмали"
+						min={120}
+						max={255}
+						step={1}
+						value={params.softKneeCeiling}
+						showValueBadge={false}
+						onChange={(val) =>
+							onSetParams((p) => ({ ...p, softKneeCeiling: val }))
+						}
+						className="cbct-slider--emerald"
+						testId="cbct-slider-soft-knee"
+					/>
 				)}
 			</div>
 
 			{/* 5. Air Cutoff HU */}
-			<div className="flex flex-col gap-1">
-				<div className="flex justify-between text-xs">
-					<span className="text-zinc-300 font-semibold">Отсечка воздуха (Air Cutoff):</span>
-					<span className="font-mono text-blue-400 font-bold">{params.airCutoffHU} HU</span>
-				</div>
-				<div className="flex items-center min-h-[44px] py-1 touch-none">
-					<input
-						type="range"
-						aria-label="Отсечка воздуха (Air Cutoff)"
-						min={-1000}
-						max={0}
-						step={25}
-						value={params.airCutoffHU}
-						onChange={(e) =>
-							onSetParams((p) => ({ ...p, airCutoffHU: Number(e.target.value) }))
-						}
-						className="w-full cbct-slider cbct-slider--blue"
-						data-testid="cbct-slider-air-cutoff"
-					/>
-				</div>
-				<div className="flex justify-between text-[10px] text-zinc-500 font-mono">
-					<span>-1000 HU (весь фон)</span>
-					<span>-100 HU (чистый черный)</span>
-					<span>0 HU</span>
-				</div>
-			</div>
+			<DenteSlider
+				label="Отсечка воздуха (Air Cutoff)"
+				min={-1000}
+				max={0}
+				step={25}
+				value={params.airCutoffHU}
+				unit="HU"
+				onChange={(val) => onSetParams((p) => ({ ...p, airCutoffHU: val }))}
+				showMinMax
+				className="cbct-slider--blue"
+				testId="cbct-slider-air-cutoff"
+			/>
 
 			{/* 6. Slice Thickness & Projection Mode */}
 			<div className="flex flex-col gap-2 p-2.5 rounded-lg bg-zinc-900 border border-zinc-800">
-				<div className="flex justify-between text-xs">
-					<span className="text-zinc-300 font-semibold">Толщина среза / Слой ОПТГ:</span>
-					<span className="font-mono text-purple-400 font-bold">
-						{params.sliceThicknessMm.toFixed(1)} мм
-					</span>
-				</div>
-				<div className="flex items-center min-h-[44px] py-1 touch-none">
-					<input
-						type="range"
-						aria-label="Толщина среза / Слой ОПТГ (Thickness)"
-						min={1.0}
-						max={16.0}
-						step={0.5}
-						value={params.sliceThicknessMm}
-						onChange={(e) =>
-							onSetParams((p) => ({ ...p, sliceThicknessMm: Number(e.target.value) }))
-						}
-						className="w-full cbct-slider cbct-slider--purple"
-						data-testid="cbct-slider-thickness"
-					/>
-				</div>
+				<DenteSlider
+					label="Толщина среза / Слой ОПТГ"
+					min={1.0}
+					max={16.0}
+					step={0.5}
+					value={params.sliceThicknessMm}
+					unit="мм"
+					formatValue={(val) => val.toFixed(1)}
+					onChange={(val) =>
+						onSetParams((p) => ({ ...p, sliceThicknessMm: val }))
+					}
+					className="cbct-slider--purple"
+					testId="cbct-slider-thickness"
+				/>
 
 				{/* Projection Mode Radio Buttons */}
 				<div className="flex flex-col gap-1 mt-1">

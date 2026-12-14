@@ -1,6 +1,6 @@
 import { Sliders, X } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSlider } from "../../ui";
 
 export interface MobileFilterPopoverProps {
 	isOpen: boolean;
@@ -50,41 +50,25 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
 			</div>
 
 			<div className="space-y-3 pt-1">
-				<label className="flex flex-col gap-1 text-xs text-[var(--ink)]">
-					<div className="flex justify-between font-semibold">
-						<span>Яркость:</span>
-						<span className="text-[var(--primary)] font-mono">
-							{Math.round(brightness * 100)}%
-						</span>
-					</div>
-					<input
-						type="range"
-						min="0.6"
-						max="1.5"
-						step="0.05"
-						value={brightness}
-						onChange={(e) => onChangeBrightness(Number(e.target.value))}
-						className="w-full accent-[var(--primary)] h-2 bg-[var(--paper-soft)] rounded-lg cursor-pointer"
-					/>
-				</label>
+				<DenteSlider
+					label="Яркость"
+					min={0.6}
+					max={1.5}
+					step={0.05}
+					value={brightness}
+					formatValue={(val) => `${Math.round(val * 100)}%`}
+					onChange={onChangeBrightness}
+				/>
 
-				<label className="flex flex-col gap-1 text-xs text-[var(--ink)]">
-					<div className="flex justify-between font-semibold">
-						<span>Контраст:</span>
-						<span className="text-[var(--primary)] font-mono">
-							{Math.round(contrast * 100)}%
-						</span>
-					</div>
-					<input
-						type="range"
-						min="0.7"
-						max="2.0"
-						step="0.05"
-						value={contrast}
-						onChange={(e) => onChangeContrast(Number(e.target.value))}
-						className="w-full accent-[var(--primary)] h-2 bg-[var(--paper-soft)] rounded-lg cursor-pointer"
-					/>
-				</label>
+				<DenteSlider
+					label="Контраст"
+					min={0.7}
+					max={2.0}
+					step={0.05}
+					value={contrast}
+					formatValue={(val) => `${Math.round(val * 100)}%`}
+					onChange={onChangeContrast}
+				/>
 
 				<div className="flex items-center justify-between pt-1 gap-2">
 					<DenteButton

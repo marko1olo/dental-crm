@@ -4,7 +4,7 @@ import { showToast } from "../../../../../GlobalToast.js";
 import { clientLogger } from "../../../../../../services/logging/clientLogger.js";
 import { exportAlveolarRidgeToEmr, type EdentulousToothFdi, type AlveolarRidgeMeasurement } from "../../../../alveolarRidgeMorphometry.js";
 import { emitClinicEvent } from "../../../../../../lib/clinicEventBus";
-import { DenteButton } from "../../../../../ui";
+import { DenteButton, DenteTextarea } from "../../../../../ui";
 
 export interface ImplantRidgeMorphometryCardProps {
 	readonly ridgeWidths: {
@@ -102,7 +102,14 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 			{isEditing043 && (
 				<div className="flex flex-col gap-1.5 pt-1.5 border-t border-[var(--line)]">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]"><span>Редактирование протокола ({resolvedPatient}):</span><span className="text-[var(--ink-muted)] font-mono">{edited043Text.length} симв.</span></div>
-					<textarea value={edited043Text} onChange={(e) => setEdited043Text(e.target.value)} rows={3} className="w-full rounded-lg bg-[var(--paper)] p-2 text-xs font-mono text-[var(--ink)] border border-[var(--line)] focus:border-[var(--primary)] focus:outline-none resize-none leading-relaxed" placeholder="Текст клинического протокола для медкарты..." data-testid="cbct-ridge-043-textarea" />
+					<DenteTextarea
+						value={edited043Text}
+						onChange={(e) => setEdited043Text(e.target.value)}
+						rows={3}
+						className="text-xs font-mono resize-none leading-relaxed"
+						placeholder="Текст клинического протокола для медкарты..."
+						data-testid="cbct-ridge-043-textarea"
+					/>
 				</div>
 			)}
 		</div>

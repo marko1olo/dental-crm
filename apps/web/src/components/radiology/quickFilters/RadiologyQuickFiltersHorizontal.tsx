@@ -1,7 +1,7 @@
 import React from "react";
 import { RotateCcw, Sliders } from "lucide-react";
 import type { RadiologyQuickFilterState } from "./quickFilterTypes.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox } from "../../ui";
 
 export interface RadiologyQuickFiltersHorizontalProps {
 	filterState: RadiologyQuickFilterState;
@@ -33,23 +33,21 @@ export function RadiologyQuickFiltersHorizontal({
 			</span>
 
 			{FILTER_ITEMS.map((item) => (
-				<label
+				<div
 					key={item.key}
 					data-testid={`quick-filter-${item.testId}-label`}
-					className={`flex items-center gap-1.5 px-2 py-0.5 rounded border text-[11px] font-semibold cursor-pointer transition-colors shrink-0 ${
-						filterState[item.key] ? item.active : "border-[#334155] bg-[#0f172a] text-slate-300 hover:text-white"
+					className={`flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold transition-colors shrink-0 ${
+						filterState[item.key] ? item.active : "border-white/10 bg-[#0f151b] text-slate-300 hover:text-white"
 					}`}
 				>
-					<input
-						type="checkbox"
+					<DenteCheckbox
+						label={item.label}
 						checked={filterState[item.key]}
-						onChange={() => onToggle(item.key)}
+						onCheckedChange={() => onToggle(item.key)}
 						disabled={disabled}
-						className={`w-3.5 h-3.5 ${item.accent} cursor-pointer`}
 						data-testid={`quick-filter-${item.testId}`}
 					/>
-					<span>{item.label}</span>
-				</label>
+				</div>
 			))}
 
 			<DenteButton

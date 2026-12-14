@@ -4,7 +4,13 @@ import type {
 	MultiImplantFixtureInput,
 } from "@dental/shared/radiology";
 import { CheckCircle2, Printer, Send } from "lucide-react";
-import { DenteButton } from "../../../../ui";
+import { DenteButton, DenteSelect, DenteTextarea } from "../../../../ui";
+
+const GUIDE_SLEEVE_OPTIONS = [
+	{ value: "DENTE-SLEEVE-5.0", label: "Универсальная Ø5.0 мм" },
+	{ value: "NAV-SLEEVE-4.8", label: "Навигационная Ø4.8 мм" },
+	{ value: "CONICAL-SLEEVE-5.0", label: "Коническая Ø5.0 мм" },
+] as const;
 import { radiology3dApiClient } from "./radiology3dApiClient";
 import { printSurgicalDrillProtocolA4 } from "./SurgicalDrillProtocolA4Sheet";
 
@@ -108,29 +114,21 @@ export const CbctV33dGuideSubpanel: React.FC<CbctV33dGuideSubpanelProps> = ({
 
 	return (
 		<div className="flex flex-col gap-2.5" data-testid="cbct-v33d-guide-panel">
-			<label className="flex flex-col gap-1 text-xs">
-				<span className="text-[var(--ink-muted)]">Система направляющих втулок</span>
-				<select
-					value={sleeveSystem}
-					onChange={(e) => setSleeveSystem(e.target.value)}
-					className="h-9 max-md:min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 text-sm text-[var(--ink)]"
-				>
-					<option value="DENTE-SLEEVE-5.0">Универсальная Ø5.0 мм</option>
-					<option value="NAV-SLEEVE-4.8">Навигационная Ø4.8 мм</option>
-					<option value="CONICAL-SLEEVE-5.0">Коническая Ø5.0 мм</option>
-				</select>
-			</label>
+			<DenteSelect
+				label="Система направляющих втулок"
+				value={sleeveSystem}
+				options={GUIDE_SLEEVE_OPTIONS}
+				onChange={setSleeveSystem}
+			/>
 
-			<label className="flex flex-col gap-1 text-xs">
-				<span className="text-[var(--ink-muted)]">Примечание для техника</span>
-				<textarea
-					rows={2}
-					value={notes}
-					onChange={(e) => setNotes(e.target.value)}
-					placeholder="Опора на сохранённые зубы, окна контроля посадки"
-					className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2 text-xs text-[var(--ink)]"
-				/>
-			</label>
+			<DenteTextarea
+				label="Примечание для техника"
+				rows={2}
+				value={notes}
+				onChange={(e) => setNotes(e.target.value)}
+				placeholder="Опора на сохранённые зубы, окна контроля посадки"
+				className="text-xs"
+			/>
 
 			<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-2.5 flex flex-col gap-1 text-xs">
 				<div className="flex justify-between">

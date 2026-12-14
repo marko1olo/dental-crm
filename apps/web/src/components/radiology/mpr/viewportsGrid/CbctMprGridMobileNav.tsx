@@ -42,7 +42,7 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 	];
 
 	return (
-		<div className="flex md:hidden items-center overflow-x-auto no-scrollbar scroll-px-2 gap-1 bg-[var(--paper-soft)] border-b border-[var(--line)] px-2 py-1 z-20 min-w-0">
+		<div className="flex md:hidden items-center justify-start sm:justify-between overflow-x-auto no-scrollbar scroll-px-2 gap-1.5 bg-[var(--paper-soft)] border-b border-[var(--line)] px-2.5 pr-4 py-1.5 z-20 min-w-0 w-full">
 			{tabs.map((t) => {
 				const isActive = mobileActiveTab === t.id;
 				return (
@@ -57,7 +57,8 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 						onClick={() => onSelectMobileTab(t.id)}
 						data-testid={`cbct-mobile-tab-${t.id}`}
 						aria-pressed={isActive}
-						className={`shrink-0 min-h-[44px] h-11 px-2.5 max-md:px-2.5 inline-flex items-center justify-center text-xs max-md:text-xs rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
+						style={{ minHeight: "44px", height: "44px" }}
+						className={`shrink-0 [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-2.5 [&.dente-ui-btn]:min-w-0 inline-flex items-center justify-center [&.dente-ui-btn]:text-xs rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
 							isActive
 								? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)] font-semibold shadow-xs"
 								: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/70 font-medium"
@@ -67,23 +68,6 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 					</DenteButton>
 				);
 			})}
-			{onToggleSidebar && (
-				<DenteButton
-					type="button"
-					variant="ghost"
-					size="sm"
-					onClick={onToggleSidebar}
-					data-testid="cbct-mobile-toggle-analysis-btn"
-					aria-pressed={isSidebarOpen}
-					className={`shrink-0 min-h-[44px] h-11 px-2.5 max-md:px-2.5 inline-flex items-center justify-center text-xs max-md:text-xs font-semibold rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
-						isSidebarOpen
-							? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
-							: "border-[var(--line)] bg-[var(--paper)] text-[var(--primary)]"
-					}`}
-				>
-					Разбор
-				</DenteButton>
-			)}
 		</div>
 	);
 };

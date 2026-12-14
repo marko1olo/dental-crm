@@ -1,7 +1,7 @@
 import React from "react";
 import { RefreshCw, Search } from "lucide-react";
 import type { PatientSearchCandidate } from "./StudyPatientBindStudyPreview";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 
 export const DEMO_FALLBACK_PATIENTS: PatientSearchCandidate[] = [
 	{
@@ -84,29 +84,15 @@ export const StudyPatientBindSearchSection: React.FC<StudyPatientBindSearchSecti
 				</DenteButton>
 			</div>
 
-			<div className="dente-search-wrap w-full">
-				<Search className="dente-search-icon" />
-				<input
-					type="text"
-					value={searchQuery}
-					onChange={(e) => handleSearchPatients(e.target.value)}
-					placeholder="Введите ФИО, телефон или номер карты..."
-					className="dente-search-input"
-					autoFocus
-				/>
-				{searchQuery && (
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => handleSearchPatients("")}
-						className="dente-search-clear h-6 w-6 px-0 min-h-0"
-						aria-label="Очистить поиск"
-					>
-						✕
-					</DenteButton>
-				)}
-			</div>
+			<DenteInput
+				type="text"
+				value={searchQuery}
+				onChange={(e) => handleSearchPatients(e.target.value)}
+				onClear={() => handleSearchPatients("")}
+				leftIcon={<Search className="w-4 h-4" />}
+				placeholder="Введите ФИО, телефон или номер карты..."
+				autoFocus
+			/>
 
 			{isSearching && (
 				<div className="text-xs text-[var(--muted)] flex items-center gap-1.5 py-1">

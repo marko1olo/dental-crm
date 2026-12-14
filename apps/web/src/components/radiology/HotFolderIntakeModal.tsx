@@ -16,10 +16,12 @@ export * from "./hotFolderIntake";
 // Architectural invariant: В папке пока нет новых снимков (Honest empty state when folder contains 0 files)
 
 export const HotFolderIntakeModal: React.FC<HotFolderIntakeModalProps> = ({
-	isOpen, onClose, patientId = "PAT-001", patientName = "Пациент",
-	patientCardNumber = "Медицинская карта приёма № 2026/891", doctorName = "Лечащий врач",
+	isOpen, onClose, patientId = "", patientName = "",
+	patientCardNumber = "", doctorName = "",
 	activeToothFdi, onAttachToEmr, onExportDicom, onSendToLab,
 }) => {
+	const hasRealPatient = Boolean(patientName && patientName !== "Пациент" && patientName !== "Пациент клиники");
+	const hasRealDoctor = Boolean(doctorName && doctorName !== "Лечащий врач");
 	const modalId = useId();
 	const [flipV, setFlipV] = useState<boolean>(false);
 	const logic = useHotFolderIntakeLogic({
@@ -53,23 +55,27 @@ export const HotFolderIntakeModal: React.FC<HotFolderIntakeModalProps> = ({
 
 	const modalContent = (
 		<div
-			className="hfi-modal-overlay" role="dialog" aria-modal="true" aria-labelledby={`${modalId}-title`}
+			className="hfi-modal-overlay fixed inset-0 z-50 bg-[#090d11] flex flex-col overflow-hidden p-0" role="dialog" aria-modal="true" aria-labelledby={`${modalId}-title`}
+			data-fullscreen-backdrop="true" data-radiology-darkroom="true" data-theme="dark"
+			style={{ colorScheme: "dark" }}
 			data-testid="hotfolder-intake-modal-overlay" onMouseMove={logic.handleMouseMoveCanvas} onMouseUp={logic.handleMouseUpCanvas}
 		>
-			<div className="hfi-modal-shell" data-testid="hotfolder-intake-modal">
+			<div className="hfi-modal-shell flex-1 min-h-0 flex flex-col w-full h-full max-w-none rounded-none border-0" data-testid="hotfolder-intake-modal">
 				<header className="hfi-modal-header">
 					<div className="hfi-header-left">
 						<div className="hfi-header-icon-box"><FolderSync className="w-5 h-5" /></div>
 						<div className="hfi-header-info">
 							<div className="hfi-header-title-row">
-								<h2 id={`${modalId}-title`} className="hfi-header-title">Папка автозахвата снимков (радиовизиография и ОПТГ)</h2>
+								<h2 id={`${modalId}-title`} className="hfi-header-title">Папка автозахвата снимков</h2>
 								<span className="hfi-header-badge" title="Работает параллельно с внешними программами визиографов без конфликта за USB" data-testid="hfi-non-conflicting-badge">
 									<Wifi className="w-3 h-3 text-emerald-400" />
-									<span>Бесконфликтный автозахват (Hot Folder)</span>
+									<span>Мониторинг папки</span>
 								</span>
 							</div>
 							<p className="hfi-header-subtitle">
-								<span>Пациент: <strong className="text-[var(--ink)]">{patientName}</strong></span> · <span>Медкарта: <strong className="text-[var(--ink)]">{patientCardNumber}</strong></span> · <span>Врач: {doctorName}</span>
+								<span>Пациент: <strong className="text-[var(--ink)]">{hasRealPatient ? patientName : "Не привязан"}</strong></span>
+								{patientCardNumber ? <> · <span>Карта: <strong className="text-[var(--ink)]">{patientCardNumber}</strong></span></> : null}
+								{hasRealDoctor ? <> · <span>Врач: {doctorName}</span></> : null}
 							</p>
 						</div>
 					</div>

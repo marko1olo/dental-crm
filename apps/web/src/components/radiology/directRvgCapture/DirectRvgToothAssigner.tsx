@@ -4,7 +4,7 @@ import { classifyMischBoneDensity } from "@dental/shared";
 import { DirectRvgFdiSelector } from "../DirectRvgFdiSelector";
 import { DirectRvgProjectionSelector } from "../DirectRvgProjectionSelector";
 import type { DirectRvgToothAssignerProps } from "./types";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 
 export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 	selectedTeeth,
@@ -128,11 +128,11 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 						<span>{isAnalyzingAi ? "Анализ..." : "ИИ-анализ (опц.)"}</span>
 					</DenteButton>
 				</div>
-				<textarea
+				<DenteTextarea
 					value={clinicalNotes}
 					onChange={(e) => onChangeClinicalNotes(e.target.value)}
 					rows={3}
-					className="w-full p-2.5 rounded-lg bg-[var(--paper-strong,#0f172a)] border border-[var(--line,#334155)] text-xs leading-relaxed text-[var(--ink,#e2e8f0)] placeholder-[var(--muted,#94a3b8)] outline-none focus:border-[var(--teal,#0d9488)] transition-colors resize-y min-h-[64px]"
+					className="text-xs leading-relaxed resize-y min-h-[64px]"
 					placeholder="Диагностические примечания к снимку..."
 					data-testid="rvg-clinical-notes-input"
 				/>

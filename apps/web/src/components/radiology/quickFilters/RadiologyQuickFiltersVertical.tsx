@@ -1,7 +1,7 @@
 import React from "react";
 import { RotateCcw, Sliders } from "lucide-react";
 import type { RadiologyQuickFilterState } from "./quickFilterTypes.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox } from "../../ui";
 
 export interface RadiologyQuickFiltersVerticalProps {
 	filterState: RadiologyQuickFilterState;
@@ -56,7 +56,7 @@ export function RadiologyQuickFiltersVertical({
 					data-testid="quick-filter-brightness-pill"
 				>
 					<span className="text-[10px]">Яркость:</span>
-					<span>{brightnessPct > 0 ? `+${brightnessPct}%` : `${brightnessPct}%`}</span>
+					<span>{`${100 + brightnessPct}%`}</span>
 				</DenteButton>
 
 				<DenteButton
@@ -68,30 +68,26 @@ export function RadiologyQuickFiltersVertical({
 					data-testid="quick-filter-contrast-pill"
 				>
 					<span className="text-[10px]">Контраст:</span>
-					<span>{contrastPct > 0 ? `+${contrastPct}%` : `${contrastPct}%`}</span>
+					<span>{`${100 + contrastPct}%`}</span>
 				</DenteButton>
 			</div>
 
 			<div className="flex flex-col gap-1 mt-1">
-				<label data-testid="quick-filter-sharpness-label" className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors ${filterState.sharpness ? "bg-[#0d9488]/25 text-[#2dd4bf] font-bold" : "hover:bg-[#1e293b] text-slate-300"}`}>
-					<input type="checkbox" checked={filterState.sharpness} onChange={() => onToggle("sharpness")} disabled={disabled} className="w-3.5 h-3.5 rounded accent-[#00C853] cursor-pointer" data-testid="quick-filter-sharpness" />
-					<span className="text-[11px]">Резкость (USM)</span>
-				</label>
+				<div data-testid="quick-filter-sharpness-label" className={`px-2 py-1 rounded transition-colors ${filterState.sharpness ? "bg-[#0d9488]/25 text-teal-300 font-bold" : "hover:bg-white/5 text-slate-300"}`}>
+					<DenteCheckbox label="Резкость (USM)" checked={filterState.sharpness} onCheckedChange={() => onToggle("sharpness")} disabled={disabled} data-testid="quick-filter-sharpness" />
+				</div>
 
-				<label data-testid="quick-filter-max-sharpness-label" className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors ${filterState.maxSharpness ? "bg-[#00C853]/20 text-[#00C853] font-bold border border-[#00C853]/40" : "hover:bg-[#1e293b] text-slate-300"}`}>
-					<input type="checkbox" checked={filterState.maxSharpness} onChange={() => onToggle("maxSharpness")} disabled={disabled} className="w-3.5 h-3.5 rounded accent-[#00C853] cursor-pointer" data-testid="quick-filter-max-sharpness" />
-					<span className="text-[11px]">Макс. резкость</span>
-				</label>
+				<div data-testid="quick-filter-max-sharpness-label" className={`px-2 py-1 rounded transition-colors ${filterState.maxSharpness ? "bg-[#00C853]/20 text-[#00C853] font-bold border border-[#00C853]/40" : "hover:bg-white/5 text-slate-300"}`}>
+					<DenteCheckbox label="Макс. резкость" checked={filterState.maxSharpness} onCheckedChange={() => onToggle("maxSharpness")} disabled={disabled} data-testid="quick-filter-max-sharpness" />
+				</div>
 
-				<label data-testid="quick-filter-invert-label" className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors ${filterState.invert ? "bg-[#e11d48]/25 text-[#fb7185] font-bold" : "hover:bg-[#1e293b] text-slate-300"}`}>
-					<input type="checkbox" checked={filterState.invert} onChange={() => onToggle("invert")} disabled={disabled} className="w-3.5 h-3.5 rounded accent-[#e11d48] cursor-pointer" data-testid="quick-filter-invert" />
-					<span className="text-[11px]">Инверсия (Негатив)</span>
-				</label>
+				<div data-testid="quick-filter-invert-label" className={`px-2 py-1 rounded transition-colors ${filterState.invert ? "bg-[#e11d48]/25 text-[#fb7185] font-bold" : "hover:bg-white/5 text-slate-300"}`}>
+					<DenteCheckbox label="Инверсия (Негатив)" checked={filterState.invert} onCheckedChange={() => onToggle("invert")} disabled={disabled} data-testid="quick-filter-invert" />
+				</div>
 
-				<label data-testid="quick-filter-emboss-label" className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors ${filterState.pseudoRelief ? "bg-[#d97706]/25 text-[#fbbf24] font-bold" : "hover:bg-[#1e293b] text-slate-300"}`}>
-					<input type="checkbox" checked={filterState.pseudoRelief} onChange={() => onToggle("pseudoRelief")} disabled={disabled} className="w-3.5 h-3.5 rounded accent-[#d97706] cursor-pointer" data-testid="quick-filter-emboss" />
-					<span className="text-[11px]">Псевдо-рельеф (45°)</span>
-				</label>
+				<div data-testid="quick-filter-emboss-label" className={`px-2 py-1 rounded transition-colors ${filterState.pseudoRelief ? "bg-[#d97706]/25 text-[#fbbf24] font-bold" : "hover:bg-white/5 text-slate-300"}`}>
+					<DenteCheckbox label="Псевдо-рельеф (45°)" checked={filterState.pseudoRelief} onCheckedChange={() => onToggle("pseudoRelief")} disabled={disabled} data-testid="quick-filter-emboss" />
+				</div>
 			</div>
 
 			<DenteButton

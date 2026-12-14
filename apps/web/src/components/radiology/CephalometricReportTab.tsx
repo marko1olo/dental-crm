@@ -17,7 +17,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteTextarea } from "../ui";
 import {
 	CEPHALOMETRIC_LANDMARKS,
 	CLASS_I_NORMAL_LANDMARKS_PRESET,
@@ -83,11 +83,13 @@ export function CephalometricReportTab({
 				</div>
 			</div>
 
-			<textarea
+			<DenteTextarea
 				readOnly
 				value={currentEffectiveProtocolText}
 				aria-label="Текст протокола ТРГ для медицинской карты"
-				className="flex-1 min-h-[320px] p-4 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl font-mono text-xs sm:text-sm text-[var(--ink)] resize-none outline-none focus:border-[var(--primary)] leading-relaxed shadow-inner"
+				rows={14}
+				containerClassName="flex-1"
+				className="min-h-[320px] font-mono text-xs sm:text-sm resize-none leading-relaxed"
 			/>
 
 			<div className="mt-3 pt-3 border-t border-[var(--line)] flex flex-col gap-2">

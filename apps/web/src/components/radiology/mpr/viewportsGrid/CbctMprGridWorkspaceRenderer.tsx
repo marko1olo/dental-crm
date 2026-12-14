@@ -58,7 +58,7 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 				onMouseLeave={() => props.onHoverViewport?.(null)}
 				className={`relative bg-black rounded-lg overflow-hidden transition-all min-h-0 w-full h-full ${
 					props.activeViewport === type
-						? "ring-1 ring-[var(--primary)]/60 border border-[var(--primary)] shadow-md"
+						? "border border-[var(--primary)] shadow-md"
 						: "border border-[var(--line)] hover:border-[var(--primary)]/50"
 				} ${extraClassName}`}
 				style={{ backgroundColor: "#000000" }}

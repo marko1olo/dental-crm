@@ -34,12 +34,15 @@ export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActions
 			<DenteButton
 				type="button"
 				variant="primary"
-				onClick={onAttachToEmr}
-				clinicalAutonomy={false}
-				disabled={!activeItem}
-				className={`hfi-primary-attach-btn ${!activeItem ? "opacity-50 cursor-not-allowed" : ""}`}
+				onClick={() => {
+					if (!activeItem) {
+						showToast("Выберите или перетащите снимок слева для сохранения в карту", "info");
+						return;
+					}
+					onAttachToEmr();
+				}}
+				className="hfi-primary-attach-btn"
 				data-testid="hfi-primary-attach-btn"
-				title={!activeItem ? "Выберите или загрузите снимок для сохранения" : undefined}
 				leftIcon={<Check className="w-4 h-4" />}
 			>
 				<span>Сохранить в карту</span>
@@ -51,22 +54,24 @@ export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActions
 					variant="secondary"
 					size="sm"
 					onClick={handleExport}
-					className="hfi-secondary-btn"
+					className="hfi-secondary-btn [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-xs"
+					title="Экспорт DICOM"
 					data-testid="hfi-export-dicom-btn"
-					leftIcon={<Download className="w-3.5 h-3.5" />}
+					leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<span>Экспорт DICOM</span>
+					<span>Экспорт</span>
 				</DenteButton>
 				<DenteButton
 					type="button"
 					variant="secondary"
 					size="sm"
 					onClick={handleSendLab}
-					className="hfi-secondary-btn"
+					className="hfi-secondary-btn [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-xs"
+					title="Отправить в лабораторию"
 					data-testid="hfi-send-lab-btn"
-					leftIcon={<Send className="w-3.5 h-3.5" />}
+					leftIcon={<Send className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<span>В лабораторию</span>
+					<span>Лаборатория</span>
 				</DenteButton>
 			</div>
 		</div>

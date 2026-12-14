@@ -3,6 +3,7 @@
  * Directed Acyclic Graph (DAG): Layer 2 (Pure domain state factories)
  */
 
+import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import {
 	CONSULTATION_PATHOLOGY_CATALOG,
 	type ConsultationPathologyItem,
@@ -33,6 +34,7 @@ export function createDefaultEffectivePatientStudies(
 	history: readonly (RadiologyStudy | RadiologyFilmstripItem)[],
 ): readonly (RadiologyStudy | RadiologyFilmstripItem)[] {
 	if (history.length > 0) return history;
+	if (!isDemoShowcaseMode()) return [];
 	return [
 		{
 			id: "sample-study-baseline-pathology",
@@ -64,10 +66,10 @@ export function createInitialLeftViewport(options: {
 	const s = initialLeftStudy || effectiveStudies[0];
 	const fallbackTitle = s?.teethFdi?.[0] ? `Снимок зуба ${s.teethFdi[0]} (ДО)` : "Снимок ДО лечения";
 	return {
-		imageSrc: s?.imageUrl || s?.thumbnailUrl || "/radiology/sample_rvg_pathology.jpg",
+		imageSrc: s?.imageUrl || s?.thumbnailUrl || (isDemoShowcaseMode() ? "/radiology/sample_rvg_pathology.jpg" : ""),
 		title: getStudyTitle(s, fallbackTitle),
-		subtitle: s?.studyDate ? formatFilmstripDateTime(s.studyDate).dateStr : "12.01.2024",
-		toothCode: s?.teethFdi?.[0] || (activeToothFdi ? String(activeToothFdi) : "16"),
+		subtitle: s?.studyDate ? formatFilmstripDateTime(s.studyDate).dateStr : (isDemoShowcaseMode() ? "12.01.2024" : "Снимок не выбран"),
+		toothCode: s?.teethFdi?.[0] || (activeToothFdi ? String(activeToothFdi) : (isDemoShowcaseMode() ? "16" : undefined)),
 		zoom: 1.0,
 		panX: 0,
 		panY: 0,
@@ -88,10 +90,10 @@ export function createInitialRightViewport(options: {
 	if (initialRightStudy) {
 		const s = initialRightStudy;
 		return {
-			imageSrc: s.imageUrl || s.thumbnailUrl || "/radiology/sample_rvg_tooth16.jpg",
+			imageSrc: s.imageUrl || s.thumbnailUrl || (isDemoShowcaseMode() ? "/radiology/sample_rvg_tooth16.jpg" : ""),
 			title: getStudyTitle(s, "Контроль ПОСЛЕ лечения (Обтурация)"),
-			subtitle: s.studyDate ? formatFilmstripDateTime(s.studyDate).dateStr : "16.05.2024",
-			toothCode: s.teethFdi?.[0] || (activeToothFdi ? String(activeToothFdi) : "16"),
+			subtitle: s.studyDate ? formatFilmstripDateTime(s.studyDate).dateStr : (isDemoShowcaseMode() ? "16.05.2024" : "Снимок не выбран"),
+			toothCode: s.teethFdi?.[0] || (activeToothFdi ? String(activeToothFdi) : (isDemoShowcaseMode() ? "16" : undefined)),
 			zoom: 1.0,
 			panX: 0,
 			panY: 0,
@@ -139,10 +141,10 @@ export function createInitialRightViewport(options: {
 	const s =
 		effectiveStudies.length >= 2 ? effectiveStudies[effectiveStudies.length - 1] : undefined;
 	return {
-		imageSrc: s?.imageUrl || s?.thumbnailUrl || "/radiology/sample_rvg_tooth16.jpg",
+		imageSrc: s?.imageUrl || s?.thumbnailUrl || (isDemoShowcaseMode() ? "/radiology/sample_rvg_tooth16.jpg" : ""),
 		title: getStudyTitle(s, "Контроль ПОСЛЕ лечения (Обтурация каналов)"),
-		subtitle: s?.studyDate ? formatFilmstripDateTime(s.studyDate).dateStr : "16.05.2024",
-		toothCode: s?.teethFdi?.[0] || (activeToothFdi ? String(activeToothFdi) : "16"),
+		subtitle: s?.studyDate ? formatFilmstripDateTime(s.studyDate).dateStr : (isDemoShowcaseMode() ? "16.05.2024" : "Снимок не выбран"),
+		toothCode: s?.teethFdi?.[0] || (activeToothFdi ? String(activeToothFdi) : (isDemoShowcaseMode() ? "16" : undefined)),
 		zoom: 1.0,
 		panX: 0,
 		panY: 0,
@@ -155,6 +157,7 @@ export function createInitialRightViewport(options: {
 export function createInitialConsiliumNotes(
 	activeToothFdi?: string | number | undefined,
 ): readonly ConsultationNoteItem[] {
+	if (!isDemoShowcaseMode()) return [];
 	return [
 		{
 			id: "note-init-1",

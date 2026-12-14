@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import type { MobileRadiologyFilterToolbarProps } from "./types.js";
+import { DenteButton } from "../../ui";
 
 export const MobileThumbActionButtons: React.FC<
 	Pick<
@@ -28,8 +29,10 @@ export const MobileThumbActionButtons: React.FC<
 > = (p) => {
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={p.onToggleInvert}
 				className={`mobile-radiology-thumb-btn ${p.inverted ? "active" : ""}`}
 				data-testid="btn-mobile-thumb-invert"
@@ -38,10 +41,12 @@ export const MobileThumbActionButtons: React.FC<
 			>
 				<Contrast size={18} className="shrink-0" aria-hidden="true" />
 				<span>Негатив</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={p.onCycleContrast}
 				onContextMenu={(e) => {
 					e.preventDefault();
@@ -56,10 +61,12 @@ export const MobileThumbActionButtons: React.FC<
 				<span>
 					{p.contrast > 1.0 ? `${Math.round(p.contrast * 100)}%` : "Контраст"}
 				</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={p.onToggleRuler}
 				className={`mobile-radiology-thumb-btn ${p.isRulerActive ? "active" : ""}`}
 				data-testid="btn-mobile-thumb-ruler"
@@ -68,10 +75,12 @@ export const MobileThumbActionButtons: React.FC<
 			>
 				<Ruler size={18} className="shrink-0" aria-hidden="true" />
 				<span>Линейка</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={p.onCycleZoom}
 				className={`mobile-radiology-thumb-btn ${p.zoom > 1.0 ? "active" : ""}`}
 				data-testid="btn-mobile-thumb-zoom"
@@ -80,10 +89,12 @@ export const MobileThumbActionButtons: React.FC<
 			>
 				<ZoomIn size={18} className="shrink-0" aria-hidden="true" />
 				<span>{p.zoom > 1.0 ? `${p.zoom.toFixed(1)}x` : "Зум"}</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={p.onRotate}
 				className={`mobile-radiology-thumb-btn ${p.rotationDeg !== 0 ? "active" : ""}`}
 				data-testid="btn-mobile-thumb-rotate"
@@ -92,10 +103,12 @@ export const MobileThumbActionButtons: React.FC<
 			>
 				<RotateCw size={18} className="shrink-0" aria-hidden="true" />
 				<span>{p.rotationDeg !== 0 ? `${p.rotationDeg}°` : "90°"}</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={p.onToggleFilterPopover}
 				className="mobile-radiology-thumb-btn"
 				data-testid="btn-mobile-thumb-sliders"
@@ -104,7 +117,7 @@ export const MobileThumbActionButtons: React.FC<
 			>
 				<Sliders size={18} className="shrink-0" aria-hidden="true" />
 				<span>Фильтры</span>
-			</button>
+			</DenteButton>
 		</>
 	);
 };

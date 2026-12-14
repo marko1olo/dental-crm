@@ -11,7 +11,7 @@ import {
 	AlignCenter,
 	Sparkles,
 } from "lucide-react";
-import { DenteButton, DenteSegmented } from "../../../../../ui";
+import { DenteButton, DenteSegmented, DenteSlider } from "../../../../../ui";
 import {
 	MUA_ANGULATION_OPTIONS_DEG,
 	type ImplantPositionCriticReport,
@@ -140,78 +140,57 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 
 			{/* 4 Surgical Sliders: Offset X, Depth, Bucco-Lingual ±45°, Mesio-Distal ±45° */}
 			<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
-				<div className="flex flex-col gap-0.5 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
-					<div className="flex items-center justify-between gap-1 text-[var(--ink-muted)]">
-						<span>Смещение</span>
-						<span className="font-mono font-semibold text-[var(--ink)] shrink-0">
-							{currentXOffsetMm > 0 ? `+${currentXOffsetMm.toFixed(1)}` : currentXOffsetMm.toFixed(1)} мм
-						</span>
-					</div>
-					<input
-						type="range"
-						min="-6.0"
-						max="6.0"
-						step="0.5"
+				<div className="bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
+					<DenteSlider
+						label="Смещение"
+						min={-6.0}
+						max={6.0}
+						step={0.5}
 						value={currentXOffsetMm}
-						onChange={(e) => handleUpdateXOffset(Number.parseFloat(e.target.value))}
-						className="w-full accent-[var(--primary)] cursor-pointer h-1.5 rounded-lg"
-						data-testid="cbct-implant-pos-offset-slider"
+						formatValue={(val) => `${val > 0 ? `+${val.toFixed(1)}` : val.toFixed(1)} мм`}
+						onChange={handleUpdateXOffset}
+						testId="cbct-implant-pos-offset-slider"
 					/>
 				</div>
 
-				<div className="flex flex-col gap-0.5 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
-					<div className="flex items-center justify-between gap-1 text-[var(--ink-muted)]">
-						<span>Глубина</span>
-						<span className="font-mono font-semibold text-[var(--ink)] shrink-0">{currentDepthMm.toFixed(1)} мм</span>
-					</div>
-					<input
-						type="range"
-						min="-2.0"
-						max="8.0"
-						step="0.5"
+				<div className="bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
+					<DenteSlider
+						label="Глубина"
+						min={-2.0}
+						max={8.0}
+						step={0.5}
 						value={currentDepthMm}
-						onChange={(e) => handleUpdateDepth(Number.parseFloat(e.target.value))}
-						className="w-full accent-[var(--primary)] cursor-pointer h-1.5 rounded-lg"
-						data-testid="cbct-implant-pos-depth-slider"
+						unit="мм"
+						formatValue={(val) => val.toFixed(1)}
+						onChange={handleUpdateDepth}
+						testId="cbct-implant-pos-depth-slider"
 					/>
 				</div>
 
-				<div className="flex flex-col gap-0.5 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
-					<div className="flex items-center justify-between gap-1 text-[var(--ink-muted)]">
-						<span>Вест-яз (°)</span>
-						<span className="font-mono font-semibold text-[var(--ink)] shrink-0">
-							{currentAngulationDeg > 0 ? `+${currentAngulationDeg}°` : `${currentAngulationDeg}°`}
-						</span>
-					</div>
-					<input
-						type="range"
-						min="-45"
-						max="45"
-						step="1"
+				<div className="bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
+					<DenteSlider
+						label="Вест-яз (°)"
+						min={-45}
+						max={45}
+						step={1}
 						value={currentAngulationDeg}
-						onChange={(e) => handleUpdateAngulation(Number.parseFloat(e.target.value))}
-						className="w-full accent-[var(--primary)] cursor-pointer h-1.5 rounded-lg"
-						data-testid="cbct-implant-pos-angulation-slider"
+						formatValue={(val) => (val > 0 ? `+${val}°` : `${val}°`)}
+						onChange={handleUpdateAngulation}
+						testId="cbct-implant-pos-angulation-slider"
 					/>
 				</div>
 
 				{onChangeMesioDistalDeg && (
-					<div className="flex flex-col gap-0.5 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
-						<div className="flex items-center justify-between gap-1 text-[var(--ink-muted)]">
-							<span>Мезио-дист (°)</span>
-							<span className="font-mono font-semibold text-[var(--ink)] shrink-0">
-								{mesioDistalDeg > 0 ? `+${mesioDistalDeg}°` : `${mesioDistalDeg}°`}
-							</span>
-						</div>
-						<input
-							type="range"
-							min="-45"
-							max="45"
-							step="1"
+					<div className="bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
+						<DenteSlider
+							label="Мезио-дист (°)"
+							min={-45}
+							max={45}
+							step={1}
 							value={mesioDistalDeg}
-							onChange={(e) => onChangeMesioDistalDeg(Number.parseFloat(e.target.value))}
-							className="w-full accent-[var(--primary)] cursor-pointer h-1.5 rounded-lg"
-							data-testid="cbct-implant-pos-md-slider"
+							formatValue={(val) => (val > 0 ? `+${val}°` : `${val}°`)}
+							onChange={onChangeMesioDistalDeg}
+							testId="cbct-implant-pos-md-slider"
 						/>
 					</div>
 				)}
@@ -306,19 +285,17 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 				</div>
 
 				{onToggleImplantCentricLock && implantViewFocusMode === "implant_centric_360" && onChangeRadialSpinDeg && (
-					<div className="flex items-center gap-1.5 flex-1 min-w-[140px]">
-						<span className="text-[11px] text-[var(--ink-muted)] shrink-0">Угол среза:</span>
-						<input
-							type="range"
-							min="0"
-							max="359"
-							step="5"
+					<div className="flex-1 min-w-[160px]">
+						<DenteSlider
+							label="Угол среза"
+							min={0}
+							max={359}
+							step={5}
 							value={radialSpinDeg}
-							onChange={(e) => onChangeRadialSpinDeg(Number(e.target.value))}
-							className="w-full accent-[var(--primary)] cursor-pointer h-1.5"
-							data-testid="cbct-implant-radial-spin-slider"
+							unit="°"
+							onChange={onChangeRadialSpinDeg}
+							testId="cbct-implant-radial-spin-slider"
 						/>
-						<span className="font-mono text-[11px] text-[var(--ink)] w-9 text-right">{radialSpinDeg}°</span>
 					</div>
 				)}
 

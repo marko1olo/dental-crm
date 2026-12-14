@@ -56,7 +56,7 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 	if (!props.isOpen) return null;
 
 	const modalContent = (
-		<div className="rvg-capture-overlay" role="dialog" aria-modal="true" aria-labelledby={`${logic.modalId}-title`} data-testid="direct-rvg-capture-modal-overlay">
+		<div className="rvg-capture-overlay" role="dialog" aria-modal="true" aria-labelledby={`${logic.modalId}-title`} data-fullscreen-backdrop="true" data-radiology-darkroom="true" data-theme="dark" style={{ colorScheme: "dark" }} data-testid="direct-rvg-capture-modal-overlay">
 			<svg width="0" height="0" className="absolute pointer-events-none opacity-0" aria-hidden="true">
 				<defs>
 					<filter id={`rvg-sharpness-kernel-${logic.modalId}`}>
@@ -69,14 +69,17 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 					modalId={logic.modalId} patientName={props.patientName || "Пациент"} patientCardNumber={props.patientCardNumber || ""} doctorName={props.doctorName || "Лечащий врач"} onClose={props.onClose}
 					sensorStatus={logic.sensorStatus} acquisitionProgress={logic.acquisitionProgress} selectedSensorModel={logic.selectedSensorModel} onSelectSensorModel={logic.setSelectedSensorModel} availableSensors={logic.availableSensors}
 					onTriggerCapture={logic.handleTriggerCapture} onAutoDetectSensor={logic.handleAutoDetectSensor} onTestSensorConnection={logic.handleTestSensorConnection} isDetectingSensor={logic.isDetectingSensor} sensorStatusMessage={logic.sensorHealthStatus}
-					fileInputRef={logic.fileInputRef} onFileInputChange={logic.handleFileInputChange} onOpenCatalog={logic.handleOpenCatalog}
+					fileInputRef={logic.fileInputRef} onFileInputChange={logic.handleFileInputChange} onProcessFile={logic.handleProcessFile} onOpenCatalog={logic.handleOpenCatalog}
 				/>
 				<div className="rvg-capture-body">
 					<DirectRvgViewport
 						modalId={logic.modalId} sensorStatus={logic.sensorStatus} acquisitionProgress={logic.acquisitionProgress} capturedImage={logic.capturedImage} selectedTeeth={logic.selectedTeeth} projectionType={logic.projectionType}
 						panZoom={logic.panZoom} filters={logic.filters} onFiltersChange={logic.setFilters} activePresetId={logic.activePresetId} onSelectPresetId={logic.setActivePresetId} isSplitCompare={logic.isSplitCompare} onToggleSplitCompare={logic.setIsSplitCompare}
 						canvasRef={logic.canvasRef} isWebGL={logic.isWebGL} isDragOver={logic.isDragOver} onViewportDragOver={logic.handleViewportDragOver} onViewportDragLeave={logic.handleViewportDragLeave} onViewportDrop={logic.handleViewportDrop}
-						onTriggerCapture={logic.handleTriggerCapture} onUploadClick={() => logic.fileInputRef.current?.click()} onLoadDemo={logic.handleLoadDemo} isDemo={logic.isDemo} cssFilterStyle={logic.cssFilterStyle}
+						onTriggerCapture={logic.handleTriggerCapture} onUploadClick={() => {
+							const input = typeof document !== "undefined" ? document.querySelector<HTMLInputElement>('[data-testid="rvg-file-input"] input[type="file"]') : null;
+							input?.click();
+						}} onLoadDemo={logic.handleLoadDemo} isDemo={logic.isDemo} cssFilterStyle={logic.cssFilterStyle}
 					/>
 					<DirectRvgToothAssigner
 						selectedTeeth={logic.selectedTeeth} onToothToggle={logic.handleToothToggle} onSelectTeeth={logic.setSelectedTeeth} primaryTooth={logic.primaryTooth} primaryToothName={logic.primaryToothName}

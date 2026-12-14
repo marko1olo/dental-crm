@@ -5,6 +5,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { teardownViewportCanvases } from "../../../utils/viewportTeardownHelper.js";
 import {
 	type ConsultationSlot,
@@ -37,10 +38,11 @@ import { useRadiologyDiagnosticSyncController } from "./useRadiologyDiagnosticSy
 import { useRadiologyExportConsultationController } from "./useRadiologyExportConsultationController.js";
 
 export function useRadiologyConsultationSplitController(props: RadiologyConsultationSplitProps) {
+	const isDemo = isDemoShowcaseMode();
 	const {
-		patientName = "Чухрова Лариса",
-		patientCardNumber = "20190621_101042",
-		patientAge = "58Y",
+		patientName = isDemo ? "Чухрова Лариса" : "Пациент клиники",
+		patientCardNumber = isDemo ? "20190621_101042" : "—",
+		patientAge = isDemo ? "58Y" : "",
 		patientGender,
 		activeToothFdi,
 		initialLeftStudy,
@@ -426,11 +428,11 @@ export function useRadiologyConsultationSplitController(props: RadiologyConsulta
 					: undefined;
 			setRightViewport((rv) => ({
 				...rv,
-				imageSrc: postStudy?.imageUrl || "/radiology/sample_rvg_tooth16.jpg",
+				imageSrc: postStudy?.imageUrl || postStudy?.thumbnailUrl || (isDemoShowcaseMode() ? "/radiology/sample_rvg_tooth16.jpg" : ""),
 				title: getStudyTitle(postStudy, "Контроль ПОСЛЕ лечения (Обтурация каналов)"),
 				subtitle: postStudy?.studyDate
 					? formatFilmstripDateTime(postStudy.studyDate).dateStr
-					: "16.05.2024",
+					: (isDemoShowcaseMode() ? "16.05.2024" : "Снимок не выбран"),
 				toothCode: postStudy?.teethFdi?.[0] || rv.toothCode,
 				zoom: 1.0,
 				panX: 0,

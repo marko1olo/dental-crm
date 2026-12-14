@@ -1,7 +1,5 @@
 import React, { useState, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
 import {
-	X,
 	Search,
 	HardDrive,
 	Check,
@@ -17,7 +15,7 @@ import {
 } from "./sensorGateway/index";
 import { testSensorConnection } from "./sensorGateway/hardwareDetection";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteInput, ResponsiveModalSurface } from "../ui";
 
 export interface UniversalSensorCatalogModalProps {
 	readonly isOpen: boolean;
@@ -88,70 +86,33 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 		}
 	}, []);
 
-	if (!isOpen) return null;
-
-	const modalContent = (
-		<div
-			className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 select-none overflow-x-clip"
-			style={{ backgroundColor: "rgba(10, 15, 26, 0.85)", backdropFilter: "blur(8px)", height: "100dvh", maxHeight: "100dvh", maxWidth: "100vw" }}
-			onClick={(e) => {
-				if (e.target === e.currentTarget) onClose();
-			}}
-			data-testid="universal-sensor-catalog-modal"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="sensor-catalog-title"
-		>
-			<div
-				className="w-full flex flex-col bg-[var(--paper)] border border-[var(--line)] shadow-2xl transition-all duration-200 overflow-hidden h-[92dvh] sm:h-[85vh] sm:max-w-4xl rounded-t-[24px] sm:rounded-2xl"
-				style={{ maxWidth: "100vw" }}
-			>
-				{/* iOS Drag Handle на мобильных экранах (Apple HIG) */}
-				<div className="flex sm:hidden justify-center pt-2 pb-1 shrink-0">
-					<div className="w-9 h-1 rounded-full bg-[var(--line)] opacity-70" aria-hidden="true" />
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Каталог радиовизиографов и датчиков"
+			subtitle="30+ сертифицированных моделей: Vatech, Carestream, Dexis, Planmeca, Sirona, Woodpecker"
+			size="xl"
+			testId="universal-sensor-catalog-modal"
+			footer={
+				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] truncate">
+					<ShieldCheck size={14} className="text-[var(--primary)] shrink-0" />
+					<span className="truncate">Бесконфликтный захват: совместим с внешними программами и Hot Folder</span>
 				</div>
-
-				{/* Шапка модального окна */}
-				<header className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0 gap-2 min-h-[52px]">
-					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="w-8 h-8 rounded-lg bg-teal-500/15 text-teal-400 flex items-center justify-center font-bold shrink-0">
-							<HardDrive size={18} />
-						</div>
-						<div className="min-w-0">
-							<h3 id="sensor-catalog-title" className="text-sm sm:text-base font-bold text-[var(--ink)] truncate">
-								Каталог радиовизиографов и датчиков
-							</h3>
-							<p className="text-xs text-[var(--muted)] truncate hidden sm:block">
-								30+ сертифицированных моделей: Vatech, Carestream, Dexis, Planmeca, Sirona, Woodpecker
-							</p>
-						</div>
-					</div>
-
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						className="w-8 px-0 text-[var(--muted)] hover:text-[var(--ink)] border border-[var(--line)] shrink-0"
-						aria-label="Закрыть окно"
-						data-testid="btn-close-sensor-catalog"
-					>
-						<X size={16} className="shrink-0" />
-					</DenteButton>
-				</header>
-
+			}
+		>
+			<div className="flex flex-col gap-3 select-none">
 				{/* Панель поиска и фильтрации */}
-				<div className="p-3 sm:p-4 border-b border-[var(--line)] bg-[var(--paper)] space-y-2.5 shrink-0">
-					<div className="relative">
-						<Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted)] pointer-events-none" />
-						<input
-							type="text"
-							value={searchQuery}
-							onChange={(e) => setSearchQuery(e.target.value)}
-							placeholder="Поиск по модели, производителю, технологии или оптическому разрешению..."
-							className="w-full h-9 pl-9 pr-3 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--muted)] outline-none focus:border-teal-500 transition-colors"
-							data-testid="sensor-catalog-search-input"
-						/>
-					</div>
+				<div className="space-y-2.5 shrink-0">
+					<DenteInput
+						type="text"
+						value={searchQuery}
+						onChange={(e) => setSearchQuery(e.target.value)}
+						onClear={() => setSearchQuery("")}
+						leftIcon={<Search className="w-4 h-4" />}
+						placeholder="Поиск по модели, производителю, технологии или оптическому разрешению..."
+						data-testid="sensor-catalog-search-input"
+					/>
 
 					{/* Бренд-чипы */}
 					<div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
@@ -276,31 +237,9 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 						})
 					)}
 				</div>
-
-				{/* Нижняя информационная плашка */}
-				<footer className="px-4 py-2.5 border-t border-[var(--line)] bg-[var(--paper-soft)] shrink-0 flex items-center justify-between text-xs text-[var(--muted)]">
-					<div className="flex items-center gap-1.5 truncate">
-						<ShieldCheck size={14} className="text-teal-400 shrink-0" />
-						<span className="truncate">Бесконфликтный захват: совместим с внешними программами и Hot Folder</span>
-					</div>
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						onClick={onClose}
-						className="secondary-button px-3.5 text-xs font-semibold shrink-0"
-						data-testid="btn-close-sensor-catalog-footer"
-					>
-						Готово
-					</DenteButton>
-				</footer>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	if (typeof document !== "undefined") {
-		return createPortal(modalContent, document.body);
-	}
-	return modalContent;
 };
 
 export default UniversalSensorCatalogModal;

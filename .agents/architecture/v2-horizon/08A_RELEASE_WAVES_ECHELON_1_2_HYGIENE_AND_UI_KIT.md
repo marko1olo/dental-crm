@@ -435,7 +435,7 @@
 
 ---
 
-### `W11` · Полная Зачистка `imaging/`, `radiology/`, `diagnostics/` & `photography/` (`414` raw, Darkroom Канон и РЗН-Граница, `F3 / F11`) — **🟡 PARTIAL (`H-10`: `imaging/`, `diagnostics/`, `photography/` ✅ DONE `283→0` raw, `174/174` PASS, `31 PNG ACCEPT`; `radiology/` `6acdb58d` 🔒 IN PROGRESS)**
+### `W11` · Полная Зачистка `imaging/`, `radiology/`, `diagnostics/` & `photography/` (`414` raw, Darkroom Канон и РЗН-Граница, `F3 / F11`) — **✅ DONE (`H-10`: `4096f2455c` `283→0` raw, `174/174` PASS, `31 PNG ACCEPT`; `W11-Radiology` ✅ DONE: `105` файлов, `0` raw / `0` scope `tsc`, `82/82 + 48/48` PASS, `5` Darkroom PNG `2× flash ACCEPT`)**
 **Приоритет:** 🟠 P1 (визуальная диагностика, рентген Darkroom и фотопротокол без белых пятен и утечек `ObjectURL`) | **DDL:** Нет
 
 #### I. Контекст, живая телеметрия на диске и бизнес-цена дефекта

@@ -1,15 +1,12 @@
 import {
-	Activity,
 	CheckCircle2,
 	ExternalLink,
 	FileText,
 	Mic,
 	MicOff,
 	Save,
-	X,
 } from "lucide-react";
 import React from "react";
-import { createPortal } from "react-dom";
 import { showToast } from "../../GlobalToast";
 import { CEPHALOMETRIC_LANDMARKS } from "../../orthodontics/cephalometricMath";
 import {
@@ -26,7 +23,7 @@ import {
 	CephTab1BottomActions,
 } from "./CephAnalysisControls";
 import type { CephalometricAnalysisModalProps } from "./types";
-import { DenteButton } from "../../ui";
+import { DenteButton, ResponsiveModalSurface } from "../../ui";
 
 if (typeof document !== "undefined") {
 	import("./CephalometricAnalysisModal.css");
@@ -92,107 +89,82 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 		toggleVoiceListening,
 	} = useCephLandmarks(props);
 
-	if (!isOpen) return null;
+	const headerActions = (
+		<div className="flex items-center gap-2 flex-wrap">
+			{isVoiceListening && (
+				<div className="ceph-voice-bar hidden md:inline-flex" title="Идет голосовая диктовка ориентиров">
+					<Mic size={14} className="animate-pulse text-[var(--primary)]" />
+					<span className="max-w-[180px] truncate">{voiceInterimText || "Слушаю («точка Назион», «точка А»)..."}</span>
+				</div>
+			)}
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={toggleVoiceListening}
+				className={`px-3 text-xs ${isVoiceListening ? "!bg-[var(--primary)]/15 !border-[var(--primary)] !text-[var(--primary)] animate-pulse" : ""}`}
+				title="Голосовая диктовка ориентиров цефалометрии"
+				data-testid="ceph-voice-toggle-btn"
+				leftIcon={isVoiceListening ? <MicOff size={14} /> : <Mic size={14} />}
+			>
+				<span className="hidden sm:inline">{isVoiceListening ? "Стоп голос" : "Голос"}</span>
+			</DenteButton>
 
-	const modalContent = (
-		<div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-md overflow-hidden" role="dialog" aria-modal="true" aria-label="Ортодонтический цефалометрический анализ ТРГ" data-testid="cephalometric-analysis-modal">
-			<div className="ceph-workstation-root relative w-full max-w-[1410px] h-[92vh] max-h-[92vh] bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[var(--ink)]">
-				<header className="flex items-center justify-between px-3 sm:px-6 py-2.5 border-b border-[var(--line)] bg-[var(--paper-strong)] shrink-0">
-					<div className="flex items-center gap-2.5 sm:gap-3 shrink-0 mr-4">
-						<div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/40 flex items-center justify-center text-[var(--primary)] shadow-sm shrink-0">
-							<Activity size={20} className="sm:w-5 sm:h-5" />
-						</div>
-						<div>
-							<div className="flex items-center gap-2 flex-wrap">
-								<h2 className="text-sm sm:text-base font-bold tracking-tight text-[var(--ink)] m-0 whitespace-nowrap" aria-label="Цефалометрический трекер ТРГ">
-									Цефалометрический анализ ТРГ
-									<span className="sr-only">Цефалометрический трекер ТРГ</span>
-								</h2>
-								<span className="text-[10px] sm:text-xs font-semibold bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/30 px-2 py-0.5 rounded-lg shrink-0 whitespace-nowrap">
-									Steiner / Tweed / Downs / Ricketts / McNamara
-								</span>
-							</div>
-							<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5 whitespace-nowrap">
-								{patientName ? `Пациент: ${patientName}` : "Ортодонтический модуль"} {patientId ? `• ID: ${patientId}` : ""} · Медицинская карта
-							</p>
-						</div>
-					</div>
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={handleOpenPopoutStudio}
+				data-testid="btn-ceph-popout-window"
+				className="px-3 text-xs"
+				title="Открыть полноэкранную студию цефалометрии на втором мониторе для демонстрации пациенту"
+				leftIcon={<ExternalLink size={14} />}
+			>
+				<span className="whitespace-nowrap">2-й монитор</span>
+			</DenteButton>
 
-					<div className="flex items-center gap-2 shrink-0">
-						{isVoiceListening && (
-							<div className="ceph-voice-bar hidden md:inline-flex" title="Идет голосовая диктовка ориентиров">
-								<Mic size={14} className="animate-pulse text-[var(--primary)]" />
-								<span className="max-w-[180px] truncate">{voiceInterimText || "Слушаю («точка Назион», «точка А»)..."}</span>
-							</div>
-						)}
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={toggleVoiceListening}
-							className={`px-3 text-xs ${isVoiceListening ? "!bg-[var(--primary)]/15 !border-[var(--primary)] !text-[var(--primary)] animate-pulse" : ""}`}
-							title="Голосовая диктовка ориентиров цефалометрии"
-							data-testid="ceph-voice-toggle-btn"
-							leftIcon={isVoiceListening ? <MicOff size={14} /> : <Mic size={14} />}
-						>
-							<span className="hidden sm:inline">{isVoiceListening ? "Стоп голос" : "Голос"}</span>
-						</DenteButton>
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={handleSaveConsultationWithoutCeph}
+				data-testid="save-consultation-without-ceph-btn"
+				className="px-3 text-xs"
+				title="Сохранить консультацию ортодонта в карту без полного расчерчивания ТРГ"
+				leftIcon={<Save size={14} />}
+			>
+				<span className="hidden xl:inline whitespace-nowrap">Консультация без ТРГ</span>
+				<span className="xl:hidden whitespace-nowrap">Без ТРГ</span>
+			</DenteButton>
 
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={handleOpenPopoutStudio}
-							data-testid="btn-ceph-popout-window"
-							className="px-3 text-xs"
-							title="Открыть полноэкранную студию цефалометрии на втором мониторе для демонстрации пациенту"
-							leftIcon={<ExternalLink size={14} />}
-						>
-							<span className="whitespace-nowrap">2-й монитор</span>
-						</DenteButton>
+			<DenteButton
+				type="button"
+				variant="primary"
+				size="sm"
+				onClick={handleInsertToChart}
+				data-testid="btn-insert-ceph-protocol"
+				className="px-4 text-xs font-bold"
+				title="Зафиксировать исследование: В медицинскую карту"
+				aria-label="В медицинскую карту / Сохранить в ЭМК"
+				leftIcon={<FileText size={14} />}
+			>
+				<span className="whitespace-nowrap">Сохранить в ЭМК</span>
+			</DenteButton>
+		</div>
+	);
 
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={handleSaveConsultationWithoutCeph}
-							data-testid="save-consultation-without-ceph-btn"
-							className="px-3 text-xs"
-							title="Сохранить консультацию ортодонта в карту без полного расчерчивания ТРГ"
-							leftIcon={<Save size={14} />}
-						>
-							<span className="hidden xl:inline whitespace-nowrap">Консультация без ТРГ</span>
-							<span className="xl:hidden whitespace-nowrap">Без ТРГ</span>
-						</DenteButton>
-
-						{/* Ровно 1 Primary CTA в шапке (Мандаты 8b, 8e): сохранение в ЭМК и передача в дневник */}
-						<DenteButton
-							type="button"
-							variant="primary"
-							onClick={handleInsertToChart}
-							data-testid="btn-insert-ceph-protocol"
-							className="px-4 text-xs font-bold"
-							title="Зафиксировать исследование: В медицинскую карту"
-							aria-label="В медицинскую карту / Сохранить в ЭМК"
-							leftIcon={<FileText size={14} />}
-						>
-							<span className="whitespace-nowrap">Сохранить в ЭМК</span>
-						</DenteButton>
-
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={onClose}
-							data-testid="ceph-modal-close-btn"
-							aria-label="Закрыть окно цефалометрического анализа"
-							className="min-h-[44px] min-w-[44px] px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						>
-							<X size={18} />
-						</DenteButton>
-					</div>
-				</header>
-
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Цефалометрический анализ ТРГ"
+			subtitle={`${patientName ? `Пациент: ${patientName}` : "Ортодонтический модуль"}${patientId ? ` · ID: ${patientId}` : ""} · Steiner / Tweed / Downs / Ricketts / McNamara`}
+			size="studio"
+			mobilePresentation="fullscreen-sheet"
+			testId="cephalometric-analysis-modal"
+			headerActions={headerActions}
+		>
+			<div className="ceph-workstation-root flex flex-col min-h-[72vh] text-[var(--ink)]">
 				{/* Dedicated Desktop Presets & Diagnostics Strip */}
 				<CephDesktopControlsStrip
 					onApplyPreset={handleApplyPreset}
@@ -366,10 +338,8 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 					</div>
 				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
 }
 
 export default CephalometricAnalysisModal;

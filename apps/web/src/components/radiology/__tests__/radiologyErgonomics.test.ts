@@ -188,6 +188,7 @@ describe("Radiology Ergonomics & Math Suite", () => {
 				isOpen: true,
 				onClose: () => {},
 				initialStudioMode: "implant",
+				initialSidebarOpen: true,
 			}),
 		);
 

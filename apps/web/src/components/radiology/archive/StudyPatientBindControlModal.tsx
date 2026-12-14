@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Link2, Unlink, X } from "lucide-react";
+import { Check, Unlink } from "lucide-react";
 import type { ImagingStudy } from "@dental/shared";
 import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
@@ -14,7 +14,7 @@ import {
 	StudyPatientBindStudyPreview,
 } from "./bindModal/StudyPatientBindStudyPreview";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { DenteButton } from "../../ui";
+import { DenteButton, ResponsiveModalSurface } from "../../ui";
 import {
 	DEMO_FALLBACK_PATIENTS,
 	StudyPatientBindSearchSection,
@@ -272,80 +272,16 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 		}
 	}, [study, onStudyUpdated, onClose]);
 
-	if (!isOpen) return null;
-
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs text-[var(--ink)]"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="bind-control-title"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) onClose();
-			}}
-		>
-			<div
-				className="w-full max-w-xl bg-[var(--paper-strong)] border border-[var(--line)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-				onClick={(e) => e.stopPropagation()}
-				data-testid="study-bind-control-modal"
-			>
-				{/* Header */}
-				<div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
-					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="w-8 h-8 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 flex items-center justify-center shrink-0">
-							<Link2 className="w-4 h-4" />
-						</div>
-						<div className="min-w-0">
-							<h3 id="bind-control-title" className="text-sm font-bold text-[var(--ink)] truncate">
-								Контроль сопоставления КТ / рентгена
-							</h3>
-							<p className="text-xs text-[var(--ink-muted)] truncate">
-								Проверка автопривязки по ФИО и DICOM метаданным
-							</p>
-						</div>
-					</div>
-
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						className="w-8 h-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
-						aria-label="Закрыть"
-						data-testid="btn-close-bind-modal"
-					>
-						<X className="w-4 h-4" />
-					</DenteButton>
-				</div>
-
-				{/* Body */}
-				<div className="p-4 sm:p-5 overflow-y-auto flex-1 flex flex-col gap-4 text-xs">
-					<StudyPatientBindStudyPreview
-						study={study}
-						dicomName={dicomName}
-						dicomBirth={dicomBirth}
-						currentPatientName={currentPatientName}
-						selectedPatient={selectedPatient}
-						confidence={confidence}
-						isCurrentlyBound={isCurrentlyBound}
-					/>
-
-					<StudyPatientBindSearchSection
-						showSearchBox={showSearchBox}
-						setShowSearchBox={setShowSearchBox}
-						searchQuery={searchQuery}
-						isSearching={isSearching}
-						searchResults={searchResults}
-						handleSearchPatients={handleSearchPatients}
-						onSelectPatient={(p) => {
-							setSelectedPatient(p);
-							setShowSearchBox(false);
-						}}
-					/>
-				</div>
-
-				{/* Footer Actions — Mandate 8e: Zero disabled, exactly 1 Primary CTA */}
-				<div className="flex items-center justify-between p-3.5 border-t border-[var(--line)] bg-[var(--paper-soft)] flex-wrap gap-2 shrink-0">
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Контроль сопоставления КТ / рентгена"
+			subtitle="Проверка автопривязки по ФИО и DICOM метаданным"
+			size="md"
+			testId="study-bind-control-modal"
+			footer={
+				<div className="w-full flex items-center justify-between flex-wrap gap-2">
 					<div className="flex items-center gap-2">
 						{isCurrentlyBound && (
 							<DenteButton
@@ -392,8 +328,33 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 						</DenteButton>
 					</div>
 				</div>
+			}
+		>
+			<div className="flex flex-col gap-4 text-xs text-[var(--ink)]">
+				<StudyPatientBindStudyPreview
+					study={study}
+					dicomName={dicomName}
+					dicomBirth={dicomBirth}
+					currentPatientName={currentPatientName}
+					selectedPatient={selectedPatient}
+					confidence={confidence}
+					isCurrentlyBound={isCurrentlyBound}
+				/>
+
+				<StudyPatientBindSearchSection
+					showSearchBox={showSearchBox}
+					setShowSearchBox={setShowSearchBox}
+					searchQuery={searchQuery}
+					isSearching={isSearching}
+					searchResults={searchResults}
+					handleSearchPatients={handleSearchPatients}
+					onSelectPatient={(p) => {
+						setSelectedPatient(p);
+						setShowSearchBox(false);
+					}}
+				/>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };
 

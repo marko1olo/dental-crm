@@ -76,10 +76,16 @@ export function RadiologyModuleModals(p: RadiologyModuleModalsProps) {
 					toothFdiCode={p.selectedStudyForViewer?.toothCode || undefined}
 				/>
 			)}
-			{modals.showSensorViewer && (
-				<div className="fixed inset-0 z-50 bg-black flex flex-col">
+			{modals.showSensorViewer && typeof document !== "undefined" && createPortal(
+				<div
+					data-fullscreen-backdrop="true"
+					data-radiology-darkroom="true"
+					data-theme="dark"
+					className="fixed inset-0 z-50 bg-[#090d11] flex flex-col"
+				>
 					<SensorStudyViewer onClose={() => { modals.setShowSensorViewer(false); p.setSelectedStudyForSensorViewer(null); }} study={p.selectedStudyForSensorViewer ? convertImagingStudyToRadiologyStudy(p.selectedStudyForSensorViewer) : undefined} patientName={p.selectedStudyForSensorViewer?.patientFullName || patientName} medicalCardNumber={cardNum} patientBirthDate={patient?.birthDate || undefined} toothFdiCode={p.selectedStudyForSensorViewer?.toothCode || (activeToothFdi ? String(activeToothFdi) : undefined)} />
-				</div>
+				</div>,
+				document.body
 			)}
 			{modals.showRvgCapture && (
 				<DirectRvgCaptureModal isOpen={modals.showRvgCapture} onClose={() => modals.setShowRvgCapture(false)} patientId={patient?.id || undefined} patientName={patientName} patientCardNumber={cardNum} doctorName={docName} initialToothFdi={activeToothFdi ? String(activeToothFdi) : undefined} />
@@ -97,7 +103,13 @@ export function RadiologyModuleModals(p: RadiologyModuleModalsProps) {
 				<CbctMprImplantStudioModal isOpen={modals.showImplant} onClose={() => modals.setShowImplant(false)} study={p.selectedStudyForStudio ? convertImagingStudyToRadiologyStudy(p.selectedStudyForStudio) : undefined} patientName={p.selectedStudyForStudio?.patientFullName || patientName} patientId={p.selectedStudyForStudio?.patientId || patient?.id || undefined} />
 			)}
 			{modals.showConsultation && typeof document !== "undefined" && createPortal(
-				<div className="fixed inset-0 z-50 bg-[#020617] flex flex-col" data-testid="radiology-consultation-modal-portal">
+				<div
+					data-fullscreen-backdrop="true"
+					data-radiology-darkroom="true"
+					data-theme="dark"
+					className="fixed inset-0 z-50 bg-[#090d11] flex flex-col"
+					data-testid="radiology-consultation-modal-portal"
+				>
 					<RadiologyConsultationSplit patientName={patientName} patientCardNumber={cardNum} patientAge={undefined} patientGender={patient?.gender === "female" ? "Жен." : patient?.gender === "male" ? "Муж." : undefined} activeToothFdi={activeToothFdi || undefined} initialLeftStudy={p.selectedStudyForViewer ? convertImagingStudyToRadiologyStudy(p.selectedStudyForViewer) : undefined} onInsertProtocol={(note) => applyRadiologyProtocolToForm043({ protocol: { id: "consultation-note", titleRu: "Консультация сплит", shortLabel: "Консультация", text: note, category: "norma" }, options: { toothFdi: activeToothFdi ? String(activeToothFdi) : undefined, modalityLabel: "Консультация (Сплит)" }, showNotification: true, copyToClipboard: true })} onClose={() => modals.setShowConsultation(false)} />
 				</div>,
 				document.body

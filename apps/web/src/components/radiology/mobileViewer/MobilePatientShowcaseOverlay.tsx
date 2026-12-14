@@ -54,7 +54,11 @@ export const MobilePatientShowcaseOverlay: React.FC<
 			role="dialog"
 			aria-modal="true"
 			aria-label="Демонстрация снимка пациенту"
-			className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex flex-col justify-between p-4 animate-fade-in"
+			data-fullscreen-backdrop="true"
+			data-radiology-darkroom="true"
+			data-theme="dark"
+			style={{ colorScheme: "dark" }}
+			className="fixed inset-0 z-[100] bg-[#090d11]/95 backdrop-blur-md flex flex-col justify-between p-4 animate-fade-in"
 			data-testid="mobile-patient-showcase-overlay"
 		>
 			<div className="flex items-center justify-between pb-3 border-b border-white/15">

@@ -1,4 +1,5 @@
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { clientLogger } from "../../services/logging/clientLogger";
 /**
  * DENTE CRM — CBCT 16-Bit Look-Up Table (LUT) & HU Windowing Engine
  * Standards: DICOM Part 3 PS 3.3 (C.11.2.1.2 VOI LUT Windowing)
@@ -566,61 +567,103 @@ export function loadDoctorCbctSettings(): DoctorCbctDefaultSettings {
 	try {
 		const raw = window.localStorage?.getItem(DOCTOR_CBCT_SETTINGS_STORAGE_KEY);
 		if (!raw) return CANONICAL_CBCT_SETTINGS;
-		const parsed = JSON.parse(raw) as Record<string, unknown>;
+		const rawParsed: unknown = JSON.parse(raw);
+		if (!rawParsed || typeof rawParsed !== "object" || Array.isArray(rawParsed)) {
+			return CANONICAL_CBCT_SETTINGS;
+		}
+		const getNum = (key: string): number | undefined => {
+			if (key in rawParsed) {
+				const v = Reflect.get(rawParsed, key);
+				return typeof v === "number" ? v : undefined;
+			}
+			return undefined;
+		};
+		const getBool = (key: string): boolean | undefined => {
+			if (key in rawParsed) {
+				const v = Reflect.get(rawParsed, key);
+				return typeof v === "boolean" ? v : undefined;
+			}
+			return undefined;
+		};
+		const getStr = (key: string): string | undefined => {
+			if (key in rawParsed) {
+				const v = Reflect.get(rawParsed, key);
+				return typeof v === "string" ? v : undefined;
+			}
+			return undefined;
+		};
+		const ww = getNum("windowWidth");
+		const wl = getNum("windowLevel");
+		const gm = getNum("gamma");
+		const air = getNum("airCutoffHU");
+		const mprT = getNum("mprThicknessMm");
+		const panoT = getNum("panoThicknessMm");
+		const rawInterp = "interpolationMethod" in rawParsed ? Reflect.get(rawParsed, "interpolationMethod") : undefined;
+		const rawPreset = "defaultPreset" in rawParsed ? Reflect.get(rawParsed, "defaultPreset") : undefined;
+		const rawColorMap = getStr("colorMap");
+		const rawSharpen = getNum("sharpenAmount");
+		const rawCsCount = "crossSectionCount" in rawParsed ? Reflect.get(rawParsed, "crossSectionCount") : undefined;
+		const rawCsStep = "crossSectionStepMm" in rawParsed ? Reflect.get(rawParsed, "crossSectionStepMm") : undefined;
+		const rawBrand = getStr("preferredImplantBrand");
+		const rawMargin = getNum("implantSafetyMarginMm");
+		const rawOverlays = getBool("showOverlays");
+		const rawRulers = getBool("showScaleRulers");
+		const rawTooth = getNum("defaultToothFdi");
 		return {
 			windowWidth:
-				typeof parsed.windowWidth === "number" && parsed.windowWidth >= 400 && parsed.windowWidth <= 6000
-					? parsed.windowWidth
+				ww !== undefined && ww >= 400 && ww <= 6000
+					? ww
 					: CANONICAL_CBCT_SETTINGS.windowWidth,
 			windowLevel:
-				typeof parsed.windowLevel === "number" && parsed.windowLevel >= -1000 && parsed.windowLevel <= 3000
-					? parsed.windowLevel
+				wl !== undefined && wl >= -1000 && wl <= 3000
+					? wl
 					: CANONICAL_CBCT_SETTINGS.windowLevel,
 			gamma:
-				typeof parsed.gamma === "number" && parsed.gamma >= 0.2 && parsed.gamma <= 3.0
-					? Number(parsed.gamma.toFixed(2))
+				gm !== undefined && gm >= 0.2 && gm <= 3.0
+					? Number(gm.toFixed(2))
 					: CANONICAL_CBCT_SETTINGS.gamma,
 			airCutoffHU:
-				typeof parsed.airCutoffHU === "number" && parsed.airCutoffHU >= -1000 && parsed.airCutoffHU <= 0
-					? parsed.airCutoffHU
+				air !== undefined && air >= -1000 && air <= 0
+					? air
 					: CANONICAL_CBCT_SETTINGS.airCutoffHU,
 			mprThicknessMm:
-				typeof parsed.mprThicknessMm === "number" && parsed.mprThicknessMm >= 0 && parsed.mprThicknessMm <= 20
-					? Number(parsed.mprThicknessMm.toFixed(1))
+				mprT !== undefined && mprT >= 0 && mprT <= 20
+					? Number(mprT.toFixed(1))
 					: CANONICAL_CBCT_SETTINGS.mprThicknessMm,
 			panoThicknessMm:
-				typeof parsed.panoThicknessMm === "number" && parsed.panoThicknessMm >= 0.5 && parsed.panoThicknessMm <= 30
-					? Number(parsed.panoThicknessMm.toFixed(1))
+				panoT !== undefined && panoT >= 0.5 && panoT <= 30
+					? Number(panoT.toFixed(1))
 					: CANONICAL_CBCT_SETTINGS.panoThicknessMm,
 			interpolationMethod:
-				isValidInterpolationMethod(parsed.interpolationMethod)
-					? parsed.interpolationMethod
+				isValidInterpolationMethod(rawInterp)
+					? rawInterp
 					: CANONICAL_CBCT_SETTINGS.interpolationMethod,
-			defaultPreset: resolveValidPreset(parsed.defaultPreset),
-			colorMap: typeof parsed.colorMap === "string" ? parsed.colorMap : CANONICAL_CBCT_SETTINGS.colorMap,
+			defaultPreset: resolveValidPreset(rawPreset),
+			colorMap: rawColorMap ?? CANONICAL_CBCT_SETTINGS.colorMap,
 			sharpenAmount:
-				typeof parsed.sharpenAmount === "number" && parsed.sharpenAmount >= 0 && parsed.sharpenAmount <= 1
-					? Number(parsed.sharpenAmount.toFixed(2))
+				rawSharpen !== undefined && rawSharpen >= 0 && rawSharpen <= 1
+					? Number(rawSharpen.toFixed(2))
 					: CANONICAL_CBCT_SETTINGS.sharpenAmount,
-			crossSectionCount: resolveValidCrossSectionCount(parsed.crossSectionCount),
-			crossSectionStepMm: resolveValidCrossSectionStep(parsed.crossSectionStepMm),
+			crossSectionCount: resolveValidCrossSectionCount(rawCsCount),
+			crossSectionStepMm: resolveValidCrossSectionStep(rawCsStep),
 			preferredImplantBrand:
-				typeof parsed.preferredImplantBrand === "string" && parsed.preferredImplantBrand.length > 0
-					? parsed.preferredImplantBrand
+				rawBrand && rawBrand.length > 0
+					? rawBrand
 					: CANONICAL_CBCT_SETTINGS.preferredImplantBrand,
 			implantSafetyMarginMm:
-				typeof parsed.implantSafetyMarginMm === "number" &&
-				parsed.implantSafetyMarginMm >= 1.0 &&
-				parsed.implantSafetyMarginMm <= 4.0
-					? Number(parsed.implantSafetyMarginMm.toFixed(1))
+				rawMargin !== undefined && rawMargin >= 1.0 && rawMargin <= 4.0
+					? Number(rawMargin.toFixed(1))
 					: CANONICAL_CBCT_SETTINGS.implantSafetyMarginMm,
-			showOverlays: typeof parsed.showOverlays === "boolean" ? parsed.showOverlays : true,
-			showScaleRulers: typeof parsed.showScaleRulers === "boolean" ? parsed.showScaleRulers : true,
-			...(typeof parsed.defaultToothFdi === "number" && parsed.defaultToothFdi >= 11 && parsed.defaultToothFdi <= 85
-				? { defaultToothFdi: parsed.defaultToothFdi }
+			showOverlays: rawOverlays ?? true,
+			showScaleRulers: rawRulers ?? true,
+			...(rawTooth !== undefined && rawTooth >= 11 && rawTooth <= 85
+				? { defaultToothFdi: rawTooth }
 				: {}),
 		};
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[cbctLutMath] Failed to parse persisted CBCT settings", err, {
+			module: "cbctLutMath",
+		});
 		return CANONICAL_CBCT_SETTINGS;
 	}
 }

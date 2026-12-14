@@ -1,7 +1,7 @@
 import React from "react";
 import { ADULT_FDI_TEETH } from "../radiologyMath.js";
 import { TOOTH_ZONE_PRESETS } from "../radiologyReferralPrintTemplate.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface RadiologyReferralTeethSectionProps {
 	selectedTeeth: string[];
@@ -82,12 +82,12 @@ export function RadiologyReferralTeethSection({
 			</div>
 
 			<div className="mt-2">
-				<input
+				<DenteInput
 					type="text"
 					value={customTeethInput}
 					onChange={(e) => onChangeCustomInput(e.target.value)}
 					placeholder="Область зубов: 16, 26, 36-38, Все..."
-					className="w-full px-3 h-9 text-xs font-mono rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)]"
+					className="font-mono text-xs"
 				/>
 			</div>
 		</div>

@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from "react";
 import {
-	Eye,
 	FlipHorizontal,
 	FlipVertical,
 	HardDrive,
@@ -10,7 +9,6 @@ import {
 	RotateCcw,
 	RotateCw,
 	Sliders,
-	Sun,
 	UploadCloud,
 } from "lucide-react";
 import {
@@ -22,7 +20,7 @@ import {
 	createRvgGlRenderer,
 	type RvgGlRendererInstance,
 } from "./rvgGlShaderRenderer";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteSelect, DenteSlider } from "../ui";
 
 export interface HotFolderImageCanvasProps {
 	activeItem: HotFolderItem | null;
@@ -47,7 +45,7 @@ export interface HotFolderImageCanvasProps {
 	onApplyPreset: (key: FilterPresetKey) => void;
 	setBrightness: (val: number) => void;
 	setContrast: (val: number) => void;
-	setInvert: React.Dispatch<React.SetStateAction<boolean>>;
+	setInvert?: React.Dispatch<React.SetStateAction<boolean>>;
 	setSharpness?: (val: number) => void;
 	setEnamelHighPass?: (val: number) => void;
 	setPdlSharpening?: (val: number) => void;
@@ -59,6 +57,7 @@ export interface HotFolderImageCanvasProps {
 	onDragOverViewport?: (e: React.DragEvent) => void;
 	onDragLeaveViewport?: (e: React.DragEvent) => void;
 	onDropViewport?: (e: React.DragEvent) => void;
+	readonly defaultShowTools?: boolean | undefined;
 }
 
 export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
@@ -81,7 +80,6 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 	onApplyPreset,
 	setBrightness,
 	setContrast,
-	setInvert,
 	setSharpness,
 	setEnamelHighPass,
 	setPdlSharpening,
@@ -93,10 +91,12 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 	onDragOverViewport,
 	onDragLeaveViewport,
 	onDropViewport,
+	defaultShowTools = false,
 }) => {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const glRendererRef = useRef<RvgGlRendererInstance | null>(null);
 	const [isGlReady, setIsGlReady] = React.useState<boolean>(false);
+	const [showToolsPopover, setShowToolsPopover] = React.useState<boolean>(defaultShowTools);
 
 	// Initialize WebGL 2D renderer and upload image texture
 	useEffect(() => {
@@ -178,16 +178,18 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 
 	return (
 		<main className="hfi-center-panel" data-testid="hfi-center-canvas">
-			{/* Top HUD overlay */}
-			<div className="hfi-canvas-top-hud">
-				<div className="hfi-hud-chip">
-					<HardDrive className="w-3.5 h-3.5 text-teal-400" />
-					<span>
-						{activeItem?.metadata.apparatusModel ?? "Цифровой датчик РВГ"}
-						{activeItem?.metadata.sensorResolution ? ` · ${activeItem.metadata.sensorResolution}` : ""}
-					</span>
+			{/* Top HUD overlay shown only when a study is active */}
+			{activeItem && (
+				<div className="hfi-canvas-top-hud">
+					<div className="hfi-hud-chip">
+						<HardDrive className="w-3.5 h-3.5 text-teal-400" />
+						<span>
+							{activeItem.metadata.apparatusModel}
+							{activeItem.metadata.sensorResolution ? ` · ${activeItem.metadata.sensorResolution}` : ""}
+						</span>
+					</div>
 				</div>
-			</div>
+			)}
 
 			{/* Authentic SVG 3x3 Convolution Kernel for Clinical Unsharp Masking */}
 			<svg width="0" height="0" className="absolute pointer-events-none opacity-0" aria-hidden="true">
@@ -258,217 +260,199 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 							/>
 						</>
 					) : (
-						<div className="flex flex-col items-center justify-center p-12 text-slate-500">
-							<ImageIcon className="w-16 h-16 mb-2 opacity-40" />
-							<p className="text-sm">Нет выбранного снимка</p>
+						<div className="flex flex-col items-center justify-center p-10 text-center max-w-sm">
+							<div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3">
+								<ImageIcon className="w-7 h-7 text-slate-400" />
+							</div>
+							<p className="text-sm font-medium text-slate-200 mb-1">Нет выбранного снимка</p>
+							<p className="text-xs text-slate-400">
+								Выберите снимок из очереди слева или перетащите DICOM / PNG файл в эту область
+							</p>
 						</div>
 					)}
 				</div>
 			</div>
 
-			{/* Bottom Floating Control Dock */}
-			<div className="hfi-bottom-dock">
-				{/* Presets row */}
-				<div className="hfi-dock-pill">
-					<div className="hfi-presets-strip">
-						{(Object.keys(FILTER_PRESETS) as FilterPresetKey[]).map((key) => {
-							const p = FILTER_PRESETS[key];
-							const isSelected = activePreset === key;
-							return (
+			{/* Bottom Floating Control Dock (hidden cleanly on Empty State) */}
+			{activeItem && (
+				<div className="hfi-bottom-dock" data-testid="hfi-bottom-dock">
+					{showToolsPopover && (
+						<div
+							className="pointer-events-auto bg-[#0f151b]/95 border border-[var(--line)] rounded-xl p-3 shadow-2xl flex flex-wrap items-center justify-center gap-3 max-w-full"
+							data-testid="hfi-tools-popover"
+						>
+							{setSharpness && (
+								<div className="hfi-slider-group min-w-[128px]">
+									<DenteSlider
+										label="Резкость"
+										min={0}
+										max={100}
+										step={1}
+										value={sharpness}
+										unit="%"
+										onChange={setSharpness}
+										testId="hfi-sharpness-slider"
+										ariaLabel="Регулировка резкости"
+									/>
+								</div>
+							)}
+							<div className="flex items-center gap-1.5">
 								<DenteButton
-									key={key}
 									type="button"
 									variant="ghost"
 									size="sm"
-									onClick={() => onApplyPreset(key)}
-									className={`hfi-preset-chip ${isSelected ? "active" : ""}`}
-									data-testid={`hfi-preset-chip-${key}`}
-									title={p.description}
+									onClick={() => setRotation((prev) => (prev - 90 + 360) % 360)}
+									className="hfi-dock-btn px-0"
+									data-testid="hfi-rotate-ccw-btn"
+									title="Повернуть на 90° против часовой"
 								>
-									{p.label}
+									<RotateCcw className="w-3.5 h-3.5" />
 								</DenteButton>
-							);
-						})}
-					</div>
-				</div>
-
-				{/* Sliders & Tools row */}
-				<div className="hfi-dock-pill">
-					{/* Brightness Slider */}
-					<div className="hfi-slider-group">
-						<span className="hfi-slider-label">
-							<Sun className="w-3.5 h-3.5 text-amber-400" />
-							<span>Яркость</span>
-						</span>
-						<input
-							type="range"
-							min="20"
-							max="200"
-							value={brightness}
-							onChange={(e) => setBrightness(Number(e.target.value))}
-							className="hfi-dock-slider"
-							data-testid="hfi-brightness-slider"
-							aria-label="Регулировка яркости"
-						/>
-						<span className="font-mono text-[10px] w-7 text-right">{brightness}%</span>
-					</div>
-
-					<div className="w-[1px] h-4 bg-slate-700" />
-
-					{/* Contrast Slider */}
-					<div className="hfi-slider-group">
-						<span className="hfi-slider-label">
-							<Eye className="w-3.5 h-3.5 text-teal-400" />
-							<span>Контраст</span>
-						</span>
-						<input
-							type="range"
-							min="50"
-							max="300"
-							value={contrast}
-							onChange={(e) => setContrast(Number(e.target.value))}
-							className="hfi-dock-slider"
-							data-testid="hfi-contrast-slider"
-							aria-label="Регулировка контрастности"
-						/>
-						<span className="font-mono text-[10px] w-7 text-right">{contrast}%</span>
-					</div>
-
-					{/* Sharpness Slider (Unsharp Mask) */}
-					{setSharpness && (
-						<>
-							<div className="w-[1px] h-4 bg-slate-700" />
-							<div className="hfi-slider-group">
-								<span className="hfi-slider-label">
-									<Sliders className="w-3.5 h-3.5 text-teal-300" />
-									<span>Резкость</span>
-								</span>
-								<input
-									type="range"
-									min="0"
-									max="100"
-									value={sharpness}
-									onChange={(e) => setSharpness(Number(e.target.value))}
-									className="hfi-dock-slider"
-									data-testid="hfi-sharpness-slider"
-									aria-label="Регулировка резкости (Unsharp Mask)"
-								/>
-								<span className="font-mono text-[10px] w-7 text-right">{sharpness}%</span>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setRotation((prev) => (prev + 90) % 360)}
+									className="hfi-dock-btn"
+									data-testid="hfi-rotate-btn"
+									title="Повернуть на 90° по часовой"
+									leftIcon={<RotateCw className="w-3.5 h-3.5" />}
+								>
+									<span>{rotation}°</span>
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setFlipH((prev) => !prev)}
+									className={`hfi-dock-btn px-0 ${flipH ? "active" : ""}`}
+									data-testid="hfi-flip-btn"
+									title="Отразить по горизонтали"
+								>
+									<FlipHorizontal className="w-3.5 h-3.5" />
+								</DenteButton>
+								{setFlipV && (
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										onClick={() => setFlipV((prev) => !prev)}
+										className={`hfi-dock-btn px-0 ${flipV ? "active" : ""}`}
+										data-testid="hfi-flip-v-btn"
+										title="Отразить по вертикали"
+									>
+										<FlipVertical className="w-3.5 h-3.5" />
+									</DenteButton>
+								)}
 							</div>
-						</>
+						</div>
 					)}
 
-					<div className="w-[1px] h-4 bg-slate-700" />
+					<div className="hfi-dock-pill">
+						<div className="min-w-[140px]">
+							<DenteSelect
+								ariaLabel="Пресет обработки снимка"
+								value={activePreset}
+								options={(Object.keys(FILTER_PRESETS) as FilterPresetKey[]).map((key) => ({
+									value: key,
+									label: FILTER_PRESETS[key].label,
+								}))}
+								onChange={(val) => {
+									if (val in FILTER_PRESETS) {
+										onApplyPreset(val as FilterPresetKey);
+									}
+								}}
+								className="[&>button]:h-8 [&>button]:min-h-[32px] [&>button]:text-xs"
+								testId="hfi-preset-select"
+							/>
+						</div>
 
-					{/* Invert Button */}
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setInvert((prev) => !prev)}
-						className={`hfi-dock-btn ${invert ? "active" : ""}`}
-						data-testid="hfi-invert-btn"
-						title="Инвертировать ч/б (Негатив)"
-					>
-						<span>Негатив</span>
-					</DenteButton>
+						<div className="w-[1px] h-4 bg-white/15" />
 
-					{/* Rotation CCW */}
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setRotation((prev) => (prev - 90 + 360) % 360)}
-						className="hfi-dock-btn px-0"
-						data-testid="hfi-rotate-ccw-btn"
-						title="Повернуть на 90° против часовой (CCW)"
-					>
-						<RotateCcw className="w-3.5 h-3.5" />
-					</DenteButton>
+						<div className="hfi-slider-group min-w-[116px]">
+							<DenteSlider
+								label="Яркость"
+								min={20}
+								max={200}
+								step={1}
+								value={brightness}
+								unit="%"
+								onChange={setBrightness}
+								testId="hfi-brightness-slider"
+								ariaLabel="Регулировка яркости"
+							/>
+						</div>
 
-					{/* Rotation CW */}
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setRotation((prev) => (prev + 90) % 360)}
-						className="hfi-dock-btn"
-						data-testid="hfi-rotate-btn"
-						title="Повернуть на 90° по часовой (CW)"
-						leftIcon={<RotateCw className="w-3.5 h-3.5" />}
-					>
-						<span>{rotation}°</span>
-					</DenteButton>
+						<div className="w-[1px] h-4 bg-white/15" />
 
-					{/* Flip Horizontal (Mirror X) */}
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setFlipH((prev) => !prev)}
-						className={`hfi-dock-btn px-0 ${flipH ? "active" : ""}`}
-						data-testid="hfi-flip-btn"
-						title="Зеркальное отражение по горизонтали (Mirror X)"
-					>
-						<FlipHorizontal className="w-3.5 h-3.5" />
-					</DenteButton>
+						<div className="hfi-slider-group min-w-[116px]">
+							<DenteSlider
+								label="Контраст"
+								min={50}
+								max={300}
+								step={1}
+								value={contrast}
+								unit="%"
+								onChange={setContrast}
+								testId="hfi-contrast-slider"
+								ariaLabel="Регулировка контрастности"
+							/>
+						</div>
 
-					{/* Flip Vertical (Mirror Y) */}
-					{setFlipV && (
+						<div className="w-[1px] h-4 bg-white/15" />
+
 						<DenteButton
 							type="button"
 							variant="ghost"
 							size="sm"
-							onClick={() => setFlipV((prev) => !prev)}
-							className={`hfi-dock-btn px-0 ${flipV ? "active" : ""}`}
-							data-testid="hfi-flip-v-btn"
-							title="Зеркальное отражение по вертикали (Mirror Y)"
+							onClick={() => setZoom((prev) => Math.max(50, prev - 25))}
+							className="hfi-dock-btn px-0"
+							data-testid="hfi-zoom-out-btn"
+							title="Уменьшить масштаб"
 						>
-							<FlipVertical className="w-3.5 h-3.5" />
+							<Minus className="w-3.5 h-3.5" />
 						</DenteButton>
-					)}
+						<span className="font-mono text-[10px] text-gray-300 w-9 text-center">{zoom}%</span>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setZoom((prev) => Math.min(400, prev + 25))}
+							className="hfi-dock-btn px-0"
+							data-testid="hfi-zoom-in-btn"
+							title="Увеличить масштаб"
+						>
+							<Plus className="w-3.5 h-3.5" />
+						</DenteButton>
 
-					<div className="w-[1px] h-4 bg-slate-700" />
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setShowToolsPopover((prev) => !prev)}
+							className={`hfi-dock-btn gap-1.5 ${showToolsPopover ? "active" : ""}`}
+							data-testid="hfi-tools-toggle-btn"
+							aria-expanded={showToolsPopover}
+							title="Поворот, отражение и резкость"
+							leftIcon={<Sliders className="w-3.5 h-3.5" />}
+						>
+							<span>Коррекция</span>
+						</DenteButton>
 
-					{/* Zoom Controls */}
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setZoom((prev) => Math.max(50, prev - 25))}
-						className="hfi-dock-btn px-0"
-						data-testid="hfi-zoom-out-btn"
-						title="Уменьшить масштаб"
-					>
-						<Minus className="w-3.5 h-3.5" />
-					</DenteButton>
-					<span className="font-mono text-[10px] text-gray-300 w-8 text-center">{zoom}%</span>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setZoom((prev) => Math.min(400, prev + 25))}
-						className="hfi-dock-btn px-0"
-						data-testid="hfi-zoom-in-btn"
-						title="Увеличить масштаб"
-					>
-						<Plus className="w-3.5 h-3.5" />
-					</DenteButton>
-
-					{/* Reset */}
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={onResetView}
-						className="hfi-dock-btn text-[var(--muted,#94a3b8)] hover:text-rose-400"
-						data-testid="hfi-reset-view-btn"
-						title="Сбросить масштаб и положение"
-					>
-						<span>Сброс</span>
-					</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={onResetView}
+							className="hfi-dock-btn text-[var(--muted,#94a3b8)] hover:text-rose-400"
+							data-testid="hfi-reset-view-btn"
+							title="Сбросить масштаб и положение"
+						>
+							<span>Сброс</span>
+						</DenteButton>
+					</div>
 				</div>
-			</div>
+			)}
 		</main>
 	);
 };

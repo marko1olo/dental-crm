@@ -127,35 +127,36 @@
 /* ─── RIGHT PANEL: FDI FORMULA & 043/У BINDING ────────────────────────────── */
 
 .hfi-right-panel {
-	width: 400px;
-	min-width: 350px;
-	max-width: 440px;
-	background: var(--paper, #1e293b);
-	border-left: 1px solid var(--line, #334155);
+	position: relative;
+	width: 286px;
+	min-width: 276px;
+	max-width: 300px;
+	background: #0f151b;
+	border-left: 1px solid rgba(255, 255, 255, 0.12);
 	display: flex;
 	flex-direction: column;
 	flex-shrink: 0;
-	overflow-y: auto;
+	overflow: visible;
 }
 
 .hfi-right-content {
-	padding: 1rem;
+	padding: 0.875rem 0.875rem 1.375rem;
 	display: flex;
 	flex-direction: column;
-	gap: 1rem;
+	gap: 0.875rem;
 	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
 }
 
 .hfi-section-title {
-	font-size: 0.8125rem;
-	font-weight: 800;
-	color: var(--ink, #ffffff);
+	font-size: 0.75rem;
+	font-weight: 700;
+	color: var(--ink, #f1f5f9);
 	margin: 0;
 	display: flex;
 	align-items: center;
 	gap: 0.375rem;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 }
 
 /* FDI Formula Grid */
@@ -163,16 +164,16 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.5rem;
-	padding: 0.75rem;
-	background: var(--paper-strong, #0f172a);
-	border: 1px solid var(--line, #334155);
-	border-radius: 0.875rem;
+	padding: 0.625rem;
+	background: #090d11;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 0.75rem;
 }
 
 .hfi-fdi-quick-presets {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 0.375rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.25rem;
 	width: 100%;
 }
 
@@ -198,10 +199,11 @@
 	border-color: var(--teal, #14b8a6);
 }
 
-.hfi-fdi-quick-chip.active {
-	background: rgba(20, 184, 166, 0.25);
-	border-color: var(--teal, #14b8a6);
-	color: var(--teal, #14b8a6);
+.hfi-fdi-quick-chip.active,
+.hfi-fdi-quick-chip.active.dente-ui-btn {
+	background: #0d9488;
+	border-color: #14b8a6;
+	color: #ffffff;
 	font-weight: 700;
 }
 
@@ -212,40 +214,33 @@
 }
 
 .hfi-fdi-arch-row {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 0.25rem;
+	display: grid;
+	grid-template-columns: repeat(8, minmax(0, 1fr));
+	gap: 3px;
+	width: 100%;
 }
 
 .hfi-fdi-divider {
 	height: 1px;
-	background: var(--line, #334155);
+	background: rgba(255, 255, 255, 0.14);
 	margin: 0.25rem 0;
-	position: relative;
-}
-
-.hfi-fdi-divider::before {
-	content: "";
-	position: absolute;
-	left: 50%;
-	top: -6px;
-	bottom: -6px;
-	width: 1px;
-	background: var(--line, #334155);
 }
 
 .hfi-tooth-btn {
-	width: 32px;
-	height: 32px;
+	width: 100%;
+	min-width: 0;
+	height: 28px;
+	min-height: 28px;
+	padding: 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	border-radius: 0.375rem;
 	font-size: 0.6875rem;
 	font-weight: 700;
-	background: var(--paper, #1e293b);
-	border: 1px solid var(--line, #334155);
+	font-variant-numeric: tabular-nums;
+	background: #131b23;
+	border: 1px solid rgba(255, 255, 255, 0.14);
 	color: var(--ink, #f8fafc);
 	cursor: pointer;
 	transition: all 0.15s ease;

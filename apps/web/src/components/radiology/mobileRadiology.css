@@ -7,7 +7,7 @@
 .mobile-radiology-container {
 	position: fixed;
 	inset: 0;
-	z-index: 100;
+	z-index: 20;
 	width: 100vw;
 	height: 100dvh;
 	display: flex;
@@ -343,7 +343,7 @@
 .mobile-radiology-drawer-overlay {
 	position: fixed;
 	inset: 0;
-	z-index: 100050;
+	z-index: 100;
 	background: rgba(0, 0, 0, 0.65);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
@@ -370,7 +370,7 @@
 	flex-direction: column;
 	border-top-left-radius: 24px;
 	border-top-right-radius: 24px;
-	background: var(--paper-strong, #0f172a);
+	background: var(--paper-strong, #0f151b);
 	color: var(--ink, #f8fafc);
 	border-top: 1px solid var(--line, rgba(255, 255, 255, 0.12));
 	box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.6);
@@ -517,9 +517,9 @@ html[data-theme="light"] .mobile-radiology-thumb-btn.active,
 
 html[data-theme="light"] .mobile-radiology-empty-card,
 [data-theme="light"] .mobile-radiology-empty-card {
-	background: var(--paper, #ffffff);
-	border-color: var(--line, #cbd5e1);
-	color: var(--ink, #0f172a);
+	background: rgba(15, 21, 27, 0.94);
+	border-color: rgba(255, 255, 255, 0.14);
+	color: #f8fafc;
 }
 
 @media (max-width: 840px) {
@@ -531,6 +531,34 @@ html[data-theme="light"] .mobile-radiology-empty-card,
 
 	[data-testid="cbct-mobile-analysis-sheet"] .mobile-bottom-sheet-surface {
 		max-height: 66dvh;
+	}
+}
+
+/* Darkroom token isolation across portals, modals, drawers, toasts, and mobile sliders */
+[data-radiology-darkroom="true"],
+[data-testid="mobile-wl-drawer-backdrop"],
+[data-testid="mobile-studies-drawer-backdrop"],
+[data-testid="cbct-settings-modal-backdrop"],
+body:has([data-radiology-darkroom="true"]) [data-testid="global-toast"] {
+	--paper: #0f151b;
+	--paper-strong: #090d11;
+	--paper-soft: #161e27;
+	--ink: #f1f5f9;
+	--ink-2: #cbd5e1;
+	--ink-muted: #94a3b8;
+	--line: rgba(255, 255, 255, 0.14);
+	--line-strong: rgba(255, 255, 255, 0.24);
+	--line-subtle: rgba(255, 255, 255, 0.08);
+	color-scheme: dark;
+}
+
+@media (max-width: 768px) {
+	[data-radiology-darkroom="true"] .dente-slider-input,
+	[data-testid="mobile-wl-drawer-backdrop"] .dente-slider-input {
+		min-height: 6px;
+		height: 6px;
+		padding: 0;
+		margin: 18px 0;
 	}
 }
 

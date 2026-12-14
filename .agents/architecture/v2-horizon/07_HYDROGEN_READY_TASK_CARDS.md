@@ -7,7 +7,7 @@
 
 ## 📊 Живой дашборд статусов карточек (`2026-12-14`, `HEAD = b6a563e1ae` + L1 wave)
 
-> **Счётчик (`62` карточки на `2026-12-14`):** ✅ `17+` (вкл. `H-7`, `H-8`, `H-9`, **`H-10 ✅ DONE`**, `H-13`, **`H-15 ✅ DONE`**, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`, `H-33`, `H-49 P1`, **`H-54 ✅ DONE`**, `W07R`, `W18`, `W12D`, `W12A`, `P0UiRoutingCopilot`) · 🟡 PARTIAL (`H-1`, `H-11`, `H-14`, `H-17`, `H-49 P2`, `H-52`, `H-57`, `H-58`) · 🔒 IN PROGRESS (`W11-Radiology`, `W12B2`, `W12C`, `H-53`, `H-57AB`) · 🧠 DELEGATED TO NEON (`H-55`, `H-56`) · ⏳ OPEN остальные.
+> **Счётчик (`62` карточки на `2026-12-14`):** ✅ `18+` (вкл. `H-7`, `H-8`, `H-9`, **`H-10+W11 ✅ DONE`**, `H-13`, **`H-15 ✅ DONE`**, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`, `H-33`, `H-49 P1`, **`H-54 ✅ DONE`**, `W07R`, `W18`, `W12D`, `W12A`, `P0UiRoutingCopilot`) · 🟡 PARTIAL (`H-1`, `H-11`, `H-14`, `H-17`, `H-52`, `H-57`, `H-58`) · 🔒 IN PROGRESS (`W12B2`, `W12C`, `H-53`, `H-57AB`, `H-49 P2 + H-42`) · 🧠 DELEGATED TO NEON (`H-55`, `H-56`) · ⏳ OPEN остальные.
 - **✅ УЖЕ ЗАКРЫТЫ И ВЕРИФИЦИРОВАНЫ В `origin/main` (НЕ брать повторно!):**
   - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
   - `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)

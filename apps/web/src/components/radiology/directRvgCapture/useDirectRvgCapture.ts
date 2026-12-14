@@ -321,6 +321,7 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 		fileInputRef: sensorAcq.fileInputRef,
 		isDragOver: sensorAcq.isDragOver,
 		handleFileInputChange: sensorAcq.handleFileInputChange,
+		handleProcessFile: sensorAcq.handleProcessFile,
 		handleViewportDragOver: sensorAcq.handleViewportDragOver,
 		handleViewportDragLeave: sensorAcq.handleViewportDragLeave,
 		handleViewportDrop: sensorAcq.handleViewportDrop,

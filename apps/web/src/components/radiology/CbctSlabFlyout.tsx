@@ -1,7 +1,7 @@
 import React from "react";
 import { Layers, X } from "lucide-react";
 import type { SlabProjectionMode } from "./cbctMprMath";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteSlider } from "../ui";
 
 export interface CbctSlabFlyoutProps {
 	readonly normalizedSlabMode: SlabProjectionMode;
@@ -109,18 +109,15 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 					))}
 				</div>
 
-				<input
-					type="range"
+				<DenteSlider
+					ariaLabel="Толщина слоя (мм)"
 					min={0.0}
 					max={30.0}
 					step={0.25}
 					value={slabThicknessMm}
-					onChange={(e) =>
-						onChangeSlabThicknessMm?.(Number.parseFloat(e.target.value))
-					}
-					style={{ touchAction: "none" }}
-					className="w-full accent-[var(--primary)] min-h-[32px] cursor-pointer bg-transparent cbct-mpr-range-slider"
-					data-testid="cbct-slab-thickness-slider"
+					showValueBadge={false}
+					onChange={(val) => onChangeSlabThicknessMm?.(val)}
+					testId="cbct-slab-thickness-slider"
 				/>
 			</div>
 		</div>

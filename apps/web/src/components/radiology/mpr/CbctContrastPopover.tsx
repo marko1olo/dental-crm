@@ -5,7 +5,7 @@ import {
 	type SlabProjectionMode,
 } from "../cbctMprMath";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSlider } from "../../ui";
 
 export interface CbctContrastPopoverProps {
 	readonly isOpen?: boolean | undefined;
@@ -173,32 +173,21 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 				</div>
 			)}
 
-			{/* Слой ОПТГ панорамы */}
+			{/* Слайдер слоя ОПТГ панорамы */}
 			{onChangePanoThicknessMm && (
-				<div className="flex flex-col gap-1">
-					<div className="flex justify-between items-center text-[10px] font-semibold text-[var(--text-muted)]">
-						<span>Слой ОПТГ (Focal Trough)</span>
-						<span className="font-mono text-[var(--primary)]">
-							{(panoThicknessMm ?? 1.0).toFixed(1)} мм
-						</span>
-					</div>
-					<input
-						type="range"
-						aria-label="Слой ОПТГ (1.0-16.0 мм)"
-						min={1.0}
-						max={16.0}
-						step={0.5}
-						value={panoThicknessMm ?? 1.0}
-						onChange={(e) => onChangePanoThicknessMm(Number(e.target.value))}
-						className="w-full h-1.5 bg-[var(--line)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]"
-						data-testid="cbct-header-slider-pano-thickness"
-					/>
-					<div className="flex justify-between text-[9px] text-[var(--text-muted)] font-mono">
-						<span>1.0 мм (тонкий)</span>
-						<span>8.0 мм</span>
-						<span>16.0 мм (широкий)</span>
-					</div>
-				</div>
+				<DenteSlider
+					label="Слой ОПТГ (Focal Trough)"
+					min={1.0}
+					max={16.0}
+					step={0.5}
+					value={panoThicknessMm ?? 1.0}
+					unit="мм"
+					formatValue={(val) => val.toFixed(1)}
+					onChange={onChangePanoThicknessMm}
+					showMinMax
+					testId="cbct-header-slider-pano-thickness"
+					ariaLabel="Слой ОПТГ (1.0-16.0 мм)"
+				/>
 			)}
 
 			{/* Режим рендеринга среза */}
@@ -252,51 +241,29 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 
 			{/* Слайдеры Window Width / Window Level */}
 			<div className="flex flex-col gap-2 pt-1 border-t border-[var(--line)]">
-				<div className="flex flex-col gap-0.5">
-					<div className="flex justify-between text-xs">
-						<span className="text-[var(--ink-muted)]">Контраст (ширина окна W):</span>
-						<span className="font-mono font-semibold text-[var(--ink)]">
-							{windowWidth} HU
-						</span>
-					</div>
-					<input
-						type="range"
-						min={400}
-						max={6000}
-						step={50}
-						value={windowWidth}
-						onChange={(e) => onChangeWindowWidth?.(Number(e.target.value))}
-						className="w-full h-1.5 bg-[var(--line)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]"
-						data-testid="cbct-header-slider-ww"
-					/>
-					<div className="flex justify-between text-[9px] text-[var(--ink-muted)] font-mono">
-						<span>Контрастный (400)</span>
-						<span>Широкий (6000)</span>
-					</div>
-				</div>
+				<DenteSlider
+					label="Контраст (ширина окна W)"
+					min={400}
+					max={6000}
+					step={50}
+					value={windowWidth}
+					unit="HU"
+					onChange={(val) => onChangeWindowWidth?.(val)}
+					showMinMax
+					testId="cbct-header-slider-ww"
+				/>
 
-				<div className="flex flex-col gap-0.5">
-					<div className="flex justify-between text-xs">
-						<span className="text-[var(--ink-muted)]">Яркость (уровень окна L):</span>
-						<span className="font-mono font-semibold text-[var(--primary)]">
-							{windowLevel} HU
-						</span>
-					</div>
-					<input
-						type="range"
-						min={-200}
-						max={1500}
-						step={25}
-						value={windowLevel}
-						onChange={(e) => onChangeWindowLevel?.(Number(e.target.value))}
-						className="w-full h-1.5 bg-[var(--line)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]"
-						data-testid="cbct-header-slider-wl"
-					/>
-					<div className="flex justify-between text-[9px] text-[var(--ink-muted)] font-mono">
-						<span>Темный (-200)</span>
-						<span>Светлый (+1500)</span>
-					</div>
-				</div>
+				<DenteSlider
+					label="Яркость (уровень окна L)"
+					min={-200}
+					max={1500}
+					step={25}
+					value={windowLevel}
+					unit="HU"
+					onChange={(val) => onChangeWindowLevel?.(val)}
+					showMinMax
+					testId="cbct-header-slider-wl"
+				/>
 			</div>
 		</div>
 	);

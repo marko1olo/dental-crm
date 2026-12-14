@@ -1,4 +1,5 @@
 import type React from "react";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import type {
 	CbctVoxelVolume,
@@ -88,7 +89,8 @@ export function handleNerveMouseDown(ctx: NerveInteractionContext): void {
 	}
 
 	if (nervePoints.length === 1 && volume) {
-		const startSeed = nervePoints[0]!;
+		const startSeed = nervePoints[0];
+		if (!startSeed) return;
 		const endSeed = pointMm;
 		setNervePoints([startSeed, endSeed]);
 		showToast(
@@ -103,7 +105,10 @@ export function handleNerveMouseDown(ctx: NerveInteractionContext): void {
 					"success",
 				);
 			})
-			.catch(() => {
+			.catch((err: unknown) => {
+				clientLogger.warn("[nerveInteractionHandlers] Nerve tracing fallback to 2-seed line", err, {
+					module: "nerveInteractionHandlers",
+				});
 				setNervePoints([startSeed, endSeed]);
 				showToast("Зафиксированы 2 точки канала IAN", "info");
 			});

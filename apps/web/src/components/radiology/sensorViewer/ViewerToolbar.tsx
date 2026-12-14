@@ -14,7 +14,6 @@ import {
 	SplitSquareHorizontal,
 	Trash2,
 	X,
-	Zap,
 } from "lucide-react";
 import { RadiologyQuickFiltersPanel } from "../RadiologyQuickFiltersPanel.js";
 import { RADIOLOGY_STANDARD_PROTOCOLS } from "../radiologyProtocols.js";
@@ -72,7 +71,7 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 	const activeModalityLabel =
 		activeStudy && "modalityLabel" in activeStudy && typeof activeStudy.modalityLabel === "string"
 			? activeStudy.modalityLabel
-			: "Прицельный снимок RVG";
+			: "Прицельный снимок";
 
 	if (isFullscreen) {
 		return null;
@@ -86,56 +85,53 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 				style={{ paddingTop: "max(8px, env(safe-area-inset-top, 8px))" }}
 			>
 				<div className="flex items-center gap-2 min-w-0">
-					<span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-[var(--teal,#0d9488)] text-white shrink-0">
-						Dente 2D
+					<span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-[var(--primary)] text-white shrink-0">
+						Рентген
 					</span>
 					<div className="flex flex-col min-w-0">
 						<span className="text-white font-semibold text-xs truncate">
 							{activePatientName}
 						</span>
 						<span className="text-[10px] text-slate-400 truncate">
-							{effectiveTooth ? `Зуб #${effectiveTooth} • ` : ""}{activeModalityLabel}
+							{effectiveTooth ? `Зуб #${effectiveTooth} · ` : ""}{activeModalityLabel}
 						</span>
 					</div>
 				</div>
-				<div className="flex items-center gap-1.5 shrink-0">
-					{/* Norma button on mobile */}
+				<div className="flex items-center gap-2 shrink-0">
 					<DenteButton
 						variant="secondary"
 						size="sm"
 						onClick={handleInsertNorma}
-						className={`h-7 min-h-0 px-2 py-1 rounded font-bold text-[10px] gap-1 ${
+						className={`[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-3 rounded-lg font-medium text-xs gap-1.5 ${
 							isNormaApplied
-								? "bg-[#10b981]/25 border-[#10b981] text-[#a7f3d0] hover:bg-[#10b981]/35"
-								: "bg-[#064e3b] border-[#10b981] text-[#a7f3d0] hover:bg-[#047857]"
+								? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
+								: "border-[var(--line)] text-[var(--ink)]"
 						}`}
 						title="Внести норму патологии в медицинскую карту"
-						leftIcon={isNormaApplied ? <CheckCircle2 size={11} className="shrink-0" /> : <Zap size={11} className="text-[#34d399] shrink-0" />}
+						leftIcon={<CheckCircle2 size={15} className="text-[var(--primary)] shrink-0" />}
 					>
 						<span>Норма</span>
 					</DenteButton>
-					{/* Fullscreen toggle */}
 					<DenteButton
 						variant="secondary"
 						size="sm"
 						onClick={() => setIsFullscreen((prev) => !prev)}
-						className="h-7 min-h-0 w-7 px-0 text-slate-300"
+						className="[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:min-w-[44px] [&.dente-ui-btn]:w-11 [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-0 rounded-lg border-[var(--line)] text-[var(--ink)]"
 						title="Полноэкранный режим"
 						aria-label="Полноэкранный режим"
 					>
-						{isFullscreen ? <Minimize2 size={14} className="shrink-0" /> : <Maximize2 size={14} className="shrink-0" />}
+						{isFullscreen ? <Minimize2 size={16} className="shrink-0" /> : <Maximize2 size={16} className="shrink-0" />}
 					</DenteButton>
-					{/* Close button */}
 					{onClose && (
 						<DenteButton
-							variant="ghost"
+							variant="secondary"
 							size="sm"
 							onClick={handleClose}
-							className="h-7 min-h-0 w-7 px-0 text-slate-400 hover:text-white border border-[var(--line)]"
+							className="[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:min-w-[44px] [&.dente-ui-btn]:w-11 [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-0 rounded-lg border-[var(--line)] text-[var(--ink)] hover:text-white"
 							title="Закрыть"
 							aria-label="Закрыть"
 						>
-							<X size={14} className="shrink-0" />
+							<X size={16} className="shrink-0" />
 						</DenteButton>
 					)}
 				</div>
@@ -150,8 +146,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 		>
 			{/* Left: Brand Badge & Interactive Tools */}
 			<div className="flex items-center gap-2">
-				<span className="px-2 py-0.5 rounded font-semibold text-[11px] bg-[var(--teal,#0d9488)] text-white">
-					Dente 2D
+				<span className="px-2 py-0.5 rounded font-semibold text-[11px] bg-[var(--primary)] text-white">
+					Рентген
 				</span>
 
 				{/* Tool Toggle: Pan / Ruler / Curved Canal / Loupe */}
@@ -292,12 +288,12 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 					onClick={handleInsertNorma}
 					className={`px-2.5 font-medium text-xs gap-1.5 whitespace-nowrap ${
 						isNormaApplied
-							? "bg-[#10b981]/25 border-[#10b981] text-[#a7f3d0] hover:bg-[#10b981]/35"
-							: "bg-[#064e3b] border-[#10b981] text-[#a7f3d0] hover:bg-[#047857]"
+							? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
+							: "border-[var(--line)] text-[var(--ink)]"
 					}`}
 					data-testid="btn-sensor-norma"
 					title="Внести заключение о норме в медицинскую карту"
-					leftIcon={isNormaApplied ? <CheckCircle2 size={12} className="shrink-0" /> : <Zap size={12} className="text-[#34d399] shrink-0" />}
+					leftIcon={<CheckCircle2 size={12} className="text-[var(--primary)] shrink-0" />}
 				>
 					<span>{isNormaApplied ? "Норма внесена" : "Норма: патологии нет"}</span>
 				</DenteButton>

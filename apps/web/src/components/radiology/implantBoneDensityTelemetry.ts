@@ -110,10 +110,12 @@ function extractVec3Coord(p: unknown): Vec3 {
 		return [Number(p[0]) || 0, Number(p[1]) || 0, Number(p[2]) || 0];
 	}
 	if (p && typeof p === "object") {
-		const obj = p as Record<string, unknown>;
-		const x = Number(obj.x) || 0;
-		const y = Number(obj.y) || 0;
-		const z = Number(obj.z) || 0;
+		const rawX = "x" in p ? Reflect.get(p, "x") : 0;
+		const rawY = "y" in p ? Reflect.get(p, "y") : 0;
+		const rawZ = "z" in p ? Reflect.get(p, "z") : 0;
+		const x = Number(rawX) || 0;
+		const y = Number(rawY) || 0;
+		const z = Number(rawZ) || 0;
 		return [x, y, z];
 	}
 	return [0, 0, 0];

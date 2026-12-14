@@ -1,61 +1,28 @@
 import React from "react";
-import { FileText, Printer, Scan, ShieldCheck, X } from "lucide-react";
+import { FileText, Printer, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../ui";
 
 export interface RadiologyReferralHeaderProps {
-	patientFullName: string;
-	patientCard: string;
-	docName: string;
+	patientFullName?: string;
+	patientCard?: string;
+	docName?: string;
 	activeTab: "form" | "preview";
 	setActiveTab: (tab: "form" | "preview") => void;
-	onClose: () => void;
+	onClose?: () => void;
 }
 
 export function RadiologyReferralHeader({
-	patientFullName, patientCard, docName, activeTab, setActiveTab, onClose,
+	activeTab, setActiveTab,
 }: RadiologyReferralHeaderProps) {
 	return (
-		<header className="flex items-center justify-between px-6 py-3.5 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
-			<div className="flex items-center gap-3.5">
-				<div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-[var(--teal-surface)] border border-[var(--teal-soft)] text-[var(--teal)]">
-					<Scan className="w-5 h-5" />
-				</div>
-				<div>
-					<div className="flex items-center gap-2">
-						<h2 className="text-base font-bold text-[var(--ink)]">Направление на КЛКТ и 3D-диагностику</h2>
-						<span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--teal-surface)] text-[var(--teal)] border border-[var(--teal-soft)]">
-							Стандартный протокол
-						</span>
-					</div>
-					<p className="text-xs text-[var(--muted)]">
-						Пациент: <strong className="text-[var(--ink)]">{patientFullName}</strong> · Карта: {patientCard} · Направил: {docName}
-					</p>
-				</div>
-			</div>
-
-			<div className="flex items-center gap-2">
-				<div className="dente-segmented-bar" data-testid="referral-tab-bar">
-					<DenteButton variant="ghost" size="sm" onClick={() => setActiveTab("form")} className={`dente-segmented-item ${activeTab === "form" ? "active" : ""}`} data-testid="referral-tab-form">
-						Параметры FOV
-					</DenteButton>
-					<DenteButton variant="ghost" size="sm" onClick={() => setActiveTab("preview")} className={`dente-segmented-item ${activeTab === "preview" ? "active" : ""}`} data-testid="referral-tab-preview">
-						Бланк и QR
-					</DenteButton>
-				</div>
-
-				<DenteButton
-					variant="ghost"
-					size="sm"
-					onClick={onClose}
-					className="h-8 w-8 px-0 border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-					title="Закрыть (Esc)"
-					aria-label="Закрыть"
-					data-testid="referral-modal-close-btn"
-				>
-					<X className="w-4 h-4 shrink-0" />
-				</DenteButton>
-			</div>
-		</header>
+		<div className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] inline-flex items-center gap-1" data-testid="referral-tab-bar">
+			<DenteButton variant={activeTab === "form" ? "secondary" : "ghost"} size="sm" onClick={() => setActiveTab("form")} className={`h-7 px-2.5 text-xs ${activeTab === "form" ? "shadow-xs font-semibold" : ""}`} data-testid="referral-tab-form">
+				Параметры FOV
+			</DenteButton>
+			<DenteButton variant={activeTab === "preview" ? "secondary" : "ghost"} size="sm" onClick={() => setActiveTab("preview")} className={`h-7 px-2.5 text-xs ${activeTab === "preview" ? "shadow-xs font-semibold" : ""}`} data-testid="referral-tab-preview">
+				Бланк и QR
+			</DenteButton>
+		</div>
 	);
 }
 
@@ -67,13 +34,13 @@ export interface RadiologyReferralFooterProps {
 
 export function RadiologyReferralFooter({ onClose, onInsertToDiary, onPrint }: RadiologyReferralFooterProps) {
 	return (
-		<footer className="flex items-center justify-between px-6 py-3.5 border-t border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
+		<div className="w-full flex flex-wrap items-center justify-between gap-3">
 			<div className="flex items-center gap-2 text-xs text-[var(--muted)]">
-				<ShieldCheck className="w-4 h-4 text-[var(--teal)]" />
+				<ShieldCheck className="w-4 h-4 text-[var(--teal)] shrink-0" />
 				<span>Готово к моментальной печати и прикреплению к карте.</span>
 			</div>
 
-			<div className="flex items-center gap-2.5">
+			<div className="flex flex-wrap items-center gap-2.5">
 				<DenteButton variant="secondary" onClick={onClose} className="px-4 text-[13px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">
 					Отмена
 				</DenteButton>
@@ -84,6 +51,6 @@ export function RadiologyReferralFooter({ onClose, onInsertToDiary, onPrint }: R
 					<span>Печать направления (КЛКТ)</span>
 				</DenteButton>
 			</div>
-		</footer>
+		</div>
 	);
 }

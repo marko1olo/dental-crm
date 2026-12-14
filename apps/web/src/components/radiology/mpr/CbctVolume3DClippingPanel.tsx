@@ -11,7 +11,7 @@
 import React from "react";
 import { Scissors } from "lucide-react";
 import type { Volume3DClippingBox } from "./cbctVolume3DMath";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSlider } from "../../ui";
 
 export interface CbctVolume3DClippingPanelProps {
 	readonly clipping: Volume3DClippingBox;
@@ -89,66 +89,54 @@ export const CbctVolume3DClippingPanel: React.FC<CbctVolume3DClippingPanelProps>
 				</DenteButton>
 			</div>
 
-			{/* Slider 1: Срез позвонков (Z-min) */}
-			<div className="flex flex-col gap-1">
-				<div className="flex justify-between items-center text-[10px]">
-					<span className="text-[var(--ink-muted)] font-medium">Срез позвонков (Z-min)</span>
-					<span className="font-mono text-[var(--primary)]">{Math.round(clipping.clipMin[2] * 100)}%</span>
-				</div>
-				<input
-					type="range"
+			<div
+				onPointerDown={onStartInteraction}
+				onPointerUp={onEndInteraction}
+			>
+				<DenteSlider
+					label="Срез позвонков (Z-min)"
 					min={0}
 					max={70}
 					step={1}
 					value={Math.round(clipping.clipMin[2] * 100)}
-					onPointerDown={onStartInteraction}
-					onPointerUp={onEndInteraction}
-					onChange={(e) => onClipChange("zMin", Number(e.target.value) * 0.01)}
-					className="w-full h-1.5 bg-[var(--line)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]"
-					data-testid="cbct-clip-slider-z-min"
-					aria-label="Срез позвонков (Z-min)"
+					unit="%"
+					onChange={(val) => onClipChange("zMin", val * 0.01)}
+					testId="cbct-clip-slider-z-min"
+					ariaLabel="Срез позвонков (Z-min)"
 				/>
 			</div>
 
-			{/* Slider 2: Срез затылка (Y-max) */}
-			<div className="flex flex-col gap-1">
-				<div className="flex justify-between items-center text-[10px]">
-					<span className="text-[var(--ink-muted)] font-medium">Срез затылка (Y-max)</span>
-					<span className="font-mono text-[var(--primary)]">{Math.round(clipping.clipMax[1] * 100)}%</span>
-				</div>
-				<input
-					type="range"
+			<div
+				onPointerDown={onStartInteraction}
+				onPointerUp={onEndInteraction}
+			>
+				<DenteSlider
+					label="Срез затылка (Y-max)"
 					min={30}
 					max={100}
 					step={1}
 					value={Math.round(clipping.clipMax[1] * 100)}
-					onPointerDown={onStartInteraction}
-					onPointerUp={onEndInteraction}
-					onChange={(e) => onClipChange("yMax", Number(e.target.value) * 0.01)}
-					className="w-full h-1.5 bg-[var(--line)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]"
-					data-testid="cbct-clip-slider-y-max"
-					aria-label="Срез затылка (Y-max)"
+					unit="%"
+					onChange={(val) => onClipChange("yMax", val * 0.01)}
+					testId="cbct-clip-slider-y-max"
+					ariaLabel="Срез затылка (Y-max)"
 				/>
 			</div>
 
-			{/* Slider 3: Корональный срез (X) */}
-			<div className="flex flex-col gap-1">
-				<div className="flex justify-between items-center text-[10px]">
-					<span className="text-[var(--ink-muted)] font-medium">Корональный срез (X)</span>
-					<span className="font-mono text-[var(--primary)]">{Math.round(clipping.clipMax[0] * 100)}%</span>
-				</div>
-				<input
-					type="range"
+			<div
+				onPointerDown={onStartInteraction}
+				onPointerUp={onEndInteraction}
+			>
+				<DenteSlider
+					label="Корональный срез (X)"
 					min={20}
 					max={100}
 					step={1}
 					value={Math.round(clipping.clipMax[0] * 100)}
-					onPointerDown={onStartInteraction}
-					onPointerUp={onEndInteraction}
-					onChange={(e) => onClipChange("xMax", Number(e.target.value) * 0.01)}
-					className="w-full h-1.5 bg-[var(--line)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]"
-					data-testid="cbct-clip-slider-x"
-					aria-label="Корональный срез (X)"
+					unit="%"
+					onChange={(val) => onClipChange("xMax", val * 0.01)}
+					testId="cbct-clip-slider-x"
+					ariaLabel="Корональный срез (X)"
 				/>
 			</div>
 		</div>

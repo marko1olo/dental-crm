@@ -1,18 +1,15 @@
-import React, { useRef } from "react";
-import { Check, Clock, FolderSync, Scan, UploadCloud } from "lucide-react";
+import React from "react";
+import { Check, Clock, FolderSync, Scan } from "lucide-react";
 import { isItemFresh } from "../hotFolderTypes";
 import type { HotFolderIncomingQueueListProps } from "./types";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteFileDropzone } from "../../ui";
 
 export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProps> = ({
 	items,
 	activeItemId,
 	onSelectItem,
 	onDropFile,
-	isDragOver,
-	setIsDragOver,
 }) => {
-	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	return (
 		<>
@@ -113,38 +110,17 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 
 			{/* Область загрузки снимков */}
 			<div className="hfi-left-dropzone">
-				<input
-					ref={fileInputRef}
-					type="file"
+				<DenteFileDropzone
 					accept=".dcm,.dicom,.jpg,.jpeg,.png,.tiff,.tif,.bmp"
-					className="hidden"
-					onChange={(e) => {
-						const file = e.target.files?.[0];
+					onFilesSelected={(files) => {
+						const file = files[0];
 						if (file) onDropFile(file);
 					}}
+					title="Область загрузки снимка"
+					description="Перетащите файл снимка или нажмите для выбора (DICOM, TIFF, PNG, JPG)"
+					selectLabel="Выбрать файл"
+					testId="hfi-dropzone-box"
 				/>
-				<div
-					className={`hfi-dropzone-box ${isDragOver ? "dragover" : ""}`}
-					data-testid="hfi-dropzone-box"
-					onClick={() => fileInputRef.current?.click()}
-					onDragOver={(e) => {
-						e.preventDefault();
-						setIsDragOver(true);
-					}}
-					onDragLeave={() => setIsDragOver(false)}
-					onDrop={(e) => {
-						e.preventDefault();
-						setIsDragOver(false);
-						const file = e.dataTransfer.files?.[0];
-						if (file) onDropFile(file);
-					}}
-				>
-					<UploadCloud className="w-5 h-5 text-teal-400" />
-					<p className="hfi-dropzone-title">Область загрузки снимка</p>
-					<p className="hfi-dropzone-sub">
-						Перетащите файл снимка или нажмите для выбора (DICOM, TIFF, PNG, JPG)
-					</p>
-				</div>
 			</div>
 		</>
 	);

@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { Vec3 } from "@dental/shared/radiology";
-import { CheckCircle2, Layers, Upload } from "lucide-react";
-import { DenteButton, DenteSegmented } from "../../../../ui";
+import { CheckCircle2, Layers } from "lucide-react";
+import { DenteButton, DenteFileDropzone, DenteSegmented } from "../../../../ui";
 import type { CbctVoxelVolume } from "../../../cbctMprMath";
 import {
 	buildRegisteredStlBvhOverlay,
@@ -52,7 +52,6 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 	hidePrimaryButton = false,
 	onRegisterPrimaryAction,
 }) => {
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const [jaw, setJaw] = useState<"maxilla" | "mandible">(defaultJaw);
 	const [mode, setMode] = useState<
 		"three_point_kabsch_icp" | "dual_scan_fiducials"
@@ -64,12 +63,7 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 	const [summary, setSummary] = useState<StlRegistrationSummary | null>(null);
 	const [landmarks, setLandmarks] = useState<Vec3[]>([]);
 
-	const handleFileSelected = async (
-		e: React.ChangeEvent<HTMLInputElement>,
-	) => {
-		const file = e.target.files?.[0];
-		e.target.value = "";
-		if (!file) return;
+	const processSelectedStlFile = async (file: File) => {
 		if (!volume?.data) {
 			setErrorMsg("Сначала загрузите КЛКТ-объём исследования.");
 			return;
@@ -217,27 +211,18 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 				/>
 			</div>
 
-			<input
-				ref={fileInputRef}
-				type="file"
-				accept=".stl,.ply"
-				className="hidden"
-				onChange={handleFileSelected}
-			/>
-
-			<div className="flex flex-wrap gap-1.5">
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="sm"
-					onClick={() => fileInputRef.current?.click()}
+			<div className="flex flex-col gap-1.5">
+				<DenteFileDropzone
+					compact
+					accept=".stl,.ply"
 					disabled={isRunning}
-					className="flex-1 max-md:min-h-[44px]"
-					leftIcon={<Upload className="w-3.5 h-3.5 shrink-0" />}
-					data-testid="cbct-v33d-upload-stl-btn"
-				>
-					<span>{isRunning ? "Обработка..." : "Загрузить скан"}</span>
-				</DenteButton>
+					selectLabel={isRunning ? "Обработка..." : "Загрузить скан (.STL / .PLY)"}
+					testId="cbct-v33d-upload-stl-btn"
+					onFilesSelected={(files) => {
+						const file = files[0];
+						if (file) void processSelectedStlFile(file);
+					}}
+				/>
 
 				<DenteButton
 					type="button"

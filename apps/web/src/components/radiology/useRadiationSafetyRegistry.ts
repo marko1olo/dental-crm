@@ -5,6 +5,7 @@ import {
 } from "@dental/shared";
 import { useEffect, useMemo, useState } from "react";
 import type { RadiationSafetyRecord } from "./radiationSafetyTypes.js";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 
@@ -22,17 +23,20 @@ export function useRadiationSafetyRegistry(
 	useEffect(() => {
 		if (!patientId) return;
 		let active = true;
+		const controller = new AbortController();
 		const load = async () => {
 			try {
 				const res = await fetch(`/api/imaging/studies?patientId=${encodeURIComponent(patientId)}`, {
+					signal: controller.signal,
 					headers: denteClinicalReadHeaders(),
 				});
 				if (!res.ok) return;
-				const json = await res.json();
-				const studies = (json?.data ?? json) as Array<Record<string, unknown>>;
-				if (!Array.isArray(studies) || !active) return;
+				const rawJson: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(rawJson);
+				if (!Array.isArray(unwrapped) || !active) return;
 
-				const loadedRecords: RadiationSafetyRecord[] = studies
+				const loadedRecords: RadiationSafetyRecord[] = unwrapped
+					.filter(isPlainRecord)
 					.filter((s) => s.kind !== "photo")
 					.map((s) => {
 						const kind = String(s.kind || "periapical");
@@ -52,10 +56,10 @@ export function useRadiationSafetyRegistry(
 							? s.radiationDoseMsv
 							: defaultDose;
 						return {
-							id: String(s.id || crypto.randomUUID()),
+							id: typeof s.id === "string" && s.id ? s.id : crypto.randomUUID(),
 							studyDate: typeof s.capturedAt === "string" ? s.capturedAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
 							studyType,
-							anatomicalArea: (typeof s.region === "string" && s.region) || (s.toothCode ? `Зуб #${s.toothCode}` : "Челюстно-лицевая область"),
+							anatomicalArea: (typeof s.region === "string" && s.region) || (s.toothCode ? `Зуб #${String(s.toothCode)}` : "Челюстно-лицевая область"),
 							apparatusName: typeof s.sourceName === "string" && s.sourceName ? s.sourceName : "Цифровой аппарат DENTE",
 							effectiveDoseMsv: doseMsv,
 							effectiveDoseMicrosv: Number((doseMsv * 1000).toFixed(1)),
@@ -71,13 +75,17 @@ export function useRadiationSafetyRegistry(
 					});
 				}
 			} catch (err) {
+				if (err instanceof Error && err.name === "AbortError") return;
 				clientLogger.warn("[RadiationSafetyRegistry] Не удалось загрузить дозиметрию пациента", err, {
 					module: "RadiationSafetyRegistry",
 				});
 			}
 		};
 		void load();
-		return () => { active = false; };
+		return () => {
+			active = false;
+			controller.abort();
+		};
 	}, [patientId]);
 
 	const handleAddStudy = (type: DentalRadiologyStudyType, area: string) => {

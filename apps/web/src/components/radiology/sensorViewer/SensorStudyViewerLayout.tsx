@@ -54,15 +54,18 @@ export const SensorStudyViewerLayout: React.FC<SensorStudyViewerLayoutProps> = (
 	return (
 		<div
 			data-testid="sensor-study-viewer"
+			data-radiology-darkroom="true"
+			data-theme="dark"
 			style={{
 				position: isFullscreen ? "fixed" : "relative",
 				inset: isFullscreen ? 0 : "auto",
-				zIndex: isFullscreen ? 99999 : "auto",
+				zIndex: isFullscreen ? 100 : "auto",
 				width: "100%",
 				height: "100%",
 				display: "flex",
 				flexDirection: "column",
-				backgroundColor: "#020617",
+				backgroundColor: "#090d11",
+				colorScheme: "dark",
 				color: "#f8fafc",
 				userSelect: "none",
 				overflow: "hidden",
@@ -137,7 +140,12 @@ export const SensorStudyViewerLayout: React.FC<SensorStudyViewerLayoutProps> = (
 			/>
 
 			{showConsultationSplit && (
-				<div className="fixed inset-0 z-[100] bg-[#020617] flex flex-col">
+				<div
+					data-fullscreen-backdrop="true"
+					data-radiology-darkroom="true"
+					data-theme="dark"
+					className="fixed inset-0 z-[100] bg-[#090d11] flex flex-col"
+				>
 					<RadiologyConsultationSplit
 						patientName={
 							(activeStudy && "patientName" in activeStudy && typeof activeStudy.patientName === "string"

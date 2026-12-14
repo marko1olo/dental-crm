@@ -6,6 +6,7 @@
 
 import React from "react";
 import type { TunerParams } from "../cbctTunerTypes";
+import { DenteSlider } from "../../../ui";
 
 export interface CbctViewportControlsProps {
 	readonly params: TunerParams;
@@ -83,26 +84,22 @@ export const CbctViewportControls: React.FC<CbctViewportControlsProps> = ({
 					/>
 				</div>
 
-				{/* Axial Z-Scrubbing Slider Bar with 44px Touch Target */}
-				<div className="h-10 bg-zinc-950/95 border-t border-zinc-900 px-2 sm:px-3 flex items-center gap-2.5 shrink-0">
-					<span className="text-[11px] font-mono text-zinc-400 shrink-0 font-medium">Z-срез:</span>
-					<div className="flex-1 flex items-center min-h-[44px] py-1 touch-none">
-						<input
-							type="range"
-							aria-label="Высота среза Z"
-							min={0}
-							max={maxDepth}
-							value={params.sliceZIndex}
-							onChange={(e) =>
-								onSetParams((p) => ({ ...p, sliceZIndex: Number(e.target.value) }))
-							}
-							className="w-full cbct-slider cbct-slider--cyan"
-							data-testid="cbct-tuner-z-slider"
-						/>
-					</div>
-					<span className="text-[11px] font-mono text-cyan-300 w-14 text-right shrink-0 font-semibold">
-						{params.sliceZIndex}/{maxDepth}
-					</span>
+				{/* Axial Z-Scrubbing Slider Bar */}
+				<div className="bg-zinc-950/95 border-t border-zinc-900 px-3 py-1.5 flex items-center gap-2.5 shrink-0">
+					<DenteSlider
+						ariaLabel="Высота среза Z"
+						label="Z-срез"
+						min={0}
+						max={maxDepth}
+						step={1}
+						value={params.sliceZIndex}
+						formatValue={(val) => `${val}/${maxDepth}`}
+						onChange={(val) =>
+							onSetParams((p) => ({ ...p, sliceZIndex: val }))
+						}
+						testId="cbct-tuner-z-slider"
+						className="flex-1"
+					/>
 				</div>
 			</div>
 

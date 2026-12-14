@@ -252,12 +252,12 @@ export const INITIAL_HOT_FOLDER_ITEMS: HotFolderItem[] = [
 ];
 
 export const CLINICAL_PURPOSES = [
-	{ id: "endo_control", label: "Контроль эндодонтического лечения (обтурация каналов)" },
-	{ id: "primary_caries", label: "Первичная диагностика кариеса / пульпита" },
-	{ id: "implant_check", label: "Контроль остеоинтеграции имплантата / костной пластики" },
-	{ id: "periapical_check", label: "Оценка периапикального очага / периодонтита" },
-	{ id: "orthopantomogram", label: "Обзорное исследование зубных рядов (ОПТГ)" },
-	{ id: "marginal_fit", label: "Контроль краевого прилегания ортопедической конструкции" },
+	{ id: "endo_control", label: "Эндо-контроль (обтурация)" },
+	{ id: "primary_caries", label: "Первичный кариес / пульпит" },
+	{ id: "implant_check", label: "Контроль остеоинтеграции" },
+	{ id: "periapical_check", label: "Периапикальная оценка" },
+	{ id: "orthopantomogram", label: "Обзорный снимок (ОПТГ)" },
+	{ id: "marginal_fit", label: "Краевое прилегание" },
 ] as const;
 
 export type FilterPresetKey =
@@ -324,7 +324,7 @@ export const FILTER_PRESETS: Record<
 		pdlSharpening: 0,
 	},
 	sharpen: {
-		label: "Резкость (Шарп)",
+		label: "Резкость",
 		brightness: 100,
 		contrast: 135,
 		invert: false,

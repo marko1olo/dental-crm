@@ -28,6 +28,7 @@ import {
 	sliceStlMeshOnMprPlane,
 	type RegisteredStlMeshOverlay,
 } from "./stlRegistrationWorkerBridge";
+import "./mobileRadiology.css";
 import "./tuner/cbctTunerStyles.css";
 
 export type { StudioMode, ViewLayoutMode, CbctMprImplantStudioModalProps };
@@ -177,9 +178,12 @@ export const CbctMprImplantStudioModal: React.FC<
 			aria-modal="true"
 			aria-label="3D-студия КЛКТ"
 			data-dente-modal-surface="true"
+			data-fullscreen-backdrop="true"
 			data-testid="cbct-studio-modal"
 			data-radiology-darkroom="true"
-			className="fixed inset-0 z-50 flex flex-col bg-[#090d0c] text-[#f1f5f9] font-sans select-none overflow-hidden p-0"
+			data-theme="dark"
+			style={{ colorScheme: "dark" }}
+			className="fixed inset-0 z-50 flex flex-col bg-[#090d11] text-[#f1f5f9] font-sans select-none overflow-hidden p-0"
 		>
 			<div
 				ref={modalContainerRef}
@@ -508,10 +512,10 @@ export const CbctMprImplantStudioModal: React.FC<
 				</main>
 
 				<div
-					className="md:hidden shrink-0 h-14 px-3 border-t border-[var(--line)] bg-[var(--paper-strong)] flex items-center justify-between gap-2"
+					className="md:hidden shrink-0 px-3 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))] border-t border-[var(--line)] bg-[var(--paper-strong)] flex flex-col gap-2"
 					data-testid="cbct-mobile-bottom-bar"
 				>
-					<div className="min-w-0 flex flex-col leading-tight">
+					<div className="min-w-0 flex items-center justify-between gap-2 leading-tight">
 						<span className="text-xs font-semibold text-[var(--ink)] truncate">
 							{studioMode === "endo"
 								? `Зуб #${state.activeCrossSection?.nearestToothFdi || "36"} · Эндо`
@@ -519,19 +523,19 @@ export const CbctMprImplantStudioModal: React.FC<
 						</span>
 						<span className="text-[11px] text-[var(--ink-muted)] truncate">
 							{studioMode === "endo"
-								? "Разбор корневых каналов"
+								? "Корневые каналы"
 								: state.plannedImplants.length >= 2
 									? `${state.plannedImplants.length} опоры · ${state.displayBoneClass}`
 									: `${state.displayBoneClass} · ${state.displayTorque.split(" (")[0]}`}
 						</span>
 					</div>
-					<div className="flex items-center gap-2 shrink-0">
+					<div className="flex items-center gap-2 w-full">
 						<DenteButton
 							type="button"
 							variant="secondary"
 							size="sm"
 							onClick={() => state.setIsSidebarOpen(true)}
-							className="h-11 min-h-[44px] px-3"
+							className="[&.dente-ui-btn]:h-11 [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:px-3.5 shrink-0"
 							data-testid="cbct-mobile-open-panel-btn"
 						>
 							<span>Настроить</span>
@@ -541,7 +545,7 @@ export const CbctMprImplantStudioModal: React.FC<
 							variant="primary"
 							size="sm"
 							onClick={studioMode === "endo" ? ctrl.handleExportToEmr : (ctrl.handleExportCbctToFinance ?? ctrl.handleExportToPlan)}
-							className="h-11 min-h-[44px] px-3.5"
+							className="flex-1 [&.dente-ui-btn]:h-[52px] [&.dente-ui-btn]:min-h-[52px] [&.dente-ui-btn]:px-4 [&.dente-ui-btn]:text-sm [&.dente-ui-btn]:font-semibold"
 							data-testid="cbct-mobile-save-btn"
 						>
 							<span>{studioMode === "endo" ? "В карту" : "В смету"}</span>
@@ -576,7 +580,13 @@ export const CbctMprImplantStudioModal: React.FC<
 				)}
 
 				{state.isComparisonSplitOpen && (
-					<div className="fixed inset-0 z-[100]" data-testid="cbct-comparison-split-overlay">
+					<div
+						className="fixed inset-0 z-[100]"
+						data-fullscreen-backdrop="true"
+						data-radiology-darkroom="true"
+						data-theme="dark"
+						data-testid="cbct-comparison-split-overlay"
+					>
 						<RadiologyConsultationSplit
 							patientName={patientName || state.patientDisplayName}
 							initialLeftStudy={consultationStudy}

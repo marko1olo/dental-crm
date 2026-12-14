@@ -18,7 +18,7 @@ import { CbctLeftDockNavGroup } from "./leftDock/CbctLeftDockNavGroup";
 import { CbctLeftDockMeasureGroup } from "./leftDock/CbctLeftDockMeasureGroup";
 import { CbctLeftDockFilterGroup } from "./leftDock/CbctLeftDockFilterGroup";
 import { CbctLeftDockActionsGroup } from "./leftDock/CbctLeftDockActionsGroup";
-import { DenteButton, DenteSelect } from "../ui";
+import { DenteButton, DenteSelect, DenteSlider } from "../ui";
 
 export * from "./CbctColormapFlyout";
 
@@ -156,39 +156,27 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 						}))}
 					/>
 
-					<label className="flex flex-col gap-1 text-[11px]">
-						<span className="flex justify-between text-[var(--ink-muted)]">
-							<span>Яркость (L)</span>
-							<span className="font-mono text-[var(--ink)]">{Math.round(windowLevel)}</span>
-						</span>
-						<input
-							type="range"
-							min={-1000}
-							max={2500}
-							step={10}
-							value={windowLevel}
-							onChange={(e) => onChangeWindowLevel?.(Number(e.target.value))}
-							data-testid="cbct-wl-flyout-slider-l"
-							className="accent-[var(--primary)] cursor-pointer"
-						/>
-					</label>
+					<DenteSlider
+						label="Яркость (L)"
+						min={-1000}
+						max={2500}
+						step={10}
+						value={windowLevel}
+						formatValue={(val) => String(Math.round(val))}
+						onChange={(val) => onChangeWindowLevel?.(val)}
+						testId="cbct-wl-flyout-slider-l"
+					/>
 
-					<label className="flex flex-col gap-1 text-[11px]">
-						<span className="flex justify-between text-[var(--ink-muted)]">
-							<span>Контраст (W)</span>
-							<span className="font-mono text-[var(--ink)]">{Math.round(windowWidth)}</span>
-						</span>
-						<input
-							type="range"
-							min={300}
-							max={5000}
-							step={50}
-							value={windowWidth}
-							onChange={(e) => onChangeWindowWidth?.(Number(e.target.value))}
-							data-testid="cbct-wl-flyout-slider-w"
-							className="accent-[var(--primary)] cursor-pointer"
-						/>
-					</label>
+					<DenteSlider
+						label="Контраст (W)"
+						min={300}
+						max={5000}
+						step={50}
+						value={windowWidth}
+						formatValue={(val) => String(Math.round(val))}
+						onChange={(val) => onChangeWindowWidth?.(val)}
+						testId="cbct-wl-flyout-slider-w"
+					/>
 
 					<div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[var(--line)]">
 						{onToggleInvertColors && (

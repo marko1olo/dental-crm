@@ -5,6 +5,7 @@ import {
 	type MultiImplantFixtureInput,
 } from "@dental/shared/radiology";
 import { ChevronDown, ChevronRight, Box } from "lucide-react";
+import { DenteButton, DenteSegmented } from "../../../../ui";
 import type { CbctVoxelVolume, Point3D } from "../../../cbctMprMath";
 import type { DentalArchCurve } from "../../../dentalCurveEngine";
 import type { RegisteredStlMeshOverlay } from "../../../stlRegistrationWorkerBridge";
@@ -171,10 +172,13 @@ export const CbctV33dDigitalLabPanel: React.FC<
 			data-testid="cbct-v33d-digital-lab-panel"
 		>
 			{showAccordionHeader && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
+					fullWidth
 					onClick={() => setIsExpanded((v) => !v)}
-					className="w-full border-0 appearance-none flex items-center justify-between px-2.5 py-2 max-md:min-h-[44px] text-left bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] transition-colors"
+					className="justify-between px-2.5 py-2 max-md:min-h-[44px] text-left bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] rounded-none"
 				>
 					<span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
 						<Box className="w-4 h-4 text-[var(--primary)] shrink-0" />
@@ -185,36 +189,21 @@ export const CbctV33dDigitalLabPanel: React.FC<
 					) : (
 						<ChevronRight className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 					)}
-				</button>
+				</DenteButton>
 			)}
 
 			{(isExpanded || hideOuterAccordion) && (
 				<div className={hideOuterAccordion ? "flex flex-col gap-2.5" : "p-2.5 flex flex-col gap-2.5 border-t border-[var(--line)]"}>
-					<div
-						role="tablist"
-						data-testid="cbct-v33d-tab-list"
-						aria-label="Раздел цифровой стоматологии"
-						className={`p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] grid gap-0.5 ${excludeEndoTab ? "grid-cols-4" : "grid-cols-5"}`}
-					>
-						{visibleTabs.map((tab) => {
-							const isActive = activeTab === tab.value;
-							return (
-								<button
-									key={tab.value}
-									type="button"
-									role="tab"
-									aria-selected={isActive}
-									onClick={() => setActiveTab(tab.value)}
-									className={`border-0 appearance-none w-full max-md:h-11 max-md:min-h-[44px] md:h-7 px-1 rounded-lg text-[11px] max-md:text-xs font-medium whitespace-nowrap text-center transition-colors ${
-										isActive
-											? "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
-											: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-									}`}
-								>
-									{tab.label}
-								</button>
-							);
-						})}
+					<div data-testid="cbct-v33d-tab-list">
+						<DenteSegmented<V33dPanelTab>
+							size="sm"
+							fullWidth
+							ariaLabel="Раздел цифровой стоматологии"
+							value={activeTab}
+							onChange={setActiveTab}
+							options={visibleTabs}
+							className="[&_button]:max-md:min-h-[44px] [&_button]:px-1"
+						/>
 					</div>
 
 					{activeTab === "stl" && (

@@ -1,6 +1,13 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, Layers, ZoomIn, ZoomOut } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSelect, DenteSlider } from "../../ui";
+
+const FILMSTRIP_MODALITY_OPTIONS = [
+	{ value: "all", label: "Все режимы" },
+	{ value: "io", label: "IO-сенсор (RVG)" },
+	{ value: "pano", label: "Панорама (ОПТГ)" },
+	{ value: "cbct", label: "КТ 3D (КЛКТ)" },
+] as const;
 
 export interface FilmstripTopBarProps {
 	totalCount: number;
@@ -26,38 +33,32 @@ export function FilmstripTopBar({
 					<span className="text-emerald-500 font-bold">({totalCount})</span>
 				</div>
 
-				<div className="flex items-center gap-1">
+				<div className="flex items-center gap-1.5 min-w-[145px]">
 					<span>Режим:</span>
-					<select
+					<DenteSelect
 						value={modalityFilter}
-						onChange={(e) => setModalityFilter(e.target.value)}
-						className="px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] text-[11px] outline-none cursor-pointer"
-						data-testid="filmstrip-modality-filter"
-					>
-						<option value="all">Все режимы</option>
-						<option value="io">IO-сенсор (RVG)</option>
-						<option value="pano">Панорама (ОПТГ)</option>
-						<option value="cbct">КТ 3D (КЛКТ)</option>
-					</select>
+						options={FILMSTRIP_MODALITY_OPTIONS}
+						onChange={setModalityFilter}
+						testId="filmstrip-modality-filter"
+						ariaLabel="Режим фильтрации ленты снимков"
+					/>
 				</div>
 			</div>
 
 			<div className="flex items-center gap-2">
-				<div className="flex items-center gap-1.5 mr-2">
-					<ZoomOut size={12} className="text-[var(--ink-muted)]" />
-					<input
-						type="range"
-						min="70"
-						max="150"
-						step="5"
+				<div className="flex items-center gap-1.5 mr-2 min-w-[115px]" title="Масштаб превью снимков в ленте">
+					<ZoomOut size={12} className="text-[var(--ink-muted)] shrink-0" />
+					<DenteSlider
+						ariaLabel="Масштаб превью снимков в ленте"
+						min={70}
+						max={150}
+						step={5}
 						value={cardWidth}
-						onChange={(e) => setCardWidth(Number(e.target.value))}
-						className="w-16 h-1 bg-[var(--paper-soft)] accent-[var(--primary)] cursor-pointer"
-						title="Масштаб превью снимков в ленте"
-						data-testid="filmstrip-zoom-slider"
-					>
-					</input>
-					<ZoomIn size={12} className="text-[var(--ink-muted)]" />
+						showValueBadge={false}
+						onChange={setCardWidth}
+						testId="filmstrip-zoom-slider"
+					/>
+					<ZoomIn size={12} className="text-[var(--ink-muted)] shrink-0" />
 				</div>
 
 				<DenteButton

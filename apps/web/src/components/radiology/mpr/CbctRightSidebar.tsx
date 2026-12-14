@@ -186,6 +186,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 	);
 
 	if (!isSidebarOpen) {
+		if (isMobileViewport) return null;
 		return (
 			<DenteButton
 				type="button"
@@ -412,11 +413,11 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 				</div>
 
 				<div
-					className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs"
+					className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs"
 					data-testid="cbct-sidebar-clinical-summary"
 				>
-					<span className="font-mono text-[var(--ink)] truncate">
-						{displayBoneClass} · {displayTorque}
+					<span className="font-mono text-[var(--ink)] whitespace-nowrap">
+						{displayBoneClass} · {displayTorque.split(" (")[0]}
 					</span>
 					{hasMeasuredNerve ? (
 						<span

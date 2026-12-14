@@ -90,12 +90,12 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 	const activePresetSpec = getVolume3DPreset(activePreset);
 
 	return (
-		<div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-auto z-20 gap-2">
+		<div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-auto z-20 gap-1.5 min-w-0">
 			{/* Left: Switcher slot (3D Объем vs Панорама ОПТГ) */}
 			{switcherSlot}
 
 			{/* Right: Presets, Angles & Reset */}
-			<div className="h-9 min-h-[34px] max-h-[36px] max-w-full overflow-x-auto no-scrollbar flex items-center gap-0.5 bg-[var(--paper-strong)]/95 backdrop-blur-md px-1.5 py-0.5 rounded-lg border border-[var(--line)] shadow-lg select-none">
+			<div className="h-9 min-h-[34px] max-h-[36px] min-w-0 max-w-full overflow-x-auto no-scrollbar flex items-center gap-0.5 bg-[var(--paper-strong)]/95 backdrop-blur-md px-1 py-0.5 rounded-lg border border-[var(--line)] shadow-lg select-none">
 				{/* Compact Preset Selector Popover */}
 				<div className="relative shrink-0">
 					<DenteButton
@@ -103,7 +103,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						variant="ghost"
 						size="sm"
 						onClick={onTogglePresetOpen}
-						className={`h-7 min-h-[28px] px-2 rounded-md gap-1.5 group ${
+						className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 rounded-md gap-1 group ${
 							isPresetOpen
 								? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/60"
 								: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)]"
@@ -156,7 +156,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					)}
 				</div>
 
-				<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
+				<div className="hidden @[640px]:block w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
 
 				{/* Quick Direct VR Preset Pills (shown in full/wide pane so narrow quad panes never clip Clipping) */}
 				<div className="hidden @[760px]:flex items-center gap-0.5 shrink-0">
@@ -189,7 +189,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					})}
 				</div>
 
-				<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
+				<div className="hidden @[640px]:block w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
 
 				{/* Проекции черепа с анатомическими векторными иконками */}
 				<DenteButton
@@ -199,7 +199,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					onClick={() => onSetOrientation("coronal")}
 					title="Фас: фронтальная проекция (0°, 0°)"
 					aria-label="Фас"
-					className={`h-7 min-w-[32px] min-h-[28px] px-1.5 @[840px]:px-2 gap-1 rounded-md group shrink-0 border ${
+					className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 @[840px]:[&.dente-ui-btn]:w-auto @[840px]:[&.dente-ui-btn]:px-2 gap-1 rounded-md group shrink-0 border ${
 						isCoronalActive
 							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
@@ -224,7 +224,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					onClick={() => onSetOrientation("sagittal")}
 					title="Профиль: боковая проекция (90°, 0°)"
 					aria-label="Профиль"
-					className={`h-7 min-w-[32px] min-h-[28px] px-1.5 @[840px]:px-2 gap-1 rounded-md group shrink-0 border ${
+					className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 @[840px]:[&.dente-ui-btn]:w-auto @[840px]:[&.dente-ui-btn]:px-2 gap-1 rounded-md group shrink-0 border ${
 						isSagittalActive
 							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
@@ -249,7 +249,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					onClick={() => onSetOrientation("isometric")}
 					title="3D-реконструкция челюсти: ракурс 3/4 (45°, 15°)"
 					aria-label="3/4"
-					className={`h-7 min-w-[32px] min-h-[28px] px-1.5 @[840px]:px-2 gap-1 rounded-md group shrink-0 border ${
+					className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 @[840px]:[&.dente-ui-btn]:w-auto @[840px]:[&.dente-ui-btn]:px-2 gap-1 rounded-md group shrink-0 border ${
 						isIsometricActive
 							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
@@ -280,7 +280,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 								: "Затылок, Левый профиль, Сверху, Снизу, 3/4L"
 						}`}
 						aria-label="Дополнительные проекции черепа"
-						className={`h-7 min-h-[28px] px-2 rounded-md gap-1 group shrink-0 border ${
+						className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-1.5 rounded-md gap-0.5 group shrink-0 border ${
 							isExtraActive || isProjectionsMenuOpen
 								? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
 								: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
@@ -352,7 +352,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					size="sm"
 					onClick={onToggleClipping}
 					title="Отсечение 3D-области по осям X / Y / Z"
-					className={`h-7 min-h-[28px] px-2 rounded-md relative group gap-1 border ${
+					className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:px-0 @[840px]:[&.dente-ui-btn]:w-auto @[840px]:[&.dente-ui-btn]:px-2 rounded-md relative group gap-1 border ${
 						isClippingOpen || hasActiveClipping
 							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
@@ -367,7 +367,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						}`}
 					/>}
 				>
-					<span className="hidden @[560px]:inline text-[11px] font-medium whitespace-nowrap">Обрезка</span>
+					<span className="hidden @[840px]:inline text-[11px] font-medium whitespace-nowrap">Обрезка</span>
 					{hasActiveClipping && (
 						<span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--primary)]" />
 					)}
@@ -388,7 +388,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 									? "Показаны опорные имплантаты в кости. Нажмите для режима 1 имплантата"
 									: "Показан 1 активный имплантат. Нажмите для обзора опор"
 							}
-							className={`h-7 min-h-[28px] px-2 rounded-md relative gap-1 group border ${
+							className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-1.5 rounded-md relative gap-1 group border ${
 								implantCountMode === "quad"
 									? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
 									: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
@@ -412,7 +412,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 										: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
 								}`}
 							>
-								{implantCountMode === "quad" ? "4" : "1"}
+								{implantCountMode === "quad" ? "4 опоры" : "1 опора"}
 							</span>
 							<span className="sr-only">
 								{implantCountMode === "quad" ? "4 импланта" : "1 имплант"}
@@ -434,7 +434,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							? "Подавление металлического фона активно"
 							: "Включить подавление металлического фона"
 					}
-					className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md relative group border ${
+					className={`[&.dente-ui-btn]:w-7 [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 rounded-md relative group border ${
 						isMarActive
 							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
@@ -455,7 +455,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					<span className="sr-only">Фильтр металла</span>
 				</DenteButton>
 
-				<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
+				<div className="hidden @[640px]:block w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
 
 				{/* Reset 3D Camera Button */}
 				<DenteButton
@@ -465,7 +465,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					onClick={onResetCamera}
 					title="Сбросить положение камеры 3D объема"
 					aria-label="Сброс камеры 3D"
-					className="w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] bg-[var(--paper-soft)]"
+					className="[&.dente-ui-btn]:w-7 [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 rounded-md text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] bg-[var(--paper-soft)] shrink-0"
 					data-testid="cbct-btn-reset-3d-camera"
 				>
 					<RotateCcw className="w-3.5 h-3.5" />
@@ -486,7 +486,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 								? "Свернуть в сетку (Esc)"
 								: "Развернуть 3D объем на весь экран"
 						}
-						className="w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] bg-[var(--paper-soft)]"
+						className="[&.dente-ui-btn]:w-7 [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 rounded-md text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] bg-[var(--paper-soft)] shrink-0"
 						data-testid={
 							isMaximized
 								? "btn-viewport-collapse-volume3d"

@@ -2,12 +2,30 @@
  * useRadiologyArchiveLogic.ts — Логика фильтрации, автопривязки и загрузки картотеки снимков из PostgreSQL 18 (Мандат 8b/8be).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ImagingStudy } from "@dental/shared";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { DEMO_ARCHIVE_STUDIES } from "../demoArchiveStudies";
 import type { ArchiveBindingFilter, ArchiveModalityFilter } from "./RadiologyArchiveTypes";
+
+function isImagingStudyRecord(val: unknown): val is ImagingStudy {
+	return isPlainRecord(val) && typeof val.id === "string" && typeof val.kind === "string";
+}
+
+function parseStudiesResponsePayload(rawJson: unknown): ImagingStudy[] | null {
+	const unwrapped = unwrapApiEnvelope(rawJson);
+	const list = Array.isArray(unwrapped)
+		? unwrapped
+		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.items)
+			? unwrapped.items
+			: null;
+	if (!list) return null;
+	return list.filter(isImagingStudyRecord);
+}
 
 export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initialLoading?: boolean) {
 	const [studies, setStudies] = useState<ImagingStudy[]>(() =>
@@ -21,11 +39,23 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 	const [page, setPage] = useState<number>(1);
 	const [pageSize, setPageSize] = useState<number>(50);
 
+	const refetchAbortRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		return () => {
+			refetchAbortRef.current?.abort();
+		};
+	}, []);
+
 	const refetchStudies = useCallback(async () => {
 		if (initialStudies !== undefined) {
 			setStudies(initialStudies);
 			return;
 		}
+
+		refetchAbortRef.current?.abort();
+		const controller = new AbortController();
+		refetchAbortRef.current = controller;
 
 		setIsLoading(true);
 		try {
@@ -53,23 +83,26 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 				params.set("bindingStatus", "pending_review");
 			}
 
+			const headers = denteClinicalReadHeaders({ Accept: "application/json" });
 			let response = await fetch(`/api/imaging/studies?${params.toString()}`, {
-				headers: { Accept: "application/json" },
+				signal: controller.signal,
+				headers,
 			});
 
 			if (!response.ok) {
 				response = await fetch(`/api/radiology/studies?${params.toString()}`, {
-					headers: { Accept: "application/json" },
+					signal: controller.signal,
+					headers,
 				});
 			}
 
 			if (response.ok) {
 				const json: unknown = await response.json();
-				if (Array.isArray(json)) {
-					const casted = json as ImagingStudy[];
+				const parsed = parseStudiesResponsePayload(json);
+				if (parsed) {
 					const cleanStudies = isDemoShowcaseMode()
-						? (casted.length > 0 ? casted : DEMO_ARCHIVE_STUDIES)
-						: casted.filter((s) => s.organizationId !== DEMO_SHOWCASE_ORG_ID);
+						? (parsed.length > 0 ? parsed : DEMO_ARCHIVE_STUDIES)
+						: parsed.filter((s) => s.organizationId !== DEMO_SHOWCASE_ORG_ID);
 					setStudies(cleanStudies);
 				} else {
 					setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
@@ -77,10 +110,16 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 			} else {
 				setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
 			}
-		} catch {
+		} catch (err: unknown) {
+			if (err instanceof Error && err.name === "AbortError") return;
+			clientLogger.warn("[useRadiologyArchiveLogic] Failed to refetch imaging studies", err, {
+				module: "useRadiologyArchiveLogic",
+			});
 			setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
 		} finally {
-			setIsLoading(false);
+			if (!controller.signal.aborted) {
+				setIsLoading(false);
+			}
 		}
 	}, [initialStudies, pageSize, page, searchQuery, modalityFilter, bindingFilter]);
 
@@ -119,26 +158,27 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 					params.set("bindingStatus", "pending_review");
 				}
 
+				const headers = denteClinicalReadHeaders({ Accept: "application/json" });
 				let res = await fetch(`/api/imaging/studies?${params.toString()}`, {
 					signal: controller.signal,
-					headers: { Accept: "application/json" },
+					headers,
 				});
 
 				if (!res.ok) {
 					res = await fetch(`/api/radiology/studies?${params.toString()}`, {
 						signal: controller.signal,
-						headers: { Accept: "application/json" },
+						headers,
 					});
 				}
 
 				if (res.ok) {
 					const json: unknown = await res.json();
 					if (isMounted) {
-						if (Array.isArray(json)) {
-							const casted = json as ImagingStudy[];
+						const parsed = parseStudiesResponsePayload(json);
+						if (parsed) {
 							const cleanStudies = isDemoShowcaseMode()
-								? (casted.length > 0 ? casted : DEMO_ARCHIVE_STUDIES)
-								: casted.filter((s) => s.organizationId !== DEMO_SHOWCASE_ORG_ID);
+								? (parsed.length > 0 ? parsed : DEMO_ARCHIVE_STUDIES)
+								: parsed.filter((s) => s.organizationId !== DEMO_SHOWCASE_ORG_ID);
 							setStudies(cleanStudies);
 						} else {
 							setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
@@ -148,7 +188,11 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 					setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
 				}
 			} catch (err: unknown) {
-				if (isMounted && (err as { name?: string })?.name !== "AbortError") {
+				const isAborted = err instanceof Error && err.name === "AbortError";
+				if (isMounted && !isAborted) {
+					clientLogger.warn("[useRadiologyArchiveLogic] Failed to load imaging studies", err, {
+						module: "useRadiologyArchiveLogic",
+					});
 					setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
 				}
 			} finally {

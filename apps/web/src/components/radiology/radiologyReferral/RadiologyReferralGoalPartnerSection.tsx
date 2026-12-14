@@ -4,7 +4,7 @@ import {
 	CBCT_DIAGNOSTIC_GOALS, CBCT_REFERRAL_PARTNERS,
 	type CbctDiagnosticGoal, type CbctDiagnosticGoalId, type CbctScanFovProtocol,
 } from "../radiologyProtocols.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox, DenteInput } from "../../ui";
 
 export interface RadiologyReferralGoalPartnerSectionProps {
 	selectedGoalId: CbctDiagnosticGoalId; selectedPartnerId: string; diagnosisIcd10: string;
@@ -81,31 +81,42 @@ export function RadiologyReferralGoalPartnerSection({
 
 			{/* 5. ICD-10 & Numbers */}
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-				<div>
-					<label htmlFor="diagnosis-icd10-input" className="text-xs font-semibold text-[var(--muted)] mb-1 block">Диагноз (МКБ-10):</label>
-					<input id="diagnosis-icd10-input" type="text" value={diagnosisIcd10} onChange={(e) => onChangeDiagnosisIcd10(e.target.value)} className="w-full px-3 h-9 text-xs font-mono font-bold rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]" />
-				</div>
-				<div>
-					<label htmlFor="referral-number-input" className="text-xs font-semibold text-[var(--muted)] mb-1 block">Номер направления:</label>
-					<input id="referral-number-input" type="text" value={referralNumber} onChange={(e) => onChangeReferralNumber(e.target.value)} className="w-full px-3 h-9 text-xs font-mono rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]" />
-				</div>
+				<DenteInput
+					id="diagnosis-icd10-input"
+					label="Диагноз (МКБ-10):"
+					type="text"
+					value={diagnosisIcd10}
+					onChange={(e) => onChangeDiagnosisIcd10(e.target.value)}
+					className="font-mono font-bold text-xs"
+				/>
+				<DenteInput
+					id="referral-number-input"
+					label="Номер направления:"
+					type="text"
+					value={referralNumber}
+					onChange={(e) => onChangeReferralNumber(e.target.value)}
+					className="font-mono text-xs"
+				/>
 			</div>
 
 			{/* Safety Checkboxes */}
 			<div className="flex flex-wrap items-center gap-4 text-xs text-[var(--ink)]">
-				<label className="flex items-center gap-1.5 cursor-pointer">
-					<input type="checkbox" checked={isPregnancyExcluded} onChange={(e) => onChangePregnancy(e.target.checked)} className="rounded text-[var(--teal)] focus:ring-0" />
-					<span>Беременность исключена</span>
-				</label>
-				<label className="flex items-center gap-1.5 cursor-pointer">
-					<input type="checkbox" checked={hasMetallicArtifacts} onChange={(e) => onChangeMetallic(e.target.checked)} className="rounded text-[var(--teal)] focus:ring-0" />
-					<span>Металлоконструкции в полости рта</span>
-				</label>
+				<DenteCheckbox
+					label="Беременность исключена"
+					checked={isPregnancyExcluded}
+					onCheckedChange={onChangePregnancy}
+				/>
+				<DenteCheckbox
+					label="Металлоконструкции в полости рта"
+					checked={hasMetallicArtifacts}
+					onCheckedChange={onChangeMetallic}
+				/>
 				{currentFov.isDualPhase && (
-					<label className="flex items-center gap-1.5 cursor-pointer font-bold text-[var(--teal)]">
-						<input type="checkbox" checked={isTmjOpenClosedProtocol} onChange={(e) => onChangeTmjProtocol(e.target.checked)} className="rounded text-[var(--teal)] focus:ring-0" />
-						<span>Протокол: Закрытый + Открытый рот</span>
-					</label>
+					<DenteCheckbox
+						label={<span className="font-bold text-[var(--teal)]">Протокол: Закрытый + Открытый рот</span>}
+						checked={isTmjOpenClosedProtocol}
+						onCheckedChange={onChangeTmjProtocol}
+					/>
 				)}
 			</div>
 		</>

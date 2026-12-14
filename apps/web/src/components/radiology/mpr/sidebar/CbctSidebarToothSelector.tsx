@@ -4,6 +4,7 @@
 
 import React, { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 const UPPER_JAW_TEETH = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28] as const;
 const LOWER_JAW_TEETH = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38] as const;
@@ -23,20 +24,20 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 	const renderToothBtn = (fdi: number) => {
 		const isSelected = activeNum === fdi;
 		return (
-			<button
+			<DenteButton
 				key={fdi}
 				type="button"
+				variant={isSelected ? "primary" : "secondary"}
+				size="sm"
 				onClick={() => onSelectTooth(fdi)}
 				aria-pressed={isSelected}
-				className={`appearance-none shrink-0 md:w-full min-w-[44px] md:min-w-0 h-11 md:h-7 px-1 md:px-0 inline-flex items-center justify-center text-xs md:text-[11px] font-mono font-semibold rounded-md border transition-colors cursor-pointer ${
-					isSelected
-						? "bg-[var(--primary)] text-white border-[var(--primary)] font-bold shadow-xs"
-						: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper-strong)]"
+				className={`shrink-0 md:w-full min-w-[44px] md:min-w-0 h-11 md:h-7 px-1 md:px-0 text-xs md:text-[11px] font-mono ${
+					isSelected ? "font-bold shadow-xs" : "font-semibold"
 				}`}
 				title={`Зуб ${fdi} (фокус)`}
 			>
 				{fdi}
-			</button>
+			</DenteButton>
 		);
 	};
 
@@ -45,12 +46,15 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 			className="rounded-lg bg-[var(--paper)] border border-[var(--line)] overflow-hidden"
 			data-testid="cbct-sidebar-tooth-selector"
 		>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
+				fullWidth
 				onClick={() => setIsExpanded((v) => !v)}
 				aria-expanded={isExpanded}
 				data-testid="cbct-tooth-formula-toggle"
-				className="w-full border-0 appearance-none flex items-center justify-between px-2.5 py-2 max-md:min-h-[44px] text-xs bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+				className="justify-between px-2.5 py-2 max-md:min-h-[44px] text-xs bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] rounded-none"
 			>
 				<span className="flex items-center gap-2 min-w-0">
 					<span className="font-medium text-[var(--ink-muted)]">Зуб</span>
@@ -62,7 +66,7 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 					<span>Формула (32)</span>
 					<ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
 				</span>
-			</button>
+			</DenteButton>
 
 			{isExpanded && (
 				<div className="p-2 border-t border-[var(--line)] flex flex-col gap-1.5">

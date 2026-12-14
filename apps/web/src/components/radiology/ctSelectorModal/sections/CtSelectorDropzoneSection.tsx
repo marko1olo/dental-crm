@@ -1,6 +1,28 @@
-import React from "react";
-import { FileArchive, Folder, Scan, UploadCloud } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import React, { useCallback } from "react";
+import { Folder } from "lucide-react";
+import { DenteButton, DenteFileDropzone } from "../../../ui";
+import { showToast } from "../../../GlobalToast";
+
+interface DirectoryEntryLike {
+	readonly kind: "file" | "directory";
+	readonly getFile?: () => Promise<File>;
+	readonly values?: () => AsyncIterable<DirectoryEntryLike>;
+}
+
+async function collectFilesFromDirectoryHandle(
+	dirHandle: DirectoryEntryLike,
+	out: File[],
+	depth = 0,
+): Promise<void> {
+	if (depth > 8 || !dirHandle.values) return;
+	for await (const entry of dirHandle.values()) {
+		if (entry.kind === "file" && entry.getFile) {
+			out.push(await entry.getFile());
+		} else if (entry.kind === "directory") {
+			await collectFilesFromDirectoryHandle(entry, out, depth + 1);
+		}
+	}
+}
 
 export interface CtSelectorDropzoneSectionProps {
 	readonly zipInputRef: React.RefObject<HTMLInputElement | null>;
@@ -31,134 +53,110 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 	handleDragLeave,
 	handleDrop,
 }) => {
+	const handleSelectedFiles = useCallback(
+		(selected: File[]) => {
+			if (selected.length === 0) return;
+			const first = selected[0];
+			if (
+				selected.length === 1 &&
+				first &&
+				/\.(zip|rar|7z)$/i.test(first.name)
+			) {
+				void processZipFile(first);
+				return;
+			}
+			void processFileList(selected);
+		},
+		[processFileList, processZipFile],
+	);
+
+	const handlePickDirectory = useCallback(async () => {
+		const win: unknown = typeof window !== "undefined" ? window : null;
+		if (
+			win &&
+			typeof win === "object" &&
+			"showDirectoryPicker" in win &&
+			typeof win.showDirectoryPicker === "function"
+		) {
+			try {
+				const handle: unknown = await win.showDirectoryPicker();
+				if (handle && typeof handle === "object" && "values" in handle) {
+					const collected: File[] = [];
+					await collectFilesFromDirectoryHandle(
+						handle as DirectoryEntryLike,
+						collected,
+					);
+					if (collected.length > 0) {
+						await processFileList(collected);
+					} else {
+						showToast("В выбранной папке не найдены файлы КТ", "info");
+					}
+					return;
+				}
+			} catch (err) {
+				if (err instanceof Error && err.name === "AbortError") return;
+			}
+		}
+		showToast("Перетащите папку DICOM прямо в область загрузки или выберите файлы .dcm", "info");
+	}, [processFileList]);
+
 	return (
-		<section className="flex flex-col gap-2">
+		<section
+			className="flex flex-col gap-2"
+			onDragOver={handleDragOver}
+			onDragLeave={handleDragLeave}
+			onDrop={handleDrop}
+		>
 			<span className="text-xs font-bold text-[var(--ink)]">
 				Добавление КТ вручную или перетаскиванием
 			</span>
 
-			{/* Скрытые файловые инпуты */}
-			<input
-				ref={zipInputRef}
-				type="file"
-				accept=".zip,.rar,.7z,application/zip,application/x-zip-compressed"
-				className="hidden"
-				data-testid="input-pick-zip-archive"
-				onChange={(e) => {
-					if (e.target.files && e.target.files[0]) {
-						void processZipFile(e.target.files[0]);
-					}
-					e.target.value = "";
-				}}
-			/>
-			<input
-				ref={folderInputRef}
-				type="file"
-				multiple
-				webkitdirectory=""
-				className="hidden"
-				data-testid="input-pick-dicom-folder"
-				onChange={(e) => {
-					if (e.target.files && e.target.files.length > 0) {
-						void processFileList(e.target.files);
-					}
-					e.target.value = "";
-				}}
-			/>
-			<input
-				ref={filesInputRef}
-				type="file"
-				multiple
-				accept=".dcm,.dicom,application/dicom"
-				className="hidden"
-				data-testid="input-pick-dcm-files"
-				onChange={(e) => {
-					if (e.target.files && e.target.files.length > 0) {
-						void processFileList(e.target.files);
-					}
-					e.target.value = "";
-				}}
-			/>
-
 			<div
-				onDragOver={handleDragOver}
-				onDragLeave={handleDragLeave}
-				onDrop={handleDrop}
 				data-testid="ct-selector-dropzone"
-				className={`p-6 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-3 text-center transition-all ${
-					isDragOver
-						? "border-teal-500 bg-teal-500/10 scale-[1.01]"
-						: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-teal-500/50 hover:bg-[var(--paper)]"
+				className={`rounded-2xl transition-all ${
+					isDragOver ? "ring-2 ring-teal-500 bg-teal-500/5" : ""
 				}`}
 			>
-				<div className="w-12 h-12 rounded-2xl bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30 flex items-center justify-center">
-					<UploadCloud size={24} />
-				</div>
+				<DenteFileDropzone
+					accept=".zip,.rar,.7z,.dcm,.dicom,application/zip,application/x-zip-compressed,application/dicom"
+					multiple
+					onFilesSelected={handleSelectedFiles}
+					title="Перетащите сюда архив КТ, папку со срезами с CD/диска или файлы DICOM"
+					description="Поддерживаются ZIP-архивы с диска/флешки, папки DICOM со срезами с CD/DVD-дисковода или отдельные файлы .dcm (Planmeca, Vatech, KaVo, Sirona)"
+					selectLabel="Выбрать ZIP или .dcm файлы"
+					testId="input-pick-dcm-files"
+				/>
+			</div>
 
-				<div>
-					<strong className="text-sm font-bold text-[var(--ink)] block">
-						Перетащите сюда архив КТ, папку со срезами с CD/диска или файлы DICOM
-					</strong>
-					<span className="text-xs text-[var(--muted)] block mt-0.5 max-w-md">
-						Поддерживаются ZIP-архивы с диска/флешки, папки DICOM со срезами с CD/DVD-дисковода или отдельные файлы .dcm (Planmeca, Vatech, KaVo, Sirona)
-					</span>
-				</div>
-
-				{/* Extraction Progress Bar if active */}
-				{isExtracting && (
-					<div className="w-full max-w-md flex flex-col gap-1.5 my-1">
-						<div className="flex items-center justify-between text-xs font-semibold text-[var(--ink)]">
-							<span>{extractionStatus || "Обработка архива..."}</span>
-							<span>{extractionPercent !== null ? `${extractionPercent}%` : ""}</span>
-						</div>
-						<div className="w-full h-2 rounded-full bg-[var(--line)] overflow-hidden">
-							<div
-								className="h-full bg-teal-500 transition-all duration-150"
-								style={{
-									width: `${extractionPercent !== null ? extractionPercent : 100}%`,
-								}}
-							/>
-						</div>
+			{isExtracting && (
+				<div className="w-full flex flex-col gap-1.5 my-1">
+					<div className="flex items-center justify-between text-xs font-semibold text-[var(--ink)]">
+						<span>{extractionStatus || "Обработка архива..."}</span>
+						<span>{extractionPercent !== null ? `${extractionPercent}%` : ""}</span>
 					</div>
-				)}
-
-				<div className="flex flex-wrap items-center justify-center gap-2 mt-1">
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="sm"
-						onClick={() => zipInputRef.current?.click()}
-						className="px-3 font-bold"
-						data-testid="btn-pick-zip-archive"
-						leftIcon={<FileArchive size={14} />}
-					>
-						<span>Выбрать ZIP-архив</span>
-					</DenteButton>
-
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => folderInputRef.current?.click()}
-						className="px-3 font-semibold"
-						data-testid="btn-pick-dicom-folder"
-						leftIcon={<Folder size={14} />}
-					>
-						<span>Выбрать папку DICOM</span>
-					</DenteButton>
-
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => filesInputRef.current?.click()}
-						className="px-3 font-semibold"
-						data-testid="btn-pick-dcm-files"
-						leftIcon={<Scan size={14} />}
-					>
-						<span>Файлы .dcm</span>
-					</DenteButton>
+					<div className="w-full h-2 rounded-full bg-[var(--line)] overflow-hidden">
+						<div
+							className="h-full bg-teal-500 transition-all duration-150"
+							style={{
+								width: `${extractionPercent !== null ? extractionPercent : 100}%`,
+							}}
+						/>
+					</div>
 				</div>
+			)}
+
+			<div className="flex flex-wrap items-center gap-2">
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={() => void handlePickDirectory()}
+					className="px-3 font-semibold"
+					data-testid="btn-pick-dicom-folder"
+					leftIcon={<Folder size={14} />}
+				>
+					<span>Выбрать папку DICOM</span>
+				</DenteButton>
 			</div>
 		</section>
 	);

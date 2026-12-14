@@ -5,8 +5,14 @@
  */
 
 import React, { useState } from "react";
-import { RotateCcw, Settings2, X } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { RotateCcw } from "lucide-react";
+import {
+	DenteButton,
+	DenteCheckbox,
+	DenteSelect,
+	DenteSlider,
+	ResponsiveModalSurface,
+} from "../../ui";
 import {
 	CANONICAL_CBCT_SETTINGS,
 	CBCT_INTERPOLATION_METHODS,
@@ -66,221 +72,39 @@ export const CbctSettingsDrawer: React.FC<CbctSettingsDrawerProps> = ({
 		setDraft(reset);
 	};
 
+	const presetSelectOptions = PRESET_OPTIONS.map((o) => ({ value: o.id, label: o.label }));
+	const lutSelectOptions = LUT_OPTIONS.map((o) => ({ value: o.id, label: o.label }));
+	const interpolationSelectOptions = CBCT_INTERPOLATION_METHODS.map((m) => ({
+		value: m.id,
+		label:
+			m.id === "catmull_rom"
+				? "Высокая чёткость (стандарт)"
+				: m.id === "b_spline"
+					? "Мягкое подавление шума"
+					: "Базовое сглаживание",
+	}));
+	const sectionCountOptions = SECTION_COUNTS.map((cnt) => ({
+		value: String(cnt),
+		label: `${cnt} срезов`,
+	}));
+	const sectionStepOptions = SECTION_STEPS.map((st) => ({
+		value: String(st),
+		label: `${st.toFixed(1)} мм`,
+	}));
+	const implantBrandOptions = Object.values(CLINICAL_IMPLANT_BRANDS).map((b) => ({
+		value: b.key,
+		label: b.name,
+	}));
+
 	return (
-		<div
-			className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3"
-			onClick={onClose}
-			data-testid="cbct-settings-modal"
-		>
-			<div
-				role="dialog"
-				aria-modal="true"
-				aria-label="Настройки КТ"
-				onClick={(e) => e.stopPropagation()}
-				className="w-full max-w-xl max-h-[88dvh] flex flex-col rounded-2xl border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] shadow-2xl overflow-hidden"
-			>
-				<div className="h-14 px-6 border-b border-[var(--line)] flex items-center justify-between shrink-0">
-					<div className="flex items-center gap-2">
-						<Settings2 className="w-4 h-4 text-[var(--primary)]" />
-						<h2 className="text-base font-semibold text-[var(--ink)]">Настройки КТ</h2>
-					</div>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						aria-label="Закрыть настройки"
-						className="w-8 h-8 min-w-[32px] min-h-[32px] px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
-					>
-						<X className="w-4 h-4" />
-					</DenteButton>
-				</div>
-
-				<div className="p-6 overflow-y-auto space-y-4 text-sm">
-					<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">Стартовый пресет</span>
-							<select
-								value={draft.defaultPreset ?? "teeth"}
-								onChange={(e) => setDraft((p) => ({ ...p, defaultPreset: e.target.value as CbctSettingsDefaultPresetId }))}
-								className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
-							>
-								{PRESET_OPTIONS.map((o) => (
-									<option key={o.id} value={o.id}>{o.label}</option>
-								))}
-							</select>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">Цветовая схема снимка</span>
-							<select
-								value={draft.colorMap ?? "grayscale"}
-								onChange={(e) => setDraft((p) => ({ ...p, colorMap: e.target.value }))}
-								className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
-							>
-								{LUT_OPTIONS.map((o) => (
-									<option key={o.id} value={o.id}>{o.label}</option>
-								))}
-							</select>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">
-								Контраст (W): <span className="font-mono text-[var(--ink)]">{draft.windowWidth}</span>
-							</span>
-							<input
-								type="range"
-								min={400}
-								max={5000}
-								step={50}
-								value={draft.windowWidth}
-								onChange={(e) => setDraft((p) => ({ ...p, windowWidth: Number(e.target.value) }))}
-								className="w-full accent-[var(--primary)]"
-							/>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">
-								Яркость (L): <span className="font-mono text-[var(--ink)]">{draft.windowLevel}</span>
-							</span>
-							<input
-								type="range"
-								min={-500}
-								max={2500}
-								step={25}
-								value={draft.windowLevel}
-								onChange={(e) => setDraft((p) => ({ ...p, windowLevel: Number(e.target.value) }))}
-								className="w-full accent-[var(--primary)]"
-							/>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">
-								Резкость по умолчанию: <span className="font-mono text-[var(--ink)]">{Math.round((draft.sharpenAmount ?? 0.25) * 100)}%</span>
-							</span>
-							<input
-								type="range"
-								min={0}
-								max={1}
-								step={0.05}
-								value={draft.sharpenAmount ?? 0.25}
-								onChange={(e) => setDraft((p) => ({ ...p, sharpenAmount: Number(e.target.value) }))}
-								className="w-full accent-[var(--primary)]"
-							/>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">Детализация срезов</span>
-							<select
-								value={draft.interpolationMethod ?? "catmull_rom"}
-								onChange={(e) => setDraft((p) => ({ ...p, interpolationMethod: e.target.value as CbctInterpolationMethod }))}
-								className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
-							>
-								{CBCT_INTERPOLATION_METHODS.map((m) => (
-									<option key={m.id} value={m.id}>
-										{m.id === "catmull_rom"
-											? "Высокая чёткость (стандарт)"
-											: m.id === "b_spline"
-												? "Мягкое подавление шума"
-												: "Базовое сглаживание"}
-									</option>
-								))}
-							</select>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">Кросс-секций в серии</span>
-							<select
-								value={draft.crossSectionCount ?? 9}
-								onChange={(e) => setDraft((p) => ({ ...p, crossSectionCount: Number(e.target.value) as CbctSettingsCrossSectionCount }))}
-								className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
-							>
-								{SECTION_COUNTS.map((cnt) => (
-									<option key={cnt} value={cnt}>{cnt} срезов</option>
-								))}
-							</select>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">Шаг кросс-секций</span>
-							<select
-								value={draft.crossSectionStepMm ?? 1.5}
-								onChange={(e) => setDraft((p) => ({ ...p, crossSectionStepMm: Number(e.target.value) as CbctSettingsCrossSectionStepMm }))}
-								className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
-							>
-								{SECTION_STEPS.map((st) => (
-									<option key={st} value={st}>{st.toFixed(1)} мм</option>
-								))}
-							</select>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">
-								Толщина слоя ОПТГ: <span className="font-mono text-[var(--ink)]">{draft.panoThicknessMm.toFixed(1)} мм</span>
-							</span>
-							<input
-								type="range"
-								min={1}
-								max={25}
-								step={0.5}
-								value={draft.panoThicknessMm}
-								onChange={(e) => setDraft((p) => ({ ...p, panoThicknessMm: Number(e.target.value) }))}
-								className="w-full accent-[var(--primary)]"
-							/>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">Предпочитаемая система имплантатов</span>
-							<select
-								value={draft.preferredImplantBrand ?? "osstem"}
-								onChange={(e) => setDraft((p) => ({ ...p, preferredImplantBrand: e.target.value }))}
-								className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
-							>
-								{Object.values(CLINICAL_IMPLANT_BRANDS).map((b) => (
-									<option key={b.key} value={b.key}>{b.name}</option>
-								))}
-							</select>
-						</label>
-
-						<label className="flex flex-col gap-1">
-							<span className="text-xs text-[var(--ink-muted)] font-medium">
-								Безопасный отступ (мм): <span className="font-mono text-[var(--ink)]">{(draft.implantSafetyMarginMm ?? 2.0).toFixed(1)} мм</span>
-							</span>
-							<input
-								type="range"
-								min={1.0}
-								max={4.0}
-								step={0.5}
-								value={draft.implantSafetyMarginMm ?? 2.0}
-								onChange={(e) => setDraft((p) => ({ ...p, implantSafetyMarginMm: Number(e.target.value) }))}
-								className="w-full accent-[var(--primary)]"
-							/>
-						</label>
-
-						<div className="flex flex-col justify-end gap-2">
-							<label className="inline-flex items-center gap-2 cursor-pointer">
-								<input
-									type="checkbox"
-									checked={draft.showScaleRulers ?? true}
-									onChange={(e) => setDraft((p) => ({ ...p, showScaleRulers: e.target.checked }))}
-									className="rounded accent-[var(--primary)]"
-								/>
-								<span className="text-xs text-[var(--ink)]">Показывать миллиметровые линейки</span>
-							</label>
-							<label className="inline-flex items-center gap-2 cursor-pointer">
-								<input
-									type="checkbox"
-									checked={draft.showOverlays ?? true}
-									onChange={(e) => setDraft((p) => ({ ...p, showOverlays: e.target.checked }))}
-									className="rounded accent-[var(--primary)]"
-								/>
-								<span className="text-xs text-[var(--ink)]">Показывать контуры и оси срезов</span>
-							</label>
-						</div>
-					</div>
-				</div>
-
-				<div className="h-16 px-6 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-between gap-3 shrink-0">
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Настройки КТ"
+			size="lg"
+			testId="cbct-settings-modal"
+			footer={
+				<div className="w-full flex flex-wrap items-center justify-between gap-3">
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -288,7 +112,7 @@ export const CbctSettingsDrawer: React.FC<CbctSettingsDrawerProps> = ({
 						onClick={handleReset}
 						leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
 					>
-						<span>Сбросить ({CANONICAL_CBCT_SETTINGS.windowWidth}/{CANONICAL_CBCT_SETTINGS.windowLevel})</span>
+						<span>Сбросить по умолчанию</span>
 					</DenteButton>
 
 					<div className="flex items-center gap-3">
@@ -309,7 +133,157 @@ export const CbctSettingsDrawer: React.FC<CbctSettingsDrawerProps> = ({
 						</DenteButton>
 					</div>
 				</div>
+			}
+		>
+			<div className="space-y-3.5 text-sm">
+				<section className="space-y-2.5">
+					<h3 className="text-xs font-semibold text-[var(--ink)]">Визуализация и контраст</h3>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<DenteSelect
+							label="Стартовый пресет"
+							value={draft.defaultPreset ?? "teeth"}
+							options={presetSelectOptions}
+							onChange={(val) => {
+								const found = PRESET_OPTIONS.find((o) => o.id === val);
+								if (found) setDraft((p) => ({ ...p, defaultPreset: found.id }));
+							}}
+						/>
+
+						<DenteSelect
+							label="Цветовая схема снимка"
+							value={draft.colorMap ?? "grayscale"}
+							options={lutSelectOptions}
+							onChange={(val) => setDraft((p) => ({ ...p, colorMap: val }))}
+						/>
+
+						<DenteSlider
+							label="Контраст (W)"
+							min={400}
+							max={5000}
+							step={50}
+							value={draft.windowWidth}
+							onChange={(val) => setDraft((p) => ({ ...p, windowWidth: val }))}
+						/>
+
+						<DenteSlider
+							label="Яркость (L)"
+							min={-500}
+							max={2500}
+							step={25}
+							value={draft.windowLevel}
+							onChange={(val) => setDraft((p) => ({ ...p, windowLevel: val }))}
+						/>
+
+						<div className="sm:col-span-2">
+							<DenteSlider
+								label="Резкость по умолчанию"
+								min={0}
+								max={1}
+								step={0.05}
+								value={draft.sharpenAmount ?? 0.25}
+								formatValue={(val) => `${Math.round(val * 100)}%`}
+								onChange={(val) => setDraft((p) => ({ ...p, sharpenAmount: val }))}
+							/>
+						</div>
+					</div>
+				</section>
+
+				<section className="space-y-2.5 border-t border-[var(--line)] pt-3">
+					<h3 className="text-xs font-semibold text-[var(--ink)]">Реконструкция и кросс-секции</h3>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<DenteSelect
+							label="Детализация срезов"
+							value={draft.interpolationMethod ?? "catmull_rom"}
+							options={interpolationSelectOptions}
+							onChange={(val) => {
+								const found = CBCT_INTERPOLATION_METHODS.find((m) => m.id === val);
+								if (found) {
+									setDraft((p) => ({
+										...p,
+										interpolationMethod: found.id as CbctInterpolationMethod,
+									}));
+								}
+							}}
+						/>
+
+						<DenteSelect
+							label="Кросс-секций в серии"
+							value={String(draft.crossSectionCount ?? 9)}
+							options={sectionCountOptions}
+							onChange={(val) => {
+								const num = Number(val);
+								const found = SECTION_COUNTS.find((cnt) => cnt === num);
+								if (found !== undefined) {
+									setDraft((p) => ({ ...p, crossSectionCount: found }));
+								}
+							}}
+						/>
+
+						<DenteSelect
+							label="Шаг кросс-секций"
+							value={String(draft.crossSectionStepMm ?? 1.5)}
+							options={sectionStepOptions}
+							onChange={(val) => {
+								const num = Number(val);
+								const found = SECTION_STEPS.find((st) => st === num);
+								if (found !== undefined) {
+									setDraft((p) => ({ ...p, crossSectionStepMm: found }));
+								}
+							}}
+						/>
+
+						<DenteSlider
+							label="Толщина слоя ОПТГ"
+							min={1}
+							max={25}
+							step={0.5}
+							value={draft.panoThicknessMm}
+							unit="мм"
+							formatValue={(val) => val.toFixed(1)}
+							onChange={(val) => setDraft((p) => ({ ...p, panoThicknessMm: val }))}
+						/>
+					</div>
+				</section>
+
+				<section className="space-y-2.5 border-t border-[var(--line)] pt-3">
+					<h3 className="text-xs font-semibold text-[var(--ink)]">Имплантация и отступ</h3>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<DenteSelect
+							label="Предпочитаемая система имплантатов"
+							value={draft.preferredImplantBrand ?? "osstem"}
+							options={implantBrandOptions}
+							onChange={(val) => setDraft((p) => ({ ...p, preferredImplantBrand: val }))}
+						/>
+
+						<DenteSlider
+							label="Безопасный отступ (мм)"
+							min={1.0}
+							max={4.0}
+							step={0.5}
+							value={draft.implantSafetyMarginMm ?? 2.0}
+							unit="мм"
+							formatValue={(val) => val.toFixed(1)}
+							onChange={(val) => setDraft((p) => ({ ...p, implantSafetyMarginMm: val }))}
+						/>
+					</div>
+				</section>
+
+				<section className="space-y-2.5 border-t border-[var(--line)] pt-3">
+					<h3 className="text-xs font-semibold text-[var(--ink)]">Разметка и отображение</h3>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<DenteCheckbox
+							label="Показывать миллиметровые линейки"
+							checked={draft.showScaleRulers ?? true}
+							onCheckedChange={(checked) => setDraft((p) => ({ ...p, showScaleRulers: checked }))}
+						/>
+						<DenteCheckbox
+							label="Показывать контуры и оси срезов"
+							checked={draft.showOverlays ?? true}
+							onCheckedChange={(checked) => setDraft((p) => ({ ...p, showOverlays: checked }))}
+						/>
+					</div>
+				</section>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };

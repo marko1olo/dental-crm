@@ -79,12 +79,34 @@ describe("RadiologyConsultationSplit Modular Decomposition Parity", () => {
 		assert.ok(statementAtlas.includes("Эталонная коронка ZrO2"));
 	});
 
-	it("verifies initial state factories generate valid viewports", () => {
-		const studies = createDefaultEffectivePatientStudies([]);
-		assert.equal(studies.length, 2, "Expected 2 sample studies when empty history");
+	it("verifies initial state factories generate honest empty viewports in prod and accept explicit history", () => {
+		const emptyStudies = createDefaultEffectivePatientStudies([]);
+		assert.equal(emptyStudies.length, 0, "Expected honest empty studies list outside demo mode");
+
+		const sampleStudies = createDefaultEffectivePatientStudies([
+			{
+				id: "st-before",
+				imageUrl: "/api/imaging/studies/st-before/preview",
+				thumbnailUrl: "/api/imaging/studies/st-before/preview",
+				title: "Снимок ДО лечения",
+				studyDate: "2026-01-12T09:15:00.000Z",
+				modality: "IO_SENSOR",
+				teethFdi: ["16"],
+			},
+			{
+				id: "st-after",
+				imageUrl: "/api/imaging/studies/st-after/preview",
+				thumbnailUrl: "/api/imaging/studies/st-after/preview",
+				title: "Контроль ПОСЛЕ лечения",
+				studyDate: "2026-05-16T10:45:00.000Z",
+				modality: "IO_SENSOR",
+				teethFdi: ["16"],
+			},
+		]);
+		assert.equal(sampleStudies.length, 2);
 
 		const left = createInitialLeftViewport({
-			effectiveStudies: studies,
+			effectiveStudies: sampleStudies,
 			activeToothFdi: "16",
 		});
 		assert.equal(left.zoom, 1.0);
@@ -94,7 +116,7 @@ describe("RadiologyConsultationSplit Modular Decomposition Parity", () => {
 		assert.ok(left.imageSrc.length > 0);
 
 		const right = createInitialRightViewport({
-			effectiveStudies: studies,
+			effectiveStudies: sampleStudies,
 			splitMode: "comparison",
 			activeToothFdi: "16",
 		});
@@ -103,8 +125,7 @@ describe("RadiologyConsultationSplit Modular Decomposition Parity", () => {
 		assert.ok(right.imageSrc.length > 0);
 
 		const notes = createInitialConsiliumNotes("16");
-		assert.equal(notes.length, 2);
-		assert.equal(notes[0]?.targetTooth, "16");
+		assert.equal(notes.length, 0, "Expected zero hardcoded consilium notes outside demo mode");
 	});
 
 	it("verifies timestamp formatting", () => {

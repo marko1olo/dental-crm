@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import { renderClinicalExportBlob } from "../../dentalViewerCanvasDraw.js";
 import { RADIOLOGY_STANDARD_PROTOCOLS, applyRadiologyProtocolToForm043 } from "../../radiologyProtocols.js";
@@ -33,6 +34,17 @@ interface UseSensorViewerExportProtocolProps {
 export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolProps) {
 	const [isNormaApplied, setIsNormaApplied] = useState(false);
 	const [isExporting, setIsExporting] = useState(false);
+	const createdObjectUrlsRef = useRef<Set<string>>(new Set());
+
+	useEffect(() => {
+		const urls = createdObjectUrlsRef.current;
+		return () => {
+			for (const url of urls) {
+				URL.revokeObjectURL(url);
+			}
+			urls.clear();
+		};
+	}, []);
 
 	const handleInsertNorma = useCallback(() => {
 		const targetTooth = p.toothFdiCode ? ` зуба ${p.toothFdiCode}` : "";
@@ -123,7 +135,10 @@ export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolPr
 			document.body.removeChild(a);
 			URL.revokeObjectURL(url);
 			showToast(p.effectiveTooth ? `Снимок зуба #${p.effectiveTooth} с калибровочной шкалой 5 мм экспортирован` : "Снимок с калибровочной шкалой 5 мм экспортирован", "success");
-		} catch {
+		} catch (exportErr: unknown) {
+			clientLogger.warn("[SensorViewerExport] Ошибка при экспорте снимка", exportErr, {
+				module: "SensorViewerExport",
+			});
 			showToast("Ошибка при экспорте снимка", "error");
 		} finally {
 			setIsExporting(false);
@@ -132,6 +147,7 @@ export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolPr
 
 	const handleProcessUploadedFile = useCallback(async (file: File) => {
 		const objectUrl = URL.createObjectURL(file);
+		createdObjectUrlsRef.current.add(objectUrl);
 		const initialStudy: RadiologyFilmstripItem = {
 			id: `uploaded-${Date.now()}`,
 			title: file.name.replace(/\.[^/.]+$/, "") || (p.effectiveTooth ? `Снимок зуба ${p.effectiveTooth}` : "Снимок RVG"),
@@ -146,7 +162,7 @@ export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolPr
 		try {
 			const reader = new FileReader();
 			const dataUrl = await new Promise<string>((resolve, reject) => {
-				reader.onload = () => resolve(reader.result as string);
+				reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
 				reader.onerror = reject;
 				reader.readAsDataURL(file);
 			});
@@ -187,13 +203,26 @@ export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolPr
 			});
 
 			if (res.ok) {
-				const json = await res.json();
-				const savedScan = json?.data ?? json;
+				const rawJson: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(rawJson);
+				const savedId =
+					isPlainRecord(unwrapped) && typeof unwrapped.id === "string"
+						? unwrapped.id
+						: initialStudy.id;
+				const savedFileUrl =
+					isPlainRecord(unwrapped) && typeof unwrapped.fileUrl === "string" && unwrapped.fileUrl
+						? unwrapped.fileUrl
+						: null;
+				if (savedFileUrl) {
+					URL.revokeObjectURL(objectUrl);
+					createdObjectUrlsRef.current.delete(objectUrl);
+				}
+				const resolvedUrl = savedFileUrl ?? objectUrl;
 				const persistedStudy: RadiologyFilmstripItem = {
 					...initialStudy,
-					id: savedScan.id || initialStudy.id,
-					imageUrl: savedScan.fileUrl || objectUrl,
-					thumbnailUrl: savedScan.fileUrl || objectUrl,
+					id: savedId,
+					imageUrl: resolvedUrl,
+					thumbnailUrl: resolvedUrl,
 				};
 				p.setActiveStudy(persistedStudy);
 				p.onSelectStudy?.(persistedStudy);

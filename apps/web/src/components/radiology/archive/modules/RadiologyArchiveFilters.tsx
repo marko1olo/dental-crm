@@ -1,6 +1,6 @@
 import React from "react";
 import { Filter, Plus, Search, Sparkles } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../../ui";
 import type { ArchiveBindingFilter, ArchiveModalityFilter } from "./RadiologyArchiveTypes";
 
 export interface RadiologyArchiveFiltersProps {
@@ -34,14 +34,16 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 	return (
 		<div className="flex flex-col gap-2 p-3 bg-[var(--paper-strong)] border-b border-[var(--line)]">
 			<div className="flex items-center gap-2 flex-wrap justify-between">
-				<div className="relative flex-1 min-w-[180px] max-w-sm">
-					<Search className="w-4 h-4 absolute left-3 top-2.5 text-[var(--text-muted)]" />
-					<input
-						type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-						placeholder="Поиск по ФИО пациента или номеру карты..." data-testid="archive-search-input"
-						className="w-full pl-9 pr-3 py-1.5 bg-[var(--paper)] border border-[var(--line)] rounded-lg text-xs text-[var(--text)] outline-none focus:border-[var(--primary)]"
-					/>
-				</div>
+				<DenteInput
+					type="text"
+					value={searchQuery}
+					onChange={(e) => setSearchQuery(e.target.value)}
+					onClear={() => setSearchQuery("")}
+					leftIcon={<Search className="w-4 h-4" />}
+					placeholder="Поиск по ФИО пациента или номеру карты..."
+					containerClassName="flex-1 min-w-[180px] max-w-sm"
+					data-testid="archive-search-input"
+				/>
 
 				<DenteButton
 					type="button" variant="secondary" size="sm" data-testid="btn-open-tactile-matrix" onClick={onOpenTactileMatrix}
@@ -65,16 +67,21 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 					))}
 				</div>
 
-				<select
-					value={toothFilter} onChange={(e) => setToothFilter?.(e.target.value)}
-					className="h-7 px-2 rounded-md bg-[var(--paper)] border border-[var(--line)] text-[var(--text)] text-xs outline-none cursor-pointer"
-					data-testid="archive-tooth-filter"
-				>
-					<option value="all">Все зубы (FDI)</option>
-					{["18","17","16","15","14","13","12","11","21","22","23","24","25","26","27","28","48","47","46","45","44","43","42","41","31","32","33","34","35","36","37","38"].map((t) => (
-						<option key={t} value={t}>#{t}</option>
-					))}
-				</select>
+				<div className="min-w-[130px]">
+					<DenteSelect
+						value={toothFilter}
+						onChange={(val) => setToothFilter?.(val)}
+						options={[
+							{ value: "all", label: "Все зубы (FDI)" },
+							...["18","17","16","15","14","13","12","11","21","22","23","24","25","26","27","28","48","47","46","45","44","43","42","41","31","32","33","34","35","36","37","38"].map((t) => ({
+								value: t,
+								label: `#${t}`,
+							})),
+						]}
+						testId="archive-tooth-filter"
+						ariaLabel="Фильтр по зубу FDI"
+					/>
+				</div>
 
 				<div className="flex items-center gap-1 overflow-x-auto pb-0.5">
 					{modalities.map((m) => (

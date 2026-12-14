@@ -5,6 +5,9 @@
  * Modular decomposition <= 120 lines (Mandate 8b).
  */
 
+import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
+import { clientLogger } from "../../services/logging/clientLogger.js";
+
 export interface VisiographProgressiveConfig {
 	readonly zoomThreshold?: number | undefined;
 	readonly defaultWindowWidth?: number | undefined;
@@ -127,7 +130,7 @@ export class ProgressiveVisiographController {
 		return this.state;
 	}
 
-	public async onZoomChanged(zoomLevel: number): Promise<boolean> {
+	public async onZoomChanged(zoomLevel: number, signal?: AbortSignal): Promise<boolean> {
 		if (
 			!shouldLoad16BitBuffer(zoomLevel, this.zoomThreshold) ||
 			this.state.is16BitLoaded ||
@@ -147,7 +150,13 @@ export class ProgressiveVisiographController {
 				const res = await this.rawBufferFetcher();
 				buffer = res instanceof Uint16Array ? res : new Uint16Array(res);
 			} else if (this.state.raw16BitUrl && typeof fetch === "function") {
-				const res = await fetch(this.state.raw16BitUrl);
+				const res = await fetch(this.state.raw16BitUrl, {
+					...(signal ? { signal } : {}),
+					headers: denteClinicalReadHeaders(),
+				});
+				if (!res.ok) {
+					throw new Error(`HTTP ${res.status} loading 16-bit buffer`);
+				}
 				const arrayBuf = await res.arrayBuffer();
 				buffer = new Uint16Array(arrayBuf);
 			} else {
@@ -159,7 +168,10 @@ export class ProgressiveVisiographController {
 			this.state.is16BitLoaded = true;
 			this.state.isLoading16Bit = false;
 			return true;
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[ProgressiveVisiographController] Failed to load 16-bit buffer", err, {
+				module: "radiologyProgressiveLoader",
+			});
 			this.state.isLoading16Bit = false;
 			return false;
 		}

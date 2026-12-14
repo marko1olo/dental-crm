@@ -141,7 +141,7 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 									Бесконфликтный режим (без монопольного захвата USB-шины)
 								</p>
 								<p className="text-xs max-w-md leading-relaxed text-slate-300 mb-5">
-									Сделайте экспозицию на рентген-аппарате. Датчик автоматически зафиксирует импульс (&lt;50 мс), либо снимок поступит из папки аппарата. Также можно перетащить файл (Drag &amp; Drop) или вставить из буфера (Ctrl+V).
+									Сделайте экспозицию на рентген-аппарате. Датчик автоматически зафиксирует импульс, либо снимок поступит из папки аппарата. Также можно перетащить файл (Drag &amp; Drop) или вставить из буфера (Ctrl+V).
 								</p>
 							</>
 						)}
@@ -155,10 +155,10 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 									onTriggerCapture();
 								}}
 								className="rvg-empty-btn-primary"
-								title="Мгновенный захват <50мс без искусственных задержек"
+								title="Мгновенный автозахват импульса"
 								leftIcon={<Zap className="w-4 h-4 fill-current" />}
 							>
-								<span>Захват снимка (Space) · &lt;50мс</span>
+								<span>Захват снимка (Space)</span>
 							</DenteButton>
 							<DenteButton
 								type="button"

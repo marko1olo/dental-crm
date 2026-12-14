@@ -189,7 +189,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				setWindowLevel(wlFiles.windowLevel);
 				const arch = alignArchAndCrosshair(vol);
 				setDicomLoadingStatus(null);
-				showToast(`Загружена серия DICOM (${resolvedPatientName}): авто-детектор дуги сформировал дугу ОПТГ (${arch.totalArcLengthMm.toFixed(1)} мм)`, "success");
+				showToast(`КЛКТ: ${vol.dimensions.depth} срезов · дуга ${arch.totalArcLengthMm.toFixed(0)} мм`, "success", 1800);
 			} catch (err: unknown) {
 				if (currentLoadId !== activeLoadIdRef.current) return;
 				setDicomLoadingStatus(null);
@@ -284,14 +284,34 @@ interface DemoCbctManifest {
 			try {
 				const res = await fetch("/radiology/demo_cbct/manifest.json", { signal });
 				if (res.ok) {
-					const data = (await res.json()) as unknown;
+					const data: unknown = await res.json();
 					if (
 						data &&
 						typeof data === "object" &&
 						"slices" in data &&
-						Array.isArray((data as { slices: unknown }).slices)
+						Array.isArray(data.slices)
 					) {
-						manifest = data as DemoCbctManifest;
+						const safeSlices = data.slices.filter(
+							(item): item is string => typeof item === "string",
+						);
+						const safePatientName =
+							"patientName" in data && typeof data.patientName === "string"
+								? data.patientName
+								: undefined;
+						let safeSpacing: readonly [number, number, number] | undefined;
+						if ("voxelSpacing" in data && Array.isArray(data.voxelSpacing) && data.voxelSpacing.length === 3) {
+							const s0 = data.voxelSpacing[0];
+							const s1 = data.voxelSpacing[1];
+							const s2 = data.voxelSpacing[2];
+							if (typeof s0 === "number" && typeof s1 === "number" && typeof s2 === "number") {
+								safeSpacing = [s0, s1, s2];
+							}
+						}
+						manifest = {
+							...(safePatientName !== undefined ? { patientName: safePatientName } : {}),
+							...(safeSpacing !== undefined ? { voxelSpacing: safeSpacing } : {}),
+							slices: safeSlices,
+						};
 					}
 				}
 			} catch (err: unknown) {
@@ -314,7 +334,10 @@ interface DemoCbctManifest {
 				setDicomLoadingStatus(`Загрузка центрального среза КТ (Z=${midIdx + 1})...`);
 				setDicomProgress(8);
 
-				const centerSliceName = manifest.slices[midIdx]!;
+				const centerSliceName = manifest.slices[midIdx];
+				if (!centerSliceName) {
+					throw new Error("Не найден индекс центрального среза КТ в манифесте");
+				}
 				const centerUrl = centerSliceName.startsWith("/") || centerSliceName.startsWith("http")
 					? centerSliceName
 					: `/radiology/demo_cbct/${centerSliceName}`;

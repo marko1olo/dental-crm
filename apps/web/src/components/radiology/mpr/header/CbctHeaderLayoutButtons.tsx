@@ -62,7 +62,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 				variant="secondary"
 				size="sm"
 				onClick={handleToggleFullscreenModal}
-				className="w-8 h-8 max-md:w-11 max-md:h-11 px-0 shadow-none"
+				className="max-md:hidden w-8 h-8 px-0 shadow-none"
 				title={isFullscreen ? "Выйти из полноэкранного режима" : "Полноэкранный режим"}
 			>
 				{isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -73,7 +73,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 				variant="secondary"
 				size="sm"
 				onClick={onClose}
-				className="w-8 h-8 max-md:w-11 max-md:h-11 px-0 hover:bg-[var(--danger)]/15 hover:text-[var(--danger)] shadow-none"
+				className="w-8 h-8 max-md:[&.dente-ui-btn]:w-11 max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:min-w-[44px] max-md:[&.dente-ui-btn]:min-h-[44px] px-0 hover:bg-[var(--danger)]/15 hover:text-[var(--danger)] shadow-none"
 				title="Закрыть 3D-просмотрщик"
 			>
 				<X className="w-4 h-4" />

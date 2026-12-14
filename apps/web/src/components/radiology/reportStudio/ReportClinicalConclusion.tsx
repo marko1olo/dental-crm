@@ -5,7 +5,7 @@
 
 import React from "react";
 import { FileText } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 
 export interface ReportClinicalConclusionProps {
 	conclusionText: string;
@@ -67,7 +67,7 @@ export const ReportClinicalConclusion: React.FC<ReportClinicalConclusionProps> =
 				</div>
 			</div>
 
-			<textarea
+			<DenteTextarea
 				value={conclusionText}
 				onChange={(e) => onChangeConclusionText(e.target.value)}
 				className="radiology-conclusion-textarea"

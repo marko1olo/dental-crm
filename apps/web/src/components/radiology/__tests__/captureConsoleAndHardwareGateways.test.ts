@@ -19,7 +19,8 @@ import {
 	extractTeethFromRadiologyFilename,
 } from "../DirectRvgCaptureModal";
 import { DirectRvgViewportToolbar } from "../DirectRvgViewportToolbar";
-import { HotFolderIntakeModal } from "../HotFolderIntakeModal";
+import { HotFolderIntakeModal, INITIAL_HOT_FOLDER_ITEMS } from "../HotFolderIntakeModal";
+import { HotFolderImageCanvas } from "../HotFolderImageCanvas";
 import {
 	UNIVERSAL_SENSOR_CATALOG,
 	NON_CONFLICTING_USB_POLICY,
@@ -103,7 +104,7 @@ describe("Window #3: Capture Console & Hardware Gateways", () => {
 					sensorStatus: "ready",
 					acquisitionProgress: 0,
 					onTriggerCapture: () => {},
-					uploadAction: () => {},
+					uploadAction: undefined,
 					onUploadClick: () => {},
 					onAutoDetectSensor: () => {},
 					onTestSensorConnection: () => {},
@@ -133,8 +134,8 @@ describe("Window #3: Capture Console & Hardware Gateways", () => {
 			assert.ok(NON_CONFLICTING_USB_POLICY.notice.length > 0);
 		});
 
-		it("renders HotFolderIntakeModal with non-conflicting badge and 4-way orientation controls", () => {
-			const html = renderToStaticMarkup(
+		it("renders HotFolderIntakeModal cleanly in empty state and exposes orientation controls on active item", () => {
+			const emptyHtml = renderToStaticMarkup(
 				React.createElement(HotFolderIntakeModal, {
 					isOpen: true,
 					onClose: () => {},
@@ -142,12 +143,37 @@ describe("Window #3: Capture Console & Hardware Gateways", () => {
 					patientName: "Сидоров Алексей",
 				}),
 			);
-			assert.ok(html.includes('data-testid="hfi-non-conflicting-badge"'));
-			assert.ok(html.includes("Бесконфликтный автозахват (Hot Folder)"));
-			assert.ok(html.includes('data-testid="hfi-rotate-ccw-btn"'));
-			assert.ok(html.includes('data-testid="hfi-rotate-btn"'));
-			assert.ok(html.includes('data-testid="hfi-flip-btn"'));
-			assert.ok(html.includes('data-testid="hfi-flip-v-btn"'));
+			assert.ok(emptyHtml.includes('data-testid="hfi-non-conflicting-badge"'));
+			assert.ok(emptyHtml.includes("Мониторинг папки"));
+			assert.equal(emptyHtml.includes('data-testid="hfi-bottom-dock"'), false);
+
+			const activeCanvasHtml = renderToStaticMarkup(
+				React.createElement(HotFolderImageCanvas, {
+					activeItem: INITIAL_HOT_FOLDER_ITEMS[0] ?? null,
+					doseInfo: { microsvText: "3.2 мкЗв", badgeClass: "text-teal-300" },
+					pan: { x: 0, y: 0 },
+					zoom: 100,
+					rotation: 0,
+					flipH: false,
+					brightness: 100,
+					contrast: 100,
+					invert: false,
+					activePreset: "standard",
+					onMouseDownCanvas: () => {},
+					onApplyPreset: () => {},
+					setBrightness: () => {},
+					setContrast: () => {},
+					setRotation: () => {},
+					setFlipH: () => {},
+					setZoom: () => {},
+					onResetView: () => {},
+					defaultShowTools: true,
+				}),
+			);
+			assert.ok(activeCanvasHtml.includes('data-testid="hfi-rotate-ccw-btn"'));
+			assert.ok(activeCanvasHtml.includes('data-testid="hfi-rotate-btn"'));
+			assert.ok(activeCanvasHtml.includes('data-testid="hfi-flip-btn"'));
+			assert.ok(activeCanvasHtml.includes('data-testid="hfi-tools-popover"'));
 		});
 	});
 });

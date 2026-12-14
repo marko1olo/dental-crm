@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { EndoRootLabel } from "@dental/shared/radiology";
 import { CheckCircle2, ScanSearch } from "lucide-react";
-import { DenteButton, DenteSegmented, DenteSelect } from "../../../../ui";
+import { DenteButton, DenteSegmented, DenteSelect, DenteSlider } from "../../../../ui";
 import type { CbctVoxelVolume, Point3D } from "../../../cbctMprMath";
 import { buildEndoCriticCollage } from "../../../endoCritic/cbctEndoCriticSliceEngine";
 import { buildSinusGbrAssessmentAndCollage } from "../../../sinusGbr/cbctSinusGbrVolumeEngine";
@@ -142,23 +142,15 @@ export const CbctV33dSinusSubpanel: React.FC<CbctV33dSinusSubpanelProps> = ({
 				]}
 			/>
 
-			<label className="flex flex-col gap-1 text-xs">
-				<span className="flex justify-between text-[var(--ink-muted)]">
-					<span>Высота подъёма дна</span>
-					<span className="font-mono font-semibold text-[var(--ink)]">
-						{liftMm} мм
-					</span>
-				</span>
-				<input
-					type="range"
-					min={3}
-					max={18}
-					step={1}
-					value={liftMm}
-					onChange={(e) => setLiftMm(Number(e.target.value))}
-					className="accent-[var(--primary)]"
-				/>
-			</label>
+			<DenteSlider
+				label="Высота подъёма дна"
+				min={3}
+				max={18}
+				step={1}
+				value={liftMm}
+				unit="мм"
+				onChange={setLiftMm}
+			/>
 
 			{computed && (
 				<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-2.5 flex flex-col gap-1.5 text-xs">

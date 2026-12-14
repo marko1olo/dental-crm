@@ -4,7 +4,7 @@
 
 import React from "react";
 import type { ImplantBrandKey } from "../../../implantSafetyEngine";
-import { DenteButton } from "../../../../ui";
+import { DenteButton, DenteSelect } from "../../../../ui";
 
 const IMPLANT_BRANDS: readonly { key: ImplantBrandKey; label: string }[] = [
 	{ key: "osstem", label: "Osstem" },
@@ -54,30 +54,30 @@ export const ImplantBrandSelector: React.FC<ImplantBrandSelectorProps> = ({
 				))}
 			</div>
 
-			<div className="flex items-center gap-1.5 text-xs text-[var(--text)]">
+			<div className="flex items-center gap-1.5 text-xs text-[var(--text)] min-w-[110px]">
 				<span>Ø</span>
-				<select
-					value={selectedDiameterMm}
-					onChange={(e) => onSelectDiameterMm?.(Number(e.target.value))}
-					className="px-2 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs text-[var(--text)]"
-				>
-					{diameters.map((d) => (
-						<option key={d} value={d}>{d.toFixed(1)} мм</option>
-					))}
-				</select>
+				<DenteSelect
+					value={String(selectedDiameterMm)}
+					options={diameters.map((d) => ({
+						value: String(d),
+						label: `${d.toFixed(1)} мм`,
+					}))}
+					onChange={(val) => onSelectDiameterMm?.(Number(val))}
+					ariaLabel="Диаметр имплантата"
+				/>
 			</div>
 
-			<div className="flex items-center gap-1.5 text-xs text-[var(--text)]">
+			<div className="flex items-center gap-1.5 text-xs text-[var(--text)] min-w-[110px]">
 				<span>L</span>
-				<select
-					value={selectedLengthMm}
-					onChange={(e) => onSelectLengthMm?.(Number(e.target.value))}
-					className="px-2 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs text-[var(--text)]"
-				>
-					{lengths.map((l) => (
-						<option key={l} value={l}>{l.toFixed(1)} мм</option>
-					))}
-				</select>
+				<DenteSelect
+					value={String(selectedLengthMm)}
+					options={lengths.map((l) => ({
+						value: String(l),
+						label: `${l.toFixed(1)} мм`,
+					}))}
+					onChange={(val) => onSelectLengthMm?.(Number(val))}
+					ariaLabel="Длина имплантата"
+				/>
 			</div>
 		</div>
 	);

@@ -9,7 +9,7 @@ import {
 	DATE_FILTER_TABS,
 	type TactileDatePreset,
 } from "./types";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteDateInput } from "../../ui";
 
 export interface RadiologyStudiesGridProps {
 	readonly datePreset: TactileDatePreset;
@@ -119,31 +119,21 @@ export const RadiologyStudiesGrid: React.FC<RadiologyStudiesGridProps> = ({
 						<Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
 						<span>Произвольный диапазон дат архива:</span>
 					</div>
-					<div className="grid grid-cols-2 gap-3">
-						<div>
-							<label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-								С даты (начало):
-							</label>
-							<input
-								type="date"
-								value={customDateFrom}
-								onChange={(e) => onCustomDateFromChange(e.target.value)}
-								className="w-full h-8 px-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] text-xs focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]"
-								data-testid="input-custom-date-from"
-							/>
-						</div>
-						<div>
-							<label className="text-[11px] font-semibold text-[var(--ink-muted)] block mb-1">
-								По дату (конец):
-							</label>
-							<input
-								type="date"
-								value={customDateTo}
-								onChange={(e) => onCustomDateToChange(e.target.value)}
-								className="w-full h-8 px-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] text-xs focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]"
-								data-testid="input-custom-date-to"
-							/>
-						</div>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<DenteDateInput
+							mode="date"
+							label="С даты (начало)"
+							value={customDateFrom}
+							onChange={onCustomDateFromChange}
+							data-testid="input-custom-date-from"
+						/>
+						<DenteDateInput
+							mode="date"
+							label="По дату (конец)"
+							value={customDateTo}
+							onChange={onCustomDateToChange}
+							data-testid="input-custom-date-to"
+						/>
 					</div>
 				</div>
 			)}

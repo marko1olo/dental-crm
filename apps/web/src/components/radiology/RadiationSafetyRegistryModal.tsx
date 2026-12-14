@@ -1,6 +1,5 @@
 import type React from "react";
-import { RadiationSafetyFooter } from "./RadiationSafetyFooter.js";
-import { RadiationSafetyHeader } from "./RadiationSafetyHeader.js";
+import { ResponsiveModalSurface } from "../ui";
 import { RadiationSafetyTable } from "./RadiationSafetyTable.js";
 import { RadiationSafetyTelemetryBar } from "./RadiationSafetyTelemetryBar.js";
 import { RadiationSafetyToolbar } from "./RadiationSafetyToolbar.js";
@@ -44,20 +43,21 @@ export const RadiationSafetyRegistryModal: React.FC<
 	const { currentYear, records, doseAssessment, handleAddStudy } =
 		useRadiationSafetyRegistry(initialRecords, patientId);
 
-	if (!isOpen) return null;
-
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
-			data-testid="radiation-safety-registry-modal"
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Архив лучевой нагрузки пациента"
+			subtitle={`${patientName} · Карта: ${patientCardNumber} · ${currentYear} год`}
+			size="xl"
+			testId="radiation-safety-registry-modal"
+			footer={
+				<span className="text-xs text-[var(--ink-muted)]">
+					Фоновый расчет по стандарту радиационной безопасности. Запись в медицинскую карту вносится автоматически.
+				</span>
+			}
 		>
-			<div className="bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[90vh]">
-				<RadiationSafetyHeader
-					patientName={patientName}
-					patientCardNumber={patientCardNumber}
-					currentYear={currentYear}
-					onClose={onClose}
-				/>
+			<div className="flex flex-col gap-4">
 				<RadiationSafetyTelemetryBar
 					currentYear={currentYear}
 					recordsCount={records.length}
@@ -85,13 +85,12 @@ export const RadiationSafetyRegistryModal: React.FC<
 					}
 				/>
 				<div
-					className="flex-1 overflow-auto p-5"
+					className="overflow-auto rounded-xl border border-[var(--line)]"
 					data-testid="dose-records-table"
 				>
 					<RadiationSafetyTable records={records} />
 				</div>
-				<RadiationSafetyFooter onClose={onClose} />
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };

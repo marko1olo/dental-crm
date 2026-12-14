@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Box, Layers, Copy, Compass, Check, FilePlus } from "lucide-react";
-import { DenteButton, DenteSelect } from "../../../ui";
+import { DenteButton, DenteSelect, DenteSlider } from "../../../ui";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { EndoFileCanal } from "../../../icons/DentalIcons";
 import type { WorkspaceCommonProps } from "./workspaceTypes";
@@ -319,23 +319,20 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 
 				{/* Working-Length Depth Slider + Compass + Export */}
 				<div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0 flex-wrap">
-					<label className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] text-[var(--ink-muted)] whitespace-nowrap">
-						<span>Глубина по корню:</span>
-						<input
-							type="range"
+					<div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] min-w-[220px]">
+						<DenteSlider
+							label="Глубина по корню"
 							min={0}
 							max={24}
 							step={0.5}
 							value={rootDepthMm}
-							onChange={(e) => handleRootDepthChange(Number(e.target.value))}
-							data-testid="cbct-endo-root-depth-slider"
-							className="w-24 h-1.5 accent-[var(--primary)] cursor-pointer"
-							aria-label="Рабочая длина по корню (мм)"
+							unit="мм"
+							formatValue={(val) => val.toFixed(1)}
+							onChange={handleRootDepthChange}
+							testId="cbct-endo-root-depth-slider"
+							ariaLabel="Рабочая длина по корню (мм)"
 						/>
-						<span className="font-mono text-[11px] font-semibold text-[var(--ink)] tabular-nums w-12 text-right">
-							{rootDepthMm.toFixed(1)} мм
-						</span>
-					</label>
+					</div>
 
 					<DenteButton
 						variant="ghost"

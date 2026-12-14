@@ -4,7 +4,7 @@ import {
 	RotateCcw, RotateCw, Ruler, Sliders, Sparkles,
 } from "lucide-react";
 import { RVG_FILTER_PRESETS, type RvgFilterPreset, type RvgFilterValues } from "./rvgFilterTypes.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSelect } from "../../ui";
 
 export interface RvgHickToolbarProps {
 	filters: RvgFilterValues; activePresetId: string; layout: "toolbar" | "dock"; disabled: boolean;
@@ -37,9 +37,21 @@ export function RvgHickToolbar({
 					<span>Негатив</span>
 				</DenteButton>
 
-				<select value={activePresetId} onChange={(e) => { const p = RVG_FILTER_PRESETS.find((item) => item.id === e.target.value); if (p) onPresetClick(p); }} className="px-2.5 py-0.5 h-8 min-h-[32px] max-h-[34px] rounded-md text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] outline-none cursor-pointer shrink-0" title="Клинический контраст (Закон Хика)" data-testid="rvg-contrast-preset-select">
-					{RVG_FILTER_PRESETS.map((p) => (<option key={p.id} value={p.id} className="bg-[var(--paper)] text-[var(--ink)]">{p.label}</option>))}
-				</select>
+				<div className="min-w-[155px] shrink-0" title="Клинический контраст (Закон Хика)">
+					<DenteSelect
+						value={activePresetId}
+						options={RVG_FILTER_PRESETS.map((p) => ({
+							value: p.id,
+							label: p.label,
+						}))}
+						onChange={(val) => {
+							const p = RVG_FILTER_PRESETS.find((item) => item.id === val);
+							if (p) onPresetClick(p);
+						}}
+						testId="rvg-contrast-preset-select"
+						ariaLabel="Клинический контраст"
+					/>
+				</div>
 
 				<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={() => onSliderChange("sharpness", filters.sharpness === 0 ? 50 : filters.sharpness === 50 ? 100 : 0)} className={`${btnBase} ${filters.sharpness > 0 ? "bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--primary)]" : btnInactive}`} title="Резкость (USM): 0%, 50%, 100%" data-testid="rvg-sharpness-quick-btn" leftIcon={<Sliders className="w-3.5 h-3.5 shrink-0" />}>
 					<span>Резкость {filters.sharpness > 0 ? `${filters.sharpness}%` : ""}</span>

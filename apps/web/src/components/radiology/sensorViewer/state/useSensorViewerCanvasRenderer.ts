@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
 	calculatePhysicalDistanceMm, calculateCurvedCanalLengthMm, calculateLesionAreaGaussMm2, type ViewerPoint2D,
 	type ViewerRulerMeasurement, type ViewerCurvedMeasurement, type ViewerAreaMeasurement,
@@ -17,10 +17,14 @@ interface UseSensorViewerCanvasRendererProps {
 }
 
 export function useSensorViewerCanvasRenderer(p: UseSensorViewerCanvasRendererProps) {
+	const paramsRef = useRef(p);
+	paramsRef.current = p;
+
 	const renderScene = useCallback(() => {
-		const canvas = p.canvasRef.current;
-		const img = p.rawImageRef.current;
-		if (!canvas || !img) return;
+		const cur = paramsRef.current;
+		const canvas = cur.canvasRef.current;
+		const img = cur.rawImageRef.current;
+		if (!canvas || !img || img.naturalWidth === 0 || img.naturalHeight === 0) return;
 
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
@@ -33,58 +37,67 @@ export function useSensorViewerCanvasRenderer(p: UseSensorViewerCanvasRendererPr
 		ctx.fillStyle = "#020617";
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-		ctx.translate(canvas.width / 2 + p.panX, canvas.height / 2 + p.panY);
-		ctx.scale(p.zoom, p.zoom);
+		const isCompactMobile = canvas.width <= 480;
+		const fitScale = Math.min(
+			(canvas.width * 0.92) / img.width,
+			(canvas.height * (isCompactMobile ? 0.42 : 0.88)) / img.height,
+			2.0,
+		);
+		const effectiveScale = fitScale * cur.zoom;
+		const centerY = isCompactMobile ? canvas.height * 0.25 : canvas.height / 2;
+
+		ctx.translate(canvas.width / 2 + cur.panX, centerY + cur.panY);
+		ctx.scale(effectiveScale, effectiveScale);
 		ctx.translate(-img.width / 2, -img.height / 2);
 
 		ctx.imageSmoothingEnabled = true;
 		ctx.imageSmoothingQuality = "high";
 
-		const filteredCanvas = p.filteredCanvasRef.current;
+		const filteredCanvas = cur.filteredCanvasRef.current;
 		if (filteredCanvas) {
 			ctx.drawImage(filteredCanvas, 0, 0, img.width, img.height);
 		} else {
 			ctx.drawImage(img, 0, 0);
 		}
 
-		for (const r of p.measurements) {
+		for (const r of cur.measurements) {
 			drawRuler(ctx, { x: r.startX, y: r.startY }, { x: r.endX, y: r.endY }, r.label || `${r.lengthMm.toFixed(1)} мм`);
 		}
 
-		if (p.draftStart && p.draftCurrent) {
-			const distMm = calculatePhysicalDistanceMm(p.draftStart, p.draftCurrent, p.calibratedMmPerPx);
-			drawRuler(ctx, p.draftStart, p.draftCurrent, `${distMm.toFixed(1)} мм`, "#f59e0b");
+		if (cur.draftStart && cur.draftCurrent) {
+			const distMm = calculatePhysicalDistanceMm(cur.draftStart, cur.draftCurrent, cur.calibratedMmPerPx);
+			drawRuler(ctx, cur.draftStart, cur.draftCurrent, `${distMm.toFixed(1)} мм`, "#f59e0b");
 		}
 
-		for (const canal of p.curvedCanals) {
+		for (const canal of cur.curvedCanals) {
 			drawCurvedCanal(ctx, canal.points, canal.totalLengthMm, canal.label, canal.color);
 		}
 
-		if (p.draftCurvedPoints.length > 0) {
-			const draftLengthMm = calculateCurvedCanalLengthMm(p.draftCurvedPoints, p.calibratedMmPerPx);
-			drawCurvedCanal(ctx, p.draftCurvedPoints, draftLengthMm, `WL: ${draftLengthMm.toFixed(1)} мм (в процессе)`, "#f59e0b", true);
+		if (cur.draftCurvedPoints.length > 0) {
+			const draftLengthMm = calculateCurvedCanalLengthMm(cur.draftCurvedPoints, cur.calibratedMmPerPx);
+			drawCurvedCanal(ctx, cur.draftCurvedPoints, draftLengthMm, `WL: ${draftLengthMm.toFixed(1)} мм (в процессе)`, "#f59e0b", true);
 		}
 
-		for (const lesion of p.lesionContours) {
+		for (const lesion of cur.lesionContours) {
 			drawLesionContour(ctx, lesion.points, lesion.areaMm2, lesion.perimeterMm, lesion.label, lesion.color);
 		}
 
-		if (p.draftLesionPoints.length > 0) {
-			const draftArea = calculateLesionAreaGaussMm2(p.draftLesionPoints, p.calibratedMmPerPx);
-			drawLesionContour(ctx, p.draftLesionPoints, draftArea, undefined, draftArea > 0 ? `Очаг: ${draftArea.toFixed(1)} мм²` : "Очаг...", "#f59e0b", true);
+		if (cur.draftLesionPoints.length > 0) {
+			const draftArea = calculateLesionAreaGaussMm2(cur.draftLesionPoints, cur.calibratedMmPerPx);
+			drawLesionContour(ctx, cur.draftLesionPoints, draftArea, undefined, draftArea > 0 ? `Очаг: ${draftArea.toFixed(1)} мм²` : "Очаг...", "#f59e0b", true);
 		}
 
 		ctx.restore();
 
-		if (p.activeTool === "magnifier" && p.magnifierPos) {
+		if (cur.activeTool === "magnifier" && cur.magnifierPos) {
 			drawMagnifierOverlay({
 				ctx, canvasWidth: canvas.width, canvasHeight: canvas.height,
-				img, filteredCanvas, magnifierPos: p.magnifierPos,
-				zoom: p.zoom, panX: p.panX, panY: p.panY,
+				img, filteredCanvas, magnifierPos: cur.magnifierPos,
+				zoom: effectiveScale, panX: cur.panX, panY: cur.panY,
 				magnificationFactor: 2.5, radius: 95,
 			});
 		}
-	}, [p]);
+	}, []);
 
 	useEffect(() => {
 		if (!p.activeImageUrl) return;
@@ -93,20 +106,28 @@ export function useSensorViewerCanvasRenderer(p: UseSensorViewerCanvasRendererPr
 			img.crossOrigin = "anonymous";
 		}
 		let isCancelled = false;
-		img.onload = () => {
+		const paintLoaded = () => {
 			if (isCancelled) return;
-			p.rawImageRef.current = img;
-			p.updateFilteredBuffer();
+			paramsRef.current.rawImageRef.current = img;
+			paramsRef.current.updateFilteredBuffer();
 			renderScene();
 		};
+		img.onload = paintLoaded;
 		img.src = p.activeImageUrl;
 		if (img.complete && img.naturalWidth > 0) {
-			p.rawImageRef.current = img;
-			p.updateFilteredBuffer();
-			renderScene();
+			paintLoaded();
 		}
 		return () => { isCancelled = true; img.onload = null; };
-	}, [p.activeImageUrl, p.updateFilteredBuffer, renderScene]);
+	}, [p.activeImageUrl, renderScene]);
+
+	useEffect(() => {
+		renderScene();
+	}, [
+		p.zoom, p.panX, p.panY, p.activeTool, p.magnifierPos,
+		p.measurements, p.draftStart, p.draftCurrent,
+		p.curvedCanals, p.draftCurvedPoints, p.lesionContours, p.draftLesionPoints,
+		p.updateFilteredBuffer, renderScene,
+	]);
 
 	useEffect(() => {
 		if (!p.containerRef.current) return;

@@ -7,6 +7,16 @@ import type {
 export * from "./radiationDosePresetsCbct.js";
 export * from "./radiationZoneDefinitions.js";
 
+function requireCbctPreset(
+	key: "cbct_segmental" | "cbct_full_jaws" | "cbct_maxillofacial",
+): StatutoryDosePreset {
+	const preset = CBCT_DOSE_PRESETS[key];
+	if (!preset) {
+		throw new Error(`Missing CBCT dose preset: ${key}`);
+	}
+	return preset;
+}
+
 export const STATUTORY_RADIATION_DOSE_PRESETS: Record<
 	StatutoryRadiologyModality,
 	StatutoryDosePreset
@@ -37,10 +47,9 @@ export const STATUTORY_RADIATION_DOSE_PRESETS: Record<
 		defaultMa: 10,
 		defaultExposureSec: 12.0,
 	},
-	...(CBCT_DOSE_PRESETS as Record<
-		"cbct_segmental" | "cbct_full_jaws" | "cbct_maxillofacial",
-		StatutoryDosePreset
-	>),
+	cbct_segmental: requireCbctPreset("cbct_segmental"),
+	cbct_full_jaws: requireCbctPreset("cbct_full_jaws"),
+	cbct_maxillofacial: requireCbctPreset("cbct_maxillofacial"),
 	teleradiography_trg: {
 		id: "teleradiography_trg",
 		nameRu: "Телерентгенография (ТРГ боковая)",

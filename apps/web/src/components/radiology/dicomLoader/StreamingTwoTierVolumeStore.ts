@@ -1,4 +1,5 @@
 import type { CbctVoxelVolume } from "../cbctMprMath";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface TwoTierVolumeDescriptor {
 	readonly volumeId: string;
@@ -132,7 +133,9 @@ export class StreamingTwoTierVolumeStore {
 			}
 			return false;
 		} catch (opfsErr: unknown) {
-			console.warn("[StreamingTwoTierVolumeStore] OPFS backing unavailable, using RAM fallback:", opfsErr);
+			clientLogger.warn("[StreamingTwoTierVolumeStore] OPFS backing unavailable, using RAM fallback", opfsErr, {
+				module: "StreamingTwoTierVolumeStore",
+			});
 			this.opfsHandle = null;
 			return false;
 		}
@@ -312,7 +315,9 @@ export class StreamingTwoTierVolumeStore {
 				this.opfsHandle.flush();
 				this.opfsHandle.close();
 			} catch (closeErr: unknown) {
-				console.warn("[StreamingTwoTierVolumeStore] OPFS handle close failed:", closeErr);
+				clientLogger.warn("[StreamingTwoTierVolumeStore] OPFS handle close failed", closeErr, {
+					module: "StreamingTwoTierVolumeStore",
+				});
 			}
 			this.opfsHandle = null;
 		}

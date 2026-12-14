@@ -37,6 +37,8 @@ export const CbctTunerPlayground: React.FC<CbctTunerPlaygroundProps> = ({
 		<div
 			id={`cbct-tuner-playground-${playgroundId}`}
 			data-testid="cbct-tuner-playground"
+			data-fullscreen-backdrop="true"
+			data-radiology-darkroom="true"
 			data-cbct-cockpit="true"
 			data-theme="dark"
 			style={{ colorScheme: "dark" }}

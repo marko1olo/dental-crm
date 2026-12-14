@@ -1,10 +1,10 @@
 import React from "react";
-import { Scan, UploadCloud } from "lucide-react";
+import { Scan } from "lucide-react";
 import { RadiologyClinicalHud } from "../RadiologyClinicalHud.js";
 import { RadiologyCalibratedScaleRuler } from "../RadiologyCalibratedScaleRuler.js";
 import { showToast } from "../../GlobalToast.js";
 import type { SensorViewerState, SensorStudyViewerProps } from "./types.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteFileDropzone } from "../../ui";
 
 export interface ViewerCanvasViewportProps {
 	readonly state: SensorViewerState;
@@ -15,7 +15,6 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 	const {
 		containerRef,
 		canvasRef,
-		uploadInputRef,
 		activeStudy,
 		activeImageUrl,
 		effectiveTooth,
@@ -25,7 +24,7 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 		zoom,
 		pixelPitchMicrons,
 		activeTool,
-		handleDirectFileUpload,
+		handleProcessUploadedFile,
 		handleWheel,
 		handleMouseDown,
 		handleMouseMove,
@@ -102,7 +101,7 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 			{/* Empty state when no image is loaded */}
 			{!activeImageUrl && (
 				<div
-					className="absolute inset-0 flex flex-col items-center justify-center p-6 text-[var(--ink)] gap-4 z-10"
+					className="absolute inset-0 flex flex-col items-center justify-center max-md:justify-start max-md:pt-6 max-md:pb-48 max-md:overflow-y-auto p-6 text-[var(--ink)] gap-4 z-10"
 					data-testid="sensor-viewer-empty-placeholder"
 				>
 					<div className="w-14 h-14 rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center shadow-sm">
@@ -115,15 +114,16 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 						</p>
 					</div>
 					<div className="flex flex-wrap items-center justify-center gap-2">
-						<DenteButton
-							variant="primary"
-							onClick={() => uploadInputRef.current?.click()}
-							className="px-3.5 text-xs font-medium gap-2 shadow-sm"
-							data-testid="btn-empty-upload-image"
-							leftIcon={<UploadCloud size={14} className="shrink-0" />}
-						>
-							<span>+ Загрузить снимок или DICOM</span>
-						</DenteButton>
+						<DenteFileDropzone
+							compact
+							accept="image/*,.dcm,application/dicom"
+							selectLabel="+ Загрузить снимок или DICOM"
+							testId="btn-empty-upload-image"
+							onFilesSelected={(files) => {
+								const file = files[0];
+								if (file) handleProcessUploadedFile(file);
+							}}
+						/>
 						<DenteButton
 							variant="secondary"
 							onClick={() => {
@@ -138,15 +138,6 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 					</div>
 				</div>
 			)}
-
-			<input
-				type="file"
-				ref={uploadInputRef}
-				onChange={handleDirectFileUpload}
-				accept="image/*,.dcm,application/dicom"
-				style={{ display: "none" }}
-				data-testid="input-direct-file-upload"
-			/>
 
 			{/* Active Canvas Layer */}
 			<canvas

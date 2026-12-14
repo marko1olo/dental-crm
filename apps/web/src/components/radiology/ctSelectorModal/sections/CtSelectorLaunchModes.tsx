@@ -1,7 +1,19 @@
 import React from "react";
 import { Activity, ExternalLink, MonitorUp, Sparkles } from "lucide-react";
 import type { CtLaunchMode } from "../types";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteSelect } from "../../../ui";
+
+const EXTERNAL_VIEWER_OPTIONS = [
+	{ value: "radiant", label: "RadiAnt DICOM Viewer" },
+	{ value: "romexis", label: "Planmeca Romexis 3D" },
+	{ value: "ez3d", label: "Ez3D-i / Ez3D2009 (Vatech)" },
+	{ value: "sidexis", label: "Dentsply Sirona Sidexis 4" },
+	{ value: "3shape", label: "3Shape Dental System" },
+	{ value: "picasso", label: "Picasso Viewer (E-WOO)" },
+	{ value: "ondemand3d", label: "CyberMed OnDemand3D" },
+	{ value: "icat", label: "i-CATVision" },
+	{ value: "explorer", label: "Проводник папки (Windows)" },
+] as const;
 
 export interface CtSelectorLaunchModesProps {
 	readonly launchMode: CtLaunchMode;
@@ -153,23 +165,14 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 							Программа для запуска исследования:
 						</span>
 					</div>
-					<div className="flex items-center gap-2">
-						<select
+					<div className="flex items-center gap-2 min-w-[220px]">
+						<DenteSelect
 							value={selectedViewerId}
-							onChange={(e) => setSelectedViewerId(e.target.value)}
-							className="h-8 px-2.5 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-amber-500 cursor-pointer"
-							data-testid="select-external-ct-viewer"
-						>
-							<option value="radiant">RadiAnt DICOM Viewer</option>
-							<option value="romexis">Planmeca Romexis 3D</option>
-							<option value="ez3d">Ez3D-i / Ez3D2009 (Vatech)</option>
-							<option value="sidexis">Dentsply Sirona Sidexis 4</option>
-							<option value="3shape">3Shape Dental System</option>
-							<option value="picasso">Picasso Viewer (E-WOO)</option>
-							<option value="ondemand3d">CyberMed OnDemand3D</option>
-							<option value="icat">i-CATVision</option>
-							<option value="explorer">Проводник папки (Windows)</option>
-						</select>
+							onChange={setSelectedViewerId}
+							options={EXTERNAL_VIEWER_OPTIONS}
+							testId="select-external-ct-viewer"
+							ariaLabel="Программа для запуска исследования"
+						/>
 					</div>
 				</div>
 			)}

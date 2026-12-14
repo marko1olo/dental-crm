@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { ResponsiveModalSurface } from "../ui";
 import {
 	buildVisiographyVisitsList,
 	filterVisiographyVisits,
@@ -77,38 +77,54 @@ export const RadiologyPatientSearchModal: React.FC<RadiologyPatientSearchModalPr
 	useEffect(() => {
 		if (!isOpen) return;
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onClose();
-			else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleApply();
+			if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleApply();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [isOpen, onClose, handleApply]);
+	}, [isOpen, handleApply]);
 
-	if (!isOpen) return null;
-
-	const modalContent = (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs select-none tactile-search-modal-backdrop"
-			data-testid="radiology-search-modal"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="tactile-search-title"
-			onClick={(e) => e.target === e.currentTarget && onClose()}
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Снимки визиографа по датам и визитам"
+			subtitle="Визиограф RVG · Быстрый выбор прицельных снимков по дате приёма, зубу и врачу"
+			size="lg"
+			testId="tactile-search-modal"
+			footer={
+				<RadiologySearchFooterActions
+					datePreset={datePreset}
+					matchedCount={matchedCount}
+					totalStudiesCount={totalStudiesCount}
+					onResetFilters={handleResetFilters}
+					onClose={onClose}
+					onApply={handleApply}
+				/>
+			}
 		>
-			<div
-				className="relative flex flex-col w-full max-w-3xl max-h-[90vh] bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
-				data-testid="tactile-search-modal-dialog"
-				onClick={(e) => e.stopPropagation()}
-			>
-				<RadiologySearchHeader searchQuery={searchQuery} onSearchQueryChange={setSearchQuery} onSearchTrigger={handleApply} onClose={onClose} />
-				<div className="p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto">
-					<RadiologyStudiesGrid datePreset={datePreset} onSelectDatePreset={setDatePreset} customDateFrom={customDateFrom} customDateTo={customDateTo} onCustomDateFromChange={setCustomDateFrom} onCustomDateToChange={setCustomDateTo} />
-					<RadiologyPatientResultsList filteredVisits={filteredVisits} onSelectVisit={handleSelectVisit} onShowAll={() => { setDatePreset("all"); setSearchQuery(""); }} />
-				</div>
-				<RadiologySearchFooterActions datePreset={datePreset} matchedCount={matchedCount} totalStudiesCount={totalStudiesCount} onResetFilters={handleResetFilters} onClose={onClose} onApply={handleApply} />
+			<div className="flex flex-col gap-4 select-none" data-testid="tactile-search-modal-dialog">
+				<RadiologySearchHeader
+					searchQuery={searchQuery}
+					onSearchQueryChange={setSearchQuery}
+					onSearchTrigger={handleApply}
+				/>
+				<RadiologyStudiesGrid
+					datePreset={datePreset}
+					onSelectDatePreset={setDatePreset}
+					customDateFrom={customDateFrom}
+					customDateTo={customDateTo}
+					onCustomDateFromChange={setCustomDateFrom}
+					onCustomDateToChange={setCustomDateTo}
+				/>
+				<RadiologyPatientResultsList
+					filteredVisits={filteredVisits}
+					onSelectVisit={handleSelectVisit}
+					onShowAll={() => {
+						setDatePreset("all");
+						setSearchQuery("");
+					}}
+				/>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
 };

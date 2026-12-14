@@ -77,7 +77,7 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 				variant="secondary"
 				size="sm"
 				onClick={handleExportPdfReport}
-				className="px-2.5 max-md:min-h-[44px] max-md:h-11 font-medium gap-1.5 whitespace-nowrap text-[var(--ink)] shadow-none"
+				className="max-md:hidden px-2.5 font-medium gap-1.5 whitespace-nowrap text-[var(--ink)] shadow-none"
 				title="Сформировать печатный клинический отчет A4"
 				leftIcon={<FileText className="w-3.5 h-3.5 text-current" />}
 			>

@@ -421,15 +421,17 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 					{scoutVerdict.teeth.length > 0 && (
 						<div className="flex flex-wrap gap-1">
 							{scoutVerdict.teeth.slice(0, 16).map((tooth) => (
-								<button
+								<DenteButton
 									key={tooth.fdiCode}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => onSelectTooth?.(tooth.fdiCode)}
-									className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--primary)] cursor-pointer"
+									className="h-6 min-h-0 px-1.5 py-0.5 text-[10px] font-mono"
 									title={tooth.findingsRu.join(", ") || `Зуб ${tooth.fdiCode}`}
 								>
 									#{tooth.fdiCode}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					)}
@@ -463,37 +465,41 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 				<div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
 					<div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
 						{SLICE_COUNTS.map((cnt) => (
-							<button
+							<DenteButton
 								key={cnt}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setSliceCount(cnt)}
-								className={`appearance-none border px-2 py-1 min-h-[28px] max-md:min-h-[44px] rounded text-xs font-mono cursor-pointer transition-colors ${
+								className={`px-2 py-1 h-7 min-h-[28px] max-md:min-h-[44px] rounded text-xs font-mono ${
 									sliceCount === cnt
-										? "bg-[var(--paper)] text-[var(--primary)] font-semibold border-[var(--primary)]/40 shadow-xs"
-										: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70"
+										? "bg-[var(--paper)] text-[var(--primary)] font-semibold border border-[var(--primary)]/40 shadow-xs"
+										: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70"
 								}`}
 								data-testid={`cbct-bg-slicer-count-${cnt}`}
 							>
 								{cnt}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 
 					<div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
 						{SLICE_STEPS.map((st) => (
-							<button
+							<DenteButton
 								key={st}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setStepMm(st)}
-								className={`appearance-none border px-2 py-1 min-h-[28px] max-md:min-h-[44px] rounded text-xs font-mono cursor-pointer whitespace-nowrap transition-colors ${
+								className={`px-2 py-1 h-7 min-h-[28px] max-md:min-h-[44px] rounded text-xs font-mono whitespace-nowrap ${
 									stepMm === st
-										? "bg-[var(--paper)] text-[var(--primary)] font-semibold border-[var(--primary)]/40 shadow-xs"
-										: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70"
+										? "bg-[var(--paper)] text-[var(--primary)] font-semibold border border-[var(--primary)]/40 shadow-xs"
+										: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70"
 								}`}
 								data-testid={`cbct-bg-slicer-step-${st}`}
 							>
 								{st} мм
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>

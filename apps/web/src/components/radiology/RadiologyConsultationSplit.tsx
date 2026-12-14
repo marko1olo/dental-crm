@@ -130,9 +130,12 @@ export const RadiologyConsultationSplit: React.FC<RadiologyConsultationSplitProp
 		if (typeof document === "undefined") return null;
 		return createPortal(
 			<div
+				data-fullscreen-backdrop="true"
+				data-radiology-darkroom="true"
+				data-theme="dark"
 				className="fixed inset-0 z-[100] flex flex-col p-2 sm:p-4 select-none"
 				style={{
-					backgroundColor: "rgba(15, 23, 42, 0.72)",
+					backgroundColor: "rgba(9, 13, 17, 0.88)",
 					backdropFilter: "blur(4px)",
 				}}
 				onClick={(e) => {
@@ -140,10 +143,10 @@ export const RadiologyConsultationSplit: React.FC<RadiologyConsultationSplitProp
 				}}
 			>
 				<div
-					className="w-full h-full flex flex-col rounded-2xl overflow-hidden border border-[#334155] shadow-2xl bg-[#020617]"
+					className="w-full h-full flex flex-col rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-[#090d11]"
 					style={{
-						backgroundColor: "#020617",
-						borderColor: "#334155",
+						backgroundColor: "#090d11",
+						borderColor: "rgba(255, 255, 255, 0.1)",
 					}}
 					data-testid="visiograph-comparison-modal"
 					role="dialog"

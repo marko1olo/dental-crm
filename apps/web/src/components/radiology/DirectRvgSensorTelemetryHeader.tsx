@@ -1,7 +1,7 @@
 import React from "react";
 import { Camera, CheckCircle2, HardDrive, UploadCloud, X, Zap } from "lucide-react";
 import type { SensorCaptureStatus } from "./directRvgTypes";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteSelect } from "../ui";
 
 export interface DirectRvgSensorItem {
 	id: string;
@@ -140,24 +140,21 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 
 				{/* Discreet sensor model select dropdown */}
 				{availableSensors.length > 1 && (
-					<div className="rvg-telemetry-chip" title="Модель активного датчика">
+					<div className="rvg-telemetry-chip min-w-[170px]" title="Модель активного датчика">
 						<HardDrive className="w-3.5 h-3.5 text-teal-500 dark:text-teal-400 shrink-0" />
-						<select
+						<DenteSelect
 							value={selectedSensorModel}
-							onChange={(e) => onSelectSensorModel(e.target.value)}
-							className="bg-transparent text-[var(--ink,#e2e8f0)] border-none outline-none font-sans text-xs cursor-pointer max-w-[150px] truncate"
-							data-testid="rvg-sensor-device-select"
-							title="Выбор модели датчика"
-						>
-							<option value="none" className="bg-[var(--paper,#0f172a)] text-[var(--ink,#ffffff)]">
-								[ Не выбран / Автопоиск ]
-							</option>
-							{availableSensors.map((sensor) => (
-								<option key={sensor.id} value={sensor.id} className="bg-[var(--paper,#0f172a)] text-[var(--ink,#ffffff)]">
-									{sensor.name}
-								</option>
-							))}
-						</select>
+							options={[
+								{ value: "none", label: "[ Не выбран / Автопоиск ]" },
+								...availableSensors.map((sensor) => ({
+									value: sensor.id,
+									label: sensor.name,
+								})),
+							]}
+							onChange={onSelectSensorModel}
+							testId="rvg-sensor-device-select"
+							ariaLabel="Выбор модели датчика"
+						/>
 					</div>
 				)}
 

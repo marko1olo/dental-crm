@@ -5,6 +5,7 @@
  */
 
 import type React from "react";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import type { CbctToolMode } from "../../CbctLeftToolDock";
 import type {
@@ -375,7 +376,10 @@ export function traceMandibularNerveSeedsAsync(
 				"success",
 			);
 		})
-		.catch(() => {
+		.catch((err: unknown) => {
+			clientLogger.warn("[viewportInteractionHandlers] Nerve tracing fallback to 2-seed line", err, {
+				module: "viewportInteractionHandlers",
+			});
 			setNervePoints([startSeed, endSeed]);
 			showToast("Зафиксированы 2 точки канала IAN", "info");
 		});

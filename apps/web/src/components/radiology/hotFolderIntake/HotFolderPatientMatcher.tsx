@@ -2,7 +2,7 @@ import React from "react";
 import { CLINICAL_PURPOSES } from "../hotFolderTypes";
 import { HotFolderFdiSelector } from "../HotFolderFdiSelector";
 import type { HotFolderPatientMatcherProps } from "./types";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSelect, DenteTextarea } from "../../ui";
 
 export const HotFolderPatientMatcher: React.FC<HotFolderPatientMatcherProps> = ({
 	selectedTeeth,
@@ -40,50 +40,47 @@ export const HotFolderPatientMatcher: React.FC<HotFolderPatientMatcherProps> = (
 					variant="ghost"
 					size="sm"
 					onClick={() => onSelectTeethBatch(["17", "16", "15", "14", "47", "46", "45", "44"])}
-					className="hfi-fdi-quick-chip"
+					className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
 					data-testid="hfi-bw-right-quick-btn"
 				>
-					Bite-wing R (14-17 / 44-47)
+					Прикус R (14–47)
 				</DenteButton>
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
 					onClick={() => onSelectTeethBatch(["24", "25", "26", "27", "34", "35", "36", "37"])}
-					className="hfi-fdi-quick-chip"
+					className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
 					data-testid="hfi-bw-left-quick-btn"
 				>
-					Bite-wing L (24-27 / 34-37)
+					Прикус L (24–37)
 				</DenteButton>
 			</div>
 
 			{/* Section: Clinical Purpose */}
 			<div className="hfi-field-group">
-				<label className="hfi-field-label">Клиническая цель исследования</label>
-				<select
+				<DenteSelect
+					label="Клиническая цель исследования"
 					value={clinicalPurpose}
-					onChange={(e) => onClinicalPurposeChange(e.target.value)}
-					className="hfi-select-input"
-					data-testid="hfi-clinical-purpose-select"
-				>
-					{CLINICAL_PURPOSES.map((cp) => (
-						<option key={cp.id} value={cp.id}>
-							{cp.label}
-						</option>
-					))}
-				</select>
+					options={CLINICAL_PURPOSES.map((cp) => ({
+						value: cp.id,
+						label: cp.label,
+					}))}
+					onChange={onClinicalPurposeChange}
+					testId="hfi-clinical-purpose-select"
+				/>
 			</div>
 
-			{/* Section: Protocol 043/y note */}
+			{/* Section: Protocol note */}
 			<div className="hfi-protocol-box">
 				<div className="flex items-center justify-between">
-					<label className="hfi-field-label">Протокол описания для медицинской карты</label>
-					<span className="text-[10px] text-teal-400 font-semibold">Авто-шаблон</span>
+					<span className="hfi-field-label">Протокол описания для медицинской карты</span>
+					<span className="text-[10px] text-teal-400 font-semibold whitespace-nowrap shrink-0">Авто-шаблон</span>
 				</div>
-				<textarea
+				<DenteTextarea
 					value={protocolNote}
 					onChange={(e) => onProtocolNoteChange(e.target.value)}
-					className="hfi-protocol-textarea"
+					className="hfi-protocol-textarea text-xs"
 					data-testid="hfi-protocol-textarea"
 					rows={4}
 					placeholder="Введите описание рентгенограммы..."

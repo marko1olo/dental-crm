@@ -12,6 +12,7 @@ import {
 	type PanoramicReconstructionResult,
 } from "../dentalCurveEngine";
 import { getSharedCbctWorkerBridge } from "../mpr/cbctWorkerBridge";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { useCbctStudioModalState } from "./useCbctStudioModalState";
 import type { StudioMode } from "../mpr/cbctStudioTypes";
@@ -41,7 +42,10 @@ export function useCbctStudioArchReconstruction({
 			const midAnchor = detected.anchors[Math.floor(detected.anchors.length / 2)];
 			state.setCrosshairMm({ x: midAnchor?.positionMm.x ?? 0, y: midAnchor?.positionMm.y ?? 0, z: occlusalZMm });
 			showToast(`Авто-поиск дуги: выровнено ${detected.anchors.length} ориентиров`, "success");
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useCbctStudioArchReconstruction] Auto-detect arch fallback", err, {
+				module: "useCbctStudioArchReconstruction",
+			});
 			if (state.studioMode !== "panoramic") onSelectStudioMode("panoramic");
 			state.setShowDentalArch(true);
 			showToast("Авто-поиск дуги активирован", "info");
@@ -68,7 +72,10 @@ export function useCbctStudioArchReconstruction({
 			}
 			state.setCrosshairMm({ x: archCenterX, y: archCenterY, z: occlusalZMm });
 			showToast(newJaw === "maxilla" ? "ВЧ: Z-срез и дуга обновлены" : "НЧ: Z-срез и дуга обновлены", "success");
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useCbctStudioArchReconstruction] Jaw switch arch fallback", err, {
+				module: "useCbctStudioArchReconstruction",
+			});
 			showToast(`Переключено на ${newJaw === "maxilla" ? "ВЧ" : "НЧ"}`, "info");
 		}
 	}, [state]);

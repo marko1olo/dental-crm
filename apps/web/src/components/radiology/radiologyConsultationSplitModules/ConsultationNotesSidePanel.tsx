@@ -9,7 +9,7 @@ import React, { useState } from "react";
 import { MessageSquare, Plus, CheckCircle2, X } from "lucide-react";
 import type { ConsultationNoteItem } from "./types.js";
 import { CONSULTATION_ROLE_COLORS, CONSULTATION_ROLE_LABELS } from "./consultationConstants.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 
 export interface ConsultationNotesSidePanelProps {
 	readonly isOpen: boolean;
@@ -109,12 +109,13 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 			</div>
 
 			{/* Input form */}
-			<form onSubmit={handleSubmit} className="p-2.5 border-t border-slate-800 bg-slate-900/60">
-				<textarea
+			<form onSubmit={handleSubmit} className="p-2.5 border-t border-white/10 bg-[#0f151b]">
+				<DenteTextarea
 					value={inputText}
 					onChange={(e) => setInputText(e.target.value)}
 					placeholder="Добавить врачебное заключение..."
-					className="w-full h-16 p-2 rounded-md bg-slate-950 border border-slate-800 text-slate-200 placeholder-slate-500 text-xs resize-none focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
+					rows={2}
+					className="text-xs resize-none"
 				/>
 				<div className="mt-1.5 flex items-center justify-end">
 					<DenteButton

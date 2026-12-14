@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteSlider } from "../../../ui";
 import type { ViewLayoutMode } from "../cbctStudioTypes";
 import type { WorkspaceCommonProps } from "./workspaceTypes";
 
@@ -134,21 +134,16 @@ export const MprQuadWorkspace: React.FC<MprQuadWorkspaceProps> = ({
 					>
 						&lt;
 					</DenteButton>
-					<div className="flex-1 flex flex-col gap-0.5">
-						<div className="flex items-center justify-between text-[11px] font-mono text-[var(--ink-muted)]">
-							<span>Срез {currentIdx} / {totalSlices}</span>
-							{typeof windowWidth === "number" && typeof windowLevel === "number" && (
-								<span>W:{windowWidth} L:{windowLevel}</span>
-							)}
-						</div>
-						<input
-							type="range"
+					<div className="flex-1 flex flex-col gap-0.5 min-w-0">
+						<DenteSlider
+							label={`Срез ${currentIdx} / ${totalSlices}`}
 							min={1}
 							max={Math.max(1, totalSlices)}
+							step={1}
 							value={currentIdx}
-							onChange={(e) => setIdx(Number(e.target.value))}
-							className="w-full h-2 accent-[var(--primary)]"
-							aria-label="Позиция среза"
+							showValueBadge={false}
+							onChange={setIdx}
+							ariaLabel="Позиция среза"
 						/>
 					</div>
 					<DenteButton
