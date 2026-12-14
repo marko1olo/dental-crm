@@ -310,7 +310,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 				organizationId: ORG_A,
 				clinicId: CLINIC_A1,
 				patientId: PATIENT_A,
-				amountKopecks: 150_000,
+				amountKopecks: 150_000n,
 				method: "card",
 				status: "paid",
 			});
@@ -320,7 +320,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 				paymentId: payId,
 				sourceChannel: "plan_hunter",
 				attributionKind: "autopilot_sequence",
-				grossAmountKopecks: 150_000,
+				grossAmountKopecks: 150_000n,
 			});
 			await tx.insert(patientAbonements).values({
 				id: abId,
@@ -331,10 +331,10 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 				title: "RLS Абонемент",
 				totalUnits: 2,
 				remainingUnits: 1,
-				purchasePriceKopecks: 200_000,
-				unitAllocatedKopecks: 100_000,
-				lastUnitAllocatedKopecks: 100_000,
-				listPricePerUnitKopecks: 120_000,
+				purchasePriceKopecks: 200_000n,
+				unitAllocatedKopecks: 100_000n,
+				lastUnitAllocatedKopecks: 100_000n,
+				listPricePerUnitKopecks: 120_000n,
 			});
 			await tx.insert(patientAbonementUsages).values({
 				organizationId: ORG_A,
@@ -344,7 +344,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 				sellingLegalInn: "7701234567",
 				redeemingLegalInn: "7701234567",
 				unitsDeducted: 1,
-				allocatedRevenueKopecks: 100_000,
+				allocatedRevenueKopecks: 100_000n,
 			});
 			await tx.insert(internalClinicalHandoffs).values({
 				organizationId: ORG_A,
@@ -358,7 +358,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 				paymentId: payId,
 				platform: "yandex_metrika",
 				externalClientId: "ya_rls_123",
-				amountKopecks: 150_000,
+				amountKopecks: 150_000n,
 				eventTimestamp: new Date(),
 			});
 		});
@@ -781,7 +781,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 				.limit(1),
 		);
 		assert.equal(clearingRow?.kind, "advance_transfer");
-		assert.equal(clearingRow?.amountKopecks, 200_000);
+		assert.equal(clearingRow?.amountKopecks, 200_000n);
 
 		// Verify IDENT doctor salary now includes this redeemed unit
 		const payrollAfterRedeem = await fetchDoctorPayrollDataset({
@@ -940,7 +940,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 				organizationId: ORG_A,
 				clinicId: CLINIC_A1,
 				patientId: PATIENT_A,
-				amountKopecks: 500_000,
+				amountKopecks: 500_000n,
 				method: "card",
 				status: "paid",
 			});
@@ -985,7 +985,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 				.from(revenueAttributionEvents)
 				.where(eq(revenueAttributionEvents.paymentId, attrPaymentId)),
 		);
-		assert.equal(attrReport?.refundedKopecks, 500_000);
+		assert.equal(attrReport?.refundedKopecks, 500_000n);
 
 		// 5b. ZTL Ready Fixation + Implant Osseointegration Loops + strict 0-PHI check
 		const clinicalRes = await withTenantWriteCtx(ORG_A, (tx) =>

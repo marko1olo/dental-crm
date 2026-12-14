@@ -373,7 +373,7 @@ describe(
 					organizationId: ORG_A,
 					kizSha256: "a".repeat(64),
 					reqId: randomUUID(),
-					reqTimestamp: Date.now(),
+					reqTimestamp: BigInt(Date.now()),
 					checkMode: "online_cdn",
 					isAllowed: true,
 					tag1260Json: { fois: "030", number: "1944" },

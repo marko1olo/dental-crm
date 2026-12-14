@@ -109,7 +109,7 @@ export async function recordAggregatorBookingAttributionAndLeadInTx(
 					channelCode: mappedChannel,
 					externalBookingId: event.externalBookingId,
 					appointmentId,
-					attributedCommissionKopecks: Number(expectedCommission),
+					attributedCommissionKopecks: expectedCommission,
 					lastSyncedStatus: "booked",
 				})
 				.onConflictDoNothing({

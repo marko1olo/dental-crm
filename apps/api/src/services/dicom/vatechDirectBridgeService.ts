@@ -501,14 +501,14 @@ export class VatechDirectBridgeService {
 					seriesInstanceUid: seriesUid,
 					modality: "IO",
 					seriesDescription: notes,
-					fileSizeBytes,
+					fileSizeBytes: BigInt(fileSizeBytes),
 					bindingStatus: "auto_bound",
 					bindingConfidence: 100,
 				}).onConflictDoUpdate({
 					target: [schema.imagingStudies.id],
 					set: {
 						storagePath: relativePath,
-						fileSizeBytes,
+						fileSizeBytes: BigInt(fileSizeBytes),
 					},
 				});
 
@@ -519,7 +519,7 @@ export class VatechDirectBridgeService {
 						organizationId: orgId,
 						patientId: resolvedBinding.patientId,
 						storagePath: relativePath,
-						fileSizeBytes,
+						fileSizeBytes: BigInt(fileSizeBytes),
 						originalFilename: path.basename(filePath),
 						mimeType,
 						status: "done",

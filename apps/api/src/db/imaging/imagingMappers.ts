@@ -65,7 +65,10 @@ export function mapImagingStudy(
 		sliceCount: record.sliceCount,
 		dimensions: record.dimensions,
 		voxelSpacing: record.voxelSpacing,
-		fileSizeBytes: record.fileSizeBytes,
+		fileSizeBytes:
+			record.fileSizeBytes !== null && record.fileSizeBytes !== undefined
+				? Number(record.fileSizeBytes)
+				: null,
 		bindingStatus,
 		bindingConfidence: record.bindingConfidence ?? 0,
 		dicomPatientName: record.dicomPatientName,

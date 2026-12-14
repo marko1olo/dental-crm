@@ -96,7 +96,7 @@ describe("W16-HW-01: WADO Retrieve Frames RLS Tenant Transaction Scope", () => {
 					dicomSopInstanceUid: instanceUid,
 					instanceNumber: 1,
 					storagePath: relativeTestFile,
-					fileSizeBytes: 256,
+					fileSizeBytes: 256n,
 				})
 				.onConflictDoNothing();
 		});

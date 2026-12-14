@@ -97,8 +97,8 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 					code: "A16.07.002.011",
 					title: "Лечение кариеса нанокомпозитом",
 					category: "therapy",
-					basePriceKopecks: 450000,
-					priceKopecks: 450000,
+					basePriceKopecks: 450000n,
+					priceKopecks: 450000n,
 				});
 
 				await tx.insert(inventoryItems).values({
@@ -110,8 +110,8 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 					stockQuantity: "10.000",
 					currentQty: "10.000",
 					pricePerUnit: "1300.00",
-					unitCostKopecks: 130000,
-					pricePerUnitKopecks: 130000,
+					unitCostKopecks: 130000n,
+					pricePerUnitKopecks: 130000n,
 				});
 
 				await tx.insert(inventoryItems).values({
@@ -123,8 +123,8 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 					stockQuantity: "50.000",
 					currentQty: "50.000",
 					pricePerUnit: "35.00",
-					unitCostKopecks: 3500,
-					pricePerUnitKopecks: 3500,
+					unitCostKopecks: 3500n,
+					pricePerUnitKopecks: 3500n,
 				});
 			});
 		}

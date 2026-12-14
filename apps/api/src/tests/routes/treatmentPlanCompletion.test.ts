@@ -149,7 +149,7 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				name: "Комплексный 2-этапный план",
 				status: "Draft",
 				totalPrice: "15000",
-				planDiscountKopecks: 0,
+				planDiscountKopecks: 0n,
 			});
 
 			await tx.insert(treatmentPlanItemsNew).values([
@@ -281,7 +281,7 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				name: "Двухэтапный план профгигиены и терапии",
 				status: "Active",
 				totalPrice: "9000",
-				planDiscountKopecks: 0,
+				planDiscountKopecks: 0n,
 			});
 
 			await tx.insert(treatmentPlanStages).values([
@@ -336,8 +336,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				treatmentPlanItemId: itemId1,
 				title: "Комплексная гигиена",
 				quantity: "1",
-				priceKopecks: 400_000,
-				unitPriceKopecks: 400_000,
+				priceKopecks: 400_000n,
+				unitPriceKopecks: 400_000n,
 				status: "in_progress",
 			});
 		});

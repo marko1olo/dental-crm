@@ -3,6 +3,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { SERVER_TIME_HEADER } from "@dental/shared";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
+import { safeJsonStringify } from "../../../core/safeJson.js";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
@@ -271,7 +272,7 @@ export class SyncStreamTransport {
 		payload: Record<string, unknown>,
 	): number {
 		let deliveredCount = 0;
-		const message = JSON.stringify(payload);
+		const message = safeJsonStringify(payload);
 		const deadNodeIds: string[] = [];
 
 		for (const [nodeId, connection] of this.activeConnections) {
@@ -386,7 +387,7 @@ export class SyncStreamTransport {
 					explicitSinceSeq !== undefined
 						? and(
 								eq(syncChangeLog.organizationId, organizationId),
-								gt(syncChangeLog.seqId, explicitSinceSeq),
+								gt(syncChangeLog.seqId, BigInt(explicitSinceSeq)),
 							)
 						: and(
 								eq(syncChangeLog.organizationId, organizationId),

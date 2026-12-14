@@ -480,7 +480,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 
 				assert.ok(pay, "Payment MUST exist in DB (no rollback)");
 				assert.equal(pay.status, "paid");
-				assert.equal(pay.amountKopecks, 350050);
+				assert.equal(pay.amountKopecks, 350050n);
 				assert.ok(pay.note?.includes("fiscalization_pending"));
 
 				// 3. Verify item in fiscalReceiptQueue has hardware_offline status
@@ -535,7 +535,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 					.limit(1);
 
 				assert.ok(updatedPayment);
-				assert.equal(updatedPayment.amountKopecks, 120000);
+				assert.equal(updatedPayment.amountKopecks, 120000n);
 				assert.equal(updatedPayment.fiscalReceiptNumber, retryResult.fiscalReceiptNumber);
 				assert.equal(updatedPayment.fiscalReceiptUrl, retryResult.ofdUrl);
 				assert.ok(updatedPayment.fiscalReceipt?.fpd);
@@ -603,7 +603,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 					.limit(1);
 				assert.ok(pay);
 				assert.equal(pay.status, "paid");
-				assert.equal(pay.amountKopecks, 250000);
+				assert.equal(pay.amountKopecks, 250000n);
 			});
 		});
 	});

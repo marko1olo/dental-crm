@@ -382,7 +382,7 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 				organizationId: ORG_ID,
 				patientId: SEEDED_DUPLICATE_ID,
 				visitId: VISIT_ID,
-				amountKopecks: 850_000,
+				amountKopecks: 850_000n,
 				status: "paid",
 			});
 		});
@@ -397,7 +397,7 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 			tx.select().from(payments).where(eq(payments.id, PAYMENT_ID)),
 		);
 		assert.equal(paymentBefore?.patientId, SEEDED_DUPLICATE_ID);
-		assert.equal(paymentBefore?.amountKopecks, 850_000);
+		assert.equal(paymentBefore?.amountKopecks, 850_000n);
 	});
 
 	test("ШАГ 7 [СЛИЯНИЕ]: Выполнение POST /api/patients/duplicates/merge и инспекция БД", async (context) => {

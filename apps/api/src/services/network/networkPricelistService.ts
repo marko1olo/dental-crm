@@ -242,8 +242,8 @@ export async function upsertClinicPriceOverridesInTx(
 				organizationId: params.organizationId,
 				clinicId: params.clinicId,
 				serviceId: item.serviceId,
-				priceKopecks: item.priceKopecks,
-				salaryPriceKopecks: salaryKop,
+				priceKopecks: item.priceKopecks !== null ? BigInt(item.priceKopecks) : null,
+				salaryPriceKopecks: salaryKop !== null ? BigInt(salaryKop) : null,
 				isActive,
 				effectiveFrom: effectiveFromDate,
 				updatedByUserId: params.actorUserId,
@@ -256,8 +256,8 @@ export async function upsertClinicPriceOverridesInTx(
 					clinicServicePriceOverrides.serviceId,
 				],
 				set: {
-					priceKopecks: item.priceKopecks,
-					salaryPriceKopecks: salaryKop,
+					priceKopecks: item.priceKopecks !== null ? BigInt(item.priceKopecks) : null,
+					salaryPriceKopecks: salaryKop !== null ? BigInt(salaryKop) : null,
 					isActive,
 					effectiveFrom: effectiveFromDate,
 					updatedByUserId: params.actorUserId,
@@ -270,8 +270,12 @@ export async function upsertClinicPriceOverridesInTx(
 			upsertedRows.push({
 				id: row.id,
 				serviceId: row.serviceId,
-				priceKopecks: row.priceKopecks,
-				salaryPriceKopecks: row.salaryPriceKopecks,
+				priceKopecks:
+					row.priceKopecks !== null ? Number(row.priceKopecks) : null,
+				salaryPriceKopecks:
+					row.salaryPriceKopecks !== null
+						? Number(row.salaryPriceKopecks)
+						: null,
 				isActive: row.isActive,
 				effectiveFrom: row.effectiveFrom.toISOString(),
 				updatedAt: row.updatedAt.toISOString(),

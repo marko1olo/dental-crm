@@ -253,15 +253,15 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				organizationId: ORG_ID,
 				code: "E2E-COMPOSITE-1",
 				title: "Пломбирование зуба 16",
-				basePriceKopecks: 600000,
-				priceKopecks: 600000,
+				basePriceKopecks: 600000n,
+				priceKopecks: 600000n,
 			});
 			await db.insert(inventoryItems).values({
 				id: ITEM_ID,
 				organizationId: ORG_ID,
 				name: "Композитный шприц Gradia Direct",
 				stockQuantity: "20",
-				unitCostKopecks: 50000,
+				unitCostKopecks: 50000n,
 			});
 			await db.insert(procedureMaterialRules).values({
 				organizationId: ORG_ID,
@@ -276,8 +276,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				serviceId: SERVICE_ID,
 				title: "Пломбирование зуба 16",
 				quantity: "1",
-				priceKopecks: 600000,
-				unitPriceKopecks: 600000,
+				priceKopecks: 600000n,
+				unitPriceKopecks: 600000n,
 				status: "approved",
 			});
 		});
@@ -326,7 +326,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_1_ID,
 				orderId: ORDER_ID,
-				amountKopecks: 600000, // 6,000.00 RUB
+				amountKopecks: 600000n, // 6,000.00 RUB
 				status: "pending",
 			});
 		});
@@ -626,15 +626,15 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				organizationId: ORG_ID,
 				code: "RECOV-1",
 				title: "Имплантация",
-				basePriceKopecks: 3500000,
-				priceKopecks: 3500000,
+				basePriceKopecks: 3500000n,
+				priceKopecks: 3500000n,
 			});
 			await tx.insert(inventoryItems).values({
 				id: RECOVERY_ITEM_ID,
 				organizationId: ORG_ID,
 				name: "Дентальный имплантат Straumann",
 				stockQuantity: "0", // Zero stock initially!
-				unitCostKopecks: 1200000,
+				unitCostKopecks: 1200000n,
 			});
 			await tx.insert(procedureMaterialRules).values({
 				organizationId: ORG_ID,
@@ -649,8 +649,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				serviceId: RECOVERY_SERV_ID,
 				title: "Имплантация",
 				quantity: "1",
-				priceKopecks: 3500000,
-				unitPriceKopecks: 3500000,
+				priceKopecks: 3500000n,
+				unitPriceKopecks: 3500000n,
 				status: "approved",
 			});
 		});
@@ -714,7 +714,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_1_ID,
 				orderId,
-				amountKopecks: 1200000,
+				amountKopecks: 1200000n,
 				status: "pending",
 			});
 		});
@@ -765,16 +765,16 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					organizationId: ORG_ID,
 					code: "BATCH-S1",
 					title: "Анестезия инфильтрационная",
-					basePriceKopecks: 80000,
-					priceKopecks: 80000,
+					basePriceKopecks: 80000n,
+					priceKopecks: 80000n,
 				},
 				{
 					id: SERV_2,
 					organizationId: ORG_ID,
 					code: "BATCH-S2",
 					title: "Пломбирование",
-					basePriceKopecks: 400000,
-					priceKopecks: 400000,
+					basePriceKopecks: 400000n,
+					priceKopecks: 400000n,
 				},
 			]);
 			await tx.insert(inventoryItems).values([
@@ -783,14 +783,14 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					organizationId: ORG_ID,
 					name: "Карпула Ультракаин",
 					stockQuantity: "50",
-					unitCostKopecks: 15000,
+					unitCostKopecks: 15000n,
 				},
 				{
 					id: MAT_2,
 					organizationId: ORG_ID,
 					name: "Капсула Filtek",
 					stockQuantity: "30",
-					unitCostKopecks: 35000,
+					unitCostKopecks: 35000n,
 				},
 			]);
 			await tx.insert(procedureMaterialRules).values([
@@ -815,8 +815,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					serviceId: SERV_1,
 					title: "Анестезия инфильтрационная",
 					quantity: "1",
-					priceKopecks: 80000,
-					unitPriceKopecks: 80000,
+					priceKopecks: 80000n,
+					unitPriceKopecks: 80000n,
 					status: "approved",
 				},
 				{
@@ -826,8 +826,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					serviceId: SERV_2,
 					title: "Пломбирование",
 					quantity: "1",
-					priceKopecks: 400000,
-					unitPriceKopecks: 400000,
+					priceKopecks: 400000n,
+					unitPriceKopecks: 400000n,
 					status: "approved",
 				},
 			]);

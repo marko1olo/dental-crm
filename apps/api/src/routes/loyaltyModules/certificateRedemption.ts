@@ -298,7 +298,7 @@ export async function executeRedeemGiftCertificate(
 		await tx
 			.update(giftCertificates)
 			.set({
-				currentBalanceKopecks: newBalanceKop,
+				currentBalanceKopecks: BigInt(newBalanceKop),
 				status: newStatus,
 				updatedAt: new Date(),
 			})

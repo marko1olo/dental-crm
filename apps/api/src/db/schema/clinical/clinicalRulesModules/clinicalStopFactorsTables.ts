@@ -59,7 +59,7 @@ export const insuranceContracts = pgTable(
 		})
 			.notNull()
 			.default(0),
-		annualLimitKopecks: bigint("annual_limit_kopecks", { mode: "number" }).notNull().default(0),
+		annualLimitKopecks: bigint("annual_limit_kopecks", { mode: "bigint" }).notNull().default(0n),
 		patientFranchisePct: numeric("patient_franchise_pct", {
 			precision: 5,
 			scale: 2,
@@ -103,8 +103,8 @@ export const dmsGuaranteeLetters = pgTable(
 		issueDate: date("issue_date", { mode: "string" }).notNull(),
 		validFrom: date("valid_from", { mode: "string" }).notNull(),
 		validUntil: date("valid_until", { mode: "string" }).notNull(),
-		maxCoverageKopecks: bigint("max_coverage_kopecks", { mode: "number" }).notNull().default(0),
-		usedAmountKopecks: bigint("used_amount_kopecks", { mode: "number" }).notNull().default(0),
+		maxCoverageKopecks: bigint("max_coverage_kopecks", { mode: "bigint" }).notNull().default(0n),
+		usedAmountKopecks: bigint("used_amount_kopecks", { mode: "bigint" }).notNull().default(0n),
 		franchisePct: numeric("franchise_pct", {
 			precision: 5,
 			scale: 2,
@@ -113,7 +113,7 @@ export const dmsGuaranteeLetters = pgTable(
 			.notNull()
 			.default(0),
 		franchiseType: text("franchise_type").notNull().default("percent"),
-		franchiseFixedKopecks: bigint("franchise_fixed_kopecks", { mode: "number" }).notNull().default(0),
+		franchiseFixedKopecks: bigint("franchise_fixed_kopecks", { mode: "bigint" }).notNull().default(0n),
 		programExclusions: jsonb("program_exclusions")
 			.$type<string[]>()
 			.notNull()

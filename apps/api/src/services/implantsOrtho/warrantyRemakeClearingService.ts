@@ -158,7 +158,7 @@ export async function recordWarrantyRemakeClearingRechargeInTx(
 			toClinicId,
 			patientId,
 			kind: "warranty_remake_recharge",
-			amountKopecks,
+			amountKopecks: BigInt(amountKopecks),
 			sourceLegalInn,
 			targetLegalInn,
 			status: "posted",

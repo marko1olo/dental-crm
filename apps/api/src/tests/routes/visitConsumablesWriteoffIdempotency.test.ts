@@ -127,7 +127,7 @@ describe("Wave 357: Visit Consumables Deduction & Soft Negative Stock Inquisitor
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "1",
-				unitCostKopecks: 250000,
+				unitCostKopecks: 250000n,
 			});
 		});
 	});

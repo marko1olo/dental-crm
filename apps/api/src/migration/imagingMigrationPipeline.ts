@@ -318,7 +318,7 @@ async function ingestSinglePhotoFile(params: {
 				sourceName: params.sourceName,
 				status: studyStatus,
 				storagePath: relativeStoragePath,
-				fileSizeBytes,
+				fileSizeBytes: BigInt(fileSizeBytes),
 				sliceCount: 1,
 				bindingStatus,
 				bindingConfidence: params.patientId ? 100 : 0,

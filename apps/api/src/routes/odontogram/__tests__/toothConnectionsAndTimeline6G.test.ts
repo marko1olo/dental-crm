@@ -114,7 +114,7 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 				organizationId: ORG_ID,
 				code: "SRV-CER-16",
 				title: "Коронка из диоксида циркония (полная анатомия)",
-				priceKopecks: 3_200_000,
+				priceKopecks: 3_200_000n,
 			});
 
 			await tx.insert(toothStates).values({
@@ -194,7 +194,7 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 				name: "Ортопедическое восстановление 16",
 				title: "Восстановление жевательной эффективности",
 				status: "Active",
-				totalPriceKopecks: 3_200_000,
+				totalPriceKopecks: 3_200_000n,
 				totalPrice: "32000.00",
 				createdAt: tBase,
 			});
@@ -224,8 +224,8 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 					toothCode: "16",
 					title: "Фиксация постоянной коронки",
 					quantity: "1",
-					priceKopecks: 3_200_000,
-					unitPriceKopecks: 3_200_000,
+					priceKopecks: 3_200_000n,
+					unitPriceKopecks: 3_200_000n,
 					status: "completed",
 				},
 				{
@@ -238,8 +238,8 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 					toothCode: "16",
 					title: "Полировка окклюзионной поверхности",
 					quantity: "1",
-					priceKopecks: 150_000,
-					unitPriceKopecks: 150_000,
+					priceKopecks: 150_000n,
+					unitPriceKopecks: 150_000n,
 					status: "proposed",
 				},
 				{
@@ -252,8 +252,8 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 					toothCode: "17",
 					title: "Полировка зуба 17 (не должен попасть в выборку 16)",
 					quantity: "1",
-					priceKopecks: 100_000,
-					unitPriceKopecks: 100_000,
+					priceKopecks: 100_000n,
+					unitPriceKopecks: 100_000n,
 					status: "completed",
 				},
 			]);
@@ -265,7 +265,7 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 					patientId: PATIENT_ID,
 					treatmentPlanId: PLAN_ID,
 					visitId: VISIT_16_ID,
-					totalPriceKopecks: 3_200_000,
+					totalPriceKopecks: 3_200_000n,
 					status: "issued",
 					issuedAt: t2,
 					createdAt: t2,
@@ -276,7 +276,7 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 					patientId: PATIENT_ID,
 					treatmentPlanId: PLAN_ID,
 					visitId: VISIT_16_ID,
-					totalPriceKopecks: 500_000,
+					totalPriceKopecks: 500_000n,
 					status: "refunded",
 					issuedAt: t3,
 					createdAt: t3,
@@ -289,8 +289,8 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 					invoiceId: INVOICE_PARTIAL_ID,
 					name: "Коронка циркониевая на зуб 16",
 					quantity: "1",
-					unitPriceKopecks: 3_200_000,
-					totalPriceKopecks: 3_200_000,
+					unitPriceKopecks: 3_200_000n,
+					totalPriceKopecks: 3_200_000n,
 					toothCode: "16",
 				},
 				{
@@ -298,8 +298,8 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 					invoiceId: INVOICE_REFUND_ID,
 					name: "Временная пластмассовая коронка 16 (возврат)",
 					quantity: "1",
-					unitPriceKopecks: 500_000,
-					totalPriceKopecks: 500_000,
+					unitPriceKopecks: 500_000n,
+					totalPriceKopecks: 500_000n,
 					toothCode: "16",
 				},
 			]);
@@ -310,7 +310,7 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 					patientId: PATIENT_ID,
 					visitId: VISIT_16_ID,
 					invoiceId: INVOICE_PARTIAL_ID,
-					amountKopecks: 1_500_000,
+					amountKopecks: 1_500_000n,
 					method: "card",
 					status: "paid",
 					paidAt: t2,
@@ -320,7 +320,7 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 					patientId: PATIENT_ID,
 					visitId: VISIT_16_ID,
 					invoiceId: INVOICE_REFUND_ID,
-					amountKopecks: 500_000,
+					amountKopecks: 500_000n,
 					method: "cash",
 					status: "refunded",
 					paidAt: t3,
@@ -342,7 +342,7 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 				colorVita: "A2",
 				status: "in_progress",
 				dueDate: t4,
-				priceKopecks: 950_000,
+				priceKopecks: 950_000n,
 				createdAt: t2,
 			});
 

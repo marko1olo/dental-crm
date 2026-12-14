@@ -184,7 +184,7 @@ export async function reconcileFamilyGroups(
 					.update(familyGroups)
 					.set({
 						balance: kopecksToNumericString(totalBalKop),
-						balanceKopecks: totalBalKop,
+						balanceKopecks: BigInt(totalBalKop),
 						updatedAt: new Date(),
 					})
 					.where(
@@ -198,7 +198,7 @@ export async function reconcileFamilyGroups(
 					.update(familyGroups)
 					.set({
 						balance: "0.00",
-						balanceKopecks: 0,
+						balanceKopecks: 0n,
 						updatedAt: new Date(),
 					})
 					.where(

@@ -76,7 +76,7 @@ export async function upsertDsdDesign(
 		innerLipShadowOpacity: input.innerLipShadowOpacity.toFixed(3),
 		previewRenderStorageKey: input.previewRenderStorageKey ?? null,
 		comparisonMode: input.comparisonMode,
-		estimatedTotalKopecks: input.estimatedTotalKopecks,
+		estimatedTotalKopecks: BigInt(input.estimatedTotalKopecks),
 		showcasePublished: input.showcasePublished,
 		updatedAt: new Date(),
 	};
@@ -165,7 +165,7 @@ export async function exportDsdDesignToLabAndPlan(
 			status: "draft",
 			stage: "modeling",
 			clinicalNotes: `Эстетический дизайн улыбки (${design.toothProportionTemplate}, ${design.enamelTranslucency}), калибровка ${design.calibrationScaleMmPerPx} мм/пикс`,
-			priceKopecks: totalPriceKopecks,
+			priceKopecks: BigInt(totalPriceKopecks),
 		})
 		.returning();
 
@@ -201,7 +201,7 @@ export async function exportDsdDesignToLabAndPlan(
 		.set({
 			exportedLabOrderId: labOrder?.id ?? null,
 			exportedTreatmentPlanId: plan?.id ?? null,
-			estimatedTotalKopecks: totalPriceKopecks,
+			estimatedTotalKopecks: BigInt(totalPriceKopecks),
 			updatedAt: new Date(),
 		})
 		.where(

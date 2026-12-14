@@ -925,7 +925,7 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 			now: nightDate,
 		});
 		assert.equal(completedNight.status, "completed");
-		assert.equal(completedNight.totalBytesCopied, 768_000);
+		assert.equal(completedNight.totalBytesCopied, 768_000n);
 	});
 
 	it("M7.3 computes Trojan Revenue Audit strictly in BIGINT kopecks and exports 152-FZ masked %PDF-1.4", async () => {

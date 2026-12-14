@@ -606,7 +606,7 @@ describe("SyncGatewayService & 3-Tier Multi-Level Synchronization Engine", () =>
 					.from(treatmentItems)
 					.where(and(eq(treatmentItems.organizationId, orgId), eq(treatmentItems.id, treatmentItemId)));
 				assert.ok(savedItem, "treatment_item must persist in PostgreSQL");
-				assert.strictEqual(savedItem.priceKopecks, 550000);
+				assert.strictEqual(savedItem.priceKopecks, 550000n);
 				assert.strictEqual(savedItem.title, "Лечение кариеса 16");
 
 				const [savedTask] = await tx

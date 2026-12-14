@@ -15,6 +15,7 @@ import {
 	organizations,
 	payments,
 } from "../../db/schema.js";
+import { toBigIntKopecks } from "../../lib/moneyBigint.js";
 
 export class CurrencyImmutableAfterTransactionsError extends Error {
 	readonly statusCode = 409;
@@ -147,13 +148,14 @@ export async function upsertCurrencyExchangeSnapshotInTx(
 	organizationId: string,
 	input: UpsertCurrencyExchangeSnapshotInput,
 ) {
+	const rateMicrosBig = toBigIntKopecks(input.rateMicros);
 	const [saved] = await tx
 		.insert(currencyExchangeSnapshots)
 		.values({
 			organizationId,
 			baseCurrency: input.baseCurrency,
 			quoteCurrency: input.quoteCurrency,
-			rateMicros: input.rateMicros,
+			rateMicros: rateMicrosBig,
 			effectiveDate: input.effectiveDate,
 			sourceCode: input.sourceCode,
 		})
@@ -165,7 +167,7 @@ export async function upsertCurrencyExchangeSnapshotInTx(
 				currencyExchangeSnapshots.effectiveDate,
 			],
 			set: {
-				rateMicros: input.rateMicros,
+				rateMicros: rateMicrosBig,
 				sourceCode: input.sourceCode,
 			},
 		})
@@ -210,8 +212,8 @@ async function resolveRateMicrosInTx(
 		.orderBy(desc(currencyExchangeSnapshots.effectiveDate))
 		.limit(1);
 
-	if (direct && direct.rateMicros > 0) {
-		return BigInt(direct.rateMicros);
+	if (direct && direct.rateMicros > 0n) {
+		return direct.rateMicros;
 	}
 
 	const [reverse] = await tx
@@ -228,8 +230,8 @@ async function resolveRateMicrosInTx(
 		.orderBy(desc(currencyExchangeSnapshots.effectiveDate))
 		.limit(1);
 
-	if (reverse && reverse.rateMicros > 0) {
-		const rev = BigInt(reverse.rateMicros);
+	if (reverse && reverse.rateMicros > 0n) {
+		const rev = reverse.rateMicros;
 		return (1_000_000_000_000n + rev / 2n) / rev;
 	}
 

@@ -304,7 +304,7 @@ describe("МАНДАТ 8l: Ликвидация хранения base64 в Postg
 			aiError: null,
 			notes: null,
 			sha256: null,
-			fileSizeBytes: 1024,
+			fileSizeBytes: 1024n,
 			fileUrl: null,
 			capturedAt: new Date("2026-05-01T10:00:00Z"),
 			createdAt: new Date("2026-05-01T10:00:00Z"),

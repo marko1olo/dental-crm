@@ -114,16 +114,16 @@ export async function finalizeGiftCertificateDeduction(
 	}
 
 	const { orgId, body, lockedCertificate, newCertBalanceRub, newCertBalanceKopecks } = ctx;
-	const newBalKop =
+	const newBalKopBig =
 		newCertBalanceKopecks !== undefined
-			? Number(newCertBalanceKopecks)
-			: parseKopecks(newCertBalanceRub);
-	const isDepleted = newBalKop <= 0;
+			? newCertBalanceKopecks
+			: BigInt(parseKopecks(newCertBalanceRub));
+	const isDepleted = newBalKopBig <= 0n;
 
 	await tx
 		.update(giftCertificates)
 		.set({
-			currentBalanceKopecks: newBalKop,
+			currentBalanceKopecks: newBalKopBig,
 			status: isDepleted ? "depleted" : "active",
 			notes: body.invoiceId
 				? `${lockedCertificate.notes || ""}; Оплата счета ${body.invoiceId}`.trim().slice(0, 500)

@@ -115,8 +115,8 @@ describe("RED TEAM FIXER: ANESTHESIA, IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATIO
 				organizationId: ORG_ID,
 				code: "A16.07.030",
 				title: "Анестезия инфильтрационная / проводниковая",
-				basePriceKopecks: 140000,
-				priceKopecks: 140000,
+				basePriceKopecks: 140000n,
+				priceKopecks: 140000n,
 				order804nCode: "A16.07.030",
 				isActive: true,
 			});
@@ -129,7 +129,7 @@ describe("RED TEAM FIXER: ANESTHESIA, IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATIO
 				sku: "ANESTH-ULTRA-DS",
 				stockQuantity: "10.0000",
 				currentQty: "10.0000",
-				unitCostKopecks: 15000,
+				unitCostKopecks: 15000n,
 				unit: "карпула",
 			});
 		});
@@ -204,8 +204,8 @@ describe("RED TEAM FIXER: ANESTHESIA, IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATIO
 				// Проверка цены в смете (2 карпулы по 1400 ₽ = 2800 ₽, а НЕ 950 ₽)
 				const items = await tx.select().from(treatmentItems).where(and(eq(treatmentItems.organizationId, ORG_ID), eq(treatmentItems.visitId, VISIT_ID)));
 				assert.equal(items.length, 1);
-				assert.equal(items[0]?.unitPriceKopecks, 140000);
-				assert.equal(items[0]?.priceKopecks, 280000);
+				assert.equal(items[0]?.unitPriceKopecks, 140000n);
+				assert.equal(items[0]?.priceKopecks, 280000n);
 			});
 		});
 	});

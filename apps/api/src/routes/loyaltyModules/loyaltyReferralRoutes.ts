@@ -400,8 +400,8 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 			if (refRecord) {
 				const qualifyingKop =
 					verifiedPayment.amountKopecks != null
-						? Number(verifiedPayment.amountKopecks)
-						: rublesToKopecks(rewardRub);
+						? verifiedPayment.amountKopecks
+						: BigInt(rublesToKopecks(rewardRub));
 				await tx
 					.update(patientReferrals)
 					.set({
@@ -802,7 +802,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				.set({
 					status: "rewarded",
 					qualifyingPaymentId: paymentId || null,
-					qualifyingAmountKopecks: verifiedAmountKop,
+					qualifyingAmountKopecks: BigInt(verifiedAmountKop),
 					rewardedAt: new Date(),
 					updatedAt: new Date(),
 				})

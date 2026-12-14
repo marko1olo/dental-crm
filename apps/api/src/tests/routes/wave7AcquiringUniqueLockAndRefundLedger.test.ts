@@ -163,8 +163,8 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 						patientId: PATIENT_A_ID,
 						visitId: VISIT_POS_ID,
 						title: "Лечение кариеса (POS)",
-						priceKopecks: 450000,
-						unitPriceKopecks: 450000,
+						priceKopecks: 450000n,
+						unitPriceKopecks: 450000n,
 						status: "completed",
 					},
 					{
@@ -173,8 +173,8 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 						patientId: PATIENT_A_ID,
 						visitId: VISIT_SBER_ID,
 						title: "Эндодонтия (Sberbank)",
-						priceKopecks: 700000,
-						unitPriceKopecks: 700000,
+						priceKopecks: 700000n,
+						unitPriceKopecks: 700000n,
 						status: "completed",
 					},
 					{
@@ -183,8 +183,8 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 						patientId: PATIENT_A_ID,
 						visitId: VISIT_SBP_ID,
 						title: "Гигиена (SBP)",
-						priceKopecks: 320000,
-						unitPriceKopecks: 320000,
+						priceKopecks: 320000n,
+						unitPriceKopecks: 320000n,
 						status: "completed",
 					},
 				])
@@ -199,7 +199,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 					organizationId: ORG_A_ID,
 					patientId: PATIENT_A_ID,
 					status: "draft",
-					totalPriceKopecks: 180000,
+					totalPriceKopecks: 180000n,
 				})
 				.onConflictDoUpdate({
 					target: patientInvoices.id,
@@ -268,7 +268,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 				organizationId: ORG_A_ID,
 				patientId: PATIENT_A_ID,
 				orderId: crossOrgOrderId,
-				amountKopecks: 100000,
+				amountKopecks: 100000n,
 				status: "pending",
 			});
 			await assert.rejects(
@@ -276,7 +276,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 					organizationId: ORG_A_ID,
 					patientId: PATIENT_A_ID,
 					orderId: crossOrgOrderId,
-					amountKopecks: 100000,
+					amountKopecks: 100000n,
 					status: "pending",
 				}),
 			);
@@ -287,7 +287,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 				organizationId: ORG_B_ID,
 				patientId: PATIENT_B_ID,
 				orderId: crossOrgOrderId,
-				amountKopecks: 200000,
+				amountKopecks: 200000n,
 				status: "pending",
 			});
 		});
@@ -485,7 +485,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 				visitId: VISIT_POS_ID,
 				invoiceId: null,
 				orderId,
-				amountKopecks: 450000,
+				amountKopecks: 450000n,
 				status: "pending",
 			});
 		});
@@ -595,7 +595,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 				visitId: VISIT_SBER_ID,
 				invoiceId: null,
 				orderId,
-				amountKopecks: 700000,
+				amountKopecks: 700000n,
 				status: "pending",
 			});
 		});
@@ -659,7 +659,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 				visitId: VISIT_SBP_ID,
 				invoiceId: null,
 				orderId: opIdVisit,
-				amountKopecks: 320000,
+				amountKopecks: 320000n,
 				status: "pending",
 			});
 		});
@@ -709,7 +709,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 					organizationId: ORG_A_ID,
 					patientId: PATIENT_A_ID,
 					documentId: INVOICE_SBP_DOC_ID,
-					amountKopecks: 180000,
+					amountKopecks: 180000n,
 					method: "online",
 					status: "planned",
 					clientMutationId: `sbp:${opIdInvDoc}`,
@@ -718,7 +718,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 					organizationId: ORG_A_ID,
 					patientId: PATIENT_A_ID,
 					documentId: GEN_DOC_SBP_ID,
-					amountKopecks: 90000,
+					amountKopecks: 90000n,
 					method: "online",
 					status: "planned",
 					clientMutationId: `sbp:${opIdGenDoc}`,
@@ -765,7 +765,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 				organizationId: ORG_A_ID,
 				patientId: PATIENT_A_ID,
 				orderId,
-				amountKopecks: 120000,
+				amountKopecks: 120000n,
 				status: "pending",
 			});
 		});

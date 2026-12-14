@@ -248,8 +248,8 @@ async function main(): Promise<void> {
 						organizationId,
 						code: `V2-${label}`,
 						title: `Лечение (${label})`,
-						basePriceKopecks: 450_000,
-						priceKopecks: 450_000,
+						basePriceKopecks: 450_000n,
+						priceKopecks: 450_000n,
 					})
 					.returning({ id: serviceCatalogItems.id });
 				if (!service) {
@@ -262,7 +262,7 @@ async function main(): Promise<void> {
 						name: `Композит V2-${label}`,
 						stockQuantity: START_STOCK,
 						currentQty: START_STOCK,
-						unitCostKopecks: 12345,
+						unitCostKopecks: 12345n,
 					})
 					.returning({ id: inventoryItems.id });
 				if (!item) {
@@ -293,8 +293,8 @@ async function main(): Promise<void> {
 						serviceId: service.id,
 						title: `Лечение (${label})`,
 						quantity: treatmentQuantity,
-						priceKopecks: 450_000,
-						unitPriceKopecks: 450_000,
+						priceKopecks: 450_000n,
+						unitPriceKopecks: 450_000n,
 						status: "approved",
 					})
 					.returning({ id: treatmentItems.id });

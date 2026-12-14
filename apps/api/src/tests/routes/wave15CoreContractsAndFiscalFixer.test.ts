@@ -313,7 +313,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 						organizationId: ORG_A_ID,
 						patientId: PATIENT_A1_ID,
 						status: "issued",
-						totalPriceKopecks: 250_000,
+						totalPriceKopecks: 250_000n,
 					});
 					await tx.insert(familyGroups).values({
 						id: FAMILY_A_ID,
@@ -321,7 +321,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 						name: "Семья Тестовых",
 						headPatientId: PATIENT_A2_ID,
 						balance: "5000.00",
-						balanceKopecks: 500000,
+						balanceKopecks: 500000n,
 					});
 					const [mainBox] = await tx
 						.select()
@@ -331,16 +331,16 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					if (mainBox) {
 						await tx
 							.update(cashBoxes)
-							.set({ balanceKopecks: 1_000_000 })
+							.set({ balanceKopecks: 1_000_000n })
 							.where(eq(cashBoxes.id, mainBox.id));
 						await tx.insert(cashBoxShifts).values({
 							organizationId: ORG_A_ID,
 							cashBoxId: mainBox.id,
 							openedByUserId: DOCTOR_A_ID,
 							status: "open",
-							startBalanceKopecks: 1_000_000,
-							incomeTotalKopecks: 0,
-							expenseTotalKopecks: 0,
+							startBalanceKopecks: 1_000_000n,
+							incomeTotalKopecks: 0n,
+							expenseTotalKopecks: 0n,
 						});
 					}
 				});
@@ -358,7 +358,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 						organizationId: ORG_B_ID,
 						patientId: PATIENT_B1_ID,
 						status: "issued",
-						totalPriceKopecks: 300_000,
+						totalPriceKopecks: 300_000n,
 					});
 				});
 			} catch (err) {
@@ -422,7 +422,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					invoiceId: INVOICE_A1_ID,
 					documentId: INVOICE_A1_ID,
 					orderId,
-					amountKopecks: 250_000,
+					amountKopecks: 250_000n,
 					status: "pending",
 				});
 			});
@@ -506,7 +506,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					.from(cashBoxShifts)
 					.where(and(eq(cashBoxShifts.organizationId, ORG_A_ID), eq(cashBoxShifts.cashBoxId, mainBox.id)))
 					.limit(1);
-				assert.equal(shift?.expenseTotalKopecks, 150000);
+				assert.equal(shift?.expenseTotalKopecks, 150000n);
 
 				const [op] = await tx
 					.select()
@@ -514,8 +514,8 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					.where(and(eq(cashOperations.organizationId, ORG_A_ID), eq(cashOperations.cashBoxId, mainBox.id), eq(cashOperations.operationType, "expense")))
 					.limit(1);
 				assert.equal(op?.shiftId, shift?.id);
-				assert.equal(op?.balanceBeforeKopecks, 1_000_000);
-				assert.equal(op?.balanceAfterKopecks, 850_000);
+				assert.equal(op?.balanceBeforeKopecks, 1_000_000n);
+				assert.equal(op?.balanceAfterKopecks, 850_000n);
 
 				const [qRow] = await tx
 					.select()
@@ -537,7 +537,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 						id: payId,
 						organizationId: ORG_A_ID,
 						patientId: PATIENT_A1_ID,
-						amountKopecks: 100_000,
+						amountKopecks: 100_000n,
 						method: "online",
 						status: "paid",
 						clientMutationId: crypto.randomUUID(),

@@ -98,7 +98,7 @@ export class PacsDbRegistration {
 					studyInstanceUid: params.studyUid,
 					seriesInstanceUid: seriesUid,
 					modality,
-					fileSizeBytes: params.fileSizeBytes || null,
+					fileSizeBytes: params.fileSizeBytes ? BigInt(Math.round(params.fileSizeBytes)) : null,
 					bindingStatus: "manual_bound",
 					bindingConfidence: 100,
 				})
@@ -135,7 +135,7 @@ export class PacsDbRegistration {
 				instanceNumber: 1,
 				storagePath: params.normalizedStoragePath,
 				storageKey: params.normalizedStoragePath,
-				fileSizeBytes: params.fileSizeBytes || null,
+				fileSizeBytes: params.fileSizeBytes ? BigInt(Math.round(params.fileSizeBytes)) : null,
 			});
 
 			return studyRecord;

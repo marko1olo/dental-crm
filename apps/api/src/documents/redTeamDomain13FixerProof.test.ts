@@ -203,7 +203,7 @@ describe("Domain 13 Red Team Proof Suite: Documents, Consents, Contracts & Tax C
 						id: PAY_ID,
 						organizationId: ORG_ID,
 						patientId: PATIENT_ID,
-						amountKopecks: 1_200_000,
+						amountKopecks: 1_200_000n,
 						status: "paid",
 						taxDeductionCode: "1",
 						paidAt: new Date(),

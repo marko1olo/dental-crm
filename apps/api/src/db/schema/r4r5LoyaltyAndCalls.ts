@@ -68,9 +68,9 @@ export const callAiAnalyses = pgTable(
 		outcome: text("outcome"),
 		requestedServiceCategory: text("requested_service_category"),
 		requestedServiceLabel: text("requested_service_label"),
-		estimatedLostKopecks: bigint("estimated_lost_kopecks", { mode: "number" })
+		estimatedLostKopecks: bigint("estimated_lost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		coachingScoreTotal: smallint("coaching_score_total"),
 		coachingChecklistJson: jsonb("coaching_checklist_json")
 			.$type<Record<string, unknown>>()
@@ -153,12 +153,12 @@ export const revenueAttributionEvents = pgTable(
 		utmCampaign: text("utm_campaign"),
 		yclid: text("yclid"),
 		vkClickId: text("vk_click_id"),
-		grossAmountKopecks: bigint("gross_amount_kopecks", { mode: "number" })
+		grossAmountKopecks: bigint("gross_amount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		refundedKopecks: bigint("refunded_kopecks", { mode: "number" })
+			.default(0n),
+		refundedKopecks: bigint("refunded_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		attributedAt: timestamp("attributed_at", { withTimezone: true }).notNull().defaultNow(),
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -205,13 +205,13 @@ export const patientAbonements = pgTable(
 		title: text("title").notNull(),
 		totalUnits: integer("total_units").notNull(),
 		remainingUnits: integer("remaining_units").notNull(),
-		purchasePriceKopecks: bigint("purchase_price_kopecks", { mode: "number" }).notNull(),
-		unitAllocatedKopecks: bigint("unit_allocated_kopecks", { mode: "number" }).notNull(),
+		purchasePriceKopecks: bigint("purchase_price_kopecks", { mode: "bigint" }).notNull(),
+		unitAllocatedKopecks: bigint("unit_allocated_kopecks", { mode: "bigint" }).notNull(),
 		lastUnitAllocatedKopecks: bigint("last_unit_allocated_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
 		listPricePerUnitKopecks: bigint("list_price_per_unit_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
 		paymentMethod: text("payment_method").notNull().default("card"),
 		cashBoxId: uuid("cash_box_id").references(() => cashBoxes.id, {
@@ -220,12 +220,12 @@ export const patientAbonements = pgTable(
 		purchasePaymentId: uuid("purchase_payment_id").references(() => payments.id, {
 			onDelete: "set null",
 		}),
-		earnedBonusPoints: bigint("earned_bonus_points", { mode: "number" })
+		earnedBonusPoints: bigint("earned_bonus_points", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		refundedKopecks: bigint("refunded_kopecks", { mode: "number" })
+			.default(0n),
+		refundedKopecks: bigint("refunded_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		refundPaymentId: uuid("refund_payment_id").references(() => payments.id, {
 			onDelete: "set null",
 		}),
@@ -278,11 +278,11 @@ export const patientAbonementUsages = pgTable(
 		}),
 		unitsDeducted: integer("units_deducted").notNull().default(1),
 		allocatedRevenueKopecks: bigint("allocated_revenue_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
-		listPriceSnapshotKopecks: bigint("list_price_snapshot_kopecks", { mode: "number" })
+		listPriceSnapshotKopecks: bigint("list_price_snapshot_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		clearingEntryId: uuid("clearing_entry_id").references(
 			() => interBranchClearingEntries.id,
 			{ onDelete: "set null" },
@@ -383,7 +383,7 @@ export const offlineConversionExports = pgTable(
 		platform: text("platform").$type<OfflineConversionPlatform>().notNull(),
 		externalClientId: text("external_client_id"),
 		conversionTarget: text("conversion_target").notNull().default("paid_visit"),
-		amountKopecks: bigint("amount_kopecks", { mode: "number" }).notNull(),
+		amountKopecks: bigint("amount_kopecks", { mode: "bigint" }).notNull(),
 		currency: text("currency").notNull().default("RUB"),
 		eventTimestamp: timestamp("event_timestamp", { withTimezone: true }).notNull(),
 		exportStatus: text("export_status")

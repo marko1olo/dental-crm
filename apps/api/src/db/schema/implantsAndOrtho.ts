@@ -283,55 +283,55 @@ export const orthoTreatmentCourses = pgTable(
 		courseType: text("course_type").notNull().$type<OrthoCourseType>(),
 		paymentModel: text("payment_model").notNull().$type<OrthoPaymentModel>(),
 		totalCoursePriceKopecks: bigint("total_course_price_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
-		totalPaidKopecks: bigint("total_paid_kopecks", { mode: "number" })
+		totalPaidKopecks: bigint("total_paid_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		recognizedRevenueKopecks: bigint("recognized_revenue_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		advanceBalanceKopecks: bigint("advance_balance_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		diagnosticsCostKopecks: bigint("diagnostics_cost_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		manufacturedHardwareCostKopecks: bigint(
 			"manufactured_hardware_cost_kopecks",
-			{ mode: "number" },
+			{ mode: "bigint" },
 		)
 			.notNull()
-			.default(0),
+			.default(0n),
 		activationUnitPriceKopecks: bigint("activation_unit_price_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		retentionDeliveredKopecks: bigint("retention_delivered_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		plannedStepsCount: integer("planned_steps_count").notNull().default(1),
 		completedStepsCount: integer("completed_steps_count").notNull().default(0),
 		orthodontistAdvancePaidKopecks: bigint(
 			"orthodontist_advance_paid_kopecks",
-			{ mode: "number" },
+			{ mode: "bigint" },
 		)
 			.notNull()
-			.default(0),
+			.default(0n),
 		orthodontistEarnedKopecks: bigint("orthodontist_earned_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		startedAt: timestamp("started_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -390,7 +390,7 @@ export const orthoCourseMilestones = pgTable(
 			.notNull()
 			.$type<OrthoMilestoneKind>(),
 		milestonePriceKopecks: bigint("milestone_price_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
 		labOrderId: uuid("lab_order_id").references(() => labOrders.id, {
 			onDelete: "set null",

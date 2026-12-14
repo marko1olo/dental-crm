@@ -490,7 +490,7 @@ export async function processUnifiedBookingWebhookInTx(
 			channelCode,
 			externalBookingId: payload.externalBookingId,
 			appointmentId: createdAppt.id,
-			attributedCommissionKopecks,
+			attributedCommissionKopecks: BigInt(attributedCommissionKopecks),
 			lastSyncedStatus: "booked",
 		})
 		.returning({ id: externalBookingLinks.id });

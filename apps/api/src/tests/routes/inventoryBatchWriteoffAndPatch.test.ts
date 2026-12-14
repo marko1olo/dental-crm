@@ -90,8 +90,8 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 					currentQty: "5.000",
 					stockQuantity: "5.000",
 					pricePerUnit: "2400.00",
-					unitCostKopecks: 240000,
-					pricePerUnitKopecks: 240000,
+					unitCostKopecks: 240000n,
+					pricePerUnitKopecks: 240000n,
 					criticalThreshold: "2.000",
 				});
 
@@ -104,8 +104,8 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 					currentQty: "0.000",
 					stockQuantity: "0.000",
 					pricePerUnit: "3800.00",
-					unitCostKopecks: 380000,
-					pricePerUnitKopecks: 380000,
+					unitCostKopecks: 380000n,
+					pricePerUnitKopecks: 380000n,
 					criticalThreshold: "1.000",
 				});
 			});

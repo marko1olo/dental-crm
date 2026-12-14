@@ -119,7 +119,7 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 					patientId: PATIENT_A1,
 					doctorId: DOCTOR_A,
 					name: "План пациента A1",
-					totalPriceKopecks: 0,
+					totalPriceKopecks: 0n,
 				})
 				.onConflictDoNothing();
 			await db

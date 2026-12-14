@@ -472,7 +472,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 					organizationId: ORG_ID,
 					patientId: duplicateId,
 					visitId: visit1Id,
-					amountKopecks: 500_000,
+					amountKopecks: 500_000n,
 					status: "paid",
 				},
 				{
@@ -480,7 +480,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 					organizationId: ORG_ID,
 					patientId: duplicateId,
 					visitId: visit2Id,
-					amountKopecks: 320_000,
+					amountKopecks: 320_000n,
 					status: "paid",
 				},
 				{
@@ -488,7 +488,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 					organizationId: ORG_ID,
 					patientId: duplicateId,
 					visitId: visit2Id,
-					amountKopecks: 180_000,
+					amountKopecks: 180_000n,
 					status: "paid",
 				},
 			]);
@@ -523,10 +523,10 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			3,
 			`Ожидалось ровно 3 платежа у основной карты, обнаружено: ${primaryPayments.length}`,
 		);
-		const totalKopecks = primaryPayments.reduce((sum, p) => sum + (p.amountKopecks ?? 0), 0);
+		const totalKopecks = primaryPayments.reduce((sum, p) => sum + (p.amountKopecks ?? 0n), 0n);
 		assert.equal(
 			totalKopecks,
-			1_000_000,
+			1_000_000n,
 			`КРИТИЧЕСКИЙ ФИНАНСОВЫЙ БРАК: Потеря денег при слиянии! Ожидалось 1 000 000 коп (10 000 руб), получено: ${totalKopecks}`,
 		);
 

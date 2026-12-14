@@ -80,7 +80,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 						type: "main",
 						isMain: true,
 						isCashless: false,
-						balanceKopecks: 0,
+						balanceKopecks: 0n,
 					})
 					.returning();
 				const [box2] = await tx
@@ -92,7 +92,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 						type: "cashless",
 						isMain: false,
 						isCashless: true,
-						balanceKopecks: 0,
+						balanceKopecks: 0n,
 					})
 					.returning();
 				assert.ok(box1 && box2);
@@ -106,7 +106,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 						status: "open",
 						openedAt,
 						openedByUserId: userId,
-						startBalanceKopecks: 0,
+						startBalanceKopecks: 0n,
 					})
 					.returning();
 				const [shift2] = await tx
@@ -118,7 +118,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 						status: "open",
 						openedAt,
 						openedByUserId: userId,
-						startBalanceKopecks: 0,
+						startBalanceKopecks: 0n,
 					})
 					.returning();
 				assert.ok(shift1 && shift2);
@@ -128,7 +128,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 						organizationId: orgId,
 						patientId,
 						method: "cash",
-						amountKopecks: 100000,
+						amountKopecks: 100000n,
 						status: "paid",
 						paidAt,
 					},
@@ -136,7 +136,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 						organizationId: orgId,
 						patientId,
 						method: "card",
-						amountKopecks: 250000,
+						amountKopecks: 250000n,
 						status: "paid",
 						paidAt,
 					},
@@ -144,7 +144,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 						organizationId: orgId,
 						patientId,
 						method: "online",
-						amountKopecks: 150000,
+						amountKopecks: 150000n,
 						status: "paid",
 						paidAt,
 					},
@@ -152,7 +152,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 						organizationId: orgId,
 						patientId,
 						method: "family_wallet",
-						amountKopecks: 50000,
+						amountKopecks: 50000n,
 						status: "paid",
 						paidAt,
 					},

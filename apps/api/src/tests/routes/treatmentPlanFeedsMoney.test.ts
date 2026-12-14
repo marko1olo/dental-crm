@@ -309,16 +309,16 @@ describe("сохранённый план лечения виден деньга
 					organizationId: ORGANIZATION_ID,
 					code: "TPM-1",
 					title: "Лечение кариеса (сторож шва)",
-					basePriceKopecks: rublesToKopecks(PRICE_ONE),
-					priceKopecks: rublesToKopecks(PRICE_ONE),
+					basePriceKopecks: BigInt(rublesToKopecks(PRICE_ONE)),
+					priceKopecks: BigInt(rublesToKopecks(PRICE_ONE)),
 				},
 				{
 					id: SERVICE_TWO_ID,
 					organizationId: ORGANIZATION_ID,
 					code: "TPM-2",
 					title: "Пломба светового отверждения (сторож шва)",
-					basePriceKopecks: rublesToKopecks(PRICE_TWO),
-					priceKopecks: rublesToKopecks(PRICE_TWO),
+					basePriceKopecks: BigInt(rublesToKopecks(PRICE_TWO)),
+					priceKopecks: BigInt(rublesToKopecks(PRICE_TWO)),
 				},
 			]).onConflictDoNothing();
 		});

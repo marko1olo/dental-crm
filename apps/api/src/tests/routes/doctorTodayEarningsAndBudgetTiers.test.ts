@@ -177,8 +177,8 @@ test("computeDoctorTodayEarningsInTx computes completed earnings, delta, and pla
 				organizationId: orgId,
 				code: "A16.07.002",
 				title: "Лечение кариеса",
-				basePriceKopecks: 1_000_000,
-				priceKopecks: 1_000_000,
+				basePriceKopecks: 1_000_000n,
+				priceKopecks: 1_000_000n,
 				category: "therapy",
 			});
 			await tx.insert(treatmentPlans).values({
@@ -189,7 +189,7 @@ test("computeDoctorTodayEarningsInTx computes completed earnings, delta, and pla
 				name: "План на сегодня",
 				status: "Approved",
 				totalPrice: "50000.00",
-				totalPriceKopecks: 5_000_000,
+				totalPriceKopecks: 5_000_000n,
 			});
 			await tx.insert(appointments).values([
 				{
@@ -226,9 +226,9 @@ test("computeDoctorTodayEarningsInTx computes completed earnings, delta, and pla
 				serviceId,
 				title: "Лечение кариеса",
 				quantity: "1",
-				unitPriceKopecks: 1_000_000,
-				priceKopecks: 1_000_000,
-				discountKopecks: 0,
+				unitPriceKopecks: 1_000_000n,
+				priceKopecks: 1_000_000n,
+				discountKopecks: 0n,
 				status: "completed",
 			});
 			await tx.insert(payments).values({
@@ -237,7 +237,7 @@ test("computeDoctorTodayEarningsInTx computes completed earnings, delta, and pla
 				visitId,
 				status: "paid",
 				method: "card",
-				amountKopecks: 1_000_000,
+				amountKopecks: 1_000_000n,
 				paidAt: new Date(`${dateIso}T10:00:00.000Z`),
 			});
 		});

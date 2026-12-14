@@ -179,7 +179,7 @@ export const migrationMediaBackfillJobs = pgTable(
 		hotCopiedFiles: integer("hot_copied_files").notNull().default(0),
 		coldTotalFiles: integer("cold_total_files").notNull().default(0),
 		coldCopiedFiles: integer("cold_copied_files").notNull().default(0),
-		totalBytesCopied: bigint("total_bytes_copied", { mode: "number" }).notNull().default(0),
+		totalBytesCopied: bigint("total_bytes_copied", { mode: "bigint" }).notNull().default(0n),
 		lastCursor: text("last_cursor"),
 		lastError: text("last_error"),
 		startedAt: timestamp("started_at", { withTimezone: true }),
@@ -215,16 +215,16 @@ export const migrationRevenueAuditReports = pgTable(
 		bundleId: uuid("bundle_id")
 			.notNull()
 			.references(() => migrationBundles.id, { onDelete: "restrict" }),
-		orphanCompletedWorkKopecks: bigint("orphan_completed_work_kopecks", { mode: "number" }).notNull().default(0),
-		uncollectedPlansKopecks: bigint("uncollected_plans_kopecks", { mode: "number" }).notNull().default(0),
-		unclosedAdvancesKopecks: bigint("unclosed_advances_kopecks", { mode: "number" }).notNull().default(0),
-		unbilledConsumablesDeltaKopecks: bigint("unbilled_consumables_delta_kopecks", { mode: "number" })
+		orphanCompletedWorkKopecks: bigint("orphan_completed_work_kopecks", { mode: "bigint" }).notNull().default(0n),
+		uncollectedPlansKopecks: bigint("uncollected_plans_kopecks", { mode: "bigint" }).notNull().default(0n),
+		unclosedAdvancesKopecks: bigint("unclosed_advances_kopecks", { mode: "bigint" }).notNull().default(0n),
+		unbilledConsumablesDeltaKopecks: bigint("unbilled_consumables_delta_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		phantomAppointmentsDeltaKopecks: bigint("phantom_appointments_delta_kopecks", { mode: "number" })
+			.default(0n),
+		phantomAppointmentsDeltaKopecks: bigint("phantom_appointments_delta_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		totalFrozenRevenueKopecks: bigint("total_frozen_revenue_kopecks", { mode: "number" }).notNull().default(0),
+			.default(0n),
+		totalFrozenRevenueKopecks: bigint("total_frozen_revenue_kopecks", { mode: "bigint" }).notNull().default(0n),
 		topCasesJson: jsonb("top_cases_json").notNull().default(sql`'[]'::jsonb`),
 		dataCompletenessWarningsJson: jsonb("data_completeness_warnings_json").notNull().default(sql`'[]'::jsonb`),
 		anonymizedExportOnly: boolean("anonymized_export_only").notNull().default(true),

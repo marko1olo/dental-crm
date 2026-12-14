@@ -43,9 +43,9 @@ export const organizationSubscriptions = pgTable(
 			.$type<string[]>()
 			.notNull()
 			.default(sql`'[]'::jsonb`),
-		monthlyPriceKopecks: bigint("monthly_price_kopecks", { mode: "number" })
+		monthlyPriceKopecks: bigint("monthly_price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		issuedAt: timestamp("issued_at", { withTimezone: true }),
 		expiresAt: timestamp("expires_at", { withTimezone: true }),
 		gracePeriodDays: integer("grace_period_days").notNull().default(14),

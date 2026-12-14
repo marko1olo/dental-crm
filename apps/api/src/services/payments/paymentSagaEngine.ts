@@ -16,8 +16,10 @@ import {
 	type PaymentSagaState,
 } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
+import { toBigIntKopecks } from "../../lib/moneyBigint.js";
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../fiscal/invoiceMixedFiscalBuilder.js";
 import { closeKktShift, openKktShift } from "../hardware/kktModules/kktShiftOperations.js";
 import { checkKktDeviceStatus } from "../hardware/kktModules/kktStatusChecker.js";
@@ -61,7 +63,7 @@ function mapSagaRowToDto(
 		clientMutationId: row.clientMutationId,
 		operationKind: toOpKind(row.operationKind),
 		paymentChannel: row.paymentChannel,
-		amountKopecks: row.amountKopecks,
+		amountKopecks: toSafeKopecksNumber(row.amountKopecks),
 		state: toSagaState(row.state),
 		providerOrderId: row.providerOrderId ?? null,
 		qrcId: row.qrcId ?? null,
@@ -144,7 +146,7 @@ export async function initiatePaymentSaga(
 				clientMutationId: input.clientMutationId,
 				operationKind: input.operationKind,
 				paymentChannel: input.paymentChannel,
-				amountKopecks: input.amountKopecks,
+				amountKopecks: toBigIntKopecks(input.amountKopecks),
 				state: "TERMINAL_PENDING",
 				expiresAt,
 			})
@@ -207,6 +209,9 @@ async function commitLedgerAndEnqueueFiscalInTx(
 		const isRefundOp = saga.operationKind === "refund" || saga.operationKind === "void";
 
 		let paymentId = existingPayment?.id ?? null;
+		const absSagaAmountKop =
+			saga.amountKopecks < 0n ? -saga.amountKopecks : saga.amountKopecks;
+		const sagaAmountKopNum = toSafeKopecksNumber(saga.amountKopecks);
 		if (!paymentId) {
 			const [newPay] = await tx
 				.insert(schema.payments)
@@ -215,7 +220,7 @@ async function commitLedgerAndEnqueueFiscalInTx(
 					patientId: saga.patientId,
 					invoiceId: saga.invoiceId ?? null,
 					visitId: saga.visitId ?? null,
-					amountKopecks: BigInt(isRefundOp ? -Math.abs(saga.amountKopecks) : saga.amountKopecks),
+					amountKopecks: isRefundOp ? -absSagaAmountKop : saga.amountKopecks,
 					method: paymentMethodVal,
 					status: isRefundOp ? "refunded" : "paid",
 					clientMutationId: saga.clientMutationId,
@@ -238,12 +243,12 @@ async function commitLedgerAndEnqueueFiscalInTx(
 
 		let queueId = existingQueue?.id ?? saga.fiscalQueueId ?? null;
 		if (!queueId) {
-			const cashKop = paymentMethodVal === "cash" ? saga.amountKopecks : 0;
+			const cashKop = paymentMethodVal === "cash" ? sagaAmountKopNum : 0;
 			const cardKop =
 				saga.paymentChannel !== "cash" && saga.paymentChannel !== "sbp_qr"
-					? saga.amountKopecks
+					? sagaAmountKopNum
 					: 0;
-			const sbpKop = saga.paymentChannel === "sbp_qr" ? saga.amountKopecks : 0;
+			const sbpKop = saga.paymentChannel === "sbp_qr" ? sagaAmountKopNum : 0;
 
 			let receiptPayload: Ffd12ReceiptPayload;
 			if (!isRefundOp && saga.invoiceId && paymentId) {
@@ -255,7 +260,7 @@ async function commitLedgerAndEnqueueFiscalInTx(
 					patientId: saga.patientId,
 					clientMutationId: saga.clientMutationId,
 					cashierFullName: "Кассир",
-					totalKopecks: saga.amountKopecks,
+					totalKopecks: sagaAmountKopNum,
 					cashKopecks: cashKop,
 					cardKopecks: cardKop,
 					sbpKopecks: sbpKop,
@@ -276,16 +281,16 @@ async function commitLedgerAndEnqueueFiscalInTx(
 					sbpKopecks: sbpKop,
 					prepaidKopecks: 0,
 					creditKopecks: 0,
-					totalKopecks: saga.amountKopecks,
+					totalKopecks: sagaAmountKopNum,
 					taxDeductionSummaryCode: "code_1_standard",
 					isCorrection: false,
 					addendumConfirmed: false,
 					items: [
 						{
 							name: "Стоматологические медицинские услуги",
-							priceKopecks: saga.amountKopecks,
+							priceKopecks: sagaAmountKopNum,
 							quantity: 1,
-							amountKopecks: saga.amountKopecks,
+							amountKopecks: sagaAmountKopNum,
 							method: "full_payment",
 							subject: "service",
 							vatRate: "vat_none",
@@ -636,7 +641,15 @@ export async function reconcilePaymentSaga(
 					),
 				)
 				.returning();
-			return mapSagaRowToDto(manual ?? { ...current, createdAt: new Date(current.createdAt), updatedAt: new Date(), expiresAt: current.expiresAt ? new Date(current.expiresAt) : null });
+			return manual
+				? mapSagaRowToDto(manual)
+				: {
+						...current,
+						state: "NEEDS_MANUAL_RECONCILIATION",
+						lastError:
+							"Статус терминала после сбоя не подтверждён — проверьте слип на терминале.",
+						updatedAt: new Date().toISOString(),
+					};
 		});
 	}
 

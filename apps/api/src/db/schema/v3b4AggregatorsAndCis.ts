@@ -77,10 +77,10 @@ export const externalBookingLinks = pgTable(
 			.notNull()
 			.references(() => appointments.id, { onDelete: "restrict" }),
 		attributedCommissionKopecks: bigint("attributed_commission_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		lastSyncedStatus: text("last_synced_status"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
@@ -135,11 +135,11 @@ export const corporateServiceContracts = pgTable(
 			.references(() => organizations.id, { onDelete: "restrict" }),
 		companyName: text("company_name").notNull(),
 		companyInn: text("company_inn"),
-		depositBalanceKopecks: bigint("deposit_balance_kopecks", { mode: "number" })
+		depositBalanceKopecks: bigint("deposit_balance_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		defaultEmployeeLimitKopecks: bigint("default_employee_limit_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}),
 		defaultCopayCompanyBps: integer("default_copay_company_bps")
 			.notNull()
@@ -176,10 +176,10 @@ export const corporateContractMembers = pgTable(
 		patientId: uuid("patient_id")
 			.notNull()
 			.references(() => patients.id, { onDelete: "restrict" }),
-		personalLimitKopecks: bigint("personal_limit_kopecks", { mode: "number" }),
-		spentKopecks: bigint("spent_kopecks", { mode: "number" })
+		personalLimitKopecks: bigint("personal_limit_kopecks", { mode: "bigint" }),
+		spentKopecks: bigint("spent_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		isActive: boolean("is_active").notNull().default(true),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
@@ -213,7 +213,7 @@ export const currencyExchangeSnapshots = pgTable(
 		quoteCurrency: varchar("quote_currency", { length: 3 })
 			.$type<CisCurrencyCode>()
 			.notNull(),
-		rateMicros: bigint("rate_micros", { mode: "number" }).notNull(),
+		rateMicros: bigint("rate_micros", { mode: "bigint" }).notNull(),
 		effectiveDate: date("effective_date", { mode: "string" }).notNull(),
 		sourceCode: text("source_code").notNull().default("manual"),
 		createdAt: timestamp("created_at", { withTimezone: true })

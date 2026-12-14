@@ -654,7 +654,7 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 							storagePath: stored.relativePath,
 							fileUrl: `/api/imaging/studies/${createdStudy.id}/file`,
 							originalFilename: session.fileName,
-							fileSizeBytes: stored.fileSizeBytes,
+							fileSizeBytes: BigInt(stored.fileSizeBytes),
 							sha256: stored.sha256,
 							mimeType:
 								stored.detectedFormat === "png"

@@ -38,12 +38,12 @@ export const taxDeductionSubmissions = pgTable(
 		payerFullName: text("payer_full_name").notNull(),
 		payerInn: text("payer_inn"),
 		patientKinshipCode: text("patient_kinship_code").notNull().default("1"),
-		code1Kopecks: bigint("code1_kopecks", { mode: "number" })
+		code1Kopecks: bigint("code1_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		code2Kopecks: bigint("code2_kopecks", { mode: "number" })
+			.default(0n),
+		code2Kopecks: bigint("code2_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		xmlEncoding: text("xml_encoding").notNull().default("windows-1251"),
 		xmlFileName: text("xml_file_name"),
 		xmlSha256: text("xml_sha256"),
@@ -111,12 +111,12 @@ export const taxSubmissionPaymentLinks = pgTable(
 		financingKind: text("financing_kind")
 			.notNull()
 			.default("direct_cash_card_sbp"),
-		allocatedCode1Kopecks: bigint("allocated_code1_kopecks", { mode: "number" })
+		allocatedCode1Kopecks: bigint("allocated_code1_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		allocatedCode2Kopecks: bigint("allocated_code2_kopecks", { mode: "number" })
+			.default(0n),
+		allocatedCode2Kopecks: bigint("allocated_code2_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		isActive: boolean("is_active").notNull().default(true),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()

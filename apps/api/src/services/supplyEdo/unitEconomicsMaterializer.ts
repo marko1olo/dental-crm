@@ -577,7 +577,7 @@ export async function recomputeVisitUnitEconomics(
 				const isLabWarrantyFault =
 					ord.isWarranty && ord.warrantyLiabilityType === "lab_defect";
 				if (!isLabWarrantyFault) {
-					labCostKopecks += Math.max(0, ord.labCostKopecks);
+					labCostKopecks += Math.max(0, Number(ord.labCostKopecks));
 				}
 			}
 			for (const rev of revisionRows) {

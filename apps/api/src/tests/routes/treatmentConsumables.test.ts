@@ -127,8 +127,8 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 					stockQuantity: "10.000",
 					minQty: "5.000",
 					criticalThreshold: "5.000",
-					pricePerUnitKopecks: 8000,
-					unitCostKopecks: 8000,
+					pricePerUnitKopecks: 8000n,
+					unitCostKopecks: 8000n,
 				});
 
 				// 2. Gloves (low stock: 2, 90d usage = 30)
@@ -142,8 +142,8 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 					stockQuantity: "2.000",
 					minQty: "0.000",
 					criticalThreshold: "0.000",
-					pricePerUnitKopecks: 2550,
-					unitCostKopecks: 2550,
+					pricePerUnitKopecks: 2550n,
+					unitCostKopecks: 2550n,
 				});
 
 				// 3. Composite (zero stock: 0)
@@ -157,8 +157,8 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 					stockQuantity: "0.000",
 					minQty: "2.000",
 					criticalThreshold: "2.000",
-					pricePerUnitKopecks: 45000,
-					unitCostKopecks: 45000,
+					pricePerUnitKopecks: 45000n,
+					unitCostKopecks: 45000n,
 				});
 
 				// Insert historical consumption for Gloves: 30 units over past 90 days

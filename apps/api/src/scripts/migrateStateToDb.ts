@@ -615,7 +615,7 @@ async function seed(): Promise<void> {
 			title: document.title,
 			totalAmountKopecks:
 				document.totalAmountRub !== null && document.totalAmountRub !== undefined
-					? rublesToKopecks(document.totalAmountRub)
+					? BigInt(rublesToKopecks(document.totalAmountRub))
 					: null,
 			payloadJson: document.payload ? JSON.stringify(document.payload) : null,
 			issuedAt: document.issuedAt ? new Date(document.issuedAt) : null,

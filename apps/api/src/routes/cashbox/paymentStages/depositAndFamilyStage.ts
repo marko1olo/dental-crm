@@ -72,7 +72,7 @@ export async function processDepositAndFamilyStage(
 				.update(familyGroups)
 				.set({
 					balance: newBalanceStr,
-					balanceKopecks: Number(ctx.topupNewBalKop),
+					balanceKopecks: ctx.topupNewBalKop,
 					updatedAt: new Date(),
 				})
 				.where(and(eq(familyGroups.id, fg.id), eq(familyGroups.organizationId, orgId)));
@@ -258,7 +258,7 @@ export async function processDepositAndFamilyStage(
 					family: {
 						...lockedFamilyGroup,
 						headPatientId: effectiveOwnerId,
-						balanceKopecks: Number(familyBalanceKop),
+						balanceKopecks: familyBalanceKop,
 					},
 					patientId: resolvedPatientId,
 					debitKopecks: Number(requiredDepositKopecks),
@@ -305,7 +305,7 @@ export async function processDepositAndFamilyStage(
 				.update(familyGroups)
 				.set({
 					balance: newFamilyBalStr,
-					balanceKopecks: Number(newFamilyBalKop),
+					balanceKopecks: newFamilyBalKop,
 					updatedAt: new Date(),
 				})
 				.where(

@@ -145,7 +145,7 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 				name: "Артикаин 4% с адреналином 1:100000",
 				stockQuantity: "25",
 				currentQty: "25",
-				unitCostKopecks: 12000,
+				unitCostKopecks: 12000n,
 			});
 
 			// Batch 1: Exp 2026-06-01, qty 5
@@ -316,7 +316,7 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 				name: "Стерильные перчатки Нитрил (М)",
 				stockQuantity: "5",
 				currentQty: "5",
-				unitCostKopecks: 5000,
+				unitCostKopecks: 5000n,
 			});
 
 			await tx.insert(stockBatches).values({

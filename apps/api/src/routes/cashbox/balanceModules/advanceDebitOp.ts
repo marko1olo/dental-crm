@@ -8,6 +8,7 @@ import {
 	parseKopecks,
 } from "@dental/shared";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -254,13 +255,14 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		familyDebitedKop = remainingNeededKop;
 		const lockedFamilyGroupId = family.id;
 
-		const currentFamilyBalKop =
+		const currentFamilyBalKopBig =
 			family.balanceKopecks != null &&
-			(family.balanceKopecks !== 0 || Number(family.balance || 0) === 0)
-				? Number(family.balanceKopecks)
-				: parseKopecks(family.balance || "0.00");
-		const newFamilyBalKop = currentFamilyBalKop - familyDebitedKop;
-		if (newFamilyBalKop < 0) {
+			(family.balanceKopecks !== 0n || Number(family.balance || 0) === 0)
+				? family.balanceKopecks
+				: BigInt(parseKopecks(family.balance || "0.00"));
+		const currentFamilyBalKop = toSafeKopecksNumber(currentFamilyBalKopBig);
+		const newFamilyBalKopBig = currentFamilyBalKopBig - BigInt(familyDebitedKop);
+		if (newFamilyBalKopBig < 0n) {
 			throw new PatientBalanceError(
 				"InsufficientFamilyBalance",
 				`Недостаточно средств на семейном кошельке (доступно ${kopecksToRubles(currentFamilyBalKop)} ₽, требуется ${kopecksToRubles(familyDebitedKop)} ₽).`,
@@ -270,8 +272,8 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		await tx
 			.update(familyGroups)
 			.set({
-				balance: kopecksToNumericString(newFamilyBalKop),
-				balanceKopecks: newFamilyBalKop,
+				balance: kopecksToNumericString(toSafeKopecksNumber(newFamilyBalKopBig)),
+				balanceKopecks: newFamilyBalKopBig,
 				updatedAt: new Date(),
 			})
 			.where(

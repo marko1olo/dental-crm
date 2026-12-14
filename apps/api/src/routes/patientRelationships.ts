@@ -396,7 +396,8 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 					canViewMedicalRecord: canViewMedicalRecord ?? false,
 					canSignConsents: canSignConsents ?? false,
 					canSpendFamilyWallet: effectiveCanSpend,
-					spendLimitKopecks: spendLimitKopecks ?? null,
+					spendLimitKopecks:
+						spendLimitKopecks != null ? BigInt(spendLimitKopecks) : null,
 					documentProofNumber: documentProofNumber ?? null,
 					isPrimaryPayer: effectiveCanSpend,
 					canViewRecords: canViewMedicalRecord ?? false,
@@ -608,7 +609,10 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				updatePayload.documentProofNumber = updates.documentProofNumber;
 			}
 			if (updates.spendLimitKopecks !== undefined) {
-				updatePayload.spendLimitKopecks = updates.spendLimitKopecks;
+				updatePayload.spendLimitKopecks =
+					updates.spendLimitKopecks != null
+						? BigInt(updates.spendLimitKopecks)
+						: null;
 			}
 			if (updates.notes !== undefined) {
 				updatePayload.notes = updates.notes;

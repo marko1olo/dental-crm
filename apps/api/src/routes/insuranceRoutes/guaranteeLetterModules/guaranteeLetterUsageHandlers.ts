@@ -241,7 +241,7 @@ async function executeRecordGuaranteeLetterUsage(
 			const [updated] = await tx
 				.update(dmsGuaranteeLetters)
 				.set({
-					usedAmountKopecks: newUsedAmountKop,
+					usedAmountKopecks: BigInt(Math.round(Number(newUsedAmountKop))),
 					status: "exhausted",
 					updatedAt: new Date(),
 				})
@@ -309,7 +309,7 @@ async function executeRecordGuaranteeLetterUsage(
 		const [updated] = await tx
 			.update(dmsGuaranteeLetters)
 			.set({
-				usedAmountKopecks: newUsedAmountKop,
+				usedAmountKopecks: BigInt(Math.round(Number(newUsedAmountKop))),
 				status: "exhausted",
 				updatedAt: new Date(),
 			})
@@ -358,7 +358,7 @@ async function executeRecordGuaranteeLetterUsage(
 	const [updated] = await tx
 		.update(dmsGuaranteeLetters)
 		.set({
-			usedAmountKopecks: newUsedAmountKop,
+			usedAmountKopecks: BigInt(Math.round(Number(newUsedAmountKop))),
 			status: newStatus,
 			updatedAt: new Date(),
 		})

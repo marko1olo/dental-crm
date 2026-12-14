@@ -180,7 +180,7 @@ export async function createOrUpdateMediaBackfillJob(params: {
 				hotCopiedFiles: existingHotCopied,
 				coldTotalFiles,
 				coldCopiedFiles: existingColdCopied,
-				totalBytesCopied: existingJob?.totalBytesCopied ?? 0,
+				totalBytesCopied: existingJob?.totalBytesCopied ?? 0n,
 				startedAt: existingJob?.startedAt ?? now,
 				completedAt: initialStatus === "completed" ? existingJob?.completedAt ?? now : null,
 				createdAt: now,
@@ -291,7 +291,7 @@ export async function updateMediaBackfillJobAction(params: {
 			job.coldTotalFiles,
 			job.coldCopiedFiles + Math.max(0, params.processedColdCount ?? 0),
 		);
-		const nextBytes = job.totalBytesCopied + Math.max(0, params.bytesTransferred ?? 0);
+		const nextBytes = job.totalBytesCopied + BigInt(Math.max(0, Math.round(params.bytesTransferred ?? 0)));
 
 		let nextStatus: string = job.status;
 		if (params.action === "pause") {

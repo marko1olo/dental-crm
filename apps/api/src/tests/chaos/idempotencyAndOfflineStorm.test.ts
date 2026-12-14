@@ -246,7 +246,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 						organizationId: ORG_ID,
 						patientId,
 						visitId: visitId ?? null,
-						amountKopecks,
+						amountKopecks: BigInt(amountKopecks),
 						method: paymentMethod,
 						status: "paid",
 						clientMutationId: idempotencyKey,
@@ -380,7 +380,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 		// Mandate 8b: Integer kopecks verification
 		const singlePayment = dbPayments[0];
 		assert.ok(singlePayment, "Payment row must exist");
-		assert.equal(singlePayment.amountKopecks, 5000000);
+		assert.equal(singlePayment.amountKopecks, 5000000n);
 		assert.equal(kopecksToRubles(singlePayment.amountKopecks), 50000);
 		assert.equal(
 			Number.isInteger(singlePayment.amountKopecks),
@@ -561,7 +561,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 			assert.equal(pay.id, syncedPaymentEntityId);
 			assert.equal(pay.patientId, OFFLINE_PAT_ID);
 			assert.equal(pay.visitId, OFFLINE_VISIT_ID);
-			assert.equal(pay.amountKopecks, 1850050);
+			assert.equal(pay.amountKopecks, 1850050n);
 			assert.equal(kopecksToRubles(pay.amountKopecks), 18500.5);
 		});
 

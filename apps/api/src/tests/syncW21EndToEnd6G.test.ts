@@ -204,7 +204,7 @@ describe("W21 + MINE-39 + DDL 0345 End-to-End 6G (PG18 + Strict Tenant Trap)", (
 				.where(and(eq(patientInvoices.organizationId, CHAIN_ORG_ID), eq(patientInvoices.id, realInvId)));
 			assert.equal(invRow?.patientId, realPatId);
 			assert.equal(invRow?.visitId, realVisId);
-			assert.equal(invRow?.totalPriceKopecks, 1_250_000);
+			assert.equal(invRow?.totalPriceKopecks, 1_250_000n);
 		});
 
 		const deltaPull = await SyncStreamTransport.pullChanges(CHAIN_ORG_ID, undefined, {
@@ -315,7 +315,7 @@ describe("W21 + MINE-39 + DDL 0345 End-to-End 6G (PG18 + Strict Tenant Trap)", (
 					visitId,
 					title: "Оплаченная пломба 16",
 					status: "completed",
-					priceKopecks: 500_000,
+					priceKopecks: 500_000n,
 				},
 				{
 					id: openItemId,
@@ -324,7 +324,7 @@ describe("W21 + MINE-39 + DDL 0345 End-to-End 6G (PG18 + Strict Tenant Trap)", (
 					treatmentPlanId: planId,
 					title: "Черновой план 26",
 					status: "proposed",
-					priceKopecks: 300_000,
+					priceKopecks: 300_000n,
 				},
 			]);
 			await tx.execute(sql`

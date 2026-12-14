@@ -129,16 +129,16 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 					issueDate: "2026-01-01",
 					validFrom: "2026-01-01",
 					validUntil: "2027-12-31",
-					maxCoverageKopecks: 300000,
-					usedAmountKopecks: 0,
+					maxCoverageKopecks: 300000n,
+					usedAmountKopecks: 0n,
 					status: "active",
 				})
 				.onConflictDoUpdate({
 					target: dmsGuaranteeLetters.id,
 					set: {
-						usedAmountKopecks: 0,
+						usedAmountKopecks: 0n,
 						status: "active",
-						maxCoverageKopecks: 300000,
+						maxCoverageKopecks: 300000n,
 					},
 				});
 		});
@@ -624,7 +624,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 				id: invId,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				totalPriceKopecks: 200000,
+				totalPriceKopecks: 200000n,
 				status: "issued",
 			});
 		});

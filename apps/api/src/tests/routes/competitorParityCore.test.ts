@@ -125,8 +125,8 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 				code: "A16.07.002",
 				order804nCode: "A16.07.002",
 				title: "Восстановление зуба пломбой с фотополимером",
-				priceKopecks: 650_000,
-				basePriceKopecks: 650_000,
+				priceKopecks: 650_000n,
+				basePriceKopecks: 650_000n,
 				category: "therapy",
 			}).onConflictDoNothing();
 

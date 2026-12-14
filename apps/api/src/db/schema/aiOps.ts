@@ -50,10 +50,10 @@ export const aiUsageLedger = pgTable(
 		completionTokens: integer("completion_tokens").notNull().default(0),
 		audioSeconds: integer("audio_seconds").notNull().default(0),
 		estimatedCostKopecks: bigint("estimated_cost_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		cachedPromptTokens: integer("cached_prompt_tokens").notNull().default(0),
 		latencyMs: integer("latency_ms").notNull().default(0),
 		routingTier: text("routing_tier").notNull().default("chairside_fast"),

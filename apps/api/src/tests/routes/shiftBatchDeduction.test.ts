@@ -100,7 +100,7 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 					unit: "карп.",
 					currentQty: "10.000",
 					stockQuantity: "10.000",
-					unitCostKopecks: 12_500,
+					unitCostKopecks: 12_500n,
 				});
 
 				// Исходный запас игл (2 шт. - моделируем овердрафт при списании 8 шт.)
@@ -112,7 +112,7 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 					unit: "шт.",
 					currentQty: "2.000",
 					stockQuantity: "2.000",
-					unitCostKopecks: 1_800,
+					unitCostKopecks: 1_800n,
 				});
 
 				await tx.insert(patients).values({
@@ -138,8 +138,8 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 						visitId: vId,
 						title: "Лечение кариеса",
 						quantity: "1",
-						priceKopecks: 450_000,
-						unitPriceKopecks: 450_000,
+						priceKopecks: 450_000n,
+						unitPriceKopecks: 450_000n,
 						status: "completed",
 					});
 				}

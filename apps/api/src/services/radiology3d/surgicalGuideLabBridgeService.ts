@@ -279,8 +279,8 @@ export async function sendSurgicalGuideToLab(params: {
 				]
 					.filter(Boolean)
 					.join(" | "),
-				priceKopecks: input.guideFeeKopecks,
-				labCostKopecks: input.guideFeeKopecks,
+				priceKopecks: BigInt(input.guideFeeKopecks),
+				labCostKopecks: BigInt(input.guideFeeKopecks),
 				sentAt: now,
 			})
 			.returning({ id: labOrders.id, orderNumber: labOrders.orderNumber });
@@ -338,7 +338,7 @@ export async function sendSurgicalGuideToLab(params: {
 				manifestJson: manifestPayload,
 				bundleSha256,
 				scrubbedPiiVerified: true,
-				guideFeeKopecks: input.guideFeeKopecks,
+				guideFeeKopecks: BigInt(input.guideFeeKopecks),
 				idempotencyKey: key,
 				status: "sent_to_lab",
 				createdByUserId: params.doctorId,

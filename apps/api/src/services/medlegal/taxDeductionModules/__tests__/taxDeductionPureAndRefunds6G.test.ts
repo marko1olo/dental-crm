@@ -113,7 +113,7 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					organizationId: ORG_ID,
 					clinicId: CLINIC_ID,
 					patientId: PATIENT_ID,
-					amountKopecks: 500_000,
+					amountKopecks: 500_000n,
 					method: "card",
 					status: "refunded",
 					paidAt: paidAt2026,
@@ -124,7 +124,7 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					organizationId: ORG_ID,
 					clinicId: CLINIC_ID,
 					patientId: PATIENT_ID,
-					amountKopecks: 500_000,
+					amountKopecks: 500_000n,
 					method: "cash",
 					status: "voided",
 					paidAt: paidAt2026,
@@ -135,7 +135,7 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					organizationId: ORG_ID,
 					clinicId: CLINIC_ID,
 					patientId: PATIENT_ID,
-					amountKopecks: 500_000,
+					amountKopecks: 500_000n,
 					method: "card",
 					status: "paid",
 					paidAt: paidAt2026,
@@ -147,7 +147,7 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					organizationId: ORG_ID,
 					clinicId: CLINIC_ID,
 					patientId: PATIENT_ID,
-					amountKopecks: 1_500_000,
+					amountKopecks: 1_500_000n,
 					method: "card",
 					status: "paid",
 					paidAt: paidAt2026,
@@ -158,7 +158,7 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					organizationId: ORG_ID,
 					clinicId: CLINIC_ID,
 					patientId: PATIENT_ID,
-					amountKopecks: 300_000,
+					amountKopecks: 300_000n,
 					method: "card",
 					status: "paid",
 					paidAt: paidAt2026,
@@ -169,7 +169,7 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					organizationId: ORG_ID,
 					clinicId: CLINIC_ID,
 					patientId: PATIENT_ID,
-					amountKopecks: 2_500_000,
+					amountKopecks: 2_500_000n,
 					method: "card",
 					status: "paid",
 					paidAt: paidAt2026,
@@ -203,11 +203,11 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					isMedicalTaxDeductible: true,
 					taxDeductionCode: "01",
 					vatRate: "vat_none",
-					unitPriceKopecks: 1_000_000,
-					lineGrossKopecks: 1_000_000,
-					lineNetKopecks: 1_000_000,
-					cardKopecks: 1_000_000,
-					refundedCardKopecks: 400_000,
+					unitPriceKopecks: 1_000_000n,
+					lineGrossKopecks: 1_000_000n,
+					lineNetKopecks: 1_000_000n,
+					cardKopecks: 1_000_000n,
+					refundedCardKopecks: 400_000n,
 				},
 				{
 					organizationId: ORG_ID,
@@ -218,11 +218,11 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					isMedicalTaxDeductible: true,
 					taxDeductionCode: "02",
 					vatRate: "vat_none",
-					unitPriceKopecks: 500_000,
-					lineGrossKopecks: 500_000,
-					lineNetKopecks: 500_000,
-					cardKopecks: 500_000,
-					refundedCardKopecks: 0,
+					unitPriceKopecks: 500_000n,
+					lineGrossKopecks: 500_000n,
+					lineNetKopecks: 500_000n,
+					cardKopecks: 500_000n,
+					refundedCardKopecks: 0n,
 				},
 				{
 					organizationId: ORG_ID,
@@ -233,11 +233,11 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					isMedicalTaxDeductible: true,
 					taxDeductionCode: "01",
 					vatRate: "vat_none",
-					unitPriceKopecks: 300_000,
-					lineGrossKopecks: 300_000,
-					lineNetKopecks: 300_000,
-					cardKopecks: 300_000,
-					refundedCardKopecks: 300_000,
+					unitPriceKopecks: 300_000n,
+					lineGrossKopecks: 300_000n,
+					lineNetKopecks: 300_000n,
+					cardKopecks: 300_000n,
+					refundedCardKopecks: 300_000n,
 				},
 			]);
 		});
@@ -443,8 +443,8 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 		assert.equal(prepared.submissions.length, 1);
 		const sub = prepared.submissions[0]?.submission;
 		if (!sub) assert.fail("Expected prepared submission");
-		assert.equal(sub.code1Kopecks, 900_000);
-		assert.equal(sub.code2Kopecks, 2_500_000);
+		assert.equal(sub.code1Kopecks, 900_000n);
+		assert.equal(sub.code2Kopecks, 2_500_000n);
 
 		// TX-split off-TX ZIP export under DENTE_STRICT_TENANT_DB_TRAP=1
 		const exported = await exportTaxSubmissionTksZipOffTx(

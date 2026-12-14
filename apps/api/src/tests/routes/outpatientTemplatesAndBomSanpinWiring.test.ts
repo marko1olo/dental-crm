@@ -106,8 +106,8 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 						stockQuantity: "5.000",
 						minQty: "2.000",
 						criticalThreshold: "1.000",
-						pricePerUnitKopecks: 12000,
-						unitCostKopecks: 12000,
+						pricePerUnitKopecks: 12000n,
+						unitCostKopecks: 12000n,
 					});
 
 					// Seed sterilizer equipment for SanPiN

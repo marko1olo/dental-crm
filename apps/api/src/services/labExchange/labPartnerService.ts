@@ -588,7 +588,7 @@ export async function assignLabOrderToPartner(
 				? { dueDate: body.dueDate ? new Date(body.dueDate) : null }
 				: {}),
 			...(body.labCostKopecks !== undefined
-				? { labCostKopecks: body.labCostKopecks }
+				? { labCostKopecks: BigInt(body.labCostKopecks) }
 				: {}),
 			updatedAt: new Date(),
 		})

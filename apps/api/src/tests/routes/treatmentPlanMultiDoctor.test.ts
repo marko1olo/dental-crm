@@ -92,16 +92,16 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 					organizationId: ORG_ID,
 					code: "A16.07.002",
 					title: "Лечение глубокого кариеса с пломбированием",
-					basePriceKopecks: 550_000,
-					priceKopecks: 550_000,
+					basePriceKopecks: 550_000n,
+					priceKopecks: 550_000n,
 				},
 				{
 					id: SERVICE_SURGERY_ID,
 					organizationId: ORG_ID,
 					code: "A16.07.006",
 					title: "Установка дентального имплантата",
-					basePriceKopecks: 3_500_000,
-					priceKopecks: 3_500_000,
+					basePriceKopecks: 3_500_000n,
+					priceKopecks: 3_500_000n,
 				},
 			]).onConflictDoNothing();
 		});

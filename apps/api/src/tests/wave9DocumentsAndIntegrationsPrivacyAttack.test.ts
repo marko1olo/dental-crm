@@ -177,7 +177,7 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 								{ title: "Установка имплантата 36", cost: 45000 },
 							],
 						}),
-						totalAmountKopecks: 6_300_000,
+						totalAmountKopecks: 6_300_000n,
 					},
 					{
 						id: ADMIN_DOC_ID,
@@ -190,7 +190,7 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 							actNumber: "901",
 							totalRub: 15000,
 						}),
-						totalAmountKopecks: 1_500_000,
+						totalAmountKopecks: 1_500_000n,
 					},
 				]).onConflictDoNothing();
 

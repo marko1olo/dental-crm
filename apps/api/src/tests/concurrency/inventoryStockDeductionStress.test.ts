@@ -143,7 +143,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 					stockQuantity: "100.000",
 					currentQty: "100.000",
 					minQty: "10.000",
-					unitCostKopecks: 15_000,
+					unitCostKopecks: 15_000n,
 				}).onConflictDoNothing();
 
 				// Материал 2: Иглы карпульные (стартовый остаток 100.000 шт)
@@ -156,7 +156,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 					stockQuantity: "100.000",
 					currentQty: "100.000",
 					minQty: "15.000",
-					unitCostKopecks: 1_800,
+					unitCostKopecks: 1_800n,
 				}).onConflictDoNothing();
 
 				// Материал 3: Дефицитный препарат (стартовый остаток 3.000 ампулы)
@@ -169,7 +169,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 					stockQuantity: "3.000",
 					currentQty: "3.000",
 					minQty: "5.000",
-					unitCostKopecks: 32_000,
+					unitCostKopecks: 32_000n,
 				}).onConflictDoNothing();
 
 				// Материал 4: Дентальный имплантат для разнонаправленной гонки (стартовый остаток 0.000)
@@ -182,7 +182,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 					stockQuantity: "0.000",
 					currentQty: "0.000",
 					minQty: "2.000",
-					unitCostKopecks: 850_000,
+					unitCostKopecks: 850_000n,
 				}).onConflictDoNothing();
 			});
 		} catch (error) {

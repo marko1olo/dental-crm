@@ -210,8 +210,8 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 					organizationId: ORG_ID,
 					code: "A16.07.002",
 					title: "Восстановление зуба пломбой (Кариес)",
-					basePriceKopecks: 450_000,
-					priceKopecks: 450_000,
+					basePriceKopecks: 450_000n,
+					priceKopecks: 450_000n,
 					category: "therapy",
 					isActive: true,
 				}).onConflictDoNothing();
@@ -1359,8 +1359,8 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 					visitId,
 					serviceId: ITEM_1_ID,
 					title: "Восстановление зуба",
-					unitPriceKopecks: 450_000,
-					priceKopecks: 450_000,
+					unitPriceKopecks: 450_000n,
+					priceKopecks: 450_000n,
 					status: "in_progress",
 				}).onConflictDoNothing();
 
@@ -1454,8 +1454,8 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 					organizationId: ORG_ID,
 					code: "A11.07.012",
 					title: "Анестезия проводниковая",
-					basePriceKopecks: 120_000,
-					priceKopecks: 120_000,
+					basePriceKopecks: 120_000n,
+					priceKopecks: 120_000n,
 					category: "therapy",
 					isActive: true,
 				}).onConflictDoNothing();
@@ -1482,8 +1482,8 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 					visitId: outOfStockVisitId,
 					serviceId: scarceServiceId,
 					title: "Анестезия проводниковая",
-					unitPriceKopecks: 120_000,
-					priceKopecks: 120_000,
+					unitPriceKopecks: 120_000n,
+					priceKopecks: 120_000n,
 					status: "in_progress",
 				}).onConflictDoNothing();
 

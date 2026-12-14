@@ -63,7 +63,10 @@ export function computeNetPaidAfterRefundsKopecks(
 			child.amountKopecks < 0 ||
 			isReturnOrRefundedReceipt(child.fiscalReceipt);
 		if (!isRefundRow) continue;
-		const amt = BigInt(Math.trunc(child.amountKopecks));
+		const amt =
+			typeof child.amountKopecks === "bigint"
+				? child.amountKopecks
+				: BigInt(Math.trunc(child.amountKopecks));
 		totalRefunded += amt < 0n ? -amt : amt;
 	}
 
@@ -272,8 +275,18 @@ export function allocateRefundDeductionsPure(params: {
 			};
 		}
 
-		const alloc1 = BigInt(Math.max(0, Math.trunc(link.allocatedCode1Kopecks)));
-		const alloc2 = BigInt(Math.max(0, Math.trunc(link.allocatedCode2Kopecks)));
+		const alloc1 =
+			typeof link.allocatedCode1Kopecks === "bigint"
+				? link.allocatedCode1Kopecks > 0n
+					? link.allocatedCode1Kopecks
+					: 0n
+				: BigInt(Math.max(0, Math.trunc(link.allocatedCode1Kopecks)));
+		const alloc2 =
+			typeof link.allocatedCode2Kopecks === "bigint"
+				? link.allocatedCode2Kopecks > 0n
+					? link.allocatedCode2Kopecks
+					: 0n
+				: BigInt(Math.max(0, Math.trunc(link.allocatedCode2Kopecks)));
 		const linkTotal = alloc1 + alloc2;
 		const cappedRefund = linkTotal < refundKopBigInt ? linkTotal : refundKopBigInt;
 

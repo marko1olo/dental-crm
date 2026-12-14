@@ -110,7 +110,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 					minQty: "5.000",
 					criticalThreshold: "5.000",
 					pricePerUnit: "95.00",
-					unitCostKopecks: 9500,
+					unitCostKopecks: 9500n,
 				});
 
 				// 2. Композит (остаток 0 — моделируем задержку накладной поставщика)
@@ -125,7 +125,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 					minQty: "1.000",
 					criticalThreshold: "1.000",
 					pricePerUnit: "1200.00",
-					unitCostKopecks: 120_000,
+					unitCostKopecks: 120_000n,
 				});
 
 				// 3. Иглы стоматологические (партии для FEFO)
@@ -140,7 +140,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 					minQty: "10.000",
 					criticalThreshold: "10.000",
 					pricePerUnit: "15.00",
-					unitCostKopecks: 1500,
+					unitCostKopecks: 1500n,
 				});
 
 				// Партия 1: ранняя дата (2026-06-01, остаток 3)
@@ -418,8 +418,8 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 				stockQuantity: "3",
 				currentQty: "3",
 				criticalThreshold: "1",
-				unitCostKopecks: 1200000,
-				pricePerUnitKopecks: 1200000,
+				unitCostKopecks: 1200000n,
+				pricePerUnitKopecks: 1200000n,
 			});
 
 			await deductImplantScrew(tx, ORG_ID, STAFF_ID, {

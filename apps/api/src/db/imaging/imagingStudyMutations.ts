@@ -122,7 +122,10 @@ export async function createImagingStudyInDb(
 					sopInstanceUid: sopUid,
 					instanceNumber: 1,
 					storagePath: input.storagePath,
-					fileSizeBytes: input.fileSizeBytes ?? 0,
+					fileSizeBytes:
+						input.fileSizeBytes !== undefined && input.fileSizeBytes !== null
+							? BigInt(Math.round(input.fileSizeBytes))
+							: 0n,
 				});
 		}
 

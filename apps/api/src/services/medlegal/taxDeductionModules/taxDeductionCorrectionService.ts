@@ -167,8 +167,8 @@ async function createCorrectionSubmissionFromLockedTx(params: {
 			payerFullName: original.payerFullName,
 			payerInn: original.payerInn,
 			patientKinshipCode: original.patientKinshipCode,
-			code1Kopecks: nextCode1,
-			code2Kopecks: nextCode2,
+			code1Kopecks: BigInt(nextCode1),
+			code2Kopecks: BigInt(nextCode2),
 			xmlEncoding,
 			xmlFileName,
 			xmlSha256,
@@ -181,8 +181,8 @@ async function createCorrectionSubmissionFromLockedTx(params: {
 			calculationBasisJson: {
 				...prevBasis,
 				correctionReason: params.reason,
-				previousCode1Kopecks: original.code1Kopecks,
-				previousCode2Kopecks: original.code2Kopecks,
+				previousCode1Kopecks: Number(original.code1Kopecks),
+				previousCode2Kopecks: Number(original.code2Kopecks),
 				correctedFromSubmissionId: original.id,
 			},
 			createdByUserId: params.actorUserId,
@@ -241,8 +241,8 @@ export async function issueTaxCorrectionInTx(
 	);
 	const deduct1 = Math.max(0, body.refundedCode1Kopecks ?? 0);
 	const deduct2 = Math.max(0, body.refundedCode2Kopecks ?? 0);
-	const newCode1 = Math.max(0, original.code1Kopecks - deduct1);
-	const newCode2 = Math.max(0, original.code2Kopecks - deduct2);
+	const newCode1 = Math.max(0, Number(original.code1Kopecks) - deduct1);
+	const newCode2 = Math.max(0, Number(original.code2Kopecks) - deduct2);
 
 	const remainingLinks = links.map((l) => {
 		if (
@@ -252,8 +252,8 @@ export async function issueTaxCorrectionInTx(
 			return {
 				paymentId: l.paymentId,
 				financingKind: l.financingKind,
-				allocatedCode1Kopecks: Math.max(0, l.allocatedCode1Kopecks - deduct1),
-				allocatedCode2Kopecks: Math.max(0, l.allocatedCode2Kopecks - deduct2),
+				allocatedCode1Kopecks: Math.max(0, Number(l.allocatedCode1Kopecks) - deduct1),
+				allocatedCode2Kopecks: Math.max(0, Number(l.allocatedCode2Kopecks) - deduct2),
 			};
 		}
 		return {
@@ -363,8 +363,8 @@ export async function onPaymentRefundedForTaxInTx(
 			original,
 			actorUserId: input.actorUserId ?? null,
 			refundTriggerPaymentId: input.refundPaymentId,
-			newCode1Kopecks: Math.max(0, original.code1Kopecks - allocation.deduct1Total),
-			newCode2Kopecks: Math.max(0, original.code2Kopecks - allocation.deduct2Total),
+			newCode1Kopecks: Math.max(0, Number(original.code1Kopecks) - allocation.deduct1Total),
+			newCode2Kopecks: Math.max(0, Number(original.code2Kopecks) - allocation.deduct2Total),
 			remainingLinks: allocation.remainingLinks,
 			forceCancel999: false,
 			reason:

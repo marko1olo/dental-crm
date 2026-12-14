@@ -137,18 +137,22 @@ export async function createOrthoCourseInTx(
 			doctorUserId: body.doctorUserId ?? actorUserId,
 			courseType: body.courseType,
 			paymentModel: body.paymentModel,
-			totalCoursePriceKopecks: body.totalCoursePriceKopecks,
-			totalPaidKopecks,
-			recognizedRevenueKopecks: 0,
-			advanceBalanceKopecks: totalPaidKopecks,
-			diagnosticsCostKopecks: body.diagnosticsCostKopecks ?? 0,
-			manufacturedHardwareCostKopecks: body.manufacturedHardwareCostKopecks ?? 0,
-			activationUnitPriceKopecks: body.activationUnitPriceKopecks ?? 0,
-			retentionDeliveredKopecks: body.retentionDeliveredKopecks ?? 0,
+			totalCoursePriceKopecks: BigInt(body.totalCoursePriceKopecks),
+			totalPaidKopecks: BigInt(totalPaidKopecks),
+			recognizedRevenueKopecks: 0n,
+			advanceBalanceKopecks: BigInt(totalPaidKopecks),
+			diagnosticsCostKopecks: BigInt(body.diagnosticsCostKopecks ?? 0),
+			manufacturedHardwareCostKopecks: BigInt(
+				body.manufacturedHardwareCostKopecks ?? 0,
+			),
+			activationUnitPriceKopecks: BigInt(body.activationUnitPriceKopecks ?? 0),
+			retentionDeliveredKopecks: BigInt(body.retentionDeliveredKopecks ?? 0),
 			plannedStepsCount: body.plannedStepsCount,
 			completedStepsCount: 0,
-			orthodontistAdvancePaidKopecks: body.orthodontistAdvancePaidKopecks ?? 0,
-			orthodontistEarnedKopecks: 0,
+			orthodontistAdvancePaidKopecks: BigInt(
+				body.orthodontistAdvancePaidKopecks ?? 0,
+			),
+			orthodontistEarnedKopecks: 0n,
 			status: "active",
 		})
 		.returning();
@@ -172,7 +176,7 @@ export async function createOrthoCourseInTx(
 					milestoneNo: m.milestoneNo,
 					title: m.title,
 					milestoneKind: m.milestoneKind,
-					milestonePriceKopecks: m.milestonePriceKopecks,
+					milestonePriceKopecks: BigInt(m.milestonePriceKopecks),
 					labOrderId: m.labOrderId ?? null,
 					dueDate: m.dueDate ?? null,
 					status: "planned" as const,
@@ -468,13 +472,13 @@ export async function completeOrthoMilestoneInTx(
 	const [updatedCourse] = await tx
 		.update(orthoTreatmentCourses)
 		.set({
-			recognizedRevenueKopecks: Number(nextRecognizedKop),
-			advanceBalanceKopecks: Number(nextAdvanceBalanceKop),
-			diagnosticsCostKopecks: Number(nextDiagnosticsKop),
-			manufacturedHardwareCostKopecks: Number(nextHardwareKop),
-			retentionDeliveredKopecks: Number(nextRetentionKop),
+			recognizedRevenueKopecks: nextRecognizedKop,
+			advanceBalanceKopecks: nextAdvanceBalanceKop,
+			diagnosticsCostKopecks: nextDiagnosticsKop,
+			manufacturedHardwareCostKopecks: nextHardwareKop,
+			retentionDeliveredKopecks: nextRetentionKop,
 			completedStepsCount: nextCompletedSteps,
-			orthodontistEarnedKopecks: Number(nextOrthoEarnedKop),
+			orthodontistEarnedKopecks: nextOrthoEarnedKop,
 			updatedAt: now,
 		})
 		.where(eq(orthoTreatmentCourses.id, course.id))
@@ -901,8 +905,8 @@ export async function executeOrthoZozppTerminationInTx(
 			terminatedAt: now,
 			terminationReason: body.reason,
 			terminationActJson: snapshot,
-			recognizedRevenueKopecks: calculation.actualIncurredKopecks,
-			advanceBalanceKopecks: 0,
+			recognizedRevenueKopecks: BigInt(calculation.actualIncurredKopecks),
+			advanceBalanceKopecks: 0n,
 			updatedAt: now,
 		})
 		.where(eq(orthoTreatmentCourses.id, course.id))

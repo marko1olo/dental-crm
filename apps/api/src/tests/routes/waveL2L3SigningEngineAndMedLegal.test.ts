@@ -296,7 +296,7 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 					organizationId: ORG_A,
 					patientId: PATIENT_ADULT_A,
 					visitId: VISIT_ADULT_A,
-					amountKopecks: 1_500_000,
+					amountKopecks: 1_500_000n,
 					method: "card",
 					status: "paid",
 				});
@@ -308,9 +308,9 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 					doctorUserId: DOCTOR_A,
 					courseType: "metal_braces",
 					paymentModel: "installment_monthly",
-					totalCoursePriceKopecks: 18_000_000,
-					totalPaidKopecks: 10_000_000,
-					orthodontistAdvancePaidKopecks: 2_500_000,
+					totalCoursePriceKopecks: 18_000_000n,
+					totalPaidKopecks: 10_000_000n,
+					orthodontistAdvancePaidKopecks: 2_500_000n,
 					plannedStepsCount: 12,
 					completedStepsCount: 4,
 				});
@@ -584,7 +584,7 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 				.set({
 					frozenPdfPath: frozen.frozenPdfPath,
 					frozenPdfSha256: frozen.frozenPdfSha256,
-					frozenPdfSizeBytes: frozen.frozenPdfSizeBytes,
+					frozenPdfSizeBytes: BigInt(frozen.frozenPdfSizeBytes),
 				})
 				.where(eq(generatedDocuments.id, DOC_FROZEN_A));
 		});

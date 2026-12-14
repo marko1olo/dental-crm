@@ -228,7 +228,7 @@ describe("Wave V3-B4: BookingHub (6 channels + 2-Phase Lock), Automated DMS, Cor
 				organizationId: ORG_A_ID,
 				name: "Основная касса",
 				type: "main",
-				balanceKopecks: 100_000,
+				balanceKopecks: 100_000n,
 				isMain: true,
 				isCashless: false,
 			});

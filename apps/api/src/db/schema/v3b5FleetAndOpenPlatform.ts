@@ -44,9 +44,9 @@ export const drRestoreDrillRuns = pgTable(
 		mediaVaultVerifiedCount: integer("media_vault_verified_count")
 			.notNull()
 			.default(0),
-		restoredRowsTotal: bigint("restored_rows_total", { mode: "number" })
+		restoredRowsTotal: bigint("restored_rows_total", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		durationMs: integer("duration_ms").notNull().default(0),
 		status: text("status").$type<DrRestoreDrillStatus>().notNull(),
 		failureSummary: text("failure_summary"),

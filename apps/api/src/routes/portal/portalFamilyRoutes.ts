@@ -120,7 +120,7 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 					headPatientId: auth.patientId,
 					primaryPatientId: auth.patientId,
 					balance: "0.00",
-					balanceKopecks: 0,
+					balanceKopecks: 0n,
 				});
 				await tx
 					.update(patients)

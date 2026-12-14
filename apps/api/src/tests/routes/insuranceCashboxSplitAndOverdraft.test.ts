@@ -91,15 +91,15 @@ describe("DMS Cashbox Split, Soft Overdraft & Box Routing Invariants", () => {
 				issueDate: "2026-01-01",
 				validFrom: "2026-01-01",
 				validUntil: "2027-12-31",
-				maxCoverageKopecks: 500000,
-				usedAmountKopecks: 0,
+				maxCoverageKopecks: 500000n,
+				usedAmountKopecks: 0n,
 				status: "active",
 			}).onConflictDoUpdate({
 				target: dmsGuaranteeLetters.id,
 				set: {
-					usedAmountKopecks: 0,
+					usedAmountKopecks: 0n,
 					status: "active",
-					maxCoverageKopecks: 500000,
+					maxCoverageKopecks: 500000n,
 				},
 			});
 		});

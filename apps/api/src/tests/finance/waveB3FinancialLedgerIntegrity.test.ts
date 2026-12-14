@@ -203,14 +203,14 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 
 			await tx
 				.update(cashBoxes)
-				.set({ balanceKopecks: 1_000_000 })
+				.set({ balanceKopecks: 1_000_000n })
 				.where(eq(cashBoxes.id, box.id));
 
 			await tx.insert(patientInvoices).values({
 				id: invoiceId,
 				organizationId: ORG_PNL_ID,
 				patientId,
-				totalPriceKopecks: 1_000_000,
+				totalPriceKopecks: 1_000_000n,
 				status: "paid",
 			});
 
@@ -220,7 +220,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				organizationId: ORG_PNL_ID,
 				patientId,
 				documentId: invoiceId,
-				amountKopecks: 1_000_000,
+				amountKopecks: 1_000_000n,
 				method: "cash",
 				status: "paid",
 				paidAt: now,
@@ -231,9 +231,9 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				organizationId: ORG_PNL_ID,
 				cashBoxId: box.id,
 				operationType: "income",
-				amountKopecks: 1_000_000,
-				balanceBeforeKopecks: 0,
-				balanceAfterKopecks: 1_000_000,
+				amountKopecks: 1_000_000n,
+				balanceBeforeKopecks: 0n,
+				balanceAfterKopecks: 1_000_000n,
 				patientId,
 				metadata: { paymentId },
 			});
@@ -294,7 +294,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 			await tx.insert(payments).values({
 				organizationId: ORG_NEG_PNL_ID,
 				patientId: negCore.patientId,
-				amountKopecks: -200_000,
+				amountKopecks: -200_000n,
 				method: "card",
 				status: "refunded",
 				paidAt: new Date("2026-11-05T10:00:00.000Z"),
@@ -330,7 +330,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		await withFixtureTenant(ORG_PAYROLL_ID, async (tx) => {
 			await tx
 				.update(cashBoxes)
-				.set({ balanceKopecks: 5_000_000 })
+				.set({ balanceKopecks: 5_000_000n })
 				.where(and(eq(cashBoxes.organizationId, ORG_PAYROLL_ID), eq(cashBoxes.type, "main")));
 
 			await tx.insert(serviceCatalogItems).values({
@@ -339,8 +339,8 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				title: "Лечение кариеса",
 				code: "B01.065.001",
 				category: "therapy",
-				basePriceKopecks: 400_000,
-				priceKopecks: 400_000,
+				basePriceKopecks: 400_000n,
+				priceKopecks: 400_000n,
 			});
 
 			await tx.insert(appointments).values({
@@ -369,8 +369,8 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				serviceId,
 				title: "Лечение кариеса",
 				quantity: "1",
-				priceKopecks: 400_000,
-				unitPriceKopecks: 400_000,
+				priceKopecks: 400_000n,
+				unitPriceKopecks: 400_000n,
 				status: "completed",
 			});
 
@@ -378,7 +378,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				organizationId: ORG_PAYROLL_ID,
 				patientId,
 				visitId,
-				amountKopecks: 400_000,
+				amountKopecks: 400_000n,
 				method: "cash",
 				status: "paid",
 				paidAt: new Date("2026-10-10T10:30:00.000Z"),
@@ -423,9 +423,9 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				.where(eq(doctorPayrollStatements.id, body.statementId)),
 		);
 		assert.ok(savedStatement);
-		assert.equal(savedStatement.grossRevenueKopecks, 400_000);
-		assert.equal(savedStatement.ndfl13Kopecks, 13_000);
-		assert.equal(savedStatement.netPayoutKopecks, 87_000);
+		assert.equal(savedStatement.grossRevenueKopecks, 400_000n);
+		assert.equal(savedStatement.ndfl13Kopecks, 13_000n);
+		assert.equal(savedStatement.netPayoutKopecks, 87_000n);
 		assert.notEqual(savedStatement.netPayoutKopecks, 9_999_900);
 
 		const [cashOp] = await withFixtureTenant(ORG_PAYROLL_ID, async (tx) =>
@@ -435,7 +435,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				.where(and(eq(cashOperations.organizationId, ORG_PAYROLL_ID), eq(cashOperations.operationType, "expense"))),
 		);
 		assert.ok(cashOp);
-		assert.equal(cashOp.amountKopecks, 87_000);
+		assert.equal(cashOp.amountKopecks, 87_000n);
 	});
 
 	test("3. FIN-5 Refund engine reads configured taxationSystem (osn/psn) and blocks card/SBP refunds from main cash drawer", async () => {
@@ -457,14 +457,14 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 			const cashlessBox = all.find((b) => b.type === "cashless");
 			assert.ok(mainBox && cashlessBox);
 
-			await tx.update(cashBoxes).set({ balanceKopecks: 500_000 }).where(eq(cashBoxes.id, mainBox.id));
-			await tx.update(cashBoxes).set({ balanceKopecks: 300_000 }).where(eq(cashBoxes.id, cashlessBox.id));
+			await tx.update(cashBoxes).set({ balanceKopecks: 500_000n }).where(eq(cashBoxes.id, mainBox.id));
+			await tx.update(cashBoxes).set({ balanceKopecks: 300_000n }).where(eq(cashBoxes.id, cashlessBox.id));
 
 			await tx.insert(payments).values({
 				id: paymentId,
 				organizationId: ORG_REFUND_TAX_ID,
 				patientId,
-				amountKopecks: 300_000,
+				amountKopecks: 300_000n,
 				method: "card",
 				status: "paid",
 				paidAt: new Date(),
@@ -648,8 +648,8 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				title: "Анестезия",
 				code: "A01.01",
 				category: "therapy",
-				basePriceKopecks: 100_000,
-				priceKopecks: 100_000,
+				basePriceKopecks: 100_000n,
+				priceKopecks: 100_000n,
 			});
 
 			await tx.insert(appointments).values({
@@ -675,7 +675,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				organizationId: ORG_RECONCILE_ID,
 				patientId,
 				visitId,
-				totalPriceKopecks: 100_000,
+				totalPriceKopecks: 100_000n,
 				status: "refunded",
 			});
 
@@ -689,8 +689,8 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				serviceId,
 				title: "Анестезия",
 				quantity: "1",
-				priceKopecks: 100_000,
-				unitPriceKopecks: 100_000,
+				priceKopecks: 100_000n,
+				unitPriceKopecks: 100_000n,
 				status: "completed",
 			});
 
@@ -709,7 +709,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				patientId,
 				visitId,
 				documentId: invId,
-				amountKopecks: -100_000,
+				amountKopecks: -100_000n,
 				method: "cash",
 				status: "refunded",
 				paidAt: new Date(),
@@ -896,7 +896,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				headPatientId: patientId,
 				primaryPatientId: patientId,
 				balance: "0.00",
-				balanceKopecks: 0,
+				balanceKopecks: 0n,
 			});
 
 			// Seed negative finalized payroll statement (-50 000 kop = -500 RUB) in previous closed period
@@ -905,8 +905,8 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				organizationId: ORG_FAMILY_DEBT_ID,
 				doctorId,
 				period: "2026-08",
-				grossRevenueKopecks: 0,
-				netPayoutKopecks: -50_000,
+				grossRevenueKopecks: 0n,
+				netPayoutKopecks: -50_000n,
 				isFinalized: true,
 			});
 
@@ -916,8 +916,8 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				title: "Консультация",
 				code: "B01.001",
 				category: "therapy",
-				basePriceKopecks: 400_000,
-				priceKopecks: 400_000,
+				basePriceKopecks: 400_000n,
+				priceKopecks: 400_000n,
 			});
 			await tx.insert(appointments).values({
 				id: apptId,
@@ -943,8 +943,8 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				serviceId: svcId,
 				title: "Консультация",
 				quantity: "1",
-				priceKopecks: 400_000,
-				unitPriceKopecks: 400_000,
+				priceKopecks: 400_000n,
+				unitPriceKopecks: 400_000n,
 				status: "completed",
 			});
 
@@ -952,7 +952,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				organizationId: ORG_FAMILY_DEBT_ID,
 				patientId,
 				visitId,
-				amountKopecks: 400_000,
+				amountKopecks: 400_000n,
 				method: "cash",
 				status: "paid",
 				paidAt: new Date("2026-10-18T10:30:00.000Z"),
@@ -963,8 +963,8 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 			const mainBox = all.find((b) => b.type === "main");
 			const cashlessBox = all.find((b) => b.type === "cashless");
 			assert.ok(mainBox && cashlessBox);
-			await tx.update(cashBoxes).set({ balanceKopecks: 1_000_000 }).where(eq(cashBoxes.id, mainBox.id));
-			await tx.update(cashBoxes).set({ balanceKopecks: 1_000_000 }).where(eq(cashBoxes.id, cashlessBox.id));
+			await tx.update(cashBoxes).set({ balanceKopecks: 1_000_000n }).where(eq(cashBoxes.id, mainBox.id));
+			await tx.update(cashBoxes).set({ balanceKopecks: 1_000_000n }).where(eq(cashBoxes.id, cashlessBox.id));
 			return { mainBox, cashlessBox };
 		});
 

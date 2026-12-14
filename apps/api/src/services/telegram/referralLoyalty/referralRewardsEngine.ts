@@ -282,7 +282,7 @@ export async function processReferralStart(
 				referrerPatientId: referrerId,
 				refereePatientId: refereeId,
 				status: "completed",
-				qualifyingAmountKopecks: rublesToKopecks(config.refereeWelcomeBonusRub),
+				qualifyingAmountKopecks: BigInt(rublesToKopecks(config.refereeWelcomeBonusRub)),
 			});
 
 			// Начисляем приветственные 1 000 ₽ другу

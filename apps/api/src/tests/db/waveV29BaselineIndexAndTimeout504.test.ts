@@ -204,8 +204,8 @@ describe("Wave V2.9-B: Bilateral Drift, public_route_index, 57014->504, Keyset P
 				doctorName: "Doc",
 				patientFirstName: "Алексей",
 				authMethod: "none",
-				totalPriceKopecks: 100_000,
-				netTotalKopecks: 100_000,
+				totalPriceKopecks: 100_000n,
+				netTotalKopecks: 100_000n,
 			});
 			await tx.insert(warrantyCertificates).values({
 				organizationId: ORG_A,
@@ -228,7 +228,7 @@ describe("Wave V2.9-B: Bilateral Drift, public_route_index, 57014->504, Keyset P
 				organizationId: ORG_A,
 				patientId: PATIENT_A,
 				orderId: sberOrder,
-				amountKopecks: 50_000,
+				amountKopecks: 50_000n,
 				status: "registered",
 			});
 			await tx.insert(medflexIntegrations).values({
@@ -407,7 +407,7 @@ describe("Wave V2.9-B: Bilateral Drift, public_route_index, 57014->504, Keyset P
 		await withTenantWriteCtx(ORG_A, async (tx) => {
 			const [svc1] = await tx
 				.insert(serviceCatalogItems)
-				.values({ organizationId: ORG_A, code: "V29-S1", title: "А-Услуга 1", category: "therapy", priceKopecks: 100_000 })
+				.values({ organizationId: ORG_A, code: "V29-S1", title: "А-Услуга 1", category: "therapy", priceKopecks: 100_000n })
 				.returning({ id: serviceCatalogItems.id });
 			const [item1] = await tx
 				.insert(inventoryItems)

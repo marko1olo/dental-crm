@@ -153,15 +153,15 @@ export async function generateLabSettlementAct(
 	}
 
 	const orderBaseAmounts = unsettledOrders.map((o) =>
-		Math.max(0, o.labCostKopecks),
+		Math.max(0, Number(o.labCostKopecks)),
 	);
 	const positiveRevisionDeltas: number[] = [];
 	const creditDeductions: number[] = [];
 	let warrantyRevisionsCount = 0;
 
 	for (const o of unsettledOrders) {
-		if (o.isWarranty && o.warrantyLiabilityType === "lab_defect" && o.labCostKopecks > 0) {
-			creditDeductions.push(o.labCostKopecks);
+		if (o.isWarranty && o.warrantyLiabilityType === "lab_defect" && o.labCostKopecks > 0n) {
+			creditDeductions.push(Number(o.labCostKopecks));
 		}
 	}
 

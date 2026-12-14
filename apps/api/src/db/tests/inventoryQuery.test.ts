@@ -150,7 +150,7 @@ describe("Inventory Query & FEFO Goods Receipt Pipeline (Mandate 8s, 8x)", () =>
 			],
 		);
 		assert.strictEqual(deductionResult.batchTransactions.length, 2);
-		assert.strictEqual(deductionResult.batchTransactions[0]?.unitCostKopecks, 15000);
+		assert.strictEqual(deductionResult.batchTransactions[0]?.unitCostKopecks, 15000n);
 		assert.deepStrictEqual(
 			updates.map((u) => ({ remainingQty: u.remainingQty, status: u.status })),
 			[

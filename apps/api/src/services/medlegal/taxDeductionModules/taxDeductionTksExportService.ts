@@ -186,8 +186,8 @@ export async function exportTaxSubmissionTksZipOffTx(
 			adminProfile && typeof adminProfile.identityDocument === "string"
 				? adminProfile.identityDocument
 				: null,
-		code1Kopecks: sub.code1Kopecks,
-		code2Kopecks: sub.code2Kopecks,
+		code1Kopecks: Number(sub.code1Kopecks),
+		code2Kopecks: Number(sub.code2Kopecks),
 	});
 
 	const builtXml = buildValidatedTaxXml({ payload, xmlEncoding });

@@ -1,6 +1,7 @@
 import { kopecksToNumericString, kopecksToRub, parseKopecks } from "@dental/shared";
 import { Decimal } from "decimal.js";
 import { and, asc, desc, eq } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	cashBoxes,
@@ -12,6 +13,7 @@ import {
 	patients,
 	payments,
 } from "../../../db/schema.js";
+import { serializeBigIntsForJson } from "../../../lib/moneyBigint.js";
 import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
 import { createApiLogger } from "../../../observability/logger.js";
 import { FiscalReceiptFactory } from "../../kkt/FiscalReceiptFactory.js";
@@ -91,19 +93,24 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 			};
 		}
 
-		const currentBalanceKop = family.balanceKopecks != null ? Number(family.balanceKopecks) : (family.balance ? parseKopecks(family.balance) : 0);
-		if (currentBalanceKop < refundKopecks) {
+		const currentBalanceKopBig =
+			family.balanceKopecks != null
+				? family.balanceKopecks
+				: BigInt(family.balance ? parseKopecks(family.balance) : 0);
+		const currentBalanceKop = toSafeKopecksNumber(currentBalanceKopBig);
+		if (currentBalanceKopBig < BigInt(refundKopecks)) {
 			throw new FamilyWalletError(`Недостаточно средств на семейном балансе для возврата. Доступно: ${kopecksToRub(currentBalanceKop)} ₽, требуется вернуть: ${kopecksToRub(refundKopecks)} ₽`, 400, "INSUFFICIENT_FUNDS");
 		}
 
-		const newBalanceKop = new Decimal(currentBalanceKop).minus(refundKopecks).toNumber();
+		const newBalanceKopBig = currentBalanceKopBig - BigInt(refundKopecks);
+		const newBalanceKop = toSafeKopecksNumber(newBalanceKopBig);
 		const newBalanceStr = kopecksToNumericString(newBalanceKop);
 
 		const [updatedFamily] = await tx
 			.update(familyGroups)
 			.set({
 				balance: newBalanceStr,
-				balanceKopecks: newBalanceKop,
+				balanceKopecks: newBalanceKopBig,
 				updatedAt: new Date(),
 			})
 			.where(and(eq(familyGroups.id, familyGroupId), eq(familyGroups.organizationId, organizationId)))
@@ -277,7 +284,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 
 		onTenantTxCommit(() => {
 			wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_BALANCE_UPDATED", payload: { organizationId, familyGroupId, balance: newBalanceStr } });
-			wsBroker.broadcastToOrganization(organizationId, { type: "PAYMENT_CREATED", payload: payment });
+			wsBroker.broadcastToOrganization(organizationId, { type: "PAYMENT_CREATED", payload: serializeBigIntsForJson(payment) });
 		});
 
 		return {

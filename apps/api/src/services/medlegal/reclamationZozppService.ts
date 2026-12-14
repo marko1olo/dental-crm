@@ -279,7 +279,7 @@ export async function issueFormalReclamationResponseInTx(
 			formalResponseDocumentId: doc.id,
 			formalResponseSentAt: now,
 			formalResponseDecision: params.body.decision,
-			refundApprovedKopecks: params.body.refundApprovedKopecks,
+			refundApprovedKopecks: BigInt(params.body.refundApprovedKopecks),
 			zozppDeadlineAt: deadline,
 			resolvedAt: now,
 			updatedAt: now,

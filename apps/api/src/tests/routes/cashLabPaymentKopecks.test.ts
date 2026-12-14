@@ -66,7 +66,7 @@ describe("Связка наряда лаборатории с кассой (amou
 				organizationId: ORGANIZATION_ID,
 				name: "Расчетный счет ЗТЛ",
 				type: "account",
-				balanceKopecks: 10000000,
+				balanceKopecks: 10000000n,
 			}).onConflictDoNothing();
 
 			await db.insert(labOrders).values({
@@ -78,8 +78,8 @@ describe("Связка наряда лаборатории с кассой (amou
 				secureToken: "sec-token-ztl-001",
 				toothFdi: "16",
 				material: "ZrO2 Katana",
-				priceKopecks: 2400000,
-				labCostKopecks: 750000,
+				priceKopecks: 2400000n,
+				labCostKopecks: 750000n,
 				status: "received",
 			}).onConflictDoNothing();
 
@@ -92,8 +92,8 @@ describe("Связка наряда лаборатории с кассой (amou
 				secureToken: "sec-token-ztl-002",
 				toothFdi: "17",
 				material: "E.max Press",
-				priceKopecks: 2800000,
-				labCostKopecks: 800000,
+				priceKopecks: 2800000n,
+				labCostKopecks: 800000n,
 				status: "received",
 			}).onConflictDoNothing();
 		});

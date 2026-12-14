@@ -336,7 +336,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
 					visitId: VISIT_ID,
-					totalPriceKopecks: 450_000,
+					totalPriceKopecks: 450_000n,
 					status: "draft",
 				});
 			});
@@ -427,7 +427,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 				documentId: DOC_ID,
 				invoiceId: INVOICE_ID,
 				orderId,
-				amountKopecks,
+				amountKopecks: BigInt(amountKopecks),
 				status: "WAITING_FOR_CARD",
 			});
 		});
@@ -493,7 +493,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 				),
 		);
 		assert.ok(pRow);
-		assert.equal(pRow.amountKopecks, 450000);
+		assert.equal(pRow.amountKopecks, 450000n);
 		assert.equal(pRow.method, "card");
 		assert.equal(pRow.status, "paid");
 
@@ -643,7 +643,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 				documentId: DOC_ID,
 				invoiceId: INVOICE_ID,
 				orderId,
-				amountKopecks,
+				amountKopecks: BigInt(amountKopecks),
 				status: "WAITING_FOR_CARD",
 			});
 		});

@@ -148,9 +148,9 @@ export const dsdAestheticDesigns = pgTable(
 			() => treatmentPlans.id,
 			{ onDelete: "set null" },
 		),
-		estimatedTotalKopecks: bigint("estimated_total_kopecks", { mode: "number" })
+		estimatedTotalKopecks: bigint("estimated_total_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		showcasePublished: boolean("showcase_published").notNull().default(false),
 		createdBy: uuid("created_by").references(() => users.id, {
 			onDelete: "set null",
@@ -284,9 +284,9 @@ export const orthoActivationLogs = pgTable(
 			.notNull()
 			.default(sql`'{}'::text[]`),
 		retentionPlan: text("retention_plan"),
-		milestoneFeeKopecks: bigint("milestone_fee_kopecks", { mode: "number" })
+		milestoneFeeKopecks: bigint("milestone_fee_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		consumablesWrittenOff: boolean("consumables_written_off")
 			.notNull()
 			.default(false),
@@ -493,9 +493,9 @@ export const gnathoTmjAssessments = pgTable(
 			() => treatmentPlans.id,
 			{ onDelete: "set null" },
 		),
-		splintFeeKopecks: bigint("splint_fee_kopecks", { mode: "number" })
+		splintFeeKopecks: bigint("splint_fee_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		notes: text("notes"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()

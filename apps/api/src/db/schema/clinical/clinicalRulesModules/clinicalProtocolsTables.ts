@@ -171,9 +171,9 @@ export const labOrders = pgTable(
 		labComments: text("lab_comments"),
 		attachedImageUrl: text("attached_image_url"),
 		/** Цена для пациента в копейках (Мандат 8bm) */
-		priceKopecks: bigint("price_kopecks", { mode: "number" }).notNull().default(0),
+		priceKopecks: bigint("price_kopecks", { mode: "bigint" }).notNull().default(0n),
 		/** Себестоимость работы зуботехнической лаборатории в копейках (Мандат 8bm) */
-		labCostKopecks: bigint("lab_cost_kopecks", { mode: "number" }).notNull().default(0),
+		labCostKopecks: bigint("lab_cost_kopecks", { mode: "bigint" }).notNull().default(0n),
 		/** Гарантийная переделка (относится на клинику, 0 вычетов с врача) */
 		isWarranty: boolean("is_warranty").notNull().default(false),
 		/** Ответственность по гарантии: clinic_warranty | lab_defect | patient_fault */
@@ -271,7 +271,7 @@ export const labItems = pgTable(
 		}),
 		tiBaseHeightMm: numeric("ti_base_height_mm", { precision: 4, scale: 2 }),
 		/** Стоимость реставрации в копейках (Мандат 8bm) */
-		priceKopecks: bigint("price_kopecks", { mode: "number" }).notNull().default(0),
+		priceKopecks: bigint("price_kopecks", { mode: "bigint" }).notNull().default(0n),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

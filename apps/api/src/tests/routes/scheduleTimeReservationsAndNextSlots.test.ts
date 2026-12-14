@@ -182,8 +182,8 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 					title: "Лечение среднего кариеса светоотверждаемым композитом",
 					category: "therapy",
 					specialty: "therapist",
-					priceKopecks: 450_000,
-					basePriceKopecks: 450_000,
+					priceKopecks: 450_000n,
+					basePriceKopecks: 450_000n,
 					durationMinutes: 45,
 				})
 				.onConflictDoNothing();
@@ -436,8 +436,8 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 				toothCode: "36",
 				title: "Лечение среднего кариеса светоотверждаемым композитом",
 				quantity: "1",
-				priceKopecks: 450_000,
-				unitPriceKopecks: 450_000,
+				priceKopecks: 450_000n,
+				unitPriceKopecks: 450_000n,
 				status: "completed",
 			});
 		});

@@ -122,8 +122,8 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 					title: "План терапевтического лечения",
 					status: "Approved",
 					totalPrice: "13500.00",
-					totalPriceKopecks: 1_350_000,
-					planDiscountKopecks: 150_000,
+					totalPriceKopecks: 1_350_000n,
+					planDiscountKopecks: 150_000n,
 				});
 
 				// Plan 2: Approved plan (no_appointment initially)
@@ -135,8 +135,8 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 					title: "План ортопедического лечения",
 					status: "Approved",
 					totalPrice: "45000.00",
-					totalPriceKopecks: 4_500_000,
-					planDiscountKopecks: 0,
+					totalPriceKopecks: 4_500_000n,
+					planDiscountKopecks: 0n,
 				});
 			});
 		} catch (err) {
@@ -364,8 +364,8 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 			updatedAt: pastDate,
 			createdAt: pastDate,
 			totalPrice: "85000.00",
-			totalPriceKopecks: 8_500_000,
-			planDiscountKopecks: 0,
+			totalPriceKopecks: 8_500_000n,
+			planDiscountKopecks: 0n,
 		});
 
 		// Trigger batch dropout check (threshold = 14 days)
@@ -418,8 +418,8 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 			title: "Ортодонтическое лечение",
 			status: "Approved",
 			totalPrice: "115000.00",
-			totalPriceKopecks: 11_500_000,
-			planDiscountKopecks: 500_000,
+			totalPriceKopecks: 11_500_000n,
+			planDiscountKopecks: 500_000n,
 		});
 
 		// First creation: success 200

@@ -527,7 +527,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 				id: invoiceId,
 				organizationId: orgId,
 				patientId,
-				totalPriceKopecks: 4000000,
+				totalPriceKopecks: 4000000n,
 				status: "draft",
 			});
 		});
@@ -641,7 +641,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 					organizationId: orgId,
 					name: "Семья Тест",
 					balance: "50000.00",
-					balanceKopecks: 5000000,
+					balanceKopecks: 5000000n,
 					headPatientId: otherHeadId,
 				});
 				await tx.insert(patients).values([
@@ -683,7 +683,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 					organizationId: orgId,
 					patientId,
 					patientName: "Авансовый Пациент",
-					depositAmountKopecks: 1000000,
+					depositAmountKopecks: 1000000n,
 					taggedTargetType: "deposit",
 					taggedTargetName: "Личный аванс",
 					allocationStatus: "unallocated",
@@ -692,7 +692,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 					id: invoiceId,
 					organizationId: orgId,
 					patientId,
-					totalPriceKopecks: 1000000,
+					totalPriceKopecks: 1000000n,
 					status: "draft",
 				});
 			});

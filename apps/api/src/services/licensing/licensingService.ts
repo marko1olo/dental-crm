@@ -367,7 +367,7 @@ export async function upsertOrganizationSubscription(
 			maxChairs: input.maxChairs,
 			maxStaff: input.maxStaff,
 			featuresJson: input.features ?? [],
-			monthlyPriceKopecks: input.monthlyPriceKopecks,
+			monthlyPriceKopecks: BigInt(input.monthlyPriceKopecks),
 			expiresAt,
 			gracePeriodDays,
 			graceEndsAt: timing.graceEndsAt,
@@ -390,7 +390,7 @@ export async function upsertOrganizationSubscription(
 				...(input.features !== undefined
 					? { featuresJson: input.features }
 					: {}),
-				monthlyPriceKopecks: input.monthlyPriceKopecks,
+				monthlyPriceKopecks: BigInt(input.monthlyPriceKopecks),
 				expiresAt,
 				gracePeriodDays,
 				graceEndsAt: timing.graceEndsAt,

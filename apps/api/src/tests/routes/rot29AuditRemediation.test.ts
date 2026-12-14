@@ -201,7 +201,7 @@ describe(
 						headPatientId: PATIENT_A1,
 						primaryPatientId: PATIENT_A1,
 						balance: "100.00",
-						balanceKopecks: 10_000,
+						balanceKopecks: 10_000n,
 					})
 					.onConflictDoNothing();
 			});

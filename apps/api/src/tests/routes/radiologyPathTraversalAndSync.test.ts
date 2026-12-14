@@ -146,7 +146,7 @@ describe("Radiology Backend Engine: Security & Consistency SSOT Suite", () => {
 				sourceKind: "manual_upload",
 				sourceName: "RVG Sensor",
 				storagePath: null,
-				fileSizeBytes: 1024,
+				fileSizeBytes: 1024n,
 				dicomStudyUid: null,
 				studyInstanceUid: null,
 				seriesInstanceUid: null,

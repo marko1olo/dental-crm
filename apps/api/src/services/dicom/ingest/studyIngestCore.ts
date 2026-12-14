@@ -183,7 +183,7 @@ export class DicomStudyIngestService {
 							instanceNumber: metadata.instanceNumber ?? 1,
 							sopClassUid: metadata.sopClassUid,
 							storagePath: relativeStoragePath,
-							fileSizeBytes,
+							fileSizeBytes: BigInt(fileSizeBytes),
 							sliceLocation: metadata.sliceLocation,
 							windowCenter: metadata.windowCenter,
 							windowWidth: metadata.windowWidth,
@@ -475,7 +475,7 @@ export class DicomStudyIngestService {
 					instanceNumber: item.metadata.instanceNumber ?? 1,
 					sopClassUid: item.metadata.sopClassUid,
 					storagePath: relativePath,
-					fileSizeBytes: item.buffer.length,
+					fileSizeBytes: BigInt(item.buffer.length),
 					sliceLocation: item.metadata.sliceLocation,
 					windowCenter: item.metadata.windowCenter,
 					windowWidth: item.metadata.windowWidth,
@@ -523,7 +523,7 @@ export class DicomStudyIngestService {
 					)
 					.limit(1);
 
-				return finalStudyRow?.fileSizeBytes ?? newBytesTotal;
+				return Number(finalStudyRow?.fileSizeBytes ?? BigInt(newBytesTotal));
 			});
 
 			ingestOutcome = {
@@ -828,7 +828,7 @@ export class DicomStudyIngestService {
 							instanceNumber: item.metadata.instanceNumber ?? 1,
 							sopClassUid: item.metadata.sopClassUid,
 							storagePath: relativePath,
-							fileSizeBytes: item.fileSizeBytes,
+							fileSizeBytes: BigInt(item.fileSizeBytes),
 							sliceLocation: item.metadata.sliceLocation,
 							windowCenter: item.metadata.windowCenter,
 							windowWidth: item.metadata.windowWidth,
@@ -878,7 +878,7 @@ export class DicomStudyIngestService {
 					)
 					.limit(1);
 
-				return finalStudyRow?.fileSizeBytes ?? newBytesTotal;
+				return Number(finalStudyRow?.fileSizeBytes ?? BigInt(newBytesTotal));
 			});
 
 			ingestOutcome = {

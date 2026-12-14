@@ -318,7 +318,7 @@ describe("поиск и слияние дублей", () => {
 						organizationId: ORG_ID,
 						patientId: DUP_SECOND,
 						visitId,
-						amountKopecks: 540_000,
+						amountKopecks: 540_000n,
 						status: "paid",
 					})
 					.onConflictDoNothing();
@@ -500,7 +500,7 @@ describe("поиск и слияние дублей", () => {
 				),
 		);
 		assert.equal(movedPayments.length, 1);
-		assert.equal(movedPayments[0]?.amountKopecks, 540_000);
+		assert.equal(movedPayments[0]?.amountKopecks, 540_000n);
 
 		const movedVisits = await withFixtureTenant(ORG_ID, async () =>
 			db

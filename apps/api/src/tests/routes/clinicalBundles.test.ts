@@ -71,7 +71,7 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 				patientId: PATIENT_ID,
 				doctorId: DOCTOR_ID,
 				name: "Комплексный план под ключ",
-				totalPriceKopecks: 0,
+				totalPriceKopecks: 0n,
 			}).onConflictDoNothing();
 		});
 

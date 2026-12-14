@@ -124,8 +124,8 @@ describe("Family Deposit Atomic Deduction & History Route Integrity", () => {
 				organizationId: ORG_ID,
 				code: "A16.07.001",
 				title: "Экстренное удаление стенки зуба",
-				priceKopecks: 350000,
-				basePriceKopecks: 350000,
+				priceKopecks: 350000n,
+				basePriceKopecks: 350000n,
 				isActive: true,
 			});
 		});

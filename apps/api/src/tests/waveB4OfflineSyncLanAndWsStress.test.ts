@@ -356,7 +356,7 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 						id: INVOICE_CASH_ID,
 						organizationId: ORG_A,
 						patientId: PATIENT_BILLING,
-						totalPriceKopecks: 150000,
+						totalPriceKopecks: 150000n,
 						status: "issued",
 					},
 				])
@@ -705,7 +705,7 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 					.select()
 					.from(patientInvoices)
 					.where(and(eq(patientInvoices.organizationId, ORG_A), eq(patientInvoices.id, INVOICE_CASH_ID)));
-				assert.equal(invoiceRow?.totalPriceKopecks, 150000);
+				assert.equal(invoiceRow?.totalPriceKopecks, 150000n);
 				assert.equal(invoiceRow?.status, "paid");
 				assert.ok(invoiceRow?.paidAt, "Settled invoice must record paidAt");
 
@@ -820,7 +820,7 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				organizationId: ORG_A,
 				code: "B4-TEST-01",
 				title: "Консультация Б4",
-				priceKopecks: 120000,
+				priceKopecks: 120000n,
 			});
 			await tx.insert(visits).values({
 				id: visitId,
@@ -852,8 +852,8 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				serviceId: SERVICE_ID,
 				toothCode: "16",
 				title: "Пломба Б4",
-				priceKopecks: 450000,
-				unitPriceKopecks: 450000,
+				priceKopecks: 450000n,
+				unitPriceKopecks: 450000n,
 			});
 			await tx.execute(sql`
 				INSERT INTO "clinical_tasks" (
@@ -881,7 +881,7 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				organizationId: ORG_A,
 				name: "Семья Б4",
 				groupName: "Семья Б4",
-				balanceKopecks: 200000,
+				balanceKopecks: 200000n,
 			});
 			await tx.insert(dmsGuaranteeLetters).values({
 				id: DMS_LETTER_ID,
@@ -899,7 +899,7 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				id: INVOICE_PULL_ID,
 				organizationId: ORG_A,
 				patientId: PATIENT_ALL_ENTITIES,
-				totalPriceKopecks: 450000,
+				totalPriceKopecks: 450000n,
 				status: "issued",
 			});
 		});

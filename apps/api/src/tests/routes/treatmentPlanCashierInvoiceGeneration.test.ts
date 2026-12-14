@@ -67,8 +67,8 @@ describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 				organizationId: ORG_ID,
 				code: "A16.07.051",
 				title: "Комплексная профессиональная гигиена полости рта",
-				priceKopecks: 500_000,
-				basePriceKopecks: 500_000,
+				priceKopecks: 500_000n,
+				basePriceKopecks: 500_000n,
 				order804nCode: "A16.07.051",
 				category: "hygiene",
 			}).onConflictDoNothing();

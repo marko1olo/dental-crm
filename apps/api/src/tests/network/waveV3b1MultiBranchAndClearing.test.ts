@@ -253,9 +253,9 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 					title: "Коронка циркониевая",
 					category: "prosthetics",
 					specialty: "orthopedist",
-					priceKopecks: 500000,
-					basePriceKopecks: 500000,
-					salaryPriceKopecks: 150000,
+					priceKopecks: 500000n,
+					basePriceKopecks: 500000n,
+					salaryPriceKopecks: 150000n,
 					isActive: true,
 				})
 				.onConflictDoNothing();
@@ -267,7 +267,7 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 					organizationId: ORG_ID,
 					name: "Основная касса Центр",
 					type: "main",
-					balanceKopecks: 5000000,
+					balanceKopecks: 5000000n,
 					isMain: true,
 				})
 				.onConflictDoNothing();
@@ -280,9 +280,9 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 					clinicId: CLINIC_A_ID,
 					cashBoxId: CASHBOX_A_ID,
 					operationType: "income",
-					amountKopecks: 5000000,
-					balanceBeforeKopecks: 0,
-					balanceAfterKopecks: 5000000,
+					amountKopecks: 5000000n,
+					balanceBeforeKopecks: 0n,
+					balanceAfterKopecks: 5000000n,
 					patientId: PATIENT_ID,
 					reasonText: "Внесение аванса в филиале А",
 				})
@@ -295,7 +295,7 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
 					patientName: "Тестовый Пациент Клиринга",
-					depositAmountKopecks: 5000000,
+					depositAmountKopecks: 5000000n,
 					taggedTargetType: "clinic",
 					taggedTargetName: CLINIC_A_ID,
 					allocationStatus: "pinned",
@@ -334,7 +334,7 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 					unit: "шт",
 					currentQty: "7.000",
 					stockQuantity: "7.000",
-					unitCostKopecks: 1200000,
+					unitCostKopecks: 1200000n,
 				})
 				.onConflictDoNothing();
 
@@ -454,7 +454,7 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 						organizationId: ORG_ID,
 						clinicId: CLINIC_A_ID,
 						patientId: PATIENT_ID,
-						amountKopecks: 1500000,
+						amountKopecks: 1500000n,
 						method: "card",
 						status: "paid",
 						paidAt: new Date("2026-12-01T09:00:00Z"),
@@ -463,7 +463,7 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 						organizationId: ORG_ID,
 						clinicId: CLINIC_A_ID,
 						patientId: SANDBOX_PATIENT_ID,
-						amountKopecks: 99000000,
+						amountKopecks: 99000000n,
 						method: "cash",
 						status: "paid",
 						paidAt: new Date("2026-12-01T10:00:00Z"),
@@ -472,7 +472,7 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 						organizationId: ORG_ID,
 						clinicId: CLINIC_B_ID,
 						patientId: PATIENT_ID,
-						amountKopecks: 2500000,
+						amountKopecks: 2500000n,
 						method: "card",
 						status: "paid",
 						paidAt: new Date("2026-12-01T11:00:00Z"),
@@ -481,7 +481,7 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 						organizationId: ORG_ID,
 						clinicId: CLINIC_C_ID,
 						patientId: PATIENT_ID,
-						amountKopecks: 1000000,
+						amountKopecks: 1000000n,
 						method: "card",
 						status: "paid",
 						paidAt: new Date("2026-12-01T15:00:00Z"), // 2026-12-02 01:00 Asia/Vladivostok
@@ -690,19 +690,19 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 				.select()
 				.from(cashOperations)
 				.where(eq(cashOperations.id, CASH_OP_A_ID));
-			assert.equal(cashOp?.amountKopecks, 5000000);
+			assert.equal(cashOp?.amountKopecks, 5000000n);
 
 			const [sourceTagging] = await tx
 				.select()
 				.from(advanceDepositTaggings)
 				.where(eq(advanceDepositTaggings.id, TAGGING_A_ID));
-			assert.equal(sourceTagging?.depositAmountKopecks, 2000000);
+			assert.equal(sourceTagging?.depositAmountKopecks, 2000000n);
 
 			const [targetTagging] = await tx
 				.select()
 				.from(advanceDepositTaggings)
 				.where(eq(advanceDepositTaggings.id, okBody.targetTaggingId));
-			assert.equal(targetTagging?.depositAmountKopecks, 3000000);
+			assert.equal(targetTagging?.depositAmountKopecks, 3000000n);
 			assert.equal(targetTagging?.taggedTargetName, CLINIC_B_ID);
 		});
 

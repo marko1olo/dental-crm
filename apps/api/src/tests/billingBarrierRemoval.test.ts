@@ -79,8 +79,8 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 				patientId: patient.id,
 				visitId: visit.id,
 				title: "Лечение пульпита одноканального зуба",
-				priceKopecks: 460000,
-				unitPriceKopecks: 460000,
+				priceKopecks: 460000n,
+				unitPriceKopecks: 460000n,
 				quantity: "1",
 				status: "completed",
 			});
@@ -136,8 +136,8 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 					organizationId: orgId,
 					code: `B01.065.${Date.now().toString().slice(-4)}`,
 					title: "Профессиональная гигиена полости рта",
-					basePriceKopecks: 500000,
-					priceKopecks: 500000,
+					basePriceKopecks: 500000n,
+					priceKopecks: 500000n,
 				})
 				.returning();
 			assert(catalogItem);
@@ -180,8 +180,8 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 					organizationId: orgId,
 					code: `A16.07.${Date.now().toString().slice(-4)}`,
 					title: "Сложное удаление зуба с разъединением корней",
-					basePriceKopecks: 500000,
-					priceKopecks: 500000,
+					basePriceKopecks: 500000n,
+					priceKopecks: 500000n,
 				})
 				.returning();
 			assert(catalogItem);
@@ -224,7 +224,7 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 				name: "Основной план лечения",
 				title: "Основной план лечения",
 				status: "Approved",
-				totalPriceKopecks: 2000000,
+				totalPriceKopecks: 2000000n,
 			});
 
 			const [catalogItem] = await db
@@ -233,8 +233,8 @@ describe("Cashier Barrier Removal & Unblocked Operations", () => {
 					organizationId: orgId,
 					code: `A16.07.002.${Date.now().toString().slice(-4)}`,
 					title: "Коффердам стоматологический",
-					basePriceKopecks: 80000,
-					priceKopecks: 80000,
+					basePriceKopecks: 80000n,
+					priceKopecks: 80000n,
 				})
 				.returning();
 			assert(catalogItem);

@@ -230,7 +230,7 @@ export async function loadFamilyGroups(input: {
 						name,
 						groupName: name,
 						balance: balanceStr,
-						balanceKopecks,
+						balanceKopecks: BigInt(balanceKopecks),
 						updatedAt: new Date(),
 					})
 					.where(
@@ -254,7 +254,7 @@ export async function loadFamilyGroups(input: {
 						name,
 						groupName: name,
 						balance: balanceStr,
-						balanceKopecks,
+						balanceKopecks: BigInt(balanceKopecks),
 					})
 					.returning({ id: familyGroups.id });
 				if (!inserted) {
@@ -336,7 +336,7 @@ export async function loadFamilyGroups(input: {
 									name,
 									groupName: name,
 									balance: kopecksToNumericString(balanceKopecks),
-									balanceKopecks,
+									balanceKopecks: BigInt(balanceKopecks),
 									updatedAt: new Date(),
 								})
 								.where(

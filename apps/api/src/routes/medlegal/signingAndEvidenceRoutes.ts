@@ -225,7 +225,7 @@ export async function registerSigningAndEvidenceRoutes(
 						.set({
 							frozenPdfPath: frozen.frozenPdfPath,
 							frozenPdfSha256: frozen.frozenPdfSha256,
-							frozenPdfSizeBytes: frozen.frozenPdfSizeBytes,
+							frozenPdfSizeBytes: BigInt(frozen.frozenPdfSizeBytes),
 						})
 						.where(
 							and(

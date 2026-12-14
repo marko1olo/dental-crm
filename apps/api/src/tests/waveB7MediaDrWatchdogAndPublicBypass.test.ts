@@ -579,14 +579,14 @@ describe("Wave B7B: KeyRing DR, MediaVaultSync, publicTokenResolver, Watchdog 8 
 				doctorName: "Доктор Альфа",
 				patientFirstName: "Алексей",
 				authMethod: "none",
-				totalPriceKopecks: 150_000,
-				netTotalKopecks: 150_000,
+				totalPriceKopecks: 150_000n,
+				netTotalKopecks: 150_000n,
 			});
 			await tx.insert(sberbankTransactions).values({
 				organizationId: ORG_A,
 				patientId: PATIENT_A_ID,
 				orderId: orderIdA,
-				amountKopecks: 200_000,
+				amountKopecks: 200_000n,
 				status: "registered",
 			});
 		});
@@ -600,8 +600,8 @@ describe("Wave B7B: KeyRing DR, MediaVaultSync, publicTokenResolver, Watchdog 8 
 				doctorName: "Доктор Бета",
 				patientFirstName: "Ольга",
 				authMethod: "none",
-				totalPriceKopecks: 300_000,
-				netTotalKopecks: 300_000,
+				totalPriceKopecks: 300_000n,
+				netTotalKopecks: 300_000n,
 			});
 			await tx.insert(medflexIntegrations).values({
 				organizationId: ORG_B,

@@ -46,7 +46,7 @@ export async function getDailySmsQuota(
 		.limit(1);
 
 	if (quota) {
-		const costKopecks = quota.costKopecks ?? 0;
+		const costKopecks = Number(quota.costKopecks ?? 0n);
 		return {
 			smsSentCount: quota.smsSentCount,
 			smsQuotaLimit: quota.smsQuotaLimit,
@@ -83,7 +83,7 @@ export async function ensureAndLockDailySmsQuota(
 			monthYear: today,
 			smsSentCount: 0,
 			smsQuotaLimit: 300,
-			costKopecks: 0,
+			costKopecks: 0n,
 		})
 		.onConflictDoNothing({
 			target: [uisSmsChatQuotas.organizationId, uisSmsChatQuotas.monthYear],
@@ -108,7 +108,7 @@ export async function ensureAndLockDailySmsQuota(
 
 	const smsSentCount = quota?.smsSentCount ?? 0;
 	const smsQuotaLimit = quota?.smsQuotaLimit ?? 300;
-	const costKopecks = quota?.costKopecks ?? 0;
+	const costKopecks = Number(quota?.costKopecks ?? 0n);
 	return {
 		smsSentCount,
 		smsQuotaLimit,
@@ -137,7 +137,7 @@ export async function incrementDailySmsQuota(
 			monthYear: today,
 			smsSentCount: 1,
 			smsQuotaLimit: 300,
-			costKopecks: safeCostKopecks,
+			costKopecks: BigInt(safeCostKopecks),
 		})
 		.onConflictDoUpdate({
 			target: [uisSmsChatQuotas.organizationId, uisSmsChatQuotas.monthYear],

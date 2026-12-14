@@ -230,7 +230,7 @@ export async function createStockTransferInTx(
 				inventoryItemId: item.inventoryItemId,
 				lotNumber: item.lotNumber ?? null,
 				expiresAt: item.expiresAt ?? null,
-				unitCostKopecks: costMap.get(item.inventoryItemId) ?? 0,
+				unitCostKopecks: BigInt(costMap.get(item.inventoryItemId) ?? 0),
 				qtyDispatched: formatQty3(item.qtyDispatched),
 			})),
 		)
@@ -426,7 +426,7 @@ export async function dispatchStockTransferInTx(
 						sourceBatchId: alloc.batch.id,
 						lotNumber: alloc.batch.batchNumber,
 						expiresAt: alloc.batch.expirationDate,
-						unitCostKopecks: effectiveCostKop,
+						unitCostKopecks: BigInt(effectiveCostKop),
 						qtyDispatched: formatQty3(alloc.takeQty),
 					})
 					.where(eq(branchStockTransferItems.id, line.id))
@@ -442,7 +442,7 @@ export async function dispatchStockTransferInTx(
 						sourceBatchId: alloc.batch.id,
 						lotNumber: alloc.batch.batchNumber,
 						expiresAt: alloc.batch.expirationDate,
-						unitCostKopecks: effectiveCostKop,
+						unitCostKopecks: BigInt(effectiveCostKop),
 						qtyDispatched: formatQty3(alloc.takeQty),
 					})
 					.returning();
@@ -751,7 +751,7 @@ export async function receiveStockTransferInTx(
 			fromClinicId: transfer.toClinicId,
 			toClinicId: transfer.fromClinicId,
 			kind: "central_supply_charge",
-			amountKopecks: totalReceivedValueKopecks,
+			amountKopecks: BigInt(totalReceivedValueKopecks),
 			sourceLegalInn: targetInn,
 			targetLegalInn: sourceInn,
 			status: "posted",

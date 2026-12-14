@@ -176,7 +176,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 						patientId: PATIENT_ID,
 						visitId: VISIT_ID,
 						status: "draft",
-						totalPriceKopecks: 350000,
+						totalPriceKopecks: 350000n,
 					})
 					.onConflictDoNothing();
 			});
@@ -255,7 +255,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 				documentId: DOC_ID,
 				invoiceId: INVOICE_ID,
 				orderId,
-				amountKopecks,
+				amountKopecks: BigInt(amountKopecks),
 				status: "pending",
 			});
 		});
@@ -452,7 +452,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				orderId,
-				amountKopecks,
+				amountKopecks: BigInt(amountKopecks),
 				status: "SETTLED",
 			});
 		});

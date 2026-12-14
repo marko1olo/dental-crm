@@ -725,7 +725,7 @@ describe("S1-B Security Hardening, KeyRing, staff_sessions & SettingsV2", () => 
 				organizationId: ORG_A,
 				patientId: PATIENT_A,
 				orderId,
-				amountKopecks: 150_000,
+				amountKopecks: 150_000n,
 				status: "registered",
 			});
 		});

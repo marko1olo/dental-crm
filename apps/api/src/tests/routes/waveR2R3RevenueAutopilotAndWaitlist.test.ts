@@ -194,8 +194,8 @@ describe("Wave R2+R3 Revenue Autopilot, Gap-Filler, Reputation Shield & FORCE RL
 					organizationId: ORG_A,
 					code: "HYG-01",
 					title: "Профессиональная гигиена полости рта",
-					priceKopecks: 450_000,
-					basePriceKopecks: 450_000,
+					priceKopecks: 450_000n,
+					basePriceKopecks: 450_000n,
 					durationMinutes: 45,
 					isActive: true,
 				})
@@ -207,7 +207,7 @@ describe("Wave R2+R3 Revenue Autopilot, Gap-Filler, Reputation Shield & FORCE RL
 					organizationId: ORG_A,
 					clinicId: CLINIC_A,
 					serviceId: SERVICE_CLEANING,
-					priceKopecks: 520_000,
+					priceKopecks: 520_000n,
 					isActive: true,
 				})
 				.onConflictDoNothing();
@@ -810,7 +810,7 @@ describe("Wave R2+R3 Revenue Autopilot, Gap-Filler, Reputation Shield & FORCE RL
 				doctorId: DOCTOR_A,
 				name: "Восстановление зубного ряда",
 				status: "Approved",
-				totalPriceKopecks: 1_500_000,
+				totalPriceKopecks: 1_500_000n,
 				updatedAt: new Date(Date.now() - 5 * 24 * 3_600_000),
 			}).onConflictDoNothing();
 		});

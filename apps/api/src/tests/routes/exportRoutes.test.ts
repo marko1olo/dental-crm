@@ -77,9 +77,9 @@ describe("DEF-EXP-02: /api/export/{patients,leads} CSV BOM, Formula Safety, bala
 				patientId: PATIENT_A_ID,
 				title: "Консультация",
 				quantity: "1",
-				priceKopecks: 150000,
-				unitPriceKopecks: 150000,
-				discountKopecks: 0,
+				priceKopecks: 150000n,
+				unitPriceKopecks: 150000n,
+				discountKopecks: 0n,
 				status: "completed",
 			});
 			await tx.insert(crmLeads).values({

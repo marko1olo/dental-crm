@@ -317,7 +317,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 				organizationId: ORG_A_ID,
 				name: "Основная касса",
 				type: "main",
-				balanceKopecks: 500_000, // 5 000 ₽
+				balanceKopecks: 500_000n, // 5 000 ₽
 				isMain: true,
 				isCashless: false,
 			});
@@ -332,10 +332,10 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 				closedAt: now,
 				openedByUserId: ADMIN_A_ID,
 				closedByUserId: ADMIN_A_ID,
-				startBalanceKopecks: 200_000,
-				closingBalanceKopecks: 500_000,
-				incomeTotalKopecks: 300_000,
-				expenseTotalKopecks: 0,
+				startBalanceKopecks: 200_000n,
+				closingBalanceKopecks: 500_000n,
+				incomeTotalKopecks: 300_000n,
+				expenseTotalKopecks: 0n,
 				zReportNumber: "Z-042",
 				zReportData: { fiscalTotalKopecks: 300_000 },
 			});
@@ -365,8 +365,8 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 				code: "IMP-01",
 				title: "Установка дентального имплантата",
 				category: "surgery",
-				priceKopecks: 3_500_000, // 35 000 ₽
-				basePriceKopecks: 3_500_000,
+				priceKopecks: 3_500_000n, // 35 000 ₽
+				basePriceKopecks: 3_500_000n,
 			});
 
 			await tx.insert(inventoryItems).values({
@@ -376,7 +376,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 				category: "implant",
 				unit: "шт",
 				currentQty: "10",
-				unitCostKopecks: 800_000,
+				unitCostKopecks: 800_000n,
 			});
 
 			// Completed visit with real payment + sandbox patient visit
@@ -453,7 +453,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 					visitId: VISIT_REAL_A_ID,
 					method: "cash",
 					status: "paid",
-					amountKopecks: 120_000,
+					amountKopecks: 120_000n,
 					paidAt: twoDaysAgo,
 				},
 				{
@@ -462,7 +462,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 					patientId: PATIENT_SANDBOX_A_ID,
 					method: "cash",
 					status: "paid",
-					amountKopecks: 99_999_000,
+					amountKopecks: 99_999_000n,
 					paidAt: twoDaysAgo,
 				},
 				{
@@ -471,7 +471,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 					patientId: PATIENT_REAL_A_ID,
 					method: "card",
 					status: "paid",
-					amountKopecks: 250_000,
+					amountKopecks: 250_000n,
 					paidAt: offHoursPaidAt,
 					note: "Оплата картой RRN 998877665544",
 				},
@@ -484,19 +484,19 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 				organizationId: ORG_A_ID,
 				patientId: PATIENT_REAL_A_ID,
 				contractNumber: "INST-001",
-				totalAmountKopecks: 300_000,
-				downPaymentKopecks: 100_000,
+				totalAmountKopecks: 300_000n,
+				downPaymentKopecks: 100_000n,
 				monthsCount: 2,
-				paidAmountKopecks: 100_000,
-				remainingAmountKopecks: 200_000,
+				paidAmountKopecks: 100_000n,
+				remainingAmountKopecks: 200_000n,
 				status: "active",
 			});
 			await tx.insert(installmentTranches).values({
 				organizationId: ORG_A_ID,
 				contractId,
 				trancheNumber: 1,
-				amountKopecks: 200_000,
-				paidAmountKopecks: 0,
+				amountKopecks: 200_000n,
+				paidAmountKopecks: 0n,
 				dueDate: futureTwoDays,
 				isPaid: false,
 				status: "pending",
@@ -508,7 +508,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 				inventoryItemId: INVENTORY_IMPLANT_ID,
 				transactionType: "writeoff",
 				quantityChanged: "1",
-				unitCostKopecks: 800_000,
+				unitCostKopecks: 800_000n,
 				userId: DOCTOR_A_ID,
 				createdAt: twoDaysAgo,
 			});
@@ -519,7 +519,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 				clinicId: CLINIC_A_ID,
 				patientId: PATIENT_REAL_A_ID,
 				visitId: VISIT_REAL_A_ID,
-				totalPriceKopecks: 1_000_000,
+				totalPriceKopecks: 1_000_000n,
 				status: "issued",
 				isTrainingSandbox: false,
 			});
@@ -529,9 +529,9 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 				priceListItemId: SERVICE_IMPLANT_ID,
 				name: "Установка дентального имплантата",
 				quantity: "1",
-				unitPriceKopecks: 1_000_000,
+				unitPriceKopecks: 1_000_000n,
 				discountPercent: "60.00",
-				totalPriceKopecks: 1_000_000,
+				totalPriceKopecks: 1_000_000n,
 			});
 		});
 
@@ -860,7 +860,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 					patientId: PATIENT_REAL_A_ID,
 					method: "card",
 					status: "paid",
-					amountKopecks: 150_000,
+					amountKopecks: 150_000n,
 					paidAt: tBase,
 					note: "POS оплата RRN 111222333444",
 				},
@@ -871,7 +871,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 					patientId: PATIENT_REAL_A_ID,
 					method: "card",
 					status: "paid",
-					amountKopecks: 220_000,
+					amountKopecks: 220_000n,
 					paidAt: new Date(tBase.getTime() + 120_000),
 					note: "POS оплата без RRN",
 				},
@@ -882,7 +882,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 					patientId: PATIENT_REAL_A_ID,
 					method: "card",
 					status: "paid",
-					amountKopecks: 90_000,
+					amountKopecks: 90_000n,
 					paidAt: new Date(tBase.getTime() + 600_000),
 					note: "Запись только в CRM",
 				},

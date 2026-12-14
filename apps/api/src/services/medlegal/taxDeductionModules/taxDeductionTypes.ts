@@ -30,7 +30,7 @@ export interface TaxSplitResult {
 
 export interface TaxChildRefundRecord {
 	parentPaymentId: string | null;
-	amountKopecks: number;
+	amountKopecks: number | bigint;
 	status: string;
 	fiscalReceipt: unknown;
 }
@@ -46,8 +46,8 @@ export interface TaxAllocationEntry {
 export interface TaxSubmissionLinkInput {
 	paymentId: string;
 	financingKind: string;
-	allocatedCode1Kopecks: number;
-	allocatedCode2Kopecks: number;
+	allocatedCode1Kopecks: number | bigint;
+	allocatedCode2Kopecks: number | bigint;
 }
 
 export interface TaxRefundInput {

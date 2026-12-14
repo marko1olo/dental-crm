@@ -671,7 +671,7 @@ async function persistRestoreDrillRunAndAlert(params: {
 				fkDagRestoreVerified: params.fkDagRestoreVerified,
 				mediaVaultSampledCount: params.mediaVaultSampledCount,
 				mediaVaultVerifiedCount: params.mediaVaultVerifiedCount,
-				restoredRowsTotal: params.restoredRowsTotal,
+				restoredRowsTotal: BigInt(params.restoredRowsTotal),
 				durationMs: params.durationMs,
 				status: params.status,
 				failureSummary: params.failureSummary,

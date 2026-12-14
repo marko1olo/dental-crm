@@ -36,8 +36,8 @@ export const clinicServicePriceOverrides = pgTable(
 		serviceId: uuid("service_id")
 			.notNull()
 			.references(() => serviceCatalogItems.id, { onDelete: "restrict" }),
-		priceKopecks: bigint("price_kopecks", { mode: "number" }),
-		salaryPriceKopecks: bigint("salary_price_kopecks", { mode: "number" }),
+		priceKopecks: bigint("price_kopecks", { mode: "bigint" }),
+		salaryPriceKopecks: bigint("salary_price_kopecks", { mode: "bigint" }),
 		isActive: boolean("is_active").notNull().default(true),
 		effectiveFrom: timestamp("effective_from", { withTimezone: true })
 			.notNull()
@@ -80,7 +80,7 @@ export const interBranchClearingEntries = pgTable(
 			onDelete: "set null",
 		}),
 		kind: text("kind").notNull(),
-		amountKopecks: bigint("amount_kopecks", { mode: "number" }).notNull(),
+		amountKopecks: bigint("amount_kopecks", { mode: "bigint" }).notNull(),
 		sourceLegalInn: text("source_legal_inn").notNull(),
 		targetLegalInn: text("target_legal_inn").notNull(),
 		status: text("status").notNull().default("posted"),
@@ -209,9 +209,9 @@ export const branchStockTransferItems = pgTable(
 		}),
 		lotNumber: text("lot_number"),
 		expiresAt: date("expires_at", { mode: "string" }),
-		unitCostKopecks: bigint("unit_cost_kopecks", { mode: "number" })
+		unitCostKopecks: bigint("unit_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		qtyDispatched: numeric("qty_dispatched", {
 			precision: 12,
 			scale: 3,

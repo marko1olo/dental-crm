@@ -228,7 +228,7 @@ async function prove(app: FastifyInstance, created: string[]): Promise<void> {
 				organizationId,
 				patientId: patient.id,
 				visitId: visit.id,
-				amountKopecks: REVENUE_RUB * 100,
+				amountKopecks: BigInt(REVENUE_RUB * 100),
 				status: "paid",
 				paidAt: new Date(PAID_AT),
 			});

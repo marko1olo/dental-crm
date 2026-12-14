@@ -52,7 +52,10 @@ export function mapXrayScanToImagingStudy(
 		sliceCount: 1,
 		dimensions: null,
 		voxelSpacing: null,
-		fileSizeBytes: record.fileSizeBytes,
+		fileSizeBytes:
+			record.fileSizeBytes !== null && record.fileSizeBytes !== undefined
+				? Number(record.fileSizeBytes)
+				: null,
 		bindingStatus: "manual_bound",
 		bindingConfidence: 100,
 		dicomPatientName: null,
@@ -85,7 +88,7 @@ export function mapImagingStudyToXrayScan(
 		imageDataUri: null,
 		storagePath: study.storagePath,
 		fileUrl: `/api/imaging/studies/${study.id}/file`,
-		fileSizeBytes: study.fileSizeBytes,
+		fileSizeBytes: study.fileSizeBytes ?? null,
 		sha256: null,
 		originalFilename: study.title,
 		mimeType: "image/jpeg",

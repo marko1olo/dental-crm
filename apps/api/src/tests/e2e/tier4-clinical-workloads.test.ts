@@ -287,16 +287,16 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 					organizationId: ORG_ID,
 					code: "HYG-01",
 					title: "Комплексная гигиена полости рта",
-					basePriceKopecks: 700_000,
-					priceKopecks: 700_000,
+					basePriceKopecks: 700_000n,
+					priceKopecks: 700_000n,
 				},
 				{
 					id: SERV_IMPLANT,
 					organizationId: ORG_ID,
 					code: "IMP-01",
 					title: "Установка имплантата Straumann BLX",
-					basePriceKopecks: 8_500_000,
-					priceKopecks: 8_500_000,
+					basePriceKopecks: 8_500_000n,
+					priceKopecks: 8_500_000n,
 				},
 			]);
 			await tx.insert(inventoryItems).values([
@@ -305,14 +305,14 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 					organizationId: ORG_ID,
 					name: "Ультракаин Д-С Форте",
 					stockQuantity: "100",
-					unitCostKopecks: 18_000,
+					unitCostKopecks: 18_000n,
 				},
 				{
 					id: ITEM_IMPLANT,
 					organizationId: ORG_ID,
 					name: "Имплантат Straumann BLX 4.0",
 					stockQuantity: "15",
-					unitCostKopecks: 2_200_000,
+					unitCostKopecks: 2_200_000n,
 				},
 			]);
 			await tx.insert(procedureMaterialRules).values([
@@ -346,8 +346,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				serviceId: SERV_HYGIENE,
 				title: "Комплексная гигиена полости рта",
 				quantity: "1",
-				priceKopecks: 700_000,
-				unitPriceKopecks: 700_000,
+				priceKopecks: 700_000n,
+				unitPriceKopecks: 700_000n,
 				status: "approved",
 			});
 		});
@@ -385,7 +385,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				organizationId: ORG_ID,
 				patientId: PATIENT_1_ID,
 				visitId: VISIT_T1,
-				amountKopecks: 700_000,
+				amountKopecks: 700_000n,
 				method: "cash",
 				status: "paid",
 				taxDeductionCode: "1",
@@ -411,8 +411,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				serviceId: SERV_IMPLANT,
 				title: "Установка имплантата Straumann BLX",
 				quantity: "1",
-				priceKopecks: 8_500_000,
-				unitPriceKopecks: 8_500_000,
+				priceKopecks: 8_500_000n,
+				unitPriceKopecks: 8_500_000n,
 				status: "approved",
 			});
 		});
@@ -458,7 +458,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				organizationId: ORG_ID,
 				patientId: PATIENT_1_ID,
 				orderId,
-				amountKopecks: 8_500_000,
+				amountKopecks: 8_500_000n,
 				status: "pending",
 			});
 		});
@@ -761,16 +761,16 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 					organizationId: ORG_ID,
 					code: "ENDO-01",
 					title: "Экстирпация пульпы, механическая обработка каналов",
-					basePriceKopecks: 500_000,
-					priceKopecks: 500_000,
+					basePriceKopecks: 500_000n,
+					priceKopecks: 500_000n,
 				},
 				{
 					id: SERV_ENDO_2,
 					organizationId: ORG_ID,
 					code: "ENDO-02",
 					title: "Пломбирование каналов гуттаперчей + композит",
-					basePriceKopecks: 800_000,
-					priceKopecks: 800_000,
+					basePriceKopecks: 800_000n,
+					priceKopecks: 800_000n,
 				},
 			]);
 			await tx.insert(inventoryItems).values([
@@ -779,14 +779,14 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 					organizationId: ORG_ID,
 					name: "Временный пломбировочный материал Септопак",
 					stockQuantity: "25",
-					unitCostKopecks: 12_000,
+					unitCostKopecks: 12_000n,
 				},
 				{
 					id: ITEM_GUTTA,
 					organizationId: ORG_ID,
 					name: "Гуттаперчевые штифты 0.04",
 					stockQuantity: "50",
-					unitCostKopecks: 40_000,
+					unitCostKopecks: 40_000n,
 				},
 			]);
 			await tx.insert(procedureMaterialRules).values([
@@ -820,8 +820,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				serviceId: SERV_ENDO_1,
 				title: "Экстирпация пульпы, механическая обработка каналов",
 				quantity: "1",
-				priceKopecks: 500_000,
-				unitPriceKopecks: 500_000,
+				priceKopecks: 500_000n,
+				unitPriceKopecks: 500_000n,
 				status: "approved",
 			});
 		});
@@ -863,7 +863,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				organizationId: ORG_ID,
 				patientId: PATIENT_2_ID,
 				visitId: PULP_V1,
-				amountKopecks: 500_000,
+				amountKopecks: 500_000n,
 				method: "cash",
 				status: "paid",
 				paidAt: new Date(),
@@ -885,8 +885,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				serviceId: SERV_ENDO_2,
 				title: "Пломбирование каналов гуттаперчей + композит",
 				quantity: "1",
-				priceKopecks: 800_000,
-				unitPriceKopecks: 800_000,
+				priceKopecks: 800_000n,
+				unitPriceKopecks: 800_000n,
 				status: "approved",
 			});
 		});
@@ -964,7 +964,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				organizationId: ORG_ID,
 				patientId: PATIENT_3_ID,
 				orderId,
-				amountKopecks: 1_500_000, // 15,000.00 RUB
+				amountKopecks: 1_500_000n, // 15,000.00 RUB
 				status: "pending",
 			});
 		});
@@ -999,6 +999,6 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 		);
 		assert.ok(payment);
 		assert.equal(payment.status, "paid");
-		assert.equal(payment.amountKopecks, 1_500_000);
+		assert.equal(payment.amountKopecks, 1_500_000n);
 	});
 });

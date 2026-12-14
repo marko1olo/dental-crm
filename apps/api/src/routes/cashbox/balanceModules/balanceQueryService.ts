@@ -10,6 +10,7 @@ import {
 	sumKopecks,
 } from "@dental/shared";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -100,8 +101,8 @@ export async function getDetailedPatientBalance(
 		familyName = family.name ?? family.groupName ?? "Семья";
 		familyBalanceKopecks =
 			family.balanceKopecks != null &&
-			(family.balanceKopecks !== 0 || Number(family.balance || 0) === 0)
-				? Number(family.balanceKopecks)
+			(family.balanceKopecks !== 0n || Number(family.balance || 0) === 0)
+				? toSafeKopecksNumber(family.balanceKopecks)
 				: parseKopecks(family.balance || "0.00");
 
 		if (family.headPatientId === patient.id || family.primaryPatientId === patient.id) {

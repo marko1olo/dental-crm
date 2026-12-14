@@ -461,7 +461,7 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 			assert.equal(result.eventType, "EGISZ_EXPORT_QUEUED");
 			assert.ok(insertedValues);
 			const savedGenesis: typeof egiszAuditLogs.$inferInsert = insertedValues;
-			assert.equal(savedGenesis.sequenceNumber, 1);
+			assert.equal(savedGenesis.sequenceNumber, 1n);
 			assert.equal(savedGenesis.previousHash, GENESIS_HASH);
 			assert.equal(savedGenesis.currentHash, result.currentHash);
 		});
@@ -481,7 +481,7 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 								limit: () => ({
 									for: async () => [
 										{
-											sequenceNumber: 1,
+											sequenceNumber: 1n,
 											currentHash: existingHash,
 										},
 									],
@@ -532,7 +532,7 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 			assert.equal(result.previousHash, existingHash);
 			assert.ok(insertedValues);
 			const savedChained: typeof egiszAuditLogs.$inferInsert = insertedValues;
-			assert.equal(savedChained.sequenceNumber, 2);
+			assert.equal(savedChained.sequenceNumber, 2n);
 			assert.equal(savedChained.previousHash, existingHash);
 		});
 	});

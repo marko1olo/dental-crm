@@ -346,8 +346,8 @@ export async function attributePaymentInTx(
 			utmCampaign: candidate.utmCampaign,
 			yclid: candidate.yclid,
 			vkClickId: candidate.vkClickId,
-			grossAmountKopecks: Math.max(0, Math.trunc(input.amountKopecks)),
-			refundedKopecks: 0,
+			grossAmountKopecks: BigInt(Math.max(0, Math.trunc(input.amountKopecks))),
+			refundedKopecks: 0n,
 			attributedAt: paidAt,
 		})
 		.onConflictDoNothing()
@@ -375,7 +375,7 @@ export async function attributePaymentInTx(
 				platform: "yandex_metrika",
 				externalClientId: candidate.yclid,
 				conversionTarget: "paid_visit",
-				amountKopecks: Math.max(0, Math.trunc(input.amountKopecks)),
+				amountKopecks: BigInt(Math.max(0, Math.trunc(input.amountKopecks))),
 				currency: "RUB",
 				eventTimestamp: paidAt,
 				exportStatus: "queued",
@@ -392,7 +392,7 @@ export async function attributePaymentInTx(
 				platform: "vk_ads",
 				externalClientId: candidate.vkClickId,
 				conversionTarget: "paid_visit",
-				amountKopecks: Math.max(0, Math.trunc(input.amountKopecks)),
+				amountKopecks: BigInt(Math.max(0, Math.trunc(input.amountKopecks))),
 				currency: "RUB",
 				eventTimestamp: paidAt,
 				exportStatus: "queued",
@@ -445,26 +445,30 @@ export async function syncRefundToAttributionInTx(
 		return { updated: false, newRefundedKopecks: 0 };
 	}
 
-	const nextRefunded = Math.min(
-		row.grossAmountKopecks,
-		row.refundedKopecks + safeRefundKop,
-	);
+	const nextRefundedSum = row.refundedKopecks + BigInt(safeRefundKop);
+	const nextRefundedBig =
+		row.grossAmountKopecks < nextRefundedSum
+			? row.grossAmountKopecks
+			: nextRefundedSum;
 
 	await tx
 		.update(revenueAttributionEvents)
 		.set({
-			refundedKopecks: nextRefunded,
+			refundedKopecks: nextRefundedBig,
 			updatedAt: new Date(),
 		})
 		.where(eq(revenueAttributionEvents.id, row.id));
 
 	// Adjust any queued offline conversion export to net amount (or skip if 0)
-	const netExportKop = Math.max(0, row.grossAmountKopecks - nextRefunded);
+	const netExportKopBig =
+		row.grossAmountKopecks > nextRefundedBig
+			? row.grossAmountKopecks - nextRefundedBig
+			: 0n;
 	await tx
 		.update(offlineConversionExports)
 		.set({
-			amountKopecks: netExportKop,
-			...(netExportKop === 0 ? { exportStatus: "skipped_no_client_id" as const } : {}),
+			amountKopecks: netExportKopBig,
+			...(netExportKopBig === 0n ? { exportStatus: "skipped_no_client_id" as const } : {}),
 			updatedAt: new Date(),
 		})
 		.where(
@@ -475,7 +479,7 @@ export async function syncRefundToAttributionInTx(
 			),
 		);
 
-	return { updated: true, newRefundedKopecks: nextRefunded };
+	return { updated: true, newRefundedKopecks: toSafeKopecksNumber(nextRefundedBig) };
 }
 
 export async function queryRevenueAttributionReport(
@@ -511,8 +515,8 @@ export async function queryRevenueAttributionReport(
 	const byChannel = new Map<string, { grossKopecks: bigint; refundedKopecks: bigint; count: number }>();
 
 	for (const r of rows) {
-		const g = BigInt(Math.max(0, Number(r.grossAmountKopecks ?? 0)));
-		const ref = BigInt(Math.max(0, Number(r.refundedKopecks ?? 0)));
+		const g = r.grossAmountKopecks > 0n ? r.grossAmountKopecks : 0n;
+		const ref = r.refundedKopecks > 0n ? r.refundedKopecks : 0n;
 		totalGrossKop += g;
 		totalRefundedKop += ref;
 		const prev = byChannel.get(r.sourceChannel) ?? {
@@ -528,15 +532,17 @@ export async function queryRevenueAttributionReport(
 
 	return {
 		summary: {
-			totalGrossKopecks: Number(totalGrossKop),
-			totalRefundedKopecks: Number(totalRefundedKop),
-			netAttributedKopecks: Number(totalGrossKop > totalRefundedKop ? totalGrossKop - totalRefundedKop : 0n),
+			totalGrossKopecks: toSafeKopecksNumber(totalGrossKop),
+			totalRefundedKopecks: toSafeKopecksNumber(totalRefundedKop),
+			netAttributedKopecks: toSafeKopecksNumber(
+				totalGrossKop > totalRefundedKop ? totalGrossKop - totalRefundedKop : 0n,
+			),
 			channels: Array.from(byChannel.entries()).map(([channel, stats]) => ({
 				channel,
 				count: stats.count,
-				grossKopecks: Number(stats.grossKopecks),
-				refundedKopecks: Number(stats.refundedKopecks),
-				netKopecks: Number(
+				grossKopecks: toSafeKopecksNumber(stats.grossKopecks),
+				refundedKopecks: toSafeKopecksNumber(stats.refundedKopecks),
+				netKopecks: toSafeKopecksNumber(
 					stats.grossKopecks > stats.refundedKopecks
 						? stats.grossKopecks - stats.refundedKopecks
 						: 0n,
@@ -545,7 +551,13 @@ export async function queryRevenueAttributionReport(
 		},
 		items: rows.map((r) => ({
 			...r,
-			netKopecks: Math.max(0, r.grossAmountKopecks - r.refundedKopecks),
+			grossAmountKopecks: toSafeKopecksNumber(r.grossAmountKopecks),
+			refundedKopecks: toSafeKopecksNumber(r.refundedKopecks),
+			netKopecks: toSafeKopecksNumber(
+				r.grossAmountKopecks > r.refundedKopecks
+					? r.grossAmountKopecks - r.refundedKopecks
+					: 0n,
+			),
 			attributedAt: r.attributedAt.toISOString(),
 		})),
 	};

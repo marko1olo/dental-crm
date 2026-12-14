@@ -104,7 +104,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 					orderNumber: "ЗТЛ-PARENT-001",
 					secureToken: "token-parent-order-001",
 					status: "completed",
-					priceKopecks: 2000000,
+					priceKopecks: 2000000n,
 				})
 				.onConflictDoNothing();
 		});
@@ -486,8 +486,8 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 				orderNumber: "ЗТЛ-ZERO-001",
 				secureToken: "token-zero-order-001",
 				status: "received",
-				priceKopecks: 1500000,
-				labCostKopecks: 0,
+				priceKopecks: 1500000n,
+				labCostKopecks: 0n,
 			}).onConflictDoNothing();
 		});
 

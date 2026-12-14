@@ -156,7 +156,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					currentQty: "1",
 					stockQuantity: "1",
 					minQty: "5",
-					unitCostKopecks: 15_000,
+					unitCostKopecks: 15_000n,
 				});
 
 				// Материал 2: начальный остаток ровно 0 шт (для разнонаправленной гонки 5x+2 и 5x-1)
@@ -169,7 +169,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					currentQty: "0",
 					stockQuantity: "0",
 					minQty: "2",
-					unitCostKopecks: 750_000,
+					unitCostKopecks: 750_000n,
 				});
 
 				// Наряд ЗТЛ для ORG_A

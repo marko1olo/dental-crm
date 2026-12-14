@@ -111,8 +111,8 @@ export async function insertCorrectionSubmissionAndLinksInTx(params: {
 				paymentId: l.paymentId,
 				taxYear,
 				financingKind: l.financingKind,
-				allocatedCode1Kopecks: l.allocatedCode1Kopecks,
-				allocatedCode2Kopecks: l.allocatedCode2Kopecks,
+				allocatedCode1Kopecks: BigInt(l.allocatedCode1Kopecks),
+				allocatedCode2Kopecks: BigInt(l.allocatedCode2Kopecks),
 				isActive: true,
 			})),
 		);

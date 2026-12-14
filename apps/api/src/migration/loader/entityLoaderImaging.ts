@@ -328,7 +328,8 @@ export async function loadImagingStudies(input: {
 			modality: item.modality,
 			studyDate: item.studyDate,
 			sliceCount: item.sliceCount,
-			fileSizeBytes: item.fileSizeBytes,
+			fileSizeBytes:
+				item.fileSizeBytes !== null ? BigInt(item.fileSizeBytes) : null,
 			bindingStatus: item.bindingStatus,
 			bindingConfidence: item.bindingConfidence,
 			dicomPatientName: item.dicomPatientName,

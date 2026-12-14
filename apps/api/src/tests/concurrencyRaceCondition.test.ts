@@ -112,7 +112,7 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 					name: "Анестетик Артикаин ИНИБСА 1:100000",
 					stockQuantity: "6.000",
 					currentQty: "6.000",
-					unitCostKopecks: 15_000,
+					unitCostKopecks: 15_000n,
 					unit: "амп",
 				})
 				.onConflictDoNothing();
@@ -161,7 +161,7 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
 				.update(familyGroups)
-				.set({ balance: "6000.00", balanceKopecks: 600000, updatedAt: new Date() })
+				.set({ balance: "6000.00", balanceKopecks: 600000n, updatedAt: new Date() })
 				.where(
 					and(
 						eq(familyGroups.id, FAMILY_GROUP_ID),
@@ -266,7 +266,7 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
 				.update(familyGroups)
-				.set({ balance: "6000.00", balanceKopecks: 600000, updatedAt: new Date() })
+				.set({ balance: "6000.00", balanceKopecks: 600000n, updatedAt: new Date() })
 				.where(
 					and(
 						eq(familyGroups.id, FAMILY_GROUP_ID),

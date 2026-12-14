@@ -95,7 +95,7 @@ describe("Fixer Surgeon Financial & Cashbox Architectural Verifications", () => 
 					type: "main",
 					isMain: true,
 					isCashless: false,
-					balanceKopecks: 100000,
+					balanceKopecks: 100000n,
 				});
 				await tx.insert(cashBoxShifts).values({
 					id: shiftId,
@@ -105,8 +105,8 @@ describe("Fixer Surgeon Financial & Cashbox Architectural Verifications", () => 
 					status: "open",
 					openedAt: new Date(),
 					openedByUserId: staffUserId,
-					incomeTotalKopecks: 0,
-					expenseTotalKopecks: 0,
+					incomeTotalKopecks: 0n,
+					expenseTotalKopecks: 0n,
 				});
 			});
 

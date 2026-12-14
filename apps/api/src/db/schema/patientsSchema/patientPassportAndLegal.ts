@@ -79,10 +79,10 @@ export const patientReclamations = pgTable(
 		}),
 		formalResponseDecision: text("formal_response_decision"),
 		refundApprovedKopecks: bigint("refund_approved_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()

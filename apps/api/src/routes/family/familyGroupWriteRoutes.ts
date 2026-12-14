@@ -8,6 +8,7 @@ import {
 import type { db } from "../../db/client.js";
 import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import { familyGroups, patientRelationships, patients } from "../../db/schema.js";
+import { serializeBigIntsForJson } from "../../lib/moneyBigint.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -155,7 +156,7 @@ export async function executeCreateFamilyGroup(params: {
 		name: data.name,
 		headPatientId: data.headPatientId || null,
 		balance: kopecksToNumericString(0),
-		balanceKopecks: 0,
+		balanceKopecks: 0n,
 	}).returning();
 
 	if (!created) {
@@ -254,7 +255,10 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 			}
 
 			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_CREATED", payload: result.family });
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "FAMILY_GROUP_CREATED",
+					payload: serializeBigIntsForJson(result.family),
+				});
 			});
 			if (idempotencyKey) {
 				reply.header("Idempotency-Key", idempotencyKey);
@@ -378,7 +382,10 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 			}
 
 			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(organizationId, { type: "FAMILY_GROUP_UPDATED", payload: updated });
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "FAMILY_GROUP_UPDATED",
+					payload: serializeBigIntsForJson(updated),
+				});
 			});
 			return updated;
 		},

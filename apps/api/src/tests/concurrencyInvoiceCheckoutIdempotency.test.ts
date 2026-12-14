@@ -123,7 +123,7 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 					id: INVOICE_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_HEAD_ID,
-					totalPriceKopecks: 450_000,
+					totalPriceKopecks: 450_000n,
 					status: "draft",
 				})
 				.onConflictDoNothing();
@@ -266,7 +266,7 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
 				.update(familyGroups)
-				.set({ balance: "6000.00", balanceKopecks: 600000, updatedAt: new Date() })
+				.set({ balance: "6000.00", balanceKopecks: 600000n, updatedAt: new Date() })
 				.where(
 					and(
 						eq(familyGroups.id, FAMILY_GROUP_ID),

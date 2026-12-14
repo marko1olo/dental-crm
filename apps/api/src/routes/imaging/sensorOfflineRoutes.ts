@@ -434,7 +434,7 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 								storagePath: stored.relativePath,
 								fileUrl: `/api/imaging/studies/${createdStudy.id}/file`,
 								originalFilename: filename,
-								fileSizeBytes: stored.fileSizeBytes,
+								fileSizeBytes: BigInt(stored.fileSizeBytes),
 								sha256: stored.sha256,
 								mimeType:
 									stored.detectedFormat === "png"

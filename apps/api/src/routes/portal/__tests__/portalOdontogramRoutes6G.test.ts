@@ -103,7 +103,7 @@ describe("Portal Odontogram API 152-FZ & Multi-Tenant Isolation (6G)", () => {
 				organizationId: ORG_A,
 				code: "A16.07.004",
 				title: "Эстетическая реставрация жевательного зуба",
-				priceKopecks: 1_200_000,
+				priceKopecks: 1_200_000n,
 			});
 
 			await tx.insert(toothStates).values([
@@ -177,7 +177,7 @@ describe("Portal Odontogram API 152-FZ & Multi-Tenant Isolation (6G)", () => {
 				name: "Санация полости рта",
 				title: "Восстановление",
 				status: "Active",
-				totalPriceKopecks: 1_200_000,
+				totalPriceKopecks: 1_200_000n,
 				totalPrice: "12000.00",
 			});
 
@@ -203,8 +203,8 @@ describe("Portal Odontogram API 152-FZ & Multi-Tenant Isolation (6G)", () => {
 				toothCode: "16",
 				title: "Пломба композитная светового отверждения (K02.1)",
 				quantity: "1",
-				priceKopecks: 1_200_000,
-				unitPriceKopecks: 1_200_000,
+				priceKopecks: 1_200_000n,
+				unitPriceKopecks: 1_200_000n,
 				status: "completed",
 				plannedDoctorUserId: DOCTOR_A,
 				notes: SENSITIVE_NOTE_TEXT,

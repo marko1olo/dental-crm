@@ -21722,7 +21722,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:224",
+        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:225",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -22109,7 +22109,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:267",
+        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:271",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       },
@@ -22172,7 +22172,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:625",
+        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:632",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -22237,7 +22237,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:388",
+        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:395",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -22310,7 +22310,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:436",
+        "x-dente-source": "apps/api/src/routes/family/familyGroupWriteRoutes.ts:443",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }

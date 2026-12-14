@@ -43,10 +43,10 @@ export const referralCampaigns = pgTable(
 			.notNull()
 			.default("300.00"),
 		minFirstSpendThresholdKopecks: bigint("min_first_spend_threshold_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(150000),
+			.default(150000n),
 		shareMessageTemplate: text("share_message_template")
 			.notNull()
 			.default(
@@ -120,7 +120,7 @@ export const patientReferrals = pgTable(
 			() => payments.id,
 		),
 		qualifyingAmountKopecks: bigint("qualifying_amount_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}),
 		rewardedAt: timestamp("rewarded_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true })
@@ -150,13 +150,13 @@ export const giftCertificates = pgTable(
 			.notNull()
 			.references(() => organizations.id, { onDelete: "restrict" }),
 		serialNumber: text("serial_number").notNull(),
-		nominalKopecks: bigint("nominal_kopecks", { mode: "number" }).notNull().default(0),
-		initialBalanceKopecks: bigint("initial_balance_kopecks", { mode: "number" })
+		nominalKopecks: bigint("nominal_kopecks", { mode: "bigint" }).notNull().default(0n),
+		initialBalanceKopecks: bigint("initial_balance_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		currentBalanceKopecks: bigint("current_balance_kopecks", { mode: "number" })
+			.default(0n),
+		currentBalanceKopecks: bigint("current_balance_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		purchaserPatientId: uuid("purchaser_patient_id").references(() => patients.id, {
 			onDelete: "set null",
 		}),

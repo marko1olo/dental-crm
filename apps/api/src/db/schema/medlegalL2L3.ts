@@ -302,15 +302,15 @@ export const warrantyClaims = pgTable(
 		).references(() => payrollClawbackAdjustments.id, {
 			onDelete: "set null",
 		}),
-		materialLossKopecks: bigint("material_loss_kopecks", { mode: "number" })
+		materialLossKopecks: bigint("material_loss_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		labRemakeCostKopecks: bigint("lab_remake_cost_kopecks", { mode: "number" })
+			.default(0n),
+		labRemakeCostKopecks: bigint("lab_remake_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		clawbackAmountKopecks: bigint("clawback_amount_kopecks", { mode: "number" })
+			.default(0n),
+		clawbackAmountKopecks: bigint("clawback_amount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		resolutionNotes: text("resolution_notes"),
 		openedByUserId: uuid("opened_by_user_id").references(() => users.id, {
 			onDelete: "set null",
@@ -351,9 +351,9 @@ export const judicialDossierExports = pgTable(
 		status: text("status").notNull().default("ready"),
 		zipStoragePath: text("zip_storage_path").notNull(),
 		zipSha256: text("zip_sha256").notNull(),
-		zipSizeBytes: bigint("zip_size_bytes", { mode: "number" })
+		zipSizeBytes: bigint("zip_size_bytes", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		manifestJson: jsonb("manifest_json")
 			.$type<Record<string, unknown>>()
 			.notNull()
@@ -365,9 +365,9 @@ export const judicialDossierExports = pgTable(
 			.notNull()
 			.default(0),
 		auditChainBrokenReason: text("audit_chain_broken_reason"),
-		peakRssDeltaBytes: bigint("peak_rss_delta_bytes", { mode: "number" })
+		peakRssDeltaBytes: bigint("peak_rss_delta_bytes", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		createdByUserId: uuid("created_by_user_id").references(() => users.id, {
 			onDelete: "set null",
 		}),
@@ -412,50 +412,50 @@ export const orthodonticHandoverActs = pgTable(
 			.notNull()
 			.default(sql`'{}'::jsonb`),
 		totalCoursePriceKopecks: bigint("total_course_price_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
-		totalPaidKopecks: bigint("total_paid_kopecks", { mode: "number" })
+			.default(0n),
+		totalPaidKopecks: bigint("total_paid_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		incurredActualCostKopecks: bigint("incurred_actual_cost_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
-		doctorEarnedKopecks: bigint("doctor_earned_kopecks", { mode: "number" })
+			.default(0n),
+		doctorEarnedKopecks: bigint("doctor_earned_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		doctorAlreadyPaidKopecks: bigint("doctor_already_paid_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		refundDueToPatientKopecks: bigint("refund_due_to_patient_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		patientAdditionalDueKopecks: bigint("patient_additional_due_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		doctorClawbackOrHoldKopecks: bigint("doctor_clawback_or_hold_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		unearnedAdvanceBalanceKopecks: bigint(
 			"unearned_advance_balance_kopecks",
-			{ mode: "number" },
+			{ mode: "bigint" },
 		)
 			.notNull()
-			.default(0),
-		newDoctorPoolKopecks: bigint("new_doctor_pool_kopecks", { mode: "number" })
+			.default(0n),
+		newDoctorPoolKopecks: bigint("new_doctor_pool_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		documentId: uuid("document_id").references(() => generatedDocuments.id, {
 			onDelete: "set null",
 		}),
@@ -510,7 +510,7 @@ export const medicalRecordCopyRequests = pgTable(
 		watermarkLabel: text("watermark_label"),
 		copyBundlePath: text("copy_bundle_path"),
 		copyBundleSha256: text("copy_bundle_sha256"),
-		copyBundleSizeBytes: bigint("copy_bundle_size_bytes", { mode: "number" }),
+		copyBundleSizeBytes: bigint("copy_bundle_size_bytes", { mode: "bigint" }),
 		verificationNotes: text("verification_notes"),
 		createdByUserId: uuid("created_by_user_id").references(() => users.id, {
 			onDelete: "set null",

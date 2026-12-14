@@ -318,7 +318,7 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 					id: paymentId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					amountKopecks: 300_000,
+					amountKopecks: 300_000n,
 					method: "card",
 					status: "paid",
 				})
@@ -463,7 +463,7 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 					id: paymentId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					amountKopecks: 500_000,
+					amountKopecks: 500_000n,
 					method: "other",
 					status: "paid",
 				})

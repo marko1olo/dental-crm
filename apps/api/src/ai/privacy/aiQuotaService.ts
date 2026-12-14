@@ -255,7 +255,7 @@ async function evaluateAndReserveQuotaInTx(
 				promptTokens: requested,
 				completionTokens: 0,
 				audioSeconds: 0,
-				estimatedCostKopecks: 0,
+				estimatedCostKopecks: 0n,
 			})
 			.returning({ id: aiUsageLedger.id });
 		reservationId = reserved?.id;
@@ -494,7 +494,7 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 						promptTokens,
 						completionTokens,
 						audioSeconds,
-						estimatedCostKopecks,
+						estimatedCostKopecks: BigInt(estimatedCostKopecks),
 						cachedPromptTokens,
 						latencyMs,
 						routingTier,
@@ -525,7 +525,7 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 				promptTokens,
 				completionTokens,
 				audioSeconds,
-				estimatedCostKopecks,
+				estimatedCostKopecks: BigInt(estimatedCostKopecks),
 				cachedPromptTokens,
 				latencyMs,
 				routingTier,

@@ -197,7 +197,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 					title: "Лечение кариеса зуба 36",
 					status: "Draft",
 					totalPrice: "15000.00",
-					totalPriceKopecks: 1_500_000,
+					totalPriceKopecks: 1_500_000n,
 				})
 				.onConflictDoNothing();
 
@@ -213,8 +213,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 					material: "e.max CAD",
 					colorVita: "A2",
 					status: "draft",
-					priceKopecks: 1200000,
-					labCostKopecks: 500000,
+					priceKopecks: 1200000n,
+					labCostKopecks: 500000n,
 				})
 				.onConflictDoNothing();
 
@@ -225,7 +225,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 					organizationId: ORG_A,
 					patientId: PATIENT_A,
 					visitId: VISIT_A,
-					totalPriceKopecks: 1_500_000,
+					totalPriceKopecks: 1_500_000n,
 					status: "draft",
 				})
 				.onConflictDoNothing();
@@ -298,7 +298,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 					title: "Коронка из диоксида циркония на зуб 46",
 					status: "Draft",
 					totalPrice: "45000.00",
-					totalPriceKopecks: 4_500_000,
+					totalPriceKopecks: 4_500_000n,
 				})
 				.onConflictDoNothing();
 
@@ -314,8 +314,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 					material: "Zirconia Multi-layer",
 					colorVita: "A3",
 					status: "draft",
-					priceKopecks: 2500000,
-					labCostKopecks: 1000000,
+					priceKopecks: 2500000n,
+					labCostKopecks: 1000000n,
 				})
 				.onConflictDoNothing();
 
@@ -326,7 +326,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 					organizationId: ORG_B,
 					patientId: PATIENT_B,
 					visitId: VISIT_B,
-					totalPriceKopecks: 4_500_000,
+					totalPriceKopecks: 4_500_000n,
 					status: "draft",
 				})
 				.onConflictDoNothing();

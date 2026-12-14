@@ -31,7 +31,7 @@ export async function insertLabOrderInDb(
 ): Promise<
 	| { kind: "patient_not_found"; order?: never }
 	| { kind: "doctor_not_found"; order?: never }
-	| { kind: "ok"; order: typeof labOrders.$inferSelect & Record<string, unknown> }
+	| { kind: "ok"; order: Omit<typeof labOrders.$inferSelect, "priceKopecks" | "labCostKopecks"> & { priceKopecks: number; labCostKopecks: number } & Record<string, unknown> }
 > {
 	let effectivePatientId: string | null = null;
 	if (data.patientId) {
@@ -315,8 +315,8 @@ export async function insertLabOrderInDb(
 			dueDate: parsedDueDate,
 			clinicalNotes: structuredNotes.trim() || null,
 			attachedImageUrl: effectiveAttachedImage,
-			priceKopecks: finalPriceKopecks,
-			labCostKopecks: finalLabCostKopecks,
+			priceKopecks: BigInt(finalPriceKopecks),
+			labCostKopecks: BigInt(finalLabCostKopecks),
 			isWarranty,
 			parentLabOrderId: data.parentLabOrderId ?? data.originalOrderId ?? null,
 			fittingAppointmentId: data.fittingAppointmentId ?? null,
@@ -353,7 +353,7 @@ export async function insertLabOrderInDb(
 				implantSystem: item.implantSystem ?? null,
 				implantPlatformDiameterMm: item.implantPlatformDiameterMm ?? null,
 				tiBaseHeightMm: item.tiBaseHeightMm ?? null,
-				priceKopecks: itemKopecks,
+				priceKopecks: BigInt(itemKopecks),
 			});
 		}
 	} else if (effectiveToothFdi != null) {
@@ -383,7 +383,7 @@ export async function insertLabOrderInDb(
 					shadeSystem: effectiveShadeSystem,
 					shadeFinal: normalizedColor,
 					shadeStump: data.stumpShade || null,
-					priceKopecks: toothKopecks,
+					priceKopecks: BigInt(toothKopecks),
 				});
 			}
 		}

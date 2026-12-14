@@ -160,7 +160,7 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 				await tx.insert(advanceDepositTaggings).values({
 					organizationId: orgId,
 					patientName: "Смирнова Елена Сергеевна",
-					depositAmountKopecks: 1500000,
+					depositAmountKopecks: 1500000n,
 					taggedTargetType: "patient_deposit",
 					taggedTargetName: "Аванс за ортодонтию",
 					allocationStatus: "unallocated",
@@ -210,7 +210,7 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 				await tx.insert(advanceDepositTaggings).values({
 					organizationId: orgId,
 					patientName: "Петров Сергей Николаевич",
-					depositAmountKopecks: 500000,
+					depositAmountKopecks: 500000n,
 					taggedTargetType: "patient_deposit",
 					taggedTargetName: "Аванс 5 000 ₽",
 					allocationStatus: "unallocated",
@@ -433,7 +433,7 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 					relatedPatientId: headPatientId,
 					relationshipType: "child",
 					canSpendFamilyWallet: true,
-					spendLimitKopecks: 1000000,
+					spendLimitKopecks: 1000000n,
 				});
 			});
 

@@ -810,10 +810,7 @@ export async function createAcquiringPaymentLinkService(
 				paymentChannel: input.preferSbpQr
 					? `${input.provider}_sbp`
 					: input.provider,
-				amountKopecks: safeBigIntToNumber(
-					input.amountKopecks,
-					"paymentExecutionSagas.amountKopecks",
-				),
+				amountKopecks: input.amountKopecks,
 				state: "TERMINAL_PENDING",
 				providerOrderId: createdOrder.providerPaymentId,
 				qrcId: createdOrder.qrcId ?? null,

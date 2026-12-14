@@ -18,7 +18,7 @@ export interface EgiszAuditAppendExecutor {
 				orderBy(ord: ReturnType<typeof desc>): {
 					limit(n: number): {
 						for(mode: "update"): PromiseLike<
-							Array<{ sequenceNumber: number; currentHash: string }>
+							Array<{ sequenceNumber: bigint; currentHash: string }>
 						>;
 					};
 				};
@@ -116,7 +116,7 @@ export function computePayloadSha256(payload: unknown): string {
  */
 export function computeAuditEntryHash(params: {
 	previousHash: string;
-	sequenceNumber: number;
+	sequenceNumber: number | bigint;
 	organizationId: string;
 	eventType: string;
 	entityType: string;
@@ -151,7 +151,7 @@ export async function appendEgiszAuditLog(
 		.limit(1)
 		.for("update");
 
-	const sequenceNumber = lastRow ? Number(lastRow.sequenceNumber) + 1 : 1;
+	const sequenceNumber = lastRow ? BigInt(lastRow.sequenceNumber) + 1n : 1n;
 	const previousHash = lastRow ? String(lastRow.currentHash) : GENESIS_HASH;
 
 	const payload = params.payload ?? {};

@@ -788,8 +788,8 @@ async function seedFixtureChain(): Promise<void> {
 				code: "CHAIN-RECON-1",
 				title: "Лечение кариеса, сверка цепочки",
 				category: "therapy",
-				basePriceKopecks: toKopecks(FIXTURE_UNIT_PRICE, "basePrice"),
-				priceKopecks: toKopecks(FIXTURE_UNIT_PRICE, "price"),
+				basePriceKopecks: BigInt(toKopecks(FIXTURE_UNIT_PRICE, "basePrice")),
+				priceKopecks: BigInt(toKopecks(FIXTURE_UNIT_PRICE, "price")),
 				taxDeductible: true,
 			},
 			{
@@ -798,8 +798,8 @@ async function seedFixtureChain(): Promise<void> {
 				code: "CHAIN-RECON-2",
 				title: "Прицельный снимок, сверка цепочки",
 				category: "imaging",
-				basePriceKopecks: toKopecks(FIXTURE_PLAIN_PRICE, "basePrice"),
-				priceKopecks: toKopecks(FIXTURE_PLAIN_PRICE, "price"),
+				basePriceKopecks: BigInt(toKopecks(FIXTURE_PLAIN_PRICE, "basePrice")),
+				priceKopecks: BigInt(toKopecks(FIXTURE_PLAIN_PRICE, "price")),
 				// Не входит в справку для налогового вычета — так проверяется, что
 				// дашборд считает к вычету НЕ всё назначенное подряд.
 				taxDeductible: false,
@@ -813,8 +813,8 @@ async function seedFixtureChain(): Promise<void> {
 				// Прайс с копейками: без него в посеве не было бы ни одной суммы, на
 				// которой видно потерю копейки, — и сверка снова стала бы зелёной
 				// по счастливой случайности круглых чисел.
-				basePriceKopecks: toKopecks(FIXTURE_KOPECK_PRICE, "basePrice"),
-				priceKopecks: toKopecks(FIXTURE_KOPECK_PRICE, "price"),
+				basePriceKopecks: BigInt(toKopecks(FIXTURE_KOPECK_PRICE, "basePrice")),
+				priceKopecks: BigInt(toKopecks(FIXTURE_KOPECK_PRICE, "price")),
 				taxDeductible: false,
 			},
 		]);
@@ -891,11 +891,13 @@ async function seedFixtureChain(): Promise<void> {
 				serviceId: options.serviceId,
 				title: options.title,
 				quantity: options.quantity,
-				unitPriceKopecks,
-				discountKopecks,
-				priceKopecks: Math.max(
-					0,
-					Math.round(unitPriceKopecks * Number(options.quantity)) - discountKopecks,
+				unitPriceKopecks: BigInt(unitPriceKopecks),
+				discountKopecks: BigInt(discountKopecks),
+				priceKopecks: BigInt(
+					Math.max(
+						0,
+						Math.round(unitPriceKopecks * Number(options.quantity)) - discountKopecks,
+					),
 				),
 				status: options.status,
 			};
@@ -991,7 +993,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_DEBTOR_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 51),
-				amountKopecks: 400_000,
+				amountKopecks: 400_000n,
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1000,7 +1002,7 @@ async function seedFixtureChain(): Promise<void> {
 				id: fixtureUuid(FIXTURE_NAMESPACE, 72),
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_DEBTOR_ID,
-				amountKopecks: toKopecks(FIXTURE_PAID_WITHOUT_VISIT, "paidWithoutVisit"),
+				amountKopecks: BigInt(toKopecks(FIXTURE_PAID_WITHOUT_VISIT, "paidWithoutVisit")),
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1009,7 +1011,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_OVERPAID_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 52),
-				amountKopecks: 580_000,
+				amountKopecks: 580_000n,
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1018,7 +1020,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_EVEN_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 53),
-				amountKopecks: 450_000,
+				amountKopecks: 450_000n,
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1028,7 +1030,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_DEBTOR_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 51),
-				amountKopecks: toKopecks(FIXTURE_ADVANCE_PLANNED, "advancePlanned"),
+				amountKopecks: BigInt(toKopecks(FIXTURE_ADVANCE_PLANNED, "advancePlanned")),
 				status: "planned",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1038,7 +1040,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_KOPECK_DEBTOR_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 55),
-				amountKopecks: toKopecks(FIXTURE_KOPECK_PAID, "kopeckPaid"),
+				amountKopecks: BigInt(toKopecks(FIXTURE_KOPECK_PAID, "kopeckPaid")),
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},

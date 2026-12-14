@@ -237,7 +237,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 					id: PAYMENT_ID,
 					organizationId: ORG_ID,
 					patientId: ACTIVE_PATIENT_ID,
-					amountKopecks: 1_250_000,
+					amountKopecks: 1_250_000n,
 					status: "paid",
 					method: "card",
 				}).onConflictDoNothing();

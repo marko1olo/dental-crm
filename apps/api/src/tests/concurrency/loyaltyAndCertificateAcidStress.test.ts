@@ -75,7 +75,7 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 					id: INVOICE_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					totalPriceKopecks: 2_000_000,
+					totalPriceKopecks: 2_000_000n,
 					status: "issued",
 				}).onConflictDoNothing();
 			});

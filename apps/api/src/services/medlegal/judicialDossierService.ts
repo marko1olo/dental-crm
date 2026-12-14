@@ -384,7 +384,12 @@ export async function streamJudicialDossierZipOffTx(input: {
 	};
 
 	const addJsonEntry = (name: string, data: unknown) => {
-		zipfile.addBuffer(Buffer.from(JSON.stringify(data, null, 2), "utf8"), name);
+		const json = JSON.stringify(
+			data,
+			(_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v),
+			2,
+		);
+		zipfile.addBuffer(Buffer.from(json, "utf8"), name);
 	};
 
 	addJsonEntry("00-manifest.json", manifestJson);
@@ -486,14 +491,14 @@ export async function recordJudicialDossierExportInTx(
 			status: "ready",
 			zipStoragePath: params.zipResult.zipStoragePath,
 			zipSha256: params.zipResult.zipSha256,
-			zipSizeBytes: params.zipResult.zipSizeBytes,
+			zipSizeBytes: BigInt(params.zipResult.zipSizeBytes),
 			manifestJson: params.zipResult.manifestJson,
 			auditChainVerified: params.auditChainCheck.valid,
 			auditChainCheckedRows: params.auditChainCheck.checkedCount,
 			auditChainBrokenReason: params.auditChainCheck.valid
 				? null
 				: params.auditChainCheck.reason,
-			peakRssDeltaBytes: params.zipResult.peakRssDeltaBytes,
+			peakRssDeltaBytes: BigInt(params.zipResult.peakRssDeltaBytes),
 			createdByUserId: params.actorUserId ?? null,
 		})
 		.returning();

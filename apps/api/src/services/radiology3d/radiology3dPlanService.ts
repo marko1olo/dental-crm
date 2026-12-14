@@ -309,7 +309,7 @@ export async function upsertMultiImplantPlan(
 				collisions: biomechanics.collisions,
 				warnings: biomechanics.warnings,
 			},
-			estimatedProstheticCostKopecks: input.estimatedProstheticCostKopecks,
+			estimatedProstheticCostKopecks: BigInt(input.estimatedProstheticCostKopecks),
 			status: input.status,
 			createdByUserId: userId,
 		})

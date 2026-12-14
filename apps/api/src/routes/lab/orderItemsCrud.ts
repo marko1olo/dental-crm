@@ -42,9 +42,9 @@ export async function recalculateLabOrderFromItemsTx(
 	const uniqueTeeth = Array.from(new Set(allItems.map((it) => it.toothFdi))).sort((a, b) => a - b);
 	const teethFdi = uniqueTeeth.length > 0 ? uniqueTeeth.join(",") : null;
 
-	const sumPriceKopecks = allItems.reduce((acc, it) => acc + Number(it.priceKopecks ?? 0), 0);
+	const sumPriceKopecks = allItems.reduce((acc, it) => acc + (it.priceKopecks ?? 0n), 0n);
 
-	const priceKopecks = order.isWarranty ? 0 : sumPriceKopecks;
+	const priceKopecks = order.isWarranty ? 0n : sumPriceKopecks;
 
 	const [updatedOrder] = await tx
 		.update(labOrders)
@@ -91,7 +91,7 @@ export async function insertLabItemTx(
 			implantSystem: body.implantSystem ?? null,
 			implantPlatformDiameterMm: body.implantPlatformDiameterMm ?? null,
 			tiBaseHeightMm: body.tiBaseHeightMm ?? null,
-			priceKopecks: computedPriceKopecks,
+			priceKopecks: BigInt(computedPriceKopecks),
 		})
 		.returning();
 
@@ -135,7 +135,7 @@ export async function updateLabItemTx(
 				: body.priceRub != null
 					? rublesToKopecks(body.priceRub)
 					: 0;
-		updatePayload.priceKopecks = computedPriceKopecks;
+		updatePayload.priceKopecks = BigInt(computedPriceKopecks);
 	}
 
 

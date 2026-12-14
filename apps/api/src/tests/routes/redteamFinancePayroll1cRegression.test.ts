@@ -68,7 +68,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					organizationId: orgId,
 					name: "Семья (0 руб)",
 					balance: "0.00",
-					balanceKopecks: 0,
+					balanceKopecks: 0n,
 					headPatientId: patientId,
 				});
 				await tx.insert(patients).values({
@@ -88,7 +88,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						organizationId: orgId,
 						patientId,
 						visitId: visit1Id,
-						totalPriceKopecks: 1000000,
+						totalPriceKopecks: 1000000n,
 						status: "issued",
 					},
 					{
@@ -96,7 +96,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						organizationId: orgId,
 						patientId,
 						visitId: visit2Id,
-						totalPriceKopecks: 1000000,
+						totalPriceKopecks: 1000000n,
 						status: "issued",
 					},
 				]);
@@ -108,9 +108,9 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						invoiceId: inv1Id,
 						title: "Пломба 1",
 						quantity: "1",
-						unitPriceKopecks: 1000000,
-						priceKopecks: 1000000,
-						discountKopecks: 0,
+						unitPriceKopecks: 1000000n,
+						priceKopecks: 1000000n,
+						discountKopecks: 0n,
 						status: "completed",
 					},
 					{
@@ -120,9 +120,9 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						invoiceId: inv2Id,
 						title: "Пломба 2",
 						quantity: "1",
-						unitPriceKopecks: 1000000,
-						priceKopecks: 1000000,
-						discountKopecks: 0,
+						unitPriceKopecks: 1000000n,
+						priceKopecks: 1000000n,
+						discountKopecks: 0n,
 						status: "completed",
 					},
 				]);
@@ -220,7 +220,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						organizationId: orgId,
 						patientId,
 						visitId,
-						totalPriceKopecks: 1000000,
+						totalPriceKopecks: 1000000n,
 						status: "issued",
 					},
 					{
@@ -228,7 +228,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						organizationId: orgId,
 						patientId,
 						visitId,
-						totalPriceKopecks: 500000,
+						totalPriceKopecks: 500000n,
 						status: "voided",
 					},
 				]);
@@ -241,8 +241,8 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						invoiceId: invId,
 						title: "Услуга 1",
 						quantity: "1",
-						unitPriceKopecks: 600000,
-						priceKopecks: 600000,
+						unitPriceKopecks: 600000n,
+						priceKopecks: 600000n,
 						status: "completed",
 					},
 					{
@@ -253,8 +253,8 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						invoiceId: invId,
 						title: "Услуга 2",
 						quantity: "1",
-						unitPriceKopecks: 400000,
-						priceKopecks: 400000,
+						unitPriceKopecks: 400000n,
+						priceKopecks: 400000n,
 						status: "completed",
 					},
 				]);
@@ -402,7 +402,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						type: "main",
 						isMain: true,
 						isCashless: false,
-						balanceKopecks: 100000,
+						balanceKopecks: 100000n,
 					},
 					{
 						id: cashlessBoxId,
@@ -411,7 +411,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						type: "cashless",
 						isMain: false,
 						isCashless: true,
-						balanceKopecks: 0,
+						balanceKopecks: 0n,
 					},
 				]);
 				await tx.insert(cashBoxShifts).values({
@@ -420,7 +420,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					cashBoxId: mainBoxId,
 					openedByUserId: userId,
 					status: "open",
-					startBalanceKopecks: 100000,
+					startBalanceKopecks: 100000n,
 				});
 
 				await applyCashBoxFiscalReceipt(
@@ -448,15 +448,15 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 
 				const [mainBoxAfter] = await tx.select().from(cashBoxes).where(eq(cashBoxes.id, mainBoxId));
 				const [cashlessBoxAfter] = await tx.select().from(cashBoxes).where(eq(cashBoxes.id, cashlessBoxId));
-				assert.equal(mainBoxAfter?.balanceKopecks, 600000, "Main box receives only 5 000 ₽ cash (+1 000 ₽ start = 6 000 ₽)");
-				assert.equal(cashlessBoxAfter?.balanceKopecks, 1500000, "Cashless box receives 10 000 ₽ card + 5 000 ₽ SBP");
+				assert.equal(mainBoxAfter?.balanceKopecks, 600000n, "Main box receives only 5 000 ₽ cash (+1 000 ₽ start = 6 000 ₽)");
+				assert.equal(cashlessBoxAfter?.balanceKopecks, 1500000n, "Cashless box receives 10 000 ₽ card + 5 000 ₽ SBP");
 
 				// Also insert paid card & SBP payments to verify solo main shift absorbs them when only main shift is open
 				await tx.insert(payments).values([
 					{
 						organizationId: orgId,
 						patientId,
-						amountKopecks: 1000000,
+						amountKopecks: 1000000n,
 						method: "card",
 						status: "paid",
 						paidAt: new Date(),
@@ -465,7 +465,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					{
 						organizationId: orgId,
 						patientId,
-						amountKopecks: 500000,
+						amountKopecks: 500000n,
 						method: "online",
 						status: "paid",
 						paidAt: new Date(),
@@ -544,7 +544,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					organizationId: orgId,
 					patientId,
 					visitId,
-					totalPriceKopecks: 2000000,
+					totalPriceKopecks: 2000000n,
 					status: "paid",
 					paidAt: paidDate,
 				});
@@ -555,8 +555,8 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					invoiceId: invId,
 					title: "Имплант",
 					quantity: "1",
-					unitPriceKopecks: 2000000,
-					priceKopecks: 2000000,
+					unitPriceKopecks: 2000000n,
+					priceKopecks: 2000000n,
 					status: "completed",
 				});
 				// Payment has visitId = NULL, linked only via documentId -> patientInvoices.visitId!
@@ -565,7 +565,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					patientId,
 					visitId: null,
 					documentId: invId,
-					amountKopecks: 2000000,
+					amountKopecks: 2000000n,
 					method: "card",
 					status: "paid",
 					paidAt: paidDate,
@@ -576,11 +576,11 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					organizationId: orgId,
 					doctorId: docId,
 					period: "2026-09",
-					grossRevenueKopecks: 1000000,
+					grossRevenueKopecks: 1000000n,
 					categoryPercent: 30,
-					totalAccruedKopecks: 300000,
-					ndfl13Kopecks: 0,
-					netPayoutKopecks: -120000,
+					totalAccruedKopecks: 300000n,
+					ndfl13Kopecks: 0n,
+					netPayoutKopecks: -120000n,
 					isFinalized: true,
 				});
 				// Inventory: receipt (incoming purchase, must be ignored by 1C writeoffs) + storno + usage (storno must cancel matching usage regardless of order)
@@ -591,7 +591,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					unit: "шт",
 					currentQty: "10",
 					stockQuantity: "10",
-					unitCostKopecks: 500000,
+					unitCostKopecks: 500000n,
 				});
 				await tx.insert(inventoryTransactions).values([
 					{
@@ -601,7 +601,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						transactionType: "receipt",
 						qty: "10",
 						quantityChanged: "10",
-						unitCostKopecks: 500000,
+						unitCostKopecks: 500000n,
 						createdAt: paidDate,
 					},
 					{
@@ -612,7 +612,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						transactionType: "storno",
 						qty: "1",
 						quantityChanged: "1",
-						unitCostKopecks: 500000,
+						unitCostKopecks: 500000n,
 						createdAt: new Date("2026-10-12T10:01:00.000Z"),
 					},
 					{
@@ -623,7 +623,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 						transactionType: "auto_deduct",
 						qty: "1",
 						quantityChanged: "-1",
-						unitCostKopecks: 500000,
+						unitCostKopecks: 500000n,
 						createdAt: new Date("2026-10-12T10:02:00.000Z"),
 					},
 				]);
@@ -691,7 +691,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 				await tx.insert(payments).values({
 					organizationId: orgId,
 					patientId,
-					amountKopecks: -500000,
+					amountKopecks: -500000n,
 					method: "cash",
 					status: "refunded",
 					paidAt: new Date("2026-10-13T12:00:00.000Z"),

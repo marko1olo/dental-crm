@@ -109,7 +109,7 @@ export async function checkDmsCoverageInTx(
 
 	let availableLimit = Math.max(
 		0,
-		letter.maxCoverageKopecks - letter.usedAmountKopecks,
+		Number(letter.maxCoverageKopecks - letter.usedAmountKopecks),
 	);
 	let totalRequestedKopecks = 0;
 	let totalInsurerShareKopecks = 0;
@@ -228,7 +228,7 @@ export async function checkDmsCoverageInTx(
 
 	const remainingLimitKopecks = Math.max(
 		0,
-		letter.maxCoverageKopecks - letter.usedAmountKopecks,
+		Number(letter.maxCoverageKopecks - letter.usedAmountKopecks),
 	);
 
 	return {
@@ -237,8 +237,8 @@ export async function checkDmsCoverageInTx(
 		guaranteeLetterId: letter.id,
 		letterNumber: letter.letterNumber,
 		insurerName: letter.insurerName,
-		maxCoverageKopecks: letter.maxCoverageKopecks,
-		usedAmountKopecks: letter.usedAmountKopecks,
+		maxCoverageKopecks: Number(letter.maxCoverageKopecks),
+		usedAmountKopecks: Number(letter.usedAmountKopecks),
 		remainingLimitKopecks,
 		totalRequestedKopecks,
 		totalInsurerShareKopecks,

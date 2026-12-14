@@ -20,7 +20,7 @@ import {
 	patients,
 	payments,
 } from "../../db/schema.js";
-import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
+import { toBigIntKopecks, toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 
 export class CorporateContractDomainError extends Error {
@@ -85,8 +85,11 @@ export async function createCorporateContractInTx(
 			organizationId,
 			companyName: input.companyName,
 			companyInn: input.companyInn ?? null,
-			depositBalanceKopecks: input.depositBalanceKopecks,
-			defaultEmployeeLimitKopecks: input.defaultEmployeeLimitKopecks ?? null,
+			depositBalanceKopecks: toBigIntKopecks(input.depositBalanceKopecks),
+			defaultEmployeeLimitKopecks:
+				input.defaultEmployeeLimitKopecks != null
+					? toBigIntKopecks(input.defaultEmployeeLimitKopecks)
+					: null,
 			defaultCopayCompanyBps: input.defaultCopayCompanyBps,
 			validFrom: input.validFrom,
 			validTo: input.validTo,
@@ -107,8 +110,11 @@ export async function createCorporateContractInTx(
 							organizationId,
 							contractId: created.id,
 							patientId: m.patientId,
-							personalLimitKopecks: m.personalLimitKopecks ?? null,
-							spentKopecks: 0,
+							personalLimitKopecks:
+								m.personalLimitKopecks != null
+									? toBigIntKopecks(m.personalLimitKopecks)
+									: null,
+							spentKopecks: 0n,
 							isActive: m.isActive,
 						})),
 					)
@@ -152,8 +158,11 @@ export async function addCorporateContractMemberInTx(
 			organizationId,
 			contractId,
 			patientId: input.patientId,
-			personalLimitKopecks: input.personalLimitKopecks ?? null,
-			spentKopecks: 0,
+			personalLimitKopecks:
+				input.personalLimitKopecks != null
+					? toBigIntKopecks(input.personalLimitKopecks)
+					: null,
+			spentKopecks: 0n,
 			isActive: input.isActive,
 		})
 		.onConflictDoUpdate({
@@ -163,7 +172,10 @@ export async function addCorporateContractMemberInTx(
 				corporateContractMembers.patientId,
 			],
 			set: {
-				personalLimitKopecks: input.personalLimitKopecks ?? null,
+				personalLimitKopecks:
+					input.personalLimitKopecks != null
+						? toBigIntKopecks(input.personalLimitKopecks)
+						: null,
 				isActive: input.isActive,
 				updatedAt: new Date(),
 			},
@@ -269,13 +281,14 @@ export async function settleCorporateCopayInTx(
 
 	const companyCopayBps =
 		input.companyCopayBpsOverride ?? contract.defaultCopayCompanyBps;
-	const companyShareKopecks = Number(
-		(BigInt(input.totalAmountKopecks) * BigInt(companyCopayBps) + 5_000n) /
-			10_000n,
-	);
-	const employeeShareKopecks = input.totalAmountKopecks - companyShareKopecks;
+	const totalAmountKopBig = toBigIntKopecks(input.totalAmountKopecks);
+	const companyShareKopBig =
+		(totalAmountKopBig * BigInt(companyCopayBps) + 5_000n) / 10_000n;
+	const employeeShareKopBig = totalAmountKopBig - companyShareKopBig;
+	const companyShareKopecks = toSafeKopecksNumber(companyShareKopBig);
+	const employeeShareKopecks = toSafeKopecksNumber(employeeShareKopBig);
 
-	if (companyShareKopecks > contract.depositBalanceKopecks) {
+	if (companyShareKopBig > contract.depositBalanceKopecks) {
 		throw new CorporateContractDomainError(
 			409,
 			"CorporateDepositInsufficient",
@@ -288,7 +301,7 @@ export async function settleCorporateCopayInTx(
 	if (
 		effectiveLimit !== null &&
 		effectiveLimit !== undefined &&
-		member.spentKopecks + companyShareKopecks > effectiveLimit
+		member.spentKopecks + companyShareKopBig > effectiveLimit
 	) {
 		throw new CorporateContractDomainError(
 			409,
@@ -297,14 +310,16 @@ export async function settleCorporateCopayInTx(
 		);
 	}
 
-	const nextDeposit = contract.depositBalanceKopecks - companyShareKopecks;
-	const nextMemberSpent = member.spentKopecks + companyShareKopecks;
+	const nextDepositBig = contract.depositBalanceKopecks - companyShareKopBig;
+	const nextMemberSpentBig = member.spentKopecks + companyShareKopBig;
+	const nextDeposit = toSafeKopecksNumber(nextDepositBig);
+	const nextMemberSpent = toSafeKopecksNumber(nextMemberSpentBig);
 	const now = new Date();
 
 	await tx
 		.update(corporateServiceContracts)
 		.set({
-			depositBalanceKopecks: nextDeposit,
+			depositBalanceKopecks: nextDepositBig,
 			updatedAt: now,
 		})
 		.where(eq(corporateServiceContracts.id, contract.id));
@@ -312,7 +327,7 @@ export async function settleCorporateCopayInTx(
 	await tx
 		.update(corporateContractMembers)
 		.set({
-			spentKopecks: nextMemberSpent,
+			spentKopecks: nextMemberSpentBig,
 			updatedAt: now,
 		})
 		.where(eq(corporateContractMembers.id, member.id));
@@ -527,13 +542,13 @@ export async function generateCorporateMonthlyActInTx(
 		excludedFrom54Fz: true,
 		operationsCount: b2bPayments.length,
 		totalB2bCoveredKopecks,
-		depositRemainingKopecks: contract.depositBalanceKopecks,
+		depositRemainingKopecks: toSafeKopecksNumber(contract.depositBalanceKopecks),
 		lineItems: b2bPayments.map((p) => ({
 			paymentId: p.id,
 			patientId: p.patientId,
 			patientFullName: p.patientFullName ?? "Сотрудник",
 			visitId: p.visitId,
-			amountKopecks: p.amountKopecks,
+			amountKopecks: toSafeKopecksNumber(p.amountKopecks),
 			paidAt: p.paidAt.toISOString(),
 		})),
 	};

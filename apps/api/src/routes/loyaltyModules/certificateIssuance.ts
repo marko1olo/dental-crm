@@ -212,6 +212,7 @@ export async function executeIssueGiftCertificate(
 		const effectivePurchaserId = purchaserPatientId ?? null;
 		const displayName = resolvedPurchaserName || (effectivePurchaserId ? "Пациент" : "Розничный покупатель");
 
+		const nominalBig = BigInt(nominalKopExact);
 		let paymentId: string | null = null;
 		if (effectivePurchaserId) {
 			const [payment] = await tx
@@ -219,7 +220,7 @@ export async function executeIssueGiftCertificate(
 				.values({
 					organizationId: orgId,
 					patientId: effectivePurchaserId,
-					amountKopecks: BigInt(nominalKopExact),
+					amountKopecks: nominalBig,
 					method: "card",
 					status: "paid",
 					paidAt: new Date(),
@@ -240,7 +241,6 @@ export async function executeIssueGiftCertificate(
 			.for("update");
 
 		if (cashDeskBox) {
-			const nominalBig = BigInt(nominalKopExact);
 			const currentBalKop = BigInt(cashDeskBox.balanceKopecks ?? 0n);
 			const newBalanceKop = currentBalKop + nominalBig;
 			const shiftId = await addCashBoxShiftDelta({
@@ -306,9 +306,9 @@ export async function executeIssueGiftCertificate(
 			.values({
 				organizationId: orgId,
 				serialNumber,
-				nominalKopecks: Number(nominalKopExact),
-				initialBalanceKopecks: Number(nominalKopExact),
-				currentBalanceKopecks: Number(nominalKopExact),
+				nominalKopecks: nominalBig,
+				initialBalanceKopecks: nominalBig,
+				currentBalanceKopecks: nominalBig,
 				purchaserPatientId: effectivePurchaserId,
 				purchaserName: resolvedPurchaserName || displayName,
 				recipientPatientId: recipientPatientId || null,

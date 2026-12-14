@@ -171,10 +171,10 @@ export const cbctMultiImplantPlans = pgTable(
 			.default(sql`'{}'::jsonb`),
 		estimatedProstheticCostKopecks: bigint(
 			"estimated_prosthetic_cost_kopecks",
-			{ mode: "number" },
+			{ mode: "bigint" },
 		)
 			.notNull()
-			.default(0),
+			.default(0n),
 		status: text("status")
 			.$type<CbctMultiImplantPlanStatus>()
 			.notNull()
@@ -329,9 +329,9 @@ export const cbctSurgicalGuideExports = pgTable(
 		scrubbedPiiVerified: boolean("scrubbed_pii_verified")
 			.notNull()
 			.default(true),
-		guideFeeKopecks: bigint("guide_fee_kopecks", { mode: "number" })
+		guideFeeKopecks: bigint("guide_fee_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		idempotencyKey: text("idempotency_key").notNull(),
 		status: text("status")
 			.$type<CbctSurgicalGuideExportStatus>()

@@ -323,8 +323,8 @@ describe("Wave V3-B2: Digital Dental Lab B2B Exchange (DDL 0318, PG18 6G)", () =
 						stage: "modeling",
 						clinicalNotes:
 							"Пациент Иванов Пётр Сергеевич, тел +7 999 111-22-33, email ivanov.petr@example.ru, диагноз K02.1, уступ круговой",
-						priceKopecks: 3_500_000,
-						labCostKopecks: 1_500_000,
+						priceKopecks: 3_500_000n,
+						labCostKopecks: 1_500_000n,
 						linkedAppointmentId: APPT_SOON_ID,
 					},
 					{
@@ -342,8 +342,8 @@ describe("Wave V3-B2: Digital Dental Lab B2B Exchange (DDL 0318, PG18 6G)", () =
 						parentLabOrderId: ORDER_A1_ID,
 						isWarranty: true,
 						warrantyLiabilityType: "lab_defect",
-						priceKopecks: 0,
-						labCostKopecks: 400_000,
+						priceKopecks: 0n,
+						labCostKopecks: 400_000n,
 						linkedAppointmentId: APPT_LATE_ID,
 					},
 					{
@@ -358,8 +358,8 @@ describe("Wave V3-B2: Digital Dental Lab B2B Exchange (DDL 0318, PG18 6G)", () =
 						material: "E.max",
 						colorVita: "A1",
 						status: "received",
-						priceKopecks: 2_500_000,
-						labCostKopecks: 0,
+						priceKopecks: 2_500_000n,
+						labCostKopecks: 0n,
 						linkedAppointmentId: APPT_DONE_ORDER_ID,
 					},
 				])

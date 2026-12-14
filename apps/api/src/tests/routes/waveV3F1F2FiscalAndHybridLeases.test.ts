@@ -183,7 +183,7 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 					organizationId: ORG_A,
 					name: "Семья Тестовых",
 					balance: "1000.00",
-					balanceKopecks: 100_000,
+					balanceKopecks: 100_000n,
 				})
 				.onConflictDoNothing();
 			await tx
@@ -219,8 +219,8 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 						invoiceId: INVOICE_A,
 						name: "Удаление зуба сложное",
 						quantity: "1.00",
-						unitPriceKopecks: 500_000,
-						totalPriceKopecks: 500_000,
+						unitPriceKopecks: 500_000n,
+						totalPriceKopecks: 500_000n,
 						fiscalCategory: "medical_service",
 						allowCheckDiscount: true,
 						isMedicalTaxDeductible: true,
@@ -232,8 +232,8 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 						invoiceId: INVOICE_A,
 						name: "Зубная паста Marvis 85ml",
 						quantity: "1.00",
-						unitPriceKopecks: 50_000,
-						totalPriceKopecks: 50_000,
+						unitPriceKopecks: 50_000n,
+						totalPriceKopecks: 50_000n,
 						fiscalCategory: "retail_goods",
 						allowCheckDiscount: true,
 						isMedicalTaxDeductible: false,
@@ -249,7 +249,7 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 					clinicId: CLINIC_A1,
 					patientId: PATIENT_A,
 					invoiceId: INVOICE_A,
-					amountKopecks: 550_000,
+					amountKopecks: 550_000n,
 					method: "card",
 					status: "paid",
 					paidAt: new Date(),
@@ -326,10 +326,10 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 				taxDeductionCode: "01",
 				vatRate: "vat_none",
 				quantityMilli: 1000,
-				unitPriceKopecks: 500_000,
-				lineGrossKopecks: 500_000,
-				lineNetKopecks: 500_000,
-				cardKopecks: 500_000,
+				unitPriceKopecks: 500_000n,
+				lineGrossKopecks: 500_000n,
+				lineNetKopecks: 500_000n,
+				cardKopecks: 500_000n,
 			});
 
 			await tx.insert(fiscalSagaAttempts).values({
@@ -341,7 +341,7 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 				externalRequestId: randomUUID(),
 				idempotencyKey: makeUuidV7(),
 				state: "FISCAL_CONFIRMED",
-				receiptTotalKopecks: 550_000,
+				receiptTotalKopecks: 550_000n,
 				payloadSha256: "b".repeat(64),
 			});
 
@@ -369,7 +369,7 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 				walletSourceType: "family_group",
 				walletId: FAMILY_GROUP_A,
 				sourceLegalInn: "7701000001",
-				offlineSpendReserveKopecks: 10_000,
+				offlineSpendReserveKopecks: 10_000n,
 			});
 
 			await tx.insert(fleetUpgradeEvents).values({
@@ -741,7 +741,7 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 					clinicId: CLINIC_A1,
 					patientId: PATIENT_A,
 					invoiceId: sagaInvoice,
-					amountKopecks: 200_000,
+					amountKopecks: 200_000n,
 					method: "online",
 					status: "paid",
 					paidAt: new Date(),
@@ -1041,7 +1041,7 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 				.from(familyGroups)
 				.where(eq(familyGroups.id, FAMILY_GROUP_A)),
 		);
-		assert.equal(fgAfter[0]?.balanceKopecks, 65_000);
+		assert.equal(fgAfter[0]?.balanceKopecks, 65_000n);
 
 		// Regression tests for Red-Team findings #2, #3, #4:
 		// Partial settle (releaseUnusedEscrow: false) MUST NOT trigger double-spend in PG18 trigger,

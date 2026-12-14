@@ -79,7 +79,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 					headPatientId: PATIENT_A_ID,
 					primaryPatientId: PATIENT_A_ID,
 					balance: "5000.00",
-					balanceKopecks: 500000,
+					balanceKopecks: 500000n,
 				})
 				.onConflictDoUpdate({
 					target: familyGroups.id,
@@ -87,7 +87,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 						headPatientId: PATIENT_A_ID,
 						primaryPatientId: PATIENT_A_ID,
 						balance: "5000.00",
-						balanceKopecks: 500000,
+						balanceKopecks: 500000n,
 					},
 				});
 
@@ -101,7 +101,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 					headPatientId: PATIENT_B_ID,
 					primaryPatientId: PATIENT_B_ID,
 					balance: "3500.50",
-					balanceKopecks: 350050,
+					balanceKopecks: 350050n,
 				})
 				.onConflictDoUpdate({
 					target: familyGroups.id,
@@ -109,7 +109,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 						headPatientId: PATIENT_B_ID,
 						primaryPatientId: PATIENT_B_ID,
 						balance: "3500.50",
-						balanceKopecks: 350050,
+						balanceKopecks: 350050n,
 					},
 				});
 
@@ -263,7 +263,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 						name: "Имплантация Nobel 16, 15",
 						title: "Имплантация Nobel 16, 15",
 						status: "Draft",
-						totalPriceKopecks: 12_000_000,
+						totalPriceKopecks: 12_000_000n,
 						totalPrice: "120000.00",
 					},
 					{
@@ -274,7 +274,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 						name: "Ортодонтическое лечение элайнерами",
 						title: "Ортодонтическое лечение элайнерами",
 						status: "Draft",
-						totalPriceKopecks: 25_000_000,
+						totalPriceKopecks: 25_000_000n,
 						totalPrice: "250000.00",
 					},
 				])

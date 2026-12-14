@@ -120,14 +120,14 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						id: PAYMENT_A,
 						organizationId: ORG_A,
 						patientId: PATIENT_A,
-						amountKopecks: 125_000,
+						amountKopecks: 125_000n,
 						method: "card",
 						status: "paid",
 						paidAt: new Date(),
 					})
 					.onConflictDoUpdate({
 						target: payments.id,
-						set: { amountKopecks: 125_000, status: "paid" },
+						set: { amountKopecks: 125_000n, status: "paid" },
 					});
 			});
 
@@ -179,14 +179,14 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						id: PAYMENT_B,
 						organizationId: ORG_B,
 						patientId: PATIENT_B,
-						amountKopecks: 98_700,
+						amountKopecks: 98_700n,
 						method: "cash",
 						status: "paid",
 						paidAt: new Date(),
 					})
 					.onConflictDoUpdate({
 						target: payments.id,
-						set: { amountKopecks: 98_700, status: "paid" },
+						set: { amountKopecks: 98_700n, status: "paid" },
 					});
 			});
 		} catch (error) {

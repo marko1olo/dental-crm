@@ -77,7 +77,7 @@ describe("Patient Personal Portal API Routes", () => {
 					id: INVOICE_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					totalPriceKopecks: 3500000,
+					totalPriceKopecks: 3500000n,
 					status: "draft",
 				});
 
@@ -88,7 +88,7 @@ describe("Patient Personal Portal API Routes", () => {
 					name: "Комплексная реабилитация зубных рядов",
 					title: "План лечения 3-Tier",
 					status: "Draft",
-					totalPriceKopecks: 29000000,
+					totalPriceKopecks: 29000000n,
 					totalPrice: "290000.00",
 				});
 			});
@@ -382,7 +382,7 @@ describe("Patient Personal Portal API Routes", () => {
 				patientId: PATIENT_ID,
 				invoiceId: INVOICE_ID,
 				orderId: "SBP-TX-984210",
-				amountKopecks: 3500000,
+				amountKopecks: 3500000n,
 				status: "success",
 			});
 		});

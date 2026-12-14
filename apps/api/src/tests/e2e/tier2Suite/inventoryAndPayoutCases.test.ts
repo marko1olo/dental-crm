@@ -177,8 +177,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						organizationId: ORG_ID,
 						code: "T2-SERV-1",
 						title: "Сложное удаление зуба",
-						basePriceKopecks: 500_000,
-						priceKopecks: 500_000,
+						basePriceKopecks: 500_000n,
+						priceKopecks: 500_000n,
 					})
 					.onConflictDoNothing();
 				await tx
@@ -188,7 +188,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						organizationId: ORG_ID,
 						name: "Анестетик Ультракаин Д-С",
 						stockQuantity: "1",
-						unitCostKopecks: 20_000,
+						unitCostKopecks: 20_000n,
 						category: "anesthetics",
 					})
 					.onConflictDoNothing();
@@ -210,8 +210,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						serviceId: SERVICE_1_ID,
 						title: "Сложное удаление зуба",
 						quantity: "1",
-						priceKopecks: 500_000,
-						unitPriceKopecks: 500_000,
+						priceKopecks: 500_000n,
+						unitPriceKopecks: 500_000n,
 						status: "approved",
 					})
 					.onConflictDoNothing();
@@ -256,8 +256,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						organizationId: ORG_ID,
 						code: "T2-SERV-2",
 						title: "Осмотр и консультация",
-						basePriceKopecks: 100_000,
-						priceKopecks: 100_000,
+						basePriceKopecks: 100_000n,
+						priceKopecks: 100_000n,
 					})
 					.onConflictDoNothing();
 				await tx
@@ -267,7 +267,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						organizationId: ORG_ID,
 						name: "Перчатки смотровые",
 						stockQuantity: "100",
-						unitCostKopecks: 1_500,
+						unitCostKopecks: 1_500n,
 					})
 					.onConflictDoNothing();
 				await tx
@@ -288,8 +288,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						serviceId: SERVICE_2_ID,
 						title: "Осмотр и консультация",
 						quantity: "1",
-						priceKopecks: 100_000,
-						unitPriceKopecks: 100_000,
+						priceKopecks: 100_000n,
+						unitPriceKopecks: 100_000n,
 						status: "approved",
 					})
 					.onConflictDoNothing();
@@ -362,8 +362,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 							organizationId: ORG_ID,
 							code: "T2-ERR-SERV",
 							title: "Ошибочная услуга",
-							basePriceKopecks: 200_000,
-							priceKopecks: 200_000,
+							basePriceKopecks: 200_000n,
+							priceKopecks: 200_000n,
 						})
 						.onConflictDoNothing();
 					await tx.insert(procedureMaterialRules).values({
@@ -379,8 +379,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						serviceId: ERROR_SERVICE_ID,
 						title: "Ошибочная услуга",
 						quantity: "1",
-						priceKopecks: 200_000,
-						unitPriceKopecks: 200_000,
+						priceKopecks: 200_000n,
+						unitPriceKopecks: 200_000n,
 						status: "approved",
 					});
 
@@ -399,8 +399,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						serviceId: ERROR_SERVICE_ID,
 						title: "Нарушение FK",
 						quantity: "1",
-						priceKopecks: 100_000,
-						unitPriceKopecks: 100_000,
+						priceKopecks: 100_000n,
+						unitPriceKopecks: 100_000n,
 						status: "approved",
 					});
 				}),

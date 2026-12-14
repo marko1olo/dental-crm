@@ -90,7 +90,7 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 					organizationId: ORG_ID,
 					patientId: PATIENT_1_ID,
 					orderId,
-					amountKopecks: 200000,
+					amountKopecks: 200000n,
 					status: "pending",
 				});
 			});
@@ -139,7 +139,7 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 					organizationId: ORG_ID,
 					patientId: PATIENT_1_ID,
 					orderId,
-					amountKopecks: 150000,
+					amountKopecks: 150000n,
 					status: "pending",
 				});
 			});

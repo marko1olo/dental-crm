@@ -46,8 +46,8 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 					stockQuantity: "10",
 					currentQty: "10",
 					criticalThreshold: "2",
-					unitCostKopecks: 0,
-					pricePerUnitKopecks: 0,
+					unitCostKopecks: 0n,
+					pricePerUnitKopecks: 0n,
 				});
 				await tx.insert(stockBatches).values([
 					{
@@ -176,7 +176,7 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 					);
 				const batchTx = txs.find((t) => t.batchId === fixtureUuid(NS, 10));
 				assert.ok(batchTx, "Batch transaction must exist");
-				assert.equal(batchTx.unitCostKopecks, 42000, "0n batch kopecks must fall back to 420.00 rub = 42000");
+				assert.equal(batchTx.unitCostKopecks, 42000n, "0n batch kopecks must fall back to 420.00 rub = 42000");
 			});
 		} finally {
 			wsBroker.broadcastToOrganization = originalBroadcast;

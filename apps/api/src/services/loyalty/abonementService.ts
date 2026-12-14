@@ -27,6 +27,7 @@ import {
 	payrollClawbackAdjustments,
 	visits,
 } from "../../db/schema.js";
+import { toBigIntKopecks, toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { createApiLogger } from "../../observability/logger.js";
 import { assertAccountingPeriodOpen } from "../finance/accountingPeriodsService.js";
 import { resolveClinicLegalInnInTx } from "../network/networkHelpers.js";
@@ -273,14 +274,14 @@ export async function createPatientAbonement(
 				title: input.title,
 				totalUnits: input.totalUnits,
 				remainingUnits: input.totalUnits,
-				purchasePriceKopecks: input.purchasePriceKopecks,
-				unitAllocatedKopecks,
-				lastUnitAllocatedKopecks,
-				listPricePerUnitKopecks: input.listPricePerUnitKopecks,
+				purchasePriceKopecks: toBigIntKopecks(input.purchasePriceKopecks),
+				unitAllocatedKopecks: toBigIntKopecks(unitAllocatedKopecks),
+				lastUnitAllocatedKopecks: toBigIntKopecks(lastUnitAllocatedKopecks),
+				listPricePerUnitKopecks: toBigIntKopecks(input.listPricePerUnitKopecks),
 				paymentMethod: input.paymentMethod,
 				cashBoxId: updatedBoxId,
 				purchasePaymentId: purchasePayment?.id ?? null,
-				earnedBonusPoints: input.earnedBonusPoints,
+				earnedBonusPoints: toBigIntKopecks(input.earnedBonusPoints),
 				allowFamilyMembers: input.allowFamilyMembers,
 				status: "active",
 				expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
@@ -473,16 +474,16 @@ export async function redeemPatientAbonementUnit(
 		let allocatedBig = 0n;
 		if (newRemainingUnits === 0 && input.unitsToDeduct > 0) {
 			allocatedBig =
-				BigInt(input.unitsToDeduct - 1) * BigInt(abonement.unitAllocatedKopecks) +
-				BigInt(abonement.lastUnitAllocatedKopecks);
+				BigInt(input.unitsToDeduct - 1) * abonement.unitAllocatedKopecks +
+				abonement.lastUnitAllocatedKopecks;
 		} else {
-			allocatedBig = BigInt(input.unitsToDeduct) * BigInt(abonement.unitAllocatedKopecks);
+			allocatedBig = BigInt(input.unitsToDeduct) * abonement.unitAllocatedKopecks;
 		}
-		const allocatedRevenueKopecks = Number(allocatedBig);
+		const allocatedRevenueKopecks = toSafeKopecksNumber(allocatedBig);
 
 		// Inter-branch advance_transfer clearing when redeemed in another branch with same INN
 		let clearingEntryId: string | null = null;
-		if (input.redeemingClinicId !== abonement.sellingClinicId && allocatedRevenueKopecks > 0) {
+		if (input.redeemingClinicId !== abonement.sellingClinicId && allocatedBig > 0n) {
 			const clearingIdempotencyKey =
 				input.idempotencyKey
 					? `ab_redeem:${abonementId}:${input.idempotencyKey}`
@@ -497,7 +498,7 @@ export async function redeemPatientAbonementUnit(
 					targetLegalInn: redeemingLegalInn,
 					kind: "advance_transfer",
 					patientId: targetPatientId,
-					amountKopecks: allocatedRevenueKopecks,
+					amountKopecks: allocatedBig,
 					idempotencyKey: clearingIdempotencyKey,
 					status: "posted",
 					notes: `Межфилиальный зачёт аванса по абонементу «${abonement.title}»${input.visitId ? ` (визит ${input.visitId})` : ""}`,
@@ -519,8 +520,8 @@ export async function redeemPatientAbonementUnit(
 				appointmentId: input.appointmentId ?? null,
 				doctorUserId: input.doctorUserId,
 				unitsDeducted: input.unitsToDeduct,
-				allocatedRevenueKopecks,
-				listPriceSnapshotKopecks: abonement.listPricePerUnitKopecks * input.unitsToDeduct,
+				allocatedRevenueKopecks: allocatedBig,
+				listPriceSnapshotKopecks: abonement.listPricePerUnitKopecks * BigInt(input.unitsToDeduct),
 				clearingEntryId,
 			})
 			.returning();
@@ -536,11 +537,11 @@ export async function redeemPatientAbonementUnit(
 			.where(eq(patientAbonements.id, abonement.id));
 
 		// Unlock proportional pending bonus points on real visit redemption
-		if (abonement.earnedBonusPoints > 0 && abonement.totalUnits > 0) {
+		if (abonement.earnedBonusPoints > 0n && abonement.totalUnits > 0) {
 			const unlockBig =
 				newRemainingUnits === 0
 					? undefined
-					: (BigInt(abonement.earnedBonusPoints) * BigInt(input.unitsToDeduct)) /
+					: (abonement.earnedBonusPoints * BigInt(input.unitsToDeduct)) /
 						BigInt(abonement.totalUnits);
 			const [balRow] = await tx
 				.select({
@@ -674,21 +675,22 @@ export async function refundPatientAbonementZoZpp(
 
 		const pendingPts = Math.max(0, Math.floor(Number(balRow?.pendingPoints ?? 0)));
 		const activePts = Math.max(0, Math.floor(Number(balRow?.activePoints ?? 0)));
-		const unlockedOrRemainingEarned = Math.min(abonement.earnedBonusPoints, pendingPts + activePts);
+		const earnedBonusPts = toSafeKopecksNumber(abonement.earnedBonusPoints);
+		const unlockedOrRemainingEarned = Math.min(earnedBonusPts, pendingPts + activePts);
 		const spentEarnedBonusPoints = Math.max(
 			0,
-			abonement.earnedBonusPoints - unlockedOrRemainingEarned,
+			earnedBonusPts - unlockedOrRemainingEarned,
 		);
 
 		const zozpp = calculateZoZppAbonementRefund({
-			purchasePriceKopecks: abonement.purchasePriceKopecks,
-			unitAllocatedKopecks: abonement.unitAllocatedKopecks,
-			lastUnitAllocatedKopecks: abonement.lastUnitAllocatedKopecks,
-			listPricePerUnitKopecks: abonement.listPricePerUnitKopecks,
+			purchasePriceKopecks: toSafeKopecksNumber(abonement.purchasePriceKopecks),
+			unitAllocatedKopecks: toSafeKopecksNumber(abonement.unitAllocatedKopecks),
+			lastUnitAllocatedKopecks: toSafeKopecksNumber(abonement.lastUnitAllocatedKopecks),
+			listPricePerUnitKopecks: toSafeKopecksNumber(abonement.listPricePerUnitKopecks),
 			totalUnits: abonement.totalUnits,
 			remainingUnits: abonement.remainingUnits,
 			calculationMode: input.calculationMode,
-			earnedBonusPoints: abonement.earnedBonusPoints,
+			earnedBonusPoints: earnedBonusPts,
 			spentEarnedBonusPoints,
 			bonusClawbackPolicy: input.bonusClawbackPolicy,
 		});
@@ -820,7 +822,7 @@ export async function refundPatientAbonementZoZpp(
 			.set({
 				status: "refunded",
 				remainingUnits: 0,
-				refundedKopecks: zozpp.netCashRefundKopecks,
+				refundedKopecks: zozppRefundBig,
 				refundPaymentId: refundPayment?.id ?? null,
 				updatedAt: new Date(),
 			})

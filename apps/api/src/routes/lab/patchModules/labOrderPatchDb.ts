@@ -62,7 +62,7 @@ export async function executeLabOrderPatchTx(
 
 		// Для пациента рекламация ВСЕГДА бесплатна (0 ₽)
 		// Для ЗТЛ: при браке лаборатории — 0 ₽, при гарантии клиники — стандартная себестоимость ЗТЛ
-		const satelliteLabCostKopecks = liabilityType === "lab_defect" ? 0 : (currentOrder.labCostKopecks ?? 0);
+		const satelliteLabCostKopecks = liabilityType === "lab_defect" ? 0n : (currentOrder.labCostKopecks ?? 0n);
 		const satelliteOrderNumber = currentOrder.orderNumber ? `${currentOrder.orderNumber}-РЕМ` : "ЗТЛ-РЕМ";
 		const satelliteToken = generateLabGuestPortalToken(satelliteOrderId, orgId);
 
@@ -100,7 +100,7 @@ export async function executeLabOrderPatchTx(
 				clinicalNotes: satelliteClinicalNotes,
 				labComments: body.labComments ?? currentOrder.labComments,
 				attachedImageUrl: body.attachedImageUrl ?? currentOrder.attachedImageUrl,
-				priceKopecks: 0,
+				priceKopecks: 0n,
 				labCostKopecks: satelliteLabCostKopecks,
 				isWarranty: true,
 				warrantyLiabilityType: liabilityType,
@@ -145,7 +145,7 @@ export async function executeLabOrderPatchTx(
 					implantSystem: item.implantSystem,
 					implantPlatformDiameterMm: item.implantPlatformDiameterMm,
 					tiBaseHeightMm: item.tiBaseHeightMm,
-					priceKopecks: 0,
+					priceKopecks: 0n,
 				})),
 			);
 		}
@@ -283,14 +283,14 @@ export async function executeLabOrderPatchTx(
 		updateValues.isWarranty = true;
 		updateValues.isLockedInstalled = false;
 		// Клинический стандарт: защита гарантий пациента: рекламация ВСЕГДА бесплатна для пациента (0 ₽)
-		updateValues.priceKopecks = 0;
+		updateValues.priceKopecks = 0n;
 		if (body.warrantyLiabilityType === "lab_defect") {
-			updateValues.labCostKopecks = 0;
+			updateValues.labCostKopecks = 0n;
 		}
 		// [ДЕФЕКТ 6]: Обнуление lab_items при рекламации
 		await tx
 			.update(labItems)
-			.set({ priceKopecks: 0 })
+			.set({ priceKopecks: 0n })
 			.where(and(eq(labItems.labOrderId, id), eq(labItems.organizationId, orgId)));
 		const liabilityLabel = body.warrantyLiabilityType === "lab_defect"
 			? "Брак лаборатории (0 ₽ ЗТЛ, 0 ₽ пациенту)"

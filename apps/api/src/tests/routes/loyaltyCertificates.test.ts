@@ -193,7 +193,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 				id: INVOICE_ID,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				totalPriceKopecks: 200000,
+				totalPriceKopecks: 200000n,
 				status: "issued",
 			});
 		});
@@ -440,7 +440,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 				id: spoofInvoiceId,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				totalPriceKopecks: 120000, // 1 200 ₽
+				totalPriceKopecks: 120000n, // 1 200 ₽
 				status: "issued",
 			});
 		});

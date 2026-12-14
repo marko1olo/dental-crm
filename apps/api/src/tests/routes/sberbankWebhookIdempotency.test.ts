@@ -267,7 +267,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 						organizationId: ORG_ID,
 						patientId: PATIENT_ID,
 						visitId: VISIT_ID,
-						totalPriceKopecks: 150000,
+						totalPriceKopecks: 150000n,
 						status: "draft",
 					})
 					.onConflictDoNothing();
@@ -313,7 +313,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				visitId: VISIT_ID,
 				documentId: DOC_ID,
 				orderId,
-				amountKopecks,
+				amountKopecks: BigInt(amountKopecks),
 				status: "pending",
 			});
 		});
@@ -390,7 +390,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				orderId,
-				amountKopecks,
+				amountKopecks: BigInt(amountKopecks),
 				status: "pending",
 			});
 		});
@@ -477,7 +477,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				documentId: DOC_ID,
 				invoiceId: INVOICE_ID,
 				orderId: operationId,
-				amountKopecks,
+				amountKopecks: BigInt(amountKopecks),
 				status: "pending",
 			});
 		});
@@ -558,7 +558,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				orderId: operationId,
-				amountKopecks,
+				amountKopecks: BigInt(amountKopecks),
 				status: "pending",
 			});
 		});

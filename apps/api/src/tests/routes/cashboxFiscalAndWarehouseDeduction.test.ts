@@ -168,8 +168,8 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					code: "A16.07.002.001",
 					order804nCode: "A16.07.002.001",
 					title: "Восстановление зуба пломбой (лечение поверхностного кариеса)",
-					basePriceKopecks: 1000000,
-					priceKopecks: 1000000,
+					basePriceKopecks: 1000000n,
+					priceKopecks: 1000000n,
 					category: "therapy",
 				},
 				{
@@ -178,8 +178,8 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					code: "A16.07.002.099",
 					order804nCode: "A16.07.002.099",
 					title: "Гарантийная коррекция реставрации (100% скидка врача)",
-					basePriceKopecks: 0,
-					priceKopecks: 0,
+					basePriceKopecks: 0n,
+					priceKopecks: 0n,
 					category: "therapy",
 				},
 			]);
@@ -195,7 +195,7 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					stockQuantity: "0.000",
 					currentQty: "0.000",
 					criticalThreshold: "2.000",
-					unitCostKopecks: 185000,
+					unitCostKopecks: 185000n,
 				},
 				{
 					id: ITEM_ANESTHETIC_ID,
@@ -206,7 +206,7 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					stockQuantity: "5.000",
 					currentQty: "5.000",
 					criticalThreshold: "2.000",
-					unitCostKopecks: 22000,
+					unitCostKopecks: 22000n,
 				},
 			]);
 
@@ -236,9 +236,9 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					toothCode: "36",
 					title: "Восстановление зуба пломбой 36",
 					quantity: "1",
-					unitPriceKopecks: 1000000,
-					priceKopecks: 1000000,
-					discountKopecks: 0,
+					unitPriceKopecks: 1000000n,
+					priceKopecks: 1000000n,
+					discountKopecks: 0n,
 					status: "in_progress",
 				},
 				{
@@ -250,9 +250,9 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 					toothCode: "37",
 					title: "Восстановление зуба пломбой 37",
 					quantity: "1",
-					unitPriceKopecks: 1000000,
-					priceKopecks: 1000000,
-					discountKopecks: 0,
+					unitPriceKopecks: 1000000n,
+					priceKopecks: 1000000n,
+					discountKopecks: 0n,
 					status: "in_progress",
 				},
 			]);

@@ -320,7 +320,7 @@ export async function finalizeEmkCopyIssueInTx(
 			watermarkLabel: params.watermarkLabel,
 			copyBundlePath: params.bundle.copyBundlePath,
 			copyBundleSha256: params.bundle.copyBundleSha256,
-			copyBundleSizeBytes: params.bundle.copyBundleSizeBytes,
+			copyBundleSizeBytes: BigInt(params.bundle.copyBundleSizeBytes),
 			verificationNotes: params.body.verificationNotes ?? null,
 			issuedByUserId: params.actorUserId ?? null,
 			updatedAt: now,

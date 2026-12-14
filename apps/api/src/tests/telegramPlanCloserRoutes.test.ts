@@ -117,7 +117,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 					name: "Комплексная реабилитация (позиции 16, 26, 46)",
 					status: "Draft",
 					totalPrice: "207000.00",
-					totalPriceKopecks: 20700000,
+					totalPriceKopecks: 20700000n,
 					createdAt: twoDaysAgo,
 					updatedAt: twoDaysAgo,
 				}).onConflictDoNothing();

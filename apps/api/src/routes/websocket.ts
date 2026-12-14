@@ -422,7 +422,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 								.where(
 									and(
 										eq(syncChangeLog.organizationId, verifiedOrgId),
-										gt(syncChangeLog.seqId, lastSeqId),
+										gt(syncChangeLog.seqId, BigInt(lastSeqId)),
 									),
 								)
 								.orderBy(asc(syncChangeLog.seqId))
@@ -435,7 +435,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 										(row) => !CLINICAL_CHANGELOG_KINDS.has(row.entityKind),
 									);
 						const lastRow = rows[rows.length - 1];
-						const latestSeqId = lastRow ? lastRow.seqId : lastSeqId;
+						const latestSeqId = lastRow ? Number(lastRow.seqId) : lastSeqId;
 						if (socket.readyState === 1) {
 							socket.send(
 								JSON.stringify({
@@ -446,7 +446,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 										latestSeqId,
 										hasMore: rows.length === 500,
 										changes: visibleChanges.map((row) => ({
-											seqId: row.seqId,
+											seqId: Number(row.seqId),
 											entityKind: row.entityKind,
 											entityId: row.entityId,
 											op: row.op,

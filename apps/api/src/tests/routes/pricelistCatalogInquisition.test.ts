@@ -88,8 +88,8 @@ before(async () => {
 				category: "materials",
 				unit: "шт",
 				pricePerUnit: "2500",
-				pricePerUnitKopecks: 250_000,
-				unitCostKopecks: 250_000,
+				pricePerUnitKopecks: 250_000n,
+				unitCostKopecks: 250_000n,
 				currentQty: "10",
 				minQty: "1",
 			})

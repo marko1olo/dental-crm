@@ -230,7 +230,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 			assert.ok(box);
 			await tx
 				.update(cashBoxes)
-				.set({ balanceKopecks: 500_000 })
+				.set({ balanceKopecks: 500_000n })
 				.where(eq(cashBoxes.id, box.id));
 
 			await tx.insert(serviceCatalogItems).values({
@@ -239,8 +239,8 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				title: "Пломба композитная",
 				code: "A16.07.002",
 				category: "therapy",
-				basePriceKopecks: 500_000,
-				priceKopecks: 500_000,
+				basePriceKopecks: 500_000n,
+				priceKopecks: 500_000n,
 			});
 			await tx.insert(appointments).values({
 				id: apptId,
@@ -264,7 +264,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				organizationId: ORG_PERIODS_ID,
 				patientId,
 				visitId,
-				totalPriceKopecks: 500_000,
+				totalPriceKopecks: 500_000n,
 				status: "paid",
 			});
 			await tx.insert(treatmentItems).values({
@@ -275,8 +275,8 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				serviceId: svcId,
 				title: "Пломба композитная",
 				quantity: "1",
-				priceKopecks: 500_000,
-				unitPriceKopecks: 500_000,
+				priceKopecks: 500_000n,
+				unitPriceKopecks: 500_000n,
 				status: "completed",
 			});
 			await tx.insert(payments).values({
@@ -286,7 +286,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				visitId,
 				documentId: invId,
 				invoiceId: invId,
-				amountKopecks: 500_000,
+				amountKopecks: 500_000n,
 				method: "cash",
 				status: "paid",
 				paidAt: new Date("2026-08-15T10:30:00.000Z"),
@@ -296,9 +296,9 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				organizationId: ORG_PERIODS_ID,
 				cashBoxId: box.id,
 				operationType: "income",
-				amountKopecks: 500_000,
-				balanceBeforeKopecks: 0,
-				balanceAfterKopecks: 500_000,
+				amountKopecks: 500_000n,
+				balanceBeforeKopecks: 0n,
+				balanceAfterKopecks: 500_000n,
 				patientId,
 				invoiceId: invId,
 				metadata: { paymentId: oldPaymentId },
@@ -428,8 +428,8 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 			assert.equal(clawback.sourcePeriodMonth, "2026-08");
 			assert.equal(clawback.targetPeriodMonth, currentPeriodMonth);
 			assert.equal(clawback.status, "pending");
-			assert.equal(clawback.refundAmountKopecks, 500_000);
-			assert.equal(clawback.clawbackAmountKopecks, 150_000); // 30% of 500 000 kop
+			assert.equal(clawback.refundAmountKopecks, 500_000n);
+			assert.equal(clawback.clawbackAmountKopecks, 150_000n); // 30% of 500 000 kop
 		});
 
 		// Reopen 2026-09 -> backdated expense now succeeds
@@ -498,7 +498,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				await withFixtureTenant(ORG_APPEND_ONLY_ID, async (tx) => {
 					await tx
 						.update(cashOperations)
-						.set({ amountKopecks: 999 })
+						.set({ amountKopecks: 999n })
 						.where(eq(cashOperations.id, expenseId));
 				});
 			},
@@ -573,7 +573,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 			assert.ok(mainBox);
 			await tx
 				.update(cashBoxes)
-				.set({ balanceKopecks: 1_000_000 })
+				.set({ balanceKopecks: 1_000_000n })
 				.where(eq(cashBoxes.id, mainBox.id));
 
 			await tx.insert(serviceCatalogItems).values({
@@ -582,8 +582,8 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				title: "Консультация",
 				code: "B01.065.001",
 				category: "therapy",
-				basePriceKopecks: 300_000,
-				priceKopecks: 300_000,
+				basePriceKopecks: 300_000n,
+				priceKopecks: 300_000n,
 			});
 			await tx.insert(appointments).values({
 				id: apptId,
@@ -609,15 +609,15 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				serviceId: svcId,
 				title: "Консультация",
 				quantity: "1",
-				priceKopecks: 300_000,
-				unitPriceKopecks: 300_000,
+				priceKopecks: 300_000n,
+				unitPriceKopecks: 300_000n,
 				status: "completed",
 			});
 			await tx.insert(payments).values({
 				organizationId: ORG_APPEND_ONLY_ID,
 				patientId,
 				visitId,
-				amountKopecks: 300_000,
+				amountKopecks: 300_000n,
 				method: "cash",
 				status: "paid",
 				paidAt: new Date(`${todayIso}T10:30:00.000Z`),
@@ -721,8 +721,8 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				title: "Терапия B3-B",
 				code: "A16.07.002.1",
 				category: "therapy",
-				basePriceKopecks: 200_000,
-				priceKopecks: 200_000,
+				basePriceKopecks: 200_000n,
+				priceKopecks: 200_000n,
 			});
 			await tx.insert(appointments).values({
 				id: apptId,
@@ -748,8 +748,8 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				serviceId: svcId,
 				title: "Терапия B3-B",
 				quantity: "1",
-				priceKopecks: 200_000,
-				unitPriceKopecks: 200_000,
+				priceKopecks: 200_000n,
+				unitPriceKopecks: 200_000n,
 				status: "completed",
 			});
 			await tx.insert(patientInvoices).values({
@@ -757,7 +757,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				organizationId: ORG_FK_SERIES_ID,
 				patientId,
 				visitId,
-				totalPriceKopecks: 200_000,
+				totalPriceKopecks: 200_000n,
 				status: "paid",
 			});
 			await tx.insert(installmentContracts).values({
@@ -766,8 +766,8 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				patientId,
 				invoiceId: invId,
 				contractNumber: "РАССР-B3B-001",
-				totalAmountKopecks: 200_000,
-				remainingAmountKopecks: 0,
+				totalAmountKopecks: 200_000n,
+				remainingAmountKopecks: 0n,
 				monthsCount: 2,
 				status: "completed",
 			});
@@ -779,7 +779,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				documentId: invId,
 				invoiceId: invId,
 				installmentContractId: contractId,
-				amountKopecks: 200_000,
+				amountKopecks: 200_000n,
 				method: "cash",
 				status: "paid",
 				fiscalReceiptNumber: "ФД-B3B-1",
@@ -790,16 +790,16 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 				organizationId: ORG_FK_SERIES_ID,
 				cashBoxId: mainBox.id,
 				operationType: "income",
-				amountKopecks: 200_000,
-				balanceBeforeKopecks: 0,
-				balanceAfterKopecks: 200_000,
+				amountKopecks: 200_000n,
+				balanceBeforeKopecks: 0n,
+				balanceAfterKopecks: 200_000n,
 				patientId,
 				invoiceId: invId,
 				metadata: { paymentId: basePayId },
 			});
 			await tx
 				.update(cashBoxes)
-				.set({ balanceKopecks: 200_000 })
+				.set({ balanceKopecks: 200_000n })
 				.where(eq(cashBoxes.id, mainBox.id));
 		});
 
@@ -811,7 +811,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 						organizationId: ORG_FK_SERIES_ID,
 						patientId,
 						parentPaymentId: fixtureUuid(TEST_NS, 999),
-						amountKopecks: 1000,
+						amountKopecks: 1000n,
 						method: "cash",
 						status: "paid",
 						clientMutationId: generateUuidV7(),

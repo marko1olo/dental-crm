@@ -207,8 +207,8 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 					toothFdi: "16",
 					material: "zirconia_ml",
 					status: "draft",
-					priceKopecks: 2000000,
-					labCostKopecks: 700000,
+					priceKopecks: 2000000n,
+					labCostKopecks: 700000n,
 				},
 				{
 					id: LAB_ORDER_2,
@@ -220,8 +220,8 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 					toothFdi: "26",
 					material: "emax_press",
 					status: "draft",
-					priceKopecks: 2200000,
-					labCostKopecks: 750000,
+					priceKopecks: 2200000n,
+					labCostKopecks: 750000n,
 				},
 				{
 					id: LAB_ORDER_3,
@@ -233,8 +233,8 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 					toothFdi: "36",
 					material: "zirconia_ml",
 					status: "received",
-					priceKopecks: 2500000,
-					labCostKopecks: 800000,
+					priceKopecks: 2500000n,
+					labCostKopecks: 800000n,
 				},
 			]);
 		});
@@ -276,8 +276,8 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 				stockQuantity: "10",
 				minQty: "5",
 				criticalThreshold: "5",
-				unitCostKopecks: 1500,
-				pricePerUnitKopecks: 1500,
+				unitCostKopecks: 1500n,
+				pricePerUnitKopecks: 1500n,
 			});
 		});
 

@@ -48,9 +48,9 @@ export const familyGroups = pgTable(
 		balance: numeric("balance", { precision: 12, scale: 2 })
 			.notNull()
 			.default("0.00"),
-		balanceKopecks: bigint("balance_kopecks", { mode: "number" })
+		balanceKopecks: bigint("balance_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -85,7 +85,7 @@ export const patientRelationships = pgTable(
 		canViewMedicalRecord: boolean("can_view_medical_record").notNull().default(false),
 		canSignConsents: boolean("can_sign_consents").notNull().default(false),
 		canSpendFamilyWallet: boolean("can_spend_family_wallet").notNull().default(false),
-		spendLimitKopecks: bigint("spend_limit_kopecks", { mode: "number" }),
+		spendLimitKopecks: bigint("spend_limit_kopecks", { mode: "bigint" }),
 		documentProofNumber: text("document_proof_number"),
 		isPrimaryPayer: boolean("is_primary_payer").notNull().default(false),
 		canViewRecords: boolean("can_view_records").notNull().default(false),

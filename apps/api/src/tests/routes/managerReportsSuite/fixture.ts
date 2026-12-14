@@ -193,7 +193,7 @@ export async function seedFixtureRows(
 			organizationId: string;
 			patientId: string;
 			visitId?: string | undefined;
-			amountKopecks: number;
+			amountKopecks: bigint;
 			status: "planned" | "paid" | "refunded" | "voided";
 			paidAt: Date;
 		}> = [
@@ -201,7 +201,7 @@ export async function seedFixtureRows(
 				organizationId: cfg.orgId,
 				patientId: cfg.patientOld,
 				visitId: cfg.visitId,
-				amountKopecks: 1_000_000,
+				amountKopecks: 1_000_000n,
 				status: "paid",
 				paidAt: inPeriod,
 			},
@@ -209,7 +209,7 @@ export async function seedFixtureRows(
 				organizationId: cfg.orgId,
 				patientId: cfg.patientOld,
 				visitId: cfg.visitId,
-				amountKopecks: 5_000_000,
+				amountKopecks: 5_000_000n,
 				status: "planned",
 				paidAt: inPeriod,
 			},
@@ -220,7 +220,7 @@ export async function seedFixtureRows(
 				organizationId: cfg.orgId,
 				patientId: cfg.patientNew,
 				visitId: undefined,
-				amountKopecks: 700_000,
+				amountKopecks: 700_000n,
 				status: "refunded",
 				paidAt: inPeriod,
 			});
@@ -237,9 +237,9 @@ export async function seedFixtureRows(
 					visitId: cfg.visitId,
 					title: "Лечение кариеса",
 					quantity: "2",
-					priceKopecks: 800_000,
-					unitPriceKopecks: 800_000,
-					discountKopecks: 200_000,
+					priceKopecks: 800_000n,
+					unitPriceKopecks: 800_000n,
+					discountKopecks: 200_000n,
 					status: "completed",
 				},
 				{
@@ -248,9 +248,9 @@ export async function seedFixtureRows(
 					visitId: cfg.visitId,
 					title: "Гигиена",
 					quantity: "1",
-					priceKopecks: 1_600_000,
-					unitPriceKopecks: 1_600_000,
-					discountKopecks: 0,
+					priceKopecks: 1_600_000n,
+					unitPriceKopecks: 1_600_000n,
+					discountKopecks: 0n,
 					status: "completed",
 				},
 			])

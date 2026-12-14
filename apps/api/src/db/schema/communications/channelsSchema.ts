@@ -261,7 +261,7 @@ export const uisSmsChatQuotas = pgTable(
 		monthYear: text("month_year").notNull(),
 		smsSentCount: integer("sms_sent_count").notNull().default(0),
 		smsQuotaLimit: integer("sms_quota_limit").notNull().default(1000),
-		costKopecks: bigint("cost_kopecks", { mode: "number" }).notNull().default(0),
+		costKopecks: bigint("cost_kopecks", { mode: "bigint" }).notNull().default(0n),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

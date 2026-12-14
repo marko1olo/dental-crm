@@ -319,7 +319,10 @@ export async function createGeneratedDocumentInDb(
 				kind: input.kind,
 				title: title.length > 240 ? title.slice(0, 240) : title,
 				status: "draft",
-				totalAmountKopecks: resolvedTotalAmountKopecks,
+				totalAmountKopecks:
+					resolvedTotalAmountKopecks !== null
+						? BigInt(Math.round(resolvedTotalAmountKopecks))
+						: null,
 				taxYear: input.taxYear ?? null,
 				taxPayerInn: input.taxPayerInn ?? null,
 				payloadJson: input.payload ? JSON.stringify(input.payload) : null,
@@ -429,9 +432,9 @@ export async function issueGeneratedDocumentInDb(
 
 		const resolvedTotalAmountKopecks =
 			options.totalAmountKopecks !== undefined && options.totalAmountKopecks !== null
-				? Number(options.totalAmountKopecks)
+				? BigInt(Math.round(Number(options.totalAmountKopecks)))
 				: (options.totalAmountRub !== undefined && options.totalAmountRub !== null
-					? rublesToKopecks(options.totalAmountRub)
+					? BigInt(rublesToKopecks(options.totalAmountRub))
 					: existing.totalAmountKopecks);
 
 		const [updated] = await client

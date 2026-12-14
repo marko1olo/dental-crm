@@ -4,6 +4,7 @@
  */
 
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	buildCanonicalRefundPaymentAmounts,
 	classifyPaymentFlowRecord,
@@ -380,7 +381,7 @@ export async function executeCashRefundTransaction(
 						}
 					}
 
-					let lockedFg: { id: string; balanceKopecks: number; balance: string } | null = null;
+					let lockedFg: { id: string; balanceKopecks: bigint; balance: string } | null = null;
 					if (targetFamilyGroupId) {
 						const [fgRow] = await tx
 							.select({
@@ -402,19 +403,21 @@ export async function executeCashRefundTransaction(
 					}
 
 					if (lockedFg) {
-						const currentKop =
+						const currentKopBig =
 							lockedFg.balanceKopecks !== null &&
 							lockedFg.balanceKopecks !== undefined &&
-							(lockedFg.balanceKopecks !== 0 || Number(lockedFg.balance || 0) === 0)
-								? Number(lockedFg.balanceKopecks)
-								: rublesToKopecks(Number(lockedFg.balance || 0));
-						const newBalanceKop = currentKop + refundKop;
-						const newBalanceRubStr = kopecksToNumericString(newBalanceKop);
+							(lockedFg.balanceKopecks !== 0n || Number(lockedFg.balance || 0) === 0)
+								? lockedFg.balanceKopecks
+								: BigInt(rublesToKopecks(Number(lockedFg.balance || 0)));
+						const newBalanceKopBig = currentKopBig + refundKopBig;
+						const newBalanceRubStr = kopecksToNumericString(
+							toSafeKopecksNumber(newBalanceKopBig),
+						);
 
 						await tx
 							.update(familyGroups)
 							.set({
-								balanceKopecks: newBalanceKop,
+								balanceKopecks: newBalanceKopBig,
 								balance: newBalanceRubStr,
 								updatedAt: new Date(),
 							})

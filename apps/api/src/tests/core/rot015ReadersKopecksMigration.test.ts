@@ -24,8 +24,8 @@ function makeCatalogRow(overrides: Partial<ServiceCatalogRow>): ServiceCatalogRo
 		title: "Первичный приём врача-стоматолога",
 		category: "therapy",
 		specialty: "therapist",
-		priceKopecks: 0,
-		basePriceKopecks: 0,
+		priceKopecks: 0n,
+		basePriceKopecks: 0n,
 		durationMinutes: 30,
 		taxDeductible: true,
 		taxDeductionCode: null,
@@ -34,8 +34,8 @@ function makeCatalogRow(overrides: Partial<ServiceCatalogRow>): ServiceCatalogRo
 		uetChild: 1,
 		isDecree458Expensive: false,
 		nsiServiceId: null,
-		materialsCostKopecks: 0,
-		labCostKopecks: 0,
+		materialsCostKopecks: 0n,
+		labCostKopecks: 0n,
 		salaryPriceKopecks: null,
 		tierPrices: {},
 		isActive: true,
@@ -45,19 +45,19 @@ function makeCatalogRow(overrides: Partial<ServiceCatalogRow>): ServiceCatalogRo
 
 test("ROT-015 pricelistReadQueries reads canonical *Kopecks integer columns (Echelon 2)", () => {
 	const rowWithPrimaryKopecks = makeCatalogRow({
-		basePriceKopecks: 150050,
-		priceKopecks: 150050,
-		materialsCostKopecks: 22575,
-		labCostKopecks: 40025,
+		basePriceKopecks: 150050n,
+		priceKopecks: 150050n,
+		materialsCostKopecks: 22575n,
+		labCostKopecks: 40025n,
 	});
 	const secondRow = makeCatalogRow({
 		id: "33333333-3333-7333-8333-333333333333",
 		code: "A16.07.002",
 		title: "Лечение кариеса",
-		basePriceKopecks: 320050,
-		priceKopecks: 320050,
-		materialsCostKopecks: 15025,
-		labCostKopecks: 0,
+		basePriceKopecks: 320050n,
+		priceKopecks: 320050n,
+		materialsCostKopecks: 15025n,
+		labCostKopecks: 0n,
 	});
 
 	const { items, rejected } = projectServiceCatalogRows([

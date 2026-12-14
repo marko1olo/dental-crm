@@ -93,7 +93,7 @@ export async function createGnathoAssessment(
 				status: "draft",
 				stage: "modeling",
 				clinicalNotes: input.centricRelationNote ?? "Снятие ЦС для изготовления окклюзионной шины",
-				priceKopecks: input.splintFeeKopecks,
+				priceKopecks: BigInt(input.splintFeeKopecks),
 			})
 			.returning({ id: labOrders.id });
 		splintLabOrderId = labOrder?.id ?? null;
@@ -157,7 +157,7 @@ export async function createGnathoAssessment(
 			splintType: input.splintType ?? null,
 			splintLabOrderId,
 			prostheticPlanId,
-			splintFeeKopecks: input.splintFeeKopecks,
+			splintFeeKopecks: BigInt(input.splintFeeKopecks),
 			notes: input.notes ?? null,
 		})
 		.returning();

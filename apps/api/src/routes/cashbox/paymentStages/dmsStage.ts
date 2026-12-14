@@ -174,7 +174,7 @@ export async function finalizeDmsDeduction(
 	await tx
 		.update(dmsGuaranteeLetters)
 		.set({
-			usedAmountKopecks: Number(newDmsUsedKopecks),
+			usedAmountKopecks: newDmsUsedKopecks,
 			updatedAt: new Date(),
 			...(isDmsExhausted ? { status: "exhausted" } : {}),
 		})

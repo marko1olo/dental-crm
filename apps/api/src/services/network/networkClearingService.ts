@@ -229,7 +229,7 @@ export async function transferPatientAdvanceInTx(
 			toClinicId,
 			patientId,
 			kind: "advance_transfer",
-			amountKopecks,
+			amountKopecks: BigInt(amountKopecks),
 			sourceLegalInn,
 			targetLegalInn,
 			status: "posted",

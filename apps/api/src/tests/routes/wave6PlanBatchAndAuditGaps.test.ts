@@ -143,8 +143,8 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 					name: "План Волна А",
 					status: "Active",
 					totalPrice: "10000",
-					totalPriceKopecks: 1000000,
-					planDiscountKopecks: 0,
+					totalPriceKopecks: 1000000n,
+					planDiscountKopecks: 0n,
 				})
 				.onConflictDoNothing();
 		});
@@ -177,8 +177,8 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 					name: "План Волна Б",
 					status: "Active",
 					totalPrice: "5000",
-					totalPriceKopecks: 500000,
-					planDiscountKopecks: 0,
+					totalPriceKopecks: 500000n,
+					planDiscountKopecks: 0n,
 				})
 				.onConflictDoNothing();
 		});
@@ -262,8 +262,8 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 					treatmentPlanId: PLAN_A,
 					title: "Старая пломба 1",
 					quantity: "1",
-					priceKopecks: 100000,
-					unitPriceKopecks: 100000,
+					priceKopecks: 100000n,
+					unitPriceKopecks: 100000n,
 					status: "proposed",
 				},
 				{
@@ -273,8 +273,8 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 					treatmentPlanId: PLAN_A,
 					title: "Старая пломба 2",
 					quantity: "1",
-					priceKopecks: 200000,
-					unitPriceKopecks: 200000,
+					priceKopecks: 200000n,
+					unitPriceKopecks: 200000n,
 					status: "proposed",
 				},
 			]);
@@ -288,8 +288,8 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 				treatmentPlanId: PLAN_B,
 				title: "Чужой зубной имплант",
 				quantity: "1",
-				priceKopecks: 990000,
-				unitPriceKopecks: 990000,
+				priceKopecks: 990000n,
+				unitPriceKopecks: 990000n,
 				status: "proposed",
 			});
 		});
@@ -392,10 +392,10 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 		const rowLow = orgARows.find((r) => r.id === itemALow);
 		const rowHigh = orgARows.find((r) => r.id === itemAHigh);
 		assert.equal(rowLow?.title, "Новая пломба 2");
-		assert.equal(rowLow?.priceKopecks, 500000);
+		assert.equal(rowLow?.priceKopecks, 500000n);
 		assert.equal(rowLow?.status, "approved");
 		assert.equal(rowHigh?.title, "Финальная пломба 1");
-		assert.equal(rowHigh?.priceKopecks, 350000);
+		assert.equal(rowHigh?.priceKopecks, 350000n);
 
 		// ORG_B row MUST remain completely untouched
 		const [orgBRow] = await withFixtureTenant(ORG_B, async () =>
@@ -405,7 +405,7 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 				.where(eq(treatmentItems.id, itemBCrossOrg)),
 		);
 		assert.equal(orgBRow?.title, "Чужой зубной имплант");
-		assert.equal(orgBRow?.priceKopecks, 990000);
+		assert.equal(orgBRow?.priceKopecks, 990000n);
 		assert.equal(orgBRow?.status, "proposed");
 	});
 
@@ -533,8 +533,8 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 				.from(treatmentPlanItemsNew)
 				.where(eq(treatmentPlanItemsNew.id, planItemB)),
 		);
-		assert.equal(updatedItemA?.priceKopecks, 420000);
-		assert.equal(updatedItemA?.commissionKopecks, 50000);
+		assert.equal(updatedItemA?.priceKopecks, 420000n);
+		assert.equal(updatedItemA?.commissionKopecks, 50000n);
 		assert.equal(updatedItemA?.isBundle, true);
 		assert.equal(untouchedItemB?.priceId, "A16.07.002::Чужая");
 	});

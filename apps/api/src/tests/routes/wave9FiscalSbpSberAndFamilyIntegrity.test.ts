@@ -163,7 +163,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 						patientId: PATIENT_A1_ID,
 						visitId: VISIT_SHARED_ID,
 						status: "draft",
-						totalPriceKopecks: 300000,
+						totalPriceKopecks: 300000n,
 					},
 					{
 						id: INVOICE_A2_ID,
@@ -171,14 +171,14 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 						patientId: PATIENT_A1_ID,
 						visitId: VISIT_SHARED_ID,
 						status: "draft",
-						totalPriceKopecks: 500000,
+						totalPriceKopecks: 500000n,
 					},
 					{
 						id: INVOICE_INST_ID,
 						organizationId: ORG_A_ID,
 						patientId: PATIENT_A1_ID,
 						status: "draft",
-						totalPriceKopecks: 2400000,
+						totalPriceKopecks: 2400000n,
 					},
 				]);
 
@@ -195,9 +195,9 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 						shiftNumber: 1,
 						status: "open",
 						openedByUserId: STAFF_A_ID,
-						startBalanceKopecks: 0,
-						incomeTotalKopecks: 0,
-						expenseTotalKopecks: 0,
+						startBalanceKopecks: 0n,
+						incomeTotalKopecks: 0n,
+						expenseTotalKopecks: 0n,
 					});
 				}
 
@@ -207,7 +207,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 					name: "Семья Тест Девять",
 					headPatientId: PATIENT_A1_ID,
 					balance: "10000.00",
-					balanceKopecks: 1000000,
+					balanceKopecks: 1000000n,
 				});
 				await tx
 					.update(patients)
@@ -230,7 +230,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 					organizationId: ORG_B_ID,
 					patientId: PATIENT_B1_ID,
 					status: "draft",
-					totalPriceKopecks: 700000,
+					totalPriceKopecks: 700000n,
 				});
 			});
 		} catch (err) {
@@ -378,7 +378,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 				visitId: VISIT_SHARED_ID,
 				invoiceId: INVOICE_A1_ID,
 				orderId,
-				amountKopecks: 300000,
+				amountKopecks: 300000n,
 				status: "pending",
 			});
 		});
@@ -404,14 +404,14 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 				.from(cashBoxes)
 				.where(and(eq(cashBoxes.organizationId, ORG_A_ID), eq(cashBoxes.type, "cashless")));
 			assert.ok(box);
-			assert.equal(box.balanceKopecks, 300000);
+			assert.equal(box.balanceKopecks, 300000n);
 
 			const [shift] = await tx
 				.select()
 				.from(cashBoxShifts)
 				.where(and(eq(cashBoxShifts.organizationId, ORG_A_ID), eq(cashBoxShifts.cashBoxId, box.id)));
 			assert.ok(shift);
-			assert.equal(shift.incomeTotalKopecks, 300000);
+			assert.equal(shift.incomeTotalKopecks, 300000n);
 		});
 
 		// Refund transaction
@@ -458,7 +458,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 				.select()
 				.from(cashBoxes)
 				.where(and(eq(cashBoxes.organizationId, ORG_A_ID), eq(cashBoxes.type, "cashless")));
-			assert.equal(box?.balanceKopecks, 0);
+			assert.equal(box?.balanceKopecks, 0n);
 
 			const ops = await tx
 				.select()
@@ -499,7 +499,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 				patientId: PATIENT_A1_ID,
 				method: "family_wallet",
 				status: "paid",
-				amountKopecks: 600000,
+				amountKopecks: 600000n,
 				taxDeductionCode: "1",
 				paidAt: new Date(),
 				clientMutationId: crypto.randomUUID(),
@@ -526,7 +526,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 				patientId: PATIENT_A1_ID,
 				method: "family_wallet",
 				status: "refunded",
-				amountKopecks: -200000,
+				amountKopecks: -200000n,
 				taxDeductionCode: "1",
 				paidAt: new Date(),
 				clientMutationId: crypto.randomUUID(),

@@ -276,8 +276,8 @@ describe("VisitWorkOrderService — Anti-Imposition & Consumer Protection Logic"
 					quantity: 1,
 					price: "1000.00",
 					discount: "0.00",
-					priceKopecks: 100000,
-					discountKopecks: 0,
+					priceKopecks: 100000n,
+					discountKopecks: 0n,
 				})),
 			);
 		});

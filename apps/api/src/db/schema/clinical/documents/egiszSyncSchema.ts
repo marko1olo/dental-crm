@@ -223,7 +223,7 @@ export const egiszAuditLogs = pgTable(
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
-		sequenceNumber: bigint("sequence_number", { mode: "number" }).notNull(),
+		sequenceNumber: bigint("sequence_number", { mode: "bigint" }).notNull(),
 		previousHash: text("previous_hash").notNull(),
 		currentHash: text("current_hash").notNull(),
 		eventType: text("event_type").notNull(),

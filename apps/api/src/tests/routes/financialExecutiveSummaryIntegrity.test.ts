@@ -55,7 +55,7 @@ describe("FIN-01: Financial Executive Summary Decoupling & Double-Revenue Defens
 				await tx.insert(payments).values({
 					organizationId: orgId,
 					patientId,
-					amountKopecks: 5000000,
+					amountKopecks: 5000000n,
 					method: "cash",
 					status: "paid",
 					paidAt: now,
@@ -65,7 +65,7 @@ describe("FIN-01: Financial Executive Summary Decoupling & Double-Revenue Defens
 				await tx.insert(payments).values({
 					organizationId: orgId,
 					patientId,
-					amountKopecks: 3000000,
+					amountKopecks: 3000000n,
 					method: "card",
 					status: "paid",
 					paidAt: now,
@@ -80,7 +80,7 @@ describe("FIN-01: Financial Executive Summary Decoupling & Double-Revenue Defens
 					id: invoiceId,
 					organizationId: orgId,
 					patientId,
-					totalPriceKopecks: 4000000,
+					totalPriceKopecks: 4000000n,
 					status: "paid",
 					createdAt: now,
 					paidAt: now,
@@ -93,7 +93,7 @@ describe("FIN-01: Financial Executive Summary Decoupling & Double-Revenue Defens
 					organizationId: orgId,
 					patientId,
 					documentId: invoiceId,
-					amountKopecks: 4000000,
+					amountKopecks: 4000000n,
 					method: "family_wallet",
 					status: "paid",
 					paidAt: now,
@@ -162,7 +162,7 @@ describe("FIN-01: Financial Executive Summary Decoupling & Double-Revenue Defens
 				await tx.insert(payments).values({
 					organizationId: orgId,
 					patientId,
-					amountKopecks: 1500000,
+					amountKopecks: 1500000n,
 					method: "cash",
 					status: "paid",
 					paidAt: now,
@@ -212,7 +212,7 @@ describe("FIN-01: Financial Executive Summary Decoupling & Double-Revenue Defens
 				await tx.insert(payments).values({
 					organizationId: orgId,
 					patientId,
-					amountKopecks: 6000000,
+					amountKopecks: 6000000n,
 					method: "split",
 					status: "paid",
 					paidAt: now,

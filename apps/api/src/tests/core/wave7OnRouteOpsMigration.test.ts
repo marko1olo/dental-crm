@@ -146,7 +146,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 						headPatientId: PATIENT_A,
 						primaryPatientId: PATIENT_A,
 						balance: "500.00",
-						balanceKopecks: 50_000,
+						balanceKopecks: 50_000n,
 					})
 					.onConflictDoNothing();
 				await db
@@ -155,14 +155,14 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 						id: PAYMENT_A,
 						organizationId: ORG_A,
 						patientId: PATIENT_A,
-						amountKopecks: 125_000,
+						amountKopecks: 125_000n,
 						method: "card",
 						status: "paid",
 						paidAt: new Date(),
 					})
 					.onConflictDoUpdate({
 						target: payments.id,
-						set: { amountKopecks: 125_000, status: "paid" },
+						set: { amountKopecks: 125_000n, status: "paid" },
 					});
 			});
 
@@ -218,7 +218,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 						headPatientId: PATIENT_B,
 						primaryPatientId: PATIENT_B,
 						balance: "900.00",
-						balanceKopecks: 90_000,
+						balanceKopecks: 90_000n,
 					})
 					.onConflictDoNothing();
 				await db
@@ -227,14 +227,14 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 						id: PAYMENT_B,
 						organizationId: ORG_B,
 						patientId: PATIENT_B,
-						amountKopecks: 98_700,
+						amountKopecks: 98_700n,
 						method: "cash",
 						status: "paid",
 						paidAt: new Date(),
 					})
 					.onConflictDoUpdate({
 						target: payments.id,
-						set: { amountKopecks: 98_700, status: "paid" },
+						set: { amountKopecks: 98_700n, status: "paid" },
 					});
 			});
 		} catch (error) {
@@ -624,7 +624,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 			coverageSurgeryPct: 70,
 			coverageOrthoPct: 0,
 			coverageHygienePct: 100,
-			annualLimitKopecks: 500_000,
+			annualLimitKopecks: 500_000n,
 			patientFranchisePct: 10,
 			requiresGuaranteeLetter: true,
 			isActive: true,
@@ -649,11 +649,11 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 			issueDate: "2026-01-01",
 			validFrom: "2026-01-01",
 			validUntil: "2099-12-31",
-			maxCoverageKopecks: 1_000_000,
-			usedAmountKopecks: 250_000,
+			maxCoverageKopecks: 1_000_000n,
+			usedAmountKopecks: 250_000n,
 			franchisePct: 0,
 			franchiseType: "fixed_rub",
-			franchiseFixedKopecks: 150_000,
+			franchiseFixedKopecks: 150_000n,
 			programExclusions: [],
 			approvedServiceCodes: [],
 			approvedTeethFdi: [],

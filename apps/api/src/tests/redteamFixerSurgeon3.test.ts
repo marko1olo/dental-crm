@@ -263,7 +263,7 @@ describe("Red Team Fixer Surgeon 3 — Complete Architectural Defect Elimination
 			headPatientId: "pat-head-uuid",
 			primaryPatientId: "pat-head-uuid",
 			balance: "500000", // 5 000 руб
-			balanceKopecks: 500000,
+			balanceKopecks: 500000n,
 			organizationId: "org-1",
 			name: "Семья Смирновых",
 			groupName: "Семья Смирновых",

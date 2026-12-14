@@ -170,7 +170,7 @@ export type SyncChangeLogOp = "upsert" | "delete";
 export const syncChangeLog = pgTable(
 	"sync_change_log",
 	{
-		seqId: bigserial("seq_id", { mode: "number" }).notNull(),
+		seqId: bigserial("seq_id", { mode: "bigint" }).notNull(),
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()

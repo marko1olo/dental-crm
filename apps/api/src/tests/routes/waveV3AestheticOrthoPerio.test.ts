@@ -159,7 +159,7 @@ describe("Wave V3-A1..A4: PG18 DDL 0340, FORCE RLS, Perio/DSD/Ceph/Ortho/152.1/G
 				doctorUserId: DOC_A,
 				courseType: "aligners",
 				paymentModel: "milestone_based",
-				totalCoursePriceKopecks: 12_000_000,
+				totalCoursePriceKopecks: 12_000_000n,
 				plannedStepsCount: 24,
 				completedStepsCount: 3,
 				status: "active",

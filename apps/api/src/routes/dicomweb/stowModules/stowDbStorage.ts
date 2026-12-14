@@ -65,7 +65,7 @@ export async function persistStowDicomEntities(p: StowPersistParams): Promise<St
 					dicomPatientId: p.parsed.dicomPatientId,
 					dicomBirthDate: p.parsed.dicomBirthDate,
 					storagePath: p.normalizedRelativePath,
-					fileSizeBytes: p.fileSizeOnDisk,
+					fileSizeBytes: p.fileSizeOnDisk !== undefined ? BigInt(Math.round(p.fileSizeOnDisk)) : null,
 					aiSummary: `Загружено через STOW-RS. Врач/Оператор: ${p.staffId ?? p.validDoctorId ?? "Клинический персонал"}. Сопоставление: ${p.matchMethod} (${p.matchDetailsText}).`,
 				})
 				.returning({ id: schema.imagingStudies.id });
@@ -77,7 +77,7 @@ export async function persistStowDicomEntities(p: StowPersistParams): Promise<St
 				studyInstanceUid: p.parsed.studyUid,
 				seriesInstanceUid: p.parsed.seriesUid,
 				modality: "CT",
-				fileSizeBytes: p.fileSizeOnDisk,
+				...(p.fileSizeOnDisk !== undefined ? { fileSizeBytes: BigInt(Math.round(p.fileSizeOnDisk)) } : {}),
 				dimensions: p.parsed.rows && p.parsed.columns ? `${p.parsed.columns}x${p.parsed.rows}` : undefined,
 			}).where(and(eq(schema.imagingStudies.id, study.id), eq(schema.imagingStudies.organizationId, p.organizationId)));
 		}

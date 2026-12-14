@@ -19,6 +19,7 @@ export type {
 };
 
 import type { FastifyBaseLogger } from "fastify";
+import { serializeBigIntValue } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 
 /**
@@ -152,6 +153,23 @@ export interface SyncPullResult {
 	dmsGuaranteeLetters?: unknown[] | undefined;
 }
 
+function sanitizeBigIntForRecord(value: unknown): unknown {
+	if (typeof value === "bigint") {
+		return serializeBigIntValue(value);
+	}
+	if (Array.isArray(value)) {
+		return value.map(sanitizeBigIntForRecord);
+	}
+	if (value && typeof value === "object" && !(value instanceof Date)) {
+		const out: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(value)) {
+			out[k] = sanitizeBigIntForRecord(v);
+		}
+		return out;
+	}
+	return value;
+}
+
 /**
  * Safely converts an entity model to a Record<string, unknown> without double casting.
  */
@@ -159,7 +177,7 @@ export function toEntityRecord(entity: unknown): Record<string, unknown> | null 
 	if (!entity || typeof entity !== "object" || Array.isArray(entity)) return null;
 	const record: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(entity)) {
-		record[key] = value;
+		record[key] = sanitizeBigIntForRecord(value);
 	}
 	return record;
 }

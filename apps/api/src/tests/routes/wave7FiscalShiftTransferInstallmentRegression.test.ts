@@ -92,7 +92,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						type: "main",
 						isMain: true,
 						isCashless: false,
-						balanceKopecks: 2850000,
+						balanceKopecks: 2850000n,
 					})
 					.returning();
 				const [boxCashless] = await tx
@@ -104,7 +104,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						type: "cashless",
 						isMain: false,
 						isCashless: true,
-						balanceKopecks: 0,
+						balanceKopecks: 0n,
 					})
 					.returning();
 				const [boxSbp] = await tx
@@ -116,7 +116,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						type: "sbp",
 						isMain: false,
 						isCashless: false,
-						balanceKopecks: 700000,
+						balanceKopecks: 700000n,
 					})
 					.returning();
 				assert.ok(boxMain && boxCashless && boxSbp);
@@ -131,7 +131,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						status: "open",
 						openedAt,
 						openedByUserId: userId,
-						startBalanceKopecks: 100000,
+						startBalanceKopecks: 100000n,
 					})
 					.returning();
 				assert.ok(shiftMain);
@@ -142,7 +142,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						organizationId: orgId,
 						patientId,
 						method: "cash",
-						amountKopecks: 3000000,
+						amountKopecks: 3000000n,
 						status: "paid",
 						paidAt: txTime,
 						note: "Внесение аванса на лечение (наличные)",
@@ -154,7 +154,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						patientId,
 						documentId: inv1Id,
 						method: "other",
-						amountKopecks: 3000000,
+						amountKopecks: 3000000n,
 						status: "paid",
 						paidAt: txTime,
 						note: "Зачет ранее внесенного личного аванса (депозит)",
@@ -166,7 +166,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						patientId,
 						documentId: inv2Id,
 						method: "online",
-						amountKopecks: 700000,
+						amountKopecks: 700000n,
 						status: "paid",
 						paidAt: txTime,
 						note: "Оплата СБП",
@@ -180,7 +180,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						cashBoxId: mainBoxId,
 						shiftId,
 						operationType: "income",
-						amountKopecks: 3000000,
+						amountKopecks: 3000000n,
 						reasonText: "Внесение аванса на лечение (наличные)",
 						metadata: { isAdvanceDeposit: true, paymentId: payDepId },
 						createdAt: txTime,
@@ -190,7 +190,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						cashBoxId: mainBoxId,
 						shiftId,
 						operationType: "expense",
-						amountKopecks: 200000,
+						amountKopecks: 200000n,
 						reasonText: "Выдать ДС сотруднику",
 						metadata: { catalogAlias: "payment_employee" },
 						createdAt: txTime,
@@ -200,7 +200,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						cashBoxId: mainBoxId,
 						shiftId,
 						operationType: "expense",
-						amountKopecks: 50000,
+						amountKopecks: 50000n,
 						reasonText: "Возврат по кассовому чеку №12",
 						metadata: { refundCashKopecks: 50000 },
 						createdAt: txTime,
@@ -209,7 +209,7 @@ describe("Wave 7 Fiscal, Shifts, Advances & Cash Transfer Regression Suite", () 
 						organizationId: orgId,
 						cashBoxId: sbpBoxId,
 						operationType: "income",
-						amountKopecks: 700000,
+						amountKopecks: 700000n,
 						reasonText: "Оплата СБП",
 						metadata: { paymentId: paySbpId },
 						createdAt: txTime,

@@ -112,7 +112,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 					name: "План лечения Клиники А",
 					title: "Имплантация и ортопедия",
 					status: "Active",
-					totalPriceKopecks: 15_000_000,
+					totalPriceKopecks: 15_000_000n,
 					totalPrice: "150000.00",
 				});
 
@@ -153,7 +153,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 					name: "План лечения Клиники Б",
 					title: "Терапевтическая санация",
 					status: "Active",
-					totalPriceKopecks: 2_500_000,
+					totalPriceKopecks: 2_500_000n,
 					totalPrice: "25000.00",
 				});
 			});

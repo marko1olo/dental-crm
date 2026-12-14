@@ -321,7 +321,7 @@ describe("Wave V3-B3B (DDL 0320): GS1 UDI Implants, Ortho Ст.32 ЗоЗПП, Le
 					sku: "IMP-4010",
 					category: "implantology",
 					unit: "шт",
-					unitCostKopecks: 1200000,
+					unitCostKopecks: 1200000n,
 				})
 				.onConflictDoNothing();
 
@@ -349,7 +349,7 @@ describe("Wave V3-B3B (DDL 0320): GS1 UDI Implants, Ortho Ст.32 ЗоЗПП, Le
 						name: "Наличная касса",
 						type: "main",
 						isCashless: false,
-						balanceKopecks: 5000000,
+						balanceKopecks: 5000000n,
 					},
 					{
 						id: CASHBOX_CARD_ID,
@@ -358,7 +358,7 @@ describe("Wave V3-B3B (DDL 0320): GS1 UDI Implants, Ortho Ст.32 ЗоЗПП, Le
 						name: "Эквайринг / Карты",
 						type: "cashless",
 						isCashless: true,
-						balanceKopecks: 20000000,
+						balanceKopecks: 20000000n,
 					},
 				])
 				.onConflictDoNothing();
@@ -378,8 +378,8 @@ describe("Wave V3-B3B (DDL 0320): GS1 UDI Implants, Ortho Ст.32 ЗоЗПП, Le
 						material: "Элайнеры PET-G",
 						colorVita: "A1",
 						status: "received",
-						priceKopecks: 6000000,
-						labCostKopecks: 2500000,
+						priceKopecks: 6000000n,
+						labCostKopecks: 2500000n,
 						isWarranty: false,
 					},
 					{
@@ -394,8 +394,8 @@ describe("Wave V3-B3B (DDL 0320): GS1 UDI Implants, Ortho Ст.32 ЗоЗПП, Le
 						material: "Диоксид циркония",
 						colorVita: "A2",
 						status: "in_progress",
-						priceKopecks: 0,
-						labCostKopecks: 1500000,
+						priceKopecks: 0n,
+						labCostKopecks: 1500000n,
 						isWarranty: true,
 					},
 				])
@@ -410,7 +410,7 @@ describe("Wave V3-B3B (DDL 0320): GS1 UDI Implants, Ortho Ст.32 ЗоЗПП, Le
 					revisionNumber: 2,
 					stage: "remake_warranty",
 					faultParty: "clinic_doctor",
-					deltaCostKopecks: 850000,
+					deltaCostKopecks: 850000n,
 					comment: "Переделка по причине оттиска из филиала 1",
 				})
 				.onConflictDoNothing();
@@ -422,7 +422,7 @@ describe("Wave V3-B3B (DDL 0320): GS1 UDI Implants, Ortho Ст.32 ЗоЗПП, Le
 						id: ORTHO_ADVANCE_PAYMENT_ID,
 						organizationId: ORG_ID,
 						patientId: PATIENT_ORTHO_ID,
-						amountKopecks: 18000000,
+						amountKopecks: 18000000n,
 						method: "card",
 						status: "paid",
 						legacyAdvanceAlreadyFiscalized: false,
@@ -432,7 +432,7 @@ describe("Wave V3-B3B (DDL 0320): GS1 UDI Implants, Ortho Ст.32 ЗоЗПП, Le
 						id: ORTHO_LEGACY_PAYMENT_ID,
 						organizationId: ORG_ID,
 						patientId: PATIENT_LEGACY_ID,
-						amountKopecks: 5000000,
+						amountKopecks: 5000000n,
 						method: "card",
 						status: "paid",
 						legacyAdvanceAlreadyFiscalized: true,

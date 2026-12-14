@@ -297,7 +297,7 @@ export async function recordSanpinRadiationDose(
 					.update(schema.generatedDocuments)
 					.set({
 						payloadJson: JSON.stringify(updatedPayload),
-						totalAmountKopecks: 0,
+						totalAmountKopecks: 0n,
 						taxYear: reportingYear,
 					})
 					.where(eq(schema.generatedDocuments.id, targetDoc.id));
@@ -328,7 +328,7 @@ export async function recordSanpinRadiationDose(
 				status: "draft",
 				title: `Лист учета дозовых нагрузок (${reportingYear} г.) — ${patient.fullName}`,
 				taxYear: reportingYear,
-				totalAmountKopecks: 0,
+				totalAmountKopecks: 0n,
 				payloadJson: JSON.stringify(newPayload),
 			});
 		}

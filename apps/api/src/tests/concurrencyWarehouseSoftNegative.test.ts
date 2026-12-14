@@ -75,7 +75,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 						name: "Костный трансплантат Bio-Oss 0.5г",
 						stockQuantity: "1.000",
 						currentQty: "1.000",
-						unitCostKopecks: 950_000,
+						unitCostKopecks: 950_000n,
 						unit: "фл",
 					},
 					{
@@ -84,7 +84,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 						name: "Анестетик Ультракаин Д-С Форте 1:100000",
 						stockQuantity: "50.000",
 						currentQty: "50.000",
-						unitCostKopecks: 12_000,
+						unitCostKopecks: 12_000n,
 						unit: "амп",
 					},
 					{
@@ -93,7 +93,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 						name: "Шовный материал Викрил 4-0 с иглой",
 						stockQuantity: "50.000",
 						currentQty: "50.000",
-						unitCostKopecks: 35_000,
+						unitCostKopecks: 35_000n,
 						unit: "шт",
 					},
 					{
@@ -102,7 +102,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 						name: "Коллагеновая мембрана Bio-Gide 25x25мм",
 						stockQuantity: "50.000",
 						currentQty: "50.000",
-						unitCostKopecks: 1_400_000,
+						unitCostKopecks: 1_400_000n,
 						unit: "уп",
 					},
 				])

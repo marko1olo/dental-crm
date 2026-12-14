@@ -241,7 +241,7 @@ export async function validateCrptMarkingCodes(
 				fiscalQueueId: input.fiscalQueueId ?? null,
 				kizSha256: item.kizSha256,
 				reqId: item.reqId,
-				reqTimestamp: item.reqTimestamp,
+				reqTimestamp: BigInt(Math.trunc(item.reqTimestamp)),
 				checkMode: item.checkMode,
 				isAllowed: item.isAllowed,
 				blockReason: item.blockReason,

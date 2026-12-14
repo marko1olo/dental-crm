@@ -81,8 +81,8 @@ describe("Treatment Remote Budget Signing & Verification Security", () => {
 					title: "План терапевтического лечения",
 					status: "Draft",
 					totalPrice: "13500.00",
-					totalPriceKopecks: 1_350_000,
-					planDiscountKopecks: 150_000,
+					totalPriceKopecks: 1_350_000n,
+					planDiscountKopecks: 150_000n,
 				});
 			});
 

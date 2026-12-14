@@ -106,7 +106,7 @@ export function buildAnonymizedPartnerOrderDto(
 			anonymize,
 		),
 		labComments: order.labComments,
-		labCostKopecks: order.labCostKopecks,
+		labCostKopecks: Number(order.labCostKopecks),
 		isWarranty: order.isWarranty,
 		warrantyLiabilityType: order.warrantyLiabilityType,
 		createdAt: order.createdAt.toISOString(),

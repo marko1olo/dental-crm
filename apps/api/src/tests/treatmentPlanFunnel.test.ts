@@ -169,7 +169,7 @@ describe("воронка планов лечения совпадает с пе�
 				await db.insert(payments).values({
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					amountKopecks: rublesToKopecks(REVENUE_RUB),
+					amountKopecks: BigInt(rublesToKopecks(REVENUE_RUB)),
 					status: "paid",
 				});
 			});

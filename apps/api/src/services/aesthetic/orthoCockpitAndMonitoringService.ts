@@ -92,7 +92,7 @@ export async function createOrthoActivation(
 			attachmentsJson: input.attachmentsJson,
 			tadPositionsFdi: input.tadPositionsFdi,
 			retentionPlan: input.retentionPlan ?? null,
-			milestoneFeeKopecks: input.milestoneFeeKopecks,
+			milestoneFeeKopecks: BigInt(input.milestoneFeeKopecks),
 			consumablesWrittenOff: input.consumablesWrittenOff,
 			nextActivationDueAt: input.nextActivationDueAt
 				? new Date(input.nextActivationDueAt)

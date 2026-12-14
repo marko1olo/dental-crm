@@ -258,7 +258,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						headPatientId: PATIENT_A,
 						primaryPatientId: PATIENT_A,
 						balance: "10000.00",
-						balanceKopecks: 1_000_000,
+						balanceKopecks: 1_000_000n,
 					})
 					.onConflictDoNothing();
 
@@ -332,8 +332,8 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 							organizationId: ORG_A,
 							code: "MED-804N-01",
 							title: "Лечение кариеса (медуслуга)",
-							priceKopecks: 500_000,
-							basePriceKopecks: 500_000,
+							priceKopecks: 500_000n,
+							basePriceKopecks: 500_000n,
 							taxDeductible: true,
 							taxDeductionCode: "1",
 							isDecree458Expensive: false,
@@ -343,8 +343,8 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 							organizationId: ORG_A,
 							code: "NONMED-01",
 							title: "Сертификат гигиены / немедицинский товар",
-							priceKopecks: 200_000,
-							basePriceKopecks: 200_000,
+							priceKopecks: 200_000n,
+							basePriceKopecks: 200_000n,
 							taxDeductible: false,
 							taxDeductionCode: null,
 							isDecree458Expensive: false,
@@ -362,7 +362,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 							visitId: VISIT_DMS_A,
 							plannedDoctorUserId: DOCTOR_A,
 							title: "Эндодонтическое лечение пульпита 16 зуба",
-							priceKopecks: 1_200_000,
+							priceKopecks: 1_200_000n,
 							quantity: "1",
 							status: "completed",
 						},
@@ -374,8 +374,8 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 							serviceId: SERVICE_MEDICAL_A,
 							plannedDoctorUserId: DOCTOR_A,
 							title: "Лечение кариеса (медуслуга)",
-							priceKopecks: 500_000,
-							unitPriceKopecks: 500_000,
+							priceKopecks: 500_000n,
+							unitPriceKopecks: 500_000n,
 							quantity: "1",
 							status: "completed",
 						},
@@ -387,8 +387,8 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 							serviceId: SERVICE_NON_MEDICAL_A,
 							plannedDoctorUserId: DOCTOR_A,
 							title: "Немедицинский набор ухода",
-							priceKopecks: 200_000,
-							unitPriceKopecks: 200_000,
+							priceKopecks: 200_000n,
+							unitPriceKopecks: 200_000n,
 							quantity: "1",
 							status: "completed",
 						},
@@ -404,7 +404,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						clinicId: CLINIC_A,
 						patientId: PATIENT_A,
 						visitId: VISIT_A,
-						amountKopecks: 1_000_000,
+						amountKopecks: 1_000_000n,
 						method: "card",
 						status: "paid",
 						paidAt: paidIn2026,
@@ -423,7 +423,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						clinicId: CLINIC_A,
 						patientId: PATIENT_A,
 						visitId: VISIT_A,
-						amountKopecks: 2_500_000,
+						amountKopecks: 2_500_000n,
 						method: "bank_transfer",
 						status: "paid",
 						paidAt: paidIn2026,
@@ -442,7 +442,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						clinicId: CLINIC_A,
 						patientId: PATIENT_A,
 						visitId: VISIT_A,
-						amountKopecks: 12_000_000,
+						amountKopecks: 12_000_000n,
 						method: "bank_transfer",
 						status: "paid",
 						paidAt: paidIn2025,
@@ -462,7 +462,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						clinicId: CLINIC_A,
 						patientId: PATIENT_A,
 						visitId: VISIT_A,
-						amountKopecks: 500_000,
+						amountKopecks: 500_000n,
 						method: "cash",
 						status: "paid",
 						paidAt: paidIn2026,
@@ -482,7 +482,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						patientId: PATIENT_A,
 						visitId: VISIT_A,
 						parentPaymentId: PAYMENT_TAX_1_A,
-						amountKopecks: -400_000,
+						amountKopecks: -400_000n,
 						method: "card",
 						status: "refunded",
 						paidAt: paidIn2026,
@@ -495,7 +495,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						clinicId: CLINIC_A,
 						patientId: PATIENT_FAMILY_CHILD_A,
 						visitId: VISIT_A,
-						amountKopecks: 750_000,
+						amountKopecks: 750_000n,
 						method: "family_wallet",
 						status: "paid",
 						paidAt: paidIn2026,
@@ -509,7 +509,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						clinicId: CLINIC_A,
 						patientId: PATIENT_A,
 						visitId: VISIT_REFUND_ITEMS_A,
-						amountKopecks: 700_000,
+						amountKopecks: 700_000n,
 						method: "card",
 						status: "paid",
 						paidAt: paidIn2026,
@@ -529,7 +529,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						patientId: PATIENT_A,
 						visitId: VISIT_REFUND_ITEMS_A,
 						parentPaymentId: PAYMENT_MIXED_ITEMS_A,
-						amountKopecks: -200_000,
+						amountKopecks: -200_000n,
 						method: "card",
 						status: "refunded",
 						paidAt: paidIn2026,
@@ -543,7 +543,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						patientId: PATIENT_A,
 						visitId: VISIT_REFUND_ITEMS_A,
 						parentPaymentId: PAYMENT_MIXED_ITEMS_A,
-						amountKopecks: -300_000,
+						amountKopecks: -300_000n,
 						method: "card",
 						status: "refunded",
 						paidAt: paidIn2026,
@@ -705,7 +705,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						status: "issued",
 						taxYear: 2026,
 						taxPayerInn: "770123456703",
-						totalAmountKopecks: 3_500_000,
+						totalAmountKopecks: 3_500_000n,
 						taxPaymentSnapshotJson: JSON.stringify(taxPaymentSnap),
 						taxXmlSourceSnapshot: taxXmlSourceSnap,
 						issuedAt: new Date("2026-04-01T10:00:00Z"),
@@ -812,8 +812,8 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						issueDate: "2026-01-10",
 						validFrom: "2026-01-10",
 						validUntil: "2026-12-31",
-						maxCoverageKopecks: 1_000_000,
-						usedAmountKopecks: 200_000,
+						maxCoverageKopecks: 1_000_000n,
+						usedAmountKopecks: 200_000n,
 						status: "active",
 					})
 					.onConflictDoNothing();
@@ -830,8 +830,8 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						periodStart: "2026-03-01",
 						periodEnd: "2026-03-31",
 						itemsCount: 1,
-						totalGrossKopecks: 1_200_000,
-						totalInsurerClaimedKopecks: 1_200_000,
+						totalGrossKopecks: 1_200_000n,
+						totalInsurerClaimedKopecks: 1_200_000n,
 					})
 					.onConflictDoNothing();
 
@@ -854,9 +854,9 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						diagnosisMkb10: "",
 						toothCode: "16",
 						quantity: 1,
-						unitPriceKopecks: 1_200_000,
-						totalGrossKopecks: 1_200_000,
-						insurerClaimedKopecks: 1_200_000,
+						unitPriceKopecks: 1_200_000n,
+						totalGrossKopecks: 1_200_000n,
+						insurerClaimedKopecks: 1_200_000n,
 					})
 					.onConflictDoNothing();
 			});
@@ -1148,8 +1148,8 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 		);
 		assert.ok(corrRow);
 		assert.equal(corrRow.correctionNumber, 1);
-		assert.equal(corrRow.code1Kopecks, 600_000);
-		assert.equal(corrRow.code2Kopecks, 2_500_000);
+		assert.equal(corrRow.code1Kopecks, 600_000n);
+		assert.equal(corrRow.code2Kopecks, 2_500_000n);
 		assert.equal(corrRow.supersedesSubmissionId, subId);
 
 		// Cancel 999 via API endpoint
@@ -1265,7 +1265,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 				),
 		);
 		assert.ok(medCorrRow);
-		assert.equal(medCorrRow.code1Kopecks, 400_000);
+		assert.equal(medCorrRow.code1Kopecks, 400_000n);
 
 		// Check unique index on double payment directly against PG18 with active link
 		const batchForDouble = await app.inject({

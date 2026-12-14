@@ -161,8 +161,8 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 				code: "A16.07.002.001",
 				order804nCode: "A16.07.002.001",
 				title: "Восстановление зуба пломбой II класс по Блэку с использованием светоотверждаемого композита",
-				basePriceKopecks: 650_000,
-				priceKopecks: 650_000,
+				basePriceKopecks: 650_000n,
+				priceKopecks: 650_000n,
 				category: "therapy",
 			});
 
@@ -177,7 +177,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 					stockQuantity: "10.000",
 					currentQty: "10.000",
 					criticalThreshold: "2.000",
-					unitCostKopecks: 120_000,
+					unitCostKopecks: 120_000n,
 				},
 				{
 					id: ITEM_BOND_ID,
@@ -188,7 +188,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 					stockQuantity: "0.000", // Нулевой остаток для проверки мягкого овердрафта (Мандат 8e)
 					currentQty: "0.000",
 					criticalThreshold: "1.000",
-					unitCostKopecks: 350_000,
+					unitCostKopecks: 350_000n,
 				},
 			]);
 
@@ -350,9 +350,9 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 				toothCode: "46",
 				title: "Восстановление зуба пломбой II класс по Блэку (46 MOD)",
 				quantity: "1",
-				unitPriceKopecks: 650_000,
-				priceKopecks: 650_000,
-				discountKopecks: 0,
+				unitPriceKopecks: 650_000n,
+				priceKopecks: 650_000n,
+				discountKopecks: 0n,
 				status: "in_progress",
 			});
 		});
@@ -673,10 +673,10 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 			const cardEntry = recordedPayments.find((p) => p.method === "card");
 
 			assert.ok(cashEntry, "Должна присутствовать наличная проводка");
-			assert.strictEqual(cashEntry.amountKopecks, 150_000);
+			assert.strictEqual(cashEntry.amountKopecks, 150_000n);
 
 			assert.ok(cardEntry, "Должна присутствовать безналичная проводка");
-			assert.strictEqual(cardEntry.amountKopecks, 500_000);
+			assert.strictEqual(cardEntry.amountKopecks, 500_000n);
 
 			// Проверяем очередь фискализации 54-ФЗ (Tag 1031 + Tag 1081)
 			const queuedReceipts = await tx

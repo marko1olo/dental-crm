@@ -86,8 +86,8 @@ describe("W17 (DDL 0343) + W09 (KND 1151156, 420-FZ PDn, EGISZ Refusal) Live PG1
 					organizationId: orgAId,
 					code: "A16.07.054",
 					title: "Установка дентального имплантата",
-					priceKopecks: 4_500_000,
-					basePriceKopecks: 4_500_000,
+					priceKopecks: 4_500_000n,
+					basePriceKopecks: 4_500_000n,
 					translations: {
 						ru: "Установка дентального имплантата",
 						kk: "Тіс имплантатын орнату",
@@ -123,8 +123,8 @@ describe("W17 (DDL 0343) + W09 (KND 1151156, 420-FZ PDn, EGISZ Refusal) Live PG1
 					organizationId: orgBId,
 					code: "UZ-IMP-01",
 					title: "Имплантация зуба",
-					priceKopecks: 5_000_000,
-					basePriceKopecks: 5_000_000,
+					priceKopecks: 5_000_000n,
+					basePriceKopecks: 5_000_000n,
 					translations: { uz: "Tish implantatsiyasi" },
 				})
 				.returning({ id: schema.serviceCatalogItems.id });

@@ -225,7 +225,7 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 				id: INVOICE_ID,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				totalPriceKopecks: 200_000,
+				totalPriceKopecks: 200_000n,
 				status: "issued",
 			});
 		});
@@ -312,9 +312,9 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 				organizationId: ORG_ID,
 				cashBoxId: CASH_BOX_ID,
 				operationType: "expense",
-				amountKopecks: 1_500_000,
-				balanceBeforeKopecks: 5_000_000,
-				balanceAfterKopecks: 3_500_000,
+				amountKopecks: 1_500_000n,
+				balanceBeforeKopecks: 5_000_000n,
+				balanceAfterKopecks: 3_500_000n,
 				reasonCode: 6,
 				metadata: {
 					category: "marketing",
@@ -338,7 +338,7 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 			await tx.insert(payments).values({
 				organizationId: ORG_ID,
 				patientId: gisPatient.id,
-				amountKopecks: 4_500_000,
+				amountKopecks: 4_500_000n,
 				method: "card",
 				status: "paid",
 			});
@@ -402,7 +402,7 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 			await tx.insert(payments).values({
 				organizationId: ORG_ID,
 				patientId: offlinePatient.id,
-				amountKopecks: 12_000_000,
+				amountKopecks: 12_000_000n,
 				status: "paid",
 			});
 		});

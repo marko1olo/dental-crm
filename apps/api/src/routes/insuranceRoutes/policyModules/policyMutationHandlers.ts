@@ -129,7 +129,7 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 					coverageSurgeryPct: clamp(coverageSurgeryPct),
 					coverageOrthoPct: clamp(coverageOrthoPct),
 					coverageHygienePct: clamp(coverageHygienePct),
-					annualLimitKopecks: resolvedAnnualLimitKop,
+					annualLimitKopecks: BigInt(Math.round(Number(resolvedAnnualLimitKop))),
 					patientFranchisePct: clamp(patientFranchisePct),
 					requiresGuaranteeLetter,
 					isActive: true,
@@ -256,11 +256,11 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 					}),
 					...(annualLimitKopecks !== undefined
 						? {
-								annualLimitKopecks: annualLimitKopecks !== null ? Math.round(Number(annualLimitKopecks)) : 0,
+								annualLimitKopecks: annualLimitKopecks !== null ? BigInt(Math.round(Number(annualLimitKopecks))) : 0n,
 							}
 						: annualLimitRub !== undefined
 							? {
-									annualLimitKopecks: annualLimitRub !== null ? rublesToKopecks(annualLimitRub) : 0,
+									annualLimitKopecks: annualLimitRub !== null ? BigInt(rublesToKopecks(annualLimitRub)) : 0n,
 								}
 							: {}),
 					...(patientFranchisePct !== undefined && {
@@ -430,11 +430,11 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 					issueDate: todayIso,
 					validFrom: todayIso,
 					validUntil: oneYearLaterIso,
-					maxCoverageKopecks: Math.round(Number(maxCoverageKop)),
-					usedAmountKopecks: 0,
+					maxCoverageKopecks: BigInt(Math.round(Number(maxCoverageKop))),
+					usedAmountKopecks: 0n,
 					franchisePct: 0,
 					franchiseType: "percent",
-					franchiseFixedKopecks: 0,
+					franchiseFixedKopecks: 0n,
 					programExclusions: [],
 					approvedServiceCodes: [],
 					approvedTeethFdi: [],

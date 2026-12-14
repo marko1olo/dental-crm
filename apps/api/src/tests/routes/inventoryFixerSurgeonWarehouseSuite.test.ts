@@ -107,8 +107,8 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 					code: "A16.07.002.099",
 					title: "Эндодонтическое лечение корневого канала",
 					category: "therapy",
-					basePriceKopecks: 500_000,
-					priceKopecks: 500_000,
+					basePriceKopecks: 500_000n,
+					priceKopecks: 500_000n,
 				});
 
 				// Fractional dose item: e.g. Anesthetic or Root Sealer in ml
@@ -120,7 +120,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 					unit: "мл",
 					stockQuantity: "5.100",
 					currentQty: "5.100",
-					unitCostKopecks: 12_000,
+					unitCostKopecks: 12_000n,
 				});
 
 				// Item with negative overdraft (consumed at chairside before supplier delivery)
@@ -132,7 +132,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 					unit: "упак",
 					stockQuantity: "-4.500",
 					currentQty: "-4.500",
-					unitCostKopecks: 85_000,
+					unitCostKopecks: 85_000n,
 				});
 
 				await tx.insert(patients).values({

@@ -101,7 +101,7 @@ describe("Wave 14 Messaging, Bots, Portals & Auth Fixer Regression Suite", () =>
 				headPatientId: HEAD_PATIENT_ID,
 				primaryPatientId: HEAD_PATIENT_ID,
 				balance: "100.00",
-				balanceKopecks: 250000,
+				balanceKopecks: 250000n,
 			}).onConflictDoNothing();
 
 			await tx.insert(patients).values([
@@ -157,8 +157,8 @@ describe("Wave 14 Messaging, Bots, Portals & Auth Fixer Regression Suite", () =>
 				clinicName: "Клиника Волна 14",
 				doctorName: "Доктор Волна 14",
 				patientFirstName: "Глава",
-				totalPriceKopecks: 500_000,
-				netTotalKopecks: 500_000,
+				totalPriceKopecks: 500_000n,
+				netTotalKopecks: 500_000n,
 				items: [{ title: "Гигиена", priceRub: 5000 }],
 			}).onConflictDoNothing();
 		});

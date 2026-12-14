@@ -318,7 +318,7 @@ export async function preflightDmsRegistryLegalInTx(
 				status: gl.status,
 				remainingKopecks: Math.max(
 					0,
-					gl.maxCoverageKopecks - gl.usedAmountKopecks,
+					Number(gl.maxCoverageKopecks - gl.usedAmountKopecks),
 				),
 			});
 		}

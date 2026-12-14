@@ -131,8 +131,8 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 				code: "A16.07.001.001",
 				order804nCode: "A16.07.001.001",
 				title: "Хирургическое удаление постоянного зуба 48 с ревизией лунки",
-				basePriceKopecks: 900000,
-				priceKopecks: 900000,
+				basePriceKopecks: 900000n,
+				priceKopecks: 900000n,
 				category: "surgery",
 			});
 
@@ -148,8 +148,8 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 					currentQty: "10.000",
 					criticalThreshold: "2.000",
 					pricePerUnit: "220.00",
-					unitCostKopecks: 22000,
-					pricePerUnitKopecks: 22000,
+					unitCostKopecks: 22000n,
+					pricePerUnitKopecks: 22000n,
 				},
 				{
 					id: ITEM_SUTURE_ID,
@@ -161,8 +161,8 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 					currentQty: "10.000",
 					criticalThreshold: "2.000",
 					pricePerUnit: "340.00",
-					unitCostKopecks: 34000,
-					pricePerUnitKopecks: 34000,
+					unitCostKopecks: 34000n,
+					pricePerUnitKopecks: 34000n,
 				},
 				{
 					id: ITEM_PPE_ID,
@@ -174,8 +174,8 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 					currentQty: "20.000",
 					criticalThreshold: "4.000",
 					pricePerUnit: "35.00",
-					unitCostKopecks: 3500,
-					pricePerUnitKopecks: 3500,
+					unitCostKopecks: 3500n,
+					pricePerUnitKopecks: 3500n,
 				},
 			]);
 
@@ -197,9 +197,9 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 				toothCode: "48",
 				title: "Хирургическое удаление постоянного зуба 48 с ревизией лунки",
 				quantity: "1",
-				unitPriceKopecks: 900000,
-				priceKopecks: 900000,
-				discountKopecks: 0,
+				unitPriceKopecks: 900000n,
+				priceKopecks: 900000n,
+				discountKopecks: 0n,
 				status: "in_progress",
 			});
 		});
@@ -265,10 +265,10 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 			const depositPayment = recordedPayments.find((p) => p.method === "family_wallet");
 
 			assert.ok(electronicPayment, "Должна быть электронная оплата (card / SBP)");
-			assert.strictEqual(electronicPayment.amountKopecks, 800000, "Сумма по карте + СБП должна быть 8 000 ₽ (800 000 коп.)");
+			assert.strictEqual(electronicPayment.amountKopecks, 800000n, "Сумма по карте + СБП должна быть 8 000 ₽ (800 000 коп.)");
 
 			assert.ok(depositPayment, "Должна быть оплата с семейного депозита (family_wallet)");
-			assert.strictEqual(depositPayment.amountKopecks, 100000, "Сумма с семейного депозита должна быть 1 000 ₽ (100 000 коп.)");
+			assert.strictEqual(depositPayment.amountKopecks, 100000n, "Сумма с семейного депозита должна быть 1 000 ₽ (100 000 коп.)");
 
 			// 3. Проверяем дебетование баланса семьи
 			const [updatedFamily] = await tx

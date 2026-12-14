@@ -279,7 +279,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 							unit: "карпула",
 							stockQuantity: "500.000",
 							currentQty: "500.000",
-							unitCostKopecks: 16_000,
+							unitCostKopecks: 16_000n,
 						},
 						{
 							id: ITEM_B_ID,
@@ -289,7 +289,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 							unit: "шт",
 							stockQuantity: "500.000",
 							currentQty: "500.000",
-							unitCostKopecks: 1_900,
+							unitCostKopecks: 1_900n,
 						},
 						{
 							id: ITEM_C_ID,
@@ -299,7 +299,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 							unit: "упак",
 							stockQuantity: "500.000",
 							currentQty: "500.000",
-							unitCostKopecks: 42_000,
+							unitCostKopecks: 42_000n,
 						},
 					])
 					.onConflictDoNothing();

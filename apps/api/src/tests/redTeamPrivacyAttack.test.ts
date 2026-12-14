@@ -295,7 +295,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 					patientId: PATIENT_ID,
 					name: "Комплексный план: лечение глубокого кариеса зуба 36",
 					status: "Draft",
-					totalPriceKopecks: 1_250_000,
+					totalPriceKopecks: 1_250_000n,
 					totalPrice: "12500.00",
 				})
 				.onConflictDoNothing();

@@ -98,11 +98,11 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 					organizationId: ORG_ID,
 					name: "Семья 100 Параллельных Потоков",
 					balance: "100000.00",
-					balanceKopecks: 10000000,
+					balanceKopecks: 10000000n,
 				})
 				.onConflictDoUpdate({
 					target: familyGroups.id,
-					set: { balance: "100000.00", balanceKopecks: 10000000 },
+					set: { balance: "100000.00", balanceKopecks: 10000000n },
 				});
 			await tx
 				.insert(patients)

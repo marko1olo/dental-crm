@@ -650,9 +650,9 @@ export async function createWarrantyClaimInTx(
 			reworkDoctorId: params.body.reworkDoctorId ?? null,
 			labOrderId: params.body.labOrderId ?? null,
 			payrollClawbackAdjustmentId,
-			materialLossKopecks: params.body.materialLossKopecks,
-			labRemakeCostKopecks: params.body.labRemakeCostKopecks,
-			clawbackAmountKopecks: actualClawbackKopecks,
+			materialLossKopecks: BigInt(params.body.materialLossKopecks),
+			labRemakeCostKopecks: BigInt(params.body.labRemakeCostKopecks),
+			clawbackAmountKopecks: BigInt(actualClawbackKopecks),
 			resolutionNotes: clawbackNote ?? params.body.reason ?? null,
 			openedByUserId: params.actorUserId ?? null,
 		})

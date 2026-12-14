@@ -58,16 +58,16 @@ describe("Cashbox 54-FZ Gift Certificate Payment & Fiscalization", () => {
 					id: invoiceId,
 					organizationId: orgId,
 					patientId,
-					totalPriceKopecks: 500000,
+					totalPriceKopecks: 500000n,
 					status: "issued",
 				});
 
 				await tx.insert(giftCertificates).values({
 					organizationId: orgId,
 					serialNumber: validSerial,
-					nominalKopecks: 500000,
-					initialBalanceKopecks: 500000,
-					currentBalanceKopecks: 500000,
+					nominalKopecks: 500000n,
+					initialBalanceKopecks: 500000n,
+					currentBalanceKopecks: 500000n,
 					purchaserPatientId: patientId,
 					purchaserName: "Белова Анна Сергеевна",
 					status: "active",
@@ -184,9 +184,9 @@ describe("Cashbox 54-FZ Gift Certificate Payment & Fiscalization", () => {
 				await tx.insert(giftCertificates).values({
 					organizationId: orgId,
 					serialNumber: validSerial,
-					nominalKopecks: 300000,
-					initialBalanceKopecks: 300000,
-					currentBalanceKopecks: 300000,
+					nominalKopecks: 300000n,
+					initialBalanceKopecks: 300000n,
+					currentBalanceKopecks: 300000n,
 					status: "active",
 					expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
 				});
