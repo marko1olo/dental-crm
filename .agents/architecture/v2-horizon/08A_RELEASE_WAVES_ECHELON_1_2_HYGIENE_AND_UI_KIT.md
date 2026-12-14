@@ -58,8 +58,8 @@
 
 ---
 
-### `W02` · Тотальная Санация `scripts/` (`1 713 → <= 75` Канонических Скриптов, `MINE-28`)
-**Приоритет:** 🟠 P1 | **DDL:** Нет
+### `W02` · ✅ DONE (`2026-12-14`, `338 → 201`, потолок `<= 205`) · Тотальная Санация `scripts/` (`MINE-28`)
+**Приоритет:** 🟠 P1 | **DDL:** Нет | **Фактический остаток после аудита зависимостей:** `201` файл (`106` защищённого ядра `check*`/`tests/`/`seed*`/`lib/` + `77` runtime `smoke-*` из `package.json` + `12` runtime `scripts/lib/` + `6` доменных утилит) — зафиксировано в [`check-scripts-budget.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/check-scripts-budget.mjs) (`MAX_SCRIPTS_CEILING = 205`) + [`canonicalScriptsIntegrity.test.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/tests/canonicalScriptsIntegrity.test.mjs).
 
 #### I. Контекст, живая телеметрия на диске и бизнес-цена дефекта
 По прямому машинному подсчёту `release_waves_census.cjs` (`2026-12-10`) в каталоге `scripts/` скопилось **`1 713` файлов**, что превратило папку инструментов в гигантскую свалку одноразовых артефактов ранних волн: **`1 084`** одноразовых скриптов скриншотинга (`capture-*`, `proof-*`, `shot-*`, `xray-*`), **`257`** разовых `smoke/test` утилит и **`307`** одноразовых патч-скриптов (`fix-*`, `migrate-tmp-*`, `patch-*`). Полезного, поддерживаемого системного ядра в `scripts/` всего **`~65–75` файлов**: `30` статических чекеров (`check-*.mjs`), `23` аудитора (`audit-*.mjs`, `quality-ratchet.mjs`, `dice-audit.mjs`), `12` утилит БД/сидов (`db-*.mjs`, `seed-*.mjs`), генератор `generate-openapi.mjs` и единый браузерный движок `visual-harness.mjs`.

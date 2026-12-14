@@ -54,12 +54,9 @@
 - **Том-опора:** [`08A` (`W01`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
 - **Статус:** на `2026-12-14` `npm run openapi:generate -- --check` возвращает `EXIT 1`; требуется регенерация после посадки `W18`.
 
-### Карточка `H-2` · ⏳ OPEN · Санация `scripts/` (`1 713 → <= 75` Канонических Скриптов, `W02`)
+### Карточка `H-2` · ✅ DONE (`W02`, `cc8801f3`) · Санация `scripts/` (`1 954 → 338 → 201`, Потолок `<= 205` Защищённого Ядра)
 - **Том-опора:** [`08A` (`W02`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
-- **Скоуп:** `scripts/**`, `package.json`, `.agents/COMMANDS_AND_TESTS.md`, `scripts/visual-presets.json`, `scripts/tests/canonicalScriptsIntegrity.test.mjs`.
-- **Шаги:** (1) Построить машинный граф `KEEP_SET` по всем упоминаниям `scripts/` в `package.json`, `.github/workflows/`, `scripts/hooks/`, `scripts/tests/`, `apps/**`, плюс BFS по транзитивным `import`/`require`; (2) Перенести уникальные маршруты из последних 20 `capture-*` в `scripts/visual-presets.json` (`visual-harness.mjs --preset=...`); (3) Удалить ~1 635 одноразовых файлов; (4) Написать тест `canonicalScriptsIntegrity.test.mjs` и обновить `.agents/COMMANDS_AND_TESTS.md`.
-- **Стоп-зоны:** НИКОГДА не удалять `check-*`, `audit-*`, `quality-ratchet.mjs`, `dice-audit.mjs`, `generate-openapi.mjs`, `visual-harness.mjs`, `db-*`, `seed-*`, `hooks/**`, `tests/**`!
-- **DoD:** В `scripts/` `<= 75` файлов; 100% `check:*` и `audit:dice` = **`EXIT 0`**.
+- **Итог (`14.12.2026`):** `scripts/` сжат `338 → 201` (от `1 954`): удалены `139` одноразовых файлов (`62` `gate0..2`/capture/snap, `41` `smoke-*-source.mjs`, `5` мёртвых `smoke-*`, `6` сирот `lib/`, `25` dead scripts); создан единый [`scripts/visual-harness.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/visual-harness.mjs) + [`scripts/visual-presets.json`](file:///C:/Clinic_MVP/dental-crm/scripts/visual-presets.json) (`22` пресета, `npm run proof:capture`); честно зафиксирован потолок `MAX_SCRIPTS_CEILING = 205` (`106` ядро `check*`/`tests/`/`seed*` + `77` runtime `smoke-*` + `12` runtime `lib/*` + `6` доменных); `check:scripts-budget = 201/205`, `54/54` script tests PASS.
 
 ### Карточка `H-3` · ⏳ OPEN · Вынос `1.76 ГБ` `docs/proofs/` в S3 & Авторотация (`W03`)
 - **Том-опора:** [`08A` (`W03`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)

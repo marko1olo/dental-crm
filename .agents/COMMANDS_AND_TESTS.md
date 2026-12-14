@@ -45,7 +45,10 @@
 *   `npm run check:dynamic-imports` — Проверка валидности всех путей динамических импортов.
 *   `npm run check:sandboxes` — Проверка отсутствия изолированных `*_preview.html` файлов.
 *   `npm run check:limits` — Контроль размера модулей по Мандату 8b (200–300 строк, макс 500).
-*   `npm run check:ratchet` — Санитарный Храповик Качества (Мандат 8ai, 8bk, 8am). Монотонный контроль technical debt (`any`, `biome-ignore`, `/ 100`, `uppercase` на кнопках) против `scripts/config/sanitary-baseline.json`. Опция `--update` для фиксации снижения.
+*   `npm run check:scripts-budget` — Контроль канонического ядра `scripts/` (потолок `<= 205`, блок одноразовых `capture-*`/`smoke-*-source.mjs` и целостность ссылок `package.json`/CI).
+*   `npm run proof:capture -- --list-presets` — Канонический раннер 4-State PNG (`scripts/visual-harness.mjs` + `scripts/visual-presets.json`; `--preset=<id>`, `--group=lifecycle`, `--all`).
+*   `npm run check:ratchet` — Санитарный Храповик Качества (Мандат 8ai, 8bk, 8am). Монотонный контроль technical debt (`any`, `biome-ignore`, `/ 100`, `uppercase` на кнопках) против `scripts/config/sanitary-baseline.json`. Опция `--no-tighten` для проверок без обновления.
+*   `npm run check:backend-rot` / `npm run check:doors` / `npm run check:buttons` / `npm run check:ui-purity` / `npm run audit:dice -- --strict` — Основные статические и вероятностные гейты приёмки.
 
 ---
 

@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "description": "Canonical 4-State visual proof presets consolidated from retired capture-*, form043-*, snap_*, gate0-2, and redteam_* scripts (H-2 / W02).",
+  "presets": [
+    {
+      "id": "schedule",
+      "group": "lifecycle",
+      "domain": "schedule",
+      "screenName": "schedule_main",
+      "hashRoute": "#schedule",
+      "title": "Расписание клиники и сетка приёма"
+    },
+    {
+      "id": "patients",
+      "group": "lifecycle",
+      "domain": "patients",
+      "screenName": "patients_registry",
+      "hashRoute": "#patients",
+      "title": "Картотека пациентов"
+    },
+    {
+      "id": "visit",
+      "group": "lifecycle",
+      "domain": "visit",
+      "screenName": "visit_chairside",
+      "hashRoute": "#visit",
+      "title": "Визит врача и медкарта приёма"
+    },
+    {
+      "id": "odontogram_studio",
+      "group": "lifecycle",
+      "domain": "odontogram",
+      "screenName": "odontogram_studio",
+      "hashRoute": "#odontogram-studio",
+      "title": "Одонтограмма Wheeler 2.5D / 3D"
+    },
+    {
+      "id": "treatment_plans",
+      "group": "lifecycle",
+      "domain": "treatment-plans",
+      "screenName": "treatment_plans",
+      "hashRoute": "#treatment-plans",
+      "title": "Конструктор планов лечения"
+    },
+    {
+      "id": "finance",
+      "group": "lifecycle",
+      "domain": "finance",
+      "screenName": "finance_cashbox",
+      "hashRoute": "#finance",
+      "title": "Касса и книга учёта"
+    },
+    {
+      "id": "inventory",
+      "group": "lifecycle",
+      "domain": "inventory",
+      "screenName": "inventory_stock",
+      "hashRoute": "#inventory",
+      "title": "Склад материалов и инструментов"
+    },
+    {
+      "id": "scanner",
+      "group": "lifecycle",
+      "domain": "sterilization",
+      "screenName": "sterilization_journal",
+      "hashRoute": "#scanner",
+      "title": "Журнал автоклавирования и стерилизации"
+    },
+    {
+      "id": "imaging",
+      "group": "lifecycle",
+      "domain": "imaging",
+      "screenName": "imaging_archive",
+      "hashRoute": "#imaging",
+      "title": "Архив рентген-снимков и КЛКТ"
+    },
+    {
+      "id": "analytics",
+      "group": "lifecycle",
+      "domain": "analytics",
+      "screenName": "analytics_overview",
+      "hashRoute": "#analytics",
+      "title": "Сводная аналитика клиники"
+    },
+    {
+      "id": "settings",
+      "group": "lifecycle",
+      "domain": "settings",
+      "screenName": "settings_main",
+      "hashRoute": "#settings",
+      "title": "Настройки клиники"
+    },
+    {
+      "id": "settings_staff",
+      "group": "settings",
+      "domain": "settings",
+      "screenName": "settings_staff",
+      "hashRoute": "#settings/staff",
+      "title": "Сотрудники и роли клиники"
+    },
+    {
+      "id": "settings_sources",
+      "group": "settings",
+      "domain": "settings",
+      "screenName": "settings_sources",
+      "hashRoute": "#settings/sources",
+      "title": "Источники снимков и интеграции"
+    },
+    {
+      "id": "lab_hub",
+      "group": "modals",
+      "domain": "lab",
+      "screenName": "lab_hub",
+      "hashRoute": "#clinical-modals-studio?modal=lab_hub",
+      "title": "Журнал нарядов зуботехнической лаборатории"
+    },
+    {
+      "id": "form043_print",
+      "group": "modals",
+      "domain": "documents",
+      "screenName": "clinical_record_print",
+      "hashRoute": "#clinical-modals-studio?modal=form043_print",
+      "title": "Печатная форма медкарты приёма"
+    },
+    {
+      "id": "patient_billing",
+      "group": "modals",
+      "domain": "finance",
+      "screenName": "patient_billing_plan",
+      "hashRoute": "#clinical-modals-studio?modal=patient_billing",
+      "title": "3-уровневый план и смета лечения"
+    },
+    {
+      "id": "cash_register",
+      "group": "modals",
+      "domain": "finance",
+      "screenName": "cash_register_modal",
+      "hashRoute": "#clinical-modals-studio?modal=cash_register",
+      "title": "Приём оплаты на кассе"
+    },
+    {
+      "id": "patient_mobile_portal",
+      "group": "portal",
+      "domain": "portal",
+      "screenName": "patient_mobile_portal",
+      "hashRoute": "#clinical-modals-studio?modal=patient_mobile_portal",
+      "title": "Личный кабинет пациента"
+    },
+    {
+      "id": "fiscal_receipt",
+      "group": "portal",
+      "domain": "finance",
+      "screenName": "fiscal_receipt",
+      "hashRoute": "#clinical-modals-studio?modal=fiscal_receipt",
+      "title": "Электронный чек с QR"
+    },
+    {
+      "id": "pipeline",
+      "group": "crm",
+      "domain": "pipeline",
+      "screenName": "treatment_pipeline",
+      "hashRoute": "#pipeline",
+      "title": "Воронка и координация лечения"
+    },
+    {
+      "id": "cbct_demo",
+      "group": "imaging",
+      "domain": "cbct",
+      "screenName": "cbct_darkroom_demo",
+      "baseUrl": "http://127.0.0.1:5173/?cbct=demo",
+      "hashRoute": "",
+      "readySelector": "[data-testid=\"cbct-studio-modal\"]",
+      "title": "КЛКТ 3D Darkroom студия"
+    },
+    {
+      "id": "cbct_tuner",
+      "group": "imaging",
+      "domain": "cbct",
+      "screenName": "cbct_tuner",
+      "baseUrl": "http://127.0.0.1:5173/?cbct=tuner",
+      "hashRoute": "",
+      "readySelector": "[data-testid=\"cbct-studio-modal\"]",
+      "title": "Калибровка КЛКТ-профиля"
+    }
+  ]
+}

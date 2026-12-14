@@ -81,14 +81,6 @@ foreach ($tz in $testZombies) {
     }
 }
 
-# 5. Очистка SQLite WAL
-Write-Host ""
-Write-Host "--- Очистка дискового мусора и сжатие WAL-файлов Antigravity ---" -ForegroundColor Yellow
-$pyScript = "C:\Clinic_MVP\dental-crm\scripts\antigravity_maintenance.py"
-if (Test-Path $pyScript) {
-    & python $pyScript
-}
-
 $freedMB = [math]::Round($freedRamBytes / 1MB, 1)
 Write-Host ""
 Write-Host "================================================================" -ForegroundColor Cyan

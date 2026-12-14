@@ -17,8 +17,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_ROOT = path.resolve(__dirname, "..");
 
-const DISPOSABLE_SCRIPT_RE = /^scripts\/(capture|take[_-]|recapture|screenshot|probe|debug|diagnose|inspect|fix[_-]|patch[_-]|scratch|dumb_llm)/i;
-export const MAX_SCRIPTS_CEILING = 350;
+export const DISPOSABLE_SCRIPT_RE =
+	/^scripts\/(?:capture|take[_-]|takeScreenshots|recapture|screenshot|snap[_-]|wait[_-]|redteam[_-]|visual_audit|probe|debug|diagnose|inspect|fix[_-]|patch[_-]|scratch|dumb_llm|gate\d+\/|smoke-.*-source\.mjs$)/i;
+/**
+ * Canonical scripts ceiling after H-2 / W02 purge (338 -> 201 files, +4 headroom = 205):
+ *  - 106 protected core (27 check*, 36 tests/, 9 config/hooks/manifests, 19 root runners/CLI, 4 seed*, 9 core lib/, 2 visual-harness/presets)
+ *  -  77 runtime smoke-* referenced by package.json / CI
+ *  -  12 lib/ helpers used by runtime smoke-*
+ *  -   6 domain assets/probes (2 art/, 2 hardware-probe.*, 2 ingest-ambient-music + test)
+ */
+export const MAX_SCRIPTS_CEILING = 205;
 
 function walkFiles(dir, out = []) {
 	if (!fs.existsSync(dir)) return out;
