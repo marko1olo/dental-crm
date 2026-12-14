@@ -403,7 +403,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 
 	return (
 		<div
-			className={`odontogram-stamp-palette w-full flex flex-col gap-2 px-2 py-1.5 rounded-2xl ${className.includes("border-0") ? "" : "border"} select-none md:pr-44 ${className}`.trim()}
+			className={`odontogram-stamp-palette w-full flex flex-col gap-2 max-md:gap-1 px-2 py-1.5 max-md:py-1 rounded-2xl ${className.includes("border-0") ? "" : "border"} select-none md:pr-44 ${className}`.trim()}
 			role="toolbar"
 			aria-label="Панель клинических штампов патологий одонтограммы"
 			data-testid="odontogram-stamp-palette"
@@ -429,9 +429,23 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 						/>
 					</div>
 				) : (
-					<span className="text-xs font-medium text-[var(--ink-muted)]">
-						Быстрые статусы:
-					</span>
+					<div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+						<span className="text-xs font-medium text-[var(--ink-muted)]">
+							Быстрые статусы:
+						</span>
+						{compact && activeCategory === "all" && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => setShowAllQuickStamps((prev) => !prev)}
+								className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11"
+								data-testid="toggle-all-quick-stamps-btn"
+							>
+								<span>{showAllQuickStamps ? "Свернуть" : `Ещё (+${STAMP_OPTIONS.length - CORE_QUICK_STAMP_STATES.size})`}</span>
+							</DenteButton>
+						)}
+					</div>
 				)}
 
 				<div className="flex items-center gap-1.5 shrink-0">
@@ -602,7 +616,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 						</DenteButton>
 					);
 				})}
-				{compact && activeCategory === "all" && (
+				{compact && activeCategory === "all" && showAllQuickStamps && (
 					<DenteButton
 						type="button"
 						variant="ghost"
@@ -611,7 +625,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 						className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11"
 						data-testid="toggle-all-quick-stamps-btn"
 					>
-						<span>{showAllQuickStamps ? "Свернуть" : `Ещё (+${STAMP_OPTIONS.length - CORE_QUICK_STAMP_STATES.size})`}</span>
+						<span>Свернуть</span>
 					</DenteButton>
 				)}
 			</div>

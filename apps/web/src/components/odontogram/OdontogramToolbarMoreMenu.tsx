@@ -114,7 +114,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 		) : null;
 
 		return (
-			<div className="relative shrink-0" ref={moreMenuRef}>
+			<div className="relative w-full md:w-auto shrink-0" ref={moreMenuRef}>
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -130,7 +130,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 							className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${props.isMoreMenuOpen ? "rotate-180 text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
 						/>
 					}
-					className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1 ${
+					className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1 ${
 						props.isMoreMenuOpen || isActiveIndicator
 							? "odontogram-tools-trigger-btn--active [&.dente-ui-btn]:border-[var(--primary)]/40"
 							: ""

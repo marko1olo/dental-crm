@@ -8,6 +8,11 @@ import React, { useCallback, useMemo } from "react";
 import type { ToothData } from "../ToothChart";
 import { AnatomicalTooth } from "../gate0/AnatomicalTooth";
 import { toothDataToGate0Flags } from "../gate0/gate0ToothAdapter";
+import {
+	Raster3dToothLayer,
+	Vector25dParityOverlay,
+	type OdontogramRenderMode,
+} from "../gate0/hybrid3d";
 
 export interface AnatomicalGate0CellProps {
 	readonly toothNumber: number;
@@ -15,7 +20,11 @@ export interface AnatomicalGate0CellProps {
 	readonly isSelected: boolean;
 	readonly isDark: boolean;
 	readonly zoom: number;
+	readonly renderMode?: OdontogramRenderMode | undefined;
+	readonly showGingivalMargin?: boolean | undefined;
 	readonly onClick?: ((e: React.MouseEvent<HTMLElement>, toothNumber: number) => void) | undefined;
+	readonly hasLeftBridgeNeighbor?: boolean | undefined;
+	readonly hasRightBridgeNeighbor?: boolean | undefined;
 }
 
 function getWheelerToothWidthClass(toothNumber: number): string {
@@ -44,6 +53,10 @@ function areAnatomicalGate0CellPropsEqual(
 	if (prev.isSelected !== next.isSelected) return false;
 	if (prev.isDark !== next.isDark) return false;
 	if (prev.zoom !== next.zoom) return false;
+	if (prev.renderMode !== next.renderMode) return false;
+	if (prev.showGingivalMargin !== next.showGingivalMargin) return false;
+	if (prev.hasLeftBridgeNeighbor !== next.hasLeftBridgeNeighbor) return false;
+	if (prev.hasRightBridgeNeighbor !== next.hasRightBridgeNeighbor) return false;
 	if (prev.onClick !== next.onClick) return false;
 
 	if (prev.toothData === next.toothData) return true;
@@ -56,6 +69,19 @@ function areAnatomicalGate0CellPropsEqual(
 	if (prev.toothData.postType !== next.toothData.postType) return false;
 	if (prev.toothData.periapicalLesion !== next.toothData.periapicalLesion) return false;
 	if (prev.toothData.rootResorptionStage !== next.toothData.rootResorptionStage) return false;
+	if (prev.toothData.bridgeRole !== next.toothData.bridgeRole) return false;
+	if (prev.toothData.gingivalRecession !== next.toothData.gingivalRecession) return false;
+	if (prev.toothData.pocketDepth !== next.toothData.pocketDepth) return false;
+	if (prev.toothData.pocketDepthMm !== next.toothData.pocketDepthMm) return false;
+	if (prev.toothData.maxPocketDepth !== next.toothData.maxPocketDepth) return false;
+	if (prev.toothData.furcation !== next.toothData.furcation) return false;
+	if (prev.toothData.furcationGrade !== next.toothData.furcationGrade) return false;
+	if (prev.toothData.canalObturation !== next.toothData.canalObturation) return false;
+	if (prev.toothData.calculus !== next.toothData.calculus) return false;
+	if (prev.toothData.hasSecondaryCaries !== next.toothData.hasSecondaryCaries) return false;
+	if (prev.toothData.hasApicoectomy !== next.toothData.hasApicoectomy) return false;
+	if (prev.toothData.bopSites !== next.toothData.bopSites) return false;
+	if (prev.toothData.clinicalData !== next.toothData.clinicalData) return false;
 
 	const prevSurfaces = prev.toothData.surfaces ?? [];
 	const nextSurfaces = next.toothData.surfaces ?? [];
@@ -73,7 +99,11 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 	isSelected,
 	isDark,
 	zoom,
+	renderMode = "raster3d",
+	showGingivalMargin = true,
 	onClick,
+	hasLeftBridgeNeighbor,
+	hasRightBridgeNeighbor,
 }) => {
 	const flags = useMemo(
 		() => toothDataToGate0Flags(toothData ?? { toothNumber, state: "Healthy" }),
@@ -81,6 +111,34 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 	);
 	const widthClass = getWheelerToothWidthClass(toothNumber);
 	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
+
+	const vectorLayers = useMemo(() => {
+		const rawState = String(toothData?.state ?? "").toLowerCase();
+		if (rawState === "veneer" && !flags.statusBadge) {
+			return { ...flags, statusBadge: "veneer" };
+		}
+		if (rawState === "planned_implant") {
+			return {
+				...flags,
+				implant: false,
+				roots: false,
+				crown: false,
+				statusBadge: flags.statusBadge ?? "implant",
+			};
+		}
+		if (
+			(toothData?.canalObturation || rawState === "resection" || rawState === "root_canal_treated") &&
+			!flags.crown &&
+			!flags.zirconiaCrown &&
+			!flags.composite &&
+			!flags.caries &&
+			!flags.guttaPercha &&
+			!flags.statusBadge
+		) {
+			return { ...flags, guttaPercha: true };
+		}
+		return flags;
+	}, [flags, toothData]);
 
 	const handleClick = useCallback(
 		(e: React.MouseEvent<HTMLElement>) => {
@@ -93,6 +151,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 		<div
 			data-testid={`anatomical-tooth-cell-${toothNumber}`}
 			data-tooth-number={toothNumber}
+			data-render-mode={renderMode}
 			onClick={handleClick}
 			className={`group relative flex flex-col items-center justify-start px-0 py-0.5 rounded-lg transition-all duration-150 cursor-pointer select-none shrink-0 ${widthClass} min-h-[116px] sm:min-h-[164px] ${
 				isSelected
@@ -100,15 +159,54 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 					: "hover:bg-[var(--paper-soft)] active:scale-95"
 			}`}
 		>
-			<div className="pointer-events-none flex items-center justify-center overflow-visible">
-				<AnatomicalTooth
-					toothNumber={toothNumber}
-					layers={flags}
-					isDark={isDark}
-					zoom={zoom}
-					badgeRadius={13.5}
-					badgeCy={isUpper ? 16 : 176}
-				/>
+			<div className="pointer-events-none flex items-center justify-center overflow-visible relative">
+				{renderMode === "raster3d" ? (
+					<Raster3dToothLayer
+						toothNumber={toothNumber}
+						toothData={toothData}
+						layers={flags}
+						isDark={isDark}
+						zoom={zoom}
+						showGingivalMargin={showGingivalMargin}
+						badgeRadius={13.5}
+						badgeCy={isUpper ? 16 : 176}
+						hasLeftBridgeNeighbor={hasLeftBridgeNeighbor}
+						hasRightBridgeNeighbor={hasRightBridgeNeighbor}
+					/>
+				) : (
+					<>
+						<Vector25dParityOverlay
+							toothNumber={toothNumber}
+							toothData={toothData}
+							layers={flags}
+							isDark={isDark}
+							zoom={zoom}
+							hasLeftBridgeNeighbor={hasLeftBridgeNeighbor}
+							hasRightBridgeNeighbor={hasRightBridgeNeighbor}
+							layerRole="bridge"
+						/>
+						<div className="relative z-[2]">
+							<AnatomicalTooth
+								toothNumber={toothNumber}
+								layers={vectorLayers}
+								isDark={isDark}
+								zoom={zoom}
+								badgeRadius={13.5}
+								badgeCy={isUpper ? 16 : 176}
+							/>
+						</div>
+						<Vector25dParityOverlay
+							toothNumber={toothNumber}
+							toothData={toothData}
+							layers={flags}
+							isDark={isDark}
+							zoom={zoom}
+							hasLeftBridgeNeighbor={hasLeftBridgeNeighbor}
+							hasRightBridgeNeighbor={hasRightBridgeNeighbor}
+							layerRole="overlay"
+						/>
+					</>
+				)}
 			</div>
 		</div>
 	);

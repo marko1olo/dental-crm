@@ -6,7 +6,7 @@
  * Мандаты 8ar, 8as, 8e (Автономия врача), 8b (Sweet spot <= 300 строк).
  */
 
-import React, { useCallback, useId, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { ToothData, ToothState } from "./ToothChart";
 import { AnatomicalGate0Row } from "./anatomicalDualArch/AnatomicalGate0Row";
 import {
@@ -14,8 +14,13 @@ import {
 	OdontogramIdPrefixContext,
 	OdontogramSharedDefsContext,
 } from "./gate0/OdontogramSharedDefsContext";
+import {
+	preloadOdontogram3dSprites,
+	useOdontogram3dDisplayStore,
+	type OdontogramRenderMode,
+} from "./gate0/hybrid3d";
 import { ToothHistoryChronicle } from "./ToothHistoryChronicle";
-import { History, Sparkles } from "lucide-react";
+import { History } from "lucide-react";
 
 export interface WheelerToothArchProps {
 	readonly patientId?: string | undefined;
@@ -34,6 +39,11 @@ export interface WheelerToothArchProps {
 	readonly isMixed?: boolean | undefined;
 	readonly pediatricMode?: boolean | undefined;
 	readonly mixedDentition?: boolean | undefined;
+	readonly renderMode?: OdontogramRenderMode | undefined;
+	readonly onRenderModeChange?: ((mode: OdontogramRenderMode) => void) | undefined;
+	readonly showGingivalMargin?: boolean | undefined;
+	readonly onShowGingivalMarginChange?: ((show: boolean) => void) | undefined;
+	readonly hideRenderModeSwitcher?: boolean | undefined;
 	readonly className?: string | undefined;
 	readonly showHistoryChronicleOnSelect?: boolean | undefined;
 }
@@ -70,12 +80,45 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	isMixed,
 	pediatricMode,
 	mixedDentition,
+	renderMode: renderModeProp,
+	onRenderModeChange,
+	showGingivalMargin: showGingivalMarginProp,
+	onShowGingivalMarginChange,
+	hideRenderModeSwitcher = false,
 	className,
 	showHistoryChronicleOnSelect = true,
 }) => {
 	const [activeHistoryTooth, setActiveHistoryTooth] = useState<number | null>(null);
 	const rawArchId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 	const archPrefix = `w-${rawArchId}`;
+
+	const storeRenderMode = useOdontogram3dDisplayStore((s) => s.renderMode);
+	const setStoreRenderMode = useOdontogram3dDisplayStore((s) => s.setRenderMode);
+	const storeShowGingivalMargin = useOdontogram3dDisplayStore((s) => s.showGingivalMargin);
+	const setStoreShowGingivalMargin = useOdontogram3dDisplayStore((s) => s.setShowGingivalMargin);
+
+	const effectiveRenderMode: OdontogramRenderMode = renderModeProp ?? storeRenderMode;
+	const effectiveShowGingivalMargin: boolean = showGingivalMarginProp ?? storeShowGingivalMargin;
+
+	const handleSelectRenderMode = useCallback(
+		(nextMode: OdontogramRenderMode) => {
+			if (onRenderModeChange) {
+				onRenderModeChange(nextMode);
+			} else {
+				setStoreRenderMode(nextMode);
+			}
+		},
+		[onRenderModeChange, setStoreRenderMode],
+	);
+
+	const handleToggleGingivalMargin = useCallback(() => {
+		const next = !effectiveShowGingivalMargin;
+		if (onShowGingivalMarginChange) {
+			onShowGingivalMarginChange(next);
+		} else {
+			setStoreShowGingivalMargin(next);
+		}
+	}, [effectiveShowGingivalMargin, onShowGingivalMarginChange, setStoreShowGingivalMargin]);
 
 	const map = useMemo(() => {
 		if (teethDataMap) return teethDataMap;
@@ -87,6 +130,18 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	}, [teethData, teethDataMap]);
 
 	const dark = isDark ?? (typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
+	const [isMobileViewport, setIsMobileViewport] = useState<boolean>(
+		() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches,
+	);
+	useEffect(() => {
+		if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+		const mq = window.matchMedia("(max-width: 767px)");
+		const sync = () => setIsMobileViewport(mq.matches);
+		sync();
+		mq.addEventListener("change", sync);
+		return () => mq.removeEventListener("change", sync);
+	}, []);
+	const effectiveZoom = isMobileViewport ? Math.min(zoom, 0.48) : zoom;
 
 	const handleToothClickInternal = useCallback(
 		(e: React.MouseEvent<HTMLElement>, num: number) => {
@@ -109,6 +164,12 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 		(isMixed || mixedDentition) ? "mixed" :
 		"adult"
 	);
+
+	useEffect(() => {
+		if (effectiveRenderMode === "raster3d") {
+			void preloadOdontogram3dSprites();
+		}
+	}, [effectiveRenderMode]);
 
 	const { q1, q2, q4, q3 } = useMemo(() => {
 		if (effectiveMode === "pediatric") {
@@ -139,13 +200,16 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 
 	return (
 		<div
+			dir="ltr"
 			className={`wheeler-tooth-arch-container w-full flex flex-col items-center select-none ${className ?? ""}`}
 			data-testid="wheeler-tooth-arch"
 			data-mode={mode}
 			data-dentition-mode={effectiveMode}
+			data-render-mode={effectiveRenderMode}
+			data-gingival-margin={effectiveShowGingivalMargin ? "on" : "off"}
 		>
 			{mode === "history" && (
-				<div className="w-full flex items-center justify-between px-2 py-1 mb-1 border-b border-[var(--line)] text-xs text-[var(--ink-muted)]">
+				<div className="hidden md:flex w-full items-center justify-between px-2 py-1 mb-1 border-b border-[var(--line)] text-xs text-[var(--ink-muted)]">
 					<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)]">
 						<History className="w-4 h-4 text-[var(--primary)]" />
 						<span>
@@ -176,12 +240,12 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 			<OdontogramIdPrefixContext.Provider value={archPrefix}>
 				<OdontogramSharedDefsContext.Provider value={true}>
 					<OdontogramGlobalSharedDefs idPrefix={archPrefix} />
-					<div className="md:hidden w-full flex items-center justify-between px-2 py-0.5 text-[11px] text-[var(--ink-muted)]">
+					<div className="md:hidden w-full flex items-center justify-between px-2 py-0 text-[11px] leading-[1.25] text-[var(--ink-muted)]">
 						<span>← Листайте зубную дугу →</span>
 						<span className="font-medium">18–28 / 48–38</span>
 					</div>
 					<div className="relative w-full max-w-[1000px] mx-auto">
-						<div className="w-full flex flex-col items-center justify-center gap-0.5 py-0.5 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+						<div className="w-full flex flex-col items-center justify-center gap-0.5 max-md:gap-0 py-0.5 max-md:py-0 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 							<AnatomicalGate0Row
 								isUpper={true}
 								leftTeeth={q1}
@@ -189,17 +253,83 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								teethDataMap={map}
 								selectedTeeth={selectedTeeth}
 								isDark={dark}
-								zoom={zoom}
+								zoom={effectiveZoom}
+								renderMode={effectiveRenderMode}
+								showGingivalMargin={effectiveShowGingivalMargin}
 								onToothClick={handleToothClickInternal}
 								archTitle={upperArchTitle}
 							/>
 
-							{/* Окклюзионная плоскость смыкания */}
-							<div className="w-full max-w-4xl flex items-center justify-center gap-3 my-0.5 order-2" title="Окклюзионная плоскость смыкания">
+							{/* Окклюзионная плоскость смыкания + компактный переключатель 3D / Вектор и десны */}
+							<div className="relative z-20 w-full max-w-4xl flex items-center justify-center gap-3 my-1 max-md:my-0 order-2" title="Окклюзионная плоскость смыкания">
 								<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
-								<span className="text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none">
+								<span className="text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none shrink-0">
 									Окклюзионная линия
 								</span>
+								{!hideRenderModeSwitcher && (
+									<div
+										className="inline-flex items-center gap-1.5 shrink-0"
+										data-testid="odontogram-render-mode-controls"
+									>
+										<div
+											role="tablist"
+											aria-label="Стиль отображения зубов"
+											data-testid="odontogram-render-mode-switcher"
+											className="dente-segmented-bar inline-flex items-center p-0.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]"
+										>
+											<button
+												type="button"
+												role="tab"
+												aria-selected={effectiveRenderMode === "raster3d"}
+												data-active={effectiveRenderMode === "raster3d" ? "true" : "false"}
+												data-testid="btn-render-mode-raster3d"
+												onClick={() => handleSelectRenderMode("raster3d")}
+												className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-3.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
+													effectiveRenderMode === "raster3d"
+														? "active"
+														: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+												}`}
+											>
+												3D-вид
+											</button>
+											<button
+												type="button"
+												role="tab"
+												aria-selected={effectiveRenderMode === "vector25d"}
+												data-active={effectiveRenderMode === "vector25d" ? "true" : "false"}
+												data-testid="btn-render-mode-vector25d"
+												onClick={() => handleSelectRenderMode("vector25d")}
+												className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-3.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
+													effectiveRenderMode === "vector25d"
+														? "active"
+														: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+												}`}
+											>
+												Вектор
+											</button>
+										</div>
+										<button
+											type="button"
+											aria-pressed={effectiveShowGingivalMargin}
+											data-testid="btn-arch-gingival-toggle"
+											onClick={handleToggleGingivalMargin}
+											title="Показать или скрыть линию десны"
+											className={`inline-flex items-center gap-1.5 h-7 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-3.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+												effectiveShowGingivalMargin
+													? "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)]"
+													: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+											}`}
+										>
+											<span
+												className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+													effectiveShowGingivalMargin ? "bg-[var(--primary)]" : "bg-[var(--ink-muted)]/40"
+												}`}
+												aria-hidden="true"
+											/>
+											<span>Десна</span>
+										</button>
+									</div>
+								)}
 								<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
 							</div>
 
@@ -210,7 +340,9 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								teethDataMap={map}
 								selectedTeeth={selectedTeeth}
 								isDark={dark}
-								zoom={zoom}
+								zoom={effectiveZoom}
+								renderMode={effectiveRenderMode}
+								showGingivalMargin={effectiveShowGingivalMargin}
 								onToothClick={handleToothClickInternal}
 								archTitle={lowerArchTitle}
 							/>

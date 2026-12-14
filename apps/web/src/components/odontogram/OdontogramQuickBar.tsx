@@ -51,7 +51,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 									data-testid={`odontogram-mode-btn-${option.mode}`}
 									onClick={() => props.handleModeSwitch(option.mode)}
 									leftIcon={<span className="max-md:hidden inline-flex items-center shrink-0">{option.icon}</span>}
-									className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-1.5 text-xs max-md:text-[11px] ${isActive ? "odontogram-toolbar__segment-btn--active" : ""}`}
+									className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2 max-md:px-2 text-xs max-md:text-xs ${isActive ? "odontogram-toolbar__segment-btn--active" : ""}`}
 								>
 									<span>{option.compactLabel || option.shortLabel}</span>
 								</DenteButton>
@@ -66,7 +66,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => props.onDentitionModeChange?.("adult")}
-								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-1.5 text-xs max-md:text-[11px] ${currentDentition === "adult" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
+								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2 max-md:px-2 text-xs max-md:text-xs ${currentDentition === "adult" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
 								title="Постоянный прикус взрослых (11–48, 32 зуба)"
 								data-testid="toolbar-dentition-adult"
 								aria-pressed={currentDentition === "adult"}
@@ -78,7 +78,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => props.onDentitionModeChange?.("pediatric")}
-								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-1.5 text-xs max-md:text-[11px] ${currentDentition === "pediatric" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
+								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2 max-md:px-2 text-xs max-md:text-xs ${currentDentition === "pediatric" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
 								title="Детский молочный прикус (51–85, 20 зубов)"
 								data-testid="toolbar-dentition-pediatric"
 								aria-pressed={currentDentition === "pediatric"}
@@ -90,7 +90,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => props.onDentitionModeChange?.("mixed")}
-								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-1.5 text-xs max-md:text-[11px] ${currentDentition === "mixed" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
+								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2 max-md:px-2 text-xs max-md:text-xs ${currentDentition === "mixed" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
 								title="Сменный прикус"
 								data-testid="toolbar-dentition-mixed"
 								aria-pressed={currentDentition === "mixed"}
@@ -103,15 +103,15 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 
 				{/* Island 2: 1-Click Sanitation + QuickActions Dropdown + MoreMenu */}
 				<div className="odontogram-toolbar__island odontogram-toolbar__island--right">
-					{/* Mandate 8e: 1-click physiological norm (Secondary inside Odontogram to keep 1 Primary CTA in VisitViewHeader) */}
+					{/* Mandate 8e: Calm Secondary Norm action inside toolbar (modal footer holds the single Primary CTA) */}
 					{props.onQuickStateChange && (
 						<DenteButton
 							type="button"
 							variant="secondary"
 							size="sm"
 							onClick={props.handleMarkIntactDentition}
-							className="odontogram-toolbar__btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 max-md:px-2.5 text-xs"
-							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
+							className="odontogram-toolbar__btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2.5 max-md:px-3 text-xs"
+							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />}
 							title="Физиологическая норма: вся зубная формула отмечается интактной"
 							data-testid="mark-intact-dentition-btn"
 						>
@@ -126,7 +126,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 						variant="secondary"
 						size="sm"
 						onClick={() => props.setIsLiveInvoiceOpen((prev) => !prev)}
-						className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 max-md:px-2 text-xs ${
+						className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2.5 max-md:px-2.5 text-xs ${
 							props.isLiveInvoiceOpen
 								? "odontogram-tools-trigger-btn--active"
 								: ""

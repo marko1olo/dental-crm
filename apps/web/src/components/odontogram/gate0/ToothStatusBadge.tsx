@@ -38,13 +38,13 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 			: len === 2
 				? r * 0.84
 				: len === 3
-					? r * 0.72
+					? r * 0.66
 					: len === 4
 						? r * 0.58
 						: r * 0.48;
 	const strokeWidth = Math.max(1.0, Number((r * 0.12).toFixed(1)));
-	const letterSpacing = len >= 5 ? "-0.05em" : len >= 4 ? "-0.03em" : len >= 3 ? "-0.02em" : undefined;
-	const pillHalfW = len >= 4 ? r * 1.48 : r * 1.28;
+	const letterSpacing = len >= 5 ? "-0.05em" : len >= 4 ? "-0.03em" : undefined;
+	const pillHalfW = len >= 4 ? r * 1.52 : r * 1.38;
 	const pillHalfH = r * 0.96;
 
 	return (

@@ -1,0 +1,191 @@
+[
+  {
+    "filename": "w57c_odontogram_3d_pc_light_1440x900.png",
+    "sizeKb": 258.1,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": 0,
+    "spriteStats": {
+      "dir": "ltr",
+      "renderMode": "raster3d",
+      "svg3dCount": 32,
+      "bridges": [
+        {
+          "id": "r3d-bridge-24",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-25",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-26",
+          "y": "446"
+        }
+      ],
+      "dupArchIds": 0
+    }
+  },
+  {
+    "filename": "w57c_odontogram_3d_closeup_pc_light.png",
+    "sizeKb": 175.5,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": 0,
+    "spriteStats": {
+      "dir": "ltr",
+      "renderMode": "raster3d",
+      "svg3dCount": 32,
+      "bridges": [
+        {
+          "id": "r3d-bridge-24",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-25",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-26",
+          "y": "446"
+        }
+      ],
+      "dupArchIds": 0
+    }
+  },
+  {
+    "filename": "w57c_odontogram_vector_pc_light_1440x900.png",
+    "sizeKb": 294.5,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": 0,
+    "spriteStats": {
+      "dir": "ltr",
+      "renderMode": "vector25d",
+      "svg3dCount": 32,
+      "bridges": [
+        {
+          "id": "r3d-bridge-24",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-25",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-26",
+          "y": "446"
+        }
+      ],
+      "dupArchIds": 0
+    }
+  },
+  {
+    "filename": "w57c_odontogram_3d_pc_dark_1440x900.png",
+    "sizeKb": 261.5,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": 0,
+    "spriteStats": {
+      "dir": "ltr",
+      "renderMode": "raster3d",
+      "svg3dCount": 32,
+      "bridges": [
+        {
+          "id": "r3d-bridge-24",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-25",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-26",
+          "y": "446"
+        }
+      ],
+      "dupArchIds": 0
+    }
+  },
+  {
+    "filename": "w57c_odontogram_3d_closeup_pc_dark.png",
+    "sizeKb": 180.3,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": 0,
+    "spriteStats": {
+      "dir": "ltr",
+      "renderMode": "raster3d",
+      "svg3dCount": 32,
+      "bridges": [
+        {
+          "id": "r3d-bridge-24",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-25",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-26",
+          "y": "446"
+        }
+      ],
+      "dupArchIds": 0
+    }
+  },
+  {
+    "filename": "w57c_odontogram_3d_mobile_light_390x844.png",
+    "sizeKb": 222.6,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": 0,
+    "spriteStats": {
+      "dir": "ltr",
+      "renderMode": "raster3d",
+      "svg3dCount": 32,
+      "bridges": [
+        {
+          "id": "r3d-bridge-24",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-25",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-26",
+          "y": "446"
+        }
+      ],
+      "dupArchIds": 0
+    }
+  },
+  {
+    "filename": "w57c_odontogram_3d_mobile_dark_390x844.png",
+    "sizeKb": 230.8,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": 0,
+    "spriteStats": {
+      "dir": "ltr",
+      "renderMode": "raster3d",
+      "svg3dCount": 32,
+      "bridges": [
+        {
+          "id": "r3d-bridge-24",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-25",
+          "y": "446"
+        },
+        {
+          "id": "r3d-bridge-26",
+          "y": "446"
+        }
+      ],
+      "dupArchIds": 0
+    }
+  }
+]

@@ -220,7 +220,7 @@ export const OdontogramActiveViewSlot: React.FC<
 				{onQuickStateChange && (
 					<div
 						data-testid="odontogram-unified-console"
-						className="odontogram-unified-console w-full flex flex-col gap-1.5 sm:gap-2.5 pt-2 sm:pt-3 border-t border-[var(--line)]"
+						className="odontogram-unified-console w-full flex flex-col gap-1.5 sm:gap-2.5 pt-2 sm:pt-3 max-md:pb-4 border-t border-[var(--line)]"
 					>
 						<div className="max-md:order-2 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full">
 							<OdontogramBatchBar

@@ -103,7 +103,7 @@ flowchart TD
 | 1 | `Neon-OmniOffline-W21` (`834b22a9`) | `0345`, `services/sync/**`, `services/offline/**`, `07B_*`, `08O_*` | `W21` + `HYB-05` (`syncEngine` pull + `TempIdResolver` + `MINE-39`) |
 | 2 | `Neon-DeepMines` (`10c0e7fa`) | `serverModules/index.ts`, `daemonScheduler`, `ai/privacy/**`, `speech*`, `mdlp`, `aesthetic*`, `05B_*` | разминирование `MINE-37`, `MINE-38`, `MINE-42` + доки |
 | 3 | `Neon-ElectronLanMobile` (`00d66436`) | `electron/**`, `native/mobile/**`, `pwa/**`, `omniPlatform/**`, `components/network/**`, `08N_*` | `HYB-GAP-3..4` (`:4443`, Standby/Branch демоны, мобилы/PWA) |
-| ⏸️ | `3` замороженных/ожидающих (`W57C`, `H-10`, `H-11`) | `odontogram`, `imaging/diag/photo`, `emr/visit/plans` | `W57C` на финальной L1-сдаче; `H-10` и `H-11` в работе |
+| ⏸️ | `2` активных (`H-10`, `H-11`) + `H-33 P2` / `W12B` | `imaging/diag/photo`, `emr/visit/plans`, `settings CSV`, `documents` | `H-7` (`d7ec64b3c7`) и `W57C` закрыты в `main`; активны `H-10`, `H-11` |
 
 **Очередь на освободившийся слот:** `H-33 P2` (после `H-7`) → `W12B` → `W13` → `H-42` (после `W57C`) → `W62` / `H-34` (`0361`).
 

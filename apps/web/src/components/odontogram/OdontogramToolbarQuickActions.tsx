@@ -449,9 +449,9 @@ export const OdontogramToolbarQuickActions: React.FC<OdontogramToolbarQuickActio
 			: "";
 
 		return (
-			<details className="group relative shrink-0">
+			<details className="group relative w-full md:w-auto shrink-0">
 				<summary
-					className="list-none odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px]"
+					className="list-none odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px]"
 					title="Выделение квадрантов, челюстей, инверсия и санация"
 					data-testid="odontogram-quick-actions-menu"
 				>
