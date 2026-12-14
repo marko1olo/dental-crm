@@ -506,11 +506,11 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 								]}
 							/>
 						</div>
-						<div className="flex items-center gap-1 md:gap-1.5 w-full md:w-auto">
+						<div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto">
 							<DenteButton
 								variant="secondary"
 								size="sm"
-								className="shrink-0 md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:px-2 max-md:text-xs"
+								className="shrink-0 max-md:flex-1 max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:px-2 max-md:text-xs md:w-auto"
 								onClick={() => void handleExportCsv()}
 								data-testid="executive-export-csv-btn"
 								clinicalAutonomy
@@ -524,7 +524,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 							<DenteButton
 								variant="secondary"
 								size="sm"
-								className="shrink-0 md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:px-2 max-md:text-xs"
+								className="shrink-0 max-md:flex-1 md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:px-2 max-md:text-xs"
 								onClick={() => void handleExportPdf()}
 								data-testid="executive-export-pdf-btn"
 								clinicalAutonomy
@@ -538,7 +538,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 							<DenteButton
 								variant="secondary"
 								size="sm"
-								className="shrink-0 md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:px-2 max-md:text-xs"
+								className="shrink-0 max-md:flex-1 md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:px-2 max-md:text-xs"
 								onClick={handlePrint}
 								clinicalAutonomy
 								leftIcon={isMobile ? undefined : <Printer className="w-3.5 h-3.5 shrink-0" />}
@@ -551,7 +551,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 								<DenteButton
 									variant="primary"
 									size="sm"
-									className="flex-1 min-w-0 md:flex-none md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:px-2 max-md:text-xs"
+									className="max-md:basis-full max-md:w-full md:flex-none md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:px-3 max-md:text-sm"
 									clinicalAutonomy
 									leftIcon={isMobile ? undefined : <Calculator className="w-3.5 h-3.5 shrink-0" />}
 									onClick={() => {

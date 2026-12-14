@@ -428,22 +428,26 @@ html[data-a11y-font="xx-large"] body {
 html[data-a11y-font="x-large"] .topbar,
 html[data-a11y-font="xx-large"] .topbar {
 	font-size: 13px;
-	gap: 8px;
-	padding-inline: 12px;
-	overflow: hidden;
+	height: 52px;
+	min-height: 52px;
+	max-height: none;
+	gap: 6px;
+	padding-inline: 10px;
+	overflow: visible;
 }
 
 html[data-a11y-font="x-large"] .topbar-context,
 html[data-a11y-font="xx-large"] .topbar-context {
-	flex: 0 1 230px;
+	flex: 0 1 auto;
 	min-width: 0;
-	max-width: 230px;
+	max-width: 280px;
+	gap: 6px;
 }
 
 html[data-a11y-font="x-large"] .topbar-clinic,
 html[data-a11y-font="xx-large"] .topbar-clinic {
 	min-width: 0;
-	max-width: 190px;
+	max-width: 155px;
 	flex-shrink: 1;
 }
 
@@ -451,9 +455,43 @@ html[data-a11y-font="xx-large"] .topbar .eyebrow {
 	display: none;
 }
 
+html[data-a11y-font="x-large"] .topbar .topbar-command-hub,
 html[data-a11y-font="xx-large"] .topbar .topbar-command-hub {
-	flex: 1 1 180px;
-	min-width: 165px;
+	flex: 1 1 132px;
+	min-width: 128px;
+	gap: 4px;
+}
+
+html[data-a11y-font="x-large"] .topbar #topbar-command-hud-btn,
+html[data-a11y-font="xx-large"] .topbar #topbar-command-hud-btn {
+	min-width: 88px;
+	padding-inline: 10px;
+	justify-content: flex-start;
+}
+
+html[data-a11y-font="x-large"] .topbar .dente-ui-btn,
+html[data-a11y-font="xx-large"] .topbar .dente-ui-btn {
+	height: 36px;
+	min-height: 36px;
+	max-height: 36px;
+	padding-inline: 9px;
+	gap: 5px;
+	font-size: 13px;
+}
+
+html[data-a11y-font="x-large"] .topbar .dente-ui-btn--icon-only,
+html[data-a11y-font="xx-large"] .topbar .dente-ui-btn--icon-only,
+html[data-a11y-font="x-large"] .topbar .btn-header-voice-search,
+html[data-a11y-font="xx-large"] .topbar .btn-header-voice-search {
+	width: 36px;
+	min-width: 36px;
+	padding-inline: 0;
+}
+
+html[data-a11y-font="x-large"] .topbar .dente-ui-btn svg,
+html[data-a11y-font="xx-large"] .topbar .dente-ui-btn svg {
+	width: 14px;
+	height: 14px;
 }
 
 html[data-a11y-font="xx-large"] .topbar kbd {
@@ -488,15 +526,18 @@ html[data-a11y-font="x-large"] .sidebar nav,
 html[data-a11y-font="xx-large"] .sidebar nav {
 	flex: 1 1 0%;
 	min-height: 0;
-	gap: 1px;
-	padding-bottom: 4px;
+	overflow-y: auto;
+	overflow-x: hidden;
+	gap: 2px;
+	padding: 0 2px 6px 0;
 }
 
 html[data-a11y-font="x-large"] .sidebar .nav-item,
 html[data-a11y-font="xx-large"] .sidebar .nav-item {
-	padding: 4.5px 8px;
-	min-height: 38px;
-	line-height: 1.2;
+	flex-shrink: 0;
+	padding: 6px 9px;
+	min-height: 40px;
+	line-height: 1.25;
 }
 
 html[data-a11y-font="x-large"] .sidebar .nav-copy,

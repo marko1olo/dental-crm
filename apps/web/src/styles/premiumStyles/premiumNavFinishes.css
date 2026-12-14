@@ -14,7 +14,6 @@
 
 .nav-item:hover {
 	background: rgba(255, 255, 255, 0.05);
-	transform: translateX(4px);
 	border: 1px solid var(--glass-border);
 	color: var(--text-primary);
 }
@@ -25,7 +24,6 @@
 	box-shadow: var(--shadow-1);
 	color: #fff;
 	text-shadow: none;
-	transform: scale(1.02);
 }
 
 .nav-item.active::before {

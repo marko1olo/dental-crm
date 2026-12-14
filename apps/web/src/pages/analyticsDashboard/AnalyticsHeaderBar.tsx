@@ -119,11 +119,11 @@ export function AnalyticsHeaderBar({
 				</h2>
 
 				{/* Навигация по подразделам аналитики */}
-				<div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto max-w-full min-w-0">
+				<div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0 w-full sm:w-auto">
 					<DenteSegmented
 						ariaLabel="Разделы аналитики"
 						size="sm"
-						className="[&_[role=tab]]:max-md:min-h-[44px] [&_[role=tab]]:max-md:h-11 [&_[role=tab]]:max-md:px-2.5 max-sm:[&_[role=tab]]:px-2"
+						className="max-w-full [&_[role=tab]]:max-md:min-h-[44px] [&_[role=tab]]:max-md:h-11 [&_[role=tab]]:max-md:px-2.5 max-sm:[&_[role=tab]]:px-2"
 						value={analyticsSection}
 						onChange={(val) => {
 							setAnalyticsSection(val);

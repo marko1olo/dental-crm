@@ -37,7 +37,7 @@ export function WorkspaceTopBarStatusAndSearch({
 
 			{/* Название клиники и дата */}
 			<div
-				className={`topbar-clinic ${hasBranchSelector ? "hidden sm:flex" : "flex"} flex-1 sm:flex-initial min-w-0 sm:max-w-[180px] lg:max-w-[210px] 2xl:max-w-[260px] flex-col justify-center leading-tight`}
+				className={`topbar-clinic ${hasBranchSelector ? "hidden sm:flex sm:max-w-[180px] lg:max-w-[210px] 2xl:max-w-[260px]" : "flex sm:max-w-[240px] lg:max-w-[290px] 2xl:max-w-[340px]"} flex-1 sm:flex-initial min-w-0 flex-col justify-center leading-tight`}
 			>
 				<p className="eyebrow truncate leading-none text-xs m-0 mb-0.5 text-[var(--muted)] hidden sm:block">
 					{formattedDate.replace(" г.", "").replace(",", " ·")}

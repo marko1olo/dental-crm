@@ -244,7 +244,7 @@ body {
 .sidebar .nav-item {
 	transition: all var(--transition-fast);
 	border-radius: 8px;
-	margin: 0 8px;
+	margin: 0;
 }
 .sidebar .nav-item:hover {
 	background: rgba(255, 255, 255, 0.08);

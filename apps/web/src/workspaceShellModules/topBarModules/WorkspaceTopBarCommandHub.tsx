@@ -110,11 +110,11 @@ export function WorkspaceTopBarCommandHub() {
 				id="topbar-command-hud-btn"
 				data-testid="topbar-command-hud-btn"
 				onClick={() => handleOpenCommandHud()}
-				className="flex-1 min-w-0 justify-between px-2.5 sm:px-3 bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+				className="flex-1 min-w-[76px] sm:min-w-[88px] justify-start sm:justify-between px-2.5 sm:px-3 bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title={workspaceTopbarLabels.commandHud.title}
 				aria-label={workspaceTopbarLabels.commandHud.label}
 				rightIcon={
-					<kbd className="topbar-kbd-shortcut hidden min-[1360px]:inline-flex items-center text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0">
+					<kbd className="topbar-kbd-shortcut hidden min-[1560px]:inline-flex items-center text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0">
 						Ctrl+K
 					</kbd>
 				}
