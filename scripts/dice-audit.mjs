@@ -1224,7 +1224,7 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 				);
 			const hasManualIdempotencyInsert = /\.insert\s*\(\s*idempotencyKeys\s*\)/.test(codeOnlyBody);
 			const hasInlineWebhookVerifier =
-				/verify\w*Signature|verify\w*Webhook|verifySecret|secretHeader|verifyProdoctorovWebhookAuth|verifyClinicMedflexSignature|authenticatePbxWebhook|handleInstantAck|guardReceiptCall|receiptSecretMatches|hmac|timingSafeEqual|timingSafeSecretEqual|webhookSecret|telegramSecret|secretToken|x-telegram-bot-api-secret-token|\bsignature\b/i.test(
+				/verify\w*Signature|verify\w*Webhook|verify\w*Ed25519|verifySecret|secretHeader|verifyProdoctorovWebhookAuth|verifyClinicMedflexSignature|authenticatePbxWebhook|handleInstantAck|guardReceiptCall|receiptSecretMatches|hmac|timingSafeEqual|timingSafeSecretEqual|webhookSecret|telegramSecret|secretToken|x-telegram-bot-api-secret-token|\bsignature\b/i.test(
 					codeOnlyBody,
 				);
 			const hasPreHookWebhookVerifier =
