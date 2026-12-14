@@ -237,7 +237,7 @@ export class FiscalQueueManager {
 					organizationId,
 					patientId,
 					visitId: visitId || null,
-					amountKopecks: totalKopecks,
+					amountKopecks: BigInt(totalKopecks),
 					method: method === "sbp" ? "online" : method,
 					status: "paid",
 					paidAt: now,

@@ -7,6 +7,7 @@ import {
 import { and, eq, ilike, sql } from "drizzle-orm";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { appointments, services } from "../../db/schema.js";
+import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 
 export async function routeTier0DeterministicWithDb(input: {
@@ -75,13 +76,16 @@ export async function routeTier0DeterministicWithDb(input: {
 					.orderBy(services.title)
 					.limit(8),
 			);
-			const formatted = rows.map((r) => ({
-				id: r.id,
-				code: r.code,
-				title: r.title,
-				priceKopecks: r.priceKopecks,
-				priceDisplay: formatKopecksHumanRu(r.priceKopecks),
-			}));
+			const formatted = rows.map((r) => {
+				const safeKop = toSafeKopecksNumber(r.priceKopecks ?? 0n);
+				return {
+					id: r.id,
+					code: r.code,
+					title: r.title,
+					priceKopecks: safeKop,
+					priceDisplay: formatKopecksHumanRu(safeKop),
+				};
+			});
 			const summary =
 				formatted.length === 0
 					? `В прейскуранте не найдено активных позиций по запросу «${query}».`

@@ -530,7 +530,7 @@ export async function runFraudAuditScanInTx(
 				entityType: alert.entityType,
 				entityId: alert.entityId,
 				actorUserId: alert.actorUserId,
-				estimatedExposureKopecks: alert.estimatedExposureKopecks,
+				estimatedExposureKopecks: BigInt(alert.estimatedExposureKopecks),
 				evidence: alert.evidence,
 				status: "open",
 				dedupeKey: alert.dedupeKey,

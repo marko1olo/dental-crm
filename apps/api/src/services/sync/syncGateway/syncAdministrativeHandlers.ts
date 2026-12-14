@@ -270,7 +270,7 @@ export class SyncAdministrativeHandlers {
 					invoiceId: isValidUuid(payload.invoiceId) ? String(payload.invoiceId) : null,
 					documentId: isValidUuid(payload.documentId) ? String(payload.documentId) : null,
 					clientMutationId,
-					amountKopecks: Number(absAmount),
+					amountKopecks: absAmount,
 					method: methodForRecord,
 					status: "planned",
 					payerFullName: payload.payerFullName ? String(payload.payerFullName) : null,
@@ -432,7 +432,7 @@ export class SyncAdministrativeHandlers {
 			const [updated] = await tx
 				.update(patientInvoices)
 				.set({
-					totalPriceKopecks: Number(totalPriceKopecks),
+					totalPriceKopecks,
 					status: status ?? existingInvoice.status,
 					isSynced: true,
 				})
@@ -458,7 +458,7 @@ export class SyncAdministrativeHandlers {
 				patientId,
 				treatmentPlanId,
 				visitId,
-				totalPriceKopecks: Number(totalPriceKopecks),
+				totalPriceKopecks,
 				status,
 				isSynced: true,
 			})

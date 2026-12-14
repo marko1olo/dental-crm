@@ -410,7 +410,7 @@ export async function registerSupplyEdoRoutes(
 					supplierItemName: body.supplierItemName,
 					inventoryItemId: body.inventoryItemId,
 					packMultiplier: body.packMultiplier,
-					lastUnitCostKopecks: body.lastUnitCostKopecks ?? 0,
+					lastUnitCostKopecks: BigInt(body.lastUnitCostKopecks ?? 0),
 					lastMatchedAt: new Date(),
 				})
 				.onConflictDoUpdate({
@@ -424,7 +424,7 @@ export async function registerSupplyEdoRoutes(
 						inventoryItemId: body.inventoryItemId,
 						packMultiplier: body.packMultiplier,
 						...(body.lastUnitCostKopecks !== undefined
-							? { lastUnitCostKopecks: body.lastUnitCostKopecks }
+							? { lastUnitCostKopecks: BigInt(body.lastUnitCostKopecks) }
 							: {}),
 						lastMatchedAt: new Date(),
 						updatedAt: new Date(),

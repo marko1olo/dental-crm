@@ -91,7 +91,7 @@ export async function writeOffExpiredOrScrap(
 		})
 		.where(eq(inventoryItems.id, inv.id));
 
-	const resolvedScrapCostKopecks = Number(
+	const resolvedScrapCostKopecks = BigInt(
 		batchFound?.purchasePricePerUnitKopecks ??
 			inv.unitCostKopecks ??
 			rublesToKopecks(Number(batchFound?.purchasePricePerUnit ?? 0)),

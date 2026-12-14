@@ -12,6 +12,7 @@ import {
 	treatmentPlanItemsNew,
 	treatmentPlans,
 } from "../../db/schema.js";
+import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { AestheticPerioServiceError } from "./perioTimelineAndRecallService.js";
 
 async function assertGnathoPatient(
@@ -119,15 +120,15 @@ export async function createGnathoAssessment(
 				name: `Сплинт-терапия: окклюзионная шина (${input.splintType})`,
 				quantity: 1,
 				price: kopecksToRubles(input.splintFeeKopecks).toFixed(2),
-				priceKopecks: input.splintFeeKopecks,
+				priceKopecks: BigInt(input.splintFeeKopecks),
 				doctorId: userId,
 			});
-			const nextTotal = plan.totalPriceKopecks + input.splintFeeKopecks;
+			const nextTotal = plan.totalPriceKopecks + BigInt(input.splintFeeKopecks);
 			await tx
 				.update(treatmentPlans)
 				.set({
 					totalPriceKopecks: nextTotal,
-					totalPrice: kopecksToRubles(nextTotal).toFixed(2),
+					totalPrice: kopecksToRubles(toSafeKopecksNumber(nextTotal)).toFixed(2),
 					updatedAt: new Date(),
 				})
 				.where(eq(treatmentPlans.id, plan.id));

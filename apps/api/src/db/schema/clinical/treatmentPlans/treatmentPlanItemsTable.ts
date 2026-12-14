@@ -46,12 +46,12 @@ export const serviceCatalogItems = pgTable(
 		/*
 		 * Прайс клиники хранит копейки.
 		 */
-		priceKopecks: bigint("price_kopecks", { mode: "number" })
+		priceKopecks: bigint("price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		basePriceKopecks: bigint("base_price_kopecks", { mode: "number" })
+			.default(0n),
+		basePriceKopecks: bigint("base_price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		durationMinutes: integer("duration_minutes").notNull().default(30),
 		taxDeductible: boolean("tax_deductible").notNull().default(true),
 		taxDeductionCode: text("tax_deduction_code"),
@@ -66,13 +66,13 @@ export const serviceCatalogItems = pgTable(
 			.notNull()
 			.default(false),
 		nsiServiceId: text("nsi_service_id"),
-		materialsCostKopecks: bigint("materials_cost_kopecks", { mode: "number" })
+		materialsCostKopecks: bigint("materials_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		labCostKopecks: bigint("lab_cost_kopecks", { mode: "number" })
+			.default(0n),
+		labCostKopecks: bigint("lab_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		salaryPriceKopecks: bigint("salary_price_kopecks", { mode: "number" }),
+			.default(0n),
+		salaryPriceKopecks: bigint("salary_price_kopecks", { mode: "bigint" }),
 		tierPrices: jsonb("tier_prices").default(sql`'{}'::jsonb`),
 		fiscalCategory: text("fiscal_category").notNull().default("medical_service"),
 		vatRateOverride: text("vat_rate_override"),
@@ -132,15 +132,15 @@ export const treatmentItems = pgTable(
 		quantity: numeric("quantity", { precision: 10, scale: 2 })
 			.notNull()
 			.default("1"),
-		priceKopecks: bigint("price_kopecks", { mode: "number" })
+		priceKopecks: bigint("price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "number" })
+			.default(0n),
+		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		discountKopecks: bigint("discount_kopecks", { mode: "number" })
+			.default(0n),
+		discountKopecks: bigint("discount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		status: treatmentPlanItemStatus("status").notNull().default("proposed"),
 		plannedDoctorUserId: uuid("planned_doctor_user_id").references(
 			() => users.id,
@@ -203,16 +203,16 @@ export const treatmentPlanItemsNew = pgTable(
 		discount: numeric("discount", { precision: 12, scale: 2 })
 			.notNull()
 			.default("0"),
-		priceKopecks: bigint("price_kopecks", { mode: "number" }).notNull().default(0),
-		discountKopecks: bigint("discount_kopecks", { mode: "number" }).notNull().default(0),
+		priceKopecks: bigint("price_kopecks", { mode: "bigint" }).notNull().default(0n),
+		discountKopecks: bigint("discount_kopecks", { mode: "bigint" }).notNull().default(0n),
 		phase: integer("phase").notNull().default(1),
 		isBundle: boolean("is_bundle").notNull().default(false),
 		commissionAmount: numeric("commission_amount", { precision: 12, scale: 2 })
 			.notNull()
 			.default("0"),
-		commissionKopecks: bigint("commission_kopecks", { mode: "number" })
+		commissionKopecks: bigint("commission_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		doctorId: uuid("doctor_id").references(() => users.id),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
@@ -259,9 +259,9 @@ export const portalBudgetTokens = pgTable(
 		authMethod: varchar("auth_method", { length: 32 }).notNull().default("phone_last4"),
 		verbalPinHash: text("verbal_pin_hash"),
 		items: jsonb("items").notNull().default(sql`'[]'::jsonb`),
-		totalPriceKopecks: bigint("total_price_kopecks", { mode: "number" }).notNull().default(0),
-		discountKopecks: bigint("discount_kopecks", { mode: "number" }).notNull().default(0),
-		netTotalKopecks: bigint("net_total_kopecks", { mode: "number" }).notNull().default(0),
+		totalPriceKopecks: bigint("total_price_kopecks", { mode: "bigint" }).notNull().default(0n),
+		discountKopecks: bigint("discount_kopecks", { mode: "bigint" }).notNull().default(0n),
+		netTotalKopecks: bigint("net_total_kopecks", { mode: "bigint" }).notNull().default(0n),
 		currency: varchar("currency", { length: 8 }).notNull().default("RUB"),
 		failedAttempts: integer("failed_attempts").notNull().default(0),
 		totalFailures: integer("total_failures").notNull().default(0),

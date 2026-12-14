@@ -6,6 +6,7 @@ import {
 	treatmentPlanStages,
 	treatmentPlans,
 } from "../../db/schema.js";
+import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	type PublicClinicBrandingSummary,
@@ -327,7 +328,9 @@ export async function loadPublicBudgetShowcaseData(
 						summaryNames.push(title);
 					}
 					const qty = Math.max(1, item.quantity ?? 1);
-					const net = Math.max(0, (item.priceKopecks ?? 0) * qty - (item.discountKopecks ?? 0));
+					const itemPriceKop = toSafeKopecksNumber(item.priceKopecks ?? 0n);
+					const itemDiscountKop = toSafeKopecksNumber(item.discountKopecks ?? 0n);
+					const net = Math.max(0, itemPriceKop * qty - itemDiscountKop);
 					totalKopecks += net;
 				}
 
@@ -373,7 +376,9 @@ export async function loadPublicBudgetShowcaseData(
 						summaryNames.push(title);
 					}
 					const qty = Math.max(1, item.quantity ?? 1);
-					const net = Math.max(0, (item.priceKopecks ?? 0) * qty - (item.discountKopecks ?? 0));
+					const itemPriceKop = toSafeKopecksNumber(item.priceKopecks ?? 0n);
+					const itemDiscountKop = toSafeKopecksNumber(item.discountKopecks ?? 0n);
+					const net = Math.max(0, itemPriceKop * qty - itemDiscountKop);
 					totalKopecks += net;
 				}
 

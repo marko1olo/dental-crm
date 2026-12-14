@@ -181,7 +181,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 							eq(sberbankTransactions.patientId, auth.patientId),
 							eq(sberbankTransactions.invoiceId, invoiceId),
 							eq(sberbankTransactions.status, "WAITING_FOR_CARD"),
-							eq(sberbankTransactions.amountKopecks, amountKopecks),
+							eq(sberbankTransactions.amountKopecks, BigInt(amountKopecks)),
 						),
 					)
 					.orderBy(desc(sberbankTransactions.createdAt))
@@ -203,7 +203,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 					patientId: auth.patientId,
 					invoiceId: invoiceId || null,
 					orderId: qrId,
-					amountKopecks,
+					amountKopecks: BigInt(amountKopecks),
 					status: "WAITING_FOR_CARD",
 				});
 			}
@@ -352,7 +352,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 						invoiceId: invoiceCheck.invoice.id,
 						visitId: invoiceCheck.invoice.visitId ?? null,
 						orderId,
-						amountKopecks: invoiceCheck.amountKopecks,
+						amountKopecks: BigInt(invoiceCheck.amountKopecks),
 						status: "WAITING_FOR_CARD",
 					})
 					.onConflictDoNothing();
@@ -593,7 +593,7 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 						visitId: inv.visitId ?? null,
 						documentId: inv.id,
 						invoiceId: inv.id,
-						amountKopecks: paidKopecksNow,
+						amountKopecks: BigInt(paidKopecksNow),
 						method: "online",
 						status: "paid",
 						paidAt: now,

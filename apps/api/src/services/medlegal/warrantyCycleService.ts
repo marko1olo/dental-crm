@@ -17,6 +17,7 @@ import {
 	warrantyCheckupCycles,
 	warrantyClaims,
 } from "../../db/schema.js";
+import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { enqueueMessage } from "../communications/dispatcher.js";
 import {
 	clinicTimeZone,
@@ -600,9 +601,7 @@ export async function createWarrantyClaimInTx(
 
 			if (origPayment) {
 				// Art. 138 TK RF 20% cap guard relative to payment basis
-				const capKopecks = Math.floor(
-					(Number(origPayment.amountKopecks) * 20) / 100,
-				);
+				const capKopecks = toSafeKopecksNumber(origPayment.amountKopecks / 5n);
 				actualClawbackKopecks = Math.min(
 					params.body.clawbackCandidateKopecks,
 					Math.max(0, capKopecks),
@@ -624,8 +623,8 @@ export async function createWarrantyClaimInTx(
 							invoiceId: origPayment.invoiceId ?? null,
 							sourcePeriodMonth: currentMonth,
 							targetPeriodMonth: currentMonth,
-							refundAmountKopecks: 0,
-							clawbackAmountKopecks: actualClawbackKopecks,
+							refundAmountKopecks: 0n,
+							clawbackAmountKopecks: BigInt(actualClawbackKopecks),
 							status: "pending",
 							reason: `Гарантийная переделка: ${params.body.defectDescription.slice(0, 200)}`,
 						})

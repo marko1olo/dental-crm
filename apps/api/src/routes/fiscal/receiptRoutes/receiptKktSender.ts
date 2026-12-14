@@ -246,7 +246,7 @@ export async function finalizeKktPrintAndBuffer(
 					visitId: data.visitId || null,
 					method: data.electronicCardKopecks ? "card" : data.sbpKopecks ? "online" : "cash",
 					status: "paid",
-					amountKopecks: totalKop,
+					amountKopecks: BigInt(totalKop),
 					paidAt: now,
 					clientMutationId: data.clientMutationId,
 					note: `Фискальный платёж (${data.operationType})`,

@@ -840,7 +840,7 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 					),
 				);
 			assert.equal(alerts.length, 1);
-			assert.equal(alerts[0]?.estimatedExposureKopecks, 20_000);
+			assert.equal(alerts[0]?.estimatedExposureKopecks, 20_000n);
 		});
 	});
 

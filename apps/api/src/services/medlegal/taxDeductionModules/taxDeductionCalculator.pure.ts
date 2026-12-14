@@ -138,13 +138,16 @@ function scaleSplitToNetCapBigInt(
  */
 export function splitPaymentDeductionKopecks(
 	payment: {
-		amountKopecks: number;
+		amountKopecks: number | bigint;
 		taxDeductionCode: string | null;
 		fiscalReceipt: unknown;
 	},
 	netCapKopecks?: bigint,
 ): TaxSplitResult {
-	const rawAmount = BigInt(Math.max(0, Math.trunc(payment.amountKopecks)));
+	const rawAmount =
+		typeof payment.amountKopecks === "bigint"
+			? (payment.amountKopecks > 0n ? payment.amountKopecks : 0n)
+			: BigInt(Math.max(0, Math.trunc(payment.amountKopecks)));
 	if (rawAmount === 0n) return { code1Kopecks: 0, code2Kopecks: 0 };
 	if (isReturnOrRefundedReceipt(payment.fiscalReceipt)) {
 		return { code1Kopecks: 0, code2Kopecks: 0 };

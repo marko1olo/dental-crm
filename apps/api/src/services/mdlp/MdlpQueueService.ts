@@ -235,7 +235,7 @@ export class MdlpQueueService {
 								doctorId: item.doctorId ?? existing.doctorId,
 								costKopecks:
 									resolvedCostKopecks != null
-										? resolvedCostKopecks
+										? BigInt(resolvedCostKopecks)
 										: existing.costKopecks,
 								updatedAt: new Date(),
 							})
@@ -254,7 +254,7 @@ export class MdlpQueueService {
 						series: item.series ?? null,
 						expirationDate: item.expirationDate,
 						status: "queued",
-						costKopecks: resolvedCostKopecks ?? null,
+						costKopecks: resolvedCostKopecks != null ? BigInt(resolvedCostKopecks) : null,
 						patientId: item.patientId ?? null,
 						visitId: item.visitId ?? null,
 						doctorId: item.doctorId ?? null,

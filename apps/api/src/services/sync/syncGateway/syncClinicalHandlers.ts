@@ -708,9 +708,9 @@ export class SyncClinicalHandlers {
 					toothCode: merged.toothCode ? String(merged.toothCode) : null,
 					title,
 					quantity: String(merged.quantity ?? "1"),
-					priceKopecks: Number(priceKopecks),
-					unitPriceKopecks: Number(unitPriceKopecks),
-					discountKopecks: Number(discountKopecks),
+					priceKopecks,
+					unitPriceKopecks,
+					discountKopecks,
 					status: normalizeItemStatus(merged.status, "proposed"),
 					plannedDoctorUserId: isValidUuid(merged.plannedDoctorUserId)
 						? String(merged.plannedDoctorUserId)

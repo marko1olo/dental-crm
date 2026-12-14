@@ -2,6 +2,7 @@
  * crmWarehouseLabSeederModule.ts — ZTL Dental Lab Orders, FEFO Warehouse Inventory, and CRM Leads (Layer 2).
  */
 
+import { rublesToKopecks } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import {
 	crmLeads,
@@ -314,8 +315,8 @@ export async function seedWarehouseAndInventory(
 				stockQuantity: itemData.stockQuantity,
 				minQty: itemData.minQty,
 				pricePerUnit: itemData.pricePerUnit,
-				unitCostKopecks: Math.round(Number(itemData.unitCostRub) * 100),
-				pricePerUnitKopecks: Math.round(Number(itemData.pricePerUnit) * 100),
+				unitCostKopecks: BigInt(rublesToKopecks(Number(itemData.unitCostRub))),
+				pricePerUnitKopecks: BigInt(rublesToKopecks(Number(itemData.pricePerUnit))),
 				lotNumber: itemData.lotNumber,
 				expirationDate: itemData.expirationDate,
 			})

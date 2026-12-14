@@ -29,6 +29,7 @@ import {
 	treatmentPlans,
 } from "../../../db/schema.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
+import { toSafeKopecksNumber } from "../../../lib/moneyBigint.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { resolveEffectiveSettings } from "../../settings/clinicSettingsEngine.js";
 import type {
@@ -291,14 +292,14 @@ export class PlanNegotiationAiPlugin implements BotPlugin {
 			const overrideMap = new Map<string, number>();
 			for (const o of overrideRows) {
 				if (o.priceKopecks !== null) {
-					overrideMap.set(o.serviceId, o.priceKopecks);
+					overrideMap.set(o.serviceId, toSafeKopecksNumber(o.priceKopecks));
 				}
 			}
 
 			const allowedKopecks = new Set<number>();
 			const catalogSummaryLines: string[] = [];
 			for (const item of catalogRows) {
-				const kopecks = overrideMap.get(item.id) ?? item.priceKopecks;
+				const kopecks = overrideMap.get(item.id) ?? toSafeKopecksNumber(item.priceKopecks);
 				if (kopecks > 0) {
 					allowedKopecks.add(kopecks);
 					if (catalogSummaryLines.length < 25) {
@@ -335,9 +336,10 @@ export class PlanNegotiationAiPlugin implements BotPlugin {
 					)
 					.limit(10);
 				for (const pl of planRows) {
-					if (pl.totalPriceKopecks > 0) {
-						allowedKopecks.add(pl.totalPriceKopecks);
-						activePlanTotalKopecks = pl.totalPriceKopecks;
+					const planKop = toSafeKopecksNumber(pl.totalPriceKopecks);
+					if (planKop > 0) {
+						allowedKopecks.add(planKop);
+						activePlanTotalKopecks = planKop;
 					}
 				}
 			}

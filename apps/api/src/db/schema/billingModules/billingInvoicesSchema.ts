@@ -34,9 +34,9 @@ export const patientInvoices = pgTable(
 			{ onDelete: "set null" },
 		),
 		visitId: uuid("visit_id"),
-		totalPriceKopecks: bigint("total_price_kopecks", { mode: "number" })
+		totalPriceKopecks: bigint("total_price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		status: text("status").notNull().default("draft"),
 		issuedAt: timestamp("issued_at", { withTimezone: true }),
 		paidAt: timestamp("paid_at", { withTimezone: true }),
@@ -145,21 +145,21 @@ export const pricelistDoctorPayrolls = pgTable(
 			.references(() => organizations.id),
 		serviceCode: text("service_code").notNull(),
 		serviceName: text("service_name").notNull(),
-		priceKopecks: bigint("price_kopecks", { mode: "number" })
+		priceKopecks: bigint("price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		doctorPayrollPercent: numeric("doctor_payroll_percent", {
 			precision: 5,
 			scale: 2,
 		})
 			.default("25.00")
 			.notNull(),
-		doctorPayrollKopecks: bigint("doctor_payroll_kopecks", { mode: "number" })
+		doctorPayrollKopecks: bigint("doctor_payroll_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		clinicMarginKopecks: bigint("clinic_margin_kopecks", { mode: "number" })
+			.default(0n),
+		clinicMarginKopecks: bigint("clinic_margin_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -198,15 +198,15 @@ export const invoiceItems = pgTable(
 		quantity: numeric("quantity", { precision: 10, scale: 2 })
 			.notNull()
 			.default("1"),
-		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "number" })
+		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(sql`0`),
+			.default(0n),
 		discountPercent: numeric("discount_percent", { precision: 5, scale: 2 })
 			.notNull()
 			.default("0"),
-		totalPriceKopecks: bigint("total_price_kopecks", { mode: "number" })
+		totalPriceKopecks: bigint("total_price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(sql`0`),
+			.default(0n),
 		serviceCode: text("service_code"),
 		toothCode: text("tooth_code"),
 		fiscalCategory: text("fiscal_category").notNull().default("medical_service"),

@@ -271,8 +271,8 @@ export async function loadTreatmentPlans(input: {
 					quantity: 1,
 					price: totalStr,
 					discount: "0.00",
-					priceKopecks: item.totalPriceKopecks,
-					discountKopecks: 0,
+					priceKopecks: BigInt(item.totalPriceKopecks),
+					discountKopecks: 0n,
 					doctorId: item.doctorId,
 				})
 				.returning({ id: treatmentPlanItemsNew.id });
@@ -285,9 +285,9 @@ export async function loadTreatmentPlans(input: {
 				serviceId: item.serviceId,
 				toothCode: item.toothCode,
 				title: item.serviceName ?? item.title,
-				priceKopecks: item.totalPriceKopecks,
-				unitPriceKopecks: item.totalPriceKopecks,
-				discountKopecks: 0,
+				priceKopecks: BigInt(item.totalPriceKopecks),
+				unitPriceKopecks: BigInt(item.totalPriceKopecks),
+				discountKopecks: 0n,
 				status: mapItemStatus(item.status),
 				plannedDoctorUserId: item.doctorId,
 			});
@@ -308,7 +308,7 @@ export async function loadTreatmentPlans(input: {
 					diagnosisIcd10: item.diagnosisIcd10,
 					status: item.status,
 					totalPrice: kopecksToNumericString(item.totalPriceKopecks),
-					totalPriceKopecks: item.totalPriceKopecks,
+					totalPriceKopecks: BigInt(item.totalPriceKopecks),
 				})
 				.returning({ id: treatmentPlans.id });
 			if (!created) {
@@ -376,7 +376,7 @@ export async function loadTreatmentPlans(input: {
 									diagnosisIcd10: item.diagnosisIcd10,
 									status: item.status,
 									totalPrice: kopecksToNumericString(item.totalPriceKopecks),
-									totalPriceKopecks: item.totalPriceKopecks,
+									totalPriceKopecks: BigInt(item.totalPriceKopecks),
 								})),
 							)
 							.returning({ id: treatmentPlans.id });
@@ -442,7 +442,7 @@ export async function loadTreatmentPlans(input: {
 									diagnosisIcd10: p.diagnosisIcd10,
 									status: p.status,
 									totalPrice: kopecksToNumericString(p.totalPriceKopecks),
-									totalPriceKopecks: p.totalPriceKopecks,
+									totalPriceKopecks: BigInt(p.totalPriceKopecks),
 									updatedAt: new Date(),
 								})
 								.where(
@@ -487,7 +487,7 @@ export async function loadTreatmentPlans(input: {
 								title: p.title,
 								name: p.title,
 								totalPrice: kopecksToNumericString(p.totalPriceKopecks),
-								totalPriceKopecks: p.totalPriceKopecks,
+								totalPriceKopecks: BigInt(p.totalPriceKopecks),
 								updatedAt: new Date(),
 							})
 							.where(

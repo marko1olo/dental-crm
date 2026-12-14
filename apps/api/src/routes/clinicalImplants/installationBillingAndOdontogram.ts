@@ -137,7 +137,7 @@ export async function linkBillingAndOdontogram(
 			await tx
 				.update(patientInvoices)
 				.set({
-					totalPriceKopecks: Number(newTotalKopecks),
+					totalPriceKopecks: newTotalKopecks,
 				})
 				.where(
 					and(
@@ -171,7 +171,7 @@ export async function linkBillingAndOdontogram(
 			await tx
 				.update(patientInvoices)
 				.set({
-					totalPriceKopecks: Number(newTotalKopecks),
+					totalPriceKopecks: newTotalKopecks,
 				})
 				.where(
 					and(
@@ -189,7 +189,7 @@ export async function linkBillingAndOdontogram(
 				organizationId: orgId,
 				patientId: input.patientId,
 				visitId: input.visitId ?? null,
-				totalPriceKopecks: Number(operationPriceKopecks),
+				totalPriceKopecks: operationPriceKopecks,
 				status: "issued",
 				issuedAt: new Date(),
 			})
@@ -199,7 +199,7 @@ export async function linkBillingAndOdontogram(
 
 	// Строгая запись позиции в invoiceItems с точными копейками без float-конверсии (Мандат 8bm)
 	if (linkedInvoiceId) {
-		const safeItemKopecks = toExactKopecks(operationPriceKopecks);
+		const safeItemKopecks = BigInt(toExactKopecks(operationPriceKopecks));
 		await tx.insert(invoiceItems).values({
 			organizationId: orgId,
 			invoiceId: linkedInvoiceId,
@@ -222,8 +222,8 @@ export async function linkBillingAndOdontogram(
 		invoiceId: linkedInvoiceId,
 		toothCode: String(input.toothNumberFdi),
 		title: `Внутрикостная дентальная имплантация системы ${input.implantBrand} (Зуб FDI #${input.toothNumberFdi})`,
-		priceKopecks: Number(operationPriceKopecks),
-		unitPriceKopecks: Number(operationPriceKopecks),
+		priceKopecks: operationPriceKopecks,
+		unitPriceKopecks: operationPriceKopecks,
 		quantity: "1",
 		status: "completed",
 		notes: `Установлен имплантат ${input.implantBrand} Ø${input.implantDiameterMm}x${input.implantLengthMm}мм. Торк: ${input.finalInsertionTorqueNcm} Н·см.${isqMean !== null ? ` ISQ: ${Math.round(isqMean)}.` : ""}`,

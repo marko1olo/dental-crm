@@ -21,6 +21,7 @@ import {
 	resolveServiceMeta,
 } from "../inventory/fefoModules/procedureBomResolver.js";
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
+import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { SupplyEdoDomainError } from "./supplyEdoErrors.js";
 
 const USAGE_LOOKBACK_DAYS = 30;
@@ -251,9 +252,12 @@ export async function computeProcurementForecast(
 		}
 
 		const estimatedUnitCostKopecks =
-			mapping && mapping.lastUnitCostKopecks > 0
-				? mapping.lastUnitCostKopecks
-				: Math.max(0, item.unitCostKopecks || item.pricePerUnitKopecks || 0);
+			mapping && mapping.lastUnitCostKopecks > 0n
+				? toSafeKopecksNumber(mapping.lastUnitCostKopecks)
+				: Math.max(
+						0,
+						toSafeKopecksNumber(item.unitCostKopecks || item.pricePerUnitKopecks || 0n),
+					);
 
 		const estimatedLineTotalKopecks =
 			rop.suggestedOrderBaseUnits * estimatedUnitCostKopecks;
@@ -427,7 +431,7 @@ export async function generateSuggestedPurchaseOrders(
 				supplierId: supId,
 				orderNumber,
 				status: "suggested",
-				totalKopecks,
+				totalKopecks: BigInt(totalKopecks),
 				notes:
 					input.notes ??
 					"Автоматическая заявка по точке заказа (расход 30 дн. + подтверждённые приёмы 14 дн.)",
@@ -448,8 +452,8 @@ export async function generateSuggestedPurchaseOrders(
 				packMultiplier: r.packMultiplier,
 				orderedBaseUnits: r.suggestedOrderBaseUnits,
 				receivedBaseUnits: 0,
-				unitCostKopecks: r.estimatedUnitCostKopecks,
-				lineTotalKopecks: r.estimatedLineTotalKopecks,
+				unitCostKopecks: BigInt(r.estimatedUnitCostKopecks),
+				lineTotalKopecks: BigInt(r.estimatedLineTotalKopecks),
 			})),
 		);
 

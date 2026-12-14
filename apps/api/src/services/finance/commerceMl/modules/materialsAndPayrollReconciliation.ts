@@ -218,8 +218,8 @@ export async function fetchAndBuildPayrollDocument(
 		const ndflKop = Number(row.ndfl13Kopecks ?? 0);
 		const fixedSalaryKop = Number(row.fixedSalaryKopecks ?? 0);
 		const netPayoutKop =
-			row.netPayoutKopecks !== 0
-				? row.netPayoutKopecks
+			row.netPayoutKopecks !== 0n
+				? Number(row.netPayoutKopecks)
 				: (grossEarnedKop - ndflKop);
 		// Самозанятые (НПД) и аренда кресла (ИП) не облагаются страховыми взносами клиники (30% ЕСН).
 		const isSelfEmployedOrRental = (fixedSalaryKop > 0 && ndflKop === 0) || (grossEarnedKop > 0 && ndflKop === 0);

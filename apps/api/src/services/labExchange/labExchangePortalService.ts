@@ -359,7 +359,7 @@ export async function addLabOrderRevision(
 			revisionNumber: nextRevisionNumber,
 			stage: body.stage,
 			faultParty: body.faultParty,
-			deltaCostKopecks: body.deltaCostKopecks,
+			deltaCostKopecks: BigInt(body.deltaCostKopecks),
 			cadFileAssetId: body.cadFileAssetId ?? null,
 			comment: body.comment ?? null,
 			actorKind,

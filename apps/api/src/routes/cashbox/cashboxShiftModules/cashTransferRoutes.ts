@@ -139,8 +139,8 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				return { kind: "box_not_found" as const };
 			}
 
-			const amountKopecks = rublesToKopecks(amountRub);
-			const beforeKop = Number(targetBox.balanceKopecks ?? 0);
+			const amountKopecks = BigInt(rublesToKopecks(amountRub));
+			const beforeKop = targetBox.balanceKopecks ?? 0n;
 			const afterKop = beforeKop + amountKopecks;
 
 			// Находим активную смену
@@ -170,7 +170,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 
 			// Обновляем статистику смены
 			if (activeShift) {
-				const prevIncomeKop = Number(activeShift.incomeTotalKopecks ?? 0);
+				const prevIncomeKop = activeShift.incomeTotalKopecks ?? 0n;
 				const nextIncomeKop = prevIncomeKop + amountKopecks;
 				await tx
 					.update(cashBoxShifts)
@@ -353,8 +353,8 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				return { kind: "box_not_found" as const };
 			}
 
-			const amountKopecks = rublesToKopecks(amountRub);
-			const beforeKop = Number(targetBox.balanceKopecks ?? 0);
+			const amountKopecks = BigInt(rublesToKopecks(amountRub));
+			const beforeKop = targetBox.balanceKopecks ?? 0n;
 			if (beforeKop < amountKopecks) {
 				return {
 					kind: "insufficient_funds" as const,
@@ -363,7 +363,8 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				};
 			}
 
-			const afterKop = Math.max(0, beforeKop - amountKopecks);
+			const rawAfterKop = beforeKop - amountKopecks;
+			const afterKop = rawAfterKop > 0n ? rawAfterKop : 0n;
 
 			const [activeShift] = await tx
 				.select()
@@ -389,7 +390,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				.returning();
 
 			if (activeShift) {
-				const prevExpenseKop = Number(activeShift.expenseTotalKopecks ?? 0);
+				const prevExpenseKop = activeShift.expenseTotalKopecks ?? 0n;
 				const nextExpenseKop = prevExpenseKop + amountKopecks;
 				await tx
 					.update(cashBoxShifts)
@@ -563,8 +564,8 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			});
 		}
 
-		const amountKopecks = rublesToKopecks(amountRub);
-		if (amountKopecks <= 0) {
+		const amountKopecks = BigInt(rublesToKopecks(amountRub));
+		if (amountKopecks <= 0n) {
 			return reply.code(400).send({
 				error: "ValidationError",
 				message: "Сумма перевода должна быть больше 0 копеек.",
@@ -644,7 +645,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				return { kind: "box_not_found" as const };
 			}
 
-			const fromBeforeKop = Number(fromBox.balanceKopecks ?? 0);
+			const fromBeforeKop = fromBox.balanceKopecks ?? 0n;
 			if (fromBeforeKop < amountKopecks) {
 				return {
 					kind: "insufficient_funds" as const,
@@ -654,7 +655,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			}
 			const fromAfterKop = fromBeforeKop - amountKopecks;
 
-			const toBeforeKop = Number(toBox.balanceKopecks ?? 0);
+			const toBeforeKop = toBox.balanceKopecks ?? 0n;
 			const toAfterKop = toBeforeKop + amountKopecks;
 
 			const now = new Date();
@@ -768,7 +769,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 
 		return reply.send({
 			success: true,
-			message: `Перевод ${kopecksToNumericString(amountKopecks)} ₽ между кассами успешно выполнен.`,
+			message: `Перевод ${kopecksToNumericString(BigInt(rublesToKopecks(amountRub)))} ₽ между кассами успешно выполнен.`,
 			outOperation: result.outOperation,
 			inOperation: result.inOperation,
 			fromCashBox: result.fromCashBox,

@@ -468,7 +468,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 					await tx
 						.update(patientInvoices)
 						.set({
-							totalPriceKopecks: Number(newTotalKopecks),
+							totalPriceKopecks: newTotalKopecks,
 						})
 						.where(and(eq(patientInvoices.id, existingInvoice.id), eq(patientInvoices.organizationId, orgId)));
 				}
@@ -481,7 +481,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 						organizationId: orgId,
 						patientId: targetPatientId,
 						visitId: targetVisitId ?? null,
-						totalPriceKopecks: Number(operationPriceKopecks),
+						totalPriceKopecks: operationPriceKopecks,
 						status: "issued",
 						issuedAt: new Date(),
 					})
@@ -497,8 +497,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 					invoiceId: linkedInvoiceId ?? null,
 					toothCode: item.toothCode,
 					title: item.title,
-					priceKopecks: Number(item.priceKopecks),
-					unitPriceKopecks: Number(item.unitPriceKopecks),
+					priceKopecks: BigInt(item.priceKopecks),
+					unitPriceKopecks: BigInt(item.unitPriceKopecks),
 					quantity: item.quantity,
 					status: "completed",
 					notes: item.notes,

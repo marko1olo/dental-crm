@@ -20,6 +20,7 @@ import {
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { toSafeKopecksNumber } from "../lib/moneyBigint.js";
 import { getPaymentsByPatientIdInDb } from "./billing/index.js";
 import type { TenantDb } from "./client.js";
 import { getTreatmentPlanItemsForPatient } from "./clinicalQuery.js";
@@ -609,20 +610,20 @@ export async function storeTaxXmlSnapshotInDb(
 }
 
 export function treatmentItemRubAmounts(item: {
-	unitPriceKopecks?: number | null | undefined;
-	discountKopecks?: number | null | undefined;
+	unitPriceKopecks?: number | bigint | null | undefined;
+	discountKopecks?: number | bigint | null | undefined;
 	unitPriceRub?: number | null | undefined;
 	discountRub?: number | null | undefined;
 }): { unitPriceRub: number; discountRub: number } {
 	const unitPriceRub =
-		typeof item.unitPriceKopecks === "number"
-			? kopecksToRubles(item.unitPriceKopecks)
+		typeof item.unitPriceKopecks === "number" || typeof item.unitPriceKopecks === "bigint"
+			? kopecksToRubles(toSafeKopecksNumber(item.unitPriceKopecks))
 			: typeof item.unitPriceRub === "number"
 				? item.unitPriceRub
 				: 0;
 	const discountRub =
-		typeof item.discountKopecks === "number"
-			? kopecksToRubles(item.discountKopecks)
+		typeof item.discountKopecks === "number" || typeof item.discountKopecks === "bigint"
+			? kopecksToRubles(toSafeKopecksNumber(item.discountKopecks))
 			: typeof item.discountRub === "number"
 				? item.discountRub
 				: 0;

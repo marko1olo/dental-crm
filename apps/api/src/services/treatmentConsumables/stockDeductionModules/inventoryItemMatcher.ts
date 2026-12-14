@@ -95,8 +95,8 @@ export async function matchAndCreateInventoryItems(
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "0",
-				unitCostKopecks: defaultCostKopecks,
-				pricePerUnitKopecks: defaultCostKopecks,
+				unitCostKopecks: BigInt(defaultCostKopecks),
+				pricePerUnitKopecks: BigInt(defaultCostKopecks),
 			})
 			.returning();
 

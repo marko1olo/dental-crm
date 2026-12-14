@@ -167,7 +167,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 						.limit(1);
 
 					const nextShiftNumber = (lastShift?.shiftNumber ?? 0) + 1;
-					const startBalKop = Number(box.balanceKopecks ?? 0);
+					const startBalKop = BigInt(box.balanceKopecks ?? 0n);
 
 					const [newShift] = await tx
 						.insert(cashBoxShifts)
@@ -179,8 +179,8 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 							openedAt: now,
 							openedByUserId,
 							startBalanceKopecks: startBalKop,
-							incomeTotalKopecks: 0,
-							expenseTotalKopecks: 0,
+							incomeTotalKopecks: 0n,
+							expenseTotalKopecks: 0n,
 						})
 						.returning();
 

@@ -66,8 +66,8 @@ export async function executeSterilizationConsumablesDeduction(
 					stockQuantity: "0",
 					minQty: "20",
 					criticalThreshold: "20",
-					unitCostKopecks: 0,
-					pricePerUnitKopecks: 0,
+					unitCostKopecks: 0n,
+					pricePerUnitKopecks: 0n,
 					notes: "Авто-создано системой учета стерилизации",
 				})
 				.returning({ id: inventoryItems.id });

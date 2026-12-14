@@ -55,7 +55,7 @@ export async function executeGenerateInvoiceTransaction(params: {
 			organizationId: orgId,
 			patientId: data.patientId,
 			treatmentPlanId: data.planId ?? null,
-			totalPriceKopecks: validationReport.effectiveInvoiceNetKopecks,
+			totalPriceKopecks: BigInt(validationReport.effectiveInvoiceNetKopecks),
 			status: "draft",
 			issuedAt: new Date(),
 		});
@@ -100,9 +100,13 @@ export async function executeGenerateInvoiceTransaction(params: {
 					priceListItemId: matchingCatalog?.id ?? null,
 					name: it.nameRu,
 					quantity: String(it.quantity),
-					unitPriceKopecks: unitPriceKop,
+					unitPriceKopecks: BigInt(unitPriceKop),
 					discountPercent: discountPercentStr,
-					totalPriceKopecks: Number.isFinite(Number(it.effectiveLineNetKopecks)) ? Math.max(0, Math.round(Number(it.effectiveLineNetKopecks))) : Math.max(0, safeGrossKop - safeDiscountKop),
+					totalPriceKopecks: BigInt(
+						Number.isFinite(Number(it.effectiveLineNetKopecks))
+							? Math.max(0, Math.round(Number(it.effectiveLineNetKopecks)))
+							: Math.max(0, safeGrossKop - safeDiscountKop),
+					),
 					serviceCode: it.code804n ?? matchingCatalog?.code ?? null,
 					toothCode: it.toothNumber ? String(it.toothNumber) : null,
 				};

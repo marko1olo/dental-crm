@@ -17,6 +17,7 @@ import {
 	paymentFiscalLineAllocations,
 	type FiscalSagaAttemptRow,
 } from "../../db/schema/v3F1F2FiscalAndFleet.js";
+import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("paymentFiscalSagaService");
@@ -248,17 +249,17 @@ export async function executePaymentFiscalSaga(
 						taxDeductionCode: line.taxDeductionCode ?? null,
 						vatRate: line.vatRate,
 						quantityMilli: line.quantityMilli,
-						unitPriceKopecks: line.unitPriceKopecks,
-						lineGrossKopecks: line.lineGrossKopecks,
-						lineDiscountKopecks: line.lineDiscountKopecks,
-						lineBonusKopecks: line.lineBonusKopecks,
-						lineNetKopecks: line.lineNetKopecks,
-						vatAmountKopecks: line.vatAmountKopecks,
-						cashKopecks: line.tenders.cashKopecks,
-						cardKopecks: line.tenders.cardKopecks,
-						sbpKopecks: line.tenders.sbpKopecks,
-						advanceKopecks: line.tenders.advanceKopecks,
-						creditKopecks: line.tenders.creditKopecks,
+						unitPriceKopecks: BigInt(line.unitPriceKopecks),
+						lineGrossKopecks: BigInt(line.lineGrossKopecks),
+						lineDiscountKopecks: BigInt(line.lineDiscountKopecks),
+						lineBonusKopecks: BigInt(line.lineBonusKopecks),
+						lineNetKopecks: BigInt(line.lineNetKopecks),
+						vatAmountKopecks: BigInt(line.vatAmountKopecks),
+						cashKopecks: BigInt(line.tenders.cashKopecks),
+						cardKopecks: BigInt(line.tenders.cardKopecks),
+						sbpKopecks: BigInt(line.tenders.sbpKopecks),
+						advanceKopecks: BigInt(line.tenders.advanceKopecks),
+						creditKopecks: BigInt(line.tenders.creditKopecks),
 					})),
 				);
 			}
@@ -279,7 +280,7 @@ export async function executePaymentFiscalSaga(
 				state: "EXTERNAL_PENDING",
 				expectedFnSerial: params.expectedFnSerial ?? null,
 				lastKnownFdBeforeSend: params.lastKnownFdBeforeSend ?? null,
-				receiptTotalKopecks: params.totalKopecks,
+				receiptTotalKopecks: BigInt(params.totalKopecks),
 				payloadSha256,
 				receiptPayloadSnapshot: params.receiptPayloadSnapshot,
 			})
@@ -474,7 +475,7 @@ export async function probeUnknownFiscalSaga(params: {
 	const manualFnMatch = params.request?.fnArchiveMatch;
 	if (manualFnMatch) {
 		const matchesDigest = manualFnMatch.payloadSha256 === existing.payloadSha256;
-		const matchesTotal = manualFnMatch.totalKopecks === existing.receiptTotalKopecks;
+		const matchesTotal = BigInt(manualFnMatch.totalKopecks) === existing.receiptTotalKopecks;
 		const fdAfter =
 			existing.lastKnownFdBeforeSend === null ||
 			manualFnMatch.fdNumber > existing.lastKnownFdBeforeSend;
@@ -507,7 +508,7 @@ export async function probeUnknownFiscalSaga(params: {
 				expectedFnSerial: existing.expectedFnSerial,
 				lastKnownFdBeforeSend: existing.lastKnownFdBeforeSend,
 				payloadSha256: existing.payloadSha256,
-				receiptTotalKopecks: existing.receiptTotalKopecks,
+				receiptTotalKopecks: toSafeKopecksNumber(existing.receiptTotalKopecks),
 				signal: controller.signal,
 			});
 		} catch (err: unknown) {
@@ -655,7 +656,7 @@ export async function issueCorrectionReceiptForSaga(params: {
 		...(params.request.additionalAttribute1192
 			? { tag1192_additionalAttribute: params.request.additionalAttribute1192 }
 			: {}),
-		totalKopecks: baseAttempt.receiptTotalKopecks,
+		totalKopecks: toSafeKopecksNumber(baseAttempt.receiptTotalKopecks),
 		baseReceiptSnapshot: baseAttempt.receiptPayloadSnapshot,
 	};
 
@@ -666,7 +667,7 @@ export async function issueCorrectionReceiptForSaga(params: {
 		sendResult = await params.transport.sendReceipt({
 			externalRequestId: correctionExternalId,
 			operationType: correctionOp,
-			totalKopecks: baseAttempt.receiptTotalKopecks,
+			totalKopecks: toSafeKopecksNumber(baseAttempt.receiptTotalKopecks),
 			payload: correctionPayload,
 			signal: controller.signal,
 		});

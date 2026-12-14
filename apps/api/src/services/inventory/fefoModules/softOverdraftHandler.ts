@@ -44,8 +44,8 @@ export async function ensureInventoryItemForDeduction(
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "0",
-				unitCostKopecks: 0,
-				pricePerUnitKopecks: 0,
+				unitCostKopecks: 0n,
+				pricePerUnitKopecks: 0n,
 			})
 			.returning();
 		if (created) {

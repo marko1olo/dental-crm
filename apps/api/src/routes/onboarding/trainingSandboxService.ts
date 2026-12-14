@@ -184,7 +184,7 @@ export async function ensureTrainingSandboxInTx(
 			name: "Учебный план лечения",
 			status: "Draft",
 			totalPrice: "3500.00",
-			totalPriceKopecks: 350_000,
+			totalPriceKopecks: 350_000n,
 		})
 		.returning({ id: treatmentPlans.id });
 
@@ -195,7 +195,7 @@ export async function ensureTrainingSandboxInTx(
 			patientId: sandboxPatient.id,
 			treatmentPlanId: sandboxPlan?.id ?? null,
 			visitId: sandboxVisit?.id ?? null,
-			totalPriceKopecks: 350_000,
+			totalPriceKopecks: 350_000n,
 			status: "draft",
 			isTrainingSandbox: true,
 		})

@@ -7,6 +7,8 @@
  * - Supports arbitrary-precision totals exceeding `Number.MAX_SAFE_INTEGER` (2^53 - 1).
  */
 
+export { serializeBigIntValue, toSafeKopecksNumber } from "../core/safeJson.js";
+
 const INTEGER_STRING_RE = /^[+-]?\d+$/;
 
 export class MoneyBigIntError extends Error {

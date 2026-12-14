@@ -86,7 +86,7 @@ export function registerLogsDeleteRoute(app: FastifyInstance): void {
 						inventoryItemId: inv.id,
 						quantityChanged: String(carpulesCount),
 						qty: String(carpulesCount),
-						unitCostKopecks: stornoUnitCostKopecks,
+						unitCostKopecks: BigInt(stornoUnitCostKopecks),
 						transactionType: "storno",
 						isOverdraft: false,
 						userId: principal.userId ?? log.doctorId ?? null,

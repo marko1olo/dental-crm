@@ -30,10 +30,10 @@ export const inventorySupplierInvoices = pgTable(
 		invoiceDate: date("invoice_date", { mode: "string" }).notNull(),
 		status: text("status").notNull().default("posted"),
 		warehouseId: uuid("warehouse_id").references(() => warehouses.id),
-		totalAmountKopecks: bigint("total_amount_kopecks", { mode: "number" })
+		totalAmountKopecks: bigint("total_amount_kopecks", { mode: "bigint" })
 			.notNull()
 			.default(sql`0`),
-		vatAmountKopecks: bigint("vat_amount_kopecks", { mode: "number" })
+		vatAmountKopecks: bigint("vat_amount_kopecks", { mode: "bigint" })
 			.notNull()
 			.default(sql`0`),
 		notes: text("notes"),
@@ -74,11 +74,11 @@ export const inventorySupplierInvoiceItems = pgTable(
 		quantity: numeric("quantity", { precision: 12, scale: 4 })
 			.notNull()
 			.default("1.0000"),
-		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "number" })
+		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "bigint" })
 			.notNull()
 			.default(sql`0`),
 		vatRate: integer("vat_rate").notNull().default(0),
-		lineTotalKopecks: bigint("line_total_kopecks", { mode: "number" })
+		lineTotalKopecks: bigint("line_total_kopecks", { mode: "bigint" })
 			.notNull()
 			.default(sql`0`),
 		batchNumber: text("batch_number"),

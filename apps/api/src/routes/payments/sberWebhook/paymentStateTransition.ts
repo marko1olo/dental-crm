@@ -395,7 +395,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 					invoiceId: resolvedInvoiceId,
 					method: "card",
 					status: "paid",
-					amountKopecks: Number(lockedTx.amountKopecks),
+					amountKopecks: lockedTx.amountKopecks,
 					paidAt: new Date(),
 					clientMutationId,
 					note: `Оплата через Sberbank POS / SberPay (транзакция ${lockedTx.orderId})`,

@@ -158,7 +158,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 			const newBoxBalKop = boxBalKop - refundKopecks;
 
 			await tx.update(cashBoxes).set({
-				balanceKopecks: newBoxBalKop,
+				balanceKopecks: BigInt(newBoxBalKop),
 				updatedAt: new Date(),
 			}).where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, organizationId)));
 
@@ -177,8 +177,8 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 				.for("update");
 
 			if (activeShift) {
-				const prevExpenseKop = Number(activeShift.expenseTotalKopecks ?? 0);
-				const nextExpenseKop = prevExpenseKop + refundKopecks;
+				const prevExpenseKop = BigInt(activeShift.expenseTotalKopecks ?? 0n);
+				const nextExpenseKop = prevExpenseKop + BigInt(refundKopecks);
 				await tx
 					.update(cashBoxShifts)
 					.set({
@@ -193,9 +193,9 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 				cashBoxId: targetBox.id,
 				shiftId: activeShift?.id ?? null,
 				operationType: "expense",
-				amountKopecks: refundKopecks,
-				balanceBeforeKopecks: boxBalKop,
-				balanceAfterKopecks: newBoxBalKop,
+				amountKopecks: BigInt(refundKopecks),
+				balanceBeforeKopecks: BigInt(boxBalKop),
+				balanceAfterKopecks: BigInt(newBoxBalKop),
 				reasonText: reasonText || `Возврат неиспользованного семейного депозита: ${family.name || "Семья"}`,
 				patientId: targetPatientId,
 				operatorId: operatorId ?? null,
@@ -212,7 +212,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 
 		const [payment] = await tx.insert(payments).values({
 			organizationId, patientId: targetPatientId,
-			amountKopecks: -refundKopecks, method,
+			amountKopecks: -BigInt(refundKopecks), method,
 			status: "refunded", clientMutationId: clientMutationId.trim(),
 			documentId: familyGroupId,
 			note: reasonText?.trim() ? `Возврат с семейного депозита: ${reasonText.trim()}` : "Возврат с семейного депозита",

@@ -201,10 +201,10 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 
 	if (rawInvoiceRows.length > 0 && !params.isAdvanceDeposit) {
 		const rawWeights = rawInvoiceRows.map((row) => {
-			if (row.totalPriceKopecks > 0) return BigInt(row.totalPriceKopecks);
+			if (row.totalPriceKopecks > 0n) return row.totalPriceKopecks;
 			const parsedQty = Number.parseInt(String(row.quantity ?? 1), 10);
 			const qtyNum = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
-			return BigInt(Math.max(0, row.unitPriceKopecks)) * BigInt(qtyNum);
+			return (row.unitPriceKopecks > 0n ? row.unitPriceKopecks : 0n) * BigInt(qtyNum);
 		});
 		const weightsSum = rawWeights.reduce((acc, w) => acc + w, 0n);
 
@@ -336,17 +336,17 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 					taxDeductionCode: line.taxDeductionCode,
 					vatRate: line.vatRate,
 					quantityMilli: line.quantityMilli,
-					unitPriceKopecks: line.unitPriceKopecks,
-					lineGrossKopecks: line.lineGrossKopecks,
-					lineDiscountKopecks: line.lineDiscountKopecks,
-					lineBonusKopecks: line.lineBonusKopecks,
-					lineNetKopecks: line.lineNetKopecks,
-					vatAmountKopecks: line.vatAmountKopecks,
-					cashKopecks: line.tenders.cashKopecks,
-					cardKopecks: line.tenders.cardKopecks,
-					sbpKopecks: line.tenders.sbpKopecks,
-					advanceKopecks: line.tenders.advanceKopecks,
-					creditKopecks: line.tenders.creditKopecks,
+					unitPriceKopecks: BigInt(line.unitPriceKopecks),
+					lineGrossKopecks: BigInt(line.lineGrossKopecks),
+					lineDiscountKopecks: BigInt(line.lineDiscountKopecks),
+					lineBonusKopecks: BigInt(line.lineBonusKopecks),
+					lineNetKopecks: BigInt(line.lineNetKopecks),
+					vatAmountKopecks: BigInt(line.vatAmountKopecks),
+					cashKopecks: BigInt(line.tenders.cashKopecks),
+					cardKopecks: BigInt(line.tenders.cardKopecks),
+					sbpKopecks: BigInt(line.tenders.sbpKopecks),
+					advanceKopecks: BigInt(line.tenders.advanceKopecks),
+					creditKopecks: BigInt(line.tenders.creditKopecks),
 				})),
 			);
 		}
@@ -574,15 +574,15 @@ export async function buildAndPersistMixedRefundFiscalPayloadInTx(
 				.update(paymentFiscalLineAllocations)
 				.set({
 					refundedCashKopecks:
-						src.refundedCashKopecks + Number(line.refundTenders.cashKopecks),
+						src.refundedCashKopecks + line.refundTenders.cashKopecks,
 					refundedCardKopecks:
-						src.refundedCardKopecks + Number(line.refundTenders.cardKopecks),
+						src.refundedCardKopecks + line.refundTenders.cardKopecks,
 					refundedSbpKopecks:
-						src.refundedSbpKopecks + Number(line.refundTenders.sbpKopecks),
+						src.refundedSbpKopecks + line.refundTenders.sbpKopecks,
 					refundedAdvanceKopecks:
-						src.refundedAdvanceKopecks + Number(line.refundTenders.advanceKopecks),
+						src.refundedAdvanceKopecks + line.refundTenders.advanceKopecks,
 					refundedCreditKopecks:
-						src.refundedCreditKopecks + Number(line.refundTenders.creditKopecks),
+						src.refundedCreditKopecks + line.refundTenders.creditKopecks,
 				})
 				.where(
 					and(
@@ -608,17 +608,17 @@ export async function buildAndPersistMixedRefundFiscalPayloadInTx(
 					taxDeductionCode: src?.taxDeductionCode ?? null,
 					vatRate: line.vatRate,
 					quantityMilli: 1000,
-					unitPriceKopecks: Number(line.refundTotalKopecks),
-					lineGrossKopecks: Number(line.refundTotalKopecks),
-					lineDiscountKopecks: 0,
-					lineBonusKopecks: 0,
-					lineNetKopecks: Number(line.refundTotalKopecks),
-					vatAmountKopecks: Number(line.refundVatKopecks),
-					cashKopecks: Number(line.refundTenders.cashKopecks),
-					cardKopecks: Number(line.refundTenders.cardKopecks),
-					sbpKopecks: Number(line.refundTenders.sbpKopecks),
-					advanceKopecks: Number(line.refundTenders.advanceKopecks),
-					creditKopecks: Number(line.refundTenders.creditKopecks),
+					unitPriceKopecks: line.refundTotalKopecks,
+					lineGrossKopecks: line.refundTotalKopecks,
+					lineDiscountKopecks: 0n,
+					lineBonusKopecks: 0n,
+					lineNetKopecks: line.refundTotalKopecks,
+					vatAmountKopecks: line.refundVatKopecks,
+					cashKopecks: line.refundTenders.cashKopecks,
+					cardKopecks: line.refundTenders.cardKopecks,
+					sbpKopecks: line.refundTenders.sbpKopecks,
+					advanceKopecks: line.refundTenders.advanceKopecks,
+					creditKopecks: line.refundTenders.creditKopecks,
 				};
 			}),
 		);

@@ -219,7 +219,7 @@ export async function executeIssueGiftCertificate(
 				.values({
 					organizationId: orgId,
 					patientId: effectivePurchaserId,
-					amountKopecks: Number(nominalKopExact),
+					amountKopecks: BigInt(nominalKopExact),
 					method: "card",
 					status: "paid",
 					paidAt: new Date(),
@@ -240,8 +240,9 @@ export async function executeIssueGiftCertificate(
 			.for("update");
 
 		if (cashDeskBox) {
-			const currentBalKop = Number(cashDeskBox.balanceKopecks ?? 0);
-			const newBalanceKop = currentBalKop + Number(nominalKopExact);
+			const nominalBig = BigInt(nominalKopExact);
+			const currentBalKop = BigInt(cashDeskBox.balanceKopecks ?? 0n);
+			const newBalanceKop = currentBalKop + nominalBig;
 			const shiftId = await addCashBoxShiftDelta({
 				tx,
 				organizationId: orgId,
@@ -254,7 +255,7 @@ export async function executeIssueGiftCertificate(
 				cashBoxId: cashDeskBox.id,
 				shiftId,
 				operationType: "income",
-				amountKopecks: Number(nominalKopExact),
+				amountKopecks: nominalBig,
 				balanceBeforeKopecks: currentBalKop,
 				balanceAfterKopecks: newBalanceKop,
 				patientId: effectivePurchaserId,

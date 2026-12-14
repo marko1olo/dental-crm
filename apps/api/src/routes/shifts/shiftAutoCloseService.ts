@@ -199,8 +199,8 @@ export async function checkAndAutoCloseExpiredShifts(
 			autoClosedAt: now.toISOString(),
 		};
 
-		const incomeKop = Number(shift.incomeTotalKopecks ?? 0);
-		const expenseKop = Number(shift.expenseTotalKopecks ?? 0);
+		const incomeKop = BigInt(shift.incomeTotalKopecks ?? 0n);
+		const expenseKop = BigInt(shift.expenseTotalKopecks ?? 0n);
 
 		await tx
 			.update(cashBoxShifts)
@@ -208,7 +208,7 @@ export async function checkAndAutoCloseExpiredShifts(
 				status: "closed",
 				closedAt: now,
 				closedByUserId: shift.openedByUserId,
-				closingBalanceKopecks: closingBalKop,
+				closingBalanceKopecks: BigInt(closingBalKop),
 				incomeTotalKopecks: incomeKop,
 				expenseTotalKopecks: expenseKop,
 				zReportNumber: reconciliationResult.zReportNumber,

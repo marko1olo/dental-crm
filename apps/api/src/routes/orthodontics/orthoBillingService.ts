@@ -89,7 +89,7 @@ export async function linkOrthoServiceToBillingSafely(params: LinkOrthoBillingPa
 						patientId,
 						visitId,
 						status: "draft",
-						totalPriceKopecks: Number(itemKopecks),
+						totalPriceKopecks: itemKopecks,
 					})
 					.returning();
 				invoice = created;
@@ -99,7 +99,7 @@ export async function linkOrthoServiceToBillingSafely(params: LinkOrthoBillingPa
 				await tx
 					.update(patientInvoices)
 					.set({
-						totalPriceKopecks: Number(newTotalKopecks),
+						totalPriceKopecks: newTotalKopecks,
 					})
 					.where(and(eq(patientInvoices.id, invoice.id), eq(patientInvoices.organizationId, organizationId)));
 			}
@@ -111,8 +111,8 @@ export async function linkOrthoServiceToBillingSafely(params: LinkOrthoBillingPa
 					name: serviceName,
 					serviceCode,
 					quantity: "1",
-					unitPriceKopecks: exactItemKopecks,
-					totalPriceKopecks: exactItemKopecks,
+					unitPriceKopecks: itemKopecks,
+					totalPriceKopecks: itemKopecks,
 					discountPercent: "0",
 				});
 			}

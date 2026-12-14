@@ -18,6 +18,7 @@ import {
 } from "../../../db/schema.js";
 import { withSavepoint } from "../../../db/rls.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
+import { serializeBigIntValue } from "../../../core/safeJson.js";
 import type { PaymentProcessingContext, StageStepResult, TenantDb } from "./types.js";
 
 export async function processCashboxLedgerStage(
@@ -135,14 +136,16 @@ export async function processCashboxLedgerStage(
 	ctx.dmsShift = dmsShift;
 
 	// 3. Кассовые проводки в cashOperations (целые копейки без float-дрейфа)
-	const resolveSafeKop = (kopVal: number | bigint | null | undefined): number => {
-		return kopVal != null ? Number(kopVal) : 0;
+	const resolveSafeKop = (kopVal: number | bigint | null | undefined): bigint => {
+		return kopVal != null ? BigInt(kopVal) : 0n;
 	};
 
+	const resolvedCashKopBig = BigInt(resolvedCashKop);
+	const resolvedElecKopBig = BigInt(resolvedElecKop);
 	let currentCashDeskBalKop = resolveSafeKop(cashDeskBox?.balanceKopecks);
-	if (resolvedCashKop > 0 && cashDeskBox) {
+	if (resolvedCashKopBig > 0n && cashDeskBox) {
 		const curBalKop = currentCashDeskBalKop;
-		const newBalKop = curBalKop + resolvedCashKop;
+		const newBalKop = curBalKop + resolvedCashKopBig;
 
 		const reasonTextCash = body.isAdvanceDeposit
 			? body.familyGroupId
@@ -157,7 +160,7 @@ export async function processCashboxLedgerStage(
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
 			operationType: "income",
-			amountKopecks: resolvedCashKop,
+			amountKopecks: resolvedCashKopBig,
 			balanceBeforeKopecks: curBalKop,
 			balanceAfterKopecks: newBalKop,
 			patientId: resolvedPatientId,
@@ -184,9 +187,9 @@ export async function processCashboxLedgerStage(
 			);
 		currentCashDeskBalKop = newBalKop;
 
-		if (cashDeskShift && resolvedCashKop > 0) {
+		if (cashDeskShift && resolvedCashKopBig > 0n) {
 			const prevIncomeKop = resolveSafeKop(cashDeskShift.incomeTotalKopecks);
-			const newIncomeKop = prevIncomeKop + resolvedCashKop;
+			const newIncomeKop = prevIncomeKop + resolvedCashKopBig;
 			cashDeskShift.incomeTotalKopecks = newIncomeKop;
 
 			await tx
@@ -204,9 +207,9 @@ export async function processCashboxLedgerStage(
 		}
 	}
 
-	if (resolvedElecKop > 0 && cashlessBox) {
+	if (resolvedElecKopBig > 0n && cashlessBox) {
 		const curBalKop = resolveSafeKop(cashlessBox.balanceKopecks);
-		const newBalKop = curBalKop + resolvedElecKop;
+		const newBalKop = curBalKop + resolvedElecKopBig;
 
 		const reasonTextElec = body.isAdvanceDeposit
 			? body.familyGroupId
@@ -221,7 +224,7 @@ export async function processCashboxLedgerStage(
 			cashBoxId: cashlessBox.id,
 			shiftId: cashlessShift?.id ?? null,
 			operationType: "income",
-			amountKopecks: resolvedElecKop,
+			amountKopecks: resolvedElecKopBig,
 			balanceBeforeKopecks: curBalKop,
 			balanceAfterKopecks: newBalKop,
 			patientId: resolvedPatientId,
@@ -250,9 +253,9 @@ export async function processCashboxLedgerStage(
 			currentCashDeskBalKop = newBalKop;
 		}
 
-		if (cashlessShift && resolvedElecKop > 0) {
+		if (cashlessShift && resolvedElecKopBig > 0n) {
 			const prevIncomeKop = resolveSafeKop(cashlessShift.incomeTotalKopecks);
-			const newIncomeKop = prevIncomeKop + resolvedElecKop;
+			const newIncomeKop = prevIncomeKop + resolvedElecKopBig;
 			cashlessShift.incomeTotalKopecks = newIncomeKop;
 
 			await tx
@@ -276,7 +279,7 @@ export async function processCashboxLedgerStage(
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
 			operationType: "income",
-			amountKopecks: Number(requiredDepositKopecks),
+			amountKopecks: requiredDepositKopecks,
 			balanceBeforeKopecks: currentCashDeskBalKop,
 			balanceAfterKopecks: currentCashDeskBalKop,
 			patientId: resolvedPatientId,
@@ -287,7 +290,7 @@ export async function processCashboxLedgerStage(
 				clientMutationId: effectiveMutationId,
 				tenderType: "deposit",
 				isAdvanceOffset: true,
-				depositKopecks: Number(requiredDepositKopecks),
+				depositKopecks: serializeBigIntValue(requiredDepositKopecks),
 			},
 		});
 	}
@@ -298,7 +301,7 @@ export async function processCashboxLedgerStage(
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
 			operationType: "income",
-			amountKopecks: Number(requiredBonusKopecks),
+			amountKopecks: requiredBonusKopecks,
 			balanceBeforeKopecks: currentCashDeskBalKop,
 			balanceAfterKopecks: currentCashDeskBalKop,
 			patientId: resolvedPatientId,
@@ -309,7 +312,7 @@ export async function processCashboxLedgerStage(
 				clientMutationId: effectiveMutationId,
 				tenderType: "bonus",
 				isAdvanceOffset: true,
-				bonusKopecks: Number(requiredBonusKopecks),
+				bonusKopecks: serializeBigIntValue(requiredBonusKopecks),
 			},
 		});
 	}
@@ -320,7 +323,7 @@ export async function processCashboxLedgerStage(
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
 			operationType: "income",
-			amountKopecks: Number(requiredCertificateKopecks),
+			amountKopecks: requiredCertificateKopecks,
 			balanceBeforeKopecks: currentCashDeskBalKop,
 			balanceAfterKopecks: currentCashDeskBalKop,
 			patientId: resolvedPatientId,
@@ -332,22 +335,21 @@ export async function processCashboxLedgerStage(
 				tenderType: "certificate",
 				isAdvanceOffset: true,
 				certificateNumber,
-				certificateKopecks: Number(requiredCertificateKopecks),
+				certificateKopecks: serializeBigIntValue(requiredCertificateKopecks),
 			},
 		});
 	}
 
 	if (requiredDmsKopecks > 0n && dmsBox) {
-		const dmsKop = Number(requiredDmsKopecks);
 		const dmsBeforeKop = resolveSafeKop(dmsBox.balanceKopecks);
-		const dmsAfterKop = dmsBeforeKop + dmsKop;
+		const dmsAfterKop = dmsBeforeKop + requiredDmsKopecks;
 
 		await tx.insert(cashOperations).values({
 			organizationId: orgId,
 			cashBoxId: dmsBox.id,
 			shiftId: dmsShift?.id ?? null,
 			operationType: "income",
-			amountKopecks: dmsKop,
+			amountKopecks: requiredDmsKopecks,
 			balanceBeforeKopecks: dmsBeforeKop,
 			balanceAfterKopecks: dmsAfterKop,
 			patientId: resolvedPatientId,
@@ -357,7 +359,7 @@ export async function processCashboxLedgerStage(
 			metadata: {
 				clientMutationId: effectiveMutationId,
 				tenderType: "dms",
-				dmsKopecks: dmsKop,
+				dmsKopecks: serializeBigIntValue(requiredDmsKopecks),
 			},
 		});
 
@@ -371,7 +373,7 @@ export async function processCashboxLedgerStage(
 
 		if (dmsShift) {
 			const prevDmsIncomeKop = resolveSafeKop(dmsShift.incomeTotalKopecks);
-			const newDmsIncomeKop = prevDmsIncomeKop + dmsKop;
+			const newDmsIncomeKop = prevDmsIncomeKop + requiredDmsKopecks;
 			dmsShift.incomeTotalKopecks = newDmsIncomeKop;
 
 			await tx

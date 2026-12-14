@@ -215,7 +215,7 @@ async function commitLedgerAndEnqueueFiscalInTx(
 					patientId: saga.patientId,
 					invoiceId: saga.invoiceId ?? null,
 					visitId: saga.visitId ?? null,
-					amountKopecks: isRefundOp ? -Math.abs(saga.amountKopecks) : saga.amountKopecks,
+					amountKopecks: BigInt(isRefundOp ? -Math.abs(saga.amountKopecks) : saga.amountKopecks),
 					method: paymentMethodVal,
 					status: isRefundOp ? "refunded" : "paid",
 					clientMutationId: saga.clientMutationId,

@@ -199,7 +199,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			let lockedInvoice: {
 				id: string;
 				status: string;
-				totalPriceKopecks: number | null;
+				totalPriceKopecks: bigint | null;
 			} | null = null;
 			if (invoiceId) {
 				const [inv] = await tx
@@ -261,11 +261,11 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					treatmentPlanId: treatmentPlanId ?? null,
 					invoiceId: lockedInvoice?.id ?? null,
 					contractNumber,
-					totalAmountKopecks: totalKop,
-					downPaymentKopecks: downPaymentKop,
+					totalAmountKopecks: BigInt(totalKop),
+					downPaymentKopecks: BigInt(downPaymentKop),
 					monthsCount,
-					paidAmountKopecks: downPaymentKop,
-					remainingAmountKopecks: remainingKop,
+					paidAmountKopecks: BigInt(downPaymentKop),
+					remainingAmountKopecks: BigInt(remainingKop),
 					status: "active",
 					signedAt: now,
 					notes: compositeNotes,
@@ -283,8 +283,8 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					contractId: contract.id,
 					organizationId: orgId,
 					trancheNumber: 0,
-					amountKopecks: downPaymentKop,
-					paidAmountKopecks: downPaymentKop,
+					amountKopecks: BigInt(downPaymentKop),
+					paidAmountKopecks: BigInt(downPaymentKop),
 					dueDate: now,
 					paidAt: now,
 					isPaid: true,
@@ -297,8 +297,8 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					contractId: contract.id,
 					organizationId: orgId,
 					trancheNumber: item.monthIndex,
-					amountKopecks: item.amountKopecks,
-					paidAmountKopecks: 0,
+					amountKopecks: BigInt(item.amountKopecks),
+					paidAmountKopecks: 0n,
 					dueDate: new Date(item.paymentDateIso),
 					isPaid: false,
 					status: "pending",
@@ -314,8 +314,9 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			let downPaymentPayment: typeof payments.$inferSelect | undefined;
 
 			if (downPaymentKop > 0 && targetBox) {
-				const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks);
-				const afterKop = beforeKop + downPaymentKop;
+				const downPaymentKopBig = BigInt(downPaymentKop);
+				const beforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
+				const afterKop = beforeKop + downPaymentKopBig;
 
 				const [activeShift] = await tx
 					.select()
@@ -340,8 +341,8 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, orgId)));
 
 				if (activeShift) {
-					const prevIncomeKop = resolveSafeKopecks(activeShift.incomeTotalKopecks);
-					const nextIncomeKop = prevIncomeKop + downPaymentKop;
+					const prevIncomeKop = BigInt(activeShift.incomeTotalKopecks ?? 0n);
+					const nextIncomeKop = prevIncomeKop + downPaymentKopBig;
 					await tx
 						.update(cashBoxShifts)
 						.set({
@@ -360,7 +361,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 						cashBoxId: targetBox.id,
 						shiftId: activeShift?.id ?? null,
 						operationType: "income",
-						amountKopecks: downPaymentKop,
+						amountKopecks: downPaymentKopBig,
 						balanceBeforeKopecks: beforeKop,
 						balanceAfterKopecks: afterKop,
 						reasonText,
@@ -383,7 +384,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 						organizationId: orgId,
 						patientId,
 						visitId: visitId ?? null,
-						amountKopecks: downPaymentKop,
+						amountKopecks: downPaymentKopBig,
 						method: paymentMethodCode,
 						status: "paid",
 						documentId: contract.id,

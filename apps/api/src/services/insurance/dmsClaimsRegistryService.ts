@@ -30,6 +30,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
+import { toBigIntKopecks, toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import {
 	buildSummaryFromItems,
 	type DmsBillingRegistryDetailResult,
@@ -100,8 +101,8 @@ async function syncRegistryTotalsFromDb(
 
 	const totalPaidKop =
 		overrides.totalPaidKopecks !== undefined
-			? Number(overrides.totalPaidKopecks)
-			: Number(registry.totalPaidKopecks);
+			? toSafeKopecksNumber(overrides.totalPaidKopecks)
+			: toSafeKopecksNumber(registry.totalPaidKopecks);
 
 	const reconciliation = buildSummaryFromItems(items, totalPaidKop);
 	const now = new Date();
@@ -110,11 +111,11 @@ async function syncRegistryTotalsFromDb(
 		.update(dmsBillingRegistries)
 		.set({
 			itemsCount: reconciliation.itemsCount,
-			totalGrossKopecks: reconciliation.totalGrossKopecks,
-			totalPatientPaidKopecks: reconciliation.totalPatientPaidKopecks,
-			totalInsurerClaimedKopecks: reconciliation.totalInsurerClaimedKopecks,
-			totalMeeDeductedKopecks: reconciliation.totalMeeDeductedKopecks,
-			totalInsurerAcceptedKopecks: reconciliation.totalInsurerAcceptedKopecks,
+			totalGrossKopecks: toBigIntKopecks(reconciliation.totalGrossKopecks),
+			totalPatientPaidKopecks: toBigIntKopecks(reconciliation.totalPatientPaidKopecks),
+			totalInsurerClaimedKopecks: toBigIntKopecks(reconciliation.totalInsurerClaimedKopecks),
+			totalMeeDeductedKopecks: toBigIntKopecks(reconciliation.totalMeeDeductedKopecks),
+			totalInsurerAcceptedKopecks: toBigIntKopecks(reconciliation.totalInsurerAcceptedKopecks),
 			...overrides,
 			updatedAt: now,
 		})
@@ -435,12 +436,12 @@ export async function addItemsToDmsBillingRegistry(
 				diagnosisMkb10: extractIcd10(row.visitDiagnosis),
 				toothCode: row.item.toothCode ?? null,
 				quantity: qty,
-				unitPriceKopecks: unitKop,
-				totalGrossKopecks: grossKop,
-				patientPaidKopecks: split.patientKopecks,
-				insurerClaimedKopecks: split.insurerKopecks,
-				meeDeductedKopecks: 0,
-				insurerAcceptedKopecks: split.insurerKopecks,
+				unitPriceKopecks: toBigIntKopecks(unitKop),
+				totalGrossKopecks: toBigIntKopecks(grossKop),
+				patientPaidKopecks: toBigIntKopecks(split.patientKopecks),
+				insurerClaimedKopecks: toBigIntKopecks(split.insurerKopecks),
+				meeDeductedKopecks: 0n,
+				insurerAcceptedKopecks: toBigIntKopecks(split.insurerKopecks),
 				status: "included",
 				meeDefectCode: "NONE",
 				meeDefectReason: "",
@@ -519,12 +520,12 @@ export async function addItemsToDmsBillingRegistry(
 				diagnosisMkb10: "",
 				toothCode: invItem.toothCode ?? null,
 				quantity: Math.max(1, Math.round(Number(invItem.quantity) || 1)),
-				unitPriceKopecks: Number(invItem.unitPriceKopecks),
-				totalGrossKopecks: grossKop,
-				patientPaidKopecks: split.patientKopecks,
-				insurerClaimedKopecks: split.insurerKopecks,
-				meeDeductedKopecks: 0,
-				insurerAcceptedKopecks: split.insurerKopecks,
+				unitPriceKopecks: invItem.unitPriceKopecks,
+				totalGrossKopecks: toBigIntKopecks(grossKop),
+				patientPaidKopecks: toBigIntKopecks(split.patientKopecks),
+				insurerClaimedKopecks: toBigIntKopecks(split.insurerKopecks),
+				meeDeductedKopecks: 0n,
+				insurerAcceptedKopecks: toBigIntKopecks(split.insurerKopecks),
 				status: "included",
 				meeDefectCode: "NONE",
 				meeDefectReason: "",
@@ -552,12 +553,12 @@ export async function addItemsToDmsBillingRegistry(
 				diagnosisMkb10: manual.diagnosisMkb10,
 				toothCode: manual.toothCode ?? null,
 				quantity: manual.quantity,
-				unitPriceKopecks: manual.unitPriceKopecks,
-				totalGrossKopecks: manual.totalGrossKopecks,
-				patientPaidKopecks: manual.patientPaidKopecks,
-				insurerClaimedKopecks: manual.insurerClaimedKopecks,
-				meeDeductedKopecks: 0,
-				insurerAcceptedKopecks: manual.insurerClaimedKopecks,
+				unitPriceKopecks: toBigIntKopecks(manual.unitPriceKopecks),
+				totalGrossKopecks: toBigIntKopecks(manual.totalGrossKopecks),
+				patientPaidKopecks: toBigIntKopecks(manual.patientPaidKopecks),
+				insurerClaimedKopecks: toBigIntKopecks(manual.insurerClaimedKopecks),
+				meeDeductedKopecks: 0n,
+				insurerAcceptedKopecks: toBigIntKopecks(manual.insurerClaimedKopecks),
 				status: "included",
 				meeDefectCode: "NONE",
 				meeDefectReason: "",
@@ -669,21 +670,22 @@ export async function recordDmsMeeDefects(
 		const item = itemById.get(defect.itemId);
 		if (!item) continue;
 
-		const claimedKop = Number(item.insurerClaimedKopecks);
-		if (defect.meeDeductedKopecks > claimedKop) {
+		const claimedKopBig = item.insurerClaimedKopecks;
+		const deductedKopBig = toBigIntKopecks(defect.meeDeductedKopecks);
+		if (deductedKopBig > claimedKopBig) {
 			throw new DmsClaimsRegistryError(
 				400,
 				"MeeDeductionExceedsClaim",
-				`Снятая по МЭЭ сумма (${defect.meeDeductedKopecks} коп.) превышает заявленную сумму к СМО (${claimedKop} коп.).`,
+				`Снятая по МЭЭ сумма (${deductedKopBig} коп.) превышает заявленную сумму к СМО (${claimedKopBig} коп.).`,
 			);
 		}
 
-		const acceptedKop = claimedKop - defect.meeDeductedKopecks;
+		const acceptedKopBig = claimedKopBig - deductedKopBig;
 		const nextStatus: DmsRegistryItemRow["status"] = defect.disputed
 			? "disputed"
-			: defect.meeDeductedKopecks === 0
+			: deductedKopBig === 0n
 				? "accepted"
-				: defect.meeDeductedKopecks === claimedKop
+				: deductedKopBig === claimedKopBig
 					? "mee_rejected"
 					: "mee_partial";
 
@@ -692,8 +694,8 @@ export async function recordDmsMeeDefects(
 			.set({
 				meeDefectCode: defect.meeDefectCode,
 				meeDefectReason: defect.meeDefectReason,
-				meeDeductedKopecks: defect.meeDeductedKopecks,
-				insurerAcceptedKopecks: acceptedKop,
+				meeDeductedKopecks: deductedKopBig,
+				insurerAcceptedKopecks: acceptedKopBig,
 				status: nextStatus,
 				meeRecordedAt: now,
 				updatedAt: now,
@@ -794,7 +796,8 @@ export async function reconcileDmsRegistryWithBankStatement(
 		.orderBy(asc(dmsRegistryItems.id))
 		.for("update");
 
-	const newTotalPaidKop = Number(registry.totalPaidKopecks) + incomingKop;
+	const newTotalPaidKopBig = registry.totalPaidKopecks + toBigIntKopecks(incomingKop);
+	const newTotalPaidKop = toSafeKopecksNumber(newTotalPaidKopBig);
 	const summary = buildSummaryFromItems(items, newTotalPaidKop);
 	const now = new Date();
 	const validTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
@@ -834,7 +837,7 @@ export async function reconcileDmsRegistryWithBankStatement(
 
 	return syncRegistryTotalsFromDb(tx, orgId, registry, {
 		status: nextRegistryStatus,
-		totalPaidKopecks: newTotalPaidKop,
+		totalPaidKopecks: newTotalPaidKopBig,
 		bankStatementId,
 		bankStatementTxId,
 		paymentOrderNumber,

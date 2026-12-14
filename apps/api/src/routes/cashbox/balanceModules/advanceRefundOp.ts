@@ -149,15 +149,15 @@ export async function refundPersonalAdvanceOp(
 	await tx
 		.update(cashBoxes)
 		.set({
-			balanceKopecks: afterKop,
+			balanceKopecks: BigInt(afterKop),
 			updatedAt: now,
 		})
 		.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, organizationId)));
 
 	if (activeShift) {
 		const nextExpenseKop =
-			resolveSafeKopecks(activeShift.expenseTotalKopecks, null) +
-			amountKopecks;
+			BigInt(activeShift.expenseTotalKopecks ?? 0n) +
+			BigInt(amountKopecks);
 		await tx
 			.update(cashBoxShifts)
 			.set({
@@ -176,9 +176,9 @@ export async function refundPersonalAdvanceOp(
 			cashBoxId: targetBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "expense",
-			amountKopecks,
-			balanceBeforeKopecks: beforeKop,
-			balanceAfterKopecks: afterKop,
+			amountKopecks: BigInt(amountKopecks),
+			balanceBeforeKopecks: BigInt(beforeKop),
+			balanceAfterKopecks: BigInt(afterKop),
 			reasonText: note,
 			patientId,
 			operatorId: operatorId ?? null,
@@ -202,7 +202,7 @@ export async function refundPersonalAdvanceOp(
 		.values({
 			organizationId,
 			patientId,
-			amountKopecks: -amountKopecks,
+			amountKopecks: -BigInt(amountKopecks),
 			method: refundMethod,
 			status: "refunded",
 			clientMutationId: idempotencyKey,
@@ -266,7 +266,7 @@ export async function refundPersonalAdvanceOp(
 				.update(advanceDepositTaggings)
 				.set({
 					allocationStatus: "spent",
-					depositAmountKopecks: 0,
+					depositAmountKopecks: 0n,
 				})
 				.where(
 					and(
@@ -280,7 +280,7 @@ export async function refundPersonalAdvanceOp(
 			await tx
 				.update(advanceDepositTaggings)
 				.set({
-					depositAmountKopecks: remainingRowKop,
+					depositAmountKopecks: BigInt(remainingRowKop),
 				})
 				.where(
 					and(

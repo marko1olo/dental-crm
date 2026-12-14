@@ -235,8 +235,9 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				.for("update")
 				.limit(1);
 
-			const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks);
-			const afterKop = beforeKop + paymentKop;
+			const paymentKopBig = BigInt(paymentKop);
+			const beforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
+			const afterKop = beforeKop + paymentKopBig;
 			const now = new Date();
 			await assertAccountingPeriodOpen(tx, orgId, now);
 
@@ -249,8 +250,8 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, orgId)));
 
 			if (activeShift) {
-				const prevIncomeKop = resolveSafeKopecks(activeShift.incomeTotalKopecks);
-				const nextIncomeKop = prevIncomeKop + paymentKop;
+				const prevIncomeKop = BigInt(activeShift.incomeTotalKopecks ?? 0n);
+				const nextIncomeKop = prevIncomeKop + paymentKopBig;
 				await tx
 					.update(cashBoxShifts)
 					.set({
@@ -290,7 +291,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 					cashBoxId: targetBox.id,
 					shiftId: activeShift?.id ?? null,
 					operationType: "income",
-					amountKopecks: paymentKop,
+					amountKopecks: paymentKopBig,
 					balanceBeforeKopecks: beforeKop,
 					balanceAfterKopecks: afterKop,
 					reasonText: operationReasonText,
@@ -312,7 +313,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				.values({
 					organizationId: orgId,
 					patientId: contract.patientId,
-					amountKopecks: paymentKop,
+					amountKopecks: paymentKopBig,
 					method: paymentMethodCode,
 					status: "paid",
 					documentId: contract.id,
@@ -375,8 +376,8 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 			const [updatedTranche] = await tx
 				.update(installmentTranches)
 				.set({
-					amountKopecks: trancheNominalKop,
-					paidAmountKopecks: newPaidKop,
+					amountKopecks: BigInt(trancheNominalKop),
+					paidAmountKopecks: BigInt(newPaidKop),
 					isPaid: isTrancheFullyPaid,
 					paidAt: now,
 					status: isTrancheFullyPaid ? "paid" : "partially_paid",
@@ -389,12 +390,12 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				throw new Error("Не удалось обновить статус транша рассрочки");
 			}
 
-			const prevPaidKop = resolveSafeKopecks(contract.paidAmountKopecks);
-			const contractTotalKop = resolveSafeKopecks(contract.totalAmountKopecks);
-			const newPaidKopTotal = prevPaidKop + paymentKop;
+			const prevPaidKop = BigInt(contract.paidAmountKopecks ?? 0n);
+			const contractTotalKop = BigInt(contract.totalAmountKopecks ?? 0n);
+			const newPaidKopTotal = prevPaidKop + paymentKopBig;
 			const newRemainingKopTotal =
-				contractTotalKop > newPaidKopTotal ? contractTotalKop - newPaidKopTotal : 0;
-			const isFullyPaid = newRemainingKopTotal <= 0;
+				contractTotalKop > newPaidKopTotal ? contractTotalKop - newPaidKopTotal : 0n;
+			const isFullyPaid = newRemainingKopTotal <= 0n;
 
 			const [updatedContract] = await tx
 				.update(installmentContracts)

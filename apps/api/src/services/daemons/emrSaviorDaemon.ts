@@ -297,8 +297,18 @@ export async function runEmrSaviorScan(options?: {
 							),
 						),
 				]);
-				batchPayments.push(...pRows);
-				batchTreatmentItems.push(...tRows);
+				batchPayments.push(
+					...pRows.map((p) => ({
+						...p,
+						amountKopecks: Number(p.amountKopecks),
+					})),
+				);
+				batchTreatmentItems.push(
+					...tRows.map((t) => ({
+						...t,
+						priceKopecks: Number(t.priceKopecks),
+					})),
+				);
 			});
 		}
 

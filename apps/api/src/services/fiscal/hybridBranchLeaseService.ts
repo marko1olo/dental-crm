@@ -318,11 +318,11 @@ export async function refreshBranchOfflineLeaseInTx(
 					409,
 				);
 			}
-			const remainingReserve = Math.max(
-				0,
-				resRow.offlineSpendReserveKopecks - resRow.spentOfflineKopecks,
-			);
-			alreadyReserved += BigInt(remainingReserve);
+			const remainingReserve =
+				resRow.offlineSpendReserveKopecks > resRow.spentOfflineKopecks
+					? resRow.offlineSpendReserveKopecks - resRow.spentOfflineKopecks
+					: 0n;
+			alreadyReserved += remainingReserve;
 		}
 
 		const requested = BigInt(item.requestedReserveKopecks);
@@ -419,8 +419,8 @@ export async function refreshBranchOfflineLeaseInTx(
 							walletSourceType: entry.walletSourceType,
 							walletId: entry.walletId,
 							sourceLegalInn: entry.sourceLegalInn,
-							offlineSpendReserveKopecks: entry.reserveKopecks,
-							spentOfflineKopecks: 0,
+							offlineSpendReserveKopecks: BigInt(entry.reserveKopecks),
+							spentOfflineKopecks: 0n,
 							status: "reserved",
 						})),
 					)
@@ -629,7 +629,7 @@ export async function settleBranchOfflineLeaseInTx(
 		await tx
 			.update(branchDepositEscrowReserves)
 			.set({
-				spentOfflineKopecks: Number(nextSpent),
+				spentOfflineKopecks: nextSpent,
 				status: nextReserveStatus,
 				updatedAt: new Date(),
 			})

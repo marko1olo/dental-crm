@@ -170,7 +170,7 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 					patientId: p.targetPatientId,
 					documentId: p.invoiceId,
 					invoiceId: p.invoiceId,
-					amountKopecks: pointsToRedeemKop,
+					amountKopecks: BigInt(pointsToRedeemKop),
 					method: "other",
 					status: "paid",
 					paidAt: new Date(),

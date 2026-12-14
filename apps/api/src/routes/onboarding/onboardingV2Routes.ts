@@ -284,9 +284,12 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 						title: svc.title,
 						category: svc.category,
 						specialty: svc.specialty,
-						basePriceKopecks: svc.basePriceKopecks,
-						priceKopecks: svc.basePriceKopecks,
-						salaryPriceKopecks: svc.salaryPriceKopecks ?? null,
+						basePriceKopecks: BigInt(svc.basePriceKopecks),
+						priceKopecks: BigInt(svc.basePriceKopecks),
+						salaryPriceKopecks:
+							svc.salaryPriceKopecks !== undefined && svc.salaryPriceKopecks !== null
+								? BigInt(svc.salaryPriceKopecks)
+								: null,
 						durationMinutes: svc.durationMinutes,
 						order804nCode: svc.code,
 						taxDeductible: true,

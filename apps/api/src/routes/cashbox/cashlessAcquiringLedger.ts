@@ -96,8 +96,9 @@ export async function applyAcquiringCashboxLedgerInTx(
 	}
 
 	const now = new Date();
-	const beforeKop = resolveSafeKopecks(targetBox.balanceKopecks, null);
-	const afterKop = params.direction === "income" ? beforeKop + amtKop : beforeKop - amtKop;
+	const amtKopBig = BigInt(amtKop);
+	const beforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
+	const afterKop = params.direction === "income" ? beforeKop + amtKopBig : beforeKop - amtKopBig;
 
 	await tx
 		.update(cashBoxes)
@@ -124,7 +125,7 @@ export async function applyAcquiringCashboxLedgerInTx(
 	if (activeShift) {
 		if (params.direction === "income") {
 			const nextIncomeKop =
-				resolveSafeKopecks(activeShift.incomeTotalKopecks, null) + amtKop;
+				BigInt(activeShift.incomeTotalKopecks ?? 0n) + amtKopBig;
 			await tx
 				.update(cashBoxShifts)
 				.set({
@@ -139,7 +140,7 @@ export async function applyAcquiringCashboxLedgerInTx(
 				);
 		} else {
 			const nextExpenseKop =
-				resolveSafeKopecks(activeShift.expenseTotalKopecks, null) + amtKop;
+				BigInt(activeShift.expenseTotalKopecks ?? 0n) + amtKopBig;
 			await tx
 				.update(cashBoxShifts)
 				.set({
@@ -162,7 +163,7 @@ export async function applyAcquiringCashboxLedgerInTx(
 			cashBoxId: targetBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: params.direction === "income" ? "income" : "expense",
-			amountKopecks: amtKop,
+			amountKopecks: amtKopBig,
 			balanceBeforeKopecks: beforeKop,
 			balanceAfterKopecks: afterKop,
 			reasonText: params.reasonText,

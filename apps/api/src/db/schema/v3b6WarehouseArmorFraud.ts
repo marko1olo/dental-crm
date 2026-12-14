@@ -31,36 +31,36 @@ export const analyticsDailyFacts = pgTable(
 		doctorUserId: uuid("doctor_user_id").references(() => users.id, {
 			onDelete: "set null",
 		}),
-		grossRevenueKopecks: bigint("gross_revenue_kopecks", { mode: "number" })
+		grossRevenueKopecks: bigint("gross_revenue_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		netRevenueKopecks: bigint("net_revenue_kopecks", { mode: "number" })
+			.default(0n),
+		netRevenueKopecks: bigint("net_revenue_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		cashCollectedKopecks: bigint("cash_collected_kopecks", { mode: "number" })
+			.default(0n),
+		cashCollectedKopecks: bigint("cash_collected_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		cardCollectedKopecks: bigint("card_collected_kopecks", { mode: "number" })
+			.default(0n),
+		cardCollectedKopecks: bigint("card_collected_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		sbpCollectedKopecks: bigint("sbp_collected_kopecks", { mode: "number" })
+			.default(0n),
+		sbpCollectedKopecks: bigint("sbp_collected_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		refundsKopecks: bigint("refunds_kopecks", { mode: "number" })
+			.default(0n),
+		refundsKopecks: bigint("refunds_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		discountsKopecks: bigint("discounts_kopecks", { mode: "number" })
+			.default(0n),
+		discountsKopecks: bigint("discounts_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		cogsMaterialsKopecks: bigint("cogs_materials_kopecks", { mode: "number" })
+			.default(0n),
+		cogsMaterialsKopecks: bigint("cogs_materials_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		doctorPayrollKopecks: bigint("doctor_payroll_kopecks", { mode: "number" })
+			.default(0n),
+		doctorPayrollKopecks: bigint("doctor_payroll_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		labCostKopecks: bigint("lab_cost_kopecks", { mode: "number" })
+			.default(0n),
+		labCostKopecks: bigint("lab_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		visitsCompleted: integer("visits_completed").notNull().default(0),
 		visitsNoShow: integer("visits_no_show").notNull().default(0),
 		newPatientsCount: integer("new_patients_count").notNull().default(0),
@@ -116,7 +116,7 @@ export const accountingAdjustmentNotes = pgTable(
 		referenceEntityType: text("reference_entity_type").notNull(),
 		referenceEntityId: uuid("reference_entity_id").notNull(),
 		signedDeltaKopecks: bigint("signed_delta_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
 		reason: text("reason").notNull(),
 		resultingCashOperationId: uuid("resulting_cash_operation_id").references(
@@ -157,12 +157,12 @@ export const cashShiftHandoverDiscrepancies = pgTable(
 			.notNull()
 			.references(() => cashBoxes.id, { onDelete: "restrict" }),
 		expectedCashKopecks: bigint("expected_cash_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
 		countedCashKopecks: bigint("counted_cash_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
-		deltaKopecks: bigint("delta_kopecks", { mode: "number" }).notNull(),
+		deltaKopecks: bigint("delta_kopecks", { mode: "bigint" }).notNull(),
 		adjustingCashOperationId: uuid("adjusting_cash_operation_id")
 			.notNull()
 			.references(() => cashOperations.id, { onDelete: "restrict" }),
@@ -206,15 +206,15 @@ export const acquiringShiftReconciliations = pgTable(
 		reconciliationDate: date("reconciliation_date", {
 			mode: "string",
 		}).notNull(),
-		crmCardTotalKopecks: bigint("crm_card_total_kopecks", { mode: "number" })
+		crmCardTotalKopecks: bigint("crm_card_total_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		terminalTotalKopecks: bigint("terminal_total_kopecks", { mode: "number" })
+			.default(0n),
+		terminalTotalKopecks: bigint("terminal_total_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		deltaKopecks: bigint("delta_kopecks", { mode: "number" })
+			.default(0n),
+		deltaKopecks: bigint("delta_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		matchedCount: integer("matched_count").notNull().default(0),
 		unmatchedTerminalCount: integer("unmatched_terminal_count")
 			.notNull()
@@ -260,9 +260,9 @@ export const acquiringReconciliationItems = pgTable(
 		externalRrn: varchar("external_rrn", { length: 64 }),
 		externalTransactionId: varchar("external_transaction_id", { length: 128 }),
 		sbpOperationId: varchar("sbp_operation_id", { length: 128 }),
-		crmAmountKopecks: bigint("crm_amount_kopecks", { mode: "number" }),
+		crmAmountKopecks: bigint("crm_amount_kopecks", { mode: "bigint" }),
 		terminalAmountKopecks: bigint("terminal_amount_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}),
 		transactedAt: timestamp("transacted_at", { withTimezone: true }),
 		resolutionNote: text("resolution_note"),
@@ -301,10 +301,10 @@ export const clinicAnomalyAlerts = pgTable(
 			onDelete: "set null",
 		}),
 		estimatedExposureKopecks: bigint("estimated_exposure_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		evidence: jsonb("evidence")
 			.$type<Record<string, unknown>>()
 			.notNull()

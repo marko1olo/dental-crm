@@ -693,7 +693,7 @@ async function seed(): Promise<void> {
 				payment.documentId && documentIds.has(payment.documentId)
 					? payment.documentId
 					: null,
-			amountKopecks: rublesToKopecks(payment.amountRub),
+			amountKopecks: BigInt(rublesToKopecks(payment.amountRub)),
 			method: payment.method,
 			status: payment.status,
 			/*

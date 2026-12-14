@@ -53,8 +53,8 @@ export async function resolveDefaultFallbackItems(
 						stockQuantity: "0",
 						currentQty: "0",
 						criticalThreshold: String(mat.criticalThreshold),
-						unitCostKopecks: rublesToKopecks(mat.defaultUnitCostRub),
-						pricePerUnitKopecks: rublesToKopecks(mat.defaultUnitCostRub),
+						unitCostKopecks: BigInt(rublesToKopecks(mat.defaultUnitCostRub)),
+						pricePerUnitKopecks: BigInt(rublesToKopecks(mat.defaultUnitCostRub)),
 					})
 					.returning({ id: inventoryItems.id });
 				targetItemId = created?.id;
@@ -101,8 +101,8 @@ export async function resolveDefaultFallbackItems(
 					stockQuantity: "0",
 					currentQty: "0",
 					criticalThreshold: "5",
-					unitCostKopecks: link.costPriceKopecks,
-					pricePerUnitKopecks: link.costPriceKopecks,
+					unitCostKopecks: BigInt(link.costPriceKopecks),
+					pricePerUnitKopecks: BigInt(link.costPriceKopecks),
 				})
 				.returning({ id: inventoryItems.id });
 			targetItemId = created?.id;

@@ -68,8 +68,8 @@ export async function executeFefoBatchDeduction(
 						stockQuantity: "0",
 						currentQty: "0",
 						criticalThreshold: "0",
-						unitCostKopecks: resolvedUnitCostKopecks,
-						pricePerUnitKopecks: resolvedUnitCostKopecks,
+						unitCostKopecks: BigInt(resolvedUnitCostKopecks),
+						pricePerUnitKopecks: BigInt(resolvedUnitCostKopecks),
 					})
 					.returning({ id: inventoryItems.id });
 				if (created) itemId = created.id;

@@ -190,7 +190,7 @@ export async function transferPatientAdvanceInTx(
 			await tx
 				.update(advanceDepositTaggings)
 				.set({
-					depositAmountKopecks: 0,
+					depositAmountKopecks: 0n,
 					allocationStatus: "transferred",
 				})
 				.where(eq(advanceDepositTaggings.id, row.id));
@@ -198,7 +198,7 @@ export async function transferPatientAdvanceInTx(
 			await tx
 				.update(advanceDepositTaggings)
 				.set({
-					depositAmountKopecks: left,
+					depositAmountKopecks: BigInt(left),
 				})
 				.where(eq(advanceDepositTaggings.id, row.id));
 		}
@@ -210,7 +210,7 @@ export async function transferPatientAdvanceInTx(
 			organizationId: params.organizationId,
 			patientId,
 			patientName: patientRow.fullName,
-			depositAmountKopecks: amountKopecks,
+			depositAmountKopecks: BigInt(amountKopecks),
 			taggedTargetType: "clinic",
 			taggedTargetName: toClinicId,
 			allocationStatus: "pinned",

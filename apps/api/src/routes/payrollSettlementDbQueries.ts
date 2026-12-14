@@ -19,6 +19,7 @@ import {
 } from "../db/schema.js";
 import { createApiLogger } from "../observability/logger.js";
 import { assertAccountingPeriodOpen } from "../services/finance/accountingPeriodsService.js";
+import { toBigIntKopecks } from "../lib/moneyBigint.js";
 
 export interface SettlementPeriodCloseParams {
 	readonly organizationId: string;
@@ -57,14 +58,14 @@ export interface SettlementPeriodCloseParams {
 
 function resolveBoxBalanceKopecks(box: {
 	balanceKopecks: number | bigint | null | undefined;
-}): number {
-	return box.balanceKopecks != null ? Number(box.balanceKopecks) : 0;
+}): bigint {
+	return box.balanceKopecks != null ? BigInt(box.balanceKopecks) : 0n;
 }
 
 function resolveShiftExpenseKopecks(shift: {
 	expenseTotalKopecks: number | bigint | null | undefined;
-}): number {
-	return shift.expenseTotalKopecks != null ? Number(shift.expenseTotalKopecks) : 0;
+}): bigint {
+	return shift.expenseTotalKopecks != null ? BigInt(shift.expenseTotalKopecks) : 0n;
 }
 
 function notStornoedPayrollOpCondition(organizationId: string) {
@@ -169,18 +170,27 @@ export async function closeSettlementPeriodInDb(
 		let statementId: string;
 		let statementRow: typeof doctorPayrollStatements.$inferSelect | undefined;
 
-		const grossKop = params.grossRevenueKopecks ?? rublesToKopecks(params.grossRevenueRub ?? 0);
-		const labKop = params.labCostKopecks ?? rublesToKopecks(params.labCostRub ?? 0);
-		const matKop = params.materialsCostKopecks ?? rublesToKopecks(params.materialsCostRub ?? 0);
-		const netBaseKop = params.netBaseRevenueKopecks ?? Math.max(0, grossKop - labKop - matKop);
-		const pieceworkKop = params.calculatedPieceworkKopecks ?? rublesToKopecks(params.calculatedPieceworkRub ?? 0);
-		const fixedSalaryKop = params.fixedSalaryKopecks ?? rublesToKopecks(params.fixedSalaryRub ?? 0);
-		const serviceSalaryKop = params.serviceSalaryPriceKopecks ?? 0;
-		const bonusesKop = params.bonusesTotalKopecks ?? rublesToKopecks(params.bonusesTotalRub ?? 0);
-		const penaltiesKop = params.penaltiesTotalKopecks ?? rublesToKopecks(params.penaltiesTotalRub ?? 0);
-		const totalAccruedKop = params.totalAccruedKopecks ?? (pieceworkKop + fixedSalaryKop + serviceSalaryKop + bonusesKop - penaltiesKop);
-		const ndflKop = params.ndfl13Kopecks ?? rublesToKopecks(params.ndfl13Rub ?? 0);
-		const payoutKop = params.netPayoutKopecks ?? (totalAccruedKop - ndflKop - penaltiesKop);
+		const grossKop = toBigIntKopecks(params.grossRevenueKopecks ?? rublesToKopecks(params.grossRevenueRub ?? 0));
+		const labKop = toBigIntKopecks(params.labCostKopecks ?? rublesToKopecks(params.labCostRub ?? 0));
+		const matKop = toBigIntKopecks(params.materialsCostKopecks ?? rublesToKopecks(params.materialsCostRub ?? 0));
+		const computedNetBase = grossKop - labKop - matKop;
+		const netBaseKop = params.netBaseRevenueKopecks !== undefined
+			? toBigIntKopecks(params.netBaseRevenueKopecks)
+			: computedNetBase > 0n
+				? computedNetBase
+				: 0n;
+		const pieceworkKop = toBigIntKopecks(params.calculatedPieceworkKopecks ?? rublesToKopecks(params.calculatedPieceworkRub ?? 0));
+		const fixedSalaryKop = toBigIntKopecks(params.fixedSalaryKopecks ?? rublesToKopecks(params.fixedSalaryRub ?? 0));
+		const serviceSalaryKop = toBigIntKopecks(params.serviceSalaryPriceKopecks ?? 0);
+		const bonusesKop = toBigIntKopecks(params.bonusesTotalKopecks ?? rublesToKopecks(params.bonusesTotalRub ?? 0));
+		const penaltiesKop = toBigIntKopecks(params.penaltiesTotalKopecks ?? rublesToKopecks(params.penaltiesTotalRub ?? 0));
+		const totalAccruedKop = params.totalAccruedKopecks !== undefined
+			? toBigIntKopecks(params.totalAccruedKopecks)
+			: pieceworkKop + fixedSalaryKop + serviceSalaryKop + bonusesKop - penaltiesKop;
+		const ndflKop = toBigIntKopecks(params.ndfl13Kopecks ?? rublesToKopecks(params.ndfl13Rub ?? 0));
+		const payoutKop = params.netPayoutKopecks !== undefined
+			? toBigIntKopecks(params.netPayoutKopecks)
+			: totalAccruedKop - ndflKop - penaltiesKop;
 
 		if (existingRows.length > 0 && existingRows[0]) {
 			statementId = existingRows[0].id;
@@ -203,7 +213,7 @@ export async function closeSettlementPeriodInDb(
 					netPayoutKopecks: payoutKop,
 					isFinalized: true,
 					rkoNumber: rkoNumber,
-					paidAt: params.markPaid && payoutKop > 0 ? now : existingRows[0].paidAt,
+					paidAt: params.markPaid && payoutKop > 0n ? now : existingRows[0].paidAt,
 					updatedAt: now,
 				})
 				.where(
@@ -242,7 +252,7 @@ export async function closeSettlementPeriodInDb(
 					netPayoutKopecks: payoutKop,
 					isFinalized: true,
 					rkoNumber: rkoNumber,
-					paidAt: params.markPaid && payoutKop > 0 ? now : null,
+					paidAt: params.markPaid && payoutKop > 0n ? now : null,
 					createdAt: now,
 					updatedAt: now,
 				})
@@ -273,7 +283,7 @@ export async function closeSettlementPeriodInDb(
 
 		// Кассовая дисциплина 54-ФЗ: при markPaid: true создаем append-only проводку в cash_operations и синхронизируем смену
 		const effectiveRkoNumber = statementRow.rkoNumber || params.rkoNumber || `РКО-${statementId.slice(0, 8).toUpperCase()}`;
-		if (params.markPaid && payoutKop > 0) {
+		if (params.markPaid && payoutKop > 0n) {
 			const existingCashOps = await tx
 				.select()
 				.from(cashOperations)
@@ -287,14 +297,14 @@ export async function closeSettlementPeriodInDb(
 				.for("update");
 
 			const prevNetKop = existingCashOps.reduce((sum, op) => {
-				const kop = Number(op.amountKopecks ?? 0);
+				const kop = op.amountKopecks ?? 0n;
 				if (op.operationType === "expense") return sum + kop;
 				if (op.operationType === "introduction") return sum - kop;
 				return sum;
-			}, 0);
+			}, 0n);
 			const deltaKop = payoutKop - prevNetKop;
 
-			if (deltaKop !== 0) {
+			if (deltaKop !== 0n) {
 				const preferredBoxId = existingCashOps[0]?.cashBoxId;
 				const [box] = preferredBoxId
 					? await tx
@@ -352,7 +362,8 @@ export async function closeSettlementPeriodInDb(
 
 					if (activeShift) {
 						const prevExpenseKop = resolveShiftExpenseKopecks(activeShift);
-						const nextExpenseKop = Math.max(0, prevExpenseKop + deltaKop);
+						const rawNextExpense = prevExpenseKop + deltaKop;
+						const nextExpenseKop = rawNextExpense > 0n ? rawNextExpense : 0n;
 						await tx
 							.update(cashBoxShifts)
 							.set({
@@ -362,13 +373,13 @@ export async function closeSettlementPeriodInDb(
 							.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, organizationId)));
 					}
 
-					const isStorno = deltaKop < 0;
+					const isStorno = deltaKop < 0n;
 					await tx.insert(cashOperations).values({
 						organizationId,
 						cashBoxId: box.id,
 						shiftId: activeShift?.id ?? null,
 						operationType: isStorno ? "introduction" : "expense",
-						amountKopecks: Math.abs(deltaKop),
+						amountKopecks: deltaKop < 0n ? -deltaKop : deltaKop,
 						balanceBeforeKopecks: curBalanceKop,
 						balanceAfterKopecks: newBalanceKop,
 						reasonCode: 1, // Зарплата персонала
@@ -490,15 +501,15 @@ export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string
 			.for("update");
 
 		const netToRefundKop = linkedCashOps.reduce((sum, op) => {
-			const kop = Number(op.amountKopecks ?? 0);
+			const kop = op.amountKopecks ?? 0n;
 			if (op.operationType === "expense") return sum + kop;
 			if (op.operationType === "introduction") return sum - kop;
 			return sum;
-		}, 0);
+		}, 0n);
 
 		const lastExpenseOp = [...linkedCashOps].reverse().find((op) => op.operationType === "expense") ?? linkedCashOps[0];
 
-		if (netToRefundKop > 0 && lastExpenseOp) {
+		if (netToRefundKop > 0n && lastExpenseOp) {
 			const [box] = await tx
 				.select()
 				.from(cashBoxes)
@@ -537,7 +548,8 @@ export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string
 					if (openShift) {
 						activeShiftId = openShift.id;
 						const prevExpKop = resolveShiftExpenseKopecks(openShift);
-						const nextExpKop = Math.max(0, prevExpKop - netToRefundKop);
+						const rawNextExp = prevExpKop - netToRefundKop;
+						const nextExpKop = rawNextExp > 0n ? rawNextExp : 0n;
 						await tx
 							.update(cashBoxShifts)
 							.set({

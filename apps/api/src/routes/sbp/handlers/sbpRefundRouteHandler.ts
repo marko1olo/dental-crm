@@ -87,9 +87,10 @@ export async function handleRefundSbpQr(
 		});
 	}
 
+	const rawFallbackKop = BigInt(lookup.pay?.amountKopecks ?? lookup.sberTx?.amountKopecks ?? 0n);
+	const absFallbackKop = rawFallbackKop < 0n ? -rawFallbackKop : rawFallbackKop;
 	const refundAmountKopecks =
-		parsed.data.refundAmountKopecks ??
-		Math.abs(lookup.pay?.amountKopecks ?? lookup.sberTx?.amountKopecks ?? 0);
+		parsed.data.refundAmountKopecks ?? Number(absFallbackKop);
 
 	let providerResult: {
 		provider: string;

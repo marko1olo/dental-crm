@@ -120,7 +120,7 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 				organizationId: orgId,
 				patientId,
 				visitId: args.visitId ?? null,
-				totalPriceKopecks: Number(totalKopecks),
+				totalPriceKopecks: totalKopecks,
 				status: "pending",
 			})
 			.returning({ id: patientInvoices.id });
@@ -136,9 +136,9 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 				invoiceId: inserted.id,
 				name: item.title,
 				quantity: String(item.qtyNumber),
-				unitPriceKopecks: Number(item.unitKopecks),
+				unitPriceKopecks: item.unitKopecks,
 				discountPercent: "0",
-				totalPriceKopecks: Number(item.lineKopecks),
+				totalPriceKopecks: item.lineKopecks,
 				serviceCode: item.serviceCode ?? item.regulatoryCode ?? null,
 				toothCode: item.toothCode ?? null,
 			});
@@ -152,9 +152,9 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 				title: item.title,
 				toothCode: item.toothCode ?? null,
 				quantity: String(item.qtyNumber),
-				priceKopecks: Number(item.lineKopecks),
-				unitPriceKopecks: Number(item.unitKopecks),
-				discountKopecks: 0,
+				priceKopecks: item.lineKopecks,
+				unitPriceKopecks: item.unitKopecks,
+				discountKopecks: 0n,
 				status: "completed",
 			});
 		}

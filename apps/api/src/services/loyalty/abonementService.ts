@@ -191,8 +191,9 @@ export async function createPatientAbonement(
 
 		let updatedBoxId: string | null = targetBox?.id ?? null;
 		if (targetBox) {
-			const beforeKop = Number(targetBox.balanceKopecks ?? 0);
-			const afterKop = beforeKop + input.purchasePriceKopecks;
+			const beforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
+			const purchaseKopBig = BigInt(input.purchasePriceKopecks);
+			const afterKop = beforeKop + purchaseKopBig;
 			await tx
 				.update(cashBoxes)
 				.set({ balanceKopecks: afterKop, updatedAt: new Date() })
@@ -217,7 +218,7 @@ export async function createPatientAbonement(
 				cashBoxId: targetBox.id,
 				shiftId: activeShift?.id ?? null,
 				operationType: "income",
-				amountKopecks: input.purchasePriceKopecks,
+				amountKopecks: purchaseKopBig,
 				balanceBeforeKopecks: beforeKop,
 				balanceAfterKopecks: afterKop,
 				patientId: input.patientId,
@@ -235,7 +236,7 @@ export async function createPatientAbonement(
 				clinicId: clinicRow.id,
 				patientId: input.patientId,
 				visitId: null, // Explicitly 0 RUB doctor salary accrued on abonement purchase
-				amountKopecks: input.purchasePriceKopecks,
+				amountKopecks: BigInt(input.purchasePriceKopecks),
 				method: dbPaymentMethod,
 				status: "paid",
 				clientMutationId,
@@ -707,15 +708,16 @@ export async function refundPatientAbonementZoZpp(
 			);
 		}
 
-		const beforeKop = Number(targetBox.balanceKopecks ?? 0);
-		if (!targetBox.isCashless && beforeKop < zozpp.netCashRefundKopecks) {
+		const beforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
+		const zozppRefundBig = BigInt(zozpp.netCashRefundKopecks);
+		if (!targetBox.isCashless && beforeKop < zozppRefundBig) {
 			throw new AbonementDomainError(
 				409,
 				"InsufficientCashboxFunds",
 				"Недостаточно средств в кассе для возврата",
 			);
 		}
-		const afterKop = beforeKop - zozpp.netCashRefundKopecks;
+		const afterKop = beforeKop - zozppRefundBig;
 
 		await tx
 			.update(cashBoxes)
@@ -727,7 +729,7 @@ export async function refundPatientAbonementZoZpp(
 			clinicId: abonement.sellingClinicId,
 			cashBoxId: targetBox.id,
 			operationType: "expense",
-			amountKopecks: zozpp.netCashRefundKopecks,
+			amountKopecks: zozppRefundBig,
 			balanceBeforeKopecks: beforeKop,
 			balanceAfterKopecks: afterKop,
 			operatorId: input.operatorId ?? null,
@@ -750,7 +752,7 @@ export async function refundPatientAbonementZoZpp(
 				clinicId: abonement.sellingClinicId,
 				patientId: abonement.patientId,
 				parentPaymentId: abonement.purchasePaymentId,
-				amountKopecks: -zozpp.netCashRefundKopecks,
+				amountKopecks: -zozppRefundBig,
 				method: dbRefundMethod,
 				status: "refunded",
 				clientMutationId: `ab_refund:${abonement.id}`,
@@ -942,8 +944,8 @@ export async function reverseAbonementUsageOnVisitCancel(
 					originalPaymentId: abonement.purchasePaymentId,
 					sourcePeriodMonth: redeemedMonth,
 					targetPeriodMonth: currentMonth,
-					refundAmountKopecks: usage.allocatedRevenueKopecks,
-					clawbackAmountKopecks: usage.allocatedRevenueKopecks,
+					refundAmountKopecks: BigInt(usage.allocatedRevenueKopecks),
+					clawbackAmountKopecks: BigInt(usage.allocatedRevenueKopecks),
 					status: "pending",
 					reason: `Сторно списания абонемента (${params.reason ?? "отмена визита"})`,
 				});

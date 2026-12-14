@@ -126,17 +126,17 @@ export const labSettlementActs = pgTable(
 		warrantyRevisionsCount: integer("warranty_revisions_count")
 			.notNull()
 			.default(0),
-		grossCostKopecks: bigint("gross_cost_kopecks", { mode: "number" })
+		grossCostKopecks: bigint("gross_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		warrantyDeductionKopecks: bigint("warranty_deduction_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
-		netPayableKopecks: bigint("net_payable_kopecks", { mode: "number" })
+			.default(0n),
+		netPayableKopecks: bigint("net_payable_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		bankStatementTxId: uuid("bank_statement_tx_id").references(
 			() => bankStatementTransactions.id,
 			{ onDelete: "set null" },
@@ -193,14 +193,14 @@ export const labOrderRevisions = pgTable(
 		revisionNumber: integer("revision_number").notNull(),
 		stage: text("stage").notNull(),
 		faultParty: text("fault_party").notNull().default("none"),
-		deltaCostKopecks: bigint("delta_cost_kopecks", { mode: "number" })
+		deltaCostKopecks: bigint("delta_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		cadFileAssetId: uuid("cad_file_asset_id"),
 		cadStorageKey: text("cad_storage_key"),
 		cadFileName: text("cad_file_name"),
 		cadFileFormat: text("cad_file_format"),
-		cadFileSizeBytes: bigint("cad_file_size_bytes", { mode: "number" }),
+		cadFileSizeBytes: bigint("cad_file_size_bytes", { mode: "bigint" }),
 		cadSha256: text("cad_sha256"),
 		comment: text("comment"),
 		actorKind: text("actor_kind").notNull().default("clinic_staff"),

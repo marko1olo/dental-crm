@@ -61,7 +61,7 @@ export function buildReceiptTransaction(params: {
 		warehouseId: warehouseId ?? null,
 		qty: String(quantity),
 		quantityChanged: String(quantity),
-		unitCostKopecks: Number(resolvedCostKopecks),
+		unitCostKopecks: BigInt(resolvedCostKopecks),
 		transactionType: "receipt",
 		userId: userId ?? null,
 		notes: note,

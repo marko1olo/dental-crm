@@ -61,9 +61,9 @@ export const payments = pgTable(
 			{ onDelete: "set null" },
 		),
 		clientMutationId: text("client_mutation_id"),
-		amountKopecks: bigint("amount_kopecks", { mode: "number" })
+		amountKopecks: bigint("amount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		method: paymentMethod("method").notNull().default("card"),
 		status: paymentStatus("status").notNull().default("paid"),
 		paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
@@ -82,7 +82,7 @@ export const payments = pgTable(
 			.default(false),
 		legacyFiscalDocNumber: text("legacy_fiscal_doc_number"),
 		legacyFiscalReceiptDate: timestamp("legacy_fiscal_receipt_date", { withTimezone: true }),
-		legacyAdvanceRemainingKopecks: bigint("legacy_advance_remaining_kopecks", { mode: "number" }),
+		legacyAdvanceRemainingKopecks: bigint("legacy_advance_remaining_kopecks", { mode: "bigint" }),
 		note: text("note"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
@@ -219,9 +219,9 @@ export const advanceDepositTaggings = pgTable(
 			onDelete: "restrict",
 		}),
 		patientName: text("patient_name").notNull(),
-		depositAmountKopecks: bigint("deposit_amount_kopecks", { mode: "number" })
+		depositAmountKopecks: bigint("deposit_amount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		taggedTargetType: text("tagged_target_type").notNull(),
 		taggedTargetName: text("tagged_target_name").notNull(),
 		allocationStatus: text("allocation_status").default("pinned").notNull(),
@@ -247,7 +247,7 @@ export const sberbankTransactions = pgTable(
 			.notNull()
 			.references(() => organizations.id),
 		orderId: text("order_id").notNull(),
-		amountKopecks: bigint("amount_kopecks", { mode: "number" }).notNull(),
+		amountKopecks: bigint("amount_kopecks", { mode: "bigint" }).notNull(),
 		status: text("status").notNull(),
 		patientId: uuid("patient_id").notNull(),
 		visitId: text("visit_id"),
@@ -321,12 +321,12 @@ export const payrollClawbackAdjustments = pgTable(
 		}),
 		sourcePeriodMonth: text("source_period_month").notNull(),
 		targetPeriodMonth: text("target_period_month").notNull(),
-		refundAmountKopecks: bigint("refund_amount_kopecks", { mode: "number" })
+		refundAmountKopecks: bigint("refund_amount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		clawbackAmountKopecks: bigint("clawback_amount_kopecks", { mode: "number" })
+			.default(0n),
+		clawbackAmountKopecks: bigint("clawback_amount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		status: text("status").notNull().default("pending"), // "pending" | "applied" | "cancelled"
 		appliedStatementId: uuid("applied_statement_id").references(
 			() => doctorPayrollStatements.id,

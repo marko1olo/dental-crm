@@ -173,7 +173,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 					.update(advanceDepositTaggings)
 					.set({
 						allocationStatus: "spent",
-						depositAmountKopecks: 0,
+						depositAmountKopecks: 0n,
 					})
 					.where(
 						and(
@@ -187,7 +187,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 				await tx
 					.update(advanceDepositTaggings)
 					.set({
-						depositAmountKopecks: remainingRowKop,
+						depositAmountKopecks: BigInt(remainingRowKop),
 					})
 					.where(
 						and(
@@ -308,7 +308,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 			visitId: visitId ?? null,
 			documentId: invoiceId ?? null,
 			invoiceId: invoiceId ?? null,
-			amountKopecks,
+			amountKopecks: BigInt(amountKopecks),
 			method: debitMethod,
 			status: "paid",
 			clientMutationId: idempotencyKey,

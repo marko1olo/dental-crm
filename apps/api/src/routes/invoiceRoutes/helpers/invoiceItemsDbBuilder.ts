@@ -58,9 +58,9 @@ export function buildTreatmentItemsToInsert(params: {
 			toothCode: it.toothNumber ? String(it.toothNumber) : null,
 			title: it.nameRu,
 			quantity: String(it.quantity),
-			unitPriceKopecks: Math.max(0, Math.round(Number(it.effectiveUnitPriceKopecks))),
-			priceKopecks: Math.max(0, Math.round(Number(it.effectiveLineNetKopecks))),
-			discountKopecks: Math.max(0, Math.round(Number(it.effectiveDiscountKopecks))),
+			unitPriceKopecks: BigInt(Math.max(0, Math.round(Number(it.effectiveUnitPriceKopecks)))),
+			priceKopecks: BigInt(Math.max(0, Math.round(Number(it.effectiveLineNetKopecks)))),
+			discountKopecks: BigInt(Math.max(0, Math.round(Number(it.effectiveDiscountKopecks)))),
 			status: "proposed" as const,
 			plannedDoctorUserId: plannedDoctor,
 			notes: `Наряд ${invoiceNumber}. Политика: ${it.selectedResolution}${

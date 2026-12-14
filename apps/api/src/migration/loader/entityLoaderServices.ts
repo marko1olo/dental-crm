@@ -175,11 +175,11 @@ export async function loadServices(input: {
 			title,
 			category,
 			specialty,
-			priceKopecks,
-			basePriceKopecks: priceKopecks,
+			priceKopecks: BigInt(priceKopecks),
+			basePriceKopecks: BigInt(priceKopecks),
 			salaryPriceKopecks:
 				salaryPriceKopecks !== null && salaryPriceKopecks >= 0
-					? salaryPriceKopecks
+					? BigInt(salaryPriceKopecks)
 					: null,
 			order804nCode,
 			durationMinutes,

@@ -69,9 +69,9 @@ export async function handleTreatmentRecord(args: TreatmentRecordInput, context:
 				title: args.title,
 				toothCode: args.toothCode ?? null,
 				quantity: String(qty),
-				priceKopecks: Number(kopecks),
-				unitPriceKopecks: Number(unitKopecks),
-				discountKopecks: 0,
+				priceKopecks: kopecks,
+				unitPriceKopecks: unitKopecks,
+				discountKopecks: 0n,
 				status: "completed",
 			})
 			.returning();

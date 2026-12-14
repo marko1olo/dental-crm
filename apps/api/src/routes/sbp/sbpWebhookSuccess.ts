@@ -161,7 +161,7 @@ export async function handleSbpWebhookSuccess(params: {
 			.set({
 				status: "paid",
 				paidAt: new Date(),
-				amountKopecks: targetAmountKopecks,
+				amountKopecks: BigInt(targetAmountKopecks),
 				updatedAt: new Date(),
 			})
 			.where(
@@ -183,7 +183,7 @@ export async function handleSbpWebhookSuccess(params: {
 				invoiceId: resolvedInvoiceId,
 				method: "online",
 				status: "paid",
-				amountKopecks: targetAmountKopecks,
+				amountKopecks: BigInt(targetAmountKopecks),
 				paidAt: new Date(),
 				clientMutationId: mutationId,
 				note: `Оплата через СБП QR (операция ${operationId})`,

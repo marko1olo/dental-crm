@@ -38,6 +38,7 @@ import {
 	visits,
 	visitUnitEconomics,
 } from "../../db/schema.js";
+import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { resolveDoctorCommissionContext } from "../../routes/payrollModules/payrollTypesAndQueries.js";
@@ -352,18 +353,24 @@ export async function recomputeVisitUnitEconomics(
 	for (const item of itemRows) {
 		const qtyNum = Number.parseFloat(item.quantity ?? "1");
 		const safeQty = Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 1;
+		const itemPriceKop = toSafeKopecksNumber(item.priceKopecks ?? 0n);
+		const itemUnitPriceKop = toSafeKopecksNumber(item.unitPriceKopecks ?? 0n);
+		const itemDiscountKop = toSafeKopecksNumber(item.discountKopecks ?? 0n);
 		const itemGross =
-			item.priceKopecks > 0
-				? item.priceKopecks
-				: Math.round(item.unitPriceKopecks * safeQty);
+			itemPriceKop > 0
+				? itemPriceKop
+				: Math.round(itemUnitPriceKop * safeQty);
 		grossBilledKopecks += Math.max(0, itemGross);
-		discountKopecks += Math.max(0, item.discountKopecks);
+		discountKopecks += Math.max(0, itemDiscountKop);
 		if (item.serviceId) serviceIds.push(item.serviceId);
 	}
 
 	if (itemRows.length === 0 && invoiceRows.length > 0) {
 		for (const inv of invoiceRows) {
-			grossBilledKopecks += Math.max(0, inv.totalPriceKopecks);
+			grossBilledKopecks += Math.max(
+				0,
+				toSafeKopecksNumber(inv.totalPriceKopecks ?? 0n),
+			);
 		}
 	}
 
@@ -474,8 +481,9 @@ export async function recomputeVisitUnitEconomics(
 			invTx.qty ?? invTx.quantityChanged ?? "0",
 		);
 		const absQty = Number.isFinite(rawQty) ? Math.abs(rawQty) : 0;
-		const rowCostKop = Math.round(absQty * Math.max(0, invTx.unitCostKopecks));
-		if (invTx.isOverdraft || invTx.unitCostKopecks === 0) {
+		const txUnitCostKop = toSafeKopecksNumber(invTx.unitCostKopecks);
+		const rowCostKop = Math.round(absQty * Math.max(0, txUnitCostKop));
+		if (invTx.isOverdraft || invTx.unitCostKopecks === 0n) {
 			hasSoftNegativeMaterials = true;
 		}
 		if (isImplantInventoryTransaction(invTx)) {
@@ -574,7 +582,7 @@ export async function recomputeVisitUnitEconomics(
 			}
 			for (const rev of revisionRows) {
 				if (!rev.settledActId || approvedActs.has(rev.settledActId)) {
-					labCostKopecks += rev.deltaCostKopecks;
+					labCostKopecks += toSafeKopecksNumber(rev.deltaCostKopecks);
 				}
 			}
 			labCostKopecks = Math.max(0, labCostKopecks);
@@ -607,14 +615,20 @@ export async function recomputeVisitUnitEconomics(
 				const safeQty = Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 1;
 				const catalog = item.serviceId ? serviceMap.get(item.serviceId) : undefined;
 
+				const itemPriceKop = toSafeKopecksNumber(item.priceKopecks ?? 0n);
+				const itemUnitPriceKop = toSafeKopecksNumber(item.unitPriceKopecks ?? 0n);
+				const itemDiscountKop = toSafeKopecksNumber(item.discountKopecks ?? 0n);
+				const catalogSalaryKop = catalog?.salaryPriceKopecks
+					? toSafeKopecksNumber(catalog.salaryPriceKopecks)
+					: 0;
 				const itemGross =
-					item.priceKopecks > 0
-						? item.priceKopecks
-						: Math.round(item.unitPriceKopecks * safeQty);
-				const itemDiscount = Math.max(0, item.discountKopecks);
+					itemPriceKop > 0
+						? itemPriceKop
+						: Math.round(itemUnitPriceKop * safeQty);
+				const itemDiscount = Math.max(0, itemDiscountKop);
 				const baseGrossForDoctor =
-					catalog?.salaryPriceKopecks && catalog.salaryPriceKopecks > 0
-						? Math.round(catalog.salaryPriceKopecks * safeQty)
+					catalogSalaryKop > 0
+						? Math.round(catalogSalaryKop * safeQty)
 						: itemGross;
 
 				let revenueBase = baseGrossForDoctor;
@@ -701,16 +715,16 @@ export async function recomputeVisitUnitEconomics(
 			chairId,
 			serviceDate,
 			chairMinutes,
-			grossBilledKopecks: computed.grossBilledKopecks,
-			discountKopecks: computed.discountKopecks,
-			netPaidKopecks: computed.netPaidKopecks,
-			materialsBomKopecks: computed.materialsBomKopecks,
-			implantsLotKopecks: computed.implantsLotKopecks,
-			labCostKopecks: computed.labCostKopecks,
-			acquiringFeeKopecks: computed.acquiringFeeKopecks,
-			estimatedTaxKopecks: computed.estimatedTaxKopecks,
-			payrollCostKopecks: computed.payrollCostKopecks,
-			netContributionKopecks: computed.netContributionKopecks,
+			grossBilledKopecks: BigInt(computed.grossBilledKopecks),
+			discountKopecks: BigInt(computed.discountKopecks),
+			netPaidKopecks: BigInt(computed.netPaidKopecks),
+			materialsBomKopecks: BigInt(computed.materialsBomKopecks),
+			implantsLotKopecks: BigInt(computed.implantsLotKopecks),
+			labCostKopecks: BigInt(computed.labCostKopecks),
+			acquiringFeeKopecks: BigInt(computed.acquiringFeeKopecks),
+			estimatedTaxKopecks: BigInt(computed.estimatedTaxKopecks),
+			payrollCostKopecks: BigInt(computed.payrollCostKopecks),
+			netContributionKopecks: BigInt(computed.netContributionKopecks),
 			marginBps: computed.marginBps,
 			hasSoftNegativeMaterials,
 			recomputedAt: new Date(),
@@ -723,16 +737,16 @@ export async function recomputeVisitUnitEconomics(
 				chairId,
 				serviceDate,
 				chairMinutes,
-				grossBilledKopecks: computed.grossBilledKopecks,
-				discountKopecks: computed.discountKopecks,
-				netPaidKopecks: computed.netPaidKopecks,
-				materialsBomKopecks: computed.materialsBomKopecks,
-				implantsLotKopecks: computed.implantsLotKopecks,
-				labCostKopecks: computed.labCostKopecks,
-				acquiringFeeKopecks: computed.acquiringFeeKopecks,
-				estimatedTaxKopecks: computed.estimatedTaxKopecks,
-				payrollCostKopecks: computed.payrollCostKopecks,
-				netContributionKopecks: computed.netContributionKopecks,
+				grossBilledKopecks: BigInt(computed.grossBilledKopecks),
+				discountKopecks: BigInt(computed.discountKopecks),
+				netPaidKopecks: BigInt(computed.netPaidKopecks),
+				materialsBomKopecks: BigInt(computed.materialsBomKopecks),
+				implantsLotKopecks: BigInt(computed.implantsLotKopecks),
+				labCostKopecks: BigInt(computed.labCostKopecks),
+				acquiringFeeKopecks: BigInt(computed.acquiringFeeKopecks),
+				estimatedTaxKopecks: BigInt(computed.estimatedTaxKopecks),
+				payrollCostKopecks: BigInt(computed.payrollCostKopecks),
+				netContributionKopecks: BigInt(computed.netContributionKopecks),
 				marginBps: computed.marginBps,
 				hasSoftNegativeMaterials,
 				recomputedAt: new Date(),
@@ -823,7 +837,10 @@ export async function recordImplantScanAndRecomputeMargin(
 	const effectiveUnitCostKopecks =
 		input.costKopecks !== undefined
 			? input.costKopecks
-			: Math.max(0, invItem.unitCostKopecks || invItem.pricePerUnitKopecks || 0);
+			: Math.max(
+					0,
+					toSafeKopecksNumber(invItem.unitCostKopecks || invItem.pricePerUnitKopecks || 0n),
+				);
 
 	const fefoRes = await fefoStockService.deductFefo(tx, {
 		organizationId,
@@ -848,7 +865,7 @@ export async function recordImplantScanAndRecomputeMargin(
 	if (input.costKopecks !== undefined && fefoRes.transactionIds?.length) {
 		await tx
 			.update(inventoryTransactions)
-			.set({ unitCostKopecks: input.costKopecks })
+			.set({ unitCostKopecks: BigInt(input.costKopecks) })
 			.where(
 				and(
 					eq(inventoryTransactions.organizationId, organizationId),

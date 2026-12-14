@@ -82,7 +82,7 @@ async function settleManualSbpPaymentInTx(params: {
 			visitId,
 			documentId: invoiceId,
 			invoiceId: invoiceId ?? null,
-			amountKopecks,
+			amountKopecks: BigInt(amountKopecks),
 			method: "online",
 			status: "paid",
 			clientMutationId: clientMutationId ?? null,

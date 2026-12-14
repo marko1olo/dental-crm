@@ -125,7 +125,7 @@ export async function handleUpdateInvoice(
 		const patch: {
 			status?: string;
 			visitId?: string | null;
-			totalPriceKopecks?: number;
+			totalPriceKopecks?: bigint;
 			issuedAt?: Date | null;
 			updatedAt: Date;
 			version: number;
@@ -144,7 +144,7 @@ export async function handleUpdateInvoice(
 			patch.visitId = body.visitId;
 		}
 		if (body.totalPriceKopecks !== undefined) {
-			patch.totalPriceKopecks = body.totalPriceKopecks;
+			patch.totalPriceKopecks = BigInt(body.totalPriceKopecks);
 		}
 
 		const [updatedRow] = await tx

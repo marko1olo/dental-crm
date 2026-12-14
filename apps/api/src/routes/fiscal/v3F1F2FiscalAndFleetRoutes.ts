@@ -51,6 +51,7 @@ import {
 } from "../../services/hardware/kktModules/kktProtocolFraming.js";
 import { probeShtrikhFnLastDocument } from "../../services/hardware/kktModules/kktStatusChecker.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
+import { toNullableBigIntKopecks } from "../../lib/moneyBigint.js";
 
 const sagaIdParamsSchema = z.object({
 	sagaId: z.string().uuid(),
@@ -527,8 +528,8 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 					targetSlot: body.targetSlot,
 					stage: body.stage,
 					migrationHead: body.migrationHead ?? null,
-					freeDiskBytes: body.freeDiskBytes ?? null,
-					pgdataSizeBytes: body.pgdataSizeBytes ?? null,
+					freeDiskBytes: toNullableBigIntKopecks(body.freeDiskBytes),
+					pgdataSizeBytes: toNullableBigIntKopecks(body.pgdataSizeBytes),
 					backupPath: body.backupPath ?? null,
 					rollbackReason: body.rollbackReason ?? null,
 					details: body.details ?? {},

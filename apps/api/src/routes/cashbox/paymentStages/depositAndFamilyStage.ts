@@ -92,7 +92,7 @@ export async function processDepositAndFamilyStage(
 				organizationId: orgId,
 				patientId: resolvedPatientId,
 				patientName: patientRow?.fullName || patientName,
-				depositAmountKopecks: Number(totalKopecks),
+				depositAmountKopecks: BigInt(totalKopecks),
 				taggedTargetType: "patient_deposit",
 				taggedTargetName: body.note?.trim() || "Внесение авансового депозита",
 				allocationStatus: "unallocated",
@@ -411,7 +411,7 @@ export async function processDepositAndFamilyStage(
 						.update(advanceDepositTaggings)
 						.set({
 							allocationStatus: "spent",
-							depositAmountKopecks: 0,
+							depositAmountKopecks: 0n,
 						})
 						.where(
 							and(
@@ -425,7 +425,7 @@ export async function processDepositAndFamilyStage(
 					await tx
 						.update(advanceDepositTaggings)
 						.set({
-							depositAmountKopecks: Number(nextAdvKop),
+							depositAmountKopecks: nextAdvKop,
 						})
 						.where(
 							and(
@@ -442,7 +442,7 @@ export async function processDepositAndFamilyStage(
 					organizationId: orgId,
 					patientId: resolvedPatientId,
 					patientName: patientRow?.fullName || "Пациент клиники",
-					depositAmountKopecks: Number(remainingToDeductKop),
+					depositAmountKopecks: remainingToDeductKop,
 					taggedTargetType: "treatment_plan",
 					taggedTargetName: `Зачёт аванса по леджеру (счёт ${body.invoiceId || "б/н"})`,
 					allocationStatus: "spent",

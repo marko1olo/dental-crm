@@ -128,7 +128,7 @@ export async function prepareTaxDeductionBatchInTx(
 		for (const p of lockedPayments) {
 			if (
 				p.status !== "paid" ||
-				p.amountKopecks <= 0 ||
+				p.amountKopecks <= 0n ||
 				isReturnOrRefundedReceipt(p.fiscalReceipt)
 			) {
 				throw new MedLegalDomainError(

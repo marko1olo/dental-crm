@@ -199,7 +199,7 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 					patientId: p.patientId,
 					documentId: p.invoiceId,
 					invoiceId: p.invoiceId,
-					amountKopecks: pointsToRedeemKop,
+					amountKopecks: BigInt(pointsToRedeemKop),
 					method: "other",
 					status: "paid",
 					paidAt: new Date(),

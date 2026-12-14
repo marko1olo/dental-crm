@@ -66,9 +66,10 @@ export function moneyColumns(basePriceRub?: number, basePriceKopecks?: number) {
 		basePriceKopecks !== undefined
 			? Math.max(0, Math.round(basePriceKopecks))
 			: rublesToKopecks(basePriceRub ?? 0);
+	const kopBig = BigInt(kopNum);
 	return {
-		priceKopecks: kopNum,
-		basePriceKopecks: kopNum,
+		priceKopecks: kopBig,
+		basePriceKopecks: kopBig,
 	};
 }
 
@@ -111,11 +112,11 @@ export async function createServiceCatalogItemInDb(
 				taxDeductible: input.taxDeductible,
 				isActive: input.active,
 				order804nCode: input.order804nCode ?? null,
-				materialsCostKopecks,
-				labCostKopecks,
+				materialsCostKopecks: BigInt(materialsCostKopecks),
+				labCostKopecks: BigInt(labCostKopecks),
 				salaryPriceKopecks:
 					input.salaryPriceKopecks !== undefined && input.salaryPriceKopecks !== null
-						? Math.round(input.salaryPriceKopecks)
+						? BigInt(Math.round(input.salaryPriceKopecks))
 						: null,
 				tierPrices: input.tierPrices ?? {},
 			})
@@ -164,22 +165,22 @@ export async function updateServiceCatalogItemInDb(
 			updates.order804nCode = patch.order804nCode;
 		if (patch.materialsCostKopecks !== undefined) {
 			const kop = patch.materialsCostKopecks !== null ? Math.max(0, Math.round(patch.materialsCostKopecks)) : 0;
-			updates.materialsCostKopecks = kop;
+			updates.materialsCostKopecks = BigInt(kop);
 		} else if (patch.materialsCostRub !== undefined) {
 			const rub = patch.materialsCostRub !== null ? patch.materialsCostRub : 0;
-			updates.materialsCostKopecks = rublesToKopecks(rub);
+			updates.materialsCostKopecks = BigInt(rublesToKopecks(rub));
 		}
 		if (patch.labCostKopecks !== undefined) {
 			const kop = patch.labCostKopecks !== null ? Math.max(0, Math.round(patch.labCostKopecks)) : 0;
-			updates.labCostKopecks = kop;
+			updates.labCostKopecks = BigInt(kop);
 		} else if (patch.labCostRub !== undefined) {
 			const rub = patch.labCostRub !== null ? patch.labCostRub : 0;
-			updates.labCostKopecks = rublesToKopecks(rub);
+			updates.labCostKopecks = BigInt(rublesToKopecks(rub));
 		}
 		if (patch.salaryPriceKopecks !== undefined) {
 			updates.salaryPriceKopecks =
 				patch.salaryPriceKopecks !== null
-					? Math.round(patch.salaryPriceKopecks)
+					? BigInt(Math.round(patch.salaryPriceKopecks))
 					: null;
 		}
 		if (patch.tierPrices !== undefined)

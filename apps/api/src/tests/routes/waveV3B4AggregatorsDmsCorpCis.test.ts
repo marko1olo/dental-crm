@@ -572,7 +572,7 @@ describe("Wave V3-B4: BookingHub (6 channels + 2-Phase Lock), Automated DMS, Cor
 				.select({ balanceKopecks: cashBoxes.balanceKopecks })
 				.from(cashBoxes)
 				.where(eq(cashBoxes.id, CASHBOX_MAIN_A_ID));
-			assert.equal(mainBox?.balanceKopecks, 100_000);
+			assert.equal(mainBox?.balanceKopecks, 100_000n);
 		});
 
 		const actRes = await app.inject({

@@ -74,9 +74,9 @@ export const treatmentPlans = pgTable(
 		totalPrice: numeric("total_price", { precision: 12, scale: 2 })
 			.notNull()
 			.default("0"),
-		totalPriceKopecks: bigint("total_price_kopecks", { mode: "number" })
+		totalPriceKopecks: bigint("total_price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		patientSignature: text("patient_signature"),
 		isSynced: boolean("is_synced").notNull().default(false),
 		version: integer("version").notNull().default(1),
@@ -99,14 +99,14 @@ export const treatmentPlans = pgTable(
 			scale: 2,
 			mode: "number",
 		}).default(0),
-		planDiscountKopecks: bigint("plan_discount_kopecks", { mode: "number" })
+		planDiscountKopecks: bigint("plan_discount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		// Опциональные параметры рассрочки
 		isInstallment: boolean("is_installment").default(false),
 		installmentMonths: integer("installment_months"),
-		downPaymentKopecks: bigint("down_payment_kopecks", { mode: "number" }),
-		monthlyPaymentKopecks: bigint("monthly_payment_kopecks", { mode: "number" }),
+		downPaymentKopecks: bigint("down_payment_kopecks", { mode: "bigint" }),
+		monthlyPaymentKopecks: bigint("monthly_payment_kopecks", { mode: "bigint" }),
 		// Куратор плана лечения (координатор заботы / воронка)
 		curatorId: uuid("curator_id").references(() => users.id),
 		curatorName: text("curator_name"),

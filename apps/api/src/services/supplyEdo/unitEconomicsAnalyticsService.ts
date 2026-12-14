@@ -9,6 +9,7 @@ import {
 	visits,
 	visitUnitEconomics,
 } from "../../db/schema.js";
+import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 
 export interface UnitEconomicsSummary {
 	visitsCount: number;
@@ -105,18 +106,19 @@ export async function queryUnitEconomicsAnalytics(
 	};
 
 	for (const r of econRows) {
+		const netContribKop = toSafeKopecksNumber(r.netContributionKopecks);
 		summary.totalChairMinutes += r.chairMinutes;
-		summary.grossBilledKopecks += r.grossBilledKopecks;
-		summary.discountKopecks += r.discountKopecks;
-		summary.netPaidKopecks += r.netPaidKopecks;
-		summary.materialsBomKopecks += r.materialsBomKopecks;
-		summary.implantsLotKopecks += r.implantsLotKopecks;
-		summary.labCostKopecks += r.labCostKopecks;
-		summary.acquiringFeeKopecks += r.acquiringFeeKopecks;
-		summary.estimatedTaxKopecks += r.estimatedTaxKopecks;
-		summary.payrollCostKopecks += r.payrollCostKopecks;
-		summary.netContributionKopecks += r.netContributionKopecks;
-		if (r.netContributionKopecks < 0) summary.lossVisitsCount += 1;
+		summary.grossBilledKopecks += toSafeKopecksNumber(r.grossBilledKopecks);
+		summary.discountKopecks += toSafeKopecksNumber(r.discountKopecks);
+		summary.netPaidKopecks += toSafeKopecksNumber(r.netPaidKopecks);
+		summary.materialsBomKopecks += toSafeKopecksNumber(r.materialsBomKopecks);
+		summary.implantsLotKopecks += toSafeKopecksNumber(r.implantsLotKopecks);
+		summary.labCostKopecks += toSafeKopecksNumber(r.labCostKopecks);
+		summary.acquiringFeeKopecks += toSafeKopecksNumber(r.acquiringFeeKopecks);
+		summary.estimatedTaxKopecks += toSafeKopecksNumber(r.estimatedTaxKopecks);
+		summary.payrollCostKopecks += toSafeKopecksNumber(r.payrollCostKopecks);
+		summary.netContributionKopecks += netContribKop;
+		if (netContribKop < 0) summary.lossVisitsCount += 1;
 		if (r.hasSoftNegativeMaterials) summary.softNegativeVisitsCount += 1;
 	}
 
@@ -236,8 +238,8 @@ export async function queryUnitEconomicsAnalytics(
 		};
 		bucket.visitsCount += 1;
 		bucket.chairMinutes += row.chairMinutes;
-		bucket.netPaidKopecks += row.netPaidKopecks;
-		bucket.netContributionKopecks += row.netContributionKopecks;
+		bucket.netPaidKopecks += toSafeKopecksNumber(row.netPaidKopecks);
+		bucket.netContributionKopecks += toSafeKopecksNumber(row.netContributionKopecks);
 		groupAcc.set(key, bucket);
 	}
 

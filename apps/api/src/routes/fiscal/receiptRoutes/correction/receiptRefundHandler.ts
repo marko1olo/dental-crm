@@ -40,9 +40,9 @@ import { resolvePatientCustomerContact } from "./receiptCorrectionValidation.js"
 import { isTrainingSandboxRecordInTx } from "../../../../services/finance/trainingSandboxIsolation.js";
 
 function resolveSafeBoxBalanceKop(box: {
-	balanceKopecks: number | null | undefined;
-}): number {
-	return box.balanceKopecks ?? 0;
+	balanceKopecks: number | bigint | null | undefined;
+}): bigint {
+	return box.balanceKopecks != null ? BigInt(box.balanceKopecks) : 0n;
 }
 
 /**
@@ -86,9 +86,10 @@ export async function applyCashBoxFiscalRefund(
 		data.refundMethod === "online" ? (sbpBox ?? cashlessBox) : cashlessBox;
 
 	const cashKop = data.refundCashKopecks || 0;
+	const cashKopBig = BigInt(cashKop);
 	if (cashKop > 0) {
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(mainBox);
-		const balanceAfterKop = balanceBeforeKop - cashKop;
+		const balanceAfterKop = balanceBeforeKop - cashKopBig;
 
 		await tx
 			.update(cashBoxes)
@@ -113,8 +114,8 @@ export async function applyCashBoxFiscalRefund(
 			.limit(1);
 
 		if (activeShift) {
-			const prevExpenseKop = Number(activeShift.expenseTotalKopecks ?? 0);
-			const nextExpenseKop = prevExpenseKop + cashKop;
+			const prevExpenseKop = activeShift.expenseTotalKopecks ?? 0n;
+			const nextExpenseKop = prevExpenseKop + cashKopBig;
 			await tx
 				.update(cashBoxShifts)
 				.set({
@@ -129,7 +130,7 @@ export async function applyCashBoxFiscalRefund(
 			cashBoxId: mainBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "expense",
-			amountKopecks: cashKop,
+			amountKopecks: cashKopBig,
 			balanceBeforeKopecks: balanceBeforeKop,
 			balanceAfterKopecks: balanceAfterKop,
 			reasonText: `Возврат по кассовому чеку №${printResult.fiscalDocumentNumber || data.originalReceiptNumber || "б/н"}`,
@@ -146,9 +147,10 @@ export async function applyCashBoxFiscalRefund(
 	}
 
 	const electronicKop = data.refundElectronicKopecks || 0;
+	const electronicKopBig = BigInt(electronicKop);
 	if (electronicKop > 0) {
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(electronicTargetBox);
-		const balanceAfterKop = balanceBeforeKop - electronicKop;
+		const balanceAfterKop = balanceBeforeKop - electronicKopBig;
 
 		await tx
 			.update(cashBoxes)
@@ -173,8 +175,8 @@ export async function applyCashBoxFiscalRefund(
 			.limit(1);
 
 		if (activeShift) {
-			const prevExpenseKop = Number(activeShift.expenseTotalKopecks ?? 0);
-			const nextExpenseKop = prevExpenseKop + electronicKop;
+			const prevExpenseKop = activeShift.expenseTotalKopecks ?? 0n;
+			const nextExpenseKop = prevExpenseKop + electronicKopBig;
 			await tx
 				.update(cashBoxShifts)
 				.set({
@@ -189,7 +191,7 @@ export async function applyCashBoxFiscalRefund(
 			cashBoxId: electronicTargetBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "expense",
-			amountKopecks: electronicKop,
+			amountKopecks: electronicKopBig,
 			balanceBeforeKopecks: balanceBeforeKop,
 			balanceAfterKopecks: balanceAfterKop,
 			reasonText: `Возврат по кассовому чеку (безналичные) №${printResult.fiscalDocumentNumber || data.originalReceiptNumber || "б/н"}`,
@@ -240,9 +242,9 @@ async function updateRefundedPaymentRecord(
 
 	if (!existingPayment) return null;
 
-	const origKop = Number(existingPayment.amountKopecks ?? 0);
+	const origKop = existingPayment.amountKopecks ?? 0n;
 
-	if (existingPayment.status === "refunded" || origKop <= 0) {
+	if (existingPayment.status === "refunded" || origKop <= 0n) {
 		return {
 			id: existingPayment.id,
 			documentId: existingPayment.documentId,
@@ -267,14 +269,20 @@ async function updateRefundedPaymentRecord(
 			),
 		);
 
-	let alreadyRefundedKop = 0;
+	let alreadyRefundedKop = 0n;
 	for (const refRow of existingRefunds) {
-		alreadyRefundedKop += Math.abs(Number(refRow.amountKopecks ?? 0));
+		const amt = refRow.amountKopecks ?? 0n;
+		alreadyRefundedKop += amt < 0n ? -amt : amt;
 	}
 
-	const remainingRefundableKop = Math.max(0, origKop - alreadyRefundedKop);
-	const effectiveRefundKop = Math.min(refundKopecks, remainingRefundableKop);
-	if (effectiveRefundKop <= 0) {
+	const rawRemainingKop = origKop - alreadyRefundedKop;
+	const remainingRefundableKop = rawRemainingKop > 0n ? rawRemainingKop : 0n;
+	const requestedRefundKop = BigInt(refundKopecks);
+	const effectiveRefundKop =
+		requestedRefundKop < remainingRefundableKop
+			? requestedRefundKop
+			: remainingRefundableKop;
+	if (effectiveRefundKop <= 0n) {
 		return {
 			id: existingPayment.id,
 			documentId: existingPayment.documentId,
@@ -282,7 +290,7 @@ async function updateRefundedPaymentRecord(
 		};
 	}
 
-	const canonical = buildCanonicalRefundPaymentAmounts(BigInt(effectiveRefundKop));
+	const canonical = buildCanonicalRefundPaymentAmounts(effectiveRefundKop);
 	const now = new Date();
 	await tx.insert(payments).values({
 		organizationId: orgId,
@@ -292,7 +300,7 @@ async function updateRefundedPaymentRecord(
 		invoiceId: existingPayment.invoiceId,
 		parentPaymentId: existingPayment.id,
 		clientMutationId: `${details.mutationId}:return`,
-		amountKopecks: Number(canonical.amountKopecks),
+		amountKopecks: canonical.amountKopecks,
 		method: existingPayment.method,
 		status: canonical.status,
 		paidAt: now,

@@ -14,6 +14,7 @@ import {
 	waitlistSlotOffers,
 	type RevenueAttributionKind,
 } from "../../../db/schema.js";
+import { toSafeKopecksNumber } from "../../../lib/moneyBigint.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -570,7 +571,7 @@ export async function runAttributePaymentTask(
 		.where(and(eq(payments.id, paymentId), eq(payments.organizationId, organizationId)))
 		.limit(1);
 
-	if (!p || p.status !== "paid" || p.amountKopecks <= 0) {
+	if (!p || p.status !== "paid" || p.amountKopecks <= 0n) {
 		return { skipped: "payment_not_attributable" };
 	}
 
@@ -580,7 +581,7 @@ export async function runAttributePaymentTask(
 		clinicId: p.clinicId,
 		visitId: p.visitId,
 		documentId: p.documentId,
-		amountKopecks: p.amountKopecks,
+		amountKopecks: toSafeKopecksNumber(p.amountKopecks),
 		paidAt: p.paidAt,
 	});
 }

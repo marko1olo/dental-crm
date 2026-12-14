@@ -147,14 +147,20 @@ export async function handleCreateTreatmentPlan(
 				diagnosisTitle: data.diagnosisTitle || null,
 				status: "Draft",
 				totalPrice: debtNumericText(totalKopecks),
-				totalPriceKopecks: totalKopecks,
-				planDiscountKopecks: computedPlanDiscountKopecks,
+				totalPriceKopecks: BigInt(totalKopecks),
+				planDiscountKopecks: BigInt(computedPlanDiscountKopecks),
 				discountMode: data.discountMode,
 				planDiscountPercent: data.planDiscountPercent,
 				isInstallment: data.isInstallment ?? false,
 				installmentMonths: data.installmentMonths ?? null,
-				downPaymentKopecks: data.downPaymentKopecks ?? null,
-				monthlyPaymentKopecks: data.monthlyPaymentKopecks ?? null,
+				downPaymentKopecks:
+					data.downPaymentKopecks !== undefined && data.downPaymentKopecks !== null
+						? BigInt(data.downPaymentKopecks)
+						: null,
+				monthlyPaymentKopecks:
+					data.monthlyPaymentKopecks !== undefined && data.monthlyPaymentKopecks !== null
+						? BigInt(data.monthlyPaymentKopecks)
+						: null,
 				planGroupId: data.planGroupId ?? null,
 				groupName: data.groupName ?? null,
 				isAlternative: data.isAlternative ?? false,
@@ -219,9 +225,9 @@ export async function handleCreateTreatmentPlan(
 						quantity: item.quantity,
 						price: debtNumericText(itemPriceKopecks),
 						discount: debtNumericText(itemDiscountKopecks),
-						priceKopecks: itemPriceKopecks,
-						discountKopecks: itemDiscountKopecks,
-						commissionKopecks: 0,
+						priceKopecks: BigInt(itemPriceKopecks),
+						discountKopecks: BigInt(itemDiscountKopecks),
+						commissionKopecks: 0n,
 						phase: st.stageOrder,
 						isBundle: item.isBundle,
 						doctorId: item.doctorId || data.doctorId || null,

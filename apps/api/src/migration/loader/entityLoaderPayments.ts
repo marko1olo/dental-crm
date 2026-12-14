@@ -380,7 +380,7 @@ export async function loadPayments(input: {
 					visitId: item.visitId,
 					invoiceId: item.invoiceId,
 					clientMutationId: item.clientMutationId,
-					amountKopecks: Number(refundAmounts.amountKopecks),
+					amountKopecks: refundAmounts.amountKopecks,
 					method: item.method,
 					status: refundAmounts.status,
 					paidAt: item.paidAt,
@@ -396,7 +396,7 @@ export async function loadPayments(input: {
 				visitId: item.visitId,
 				invoiceId: item.invoiceId,
 				clientMutationId: item.clientMutationId,
-				amountKopecks: item.absKopecks,
+				amountKopecks: BigInt(item.absKopecks),
 				method: item.method,
 				status: "paid",
 				paidAt: item.paidAt,
@@ -410,7 +410,7 @@ export async function loadPayments(input: {
 				legacyFiscalReceiptDate:
 					item.kind === "opening_advance" ? item.legacyFiscalReceiptDate : null,
 				legacyAdvanceRemainingKopecks:
-					item.kind === "opening_advance" ? item.absKopecks : null,
+					item.kind === "opening_advance" ? BigInt(item.absKopecks) : null,
 				note: item.note,
 			};
 		};
@@ -426,7 +426,7 @@ export async function loadPayments(input: {
 						organizationId: input.organizationId,
 						patientId: item.patientId,
 						visitId: item.visitId,
-						totalPriceKopecks: item.absKopecks,
+						totalPriceKopecks: BigInt(item.absKopecks),
 						status: "unpaid",
 						issuedAt: item.paidAt,
 					})
@@ -493,7 +493,7 @@ export async function loadPayments(input: {
 					organizationId: input.organizationId,
 					patientId: item.patientId,
 					patientName: item.patientName,
-					depositAmountKopecks: item.absKopecks,
+					depositAmountKopecks: BigInt(item.absKopecks),
 					taggedTargetType: "general",
 					taggedTargetName: `Начальный аванс (${input.sourceName})`,
 					allocationStatus: "unallocated",
@@ -574,7 +574,7 @@ export async function loadPayments(input: {
 									organizationId: input.organizationId,
 									patientId: item.patientId,
 									patientName: item.patientName,
-									depositAmountKopecks: item.absKopecks,
+									depositAmountKopecks: BigInt(item.absKopecks),
 									taggedTargetType: "general",
 									taggedTargetName: `Начальный аванс (${input.sourceName})`,
 									allocationStatus: "unallocated",

@@ -102,7 +102,7 @@ export async function processWarrantyStage(
 			documentId: body.invoiceId || null,
 			invoiceId: body.invoiceId || null,
 			clientMutationId: effectiveMutationId,
-			amountKopecks: 0,
+			amountKopecks: 0n,
 			method: normalizePaymentMethod(body.method),
 			status: "paid",
 			paidAt: new Date(),

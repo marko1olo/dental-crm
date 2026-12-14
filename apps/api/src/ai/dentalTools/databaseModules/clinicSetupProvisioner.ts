@@ -266,9 +266,12 @@ export async function provisionInitialServices(
 			title: s.title,
 			category: s.category,
 			specialty: s.specialty,
-			basePriceKopecks: s.priceKopecks,
-			priceKopecks: s.priceKopecks,
-			salaryPriceKopecks: s.salaryPriceKopecks ?? null,
+			basePriceKopecks: BigInt(s.priceKopecks),
+			priceKopecks: BigInt(s.priceKopecks),
+			salaryPriceKopecks:
+				s.salaryPriceKopecks !== undefined && s.salaryPriceKopecks !== null
+					? BigInt(s.salaryPriceKopecks)
+					: null,
 			durationMinutes: s.durationMinutes,
 			order804nCode: s.code,
 			taxDeductible: true,
@@ -323,7 +326,7 @@ export async function provisionKkm(
 		type: "main",
 		isMain: true,
 		isCashless: false,
-		balanceKopecks: 0,
+		balanceKopecks: 0n,
 		kkmModel,
 		kkmSerialNumber: kkmSerial,
 		kkmActive,

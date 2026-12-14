@@ -190,7 +190,7 @@ describe("Waves W15 & W16 — RESTRICT FKs (0341), DATE/TIMESTAMPTZ (0342), mone
 					clinicId: CLINIC_ID,
 					patientId: PATIENT_ID,
 					visitId: VISIT_ID,
-					totalPriceKopecks: 150_000,
+					totalPriceKopecks: 150_000n,
 					status: "paid",
 				})
 				.onConflictDoNothing();
@@ -201,8 +201,8 @@ describe("Waves W15 & W16 — RESTRICT FKs (0341), DATE/TIMESTAMPTZ (0342), mone
 					organizationId: ORG_ID,
 					invoiceId: INVOICE_ID,
 					name: "Профессиональная гигиена",
-					unitPriceKopecks: 150_000,
-					totalPriceKopecks: 150_000,
+					unitPriceKopecks: 150_000n,
+					totalPriceKopecks: 150_000n,
 				})
 				.onConflictDoNothing();
 			await tx
@@ -214,7 +214,7 @@ describe("Waves W15 & W16 — RESTRICT FKs (0341), DATE/TIMESTAMPTZ (0342), mone
 					patientId: PATIENT_ID,
 					visitId: VISIT_ID,
 					invoiceId: INVOICE_ID,
-					amountKopecks: 150_000,
+					amountKopecks: 150_000n,
 					method: "card",
 					status: "paid",
 					fiscalReceiptIssuedAt: "2026-12-09T12:30:00.000Z",
@@ -232,10 +232,10 @@ describe("Waves W15 & W16 — RESTRICT FKs (0341), DATE/TIMESTAMPTZ (0342), mone
 					receiptRole: "sell",
 					itemName: "Профессиональная гигиена",
 					vatRate: "vat_none",
-					unitPriceKopecks: 150_000,
-					lineGrossKopecks: 150_000,
-					lineNetKopecks: 150_000,
-					cardKopecks: 150_000,
+					unitPriceKopecks: 150_000n,
+					lineGrossKopecks: 150_000n,
+					lineNetKopecks: 150_000n,
+					cardKopecks: 150_000n,
 				})
 				.onConflictDoNothing();
 			await tx
@@ -288,7 +288,7 @@ describe("Waves W15 & W16 — RESTRICT FKs (0341), DATE/TIMESTAMPTZ (0342), mone
 					invoiceNumber: "SUP-W15-001",
 					supplierName: "МедСнаб Тест",
 					invoiceDate: "2026-12-01",
-					totalAmountKopecks: 500_000,
+					totalAmountKopecks: 500_000n,
 				})
 				.onConflictDoNothing();
 			await tx
@@ -297,8 +297,8 @@ describe("Waves W15 & W16 — RESTRICT FKs (0341), DATE/TIMESTAMPTZ (0342), mone
 					id: SUPPLIER_ITEM_ID,
 					invoiceId: SUPPLIER_INV_ID,
 					itemName: "Композит Filtek",
-					unitPriceKopecks: 500_000,
-					lineTotalKopecks: 500_000,
+					unitPriceKopecks: 500_000n,
+					lineTotalKopecks: 500_000n,
 					expirationDate: "2028-06-30",
 				})
 				.onConflictDoNothing();
@@ -399,7 +399,7 @@ describe("Waves W15 & W16 — RESTRICT FKs (0341), DATE/TIMESTAMPTZ (0342), mone
 					organizationId: ORG_ID,
 					clinicId: CLINIC_ID,
 					patientId: payOnlyPatientId,
-					amountKopecks: 50_000,
+					amountKopecks: 50_000n,
 					method: "cash",
 					status: "paid",
 				})

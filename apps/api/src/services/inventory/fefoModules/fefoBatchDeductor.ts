@@ -64,13 +64,11 @@ export async function deductFromActiveBatches(
 			warehouseId: batch.warehouseId ?? params.warehouseId ?? null,
 			qty: String(-take),
 			quantityChanged: String(-take),
-			unitCostKopecks: Number(
-				resolveCostKopecks(
-					batch.purchasePricePerUnitKopecks,
-					batch.purchasePricePerUnit,
-					params.defaultUnitCostKopecks,
-					params.defaultUnitCostRub,
-				),
+			unitCostKopecks: resolveCostKopecks(
+				batch.purchasePricePerUnitKopecks,
+				batch.purchasePricePerUnit,
+				params.defaultUnitCostKopecks,
+				params.defaultUnitCostRub,
 			),
 			transactionType: params.transactionType,
 			isOverdraft: false,

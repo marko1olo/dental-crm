@@ -135,7 +135,7 @@ export async function ensureOrganizationCashBoxes(
 					organizationId,
 					name: boxName,
 					type: boxDef.type,
-					balanceKopecks: 0,
+					balanceKopecks: 0n,
 					isMain: boxDef.isMain,
 					isCashless: boxDef.isCashless,
 					kkmModel: boxDef.kkmModel,

@@ -400,8 +400,8 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 							title,
 							category: "therapy" as const,
 							specialty: "universal" as const,
-							basePriceKopecks: priceKopNum,
-							priceKopecks: priceKopNum,
+							basePriceKopecks: BigInt(priceKopNum),
+							priceKopecks: BigInt(priceKopNum),
 							durationMinutes: 30,
 							isActive: true,
 						});

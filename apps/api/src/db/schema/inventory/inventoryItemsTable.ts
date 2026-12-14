@@ -43,12 +43,12 @@ export const inventoryItems = pgTable(
 			scale: 3,
 		}).default("0"),
 		pricePerUnit: numeric("price_per_unit", { precision: 10, scale: 2 }),
-		pricePerUnitKopecks: bigint("price_per_unit_kopecks", { mode: "number" })
+		pricePerUnitKopecks: bigint("price_per_unit_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		unitCostKopecks: bigint("unit_cost_kopecks", { mode: "number" })
+			.default(0n),
+		unitCostKopecks: bigint("unit_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		notes: text("notes"),
 		sku: text("sku"),
 		barcode: text("barcode"),

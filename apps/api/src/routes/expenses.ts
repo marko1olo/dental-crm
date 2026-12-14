@@ -299,6 +299,9 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				const balanceBeforeKop = resolveSafeKop(targetBox.balanceKopecks);
 				const expenseKop = data.amountKopecks;
 				const balanceAfterKop = balanceBeforeKop - expenseKop;
+				const balanceBeforeKopBig = BigInt(targetBox.balanceKopecks ?? 0n);
+				const expenseKopBig = BigInt(expenseKop);
+				const balanceAfterKopBig = balanceBeforeKopBig - expenseKopBig;
 
 				const [activeShift] = await tx
 					.select()
@@ -317,18 +320,18 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				await tx
 					.update(cashBoxes)
 					.set({
-						balanceKopecks: balanceAfterKop,
+						balanceKopecks: balanceAfterKopBig,
 						updatedAt: new Date(),
 					})
 					.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, organizationId)));
 
 				if (activeShift) {
-					const prevExpenseKop = resolveSafeKop(activeShift.expenseTotalKopecks);
-					const nextExpenseKop = prevExpenseKop + expenseKop;
+					const prevExpenseKopBig = BigInt(activeShift.expenseTotalKopecks ?? 0n);
+					const nextExpenseKopBig = prevExpenseKopBig + expenseKopBig;
 					await tx
 						.update(cashBoxShifts)
 						.set({
-							expenseTotalKopecks: nextExpenseKop,
+							expenseTotalKopecks: nextExpenseKopBig,
 							updatedAt: new Date(),
 						})
 						.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, organizationId)));
@@ -352,9 +355,9 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 						cashBoxId: targetBox.id,
 						shiftId: activeShift?.id ?? null,
 						operationType: "expense",
-						amountKopecks: expenseKop,
-						balanceBeforeKopecks: balanceBeforeKop,
-						balanceAfterKopecks: balanceAfterKop,
+						amountKopecks: expenseKopBig,
+						balanceBeforeKopecks: balanceBeforeKopBig,
+						balanceAfterKopecks: balanceAfterKopBig,
 						reasonId: reason?.id ?? null,
 						reasonCode: reason?.code ?? reasonCode,
 						reasonText: data.description ?? reason?.name ?? data.category,
@@ -548,12 +551,15 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				const refundKop = resolveSafeKop(op.amountKopecks);
 				const balanceBeforeKop = box ? resolveSafeKop(box.balanceKopecks) : 0;
 				const restoredKop = balanceBeforeKop + refundKop;
+				const refundKopBig = BigInt(op.amountKopecks ?? 0n);
+				const balanceBeforeKopBig = box ? BigInt(box.balanceKopecks ?? 0n) : 0n;
+				const restoredKopBig = balanceBeforeKopBig + refundKopBig;
 
 				if (box) {
 					await tx
 						.update(cashBoxes)
 						.set({
-							balanceKopecks: restoredKop,
+							balanceKopecks: restoredKopBig,
 							updatedAt: new Date(),
 						})
 						.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, organizationId)));
@@ -574,12 +580,12 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 						.for("update")
 						.limit(1);
 					if (shiftRow) {
-						const curExpKop = resolveSafeKop(shiftRow.expenseTotalKopecks);
-						const nextExpKop = Math.max(0, curExpKop - refundKop);
+						const curExpKopBig = BigInt(shiftRow.expenseTotalKopecks ?? 0n);
+						const nextExpKopBig = curExpKopBig > refundKopBig ? curExpKopBig - refundKopBig : 0n;
 						await tx
 							.update(cashBoxShifts)
 							.set({
-								expenseTotalKopecks: nextExpKop,
+								expenseTotalKopecks: nextExpKopBig,
 								updatedAt: new Date(),
 							})
 							.where(and(eq(cashBoxShifts.id, shiftRow.id), eq(cashBoxShifts.organizationId, organizationId)));
@@ -594,9 +600,9 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 						cashBoxId: op.cashBoxId,
 						shiftId: op.shiftId ?? null,
 						operationType: "introduction",
-						amountKopecks: refundKop,
-						balanceBeforeKopecks: balanceBeforeKop,
-						balanceAfterKopecks: restoredKop,
+						amountKopecks: refundKopBig,
+						balanceBeforeKopecks: balanceBeforeKopBig,
+						balanceAfterKopecks: restoredKopBig,
 						reasonId: op.reasonId ?? null,
 						reasonCode: op.reasonCode ?? null,
 						reasonText: `Сторно расхода: ${op.reasonText || "без описания"}`,

@@ -477,8 +477,8 @@ export const inventoryQuery = {
 						unit: line.unit || "шт",
 						stockQuantity: "0",
 						currentQty: "0",
-						unitCostKopecks: createdItemUnitCostKopecks,
-						pricePerUnitKopecks: createdItemUnitCostKopecks,
+						unitCostKopecks: BigInt(createdItemUnitCostKopecks),
+						pricePerUnitKopecks: BigInt(createdItemUnitCostKopecks),
 						criticalThreshold: "0",
 						barcode: line.barcode?.trim() || null,
 					})

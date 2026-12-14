@@ -93,8 +93,9 @@ export async function executeLabOrderPayment(
 			.where(and(eq(cashExpenseReasons.organizationId, orgId), eq(cashExpenseReasons.code, 11)))
 			.limit(1);
 
-		const currentBalanceKopecks = Number(targetBox.balanceKopecks ?? 0);
-		const balanceAfterKopecks = currentBalanceKopecks - amountToPayKopecks;
+		const currentBalanceKopecks = BigInt(targetBox.balanceKopecks ?? 0n);
+		const amountToPayBig = BigInt(amountToPayKopecks);
+		const balanceAfterKopecks = currentBalanceKopecks - amountToPayBig;
 
 		await tx
 			.update(cashBoxes)
@@ -110,7 +111,7 @@ export async function executeLabOrderPayment(
 				organizationId: orgId,
 				cashBoxId: targetBox.id,
 				operationType: "expense",
-				amountKopecks: amountToPayKopecks,
+				amountKopecks: amountToPayBig,
 				balanceBeforeKopecks: currentBalanceKopecks,
 				balanceAfterKopecks: balanceAfterKopecks,
 				reasonId: reason11?.id ?? null,

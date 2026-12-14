@@ -300,7 +300,7 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 									invoiceId: resolvedInvoiceId,
 									method: "card",
 									status: "paid",
-									amountKopecks: Number(lockedTx.amountKopecks),
+									amountKopecks: lockedTx.amountKopecks,
 									paidAt: new Date(),
 									clientMutationId: `sberbank:${orderId}`,
 									note: `Оплата через Сбербанк Эквайринг (заказ ${orderId})`,

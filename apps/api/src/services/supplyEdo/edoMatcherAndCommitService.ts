@@ -571,8 +571,8 @@ export async function commitEdoUpd(
 				expirationDate: shouldUpdateExp
 					? batchMeta.expirationDate
 					: invItem.expirationDate,
-				unitCostKopecks: unitBaseCostKopecks,
-				pricePerUnitKopecks: unitBaseCostKopecks,
+				unitCostKopecks: BigInt(unitBaseCostKopecks),
+				pricePerUnitKopecks: BigInt(unitBaseCostKopecks),
 				updatedAt: new Date(),
 			})
 			.where(
@@ -627,7 +627,7 @@ export async function commitEdoUpd(
 					isNotNull(inventoryTransactions.visitId),
 					or(
 						eq(inventoryTransactions.isOverdraft, true),
-						eq(inventoryTransactions.unitCostKopecks, 0),
+						eq(inventoryTransactions.unitCostKopecks, 0n),
 					),
 				),
 			)
@@ -643,7 +643,7 @@ export async function commitEdoUpd(
 			await tx
 				.update(inventoryTransactions)
 				.set({
-					unitCostKopecks: unitBaseCostKopecks,
+					unitCostKopecks: BigInt(unitBaseCostKopecks),
 					isOverdraft: false,
 				})
 				.where(
@@ -664,7 +664,7 @@ export async function commitEdoUpd(
 					supplierItemName: line.supplierItemName,
 					inventoryItemId: invItem.id,
 					packMultiplier: line.packMultiplier,
-					lastUnitCostKopecks: unitBaseCostKopecks,
+					lastUnitCostKopecks: BigInt(unitBaseCostKopecks),
 					lastMatchedAt: new Date(),
 				})
 				.onConflictDoUpdate({
@@ -677,7 +677,7 @@ export async function commitEdoUpd(
 						supplierItemName: line.supplierItemName,
 						inventoryItemId: invItem.id,
 						packMultiplier: line.packMultiplier,
-						lastUnitCostKopecks: unitBaseCostKopecks,
+						lastUnitCostKopecks: BigInt(unitBaseCostKopecks),
 						lastMatchedAt: new Date(),
 						updatedAt: new Date(),
 					},
@@ -694,8 +694,8 @@ export async function commitEdoUpd(
 			packMultiplier: line.packMultiplier,
 			orderedBaseUnits: baseUnitsAdded,
 			receivedBaseUnits: baseUnitsAdded,
-			unitCostKopecks: unitBaseCostKopecks,
-			lineTotalKopecks: line.lineTotalWithVatKopecks,
+			unitCostKopecks: BigInt(unitBaseCostKopecks),
+			lineTotalKopecks: BigInt(line.lineTotalWithVatKopecks),
 		});
 	}
 
@@ -722,7 +722,7 @@ export async function commitEdoUpd(
 			.update(purchaseOrders)
 			.set({
 				status: "received",
-				totalKopecks: totalOrderKopecks,
+				totalKopecks: BigInt(totalOrderKopecks),
 				edoUpdNumber: input.edoUpdNumber,
 				edoUpdDate: input.edoUpdDate,
 				edoXmlSha256: input.edoXmlSha256,
@@ -744,7 +744,7 @@ export async function commitEdoUpd(
 				supplierId: supplierRow.id,
 				orderNumber: `УПД-${input.edoUpdNumber}`,
 				status: "received",
-				totalKopecks: totalOrderKopecks,
+				totalKopecks: BigInt(totalOrderKopecks),
 				edoUpdNumber: input.edoUpdNumber,
 				edoUpdDate: input.edoUpdDate,
 				edoXmlSha256: input.edoXmlSha256,

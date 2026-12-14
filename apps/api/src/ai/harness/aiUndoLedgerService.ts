@@ -635,9 +635,9 @@ async function applySingleLedgerItemUndo(
 					.set({
 						toothCode: asNullableString(before.toothCode),
 						title: asNullableString(before.title) ?? "Услуга",
-						priceKopecks: asNumberOrDefault(before.priceKopecks, 0),
-						unitPriceKopecks: asNumberOrDefault(before.unitPriceKopecks, 0),
-						discountKopecks: asNumberOrDefault(before.discountKopecks, 0),
+						priceKopecks: BigInt(asNumberOrDefault(before.priceKopecks, 0)),
+						unitPriceKopecks: BigInt(asNumberOrDefault(before.unitPriceKopecks, 0)),
+						discountKopecks: BigInt(asNumberOrDefault(before.discountKopecks, 0)),
 						notes: asNullableString(before.notes),
 					})
 					.where(

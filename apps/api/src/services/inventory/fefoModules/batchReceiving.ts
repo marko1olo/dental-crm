@@ -99,9 +99,9 @@ export async function receiveBatch(
 			currentQty: String(newStock),
 			lotNumber: shouldUpdateCardDate ? batchMeta.batchNumber : inv.lotNumber,
 			expirationDate: shouldUpdateCardDate ? batchMeta.expirationDate : inv.expirationDate,
-			unitCostKopecks: resolvedUnitCostKopecksNum,
+			unitCostKopecks: BigInt(resolvedUnitCostKopecksNum),
 			pricePerUnitKopecks:
-				purchasePricePerUnit != null ? resolvedUnitCostKopecksNum : inv.pricePerUnitKopecks,
+				purchasePricePerUnit != null ? BigInt(resolvedUnitCostKopecksNum) : inv.pricePerUnitKopecks,
 			updatedAt: new Date(),
 		})
 		.where(eq(inventoryItems.id, inv.id));

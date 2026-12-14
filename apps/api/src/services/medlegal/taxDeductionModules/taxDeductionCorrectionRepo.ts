@@ -250,11 +250,11 @@ export async function loadItemScopedRefundBreakdownInTx(
 		const qtySafe = Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 1;
 		const qtyMilli = BigInt(Math.max(1, Math.round(qtySafe * 1000)));
 		const computedLine =
-			(BigInt(Math.trunc(row.unitPriceKopecks)) * qtyMilli + 500n) / 1000n -
-			BigInt(Math.trunc(row.discountKopecks));
+			(row.unitPriceKopecks * qtyMilli + 500n) / 1000n -
+			row.discountKopecks;
 		const lineKop =
-			row.priceKopecks > 0
-				? BigInt(Math.trunc(row.priceKopecks))
+			row.priceKopecks > 0n
+				? row.priceKopecks
 				: computedLine > 0n
 					? computedLine
 					: 0n;

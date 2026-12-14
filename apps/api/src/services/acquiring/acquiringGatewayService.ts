@@ -308,7 +308,7 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 	await tx
 		.update(cashBoxes)
 		.set({
-			balanceKopecks: safeBigIntToNumber(afterKop, "cashBoxes.balanceKopecks"),
+			balanceKopecks: afterKop,
 			updatedAt: now,
 		})
 		.where(
@@ -339,10 +339,7 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					incomeTotalKopecks: safeBigIntToNumber(
-						nextIncome,
-						"cashBoxShifts.incomeTotalKopecks",
-					),
+					incomeTotalKopecks: nextIncome,
 					updatedAt: now,
 				})
 				.where(
@@ -357,10 +354,7 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 			await tx
 				.update(cashBoxShifts)
 				.set({
-					expenseTotalKopecks: safeBigIntToNumber(
-						nextExpense,
-						"cashBoxShifts.expenseTotalKopecks",
-					),
+					expenseTotalKopecks: nextExpense,
 					updatedAt: now,
 				})
 				.where(
@@ -379,15 +373,9 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 			cashBoxId: targetBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: params.direction === "income" ? "income" : "expense",
-			amountKopecks: amtKopNum,
-			balanceBeforeKopecks: safeBigIntToNumber(
-				beforeKop,
-				"cashOperations.balanceBeforeKopecks",
-			),
-			balanceAfterKopecks: safeBigIntToNumber(
-				afterKop,
-				"cashOperations.balanceAfterKopecks",
-			),
+			amountKopecks: params.amountKopecks,
+			balanceBeforeKopecks: beforeKop,
+			balanceAfterKopecks: afterKop,
 			reasonText: params.reasonText,
 			patientId: params.patientId,
 			invoiceId: params.invoiceId ?? null,
@@ -612,17 +600,21 @@ export async function createAcquiringPaymentLinkService(
 						const qtyNum = Number.parseInt(String(row.quantity ?? 1), 10);
 						const safeQty =
 							Number.isFinite(qtyNum) && qtyNum > 0 ? BigInt(qtyNum) : 1n;
+						const totalPriceKop = row.totalPriceKopecks ?? 0n;
+						const unitPriceKop = row.unitPriceKopecks ?? 0n;
 						const unitKop =
-							row.totalPriceKopecks > 0 && BigInt(row.totalPriceKopecks) % safeQty === 0n
-								? BigInt(row.totalPriceKopecks) / safeQty
-								: BigInt(Math.max(0, row.unitPriceKopecks));
+							totalPriceKop > 0n && totalPriceKop % safeQty === 0n
+								? totalPriceKop / safeQty
+								: unitPriceKop > 0n
+									? unitPriceKop
+									: 0n;
 						const effectiveQty =
-							row.totalPriceKopecks > 0 && BigInt(row.totalPriceKopecks) % safeQty === 0n
+							totalPriceKop > 0n && totalPriceKop % safeQty === 0n
 								? safeQty
 								: 1n;
 						const effectiveUnit =
-							row.totalPriceKopecks > 0 && effectiveQty === 1n
-								? BigInt(row.totalPriceKopecks)
+							totalPriceKop > 0n && effectiveQty === 1n
+								? totalPriceKop
 								: unitKop;
 
 						const categoryRaw =
@@ -796,10 +788,7 @@ export async function createAcquiringPaymentLinkService(
 				documentId: input.invoiceId ?? null,
 				invoiceId: input.invoiceId ?? null,
 				orderId: compositeOrderId,
-				amountKopecks: safeBigIntToNumber(
-					input.amountKopecks,
-					"sberbankTransactions.amountKopecks",
-				),
+				amountKopecks: input.amountKopecks,
 				status: "pending",
 			})
 			.onConflictDoNothing({
@@ -1173,10 +1162,7 @@ export async function refundAcquiringPaymentService(
 						invoiceId: invoiceId && isValidUuid(invoiceId) ? invoiceId : null,
 						method: paymentMethod,
 						status: "refunded",
-						amountKopecks: -safeBigIntToNumber(
-							input.refundKopecks,
-							"payments.refundAmountKopecks",
-						),
+						amountKopecks: -input.refundKopecks,
 						paidAt: new Date(),
 						clientMutationId: refundClientMutationId,
 						fiscalReceipt: {
@@ -1679,7 +1665,7 @@ export async function processAcquiringWebhookService(
 							: null,
 					method: paymentMethod,
 					status: "refunded",
-					amountKopecks: -safeBigIntToNumber(refundKop, "refundKop"),
+					amountKopecks: -BigInt(refundKop),
 					paidAt: new Date(),
 					clientMutationId: refundMutationId,
 					fiscalReceipt: {
@@ -1823,10 +1809,7 @@ export async function processAcquiringWebhookService(
 					invoiceId: resolvedInvoiceId,
 					method: paymentMethod,
 					status: "paid",
-					amountKopecks: safeBigIntToNumber(
-						expectedKop,
-						"payments.amountKopecks",
-					),
+					amountKopecks: expectedKop,
 					paidAt: new Date(),
 					clientMutationId: paymentMutationId,
 					fiscalReceipt: {

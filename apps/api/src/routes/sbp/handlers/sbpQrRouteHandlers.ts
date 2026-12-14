@@ -172,7 +172,7 @@ export async function handleGenerateQr(
 					documentId: preflight.validInvoiceId,
 					invoiceId: preflight.validInvoiceId,
 					orderId: result.operationId,
-					amountKopecks: parsed.data.amountKopecks,
+					amountKopecks: BigInt(parsed.data.amountKopecks),
 					status: "pending",
 				})
 				.onConflictDoNothing({

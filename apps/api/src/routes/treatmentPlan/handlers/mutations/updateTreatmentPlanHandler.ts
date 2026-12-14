@@ -75,8 +75,14 @@ export async function handleUpdateTreatmentPlan(
 		if (data.planDiscountPercent !== undefined) updatePayload.planDiscountPercent = data.planDiscountPercent;
 		if (data.isInstallment !== undefined) updatePayload.isInstallment = data.isInstallment;
 		if (data.installmentMonths !== undefined) updatePayload.installmentMonths = data.installmentMonths;
-		if (data.downPaymentKopecks !== undefined) updatePayload.downPaymentKopecks = data.downPaymentKopecks;
-		if (data.monthlyPaymentKopecks !== undefined) updatePayload.monthlyPaymentKopecks = data.monthlyPaymentKopecks;
+		if (data.downPaymentKopecks !== undefined) {
+			updatePayload.downPaymentKopecks =
+				data.downPaymentKopecks !== null ? BigInt(data.downPaymentKopecks) : null;
+		}
+		if (data.monthlyPaymentKopecks !== undefined) {
+			updatePayload.monthlyPaymentKopecks =
+				data.monthlyPaymentKopecks !== null ? BigInt(data.monthlyPaymentKopecks) : null;
+		}
 		if (data.curatorId !== undefined) updatePayload.curatorId = data.curatorId;
 		if (data.curatorName !== undefined) updatePayload.curatorName = data.curatorName;
 		if (data.curatorFunnelStage !== undefined) updatePayload.curatorFunnelStage = data.curatorFunnelStage;
@@ -137,8 +143,8 @@ export async function handleUpdateTreatmentPlan(
 				),
 			});
 
-			updatePayload.totalPriceKopecks = effective.finalTotalKopecks;
-			updatePayload.planDiscountKopecks = effective.discountKopecks;
+			updatePayload.totalPriceKopecks = BigInt(effective.finalTotalKopecks);
+			updatePayload.planDiscountKopecks = BigInt(effective.discountKopecks);
 			updatePayload.totalPrice = formatKopecksToRubles(effective.finalTotalKopecks);
 		}
 

@@ -189,12 +189,13 @@ export async function executeCashRefundTransaction(
 			return { kind: "box_not_found" };
 		}
 
-		const balanceBeforeKop = Number(targetBox.balanceKopecks ?? 0);
+		const refundKopBig = BigInt(refundKop);
+		const balanceBeforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
 
-		if (!isDepositRefund && !targetBox.isCashless && balanceBeforeKop < refundKop) {
+		if (!isDepositRefund && !targetBox.isCashless && balanceBeforeKop < refundKopBig) {
 			return {
 				kind: "insufficient_funds",
-				balanceBeforeKop,
+				balanceBeforeKop: Number(balanceBeforeKop),
 				requestedKop: refundKop,
 			};
 		}
@@ -217,7 +218,7 @@ export async function executeCashRefundTransaction(
 		let balanceAfterKop = balanceBeforeKop;
 
 		if (!isDepositRefund) {
-			balanceAfterKop = balanceBeforeKop - refundKop;
+			balanceAfterKop = balanceBeforeKop - refundKopBig;
 
 			const [savedBox] = await tx
 				.update(cashBoxes)
@@ -230,8 +231,8 @@ export async function executeCashRefundTransaction(
 			if (savedBox) updatedBox = savedBox;
 
 			if (activeShift) {
-				const prevExpenseKop = Number(activeShift.expenseTotalKopecks ?? 0);
-				const nextExpenseKop = prevExpenseKop + refundKop;
+				const prevExpenseKop = BigInt(activeShift.expenseTotalKopecks ?? 0n);
+				const nextExpenseKop = prevExpenseKop + refundKopBig;
 				await tx
 					.update(cashBoxShifts)
 					.set({
@@ -251,7 +252,7 @@ export async function executeCashRefundTransaction(
 				cashBoxId: targetBox.id,
 				shiftId: activeShift?.id ?? null,
 				operationType: "expense",
-				amountKopecks: refundKop,
+				amountKopecks: refundKopBig,
 				balanceBeforeKopecks: balanceBeforeKop,
 				balanceAfterKopecks: balanceAfterKop,
 				reasonText:
@@ -423,7 +424,7 @@ export async function executeCashRefundTransaction(
 							organizationId: orgId,
 							patientId: effectivePatientId,
 							patientName,
-							depositAmountKopecks: refundKop,
+							depositAmountKopecks: refundKopBig,
 							taggedTargetType: "family_wallet_refund",
 							taggedTargetName: `Возврат средств на семейный кошелек (${linkedInvoice?.id || linkedPayment?.id || "б/н"})`,
 							allocationStatus: "unallocated",
@@ -434,7 +435,7 @@ export async function executeCashRefundTransaction(
 						organizationId: orgId,
 						patientId: effectivePatientId,
 						patientName,
-						depositAmountKopecks: refundKop,
+						depositAmountKopecks: refundKopBig,
 						taggedTargetType: "deposit_refund",
 						taggedTargetName: `Возврат средств на авансовый депозит (${linkedInvoice?.id || linkedPayment?.id || "б/н"})`,
 						allocationStatus: "unallocated",
@@ -499,7 +500,7 @@ export async function executeCashRefundTransaction(
 					invoiceId: linkedInvoice?.id ?? effectivePayment?.invoiceId ?? null,
 					installmentContractId: effectivePayment?.installmentContractId ?? null,
 					clientMutationId: effectiveMutationId,
-					amountKopecks: Number(canonicalRefundAmounts.amountKopecks),
+					amountKopecks: canonicalRefundAmounts.amountKopecks,
 					method: normalizePaymentMethod(refundMethod),
 					status: canonicalRefundAmounts.status,
 					paidAt: effectiveRefundDate,

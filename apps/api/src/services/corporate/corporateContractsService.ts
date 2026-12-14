@@ -20,6 +20,7 @@ import {
 	patients,
 	payments,
 } from "../../db/schema.js";
+import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 
 export class CorporateContractDomainError extends Error {
@@ -325,7 +326,7 @@ export async function settleCorporateCopayInTx(
 				clinicId: input.clinicId ?? null,
 				patientId: input.patientId,
 				visitId: input.visitId ?? null,
-				amountKopecks: companyShareKopecks,
+				amountKopecks: BigInt(companyShareKopecks),
 				method: "bank_transfer",
 				status: "paid",
 				paidAt: now,
@@ -352,7 +353,7 @@ export async function settleCorporateCopayInTx(
 				clinicId: input.clinicId ?? null,
 				patientId: input.patientId,
 				visitId: input.visitId ?? null,
-				amountKopecks: employeeShareKopecks,
+				amountKopecks: BigInt(employeeShareKopecks),
 				method: mappedMethod,
 				status: "paid",
 				paidAt: now,
@@ -397,8 +398,9 @@ export async function settleCorporateCopayInTx(
 				.limit(1);
 
 			if (mainBox) {
-				const before = mainBox.balanceKopecks;
-				const after = before + employeeShareKopecks;
+				const before = BigInt(mainBox.balanceKopecks ?? 0n);
+				const empShareBig = BigInt(employeeShareKopecks);
+				const after = before + empShareBig;
 				await tx
 					.update(cashBoxes)
 					.set({ balanceKopecks: after, updatedAt: now })
@@ -408,7 +410,7 @@ export async function settleCorporateCopayInTx(
 					clinicId: input.clinicId ?? null,
 					cashBoxId: mainBox.id,
 					operationType: "income",
-					amountKopecks: employeeShareKopecks,
+					amountKopecks: empShareBig,
 					balanceBeforeKopecks: before,
 					balanceAfterKopecks: after,
 					reasonText: `Сооплата сотрудника по корпоративному договору ${contract.companyName}`,
@@ -507,10 +509,11 @@ export async function generateCorporateMonthlyActInTx(
 		)
 		.orderBy(asc(payments.paidAt));
 
-	const totalB2bCoveredKopecks = b2bPayments.reduce(
+	const totalB2bCoveredKopecksBig = b2bPayments.reduce(
 		(acc, p) => acc + p.amountKopecks,
-		0,
+		0n,
 	);
+	const totalB2bCoveredKopecks = toSafeKopecksNumber(totalB2bCoveredKopecksBig);
 
 	return {
 		actNumber: `ACT-B2B-${input.periodStart.replace(/-/g, "")}-${contract.id.slice(0, 8).toUpperCase()}`,

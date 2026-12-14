@@ -99,8 +99,8 @@ export const handleCreateInventoryItem = async (
 				criticalThreshold: critThresholdStr,
 				minQty: critThresholdStr,
 				pricePerUnit: unitCostStr,
-				unitCostKopecks: effectiveCostKopecks,
-				pricePerUnitKopecks: effectiveCostKopecks,
+				unitCostKopecks: BigInt(effectiveCostKopecks),
+				pricePerUnitKopecks: BigInt(effectiveCostKopecks),
 				stockQuantity: stockQtyStr,
 				currentQty: stockQtyStr,
 				packageMultiplier: multStr,
@@ -226,8 +226,8 @@ export const handleUpdateInventoryItem = async (
 			...(hasCostInput
 				? {
 						pricePerUnit: costStr,
-						unitCostKopecks: effectiveCostKopecks,
-						pricePerUnitKopecks: effectiveCostKopecks,
+						unitCostKopecks: BigInt(effectiveCostKopecks),
+						pricePerUnitKopecks: BigInt(effectiveCostKopecks),
 					}
 				: {}),
 			sku: sku?.trim() || null,
@@ -342,26 +342,26 @@ export const handlePatchInventoryItem = async (
 		const kop = Math.max(0, Math.round(data.purchasePriceKopecks));
 		const cost = String(kopecksToRubles(kop));
 		patchData.pricePerUnit = cost;
-		patchData.unitCostKopecks = kop;
-		patchData.pricePerUnitKopecks = kop;
+		patchData.unitCostKopecks = BigInt(kop);
+		patchData.pricePerUnitKopecks = BigInt(kop);
 	} else if (data.unitPriceKopecks !== undefined) {
 		const kop = Math.max(0, Math.round(data.unitPriceKopecks));
 		const cost = String(kopecksToRubles(kop));
 		patchData.pricePerUnit = cost;
-		patchData.unitCostKopecks = kop;
-		patchData.pricePerUnitKopecks = kop;
+		patchData.unitCostKopecks = BigInt(kop);
+		patchData.pricePerUnitKopecks = BigInt(kop);
 	} else if (data.purchasePricePerUnit !== undefined) {
 		const kop = Math.max(0, rublesToKopecks(data.purchasePricePerUnit));
 		const cost = String(kopecksToRubles(kop));
 		patchData.pricePerUnit = cost;
-		patchData.unitCostKopecks = kop;
-		patchData.pricePerUnitKopecks = kop;
+		patchData.unitCostKopecks = BigInt(kop);
+		patchData.pricePerUnitKopecks = BigInt(kop);
 	} else if (data.unitCostRub !== undefined) {
 		const kop = Math.max(0, rublesToKopecks(data.unitCostRub));
 		const cost = String(kopecksToRubles(kop));
 		patchData.pricePerUnit = cost;
-		patchData.unitCostKopecks = kop;
-		patchData.pricePerUnitKopecks = kop;
+		patchData.unitCostKopecks = BigInt(kop);
+		patchData.pricePerUnitKopecks = BigInt(kop);
 	}
 	if (data.stockQuantity !== undefined) {
 		patchData.stockQuantity = String(data.stockQuantity);

@@ -159,7 +159,7 @@ export const initiateSberPosPaymentHandler = async (
 				documentId: input.documentId || null,
 				invoiceId: input.invoiceId || null,
 				orderId,
-				amountKopecks: input.amountKopecks,
+				amountKopecks: BigInt(input.amountKopecks),
 				status: "WAITING_FOR_CARD",
 			})
 			.onConflictDoNothing({
@@ -596,7 +596,7 @@ export const sberPosTransactionHandler = async (
 				.update(sberbankTransactions)
 				.set({
 					status,
-					amountKopecks: input.amountKopecks || Number(existingTx.amountKopecks),
+					amountKopecks: input.amountKopecks ? BigInt(input.amountKopecks) : existingTx.amountKopecks,
 					updatedAt: new Date(),
 				})
 				.where(
@@ -614,7 +614,7 @@ export const sberPosTransactionHandler = async (
 					visitId: input.visitId || null,
 					invoiceId: input.invoiceId || null,
 					orderId,
-					amountKopecks: input.amountKopecks,
+					amountKopecks: BigInt(input.amountKopecks),
 					status,
 				})
 				.onConflictDoNothing({
@@ -659,7 +659,7 @@ export const sberPosTransactionHandler = async (
 						invoiceId: resolvedInvoiceId,
 						method: "card",
 						status: "paid",
-						amountKopecks: input.amountKopecks,
+						amountKopecks: BigInt(input.amountKopecks),
 						paidAt: new Date(),
 						clientMutationId,
 						note: `Оплата через Sberbank POS терминал (заказ ${orderId}, RRN ${rrn})`,

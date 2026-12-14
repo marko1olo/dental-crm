@@ -202,9 +202,10 @@ export async function createAccountingAdjustmentNoteInTx(
 			shiftIdToUse = openShift?.id ?? null;
 		}
 
-		const beforeKop = Number(lockedBox.balanceKopecks ?? 0);
-		const afterKop = beforeKop + body.signedDeltaKopecks;
-		const absAmountKop = Math.abs(body.signedDeltaKopecks);
+		const beforeKop = BigInt(lockedBox.balanceKopecks ?? 0n);
+		const deltaKopBig = BigInt(body.signedDeltaKopecks);
+		const afterKop = beforeKop + deltaKopBig;
+		const absAmountKop = deltaKopBig < 0n ? -deltaKopBig : deltaKopBig;
 
 		const [op] = await tx
 			.insert(cashOperations)
@@ -212,7 +213,7 @@ export async function createAccountingAdjustmentNoteInTx(
 				organizationId,
 				cashBoxId: lockedBox.id,
 				shiftId: shiftIdToUse,
-				operationType: body.signedDeltaKopecks > 0 ? "income" : "expense",
+				operationType: deltaKopBig > 0n ? "income" : "expense",
 				amountKopecks: absAmountKop,
 				balanceBeforeKopecks: beforeKop,
 				balanceAfterKopecks: afterKop,
@@ -262,7 +263,7 @@ export async function createAccountingAdjustmentNoteInTx(
 			postingOpenPeriodYm: body.postingOpenPeriodYm,
 			referenceEntityType: body.referenceEntityType,
 			referenceEntityId: body.referenceEntityId,
-			signedDeltaKopecks: body.signedDeltaKopecks,
+			signedDeltaKopecks: BigInt(body.signedDeltaKopecks),
 			reason: body.reason,
 			resultingCashOperationId: insertedCashOp?.id ?? null,
 			approvedByUserId,
@@ -453,8 +454,10 @@ export async function recordShiftHandoverDiscrepancyInTx(
 		validIncomingUserId = u?.id ?? null;
 	}
 
-	const boxBalanceBefore = Number(lockedBox.balanceKopecks ?? 0);
-	const boxBalanceAfter = boxBalanceBefore + deltaKopecks;
+	const boxBalanceBefore = BigInt(lockedBox.balanceKopecks ?? 0n);
+	const deltaKopBig = BigInt(deltaKopecks);
+	const boxBalanceAfter = boxBalanceBefore + deltaKopBig;
+	const absDeltaBig = deltaKopBig < 0n ? -deltaKopBig : deltaKopBig;
 
 	const [adjustingOperation] = await tx
 		.insert(cashOperations)
@@ -462,8 +465,8 @@ export async function recordShiftHandoverDiscrepancyInTx(
 			organizationId,
 			cashBoxId: lockedBox.id,
 			shiftId: shift.id,
-			operationType: deltaKopecks > 0 ? "introduction" : "withdrawal",
-			amountKopecks: Math.abs(deltaKopecks),
+			operationType: deltaKopBig > 0n ? "introduction" : "withdrawal",
+			amountKopecks: absDeltaBig,
 			balanceBeforeKopecks: boxBalanceBefore,
 			balanceAfterKopecks: boxBalanceAfter,
 			reasonText: `Выравнивание при передаче смены #${shift.shiftNumber} (${deltaKopecks > 0 ? "излишек" : "недостача"}): ${body.comment ?? body.resolutionMode}`,
@@ -501,9 +504,9 @@ export async function recordShiftHandoverDiscrepancyInTx(
 			organizationId,
 			cashShiftId: shift.id,
 			cashBoxId: lockedBox.id,
-			expectedCashKopecks,
-			countedCashKopecks: body.countedCashKopecks,
-			deltaKopecks,
+			expectedCashKopecks: BigInt(expectedCashKopecks),
+			countedCashKopecks: BigInt(body.countedCashKopecks),
+			deltaKopecks: BigInt(deltaKopecks),
 			adjustingCashOperationId: adjustingOperation.id,
 			resolutionMode: body.resolutionMode,
 			outgoingCashierUserId: validOutgoingUserId,
@@ -528,7 +531,7 @@ export async function recordShiftHandoverDiscrepancyInTx(
 				entityType: "cash_box_shift",
 				entityId: shift.id,
 				actorUserId: validOutgoingUserId,
-				estimatedExposureKopecks: Math.abs(deltaKopecks),
+				estimatedExposureKopecks: BigInt(Math.abs(deltaKopecks)),
 				evidence: {
 					shiftId: shift.id,
 					shiftNumber: shift.shiftNumber,
@@ -1060,9 +1063,9 @@ export async function persistAcquiringReconciliationInTx(
 			cashShiftId: shift.id,
 			provider,
 			reconciliationDate,
-			crmCardTotalKopecks,
-			terminalTotalKopecks,
-			deltaKopecks,
+			crmCardTotalKopecks: BigInt(crmCardTotalKopecks),
+			terminalTotalKopecks: BigInt(terminalTotalKopecks),
+			deltaKopecks: BigInt(deltaKopecks),
 			matchedCount,
 			unmatchedTerminalCount,
 			unmatchedCrmCount,
@@ -1093,8 +1096,8 @@ export async function persistAcquiringReconciliationInTx(
 							externalRrn: item.externalRrn,
 							externalTransactionId: item.externalTransactionId,
 							sbpOperationId: item.sbpOperationId,
-							crmAmountKopecks: item.crmAmountKopecks,
-							terminalAmountKopecks: item.terminalAmountKopecks,
+							crmAmountKopecks: item.crmAmountKopecks !== null ? BigInt(item.crmAmountKopecks) : null,
+							terminalAmountKopecks: item.terminalAmountKopecks !== null ? BigInt(item.terminalAmountKopecks) : null,
 							transactedAt: item.transactedAt,
 						})),
 					)
@@ -1124,7 +1127,7 @@ export async function persistAcquiringReconciliationInTx(
 				severity: "high",
 				entityType: "acquiring_shift_reconciliation",
 				entityId: reconciliation.id,
-				estimatedExposureKopecks: Math.abs(deltaKopecks),
+				estimatedExposureKopecks: BigInt(Math.abs(deltaKopecks)),
 				evidence: {
 					reconciliationId: reconciliation.id,
 					shiftId: shift.id,

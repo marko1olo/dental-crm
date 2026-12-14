@@ -170,10 +170,10 @@ export async function generateLabSettlementAct(
 		if (rev.stage === "remake_warranty") {
 			warrantyRevisionsCount += 1;
 		}
-		if (rev.deltaCostKopecks > 0) {
-			positiveRevisionDeltas.push(rev.deltaCostKopecks);
-		} else if (rev.deltaCostKopecks < 0) {
-			creditDeductions.push(Math.abs(rev.deltaCostKopecks));
+		if (rev.deltaCostKopecks > 0n) {
+			positiveRevisionDeltas.push(Number(rev.deltaCostKopecks));
+		} else if (rev.deltaCostKopecks < 0n) {
+			creditDeductions.push(Math.abs(Number(rev.deltaCostKopecks)));
 		}
 	}
 
@@ -214,9 +214,9 @@ export async function generateLabSettlementAct(
 			status: "draft",
 			ordersCount: unsettledOrders.length,
 			warrantyRevisionsCount,
-			grossCostKopecks,
-			warrantyDeductionKopecks,
-			netPayableKopecks,
+			grossCostKopecks: BigInt(grossCostKopecks),
+			warrantyDeductionKopecks: BigInt(warrantyDeductionKopecks),
+			netPayableKopecks: BigInt(netPayableKopecks),
 			notes: body.notes ?? null,
 			createdByUserId: actorUserId,
 		})

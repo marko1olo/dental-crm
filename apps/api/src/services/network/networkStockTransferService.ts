@@ -458,7 +458,7 @@ export async function dispatchStockTransferInTx(
 				transactionType: "transfer_out",
 				qty: formatQty3(alloc.takeQty),
 				quantityChanged: `-${formatQty3(alloc.takeQty)}`,
-				unitCostKopecks: effectiveCostKop,
+				unitCostKopecks: BigInt(effectiveCostKop),
 				userId: params.actorUserId,
 				notes: `Отгрузка перемещения ${transfer.id} (серия ${alloc.batch.batchNumber})`,
 			});
@@ -665,7 +665,7 @@ export async function receiveStockTransferInTx(
 				transactionType: "transfer_in",
 				qty: formatQty3(qtyReceived),
 				quantityChanged: formatQty3(qtyReceived),
-				unitCostKopecks: unitCostKop,
+				unitCostKopecks: BigInt(unitCostKop),
 				userId: params.actorUserId,
 				notes: `Приёмка перемещения ${transfer.id} (серия ${batchNumber})`,
 			});

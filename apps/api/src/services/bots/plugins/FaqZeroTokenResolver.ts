@@ -18,6 +18,7 @@ import {
 	clinicServicePriceOverrides,
 	serviceCatalogItems,
 } from "../../../db/schema.js";
+import { toSafeKopecksNumber } from "../../../lib/moneyBigint.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { resolveEffectiveSettings } from "../../settings/clinicSettingsEngine.js";
 import {
@@ -331,8 +332,8 @@ export async function resolveFaqZeroTokenAnswer(params: {
 					: [];
 				const overrideMap = new Map<string, number>();
 				for (const o of overrides) {
-					if (typeof o.priceKopecks === "number") {
-						overrideMap.set(o.serviceId, o.priceKopecks);
+					if (o.priceKopecks !== null && o.priceKopecks !== undefined) {
+						overrideMap.set(o.serviceId, toSafeKopecksNumber(BigInt(o.priceKopecks)));
 					}
 				}
 
@@ -342,7 +343,7 @@ export async function resolveFaqZeroTokenAnswer(params: {
 
 				const scored = catalog
 					.map((item) => {
-						const effectiveKopecks = overrideMap.get(item.id) ?? item.priceKopecks;
+						const effectiveKopecks = overrideMap.get(item.id) ?? toSafeKopecksNumber(item.priceKopecks);
 						const titleLower = item.title.toLowerCase();
 						const hits = searchWords.filter((w) =>
 							titleLower.includes(w.slice(0, Math.max(4, w.length - 1))),

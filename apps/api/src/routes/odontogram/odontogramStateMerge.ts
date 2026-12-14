@@ -1,5 +1,9 @@
 import {
+	applyConcurrentLayer,
+	deriveToothStateFromConcurrentLayers,
+	extractConcurrentLayersFromTooth,
 	mergeToothSurfaceStates,
+	type ToothConcurrentLayer,
 	type ToothSurfaceKey,
 	type ToothSurfaceStateMap,
 } from "@dental/shared";
@@ -108,6 +112,7 @@ export function resolveMergedToothState(params: {
 		incomingLower === "crack" ||
 		incomingLower === "fracture" ||
 		incomingLower === "resorption" ||
+		incomingLower === "broken_file" ||
 		incomingLower.startsWith("mobility") ||
 		incomingLower.startsWith("furcation");
 
@@ -140,14 +145,111 @@ export function resolveMergedToothState(params: {
 					? ["occlusal"]
 					: [];
 	const incomingSurfaces = data.surfaces ? normalizeSurfaces(data.surfaces) : [];
+
+	const explicitIncomingLayers = Array.isArray(incomingClinicalData?.concurrentLayers)
+		? (incomingClinicalData.concurrentLayers as ToothConcurrentLayer[]).filter(
+				(l) => typeof l === "object" && l !== null && typeof l.state === "string",
+			)
+		: null;
+	const isExplicitLayerStack =
+		incomingClinicalData?.layerMode === "stack" || explicitIncomingLayers !== null;
+
 	const isSurfaceMergeable =
+		!isExplicitLayerStack &&
 		Boolean(prev) &&
 		!isOrthopedicBase &&
 		areToothStatesSurfaceMergeable(data.state, prevStateLower) &&
 		(incomingSurfaces.length > 0 || isCariesState(incomingLower)) &&
 		prevSurfaces.length > 0;
 
-	if (isOrthopedicBase && isPathologyDefect) {
+	if (isExplicitLayerStack) {
+		const prevLayers = extractConcurrentLayersFromTooth({
+			state: prevStateRaw ?? "Healthy",
+			surfaces: prevSurfaces,
+			clinicalData: prevClinical,
+		});
+		const nextLayers =
+			explicitIncomingLayers !== null
+				? explicitIncomingLayers
+				: applyConcurrentLayer(
+						prevLayers,
+						{
+							state: data.state,
+							...(incomingSurfaces.length > 0 ? { surfaces: incomingSurfaces } : {}),
+						},
+						"stack",
+					);
+		const summary = deriveToothStateFromConcurrentLayers(nextLayers);
+		const mergedAllSurfaces = normalizeSurfaces(
+			nextLayers.flatMap((l) => (l.surfaces ? [...l.surfaces] : [])),
+		);
+		const fillingLayerSurfs = normalizeSurfaces(
+			nextLayers
+				.filter((l) => isFillingState(l.state.toLowerCase()))
+				.flatMap((l) => (l.surfaces ? [...l.surfaces] : [])),
+		);
+		const cariesLayerSurfs = normalizeSurfaces(
+			nextLayers
+				.filter((l) => isCariesState(l.state.toLowerCase()))
+				.flatMap((l) => (l.surfaces ? [...l.surfaces] : [])),
+		);
+
+		effectiveState = summary.primaryState;
+		effectiveSurfaces =
+			mergedAllSurfaces.length > 0
+				? mergedAllSurfaces
+				: incomingSurfaces.length > 0
+					? incomingSurfaces
+					: prevSurfaces.length > 0
+						? prevSurfaces
+						: null;
+
+		const prevCanalCond =
+			typeof prevClinical?.canalCondition === "string"
+				? prevClinical.canalCondition
+				: undefined;
+		const nextCanalCond = summary.brokenFile
+			? "broken_file"
+			: prevCanalCond === "broken_file" && !summary.brokenFile
+				? undefined
+				: prevCanalCond;
+
+		effectiveClinicalData = {
+			...(prevClinical || {}),
+			...(incomingClinicalData || {}),
+			baseState: summary.primaryState,
+			concurrentLayers: nextLayers,
+			conditions: [...summary.conditions],
+			hasCrown: summary.hasCrown,
+			hasImplant: summary.hasImplant,
+			hasFilling: summary.hasFilling,
+			hasCaries: summary.hasCaries,
+			hasTreatedCanals: summary.hasTreatedCanals,
+			hasPeriapicalLesion: summary.periapicalLesion,
+			periapicalLesion: summary.periapicalLesion,
+			calculus: summary.calculus,
+			hasCalculus: summary.calculus,
+			...(nextCanalCond ? { canalCondition: nextCanalCond } : {}),
+			...(fillingLayerSurfs.length > 0 ? { fillingSurfaces: fillingLayerSurfs } : {}),
+			...(cariesLayerSurfs.length > 0 ? { defectSurfaces: cariesLayerSurfs } : {}),
+			hasSecondaryCaries:
+				summary.hasFilling && summary.hasCaries
+					? cariesLayerSurfs.some((s) => fillingLayerSurfs.includes(s))
+					: false,
+			lastPathology: data.state,
+			lastPathologyAt: incomingUpdatedAt.toISOString(),
+		};
+		if (!summary.brokenFile && prevCanalCond === "broken_file") {
+			delete effectiveClinicalData.canalCondition;
+		}
+		historyNewState =
+			nextLayers.length > 1
+				? nextLayers.map((l) => l.state).join(" + ")
+				: summary.primaryState;
+		historyReason =
+			data.reason ||
+			`Послойная разметка зуба: ${historyNewState}`;
+	} else if (isOrthopedicBase && isPathologyDefect) {
 		const existingBaseState =
 			typeof prevClinical?.baseState === "string" &&
 			prevClinical.baseState.trim().length > 0
@@ -175,11 +277,25 @@ export function resolveMergedToothState(params: {
 		if (!existingConditions.includes(data.state)) {
 			existingConditions.push(data.state);
 		}
+		const prevLayers = extractConcurrentLayersFromTooth({
+			state: prevStateRaw ?? baseStateName,
+			surfaces: prevSurfaces,
+			clinicalData: prevClinical,
+		});
+		const nextLayers = applyConcurrentLayer(
+			prevLayers,
+			{
+				state: data.state,
+				...(incomingSurfaces.length > 0 ? { surfaces: incomingSurfaces } : {}),
+			},
+			"stack",
+		);
 
 		effectiveClinicalData = {
 			...(prevClinical || {}),
 			...(data.clinicalData || {}),
 			baseState: baseStateName,
+			concurrentLayers: nextLayers,
 			hasCrown:
 				prevStateLower === "crown" ||
 				Boolean(prevClinical?.hasCrown) ||

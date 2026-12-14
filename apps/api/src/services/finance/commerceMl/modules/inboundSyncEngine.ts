@@ -80,7 +80,7 @@ export async function syncFrom1C(
 						.set({
 							currentQty: String(newQty),
 							stockQuantity: String(newQty),
-							unitCostKopecks: nextCostKop,
+							unitCostKopecks: BigInt(nextCostKop),
 							lotNumber: stock.lotNumber || targetItem.lotNumber,
 							expirationDate: stock.expirationDate || targetItem.expirationDate,
 							updatedAt: new Date(),
@@ -94,7 +94,7 @@ export async function syncFrom1C(
 						transactionType: diff >= 0 ? "receipt_1c" : "writeoff_1c",
 						qty: String(Math.abs(diff)),
 						quantityChanged: String(diff),
-						unitCostKopecks: nextCostKop,
+						unitCostKopecks: BigInt(nextCostKop),
 						userId: resolvedActorUserId,
 						notes: `Синхронизация остатков из 1С:Предприятие (Транзакция ${parsed.syncTransactionId})`,
 					});

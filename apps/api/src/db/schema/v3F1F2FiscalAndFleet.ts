@@ -106,53 +106,53 @@ export const paymentFiscalLineAllocations = pgTable(
 		vatRate: text("vat_rate").notNull(),
 		quantityMilli: integer("quantity_milli").notNull().default(1000),
 		unitPriceKopecks: bigint("unit_price_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
 		lineGrossKopecks: bigint("line_gross_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
-		lineDiscountKopecks: bigint("line_discount_kopecks", { mode: "number" })
+		lineDiscountKopecks: bigint("line_discount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		lineBonusKopecks: bigint("line_bonus_kopecks", { mode: "number" })
+			.default(0n),
+		lineBonusKopecks: bigint("line_bonus_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		lineNetKopecks: bigint("line_net_kopecks", { mode: "number" }).notNull(),
-		vatAmountKopecks: bigint("vat_amount_kopecks", { mode: "number" })
+			.default(0n),
+		lineNetKopecks: bigint("line_net_kopecks", { mode: "bigint" }).notNull(),
+		vatAmountKopecks: bigint("vat_amount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		cashKopecks: bigint("cash_kopecks", { mode: "number" })
+			.default(0n),
+		cashKopecks: bigint("cash_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		cardKopecks: bigint("card_kopecks", { mode: "number" })
+			.default(0n),
+		cardKopecks: bigint("card_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		sbpKopecks: bigint("sbp_kopecks", { mode: "number" })
+			.default(0n),
+		sbpKopecks: bigint("sbp_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		advanceKopecks: bigint("advance_kopecks", { mode: "number" })
+			.default(0n),
+		advanceKopecks: bigint("advance_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		creditKopecks: bigint("credit_kopecks", { mode: "number" })
+			.default(0n),
+		creditKopecks: bigint("credit_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		refundedCashKopecks: bigint("refunded_cash_kopecks", { mode: "number" })
+			.default(0n),
+		refundedCashKopecks: bigint("refunded_cash_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		refundedCardKopecks: bigint("refunded_card_kopecks", { mode: "number" })
+			.default(0n),
+		refundedCardKopecks: bigint("refunded_card_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		refundedSbpKopecks: bigint("refunded_sbp_kopecks", { mode: "number" })
+			.default(0n),
+		refundedSbpKopecks: bigint("refunded_sbp_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		refundedAdvanceKopecks: bigint("refunded_advance_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
-		refundedCreditKopecks: bigint("refunded_credit_kopecks", { mode: "number" })
+			.default(0n),
+		refundedCreditKopecks: bigint("refunded_credit_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -215,7 +215,7 @@ export const fiscalSagaAttempts = pgTable(
 		confirmedFiscalSign: text("confirmed_fiscal_sign"),
 		matchedBy: text("matched_by"),
 		receiptTotalKopecks: bigint("receipt_total_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
 		payloadSha256: text("payload_sha256").notNull(),
 		receiptPayloadSnapshot: jsonb("receipt_payload_snapshot")
@@ -324,11 +324,11 @@ export const branchDepositEscrowReserves = pgTable(
 		walletId: uuid("wallet_id").notNull(),
 		sourceLegalInn: text("source_legal_inn").notNull(),
 		offlineSpendReserveKopecks: bigint("offline_spend_reserve_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		}).notNull(),
-		spentOfflineKopecks: bigint("spent_offline_kopecks", { mode: "number" })
+		spentOfflineKopecks: bigint("spent_offline_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		status: text("status").notNull().default("reserved"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
@@ -380,8 +380,8 @@ export const fleetUpgradeEvents = pgTable(
 		targetSlot: text("target_slot").notNull(),
 		stage: text("stage").notNull(),
 		migrationHead: text("migration_head"),
-		freeDiskBytes: bigint("free_disk_bytes", { mode: "number" }),
-		pgdataSizeBytes: bigint("pgdata_size_bytes", { mode: "number" }),
+		freeDiskBytes: bigint("free_disk_bytes", { mode: "bigint" }),
+		pgdataSizeBytes: bigint("pgdata_size_bytes", { mode: "bigint" }),
 		backupPath: text("backup_path"),
 		rollbackReason: text("rollback_reason"),
 		details: jsonb("details").notNull().default(sql`'{}'::jsonb`),

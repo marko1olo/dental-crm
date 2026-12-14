@@ -155,7 +155,7 @@ export async function processSettlementAndBomStage(
 						organizationId: orgId,
 						patientId: resolvedPatientId,
 						patientName: patientName || "Пациент",
-						depositAmountKopecks: overpaymentKopecks,
+						depositAmountKopecks: BigInt(overpaymentKopecks),
 						taggedTargetType: "patient_deposit",
 						taggedTargetName: `Авансовый депозит по приему ${effectiveVisitId}`,
 						allocationStatus: "unallocated",

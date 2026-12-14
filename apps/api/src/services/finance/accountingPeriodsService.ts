@@ -365,8 +365,8 @@ export async function createPayrollClawbackAdjustmentForClosedPeriodRefund(
 			targetPeriodId: targetPeriodRow?.id ?? null,
 			sourcePeriodMonth: closedSource.periodMonth,
 			targetPeriodMonth,
-			refundAmountKopecks: Math.max(0, Math.trunc(params.refundAmountKopecks)),
-			clawbackAmountKopecks: Math.max(0, Math.trunc(clawbackKop)),
+			refundAmountKopecks: BigInt(Math.max(0, Math.trunc(params.refundAmountKopecks))),
+			clawbackAmountKopecks: BigInt(Math.max(0, Math.trunc(clawbackKop))),
 			status: "pending",
 			reason:
 				params.reason ??

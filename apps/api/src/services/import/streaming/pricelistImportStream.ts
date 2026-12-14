@@ -232,8 +232,8 @@ export async function importPricelistStream(params: {
 			title: string;
 			category: ServiceCategory;
 			specialty: DentalSpecialty;
-			basePriceKopecks: number;
-			priceKopecks: number;
+			basePriceKopecks: bigint;
+			priceKopecks: bigint;
 			durationMinutes: number;
 			taxDeductible: boolean;
 			isActive: boolean;
@@ -293,8 +293,8 @@ export async function importPricelistStream(params: {
 				title: rawTitle,
 				category,
 				specialty: "universal",
-				basePriceKopecks: priceKopecksNum,
-				priceKopecks: priceKopecksNum,
+				basePriceKopecks: BigInt(priceKopecksNum),
+				priceKopecks: BigInt(priceKopecksNum),
 				durationMinutes,
 				taxDeductible: true,
 				isActive: true,

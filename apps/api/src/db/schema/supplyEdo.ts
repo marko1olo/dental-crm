@@ -90,9 +90,9 @@ export const supplierSkuMappings = pgTable(
 		})
 			.notNull()
 			.default(1),
-		lastUnitCostKopecks: bigint("last_unit_cost_kopecks", { mode: "number" })
+		lastUnitCostKopecks: bigint("last_unit_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		lastMatchedAt: timestamp("last_matched_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
@@ -137,9 +137,9 @@ export const purchaseOrders = pgTable(
 			.references(() => inventorySuppliers.id, { onDelete: "restrict" }),
 		orderNumber: text("order_number").notNull(),
 		status: text("status").notNull().default("suggested"),
-		totalKopecks: bigint("total_kopecks", { mode: "number" })
+		totalKopecks: bigint("total_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		edoUpdNumber: text("edo_upd_number"),
 		edoUpdDate: date("edo_upd_date"),
 		edoXmlSha256: text("edo_xml_sha256"),
@@ -207,12 +207,12 @@ export const purchaseOrderItems = pgTable(
 			.default(1),
 		orderedBaseUnits: integer("ordered_base_units").notNull().default(1),
 		receivedBaseUnits: integer("received_base_units").notNull().default(0),
-		unitCostKopecks: bigint("unit_cost_kopecks", { mode: "number" })
+		unitCostKopecks: bigint("unit_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		lineTotalKopecks: bigint("line_total_kopecks", { mode: "number" })
+			.default(0n),
+		lineTotalKopecks: bigint("line_total_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -257,38 +257,38 @@ export const visitUnitEconomics = pgTable(
 		}),
 		serviceDate: date("service_date").notNull(),
 		chairMinutes: integer("chair_minutes").notNull().default(30),
-		grossBilledKopecks: bigint("gross_billed_kopecks", { mode: "number" })
+		grossBilledKopecks: bigint("gross_billed_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		discountKopecks: bigint("discount_kopecks", { mode: "number" })
+			.default(0n),
+		discountKopecks: bigint("discount_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		netPaidKopecks: bigint("net_paid_kopecks", { mode: "number" })
+			.default(0n),
+		netPaidKopecks: bigint("net_paid_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		materialsBomKopecks: bigint("materials_bom_kopecks", { mode: "number" })
+			.default(0n),
+		materialsBomKopecks: bigint("materials_bom_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		implantsLotKopecks: bigint("implants_lot_kopecks", { mode: "number" })
+			.default(0n),
+		implantsLotKopecks: bigint("implants_lot_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		labCostKopecks: bigint("lab_cost_kopecks", { mode: "number" })
+			.default(0n),
+		labCostKopecks: bigint("lab_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		acquiringFeeKopecks: bigint("acquiring_fee_kopecks", { mode: "number" })
+			.default(0n),
+		acquiringFeeKopecks: bigint("acquiring_fee_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		estimatedTaxKopecks: bigint("estimated_tax_kopecks", { mode: "number" })
+			.default(0n),
+		estimatedTaxKopecks: bigint("estimated_tax_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		payrollCostKopecks: bigint("payroll_cost_kopecks", { mode: "number" })
+			.default(0n),
+		payrollCostKopecks: bigint("payroll_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		netContributionKopecks: bigint("net_contribution_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		marginBps: integer("margin_bps").notNull().default(0),
 		hasSoftNegativeMaterials: boolean("has_soft_negative_materials")
 			.notNull()

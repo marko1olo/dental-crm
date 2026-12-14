@@ -179,7 +179,7 @@ export async function exportDsdDesignToLabAndPlan(
 			name: `Эстетическая реабилитация (${input.teethRange})`,
 			status: "Draft",
 			totalPrice: totalPriceNumeric,
-			totalPriceKopecks,
+			totalPriceKopecks: BigInt(totalPriceKopecks),
 		})
 		.returning();
 
@@ -191,7 +191,7 @@ export async function exportDsdDesignToLabAndPlan(
 			name: `${input.material} (оттенок ${design.targetVitaShade}, ${input.teethRange})`,
 			quantity: input.unitCount,
 			price: unitPriceNumeric,
-			priceKopecks: input.unitPriceKopecks,
+			priceKopecks: BigInt(input.unitPriceKopecks),
 			doctorId: userId,
 		});
 	}

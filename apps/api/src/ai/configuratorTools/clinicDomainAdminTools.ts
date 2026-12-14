@@ -125,7 +125,7 @@ export const managePricelistUiAndTemplatesTool: DentalToolEntry<
 			);
 		}
 		const targetServiceId = args.serviceId;
-		const nextPriceKopecks = args.priceKopecks;
+		const nextPriceKopecks = BigInt(Math.round(args.priceKopecks));
 		const [updated] = await withTenantWriteCtx(actor.organizationId, async (tx) =>
 			tx
 				.update(services)

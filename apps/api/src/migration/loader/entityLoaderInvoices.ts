@@ -241,7 +241,7 @@ export async function loadInvoices(input: {
 					patientId: item.patientId,
 					visitId: item.visitId,
 					treatmentPlanId: item.treatmentPlanId,
-					totalPriceKopecks: item.totalPriceKopecks,
+					totalPriceKopecks: BigInt(item.totalPriceKopecks),
 					status: item.status,
 					issuedAt: item.issuedAt,
 					paidAt: item.paidAt,
@@ -258,8 +258,8 @@ export async function loadInvoices(input: {
 					priceListItemId: item.serviceId,
 					name: item.serviceName ?? `Услуги по счёту ${item.rawExternalId}`,
 					quantity: "1.00",
-					unitPriceKopecks: item.totalPriceKopecks,
-					totalPriceKopecks: item.totalPriceKopecks,
+					unitPriceKopecks: BigInt(item.totalPriceKopecks),
+					totalPriceKopecks: BigInt(item.totalPriceKopecks),
 					serviceCode: item.serviceCode,
 					toothCode: item.toothCode,
 				});
@@ -321,7 +321,7 @@ export async function loadInvoices(input: {
 									patientId: item.patientId,
 									visitId: item.visitId,
 									treatmentPlanId: item.treatmentPlanId,
-									totalPriceKopecks: item.totalPriceKopecks,
+									totalPriceKopecks: BigInt(item.totalPriceKopecks),
 									status: item.status,
 									issuedAt: item.issuedAt,
 									paidAt: item.paidAt,
@@ -344,8 +344,8 @@ export async function loadInvoices(input: {
 									name:
 										item.serviceName ?? `Услуги по счёту ${item.rawExternalId}`,
 									quantity: "1.00",
-									unitPriceKopecks: item.totalPriceKopecks,
-									totalPriceKopecks: item.totalPriceKopecks,
+									unitPriceKopecks: BigInt(item.totalPriceKopecks),
+									totalPriceKopecks: BigInt(item.totalPriceKopecks),
 									serviceCode: item.serviceCode,
 									toothCode: item.toothCode,
 								});
@@ -404,7 +404,7 @@ export async function loadInvoices(input: {
 							await sp
 								.update(patientInvoices)
 								.set({
-									totalPriceKopecks: p.totalPriceKopecks,
+									totalPriceKopecks: BigInt(p.totalPriceKopecks),
 									status: p.status,
 									issuedAt: p.issuedAt,
 									paidAt: p.paidAt,
@@ -451,7 +451,7 @@ export async function loadInvoices(input: {
 						await sp
 							.update(patientInvoices)
 							.set({
-								totalPriceKopecks: p.totalPriceKopecks,
+								totalPriceKopecks: BigInt(p.totalPriceKopecks),
 								status: p.status,
 								updatedAt: new Date(),
 							})

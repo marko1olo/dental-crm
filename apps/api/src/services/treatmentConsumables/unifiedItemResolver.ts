@@ -76,8 +76,8 @@ export async function resolveOrAutoCreateItems(
 					stockQuantity: "0",
 					currentQty: "0",
 					criticalThreshold: "10",
-					unitCostKopecks: costKop,
-					pricePerUnitKopecks: costKop,
+					unitCostKopecks: BigInt(costKop),
+					pricePerUnitKopecks: BigInt(costKop),
 				})
 				.returning();
 			if (created) {

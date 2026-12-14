@@ -56,32 +56,32 @@ export const dmsBillingRegistries = pgTable(
 			.notNull()
 			.default("draft"),
 		itemsCount: integer("items_count").notNull().default(0),
-		totalGrossKopecks: bigint("total_gross_kopecks", { mode: "number" })
+		totalGrossKopecks: bigint("total_gross_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		totalPatientPaidKopecks: bigint("total_patient_paid_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		totalInsurerClaimedKopecks: bigint("total_insurer_claimed_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		totalMeeDeductedKopecks: bigint("total_mee_deducted_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		totalInsurerAcceptedKopecks: bigint("total_insurer_accepted_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
-		totalPaidKopecks: bigint("total_paid_kopecks", { mode: "number" })
+			.default(0n),
+		totalPaidKopecks: bigint("total_paid_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		bankStatementId: uuid("bank_statement_id").references(
 			() => bankStatements.id,
 			{ onDelete: "set null" },
@@ -165,26 +165,26 @@ export const dmsRegistryItems = pgTable(
 		diagnosisMkb10: text("diagnosis_mkb10").notNull().default(""),
 		toothCode: text("tooth_code"),
 		quantity: integer("quantity").notNull().default(1),
-		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "number" })
+		unitPriceKopecks: bigint("unit_price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		totalGrossKopecks: bigint("total_gross_kopecks", { mode: "number" })
+			.default(0n),
+		totalGrossKopecks: bigint("total_gross_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		patientPaidKopecks: bigint("patient_paid_kopecks", { mode: "number" })
+			.default(0n),
+		patientPaidKopecks: bigint("patient_paid_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		insurerClaimedKopecks: bigint("insurer_claimed_kopecks", { mode: "number" })
+			.default(0n),
+		insurerClaimedKopecks: bigint("insurer_claimed_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		meeDeductedKopecks: bigint("mee_deducted_kopecks", { mode: "number" })
+			.default(0n),
+		meeDeductedKopecks: bigint("mee_deducted_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		insurerAcceptedKopecks: bigint("insurer_accepted_kopecks", {
-			mode: "number",
+			mode: "bigint",
 		})
 			.notNull()
-			.default(0),
+			.default(0n),
 		status: text("status")
 			.$type<DmsRegistryItemStatus>()
 			.notNull()

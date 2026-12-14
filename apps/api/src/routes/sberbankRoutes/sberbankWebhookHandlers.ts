@@ -393,7 +393,7 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 						invoiceId: resolvedInvoiceId,
 						method: "card",
 						status: "paid",
-						amountKopecks: Number(lockedTx.amountKopecks),
+						amountKopecks: lockedTx.amountKopecks,
 						paidAt: new Date(),
 						clientMutationId: `sberbank:${lockedTx.orderId}`,
 						note: `Оплата через Сбербанк Эквайринг (заказ ${lockedTx.orderId})`,

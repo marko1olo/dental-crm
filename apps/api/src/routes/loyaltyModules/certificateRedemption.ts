@@ -337,7 +337,7 @@ export async function executeRedeemGiftCertificate(
 					patientId: targetPatientId,
 					documentId: invoiceId || null,
 					invoiceId: invoiceId || null,
-					amountKopecks: redeemedKop,
+					amountKopecks: BigInt(redeemedKop),
 					method: "certificate",
 					status: "paid",
 					paidAt: new Date(),
@@ -358,7 +358,7 @@ export async function executeRedeemGiftCertificate(
 				.for("update");
 
 			if (cashDeskBox) {
-				const deskBalKop = Number(cashDeskBox.balanceKopecks ?? 0);
+				const deskBalKop = BigInt(cashDeskBox.balanceKopecks ?? 0n);
 				const [openShift] = await tx
 					.select({ id: cashBoxShifts.id })
 					.from(cashBoxShifts)
@@ -375,7 +375,7 @@ export async function executeRedeemGiftCertificate(
 					cashBoxId: cashDeskBox.id,
 					shiftId: openShift?.id ?? null,
 					operationType: "income",
-					amountKopecks: Number(redeemedKop),
+					amountKopecks: BigInt(redeemedKop),
 					balanceBeforeKopecks: deskBalKop,
 					balanceAfterKopecks: deskBalKop,
 					patientId: targetPatientId,

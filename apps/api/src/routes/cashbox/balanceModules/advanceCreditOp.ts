@@ -107,7 +107,7 @@ export async function creditPersonalAdvanceOp(
 		.values({
 			organizationId,
 			patientId,
-			amountKopecks,
+			amountKopecks: BigInt(amountKopecks),
 			method: statutoryMethod,
 			status: "paid",
 			clientMutationId: idempotencyKey,
@@ -132,7 +132,7 @@ export async function creditPersonalAdvanceOp(
 			organizationId,
 			patientId,
 			patientName: patient.fullName || "Пациент клиники",
-			depositAmountKopecks: amountKopecks,
+			depositAmountKopecks: BigInt(amountKopecks),
 			taggedTargetType: "deposit",
 			taggedTargetName: "Аванс на лечение",
 			allocationStatus: "unallocated",
@@ -145,8 +145,9 @@ export async function creditPersonalAdvanceOp(
 
 	let cashOp: typeof cashOperations.$inferSelect | undefined;
 	if (lockedBox) {
-		const beforeKop = resolveSafeKopecks(lockedBox.balanceKopecks, null);
-		const afterKop = beforeKop + amountKopecks;
+		const beforeKop = BigInt(lockedBox.balanceKopecks ?? 0n);
+		const amountKopBig = BigInt(amountKopecks);
+		const afterKop = beforeKop + amountKopBig;
 
 		const [activeShift] = await tx
 			.select()
@@ -172,8 +173,8 @@ export async function creditPersonalAdvanceOp(
 
 		if (activeShift) {
 			const nextIncomeKop =
-				resolveSafeKopecks(activeShift.incomeTotalKopecks, null) +
-				amountKopecks;
+				BigInt(activeShift.incomeTotalKopecks ?? 0n) +
+				amountKopBig;
 			await tx
 				.update(cashBoxShifts)
 				.set({
@@ -190,7 +191,7 @@ export async function creditPersonalAdvanceOp(
 				cashBoxId: lockedBox.id,
 				shiftId: activeShift?.id ?? null,
 				operationType: "income",
-				amountKopecks,
+				amountKopecks: amountKopBig,
 				balanceBeforeKopecks: beforeKop,
 				balanceAfterKopecks: afterKop,
 				reasonText: operationNote,

@@ -220,7 +220,7 @@ export async function registerSberbankPayRoute(
 							documentId: documentId || null,
 							invoiceId: invoiceId || null,
 							orderId: sberbankOrderId,
-							amountKopecks,
+							amountKopecks: BigInt(amountKopecks),
 							status: "pending",
 						})
 						.onConflictDoNothing({

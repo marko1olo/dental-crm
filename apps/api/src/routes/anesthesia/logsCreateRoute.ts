@@ -125,9 +125,9 @@ export function registerLogsCreateRoute(app: FastifyInstance): void {
 						toothCode: data.toothNumbers.length > 0 ? data.toothNumbers.join(", ") : null,
 						title: `Анестезия ${techTitle} (${data.drugBrandName} 1.7 мл)`,
 						quantity: String(data.carpulesAdministered),
-						unitPriceKopecks: unitPriceKop,
-						priceKopecks: totalKop,
-						discountKopecks: 0,
+						unitPriceKopecks: BigInt(unitPriceKop),
+						priceKopecks: BigInt(totalKop),
+						discountKopecks: 0n,
 						status: "completed",
 						plannedDoctorUserId: data.doctorId || null,
 					}).returning();

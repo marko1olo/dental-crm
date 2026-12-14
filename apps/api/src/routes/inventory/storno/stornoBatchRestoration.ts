@@ -107,8 +107,8 @@ export async function findOrCreateStornoTargetItem(
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "0",
-				unitCostKopecks: 0,
-				pricePerUnitKopecks: 0,
+				unitCostKopecks: 0n,
+				pricePerUnitKopecks: 0n,
 			})
 			.returning();
 		targetItem = created;
@@ -306,7 +306,7 @@ export async function restoreStockAndBatchesForMaterial(
 			visitId: safeVisitId ?? null,
 			quantityChanged: String(alloc.qty),
 			qty: String(alloc.qty),
-			unitCostKopecks: Number(itemUnitCostKopecks),
+			unitCostKopecks: BigInt(itemUnitCostKopecks),
 			transactionType: "storno",
 			isOverdraft: false,
 			metadata: idempotencyKey ? { stornoIdempotencyKey: idempotencyKey } : null,

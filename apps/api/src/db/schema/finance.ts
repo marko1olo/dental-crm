@@ -43,9 +43,9 @@ export const cashBoxes = pgTable(
 			.references(() => organizations.id),
 		name: text("name").notNull(),
 		type: text("type").notNull(), // "main" | "extra" | "cashless" | "dms" | "account" | "expenses"
-		balanceKopecks: bigint("balance_kopecks", { mode: "number" })
+		balanceKopecks: bigint("balance_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		isMain: boolean("is_main").notNull().default(false),
 		isCashless: boolean("is_cashless").notNull().default(false),
 		kkmModel: text("kkm_model"),
@@ -90,16 +90,16 @@ export const cashBoxShifts = pgTable(
 			.notNull()
 			.references(() => users.id),
 		closedByUserId: uuid("closed_by_user_id").references(() => users.id),
-		startBalanceKopecks: bigint("start_balance_kopecks", { mode: "number" })
+		startBalanceKopecks: bigint("start_balance_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		closingBalanceKopecks: bigint("closing_balance_kopecks", { mode: "number" }),
-		incomeTotalKopecks: bigint("income_total_kopecks", { mode: "number" })
+			.default(0n),
+		closingBalanceKopecks: bigint("closing_balance_kopecks", { mode: "bigint" }),
+		incomeTotalKopecks: bigint("income_total_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		expenseTotalKopecks: bigint("expense_total_kopecks", { mode: "number" })
+			.default(0n),
+		expenseTotalKopecks: bigint("expense_total_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		zReportNumber: text("z_report_number"),
 		zReportData: jsonb("z_report_data"),
 		createdAt: timestamp("created_at", { withTimezone: true })
@@ -172,9 +172,9 @@ export const cashOperations = pgTable(
 			.references(() => cashBoxes.id),
 		shiftId: uuid("shift_id").references(() => cashBoxShifts.id),
 		operationType: text("operation_type").notNull(), // "income" | "expense" | "introduction" | "withdrawal" | "transfer"
-		amountKopecks: bigint("amount_kopecks", { mode: "number" }).notNull().default(0),
-		balanceBeforeKopecks: bigint("balance_before_kopecks", { mode: "number" }).notNull().default(0),
-		balanceAfterKopecks: bigint("balance_after_kopecks", { mode: "number" }).notNull().default(0),
+		amountKopecks: bigint("amount_kopecks", { mode: "bigint" }).notNull().default(0n),
+		balanceBeforeKopecks: bigint("balance_before_kopecks", { mode: "bigint" }).notNull().default(0n),
+		balanceAfterKopecks: bigint("balance_after_kopecks", { mode: "bigint" }).notNull().default(0n),
 		reasonId: uuid("reason_id").references(() => cashExpenseReasons.id),
 		reasonCode: integer("reason_code"),
 		reasonText: text("reason_text"),
@@ -237,11 +237,11 @@ export const installmentContracts = pgTable(
 			onDelete: "set null",
 		}),
 		contractNumber: text("contract_number").notNull(),
-		totalAmountKopecks: bigint("total_amount_kopecks", { mode: "number" }).notNull().default(0),
-		downPaymentKopecks: bigint("down_payment_kopecks", { mode: "number" }).notNull().default(0),
+		totalAmountKopecks: bigint("total_amount_kopecks", { mode: "bigint" }).notNull().default(0n),
+		downPaymentKopecks: bigint("down_payment_kopecks", { mode: "bigint" }).notNull().default(0n),
 		monthsCount: integer("months_count").notNull(),
-		paidAmountKopecks: bigint("paid_amount_kopecks", { mode: "number" }).notNull().default(0),
-		remainingAmountKopecks: bigint("remaining_amount_kopecks", { mode: "number" }).notNull().default(0),
+		paidAmountKopecks: bigint("paid_amount_kopecks", { mode: "bigint" }).notNull().default(0n),
+		remainingAmountKopecks: bigint("remaining_amount_kopecks", { mode: "bigint" }).notNull().default(0n),
 		status: text("status").notNull().default("active"), // "active" | "completed" | "closed_early" | "cancelled" | "overdue"
 		signedAt: timestamp("signed_at", { withTimezone: true })
 			.notNull()
@@ -290,8 +290,8 @@ export const installmentTranches = pgTable(
 			.notNull()
 			.references(() => organizations.id),
 		trancheNumber: integer("tranche_number").notNull(),
-		amountKopecks: bigint("amount_kopecks", { mode: "number" }).notNull().default(0),
-		paidAmountKopecks: bigint("paid_amount_kopecks", { mode: "number" }).notNull().default(0),
+		amountKopecks: bigint("amount_kopecks", { mode: "bigint" }).notNull().default(0n),
+		paidAmountKopecks: bigint("paid_amount_kopecks", { mode: "bigint" }).notNull().default(0n),
 		dueDate: timestamp("due_date", { withTimezone: true }).notNull(),
 		paidAt: timestamp("paid_at", { withTimezone: true }),
 		isPaid: boolean("is_paid").notNull().default(false),
@@ -330,45 +330,45 @@ export const doctorPayrollStatements = pgTable(
 			.notNull()
 			.references(() => users.id),
 		period: text("period").notNull(), // "YYYY-MM"
-		grossRevenueKopecks: bigint("gross_revenue_kopecks", { mode: "number" })
+		grossRevenueKopecks: bigint("gross_revenue_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		labCostKopecks: bigint("lab_cost_kopecks", { mode: "number" })
+			.default(0n),
+		labCostKopecks: bigint("lab_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		materialsCostKopecks: bigint("materials_cost_kopecks", { mode: "number" })
+			.default(0n),
+		materialsCostKopecks: bigint("materials_cost_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		netBaseRevenueKopecks: bigint("net_base_revenue_kopecks", { mode: "number" })
+			.default(0n),
+		netBaseRevenueKopecks: bigint("net_base_revenue_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		categoryPercent: numeric("category_percent", { precision: 5, scale: 2, mode: "number" })
 			.notNull()
 			.default(0),
-		calculatedPieceworkKopecks: bigint("calculated_piecework_kopecks", { mode: "number" })
+		calculatedPieceworkKopecks: bigint("calculated_piecework_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		fixedSalaryKopecks: bigint("fixed_salary_kopecks", { mode: "number" })
+			.default(0n),
+		fixedSalaryKopecks: bigint("fixed_salary_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		serviceSalaryPriceKopecks: bigint("service_salary_price_kopecks", { mode: "number" })
+			.default(0n),
+		serviceSalaryPriceKopecks: bigint("service_salary_price_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		bonusesTotalKopecks: bigint("bonuses_total_kopecks", { mode: "number" })
+			.default(0n),
+		bonusesTotalKopecks: bigint("bonuses_total_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		penaltiesTotalKopecks: bigint("penalties_total_kopecks", { mode: "number" })
+			.default(0n),
+		penaltiesTotalKopecks: bigint("penalties_total_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		totalAccruedKopecks: bigint("total_accrued_kopecks", { mode: "number" })
+			.default(0n),
+		totalAccruedKopecks: bigint("total_accrued_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		ndfl13Kopecks: bigint("ndfl_13_kopecks", { mode: "number" })
+			.default(0n),
+		ndfl13Kopecks: bigint("ndfl_13_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
-		netPayoutKopecks: bigint("net_payout_kopecks", { mode: "number" })
+			.default(0n),
+		netPayoutKopecks: bigint("net_payout_kopecks", { mode: "bigint" })
 			.notNull()
-			.default(0),
+			.default(0n),
 		isFinalized: boolean("is_finalized").notNull().default(false),
 		rkoNumber: text("rko_number"),
 		paidAt: timestamp("paid_at", { withTimezone: true }),

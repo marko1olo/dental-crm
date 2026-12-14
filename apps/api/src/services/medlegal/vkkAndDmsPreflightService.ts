@@ -20,6 +20,7 @@ import {
 	type VkkQualityAuditRow,
 } from "../../db/schema.js";
 import { getClinicSettingsFromDb } from "../../db/settingsQuery.js";
+import { serializeBigIntValue, toSafeKopecksNumber } from "../../core/safeJson.js";
 import { evaluateVisitClinicalEvidenceInTx } from "./clinicalEvidenceScorer.js";
 import { MedLegalDomainError } from "./signingEngine/types.js";
 
@@ -111,8 +112,8 @@ export async function generateVkkAuditInTx(
 		.orderBy(desc(dmsBillingRegistries.createdAt))
 		.limit(50);
 
-	let totalClaimedKopecks = 0;
-	let totalMeeDeductedKopecks = 0;
+	let totalClaimedKopecks = 0n;
+	let totalMeeDeductedKopecks = 0n;
 	for (const reg of dmsRegistries) {
 		totalClaimedKopecks += reg.totalInsurerClaimedKopecks;
 		totalMeeDeductedKopecks += reg.totalMeeDeductedKopecks;
@@ -120,8 +121,8 @@ export async function generateVkkAuditInTx(
 
 	const dmsMeeSummary: Record<string, unknown> = {
 		registriesCount: dmsRegistries.length,
-		totalClaimedKopecks,
-		totalMeeDeductedKopecks,
+		totalClaimedKopecks: serializeBigIntValue(totalClaimedKopecks),
+		totalMeeDeductedKopecks: serializeBigIntValue(totalMeeDeductedKopecks),
 		meeDeductionSharePercent: calculateKopecksSharePercent(
 			totalMeeDeductedKopecks,
 			totalClaimedKopecks,
@@ -330,10 +331,11 @@ export async function preflightDmsRegistryLegalInTx(
 	>();
 	const visitImagingCache = new Map<string, number>();
 
-	let totalClaimedKopecks = 0;
+	let totalClaimedKopecksBig = 0n;
 
 	for (const item of items) {
-		totalClaimedKopecks += item.insurerClaimedKopecks;
+		totalClaimedKopecksBig += item.insurerClaimedKopecks;
+		const itemClaimedNum = toSafeKopecksNumber(item.insurerClaimedKopecks);
 
 		if (!item.diagnosisMkb10.trim()) {
 			defects.push({
@@ -343,7 +345,7 @@ export async function preflightDmsRegistryLegalInTx(
 				severity: "blocker",
 				code: "DMS_MISSING_MKB10",
 				message: "Не указан код диагноза МКБ-10 (риск 100% снятия при МЭЭ).",
-				estimatedMeeRiskKopecks: item.insurerClaimedKopecks,
+				estimatedMeeRiskKopecks: itemClaimedNum,
 			});
 		}
 
@@ -355,7 +357,7 @@ export async function preflightDmsRegistryLegalInTx(
 				severity: "blocker",
 				code: "DMS_MISSING_804N_CODE",
 				message: "Не указан код номенклатуры медицинских услуг.",
-				estimatedMeeRiskKopecks: item.insurerClaimedKopecks,
+				estimatedMeeRiskKopecks: itemClaimedNum,
 			});
 		}
 
@@ -367,11 +369,11 @@ export async function preflightDmsRegistryLegalInTx(
 				severity: "warning",
 				code: "DMS_NO_GUARANTEE_LETTER",
 				message: "Отсутствует ссылка на гарантийное письмо (ГП) страховой компании.",
-				estimatedMeeRiskKopecks: item.insurerClaimedKopecks,
+				estimatedMeeRiskKopecks: itemClaimedNum,
 			});
 		} else if (item.guaranteeLetterId) {
 			const gl = guaranteeMap.get(item.guaranteeLetterId);
-			if (gl && item.insurerClaimedKopecks > gl.remainingKopecks) {
+			if (gl && item.insurerClaimedKopecks > BigInt(gl.remainingKopecks)) {
 				defects.push({
 					itemId: item.id,
 					patientFullName: item.patientFullName,
@@ -379,8 +381,7 @@ export async function preflightDmsRegistryLegalInTx(
 					severity: "blocker",
 					code: "DMS_GUARANTEE_LIMIT_EXCEEDED",
 					message: `Сумма к выставлению (${item.insurerClaimedKopecks} коп.) превышает остаток лимита по ГП (${gl.remainingKopecks} коп.).`,
-					estimatedMeeRiskKopecks:
-						item.insurerClaimedKopecks - gl.remainingKopecks,
+					estimatedMeeRiskKopecks: itemClaimedNum - gl.remainingKopecks,
 				});
 			}
 		}
@@ -412,7 +413,7 @@ export async function preflightDmsRegistryLegalInTx(
 					severity: "blocker",
 					code: "DMS_MISSING_SIGNED_IDS",
 					message: "В карте приёма отсутствует подписанное ИДС на медицинское вмешательство.",
-					estimatedMeeRiskKopecks: item.insurerClaimedKopecks,
+					estimatedMeeRiskKopecks: itemClaimedNum,
 				});
 			}
 
@@ -443,7 +444,7 @@ export async function preflightDmsRegistryLegalInTx(
 						code: "DMS_MISSING_IMAGING_PROOF",
 						message:
 							"Для эндодонтии / хирургии / имплантации отсутствует прикреплённый рентген-снимок или КЛКТ (дефект МЭЭ).",
-						estimatedMeeRiskKopecks: item.insurerClaimedKopecks,
+						estimatedMeeRiskKopecks: itemClaimedNum,
 					});
 				}
 			}
@@ -477,7 +478,7 @@ export async function preflightDmsRegistryLegalInTx(
 		registryNumber: registry.registryNumber,
 		itemsChecked: items.length,
 		readyForSubmission: blockerCount === 0,
-		totalClaimedKopecks,
+		totalClaimedKopecks: toSafeKopecksNumber(totalClaimedKopecksBig),
 		totalMeeRiskKopecks,
 		defects,
 	};

@@ -321,7 +321,7 @@ export async function upsertServiceBomInDb(
 		await tx
 			.update(schema.serviceCatalogItems)
 			.set({
-				materialsCostKopecks: totalCostKopecks,
+				materialsCostKopecks: BigInt(totalCostKopecks),
 			})
 			.where(
 				and(

@@ -624,7 +624,7 @@ export class MdlpDisposalService {
 							inventoryTransactionId: inventoryTransactionId ?? existing.inventoryTransactionId,
 							costKopecks:
 								resolvedKopecks != null
-									? resolvedKopecks
+									? BigInt(resolvedKopecks)
 									: existing.costKopecks,
 							crptReceiptNumber,
 							schema10560Xml: schemaDoc.xmlContent,
@@ -661,7 +661,7 @@ export class MdlpDisposalService {
 							inventoryItemId,
 							batchId,
 							inventoryTransactionId,
-							costKopecks: resolvedKopecks ?? null,
+							costKopecks: resolvedKopecks != null ? BigInt(resolvedKopecks) : null,
 							crptReceiptNumber,
 							schema10560Xml: schemaDoc.xmlContent,
 							schema10560Json: schemaDoc.jsonContent,

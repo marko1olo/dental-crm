@@ -162,8 +162,8 @@ export async function handleUpsertPatientTreatmentPlan(
 					.set({
 						name: input.name,
 						totalPrice: effectiveTotalPriceText,
-						totalPriceKopecks,
-						planDiscountKopecks: effectiveDiscount.discountKopecks,
+						totalPriceKopecks: BigInt(totalPriceKopecks),
+						planDiscountKopecks: BigInt(effectiveDiscount.discountKopecks),
 						...(input.status !== undefined
 							? { status: input.status }
 							: {}),
@@ -212,10 +212,16 @@ export async function handleUpsertPatientTreatmentPlan(
 							? { installmentMonths: input.installmentMonths }
 							: {}),
 						...(input.downPaymentKopecks !== undefined
-							? { downPaymentKopecks: input.downPaymentKopecks }
+							? {
+									downPaymentKopecks:
+										input.downPaymentKopecks !== null ? BigInt(input.downPaymentKopecks) : null,
+								}
 							: {}),
 						...(input.monthlyPaymentKopecks !== undefined
-							? { monthlyPaymentKopecks: input.monthlyPaymentKopecks }
+							? {
+									monthlyPaymentKopecks:
+										input.monthlyPaymentKopecks !== null ? BigInt(input.monthlyPaymentKopecks) : null,
+								}
 							: {}),
 						updatedAt: now,
 						isSynced: false,
@@ -268,8 +274,8 @@ export async function handleUpsertPatientTreatmentPlan(
 						diagnosisTitle: input.diagnosisTitle ?? null,
 						status: input.status ?? "Draft",
 						totalPrice: effectiveTotalPriceText,
-						totalPriceKopecks,
-						planDiscountKopecks: effectiveDiscount.discountKopecks,
+						totalPriceKopecks: BigInt(totalPriceKopecks),
+						planDiscountKopecks: BigInt(effectiveDiscount.discountKopecks),
 						patientSignature: input.patientSignature ?? null,
 						planGroupId: input.planGroupId ?? null,
 						groupName: input.groupName ?? null,
@@ -282,8 +288,14 @@ export async function handleUpsertPatientTreatmentPlan(
 						planDiscountPercent: input.planDiscountPercent ?? 0,
 						isInstallment: input.isInstallment ?? false,
 						installmentMonths: input.installmentMonths ?? null,
-						downPaymentKopecks: input.downPaymentKopecks ?? null,
-						monthlyPaymentKopecks: input.monthlyPaymentKopecks ?? null,
+						downPaymentKopecks:
+							input.downPaymentKopecks !== undefined && input.downPaymentKopecks !== null
+								? BigInt(input.downPaymentKopecks)
+								: null,
+						monthlyPaymentKopecks:
+							input.monthlyPaymentKopecks !== undefined && input.monthlyPaymentKopecks !== null
+								? BigInt(input.monthlyPaymentKopecks)
+								: null,
 						isSynced: false,
 						version: 1,
 						updatedAt: now,

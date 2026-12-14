@@ -194,7 +194,7 @@ export async function writePatientTreatmentPlan(
 			name: "Комплексный план санации полости рта",
 			status: "Active",
 			totalPrice: "18500.00",
-			totalPriceKopecks: rublesToKopecks(18500),
+			totalPriceKopecks: BigInt(rublesToKopecks(18500)),
 			approvedAt: new Date(),
 		})
 		.onConflictDoNothing()
@@ -263,7 +263,14 @@ export async function writePatientTreatmentItems(
 
 	const inserted = await tx
 		.insert(treatmentItems)
-		.values(demoItems)
+		.values(
+			demoItems.map((item) => ({
+				...item,
+				priceKopecks: BigInt(item.priceKopecks),
+				unitPriceKopecks: BigInt(item.unitPriceKopecks),
+				discountKopecks: BigInt(item.discountKopecks),
+			})),
+		)
 		.onConflictDoNothing()
 		.returning({ id: treatmentItems.id });
 

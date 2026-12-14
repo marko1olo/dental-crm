@@ -433,9 +433,9 @@ export async function setPlanDiscountMode(
 		.set({
 			discountMode,
 			planDiscountPercent: discountPercent,
-			planDiscountKopecks: totalPlanDiscountKopecks,
+			planDiscountKopecks: BigInt(totalPlanDiscountKopecks),
 			totalPrice: newTotalPriceText,
-			totalPriceKopecks: newTotalPriceKopecks,
+			totalPriceKopecks: BigInt(newTotalPriceKopecks),
 			updatedAt: now,
 			version: sql`${treatmentPlans.version} + 1`,
 		})

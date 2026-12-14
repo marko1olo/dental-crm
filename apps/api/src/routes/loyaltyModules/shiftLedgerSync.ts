@@ -36,8 +36,8 @@ export async function addCashBoxShiftDelta(params: {
 	if (!openShift) return null;
 
 	if (kind === "income") {
-		const curKop = Number(openShift.incomeTotalKopecks ?? 0);
-		const newKop = curKop + Math.trunc(deltaKopecks);
+		const curKop = BigInt(openShift.incomeTotalKopecks ?? 0n);
+		const newKop = curKop + BigInt(Math.trunc(deltaKopecks));
 		await tx
 			.update(cashBoxShifts)
 			.set({
@@ -52,8 +52,8 @@ export async function addCashBoxShiftDelta(params: {
 		return openShift.id;
 	}
 
-	const curExpKop = Number(openShift.expenseTotalKopecks ?? 0);
-	const newExpKop = curExpKop + Math.trunc(deltaKopecks);
+	const curExpKop = BigInt(openShift.expenseTotalKopecks ?? 0n);
+	const newExpKop = curExpKop + BigInt(Math.trunc(deltaKopecks));
 	await tx
 		.update(cashBoxShifts)
 		.set({
