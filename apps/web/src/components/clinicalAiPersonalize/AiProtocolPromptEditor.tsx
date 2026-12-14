@@ -1,4 +1,14 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteInput,
+	DenteSelect,
+	DenteTextarea,
+	type DenteSelectOption,
+} from "../ui";
 import type { AiProtocolPromptSettings } from "./types";
 import { STANDARD_PROTOCOL_TEMPLATES } from "./utils";
 
@@ -6,13 +16,26 @@ export interface AiProtocolPromptEditorProps {
 	promptSettings: AiProtocolPromptSettings;
 	onChange: (next: AiProtocolPromptSettings) => void;
 	disabled?: boolean;
+	defaultExpanded?: boolean;
 }
 
 export const AiProtocolPromptEditor: React.FC<AiProtocolPromptEditorProps> = ({
 	promptSettings,
 	onChange,
 	disabled = false,
+	defaultExpanded = false,
 }) => {
+	const [isFineTuningOpen, setIsFineTuningOpen] = useState(defaultExpanded);
+
+	const templateOptions = useMemo<readonly DenteSelectOption[]>(
+		() =>
+			STANDARD_PROTOCOL_TEMPLATES.map((tmpl) => ({
+				value: tmpl.id,
+				label: tmpl.title,
+			})),
+		[],
+	);
+
 	const handleTemplateSelect = (templateId: string) => {
 		const found = STANDARD_PROTOCOL_TEMPLATES.find((t) => t.id === templateId);
 		if (found) {
@@ -28,185 +51,99 @@ export const AiProtocolPromptEditor: React.FC<AiProtocolPromptEditorProps> = ({
 	};
 
 	return (
-		<div
-			className="ops-block"
+		<DenteCard
+			title="Шаблон и правила протокола"
+			subtitle="Клинический профиль и акценты приёма"
+			headerActions={<DenteBadge tone="neutral">Клинические стандарты</DenteBadge>}
+			padding="sm"
+			className="border-0 shadow-none bg-[var(--paper-soft)]"
 			data-testid="ai-protocol-prompt-editor"
-			style={{
-				marginTop: "0.75rem",
-				border: "1px solid var(--line, #e2e8f0)",
-				borderRadius: "8px",
-				padding: "1rem",
-				background: "var(--paper-card, var(--paper, #ffffff))",
-			}}
 		>
-			<div
-				style={{
-					display: "flex",
-					justifyContent: "space-between",
-					alignItems: "center",
-					marginBottom: "0.75rem",
-				}}
-			>
-				<strong style={{ fontSize: "0.95rem", color: "var(--ink, #0f172a)" }}>
-					Редактор промптов и клинических триггеров
-				</strong>
-				<span
-					className="status-pill status-planned"
-					style={{ fontSize: "0.75rem" }}
-				>
-					Клинические рекомендации
-				</span>
-			</div>
+			<div className="space-y-2">
+				<div className="flex flex-col sm:flex-row sm:items-end gap-3">
+					<div className="flex-1 min-w-0">
+						<DenteSelect
+							id="protocol-template-select"
+							testId="protocol-template-select"
+							label="Клинический профиль"
+							value={promptSettings.activeTemplateId}
+							options={templateOptions}
+							disabled={disabled}
+							onChange={handleTemplateSelect}
+						/>
+					</div>
 
-			{/* Выбор эталонного шаблона */}
-			<div style={{ marginBottom: "0.75rem" }}>
-				<label
-					htmlFor="protocol-template-select"
-					style={{
-						display: "block",
-						fontSize: "0.8rem",
-						fontWeight: 600,
-						marginBottom: "0.25rem",
-						color: "var(--ink-secondary, var(--muted, #64748b))",
-					}}
-				>
-					Эталонный клинический шаблон
-				</label>
-				<select
-					id="protocol-template-select"
-					data-testid="protocol-template-select"
-					value={promptSettings.activeTemplateId}
-					onChange={(e) => handleTemplateSelect(e.target.value)}
-					disabled={disabled}
-					style={{
-						width: "100%",
-						height: "36px",
-						borderRadius: "8px",
-						border: "1px solid var(--line, #cbd5e1)",
-						background: "var(--paper-soft, #f8fafc)",
-						color: "var(--ink, #0f172a)",
-						padding: "0 0.5rem",
-						fontSize: "0.85rem",
-					}}
-				>
-					{STANDARD_PROTOCOL_TEMPLATES.map((tmpl) => (
-						<option key={tmpl.id} value={tmpl.id}>
-							{tmpl.title}
-						</option>
-					))}
-				</select>
-			</div>
+					<DenteButton
+						variant="secondary"
+						size="md"
+						onClick={() => setIsFineTuningOpen((prev) => !prev)}
+						data-testid="toggle-protocol-fine-tuning-btn"
+						aria-expanded={isFineTuningOpen}
+						className="sm:shrink-0 max-md:w-full"
+						rightIcon={
+							isFineTuningOpen ? (
+								<ChevronUp className="w-4 h-4" />
+							) : (
+								<ChevronDown className="w-4 h-4" />
+							)
+						}
+					>
+						{isFineTuningOpen ? "Скрыть детали" : "Точная настройка"}
+					</DenteButton>
+				</div>
 
-			{/* Системные инструкции врача */}
-			<div style={{ marginBottom: "0.75rem" }}>
-				<label
-					htmlFor="system-instructions-textarea"
-					style={{
-						display: "block",
-						fontSize: "0.8rem",
-						fontWeight: 600,
-						marginBottom: "0.25rem",
-						color: "var(--ink-secondary, var(--muted, #64748b))",
-					}}
-				>
-					Системные инструкции клинического мышления
-				</label>
-				<textarea
-					id="system-instructions-textarea"
-					data-testid="system-instructions-textarea"
-					rows={3}
-					value={promptSettings.systemInstructions}
-					onChange={(e) =>
-						onChange({ ...promptSettings, systemInstructions: e.target.value })
-					}
-					disabled={disabled}
-					placeholder="Укажите приоритеты описания симптомов, анатомических деталей и методов..."
-					style={{
-						width: "100%",
-						borderRadius: "8px",
-						border: "1px solid var(--line, #cbd5e1)",
-						background: "var(--paper-soft, #f8fafc)",
-						color: "var(--ink, #0f172a)",
-						padding: "0.5rem",
-						fontSize: "0.85rem",
-						resize: "vertical",
-					}}
-				/>
-			</div>
+				{isFineTuningOpen ? (
+					<div className="pt-3 border-t border-[var(--line)] space-y-3">
+						<DenteTextarea
+							id="system-instructions-textarea"
+							data-testid="system-instructions-textarea"
+							label="Правила оформления протокола"
+							rows={3}
+							value={promptSettings.systemInstructions}
+							onChange={(e) =>
+								onChange({
+									...promptSettings,
+									systemInstructions: e.target.value,
+								})
+							}
+							disabled={disabled}
+							placeholder="Укажите приоритеты описания симптомов, анатомических деталей и методов..."
+						/>
 
-			{/* Клинические триггеры */}
-			<div style={{ marginBottom: "0.75rem" }}>
-				<label
-					htmlFor="clinical-triggers-input"
-					style={{
-						display: "block",
-						fontSize: "0.8rem",
-						fontWeight: 600,
-						marginBottom: "0.25rem",
-						color: "var(--ink-secondary, var(--muted, #64748b))",
-					}}
-				>
-					Клинические триггеры (через запятую)
-				</label>
-				<input
-					type="text"
-					id="clinical-triggers-input"
-					data-testid="clinical-triggers-input"
-					value={promptSettings.clinicalTriggers}
-					onChange={(e) =>
-						onChange({ ...promptSettings, clinicalTriggers: e.target.value })
-					}
-					disabled={disabled}
-					placeholder="перкуссия, термопроба, кариес, зондирование..."
-					style={{
-						width: "100%",
-						height: "36px",
-						borderRadius: "8px",
-						border: "1px solid var(--line, #cbd5e1)",
-						background: "var(--paper-soft, #f8fafc)",
-						color: "var(--ink, #0f172a)",
-						padding: "0 0.5rem",
-						fontSize: "0.85rem",
-					}}
-				/>
-			</div>
+						<DenteInput
+							type="text"
+							id="clinical-triggers-input"
+							data-testid="clinical-triggers-input"
+							label="Ключевые клинические ориентиры (через запятую)"
+							value={promptSettings.clinicalTriggers}
+							onChange={(e) =>
+								onChange({
+									...promptSettings,
+									clinicalTriggers: e.target.value,
+								})
+							}
+							disabled={disabled}
+							placeholder="перкуссия, термопроба, кариес, зондирование..."
+						/>
 
-			{/* Пользовательский словарь терминов */}
-			<div>
-				<label
-					htmlFor="custom-vocabulary-input"
-					style={{
-						display: "block",
-						fontSize: "0.8rem",
-						fontWeight: 600,
-						marginBottom: "0.25rem",
-						color: "var(--ink-secondary, var(--muted, #64748b))",
-					}}
-				>
-					Пользовательский словарь терминов врача
-				</label>
-				<input
-					type="text"
-					id="custom-vocabulary-input"
-					data-testid="custom-vocabulary-input"
-					value={promptSettings.customVocabulary}
-					onChange={(e) =>
-						onChange({ ...promptSettings, customVocabulary: e.target.value })
-					}
-					disabled={disabled}
-					placeholder="коффердам, композит, оптрагейт, апекслокатор..."
-					style={{
-						width: "100%",
-						height: "36px",
-						borderRadius: "8px",
-						border: "1px solid var(--line, #cbd5e1)",
-						background: "var(--paper-soft, #f8fafc)",
-						color: "var(--ink, #0f172a)",
-						padding: "0 0.5rem",
-						fontSize: "0.85rem",
-					}}
-				/>
+						<DenteInput
+							type="text"
+							id="custom-vocabulary-input"
+							data-testid="custom-vocabulary-input"
+							label="Частые термины и материалы"
+							value={promptSettings.customVocabulary}
+							onChange={(e) =>
+								onChange({
+									...promptSettings,
+									customVocabulary: e.target.value,
+								})
+							}
+							disabled={disabled}
+							placeholder="коффердам, композит, оптрагейт, апекслокатор..."
+						/>
+					</div>
+				) : null}
 			</div>
-		</div>
+		</DenteCard>
 	);
 };

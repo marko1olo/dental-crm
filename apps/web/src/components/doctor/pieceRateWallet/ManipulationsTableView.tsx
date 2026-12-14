@@ -19,6 +19,7 @@ import type {
 
 export interface ManipulationsTableViewProps {
 	readonly appointments: readonly DoctorEarningsAppointmentItem[];
+	readonly isSoloDoctor?: boolean | undefined;
 }
 
 interface ManipulationFlatRow {
@@ -29,6 +30,7 @@ interface ManipulationFlatRow {
 
 export const ManipulationsTableView: React.FC<ManipulationsTableViewProps> = ({
 	appointments,
+	isSoloDoctor = false,
 }) => {
 	const flatRows = useMemo<readonly ManipulationFlatRow[]>(
 		() =>
@@ -43,93 +45,110 @@ export const ManipulationsTableView: React.FC<ManipulationsTableViewProps> = ({
 	);
 
 	const columns = useMemo<readonly DenteVirtualColumn<ManipulationFlatRow>[]>(
-		() => [
-			{
-				key: "patient",
-				header: "Время и пациент",
-				render: ({ appointment: apt }) => (
-					<div>
-						<div className="font-bold text-[var(--ink)]">{apt.patientFullName}</div>
-						<div className="text-[11px] text-[var(--ink-muted)]">
-							{apt.cardNumber} • {apt.startsAtIso.split("T")[1]?.slice(0, 5) || "09:00"}
+		() => {
+			const cols: DenteVirtualColumn<ManipulationFlatRow>[] = [
+				{
+					key: "patient",
+					header: "Время и пациент",
+					render: ({ appointment: apt }) => (
+						<div>
+							<div className="font-semibold text-[var(--ink)]">
+								{apt.patientFullName}
+							</div>
+							<div className="text-xs text-[var(--ink-muted)]">
+								{apt.cardNumber} ·{" "}
+								{apt.startsAtIso.split("T")[1]?.slice(0, 5) || "09:00"}
+							</div>
 						</div>
-					</div>
-				),
-			},
-			{
-				key: "service",
-				header: "Выполненная процедура",
-				render: ({ service: srv }) => (
-					<div>
-						<div className="font-semibold text-[var(--ink)]">{srv.nameRu}</div>
-						<div className="text-[11px] text-[var(--ink-muted)]">{srv.categoryRu}</div>
-					</div>
-				),
-			},
-			{
-				key: "price",
-				header: "Прайс",
-				align: "right",
-				render: ({ service: srv }) => (
-					<DenteMoney kopecks={rublesToKopecks(srv.priceRub)} size="xs" className="font-semibold" />
-				),
-			},
-			{
-				key: "ztl",
-				header: "Вычет ЗТЛ",
-				align: "right",
-				render: ({ appointment: apt, service: srv }) => {
-					const matchedLab = apt.labOrders[0] ?? null;
-					if (srv.labCostRub <= 0) {
-						return <span className="text-[var(--ink-muted)] text-xs">—</span>;
-					}
-					return (
-						<span
-							className="dpr-badge-ztl inline-flex items-center gap-0.5"
-							title={
-								matchedLab
-									? `ЗТЛ заказ: ${matchedLab.material || "Коронка"} (${matchedLab.statusRu})`
-									: "Лабораторное удержание"
-							}
-						>
-							<span>−</span>
-							<DenteMoney kopecks={rublesToKopecks(srv.labCostRub)} size="xs" />
-						</span>
-					);
+					),
 				},
-			},
-			{
-				key: "rate",
-				header: "Ставка",
-				align: "right",
-				render: ({ service: srv }) => (
-					<span className="text-xs font-mono tabular-nums text-[var(--primary)] font-semibold">
-						{srv.commissionPercent}%
-					</span>
-				),
-			},
-			{
-				key: "earned",
-				header: "Начислено",
-				align: "right",
-				render: ({ service: srv }) => (
-					<span className="inline-flex items-center gap-0.5 text-[var(--primary)] font-bold">
-						<span>+</span>
+				{
+					key: "service",
+					header: "Выполненная процедура",
+					render: ({ service: srv }) => (
+						<div>
+							<div className="font-medium text-[var(--ink)]">{srv.nameRu}</div>
+							<div className="text-xs text-[var(--ink-muted)]">
+								{srv.categoryRu}
+							</div>
+						</div>
+					),
+				},
+				{
+					key: "price",
+					header: "Прайс",
+					align: "right",
+					render: ({ service: srv }) => (
 						<DenteMoney
-							kopecks={rublesToKopecks(srv.earnedRub)}
+							kopecks={srv.priceKop ?? rublesToKopecks(srv.priceRub)}
 							size="xs"
-							emphasize="positive"
-							className="text-[var(--primary)]"
+							className="font-semibold"
 						/>
-					</span>
-				),
-			},
-			{
+					),
+				},
+				{
+					key: "ztl",
+					header: "Вычет ЗТЛ",
+					align: "right",
+					render: ({ appointment: apt, service: srv }) => {
+						const labKop = srv.labCostKop ?? rublesToKopecks(srv.labCostRub);
+						const matchedLab = apt.labOrders[0] ?? null;
+						if (labKop <= 0) {
+							return <span className="text-[var(--ink-muted)] text-xs">—</span>;
+						}
+						return (
+							<span
+								className="dpr-badge-ztl inline-flex items-center"
+								title={
+									matchedLab
+										? `ЗТЛ заказ: ${matchedLab.material || "Коронка"} (${matchedLab.statusRu})`
+										: "Лабораторное удержание"
+								}
+							>
+								<DenteMoney kopecks={-labKop} size="xs" emphasize="debt" />
+							</span>
+						);
+					},
+				},
+			];
+
+			if (!isSoloDoctor) {
+				cols.push(
+					{
+						key: "rate",
+						header: "Ставка",
+						align: "right",
+						render: ({ service: srv }) => (
+							<span className="text-xs font-mono tabular-nums text-[var(--primary-text)] font-semibold">
+								{srv.commissionPercent}%
+							</span>
+						),
+					},
+					{
+						key: "earned",
+						header: "Начислено",
+						align: "right",
+						render: ({ service: srv }) => (
+							<DenteMoney
+								kopecks={srv.earnedKop ?? rublesToKopecks(srv.earnedRub)}
+								size="xs"
+								showSign
+								emphasize="positive"
+							/>
+						),
+					},
+				);
+			}
+
+			cols.push({
 				key: "status",
 				header: "Статус оплаты",
 				render: ({ appointment: apt }) =>
 					apt.paymentStatus === "paid" ? (
-						<DenteBadge tone="success" icon={<CheckCircle2 className="w-3 h-3" />}>
+						<DenteBadge
+							tone="success"
+							icon={<CheckCircle2 className="w-3 h-3" />}
+						>
 							Оплачено
 						</DenteBadge>
 					) : apt.paymentStatus === "partial" ? (
@@ -137,9 +156,11 @@ export const ManipulationsTableView: React.FC<ManipulationsTableViewProps> = ({
 					) : (
 						<DenteBadge tone="neutral">Ожидает кассу</DenteBadge>
 					),
-			},
-		],
-		[],
+			});
+
+			return cols;
+		},
+		[isSoloDoctor],
 	);
 
 	return (
@@ -153,73 +174,91 @@ export const ManipulationsTableView: React.FC<ManipulationsTableViewProps> = ({
 				ariaLabel="Выполненные манипуляции врача"
 				emptyState={
 					<DenteEmptyState
-						icon={<ClipboardList className="w-8 h-8" />}
+						icon={<ClipboardList className="w-6 h-6" />}
 						title="Выполненных манипуляций за смену нет"
 						description="После завершения приёма и проведения услуг они появятся здесь."
+						className="py-3 px-3 gap-1 max-md:py-2.5"
 					/>
 				}
-				renderMobileCard={({ appointment: apt, service: srv }) => (
-					<div className="space-y-2">
-						<div className="flex items-start justify-between gap-2">
-							<div className="min-w-0">
-								<div className="font-bold text-xs text-[var(--ink)] truncate">
-									{apt.patientFullName}
-								</div>
-								<div className="text-[11px] text-[var(--ink-muted)]">
-									{apt.cardNumber} • {apt.startsAtIso.split("T")[1]?.slice(0, 5) || "09:00"}
-								</div>
-							</div>
-							<DenteBadge
-								tone={
-									apt.paymentStatus === "paid"
-										? "success"
-										: apt.paymentStatus === "partial"
-											? "warning"
-											: "neutral"
-								}
-							>
-								{apt.paymentStatus === "paid"
-									? "Оплачено"
-									: apt.paymentStatus === "partial"
-										? "Частично"
-										: "Ожидает кассу"}
-							</DenteBadge>
-						</div>
+				renderMobileCard={({ appointment: apt, service: srv }) => {
+					const priceKop = srv.priceKop ?? rublesToKopecks(srv.priceRub);
+					const labKop = srv.labCostKop ?? rublesToKopecks(srv.labCostRub);
+					const earnedKop = srv.earnedKop ?? rublesToKopecks(srv.earnedRub);
 
-						<div className="flex items-start justify-between gap-2 text-xs pt-1 border-t border-[var(--line)]">
-							<div className="min-w-0">
-								<div className="font-medium text-[var(--ink)] truncate">
-									{srv.nameRu}{" "}
-									<span className="text-[var(--primary)] font-semibold">
-										({srv.commissionPercent}%)
-									</span>
-								</div>
-								<div className="text-[11px] text-[var(--ink-muted)]">{srv.categoryRu}</div>
-							</div>
-							<div className="text-right shrink-0">
-								<DenteMoney kopecks={rublesToKopecks(srv.priceRub)} size="xs" />
-								{srv.labCostRub > 0 && (
-									<div className="text-[11px] text-[var(--ink-muted)]">
-										ЗТЛ: −{srv.labCostRub.toLocaleString("ru-RU")} ₽
+					return (
+						<div className="space-y-2">
+							<div className="flex items-start justify-between gap-2">
+								<div className="min-w-0">
+									<div className="font-semibold text-xs text-[var(--ink)] truncate">
+										{apt.patientFullName}
 									</div>
-								)}
+									<div className="text-xs text-[var(--ink-muted)]">
+										{apt.cardNumber} ·{" "}
+										{apt.startsAtIso.split("T")[1]?.slice(0, 5) || "09:00"}
+									</div>
+								</div>
+								<DenteBadge
+									tone={
+										apt.paymentStatus === "paid"
+											? "success"
+											: apt.paymentStatus === "partial"
+												? "warning"
+												: "neutral"
+									}
+								>
+									{apt.paymentStatus === "paid"
+										? "Оплачено"
+										: apt.paymentStatus === "partial"
+											? "Частично"
+											: "Ожидает кассу"}
+								</DenteBadge>
 							</div>
-						</div>
 
-						<div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--line-subtle)]">
-							<span className="text-[var(--ink-muted)]">Начислено врачу:</span>
-							<span className="inline-flex items-center gap-0.5 font-bold text-[var(--primary)]">
-								<span>+</span>
-								<DenteMoney
-									kopecks={rublesToKopecks(srv.earnedRub)}
-									size="xs"
-									emphasize="positive"
-									className="text-[var(--primary)]"
-								/>
-							</span>
+							<div className="flex items-start justify-between gap-2 text-xs pt-1 border-t border-[var(--line)]">
+								<div className="min-w-0">
+									<div className="font-medium text-[var(--ink)] truncate">
+										{srv.nameRu}{" "}
+										{!isSoloDoctor ? (
+											<span className="text-[var(--primary-text)] font-semibold">
+												({srv.commissionPercent}%)
+											</span>
+										) : null}
+									</div>
+									<div className="text-xs text-[var(--ink-muted)]">
+										{srv.categoryRu}
+									</div>
+								</div>
+								<div className="text-right shrink-0 flex flex-col items-end">
+									<DenteMoney kopecks={priceKop} size="xs" />
+									{labKop > 0 ? (
+										<span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
+											ЗТЛ:
+											<DenteMoney
+												kopecks={-labKop}
+												size="xs"
+												emphasize="muted"
+											/>
+										</span>
+									) : null}
+								</div>
+							</div>
+
+							{!isSoloDoctor ? (
+								<div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--line)]">
+									<span className="text-[var(--ink-muted)]">
+										Начислено врачу:
+									</span>
+									<DenteMoney
+										kopecks={earnedKop}
+										size="xs"
+										showSign
+										emphasize="positive"
+									/>
+								</div>
+							) : null}
 						</div>
-					</div>
-				)}
+					);
+				}}
 			/>
 		</div>
 	);

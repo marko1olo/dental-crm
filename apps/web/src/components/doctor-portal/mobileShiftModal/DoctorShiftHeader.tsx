@@ -4,270 +4,215 @@ import {
 	Repeat,
 	Smartphone,
 	Sparkles,
-	User,
-	X,
 	Zap,
 } from "lucide-react";
-import { formatKopecksRu } from "@dental/shared";
-import type { DoctorShiftHeaderProps } from "./types";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteMoney,
+	DenteSegmented,
+} from "../../ui";
+import type { ChairStatusType, DoctorShiftHeaderProps } from "./types";
+
+const CHAIR_STATUS_OPTIONS: ReadonlyArray<{
+	readonly value: ChairStatusType;
+	readonly label: string;
+	readonly testId: string;
+}> = [
+	{ value: "free", label: "Свободно", testId: "chair-status-free-btn" },
+	{ value: "in_chair", label: "В кресле", testId: "chair-status-in-chair-btn" },
+	{ value: "delayed", label: "Задержка", testId: "chair-status-delayed-btn" },
+];
 
 export const DoctorShiftHeader: React.FC<DoctorShiftHeaderProps> = ({
-	doctorName,
-	doctorSpecialty,
-	formattedShiftDate,
+	isSoloDoctor = false,
 	earnings,
 	unsignedAppointmentIds,
 	chairStatus = "free",
 	onChangeChairStatus,
-	onClose,
 	onSessionPepSigning,
 	onInitiateBatchSigning,
 	onOpenWallet,
 	rebookingRetentionRatePercent,
 }) => {
+	const hasWalletLink = !isSoloDoctor && Boolean(onOpenWallet);
+	const chairDotColor =
+		chairStatus === "in_chair"
+			? "var(--ok-fg)"
+			: chairStatus === "delayed"
+				? "var(--bad-fg)"
+				: "var(--primary)";
+	const chairLabelRu =
+		chairStatus === "in_chair"
+			? "Пациент в кресле"
+			: chairStatus === "delayed"
+				? "Задержка приёма"
+				: "Свободно";
+
 	return (
-		<>
-			{/* Top PWA Status Bar */}
-			<div className="doctor-pwa-status-bar">
-				<div className="flex items-center gap-1.5 text-[var(--teal)]">
-					<Smartphone size={14} />
-					<span>DENTE Doctor PWA</span>
-				</div>
-				<div className="flex items-center gap-2">
-					<span className="inline-block w-2 h-2 rounded-full bg-[var(--emerald)] animate-pulse" />
-					<span>Смена онлайн • {formattedShiftDate}</span>
-					<button
-						type="button"
-						onClick={onClose}
-						className="min-h-[44px] min-w-[44px] p-2 rounded-full bg-[var(--paper-soft,#1e293b)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer border border-[var(--line,#334155)]"
-						aria-label="Закрыть"
-						data-testid="close-doctor-shift-btn"
-					>
-						<X size={15} />
-					</button>
-				</div>
-			</div>
-
-			{/* Header with Doctor Bio & Live Piece-Rate Accrual */}
-			<div className="doctor-pwa-header">
-				<div className="doctor-pwa-header-top">
-					<div>
-						<h2 className="doctor-pwa-title" data-testid="doctor-pwa-name">
-							<User className="w-5 h-5 text-[var(--teal)]" />
-							<span>{doctorName}</span>
-						</h2>
-						<div className="mt-1 flex items-center gap-2 flex-wrap">
-							<span className="doctor-pwa-specialty-badge">
-								{doctorSpecialty}
-							</span>
-							<span className="text-[11px] text-[var(--muted)] font-medium">
-								Кабинет № 1
-							</span>
-							<span
-								className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--emerald-soft,rgba(16,185,129,0.1))] text-[var(--emerald,#10b981)] border border-[var(--emerald,rgba(16,185,129,0.25))]"
-								title="Удержание пациентов у кресла (норматив клиники ≥ 70%)"
-								data-testid="doctor-rebooking-retention-badge"
+		<div className="doctor-pwa-header">
+			{/* Shift earnings / revenue summary card first for clean hierarchy */}
+			<DenteCard
+				padding="sm"
+				interactive={hasWalletLink}
+				data-testid="doctor-shift-earnings-card"
+				onClick={hasWalletLink ? onOpenWallet : undefined}
+				onKeyDown={
+					hasWalletLink
+						? (e) => {
+								if (e.key === "Enter" || e.key === " ") {
+									e.preventDefault();
+									onOpenWallet?.();
+								}
+							}
+						: undefined
+				}
+				role={hasWalletLink ? "button" : undefined}
+				tabIndex={hasWalletLink ? 0 : undefined}
+				aria-label={
+					hasWalletLink
+						? "Открыть подробный расчёт сдельной оплаты и вычетов ЗТЛ"
+						: undefined
+				}
+				className="bg-[var(--paper-soft)]"
+			>
+				<div className="doctor-earnings-counter-label">
+					<span>
+						{isSoloDoctor
+							? "Выручка за смену"
+							: "Заработано за смену (сделка %)"}
+					</span>
+					<div className="flex items-center gap-1.5 flex-wrap">
+						{rebookingRetentionRatePercent !== undefined ? (
+							<DenteBadge
+								tone="success"
+								icon={<Repeat className="w-3 h-3" aria-hidden="true" />}
 							>
-								<Repeat size={10} aria-hidden="true" />
-								<span>Удержание: {rebookingRetentionRatePercent ?? 82}%</span>
-							</span>
-						</div>
+								<span data-testid="doctor-rebooking-retention-badge">
+									Удержание: {rebookingRetentionRatePercent}%
+								</span>
+							</DenteBadge>
+						) : null}
+						<DenteBadge
+							tone="success"
+							icon={<Sparkles className="w-3 h-3" aria-hidden="true" />}
+						>
+							{earnings.completedAppointmentsCount} из{" "}
+							{earnings.totalAppointmentsCount} приёмов
+						</DenteBadge>
 					</div>
 				</div>
-
-				{/* Chair Status Indicator / 1-Click Toggle (свободно / пациент в кресле / задержка) */}
 				<div
-					className="doctor-pwa-chair-status-strip"
-					data-testid="chair-status-strip"
-					style={{
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "space-between",
-						gap: "8px",
-						padding: "8px 12px",
-						background: "var(--paper-soft)",
-						border: "1px solid var(--line)",
-						borderRadius: "14px",
-					}}
+					className="doctor-earnings-counter-value mt-1"
+					data-testid="doctor-earned-deal-amount"
 				>
-					<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
-						<span className="text-[var(--muted)] font-medium">Кресло:</span>
-						<span
-							className="inline-block w-2.5 h-2.5 rounded-full"
-							style={{
-								backgroundColor:
-									chairStatus === "in_chair"
-										? "var(--emerald, #10b981)"
-										: chairStatus === "delayed"
-											? "var(--rose, #f43f5e)"
-											: "var(--teal, #14b8a6)",
-								boxShadow:
-									chairStatus === "in_chair"
-										? "0 0 8px rgba(16, 185, 129, 0.6)"
-										: chairStatus === "delayed"
-											? "0 0 8px rgba(244, 63, 94, 0.6)"
-											: "none",
-							}}
+					<DenteMoney
+						kopecks={
+							isSoloDoctor
+								? earnings.grossRevenueKop
+								: earnings.totalEarnedDealKop
+						}
+						size="hero"
+						align="left"
+					/>
+				</div>
+				<div className="doctor-earnings-breakdown-row mt-2">
+					{!isSoloDoctor ? (
+						<span className="inline-flex items-center gap-1">
+							Выручка:{" "}
+							<DenteMoney kopecks={earnings.grossRevenueKop} size="xs" />
+						</span>
+					) : null}
+					<span className="inline-flex items-center gap-1">
+						ЗТЛ лаб:{" "}
+						<DenteMoney
+							kopecks={-earnings.totalLabDeductionsKop}
+							size="xs"
+							emphasize={earnings.totalLabDeductionsKop > 0 ? "debt" : "muted"}
 						/>
-						<span data-testid="active-chair-status-label">
-							{chairStatus === "in_chair"
-								? "Пациент в кресле"
-								: chairStatus === "delayed"
-									? "Задержка приёма"
-									: "Свободно"}
-						</span>
-					</div>
+					</span>
+					<span className="inline-flex items-center gap-1">
+						Материалы:{" "}
+						<DenteMoney
+							kopecks={-earnings.totalMaterialDeductionsKop}
+							size="xs"
+							emphasize={
+								earnings.totalMaterialDeductionsKop > 0 ? "debt" : "muted"
+							}
+						/>
+					</span>
+				</div>
+			</DenteCard>
 
-					<div
-						className="flex items-center gap-1"
-						role="radiogroup"
-						aria-label="Оперативный статус стоматологического кресла"
-					>
-						<button
-							type="button"
-							role="radio"
-							aria-checked={chairStatus === "free"}
-							onClick={() => onChangeChairStatus?.("free")}
-							className={`chair-toggle-btn ${chairStatus === "free" ? "active-free" : ""}`}
-							data-testid="chair-status-free-btn"
-							title="Кресло свободно, готово к приёму"
-							style={{
-								minHeight: "44px",
-								padding: "0 10px",
-								borderRadius: "10px",
-								fontSize: "11px",
-								fontWeight: 700,
-								cursor: "pointer",
-								border: chairStatus === "free" ? "1px solid var(--teal)" : "1px solid var(--line)",
-								background: chairStatus === "free" ? "rgba(13, 148, 136, 0.15)" : "var(--paper)",
-								color: chairStatus === "free" ? "var(--teal)" : "var(--muted)",
-								display: "inline-flex",
-								alignItems: "center",
-								justifyContent: "center",
-								transition: "all 0.15s ease",
-							}}
-						>
-							Свободно
-						</button>
-
-						<button
-							type="button"
-							role="radio"
-							aria-checked={chairStatus === "in_chair"}
-							onClick={() => onChangeChairStatus?.("in_chair")}
-							className={`chair-toggle-btn ${chairStatus === "in_chair" ? "active-in-chair" : ""}`}
-							data-testid="chair-status-in-chair-btn"
-							title="Пациент в кресле, идёт приём"
-							style={{
-								minHeight: "44px",
-								padding: "0 10px",
-								borderRadius: "10px",
-								fontSize: "11px",
-								fontWeight: 700,
-								cursor: "pointer",
-								border: chairStatus === "in_chair" ? "1px solid var(--emerald, #10b981)" : "1px solid var(--line)",
-								background: chairStatus === "in_chair" ? "rgba(16, 185, 129, 0.18)" : "var(--paper)",
-								color: chairStatus === "in_chair" ? "var(--emerald, #10b981)" : "var(--muted)",
-								display: "inline-flex",
-								alignItems: "center",
-								justifyContent: "center",
-								transition: "all 0.15s ease",
-							}}
-						>
-							В кресле
-						</button>
-
-						<button
-							type="button"
-							role="radio"
-							aria-checked={chairStatus === "delayed"}
-							onClick={() => onChangeChairStatus?.("delayed")}
-							className={`chair-toggle-btn ${chairStatus === "delayed" ? "active-delayed" : ""}`}
-							data-testid="chair-status-delayed-btn"
-							title="Задержка приёма (оповещение регистратуры)"
-							style={{
-								minHeight: "44px",
-								padding: "0 10px",
-								borderRadius: "10px",
-								fontSize: "11px",
-								fontWeight: 700,
-								cursor: "pointer",
-								border: chairStatus === "delayed" ? "1px solid var(--rose, #f43f5e)" : "1px solid var(--line)",
-								background: chairStatus === "delayed" ? "rgba(244, 63, 94, 0.15)" : "var(--paper)",
-								color: chairStatus === "delayed" ? "var(--rose, #f43f5e)" : "var(--muted)",
-								display: "inline-flex",
-								alignItems: "center",
-								justifyContent: "center",
-								transition: "all 0.15s ease",
-							}}
-						>
-							Задержка
-						</button>
-					</div>
+			{/* Compact chair status strip */}
+			<div
+				className="doctor-pwa-chair-status-strip flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]"
+				data-testid="chair-status-strip"
+			>
+				<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
+					<span
+						className="inline-block w-2 h-2 rounded-full shrink-0"
+						style={{ backgroundColor: chairDotColor }}
+					/>
+					<span>Кресло</span>
+					<span className="sr-only" data-testid="active-chair-status-label">
+						{chairLabelRu}
+					</span>
 				</div>
 
-				{/* Live Piece-Rate Accrual Card */}
-				<div
-					className="doctor-shift-earnings-card cursor-pointer hover:border-[var(--teal,#14b8a6)] transition-all"
-					data-testid="doctor-shift-earnings-card"
-					onClick={onOpenWallet}
-					role="button"
-					tabIndex={0}
-					title="Нажмите для открытия подробного расчета сдельной оплаты и вычетов ЗТЛ"
-				>
-					<div className="doctor-earnings-counter-label">
-						<span>Заработано за смену (сделка %)</span>
-						<span className="doctor-earnings-pill text-[var(--emerald)]">
-							<Sparkles size={12} />
-							<span>{earnings.completedAppointmentsCount} из {earnings.totalAppointmentsCount} приемов</span>
-						</span>
-					</div>
-					<div className="doctor-earnings-counter-value" data-testid="doctor-earned-deal-amount">
-						{formatKopecksRu(earnings.totalEarnedDealKop)}
-					</div>
-					<div className="doctor-earnings-breakdown-row">
-						<span>Выручка: <strong className="text-[var(--ink)]">{formatKopecksRu(earnings.grossRevenueKop)}</strong></span>
-						<span>ЗТЛ лаб: <strong className="text-[var(--rose)]">−{formatKopecksRu(earnings.totalLabDeductionsKop)}</strong></span>
-						<span>Материалы: <strong className="text-[var(--gold)]">−{formatKopecksRu(earnings.totalMaterialDeductionsKop)}</strong></span>
-					</div>
-				</div>
+				<DenteSegmented
+					size="sm"
+					value={chairStatus}
+					onChange={(next) => onChangeChairStatus?.(next)}
+					options={CHAIR_STATUS_OPTIONS}
+					ariaLabel="Статус стоматологического кресла"
+				/>
 			</div>
 
-			{/* Пакетная подпись медицинских карт приёма ПЭП */}
-			{unsignedAppointmentIds.length > 0 && (
-				<div className="doctor-batch-pep-banner" data-testid="batch-pep-banner">
-					<div className="doctor-batch-pep-header">
-						<div className="flex items-center gap-2 text-[var(--gold)] font-bold text-xs">
-							<FileCheck2 size={16} />
-							<span>{unsignedAppointmentIds.length} медицинских карт требуют подписи</span>
+			{/* Batch electronic signing banner */}
+			{unsignedAppointmentIds.length > 0 ? (
+				<DenteCard
+					padding="sm"
+					className="border-[var(--warn-fg)]/30 bg-[var(--warn-bg)]/40"
+					data-testid="batch-pep-banner"
+				>
+					<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+						<div className="flex items-center gap-2 text-xs font-semibold text-[var(--warn-fg)]">
+							<FileCheck2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+							<span>
+								{unsignedAppointmentIds.length} медицинских карт требуют подписи
+							</span>
 						</div>
-						<span className="text-[10px] text-[var(--muted)] font-semibold">
+						<span className="text-xs text-[var(--ink-muted)]">
 							Простая электронная подпись врача
 						</span>
 					</div>
-					<div className="flex flex-col sm:flex-row items-stretch gap-2 mt-2">
-						<button
-							type="button"
+					<div className="flex flex-col sm:flex-row items-stretch gap-2">
+						<DenteButton
+							variant="primary"
+							size="md"
+							clinicalAutonomy
+							fullWidth
 							onClick={() => onSessionPepSigning(unsignedAppointmentIds)}
-							className="doctor-batch-pep-btn flex-1 !bg-[var(--teal-fill,#0d9488)] !text-[var(--on-teal,#ffffff)]"
 							data-testid="session-pep-sign-btn"
+							leftIcon={<Zap className="w-4 h-4" />}
 						>
-							<Zap size={16} />
-							<span>Подписать ПЭП сессии ({unsignedAppointmentIds.length})</span>
-						</button>
-						<button
-							type="button"
+							Подписать ПЭП ({unsignedAppointmentIds.length})
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={onInitiateBatchSigning}
-							className="doctor-batch-pep-btn secondary sm:w-auto px-3 text-xs"
 							data-testid="sign-all-cards-btn"
 							title="Подписать через СМС-код подтверждения"
+							leftIcon={<Smartphone className="w-4 h-4" />}
 						>
-							<Smartphone size={14} />
-							<span>Через СМС</span>
-						</button>
+							Через СМС
+						</DenteButton>
 					</div>
-				</div>
-			)}
-		</>
+				</DenteCard>
+			) : null}
+		</div>
 	);
 };

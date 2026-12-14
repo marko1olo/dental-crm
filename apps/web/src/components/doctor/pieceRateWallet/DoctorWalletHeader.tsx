@@ -4,8 +4,15 @@
 
 import React from "react";
 import type { IdentSalaryModel } from "@dental/shared";
-import { Calendar, Clock, RefreshCw, Wallet, X } from "lucide-react";
-import { DenteButton, DenteSelect } from "../../ui";
+import { RefreshCw, Wallet, X } from "lucide-react";
+import {
+	DenteButton,
+	DenteDateInput,
+	DenteSegmented,
+	DenteSelect,
+	type DenteSegmentedOption,
+} from "../../ui";
+import { formatRuDate } from "./ReconciliationModal.js";
 
 export interface DoctorWalletHeaderProps {
 	readonly doctorName: string;
@@ -13,6 +20,8 @@ export interface DoctorWalletHeaderProps {
 	readonly selectedDate: string;
 	readonly activePeriodFilter: "today" | "yesterday" | "custom";
 	readonly isLoading: boolean;
+	readonly isSoloDoctor?: boolean | undefined;
+	readonly embeddedInModal?: boolean | undefined;
 	readonly identSalaryModel?: IdentSalaryModel | undefined;
 	readonly onIdentSalaryModelChange?: ((model: IdentSalaryModel) => void) | undefined;
 	readonly onClose?: (() => void) | undefined;
@@ -28,12 +37,19 @@ const IDENT_MODEL_OPTIONS = [
 	{ value: "net_doctor_bears_discount", label: "Скидка за счёт врача" },
 ] as const;
 
+const PERIOD_OPTIONS: ReadonlyArray<DenteSegmentedOption<"today" | "yesterday">> = [
+	{ value: "today", label: "Сегодня", testId: "dpr-filter-today" },
+	{ value: "yesterday", label: "Вчера", testId: "dpr-filter-yesterday" },
+];
+
 export const DoctorWalletHeader: React.FC<DoctorWalletHeaderProps> = ({
 	doctorName,
 	doctorSpecialty,
 	selectedDate,
 	activePeriodFilter,
 	isLoading,
+	isSoloDoctor = false,
+	embeddedInModal = false,
 	identSalaryModel,
 	onIdentSalaryModelChange,
 	onClose,
@@ -42,78 +58,95 @@ export const DoctorWalletHeader: React.FC<DoctorWalletHeaderProps> = ({
 	onDateChange,
 	onRefresh,
 }) => {
+	const segmentedValue =
+		activePeriodFilter === "yesterday" ? "yesterday" : "today";
+
+	const showStandaloneClose = Boolean(onClose && !embeddedInModal);
+
 	return (
 		<div className="dpr-header">
-			<div className="dpr-header-top-row">
-				<div className="dpr-header-title-block">
-					<div className="dpr-icon-badge" aria-hidden="true">
-						<Wallet size={22} />
-					</div>
-					<div>
-						<h2 className="dpr-title" data-testid="dpr-title">
-							Сдельная оплата и вычеты ЗТЛ
-						</h2>
-						<div className="dpr-subtitle">
-							{doctorName} • {doctorSpecialty}
+			{!embeddedInModal ? (
+				<div className="dpr-header-top-row">
+					<div className="dpr-header-title-block">
+						<div className="dpr-icon-badge" aria-hidden="true">
+							<Wallet className="w-5 h-5" />
+						</div>
+						<div>
+							<h2 className="dpr-title" data-testid="dpr-title">
+								{isSoloDoctor
+									? "Выручка и наряды ЗТЛ"
+									: "Сдельная оплата и вычеты ЗТЛ"}
+							</h2>
+							<div className="dpr-subtitle">
+								{doctorName} · {doctorSpecialty}
+							</div>
 						</div>
 					</div>
+					{showStandaloneClose ? (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={onClose}
+							aria-label="Закрыть окно сдельной оплаты"
+							title="Закрыть"
+							data-testid="dpr-header-close-btn"
+							leftIcon={<X className="w-4 h-4" />}
+						/>
+					) : null}
 				</div>
-				{onClose && (
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						aria-label="Закрыть окно сдельной оплаты"
-						title="Закрыть"
-						data-testid="dpr-header-close-btn"
-						className="w-9 px-0 border border-[var(--line)]"
-						leftIcon={<X className="w-4 h-4" />}
-					/>
-				)}
-			</div>
+			) : null}
 
-			<div className="dpr-controls-row flex-wrap">
-				<DenteButton
-					variant={activePeriodFilter === "today" ? "primary" : "secondary"}
-					size="sm"
-					onClick={onSelectToday}
-					clinicalAutonomy
-					data-testid="dpr-filter-today"
-					leftIcon={<Calendar className="w-3.5 h-3.5 hidden md:inline-block" />}
-				>
-					Сегодня
-				</DenteButton>
-				<DenteButton
-					variant={activePeriodFilter === "yesterday" ? "primary" : "secondary"}
-					size="sm"
-					onClick={onSelectYesterday}
-					clinicalAutonomy
-					data-testid="dpr-filter-yesterday"
-					leftIcon={<Clock className="w-3.5 h-3.5 hidden md:inline-block" />}
-				>
-					Вчера
-				</DenteButton>
-				<input
-					type="date"
-					value={selectedDate}
-					onChange={(e) => {
-						if (e.target.value) onDateChange(e.target.value);
-					}}
-					className="dpr-filter-chip"
-					data-testid="dpr-date-picker"
-					aria-label="Выбор даты смены"
-				/>
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					onClick={onRefresh}
-					clinicalAutonomy
-					title="Обновить расчет"
-					aria-label="Обновить расчет"
-					className="w-9 px-0"
-					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />}
-				/>
-				{identSalaryModel && onIdentSalaryModelChange && (
+			<div className="dpr-controls-row flex-wrap w-full">
+				<div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0">
+					<DenteSegmented
+						size="sm"
+						value={segmentedValue}
+						onChange={(val) => {
+							if (val === "today") onSelectToday();
+							else onSelectYesterday();
+						}}
+						options={PERIOD_OPTIONS}
+						ariaLabel="Выбор периода смены"
+						className="shrink-0"
+					/>
+
+					<div className="dpr-ru-date-input relative flex-1 min-w-[132px] sm:flex-none sm:w-[156px] shrink-0">
+						<DenteDateInput
+							mode="date"
+							value={selectedDate}
+							onChange={(val) => {
+								if (val) onDateChange(val);
+							}}
+							data-testid="dpr-date-picker"
+							aria-label="Выбор даты смены"
+							className="text-transparent selection:bg-transparent caret-transparent max-md:pr-8 max-md:pl-2.5"
+						/>
+						<span
+							aria-hidden="true"
+							data-testid="dpr-date-ru-label"
+							className="pointer-events-none absolute left-3 max-md:left-2.5 top-1/2 -translate-y-1/2 font-mono tabular-nums text-sm max-md:text-[13px] text-[var(--ink)]"
+						>
+							{formatRuDate(selectedDate)}
+						</span>
+					</div>
+
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={onRefresh}
+						clinicalAutonomy
+						title="Обновить расчёт"
+						aria-label="Обновить расчёт"
+						className="shrink-0 max-md:w-11 max-md:px-0"
+						leftIcon={
+							<RefreshCw
+								className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`}
+							/>
+						}
+					/>
+				</div>
+
+				{!isSoloDoctor && identSalaryModel && onIdentSalaryModelChange ? (
 					<DenteSelect
 						value={identSalaryModel}
 						onChange={(val) => {
@@ -126,11 +159,11 @@ export const DoctorWalletHeader: React.FC<DoctorWalletHeaderProps> = ({
 							}
 						}}
 						options={[...IDENT_MODEL_OPTIONS]}
-						ariaLabel="Модель расчёта скидок IDENT"
+						ariaLabel="Модель расчёта скидок"
 						testId="dpr-ident-salary-model-select"
 						className="min-w-[200px]"
 					/>
-				)}
+				) : null}
 			</div>
 		</div>
 	);

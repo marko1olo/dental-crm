@@ -1,52 +1,72 @@
 /**
  * ShiftHudMetricsGrid.tsx — Сетка 4-шаговых метрик сдельной оплаты за смену.
- * Mandate 8b: строго <= 120 строк на файл.
  */
 
 import React from "react";
 import type { ChairsideShiftEarningsSummary } from "@dental/shared";
+import { DenteMoney } from "../../ui";
 
 export interface ShiftHudMetricsGridProps {
 	readonly summary: ChairsideShiftEarningsSummary;
 }
 
-export const ShiftHudMetricsGrid: React.FC<ShiftHudMetricsGridProps> = ({ summary }) => {
+export const ShiftHudMetricsGrid: React.FC<ShiftHudMetricsGridProps> = ({
+	summary,
+}) => {
 	return (
-		<div className="doctor-shift-hud-grid-metrics" data-testid="hud-metrics-grid">
+		<div
+			className="doctor-shift-hud-grid-metrics"
+			data-testid="hud-metrics-grid"
+		>
 			<div className="doctor-shift-hud-metric-card">
-				<span className="text-[10px] font-bold text-[var(--muted)]">
-					Выполнено услуг (Gross)
+				<span className="text-xs font-medium text-[var(--ink-muted)]">
+					Выполнено услуг
 				</span>
-				<span className="text-xs font-bold font-mono text-[var(--ink)]">
-					{summary.formattedGross}
-				</span>
+				<DenteMoney
+					kopecks={summary.grossRevenueKop}
+					size="xs"
+					align="left"
+					className="font-semibold"
+				/>
 			</div>
 
 			<div className="doctor-shift-hud-metric-card">
-				<span className="text-[10px] font-bold text-[var(--muted)]">
-					Вычет ЗТЛ (Лаборатория)
+				<span className="text-xs font-medium text-[var(--ink-muted)]">
+					Вычет ЗТЛ
 				</span>
-				<span className="text-xs font-bold font-mono text-rose-600 dark:text-rose-400">
-					−{summary.formattedLab}
-				</span>
+				<DenteMoney
+					kopecks={-summary.labCostKop}
+					size="xs"
+					align="left"
+					emphasize={summary.labCostKop > 0 ? "debt" : "default"}
+					className="font-semibold"
+				/>
 			</div>
 
 			<div className="doctor-shift-hud-metric-card">
-				<span className="text-[10px] font-bold text-[var(--muted)]">
-					Вычет прямых материалов
+				<span className="text-xs font-medium text-[var(--ink-muted)]">
+					Прямые материалы
 				</span>
-				<span className="text-xs font-bold font-mono text-rose-600 dark:text-rose-400">
-					−{summary.formattedMaterials}
-				</span>
+				<DenteMoney
+					kopecks={-summary.materialsCostKop}
+					size="xs"
+					align="left"
+					emphasize={summary.materialsCostKop > 0 ? "debt" : "default"}
+					className="font-semibold"
+				/>
 			</div>
 
 			<div className="doctor-shift-hud-metric-card">
-				<span className="text-[10px] font-bold text-[var(--muted)]">
-					Чистая база (Net Base)
+				<span className="text-xs font-medium text-[var(--ink-muted)]">
+					Чистая база
 				</span>
-				<span className="text-xs font-bold font-mono text-teal-700 dark:text-teal-400">
-					{summary.formattedNetBase}
-				</span>
+				<DenteMoney
+					kopecks={summary.netBaseRevenueKop}
+					size="xs"
+					align="left"
+					emphasize="positive"
+					className="font-semibold"
+				/>
 			</div>
 		</div>
 	);

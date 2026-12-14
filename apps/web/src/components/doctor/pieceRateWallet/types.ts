@@ -5,11 +5,31 @@
 
 export { pluralizeRu } from "./pluralizeRu.js";
 
+export interface ReconciliationBridgeState {
+	readonly isOpen: boolean;
+	readonly selectedDate: string;
+	readonly data: EarningsDataState | null;
+}
+
+export interface ReconciliationBridgeActions {
+	close: () => void;
+	confirm: () => void;
+}
+
 export interface DoctorPieceRateWalletViewProps {
 	readonly doctorId?: string | undefined;
 	readonly doctorName?: string | undefined;
 	readonly doctorSpecialty?: string | undefined;
 	readonly shiftDateIso?: string | undefined;
+	readonly embeddedInModal?: boolean | undefined;
+	readonly footerHost?: HTMLElement | null | undefined;
+	readonly reconcileBridgeRef?:
+		| { current: ReconciliationBridgeActions | null }
+		| undefined;
+	readonly onReconciliationOpenChange?: ((open: boolean) => void) | undefined;
+	readonly onReconciliationStateChange?:
+		| ((state: ReconciliationBridgeState) => void)
+		| undefined;
 	readonly onClose?: (() => void) | undefined;
 	readonly onPrintPayslip?: (() => void) | undefined;
 }

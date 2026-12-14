@@ -1,17 +1,27 @@
 import React from "react";
-import { describe, it } from "vitest";
+import { afterEach, describe, it } from "vitest";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
 import { DoctorShiftControlBar } from "../../shift/DoctorShiftControlBar";
 import { DoctorMobileShiftModal } from "../DoctorMobileShiftModal";
 import { VisitTimer } from "../../visit/VisitTimer";
+import { useSettingsStore } from "../../../store/settingsStore";
+import { HttpResponseError } from "../../../lib/apiResponseHandler";
+import { fetchDoctorShiftAppointments } from "../../../services/doctorWorkbenchApi";
 import {
 	calculateDoctorShiftEarnings,
 	filterDoctorShiftAppointments,
 	SAMPLE_DOCTOR_SHIFT_APPOINTMENTS,
 } from "@dental/shared";
 
-describe("Doctor Shift Cockpit & Header Integration (THE HAMMER Standards)", () => {
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+	globalThis.fetch = originalFetch;
+	useSettingsStore.getState().setClinicMode(null);
+});
+
+describe("Doctor Shift Cockpit & Header Integration (6G Live SUT)", () => {
 	it("DoctorShiftControlBar: renders shift admission, piece-rate earnings summary without barriers", () => {
 		const html = renderToString(
 			<DoctorShiftControlBar
@@ -30,24 +40,21 @@ describe("Doctor Shift Cockpit & Header Integration (THE HAMMER Standards)", () 
 			/>,
 		);
 
-		// 1. Verify component mounted and rendered
 		assert.ok(html.includes("doctor-shift-control-bar"));
 		assert.ok(html.includes("Рабочая смена врача открыта"));
 		assert.ok(html.includes("Пациенты за смену"));
-
-		// 2. Verify financial metrics block
 		assert.ok(html.includes("Гонорар врача"));
 
-		// 3. Verify no cartoon emojis
-		assert.ok(!html.includes("🔥"));
-		assert.ok(!html.includes("👑"));
-		assert.ok(!html.includes("✨"));
-		assert.ok(!html.includes("🔩"));
-		assert.ok(!html.includes("❌"));
-		assert.ok(!html.includes("🌀"));
+		assert.equal(html.includes("🔥"), false);
+		assert.equal(html.includes("👑"), false);
+		assert.equal(html.includes("✨"), false);
+		assert.equal(html.includes("🔩"), false);
+		assert.equal(html.includes("❌"), false);
+		assert.equal(html.includes("🌀"), false);
 	});
 
-	it("DoctorMobileShiftModal: renders full shift cockpit with EMR batch signing and piece-rate breakdown", () => {
+	it("DoctorMobileShiftModal: renders ResponsiveModalSurface without dev-jargon, 804н, or invented 82%", () => {
+		useSettingsStore.getState().setClinicMode("small_clinic");
 		const html = renderToString(
 			<DoctorMobileShiftModal
 				isOpen={true}
@@ -60,35 +67,54 @@ describe("Doctor Shift Cockpit & Header Integration (THE HAMMER Standards)", () 
 			/>,
 		);
 
-		// 1. Verify modal container
 		assert.ok(html.includes('data-testid="doctor-mobile-shift-modal"'));
 		assert.ok(html.includes("Заработано за смену (сделка %)"));
 		assert.ok(html.includes("Д-р Смирнов Алексей Петрович"));
-
-		// 2. Status chips & 1-click filters
 		assert.ok(html.includes("Все"));
 		assert.ok(html.includes("В кресле"));
-		assert.ok(html.includes("Завершен"));
-
-		// 3. Batch medical card signing action
+		assert.ok(html.includes("Завершены"));
 		assert.ok(html.includes('data-testid="sign-all-cards-btn"'));
-
-		// 4. Shift close reconciliation trigger
 		assert.ok(html.includes('data-testid="doctor-pwa-close-shift-btn"'));
 		assert.ok(html.includes("Закрыть смену"));
+
+		assert.equal(html.includes("DENTE Doctor PWA"), false);
+		assert.equal(html.includes("804н"), false);
+		assert.equal(html.includes("Удержание: 82%"), false);
+		assert.equal(html.includes("Кабинет № 1"), false);
+		assert.equal(html.includes("💼"), false);
+	});
+
+	it("solo_doctor (8n): DoctorMobileShiftModal hides piece-rate tab and shows revenue without %", () => {
+		useSettingsStore.getState().setClinicMode("solo_doctor");
+		const html = renderToString(
+			<DoctorMobileShiftModal
+				isOpen={true}
+				onClose={() => {}}
+				initialDoctorId="doc-1"
+				initialDoctorName="Д-р Смирнов Алексей Петрович"
+				initialDoctorSpecialty="Терапевт"
+				initialShiftDateIso="2026-08-29"
+				initialAppointments={SAMPLE_DOCTOR_SHIFT_APPOINTMENTS}
+			/>,
+		);
+
+		assert.ok(html.includes("Выручка за смену"));
+		assert.equal(html.includes('data-testid="tab-wallet"'), false);
+		assert.equal(html.includes("сделка %"), false);
 	});
 
 	it("VisitTimer: safely protects against NaN and malformed timestamps", () => {
-		// Valid ISO date
-		const validHtml = renderToString(<VisitTimer createdAt="2026-08-29T10:00:00.000Z" />);
+		const validHtml = renderToString(
+			<VisitTimer createdAt="2026-08-29T10:00:00.000Z" />,
+		);
 		assert.ok(validHtml.includes('role="timer"'));
-		assert.ok(!validHtml.includes("NaN"));
+		assert.equal(validHtml.includes("NaN"), false);
 
-		// Invalid string date
-		const invalidHtml = renderToString(<VisitTimer createdAt="invalid-date-format" />);
+		const invalidHtml = renderToString(
+			<VisitTimer createdAt="invalid-date-format" />,
+		);
 		assert.strictEqual(invalidHtml, "");
 
-		// Null/undefined
 		const nullHtml = renderToString(<VisitTimer createdAt={null} />);
 		assert.strictEqual(nullHtml, "");
 	});
@@ -99,20 +125,45 @@ describe("Doctor Shift Cockpit & Header Integration (THE HAMMER Standards)", () 
 			"doc-1",
 			"2026-08-29",
 		);
-		const earnings = calculateDoctorShiftEarnings(filtered, "doc-1", "2026-08-29", 25);
+		const earnings = calculateDoctorShiftEarnings(
+			filtered,
+			"doc-1",
+			"2026-08-29",
+			25,
+		);
 
-		// Integer assertions
 		assert.ok(Number.isInteger(earnings.grossRevenueKop));
 		assert.ok(Number.isInteger(earnings.totalLabDeductionsKop));
 		assert.ok(Number.isInteger(earnings.totalMaterialDeductionsKop));
 		assert.ok(Number.isInteger(earnings.netDealBaseKop));
 		assert.ok(Number.isInteger(earnings.totalEarnedDealKop));
 
-		// Verified expected totals (6,660,000 gross with all shift visits)
 		assert.strictEqual(earnings.grossRevenueKop, 6660000);
 		assert.strictEqual(earnings.totalLabDeductionsKop, 800000);
 		assert.strictEqual(earnings.totalMaterialDeductionsKop, 460000);
 		assert.strictEqual(earnings.netDealBaseKop, 5400000);
 		assert.strictEqual(earnings.totalEarnedDealKop, 1150000);
+	});
+
+	it("fetchDoctorShiftAppointments propagates HttpResponseError on API failure", async () => {
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ message: "Ошибка БД расписания" }), {
+				status: 500,
+				headers: { "Content-Type": "application/json" },
+			});
+
+		await assert.rejects(
+			() =>
+				fetchDoctorShiftAppointments({
+					doctorId: "doc-1",
+					date: "2026-08-29",
+				}),
+			(err: unknown) => {
+				assert.ok(err instanceof HttpResponseError);
+				assert.equal(err.status, 500);
+				assert.ok(err.message.includes("Ошибка БД расписания"));
+				return true;
+			},
+		);
 	});
 });

@@ -1,99 +1,118 @@
 import React from "react";
+import { DenteButton } from "../ui";
 
 export interface AiPersonalizeFooterProps {
 	planLoading: boolean;
 	postLoading: boolean;
+	hasPatient?: boolean | undefined;
 	onRunPlan: () => void;
 	onRunPost: () => void;
 	onSaveSettings: () => void;
 	onResetSettings: () => void;
+	onClose?: (() => void) | undefined;
 }
 
 export const AiPersonalizeFooter: React.FC<AiPersonalizeFooterProps> = ({
 	planLoading,
 	postLoading,
+	hasPatient = true,
 	onRunPlan,
 	onRunPost,
 	onSaveSettings,
 	onResetSettings,
+	onClose,
 }) => {
 	const isBusy = planLoading || postLoading;
 
 	return (
 		<div
-			className="ops-actions"
-			style={{
-				display: "flex",
-				flexWrap: "wrap",
-				gap: "0.5rem",
-				marginTop: "1rem",
-				paddingTop: "0.75rem",
-				borderTop: "1px solid var(--line, #e2e8f0)",
-				alignItems: "center",
-			}}
+			className={
+				onClose
+					? "flex flex-wrap items-center justify-between gap-2 w-full"
+					: "flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-[var(--line)]"
+			}
 		>
-			<button
-				type="button"
-				className="primary-button"
-				onClick={onRunPlan}
-				disabled={isBusy}
-				data-testid="ai-personalize-plan-btn"
-				style={{
-					minHeight: "36px",
-					borderRadius: "8px",
-					fontWeight: 600,
-					fontSize: "0.85rem",
-				}}
-			>
-				{planLoading ? "Собираю объяснение…" : "Объяснить план пациенту"}
-			</button>
+			<div className="flex flex-wrap items-center gap-2">
+				{hasPatient ? (
+					<>
+						<DenteButton
+							variant="secondary"
+							size="md"
+							clinicalAutonomy
+							loading={planLoading}
+							onClick={onRunPlan}
+							data-testid="ai-personalize-plan-btn"
+							className="max-md:px-2.5 max-md:text-xs"
+						>
+							{planLoading ? (
+								"Собираем..."
+							) : (
+								<>
+									<span className="hidden md:inline">Объяснить план пациенту</span>
+									<span className="md:hidden">Объяснить план</span>
+								</>
+							)}
+						</DenteButton>
 
-			<button
-				type="button"
-				className="secondary-button"
-				onClick={onRunPost}
-				disabled={isBusy}
-				data-testid="ai-personalize-post-btn"
-				style={{
-					minHeight: "36px",
-					borderRadius: "8px",
-					fontSize: "0.85rem",
-				}}
-			>
-				{postLoading ? "Собираю памятку…" : "Памятка после приёма"}
-			</button>
+						<DenteButton
+							variant="secondary"
+							size="md"
+							clinicalAutonomy
+							loading={postLoading}
+							onClick={onRunPost}
+							data-testid="ai-personalize-post-btn"
+							className="max-md:px-2.5 max-md:text-xs"
+						>
+							{postLoading ? (
+								"Собираем..."
+							) : (
+								<>
+									<span className="hidden md:inline">Памятка после приёма</span>
+									<span className="md:hidden">Памятка</span>
+								</>
+							)}
+						</DenteButton>
+					</>
+				) : null}
 
-			<div style={{ marginLeft: "auto", display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-				<button
-					type="button"
-					className="secondary-button"
-					onClick={onSaveSettings}
+				<DenteButton
+					variant="ghost"
+					size="md"
 					disabled={isBusy}
-					data-testid="ai-save-style-btn"
-					style={{
-						minHeight: "36px",
-						borderRadius: "8px",
-						fontSize: "0.85rem",
-					}}
-				>
-					Сохранить стиль
-				</button>
-
-				<button
-					type="button"
-					className="secondary-button"
 					onClick={onResetSettings}
-					disabled={isBusy}
 					data-testid="ai-reset-style-btn"
-					style={{
-						minHeight: "36px",
-						borderRadius: "8px",
-						fontSize: "0.85rem",
-						color: "var(--muted, #64748b)",
-					}}
+					className="max-md:px-2.5 max-md:text-xs"
 				>
-					Сброс к эталону клинических рекомендаций
-				</button>
+					<span className="hidden md:inline">Сбросить стиль</span>
+					<span className="md:hidden">Сбросить</span>
+				</DenteButton>
+			</div>
+
+			<div className="flex items-center justify-end gap-2 max-md:flex-1 shrink-0">
+				{onClose ? (
+					<DenteButton
+						variant="secondary"
+						size="md"
+						onClick={onClose}
+						clinicalAutonomy
+						data-testid="ai-cancel-style-btn"
+						className="max-md:flex-1 max-md:px-3"
+					>
+						Отмена
+					</DenteButton>
+				) : null}
+
+				<DenteButton
+					variant="primary"
+					size="md"
+					clinicalAutonomy
+					onClick={onSaveSettings}
+					data-testid="ai-save-style-btn"
+					className={onClose ? "max-md:flex-1 max-md:px-3" : ""}
+				>
+					<span className="hidden md:inline">Сохранить стиль</span>
+					<span className="md:hidden">Сохранить</span>
+				</DenteButton>
 			</div>
 		</div>
 	);

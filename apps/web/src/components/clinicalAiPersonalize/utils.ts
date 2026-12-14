@@ -1,16 +1,27 @@
 /**
- * Layer 1: Утилиты, пресеты и расчетные функции для ИИ-персонализации и стилей врача.
+ * Layer 1: Утилиты, пресеты и расчётные функции для ИИ-персонализации и стилей врача.
  */
 
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	kopecksToRubles,
+	rublesToKopecks,
+	sumKopecks,
+	todayDateKeyInTimeZone,
+	type TreatmentPlanPayload,
+} from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type {
 	AiPersonalizeState,
 	AiProtocolPromptSettings,
 	AiProtocolTemplate,
+	DoctorVoiceConciseness,
 	DoctorVoiceSettings,
+	Mkb10AutoMode,
 	PlanItem,
 	Scenario,
+	ToneOfVoice,
+	XrayDetailLevel,
 } from "./types";
 
 export const DEFAULT_DOCTOR_VOICE_SETTINGS: DoctorVoiceSettings = {
@@ -28,7 +39,7 @@ export const STANDARD_PROTOCOL_TEMPLATES: AiProtocolTemplate[] = [
 		title: "Терапия: Лечение кариеса",
 		specialty: "therapy",
 		promptText:
-			"Описывать глубину поражения по Блэку, тип изолирующей и лечебной прокладки, цвет и марку светоотверждаемого композита, полировку по окклюзии.",
+			"Описывать глубину поражения, тип изолирующей и лечебной прокладки, материал пломбирования и проверку окклюзии.",
 		triggers: [
 			"кариес",
 			"полость",
@@ -43,7 +54,7 @@ export const STANDARD_PROTOCOL_TEMPLATES: AiProtocolTemplate[] = [
 		title: "Эндодонтия: Пульпит и периодонтит",
 		specialty: "endodontics",
 		promptText:
-			"Фиксировать рабочую длину каналов по апекслокатору, тип машинных Ni-Ti файлов, концентрацию антисептика для ирригации, методику обтурации гуттаперчей с силером.",
+			"Фиксировать рабочую длину каналов по апекслокатору, протокол механической и медикаментозной обработки, методику обтурации каналов.",
 		triggers: [
 			"пульпит",
 			"периодонтит",
@@ -58,7 +69,7 @@ export const STANDARD_PROTOCOL_TEMPLATES: AiProtocolTemplate[] = [
 		title: "Хирургия: Простое и сложное удаление",
 		specialty: "surgery",
 		promptText:
-			"Указывать вид анестезии и дозировку, анатомические особенности корней, ревизию лунки, гемостаз, наложение швов и рекомендации по охлаждению.",
+			"Указывать вид анестезии и дозировку, особенности корней, ревизию лунки, гемостаз, наложение швов и рекомендации после вмешательства.",
 		triggers: [
 			"удаление",
 			"элеватор",
@@ -71,10 +82,10 @@ export const STANDARD_PROTOCOL_TEMPLATES: AiProtocolTemplate[] = [
 	},
 	{
 		id: "ortho_crown",
-		title: "Ортопедия: Коронки и мостовидные протезы",
+		title: "Ортопедия: Коронки и протезы",
 		specialty: "prosthetics",
 		promptText:
-			"Фиксировать вид уступа (круговой/со скосом), ретракцию десны, материал временной коронки, оттискную массу или скан, тип фиксирующего цемента.",
+			"Фиксировать вид уступа, ретракцию десны, материал временной коронки, оттиск или сканирование, тип фиксирующего цемента.",
 		triggers: [
 			"коронка",
 			"препарирование",
@@ -89,46 +100,100 @@ export const STANDARD_PROTOCOL_TEMPLATES: AiProtocolTemplate[] = [
 
 export const DEFAULT_PROMPT_SETTINGS: AiProtocolPromptSettings = {
 	systemInstructions:
-		"Формулировать протокол строго по стандартам клинических рекомендаций СтАР. Сохранять врачебную автономию и точность анатомических терминов.",
+		"Формулировать протокол строго по клиническим стандартам. Сохранять точность анатомических терминов и ясность формулировок.",
 	clinicalTriggers:
 		"боль при накусывании, термопроба положительна, перкуссия безболезненна, дефект пломбы",
 	activeTemplateId: "therapy_caries",
-	customVocabulary: "эмалево-дентинная граница, коффердам, оптрагейт, композит светового отверждения",
+	customVocabulary:
+		"эмалево-дентинная граница, коффердам, оптрагейт, композит светового отверждения",
 };
 
 const STORAGE_KEY = "dente_clinical_ai_personalize_settings";
 
+function isConcisenessValue(v: unknown): v is DoctorVoiceConciseness {
+	return v === "concise" || v === "standard" || v === "detailed";
+}
+
+function isXrayDetailValue(v: unknown): v is XrayDetailLevel {
+	return v === "basic" || v === "detailed" || v === "expert";
+}
+
+function isMkbModeValue(v: unknown): v is Mkb10AutoMode {
+	return v === "suggest" || v === "require_confirm" || v === "auto_insert";
+}
+
+function isToneValue(v: unknown): v is ToneOfVoice {
+	return v === "academic" || v === "clinical_partner" || v === "patient_friendly";
+}
+
+function defaultState(): AiPersonalizeState {
+	return {
+		doctorVoice: { ...DEFAULT_DOCTOR_VOICE_SETTINGS },
+		promptSettings: { ...DEFAULT_PROMPT_SETTINGS },
+	};
+}
+
 export function loadDoctorAiPersonalizeSettings(): AiPersonalizeState {
 	if (typeof window === "undefined" || !window.localStorage) {
-		return {
-			doctorVoice: { ...DEFAULT_DOCTOR_VOICE_SETTINGS },
-			promptSettings: { ...DEFAULT_PROMPT_SETTINGS },
-		};
+		return defaultState();
 	}
 	try {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (!raw) {
-			return {
-				doctorVoice: { ...DEFAULT_DOCTOR_VOICE_SETTINGS },
-				promptSettings: { ...DEFAULT_PROMPT_SETTINGS },
-			};
+			return defaultState();
 		}
-		const parsed = JSON.parse(raw);
+		const parsed: unknown = JSON.parse(raw);
+		if (!isPlainRecord(parsed)) {
+			return defaultState();
+		}
+		const dv = isPlainRecord(parsed.doctorVoice) ? parsed.doctorVoice : {};
+		const ps = isPlainRecord(parsed.promptSettings) ? parsed.promptSettings : {};
+
 		return {
 			doctorVoice: {
-				...DEFAULT_DOCTOR_VOICE_SETTINGS,
-				...(parsed.doctorVoice || {}),
+				conciseness: isConcisenessValue(dv.conciseness)
+					? dv.conciseness
+					: DEFAULT_DOCTOR_VOICE_SETTINGS.conciseness,
+				xrayDetail: isXrayDetailValue(dv.xrayDetail)
+					? dv.xrayDetail
+					: DEFAULT_DOCTOR_VOICE_SETTINGS.xrayDetail,
+				mkb10Mode: isMkbModeValue(dv.mkb10Mode)
+					? dv.mkb10Mode
+					: DEFAULT_DOCTOR_VOICE_SETTINGS.mkb10Mode,
+				tone: isToneValue(dv.tone)
+					? dv.tone
+					: DEFAULT_DOCTOR_VOICE_SETTINGS.tone,
+				autoComplaintsExtraction:
+					typeof dv.autoComplaintsExtraction === "boolean"
+						? dv.autoComplaintsExtraction
+						: DEFAULT_DOCTOR_VOICE_SETTINGS.autoComplaintsExtraction,
+				highlightAllergies:
+					typeof dv.highlightAllergies === "boolean"
+						? dv.highlightAllergies
+						: DEFAULT_DOCTOR_VOICE_SETTINGS.highlightAllergies,
 			},
 			promptSettings: {
-				...DEFAULT_PROMPT_SETTINGS,
-				...(parsed.promptSettings || {}),
+				systemInstructions:
+					typeof ps.systemInstructions === "string"
+						? ps.systemInstructions
+						: DEFAULT_PROMPT_SETTINGS.systemInstructions,
+				clinicalTriggers:
+					typeof ps.clinicalTriggers === "string"
+						? ps.clinicalTriggers
+						: DEFAULT_PROMPT_SETTINGS.clinicalTriggers,
+				activeTemplateId:
+					typeof ps.activeTemplateId === "string"
+						? ps.activeTemplateId
+						: DEFAULT_PROMPT_SETTINGS.activeTemplateId,
+				customVocabulary:
+					typeof ps.customVocabulary === "string"
+						? ps.customVocabulary
+						: DEFAULT_PROMPT_SETTINGS.customVocabulary,
 			},
 		};
-	} catch {
-		return {
-			doctorVoice: { ...DEFAULT_DOCTOR_VOICE_SETTINGS },
-			promptSettings: { ...DEFAULT_PROMPT_SETTINGS },
-		};
+	} catch (err: unknown) {
+		clientLogger.warn("[ClinicalAiPersonalize] Failed to load settings", err);
+		return defaultState();
 	}
 }
 
@@ -138,25 +203,21 @@ export function saveDoctorAiPersonalizeSettings(
 	if (typeof window === "undefined" || !window.localStorage) return;
 	try {
 		localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-	} catch (e) {
+	} catch (e: unknown) {
 		clientLogger.warn("[ClinicalAiPersonalize] Failed to persist settings", e);
 	}
 }
 
 export function resetDoctorAiPersonalizeSettings(): AiPersonalizeState {
-	const initial: AiPersonalizeState = {
-		doctorVoice: { ...DEFAULT_DOCTOR_VOICE_SETTINGS },
-		promptSettings: { ...DEFAULT_PROMPT_SETTINGS },
-	};
+	const initial = defaultState();
 	saveDoctorAiPersonalizeSettings(initial);
 	return initial;
 }
 
 export function readServerMessage(payload: unknown): string | null {
-	if (!payload || typeof payload !== "object") return null;
-	const rec = payload as Record<string, unknown>;
+	if (!isPlainRecord(payload)) return null;
 	for (const key of ["message", "error"]) {
-		const value = rec[key];
+		const value = payload[key];
 		if (typeof value === "string" && value.trim()) return value.trim();
 	}
 	return null;
@@ -169,23 +230,19 @@ export function failureText(
 ): string {
 	if (serverMessage && /[а-яё]/i.test(serverMessage)) return serverMessage;
 	if (status === 401 || status === 403)
-		return "Нет прав на ИИ-персонализацию: доступ закрыт или истёк вход в программу.";
+		return "Нет прав на подготовку памятки: доступ закрыт или истёк вход в программу.";
 	if (status === 400)
 		return kind === "plan"
-			? "Не удалось собрать план для персонализации: проверьте позиции плана и диагноз."
+			? "Не удалось собрать план: проверьте позиции плана и диагноз."
 			: "Не удалось собрать параметры памятки после приёма.";
-	if (status === 404) return "Сервис ИИ-персонализации не отвечает.";
+	if (status === 404) return "Сервис подготовки рекомендаций не отвечает.";
 	if (status >= 500)
-		return "Сбой на сервере клиники: персонализация не собрана.";
-	return `Программа не смогла получить ответ ИИ (код ${status}).`;
+		return "Сбой на сервере клиники: текст не собран.";
+	return `Не удалось получить ответ (код ${status}).`;
 }
 
 export function todayDateLike(): string {
-	const d = new Date();
-	const y = d.getFullYear();
-	const m = String(d.getMonth() + 1).padStart(2, "0");
-	const day = String(d.getDate()).padStart(2, "0");
-	return `${y}-${m}-${day}`;
+	return todayDateKeyInTimeZone();
 }
 
 export function moneyLine(amount: number | null | undefined): number {
@@ -199,7 +256,10 @@ export function lineTotal(item: PlanItem): number {
 	const discount = moneyLine(item.discountRub);
 	const qty = item.quantity;
 	if (typeof qty !== "number" || !Number.isInteger(qty) || qty <= 0) return 0;
-	return moneyLine(Math.max(0, unit * qty - discount));
+	const unitKop = rublesToKopecks(unit);
+	const discountKop = rublesToKopecks(discount);
+	const totalKop = Math.max(0, unitKop * qty - discountKop);
+	return kopecksToRubles(totalKop);
 }
 
 export function inferCareTopic(items: PlanItem[], procedureHint: string): string {
@@ -238,7 +298,7 @@ export function buildTreatmentPlanPayload(input: {
 	diagnosis: string | null;
 	treatmentPlanText: string | null;
 	doctorFullName: string | null;
-}): Record<string, unknown> | { error: string } {
+}): TreatmentPlanPayload | { error: string } {
 	const activeItems = (input?.items ?? []).filter(
 		(i) => i?.status !== "cancelled",
 	);
@@ -246,7 +306,7 @@ export function buildTreatmentPlanPayload(input: {
 		(s) => s?.active !== false,
 	);
 
-	const plannedStages: Array<Record<string, unknown>> = [];
+	const plannedStages: TreatmentPlanPayload["plannedStages"] = [];
 
 	for (const item of activeItems) {
 		const name = (item.snapshotServiceName || "").trim() || "Услуга плана";
@@ -307,7 +367,7 @@ export function buildTreatmentPlanPayload(input: {
 	if (plannedStages.length === 0) {
 		return {
 			error:
-				"Нет позиций плана лечения и текста плана в заметке. Добавьте услуги в план пациента — тогда можно объяснить план.",
+				"Нет позиций плана лечения и текста плана в заметке. Добавьте услуги в план пациента.",
 		};
 	}
 
@@ -333,7 +393,7 @@ export function buildTreatmentPlanPayload(input: {
 			.join("; ") ||
 		"По плану лечения";
 
-	const clinicalToothRows =
+	const clinicalToothRows: TreatmentPlanPayload["clinicalToothRows"] =
 		teeth.length > 0
 			? teeth.slice(0, 16).map((tooth) => {
 					const related = activeItems.find(
@@ -406,12 +466,10 @@ export function buildTreatmentPlanPayload(input: {
 					"Возможна временная чувствительность после вмешательства",
 				];
 
-	const estimatedTotalRub = moneyLine(
-		(plannedStages ?? []).reduce(
-			(sum, st) => sum + moneyLine((st?.estimatedAmountRub ?? 0) as number),
-			0,
-		),
+	const stageKopecks = plannedStages.map((st) =>
+		rublesToKopecks(st.estimatedAmountRub ?? 0),
 	);
+	const estimatedTotalRub = kopecksToRubles(sumKopecks(stageKopecks));
 
 	return {
 		clinicalReason: clinicalReason.slice(0, 700),
@@ -419,7 +477,7 @@ export function buildTreatmentPlanPayload(input: {
 		teethOrArea: teethOrArea.slice(0, 240),
 		clinicalToothRows,
 		treatmentGoals,
-		plannedStages: (plannedStages ?? []).slice(0, 24),
+		plannedStages: plannedStages.slice(0, 24),
 		estimatedTotalRub,
 		alternatives,
 		risksAndLimitations,

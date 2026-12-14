@@ -1,32 +1,40 @@
 /**
  * ShiftHudPayoutBanner.tsx — Баннер начисления к выплате за смену.
- * Mandate 8b: строго <= 120 строк на файл.
  */
 
 import React from "react";
 import type { ChairsideShiftEarningsSummary } from "@dental/shared";
+import { DenteMoney } from "../../ui";
 
 export interface ShiftHudPayoutBannerProps {
 	readonly summary: ChairsideShiftEarningsSummary;
 }
 
-export const ShiftHudPayoutBanner: React.FC<ShiftHudPayoutBannerProps> = ({ summary }) => {
+export const ShiftHudPayoutBanner: React.FC<ShiftHudPayoutBannerProps> = ({
+	summary,
+}) => {
 	return (
-		<div className="doctor-shift-hud-payout-banner" data-testid="hud-payout-banner">
+		<div
+			className="doctor-shift-hud-payout-banner"
+			data-testid="hud-payout-banner"
+		>
 			<div className="flex flex-col">
-				<span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+				<span className="text-xs font-medium text-[var(--ok-fg)]">
 					Начислено к выплате за смену
 				</span>
-				<span className="text-xl font-black font-mono text-emerald-900 dark:text-emerald-100">
-					{summary.formattedEarnedPayout}
-				</span>
+				<DenteMoney
+					kopecks={summary.totalEarnedPayoutKop}
+					size="hero"
+					align="left"
+					emphasize="positive"
+				/>
 			</div>
 			<div className="text-right flex flex-col items-end">
-				<span className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-400">
+				<span className="text-xs font-semibold text-[var(--ok-fg)]">
 					Ставка врача: {summary.doctorCommissionPercent}%
 				</span>
-				<span className="text-[10px] text-[var(--muted)] font-mono">
-					{summary.patientsCompletedCount} из {summary.patientsTotalCount} пац. завершено
+				<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+					{summary.patientsCompletedCount} из {summary.patientsTotalCount} пац.
 				</span>
 			</div>
 		</div>

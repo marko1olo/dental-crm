@@ -1,0 +1,366 @@
+/**
+ * doctorWorkbenchApi.ts — Typed HTTP transport for doctor workbench surfaces
+ * (`doctor-portal/`, `doctor/`, `clinicalAiPersonalize/`).
+ *
+ * Invariants:
+ * - Auth strictly uses `denteClinicalReadHeaders` / `denteClinicalMutationHeaders` (`staffToken || clinicToken`).
+ * - Mutations send RFC 9562 UUIDv7 `Idempotency-Key`.
+ * - Responses pass through `parseJsonEnvelope` / `parseJsonResponse` + Zod / type guards (zero blind casts).
+ * - Network/HTTP errors propagate with readable messages via `readApiErrorMessage`.
+ */
+
+import {
+	generateUuidV7,
+	type CashAdvanceAllocationPolicy,
+	type DoctorShiftAppointment,
+	type IdentSalaryModel,
+	type RawAppointmentInput,
+	type TreatmentPlanPayload,
+} from "@dental/shared";
+import {
+	HttpResponseError,
+	isPlainRecord,
+	parseJsonEnvelope,
+	parseJsonResponse,
+	readApiErrorMessage,
+} from "../lib/apiResponseHandler";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
+import type {
+	PersonalizedPlanResult,
+	PostVisitPersonalizedResult,
+} from "../components/clinicalAiPersonalize/types";
+import type { EarningsDataState } from "../components/doctor/pieceRateWallet/types";
+
+const UUID_REGEX =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidDoctorUuid(value: string | null | undefined): boolean {
+	return typeof value === "string" && UUID_REGEX.test(value.trim());
+}
+
+/**
+ * Resolves a real doctor UUID, falling back from placeholder IDs (e.g. "doc-1")
+ * to the authenticated staff user ID in browser storage when available.
+ */
+export function resolveDoctorUuid(
+	candidateId: string | null | undefined,
+): string {
+	const trimmed = (candidateId || "").trim();
+	if (UUID_REGEX.test(trimmed)) return trimmed;
+	if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
+		const storedUserId = (window.localStorage.getItem("dente_user_id") || "").trim();
+		if (UUID_REGEX.test(storedUserId)) return storedUserId;
+	}
+	return trimmed;
+}
+
+export interface FetchDoctorShiftAppointmentsParams {
+	readonly doctorId: string;
+	readonly date: string;
+	readonly signal?: AbortSignal | undefined;
+}
+
+export interface PersistDoctorShiftBatchSigningParams {
+	readonly doctorId: string;
+	readonly doctorName: string;
+	readonly shiftDateIso: string;
+	readonly protocolHash: string;
+	readonly signedAtIso: string;
+	readonly targetIds: readonly string[];
+	readonly updatedAppointments: readonly DoctorShiftAppointment[];
+}
+
+export interface PersistDoctorShiftBatchSigningResult {
+	readonly shiftSaved: boolean;
+	readonly lockedDiaryCount: number;
+}
+
+export interface FetchDoctorMyEarningsParams {
+	readonly doctorId: string;
+	readonly date: string;
+	readonly identSalaryModel: IdentSalaryModel;
+	readonly cashAdvancePolicy: CashAdvanceAllocationPolicy;
+	readonly signal?: AbortSignal | undefined;
+}
+
+export interface PostVisitPersonalizeRequest {
+	readonly careTopic: string;
+	readonly procedureName: string;
+	readonly toothOrArea: string;
+	readonly doctorFullName: string;
+}
+
+function isStringArray(value: unknown): value is string[] {
+	return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isPersonalizedPlanResult(value: unknown): value is PersonalizedPlanResult {
+	return (
+		isPlainRecord(value) &&
+		typeof value.patientFriendlyExplanation === "string" &&
+		typeof value.patientHygieneAdvice === "string"
+	);
+}
+
+function isPostVisitPersonalizedResult(
+	value: unknown,
+): value is PostVisitPersonalizedResult {
+	return (
+		isPlainRecord(value) &&
+		isStringArray(value.allowedAfter) &&
+		typeof value.telegramSummary === "string"
+	);
+}
+
+function isRawAppointmentArray(value: unknown): value is RawAppointmentInput[] {
+	return (
+		Array.isArray(value) &&
+		value.every((item) => item !== null && typeof item === "object")
+	);
+}
+
+function isAppointmentListOrWrapper(
+	value: unknown,
+): value is RawAppointmentInput[] | { appointments: RawAppointmentInput[] } {
+	if (isRawAppointmentArray(value)) return true;
+	if (isPlainRecord(value) && isRawAppointmentArray(value.appointments)) {
+		return true;
+	}
+	return false;
+}
+
+function isEarningsDataState(value: unknown): value is EarningsDataState {
+	return (
+		isPlainRecord(value) &&
+		isPlainRecord(value.summary) &&
+		Array.isArray(value.appointments) &&
+		Array.isArray(value.specialtyBreakdown)
+	);
+}
+
+function isDiaryVisitPayload(
+	value: unknown,
+): value is { diary?: { id?: unknown } | null } {
+	return isPlainRecord(value);
+}
+
+function isOkResponse(value: unknown): value is Record<string, unknown> {
+	return isPlainRecord(value) || value === null || typeof value === "boolean";
+}
+
+export async function fetchDoctorShiftAppointments(
+	params: FetchDoctorShiftAppointmentsParams,
+): Promise<RawAppointmentInput[]> {
+	const resolvedDoctorId = resolveDoctorUuid(params.doctorId);
+	const query = new URLSearchParams({
+		date: params.date,
+		...(isValidDoctorUuid(resolvedDoctorId)
+			? { doctorId: resolvedDoctorId }
+			: {}),
+	});
+	const res = await fetch(`/api/appointments?${query.toString()}`, {
+		method: "GET",
+		credentials: "include",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(params.signal ? { signal: params.signal } : {}),
+	});
+
+	const parsed = await parseJsonEnvelope(
+		res,
+		isAppointmentListOrWrapper,
+		"Не удалось загрузить расписание смены врача",
+	);
+	return Array.isArray(parsed) ? parsed : parsed.appointments;
+}
+
+export async function persistDoctorShiftBatchSigning(
+	params: PersistDoctorShiftBatchSigningParams,
+): Promise<PersistDoctorShiftBatchSigningResult> {
+	const shiftRes = await fetch("/api/schedule/shifts", {
+		method: "POST",
+		credentials: "include",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
+		body: JSON.stringify({
+			shifts: [
+				{
+					doctorId: params.doctorId,
+					doctorName: params.doctorName,
+					dateIso: params.shiftDateIso,
+					shiftDateIso: params.shiftDateIso,
+					protocolHash: params.protocolHash,
+					signedAtIso: params.signedAtIso,
+					signedAppointmentIds: params.targetIds,
+					appointments: params.updatedAppointments,
+				},
+			],
+		}),
+	});
+
+	await parseJsonResponse(
+		shiftRes,
+		isOkResponse,
+		"Не удалось сохранить статус подписания смены на сервере",
+	);
+
+	let lockedDiaryCount = 0;
+	for (const aptId of params.targetIds) {
+		if (!UUID_REGEX.test(aptId)) continue;
+
+		const visitRes = await fetch(
+			`/api/diaries/visit/${encodeURIComponent(aptId)}`,
+			{
+				method: "GET",
+				credentials: "include",
+				headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			},
+		);
+
+		if (visitRes.status === 404) {
+			continue;
+		}
+
+		const visitPayload = await parseJsonEnvelope(
+			visitRes,
+			isDiaryVisitPayload,
+			"Не удалось загрузить дневник визита для фиксации подписи",
+		);
+		const diary = isPlainRecord(visitPayload.diary) ? visitPayload.diary : null;
+		const diaryId = diary?.id;
+		if (typeof diaryId !== "string" || !UUID_REGEX.test(diaryId)) {
+			continue;
+		}
+
+		const lockRes = await fetch(
+			`/api/diaries/${encodeURIComponent(diaryId)}/lock`,
+			{
+				method: "POST",
+				credentials: "include",
+				headers: denteClinicalMutationHeaders({
+					Accept: "application/json",
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
+				body: JSON.stringify({
+					pkcs7Signature: params.protocolHash,
+				}),
+			},
+		);
+
+		await parseJsonResponse(
+			lockRes,
+			isOkResponse,
+			"Не удалось зафиксировать электронную подпись дневника визита",
+		);
+		lockedDiaryCount += 1;
+	}
+
+	return {
+		shiftSaved: true,
+		lockedDiaryCount,
+	};
+}
+
+export async function fetchDoctorMyEarnings(
+	params: FetchDoctorMyEarningsParams,
+): Promise<EarningsDataState> {
+	const resolvedDoctorId = resolveDoctorUuid(params.doctorId);
+	const query = new URLSearchParams({
+		...(resolvedDoctorId ? { doctorId: resolvedDoctorId } : {}),
+		date: params.date,
+		identSalaryModel: params.identSalaryModel,
+		cashAdvancePolicy: params.cashAdvancePolicy,
+	});
+
+	let lastRes: Response | null = null;
+	for (let attempt = 1; attempt <= 3; attempt++) {
+		if (params.signal?.aborted) {
+			throw new DOMException("Aborted", "AbortError");
+		}
+		const res = await fetch(`/api/doctor/my-earnings?${query.toString()}`, {
+			method: "GET",
+			credentials: "include",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			...(params.signal ? { signal: params.signal } : {}),
+		});
+		lastRes = res;
+		if (
+			res.ok ||
+			res.status === 401 ||
+			res.status === 403 ||
+			res.status === 404
+		) {
+			break;
+		}
+		if (attempt < 3) {
+			await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+		}
+	}
+
+	if (params.signal?.aborted) {
+		throw new DOMException("Aborted", "AbortError");
+	}
+	if (!lastRes) {
+		throw new HttpResponseError("Не удалось загрузить начисления врача", 500);
+	}
+	if (!lastRes.ok) {
+		throw new HttpResponseError(
+			await readApiErrorMessage(lastRes, "Не удалось загрузить начисления врача"),
+			lastRes.status,
+		);
+	}
+
+	return parseJsonEnvelope(
+		lastRes,
+		isEarningsDataState,
+		"Не удалось загрузить начисления врача",
+	);
+}
+
+export async function personalizeTreatmentPlanApi(
+	payload: TreatmentPlanPayload,
+): Promise<PersonalizedPlanResult> {
+	const res = await fetch("/api/ai/treatment-plan-personalize", {
+		method: "POST",
+		credentials: "include",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+	});
+
+	return parseJsonResponse(
+		res,
+		isPersonalizedPlanResult,
+		"Не удалось получить объяснение плана лечения",
+	);
+}
+
+export async function personalizePostVisitApi(
+	payload: PostVisitPersonalizeRequest,
+): Promise<PostVisitPersonalizedResult> {
+	const res = await fetch("/api/ai/post-visit-personalize", {
+		method: "POST",
+		credentials: "include",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+	});
+
+	return parseJsonResponse(
+		res,
+		isPostVisitPersonalizedResult,
+		"Не удалось собрать памятку после приёма",
+	);
+}

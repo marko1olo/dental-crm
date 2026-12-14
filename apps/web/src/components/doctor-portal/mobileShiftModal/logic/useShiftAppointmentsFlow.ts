@@ -4,7 +4,7 @@ import {
 	transitionAppointmentStatus,
 	adaptToDoctorShiftAppointments,
 	DOCTOR_APPOINTMENT_STATUS_META,
-	SAMPLE_DOCTOR_SHIFT_APPOINTMENTS,
+	todayDateKeyInTimeZone,
 	type DoctorShiftAppointment,
 	type DoctorAppointmentStatus,
 	type RawAppointmentInput,
@@ -12,34 +12,11 @@ import {
 	type RawPatientInput,
 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
-import { showToast } from "../../../GlobalToast";
+import { fetchDoctorShiftAppointments } from "../../../../services/doctorWorkbenchApi.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
-import type {
-	ChairStatusType,
-	DoctorMobileShiftModalProps,
-	DoctorShiftTab,
-} from "../types";
-
-function getShowcaseShiftAppointments(
-	doctorId: string,
-	doctorName: string,
-	doctorSpecialty: string,
-	shiftDateIso: string,
-): DoctorShiftAppointment[] {
-	const targetDate = shiftDateIso?.split("T")[0] || new Date().toISOString().slice(0, 10);
-	return SAMPLE_DOCTOR_SHIFT_APPOINTMENTS.map((apt) => {
-		const timeStart = apt.startsAtIso.split("T")[1] || "09:00:00.000Z";
-		const timeEnd = apt.endsAtIso.split("T")[1] || "10:00:00.000Z";
-		return {
-			...apt,
-			doctorId,
-			doctorFullName: doctorName || apt.doctorFullName,
-			doctorSpecialty: doctorSpecialty || apt.doctorSpecialty,
-			startsAtIso: `${targetDate}T${timeStart}`,
-			endsAtIso: `${targetDate}T${timeEnd}`,
-		};
-	});
-}
+import { showToast } from "../../../GlobalToast";
+import { getShowcaseShiftAppointments } from "../shiftApiUtils";
+import type { ChairStatusType, DoctorShiftTab } from "../types";
 
 const EMPTY_APPOINTMENTS: readonly DoctorShiftAppointment[] = [];
 
@@ -66,15 +43,14 @@ export interface UseShiftAppointmentsFlowReturn {
 	setExpandedAptId: (id: string | null | ((prev: string | null) => string | null)) => void;
 	chairStatus: ChairStatusType;
 	setChairStatus: (status: ChairStatusType) => void;
+	loadError: string | null;
+	retryLoad: () => void;
 	handleStatusChange: (appointmentId: string, newStatus: DoctorAppointmentStatus) => void;
 }
 
 /**
- * useShiftAppointmentsFlow
- *
  * Manages appointment list hydration, filtering by status tabs, chair occupancy,
- * and seamless status transitions.
- * Complies with Mandate 8n (Solo Doctor Sovereignty) and Apple HIG Thumb Zone.
+ * and status transitions without blocking doctor autonomy.
  */
 export function useShiftAppointmentsFlow({
 	initialDoctorId,
@@ -118,14 +94,20 @@ export function useShiftAppointmentsFlow({
 
 	const [activeTab, setActiveTab] = useState<DoctorShiftTab>("all");
 	const [expandedAptId, setExpandedAptId] = useState<string | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [reloadTick, setReloadTick] = useState<number>(0);
 	const [chairStatus, setChairStatus] = useState<ChairStatusType>(() => {
 		return appointments.some((a) => a.status === "in_chair") ? "in_chair" : "free";
 	});
 
-	// Synchronize or load live shift appointments
+	const retryLoad = useCallback(() => {
+		setReloadTick((prev) => prev + 1);
+	}, []);
+
 	useEffect(() => {
 		if (initialAppointments && initialAppointments.length > 0) {
 			setAppointments(initialAppointments);
+			setLoadError(null);
 			return;
 		}
 		if (rawAppointments && rawAppointments.length > 0) {
@@ -140,6 +122,7 @@ export function useShiftAppointmentsFlow({
 			});
 			if (adapted.length > 0) {
 				setAppointments(adapted);
+				setLoadError(null);
 				return;
 			}
 		}
@@ -152,52 +135,53 @@ export function useShiftAppointmentsFlow({
 					initialShiftDateIso,
 				),
 			);
+			setLoadError(null);
 			return;
 		}
 
-		// Боевой режим (Production: !isDemoShowcaseMode()): загружаем живые приемы лечащего врача из API
 		if (!initialDoctorId) return;
-		let isMounted = true;
-		const targetDate =
-			initialShiftDateIso?.split("T")[0] || new Date().toISOString().slice(0, 10);
+		const controller = new AbortController();
+		const targetDate = initialShiftDateIso?.split("T")[0] || todayDateKeyInTimeZone();
 
-		const fetchLiveAppointments = async () => {
+		const loadLiveAppointments = async () => {
+			setLoadError(null);
 			try {
-				const res = await fetch(
-					`/api/appointments?doctorId=${encodeURIComponent(initialDoctorId)}&date=${encodeURIComponent(targetDate)}`,
-				);
-				if (res.ok) {
-					const data = await res.json();
-					const list = Array.isArray(data)
-						? data
-						: Array.isArray(data?.appointments)
-							? data.appointments
-							: [];
-					if (isMounted) {
-						const adapted = adaptToDoctorShiftAppointments({
-							appointments: list,
-							doctorId: initialDoctorId,
-							doctorName: initialDoctorName,
-							doctorSpecialty: initialDoctorSpecialty,
-							shiftDateIso: targetDate,
-							patients,
-							chairs,
-						});
-						setAppointments(adapted);
-						onAppointmentUpdate?.(adapted);
-					}
+				const list = await fetchDoctorShiftAppointments({
+					doctorId: initialDoctorId,
+					date: targetDate,
+					signal: controller.signal,
+				});
+				if (controller.signal.aborted) return;
+				const adapted = adaptToDoctorShiftAppointments({
+					appointments: list,
+					doctorId: initialDoctorId,
+					doctorName: initialDoctorName,
+					doctorSpecialty: initialDoctorSpecialty,
+					shiftDateIso: targetDate,
+					patients,
+					chairs,
+				});
+				setAppointments(adapted);
+				onAppointmentUpdate?.(adapted);
+			} catch (err: unknown) {
+				if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+					return;
 				}
-			} catch (err) {
 				clientLogger.warn(
-					"[DoctorMobileShiftModal] Загрузка расписания смены из API завершилась с ошибкой",
+					"[DoctorMobileShiftModal] Ошибка загрузки расписания смены",
 					err,
+				);
+				setLoadError(
+					err instanceof Error
+						? err.message
+						: "Не удалось загрузить расписание смены врача",
 				);
 			}
 		};
 
-		fetchLiveAppointments();
+		void loadLiveAppointments();
 		return () => {
-			isMounted = false;
+			controller.abort();
 		};
 	}, [
 		initialAppointments,
@@ -209,9 +193,9 @@ export function useShiftAppointmentsFlow({
 		patients,
 		chairs,
 		onAppointmentUpdate,
+		reloadTick,
 	]);
 
-	// Isolate current doctor's appointments
 	const doctorAppointments = useMemo(() => {
 		return filterDoctorShiftAppointments(
 			appointments,
@@ -220,7 +204,6 @@ export function useShiftAppointmentsFlow({
 		);
 	}, [appointments, initialDoctorId, initialShiftDateIso]);
 
-	// Filtered appointment list for current active tab
 	const filteredAppointments = useMemo(() => {
 		return doctorAppointments.filter((apt) => {
 			if (activeTab === "in_chair") return apt.status === "in_chair";
@@ -233,7 +216,6 @@ export function useShiftAppointmentsFlow({
 		});
 	}, [doctorAppointments, activeTab]);
 
-	// 1-Click Status Transitions
 	const handleStatusChange = useCallback(
 		(appointmentId: string, newStatus: DoctorAppointmentStatus) => {
 			const updated = appointments.map((apt) => {
@@ -273,6 +255,8 @@ export function useShiftAppointmentsFlow({
 		setExpandedAptId,
 		chairStatus,
 		setChairStatus,
+		loadError,
+		retryLoad,
 		handleStatusChange,
 	};
 }

@@ -24,6 +24,8 @@ export interface DoctorMobileShiftModalProps {
 	readonly initialDoctorId?: string | undefined;
 	readonly initialDoctorName?: string | undefined;
 	readonly initialDoctorSpecialty?: string | undefined;
+	readonly initialDoctorPhone?: string | undefined;
+	readonly initialDoctorSnils?: string | undefined;
 	readonly initialShiftDateIso?: string | undefined;
 	readonly initialAppointments?: readonly DoctorShiftAppointment[] | undefined;
 	readonly rawAppointments?: readonly RawAppointmentInput[] | undefined;
@@ -47,14 +49,14 @@ export interface UseDoctorMobileShiftReturn {
 	readonly setActiveTab: (tab: DoctorShiftTab) => void;
 	readonly expandedAptId: string | null;
 	readonly setExpandedAptId: (id: string | null | ((prev: string | null) => string | null)) => void;
-	readonly isCloseModalOpen: boolean;
-	readonly setIsCloseModalOpen: (open: boolean) => void;
 	readonly signingSession: EmrBatchSigningSession | null;
 	readonly setSigningSession: (session: EmrBatchSigningSession | null) => void;
 	readonly enteredSmsCode: string;
 	readonly setEnteredSmsCode: (code: string) => void;
 	readonly smsCountdown: number;
 	readonly isSubmittingCode: boolean;
+	readonly loadError: string | null;
+	readonly retryLoad: () => void;
 	readonly earnings: DoctorShiftEarnings;
 	readonly unsignedAppointmentIds: readonly string[];
 	readonly shiftStats: DoctorShiftStats;
@@ -62,11 +64,13 @@ export interface UseDoctorMobileShiftReturn {
 	readonly formattedShiftDate: string;
 	readonly chairStatus: ChairStatusType;
 	readonly setChairStatus: (status: ChairStatusType) => void;
+	readonly isSoloDoctor: boolean;
+	readonly chairLabel: string | undefined;
 	readonly handleStatusChange: (appointmentId: string, newStatus: DoctorAppointmentStatus) => void;
 	readonly handleInitiateBatchSigning: () => void;
 	readonly handleInitiateSingleSmsSigning: (appointmentId: string) => void;
-	readonly handleConfirmSmsSigning: () => void;
-	readonly handleSessionPepSigning: (targetIds: readonly string[]) => void;
+	readonly handleConfirmSmsSigning: () => Promise<void>;
+	readonly handleSessionPepSigning: (targetIds: readonly string[]) => Promise<void>;
 	readonly handleConfirmCloseShift: () => void;
 	readonly handleEmergencyVisit: () => void;
 }
@@ -75,11 +79,12 @@ export interface DoctorShiftHeaderProps {
 	readonly doctorName: string;
 	readonly doctorSpecialty: string;
 	readonly formattedShiftDate: string;
+	readonly chairLabel?: string | undefined;
+	readonly isSoloDoctor?: boolean | undefined;
 	readonly earnings: DoctorShiftEarnings;
 	readonly unsignedAppointmentIds: readonly string[];
 	readonly chairStatus?: ChairStatusType | undefined;
 	readonly onChangeChairStatus?: ((status: ChairStatusType) => void) | undefined;
-	readonly onClose: () => void;
 	readonly onSessionPepSigning: (targetIds: readonly string[]) => void;
 	readonly onInitiateBatchSigning: () => void;
 	readonly onOpenWallet?: (() => void) | undefined;
@@ -95,6 +100,9 @@ export interface DoctorShiftTimelineProps {
 	readonly setExpandedAptId: (id: string | null | ((prev: string | null) => string | null)) => void;
 	readonly earnings: DoctorShiftEarnings;
 	readonly unsignedAppointmentIds: readonly string[];
+	readonly isSoloDoctor?: boolean | undefined;
+	readonly loadError?: string | null | undefined;
+	readonly onRetryLoad?: (() => void) | undefined;
 	readonly onStatusChange: (appointmentId: string, newStatus: DoctorAppointmentStatus) => void;
 	readonly onSessionPepSigning: (targetIds: readonly string[]) => void;
 	readonly onInitiateSingleSmsSigning: (appointmentId: string) => void;
@@ -104,13 +112,5 @@ export interface DoctorShiftTimelineProps {
 
 export interface DoctorShiftActionsProps {
 	readonly signedEmrCount: number;
-	readonly onOpenCloseModal: () => void;
-	readonly signingSession: EmrBatchSigningSession | null;
-	readonly onCloseSmsDrawer: () => void;
-	readonly enteredSmsCode: string;
-	readonly onChangeSmsCode: (code: string) => void;
-	readonly smsCountdown: number;
-	readonly isSubmittingCode: boolean;
-	readonly onConfirmSmsSigning: () => void;
-	readonly onSessionPepSigning: (targetIds: readonly string[]) => void;
+	readonly onCloseShift: () => void;
 }

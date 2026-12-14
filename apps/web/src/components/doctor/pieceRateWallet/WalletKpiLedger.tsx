@@ -1,41 +1,45 @@
 /**
  * WalletKpiLedger.tsx — 4-карточная сводка KPI сдельной оплаты и прозрачная формула.
- *
- * Mandate 8e & DENTE HIG:
- * - Выработка по прайсу
- * - Вычет ЗТЛ лаборатории
- * - Чистая база сделки
- * - Начислено к выплате (с акцентным токеном var(--teal))
  */
 
 import React from "react";
-import { formatKopecksToRub } from "@dental/shared";
-import { Banknote, Layers, Percent, Sparkles, HelpCircle } from "lucide-react";
+import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { Banknote, HelpCircle, Layers, Percent, Sparkles } from "lucide-react";
+import { DenteMoney } from "../../ui";
 import { pluralizeRu, type EarningsDataState } from "./types.js";
 
 export interface WalletKpiLedgerProps {
 	readonly data: EarningsDataState;
 	readonly isReconciledConfirmed: boolean;
+	readonly isSoloDoctor?: boolean | undefined;
 }
 
 export const WalletKpiLedger: React.FC<WalletKpiLedgerProps> = ({
 	data,
 	isReconciledConfirmed,
+	isSoloDoctor = false,
 }) => {
 	const { summary, formulaExplanationRu } = data;
+	const grossKop =
+		summary.totalGrossRevenueKop ?? rublesToKopecks(summary.totalGrossRevenueRub);
+	const labKop =
+		summary.totalLabDeductionsKop ??
+		rublesToKopecks(summary.totalLabDeductionsRub);
+	const netBaseKop =
+		summary.netBaseRevenueKop ?? rublesToKopecks(summary.netBaseRevenueRub);
+	const earnedKop =
+		summary.totalDoctorEarnedKop ?? rublesToKopecks(summary.totalDoctorEarnedRub);
 
 	return (
 		<>
-			{/* KPI Summary Grid (4-Card Ledger: Monochrome Base + Single Teal Brand Accent) */}
 			<div className="dpr-kpi-grid">
-				{/* Gross Revenue */}
 				<div className="dpr-kpi-card" data-testid="kpi-gross-card">
 					<div className="dpr-kpi-label">
 						<span>Выработка по прайсу</span>
 						<Banknote size={14} className="dpr-kpi-icon-muted" />
 					</div>
 					<div className="dpr-kpi-value" data-testid="kpi-gross-value">
-						{summary.totalGrossRevenueRub.toLocaleString("ru-RU")} ₽
+						<DenteMoney kopecks={grossKop} size="hero" align="left" />
 					</div>
 					<div className="dpr-kpi-hint">
 						{summary.completedAppointmentsCount}{" "}
@@ -44,7 +48,7 @@ export const WalletKpiLedger: React.FC<WalletKpiLedgerProps> = ({
 							"приёма",
 							"приёмов",
 						])}{" "}
-						• {summary.totalServicesCount}{" "}
+						· {summary.totalServicesCount}{" "}
 						{pluralizeRu(summary.totalServicesCount, [
 							"услуга",
 							"услуги",
@@ -53,74 +57,95 @@ export const WalletKpiLedger: React.FC<WalletKpiLedgerProps> = ({
 					</div>
 				</div>
 
-				{/* Dental Lab ZTL Deductions */}
 				<div className="dpr-kpi-card" data-testid="kpi-lab-card">
 					<div className="dpr-kpi-label">
 						<span>Вычет ЗТЛ лаборатории</span>
 						<Layers size={14} className="dpr-kpi-icon-muted" />
 					</div>
 					<div className="dpr-kpi-value" data-testid="kpi-lab-value">
-						−{summary.totalLabDeductionsRub.toLocaleString("ru-RU")} ₽
+						<DenteMoney
+							kopecks={-labKop}
+							size="hero"
+							align="left"
+							emphasize={labKop > 0 ? "debt" : "default"}
+						/>
 					</div>
-					<div className="dpr-kpi-hint">
-						Прямые наряды на коронки и мосты
-					</div>
+					<div className="dpr-kpi-hint">Прямые наряды лаборатории</div>
 				</div>
 
-				{/* Net Calculation Base */}
 				<div className="dpr-kpi-card" data-testid="kpi-netbase-card">
 					<div className="dpr-kpi-label">
-						<span>Чистая база сделки</span>
+						<span>
+							{isSoloDoctor ? "Выручка после ЗТЛ" : "Чистая база сделки"}
+						</span>
 						<Percent size={14} className="dpr-kpi-icon-muted" />
 					</div>
 					<div className="dpr-kpi-value" data-testid="kpi-netbase-value">
-						{summary.netBaseRevenueRub.toLocaleString("ru-RU")} ₽
+						<DenteMoney kopecks={netBaseKop} size="hero" align="left" />
 					</div>
-					<div className="dpr-kpi-hint">
-						Средняя ставка: {summary.averageCommissionPercent}%
-					</div>
+					{!isSoloDoctor ? (
+						<div className="dpr-kpi-hint">
+							{summary.totalServicesCount > 0
+								? `Средняя ставка: ${summary.averageCommissionPercent}%`
+								: summary.averageCommissionPercent > 0
+									? `Ставка по профилю: ${summary.averageCommissionPercent}%`
+									: "Ставка не назначена"}
+						</div>
+					) : (
+						<div className="dpr-kpi-hint">После вычета нарядов и материалов</div>
+					)}
 				</div>
 
-				{/* Doctor Net Earned (Payout) — Single Brand Accent */}
-				<div
-					className="dpr-kpi-card highlight"
-					data-testid="kpi-earned-card"
-				>
+				<div className="dpr-kpi-card highlight" data-testid="kpi-earned-card">
 					<div className="dpr-kpi-label">
-						<span>Начислено к выплате</span>
+						<span>
+							{isSoloDoctor ? "Итог смены" : "Начислено к выплате"}
+						</span>
 						<Sparkles size={14} className="dpr-kpi-icon-accent" />
 					</div>
 					<div className="dpr-kpi-value" data-testid="kpi-earned-value">
-						{summary.totalDoctorEarnedRub.toLocaleString("ru-RU")} ₽
+						<DenteMoney
+							kopecks={isSoloDoctor ? netBaseKop : earnedKop}
+							size="hero"
+							align="left"
+							emphasize="positive"
+						/>
 					</div>
 					<div className="dpr-kpi-hint flex items-center gap-1.5">
 						<span className="dpr-status-dot-teal" />
 						<span>
-							{isReconciledConfirmed
-								? "Сверено с кассой"
-								: summary.paymentReconciliationStatus === "fully_reconciled"
+							{isSoloDoctor
+								? summary.paymentReconciliationStatus === "fully_reconciled"
 									? "Все визиты оплачены"
-									: "Ожидает закрытия смены"}
+									: "Ожидает оплаты по кассе"
+								: isReconciledConfirmed
+									? "Сверено с кассой"
+									: summary.paymentReconciliationStatus === "fully_reconciled"
+										? "Все визиты оплачены"
+										: "Ожидает закрытия смены"}
 						</span>
 					</div>
-					{(summary.priorDebtDeductedKop ?? 0) > 0 && (
-						<div className="dpr-kpi-hint text-[var(--danger)]">
-							Удержан долг прошлых смен: −{formatKopecksToRub(summary.priorDebtDeductedKop ?? 0)}
+					{!isSoloDoctor && (summary.priorDebtDeductedKop ?? 0) > 0 ? (
+						<div className="dpr-kpi-hint text-[var(--bad-fg)]">
+							Удержан долг прошлых смен: −
+							{formatKopecksToRub(summary.priorDebtDeductedKop ?? 0)}
 						</div>
-					)}
-					{(summary.negativeCarryOverKop ?? 0) > 0 && (
-						<div className="dpr-kpi-hint text-[var(--warning-ink,var(--warning))]">
-							Перенос долга: {formatKopecksToRub(summary.negativeCarryOverKop ?? 0)}
+					) : null}
+					{!isSoloDoctor && (summary.negativeCarryOverKop ?? 0) > 0 ? (
+						<div className="dpr-kpi-hint text-[var(--warn-fg)]">
+							Перенос долга:{" "}
+							{formatKopecksToRub(summary.negativeCarryOverKop ?? 0)}
 						</div>
-					)}
+					) : null}
 				</div>
 			</div>
 
-			{/* Transparent Net Formula Strip */}
-			<div className="dpr-formula-strip" data-testid="dpr-formula-strip">
-				<HelpCircle size={16} />
-				<span>{formulaExplanationRu}</span>
-			</div>
+			{!isSoloDoctor && formulaExplanationRu ? (
+				<div className="dpr-formula-strip" data-testid="dpr-formula-strip">
+					<HelpCircle size={16} />
+					<span>{formulaExplanationRu}</span>
+				</div>
+			) : null}
 		</>
 	);
 };

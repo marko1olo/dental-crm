@@ -1,11 +1,17 @@
 /**
- * Layer 3: Кастомный хук состояния и адаптеров API для ИИ-персонализации.
+ * Layer 3: Кастомный хук состояния и адаптеров API для персонализации объяснений плана и памятки.
  */
 
 import { useCallback, useMemo, useState } from "react";
-import { showToast } from "../../components/GlobalToast";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { HttpResponseError, isPlainRecord } from "../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../lib/panelStateText";
+import {
+	personalizePostVisitApi,
+	personalizeTreatmentPlanApi,
+} from "../../services/doctorWorkbenchApi";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { showToast } from "../../components/GlobalToast";
 import type {
 	AiPersonalizeState,
 	PersonalizedPlanResult,
@@ -18,7 +24,6 @@ import {
 	failureText,
 	inferCareTopic,
 	loadDoctorAiPersonalizeSettings,
-	readServerMessage,
 	resetDoctorAiPersonalizeSettings,
 	saveDoctorAiPersonalizeSettings,
 } from "./utils";
@@ -31,6 +36,31 @@ export interface UseClinicalAiPersonalizeParams {
 	treatmentPlanText?: string | null;
 }
 
+const EMPTY_PLAN_ITEMS: readonly PlanItem[] = [];
+const EMPTY_SCENARIOS: readonly Scenario[] = [];
+
+function isPlanItemRecord(value: unknown): value is PlanItem {
+	return isPlainRecord(value);
+}
+
+function isScenarioRecord(value: unknown): value is Scenario {
+	return isPlainRecord(value);
+}
+
+function readDashboardValue(appLogic: unknown): Record<string, unknown> | null {
+	if (!isPlainRecord(appLogic)) return null;
+	return isPlainRecord(appLogic.dashboard) ? appLogic.dashboard : null;
+}
+
+function readActiveDoctorName(appLogic: unknown): string {
+	if (!isPlainRecord(appLogic)) return "";
+	const doc = isPlainRecord(appLogic.activeDoctor) ? appLogic.activeDoctor : null;
+	if (!doc) return "";
+	const full = typeof doc.fullName === "string" ? doc.fullName.trim() : "";
+	if (full) return full;
+	return typeof doc.name === "string" ? doc.name.trim() : "";
+}
+
 export function useClinicalAiPersonalize({
 	patientId = null,
 	doctorFullName = null,
@@ -39,15 +69,16 @@ export function useClinicalAiPersonalize({
 	treatmentPlanText = null,
 }: UseClinicalAiPersonalizeParams) {
 	const appLogic = useOptionalAppLogicContext();
-	const auth = appLogic?.auth;
-	const dashboard = (appLogic as { dashboard?: Record<string, unknown> } | null)
-		?.dashboard;
+	const dashboard = readDashboardValue(appLogic);
 
 	const [settings, setSettings] = useState<AiPersonalizeState>(() =>
 		loadDoctorAiPersonalizeSettings(),
 	);
-	const [planResult, setPlanResult] = useState<PersonalizedPlanResult | null>(null);
-	const [postResult, setPostResult] = useState<PostVisitPersonalizedResult | null>(null);
+	const [planResult, setPlanResult] = useState<PersonalizedPlanResult | null>(
+		null,
+	);
+	const [postResult, setPostResult] =
+		useState<PostVisitPersonalizedResult | null>(null);
 	const [planError, setPlanError] = useState<string | null>(null);
 	const [postError, setPostError] = useState<string | null>(null);
 	const [planLoading, setPlanLoading] = useState(false);
@@ -55,53 +86,59 @@ export function useClinicalAiPersonalize({
 	const [copied, setCopied] = useState<string | null>(null);
 
 	const patientItems = useMemo(() => {
-		if (!patientId || !dashboard) return [] as PlanItem[];
-		const raw = (dashboard as { treatmentPlanItems?: PlanItem[] })
-			.treatmentPlanItems;
-		if (!Array.isArray(raw)) return [];
-		return raw.filter((item) => item?.patientId === patientId);
+		if (!patientId || !dashboard) return EMPTY_PLAN_ITEMS;
+		const raw = dashboard.treatmentPlanItems;
+		if (!Array.isArray(raw)) return EMPTY_PLAN_ITEMS;
+		const out: PlanItem[] = [];
+		for (const item of raw) {
+			if (isPlanItemRecord(item) && item.patientId === patientId) {
+				out.push(item);
+			}
+		}
+		return out;
 	}, [dashboard, patientId]);
 
 	const patientScenarios = useMemo(() => {
-		if (!patientId || !dashboard) return [] as Scenario[];
-		const raw = (dashboard as { treatmentPlanScenarios?: Scenario[] })
-			.treatmentPlanScenarios;
-		if (!Array.isArray(raw)) return [];
-		return raw.filter((s) => s?.patientId === patientId);
+		if (!patientId || !dashboard) return EMPTY_SCENARIOS;
+		const raw = dashboard.treatmentPlanScenarios;
+		if (!Array.isArray(raw)) return EMPTY_SCENARIOS;
+		const out: Scenario[] = [];
+		for (const item of raw) {
+			if (isScenarioRecord(item) && item.patientId === patientId) {
+				out.push(item);
+			}
+		}
+		return out;
 	}, [dashboard, patientId]);
 
 	const resolvedDoctorName = useMemo(() => {
 		const fromProp = (doctorFullName || "").trim();
 		if (fromProp) return fromProp;
-		const doc = (
-			appLogic as { activeDoctor?: { fullName?: string; name?: string } } | null
-		)?.activeDoctor;
-		const name = (doc?.fullName || doc?.name || "").trim();
-		return name || "Лечащий врач";
+		const fromCtx = readActiveDoctorName(appLogic);
+		return fromCtx || "Лечащий врач";
 	}, [appLogic, doctorFullName]);
 
 	const copyText = useCallback(async (label: string, text: string) => {
 		try {
 			await navigator.clipboard.writeText(text);
 			setCopied(label);
-			window.setTimeout(
-				() => setCopied((cur) => (cur === label ? null : cur)),
-				2000,
-			);
-		} catch {
+			showToast("Текст скопирован в буфер обмена", "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[ClinicalAiPersonalize] Clipboard write failed", err);
 			setCopied(null);
+			showToast("Не удалось скопировать текст в буфер обмена", "warning");
 		}
 	}, []);
 
 	const handleSaveSettings = useCallback(() => {
 		saveDoctorAiPersonalizeSettings(settings);
-		showToast("Настройки стиля ИИ сохранены", "success");
+		showToast("Настройки стиля протокола сохранены", "success");
 	}, [settings]);
 
 	const handleResetSettings = useCallback(() => {
 		const res = resetDoctorAiPersonalizeSettings();
 		setSettings(res);
-		showToast("Стиль сброшен к эталону клинических рекомендаций", "info");
+		showToast("Стиль сброшен к стандартным клиническим рекомендациям", "info");
 	}, []);
 
 	const runPlanPersonalize = useCallback(async () => {
@@ -110,15 +147,15 @@ export function useClinicalAiPersonalize({
 			return;
 		}
 		const payloadOrError = buildTreatmentPlanPayload({
-			items: patientItems,
-			scenarios: patientScenarios,
+			items: [...patientItems],
+			scenarios: [...patientScenarios],
 			complaint,
 			diagnosis,
 			treatmentPlanText,
 			doctorFullName: resolvedDoctorName,
 		});
 		if ("error" in payloadOrError) {
-			setPlanError(String(payloadOrError.error));
+			setPlanError(payloadOrError.error);
 			setPlanResult(null);
 			return;
 		}
@@ -126,53 +163,21 @@ export function useClinicalAiPersonalize({
 		setPlanLoading(true);
 		setPlanError(null);
 		try {
-			const headers =
-				auth && typeof auth.denteClinicalReadHeaders === "function"
-					? auth.denteClinicalReadHeaders({ "Content-Type": "application/json" })
-					: { "Content-Type": "application/json" };
-			const response = await fetch("/api/ai/treatment-plan-personalize", {
-				method: "POST",
-				headers,
-				body: JSON.stringify(payloadOrError),
-			});
-			const body = (await response.json()) as unknown;
-			if (!response.ok) {
-				setPlanResult(null);
-				setPlanError(
-					failureText(response.status, readServerMessage(body), "plan"),
-				);
-				return;
-			}
-			const result = body as PersonalizedPlanResult;
-			if (
-				!result ||
-				typeof result.patientFriendlyExplanation !== "string" ||
-				typeof result.patientHygieneAdvice !== "string"
-			) {
-				setPlanResult(null);
-				setPlanError(
-					"Сервер вернул ответ без текста для пациента. Попробуйте ещё раз.",
-				);
-				return;
-			}
+			const result = await personalizeTreatmentPlanApi(payloadOrError);
 			setPlanResult(result);
-		} catch (error) {
+		} catch (error: unknown) {
 			setPlanResult(null);
-			showToast(
-				actionFailureToast(
-					"Персонализация плана",
-					(error as { status?: number })?.status ?? null,
-				),
-				"error",
-			);
-			setPlanError(
-				"Сеть недоступна: персонализация плана не получена. Проверьте связь и повторите.",
-			);
+			const status = error instanceof HttpResponseError ? error.status : null;
+			showToast(actionFailureToast("Объяснение плана", status), "error");
+			const message =
+				error instanceof HttpResponseError
+					? failureText(error.status, error.message, "plan")
+					: "Сеть недоступна: объяснение плана не получено. Проверьте связь и повторите.";
+			setPlanError(message);
 		} finally {
 			setPlanLoading(false);
 		}
 	}, [
-		auth,
 		complaint,
 		diagnosis,
 		patientId,
@@ -184,13 +189,13 @@ export function useClinicalAiPersonalize({
 
 	const runPostVisitPersonalize = useCallback(async () => {
 		if (!patientId) {
-			setPostError("Сначала выберите пациента — без карты памятку собрать нельзя.");
+			setPostError(
+				"Сначала выберите пациента — без карты памятку собрать нельзя.",
+			);
 			return;
 		}
 
-		const activeItems = (patientItems ?? []).filter(
-			(i) => i?.status !== "cancelled",
-		);
+		const activeItems = patientItems.filter((i) => i?.status !== "cancelled");
 		const primary =
 			activeItems.find((i) => i?.status === "completed") ||
 			activeItems.find((i) => i?.status === "in_progress") ||
@@ -212,57 +217,30 @@ export function useClinicalAiPersonalize({
 		setPostLoading(true);
 		setPostError(null);
 		try {
-			const headers =
-				auth && typeof auth.denteClinicalReadHeaders === "function"
-					? auth.denteClinicalReadHeaders({ "Content-Type": "application/json" })
-					: { "Content-Type": "application/json" };
-			const response = await fetch("/api/ai/post-visit-personalize", {
-				method: "POST",
-				headers,
-				body: JSON.stringify({
-					careTopic,
-					procedureName: procedureName.slice(0, 240),
-					toothOrArea: toothOrArea.slice(0, 240),
-					doctorFullName: resolvedDoctorName.slice(0, 240),
-				}),
+			const result = await personalizePostVisitApi({
+				careTopic,
+				procedureName: procedureName.slice(0, 240),
+				toothOrArea: toothOrArea.slice(0, 240),
+				doctorFullName: resolvedDoctorName.slice(0, 240),
 			});
-			const body = (await response.json()) as unknown;
-			if (!response.ok) {
-				setPostResult(null);
-				setPostError(
-					failureText(response.status, readServerMessage(body), "post"),
-				);
-				return;
-			}
-			const result = body as PostVisitPersonalizedResult;
-			if (
-				!result ||
-				!Array.isArray(result.allowedAfter) ||
-				typeof result.telegramSummary !== "string"
-			) {
-				setPostResult(null);
-				setPostError("Сервер вернул неполную памятку. Попробуйте ещё раз.");
-				return;
-			}
 			setPostResult(result);
-		} catch (error) {
+		} catch (error: unknown) {
 			setPostResult(null);
-			showToast(
-				actionFailureToast(
-					"Сборка памятки",
-					(error as { status?: number })?.status ?? null,
-				),
-				"error",
-			);
-			setPostError(
-				"Сеть недоступна: памятка после приёма не получена. Проверьте связь и повторите.",
-			);
+			const status = error instanceof HttpResponseError ? error.status : null;
+			showToast(actionFailureToast("Сборка памятки", status), "error");
+			const message =
+				error instanceof HttpResponseError
+					? failureText(error.status, error.message, "post")
+					: "Сеть недоступна: памятка после приёма не получена. Проверьте связь и повторите.";
+			setPostError(message);
 		} finally {
 			setPostLoading(false);
 		}
-	}, [auth, patientId, patientItems, resolvedDoctorName, treatmentPlanText]);
+	}, [patientId, patientItems, resolvedDoctorName, treatmentPlanText]);
 
-	const planCount = patientItems.filter((i) => i?.status !== "cancelled").length;
+	const planCount = patientItems.filter(
+		(i) => i?.status !== "cancelled",
+	).length;
 
 	return {
 		settings,

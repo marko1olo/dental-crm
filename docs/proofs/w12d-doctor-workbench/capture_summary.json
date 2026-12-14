@@ -1,0 +1,183 @@
+{
+  "generatedAt": "2026-12-14T17:21:30.264Z",
+  "totalShots": 16,
+  "totalBlockers": 0,
+  "results": [
+    {
+      "target": "doctor-mobile-shift",
+      "state": "pc_light",
+      "filename": "doctor-mobile-shift_pc_light_1440x900.png",
+      "sizeKb": 160.9,
+      "md5": "cca9005b483f4fa188042e4195334c1e",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "doctor-mobile-shift",
+      "state": "pc_dark",
+      "filename": "doctor-mobile-shift_pc_dark_1440x900.png",
+      "sizeKb": 157.4,
+      "md5": "9f098496406b547ff0d03e50c18a6d41",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "doctor-piece-rate-wallet",
+      "state": "pc_dark",
+      "filename": "doctor-piece-rate-wallet_pc_dark_1440x900.png",
+      "sizeKb": 137.2,
+      "md5": "51f11e9b520ec4be6609362af053432b",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "doctor-piece-rate-wallet",
+      "state": "pc_light",
+      "filename": "doctor-piece-rate-wallet_pc_light_1440x900.png",
+      "sizeKb": 140.1,
+      "md5": "da81ea9a9c1aaa6d9590dc59de925be2",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "reconciliation-modal",
+      "state": "pc_light",
+      "filename": "reconciliation-modal_pc_light_1440x900.png",
+      "sizeKb": 157.4,
+      "md5": "0151072f41eb74e37a16c3e630112556",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "reconciliation-modal",
+      "state": "pc_dark",
+      "filename": "reconciliation-modal_pc_dark_1440x900.png",
+      "sizeKb": 154.6,
+      "md5": "ec769d321d7fbd39eb09cb0c92838d25",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "clinical-ai-personalize",
+      "state": "pc_light",
+      "filename": "clinical-ai-personalize_pc_light_1440x900.png",
+      "sizeKb": 161.3,
+      "md5": "9e414944a1eaa28b9561912441ded238",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "clinical-ai-personalize",
+      "state": "pc_dark",
+      "filename": "clinical-ai-personalize_pc_dark_1440x900.png",
+      "sizeKb": 159.3,
+      "md5": "73dc5d5f8a98d4f5fa8b3a4e155482a3",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "doctor-mobile-shift",
+      "state": "mobile_light",
+      "filename": "doctor-mobile-shift_mobile_light_390x844.png",
+      "sizeKb": 131.7,
+      "md5": "1d79eca9e764bd2aaba8da9388de39dc",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "doctor-mobile-shift",
+      "state": "mobile_dark",
+      "filename": "doctor-mobile-shift_mobile_dark_390x844.png",
+      "sizeKb": 132.3,
+      "md5": "52301ffde35c96699d6199c843f13084",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "doctor-piece-rate-wallet",
+      "state": "mobile_dark",
+      "filename": "doctor-piece-rate-wallet_mobile_dark_390x844.png",
+      "sizeKb": 135.1,
+      "md5": "0ce28bfaf232293a7ebf6ac20695a289",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "doctor-piece-rate-wallet",
+      "state": "mobile_light",
+      "filename": "doctor-piece-rate-wallet_mobile_light_390x844.png",
+      "sizeKb": 135.8,
+      "md5": "4080fa11c5a401b3479bf5f5bbb50f97",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "reconciliation-modal",
+      "state": "mobile_light",
+      "filename": "reconciliation-modal_mobile_light_390x844.png",
+      "sizeKb": 107.7,
+      "md5": "80e5bf0fe037981c8c0b77cc3e2b4904",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "reconciliation-modal",
+      "state": "mobile_dark",
+      "filename": "reconciliation-modal_mobile_dark_390x844.png",
+      "sizeKb": 107.6,
+      "md5": "bd6035e2fe51fdf0095cd45ed0e50a07",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "clinical-ai-personalize",
+      "state": "mobile_light",
+      "filename": "clinical-ai-personalize_mobile_light_390x844.png",
+      "sizeKb": 125.6,
+      "md5": "1f4b6563732e8a00b0c720c004266cb4",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    },
+    {
+      "target": "clinical-ai-personalize",
+      "state": "mobile_dark",
+      "filename": "clinical-ai-personalize_mobile_dark_390x844.png",
+      "sizeKb": 126.6,
+      "md5": "15210340bc43349969732c2f7c208de1",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "pageErrors": []
+    }
+  ]
+}

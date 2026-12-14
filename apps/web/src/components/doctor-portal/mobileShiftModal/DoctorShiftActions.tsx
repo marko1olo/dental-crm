@@ -1,138 +1,156 @@
 import React from "react";
 import {
+	ArrowLeft,
 	CheckCircle2,
 	KeyRound,
 	Moon,
-	RefreshCw,
 	Shield,
 	ShieldCheck,
-	X,
 	Zap,
 } from "lucide-react";
+import type { EmrBatchSigningSession } from "@dental/shared";
+import {
+	DenteButton,
+	DenteCard,
+	DenteInput,
+	DenteStatusBanner,
+} from "../../ui";
 import type { DoctorShiftActionsProps } from "./types";
 
 export const DoctorShiftActions: React.FC<DoctorShiftActionsProps> = ({
 	signedEmrCount,
-	onOpenCloseModal,
+	onCloseShift,
+}) => {
+	return (
+		<div className="flex flex-wrap items-center justify-between gap-2.5 w-full">
+			<div className="flex items-center justify-between sm:justify-start gap-3 text-xs text-[var(--ink-muted)] max-md:w-full">
+				<span className="inline-flex items-center gap-1.5">
+					<Shield className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
+					<span>Смена врача активна</span>
+				</span>
+				<span className="font-semibold text-[var(--ink)]">
+					Карты: {signedEmrCount} подписано
+				</span>
+			</div>
+			<DenteButton
+				variant="secondary"
+				size="md"
+				clinicalAutonomy
+				onClick={onCloseShift}
+				data-testid="doctor-pwa-close-shift-btn"
+				aria-label="Закрыть смену врача"
+				className="max-md:w-full"
+				leftIcon={<Moon className="w-4 h-4" />}
+			>
+				Закрыть смену
+			</DenteButton>
+		</div>
+	);
+};
+
+export interface DoctorShiftSmsConfirmViewProps {
+	readonly signingSession: EmrBatchSigningSession;
+	readonly enteredSmsCode: string;
+	readonly onChangeSmsCode: (code: string) => void;
+	readonly smsCountdown: number;
+	readonly isSubmittingCode: boolean;
+	readonly onCloseSmsDrawer: () => void;
+	readonly onConfirmSmsSigning: () => void;
+	readonly onSessionPepSigning: (targetIds: readonly string[]) => void;
+}
+
+export const DoctorShiftSmsConfirmView: React.FC<DoctorShiftSmsConfirmViewProps> = ({
 	signingSession,
-	onCloseSmsDrawer,
 	enteredSmsCode,
 	onChangeSmsCode,
 	smsCountdown,
 	isSubmittingCode,
+	onCloseSmsDrawer,
 	onConfirmSmsSigning,
 	onSessionPepSigning,
 }) => {
 	return (
-		<>
-			{/* Bottom Safe Area Summary */}
-			<div className="doctor-pwa-bottom-bar">
-				<div className="flex items-center gap-1 text-[var(--muted)]">
-					<Shield size={13} className="text-[var(--teal)]" />
-					<span>Изоляция смены активна</span>
-				</div>
-				<div className="flex items-center gap-2 font-bold text-[var(--ink)]">
-					<span>Карты: {signedEmrCount} подписано</span>
-				</div>
-				<button
-					type="button"
-					onClick={onOpenCloseModal}
-					className="min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs bg-[var(--rose-fill,#e11d48)] hover:bg-[var(--rose,#f43f5e)] text-white shadow-sm flex items-center gap-1.5 transition-all cursor-pointer ml-auto border border-rose-600/30"
-					data-testid="doctor-pwa-close-shift-btn"
-					aria-label="Закрыть смену врача"
+		<div
+			className="p-4 sm:p-6 max-w-md mx-auto space-y-4"
+			data-testid="doctor-sms-signing-drawer"
+		>
+			<div className="flex items-center justify-between gap-2">
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={onCloseSmsDrawer}
+					leftIcon={<ArrowLeft className="w-4 h-4" />}
 				>
-					<Moon size={14} />
-					<span>Закрыть смену</span>
-				</button>
+					Назад к смене
+				</DenteButton>
 			</div>
 
-			{/* SMS Code Verification Drawer */}
-			{signingSession && (
-				<div
-					className="doctor-sms-modal-overlay"
-					data-testid="doctor-sms-signing-drawer"
-				>
-					<div className="doctor-sms-modal-content">
-						<div className="flex items-center justify-between">
-							<div className="flex items-center gap-2 font-bold text-sm text-[var(--ink)]">
-								<KeyRound className="text-[var(--teal)] w-5 h-5" />
-								<span>ПЭП СМС-Подтверждение</span>
-							</div>
-							<button
-								type="button"
-								onClick={onCloseSmsDrawer}
-								className="min-h-[44px] min-w-[44px] p-2 rounded-full bg-[var(--paper,#121826)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center border border-[var(--line,#334155)] cursor-pointer"
-								aria-label="Закрыть СМС-подтверждение"
-							>
-								<X size={15} />
-							</button>
-						</div>
+			<DenteCard
+				title={
+					<span className="inline-flex items-center gap-2">
+						<KeyRound className="w-4 h-4 text-[var(--primary-text)]" />
+						<span>Подтверждение по СМС</span>
+					</span>
+				}
+				subtitle={`Код отправлен на номер ${signingSession.maskedPhone} для заверения ${signingSession.appointmentIds.length} медицинских карт`}
+			>
+				<div className="space-y-4">
+					<DenteInput
+						type="text"
+						inputMode="numeric"
+						maxLength={6}
+						label="Код подтверждения из СМС"
+						placeholder="••••••"
+						value={enteredSmsCode}
+						onChange={(e) =>
+							onChangeSmsCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+						}
+						hint={`Действует ещё ${Math.floor(smsCountdown / 60)}:${(smsCountdown % 60).toString().padStart(2, "0")}`}
+						className="text-center font-mono text-lg tracking-[0.35em]"
+						data-testid="sms-code-input"
+						autoFocus
+					/>
 
-						<p className="text-xs text-[var(--muted)] leading-relaxed">
-							Код подтверждения отправлен на номер <strong>{signingSession.maskedPhone}</strong> для заверения {signingSession.appointmentIds.length} медицинских карт.
-						</p>
+					<DenteStatusBanner
+						tone="info"
+						message="Простая электронная подпись врача"
+					/>
 
-						{/* 6-Digit PIN Input */}
-						<div>
-							<input
-								type="text"
-								inputMode="numeric"
-								maxLength={6}
-								placeholder="••••••"
-								value={enteredSmsCode}
-								onChange={(e) => onChangeSmsCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-								className="doctor-sms-code-input"
-								data-testid="sms-code-input"
-								autoFocus
-							/>
-							<div className="mt-2 text-center text-[11px] text-[var(--muted)]">
-								<span>
-									Истекает через: <strong className="text-[var(--gold)]">{Math.floor(smsCountdown / 60)}:{(smsCountdown % 60).toString().padStart(2, "0")}</strong>
-								</span>
-							</div>
-						</div>
-
-						{/* Statutory basis badge */}
-						<div className="p-2.5 rounded-xl bg-[var(--paper,#121826)] border border-[var(--line,#334155)] text-[10px] text-[var(--muted)] flex items-center gap-2">
-							<ShieldCheck size={14} className="text-[var(--emerald)] shrink-0" />
-							<span>ПЭП в соответствии с 63-ФЗ ст. 9 и Приказом 947н</span>
-						</div>
-
-						{/* Confirm Button */}
-						<button
-							type="button"
+					<div className="space-y-2 pt-1">
+						<DenteButton
+							variant="primary"
+							size="md"
+							fullWidth
+							clinicalAutonomy
+							loading={isSubmittingCode}
 							onClick={onConfirmSmsSigning}
-							disabled={isSubmittingCode}
-							className="w-full min-h-[48px] rounded-xl text-sm font-extrabold bg-[var(--teal-fill,#0d9488)] text-[var(--on-teal,#ffffff)] hover:opacity-90 shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
 							data-testid="confirm-sms-code-btn"
+							leftIcon={<CheckCircle2 className="w-4 h-4" />}
 						>
-							{isSubmittingCode ? (
-								<>
-									<RefreshCw className="animate-spin w-4 h-4" />
-									<span>Подписание в ЕГИСЗ...</span>
-								</>
-							) : (
-								<>
-									<CheckCircle2 size={16} />
-									<span>Заверить {signingSession.appointmentIds.length} карт ПЭП</span>
-								</>
-							)}
-						</button>
+							{isSubmittingCode
+								? "Подписываем карты..."
+								: `Заверить ${signingSession.appointmentIds.length} карт`}
+						</DenteButton>
 
-						{/* 1-Click Session PEP Fallback if SMS is delayed (Mandate 8e, 63-ФЗ ст. 9) */}
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="md"
+							fullWidth
 							onClick={() => onSessionPepSigning(signingSession.appointmentIds)}
-							className="w-full min-h-[44px] rounded-xl text-xs font-bold bg-[var(--paper-soft,#1e293b)] hover:bg-[var(--line,#334155)] text-[var(--teal,#14b8a6)] border border-[var(--teal,#14b8a6)]/40 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
 							data-testid="sms-delay-fallback-pep-btn"
-							title="Подписать сессионной ПЭП без ожидания СМС"
+							title="Подписать сессионной электронной подписью без ожидания СМС"
+							leftIcon={<Zap className="w-4 h-4" />}
 						>
-							<Zap size={14} />
-							<span>Подписать ПЭП (без ожидания СМС)</span>
-						</button>
+							Подписать без ожидания СМС
+						</DenteButton>
+					</div>
+
+					<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+						<ShieldCheck className="w-4 h-4 text-[var(--ok-fg)] shrink-0" />
+						<span>Заверение фиксируется в истории приёма</span>
 					</div>
 				</div>
-			)}
-		</>
+			</DenteCard>
+		</div>
 	);
 };

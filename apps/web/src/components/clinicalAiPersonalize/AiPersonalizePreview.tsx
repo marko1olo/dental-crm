@@ -1,4 +1,12 @@
 import React, { useMemo, useState } from "react";
+import { Check, Copy } from "lucide-react";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteSegmented,
+	type DenteSegmentedOption,
+} from "../ui";
 import type {
 	DoctorVoiceSettings,
 	PersonalizedPlanResult,
@@ -13,6 +21,8 @@ export interface AiPersonalizePreviewProps {
 	onCopy: (label: string, text: string) => void;
 }
 
+type PreviewTab = "case" | "plan" | "post";
+
 function ListBlock({
 	title,
 	items,
@@ -22,13 +32,11 @@ function ListBlock({
 }) {
 	if (!items || items.length === 0) return null;
 	return (
-		<div className="ops-block" style={{ marginTop: "0.75rem" }}>
-			<strong style={{ color: "var(--ink, #0f172a)" }}>{title}</strong>
-			<ul style={{ margin: "0.35rem 0 0", paddingLeft: "1.2rem" }}>
-				{(items ?? []).map((item) => (
-					<li key={item} style={{ color: "var(--ink-secondary, #334155)" }}>
-						{item}
-					</li>
+		<div className="mt-3">
+			<strong className="text-sm text-[var(--ink)]">{title}</strong>
+			<ul className="mt-1.5 pl-5 list-disc space-y-1 text-sm text-[var(--ink-2)]">
+				{items.map((item) => (
+					<li key={item}>{item}</li>
 				))}
 			</ul>
 		</div>
@@ -38,12 +46,12 @@ function ListBlock({
 function MarkdownishText({ text }: { text: string }) {
 	const parts = (text ?? "").split(/(\*\*[^*]+\*\*)/g);
 	return (
-		<div style={{ whiteSpace: "pre-wrap", lineHeight: 1.45 }}>
-			{(parts ?? []).map((part) => {
+		<div className="whitespace-pre-wrap leading-relaxed text-sm text-[var(--ink)]">
+			{parts.map((part, idx) => {
 				if (part?.startsWith("**") && part?.endsWith("**") && part.length > 4) {
-					return <strong key={`bold-${part}`}>{part.slice(2, -2)}</strong>;
+					return <strong key={`bold-${idx}`}>{part.slice(2, -2)}</strong>;
 				}
-				return <span key={`text-${part}`}>{part}</span>;
+				return <span key={`text-${idx}`}>{part}</span>;
 			})}
 		</div>
 	);
@@ -56,305 +64,199 @@ export const AiPersonalizePreview: React.FC<AiPersonalizePreviewProps> = ({
 	copied,
 	onCopy,
 }) => {
-	const [previewTab, setPreviewTab] = useState<"case" | "plan" | "post">("case");
+	const [previewTab, setPreviewTab] = useState<PreviewTab>("case");
 
-	// Генерация текста тестового клинического протокола под выбранные настройки стиля
+	const tabOptions = useMemo<readonly DenteSegmentedOption<PreviewTab>[]>(() => {
+		const opts: DenteSegmentedOption<PreviewTab>[] = [
+			{
+				value: "case",
+				label: "Пример записи",
+				testId: "preview-tab-case",
+			},
+		];
+		if (planResult) {
+			opts.push({
+				value: "plan",
+				label: "Объяснение плана",
+				testId: "preview-tab-plan",
+			});
+		}
+		if (postResult) {
+			opts.push({
+				value: "post",
+				label: "Памятка пациенту",
+				testId: "preview-tab-post",
+			});
+		}
+		return opts;
+	}, [planResult, postResult]);
+
 	const sampleClinicalText = useMemo(() => {
 		const { conciseness, xrayDetail, mkb10Mode } = doctorVoice;
 		const mkbNote =
 			mkb10Mode === "auto_insert"
 				? "Диагноз по МКБ-10: К02.1 Кариес дентина (авто-подстановка)."
 				: mkb10Mode === "require_confirm"
-					? "Диагноз: К02.1 Кариес дентина [Подтверждено врачом]."
+					? "Диагноз: К02.1 Кариес дентина (подтверждено врачом)."
 					: "Диагноз: Кариес дентина (подсказка МКБ: К02.1).";
 
 		const xrayNote =
 			xrayDetail === "expert"
-				? "Прицельная визиография 2.6: рентгенопрозрачный очаг деструкции дентина окклюзионно, глубина 2.8 мм до свода пульпарной камеры. Кортикальная пластинка альвеолы интактна, периодонтальная щель равномерная, плотность кости губчатого вещества без деструкции."
+				? "Прицельный снимок 2.6: очаг деструкции дентина окклюзионно на глубину 2.8 мм до свода пульпарной камеры. Кортикальная пластинка интактна, периодонтальная щель равномерная."
 				: xrayDetail === "detailed"
-					? "Прицельный снимок 2.6: кариозный дефект в пределах околопульпарного дентина жевательной поверхности, корни сформированы, периодонт без расширения."
+					? "Прицельный снимок 2.6: кариозный дефект в пределах околопульпарного дентина, корни сформированы, периодонт без расширения."
 					: "Рентген 2.6: дефект коронковой части зуба, верхушки корней спокойны.";
 
 		if (conciseness === "concise") {
-			return `Зуб 2.6. ${mkbNote}\nЖалобы: кратковременная боль от холодного/сладкого.\nОбъективно: полость на жевательной поверхности 2.6, дно плотное, зондирование по эмалево-дентинной границе чувствительно, ЭОД 6 мкА.\n${xrayNote}\nПротокол: анестезия Septanest 1.7 мл, препарирование, OptiBond, световая пломба Filtek, шлифовка, окклюзия проверена. Итог: норма.`;
+			return `Зуб 2.6. ${mkbNote}\nЖалобы: кратковременная боль от холодного и сладкого.\nОбъективно: полость на жевательной поверхности 2.6, дно плотное, зондирование по эмалево-дентинной границе чувствительно, ЭОД 6 мкА.\n${xrayNote}\nПротокол: местная анестезия артикаином, препарирование, адгезивная система, пломба из светоотверждаемого композита, шлифовка, окклюзия проверена.`;
 		}
 
 		if (conciseness === "detailed") {
 			return `Зуб 2.6. ${mkbNote}
-Жалобы пациента: возникновение резких болевых ощущений от термических и химических раздражителей (холодная вода, сладкая пища), быстро купирующихся после устранения агента.
-Анамнез заболевания: дефект замечен пациентом около 2 месяцев назад, за медицинской помощью не обращался.
-Аллергологический анамнез: не отягощен, аллергии на местные анестетики отрицает.
-Объективный статус: при осмотре жевательной поверхности зуба 2.6 визуализируется глубокая кариозная деструкция I класса по Блэку. Дно и стенки полости выполнены пигментированным дентином плотной консистенции. Зондирование слабо болезненно по эмалево-дентинному соединению. Сообщение с пульпарной камерой отсутствует.
-Термопроба: реакция на холод болезненна, длительностью до 4 секунд, быстро проходит.
+Жалобы пациента: возникновение резких болевых ощущений от термических и химических раздражителей (холодная вода, сладкая пища), быстро проходящих после устранения раздражителя.
+Анамнез заболевания: дефект замечен пациентом около 2 месяцев назад, ранее не лечился.
+Аллергологический анамнез: не отягощён, аллергию на местные анестетики отрицает.
+Объективный статус: на жевательной поверхности зуба 2.6 глубокая кариозная полость, заполненная пигментированным плотным дентином. Зондирование слабо болезненно по эмалево-дентинному соединению. Сообщение с пульпарной камерой отсутствует.
+Термопроба: реакция на холод кратковременная, до 4 секунд.
 Электроодонтометрия (ЭОД): 6 мкА (пульпа жизнеспособна).
-Перкуссия: горизонтальная и вертикальная безболезненны. Слизистая оболочка переходной складки бледно-розовая, без отека.
+Перкуссия: безболезненна. Слизистая оболочка без отёка и гиперемии.
 ${xrayNote}
-Клинический протокол вмешательства:
-1. Инфильтрационная анестезия sol. Septanest 1:100 000 — 1.7 мл в проекции верхушек корней 2.6. Обезболивание глубокое.
-2. Изоляция операционного поля коффердамом (кламп W8A).
-3. Некрэктомия твердых тканей алмазными и твердосплавными борами с водяным охлаждением.
-4. Медикаментозная антисептическая обработка полости sol. Chlorhexidini 2%.
-5. Наложение лечебной/изолирующей прокладки светового отверждения на околопульпарную зону.
-6. Тотальное протравливание эмали 37% ортофосфорной кислотой (15 сек), нанесение адгезивной системы V поколения.
-7. Послойная анатомическая реставрация наногибридным композитом Filtek Ultimate (оттенки A3, A2) с полимеризацией по 20 сек слой.
-8. Финишная обработка: шлифовка алмазными финирами, полировка дисками Sof-Lex и пастой Prisma Gloss.
-9. Контроль окклюзионных контактов копиркой 12 мкм в статике и динамике. Форма и функция зуба полностью восстановлены.`;
+Протокол вмешательства:
+1. Инфильтрационная анестезия раствором артикаина 4% — 1.7 мл.
+2. Изоляция рабочего поля коффердамом.
+3. Препарирование и некрэктомия твёрдых тканей с водяным охлаждением.
+4. Антисептическая обработка полости раствором хлоргексидина.
+5. Изолирующая прокладка и адгезивная подготовка эмали и дентина.
+6. Послойная реставрация светоотверждаемым композитным материалом.
+7. Финишная шлифовка, полировка и контроль окклюзионных контактов.`;
 		}
 
-		// standard
 		return `Зуб 2.6. ${mkbNote}
-Жалобы: кратковременные боли от термических и сладких раздражителей, купирующиеся сразу после их устранения.
-Объективно: глубокая кариозная полость на окклюзионной поверхности зуба 2.6 в пределах околопульпарного дентина. Зондирование чувствительно по эмалево-дентинной границе, дно плотное. Перкуссия безболезненна. Реакция на холод кратковременная. ЭОД: 6 мкА.
+Жалобы: кратковременная боль от холодного и сладкого, проходящая сразу после устранения раздражителя.
+Объективно: глубокая кариозная полость на окклюзионной поверхности 2.6, дно плотное, зондирование чувствительно по эмалево-дентинной границе, ЭОД 6 мкА.
 ${xrayNote}
-Лечение по стандарту СтАР:
-• Местная анестезия Septanest 1.7 мл;
-• Препарирование кариозной полости, изоляция коффердамом;
-• Антисептическая обработка 2% хлоргексидином;
-• Изолирующая прокладка, адгезивный протокол;
-• Послойное пломбирование светоотверждаемым композитом;
-• Шлифовка, полировка, коррекция по прикусу. Анатомическая форма восстановлена.`;
+Протокол: анестезия артикаином 1.7 мл, коффердам, препарирование, 2% хлоргексидин, адгезивная подготовка, реставрация композитом, полировка и контроль окклюзии.`;
 	}, [doctorVoice]);
 
+	const activeTab: PreviewTab =
+		previewTab === "plan" && !planResult
+			? "case"
+			: previewTab === "post" && !postResult
+				? "case"
+				: previewTab;
+
 	return (
-		<div
-			className="ops-block"
+		<DenteCard
+			padding="sm"
+			className="border-0 shadow-none bg-[var(--paper-soft)]"
 			data-testid="ai-personalize-preview"
-			style={{
-				marginTop: "0.75rem",
-				border: "1px solid var(--line, #e2e8f0)",
-				borderRadius: "8px",
-				padding: "1rem",
-				background: "var(--paper-card, var(--paper, #ffffff))",
-			}}
 		>
-			{/* Переключатель вкладок предпросмотра */}
-			<div
-				style={{
-					display: "flex",
-					justifyContent: "space-between",
-					alignItems: "center",
-					marginBottom: "0.75rem",
-					flexWrap: "wrap",
-					gap: "0.5rem",
-				}}
-			>
-				<div style={{ display: "flex", gap: "0.35rem" }}>
-					<button
-						type="button"
-						className={`secondary-button ${previewTab === "case" ? "active" : ""}`}
-						onClick={() => setPreviewTab("case")}
-						style={{
-							fontSize: "0.8rem",
-							padding: "0.3rem 0.65rem",
-							borderRadius: "6px",
-							background:
-								previewTab === "case"
-									? "var(--teal-soft, rgba(13, 148, 136, 0.15))"
-									: undefined,
-							borderColor:
-								previewTab === "case" ? "var(--teal, #0d9488)" : undefined,
-							color:
-								previewTab === "case" ? "var(--teal, #0d9488)" : undefined,
-							fontWeight: previewTab === "case" ? 600 : 400,
-						}}
+			<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+				{tabOptions.length > 1 ? (
+					<DenteSegmented
+						size="sm"
+						value={activeTab}
+						onChange={setPreviewTab}
+						options={tabOptions}
+						ariaLabel="Выбор предпросмотра текста"
+					/>
+				) : (
+					<span
+						data-testid="preview-tab-case"
+						className="text-sm font-semibold text-[var(--ink)]"
 					>
-						Тестовый клинический случай
-					</button>
-
-					{planResult ? (
-						<button
-							type="button"
-							className={`secondary-button ${previewTab === "plan" ? "active" : ""}`}
-							onClick={() => setPreviewTab("plan")}
-							style={{
-								fontSize: "0.8rem",
-								padding: "0.3rem 0.65rem",
-								borderRadius: "6px",
-								background:
-									previewTab === "plan"
-										? "var(--teal-soft, rgba(13, 148, 136, 0.15))"
-										: undefined,
-								borderColor:
-									previewTab === "plan" ? "var(--teal, #0d9488)" : undefined,
-								color:
-									previewTab === "plan" ? "var(--teal, #0d9488)" : undefined,
-								fontWeight: previewTab === "plan" ? 600 : 400,
-							}}
-						>
-							Объяснение плана (готово)
-						</button>
-					) : null}
-
-					{postResult ? (
-						<button
-							type="button"
-							className={`secondary-button ${previewTab === "post" ? "active" : ""}`}
-							onClick={() => setPreviewTab("post")}
-							style={{
-								fontSize: "0.8rem",
-								padding: "0.3rem 0.65rem",
-								borderRadius: "6px",
-								background:
-									previewTab === "post"
-										? "var(--teal-soft, rgba(13, 148, 136, 0.15))"
-										: undefined,
-								borderColor:
-									previewTab === "post" ? "var(--teal, #0d9488)" : undefined,
-								color:
-									previewTab === "post" ? "var(--teal, #0d9488)" : undefined,
-								fontWeight: previewTab === "post" ? 600 : 400,
-							}}
-						>
-							Памятка пациенту (готово)
-						</button>
-					) : null}
-				</div>
-
-				<span
-					className="status-pill status-planned"
-					style={{ fontSize: "0.75rem" }}
-				>
-					Интерактивный предпросмотр
-				</span>
+						Пример записи
+					</span>
+				)}
+				<DenteBadge tone="neutral">Предпросмотр</DenteBadge>
 			</div>
 
-			{/* 1. Тестовый клинический случай */}
-			{previewTab === "case" ? (
-				<div
-					style={{
-						background: "var(--paper-soft, #f8fafc)",
-						borderRadius: "8px",
-						padding: "0.85rem",
-						border: "1px dashed var(--line, #cbd5e1)",
-					}}
-				>
-					<div
-						style={{
-							display: "flex",
-							justifyContent: "space-between",
-							alignItems: "center",
-							marginBottom: "0.5rem",
-						}}
-					>
-						<span
-							style={{
-								fontSize: "0.8rem",
-								fontWeight: 600,
-								color: "var(--muted, #64748b)",
-							}}
-						>
-							Синтез протокола по выбранному стилю врача:
+			{activeTab === "case" ? (
+				<div className="rounded-xl p-3 bg-[var(--paper)] space-y-2">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="text-xs font-medium text-[var(--ink-muted)]">
+							Пример записи по выбранному стилю врача:
 						</span>
-						<button
-							type="button"
-							className="secondary-button"
-							style={{ fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => onCopy("preview_case", sampleClinicalText)}
+							leftIcon={
+								copied === "preview_case" ? (
+									<Check className="w-3.5 h-3.5" />
+								) : (
+									<Copy className="w-3.5 h-3.5" />
+								)
+							}
 						>
 							{copied === "preview_case" ? "Скопировано" : "Копировать"}
-						</button>
+						</DenteButton>
 					</div>
-					<div
-						style={{
-							fontSize: "0.85rem",
-							whiteSpace: "pre-wrap",
-							lineHeight: 1.5,
-							color: "var(--ink, #0f172a)",
-						}}
-					>
+					<div className="text-[13px] whitespace-pre-wrap leading-snug text-[var(--ink)] max-h-[160px] overflow-y-auto pr-1">
 						{sampleClinicalText}
 					</div>
 				</div>
 			) : null}
 
-			{/* 2. Реальный результат объяснения плана (data-testid="ai-plan-result") */}
-			{previewTab === "plan" && planResult ? (
-				<div
-					className="ops-block"
-					style={{ marginTop: "0.5rem" }}
-					data-testid="ai-plan-result"
-				>
-					<div
-						style={{
-							display: "flex",
-							justifyContent: "space-between",
-							alignItems: "center",
-							gap: "0.5rem",
-							flexWrap: "wrap",
-						}}
-					>
-						<strong style={{ color: "var(--ink, #0f172a)" }}>
+			{activeTab === "plan" && planResult ? (
+				<div className="space-y-3" data-testid="ai-plan-result">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<strong className="text-sm text-[var(--ink)]">
 							Объяснение плана лечения
 						</strong>
-						<button
-							type="button"
-							className="secondary-button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() =>
 								onCopy(
 									"plan",
 									`${planResult.patientFriendlyExplanation}\n\n---\n\n${planResult.patientHygieneAdvice}`,
 								)
 							}
+							leftIcon={
+								copied === "plan" ? (
+									<Check className="w-3.5 h-3.5" />
+								) : (
+									<Copy className="w-3.5 h-3.5" />
+								)
+							}
 						>
 							{copied === "plan" ? "Скопировано" : "Копировать всё"}
-						</button>
+						</DenteButton>
 					</div>
-					<div
-						style={{
-							marginTop: "0.5rem",
-							color: "var(--ink, #0f172a)",
-						}}
-					>
-						<MarkdownishText text={planResult.patientFriendlyExplanation} />
-					</div>
-					<div style={{ marginTop: "0.85rem" }}>
-						<strong style={{ color: "var(--ink, #0f172a)" }}>
-							Гигиена дома
-						</strong>
-						<div
-							style={{
-								marginTop: "0.35rem",
-								color: "var(--ink-secondary, #334155)",
-							}}
-						>
+					<MarkdownishText text={planResult.patientFriendlyExplanation} />
+					<div className="pt-2 border-t border-[var(--line)]">
+						<strong className="text-sm text-[var(--ink)]">Гигиена дома</strong>
+						<div className="mt-1.5">
 							<MarkdownishText text={planResult.patientHygieneAdvice} />
 						</div>
 					</div>
 				</div>
 			) : null}
 
-			{/* 3. Реальный результат памятки после приёма (data-testid="ai-post-result") */}
-			{previewTab === "post" && postResult ? (
-				<div
-					className="ops-block"
-					style={{ marginTop: "0.5rem" }}
-					data-testid="ai-post-result"
-				>
-					<div
-						style={{
-							display: "flex",
-							justifyContent: "space-between",
-							alignItems: "center",
-							gap: "0.5rem",
-							flexWrap: "wrap",
-						}}
-					>
-						<strong style={{ color: "var(--ink, #0f172a)" }}>
+			{activeTab === "post" && postResult ? (
+				<div className="space-y-2" data-testid="ai-post-result">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<strong className="text-sm text-[var(--ink)]">
 							Памятка после приёма
 						</strong>
-						<button
-							type="button"
-							className="secondary-button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => onCopy("post", postResult.telegramSummary)}
+							leftIcon={
+								copied === "post" ? (
+									<Check className="w-3.5 h-3.5" />
+								) : (
+									<Copy className="w-3.5 h-3.5" />
+								)
+							}
 						>
 							{copied === "post" ? "Скопировано" : "Копировать для мессенджера"}
-						</button>
+						</DenteButton>
 					</div>
 					{postResult.telegramSummary ? (
-						<p
-							className="ops-hint"
-							style={{ marginTop: "0.5rem", color: "var(--ink, #0f172a)" }}
-						>
+						<p className="text-sm text-[var(--ink)] leading-relaxed">
 							{postResult.telegramSummary}
 						</p>
 					) : null}
@@ -370,20 +272,14 @@ ${xrayNote}
 						title="Лекарства и полоскания"
 						items={postResult.medicationAndRinsePlan}
 					/>
-					<ListBlock
-						title="Гигиена"
-						items={postResult.hygieneInstructions}
-					/>
-					<ListBlock
-						title="Питание"
-						items={postResult.nutritionInstructions}
-					/>
+					<ListBlock title="Гигиена" items={postResult.hygieneInstructions} />
+					<ListBlock title="Питание" items={postResult.nutritionInstructions} />
 					<ListBlock
 						title="Срочно к врачу, если"
 						items={postResult.urgentWarningSigns}
 					/>
 				</div>
 			) : null}
-		</div>
+		</DenteCard>
 	);
 };

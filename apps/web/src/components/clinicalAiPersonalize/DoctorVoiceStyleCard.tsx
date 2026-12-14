@@ -1,4 +1,10 @@
 import React from "react";
+import {
+	DenteCard,
+	DenteCheckbox,
+	DenteSelect,
+	type DenteSelectOption,
+} from "../ui";
 import type {
 	DoctorVoiceConciseness,
 	DoctorVoiceSettings,
@@ -13,280 +19,144 @@ export interface DoctorVoiceStyleCardProps {
 	disabled?: boolean;
 }
 
+const CONCISENESS_OPTIONS: readonly DenteSelectOption[] = [
+	{ value: "concise", label: "Лаконичный (тезисы и факты)" },
+	{ value: "standard", label: "Стандартный (клинический)" },
+	{ value: "detailed", label: "Развёрнутый (подробный протокол)" },
+];
+
+const XRAY_DETAIL_OPTIONS: readonly DenteSelectOption[] = [
+	{ value: "basic", label: "Базовое (зона поражения и статус)" },
+	{ value: "detailed", label: "Детальное (корни, каналы, периодонт)" },
+	{ value: "expert", label: "Расширенное (плотность кости, анатомия)" },
+];
+
+const MKB_MODE_OPTIONS: readonly DenteSelectOption[] = [
+	{ value: "suggest", label: "Подсказки кодов в интерфейсе" },
+	{ value: "require_confirm", label: "Подстановка по подтверждению" },
+	{ value: "auto_insert", label: "Авто-подстановка в диагноз" },
+];
+
+const TONE_OPTIONS: readonly DenteSelectOption[] = [
+	{ value: "clinical_partner", label: "Клинический партнёр" },
+	{ value: "academic", label: "Академический" },
+	{ value: "patient_friendly", label: "Доступный для пациента" },
+];
+
+function isConciseness(value: string): value is DoctorVoiceConciseness {
+	return value === "concise" || value === "standard" || value === "detailed";
+}
+
+function isXrayDetail(value: string): value is XrayDetailLevel {
+	return value === "basic" || value === "detailed" || value === "expert";
+}
+
+function isMkb10Mode(value: string): value is Mkb10AutoMode {
+	return value === "suggest" || value === "require_confirm" || value === "auto_insert";
+}
+
+function isToneOfVoice(value: string): value is ToneOfVoice {
+	return (
+		value === "academic" ||
+		value === "clinical_partner" ||
+		value === "patient_friendly"
+	);
+}
+
 export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 	settings,
 	onChange,
 	disabled = false,
 }) => {
-	const handleConcisenessChange = (conciseness: DoctorVoiceConciseness) => {
-		onChange({ ...settings, conciseness });
-	};
-
-	const handleXrayChange = (xrayDetail: XrayDetailLevel) => {
-		onChange({ ...settings, xrayDetail });
-	};
-
-	const handleMkbChange = (mkb10Mode: Mkb10AutoMode) => {
-		onChange({ ...settings, mkb10Mode });
-	};
-
-	const handleToneChange = (tone: ToneOfVoice) => {
-		onChange({ ...settings, tone });
-	};
-
 	return (
-		<div
-			className="ops-block"
+		<DenteCard
+			title="Стиль клинических записей врача"
+			subtitle="Определяет объём протокола и подачу текста"
+			padding="sm"
+			className="border-0 shadow-none bg-[var(--paper-soft)]"
 			data-testid="doctor-voice-style-card"
-			style={{
-				marginTop: "0.75rem",
-				border: "1px solid var(--line, #e2e8f0)",
-				borderRadius: "8px",
-				padding: "1rem",
-				background: "var(--paper-card, var(--paper, #ffffff))",
-			}}
 		>
-			<div
-				style={{
-					display: "flex",
-					justifyContent: "space-between",
-					alignItems: "center",
-					marginBottom: "0.75rem",
-				}}
-			>
-				<strong style={{ fontSize: "0.95rem", color: "var(--ink, #0f172a)" }}>
-					Стиль клинического мышления врача
-				</strong>
-				<span
-					className="status-pill status-planned"
-					style={{ fontSize: "0.75rem" }}
-				>
-					Автономия врача
-				</span>
-			</div>
-
-			<div
-				style={{
-					display: "grid",
-					gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-					gap: "0.75rem",
-					marginBottom: "0.75rem",
-				}}
-			>
-				{/* 1. Лаконичность */}
-				<div>
-					<label
-						htmlFor="conciseness-select"
-						style={{
-							display: "block",
-							fontSize: "0.8rem",
-							fontWeight: 600,
-							marginBottom: "0.25rem",
-							color: "var(--ink-secondary, var(--muted, #64748b))",
-						}}
-					>
-						Лаконичность записей
-					</label>
-					<select
+			<div className="space-y-2">
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+					<DenteSelect
 						id="conciseness-select"
-						data-testid="conciseness-select"
+						testId="conciseness-select"
+						label="Лаконичность записей"
 						value={settings.conciseness}
-						onChange={(e) =>
-							handleConcisenessChange(e.target.value as DoctorVoiceConciseness)
-						}
+						options={CONCISENESS_OPTIONS}
 						disabled={disabled}
-						style={{
-							width: "100%",
-							height: "36px",
-							borderRadius: "8px",
-							border: "1px solid var(--line, #cbd5e1)",
-							background: "var(--paper-soft, #f8fafc)",
-							color: "var(--ink, #0f172a)",
-							padding: "0 0.5rem",
-							fontSize: "0.85rem",
+						onChange={(val) => {
+							if (isConciseness(val)) {
+								onChange({ ...settings, conciseness: val });
+							}
 						}}
-					>
-						<option value="concise">Лаконичный (тезисы и факты)</option>
-						<option value="standard">Стандартный (клинический СтАР)</option>
-						<option value="detailed">Развёрнутый (академический протокол)</option>
-					</select>
-				</div>
+					/>
 
-				{/* 2. Описание снимков */}
-				<div>
-					<label
-						htmlFor="xray-detail-select"
-						style={{
-							display: "block",
-							fontSize: "0.8rem",
-							fontWeight: 600,
-							marginBottom: "0.25rem",
-							color: "var(--ink-secondary, var(--muted, #64748b))",
-						}}
-					>
-						Детализация рентген-снимков
-					</label>
-					<select
+					<DenteSelect
 						id="xray-detail-select"
-						data-testid="xray-detail-select"
+						testId="xray-detail-select"
+						label="Детализация описания снимков"
 						value={settings.xrayDetail}
-						onChange={(e) =>
-							handleXrayChange(e.target.value as XrayDetailLevel)
-						}
+						options={XRAY_DETAIL_OPTIONS}
 						disabled={disabled}
-						style={{
-							width: "100%",
-							height: "36px",
-							borderRadius: "8px",
-							border: "1px solid var(--line, #cbd5e1)",
-							background: "var(--paper-soft, #f8fafc)",
-							color: "var(--ink, #0f172a)",
-							padding: "0 0.5rem",
-							fontSize: "0.85rem",
+						onChange={(val) => {
+							if (isXrayDetail(val)) {
+								onChange({ ...settings, xrayDetail: val });
+							}
 						}}
-					>
-						<option value="basic">Базовое (зона поражения и статус)</option>
-						<option value="detailed">Детальное (корни, каналы, периодонт)</option>
-						<option value="expert">Экспертное (плотность кости, анатомия)</option>
-					</select>
-				</div>
+					/>
 
-				{/* 3. МКБ-10 */}
-				<div>
-					<label
-						htmlFor="mkb10-mode-select"
-						style={{
-							display: "block",
-							fontSize: "0.8rem",
-							fontWeight: 600,
-							marginBottom: "0.25rem",
-							color: "var(--ink-secondary, var(--muted, #64748b))",
-						}}
-					>
-						Подстановка МКБ-10
-					</label>
-					<select
+					<DenteSelect
 						id="mkb10-mode-select"
-						data-testid="mkb10-mode-select"
+						testId="mkb10-mode-select"
+						label="Подстановка МКБ-10"
 						value={settings.mkb10Mode}
-						onChange={(e) =>
-							handleMkbChange(e.target.value as Mkb10AutoMode)
-						}
+						options={MKB_MODE_OPTIONS}
 						disabled={disabled}
-						style={{
-							width: "100%",
-							height: "36px",
-							borderRadius: "8px",
-							border: "1px solid var(--line, #cbd5e1)",
-							background: "var(--paper-soft, #f8fafc)",
-							color: "var(--ink, #0f172a)",
-							padding: "0 0.5rem",
-							fontSize: "0.85rem",
+						onChange={(val) => {
+							if (isMkb10Mode(val)) {
+								onChange({ ...settings, mkb10Mode: val });
+							}
 						}}
-					>
-						<option value="suggest">Подсказки кодов в интерфейсе</option>
-						<option value="require_confirm">Подстановка по подтверждению</option>
-						<option value="auto_insert">Авто-подстановка в диагноз</option>
-					</select>
-				</div>
+					/>
 
-				{/* 4. Тональность */}
-				<div>
-					<label
-						htmlFor="tone-select"
-						style={{
-							display: "block",
-							fontSize: "0.8rem",
-							fontWeight: 600,
-							marginBottom: "0.25rem",
-							color: "var(--ink-secondary, var(--muted, #64748b))",
-						}}
-					>
-						Тональность диалога
-					</label>
-					<select
+					<DenteSelect
 						id="tone-select"
-						data-testid="tone-select"
+						testId="tone-select"
+						label="Тональность изложения"
 						value={settings.tone}
-						onChange={(e) =>
-							handleToneChange(e.target.value as ToneOfVoice)
-						}
+						options={TONE_OPTIONS}
 						disabled={disabled}
-						style={{
-							width: "100%",
-							height: "36px",
-							borderRadius: "8px",
-							border: "1px solid var(--line, #cbd5e1)",
-							background: "var(--paper-soft, #f8fafc)",
-							color: "var(--ink, #0f172a)",
-							padding: "0 0.5rem",
-							fontSize: "0.85rem",
+						onChange={(val) => {
+							if (isToneOfVoice(val)) {
+								onChange({ ...settings, tone: val });
+							}
 						}}
-					>
-						<option value="clinical_partner">Клинический партнёр</option>
-						<option value="academic">Академический эксперт</option>
-						<option value="patient_friendly">Доступный для пациента</option>
-					</select>
+					/>
 				</div>
-			</div>
 
-			{/* Чекбоксы переключателей */}
-			<div
-				style={{
-					display: "flex",
-					flexWrap: "wrap",
-					gap: "1.25rem",
-					paddingTop: "0.5rem",
-					borderTop: "1px solid var(--line-subtle, #f1f5f9)",
-				}}
-			>
-				<label
-					style={{
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "0.5rem",
-						cursor: "pointer",
-						fontSize: "0.85rem",
-						color: "var(--ink, #0f172a)",
-					}}
-				>
-					<input
-						type="checkbox"
+				<div className="pt-2 border-t border-[var(--line)] flex flex-wrap gap-x-6 gap-y-1.5">
+					<DenteCheckbox
 						data-testid="highlight-allergies-checkbox"
 						checked={settings.highlightAllergies}
-						onChange={(e) =>
-							onChange({ ...settings, highlightAllergies: e.target.checked })
-						}
 						disabled={disabled}
+						onCheckedChange={(checked) =>
+							onChange({ ...settings, highlightAllergies: checked })
+						}
+						label="Выделять аллергии и соматические риски"
 					/>
-					<span>Выделять аллергии и соматические риски</span>
-				</label>
 
-				<label
-					style={{
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "0.5rem",
-						cursor: "pointer",
-						fontSize: "0.85rem",
-						color: "var(--ink, #0f172a)",
-					}}
-				>
-					<input
-						type="checkbox"
+					<DenteCheckbox
 						data-testid="auto-complaints-checkbox"
 						checked={settings.autoComplaintsExtraction}
-						onChange={(e) =>
-							onChange({
-								...settings,
-								autoComplaintsExtraction: e.target.checked,
-							})
-						}
 						disabled={disabled}
+						onCheckedChange={(checked) =>
+							onChange({ ...settings, autoComplaintsExtraction: checked })
+						}
+						label="Собирать жалобы из свободной речи"
 					/>
-					<span>Синтез жалоб из свободной речи</span>
-				</label>
+				</div>
 			</div>
-		</div>
+		</DenteCard>
 	);
 };

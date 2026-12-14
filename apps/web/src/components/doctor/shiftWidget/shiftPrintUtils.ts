@@ -1,13 +1,17 @@
 /**
- * shiftPrintUtils.ts — Формирование и отправка на печать расчетного листка за смену.
- * Mandate 8x: полное исключение канцелярита Т-51.
- * Mandate 8b: строго <= 120 строк на файл.
+ * shiftPrintUtils.ts — Формирование и отправка на печать расчётного листка за смену.
  */
 
-import { type ChairsideShiftEarningsSummary, generateDoctorEarningsPayslipHtml } from "@dental/shared";
+import {
+	calculateProgressiveNdflTax,
+	generateDoctorEarningsPayslipHtml,
+	kopecksToRubles,
+	type ChairsideShiftEarningsSummary,
+} from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { useDocumentBrandingStore } from "../../../store/documentBrandingStore";
 import { showToast } from "../../GlobalToast.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
-import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 export function printShiftPayslip(
 	summary: ChairsideShiftEarningsSummary,
@@ -19,28 +23,34 @@ export function printShiftPayslip(
 	}
 
 	try {
+		const clinicName =
+			useDocumentBrandingStore.getState().clinicName ||
+			"Стоматологическая клиника";
+		const earnedKop = summary.totalEarnedPayoutKop;
+		const ndflKop = calculateProgressiveNdflTax(earnedKop).ndflTaxKop;
+		const netPayoutKop = Math.max(0, earnedKop - ndflKop);
+
 		const html = generateDoctorEarningsPayslipHtml({
-			organizationName: "ООО «ДЕНТЕ»",
+			organizationName: clinicName,
 			doctorName: summary.doctorName,
-			specialtyTitle: "Врач-стоматолог терапевт-ортопед",
+			specialtyTitle: "Врач-стоматолог",
 			periodFromIso: `${summary.shiftDateIso}T08:00:00.000Z`,
 			periodToIso: `${summary.shiftDateIso}T20:00:00.000Z`,
-			grossRevenueRub: summary.grossRevenueRub,
-			netBaseRevenueRub: summary.netBaseRevenueRub,
-			pieceworkAccruedRub: summary.totalEarnedPayoutRub,
-			totalAccruedRub: summary.totalEarnedPayoutRub,
-			ndflTaxRub: Math.round(summary.totalEarnedPayoutRub * 0.13),
-			withheldLabRub: summary.labCostRub,
-			withheldMaterialRub: summary.materialsCostRub,
-			overheadConsumablesCoveredRub: 1500,
-			netPayoutRub: Math.round(summary.totalEarnedPayoutRub * 0.87),
+			grossRevenueRub: kopecksToRubles(summary.grossRevenueKop),
+			netBaseRevenueRub: kopecksToRubles(summary.netBaseRevenueKop),
+			pieceworkAccruedRub: kopecksToRubles(earnedKop),
+			totalAccruedRub: kopecksToRubles(earnedKop),
+			ndflTaxRub: kopecksToRubles(ndflKop),
+			withheldLabRub: kopecksToRubles(summary.labCostKop),
+			withheldMaterialRub: kopecksToRubles(summary.materialsCostKop),
+			netPayoutRub: kopecksToRubles(netPayoutKop),
 		});
 
 		DentePrintEngine.printHtml(html, {
 			iframeId: "dente-shift-payslip-print-iframe",
 			title: "Расчётный лист за смену",
 		});
-		showToast("Расчет зарплаты за смену отправлен на печать", "info");
+		showToast("Расчёт зарплаты за смену отправлен на печать", "info");
 	} catch (err: unknown) {
 		clientLogger.error("[shiftPrintUtils] Print payslip error:", err);
 		showToast("Не удалось открыть окно печати", "error");

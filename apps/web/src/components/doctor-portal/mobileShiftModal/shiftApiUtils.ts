@@ -1,12 +1,9 @@
 import {
-	generateUuidV7,
 	SAMPLE_DOCTOR_SHIFT_APPOINTMENTS,
 	todayDateKeyInTimeZone,
 	type DoctorShiftAppointment,
 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
-import { clientLogger } from "../../../services/logging/clientLogger";
+import { persistDoctorShiftBatchSigning } from "../../../services/doctorWorkbenchApi";
 
 export function getShowcaseShiftAppointments(
 	doctorId: string,
@@ -38,112 +35,40 @@ export async function persistBatchSigningToApi(
 	targetIds: readonly string[],
 	updatedAppts: readonly DoctorShiftAppointment[],
 ): Promise<void> {
-	try {
-		const shiftRes = await fetch("/api/schedule/shifts", {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({
-				shifts: [
-					{
-						doctorId,
-						doctorName,
-						dateIso: shiftDateIso,
-						shiftDateIso,
-						protocolHash,
-						signedAtIso,
-						signedAppointmentIds: targetIds,
-						appointments: updatedAppts,
-					},
-				],
-			}),
-		});
-		if (!shiftRes.ok) {
-			clientLogger.warn(
-				"[DoctorMobileShiftModal] /api/schedule/shifts returned error status:",
-				shiftRes.status,
-			);
-		}
-	} catch (err) {
-		clientLogger.warn(
-			"[DoctorMobileShiftModal] Ошибка отправки статуса смены на /api/schedule/shifts",
-			err,
-		);
-	}
-
-	const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-	for (const aptId of targetIds) {
-		if (!uuidRe.test(aptId)) continue;
-		try {
-			const visitRes = await fetch(`/api/diaries/visit/${encodeURIComponent(aptId)}`, {
-				method: "GET",
-				headers: denteClinicalMutationHeaders(),
-			});
-			if (!visitRes.ok) continue;
-			let visitRaw: unknown = null;
-			try {
-				visitRaw = await visitRes.json();
-			} catch (parseErr) {
-				clientLogger.warn("[DoctorMobileShiftModal] Visit JSON parse failed", {
-					aptId,
-					error: String(parseErr),
-				});
-			}
-			const visitPayload = unwrapApiEnvelope(visitRaw);
-			const diaryRecord =
-				isPlainRecord(visitPayload) && isPlainRecord(visitPayload.diary)
-					? visitPayload.diary
-					: null;
-			const diaryId = diaryRecord?.id;
-			if (typeof diaryId !== "string" || !uuidRe.test(diaryId)) continue;
-
-			const lockRes = await fetch(`/api/diaries/${encodeURIComponent(diaryId)}/lock`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					pkcs7Signature: protocolHash,
-				}),
-			});
-			if (!lockRes.ok) {
-				clientLogger.warn(
-					"[DoctorMobileShiftModal] /api/diaries/lock returned error status:",
-					lockRes.status,
-				);
-			}
-		} catch (err) {
-			clientLogger.warn(
-				"[DoctorMobileShiftModal] Ошибка блокировки дневника /api/diaries/lock",
-				err,
-			);
-		}
-	}
+	await persistDoctorShiftBatchSigning({
+		doctorId,
+		doctorName,
+		shiftDateIso,
+		protocolHash,
+		signedAtIso,
+		targetIds,
+		updatedAppointments: updatedAppts,
+	});
 }
 
 export function buildEmergencyAppointment(
 	doctorId: string,
 	doctorName: string,
 	shiftDateIso?: string | undefined,
+	commissionPercent = 0,
 ): DoctorShiftAppointment {
 	const now = new Date();
 	const nowTimeStr = now.toTimeString().slice(0, 5);
-	const endHour = new Date(now.getTime() + 30 * 60 * 1000).toTimeString().slice(0, 5);
-	const shiftDate = shiftDateIso ?? todayDateKeyInTimeZone();
+	const endHour = new Date(now.getTime() + 30 * 60 * 1000)
+		.toTimeString()
+		.slice(0, 5);
+	const shiftDate = shiftDateIso?.split("T")[0] || todayDateKeyInTimeZone();
 
 	return {
 		id: `apt-emerg-${now.getTime()}`,
 		doctorId,
 		doctorFullName: doctorName,
 		patientId: `pat-emerg-${now.getTime()}`,
-		patientFullName: "Экстренный пациент (Острая боль)",
+		patientFullName: "Экстренный пациент (острая боль)",
 		cardNumber: `ЭКСТР-${now.getTime().toString().slice(-4)}`,
 		startsAtIso: `${shiftDate}T${nowTimeStr}:00`,
 		endsAtIso: `${shiftDate}T${endHour}:00`,
-		chairName: "Кресло № 1",
+		chairName: "Кабинет врача",
 		status: "in_chair",
 		treatmentDescription: "Экстренная стоматологическая помощь (острая боль)",
 		services: [
@@ -157,7 +82,7 @@ export function buildEmergencyAppointment(
 				totalCostKop: 0,
 				discountKop: 0,
 				finalRevenueKop: 0,
-				commissionPercent: 25,
+				commissionPercent,
 				directLabZtlCostKop: 0,
 				directMaterialCostKop: 0,
 				earnedDoctorPayoutKop: 0,

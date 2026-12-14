@@ -1,10 +1,12 @@
 import { useMemo } from "react";
 import {
 	calculateDoctorShiftEarnings,
-	DEFAULT_CATEGORY_COMMISSION_PERCENT,
 	kopecksToRubles,
+	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import { useClinicCapabilities } from "../../../hooks/useClinicCapabilities";
 import { useDoctorTodayEarnings } from "../../../hooks/useDoctorTodayEarnings";
+import { resolveDoctorUuid } from "../../../services/doctorWorkbenchApi";
 import type { DoctorShiftStats } from "../../shift/DoctorShiftControlBar";
 import type { DoctorShiftEmrSummary } from "../../shift/doctorShiftClose/doctorShiftCloseTypes";
 import type { DoctorMobileShiftModalProps, UseDoctorMobileShiftReturn } from "./types";
@@ -13,17 +15,18 @@ import { useShiftBatchSigning } from "./logic/useShiftBatchSigning";
 import { useShiftEmergencyVisit } from "./logic/useShiftEmergencyVisit";
 
 /**
- * useDoctorMobileShift (Thin Coordinator Facade)
- *
- * Coordinates doctor mobile shift schedule, chair occupancy, batch signing, and stats.
- * Target size <= 90 lines (Complying with Mandate 8b/8zi and Mandate 8n).
+ * Coordinates doctor shift schedule, chair occupancy, batch signing, and shift totals.
  */
-export function useDoctorMobileShift(props: DoctorMobileShiftModalProps): UseDoctorMobileShiftReturn {
+export function useDoctorMobileShift(
+	props: DoctorMobileShiftModalProps,
+): UseDoctorMobileShiftReturn {
 	const {
 		initialDoctorId = "",
 		initialDoctorName = "Врач не выбран",
-		initialDoctorSpecialty = "Врач-стоматолог терапевт-ортопед",
-		initialShiftDateIso = new Date().toISOString().slice(0, 10),
+		initialDoctorSpecialty = "Врач-стоматолог",
+		initialDoctorPhone,
+		initialDoctorSnils,
+		initialShiftDateIso = todayDateKeyInTimeZone(),
 		initialAppointments,
 		rawAppointments,
 		patients,
@@ -35,16 +38,18 @@ export function useDoctorMobileShift(props: DoctorMobileShiftModalProps): UseDoc
 		onClose,
 	} = props;
 
+	const effectiveDoctorId = resolveDoctorUuid(initialDoctorId);
+
+	const { isSoloDoctor } = useClinicCapabilities();
 	const { summary: doctorTodaySummary } = useDoctorTodayEarnings(
-		Boolean(props.isOpen && commissionPercent === undefined),
+		Boolean(props.isOpen && !isSoloDoctor && commissionPercent === undefined),
 	);
-	const resolvedCommissionPercent =
-		commissionPercent ??
-		doctorTodaySummary?.commissionPercent ??
-		(DEFAULT_CATEGORY_COMMISSION_PERCENT.therapy ?? 25);
+	const resolvedCommissionPercent = isSoloDoctor
+		? 0
+		: (commissionPercent ?? doctorTodaySummary?.commissionPercent ?? 0);
 
 	const flow = useShiftAppointmentsFlow({
-		initialDoctorId,
+		initialDoctorId: effectiveDoctorId,
 		initialDoctorName,
 		initialDoctorSpecialty,
 		initialShiftDateIso,
@@ -56,8 +61,10 @@ export function useDoctorMobileShift(props: DoctorMobileShiftModalProps): UseDoc
 	});
 
 	const signing = useShiftBatchSigning({
-		initialDoctorId,
+		initialDoctorId: effectiveDoctorId,
 		initialDoctorName,
+		initialDoctorPhone,
+		initialDoctorSnils,
 		initialShiftDateIso,
 		appointments: flow.appointments,
 		setAppointments: flow.setAppointments,
@@ -66,9 +73,10 @@ export function useDoctorMobileShift(props: DoctorMobileShiftModalProps): UseDoc
 	});
 
 	const emergency = useShiftEmergencyVisit({
-		initialDoctorId,
+		initialDoctorId: effectiveDoctorId,
 		initialDoctorName,
 		initialShiftDateIso,
+		commissionPercent: resolvedCommissionPercent,
 		appointments: flow.appointments,
 		setAppointments: flow.setAppointments,
 		onAppointmentUpdate,
@@ -80,27 +88,50 @@ export function useDoctorMobileShift(props: DoctorMobileShiftModalProps): UseDoc
 	const earnings = useMemo(() => {
 		return calculateDoctorShiftEarnings(
 			flow.doctorAppointments,
-			initialDoctorId,
+			effectiveDoctorId,
 			initialShiftDateIso,
 			resolvedCommissionPercent,
 		);
-	}, [flow.doctorAppointments, initialDoctorId, initialShiftDateIso, resolvedCommissionPercent]);
+	}, [
+		flow.doctorAppointments,
+		initialDoctorId,
+		initialShiftDateIso,
+		resolvedCommissionPercent,
+	]);
 
-	const shiftStats: DoctorShiftStats = useMemo(() => ({
-		totalAppointments: earnings.totalAppointmentsCount,
-		completedCount: earnings.completedAppointmentsCount,
-		inProgressCount: earnings.inChairAppointmentsCount,
-		totalRevenueRub: Math.round(kopecksToRubles(earnings.grossRevenueKop)),
-		doctorCommissionPct: resolvedCommissionPercent,
-		estimatedDoctorPayoutRub: Math.round(kopecksToRubles(earnings.totalEarnedDealKop)),
-		hasActiveOvertime: new Date().getHours() >= 21,
-	}), [earnings, resolvedCommissionPercent]);
+	const chairLabel = useMemo(() => {
+		const found = flow.doctorAppointments.find((apt) => apt.chairName?.trim());
+		return found?.chairName?.trim() || undefined;
+	}, [flow.doctorAppointments]);
 
-	const emrSummary: DoctorShiftEmrSummary = useMemo(() => ({
-		signedCount: earnings.signedEmr043Count,
-		pendingSignatureCount: signing.unsignedAppointmentIds.length,
-		draftCount: Math.max(0, earnings.totalAppointmentsCount - earnings.signedEmr043Count - signing.unsignedAppointmentIds.length),
-	}), [earnings, signing.unsignedAppointmentIds.length]);
+	const shiftStats: DoctorShiftStats = useMemo(
+		() => ({
+			totalAppointments: earnings.totalAppointmentsCount,
+			completedCount: earnings.completedAppointmentsCount,
+			inProgressCount: earnings.inChairAppointmentsCount,
+			totalRevenueRub: Math.round(kopecksToRubles(earnings.grossRevenueKop)),
+			doctorCommissionPct: resolvedCommissionPercent,
+			estimatedDoctorPayoutRub: Math.round(
+				kopecksToRubles(earnings.totalEarnedDealKop),
+			),
+			hasActiveOvertime: new Date().getHours() >= 21,
+		}),
+		[earnings, resolvedCommissionPercent],
+	);
+
+	const emrSummary: DoctorShiftEmrSummary = useMemo(
+		() => ({
+			signedCount: earnings.signedEmr043Count,
+			pendingSignatureCount: signing.unsignedAppointmentIds.length,
+			draftCount: Math.max(
+				0,
+				earnings.totalAppointmentsCount -
+					earnings.signedEmr043Count -
+					signing.unsignedAppointmentIds.length,
+			),
+		}),
+		[earnings, signing.unsignedAppointmentIds.length],
+	);
 
 	return {
 		appointments: flow.appointments,
@@ -110,14 +141,14 @@ export function useDoctorMobileShift(props: DoctorMobileShiftModalProps): UseDoc
 		setActiveTab: flow.setActiveTab,
 		expandedAptId: flow.expandedAptId,
 		setExpandedAptId: flow.setExpandedAptId,
-		isCloseModalOpen: emergency.isCloseModalOpen,
-		setIsCloseModalOpen: emergency.setIsCloseModalOpen,
 		signingSession: signing.signingSession,
 		setSigningSession: signing.setSigningSession,
 		enteredSmsCode: signing.enteredSmsCode,
 		setEnteredSmsCode: signing.setEnteredSmsCode,
 		smsCountdown: signing.smsCountdown,
 		isSubmittingCode: signing.isSubmittingCode,
+		loadError: flow.loadError,
+		retryLoad: flow.retryLoad,
 		earnings,
 		unsignedAppointmentIds: signing.unsignedAppointmentIds,
 		shiftStats,
@@ -125,6 +156,8 @@ export function useDoctorMobileShift(props: DoctorMobileShiftModalProps): UseDoc
 		formattedShiftDate: emergency.formattedShiftDate,
 		chairStatus: flow.chairStatus,
 		setChairStatus: flow.setChairStatus,
+		isSoloDoctor,
+		chairLabel,
 		handleStatusChange: flow.handleStatusChange,
 		handleInitiateBatchSigning: signing.handleInitiateBatchSigning,
 		handleInitiateSingleSmsSigning: signing.handleInitiateSingleSmsSigning,

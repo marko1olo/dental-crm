@@ -5,3 +5,4 @@ export * from "./DoctorVoiceStyleCard";
 export * from "./AiProtocolPromptEditor";
 export * from "./AiPersonalizePreview";
 export * from "./AiPersonalizeFooter";
+export * from "./ClinicalAiPersonalizeModal";

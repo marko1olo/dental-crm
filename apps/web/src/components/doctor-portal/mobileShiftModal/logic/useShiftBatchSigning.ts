@@ -5,12 +5,16 @@ import {
 	type DoctorShiftAppointment,
 	type EmrBatchSigningSession,
 } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../../../lib/demoMode";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import { persistBatchSigningToApi } from "../shiftApiUtils";
 
 export interface UseShiftBatchSigningParams {
 	initialDoctorId: string;
 	initialDoctorName: string;
+	initialDoctorPhone?: string | undefined;
+	initialDoctorSnils?: string | undefined;
 	initialShiftDateIso: string;
 	appointments: readonly DoctorShiftAppointment[];
 	setAppointments: React.Dispatch<React.SetStateAction<readonly DoctorShiftAppointment[]>>;
@@ -28,22 +32,18 @@ export interface UseShiftBatchSigningReturn {
 	unsignedAppointmentIds: readonly string[];
 	handleInitiateBatchSigning: () => void;
 	handleInitiateSingleSmsSigning: (appointmentId: string) => void;
-	handleConfirmSmsSigning: () => void;
-	handleSessionPepSigning: (targetIds: readonly string[]) => void;
+	handleConfirmSmsSigning: () => Promise<void>;
+	handleSessionPepSigning: (targetIds: readonly string[]) => Promise<void>;
 }
 
 /**
- * useShiftBatchSigning
- *
- * Dedicated batch EMR Form 043/u signing hook.
- * Complies with Mandate 8e (Doctor Autonomy) & Mandate 8k (No Reality Simulator):
- * - 1-Click Session PEP signing fallback when cell reception is weak.
- * - Batch SMS verification for completed shift visits.
- * - Instant synchronization to backend audit trail.
+ * Dedicated batch EMR signing hook with SMS and session PEP fallback.
  */
 export function useShiftBatchSigning({
 	initialDoctorId,
 	initialDoctorName,
+	initialDoctorPhone = "",
+	initialDoctorSnils,
 	initialShiftDateIso,
 	appointments,
 	setAppointments,
@@ -55,7 +55,6 @@ export function useShiftBatchSigning({
 	const [smsCountdown, setSmsCountdown] = useState<number>(300);
 	const [isSubmittingCode, setIsSubmittingCode] = useState<boolean>(false);
 
-	// Unsigned completed cards eligible for 1-click batch signing
 	const unsignedAppointmentIds = useMemo(() => {
 		return doctorAppointments
 			.filter(
@@ -66,7 +65,6 @@ export function useShiftBatchSigning({
 			.map((apt) => apt.id);
 	}, [doctorAppointments]);
 
-	// SMS Countdown timer
 	useEffect(() => {
 		if (!signingSession) return;
 		const timer = setInterval(() => {
@@ -75,17 +73,16 @@ export function useShiftBatchSigning({
 		return () => clearInterval(timer);
 	}, [signingSession]);
 
-	// Start Batch Signing Session
 	const handleInitiateBatchSigning = useCallback(() => {
 		if (unsignedAppointmentIds.length === 0) {
-			showToast("Все медицинские карты уже подписаны!", "success");
+			showToast("Все медицинские карты уже подписаны", "success");
 			return;
 		}
 
 		const session = initiateBatchEmrSigning({
 			doctorId: initialDoctorId,
 			doctorName: initialDoctorName,
-			doctorPhone: "+7 (926) 555-12-34",
+			doctorPhone: initialDoctorPhone,
 			appointmentIds: unsignedAppointmentIds,
 			...(initialShiftDateIso ? { shiftDateIso: initialShiftDateIso } : {}),
 		});
@@ -93,15 +90,20 @@ export function useShiftBatchSigning({
 		setSigningSession(session);
 		setEnteredSmsCode("");
 		setSmsCountdown(300);
-	}, [unsignedAppointmentIds, initialDoctorId, initialDoctorName, initialShiftDateIso]);
+	}, [
+		unsignedAppointmentIds,
+		initialDoctorId,
+		initialDoctorName,
+		initialDoctorPhone,
+		initialShiftDateIso,
+	]);
 
-	// Single appointment SMS signing
 	const handleInitiateSingleSmsSigning = useCallback(
 		(appointmentId: string) => {
 			const session = initiateBatchEmrSigning({
 				doctorId: initialDoctorId,
 				doctorName: initialDoctorName,
-				doctorPhone: "+7 (926) 555-12-34",
+				doctorPhone: initialDoctorPhone,
 				appointmentIds: [appointmentId],
 				...(initialShiftDateIso ? { shiftDateIso: initialShiftDateIso } : {}),
 			});
@@ -109,15 +111,48 @@ export function useShiftBatchSigning({
 			setEnteredSmsCode("");
 			setSmsCountdown(300);
 		},
+		[initialDoctorId, initialDoctorName, initialDoctorPhone, initialShiftDateIso],
+	);
+
+	const syncSigningToServer = useCallback(
+		async (
+			protocolHash: string,
+			signedAtIso: string,
+			signedAppointmentIds: readonly string[],
+			updatedAppointments: readonly DoctorShiftAppointment[],
+		): Promise<boolean> => {
+			if (isDemoShowcaseMode()) {
+				return true;
+			}
+			try {
+				await persistBatchSigningToApi(
+					initialDoctorId,
+					initialDoctorName,
+					initialShiftDateIso,
+					protocolHash,
+					signedAtIso,
+					signedAppointmentIds,
+					updatedAppointments,
+				);
+				return true;
+			} catch (err: unknown) {
+				clientLogger.warn("[DoctorMobileShiftModal] Failed to persist batch signing", err);
+				const msg =
+					err instanceof Error
+						? err.message
+						: "Подпись не сохранена на сервере. Проверьте связь и повторите.";
+				showToast(msg, "error");
+				return false;
+			}
+		},
 		[initialDoctorId, initialDoctorName, initialShiftDateIso],
 	);
 
-	// Confirm SMS Code and Sign Batch
-	const handleConfirmSmsSigning = useCallback(() => {
+	const handleConfirmSmsSigning = useCallback(async () => {
 		if (!signingSession) return;
 		if (enteredSmsCode.length < 6) {
 			showToast(
-				"Введите 6-значный СМС-код подтверждения или нажмите кнопку ниже для сессионной ПЭП",
+				"Введите 6-значный СМС-код подтверждения или используйте сессионную подпись",
 				"warning",
 			);
 			return;
@@ -129,51 +164,51 @@ export function useShiftBatchSigning({
 			enteredCode: enteredSmsCode,
 			appointments,
 			doctorName: initialDoctorName,
-			doctorSnils: "123-456-789 64",
+			...(initialDoctorSnils ? { doctorSnils: initialDoctorSnils } : {}),
 		});
 
-		setIsSubmittingCode(false);
-
-		if (result.success) {
-			setAppointments(result.updatedAppointments);
-			onAppointmentUpdate?.(result.updatedAppointments);
-			setSigningSession(null);
-			persistBatchSigningToApi(
-				initialDoctorId,
-				initialDoctorName,
-				initialShiftDateIso,
-				result.protocolHash,
-				result.signedAtIso,
-				result.signedAppointmentIds,
-				result.updatedAppointments,
-			);
-			showToast(result.messageRu, "success");
-		} else {
+		if (!result.success) {
+			setIsSubmittingCode(false);
 			showToast(result.messageRu, "error");
+			return;
 		}
+
+		const synced = await syncSigningToServer(
+			result.protocolHash,
+			result.signedAtIso,
+			result.signedAppointmentIds,
+			result.updatedAppointments,
+		);
+		setIsSubmittingCode(false);
+		if (!synced) return;
+
+		setAppointments(result.updatedAppointments);
+		onAppointmentUpdate?.(result.updatedAppointments);
+		setSigningSession(null);
+		showToast(result.messageRu, "success");
 	}, [
 		signingSession,
 		enteredSmsCode,
 		appointments,
-		initialDoctorId,
 		initialDoctorName,
-		initialShiftDateIso,
+		initialDoctorSnils,
+		syncSigningToServer,
 		onAppointmentUpdate,
 		setAppointments,
 	]);
 
-	// 1-Click Legal PEP Signing via Active Session
 	const handleSessionPepSigning = useCallback(
-		(targetIds: readonly string[]) => {
+		async (targetIds: readonly string[]) => {
 			if (targetIds.length === 0) {
-				showToast("Все медицинские карты уже подписаны!", "success");
+				showToast("Все медицинские карты уже подписаны", "success");
 				return;
 			}
 
+			setIsSubmittingCode(true);
 			const session = initiateBatchEmrSigning({
 				doctorId: initialDoctorId,
 				doctorName: initialDoctorName,
-				doctorPhone: "+7 (926) 555-12-34",
+				doctorPhone: initialDoctorPhone,
 				appointmentIds: [...targetIds],
 				...(initialShiftDateIso ? { shiftDateIso: initialShiftDateIso } : {}),
 			});
@@ -183,33 +218,38 @@ export function useShiftBatchSigning({
 				enteredCode: "SESSION_AUTH",
 				appointments,
 				doctorName: initialDoctorName,
-				doctorSnils: "123-456-789 64",
+				...(initialDoctorSnils ? { doctorSnils: initialDoctorSnils } : {}),
 				isSessionAuthorized: true,
 			});
 
-			if (result.success) {
-				setAppointments(result.updatedAppointments);
-				onAppointmentUpdate?.(result.updatedAppointments);
-				setSigningSession(null);
-				persistBatchSigningToApi(
-					initialDoctorId,
-					initialDoctorName,
-					initialShiftDateIso,
-					result.protocolHash,
-					result.signedAtIso,
-					result.signedAppointmentIds,
-					result.updatedAppointments,
-				);
-				showToast(result.messageRu, "success");
-			} else {
+			if (!result.success) {
+				setIsSubmittingCode(false);
 				showToast(result.messageRu, "error");
+				return;
 			}
+
+			const synced = await syncSigningToServer(
+				result.protocolHash,
+				result.signedAtIso,
+				result.signedAppointmentIds,
+				result.updatedAppointments,
+			);
+			setIsSubmittingCode(false);
+			if (!synced) return;
+
+			setAppointments(result.updatedAppointments);
+			onAppointmentUpdate?.(result.updatedAppointments);
+			setSigningSession(null);
+			showToast(result.messageRu, "success");
 		},
 		[
 			initialDoctorId,
 			initialDoctorName,
+			initialDoctorPhone,
+			initialDoctorSnils,
 			initialShiftDateIso,
 			appointments,
+			syncSigningToServer,
 			onAppointmentUpdate,
 			setAppointments,
 		],
