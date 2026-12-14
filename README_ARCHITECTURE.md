@@ -13,7 +13,7 @@ The platform is a full-stack dental practice and imaging system built with **Rea
 | Layer / Directory | Role | Primary Docs |
 | :--- | :--- | :--- |
 | **`packages/shared/`** | Domain math, integer money (`money.ts`), Zod schemas, treatment plans, CBCT math, sanitization | [packages/shared/README.md](packages/shared/README.md) |
-| **`apps/api/`** | Fastify 5 API (`127.0.0.1:4100` dev / `4000` installer), WebSocket broker, `305` `pgTable` definitions across `101` schema files, `21` active SQL migrations up to `0334`, `FORCE ROW LEVEL SECURITY` | [apps/api/README.md](apps/api/README.md) |
+| **`apps/api/`** | Fastify 5 API (`127.0.0.1:4100` dev / `4000` installer), WebSocket broker, `316` `pgTable` definitions across `105` schema files, `0000` baseline + monotonic SQL migrations (top in `main` = `0343`), `FORCE ROW LEVEL SECURITY`, 5 route factories | [apps/api/README.md](apps/api/README.md) |
 | **`apps/web/`** | React 19 SPA (`127.0.0.1:5173` dev), Wheeler 2.5D odontogram, 3D DICOM/CBCT MPR studio, schedule, cashbox, patient portal PWA | [apps/web/README.md](apps/web/README.md) |
 | **`apps/website/`** | Public product landing & static site generator (`@dental/website`) | [apps/website/README.md](apps/website/README.md) |
 | **`apps/cloud-relay/`** | WebSocket relay tunnel between clinic on-prem servers and cloud booking/portal services | [apps/cloud-relay/README.md](apps/cloud-relay/README.md) |
@@ -21,6 +21,16 @@ The platform is a full-stack dental practice and imaging system built with **Rea
 | **`android/`** | Android Capacitor 8 wrapper (`ru.dente.crm`) | [capacitor.config.ts](capacitor.config.ts) |
 | **`deploy/`** | Production VPS Docker Compose (`Caddy`, `Redis`, `booking-server`, `cloud-relay`) | [deploy/README.md](deploy/README.md) |
 | **`installer/`** | On-premises macOS (`launchd`) & Windows (`WinSW` + Inno Setup) deployment scripts | [installer/README.md](installer/README.md) |
+| **`packages/n8n-nodes-dente/`** | Community `n8n` nodes for Open Platform webhooks/API | `packages/n8n-nodes-dente/package.json` |
+
+---
+
+## Release Planning (`.agents/architecture/v2-horizon/`)
+
+- **[`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)** — execution order, monotonic DDL queue (`0344..0371`), active 6-slot pipeline, SSOT owners, acceptance rules.
+- **[`08_RELEASE_MASTERPLAN_42_WAVES.md`](.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md)** — 65 release waves across 13 volumes (`08A..08M`) with a per-echelon progress table.
+- **[`07_HYDROGEN_READY_TASK_CARDS.md`](.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)** — self-contained task cards `H-1..H-46`.
+- **[`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md)** — active claims and live debt metrics.
 
 ---
 

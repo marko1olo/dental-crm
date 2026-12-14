@@ -1,12 +1,29 @@
 # 🗺️ DENTE CRM — Генеральный Мастер-План к Релизу: 65 Подробных Волн (`W01 → W65`, 13 Томов `08A..08M`)
 
-> **Дата актуализации:** `2026-12-14` | **Базовый срез:** `HEAD = aa1e601fcb+` (`316` табл., `DDL 0343` в `main`, `21 000+` тестов, `services/**+lib/** = 0`, `check:backend-rot = 0`, `MINE-36 CLOSED`, **`WEB_TSC_8192 = 0`**)
-> **Уже закрыты в `main` (`10–14.12`):** `W01`, `W04+W05` (`c10203ed19`), `W06A` (`d516ca6c2a`), **`W07` (`2fa065a08b`)**, **`W09` (`a433cb1b36`)**, **`W10` (`299d27fe2f`)**, `W15 DB-01` (`2a088633f3`, `🟡 PARTIAL`), `W16` (`2a088633f3`), **`W17` (`a433cb1b36` `DDL 0343`)**, `W18` (часть `hamiltonAllocator.ts` — `🔒 0344` в работе), `W19+W20` (`d2882cb881`), **`W21` (`99f8030520` `🟡 PARTIAL`)**, `W22` (`4dcbe4af9c`), **`W23-A` (`f5a3cb83cf` `H-17`: `taxDeductionBatchService 1814L→40L` + `commerceMl 1201L→199L` + XXE `400`, `62/62 PASS`, `api tsc=0`)**, `W24` (`2835045fb4`), `W26` (`2835045fb4`), `W27` (`68902be389`), `W28` (`68902be389`), **`W49A` (`492da9a137`)**, **`W49B` (`9ed56f4d8f`)**, **`W49C` (`51f7c33267`)**, **`W50` (`823fd25130`)**, **`W51` (`525e4b6ec9`)**, **`W52` (`aa1e601fcb` `H-26`)**, **`W54+W56` (`f1a72eb497`)**, **`W57AB` (`a37acea503+4b4cb9b777`)**, **`W61 P1` (`H-33 P1` `69` файлов + `9 PNG 2× ACCEPT`, `WEB_TSC_8192=0`)**, `HYB-01..04` (`d106d7b345`), `MINE-30` (`2a9fada7bb`), `MINE-33` (`d73d3d4910`), `V3-A1..A4` (`d1d34f61fc`), **`Dentist-Chats-Verbatim-Miner` (`823fd25130`)**. **В работе (`🔒`):** `W57C/H-30` (`ff22f379`), `W07R/H-34 UI` (`3c58acf5`), `W08/H-7` (`f73732ef`), `W11/H-10` (`6353420a`), **`W18 DDL 0344`**, **`W12A / H-11`**.
-> **Принцип архитектуры:** Неоны заложили контракты, законы 2025–2026 и минные карты — **Гидрогены (`Medium`)** и **Неоны (`High`)** берут любую открытую волну из 13 подробных томов (`08A..08M`) или 37 готовых карточек [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) (`H-1..H-37`) по очереди приоритета (сначала без-DDL UI/интеграции/гигиена, затем строго последовательные DDL `0344..0363`) и доводят до `100% DONE`.
+> **Дата актуализации:** `2026-12-14` | **Базовый срез:** `HEAD = b8efdf752d` (`316` табл., `DDL 0343` в `main`, `21 000+` тестов, `services/**+lib/** = 0`, `check:backend-rot = 0`, `MINE-36 CLOSED`, **`WEB_TSC_8192 = 0`**)
+> **Уже закрыты в `main` (`10–14.12`):** `W01`, `W04+W05` (`c10203ed19`), `W06A` (`d516ca6c2a`), **`W07` (`2fa065a08b`)**, **`W09` (`a433cb1b36`)**, **`W10` (`299d27fe2f`)**, `W15 DB-01` (`2a088633f3`, `🟡 PARTIAL`), `W16` (`2a088633f3`), **`W17` (`a433cb1b36` `DDL 0343`)**, `W18` (часть `hamiltonAllocator.ts` — `🔒 0344` в работе), `W19+W20` (`d2882cb881`), **`W21` (`99f8030520` `🟡 PARTIAL`)**, `W22` (`4dcbe4af9c`), **`W23-A` (`f5a3cb83cf` `H-17`: `taxDeductionBatchService 1814L→40L` + `commerceMl 1201L→199L` + XXE `400`, `62/62 PASS`, `api tsc=0`)**, `W24` (`2835045fb4`), `W26` (`2835045fb4`), `W27` (`68902be389`), `W28` (`68902be389`), **`W49A` (`492da9a137`)**, **`W49B` (`9ed56f4d8f`)**, **`W49C` (`51f7c33267`)**, **`W50` (`823fd25130`)**, **`W51` (`525e4b6ec9`)**, **`W52` (`aa1e601fcb` `H-26`)**, **`W54+W56` (`f1a72eb497`)**, **`W57AB` (`a37acea503+4b4cb9b777`)**, **`W61 P1` (`5b3fc66f05` + `92cf754e87`, `H-33 P1`: `69` файлов + `9 PNG 2× ACCEPT`, `WEB_TSC_8192=0`; `P2` в `settings/` ждёт `H-7`)**, `HYB-01..04` (`d106d7b345`), `MINE-30` (`2a9fada7bb`), `MINE-33` (`d73d3d4910`), `V3-A1..A4` (`d1d34f61fc`), **`Dentist-Chats-Verbatim-Miner` (`823fd25130`)**. **В работе (`🔒`):** `W57C/H-30` (`ff22f379`), `W07R/H-34 UI` (`3c58acf5`), `W08/H-7` (`f73732ef`), `W11/H-10` (`6353420a`), **`W18 DDL 0344`**, **`W12A / H-11`**.
+> **Принцип архитектуры:** Неоны заложили контракты, законы 2025–2026 и минные карты — **Гидрогены (`Medium`)** и **Неоны (`High`)** берут любую открытую волну из 13 подробных томов (`08A..08M`) или 46 готовых карточек [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) (`H-1..H-46`) по очереди приоритета (сначала без-DDL UI/интеграции/гигиена, затем строго последовательные DDL `0344..0371` по таблице §1.2 диспетчера `00`) и доводят до `100% DONE`.
 
 ---
 
-## 📚 Синхронизированная Навигация по 13 Подробным Томам (65 Волн)
+## 📊 Сводка прогресса (2026-12-14)
+
+| Эшелон | Волны | ✅ DONE | 🟡 PARTIAL | 🔒 В работе | ⏳ Открыто |
+|---|---|---|---|---|---|
+| I–II (08A) | `W01–W14` | `W01`, `W04`, `W05`, `W06A`, `W07`, `W09`, `W10` | — | `W07R`, `W08`, `W11`, `W12A` | `W02`, `W03`, `W06B+`, `W12B`, `W13`, `W14` |
+| III–IV (08B) | `W15–W26` | `W16`, `W17`, `W19`, `W20`, `W22`, `W23-A`, `W24`, `W26` | `W15` (DB-01), `W18` (allocator), `W21` (DDL `0345`) | `W18` (`0344`) | `W23-B`, `W25` |
+| V–VI (08C) | `W27–W37` | `W27`, `W28`, `W29` (= `HYB-01..04`) | — | — | `W30–W37` |
+| VII (08D) | `W38–W42` | — | — | — | все |
+| VIII (08E) | `W43–W48` + `H-38..H-41` | — | — | — | все |
+| IX (08H) | `W49–W52` | `W49A`, `W49B`, `W49C`, `W50`, `W51`, `W52` | — | — | — |
+| X (08I) | `W53–W56` | `W54`, `W56` | — | — | `W53`, `W55` |
+| XI (08K) | `W57A–C` + `H-42` | `W57A`, `W57B` | — | `W57C` | `H-42` |
+| XII (08L) | `W58–W60` | — | — | — | все |
+| XIII (08M) | `W61–W65` + `H-44..H-46` | — | `W61` (P1 ✅, P2 ждёт `H-7`) | `W07R` (часть `W62`) | `W62–W65`, `H-44..H-46` |
+
+> Статус волны меняется только вместе с коммитом в `main` и записью в `SYSTEMIC_ROT_RATCHET.md` (Anti-Paper-Done: каркас/seed = `🟡 PARTIAL`).
+
+## 📚 Синхронизированная навигация по 13 подробным томам (65 волн)
 
 | Том | Эшелоны и Волны | Точный Состав Волн (1-в-1 с текстом томов) |
 |---|---|---|
@@ -48,8 +65,9 @@
 ---
 
 ## 🔗 Связь с Картой Документов (SSOT)
-- [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — монотонный DDL-арбитраж `0344..0363` (`0343` в `main`) и текущие слоты.
+- [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — монотонный DDL-арбитраж `0344..0371` (`0343` в `main`) и текущие слоты.
 - [`04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md) — стратегические развилки и Exit Criteria.
 - [`05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md) — 34 скользкие дыры + 12 бомб мультиязычности.
 - [`06_DEPLOYMENT_RUNBOOK_RF_AND_P0_SLIPPERY_FIX_CONTRACTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/06_DEPLOYMENT_RUNBOOK_RF_AND_P0_SLIPPERY_FIX_CONTRACTS.md) — боевой Runbook РФ (`<= 25k ₽/мес`) и P0-контракты.
-- [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) — полная обойма промпт-карточек `H-1..H-37`.
+- [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) — полная обойма промпт-карточек `H-1..H-46`.
+- [`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md) — активные `🔒` замки и журнал закрытий с хэшами.
