@@ -18,6 +18,7 @@ import { handlePrintAct, handlePrintInvoice } from "./invoicesPrintHelpers.js";
 import { INVOICES_STORAGE_KEY, loadStoredInvoices, saveStoredInvoices } from "./invoicesStorage.js";
 import { DEFAULT_DOM_CHUNK_STEP, DEFAULT_DOM_PAGE_SIZE } from "../../utils/domVirtualizationHelper.js";
 import { useInvoicesData } from "./useInvoicesData.js";
+import { W18FiscalArmorWorkspace } from "./W18FiscalArmorWorkspace.js";
 import { useInvoicesViewLogic, InvoicesToolbar, InvoicesList, InvoicesEmptyState } from "./invoices/index.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
@@ -103,6 +104,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 	const [isInstallmentsModalOpen, setIsInstallmentsModalOpen] = useState<boolean>(false);
 	const [isShiftModalOpen, setIsShiftModalOpen] = useState<boolean>(false);
 	const [isRegisterDrawerOpen, setIsRegisterDrawerOpen] = useState<boolean>(false);
+	const [showFiscalControl, setShowFiscalControl] = useState<boolean>(false);
 	const [activeSplitInvoice, setActiveSplitInvoice] = useState<BillingInvoice | null>(null);
 	const [receiptToPrint, setReceiptToPrint] = useState<BillingInvoice | null>(null);
 	const [refundInvoice, setRefundInvoice] = useState<BillingInvoice | null>(null);
@@ -217,12 +219,20 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 		showToast(`Счет ${generatedNumber} успешно сформирован`, "success");
 	};
 
+	if (showFiscalControl) {
+		return (
+			<div className="w-full flex flex-col text-[var(--ink,#0f172a)] select-none">
+				<W18FiscalArmorWorkspace onBackToInvoices={() => setShowFiscalControl(false)} />
+			</div>
+		);
+	}
+
 	return (
 		<div className="w-full h-full flex flex-col bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] select-none">
 			<InvoicesToolbar
 				invoices={invoices} filterTab={logic.filterTab} setFilterTab={logic.setFilterTab} searchQuery={logic.searchQuery} setSearchQuery={logic.setSearchQuery}
 				onOpenCreate={() => setIsCreateModalOpen(true)} onOpenCashDrawer={() => setIsRegisterDrawerOpen(true)} onOpenShift={() => setIsShiftModalOpen(true)}
-				onOpenInstallments={() => setIsInstallmentsModalOpen(true)} isToolbarMenuOpen={logic.isToolbarMenuOpen} setIsToolbarMenuOpen={logic.setIsToolbarMenuOpen}
+				onOpenInstallments={() => setIsInstallmentsModalOpen(true)} onOpenFiscalControl={() => setShowFiscalControl(true)} isToolbarMenuOpen={logic.isToolbarMenuOpen} setIsToolbarMenuOpen={logic.setIsToolbarMenuOpen}
 				toolbarMenuRef={logic.toolbarMenuRef} onPrintRegistry={() => window.print()} onClose={onClose}
 			/>
 

@@ -91,6 +91,110 @@ export interface Ffd12ReceiptPayload {
 	} | undefined;
 }
 
+export interface Ffd12OrderedTlvEntry {
+	readonly tag: number;
+	readonly value: string | number;
+}
+
+export interface Mine27Shift24hGuardResult {
+	readonly shiftExceeded24h: boolean;
+	readonly rotationRequired: boolean;
+	readonly elapsedMinutes: number | null;
+	readonly remainingMinutes: number | null;
+	readonly expiresAtIso: string | null;
+}
+
+const MINE27_SHIFT_THRESHOLD_MINUTES = 23 * 60 + 55; // 1435 min (23h 55m)
+const MINE27_SHIFT_LIMIT_MINUTES = 24 * 60; // 1440 min (24h)
+
+/**
+ * MINE-27: Checks whether FN shift has reached >= 23h 55m (1435 min) and requires rotation
+ * before dispatching a new fiscal receipt to KKT.
+ */
+export function evaluateFnShift24hMine27Guard(params: {
+	readonly shiftOpenedAt?: Date | string | null | undefined;
+	readonly nowMs?: number | undefined;
+}): Mine27Shift24hGuardResult {
+	if (!params.shiftOpenedAt) {
+		return {
+			shiftExceeded24h: false,
+			rotationRequired: false,
+			elapsedMinutes: null,
+			remainingMinutes: null,
+			expiresAtIso: null,
+		};
+	}
+	const openedMs =
+		params.shiftOpenedAt instanceof Date
+			? params.shiftOpenedAt.getTime()
+			: Date.parse(params.shiftOpenedAt);
+	if (Number.isNaN(openedMs)) {
+		return {
+			shiftExceeded24h: false,
+			rotationRequired: false,
+			elapsedMinutes: null,
+			remainingMinutes: null,
+			expiresAtIso: null,
+		};
+	}
+	const nowMs = params.nowMs ?? Date.now();
+	const elapsedMinutes = Math.max(0, Math.floor((nowMs - openedMs) / 60_000));
+	const remainingMinutes = MINE27_SHIFT_LIMIT_MINUTES - elapsedMinutes;
+	const rotationRequired = elapsedMinutes >= MINE27_SHIFT_THRESHOLD_MINUTES;
+	return {
+		shiftExceeded24h: remainingMinutes <= 0,
+		rotationRequired,
+		elapsedMinutes,
+		remainingMinutes,
+		expiresAtIso: new Date(openedMs + MINE27_SHIFT_LIMIT_MINUTES * 60_000).toISOString(),
+	};
+}
+
+/**
+ * Guarantees FFD 1.2 TLV sequence invariant: Tag 10531 (receipt/settlement attribute)
+ * is strictly ordered BEFORE Tag 701 whenever both are emitted.
+ */
+export function assertTag10531StrictlyBeforeTag701(tags: readonly Ffd12OrderedTlvEntry[]): void {
+	const idx10531 = tags.findIndex((entry) => entry.tag === 10531);
+	const idx701 = tags.findIndex((entry) => entry.tag === 701);
+	if (idx10531 === -1) {
+		throw new Error("FFD 1.2 TLV invariant violation: Tag 10531 is missing");
+	}
+	if (idx701 !== -1 && idx10531 > idx701) {
+		throw new Error(
+			`FFD 1.2 TLV invariant violation: Tag 10531 (index ${idx10531}) must precede Tag 701 (index ${idx701})`,
+		);
+	}
+}
+
+export function buildOrderedFfd12TlvTags(
+	receipt: Ffd12ReceiptPayload,
+	options?: { readonly includeTag701Value?: string | undefined },
+): Ffd12OrderedTlvEntry[] {
+	const entries: Ffd12OrderedTlvEntry[] = [
+		{ tag: 1054, value: receipt.tag1054_operationType },
+		{ tag: 1055, value: receipt.tag1055_taxationSystem },
+		{ tag: 1021, value: receipt.tag1021_cashierName },
+		// Tag 10531 MUST appear strictly BEFORE Tag 701
+		{ tag: 10531, value: receipt.tag1020_totalRub },
+		{ tag: 1020, value: receipt.tag1020_totalRub },
+		{ tag: 1031, value: receipt.payments.tag1031_cashRub },
+		{ tag: 1081, value: receipt.payments.tag1081_electronicRub },
+		{ tag: 1215, value: receipt.payments.tag1215_prepaidAdvanceOffsetRub },
+	];
+	if (receipt.payments.tag1216_creditRub !== undefined) {
+		entries.push({ tag: 1216, value: receipt.payments.tag1216_creditRub });
+	}
+	if (receipt.tag1192_additionalAttribute) {
+		entries.push({ tag: 1192, value: receipt.tag1192_additionalAttribute });
+	}
+	if (options?.includeTag701Value) {
+		entries.push({ tag: 701, value: options.includeTag701Value });
+	}
+	assertTag10531StrictlyBeforeTag701(entries);
+	return entries;
+}
+
 export interface KktExecutionResult {
 	success: boolean;
 	fnSerial: string;

@@ -12,6 +12,7 @@ import { registerBootstrapRoutes } from "../routes/bootstrapRoutes.js";
 import { registerCatalogsRoutes } from "../routes/catalogsRoutes.js";
 import { registerCommerceMlRoutes } from "../routes/commerceMl.js";
 import { registerEnterpriseData1cRoutes } from "../routes/finance/enterpriseData1cRoutes.js";
+import { registerW18FiscalClearingRoutes } from "../routes/finance/fiscalSagaClearingAcquiringRoutes.js";
 import { registerChatRoutes } from "../routes/chat.js";
 import { registerClinicalRoutes } from "../routes/clinical.js";
 import { registerClinicalImplantRoutes } from "../routes/clinicalImplants.js";
@@ -388,6 +389,9 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Horizon-V3F1F2: Mixed VAT 2026, PaymentFiscalSaga, Branch Offline Leases, Fleet Upgrade & Resource Governor
 	registerV3F1F2FiscalAndFleetRoutes(app);
+
+	// Wave W18 (DDL 0344): Two-phase PaymentFiscalSaga + MINE-27, 3-branch clearing & streaming acquiring reconciliation
+	registerW18FiscalClearingRoutes(app);
 
 	// Horizon-V3-3D: DICOM+STL Registration, All-on-4/6 Biomechanics, Endo/Sinus/Multi-Implant Critics & DENTE-GUIDE-v1
 	await registerRadiology3dRoutes(app);

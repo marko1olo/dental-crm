@@ -51,3 +51,4 @@ export * from "./v3F1F2FiscalAndFleet.js";
 export * from "./v3DigitalDentistry3d.js";
 export * from "./v3AestheticOrthoPerio.js";
 export * from "./i18nCisFiscal.js";
+export * from "./fiscalSagaClearingAcquiring.js";

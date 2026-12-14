@@ -11,7 +11,6 @@ import {
 } from "@dental/shared";
 import {
 	allocateHamiltonWeightsBigInt,
-	splitMixedVatReceiptBigInt,
 	type Ffd12MixedReceiptSummaryBigInt,
 } from "@dental/shared/finance";
 import type { TenantDb } from "../../db/client.js";
@@ -310,23 +309,6 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 		tenders: reconciledTenders,
 	});
 
-	const pureBigIntMixed = splitMixedVatReceiptBigInt({
-		items: hamiltonInputs.map((h, idx) => ({
-			lineNo: idx + 1,
-			lineId: h.lineId,
-			name: h.name,
-			unitPriceKopecks: h.unitPriceKopecks,
-			quantity: BigInt(h.quantity),
-			lineDiscountKopecks: h.lineDiscountKopecks,
-			allowCheckDiscount: h.allowCheckDiscount,
-			vatRate: h.vatRate,
-			isMedicalArt149: h.vatRate === "vat_none",
-		})),
-		globalDiscountKopecks: 0n,
-		loyaltyBonusKopecks: 0n,
-		tenders: reconciledTenders,
-	});
-
 	if (allocated.lines.length > 0) {
 		const existingAllocs = await tx
 			.select({ id: paymentFiscalLineAllocations.id })
@@ -419,7 +401,7 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 
 	return {
 		ffdPayload,
-		ffd12Summary: pureBigIntMixed.ffd12Summary,
+		ffd12Summary: allocated.ffd12Summary,
 		knd1151156MedicalBaseKopecks: Number(
 			allocated.knd1151156MedicalBaseKopecks,
 		),

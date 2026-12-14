@@ -4365,18 +4365,6 @@
           "ai"
         ],
         "summary": "POST /api/ai/models/network-online",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
-          }
-        ],
         "security": [
           {
             "bearerAuth": []
@@ -4404,13 +4392,10 @@
           },
           "403": {
             "description": "Insufficient RBAC permission or tenant mismatch"
-          },
-          "409": {
-            "description": "Idempotency conflict or closed accounting period"
           }
         },
-        "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:83",
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:82",
         "x-dente-mounted": true,
         "x-dente-permission": "agent.read"
       }
@@ -4422,18 +4407,6 @@
           "ai"
         ],
         "summary": "POST /api/ai/models/sync",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4490,12 +4463,9 @@
           },
           "403": {
             "description": "Insufficient RBAC permission or tenant mismatch"
-          },
-          "409": {
-            "description": "Idempotency conflict or closed accounting period"
           }
         },
-        "x-dente-factory": "tenant_mutation",
+        "x-dente-factory": "stream_route",
         "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:64",
         "x-dente-mounted": true,
         "x-dente-permission": "agent.write"
@@ -4688,7 +4658,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:148",
+        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:144",
         "x-dente-mounted": true,
         "x-dente-permission": "clinical.write"
       }
@@ -15152,7 +15122,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:200",
+        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:203",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       }
@@ -15190,7 +15160,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:300",
+        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:303",
         "x-dente-mounted": true
       }
     },
@@ -15241,7 +15211,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:250",
+        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:253",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(settings.read|communications.read)"
       }
@@ -15365,7 +15335,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:108",
+        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:111",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.write"
       }
@@ -80294,18 +80264,6 @@
           "speech"
         ],
         "summary": "POST /api/speech/on-device/download",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -80355,13 +80313,10 @@
           },
           "403": {
             "description": "Insufficient RBAC permission or tenant mismatch"
-          },
-          "409": {
-            "description": "Idempotency conflict or closed accounting period"
           }
         },
-        "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:112",
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:110",
         "x-dente-mounted": true,
         "x-dente-permission": "agent.write"
       }
@@ -80412,13 +80367,10 @@
           },
           "403": {
             "description": "Insufficient RBAC permission or tenant mismatch"
-          },
-          "409": {
-            "description": "Idempotency conflict or closed accounting period"
           }
         },
-        "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:129",
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:126",
         "x-dente-mounted": true,
         "x-dente-permission": "agent.write"
       }
@@ -80460,7 +80412,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:99",
+        "x-dente-source": "apps/api/src/routes/aiModelsSyncRoutes.ts:97",
         "x-dente-mounted": true,
         "x-dente-permission": "agent.read"
       }
@@ -90238,6 +90190,688 @@
         "x-dente-permission": "anyOf(payroll.read|payroll.read.own|schedule.read|clinical.read)"
       }
     },
+    "/api/v1/finance/acquiring/reconcile": {
+      "get": {
+        "operationId": "get_api_v1_finance_acquiring_reconcile",
+        "tags": [
+          "finance"
+        ],
+        "summary": "GET /api/v1/finance/acquiring/reconcile",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/finance/fiscalSagaClearingAcquiringRoutes.ts:252",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.read"
+      },
+      "post": {
+        "operationId": "post_api_v1_finance_acquiring_reconcile",
+        "tags": [
+          "finance"
+        ],
+        "summary": "POST /api/v1/finance/acquiring/reconcile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "clinicId": {
+                    "type": {}
+                  },
+                  "bankProvider": {
+                    "type": {}
+                  },
+                  "sourceFormat": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "sourceFilename": {
+                    "type": {}
+                  },
+                  "reconciliationDate": {
+                    "type": {}
+                  },
+                  "contentBase64": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/finance/fiscalSagaClearingAcquiringRoutes.ts:269",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/v1/finance/clearing/batches/settle": {
+      "post": {
+        "operationId": "post_api_v1_finance_clearing_batches_settle",
+        "tags": [
+          "finance"
+        ],
+        "summary": "POST /api/v1/finance/clearing/batches/settle",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "clinicId": {
+                    "type": {}
+                  },
+                  "fromClinicId": {
+                    "type": {}
+                  },
+                  "toClinicId": {
+                    "type": {}
+                  },
+                  "periodYm": {
+                    "type": {}
+                  },
+                  "actNumber": {
+                    "type": {}
+                  },
+                  "notes": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/finance/fiscalSagaClearingAcquiringRoutes.ts:226",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/v1/finance/clearing/entries": {
+      "post": {
+        "operationId": "post_api_v1_finance_clearing_entries",
+        "tags": [
+          "finance"
+        ],
+        "summary": "POST /api/v1/finance/clearing/entries",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "fromClinicId": {
+                    "type": {}
+                  },
+                  "viaClinicId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "toClinicId": {
+                    "type": {}
+                  },
+                  "patientId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "paymentId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "amountKopecks": {
+                    "anyOf": [
+                      {
+                        "type": {}
+                      },
+                      {
+                        "type": {}
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "businessDate": {
+                    "type": {}
+                  },
+                  "memo": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/finance/fiscalSagaClearingAcquiringRoutes.ts:200",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/v1/finance/clearing/summary": {
+      "get": {
+        "operationId": "get_api_v1_finance_clearing_summary",
+        "tags": [
+          "finance"
+        ],
+        "summary": "GET /api/v1/finance/clearing/summary",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/finance/fiscalSagaClearingAcquiringRoutes.ts:174",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.read"
+      }
+    },
+    "/api/v1/finance/fiscal-saga/execute": {
+      "post": {
+        "operationId": "post_api_v1_finance_fiscal_saga_execute",
+        "tags": [
+          "finance"
+        ],
+        "summary": "POST /api/v1/finance/fiscal-saga/execute",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "clinicId": {
+                    "type": {}
+                  },
+                  "paymentId": {
+                    "type": {}
+                  },
+                  "invoiceId": {
+                    "type": {}
+                  },
+                  "idempotencyKey": {
+                    "type": {}
+                  },
+                  "operationType": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "taxationSystem": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "cashierFullName": {
+                    "type": {}
+                  },
+                  "customerContact": {
+                    "type": {}
+                  },
+                  "shiftOpenedAt": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "autoRotateShift": {
+                    "type": {}
+                  },
+                  "globalDiscountKopecks": {
+                    "anyOf": [
+                      {
+                        "type": {}
+                      },
+                      {
+                        "type": {}
+                      }
+                    ]
+                  },
+                  "loyaltyBonusKopecks": {
+                    "anyOf": [
+                      {
+                        "type": {}
+                      },
+                      {
+                        "type": {}
+                      }
+                    ]
+                  },
+                  "tenders": {
+                    "type": {},
+                    "properties": {
+                      "cashKopecks": {
+                        "type": {}
+                      },
+                      "cardKopecks": {
+                        "type": {}
+                      },
+                      "sbpKopecks": {
+                        "type": {}
+                      },
+                      "advanceKopecks": {
+                        "type": {}
+                      },
+                      "creditKopecks": {
+                        "type": {}
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "items": {
+                    "type": {},
+                    "items": {
+                      "type": {},
+                      "properties": {
+                        "lineId": {
+                          "type": {}
+                        },
+                        "invoiceItemId": {
+                          "type": {}
+                        },
+                        "serviceCatalogItemId": {
+                          "type": {}
+                        },
+                        "name": {
+                          "type": {}
+                        },
+                        "fiscalCategory": {
+                          "type": {},
+                          "enum": [
+                            {},
+                            {},
+                            {},
+                            {},
+                            {}
+                          ]
+                        },
+                        "paymentSubject": {
+                          "type": {},
+                          "enum": [
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {}
+                          ]
+                        },
+                        "vatRateOverride": {
+                          "type": [
+                            {},
+                            {}
+                          ],
+                          "enum": [
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {}
+                          ]
+                        },
+                        "unitPriceKopecks": {
+                          "type": {}
+                        },
+                        "quantity": {
+                          "type": {}
+                        },
+                        "lineDiscountKopecks": {
+                          "type": {}
+                        },
+                        "allowCheckDiscount": {
+                          "type": {}
+                        },
+                        "isMedicalTaxDeductible": {
+                          "type": {}
+                        },
+                        "taxDeductionCode": {
+                          "type": [
+                            {},
+                            {}
+                          ],
+                          "enum": [
+                            {},
+                            {}
+                          ]
+                        },
+                        "markingCode": {
+                          "type": [
+                            {},
+                            {}
+                          ]
+                        }
+                      },
+                      "required": [
+                        {},
+                        {},
+                        {}
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "kktRegNumber": {
+                    "type": {}
+                  },
+                  "fnSerial": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/finance/fiscalSagaClearingAcquiringRoutes.ts:105",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/v1/finance/fiscal-saga/jobs": {
+      "get": {
+        "operationId": "get_api_v1_finance_fiscal_saga_jobs",
+        "tags": [
+          "finance"
+        ],
+        "summary": "GET /api/v1/finance/fiscal-saga/jobs",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/finance/fiscalSagaClearingAcquiringRoutes.ts:63",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.read"
+      }
+    },
     "/api/v1/integrations/1c/commerceml/acts": {
       "get": {
         "operationId": "get_api_v1_integrations_1c_commerceml_acts",
@@ -98071,14 +98705,14 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1161,
-    "totalOperations": 1689,
-    "uniquePaths": 1437,
+    "scannedRouteFiles": 1162,
+    "totalOperations": 1696,
+    "uniquePaths": 1443,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 509,
-      "tenant_mutation": 627,
-      "stream_route": 302,
+      "tenant_query": 512,
+      "tenant_mutation": 625,
+      "stream_route": 308,
       "public_route": 218,
       "webhook_route": 30,
       "websocket_upgrade": 3,

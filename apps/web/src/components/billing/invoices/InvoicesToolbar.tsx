@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import { Clock, MoreHorizontal, Plus, Printer, Receipt, Search, ShieldCheck, Wallet, X } from "lucide-react";
+import { Clock, FileCheck2, MoreHorizontal, Plus, Printer, Receipt, Search, ShieldCheck, Wallet, X } from "lucide-react";
 import { DenteButton, DentePopover, DenteSegmented } from "../../ui";
 import type { BillingInvoice, InvoiceFilterTab } from "../invoiceTypes.js";
 
@@ -19,6 +19,7 @@ interface InvoicesToolbarProps {
 	readonly onOpenCashDrawer: () => void;
 	readonly onOpenShift: () => void;
 	readonly onOpenInstallments: () => void;
+	readonly onOpenFiscalControl?: (() => void) | undefined;
 	readonly isToolbarMenuOpen: boolean;
 	readonly setIsToolbarMenuOpen: (v: boolean | ((prev: boolean) => boolean)) => void;
 	readonly toolbarMenuRef: React.RefObject<HTMLDivElement | null>;
@@ -36,6 +37,7 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 	onOpenCashDrawer,
 	onOpenShift,
 	onOpenInstallments,
+	onOpenFiscalControl,
 	isToolbarMenuOpen,
 	setIsToolbarMenuOpen,
 	toolbarMenuRef,
@@ -96,6 +98,18 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 						>
 							Смена
 						</DenteButton>
+						{onOpenFiscalControl && (
+							<DenteButton
+								variant="secondary"
+								size="md"
+								onClick={onOpenFiscalControl}
+								clinicalAutonomy
+								data-testid="btn-invoices-open-fiscal-control"
+								leftIcon={<FileCheck2 className="w-4 h-4 text-[var(--primary)]" />}
+							>
+								Сверка и чеки
+							</DenteButton>
+						)}
 						<DenteButton
 							variant="secondary"
 							size="md"
@@ -129,20 +143,38 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 							}
 						>
 							{(close) => (
-								<DenteButton
-									variant="ghost"
-									size="sm"
-									onClick={() => {
-										close();
-										onPrintRegistry();
-									}}
-									clinicalAutonomy
-									className="w-full justify-start"
-									data-testid="btn-print-invoices-registry"
-									leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
-								>
-									Печать реестра
-								</DenteButton>
+								<div className="flex flex-col gap-1">
+									{onOpenFiscalControl && (
+										<DenteButton
+											variant="ghost"
+											size="sm"
+											onClick={() => {
+												close();
+												onOpenFiscalControl();
+											}}
+											clinicalAutonomy
+											className="w-full justify-start max-sm:min-h-[44px]"
+											data-testid="btn-invoices-open-fiscal-control-mobile"
+											leftIcon={<FileCheck2 className="w-3.5 h-3.5 text-[var(--primary)]" />}
+										>
+											Сверка и чеки
+										</DenteButton>
+									)}
+									<DenteButton
+										variant="ghost"
+										size="sm"
+										onClick={() => {
+											close();
+											onPrintRegistry();
+										}}
+										clinicalAutonomy
+										className="w-full justify-start max-sm:min-h-[44px]"
+										data-testid="btn-print-invoices-registry"
+										leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
+									>
+										Печать реестра
+									</DenteButton>
+								</div>
 							)}
 						</DentePopover>
 					</div>

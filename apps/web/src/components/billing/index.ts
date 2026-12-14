@@ -12,3 +12,5 @@ export * from "./installmentsEngine.js";
 export * from "./PatientInstallmentsModal.js";
 export * from "./sbpQrEngine.js";
 export * from "./SbpDynamicQrCard.js";
+export * from "./W18FiscalArmorWorkspace.js";
+export * from "./w18FiscalClearingApi.js";

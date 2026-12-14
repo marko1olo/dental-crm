@@ -22,5 +22,20 @@ export * from "./sberPosTypes.js";
 export * from "./mixedFiscalReceipt.js";
 export * from "./fiscalBridgeV2Contracts.js";
 export * from "./mixedVatContracts.js";
-export * from "./hamiltonAllocator.js";
+export {
+	type TenderRowBigInt,
+	type HamiltonItemInputBigInt,
+	type AllocateMixedReceiptBigIntInput,
+	type AllocateMixedReceiptBigIntResult,
+	type ExistingLineAllocationForRefund,
+	type MonotonicItemRefundLineResult,
+	type KndAllocationProjection,
+	roundHalfUpBigInt,
+	computeExactVatBigInt,
+	allocateHamiltonBigInt,
+	allocateTenderMatrixBigInt,
+	allocateMixedReceiptBigInt,
+	allocateMonotonicRefundByItemsBigInt,
+	computeKnd1151156MedicalBaseFromAllocations,
+} from "../finance/hamiltonFiscalAdapter.js";
 export * from "./resourceGovernorContracts.js";

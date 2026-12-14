@@ -30,6 +30,8 @@ export * from "./treatmentBudgetEngine.js";
 export * from "./accountingExportEngine.js";
 export * from "./paymentRefundNormalization.js";
 export * from "./hamiltonAllocator.js";
+export * from "./hamiltonFiscalAdapter.js";
+export * from "./w18FiscalClearingSchemas.js";
 export {
 	clinicOperatingExpenseCategorySchema,
 	type ClinicOperatingExpenseCategory,
