@@ -55,8 +55,28 @@ const repositoryRoot = path.resolve(
 
 export const apiSourceRoot = path.join(repositoryRoot, "apps", "api", "src");
 export const webSourceRoot = path.join(repositoryRoot, "apps", "web", "src");
+export const electronRoot = path.join(repositoryRoot, "electron");
 export const apiRoutesRoot = path.join(apiSourceRoot, "routes");
 export const apiServerFile = path.join(apiSourceRoot, "server.ts");
+
+const URL_WRAPPER_NAMES = new Set([
+	"resolveApiUrl",
+	"apiPath",
+	"buildUrl",
+	"resolveTargetUrl",
+]);
+
+const HTTP_FETCH_CALLEES = new Set(["fetch", "fetchImpl", "fetchFn"]);
+
+const VALID_HTTP_METHODS = new Set([
+	"GET",
+	"POST",
+	"PUT",
+	"PATCH",
+	"DELETE",
+	"HEAD",
+	"OPTIONS",
+]);
 
 /** Глаголы, которыми Fastify регистрирует маршрут. */
 const ROUTE_METHODS = new Set([
@@ -124,17 +144,309 @@ export function sourceFiles(directory, extensions) {
 }
 
 function parseSource(file, source) {
+	const kind = file.endsWith(".tsx")
+		? ts.ScriptKind.TSX
+		: file.endsWith(".ts")
+			? ts.ScriptKind.TS
+			: ts.ScriptKind.JS;
 	return ts.createSourceFile(
 		file,
 		source,
 		ts.ScriptTarget.Latest,
 		/* setParentNodes */ false,
-		file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+		kind,
 	);
 }
 
 function lineOf(parsed, node) {
 	return parsed.getLineAndCharacterOfPosition(node.getStart(parsed)).line + 1;
+}
+
+function unwrapTypeExpr(node) {
+	let cur = node;
+	while (
+		cur &&
+		(ts.isParenthesizedExpression(cur) ||
+			ts.isAsExpression(cur) ||
+			ts.isTypeAssertionExpression(cur) ||
+			ts.isSatisfiesExpression(cur) ||
+			ts.isNonNullExpression(cur))
+	) {
+		cur = cur.expression;
+	}
+	return cur;
+}
+
+function combineCandidateLists(leftList, rightList, maxItems = 16) {
+	const out = [];
+	const seen = new Set();
+	for (const l of leftList) {
+		for (const r of rightList) {
+			const combined = `${l}${r}`;
+			if (!seen.has(combined)) {
+				seen.add(combined);
+				out.push(combined);
+				if (out.length >= maxItems) return out;
+			}
+		}
+	}
+	return out;
+}
+
+function uniqueStrings(items) {
+	const out = [];
+	const seen = new Set();
+	for (const item of items) {
+		if (!seen.has(item)) {
+			seen.add(item);
+			out.push(item);
+		}
+	}
+	return out;
+}
+
+/**
+ * Resolves all candidate string values for an AST expression using scoped variables
+ * and optional same-file URL helper functions.
+ */
+function resolveExprCandidates(node, resolve, localUrlFns = null, depth = 0) {
+	if (node === undefined || depth > 8) return [];
+	const cur = unwrapTypeExpr(node);
+	if (cur === undefined) return [];
+
+	if (ts.isStringLiteralLike(cur)) return [cur.text];
+
+	if (ts.isIdentifier(cur)) {
+		const bound = resolve?.get(cur.text);
+		if (!bound) return [];
+		return Array.isArray(bound) ? bound : [bound];
+	}
+
+	if (ts.isArrayLiteralExpression(cur)) {
+		const collected = [];
+		for (const el of cur.elements) {
+			collected.push(...resolveExprCandidates(el, resolve, localUrlFns, depth + 1));
+		}
+		return uniqueStrings(collected);
+	}
+
+	if (ts.isTemplateExpression(cur)) {
+		let acc = [cur.head.text];
+		for (const span of cur.templateSpans) {
+			const spanCands = resolveExprCandidates(
+				span.expression,
+				resolve,
+				localUrlFns,
+				depth + 1,
+			);
+			const shouldSubstitute =
+				spanCands.length > 0 &&
+				spanCands.every(
+					(c) =>
+						c.length > 0 &&
+						!c.startsWith("?") &&
+						!c.startsWith("#") &&
+						(!c.includes("${}") || c.includes("/api")),
+				);
+			const segs = shouldSubstitute ? spanCands : ["${}"];
+			acc = combineCandidateLists(
+				acc,
+				segs.map((s) => `${s}${span.literal.text}`),
+			);
+		}
+		return acc;
+	}
+
+	if (
+		ts.isBinaryExpression(cur) &&
+		cur.operatorToken.kind === ts.SyntaxKind.PlusToken
+	) {
+		const left = resolveExprCandidates(cur.left, resolve, localUrlFns, depth + 1);
+		const right = resolveExprCandidates(cur.right, resolve, localUrlFns, depth + 1);
+		if (left.length === 0 && right.length === 0) return [];
+		return combineCandidateLists(
+			left.length > 0 ? left : ["${}"],
+			right.length > 0 ? right : ["${}"],
+		);
+	}
+
+	if (
+		ts.isBinaryExpression(cur) &&
+		(cur.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+			cur.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+	) {
+		const right = resolveExprCandidates(cur.right, resolve, localUrlFns, depth + 1);
+		const left = resolveExprCandidates(cur.left, resolve, localUrlFns, depth + 1);
+		if (left.length > 0 && right.length > 0) {
+			const bothApi =
+				left.some((c) => c.includes("/api")) &&
+				right.some((c) => c.includes("/api"));
+			return bothApi ? uniqueStrings([...left, ...right]) : left;
+		}
+		return right.length > 0 ? right : left;
+	}
+
+	if (ts.isConditionalExpression(cur)) {
+		const whenTrue = resolveExprCandidates(
+			cur.whenTrue,
+			resolve,
+			localUrlFns,
+			depth + 1,
+		);
+		const whenFalse = resolveExprCandidates(
+			cur.whenFalse,
+			resolve,
+			localUrlFns,
+			depth + 1,
+		);
+		return uniqueStrings([...whenTrue, ...whenFalse]);
+	}
+
+	if (
+		ts.isNewExpression(cur) &&
+		ts.isIdentifier(cur.expression) &&
+		cur.expression.text === "URL" &&
+		cur.arguments &&
+		cur.arguments.length > 0
+	) {
+		return resolveExprCandidates(cur.arguments[0], resolve, localUrlFns, depth + 1);
+	}
+
+	if (ts.isCallExpression(cur)) {
+		const name = calleeName(cur.expression);
+		if (name !== null && URL_WRAPPER_NAMES.has(name) && cur.arguments.length > 0) {
+			return resolveExprCandidates(cur.arguments[0], resolve, localUrlFns, depth + 1);
+		}
+		if (name === "String" && cur.arguments.length > 0) {
+			return resolveExprCandidates(cur.arguments[0], resolve, localUrlFns, depth + 1);
+		}
+		if (
+			ts.isPropertyAccessExpression(cur.expression) &&
+			cur.expression.name.text === "toString" &&
+			cur.arguments.length === 0
+		) {
+			const target = resolveExprCandidates(
+				cur.expression.expression,
+				resolve,
+				localUrlFns,
+				depth + 1,
+			);
+			if (target.length > 0) return target;
+		}
+		if ((name === "useMemo" || name === "useCallback") && cur.arguments.length > 0) {
+			const cb = unwrapTypeExpr(cur.arguments[0]);
+			if (cb && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))) {
+				const innerConsts = [];
+				const innerReturns = [];
+				if (ts.isBlock(cb.body)) {
+					const scanMemo = (n) => {
+						if (
+							n !== cb.body &&
+							(ts.isArrowFunction(n) ||
+								ts.isFunctionExpression(n) ||
+								ts.isFunctionDeclaration(n))
+						) {
+							return;
+						}
+						if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+							innerConsts.push([n.name.text, n.initializer]);
+						}
+						if (ts.isReturnStatement(n) && n.expression) {
+							innerReturns.push(n.expression);
+						}
+						ts.forEachChild(n, scanMemo);
+					};
+					scanMemo(cb.body);
+				} else if (cb.body) {
+					innerReturns.push(cb.body);
+				}
+				const memoScope = new Map(resolve ?? []);
+				for (const [k, initExpr] of innerConsts) {
+					const val = resolveExprCandidates(initExpr, memoScope, localUrlFns, depth + 1);
+					if (val.length > 0) memoScope.set(k, val);
+				}
+				const memoCollected = [];
+				for (const ret of innerReturns) {
+					memoCollected.push(
+						...resolveExprCandidates(ret, memoScope, localUrlFns, depth + 1),
+					);
+				}
+				if (memoCollected.length > 0) return uniqueStrings(memoCollected);
+			}
+		}
+		if (name !== null && localUrlFns?.has(name)) {
+			const helper = localUrlFns.get(name);
+			const callScope = new Map([
+				...(helper.fileConstants ?? []),
+				...(resolve ?? []),
+			]);
+			helper.params.forEach((paramName, idx) => {
+				if (!paramName) return;
+				const argNode = cur.arguments[idx];
+				if (argNode !== undefined) {
+					const argCands = resolveExprCandidates(argNode, resolve, localUrlFns, depth + 1);
+					if (argCands.length > 0) {
+						callScope.set(paramName, argCands);
+					} else {
+						callScope.delete(paramName);
+					}
+				}
+			});
+			if (helper.localConsts) {
+				for (const [varName, initExpr] of helper.localConsts) {
+					const val = resolveExprCandidates(initExpr, callScope, localUrlFns, depth + 1);
+					if (val.length > 0) callScope.set(varName, val);
+				}
+			}
+			const collected = [];
+			for (const retExpr of helper.returnExprs) {
+				collected.push(...resolveExprCandidates(retExpr, callScope, localUrlFns, depth + 1));
+			}
+			return uniqueStrings(collected);
+		}
+	}
+
+	return [];
+}
+
+function resolveUrlArgCandidates(node, resolve, localUrlFns) {
+	const direct = resolveExprCandidates(node, resolve, localUrlFns);
+	if (direct.length > 0) return direct;
+	const cur = unwrapTypeExpr(node);
+	if (!cur || (!ts.isArrowFunction(cur) && !ts.isFunctionExpression(cur))) return [];
+	const fnScope = new Map(resolve ?? []);
+	for (const p of cur.parameters) {
+		if (ts.isIdentifier(p.name)) fnScope.delete(p.name.text);
+	}
+	const innerReturns = [];
+	if (ts.isBlock(cur.body)) {
+		const scan = (n) => {
+			if (
+				n !== cur.body &&
+				(ts.isArrowFunction(n) ||
+					ts.isFunctionExpression(n) ||
+					ts.isFunctionDeclaration(n))
+			) {
+				return;
+			}
+			if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+				const v = resolveExprCandidates(n.initializer, fnScope, localUrlFns);
+				if (v.length > 0) fnScope.set(n.name.text, v);
+			}
+			if (ts.isReturnStatement(n) && n.expression) {
+				innerReturns.push(n.expression);
+			}
+			ts.forEachChild(n, scan);
+		};
+		scan(cur.body);
+	} else if (cur.body) {
+		innerReturns.push(cur.body);
+	}
+	const out = [];
+	for (const ret of innerReturns) {
+		out.push(...resolveExprCandidates(ret, fnScope, localUrlFns));
+	}
+	return uniqueStrings(out);
 }
 
 /**
@@ -146,50 +458,8 @@ function lineOf(parsed, node) {
  */
 function literalText(node, resolve) {
 	if (node === undefined) return null;
-	if (ts.isStringLiteralLike(node)) return node.text;
-	/*
-	 * Имя вместо адреса. С картой известных постоянных оно разворачивается, без
-	 * карты остаётся неизвестным. Разворачивать обязательно: в дереве живут и
-	 * `fetch(uiPreferencesServerPath)`, и `fetch(clinicProfileEndpoint)`, где в
-	 * постоянной лежит обычный литерал `/api/…`.
-	 */
-	if (ts.isIdentifier(node)) return resolve?.get(node.text) ?? null;
-	if (ts.isTemplateExpression(node)) {
-		let text = node.head.text;
-		for (const span of node.templateSpans) {
-			const substituted = ts.isIdentifier(span.expression)
-				? resolve?.get(span.expression.text)
-				: undefined;
-			text += `${substituted ?? "${}"}${span.literal.text}`;
-		}
-		return text;
-	}
-	/* Склейка строк: "/api/patients/" + id. Оба конца сводятся к одному тексту. */
-	if (
-		ts.isBinaryExpression(node) &&
-		node.operatorToken.kind === ts.SyntaxKind.PlusToken
-	) {
-		const left = literalText(node.left, resolve);
-		const right = literalText(node.right, resolve);
-		if (left === null && right === null) return null;
-		return `${left ?? "${}"}${right ?? "${}"}`;
-	}
-	/*
-	 * `import.meta.env.VITE_API_URL ?? "http://localhost:4100/api"` — основание
-	 * адреса с запасным значением. Берётся ЗАПАСНОЕ: именно оно стоит в коде и
-	 * именно оно действует, когда переменная окружения не задана.
-	 *
-	 * ЧЕСТНАЯ ГРАНИЦА. Если переменная задана и указывает на другой хост, разбор
-	 * этого не увидит. Для вопроса «кто зовёт этот маршрут» это безвредно: хост
-	 * меняется, а хвост пути — нет, а сводятся маршруты по хвосту.
-	 */
-	if (
-		ts.isBinaryExpression(node) &&
-		node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
-	) {
-		return literalText(node.right, resolve) ?? literalText(node.left, resolve);
-	}
-	return null;
+	const candidates = resolveExprCandidates(node, resolve);
+	return candidates.length > 0 ? candidates[0] : null;
 }
 
 /**
@@ -580,11 +850,15 @@ export function collectServerRoutes() {
 
 /** Файл проверки, а не рабочий экран. Вызов из теста — не пользователь маршрута. */
 export function isTestFile(file) {
+	const norm = file.replaceAll("\\", "/");
 	return (
-		file.endsWith(".test.ts") ||
-		file.endsWith(".test.tsx") ||
-		file.includes(`${path.sep}tests${path.sep}`) ||
-		file.includes(`${path.sep}__tests__${path.sep}`)
+		norm.endsWith(".test.ts") ||
+		norm.endsWith(".test.tsx") ||
+		norm.endsWith(".test.mjs") ||
+		norm.endsWith(".test.cjs") ||
+		norm.endsWith(".test.js") ||
+		norm.includes("/tests/") ||
+		norm.includes("/__tests__/")
 	);
 }
 
@@ -605,34 +879,112 @@ function apiPathInside(text) {
 	return stop < 0 ? tail : tail.slice(0, stop);
 }
 
-/** Метод из второго аргумента `fetch`. `null` — утверждать нельзя. */
-function methodFromInit(node) {
-	if (node === undefined) return "GET";
-	if (!ts.isObjectLiteralExpression(node)) return null;
-	for (const property of node.properties) {
-		if (ts.isSpreadAssignment(property)) return null;
-		if (
-			ts.isShorthandPropertyAssignment(property) &&
-			property.name.text === "method"
-		)
-			return null;
+function spreadCanContainMethod(expr) {
+	const cur = unwrapTypeExpr(expr);
+	if (!cur) return true;
+	if (ts.isObjectLiteralExpression(cur)) {
+		for (const prop of cur.properties) {
+			if (ts.isSpreadAssignment(prop)) {
+				if (spreadCanContainMethod(prop.expression)) return true;
+				continue;
+			}
+			if (ts.isShorthandPropertyAssignment(prop)) {
+				if (prop.name.text === "method") return true;
+				continue;
+			}
+			if (ts.isPropertyAssignment(prop)) {
+				const key =
+					ts.isIdentifier(prop.name) || ts.isStringLiteralLike(prop.name)
+						? prop.name.text
+						: null;
+				if (key === "method") return true;
+			}
+		}
+		return false;
+	}
+	if (ts.isConditionalExpression(cur)) {
+		return spreadCanContainMethod(cur.whenTrue) || spreadCanContainMethod(cur.whenFalse);
+	}
+	if (
+		ts.isBinaryExpression(cur) &&
+		cur.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+	) {
+		return spreadCanContainMethod(cur.right);
+	}
+	return true;
+}
+
+function methodsFromInitCandidates(node, resolve, initScope, localUrlFns) {
+	if (node === undefined) return ["GET"];
+	let cur = unwrapTypeExpr(node);
+	if (ts.isIdentifier(cur) && initScope?.has(cur.text)) {
+		cur = unwrapTypeExpr(initScope.get(cur.text));
+	}
+	if (!cur) return null;
+	if (ts.isConditionalExpression(cur)) {
+		const whenTrue = methodsFromInitCandidates(cur.whenTrue, resolve, initScope, localUrlFns);
+		const whenFalse = methodsFromInitCandidates(cur.whenFalse, resolve, initScope, localUrlFns);
+		if (whenTrue && whenTrue.length > 0 && whenFalse && whenFalse.length > 0) {
+			return uniqueStrings([...whenTrue, ...whenFalse]);
+		}
+		return null;
+	}
+	if (!ts.isObjectLiteralExpression(cur)) return null;
+
+	let hasUnsafeSpread = false;
+	for (const property of cur.properties) {
+		if (ts.isSpreadAssignment(property)) {
+			if (spreadCanContainMethod(property.expression)) {
+				hasUnsafeSpread = true;
+			}
+			continue;
+		}
+		if (ts.isShorthandPropertyAssignment(property)) {
+			if (property.name.text === "method") {
+				const resolved = resolveExprCandidates(property.name, resolve, localUrlFns)
+					.map((v) => v.trim().toUpperCase())
+					.filter((v) => VALID_HTTP_METHODS.has(v));
+				return resolved.length > 0 ? uniqueStrings(resolved) : null;
+			}
+			continue;
+		}
 		if (!ts.isPropertyAssignment(property)) continue;
 		const key =
 			ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name)
 				? property.name.text
 				: null;
 		if (key !== "method") continue;
-		const value = literalText(property.initializer);
-		if (value === null || value.includes("${")) return null;
-		return value.trim().toUpperCase();
+		const resolved = resolveExprCandidates(property.initializer, resolve, localUrlFns)
+			.map((v) => v.trim().toUpperCase())
+			.filter((v) => VALID_HTTP_METHODS.has(v));
+		return resolved.length > 0 ? uniqueStrings(resolved) : null;
 	}
-	return "GET";
+	return hasUnsafeSpread ? null : ["GET"];
+}
+
+/** Метод из второго аргумента `fetch`. `null` — утверждать нельзя. */
+function methodFromInit(node, resolve, initScope, localUrlFns) {
+	const methods = methodsFromInitCandidates(node, resolve, initScope, localUrlFns);
+	return methods && methods.length > 0 ? methods[0] : null;
 }
 
 function calleeName(expression) {
 	if (ts.isIdentifier(expression)) return expression.text;
 	if (ts.isPropertyAccessExpression(expression)) return expression.name.text;
 	return null;
+}
+
+function isHttpFetchCallee(expression) {
+	if (ts.isIdentifier(expression)) return HTTP_FETCH_CALLEES.has(expression.text);
+	if (ts.isPropertyAccessExpression(expression)) {
+		const prop = expression.name.text;
+		if (prop === "fetchImpl" || prop === "fetchFn") return true;
+		if (prop === "fetch" && ts.isIdentifier(expression.expression)) {
+			const obj = expression.expression.text;
+			return obj === "window" || obj === "globalThis" || obj === "self";
+		}
+	}
+	return false;
 }
 
 /**
@@ -647,18 +999,982 @@ function calleeName(expression) {
  *    сказать нельзя НИЧЕГО, и они печатаются как НЕИЗВЕСТНО, а не приписываются
  *    к «никто не зовёт».
  */
+const resolvedImportCache = new Map();
+
+function resolveImportTarget(fromFile, specifier) {
+	if (!specifier.startsWith(".")) return null;
+	const cacheKey = `${fromFile}\0${specifier}`;
+	if (resolvedImportCache.has(cacheKey)) {
+		return resolvedImportCache.get(cacheKey);
+	}
+	const base = path.resolve(path.dirname(fromFile), specifier);
+	const stripped = base.replace(/\.(js|mjs|cjs|ts|tsx)$/, "");
+	const candidates = [
+		base,
+		`${stripped}.ts`,
+		`${stripped}.tsx`,
+		`${stripped}.js`,
+		`${stripped}.mjs`,
+		`${stripped}.cjs`,
+		path.join(base, "index.ts"),
+		path.join(base, "index.tsx"),
+		path.join(base, "index.js"),
+	];
+	const resolved =
+		candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ??
+		null;
+	resolvedImportCache.set(cacheKey, resolved);
+	return resolved;
+}
+
+function extractLocalUrlHelpers(parsed, fileConstants = null) {
+	const helpers = new Map();
+	const registerFn = (name, params, body, isExported = false) => {
+		if (!name || !body) return;
+		const returnExprs = [];
+		const localConsts = [];
+		if (ts.isBlock(body)) {
+			const collectBlock = (node) => {
+				if (
+					node !== body &&
+					(ts.isFunctionDeclaration(node) ||
+						ts.isArrowFunction(node) ||
+						ts.isFunctionExpression(node))
+				) {
+					return;
+				}
+				if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+					localConsts.push([node.name.text, node.initializer]);
+				}
+				if (ts.isReturnStatement(node) && node.expression) {
+					returnExprs.push(node.expression);
+				}
+				ts.forEachChild(node, collectBlock);
+			};
+			collectBlock(body);
+		} else {
+			returnExprs.push(body);
+		}
+		if (returnExprs.length === 0) return;
+		const fullBodyText = body.getText(parsed);
+		if (
+			!fullBodyText.includes("/api") &&
+			!fullBodyText.includes("PATH") &&
+			!fullBodyText.includes("URL") &&
+			!URL_WRAPPER_NAMES.has(name) &&
+			!name.toLowerCase().includes("url") &&
+			!name.toLowerCase().includes("endpoint") &&
+			!name.toLowerCase().includes("path")
+		) {
+			return;
+		}
+		const paramNames = params.map((p) => (ts.isIdentifier(p.name) ? p.name.text : null));
+		const objPropReturnExprs = new Map();
+		for (const retExpr of returnExprs) {
+			const unwrappedRet = unwrapTypeExpr(retExpr);
+			if (unwrappedRet && ts.isObjectLiteralExpression(unwrappedRet)) {
+				for (const prop of unwrappedRet.properties) {
+					if (ts.isShorthandPropertyAssignment(prop)) {
+						const arr = objPropReturnExprs.get(prop.name.text) ?? [];
+						arr.push(prop.name);
+						objPropReturnExprs.set(prop.name.text, arr);
+					} else if (ts.isPropertyAssignment(prop) && (ts.isIdentifier(prop.name) || ts.isStringLiteralLike(prop.name))) {
+						const key = prop.name.text;
+						const arr = objPropReturnExprs.get(key) ?? [];
+						arr.push(prop.initializer);
+						objPropReturnExprs.set(key, arr);
+					}
+				}
+			}
+		}
+		helpers.set(name, {
+			params: paramNames,
+			returnExprs,
+			objPropReturnExprs,
+			localConsts,
+			fileConstants,
+			exported: isExported,
+			hasFixedApiLiteral: fullBodyText.includes("/api/"),
+		});
+	};
+
+	const visit = (node) => {
+		if (ts.isFunctionDeclaration(node) && node.name && node.body) {
+			registerFn(node.name.text, node.parameters, node.body, isExportedStatement(node));
+		} else if (ts.isVariableStatement(node)) {
+			const isExp = isExportedStatement(node);
+			for (const decl of node.declarationList.declarations) {
+				if (
+					ts.isIdentifier(decl.name) &&
+					decl.initializer &&
+					(ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))
+				) {
+					registerFn(decl.name.text, decl.initializer.parameters, decl.initializer.body, isExp);
+				}
+			}
+		}
+		ts.forEachChild(node, visit);
+	};
+	ts.forEachChild(parsed, visit);
+	return helpers;
+}
+
+function isExportedStatement(node) {
+	return Boolean(
+		node.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ExportKeyword),
+	);
+}
+
+function matchParamRef(expr, paramRefsByName, localUrlFns, localVarExprs, depth = 0) {
+	if (depth > 8) return null;
+	const cur = unwrapTypeExpr(expr);
+	if (!cur) return null;
+	if (ts.isIdentifier(cur)) {
+		if (paramRefsByName.has(cur.text)) {
+			return paramRefsByName.get(cur.text);
+		}
+		if (localVarExprs?.has(cur.text)) {
+			return matchParamRef(localVarExprs.get(cur.text), paramRefsByName, localUrlFns, localVarExprs, depth + 1);
+		}
+		return null;
+	}
+	if (ts.isPropertyAccessExpression(cur)) {
+		if (cur.name.text === "current") {
+			return matchParamRef(cur.expression, paramRefsByName, localUrlFns, localVarExprs, depth + 1);
+		}
+		const baseRef = matchParamRef(cur.expression, paramRefsByName, localUrlFns, localVarExprs, depth + 1);
+		if (baseRef?.kind === "param") {
+			return { kind: "paramProp", index: baseRef.index, propPath: [cur.name.text] };
+		}
+		if (baseRef?.kind === "paramProp") {
+			return {
+				kind: "paramProp",
+				index: baseRef.index,
+				propPath: [...baseRef.propPath, cur.name.text],
+			};
+		}
+	}
+	if (ts.isCallExpression(cur)) {
+		const name = calleeName(cur.expression);
+		const urlFn = name !== null ? localUrlFns?.get(name) : undefined;
+		if (
+			name !== null &&
+			(name === "useRef" ||
+				URL_WRAPPER_NAMES.has(name) ||
+				(urlFn && !urlFn.hasFixedApiLiteral)) &&
+			cur.arguments.length > 0
+		) {
+			return matchParamRef(cur.arguments[0], paramRefsByName, localUrlFns, localVarExprs, depth + 1);
+		}
+		const calleeRef = matchParamRef(cur.expression, paramRefsByName, localUrlFns, localVarExprs, depth + 1);
+		if (calleeRef) return calleeRef;
+	}
+	if (ts.isConditionalExpression(cur)) {
+		return (
+			matchParamRef(cur.whenTrue, paramRefsByName, localUrlFns, localVarExprs, depth + 1) ??
+			matchParamRef(cur.whenFalse, paramRefsByName, localUrlFns, localVarExprs, depth + 1)
+		);
+	}
+	return null;
+}
+
+function inferMethodSpecFromInit(initNode, paramRefsByName, localUrlFns, localVarExprs) {
+	if (initNode === undefined) return { kind: "fixed", methods: ["GET"] };
+	const cur = unwrapTypeExpr(initNode);
+	if (!cur) return { kind: "unknown" };
+	if (ts.isIdentifier(cur)) {
+		const ref = paramRefsByName.get(cur.text);
+		if (ref?.kind === "param") {
+			return { kind: "initParam", index: ref.index };
+		}
+		if (localVarExprs?.has(cur.text)) {
+			return inferMethodSpecFromInit(localVarExprs.get(cur.text), paramRefsByName, localUrlFns, localVarExprs);
+		}
+		return { kind: "unknown" };
+	}
+	if (ts.isObjectLiteralExpression(cur)) {
+		let hasUnsafeSpread = false;
+		for (const prop of cur.properties) {
+			if (ts.isSpreadAssignment(prop)) {
+				if (spreadCanContainMethod(prop.expression)) hasUnsafeSpread = true;
+				continue;
+			}
+			let key = null;
+			let valExpr = null;
+			if (ts.isShorthandPropertyAssignment(prop)) {
+				key = prop.name.text;
+				valExpr = prop.name;
+			} else if (ts.isPropertyAssignment(prop)) {
+				key =
+					ts.isIdentifier(prop.name) || ts.isStringLiteralLike(prop.name)
+						? prop.name.text
+						: null;
+				valExpr = prop.initializer;
+			}
+			if (key !== "method" || !valExpr) continue;
+			const paramRef = matchParamRef(valExpr, paramRefsByName, localUrlFns, localVarExprs);
+			if (paramRef?.kind === "param") {
+				return { kind: "methodParam", index: paramRef.index };
+			}
+			if (paramRef?.kind === "paramProp") {
+				return { kind: "initProp", index: paramRef.index, propPath: paramRef.propPath };
+			}
+			const fixed = resolveExprCandidates(valExpr, null, localUrlFns)
+				.map((v) => v.trim().toUpperCase())
+				.filter((v) => VALID_HTTP_METHODS.has(v));
+			if (fixed.length > 0) {
+				return { kind: "fixed", methods: uniqueStrings(fixed) };
+			}
+			return { kind: "unknown" };
+		}
+		return hasUnsafeSpread ? { kind: "unknown" } : { kind: "fixed", methods: ["GET"] };
+	}
+	return { kind: "unknown" };
+}
+
+function collectFunctionWrappersInFile(file, parsed, importedWrappers = new Map()) {
+	const localUrlFns = extractLocalUrlHelpers(parsed);
+	const wrappers = new Map();
+	const exportedNames = new Set();
+
+	const analyzeFn = (name, fnNode, isExported) => {
+		if (!name || !fnNode.body) return;
+		if (isExported) exportedNames.add(name);
+		const paramRefsByName = new Map();
+		fnNode.parameters.forEach((param, idx) => {
+			if (ts.isIdentifier(param.name)) {
+				paramRefsByName.set(param.name.text, { kind: "param", index: idx });
+			} else if (ts.isObjectBindingPattern(param.name)) {
+				for (const el of param.name.elements) {
+					if (ts.isIdentifier(el.name)) {
+						const propName =
+							el.propertyName && ts.isIdentifier(el.propertyName)
+								? el.propertyName.text
+								: el.name.text;
+						paramRefsByName.set(el.name.text, {
+							kind: "paramProp",
+							index: idx,
+							propPath: [propName],
+						});
+					}
+				}
+			}
+		});
+		if (paramRefsByName.size === 0) return;
+
+		const localVarExprs = new Map();
+		let detected = null;
+
+		const scanBody = (node) => {
+			if (detected) return;
+			if (
+				node !== fnNode &&
+				(ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node))
+			) {
+				return;
+			}
+			if (
+				node !== fnNode &&
+				(ts.isArrowFunction(node) || ts.isFunctionExpression(node)) &&
+				node.parameters.length > 0
+			) {
+				const shadowsParam = node.parameters.some(
+					(p) => ts.isIdentifier(p.name) && paramRefsByName.has(p.name.text),
+				);
+				if (shadowsParam) return;
+			}
+			if (ts.isVariableDeclaration(node) && node.initializer) {
+				if (ts.isIdentifier(node.name)) {
+					localVarExprs.set(node.name.text, node.initializer);
+				} else if (ts.isObjectBindingPattern(node.name)) {
+					const baseRef = matchParamRef(node.initializer, paramRefsByName, localUrlFns, localVarExprs);
+					for (const el of node.name.elements) {
+						if (ts.isIdentifier(el.name)) {
+							const srcProp =
+								el.propertyName && ts.isIdentifier(el.propertyName)
+									? el.propertyName.text
+									: el.name.text;
+							if (baseRef?.kind === "param") {
+								paramRefsByName.set(el.name.text, {
+									kind: "paramProp",
+									index: baseRef.index,
+									propPath: [srcProp],
+								});
+							} else if (baseRef?.kind === "paramProp") {
+								paramRefsByName.set(el.name.text, {
+									kind: "paramProp",
+									index: baseRef.index,
+									propPath: [...baseRef.propPath, srcProp],
+								});
+							}
+						}
+					}
+				}
+			}
+			if (ts.isCallExpression(node)) {
+				const callee = calleeName(node.expression);
+				if (isHttpFetchCallee(node.expression) && node.arguments.length >= 1) {
+					const urlParam = matchParamRef(
+						node.arguments[0],
+						paramRefsByName,
+						localUrlFns,
+						localVarExprs,
+					);
+					if (urlParam) {
+						detected = {
+							name,
+							file,
+							exported: isExported,
+							urlParam,
+							methodSpec: inferMethodSpecFromInit(
+								node.arguments[1],
+								paramRefsByName,
+								localUrlFns,
+								localVarExprs,
+							),
+						};
+						return;
+					}
+				} else if (callee !== null && (wrappers.has(callee) || importedWrappers.has(callee))) {
+					const inner = wrappers.get(callee) ?? importedWrappers.get(callee);
+					const innerUrlRes = extractWrapperUrlArgWithRemainder(node, inner);
+					let urlParam = innerUrlRes
+						? matchParamRef(innerUrlRes.node, paramRefsByName, localUrlFns, localVarExprs)
+						: null;
+					if (urlParam && innerUrlRes?.remainingPath?.length) {
+						urlParam =
+							urlParam.kind === "param"
+								? {
+										kind: "paramProp",
+										index: urlParam.index,
+										propPath: innerUrlRes.remainingPath,
+									}
+								: {
+										kind: "paramProp",
+										index: urlParam.index,
+										propPath: [...urlParam.propPath, ...innerUrlRes.remainingPath],
+									};
+					}
+					if (urlParam) {
+						let methodSpec = inner.methodSpec;
+						if (inner.methodSpec.kind === "methodParam") {
+							const mArg = node.arguments[inner.methodSpec.index];
+							const mParam = mArg
+								? matchParamRef(mArg, paramRefsByName, localUrlFns, localVarExprs)
+								: null;
+							if (mParam?.kind === "param") {
+								methodSpec = { kind: "methodParam", index: mParam.index };
+							} else if (mParam?.kind === "paramProp") {
+								methodSpec = { kind: "initProp", index: mParam.index, propPath: mParam.propPath };
+							}
+						} else if (inner.methodSpec.kind === "initProp") {
+							const mRes = extractObjectPropPathWithRemainder(
+								node.arguments[inner.methodSpec.index],
+								inner.methodSpec.propPath,
+							);
+							const mParam = mRes
+								? matchParamRef(mRes.node, paramRefsByName, localUrlFns, localVarExprs)
+								: null;
+							if (mParam) {
+								if (mRes.remainingPath.length > 0) {
+									methodSpec = {
+										kind: "initProp",
+										index: mParam.index,
+										propPath:
+											mParam.kind === "param"
+												? mRes.remainingPath
+												: [...mParam.propPath, ...mRes.remainingPath],
+									};
+								} else if (mParam.kind === "param") {
+									methodSpec = { kind: "methodParam", index: mParam.index };
+								} else if (mParam.kind === "paramProp") {
+									methodSpec = { kind: "initProp", index: mParam.index, propPath: mParam.propPath };
+								}
+							}
+						}
+						detected = {
+							name,
+							file,
+							exported: isExported,
+							urlParam,
+							methodSpec,
+						};
+						return;
+					}
+				}
+			}
+			ts.forEachChild(node, scanBody);
+		};
+		scanBody(fnNode.body);
+		if (detected) {
+			wrappers.set(name, detected);
+		}
+	};
+
+	const walkTop = (node) => {
+		if (ts.isFunctionDeclaration(node) && node.name) {
+			analyzeFn(node.name.text, node, isExportedStatement(node));
+		} else if (ts.isVariableStatement(node)) {
+			const isExp = isExportedStatement(node);
+			for (const decl of node.declarationList.declarations) {
+				if (
+					ts.isIdentifier(decl.name) &&
+					decl.initializer &&
+					(ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))
+				) {
+					analyzeFn(decl.name.text, decl.initializer, isExp);
+				}
+			}
+		} else if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name)) {
+			const init = unwrapTypeExpr(node.initializer);
+			if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+				analyzeFn(node.name.text, init, false);
+			}
+		}
+		ts.forEachChild(node, walkTop);
+	};
+	ts.forEachChild(parsed, walkTop);
+
+	return { wrappers, exportedNames };
+}
+
+function extractObjectPropPathWithRemainder(rootExpr, propPath) {
+	let cur = unwrapTypeExpr(rootExpr);
+	if (!cur) return undefined;
+	for (let i = 0; i < propPath.length; i++) {
+		const keyName = propPath[i];
+		if (!cur || !ts.isObjectLiteralExpression(cur)) {
+			return { node: cur, remainingPath: propPath.slice(i) };
+		}
+		let found = undefined;
+		for (const prop of cur.properties) {
+			if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === keyName) {
+				found = prop.name;
+				break;
+			}
+			if (ts.isPropertyAssignment(prop)) {
+				const key =
+					ts.isIdentifier(prop.name) || ts.isStringLiteralLike(prop.name)
+						? prop.name.text
+						: null;
+				if (key === keyName) {
+					found = prop.initializer;
+					break;
+				}
+			}
+		}
+		if (found === undefined) return undefined;
+		cur = unwrapTypeExpr(found);
+	}
+	return { node: cur, remainingPath: [] };
+}
+
+function extractObjectPropPath(rootExpr, propPath) {
+	const res = extractObjectPropPathWithRemainder(rootExpr, propPath);
+	if (!res || res.remainingPath.length > 0) return undefined;
+	return res.node;
+}
+
+function extractWrapperUrlArgWithRemainder(callNode, wrapper) {
+	const arg = callNode.arguments[wrapper.urlParam.index];
+	if (!arg) return undefined;
+	if (wrapper.urlParam.kind === "param") {
+		return { node: arg, remainingPath: [] };
+	}
+	return extractObjectPropPathWithRemainder(arg, wrapper.urlParam.propPath);
+}
+
+function extractWrapperUrlArgNode(callNode, wrapper) {
+	const arg = callNode.arguments[wrapper.urlParam.index];
+	if (!arg) return undefined;
+	if (wrapper.urlParam.kind === "param") return arg;
+	return extractObjectPropPath(arg, wrapper.urlParam.propPath);
+}
+
+function resolveWrapperMethods(callNode, wrapper, resolve, initScope, localUrlFns) {
+	const spec = wrapper.methodSpec;
+	if (spec.kind === "fixed") return spec.methods;
+	if (spec.kind === "methodParam") {
+		const mArg = callNode.arguments[spec.index];
+		const resolved = resolveExprCandidates(mArg, resolve, localUrlFns)
+			.map((v) => v.trim().toUpperCase())
+			.filter((v) => VALID_HTTP_METHODS.has(v));
+		return resolved.length > 0 ? uniqueStrings(resolved) : null;
+	}
+	if (spec.kind === "initParam") {
+		return methodsFromInitCandidates(
+			callNode.arguments[spec.index],
+			resolve,
+			initScope,
+			localUrlFns,
+		);
+	}
+	if (spec.kind === "initProp") {
+		const val = extractObjectPropPath(callNode.arguments[spec.index], spec.propPath);
+		if (val) {
+			const resolved = resolveExprCandidates(val, resolve, localUrlFns)
+				.map((v) => v.trim().toUpperCase())
+				.filter((v) => VALID_HTTP_METHODS.has(v));
+			return resolved.length > 0 ? uniqueStrings(resolved) : null;
+		}
+		return null;
+	}
+	return null;
+}
+
 export function collectClientUsage() {
-	const files = sourceFiles(webSourceRoot, [".ts", ".tsx"]);
+	const webFiles = sourceFiles(webSourceRoot, [".ts", ".tsx"]);
+	const electronFiles = sourceFiles(electronRoot, [
+		".ts",
+		".tsx",
+		".js",
+		".mjs",
+		".cjs",
+	]);
+	const files = [...webFiles, ...electronFiles];
+	const parsedEntries = [];
+	const exportedWrappersByFile = new Map();
+	const exportedConstantsByFile = new Map();
+	const exportedUrlFnsByFile = new Map();
+
+	for (const file of files) {
+		const source = readFileSync(file, "utf8");
+		if (
+			!source.includes("/api") &&
+			!source.includes("fetch") &&
+			!source.includes("export ") &&
+			!source.includes("settingsGet") &&
+			!source.includes("settingsMutate") &&
+			!source.includes("settingsDownload") &&
+			!source.includes("settingsRequest") &&
+			!source.includes("settingsOpenEventStream") &&
+			!source.includes("postDocumentMutation") &&
+			!source.includes("postLoyaltyJson") &&
+			!source.includes("requestStaffMutation")
+		) {
+			continue;
+		}
+		const parsed = parseSource(file, source);
+		parsedEntries.push({ file, source, parsed });
+	}
+
+	// Pass 0: exported constants & URL helper functions (plus local file constants)
+	for (const entry of parsedEntries) {
+		const modConsts = new Map();
+		const expConsts = new Map();
+		const preUrlFns = extractLocalUrlHelpers(entry.parsed, modConsts);
+		for (const stmt of entry.parsed.statements) {
+			if (!ts.isVariableStatement(stmt)) continue;
+			const isExp = isExportedStatement(stmt);
+			for (const decl of stmt.declarationList.declarations) {
+				if (!ts.isIdentifier(decl.name) || decl.initializer === undefined) continue;
+				const cands = resolveExprCandidates(decl.initializer, modConsts, preUrlFns);
+				if (cands.length > 0) {
+					modConsts.set(decl.name.text, cands);
+					if (isExp && cands.some((c) => c.includes("/api"))) {
+						expConsts.set(decl.name.text, cands);
+					}
+				}
+			}
+		}
+		if (expConsts.size > 0) exportedConstantsByFile.set(entry.file, expConsts);
+
+		const expUrlFns = new Map();
+		for (const [fnName, desc] of preUrlFns) {
+			if (desc.exported) expUrlFns.set(fnName, desc);
+		}
+		if (expUrlFns.size > 0) exportedUrlFnsByFile.set(entry.file, expUrlFns);
+	}
+
+	// Propagate barrel re-exports (export { ... } from "...", export * from "...", or import+export { ... }) up to 5 hops
+	for (let hop = 0; hop < 5; hop++) {
+		let changed = false;
+		for (const entry of parsedEntries) {
+			for (const stmt of entry.parsed.statements) {
+				if (!ts.isExportDeclaration(stmt)) continue;
+				if (!stmt.moduleSpecifier) {
+					if (stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+						const propagateLocalReexport = (registry) => {
+							const imported = collectImportedMap(entry.file, entry.parsed, registry);
+							if (imported.size === 0) return;
+							let dstMap = registry.get(entry.file);
+							for (const el of stmt.exportClause.elements) {
+								const orig = el.propertyName ? el.propertyName.text : el.name.text;
+								const expName = el.name.text;
+								const val = imported.get(orig);
+								if (val !== undefined) {
+									if (!dstMap) {
+										dstMap = new Map();
+										registry.set(entry.file, dstMap);
+									}
+									if (!dstMap.has(expName)) {
+										dstMap.set(expName, val);
+										changed = true;
+									}
+								}
+							}
+						};
+						propagateLocalReexport(exportedConstantsByFile);
+						propagateLocalReexport(exportedUrlFnsByFile);
+					}
+					continue;
+				}
+				if (!ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+				const target = resolveImportTarget(entry.file, stmt.moduleSpecifier.text);
+				if (!target) continue;
+				const propagateMap = (registry) => {
+					const srcMap = registry.get(target);
+					if (!srcMap) return;
+					let dstMap = registry.get(entry.file);
+					if (!dstMap) {
+						dstMap = new Map();
+						registry.set(entry.file, dstMap);
+					}
+					if (!stmt.exportClause) {
+						for (const [k, v] of srcMap) {
+							if (!dstMap.has(k)) {
+								dstMap.set(k, v);
+								changed = true;
+							}
+						}
+					} else if (ts.isNamedExports(stmt.exportClause)) {
+						for (const el of stmt.exportClause.elements) {
+							const orig = el.propertyName ? el.propertyName.text : el.name.text;
+							const expName = el.name.text;
+							const val = srcMap.get(orig);
+							if (val !== undefined && !dstMap.has(expName)) {
+								dstMap.set(expName, val);
+								changed = true;
+							}
+						}
+					}
+				};
+				propagateMap(exportedConstantsByFile);
+				propagateMap(exportedUrlFnsByFile);
+			}
+		}
+		if (!changed) break;
+	}
+
+	for (const entry of parsedEntries) {
+		const { wrappers } = collectFunctionWrappersInFile(entry.file, entry.parsed);
+		if (wrappers.size > 0) {
+			const expMap = new Map();
+			for (const [name, desc] of wrappers) {
+				if (desc.exported) expMap.set(name, desc);
+			}
+			if (expMap.size > 0) exportedWrappersByFile.set(entry.file, expMap);
+		}
+	}
+
+	for (const entry of parsedEntries) {
+		const imported = collectImportedMap(entry.file, entry.parsed, exportedWrappersByFile);
+		const { wrappers } = collectFunctionWrappersInFile(entry.file, entry.parsed, imported);
+		if (wrappers.size > 0) {
+			const expMap = exportedWrappersByFile.get(entry.file) ?? new Map();
+			for (const [name, desc] of wrappers) {
+				if (desc.exported && !expMap.has(name)) expMap.set(name, desc);
+			}
+			if (expMap.size > 0) exportedWrappersByFile.set(entry.file, expMap);
+		}
+	}
+
+	// Propagate barrel re-exports for wrappers
+	for (let hop = 0; hop < 3; hop++) {
+		let changed = false;
+		for (const entry of parsedEntries) {
+			for (const stmt of entry.parsed.statements) {
+				if (!ts.isExportDeclaration(stmt) || !stmt.moduleSpecifier || !ts.isStringLiteral(stmt.moduleSpecifier)) {
+					continue;
+				}
+				const target = resolveImportTarget(entry.file, stmt.moduleSpecifier.text);
+				if (!target) continue;
+				const srcMap = exportedWrappersByFile.get(target);
+				if (!srcMap) continue;
+				let dstMap = exportedWrappersByFile.get(entry.file);
+				if (!dstMap) {
+					dstMap = new Map();
+					exportedWrappersByFile.set(entry.file, dstMap);
+				}
+				if (!stmt.exportClause) {
+					for (const [k, v] of srcMap) {
+						if (!dstMap.has(k)) {
+							dstMap.set(k, v);
+							changed = true;
+						}
+					}
+				} else if (ts.isNamedExports(stmt.exportClause)) {
+					for (const el of stmt.exportClause.elements) {
+						const orig = el.propertyName ? el.propertyName.text : el.name.text;
+						const expName = el.name.text;
+						const val = srcMap.get(orig);
+						if (val !== undefined && !dstMap.has(expName)) {
+							dstMap.set(expName, val);
+							changed = true;
+						}
+					}
+				}
+			}
+		}
+		if (!changed) break;
+	}
+
+	// Collect exported function/hook call-site /api/ parameter hints across 2 hops (e.g., apiBaseUrl = "/api/public/booking")
+	const fnParamDefaultsByFile = new Map();
+	for (const entry of parsedEntries) {
+		const modConsts = new Map([
+			...(exportedConstantsByFile.get(entry.file) ?? []),
+			...collectImportedMap(entry.file, entry.parsed, exportedConstantsByFile),
+		]);
+		const fnDefaults = new Map();
+		const registerDefaults = (fnName, fnNode) => {
+			if (!fnName) return;
+			const paramMap = new Map();
+			for (const p of fnNode.parameters) {
+				if (ts.isIdentifier(p.name) && p.initializer) {
+					const vals = resolveExprCandidates(p.initializer, modConsts);
+					if (vals.some((v) => v.includes("/api/"))) paramMap.set(p.name.text, vals);
+				} else if (ts.isObjectBindingPattern(p.name)) {
+					for (const el of p.name.elements) {
+						if (ts.isIdentifier(el.name) && el.initializer) {
+							const propName =
+								el.propertyName && ts.isIdentifier(el.propertyName)
+									? el.propertyName.text
+									: el.name.text;
+							const vals = resolveExprCandidates(el.initializer, modConsts);
+							if (vals.some((v) => v.includes("/api/"))) paramMap.set(propName, vals);
+						}
+					}
+				}
+			}
+			if (fnNode.body && ts.isBlock(fnNode.body)) {
+				for (const stmt of fnNode.body.statements) {
+					if (!ts.isVariableStatement(stmt)) continue;
+					for (const decl of stmt.declarationList.declarations) {
+						if (ts.isObjectBindingPattern(decl.name)) {
+							for (const el of decl.name.elements) {
+								if (ts.isIdentifier(el.name) && el.initializer) {
+									const propName =
+										el.propertyName && ts.isIdentifier(el.propertyName)
+											? el.propertyName.text
+											: el.name.text;
+									const vals = resolveExprCandidates(el.initializer, modConsts);
+									if (vals.some((v) => v.includes("/api/"))) paramMap.set(propName, vals);
+								}
+							}
+						}
+					}
+				}
+			}
+			if (paramMap.size > 0) fnDefaults.set(fnName, paramMap);
+		};
+		for (const stmt of entry.parsed.statements) {
+			if (ts.isFunctionDeclaration(stmt) && stmt.name && isExportedStatement(stmt)) {
+				registerDefaults(stmt.name.text, stmt);
+			} else if (ts.isVariableStatement(stmt) && isExportedStatement(stmt)) {
+				for (const decl of stmt.declarationList.declarations) {
+					if (
+						ts.isIdentifier(decl.name) &&
+						decl.initializer &&
+						(ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))
+					) {
+						registerDefaults(decl.name.text, decl.initializer);
+					}
+				}
+			}
+		}
+		if (fnDefaults.size > 0) fnParamDefaultsByFile.set(entry.file, fnDefaults);
+	}
+
+	const importedFnMapByFile = new Map();
+	const fnSignatureParamsByKey = new Map();
+	for (const entry of parsedEntries) {
+		const importedFnTargets = new Map();
+		for (const stmt of entry.parsed.statements) {
+			if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+			const target = resolveImportTarget(entry.file, stmt.moduleSpecifier.text);
+			if (!target) continue;
+			const named = stmt.importClause?.namedBindings;
+			if (named && ts.isNamedImports(named)) {
+				for (const el of named.elements) {
+					const orig = el.propertyName ? el.propertyName.text : el.name.text;
+					importedFnTargets.set(el.name.text, { file: target, name: orig });
+				}
+			}
+		}
+		importedFnMapByFile.set(entry.file, importedFnTargets);
+		for (const stmt of entry.parsed.statements) {
+			const recordSig = (fnName, fnNode) => {
+				if (!fnName) return;
+				const paramNames = fnNode.parameters.map((p) =>
+					ts.isIdentifier(p.name) ? p.name.text : null,
+				);
+				fnSignatureParamsByKey.set(`${entry.file}::${fnName}`, paramNames);
+			};
+			if (ts.isFunctionDeclaration(stmt) && stmt.name && isExportedStatement(stmt)) {
+				recordSig(stmt.name.text, stmt);
+			} else if (ts.isVariableStatement(stmt) && isExportedStatement(stmt)) {
+				for (const decl of stmt.declarationList.declarations) {
+					if (
+						ts.isIdentifier(decl.name) &&
+						decl.initializer &&
+						(ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))
+					) {
+						recordSig(decl.name.text, decl.initializer);
+					}
+				}
+			}
+		}
+	}
+
+	const fnApiParamHintsByKey = new Map();
+	for (const [file, fnMap] of fnParamDefaultsByFile) {
+		for (const [fnName, pMap] of fnMap) {
+			fnApiParamHintsByKey.set(`${file}::${fnName}`, new Map(pMap));
+		}
+	}
+	for (let hop = 0; hop < 2; hop++) {
+		for (const entry of parsedEntries) {
+			if (isTestFile(entry.file)) continue;
+			const importedFns = importedFnMapByFile.get(entry.file);
+			if (!importedFns || importedFns.size === 0) continue;
+			const modConsts = new Map([
+				...(exportedConstantsByFile.get(entry.file) ?? []),
+				...collectImportedMap(entry.file, entry.parsed, exportedConstantsByFile),
+			]);
+			const scanCalls = (node, scope, activeFnHints) => {
+				if (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
+					const fnName =
+						ts.isFunctionDeclaration(node) && node.name ? node.name.text : null;
+					const nextScope = new Map(scope);
+					const selfHints = fnName ? fnApiParamHintsByKey.get(`${entry.file}::${fnName}`) : null;
+					if (selfHints) {
+						for (const [k, v] of selfHints) nextScope.set(k, v);
+					}
+					for (const p of node.parameters) {
+						if (ts.isIdentifier(p.name) && p.initializer) {
+							const v = resolveExprCandidates(p.initializer, nextScope);
+							if (v.length > 0) nextScope.set(p.name.text, v);
+						} else if (ts.isObjectBindingPattern(p.name)) {
+							for (const el of p.name.elements) {
+								if (ts.isIdentifier(el.name) && el.initializer) {
+									const v = resolveExprCandidates(el.initializer, nextScope);
+									if (v.length > 0) nextScope.set(el.name.text, v);
+								}
+							}
+						}
+					}
+					ts.forEachChild(node, (c) => scanCalls(c, nextScope, selfHints ?? activeFnHints));
+					return;
+				}
+				if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name)) {
+					for (const el of node.name.elements) {
+						if (ts.isIdentifier(el.name) && el.initializer) {
+							const v = resolveExprCandidates(el.initializer, scope);
+							if (v.length > 0) scope.set(el.name.text, v);
+						}
+					}
+				} else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+					const init = unwrapTypeExpr(node.initializer);
+					if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+						const selfHints = fnApiParamHintsByKey.get(`${entry.file}::${node.name.text}`);
+						const nextScope = new Map(scope);
+						if (selfHints) {
+							for (const [k, v] of selfHints) nextScope.set(k, v);
+						}
+						for (const p of init.parameters) {
+							if (ts.isIdentifier(p.name) && p.initializer) {
+								const v = resolveExprCandidates(p.initializer, nextScope);
+								if (v.length > 0) nextScope.set(p.name.text, v);
+							} else if (ts.isObjectBindingPattern(p.name)) {
+								for (const el of p.name.elements) {
+									if (ts.isIdentifier(el.name) && el.initializer) {
+										const v = resolveExprCandidates(el.initializer, nextScope);
+										if (v.length > 0) nextScope.set(el.name.text, v);
+									}
+								}
+							}
+						}
+						ts.forEachChild(init, (c) => scanCalls(c, nextScope, selfHints ?? activeFnHints));
+						return;
+					}
+				}
+				if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+					const target = importedFns.get(node.expression.text);
+					if (target) {
+						const targetKey = `${target.file}::${target.name}`;
+						const sigParams = fnSignatureParamsByKey.get(targetKey);
+						let hintMap = fnApiParamHintsByKey.get(targetKey);
+						const recordHint = (paramKey, vals) => {
+							if (!vals.some((v) => v.includes("/api/"))) return;
+							if (!hintMap) {
+								hintMap = new Map();
+								fnApiParamHintsByKey.set(targetKey, hintMap);
+							}
+							const prev = hintMap.get(paramKey) ?? [];
+							hintMap.set(paramKey, uniqueStrings([...prev, ...vals]));
+						};
+						node.arguments.forEach((arg, idx) => {
+							const pName = sigParams?.[idx];
+							if (pName) {
+								recordHint(pName, resolveExprCandidates(arg, scope));
+							}
+							const unwrapped = unwrapTypeExpr(arg);
+							if (unwrapped && ts.isObjectLiteralExpression(unwrapped)) {
+								for (const prop of unwrapped.properties) {
+									if (ts.isShorthandPropertyAssignment(prop)) {
+										recordHint(prop.name.text, resolveExprCandidates(prop.name, scope));
+									} else if (
+										ts.isPropertyAssignment(prop) &&
+										(ts.isIdentifier(prop.name) || ts.isStringLiteralLike(prop.name))
+									) {
+										recordHint(prop.name.text, resolveExprCandidates(prop.initializer, scope));
+									}
+								}
+							}
+						});
+					}
+				}
+				ts.forEachChild(node, (c) => scanCalls(c, scope, activeFnHints));
+			};
+			ts.forEachChild(entry.parsed, (c) => scanCalls(c, new Map(modConsts), null));
+		}
+	}
+
 	const calls = [];
 	const references = [];
 	const unresolved = [];
 
-	for (const file of files) {
-		const source = readFileSync(file, "utf8");
-		if (!source.includes("/api/") && !source.includes("fetch")) continue;
-		const found = clientUsageIn(file, source, {
-			fromTest: isTestFile(file),
-			label: relative(file),
+	for (const entry of parsedEntries) {
+		const importedWrappers = collectImportedMap(
+			entry.file,
+			entry.parsed,
+			exportedWrappersByFile,
+		);
+		const importedConstants = collectImportedMap(
+			entry.file,
+			entry.parsed,
+			exportedConstantsByFile,
+		);
+		const importedUrlFns = collectImportedMap(
+			entry.file,
+			entry.parsed,
+			exportedUrlFnsByFile,
+		);
+		const fileFnHints = new Map();
+		for (const [k, hintMap] of fnApiParamHintsByKey) {
+			if (k.startsWith(`${entry.file}::`)) {
+				fileFnHints.set(k.slice(entry.file.length + 2), hintMap);
+			}
+		}
+		const found = clientUsageIn(entry.file, entry.source, {
+			fromTest: isTestFile(entry.file),
+			label: relative(entry.file),
+			parsed: entry.parsed,
+			importedWrappers,
+			importedConstants,
+			importedUrlFns,
+			fileFnHints,
 		});
 		calls.push(...found.calls);
 		references.push(...found.references);
@@ -668,6 +1984,27 @@ export function collectClientUsage() {
 	return { calls, references, unresolved, fileCount: files.length };
 }
 
+function collectImportedMap(file, parsed, exportedByFile) {
+	const imported = new Map();
+	for (const stmt of parsed.statements) {
+		if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+		const target = resolveImportTarget(file, stmt.moduleSpecifier.text);
+		if (!target) continue;
+		const expMap = exportedByFile.get(target);
+		if (!expMap) continue;
+		const named = stmt.importClause?.namedBindings;
+		if (named && ts.isNamedImports(named)) {
+			for (const el of named.elements) {
+				const origName = el.propertyName ? el.propertyName.text : el.name.text;
+				const localName = el.name.text;
+				const desc = expMap.get(origName);
+				if (desc) imported.set(localName, desc);
+			}
+		}
+	}
+	return imported;
+}
+
 /**
  * Разбор одного клиентского файла. Отдельной функцией — чтобы самопроверка гейта
  * гоняла ТОТ ЖЕ код, что и дерево, на образце, а не проверяла разбор пересказом.
@@ -675,29 +2012,36 @@ export function collectClientUsage() {
 export function clientUsageIn(
 	file,
 	source,
-	{ fromTest = false, label = file } = {},
+	{
+		fromTest = false,
+		label = file,
+		parsed: preParsed = undefined,
+		importedWrappers = new Map(),
+		importedConstants = new Map(),
+		importedUrlFns = new Map(),
+		fileFnHints = new Map(),
+	} = {},
 ) {
 	const calls = [];
 	const references = [];
 	const unresolved = [];
 	{
-		const parsed = parseSource(file, source);
+		const parsed = preParsed ?? parseSource(file, source);
 		const where = label;
-		/*
-		 * ПОСТОЯННЫЕ УРОВНЯ МОДУЛЯ, В КОТОРЫХ ЛЕЖИТ АДРЕС ИЛИ ЕГО ОСНОВАНИЕ.
-		 *
-		 * ЗАЧЕМ, И ЭТО ИЗМЕРЕНО, А НЕ ПРЕДПОЛОЖЕНО. Без этой карты гейт объявил
-		 * мёртвыми ВСЕ ПЯТЬ маршрутов лидов (`GET/POST /api/leads`,
-		 * `PATCH /api/leads/:id/status`, `PUT`, `DELETE /api/leads/:id`), хотя их зовёт
-		 * `apps/web/src/store/leadsStore.ts` — четырьмя запросами вида
-		 * `` fetch(`${API_URL}/leads`) ``, где `API_URL` это
-		 * `import.meta.env.VITE_API_URL ?? "http://localhost:4100/api"` (строка 26).
-		 * Литерал запроса не содержит «/api/» вообще, поэтому разбор его не видел и
-		 * молча выбрасывал: не в неизвестные, а в никуда. Пять живых маршрутов в
-		 * списке «звать некому» — это ровно тот отчёт, после которого гейт
-		 * выключают, и он перестаёт ловить настоящий deleteChair.
-		 */
-		const moduleConstants = new Map();
+		const localUrlFns = new Map([
+			...importedUrlFns,
+			...extractLocalUrlHelpers(parsed),
+		]);
+		const { wrappers: localWrappers } = collectFunctionWrappersInFile(
+			file,
+			parsed,
+			importedWrappers,
+		);
+		const allWrappers = new Map([...importedWrappers, ...localWrappers]);
+
+		const moduleConstants = new Map(importedConstants);
+		const moduleInitExprs = new Map();
+		const moduleScopeExprs = new Map();
 		for (const statement of parsed.statements) {
 			if (!ts.isVariableStatement(statement)) continue;
 			for (const declaration of statement.declarationList.declarations) {
@@ -706,54 +2050,34 @@ export function clientUsageIn(
 					declaration.initializer === undefined
 				)
 					continue;
-				const value = literalText(declaration.initializer, moduleConstants);
-				if (value !== null && value.includes("/api"))
-					moduleConstants.set(declaration.name.text, value);
+				moduleScopeExprs.set(declaration.name.text, declaration.initializer);
+				if (ts.isObjectLiteralExpression(declaration.initializer)) {
+					moduleInitExprs.set(declaration.name.text, declaration.initializer);
+					continue;
+				}
+				const cands = resolveExprCandidates(
+					declaration.initializer,
+					moduleConstants,
+					localUrlFns,
+				);
+				if (cands.length > 0) {
+					moduleConstants.set(declaration.name.text, cands);
+				}
 			}
 		}
-		/*
-		 * Границы вызовов `fetch` в этом файле.
-		 *
-		 * ЗАЧЕМ. Адрес запроса — это литерал, и он попадал бы В ОБА набора: и в
-		 * `calls` как разобранный вызов, и в `references` как упоминание. Один запрос
-		 * считался бы двумя обращениями. На дереве это измерено: у
-		 * `PUT /api/settings/staff/:param/working-hours` выходило две «реализации» —
-		 * `useScheduleLogic.ts:472` (сам `fetch`) и `:473` (его же адрес, перенесённый
-		 * на следующую строку). Гейт, удваивающий счёт, отправляет искать копию,
-		 * которой нет.
-		 *
-		 * Отсечка идёт по позициям в тексте, а не по номерам строк: у многострочного
-		 * вызова адрес лежит на другой строке, и «плюс-минус пара строк» было бы
-		 * догадкой там, где границы вызова известны точно.
-		 */
+
 		const fetchSpans = [];
-		/*
-		 * ДВА КЛАССА УПОМИНАНИЙ, КОТОРЫЕ ЗАПРОСОМ НЕ ЯВЛЯЮТСЯ. Оба найдены на дереве
-		 * при первом прогоне, оба раздували НАХОДКУ 2 и оба различаются по дереву
-		 * разбора точно, а не по догадке:
-		 *
-		 *  1. АДРЕС КАК КЛЮЧ ОБЪЕКТА. `migrationHandoffEndpointLabels` в
-		 *     `SettingsImportsTab.tsx:666` — это таблица «адрес → человеческая
-		 *     подпись», пять адресов, и такая таблица лежит в трёх файлах настроек.
-		 *     Пятнадцать мнимых «реализаций вызова», из-за которых пять маршhead
-		 *     маршрутов выглядели обросшими копиями. Ключ объекта не делает запрос
-		 *     НИКОГДА, поэтому исключение точное, а не эвристика.
-		 *  2. АДРЕС В ДИАГНОСТИЧЕСКОМ СООБЩЕНИИ. `SmartParsePreview.tsx:122` и `:129`
-		 *     печатают `console.error("[SmartParsePreview] /api/ai/parse-dictation …")`.
-		 *     Это запись в журнал рядом с настоящим вызовом, а не второй вызов.
-		 *
-		 * ЧЕГО ЭТО НЕ ЗАКРЫВАЕТ, честно: адрес в тексте исключения (`throw new
-		 * Error(…)`) или в подписи интерфейса по-прежнему считается упоминанием.
-		 * Исключать их наугад опаснее: в тексте кнопки адреса не бывает, а вот
-		 * `url:` в объекте настроек запроса — это ровно настоящее обращение, и
-		 * широкий запрет снёс бы его вместе с шумом.
-		 */
 		const consoleSpans = [];
 		const propertyKeyPositions = new Set();
 		const collectSpans = (node) => {
 			if (ts.isCallExpression(node)) {
-				if (calleeName(node.expression) === "fetch")
+				const name = calleeName(node.expression);
+				if (
+					isHttpFetchCallee(node.expression) ||
+					(name !== null && allWrappers.has(name))
+				) {
 					fetchSpans.push([node.pos, node.end]);
+				}
 				if (
 					ts.isPropertyAccessExpression(node.expression) &&
 					ts.isIdentifier(node.expression.expression) &&
@@ -777,69 +2101,418 @@ export function clientUsageIn(
 			propertyKeyPositions.has(node.pos) ||
 			consoleSpans.some(([start, end]) => node.pos >= start && node.end <= end);
 
-		const visit = (node) => {
-			if (
-				ts.isCallExpression(node) &&
-				calleeName(node.expression) === "fetch"
-			) {
-				const raw = literalText(node.arguments[0], moduleConstants);
-				const line = lineOf(parsed, node);
-				const found = raw === null ? null : apiPathInside(raw);
-				if (found === null) {
-					/*
-					 * Адрес разобрать не удалось. Два разных случая, и путать их нельзя:
-					 *  - литерала нет вовсе, либо в нём осталась неразвёрнутая подстановка —
-					 *    это НЕИЗВЕСТНО. Приписать такой вызов к маршруту нельзя, и молча
-					 *    выбросить его тоже нельзя: он может быть единственным вызывающим
-					 *    маршрута из списка «звать некому». Он попадает в `unresolved` и
-					 *    обязан быть напечатан;
-					 *  - литерал есть, он целиком известен и «/api/» в нём нет — это
-					 *    внешняя ссылка, к своему серверу отношения не имеет. Молчание
-					 *    здесь правильное.
-					 */
-					if (raw === null || raw.includes("${}")) {
-						unresolved.push({
+		const isWrapperParamRef = (expr, wrapperParamNames, scopeExprs, depth = 0) => {
+			if (!wrapperParamNames || wrapperParamNames.size === 0 || depth > 8) return false;
+			const cur = unwrapTypeExpr(expr);
+			if (!cur) return false;
+			if (ts.isIdentifier(cur)) {
+				if (wrapperParamNames.has(cur.text)) return true;
+				if (scopeExprs?.has(cur.text)) {
+					return isWrapperParamRef(
+						scopeExprs.get(cur.text),
+						wrapperParamNames,
+						scopeExprs,
+						depth + 1,
+					);
+				}
+				return false;
+			}
+			if (ts.isPropertyAccessExpression(cur)) {
+				if (cur.name.text === "current") {
+					return isWrapperParamRef(cur.expression, wrapperParamNames, scopeExprs, depth + 1);
+				}
+				return isWrapperParamRef(cur.expression, wrapperParamNames, scopeExprs, depth + 1);
+			}
+			if (ts.isCallExpression(cur)) {
+				const cname = calleeName(cur.expression);
+				if (
+					cname !== null &&
+					(cname === "useRef" || URL_WRAPPER_NAMES.has(cname) || localUrlFns.has(cname)) &&
+					cur.arguments.length > 0
+				) {
+					return isWrapperParamRef(
+						cur.arguments[0],
+						wrapperParamNames,
+						scopeExprs,
+						depth + 1,
+					);
+				}
+				if (isWrapperParamRef(cur.expression, wrapperParamNames, scopeExprs, depth + 1)) {
+					return true;
+				}
+			}
+			if (ts.isConditionalExpression(cur)) {
+				return (
+					isWrapperParamRef(cur.whenTrue, wrapperParamNames, scopeExprs, depth + 1) ||
+					isWrapperParamRef(cur.whenFalse, wrapperParamNames, scopeExprs, depth + 1)
+				);
+			}
+			if (ts.isTemplateExpression(cur)) {
+				return cur.templateSpans.some((span) =>
+					isWrapperParamRef(
+						span.expression,
+						wrapperParamNames,
+						scopeExprs,
+						depth + 1,
+					),
+				);
+			}
+			return false;
+		};
+
+		const emitCallCandidates = (line, rawCandidates, methods, argNodeForUnresolved) => {
+			const apiHits = [];
+			let hasUnresolvedPlaceholder = false;
+			for (const raw of rawCandidates) {
+				const found = apiPathInside(raw);
+				if (found !== null) {
+					apiHits.push(found);
+				} else if (raw.includes("${}")) {
+					const isStaticNonApiLiteral =
+						raw.startsWith("/") &&
+						!raw.startsWith("/api") &&
+						!raw.startsWith("/${}") &&
+						!raw.includes("/api");
+					if (!isStaticNonApiLiteral) {
+						hasUnresolvedPlaceholder = true;
+					}
+				}
+			}
+			if (apiHits.length > 0) {
+				const methodList = methods && methods.length > 0 ? methods : [null];
+				const seenEmit = new Set();
+				for (const found of apiHits) {
+					const normPath = normalizeRoutePath(found);
+					for (const method of methodList) {
+						const emitKey = `${method ?? "NULL"} ${normPath}`;
+						if (seenEmit.has(emitKey)) continue;
+						seenEmit.add(emitKey);
+						calls.push({
 							file: where,
 							line,
 							fromTest,
-							expression:
-								node.arguments[0] === undefined
-									? "<без аргумента>"
-									: node.arguments[0]
-											.getText(parsed)
-											.replace(/\s+/g, " ")
-											.slice(0, 120),
+							method,
+							path: normPath,
+							raw: found,
 						});
 					}
+				}
+				return;
+			}
+			if (rawCandidates.length === 0 || hasUnresolvedPlaceholder) {
+				unresolved.push({
+					file: where,
+					line,
+					fromTest,
+					expression:
+						argNodeForUnresolved === undefined
+							? "<без аргумента>"
+							: argNodeForUnresolved
+									.getText(parsed)
+									.replace(/\s+/g, " ")
+									.slice(0, 120),
+				});
+			}
+		};
+
+		const visit = (node, scope, initScope, scopeExprs, activeWrapperParams, assignedFnName = null, fetchEventNames = new Set()) => {
+			if (
+				ts.isFunctionDeclaration(node) ||
+				ts.isFunctionExpression(node) ||
+				ts.isArrowFunction(node) ||
+				ts.isMethodDeclaration(node)
+			) {
+				const nextScope = new Map(scope);
+				const nextInitScope = new Map(initScope);
+				const nextScopeExprs = new Map(scopeExprs);
+				let nextWrapperParams = activeWrapperParams;
+				const nextFetchEventNames = new Set(fetchEventNames);
+
+				const fnName =
+					ts.isFunctionDeclaration(node) && node.name
+						? node.name.text
+						: assignedFnName;
+				if (fnName && localWrappers.has(fnName)) {
+					const w = localWrappers.get(fnName);
+					const pNode = node.parameters[w.urlParam.index];
+					if (pNode) {
+						nextWrapperParams = new Set(activeWrapperParams);
+						if (ts.isIdentifier(pNode.name)) {
+							nextWrapperParams.add(pNode.name.text);
+						} else if (ts.isObjectBindingPattern(pNode.name)) {
+							for (const el of pNode.name.elements) {
+								if (ts.isIdentifier(el.name)) {
+									nextWrapperParams.add(el.name.text);
+								}
+							}
+						}
+					}
 				} else {
-					calls.push({
-						file: where,
-						line,
-						fromTest,
-						method: methodFromInit(node.arguments[1]),
-						path: normalizeRoutePath(found),
-						raw: found,
-					});
+					if (fnName && fileFnHints.has(fnName)) {
+						for (const [hintKey, hintVals] of fileFnHints.get(fnName)) {
+							nextScope.set(hintKey, hintVals);
+						}
+					}
+					if (
+						!fnName &&
+						node.parent &&
+						ts.isParameter(node.parent) &&
+						node.parameters.length > 0 &&
+						ts.isIdentifier(node.parameters[0].name)
+					) {
+						nextWrapperParams = new Set(activeWrapperParams);
+						nextWrapperParams.add(node.parameters[0].name.text);
+					}
+				}
+
+				for (const param of node.parameters) {
+					if (ts.isIdentifier(param.name)) {
+						if (param.initializer) {
+							const cands = resolveExprCandidates(
+								param.initializer,
+								nextScope,
+								localUrlFns,
+							);
+							if (cands.length > 0) nextScope.set(param.name.text, cands);
+						} else if (!fnName || !fileFnHints.get(fnName)?.has(param.name.text)) {
+							nextScope.delete(param.name.text);
+						}
+					} else if (ts.isObjectBindingPattern(param.name)) {
+						for (const el of param.name.elements) {
+							if (ts.isIdentifier(el.name)) {
+								if (el.initializer) {
+									const cands = resolveExprCandidates(
+										el.initializer,
+										nextScope,
+										localUrlFns,
+									);
+									if (cands.length > 0) nextScope.set(el.name.text, cands);
+								} else if (!fnName || !fileFnHints.get(fnName)?.has(el.name.text)) {
+									nextScope.delete(el.name.text);
+								}
+							}
+						}
+					}
+				}
+				ts.forEachChild(node, (child) =>
+					visit(child, nextScope, nextInitScope, nextScopeExprs, nextWrapperParams, null, nextFetchEventNames),
+				);
+				return;
+			}
+
+			if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name)) {
+				const unwrappedInit = unwrapTypeExpr(node.initializer);
+				if (
+					unwrappedInit &&
+					(ts.isArrowFunction(unwrappedInit) || ts.isFunctionExpression(unwrappedInit))
+				) {
+					visit(unwrappedInit, scope, initScope, scopeExprs, activeWrapperParams, node.name.text, fetchEventNames);
+					return;
 				}
 			}
+
+			if (ts.isVariableDeclaration(node) && node.initializer) {
+				if (ts.isIdentifier(node.name)) {
+					const unwrappedInit = unwrapTypeExpr(node.initializer);
+					if (
+						unwrappedInit &&
+						(ts.isArrowFunction(unwrappedInit) || ts.isFunctionExpression(unwrappedInit))
+					) {
+						visit(unwrappedInit, scope, initScope, scopeExprs, activeWrapperParams, node.name.text, fetchEventNames);
+						return;
+					}
+					if (
+						ts.isPropertyAccessExpression(unwrappedInit) &&
+						ts.isIdentifier(unwrappedInit.expression) &&
+						fetchEventNames.has(unwrappedInit.expression.text) &&
+						unwrappedInit.name.text === "request"
+					) {
+						fetchEventNames.add(node.name.text);
+					}
+					scopeExprs.set(node.name.text, node.initializer);
+					if (
+						unwrappedInit &&
+						(ts.isObjectLiteralExpression(unwrappedInit) ||
+							ts.isConditionalExpression(unwrappedInit))
+					) {
+						initScope.set(node.name.text, unwrappedInit);
+					}
+					if (!unwrappedInit || !ts.isObjectLiteralExpression(unwrappedInit)) {
+						const cands = resolveExprCandidates(
+							node.initializer,
+							scope,
+							localUrlFns,
+						);
+						if (cands.length > 0) {
+							scope.set(node.name.text, cands);
+						}
+					}
+				} else if (ts.isObjectBindingPattern(node.name)) {
+					const unwrappedInit = unwrapTypeExpr(node.initializer);
+					let objHelperProps = null;
+					if (unwrappedInit && ts.isCallExpression(unwrappedInit)) {
+						const hName = calleeName(unwrappedInit.expression);
+						if (hName && localUrlFns.has(hName)) {
+							objHelperProps = localUrlFns.get(hName).objPropReturnExprs ?? null;
+						}
+					}
+					for (const el of node.name.elements) {
+						if (!ts.isIdentifier(el.name)) continue;
+						const propName =
+							el.propertyName && ts.isIdentifier(el.propertyName)
+								? el.propertyName.text
+								: el.name.text;
+						if (objHelperProps?.has(propName)) {
+							const propExprs = objHelperProps.get(propName);
+							const helper = localUrlFns.get(calleeName(unwrappedInit.expression));
+							const callScope = new Map([...(helper.fileConstants ?? []), ...scope]);
+							helper.params.forEach((pName, idx) => {
+								if (!pName) return;
+								const argNode = unwrappedInit.arguments[idx];
+								if (argNode) {
+									const v = resolveExprCandidates(argNode, scope, localUrlFns);
+									if (v.length > 0) callScope.set(pName, v);
+									else callScope.delete(pName);
+								}
+							});
+							if (helper.localConsts) {
+								for (const [k, initExpr] of helper.localConsts) {
+									const v = resolveExprCandidates(initExpr, callScope, localUrlFns);
+									if (v.length > 0) callScope.set(k, v);
+								}
+							}
+							const resolvedProps = uniqueStrings(
+								propExprs.flatMap((expr) => resolveExprCandidates(expr, callScope, localUrlFns)),
+							);
+							if (resolvedProps.length > 0) scope.set(el.name.text, resolvedProps);
+						}
+						if (el.initializer) {
+							const cands = resolveExprCandidates(el.initializer, scope, localUrlFns);
+							if (cands.length > 0) scope.set(el.name.text, cands);
+						}
+						if (ts.isIdentifier(node.initializer)) {
+							scopeExprs.set(el.name.text, node.initializer);
+						}
+					}
+				}
+			}
+
+			if (
+				ts.isBinaryExpression(node) &&
+				node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+				ts.isIdentifier(node.left)
+			) {
+				const cands = resolveExprCandidates(node.right, scope, localUrlFns);
+				if (cands.length > 0) {
+					const prev = scope.get(node.left.text) ?? [];
+					scope.set(node.left.text, uniqueStrings([...prev, ...cands]));
+				}
+			}
+
+			if (ts.isForOfStatement(node)) {
+				const loopScope = new Map(scope);
+				const loopInitScope = new Map(initScope);
+				const loopScopeExprs = new Map(scopeExprs);
+				if (ts.isVariableDeclarationList(node.initializer)) {
+					const decl = node.initializer.declarations[0];
+					if (decl && ts.isIdentifier(decl.name)) {
+						const cands = resolveExprCandidates(
+							node.expression,
+							scope,
+							localUrlFns,
+						);
+						if (cands.length > 0) loopScope.set(decl.name.text, cands);
+					}
+				}
+				visit(node.statement, loopScope, loopInitScope, loopScopeExprs, activeWrapperParams, null, fetchEventNames);
+				return;
+			}
+
+			if (ts.isCallExpression(node)) {
+				const name = calleeName(node.expression);
+				if (
+					name === "addEventListener" &&
+					node.arguments.length >= 2 &&
+					ts.isStringLiteralLike(node.arguments[0]) &&
+					node.arguments[0].text === "fetch"
+				) {
+					const cb = unwrapTypeExpr(node.arguments[1]);
+					if (
+						cb &&
+						(ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) &&
+						cb.parameters.length > 0 &&
+						ts.isIdentifier(cb.parameters[0].name)
+					) {
+						const swEventNames = new Set(fetchEventNames);
+						swEventNames.add(cb.parameters[0].name.text);
+						visit(cb, scope, initScope, scopeExprs, activeWrapperParams, null, swEventNames);
+						return;
+					}
+				}
+				if (isHttpFetchCallee(node.expression)) {
+					const arg0 = node.arguments[0];
+					const unwrappedArg0 = unwrapTypeExpr(arg0);
+					const isFetchEventPassthrough =
+						unwrappedArg0 &&
+						((ts.isIdentifier(unwrappedArg0) && fetchEventNames.has(unwrappedArg0.text)) ||
+							(ts.isPropertyAccessExpression(unwrappedArg0) &&
+								ts.isIdentifier(unwrappedArg0.expression) &&
+								fetchEventNames.has(unwrappedArg0.expression.text) &&
+								unwrappedArg0.name.text === "request"));
+					if (!isFetchEventPassthrough && !isWrapperParamRef(arg0, activeWrapperParams, scopeExprs)) {
+						const line = lineOf(parsed, node);
+						const rawCandidates = resolveExprCandidates(arg0, scope, localUrlFns);
+						const methods = methodsFromInitCandidates(
+							node.arguments[1],
+							scope,
+							initScope,
+							localUrlFns,
+						);
+						emitCallCandidates(line, rawCandidates, methods, arg0);
+					}
+				} else if (name !== null && allWrappers.has(name)) {
+					const wrapper = allWrappers.get(name);
+					const urlArg = extractWrapperUrlArgNode(node, wrapper);
+					if (urlArg !== undefined && !isWrapperParamRef(urlArg, activeWrapperParams, scopeExprs)) {
+						const line = lineOf(parsed, node);
+						const rawCandidates = resolveUrlArgCandidates(urlArg, scope, localUrlFns);
+						const methods = resolveWrapperMethods(
+							node,
+							wrapper,
+							scope,
+							initScope,
+							localUrlFns,
+						);
+						emitCallCandidates(line, rawCandidates, methods, urlArg);
+					}
+				}
+			}
+
 			if (
 				(ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) &&
-				!insideFetchCall(node)
+				!insideFetchCall(node) &&
+				!isNotARequest(node)
 			) {
-				const raw = literalText(node, moduleConstants);
-				const found = raw === null ? null : apiPathInside(raw);
-				if (found !== null) {
-					references.push({
-						file: where,
-						line: lineOf(parsed, node),
-						fromTest,
-						path: normalizeRoutePath(found),
-					});
+				const rawCandidates = resolveExprCandidates(node, scope, localUrlFns);
+				for (const raw of rawCandidates) {
+					const found = apiPathInside(raw);
+					if (found !== null) {
+						references.push({
+							file: where,
+							line: lineOf(parsed, node),
+							fromTest,
+							path: normalizeRoutePath(found),
+						});
+					}
 				}
 			}
-			ts.forEachChild(node, visit);
+			ts.forEachChild(node, (child) =>
+				visit(child, scope, initScope, scopeExprs, activeWrapperParams, null, fetchEventNames),
+			);
 		};
-		ts.forEachChild(parsed, visit);
+		ts.forEachChild(parsed, (child) =>
+			visit(child, moduleConstants, moduleInitExprs, moduleScopeExprs, new Set(), null),
+		);
 	}
 
 	return { calls, references, unresolved };
@@ -1021,4 +2694,4 @@ export function classifySurface(routePath) {
 
 export const surfaceInternal = "внутренний экран";
 
-export { apiPathInside, literalText, relative as repoRelative };
+export { apiPathInside, literalText, resolveExprCandidates, relative as repoRelative };

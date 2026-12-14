@@ -213,8 +213,8 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			);
 			assert.equal(
 				standaloneSterilApp.hasRoute({ method: "POST", url: "/api/sterilization/cycles" }),
-				true,
-				"Alias /api/sterilization/cycles must be preserved for compatibility",
+				false,
+				"Dead alias /api/sterilization/cycles must be eliminated",
 			);
 			assert.equal(
 				standaloneSterilApp.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/scan" }),
@@ -293,7 +293,7 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			});
 
 			assert.equal(res.status, 400);
-			assert.equal(res.json?.error, "ValidationError");
+			assert.equal(res.json?.error, "InvalidIdempotencyKey");
 			assert.match(String(res.json?.message), /Idempotency-Key/i);
 		});
 	});

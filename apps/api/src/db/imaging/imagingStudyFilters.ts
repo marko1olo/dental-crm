@@ -14,6 +14,7 @@ export interface ImagingStudiesQueryFilters {
 	bindingStatus?: string | null | undefined;
 	search?: string | null | undefined;
 	limit?: number | undefined;
+	offset?: number | undefined;
 	cursor?: string | undefined;
 }
 
@@ -50,6 +51,10 @@ export async function getImagingStudiesWithFilters(
 	}
 
 	const limitVal = filters.limit && filters.limit > 0 ? filters.limit : 500;
+	const offsetVal =
+		typeof filters.offset === "number" && Number.isFinite(filters.offset) && filters.offset > 0
+			? Math.trunc(filters.offset)
+			: 0;
 	const cursorCond = buildDescTimestampIdKeysetCondition(
 		schema.imagingStudies.capturedAt,
 		schema.imagingStudies.id,
@@ -59,8 +64,8 @@ export async function getImagingStudiesWithFilters(
 		conditions.push(cursorCond);
 	}
 
-	const runQuery = (tx: TenantDb) =>
-		tx
+	const runQuery = (tx: TenantDb) => {
+		const baseQuery = tx
 			.select({
 				study: schema.imagingStudies,
 				patientFullName: schema.patients.fullName,
@@ -76,6 +81,8 @@ export async function getImagingStudiesWithFilters(
 			.where(and(...conditions))
 			.orderBy(desc(schema.imagingStudies.capturedAt), desc(schema.imagingStudies.id))
 			.limit(limitVal);
+		return offsetVal > 0 ? baseQuery.offset(offsetVal) : baseQuery;
+	};
 
 	const rows = externalTx
 		? await runQuery(externalTx)

@@ -1,6 +1,6 @@
 # 🕸️ Том 05C — Топология Маршрутов, Сироты (`665`), Динамические `fetch(url)` (`314`), Клиентские Дубли (`302`) и `Wire to UI` (`H-57`)
 
-> **Статус:** 🔴 OPEN / `🟡 PARTIAL` (`H-57` Этап А закрыт коммитом `2647f6cbfd`; Этапы **`H-57A..H-57D`** запланированы после закрытия `W11-Radiology` и `W12B2/W12C`).
+> **Статус:** 🟡 PARTIAL (**`H-57` Этап А `2647f6cbfd` ✅ + `H-57A` & `H-57B` Часть 1 ✅ `fb018d25`**: `dynFetchCount` `314→19`, `unparsedMethod` `7→0`, `uncalledInternal` `665→565`, удалено `37` 2FP-алиасов, починен `400` `?offset=0` в `studiesQueryHandler.ts`**; в работе: финал `H-57B`, `H-57C` и `H-57D`).
 > **Диспетчер:** [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) | [`05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md#L239-L261) | Карточка: [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) (`H-57`) | Реестр: [`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md).
 
 ---
@@ -9,14 +9,14 @@
 
 | Метрика | Значение | Комментарий и первопричина |
 |---|---:|---|
-| Файлов сервера просмотрено | **1 165** | Сканирование `apps/api/src/routes/**` (`routeRegistrar.ts`) |
-| Всего маршрутов `/api/*` (+ вне `/api`) | **1 542** (+ **128**) | Включает префиксы плагинов (`/api/inventory`, `/api/treatment-consumables`, `/api/portal`, `/api/public/booking`, `/api/public-booking`, `/api/telephony`) |
-| Файлов клиента просмотрено | **10 004** | **548** прямых `fetch`, **830** упоминаний URL вне `fetch` (`href`, `WebSocket`, `window.open`) |
+| Файлов сервера просмотрено | **1 183** *(было 1 165)* | Сканирование `apps/api/src/routes/**` (`routeRegistrar.ts`) |
+| Всего маршрутов `/api/*` (+ вне `/api`) | **1 504** (+ **128**) *(было 1 542)* | `-37` снесённых 2FP path-alias дублей; включает 6 префиксов плагинов |
+| Файлов клиента просмотрено | **10 076** *(было 10 004)* | Включён `electron/**`: **1 324** `fetch` (+41 в тестах), **529** вне `fetch` |
 | Легитимных внешних поверхностей (`classifySurface`) | **91** | `33` webhook, `19` S2S/1C/OpenAPI/ZTL, `11` public widget, `8` Mini App / shortlinks, `7` patient portal, `6` CalDAV/iCal, `3` DICOMweb, `3` OTA mobile, `1` health |
-| Внутренних маршрутов без статического вызывающего | **665** | Откат с `643 → 665` (`+22`) после UI-волн `W11/W12A/W12D/H-49P1` (Auth/Staff-Chat/Marketing/EGISZ/Warranty скрылись за wrapper-хелперами!) |
-| **`fetch(url)` с неразобранным динамическим адресом** | **314** | Откат с `254 → 314` (`+60`!): централизация инлайн-`fetch("/api/...")` в `*Api.ts` с обёрткой `requestJson(url)` ослепила AST-сканер |
-| Маршрутов с несколькими дублями вызова на клиенте | **302** | Отсутствие единого клиентского SDK / `*Api.ts` на старых экранах (одни и те же URL вызываются 5–15 раз из разных компонентов) |
-| Вызовов с неразобранным HTTP-методом | **7** (3 с найденным route) | Напр. `documentsApiClient.ts:102,139,195` (передача опций/метода переменной) |
+| Внутренних маршрутов без статического вызывающего | **565** *(было 665, `-100`)* | Честная синхронизация `KNOWN_DEAD_ROUTES` (`-94` закрытых/удалённых, `+16` вскрытых методов), `EXIT=0` |
+| **`fetch(url)` с неразобранным динамическим адресом** | **19** *(было 314, `-94%`)* | **✅ `H-57A`:** AST-трассировка `*Api.ts` обёрток, `useClinicMutation`, `useMemo`/`useCallback`, `electron/**`, `RequestInit` |
+| Маршрутов с несколькими дублями вызова на клиенте | **313** *(было 302)* | Расширилось после раскрытия 314 скрытых обёрток → цель `H-57C` |
+| Вызовов с неразобранным HTTP-методом | **0** *(было 7)* | **✅ `H-57A`:** `SpreadAssignment` / локальный `requestInit` / `documentsApiClient.ts` полностью разобраны |
 
 ---
 
@@ -67,8 +67,8 @@
 
 | Поднаправление | Цель и точный скоуп | Критерий приёмки (DoD) |
 |---|---|---|
-| **`H-57A` (Инструментальный сканер `route-topology.mjs`)** | Доучить AST-парсер [`scripts/lib/route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs): (1) трассировка строковых литералов / template URL в обёртках `*Api.ts` (`requestJson(url)`, `apiFetch(url)`, `buildUrl(path)`), методах `generatedClient` и передаче опций (`documentsApiClient.ts`); (2) включение `electron/**` в клиентское сканирование локальных вызовов | `dynFetchCount` **`314 → <= 20`**, `unparsedMethod` **`7 → 0`**, исчезновение ложных сирот без единой ослабляющей заглушки; юнит-тест в `scripts/tests/` |
-| **`H-57B` (Снос 2FP Path-Alias клонов + фикс контракта `studies`)** | После `H-57A` сверить реальный остаток по каждому файлу Top-45 (`studiesRegistration.ts`, `sterilizationRoutes.ts`, `visitPerioRoutes.ts`, `appointmentsMutationRoutes.ts`, `lab/*`, `pricelist/routeHandlers.ts`, `egisz/*`, `receiptRoutes`): переключить редких вызывающих на 1 канонический URL и физически удалить алиасы-близнецы (+ `openapi:generate`!). Отдельно: починить `GET /api/imaging/studies` (`studiesQueryHandler.ts` — поддержать `offset` или перевести `RadiologyModule` на keyset `cursor`) | Канонические 1-URL маршруты, удалены >= **80–120** мёртвых алиасов, `openapi:generate -- --check = 0`, `GET /api/imaging/studies` = `200 OK` без `400` |
+| **`H-57A` ✅ DONE (`fb018d25`)** | AST-парсер [`scripts/lib/route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs) доучен (обёртки `*Api.ts`, `electron/**`, `RequestInit` / реэкспорты) + [`route-callers.test.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/tests/route-callers.test.mjs) | `dynFetchCount` **`314 → 19`**, `unparsedMethod` **`7 → 0`**, `7/7` PASS, `check:route-callers --all = EXIT 0` |
+| **`H-57B` 🟡 PARTIAL (`Часть 1 ✅ DONE fb018d25`)** | Снесено **`37`** 0-caller 2FP алиасов (`studiesRegistration` `-22`, `sterilizationRoutes` `-11`, `visitPerioRoutes` `-3`, `next-stage` `-1`) + **починен `?offset=0` `400→200`** в [`studiesQueryHandler.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/imaging/modules/studiesQueryHandler.ts); **хвост `Части 2`:** переключить 4 UI-алиаса (`useRadiologyArchiveLogic.ts:93,168` `GET /api/radiology/studies`, `SanPinSterilizationJournal.tsx:136` `POST /api/sanpin/autoclave/cycles`, `useSanPinCyclesFetch.ts:110` `GET /api/sanpin/sterilization/cycles`, `AutoclaveLogImportCard.tsx:126` `POST /api/sterilization/autoclave-import`) + `lab/*`, `pricelist`, `egisz`, `receiptRoutes` | `59/59` PG18 API PASS + `openapi:generate -- --check = 0`; после части 2 — ещё `-40..60` алиасов |
 | **`H-57C` (Консолидация `302` клиентских дублей)** | Убрать дублирующие прямые `fetch()` в UI, переведя `clinical/804n`, `clinical/icd10`, `emr/templates`, `patients`, `templates`, `imaging/studies`, `documents`, `preferences`, `sanpin/sterilization` в единые `*Api.ts` + `generatedClient` (Strict Type Contract, `staffToken || clinicToken`, UUIDv7 `Idempotency-Key`) | `multiCallRoutesCount` **`302 → <= 30`** (только легитимные SSOT/shared хелперы) |
 | **`H-57D` (`Wire to UI` V3/V4 эндпоинтов)** | Подключить к боевому UI реально недоподключённые живые фичи (`supplyEdo`, `whitelabel`, `egisz/outbox`, `dmsAndCorporate`, `aestheticOrthoPerioRoutes`, `financialArmorRoutes`, `calendarSync`, `staff-chat` после `W12B2`) либо при явной неактуальности до следующего эшелона зафиксировать в профильной карте | Оставшиеся внутренние мёртвые роуты: **`665 → <= 40 → 0`**, `KNOWN_DEAD_ROUTES` опустошён, `check:route-callers = EXIT 0` |
 

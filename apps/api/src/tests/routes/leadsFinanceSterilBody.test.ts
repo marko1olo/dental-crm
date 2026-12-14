@@ -278,8 +278,8 @@ describe("leads + finance_family + sterilization — body guards (AUTH-first; in
 
 	// ── sterilization ──────────────────────────────────────────────────
 
-	test("POST /api/sterilization/scan without auth → 401 (not 400 body)", async () => {
-		const r = await inject("POST", "/api/sterilization/scan", {
+	test("POST /api/sanpin/sterilization/scan without auth → 401 (not 400 body)", async () => {
+		const r = await inject("POST", "/api/sanpin/sterilization/scan", {
 			body: {
 				barcode: "X",
 				autoclaveId: "A1",
@@ -293,16 +293,16 @@ describe("leads + finance_family + sterilization — body guards (AUTH-first; in
 		assert.notEqual(r.statusCode, 500);
 	});
 
-	test("POST /api/sterilization/scan array → 400 ValidationError ≠ 500", async () => {
-		const r = await inject("POST", "/api/sterilization/scan", { body: [] });
+	test("POST /api/sanpin/sterilization/scan array → 400 ValidationError ≠ 500", async () => {
+		const r = await inject("POST", "/api/sanpin/sterilization/scan", { body: [] });
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
 		assert.equal(r.json.error, "ValidationError");
 		assert.match(String(r.json.message), /стерил|barcode|autoclave/i);
 	});
 
-	test("POST /api/sterilization/scan null → 400 ValidationError ≠ 500", async () => {
-		const r = await inject("POST", "/api/sterilization/scan", {
+	test("POST /api/sanpin/sterilization/scan null → 400 ValidationError ≠ 500", async () => {
+		const r = await inject("POST", "/api/sanpin/sterilization/scan", {
 			rawPayload: "null",
 		});
 		assert.equal(r.statusCode, 400, r.body);
@@ -310,16 +310,16 @@ describe("leads + finance_family + sterilization — body guards (AUTH-first; in
 		assert.equal(r.json.error, "ValidationError");
 	});
 
-	test("POST /api/sterilization/link array → 400 ValidationError ≠ 500", async () => {
-		const r = await inject("POST", "/api/sterilization/link", { body: [] });
+	test("POST /api/sanpin/sterilization/link array → 400 ValidationError ≠ 500", async () => {
+		const r = await inject("POST", "/api/sanpin/sterilization/link", { body: [] });
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
 		assert.equal(r.json.error, "ValidationError");
 		assert.match(String(r.json.message), /привяз|visitId|barcode/i);
 	});
 
-	test("POST /api/sterilization/link {} → 400 ValidationError ≠ 500", async () => {
-		const r = await inject("POST", "/api/sterilization/link", { body: {} });
+	test("POST /api/sanpin/sterilization/link {} → 400 ValidationError ≠ 500", async () => {
+		const r = await inject("POST", "/api/sanpin/sterilization/link", { body: {} });
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
 		assert.equal(r.json.error, "ValidationError");

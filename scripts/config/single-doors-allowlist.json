@@ -537,10 +537,6 @@
       "reason": "Frozen legacy route pending Zod body schema (apps/api/src/routes/radiology/dicomReceiverRoutes.ts)"
     },
     {
-      "pattern": "POST /api/radiology/studies/auto-bind-scan",
-      "reason": "Frozen legacy route pending Zod body schema (apps/api/src/routes/imaging/modules/studiesRegistration.ts)"
-    },
-    {
       "pattern": "POST /api/registers/cleaning/autopilot-month",
       "reason": "Frozen legacy route pending Zod body schema (apps/api/src/routes/sanpin/cleaningRoutes.ts)"
     },

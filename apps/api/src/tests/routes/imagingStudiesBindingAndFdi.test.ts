@@ -250,4 +250,60 @@ describe("Imaging Viewer Session GET/PUT (Real PostgreSQL 18)", () => {
 		assert.equal(parsedSaved.session.state.zoom, 1.75);
 		assert.equal(parsedSaved.session.state.brightness, 1.2);
 	});
+
+	it("7. GET /api/imaging/studies supports limit+offset, patientId filter, and rejects negative offset with 400", async () => {
+		const headers = createAuthHeaders(orgId);
+		const secondStudyId = fixtureUuid("imagingStudiesBindingAndFdi", 4);
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(schema.imagingStudies).values({
+				id: secondStudyId,
+				organizationId: orgId,
+				patientId,
+				kind: "periapical",
+				title: "RVG Pagination Study #2",
+				status: "available",
+				capturedAt: new Date(Date.now() - 60_000),
+				sourceKind: "manual_upload",
+				sourceName: "RVG Sensor",
+			});
+		});
+
+		const firstPageRes = await app.inject({
+			method: "GET",
+			url: "/api/imaging/studies?limit=50&offset=0",
+			headers,
+		});
+		assert.equal(firstPageRes.statusCode, 200, firstPageRes.body);
+		const firstPage = firstPageRes.json() as Array<{ id: string }>;
+		assert.equal(firstPage.length, 2);
+		assert.equal(firstPage[0]?.id, studyId);
+		assert.equal(firstPage[1]?.id, secondStudyId);
+
+		const offsetPageRes = await app.inject({
+			method: "GET",
+			url: "/api/imaging/studies?limit=1&offset=1",
+			headers,
+		});
+		assert.equal(offsetPageRes.statusCode, 200, offsetPageRes.body);
+		const offsetPage = offsetPageRes.json() as Array<{ id: string }>;
+		assert.equal(offsetPage.length, 1);
+		assert.equal(offsetPage[0]?.id, secondStudyId);
+
+		const byPatientRes = await app.inject({
+			method: "GET",
+			url: `/api/imaging/studies?patientId=${patientId}`,
+			headers,
+		});
+		assert.equal(byPatientRes.statusCode, 200, byPatientRes.body);
+		const byPatient = byPatientRes.json() as Array<{ id: string; patientId?: string | null }>;
+		assert.equal(byPatient.length, 2);
+		assert.ok(byPatient.every((item) => item.patientId === patientId));
+
+		const negativeOffsetRes = await app.inject({
+			method: "GET",
+			url: "/api/imaging/studies?limit=50&offset=-1",
+			headers,
+		});
+		assert.equal(negativeOffsetRes.statusCode, 400, negativeOffsetRes.body);
+	});
 });

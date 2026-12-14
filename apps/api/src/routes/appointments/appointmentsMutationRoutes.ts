@@ -872,19 +872,6 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 			),
 	});
 	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/schedule/appointments/:appointmentId/next-stage",
-		permission: "schedule.write",
-		authOptions,
-		idempotency: "optional_header",
-		handler: async ({ organizationId, tx, request, reply }) =>
-			createNextStageAppointmentHandler(
-				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
-				reply,
-				{ organizationId, tx },
-			),
-	});
-	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/appointments/:appointmentId",
 		permission: "schedule.write",

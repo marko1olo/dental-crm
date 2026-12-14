@@ -39,10 +39,10 @@ describe("visitPerioRoutes integration", () => {
 		assert.strictEqual(res.statusCode, 401);
 	});
 
-	it("2. GET /api/clinical/visits/:visitId/perio rejects malformed UUID (400)", async () => {
+	it("2. GET /api/visits/:visitId/perio rejects malformed UUID (400)", async () => {
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/clinical/visits/not-a-uuid/perio",
+			url: "/api/visits/not-a-uuid/perio",
 			headers: clinicHeaders,
 		});
 		assert.strictEqual(res.statusCode, 400);
@@ -61,10 +61,10 @@ describe("visitPerioRoutes integration", () => {
 		assert.strictEqual(json.error, "VisitNotFound");
 	});
 
-	it("4. POST /api/clinical/visits/:visitId/perio rejects malformed UUID (400)", async () => {
+	it("4. POST /api/visits/:visitId/perio rejects malformed UUID (400)", async () => {
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/clinical/visits/invalid-id/perio",
+			url: "/api/visits/invalid-id/perio",
 			headers: clinicHeaders,
 			payload: { teeth: [] },
 		});

@@ -33,6 +33,8 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 			await db.delete(schema.generatedDocuments).where(eq(schema.generatedDocuments.organizationId, orgId));
 			await db.delete(schema.imagingAnnotations).where(eq(schema.imagingAnnotations.organizationId, orgId));
 			await db.delete(schema.imagingViewerSessions).where(eq(schema.imagingViewerSessions.organizationId, orgId));
+			await db.delete(schema.imagingInstances).where(eq(schema.imagingInstances.organizationId, orgId));
+			await db.delete(schema.imagingSeries).where(eq(schema.imagingSeries.organizationId, orgId));
 			await db.delete(schema.xrayScans).where(eq(schema.xrayScans.organizationId, orgId));
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
@@ -169,8 +171,16 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 			12.0,
 		);
 
-		// 5. Clean up test study and cascading annotations
+		// 5. Clean up test study and child annotations
 		await withTenantWriteCtx(orgId, async () => {
+			await db
+				.delete(schema.imagingAnnotations)
+				.where(
+					and(
+						eq(schema.imagingAnnotations.organizationId, orgId),
+						eq(schema.imagingAnnotations.studyId, studyId),
+					),
+				);
 			await db
 				.delete(schema.imagingStudies)
 				.where(
@@ -214,10 +224,10 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 			"x-dente-clinic-token": clinicToken,
 		};
 
-		// 1. Create a study via /api/radiology/studies
+		// 1. Create a study via /api/imaging/studies
 		const createRes = await app.inject({
 			method: "POST",
-			url: "/api/radiology/studies",
+			url: "/api/imaging/studies",
 			headers,
 			payload: {
 				patientId,
@@ -232,10 +242,10 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 		const createdStudy = JSON.parse(createRes.body);
 		const testStudyId = createdStudy.id;
 
-		// 2. Put measurements via /api/radiology/studies/:id/measurements
+		// 2. Put measurements via /api/imaging/studies/:id/measurements
 		const putMeasRes = await app.inject({
 			method: "PUT",
-			url: `/api/radiology/studies/${testStudyId}/measurements`,
+			url: `/api/imaging/studies/${testStudyId}/measurements`,
 			headers,
 			payload: {
 				measurements: [
@@ -251,10 +261,10 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 		});
 		assert.equal(putMeasRes.statusCode, 200);
 
-		// 3. Get measurements via /api/radiology/studies/:id/measurements
+		// 3. Get measurements via /api/imaging/studies/:id/measurements
 		const getMeasRes = await app.inject({
 			method: "GET",
-			url: `/api/radiology/studies/${testStudyId}/measurements`,
+			url: `/api/imaging/studies/${testStudyId}/measurements`,
 			headers,
 		});
 		assert.equal(getMeasRes.statusCode, 200);
@@ -263,10 +273,10 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 		assert.equal(getMeas[0].toothCode, "36");
 		assert.equal(getMeas[0].measurements.lengthMm, 15.2);
 
-		// 4. Update viewer-session via /api/radiology/studies/:id/viewer-session
+		// 4. Update viewer-session via /api/imaging/studies/:id/viewer-session
 		const putSessionRes = await app.inject({
 			method: "PUT",
-			url: `/api/radiology/studies/${testStudyId}/viewer-session`,
+			url: `/api/imaging/studies/${testStudyId}/viewer-session`,
 			headers,
 			payload: {
 				patientId,
@@ -312,10 +322,10 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 		});
 		assert.equal(putSessionRes.statusCode, 200);
 
-		// 5. Get viewer session via /api/radiology/studies/:id/viewer-session
+		// 5. Get viewer session via /api/imaging/studies/:id/viewer-session
 		const getSessionRes = await app.inject({
 			method: "GET",
-			url: `/api/radiology/studies/${testStudyId}/viewer-session`,
+			url: `/api/imaging/studies/${testStudyId}/viewer-session`,
 			headers,
 		});
 		assert.equal(getSessionRes.statusCode, 200);
@@ -323,10 +333,10 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 		assert.equal(sess.session.state.brightness, 1.2);
 		assert.equal(sess.session.state.inverted, true);
 
-		// 6. 1-click update toothCode via PATCH /api/radiology/studies/:id
+		// 6. 1-click update toothCode via PATCH /api/imaging/studies/:id
 		const patchRes = await app.inject({
 			method: "PATCH",
-			url: `/api/radiology/studies/${testStudyId}`,
+			url: `/api/imaging/studies/${testStudyId}`,
 			headers,
 			payload: {
 				toothCode: "37",
@@ -339,11 +349,30 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 		// Clean up
 		await withTenantWriteCtx(orgId, async () => {
 			await db
+				.delete(schema.imagingAnnotations)
+				.where(
+					and(
+						eq(schema.imagingAnnotations.organizationId, orgId),
+						eq(schema.imagingAnnotations.studyId, testStudyId),
+					),
+				);
+			await db
 				.delete(schema.imagingViewerSessions)
 				.where(
 					and(
 						eq(schema.imagingViewerSessions.organizationId, orgId),
 						eq(schema.imagingViewerSessions.studyId, testStudyId),
+					),
+				);
+			await db
+				.delete(schema.imagingInstances)
+				.where(eq(schema.imagingInstances.organizationId, orgId));
+			await db
+				.delete(schema.imagingSeries)
+				.where(
+					and(
+						eq(schema.imagingSeries.organizationId, orgId),
+						eq(schema.imagingSeries.studyId, testStudyId),
 					),
 				);
 			await db

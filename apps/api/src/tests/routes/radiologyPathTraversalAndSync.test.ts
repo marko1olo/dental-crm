@@ -36,6 +36,10 @@ describe("Radiology Backend Engine: Security & Consistency SSOT Suite", () => {
 	before(async () => {
 		await withFixtureTenant(orgId, async () => {
 			await db.delete(schema.generatedDocuments).where(eq(schema.generatedDocuments.organizationId, orgId));
+			await db.delete(schema.imagingAnnotations).where(eq(schema.imagingAnnotations.organizationId, orgId));
+			await db.delete(schema.imagingViewerSessions).where(eq(schema.imagingViewerSessions.organizationId, orgId));
+			await db.delete(schema.imagingInstances).where(eq(schema.imagingInstances.organizationId, orgId));
+			await db.delete(schema.imagingSeries).where(eq(schema.imagingSeries.organizationId, orgId));
 			await db.delete(schema.xrayScans).where(eq(schema.xrayScans.organizationId, orgId));
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
@@ -71,6 +75,8 @@ describe("Radiology Backend Engine: Security & Consistency SSOT Suite", () => {
 			await db.delete(schema.generatedDocuments).where(eq(schema.generatedDocuments.organizationId, orgId));
 			await db.delete(schema.imagingAnnotations).where(eq(schema.imagingAnnotations.organizationId, orgId));
 			await db.delete(schema.imagingViewerSessions).where(eq(schema.imagingViewerSessions.organizationId, orgId));
+			await db.delete(schema.imagingInstances).where(eq(schema.imagingInstances.organizationId, orgId));
+			await db.delete(schema.imagingSeries).where(eq(schema.imagingSeries.organizationId, orgId));
 			await db.delete(schema.xrayScans).where(eq(schema.xrayScans.organizationId, orgId));
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
@@ -263,13 +269,13 @@ describe("Radiology Backend Engine: Security & Consistency SSOT Suite", () => {
 			});
 		});
 
-		it("синхронизирует обновление toothCode и title в обеих таблицах при PATCH /api/radiology/studies/:id", async () => {
+		it("синхронизирует обновление toothCode и title в обеих таблицах при PATCH /api/imaging/studies/:id", async () => {
 			const app = createTenantTestApp();
 			await registerStudiesRoutes(app);
 
 			const createRes = await app.inject({
 				method: "POST",
-				url: "/api/radiology/studies",
+				url: "/api/imaging/studies",
 				headers: authHeaders,
 				payload: {
 					patientId,
@@ -287,7 +293,7 @@ describe("Radiology Backend Engine: Security & Consistency SSOT Suite", () => {
 
 			const patchRes = await app.inject({
 				method: "PATCH",
-				url: `/api/radiology/studies/${studyId}`,
+				url: `/api/imaging/studies/${studyId}`,
 				headers: authHeaders,
 				payload: {
 					toothCode: "17",

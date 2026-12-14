@@ -7,27 +7,28 @@ import {
 } from "../../plugins/idempotencyPlugin.js";
 import { registerSanpinSterilizationRoutes } from "../../routes/sanpin/sterilizationRoutes.js";
 
-describe("SanPiN Sterilization SSOT Route Aliases & Red Team Verification", () => {
-	it("registers both canonical /quick-norm and alias /quick-norm-cycle endpoints without error", async () => {
+describe("SanPiN Sterilization SSOT Canonical Routes & Red Team Verification", () => {
+	it("registers canonical SSOT sterilization endpoints and eliminates dead path aliases", async () => {
 		const app = Fastify({ logger: false });
 		registerSanpinSterilizationRoutes(app);
 		await app.ready();
 
 		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/quick-norm" }), true);
-		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/quick-norm-cycle" }), true);
-		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization-cycles/quick-norm" }), true);
-		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization-cycles/quick-norm-cycle" }), true);
+		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/quick-norm-cycle" }), false);
+		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization-cycles/quick-norm" }), false);
+		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization-cycles/quick-norm-cycle" }), false);
+		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/shift-batch" }), false);
+		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization-cycles/shift-batch" }), false);
+		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization-cycles/batch" }), false);
 		await app.close();
 	});
 
 	it("enforces Idempotency-Key across all SanPiN mutating paths via real idempotencyPlugin", async () => {
 		const sanpinIdempotentPaths = [
+			"/api/sanpin/sterilization",
 			"/api/sanpin/sterilization/quick-norm",
-			"/api/sanpin/sterilization/quick-norm-cycle",
-			"/api/sanpin/sterilization/shift-batch",
-			"/api/sanpin/sterilization-cycles/quick-norm",
-			"/api/sanpin/sterilization-cycles/shift-batch",
-			"/api/sanpin/sterilization/cycles",
+			"/api/sanpin/sterilization/scan",
+			"/api/sanpin/sterilization/link",
 			"/api/sanpin/sterilization/pso/quick-norm",
 			"/api/sanpin/shift-autofill",
 			"/api/sanpin/month-autofill",

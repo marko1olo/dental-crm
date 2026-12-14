@@ -222,18 +222,10 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 		});
 	};
 
-	// Регистрация обоих путей: /api/visits/:visitId/perio и /api/clinical/visits/:visitId/perio
+	// Канонический SSOT путь: /api/visits/:visitId/perio (2FP-алиас /api/clinical/visits/:visitId/perio удалён)
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/visits/:visitId/perio",
-		permission: "clinical.read",
-		authOptions: VISIT_PERIO_AUTH_OPTIONS,
-		handler: async ({ organizationId, tx, request, reply }) =>
-			getHandler(organizationId, tx, request.params, reply),
-	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/clinical/visits/:visitId/perio",
 		permission: "clinical.read",
 		authOptions: VISIT_PERIO_AUTH_OPTIONS,
 		handler: async ({ organizationId, tx, request, reply }) =>
@@ -249,28 +241,10 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 		handler: async ({ principal, organizationId, tx, req, reply }) =>
 			postHandler(principal, organizationId, tx, req, reply),
 	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/clinical/visits/:visitId/perio",
-		permission: "clinical.write",
-		idempotency: "optional_header",
-		authOptions: VISIT_PERIO_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, tx, req, reply }) =>
-			postHandler(principal, organizationId, tx, req, reply),
-	});
 
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/visits/:visitId/perio",
-		permission: "clinical.write",
-		idempotency: "optional_header",
-		authOptions: VISIT_PERIO_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, tx, req, reply }) =>
-			postHandler(principal, organizationId, tx, req, reply),
-	});
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/clinical/visits/:visitId/perio",
 		permission: "clinical.write",
 		idempotency: "optional_header",
 		authOptions: VISIT_PERIO_AUTH_OPTIONS,

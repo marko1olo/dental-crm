@@ -17,11 +17,12 @@ const querySchema = z
 		binding_status: z.enum(["auto_bound", "manual_bound", "pending_review", "unassigned"]).optional(),
 		search: z.string().optional(),
 		limit: z.coerce.number().int().positive().max(500).optional(),
+		offset: z.coerce.number().int().nonnegative().max(100_000).optional(),
 		cursor: z.string().trim().max(120).optional(),
 	})
 	.strict();
 
-export async function getStudiesHandler({ principal, organizationId: orgId, request, reply }: StudiesQueryContext) {
+export async function getStudiesHandler({ tx, principal, organizationId: orgId, request, reply }: StudiesQueryContext) {
 	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
 	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 	if (!evalAccess.hasClinicalAccess) {
@@ -50,14 +51,19 @@ export async function getStudiesHandler({ principal, organizationId: orgId, requ
 	const effectivePatientId = routePatientId ?? parsedQuery.data.patientId ?? parsedQuery.data.patient_id;
 	const effectiveBindingStatus = parsedQuery.data.bindingStatus ?? parsedQuery.data.binding_status;
 
-	const studies = await getImagingStudiesWithFilters(orgId, {
-		patientId: effectivePatientId,
-		modality: parsedQuery.data.modality,
-		bindingStatus: effectiveBindingStatus,
-		search: parsedQuery.data.search,
-		limit: parsedQuery.data.limit,
-		cursor: parsedQuery.data.cursor,
-	});
+	const studies = await getImagingStudiesWithFilters(
+		orgId,
+		{
+			patientId: effectivePatientId,
+			modality: parsedQuery.data.modality,
+			bindingStatus: effectiveBindingStatus,
+			search: parsedQuery.data.search,
+			limit: parsedQuery.data.limit,
+			offset: parsedQuery.data.offset,
+			cursor: parsedQuery.data.cursor,
+		},
+		tx,
+	);
 	return studies.map((study) => imagingStudySchema.parse(study));
 }
 

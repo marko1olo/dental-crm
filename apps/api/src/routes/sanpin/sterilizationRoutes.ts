@@ -64,6 +64,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 	registeredSterilizationApps.add(app);
 
 	// Журнал работы стерилизаторов: канонические циклы с изоляцией organizationId и Idempotency-Key
+	// (POST /api/sanpin/autoclave/cycles и GET /api/sanpin/sterilization/cycles оставлены для вызывающих в components/sanpin/**)
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sanpin/sterilization",
@@ -81,34 +82,9 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		schema: sanpinMutationSchema,
 		handler: handleCreateSterilizationLog,
 	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/sanpin/autoclave/cycles",
-		permission: "inventory.read",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: ({ tx, organizationId, request }) =>
-			handleGetSterilizationLogs({ tx, organizationId, request }),
-	});
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sanpin/autoclave/cycles",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleCreateSterilizationLog,
-	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/sterilization/cycles",
-		permission: "inventory.read",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: ({ tx, organizationId, request }) =>
-			handleGetSterilizationLogs({ tx, organizationId, request }),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sterilization/cycles",
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		idempotency: "optional_header",
@@ -122,18 +98,9 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		handler: ({ tx, organizationId, request }) =>
 			handleGetSterilizationLogs({ tx, organizationId, request }),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/cycles",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleCreateSterilizationLog,
 	});
 
-	// Запуск партии автоклава (134°C / 2.15 бар или 121°C / 1.15 бар) — канонический роут и алиасы
+	// Запуск партии автоклава (134°C / 2.15 бар или 121°C / 1.15 бар)
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sanpin/sterilization/quick-norm",
@@ -142,60 +109,6 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handleQuickNormCycle,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/quick-norm-cycle",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleQuickNormCycle,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization-cycles/quick-norm",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleQuickNormCycle,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization-cycles/quick-norm-cycle",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleQuickNormCycle,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization-cycles/shift-batch",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleSterilizationShiftBatch,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization-cycles/batch",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleSterilizationShiftBatch,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/shift-batch",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleSterilizationShiftBatch,
 	});
 
 	// Контроль качества предстерилизационной очистки (азопирам, фенолфталеин)
@@ -316,24 +229,6 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handleUnsealKraftPackage,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sterilization/scan",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleScanSterilization,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sterilization/link",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleSterilizationLink,
 	});
 	defineTenantMutation(app, {
 		method: "POST",
