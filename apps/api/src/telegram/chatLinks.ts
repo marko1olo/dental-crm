@@ -12,7 +12,10 @@ import { z } from "zod";
 import { db } from "../db/client.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { clinics, denteTelegramChatLinks } from "../db/schema.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { decryptTelegramChatId } from "../utils/telegramChatRef.js";
+
+const logger = createApiLogger("telegramChatLinks");
 
 const chatLinkKeysetCursorSchema = z.object({
 	ts: z.string().datetime(),
@@ -37,7 +40,7 @@ function decodeChatLinkCursor(
 		const ts = new Date(validated.data.ts);
 		return Number.isNaN(ts.getTime()) ? null : { ts, id: validated.data.id };
 	} catch (err: unknown) {
-		void err;
+		logger.debug({ err: safeLogError(err) }, "[telegramChatLinks] Invalid chat link keyset cursor");
 		return null;
 	}
 }

@@ -13,7 +13,7 @@ import {
 	defineStreamRoute,
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
 	dispatchRfVpbxClickToCallService,
@@ -25,6 +25,8 @@ import {
 	rfVpbxProviderSchema,
 	type RfVpbxServiceDeps,
 } from "../../services/telephony/providers/index.js";
+
+const logger = createApiLogger("rfVpbxRoutes");
 
 const VPBX_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
@@ -80,7 +82,8 @@ function toParsedWebhookRecord(
 		try {
 			const parsed: unknown = JSON.parse(rawStr);
 			if (isPlainRecord(parsed)) return parsed;
-		} catch {
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err) }, "[rfVpbxRoutes] Invalid JSON webhook payload");
 			return {};
 		}
 	}
@@ -114,7 +117,7 @@ export const rfVpbxRoutes: FastifyPluginAsync<RfVpbxRoutesOptions> = async (
 			authOptions: VPBX_AUTH_OPTIONS,
 			paramsSchema,
 			bodySchema: clickToCallBodySchema,
-			handler: async ({ organizationId, params, body, request, reply }) => {
+			handler: async ({ organizationId, params, body, runReadTx, runWriteTx, request, reply }) => {
 				const rawOrgId =
 					"organizationId" in params && typeof params.organizationId === "string"
 						? params.organizationId
@@ -142,8 +145,8 @@ export const rfVpbxRoutes: FastifyPluginAsync<RfVpbxRoutesOptions> = async (
 				try {
 					const result = await dispatchRfVpbxClickToCallService(
 						{
-							runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
-							runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+							runReadTx,
+							runWriteTx,
 						},
 						{
 							organizationId,
@@ -203,7 +206,7 @@ export const rfVpbxRoutes: FastifyPluginAsync<RfVpbxRoutesOptions> = async (
 			permission: { anyOf: ["settings.read", "communications.read"] },
 			authOptions: VPBX_AUTH_OPTIONS,
 			paramsSchema,
-			handler: async ({ organizationId, params, reply }) => {
+			handler: async ({ organizationId, params, runReadTx, runWriteTx, reply }) => {
 				const rawOrgId =
 					"organizationId" in params && typeof params.organizationId === "string"
 						? params.organizationId
@@ -218,8 +221,8 @@ export const rfVpbxRoutes: FastifyPluginAsync<RfVpbxRoutesOptions> = async (
 				try {
 					const probe = await probeRfVpbxHealthService(
 						{
-							runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
-							runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+							runReadTx,
+							runWriteTx,
 						},
 						organizationId,
 						params.provider,

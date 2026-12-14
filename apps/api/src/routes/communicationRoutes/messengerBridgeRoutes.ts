@@ -15,7 +15,7 @@ import {
 	defineStreamRoute,
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -29,6 +29,8 @@ import {
 	processBridgeWebhookService,
 	sendViaMessengerBridgeService,
 } from "../../services/communications/bridges/index.js";
+
+const logger = createApiLogger("messengerBridgeRoutes");
 
 const BRIDGE_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
@@ -92,7 +94,8 @@ function toParsedWebhookBody(
 		try {
 			const parsed: unknown = JSON.parse(rawStr);
 			if (isPlainRecord(parsed)) return parsed;
-		} catch {
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err) }, "[messengerBridgeRoutes] Invalid JSON webhook payload");
 			return {};
 		}
 	}
@@ -112,7 +115,7 @@ export async function registerMessengerBridgeRoutes(
 		authOptions: BRIDGE_AUTH_OPTIONS,
 		paramsSchema: providerParamSchema,
 		bodySchema: bridgeSendBodySchema,
-		handler: async ({ organizationId, params, body, request, reply }) => {
+		handler: async ({ organizationId, params, body, runReadTx, runWriteTx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (!idempotencyKey || !isValidUuid(idempotencyKey)) {
 				return reply.status(400).send({
@@ -126,8 +129,8 @@ export async function registerMessengerBridgeRoutes(
 			try {
 				const outcome = await sendViaMessengerBridgeService(
 					{
-						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
-						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+						runReadTx,
+						runWriteTx,
 					},
 					{
 						organizationId,
@@ -203,12 +206,12 @@ export async function registerMessengerBridgeRoutes(
 		permission: "settings.write",
 		authOptions: BRIDGE_AUTH_OPTIONS,
 		bodySchema: wazzupWebhookSetupBodySchema,
-		handler: async ({ organizationId, body, request, reply }) => {
+		handler: async ({ organizationId, body, runReadTx, runWriteTx, request, reply }) => {
 			try {
 				const setupResult = await configureWazzupWebhooksService(
 					{
-						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
-						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+						runReadTx,
+						runWriteTx,
 					},
 					organizationId,
 					{
@@ -253,12 +256,12 @@ export async function registerMessengerBridgeRoutes(
 		permission: { anyOf: ["settings.read", "communications.read"] },
 		authOptions: BRIDGE_AUTH_OPTIONS,
 		paramsSchema: providerParamSchema,
-		handler: async ({ organizationId, params, reply }) => {
+		handler: async ({ organizationId, params, runReadTx, runWriteTx, reply }) => {
 			try {
 				const probe = await probeMessengerBridgeHealthService(
 					{
-						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
-						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+						runReadTx,
+						runWriteTx,
 					},
 					organizationId,
 					params.provider,

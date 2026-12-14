@@ -8,6 +8,7 @@
  * - Outbound click-to-call: `cmd=makeCall`
  */
 
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	detectAutoResponderOrSpamText,
 	evaluateRfVpbxPreSttSpamGuard,
@@ -34,6 +35,8 @@ import {
 	type VpbxWebhookInput,
 } from "./rfVpbxTypes.js";
 
+const logger = createApiLogger("megafonVpbxAdapter");
+
 const DEFAULT_MEGAFON_VPBX_URL = "https://vpbx.megafon.ru/sys/crm_api.wsoap";
 
 export interface MegafonVpbxAdapterConfig {
@@ -53,7 +56,8 @@ function parseFormOrBodyRecord(input: VpbxWebhookInput): Record<string, unknown>
 		try {
 			const parsed: unknown = JSON.parse(rawStr);
 			if (isPlainRecord(parsed)) return parsed;
-		} catch {
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err) }, "[megafonVpbxAdapter] Failed to parse JSON webhook body");
 			return {};
 		}
 	}

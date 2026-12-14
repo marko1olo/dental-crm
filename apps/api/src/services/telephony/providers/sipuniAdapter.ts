@@ -9,6 +9,7 @@
  */
 
 import { createHash, createHmac } from "node:crypto";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	detectAutoResponderOrSpamText,
 	evaluateRfVpbxPreSttSpamGuard,
@@ -36,6 +37,8 @@ import {
 	type VpbxWebhookInput,
 } from "./rfVpbxTypes.js";
 
+const logger = createApiLogger("sipuniAdapter");
+
 const DEFAULT_SIPUNI_BASE_URL = "https://sipuni.com";
 
 export interface SipuniAdapterConfig {
@@ -56,7 +59,8 @@ function parseSipuniInputBody(input: VpbxWebhookInput): Record<string, unknown> 
 		try {
 			const parsed: unknown = JSON.parse(rawStr);
 			if (isPlainRecord(parsed)) return parsed;
-		} catch {
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err) }, "[sipuniAdapter] Failed to parse JSON webhook body");
 			return {};
 		}
 	}

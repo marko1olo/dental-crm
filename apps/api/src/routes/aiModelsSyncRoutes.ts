@@ -10,7 +10,7 @@ import {
 	modelManifestSyncRequestSchema,
 	onDeviceSttDownloadRequestSchema,
 } from "@dental/shared";
-import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
 import {
 	getLiveModelAvailabilityReport,
 	getSanitizedActiveModelManifest,
@@ -61,11 +61,10 @@ export async function registerAiModelsSyncRoutes(
 		},
 	});
 
-	defineTenantMutation(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/ai/models/sync",
 		permission: "agent.write",
-		idempotency: "optional_header",
 		bodySchema: modelManifestSyncRequestSchema,
 		handler: async (ctx) => {
 			const syncResult = await syncModelManifestNow({
@@ -80,11 +79,10 @@ export async function registerAiModelsSyncRoutes(
 		},
 	});
 
-	defineTenantMutation(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/ai/models/network-online",
 		permission: "agent.read",
-		idempotency: "optional_header",
 		handler: async () => {
 			const syncResult = await notifyNetworkOnlineRecovered({
 				trigger: "network_reconnect",
@@ -109,11 +107,10 @@ export async function registerAiModelsSyncRoutes(
 		},
 	});
 
-	defineTenantMutation(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/speech/on-device/download",
 		permission: "agent.write",
-		idempotency: "optional_header",
 		bodySchema: onDeviceSttDownloadRequestSchema,
 		handler: async (ctx) => {
 			const model = await downloadOnDeviceSttModel(ctx.body.modelId, {
@@ -126,11 +123,10 @@ export async function registerAiModelsSyncRoutes(
 		},
 	});
 
-	defineTenantMutation(app, {
+	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/speech/on-device/models/:modelId",
 		permission: "agent.write",
-		idempotency: "exempt_idempotent_put_or_delete",
 		paramsSchema: z
 			.object({
 				modelId: z.string().min(1).max(120),

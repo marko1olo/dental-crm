@@ -9,8 +9,8 @@
 
 ---
 
-### `W15` · Денежный Рефакторинг БД: `bigint({ mode: "number" })` (`228 → 0`) и `ON DELETE CASCADE` в Финансах/ЭМК (`38 → 0`) (`MINE-14 / B3`)
-**Приоритет:** 🔴 P0 (блокер целостности леджера и 402-ФЗ/54-ФЗ архива) | **DDL:** Да (`DDL 0341` по линейному реестру `00_MASTER_EXECUTION_ORDER.md`)
+### `W15` · Денежный Рефакторинг БД: `bigint({ mode: "number" })` (`243` на `14.12 → 0`) и `ON DELETE CASCADE` (`237` в схеме → `0` в Финансах/ЭМК) (`MINE-14 / B3`)
+**Приоритет:** 🔴 P0 (блокер целостности леджера и 402-ФЗ/54-ФЗ архива) | **DDL:** Да (`DDL 0341` `DB-01` применён, но по замеру `14.12` осталось **`243` `mode:"number"`** и **`237` `onDelete:"cascade"`** в `apps/api/src/db/schema/**`!)
 
 1. **Реальная телеметрия проблемы на диске:** По прямому машинному замеру `deep_arch_census.cjs` (`2026-12-09`) в `apps/api/src/db/schema/**` обнаружено **`228` колонок `bigint(..., { mode: "number" })`** против лишь **`14` колонок с безопасным `{ mode: "bigint" }`**. В JavaScript тип `number` гарантирует точность целых чисел только до `Number.MAX_SAFE_INTEGER` (`2^53 - 1 = 9 007 199 254 740 991` ≈ `90` триллионов копеек). При расчётах совокупных годовых оборотов сети клиник, импорте legacy-баз с крупными ID (`10^16+` из внешних СУБД/1С/МИС), битовых масках или кумулятивных агрегатах `SUM(amount_kopecks)` драйвер `pg` с `mode: "number"` молча округляет младшие разряды без исключения.
 2. **Вторая половина катастрофы — каскадное уничтожение медицинского и фискального следа:** В тех же схемах БД зафиксировано **`38` вхождений `{ onDelete: "cascade" }` в `14` файлах финансового, расчётного и клинического контуров**. При удалении тестового приёма, слиянии дубля пациента, очистке черновика или отмене счёта PostgreSQL физически стирает связанные записи `payments`, `fiscal_receipts`, `ledger_entries`, `emr_records` и `clinical_protocols`, что является прямым нарушением ст. 29 Закона № 402-ФЗ (хранение первичных учётных документов ≥ 5 лет), Приказа Минздрава № 834н/785н (хранение ЭМК ≥ 25 лет) и делает невозможным расследование расхождений Z-отчёта ККТ.
@@ -87,7 +87,7 @@
 
 ---
 
-### `W18` · Финансовая Броня 2.0: Гамильтон-НДС, `PaymentFiscalSaga`, 3-Филиальный Клиринг и Сверка Эквайринга (`B3 / V3-B6`)
+### `W18` · Финансовая Броня 2.0: Гамильтон-НДС, `PaymentFiscalSaga`, 3-Филиальный Клиринг и Сверка Эквайринга (`B3 / V3-B6`) — **✅ DONE (`6f4148b65e`, `DDL 0344`; подпункт §9 ЗП `0371` вынесен отдельно)**
 **Приоритет:** 🔴 P0 (финансовая неприкосновенность, 54-ФЗ, УСН НДС 5%/7% и устранение «призрачных чеков») | **DDL:** Да (`DDL 0344`)
 
 1. **Реальная проблема на диске:** По `02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md` и `FINANCE_FISCAL_HYBRID_SYNC_AND_UPGRADE_SAFETY_BLUEPRINT.md` финансовый леджер уже переведён на `bigint` копейки и базовую таблицу возвратов/ЗП, но остаются 4 опасные зоны: (А) **Смешанный чек 54-ФЗ + УСН НДС 5%/7% + ст. 149 НК** (в стоматологии медуслуги освобождены от НДС по ст. 149 НК РФ, а продажа щёток/ирригаторов/кап и часть эстетики облагаются НДС 5%/7%/20% — при частичной оплате/авансе/скидке на весь чек старое деление даёт расхождение на 1–3 копейки между `SUM(positions)` и `payment.amount`, из-за чего Атол/Штрих-М отвергает чек!); (Б) **Призрачные чеки (`PaymentFiscalSaga`)**: деньги по эквайрингу СБП/картой списались, а ККТ в момент печати зависла или отвалилась сеть — возникает рассинхрон; (В) **Межфилиальный клиринг (3+ филиалов)**: пациент внёс аванс в Филиале А, а лечится в Филиале Б — выручка, касса и взаиморасчёты между юрлицами/филиалами должны сводиться без «магических денег из воздуха»; (Г) **Реестр сверки эквайринга (СБП/ЮKassa/Т-Банк/Сбер)**: автоматическая загрузка банковского реестра и ловля расхождений до копейки.
@@ -118,8 +118,10 @@
 
 ---
 
-### `W19` · Полная Изоляция `routeFactories` (`tenantTxSelfManaged: true`) и Снос Глобального `onRoute` (`MINE-30 / B2`)
+### `W19` · Полная Изоляция `routeFactories` (`tenantTxSelfManaged: true`), Оживление Мёртвых Очередей (`MINE-37`) и Снос Глобального `onRoute` (`MINE-30 / B2`)
 **Приоритет:** 🔴 P0 (блокер масштабирования PG18 Pool и строгой изоляции `FORCE RLS`) | **DDL:** Нет
+
+> **Аудит `HEAD` (`2026-12-14`, `W19` переведён в `🟡 PARTIAL`):** `withTenantCtx=0`, `selfManaged=0`, `Query=537`, `Mutation=681`, `Public=219`, `Webhook=40`, но **`Stream` откатился до `326`** и остались **`raw=3`** (`speechLive.ts:627`, `websocket.ts:633,638`), **`mdlp.ts:627` `POST` в `READ ONLY` (`defineTenantQuery`)**, **`aestheticOrthoPerioRoutes.ts:386-478` manual `withTenant*Ctx` внутри `definePublicRoute`**, **`orthoCockpitAndMonitoringService.ts:277` N+1**. Плюс критический сбой **`MINE-37`**: `serverModules/index.ts:233-239` опрашивает только 6 очередей (`default`, `system`, `communications`, `sync`, `revenue_autopilot`, `telephony_stt`), оставляя навсегда мёртвыми **`"warehouse"`** (`invoiceBalanceReconciler.ts:130`, ещё и без `registerHandler`!), **`"analytics"`** (`unitEconomicsMaterializer.ts:915`) и **`"booking_hub"`** (`slotLeaseAndBookingService.ts:535`); а `daemonScheduler.ts:462-469` отмечает `lastExecutedDateHourMinute` ДО `skipIfPoolBusy`. Требуется boot-parity проверка очереди ⇄ worker!
 
 1. **Реальная проблема на диске:** По `02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md` часть роутов в `apps/api/src/routes/**` уже переведена на `defineQueryRoute` (`READ ONLY`), `defineMutationRoute` (`READ WRITE`), `defineStreamRoute`, `definePublicRoute` и `defineWebhookRoute` с флагом `tenantTxSelfManaged: true`, однако до сих пор остаётся глобальный fallback-хук `onRoute` (и старые маршруты с `withTenantCtx` / прямым глобальным `db`), который оборачивает в транзакцию всё подряд — включая длинные SSE/LLM стримы и эндпоинты без `routeFactories`. Под `FORCE RLS` в PG18 любая ошибка в передаче `tx` (использование глобального `db` внутри обработчика) тихо возвращает пустой массив `[]` вместо `500`!
 2. **Архитектурный стандарт 5 фабрик `routeFactories.ts`:** Каждый Fastify-маршрут в `apps/api/src/routes/**` обязан объявляться строго через одну из 5 фабрик:
@@ -174,8 +176,10 @@
 
 ---
 
-### `W21` · Офлайн-Синхронизация, `Monotonic Cell Allocation`, Потоковый Медиа-Бэкфилл и Гибридный Кэш (`F1 / MINE-23 / M6`)
+### `W21` · Офлайн-Синхронизация, `Monotonic Cell Allocation`, Потоковый Медиа-Бэкфилл и Гибридный Кэш (`F1 / MINE-23 / MINE-39 / M6`)
 **Приоритет:** 🟠 P1 (нулевая потеря данных при падении интернета/ПК и честная очередь медиа-импорта) | **DDL:** Да (`DDL 0345`)
+
+> **Аудит `HEAD` (`2026-12-14`, статус `🟡 PARTIAL`, `MINE-39`):** Ядро `OfflineMergeReconcilerService` (`offlineMergeReconcilerService.ts:279`) и UI уже в `main`, но по живому коду **не хватает 4 обязательных швов**: (1) У `OfflineMergeReconcilerService` `0` продовых вызовов и нет PG18-реализации `OfflineReconcilerStorePort`; (2) `SyncEntityHandlers.handleDeleteMutation` (`syncEntityHandlers.ts:204-230`) физически вызывает **`tx.delete`** по `toothStates`, `clinicalTasks` и **`treatmentItems`** (вразрез с мандатом soft-cancel и `ON DELETE RESTRICT`!); (3) `outboxUpcasterRegistry.ts:610-677` покрывает лишь `6` из `12` `entityKind`, которые принимает `SyncGatewayService`; (4) Сам SQL `0345_sync_outbox_tombstones_and_backfill.sql` ещё не создан.
 
 1. **Реальная проблема на диске:** По аудиту `FRONTEND_GLOBAL_AUDIT_AND_ROADMAP.md` (`F1`), `FINANCE_FISCAL_HYBRID_SYNC_AND_UPGRADE_SAFETY_BLUEPRINT.md` и `GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md` (`MINE-09`, `MINE-23`): (А) Офлайн-очередь IndexedDB (`Outbox`) сейчас хранит плоские снимки payload без версионных upcaster'ов — если между офлайн-созданием записи и выходом в онлайн вышла новая версия схемы, сервер отвергает payload с `400`; (Б) При гибридной работе «Облако ⇄ Локальный .exe» в условиях рваного 3G/4G и смены локального домена (`dente.local` против смены IP по `MINE-09`) возможны коллизии свободного времени/ресурсов и потеря локальной очереди; (В) В `Monotonic Remaining Cell Allocation` при одновременной записи на один и тот же слот/кресло двумя офлайн-терминалами возникает «двойная запись на одно кресло» или затирание занятой ячейки; (Г) Ночной медиа-бэкфилл (`M6`) при миграции снимков/КЛКТ со старой CRM требует строгой `concurrency = 1`, чанкования, честного учёта квоты диска и `OPT-IN` защиты токенов внешней МИС (без сохранения чужих паролей без согласия).
 2. **Архитектура Версионного Outbox (`SchemaVersionedOutbox`) и Идемпотентных Мутаций:** Каждая запись в локальной таблице `outbox_mutations` (`apps/web/src/services/offline/outboxStore.ts`) получает обязательные поля: `mutationId` (UUIDv7), `schemaVersion: number` (текущая версия контракта, напр. `3`), `entityKind`, `entityId`, `idempotencyKey`, `baseRevision: number | null` (ETag/версия сущности на момент редактирования), `createdAtUtc`, `retryCount`, `lastErrorCode`. При подъёме приложения и перед отправкой на сервер `OutboxUpcasterPipeline` последовательно прогоняет старые записи `v1 -> v2 -> v3` (добавляя дефолтные поля вроде `currencyCode = clinic.currencyCode`, конвертируя старые `amountRub` в строковый `amountKopecks`), чтобы ни одна ночь в офлайне никогда не превратилась в «мертвую очередь 400 Bad Request».
@@ -250,7 +254,7 @@
 ### `W23` · Декомпозиция Топ-Монолитов Бэкенда (`125` файлов > 700L → `<= 450L`, `decomposer`)
 **Приоритет:** 🟠 P1 (архитектурная чистота сервисов, ускорение `tsc` API и изоляция транзакционных границ) | **DDL:** Нет
 
-1. **Реальная телеметрия проблемы на диске:** По замеру `deep_arch_census.cjs` в `apps/api/src/**` (без тестов) скопилось **`125` файлов размером более `700` строк**! Самые тяжёлые узлы:
+1. **Реальная телеметрия проблемы на диске (`W23-A ✅ DONE`, остаток на `2026-12-14` = `39+` файлов `> 700` строк в `apps/api/src`, топ: `aggregatorSlotCoordinator.ts` `1 347L`, `edoDocumentsAdapter.ts` `1 180L`, `enterpriseData1cExporter.ts` `1 086L`, `structured.ts` `1 325L`, `photoBridgeRoutes.ts`, `cloudRelayClient.ts`):** Изначально насчитывалось **`125` файлов** свыше `700` строк; закрыты `taxDeductionBatchService.ts` и `commerceMl.ts`, остальные узлы ждут `W23-B/C/D`:
    - `taxDeductionBatchService.ts` (**`1 814` строк**) — генерация справок о налоговом вычете 3-НДФЛ (ФНС КНД 1151156) батчами и XML/PDF сборка;
    - `structured.ts` (**`1 325` строк**) — AI/LLM структурированный парсинг и схемы;
    - `photoBridgeRoutes.ts` (**`1 304` строк**) — роуты и логика фотопротокола/мобильного моста в одном файле;

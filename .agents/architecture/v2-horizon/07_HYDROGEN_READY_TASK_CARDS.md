@@ -1,24 +1,22 @@
-# ⚡ DENTE CRM — Полная Обойма Боевых Карточек для Субагентов Hydrogen (`H-1 → H-32`, Zero-Guessing Execution Pack)
+# ⚡ DENTE CRM — Полная Обойма Боевых Карточек для Субагентов Hydrogen (`H-1 → H-46`, Zero-Guessing Execution Pack)
 
-> **Дата актуализации:** `2026-12-14` | **Синхронизировано с:** `HEAD = aa1e601fcb+` (`DDL 0343` в `main`, слот `0344` выдан `W18`) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**13 томов `08A..08M`, 65 волн `W01–W65`**)
-> **Главная идея:** Неоны (`High`) закрыли самые тяжёлые архитектурные мины и расписали до байта каждый контракт в `08A–08L`. **Гидрогены (`Medium`)** берут любую **свободную (`⏳ OPEN`)** карточку ниже (`H-2..H-32`), читают указанный раздел тома `08A–08L` целиком и доводят её до `100% DONE` с первого прохода — **НЕ повторяя уже закрытые `✅ DONE` и НЕ залезая в `🔒 IN PROGRESS`!**
+> **Дата актуализации:** `2026-12-14` | **Синхронизировано с:** `HEAD = b8efdf752d` (`DDL 0343` в `main`, слот `0344` выдан `W18`, SQL пока не закоммичен) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**13 томов `08A..08M`, 65 волн `W01–W65`**)
+> **Главная идея:** Неоны (`High`) закрыли самые тяжёлые архитектурные мины и расписали до байта каждый контракт в `08A–08M`. **Гидрогены (`Medium`)** берут любую **свободную (`⏳ OPEN`)** карточку ниже (`H-2..H-46`), читают указанный раздел тома `08A–08M` целиком и доводят её до `100% DONE` с первого прохода — **НЕ повторяя уже закрытые `✅ DONE` и НЕ залезая в `🔒 IN PROGRESS`!**
 
 ---
 
-## 📊 Живой Дашборд Статусов Карточек (`2026-12-13`, `HEAD = 9ed56f4d8f`)
-- **✅ УЖЕ ЗАКРЫТЫ В `origin/main` (НЕ брать повторно!):**
-  - `H-1` (`W01` OpenAPI 3.1 SDK Sync — `✅ DONE`, периодически обновлять после API-волн!)
-  - `W04 + W05` (`Sealed AI Relay + Voice OS 2026 + PhotoTriageBadge` — `✅ DONE c10203ed19`)
+## 📊 Живой дашборд статусов карточек (`2026-12-14`, `HEAD = b8efdf752d`)
+
+> **Счётчик (46 карточек на `2026-12-14`):** ✅ `11` (`H-8`, `H-9`, `H-13`, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`) · 🟡 `8` (`H-1`, `H-14`, `H-15`, `H-17`, `H-21`, `H-25`, `H-33` + `W04/W05`) · 🔒 `4` (`H-7`, `H-10`, `H-11`/`W12A`, `H-30`) + внекарточные замки `W07R` (часть `H-34`) и `W18` · ⏳ остальные `23`.
+- **✅ УЖЕ ЗАКРЫТЫ И ВЕРИФИЦИРОВАНЫ В `origin/main` (НЕ брать повторно!):**
   - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
-  - `W15 DB-01` (`DDL 0341` `38→0 CASCADE→RESTRICT` + `moneyBigint.ts` — `🟡 PARTIAL 2a088633f3`) & `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
-  - `W18` (часть `hamiltonAllocator.ts` + `MINE-26/27` — `✅ DONE d516ca6c2a`; `DDL 0344` сага/клиринг открыта!)
+  - `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
   - `W07` (`#schedule` UI Kit 2.0 + `QuickBookingDrawer` spatial overhaul + `0` secret leaks/`fetch` + `12/12` PNG `2× flash ACCEPT` — `✅ DONE 2fa065a08b`)
   - `W17 + W09` (`H-13 + H-8`: `DDL 0343` СНГ i18n/6 валют/17-зн. ИКПУ + `Swiss Print Kit A4` КНД `1151156` Код 1/2 + ПДн `420-ФЗ` + Отказ ЕГИСЗ + `documents/**` UI Kit — `✅ DONE a433cb1b36`)
-  - `W19 + W20` (`H-14`: `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP` — `✅ DONE d2882cb881`)
   - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов — `✅ DONE 4dcbe4af9c`)
   - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
-  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (`525e4b6ec9`), **`H-9` (`W10`)** (`299d27fe2f`), **`H-24` (`W50`)** (`823fd25130`), **`H-26` (`W52`)** (`aa1e601fcb`), **`Dentist-Chats-Verbatim-Miner`** (`823fd25130`), **`H-17 / W23-A`** (`f5a3cb83cf`: `taxDeductionBatchService 1814L→40L` + `commerceMl.ts 1201L→199L` + XXE `400`, `62/62 PASS`, `api tsc=0`, `openapi:check=0`) — **`✅ DONE`**!
+  - **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-9` (`W10`)** (`299d27fe2f`), **`H-24` (`W50`)** (`823fd25130`), **`H-26` (`W52`)** (`aa1e601fcb`), **`Dentist-Chats-Verbatim-Miner`** (`823fd25130`) — **`✅ DONE`**!
 - **🔒 СЕЙЧАС В РАБОТЕ (`6/6` кодовых слотов — СТОП-ЗОНЫ!):**
   - `H-7` (`f73732ef`: `W08` `settings/` & `settings-onboarding/`)
   - `H-10` (`6353420a`: `W11` `imaging/`, `diagnostics/`, `photography/`)
@@ -26,12 +24,17 @@
   - `W07-R / H-34 UI` (`3c58acf5`: `#schedule` редизайн единым каноном карточек и шкалы времени)
   - **`W18`** (`DDL 0344`: `PaymentFiscalSaga`, 3-филиальный клиринг, `acquiring_reconcile`, ФФД 1.2 + `components/billing/**`)
   - **`H-11 / W12A`** (`emr/`, `visit/`, `treatment-plans/`, `orthodontics/`, `anesthesia/`, `emergency/` UI Kit 2.0 + `fetch` API)
-- **🟡 PARTIAL (часть закрыта в `main`, остаток открыт):**
-  - `H-33` (`W61`: **Phase 1 ✅ DONE** — CSV Formula Injection вне `settings/`, `DenteChartCard` Brush/Hatch, кириллический A4 PDF, CSS DAG `data-density`/`reduced_motion`/`150%`, `WEB_TSC_8192=0`, `42/42` + `12/12` PASS, `9 PNG 2× flash ACCEPT`; **Phase 2 ⏳ OPEN** — подключение `useSettingsV2.ts`/`DoctorThemeSelectorCard`/1-ZIP поддержки после закрытия `H-7`)
-  - `H-15` (`W21` — `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `offlineMergeReconcilerService` + `OfflineConflictResolutionDialog` в `main`; остаётся DDL `0345_sync_outbox_tombstones_and_backfill.sql` + `syncTombstonesService`/`mediaBackfillWorker`)
-  - `H-17` (`W23` — **`W23-A ✅ DONE`**; **`W23-B/C/D ⏳ OPEN`** — `structured.ts`, `photoBridgeRoutes.ts`, `cloudRelayClient.ts`, `financialArmorService.ts` и др.)
+- **🟡 PARTIAL (часть закрыта в `main`, но по аудиту `14.12` остаётся живой хвост!):**
+  - `H-1` (`W01`: `openapi:generate -- --check` сейчас `EXIT 1` в dirty worktree — пересобрать после посадки API-волн)
+  - `W04 + W05` (`speechLive.ts`/`speech.ts` обходят `aiPrivacyFirewall`/`aiQuotaService` `MINE-38`, `aiPrivacyFirewall.ts:212,260` пускает `openai` через `relay.dentecrm.ru`, `modelManager.ts:473` зовёт `tar`)
+  - `H-14` (`W19 + W20` `d2882cb881`: `DENTETB2` & `MINE-36` сданы, но `Stream=326`, `raw=3`, `TaskQueueService` не опрашивает `warehouse`/`analytics`/`booking_hub` `MINE-37`, `daemonScheduler.ts:462` race, `mdlp.ts:627` `POST` в `READ ONLY`)
+  - `W15` (`DDL 0341` `DB-01` в `main`, но осталось `243` `mode:"number"` и `237` `onDelete:"cascade"` в `db/schema/**`) + `W18` (`hamiltonAllocator` сдан, `0344` в работе)
+  - `H-21` (`W49A` `492da9a137`) & `H-25` (`W51` `525e4b6ec9`): шины сданы, но в `tochka/alfa/yookassa/cloudKkt` осталось `8` `silent-catch`
+  - `H-33` (`W61`: **Phase 1 ✅ DONE** — CSV вне `settings/`, `DenteChartCard`, A4 PDF, CSS DAG; **Phase 2 ⏳ OPEN** — `settings/` после `H-7`)
+  - `H-15` (`W21` — ядро в `main`, но нет PG-адаптера `OfflineMergeReconcilerService`, `syncEntityHandlers:204-230` физически удаляет `treatmentItems`/`toothStates` `MINE-39`, upcasters покрывают 6 из 12 типов, открыт `DDL 0345`)
+  - `H-17` (`W23` — **`W23-A ✅ DONE` `f5a3cb83cf`**; **`W23-B/C/D ⏳ OPEN`** — `39+` API-монолитов `>700L`, лидер `aggregatorSlotCoordinator.ts` `1347L`, `edoDocumentsAdapter` `1180L`, `enterpriseData1cExporter` `1086L`)
 - **🟢 СВОБОДНЫ В ОЧЕРЕДИ ЗАПУСКА (`⏳ OPEN`, без коллизий DDL брать строго по порядку из `00_MASTER_EXECUTION_ORDER.md`!):**
-  1. *Сразу на ближайшие свободные слоты (0 DDL):* **`H-33 Фаза 2`** (сразу после `H-7`), **`H-26`** (`W52` CalDAV/Payme/Click/Kaspi/Stripe/n8n — следующий запуск на слот `H-24`), **`H-28`** (`W53+W55` L0 Self-Heal + `dente-diag.zip` после `H-7`), **`H-11`** (`W12A/B/C`), **`H-12`** (`W13+W14`), **`H-17`** (`W23A/B/C`), **`H-18`** (`W25`), **`H-4..H-6`** (`W06B–D`).
+  1. *Сразу на ближайшие свободные слоты (0 DDL):* **`H-33 Фаза 2`** (сразу после `H-7`), **`H-28`** (`W53+W55` L0 Self-Heal + `dente-diag.zip` после `H-7`), **`H-11`** (`W12B/C` — после закрытия `W12A`), **`H-12`** (`W13+W14`), **`H-17`** (`W23-B/C/D`), **`H-18`** (`W25`), **`H-4..H-6`** (`W06B–D`), **`H-42`** (после `W57C`).
   2. *Затем DDL-волны строго по 1 слоту на DDL-вершину (`0344+`):* `W18` (`0344`) → `H-15 tail` (`0345`) → `H-19A..F` (`W32–W37`) → `H-34 P2` (`W62` Пн–Вс графики/отпуска), `H-35` (`W63/W47` Склад ⇄ У кресел), `H-36` (`W64` СФР/премии/налоги), `H-37` (`W65` после `W57C`) → `H-31 + H-32` (`W58–W60`) → `H-38..H-46` (`0364..0371`, подтверждённые дыры из фидбека врачей; `H-42` `0` DDL после `W57C`!) → `H-20A..F` (`W38–W48`) → финал **`H-2`/`H-3`/`W30`/`W31`**!
 
 ---
@@ -47,9 +50,9 @@
 
 ## ОБОЙМА I — Гигиена Репозитория, OpenAPI и Прожиг Долга
 
-### Карточка `H-1` · OpenAPI 3.1 SDK Sync & CI Contract Lock (`W01`) — ✅ DONE (`71e279d51a`, повторять после новых API-волн)
+### Карточка `H-1` · OpenAPI 3.1 SDK Sync & CI Contract Lock (`W01`) — 🟡 PARTIAL (регресс дрифта в dirty worktree, прогнать после посадки API-волн)
 - **Том-опора:** [`08A` (`W01`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
-- **Статус:** `1 138` route-файлов, `1 638` операций, `0` warnings, `openapi:generate -- --check` = `EXIT 0`.
+- **Статус:** на `2026-12-14` `npm run openapi:generate -- --check` возвращает `EXIT 1`; требуется регенерация после посадки `W18`.
 
 ### Карточка `H-2` · ⏳ OPEN · Санация `scripts/` (`1 713 → <= 75` Канонических Скриптов, `W02`)
 - **Том-опора:** [`08A` (`W02`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
@@ -65,11 +68,11 @@
 - **Стоп-зоны:** 0 зашитых S3-ключей, 0 `git filter-repo`!
 - **DoD:** `upload-proofs-s3.test.mjs` = **`PASS`**; новые PNG в `docs/proofs/` игнорируются `git status`.
 
-### Карточка `H-4` · ⏳ OPEN · Прожиг `quality-ratchet` — Пакет `W06B` (`apps/api/src/routes/**` и API-тесты)
-- **Том-опора:** [`08A` (`W06`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
-- **Скоуп:** `apps/api/src/routes/**`, `apps/api/src/tests/**`, `apps/api/tests/**` (после закрытия `W09`/`W19`).
-- **Цель:** Сжечь `>= 500` `test-early-return-guard` (`if (!res.ok) return;` → честные `assert.equal`) и `>= 400` `test casts` / route `as T`.
-- **DoD:** Реальное падение счётчиков `node scripts/quality-ratchet.mjs --no-tighten`; все переписанные тесты = **`PASS`**; `api tsc = 0`.
+### Карточка `H-4` · ⏳ OPEN · Прожиг `quality-ratchet` и Бэкенд-Харденинг — Пакет `W06B` (`apps/api/src/**` и API-тесты, вне `W18`)
+- **Том-опора:** [`08A` (`W06`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md) + `GLOBAL_ARCHITECTURAL_MINES*` (`MINE-37..38`)
+- **Скоуп:** `apps/api/src/routes/**`, `apps/api/src/services/**` (строго вне `finance*/fiscal*/billing*` `W18`), `apps/api/src/speech/**`, `apps/api/src/ai/**`, `apps/api/src/tests/**`.
+- **Цель:** (1) Сжечь `>= 500` `test-early-return-guard` (`if (!res.ok) return;` → `assert.equal`) и `>= 400` `test casts` / route `as T`; (2) **Починить `MINE-37`:** подключить polling очередей `warehouse`, `analytics`, `booking_hub` в `serverModules/index.ts:233-239`, зарегистрировать `warehouse_manual_reconciliation` или удалить мёртвый enqueue в `invoiceBalanceReconciler.ts:130`, перенести `lastExecutedDateHourMinute` в `daemonScheduler.ts:462` внутрь успешного `runWithSemaphore`, перевести `mdlp.ts:627` `POST` в `defineTenantMutation`, вынести `withTenant*Ctx` из `aestheticOrthoPerioRoutes.ts:386-478` в `defineTenantQuery`/`defineTenantMutation`, убрать N+1 `listOrthoRemoteInbox` (`orthoCockpitAndMonitoringService.ts:277`); (3) **Починить `MINE-38`:** подключить `aiPrivacyFirewall` + `aiQuotaService` в `speechLive.ts`/`speech.ts`, убрать `relay.dentecrm.ru` из обхода провайдеров в `aiPrivacyFirewall.ts:212,260` + фильтр `scopeType` на `L136-144`, закрыть утечку `__quota_reservation__` в `aiQuotaService.ts:229-248`, заменить фейковый stub `offloadResearchTask` (`offloadAndMarginShield.ts:55-108`) и CLI `tar` в `modelManager.ts:473`; (4) Закрыть `cloudKktRoutes.ts:147` `silent-catch`.
+- **DoD:** Все переписанные и новые 6Г-тесты (`TaskQueue` parity, `speech` 152-ФЗ block, `daemonScheduler` retry) = **`PASS`**, `api tsc = 0`, `check:backend-rot = 0`, реальное падение счётчиков `quality-ratchet`.
 
 ### Карточка `H-5` · ⏳ OPEN · Прожиг `quality-ratchet` — Пакет `W06C` (`apps/web/src/components/**`, `services/**`, `hooks/**`)
 - **Том-опора:** [`08A` (`W06`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
@@ -85,7 +88,7 @@
 
 ## ОБОЙМА II — Добивка UI Kit 2.0 до Нуля и Идеальный UX (`W08–W14`)
 
-### Карточка `H-7` · ⏳ OPEN · UI Kit 2.0 `settings/` & `settings-onboarding/` (`323` raw + `80` `fetch`, `W08`)
+### Карточка `H-7` · 🔒 IN PROGRESS (`f73732ef`) · UI Kit 2.0 `settings/` & `settings-onboarding/` (`323` raw + `80` `fetch`, `W08`)
 - **Том-опора:** [`08A` (`W08`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md) + [`08E` (Экран 9)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK.md)
 - **Скоуп:** `apps/web/src/components/settings/**`, `apps/web/src/features/settings-onboarding/**` (сохраняя готовый `OfflineVoiceSettingsCard.tsx`!), `apps/web/src/services/settingsApi.ts`.
 - **Цель:** Перевести `80` прямых `fetch` на `settingsApi.ts` (`Idempotency-Key` + `fieldErrors`), заменить `323` raw на `DenteButton`/`DenteSelect`/`DenteInput`, оставить ровно 1 sticky-бар сохранения при `isDirty`, скрыть `IT-Admin` от врача/админа.
@@ -119,16 +122,16 @@
 ## ОБОЙМА III — БД, Офлайн-Сила, Монолиты и Производительность
 
 ### Карточка `H-13` · ✅ DONE (`W17`, `DDL 0343`) · СНГ Мультиязычность, 6 Валют `BIGINT`, БИН/ИИН mod11 & 17-зн. ИКПУ (`check:migration-drift = 0`, `12/12` PG18/shared 6Г-тестов)
-### Карточка `H-14` · ✅ DONE (`704eba3b` W19+W20) · `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP`
+### Карточка `H-14` · 🟡 PARTIAL (`d2882cb881` W19+W20) · `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP` (хвост: `Stream=326`, `raw=3`, `TaskQueueService` мёртвые очереди `MINE-37` вынесены в `H-4`)
 
-### Карточка `H-15` · 🟡 PARTIAL (код/UI/сервис DONE + `2× ACCEPT`; открыт только `DDL 0345`) · Офлайн-Сила `W21`: `TempIdResolver`, `Per-Tooth 3-Way Merge`, `StorageQuotaGuard` & `OfflineConflictResolutionDialog`
-- **Том-опора:** [`08B` (`W21`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) + [`08G` (Раздел 4 — Математика `Per-Tooth 3-Way Merge` и UI без дев-жаргона!)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08G_SECURITY_152FZ_CHAOS_TESTING_AND_CIS_GLOBAL_EXPANSION_BLUEPRINT.md)
-- **Сделано в `main`:** `perToothThreeWayMerge.ts` (`Grow-Only Set` аллергий, позубный merge без ложных конфликтов), `tempIdResolver.ts`, `storageQuotaGuard.ts`, `offlineMergeReconcilerService.ts`, `OfflineConflictResolutionDialog.tsx` (`PC/Mobile Light/Dark` `2× flash ACCEPT`), `21/21` 6Г-тестов PASS, `apps/api tsc = 0`.
-- **Остаток для добивки до `100% DONE`:** `0345_sync_outbox_tombstones_and_backfill.sql`, `apps/api/src/services/sync/{syncTombstonesService,cellAllocationGuard,mediaBackfillWorker,orphanMediaGc}.ts` (`concurrency = 1` + обнуление токена старой МИС).
+### Карточка `H-15` · 🟡 PARTIAL (код/UI ядро в `main`; интеграционный шов и `DDL 0345` открыты!) · Офлайн-Сила `W21`: `PgOfflineReconcilerStore`, Soft-Cancel в `SyncEntityHandlers`, 12/12 Upcasters & `DDL 0345`
+- **Том-опора:** [`08B` (`W21`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) + [`08G` (Раздел 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08G_SECURITY_152FZ_CHAOS_TESTING_AND_CIS_GLOBAL_EXPANSION_BLUEPRINT.md) + `MINE-39`
+- **Сделано в `main`:** `perToothThreeWayMerge.ts`, `tempIdResolver.ts`, `storageQuotaGuard.ts`, `offlineMergeReconcilerService.ts`, `OfflineConflictResolutionDialog.tsx`, `21/21` юнит-тестов PASS.
+- **Вскрытый аудит-остаток (`MINE-39`) до `100% DONE`:** (1) `0345_sync_outbox_tombstones_and_backfill.sql` (`sync_tombstones`, `migration_media_backfill_queue`, `row_version`, `HYB-05` `lz4`); (2) Реализовать PG18-адаптер `OfflineReconcilerStorePort` (`PgOfflineReconcilerStore`) и встроить `OfflineMergeReconcilerService` в боевой `SyncGatewayService` (**сейчас `0` вызовов!**); (3) **Убрать физический `tx.delete`** на `toothStates`, `clinicalTasks` и **`treatmentItems`** в `syncEntityHandlers.ts:204-230` (заменять на `status="cancelled"`/`deletedAt` + `sync_tombstones`, блокируя при оплаченном визите); (4) Расширить `outboxUpcasterRegistry.ts:610-677` с `6` на все `12` `entityKind`, которые принимает `SyncEntityHandlers` (сейчас остальные 6 падают при старых версиях!); (5) `syncTombstonesService`, `cellAllocationGuard`, `mediaBackfillWorker` (`concurrency=1`), `orphanMediaGc`.
 
 ### Карточка `H-16` · ✅ DONE (`W22`) · Распил `AppLogicContext` (`128 → 5` Zustand v5 + `useShallow`, `0` лишних ре-рендеров, `48/48` тестов, `2× flash ACCEPT`)
 
-### Карточка `H-17` · 🟡 PARTIAL (`W23-A ✅ DONE`; `W23-B/C/D ⏳ OPEN`) · Распил Топ-Монолитов Бэкенда (`taxDeductionBatchService` 1814L→40L + `commerceMl` 1201L→199L + `photoBridgeRoutes`, `W23`)
+### Карточка `H-17` · 🟡 PARTIAL (`W23-A ✅ DONE`; `W23-B/C/D ⏳ OPEN` — `39+` API-монолитов `>700L` на `14.12`) · Распил Топ-Монолитов Бэкенда (`aggregatorSlotCoordinator` 1347L, `edoDocumentsAdapter` 1180L, `enterpriseData1cExporter` 1086L, `structured` 1325L, `photoBridgeRoutes`, `cloudRelayClient`, `W23`)
 - **Том-опора:** [`08B` (`W23`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) + скилл `decomposer`!
 - **Резать на 3 параллельных Гидрогена (`W23A/B/C`):** 3-слойная нарезка `Routes (<=250L) -> Service (<=350L) -> Pure/Repo (<=350L)`, XXE-защита в `commerceMlXmlParser`, проверка под `DENTE_STRICT_TENANT_DB_TRAP=1`.
 - **DoD:** `api tsc = 0`, `check:backend-rot = 0`, `openapi:check = 0`, тесты всех извлечённых `*.pure.ts` = **`PASS`**.
@@ -162,7 +165,7 @@
 
 ## ОБОЙМА V — Интеграции «Из Коробки» РФ + СНГ + Мир (`08H`) и Пробой 5 Холодных Душей (`08I`) (`H-21 → H-28`)
 
-### Карточка `H-21` · ✅ DONE (`W49A`) · Эквайринг РФ «Из Коробки»: Т-Банк (EACQ v2 + ФФД 1.2 НДС 5%/7%) + ЮKassa API v3 + Альфа + Точка (`7/7` 6Г-тестов, `api tsc = 0`, `check:backend-rot = 0`, `check:doors = OK`)
+### Карточка `H-21` · 🟡 PARTIAL (`W49A` `492da9a137`; осталось `7` `silent-catch` в `tochka/alfa/yookassa` — НЕ трогать до снятия замка `W18`) · Эквайринг РФ «Из Коробки» (`7/7` 6Г-тестов, `api tsc = 0`, `check:backend-rot = 0`, `check:doors = OK`)
 - **Том-опора:** [`08H` (Раздел 1)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md)
 - **Скоуп:** `apps/api/src/services/acquiring/{acquiringProviderAdapter,tbankEacqAdapter,yookassaV3Adapter,alfaBankAdapter,tochkaBankAdapter}.ts`, `apps/api/src/routes/acquiring/acquiringWebhookRoutes.ts`, `apps/api/src/services/acquiring/__tests__/acquiringAdapters6G.test.ts`.
 - **Ключевые инварианты:** SHA-256 `Token` Т-Банка (сортировка корневых скаляров + `Password`), `Idempotence-Key` UUIDv7 и `vat_code 1..10` ЮKassa, `formatKopecksDecimalString` (0 `/ 100`!), жёсткий замок `fiscalizationOwner` против двойного чека, 0 удержанных PG TX на HTTP-вызове к банку!
@@ -186,7 +189,7 @@
 - **Ключевые инварианты:** `FOR UPDATE SKIP LOCKED` против двойной записи на 1 слот, `0` ПДн пациентов в YML/публичном фиде, обязательный учёт фактов записи для Яндекс Карт (требование апр. 2025), UTM-атрибут `acquisitionChannel` и синхронизация статусов `no_show`/`canceled` (чтобы клиника не платила комиссию за неявки!).
 - **DoD:** 6Г PG18-тест гонки 10 параллельных броней в 1 слот (проходит ровно 1, 9 получают `409 SLOT_TAKEN`) + валидация YML-фида с 0 PHI = **`PASS`**.
 
-### Карточка `H-25` · ✅ DONE (`W51`) · Облачные ККТ 2-го Эшелона (CloudKassir/Комтет/МодульКасса/LifePay) + 1С EnterpriseData XML + ЭДО Диадок/СБИС (`6/6` + `9/9` тестов PASS, `api tsc = 0`, `openapi:check = 0`)
+### Карточка `H-25` · 🟡 PARTIAL (`W51` `525e4b6ec9`; остался 1 `silent-catch` в `cloudKktRoutes.ts:147`) · Облачные ККТ 2-го Эшелона + 1С EnterpriseData XML + ЭДО Диадок/СБИС (`6/6` + `9/9` тестов PASS, `api tsc = 0`)
 - **Том-опора:** [`08H` (Раздел 5.1)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md)
 - **Скоуп:** `apps/api/src/services/kkt/providers/{cloudKktTypes,cloudKassirAdapter,komtetKassaAdapter,modulKassaAdapter,lifePayAdapter,cloudKktFactory,index}.ts`, `apps/api/src/services/finance/enterpriseData1cExporter.ts`, `apps/api/src/services/edo/edoDocumentsAdapter.ts`, `apps/api/src/routes/{fiscal/cloudKktRoutes,finance/enterpriseData1cRoutes,supplyEdo/edoGatewayRoutes}.ts`, `apps/api/src/services/supplyEdo/edoUpdSaxParser.ts`, `apps/api/src/services/kkt/__tests__/cloudKkt1cEdo6G.test.ts`.
 - **Ключевые инварианты:** 100% позиций из SSOT `hamiltonAllocator.ts` (УСН 5%/7% + ст. 149), валидный XML `EnterpriseData 1.15+` (BigInt `Дт=Кт` + `422` при дисбалансе + `400` XXE, 0 XXE при чанковом парсинге УПД 5.03!), `0` PG TX на HTTP.
@@ -204,9 +207,9 @@
 - **Ключевые инварианты:** 12 видов грязи (`cp1251`, 6 форматов телефонов, кривые даты `"15.04.24"`, дубли, минусовые депозиты, флаг `migrated_advance_already_fiscalized` под тег `1215`), дельта сумм авансов и долгов в Акте Сверки === `0n` копеек, генерация 1-страничного продающего `Trojan Revenue Audit PDF`!
 - **DoD:** 6Г-тест на грязной синтетической базе IDENT из 500 пациентов с битыми строками -> `delta === 0n` + валидный PDF = **`PASS`**.
 
-### Карточка `H-28` · ⏳ OPEN · `L0 Self-Heal UI`, Zero-PHI `dente-diag.zip` & `Friction Telemetry` первых 72 часов (`W53 + W55`)
+### Карточка `H-28` · ⏳ OPEN · `L0 Self-Heal UI`, Zero-PHI `dente-diag.zip` & `Friction Telemetry` первых 72 часов (`W53 + W55`; Electron-модули `.cjs` УЖЕ в `HEAD`!)
 - **Том-опора:** [`08G` (Раздел 5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08G_SECURITY_152FZ_CHAOS_TESTING_AND_CIS_GLOBAL_EXPANSION_BLUEPRINT.md) + [`08I` (Холодный душ №1 & №3)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08I_COLD_SHOWER_ANTI_FAILURE_DEPLOYMENT_MIGRATION_AND_GTM_PLAYBOOK.md)
-- **Скоуп:** `electron/src/supportBundleBuilder.cjs`, `electron/src/selfHealingEngine.cjs` (авто-рескан USB VID/PID Атол/Штрих при смене COM-порта!), `apps/web/src/features/settings-onboarding/sections/system/ClinicDiagnosticsPanel.tsx` (5 светофоров + 4 кнопки Self-Heal + сборка `dente-diag.zip`), `apps/web/src/services/telemetry/zeroPhiFrictionTracker.ts`.
+- **Скоуп:** проверка и доводка существующих `electron/src/supportBundleBuilder.cjs` и `electron/src/selfHealingEngine.cjs` (уже подключены в `electron/src/ipcHandlers.cjs`!), плюс новые `apps/web/src/features/settings-onboarding/sections/system/ClinicDiagnosticsPanel.tsx` (после закрытия `H-7`!) и `apps/web/src/services/telemetry/zeroPhiFrictionTracker.ts`.
 - **Ключевые инварианты:** 0 байт ФИО/телефонов/диагнозов/токенов в `dente-diag.zip` и `Friction Telemetry`, панель скрыта от роли `doctor`, `4-State PNG` + `flash` = `ACCEPT`.
 - **DoD:** 6Г-тест Zero-PHI скраббинга на синтетических ПДн в `dente-diag.zip` + тест авто-поиска нового COM-порта ККТ + `4-State PNG` = **`ACCEPT`**.
 
@@ -220,15 +223,15 @@
 - **Ключевые инварианты:** 0 `#dbeafe`/`#475569`/`#94a3b8`/`#334155` в базовых шейдерах и 0 локальных дублей, контур `0.45→0.14`, пропорции `1.35–1.75×`, снос «кирпича 11 / тюльпана 16 / подковы 46», Dark Mode luminance cap `<= 0.78`, `crown-clip` для кариеса `11..14`, клиппинг бликов коронок `33/46`, `PediatricToothContainer` через CEJ + скруглённые корни, синхронная перекалибровка 8 слоёв и Dual-Mode parity (`gate0ToothFlagsConverter.ts`).
 - **DoD:** Математический 6Г-валидатор `odontogramAnatomyAlignment6G.test.ts` + 121 сьют одонтограммы (`506/506` PASS) + `check:react-hooks/css-tokens/buttons = 0` + 6 PNG (`docs/proofs/w57ab-odontogram-wheeler2/`) + **2× `flash`-критик = `ACCEPT`**.
 
-### Карточка `H-30` · ⏳ OPEN · Одонтограмма Фаза 3: Dual-Mode (`344 КБ` 3D WebP Растр с Вычищенной Десной + Полная SVG-Клиника Поверх ⇄ 2D→3D Heightmap/SSS Baker & Wheeler 2.0 Fallback, `W57C`)
+### Карточка `H-30` · 🔒 IN PROGRESS (`ff22f379`, `W57C`) · Одонтограмма Фаза 3: Dual-Mode (`344 КБ` 3D WebP Растр с Вычищенной Десной + Полная SVG-Клиника Поверх ⇄ 2D→3D Heightmap/SSS Baker & Wheeler 2.0 Fallback, `W57C`)
 - **Том-опора:** [`08K` (Разделы 2, 3.3, 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md)
 - **Скоуп:** `apps/web/public/assets/odontogram/3d-v1/*.webp` (`32` взрослых зуба `~344 КБ`, встроенная красная десна вычищена!), `apps/web/src/components/odontogram/gate0/hybrid3d/{tooth3dAnchorManifest.ts,Raster3dToothLayer.tsx,Raster3dPathologyOverlay.tsx,preloadOdontogram3dSprites.ts}`, `scripts/art/bake-odontogram-3d-sprites.mjs` (Heightmap→NormalMap→3D-SSS для молочных `51–85` и окклюзионных `128×128`), интеграция с реальным `ToothData` в `AnatomicalTooth.tsx`, `AnatomicalGate0Cell.tsx` и `DisplayModesToggles.tsx`.
 - **Ключевые инварианты:** Масштаб спрайтов считается **строго по высоте** (единый уровень десны и окклюзии при канонических ширинах ячеек `AnatomicalGate0Cell`), динамическая SVG-десна рисуется **с запасом по X и режется по краю ячейки** (0 щелей на стыках!), полные слои реального `ToothData` (кариес/вторичный/пломбы/дефект `M/O/D/V/L/C`, 6 материалов коронок, виниры, эндо+штифт+резекция+очаг, имплант/план/отсутствие/ретенция, пародонт: рецессия, карманы `6/9 мм`, фуркация, камень, подвижность, кровоточивость; мосты с ровной скобой без съезда на `26`), fallback на тёплый `Wheeler 2.0` для молочных `51–85` и A4-печати, Dark Mode (`brightness(0.86) contrast(1.06)`), реальный `web tsc = 0` без заглушек `ToothData`!
 - **DoD:** `check:external-cdn = 0`, `web tsc = 0`, unit + visual regression (`4-State PNG` + молочный/сменный прикус + клинический кейс со всеми 20 патологиями, мостом `24–26` и карманами `6/9 мм`) + **2× `flash`-критик = `ACCEPT`**.
 
-### Карточка `H-31` · ⏳ OPEN · Zero-PHI `dente_control_plane`: B2B-Биллинг, Подписанные Ed25519 Офлайн-Лицензии (`4-Stage Grace`) & Партнёрский RevShare-Движок (`W58 + W59`)
+### Карточка `H-31` · ⏳ OPEN (`🔴 P1`: `apps/control-plane/` НЕ существует, в `cloud-relay` RAM-стаб `MINE-40`) · Zero-PHI `dente_control_plane`: B2B-Биллинг, Подписанные Ed25519 Офлайн-Лицензии (`4-Stage Grace`) & Партнёрский RevShare-Движок (`W58 + W59`)
 - **Том-опора:** [`08L` (Разделы 1, 2, 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08L_SAAS_CONTROL_PLANE_LICENSING_PARTNER_REVSHARE_AND_CHAIRSIDE_TABLET_OS.md)
-- **Скоуп:** `apps/control-plane/drizzle/0001_initial_cp.sql`, `apps/control-plane/src/{billing,licensing,partners}/**`, `scripts/check-control-plane-zero-phi.mjs`, клиент проверки `LicenseTokenV2` в `electron/src/licenseVerifier.cjs`.
+- **Скоуп:** создать `apps/control-plane/drizzle/0001_initial_cp.sql` (`DEFAULT uuidv7()`, `BIGINT`, **`ON DELETE RESTRICT`** — исправить `CASCADE` из черновика `apps/cloud-relay/src/controlPlane/controlPlaneSchema.ts:48,59,70`!), `apps/control-plane/src/{billing,licensing,partners}/**`, перенести/заменить RAM-биллинг `apps/cloud-relay/src/saasBilling/saasBillingService.ts` (`BoundedTtlMap` + `payouts[]` + `NODE_ENV==="test"` на DI!) и rate-limiter по `x-forwarded-for` (вместо `req.socket.remoteAddress` в `apps/cloud-relay/src/server.ts:776-781`), `scripts/check-control-plane-zero-phi.mjs`, клиент проверки `LicenseTokenV2` в `electron/src/licenseVerifier.cjs`.
 - **Ключевые инварианты:** 0 байт PHI в `dente_control_plane` (CI-гейт), `LicenseTokenV2` Ed25519 + монотонный водяной знак против CMOS clock skew (`MINE-24`), 4 стадии гуманной деградации (0 блокировок открытого визита/кассы в `grace_soft`/`grace_hard`!), идемпотентный `cp_partner_ledger` с анти-фродом и `clawback_refund`.
 - **DoD:** `check:control-plane-zero-phi = EXIT 0`, 6Г-тесты всех 4 стадий Grace, Ed25519/CMOS skew и partner `clawback_refund` = **`PASS`**.
 
@@ -316,8 +319,8 @@
 
 ### Карточка `H-44` · ⏳ OPEN · RBAC-Изоляция Куратора, Окна 48–72ч Нагрузки Импланта, Служебки, Реферальные Врачи & Персональный ЧС (`08M` `W62-bis` + `DDL 0369`)
 - **Том-опора:** [`08M` (`W62-bis`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08M_COMPETITIVE_PARITY_PLUS_UX_PAYROLL_WAREHOUSE_AND_SECURITY_WAVES.md) + [`08G` (`T-09`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08G_SECURITY_152FZ_CHAOS_TESTING_AND_CIS_GLOBAL_EXPANSION_BLUEPRINT.md)
-- **Скоуп:** `apps/api/drizzle/0369_curator_rbac_clinical_windows_memos_referrals_and_blacklist.sql`, `apps/api/src/rbac/rbacMatrix.ts`, `apps/api/src/routes/clinical/treatmentPlanRoutes.ts`, `apps/api/src/routes/portal/portalAppointmentsRoutes.ts`, `apps/api/src/routes/integrations/aggregators/aggregatorSlotCoordinator.ts`, `apps/api/src/db/patientArchiveReasonsAndBlacklistsQuery.ts`.
-- **Ключевые инварианты:** **Критичный фикс безопасности:** в `rbacMatrix.ts:529-539` у `curator` снять право изменения зубов/МКБ-10 через `clinical.treatment_plans.manage: "full"` (`403` при попытке подменить клинический план!). Плюс `clinical_schedule_windows` (алерт `48–72ч` после имплантации под немедленную нагрузку), `plan_adjustment_memos`, реферальный учёт «кто направил» + возврат, проброс ЧС (вкл. по врачу) в портал и агрегаторы с `BoundedTtlMap`.
+- **Скоуп:** `apps/api/drizzle/0369_curator_rbac_clinical_windows_memos_referrals_and_blacklist.sql`, **`packages/shared/src/security/rbacMatrix.ts`** (`L531` реальная дыра! Файла `apps/api/src/rbac/rbacMatrix.ts` не существует), **`apps/api/src/security/permissionsModules/permissionMatrix.ts`**, **`apps/api/src/routes/treatmentPlan/`** (`treatmentPlanRoutes.ts` в `routes/clinical/` не существует!), `apps/api/src/routes/portal/portalAppointmentsRoutes.ts`, `apps/api/src/routes/integrations/aggregators/aggregatorSlotCoordinator.ts`, `apps/api/src/db/patientArchiveReasonsAndBlacklistsQuery.ts`.
+- **Ключевые инварианты:** **Критичный фикс безопасности:** в `packages/shared/src/security/rbacMatrix.ts:531` у `curator` снять право изменения зубов/МКБ-10 через `clinical.treatment_plans.manage: "full"` (`403` при попытке подменить клинический план!). Плюс `clinical_schedule_windows` (алерт `48–72ч` после имплантации под немедленную нагрузку), `plan_adjustment_memos`, реферальный учёт «кто направил» + возврат, проброс ЧС (вкл. по врачу) в портал и агрегаторы с `BoundedTtlMap`.
 - **DoD:** `db:migrate` + 6Г security-тест RBAC куратора + тест ЧС в портале/агрегаторах + `4-State PNG` = `ACCEPT`.
 
 ### Карточка `H-45` · ⏳ OPEN · UI Автозаказа Склада по Минимумам, Перерасход Ассистентов & Журнал ТО/Поломок Оборудования (`08M` `W63+` + `DDL 0370`)
@@ -329,5 +332,5 @@
 ### Карточка `H-46` · ⏳ OPEN · Прозрачный Расчётный Лист & Касса Врача, Заморозка Рассрочки при Увольнении, Связка Рекламаций 10%, ДМС `ИРОПЗ > 0.4`, ЕГИСЗ Зонд & `MAX→VK→SMS` (`08M` `W64+` + `08G/08H` + `DDL 0371`)
 - **Том-опора:** [`08M` (`W64` п.6)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08M_COMPETITIVE_PARITY_PLUS_UX_PAYROLL_WAREHOUSE_AND_SECURITY_WAVES.md) + [`08H`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md) + [`08G` (`T-09`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08G_SECURITY_152FZ_CHAOS_TESTING_AND_CIS_GLOBAL_EXPANSION_BLUEPRINT.md)
 - **Скоуп:** `apps/api/drizzle/0371_doctor_installment_payout_tails_dms_iropz_and_egisz_probe.sql`, `apps/api/src/routes/payrollModules/{doctorMyEarningsHandler,payrollDatasetQuery}.ts`, `apps/api/src/services/payroll/doctorPayrollCalculator.ts`, `apps/api/src/services/dms/{dmsCoverageCheckService,vkkAndDmsPreflightService}.ts`, `apps/api/src/services/egisz/egiszAuthService.ts`, `apps/api/src/services/communications/bridges/messengerBridgeService.ts`.
-- **Ключевые инварианты:** 1) 4-колоночный расчётник «до/после ЗТЛ» + `effectiveGrossRateBps` + `dailyCashHandover` врача; 2) Заморозка хвостов 24-мес. рассрочки при увольнении; 3) Реальная связка `patient_reclamations → payrollDatasetQuery` (10% доведение) + вычет эквайринга/налогов в аренде кресла; 4) Пред-чек ДМС `ИРОПЗ > 0.4` + нерентабельные чистки; 5) Живой HTTP/ViPNet-зонд `POST /api/egisz/n3health/probe`; 6) Авто-эскалация сбоя WA/TG → `MAX → VK → SMS` в `messengerBridgeService.ts`.
+- **Ключевые инварианты:** 1) 4-колоночный расчётник «до/после ЗТЛ» + `effectiveGrossRateBps` + `dailyCashHandover` врача (`payrollDatasetQuery.ts:434` `priorDebtCarryOverKop` и `payrollCalculationsHandler.ts:183,354` `chairRentalKop` уже в `HEAD`, доделать `bonusesTotalKopecks: 0`); 2) Заморозка хвостов 24-мес. рассрочки при увольнении; 3) Реальная связка `patient_reclamations → payrollDatasetQuery` (10% доведение) + вычет эквайринга/налогов в аренде кресла; 4) Пред-чек ДМС `ИРОПЗ > 0.4` + нерентабельные чистки; 5) Живой HTTP/ViPNet-зонд `POST /api/egisz/n3health/probe`; 6) Авто-эскалация сбоя WA/TG → `MAX → VK → SMS` в `messengerBridgeService.ts`.
 - **DoD:** `db:migrate` + `check:migration-drift = 0` + 6Г-тесты рассрочки/рекламаций/ДМС/фоллбэка + `4-State PNG` = `ACCEPT`.
