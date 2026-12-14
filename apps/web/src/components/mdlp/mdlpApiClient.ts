@@ -133,7 +133,9 @@ export async function fetchMdlpInStockItems(limit = 10): Promise<ChestnyZnakScan
 		const res = await fetch(`/api/mdlp/items?status=in_stock&limit=${limit}`, {
 			headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
 		});
-		if (!res.ok) return [];
+		if (!res.ok) {
+			throw new Error(`Ошибка загрузки остатков МДЛП (${res.status})`);
+		}
 		const data = await parseJsonEnvelope(res, mdlpItemsListResponseSchema, "Некорректный список препаратов МДЛП");
 		if (!data.items) return [];
 
@@ -144,8 +146,8 @@ export async function fetchMdlpInStockItems(limit = 10): Promise<ChestnyZnakScan
 			});
 		});
 	} catch (err: unknown) {
-		logger.debug("[MDLP ApiClient] fetchMdlpInStockItems failed:", err);
-		return [];
+		logger.warn("[MDLP ApiClient] fetchMdlpInStockItems failed:", err);
+		throw err instanceof Error ? err : new Error("Не удалось загрузить препараты МДЛП");
 	}
 }
 
@@ -205,7 +207,9 @@ export async function fetchMdlpLiveQueue(): Promise<MdlpOfflinePackage[]> {
 		const res = await fetch("/api/mdlp/queue", {
 			headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
 		});
-		if (!res.ok) return [];
+		if (!res.ok) {
+			throw new Error(`Ошибка загрузки очереди МДЛП (${res.status})`);
+		}
 		const data = await parseJsonEnvelope(res, mdlpQueueListResponseSchema, "Некорректный ответ очереди МДЛП");
 		const rawQueue = data.items ?? data.queue;
 		if (!rawQueue) return [];
@@ -228,7 +232,7 @@ export async function fetchMdlpLiveQueue(): Promise<MdlpOfflinePackage[]> {
 			visitId: item.visitId ?? undefined,
 		}));
 	} catch (err: unknown) {
-		logger.debug("[MDLP ApiClient] fetchMdlpLiveQueue failed:", err);
-		return [];
+		logger.warn("[MDLP ApiClient] fetchMdlpLiveQueue failed:", err);
+		throw err instanceof Error ? err : new Error("Не удалось загрузить очередь МДЛП");
 	}
 }

@@ -93,7 +93,7 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 			    LEFT SECTION: ЗАХВАЧЕННЫЕ СНИМКИ (Screenshot 25 Patient Captured)
 			    ═══════════════════════════════════════════════════════════════════ */}
 			<div className="w-1/2 flex flex-col border-r border-[var(--line)] p-1.5 overflow-hidden">
-				<div className="flex items-center justify-between pb-1 px-1 text-[11px] font-bold text-slate-300 border-b border-[var(--line)]/70">
+				<div className="flex items-center justify-between pb-1 px-1 text-[11px] font-bold text-[var(--ink-muted)] border-b border-[var(--line)]/70">
 					<div className="flex items-center gap-1.5">
 						<Camera size={13} className="text-[#00C853]" />
 						<span className="font-semibold text-xs">Снимки пациента</span>

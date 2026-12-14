@@ -52,7 +52,7 @@ function AppointmentConfirmWidget({
 			if (!res.ok) {
 				setApptActionError(
 					res.status === 403
-						? "Нет доступа к изменению расписания: введите секрет расписания в настройках"
+						? "Нет прав на изменение записи в расписании"
 						: `Ошибка обновления приёма (${res.status})`,
 				);
 			} else {

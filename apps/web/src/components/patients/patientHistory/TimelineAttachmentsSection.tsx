@@ -1,16 +1,45 @@
-import React from "react";
+import React, { useState } from "react";
 import { Eye, Package } from "lucide-react";
-import { showToast } from "../../GlobalToast";
-import type { ClinicalVisitItem } from "./types";
+import type { ClinicalAttachedScan, ClinicalVisitItem } from "./types";
+import { PlanScanViewerModal, type PatientDiagnosticScan } from "../../imaging/PlanScanViewerModal";
+import { IntraoralScan3DViewerModal } from "../../radiology/IntraoralScan3DViewerModal";
 
 interface TimelineAttachmentsSectionProps {
 	visit: ClinicalVisitItem;
 }
 
 export const TimelineAttachmentsSection: React.FC<TimelineAttachmentsSectionProps> = ({ visit }) => {
+	const [selected2DScan, setSelected2DScan] = useState<PatientDiagnosticScan | null>(null);
+	const [selected3DScan, setSelected3DScan] = useState<ClinicalAttachedScan | null>(null);
+
 	const scansList = visit.attachedScans && visit.attachedScans.length > 0
 		? visit.attachedScans
 		: visit.attachedScan ? [visit.attachedScan] : [];
+
+	const handleScanClick = (scan: ClinicalAttachedScan, e: React.MouseEvent) => {
+		e.stopPropagation();
+		const is3D =
+			scan.kind.toUpperCase().includes("3D") ||
+			scan.kind.toUpperCase().includes("STL") ||
+			scan.kind.toUpperCase().includes("PLY") ||
+			scan.kind.toUpperCase().includes("OBJ") ||
+			/\.(stl|ply|obj)$/i.test(scan.previewUrl);
+
+		if (is3D) {
+			setSelected3DScan(scan);
+			return;
+		}
+		setSelected2DScan({
+			id: scan.id || `scan-${scan.title}`,
+			titleRu: scan.title,
+			modality: "rvg",
+			modalityRu: scan.kind,
+			dateRu: visit.date,
+			toothFdi: scan.tooth || visit.toothNumber || undefined,
+			previewUrl: scan.previewUrl,
+			conclusionRu: visit.treatmentProtocol || "Диагностический снимок приёма",
+		});
+	};
 
 	if (scansList.length === 0 && (!visit.materialsDeducted || visit.materialsDeducted.length === 0)) {
 		return null;
@@ -30,7 +59,7 @@ export const TimelineAttachmentsSection: React.FC<TimelineAttachmentsSectionProp
 								key={sIdx}
 								className="clinical-scan-card"
 								title={`${scan.title} — нажмите для просмотра`}
-								onClick={(e) => { e.stopPropagation(); showToast(`Просмотр снимка: ${scan.title}`, "info"); }}
+								onClick={(e) => handleScanClick(scan, e)}
 							>
 								<div className="clinical-scan-thumb">
 									<img src={scan.previewUrl} alt={scan.title} loading="lazy" />
@@ -61,6 +90,29 @@ export const TimelineAttachmentsSection: React.FC<TimelineAttachmentsSectionProp
 						))}
 					</div>
 				</div>
+			)}
+			{selected2DScan && (
+				<PlanScanViewerModal
+					scan={selected2DScan}
+					onClose={() => setSelected2DScan(null)}
+				/>
+			)}
+
+			{selected3DScan && (
+				<IntraoralScan3DViewerModal
+					isOpen={Boolean(selected3DScan)}
+					onClose={() => setSelected3DScan(null)}
+					modelUrl={selected3DScan.previewUrl}
+					modelFormat={
+						selected3DScan.kind.toLowerCase().includes("ply")
+							? "ply"
+							: selected3DScan.kind.toLowerCase().includes("obj")
+								? "obj"
+								: "stl"
+					}
+					scanTitle={selected3DScan.title}
+					toothCode={selected3DScan.tooth || undefined}
+				/>
 			)}
 		</div>
 	);

@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { BASE_INFORMED_CONSENT_PRESET } from "@dental/shared";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { usePatientStore } from "../../../../store/patientStore";
+import { useAppStore } from "../../../../store/appStore";
+import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { informedConsentGuidanceReview } from "../../informedConsentGuiding";
 import { generateSingleConsentTemplatePrintHtml, printHtmlViaWindowOrIframe } from "../../../consents/consentTemplates";
 import { showToast } from "../../../GlobalToast";
@@ -51,8 +53,13 @@ export function useInformedConsentStore({
 	};
 
 	const handleCopyPatientSummary = () => {
+		const clinicProfile = useAppStore.getState().clinicProfileDraft;
+		const resolvedClinicTitle =
+			clinicProfile?.legalName?.trim() ||
+			clinicProfile?.clinicName?.trim() ||
+			(isDemoShowcaseMode() ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "Клиника");
 		const lines = [
-			"Информированное добровольное согласие (клиника «ООО «Стоматологическая клиника ДЕНТЕ»»):",
+			`Информированное добровольное согласие (${resolvedClinicTitle}):`,
 			`Пациент: ${patientCoreDraft.fullName?.trim() || "Пациент"}`,
 			`Вмешательство: ${docStore.informedConsentIntervention?.trim() || "Стоматологический осмотр / лечение"}`,
 			`Врач: ${docStore.informedConsentDoctorFullName?.trim() || activeDoctorFullName?.trim() || "Лечащий врач"}`,

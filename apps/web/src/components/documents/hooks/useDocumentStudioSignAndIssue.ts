@@ -801,7 +801,7 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				documentNumber: certParams.certificateNumber,
 				documentDate: certParams.issueDateIso,
 				taxYear: certParams.taxYear,
-				taxInspectionCode: "7701",
+				taxInspectionCode: clinicInn.replace(/\D/g, "").slice(0, 4),
 				certificateKind: "1" as const,
 				correctionNumber: 0,
 				filePrefix,

@@ -2,6 +2,7 @@ import React from "react";
 import { CbctMprImplantStudioModal } from "./CbctMprImplantStudioModal";
 import type { CbctStandaloneStudioViewProps, StudioMode } from "./mpr/cbctStudioTypes";
 import type { ImagingStudy } from "../imaging/types";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 
 export type { CbctStandaloneStudioViewProps, StudioMode };
 
@@ -21,9 +22,9 @@ export const CbctStandaloneStudioView: React.FC<CbctStandaloneStudioViewProps> =
 			onClose={props.onClose ?? (() => { if (typeof window !== "undefined") window.close(); })}
 			study={initialStudy}
 			patientName={props.patientName || "Пациент КЛКТ"}
-			patientId={props.patientId || "demo_cbct_patient"}
+			patientId={props.patientId || (isDemoShowcaseMode() ? "demo_cbct_patient" : "")}
 			initialStudioMode={props.initialStudioMode || props.initialMode}
-			autoLoadDemo={props.autoLoadDemo ?? true}
+			autoLoadDemo={props.autoLoadDemo ?? isDemoShowcaseMode()}
 		/>
 	);
 };

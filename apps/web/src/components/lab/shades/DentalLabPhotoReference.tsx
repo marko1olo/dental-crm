@@ -80,19 +80,7 @@ export function DentalLabPhotoReference({
 							reader.readAsDataURL(file);
 						}}
 					/>
-					{onShadePhotoChange && (
-						<div className="flex justify-end">
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => onShadePhotoChange(`photos/vita_${selectedShade.toLowerCase()}_shade_reference.jpg`)}
-								data-testid="shade-selector-sample-photo-btn"
-							>
-								Образец
-							</DenteButton>
-						</div>
-					)}
+					{/* Эталонное фото оттенка загружается врачом/лабораторией вручную через input[type=file] */}
 				</div>
 			)}
 		</div>

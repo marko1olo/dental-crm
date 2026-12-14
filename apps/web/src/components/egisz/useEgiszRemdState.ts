@@ -115,7 +115,7 @@ export function useEgiszRemdState({
 				? relCode
 				: "1";
 		const fnsResult = buildFnsKnd1151156Xml({
-			taxInspectionCode: "7701",
+			taxInspectionCode: p.clinic.inn ? p.clinic.inn.replace(/\D/g, "").slice(0, 4) : "",
 			documentDate: typeof p.documentDate === "string" ? p.documentDate.slice(0, 10) : p.documentDate.toISOString().slice(0, 10),
 			taxYear: p.taxYear,
 			documentNumber: p.documentNumber,
@@ -130,7 +130,7 @@ export function useEgiszRemdState({
 				fullName: parseFio(p.taxpayer.fullName),
 				inn: p.taxpayer.inn,
 				snils: p.taxpayer.snils,
-				birthDate: p.taxpayer.birthDate || "1980-01-01",
+				birthDate: p.taxpayer.birthDate || "",
 			},
 			patient: {
 				patientKinshipCode,

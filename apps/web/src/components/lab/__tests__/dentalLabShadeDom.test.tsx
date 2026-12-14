@@ -67,7 +67,7 @@ describe("Dental Lab 3D Shade — DOM Rendering", () => {
 		assert.ok(findNodeByTestId(container, "calcifications-checkbox"));
 
 		assert.ok(findNodeByTestId(container, "shade-selector-file-input"));
-		assert.ok(findNodeByTestId(container, "shade-selector-sample-photo-btn"));
+		assert.equal(findNodeByTestId(container, "shade-selector-sample-photo-btn"), null);
 
 		if (root) {
 			await act(async () => {

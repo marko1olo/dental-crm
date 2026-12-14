@@ -108,7 +108,7 @@ export const ImplantWorkspaceViewportLayout: React.FC<ImplantWorkspaceViewportLa
 									slice={activeCrossSlice}
 									sliceIdx={resolvedCrossIdx}
 									isActive={true}
-									onClick={() => {}}
+									onClick={() => onChangeCrossSectionIdx?.(resolvedCrossIdx)}
 									selectedImplant={clinicalImplant}
 									implantPose={clinicalPose}
 									jawType={jawType}

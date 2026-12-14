@@ -45,7 +45,7 @@ export const RadiologyConsultationSplit: React.FC<RadiologyConsultationSplitProp
 			style={{
 				position: ctrl.isFullscreen ? "fixed" : "relative",
 				inset: ctrl.isFullscreen ? 0 : "auto",
-				zIndex: ctrl.isFullscreen ? 99999 : "auto",
+				zIndex: ctrl.isFullscreen ? 60 : "auto",
 				width: "100%",
 				height: "100%",
 				display: "flex",

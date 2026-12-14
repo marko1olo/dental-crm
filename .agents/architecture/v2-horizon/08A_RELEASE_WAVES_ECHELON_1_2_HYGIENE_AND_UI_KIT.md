@@ -550,3 +550,31 @@
 - **Запрещено** лечить конфликты каскада через `!important` (кроме явного `.low-spec-mode` отключения анимаций/blur и `@media print`!) — лечить порядок слоёв `@layer`!
 - **Запрещено** оставлять даже `1px` горизонтального скролла на `390×844` или `1366×768`.
 - **Машинный DoD:** `npm run check:css-tokens` + `npm run check:ui-purity` + `npm run check:buttons` = **`EXIT 0 (0 нарушений)`**; `0` наездов в мобильном нижнем баре на `#shift`; 5-вьюпортный прогон + `2× flash` = **`ACCEPT`**.
+
+---
+
+## 📊 ЖИВАЯ КАРТА UI KIT 2.0 ДОЛГА И ПОТЁМКИНСКИХ ДЕФЕКТОВ (Neon #1 Red-Team Audit)
+
+> Зафиксировано на базе `npm run check:ui-purity -- --summary` (`total UI Kit migration debt = 1216`, `clinical_admin_secret_leak = 1`, `inline_style_token_bypass = 0`) и `scanWebUiTree()`. Все пир-стоп-зоны (`schedule`, `settings`, `odontogram`, `billing`, `imaging`, `emr`, `visit`) исключены из правки и указаны лишь для полноты общей суммы 1216.
+
+### Разбивка 1216 нарушений UI Kit 2.0 по папкам (топ разблокированных целей для `W09`/`W10`):
+1. **`components/documents/` — 370** (`input: 152, textarea: 103, checkbox_radio: 85, select: 26, slider_date_file: 4`). Главные концентраторы:
+   - `forms/PostVisitRecommendationsForm.tsx` (17), `forms/TreatmentPlanAcceptanceForm.tsx` (17), `forms/CompletedWorksActForm.tsx` (16), `forms/TreatmentCostEstimateForm.tsx` (16), `forms/PaymentInvoiceDocumentForm.tsx` (15), `forms/TreatmentPlanDocumentForm.tsx` (15), `forms/WarrantyServiceMemoForm.tsx` (15), `forms/MedicalRecordCopyRequestForm.tsx` (14), `forms/PaymentReceiptForm.tsx` (14), `forms/InstallmentScheduleForm.tsx` (13), `forms/MedicalDocumentReleaseReceiptForm.tsx` (12), `forms/xrayReferral/XrayReferralFields.tsx` (12), `forms/OrthodonticPatientCardForm.tsx` (11), `forms/PaymentRefundCorrectionRequestForm.tsx` (11), `forms/ProcedureSpecificConsentForm.tsx` (11).
+   - **План закрытия `documents` (370 -> 0):** создать/переиспользовать в `components/documents/forms/shared/` обёртки над `<DenteInput>`, `<DenteTextarea>`, `<DenteSelect>`, `<DenteCheckbox>` и мигрировать формы пакетами по 5 файлов с контролем `tab-by-tab` визуального отступа и отсутствия `disabled` на CTA.
+2. **`components/radiology/` — 137** (`slider_date_file: 50, modal_overlay: 22, checkbox_radio: 21, select: 17, button: 13, input: 7, textarea: 7`). Топ-файлы: `mpr/CbctSettingsDrawer.tsx` (14), `reportStudio/ReportPrintSettingsModal.tsx` (11), `tuner/studio/CbctSlidersPanel.tsx` (7), `mobileViewer/MobileThumbActionButtons.tsx` (6).
+3. **`components/copilot/` — 46** (плюс снос дев-понтов `Token Budget`, `BYOK`, `Матрица возможностей`, `DICOM Dropzone` из `CopilotSettingsModal.tsx` и вкладок `CopilotSettings*.tsx`).
+4. **Прочие разблокированные домены UI Kit:** `other` (59), `communications` (27), `egisz` (27), `workspace` (27), `headerModules` (25 — `StatusBlockTelephony.tsx`, `StatusBlockOfflineSync.tsx` и др.), `doctor-portal` (24), `marketing` (24), `portal` (23), `clinicalAiPersonalize` (20), `appLayout` (18), `endo` (18), `prescriptions` (18), `shift` (17), `surgery` (16), `common` (14), `knowledge` (14), `pediatric` (14), `scanner` (14), `auth` (13), `integrations` (12), `mdlp` (11), `network` (11), `chat` (10), `pages` (10), `catalog` (9), `orthopedics` (8), `inventory` (7), `warranty` (7), `gnathology` (6), `Omnibar.tsx` (6), `analytics` (5), `booking` (5), `doctor` (5), `recalls` (5), `telephony` (5), `dsd` (4).
+5. **`lib/` — 1 (`clinical_admin_secret_leak: 1`):** `lib/denteRequestHeaders.ts:91` (`denteAdminSecretRequestHeaders`) + последние 2 не-тестовых вызывателя `hooks/domains/useAuthLogic.ts:188,201,214,227` и `utils/AuthOnboardingHelpers.ts:360,373` -> перевести на `staffToken || clinicToken` и выжечь легаси-экспорт + фразу про `"секрет расписания"` в `communications/CommunicationTaskCard.tsx:55`.
+
+
+### Статус точечных фиксов Neon #1 и дополнительные цели зачистки (`W09`/`W10`/`W14`)
+- **Уже исправлено и проверено (`check:ui-purity --ratchet` PASS, 77/77 unit-тестов PASS, `tsc` 0 ошибок в правленных файлах, `check:encoding` PASS):**
+  - Удалены 168-байтные пустышки `apps/web/public/photos/vita_a2_clinical_guide.jpg` и `vita_a2_shade_reference.jpg` + бутафорская кнопка «Образец» (`components/lab/shades/DentalLabPhotoReference.tsx`, тест `dentalLabShadeDom.test.tsx`).
+  - Оживлён клик по снимкам в ленте истории (`components/patients/patientHistory/TimelineAttachmentsSection.tsx` -> `PlanScanViewerModal` / `IntraoralScan3DViewerModal`).
+  - Убран no-op `onClick={() => {}}` в `ImplantWorkspaceViewportLayout.tsx:111`, монстр `zIndex: 99999` -> `60` в `RadiologyConsultationSplit.tsx:48`, нечитаемый `text-slate-300` -> `text-[var(--ink-muted)]` в `ConsultationBottomDock.tsx:96`, прод-дефолт `demo_cbct_patient` / `autoLoadDemo` в `CbctStandaloneStudioView.tsx:24,26`.
+  - Убрана устаревшая фраза про `"секрет расписания в настройках"` в `CommunicationTaskCard.tsx:55`, тихие `if (!res.ok) return []` в `mdlpApiClient.ts:136,208`, захардкоженные `"7701"`/`"1980-01-01"`/`"ООО «ДЕНТЕ КЛИНИК»"` в `useDocumentStudioSignAndIssue.ts:804`, `useEgiszRemdState.ts:118,133`, `useInformedConsentStore.ts:55`, и починена вёрстка/футер/сегменты `EgiszCertificatesHubModal.tsx` (**`ACCEPT`** по 4-State PNG).
+- **Оставшиеся цели в `W09`/`W10`/`W14` (для Zero-Guessing исполнения):**
+  - Выжечь `if (!res.ok) return` + зашитые суммы в `dsd/Dsd2StudioModal.tsx:173,259,302`, `gnathology/GnathoTmjStudioModal.tsx:152,216`, `prescriptions/prescriptionApiClient.ts:79`, `portal/patientCabinet/presets/alexeyWarranties.ts:83`.
+  - Выжечь `!important` CSS-хаки в `analytics/curatorStyles/curatorFiltersAndQueue.css:24-31`, `analytics/executiveStyles/*.css`, `catalog/mappingDiff/priceMappingDiff.css:701-738`.
+  - Вывести `useAppLogicContext()` из `analytics/CuratorDashboard.tsx:8`, `LostPatientsPanel.tsx:3`, `EgiszMonitor.tsx:11`, `patients/PatientOverviewTab.tsx:3`, `PatientCommunicationTimelineWidget.tsx:3`, `workspace/recentPatients/useRecentPatients.ts:2`, `communications/campaignPanel/useCampaignPanel.ts:2` (+9 прочих).
+  - Сжечь последние вызовы `denteAdminSecretRequestHeaders` в `hooks/domains/useAuthLogic.ts:188,201,214,227` и `utils/AuthOnboardingHelpers.ts:360,373` -> убрать экспорт в `lib/denteRequestHeaders.ts:91` (`clinical_admin_secret_leak: 1 -> 0`).
