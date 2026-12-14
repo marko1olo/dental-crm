@@ -1,95 +1,59 @@
-# Accessibility
+# Accessibility Statement — DENTE Dental CRM
 
-<!--
-Include a brief statement describing why accessibility matters to your
-project, who should be able to use and contribute to it, and what this
-document covers, such as your accessibility commitments, contributor
-expectations, and issue-reporting process.
+> **Navigation:** [README](README.md) · [Docs Hub](docs/README.md) · [Mobile HIG Spec](.agents/MOBILE_DESIGN_APPLE_HIG.md) · [Contributing](CONTRIBUTING.md)
 
-Write for people who may read this after encountering a barrier. Use plain
-language and describe user experiences rather than relying on legal
-language, technical jargon, or standards codes.
--->
+DENTE Dental CRM is designed for daily chairside clinical work across desktop, tablet, and smartphone viewports, including dim radiology environments, mobile glove-friendly usage, and assistive configurations.
 
-## Priorities
+---
 
-<!--
-Describe the outcomes the project prioritizes and how it works toward them.
-If you name a WCAG level as an accessibility target, make clear that it is
-an aspirational goal rather than a verified conformance claim. Only claim
-conformance after an evaluation, and identify the evaluated scope, date,
-method, and evaluator. Also describe the areas you prioritize, such as
-keyboard, screen reader, content, or language support.
--->
+## 1. Implemented Accessibility Capabilities
 
-## Contributor expectations
+The following controls and invariants are implemented in the `@dental/web` client and shared packages:
 
-<!--
-Describe the accessibility guardrails that apply to contributions,
-including relevant testing, documentation, and continuous integration
-checks. Name specific tools only when the project uses them, and explain
-what evidence contributors should include with user-facing changes.
--->
+1. **High-Contrast Mode (WCAG / GOST R 52872-2019 Orientation):**
+   - `useThemeStore` (`apps/web/src/store/themeStore.ts`) provides `toggleAccessibilityMode()`, switching the active theme to `"contrast"` (`data-theme="contrast"` and `.a11y-contrast` via `applyThemeToRoot` in [`apps/web/src/lib/themeClasses.ts`](apps/web/src/lib/themeClasses.ts)) and restoring the clinician's previous theme (`light`, `dark`, `calm_teal`, etc.) on exit.
+   - Accessible toggle (`AccessibilityModeButton` / `ClinicControlPill`) switches explicitly between `"Для слабовидящих"` and `"Обычная версия"`.
+   - Custom odontogram palette markers (`apps/web/src/components/odontogram/odontogramPaletteUtils.ts`) validate foreground/background contrast (`>= 4.5:1`) for both Light and Dark themes.
+2. **Typography Scaling & Density Controls:**
+   - Dedicated accessibility font scaling (`a11yFontSize`: `"normal" | "large" | "x-large"` -> `data-a11y-font`) alongside global `--dente-font-scale` (`up to 150%` scaling tested without layout overflow) and configurable `data-density` modes.
+   - Interactive UI elements follow Sentence case conventions (`text-transform: uppercase` banned on buttons, tabs, and chips by `scripts/check-staged-safety.mjs`).
+3. **Reduced Motion & Low-Spec Hardware Support:**
+   - [`apps/web/src/motionPreference.ts`](apps/web/src/motionPreference.ts) (`prefersReducedMotion()`, `motionSafeScrollBehavior()`, `motionSafeScrollIntoView()`) honors OS-level `(prefers-reduced-motion: reduce)` alongside user `data-reduced-motion` preferences.
+   - [`apps/web/src/styles/layers/02-motion.css`](apps/web/src/styles/layers/02-motion.css) degrades transitions/animations cleanly under `prefers-reduced-motion` and `.low-spec-mode` (for 4 GB RAM / integrated GPU clinic workstations).
+4. **Touch Ergonomics (Mobile & Tablet Chairside):**
+   - Responsive touch viewports (`<= 768px` and `html.mobile-touch-shell`) enforce `>= 44×44px` minimum interactive hit targets, `env(safe-area-inset-*)` padding, `interactive-widget=resizes-content`, sticky bottom primary actions, and `0px` horizontal page overflow.
+   - Touch rules are isolated strictly to mobile viewports / explicit touch shells so desktop touchscreen monitors (`>= 1024px`) keep compact desktop density (`h-9`).
+5. **Keyboard Navigation & ARIA Semantics:**
+   - Centralized hotkey scoping via `HotkeyScopeRegistry` and [`apps/web/src/hooks/appLogic/useHotkeysController.ts`](apps/web/src/hooks/appLogic/useHotkeysController.ts): `F1` shortcuts reference, `F2`/`F3`/`F4`/`Alt+F5` workspace navigation, and LIFO `Escape` overlay dismissal without trapping focus.
+   - Modal surfaces and views bind semantic `aria-label` and unique `useId()`-backed `aria-labelledby` attributes, while [`docs/index.html`](docs/index.html) provides a skip-to-content link.
 
-## Reporting accessibility issues
+---
 
-<!--
-Provide a direct, accessible way to report a barrier or request help.
-Invite useful context such as the affected task, URL, observed behavior,
-browser, operating system, and assistive technology. Make screenshots or
-recordings optional and do not require disability disclosure.
--->
+## 2. Supported Environments
 
-### Severity
+| Platform / Client | Runtime / Target | Accessibility Coverage |
+| :--- | :--- | :--- |
+| **Desktop Web & Studio** | Chrome / Edge / Safari (`1440×900`, `1280×720`) | Light, Dark, High-Contrast (`contrast`), `150%` font scaling, keyboard shortcuts |
+| **Desktop Standalone** | Windows Electron 35 (`@dental/desktop`) | Full keyboard / mouse / touch workstation parity + `.low-spec-mode` |
+| **Mobile & Tablet** | Android Capacitor 8 / Mobile PWA (`390×844`) | `>= 44×44px` touch targets, `0px` horizontal scroll, safe-area bottom sheets |
 
-<!--
-If your project uses severity levels, define them and give practical
-examples based on how strongly a barrier affects a user's ability to
-complete a task. Keep labels consistent with your issue template and
-resolution targets if those processes exist. Maintainers can assign or
-confirm severity during triage; reporters do not need to.
--->
+---
 
-### How we respond
+## 3. Automated Verification & Honest Boundaries
 
-<!-- 
-Explain what reporters can expect after submitting an accessibility issue,
-including acknowledgement, status updates, workarounds, expected timelines,
-and opportunities to verify a fix. Use commitments your project can
-consistently uphold.
--->
+- **Verified by automated scripts & unit tests:**
+  - `npm run check:css-tokens` — verifies zero unresolved CSS custom properties across Light and Dark themes.
+  - `npm run check:buttons` & `npm run check:ui-purity` — enforces canonical button contrast tokens (`--primary` + white text), single modal close trigger, and prohibits low-contrast hardcoded styles.
+  - `apps/web/src/tests/accessibilityMode.test.ts` — verifies theme switching, `.a11y-contrast` class management, font scaling flags, and toggle labels.
+  - `apps/web/src/tests/motionPreference.test.ts` & `apps/web/src/tests/financialPdfAndCssScale.test.ts` — verify reduced-motion scroll helpers and scaling tokens.
+- **Known Limitations:**
+  - Full automated screen-reader conformance audits (NVDA, JAWS, VoiceOver) across every secondary studio modal are not yet executed continuously in CI; multi-viewport Light/Dark visual inspections are run per UI wave.
 
-## Ownership and maintenance
+---
 
-<!--
-Identify the team, role, or maintainer responsible for accessibility and
-describe their responsibilities to the project. Include the review cadence
-and how ownership transfers when responsibilities change.
--->
+## 4. Reporting Accessibility Issues
 
-## Supported environments
+If you encounter a keyboard trap, contrast failure, screen-reader labeling gap, or mobile touch-target issue:
 
-<!--
-List the platforms, devices, browsers, input methods, and assistive
-technologies the project supports or has tested. Include versions where
-useful, note partial support, and avoid implying support for combinations
-that have not been evaluated.
--->
-
-## Known limitations
-
-<!--
-Describe known barriers in terms of the affected user experience, such as
-"videos do not have captions," rather than standards codes. Include
-available workarounds or equivalent access and link to tracked issues. If
-no limitations are currently documented, describe what has been tested
-instead of claiming that no barriers exist.
--->
-
-## Feedback and improvements
-
-<!--
-Explain how users and contributors can suggest improvements to this
-statement or the project's accessibility practices. Direct active
-accessibility barriers to the reporting process above.
--->
+1. Open an issue via [GitHub Issues](https://github.com/marko1olo/dental-crm/issues) using the bug report template.
+2. Include the screen/route name, viewport size (`1440×900` vs `390×844`), active theme (`light` / `dark` / `contrast`), assistive technology or keyboard steps, and a screenshot or reproduction note.

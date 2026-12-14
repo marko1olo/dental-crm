@@ -38,6 +38,7 @@
 
 - **GitHub Pages витрина:** [`docs/index.html`](index.html)
 - **Участие в разработке:** [`CONTRIBUTING.md`](../CONTRIBUTING.md)
+- **Доступность (Accessibility):** [`ACCESSIBILITY.md`](../ACCESSIBILITY.md)
 - **Политика безопасности:** [`SECURITY.md`](../SECURITY.md)
 - **Лицензирование:** [`LICENSE.md`](../LICENSE.md) — Source-Available Commercial License. Известное расхождение: поле `license` в корневом `package.json` и `electron/package.json` = `MIT`, в `apps/web/package.json` = `ISC`; источник истины — `LICENSE.md` (выравнивание метаданных требует решения владельца).
 

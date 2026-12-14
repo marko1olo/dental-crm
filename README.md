@@ -236,5 +236,5 @@ Snapshot as of **2026-12-14** (`main` @ `5f1efba0e4`, top SQL migration = `0346`
 
 ## Community & License
 
-- **Contributing Guide:** [`CONTRIBUTING.md`](CONTRIBUTING.md) · **Security Policy:** [`SECURITY.md`](SECURITY.md) · **Code of Conduct:** [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- **Contributing Guide:** [`CONTRIBUTING.md`](CONTRIBUTING.md) · **Security Policy:** [`SECURITY.md`](SECURITY.md) · **Accessibility:** [`ACCESSIBILITY.md`](ACCESSIBILITY.md) · **Code of Conduct:** [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
 - **License:** Governed by [`LICENSE.md`](LICENSE.md) (**Source-Available Commercial License** — free to inspect, study, audit, and contribute; commercial clinical redistribution requires agreement with the author). *(Workspace `package.json` metadata currently retains legacy `MIT`/`ISC` license strings pending alignment with `LICENSE.md`.)*
