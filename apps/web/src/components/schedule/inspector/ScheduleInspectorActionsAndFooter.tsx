@@ -28,7 +28,7 @@ export const ScheduleInspectorActionsAndFooter: React.FC<ScheduleInspectorAction
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between text-[11px]">
         <span className="text-[var(--muted)] font-medium">Статус приёма:</span>
-        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getAppointmentStatusBadgeClasses(status)}`}>
+        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${getAppointmentStatusBadgeClasses(status)}`}>
           {normalizedStatus}
         </span>
       </div>
@@ -73,9 +73,10 @@ export const ScheduleInspectorActionsAndFooter: React.FC<ScheduleInspectorAction
       )}
     </div>
 
-    <div className="text-[10px] text-[var(--muted)] text-center pt-2 border-t border-[var(--line)]">
-      Запись #{appointmentId.slice(0, 8)}
-      {createdAt && <span> · Создана {new Date(createdAt).toLocaleDateString("ru-RU")}</span>}
-    </div>
+    {createdAt && (
+      <div className="text-[11px] text-[var(--muted)] text-center pt-2 border-t border-[var(--line)]">
+        Создана {new Date(createdAt).toLocaleDateString("ru-RU")}
+      </div>
+    )}
   </>
 );

@@ -3,6 +3,7 @@ import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
+import { mergeReasonAndTeethForPayload } from "./appointmentCard/nameFormatters";
 import type { UseQuickBookingSubmitParams } from "./QuickBookingDrawerTypes";
 
 interface BuildPayloadOptions {
@@ -18,7 +19,7 @@ export function buildQuickBookingPayload(opts: BuildPayloadOptions) {
   const { params, activePatientId, startsAtIso, endsAtIso, isEmergency, overbookOverride } = opts;
   const {
     doctorUserId, dutyDoctorId, doctors, chairId, chairs, assistantUserId,
-    isSoloClinic, reason, comment, status, initialSlot,
+    isSoloClinic, reason, teethInput, comment, status, initialSlot,
   } = params;
 
   /*
@@ -29,7 +30,8 @@ export function buildQuickBookingPayload(opts: BuildPayloadOptions) {
    */
   const effDoctor = doctorUserId || dutyDoctorId || doctors[0]?.id || null;
   const effChair = chairId || chairs[0]?.id || null;
-  const effectiveReason = reason.trim() || (isEmergency ? "Срочно! Острая боль" : "Приём врача");
+  const merged = mergeReasonAndTeethForPayload(reason, teethInput);
+  const effectiveReason = merged.effectiveReason || (isEmergency ? "Срочно! Острая боль" : null);
 
   const stageServices = initialSlot?.services || initialSlot?.items || initialSlot?.procedures || [];
   const planId = initialSlot?.treatmentPlanId || initialSlot?.planId || null;
@@ -57,6 +59,7 @@ export function buildQuickBookingPayload(opts: BuildPayloadOptions) {
     endsAt: endsAtIso,
     status,
     reason: effectiveReason,
+    toothNumber: merged.toothNumber,
     comment: effectiveComment,
     isCito: isEmergency,
     cito: isEmergency,

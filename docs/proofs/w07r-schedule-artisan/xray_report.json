@@ -1,0 +1,1763 @@
+[
+  {
+    "file": "day_grid_pc_light.png",
+    "sizeKb": 130,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "grid",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": 81,
+      "appointmentCardsCount": 35,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": true,
+      "timeFormatted": "10:30",
+      "timeIndicatorY": 671,
+      "pillRightPx": 358,
+      "firstCardLeftPx": 370,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00–09:45Соколов Дмитрий С.Ждёт 90мВ холлеКлинические дейс",
+          "top": 427,
+          "bottom": 546,
+          "height": 119
+        },
+        {
+          "text": "09:00–09:45Соколов Дмитрий С.Ждёт 90мВ холлеКлинические дейс",
+          "top": 433,
+          "bottom": 540,
+          "height": 107
+        },
+        {
+          "text": "09:00–09:45Соколов Дмитрий С.Ждёт 90мВ холлеКлинические дейс",
+          "top": 433,
+          "bottom": 461,
+          "height": 28
+        },
+        {
+          "text": "Соколов Дмитрий С.",
+          "top": 438,
+          "bottom": 455,
+          "height": 17
+        },
+        {
+          "text": "В холле",
+          "top": 433,
+          "bottom": 461,
+          "height": 28
+        },
+        {
+          "text": "Профессиональная гигиена· Орлов А.В.В приём",
+          "top": 469,
+          "bottom": 501,
+          "height": 32
+        },
+        {
+          "text": "Профессиональная гигиена· Орлов А.В.",
+          "top": 477,
+          "bottom": 493,
+          "height": 16
+        },
+        {
+          "text": "10:00–11:00Волкова Анна П.ПодтверждёнКлинические действияМед",
+          "top": 591,
+          "bottom": 751,
+          "height": 160
+        },
+        {
+          "text": "10:00–11:00Волкова Анна П.ПодтверждёнКлинические действияМед",
+          "top": 597,
+          "bottom": 745,
+          "height": 148
+        },
+        {
+          "text": "10:00–11:00Волкова Анна П.ПодтверждёнКлинические действияМед",
+          "top": 597,
+          "bottom": 625,
+          "height": 28
+        },
+        {
+          "text": "Волкова Анна П.",
+          "top": 602,
+          "bottom": 619,
+          "height": 17
+        },
+        {
+          "text": "Подтверждён",
+          "top": 597,
+          "bottom": 625,
+          "height": 28
+        },
+        {
+          "text": "Лечение кариесаЗуб 16· Орлов А.В.Прибыл",
+          "top": 633,
+          "bottom": 665,
+          "height": 32
+        },
+        {
+          "text": "Лечение кариесаЗуб 16· Орлов А.В.",
+          "top": 640,
+          "bottom": 658,
+          "height": 18
+        },
+        {
+          "text": "10:15–10:45Морозов Илья А.Приём 15мВ креслеКлинические дейст",
+          "top": 632,
+          "bottom": 710,
+          "height": 78
+        },
+        {
+          "text": "10:15–10:45Морозов Илья А.Приём 15мВ креслеКлинические дейст",
+          "top": 638,
+          "bottom": 704,
+          "height": 66
+        },
+        {
+          "text": "10:15–10:45Морозов Илья А.Приём 15мВ креслеКлинические дейст",
+          "top": 638,
+          "bottom": 666,
+          "height": 28
+        },
+        {
+          "text": "Морозов Илья А.",
+          "top": 643,
+          "bottom": 660,
+          "height": 17
+        },
+        {
+          "text": "В кресле",
+          "top": 638,
+          "bottom": 666,
+          "height": 28
+        },
+        {
+          "text": "РеставрацияЗубы 16, 17, 26· Соколова А.П.В приём",
+          "top": 674,
+          "bottom": 706,
+          "height": 32
+        },
+        {
+          "text": "РеставрацияЗубы 16, 17, 26· Соколова А.П.",
+          "top": 681,
+          "bottom": 699,
+          "height": 18
+        },
+        {
+          "text": "12:00–12:30Кузнецова Ольга Н.ЗапланированКлинические действи",
+          "top": 919,
+          "bottom": 997,
+          "height": 78
+        },
+        {
+          "text": "12:00–12:30Кузнецова Ольга Н.ЗапланированКлинические действи",
+          "top": 925,
+          "bottom": 991,
+          "height": 66
+        },
+        {
+          "text": "12:00–12:30Кузнецова Ольга Н.ЗапланированКлинические действи",
+          "top": 925,
+          "bottom": 953,
+          "height": 28
+        },
+        {
+          "text": "Кузнецова Ольга Н.",
+          "top": 930,
+          "bottom": 947,
+          "height": 17
+        },
+        {
+          "text": "Запланирован",
+          "top": 925,
+          "bottom": 953,
+          "height": 28
+        },
+        {
+          "text": "Орлов А.В.Прибыл",
+          "top": 961,
+          "bottom": 993,
+          "height": 32
+        },
+        {
+          "text": "Орлов А.В.",
+          "top": 969,
+          "bottom": 985,
+          "height": 15
+        },
+        {
+          "text": "13:00–14:00Соколов Дмитрий С.ЗапланированКлинические действи",
+          "top": 1083,
+          "bottom": 1243,
+          "height": 160
+        },
+        {
+          "text": "13:00–14:00Соколов Дмитрий С.ЗапланированКлинические действи",
+          "top": 1089,
+          "bottom": 1237,
+          "height": 148
+        },
+        {
+          "text": "13:00–14:00Соколов Дмитрий С.ЗапланированКлинические действи",
+          "top": 1089,
+          "bottom": 1117,
+          "height": 28
+        },
+        {
+          "text": "Соколов Дмитрий С.",
+          "top": 1094,
+          "bottom": 1111,
+          "height": 17
+        },
+        {
+          "text": "Запланирован",
+          "top": 1089,
+          "bottom": 1117,
+          "height": 28
+        },
+        {
+          "text": "Снятие 12 швов· Соколова А.П.Прибыл",
+          "top": 1125,
+          "bottom": 1157,
+          "height": 32
+        },
+        {
+          "text": "Снятие 12 швов· Соколова А.П.",
+          "top": 1133,
+          "bottom": 1149,
+          "height": 16
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": null,
+      "toolbarHeight": 94,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "day_grid_pc_bottom_light.png",
+    "sizeKb": 122.4,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "grid",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": 81,
+      "appointmentCardsCount": 35,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": true,
+      "timeFormatted": "10:30",
+      "timeIndicatorY": 111,
+      "pillRightPx": 358,
+      "firstCardLeftPx": 370,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00–09:45Соколов Дмитрий С.Ждёт 90мВ холлеКлинические дейс",
+          "top": -133,
+          "bottom": -14,
+          "height": 119
+        },
+        {
+          "text": "09:00–09:45Соколов Дмитрий С.Ждёт 90мВ холлеКлинические дейс",
+          "top": -127,
+          "bottom": -20,
+          "height": 107
+        },
+        {
+          "text": "09:00–09:45Соколов Дмитрий С.Ждёт 90мВ холлеКлинические дейс",
+          "top": -127,
+          "bottom": -99,
+          "height": 28
+        },
+        {
+          "text": "Соколов Дмитрий С.",
+          "top": -122,
+          "bottom": -105,
+          "height": 17
+        },
+        {
+          "text": "В холле",
+          "top": -127,
+          "bottom": -99,
+          "height": 28
+        },
+        {
+          "text": "Профессиональная гигиена· Орлов А.В.В приём",
+          "top": -91,
+          "bottom": -59,
+          "height": 32
+        },
+        {
+          "text": "Профессиональная гигиена· Орлов А.В.",
+          "top": -83,
+          "bottom": -67,
+          "height": 16
+        },
+        {
+          "text": "10:00–11:00Волкова Анна П.ПодтверждёнКлинические действияМед",
+          "top": 31,
+          "bottom": 191,
+          "height": 160
+        },
+        {
+          "text": "10:00–11:00Волкова Анна П.ПодтверждёнКлинические действияМед",
+          "top": 37,
+          "bottom": 185,
+          "height": 148
+        },
+        {
+          "text": "10:00–11:00Волкова Анна П.ПодтверждёнКлинические действияМед",
+          "top": 37,
+          "bottom": 65,
+          "height": 28
+        },
+        {
+          "text": "Волкова Анна П.",
+          "top": 42,
+          "bottom": 59,
+          "height": 17
+        },
+        {
+          "text": "Подтверждён",
+          "top": 37,
+          "bottom": 65,
+          "height": 28
+        },
+        {
+          "text": "Лечение кариесаЗуб 16· Орлов А.В.Прибыл",
+          "top": 73,
+          "bottom": 105,
+          "height": 32
+        },
+        {
+          "text": "Лечение кариесаЗуб 16· Орлов А.В.",
+          "top": 80,
+          "bottom": 98,
+          "height": 18
+        },
+        {
+          "text": "10:15–10:45Морозов Илья А.Приём 15мВ креслеКлинические дейст",
+          "top": 72,
+          "bottom": 150,
+          "height": 78
+        },
+        {
+          "text": "10:15–10:45Морозов Илья А.Приём 15мВ креслеКлинические дейст",
+          "top": 78,
+          "bottom": 144,
+          "height": 66
+        },
+        {
+          "text": "10:15–10:45Морозов Илья А.Приём 15мВ креслеКлинические дейст",
+          "top": 78,
+          "bottom": 106,
+          "height": 28
+        },
+        {
+          "text": "Морозов Илья А.",
+          "top": 83,
+          "bottom": 100,
+          "height": 17
+        },
+        {
+          "text": "В кресле",
+          "top": 78,
+          "bottom": 106,
+          "height": 28
+        },
+        {
+          "text": "РеставрацияЗубы 16, 17, 26· Соколова А.П.В приём",
+          "top": 114,
+          "bottom": 146,
+          "height": 32
+        },
+        {
+          "text": "РеставрацияЗубы 16, 17, 26· Соколова А.П.",
+          "top": 121,
+          "bottom": 139,
+          "height": 18
+        },
+        {
+          "text": "12:00–12:30Кузнецова Ольга Н.ЗапланированКлинические действи",
+          "top": 359,
+          "bottom": 437,
+          "height": 78
+        },
+        {
+          "text": "12:00–12:30Кузнецова Ольга Н.ЗапланированКлинические действи",
+          "top": 365,
+          "bottom": 431,
+          "height": 66
+        },
+        {
+          "text": "12:00–12:30Кузнецова Ольга Н.ЗапланированКлинические действи",
+          "top": 365,
+          "bottom": 393,
+          "height": 28
+        },
+        {
+          "text": "Кузнецова Ольга Н.",
+          "top": 370,
+          "bottom": 387,
+          "height": 17
+        },
+        {
+          "text": "Запланирован",
+          "top": 365,
+          "bottom": 393,
+          "height": 28
+        },
+        {
+          "text": "Орлов А.В.Прибыл",
+          "top": 401,
+          "bottom": 433,
+          "height": 32
+        },
+        {
+          "text": "Орлов А.В.",
+          "top": 409,
+          "bottom": 425,
+          "height": 15
+        },
+        {
+          "text": "13:00–14:00Соколов Дмитрий С.ЗапланированКлинические действи",
+          "top": 523,
+          "bottom": 683,
+          "height": 160
+        },
+        {
+          "text": "13:00–14:00Соколов Дмитрий С.ЗапланированКлинические действи",
+          "top": 529,
+          "bottom": 677,
+          "height": 148
+        },
+        {
+          "text": "13:00–14:00Соколов Дмитрий С.ЗапланированКлинические действи",
+          "top": 529,
+          "bottom": 557,
+          "height": 28
+        },
+        {
+          "text": "Соколов Дмитрий С.",
+          "top": 534,
+          "bottom": 551,
+          "height": 17
+        },
+        {
+          "text": "Запланирован",
+          "top": 529,
+          "bottom": 557,
+          "height": 28
+        },
+        {
+          "text": "Снятие 12 швов· Соколова А.П.Прибыл",
+          "top": 565,
+          "bottom": 597,
+          "height": 32
+        },
+        {
+          "text": "Снятие 12 швов· Соколова А.П.",
+          "top": 573,
+          "bottom": 589,
+          "height": 16
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": null,
+      "toolbarHeight": 94,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "day_grid_pc_dark.png",
+    "sizeKb": 127.3,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "grid",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": 81,
+      "appointmentCardsCount": 35,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": true,
+      "timeFormatted": "10:30",
+      "timeIndicatorY": 671,
+      "pillRightPx": 358,
+      "firstCardLeftPx": 370,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00–09:45Соколов Дмитрий С.Ждёт 90мВ холлеКлинические дейс",
+          "top": 427,
+          "bottom": 546,
+          "height": 119
+        },
+        {
+          "text": "09:00–09:45Соколов Дмитрий С.Ждёт 90мВ холлеКлинические дейс",
+          "top": 433,
+          "bottom": 540,
+          "height": 107
+        },
+        {
+          "text": "09:00–09:45Соколов Дмитрий С.Ждёт 90мВ холлеКлинические дейс",
+          "top": 433,
+          "bottom": 461,
+          "height": 28
+        },
+        {
+          "text": "Соколов Дмитрий С.",
+          "top": 438,
+          "bottom": 455,
+          "height": 17
+        },
+        {
+          "text": "В холле",
+          "top": 433,
+          "bottom": 461,
+          "height": 28
+        },
+        {
+          "text": "Профессиональная гигиена· Орлов А.В.В приём",
+          "top": 469,
+          "bottom": 501,
+          "height": 32
+        },
+        {
+          "text": "Профессиональная гигиена· Орлов А.В.",
+          "top": 477,
+          "bottom": 493,
+          "height": 16
+        },
+        {
+          "text": "10:00–11:00Волкова Анна П.ПодтверждёнКлинические действияМед",
+          "top": 591,
+          "bottom": 751,
+          "height": 160
+        },
+        {
+          "text": "10:00–11:00Волкова Анна П.ПодтверждёнКлинические действияМед",
+          "top": 597,
+          "bottom": 745,
+          "height": 148
+        },
+        {
+          "text": "10:00–11:00Волкова Анна П.ПодтверждёнКлинические действияМед",
+          "top": 597,
+          "bottom": 625,
+          "height": 28
+        },
+        {
+          "text": "Волкова Анна П.",
+          "top": 602,
+          "bottom": 619,
+          "height": 17
+        },
+        {
+          "text": "Подтверждён",
+          "top": 597,
+          "bottom": 625,
+          "height": 28
+        },
+        {
+          "text": "Лечение кариесаЗуб 16· Орлов А.В.Прибыл",
+          "top": 633,
+          "bottom": 665,
+          "height": 32
+        },
+        {
+          "text": "Лечение кариесаЗуб 16· Орлов А.В.",
+          "top": 640,
+          "bottom": 658,
+          "height": 18
+        },
+        {
+          "text": "10:15–10:45Морозов Илья А.Приём 15мВ креслеКлинические дейст",
+          "top": 632,
+          "bottom": 710,
+          "height": 78
+        },
+        {
+          "text": "10:15–10:45Морозов Илья А.Приём 15мВ креслеКлинические дейст",
+          "top": 638,
+          "bottom": 704,
+          "height": 66
+        },
+        {
+          "text": "10:15–10:45Морозов Илья А.Приём 15мВ креслеКлинические дейст",
+          "top": 638,
+          "bottom": 666,
+          "height": 28
+        },
+        {
+          "text": "Морозов Илья А.",
+          "top": 643,
+          "bottom": 660,
+          "height": 17
+        },
+        {
+          "text": "В кресле",
+          "top": 638,
+          "bottom": 666,
+          "height": 28
+        },
+        {
+          "text": "РеставрацияЗубы 16, 17, 26· Соколова А.П.В приём",
+          "top": 674,
+          "bottom": 706,
+          "height": 32
+        },
+        {
+          "text": "РеставрацияЗубы 16, 17, 26· Соколова А.П.",
+          "top": 681,
+          "bottom": 699,
+          "height": 18
+        },
+        {
+          "text": "12:00–12:30Кузнецова Ольга Н.ЗапланированКлинические действи",
+          "top": 919,
+          "bottom": 997,
+          "height": 78
+        },
+        {
+          "text": "12:00–12:30Кузнецова Ольга Н.ЗапланированКлинические действи",
+          "top": 925,
+          "bottom": 991,
+          "height": 66
+        },
+        {
+          "text": "12:00–12:30Кузнецова Ольга Н.ЗапланированКлинические действи",
+          "top": 925,
+          "bottom": 953,
+          "height": 28
+        },
+        {
+          "text": "Кузнецова Ольга Н.",
+          "top": 930,
+          "bottom": 947,
+          "height": 17
+        },
+        {
+          "text": "Запланирован",
+          "top": 925,
+          "bottom": 953,
+          "height": 28
+        },
+        {
+          "text": "Орлов А.В.Прибыл",
+          "top": 961,
+          "bottom": 993,
+          "height": 32
+        },
+        {
+          "text": "Орлов А.В.",
+          "top": 969,
+          "bottom": 985,
+          "height": 15
+        },
+        {
+          "text": "13:00–14:00Соколов Дмитрий С.ЗапланированКлинические действи",
+          "top": 1083,
+          "bottom": 1243,
+          "height": 160
+        },
+        {
+          "text": "13:00–14:00Соколов Дмитрий С.ЗапланированКлинические действи",
+          "top": 1089,
+          "bottom": 1237,
+          "height": 148
+        },
+        {
+          "text": "13:00–14:00Соколов Дмитрий С.ЗапланированКлинические действи",
+          "top": 1089,
+          "bottom": 1117,
+          "height": 28
+        },
+        {
+          "text": "Соколов Дмитрий С.",
+          "top": 1094,
+          "bottom": 1111,
+          "height": 17
+        },
+        {
+          "text": "Запланирован",
+          "top": 1089,
+          "bottom": 1117,
+          "height": 28
+        },
+        {
+          "text": "Снятие 12 швов· Соколова А.П.Прибыл",
+          "top": 1125,
+          "bottom": 1157,
+          "height": 32
+        },
+        {
+          "text": "Снятие 12 швов· Соколова А.П.",
+          "top": 1133,
+          "bottom": 1149,
+          "height": 16
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": null,
+      "toolbarHeight": 94,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "agenda_week_pc_light.png",
+    "sizeKb": 181.9,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "timeline",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 7,
+      "timelineRowsCount": 7,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 276,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:4545 минСоколов Дмитрий С.37 летПрофессиональная ",
+          "top": 241,
+          "bottom": 310,
+          "height": 69
+        },
+        {
+          "text": "10:00 – 11:0060 минВолкова Анна П.33 годаЛечение кариесаЗуб ",
+          "top": 374,
+          "bottom": 443,
+          "height": 69
+        },
+        {
+          "text": "10:15 – 10:4530 минМорозов Илья А.42 годаРеставрацияЗубы 16,",
+          "top": 451,
+          "bottom": 520,
+          "height": 69
+        },
+        {
+          "text": "12:00 – 12:3030 минКузнецова Ольга Н.35 летКабинет 1 (Терапи",
+          "top": 584,
+          "bottom": 644,
+          "height": 60
+        },
+        {
+          "text": "13:00 – 14:0060 минСоколов Дмитрий С.37 летСнятие 12 швовКаб",
+          "top": 708,
+          "bottom": 777,
+          "height": 69
+        },
+        {
+          "text": "09:30 – 10:3060 минВолкова Анна П.33 годаКонтрольный осмотрЗ",
+          "top": 833,
+          "bottom": 902,
+          "height": 69
+        },
+        {
+          "text": "11:00 – 11:4545 минМорозов Илья А.42 годаСнятие швовЗуб 46Ка",
+          "top": 966,
+          "bottom": 1035,
+          "height": 69
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": null,
+      "toolbarHeight": 94,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "agenda_week_pc_dark.png",
+    "sizeKb": 179.6,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "timeline",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 7,
+      "timelineRowsCount": 7,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 276,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:4545 минСоколов Дмитрий С.37 летПрофессиональная ",
+          "top": 241,
+          "bottom": 310,
+          "height": 69
+        },
+        {
+          "text": "10:00 – 11:0060 минВолкова Анна П.33 годаЛечение кариесаЗуб ",
+          "top": 374,
+          "bottom": 443,
+          "height": 69
+        },
+        {
+          "text": "10:15 – 10:4530 минМорозов Илья А.42 годаРеставрацияЗубы 16,",
+          "top": 451,
+          "bottom": 520,
+          "height": 69
+        },
+        {
+          "text": "12:00 – 12:3030 минКузнецова Ольга Н.35 летКабинет 1 (Терапи",
+          "top": 584,
+          "bottom": 644,
+          "height": 60
+        },
+        {
+          "text": "13:00 – 14:0060 минСоколов Дмитрий С.37 летСнятие 12 швовКаб",
+          "top": 708,
+          "bottom": 777,
+          "height": 69
+        },
+        {
+          "text": "09:30 – 10:3060 минВолкова Анна П.33 годаКонтрольный осмотрЗ",
+          "top": 833,
+          "bottom": 902,
+          "height": 69
+        },
+        {
+          "text": "11:00 – 11:4545 минМорозов Илья А.42 годаСнятие швовЗуб 46Ка",
+          "top": 966,
+          "bottom": 1035,
+          "height": 69
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": null,
+      "toolbarHeight": 94,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "inspector_pc_light.png",
+    "sizeKb": 161.2,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "inspector",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": 62,
+      "appointmentCardsCount": 0,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": true,
+      "timeFormatted": "10:30",
+      "timeIndicatorY": 671,
+      "pillRightPx": 358,
+      "firstCardLeftPx": null,
+      "pillOverlapsCard": false,
+      "cardGeometries": [],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": null,
+      "toolbarHeight": 94,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": false
+    }
+  },
+  {
+    "file": "inspector_pc_dark.png",
+    "sizeKb": 158.8,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "inspector",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": 62,
+      "appointmentCardsCount": 0,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": true,
+      "timeFormatted": "10:30",
+      "timeIndicatorY": 671,
+      "pillRightPx": 358,
+      "firstCardLeftPx": null,
+      "pillOverlapsCard": false,
+      "cardGeometries": [],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": null,
+      "toolbarHeight": 94,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": false
+    }
+  },
+  {
+    "file": "quick_booking_pc_light.png",
+    "sizeKb": 171.8,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "quick_booking",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": 62,
+      "appointmentCardsCount": 0,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": true,
+      "timeFormatted": "10:30",
+      "timeIndicatorY": 671,
+      "pillRightPx": 358,
+      "firstCardLeftPx": null,
+      "pillOverlapsCard": false,
+      "cardGeometries": [],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": null,
+      "toolbarHeight": 94,
+      "quickBookingBtnHeights": {
+        "quick-booking-new-patient-toggle": 28,
+        "appointment-patient-mode-select": 28,
+        "quick-booking-find-slots-btn": 32,
+        "toggle-quick-reason-chips-btn": 32
+      },
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [
+        "09:00",
+        "10:00",
+        "10:15",
+        "12:00",
+        "13:00"
+      ],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "quick_booking_pc_dark.png",
+    "sizeKb": 166.8,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "quick_booking",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": 62,
+      "appointmentCardsCount": 0,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": true,
+      "timeFormatted": "10:30",
+      "timeIndicatorY": 671,
+      "pillRightPx": 358,
+      "firstCardLeftPx": null,
+      "pillOverlapsCard": false,
+      "cardGeometries": [],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": null,
+      "toolbarHeight": 94,
+      "quickBookingBtnHeights": {
+        "quick-booking-new-patient-toggle": 28,
+        "appointment-patient-mode-select": 28,
+        "quick-booking-find-slots-btn": 32,
+        "toggle-quick-reason-chips-btn": 32
+      },
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [
+        "09:00",
+        "10:00",
+        "10:15",
+        "12:00",
+        "13:00"
+      ],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "day_grid_mob_light.png",
+    "sizeKb": 144.2,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "grid",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 21,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": 256,
+          "bottom": 385,
+          "height": 129
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 389,
+          "bottom": 519,
+          "height": 129
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В.Прибыл",
+          "top": 523,
+          "bottom": 633,
+          "height": 111
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 709,
+          "bottom": 839,
+          "height": 129
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 843,
+          "bottom": 972,
+          "height": 129
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 788,
+        "lastCardBottom": 972
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [
+        "09:00 – 09:45В ",
+        "10:00 – 11:00По",
+        "12:00 – 12:30За"
+      ],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "day_grid_mob_bottom_light.png",
+    "sizeKb": 134.3,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "grid",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 21,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": -39,
+          "bottom": 90,
+          "height": 129
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 94,
+          "bottom": 224,
+          "height": 129
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В.Прибыл",
+          "top": 228,
+          "bottom": 338,
+          "height": 111
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 414,
+          "bottom": 544,
+          "height": 129
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 548,
+          "bottom": 677,
+          "height": 129
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 788,
+        "lastCardBottom": 677
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [
+        "09:00 – 09:45В ",
+        "10:00 – 11:00По",
+        "12:00 – 12:30За"
+      ],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "day_grid_mob_dark.png",
+    "sizeKb": 141.4,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "grid",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 21,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": 256,
+          "bottom": 385,
+          "height": 129
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 389,
+          "bottom": 519,
+          "height": 129
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В.Прибыл",
+          "top": 523,
+          "bottom": 633,
+          "height": 111
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 709,
+          "bottom": 839,
+          "height": 129
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 843,
+          "bottom": 972,
+          "height": 129
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 788,
+        "lastCardBottom": 972
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [
+        "09:00 – 09:45В ",
+        "10:00 – 11:00По",
+        "12:00 – 12:30За"
+      ],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "agenda_mob_light.png",
+    "sizeKb": 156.1,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "agenda",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 10,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": 195,
+          "bottom": 325,
+          "height": 131
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 385,
+          "bottom": 516,
+          "height": 131
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 524,
+          "bottom": 655,
+          "height": 131
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В. · Каби",
+          "top": 715,
+          "bottom": 827,
+          "height": 113
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 887,
+          "bottom": 1018,
+          "height": 131
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 788,
+        "lastCardBottom": 1018
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "agenda_mob_bottom_light.png",
+    "sizeKb": 151.7,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "agenda",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 10,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": -136,
+          "bottom": -6,
+          "height": 131
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 54,
+          "bottom": 185,
+          "height": 131
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 193,
+          "bottom": 324,
+          "height": 131
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В. · Каби",
+          "top": 384,
+          "bottom": 496,
+          "height": 113
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 556,
+          "bottom": 687,
+          "height": 131
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 788,
+        "lastCardBottom": 687
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "agenda_mob_dark.png",
+    "sizeKb": 154.3,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "agenda",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 10,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": 195,
+          "bottom": 325,
+          "height": 131
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 385,
+          "bottom": 516,
+          "height": 131
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 524,
+          "bottom": 655,
+          "height": 131
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В. · Каби",
+          "top": 715,
+          "bottom": 827,
+          "height": 113
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 887,
+          "bottom": 1018,
+          "height": 131
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 788,
+        "lastCardBottom": 1018
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {},
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "quick_booking_mob_light.png",
+    "sizeKb": 90.8,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "quick_booking",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 10,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": 195,
+          "bottom": 325,
+          "height": 131
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 385,
+          "bottom": 516,
+          "height": 131
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 524,
+          "bottom": 655,
+          "height": 131
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В. · Каби",
+          "top": 715,
+          "bottom": 827,
+          "height": 113
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 887,
+          "bottom": 1018,
+          "height": 131
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 0,
+        "lastCardBottom": 1018
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {
+        "quick-booking-new-patient-toggle": 44,
+        "quick-booking-find-slots-btn": 44
+      },
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "quick_booking_mob_details_light.png",
+    "sizeKb": 123.1,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "quick_booking_details",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 10,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": 195,
+          "bottom": 325,
+          "height": 131
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 385,
+          "bottom": 516,
+          "height": 131
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 524,
+          "bottom": 655,
+          "height": 131
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В. · Каби",
+          "top": 715,
+          "bottom": 827,
+          "height": 113
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 887,
+          "bottom": 1018,
+          "height": 131
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 0,
+        "lastCardBottom": 1018
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {
+        "toggle-quick-reason-chips-btn": 44
+      },
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "quick_booking_mob_details_bottom_light.png",
+    "sizeKb": 118.6,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "quick_booking_details",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 10,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": 195,
+          "bottom": 325,
+          "height": 131
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 385,
+          "bottom": 516,
+          "height": 131
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 524,
+          "bottom": 655,
+          "height": 131
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В. · Каби",
+          "top": 715,
+          "bottom": 827,
+          "height": 113
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 887,
+          "bottom": 1018,
+          "height": 131
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 0,
+        "lastCardBottom": 1018
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {
+        "toggle-quick-reason-chips-btn": 44
+      },
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  },
+  {
+    "file": "quick_booking_mob_dark.png",
+    "sizeKb": 91.1,
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "schedMetrics": {
+      "viewMode": "quick_booking",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "horizontalOverflowPx": 0,
+      "gridWidthPct": null,
+      "appointmentCardsCount": 5,
+      "timelineRowsCount": 0,
+      "hasTimeIndicator": false,
+      "timeFormatted": null,
+      "timeIndicatorY": null,
+      "pillRightPx": null,
+      "firstCardLeftPx": 10,
+      "pillOverlapsCard": false,
+      "cardGeometries": [
+        {
+          "text": "09:00 – 09:45В холлеСоколов Дмитрий С.Профессиональная гигие",
+          "top": 195,
+          "bottom": 325,
+          "height": 131
+        },
+        {
+          "text": "10:00 – 11:00ПодтверждёнВолкова Анна П.Зуб 16Лечение кариеса",
+          "top": 385,
+          "bottom": 516,
+          "height": 131
+        },
+        {
+          "text": "10:15 – 10:45В креслеМорозов Илья А.Зубы 16, 17, 26Реставрац",
+          "top": 524,
+          "bottom": 655,
+          "height": 131
+        },
+        {
+          "text": "12:00 – 12:30ЗапланированКузнецова Ольга Н.Орлов А.В. · Каби",
+          "top": 715,
+          "bottom": 827,
+          "height": 113
+        },
+        {
+          "text": "13:00 – 14:00ЗапланированСоколов Дмитрий С.Снятие 12 швовСок",
+          "top": 887,
+          "bottom": 1018,
+          "height": 131
+        }
+      ],
+      "clippedControls": [],
+      "mobileLastCardCovered": false,
+      "mobileBarsGeometry": {
+        "scrollBoxBottom": 719,
+        "bottomBarLeft": 0,
+        "bottomBarWidth": 390,
+        "bottomBarTop": 719,
+        "bottomBarBottom": 788,
+        "tabBarTop": 0,
+        "lastCardBottom": 1018
+      },
+      "toolbarHeight": null,
+      "quickBookingBtnHeights": {
+        "quick-booking-new-patient-toggle": 44,
+        "quick-booking-find-slots-btn": 44
+      },
+      "mobileGridChair1Times": [],
+      "inspectorQueueTimes": [],
+      "inspectorHasDuplicatedTeethTitle": null
+    }
+  }
+]

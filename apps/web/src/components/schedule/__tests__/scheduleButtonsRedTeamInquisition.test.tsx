@@ -20,10 +20,9 @@ describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Re
       />
     );
 
-    // Floating bar with safe-area
-    expect(html).toContain("sticky bottom-0");
+    // Safe-area footer controls container (sticky/backdrop live on outer ModalSurface footer)
     expect(html).toContain("env(safe-area-inset-bottom");
-    expect(html).toContain("backdrop-blur-md");
+    expect(html).toContain("flex-row-reverse items-center justify-between");
 
     // Primary button with «Записать на приём»
     expect(html).toContain('data-testid="quick-drawer-save-btn"');

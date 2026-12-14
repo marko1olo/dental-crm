@@ -114,7 +114,7 @@ describe("Expo26 Schedule Innovations Suite", () => {
     dashboard: mockDashboard,
   };
 
-  it("1. Renders Expo26 Segmented Status with [Плановый | Срочно | Подтверждён]", () => {
+  it("1. Renders canonical non-duplicated Appointment Type + Status selectors [Первичный | Повторный | Острая боль] and [Ожидает | Подтверждён | Прибыл]", () => {
     const html = renderToStaticMarkup(
       <QuickBookingServiceSection
         {...defaultServiceProps}
@@ -122,16 +122,17 @@ describe("Expo26 Schedule Innovations Suite", () => {
       />
     );
 
-    assert.ok(html.includes('data-testid="expo26-segmented-status"'), "expo26-segmented-status must render");
-    assert.ok(html.includes('data-testid="expo26-status-planned"'), "expo26-status-planned button must render");
-    assert.ok(html.includes('data-testid="expo26-status-emergency"'), "expo26-status-emergency button must render");
-    assert.ok(html.includes('data-testid="expo26-status-confirmed"'), "expo26-status-confirmed button must render");
-    assert.ok(html.includes("Плановый"), "Must include 'Плановый' text");
-    assert.ok(html.includes("Срочно"), "Must include 'Срочно' text");
-    assert.ok(html.includes("Подтверждён"), "Must include 'Подтверждён' text");
+    assert.ok(html.includes('data-testid="quick-booking-type-selector"'), "quick-booking-type-selector must render");
+    assert.ok(html.includes('data-testid="quick-booking-type-emergency"'), "emergency appointment type option must render");
+    assert.ok(html.includes("Первичный"), "Must include 'Первичный' text");
+    assert.ok(html.includes("Повторный"), "Must include 'Повторный' text");
+    assert.ok(html.includes('data-testid="quick-status-btn-planned"'), "Must include planned status button");
+    assert.ok(html.includes("Ожидает"), "Must include 'Ожидает' status option");
+    assert.ok(html.includes("Подтверждён"), "Must include 'Подтверждён' status option");
+    assert.ok(html.includes("Прибыл"), "Must include 'Прибыл' status option");
   });
 
-  it("2. Smart Free Slots Search («Найти варианты») button renders in QuickBookingServiceSection", () => {
+  it("2. Smart Free Slots Search («Найти слот») button renders in QuickBookingServiceSection", () => {
     const html = renderToStaticMarkup(
       <QuickBookingServiceSection
         {...defaultServiceProps}
@@ -139,7 +140,7 @@ describe("Expo26 Schedule Innovations Suite", () => {
     );
 
     assert.ok(html.includes('data-testid="quick-booking-find-slots-btn"'), "quick-booking-find-slots-btn must render");
-    assert.ok(html.includes("Найти варианты"), "Must include button label 'Найти варианты'");
+    assert.ok(html.includes("Найти слот"), "Must include button label 'Найти слот'");
   });
 
   it("3. Renders 6-Action Clinical Micro-HUD on appointment card with direct clinical navigations", () => {
@@ -320,12 +321,12 @@ describe("Expo26 Schedule Innovations Suite", () => {
     assert.match(htmlArrived, /В кресло/);
     assert.match(htmlArrived, /border-l-amber-500/);
 
-    // 3. Stage "in_treatment": неоново-зеленый оттенок + бейдж "В кресле" + кнопка [✓ Завершить]
+    // 3. Stage "in_treatment": фирменный акцент --primary + бейдж "В кресле" + кнопка [✓ Завершить]
     const apptTreatment = { ...baseAppt, status: "in_treatment" as const };
     const htmlTreatment = renderToStaticMarkup(<GridAppointmentCard {...baseProps} appointment={apptTreatment} />);
     assert.match(htmlTreatment, /data-testid="dente-quick-complete-appt-bar-1"/);
     assert.match(htmlTreatment, /Завершить/);
-    assert.match(htmlTreatment, /border-l-emerald-500/);
+    assert.match(htmlTreatment, /border-l-\[var\(--primary,#0d9488\)\]/);
 
     // 4. Stage "completed": кнопка [💳 Касса]
     const apptCompleted = { ...baseAppt, status: "completed" as const };

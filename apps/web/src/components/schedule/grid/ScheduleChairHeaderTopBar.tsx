@@ -28,37 +28,37 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
   } = props;
 
   return (
-    <div className="flex items-center justify-between gap-1 w-full min-w-0">
+    <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
       <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-        <div className="w-[4px] h-5 rounded-full shrink-0" style={{ backgroundColor: chairAccentColor }} data-testid={`chair-accent-bar-${chair.id}`} />
+        <span
+          className="w-2.5 h-2.5 rounded-full shrink-0"
+          style={{ backgroundColor: chairAccentColor }}
+          data-testid={`chair-accent-bar-${chair.id}`}
+          aria-hidden="true"
+        />
         {(() => {
-          const rawName = chair.name.replace(/^Кабинет\s*/i, "Кресло ");
+          const rawName = chair.name;
           const match = rawName.match(/^(.*?)\s*\((.*?)\)$/);
           const baseTitle = match ? match[1] : rawName;
           const subTitle = match ? match[2] : null;
           return (
-            <div className="flex flex-col min-w-0 flex-1 overflow-hidden leading-tight">
-              <span className="truncate text-xs sm:text-[13px] font-black text-[var(--ink)] tracking-tight" title={chair.name} data-testid={`chair-title-${chair.id}`}>
+            <div className="flex items-baseline gap-1.5 min-w-0 flex-1 overflow-hidden">
+              <span className="truncate text-[13px] font-bold text-[var(--ink)] tracking-tight" title={chair.name} data-testid={`chair-title-${chair.id}`}>
                 {baseTitle}
               </span>
               {subTitle ? (
-                <span className="truncate text-xs text-[var(--muted)] font-medium leading-snug" title={subTitle}>
-                  {subTitle}
+                <span className="truncate text-xs text-[var(--muted)] font-normal" title={subTitle}>
+                  · {subTitle}
                 </span>
               ) : null}
             </div>
           );
         })()}
-        <span className="hidden 2xl:inline text-xs px-1.5 py-0.5 rounded font-medium border shrink-0 leading-snug" data-chair-palette={chairPalette.nameRu}
-          style={{ color: chairPalette.bright_code, borderColor: `${chairPalette.bright_code}50`, backgroundColor: "var(--paper)" }}
-          title={`Рабочее место: ${chairPalette.nameRu}`} data-testid={`chair-palette-badge-${chair.id}`}>
-          {chairPalette.nameRu}
-        </span>
       </div>
 
       <div className="flex items-center gap-1 shrink-0">
         <DenteButton
-          variant="secondary"
+          variant="ghost"
           size="sm"
           onClick={(e) => {
             e.stopPropagation();
@@ -66,7 +66,13 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
               activeHeaderDoctorPopoverChairId === chair.id ? null : chair.id,
             );
           }}
-          className="max-md:min-h-[44px] max-md:min-w-[44px] md:h-7 md:min-h-[28px] px-2 text-[var(--primary)]"
+          className={
+            hasDoctor
+              ? "max-md:min-h-[44px] max-md:min-w-[44px] md:h-8 md:min-h-[32px] md:min-w-[32px] px-1.5 text-[var(--muted)] hover:text-[var(--primary)]"
+              : "sr-only"
+          }
+          tabIndex={hasDoctor ? 0 : -1}
+          aria-hidden={!hasDoctor}
           title={`Быстрый выбор врача для ${chair.name}`}
           aria-label={`Быстрый выбор врача для ${chair.name}`}
           data-testid={`btn-chair-doctor-popover-${chair.id}`}
@@ -93,7 +99,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
                 isActive: chair.active ?? chair.isActive ?? true,
               });
             }}
-            className="md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px]"
+            className="md:h-8 md:w-8 md:min-h-[32px] md:min-w-[32px]"
             title={`Редактировать параметры кресла «${chair.name}»`}
             aria-label={`Редактировать параметры кресла ${chair.name}`}
             data-testid={`btn-edit-chair-${chair.id}`}

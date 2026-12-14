@@ -25,7 +25,8 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
   return (
     <div
       key={chair.id}
-      className="px-2.5 py-1 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-start gap-1 relative overflow-visible bg-[var(--paper-soft)] select-none"
+      className="px-3 pb-2 pt-1.5 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-between gap-1 relative overflow-visible bg-[var(--paper-soft)] select-none"
+      style={{ borderTop: `3px solid ${chairAccentColor}` }}
       data-testid={`chair-header-${chair.id}`}
       data-chair-palette={chairPalette.nameRu}
     >

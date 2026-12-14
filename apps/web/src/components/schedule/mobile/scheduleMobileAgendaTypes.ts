@@ -2,6 +2,7 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
+import { extractTeethList, formatTeethCompactLabel } from "../appointmentCard/nameFormatters";
 
 export interface ScheduleMobileAgendaViewProps {
   dashboard: Dashboard;
@@ -48,16 +49,9 @@ export const RUSSIAN_MONTHS = [
 export const RUSSIAN_DAY_NAMES = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
 
 export const extractToothBadge = (appt: Appointment): string | null => {
-  if (appt.toothNumber) return `Зуб ${appt.toothNumber}`;
-  const labTooth = appt.labOrder?.toothFdi ? String(appt.labOrder.toothFdi) : null;
-  if (labTooth) return `Зуб ${labTooth}`;
-  const serviceTitle = "serviceTitle" in appt && typeof appt.serviceTitle === "string" ? appt.serviceTitle : "";
-  const text = `${appt.reason || ""} ${serviceTitle}`;
-  const fdiMatch = text.match(/(?:зуб[аеы]?|fdi|#)\s*([1-4][1-8]|[5-8][1-5])/i);
-  if (fdiMatch && fdiMatch[1]) return `Зуб ${fdiMatch[1]}`;
-  const dottedMatch = text.match(/\b([1-4]\.[1-8]|[5-8]\.[1-5])\b/);
-  if (dottedMatch && dottedMatch[1]) return `Зуб ${dottedMatch[1]}`;
-  return null;
+  const teeth = extractTeethList(appt);
+  const label = formatTeethCompactLabel(teeth);
+  return label || null;
 };
 
 function readRecordProp(obj: unknown, key: string): unknown {
@@ -103,7 +97,7 @@ export const getStatusTheme = (status: Appointment["status"], labels: Record<App
       return {
         stripe: "bg-amber-500",
         badgeBg: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40",
-        label: "Ожидает",
+        label: "В холле",
       };
     case "completed":
       return {

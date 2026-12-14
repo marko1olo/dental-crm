@@ -85,8 +85,8 @@ describe("ScheduleAppointmentInspector (StomX CRM Parity Right Inspector Panel)"
     assert.ok(html.includes("bg-[var(--teal)]") || html.includes("bg-[var(--primary)]") || html.includes("bg-sky-600"));
     assert.ok(html.includes("2026-10-22") && html.includes("записей: 1"));
 
-    // Quick navigation controls
-    assert.ok(html.includes("Сегодня"));
+    // Load legend and month navigation controls (duplicate bottom 'Сегодня' button removed in W07-R)
+    assert.ok(html.includes("Загрузка дня:"));
     assert.ok(html.includes("Предыдущий месяц"));
     assert.ok(html.includes("Следующий месяц"));
   });
@@ -121,15 +121,17 @@ describe("ScheduleAppointmentInspector (StomX CRM Parity Right Inspector Panel)"
     assert.ok(html.includes("Терапия"));
     assert.ok(html.includes("Кресло 1 (Терапия)"));
 
-    // Time & Procedure
+    // Time & Procedure (deduplicated: tooth #36 shown strictly in FDI pill row, not duplicated in title)
     assert.ok(html.includes("10:00"));
     assert.ok(html.includes("11:00"));
     assert.ok(html.includes("мин"));
-    assert.ok(html.includes("Лечение пульпита #36"));
+    assert.ok(html.includes("Лечение пульпита"));
+    assert.ok(!html.includes("Лечение пульпита #36"));
     assert.ok(html.includes("Жалобы на острую ночную боль"));
 
     // FDI tooth extraction
-    assert.ok(html.includes("36"));
+    assert.ok(html.includes("Зуб FDI:"));
+    assert.ok(html.includes(">36<"));
 
     // Patient debt / balance
     assert.ok(html.includes("Долг"));

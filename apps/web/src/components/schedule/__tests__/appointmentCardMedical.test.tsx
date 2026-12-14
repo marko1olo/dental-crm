@@ -38,7 +38,7 @@ describe("AppointmentCard Medical Markers", () => {
 		);
 
 		assert.ok(html.includes('data-testid="appointment-teeth-badge"'));
-		assert.ok(html.includes("Зуб 26, 27"));
+		assert.ok(html.includes("Зубы 26, 27"));
 		assert.ok(html.includes('data-testid="appointment-card-allergy-badge"'));
 		assert.ok(html.includes("Внимание: Аллергия на пенициллин"));
 		assert.ok(html.includes('data-testid="appointment-somatic-badge"'));

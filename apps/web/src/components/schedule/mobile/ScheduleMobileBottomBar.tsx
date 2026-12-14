@@ -17,14 +17,14 @@ export const ScheduleMobileBottomBar: React.FC<ScheduleMobileBottomBarProps> = (
 
   return (
     <div
-      className="schedule-mobile-bottom-bar fixed bottom-[calc(56px+env(safe-area-inset-bottom,0px))] left-0 right-0 w-full max-w-[100vw] overflow-x-clip z-50 px-3 py-2 bg-transparent border-0 shadow-none pointer-events-none box-border"
+      className="schedule-mobile-bottom-bar shrink-0 sticky bottom-0 w-full max-w-[100vw] overflow-x-clip z-30 px-3 pt-2.5 pb-[max(8px,env(safe-area-inset-bottom,0px))] bg-[var(--paper)] border-t border-[var(--line)] rounded-none shadow-[0_-4px_12px_rgba(0,0,0,0.05)] dark:shadow-[0_-4px_12px_rgba(0,0,0,0.3)] box-border"
     >
       <DenteButton
         variant="primary"
         size="lg"
         fullWidth
         clinicalAutonomy
-        className="schedule-mobile-primary-action-btn h-[52px] min-h-[44px] pointer-events-auto shadow-md"
+        className="schedule-mobile-primary-action-btn h-[52px] min-h-[44px] pointer-events-auto shadow-sm"
         onClick={onAction}
         data-testid="schedule-mobile-add-btn"
         leftIcon={<Plus />}

@@ -90,6 +90,8 @@ export const COMMON_REASONS = [
   "Удаление",
   "Коронка",
   "Имплантация",
+  "КЛКТ челюстей",
+  "Снятие швов",
   "Срочно! Острая боль",
 ];
 
@@ -116,6 +118,7 @@ export interface UseQuickBookingSubmitParams {
   startsAtLocal: string;
   durationMinutes: number;
   reason: string;
+  teethInput?: string | undefined;
   comment: string;
   status: Appointment["status"];
   isSoloClinic: boolean;

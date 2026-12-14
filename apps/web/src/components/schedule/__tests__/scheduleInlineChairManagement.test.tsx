@@ -215,6 +215,10 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		expect(modalHtml).toContain("Новое стоматологическое кресло");
 		expect(modalHtml).toContain("Добавление кабинета и привязка дежурного врача в расписание");
 		expect(modalHtml).toContain("+ Добавить кресло");
+
+		await act(async () => {
+			root.unmount();
+		});
 	});
 
 	it("3. in QuickAddChairModal, the submit button is NOT disabled when name is empty (disabled === false, Mandates 8e, 8n)", async () => {
@@ -237,6 +241,10 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		// Mandate 8e: Doctor Autonomy - NEVER disabled
 		expect(submitBtn?.disabled).toBe(false);
 		expect(submitBtn?.hasAttribute("disabled")).toBe(false);
+
+		await act(async () => {
+			root.unmount();
+		});
 
 		// Verify rendered HTML does not disable the button (SSR without portal document)
 		const prevDoc3 = Reflect.get(globalThis, "document");
@@ -282,6 +290,10 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		expect(call0?.specialization).toBe("therapist");
 		expect(call0?.color).toBe("#0d9488");
 
+		await act(async () => {
+			root0.unmount();
+		});
+
 		// Test B: 3 existing chairs -> auto-generates "Кресло 4" and "Кабинет 4"
 		const onAddChair3 = vi.fn<Parameters<AddChairHandler>, void>();
 		const container3 = document.createElement("div");
@@ -306,6 +318,10 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		const call3 = onAddChair3.mock.calls[0]?.[0];
 		expect(call3?.name).toBe("Кресло 4");
 		expect(call3?.room).toBe("Кабинет 4");
+
+		await act(async () => {
+			root3.unmount();
+		});
 	});
 
 	it("5. all touch targets in QuickAddChairModal meet the >= 44px requirement", async () => {
@@ -365,12 +381,23 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		const submitBtn = findNodeByTestId(container, "quick-add-chair-submit-btn");
 		expect(submitBtn).not.toBeNull();
 		expect(submitBtn?.className).toContain("44px");
+
+		await act(async () => {
+			root.unmount();
+		});
 	});
 
-	it("6. 1-click 'Моё кресло' chip in ScheduleFilterStrip filters to doctor's assigned chair and toggles back (Mandates 8e, 8n)", async () => {
+	it("6. 1-click 'Моё кресло' chip in ScheduleFilterStrip renders at >= 4 chairs (while < 4 marks my chair with subtle indicator) and toggles back (Mandates 8e, 8n)", async () => {
 		const setScheduleChairFilterId = vi.fn();
 		const setScheduleDoctorFilterId = vi.fn();
+		const fourChairs = [
+			{ id: "chair-1", name: "Кресло 1", active: true, specialization: "therapist", room: "Каб. 1" },
+			{ id: "chair-2", name: "Кресло 2", active: true, specialization: "surgeon", room: "Каб. 2" },
+			{ id: "chair-3", name: "Кресло 3", active: true, specialization: "orthodontist", room: "Каб. 3" },
+			{ id: "chair-4", name: "Кресло 4", active: true, specialization: "orthopedist", room: "Каб. 4" },
+		];
 		const props = createDefaultFilterStripProps({
+			chairs: fourChairs,
 			currentDoctorId: "doc-1",
 			chairDoctorAssignments: {
 				"chair-2": {
@@ -409,6 +436,7 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		// When active, clicking toggles filter back to null
 		const activeProps = createDefaultFilterStripProps({
 			...props,
+			chairs: fourChairs,
 			scheduleChairFilterId: "chair-2",
 			setScheduleChairFilterId,
 		});

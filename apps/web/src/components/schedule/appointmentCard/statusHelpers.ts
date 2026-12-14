@@ -35,7 +35,7 @@ export function getNormalizedAppointmentStatusLabel(
 	if (s === "completed") {
 		return labels?.[s] && labels[s] !== "Готово" ? labels[s] : "Ожидает оплаты";
 	}
-	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "На приёме";
+	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "В кресле";
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") return "В холле";
 	if (s === "confirmed") return "Подтверждён";
 	if (s === "planned") return "Запланирован";
@@ -46,6 +46,70 @@ export function getNormalizedAppointmentStatusLabel(
 		if (labels[status]) return labels[status];
 	}
 	return status;
+}
+
+export type CanonicalScheduleQuickActionKind =
+	| "arrived"
+	| "start_visit"
+	| "visit"
+	| "pay"
+	| "none";
+
+export interface CanonicalScheduleQuickAction {
+	kind: CanonicalScheduleQuickActionKind;
+	label: string;
+	title: string;
+}
+
+/**
+ * Canonical 1-click quick action mapping shared across PC Grid, PC Timeline,
+ * Mobile Grid, and Mobile Agenda cards.
+ */
+export function getCanonicalScheduleQuickAction(
+	status: string | undefined | null,
+	canOpenFinance = true,
+): CanonicalScheduleQuickAction {
+	const s = String(status || "").toLowerCase();
+	if (s === "completed") {
+		if (canOpenFinance) {
+			return {
+				kind: "pay",
+				label: "К оплате",
+				title: "Перейти к оплате на кассе",
+			};
+		}
+		return {
+			kind: "visit",
+			label: "В приём",
+			title: "Открыть карту приёма",
+		};
+	}
+	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") {
+		return {
+			kind: "visit",
+			label: "В приём",
+			title: "Открыть карту приёма",
+		};
+	}
+	if (s === "arrived" || s === "in_clinic" || s === "waiting") {
+		return {
+			kind: "start_visit",
+			label: "В приём",
+			title: "Пригласить в кресло и открыть приём",
+		};
+	}
+	if (s === "cancelled" || s === "no_show") {
+		return {
+			kind: "none",
+			label: "",
+			title: "",
+		};
+	}
+	return {
+		kind: "arrived",
+		label: "Прибыл",
+		title: "Отметить прибытие пациента",
+	};
 }
 
 /**

@@ -110,28 +110,32 @@ export function AppointmentHoverHudDetails({
         </div>
       )}
 
-      <div className="pt-2 border-t border-[var(--line)] space-y-1">
-        <div className="flex items-center gap-1.5 text-xs text-[var(--ink)]">
-          <Clock size={13} className="text-[var(--teal)] shrink-0" />
-          <span className="font-semibold text-[var(--ink)]">
-            <span className="text-[var(--muted)] font-medium">Жалобы / Услуги: </span>
-            {appointment?.reason || (appointment && "notes" in appointment && typeof appointment.notes === "string" ? appointment.notes : undefined) || appointment?.comment || "Первичный осмотр и консультация"}
-          </span>
-        </div>
-        {cardTeeth.length > 0 && (
-          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-            <span className="text-[11px] font-bold text-[var(--muted)]">Зубы:</span>
-            {cardTeeth.map((t) => (
-              <span
-                key={t}
-                className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30 text-[11px] font-bold font-mono"
-              >
-                {t}
+      {(appointment?.reason || (appointment && "notes" in appointment && typeof appointment.notes === "string" ? appointment.notes : undefined) || appointment?.comment || cardTeeth.length > 0) && (
+        <div className="pt-2 border-t border-[var(--line)] space-y-1">
+          {(appointment?.reason || (appointment && "notes" in appointment && typeof appointment.notes === "string" ? appointment.notes : undefined) || appointment?.comment) && (
+            <div className="flex items-center gap-1.5 text-xs text-[var(--ink)]">
+              <Clock size={13} className="text-[var(--teal)] shrink-0" />
+              <span className="font-semibold text-[var(--ink)]">
+                <span className="text-[var(--muted)] font-medium">Жалобы / Услуги: </span>
+                {appointment?.reason || (appointment && "notes" in appointment && typeof appointment.notes === "string" ? appointment.notes : undefined) || appointment?.comment}
               </span>
-            ))}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+          {cardTeeth.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+              <span className="text-[11px] font-bold text-[var(--muted)]">Зубы:</span>
+              {cardTeeth.map((t) => (
+                <span
+                  key={t}
+                  className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30 text-[11px] font-bold font-mono"
+                >
+                  {t}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="pt-2 border-t border-[var(--line)] space-y-1 text-[11px] text-[var(--muted)]">
         <div className="flex items-center justify-between gap-1">

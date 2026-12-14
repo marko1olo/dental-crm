@@ -29,7 +29,7 @@ export function QuickDurationPresetsRow({
       </div>
       <div data-testid="quick-booking-duration-presets">
         <div
-          className="w-full grid grid-cols-3 sm:grid-cols-6 p-1.5 sm:p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-2 sm:gap-1"
+          className="w-full grid grid-cols-3 sm:grid-cols-6 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-1"
           role="group"
           aria-label="Быстрый выбор длительности"
         >
@@ -46,10 +46,10 @@ export function QuickDurationPresetsRow({
                 key={preset.minutes}
                 type="button"
                 onClick={() => handleSelectDuration(preset.minutes)}
-                className={`w-full min-w-0 min-h-[44px] h-11 sm:min-h-[28px] sm:h-7 px-1 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center cursor-pointer select-none active:scale-95 border ${
+                className={`w-full min-w-0 min-h-[44px] h-11 sm:min-h-[28px] sm:h-7 px-1 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center cursor-pointer select-none active:scale-95 border-0 ${
                   isSelected
-                    ? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))] shadow-2xs font-bold"
-                    : "bg-transparent border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
+                    ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
+                    : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60"
                 }`}
                 data-testid={`duration-preset-${preset.minutes}`}
                 data-active={isSelected}

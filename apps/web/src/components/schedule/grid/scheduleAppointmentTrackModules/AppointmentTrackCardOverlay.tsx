@@ -7,6 +7,7 @@ import type { ScheduleDensityMode } from "../../useScheduleState";
 import type { ScheduleAppointmentTrackProps } from "./types";
 import type { ScheduleChairSlotItem } from "./AppointmentTimeSlotCell";
 import {
+  calcBaseSlotHeightPx,
   calcMaintenanceDuration,
   getMaintenanceReasonLabel,
 } from "./appointmentTrackUtils";
@@ -98,6 +99,7 @@ export function TrackAppointmentCard({
   isNearBottom,
   isNearRightEdge,
   effectiveDensityMode,
+  topOffsetPx = 0,
   props,
 }: {
   appointment: Appointment;
@@ -105,13 +107,30 @@ export function TrackAppointmentCard({
   isNearBottom: boolean;
   isNearRightEdge: boolean;
   effectiveDensityMode: ScheduleDensityMode;
+  topOffsetPx?: number | undefined;
   props: ScheduleAppointmentTrackProps;
 }) {
+  const baseSlotHeightPx = calcBaseSlotHeightPx(props.gridStep);
+  const rawDuration = appointment.startsAt && appointment.endsAt
+    ? Math.round((Date.parse(appointment.endsAt) - Date.parse(appointment.startsAt)) / 60000)
+    : 30;
+  const durationMin = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 30;
+  const exactCardHeightPx = Math.max(46, Math.round((durationMin / (props.gridStep || 30)) * baseSlotHeightPx) - 4);
+
   return (
-    <div className="relative z-[5] w-full rounded-xl bg-[var(--paper)]">
+    <div
+      className="relative z-[12] w-full shrink-0 rounded-lg bg-[var(--paper)]"
+      style={{
+        marginTop: topOffsetPx > 0 ? `${topOffsetPx}px` : undefined,
+        height: `${exactCardHeightPx}px`,
+      }}
+    >
       <GridAppointmentCard
       key={appointment.id}
       densityMode={effectiveDensityMode}
+      gridStep={props.gridStep}
+      baseSlotHeightPx={baseSlotHeightPx}
+      exactCardHeightPx={exactCardHeightPx}
       appointment={appointment}
       chair={chair}
       effectiveChairs={props.effectiveChairs}

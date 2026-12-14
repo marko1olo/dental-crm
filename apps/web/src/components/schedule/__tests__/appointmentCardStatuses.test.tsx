@@ -12,21 +12,23 @@ import {
 
 describe("AppointmentCard Statuses", () => {
 	it("renders distinct status indicators for confirmed, in_treatment, arrived and completed", () => {
-		const statuses: Array<Appointment["status"]> = ["confirmed", "in_treatment", "arrived", "completed"];
+		const expectedByStatus: Record<string, { label: string; stripeClass: string }> = {
+			confirmed: { label: "Подтверждён", stripeClass: "bg-emerald-500" },
+			in_treatment: { label: "В кресле", stripeClass: "bg-teal-600" },
+			arrived: { label: "Прибыл", stripeClass: "bg-amber-500" },
+			completed: { label: "Завершен", stripeClass: "bg-slate-400" },
+		};
 
-		for (const st of statuses) {
+		for (const st of ["confirmed", "in_treatment", "arrived", "completed"] as Array<Appointment["status"]>) {
 			const stAppointment = { ...baseAppointment, id: `app-${st}`, status: st };
 			const html = renderToStaticMarkup(
 				React.createElement(AppointmentCard, createCardProps(stAppointment)),
 			);
-			assert.ok(html.includes(mockAppointmentLabels[st]), `должен содержать лейбл статуса ${st}`);
-			if (st === "in_treatment") {
-				assert.ok(html.includes("animate-ping"));
-			} else if (st === "confirmed") {
-				assert.ok(html.includes("border-emerald-500"));
-			} else if (st === "arrived") {
-				assert.ok(html.includes("border-amber-500"));
-			}
+			const expected = expectedByStatus[st];
+			assert.ok(expected, `missing expected mapping for ${st}`);
+			assert.ok(html.includes(expected.label), `должен содержать лейбл статуса ${st}: ${expected.label}`);
+			assert.ok(html.includes(expected.stripeClass), `должен содержать полосу статуса ${st}: ${expected.stripeClass}`);
+			assert.ok(!html.includes("animate-ping"), "unified timeline row must avoid animate-ping circus noise");
 		}
 	});
 

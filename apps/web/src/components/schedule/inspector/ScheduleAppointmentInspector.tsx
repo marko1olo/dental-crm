@@ -57,7 +57,7 @@ export const ScheduleAppointmentInspector: React.FC<ScheduleAppointmentInspector
 
   return (
     <aside
-      className="schedule-right-inspector w-[252px] min-w-[240px] max-w-[260px] shrink-0 border-l border-[var(--line)] bg-[var(--paper)] p-3 flex flex-col gap-3 overflow-y-auto select-none rounded-r-2xl shadow-xs transition-all"
+      className="schedule-right-inspector w-[264px] min-w-[260px] max-w-[272px] shrink-0 border-l border-[var(--line)] bg-[var(--paper)] p-3 flex flex-col gap-3 overflow-y-auto select-none rounded-r-2xl shadow-xs transition-all"
       style={{ maxHeight: "calc(100vh - 156px)" }}
       data-testid="schedule-right-inspector"
       aria-label="Инспектор выбранной записи"

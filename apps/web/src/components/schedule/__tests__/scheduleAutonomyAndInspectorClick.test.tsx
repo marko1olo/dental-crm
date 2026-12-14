@@ -118,7 +118,16 @@ describe("[SCH-01] & [SCH-03]: Schedule Autonomy & Zero-Conflict Inspector Suite
       },
       gridData: {
         dayAppointments: [sampleAppointment],
-        chairSlotCellMap: new Map(),
+        chairSlotCellMap: new Map([
+          [
+            "chair-1_600",
+            {
+              cellAppointments: [sampleAppointment],
+              continuingAppointments: [],
+              cellMaintenance: [],
+            },
+          ],
+        ]),
         patientLookupMap: new Map([["pat-100", sampleDashboard.patients[0]]]),
         staffLookupMap: new Map([["doc-100", sampleDashboard.clinicSettings.staff[0]]]),
         collisionMap: new Map(),

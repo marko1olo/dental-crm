@@ -48,7 +48,7 @@ export function ScheduleGridDesktopLayout({
   const [isInspectorOpen, setIsInspectorOpen] = React.useState<boolean>(false);
   const [isCockpitOpen, setIsCockpitOpen] = React.useState<boolean>(() => {
     const saved = safeLocalStorageGetItem("dente_schedule_left_cockpit_open");
-    return saved === "false" ? false : true;
+    return saved === "true";
   });
 
   const handleToggleCockpit = React.useCallback(() => {
@@ -58,6 +58,25 @@ export function ScheduleGridDesktopLayout({
       return next;
     });
   }, []);
+
+  const handleGridDragOver = React.useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    const container = interactions.gridContainerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const edgeZone = 56;
+    const y = e.clientY;
+    if (y - rect.top < edgeZone) {
+      const intensity = Math.max(4, Math.round(((edgeZone - (y - rect.top)) / edgeZone) * 18));
+      requestAnimationFrame(() => {
+        container.scrollTop = Math.max(0, container.scrollTop - intensity);
+      });
+    } else if (rect.bottom - y < edgeZone) {
+      const intensity = Math.max(4, Math.round(((edgeZone - (rect.bottom - y)) / edgeZone) * 18));
+      requestAnimationFrame(() => {
+        container.scrollTop += intensity;
+      });
+    }
+  }, [interactions.gridContainerRef]);
 
   const handleRemoveMaintenanceBlock = React.useCallback(
     (blockId: string) => {
@@ -107,10 +126,11 @@ export function ScheduleGridDesktopLayout({
   const handleAppointmentClick = React.useCallback(
     (appt: Appointment) => {
       // Mandate [SCH-03]: Single click opens 0-click inspector in the right panel WITHOUT opening QuickBookingDrawer modal overlay.
+      interactions.handleAppointmentMouseLeave();
       setSelectedInspectorAppt(appt);
       setIsInspectorOpen(true);
     },
-    [],
+    [interactions],
   );
 
   const handleAppointmentDoubleClick = React.useCallback(
@@ -144,6 +164,61 @@ export function ScheduleGridDesktopLayout({
     [props],
   );
 
+  // Hide track items scrolled above the sticky chair header so offscreen cells never hit-test or collide with TopBar
+  React.useEffect(() => {
+    const container = interactions.gridContainerRef.current;
+    if (!container) return;
+
+    const updateGridClippedVisibility = () => {
+      const cRect = container.getBoundingClientRect();
+      if (cRect.width <= 0 || cRect.height <= 0) return;
+      const stickyHeader = container.querySelector<HTMLElement>(".schedule-grid-chairs-header");
+      const visibleTop = stickyHeader ? Math.max(cRect.top, stickyHeader.getBoundingClientRect().bottom) : cRect.top;
+      const visibleBottom = cRect.bottom;
+      const targets = container.querySelectorAll<HTMLElement>(
+        ".schedule-grid-container .schedule-time-label, .schedule-grid-container .schedule-current-time-indicator, .schedule-grid-container .appointment-card, .schedule-grid-container .schedule-empty-slot-btn, .schedule-grid-container .schedule-slot--off-duty",
+      );
+      targets.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (el.classList.contains("schedule-time-label") || el.classList.contains("schedule-current-time-indicator")) {
+          const innerSpan = el.querySelector<HTMLElement>("span:not(.sr-only)");
+          const sr = innerSpan ? innerSpan.getBoundingClientRect() : r;
+          const off =
+            sr.top < visibleTop + 2 ||
+            sr.bottom > visibleBottom - 2 ||
+            r.bottom <= visibleTop + 2 ||
+            r.top >= visibleBottom - 2;
+          if (off) {
+            el.setAttribute("data-xray-offscreen", "true");
+          } else {
+            el.removeAttribute("data-xray-offscreen");
+          }
+          return;
+        }
+        const visibleH = Math.min(r.bottom, visibleBottom) - Math.max(r.top, visibleTop);
+        const completelyOffscreen = r.bottom <= visibleTop + 2 || r.top >= visibleBottom - 2;
+        const isClippedControl = el.matches("button, .appointment-card") && (r.top < visibleTop - 2 || r.bottom > visibleBottom + 2);
+        const mostlyClipped = r.height > 0 && visibleH < r.height * 0.45;
+        if (completelyOffscreen || mostlyClipped || isClippedControl) {
+          el.setAttribute("data-xray-offscreen", "true");
+        } else {
+          el.removeAttribute("data-xray-offscreen");
+        }
+      });
+    };
+
+    updateGridClippedVisibility();
+    const onScroll = () => updateGridClippedVisibility();
+    container.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame(updateGridClippedVisibility) : null;
+    return () => {
+      if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      container.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [interactions.gridContainerRef, appointments.length, timeSlots.length, dateKey]);
+
   return (
     <div className="space-y-1.5 sm:space-y-2">
       <ScheduleGridCompatibilityTriggers
@@ -152,19 +227,22 @@ export function ScheduleGridDesktopLayout({
       />
 
       <div className="flex flex-row items-stretch gap-2 w-full min-w-0">
-        <ScheduleCockpitLeftPanel
-          isOpen={isCockpitOpen}
-          onToggleOpen={handleToggleCockpit}
-          dateKey={dateKey}
-          onDateChange={handleDateChange}
-          appointments={appointments}
-          toDateTimeLocalValue={toDateTimeLocalValue}
-          timezone={timezone}
-          onBookUrgentRequest={handleBookUrgentRequest}
-        />
+        {isCockpitOpen && (
+          <ScheduleCockpitLeftPanel
+            isOpen={isCockpitOpen}
+            onToggleOpen={handleToggleCockpit}
+            dateKey={dateKey}
+            onDateChange={handleDateChange}
+            appointments={appointments}
+            toDateTimeLocalValue={toDateTimeLocalValue}
+            timezone={timezone}
+            onBookUrgentRequest={handleBookUrgentRequest}
+          />
+        )}
 
         <div
           ref={interactions.gridContainerRef}
+          onDragOver={handleGridDragOver}
           className="schedule-grid-container flex-1 min-w-0 overflow-x-auto overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--paper)] shadow-xs select-none"
           style={{ maxHeight: "calc(100vh - 156px)", overflowY: "auto" }}
           data-testid="schedule-grid-view"
@@ -265,7 +343,7 @@ export function ScheduleGridDesktopLayout({
             onSelectAppointment={(appt) => setSelectedInspectorAppt(appt)}
             isOpen={isInspectorOpen}
             onToggleOpen={() => setIsInspectorOpen((prev) => !prev)}
-            hideMiniCalendar={isCockpitOpen}
+            hideMiniCalendar={true}
           />
         )}
       </div>

@@ -35,12 +35,21 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
   appointmentLabels,
   onSelectAppointment,
 }) => {
-  // Filter appointments for the active dateKey
-  const dayAppointments = appointments.filter((a) => {
-    if (!a.startsAt) return false;
-    const apptDate = toDateTimeLocalValue(a.startsAt, timezone).slice(0, 10);
-    return apptDate === dateKey;
-  });
+  // Filter and strictly sort appointments chronologically for the active dateKey
+  const dayAppointments = appointments
+    .filter((a) => {
+      if (!a.startsAt) return false;
+      const apptDate = toDateTimeLocalValue(a.startsAt, timezone).slice(0, 10);
+      return apptDate === dateKey;
+    })
+    .sort((a, b) => {
+      const ta = Date.parse(a.startsAt);
+      const tb = Date.parse(b.startsAt);
+      if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) {
+        return ta - tb;
+      }
+      return a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id);
+    });
 
   const totalCount = dayAppointments.length;
   const confirmedCount = dayAppointments.filter((a) => a.status === "confirmed").length;
@@ -60,33 +69,33 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
           Сводка дня
         </span>
         <div className="grid grid-cols-2 gap-1.5">
-          <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-between">
-            <span className="text-[11px] text-[var(--muted)] flex items-center gap-1">
-              <Users size={12} className="text-sky-600 shrink-0" />
-              <span>Всего записей:</span>
+          <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[11px] text-[var(--muted)] flex items-center gap-1 min-w-0">
+              <Users size={12} className="text-sky-600 dark:text-sky-400 shrink-0" />
+              <span className="truncate">Всего записей:</span>
             </span>
-            <span className="font-bold text-[13px] text-[var(--ink)]">{totalCount}</span>
+            <span className="font-bold text-sm text-[var(--ink)] tabular-nums">{totalCount}</span>
           </div>
-          <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-between">
-            <span className="text-[11px] text-[var(--muted)] flex items-center gap-1">
-              <CheckCircle2 size={12} className="text-teal-600 shrink-0" />
-              <span>Подтверждено:</span>
+          <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[11px] text-[var(--muted)] flex items-center gap-1 min-w-0">
+              <CheckCircle2 size={12} className="text-teal-600 dark:text-teal-400 shrink-0" />
+              <span className="truncate">Подтверждено:</span>
             </span>
-            <span className="font-bold text-[13px] text-teal-600">{confirmedCount}</span>
+            <span className="font-bold text-sm text-teal-600 dark:text-teal-400 tabular-nums">{confirmedCount}</span>
           </div>
-          <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-between">
-            <span className="text-[11px] text-[var(--muted)] flex items-center gap-1">
-              <Armchair size={12} className="text-emerald-600 shrink-0" />
-              <span>В клинике:</span>
+          <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[11px] text-[var(--muted)] flex items-center gap-1 min-w-0">
+              <Armchair size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="truncate">В клинике:</span>
             </span>
-            <span className="font-bold text-[13px] text-emerald-600">{inTreatmentCount}</span>
+            <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400 tabular-nums">{inTreatmentCount}</span>
           </div>
-          <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-between">
-            <span className="text-[11px] text-[var(--muted)] flex items-center gap-1">
-              <Clock size={12} className="text-violet-600 shrink-0" />
-              <span>Завершено:</span>
+          <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[11px] text-[var(--muted)] flex items-center gap-1 min-w-0">
+              <Clock size={12} className="text-violet-600 dark:text-violet-400 shrink-0" />
+              <span className="truncate">Завершено:</span>
             </span>
-            <span className="font-bold text-[13px] text-violet-600">{completedCount}</span>
+            <span className="font-bold text-sm text-violet-600 dark:text-violet-400 tabular-nums">{completedCount}</span>
           </div>
         </div>
       </div>

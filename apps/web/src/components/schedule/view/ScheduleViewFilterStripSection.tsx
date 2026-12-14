@@ -24,6 +24,7 @@ export function ScheduleViewFilterStripSection({ props }: { props: ScheduleViewT
     scheduleGridStep,
     setScheduleGridStep,
     scheduleFilterSummaryNode,
+    daySummaryText,
     isSmartAiOpen,
     setIsSmartAiOpen,
     setDoctorFreeSlotsOpen,
@@ -80,10 +81,16 @@ export function ScheduleViewFilterStripSection({ props }: { props: ScheduleViewT
       setScheduleStatusFilter={setScheduleStatusFilter}
       chairDoctorAssignments={computedChairDoctorAssignments}
       scheduleViewMode={scheduleViewMode}
-      setScheduleViewMode={setScheduleViewMode}
+      setScheduleViewMode={(mode) => {
+        setScheduleViewMode(mode);
+        if (mode !== "timeline" && (scheduleDateFilter === "week" || scheduleDateFilter === "all")) {
+          setScheduleDateFilter(clinicToday || todayScheduleDate());
+        }
+      }}
       gridStepMinutes={scheduleGridStep}
       onGridStepChange={setScheduleGridStep}
       activeFilterSummary={scheduleFilterSummaryNode}
+      daySummaryText={daySummaryText}
       isSmartAiOpen={isSmartAiOpen}
       onToggleSmartAi={() => setIsSmartAiOpen((prev) => !prev)}
       onOpenDoctorFreeSlots={() => setDoctorFreeSlotsOpen(true)}

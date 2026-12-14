@@ -88,83 +88,66 @@ describe("AppointmentCard Adaptive Density Modes (15m, 30-45m, 60m+)", () => {
 		};
 	}
 
-	it("15-min slot (09:00 - 09:15): renders strictly 1-line micro-density mode without clipping or wrapping", () => {
+	it("15-min slot (09:00 - 09:15): renders unified 4-column timeline row without minHeight bloat", () => {
 		const props = createProps("2026-10-04T09:00:00.000Z", "2026-10-04T09:15:00.000Z", "Осмотр");
 		const html = renderToStaticMarkup(React.createElement(AppointmentCard, props));
 
-		assert.ok(html.includes('data-density="micro"'), "Должен быть data-density='micro'");
-		assert.ok(html.includes('data-testid="appointment-card-micro-row"'), "Должен рендерить 1-строчный micro-row");
+		assert.ok(html.includes('data-density="unified-row"'), "Должен быть data-density='unified-row'");
+		assert.ok(html.includes('data-testid="timeline-unified-row"'), "Должен рендерить единую 4-колоночную строку");
 		assert.ok(html.includes("09:00"), "Должен содержать время 09:00");
+		assert.ok(html.includes("09:15"), "Должен содержать время 09:15");
+		assert.ok(html.includes("15 мин"), "Должен содержать длительность 15 мин");
 		assert.ok(html.includes("Иванов Иван И."), "Должен содержать ФИО пациента Иванов Иван И.");
-		assert.ok(html.includes("•"), "Должен содержать точку-разделитель");
 		assert.ok(html.includes("Осмотр"), "Должен содержать процедуру Осмотр");
-		assert.ok(html.includes("appointment-status-badge-selector"), "Должен содержать селектор статуса [✓]");
+		assert.ok(html.includes("Смирнов А.В."), "Должен содержать врача");
+		assert.ok(html.includes("appointment-status-badge-selector"), "Должен содержать селектор статуса");
 	});
 
-	it("20-min slot (09:00 - 09:20): renders strictly 1-line micro-density mode", () => {
+	it("20-min slot (09:00 - 09:20): renders unified 4-column timeline row consistently", () => {
 		const props = createProps("2026-10-04T09:00:00.000Z", "2026-10-04T09:20:00.000Z", "Снятие швов");
 		const html = renderToStaticMarkup(React.createElement(AppointmentCard, props));
 
-		assert.ok(html.includes('data-density="micro"'), "Должен быть data-density='micro'");
-		assert.ok(html.includes('data-testid="appointment-card-micro-row"'), "Должен рендерить 1-строчный micro-row");
+		assert.ok(html.includes('data-density="unified-row"'), "Должен быть data-density='unified-row'");
+		assert.ok(html.includes('data-testid="timeline-unified-row"'), "Должен рендерить единую строку");
 		assert.ok(html.includes("Снятие швов"), "Должен содержать процедуру Снятие швов");
 	});
 
-	it("30-min slot (09:00 - 09:30): renders 2-line mode with time, FIO and procedure + doctor", () => {
+	it("30-min slot (09:00 - 09:30): renders unified row with time, FIO, procedure and doctor without chip-reason pill", () => {
 		const props = createProps("2026-10-04T09:00:00.000Z", "2026-10-04T09:30:00.000Z", "Лечение кариеса");
 		const html = renderToStaticMarkup(React.createElement(AppointmentCard, props));
 
-		assert.ok(html.includes('data-density="compact-2line"'), "Должен быть data-density='compact-2line'");
-		assert.ok(html.includes('data-testid="appointment-card-two-line"'), "Должен рендерить two-line контейнер");
+		assert.ok(html.includes('data-density="unified-row"'), "Должен быть data-density='unified-row'");
+		assert.ok(html.includes('data-testid="timeline-unified-row"'), "Должен рендерить единую строку");
 		assert.ok(html.includes("09:00"), "Должен содержать время начала");
 		assert.ok(html.includes("09:30"), "Должен содержать время окончания");
 		assert.ok(html.includes("Иванов Иван И."), "Должен содержать ФИО пациента");
 		assert.ok(html.includes("Лечение кариеса"), "Должен содержать процедуру");
-		assert.ok(html.includes("Смирнов А.В.") || html.includes("Смирнов Алексей Викторович"), "Должен содержать врача");
+		assert.ok(!html.includes("chip-reason"), "Не должен оборачивать услугу в синюю рамку-пилюлю chip-reason");
+		assert.ok(html.includes("Смирнов А.В."), "Должен содержать врача");
 	});
 
-	it("60-min slot (09:00 - 10:00): renders full expanded mode with prominent chips and sections", () => {
-		const props = createProps("2026-10-04T09:00:00.000Z", "2026-10-04T10:00:00.000Z", "Эндодонтия зуба 36");
+	it("60-min slot (09:00 - 10:00): renders identical unified row style with tooth badge and zero proportionalHeight bloat", () => {
+		const props = createProps("2026-10-04T09:00:00.000Z", "2026-10-04T10:00:00.000Z", "Эндодонтия");
+		props.appointment.toothNumber = 36;
 		const html = renderToStaticMarkup(React.createElement(AppointmentCard, props));
 
-		assert.ok(html.includes('data-density="expanded"'), "Должен быть data-density='expanded'");
-		assert.ok(html.includes('data-testid="appointment-card-expanded"'), "Должен рендерить expanded контейнер");
-		assert.ok(html.includes("appointment-card-header"), "Должен содержать полный заголовок");
-		assert.ok(html.includes("chip-reason"), "Должен содержать чип причины");
+		assert.ok(html.includes('data-density="unified-row"'), "Должен быть data-density='unified-row'");
+		assert.ok(html.includes('data-testid="timeline-unified-row"'), "Должен рендерить единую строку");
+		assert.ok(html.includes("Зуб 36"), "Должен содержать чип зуба 36");
+		assert.ok(!html.includes("min-height:152px"), "Не должен раздувать строку ленты до 152px");
+		assert.ok(!html.includes("chip-reason"), "Не должен содержать chip-reason");
 	});
 
-	it("proportional heights strictly match duration formula (15m=38px, 20m=51px, 30m=76px, 60m=152px)", () => {
-		const props15 = createProps("2026-10-04T09:00:00.000Z", "2026-10-04T09:15:00.000Z");
-		const html15 = renderToStaticMarkup(React.createElement(AppointmentCard, props15));
-		assert.ok(html15.includes('data-proportional-height="38"'), "15 мин должно быть 38px");
-		assert.ok(html15.includes("min-height:38px") || html15.includes("min-height: 38px"), "15 мин minHeight = 38px");
-
-		const props20 = createProps("2026-10-04T09:00:00.000Z", "2026-10-04T09:20:00.000Z");
-		const html20 = renderToStaticMarkup(React.createElement(AppointmentCard, props20));
-		assert.ok(html20.includes('data-proportional-height="51"'), "20 мин должно быть 51px");
-
-		const props30 = createProps("2026-10-04T09:00:00.000Z", "2026-10-04T09:30:00.000Z");
-		const html30 = renderToStaticMarkup(React.createElement(AppointmentCard, props30));
-		assert.ok(html30.includes('data-proportional-height="76"'), "30 мин должно быть 76px (2x)");
-		assert.ok(html30.includes("min-height:76px") || html30.includes("min-height: 76px"), "30 мин minHeight = 76px");
-
-		const props60 = createProps("2026-10-04T09:00:00.000Z", "2026-10-04T10:00:00.000Z");
-		const html60 = renderToStaticMarkup(React.createElement(AppointmentCard, props60));
-		assert.ok(html60.includes('data-proportional-height="152"'), "60 мин должно быть 152px (4x)");
-		assert.ok(html60.includes("min-height:152px") || html60.includes("min-height: 152px"), "60 мин minHeight = 152px");
-	});
-
-	it("densityMode override: 'compact' forces 1-line mode even on 60-min appointment", () => {
-		const props = { ...createProps("2026-10-04T09:00:00.000Z", "2026-10-04T10:00:00.000Z"), densityMode: "compact" as const };
-		const html = renderToStaticMarkup(React.createElement(AppointmentCard, props));
-		assert.ok(html.includes('data-density="micro"'), "Должен форсировать micro density");
-		assert.ok(html.includes('data-testid="appointment-card-micro-row"'), "Должен рендерить 1-строчный micro-row");
-	});
-
-	it("densityMode override: 'expanded' forces full block even on 15-min appointment", () => {
-		const props = { ...createProps("2026-10-04T09:00:00.000Z", "2026-10-04T09:15:00.000Z"), densityMode: "expanded" as const };
-		const html = renderToStaticMarkup(React.createElement(AppointmentCard, props));
-		assert.ok(html.includes('data-density="expanded"'), "Должен форсировать expanded density");
-		assert.ok(html.includes('data-testid="appointment-card-expanded"'), "Должен рендерить expanded контейнер");
+	it("all durations (15m, 30m, 60m, 90m) use compact content-driven min-h-[60px] without giant empty boxes", () => {
+		for (const [start, end] of [
+			["2026-10-04T09:00:00.000Z", "2026-10-04T09:15:00.000Z"],
+			["2026-10-04T09:00:00.000Z", "2026-10-04T09:30:00.000Z"],
+			["2026-10-04T09:00:00.000Z", "2026-10-04T10:00:00.000Z"],
+			["2026-10-04T09:00:00.000Z", "2026-10-04T10:30:00.000Z"],
+		] as const) {
+			const html = renderToStaticMarkup(React.createElement(AppointmentCard, createProps(start, end)));
+			assert.ok(html.includes("min-h-[60px]"), "Строка ленты должна иметь единую компактную высоту min-h-[60px]");
+			assert.ok(!html.includes("min-height:152px") && !html.includes("min-height:228px"), "Запрещены гигантские пустые коробки");
+		}
 	});
 });

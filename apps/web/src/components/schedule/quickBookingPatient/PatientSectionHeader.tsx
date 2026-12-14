@@ -37,7 +37,7 @@ export function PatientSectionHeader(props: PatientSectionHeaderProps) {
         <div className="flex items-center justify-start gap-2 min-w-0">
           <label className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5 shrink-0">
             <User size={14} className="text-[var(--primary)]" />
-            <span>Пациент {isTechnicalBreak ? "(не требуется)" : "*"}</span>
+            <span>{isTechnicalBreak ? "Пациент (не требуется)" : "Пациент"}</span>
           </label>
           {!showInlineNewPatient && !isMobile && (
             <div className="flex items-center gap-1 shrink-0">
@@ -69,7 +69,7 @@ export function PatientSectionHeader(props: PatientSectionHeaderProps) {
           <DenteButton
             type="button"
             variant="secondary"
-            size="sm"
+            size="md"
             onClick={() => {
               if (showInlineNewPatient) {
                 setShowInlineNewPatient(false);
@@ -78,7 +78,7 @@ export function PatientSectionHeader(props: PatientSectionHeaderProps) {
               }
             }}
             data-testid={showInlineNewPatient ? "appointment-patient-mode-select" : "quick-booking-new-patient-toggle"}
-            className="shrink-0"
+            className="shrink-0 min-h-[44px] h-11 px-3.5 text-sm rounded-xl"
           >
             {showInlineNewPatient ? "Из базы" : "+ Новый"}
           </DenteButton>

@@ -20,7 +20,7 @@
 
 import React, { useRef, useState, useEffect, useMemo, type ReactElement } from "react";
 import { appointmentStatusSchema, shiftCalendarDay, todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
-import { Plus, Lock } from "lucide-react";
+import { CalendarOff, CalendarSearch, Clock, Plus } from "lucide-react";
 import { DenteButton } from "../ui";
 import { useScheduleStore } from "../../store/scheduleStore";
 import { QuickAddChairModal } from "./QuickAddChairModal";
@@ -180,7 +180,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 	return (
 		<>
 			<section
-				className={`schedule-unified-toolbar schedule-filter-strip relative z-40 min-h-[48px] sm:min-h-[40px] h-auto max-h-none flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 px-3 sm:px-4 py-2 border-b border-[var(--line)] bg-[var(--paper)] max-w-full overflow-visible shrink-0 select-none ${
+				className={`schedule-unified-toolbar schedule-filter-strip relative z-40 min-h-[44px] sm:min-h-[40px] h-auto max-h-none flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper)] max-w-full overflow-visible shrink-0 select-none ${
 					props.className || ""
 				}`}
 				aria-label="Панель инструментов расписания"
@@ -194,34 +194,49 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						currentDateIso={currentDateIso}
 						todayIso={todayIso}
 						isToday={isToday}
+						isWholeWeek={dateFilter === "week" || dateFilter === "all"}
 						onStepDay={handleStepDay}
 						onSetDate={setDateFilter}
+						onSelectWholeWeek={props.onSelectWholeWeek}
 					/>
 				</div>
 
-				{/* ══════ ОСТРОВ 2: ПОЛОСА ЧИПОВ ВРАЧЕЙ И КРЕСЕЛ (СТРОКА 2, БЕЗ НАЛОЖЕНИЙ) ══════ */}
-				<ScheduleFilterChips
-					isAllActive={isAllActive}
-					onResetAll={handleResetAll}
-					queueCounts={props.queueCounts}
-					displayChairs={displayChairs}
-					chairFilterId={chairFilterId}
-					onSelectChair={(id) => setChairFilterId(id)}
-					hasMultipleDoctors={hasMultipleDoctors}
-					activeDoctors={activeDoctors}
-					doctorFilterId={doctorFilterId}
-					onSelectDoctor={(id) => setDoctorFilterId(id)}
-					hasMultipleChairs={hasMultipleChairs}
-					myChair={myChair}
-					isMyChairActive={isMyChairActive}
-					onSelectMyChair={handleSelectMyChair}
-					onToggleConfirmations={props.onToggleConfirmations}
-					onOpenAddChair={handleOpenAddChair}
-					activeFilterSummary={props.activeFilterSummary}
-				/>
+				{/* Спокойная текстовая сводка дня (на широких экранах >=2xl в 1-м ряду, на 1440px — не ломает 1-й ряд) */}
+				{props.daySummaryText && (
+					<div
+						className="order-2 hidden 2xl:inline-flex items-center text-xs font-medium text-[var(--muted)] tabular-nums select-none px-1.5 truncate"
+						data-testid="schedule-toolbar-day-summary"
+					>
+						{props.daySummaryText}
+					</div>
+				)}
 
-				{/* ══════ ОСТРОВ 3: РЕЖИМ СЕТКИ, PRIMARY CTA И МЕНЮ «... ЕЩЁ» ══════ */}
-				<div className="schedule-toolbar-island-actions order-2 ml-auto flex items-center gap-1.5 shrink-0 pl-1.5 border-l border-[var(--line)] bg-[var(--paper)] relative z-40">
+				{/* ══════ ОСТРОВ 2: ПОЛОСА ЧИПОВ КРЕСЕЛ (СТРОКА 2, ЧИСТЫЕ ТАБЫ БЕЗ СУПА) ══════ */}
+				{(!props.isSoloDoctor || props.activeFilterSummary) && (
+					<ScheduleFilterChips
+						isAllActive={isAllActive}
+						onResetAll={handleResetAll}
+						queueCounts={props.queueCounts}
+						displayChairs={displayChairs}
+						chairFilterId={chairFilterId}
+						onSelectChair={(id) => setChairFilterId(id)}
+						hasMultipleDoctors={hasMultipleDoctors}
+						activeDoctors={activeDoctors}
+						doctorFilterId={doctorFilterId}
+						onSelectDoctor={(id) => setDoctorFilterId(id)}
+						hasMultipleChairs={hasMultipleChairs}
+						myChair={myChair}
+						isMyChairActive={isMyChairActive}
+						onSelectMyChair={handleSelectMyChair}
+						onToggleConfirmations={props.onToggleConfirmations}
+						onOpenAddChair={handleOpenAddChair}
+						activeFilterSummary={props.activeFilterSummary}
+						daySummaryText={props.daySummaryText}
+					/>
+				)}
+
+				{/* ══════ ОСТРОВ 3: РЕЖИМ СЕТКИ, PRIMARY CTA И МЕНЮ «ОПЦИИ» (БЕЗ ВИСЯЩЕЙ |) ══════ */}
+				<div className="schedule-toolbar-island-actions order-2 ml-auto flex items-center gap-1 shrink-0 bg-[var(--paper)] relative z-40">
 					{/* Переключатель режимов: [ Лента | Сетка | Кресла ] */}
 					<ScheduleViewModeSwitch
 						viewMode={props.scheduleViewMode}
@@ -233,10 +248,10 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						<DenteButton
 							type="button"
 							variant="primary"
-							size="md"
+							size="sm"
 							onClick={props.onQuickBooking}
-							leftIcon={<Plus size={15} className="shrink-0 stroke-[2.5] text-white" aria-hidden="true" />}
-							className="schedule-toolbar-primary-quick-booking-btn dente-btn dente-btn-primary rounded-xl text-[13px] font-bold"
+							leftIcon={<Plus size={14} className="shrink-0 stroke-[2.5] text-white" aria-hidden="true" />}
+							className="schedule-toolbar-primary-quick-booking-btn dente-btn dente-btn-primary rounded-lg text-xs font-bold px-2.5"
 							data-testid="schedule-toolbar-primary-quick-booking-btn"
 							data-tour="schedule-booking"
 							title="Новая запись на прием (+ Запись)"
@@ -246,20 +261,62 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						</DenteButton>
 					)}
 
+					{/* Вторичная кнопка: подбор свободных окон (W62) */}
+					{props.onOpenDoctorFreeSlots && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={props.onOpenDoctorFreeSlots}
+							leftIcon={<CalendarSearch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							className="dente-btn rounded-lg text-xs font-medium px-2.5 hidden md:inline-flex"
+							data-testid="schedule-toolbar-free-slots-btn"
+							title="Найти ближайшее свободное окно"
+							aria-label="Свободные окна"
+						>
+							<span className="hidden lg:inline whitespace-nowrap">Свободные окна</span>
+							<span className="lg:hidden whitespace-nowrap">Окна</span>
+						</DenteButton>
+					)}
+
+					{/* Вторичная кнопка: ожидающие даты / лист ожидания (W62 / H-34) */}
+					{props.onOpenWaitlist && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={props.onOpenWaitlist}
+							leftIcon={<Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							className="dente-btn rounded-lg text-xs font-medium px-2.5 hidden lg:inline-flex"
+							data-testid="schedule-toolbar-waitlist-btn"
+							title="Пациенты, ожидающие дату приёма (лист ожидания)"
+							aria-label="Ожидают даты"
+						>
+							<span className="inline-flex items-center gap-1 whitespace-nowrap">
+								<span>Ожидают даты</span>
+								{(props.waitlistCount ?? 0) > 0 && (
+									<span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] tabular-nums">
+										{props.waitlistCount}
+									</span>
+								)}
+							</span>
+						</DenteButton>
+					)}
+
 					{/* Вторичная кнопка: технологический резерв времени */}
 					{props.onOpenTimeReservation && (
 						<DenteButton
 							type="button"
 							variant="secondary"
-							size="md"
+							size="sm"
 							onClick={props.onOpenTimeReservation}
-							leftIcon={<Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-							className="dente-btn rounded-xl text-xs font-medium"
+							leftIcon={<CalendarOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							className="dente-btn rounded-lg text-xs font-medium px-2.5 hidden xl:inline-flex"
 							data-testid="schedule-toolbar-time-reservation-btn"
 							title="Резерв времени (Обед, Планёрка, Ремонт кресла)"
 							aria-label="Резерв времени"
 						>
-							<span className="hidden lg:inline whitespace-nowrap">Резерв</span>
+							<span className="whitespace-nowrap">Резерв</span>
 						</DenteButton>
 					)}
 
@@ -293,6 +350,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						pendingOnlineBookingsCount={props.pendingOnlineBookingsCount}
 						onToggleShiftAnalytics={props.onToggleShiftAnalytics}
 						onOpenCalendarSync={props.onOpenCalendarSync}
+						onOpenDoctorFreeSlots={props.onOpenDoctorFreeSlots}
 						onOpenPatientSearch={props.onOpenPatientSearch}
 						onEmergencyCitoBooking={props.onEmergencyCitoBooking}
 						onOpenTomorrowReminders={props.onOpenTomorrowReminders}

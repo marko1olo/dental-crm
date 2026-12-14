@@ -6,6 +6,8 @@
 
 import { appointmentStatusSchema, type Appointment, type AppointmentReadiness, type Dashboard } from "@dental/shared";
 import { patientName as canonicalPatientName } from "../../../../AppHelpers";
+import { countLabel } from "../../../../lib/russianPlural";
+import { formatMinutesForHumans } from "../../scheduleDayGrouping";
 import { showToast } from "../../../GlobalToast";
 import {
   formatTime as canonicalFormatTime,
@@ -161,6 +163,17 @@ export function buildScheduleComponentProps(input: SchedulePropsAssemblerInput):
       ? "Сервер клиники не настроен на изменение расписания: в его настройках не задан секрет администратора. Секрет задаёт тот, кто устанавливал программу — без него запись не сохранится, сколько бы вы ни вводили здесь."
       : "Сервер клиники не принял изменение расписания без секрета администратора. Введите его, чтобы сохранить запись.";
 
+  const toolbarDaySummaryText = (() => {
+    const groups = gridNav.visibleDayGroups ?? [];
+    const totalCount = groups.reduce((acc, g) => acc + (g.appointmentCount ?? 0), 0);
+    const totalBookedMin = groups.reduce((acc, g) => acc + (g.bookedMinutes ?? 0), 0);
+    if (totalCount === 0) return "Свободно";
+    const countText = countLabel(totalCount, "запись", "записи", "записей");
+    return totalBookedMin > 0
+      ? `${countText} · ${formatMinutesForHumans(totalBookedMin)}`
+      : countText;
+  })();
+
   const headerToolbarProps: ScheduleHeaderToolbarProps = {
     clinicToday,
     scheduleDateFilter: scheduleStore.scheduleDateFilter ?? "",
@@ -192,6 +205,7 @@ export function buildScheduleComponentProps(input: SchedulePropsAssemblerInput):
     scheduleGridStep: gridNav.scheduleGridStep,
     setScheduleGridStep: gridNav.setScheduleGridStep,
     scheduleFilterSummaryNode: filterSummary.scheduleFilterSummaryNode,
+    daySummaryText: toolbarDaySummaryText,
     isSmartAiOpen: modalStates.isSmartAiOpen,
     setIsSmartAiOpen: modalStates.setIsSmartAiOpen,
     setDoctorFreeSlotsOpen: modalStates.setDoctorFreeSlotsOpen,

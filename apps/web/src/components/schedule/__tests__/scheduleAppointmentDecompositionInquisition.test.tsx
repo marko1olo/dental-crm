@@ -105,7 +105,7 @@ describe("Red Team Schedule Appointment Card Decomposed Architecture (Mandates 8
 		const html = renderToStaticMarkup(
 			<AppointmentProcedureBadge
 				appointment={mockAppointment}
-				procedureLabel="Лечение кариеса 36 зуба"
+				procedureLabel="Лечение кариеса"
 				teethList={["36"]}
 				docTheme={{
 					specialtyKey: "therapist",
@@ -119,7 +119,7 @@ describe("Red Team Schedule Appointment Card Decomposed Architecture (Mandates 8
 			/>,
 		);
 
-		assert.ok(html.includes("Лечение кариеса 36 зуба"));
+		assert.ok(html.includes("Лечение кариеса"));
 		assert.ok(html.includes("Зуб 36"));
 		assert.ok(html.includes("Терапия"));
 		assert.ok(html.includes("card-specialty-badge-appt-test-101"));
@@ -176,8 +176,33 @@ describe("Red Team Schedule Appointment Card Decomposed Architecture (Mandates 8
 		);
 
 		assert.ok(htmlFooter.includes("appointment-card-footer-appt-test-101"));
-		assert.ok(htmlFooter.includes("appointment-action-start-appt-test-101"));
-		assert.ok(htmlFooter.includes("В приём"));
+		assert.ok(htmlFooter.includes("appointment-action-arrived-appt-test-101"));
+		assert.ok(htmlFooter.includes("Прибыл"));
+
+		const htmlArrivedFooter = renderToStaticMarkup(
+			<AppointmentQuickActionsMenu
+				variant="footer"
+				appointment={{ ...mockAppointment, status: "arrived" }}
+				pName="Сидоров Алексей Петрович"
+				patObj={mockDashboard.patients[0]}
+				docObj={mockDashboard.clinicSettings.staff[0]}
+				effectiveChairs={mockDashboard.clinicSettings.chairs}
+				doctors={mockDashboard.clinicSettings.staff}
+				dashboard={mockDashboard}
+				isHovered={false}
+				isMenuOpen={false}
+				onAppointmentClick={() => {}}
+				onToggleMenu={() => {}}
+				onCloseMenu={() => {}}
+				onAdjustDuration={() => {}}
+				onShiftLateness={() => {}}
+				onReassignChair={() => {}}
+				onReassignDoctor={() => {}}
+				onFreeSlotToWaitlist={() => {}}
+			/>,
+		);
+		assert.ok(htmlArrivedFooter.includes("appointment-action-start-appt-test-101"));
+		assert.ok(htmlArrivedFooter.includes("В приём"));
 	});
 
 	it("6. Completed appointment switches footer action to 1-click Checkout [К оплате 💳]", () => {

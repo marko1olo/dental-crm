@@ -3,12 +3,21 @@ export {
 	extractTeethList,
 	formatPatientDisplayFio,
 	formatDoctorShortName,
+	formatTeethCompactLabel,
+	formatTeethTooltip,
+	formatProcedureAndTeethDisplay,
+	parseTeethInput,
+	mergeReasonAndTeethForPayload,
+	type FormattedProcedureAndTeeth,
 } from "./nameFormatters";
 export {
 	isAppointmentInChair,
 	isAppointmentCito,
 	getNormalizedAppointmentStatusLabel,
 	getAppointmentStatusBadgeClasses,
+	getCanonicalScheduleQuickAction,
+	type CanonicalScheduleQuickAction,
+	type CanonicalScheduleQuickActionKind,
 } from "./statusHelpers";
 export {
 	getDoctorSpecialtyTheme,

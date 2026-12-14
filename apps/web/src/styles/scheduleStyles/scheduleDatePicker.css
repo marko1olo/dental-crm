@@ -5,11 +5,8 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	border-right: 1px solid var(--line);
-	padding-right: 6px;
-	margin-right: 2px;
-	height: 28px;
-	min-height: 28px;
+	height: 36px;
+	min-height: 36px;
 }
 @media (max-width: 640px) {
 	.schedule-filter-strip {
@@ -47,15 +44,15 @@
 	}
 }
 .schedule-date-picker-group .secondary-button {
-	height: 28px;
-	min-height: 28px;
-	max-height: 28px;
+	height: 32px;
+	min-height: 32px;
+	max-height: 36px;
 	line-height: 1;
 	box-sizing: border-box;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 6px;
+	border-radius: 8px;
 	margin: 0;
 }
 /*

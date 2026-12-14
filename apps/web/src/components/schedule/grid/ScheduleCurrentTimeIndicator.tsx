@@ -107,7 +107,7 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
 
   return (
     <div
-      className="schedule-current-time-indicator pointer-events-none z-[2] relative w-full flex items-center select-none"
+      className="schedule-current-time-indicator pointer-events-none relative w-full flex items-center select-none"
       style={{
         gridColumn: "1 / -1",
         gridRow: indicatorLayout.rowIndex,
@@ -119,28 +119,30 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
       role="presentation"
       aria-hidden="true"
     >
-      {/* 1. Red Time Pill inside left time-axis gutter (never overlaps Chair 1 cards) */}
+      {/* 1. Red Time Pill strictly inside left time-axis gutter (0px overlap with Chair 1 cards) */}
       <div
-        className="absolute flex items-center justify-end -translate-y-1/2 z-[6] pointer-events-auto"
-        style={{ left: "4px", width: `calc(${leftOffset} - 12px)` }}
+        className="absolute left-0 flex items-center justify-end pr-2 -translate-y-1/2 z-[15] pointer-events-auto"
+        style={{ width: leftOffset }}
       >
         <span
-          className="bg-rose-500 hover:bg-rose-600 text-white font-mono font-bold text-[11px] px-1.5 py-0.5 rounded-full shadow-md flex items-center gap-1 transition-all"
+          className="bg-rose-500 hover:bg-rose-600 text-white font-mono font-bold text-[10.5px] leading-none px-1.5 py-[2px] rounded-md shadow-xs flex items-center gap-1 transition-all tabular-nums"
           title={`Текущее время в клинике: ${indicatorLayout.timeFormatted}`}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-white" />
           <span>{indicatorLayout.timeFormatted}</span>
         </span>
       </div>
 
       {/* 2. Red Axis Intersection Dot */}
       <div
-        className="absolute -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-[var(--paper)] shadow-md z-[6]"
+        className="absolute -translate-y-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[var(--paper)] z-[15]"
         style={{ left: leftOffset }}
       />
 
-      {/* 3. Red Line spanning across all chair tracks */}
-      <div className="w-full h-[2px] bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)]" />
+      {/* 3. Crisp Red Line spanning across chair tracks (stays strictly underneath z-[12] opaque cards) */}
+      <div
+        className="relative z-[2] h-[1px] bg-rose-500/55"
+        style={{ marginLeft: leftOffset, width: `calc(100% - ${leftOffset})` }}
+      />
     </div>
   );
 };

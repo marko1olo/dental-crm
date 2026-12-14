@@ -255,13 +255,14 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 
 		await clickNode(firstBtn);
 
-		// Find textarea for comment
+		// Find comment field (DenteInput with data-testid or legacy textarea)
+		const commentInput = findNodeByTestId(document.body, "quick-booking-comment-input");
 		const textareas = findAllNodesByTag(document.body, "TEXTAREA");
-		assert.ok(textareas.length > 0, "Must find comment textarea");
-		const commentArea = textareas[0]!;
+		const commentField = (commentInput ?? textareas[0]) as HTMLInputElement | HTMLTextAreaElement | undefined;
+		assert.ok(commentField, "Must find comment input/textarea");
 		assert.ok(
-			commentArea.value?.includes(`[Отмена: ${firstReason.nameRu}]`),
-			`Comment must include [Отмена: ${firstReason.nameRu}], got: ${commentArea.value}`,
+			commentField.value?.includes(`[Отмена: ${firstReason.nameRu}]`),
+			`Comment must include [Отмена: ${firstReason.nameRu}], got: ${commentField.value}`,
 		);
 
 		// Click another reason: should replace the tag rather than duplicating
@@ -271,11 +272,11 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 
 		await clickNode(secondBtn);
 		assert.ok(
-			commentArea.value?.includes(`[Отмена: ${secondReason.nameRu}]`),
+			commentField.value?.includes(`[Отмена: ${secondReason.nameRu}]`),
 			`Comment must include updated [Отмена: ${secondReason.nameRu}]`,
 		);
 		assert.equal(
-			commentArea.value?.includes(`[Отмена: ${firstReason.nameRu}]`),
+			commentField.value?.includes(`[Отмена: ${firstReason.nameRu}]`),
 			false,
 			"Old cancellation tag must be replaced without duplicating",
 		);
@@ -324,12 +325,24 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 			);
 		});
 
-		// Find quick reasons container
-		const quickReasonsBlock = findNodeByTestId(
+		// Expand collapsible quick reason templates if collapsed by default
+		let quickReasonsBlock = findNodeByTestId(
 			document.body,
 			"appointment-quick-reasons",
 		);
-		assert.ok(quickReasonsBlock, "Must render appointment-quick-reasons block");
+		if (!quickReasonsBlock) {
+			const toggleTemplatesBtn = findNodeByTestId(
+				document.body,
+				"toggle-quick-reason-chips-btn",
+			);
+			assert.ok(toggleTemplatesBtn, "Must render toggle-quick-reason-chips-btn when templates are collapsed");
+			await clickNode(toggleTemplatesBtn);
+			quickReasonsBlock = findNodeByTestId(
+				document.body,
+				"appointment-quick-reasons",
+			);
+		}
+		assert.ok(quickReasonsBlock, "Must render appointment-quick-reasons block after expanding templates");
 
 		// Find Lunch button
 		const buttons = findAllNodesByTag(quickReasonsBlock, "BUTTON");

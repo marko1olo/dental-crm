@@ -35,7 +35,9 @@ export function buildChairDoctorAssignmentsFromShifts(
           ? "morning"
           : s.archetypeId === "evening_shift"
             ? "evening"
-            : "custom";
+            : s.startTime === "08:00" && s.endTime === "20:00"
+              ? "full"
+              : "custom";
       const hours = `${s.startTime}–${s.endTime}`;
       const sH = Number.parseInt(s.startTime.slice(0, 2), 10) || 8;
       const eH = Number.parseInt(s.endTime.slice(0, 2), 10) || 20;

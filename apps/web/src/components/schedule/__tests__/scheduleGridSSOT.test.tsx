@@ -223,7 +223,7 @@ describe("Schedule Grid & Mobile Agenda View SSOT (Apple HIG & Anti-Desktop-Sque
 			assert.ok(html.includes("min-h-[44px] min-w-[44px]"), "Call button hit area must be >= 44x44px");
 		});
 
-		it("Planned appointment displays 'В кресло' 1-tap CTA with min 44px height", () => {
+		it("Planned appointment displays canonical 'Прибыл' 1-tap CTA with min 44px height", () => {
 			const appt = getAppt(0);
 			const html = renderToStaticMarkup(
 				React.createElement(ScheduleMobileTimelineRow, {
@@ -245,7 +245,7 @@ describe("Schedule Grid & Mobile Agenda View SSOT (Apple HIG & Anti-Desktop-Sque
 			);
 
 			assert.ok(html.includes("data-testid=\"mobile-chair-btn-appt-planned-1\""), "Must render chair CTA");
-			assert.ok(html.includes("В кресло"), "Label must be 'В кресло'");
+			assert.ok(html.includes("Прибыл"), "Label must be canonical 'Прибыл' for planned visits");
 			assert.ok(html.includes("min-h-[44px]"), "Height must be >= 44px");
 		});
 
@@ -274,7 +274,7 @@ describe("Schedule Grid & Mobile Agenda View SSOT (Apple HIG & Anti-Desktop-Sque
 			assert.ok(html.includes("В приём"), "Active visit must offer direct entry to diary");
 		});
 
-		it("Completed appointment displays 'Чек' 1-tap CTA to navigate to cashier checkout", () => {
+		it("Completed appointment displays 'К оплате' 1-tap CTA to navigate to cashier checkout", () => {
 			const appt = getAppt(2);
 			const html = renderToStaticMarkup(
 				React.createElement(ScheduleMobileTimelineRow, {
@@ -296,7 +296,7 @@ describe("Schedule Grid & Mobile Agenda View SSOT (Apple HIG & Anti-Desktop-Sque
 			);
 
 			assert.ok(html.includes("data-testid=\"mobile-pay-btn-appt-completed-1\""));
-			assert.ok(html.includes("Чек"), "Completed visit must offer fast fiscal checkout");
+			assert.ok(html.includes("К оплате"), "Completed visit must render canonical 'К оплате' button");
 		});
 
 		it("ScheduleMobileBottomBar is anchored in Natural Thumb Zone with 52px height and safe area padding", () => {
@@ -324,7 +324,7 @@ describe("Schedule Grid & Mobile Agenda View SSOT (Apple HIG & Anti-Desktop-Sque
 		it("arrived status maps to amber tones", () => {
 			const theme = getStatusTheme("arrived", appointmentLabels);
 			assert.ok(theme.stripe.includes("amber"), "Arrived stripe must be amber");
-			assert.equal(theme.label, "Ожидает");
+			assert.equal(theme.label, "В холле");
 		});
 
 		it("in_treatment status maps to canonical teal chair tones", () => {

@@ -131,9 +131,9 @@ test("Wave 61: Schedule Card Ergonomics — Vertical distribution and badge unif
 
 		// Vertical distribution classes: unified progressive-height layout on container hierarchy
 		assert.ok(html.includes("appointment-card-grid-unified w-full h-full min-w-0 flex-1"), "Grid must stretch to h-full flex-1");
-		assert.ok(html.includes("appointment-card-row-header flex items-center justify-between gap-1 w-full min-w-0"), "Header row must stretch to full width");
-		assert.ok(html.includes("appointment-card-row-procedure flex flex-col gap-1 min-w-0 w-full"), "Procedure row must span full width");
-		assert.ok(html.includes("appointment-card-row-footer flex items-center justify-between gap-1 w-full min-w-0 pt-1 border-t border-[var(--line)]/50 mt-auto"), "Footer cluster must anchor to bottom with mt-auto");
+		assert.ok(html.includes("appointment-card-row-header flex items-center justify-between") && html.includes("w-full min-w-0"), "Header row must stretch to full width");
+		assert.ok(html.includes("appointment-card-row-procedure flex items-center") && html.includes("min-w-0 flex-1"), "Procedure row must span flexible row width");
+		assert.ok(html.includes("appointment-card-row-footer flex items-center justify-between gap-1.5 w-full min-w-0"), "Footer cluster must render unified bottom row without vertical hole");
 
 		// Comments rendered
 		assert.ok(html.includes("Пациент предупрежден о длительности процедуры"), "Clinical comment must be displayed in card");

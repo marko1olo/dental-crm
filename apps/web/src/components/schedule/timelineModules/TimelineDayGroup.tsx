@@ -13,18 +13,20 @@ export const TimelineDayGroup = React.memo(function TimelineDayGroup(props: Time
 
 	return (
 		<Fragment key={group.dateKey}>
-			<div className="schedule-day-heading flex flex-wrap items-baseline gap-2 my-4 pt-1 pb-1.5 border-b border-[var(--line)]" data-testid="schedule-day-heading">
-				<strong className="text-sm font-bold text-[var(--ink)]">
-					{group.title ? group.title.charAt(0).toUpperCase() + group.title.slice(1) : ""}
-				</strong>
-				{group.relativeLabel && (
-					<span className={`status-pill ${group.relation === "today" ? "status-confirmed" : "status-planned"}`}>
-						{group.relativeLabel}
-					</span>
-				)}
-				<span className="text-xs text-[var(--muted)]">
-					записей: {group.appointmentCount} · занято {formatMinutesForHumans(group.bookedMinutes)}
-					{group.freeGapMinutes > 0 ? ` · свободно ${formatMinutesForHumans(group.freeGapMinutes)}` : ""}
+			<div className="schedule-day-heading flex flex-wrap items-center justify-between gap-2 mt-4 mb-2 pt-1 pb-1.5 border-b border-[var(--line)]" data-testid="schedule-day-heading">
+				<div className="flex items-center gap-2">
+					<strong className="text-sm font-semibold text-[var(--ink)]">
+						{group.title ? group.title.charAt(0).toUpperCase() + group.title.slice(1) : ""}
+					</strong>
+					{group.relativeLabel && (
+						<span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${group.relation === "today" ? "bg-[var(--primary-soft)] text-[var(--primary)]" : "bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]"}`}>
+							{group.relativeLabel.charAt(0).toUpperCase() + group.relativeLabel.slice(1)}
+						</span>
+					)}
+				</div>
+				<span className="text-xs text-[var(--muted)] tabular-nums">
+					{group.appointmentCount} {group.appointmentCount === 1 ? "запись" : group.appointmentCount >= 2 && group.appointmentCount <= 4 ? "записи" : "записей"} · {formatMinutesForHumans(group.bookedMinutes)} занято
+					{group.freeGapMinutes > 0 ? ` · ${formatMinutesForHumans(group.freeGapMinutes)} свободно` : ""}
 				</span>
 			</div>
 
@@ -50,7 +52,7 @@ export const TimelineDayGroup = React.memo(function TimelineDayGroup(props: Time
 					return (
 						<div
 							key={`overlap-${group.dateKey}-${row.withAppointmentId}`}
-							className="schedule-day-overlap my-2 ml-3 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center gap-2"
+							className="schedule-day-overlap my-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center gap-2"
 							data-testid="schedule-day-overlap"
 							role="alert"
 						>
@@ -70,7 +72,7 @@ export const TimelineDayGroup = React.memo(function TimelineDayGroup(props: Time
 			})}
 
 			{hasMoreRows && (
-				<div className="schedule-day-more my-2 ml-3 p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-between text-xs text-[var(--muted)]">
+				<div className="schedule-day-more my-2 p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-between text-xs text-[var(--muted)]">
 					<span>Показано {visibleRows.length} из {allRows.length} записей и окон</span>
 					<div className="flex items-center gap-2">
 						<button type="button" className="secondary-button min-h-[32px] px-2.5 text-xs font-semibold rounded-lg cursor-pointer" onClick={onRowLimitIncrease}>

@@ -4,7 +4,7 @@ import {
   isAppointmentCito,
   resolvePatientBalance,
   getPatientAllergyAlert,
-  extractTeethList,
+  formatProcedureAndTeethDisplay,
   getNormalizedAppointmentStatusLabel,
   sanitizeScheduleCardText,
 } from "../appointmentCardHelpers";
@@ -65,7 +65,11 @@ export const ScheduleInspectorAppointmentDetails: React.FC<ScheduleInspectorAppo
     handleWhatsApp,
   } = useScheduleInspectorState(a, patientLookupMap, staffLookupMap, dashboard, timezone, toDateTimeLocalValue, onOpenVisit);
 
-  const procedureLabel = sanitizeScheduleCardText(a.reason || readOptionalStringProp(a, "serviceTitle") || "Приём") || "Консультация и осмотр";
+  const rawReason = a.reason || readOptionalStringProp(a, "serviceTitle") || "";
+  const { procedureLabel, teethList } = formatProcedureAndTeethDisplay(
+    rawReason === (a.reason || "") ? a : { ...a, reason: rawReason },
+    { sanitizeFn: sanitizeScheduleCardText },
+  );
   const cleanComment = sanitizeScheduleCardText(a.comment);
 
   return (
@@ -83,7 +87,7 @@ export const ScheduleInspectorAppointmentDetails: React.FC<ScheduleInspectorAppo
         onCopyPhone={handleCopyPhone}
         onWhatsApp={handleWhatsApp}
       />
-      <ScheduleInspectorProcedureCard procedureLabel={procedureLabel} cleanComment={cleanComment} teethList={extractTeethList(a)} />
+      <ScheduleInspectorProcedureCard procedureLabel={procedureLabel} cleanComment={cleanComment} teethList={teethList} />
       <ScheduleInspectorActionsAndFooter
         appointmentId={a.id}
         status={a.status}

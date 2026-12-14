@@ -1,18 +1,17 @@
-/* Floating Bottom Action Bar (Apple HIG Natural Thumb Zone) */
+/* Bottom Action Bar (Apple HIG Natural Thumb Zone, in-flow above MobileTabBar) */
 .schedule-mobile-bottom-bar {
-  position: fixed;
-  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-  left: 0;
-  right: 0;
+  position: sticky;
+  bottom: 0;
   width: 100%;
-  z-index: 40;
+  z-index: 30;
   display: flex;
   align-items: center;
-  padding: 6px 12px 8px;
-  background: transparent;
-  border-top: none;
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom, 0px));
+  background: var(--paper, #ffffff);
+  border-top: 1px solid var(--line, #e2e8f0);
+  border-radius: 0;
+  box-shadow: none;
   box-sizing: border-box;
-  pointer-events: none;
 }
 
 .schedule-mobile-primary-action-btn {

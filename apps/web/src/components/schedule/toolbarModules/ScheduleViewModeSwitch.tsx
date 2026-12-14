@@ -33,6 +33,7 @@ export function ScheduleViewModeSwitch({
 				ariaLabel="Режим отображения расписания"
 				value={currentMode}
 				onChange={onViewModeChange}
+				className="[&_[role=tab]]:px-2"
 				options={[
 					{
 						value: "timeline",

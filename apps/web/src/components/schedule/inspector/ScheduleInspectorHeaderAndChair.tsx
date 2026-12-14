@@ -1,5 +1,6 @@
 import React from "react";
 import { Clock, X, Armchair, User } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { formatDoctorShortName } from "../appointmentCardHelpers";
 
 export interface ScheduleInspectorHeaderAndChairProps {
@@ -35,30 +36,31 @@ export const ScheduleInspectorHeaderAndChair: React.FC<ScheduleInspectorHeaderAn
             {`(${durationMin} мин)`}
           </span>
           {isCito && (
-            <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-600 text-white font-extrabold">
+            <span className="text-[11px] px-1.5 py-0.2 rounded bg-rose-600 text-white font-extrabold">
               СРОЧНО
             </span>
           )}
         </div>
-        <button
+        <DenteButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={onDeselect}
-          className="w-6 h-6 rounded-md hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors"
+          className="text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
           title="Закрыть карточку приёма"
           aria-label="Закрыть инспектор приёма"
           data-testid="schedule-inspector-close-btn"
-        >
-          <X size={15} />
-        </button>
+          leftIcon={<X />}
+        />
       </div>
 
       <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-1 text-[11px]">
-          <span className="text-[var(--muted)] flex items-center gap-1">
+        <div className="flex items-start justify-between gap-2 text-[11px]">
+          <span className="text-[var(--muted)] flex items-center gap-1 shrink-0 pt-0.5">
             <Armchair size={12} className="text-teal-600 dark:text-teal-400 shrink-0" />
             <span>Кабинет / Кресло:</span>
           </span>
-          <span className="font-bold text-[var(--ink)]">{chairName}</span>
+          <span className="font-bold text-[var(--ink)] text-right leading-snug">{chairName}</span>
         </div>
         <div className="flex items-center justify-between gap-1 text-[11px]">
           <span className="text-[var(--muted)] flex items-center gap-1">
@@ -71,7 +73,7 @@ export const ScheduleInspectorHeaderAndChair: React.FC<ScheduleInspectorHeaderAn
         </div>
         {docTheme && (
           <div className="self-end">
-            <span className={`text-[9px] px-1.5 py-0.5 rounded border font-bold ${docTheme.badgeClass}`}>
+            <span className={`text-[11px] px-1.5 py-0.5 rounded border font-bold ${docTheme.badgeClass}`}>
               {docTheme.label}
             </span>
           </div>

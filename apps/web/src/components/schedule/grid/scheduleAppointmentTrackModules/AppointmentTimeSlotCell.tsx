@@ -3,7 +3,7 @@ import { Clock, Plus, Zap } from "lucide-react";
 import { getWorkplaceChairPalette } from "@dental/shared";
 import type { ScheduleDensityMode } from "../../useScheduleState";
 import type { ScheduleAppointmentTrackProps, SlotCellData } from "./types";
-import { calcAppointmentsSpan } from "./appointmentTrackUtils";
+import { calcAppointmentsSpan, calcBaseSlotHeightPx, calcSlotStartMin } from "./appointmentTrackUtils";
 import {
   ChairMaintenanceCard,
   TrackAppointmentCard,
@@ -55,10 +55,22 @@ export function AppointmentTimeSlotCell({
   props,
 }: AppointmentTimeSlotCellProps) {
   const rowIndex = hIndex + 1;
+  const slotStartMin = calcSlotStartMin(hour);
+  const baseSlotHeightPx = calcBaseSlotHeightPx(props.gridStep);
   const chairPalette = getWorkplaceChairPalette(
     chair.colorId ?? chair.id ?? chairIndex,
   );
   const { cellAppointments, continuingAppointments, cellMaintenance } = cellData;
+
+  const computeCardOffsetPx = (appt: { startsAt?: string | null }) => {
+    if (!appt.startsAt) return 0;
+    const localStr = props.toDateTimeLocalValue(appt.startsAt, props.timezone);
+    const hh = Number.parseInt(localStr.slice(11, 13), 10);
+    const mm = Number.parseInt(localStr.slice(14, 16), 10);
+    if (!Number.isFinite(hh) || !Number.isFinite(mm)) return 0;
+    const offsetMin = Math.max(0, Math.min(props.gridStep - 1, hh * 60 + mm - slotStartMin));
+    return Math.round((offsetMin / props.gridStep) * baseSlotHeightPx);
+  };
 
   // Case A: Appointments starting in this slot (Mandate 8e: maintenance never blocks empty slots)
   if (cellAppointments.length > 0) {
@@ -71,6 +83,9 @@ export function AppointmentTimeSlotCell({
       props.gridStep,
       slotsList.length,
       hIndex,
+      slotStartMin,
+      props.toDateTimeLocalValue,
+      props.timezone,
     );
 
     const isCellHovered = cellAppointments.some(
@@ -83,7 +98,7 @@ export function AppointmentTimeSlotCell({
     const occupiedStyle: SlotCustomCssVars = {
       gridColumn: colIndex,
       gridRow: `${rowIndex} / span ${clampedSpan}`,
-      zIndex: isCellHovered ? 60 : 10,
+      zIndex: isCellHovered ? 60 : 12,
       "--slot-position": hIndex,
       "--slot-size": clampedSpan,
       "--slot-step": props.gridStep,
@@ -92,7 +107,7 @@ export function AppointmentTimeSlotCell({
     return (
       <div
         key={`occupied-${chair.id}-${hour}`}
-        className={`p-1 border-b border-[var(--line)] ${isLastCol ? "" : "border-r"} space-y-1 relative h-full flex flex-col`}
+        className="px-1 py-[2px] space-y-1 relative h-full flex flex-col overflow-visible"
         style={occupiedStyle}
         data-chair-id={chair.id}
         data-chair-palette={chairPalette.nameRu}
@@ -110,7 +125,7 @@ export function AppointmentTimeSlotCell({
             onRemove={props.handleRemoveMaintenance}
           />
         ))}
-        {cellAppointments.map((a) => {
+        {cellAppointments.map((a, aIdx) => {
           const isNearBottom = hIndex >= slotsList.length - 4;
           const isNearRightEdge =
             chairIndex >= props.effectiveChairs.length - 1 &&
@@ -123,6 +138,7 @@ export function AppointmentTimeSlotCell({
               isNearBottom={isNearBottom}
               isNearRightEdge={isNearRightEdge}
               effectiveDensityMode={effectiveDensityMode}
+              topOffsetPx={aIdx === 0 && cellMaintenance.length === 0 ? computeCardOffsetPx(a) : 0}
               props={props}
             />
           );
@@ -149,6 +165,9 @@ export function AppointmentTimeSlotCell({
       props.gridStep,
       slotsList.length,
       hIndex,
+      slotStartMin,
+      props.toDateTimeLocalValue,
+      props.timezone,
     );
 
     const isContinuingHovered = unrenderedContinuing.some(
@@ -161,7 +180,7 @@ export function AppointmentTimeSlotCell({
     const continuingStyle: SlotCustomCssVars = {
       gridColumn: colIndex,
       gridRow: `${rowIndex} / span ${clampedSpan}`,
-      zIndex: isContinuingHovered ? 60 : 10,
+      zIndex: isContinuingHovered ? 60 : 12,
       "--slot-position": hIndex,
       "--slot-size": clampedSpan,
       "--slot-step": props.gridStep,
@@ -170,7 +189,7 @@ export function AppointmentTimeSlotCell({
     return (
       <div
         key={`continuing-start-${chair.id}-${hour}`}
-        className={`p-1 border-b border-[var(--line)] ${isLastCol ? "" : "border-r"} space-y-1 relative h-full flex flex-col`}
+        className="px-1 py-[2px] space-y-1 relative h-full flex flex-col overflow-visible"
         style={continuingStyle}
         data-chair-id={chair.id}
         data-chair-palette={chairPalette.nameRu}
@@ -230,10 +249,111 @@ export function AppointmentTimeSlotCell({
     "--slot-step": props.gridStep,
   };
 
+  if (isOffDuty && cellMaintenance.length === 0) {
+    // Check if previous slot was also off-duty and empty for contiguous block rendering
+    const prevSlot = hIndex > 0 ? slotsList[hIndex - 1] : null;
+    const prevStartMin = prevSlot
+      ? Number.parseInt(prevSlot.slice(0, 2), 10) * 60 + Number.parseInt(prevSlot.slice(3, 5), 10)
+      : -1;
+    const prevCell = prevSlot
+      ? props.chairSlotCellMap.get(`${chair.id}_${prevStartMin}`)
+      : undefined;
+    const prevWasEmptyOffDuty =
+      Boolean(prevSlot) &&
+      !props.getDoctorForChairAndHour(chair.id, prevSlot as string) &&
+      (!prevCell ||
+        (prevCell.cellAppointments.length === 0 &&
+          prevCell.continuingAppointments.length === 0 &&
+          prevCell.cellMaintenance.length === 0));
+
+    if (prevWasEmptyOffDuty) {
+      return null;
+    }
+
+    // Count contiguous off-duty empty slots starting at hIndex
+    let offDutySpan = 1;
+    for (let k = hIndex + 1; k < slotsList.length; k++) {
+      const nextHour = slotsList[k];
+      if (!nextHour) break;
+      const nextStartMin =
+        Number.parseInt(nextHour.slice(0, 2), 10) * 60 +
+        Number.parseInt(nextHour.slice(3, 5), 10);
+      const nextCell = props.chairSlotCellMap.get(`${chair.id}_${nextStartMin}`);
+      const nextIsEmpty =
+        !nextCell ||
+        (nextCell.cellAppointments.length === 0 &&
+          nextCell.continuingAppointments.length === 0 &&
+          nextCell.cellMaintenance.length === 0);
+      const nextAssigned = props.getDoctorForChairAndHour(chair.id, nextHour);
+      if (!nextIsEmpty || nextAssigned) break;
+      offDutySpan += 1;
+    }
+
+    const endIdx = Math.min(slotsList.length - 1, hIndex + offDutySpan - 1);
+    const endHourBase = slotsList[endIdx] || hour;
+    const endTotalMin =
+      Number.parseInt(endHourBase.slice(0, 2), 10) * 60 +
+      Number.parseInt(endHourBase.slice(3, 5), 10) +
+      props.gridStep;
+    const endRangeStr = `${String(Math.floor(endTotalMin / 60)).padStart(2, "0")}:${String(endTotalMin % 60).padStart(2, "0")}`;
+
+    const offDutyRangeStyle: SlotCustomCssVars = {
+      ...emptyStyle,
+      gridRow: `${rowIndex} / span ${offDutySpan}`,
+      "--slot-size": offDutySpan,
+    };
+
+    return (
+      <div
+        key={`off-duty-range-${chair.id}-${hour}`}
+        className="p-1 relative flex z-[3]"
+        style={offDutyRangeStyle}
+        data-chair-id={chair.id}
+        data-chair-palette={chairPalette.nameRu}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+        }}
+        onDrop={(e) => onSlotDrop(e, chair, hour)}
+      >
+        <button
+          type="button"
+          onClick={() =>
+            props.onSlotClick({
+              dateKey: props.dateKey,
+              startTime: hour,
+              chairId: chair.id,
+              doctorUserId: props.selectedDoctorId || null,
+              doctorName: props.selectedDoctorId
+                ? props.dashboard?.clinicSettings?.staff?.find(
+                    (m) => m.id === props.selectedDoctorId,
+                  )?.fullName
+                : undefined,
+              durationMinutes: 30,
+            })
+          }
+          className="schedule-slot-hatched schedule-slot--off-duty w-full h-full min-h-[36px] rounded-xl border border-dashed border-[var(--line)] flex items-center justify-center gap-1.5 px-3 cursor-pointer transition-colors"
+          title={`Вне смены врача (${hour}–${endRangeStr}, ${chair.name}). Нажмите для ручной записи`}
+          aria-label={`Вне графика врача ${hour}–${endRangeStr}, кресло ${chair.name}`}
+          data-testid={`btn-slot-${chair.id}-${hour.replace(":", "")}`}
+        >
+          <Clock size={12} className="opacity-60 shrink-0 text-[var(--muted)]" />
+          <span className="text-[11px] font-medium text-[var(--muted)]">
+            {offDutySpan >= slotsList.length - 1
+              ? "Нет смены"
+              : `Вне смены · ${hour}–${endRangeStr}`}
+          </span>
+        </button>
+      </div>
+    );
+  }
+
+  void isLastCol;
+
   return (
     <div
       key={`empty-${chair.id}-${hour}`}
-      className={`p-0.5 sm:p-1 border-b border-[var(--line)] ${isLastCol ? "" : "border-r"} min-h-[52px] flex flex-col items-center justify-center hover:bg-[var(--paper-soft)]/50 transition-colors relative`}
+      className="p-0 min-h-0 h-full flex flex-col items-center justify-center hover:bg-[var(--primary-soft)]/30 transition-colors relative z-[2]"
       style={emptyStyle}
       data-chair-id={chair.id}
       data-chair-palette={chairPalette.nameRu}
@@ -323,18 +443,18 @@ export function AppointmentTimeSlotCell({
               durationMinutes: 30,
             })
           }
-          className="schedule-empty-slot-btn group w-full h-full min-h-[30px] sm:min-h-[32px] rounded-lg border border-transparent hover:border-dashed hover:border-[var(--teal)]/60 bg-transparent hover:bg-[var(--teal)]/[0.04] flex items-center justify-center gap-1 px-2 cursor-pointer transition-all"
+          className="schedule-empty-slot-btn group w-full h-full min-h-0 rounded-md bg-transparent flex items-center justify-center gap-1 px-2 cursor-pointer transition-colors"
           title={`Записать на ${hour} (${chair.name})`}
           aria-label={`Свободно на ${hour}, кресло ${chair.name}. Нажмите для быстрой записи`}
           data-testid={`btn-slot-${chair.id}-${hour.replace(":", "")}`}
           data-tour="schedule-slot"
         >
           <Plus
-            size={13}
-            className="text-[var(--teal)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0"
+            size={12}
+            className="text-[var(--primary)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0"
           />
-          <span className="text-[11px] font-semibold whitespace-nowrap shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-[var(--teal)] transition-opacity">
-            Записать на {hour}
+          <span className="text-[11px] font-semibold whitespace-nowrap shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-[var(--primary)] transition-opacity">
+            + {hour} · Записать
           </span>
         </button>
       )}

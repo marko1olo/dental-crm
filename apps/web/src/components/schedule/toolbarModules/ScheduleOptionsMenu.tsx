@@ -38,6 +38,7 @@ export interface ScheduleOptionsMenuProps {
 	pendingOnlineBookingsCount?: number | undefined;
 	onToggleShiftAnalytics?: (() => void) | undefined;
 	onOpenCalendarSync?: (() => void) | undefined;
+	onOpenDoctorFreeSlots?: (() => void) | undefined;
 	onOpenPatientSearch?: (() => void) | undefined;
 	onEmergencyCitoBooking?: (() => void) | undefined;
 	onOpenTomorrowReminders?: (() => void) | undefined;
@@ -70,6 +71,7 @@ export function ScheduleOptionsMenu({
 	pendingOnlineBookingsCount,
 	onToggleShiftAnalytics,
 	onOpenCalendarSync,
+	onOpenDoctorFreeSlots,
 	onOpenPatientSearch,
 	onEmergencyCitoBooking,
 	onOpenTomorrowReminders,
@@ -86,10 +88,10 @@ export function ScheduleOptionsMenu({
 			<DenteButton
 				type="button"
 				variant="secondary"
-				size="md"
+				size="sm"
 				onClick={onToggle}
 				leftIcon={<MoreVertical size={14} className="shrink-0" aria-hidden="true" />}
-				className="schedule-toolbar-options-btn secondary-button bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[12.5px]"
+				className="schedule-toolbar-options-btn secondary-button bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-xs rounded-lg"
 				title="Дополнительные режимы и списки расписания"
 				aria-label="Опции расписания"
 				aria-expanded={isOpen}
@@ -345,6 +347,24 @@ export function ScheduleOptionsMenu({
 							className="justify-start text-[var(--ink)]"
 						>
 							Синхронизация календаря
+						</DenteButton>
+					)}
+
+					{onOpenDoctorFreeSlots && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<Clock size={13} className="text-[var(--muted)]" />}
+							onClick={() => {
+								onClose();
+								onOpenDoctorFreeSlots();
+							}}
+							className="justify-start text-[var(--ink)]"
+							data-testid="schedule-options-free-slots-btn"
+						>
+							Свободные окна
 						</DenteButton>
 					)}
 

@@ -12,7 +12,7 @@
   overflow-x: clip;
   background: var(--paper-soft, #f8fafc);
   color: var(--ink, #0f172a);
-  min-height: calc(100dvh - 120px);
+  min-height: 0;
   position: relative;
 }
 

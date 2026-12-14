@@ -1,10 +1,6 @@
 import {
   CalendarCheck,
-  CheckCircle2,
   ChevronDown,
-  Clock,
-  UserCheck,
-  UserX,
 } from "lucide-react";
 import React, { useState } from "react";
 import { DenteButton } from "../../ui";
@@ -21,7 +17,7 @@ export function QuickStatusSelector({
   const [showAdvanced, setShowAdvanced] = useState(isAdvancedSelected);
 
   return (
-    <div className="space-y-2" data-testid="quick-booking-status-selector">
+    <div className="space-y-1.5" data-testid="quick-booking-status-selector">
       <div className="flex items-center justify-between gap-2">
         <label className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5 shrink-0">
           <CalendarCheck size={14} className="text-[var(--primary)]" />
@@ -38,102 +34,96 @@ export function QuickStatusSelector({
               className={`transition-transform ${showAdvanced || isAdvancedSelected ? "rotate-180" : ""}`}
             />
           }
-          className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          className="text-[var(--ink-muted)] hover:text-[var(--ink)] sm:h-7 sm:min-h-[28px]"
           data-testid="quick-status-more-toggle-btn"
         >
           Ещё статусы
         </DenteButton>
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap sm:grid sm:grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
         <DenteButton
           type="button"
-          variant="secondary"
+          variant="ghost"
           size="sm"
-          leftIcon={<Clock size={14} className="shrink-0" />}
           onClick={() => setStatus("planned")}
-          className={
+          className={`flex-auto sm:w-full border-0 px-2 max-md:!px-2 max-md:!text-xs ${
             status === "planned"
-              ? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))] font-semibold shadow-xs"
-              : ""
-          }
+              ? "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
+              : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          }`}
           data-testid="quick-status-btn-planned"
         >
           Ожидает
         </DenteButton>
         <DenteButton
           type="button"
-          variant="secondary"
+          variant="ghost"
           size="sm"
-          leftIcon={<UserCheck size={14} className="shrink-0" />}
           onClick={() => setStatus("confirmed")}
-          className={
+          className={`flex-auto sm:w-full border-0 px-2 max-md:!px-2 max-md:!text-xs ${
             status === "confirmed"
-              ? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-              : ""
-          }
+              ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs"
+              : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          }`}
           data-testid="quick-status-btn-confirmed"
         >
           Подтверждён
         </DenteButton>
         <DenteButton
           type="button"
-          variant="secondary"
+          variant="ghost"
           size="sm"
-          leftIcon={<UserCheck size={14} className="shrink-0" />}
           onClick={() => setStatus("arrived")}
-          className={
+          className={`flex-auto sm:w-full border-0 px-2 max-md:!px-2 max-md:!text-xs ${
             status === "arrived"
-              ? "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/50 font-semibold shadow-xs"
-              : ""
-          }
+              ? "bg-amber-500/18 text-amber-800 dark:text-amber-200 font-semibold shadow-xs"
+              : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          }`}
           data-testid="quick-status-btn-arrived"
         >
-          Пациент пришёл
+          Прибыл
         </DenteButton>
       </div>
       {(showAdvanced || isAdvancedSelected) && (
-        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[var(--line-subtle)]">
+        <div className="flex flex-wrap sm:grid sm:grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
           <DenteButton
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
-            leftIcon={<CalendarCheck size={14} className="shrink-0" />}
             onClick={() => setStatus("in_treatment")}
-            className={
+            className={`flex-auto sm:w-full border-0 px-2 max-md:!px-2 max-md:!text-xs ${
               status === "in_treatment"
-                ? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-                : ""
-            }
+                ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+            }`}
             data-testid="quick-status-btn-in_treatment"
           >
             В кресле
           </DenteButton>
           <DenteButton
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
-            leftIcon={<CheckCircle2 size={14} className="shrink-0" />}
             onClick={() => setStatus("completed")}
-            className={
+            className={`flex-auto sm:w-full border-0 px-2 max-md:!px-2 max-md:!text-xs ${
               status === "completed"
-                ? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))] font-semibold shadow-xs"
-                : ""
-            }
+                ? "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+            }`}
             data-testid="quick-status-btn-completed"
           >
-            Приём завершён
+            Завершён
           </DenteButton>
           <DenteButton
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
-            leftIcon={<UserX size={14} className="shrink-0" />}
             onClick={() => setStatus("no_show")}
-            className={
+            className={`flex-auto sm:w-full border-0 px-2 max-md:!px-2 max-md:!text-xs ${
               status === "no_show"
-                ? "bg-rose-500/15 text-rose-700 dark:text-rose-200 border-rose-500/50 font-semibold shadow-xs"
-                : ""
-            }
+                ? "bg-rose-500/18 text-rose-700 dark:text-rose-200 font-semibold shadow-xs"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+            }`}
             data-testid="quick-status-btn-no_show"
           >
             Неявка

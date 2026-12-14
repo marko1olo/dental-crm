@@ -72,7 +72,9 @@ export const ScheduleMobileSheetHeader: React.FC<
 					</div>
 					<div className="text-xs text-[var(--ink-muted)] font-medium flex items-center gap-1.5 flex-wrap mt-0.5">
 						<span>
-							{mStart} – {mEnd} · {selectedMobileAppt.reason || "Приём"}
+							{selectedMobileAppt.reason
+								? `${mStart} – ${mEnd} · ${selectedMobileAppt.reason}`
+								: `${mStart} – ${mEnd}`}
 						</span>
 						{statusBadge}
 					</div>

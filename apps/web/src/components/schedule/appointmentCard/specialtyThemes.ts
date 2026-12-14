@@ -83,27 +83,29 @@ export function getGridAppointmentCardContainerClasses(
 	} = {},
 ): string {
 	const { collision, isCito } = options;
+	const base =
+		"bg-[var(--paper)] hover:bg-[var(--paper-soft)]/55 border border-[var(--line)] border-l-[3px] text-[var(--ink)] shadow-2xs";
 	if (collision) {
-		return "bg-amber-500/[0.08] dark:bg-amber-950/30 border-[var(--line)] border-l-[3px] border-l-amber-500 text-[var(--ink)] ring-1 ring-amber-500/40 shadow-xs";
+		return `${base} border-l-amber-500`;
 	}
 	if (isCito) {
-		return "bg-rose-500/[0.08] dark:bg-rose-950/30 border-rose-300/80 dark:border-rose-900/60 border-l-[3px] border-l-rose-600 text-[var(--ink)] ring-1 ring-rose-500/40 shadow-xs";
+		return `${base} border-l-rose-500`;
 	}
 	if (isAppointmentInChair(status)) {
-		return "bg-emerald-500/[0.08] dark:bg-emerald-950/30 border-emerald-300/80 dark:border-emerald-800/60 border-l-[3px] border-l-emerald-500 ring-1 ring-emerald-500/40 text-[var(--ink)] shadow-xs";
+		return `${base} border-l-[var(--primary,#0d9488)]`;
 	}
 	const s = String(status || "").toLowerCase();
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") {
-		return "bg-amber-500/[0.08] dark:bg-amber-950/30 border-amber-300/80 dark:border-amber-800/60 border-l-[3px] border-l-amber-500 ring-1 ring-amber-500/40 text-[var(--ink)] shadow-xs";
+		return `${base} border-l-amber-500`;
 	}
 	if (s === "completed") {
-		return "bg-violet-500/[0.08] dark:bg-violet-950/30 border-violet-300/80 dark:border-violet-800/60 border-l-[3px] border-l-violet-500 text-[var(--ink)] shadow-xs";
+		return `${base} border-l-slate-400`;
 	}
 	if (s === "cancelled" || s === "no_show") {
-		return "bg-[var(--paper-soft)]/60 border-[var(--line)] border-l-[3px] border-l-slate-400 text-[var(--muted)] opacity-75";
+		return "bg-[var(--paper-soft)] border border-[var(--line)] border-l-[3px] border-l-slate-300 text-[var(--muted)] opacity-75";
 	}
 	if (s === "confirmed") {
-		return "bg-teal-500/[0.08] dark:bg-teal-950/30 border-teal-300/80 dark:border-teal-800/60 border-l-[3px] border-l-teal-500 text-[var(--ink)] shadow-xs";
+		return `${base} border-l-emerald-500`;
 	}
-	return "bg-sky-500/[0.08] dark:bg-sky-950/30 border-sky-300/80 dark:border-sky-800/60 border-l-[3px] border-l-sky-500 text-[var(--ink)] shadow-xs";
+	return `${base} border-l-sky-500`;
 }

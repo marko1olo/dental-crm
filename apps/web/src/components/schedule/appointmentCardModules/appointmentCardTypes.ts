@@ -42,6 +42,9 @@ export interface ClinicalAlertBadge {
 
 export interface GridAppointmentCardProps {
 	densityMode?: ScheduleDensityMode;
+	gridStep?: number | undefined;
+	baseSlotHeightPx?: number | undefined;
+	exactCardHeightPx?: number | undefined;
 	appointment: Appointment;
 	chair: { id: string; name: string };
 	effectiveChairs: Array<{ id: string; name: string; color?: string | null | undefined; colorId?: string | number | undefined; [key: string]: unknown }>;
@@ -111,6 +114,7 @@ export interface AppointmentProcedureBadgeProps {
 }
 
 export interface AppointmentQuickActionsMenuProps {
+	leftSlot?: React.ReactNode | undefined;
 	appointment: Appointment;
 	pName: string;
 	patObj?: Patient | null | undefined;
@@ -152,5 +156,8 @@ export function areGridAppointmentCardPropsEqual(
 	if (prev.timezone !== next.timezone) return false;
 	if (prev.dashboard.clinicSettings !== next.dashboard.clinicSettings) return false;
 	if (prev.densityMode !== next.densityMode) return false;
+	if (prev.gridStep !== next.gridStep) return false;
+	if (prev.baseSlotHeightPx !== next.baseSlotHeightPx) return false;
+	if (prev.exactCardHeightPx !== next.exactCardHeightPx) return false;
 	return true;
 }

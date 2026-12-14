@@ -100,11 +100,10 @@ flowchart TD
 
 | Слот | Замок | Скоуп | Следующий шаг |
 |---|---|---|---|
-| 1 | `Neon-W07R` (`3c58acf5`) | `components/schedule/**`, `styles/scheduleStyles/**` | закрыть 4 замечания L1-критика `169c9df6` + `Wave110` |
-| 2 | `Neon-Inquisitor` (`a6c1ad86`) | `08E`, `08A`, UI-аудит вне активных папок | Red-Team UI-фейков и потемкинских заглушек |
-| 3 | `Neon-OmniOffline-W21` | `0345`, `services/sync/**`, `services/offline/**`, `07B_*`, `HYBRID_*` §8 | `W21` + `HYB-05` (`syncEngine` pull + `TempIdResolver` + `MINE-39`) |
-| 4 | `Neon-DeepMines` | `serverModules/index.ts`, `daemonScheduler`, `ai/privacy/**`, `speech*`, `mdlp`, `aesthetic*`, `05B_*` | разминирование `MINE-37`, `MINE-38`, `MINE-42` + доки |
-| 5 | `Neon-ElectronLanMobile` | `electron/**`, `native/mobile/**`, `pwa/**`, `omniPlatform/**`, `components/network/**`, `08N_*` | `HYB-GAP-3..4` (`:4443`, Standby/Branch демоны, мобилы/PWA) |
+| 1 | `Neon-Inquisitor` (`a6c1ad86`) | `08E`, `08A`, UI-аудит вне активных папок | Red-Team UI-фейков и потемкинских заглушек |
+| 2 | `Neon-OmniOffline-W21` (`834b22a9`) | `0345`, `services/sync/**`, `services/offline/**`, `07B_*`, `08O_*` | `W21` + `HYB-05` (`syncEngine` pull + `TempIdResolver` + `MINE-39`) |
+| 3 | `Neon-DeepMines` (`10c0e7fa`) | `serverModules/index.ts`, `daemonScheduler`, `ai/privacy/**`, `speech*`, `mdlp`, `aesthetic*`, `05B_*` | разминирование `MINE-37`, `MINE-38`, `MINE-42` + доки |
+| 4 | `Neon-ElectronLanMobile` (`00d66436`) | `electron/**`, `native/mobile/**`, `pwa/**`, `omniPlatform/**`, `components/network/**`, `08N_*` | `HYB-GAP-3..4` (`:4443`, Standby/Branch демоны, мобилы/PWA) |
 | ⏸️ | `4 Hydrogen` (`W57C`, `H-7`, `H-10`, `H-11`) | `odontogram`, `settings`, `imaging/diag/photo`, `emr/visit/plans` | На паузе (`idle`), worktree не трогать! |
 
 **Очередь на освободившийся слот:** `H-33 P2` (после `H-7`) → `W12B` → `W13` → `H-42` (после `W57C`) → `W62` / `H-34` (`0361`).

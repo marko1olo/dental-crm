@@ -1,31 +1,8 @@
 import { todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
 import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
-import { isPlainRecord } from "../../../utils/typeGuards";
+import { extractTeethList } from "../appointmentCard/nameFormatters";
 
-function readGridApptProp(obj: unknown, key: string): unknown {
-  return isPlainRecord(obj) ? obj[key] : undefined;
-}
-
-export function extractTeethList(appointment: Appointment): string[] {
-  if (!appointment) return [];
-  const explicitTeeth = readGridApptProp(appointment, "teeth");
-  if (Array.isArray(explicitTeeth) && explicitTeeth.length > 0) {
-    return explicitTeeth.map(String);
-  }
-  const singleTooth =
-    readGridApptProp(appointment, "toothNumber") ||
-    readGridApptProp(appointment, "tooth");
-  if (singleTooth) {
-    return [String(singleTooth)];
-  }
-  const text = `${appointment.reason || ""} ${appointment.comment || ""}`;
-  if (!text.trim()) return [];
-  const matches = text.match(/\b([1-4][1-8]|[5-8][1-5])\b/g);
-  if (matches && matches.length > 0) {
-    return Array.from(new Set(matches));
-  }
-  return [];
-}
+export { extractTeethList };
 
 export function generateTimeSlots(
   stepMinutes: 15 | 30 | 60 = 60,

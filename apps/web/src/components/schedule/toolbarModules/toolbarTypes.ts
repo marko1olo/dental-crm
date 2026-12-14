@@ -22,9 +22,11 @@ export interface ScheduleBranch {
 export interface ScheduleChair {
 	id: string;
 	name: string;
-	active?: boolean;
-	specialization?: string | null;
-	room?: string | null;
+	active?: boolean | undefined;
+	specialization?: string | null | undefined;
+	room?: string | null | undefined;
+	color?: string | null | undefined;
+	colorId?: string | number | null | undefined;
 }
 
 export interface ShiftQueueCounts {
@@ -93,6 +95,7 @@ export interface ScheduleFilterStripProps {
 	scheduleStatusFilter?: string | null | undefined;
 	setScheduleStatusFilter?: ((status: string | null) => void) | undefined;
 	queueCounts?: ShiftQueueCounts | undefined;
+	daySummaryText?: string | undefined;
 	pendingOnlineBookingsCount?: number | undefined;
 	onOpenPendingOnlineBookings?: (() => void) | undefined;
 }

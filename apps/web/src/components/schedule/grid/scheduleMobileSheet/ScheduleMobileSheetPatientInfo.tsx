@@ -61,14 +61,16 @@ export const ScheduleMobileSheetPatientInfo: React.FC<
 
 			{mTeeth.length > 0 && (
 				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-1.5">
-					<div className="font-bold text-[var(--muted)]">Список зубов:</div>
+					<div className="font-bold text-[var(--muted)]">
+						{mTeeth.length === 1 && !/[–—-]/.test(mTeeth[0] ?? "") ? "Зуб (FDI):" : "Зубы (FDI):"}
+					</div>
 					<div className="flex items-center gap-1.5 flex-wrap">
 						{mTeeth.map((t) => (
 							<span
 								key={t}
 								className="px-2 py-1 rounded-lg bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]/30 text-xs font-black font-mono"
 							>
-								Зуб {t}
+								{/[–—-]/.test(t) ? `Зубы ${t}` : `Зуб ${t}`}
 							</span>
 						))}
 					</div>

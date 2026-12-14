@@ -26,6 +26,23 @@ export function ScheduleCockpitLeftPanel({
 	timezone,
 	onBookUrgentRequest,
 }: ScheduleCockpitLeftPanelProps) {
+	const dayStats = React.useMemo(() => {
+		let total = 0;
+		let confirmed = 0;
+		let inChair = 0;
+		for (const a of appointments) {
+			if (!a.startsAt || a.status === "cancelled" || a.status === "no_show") continue;
+			const dayIso = toDateTimeLocalValue
+				? toDateTimeLocalValue(a.startsAt, timezone).slice(0, 10)
+				: a.startsAt.slice(0, 10);
+			if (dayIso !== dateKey) continue;
+			total += 1;
+			if (a.status === "confirmed") confirmed += 1;
+			if (a.status === "in_treatment") inChair += 1;
+		}
+		return { total, confirmed, inChair };
+	}, [appointments, dateKey, toDateTimeLocalValue, timezone]);
+
 	if (!isOpen) {
 		return (
 			<aside
@@ -37,8 +54,8 @@ export function ScheduleCockpitLeftPanel({
 					variant="ghost"
 					size="sm"
 					onClick={onToggleOpen}
-					title="Развернуть панель обзора"
-					aria-label="Развернуть панель обзора"
+					title="Развернуть календарь"
+					aria-label="Развернуть календарь"
 					data-testid="schedule-cockpit-toggle-btn"
 					leftIcon={<PanelLeftOpen />}
 				/>
@@ -48,21 +65,21 @@ export function ScheduleCockpitLeftPanel({
 
 	return (
 		<aside
-			className="hidden lg:flex w-[236px] shrink-0 flex-col gap-2.5 overflow-y-auto pr-0.5"
+			className="hidden lg:flex w-[220px] shrink-0 flex-col gap-2.5 overflow-y-auto pr-0.5"
 			style={{ maxHeight: "calc(100vh - 156px)" }}
 			data-testid="schedule-cockpit-left-panel"
 			aria-label="Панель обзора расписания"
 		>
 			<div className="flex items-center justify-between px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xs shrink-0">
 				<span className="text-xs font-semibold text-[var(--ink)] truncate">
-					Навигация и обращения
+					Календарь
 				</span>
 				<DenteButton
 					variant="ghost"
 					size="sm"
 					onClick={onToggleOpen}
-					title="Свернуть панель обзора"
-					aria-label="Свернуть панель обзора"
+					title="Свернуть календарь"
+					aria-label="Свернуть календарь"
 					data-testid="schedule-cockpit-toggle-btn"
 					leftIcon={<PanelLeftClose />}
 				/>
@@ -76,6 +93,24 @@ export function ScheduleCockpitLeftPanel({
 				timezone={timezone}
 				showClinicLoad={true}
 			/>
+
+			<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xs space-y-2 text-xs">
+				<div className="font-semibold text-[var(--ink)]">Сводка дня</div>
+				<div className="grid grid-cols-3 gap-1.5 text-center">
+					<div className="p-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
+						<div className="text-[11px] text-[var(--muted)]">Всего</div>
+						<div className="font-bold text-sm text-[var(--ink)] tabular-nums">{dayStats.total}</div>
+					</div>
+					<div className="p-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
+						<div className="text-[11px] text-[var(--muted)]">Подтв.</div>
+						<div className="font-bold text-sm text-emerald-600 dark:text-emerald-400 tabular-nums">{dayStats.confirmed}</div>
+					</div>
+					<div className="p-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
+						<div className="text-[11px] text-[var(--muted)]">В кресле</div>
+						<div className="font-bold text-sm text-[var(--primary)] tabular-nums">{dayStats.inChair}</div>
+					</div>
+				</div>
+			</div>
 
 			<UrgentScheduleRequestsWidget onBookUrgentRequest={onBookUrgentRequest} />
 		</aside>

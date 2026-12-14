@@ -153,7 +153,7 @@ describe("QuickBookingDrawer", () => {
 			}),
 		);
 
-		assert.ok(html.includes("Тип приема"), "должен содержать лейбл Тип приема");
+		assert.ok(html.includes("Тип приёма"), "должен содержать лейбл Тип приёма");
 		assert.ok(html.includes("Первичный"), "должен содержать вариант Первичный");
 		assert.ok(html.includes("Повторный"), "должен содержать вариант Повторный");
 		assert.ok(html.includes("Острая боль"), "должен содержать вариант Острая боль");
@@ -399,6 +399,26 @@ describe("QuickBookingDrawer", () => {
 			!html.includes('data-testid="quick-drawer-save-btn" disabled'),
 			"Save button must never be disabled when patient and time are present",
 		);
+	});
+
+	it("supports multi-tooth input and optional reason without required asterisk on Тип приёма", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(QuickBookingDrawer, {
+				isOpen: true,
+				onClose: () => {},
+				dashboard: mockDashboard as Dashboard,
+				initialSlot: {
+					patientId: "pat-1",
+					dateKey: "2026-08-20",
+					startTime: "14:00",
+					durationMinutes: 30,
+					reason: "Реставрация зубы 16, 17, 26",
+				},
+			}),
+		);
+		assert.ok(html.includes('data-testid="quick-booking-teeth-input"'), "Must expose multi-tooth FDI input");
+		assert.ok(html.includes("16, 17, 26"), "Must initialize teeth input cleanly with all teeth");
+		assert.ok(!html.includes("Тип приёма *"), "Must NOT show required asterisk on Тип приёма");
 	});
 });
 

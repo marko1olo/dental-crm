@@ -4,6 +4,7 @@ import { DEFAULT_SOLO_CHAIR } from "./grid/gridConstants";
 import { resolveChairDutyDoctor } from "./chairRosterMath";
 import type { QuickBookingSlotConflictData, QuickBookingSlotInfo } from "./QuickBookingDrawerTypes";
 import { resolveQuickBookingInitialValues } from "./quickBookingSlotMath";
+import { extractTeethList } from "./appointmentCard/nameFormatters";
 import type { ChairDoctorShiftAssignment } from "./grid/gridTypes";
 
 export interface UseQuickBookingSlotSyncParams {
@@ -46,6 +47,9 @@ export function useQuickBookingSlotSync({
   const [durationMinutes, setDurationMinutes] = useState<number>(() => initialValues.initDuration);
   const [status, setStatus] = useState<Appointment["status"]>(() => initialValues.initStatus);
   const [reason, setReason] = useState<string>(() => initialValues.initReason);
+  const [teethInput, setTeethInput] = useState<string>(() =>
+    extractTeethList(editingAppt ?? (initialValues.initReason ? { reason: initialValues.initReason } : null)).join(", "),
+  );
   const [comment, setComment] = useState<string>(() => initialValues.initComment);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [slotConflict, setSlotConflict] = useState<QuickBookingSlotConflictData | null>(null);
@@ -112,6 +116,9 @@ export function useQuickBookingSlotSync({
     setStartsAtLocal(vals.initStartsAtLocal);
     setDurationMinutes(vals.initDuration);
     setReason(vals.initReason);
+    setTeethInput(
+      extractTeethList(editingAppt ?? (vals.initReason ? { reason: vals.initReason } : null)).join(", "),
+    );
     setComment(vals.initComment);
     setStatus(vals.initStatus);
     setSubmitError(null);
@@ -121,7 +128,7 @@ export function useQuickBookingSlotSync({
   return {
     doctorUserId, setDoctorUserId, assistantUserId, setAssistantUserId, chairId, setChairId,
     startsAtLocal, setStartsAtLocal, durationMinutes, setDurationMinutes, status, setStatus,
-    reason, setReason, comment, setComment, submitError, setSubmitError, slotConflict, setSlotConflict,
+    reason, setReason, teethInput, setTeethInput, comment, setComment, submitError, setSlotConflict, setSubmitError, slotConflict,
     currentChair, dutyDoctorId, dutyDoctorHours, dutyDoc,
   };
 }

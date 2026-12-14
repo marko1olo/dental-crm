@@ -23,11 +23,31 @@ export function resolveSuggestedDoctorForChair(
 		);
 		if (matchingDoc) return matchingDoc;
 	}
-	const chairIdx = effectiveChairs.findIndex((c) => c.id === targetChairId);
-	if (chairIdx >= 0 && chairIdx < doctors.length) {
-		return doctors[chairIdx] || doctors[0] || null;
+	const claimedDoctorIds = new Set<string>();
+	for (const ch of effectiveChairs) {
+		if (ch.id === targetChairId) continue;
+		const cDocId = readOptionalStringProp(ch, "defaultDoctorId");
+		if (cDocId) {
+			claimedDoctorIds.add(cDocId);
+			continue;
+		}
+		const cSpec = readOptionalStringProp(ch, "specialization");
+		if (cSpec) {
+			const matched = doctors.find(
+				(d) =>
+					d.specialties &&
+					d.specialties.some((s) => s.toLowerCase() === cSpec.toLowerCase()),
+			);
+			if (matched) claimedDoctorIds.add(matched.id);
+		}
 	}
-	return doctors[0] || null;
+	const unclaimedDoctors = doctors.filter((d) => !claimedDoctorIds.has(d.id));
+	const pool = unclaimedDoctors.length > 0 ? unclaimedDoctors : doctors;
+	const chairIdx = effectiveChairs.findIndex((c) => c.id === targetChairId);
+	if (chairIdx >= 0) {
+		return pool[chairIdx % pool.length] ?? doctors[0] ?? null;
+	}
+	return pool[0] ?? doctors[0] ?? null;
 }
 
 export function resolveDoctorForChairAndHour(

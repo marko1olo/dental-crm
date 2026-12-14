@@ -900,16 +900,17 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			);
 		});
 
-		// Slot at 17:00 on chair-1 is outside morning shift (08:00–14:00)
-		const slot1700 = findNodeByTestId(container, "btn-slot-chair-1-1700");
-		expect(slot1700).not.toBeNull();
+		// Off-duty slots (14:00–20:00) coalesce into a single off-duty block at 14:00 outside morning shift
+		const offDutyBlock = findNodeByTestId(container, "btn-slot-chair-1-1400");
+		expect(offDutyBlock).not.toBeNull();
+		expect(findNodeByTestId(container, "btn-slot-chair-1-1700")).toBeNull();
 
-		await clickNode(slot1700);
+		await clickNode(offDutyBlock);
 
 		expect(onSlotClick).toHaveBeenCalledTimes(1);
 		const clickedSlot = onSlotClick.mock.calls[0]?.[0];
 		assert.ok(clickedSlot, "Must pass clicked slot payload");
-		expect(clickedSlot.startTime).toBe("17:00");
+		expect(clickedSlot.startTime).toBe("14:00");
 		expect(clickedSlot.doctorUserId).toBeNull();
 	});
 

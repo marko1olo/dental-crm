@@ -70,7 +70,7 @@ export function QuickDurationAndSlotsSection({
       <div className="flex items-center justify-between gap-3">
         <label className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5 whitespace-nowrap min-w-0">
           <Clock size={14} className="text-[var(--primary)] shrink-0" />
-          <span className="whitespace-nowrap">Время и длительность *</span>
+          <span className="whitespace-nowrap">Время и длительность</span>
         </label>
         <DenteButton
           type="button"
@@ -80,6 +80,7 @@ export function QuickDurationAndSlotsSection({
           onClick={handleFindFreeSlots}
           data-testid="quick-booking-find-slots-btn"
           title="Интеллектуальный поиск свободных окон"
+          className="shrink-0 max-md:min-h-[44px] max-md:h-11 max-md:px-3.5 max-md:text-sm max-md:rounded-xl"
         >
           Найти слот
         </DenteButton>
@@ -134,7 +135,7 @@ export function QuickDurationAndSlotsSection({
                 const parsed = parseRuOrIsoDate(dateDraft);
                 setDateDraft(parsed ? isoDateToRuDisplay(parsed) : isoDateToRuDisplay(datePartRaw));
               }}
-              className="px-3 font-mono tabular-nums text-left text-xs sm:text-sm"
+              className="px-3 tabular-nums text-left text-xs sm:text-sm"
             />
             <DenteInput
               type="text"
@@ -155,7 +156,7 @@ export function QuickDurationAndSlotsSection({
                 const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(timeDraft.trim());
                 setTimeDraft(match ? `${match[1]}:${match[2]}` : canonicalTime);
               }}
-              className="px-2.5 font-mono tabular-nums text-left text-xs sm:text-sm"
+              className="px-2.5 tabular-nums text-left text-xs sm:text-sm"
             />
           </div>
         </div>

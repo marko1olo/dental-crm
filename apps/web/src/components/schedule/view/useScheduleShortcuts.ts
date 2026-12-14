@@ -373,7 +373,7 @@ export function useScheduleShortcuts({
         durationMinutes: draft?.durationMinutes || 45,
         patientId: draft?.patientId || null,
         patientName: draft?.patientName || null,
-        reason: draft?.title || draft?.reason || "Приём врача",
+        reason: draft?.title || draft?.reason || "",
       });
       setQuickBookingOpen(true);
     };

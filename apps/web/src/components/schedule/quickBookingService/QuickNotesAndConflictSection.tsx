@@ -13,6 +13,8 @@ export type QuickNotesAndConflictSectionProps = Pick<
   | "setStatus"
   | "reason"
   | "setReason"
+  | "teethInput"
+  | "setTeethInput"
   | "comment"
   | "setComment"
   | "submitError"
@@ -34,6 +36,8 @@ export function QuickNotesAndConflictSection({
   setStatus,
   reason,
   setReason,
+  teethInput,
+  setTeethInput,
   comment,
   setComment,
   submitError,
@@ -71,6 +75,8 @@ export function QuickNotesAndConflictSection({
       <QuickPresetChipsBar
         reason={reason}
         setReason={setReason}
+        teethInput={teethInput}
+        setTeethInput={setTeethInput}
         comment={comment}
         setComment={setComment}
         collapsibleChips={true}

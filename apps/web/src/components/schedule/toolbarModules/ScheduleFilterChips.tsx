@@ -1,5 +1,6 @@
 import React from "react";
-import { Users, Armchair } from "lucide-react";
+import { Armchair, Users } from "lucide-react";
+import { getWorkplaceChairPalette } from "@dental/shared";
 import { DenteButton } from "../../ui";
 import { formatChairSpecialtyLabel } from "./toolbarConstants";
 import { formatDoctorShortName } from "../rosterMath/timeSlotGeometry";
@@ -28,6 +29,7 @@ export interface ScheduleFilterChipsProps {
 	onToggleConfirmations?: (() => void) | undefined;
 	onOpenAddChair: () => void;
 	activeFilterSummary?: React.ReactNode | undefined;
+	daySummaryText?: string | undefined;
 }
 
 export function ScheduleFilterChips({
@@ -48,10 +50,13 @@ export function ScheduleFilterChips({
 	onToggleConfirmations: _onToggleConfirmations,
 	onOpenAddChair,
 	activeFilterSummary,
+	daySummaryText,
 }: ScheduleFilterChipsProps) {
+	const showSeparateMyChairChip = hasMultipleChairs && displayChairs.length >= 4 && Boolean(myChair);
+
 	return (
 		<div
-			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center gap-2 flex-wrap whitespace-normal pt-1.5 border-t border-[var(--line-subtle,var(--line))]/60 min-w-0"
+			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center gap-1.5 flex-wrap whitespace-normal pt-1.5 border-t border-[var(--line-subtle,var(--line))]/50 min-w-0"
 		>
 			{/* Чип «Все записи» (сброс фильтров) */}
 			<DenteButton
@@ -60,9 +65,9 @@ export function ScheduleFilterChips({
 				size="sm"
 				data-testid="schedule-status-filter-all"
 				leftIcon={<Users size={12} className="shrink-0 opacity-70" />}
-				className={`secondary-button quick-chip${isAllActive ? " active" : ""} dente-filter-chip rounded-full ${
+				className={`secondary-button quick-chip${isAllActive ? " active" : ""} dente-filter-chip rounded-lg ${
 					isAllActive
-						? "font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+						? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))] shadow-2xs"
 						: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 				}`}
 				onClick={onResetAll}
@@ -71,11 +76,11 @@ export function ScheduleFilterChips({
 				aria-pressed={isAllActive}
 			>
 				<span className="inline-flex items-center gap-1.5">
-					<span className="font-semibold whitespace-nowrap">Все записи</span>
+					<span className="whitespace-nowrap">Все записи</span>
 					{queueCounts?.all !== undefined && (
 						<span
 							data-testid="schedule-queue-count-all"
-							className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--line)]/60 text-[var(--muted)] whitespace-nowrap"
+							className="px-1.5 py-0.2 rounded-md text-[11px] font-semibold bg-[var(--line)]/55 text-[var(--ink-muted,var(--muted))] tabular-nums whitespace-nowrap"
 						>
 							{queueCounts.all}
 						</span>
@@ -83,11 +88,14 @@ export function ScheduleFilterChips({
 				</span>
 			</DenteButton>
 
-			{/* Чипы кабинетов / кресел */}
-			{displayChairs.map((chair) => {
+			{/* Чипы кабинетов / кресел с цветной точкой кабинета */}
+			{displayChairs.map((chair, idx) => {
 				const specName = formatChairSpecialtyLabel(chair?.specialization);
 				const chairLabel = specName && !chair.name.includes("(") ? `${chair.name} (${specName})` : chair?.name || "Кресло";
 				const isActive = chairFilterId === chair.id;
+				const isMyChairChip = !showSeparateMyChairChip && Boolean(myChair && myChair.id === chair.id && hasMultipleChairs);
+				const palette = getWorkplaceChairPalette(chair.colorId ?? chair.id ?? idx);
+				const dotColor = chair.color || palette.bright_code;
 
 				return (
 					<DenteButton
@@ -96,22 +104,28 @@ export function ScheduleFilterChips({
 						variant="secondary"
 						size="sm"
 						data-testid={`chair-view-badge-${chair.id}`}
-						leftIcon={<Armchair size={12} className="shrink-0 opacity-70" />}
-						className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-overflow-chip-2xl rounded-full ${
+						className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-overflow-chip-2xl rounded-lg ${
 							isActive
-								? "font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+								? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--primary)]/50 shadow-2xs"
 								: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 						}`}
 						onClick={() => onSelectChair(isActive ? null : chair.id)}
-						title={`Фильтр по кабинету / креслу: ${chairLabel}${chair.room ? ` (${chair.room})` : ""}`}
+						title={`${isMyChairChip ? "Моё кресло · " : ""}Фильтр по кабинету / креслу: ${chairLabel}${chair.room ? ` (${chair.room})` : ""}`}
 						aria-label={`Фильтр по кабинету / креслу: ${chairLabel}`}
 					>
-						{chairLabel}
+						<span className="inline-flex items-center gap-1.5">
+							<span
+								className="w-2 h-2 rounded-full shrink-0"
+								style={{ backgroundColor: dotColor }}
+								aria-hidden="true"
+							/>
+							<span>{chairLabel}</span>
+						</span>
 					</DenteButton>
 				);
 			})}
 
-			{/* Чипы врачей */}
+			{/* Чипы врачей (только если активных врачей > 1) */}
 			{hasMultipleDoctors &&
 				activeDoctors.map((doc) => {
 					const shortDocName = formatDoctorShortName(doc.fullName || "Врач");
@@ -123,9 +137,9 @@ export function ScheduleFilterChips({
 							type="button"
 							variant="secondary"
 							size="sm"
-							className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-doctor-chip rounded-full ${
+							className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-doctor-chip rounded-lg ${
 								isActive
-									? "font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+									? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--primary)]/50 shadow-2xs"
 									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 							}`}
 							onClick={() => onSelectDoctor(isActive ? null : doc.id)}
@@ -136,8 +150,8 @@ export function ScheduleFilterChips({
 					);
 				})}
 
-			{/* Моё кресло */}
-			{hasMultipleChairs && myChair && (() => {
+			{/* Моё кресло — отдельная кнопка только при >= 4 креслах (при < 4 отмечено звёздочкой на чипе кресла) */}
+			{showSeparateMyChairChip && myChair && (() => {
 				const cleanChairName = myChair.name.replace(/\s*\(.*\)/, "").trim();
 				return (
 					<DenteButton
@@ -145,9 +159,9 @@ export function ScheduleFilterChips({
 						variant="secondary"
 						size="sm"
 						leftIcon={<Armchair size={12} className="shrink-0 text-current" />}
-						className={`secondary-button quick-chip${isMyChairActive ? " active" : ""} dente-filter-chip schedule-my-chair-chip rounded-full min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] ${
+						className={`secondary-button quick-chip${isMyChairActive ? " active" : ""} dente-filter-chip schedule-my-chair-chip rounded-lg min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] ${
 							isMyChairActive
-								? "font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+								? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--primary)]/50 shadow-2xs"
 								: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 						}`}
 						onClick={onSelectMyChair}
@@ -164,10 +178,10 @@ export function ScheduleFilterChips({
 			{hasMultipleChairs && (
 				<DenteButton
 					type="button"
-					variant="secondary"
+					variant="ghost"
 					size="sm"
 					onClick={onOpenAddChair}
-					className="secondary-button schedule-add-chair-chip-btn dente-filter-chip rounded-full border-dashed min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)]"
+					className="secondary-button schedule-add-chair-chip-btn dente-filter-chip rounded-lg border border-dashed border-[var(--line)] min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 					title="Добавить кресло в расписание"
 					aria-label="Добавить кресло в расписание"
 					data-testid="schedule-add-chair-btn"
@@ -177,6 +191,12 @@ export function ScheduleFilterChips({
 			)}
 
 			{activeFilterSummary}
+
+			{daySummaryText && (
+				<span className="ml-auto hidden lg:inline-flex 2xl:hidden items-center text-xs font-medium text-[var(--muted)] tabular-nums select-none px-1.5 whitespace-nowrap">
+					{daySummaryText}
+				</span>
+			)}
 		</div>
 	);
 }

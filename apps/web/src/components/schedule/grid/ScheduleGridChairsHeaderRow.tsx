@@ -35,13 +35,16 @@ export function ScheduleGridChairsHeaderRow({
 }: ScheduleGridChairsHeaderRowProps) {
   return (
     <div
-      className="grid min-w-full border-b border-[var(--line)] bg-[var(--paper-soft)] sticky top-0 z-30"
+      className="schedule-grid-chairs-header grid min-w-full border-b border-[var(--line)] bg-[var(--paper-soft)] sticky top-0 z-30"
       style={{
-        minWidth: duty.effectiveChairs.length > 1 ? `${Math.max(280, 108 + duty.effectiveChairs.length * 180)}px` : undefined,
-        gridTemplateColumns: `clamp(100px, 7vw, 112px) repeat(${duty.effectiveChairs.length}, minmax(180px, 1fr))`,
+        minWidth: duty.effectiveChairs.length > 1 ? `${Math.max(280, 114 + duty.effectiveChairs.length * 180)}px` : undefined,
+        gridTemplateColumns: `clamp(108px, 7.6vw, 116px) repeat(${duty.effectiveChairs.length}, minmax(180px, 1fr))`,
       }}
     >
-      <ScheduleGridTimeCorner gridStep={interactions.gridStep} handleSetGridStep={interactions.handleSetGridStep} />
+      <ScheduleGridTimeCorner
+        gridStep={interactions.gridStep}
+        handleSetGridStep={interactions.handleSetGridStep}
+      />
       {duty.effectiveChairs.map((chair, chairIndex: number) => (
         <ScheduleChairHeader
           key={chair.id}

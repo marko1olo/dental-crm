@@ -37,7 +37,7 @@ export function QuickDoctorSelector({
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-1">
+      <div className="flex items-center justify-between gap-2 mb-1">
         <span className="text-xs font-semibold text-[var(--muted)]">Врач</span>
         {dutyDoc && dutyDoc.id !== doctorUserId && (
           <DenteButton
@@ -48,7 +48,7 @@ export function QuickDoctorSelector({
             className="text-xs text-[var(--primary)] font-bold"
             title="Выбрать дежурного врача по расписанию кресла"
           >
-            Дежурный: {formatDoctorShortName(dutyDoc.fullName)}
+            Назначить
           </DenteButton>
         )}
       </div>
@@ -61,12 +61,14 @@ export function QuickDoctorSelector({
         ariaLabel="Врач"
       />
       {dutyDoc && (
-        <div
-          className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]/20"
-          data-testid="duty-doctor-badge"
-        >
-          <UserCheck size={13} className="shrink-0 text-[var(--teal)]" />
-          <span>Дежурный врач: {formatDoctorShortName(dutyDoc.fullName)} ({dutyDoctorHours || "смена"})</span>
+        <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+          <div
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--primary-soft)] text-[var(--ink)] border border-[var(--primary)]/25 leading-snug"
+            data-testid="duty-doctor-badge"
+          >
+            <UserCheck size={12} className="shrink-0 text-[var(--primary)]" />
+            <span>Дежурный врач: {formatDoctorShortName(dutyDoc.fullName)} ({dutyDoctorHours || "смена"})</span>
+          </div>
         </div>
       )}
       {dutyDoc && doctorUserId && doctorUserId !== dutyDoc.id && (

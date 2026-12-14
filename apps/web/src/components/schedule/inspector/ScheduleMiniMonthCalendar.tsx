@@ -251,8 +251,8 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
                 !cell.isSelected && cell.isCurrentMonth
                   ? `${loadTintClass} text-[var(--ink)]`
                   : !cell.isSelected
-                    ? "text-[var(--ink-muted)]/75"
-                    : ""
+                    ? "opacity-35 text-[var(--ink-muted)] border-transparent"
+                    : "bg-[var(--primary)] text-white font-bold"
               } ${cell.isToday && !cell.isSelected ? "ring-1 ring-[var(--primary)]/70 font-bold" : ""}`}
               title={`${cell.dateIso}${cell.clinicLoadCount > 0 ? ` · записей: ${cell.clinicLoadCount}` : ""}`}
               aria-label={`Дата ${cell.dateIso}`}
@@ -277,6 +277,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
           className="mt-2 pt-1.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] leading-snug text-[var(--ink-muted)]"
           data-testid="schedule-mini-calendar-load-legend"
         >
+          <span className="text-[11px] text-[var(--muted)]">Загрузка дня:</span>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1">
               <span className="w-2 h-1 rounded-full bg-[var(--primary)]" />
@@ -291,23 +292,6 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
               плотно
             </span>
           </div>
-          <DenteButton
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              const todayKey = todayDateKeyInTimeZone(timezone);
-              const [yPart, mPart] = todayKey.split("-").map(Number);
-              if (yPart && mPart) {
-                setViewYear(yPart);
-                setViewMonth(mPart - 1);
-              }
-              onSelectDate(todayKey);
-            }}
-            title="Перейти на сегодня"
-            className="!h-6 !min-h-[24px] !px-1.5 text-[11px] font-semibold text-[var(--primary)]"
-          >
-            Сегодня
-          </DenteButton>
         </div>
       )}
     </div>

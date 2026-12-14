@@ -63,6 +63,8 @@ export interface QuickBookingServiceSectionProps {
   setStatus: React.Dispatch<React.SetStateAction<Appointment["status"]>> | ((s: Appointment["status"]) => void);
   reason: string;
   setReason: (r: string) => void;
+  teethInput?: string | undefined;
+  setTeethInput?: ((t: string) => void) | undefined;
   comment: string;
   setComment: (c: string) => void;
   submitError: string | null;
@@ -93,6 +95,8 @@ export interface QuickPresetChipsBarProps {
   setStatus: React.Dispatch<React.SetStateAction<Appointment["status"]>> | ((s: Appointment["status"]) => void);
   reason: string;
   setReason: (r: string) => void;
+  teethInput?: string | undefined;
+  setTeethInput?: ((t: string) => void) | undefined;
   comment: string;
   setComment: (c: string) => void;
 }

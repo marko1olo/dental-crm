@@ -162,6 +162,7 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
           endsAt: endsAtIso,
           status: payload.status,
           reason: payload.reason,
+          toothNumber: payload.toothNumber,
           comment: payload.comment,
         };
         const updatedAppt = resultAppointment || fallbackUpdatedAppt;
@@ -184,6 +185,7 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
           endsAt: endsAtIso,
           status: payload.status,
           reason: payload.reason,
+          toothNumber: payload.toothNumber,
           comment: payload.comment,
         };
         const createdAppt =

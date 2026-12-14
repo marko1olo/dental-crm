@@ -45,7 +45,11 @@ export function ScheduleMobileBottomSheet(
 			open={Boolean(selectedMobileAppt)}
 			onClose={onClose}
 			title={resolved.mPatName}
-			subtitle={`${resolved.mStart} – ${resolved.mEnd} · ${selectedMobileAppt.reason || "Приём"}`}
+			subtitle={
+				selectedMobileAppt.reason
+					? `${resolved.mStart} – ${resolved.mEnd} · ${selectedMobileAppt.reason}`
+					: `${resolved.mStart} – ${resolved.mEnd}`
+			}
 			size="md"
 			mobilePresentation="bottom-sheet"
 			testId="schedule-grid-mobile-bottom-sheet"

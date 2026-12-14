@@ -49,12 +49,13 @@ export const AppointmentHeaderQuickActions: React.FC<
 						e.stopPropagation();
 						onToggleMenu(a.id);
 					}}
-					className="icon-button appointment-action-more h-6 w-6 min-h-6 min-w-6 p-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-all cursor-pointer select-none shrink-0 touch-manipulation relative before:absolute before:-inset-2 before:content-[''] before:z-10 sm:before:hidden"
+					className="appointment-action-more w-7 h-7 p-0 rounded-md border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer select-none shrink-0 touch-manipulation"
+					style={{ width: "28px", height: "28px", minWidth: "28px", minHeight: "28px" }}
 					title="Все действия визита"
 					aria-label="Дополнительные действия визита"
 					aria-expanded={isMenuOpen}
 				>
-					<MoreVertical size={11} />
+					<MoreVertical size={13} />
 				</button>
 				<GridAppointmentMenu
 					appointment={a}

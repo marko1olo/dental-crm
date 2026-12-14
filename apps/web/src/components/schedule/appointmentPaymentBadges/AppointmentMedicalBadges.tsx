@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Zap } from "lucide-react";
 import React from "react";
+import { formatTeethCompactLabel, formatTeethTooltip } from "../appointmentCard/nameFormatters";
 
 export { AppointmentBalanceBadge } from "./AppointmentBalanceBadge";
 
@@ -63,18 +64,20 @@ export function AppointmentMedicalBadges({
 }) {
 	const visibleTeeth = reasonText
 		? cardTeeth.filter(
-				(tooth) => !new RegExp(`(^|[^\\d])${String(tooth).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\d]|$)`).test(reasonText),
+				(tooth) => !new RegExp(`(^|[^\\d])${String(tooth).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\d]|$)`, "u").test(reasonText),
 			)
 		: cardTeeth;
+	const compactTeethLabel = formatTeethCompactLabel(visibleTeeth);
+	const teethTooltip = formatTeethTooltip(visibleTeeth);
 	return (
 		<>
-			{visibleTeeth.length > 0 && (
+			{compactTeethLabel && (
 				<span
 					className="px-1.5 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)] text-[11px] font-bold font-mono shrink-0"
-					title={`Зубы: ${visibleTeeth.join(", ")}`}
+					title={teethTooltip}
 					data-testid="appointment-teeth-badge"
 				>
-					Зуб {visibleTeeth.join(", ")}
+					{compactTeethLabel}
 				</span>
 			)}
 			{labReadinessAlert && (

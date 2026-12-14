@@ -46,7 +46,7 @@ export function ScheduleTimeline(props: ScheduleTimelineProps) {
 	return (
 		<div
 			ref={containerRef}
-			className="schedule-timeline-container space-y-4 px-2 sm:px-4 py-2 pb-36"
+			className="schedule-timeline-container space-y-2 px-3 sm:px-5 py-3 pb-36"
 			style={{ scrollPaddingBottom: "144px" }}
 			data-testid="schedule-timeline"
 		>

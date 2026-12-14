@@ -26,7 +26,7 @@ export const ScheduleMobileWeekStrip: React.FC<ScheduleMobileWeekStripProps> = (
           size="sm"
           multiline
           aria-pressed={day.isSelected}
-          className={`schedule-mobile-day-cell w-full justify-center px-1 py-1.5 ${day.isSelected ? "is-selected" : ""} ${day.isToday ? "is-today" : ""}`}
+          className={`schedule-mobile-day-cell w-full justify-center px-0.5 py-0.5 ${day.isSelected ? "is-selected" : ""} ${day.isToday ? "is-today" : ""}`}
           onClick={() => {
             useScheduleStore.getState().setScheduleDateFilter(day.dateIso);
             onDateChange(day.dateIso);

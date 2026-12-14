@@ -54,14 +54,14 @@ export function GridAppointmentHudCommunication({
 	};
 
 	return (
-		<div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line)]">
+		<div className="flex flex-col gap-1.5 pt-1 border-t border-[var(--line)]">
 			{phone && (
-				<>
+				<div className="grid grid-cols-2 gap-1.5 w-full">
 					<DenteButton
 						variant="secondary"
 						size="sm"
+						fullWidth
 						onClick={handleCall}
-						className="flex-1 min-w-0"
 						title={`Позвонить: ${phone}`}
 						leftIcon={<Phone />}
 					>
@@ -70,28 +70,28 @@ export function GridAppointmentHudCommunication({
 					<DenteButton
 						variant="secondary"
 						size="sm"
+						fullWidth
 						onClick={handleWhatsApp}
-						className="flex-1 min-w-0"
 						title="Написать в WhatsApp"
 						leftIcon={<MessageSquare />}
 					>
 						WhatsApp
 					</DenteButton>
-				</>
+				</div>
 			)}
 			{onFreeSlotToWaitlist && (
 				<DenteButton
 					variant="secondary"
 					size="sm"
+					fullWidth
 					onClick={(e) => {
 						e.stopPropagation();
 						onFreeSlotToWaitlist(a);
 					}}
-					className="shrink-0"
 					title="Освободить слот для листа ожидания"
 					leftIcon={<CalendarPlus />}
 				>
-					<span className="hidden sm:inline">Лист ожидания</span>
+					В лист ожидания
 				</DenteButton>
 			)}
 		</div>

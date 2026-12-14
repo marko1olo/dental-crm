@@ -44,20 +44,19 @@ export function ScheduleChairSingleShiftCard({
 
   return (
     <div
-      className="w-full flex flex-col gap-0.5 text-left"
+      className="w-full flex flex-wrap items-center justify-start gap-1.5 text-left"
       data-testid={`chair-header-doctor-badge-${chair.id}`}
     >
       <DenteButton
         variant="secondary"
         size="sm"
-        fullWidth
         onClick={() => openAssignModal(chair.id)}
-        className="justify-between px-2 py-1 text-left"
+        className="h-8 min-h-[32px] px-2.5 py-0.5 text-left shrink-0 max-w-full"
         data-testid={`chair-doctor-duty-badge-${chair.id}`}
         title="Нажмите для смены дежурного врача"
         aria-label={`Дежурный врач: ${assignment.doctorName}, ${assignment.shiftHours || "08:00–20:00"}`}
       >
-        <div className="flex items-center gap-1 min-w-0 flex-1">
+        <span className="flex items-center gap-1.5 min-w-0">
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
               isOnDuty ? "bg-emerald-500" : "bg-[var(--ink-muted)]/40"
@@ -65,25 +64,13 @@ export function ScheduleChairSingleShiftCard({
             data-testid={`chair-duty-now-badge-${chair.id}`}
             title={isOnDuty ? "На смене" : "Не на смене"}
           />
-          <span className="font-bold text-[var(--ink)] truncate text-xs">
+          <span className="font-semibold text-[var(--ink)] truncate text-xs">
             {formatDoctorShortName(assignment.doctorName)}
           </span>
-          {assignment.doctorSpecialty && assignment.doctorSpecialty !== "Врач" && (
-            <span className="text-[11px] text-[var(--ink-muted)] truncate hidden xl:inline">
-              · {assignment.doctorSpecialty}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1 shrink-0 ml-auto">
-          <span className="font-mono text-[10.5px] tracking-tight text-[var(--ink-muted)] font-medium hidden sm:inline">
-            {assignment.shiftHours || "08:00–20:00"}
+          <span className="font-mono text-[11px] tracking-tight text-[var(--muted)] font-normal hidden sm:inline shrink-0">
+            · {assignment.shiftHours || "08:00–20:00"}
           </span>
-          {isOnDuty && (
-            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 shrink-0 hidden 2xl:inline">
-              На смене
-            </span>
-          )}
-        </div>
+        </span>
       </DenteButton>
       {/* Индикатор покрытия смен кресла (sr-only для сохранения тестовых якорей без 3-го этажа в шапке) */}
       {assignment.shiftPreset !== "two_shifts" && (
@@ -109,28 +96,23 @@ export function ScheduleChairSingleShiftCard({
           </div>
         </div>
       )}
-      {/* Сегментированный селектор смены */}
-      <details className="group relative">
-        <summary className="w-full h-7 min-h-[28px] px-2 py-0.5 flex items-center justify-between gap-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--teal)] cursor-pointer select-none list-none transition-colors [&::-webkit-details-marker]:hidden">
-          <span className="truncate flex items-center gap-1">
-            <Clock
-              size={11}
-              className="text-[var(--teal)] shrink-0"
-            />
-            <span className="font-semibold text-[var(--ink)]">
-              Смена:
-            </span>
-            <span className="truncate">
-              {assignment.shiftPreset === "morning"
-                ? "Утро"
-                : assignment.shiftPreset === "evening"
-                  ? "Вечер"
-                  : assignment.shiftPreset === "full"
-                    ? "Весь день"
-                    : assignment.shiftPreset === "two_shifts"
-                      ? "2 смены"
-                      : assignment.shiftLabel || "Смена"}
-            </span>
+      {/* Компактный инлайн-селектор смены (НЕ растянут на всю колонку) */}
+      <details className="group relative shrink-0">
+        <summary className="h-8 min-h-[32px] px-2 py-0.5 inline-flex items-center gap-1 rounded-lg border border-transparent hover:border-[var(--line)] bg-transparent hover:bg-[var(--paper)] text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer select-none list-none transition-colors [&::-webkit-details-marker]:hidden">
+          <Clock
+            size={11}
+            className="text-[var(--muted)] shrink-0"
+          />
+          <span className="whitespace-nowrap">
+            {assignment.shiftPreset === "morning"
+              ? "Утро"
+              : assignment.shiftPreset === "evening"
+                ? "Вечер"
+                : assignment.shiftPreset === "full"
+                  ? "Весь день"
+                  : assignment.shiftPreset === "two_shifts"
+                    ? "2 смены"
+                    : assignment.shiftLabel || "Смена"}
           </span>
           <ChevronDown
             size={11}
@@ -138,7 +120,7 @@ export function ScheduleChairSingleShiftCard({
           />
         </summary>
         <div
-          className="absolute left-0 right-0 top-full mt-1 z-20 flex items-center justify-between p-1 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-lg gap-0.5"
+          className="absolute left-0 top-full mt-1 z-30 min-w-[230px] flex items-center justify-between p-1 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-lg gap-0.5"
           role="group"
           aria-label="Переключение смены кресла"
         >

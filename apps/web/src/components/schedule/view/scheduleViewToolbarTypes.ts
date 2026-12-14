@@ -27,6 +27,7 @@ export interface ScheduleViewToolbarProps {
   scheduleGridStep: 15 | 30 | 60;
   setScheduleGridStep: (step: 15 | 30 | 60) => void;
   scheduleFilterSummaryNode: React.ReactNode;
+  daySummaryText?: string | undefined;
   isSmartAiOpen: boolean;
   setIsSmartAiOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setDoctorFreeSlotsOpen: (open: boolean) => void;

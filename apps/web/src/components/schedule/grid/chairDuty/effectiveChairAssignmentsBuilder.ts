@@ -2,6 +2,7 @@ import { dentalSpecialtySchema, type Chair, type StaffMember } from "@dental/sha
 import { specialtyLabels } from "../../../../workspaceUiLabels";
 import type { ChairDoctorShiftAssignment } from "../gridTypes";
 import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
+import { resolveSuggestedDoctorForChair } from "./chairDutyDoctorResolution";
 
 export function computeEffectiveChairAssignments(
 	effectiveChairs: Chair[],
@@ -28,7 +29,7 @@ export function computeEffectiveChairAssignments(
 			const defaultDoc = chairDefaultDocId
 				? doctors.find((d) => d.id === chairDefaultDocId)
 				: isSoloDoctor && doctors.length >= 1
-					? doctors[0]
+					? resolveSuggestedDoctorForChair(chair.id, effectiveChairs, doctors)
 					: null;
 
 			if (defaultDoc) {

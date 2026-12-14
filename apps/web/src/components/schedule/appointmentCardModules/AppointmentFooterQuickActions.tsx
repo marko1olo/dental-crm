@@ -1,5 +1,6 @@
-import { CreditCard, FileText, UserCheck } from "lucide-react";
+import { CreditCard, Stethoscope, UserCheck } from "lucide-react";
 import React from "react";
+import { playIntercomChime } from "../../../lib/intercomSound";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
@@ -7,14 +8,17 @@ import { useSettingsStore } from "../../../store/settingsStore";
 import { getFilteredAppViews } from "../../../utils/routeUtils";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
-import { formatDoctorShortName } from "../appointmentCardHelpers";
+import {
+	formatDoctorShortName,
+	getCanonicalScheduleQuickAction,
+} from "../appointmentCardHelpers";
 import type { AppointmentQuickActionsMenuProps } from "./appointmentCardTypes";
 import { triggerAppointmentCheckout } from "./appointmentCheckoutHelper";
 
 export const AppointmentFooterQuickActions: React.FC<
 	AppointmentQuickActionsMenuProps
 > = (props) => {
-	const { appointment: a, pName, patObj, docObj, onQuickStatusChange } = props;
+	const { appointment: a, pName, patObj, docObj, leftSlot, onQuickStatusChange } = props;
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const dashboardMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
@@ -26,6 +30,13 @@ export const AppointmentFooterQuickActions: React.FC<
 	const handleCheckoutClick = (e: React.MouseEvent) => {
 		e.stopPropagation();
 		triggerAppointmentCheckout(a, pName, patObj?.phone, patObj?.id);
+	};
+
+	const handleArrivedClick = (e: React.MouseEvent) => {
+		e.stopPropagation();
+		if (onQuickStatusChange) onQuickStatusChange(a.id, "arrived");
+		playIntercomChime("urgent");
+		showToast(`Пациент «${pName}» прибыл в холл`, "info");
 	};
 
 	const handleOpenVisitClick = (e: React.MouseEvent) => {
@@ -40,55 +51,77 @@ export const AppointmentFooterQuickActions: React.FC<
 		showToast(`Открыт приём: ${pName}`, "info");
 	};
 
+	const uniformBtnClass =
+		"px-2 text-[11.5px] font-medium rounded-md border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)]/60 text-[var(--ink)] hover:text-[var(--primary)] shrink-0 transition-colors";
+	const uniformBtnStyle: React.CSSProperties = {
+		height: "32px",
+		minHeight: "32px",
+		maxHeight: "32px",
+		padding: "0 8px",
+	};
+
+	const quickAction = getCanonicalScheduleQuickAction(a.status, canOpenFinance);
+
+	const actionBtn =
+		quickAction.kind === "pay" ? (
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				onClick={handleCheckoutClick}
+				className={`appointment-action-pay ${uniformBtnClass}`}
+				style={uniformBtnStyle}
+				title={`${quickAction.title}: ${pName}`}
+				aria-label={`${quickAction.title} ${pName}`}
+				data-testid={`appointment-action-pay-${a.id}`}
+				leftIcon={<CreditCard />}
+			>
+				{quickAction.label}
+			</DenteButton>
+		) : quickAction.kind === "arrived" ? (
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				onClick={handleArrivedClick}
+				className={`appointment-action-arrived ${uniformBtnClass}`}
+				style={uniformBtnStyle}
+				title={`${quickAction.title}: ${pName}`}
+				aria-label={`${quickAction.title} ${pName}`}
+				data-testid={`appointment-action-arrived-${a.id}`}
+				leftIcon={<UserCheck />}
+			>
+				{quickAction.label}
+			</DenteButton>
+		) : quickAction.kind === "start_visit" || quickAction.kind === "visit" ? (
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				onClick={handleOpenVisitClick}
+				className={`appointment-action-visit ${uniformBtnClass}`}
+				style={uniformBtnStyle}
+				title={`${quickAction.title}: ${pName}`}
+				aria-label={`${quickAction.title} ${pName}`}
+				data-testid={`appointment-action-start-${a.id}`}
+				leftIcon={<Stethoscope />}
+			>
+				{quickAction.label}
+			</DenteButton>
+		) : null;
+
 	return (
 		<div
-			className="appointment-card-row-footer flex items-center justify-between gap-1 w-full min-w-0 pt-1 border-t border-[var(--line)]/50 mt-auto"
+			className="appointment-card-row-footer flex items-center justify-between gap-1.5 w-full min-w-0"
 			data-testid={`appointment-card-footer-${a.id}`}
 		>
-			<div className="flex items-center gap-1 text-[11px] text-[var(--muted)] font-medium min-w-0 flex-1 overflow-hidden">
-				{docObj && (
-					<span
-						className="truncate flex items-center gap-1 text-[var(--ink)] opacity-90 min-w-0 flex-1"
-						title={`Врач: ${docObj.fullName}`}
-					>
-						<UserCheck
-							size={10}
-							className="shrink-0 text-[var(--teal)] opacity-70"
-						/>
-						<span className="truncate whitespace-nowrap">
+			<div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)] font-normal min-w-0 flex-1 overflow-hidden">
+				{leftSlot ??
+					(docObj ? (
+						<span className="truncate whitespace-nowrap" title={`Врач: ${docObj.fullName}`}>
 							{formatDoctorShortName(docObj.fullName)}
 						</span>
-					</span>
-				)}
+					) : null)}
 			</div>
 
-			{a.status === "completed" && canOpenFinance ? (
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					onClick={handleCheckoutClick}
-					className="appointment-action-pay h-[26px] min-h-[26px] px-2 text-[11px] shrink-0"
-					title={`К оплате на кассе: ${pName}`}
-					aria-label={`К оплате на кассе ${pName}`}
-					data-testid={`appointment-action-pay-${a.id}`}
-					leftIcon={<CreditCard />}
-				>
-					К оплате
-				</DenteButton>
-			) : (
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					onClick={handleOpenVisitClick}
-					className="appointment-action-visit h-[26px] min-h-[26px] px-2 text-[11px] border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)] shrink-0"
-					title={`Открыть приём: ${pName}`}
-					aria-label={`Открыть приём ${pName}`}
-					data-testid={`appointment-action-start-${a.id}`}
-					leftIcon={<FileText />}
-				>
-					В приём
-				</DenteButton>
-			)}
+			{actionBtn}
 		</div>
 	);
 };

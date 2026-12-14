@@ -60,7 +60,7 @@ export const ScheduleInspectorPatientCard: React.FC<ScheduleInspectorPatientCard
       <div className="flex items-center justify-between gap-1 pt-1 border-t border-[var(--line)]">
         <a
           href={`tel:${pPhone}`}
-          className="text-[12px] font-mono font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1.5"
+          className="text-[12px] font-mono font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1.5 min-h-[28px]"
           title="Позвонить пациенту"
         >
           <Phone size={12} className="shrink-0" />

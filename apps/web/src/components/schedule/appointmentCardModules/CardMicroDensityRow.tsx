@@ -72,10 +72,14 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 					openAppointmentEditor={openAppointmentEditor}
 					setIsMobileSheetOpen={setIsMobileSheetOpen}
 				/>
-				<span className="text-[var(--muted)] opacity-50 shrink-0 select-none">•</span>
-				<span className="text-xs text-[var(--muted)] truncate flex-1 min-w-0 font-medium" title={appointment?.reason || "Осмотр"} data-testid="appointment-card-reason">
-					{appointment?.reason || "Осмотр"}
-				</span>
+				{appointment?.reason && (
+					<>
+						<span className="text-[var(--muted)] opacity-50 shrink-0 select-none">•</span>
+						<span className="text-xs text-[var(--muted)] truncate flex-1 min-w-0 font-medium" title={appointment.reason} data-testid="appointment-card-reason">
+							{appointment.reason}
+						</span>
+					</>
+				)}
 				{isCito && (
 					<span className="text-[10px] px-1 py-0.2 rounded bg-rose-600 text-white font-extrabold shrink-0 inline-flex items-center gap-0.5" title="Срочный приём (острая боль)" data-testid="appointment-cito-badge">
 						<Zap size={10} className="shrink-0" aria-hidden="true" />

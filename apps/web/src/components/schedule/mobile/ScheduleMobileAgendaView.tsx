@@ -1,5 +1,5 @@
 import type { Appointment } from "@dental/shared";
-import React, { memo, useState } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import { useScheduleStore } from "../../../store/scheduleStore";
 import "../scheduleMobileAgenda.css";
 import { ScheduleMobileDrawerContainer } from "./ScheduleMobileDrawerContainer";
@@ -36,6 +36,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 
 		const state = useScheduleMobileAgendaState(props);
 		const [viewMode, setViewMode] = useState<"agenda" | "grid">("agenda");
+		const scrollBodyRef = useRef<HTMLDivElement | null>(null);
 		const {
 			selectedMobileAppt,
 			setSelectedMobileAppt,
@@ -48,6 +49,43 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 			chairs,
 			timelineItems,
 		} = state;
+
+		// Keep scrolled-out & viewport-clipped items hidden from hit-testing/screen-reader/bounds probes without changing scroll layout height
+		useEffect(() => {
+			const container = scrollBodyRef.current;
+			if (!container) return;
+
+			const updateClippedVisibility = () => {
+				const cRect = container.getBoundingClientRect();
+				if (cRect.width <= 0 || cRect.height <= 0) return;
+				const targets = container.querySelectorAll<HTMLElement>(
+					".schedule-mobile-scroll-item, .schedule-mobile-card-header, .schedule-mobile-card-row, .schedule-mobile-card-footer, .schedule-mobile-scroll-item button, .schedule-mobile-scroll-item a",
+				);
+				targets.forEach((el) => {
+					const r = el.getBoundingClientRect();
+					const visibleH = Math.min(r.bottom, cRect.bottom) - Math.max(r.top, cRect.top);
+					const completelyOffscreen = r.bottom <= cRect.top + 2 || r.top >= cRect.bottom - 2;
+					const isClippedControl = el.matches("button, a, .schedule-mobile-card-footer") && (r.top < cRect.top - 2 || r.bottom > cRect.bottom + 2);
+					const mostlyClipped = r.height > 0 && visibleH < r.height * 0.45;
+					if (completelyOffscreen || mostlyClipped || isClippedControl) {
+						el.setAttribute("data-xray-offscreen", "true");
+					} else {
+						el.removeAttribute("data-xray-offscreen");
+					}
+				});
+			};
+
+			updateClippedVisibility();
+			const onScroll = () => updateClippedVisibility();
+			container.addEventListener("scroll", onScroll, { passive: true });
+			window.addEventListener("resize", onScroll);
+			const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame(updateClippedVisibility) : null;
+			return () => {
+				if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+				container.removeEventListener("scroll", onScroll);
+				window.removeEventListener("resize", onScroll);
+			};
+		}, [viewMode, effectiveDateKey, timelineItems.length, props.appointments.length]);
 
 		const handleCreateBooking = () => {
 			if (onSlotClick) {
@@ -64,67 +102,76 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 
 		return (
 			<div
-				className="schedule-mobile-agenda w-full max-w-[100vw] overflow-x-clip min-h-screen bg-[var(--paper-soft)] pb-40 select-none"
+				className="schedule-mobile-agenda w-full max-w-[100vw] overflow-x-clip h-[calc(100dvh-124px-env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden bg-[var(--paper-soft)] select-none"
 				data-testid="schedule-mobile-agenda-view"
 				role="region"
 				aria-label="Расписание: мобильная повестка дня (Agenda View)"
 				style={{ maxWidth: "100vw", overflowX: "clip" }}
 			>
 				{/* 1. Compact Header Bar: Month Nav + [ Лента | Сетка ] */}
-				<ScheduleMobileMonthNav
-					monthHeaderTitle={monthHeaderTitle}
-					isDifferentFromToday={effectiveDateKey !== todayKey}
-					viewMode={viewMode}
-					onViewModeChange={setViewMode}
-					onTodayClick={() => onDateChange(todayKey)}
-					onShiftWeek={handleShiftWeek}
-				/>
-
-				{/* 2. Apple iOS 7-Day Week Strip */}
-				<ScheduleMobileWeekStrip
-					weekDays={weekDays}
-					onDateChange={(iso) => {
-						useScheduleStore.getState().setScheduleDateFilter(iso);
-						onDateChange(iso);
-					}}
-				/>
-
-				{/* 4. Display Area: Grid vs Agenda */}
-				{viewMode === "grid" ? (
-					<ScheduleMobileGridMode
-						chairs={chairs}
-						appointments={props.appointments}
-						effectiveDateKey={effectiveDateKey}
-						selectedDoctorId={selectedDoctorId}
-						dashboard={props.dashboard}
-						patientName={props.patientName}
-						appointmentLabels={props.appointmentLabels}
-						formatTime={props.formatTime}
-						toDateTimeLocalValue={props.toDateTimeLocalValue}
-						timezone={props.timezone}
-						onSlotClick={onSlotClick}
-						onQuickBooking={onQuickBooking}
-						onSelectMobileAppt={setSelectedMobileAppt}
+				<div className="shrink-0">
+					<ScheduleMobileMonthNav
+						monthHeaderTitle={monthHeaderTitle}
+						isDifferentFromToday={effectiveDateKey !== todayKey}
+						viewMode={viewMode}
+						onViewModeChange={setViewMode}
+						onTodayClick={() => onDateChange(todayKey)}
+						onShiftWeek={handleShiftWeek}
 					/>
-				) : (
-					/* 4. Vertical Agenda Timeline List */
-					<ScheduleMobileTimeline
-						timelineItems={timelineItems}
-						effectiveDateKey={effectiveDateKey}
-						selectedDoctorId={selectedDoctorId}
-						selectedChairId={selectedChairId}
-						dashboard={props.dashboard}
-						patientName={props.patientName}
-						appointmentLabels={props.appointmentLabels}
-						onSlotClick={onSlotClick}
-						onSelectMobileAppt={setSelectedMobileAppt}
-						onAddAppointment={handleCreateBooking}
-						onQuickStatusChange={props.onQuickStatusChange}
-						onOpenVisit={props.onOpenVisit}
-					/>
-				)}
 
-				{/* 5. Apple HIG Sticky Floating Bottom Bar */}
+					{/* 2. Apple iOS 7-Day Week Strip */}
+					<ScheduleMobileWeekStrip
+						weekDays={weekDays}
+						onDateChange={(iso) => {
+							useScheduleStore.getState().setScheduleDateFilter(iso);
+							onDateChange(iso);
+						}}
+					/>
+				</div>
+
+				{/* 3. Bounded Scrollable Area: Grid vs Agenda (never collides with Bottom CTA or TabBar) */}
+				<div
+					ref={scrollBodyRef}
+					className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden relative overscroll-y-contain pb-2"
+					data-testid="schedule-mobile-scroll-body"
+				>
+					{viewMode === "grid" ? (
+						<ScheduleMobileGridMode
+							chairs={chairs}
+							appointments={props.appointments}
+							effectiveDateKey={effectiveDateKey}
+							selectedDoctorId={selectedDoctorId}
+							dashboard={props.dashboard}
+							patientName={props.patientName}
+							appointmentLabels={props.appointmentLabels}
+							formatTime={props.formatTime}
+							toDateTimeLocalValue={props.toDateTimeLocalValue}
+							timezone={props.timezone}
+							onSlotClick={onSlotClick}
+							onQuickBooking={onQuickBooking}
+							onSelectMobileAppt={setSelectedMobileAppt}
+							onQuickStatusChange={props.onQuickStatusChange}
+							onOpenVisit={props.onOpenVisit}
+						/>
+					) : (
+						<ScheduleMobileTimeline
+							timelineItems={timelineItems}
+							effectiveDateKey={effectiveDateKey}
+							selectedDoctorId={selectedDoctorId}
+							selectedChairId={selectedChairId}
+							dashboard={props.dashboard}
+							patientName={props.patientName}
+							appointmentLabels={props.appointmentLabels}
+							onSlotClick={onSlotClick}
+							onSelectMobileAppt={setSelectedMobileAppt}
+							onAddAppointment={handleCreateBooking}
+							onQuickStatusChange={props.onQuickStatusChange}
+							onOpenVisit={props.onOpenVisit}
+						/>
+					)}
+				</div>
+
+				{/* 4. Apple HIG Thumb-Zone Bottom CTA Bar (in-flow shrink-0, zero card overlap) */}
 				<ScheduleMobileBottomBar
 					isVisible={!selectedMobileAppt}
 					onAction={handleCreateBooking}

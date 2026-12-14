@@ -4,7 +4,7 @@ import type { AppointmentCardEditorProps } from "./types";
 
 const REASON_CHIPS = [
 	"Кариес", "Пульпит", "Удаление", "Осмотр", "Профгигиена",
-	"Консультация", "Брекеты", "Коронка", "КЛКТ", "Имплантация",
+	"Консультация", "КЛКТ челюстей", "Снятие швов", "Брекеты", "Коронка", "Имплантация",
 ];
 
 const COMMENT_CHIPS = ["Первичный", "Боль", "Осмотр", "Консультация", "Снимки"];
@@ -28,6 +28,7 @@ export function EditorReasonCommentSection({
 			<div className="form-span-2 min-w-0 space-y-1.5">
 				<DenteInput
 					label="Причина"
+					placeholder="Необязательно: например, профгигиена, КЛКТ или зубы 16, 17, 26"
 					value={String(appointmentDraft.reason || "")}
 					onChange={(e) =>
 						updateAppointmentScheduleDraft(appointment.id, "reason", e.target.value)

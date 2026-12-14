@@ -19,7 +19,7 @@ export function QuickBookingServiceSection(props: QuickBookingServiceSectionProp
     appointmentType, handleSelectAppointmentType, startsAtLocal, setStartsAtLocal,
     durationMinutes, handleSelectDuration, doctorUserId, setDoctorUserId,
     assistantUserId, setAssistantUserId, chairId, setChairId, status, setStatus,
-    reason, setReason, comment, setComment, submitError, slotConflict, setSlotConflict,
+    reason, setReason, teethInput, setTeethInput, comment, setComment, submitError, slotConflict, setSlotConflict,
     handleSubmitBooking, doctors, assistants, chairs, currentChair, dutyDoc,
     dutyDoctorHours, isSoloClinic, selectedPatientName, chairDoctorAssignments,
     dashboard, initialSlot, sectionGroup = "all",
@@ -56,7 +56,7 @@ export function QuickBookingServiceSection(props: QuickBookingServiceSectionProp
       {/* Зона 2: Время, длительность и кабинет/врач */}
       {(showPrimary || showDetails) && (
         <section
-          className="px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)]/50 border border-[var(--line)] space-y-2"
+          className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-[var(--paper-soft)]/50 border border-[var(--line)] space-y-1.5 sm:space-y-2"
           aria-label="Время, длительность и кабинет"
         >
           {showPrimary && (
@@ -102,7 +102,7 @@ export function QuickBookingServiceSection(props: QuickBookingServiceSectionProp
       {/* Зона 3: Тип приёма, повод и статус */}
       {showDetails && (
         <section
-          className="px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)]/50 border border-[var(--line)] space-y-2"
+          className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-[var(--paper-soft)]/50 border border-[var(--line)] space-y-1.5 sm:space-y-2"
           aria-label="Детали приёма"
         >
           <QuickAppointmentTypeSelector
@@ -115,6 +115,8 @@ export function QuickBookingServiceSection(props: QuickBookingServiceSectionProp
             setStatus={setStatus}
             reason={reason}
             setReason={setReason}
+            teethInput={teethInput}
+            setTeethInput={setTeethInput}
             comment={comment}
             setComment={setComment}
             submitError={submitError}

@@ -1,4 +1,5 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
+import type { Appointment } from "@dental/shared";
 import { safeBuildSlotIso } from "../gridSlotMath";
 import {
   checkAppointmentResourceCollision,
@@ -42,6 +43,50 @@ export function useAppointmentTrackController(
   const effectiveDensityMode = propDensityMode ?? storedDensityMode;
   const baseSlotHeightPx = calcBaseSlotHeightPx(gridStep);
   const inFlightDropRef = useRef(false);
+  const [pendingSwap, setPendingSwap] = useState<{
+    source: Appointment;
+    target: Appointment;
+    conflictWarning: string | null;
+  } | null>(null);
+  const [isSwapSubmitting, setIsSwapSubmitting] = useState(false);
+
+  const confirmPendingSwap = async () => {
+    if (!pendingSwap || typeof onAppointmentMove !== "function" || isSwapSubmitting) {
+      setPendingSwap(null);
+      return;
+    }
+    const { source, target } = pendingSwap;
+    setIsSwapSubmitting(true);
+    try {
+      const okSource = await Promise.resolve(
+        onAppointmentMove(source.id, {
+          startsAt: target.startsAt,
+          endsAt: target.endsAt,
+          chairId: target.chairId,
+          doctorUserId: target.doctorUserId,
+          allowOverbooking: true,
+        }),
+      );
+      if (okSource === false) return;
+      const okTarget = await Promise.resolve(
+        onAppointmentMove(target.id, {
+          startsAt: source.startsAt,
+          endsAt: source.endsAt,
+          chairId: source.chairId,
+          doctorUserId: source.doctorUserId,
+          allowOverbooking: true,
+        }),
+      );
+      if (okTarget !== false) {
+        const sName = patientName ? patientName(dashboard?.patients ?? [], source.patientId) : "Пациент 1";
+        const tName = patientName ? patientName(dashboard?.patients ?? [], target.patientId) : "Пациент 2";
+        showToast(`Приёмы «${sName}» и «${tName}» поменяны местами`, "success", 4000);
+        setPendingSwap(null);
+      }
+    } finally {
+      setIsSwapSubmitting(false);
+    }
+  };
 
   // Slot drop helper for Drag-and-Drop & Waitlist items
   const handleSlotDrop = (e: React.DragEvent, chair: { id: string; [key: string]: unknown }, hour: string) => {
@@ -70,6 +115,33 @@ export function useAppointmentTrackController(
         const { startIso: targetStartIso, endIso: targetEndIso } =
           safeBuildSlotIso(dateKey, quantizedHour, slotDuration, timezone);
         const isSourceCito = isCitoAppointment(sourceAppt);
+
+        // W62: Drop directly onto another appointment triggers Swap preview ("Было -> Станет")
+        const targetStartMs = Date.parse(targetStartIso);
+        const targetEndMs = Date.parse(targetEndIso);
+        const swapTarget = (appointments ?? []).find((other) => {
+          if (other.id === sourceAppt.id) return false;
+          if (other.status === "cancelled" || other.status === "no_show") return false;
+          if ((other.chairId ?? null) !== targetChairId) return false;
+          const oStart = Date.parse(other.startsAt);
+          const oEnd = Date.parse(other.endsAt);
+          return Number.isFinite(oStart) && Number.isFinite(oEnd) && oStart < targetEndMs && oEnd > targetStartMs;
+        });
+
+        if (swapTarget && typeof onAppointmentMove === "function") {
+          const sameDayWarning =
+            (sourceAppt.status === "arrived" || swapTarget.status === "arrived") &&
+            toDateTimeLocalValue(sourceAppt.startsAt, timezone).slice(0, 10) !==
+              toDateTimeLocalValue(swapTarget.startsAt, timezone).slice(0, 10)
+              ? "Один из пациентов уже в холле (прибыл) — перенос на другой день нежелателен."
+              : null;
+          setPendingSwap({
+            source: sourceAppt,
+            target: swapTarget,
+            conflictWarning: sameDayWarning,
+          });
+          return;
+        }
 
         const collisionCheck = checkAppointmentResourceCollision(
           {
@@ -260,5 +332,9 @@ export function useAppointmentTrackController(
     morningSlots,
     eveningSlots,
     isSingleChair,
+    pendingSwap,
+    isSwapSubmitting,
+    confirmPendingSwap,
+    closePendingSwap: () => setPendingSwap(null),
   };
 }

@@ -160,7 +160,7 @@ export function GridAppointmentHudClinicalActions({
 					leftIcon={<UserMinus />}
 					className="px-1.5 text-[11px]"
 				>
-					В лист ож.
+					Отложить
 				</DenteButton>
 			</div>
 		</div>

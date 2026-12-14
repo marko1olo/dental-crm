@@ -12,26 +12,301 @@ export type ExtendedAppointmentTeeth = Omit<Partial<Appointment>, "toothNumber">
 	comment?: string | null | undefined;
 };
 
+const FDI_SINGLE_RE = /^(?:[1-4][1-8]|[5-8][1-5])$/;
+const FDI_RANGE_RE = /^([1-4][1-8]|[5-8][1-5])\s*[–—-]\s*([1-4][1-8]|[5-8][1-5])$/;
+
+function normalizeFdiToken(raw: string): string | null {
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	if (FDI_SINGLE_RE.test(trimmed)) return trimmed;
+	const dotted = trimmed.match(/^([1-4]\.[1-8]|[5-8]\.[1-5])$/);
+	if (dotted?.[1]) return dotted[1].replace(".", "");
+	const rangeMatch = trimmed.match(FDI_RANGE_RE);
+	if (rangeMatch?.[1] && rangeMatch[2]) {
+		return `${rangeMatch[1]}–${rangeMatch[2]}`;
+	}
+	return null;
+}
+
+function pushUniqueTooth(target: string[], seen: Set<string>, token: string | null): void {
+	if (!token) return;
+	if (FDI_SINGLE_RE.test(token)) {
+		const alreadyCoveredByRange = target.some((item) => {
+			const rm = item.match(FDI_RANGE_RE);
+			return rm ? rm[1] === token || rm[2] === token : false;
+		});
+		if (alreadyCoveredByRange) return;
+	}
+	if (!seen.has(token)) {
+		seen.add(token);
+		target.push(token);
+	}
+}
+
 /**
- * Extracts teeth numbers list from appointment (FDI 11-48, 51-85).
+ * Parses explicit user input like "16, 17, 26", "11-21", "зубы 24 25" into normalized FDI tokens.
  */
-export function extractTeethList(appointment?: Appointment | null): string[] {
+export function parseTeethInput(raw: string | null | undefined): string[] {
+	if (!raw || typeof raw !== "string") return [];
+	const out: string[] = [];
+	const seen = new Set<string>();
+	const cleaned = raw
+		.replace(/\b(?:зуб(?:ы|а|у|ов|ах|ам|ами)?|fdi)\b/gi, " ")
+		.replace(/[#№:]/g, " ");
+	const parts = cleaned.split(/[,;+/\\\s]+(?![–—-])|\s+и\s+/i);
+	for (const part of parts) {
+		const normalized = normalizeFdiToken(part);
+		if (normalized) {
+			pushUniqueTooth(out, seen, normalized);
+		}
+	}
+	return out;
+}
+
+const NON_DENTAL_PREFIX_RE = /(?:каб(?:инет)?\.?|кресл[оа]|этап|шаг|№|дом|кв\.?|тел\.?|через|от|до|корп(?:ус)?|стр(?:оение)?|офис)\s*$/i;
+const NON_DENTAL_SUFFIX_RE = /^\s*(?:[-–—]?\s*(?:шв(?:а|ов|о)?|дн(?:я|ей)?|сут(?:ок)?|нед(?:ел[иья])?|мес(?:яц(?:а|ев)?)?|год(?:а|ов)?|лет|мин(?:ут)?|ч(?:ас(?:а|ов)?)?|сек(?:унд)?|мм|см|мл|мг|кг|шт|ед|%|₽|руб\.?|р\b|раз(?:а)?|этап)|[xх×]\s*\d|[:.]\d)/i;
+
+function extractTeethFromClinicalText(text: string, allowStandalone: boolean): string[] {
+	if (!text || !text.trim()) return [];
+	const out: string[] = [];
+	const seen = new Set<string>();
+
+	// 1. Explicit dental phrases: "зуб 16", "зубы 16, 17, 26", "зуба 26 и 27", "зубы 11-21", "FDI 46", "#36"
+	const explicitListRe = /(?:^|[^\p{L}\d])(?:зуб(?:а|у|ов|ы|ах|ам|ами)?|fdi|#)\s*:?\s*((?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*)/giu;
+	let match: RegExpExecArray | null;
+	while ((match = explicitListRe.exec(text)) !== null) {
+		const rawChunk = match[1];
+		if (!rawChunk) continue;
+		for (const item of parseTeethInput(rawChunk)) {
+			pushUniqueTooth(out, seen, item);
+		}
+	}
+
+	if (!allowStandalone) {
+		return out;
+	}
+
+	// 2. Standalone FDI numbers or ranges in reason/serviceTitle (guarded against non-dental numbers)
+	const standaloneRe = /(?<![\d.,:+\-])((?:[1-4][1-8]|[5-8][1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)(?![\d.,:+\-])/g;
+	while ((match = standaloneRe.exec(text)) !== null) {
+		const candidate = match[1];
+		if (!candidate) continue;
+		const before = text.slice(Math.max(0, match.index - 24), match.index);
+		const after = text.slice(match.index + match[0].length, match.index + match[0].length + 24);
+		if (NON_DENTAL_PREFIX_RE.test(before) || NON_DENTAL_SUFFIX_RE.test(after)) {
+			continue;
+		}
+		const normalized = normalizeFdiToken(candidate);
+		if (normalized) {
+			pushUniqueTooth(out, seen, normalized);
+		}
+	}
+
+	return out;
+}
+
+/**
+ * Extracts teeth numbers & ranges from appointment (FDI 11-48, 51-85).
+ * Merges explicit fields (`teeth`, `toothNumber`, `labOrder.toothFdi`) with clinical mentions in `reason`/`comment`,
+ * while rejecting non-dental numbers like "12 швов", "14 дней", "16х10", "15 мин".
+ */
+export function extractTeethList(appointment?: Partial<Appointment> | ExtendedAppointmentTeeth | null): string[] {
 	if (!appointment) return [];
+	const out: string[] = [];
+	const seen = new Set<string>();
+
 	const explicitTeeth = readCardApptProp(appointment, "teeth");
 	if (Array.isArray(explicitTeeth) && explicitTeeth.length > 0) {
-		return explicitTeeth.map(String);
+		for (const item of explicitTeeth) {
+			const normalized = normalizeFdiToken(String(item));
+			if (normalized) pushUniqueTooth(out, seen, normalized);
+		}
+	} else if (typeof explicitTeeth === "string" && explicitTeeth.trim()) {
+		for (const item of parseTeethInput(explicitTeeth)) {
+			pushUniqueTooth(out, seen, item);
+		}
 	}
-	const singleTooth = readCardApptProp(appointment, "toothNumber") || readCardApptProp(appointment, "tooth");
-	if (singleTooth) {
-		return [String(singleTooth)];
+
+	const reasonText = typeof appointment.reason === "string" ? appointment.reason : "";
+	const serviceTitle = readOptionalStringProp(appointment, "serviceTitle") || "";
+	const commentText = readOptionalStringProp(appointment, "comment") || "";
+
+	// Scan reason/serviceTitle before adding single toothNumber so ranges ("11-21") aren't shadowed by toothNumber=11
+	for (const item of extractTeethFromClinicalText(`${reasonText} ${serviceTitle}`.trim(), true)) {
+		pushUniqueTooth(out, seen, item);
 	}
-	const text = `${appointment.reason || ""} ${readOptionalStringProp(appointment, "comment") || ""}`;
-	if (!text.trim()) return [];
-	const matches = text.match(/\b([1-4][1-8]|[5-8][1-5])\b/g);
-	if (matches && matches.length > 0) {
-		return Array.from(new Set(matches));
+	for (const item of extractTeethFromClinicalText(commentText, false)) {
+		pushUniqueTooth(out, seen, item);
 	}
-	return [];
+
+	const singleTooth = readCardApptProp(appointment, "toothNumber") ?? readCardApptProp(appointment, "tooth");
+	if (singleTooth !== undefined && singleTooth !== null && singleTooth !== "") {
+		const normalized = normalizeFdiToken(String(singleTooth));
+		if (normalized) pushUniqueTooth(out, seen, normalized);
+	}
+
+	const labOrder = readCardApptProp(appointment, "labOrder");
+	const labTooth = readCardApptProp(labOrder, "toothFdi") ?? readCardApptProp(labOrder, "toothNumber");
+	if (labTooth !== undefined && labTooth !== null && labTooth !== "") {
+		const normalized = normalizeFdiToken(String(labTooth));
+		if (normalized) pushUniqueTooth(out, seen, normalized);
+	}
+
+	return out;
+}
+
+/**
+ * Formats 1, multiple, or range FDI teeth into one compact label:
+ * - ["16"] -> "Зуб 16"
+ * - ["11–21"] -> "Зубы 11–21"
+ * - ["16", "17", "26"] -> "Зубы 16, 17, 26"
+ * - ["16", "17", "26", "27"] -> "Зубы 16, 17, 26 +1"
+ */
+export function formatTeethCompactLabel(teethList: readonly (string | number)[]): string {
+	const items = teethList.map((t) => String(t).trim()).filter(Boolean);
+	const single = items[0];
+	if (items.length === 0 || single === undefined) return "";
+	if (items.length === 1) {
+		if (/[–—-]/.test(single)) {
+			return `Зубы ${single}`;
+		}
+		return `Зуб ${single}`;
+	}
+	if (items.length <= 3) {
+		return `Зубы ${items.join(", ")}`;
+	}
+	return `Зубы ${items.slice(0, 3).join(", ")} +${items.length - 3}`;
+}
+
+export function formatTeethTooltip(teethList: readonly (string | number)[]): string {
+	const items = teethList.map((t) => String(t).trim()).filter(Boolean);
+	const first = items[0];
+	if (items.length === 0 || first === undefined) return "";
+	if (items.length === 1 && !/[–—-]/.test(first)) {
+		return `Зуб по формуле FDI: ${first}`;
+	}
+	return `Зубы по формуле FDI: ${items.join(", ")}`;
+}
+
+export interface FormattedProcedureAndTeeth {
+	procedureLabel: string;
+	teethList: string[];
+	nonDuplicateTeeth: string[];
+	compactTeethBadge: string;
+	fullTeethTitle: string;
+}
+
+function stripTrailingOrStandaloneTeeth(raw: string): string {
+	let cleaned = raw.trim();
+	if (!cleaned) return "";
+	cleaned = cleaned.replace(
+		/\s*(?:[,;·]\s*)?(?:(?:зуб(?:а|у|ов|ы|ах|ам|ами)?|fdi|#)\s*(?:№\s*)?)(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*\s*$/iu,
+		"",
+	);
+	const trailingMatch = cleaned.match(
+		/\s*(?:,\s*)?((?:[1-4][1-8]|[5-8][1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*)\s*$/iu,
+	);
+	if (trailingMatch && trailingMatch.index !== undefined) {
+		const prefix = cleaned.slice(0, trailingMatch.index);
+		if (!NON_DENTAL_PREFIX_RE.test(prefix)) {
+			cleaned = prefix;
+		}
+	}
+	return cleaned.replace(/[\s,;·-]+$/g, "").trim();
+}
+
+/**
+ * Formats procedure text & teeth badge for all schedule cards without inventing fake fallback labels when reason is empty.
+ */
+export function formatProcedureAndTeethDisplay(
+	appointment?: Partial<Appointment> | ExtendedAppointmentTeeth | null,
+	opts?: {
+		sanitizeFn?: ((s?: string | null) => string) | undefined;
+		fallbackLabel?: string | undefined;
+	},
+): FormattedProcedureAndTeeth {
+	const rawSource =
+		(typeof appointment?.reason === "string" ? appointment.reason : "") ||
+		readOptionalStringProp(appointment, "serviceTitle") ||
+		"";
+	const sanitized = opts?.sanitizeFn ? opts.sanitizeFn(rawSource) : rawSource.trim();
+	const teethList = extractTeethList(appointment);
+
+	let procedureLabel = sanitized;
+	if (teethList.length > 0 && sanitized) {
+		procedureLabel = stripTrailingOrStandaloneTeeth(sanitized);
+	}
+	if (!procedureLabel && teethList.length === 0 && opts?.fallbackLabel) {
+		procedureLabel = opts.fallbackLabel;
+	}
+
+	const nonDuplicateTeeth = teethList.filter((tooth) => {
+		if (!procedureLabel) return true;
+		const escaped = String(tooth).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		return !new RegExp(`(^|[^\\d])${escaped}([^\\d]|$)`, "u").test(procedureLabel);
+	});
+
+	return {
+		procedureLabel,
+		teethList,
+		nonDuplicateTeeth,
+		compactTeethBadge: formatTeethCompactLabel(nonDuplicateTeeth),
+		fullTeethTitle: formatTeethTooltip(nonDuplicateTeeth),
+	};
+}
+
+/**
+ * Merges optional reason text with optional multi-tooth input without polluting .strict() schema payloads.
+ */
+export function mergeReasonAndTeethForPayload(
+	reason: string,
+	teethInput?: string | null,
+): {
+	effectiveReason: string | null;
+	toothNumber: number | null;
+	teethList: string[];
+} {
+	const trimmedReason = reason.trim();
+	const parsedExplicitTeeth = parseTeethInput(teethInput);
+	const mergedTeeth: string[] = [...parsedExplicitTeeth];
+	const seen = new Set(mergedTeeth);
+
+	if (trimmedReason) {
+		for (const fromReason of extractTeethFromClinicalText(trimmedReason, true)) {
+			pushUniqueTooth(mergedTeeth, seen, fromReason);
+		}
+	}
+
+	let effectiveReason: string | null = trimmedReason || null;
+	if (parsedExplicitTeeth.length > 0) {
+		const missingFromReason = parsedExplicitTeeth.filter((t) => {
+			if (!trimmedReason) return true;
+			const escaped = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+			return !new RegExp(`(^|[^\\d])${escaped}([^\\d]|$)`, "u").test(trimmedReason);
+		});
+		const firstMissing = missingFromReason[0];
+		if (missingFromReason.length > 0 && firstMissing !== undefined) {
+			const label =
+				missingFromReason.length === 1 && !/[–—-]/.test(firstMissing)
+					? `зуб ${firstMissing}`
+					: `зубы ${missingFromReason.join(", ")}`;
+			effectiveReason = trimmedReason
+				? `${trimmedReason} ${label}`
+				: `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
+		}
+	}
+
+	const firstMerged = mergedTeeth[0];
+	const singleNumericTooth =
+		mergedTeeth.length === 1 && firstMerged !== undefined && FDI_SINGLE_RE.test(firstMerged)
+			? Number(firstMerged)
+			: null;
+
+	return {
+		effectiveReason,
+		toothNumber: singleNumericTooth,
+		teethList: mergedTeeth,
+	};
 }
 
 /**

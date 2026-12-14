@@ -1,8 +1,6 @@
 import { type Appointment, type Dashboard } from "@dental/shared";
 import {
 	AlertTriangle,
-	ArrowUpRight,
-	CheckCircle2,
 	Clock,
 	Copy,
 	CreditCard,
@@ -25,16 +23,14 @@ import {
 	formatPatientDisplayFio,
 	getDoctorSpecialtyTheme,
 	isAppointmentCito,
-	isAppointmentInChair,
 	resolvePatientBalance,
 	getPatientAllergyAlert,
 	getGridAppointmentCardContainerClasses,
-	extractTeethList,
+	formatProcedureAndTeethDisplay,
 	resolveAppointmentLabStatus,
 	calculateProportionalCardHeight,
 	sanitizeScheduleCardText,
 	isRedundantScheduleComment,
-	formatRussianAge,
 	getNormalizedAppointmentStatusLabel,
 	buildLabOrderLookupMaps,
 	findLabOrderO1,
@@ -45,7 +41,6 @@ import { dragGhostManager, setEmptyDragImage } from "./grid/DecoupledDragGhost";
 import type { GridAppointmentCardProps } from "./appointmentCardModules/appointmentCardTypes";
 import { areGridAppointmentCardPropsEqual } from "./appointmentCardModules/appointmentCardTypes";
 import { AppointmentStatusMarker } from "./appointmentCardModules/AppointmentStatusMarker";
-import { AppointmentProcedureBadge } from "./appointmentCardModules/AppointmentProcedureBadge";
 import { AppointmentQuickActionsMenu } from "./appointmentCardModules/AppointmentQuickActionsMenu";
 import { AppointmentCardWaitlistRecovery } from "./appointmentCardModules/AppointmentCardWaitlistRecovery";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
@@ -73,7 +68,7 @@ function readCardProp(obj: unknown, key: string): unknown {
  */
 export const AppointmentGridCard = memo(function AppointmentGridCard(props: GridAppointmentCardProps) {
 	const {
-		densityMode, appointment: a, chair, effectiveChairs, doctors, patientLookupMap,
+		densityMode, gridStep, baseSlotHeightPx, exactCardHeightPx, appointment: a, chair, effectiveChairs, doctors, patientLookupMap,
 		staffLookupMap, labOrderLookupMap, collisionMap, patientNameFn, getPatientName, dashboard, timezone,
 		toDateTimeLocalValue, appointmentLabels, isHovered, isStatusPickerOpen, isMenuOpen,
 		isNearBottom, isNearRightEdge, onAppointmentClick, onAppointmentDoubleClick, onSelectMobileAppt, onQuickStatusChange,
@@ -82,9 +77,10 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 		onCloseStatusPicker, onCloseMenu,
 	} = props;
 	const cardRef = useRef<HTMLDivElement | null>(null);
+	const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const contextMenu = useContextMenuTrigger();
 
-	const patObj = a.patientId ? patientLookupMap.get(a.patientId) : undefined;
+	const patObj = a.patientId ? patientLookupMap?.get(a.patientId) : undefined;
 	const resolveNameFn = getPatientName || patientNameFn;
 	const rawResolvedName = patObj?.fullName || readNestedPatientFullName(a) || readOptionalStringProp(a, "patientName") ||
 		(resolveNameFn ? resolveNameFn(dashboard.patients, a.patientId ?? null) : undefined);
@@ -94,13 +90,13 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const aStart = toDateTimeLocalValue(a.startsAt, timezone).slice(11, 16);
 	const aEnd = toDateTimeLocalValue(a.endsAt, timezone).slice(11, 16);
 
-	const docObj = a.doctorUserId ? staffLookupMap.get(a.doctorUserId) : undefined;
+	const docObj = a.doctorUserId ? staffLookupMap?.get(a.doctorUserId) : undefined;
 	const doctorSpecialty = readOptionalStringProp(docObj, "specialty") || (Array.isArray(docObj?.specialties) ? docObj?.specialties[0] : undefined) || docObj?.role;
 	const docTheme = getDoctorSpecialtyTheme(doctorSpecialty);
 	// Mandate 8n: Solo Doctor Scale Sovereignty.
 	// If an appointment has no assistant assigned (!a.assistantUserId),
 	// collision on assistant (sameAssistant) is irrelevant and must be ignored.
-	const rawCollision = collisionMap.get(a.id);
+	const rawCollision = collisionMap?.get(a.id);
 	const effectiveCollision = rawCollision
 		? {
 				...rawCollision,
@@ -140,23 +136,18 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			) ?? null
 		);
 	}, [a.id, matchedLabOrder?.id, slaAlertsQuery.data?.alerts]);
+	void matchedSlaAlert;
 
 	const rawDuration = readCardProp(a, "durationMinutes");
 	const diffMs = Date.parse(a.endsAt) - Date.parse(a.startsAt);
 	const durationMin = (Number.isFinite(diffMs) && diffMs > 0 ? Math.round(diffMs / 60000) : 0) || (typeof rawDuration === "number" ? rawDuration : undefined) || 30;
-	const proportionalHeight = calculateProportionalCardHeight(durationMin);
+	const proportionalHeight = exactCardHeightPx ?? calculateProportionalCardHeight(durationMin, gridStep, baseSlotHeightPx);
 
-	let patientAgeLabel: string | null = null;
-	if (patObj?.birthDate) {
-		const bDate = new Date(patObj.birthDate);
-		if (!Number.isNaN(bDate.getTime())) {
-			const ageYears = Math.floor((Date.now() - bDate.getTime()) / (365.25 * 24 * 3600 * 1000));
-			if (ageYears > 0 && ageYears < 120) patientAgeLabel = formatRussianAge(ageYears);
-		}
-	}
-
-	const teethList = extractTeethList(a);
-	const procedureLabel = sanitizeScheduleCardText(a.reason || readOptionalStringProp(a, "serviceTitle") || "Приём") || "Приём";
+	const {
+		procedureLabel,
+		compactTeethBadge,
+		fullTeethTitle,
+	} = formatProcedureAndTeethDisplay(a, { sanitizeFn: sanitizeScheduleCardText });
 	const cleanComment = sanitizeScheduleCardText(a.comment);
 	const normalizedStatusLabel = getNormalizedAppointmentStatusLabel(a.status, appointmentLabels);
 	const isCommentRedundant = isRedundantScheduleComment(cleanComment, procedureLabel, normalizedStatusLabel);
@@ -164,32 +155,11 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const isCancelledOrNoShow = (a.status === "cancelled" || a.status === "no_show") &&
 		Boolean(a.startsAt) && new Date(a.startsAt).getTime() > Date.now();
 
-	const showRow2 = densityMode === "expanded" || ((!densityMode || densityMode === "informative") && durationMin >= 30);
-	const showComment = Boolean(cleanComment) && !isCommentRedundant && showRow2;
-	const showRow3 = showRow2;
-
-	const handleOpenVisitRecord = useCallback((e: React.MouseEvent) => {
-		e.stopPropagation();
-		if (a.patientId) {
-			void openVisitWithBackendSync(a, patObj);
-			showToast(`Открыта карта приёма: ${pName}`, "info");
-		}
-	}, [a, patObj, pName]);
-
-	const handle1ClickTransition = useCallback((e: React.MouseEvent) => {
-		e.stopPropagation();
-		if (a.status === "in_treatment") {
-			onQuickStatusChange?.(a.id, "completed");
-			showToast(`Приём «${pName}» завершён. Ожидает оплаты`, "success");
-		} else if (a.status === "completed") {
-			const pid = patObj?.id || a.patientId;
-			if (pid) usePatientStore.getState().setSelectedPatientId(pid);
-			emitClinicEvent("cashbox:open", { mode: "checkout", patientId: pid, patientName: pName });
-		} else {
-			onQuickStatusChange?.(a.id, "in_treatment");
-			showToast(`Пациент «${pName}» в кресле`, "success");
-		}
-	}, [a.id, a.status, a.patientId, patObj?.id, pName, onQuickStatusChange]);
+	const showComment =
+		Boolean(cleanComment) &&
+		!isCommentRedundant &&
+		!isCancelledOrNoShow &&
+		(exactCardHeightPx !== undefined ? exactCardHeightPx >= 120 : durationMin >= 55);
 
 	const cardContextMenuItems = useMemo((): DenteContextMenuItem[] => {
 		const pid = patObj?.id || a.patientId;
@@ -214,7 +184,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 					a.status === "in_treatment"
 						? "Завершить приём"
 						: "Пригласить в кресло",
-				icon: a.status === "in_treatment" ? <CheckCircle2 /> : <Play />,
+				icon: a.status === "in_treatment" ? <FileText /> : <Play />,
 				onSelect: () => {
 					if (a.status === "in_treatment") {
 						onQuickStatusChange?.(a.id, "completed");
@@ -292,6 +262,31 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				onMouseLeave();
 				contextMenu.triggerProps.onContextMenu(e);
 			}}
+			onTouchStart={(e) => {
+				const touch = e.touches[0];
+				if (!touch) return;
+				const clientX = touch.clientX;
+				const clientY = touch.clientY;
+				if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+				longPressTimerRef.current = setTimeout(() => {
+					onMouseLeave();
+					onToggleMenu(a.id);
+				}, 480);
+				void clientX;
+				void clientY;
+			}}
+			onTouchEnd={() => {
+				if (longPressTimerRef.current) {
+					clearTimeout(longPressTimerRef.current);
+					longPressTimerRef.current = null;
+				}
+			}}
+			onTouchMove={() => {
+				if (longPressTimerRef.current) {
+					clearTimeout(longPressTimerRef.current);
+					longPressTimerRef.current = null;
+				}
+			}}
 			onMouseEnter={() => {
 				if (!contextMenu.isOpen) onMouseEnter(a.id);
 			}}
@@ -318,6 +313,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			onDragEnd={() => dragGhostManager.endDrag()}
 			style={{
 				containIntrinsicSize: "1px 52px",
+				height: isCancelledOrNoShow ? "auto" : `${proportionalHeight}px`,
 				minHeight: isCancelledOrNoShow ? "auto" : `${proportionalHeight}px`,
 				willChange: "transform",
 				...(isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow
@@ -325,11 +321,11 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 					: { contentVisibility: "auto" }),
 			}}
 			data-proportional-height={proportionalHeight}
-			data-density={densityMode || (durationMin <= 20 ? "micro" : durationMin <= 30 ? "compact" : "expanded")}
+			data-density={densityMode || "unified"}
 			data-hovered={isHovered || isMenuOpen || isStatusPickerOpen ? "true" : undefined}
-			className={`appointment-card m-0 mb-0 w-full h-full text-left rounded-xl border border-[var(--line)] text-xs font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)] flex flex-col justify-between gap-1.5 transition-all cursor-grab active:cursor-grabbing relative transform-gpu ${
+			className={`appointment-card m-0 mb-0 w-full h-full text-left rounded-lg text-xs font-semibold hover:shadow-[0_2px_8px_rgba(0,0,0,0.06)] flex flex-col justify-start gap-1.5 transition-colors cursor-grab active:cursor-grabbing relative transform-gpu px-2.5 py-[5px] ${
 				isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible z-50" : "overflow-hidden z-10"
-			} ${densityMode === "compact" || (!densityMode && durationMin <= 20) ? "p-2 px-2.5" : "p-2.5"} ${getGridAppointmentCardContainerClasses(
+			} ${getGridAppointmentCardContainerClasses(
 				a.status, { collision: Boolean(collision), isCito, docTheme },
 			)}`}
 		>
@@ -364,7 +360,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 						showToast(`Открыта карта приёма: ${pName}`, "info");
 					}
 				}}
-				className="cursor-pointer w-full h-full min-w-0 flex-1 flex flex-col justify-between gap-1.5"
+				className="cursor-pointer w-full h-full min-w-0 flex-1 flex flex-col justify-start gap-1"
 				role="button"
 				tabIndex={0}
 				onKeyDown={(e) => {
@@ -376,22 +372,34 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				}}
 			>
 				<div
-					className="appointment-card-grid-unified w-full h-full min-w-0 flex-1 flex flex-col justify-between gap-1.5 select-none overflow-hidden"
-					data-density={densityMode || (durationMin <= 20 ? "micro" : durationMin <= 30 ? "compact" : "expanded")}
+					className="appointment-card-grid-unified w-full h-full min-w-0 flex-1 flex flex-col justify-start gap-2 select-none overflow-hidden"
+					data-density={densityMode || "unified"}
 				>
-					{/* ROW 1: HEADER (Slot Time 13px bold mono + 1-Click Action + Status Marker) */}
+					{/* ROW 1 (UNIFORM ON ALL CARDS): Time + Patient FIO + CITO? | Status Pill + Menu Trigger */}
 					<div
-						className="appointment-card-row-header flex items-center justify-between gap-1 w-full min-w-0"
-						data-testid={densityMode === "compact" || (!densityMode && durationMin <= 20)
-							? `appointment-card-grid-micro-${a.id}` : `appointment-card-header-${a.id}`}
+						className="appointment-card-row-header flex items-center justify-between gap-2 w-full min-w-0 h-7"
+						data-testid={`appointment-card-header-${a.id}`}
 					>
-						<div className="flex items-center gap-1 min-w-0 shrink-0">
-							<span className="font-mono text-[13px] font-bold text-[var(--ink)] tracking-tight shrink-0 select-text">
-								{aStart}
+						<div className="flex items-baseline gap-2 min-w-0 flex-1 overflow-hidden">
+							<span className="font-mono text-[11.5px] font-medium text-[var(--muted)] tracking-tight shrink-0 tabular-nums select-text">
+								{aEnd ? `${aStart}–${aEnd}` : aStart}
+							</span>
+							<span
+								className="text-[13px] font-semibold text-[var(--ink)] truncate min-w-0 tracking-tight"
+								data-testid={`appointment-card-patient-row-${a.id}`}
+								title={pName}
+							>
+								{(() => {
+									const parts = pName.trim().split(/\s+/);
+									if (parts.length >= 3 && pName.length > 22) {
+										return `${parts[0]} ${parts[1]?.[0] ?? ""}. ${parts[2]?.[0] ?? ""}.`.trim();
+									}
+									return pName;
+								})()}
 							</span>
 							{isCito && (
 								<span
-									className="px-1 py-0.2 rounded text-[11px] font-black bg-rose-600 text-white shrink-0 shadow-2xs"
+									className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white shrink-0 leading-none"
 									data-testid="appointment-cito-overbooking-badge"
 								>
 									CITO
@@ -399,18 +407,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 							)}
 						</div>
 
-						<div className="flex items-center gap-0.5 min-w-0 shrink-0">
-							{/* Direct Jump to Medical Record / Diary */}
-							<button
-								type="button"
-								onClick={handleOpenVisitRecord}
-								className="p-0 w-6 h-6 min-w-6 min-h-6 flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--primary)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
-								title="Перейти в медицинскую карту приёма (/visit)"
-								data-testid={`appointment-open-visit-btn-${a.id}`}
-							>
-								<ArrowUpRight size={13} />
-							</button>
-
+						<div className="flex items-center gap-1.5 min-w-0 shrink-0">
 							<AppointmentStatusMarker
 								appointment={a} appointmentLabels={appointmentLabels} isStatusPickerOpen={isStatusPickerOpen}
 								pName={pName} onToggleStatusPicker={onToggleStatusPicker} onCloseStatusPicker={onCloseStatusPicker}
@@ -427,27 +424,6 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 						</div>
 					</div>
 
-					{/* ROW 1.5: PATIENT FIO (100% full width, prominent 13.5px bold, zero clipping) */}
-					<div
-						className="appointment-card-row-patient flex items-baseline gap-2 w-full min-w-0"
-						data-testid={`appointment-card-patient-row-${a.id}`}
-					>
-						<span className="text-[13.5px] font-bold text-[var(--ink)] truncate min-w-0 pl-0.5 tracking-tight" title={pName}>
-							{(() => {
-								const parts = pName.trim().split(/\s+/);
-								if (parts.length >= 3 && pName.length > 18) {
-									return `${parts[0]} ${parts[1]?.[0] ?? ""}. ${parts[2]?.[0] ?? ""}.`.trim();
-								}
-								return pName;
-							})()}
-						</span>
-						{patientAgeLabel && (
-							<span className="text-[11px] text-[var(--muted)] shrink-0 opacity-80">
-								{patientAgeLabel}
-							</span>
-						)}
-					</div>
-
 					{isCancelledOrNoShow ? (
 						<AppointmentCardWaitlistRecovery
 							appointment={a}
@@ -455,37 +431,62 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 						/>
 					) : (
 						<>
-							{/* ROW 2: PROCEDURE (12px muted) & CLINICAL BADGES (Teeth, Lab, Allergy) */}
-							{showRow2 && (
-								<AppointmentProcedureBadge
-									appointment={a}
-									procedureLabel={procedureLabel}
-									teethList={teethList}
-									docTheme={docTheme}
-									durationMin={durationMin}
-									labStatusInfo={labStatusInfo}
-									labSlaAlert={matchedSlaAlert}
-								/>
-							)}
-
-							{/* Clinical Comment if present */}
+							{/* Optional clinical note only when card has ample vertical room (>=60m) */}
 							{showComment && cleanComment && (
-								<div className="text-[11px] text-[var(--muted)] font-normal line-clamp-1 min-w-0 opacity-80" title={cleanComment}>
-									<span className="truncate">{cleanComment}</span>
+								<div className="text-[11.5px] text-[var(--muted)] font-normal truncate min-w-0" title={cleanComment}>
+									{cleanComment}
 								</div>
 							)}
 
-							{/* ROW 3: DOCTOR, PHONE & SMART ACTION */}
-							{showRow3 && (
-								<AppointmentQuickActionsMenu
-									variant="footer" appointment={a} pName={pName} patObj={patObj} docObj={docObj}
-									effectiveChairs={effectiveChairs} doctors={doctors} dashboard={dashboard}
-									isHovered={isHovered} isMenuOpen={isMenuOpen} onAppointmentClick={onAppointmentClick}
-									onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onQuickStatusChange={onQuickStatusChange}
-									onAdjustDuration={onAdjustDuration} onShiftLateness={onShiftLateness} onReassignChair={onReassignChair}
-									onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
-								/>
-							)}
+							{/* ROW 2 (UNIFORM ON ALL CARDS): Procedure + Tooth + Doctor | Uniform 24px Action CTA */}
+							<AppointmentQuickActionsMenu
+								variant="footer"
+								appointment={a} pName={pName} patObj={patObj} docObj={docObj}
+								effectiveChairs={effectiveChairs} doctors={doctors} dashboard={dashboard}
+								isHovered={isHovered} isMenuOpen={isMenuOpen} onAppointmentClick={onAppointmentClick}
+								onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onQuickStatusChange={onQuickStatusChange}
+								onAdjustDuration={onAdjustDuration} onShiftLateness={onShiftLateness} onReassignChair={onReassignChair}
+								onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
+								leftSlot={
+									<div
+										className="appointment-card-row-procedure flex items-center gap-1 min-w-0 flex-1 overflow-hidden text-[12px] text-[var(--muted)]"
+										data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
+									>
+										{procedureLabel && (
+											<span className="font-normal text-[var(--ink-soft,var(--muted))] truncate min-w-0" title={procedureLabel}>
+												{procedureLabel}
+											</span>
+										)}
+										{compactTeethBadge && (
+											<span
+												className="px-1.5 py-0.2 rounded text-[11px] leading-4 font-mono font-medium bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shrink-0"
+												title={fullTeethTitle}
+												data-testid={`appointment-teeth-badge-${a.id}`}
+											>
+												{compactTeethBadge}
+											</span>
+										)}
+										{Boolean(a.treatmentPlanId) && (
+											<span
+												className="px-1.5 py-0.2 rounded text-[11px] leading-4 font-medium bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)] shrink-0"
+												title="Приём привязан к плану лечения"
+												data-testid={`appointment-treatment-plan-badge-${a.id}`}
+											>
+												План
+											</span>
+										)}
+										{docObj && (
+											<span
+												className="text-[11.5px] text-[var(--muted)] truncate min-w-0 shrink"
+												title={`Врач: ${docObj.fullName}`}
+											>
+												{(procedureLabel || compactTeethBadge || Boolean(a.treatmentPlanId)) ? "· " : ""}
+												{formatDoctorShortName(docObj.fullName)}
+											</span>
+										)}
+									</div>
+								}
+							/>
 						</>
 					)}
 				</div>

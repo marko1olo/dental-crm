@@ -69,7 +69,7 @@ export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
     patientSearch, appointmentType, doctorUserId: slotSync.doctorUserId, dutyDoctorId: slotSync.dutyDoctorId,
     doctors, dutyDoc: slotSync.dutyDoc, chairId: slotSync.chairId, chairs, currentChair: slotSync.currentChair,
     assistantUserId: slotSync.assistantUserId, startsAtLocal: slotSync.startsAtLocal, durationMinutes: slotSync.durationMinutes,
-    reason: slotSync.reason, comment: slotSync.comment, status: slotSync.status, isSoloClinic, collision,
+    reason: slotSync.reason, teethInput: slotSync.teethInput, comment: slotSync.comment, status: slotSync.status, isSoloClinic, collision,
     setSlotConflict: slotSync.setSlotConflict, setSubmitError: slotSync.setSubmitError, initialSlot, isEditing,
     editingAppointmentId, dashboard, setDashboard, loadDashboard, onAppointmentCreated, onAppointmentUpdated, onClose, fromLocal,
   });

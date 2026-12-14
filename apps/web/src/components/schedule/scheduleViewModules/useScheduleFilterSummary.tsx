@@ -83,8 +83,6 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
 
   const hasSummaryContent =
     activeScheduleFilterLabels.length > 0 ||
-    (activeScheduleFilterLabels.length === 0 &&
-      (visibleDayGroups?.length ?? 0) > 1) ||
     scheduleOverlapCount > 0 ||
     (shiftWarnings?.length ?? 0) > 0;
 
@@ -116,22 +114,6 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
             </DenteButton>
           </>
         ) : null}
-        {activeScheduleFilterLabels.length === 0 &&
-        (visibleDayGroups?.length ?? 0) > 1 ? (
-          <>
-            <span className="status-pill status-planned shrink-0">
-              Показаны все дни: {visibleDayGroups?.length}
-            </span>
-            <DenteButton
-              variant="secondary"
-              size="sm"
-              className="shrink-0 h-7 min-h-[28px] px-2.5"
-              onClick={() => setScheduleDateFilter("")}
-            >
-              Только сегодня
-            </DenteButton>
-          </>
-        ) : null}
         {scheduleOverlapCount > 0 ? (
           <span className="status-pill status-cancelled shrink-0" role="alert">
             Наложений: {scheduleOverlapCount}
@@ -156,11 +138,9 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
   }, [
     hasSummaryContent,
     activeScheduleFilterLabels,
-    visibleDayGroups?.length,
     scheduleOverlapCount,
     shiftWarnings,
     resetScheduleFilters,
-    setScheduleDateFilter,
     openScheduleWarning,
   ]);
 

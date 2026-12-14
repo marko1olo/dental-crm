@@ -16,7 +16,10 @@ export const DEFAULT_EMPTY_SLOT_CELL_DATA: SlotCellData = {
 };
 
 export function calcBaseSlotHeightPx(gridStep?: number): number {
-  return Math.max(38, Math.round(((gridStep || 15) / 15) * 38));
+  const step = gridStep || 30;
+  if (step === 15) return 42;
+  if (step === 60) return 124;
+  return 82;
 }
 
 export function isMorningSlot(slot: string): boolean {
@@ -34,7 +37,11 @@ export function calcAppointmentsSpan(
   gridStep: number,
   slotsListLength: number,
   hIndex: number,
+  slotStartMin?: number,
+  toDateTimeLocalValue?: (iso: string, timezone?: string | null) => string,
+  timezone?: string | null,
 ): number {
+  const step = gridStep || 30;
   const maxSpan = Math.max(
     1,
     ...appointments.map((a) => {
@@ -45,7 +52,16 @@ export function calcAppointmentsSpan(
           duration = Math.round(diffMs / 60000);
         }
       }
-      return Math.max(1, Math.round((duration || 30) / (gridStep || 30)));
+      let offsetMin = 0;
+      if (slotStartMin !== undefined && toDateTimeLocalValue && a.startsAt) {
+        const localStr = toDateTimeLocalValue(a.startsAt, timezone);
+        const hh = Number.parseInt(localStr.slice(11, 13), 10);
+        const mm = Number.parseInt(localStr.slice(14, 16), 10);
+        if (Number.isFinite(hh) && Number.isFinite(mm)) {
+          offsetMin = Math.max(0, Math.min(step - 1, hh * 60 + mm - slotStartMin));
+        }
+      }
+      return Math.max(1, Math.ceil((offsetMin + (duration || 30)) / step));
     }),
   );
   return Math.min(maxSpan, slotsListLength - hIndex);

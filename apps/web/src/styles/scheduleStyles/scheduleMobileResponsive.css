@@ -27,7 +27,7 @@
 		gap: 8px;
 		margin-bottom: 8px;
 	}
-	.schedule-panel,
+	.schedule-panel:not(.schedule-mobile-panel):not(:has(.schedule-mobile-panel)),
 	.schedule-grid-container,
 	.schedule-timeline {
 		padding-bottom: 128px !important;
@@ -68,5 +68,25 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 4px;
+	}
+}
+
+@layer components {
+	@media (max-width: 768px) {
+		[data-testid="quick-booking-drawer"] [data-testid="quick-booking-new-patient-toggle"],
+		[data-testid="quick-booking-drawer"] [data-testid="appointment-patient-mode-select"],
+		[data-testid="quick-booking-drawer"] [data-testid="quick-booking-find-slots-btn"],
+		[data-testid="quick-booking-drawer"] [data-testid="toggle-quick-reason-chips-btn"] {
+			min-height: 44px;
+			height: 44px;
+		}
+	}
+
+	html.mobile-touch-shell [data-testid="quick-booking-drawer"] [data-testid="quick-booking-new-patient-toggle"],
+	html.mobile-touch-shell [data-testid="quick-booking-drawer"] [data-testid="appointment-patient-mode-select"],
+	html.mobile-touch-shell [data-testid="quick-booking-drawer"] [data-testid="quick-booking-find-slots-btn"],
+	html.mobile-touch-shell [data-testid="quick-booking-drawer"] [data-testid="toggle-quick-reason-chips-btn"] {
+		min-height: 44px;
+		height: 44px;
 	}
 }

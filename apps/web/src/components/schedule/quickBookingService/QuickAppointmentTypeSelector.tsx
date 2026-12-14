@@ -15,7 +15,7 @@ export function QuickAppointmentTypeSelector({
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5">
           <Sparkles size={14} className="text-[var(--teal)]" />
-          <span>Тип приема *</span>
+          <span>Тип приёма</span>
         </span>
         {appointmentType === "emergency" && (
           <span
@@ -26,7 +26,11 @@ export function QuickAppointmentTypeSelector({
           </span>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div
+        className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]"
+        role="group"
+        aria-label="Тип приёма"
+      >
         {APPOINTMENT_TYPE_PRESETS.map((preset) => {
           const isSelected = appointmentType === preset.type;
           const isEm = preset.isEmergency;
@@ -35,22 +39,23 @@ export function QuickAppointmentTypeSelector({
               key={preset.type}
               type="button"
               onClick={() => handleSelectAppointmentType(preset.type)}
-              className={`min-h-[44px] sm:min-h-[36px] py-1.5 px-2.5 rounded-lg text-center flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none active:scale-[0.99] border text-xs sm:text-sm ${
+              className={`min-h-[44px] h-11 sm:min-h-[30px] sm:h-[30px] py-1 px-2 rounded-lg text-center flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none active:scale-[0.99] border-0 text-xs sm:text-[13px] ${
                 isSelected
                   ? isEm
-                    ? "bg-rose-500/15 border-rose-500 text-rose-700 dark:text-rose-200 ring-1 ring-rose-500/40 shadow-xs font-semibold"
-                    : "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)]/30 shadow-xs font-semibold"
+                    ? "bg-rose-500/18 text-rose-700 dark:text-rose-200 shadow-xs font-semibold"
+                    : "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
                   : isEm
-                    ? "bg-[var(--paper)] border-[var(--line)] text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 font-medium"
-                    : "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium"
+                    ? "bg-transparent text-rose-700 dark:text-rose-200 hover:bg-rose-500/10 font-medium"
+                    : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] font-medium"
               }`}
               data-testid={`quick-booking-type-${preset.type}`}
+              aria-pressed={isSelected}
               title={preset.description}
             >
               {isEm ? (
                 <Flame
                   size={14}
-                  className="text-rose-600 dark:text-rose-400 shrink-0"
+                  className="text-rose-600 dark:text-rose-300 shrink-0"
                 />
               ) : isSelected ? (
                 <Check size={14} className="stroke-[2.5] text-[var(--primary)] shrink-0" />

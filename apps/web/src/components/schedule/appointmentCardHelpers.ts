@@ -3,10 +3,16 @@ export {
 	extractTeethList,
 	formatPatientDisplayFio,
 	formatDoctorShortName,
+	formatTeethCompactLabel,
+	formatTeethTooltip,
+	formatProcedureAndTeethDisplay,
+	parseTeethInput,
+	mergeReasonAndTeethForPayload,
 	isAppointmentInChair,
 	isAppointmentCito,
 	getNormalizedAppointmentStatusLabel,
 	getAppointmentStatusBadgeClasses,
+	getCanonicalScheduleQuickAction,
 	getDoctorSpecialtyTheme,
 	getGridAppointmentCardContainerClasses,
 	getAppointmentDurationMinutes,
@@ -22,8 +28,11 @@ export {
 	findLabOrderO1,
 } from "./appointmentCard/index";
 export type {
+	FormattedProcedureAndTeeth,
 	LabOrderLookupMaps,
 	ScheduleLabOrderRecord,
+	CanonicalScheduleQuickAction,
+	CanonicalScheduleQuickActionKind,
 } from "./appointmentCard/index";
 
 export type { ClinicalBadgeItem } from "./clinicalBadges/index";

@@ -1,8 +1,9 @@
 import type { Appointment, AppointmentLabStatusInfo, LabSlaAlertDto } from "@dental/shared";
-import { AlertTriangle, Check, Clock, FileText, Globe } from "lucide-react";
+import { AlertTriangle, Check, Clock, FileText, Globe, Stethoscope } from "lucide-react";
 import React from "react";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
+import { formatTeethCompactLabel, formatTeethTooltip } from "../appointmentCard/nameFormatters";
 import { DentalToothIcon } from "../DentalToothIcon";
 import type { AppointmentProcedureBadgeProps } from "./appointmentCardTypes";
 import { isPlainRecord } from "../../../utils/typeGuards";
@@ -117,8 +118,12 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 		(tooth) => !new RegExp(`(^|[^\\d])${String(tooth).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\d]|$)`).test(procedureLabel),
 	);
 
+	const compactTeethBadge = formatTeethCompactLabel(nonDuplicateTeeth);
+	const fullTeethTitle = formatTeethTooltip(nonDuplicateTeeth);
+	const hasAnyTeeth = teethList.length > 0;
+
 	const hasBadges = Boolean(
-		nonDuplicateTeeth.length > 0 ||
+		compactTeethBadge ||
 		docTheme ||
 		hasTreatmentPlan ||
 		(a?.comment && /онлайн|виджет|online|сайт/i.test(a.comment)) ||
@@ -126,42 +131,47 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 		labBadge
 	);
 
+	if (!procedureLabel && !hasBadges) {
+		return null;
+	}
+
 	return (
 		<div
-			className="appointment-card-row-procedure flex flex-col gap-1 min-w-0 w-full text-xs text-[var(--ink)]"
+			className="appointment-card-row-procedure flex flex-wrap items-center gap-1.5 min-w-0 w-full text-xs text-[var(--ink)]"
 			data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
 		>
-			{/* Procedure Icon & Label — Takes 100% full width of the card */}
-			<div className="flex items-start gap-1.5 min-w-0 w-full">
-				<DentalToothIcon size={12} className="shrink-0 mt-0.5 text-[var(--teal)] opacity-85" />
-				<span
-					className={`font-semibold text-xs text-[var(--ink)] min-w-0 flex-1 leading-tight ${
-						durationMin >= 40 ? "line-clamp-2" : "truncate"
-					}`}
-					title={procedureLabel}
-				>
-					{procedureLabel}
-				</span>
-			</div>
+			{procedureLabel && (
+				<div className="flex items-center gap-1.5 min-w-0 max-w-full">
+					{hasAnyTeeth ? (
+						<DentalToothIcon size={12} className="shrink-0 text-[var(--primary)] opacity-85" />
+					) : (
+						<Stethoscope size={12} className="shrink-0 text-[var(--primary)] opacity-85" />
+					)}
+					<span
+						className="font-medium text-xs text-[var(--ink)] truncate min-w-0 leading-tight"
+						title={procedureLabel}
+					>
+						{procedureLabel}
+					</span>
+				</div>
+			)}
 
-			{/* Badges Container */}
 			{hasBadges && (
-				<div className="flex items-center gap-1 min-w-0 w-full flex-wrap">
-					{/* FDI Tooth Formula Badges (deduplicated against procedureLabel) */}
-					{nonDuplicateTeeth.map((tooth) => (
+				<div className="flex items-center gap-1 min-w-0 flex-wrap">
+					{compactTeethBadge && (
 						<span
-							key={tooth}
-							className="px-1.5 py-0.5 rounded text-xs leading-4 font-bold bg-[var(--teal)]/10 text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]/30 shrink-0"
-							title={`Зуб по формуле FDI: ${tooth}`}
+							className="px-1.5 py-0.2 rounded-md text-[11px] leading-4 font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 shrink-0"
+							title={fullTeethTitle}
+							data-testid="appointment-teeth-badge"
 						>
-							Зуб {tooth}
+							{compactTeethBadge}
 						</span>
-					))}
+					)}
 
 					{/* Doctor Specialty Theme Badge */}
 					{docTheme && (
 						<span
-							className={`text-xs leading-4 px-1.5 py-0.5 rounded border shrink-0 font-bold ${docTheme.badgeClass}`}
+							className={`text-[11px] leading-4 px-1.5 py-0.2 rounded-md border shrink-0 font-semibold ${docTheme.badgeClass}`}
 							title={`Специализация врача: ${docTheme.label}`}
 							data-testid={`card-specialty-badge-${a.id}`}
 						>

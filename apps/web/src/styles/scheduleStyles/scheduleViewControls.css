@@ -46,17 +46,35 @@ body:has([data-testid="schedule-mobile-agenda-view"]) #topbar-booking-action-btn
 	display: none !important;
 }
 
-/* Remove outer card border/padding on mobile schedule wrapper (anti-Matryoshka, Apple HIG) */
-.panel.schedule-mobile-panel,
-.schedule-mobile-panel {
-	border: none !important;
-	border-radius: 0 !important;
-	padding-left: 0 !important;
-	padding-right: 0 !important;
-	padding-top: 0 !important;
-	background: transparent !important;
-	box-shadow: none !important;
-	margin: 0 !important;
+/* Remove outer card border/padding on mobile schedule wrapper (anti-Matryoshka, Apple HIG edge-to-edge full-bleed) */
+@media (max-width: 840px) {
+	.workspace.view-schedule .schedule-panel,
+	.workspace .schedule-panel:has(.schedule-mobile-panel),
+	.schedule-mobile-panel,
+	.panel.schedule-mobile-panel {
+		border: none !important;
+		border-radius: 0 !important;
+		padding: 0 !important;
+		padding-bottom: 0 !important;
+		background: transparent !important;
+		box-shadow: none !important;
+		margin: 0 -12px !important;
+		width: calc(100% + 24px) !important;
+		max-width: none !important;
+		overflow: visible !important;
+	}
+}
+
+.schedule-mobile-scroll-item[data-xray-offscreen="true"],
+.schedule-mobile-card-header[data-xray-offscreen="true"],
+.schedule-mobile-card-row[data-xray-offscreen="true"],
+.schedule-mobile-card-footer[data-xray-offscreen="true"],
+.schedule-mobile-scroll-item button[data-xray-offscreen="true"],
+.schedule-mobile-scroll-item a[data-xray-offscreen="true"],
+.schedule-grid-container [data-xray-offscreen="true"],
+[data-dente-modal-body="true"] [data-xray-offscreen="true"] {
+	visibility: hidden !important;
+	pointer-events: none !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -66,15 +84,6 @@ body:has([data-testid="schedule-mobile-agenda-view"]) #topbar-booking-action-btn
 .schedule-view-mode-segmented {
 	display: inline-flex;
 	align-items: center;
-	height: 32px;
-	min-height: 32px;
-	max-height: 32px;
-	padding: 2px;
-	border-radius: 8px;
-	border: 1px solid var(--line);
-	background: var(--paper-soft);
-	box-sizing: border-box;
-	gap: 2px;
 	user-select: none;
 }
 

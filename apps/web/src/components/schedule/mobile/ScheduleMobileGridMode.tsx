@@ -1,8 +1,21 @@
 import React from "react";
-import { Armchair, Plus } from "lucide-react";
+import { Armchair, ChevronRight, CreditCard, Phone, Plus, Stethoscope, User, UserCheck } from "lucide-react";
 import type { Appointment, Dashboard } from "@dental/shared";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { playIntercomChime } from "../../../lib/intercomSound";
+import { usePatientStore } from "../../../store/patientStore";
+import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
+import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHelper";
+import {
+	formatDoctorShortName,
+	formatPatientDisplayFio,
+	formatProcedureAndTeethDisplay,
+	getCanonicalScheduleQuickAction,
+	sanitizeScheduleCardText,
+} from "../appointmentCardHelpers";
+import { getStatusTheme } from "./scheduleMobileAgendaTypes";
 
 export interface ScheduleMobileGridModeProps {
 	chairs: Array<{ id: string; name: string; room?: string | null | undefined; active?: boolean | undefined }>;
@@ -18,12 +31,8 @@ export interface ScheduleMobileGridModeProps {
 	onSlotClick?: ((slot: QuickBookingSlotInfo) => void) | undefined;
 	onQuickBooking?: (() => void) | undefined;
 	onSelectMobileAppt: (appt: Appointment) => void;
-}
-
-function normalizeStatusLabel(raw: string): string {
-	if (raw === "Подтвержден") return "Подтверждён";
-	if (raw === "Отменен") return "Отменён";
-	return raw;
+	onQuickStatusChange?: ((appointmentId: string, status: Appointment["status"]) => void) | undefined;
+	onOpenVisit?: ((appointment?: Appointment) => void) | undefined;
 }
 
 export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
@@ -40,6 +49,8 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 	onSlotClick,
 	onQuickBooking,
 	onSelectMobileAppt,
+	onQuickStatusChange,
+	onOpenVisit,
 }) => {
 	const formatSlotTime = (iso: string): string => {
 		if (formatTime) return formatTime(iso);
@@ -56,7 +67,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 
 	return (
 		<div
-			className="schedule-mobile-grid-mode p-3 pb-28 flex flex-col gap-3"
+			className="schedule-mobile-grid-mode px-2.5 pt-2 pb-6 flex flex-col gap-2"
 			data-testid="schedule-mobile-grid-container"
 		>
 			{chairs.length === 0 ? (
@@ -65,18 +76,27 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 				</div>
 			) : (
 				chairs.map((chair) => {
-					const chairAppts = appointments.filter(
-						(a) =>
-							a.chairId === chair.id &&
-							isAppointmentOnDate(a),
-					);
+					const chairAppts = appointments
+						.filter(
+							(a) =>
+								a.chairId === chair.id &&
+								isAppointmentOnDate(a),
+						)
+						.sort((a, b) => {
+							const ta = Date.parse(a.startsAt);
+							const tb = Date.parse(b.startsAt);
+							if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) {
+								return ta - tb;
+							}
+							return a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id);
+						});
 					return (
 						<div
 							key={chair.id}
-							className="schedule-mobile-chair-card p-3 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col gap-2"
+							className="schedule-mobile-chair-card px-2.5 py-2 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col gap-1.5"
 							data-testid={`schedule-mobile-chair-card-${chair.id}`}
 						>
-							<div className="flex items-center justify-between gap-2">
+							<div className="schedule-mobile-scroll-item flex items-center justify-between gap-2">
 								<div className="flex items-center gap-2 min-w-0">
 									<div className="w-7 h-7 rounded-lg bg-[var(--teal,#0d9488)]/15 text-[var(--teal,#0d9488)] flex items-center justify-center font-bold text-xs shrink-0">
 										<Armchair size={15} />
@@ -91,9 +111,10 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 									</span>
 									<DenteButton
 										type="button"
-										variant="ghost"
+										variant="secondary"
 										size="sm"
-										leftIcon={<Plus />}
+										leftIcon={<Plus size={16} />}
+										className="min-h-[44px] min-w-[44px] w-11 h-11 p-0 justify-center rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)]"
 										aria-label={`Записать в ${chair.name}`}
 										onClick={() => {
 											if (onSlotClick) {
@@ -112,38 +133,185 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 							</div>
 
 							{chairAppts.length === 0 ? (
-								<div className="py-3 px-3 text-center text-xs font-medium text-[var(--ink-muted)] bg-[var(--paper-soft)] rounded-xl border border-dashed border-[var(--line)]">
+								<div className="schedule-mobile-scroll-item py-3 px-3 text-center text-xs font-medium text-[var(--ink-muted)] bg-[var(--paper-soft)] rounded-xl border border-dashed border-[var(--line)]">
 									Свободно на весь день
 								</div>
 							) : (
-								<div className="flex flex-col gap-2">
-									{chairAppts.map((a) => (
-										<div
-											key={a.id}
-											onClick={() => onSelectMobileAppt(a)}
-											className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-1.5 text-xs cursor-pointer active:scale-[0.99] transition-all"
-										>
-											<div className="flex items-center justify-between gap-2">
-												<span className="font-mono font-bold text-[var(--primary)] whitespace-nowrap shrink-0 tabular-nums">
-													{formatSlotTime(a.startsAt)} – {formatSlotTime(a.endsAt)}
-												</span>
-												<span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0">
-													{normalizeStatusLabel(appointmentLabels[a.status] || a.status)}
-												</span>
-											</div>
-											<div className="text-sm font-semibold text-[var(--ink)] leading-snug break-words">
-												{patientName(
-													dashboard?.patients ?? [],
-													a.patientId,
-												)}
-											</div>
-											{a.reason ? (
-												<div className="text-xs text-[var(--ink-muted)] leading-snug">
-													{a.reason}
+								<div className="flex flex-col gap-1">
+									{chairAppts.map((a) => {
+										const {
+											procedureLabel: reasonText,
+											compactTeethBadge,
+											fullTeethTitle,
+										} = formatProcedureAndTeethDisplay(a, { sanitizeFn: sanitizeScheduleCardText });
+										const docObj = a.doctorUserId
+											? dashboard?.clinicSettings?.staff?.find((s) => s.id === a.doctorUserId)
+											: undefined;
+										const docShort = docObj?.fullName
+											? formatDoctorShortName(docObj.fullName)
+											: null;
+										const fullPatName = patientName(
+											dashboard?.patients ?? [],
+											a.patientId,
+										);
+										const formattedPatName = (() => {
+											const f = formatPatientDisplayFio(fullPatName);
+											if (f.length > 18 && fullPatName.trim().split(/\s+/).length >= 3) {
+												return formatDoctorShortName(fullPatName);
+											}
+											return f;
+										})();
+										const statusTheme = getStatusTheme(
+											a.status,
+											appointmentLabels as Record<Appointment["status"], string>,
+										);
+										const patObj = a.patientId
+											? dashboard?.patients?.find((p) => p.id === a.patientId)
+											: undefined;
+										const quickAction = getCanonicalScheduleQuickAction(a.status, true);
+										return (
+											<div
+												key={a.id}
+												onClick={() => onSelectMobileAppt(a)}
+												data-testid={`schedule-mobile-grid-card-${a.id}`}
+												className="schedule-mobile-card schedule-mobile-scroll-item relative overflow-hidden px-2.5 py-1.5 pl-3 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col gap-0.5 text-xs cursor-pointer active:scale-[0.99] transition-all"
+											>
+												<div
+													className={`absolute top-0 bottom-0 left-0 w-[3px] ${statusTheme.stripe}`}
+													aria-hidden="true"
+												/>
+												<div className="schedule-mobile-card-header flex items-center justify-between gap-2">
+													<span className="font-mono text-[12.5px] font-bold text-[var(--primary)] whitespace-nowrap shrink-0 tabular-nums">
+														{formatSlotTime(a.startsAt)} – {formatSlotTime(a.endsAt)}
+													</span>
+													<div className="flex items-center gap-1 shrink-0">
+														<span
+															className={`text-[11px] font-bold px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0 ${statusTheme.badgeBg}`}
+														>
+															{statusTheme.label}
+														</span>
+														<ChevronRight size={15} className="text-[var(--muted)] opacity-60 shrink-0" aria-hidden="true" />
+													</div>
 												</div>
-											) : null}
-										</div>
-									))}
+												<div className="schedule-mobile-card-row flex items-center gap-1.5 min-w-0 flex-wrap">
+													<span className="text-[14px] font-bold text-[var(--ink)] leading-snug break-words" title={fullPatName}>
+														{formattedPatName}
+													</span>
+													{compactTeethBadge && (
+														<span
+															className="schedule-mobile-tooth-badge px-1.5 py-0.2 rounded text-[11px] font-mono font-bold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shrink-0"
+															title={fullTeethTitle}
+														>
+															{compactTeethBadge}
+														</span>
+													)}
+												</div>
+												{reasonText ? (
+													<div className="schedule-mobile-card-row text-[12px] text-[var(--muted)] leading-snug truncate min-w-0">
+														{reasonText}
+													</div>
+												) : null}
+												<div className="schedule-mobile-card-footer flex items-center justify-between gap-2 pt-1 border-t border-[var(--line)]/50 mt-0.5 min-w-0 w-full flex-nowrap">
+													<div className="flex items-center gap-1 min-w-0 flex-1 text-[11.5px] text-[var(--ink)]">
+														{docShort ? (
+															<span className="flex items-center gap-1 font-medium truncate">
+																<User size={11} className="shrink-0 text-[var(--teal,#0d9488)]" />
+																<span className="truncate">{docShort}</span>
+															</span>
+														) : null}
+													</div>
+													<div className="flex items-center gap-1.5 shrink-0">
+														{patObj?.phone ? (
+															<a
+																href={`tel:${patObj.phone.replace(/[^\d+]/g, "")}`}
+																onClick={(e) => e.stopPropagation()}
+																className="min-h-[44px] min-w-[44px] w-11 h-11 shrink-0 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center hover:bg-[var(--paper-hover)] active:scale-95 transition-all"
+																title={`Позвонить пациенту: ${patObj.phone}`}
+																aria-label={`Позвонить пациенту ${formattedPatName}`}
+															>
+																<Phone size={15} className="text-[var(--teal,#0d9488)]" />
+															</a>
+														) : null}
+														{quickAction.kind === "arrived" ? (
+															<DenteButton
+																variant="secondary"
+																size="sm"
+																className="schedule-mobile-chair-action-btn btn-chair"
+																onClick={(e) => {
+																	e.stopPropagation();
+																	onQuickStatusChange?.(a.id, "arrived");
+																	playIntercomChime("urgent");
+																	showToast(`Пациент «${formattedPatName}» прибыл в холл`, "info");
+																}}
+																title={quickAction.title}
+																data-testid={`mobile-grid-chair-btn-${a.id}`}
+																leftIcon={<UserCheck />}
+															>
+																{quickAction.label}
+															</DenteButton>
+														) : quickAction.kind === "start_visit" ? (
+															<DenteButton
+																variant="secondary"
+																size="sm"
+																className="schedule-mobile-chair-action-btn btn-chair"
+																onClick={async (e) => {
+																	e.stopPropagation();
+																	onQuickStatusChange?.(a.id, "in_treatment");
+																	await openVisitWithBackendSync(
+																		a,
+																		patObj,
+																		onOpenVisit ? () => onOpenVisit(a) : undefined,
+																	);
+																	showToast(`Пациент «${formattedPatName}» в кресле: открыта медкарта`, "success");
+																}}
+																title={quickAction.title}
+																data-testid={`mobile-grid-chair-btn-${a.id}`}
+																leftIcon={<Stethoscope />}
+															>
+																{quickAction.label}
+															</DenteButton>
+														) : quickAction.kind === "visit" ? (
+															<DenteButton
+																variant="secondary"
+																size="sm"
+																className="schedule-mobile-chair-action-btn btn-active-visit"
+																onClick={async (e) => {
+																	e.stopPropagation();
+																	await openVisitWithBackendSync(
+																		a,
+																		patObj,
+																		onOpenVisit ? () => onOpenVisit(a) : undefined,
+																	);
+																}}
+																title={quickAction.title}
+																data-testid={`mobile-grid-chair-btn-${a.id}`}
+																leftIcon={<Stethoscope />}
+															>
+																{quickAction.label}
+															</DenteButton>
+														) : quickAction.kind === "pay" ? (
+															<DenteButton
+																variant="secondary"
+																size="sm"
+																className="schedule-mobile-chair-action-btn btn-pay bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)]"
+																onClick={(e) => {
+																	e.stopPropagation();
+																	const pid = patObj?.id || a.patientId;
+																	if (pid) usePatientStore.getState().setSelectedPatientId(pid);
+																	emitClinicEvent("cashbox:open", { mode: "checkout", patientId: pid, patientName: formattedPatName });
+																}}
+																title={quickAction.title}
+																data-testid={`mobile-grid-pay-btn-${a.id}`}
+																leftIcon={<CreditCard />}
+															>
+																{quickAction.label}
+															</DenteButton>
+														) : null}
+													</div>
+												</div>
+											</div>
+										);
+									})}
 								</div>
 							)}
 						</div>

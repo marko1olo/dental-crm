@@ -10,11 +10,112 @@ import {
   calcSlotStartMin,
 } from "./appointmentTrackUtils";
 import { AppointmentTimeSlotCell } from "./AppointmentTimeSlotCell";
-import { ScheduleCurrentTimeIndicator } from "../ScheduleCurrentTimeIndicator";
+import { ScheduleCurrentTimeIndicator, getCurrentTimeInfo } from "../ScheduleCurrentTimeIndicator";
 
 export interface AppointmentTrackGridLinesProps {
   props: ScheduleAppointmentTrackProps;
   controller: AppointmentTrackController;
+}
+
+function isNearActiveTimeLabel(slotHour: string, activeMinutes: number | null): boolean {
+  if (activeMinutes === null) return false;
+  const [hStr, mStr] = slotHour.split(":");
+  const slotMin = Number.parseInt(hStr || "0", 10) * 60 + Number.parseInt(mStr || "0", 10);
+  return Math.abs(slotMin - activeMinutes) <= 10;
+}
+
+function renderTimeAxisCell(
+  hour: string,
+  hIndex: number,
+  gridStep: 15 | 30 | 60,
+  baseSlotHeightPx: number,
+  activeMinutes: number | null,
+) {
+  const isWholeHour = hour.endsWith(":00");
+  const isHalfHour = hour.endsWith(":30");
+  const showVisibleLabel =
+    (isWholeHour || (gridStep <= 30 && isHalfHour)) && !isNearActiveTimeLabel(hour, activeMinutes);
+
+  return (
+    <div
+      key={`time-${hour}`}
+      className="schedule-time-label relative pr-3.5 text-right border-r border-slate-300/90 dark:border-white/15 sticky left-0 z-10 bg-[var(--paper)] select-none flex items-start justify-end"
+      style={{
+        gridColumn: 1,
+        gridRow: hIndex + 1,
+        height: `${baseSlotHeightPx}px`,
+        minHeight: `${baseSlotHeightPx}px`,
+      }}
+    >
+      {hIndex > 0 && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-0 right-0 h-px ${
+            isWholeHour
+              ? "w-1.5 bg-slate-300 dark:bg-white/25"
+              : "w-1 bg-slate-300/75 dark:bg-white/14"
+          }`}
+        />
+      )}
+      {showVisibleLabel ? (
+        <span
+          className={`font-mono tabular-nums leading-none ${
+            hIndex === 0 ? "pt-1" : "-translate-y-1/2"
+          } ${
+            isWholeHour
+              ? "text-[11px] font-semibold text-[var(--ink)]/75"
+              : "text-[10.5px] font-medium text-[var(--muted)]/85"
+          }`}
+        >
+          {hour}
+        </span>
+      ) : (
+        <span className="sr-only">{hour}</span>
+      )}
+    </div>
+  );
+}
+
+function renderContinuousTrackGridlines(
+  slots: readonly string[],
+  chairCount: number,
+) {
+  return (
+    <>
+      {slots.map((hour, hIndex) => {
+        if (hIndex === 0) return null;
+        const isWholeHour = hour.endsWith(":00");
+        return (
+          <div
+            key={`bg-hline-${hour}`}
+            aria-hidden="true"
+            className={`pointer-events-none ${
+              isWholeHour
+                ? "border-t border-slate-300/95 dark:border-white/25"
+                : "border-t border-dashed border-slate-300/80 dark:border-white/14"
+            }`}
+            style={{
+              gridColumn: "2 / -1",
+              gridRow: hIndex + 1,
+              zIndex: 1,
+            }}
+          />
+        );
+      })}
+      {Array.from({ length: Math.max(0, chairCount - 1) }).map((_, idx) => (
+        <div
+          key={`bg-vline-${idx}`}
+          aria-hidden="true"
+          className="pointer-events-none border-r border-slate-300/80 dark:border-white/15"
+          style={{
+            gridColumn: idx + 2,
+            gridRow: "1 / -1",
+            zIndex: 1,
+          }}
+        />
+      ))}
+    </>
+  );
 }
 
 export function AppointmentTrackGridLines({
@@ -22,6 +123,8 @@ export function AppointmentTrackGridLines({
   controller,
 }: AppointmentTrackGridLinesProps) {
   const renderedApptIds = new Set<string>();
+  const timeInfo = getCurrentTimeInfo(props.dateKey, props.timezone);
+  const activeMinutes = timeInfo.isToday ? timeInfo.currentTotalMinutes : null;
   const {
     canSplitShift,
     morningSlots,
@@ -52,21 +155,16 @@ export function AppointmentTrackGridLines({
               </span>
             </div>
             <div
-              className="schedule-grid-container grid min-w-full"
+              className="schedule-grid-container grid min-w-full relative"
               style={{
-                gridTemplateColumns: "clamp(64px, 5vw, 84px) 1fr",
-                gridTemplateRows: `repeat(${morningSlots.length}, minmax(${baseSlotHeightPx}px, auto))`,
+                gridTemplateColumns: "clamp(72px, 5vw, 84px) 1fr",
+                gridTemplateRows: `repeat(${morningSlots.length}, ${baseSlotHeightPx}px)`,
               }}
             >
-              {morningSlots.map((hour, hIndex) => (
-                <div
-                  key={`morning-time-${hour}`}
-                  className="schedule-time-label px-1.5 sm:px-2 py-1 text-center text-xs font-bold text-[var(--muted)] border-r border-b border-[var(--line)] sticky left-0 z-[1] bg-[var(--paper)] select-none flex items-center justify-center"
-                  style={{ gridColumn: 1, gridRow: hIndex + 1, minHeight: `${baseSlotHeightPx}px` }}
-                >
-                  {hour}
-                </div>
-              ))}
+              {renderContinuousTrackGridlines(morningSlots, 1)}
+              {morningSlots.map((hour, hIndex) =>
+                renderTimeAxisCell(hour, hIndex, props.gridStep, baseSlotHeightPx, activeMinutes),
+              )}
               {morningSlots.map((hour, hIndex) => {
                 const slotStartMin = calcSlotStartMin(hour);
                 const cellData =
@@ -97,7 +195,7 @@ export function AppointmentTrackGridLines({
                 dateKey={props.dateKey}
                 timezone={props.timezone}
                 baseSlotHeightPx={baseSlotHeightPx}
-                leftOffset="clamp(64px, 5vw, 84px)"
+                leftOffset="clamp(72px, 5vw, 84px)"
               />
             </div>
           </div>
@@ -114,21 +212,16 @@ export function AppointmentTrackGridLines({
               </span>
             </div>
             <div
-              className="schedule-grid-container grid min-w-full"
+              className="schedule-grid-container grid min-w-full relative"
               style={{
-                gridTemplateColumns: "clamp(64px, 5vw, 84px) 1fr",
-                gridTemplateRows: `repeat(${eveningSlots.length}, minmax(${baseSlotHeightPx}px, auto))`,
+                gridTemplateColumns: "clamp(72px, 5vw, 84px) 1fr",
+                gridTemplateRows: `repeat(${eveningSlots.length}, ${baseSlotHeightPx}px)`,
               }}
             >
-              {eveningSlots.map((hour, hIndex) => (
-                <div
-                  key={`evening-time-${hour}`}
-                  className="schedule-time-label px-1.5 sm:px-2 py-1 text-center text-xs font-bold text-[var(--muted)] border-r border-b border-[var(--line)] sticky left-0 z-[1] bg-[var(--paper)] select-none flex items-center justify-center"
-                  style={{ gridColumn: 1, gridRow: hIndex + 1, minHeight: `${baseSlotHeightPx}px` }}
-                >
-                  {hour}
-                </div>
-              ))}
+              {renderContinuousTrackGridlines(eveningSlots, 1)}
+              {eveningSlots.map((hour, hIndex) =>
+                renderTimeAxisCell(hour, hIndex, props.gridStep, baseSlotHeightPx, activeMinutes),
+              )}
               {eveningSlots.map((hour, hIndex) => {
                 const slotStartMin = calcSlotStartMin(hour);
                 const cellData =
@@ -159,7 +252,7 @@ export function AppointmentTrackGridLines({
                 dateKey={props.dateKey}
                 timezone={props.timezone}
                 baseSlotHeightPx={baseSlotHeightPx}
-                leftOffset="clamp(64px, 5vw, 84px)"
+                leftOffset="clamp(72px, 5vw, 84px)"
               />
             </div>
           </div>
@@ -177,26 +270,19 @@ export function AppointmentTrackGridLines({
         style={{
           minWidth:
             props.effectiveChairs.length > 1
-              ? `${Math.max(280, 108 + props.effectiveChairs.length * 180)}px`
+              ? `${Math.max(280, 114 + props.effectiveChairs.length * 180)}px`
               : undefined,
-          gridTemplateColumns: `clamp(100px, 7vw, 112px) repeat(${props.effectiveChairs.length}, minmax(180px, 1fr))`,
-          gridTemplateRows: `repeat(${props.timeSlots.length}, minmax(${baseSlotHeightPx}px, auto))`,
+          gridTemplateColumns: `clamp(108px, 7.6vw, 116px) repeat(${props.effectiveChairs.length}, minmax(180px, 1fr))`,
+          gridTemplateRows: `repeat(${props.timeSlots.length}, ${baseSlotHeightPx}px)`,
         }}
       >
-        {/* 1. Time Column Labels (Column 1) */}
-        {props.timeSlots.map((hour, hIndex) => (
-          <div
-            key={`time-${hour}`}
-            className="schedule-time-label px-1.5 sm:px-2 py-1 sm:py-1.5 text-center text-xs font-bold text-[var(--muted)] border-r border-b border-[var(--line)] sticky left-0 z-[1] bg-[var(--paper)] select-none flex items-center justify-center"
-            style={{
-              gridColumn: 1,
-              gridRow: hIndex + 1,
-              minHeight: `${baseSlotHeightPx}px`,
-            }}
-          >
-            {hour}
-          </div>
-        ))}
+        {/* 0. Continuous Background Gridlines (solid hour lines, dashed half-hour lines, vertical chair borders) */}
+        {renderContinuousTrackGridlines(props.timeSlots, props.effectiveChairs.length)}
+
+        {/* 1. Time Column Labels (Column 1 — crisp whole-hour & half-hour markers aligned to slot line) */}
+        {props.timeSlots.map((hour, hIndex) =>
+          renderTimeAxisCell(hour, hIndex, props.gridStep, baseSlotHeightPx, activeMinutes),
+        )}
 
         {/* 2. Chair Grid Cells (Columns 2 .. effectiveChairs.length + 1) */}
         {props.timeSlots.map((hour, hIndex) => {
@@ -235,7 +321,7 @@ export function AppointmentTrackGridLines({
           dateKey={props.dateKey}
           timezone={props.timezone}
           baseSlotHeightPx={baseSlotHeightPx}
-          leftOffset="clamp(88px, 6.5vw, 96px)"
+          leftOffset="clamp(108px, 7.6vw, 116px)"
         />
       </div>
     </>

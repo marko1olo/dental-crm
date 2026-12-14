@@ -14,50 +14,64 @@ export const ScheduleInspectorStatusGrid: React.FC<ScheduleInspectorStatusGridPr
   appointmentId,
   status,
   onQuickStatusChange,
-}) => (
-  <div className="grid grid-cols-2 gap-1.5 pt-1">
-    <DenteButton
-      variant={status === "confirmed" ? "primary" : "secondary"}
-      size="sm"
-      onClick={() => onQuickStatusChange(appointmentId, "confirmed")}
-      title="Отметить как подтверждённый"
-      data-testid="schedule-inspector-status-confirmed"
-      leftIcon={<Check />}
-    >
-      Подтверждён
-    </DenteButton>
+}) => {
+  const activeChipClass =
+    "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/60 font-semibold shadow-2xs";
+  const btnLayoutClass = "!px-1.5 !gap-1";
 
-    <DenteButton
-      variant={status === "arrived" ? "primary" : "secondary"}
-      size="sm"
-      onClick={() => onQuickStatusChange(appointmentId, "arrived")}
-      title="Пациент пришёл в клинику и ожидает в холле"
-      data-testid="schedule-inspector-status-arrived"
-      leftIcon={<Clock />}
-    >
-      В холле
-    </DenteButton>
+  return (
+    <div className="grid grid-cols-2 gap-1.5 pt-1">
+      <DenteButton
+        variant="secondary"
+        size="sm"
+        onClick={() => onQuickStatusChange(appointmentId, "confirmed")}
+        title="Отметить как подтверждённый"
+        data-testid="schedule-inspector-status-confirmed"
+        aria-pressed={status === "confirmed"}
+        className={`${btnLayoutClass} ${status === "confirmed" ? activeChipClass : ""}`}
+        leftIcon={<Check />}
+      >
+        Подтверждён
+      </DenteButton>
 
-    <DenteButton
-      variant={isAppointmentInChair(status) ? "primary" : "secondary"}
-      size="sm"
-      onClick={() => onQuickStatusChange(appointmentId, "in_treatment")}
-      title="Пациент сидит в кресле врача"
-      data-testid="schedule-inspector-status-in-chair"
-      leftIcon={<Armchair />}
-    >
-      В кресле
-    </DenteButton>
+      <DenteButton
+        variant="secondary"
+        size="sm"
+        onClick={() => onQuickStatusChange(appointmentId, "arrived")}
+        title="Пациент пришёл в клинику и ожидает в холле"
+        data-testid="schedule-inspector-status-arrived"
+        aria-pressed={status === "arrived"}
+        className={`${btnLayoutClass} ${status === "arrived" ? activeChipClass : ""}`}
+        leftIcon={<Clock />}
+      >
+        В холле
+      </DenteButton>
 
-    <DenteButton
-      variant={status === "completed" ? "primary" : "secondary"}
-      size="sm"
-      onClick={() => onQuickStatusChange(appointmentId, "completed")}
-      title="Приём завершён"
-      data-testid="schedule-inspector-status-completed"
-      leftIcon={<Check />}
-    >
-      Завершён
-    </DenteButton>
-  </div>
-);
+      <DenteButton
+        variant="secondary"
+        size="sm"
+        onClick={() => onQuickStatusChange(appointmentId, "in_treatment")}
+        title="Пациент сидит в кресле врача"
+        data-testid="schedule-inspector-status-in-chair"
+        aria-pressed={isAppointmentInChair(status)}
+        className={`${btnLayoutClass} ${isAppointmentInChair(status) ? activeChipClass : ""}`}
+        leftIcon={<Armchair />}
+      >
+        В кресле
+      </DenteButton>
+
+      <DenteButton
+        variant="secondary"
+        size="sm"
+        onClick={() => onQuickStatusChange(appointmentId, "completed")}
+        title="Приём завершён"
+        data-testid="schedule-inspector-status-completed"
+        aria-pressed={status === "completed"}
+        className={`${btnLayoutClass} ${status === "completed" ? activeChipClass : ""}`}
+        leftIcon={<Check />}
+      >
+        Завершён
+      </DenteButton>
+    </div>
+  );
+};

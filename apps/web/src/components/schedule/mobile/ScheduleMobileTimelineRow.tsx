@@ -1,7 +1,6 @@
 import type { Appointment, Dashboard, Patient } from "@dental/shared";
 import {
 	AlertTriangle,
-	Armchair,
 	Check,
 	ChevronRight as ChevronRightIcon,
 	Clock,
@@ -10,13 +9,21 @@ import {
 	Plus,
 	Stethoscope,
 	User,
+	UserCheck,
 } from "lucide-react";
 import React from "react";
+import { playIntercomChime } from "../../../lib/intercomSound";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHelper";
-import { formatDoctorShortName, formatPatientDisplayFio } from "../appointmentCardHelpers";
+import {
+	formatDoctorShortName,
+	formatPatientDisplayFio,
+	formatProcedureAndTeethDisplay,
+	getCanonicalScheduleQuickAction,
+} from "../appointmentCardHelpers";
+import { formatMinutesForHumans } from "../scheduleDayGrouping";
 import { buildLabOrderLookupMaps, findLabOrderO1 } from "../appointmentCard/labOrderLookup";
 import { resolveScheduleLabBadgeDisplay } from "../appointmentCardModules/AppointmentProcedureBadge";
 import { resolveAppointmentLabStatus } from "../clinicalBadges/labStatusResolver";
@@ -24,7 +31,6 @@ import { useLabSlaAlertsQuery } from "../../lab/exchange/useLabExchangeApi";
 import { useAppStore } from "../../../store/appStore";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import {
-	extractToothBadge,
 	getStatusTheme,
 	resolveMobileAllergyBadge,
 	type StatusTheme,
@@ -79,7 +85,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 	if (item.type === "gap") {
 		return (
 			<div
-				className="schedule-mobile-gap-row min-h-[44px] border border-dashed border-[var(--teal,#0d9488)]/40 hover:border-[var(--teal,#0d9488)] rounded-xl p-3 flex items-center justify-between cursor-pointer transition-all active:scale-[0.99] select-none"
+				className="schedule-mobile-scroll-item schedule-mobile-gap-row min-h-[44px] h-11 border border-dashed border-[var(--teal,#0d9488)]/40 hover:border-[var(--teal,#0d9488)] rounded-xl px-3 py-0 flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-[0.99] select-none"
 				onClick={() => {
 					if (onSlotClick) {
 						onSlotClick({
@@ -94,16 +100,16 @@ export const ScheduleMobileTimelineRow: React.FC<
 				}}
 				role="button"
 				tabIndex={0}
-				aria-label={`Свободное окно: ${item.durationMinutes} мин с ${item.startsAtLocal} до ${item.endsAtLocal}`}
+				aria-label={`Свободно ${item.durationMinutes} мин, ${item.startsAtLocal}–${item.endsAtLocal}`}
 			>
-				<div className="flex items-center gap-2 text-xs font-semibold text-[var(--muted)]">
-					<Clock size={14} className="text-[var(--teal,#0d9488)] shrink-0" />
-					<span>
-						Свободно ({item.durationMinutes} мин) · <span className="whitespace-nowrap">{item.startsAtLocal}–{item.endsAtLocal}</span>
+				<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)] min-w-0 truncate">
+					<Clock size={13} className="text-[var(--teal,#0d9488)] shrink-0" />
+					<span className="truncate">
+						Свободно {formatMinutesForHumans(item.durationMinutes)} · <span className="font-mono whitespace-nowrap">{item.startsAtLocal}–{item.endsAtLocal}</span>
 					</span>
 				</div>
-				<span className="text-[var(--teal,#0d9488)] font-bold text-xs flex items-center gap-1 min-h-[44px] min-w-[44px] items-center justify-center">
-					<Plus size={15} /> Записать
+				<span className="text-[var(--teal,#0d9488)] font-bold text-xs flex items-center gap-1 min-h-[44px] shrink-0 whitespace-nowrap justify-center">
+					<Plus size={14} /> Записать
 				</span>
 			</div>
 		);
@@ -132,7 +138,11 @@ export const ScheduleMobileTimelineRow: React.FC<
 		appt.status,
 		appointmentLabels,
 	);
-	const toothBadge = extractToothBadge(appt);
+	const {
+		procedureLabel: displayMobileReason,
+		compactTeethBadge: toothBadge,
+		fullTeethTitle,
+	} = formatProcedureAndTeethDisplay(appt);
 	const allergyText = resolveMobileAllergyBadge(appt, pat);
 	const labOrdersRaw =
 		"labOrders" in dashboard && Array.isArray(dashboard.labOrders)
@@ -170,6 +180,13 @@ export const ScheduleMobileTimelineRow: React.FC<
 		}
 	}
 
+	const handleArrived = (e: React.MouseEvent) => {
+		e.stopPropagation();
+		if (onQuickStatusChange) onQuickStatusChange(appt.id, "arrived");
+		playIntercomChime("urgent");
+		showToast(`Пациент «${pName}» прибыл в холл`, "info");
+	};
+
 	const handleStartTreatment = async (e: React.MouseEvent) => {
 		e.stopPropagation();
 		if (onQuickStatusChange) onQuickStatusChange(appt.id, "in_treatment");
@@ -197,15 +214,15 @@ export const ScheduleMobileTimelineRow: React.FC<
 		emitClinicEvent("cashbox:open", { mode: "checkout", patientId: pid, patientName: pName });
 	};
 
+	const quickAction = getCanonicalScheduleQuickAction(appt.status, true);
+
 	return (
-		<div className="schedule-mobile-appt-row flex w-full min-w-0 max-w-full">
+		<div className="schedule-mobile-scroll-item schedule-mobile-appt-row flex w-full min-w-0 max-w-full">
 			{/* Main Visit Card */}
-			<div
-				className="schedule-mobile-card flex-1 min-w-0 bg-[var(--paper)] border border-[var(--line)] rounded-2xl p-3 relative overflow-hidden shadow-xs cursor-pointer active:scale-[0.99] transition-all"
+			<article
+				className="schedule-mobile-card flex-1 min-w-0 bg-[var(--paper)] border border-[var(--line)] rounded-2xl p-2 relative overflow-hidden shadow-xs cursor-pointer active:scale-[0.99] transition-all"
 				data-testid="schedule-mobile-appt-card"
 				onClick={() => onSelectMobileAppt(appt)}
-				role="button"
-				tabIndex={0}
 				aria-label={`Приём: ${fullPatientName}, ${item.startsAtLocal}, статус: ${statusTheme.label}`}
 			>
 				{/* 3px Status Stripe */}
@@ -214,7 +231,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 				/>
 
 				<div
-					className="schedule-mobile-card-content flex flex-col gap-1.5 pl-1.5 min-w-0 flex-1"
+					className="schedule-mobile-card-content flex flex-col gap-0.5 pl-1.5 min-w-0 flex-1"
 					data-testid={`appointment-card-clickable-${appt.id}`}
 				>
 					{/* Row 1: Single-line Time Range + Status Badge */}
@@ -237,7 +254,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 					</div>
 
 					{/* Row 2: Full Patient Name (100% width, zero clipping) + Tooth Badge */}
-					<div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+					<div className="schedule-mobile-card-row flex items-center gap-1.5 min-w-0 flex-wrap">
 						<span
 							className="text-[15px] font-bold text-[var(--ink)] break-words leading-snug"
 							title={fullPatientName}
@@ -245,124 +262,148 @@ export const ScheduleMobileTimelineRow: React.FC<
 							{pName}
 						</span>
 						{toothBadge && (
-							<span className="schedule-mobile-tooth-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] shrink-0">
+							<span
+								className="schedule-mobile-tooth-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] shrink-0"
+								title={fullTeethTitle}
+							>
 								{toothBadge}
 							</span>
 						)}
 					</div>
 
 					{/* Procedure / Reason */}
-					<div className="text-[12px] text-[var(--muted)] font-normal line-clamp-2 min-w-0">
-						{appt.reason || "Первичный осмотр / консультация"}
-					</div>
+					{displayMobileReason && (
+						<div className="schedule-mobile-card-row text-[12px] text-[var(--muted)] font-normal truncate min-w-0">
+							{displayMobileReason}
+						</div>
+					)}
 
-					{/* Meta Chips: Doctor, Chair, Balance, Allergy (Full Width, Zero Clipping) */}
-					<div className="flex items-center gap-2 text-[11px] text-[var(--muted)] min-w-0 w-full flex-wrap pt-0.5">
-						{doc && (
-							<span className="flex items-center gap-1 shrink-0">
-								<User size={11} className="shrink-0 text-[var(--teal,#0d9488)]" />
-								<span className="font-medium text-[var(--ink)]">{formatDoctorShortName(doc.fullName)}</span>
-							</span>
-						)}
-						{chair && (
-							<span className="flex items-center gap-1 shrink-0">
-								<Armchair size={11} className="shrink-0 text-[var(--muted)]" />
-								<span>{chair.name.replace(/\s*\([^)]*\)/g, "")}</span>
-							</span>
-						)}
-						{balance !== null && balance !== 0 && (
-							<span
-								className={`font-mono font-bold text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
-									balance > 0
-										? "text-[var(--success-ink)] bg-[var(--success-soft)] border border-[var(--success-line,var(--line))]"
-										: "text-[var(--danger-ink)] bg-[var(--danger-soft)] border border-[var(--danger-line,var(--line))]"
-								}`}
-							>
-								{balance > 0 ? `+${balance.toLocaleString("ru-RU")} ₽` : `${balance.toLocaleString("ru-RU")} ₽`}
-							</span>
-						)}
-						{allergyText && (
-							<span className="flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-bold text-[10px] shrink-0">
-								<AlertTriangle size={10} /> {allergyText}
-							</span>
-						)}
-						{labBadge && (
-							<span
-								className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border max-w-full min-w-0 cursor-pointer ${labBadge.badgeClass}`}
-								title={labBadge.title}
-								onClick={(e) => {
-									e.stopPropagation();
-									useAppStore.getState().setCurrentView("lab");
-									if (typeof window !== "undefined") window.location.hash = "#lab";
-								}}
-								data-testid={`mobile-appointment-lab-badge-${appt.id}`}
-							>
-								{labBadge.icon === "alert" ? (
-									<AlertTriangle size={10} className="shrink-0" />
-								) : labBadge.icon === "check" ? (
-									<Check size={10} className="shrink-0 stroke-[3]" />
-								) : (
-									<Clock size={10} className="shrink-0" />
-								)}
-								<span className="truncate">{labBadge.label}</span>
-							</span>
-						)}
-					</div>
+					{/* Clinical Alerts (only rendered when allergy, balance, or lab order exists — 0px noise for 99% normal visits) */}
+					{((balance !== null && balance !== 0) || Boolean(allergyText) || Boolean(labBadge)) && (
+						<div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)] min-w-0 w-full flex-wrap pt-0.5">
+							{balance !== null && balance !== 0 && (
+								<span
+									className={`font-mono font-bold text-[11px] px-1.5 py-0.5 rounded shrink-0 ${
+										balance > 0
+											? "text-[var(--success-ink)] bg-[var(--success-soft)] border border-[var(--success-line,var(--line))]"
+											: "text-[var(--danger-ink)] bg-[var(--danger-soft)] border border-[var(--danger-line,var(--line))]"
+									}`}
+								>
+									{balance > 0 ? `+${balance.toLocaleString("ru-RU")} ₽` : `${balance.toLocaleString("ru-RU")} ₽`}
+								</span>
+							)}
+							{allergyText && (
+								<span className="flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-bold text-[11px] shrink-0">
+									<AlertTriangle size={11} /> {allergyText}
+								</span>
+							)}
+							{labBadge && (
+								<span
+									className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold border max-w-full min-w-0 cursor-pointer ${labBadge.badgeClass}`}
+									title={labBadge.title}
+									onClick={(e) => {
+										e.stopPropagation();
+										useAppStore.getState().setCurrentView("lab");
+										if (typeof window !== "undefined") window.location.hash = "#lab";
+									}}
+									data-testid={`mobile-appointment-lab-badge-${appt.id}`}
+								>
+									{labBadge.icon === "alert" ? (
+										<AlertTriangle size={10} className="shrink-0" />
+									) : labBadge.icon === "check" ? (
+										<Check size={10} className="shrink-0 stroke-[3]" />
+									) : (
+										<Clock size={10} className="shrink-0" />
+									)}
+									<span className="truncate">{labBadge.label}</span>
+								</span>
+							)}
+						</div>
+					)}
 
-					{/* Footer: 1-Tap Touch Actions (Call Button + Status Transition CTA) */}
-					<div className="schedule-mobile-card-footer flex items-center justify-end gap-2 pt-1.5 border-t border-[var(--line)]/50 mt-1 min-w-0 w-full">
-						{patientPhone && (
-							<a
-								href={`tel:${patientPhone.replace(/[^\d+]/g, "")}`}
-								onClick={(e) => e.stopPropagation()}
-								className="min-h-[44px] min-w-[44px] w-11 h-11 shrink-0 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center hover:bg-[var(--paper-hover)] active:scale-95 transition-all"
-								title={`Позвонить пациенту: ${patientPhone}`}
-								aria-label={`Позвонить пациенту ${pName}`}
-							>
-								<Phone size={15} className="text-[var(--teal,#0d9488)]" />
-							</a>
-						)}
+					{/* Footer: Doctor · Chair on left | 1-Tap Call + Action CTA on right (0px wasted blank bar) */}
+					<div className="schedule-mobile-card-footer flex items-center justify-between gap-2 pt-1 border-t border-[var(--line)]/50 min-w-0 w-full flex-nowrap">
+						<div className="flex items-center gap-1 min-w-0 flex-1 text-[11.5px] leading-tight truncate">
+							{doc && (
+								<span className="inline-flex items-center gap-1 font-medium text-[var(--ink)] truncate">
+									<User size={11} className="shrink-0 text-[var(--teal,#0d9488)]" />
+									<span className="truncate">{formatDoctorShortName(doc.fullName)}</span>
+								</span>
+							)}
+							{chair && (
+								<span className="text-[var(--muted)] truncate">
+									{doc ? " · " : ""}
+									{chair.name.replace(/\s*\([^)]*\)/g, "")}
+								</span>
+							)}
+						</div>
 
-						{appt.status === "in_treatment" ? (
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className="schedule-mobile-chair-action-btn btn-active-visit"
-								onClick={handleOpenActiveVisit}
-								title="Открыть карту приёма"
-								data-testid={`mobile-chair-btn-${appt.id}`}
-								leftIcon={<Stethoscope />}
-							>
-								В приём
-							</DenteButton>
-						) : appt.status === "completed" ? (
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className="schedule-mobile-chair-action-btn btn-pay bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)]"
-								onClick={handleOpenCheckout}
-								title="Принять оплату / Касса"
-								data-testid={`mobile-pay-btn-${appt.id}`}
-								leftIcon={<CreditCard />}
-							>
-								Чек
-							</DenteButton>
-						) : (
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className="schedule-mobile-chair-action-btn btn-chair"
-								onClick={handleStartTreatment}
-								title="Пациент в кресле (Начать приём)"
-								data-testid={`mobile-chair-btn-${appt.id}`}
-								leftIcon={<Stethoscope />}
-							>
-								В кресло
-							</DenteButton>
-						)}
+						<div className="flex items-center gap-1.5 shrink-0">
+							{patientPhone && (
+								<a
+									href={`tel:${patientPhone.replace(/[^\d+]/g, "")}`}
+									onClick={(e) => e.stopPropagation()}
+									className="min-h-[44px] min-w-[44px] w-11 h-11 shrink-0 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center hover:bg-[var(--paper-hover)] active:scale-95 transition-all"
+									title={`Позвонить пациенту: ${patientPhone}`}
+									aria-label={`Позвонить пациенту ${pName}`}
+								>
+									<Phone size={15} className="text-[var(--teal,#0d9488)]" />
+								</a>
+							)}
+
+							{quickAction.kind === "arrived" ? (
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									className="schedule-mobile-chair-action-btn btn-chair"
+									onClick={handleArrived}
+									title={quickAction.title}
+									data-testid={`mobile-chair-btn-${appt.id}`}
+									leftIcon={<UserCheck />}
+								>
+									{quickAction.label}
+								</DenteButton>
+							) : quickAction.kind === "start_visit" ? (
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									className="schedule-mobile-chair-action-btn btn-chair"
+									onClick={handleStartTreatment}
+									title={quickAction.title}
+									data-testid={`mobile-chair-btn-${appt.id}`}
+									leftIcon={<Stethoscope />}
+								>
+									{quickAction.label}
+								</DenteButton>
+							) : quickAction.kind === "visit" ? (
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									className="schedule-mobile-chair-action-btn btn-active-visit"
+									onClick={handleOpenActiveVisit}
+									title={quickAction.title}
+									data-testid={`mobile-chair-btn-${appt.id}`}
+									leftIcon={<Stethoscope />}
+								>
+									{quickAction.label}
+								</DenteButton>
+							) : quickAction.kind === "pay" ? (
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									className="schedule-mobile-chair-action-btn btn-pay bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)]"
+									onClick={handleOpenCheckout}
+									title={quickAction.title}
+									data-testid={`mobile-pay-btn-${appt.id}`}
+									leftIcon={<CreditCard />}
+								>
+									{quickAction.label}
+								</DenteButton>
+							) : null}
+						</div>
 					</div>
 				</div>
-			</div>
+			</article>
 		</div>
 	);
 };

@@ -44,13 +44,10 @@
 
 [data-theme="dark"] .schedule-mobile-bottom-bar,
 .dark .schedule-mobile-bottom-bar {
-  background: var(--paper-strong) !important;
-  border-top-color: var(--line);
-}
-
-[data-theme="dark"] .schedule-mobile-bottom-bar::after,
-.dark .schedule-mobile-bottom-bar::after {
-  background: var(--paper-strong) !important;
+  background: var(--paper) !important;
+  border-top-color: var(--line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 @keyframes quick-drawer-slide-in {

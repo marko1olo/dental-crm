@@ -49,7 +49,7 @@ export function useChairDutyStaff(
 	}, [chairs]);
 
 	const isSoloDoctor =
-		isSoloMode ||
+		(isSoloMode && doctors.length <= 1) ||
 		(doctors.length <= 1 && effectiveChairs.length <= 1) ||
 		doctors.length === 1;
 

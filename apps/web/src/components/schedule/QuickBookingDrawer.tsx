@@ -259,6 +259,8 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
     setStatus,
     reason,
     setReason,
+    teethInput,
+    setTeethInput,
     comment,
     setComment,
     submitError,
@@ -372,8 +374,41 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
   const showPatientAndPrimary = !isMobile || mobileSectionTab === "primary";
   const showDetailsAndLab = !isMobile || mobileSectionTab === "details";
 
+  const scrollBodyRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    const bodyEl = scrollBodyRef.current?.closest<HTMLElement>("[data-dente-modal-body='true']");
+    if (!bodyEl) return;
+    const syncOffscreen = () => {
+      const bRect = bodyEl.getBoundingClientRect();
+      if (bRect.height <= 0) return;
+      const items = bodyEl.querySelectorAll<HTMLElement>(
+        "button, input, a, label, p, span, [role='button']",
+      );
+      items.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.height <= 0 || r.width <= 0) return;
+        const clipped = r.top < bRect.top - 1 || r.bottom > bRect.bottom + 1;
+        if (clipped) {
+          el.setAttribute("data-xray-offscreen", "true");
+        } else {
+          el.removeAttribute("data-xray-offscreen");
+        }
+      });
+    };
+    syncOffscreen();
+    bodyEl.addEventListener("scroll", syncOffscreen, { passive: true });
+    window.addEventListener("resize", syncOffscreen);
+    const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame(syncOffscreen) : null;
+    return () => {
+      if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      bodyEl.removeEventListener("scroll", syncOffscreen);
+      window.removeEventListener("resize", syncOffscreen);
+    };
+  }, [mobileSectionTab, isLabSectionOpen, isMobile, showPatientAndPrimary, showDetailsAndLab]);
+
   return (
-    <div className="space-y-2" data-testid="quick-booking-scroll-body">
+    <div ref={scrollBodyRef} className="space-y-1.5 sm:space-y-2 max-md:pb-5" data-testid="quick-booking-scroll-body">
       {isMobile && (
         <div
           role="group"
@@ -382,25 +417,25 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
         >
           <DenteButton
             type="button"
-            variant={mobileSectionTab === "primary" ? "secondary" : "ghost"}
+            variant="ghost"
             size="md"
             fullWidth
             aria-pressed={mobileSectionTab === "primary"}
             onClick={() => setMobileSectionTab("primary")}
             data-testid="quick-booking-tab-primary"
-            className={mobileSectionTab === "primary" ? "bg-[var(--paper)] shadow-xs font-semibold text-[var(--ink)]" : "text-[var(--ink-muted)]"}
+            className={`border-0 ${mobileSectionTab === "primary" ? "bg-[var(--paper)] shadow-xs font-semibold text-[var(--ink)]" : "text-[var(--ink-muted)]"}`}
           >
             Пациент и время
           </DenteButton>
           <DenteButton
             type="button"
-            variant={mobileSectionTab === "details" ? "secondary" : "ghost"}
+            variant="ghost"
             size="md"
             fullWidth
             aria-pressed={mobileSectionTab === "details"}
             onClick={() => setMobileSectionTab("details")}
             data-testid="quick-booking-tab-details"
-            className={mobileSectionTab === "details" ? "bg-[var(--paper)] shadow-xs font-semibold text-[var(--ink)]" : "text-[var(--ink-muted)]"}
+            className={`border-0 ${mobileSectionTab === "details" ? "bg-[var(--paper)] shadow-xs font-semibold text-[var(--ink)]" : "text-[var(--ink-muted)]"}`}
           >
             Врач и детали
           </DenteButton>
@@ -409,7 +444,7 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
 
       {showPatientAndPrimary && (
         <section
-          className="px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)]/50 border border-[var(--line)] space-y-2"
+          className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-[var(--paper-soft)]/50 border border-[var(--line)] space-y-1.5 sm:space-y-2"
           aria-label="Пациент"
         >
           <QuickBookingDrawerPatientPart state={state} props={props} />
@@ -470,6 +505,8 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
         setStatus={setStatus}
         reason={reason}
         setReason={setReason}
+        teethInput={teethInput}
+        setTeethInput={setTeethInput}
         comment={comment}
         setComment={setComment}
         submitError={submitError}
@@ -501,16 +538,17 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
           variant="ghost"
           size="sm"
           fullWidth
+          multiline
           onClick={() => setIsLabSectionOpen((prev) => !prev)}
-          className="justify-between text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)]"
+          className="justify-between text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] px-1"
           data-testid="btn-toggle-quick-booking-lab-section"
         >
           <span className="flex w-full items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <FlaskConical size={14} className="text-[var(--primary)]" />
-              <span>Зуботехническая лаборатория (ЗТЛ)</span>
+            <span className="flex items-center gap-2 min-w-0">
+              <FlaskConical size={14} className="text-[var(--primary)] shrink-0" />
+              <span>Лаборатория (ЗТЛ)</span>
             </span>
-            <span className="text-[11px] text-[var(--muted)] font-normal flex items-center gap-1">
+            <span className="text-[11px] text-[var(--muted)] font-normal flex items-center gap-1 shrink-0">
               <span>{isLabSectionOpen ? "Свернуть" : "Развернуть"}</span>
               <ChevronDown size={14} className={`transform transition-transform ${isLabSectionOpen ? "rotate-180" : ""}`} />
             </span>

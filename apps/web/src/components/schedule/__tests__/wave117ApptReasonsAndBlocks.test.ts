@@ -268,7 +268,8 @@ describe("Wave 117: Appointment Catalogs Export & Blocking Intervals", () => {
 					isTechnicalBreak: false,
 				}),
 			);
-			assert.ok(clinicalHeaderHtml.includes("Пациент *"));
+			assert.ok(clinicalHeaderHtml.includes("Пациент"));
+			assert.ok(!clinicalHeaderHtml.includes("Пациент (не требуется)"));
 			assert.ok(clinicalHeaderHtml.includes("min-h-[44px]"));
 
 			const techBreakHeaderHtml = renderToStaticMarkup(

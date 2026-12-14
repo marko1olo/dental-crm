@@ -103,4 +103,12 @@ export interface AppointmentTrackController {
   morningSlots: string[];
   eveningSlots: string[];
   isSingleChair: boolean;
+  pendingSwap?: {
+    source: Appointment;
+    target: Appointment;
+    conflictWarning: string | null;
+  } | null | undefined;
+  isSwapSubmitting?: boolean | undefined;
+  confirmPendingSwap?: (() => void) | undefined;
+  closePendingSwap?: (() => void) | undefined;
 }
