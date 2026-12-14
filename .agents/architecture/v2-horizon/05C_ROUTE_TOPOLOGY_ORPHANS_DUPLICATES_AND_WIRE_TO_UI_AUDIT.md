@@ -79,3 +79,15 @@
 Вскрыто в живой проверке при разборе [`signUkep.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/documents/signUkep.ts#L141-L275) и [`logsListRoute.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/anesthesia/logsListRoute.ts#L18):
 1. **Порядок `403` ДО криптографии / тяжёлой валидации:** проверка `404` существования документа и `403` RBAC (`evaluateClinicalAccess` / `assertRoutePermission`) обязана выполняться **до** `validateGostCmsPkcs7Signature` / `validateCertificateStatus` / парсинга вложений, чтобы бесправная роль (например, администратор-ресепшионист) не получала `400/422` до отсечения доступом (`403`) и не тратила CPU на подписи. Тяжёлая криптография и вычисления по-прежнему выполняются **вне** транзакции БД (`runReadTx` / `runWriteTx` короткими фазами).
 2. **Закрытый enum `PERMISSIONS` (`permissionMatrix.ts`):** `permission` в `defineTenantQuery`/`defineTenantMutation` и ручных проверках обязан строго совпадать с [`PERMISSIONS`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/security/permissionMatrix.ts) — запрещены придуманные строки вроде `"clinical.anesthesia.read"`, дающие расхождение между фабрикой (`"clinical.read"`) и телами обработчиков.
+
+---
+
+## 5. Жёсткие предохранители против ложной «зелени» (`MINE-44` — обязательный протокол `H-57B ч.2..D`)
+
+Чтобы закрытие `check:route-callers` никогда не превратилось в бумажную иллюзию:
+1. **`EXIT 0` ≠ «0 мёртвых роутов» (`KNOWN_DEAD_ROUTES` = `565` строк):** храповик защищает лишь от *нового* мусора; реальная цель в [`H-57B ч.2 / C / D`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) — пошагово опустошить `KNOWN_DEAD_ROUTES` до **`0`** (через реальное удаление 2FP-дублей и `Wire to UI`).
+2. **Запрет удаления по одной лишь статике (Capacitor APK + `cloud-relay` + `--live` Fastify):** [`route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs) сканирует только `apps/web/src` и `electron/`. Перед сносом любого роута из `565` агент **ОБЯЗАН**:
+   - выполнить `batch_search` по **ВСЕМУ** репозиторию (`apps/`, `packages/`, `electron/`, **`android/`**, **`apps/cloud-relay/`**, `deploy/`);
+   - собрать API (`npm run build -w @dental/api`) и прогнать **`node scripts/check-route-callers.mjs --live --all`** (сверка с живой таблицей маршрутов Fastify, чтобы не пропустить динамически собранные пути).
+3. **Разбор `313` клиентских дублей (`H-57C`):** прямые повторяющиеся `fetch` одного URL (`15× 804n/icd10`, `14× emr/templates`, `12× patients/templates`) должны быть сведены в 1 SSOT `*Api.ts` / `generatedClient` (`313 → <= 30`), иначе расходится формат ошибок, заголовки и идемпотентность.
+4. **Сквозной пост-волновой `tsc` монорепо:** во время параллельных бэкенд-рефакторингов вроде `H-53` локальные коммиты проверяются скоуповым `tsc`, но **финальная приёмка этапа запрещена до полного зелёного `npm run typecheck:raw` (`0` ошибок в `@dental/shared`, `@dental/api` и `@dental/web`)**.
