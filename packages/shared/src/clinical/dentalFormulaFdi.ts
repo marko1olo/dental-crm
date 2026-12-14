@@ -125,6 +125,121 @@ export function resolveMixedDentitionArch(
 	});
 }
 
+export interface ArchLocusSlot {
+	readonly locusIndex: number;
+	readonly primaryFdi: number | null;
+	readonly permanentFdi: number;
+	readonly activeDisplay: "primary" | "permanent" | "dual";
+	readonly primaryToothNumber: number;
+	readonly secondaryToothNumber?: number | undefined;
+}
+
+export interface DualMixedDentitionToothInput {
+	readonly toothNumber: number;
+	readonly state?: string | undefined;
+	readonly clinicalData?: unknown;
+}
+
+const DECIDUOUS_TO_PERMANENT_LOCUS_MAP: Readonly<Record<number, number>> = {
+	51: 11, 52: 12, 53: 13, 54: 14, 55: 15,
+	61: 21, 62: 22, 63: 23, 64: 24, 65: 25,
+	71: 31, 72: 32, 73: 33, 74: 34, 75: 35,
+	81: 41, 82: 42, 83: 43, 84: 44, 85: 45,
+};
+
+function isToothAbsentState(state: string | undefined): boolean {
+	if (!state) return false;
+	const lower = state.trim().toLowerCase();
+	return lower === "missing" || lower === "extracted" || lower === "о";
+}
+
+function hasDualPairFlag(clinicalData: unknown): boolean {
+	if (typeof clinicalData !== "object" || clinicalData === null || Array.isArray(clinicalData)) {
+		return false;
+	}
+	return Boolean(
+		Reflect.get(clinicalData, "dualPairActive") ||
+			Reflect.get(clinicalData, "persistentDeciduous") ||
+			Reflect.get(clinicalData, "erupting"),
+	);
+}
+
+/**
+ * Сменный прикус с поддержкой дуальных ячеек (`53 + 13` одновременно в одном локусе).
+ * Если у пациента присутствуют оба зуба пары (молочный не удалён, постоянный активен/прорезывается
+ * или явно включена пара), возвращает `activeDisplay: "dual"`.
+ */
+export function resolveDualMixedDentitionLoci(
+	baseArch: readonly number[],
+	teethData: readonly DualMixedDentitionToothInput[] = [],
+): ArchLocusSlot[] {
+	const byNum = new Map<number, DualMixedDentitionToothInput>();
+	for (const item of teethData) {
+		byNum.set(item.toothNumber, item);
+	}
+	// Detect if teethData just contains the generic 32-tooth all-Healthy adult default baseline
+	const healthyAdultCount = PERMANENT_TEETH.filter((n) => {
+		const rec = byNum.get(n);
+		return rec && (!rec.state || rec.state === "Healthy") && !hasDualPairFlag(rec.clinicalData);
+	}).length;
+	const hasOnlyDefaultAdultBaseline = healthyAdultCount === 32;
+
+	return baseArch.map((slotNum, locusIndex) => {
+		const permanentCandidate = DECIDUOUS_TO_PERMANENT_LOCUS_MAP[slotNum];
+		if (!permanentCandidate) {
+			return {
+				locusIndex,
+				primaryFdi: null,
+				permanentFdi: slotNum,
+				activeDisplay: "permanent",
+				primaryToothNumber: slotNum,
+			};
+		}
+
+		const primaryRec = byNum.get(slotNum);
+		const permRec = byNum.get(permanentCandidate);
+		const primaryMissing = isToothAbsentState(primaryRec?.state);
+		const permPresentMeaningfully =
+			Boolean(permRec) &&
+			!isToothAbsentState(permRec?.state) &&
+			(
+				(permRec?.state !== undefined && permRec.state !== "Healthy") ||
+				hasDualPairFlag(permRec?.clinicalData) ||
+				hasDualPairFlag(primaryRec?.clinicalData) ||
+				(!hasOnlyDefaultAdultBaseline && Boolean(primaryRec))
+			);
+
+		if (primaryMissing && permRec && !isToothAbsentState(permRec.state)) {
+			return {
+				locusIndex,
+				primaryFdi: slotNum,
+				permanentFdi: permanentCandidate,
+				activeDisplay: "permanent",
+				primaryToothNumber: permanentCandidate,
+			};
+		}
+
+		if (permPresentMeaningfully && !primaryMissing) {
+			return {
+				locusIndex,
+				primaryFdi: slotNum,
+				permanentFdi: permanentCandidate,
+				activeDisplay: "dual",
+				primaryToothNumber: slotNum,
+				secondaryToothNumber: permanentCandidate,
+			};
+		}
+
+		return {
+			locusIndex,
+			primaryFdi: slotNum,
+			permanentFdi: permanentCandidate,
+			activeDisplay: "primary",
+			primaryToothNumber: slotNum,
+		};
+	});
+}
+
 // Канонические синонимы для полной обратной совместимости с ToothChart и ClassicGost
 export const TOP_TEETH = UPPER_ARCH_SEQUENCE;
 export const BOTTOM_TEETH = LOWER_ARCH_SEQUENCE;
@@ -149,9 +264,43 @@ const ALL_FDI_TEETH_SET: ReadonlySet<number> = new Set<number>(ALL_FDI_TEETH);
 const PERMANENT_TEETH_SET: ReadonlySet<number> = new Set<number>(PERMANENT_TEETH);
 const DECIDUOUS_TEETH_SET: ReadonlySet<number> = new Set<number>(DECIDUOUS_TEETH);
 
+/** Устаревшие/совместимые коды сверхкомплектных зубов (91..98) */
+export const SUPERNUMERARY_LEGACY_FDI_NUMBERS = [91, 92, 93, 94, 95, 96, 97, 98] as const;
+
+/** Канонические 3-значные коды сверхкомплектных зубов по ISO 3950 (191..498) */
+export const SUPERNUMERARY_ISO3950_NUMBERS = [
+	191, 192, 193, 194, 195, 196, 197, 198,
+	291, 292, 293, 294, 295, 296, 297, 298,
+	391, 392, 393, 394, 395, 396, 397, 398,
+	491, 492, 493, 494, 495, 496, 497, 498,
+] as const;
+
+export const ALL_SUPERNUMERARY_TOOTH_NUMBERS = [
+	...SUPERNUMERARY_LEGACY_FDI_NUMBERS,
+	...SUPERNUMERARY_ISO3950_NUMBERS,
+] as const;
+
+const SUPERNUMERARY_SET: ReadonlySet<number> = new Set<number>(ALL_SUPERNUMERARY_TOOTH_NUMBERS);
+
+export type SupernumeraryAnchorPosition = "mesial" | "distal" | "palatal" | "labial";
+
+export interface SupernumeraryAnchor {
+	readonly adjacentToothFdi: number;
+	readonly position: SupernumeraryAnchorPosition;
+	readonly labelRu?: string | undefined;
+}
+
+export function isSupernumeraryToothNumber(toothNumber: unknown): toothNumber is number {
+	return typeof toothNumber === "number" && Number.isInteger(toothNumber) && SUPERNUMERARY_SET.has(toothNumber);
+}
+
 export function isValidFdiToothNumber(toothNumber: unknown): toothNumber is number {
 	if (typeof toothNumber !== "number" || !Number.isInteger(toothNumber)) return false;
 	return ALL_FDI_TEETH_SET.has(toothNumber);
+}
+
+export function isValidOdontogramToothNumber(toothNumber: unknown): toothNumber is number {
+	return isValidFdiToothNumber(toothNumber) || isSupernumeraryToothNumber(toothNumber);
 }
 
 export const isValidFdiTooth = isValidFdiToothNumber;
@@ -165,6 +314,52 @@ export function assertValidFdiToothNumber(toothNumber: unknown): asserts toothNu
 	}
 }
 
+export function getSupernumeraryDefaultInfo(toothNumber: number): {
+	readonly quadrant: number;
+	readonly positionDigit: number;
+	readonly defaultAdjacentFdi: number;
+	readonly defaultPosition: SupernumeraryAnchorPosition;
+	readonly kindRu: string;
+	readonly isUpper: boolean;
+	readonly isLeftSide: boolean;
+} {
+	if (toothNumber >= 191 && toothNumber <= 498) {
+		const quadrant = Math.floor(toothNumber / 100);
+		const pos = toothNumber % 10;
+		const defaultAdjacentFdi = quadrant * 10 + pos;
+		const kindRu =
+			pos === 1
+				? "мезиоденс"
+				: pos === 8
+					? "дистомоляр"
+					: pos >= 4 && pos <= 7
+						? "парамоляр"
+						: "сверхкомплектный зуб";
+		return {
+			quadrant,
+			positionDigit: pos,
+			defaultAdjacentFdi,
+			defaultPosition: pos === 8 ? "distal" : "mesial",
+			kindRu,
+			isUpper: quadrant === 1 || quadrant === 2,
+			isLeftSide: quadrant === 2 || quadrant === 3,
+		};
+	}
+	// Legacy 91..98: 91..92 (Q1), 93..94 (Q2), 95..96 (Q3), 97..98 (Q4)
+	const offset = Math.max(0, Math.min(7, toothNumber - 91));
+	const quadrant = Math.floor(offset / 2) + 1;
+	const defaultAdjacentFdi = quadrant * 10 + (offset % 2 === 0 ? 1 : 8);
+	return {
+		quadrant,
+		positionDigit: offset % 2 === 0 ? 1 : 8,
+		defaultAdjacentFdi,
+		defaultPosition: offset % 2 === 0 ? "mesial" : "distal",
+		kindRu: offset % 2 === 0 ? "мезиоденс" : "сверхкомплектный зуб",
+		isUpper: quadrant === 1 || quadrant === 2,
+		isLeftSide: quadrant === 2 || quadrant === 3,
+	};
+}
+
 export function isPermanentTooth(toothNumber: number): boolean {
 	return PERMANENT_TEETH_SET.has(toothNumber);
 }
@@ -175,8 +370,11 @@ export function isDeciduousTooth(toothNumber: number): boolean {
 
 export const isPrimaryTooth = isDeciduousTooth;
 
-/** Относится ли зуб к верхней челюсти (квадранты 1, 2, 5, 6) */
+/** Относится ли зуб к верхней челюсти (квадранты 1, 2, 5, 6 и сверхкомплектные верхней челюсти) */
 export function isMaxillaryTooth(toothNumber: number): boolean {
+	if (isSupernumeraryToothNumber(toothNumber)) {
+		return getSupernumeraryDefaultInfo(toothNumber).isUpper;
+	}
 	if (!isValidFdiToothNumber(toothNumber)) return false;
 	const quad = Math.floor(toothNumber / 10);
 	return quad === 1 || quad === 2 || quad === 5 || quad === 6;
@@ -184,8 +382,11 @@ export function isMaxillaryTooth(toothNumber: number): boolean {
 
 export const isMaxillaryArch = isMaxillaryTooth;
 
-/** Относится ли зуб к нижней челюсти (квадранты 3, 4, 7, 8) */
+/** Относится ли зуб к нижней челюсти (квадранты 3, 4, 7, 8 и сверхкомплектные нижней челюсти) */
 export function isMandibularTooth(toothNumber: number): boolean {
+	if (isSupernumeraryToothNumber(toothNumber)) {
+		return !getSupernumeraryDefaultInfo(toothNumber).isUpper;
+	}
 	if (!isValidFdiToothNumber(toothNumber)) return false;
 	const quad = Math.floor(toothNumber / 10);
 	return quad === 3 || quad === 4 || quad === 7 || quad === 8;
@@ -195,6 +396,9 @@ export const isMandibularArch = isMandibularTooth;
 
 /** Относится ли зуб к левой анатомической стороне пациента (квадранты 2, 3, 6, 7) */
 export function isPatientLeftSide(toothNumber: number): boolean {
+	if (isSupernumeraryToothNumber(toothNumber)) {
+		return getSupernumeraryDefaultInfo(toothNumber).isLeftSide;
+	}
 	if (!isValidFdiToothNumber(toothNumber)) return false;
 	const quad = Math.floor(toothNumber / 10);
 	return quad === 2 || quad === 3 || quad === 6 || quad === 7;
@@ -202,6 +406,9 @@ export function isPatientLeftSide(toothNumber: number): boolean {
 
 /** Получить номер квадранта (1..8). Бросает Error для невалидного номера FDI */
 export function getQuadrantForTooth(toothNumber: number): number {
+	if (isSupernumeraryToothNumber(toothNumber)) {
+		return getSupernumeraryDefaultInfo(toothNumber).quadrant;
+	}
 	assertValidFdiToothNumber(toothNumber);
 	return Math.floor(toothNumber / 10);
 }
@@ -213,6 +420,13 @@ export type WheelerToothClass = "incisor" | "canine" | "premolar" | "molar";
  * Применяется для 2.5D одонтограммы, рентгенографии и расчета ширин ячеек (Мандат 8ar).
  */
 export function getWheelerToothClass(toothNumber: number): WheelerToothClass {
+	if (isSupernumeraryToothNumber(toothNumber)) {
+		const pos = getSupernumeraryDefaultInfo(toothNumber).positionDigit;
+		if (pos === 1 || pos === 2) return "incisor";
+		if (pos === 3) return "canine";
+		if (pos === 4 || pos === 5) return "premolar";
+		return "molar";
+	}
 	assertValidFdiToothNumber(toothNumber);
 	const pos = toothNumber % 10;
 	const isPrimary = Math.floor(toothNumber / 10) >= 5;
@@ -276,20 +490,20 @@ export function calculateFrontalGroupWidthPx(
 }
 
 export function getToothDentitionType(toothNumber: number): "permanent" | "deciduous" {
-	if (isPermanentTooth(toothNumber)) return "permanent";
+	if (isPermanentTooth(toothNumber) || isSupernumeraryToothNumber(toothNumber)) return "permanent";
 	if (isDeciduousTooth(toothNumber)) return "deciduous";
 	throw new Error(`Invalid FDI tooth number: ${toothNumber}`);
 }
 
 export function getToothArch(toothNumber: number): "upper" | "lower" {
-	if (isValidFdiToothNumber(toothNumber)) {
+	if (isValidOdontogramToothNumber(toothNumber)) {
 		return isMaxillaryTooth(toothNumber) ? "upper" : "lower";
 	}
 	throw new Error(`Invalid FDI tooth number: ${toothNumber}`);
 }
 
 export function getArchSequenceForTooth(toothNumber: number): readonly number[] {
-	if (isPermanentTooth(toothNumber)) {
+	if (isPermanentTooth(toothNumber) || isSupernumeraryToothNumber(toothNumber)) {
 		return getToothArch(toothNumber) === "upper" ? UPPER_ARCH_SEQUENCE : LOWER_ARCH_SEQUENCE;
 	}
 	return getToothArch(toothNumber) === "upper"
@@ -361,6 +575,11 @@ export const PRIMARY_TOOTH_NAMES_RU: Readonly<Record<number, string>> = Object.f
  * Пример: 16 -> "16 (верхний правый первый моляр)"
  */
 export function getToothAnatomicalNameRu(toothNumber: number): string {
+	if (isSupernumeraryToothNumber(toothNumber)) {
+		const info = getSupernumeraryDefaultInfo(toothNumber);
+		const quadName = QUADRANT_NAMES_RU[info.quadrant] ?? "";
+		return `${toothNumber} (${quadName} сверхкомплектный — ${info.kindRu})`;
+	}
 	if (!isValidFdiToothNumber(toothNumber)) {
 		return `Зуб ${toothNumber}`;
 	}
@@ -384,6 +603,13 @@ export function getToothAnatomicalNameRu(toothNumber: number): string {
  * - 55 -> "55: Верхняя правая молочная пятерка (второй моляр)"
  */
 export function getToothFolkAndAnatomicalNameRu(toothNumber: number): string {
+	if (isSupernumeraryToothNumber(toothNumber)) {
+		const info = getSupernumeraryDefaultInfo(toothNumber);
+		const sideRu = info.isUpper
+			? (info.isLeftSide ? "Верхний левый" : "Верхний правый")
+			: (info.isLeftSide ? "Нижний левый" : "Нижний правый");
+		return `${toothNumber}: ${sideRu} сверхкомплектный зуб (${info.kindRu}, рядом с #${info.defaultAdjacentFdi})`;
+	}
 	if (!isValidFdiToothNumber(toothNumber)) {
 		return `Зуб ${toothNumber}`;
 	}
@@ -512,6 +738,10 @@ export function getRelatedLocusToothNumbers(toothNumber: number): number[] {
 export function getLocusTransitionDescription(
 	toothNumber: number,
 ): string | null {
+	if (isSupernumeraryToothNumber(toothNumber)) {
+		const info = getSupernumeraryDefaultInfo(toothNumber);
+		return `Сверхкомплектный зуб #${toothNumber} (${info.kindRu}, опора: #${info.defaultAdjacentFdi})`;
+	}
 	if (isDeciduousTooth(toothNumber)) {
 		const succ = getLocusSuccessorToothNumber(toothNumber);
 		return succ !== null
@@ -522,4 +752,181 @@ export function getLocusTransitionDescription(
 	return pred !== null
 		? `Сменный локус: постоянный зуб #${toothNumber} (предшественник: молочный #${pred})`
 		: null;
+}
+
+export type OdontogramPerspective = "doctor" | "patient";
+
+export interface PerspectiveArchRows {
+	readonly upperLeft: number[];
+	readonly upperRight: number[];
+	readonly lowerLeft: number[];
+	readonly lowerRight: number[];
+	readonly leftSideLabel: string;
+	readonly rightSideLabel: string;
+	readonly dualPairs: ReadonlyMap<number, number>;
+}
+
+function readSupernumeraryAnchor(
+	toothNumber: number,
+	clinicalData: unknown,
+): SupernumeraryAnchor {
+	const defaults = getSupernumeraryDefaultInfo(toothNumber);
+	if (typeof clinicalData === "object" && clinicalData !== null && !Array.isArray(clinicalData)) {
+		const raw = Reflect.get(clinicalData, "supernumeraryAnchor");
+		if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
+			const adj = Reflect.get(raw, "adjacentToothFdi");
+			const pos = Reflect.get(raw, "position");
+			const labelRu = Reflect.get(raw, "labelRu");
+			if (typeof adj === "number" && Number.isInteger(adj)) {
+				const validPos: SupernumeraryAnchorPosition =
+					pos === "mesial" || pos === "distal" || pos === "palatal" || pos === "labial"
+						? pos
+						: defaults.defaultPosition;
+				return {
+					adjacentToothFdi: adj,
+					position: validPos,
+					...(typeof labelRu === "string" ? { labelRu } : {}),
+				};
+			}
+		}
+	}
+	return {
+		adjacentToothFdi: defaults.defaultAdjacentFdi,
+		position: defaults.defaultPosition,
+	};
+}
+
+function insertSupernumeraryIntoQuad(
+	quad: number[],
+	supernumeraries: readonly { readonly toothNumber: number; readonly clinicalData?: unknown }[],
+	quadrantNumber: number,
+	isRightSideOnScreen: boolean,
+): number[] {
+	const result = [...quad];
+	const matching = supernumeraries.filter(
+		(s) => getSupernumeraryDefaultInfo(s.toothNumber).quadrant === quadrantNumber,
+	);
+	for (const sup of matching) {
+		const anchor = readSupernumeraryAnchor(sup.toothNumber, sup.clinicalData);
+		const idx = result.indexOf(anchor.adjacentToothFdi);
+		if (idx === -1) {
+			if (anchor.position === "mesial") {
+				if (isRightSideOnScreen) result.unshift(sup.toothNumber);
+				else result.push(sup.toothNumber);
+			} else if (isRightSideOnScreen) {
+				result.push(sup.toothNumber);
+			} else {
+				result.unshift(sup.toothNumber);
+			}
+			continue;
+		}
+		const insertOffset = isRightSideOnScreen
+			? (anchor.position === "mesial" ? 0 : 1)
+			: (anchor.position === "mesial" ? 1 : 0);
+		result.splice(idx + insertOffset, 0, sup.toothNumber);
+	}
+	return result;
+}
+
+/**
+ * Формирует левые/правые массивы FDI для верхней и нижней челюсти с учётом:
+ * - Режима прикуса (`adult` | `pediatric` | `mixed`, включая дуальные пары `53+13`)
+ * - Ракурса `Врач ⇄ Пациент` честной перестройкой массивов FDI (0 CSS scaleX(-1))
+ * - Сверхкомплектных зубов ISO 3950 (`191..498`, `91..98`), присутствующих в `teethData`
+ */
+export function buildPerspectiveArchRows(params: {
+	readonly dentitionMode: "adult" | "pediatric" | "mixed";
+	readonly perspective?: OdontogramPerspective | undefined;
+	readonly showWisdomTeeth?: boolean | undefined;
+	readonly teethData?: readonly DualMixedDentitionToothInput[] | undefined;
+}): PerspectiveArchRows {
+	const {
+		dentitionMode,
+		perspective = "doctor",
+		showWisdomTeeth = true,
+		teethData = [],
+	} = params;
+
+	const dualPairs = new Map<number, number>();
+	let baseQ1: number[];
+	let baseQ2: number[];
+	let baseQ4: number[];
+	let baseQ3: number[];
+
+	if (dentitionMode === "pediatric") {
+		baseQ1 = [...DECIDUOUS_TEETH_QUADRANT_5];
+		baseQ2 = [...DECIDUOUS_TEETH_QUADRANT_6];
+		baseQ4 = [...DECIDUOUS_TEETH_QUADRANT_8];
+		baseQ3 = [...DECIDUOUS_TEETH_QUADRANT_7];
+	} else if (dentitionMode === "mixed") {
+		const upperSlots = resolveDualMixedDentitionLoci(MIXED_TOP_TEETH, teethData);
+		const lowerSlots = resolveDualMixedDentitionLoci(MIXED_BOTTOM_TEETH, teethData);
+		for (const slot of [...upperSlots, ...lowerSlots]) {
+			if (slot.activeDisplay === "dual" && slot.secondaryToothNumber !== undefined) {
+				dualPairs.set(slot.primaryToothNumber, slot.secondaryToothNumber);
+			}
+		}
+		baseQ1 = upperSlots.slice(0, 6).map((s) => s.primaryToothNumber);
+		baseQ2 = upperSlots.slice(6).map((s) => s.primaryToothNumber);
+		baseQ4 = lowerSlots.slice(0, 6).map((s) => s.primaryToothNumber);
+		baseQ3 = lowerSlots.slice(6).map((s) => s.primaryToothNumber);
+	} else {
+		baseQ1 = showWisdomTeeth
+			? [...PERMANENT_TEETH_QUADRANT_1]
+			: PERMANENT_TEETH_QUADRANT_1.filter((n) => n !== 18);
+		baseQ2 = showWisdomTeeth
+			? [...PERMANENT_TEETH_QUADRANT_2]
+			: PERMANENT_TEETH_QUADRANT_2.filter((n) => n !== 28);
+		baseQ4 = showWisdomTeeth
+			? [...PERMANENT_TEETH_QUADRANT_4]
+			: PERMANENT_TEETH_QUADRANT_4.filter((n) => n !== 48);
+		baseQ3 = showWisdomTeeth
+			? [...PERMANENT_TEETH_QUADRANT_3]
+			: PERMANENT_TEETH_QUADRANT_3.filter((n) => n !== 38);
+	}
+
+	const activeSupernumeraries = teethData.filter(
+		(t) => isSupernumeraryToothNumber(t.toothNumber) && !isToothAbsentState(t.state),
+	);
+
+	if (perspective === "patient") {
+		let upperLeft = [...baseQ2].reverse();
+		let upperRight = [...baseQ1].reverse();
+		let lowerLeft = [...baseQ3].reverse();
+		let lowerRight = [...baseQ4].reverse();
+
+		if (activeSupernumeraries.length > 0) {
+			upperLeft = insertSupernumeraryIntoQuad(upperLeft, activeSupernumeraries, 2, false);
+			upperRight = insertSupernumeraryIntoQuad(upperRight, activeSupernumeraries, 1, true);
+			lowerLeft = insertSupernumeraryIntoQuad(lowerLeft, activeSupernumeraries, 3, false);
+			lowerRight = insertSupernumeraryIntoQuad(lowerRight, activeSupernumeraries, 4, true);
+		}
+
+		return {
+			upperLeft,
+			upperRight,
+			lowerLeft,
+			lowerRight,
+			leftSideLabel: "Левая сторона",
+			rightSideLabel: "Правая сторона",
+			dualPairs,
+		};
+	}
+
+	if (activeSupernumeraries.length > 0) {
+		baseQ1 = insertSupernumeraryIntoQuad(baseQ1, activeSupernumeraries, 1, false);
+		baseQ2 = insertSupernumeraryIntoQuad(baseQ2, activeSupernumeraries, 2, true);
+		baseQ4 = insertSupernumeraryIntoQuad(baseQ4, activeSupernumeraries, 4, false);
+		baseQ3 = insertSupernumeraryIntoQuad(baseQ3, activeSupernumeraries, 3, true);
+	}
+
+	return {
+		upperLeft: baseQ1,
+		upperRight: baseQ2,
+		lowerLeft: baseQ4,
+		lowerRight: baseQ3,
+		leftSideLabel: "Правая сторона",
+		rightSideLabel: "Левая сторона",
+		dualPairs,
+	};
 }

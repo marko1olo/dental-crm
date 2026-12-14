@@ -6,6 +6,13 @@
  * to eliminate data loss upon browser crashes or forced tab closes (Mandate 8e).
  */
 
+import {
+	applyConcurrentLayer,
+	deriveToothStateFromConcurrentLayers,
+	extractConcurrentLayersFromTooth,
+	type SupernumeraryAnchor,
+	type ToothConcurrentLayer,
+} from "@dental/shared";
 import type { ToothData, ToothState } from "../ToothChart";
 import {
 	loadStoredTeethData,
@@ -118,6 +125,14 @@ export function parseToothDataRecord(raw: unknown): ToothData | null {
 			: {}),
 		...(typeof raw.secondaryCariesUnderFilling === "boolean"
 			? { secondaryCariesUnderFilling: raw.secondaryCariesUnderFilling }
+			: {}),
+		...(typeof raw.periapicalLesion === "boolean"
+			? { periapicalLesion: raw.periapicalLesion }
+			: {}),
+		...(typeof raw.calculus === "boolean" ? { calculus: raw.calculus } : {}),
+		...(typeof raw.material === "string" ? { material: raw.material as ToothData["material"] } : {}),
+		...(Array.isArray(raw.concurrentLayers)
+			? { concurrentLayers: raw.concurrentLayers as ToothConcurrentLayer[] }
 			: {}),
 	};
 }
@@ -305,9 +320,17 @@ export function mergeTeethWithLocalCache(
 	return merged;
 }
 
+export interface ApplyUpdatedStatesOptions {
+	readonly layerMode?: "stack" | "replace" | undefined;
+	readonly concurrentLayersOverride?: readonly ToothConcurrentLayer[] | undefined;
+	readonly customColorHex?: string | undefined;
+	readonly supernumeraryAnchor?: SupernumeraryAnchor | undefined;
+	readonly dualPairActive?: boolean | undefined;
+}
+
 /**
  * Pure immutability reducer for applying tooth state and surface changes.
- * Supports Surface Union Merge (MODBL) preserving fillings and caries on concurrent surfaces.
+ * Supports Surface Union Merge (MODBL) and multi-layer concurrentLayers[] stacking.
  */
 export function applyUpdatedStatesToTeeth(
 	currentTeeth: ToothData[],
@@ -315,12 +338,85 @@ export function applyUpdatedStatesToTeeth(
 	state: ToothData["state"],
 	surfacesOverride?: readonly string[] | undefined,
 	currentActiveSurfaces: readonly string[] = [],
+	options?: ApplyUpdatedStatesOptions,
 ): ToothData[] {
 	const nowIso = new Date().toISOString();
+	const layerMode = options?.layerMode;
+	const explicitLayers = options?.concurrentLayersOverride;
+
+	const applyLayersToTooth = (tooth: ToothData, incomingSurfaces: string[]): ToothData | null => {
+		if (!explicitLayers && layerMode !== "stack") return null;
+		const prevClin = isPlainRecord(tooth.clinicalData) ? tooth.clinicalData : {};
+		const prevLayers = extractConcurrentLayersFromTooth(tooth);
+		const nextLayers = explicitLayers
+			? [...explicitLayers]
+			: applyConcurrentLayer(
+					prevLayers,
+					{
+						state,
+						...(incomingSurfaces.length > 0 ? { surfaces: incomingSurfaces } : {}),
+						...(options?.customColorHex ? { colorHex: options.customColorHex } : {}),
+					},
+					"stack",
+				);
+		const summary = deriveToothStateFromConcurrentLayers(nextLayers);
+		const mergedSurfaces = Array.from(
+			new Set([
+				...nextLayers.flatMap((l) => (l.surfaces ? [...l.surfaces] : [])),
+				...incomingSurfaces,
+			]),
+		);
+		const nextClin: Record<string, unknown> = {
+			...prevClin,
+			layerMode: "stack",
+			concurrentLayers: nextLayers,
+			conditions: [...summary.conditions],
+			baseState: summary.primaryState,
+			hasCrown: summary.hasCrown,
+			hasImplant: summary.hasImplant,
+			hasFilling: summary.hasFilling,
+			hasCaries: summary.hasCaries,
+			hasTreatedCanals: summary.hasTreatedCanals,
+			hasPeriapicalLesion: summary.periapicalLesion,
+			periapicalLesion: summary.periapicalLesion,
+			calculus: summary.calculus,
+			hasCalculus: summary.calculus,
+			...(summary.brokenFile ? { canalCondition: "broken_file" } : {}),
+			...(options?.supernumeraryAnchor ? { supernumeraryAnchor: options.supernumeraryAnchor } : {}),
+			...(options?.dualPairActive ? { dualPairActive: true } : {}),
+		};
+		if (!summary.brokenFile && prevClin.canalCondition === "broken_file") {
+			delete nextClin.canalCondition;
+		}
+		return {
+			...tooth,
+			state: parseToothStateValue(summary.primaryState) ?? state,
+			concurrentLayers: nextLayers,
+			periapicalLesion: summary.periapicalLesion,
+			calculus: summary.calculus,
+			...(mergedSurfaces.length > 0 ? { surfaces: mergedSurfaces } : {}),
+			...(options?.supernumeraryAnchor ? { supernumeraryAnchor: options.supernumeraryAnchor } : {}),
+			clinicalData: nextClin,
+			updatedAt: nowIso,
+		};
+	};
+
 	const next: ToothData[] = currentTeeth.map((tooth) => {
 		if (!toothNumbers.includes(tooth.toothNumber)) return tooth;
 
 		const prevClin = isPlainRecord(tooth.clinicalData) ? tooth.clinicalData : {};
+		let resolvedIncomingSurfaces: string[] = [];
+		if (surfacesOverride !== undefined) {
+			resolvedIncomingSurfaces = [...surfacesOverride];
+		} else if (currentActiveSurfaces.length > 0) {
+			resolvedIncomingSurfaces = [...currentActiveSurfaces];
+		}
+
+		const layeredResult = applyLayersToTooth(tooth, resolvedIncomingSurfaces);
+		if (layeredResult) {
+			return layeredResult;
+		}
+
 		const isPrevFilling =
 			tooth.state === "Filled" ||
 			String(tooth.state) === "Filling" ||
@@ -328,13 +424,6 @@ export function applyUpdatedStatesToTeeth(
 		const isIncomingCaries = state === "Caries";
 		const isIncomingFilling = state === "Filled" || String(state) === "Filling";
 		const isPrevCaries = tooth.state === "Caries" || Boolean(prevClin.hasCaries);
-
-		let resolvedIncomingSurfaces: string[] = [];
-		if (surfacesOverride !== undefined) {
-			resolvedIncomingSurfaces = [...surfacesOverride];
-		} else if (currentActiveSurfaces.length > 0) {
-			resolvedIncomingSurfaces = [...currentActiveSurfaces];
-		}
 
 		// Composite state merge: Filling + Caries simultaneously
 		if (isPrevFilling && isIncomingCaries && resolvedIncomingSurfaces.length > 0) {
@@ -388,6 +477,24 @@ export function applyUpdatedStatesToTeeth(
 		}
 
 		const updated: ToothData = { ...tooth, state, updatedAt: nowIso };
+		if (layerMode === "replace") {
+			delete updated.concurrentLayers;
+			if (isPlainRecord(updated.clinicalData)) {
+				const { concurrentLayers: _cl, conditions: _cd, ...restClin } = updated.clinicalData;
+				updated.clinicalData = restClin;
+			}
+		}
+		if (options?.supernumeraryAnchor || options?.dualPairActive) {
+			const baseClin = isPlainRecord(updated.clinicalData) ? updated.clinicalData : {};
+			updated.clinicalData = {
+				...baseClin,
+				...(options.supernumeraryAnchor ? { supernumeraryAnchor: options.supernumeraryAnchor } : {}),
+				...(options.dualPairActive ? { dualPairActive: true } : {}),
+			};
+			if (options.supernumeraryAnchor) {
+				updated.supernumeraryAnchor = options.supernumeraryAnchor;
+			}
+		}
 		if (surfacesOverride !== undefined) {
 			if (surfacesOverride.length > 0) updated.surfaces = [...surfacesOverride];
 			else delete updated.surfaces;
@@ -395,8 +502,9 @@ export function applyUpdatedStatesToTeeth(
 			updated.surfaces = [...currentActiveSurfaces];
 		} else if (state === "Healthy" || state === "Missing") {
 			delete updated.surfaces;
+			delete updated.concurrentLayers;
 			if (isPlainRecord(updated.clinicalData)) {
-				const { fillingSurfaces, defectSurfaces, hasFilling, hasCaries, ...restClin } = updated.clinicalData;
+				const { fillingSurfaces, defectSurfaces, hasFilling, hasCaries, concurrentLayers: _c2, conditions: _c3, ...restClin } = updated.clinicalData;
 				updated.clinicalData = restClin;
 			}
 		} else if (tooth.surfaces && tooth.surfaces.length > 0) {
@@ -409,6 +517,22 @@ export function applyUpdatedStatesToTeeth(
 		const newItem: ToothData = { toothNumber: t, state, updatedAt: nowIso };
 		if (surfacesOverride && surfacesOverride.length > 0) newItem.surfaces = [...surfacesOverride];
 		else if (currentActiveSurfaces.length > 0) newItem.surfaces = [...currentActiveSurfaces];
+		if (options?.supernumeraryAnchor || options?.dualPairActive) {
+			newItem.clinicalData = {
+				...(options.supernumeraryAnchor ? { supernumeraryAnchor: options.supernumeraryAnchor } : {}),
+				...(options.dualPairActive ? { dualPairActive: true } : {}),
+			};
+			if (options.supernumeraryAnchor) {
+				newItem.supernumeraryAnchor = options.supernumeraryAnchor;
+			}
+		}
+		if (layerMode === "stack" && state !== "Healthy") {
+			newItem.concurrentLayers = applyConcurrentLayer([], {
+				state,
+				...(newItem.surfaces ? { surfaces: newItem.surfaces } : {}),
+				...(options?.customColorHex ? { colorHex: options.customColorHex } : {}),
+			}, "stack");
+		}
 		next.push(newItem);
 	}
 	return next;

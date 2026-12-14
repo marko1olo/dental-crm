@@ -6,11 +6,20 @@
  */
 
 import React from "react";
+import {
+	deriveToothStateFromConcurrentLayers,
+	extractConcurrentLayersFromTooth,
+	removeConcurrentLayer,
+	type ToothConcurrentLayer,
+} from "@dental/shared";
 import { X } from "lucide-react";
 import { DenteButton } from "../ui";
 import type { ToothData, ToothState } from "./ToothChart";
 import { EndodonticStudioModal } from "../endo/EndodonticStudioModal";
+import { SmartOpgDraftModal } from "./SmartOpgDraftModal";
 import { ToothRadialMenu } from "./ToothRadialMenu";
+import { resolveNextIso3950ToothNumber } from "./radialMenu/ToothRadialLayersPanel";
+import type { RadialMenuSelectStateOptions } from "./radialMenu/radialMenuTypes";
 import { showToast } from "../GlobalToast";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 
@@ -51,6 +60,7 @@ export interface RadialMenuAnchorData {
 	anchorRect?: { x: number; y: number; width: number; height: number } | undefined;
 	rect?: { x: number; y: number; width: number; height: number } | undefined;
 	currentState?: ToothState | undefined;
+	concurrentLayers?: readonly ToothConcurrentLayer[] | undefined;
 	surfaces?: readonly string[] | undefined;
 	iropz?: number | undefined;
 }
@@ -64,7 +74,19 @@ export interface OdontogramViewModalsProps {
 	// Radial context menu
 	radialMenuData: RadialMenuAnchorData | null;
 	onCloseRadialMenu: () => void;
-	onRadialSelectState: (state: ToothState, surfaces?: readonly string[]) => void;
+	onRadialSelectState: (
+		state: ToothState,
+		surfaces?: readonly string[],
+		optionsOrSubType?: string | RadialMenuSelectStateOptions,
+	) => void;
+	onQuickStateChange?:
+		| ((
+				targets: number[],
+				state: ToothState,
+				surfaces?: readonly string[] | undefined,
+				options?: RadialMenuSelectStateOptions | undefined,
+		  ) => void)
+		| undefined;
 	onRadialAddToInvoice: () => void;
 	onRadialOpenTherapy: (toothNumber: number) => void;
 	// Context drawer
@@ -98,6 +120,7 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 	radialMenuData,
 	onCloseRadialMenu,
 	onRadialSelectState,
+	onQuickStateChange,
 	onRadialAddToInvoice,
 	onRadialOpenTherapy,
 	contextDrawerTooth,
@@ -116,6 +139,54 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 	orthoDrawerTooth,
 	onCloseOrthoDrawer,
 }) => {
+	const radialLiveTooth = radialMenuData
+		? teethData.find((t) => t.toothNumber === radialMenuData.toothNumber)
+		: undefined;
+	const radialLiveLayers = radialLiveTooth
+		? extractConcurrentLayersFromTooth(radialLiveTooth)
+		: radialMenuData?.concurrentLayers;
+
+	const handleRemoveRadialLayer = (toothNumber: number, layerId: string) => {
+		const target = teethData.find((t) => t.toothNumber === toothNumber);
+		const currentLayers = target ? extractConcurrentLayersFromTooth(target) : (radialMenuData?.concurrentLayers ?? []);
+		const nextLayers = removeConcurrentLayer(currentLayers, layerId);
+		const summary = deriveToothStateFromConcurrentLayers(nextLayers);
+		if (onQuickStateChange) {
+			onQuickStateChange([toothNumber], summary.primaryState as ToothState, undefined, {
+				layerMode: "stack",
+				concurrentLayersOverride: nextLayers,
+				keepMenuOpen: true,
+			});
+		} else {
+			onRadialSelectState(summary.primaryState as ToothState, undefined, {
+				layerMode: "stack",
+				concurrentLayersOverride: nextLayers,
+				keepMenuOpen: true,
+			});
+		}
+	};
+
+	const handleAddSupernumerary = (anchorTooth: number, position: "mesial" | "distal" = "mesial") => {
+		const supFdi = resolveNextIso3950ToothNumber(
+			anchorTooth,
+			teethData.map((t) => t.toothNumber),
+		);
+		onQuickStateChange?.([supFdi], "Retained", [], {
+			supernumeraryAnchor: { adjacentToothFdi: anchorTooth, position },
+			keepMenuOpen: true,
+		});
+		showToast(`Добавлен сверхкомплектный зуб ${supFdi} рядом с зубом ${anchorTooth}`, "success");
+	};
+
+	const handleToggleDualPair = (primaryFdi: number, permanentFdi: number) => {
+		const permTooth = teethData.find((t) => t.toothNumber === permanentFdi);
+		onQuickStateChange?.([permanentFdi], permTooth?.state ?? "Healthy", permTooth?.surfaces, {
+			dualPairActive: true,
+			keepMenuOpen: true,
+		});
+		showToast(`Показана пара сменного прикуса ${primaryFdi} + ${permanentFdi}`, "info");
+	};
+
 	return (
 		<>
 			{/* Radial Context Menu Modal */}
@@ -126,9 +197,13 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 						radialMenuData.anchorRect ??
 						radialMenuData.rect ?? { x: 0, y: 0, width: 48, height: 90 }
 					}
-					currentState={radialMenuData.currentState}
-					surfaces={radialMenuData.surfaces}
+					currentState={radialLiveTooth?.state ?? radialMenuData.currentState}
+					concurrentLayers={radialLiveLayers}
+					surfaces={radialLiveTooth?.surfaces ?? radialMenuData.surfaces}
 					onSelectState={onRadialSelectState}
+					onRemoveLayer={handleRemoveRadialLayer}
+					onAddSupernumerary={onQuickStateChange ? handleAddSupernumerary : undefined}
+					onToggleDualPair={onQuickStateChange ? handleToggleDualPair : undefined}
 					onAddToInvoice={onRadialAddToInvoice}
 					onOpenTherapy={() => onRadialOpenTherapy(radialMenuData.toothNumber)}
 					onClose={onCloseRadialMenu}
@@ -258,6 +333,17 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 						</React.Suspense>
 					</div>
 				</div>
+			)}
+			{/* Tier 2 Smart OPG Panoramic Draft Modal */}
+			{isSmartOpgOpen && (
+				<SmartOpgDraftModal
+					key={`smart-opg-${patientId ?? "draft"}`}
+					isOpen={Boolean(isSmartOpgOpen)}
+					onClose={onCloseSmartOpg ?? (() => {})}
+					patientId={patientId}
+					teethData={teethData}
+					onApplyOpgOdontogram={onApplyOpgOdontogram}
+				/>
 			)}
 		</>
 	);

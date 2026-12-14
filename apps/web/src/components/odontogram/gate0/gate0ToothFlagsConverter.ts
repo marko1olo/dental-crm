@@ -12,6 +12,7 @@
  * Mandate 8e: Doctor autonomy, zero blocking.
  */
 
+import { extractConcurrentLayersFromTooth } from "@dental/shared";
 import type { ToothData } from "../chart/types/toothRendererTypes";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { isStringUnionValue, readOptionalStringProp } from "../../../utils/typeGuards";
@@ -362,6 +363,102 @@ function applyPathologiesAndLesions(flags: Tooth46LayerFlags, tooth: ToothData, 
 	}
 }
 
+/** Apply explicit concurrentLayers[] so stacked diagnoses render simultaneously across all 4 orthogonal axes. */
+function applyConcurrentLayers(flags: Tooth46LayerFlags, tooth: ToothData): void {
+	const concurrent = extractConcurrentLayersFromTooth(tooth);
+	if (concurrent.length === 0 || flags.missing) return;
+
+	for (const layer of concurrent) {
+		const st = layer.state.trim().toLowerCase();
+		if (st === "crown" || st === "planned_crown" || st === "temporary_crown" || st === "veneer") {
+			flags.zirconiaCrown = true;
+			flags.crown = false;
+			flags.cusps = false;
+			flags.fissures = false;
+			if (st === "temporary_crown") flags.crownMaterial = "pmma";
+			else if (st === "veneer") flags.crownMaterial = "emax";
+			continue;
+		}
+		if (st === "filled" || st === "done" || st === "defective_restoration") {
+			flags.composite = true;
+			if (st === "defective_restoration") flags.compositeCondition = "defective";
+			continue;
+		}
+		if (st === "inlay" || st === "onlay") {
+			flags.inlayOnlay = st === "onlay" ? "onlay" : "inlay";
+			continue;
+		}
+		if (st === "caries" || st === "secondary_caries") {
+			flags.caries = true;
+			const targetSurfaces = layer.surfaces && layer.surfaces.length > 0 ? layer.surfaces : (tooth.surfaces ?? []);
+			flags.cariesType = mapSurfacesToCariesType(tooth.toothNumber, targetSurfaces, null);
+			if (st === "secondary_caries") {
+				if (flags.composite) flags.compositeCondition = "defective";
+				if (flags.zirconiaCrown) flags.crownCondition = "defective";
+			}
+			continue;
+		}
+		if (st === "pulpitis") {
+			flags.pulp = true;
+			flags.canals = true;
+			if (flags.canalCondition === "vital") flags.canalCondition = "pulpitis";
+			continue;
+		}
+		if (st === "root_canal_treated" || st === "resection") {
+			flags.canals = true;
+			flags.pulp = true;
+			if (!flags.resorcinolFormalin && !flags.calciumHydroxide) flags.guttaPercha = true;
+			if (flags.canalCondition === "vital" || flags.canalCondition === "pulpitis") flags.canalCondition = "adequate";
+			continue;
+		}
+		if (st === "broken_file") {
+			flags.canals = true;
+			flags.canalCondition = "broken_file";
+			continue;
+		}
+		if (st === "root_perforation") {
+			flags.rootPerforation = true;
+			continue;
+		}
+		if (st === "canal_ledge") {
+			flags.canalLedge = true;
+			continue;
+		}
+		if (st === "periodontitis" || st === "cyst") {
+			flags.periapicalHalo = true;
+			flags.periapicalCondition = st === "cyst" ? "cyst" : "granuloma";
+			continue;
+		}
+		if (st === "resorption") {
+			flags.periapicalHalo = true;
+			flags.periapicalCondition = "resorption";
+			flags.rootResorptionStage = flags.rootResorptionStage ?? 50;
+			continue;
+		}
+		if (st === "calculus") {
+			flags.calculus = true;
+			continue;
+		}
+		if (st === "crack") {
+			flags.crack = true;
+			continue;
+		}
+		if (st === "vertical_root_fracture") {
+			flags.rootFracture = true;
+			continue;
+		}
+		if (st.startsWith("mobility_")) {
+			const g = Number(st.slice("mobility_".length));
+			if (g === 1 || g === 2 || g === 3 || g === 4) flags.mobility = g;
+			continue;
+		}
+		if (st.startsWith("furcation_")) {
+			const g = Number(st.slice("furcation_".length));
+			if (g === 1 || g === 2 || g === 3) flags.furcation = g;
+		}
+	}
+}
+
 /** Universal multi-layer converter from live CRM ToothData to Wheeler Gate 0 flags. */
 export function toothDataToGate0Flags(tooth: ToothData): Tooth46LayerFlags {
 	const flags: Tooth46LayerFlags = { ...DEFAULT_TOOTH46_LAYERS };
@@ -375,6 +472,7 @@ export function toothDataToGate0Flags(tooth: ToothData): Tooth46LayerFlags {
 	}
 
 	applyAuxiliaryOverlays(flags, tooth, clin);
+	applyConcurrentLayers(flags, tooth);
 
 	const rawMobility = toMobilityGrade(clin.mobility ?? tooth.mobility);
 	if (rawMobility !== undefined) {

@@ -1,17 +1,27 @@
 import type React from "react";
+import {
+	deriveToothStateFromConcurrentLayers,
+	extractConcurrentLayersFromTooth,
+	removeConcurrentLayer,
+} from "@dental/shared";
+import { showToast } from "../GlobalToast";
 import { dispatchOdontogramSoapAndBundle } from "./odontogramModuleConstants";
 import type { RadialMenuAnchorData } from "./OdontogramViewModals";
-import type { ToothState } from "./ToothChart";
+import type { ToothData, ToothState } from "./ToothChart";
 import { ToothRadialMenu } from "./ToothRadialMenu";
+import { resolveNextIso3950ToothNumber } from "./radialMenu/ToothRadialLayersPanel";
+import type { RadialMenuSelectStateOptions } from "./radialMenu/radialMenuTypes";
 
 export interface OdontogramRadialMenuSlotProps {
 	readonly radialMenuData: RadialMenuAnchorData | null;
 	readonly setRadialMenuData: (data: RadialMenuAnchorData | null) => void;
+	readonly teethData?: readonly ToothData[] | undefined;
 	readonly selectedTeeth: readonly number[];
 	readonly updateToothState: (
 		targets: number[],
 		state: ToothState,
 		surfaces: readonly string[],
+		options?: RadialMenuSelectStateOptions | undefined,
 	) => Promise<void>;
 	readonly patientId: string;
 	readonly setActiveSurfaces: React.Dispatch<React.SetStateAction<string[]>>;
@@ -25,6 +35,7 @@ export const OdontogramRadialMenuSlot: React.FC<
 > = ({
 	radialMenuData,
 	setRadialMenuData,
+	teethData = [],
 	selectedTeeth,
 	updateToothState,
 	patientId,
@@ -35,6 +46,11 @@ export const OdontogramRadialMenuSlot: React.FC<
 }) => {
 	if (!radialMenuData) return null;
 
+	const liveTooth = teethData.find((t) => t.toothNumber === radialMenuData.toothNumber);
+	const liveLayers = liveTooth
+		? extractConcurrentLayersFromTooth(liveTooth)
+		: radialMenuData.concurrentLayers;
+
 	return (
 		<ToothRadialMenu
 			toothNumber={radialMenuData.toothNumber}
@@ -42,10 +58,12 @@ export const OdontogramRadialMenuSlot: React.FC<
 				radialMenuData.anchorRect ??
 				radialMenuData.rect ?? { x: 0, y: 0, width: 48, height: 90 }
 			}
-			currentState={radialMenuData.currentState}
-			surfaces={radialMenuData.surfaces}
+			currentState={liveTooth?.state ?? radialMenuData.currentState}
+			concurrentLayers={liveLayers}
+			surfaces={liveTooth?.surfaces ?? radialMenuData.surfaces}
 			selectedTeeth={selectedTeeth}
-			onSelectState={(state, surfs) => {
+			onSelectState={(state, surfs, optionsOrSubType) => {
+				const opts = typeof optionsOrSubType === "object" && optionsOrSubType !== null ? optionsOrSubType : undefined;
 				const num = radialMenuData.toothNumber;
 				const targets =
 					selectedTeeth.length > 0 && selectedTeeth.includes(num)
@@ -53,7 +71,7 @@ export const OdontogramRadialMenuSlot: React.FC<
 						: [num];
 				const toothSurfaces =
 					surfs && surfs.length > 0 ? [...surfs] : undefined;
-				void updateToothState(targets, state, toothSurfaces ?? []);
+				void updateToothState(targets, state, toothSurfaces ?? [], opts);
 				const findingPayload =
 					toothSurfaces && toothSurfaces.length > 0
 						? { toothNumber: num, state, surfaces: toothSurfaces }
@@ -64,7 +82,39 @@ export const OdontogramRadialMenuSlot: React.FC<
 					findings: [findingPayload],
 					patientId,
 				});
-				setRadialMenuData(null);
+				if (!opts?.keepMenuOpen) {
+					setRadialMenuData(null);
+				}
+			}}
+			onRemoveLayer={(toothNumber, layerId) => {
+				const target = teethData.find((t) => t.toothNumber === toothNumber);
+				const current = target ? extractConcurrentLayersFromTooth(target) : (liveLayers ?? []);
+				const nextLayers = removeConcurrentLayer(current, layerId);
+				const summary = deriveToothStateFromConcurrentLayers(nextLayers);
+				void updateToothState([toothNumber], summary.primaryState as ToothState, [], {
+					layerMode: "stack",
+					concurrentLayersOverride: nextLayers,
+					keepMenuOpen: true,
+				});
+			}}
+			onAddSupernumerary={(anchorTooth, position = "mesial") => {
+				const supFdi = resolveNextIso3950ToothNumber(
+					anchorTooth,
+					teethData.map((t) => t.toothNumber),
+				);
+				void updateToothState([supFdi], "Retained", [], {
+					supernumeraryAnchor: { adjacentToothFdi: anchorTooth, position },
+					keepMenuOpen: true,
+				});
+				showToast(`Добавлен сверхкомплектный зуб ${supFdi} рядом с зубом ${anchorTooth}`, "success");
+			}}
+			onToggleDualPair={(primaryFdi, permanentFdi) => {
+				const permTooth = teethData.find((t) => t.toothNumber === permanentFdi);
+				void updateToothState([permanentFdi], permTooth?.state ?? "Healthy", permTooth?.surfaces ?? [], {
+					dualPairActive: true,
+					keepMenuOpen: true,
+				});
+				showToast(`Показана пара сменного прикуса ${primaryFdi} + ${permanentFdi}`, "info");
 			}}
 			onSelectSurfaces={(surfs) => setActiveSurfaces([...surfs])}
 			onOpenEndo={() => {

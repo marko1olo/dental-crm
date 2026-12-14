@@ -47,10 +47,10 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 	};
 
 	const secondaryBtnCls =
-		"flex-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 sm:py-1 rounded-xl text-xs font-semibold shadow-2xs";
+		"w-full min-h-[44px] sm:min-h-[36px] px-3 py-1.5 sm:py-1 rounded-xl text-xs font-semibold shadow-2xs whitespace-nowrap";
 
 	return (
-		<div className="flex items-center gap-1.5 pt-1 border-t border-[var(--line-subtle)] flex-wrap sm:flex-nowrap">
+		<div className="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-[var(--line-subtle)]">
 			<DenteButton
 				type="button"
 				variant="secondary"

@@ -8,6 +8,7 @@
  */
 
 import React from "react";
+import { isMaxillaryTooth } from "@dental/shared";
 import type { ToothData } from "../../chart/types/toothRendererTypes";
 import { scopeOdontogramId, useOdontogramIdPrefix } from "../OdontogramSharedDefsContext";
 import type { Tooth46LayerFlags } from "../tooth46Types";
@@ -56,7 +57,7 @@ export const Vector25dParityOverlay: React.FC<Vector25dParityOverlayProps> = Rea
 		return null;
 	}
 
-	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
+	const isUpper = isMaxillaryTooth(toothNumber);
 	const dir = isUpper ? 1 : -1;
 	const vecCej = getVector25dCejSpec(toothNumber);
 	const cejY = vecCej.zenithY;

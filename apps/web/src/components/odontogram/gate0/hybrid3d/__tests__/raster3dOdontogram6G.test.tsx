@@ -222,7 +222,7 @@ describe("W57C Hybrid 3D Odontogram 6G Verification Suite", () => {
 		// Crowns (17 PFM, 46 Gold, 33 Planned) + Veneer (12) + Radix (34) + Impacted (18) + Missing sockets (28/48)
 		assert.ok(html.includes('data-testid="r3d-crown-17"'));
 		assert.ok(html.includes('data-testid="r3d-crown-46"'));
-		assert.ok(html.includes('r3d-46-gold)"'), "Gold crown 46 must use 3D metallic gold gradient");
+		assert.ok(/r3d-(?:46-)?gold\)"/.test(html), "Gold crown 46 must use 3D metallic gold gradient");
 		assert.ok(html.includes('data-testid="r3d-crown-33"'));
 		assert.ok(html.includes('data-testid="r3d-veneer-12"'));
 		assert.ok(html.includes('data-testid="r3d-radix-stump-34"'));

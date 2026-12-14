@@ -14,6 +14,7 @@
  */
 
 import React from "react";
+import { extractConcurrentLayersFromTooth } from "@dental/shared";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import type { ToothData } from "../../chart/types/toothRendererTypes";
 import type { Tooth46LayerFlags } from "../tooth46Types";
@@ -198,6 +199,21 @@ export function resolveRaster3dClinicalModel(
 	const clin = isPlainRecord(t.clinicalData) ? t.clinicalData : {};
 	const st = String(t.state ?? "Healthy").toLowerCase();
 	const surfaces = parseSurfaceLetters(t.surfaces);
+	const concurrentLayers = extractConcurrentLayersFromTooth(t);
+	const concurrentSet = new Set(concurrentLayers.map((l) => l.state.trim().toLowerCase()));
+	const concurrentCariesSurfaces = parseSurfaceLetters(
+		concurrentLayers
+			.filter((l) => l.state.trim().toLowerCase() === "caries" || l.state.trim().toLowerCase() === "secondary_caries")
+			.flatMap((l) => l.surfaces ?? []),
+	);
+	const concurrentFillingSurfaces = parseSurfaceLetters(
+		concurrentLayers
+			.filter((l) => {
+				const ls = l.state.trim().toLowerCase();
+				return ls === "filled" || ls === "done" || ls === "inlay" || ls === "defective_restoration";
+			})
+			.flatMap((l) => l.surfaces ?? []),
+	);
 
 	const isMissing = st === "missing" || st === "extracted" || st === "о" || Boolean(layers.missing);
 	const isPlannedImplant = st === "planned_implant";
@@ -213,12 +229,12 @@ export function resolveRaster3dClinicalModel(
 				? "abutment"
 				: "none";
 
-	const isPlannedCrown = st === "planned_crown";
-	const isTempCrown = st === "temporary_crown" || Boolean(clin.temporary);
+	const isPlannedCrown = st === "planned_crown" || concurrentSet.has("planned_crown");
+	const isTempCrown = st === "temporary_crown" || Boolean(clin.temporary) || concurrentSet.has("temporary_crown");
 	const hasCrown =
 		!isMissing &&
 		!hideNaturalSprite &&
-		(st === "crown" || isPlannedCrown || isTempCrown || isImplant || bridge !== "none" || Boolean(layers.zirconiaCrown));
+		(st === "crown" || isPlannedCrown || isTempCrown || isImplant || bridge !== "none" || Boolean(layers.zirconiaCrown) || concurrentSet.has("crown"));
 
 	const rawMatStr =
 		(typeof t.material === "string" ? t.material : undefined) ??
@@ -238,14 +254,27 @@ export function resolveRaster3dClinicalModel(
 	const isFilling =
 		!isMissing &&
 		!hasCrown &&
-		(st === "filled" || st === "done" || st === "inlay" || st === "defective_restoration" || Boolean(layers.composite));
+		(st === "filled" ||
+			st === "done" ||
+			st === "inlay" ||
+			st === "defective_restoration" ||
+			Boolean(layers.composite) ||
+			concurrentSet.has("filled") ||
+			concurrentSet.has("done") ||
+			concurrentSet.has("inlay") ||
+			concurrentSet.has("defective_restoration"));
 
-	const fillingMat = st === "inlay"
+	const fillingMat = st === "inlay" || concurrentSet.has("inlay")
 		? resolveMaterialVisual(rawMatStr, "ceramic")
 		: resolveMaterialVisual(rawMatStr, "composite");
 
-	const isResection = st === "resection" || Boolean(t.hasApicoectomy) || Boolean(clin.hasApicoectomy);
-	const isRct = st === "root_canal_treated" || isResection || Boolean(layers.guttaPercha) || Boolean(t.canalObturation && t.canalObturation !== "unfilled");
+	const isResection = st === "resection" || Boolean(t.hasApicoectomy) || Boolean(clin.hasApicoectomy) || concurrentSet.has("resection");
+	const isRct =
+		st === "root_canal_treated" ||
+		isResection ||
+		Boolean(layers.guttaPercha) ||
+		Boolean(t.canalObturation && t.canalObturation !== "unfilled") ||
+		concurrentSet.has("root_canal_treated");
 
 	const obturation: Raster3dClinicalModel["obturation"] =
 		layers.canalCondition === "overfill"
@@ -261,10 +290,15 @@ export function resolveRaster3dClinicalModel(
 				? "calcium_hydroxide"
 				: "gutta_percha";
 
-	const isPerioApex = st === "periodontitis" || Boolean(t.periapicalLesion) || Boolean(layers.periapicalHalo);
+	const isPerioApex =
+		st === "periodontitis" ||
+		Boolean(t.periapicalLesion) ||
+		Boolean(layers.periapicalHalo) ||
+		concurrentSet.has("periodontitis") ||
+		concurrentSet.has("cyst");
 	const lesionSizeKey = t.periapicalLesionSize !== undefined ? String(t.periapicalLesionSize) : "medium";
-	const periapicalIsCyst = layers.periapicalCondition === "cyst" || st === "cyst" || st === "кс";
-	const periapicalResorption = layers.periapicalCondition === "resorption" || Boolean(t.rootResorptionStage);
+	const periapicalIsCyst = layers.periapicalCondition === "cyst" || st === "cyst" || st === "кс" || concurrentSet.has("cyst");
+	const periapicalResorption = layers.periapicalCondition === "resorption" || Boolean(t.rootResorptionStage) || concurrentSet.has("resorption");
 	const periapicalR = isPerioApex
 		? (periapicalIsCyst ? 56 : (PERIAPICAL_RADIUS_MAP[lesionSizeKey] ?? 42))
 		: 0;
@@ -302,35 +336,42 @@ export function resolveRaster3dClinicalModel(
 	const caries: Tooth3dSurfaceLetter[] =
 		explicitCariesSurfaces.length > 0
 			? explicitCariesSurfaces
-			: st === "caries" || st === "pulpitis" || Boolean(layers.caries)
-				? (surfaces.length > 0 ? surfaces : ["O"])
-				: [];
+			: concurrentCariesSurfaces.length > 0
+				? concurrentCariesSurfaces
+				: st === "caries" || st === "pulpitis" || Boolean(layers.caries) || concurrentSet.has("caries") || concurrentSet.has("secondary_caries")
+					? (surfaces.length > 0 ? surfaces : ["O"])
+					: [];
 
 	const bopCount = (t.bopSites?.length ?? 0) + (readOptionalStrings(clin, "bopSites")?.length ?? 0);
 	const gumTone: Raster3dClinicalModel["gumTone"] =
-		st === "bleeding" || bopCount > 0
+		st === "bleeding" || concurrentSet.has("bleeding") || bopCount > 0
 			? "bleeding"
-			: st === "gingivitis"
+			: st === "gingivitis" || concurrentSet.has("gingivitis")
 				? "gingivitis"
 				: "normal";
 
 	const secondaryCaries = Boolean(
-		t.hasSecondaryCaries || t.secondaryCariesUnderFilling || clin.hasSecondaryCaries || clin.secondaryCaries,
+		t.hasSecondaryCaries || t.secondaryCariesUnderFilling || clin.hasSecondaryCaries || clin.secondaryCaries || concurrentSet.has("secondary_caries"),
 	);
+
+	const fillingSurfaces =
+		concurrentFillingSurfaces.length > 0
+			? concurrentFillingSurfaces
+			: (surfaces.length > 0 ? surfaces : (["O"] as Tooth3dSurfaceLetter[]));
 
 	return {
 		ghost: isMissing && !isPlannedImplant ? "missing" : isPlannedImplant ? "planned" : "none",
 		hideRoots: isImplant || bridge === "pontic",
 		hideNaturalSprite,
-		brokenCrown: st === "root" || st === "r",
-		impacted: st === "impacted" || st === "retained",
+		brokenCrown: st === "root" || st === "r" || concurrentSet.has("root"),
+		impacted: st === "impacted" || st === "retained" || concurrentSet.has("impacted") || concurrentSet.has("retained"),
 		caries,
 		secondaryCaries,
 		filling: isFilling
 			? {
-					surfaces: surfaces.length > 0 ? surfaces : ["O"],
+					surfaces: fillingSurfaces,
 					material: fillingMat,
-					defective: st === "defective_restoration" || layers.compositeCondition === "defective",
+					defective: st === "defective_restoration" || concurrentSet.has("defective_restoration") || layers.compositeCondition === "defective",
 				}
 			: null,
 		crown: hasCrown
@@ -341,15 +382,15 @@ export function resolveRaster3dClinicalModel(
 					defective: layers.crownCondition === "defective",
 				}
 			: null,
-		veneer: st === "veneer",
+		veneer: st === "veneer" || concurrentSet.has("veneer"),
 		implant: isImplant ? "placed" : isPlannedImplant ? "planned" : "none",
 		implantStage,
 		obturation,
 		canalMaterial,
-		brokenFile: layers.canalCondition === "broken_file",
+		brokenFile: layers.canalCondition === "broken_file" || concurrentSet.has("broken_file"),
 		post: Boolean(t.hasPost || layers.postCore || layers.fiberPost),
 		postType: layers.postCoreType ?? "fiber",
-		pulpitis: st === "pulpitis" || layers.canalCondition === "pulpitis",
+		pulpitis: st === "pulpitis" || layers.canalCondition === "pulpitis" || concurrentSet.has("pulpitis"),
 		periapicalR,
 		periapicalIsCyst,
 		periapicalResorption,
@@ -357,8 +398,8 @@ export function resolveRaster3dClinicalModel(
 		recessionMm,
 		gumTone,
 		pocketMm,
-		calculus: st === "calculus" || Boolean(t.calculus || layers.calculus),
-		fracture: Boolean(t.hasFracture || layers.crack),
+		calculus: st === "calculus" || Boolean(t.calculus || layers.calculus || concurrentSet.has("calculus")),
+		fracture: Boolean(t.hasFracture || layers.crack || concurrentSet.has("crack")),
 		mobility,
 		furcation,
 		bridge,

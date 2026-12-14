@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { ToothRadialMobileSheetProps } from "./radialMenu/radialMenuTypes";
 import { ToothRadialFooterActions } from "./radialMenu/ToothRadialFooterActions";
 import { ToothRadialHeader } from "./radialMenu/ToothRadialHeader";
+import { ToothRadialLayersPanel } from "./radialMenu/ToothRadialLayersPanel";
 import { ToothRadialPrimaryGrid } from "./radialMenu/ToothRadialPrimaryGrid";
 import { ToothRadialResorptionBar } from "./radialMenu/ToothRadialResorptionBar";
 import { ToothRadialSecondaryAccordion } from "./radialMenu/ToothRadialSecondaryAccordion";
@@ -20,6 +21,12 @@ export const ToothRadialMobileSheet: React.FC<ToothRadialMobileSheetProps> = ({
 	handleSheetTouchEnd,
 	toothNumber,
 	currentState,
+	concurrentLayers,
+	layerMode,
+	onLayerModeChange,
+	onRemoveLayer,
+	onAddSupernumerary,
+	onToggleDualPair,
 	items,
 	selectedSurfaces,
 	surfaces,
@@ -71,6 +78,16 @@ export const ToothRadialMobileSheet: React.FC<ToothRadialMobileSheetProps> = ({
 				onClose={onClose}
 				isMobile={true}
 				selectedTeethCount={selectedTeethCount}
+			/>
+			<ToothRadialLayersPanel
+				toothNumber={toothNumber}
+				layerMode={layerMode}
+				onLayerModeChange={onLayerModeChange}
+				concurrentLayers={concurrentLayers}
+				onRemoveLayer={onRemoveLayer}
+				onAddSupernumerary={onAddSupernumerary}
+				onToggleDualPair={onToggleDualPair}
+				isMobile={true}
 			/>
 			<ToothRadialSurfaceBar
 				isPrimary={isPrimary}

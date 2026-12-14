@@ -31,16 +31,24 @@ export const ToothRadialSurfaceBar: React.FC<ToothRadialSurfaceBarProps> = ({
 			</div>
 			<div className="flex items-center gap-1 flex-wrap">
 				{SURFACE_CHIPS.map((chip) => {
-					const isMatch =
-						chip.surfs.length === selectedSurfaces.length &&
-						chip.surfs.every((s) => selectedSurfaces.includes(s));
+					const isSingleSurface = chip.surfs.length === 1;
+					const isMatch = isSingleSurface
+						? selectedSurfaces.includes(chip.surfs[0])
+						: chip.surfs.length === selectedSurfaces.length &&
+							chip.surfs.every((s) => selectedSurfaces.includes(s));
 					return (
 						<DenteButton
 							key={chip.label}
 							type="button"
 							variant={isMatch ? "primary" : "secondary"}
 							onClick={() => {
-								const next = isMatch ? [] : [...chip.surfs];
+								const next = isSingleSurface
+									? (selectedSurfaces.includes(chip.surfs[0])
+											? selectedSurfaces.filter((s) => s !== chip.surfs[0])
+											: [...selectedSurfaces, chip.surfs[0]])
+									: isMatch
+										? []
+										: [...chip.surfs];
 								setSelectedSurfaces(next);
 								onSelectSurfaces?.(next);
 							}}

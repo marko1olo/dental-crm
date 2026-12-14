@@ -15,7 +15,7 @@
 import React, { useEffect, useCallback, useState, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
-import { MousePointer, X, Check, ChevronDown, Search } from "lucide-react";
+import { MousePointer, X, Check, ChevronDown, Search, Palette, Plus } from "lucide-react";
 import { findClinicalDefectByAlias, CLINICAL_TOOTH_DEFECTS } from "@dental/shared";
 import { DenteButton, DenteSegmented } from "../ui";
 import { clinicQueryKeys, useClinicQuery } from "../../lib/query/index";
@@ -23,6 +23,18 @@ import type { ToothState } from "./ToothChart";
 import { TOOTH_STATE_LABELS } from "./chart/toothChartTypes";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { logger } from "../../utils/logger";
+import type { ApplyUpdatedStatesOptions } from "./syncModules/odontogramIndexedDbSync";
+import {
+	loadSavedCustomStamps,
+	loadSavedPalettePreset,
+	MAX_CUSTOM_PALETTE_STAMPS,
+	PALETTE_PRESETS,
+	saveCustomStamps,
+	savePalettePreset,
+	validateCustomStampColor,
+	type CustomPaletteStamp,
+	type OdontogramPalettePresetId,
+} from "./odontogramPaletteUtils";
 
 const toothDefectsResponseSchema = z
 	.object({
@@ -49,7 +61,14 @@ export interface CatalogDefectOption {
 export interface OdontogramStampPaletteProps {
 	activeStampTool: ToothState | null;
 	setActiveStampTool: React.Dispatch<React.SetStateAction<ToothState | null>>;
-	onQuickStateChange?: ((targets: number[], state: ToothState, surfaces?: readonly string[] | undefined) => void) | undefined;
+	onQuickStateChange?:
+		| ((
+				targets: number[],
+				state: ToothState,
+				surfaces?: readonly string[] | undefined,
+				options?: ApplyUpdatedStatesOptions | undefined,
+		  ) => void)
+		| undefined;
 	handleQuickTriggerState: (state: ToothState) => void;
 	onApplyCatalogDefect?: ((defect: CatalogDefectOption) => void) | undefined;
 	selectedTeeth?: number[] | undefined;
@@ -265,6 +284,13 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 	const [isCatalogOpen, setIsCatalogOpen] = useState(false);
 	const [catalogSearch, setCatalogSearch] = useState("");
 	const [selectedCatalogDefect, setSelectedCatalogDefect] = useState<CatalogDefectOption | null>(null);
+	const [palettePreset, setPalettePreset] = useState<OdontogramPalettePresetId>(() => loadSavedPalettePreset());
+	const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+	const [customStamps, setCustomStamps] = useState<CustomPaletteStamp[]>(() => loadSavedCustomStamps());
+	const [newStampLabel, setNewStampLabel] = useState("");
+	const [newStampHex, setNewStampHex] = useState("#0F766E");
+	const [newStampState, setNewStampState] = useState<ToothState>("Caries");
+	const [paletteError, setPaletteError] = useState<string | null>(null);
 	const triggerRef = useRef<HTMLButtonElement | null>(null);
 	const popoverRef = useRef<HTMLDivElement | null>(null);
 	const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number; width: number }>({
@@ -401,6 +427,61 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 
 	const hasSelection = selectedTeeth.length > 0;
 
+	const activePresetDef = useMemo(
+		() => PALETTE_PRESETS.find((p) => p.id === palettePreset) ?? PALETTE_PRESETS[0],
+		[palettePreset],
+	);
+
+	const handleSelectPreset = useCallback((nextId: OdontogramPalettePresetId) => {
+		setPalettePreset(nextId);
+		savePalettePreset(nextId);
+	}, []);
+
+	const isDarkTheme =
+		typeof document !== "undefined" &&
+		(document.documentElement.classList.contains("dark") ||
+			document.documentElement.getAttribute("data-theme") === "dark");
+
+	const handleAddCustomStamp = useCallback(() => {
+		const trimmedLabel = newStampLabel.trim();
+		if (!trimmedLabel) {
+			setPaletteError("Укажите название отметки");
+			return;
+		}
+		const validation = validateCustomStampColor({
+			hex: newStampHex,
+			existingHexes: customStamps.map((s) => s.hex),
+			activeTheme: isDarkTheme ? "dark" : "light",
+		});
+		if (!validation.valid || !validation.normalizedHex || !validation.lightHex || !validation.darkHex) {
+			setPaletteError(validation.error ?? "Некорректный цвет отметки");
+			return;
+		}
+		const created: CustomPaletteStamp = {
+			id: `custom-${Date.now().toString(36)}-${customStamps.length + 1}`,
+			label: trimmedLabel,
+			hex: validation.normalizedHex,
+			lightHex: validation.lightHex,
+			darkHex: validation.darkHex,
+			mappedState: newStampState,
+			contrastLight: validation.contrastLight,
+			contrastDark: validation.contrastDark,
+		};
+		const next = [...customStamps, created];
+		setCustomStamps(next);
+		saveCustomStamps(next);
+		setNewStampLabel("");
+		setPaletteError(null);
+	}, [newStampLabel, newStampHex, newStampState, customStamps, isDarkTheme]);
+
+	const handleRemoveCustomStamp = useCallback((id: string) => {
+		setCustomStamps((prev) => {
+			const next = prev.filter((s) => s.id !== id);
+			saveCustomStamps(next);
+			return next;
+		});
+	}, []);
+
 	return (
 		<div
 			className={`odontogram-stamp-palette w-full flex flex-col gap-2 max-md:gap-1 px-2 py-1.5 max-md:py-1 rounded-2xl ${className.includes("border-0") ? "" : "border"} select-none md:pr-44 ${className}`.trim()}
@@ -448,7 +529,20 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 					</div>
 				)}
 
-				<div className="flex items-center gap-1.5 shrink-0">
+				<div className="flex items-center gap-1.5 flex-wrap max-w-full min-w-0">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => setIsPaletteOpen((prev) => !prev)}
+						aria-expanded={isPaletteOpen}
+						data-testid="toggle-palette-customize-btn"
+						className="max-md:!min-h-[44px] max-md:!h-11"
+						leftIcon={<Palette className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />}
+						title="Пресеты палитры и пользовательские отметки"
+					>
+						<span>Палитра</span>
+					</DenteButton>
 					<div className="relative">
 						<DenteButton
 							ref={triggerRef}
@@ -576,6 +670,102 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 				</div>
 			</div>
 
+			{isPaletteOpen && (
+				<div
+					data-testid="odontogram-palette-settings"
+					className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-2.5 space-y-2.5"
+				>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="text-xs font-semibold text-[var(--ink)]">
+							Пресет палитры:
+						</span>
+						<DenteSegmented
+							size="sm"
+							value={palettePreset}
+							onChange={handleSelectPreset}
+							ariaLabel="Выбор пресета палитры одонтограммы"
+							options={PALETTE_PRESETS.map((p) => ({
+								value: p.id,
+								label: p.label,
+								testId: `palette-preset-${p.id}`,
+							}))}
+						/>
+					</div>
+
+					<div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--line-subtle)]">
+						<input
+							type="text"
+							value={newStampLabel}
+							onChange={(e) => {
+								setNewStampLabel(e.target.value);
+								setPaletteError(null);
+							}}
+							placeholder="Своя отметка..."
+							maxLength={28}
+							data-testid="custom-stamp-label-input"
+							className="h-9 max-md:min-h-[44px] px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] min-w-[130px] flex-1"
+						/>
+						<input
+							type="color"
+							value={/^#[0-9a-fA-F]{6}$/.test(newStampHex) ? newStampHex : "#0F766E"}
+							onChange={(e) => {
+								setNewStampHex(e.target.value.toUpperCase());
+								setPaletteError(null);
+							}}
+							aria-label="Выбор цвета отметки"
+							data-testid="custom-stamp-color-picker"
+							className="h-9 w-10 max-md:min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--paper)] p-0.5 cursor-pointer shrink-0"
+						/>
+						<input
+							type="text"
+							value={newStampHex}
+							onChange={(e) => {
+								setNewStampHex(e.target.value);
+								setPaletteError(null);
+							}}
+							placeholder="#0F766E"
+							maxLength={7}
+							data-testid="custom-stamp-hex-input"
+							className="h-9 w-24 max-md:min-h-[44px] px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-mono text-[var(--ink)]"
+						/>
+						<select
+							value={newStampState}
+							onChange={(e) => setNewStampState(e.target.value as ToothState)}
+							aria-label="Клинический статус отметки"
+							data-testid="custom-stamp-state-select"
+							className="h-9 max-md:min-h-[44px] px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)]"
+						>
+							{STAMP_OPTIONS.map((opt) => (
+								<option key={opt.state} value={opt.state}>
+									{opt.label}
+								</option>
+							))}
+						</select>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={handleAddCustomStamp}
+							data-testid="custom-stamp-add-btn"
+							leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							className="max-md:!min-h-[44px] max-md:!h-11"
+						>
+							<span>Добавить ({customStamps.length}/{MAX_CUSTOM_PALETTE_STAMPS})</span>
+						</DenteButton>
+					</div>
+
+					{paletteError && (
+						<p
+							role="alert"
+							data-testid="custom-stamp-error"
+							className="text-xs font-medium text-rose-600 dark:text-rose-400"
+						>
+							{paletteError}
+						</p>
+					)}
+				</div>
+			)}
+
 			{/* Neutral Secondary Stamps with 8px semantic dot — Zero Rainbow Confetti */}
 			<div
 				className="flex flex-wrap items-center gap-1.5"
@@ -584,6 +774,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 			>
 				{visibleStamps.map((opt) => {
 					const isActive = activeStampTool === opt.state;
+					const presetDotHex = activePresetDef?.colors[opt.state];
 					return (
 						<DenteButton
 							key={opt.state}
@@ -607,13 +798,57 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 							rightIcon={isActive ? <Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0 ml-0.5" aria-hidden="true" /> : undefined}
 						>
 							<span
-								className={`w-2 h-2 rounded-full shrink-0 ${opt.colorDotClass}`}
+								className={`w-2 h-2 rounded-full shrink-0 ${presetDotHex ? "" : opt.colorDotClass}`}
+								style={presetDotHex ? { backgroundColor: presetDotHex } : undefined}
 								aria-hidden="true"
 							/>
 							<span className="whitespace-nowrap font-medium">
 								{opt.label}
 							</span>
 						</DenteButton>
+					);
+				})}
+				{customStamps.map((cs) => {
+					const safeDotColor = isDarkTheme ? cs.darkHex : cs.lightHex;
+					return (
+						<div key={cs.id} className="inline-flex items-center gap-0.5">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => {
+									if (hasSelection && onQuickStateChange) {
+										onQuickStateChange(selectedTeeth, cs.mappedState, [], {
+											layerMode: "stack",
+											customColorHex: cs.hex,
+										});
+									} else {
+										handleQuickTriggerState(cs.mappedState);
+									}
+								}}
+								data-testid={`custom-stamp-btn-${cs.id}`}
+								className="odontogram-stamp-tool-btn max-md:!min-h-[44px] max-md:!h-11 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5"
+								title={`${cs.label} (${TOOTH_STATE_LABELS[cs.mappedState] ?? cs.mappedState})`}
+							>
+								<span
+									className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
+									style={{ backgroundColor: safeDotColor }}
+									aria-hidden="true"
+								/>
+								<span className="whitespace-nowrap font-medium">{cs.label}</span>
+							</DenteButton>
+							{isPaletteOpen && (
+								<button
+									type="button"
+									onClick={() => handleRemoveCustomStamp(cs.id)}
+									aria-label={`Удалить отметку ${cs.label}`}
+									data-testid={`custom-stamp-remove-${cs.id}`}
+									className="!bg-transparent !border-0 !p-0 w-6 h-6 max-md:w-9 max-md:h-9 inline-flex items-center justify-center rounded-md text-[var(--ink-muted)] hover:!text-rose-500 cursor-pointer"
+								>
+									<X className="w-3 h-3" />
+								</button>
+							)}
+						</div>
 					);
 				})}
 				{compact && activeCategory === "all" && showAllQuickStamps && (

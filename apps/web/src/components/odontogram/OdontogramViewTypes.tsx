@@ -5,6 +5,7 @@
 import React from "react";
 import { Sparkles, Layers, FileText } from "lucide-react";
 import type { OdontogramViewMode } from "@dental/shared";
+import type { ApplyUpdatedStatesOptions } from "./syncModules/odontogramIndexedDbSync";
 import type {
 	ToothData,
 	ToothState,
@@ -70,7 +71,14 @@ export interface OdontogramViewContainerProps {
 	bottomTeeth?: number[] | undefined;
 	selectedTeeth?: number[] | undefined;
 	onToothClick?: ((num: number, rect: DOMRect, surface?: string) => void) | undefined;
-	onQuickStateChange?: ((targets: number[], state: ToothState, surfaces?: readonly string[] | undefined) => void) | undefined;
+	onQuickStateChange?:
+		| ((
+				targets: number[],
+				state: ToothState,
+				surfaces?: readonly string[] | undefined,
+				options?: (ApplyUpdatedStatesOptions & { readonly keepMenuOpen?: boolean | undefined }) | undefined,
+		  ) => void)
+		| undefined;
 	useSurfaces?: boolean | undefined;
 	hideHeader?: boolean | undefined;
 	hideLegend?: boolean | undefined;
@@ -215,6 +223,17 @@ export function areTeethDataEqual(prev?: ToothData[], next?: ToothData[]): boole
 		const pDepth = pt.pocketDepth ?? pt.pocketDepthMm ?? pt.maxPocketDepth;
 		const nDepth = nt.pocketDepth ?? nt.pocketDepthMm ?? nt.maxPocketDepth;
 		if (pDepth !== nDepth) return false;
+		if (pt.clinicalData !== nt.clinicalData) return false;
+		if ((pt.concurrentLayers?.length ?? 0) !== (nt.concurrentLayers?.length ?? 0)) return false;
+		if (pt.concurrentLayers !== nt.concurrentLayers) {
+			const pLayers = pt.concurrentLayers ?? [];
+			const nLayers = nt.concurrentLayers ?? [];
+			for (let j = 0; j < pLayers.length; j++) {
+				if (pLayers[j]?.id !== nLayers[j]?.id || pLayers[j]?.state !== nLayers[j]?.state) {
+					return false;
+				}
+			}
+		}
 		if (!areSurfacesEqual(pt.surfaces, nt.surfaces)) return false;
 	}
 	return true;

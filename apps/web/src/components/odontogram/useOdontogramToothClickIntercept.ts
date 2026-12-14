@@ -100,6 +100,7 @@ export function useOdontogramToothClickIntercept({
 					height: safeRect.height,
 				},
 				currentState: currentTooth?.state,
+				concurrentLayers: currentTooth?.concurrentLayers,
 				surfaces: effectiveSurface ? [effectiveSurface] : undefined,
 			});
 		},

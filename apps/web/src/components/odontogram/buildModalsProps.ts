@@ -14,6 +14,7 @@ export function buildModalsProps(
 		radialMenuData: st.radialMenuData,
 		onCloseRadialMenu: () => st.setRadialMenuData(null),
 		onRadialSelectState: st.handleRadialSelectState,
+		onQuickStateChange: props.onQuickStateChange,
 		onRadialAddToInvoice: () => st.setIsLiveInvoiceOpen(true),
 		onRadialOpenTherapy: (num) => {
 			st.setContextDrawerTooth(num);

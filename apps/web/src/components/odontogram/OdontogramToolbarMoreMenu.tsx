@@ -89,7 +89,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 							}
 						: undefined
 				}
-				className="fixed z-40 w-80 sm:w-84 max-w-[calc(100vw-16px)] p-2 rounded-xl shadow-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] text-[var(--ink,#0f172a)] flex flex-col gap-2 max-h-[82vh] overflow-y-auto"
+				className="fixed z-[var(--z-modal-popover,150)] w-80 sm:w-84 max-w-[calc(100vw-16px)] p-2 rounded-xl shadow-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] text-[var(--ink,#0f172a)] flex flex-col gap-2 max-h-[82vh] overflow-y-auto"
 				role="menu"
 				aria-label="Дополнительные инструменты"
 				data-testid="odontogram-more-menu-popover"

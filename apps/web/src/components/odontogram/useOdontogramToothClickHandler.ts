@@ -106,6 +106,7 @@ export function useOdontogramToothClickHandler({
 						height: rect.height || 90,
 					},
 					currentState: currentTooth?.state ?? "Healthy",
+					concurrentLayers: currentTooth?.concurrentLayers,
 					surfaces: currentSurfaces.length > 0 ? currentSurfaces : undefined,
 				});
 			}

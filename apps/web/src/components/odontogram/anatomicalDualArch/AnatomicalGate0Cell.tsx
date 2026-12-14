@@ -5,6 +5,13 @@
  */
 
 import React, { useCallback, useMemo } from "react";
+import {
+	getSupernumeraryDefaultInfo,
+	isMaxillaryTooth,
+	isPatientLeftSide,
+	isSupernumeraryToothNumber,
+	type OdontogramPerspective,
+} from "@dental/shared";
 import type { ToothData } from "../ToothChart";
 import { AnatomicalTooth } from "../gate0/AnatomicalTooth";
 import { toothDataToGate0Flags } from "../gate0/gate0ToothAdapter";
@@ -26,11 +33,18 @@ export interface AnatomicalGate0CellProps {
 	readonly hasLeftBridgeNeighbor?: boolean | undefined;
 	readonly hasRightBridgeNeighbor?: boolean | undefined;
 	readonly isCompactViewport?: boolean | undefined;
+	readonly pairedToothNumber?: number | undefined;
+	readonly pairedToothData?: ToothData | undefined;
+	readonly isPairedSelected?: boolean | undefined;
+	readonly perspective?: OdontogramPerspective | undefined;
+	readonly mode?: "clinical" | "interactive" | "history" | "patient_portal" | "compact_preview" | undefined;
 }
 
 function getWheelerToothWidthClass(toothNumber: number): string {
-	const pos = toothNumber % 10;
-	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
+	const pos = isSupernumeraryToothNumber(toothNumber)
+		? getSupernumeraryDefaultInfo(toothNumber).positionDigit
+		: toothNumber % 10;
+	const isUpper = isMaxillaryTooth(toothNumber);
 	if (pos === 1 || pos === 2) {
 		if (isUpper) {
 			return pos === 1 ? "w-[46px] sm:w-[42px]" : "w-[40px] sm:w-[38px]";
@@ -46,7 +60,7 @@ function getWheelerToothWidthClass(toothNumber: number): string {
 	return "w-[56px] sm:w-[60px]";
 }
 
-function areAnatomicalGate0CellPropsEqual(
+export function areAnatomicalGate0CellPropsEqual(
 	prev: Readonly<AnatomicalGate0CellProps>,
 	next: Readonly<AnatomicalGate0CellProps>,
 ): boolean {
@@ -59,7 +73,18 @@ function areAnatomicalGate0CellPropsEqual(
 	if (prev.hasLeftBridgeNeighbor !== next.hasLeftBridgeNeighbor) return false;
 	if (prev.hasRightBridgeNeighbor !== next.hasRightBridgeNeighbor) return false;
 	if (prev.isCompactViewport !== next.isCompactViewport) return false;
+	if (prev.pairedToothNumber !== next.pairedToothNumber) return false;
+	if (prev.isPairedSelected !== next.isPairedSelected) return false;
+	if (prev.perspective !== next.perspective) return false;
+	if (prev.mode !== next.mode) return false;
 	if (prev.onClick !== next.onClick) return false;
+
+	if (prev.pairedToothData !== next.pairedToothData) {
+		if (!prev.pairedToothData || !next.pairedToothData) return false;
+		if (prev.pairedToothData.state !== next.pairedToothData.state) return false;
+		if (prev.pairedToothData.clinicalData !== next.pairedToothData.clinicalData) return false;
+		if (prev.pairedToothData.concurrentLayers !== next.pairedToothData.concurrentLayers) return false;
+	}
 
 	if (prev.toothData === next.toothData) return true;
 	if (!prev.toothData || !next.toothData) return false;
@@ -84,6 +109,7 @@ function areAnatomicalGate0CellPropsEqual(
 	if (prev.toothData.hasApicoectomy !== next.toothData.hasApicoectomy) return false;
 	if (prev.toothData.bopSites !== next.toothData.bopSites) return false;
 	if (prev.toothData.clinicalData !== next.toothData.clinicalData) return false;
+	if (prev.toothData.concurrentLayers !== next.toothData.concurrentLayers) return false;
 
 	const prevSurfaces = prev.toothData.surfaces ?? [];
 	const nextSurfaces = next.toothData.surfaces ?? [];
@@ -107,13 +133,20 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 	hasLeftBridgeNeighbor,
 	hasRightBridgeNeighbor,
 	isCompactViewport,
+	pairedToothNumber,
+	pairedToothData,
+	isPairedSelected = false,
+	perspective = "doctor",
+	mode,
 }) => {
 	const flags = useMemo(
 		() => toothDataToGate0Flags(toothData ?? { toothNumber, state: "Healthy" }),
 		[toothData, toothNumber],
 	);
 	const widthClass = getWheelerToothWidthClass(toothNumber);
-	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
+	const isUpper = isMaxillaryTooth(toothNumber);
+	const isSupernumerary = isSupernumeraryToothNumber(toothNumber);
+	const effectiveFlipped = perspective === "patient" ? !isPatientLeftSide(toothNumber) : undefined;
 
 	const vectorLayers = useMemo(() => {
 		const rawState = String(toothData?.state ?? "").toLowerCase();
@@ -150,18 +183,63 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 		[onClick, toothNumber],
 	);
 
+	const handlePairedClick = useCallback(
+		(e: React.MouseEvent<HTMLButtonElement>) => {
+			e.stopPropagation();
+			if (pairedToothNumber !== undefined) {
+				onClick?.(e, pairedToothNumber);
+			}
+		},
+		[onClick, pairedToothNumber],
+	);
+
+	const pairedStateActive = Boolean(pairedToothData?.state && String(pairedToothData.state).toLowerCase() !== "healthy");
+	const dualPairButton = pairedToothNumber !== undefined ? (
+		<button
+			type="button"
+			onClick={handlePairedClick}
+			data-testid={`dual-pair-tooth-${pairedToothNumber}`}
+			title={`Постоянный зачаток / зуб ${pairedToothNumber} (в паре с ${toothNumber})`}
+			className={`relative z-10 inline-flex items-center justify-center gap-1 min-h-[22px] max-md:min-h-[36px] px-1.5 py-0.5 rounded-md border text-[10px] font-semibold font-mono tabular-nums transition-colors cursor-pointer ${
+				isPairedSelected
+					? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
+					: pairedStateActive
+						? "bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/50 hover:border-[var(--primary)]"
+						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)] hover:text-[var(--ink)]"
+			}`}
+		>
+			<span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" aria-hidden="true" />
+			<span>{pairedToothNumber}</span>
+		</button>
+	) : null;
+
 	return (
 		<div
 			data-testid={`anatomical-tooth-cell-${toothNumber}`}
 			data-tooth-number={toothNumber}
+			data-paired-tooth-number={pairedToothNumber ?? undefined}
+			data-supernumerary={isSupernumerary ? "true" : undefined}
 			data-render-mode={renderMode}
 			onClick={handleClick}
-			className={`group relative flex flex-col items-center justify-start px-0 py-0.5 rounded-lg transition-all duration-150 cursor-pointer select-none shrink-0 ${widthClass} min-h-[116px] sm:min-h-[164px] ${
+			className={`group relative flex flex-col items-center justify-start px-0 py-0.5 rounded-lg transition-all duration-150 cursor-pointer select-none shrink-0 ${widthClass} ${
+				mode === "compact_preview" ? "min-h-[96px] sm:min-h-[128px]" : "min-h-[116px] sm:min-h-[164px]"
+			} ${
 				isSelected
 					? "ring-2 ring-[var(--primary)] bg-[var(--primary)]/10 shadow-sm"
 					: "hover:bg-[var(--paper-soft)] active:scale-95"
 			}`}
 		>
+			{isUpper && dualPairButton && <div className="mb-0.5">{dualPairButton}</div>}
+			{isSupernumerary && (
+				<span
+					className={`pointer-events-none absolute ${
+						isUpper ? "bottom-0.5" : "top-0.5"
+					} left-1/2 -translate-x-1/2 z-10 text-[9px] font-semibold leading-none px-1 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)]`}
+					data-testid={`supernumerary-badge-${toothNumber}`}
+				>
+					Св.
+				</span>
+			)}
 			<div className="pointer-events-none flex items-center justify-center overflow-visible relative">
 				{renderMode === "raster3d" ? (
 					<Raster3dToothLayer
@@ -170,6 +248,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 						layers={flags}
 						isDark={isDark}
 						zoom={zoom}
+						isFlipped={effectiveFlipped}
 						showGingivalMargin={showGingivalMargin}
 						badgeRadius={isCompactViewport ? 16.5 : 13.5}
 						badgeCy={isUpper ? 16 : 176}
@@ -195,6 +274,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 								layers={vectorLayers}
 								isDark={isDark}
 								zoom={zoom}
+								isFlipped={effectiveFlipped}
 								badgeRadius={isCompactViewport ? 17.5 : 13.5}
 								badgeCy={isUpper ? 16 : 176}
 							/>
@@ -212,6 +292,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 					</>
 				)}
 			</div>
+			{!isUpper && dualPairButton && <div className="mt-0.5">{dualPairButton}</div>}
 		</div>
 	);
 }, areAnatomicalGate0CellPropsEqual);

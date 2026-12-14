@@ -166,6 +166,79 @@ export const OdontogramBaseToothShaders: React.FC = () => {
 	);
 };
 
+/** Shared photorealistic 3D Hybrid gradients, blur filters & stripes — hoisted once per arch for 120 FPS & 0 duplicate IDs. */
+const Raster3dSharedShaders: React.FC = () => {
+	const prefix = useOdontogramIdPrefix();
+	const sid = (id: string) => scopeOdontogramId(prefix, id);
+	return (
+		<>
+			<filter id={sid("r3d-soft")} x="-30%" y="-30%" width="160%" height="160%">
+				<feGaussianBlur stdDeviation="5" />
+			</filter>
+			<filter id={sid("r3d-soft2")} x="-30%" y="-30%" width="160%" height="160%">
+				<feGaussianBlur stdDeviation="2.2" />
+			</filter>
+			<radialGradient id={sid("r3d-caries")}>
+				<stop offset="0%" stopColor="#3a1f0c" stopOpacity="0.95" />
+				<stop offset="55%" stopColor="#6b3d1a" stopOpacity="0.75" />
+				<stop offset="100%" stopColor="#8a5a2b" stopOpacity="0" />
+			</radialGradient>
+			<radialGradient id={sid("r3d-pulp")}>
+				<stop offset="0%" stopColor="#ef4444" stopOpacity="0.9" />
+				<stop offset="60%" stopColor="#f87171" stopOpacity="0.45" />
+				<stop offset="100%" stopColor="#fca5a5" stopOpacity="0" />
+			</radialGradient>
+			<radialGradient id={sid("r3d-apex")}>
+				<stop offset="0%" stopColor="#dc2626" stopOpacity="0.65" />
+				<stop offset="58%" stopColor="#7f1d1d" stopOpacity="0.35" />
+				<stop offset="100%" stopColor="#7f1d1d" stopOpacity="0" />
+			</radialGradient>
+			<linearGradient id={sid("r3d-gloss")} x1="0" y1="0" x2="1" y2="1">
+				<stop offset="0%" stopColor="#ffffff" stopOpacity="0.62" />
+				<stop offset="45%" stopColor="#ffffff" stopOpacity="0.12" />
+				<stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+			</linearGradient>
+			<linearGradient id={sid("r3d-gold")} x1="0" y1="0" x2="1" y2="0.15">
+				<stop offset="0%" stopColor="#9a6b13" />
+				<stop offset="28%" stopColor="#eab308" />
+				<stop offset="50%" stopColor="#fef08a" />
+				<stop offset="74%" stopColor="#ca8a04" />
+				<stop offset="100%" stopColor="#78350f" />
+			</linearGradient>
+			<linearGradient id={sid("r3d-ponticZirc")} x1="0" y1="0" x2="1" y2="0.15">
+				<stop offset="0%" stopColor="#ece9e2" />
+				<stop offset="28%" stopColor="#faf9f6" />
+				<stop offset="52%" stopColor="#ffffff" />
+				<stop offset="76%" stopColor="#f7f5f0" />
+				<stop offset="100%" stopColor="#e5e1d8" />
+			</linearGradient>
+			<linearGradient id={sid("r3d-ponticZirc-dark")} x1="0" y1="0" x2="1" y2="0.15">
+				<stop offset="0%" stopColor="#b4b0a8" />
+				<stop offset="28%" stopColor="#d6d2ca" />
+				<stop offset="52%" stopColor="#eae7e0" />
+				<stop offset="76%" stopColor="#d6d2ca" />
+				<stop offset="100%" stopColor="#b4b0a8" />
+			</linearGradient>
+			<linearGradient id={sid("r3d-metal")} x1="0" y1="0" x2="1" y2="0.15">
+				<stop offset="0%" stopColor="#475569" />
+				<stop offset="30%" stopColor="#cbd5e1" />
+				<stop offset="52%" stopColor="#f8fafc" />
+				<stop offset="75%" stopColor="#94a3b8" />
+				<stop offset="100%" stopColor="#334155" />
+			</linearGradient>
+			<linearGradient id={sid("r3d-ti")} x1="0" y1="0" x2="1" y2="0">
+				<stop offset="0%" stopColor="#6b7280" />
+				<stop offset="35%" stopColor="#e5e7eb" />
+				<stop offset="60%" stopColor="#c0c6cd" />
+				<stop offset="100%" stopColor="#4b5563" />
+			</linearGradient>
+			<pattern id={sid("r3d-stripes")} width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+				<rect width="6" height="14" fill="#2563eb" opacity="0.28" />
+			</pattern>
+		</>
+	);
+};
+
 export interface OdontogramGlobalSharedDefsProps {
 	readonly idPrefix?: string | undefined;
 }
@@ -193,6 +266,7 @@ export const OdontogramGlobalSharedDefs: React.FC<OdontogramGlobalSharedDefsProp
 					<Tooth46RestorationShaders />
 					<Tooth46PathologyShaders />
 					<Tooth46PeriapicalShaders />
+					<Raster3dSharedShaders />
 				</defs>
 			</svg>
 		</OdontogramIdPrefixContext.Provider>

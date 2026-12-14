@@ -28,6 +28,7 @@ export const OdontogramModuleModalsBridge: React.FC<
 			<OdontogramRadialMenuSlot
 				radialMenuData={modals.radialMenuData}
 				setRadialMenuData={modals.setRadialMenuData}
+				teethData={sync.teethData}
 				selectedTeeth={sync.selectedTeeth}
 				updateToothState={sync.updateToothState}
 				patientId={patientId}

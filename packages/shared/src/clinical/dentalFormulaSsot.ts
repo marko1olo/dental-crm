@@ -13,3 +13,4 @@
 export * from "./dentalFormulaFdi.js";
 export * from "./dentalFormulaSurfaces.js";
 export * from "./dentalFormulaStates.js";
+export * from "./toothConcurrentLayers.js";

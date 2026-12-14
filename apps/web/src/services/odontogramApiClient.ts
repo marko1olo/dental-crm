@@ -373,3 +373,126 @@ export async function saveToothStateApi(
 	}
 	throw new HttpResponseError("Ответ сервера не соответствует контракту одонтограммы", res.status);
 }
+
+export const opgStudySummarySchema = z.object({
+	id: z.string(),
+	title: z.string().nullable().optional(),
+	modality: z.string().nullable().optional(),
+	kind: z.string().nullable().optional(),
+	capturedAt: z.string().nullable().optional(),
+	createdAt: z.string().nullable().optional(),
+	aiSummary: z.string().nullable().optional(),
+	storagePath: z.string().nullable().optional(),
+}).passthrough();
+
+export type OpgStudySummary = z.infer<typeof opgStudySummarySchema>;
+
+export const opgToothUpdateSchema = z.object({
+	code: z.union([z.number(), z.string()]),
+	clinicalState: z.string(),
+	confidence: z.number().optional(),
+	reason: z.string().optional(),
+	artifactSuspected: z.array(z.string()).optional(),
+}).passthrough();
+
+export type OpgToothUpdateDto = z.infer<typeof opgToothUpdateSchema>;
+
+export const opgAnalyzeResultSchema = z.object({
+	summary: z.string().optional(),
+	toothUpdates: z.array(opgToothUpdateSchema).optional(),
+}).passthrough();
+
+/**
+ * Загружает доступные ОПТГ/КЛКТ снимки пациента для черновика формулы (Smart OPG).
+ */
+export async function fetchPatientOpgStudiesApi(
+	patientId: string,
+	options?: OdontogramReadOptions,
+): Promise<OpgStudySummary[]> {
+	const url = resolveApiUrl(
+		`/api/imaging/studies?patientId=${encodeURIComponent(patientId)}`,
+	);
+	const res = await fetch(url, {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		credentials: "same-origin",
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const listSchema = z.array(opgStudySummarySchema);
+	return parseJsonResponse(
+		res,
+		listSchema,
+		"Не удалось загрузить снимки пациента",
+	);
+}
+
+/**
+ * Запускает анализ существующего ОПТГ/КЛКТ исследования для черновика зубной формулы.
+ */
+export async function analyzeOpgStudyDraftApi(
+	studyId: string,
+	options?: OdontogramMutationOptions,
+): Promise<{ readonly summary: string; readonly toothUpdates: readonly OpgToothUpdateDto[] }> {
+	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
+	const url = resolveApiUrl(
+		`/api/imaging/studies/${encodeURIComponent(studyId)}/analyze`,
+	);
+	const res = await fetch(url, {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Idempotency-Key": idempotencyKey,
+		}),
+		credentials: "same-origin",
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const wrapperSchema = z.object({
+		ok: z.boolean().optional(),
+		analysisResult: opgAnalyzeResultSchema.optional(),
+	}).passthrough();
+	const parsed = await parseJsonResponse(
+		res,
+		wrapperSchema,
+		"Не удалось выполнить разбор снимка",
+	);
+	const result = parsed.analysisResult;
+	return {
+		summary: result?.summary ?? "",
+		toothUpdates: result?.toothUpdates ?? [],
+	};
+}
+
+/**
+ * Анализирует загруженное локально изображение ОПТГ для черновика зубной формулы.
+ */
+export async function analyzeOpgImageDraftApi(
+	imageBase64: string,
+	options?: OdontogramMutationOptions,
+): Promise<{ readonly summary: string; readonly toothStates: Record<string, string> }> {
+	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
+	const url = resolveApiUrl("/api/imaging/ai-analysis");
+	const res = await fetch(url, {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": idempotencyKey,
+		}),
+		credentials: "same-origin",
+		body: JSON.stringify({ imageBase64 }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const schema = z.object({
+		report: z.string().optional(),
+		toothStates: z.record(z.string(), z.string()).optional(),
+	}).passthrough();
+	const parsed = await parseJsonResponse(
+		res,
+		schema,
+		"Не удалось разобрать загруженный снимок",
+	);
+	return {
+		summary: parsed.report ?? "",
+		toothStates: parsed.toothStates ?? {},
+	};
+}

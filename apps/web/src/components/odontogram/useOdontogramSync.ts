@@ -24,6 +24,7 @@ import {
 	loadTeethFromLocalCache,
 	mergeTeethWithLocalCache,
 	persistTeethLocally,
+	type ApplyUpdatedStatesOptions,
 } from "./syncModules/odontogramIndexedDbSync";
 import {
 	fetchToothStatesFromServer,
@@ -126,7 +127,12 @@ export function useOdontogramSync({
 	}, [lastMessage, patientId]);
 
 	const updateToothState = useCallback(
-		async (toothNumbers: number[], state: ToothState, surfacesOverride?: readonly string[] | undefined) => {
+		async (
+			toothNumbers: number[],
+			state: ToothState,
+			surfacesOverride?: readonly string[] | undefined,
+			options?: (ApplyUpdatedStatesOptions & { readonly keepMenuOpen?: boolean | undefined }) | undefined,
+		) => {
 			const currentActiveSurfaces = activeSurfacesRef.current;
 			const apiSurfaces: string[] | undefined =
 				surfacesOverride !== undefined
@@ -139,6 +145,7 @@ export function useOdontogramSync({
 				state,
 				surfacesOverride,
 				currentActiveSurfaces,
+				options,
 			);
 
 			setTeethData(next);
@@ -192,8 +199,10 @@ export function useOdontogramSync({
 				}
 			}
 
-			onClearMenuRef.current?.();
-			setSelectedTeeth((prev) => (prev.length > 0 ? [] : prev));
+			if (!options?.keepMenuOpen) {
+				onClearMenuRef.current?.();
+				setSelectedTeeth((prev) => (prev.length > 0 ? [] : prev));
+			}
 
 			if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
 				try {
@@ -203,8 +212,46 @@ export function useOdontogramSync({
 				}
 			}
 
-			await sendToothStatesBatch(patientId, toothNumbers, state, apiSurfaces);
-			setActiveSurfaces((prev) => (prev.length > 0 ? [] : prev));
+			const updatedTarget =
+				toothNumbers.length === 1
+					? next.find((t) => t.toothNumber === toothNumbers[0])
+					: undefined;
+			const hasExtendedMeta = Boolean(
+				options?.layerMode ||
+				options?.concurrentLayersOverride ||
+				options?.supernumeraryAnchor ||
+				options?.dualPairActive !== undefined ||
+				options?.customColorHex,
+			);
+
+			await sendToothStatesBatch(
+				patientId,
+				toothNumbers,
+				state,
+				hasExtendedMeta
+					? {
+							surfaces: apiSurfaces,
+							...(options?.layerMode ? { layerMode: options.layerMode } : {}),
+							...(updatedTarget?.concurrentLayers
+								? { concurrentLayers: updatedTarget.concurrentLayers }
+								: options?.concurrentLayersOverride
+									? { concurrentLayers: options.concurrentLayersOverride }
+									: {}),
+							...(options?.supernumeraryAnchor
+								? { supernumeraryAnchor: options.supernumeraryAnchor }
+								: {}),
+							...(options?.dualPairActive !== undefined
+								? { dualPairActive: options.dualPairActive }
+								: {}),
+							...(options?.customColorHex
+								? { customColorHex: options.customColorHex }
+								: {}),
+						}
+					: apiSurfaces,
+			);
+			if (!options?.keepMenuOpen) {
+				setActiveSurfaces((prev) => (prev.length > 0 ? [] : prev));
+			}
 		},
 		[patientId],
 	);

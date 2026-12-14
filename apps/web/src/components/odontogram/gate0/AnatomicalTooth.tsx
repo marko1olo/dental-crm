@@ -1,5 +1,11 @@
 import React, { useCallback, useId } from "react";
-import type { ToothSurfaceKey } from "@dental/shared";
+import {
+	getSupernumeraryDefaultInfo,
+	isMaxillaryTooth,
+	isPatientLeftSide,
+	isSupernumeraryToothNumber,
+	type ToothSurfaceKey,
+} from "@dental/shared";
 import type { Tooth46ContainerProps } from "./tooth46Types";
 import {
 	OdontogramIdPrefixContext,
@@ -72,14 +78,17 @@ const LOWER_PED: readonly (ToothComponentType | undefined)[] = [
 ];
 
 function getToothComponent(num: number): ToothComponentType | undefined {
-	if (num >= 11 && num <= 18) return UPPER[num - 10];
-	if (num >= 21 && num <= 28) return UPPER[num - 20];
-	if (num >= 31 && num <= 38) return LOWER[num - 30];
-	if (num >= 41 && num <= 48) return LOWER[num - 40];
-	if (num >= 51 && num <= 55) return UPPER_PED[num - 50];
-	if (num >= 61 && num <= 65) return UPPER_PED[num - 60];
-	if (num >= 71 && num <= 75) return LOWER_PED[num - 70];
-	if (num >= 81 && num <= 85) return LOWER_PED[num - 80];
+	const resolved = isSupernumeraryToothNumber(num)
+		? getSupernumeraryDefaultInfo(num).defaultAdjacentFdi
+		: num;
+	if (resolved >= 11 && resolved <= 18) return UPPER[resolved - 10];
+	if (resolved >= 21 && resolved <= 28) return UPPER[resolved - 20];
+	if (resolved >= 31 && resolved <= 38) return LOWER[resolved - 30];
+	if (resolved >= 41 && resolved <= 48) return LOWER[resolved - 40];
+	if (resolved >= 51 && resolved <= 55) return UPPER_PED[resolved - 50];
+	if (resolved >= 61 && resolved <= 65) return UPPER_PED[resolved - 60];
+	if (resolved >= 71 && resolved <= 75) return LOWER_PED[resolved - 70];
+	if (resolved >= 81 && resolved <= 85) return LOWER_PED[resolved - 80];
 	return undefined;
 }
 
@@ -112,8 +121,8 @@ export const AnatomicalTooth: React.FC<AnatomicalToothProps> = React.memo((props
 	);
 	if (!Component) return null;
 
-	const isFlipped = isFlippedProp ?? ((toothNumber >= 21 && toothNumber <= 38) || (toothNumber >= 61 && toothNumber <= 75));
-	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
+	const isFlipped = isFlippedProp ?? isPatientLeftSide(toothNumber);
+	const isUpper = isMaxillaryTooth(toothNumber);
 	const effectiveBadgeRadius = badgeRadius ?? 15.5;
 	const effectiveBadgeCy = badgeCy ?? (isUpper ? (effectiveBadgeRadius > 14 ? 17.5 : (effectiveBadgeRadius > 10 ? 16.0 : 14.0)) : (effectiveBadgeRadius > 14 ? 194.5 : (effectiveBadgeRadius > 10 ? 176.0 : 160.0)));
 	const inner = (

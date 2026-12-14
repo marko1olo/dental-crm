@@ -13,14 +13,16 @@ import {
 import type { RadialMenuItem } from "./radialMenuTypes";
 
 export const SURFACE_CHIPS = [
-	{ label: "O", surfs: ["O"], title: "Окклюзионная (O/Жевательная)" },
+	{ label: "O", surfs: ["O"], title: "Окклюзионная (O / Жевательная)" },
 	{ label: "M", surfs: ["M"], title: "Медиальная (M)" },
 	{ label: "D", surfs: ["D"], title: "Дистальная (D)" },
-	{ label: "V", surfs: ["V"], title: "Вестибулярная (V)" },
+	{ label: "V", surfs: ["V"], title: "Вестибулярная / Щёчная (V / B)" },
 	{ label: "L", surfs: ["L"], title: "Язычная / Нёбная (L)" },
+	{ label: "C", surfs: ["C"], title: "Пришеечная (C)" },
 	{ label: "MOD", surfs: ["M", "O", "D"], title: "Медиально-окклюзионно-дистальная (MOD)" },
 	{ label: "MO", surfs: ["M", "O"], title: "Медиально-окклюзионная (MO)" },
 	{ label: "OD", surfs: ["O", "D"], title: "Окклюзионно-дистальная (OD)" },
+	{ label: "MODBL", surfs: ["M", "O", "D", "V", "L"], title: "Все 5 поверхностей коронки (MODBL)" },
 ] as const;
 
 export function buildPrimaryRadialItems(isPrimary: boolean): RadialMenuItem[] {

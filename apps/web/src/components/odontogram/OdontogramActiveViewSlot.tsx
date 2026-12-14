@@ -222,7 +222,7 @@ export const OdontogramActiveViewSlot: React.FC<
 						data-testid="odontogram-unified-console"
 						className="odontogram-unified-console w-full flex flex-col gap-1.5 sm:gap-2.5 pt-1.5 sm:pt-3 max-md:pb-4 border-t border-[var(--line)]"
 					>
-						<div className="max-md:contents md:order-1 flex flex-col md:flex-row md:items-center gap-1.5 md:gap-2 w-full">
+						<div className="max-md:contents md:order-1 flex flex-col md:flex-row md:flex-wrap md:items-center gap-1.5 md:gap-2 w-full">
 							<div className="max-md:order-3 md:shrink-0">
 								<OdontogramBatchBar
 									selectedTeeth={selectedTeeth}

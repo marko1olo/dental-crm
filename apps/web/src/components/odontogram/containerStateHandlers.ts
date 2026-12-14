@@ -1,6 +1,7 @@
 import { showToast } from "../GlobalToast";
 import type { RadialMenuAnchorData, OpgToothSlot } from "./OdontogramViewModals";
 import type { ToothState } from "./ToothChart";
+import type { RadialMenuSelectStateOptions } from "./radialMenu/radialMenuTypes";
 
 export function applyOpgOdontogramAction(
 	teethMap: Record<number, OpgToothSlot>,
@@ -40,10 +41,13 @@ export function radialSelectStateAction(
 				targets: number[],
 				state: ToothState,
 				surfaces?: readonly string[] | undefined,
+				options?: RadialMenuSelectStateOptions | undefined,
 		  ) => void)
 		| undefined,
+	optionsOrSubType?: string | RadialMenuSelectStateOptions,
 ) {
 	if (!radialMenuData) return;
+	const opts = typeof optionsOrSubType === "object" && optionsOrSubType !== null ? optionsOrSubType : undefined;
 	const finalSurfaces =
 		surfaces !== undefined
 			? surfaces
@@ -54,6 +58,9 @@ export function radialSelectStateAction(
 		[radialMenuData.toothNumber],
 		state,
 		finalSurfaces ? [...finalSurfaces] : undefined,
+		opts,
 	);
-	setRadialMenuData(null);
+	if (!opts?.keepMenuOpen) {
+		setRadialMenuData(null);
+	}
 }

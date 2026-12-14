@@ -1,6 +1,12 @@
 import type React from "react";
 import type { ToothState } from "../toothChartTypes";
-import type { EndoToothClinicalData, DentitionMode, BridgeToothRole } from "@dental/shared";
+import type {
+	BridgeToothRole,
+	DentitionMode,
+	EndoToothClinicalData,
+	SupernumeraryAnchor,
+	ToothConcurrentLayer,
+} from "@dental/shared";
 import {
 	type CanalObturationMaterial,
 	type FurcationGrade,
@@ -42,7 +48,7 @@ export interface ToothData {
 	toothNumber: number;
 	state: ToothState;
 	surfaces?: string[] | undefined;
-	material?: RestorativeMaterialKey;
+	material?: RestorativeMaterialKey | undefined;
 	canalObturation?: CanalObturationMaterial;
 	hasPost?: boolean;
 	postType?: PostCoreType;
@@ -55,14 +61,16 @@ export interface ToothData {
 	mobility?: 0 | 1 | 2 | 3;
 	gingivalRecession?: number;
 	bopSites?: string[];
-	suppurationSites?: string[];
-	periapicalLesion?: boolean;
+	suppurationSites?: string[] | undefined;
+	periapicalLesion?: boolean | undefined;
 	pocketDepth?: number;
 	pocketDepthMm?: number;
 	maxPocketDepth?: number;
 	canalCount?: number;
 	notes?: string | undefined;
-	clinicalData?: EndoToothClinicalData | Record<string, unknown>;
+	clinicalData?: EndoToothClinicalData | Record<string, unknown> | undefined;
+	concurrentLayers?: readonly ToothConcurrentLayer[] | undefined;
+	supernumeraryAnchor?: SupernumeraryAnchor | undefined;
 	bridgeRole?: BridgeToothRole | null | undefined;
 	canalObturationLevel?: "full" | "two_thirds" | "half";
 	periapicalLesionSize?: "small" | "medium" | "large" | 6 | 10 | 16;

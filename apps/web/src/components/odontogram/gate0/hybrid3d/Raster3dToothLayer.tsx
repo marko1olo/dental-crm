@@ -12,10 +12,11 @@
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { isMaxillaryTooth } from "@dental/shared";
 import type { ToothData } from "../../chart/types/toothRendererTypes";
 import { isLowSpecFilterDisabled } from "../../chart/types/toothRendererTypes";
 import { AnatomicalTooth } from "../AnatomicalTooth";
-import { scopeOdontogramId, ToothNumberContext, useOdontogramIdPrefix } from "../OdontogramSharedDefsContext";
+import { scopeOdontogramId, ToothNumberContext, useOdontogramIdPrefix, useOdontogramSharedDefs } from "../OdontogramSharedDefsContext";
 import { ToothStatusBadge } from "../ToothStatusBadge";
 import type { Tooth46LayerFlags } from "../tooth46Types";
 import { hasOdontogram3dSpriteFailed, markOdontogram3dSpriteFailed } from "./preloadOdontogram3dSprites";
@@ -111,6 +112,7 @@ export interface Raster3dToothLayerProps {
 	readonly hasLeftBridgeNeighbor?: boolean | undefined;
 	readonly hasRightBridgeNeighbor?: boolean | undefined;
 	readonly isCompactViewport?: boolean | undefined;
+	readonly isFlipped?: boolean | undefined;
 }
 
 export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(({
@@ -127,13 +129,34 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 	hasLeftBridgeNeighbor,
 	hasRightBridgeNeighbor,
 	isCompactViewport,
+	isFlipped,
 }) => {
 	const svgRef = useRef<SVGSVGElement | null>(null);
 	const g = getTooth3dAnchor(toothNumber);
 	const prefix = useOdontogramIdPrefix();
+	const hasGlobalSharedDefs = useOdontogramSharedDefs();
 	const sid = useCallback(
-		(localId: string) => scopeOdontogramId(prefix, `r3d-${toothNumber}-${localId}`),
-		[prefix, toothNumber],
+		(localId: string) => {
+			if (
+				hasGlobalSharedDefs &&
+				(localId === "soft" ||
+					localId === "soft2" ||
+					localId === "caries" ||
+					localId === "pulp" ||
+					localId === "apex" ||
+					localId === "gloss" ||
+					localId === "gold" ||
+					localId === "ponticZirc" ||
+					localId === "metal" ||
+					localId === "ti" ||
+					localId === "stripes")
+			) {
+				const resolved = localId === "ponticZirc" && isDark ? "r3d-ponticZirc-dark" : `r3d-${localId}`;
+				return scopeOdontogramId(prefix, resolved);
+			}
+			return scopeOdontogramId(prefix, `r3d-${toothNumber}-${localId}`);
+		},
+		[hasGlobalSharedDefs, isDark, prefix, toothNumber],
 	);
 	const isPrint = useIsPrintMedia();
 	const [loadFailed, setLoadFailed] = useState<boolean>(
@@ -153,10 +176,10 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 		[toothData, layers],
 	);
 
-	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
+	const isUpper = isMaxillaryTooth(toothNumber);
 	const effectiveBadgeCy = badgeCy ?? (isUpper ? 16 : 176);
 
-	// Seamless Wheeler 2.0 fallback for pediatric teeth (51-85), A4 print, or missing/failed sprites
+	// Seamless Wheeler 2.0 fallback for pediatric (51-85), supernumerary (191..498/91..98), A4 print, or missing/failed sprites
 	if (!g || loadFailed || forceVectorFallback || isPrint) {
 		return (
 			<AnatomicalTooth
@@ -164,6 +187,7 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 				layers={layers}
 				isDark={isPrint ? false : isDark}
 				zoom={zoom}
+				isFlipped={isFlipped}
 				badgeRadius={badgeRadius}
 				badgeCy={effectiveBadgeCy}
 				showBadge={showBadge}
@@ -466,63 +490,76 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 							/>
 						</clipPath>
 					)}
-					{!lowSpec && (
+					{!hasGlobalSharedDefs && (
 						<>
-							<filter id={sid("soft")} x="-30%" y="-30%" width="160%" height="160%">
-								<feGaussianBlur stdDeviation="5" />
-							</filter>
-							<filter id={sid("soft2")} x="-30%" y="-30%" width="160%" height="160%">
-								<feGaussianBlur stdDeviation="2.2" />
-							</filter>
+							{!lowSpec && (
+								<>
+									<filter id={sid("soft")} x="-30%" y="-30%" width="160%" height="160%">
+										<feGaussianBlur stdDeviation="5" />
+									</filter>
+									<filter id={sid("soft2")} x="-30%" y="-30%" width="160%" height="160%">
+										<feGaussianBlur stdDeviation="2.2" />
+									</filter>
+								</>
+							)}
+							<radialGradient id={sid("caries")}>
+								<stop offset="0%" stopColor="#3a1f0c" stopOpacity="0.95" />
+								<stop offset="55%" stopColor="#6b3d1a" stopOpacity="0.75" />
+								<stop offset="100%" stopColor="#8a5a2b" stopOpacity="0" />
+							</radialGradient>
+							<radialGradient id={sid("pulp")}>
+								<stop offset="0%" stopColor="#ef4444" stopOpacity="0.9" />
+								<stop offset="60%" stopColor="#f87171" stopOpacity="0.45" />
+								<stop offset="100%" stopColor="#fca5a5" stopOpacity="0" />
+							</radialGradient>
+							<radialGradient id={sid("apex")}>
+								<stop offset="0%" stopColor="#dc2626" stopOpacity="0.65" />
+								<stop offset="58%" stopColor="#7f1d1d" stopOpacity="0.35" />
+								<stop offset="100%" stopColor="#7f1d1d" stopOpacity="0" />
+							</radialGradient>
+							<linearGradient id={sid("gloss")} x1="0" y1="0" x2="1" y2="1">
+								<stop offset="0%" stopColor="#ffffff" stopOpacity="0.62" />
+								<stop offset="45%" stopColor="#ffffff" stopOpacity="0.12" />
+								<stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+							</linearGradient>
+							<linearGradient id={sid("gold")} x1="0" y1="0" x2="1" y2="0.15">
+								<stop offset="0%" stopColor="#9a6b13" />
+								<stop offset="28%" stopColor="#eab308" />
+								<stop offset="50%" stopColor="#fef08a" />
+								<stop offset="74%" stopColor="#ca8a04" />
+								<stop offset="100%" stopColor="#78350f" />
+							</linearGradient>
+							<linearGradient id={sid("ponticZirc")} x1="0" y1="0" x2="1" y2="0.15">
+								<stop offset="0%" stopColor={isDark ? "#b4b0a8" : "#ece9e2"} />
+								<stop offset="28%" stopColor={isDark ? "#d6d2ca" : "#faf9f6"} />
+								<stop offset="52%" stopColor={isDark ? "#eae7e0" : "#ffffff"} />
+								<stop offset="76%" stopColor={isDark ? "#d6d2ca" : "#f7f5f0"} />
+								<stop offset="100%" stopColor={isDark ? "#b4b0a8" : "#e5e1d8"} />
+							</linearGradient>
+							<linearGradient id={sid("metal")} x1="0" y1="0" x2="1" y2="0.15">
+								<stop offset="0%" stopColor="#475569" />
+								<stop offset="30%" stopColor="#cbd5e1" />
+								<stop offset="52%" stopColor="#f8fafc" />
+								<stop offset="75%" stopColor="#94a3b8" />
+								<stop offset="100%" stopColor="#334155" />
+							</linearGradient>
+							<linearGradient id={sid("ti")} x1="0" y1="0" x2="1" y2="0">
+								<stop offset="0%" stopColor="#6b7280" />
+								<stop offset="35%" stopColor="#e5e7eb" />
+								<stop offset="60%" stopColor="#c0c6cd" />
+								<stop offset="100%" stopColor="#4b5563" />
+							</linearGradient>
+							<pattern
+								id={sid("stripes")}
+								width="14"
+								height="14"
+								patternUnits="userSpaceOnUse"
+								patternTransform="rotate(45)"
+							>
+								<rect width="6" height="14" fill="#2563eb" opacity="0.28" />
+							</pattern>
 						</>
 					)}
-					<radialGradient id={sid("caries")}>
-						<stop offset="0%" stopColor="#3a1f0c" stopOpacity="0.95" />
-						<stop offset="55%" stopColor="#6b3d1a" stopOpacity="0.75" />
-						<stop offset="100%" stopColor="#8a5a2b" stopOpacity="0" />
-					</radialGradient>
-					<radialGradient id={sid("pulp")}>
-						<stop offset="0%" stopColor="#ef4444" stopOpacity="0.9" />
-						<stop offset="60%" stopColor="#f87171" stopOpacity="0.45" />
-						<stop offset="100%" stopColor="#fca5a5" stopOpacity="0" />
-					</radialGradient>
-					<radialGradient id={sid("apex")}>
-						<stop offset="0%" stopColor="#dc2626" stopOpacity="0.65" />
-						<stop offset="58%" stopColor="#7f1d1d" stopOpacity="0.35" />
-						<stop offset="100%" stopColor="#7f1d1d" stopOpacity="0" />
-					</radialGradient>
-					<linearGradient id={sid("gloss")} x1="0" y1="0" x2="1" y2="1">
-						<stop offset="0%" stopColor="#ffffff" stopOpacity="0.62" />
-						<stop offset="45%" stopColor="#ffffff" stopOpacity="0.12" />
-						<stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-					</linearGradient>
-					<linearGradient id={sid("gold")} x1="0" y1="0" x2="1" y2="0.15">
-						<stop offset="0%" stopColor="#9a6b13" />
-						<stop offset="28%" stopColor="#eab308" />
-						<stop offset="50%" stopColor="#fef08a" />
-						<stop offset="74%" stopColor="#ca8a04" />
-						<stop offset="100%" stopColor="#78350f" />
-					</linearGradient>
-					<linearGradient id={sid("ponticZirc")} x1="0" y1="0" x2="1" y2="0.15">
-						<stop offset="0%" stopColor={isDark ? "#b4b0a8" : "#ece9e2"} />
-						<stop offset="28%" stopColor={isDark ? "#d6d2ca" : "#faf9f6"} />
-						<stop offset="52%" stopColor={isDark ? "#eae7e0" : "#ffffff"} />
-						<stop offset="76%" stopColor={isDark ? "#d6d2ca" : "#f7f5f0"} />
-						<stop offset="100%" stopColor={isDark ? "#b4b0a8" : "#e5e1d8"} />
-					</linearGradient>
-					<linearGradient id={sid("metal")} x1="0" y1="0" x2="1" y2="0.15">
-						<stop offset="0%" stopColor="#475569" />
-						<stop offset="30%" stopColor="#cbd5e1" />
-						<stop offset="52%" stopColor="#f8fafc" />
-						<stop offset="75%" stopColor="#94a3b8" />
-						<stop offset="100%" stopColor="#334155" />
-					</linearGradient>
-					<linearGradient id={sid("ti")} x1="0" y1="0" x2="1" y2="0">
-						<stop offset="0%" stopColor="#6b7280" />
-						<stop offset="35%" stopColor="#e5e7eb" />
-						<stop offset="60%" stopColor="#c0c6cd" />
-						<stop offset="100%" stopColor="#4b5563" />
-					</linearGradient>
 					<linearGradient
 						id={sid("gum")}
 						gradientUnits="userSpaceOnUse"
@@ -535,15 +572,6 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 						<stop offset="55%" stopColor={isDark ? "#E87C82" : "#D8686C"} stopOpacity="0.07" />
 						<stop offset="100%" stopColor={isDark ? "#E87C82" : "#D8686C"} stopOpacity="0" />
 					</linearGradient>
-					<pattern
-						id={sid("stripes")}
-						width="14"
-						height="14"
-						patternUnits="userSpaceOnUse"
-						patternTransform="rotate(45)"
-					>
-						<rect width="6" height="14" fill="#2563eb" opacity="0.28" />
-					</pattern>
 				</defs>
 
 				{/* Preserve maxillary translate(0, 32) badge-clearance marker invariant with net 0 vertical drift */}

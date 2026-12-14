@@ -17,6 +17,7 @@
  */
 
 import React, { useLayoutEffect, useEffect, useMemo, useState } from "react";
+import { getSupernumeraryDefaultInfo, isSupernumeraryToothNumber } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { ToothData } from "../ToothChart";
 import { scopeOdontogramId, useOdontogramIdPrefix } from "../gate0/OdontogramSharedDefsContext";
@@ -208,8 +209,11 @@ export function buildGingivalArchGeometry(params: {
 			const isImplant = !isEdentulous && (stateLower === "implant" || stateLower === "и" || stateLower === "ик" || stateLower === "ив");
 			const recessionMm = isEdentulous ? 0 : readRecessionMm(td);
 
-			const anchor = renderMode === "raster3d" ? getTooth3dAnchor(num) : null;
-			const vecCej = getVector25dCejSpec(num);
+			const resolvedAnchorNum = isSupernumeraryToothNumber(num)
+				? getSupernumeraryDefaultInfo(num).defaultAdjacentFdi
+				: num;
+			const anchor = renderMode === "raster3d" ? getTooth3dAnchor(resolvedAnchorNum) : null;
+			const vecCej = getVector25dCejSpec(resolvedAnchorNum);
 			let basePapillaY = vecCej.papillaY;
 			let baseArchDepth = Math.abs(vecCej.zenithY - vecCej.papillaY);
 			let pxPerMmArch = 3.8;
@@ -222,7 +226,7 @@ export function buildGingivalArchGeometry(params: {
 					: Math.max(...anchor.cej.map(([, y]) => y));
 				basePapillaY = toArchSvgY(edgeSpriteY);
 				baseArchDepth = Math.abs(toArchSvgY(zenithSpriteY) - basePapillaY);
-				pxPerMmArch = getPxPerMm(num, anchor) * (218 / RASTER_3D_VIEWBOX_HEIGHT);
+				pxPerMmArch = getPxPerMm(resolvedAnchorNum, anchor) * (218 / RASTER_3D_VIEWBOX_HEIGHT);
 			}
 
 			const recessionShift = Math.min(8.5, recessionMm * pxPerMmArch * 0.56);

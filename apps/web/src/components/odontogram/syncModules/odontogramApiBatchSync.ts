@@ -6,6 +6,10 @@
  * with graceful offline fallback and status notifications.
  */
 
+import type {
+	SupernumeraryAnchor,
+	ToothConcurrentLayer,
+} from "@dental/shared";
 import { generateUuidV7 } from "@dental/shared";
 import type { ToothData, ToothState } from "../ToothChart";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
@@ -34,6 +38,11 @@ export interface ToothBatchOptions {
 	readonly isPrimaryPediatric?: boolean | undefined;
 	readonly notes?: string | undefined;
 	readonly reason?: string | undefined;
+	readonly layerMode?: "stack" | "replace" | undefined;
+	readonly concurrentLayers?: readonly ToothConcurrentLayer[] | undefined;
+	readonly supernumeraryAnchor?: SupernumeraryAnchor | undefined;
+	readonly dualPairActive?: boolean | undefined;
+	readonly customColorHex?: string | undefined;
 }
 
 export interface ToothResorptionUpdateItem {
@@ -104,6 +113,21 @@ export async function sendToothStatesBatch(
 		...(options?.isPrimaryPediatric !== undefined ? { isPrimaryPediatric: options.isPrimaryPediatric } : {}),
 		...(options?.notes ? { notes: options.notes } : {}),
 		...(options?.reason ? { reason: options.reason } : {}),
+		...(options?.layerMode ||
+		options?.concurrentLayers ||
+		options?.supernumeraryAnchor ||
+		options?.dualPairActive !== undefined ||
+		options?.customColorHex
+			? {
+					clinicalData: {
+						...(options.layerMode ? { layerMode: options.layerMode } : {}),
+						...(options.concurrentLayers ? { concurrentLayers: options.concurrentLayers } : {}),
+						...(options.supernumeraryAnchor ? { supernumeraryAnchor: options.supernumeraryAnchor } : {}),
+						...(options.dualPairActive !== undefined ? { dualPairActive: options.dualPairActive } : {}),
+						...(options.customColorHex ? { customColorHex: options.customColorHex } : {}),
+					},
+				}
+			: {}),
 	};
 	const offlinePayload: Record<string, unknown> = {
 		patientId,

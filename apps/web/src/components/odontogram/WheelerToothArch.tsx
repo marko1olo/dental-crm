@@ -7,6 +7,7 @@
  */
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { buildPerspectiveArchRows, type OdontogramPerspective } from "@dental/shared";
 import type { ToothData, ToothState } from "./ToothChart";
 import { AnatomicalGate0Row } from "./anatomicalDualArch/AnatomicalGate0Row";
 import {
@@ -27,7 +28,10 @@ export interface WheelerToothArchProps {
 	readonly teethData?: readonly ToothData[] | undefined;
 	readonly teethDataMap?: Map<number, ToothData> | undefined;
 	readonly selectedTeeth?: number[] | undefined;
-	readonly mode?: "history" | "interactive" | undefined;
+	readonly mode?: "clinical" | "history" | "interactive" | "patient_portal" | "compact_preview" | undefined;
+	readonly perspective?: OdontogramPerspective | undefined;
+	readonly onPerspectiveChange?: ((perspective: OdontogramPerspective) => void) | undefined;
+	readonly hidePerspectiveSwitcher?: boolean | undefined;
 	readonly onToothClick?: ((e: React.MouseEvent<HTMLElement> | number, toothNumber?: number) => void) | undefined;
 	readonly onQuickStateChange?: ((targets: number[], state: ToothState, surfaces?: readonly string[]) => void) | undefined;
 	readonly activeStamp?: ToothState | null | undefined;
@@ -48,27 +52,15 @@ export interface WheelerToothArchProps {
 	readonly showHistoryChronicleOnSelect?: boolean | undefined;
 }
 
-const UPPER_Q1 = [18, 17, 16, 15, 14, 13, 12, 11] as const;
-const UPPER_Q2 = [21, 22, 23, 24, 25, 26, 27, 28] as const;
-const LOWER_Q4 = [48, 47, 46, 45, 44, 43, 42, 41] as const;
-const LOWER_Q3 = [31, 32, 33, 34, 35, 36, 37, 38] as const;
-
-const PED_Q5 = [55, 54, 53, 52, 51] as const;
-const PED_Q6 = [61, 62, 63, 64, 65] as const;
-const PED_Q8 = [85, 84, 83, 82, 81] as const;
-const PED_Q7 = [71, 72, 73, 74, 75] as const;
-
-const MIX_UR = [16, 55, 54, 53, 52, 51] as const;
-const MIX_UL = [61, 62, 63, 64, 65, 26] as const;
-const MIX_LR = [46, 85, 84, 83, 82, 81] as const;
-const MIX_LL = [71, 72, 73, 74, 75, 36] as const;
-
 export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	patientId,
 	teethData = [],
 	teethDataMap,
 	selectedTeeth = [],
 	mode = "history",
+	perspective: perspectiveProp,
+	onPerspectiveChange,
+	hidePerspectiveSwitcher = false,
 	onToothClick,
 	onQuickStateChange,
 	activeStamp,
@@ -89,6 +81,18 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	showHistoryChronicleOnSelect = true,
 }) => {
 	const [activeHistoryTooth, setActiveHistoryTooth] = useState<number | null>(null);
+	const [internalPerspective, setInternalPerspective] = useState<OdontogramPerspective>("doctor");
+	const effectivePerspective: OdontogramPerspective = perspectiveProp ?? internalPerspective;
+	const handleSelectPerspective = useCallback(
+		(nextPerspective: OdontogramPerspective) => {
+			if (onPerspectiveChange) {
+				onPerspectiveChange(nextPerspective);
+			} else {
+				setInternalPerspective(nextPerspective);
+			}
+		},
+		[onPerspectiveChange],
+	);
 	const rawArchId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 	const archPrefix = `w-${rawArchId}`;
 
@@ -143,7 +147,11 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 		mq.addEventListener("change", sync);
 		return () => mq.removeEventListener("change", sync);
 	}, []);
-	const effectiveZoom = isMobileViewport ? Math.min(zoom, 0.48) : zoom;
+	const effectiveZoom = isMobileViewport
+		? Math.min(zoom, mode === "compact_preview" ? 0.42 : 0.48)
+		: mode === "compact_preview"
+			? Math.min(zoom, 0.62)
+			: zoom;
 
 	const handleToothClickInternal = useCallback(
 		(e: React.MouseEvent<HTMLElement>, num: number) => {
@@ -173,20 +181,30 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 		}
 	}, [effectiveRenderMode]);
 
-	const { q1, q2, q4, q3 } = useMemo(() => {
-		if (effectiveMode === "pediatric") {
-			return { q1: PED_Q5, q2: PED_Q6, q4: PED_Q8, q3: PED_Q7 };
-		}
-		if (effectiveMode === "mixed") {
-			return { q1: MIX_UR, q2: MIX_UL, q4: MIX_LR, q3: MIX_LL };
-		}
-		return {
-			q1: showWisdomTeeth ? UPPER_Q1 : UPPER_Q1.filter((n) => n !== 18),
-			q2: showWisdomTeeth ? UPPER_Q2 : UPPER_Q2.filter((n) => n !== 28),
-			q4: showWisdomTeeth ? LOWER_Q4 : LOWER_Q4.filter((n) => n !== 48),
-			q3: showWisdomTeeth ? LOWER_Q3 : LOWER_Q3.filter((n) => n !== 38),
-		};
-	}, [effectiveMode, showWisdomTeeth]);
+	const effectiveTeethList = useMemo(() => {
+		if (teethData.length > 0) return teethData;
+		if (teethDataMap && teethDataMap.size > 0) return Array.from(teethDataMap.values());
+		return teethData;
+	}, [teethData, teethDataMap]);
+
+	const {
+		upperLeft: q1,
+		upperRight: q2,
+		lowerLeft: q4,
+		lowerRight: q3,
+		leftSideLabel,
+		rightSideLabel,
+		dualPairs,
+	} = useMemo(
+		() =>
+			buildPerspectiveArchRows({
+				dentitionMode: effectiveMode,
+				perspective: effectivePerspective,
+				showWisdomTeeth,
+				teethData: effectiveTeethList,
+			}),
+		[effectiveMode, effectivePerspective, showWisdomTeeth, effectiveTeethList],
+	);
 
 	useEffect(() => {
 		if (!isMobileViewport) {
@@ -220,6 +238,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 			className={`wheeler-tooth-arch-container w-full flex flex-col items-center select-none ${className ?? ""}`}
 			data-testid="wheeler-tooth-arch"
 			data-mode={mode}
+			data-perspective={effectivePerspective}
 			data-dentition-mode={effectiveMode}
 			data-render-mode={effectiveRenderMode}
 			data-gingival-margin={effectiveShowGingivalMargin ? "on" : "off"}
@@ -277,15 +296,60 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								showGingivalMargin={effectiveShowGingivalMargin}
 								onToothClick={handleToothClickInternal}
 								archTitle={upperArchTitle}
+								dualPairs={dualPairs}
+								perspective={effectivePerspective}
+								mode={mode}
 							/>
 
-							{/* Окклюзионная плоскость смыкания + компактный переключатель 3D / Вектор и десны */}
-							<div className="relative z-20 w-full max-w-4xl max-md:sticky max-md:left-0 max-md:w-[min(calc(100vw-2rem),100%)] flex items-center justify-center gap-3 my-1 max-md:my-0 order-2" title="Окклюзионная плоскость смыкания">
-								<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
-								<span className="text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none shrink-0">
-									Окклюзионная линия
+							{/* Окклюзионная плоскость смыкания + компактный переключатель 3D / Вектор, ракурса и десны */}
+							<div className="relative z-20 w-full max-w-4xl max-md:sticky max-md:left-0 max-md:w-[min(calc(100vw-2rem),100%)] flex flex-wrap items-center justify-center gap-2 sm:gap-3 my-1 max-md:my-0 order-2" title="Окклюзионная плоскость смыкания">
+								<span className="hidden md:inline text-[11px] font-medium text-[var(--ink-muted)] select-none shrink-0" data-testid="arch-side-left-label">
+									{leftSideLabel}
 								</span>
-								{!hideRenderModeSwitcher && (
+								<div className="flex-1 h-px bg-[var(--line)] opacity-80 min-w-[16px]" />
+								<span className="hidden sm:inline text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none shrink-0">
+									{mode === "patient_portal" ? "Ваша зубная карта" : "Окклюзионная линия"}
+								</span>
+								{!hidePerspectiveSwitcher && mode !== "compact_preview" && (
+									<div
+										role="tablist"
+										aria-label="Ракурс зубной формулы"
+										data-testid="odontogram-perspective-switcher"
+										className="dente-segmented-bar inline-flex items-center p-0.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] shrink-0"
+									>
+										<button
+											type="button"
+											role="tab"
+											aria-selected={effectivePerspective === "doctor"}
+											data-active={effectivePerspective === "doctor" ? "true" : "false"}
+											data-testid="btn-perspective-doctor"
+											onClick={() => handleSelectPerspective("doctor")}
+											className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
+												effectivePerspective === "doctor"
+													? "active"
+													: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+											}`}
+										>
+											Врач
+										</button>
+										<button
+											type="button"
+											role="tab"
+											aria-selected={effectivePerspective === "patient"}
+											data-active={effectivePerspective === "patient" ? "true" : "false"}
+											data-testid="btn-perspective-patient"
+											onClick={() => handleSelectPerspective("patient")}
+											className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
+												effectivePerspective === "patient"
+													? "active"
+													: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+											}`}
+										>
+											Пациент
+										</button>
+									</div>
+								)}
+								{!hideRenderModeSwitcher && mode !== "compact_preview" && (
 									<div
 										className="inline-flex items-center gap-1.5 shrink-0"
 										data-testid="odontogram-render-mode-controls"
@@ -303,7 +367,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 												data-active={effectiveRenderMode === "raster3d" ? "true" : "false"}
 												data-testid="btn-render-mode-raster3d"
 												onClick={() => handleSelectRenderMode("raster3d")}
-												className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-3.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
+												className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
 													effectiveRenderMode === "raster3d"
 														? "active"
 														: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -318,7 +382,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 												data-active={effectiveRenderMode === "vector25d" ? "true" : "false"}
 												data-testid="btn-render-mode-vector25d"
 												onClick={() => handleSelectRenderMode("vector25d")}
-												className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-3.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
+												className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
 													effectiveRenderMode === "vector25d"
 														? "active"
 														: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -333,7 +397,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 											data-testid="btn-arch-gingival-toggle"
 											onClick={handleToggleGingivalMargin}
 											title="Показать или скрыть линию десны"
-											className={`inline-flex items-center gap-1.5 h-7 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-3.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+											className={`inline-flex items-center gap-1.5 h-7 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
 												effectiveShowGingivalMargin
 													? "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)]"
 													: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -349,7 +413,10 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 										</button>
 									</div>
 								)}
-								<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
+								<div className="flex-1 h-px bg-[var(--line)] opacity-80 min-w-[16px]" />
+								<span className="hidden md:inline text-[11px] font-medium text-[var(--ink-muted)] select-none shrink-0" data-testid="arch-side-right-label">
+									{rightSideLabel}
+								</span>
 							</div>
 
 							<AnatomicalGate0Row
@@ -364,6 +431,9 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								showGingivalMargin={effectiveShowGingivalMargin}
 								onToothClick={handleToothClickInternal}
 								archTitle={lowerArchTitle}
+								dualPairs={dualPairs}
+								perspective={effectivePerspective}
+								mode={mode}
 							/>
 						</div>
 						<div className="md:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-px bg-[var(--line)]/70" aria-hidden="true" />

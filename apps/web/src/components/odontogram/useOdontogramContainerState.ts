@@ -6,6 +6,7 @@ import {
 } from "./containerStateHandlers";
 import type { RadialMenuAnchorData } from "./OdontogramViewModals";
 import type { ToothState } from "./ToothChart";
+import type { RadialMenuSelectStateOptions } from "./radialMenu/radialMenuTypes";
 import { useOdontogramDrawersState } from "./useOdontogramDrawersState";
 import { useOdontogramPreferencesMode } from "./useOdontogramPreferencesMode";
 
@@ -17,6 +18,7 @@ export interface UseOdontogramContainerStateParams {
 				targets: number[],
 				state: ToothState,
 				surfaces?: readonly string[] | undefined,
+				options?: RadialMenuSelectStateOptions | undefined,
 		  ) => void)
 		| undefined;
 	readonly controlledContextDrawerTooth?: number | null | undefined;
@@ -67,13 +69,18 @@ export function useOdontogramContainerState({
 	);
 
 	const handleRadialSelectState = useCallback(
-		(state: ToothState, surfaces?: readonly string[]) => {
+		(
+			state: ToothState,
+			surfaces?: readonly string[],
+			optionsOrSubType?: string | RadialMenuSelectStateOptions,
+		) => {
 			radialSelectStateAction(
 				radialMenuData,
 				setRadialMenuData,
 				state,
 				surfaces,
 				onQuickStateChange,
+				optionsOrSubType,
 			);
 		},
 		[radialMenuData, onQuickStateChange],

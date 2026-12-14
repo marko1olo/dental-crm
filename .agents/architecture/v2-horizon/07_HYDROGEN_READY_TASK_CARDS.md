@@ -302,7 +302,8 @@
 - **Ключевые инварианты:** **Обязательный фикс живого бага:** `LabExchangeCadRevisionsPanel.tsx:39,270` шлёт `faultParty: "clinic"`, ломая `lab_order_revisions_fault_party_chk` (`'clinic_doctor'`)! Плюс матрица платформ/винтов/отвёрток/сканбоди (`Osstem/MIS/Dentium/Xive`), мягкое предупреждение прочности (`5Y-TZP` на мосты/вертипреп) и отчёт вины лаборатории vs врача без блокировки одонтограммы.
 - **DoD:** `db:migrate` + 6Г-тест ревизии `faultParty="clinic_doctor"` + проверка предупреждения по МПа/винтам + `4-State PNG` = `ACCEPT`.
 
-### Карточка `H-42` · ⏳ OPEN · Многослойная Одонтограмма (`53+13`, `ISO 3950`, UI-стек слоёв) & Починка `SmartOpgDraftModal` (`08K` §6.1–6.4, `0` DDL, после `W57C`)
+### Карточка `H-42` · ✅ DONE (`b6ecae70`) · Многослойная Одонтограмма (`53+13`, `ISO 3950`, UI-стек слоёв) & Починка `SmartOpgDraftModal` (`08K` §6.1–6.4, `0` DDL)
+- **Доказательство:** `SmartOpgDraftModal.tsx` на `ResponsiveModalSurface` подключён в `OdontogramViewModals.tsx` + `odontogramApiClient.ts` (без авто-перезаписи подтверждённых диагнозов), дуальные ячейки `53+13` и `ISO 3950` (`191..498`/`91..98`) с выравненной десной, `ToothRadialLayersPanel` (`concurrentLayers[]`, MODBL+C кисть, 0 авто-закрытия в режиме слоёв), `35/35` L1 (`68/68` прогон) PASS, `4-State PNG` `2× flash ACCEPT`.
 - **Том-опора:** [`08K` (§6.1–6.4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md)
 - **Скоуп:** `packages/shared/src/odontogram/dentalFormulaFdi.ts`, `apps/web/src/components/odontogram/{WheelerToothArch,ToothRadialMenu,OdontogramViewModals,OdontogramModalsLayer,useOdontogramDrawersState}.tsx`.
 - **Ключевые инварианты:** **Обязательный фикс мёртвой проводки:** `OdontogramViewModals.tsx` / `OdontogramModalsLayer.tsx` получают `isSmartOpgOpen`, но не рендерят модалку черновика по ОПТГ! Плюс дуальные ячейки сменного прикуса (`53+13`), сверхкомплектные (`ISO 3950` `191..498`/`91..98`), управление стеком `concurrentLayers[]` в `ToothRadialMenu` без авто-закрытия и регресс-тест неблокируемости от ЗТЛ.
@@ -360,7 +361,7 @@
 
 ## 🦷 ОБОЙМА XVI — Одонтограмма 3.0: Сквозные Связи, Хроника Истории, Многослойная Покраска, Везде в CRM (вкл. ЛК Пациента) & 120 FPS Оптимизация (`08K` §7, `H-49`)
 
-### Карточка `H-49` · 🟡 PARTIAL (`Фаза 1 ✅ DONE` `abd298b6`: SQL-хроника связей, портал `152-ФЗ`, UI Kit `ToothHistoryChronicle`; `Фаза 2` покраска/ЛК `WheelerToothArch` ⏳ OPEN) · Одонтограмма 3.0 (`08K` §7, `0` DDL для Фазы 1–2, интеграция с `H-37`/`H-42`)
+### Карточка `H-49` · 🟡 PARTIAL (`Фаза 1 ✅ DONE` `abd298b6`; `Фаза 2 ✅ DONE` `b6ecae70`: покраска `concurrentLayers[]`, Палитра 3/24 WCAG `>=4.5:1`, ракурс `Врач⇄Пациент`, `<OdontogramGlobalSharedDefs>` `0` dup SVG IDs, `WheelerToothArch mode`; `Фаза 3` встраивание в ЛК/Карту/ЗТЛ/Планы ⏳ OPEN после `W12C`) · Одонтограмма 3.0 (`08K` §7, `0` DDL для Фаз 1–3)
 - **Том-опора:** [`08K` (Раздел 7, §7.1–7.3)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md) *(строить строго с сохранением текущих межзубных расстояний из А/Б решения `2026-12-14`!)*
 - **Скоуп (разбивается на чистые батчи `Disjoint Scopes`):**
   - *Бэк & Связи:* `apps/api/src/routes/odontogram/{toothHistoryTimeline,historyRoutes,statusRoutes,odontogramStateMerge}.ts`, `apps/api/src/routes/portal/portalOdontogramRoutes.ts` (новый), `apps/web/src/services/odontogramApiClient.ts` (новый), `apps/web/src/components/odontogram/ToothHistoryChronicle.tsx` (снести прямой `fetch`).

@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import type { OdontogramPerspective } from "@dental/shared";
 import type { ToothData } from "../ToothChart";
 import type { OdontogramRenderMode } from "../gate0/hybrid3d";
 import { AnatomicalGate0Cell } from "./AnatomicalGate0Cell";
@@ -23,6 +24,9 @@ export interface AnatomicalGate0RowProps {
 	readonly showGingivalMargin?: boolean | undefined;
 	readonly onToothClick?: ((e: React.MouseEvent<HTMLElement>, num: number) => void) | undefined;
 	readonly archTitle?: string | undefined;
+	readonly dualPairs?: ReadonlyMap<number, number> | undefined;
+	readonly perspective?: OdontogramPerspective | undefined;
+	readonly mode?: "clinical" | "interactive" | "history" | "patient_portal" | "compact_preview" | undefined;
 }
 
 const EMPTY_MAP = new Map<number, ToothData>();
@@ -56,6 +60,9 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 	showGingivalMargin = true,
 	onToothClick,
 	archTitle,
+	dualPairs,
+	perspective = "doctor",
+	mode,
 }) => {
 	const selectedSet = React.useMemo(() => new Set(selectedTeeth), [selectedTeeth]);
 	const archRowRef = React.useRef<HTMLDivElement | null>(null);
@@ -88,6 +95,7 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 				const archIdx = archIndexByTooth.get(num) ?? -1;
 				const leftNeighbor = archIdx > 0 ? fullArchOrder[archIdx - 1] : undefined;
 				const rightNeighbor = archIdx >= 0 && archIdx + 1 < fullArchOrder.length ? fullArchOrder[archIdx + 1] : undefined;
+				const pairedNum = dualPairs?.get(num);
 				return (
 					<AnatomicalGate0Cell
 						key={num}
@@ -101,6 +109,11 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 						hasLeftBridgeNeighbor={leftNeighbor !== undefined ? isBridgeTooth(teethDataMap.get(leftNeighbor)) : false}
 						hasRightBridgeNeighbor={rightNeighbor !== undefined ? isBridgeTooth(teethDataMap.get(rightNeighbor)) : false}
 						isCompactViewport={isCompactViewport}
+						pairedToothNumber={pairedNum}
+						pairedToothData={pairedNum !== undefined ? teethDataMap.get(pairedNum) : undefined}
+						isPairedSelected={pairedNum !== undefined ? selectedSet.has(pairedNum) : false}
+						perspective={perspective}
+						mode={mode}
 						onClick={onToothClick}
 					/>
 				);
