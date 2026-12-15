@@ -86,7 +86,15 @@ export function App() {
 		const syncFromLocation = () => {
 			if (typeof window === "undefined") return;
 			const resolved = resolveClinicRoute(window.location.search, window.location.hash);
-			const nextAppView = primaryViewToAppView(resolved.view);
+			// ROT-028: Primary-слой не имеет отдельных Primary для MarketingView и
+			// Sterilization — синк обязан разводить их по subTab, иначе хеш-слушатели
+			// viewFromHash (AppView-слой) и этот синк воюют за currentView.
+			const nextAppView =
+				resolved.view === "analytics" && resolved.subTab === "marketing_view"
+					? "marketing"
+					: resolved.view === "warehouse" && resolved.subTab === "sterilization"
+						? "scanner"
+						: primaryViewToAppView(resolved.view);
 			if (nextAppView !== useClinicShellStore.getState().currentView) {
 				setCurrentView(nextAppView);
 			}

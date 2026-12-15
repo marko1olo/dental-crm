@@ -63,6 +63,30 @@ describe("routeResolver SSOT", () => {
 		assert.equal(analyticsCohorts.studio, null);
 	});
 
+	it("ROT-028: #scanner goes to sterilization under warehouse, #marketing is its own view", () => {
+		const sterilization = resolveClinicRoute("", "#scanner");
+		assert.equal(sterilization.view, "warehouse");
+		assert.equal(sterilization.subTab, "sterilization");
+		assert.equal(sterilization.studio, null);
+
+		// Существующее поведение studio-слоя: #sanpin — это studio (overlay), не экран.
+		assert.equal(resolveClinicRoute("", "#sanpin").studio?.kind, "sanpin");
+
+		const imaging = resolveClinicRoute("", "#imaging");
+		assert.equal(imaging.view, "imaging");
+
+		const marketing = resolveClinicRoute("", "#marketing");
+		assert.equal(marketing.view, "analytics");
+		assert.equal(marketing.subTab, "marketing_view");
+
+		const analyticsMarketing = resolveClinicRoute("", "#analytics/marketing");
+		assert.equal(analyticsMarketing.view, "analytics");
+		assert.equal(analyticsMarketing.subTab, "marketing");
+
+		assert.equal(appViewToPrimaryView("scanner"), "warehouse");
+		assert.equal(appViewToPrimaryView("marketing"), "analytics");
+	});
+
 	it("prevents query filter false-positives (Wave8 parity)", () => {
 		const patientsWithPhotoFilter = resolveClinicRoute("?patientId=pat-lab-123&filter=photo", "#patients");
 		assert.equal(patientsWithPhotoFilter.view, "patients");

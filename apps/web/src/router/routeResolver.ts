@@ -135,6 +135,10 @@ function resolvePrimaryViewFromToken(
 		case "warehouse-hub":
 		case "mdlp":
 			return { view: "warehouse", subTab: key === "mdlp" ? "mdlp" : subTab, entityId };
+		// ROT-028: журналы стерилизации — AppView scanner под Primary warehouse;
+		// App.tsx синк по subTab переводит его в AppView scanner (не inventory).
+		case "scanner":
+			return { view: "warehouse", subTab: "sterilization", entityId };
 		case "lab":
 		case "dental-lab":
 		case "dental_lab":
@@ -150,7 +154,6 @@ function resolvePrimaryViewFromToken(
 		case "visiograph":
 		case "xray-viewer":
 		case "study-viewer":
-		case "scanner":
 		case "3d-viewer":
 			return { view: "imaging", subTab, entityId };
 		case "documents":
@@ -183,7 +186,6 @@ function resolvePrimaryViewFromToken(
 		case "executive":
 		case "executive-studio":
 		case "clinic-analytics-studio":
-		case "marketing":
 		case "romi":
 		case "roi":
 		case "campaigns":
@@ -196,11 +198,15 @@ function resolvePrimaryViewFromToken(
 						? "cohorts"
 						: key === "romi" || key === "roi"
 							? "romi"
-							: key === "marketing" || key === "campaigns"
+							: key === "campaigns"
 								? "marketing"
 								: subTab,
 				entityId,
 			};
+		// ROT-028: точный #marketing — отдельный экран MarketingView (App.tsx синк
+		// по subTab marketing_view); аналитика-секция marketing живёт на #analytics/marketing и #campaigns.
+		case "marketing":
+			return { view: "analytics", subTab: "marketing_view", entityId };
 		case "pricelist":
 		case "prices":
 		case "services-catalog":
@@ -764,7 +770,7 @@ export function appViewToPrimaryView(view: AppView): PrimaryWorkspaceView {
 		case "inventory":
 			return "warehouse";
 		case "scanner":
-			return "imaging";
+			return "warehouse";
 		case "marketing":
 			return "analytics";
 		default:
