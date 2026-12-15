@@ -277,6 +277,29 @@ export type FiscalCalculationSubject = z.infer<typeof fiscalCalculationSubjectSc
 
 // ─── 4. FISCAL RECEIPT DETAILS ───────────────────────────────────────────────
 
+/**
+ * Позиция сохранённого чека (PB-1): пермиссивная форма для JSONB-хранилища —
+ * НЕ строгая FFD-входная схема (fiscalReceiptItemSchema): исторические чеки
+ * могут не иметь priceKopecks/quantity, калькулятор вычетов (НДФЛ) читает
+ * поля защитно по отдельности. Passthrough сохраняет ККТ-теги про запас.
+ */
+export const fiscalReceiptDetailsItemSchema = z.object({
+	name: z.string().trim().max(256).optional(),
+	quantity: z.number().nonnegative().optional(),
+	priceKopecks: z.number().int().nonnegative().optional(),
+	amountKopecks: z.number().int().nonnegative().optional(),
+	subject: z.string().trim().max(64).optional(),
+	paymentSubject: z.string().trim().max(64).optional(),
+	method: z.string().trim().max(64).optional(),
+	vatRate: z.string().trim().max(64).optional(),
+	measure: z.string().trim().max(64).optional(),
+	fiscalCategory: z.string().trim().max(64).optional(),
+	code804n: z.string().trim().max(32).optional(),
+	taxDeductionCode: z.string().trim().max(32).optional(),
+	isMedicalTaxDeductible: z.boolean().optional(),
+}).passthrough();
+export type FiscalReceiptDetailsItem = z.infer<typeof fiscalReceiptDetailsItemSchema>;
+
 export const fiscalReceiptDetailsSchema = z.object({
 	fn: z.string().trim().max(32).nullable().optional(),
 	fd: z.string().trim().max(32).nullable().optional(),
@@ -308,6 +331,7 @@ export const fiscalReceiptDetailsSchema = z.object({
 	isPersonalAdvanceTopup: z.boolean().nullable().optional(),
 	isFamilyWallet: z.boolean().nullable().optional(),
 	refundedItemIds: z.array(z.string().uuid()).nullable().optional(),
+	items: z.array(fiscalReceiptDetailsItemSchema).nullable().optional(),
 }).strict();
 export type FiscalReceiptDetails = z.infer<typeof fiscalReceiptDetailsSchema>;
 

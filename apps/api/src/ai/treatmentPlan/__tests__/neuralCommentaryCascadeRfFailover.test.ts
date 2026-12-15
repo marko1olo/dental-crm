@@ -9,10 +9,12 @@ import {
 	runNeuralCommentaryCascade,
 } from "../neuralCommentaryCascade.js";
 
-function makeValidCompletion(summary: string, model: string): AgentRouterChatResponse {
+function makeValidCompletion(summary: string, model: string | undefined): AgentRouterChatResponse {
 	return {
-		id: `chatcmpl-${model}`,
-		model,
+		id: `chatcmpl-${model ?? "unknown"}`,
+		object: "chat.completion",
+		created: 1728000000,
+		model: model ?? "unknown",
 		choices: [
 			{
 				index: 0,

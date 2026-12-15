@@ -34,7 +34,7 @@ describe("Financial Armor Pure Parser & 3-Level Acquiring Matcher (6G)", () => {
 
 	it("parses acquiring CSV with rublesToKopecks and terminalItems, rejecting invalid item timestamps", () => {
 		const parsed = parseAcquiringReconcileInputOutsideTx({
-			provider: "sber",
+			provider: "sberbank",
 			terminalItems: [
 				{
 					externalTransactionId: "EXT-1",
@@ -59,7 +59,7 @@ describe("Financial Armor Pure Parser & 3-Level Acquiring Matcher (6G)", () => {
 
 		assert.throws(() =>
 			parseAcquiringReconcileInputOutsideTx({
-				provider: "sber",
+				provider: "sberbank",
 				terminalItems: [
 					{
 						grossAmountKopecks: 100,

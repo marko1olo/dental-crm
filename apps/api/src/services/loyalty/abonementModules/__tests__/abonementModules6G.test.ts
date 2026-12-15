@@ -123,7 +123,7 @@ describe("abonementModules 6G: pure kopeck BigInt math & PG18 lifecycle under ST
 				cashBoxId: CASHBOX_CARD_ID,
 				openedByUserId: DOCTOR_ID,
 				status: "open",
-				openingBalanceKopecks: 0n,
+				startBalanceKopecks: 0n,
 			});
 		});
 
@@ -166,13 +166,17 @@ describe("abonementModules 6G: pure kopeck BigInt math & PG18 lifecycle under ST
 					{
 						id: CASHBOX_MAIN_ID,
 						organizationId: ORG_ID,
-						clinicId: null,
 						name: "main",
 						type: "main",
 						balanceKopecks: 0n,
+						isMain: true,
 						isCashless: false,
-						isDefault: true,
-						isActive: true,
+						kkmModel: null,
+						kkmSerialNumber: null,
+						kkmActive: false,
+						isLocked: false,
+						displayOrder: 1,
+						branchId: null,
 						createdAt: new Date(),
 						updatedAt: new Date(),
 					},

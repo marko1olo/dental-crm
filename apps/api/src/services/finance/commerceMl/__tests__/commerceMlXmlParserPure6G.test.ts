@@ -89,8 +89,8 @@ describe("CommerceML XML/SAX Parser & Payload Guard Pure 6G Tests", () => {
 			contentType: "application/xml",
 			organizationId: ORG_ID,
 		});
-		assert.equal(parsed.ok, true);
 		if (!parsed.ok) assert.fail(parsed.message);
+		assert.equal(parsed.ok, true);
 		assert.equal(parsed.payload.inventoryStockUpdates[0]?.itemId, itemId);
 		assert.equal(parsed.payload.inventoryStockUpdates[0]?.unitCostKopecks, 19950);
 

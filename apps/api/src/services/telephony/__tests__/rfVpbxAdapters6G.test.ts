@@ -1037,7 +1037,7 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 		}
 
 		// Verify full DENTE Fastify app boots with both commerceMl and telephonyRoutes registered
-		const fullApp = await createDenteApiApp({ logger: false });
+		const fullApp = await createDenteApiApp({});
 		await fullApp.ready();
 		await fullApp.close();
 	});

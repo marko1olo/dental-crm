@@ -152,6 +152,7 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 				0,
 				CLINIC_TIMEZONE,
 			);
+			assert.ok(busyStartsAt !== null);
 			const busyEndsAt = new Date(busyStartsAt.getTime() + 30 * 60_000);
 
 			const fullWeekSchedule = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
@@ -397,6 +398,7 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 			0,
 			CLINIC_TIMEZONE,
 		);
+		assert.ok(raceStartsAt !== null);
 		const startsAtIso = raceStartsAt.toISOString();
 
 		const requests = Array.from({ length: 10 }, (_, idx) => {
@@ -576,6 +578,7 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 			0,
 			CLINIC_TIMEZONE,
 		);
+		assert.ok(clickSlotUtc !== null);
 		const clickRes = await app.inject({
 			method: "POST",
 			url: "/api/integrations/aggregators/events/slot-clicked",
@@ -643,6 +646,7 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 				0,
 				CLINIC_TIMEZONE,
 			);
+			assert.ok(slotUtc !== null);
 			const rawBody = JSON.stringify({
 				event: "booked",
 				deliveryId: `deliv-${item.extId}`,

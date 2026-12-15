@@ -79,7 +79,6 @@ describe("Tax Deduction Modules Pure & Refund Exclusion 6G Tests (STRICT DB TRAP
 					organizationId: ORG_ID,
 					name: "Клиника Тест",
 					timezone: "Asia/Vladivostok",
-					isPrimary: true,
 				})
 				.onConflictDoNothing();
 			await tx

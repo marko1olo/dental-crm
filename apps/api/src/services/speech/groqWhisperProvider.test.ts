@@ -55,8 +55,9 @@ describe("GroqWhisperProvider Suite", () => {
 			fetchFn: mockFetch,
 		});
 
-		assert.ok(capturedFormData instanceof FormData);
+		if (capturedFormData === null) assert.fail("Expected captured multipart FormData body");
 		const formData: FormData = capturedFormData;
+		assert.ok(formData instanceof FormData);
 		assert.equal(formData.get("model"), "whisper-large-v3-turbo");
 		assert.equal(formData.get("language"), "ru");
 

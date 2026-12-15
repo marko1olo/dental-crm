@@ -137,6 +137,7 @@ describe("invoiceMixedFiscalBuilder monotonic refund item guard (PG18 6G)", () =
 				const firstRefund = await buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
 					organizationId: orgId,
 					patientId,
+					patientName: "Тестов Иван Иванович",
 					refundPaymentId: refundPay1Id,
 					originalPaymentId: sellPayId,
 					refundedItemIds: [item2Id],
@@ -157,6 +158,7 @@ describe("invoiceMixedFiscalBuilder monotonic refund item guard (PG18 6G)", () =
 						buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
 							organizationId: orgId,
 							patientId,
+							patientName: "Тестов Иван Иванович",
 							refundPaymentId: refundPay2Id,
 							originalPaymentId: sellPayId,
 							refundedItemIds: [item2Id],
@@ -291,6 +293,7 @@ describe("invoiceMixedFiscalBuilder monotonic refund item guard (PG18 6G)", () =
 				await buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
 					organizationId: orgId,
 					patientId,
+					patientName: "Агрегатов Пётр Сергеевич",
 					refundPaymentId: refundPay1Id,
 					originalPaymentId: sellPayId,
 					refundedItemIds: [externalTreatmentItemId],
@@ -307,6 +310,7 @@ describe("invoiceMixedFiscalBuilder monotonic refund item guard (PG18 6G)", () =
 				await buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
 					organizationId: orgId,
 					patientId,
+					patientName: "Агрегатов Пётр Сергеевич",
 					refundPaymentId: refundPay2Id,
 					originalPaymentId: sellPayId,
 					cashierFullName: "Админ",
@@ -324,6 +328,7 @@ describe("invoiceMixedFiscalBuilder monotonic refund item guard (PG18 6G)", () =
 						buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
 							organizationId: orgId,
 							patientId,
+							patientName: "Агрегатов Пётр Сергеевич",
 							refundPaymentId: refundPay3Id,
 							originalPaymentId: sellPayId,
 							refundedItemIds: [externalTreatmentItemId],

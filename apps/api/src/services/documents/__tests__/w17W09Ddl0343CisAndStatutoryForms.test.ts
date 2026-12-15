@@ -108,7 +108,7 @@ describe("W17 (DDL 0343) + W09 (KND 1151156, 420-FZ PDn, EGISZ Refusal) Live PG1
 					phone: "+79035551122",
 					administrativeProfile: {
 						identityDocument: "45 11 223344",
-						address: "г. Москва, пр-т Мира, д. 5",
+						registrationAddress: "г. Москва, пр-т Мира, д. 5",
 					},
 				})
 				.returning({ id: schema.patients.id });

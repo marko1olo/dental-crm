@@ -1189,7 +1189,7 @@ describe("W52 / H-26: Bidirectional CalDAV (Zero-PHI) + Stripe/Kaspi/Payme/Click
 			role: "owner",
 		});
 		const authHeaders = {
-			"x-dente-clinic-token": clinicToken,
+			"x-dente-clinic-token": clinicToken.token,
 			"x-dente-admin-secret": testAdminSecret,
 		};
 

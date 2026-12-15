@@ -300,7 +300,7 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 						organizationId: ORG_A,
 						cashBoxId: CASHBOX_A,
 						openedByUserId: USER_A,
-						openingBalanceKopecks: 0,
+						startBalanceKopecks: 0n,
 						status: "open",
 					})
 					.onConflictDoNothing();

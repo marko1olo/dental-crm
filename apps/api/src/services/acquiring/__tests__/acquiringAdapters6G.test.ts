@@ -815,7 +815,7 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 		assert.equal(alfaVerified.amountKopecks, 50_000n);
 
 		// Forged orgId rejected with 403
-		const wrongOrgAlfa = { ...alfaWebhook, organizationId: "99999999-9999-7999-8999-999999999999" };
+		const wrongOrgAlfa: Record<string, unknown> = { ...alfaWebhook, organizationId: "99999999-9999-7999-8999-999999999999" };
 		wrongOrgAlfa.checksum = computeAlfaWebhookHmacHex(
 			wrongOrgAlfa,
 			"alfa-hmac-secret",

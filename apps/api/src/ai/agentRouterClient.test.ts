@@ -43,6 +43,7 @@ function unitGuardOptions(): Pick<AgentRouterClientConfig, "prepareGuard" | "rec
 			},
 			isByok: Boolean(input.isByok),
 			session: new AiPrivacySession("anonymized_cloud", false),
+			releaseReservation: async () => {},
 		}),
 		recordUsage: async () => {},
 		releaseReservation: async () => {},

@@ -13,6 +13,7 @@ import {
 	streamJsonSourceBatches,
 	streamXmlSourceBatches,
 } from "../parsers/structured.js";
+import type { StructuredStreamBatch } from "../parsers/structured.js";
 import {
 	buildBundleReconciliationHtml,
 	reconciliationReportCsv,
@@ -105,7 +106,7 @@ describe("W23-D: parsers/structured (JSON / JSONL / XML)", () => {
 				],
 			},
 		});
-		const batches = [];
+		const batches: StructuredStreamBatch[] = [];
 		for await (const batch of streamJsonSourceBatches(chunkedReadable(payload, 11), {
 			batchRows: 2,
 			maxRows: 3,
@@ -123,7 +124,7 @@ describe("W23-D: parsers/structured (JSON / JSONL / XML)", () => {
 			'{"id":2,"name":"B"}',
 			'{"id":3,"name":"C"}',
 		].join("\n");
-		const jsonlBatches = [];
+		const jsonlBatches: StructuredStreamBatch[] = [];
 		for await (const batch of streamJsonSourceBatches(
 			chunkedReadable(jsonlStream, 7),
 			{ batchRows: 2 },
@@ -147,7 +148,7 @@ describe("W23-D: parsers/structured (JSON / JSONL / XML)", () => {
 		assert.ok(syncRes.warnings.some((w) => w.includes("внешние сущности")));
 		assert.ok(syncRes.rows[0]?.[syncRes.columns.indexOf("note")]?.includes("Боль <36>"));
 
-		const streamBatches = [];
+		const streamBatches: StructuredStreamBatch[] = [];
 		for await (const batch of streamXmlSourceBatches(chunkedReadable(xml, 19), {
 			batchRows: 2,
 			maxRows: 2,

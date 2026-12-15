@@ -1000,14 +1000,12 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 		};
 
 		const cloudKassir = new CloudKassirAdapter({
-			providerCode: "cloud_kassir",
 			publicId: "pk_test_ck",
 			apiSecret: "ck-secret-test-2026",
 			baseUrl: `${baseUrl}/cloudkassir`,
 			transport,
 		});
 		const komtet = new KomtetKassaAdapter({
-			providerCode: "komtet_kassa",
 			shopId: "komtet-shop-77",
 			secretKey: "komtet-secret-test-2026",
 			queueId: "queue-main-1",
@@ -1015,7 +1013,6 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			transport,
 		});
 		const modul = new ModulKassaAdapter({
-			providerCode: "modul_kassa",
 			username: "modul_user",
 			password: "modul-pass-test-2026",
 			webhookSecret: "modul-wh-secret-2026",
@@ -1023,7 +1020,6 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			transport,
 		});
 		const lifepay = new LifePayAdapter({
-			providerCode: "life_pay",
 			apiKey: "lifepay-key-test-2026",
 			login: "lifepay_clinic",
 			webhookSecret: "lifepay-wh-secret-2026",
@@ -1224,7 +1220,6 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 		const validHmac = computeCloudKassirHmacBase64(rawBuf, "ck-secret-test-2026");
 
 		const adapter = new CloudKassirAdapter({
-			providerCode: "cloud_kassir",
 			publicId: "pk_test",
 			apiSecret: "ck-secret-test-2026",
 			baseUrl: `${baseUrl}/cloudkassir`,
@@ -1253,7 +1248,6 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 		// SSRF guard must reject cloud metadata IP before any network attempt
 		let ssrfFetchCalled = false;
 		const ssrfAdapter = new CloudKassirAdapter({
-			providerCode: "cloud_kassir",
 			publicId: "pk_ssrf",
 			apiSecret: "secret",
 			baseUrl: "http://169.254.169.254/latest/meta-data",

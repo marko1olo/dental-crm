@@ -103,6 +103,9 @@ describe("imagingXrayMapper URL Resolution Integrity (Defect 1 Defense)", () => 
 			studyDate: null,
 			status: "available",
 			aiSummary: "Зуб 26: глубокий кариес",
+			previewThumbPath: null,
+			previewViewPath: null,
+			previewGeneratedAt: null,
 			createdAt: new Date("2026-11-12T10:00:00Z"),
 		};
 
