@@ -114,7 +114,7 @@ export function extractDoctorScreenContext(
 				);
 			}
 		} catch (err) {
-			logger.warn({ err: safeLogError(err), raw }, "Failed to parse toothFormula JSON");
+			logger.warn({ err: safeLogError(err), rawLength: raw.length }, "Failed to parse toothFormula JSON");
 		}
 	}
 
@@ -132,7 +132,7 @@ export function extractDoctorScreenContext(
 				);
 			}
 		} catch (err) {
-			logger.warn({ err: safeLogError(err), raw }, "Failed to parse diagnosesByTooth JSON");
+			logger.warn({ err: safeLogError(err), rawLength: raw.length }, "Failed to parse diagnosesByTooth JSON");
 		}
 	}
 
@@ -151,7 +151,7 @@ export function extractDoctorScreenContext(
 				allergies = parsed.map(String);
 			}
 		} catch (err) {
-			logger.warn({ err: safeLogError(err), raw }, "Failed to parse allergies JSON");
+			logger.warn({ err: safeLogError(err), rawLength: raw.length }, "Failed to parse allergies JSON");
 			// Resilient fallback: parse comma-separated or bracketed tokens so critical life-saving allergies are not lost
 			const salvaged = raw
 				.replace(/^[\["']+|[\]"']+$/g, "")
