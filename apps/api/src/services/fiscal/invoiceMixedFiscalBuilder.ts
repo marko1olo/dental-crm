@@ -462,6 +462,7 @@ export async function buildAndPersistMixedRefundFiscalPayloadInTx(
 				.for("update")
 		: [];
 
+	const hasItemLevelAllocations = sourceAllocs.some((row) => row.invoiceItemId !== null);
 	const refundableCandidates = sourceAllocs.filter((row) => {
 		const rem =
 			BigInt(row.lineNetKopecks) -
@@ -471,13 +472,18 @@ export async function buildAndPersistMixedRefundFiscalPayloadInTx(
 				BigInt(row.refundedAdvanceKopecks) +
 				BigInt(row.refundedCreditKopecks));
 		if (rem <= 0n) return false;
-		if (params.refundedItemIds && params.refundedItemIds.length > 0) {
+		if (
+			hasItemLevelAllocations &&
+			params.refundedItemIds &&
+			params.refundedItemIds.length > 0
+		) {
 			return row.invoiceItemId !== null && params.refundedItemIds.includes(row.invoiceItemId);
 		}
 		return true;
 	});
 
 	if (
+		sourceAllocs.length > 0 &&
 		params.refundedItemIds &&
 		params.refundedItemIds.length > 0 &&
 		refundableCandidates.length === 0
