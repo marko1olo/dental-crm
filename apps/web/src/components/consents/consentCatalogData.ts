@@ -12,8 +12,8 @@ import {
 	calculateNdflDeductionSplitBigInt,
 	type DocumentKind,
 	escapeHtml,
+	formatKopecksCompactSpacedRu,
 	kopecksToNumericString,
-	kopecksToRubles,
 	resolveNdflDeductionCode,
 	sanitizeImageDataUrl,
 	sanitizeSignatureSvg,
@@ -513,15 +513,9 @@ export const DEFAULT_CLINIC_REQUISITES: ClinicRequisites = {
 };
 
 /**
- * Целочисленное форматирование копеек в рубли (Мандат 8wy, 0 float-ошибок).
+ * Целочисленное форматирование копеек в рубли (Мандаты 8bf, 8bm, 8wy — чистый BigInt SSOT @dental/shared).
  */
-export function formatKopecksToRubles(kopecks: number): string {
-	const safeKopecks = Math.max(0, Math.round(kopecks || 0));
-	const rubles = Math.floor(kopecksToRubles(safeKopecks));
-	const remainder = safeKopecks % 100;
-	const formattedRubles = rubles.toLocaleString("ru-RU").replace(/\u00A0/g, " ");
-	return remainder > 0 ? `${formattedRubles},${remainder.toString().padStart(2, "0")} ₽` : `${formattedRubles} ₽`;
-}
+export { formatKopecksCompactSpacedRu as formatKopecksToRubles };
 
 export function sumKopecks(items: readonly { readonly amountKopecks: number }[]): number {
 	return items.reduce((acc, curr) => acc + (curr.amountKopecks || 0), 0);
@@ -590,7 +584,7 @@ export function generateContractTemplate(ctx: DocumentLegalContext): string {
 	const clinicLicense = ctx.clinic.license?.trim() || "[Лицензия не указана в профиле]";
 
 	const costSection = ctx.totalAmountKopecks > 0
-		? `3.1. Предварительная стоимость услуг по согласованному плану лечения составляет: ${formatKopecksToRubles(ctx.totalAmountKopecks)}.`
+		? `3.1. Предварительная стоимость услуг по согласованному плану лечения составляет: ${formatKopecksCompactSpacedRu(ctx.totalAmountKopecks)}.`
 		: "3.1. Предварительная стоимость услуг: 0 ₽ (открытая цена по действующему прейскуранту клиники; окончательная сумма согласовывается сторонами в плане лечения). Сметная стоимость: ____________________ руб. (________________________________________).";
 
 	return `ДОГОВОР НА ОКАЗАНИЕ ПЛАТНЫХ МЕДИЦИНСКИХ УСЛУГ № ${ctx.documentNumber}
@@ -721,8 +715,8 @@ export function generateEgiszRefusalTemplate(ctx: DocumentLegalContext): string 
 
 export function generateActTemplate(ctx: DocumentLegalContext): string {
 	const itemsRows = ctx.services.length > 0
-		? ctx.services.map((s, idx) => `${idx + 1}. ${s.title} — ${s.quantity} шт. × ${formatKopecksToRubles(s.priceKopecks)} = ${formatKopecksToRubles(s.amountKopecks)}`).join("\n")
-		: (ctx.totalAmountKopecks > 0 ? `1. Стоматологический приём и санация — 1 усл. = ${formatKopecksToRubles(ctx.totalAmountKopecks)}` : "Перечень услуг пуст.");
+		? ctx.services.map((s, idx) => `${idx + 1}. ${s.title} — ${s.quantity} шт. × ${formatKopecksCompactSpacedRu(s.priceKopecks)} = ${formatKopecksCompactSpacedRu(s.amountKopecks)}`).join("\n")
+		: (ctx.totalAmountKopecks > 0 ? `1. Стоматологический приём и санация — 1 усл. = ${formatKopecksCompactSpacedRu(ctx.totalAmountKopecks)}` : "Перечень услуг пуст.");
 	const city = extractCityFromAddress(ctx.clinic.address);
 
 	return `АКТ ВЫПОЛНЕННЫХ УСЛУГ К ДОГОВОРУ № ${ctx.documentNumber}
@@ -736,7 +730,7 @@ ${city ? `${city}                                                              `
 ПЕРЕЧЕНЬ ОКАЗАННЫХ СТОМАТОЛОГИЧЕСКИХ УСЛУГ:
 ${itemsRows}
 
-ИТОГО К ОПЛАТЕ: ${formatKopecksToRubles(ctx.totalAmountKopecks)}
+ИТОГО К ОПЛАТЕ: ${formatKopecksCompactSpacedRu(ctx.totalAmountKopecks)}
 
 Претензий по объёму, срокам и качеству оказанных медицинских услуг Пациент к клинике не имеет.
 Услуги оказаны в полном объёме, надлежащего качества.
@@ -767,12 +761,7 @@ export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): strin
 	}
 
 	const split = calculateNdflDeductionSplitBigInt(splitLines, year);
-	const code01Kopecks = Number(split.code1NetKopecks);
-	const code02Kopecks = Number(split.code2NetKopecks);
-	const totalKopecks = Number(split.totalPaidNetKopecks);
-	const code01LimitRubStr = formatKopecksToRubles(Number(split.code1LimitKopecks));
-	const eligibleBaseKopecks = Number(split.totalEligibleKopecks);
-	const refund13Kopecks = Number(split.estimatedRefund13Kopecks);
+	const code01LimitRubStr = formatKopecksCompactSpacedRu(split.code1LimitKopecks);
 	const clinicLicense = ctx.clinic.license?.trim() || "[Лицензия не указана в профиле]";
 
 	return `СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ ДЛЯ НАЛОГОВОГО ВЫЧЕТА (13% НДФЛ)
@@ -791,13 +780,13 @@ export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): strin
 ${ctx.patient.inn ? `ИНН налогоплательщика: ${ctx.patient.inn}` : "ИНН налогоплательщика: не указан (для физических лиц не обязателен)"}
 
 3. Сведения об оплате стоматологических услуг за ${year} год:
-Код услуги 1 (обычное лечение): ${formatKopecksToRubles(code01Kopecks)} (лимит ${code01LimitRubStr}/год)
-Код услуги 2 (дорогостоящее лечение): ${formatKopecksToRubles(code02Kopecks)} (ПП РФ № 458, без лимита)
-ИТОГО подтверждённая сумма расходов: ${formatKopecksToRubles(totalKopecks)}
-Сумма расходов, принимаемая к вычету: ${formatKopecksToRubles(eligibleBaseKopecks)}
-Расчётная сумма социального налогового вычета (13% НДФЛ к возврату): ${formatKopecksToRubles(refund13Kopecks)}
+Код услуги 1 (обычное лечение): ${formatKopecksCompactSpacedRu(split.code1NetKopecks)} (лимит ${code01LimitRubStr}/год)
+Код услуги 2 (дорогостоящее лечение): ${formatKopecksCompactSpacedRu(split.code2NetKopecks)} (ПП РФ № 458, без лимита)
+ИТОГО подтверждённая сумма расходов: ${formatKopecksCompactSpacedRu(split.totalPaidNetKopecks)}
+Сумма расходов, принимаемая к вычету: ${formatKopecksCompactSpacedRu(split.totalEligibleKopecks)}
+Расчётная сумма социального налогового вычета (13% НДФЛ к возврату): ${formatKopecksCompactSpacedRu(split.estimatedRefund13Kopecks)}
 
-[QR-код верификации ФНС: https://lkfl2.nalog.ru/lkfl/deduction/verify?knd=1151156&year=${year}&inn=${ctx.clinic.inn}&sum=${kopecksToNumericString(totalKopecks)}]
+[QR-код верификации ФНС: https://lkfl2.nalog.ru/lkfl/deduction/verify?knd=1151156&year=${year}&inn=${ctx.clinic.inn}&sum=${kopecksToNumericString(split.totalPaidNetKopecks)}]
 
 Справка выдана для предоставления в налоговые органы РФ с целью получения социального налогового вычета.
 Уполномоченное лицо клиники: _________________ / Главный врач / М.П.

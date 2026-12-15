@@ -12,11 +12,11 @@
 import { z } from "zod";
 import {
 	formatKopecksRu,
+	formatKopecksToRub,
 	formatKopecksToRubles,
 	kopecksToNumericString,
 	kopecksToRubles,
 	rublesToKopecks,
-	toExactKopecks,
 	type Kopecks,
 } from "../money.js";
 
@@ -650,10 +650,9 @@ export const calculateCrc16Ccitt = computeCrc16Ccitt;
 
 /**
  * Formats an integer amount of kopecks to Russian currency string (e.g. "14 500,00 ₽").
+ * Re-exported from canonical money.ts SSOT (H-63 / MINE-45).
  */
-export function formatKopecksToCurrencyRu(kopecks: number): string {
-	return formatKopecksRu(toExactKopecks(Math.round(kopecks)));
-}
+export { formatKopecksToRub as formatKopecksToCurrencyRu } from "../money.js";
 
 /**
  * Generates a compliant NSPK SBP dynamic QR payload with CRC16 checksum.
@@ -822,7 +821,7 @@ export function generateSbpPaymentQrModel(params: {
 		orderId,
 		sumKopecks,
 		sumRub,
-		sumFormattedRu: formatKopecksToCurrencyRu(sumKopecks),
+		sumFormattedRu: formatKopecksToRub(sumKopecks),
 		recipientLegalName,
 		recipientInn,
 		recipientAccount,

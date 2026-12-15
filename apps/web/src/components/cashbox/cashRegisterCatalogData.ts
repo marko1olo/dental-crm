@@ -124,13 +124,14 @@ export function kopecksToRub(kopecks: bigint | number): number {
 	return kopecksToRubles(kop);
 }
 
-/** Formats integer kopecks into clean Russian rubles via canonical @dental/shared */
-export function formatKopecksToRubles(kopecks: bigint | number): string {
-	return formatKopecksToRub(kopecks);
-}
-
-/** Canonical integer kopeck helpers re-exported from @dental/shared SSOT (Mandates 8b, 8bf) */
-export { formatRubles, formatKopecksToRub, rublesToKopecks, kopecksToRubles };
+/** Canonical integer kopeck helpers re-exported from @dental/shared SSOT (Mandates 8b, 8bf, 8bm) */
+export {
+	formatKopecksToRub as formatKopecksToRubles,
+	formatRubles,
+	formatKopecksToRub,
+	rublesToKopecks,
+	kopecksToRubles,
+};
 
 /**
  * Calculates cash change directly in BigInt kopecks without float drift.
@@ -159,8 +160,8 @@ export function calculateExactCashChangeKopecks(
 		isExact,
 		isShortage,
 		isSurplus,
-		formattedChange: formatKopecksToRubles(changeKop),
-		formattedShortage: formatKopecksToRubles(shortageKop),
+		formattedChange: formatKopecksToRub(changeKop),
+		formattedShortage: formatKopecksToRub(shortageKop),
 	};
 }
 

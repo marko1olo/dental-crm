@@ -87,12 +87,9 @@ export interface ZReportPrintData {
 }
 
 /**
- * Currency integer helper: formats kopecks to readable Russian rubles string.
+ * Currency integer helper: formats kopecks to readable Russian rubles string (SSOT @dental/shared).
  */
-export function formatKopecksToRub(kopecks: number): string {
-	const rub = kopecksToRub(kopecks);
-	return `${rub.toLocaleString("ru-RU")} ₽`;
-}
+export { formatKopecksHumanRu as formatKopecksToRub } from "@dental/shared";
 
 /**
  * Calculates sum of all revenue channels in integer kopecks.

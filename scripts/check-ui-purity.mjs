@@ -81,7 +81,8 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 				f.rule === "reverse_auth_token_order" ||
 				f.rule === "swallowed_fetch_or_json_fallback" ||
 				f.rule === "browser_blocking_dialog" ||
-				f.rule === "clinical_admin_secret_leak"
+				f.rule === "clinical_admin_secret_leak" ||
+				f.rule === "duplicate_format_kopecks_clone"
 			) {
 				findings.push(f);
 			}

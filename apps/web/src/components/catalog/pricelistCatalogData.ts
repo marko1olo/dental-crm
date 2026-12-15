@@ -10,13 +10,10 @@
  */
 
 import {
-	formatKopecksRu,
+	formatKopecksCompactRu,
 	formatKopecksToRubles as sharedFormatKopecksToRubles,
 	kopecksToRubles,
-	parseKopecks,
 	rublesToKopecks,
-	RU_MONEY_MINUS,
-	RU_MONEY_NBSP,
 } from "@dental/shared";
 
 export * from "./pricelist/pricelistCatalogTypes";
@@ -27,24 +24,11 @@ export * from "./pricelist/pricelistCatalogStorage";
 // HELPER ARITHMETIC COMPATIBILITY BRIDGES (SSOT @dental/shared/src/money.ts)
 // =============================================================================
 
-export function formatKopecksToRubles(kopecks: number): string {
-	const safeKopecks = Math.round(Number.isFinite(kopecks) ? kopecks : 0);
-	if (safeKopecks === 0) return `0${RU_MONEY_NBSP}₽`;
-	if (safeKopecks % 100 === 0) {
-		const whole = Math.trunc(kopecksToRubles(Math.abs(safeKopecks)));
-		const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, RU_MONEY_NBSP);
-		const sign = safeKopecks < 0 ? RU_MONEY_MINUS : "";
-		return `${sign}${grouped}${RU_MONEY_NBSP}₽`;
-	}
-	return formatKopecksRu(safeKopecks);
-}
+export { formatKopecksCompactRu as formatKopecksToRubles };
 
 export function kopecksToRublesExact(kopecks: number): string {
-	const safeKopecks = Math.round(Number.isFinite(kopecks) ? kopecks : 0);
-	if (safeKopecks % 100 === 0) {
-		return String(kopecksToRubles(safeKopecks));
-	}
-	return sharedFormatKopecksToRubles(safeKopecks);
+	const formatted = sharedFormatKopecksToRubles(kopecks);
+	return formatted.endsWith(".00") ? formatted.slice(0, -3) : formatted;
 }
 
 export function parseRublesToKopecks(rublesInput: string | number): number {

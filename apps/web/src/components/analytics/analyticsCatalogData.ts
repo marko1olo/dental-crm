@@ -16,7 +16,7 @@ import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import {
 	escapeCsvCell,
-	formatCurrency,
+	formatKopecksCompactSpacedRu,
 	formatKopecksToRub,
 	kopecksToRubles,
 	rublesToKopecks,
@@ -133,13 +133,13 @@ export interface ClinicAnalyticsSSOT {
 }
 
 /**
- * Каноническое безопасное форматирование рублей из целочисленных копеек (Мандат 8bm).
+ * Каноническое безопасное форматирование рублей из целочисленных копеек (Мандат 8bm, SSOT @dental/shared).
  */
-export function formatKopecksToRubles(kopecks: number): string {
-	return formatCurrency(kopecksToRubles(kopecks || 0)).replace(/\u00A0/g, " ");
-}
-
-export { kopecksToRubles, formatKopecksToRub };
+export {
+	formatKopecksCompactSpacedRu as formatKopecksToRubles,
+	kopecksToRubles,
+	formatKopecksToRub,
+};
 
 /**
  * Нормализация категории медицинских услуг и направлений на чистый клинический русский язык (Мандат 8x).
@@ -309,28 +309,28 @@ export async function fetchClinicAnalyticsSSOT(
 				label: "Банковские карты",
 				amountKopecks: cardKop,
 				percent: calcSharePercent(cardKop, sumKop),
-				formatted: formatKopecksToRubles(cardKop),
+				formatted: formatKopecksCompactSpacedRu(cardKop),
 			},
 			{
 				id: "sbp",
 				label: "СБП QR-код",
 				amountKopecks: sbpKop,
 				percent: calcSharePercent(sbpKop, sumKop),
-				formatted: formatKopecksToRubles(sbpKop),
+				formatted: formatKopecksCompactSpacedRu(sbpKop),
 			},
 			{
 				id: "cash",
 				label: "Наличные (касса)",
 				amountKopecks: cashKop,
 				percent: calcSharePercent(cashKop, sumKop),
-				formatted: formatKopecksToRubles(cashKop),
+				formatted: formatKopecksCompactSpacedRu(cashKop),
 			},
 			{
 				id: "deposit",
 				label: "Аванс / Депозит",
 				amountKopecks: depositKop,
 				percent: calcSharePercent(depositKop, sumKop),
-				formatted: formatKopecksToRubles(depositKop),
+				formatted: formatKopecksCompactSpacedRu(depositKop),
 			},
 		];
 
@@ -375,11 +375,11 @@ export async function fetchClinicAnalyticsSSOT(
 				name: readStrProp(d, "name") || readStrProp(d, "fullName") || `Врач ${idx + 1}`,
 				specialty: readStrProp(d, "specialty") || "Стоматолог",
 				revenueKopecks: docKop,
-				revenueFormatted: formatKopecksToRubles(docKop),
+				revenueFormatted: formatKopecksCompactSpacedRu(docKop),
 				visitsCount: visits,
 				chairHours,
 				averageCheckKopecks: avgKop,
-				averageCheckFormatted: formatKopecksToRubles(avgKop),
+				averageCheckFormatted: formatKopecksCompactSpacedRu(avgKop),
 				rebookingPercent: readNumProp(d, "rebookingPercent") ?? 0,
 			};
 		});
@@ -411,7 +411,7 @@ export async function fetchClinicAnalyticsSSOT(
 				count: agg.count,
 				revenueKopecks: agg.revenueKopecks,
 				sharePercent: calcSharePercent(agg.count, totalProcCount),
-				formattedRevenue: formatKopecksToRubles(agg.revenueKopecks),
+				formattedRevenue: formatKopecksCompactSpacedRu(agg.revenueKopecks),
 			}),
 		);
 
@@ -431,9 +431,9 @@ export async function fetchClinicAnalyticsSSOT(
 			period,
 			periodLabel,
 			revenueKopecks: totalRevenueKop,
-			revenueFormatted: formatKopecksToRubles(totalRevenueKop),
+			revenueFormatted: formatKopecksCompactSpacedRu(totalRevenueKop),
 			averageCheckKopecks: avgCheckKop,
-			averageCheckFormatted: formatKopecksToRubles(avgCheckKop),
+			averageCheckFormatted: formatKopecksCompactSpacedRu(avgCheckKop),
 			chairOccupancyPercent: occPercent,
 			chairOccupancyStatus: getOccupancyStatus(occPercent),
 			occupiedMinutes: Number(kpis.totalOccupiedMinutes ?? 0),

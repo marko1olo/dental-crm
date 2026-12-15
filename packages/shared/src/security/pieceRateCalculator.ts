@@ -9,7 +9,6 @@
 import { z } from "zod";
 import {
 	calculatePercentDiscountKopecks,
-	formatKopecksRu,
 	parseKopecks,
 	rublesToKopecks,
 	toExactKopecks,
@@ -202,17 +201,13 @@ export function calculateDoctorPieceRatePayout(
 }
 
 /**
- * Преобразует сумму в копейках в человекочитаемый рублёвый формат
- * Пример: 125050 -> "1 250,50 ₽"
+ * Преобразует сумму в копейках в человекочитаемый рублёвый формат.
+ * Реэкспорт канонического BigInt SSOT из money.ts (H-63 / MINE-45).
  */
-export function formatKopecksToRublesDisplay(kopecks: number): string {
-	const safeKopecks = Number.isFinite(kopecks) ? Math.round(kopecks) : 0;
-	return formatKopecksRu(toExactKopecks(safeKopecks)).replace(/\u00a0₽$/, " ₽");
-}
-
-export function formatKopecksWithCurrency(kopecks: number): string {
-	return formatKopecksToRublesDisplay(kopecks);
-}
+export {
+	formatKopecksToRublesDisplay,
+	formatKopecksToRublesDisplay as formatKopecksWithCurrency,
+} from "../money.js";
 
 
 /**

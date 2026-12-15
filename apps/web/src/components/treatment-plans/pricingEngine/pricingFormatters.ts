@@ -1,4 +1,4 @@
-import { type Kopecks, parseKopecks, kopecksToRubles, toExactKopecks } from "@dental/shared";
+import { type Kopecks, parseKopecks, toExactKopecks } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 /**
@@ -57,9 +57,6 @@ export function formatChairsidePrice(amountRub: number | undefined | null): stri
 }
 
 /**
- * Форматирует сумму в копейках в рублевую строку.
+ * Форматирует сумму в копейках в рублевую строку (SSOT @dental/shared).
  */
-export function formatKopecksToRubString(amountKopecks: Kopecks | number): string {
-	const rub = kopecksToRubles(Number(amountKopecks));
-	return formatChairsidePrice(rub);
-}
+export { formatKopecksWholeRubRu as formatKopecksToRubString } from "@dental/shared";

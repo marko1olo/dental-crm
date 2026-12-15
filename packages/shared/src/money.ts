@@ -12,6 +12,7 @@
  */
 
 import { z } from "zod";
+import { kopecksToWordsRu } from "./moneyWordsCore.js";
 
 /**
  * Денежная сумма в рублях с копейками.
@@ -49,13 +50,48 @@ export const nonNegativeMoneyRubSchema = moneyRubSchema.refine(
 	},
 );
 
+function normalizeKopecksToBigInt(kopecks: number | bigint | null | undefined): bigint | null {
+	if (typeof kopecks === "bigint") return kopecks;
+	if (typeof kopecks === "number" && Number.isFinite(kopecks)) {
+		return BigInt(Math.round(kopecks));
+	}
+	return null;
+}
+
+function splitBigIntKopecks(kopecks: bigint): {
+	readonly negative: boolean;
+	readonly wholeStr: string;
+	readonly fracStr: string;
+	readonly hasCents: boolean;
+} {
+	const negative = kopecks < 0n;
+	const abs = negative ? -kopecks : kopecks;
+	const padded = abs.toString(10).padStart(3, "0");
+	const wholeStr = padded.slice(0, -2);
+	const fracStr = padded.slice(-2);
+	return { negative, wholeStr, fracStr, hasCents: fracStr !== "00" };
+}
+
+function groupDigitsWithSeparator(digits: string, separator: string): string {
+	let result = "";
+	for (let i = 0; i < digits.length; i++) {
+		if (i > 0 && (digits.length - i) % 3 === 0) {
+			result += separator;
+		}
+		result += digits[i] ?? "";
+	}
+	return result;
+}
+
 /**
- * Форматирует целые копейки в строку рублей с двумя знаками ("150.00").
+ * Форматирует целые копейки в строку рублей с двумя знаками ("150.00", "-150.99").
+ * Чистый BigInt string-slicing: 0 float `/ 100`, 0 потерь точности при > Number.MAX_SAFE_INTEGER.
  */
 export function formatKopecksToRubles(kopecks: number | bigint): string {
-	const num = typeof kopecks === "bigint" ? Number(kopecks) : kopecks;
-	if (!Number.isFinite(num)) return "0.00";
-	return (Math.round(num) / 100).toFixed(2);
+	const val = normalizeKopecksToBigInt(kopecks);
+	if (val === null) return "0.00";
+	const { negative, wholeStr, fracStr } = splitBigIntKopecks(val);
+	return `${negative ? "-" : ""}${wholeStr}.${fracStr}`;
 }
 
 export const formatKopecksToRubExact = formatKopecksToRubles;
@@ -251,12 +287,9 @@ export const kopecksToRub = kopecksToRubles;
  */
 export function kopecksToNumericString(kopecks: Kopecks | bigint): string {
 	assertWholeKopecks(kopecks);
-	const num = typeof kopecks === "bigint" ? Number(kopecks) : kopecks;
-	const negative = num < 0;
-	const absolute = Math.abs(num);
-	const whole = Math.trunc(absolute / KOPECKS_IN_RUBLE);
-	const fraction = absolute % KOPECKS_IN_RUBLE;
-	return `${negative ? "-" : ""}${whole}.${String(fraction).padStart(2, "0")}`;
+	const val = typeof kopecks === "bigint" ? kopecks : BigInt(kopecks);
+	const { negative, wholeStr, fracStr } = splitBigIntKopecks(val);
+	return `${negative ? "-" : ""}${wholeStr}.${fracStr}`;
 }
 
 /** Целые рубли из копеек. Бросает, если копейки не делятся на 100 без остатка. */
@@ -444,28 +477,186 @@ export function splitKopecks(
 	return split as [Kopecks, ...Kopecks[]];
 }
 
-/** Отображение для интерфейса и печатных форм: "1 500,50 ₽". Поддерживает как Kopecks (number), так и bigint из БД Postgres. */
+/** Отображение для интерфейса и печатных форм: "1 500,50 ₽". Чистый BigInt string-slicing (0 Number()/float). */
 export function formatKopecksRu(kopecks: Kopecks | bigint): string {
 	assertWholeKopecks(kopecks);
-	const num = typeof kopecks === "bigint" ? Number(kopecks) : kopecks;
-	const negative = num < 0;
-	const absolute = Math.abs(num);
-	const whole = Math.trunc(absolute / KOPECKS_IN_RUBLE);
-	const fraction = absolute % KOPECKS_IN_RUBLE;
-	const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, RU_MONEY_NBSP);
+	const val = typeof kopecks === "bigint" ? kopecks : BigInt(kopecks);
+	const { negative, wholeStr, fracStr } = splitBigIntKopecks(val);
+	const grouped = groupDigitsWithSeparator(wholeStr, RU_MONEY_NBSP);
 	const sign = negative ? RU_MONEY_MINUS : "";
-	return `${sign}${grouped},${String(fraction).padStart(2, "0")}${RU_MONEY_NBSP}₽`;
+	return `${sign}${grouped},${fracStr}${RU_MONEY_NBSP}₽`;
 }
 
 /** Алиас для обратной совместимости */
 export const moneyRub = formatKopecksRu;
 
-/** Каноническое форматирование копеек в рубли для UI (Мандат 8bm) */
+/** Небросающий вариант formatKopecksRu: для NaN/Infinity/null возвращает "0,00\u00A0₽". */
+export function formatKopecksRuSafe(kopecks: number | bigint | null | undefined): string {
+	const val = normalizeKopecksToBigInt(kopecks);
+	if (val === null) return `0,00${RU_MONEY_NBSP}₽`;
+	return formatKopecksRu(val);
+}
+
+/** Каноническое форматирование копеек в рубли, чистый BigInt. */
 export function formatKopecksToRub(kopecks: number | bigint | null | undefined): string {
-	if (kopecks === null || kopecks === undefined) return "0 ₽";
-	const num = typeof kopecks === "bigint" ? Number(kopecks) : kopecks;
-	if (!Number.isFinite(num)) return "0 ₽";
-	return formatKopecksRu(Math.round(num));
+	const val = normalizeKopecksToBigInt(kopecks);
+	if (val === null) return "0 ₽";
+	return formatKopecksRu(val);
+}
+
+/**
+ * Форматирует копейки с неразрывными разрядами, точными копейками и обычным пробелом перед ₽:
+ * 125050 → "1\u00A0250,50 ₽", -5000 → "−50,00 ₽".
+ */
+export function formatKopecksToRublesDisplay(
+	kopecks: number | bigint | null | undefined,
+): string {
+	const val = normalizeKopecksToBigInt(kopecks) ?? 0n;
+	const { negative, wholeStr, fracStr } = splitBigIntKopecks(val);
+	const grouped = groupDigitsWithSeparator(wholeStr, RU_MONEY_NBSP);
+	const sign = negative ? RU_MONEY_MINUS : "";
+	return `${sign}${grouped},${fracStr} ₽`;
+}
+
+/**
+ * Человекочитаемое форматирование копеек: целые рубли без ",00", дробные с ",XX",
+ * NBSP-разряды и обычный пробел перед ₽ (сохраняет отрицательный знак и копейки).
+ */
+export function formatKopecksHumanRu(
+	kopecks: number | bigint | null | undefined,
+): string {
+	const val = normalizeKopecksToBigInt(kopecks) ?? 0n;
+	const { negative, wholeStr, fracStr, hasCents } = splitBigIntKopecks(val);
+	const grouped = groupDigitsWithSeparator(wholeStr, RU_MONEY_NBSP);
+	const sign = negative ? RU_MONEY_MINUS : "";
+	return hasCents ? `${sign}${grouped},${fracStr} ₽` : `${sign}${grouped} ₽`;
+}
+
+/**
+ * Компактное форматирование копеек с NBSP везде (прайс-лист):
+ * 0 -> "0\u00A0₽", 450000 -> "4\u00A0500\u00A0₽", 15050 -> "150,50\u00A0₽".
+ */
+export function formatKopecksCompactRu(
+	kopecks: number | bigint | null | undefined,
+): string {
+	const val = normalizeKopecksToBigInt(kopecks) ?? 0n;
+	const { negative, wholeStr, fracStr, hasCents } = splitBigIntKopecks(val);
+	const grouped = groupDigitsWithSeparator(wholeStr, RU_MONEY_NBSP);
+	const sign = negative ? RU_MONEY_MINUS : "";
+	return hasCents
+		? `${sign}${grouped},${fracStr}${RU_MONEY_NBSP}₽`
+		: `${sign}${grouped}${RU_MONEY_NBSP}₽`;
+}
+
+/**
+ * Компактное форматирование копеек с обычными пробелами (аналитика, документы):
+ * 0 -> "0 ₽", 150000 -> "1 500 ₽", 550050 -> "5 500,50 ₽", -15099 -> "−150,99 ₽".
+ */
+export function formatKopecksCompactSpacedRu(
+	kopecks: number | bigint | null | undefined,
+): string {
+	const val = normalizeKopecksToBigInt(kopecks) ?? 0n;
+	const { negative, wholeStr, fracStr, hasCents } = splitBigIntKopecks(val);
+	const grouped = groupDigitsWithSeparator(wholeStr, " ");
+	const sign = negative ? RU_MONEY_MINUS : "";
+	return hasCents ? `${sign}${grouped},${fracStr} ₽` : `${sign}${grouped} ₽`;
+}
+
+/**
+ * Форматирование копеек с обычными пробелами и флагом принудительных копеек (виджеты аналитики):
+ * includeKopecks=true -> "145 000,00 ₽", includeKopecks=false -> "145 000 ₽".
+ */
+export function formatKopecksSpacedRu(
+	kopecks: number | bigint | null | undefined,
+	includeKopecks = true,
+): string {
+	const val = normalizeKopecksToBigInt(kopecks) ?? 0n;
+	if (!includeKopecks) {
+		return formatKopecksCompactSpacedRu(val);
+	}
+	const { negative, wholeStr, fracStr } = splitBigIntKopecks(val);
+	const grouped = groupDigitsWithSeparator(wholeStr, " ");
+	const sign = negative ? RU_MONEY_MINUS : "";
+	return `${sign}${grouped},${fracStr} ₽`;
+}
+
+/** Форматирует выручку в копейках за час: "50 000 ₽/час". */
+export function formatKopecksPerHourRu(
+	kopecksPerHour: number | bigint | null | undefined,
+): string {
+	return `${formatKopecksSpacedRu(kopecksPerHour, false)}/час`;
+}
+
+/**
+ * Округляет копейки до целых рублей (pure BigInt half-up) для показа у кресла:
+ * 15400000 -> "154\u00A0000 ₽", 15050 -> "151 ₽", -15050 -> "−151 ₽".
+ */
+export function formatKopecksWholeRubRu(
+	kopecks: number | bigint | null | undefined,
+): string {
+	const val = normalizeKopecksToBigInt(kopecks) ?? 0n;
+	const negative = val < 0n;
+	const abs = negative ? -val : val;
+	const wholeRub = (abs + 50n) / 100n;
+	const sign = negative && wholeRub > 0n ? RU_MONEY_MINUS : "";
+	return `${sign}${groupDigitsWithSeparator(wholeRub.toString(10), RU_MONEY_NBSP)} ₽`;
+}
+
+/**
+ * Группированная сумма в рублях с копейками БЕЗ знака ₽ (дорожная карта плана лечения):
+ * 780000 -> "7\u00A0800,00", -15099 -> "−150,99".
+ */
+export function formatKopecksPlainGroupedRu(
+	kopecks: number | bigint | null | undefined,
+): string {
+	const val = normalizeKopecksToBigInt(kopecks) ?? 0n;
+	const { negative, wholeStr, fracStr } = splitBigIntKopecks(val);
+	const grouped = groupDigitsWithSeparator(wholeStr, RU_MONEY_NBSP);
+	const sign = negative ? RU_MONEY_MINUS : "";
+	return `${sign}${grouped},${fracStr}`;
+}
+
+/**
+ * Негруппированная строка с запятой БЕЗ знака ₽ (накладные, CSV-поля):
+ * 650050 -> "6500,50", -15099 -> "-150,99".
+ */
+export function formatKopecksPlainCommaRu(
+	kopecks: number | bigint | null | undefined,
+): string {
+	const val = normalizeKopecksToBigInt(kopecks) ?? 0n;
+	const { negative, wholeStr, fracStr } = splitBigIntKopecks(val);
+	return `${negative ? "-" : ""}${wholeStr},${fracStr}`;
+}
+
+export interface FormattedKopecksRubAndKop {
+	readonly wholeRub: number;
+	readonly kop: number;
+	readonly formatted: string;
+	readonly formattedWithKopecks: string;
+	readonly inWords: string;
+}
+
+/**
+ * Разлагает целые копейки (чистый BigInt) на рубли, копейки, печатные форматы и пропись для договоров ПП РФ № 736.
+ */
+export function formatKopecksToRubAndKop(
+	kopecks: number | bigint,
+): FormattedKopecksRubAndKop {
+	const val = normalizeKopecksToBigInt(kopecks) ?? 0n;
+	const { negative, wholeStr, fracStr } = splitBigIntKopecks(val);
+	const abs = negative ? -val : val;
+	const wholeBig = abs / 100n;
+	const kop = Number(abs % 100n);
+	const groupedRub = groupDigitsWithSeparator(wholeStr, RU_MONEY_NBSP);
+	const sign = negative ? "-" : "";
+
+	return {
+		wholeRub: negative ? -Number(wholeBig) : Number(wholeBig),
+		kop,
+		formatted: `${sign}${groupedRub},${fracStr}${RU_MONEY_NBSP}₽`,
+		formattedWithKopecks: `${sign}${groupedRub} руб. ${fracStr} коп.`,
+		inWords: kopecksToWordsRu(val),
+	};
 }
 
 /**

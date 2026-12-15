@@ -16,6 +16,7 @@ import type {
 } from "@dental/shared/finance";
 import { z } from "zod";
 import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
+import { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
 import {
 	outboundCircuitBreakerRegistry,
 	type OutboundCircuitBreakerOptions,
@@ -144,15 +145,9 @@ export class AcquiringConfigError extends AcquiringGatewayError {
 
 /**
  * Pure BigInt integer kopecks -> decimal ruble string ("1050.00").
- * Zero IEEE-754 floating-point math.
+ * Re-exported from canonical apps/api/src/lib/moneyBigint.ts SSOT (H-63 / MINE-45).
  */
-export function formatKopecksDecimalString(kopecks: bigint): string {
-	const negative = kopecks < 0n;
-	const absVal = negative ? -kopecks : kopecks;
-	const whole = absVal / MINOR_UNITS_PER_UNIT;
-	const frac = absVal % MINOR_UNITS_PER_UNIT;
-	return `${negative ? "-" : ""}${whole.toString()}.${frac.toString().padStart(2, "0")}`;
-}
+export { formatKopecksDecimalString };
 
 /**
  * Parses a decimal string ("1050.50") into exact BigInt kopecks without float drift.

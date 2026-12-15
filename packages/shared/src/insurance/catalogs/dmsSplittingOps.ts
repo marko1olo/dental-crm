@@ -3,8 +3,7 @@
  * Compliant with Mandate 8b (< 400 lines).
  */
 
-import { formatKopecksToRub, kopecksToRubles, rublesToKopecks } from "../../money.js";
-import { formatCurrencyKopecks } from "../dmsFranchiseEngine.js";
+import { formatKopecksToRub, formatKopecksWholeRubRu, rublesToKopecks } from "../../money.js";
 import type { DmsGuaranteeLetter } from "../guaranteeModules/guaranteeTypes.js";
 import { STANDARD_DMS_EXCLUDED_804N_SERVICES } from "../guaranteeModules/guaranteeMatcher.js";
 import type { DmsGuaranteeLetterRecord } from "./dmsInsurersCatalog.js";
@@ -21,12 +20,11 @@ export function formatRubKopecks(rub: number): string {
 export { formatKopecksToRub };
 
 export function formatRubInt(kopecks: number): string {
-	const rub = Math.round(kopecksToRubles(kopecks));
-	return `${rub.toLocaleString("ru-RU")} ₽`;
+	return formatKopecksWholeRubRu(kopecks);
 }
 
-export const formatKopecksToRubles = formatKopecksToRub;
-export const formatKopecks = formatCurrencyKopecks;
+export { formatKopecksToRub as formatKopecksToRubles } from "../../money.js";
+export { formatCurrencyKopecks as formatKopecks } from "../dmsFranchiseEngine.js";
 
 export function validateRegistryKopeckBalance(totalBillKop: number, dmsKop: number, patientKop: number): boolean {
 	return totalBillKop === dmsKop + patientKop;

@@ -5,9 +5,7 @@ export function formatRubCurrency(rublesOrKopecks: number, isKopecks = false): s
 	return isKopecks ? formatKopecksRu(Math.round(rublesOrKopecks)) : formatCurrencyRu(rublesOrKopecks);
 }
 
-export function formatKopecksToRublesPlain(kopecks: number): string {
-	return formatKopecksToRubles(kopecks);
-}
+export { formatKopecksToRubles as formatKopecksToRublesPlain } from "@dental/shared";
 
 export function numberToRussianWordsKopecks(kopecks: number): string {
 	const absKopecks = Math.abs(Math.round(kopecks));

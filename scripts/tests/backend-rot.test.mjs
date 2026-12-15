@@ -72,6 +72,7 @@ test("Backend AST rot inquisitor catches all 22 rot rules with detailed Russian 
 		const leakCache = new Map<string, string>();
 		const leakTimer = setInterval(() => {}, 5000);
 		export const badSql = "SET LOCAL session_replication_role = 'replica';";
+		export function formatKopecksClone(k: number) { return String(k); }
 	`;
 
 	const findings = scanBackendRotAst("apps/api/src/routes/payroll/badRoute.ts", rottenApiRoute);
@@ -343,4 +344,29 @@ test("W15/H-54: cascade_delete_in_protected_schema blocks unannotated cascades e
 	`;
 	const fSafe = scanBackendRotAst("apps/api/src/db/schema/auth.ts", safeAnnotated);
 	assert.deepEqual(fSafe, []);
+});
+
+test("H-63 / MINE-45: duplicate_format_kopecks_clone blocks formatKopecks* declarations outside SSOT allowlist while allowing SSOT and pure re-exports", () => {
+	const cloneSrc = `
+		export function formatKopecksToRub(k: bigint): string { return k.toString(); }
+		export const formatKopecksDecimalString = (k: bigint) => k.toString();
+	`;
+	const apiCloneHits = scanBackendRotAst("apps/api/src/services/acquiring/clone.ts", cloneSrc);
+	assert.equal(apiCloneHits.filter((f) => f.rule === "duplicate_format_kopecks_clone").length, 2);
+
+	const sharedCloneHits = scanBackendRotAst("packages/shared/src/messaging/clone.ts", cloneSrc);
+	assert.equal(sharedCloneHits.filter((f) => f.rule === "duplicate_format_kopecks_clone").length, 2);
+
+	const ssotSharedHits = scanBackendRotAst("packages/shared/src/money.ts", cloneSrc);
+	assert.equal(ssotSharedHits.filter((f) => f.rule === "duplicate_format_kopecks_clone").length, 0);
+
+	const ssotApiHits = scanBackendRotAst("apps/api/src/lib/moneyBigint.ts", cloneSrc);
+	assert.equal(ssotApiHits.filter((f) => f.rule === "duplicate_format_kopecks_clone").length, 0);
+
+	const pureReexportSrc = `
+		export { formatKopecksToRub as formatKopecksToRubles } from "../money.js";
+		export { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
+	`;
+	const reexportHits = scanBackendRotAst("packages/shared/src/insurance/reexport.ts", pureReexportSrc);
+	assert.deepEqual(reexportHits, []);
 });

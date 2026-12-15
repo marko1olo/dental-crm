@@ -4,30 +4,9 @@
  */
 
 import type { PaidContractServiceItem } from "./contractDataTypes";
-import { numberToWordsRu } from "./numberToWordsRu";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared";
 
-export function formatKopecksToRubAndKop(kopecks: number): {
-	wholeRub: number;
-	kop: number;
-	formatted: string;
-	formattedWithKopecks: string;
-	inWords: string;
-} {
-	const safeKopecks = Number.isFinite(kopecks) ? Math.round(kopecks) : 0;
-	const wholeRub = Math.trunc(kopecksToRubles(Math.abs(safeKopecks)));
-	const kop = Math.abs(safeKopecks) % 100;
-	const groupedRub = String(wholeRub).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
-	const kopPadded = String(kop).padStart(2, "0");
-
-	return {
-		wholeRub: safeKopecks < 0 ? -wholeRub : wholeRub,
-		kop,
-		formatted: `${safeKopecks < 0 ? "-" : ""}${groupedRub},${kopPadded}\u00A0₽`,
-		formattedWithKopecks: `${safeKopecks < 0 ? "-" : ""}${groupedRub} руб. ${kopPadded} коп.`,
-		inWords: numberToWordsRu(safeKopecks),
-	};
-}
+export { formatKopecksToRubAndKop } from "@dental/shared";
 
 export function parseRublesToKopecks(rublesOrText: number | string | null | undefined): number {
 	if (rublesOrText === null || rublesOrText === undefined) return 0;

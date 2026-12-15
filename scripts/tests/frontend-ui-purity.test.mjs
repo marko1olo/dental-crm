@@ -270,3 +270,28 @@ test("UI Kit migration ratchet tracks raw form/slider/date/file/modal primitives
 		"Must ignore raw HTML primitives implemented inside components/ui/**",
 	);
 });
+
+test("H-63 / MINE-45: UI purity AST detector bans duplicate formatKopecks* declarations in web TS/TSX while allowing pure @dental/shared re-exports", () => {
+	const cloneSrc = `
+		export function formatKopecksToRubles(k: number): string {
+			return String(k);
+		}
+		export const formatKopecks = (k: number) => String(k);
+	`;
+	const hits = scanTsxUiPurity("apps/web/src/components/analytics/clone.ts", cloneSrc);
+	assert.equal(
+		hits.filter((h) => h.rule === "duplicate_format_kopecks_clone").length,
+		2,
+		`Must catch both function and const formatKopecks* clones, got: ${JSON.stringify(hits)}`,
+	);
+
+	const cleanReexport = `
+		export { formatKopecksCompactSpacedRu as formatKopecksToRubles, formatKopecksToRub } from "@dental/shared";
+	`;
+	const cleanHits = scanTsxUiPurity("apps/web/src/components/analytics/analyticsCatalogData.ts", cleanReexport);
+	assert.equal(
+		cleanHits.filter((h) => h.rule === "duplicate_format_kopecks_clone").length,
+		0,
+		"Pure ES re-export from @dental/shared must produce 0 duplicate_format_kopecks_clone findings",
+	);
+});

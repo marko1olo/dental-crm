@@ -27,6 +27,7 @@
     "reverse_auth_token_order": 0,
     "swallowed_fetch_or_json_fallback": 0,
     "browser_blocking_dialog": 0,
+    "duplicate_format_kopecks_clone": 0,
     "raw_button_outside_ui_kit": 284,
     "raw_table_outside_ui_kit": 0,
     "raw_input_outside_ui_kit": 340,

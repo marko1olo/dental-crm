@@ -15,8 +15,6 @@ import {
 	formatDateRu as formatDateRuShared,
 	formatDateTimeRu as formatDateTimeRuShared,
 	formatIsoDate as formatIsoDateShared,
-	formatKopecksRu as formatKopecksRuShared,
-	formatKopecksToRubles as formatKopecksToRublesShared,
 	formatRublesExactRu as formatRublesExactRuShared,
 	kopecksToRubles as kopecksToRublesShared,
 	rublesToKopecks as rublesToKopecksShared,
@@ -101,19 +99,13 @@ export function formatRubles(
 export const formatCurrencyRu = formatCurrencyRuShared;
 
 /**
- * Форматирует сумму из целочисленных копеек в рубли: 150050 -> "1 500,50 ₽".
+ * Форматирует сумму из целочисленных копеек в рубли: 150050 -> "1 500,50 ₽" (SSOT @dental/shared)
+ * и в строку рублей с двумя знаками: 150050 -> "1500.50".
  */
-export function formatKopecksRu(kopecks: number): string {
-	if (!Number.isFinite(kopecks)) return `0,00${RU_MONEY_NBSP}₽`;
-	return formatKopecksRuShared(Math.round(kopecks));
-}
-
-/**
- * Форматирует целые копейки в строку рублей с двумя знаками: 150050 -> "1500.50".
- */
-export function formatKopecksToRubles(kopecks: number): string {
-	return formatKopecksToRublesShared(kopecks);
-}
+export {
+	formatKopecksRuSafe as formatKopecksRu,
+	formatKopecksToRubles,
+} from "@dental/shared";
 
 /**
  * Преобразует сумму в рублях в строку с 2 десятичными знаками и знаком рубля: "1 500,50 ₽".

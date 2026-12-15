@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
 	calculatePercentDiscountKopecks,
-	kopecksToRubles,
+	formatKopecksHumanRu,
 	rublesToKopecks,
 } from "../money.js";
 
@@ -845,14 +845,7 @@ function parsePositiveRubAmountToKopecks(rawDigits: string): number | null {
 	return rublesToKopecks(num);
 }
 
-export function formatKopecksHumanRu(kopecks: number): string {
-	const rubles = kopecksToRubles(kopecks);
-	const hasCents = kopecks % 100 !== 0;
-	return `${rubles.toLocaleString("ru-RU", {
-		minimumFractionDigits: hasCents ? 2 : 0,
-		maximumFractionDigits: hasCents ? 2 : 0,
-	})} ₽`;
-}
+export { formatKopecksHumanRu };
 
 export function parseTier0DeterministicCommand(
 	rawPrompt: string,

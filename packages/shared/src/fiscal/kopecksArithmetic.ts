@@ -58,7 +58,7 @@ export function roundHalfEven(value: number): number {
 }
 
 // kopecksToNumericString is canonical in money.ts and re-exported via @dental/shared from money.
-export const formatKopecksToRubString = kopecksToNumericString;
+export { kopecksToNumericString as formatKopecksToRubString } from "../money.js";
 
 export interface MultiTenderSplitInput {
 	readonly cashRub?: number | undefined;

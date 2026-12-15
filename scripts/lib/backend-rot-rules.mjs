@@ -43,6 +43,7 @@ export const BACKEND_ROT_BASE_RULE_KEYS = [
 	"unhandled_tx_savepoint_fake_200",
 	"cascade_delete_in_protected_schema",
 	"text_date_column_in_schema",
+	"duplicate_format_kopecks_clone",
 ];
 
 /**
@@ -129,6 +130,10 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] В Drizzle-схеме БД колонка даты/момента времени (`*_date`, `birth_date`, `date_iso`, `*_issued_at`) объявлена через `text(...)` вместо нативного PG `date(..., { mode: \"string\" })` или `timestamp(..., { withTimezone: true })`. -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Текстовые даты ломают диапазонные индексы, лексикографическую сортировку (`15.04.2024` vs `2025-01-15`) и пропускают невалидные даты вроде `2026-02-31`. -> " +
 		"[КАК ЧИНИТЬ] Для календарных дат используй `date(\"col\", { mode: \"string\" })`, для моментов времени — `timestamp(\"col\", { withTimezone: true })`.",
+	duplicate_format_kopecks_clone:
+		"[ЧТО НАРУШЕНО] Объявление `(export )?(function|const) formatKopecks*` вне канонического SSOT (`packages/shared/src/money.ts`, `apps/api/src/lib/moneyBigint.ts`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Дубли форматтеров денег расходится по семантике, протаскивают IEEE-754 float `/ 100` (`Number(bigint)`) с потерей копеек на больших суммах и зануляют отрицательные балансы (MINE-45 / Мандаты 8bf, 8bm). -> " +
+		"[КАК ЧИНИТЬ] Удали клон и используй прямой импорт или чистый ES-реэкспорт `export { ... } from \"@dental/shared\"` / `\"../../lib/moneyBigint.js\"`.",
 
 	post_commit_side_effect_inside_tx:
 		"[ЧТО НАРУШЕНО] Вызов WebSocket broadcast (`wsBroker.*`), SMS (`sendSms*`), Telegram (`sendTelegram*`) или печати чека ККТ (`printFiscalReceipt`) прямо внутри открытой транзакции PG (`db.transaction`, `withTenantWriteCtx`, `defineTenantMutation`, функции с `tx`) без обёртки `onTenantTxCommit`. -> " +
@@ -250,6 +255,9 @@ export function scanBackendRotAst(filePath, content) {
 	const isProtectedRestrictSchema = PROTECTED_RESTRICT_SCHEMA_RE.test(normPath);
 	const isDbSchemaFile = /\/db\/schema\/.+\.ts$/.test(normPath);
 	const isSyncStopZoneExempt = SYNC_W21_STOPZONE_EXEMPT_RE.test(normPath);
+	const isMoneyFormatterSsot =
+		/(?:^|\/)packages\/shared\/src\/money\.ts$/.test(normPath) ||
+		/(?:^|\/)apps\/api\/src\/lib\/moneyBigint\.ts$/.test(normPath);
 	const fullFileText = sf.text;
 	const sourceLines = fullFileText.split(/\r?\n/);
 
@@ -760,6 +768,19 @@ export function scanBackendRotAst(filePath, content) {
 			SCHEMA_DATE_COL_NAME_RE.test(node.arguments[0].text)
 		) {
 			push("text_date_column_in_schema", node.getStart(sf), getChainText(node));
+		}
+
+		// 12. [H-63 / MINE-45] Forbidden `formatKopecks*` declarations outside canonical money SSOT files
+		if (!isMoneyFormatterSsot) {
+			if (ts.isFunctionDeclaration(node) && node.name && /^formatKopecks/.test(node.name.text)) {
+				push("duplicate_format_kopecks_clone", node.getStart(sf), `function ${node.name.text}(...)`);
+			} else if (
+				ts.isVariableDeclaration(node) &&
+				ts.isIdentifier(node.name) &&
+				/^formatKopecks/.test(node.name.text)
+			) {
+				push("duplicate_format_kopecks_clone", node.getStart(sf), `const ${node.name.text} = ...`);
+			}
 		}
 
 		ts.forEachChild(node, (child) => visit(child, nextCtx));

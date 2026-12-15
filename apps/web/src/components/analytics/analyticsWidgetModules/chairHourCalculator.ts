@@ -1,9 +1,3 @@
-import {
-	formatCurrency,
-	formatKopecksRu,
-	kopecksToNumericString,
-} from "@dental/shared";
-
 export interface ChairHourMetrics {
 	readonly chairId: string | null;
 	readonly chairName: string;
@@ -63,20 +57,7 @@ export function calculateCapacityYieldKopecks(
 	return Math.round(revenueKopecks / hours);
 }
 
-export function formatKopecksToRub(
-	kopecks: number,
-	includeKopecks = true,
-): string {
-	if (!Number.isFinite(kopecks) || kopecks === 0) {
-		return includeKopecks ? "0,00 ₽" : "0 ₽";
-	}
-	const safeKop = Math.round(kopecks);
-	if (includeKopecks) {
-		return formatKopecksRu(safeKop).replace(/\u00A0/g, " ");
-	}
-	return formatCurrency(kopecksToNumericString(safeKop)).replace(/\u00A0/g, " ");
-}
-
-export function formatKopecksPerHour(kopecksPerHour: number): string {
-	return `${formatKopecksToRub(kopecksPerHour, false)}/час`;
-}
+export {
+	formatKopecksSpacedRu as formatKopecksToRub,
+	formatKopecksPerHourRu as formatKopecksPerHour,
+} from "@dental/shared";

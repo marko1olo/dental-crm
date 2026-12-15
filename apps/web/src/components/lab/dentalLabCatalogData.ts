@@ -12,7 +12,6 @@ import {
 	mapStageToCanonicalPgStatus,
 	CANONICAL_PG_LAB_STATUSES,
 	type CanonicalPgLabStatus,
-	formatKopecksToRub,
 	toExactKopecks,
 	percentageOfKopecks,
 } from "@dental/shared";
@@ -316,8 +315,10 @@ export function addWorkingDaysRu(startDate: Date | string, workingDays: number):
 	return current;
 }
 
-export const formatKopecks = (kopecks: number | bigint): string => formatKopecksToRub(kopecks);
-export const formatKopecksToRubles = formatKopecks;
+export {
+	formatKopecksToRub as formatKopecks,
+	formatKopecksToRub as formatKopecksToRubles,
+} from "@dental/shared";
 
 export function calcNetRevenueKopecks(patientPriceKopecks: number, labCostKopecks: number): number {
 	return Math.max(0, patientPriceKopecks - labCostKopecks);

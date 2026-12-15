@@ -84,6 +84,4 @@ export function formatRubCurrency(kopecks: number): string {
 	return formatKopecksRu(Math.round(kopecks));
 }
 
-export function formatKopecksToRublesPlain(kopecks: number): string {
-	return formatKopecksToRubles(kopecks).replace(".", ",");
-}
+export { formatKopecksPlainCommaRu as formatKopecksToRublesPlain } from "@dental/shared";

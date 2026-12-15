@@ -13,11 +13,7 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 	kopecksToNumericString,
-	formatKopecksToRubles as formatKopecksToRublesShared,
-	formatKopecksRu,
 	calculatePercentDiscountKopecks,
-	percentageOfKopecks,
-	type Kopecks,
 } from "@dental/shared";
 
 export {
@@ -71,10 +67,7 @@ export function getTierDefinition(tierId: string): LoyaltyTierDefinition {
 	return LOYALTY_TIER_PRESETS.find((t) => t.id === tierId) ?? defaultTier;
 }
 
-export function formatKopecksToRubles(kopecks: number): string {
-	const rub = Math.floor(kopecksToRubles(Math.max(0, kopecks)));
-	return `${rub.toLocaleString("ru-RU")} ₽`;
-}
+export { formatKopecksHumanRu as formatKopecksToRubles } from "@dental/shared";
 
 export interface TierProgressionResult {
 	readonly currentTier: LoyaltyTierDefinition; readonly nextTier: LoyaltyTierDefinition | null; readonly lifetimeSpentKop: number; readonly lifetimeSpentRub: number; readonly progressPercent: number; readonly remainingToNextTierKop: number; readonly remainingToNextTierRub: number;

@@ -69,6 +69,7 @@ export const UI_PURITY_RULE_KEYS = [
 	"reverse_auth_token_order",
 	"swallowed_fetch_or_json_fallback",
 	"browser_blocking_dialog",
+	"duplicate_format_kopecks_clone",
 ];
 
 /**
@@ -141,6 +142,10 @@ export const UI_PURITY_GUIDANCE = {
 	raw_modal_overlay_outside_ui_kit:
 		"[ЧТО НАРУШЕНО] Ручной модальный оверлей `fixed inset-0` вне `ResponsiveModalSurface` / `DenteDrawer`. -> " +
 		"[КАК ЧИНИТЬ] Переведи на `<ResponsiveModalSurface>` или `<DenteDrawer>` (для non-modal фонов поставь `data-fullscreen-backdrop='true'`).",
+	duplicate_format_kopecks_clone:
+		"[ЧТО НАРУШЕНО] Локальное объявление `function formatKopecks*` / `const formatKopecks*` вне канонического SSOT (`packages/shared/src/money.ts`, `apps/api/src/lib/moneyBigint.ts`). -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] Клоны форматирования денег порождают float-дрейф `/ 100`, молчаливое зануление отрицательных долгов (`Math.max(0, ...)`) и конфликтующие форматы под одним именем (MINE-45 / Мандаты 8bf, 8bm). -> " +
+		"[КАК ЧИНИТЬ] Удали локальное объявление и используй прямой импорт или чистый реэкспорт `export { ... } from \"@dental/shared\"`.",
 };
 
 function extractStaticStringsFromExpr(node, out = []) {
@@ -222,6 +227,9 @@ export function scanTsxUiPurity(filePath, content) {
 	const scriptKind = filePath.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TSX;
 	const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, scriptKind);
 	const normalizedPath = filePath.replace(/\\/g, "/");
+	const isMoneyFormatterSsot =
+		/(?:^|\/)packages\/shared\/src\/money\.ts$/.test(normalizedPath) ||
+		/(?:^|\/)apps\/api\/src\/lib\/moneyBigint\.ts$/.test(normalizedPath);
 	const trackUiKitMigration =
 		normalizedPath.includes("/") &&
 		!/\.(?:test|spec)\.[jt]sx?$/i.test(normalizedPath) &&
@@ -724,6 +732,31 @@ export function scanTsxUiPurity(filePath, content) {
 				node.parent ? node.parent.getText(sf) : node.text,
 				`Клинический модуль использует denteAdminSecretRequestHeaders вместо denteClinicalReadHeaders()/denteClinicalMutationHeaders() (Мандат 8bo)!`,
 			);
+		}
+
+		// 7e. Duplicate `formatKopecks*` clone declarations outside SSOT (H-63 / MINE-45)
+		if (!isMoneyFormatterSsot) {
+			if (ts.isFunctionDeclaration(node) && node.name && /^formatKopecks/.test(node.name.text)) {
+				push(
+					"duplicate_format_kopecks_clone",
+					node.getStart(sf),
+					`function ${node.name.text}`,
+					node.getText(sf).split("\n")[0] || `function ${node.name.text}`,
+					`Клон ${node.name.text}() вне SSOT! Удали локальное объявление и импортируй/реэкспортируй чистый BigInt-форматтер из @dental/shared (packages/shared/src/money.ts).`,
+				);
+			} else if (
+				ts.isVariableDeclaration(node) &&
+				ts.isIdentifier(node.name) &&
+				/^formatKopecks/.test(node.name.text)
+			) {
+				push(
+					"duplicate_format_kopecks_clone",
+					node.getStart(sf),
+					`const ${node.name.text}`,
+					node.getText(sf).split("\n")[0] || `const ${node.name.text}`,
+					`Клон ${node.name.text} вне SSOT! Замени на прямой импорт или чистый реэкспорт export { ... } from "@dental/shared".`,
+				);
+			}
 		}
 
 		ts.forEachChild(node, (child) => visit(child, ctx));
