@@ -170,7 +170,7 @@ describe("H-49 P2 + H-42: Odontogram 3.0 Core", () => {
 						toothOrArea: "191",
 						surfaces: ["occlusal"],
 						status: "Crown",
-						diagnosisOrFinding: "Сверхкомплектный зуб 191",
+						visualRegionNote: "Сверхкомплектный зуб 191",
 						indication: "По показаниям",
 						plannedAction: "Коронка",
 					},

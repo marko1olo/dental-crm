@@ -406,7 +406,7 @@ export function buildTreatmentPlanPayload(input: {
 						toothOrArea: tooth,
 						surfaces: ["not_applicable"],
 						status: "planned",
-						diagnosisOrFinding: diagnosisSummary.slice(0, 500),
+						visualRegionNote: diagnosisSummary.slice(0, 500),
 						indication: svc.slice(0, 500),
 						plannedAction: svc.slice(0, 500),
 						prognosis: null,
@@ -420,7 +420,7 @@ export function buildTreatmentPlanPayload(input: {
 						toothOrArea: teethOrArea.slice(0, 80) || "Полость рта",
 						surfaces: ["not_applicable"],
 						status: "planned",
-						diagnosisOrFinding: diagnosisSummary.slice(0, 500),
+						visualRegionNote: diagnosisSummary.slice(0, 500),
 						indication: "Лечение по утверждённому плану",
 						plannedAction: String(
 							plannedStages[0]?.plannedServices ?? "Лечение",

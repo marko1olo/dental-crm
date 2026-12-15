@@ -146,7 +146,7 @@ export function clinicalToothRowsTable(rows: readonly ClinicalToothRow[]) {
 			(item) =>
 				`<tr>${cell(item.toothOrArea)}${cell(item.surfaces.map(clinicalToothSurfaceLabel).join(", "))}${cell(
 					clinicalToothStatusLabel(item.status),
-				)}${cell(item.diagnosisOrFinding)}${cell(item.indication)}${cell(item.plannedAction)}${cell(item.prognosis)}${cell(
+				)}${cell(item.visualRegionNote)}${cell(item.indication)}${cell(item.plannedAction)}${cell(item.prognosis)}${cell(
 					item.periodontalStatus,
 				)}${cell(item.implantOrProstheticNotes)}${cell(item.orthodonticNotes)}</tr>`,
 		)
@@ -157,7 +157,7 @@ export function clinicalToothRowsTable(rows: readonly ClinicalToothRow[]) {
       <th>Зуб/сегмент</th>
       <th>Поверхности</th>
       <th>Статус</th>
-      <th>Диагноз/находка</th>
+      <th>Находка</th>
       <th>Показание</th>
       <th>Действие</th>
       <th>Прогноз</th>

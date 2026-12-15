@@ -495,7 +495,7 @@ describe("сумма счёта не теряется по дороге в ба�
 							toothOrArea: "36",
 							surfaces: ["occlusal"],
 							status: "caries",
-							diagnosisOrFinding:
+							visualRegionNote:
 								"Разрушение коронковой части более половины объёма",
 							indication: "Показано восстановление коронкой",
 							plannedAction: "Изготовление цельнокерамической коронки",

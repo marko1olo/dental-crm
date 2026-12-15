@@ -10,9 +10,12 @@
  *   - apps/website
  *   - apps/api/src/routes/analytics (added 2026-12-16, ROT-027)
  *   - apps/web/src/utils/demoModeModules (added 2026-12-16, ROT-027)
- * NOTE: the diagnosisOrFinding identifier rule is still scoped to the
- * roots above; prod occurrences in ai/vision/db/documents/shared are
- * enumerated in ROT-027 and pending the field rename to visualRegionNote.
+ * NOTE (ROT-027, 2026-12-16): phrase rules scan DEFAULT_SCAN_ROOTS below.
+ * The diagnosisOrFinding identifier rule applies ONLY to presentation
+ * roots (PRESENTATION_SCAN_ROOTS): boundary parsers in ai/vision, db
+ * queries, shared document extractors and web imaging hooks legitimately
+ * READ the legacy key from historical stored JSON / LLM output, while
+ * producers and presenters must use visualRegionNote.
  *
  * Blocks prohibited phrases & legacy diagnostic identifiers:
  *   - "Клиническое заключение ИИ"
@@ -34,6 +37,22 @@ export const DEFAULT_SCAN_ROOTS = [
 	"apps/website",
 	"apps/api/src/routes/analytics",
 	"apps/web/src/utils/demoModeModules",
+	"apps/api/src/ai",
+	"apps/api/src/db",
+	"apps/api/src/documents",
+	"packages/shared/src/documents",
+	"apps/web/src/components/imaging",
+	"apps/web/src/components/clinicalAiPersonalize",
+	"apps/web/src/hooks/domains/documents",
+];
+
+export const PRESENTATION_SCAN_ROOTS = [
+	"apps/api/src/routes/imaging",
+	"apps/web/src/components/radiology",
+	"apps/website",
+	"apps/api/src/routes/analytics",
+	"apps/web/src/utils/demoModeModules",
+	"apps/api/src/documents/templates/renderUtilsModules",
 ];
 
 export const MED_DEVICE_REDLINE_RULES = [
@@ -68,6 +87,11 @@ export const MED_DEVICE_REDLINE_RULES = [
 		message: "Запрещённое поле «diagnosisOrFinding» в рентген/радиологии — используйте «visualRegionNote» (MINE-10).",
 	},
 ];
+
+export const REDLINE_IDENTIFIER_RULE_ID = "redline-diagnosis-or-finding-imaging";
+export const REDLINE_PHRASE_RULES = MED_DEVICE_REDLINE_RULES.filter(
+	(rule) => rule.id !== REDLINE_IDENTIFIER_RULE_ID,
+);
 
 const SOURCE_EXTENSIONS = new Set([
 	".ts",
@@ -136,9 +160,13 @@ export function auditMedDeviceRedlines({
 		const relPath = path.relative(resolvedRoot, absFile).split(path.sep).join("/");
 		const text = fs.readFileSync(absFile, "utf8");
 		const lines = text.split(/\r?\n/);
+		const isPresentation = PRESENTATION_SCAN_ROOTS.some(
+			(root) => relPath === root || relPath.startsWith(`${root}/`),
+		);
+		const rulesForFile = isPresentation ? MED_DEVICE_REDLINE_RULES : REDLINE_PHRASE_RULES;
 		for (let i = 0; i < lines.length; i++) {
 			const line = lines[i] ?? "";
-			for (const rule of MED_DEVICE_REDLINE_RULES) {
+			for (const rule of rulesForFile) {
 				if (rule.pattern.test(line)) {
 					violations.push({
 						ruleId: rule.id,

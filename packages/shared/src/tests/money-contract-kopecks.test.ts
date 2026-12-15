@@ -93,7 +93,7 @@ const TOOTH_ROWS = [
 		toothOrArea: "36",
 		surfaces: ["occlusal"],
 		status: "caries",
-		diagnosisOrFinding: "Кариес дентина",
+		visualRegionNote: "Кариес дентина",
 		indication: "Боль при накусывании",
 		plannedAction: "Пломбирование композитом",
 	},

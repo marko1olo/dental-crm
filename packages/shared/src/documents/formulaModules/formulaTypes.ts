@@ -12,6 +12,8 @@ export interface ClinicalToothRowInput {
 	toothOrArea: string;
 	status?: string | undefined;
 	surfaces?: string[] | undefined;
+	visualRegionNote?: string | undefined;
+	// Legacy-ключ исторических payloads/документов; новые продюсеры пишут visualRegionNote.
 	diagnosisOrFinding?: string | undefined;
 	plannedAction?: string | undefined;
 }

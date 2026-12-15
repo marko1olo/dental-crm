@@ -73,10 +73,13 @@ export function buildConsolidatedTeethMap(options: GraphicalDentalFormulaOptions
 					const rawSurfaces = Array.isArray(rawRow["surfaces"])
 						? rawRow["surfaces"].filter((s): s is string => typeof s === "string")
 						: undefined;
+					// Канон — visualRegionNote; legacy-ключ — только исторические payloads.
 					const rawDiagnosis =
-						typeof rawRow["diagnosisOrFinding"] === "string"
-							? rawRow["diagnosisOrFinding"]
-							: undefined;
+						typeof rawRow["visualRegionNote"] === "string"
+							? rawRow["visualRegionNote"]
+							: typeof rawRow["diagnosisOrFinding"] === "string"
+								? rawRow["diagnosisOrFinding"]
+								: undefined;
 					const rawPlanned =
 						typeof rawRow["plannedAction"] === "string" ? rawRow["plannedAction"] : undefined;
 					map.set(n, {

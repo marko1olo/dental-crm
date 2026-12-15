@@ -301,7 +301,7 @@ describe("Document UKEP / UNEP & GOST Digital Signature Rigor", () => {
 							toothOrArea: "46",
 							surfaces: ["occlusal" as const],
 							status: "implant" as const, // Исходно: имплантат
-							diagnosisOrFinding: "К08.1 Адентия",
+							visualRegionNote: "К08.1 Адентия",
 							indication: "Имплантация",
 							plannedAction: "Dentium SuperLine",
 							prognosis: "Благоприятный",

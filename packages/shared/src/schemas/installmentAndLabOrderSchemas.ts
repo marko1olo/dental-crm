@@ -307,11 +307,11 @@ export const canonicalClinicalToothStatusSchema =
 
 export const clinicalToothStateSchema = z.enum(CLINICAL_TOOTH_STATE_VALUES);
 
-export const clinicalToothRowSchema = z.object({
+const clinicalToothRowObjectSchema = z.object({
 	toothOrArea: z.string().trim().min(1).max(80),
 	surfaces: z.array(clinicalToothSurfaceSchema).min(1).max(8),
 	status: clinicalToothStatusSchema,
-	diagnosisOrFinding: z.string().trim().min(1).max(500),
+	visualRegionNote: z.string().trim().min(1).max(500),
 	indication: z.string().trim().min(1).max(500),
 	plannedAction: z.string().trim().min(1).max(500),
 	prognosis: z.string().trim().max(300).nullable().optional(),
@@ -319,6 +319,28 @@ export const clinicalToothRowSchema = z.object({
 	implantOrProstheticNotes: z.string().trim().max(300).nullable().optional(),
 	orthodonticNotes: z.string().trim().max(300).nullable().optional(),
 }).strict();
+
+// ROT-027: каноническое поле — visualRegionNote. Исторические payloads с
+// legacy-ключом diagnosisOrFinding принимаются на границе и нормализуются.
+function normalizeLegacyToothRow(raw: unknown): unknown {
+	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return raw;
+	const normalized: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(raw)) {
+		if (key === "diagnosisOrFinding") {
+			if (normalized["visualRegionNote"] === undefined) {
+				normalized["visualRegionNote"] = value;
+			}
+		} else {
+			normalized[key] = value;
+		}
+	}
+	return normalized;
+}
+
+export const clinicalToothRowSchema = z.preprocess(
+	normalizeLegacyToothRow,
+	clinicalToothRowObjectSchema,
+);
 
 export type ClinicalToothRow = z.infer<typeof clinicalToothRowSchema>;
 

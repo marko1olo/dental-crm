@@ -178,7 +178,7 @@ describe("Wave 108 — API Mock Purity & Outpatient Sovereignty Gates", () => {
 							toothOrArea: "16",
 							surfaces: ["occlusal"],
 							status: "caries",
-							diagnosisOrFinding: "Кариес дентина глубокий",
+							visualRegionNote: "Кариес дентина глубокий",
 							indication: "Пломбирование",
 							plannedAction: "Препарирование и композитная реставрация",
 							prognosis: "благоприятный",

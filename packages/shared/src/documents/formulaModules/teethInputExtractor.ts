@@ -37,22 +37,23 @@ export function extractTeethMapFromInput(
 						: Number.NaN;
 			if (Number.isFinite(toothNum)) {
 				const rawStatus = row["status"];
-				const rawDiagOrFinding = row["diagnosisOrFinding"];
+				// Канон — visualRegionNote; legacy-ключ читается только для исторических payloads.
+				const rawVisualNote = row["visualRegionNote"] ?? row["diagnosisOrFinding"];
 				const rawStatusCode = row["statusCode"];
 				const rawDiagText = row["diagnosisText"];
 				const status =
 					typeof rawStatus === "string" && rawStatus
 						? rawStatus
-						: typeof rawDiagOrFinding === "string" && rawDiagOrFinding
-							? rawDiagOrFinding
+						: typeof rawVisualNote === "string" && rawVisualNote
+							? rawVisualNote
 							: "sound";
 				const statusCode =
 					typeof rawStatusCode === "string" && rawStatusCode
 						? rawStatusCode
 						: undefined;
 				const diagnosisText =
-					typeof rawDiagOrFinding === "string" && rawDiagOrFinding
-						? rawDiagOrFinding
+					typeof rawVisualNote === "string" && rawVisualNote
+						? rawVisualNote
 						: typeof rawDiagText === "string" && rawDiagText
 							? rawDiagText
 							: undefined;

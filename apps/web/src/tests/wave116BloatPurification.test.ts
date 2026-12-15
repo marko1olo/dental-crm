@@ -101,7 +101,7 @@ describe("Wave 116: Hospital Bloat & Commission Purification (Mandates 8a–8q)"
 					toothOrArea: "16",
 					surfaces: ["occlusal" as const],
 					status: "completed" as const,
-					diagnosisOrFinding: "Кариес эмали",
+					visualRegionNote: "Кариес эмали",
 					indication: "Лечение кариеса",
 					plannedAction: "Пломбирование",
 				},

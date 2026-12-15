@@ -193,7 +193,7 @@ describe("documentPayloadForKind: Comprehensive Payload Generators", () => {
 				toothOrArea: "16",
 				surfaces: ["O"],
 				status: "Caries",
-				diagnosisOrFinding: "К02.1 Кариес дентина",
+				visualRegionNote: "К02.1 Кариес дентина",
 				indication: "Кариозная полость",
 				plannedAction: "Пломбирование",
 			},
