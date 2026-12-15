@@ -49,18 +49,27 @@ if (-not $scriptRoot) {
     $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 }
 
-# Resolve DataDir
+# Resolve DataDir (prefer canonical pgdata if present, else data\pg18)
 if (-not $DataDir) {
     $candidates = @(
+        "$env:ProgramData\DenteCRM\pgdata",
         "$env:ProgramData\DenteCRM\data\pg18",
         "$env:ProgramData\DenteCRM\data",
         (Join-Path $scriptRoot "..\..\.data\pg18"),
         (Join-Path $scriptRoot "..\..\..\.data\pg18")
     )
     foreach ($cand in $candidates) {
-        if ($cand -and (Test-Path $cand)) {
+        if ($cand -and (Test-Path (Join-Path $cand "PG_VERSION"))) {
             $DataDir = (Resolve-Path $cand).Path
             break
+        }
+    }
+    if (-not $DataDir) {
+        foreach ($cand in $candidates) {
+            if ($cand -and (Test-Path $cand)) {
+                $DataDir = (Resolve-Path $cand).Path
+                break
+            }
         }
     }
     if (-not $DataDir) {
@@ -370,13 +379,15 @@ function Sync-PostgresConf {
             } else {
                 $content += "`r`nport = $Port`r`n"
             }
-            # Ensure safe connection defaults
-            if ($content -notmatch "(?m)^\s*listen_addresses") {
+            # Enforce loopback-only PostgreSQL binding (127.0.0.1) so :5432/:5438 is never exposed on LAN
+            if ($content -match "(?m)^\s*listen_addresses\s*=") {
+                $content = $content -replace "(?m)^\s*listen_addresses\s*=.*$", "listen_addresses = '127.0.0.1'"
+            } else {
                 $content += "`r`nlisten_addresses = '127.0.0.1'`r`n"
             }
             $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
             [System.IO.File]::WriteAllText($confFile, $content, $utf8NoBom)
-            Write-PreflightLog "Updated postgresql.conf with port = $Port" "INFO"
+            Write-PreflightLog "Updated postgresql.conf with port = $Port and listen_addresses = '127.0.0.1'" "INFO"
         }
     }
 }
@@ -394,9 +405,14 @@ function Sync-EnvFile {
         }
         $defaultEnv = @"
 NODE_ENV=production
+DENTE_NODE_ROLE=server_host
 API_HOST=0.0.0.0
-PORT=4000
-API_PORT=4000
+PORT=4443
+API_PORT=4443
+DENTE_LAN_HTTPS_ENABLED=1
+DENTE_LAN_HTTPS_PORT=4443
+DENTE_PG_HOST=127.0.0.1
+WEB_ORIGIN=https://dente.local:4443,https://localhost:4443,https://127.0.0.1:4443
 POSTGRES_USER=dental
 POSTGRES_PASSWORD=dental
 POSTGRES_DB=dental_crm
@@ -405,11 +421,16 @@ PGPORT=$Port
 DATABASE_URL=postgres://dental:dental@127.0.0.1:$Port/dental_crm
 DENTE_DATA_DIR=$env:ProgramData\DenteCRM\data
 DENTE_CONFIG_DIR=$env:ProgramData\DenteCRM
+DENTE_LAN_TLS_CERT_PATH=$env:ProgramData\DenteCRM\lan-tls\leaf-cert.pem
+DENTE_LAN_TLS_KEY_PATH=$env:ProgramData\DenteCRM\lan-tls\leaf-key.pem
+DENTE_LAN_CA_CERT_PATH=$env:ProgramData\DenteCRM\lan-tls\ca-cert.pem
 DOCUMENT_STORAGE_PATH=$env:ProgramData\DenteCRM\data\storage\documents
 ATTACHMENT_STORAGE_PATH=$env:ProgramData\DenteCRM\data\storage\attachments
+MEDIA_VAULT_PATH=$env:ProgramData\DenteCRM\media-vault
 "@
-        [System.IO.File]::WriteAllText($Path, $defaultEnv, [System.Text.Encoding]::UTF8)
-        Write-PreflightLog "Generated baseline dente.env at '$Path' pointing to port $Port" "INFO"
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($Path, $defaultEnv, $utf8NoBom)
+        Write-PreflightLog "Generated baseline dente.env at '$Path' pointing to 127.0.0.1:$Port" "INFO"
         return
     }
 
@@ -441,7 +462,8 @@ ATTACHMENT_STORAGE_PATH=$env:ProgramData\DenteCRM\data\storage\attachments
     if (-not $updatedPgPort) { $newLines += "PGPORT=$Port" }
 
     $finalContent = ($newLines -join "`r`n") + "`r`n"
-    [System.IO.File]::WriteAllText($Path, $finalContent, [System.Text.Encoding]::UTF8)
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Path, $finalContent, $utf8NoBom)
     Write-PreflightLog "Synchronized dente.env: DATABASE_URL pointing to 127.0.0.1:$Port (PGPORT=$Port)" "INFO"
 }
 
@@ -497,8 +519,7 @@ if ($StartPostgres) {
     $statusCheck = Test-PortListening -Port $activePort
     if (-not $statusCheck.IsListening) {
         try {
-            $pgLog = Join-Path (Split-Path -Parent $DataDir) "..\logs\postgres.log"
-            $pgArgs = @("-D", "`"$DataDir`"", "-p", "$activePort")
+            $pgArgs = @("-D", "`"$DataDir`"", "-p", "$activePort", "-h", "127.0.0.1")
             Write-PreflightLog "Launching: $postgresExe $($pgArgs -join ' ')"
             
             Start-Process -FilePath $postgresExe -ArgumentList $pgArgs -WindowStyle Hidden
@@ -533,6 +554,17 @@ if ($StartPostgres) {
 # -----------------------------------------------------------------------------
 # 7. VERIFY DATABASE 'dental_crm' & EXECUTE MIGRATIONS (DEFECT 3)
 # -----------------------------------------------------------------------------
+function Set-DenteNodePath {
+    $candidates = @(
+        (Join-Path $scriptRoot "..\node_modules"),
+        (Join-Path $scriptRoot "..\server\node_modules"),
+        (Join-Path $scriptRoot "..\..\node_modules"),
+        (Join-Path $scriptRoot "..\..\..\node_modules")
+    )
+    $valid = $candidates | Where-Object { Test-Path $_ }
+    if ($valid) { $env:NODE_PATH = ($valid -join ";") }
+}
+
 function Ensure-DatabaseExists {
     param(
         [int]$Port,
@@ -634,16 +666,7 @@ run().catch((err) => {
 "@
 
     try {
-        $nodePathCandidates = @(
-            (Join-Path $scriptRoot "..\node_modules"),
-            (Join-Path $scriptRoot "..\server\node_modules"),
-            (Join-Path $scriptRoot "..\..\node_modules"),
-            (Join-Path $scriptRoot "..\..\..\node_modules")
-        )
-        $validNodePaths = $nodePathCandidates | Where-Object { Test-Path $_ }
-        if ($validNodePaths) {
-            $env:NODE_PATH = ($validNodePaths -join ";")
-        }
+        Set-DenteNodePath
         $env:TARGET_PG_PORT = "$Port"
 
         $pinfo = New-Object System.Diagnostics.ProcessStartInfo
@@ -719,17 +742,7 @@ function Invoke-Migrations {
     Write-PreflightLog "Executing database migrations via $migrateScript on port $Port..." "INFO"
     $env:DATABASE_URL = "postgres://dental:dental@127.0.0.1:$Port/dental_crm"
     $env:PGPORT = "$Port"
-
-    $nodePathCandidates = @(
-        (Join-Path $scriptRoot "..\node_modules"),
-        (Join-Path $scriptRoot "..\server\node_modules"),
-        (Join-Path $scriptRoot "..\..\node_modules"),
-        (Join-Path $scriptRoot "..\..\..\node_modules")
-    )
-    $validNodePaths = $nodePathCandidates | Where-Object { Test-Path $_ }
-    if ($validNodePaths) {
-        $env:NODE_PATH = ($validNodePaths -join ";")
-    }
+    Set-DenteNodePath
 
     try {
         $pinfo = New-Object System.Diagnostics.ProcessStartInfo

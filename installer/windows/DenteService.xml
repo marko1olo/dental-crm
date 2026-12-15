@@ -1,17 +1,17 @@
 <service>
   <!-- DENTE Dental CRM — WinSW v3.0 x64 Windows Service Configuration -->
-  <id>DenteCRMService</id>
-  <name>DENTE Dental CRM Server</name>
-  <description>DENTE Dental CRM — Высокопроизводительный сервер медицинской системы и базы данных (Fastify + PostgreSQL). Работает в Session 0 автономно под LocalSystem до входа пользователя в Windows, устойчив к блокировке экрана Win+L и выходу пользователей.</description>
+  <id>DenteClinicServerSvc</id>
+  <name>DENTE Clinic Server</name>
+  <description>DENTE Dental CRM — Сервер клиники и база данных PostgreSQL 18 (HTTPS :4443). Работает в Session 0 автономно под LocalSystem до входа пользователя в Windows, устойчив к блокировке экрана Win+L и сбоям питания.</description>
 
   <!-- Process Execution in Session 0 -->
   <executable>%BASE%\bin\node\node.exe</executable>
   <arguments>--max-old-space-size=2048 "%BASE%\scripts\service-bootstrap.mjs"</arguments>
   <workingdirectory>%BASE%</workingdirectory>
 
-  <!-- Service Startup & Account Security -->
+  <!-- Service Startup & Account Security (Immediate Automatic start before logon) -->
   <startmode>Automatic</startmode>
-  <delayedAutoStart>true</delayedAutoStart>
+  <delayedAutoStart>false</delayedAutoStart>
   <priority>Normal</priority>
   <stoptimeout>20 sec</stoptimeout>
   <stopparentprocessfirst>false</stopparentprocessfirst>
@@ -42,16 +42,24 @@
     <zipDateFormat>yyyyMMdd</zipDateFormat>
   </log>
 
-  <!-- Session 0 Environment Configuration -->
+  <!-- Session 0 Environment Configuration (Unified LAN HTTPS :4443, PG strictly 127.0.0.1) -->
   <env name="NODE_ENV" value="production" />
-  <env name="PORT" value="4000" />
-  <env name="API_PORT" value="4000" />
+  <env name="DENTE_NODE_ROLE" value="server_host" />
+  <env name="PORT" value="4443" />
+  <env name="API_PORT" value="4443" />
   <env name="API_HOST" value="0.0.0.0" />
-  <env name="WEB_ORIGIN" value="http://localhost:4000,http://127.0.0.1:4000" />
+  <env name="DENTE_LAN_HTTPS_ENABLED" value="1" />
+  <env name="DENTE_LAN_HTTPS_PORT" value="4443" />
+  <env name="DENTE_PG_HOST" value="127.0.0.1" />
+  <env name="WEB_ORIGIN" value="https://dente.local:4443,https://localhost:4443,https://127.0.0.1:4443" />
   <env name="DENTE_DATA_DIR" value="C:\ProgramData\DenteCRM\data" />
   <env name="DENTE_CONFIG_DIR" value="C:\ProgramData\DenteCRM" />
   <env name="DENTE_ENV_FILE" value="C:\ProgramData\DenteCRM\dente.env" />
+  <env name="DENTE_LAN_TLS_CERT_PATH" value="C:\ProgramData\DenteCRM\lan-tls\leaf-cert.pem" />
+  <env name="DENTE_LAN_TLS_KEY_PATH" value="C:\ProgramData\DenteCRM\lan-tls\leaf-key.pem" />
+  <env name="DENTE_LAN_CA_CERT_PATH" value="C:\ProgramData\DenteCRM\lan-tls\ca-cert.pem" />
   <env name="DOCUMENT_STORAGE_PATH" value="C:\ProgramData\DenteCRM\data\storage\documents" />
   <env name="ATTACHMENT_STORAGE_PATH" value="C:\ProgramData\DenteCRM\data\storage\attachments" />
+  <env name="MEDIA_VAULT_PATH" value="C:\ProgramData\DenteCRM\media-vault" />
   <env name="PATH" value="%BASE%\bin\node;%BASE%\bin\postgres\bin;%PATH%" />
 </service>

@@ -6,7 +6,7 @@
     Periodically checks DENTE service responsiveness via Get-Service and TCP socket probe.
     Provides 1-click access to web client, logs, service control, and displays
     Russian service status indicators:
-    - «Работает (Порт 4000)»
+    - «Работает (Порт 4443)»
     - «Остановлена»
     - «Ошибка запуска»
 #>
@@ -22,14 +22,16 @@ if (-not $scriptRoot) {
 # -----------------------------------------------------------------------------
 # 1. RESOLVE CONFIGURATION & PORT
 # -----------------------------------------------------------------------------
-$port = 4000
+$port = 4443
+$scheme = "https"
 $envPath = "$env:ProgramData\DenteCRM\dente.env"
 if (Test-Path $envPath) {
     $content = Get-Content $envPath -ErrorAction SilentlyContinue
     foreach ($line in $content) {
         if ($line -match "^PORT=(\d+)") {
             $port = [int]$matches[1]
-            break
+        } elseif ($line -match "^DENTE_LAN_HTTPS_ENABLED=0\s*$") {
+            $scheme = "http"
         }
     }
 }
@@ -38,9 +40,9 @@ if (Test-Path $envPath) {
 # 2. SERVICE HEALTH AUDIT FUNCTION
 # -----------------------------------------------------------------------------
 function Get-DenteServiceHealth {
-    param([int]$WebPort = 4000)
+    param([int]$WebPort = 4443)
 
-    $svc = Get-Service -Name "DenteService", "DenteCRMService" -ErrorAction SilentlyContinue | Select-Object -First 1
+    $svc = Get-Service -Name "DenteClinicServerSvc", "DenteCRMService", "DenteService" -ErrorAction SilentlyContinue | Select-Object -First 1
 
     if (-not $svc) {
         return @{
@@ -49,7 +51,7 @@ function Get-DenteServiceHealth {
             StatusCode   = "NotFound"
             IconColor    = [System.Drawing.Color]::FromArgb(156, 163, 175) # Gray
             BalloonTitle = "DENTE CRM: Служба не установлена"
-            BalloonBody  = "Служба DenteService / DenteCRMService не найдена в реестре Windows."
+            BalloonBody  = "Служба DenteClinicServerSvc не найдена в реестре Windows."
             ServiceName  = $null
             IsRunning    = $false
         }
@@ -164,7 +166,7 @@ $contextMenu.Items.Add("-") | Out-Null
 $menuOpen = $contextMenu.Items.Add("Открыть DENTE CRM")
 $menuOpen.Font = New-Object System.Drawing.Font($menuOpen.Font, [System.Drawing.FontStyle]::Bold)
 $menuOpen.Add_Click({
-    Start-Process "http://localhost:$port"
+    Start-Process "${scheme}://localhost:$port"
 })
 
 $menuStatus = $contextMenu.Items.Add("Проверить состояние службы")
@@ -177,7 +179,7 @@ $menuStatus.Add_Click({
 $menuToggleService = $contextMenu.Items.Add("Перезапустить службу DENTE")
 $menuToggleService.Add_Click({
     $health = Get-DenteServiceHealth -WebPort $port
-    $targetName = if ($health.ServiceName) { $health.ServiceName } else { "DenteCRMService" }
+    $targetName = if ($health.ServiceName) { $health.ServiceName } else { "DenteClinicServerSvc" }
     
     if ($health.IsRunning) {
         try {
@@ -220,7 +222,7 @@ $notifyIcon.ContextMenuStrip = $contextMenu
 
 # Double click action
 $notifyIcon.Add_DoubleClick({
-    Start-Process "http://localhost:$port"
+    Start-Process "${scheme}://localhost:$port"
 })
 
 # -----------------------------------------------------------------------------

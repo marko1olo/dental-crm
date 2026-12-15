@@ -25,13 +25,13 @@ echo ===========================================================================
 echo.
 echo Проверка фактического состояния службы...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-    "$port = 4000; " ^
+    "$port = 4443; " ^
     "$envFile = Join-Path $env:ProgramData 'DenteCRM\dente.env'; " ^
     "if (Test-Path $envFile) { " ^
     "    $m = Select-String -Path $envFile -Pattern '^PORT=(\d+)' | Select-Object -First 1; " ^
     "    if ($m) { $port = [int]$m.Matches.Groups[1].Value } " ^
     "}; " ^
-    "$svc = Get-Service -Name 'DenteService', 'DenteCRMService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
+    "$svc = Get-Service -Name 'DenteClinicServerSvc', 'DenteCRMService', 'DenteService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
     "if (-not $svc) { " ^
     "    Write-Host '  Состояние: Служба не установлена' -ForegroundColor Yellow; " ^
     "} elseif ($svc.Status -eq 'Running') { " ^
@@ -75,15 +75,15 @@ if "%CHOICE%"=="1" (
     echo.
     echo --- Подробная диагностика службы ---
     powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-        "$port = 4000; " ^
+        "$port = 4443; " ^
         "$envFile = Join-Path $env:ProgramData 'DenteCRM\dente.env'; " ^
         "if (Test-Path $envFile) { " ^
         "    $m = Select-String -Path $envFile -Pattern '^PORT=(\d+)' | Select-Object -First 1; " ^
         "    if ($m) { $port = [int]$m.Matches.Groups[1].Value } " ^
         "}; " ^
-        "$svc = Get-Service -Name 'DenteService', 'DenteCRMService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
+        "$svc = Get-Service -Name 'DenteClinicServerSvc', 'DenteCRMService', 'DenteService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
         "if (-not $svc) { " ^
-        "    Write-Host 'Статус: Служба DenteService / DenteCRMService не найдена в реестре Windows.' -ForegroundColor Yellow; " ^
+        "    Write-Host 'Статус: Служба DenteClinicServerSvc не найдена в реестре Windows.' -ForegroundColor Yellow; " ^
         "} else { " ^
         "    Write-Host ('Служба:      ' + $svc.Name) -ForegroundColor White; " ^
         "    Write-Host ('Отображение: ' + $svc.DisplayName) -ForegroundColor White; " ^
@@ -120,7 +120,7 @@ if "%CHOICE%"=="2" (
     echo.
     echo Запуск службы DENTE CRM...
     powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-        "$svc = Get-Service -Name 'DenteService', 'DenteCRMService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
+        "$svc = Get-Service -Name 'DenteClinicServerSvc', 'DenteCRMService', 'DenteService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
         "if ($svc) { Start-Service -Name $svc.Name; Write-Host ('Служба ' + $svc.Name + ' успешно запущена.') -ForegroundColor Green } " ^
         "else { Write-Host 'Служба не найдена!' -ForegroundColor Red }"
     pause
@@ -130,7 +130,7 @@ if "%CHOICE%"=="3" (
     echo.
     echo Остановка службы DENTE CRM...
     powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-        "$svc = Get-Service -Name 'DenteService', 'DenteCRMService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
+        "$svc = Get-Service -Name 'DenteClinicServerSvc', 'DenteCRMService', 'DenteService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
         "if ($svc) { Stop-Service -Name $svc.Name -Force; Write-Host ('Служба ' + $svc.Name + ' остановлена.') -ForegroundColor Yellow } " ^
         "else { Write-Host 'Служба не найдена!' -ForegroundColor Red }"
     pause
@@ -140,7 +140,7 @@ if "%CHOICE%"=="4" (
     echo.
     echo Перезапуск службы DENTE CRM...
     powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-        "$svc = Get-Service -Name 'DenteService', 'DenteCRMService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
+        "$svc = Get-Service -Name 'DenteClinicServerSvc', 'DenteCRMService', 'DenteService' -ErrorAction SilentlyContinue | Select-Object -First 1; " ^
         "if ($svc) { Restart-Service -Name $svc.Name -Force; Write-Host ('Служба ' + $svc.Name + ' успешно перезапущена.') -ForegroundColor Green } " ^
         "else { Write-Host 'Служба не найдена!' -ForegroundColor Red }"
     pause

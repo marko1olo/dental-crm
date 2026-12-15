@@ -7,7 +7,8 @@
 #define MyAppVersion "0.1.0"
 #define MyAppPublisher "DENTE Medical Systems"
 #define MyAppURL "https://dente.clinic"
-#define MyAppExeName "DenteService.exe"
+#define MyAppExeName "DenteClinicServerSvc.exe"
+#define MyServiceId "DenteClinicServerSvc"
 #define AppGuid "{{A5F2D981-6C04-4F2A-98C3-DENTE0000001}}"
 
 [Setup]
@@ -51,8 +52,13 @@ Name: "{app}\node_modules"
 Name: "{app}\web"
 Name: "{app}\scripts"
 
-; Persistent ProgramData directory structure (Clinical data & logs)
+; Persistent ProgramData directory structure (Clinical data, TLS CA, PG18 & logs)
 Name: "{commonappdata}\DenteCRM"
+Name: "{commonappdata}\DenteCRM\lan-tls"
+Name: "{commonappdata}\DenteCRM\pgdata"
+Name: "{commonappdata}\DenteCRM\media-vault"
+Name: "{commonappdata}\DenteCRM\warm-standby"
+Name: "{commonappdata}\DenteCRM\backups"
 Name: "{commonappdata}\DenteCRM\data"
 Name: "{commonappdata}\DenteCRM\data\pg18"
 Name: "{commonappdata}\DenteCRM\data\storage"
@@ -63,8 +69,8 @@ Name: "{commonappdata}\DenteCRM\logs"
 
 [Files]
 ; Windows Service wrapper configuration and binary directly in {app}
-Source: "DenteService.xml"; DestDir: "{app}"; Flags: ignoreversion
-Source: "bin\winsw\WinSW-x64.exe"; DestDir: "{app}"; DestName: "DenteService.exe"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "DenteService.xml"; DestDir: "{app}"; DestName: "DenteClinicServerSvc.xml"; Flags: ignoreversion
+Source: "bin\winsw\WinSW-x64.exe"; DestDir: "{app}"; DestName: "DenteClinicServerSvc.exe"; Flags: ignoreversion skipifsourcedoesntexist
 
 ; Portable Node.js LTS runtime
 Source: "bin\node\*"; DestDir: "{app}\bin\node"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
@@ -88,6 +94,7 @@ Source: "..\..\apps\web\dist\*"; DestDir: "{app}\web"; Flags: ignoreversion recu
 ; Operational scripts & Crash recovery engine
 Source: "db-preflight.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "Setup-DenteLanNetwork.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "lan-tls-bootstrap.mjs"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "service-bootstrap.mjs"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "service-runner.cmd"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "open-dente.cmd"; DestDir: "{app}\scripts"; Flags: ignoreversion
@@ -113,29 +120,32 @@ Name: "{group}\Удалить {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{userstartup}\DENTE CRM Tray Monitor"; Filename: "{app}\scripts\DenteTray.vbs"; WorkingDir: "{app}\scripts"
 
 [Run]
-; 1. Configure clinic LAN network adapter (Public -> Private) and Defender Firewall
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Setup-DenteLanNetwork.ps1"""; StatusMsg: "Настройка брандмауэра Windows и профиля локальной сети..."; Flags: runhidden
+; 1. Configure clinic LAN network adapter (Public -> Private), Firewall HTTPS :4443 (block :5432), Defender Exclusions
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Setup-DenteLanNetwork.ps1"" -DataRoot ""{commonappdata}\DenteCRM"" -InstallDir ""{app}"""; StatusMsg: "Настройка брандмауэра Windows (HTTPS :4443), профиля сети и исключений Defender..."; Flags: runhidden
 
 ; 2. Execute DB preflight check (post-blackout lock recovery, 5432/5438 port check, cluster init)
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\db-preflight.ps1"" -DataDir ""{commonappdata}\DenteCRM\data\pg18"" -EnvFile ""{commonappdata}\DenteCRM\dente.env"" -StartPostgres"; StatusMsg: "Инициализация и предстартовая проверка PostgreSQL 18..."; Flags: runhidden
 
-; 3. Register WinSW Windows Service
-Filename: "{app}\DenteService.exe"; Parameters: "install"; StatusMsg: "Регистрация службы DenteCRMService в Windows..."; Flags: runhidden
+; 3. Register WinSW Windows Service (Session 0 Automatic)
+Filename: "{app}\DenteClinicServerSvc.exe"; Parameters: "install"; StatusMsg: "Регистрация службы {#MyServiceId} в Windows..."; Flags: runhidden
 
-; 4. Start WinSW Windows Service
-Filename: "{app}\DenteService.exe"; Parameters: "start"; StatusMsg: "Запуск службы DenteCRMService..."; Flags: runhidden
+; 4. Start WinSW Windows Service (generates Local Root CA if missing and binds HTTPS :4443)
+Filename: "{app}\DenteClinicServerSvc.exe"; Parameters: "start"; StatusMsg: "Запуск службы {#MyServiceId}..."; Flags: runhidden
 
-; 5. Launch Tray Monitor
+; 5. Ensure Local Root CA is imported into Trusted Root store after first service start
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Setup-DenteLanNetwork.ps1"" -ImportCaOnly -DataRoot ""{commonappdata}\DenteCRM"""; StatusMsg: "Импорт локального корневого сертификата клиники (Trusted Root CA)..."; Flags: runhidden
+
+; 6. Launch Tray Monitor
 Filename: "{app}\scripts\DenteTray.vbs"; Description: "Запустить монитор DENTE в системном трее"; Flags: postinstall nowait runhidden
 
-; 6. Open Web Application in default browser
+; 7. Open Web Application in default browser
 Filename: "{app}\scripts\open-dente.cmd"; Description: "Открыть DENTE CRM в браузере"; Flags: postinstall nowait skipifsilent unchecked
 
 [UninstallRun]
 ; 1. Stop Windows Service
-Filename: "{app}\DenteService.exe"; Parameters: "stop"; Flags: runhidden
+Filename: "{app}\DenteClinicServerSvc.exe"; Parameters: "stop"; Flags: runhidden
 ; 2. Uninstall Windows Service
-Filename: "{app}\DenteService.exe"; Parameters: "uninstall"; Flags: runhidden
+Filename: "{app}\DenteClinicServerSvc.exe"; Parameters: "uninstall"; Flags: runhidden
 ; 3. Terminate tray monitor
 Filename: "taskkill.exe"; Parameters: "/F /IM powershell.exe /FI ""WINDOWTITLE eq DenteTray*"""; Flags: runhidden
 
@@ -145,8 +155,11 @@ var
   ResultCode: Integer;
 begin
   Result := True;
-  // If service is running, attempt graceful stop before upgrade
+  // Stop current and legacy service names before upgrade
+  Exec('net.exe', 'stop DenteClinicServerSvc', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec('net.exe', 'stop DenteCRMService', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('sc.exe', 'delete DenteCRMService', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('net.exe', 'stop DenteService', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -170,10 +183,14 @@ begin
 
       EnvContent :=
         'NODE_ENV=production' + #13#10 +
+        'DENTE_NODE_ROLE=server_host' + #13#10 +
         'API_HOST=0.0.0.0' + #13#10 +
-        'PORT=4000' + #13#10 +
-        'API_PORT=4000' + #13#10 +
-        'WEB_ORIGIN=http://localhost:4000,http://127.0.0.1:4000' + #13#10 +
+        'PORT=4443' + #13#10 +
+        'API_PORT=4443' + #13#10 +
+        'DENTE_LAN_HTTPS_ENABLED=1' + #13#10 +
+        'DENTE_LAN_HTTPS_PORT=4443' + #13#10 +
+        'DENTE_PG_HOST=127.0.0.1' + #13#10 +
+        'WEB_ORIGIN=https://dente.local:4443,https://localhost:4443,https://127.0.0.1:4443' + #13#10 +
         'POSTGRES_USER=dental' + #13#10 +
         'POSTGRES_PASSWORD=dental' + #13#10 +
         'POSTGRES_DB=dental_crm' + #13#10 +
@@ -186,9 +203,14 @@ begin
         'DENTE_CLINICAL_ADMIN_SECRET=' + AdminSecret + #13#10 +
         'DENTE_SCHEDULE_ADMIN_SECRET=' + AdminSecret + #13#10 +
         'DENTE_WEBHOOK_SECRET=' + AdminSecret + #13#10 +
+        'DENTE_CONFIG_DIR=' + ExpandConstant('{commonappdata}\DenteCRM') + #13#10 +
         'DENTE_DATA_DIR=' + ExpandConstant('{commonappdata}\DenteCRM\data') + #13#10 +
+        'DENTE_LAN_TLS_CERT_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\lan-tls\leaf-cert.pem') + #13#10 +
+        'DENTE_LAN_TLS_KEY_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\lan-tls\leaf-key.pem') + #13#10 +
+        'DENTE_LAN_CA_CERT_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\lan-tls\ca-cert.pem') + #13#10 +
         'DOCUMENT_STORAGE_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\data\storage\documents') + #13#10 +
-        'ATTACHMENT_STORAGE_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\data\storage\attachments') + #13#10;
+        'ATTACHMENT_STORAGE_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\data\storage\attachments') + #13#10 +
+        'MEDIA_VAULT_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\media-vault') + #13#10;
 
       SaveStringToFile(EnvPath, EnvContent, False);
     end;
