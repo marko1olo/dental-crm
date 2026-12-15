@@ -315,18 +315,34 @@ export function checkUiClones(webFiles, allowlist) {
  * Разрешение импорта в абсолютный путь к файлу.
  */
 function resolveImportSpecifier(fromFile, specifier) {
-	if (!specifier.startsWith(".")) return null;
-	const base = path.resolve(path.dirname(fromFile), specifier);
+	let base;
+	if (specifier.startsWith("@/")) {
+		base = path.resolve(webSrcDir, specifier.slice(2));
+	} else if (specifier.startsWith(".")) {
+		base = path.resolve(path.dirname(fromFile), specifier);
+	} else {
+		return null;
+	}
+	// NodeNext convention: specifiers carry .js/.jsx while sources are .tsx/.ts.
+	const withoutExt = base.replace(/\.(js|jsx|mjs|cjs)$/i, "");
 	const candidates = [
 		base,
 		base + ".tsx",
 		base + ".ts",
 		base + ".jsx",
 		base + ".js",
+		withoutExt + ".tsx",
+		withoutExt + ".ts",
+		withoutExt + ".jsx",
+		withoutExt + ".js",
 		path.join(base, "index.tsx"),
 		path.join(base, "index.ts"),
 		path.join(base, "index.jsx"),
 		path.join(base, "index.js"),
+		path.join(withoutExt, "index.tsx"),
+		path.join(withoutExt, "index.ts"),
+		path.join(withoutExt, "index.jsx"),
+		path.join(withoutExt, "index.js"),
 	];
 	for (const candidate of candidates) {
 		if (fs.existsSync(candidate)) {

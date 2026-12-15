@@ -3,67 +3,6 @@
   "title": "Single-Door SSOT & Anti-Duplicate Allowlist",
   "description": "Авторитетный вайтлист легаси-исключений для scripts/check-single-doors.mjs. Каждая запись содержит конкретное техническое обоснование.",
   "ui_sacred_clones_allowlist": [],
-  "ui_orphan_modals_legacy_backlog": [
-    {
-      "file": "apps/web/src/components/billing/PatientInstallmentsModal.tsx",
-      "reason": "Легаси-модалка рассрочек пациентов. Планируется к переносу в каноническую CashRegisterStudioModal"
-    },
-    {
-      "file": "apps/web/src/components/billing/QuickCreateInvoiceModal.tsx",
-      "reason": "Легаси-модалка быстрого счета. Вытеснена кассой 54-ФЗ и планами лечения"
-    },
-    {
-      "file": "apps/web/src/components/imaging/dicomToolboxRibbonModules/DicomBoneDensityModal.tsx",
-      "reason": "Субкомпонент тулбокса КЛКТ для замера плотности кости по Хаунсфилду (HU)"
-    },
-    {
-      "file": "apps/web/src/components/inventory/bomModules/MaterialBomEditModal.tsx",
-      "reason": "Складская модалка редактирования техкарт расхода материалов (BOM)"
-    },
-    {
-      "file": "apps/web/src/components/inventory/InventoryItemFormModal.tsx",
-      "reason": "Складская форма создания номенклатурной позиции"
-    },
-    {
-      "file": "apps/web/src/components/inventory/InventoryStockAdjustModal.tsx",
-      "reason": "Складская форма корректировки остатков"
-    },
-    {
-      "file": "apps/web/src/components/inventory/MaterialBomsDeleteModal.tsx",
-      "reason": "Складская форма удаления спецификации техкарты"
-    },
-    {
-      "file": "apps/web/src/components/inventory/MaterialBomsQuickCatalogModal.tsx",
-      "reason": "Складская форма быстрого каталога техкарт"
-    },
-    {
-      "file": "apps/web/src/components/inventory/MaterialBomsRuleModal.tsx",
-      "reason": "Складская форма правил автоматического списания по процедурам"
-    },
-    {
-      "file": "apps/web/src/components/inventory/WarehouseBatchTrackingModal.tsx",
-      "reason": "Складская форма партионного учета и серий FEFO"
-    },
-    {
-      "file": "apps/web/src/components/inventory/WarehouseInventoryAuditModal.tsx",
-      "reason": "Складская форма инвентаризационной описи бэк-офиса"
-    },
-    {
-      "file": "apps/web/src/components/inventory/waybillsTab/ExpressWaybillModal.tsx",
-      "reason": "Складская экспресс-накладная прихода материалов"
-    },
-    {
-      "file": "apps/web/src/components/inventory/waybillsTab/WaybillEditorModal.tsx",
-      "reason": "Складской редактор приходных накладных поставщиков"
-    },
-    {
-      "file": "apps/web/src/components/mdlp/seniorNurseAct/SeniorNursePurchaseOrderModal.tsx",
-      "reason": "Форма наряда-заказа старшей медсестры для аптечного склада"
-    },
-    {
-      "file": "apps/web/src/components/radiology/mobileViewer/MobileAiAnalyzingModal.tsx",
-      "reason": "Мобильный индикатор анализа рентген-снимка искусственным интеллектом"
-    }
-  ],
+  "ui_orphan_modals_legacy_backlog": [],
   "api_mutation_doors_legacy_backlog": []
 }

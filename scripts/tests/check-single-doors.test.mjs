@@ -424,3 +424,26 @@ test("ROT-026: strict mode ignores allowlist exemptions and reports backlog stat
 		fs.rmSync(tempDir, { recursive: true, force: true });
 	}
 });
+
+test("ROT-026: NodeNext .js specifier resolves to .tsx modal (no false orphan)", () => {
+	fs.mkdirSync(cacheDir, { recursive: true });
+	const tempDir = fs.mkdtempSync(path.join(cacheDir, "dente-door-jsstyle-"));
+
+	try {
+		const modalFile = path.join(tempDir, "JsStyleModal.tsx");
+		const importerFile = path.join(tempDir, "host.tsx");
+		fs.writeFileSync(modalFile, "export function JsStyleModal() { return null; }\n", "utf8");
+		fs.writeFileSync(
+			importerFile,
+			'import { JsStyleModal } from "./JsStyleModal.js";\nexport const Host = () => <JsStyleModal />;\n',
+			"utf8",
+		);
+
+		const violations = checkUiOrphans([modalFile, importerFile], {
+			ui_orphan_modals_legacy_backlog: [],
+		});
+		assert.equal(violations.length, 0, ".js specifier must resolve to the .tsx source");
+	} finally {
+		fs.rmSync(tempDir, { recursive: true, force: true });
+	}
+});
