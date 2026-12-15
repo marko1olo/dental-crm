@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { denteQueryClient, DenteQueryClientProvider } from "../lib/queryClient";
 import { useAppStore } from "../store/appStore";
 import { usePatientStore } from "../store/patientStore";
-import { isStandaloneActive, isStandalonePatientCardActive } from "../appModules/appRoutingHelpers";
+import { isStandalonePatientCardActive } from "../appModules/appRoutingHelpers";
 import { resolveModalSurfaceFromLocation, useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 import { resolveClinicRoute } from "../router/routeResolver";
 import { PatientCardModal } from "../components/patients/PatientCardModal";
@@ -52,11 +52,8 @@ describe("Global Frontend Architecture Surgical Fixes", () => {
 	});
 
 	it("4. Single-shell routing keeps workspace active and resolves studio overlays without query false-positives", () => {
-		assert.equal(isStandaloneActive("?patientId=pat-lab-123&filter=photo", "#patients"), false);
-		assert.equal(isStandaloneActive("?tab=settings&patient=1", "#visit"), false);
 		assert.equal(isStandalonePatientCardActive("?patientId=123", "#visit"), false);
 
-		assert.equal(isStandaloneActive("?stand=cashbox", ""), false);
 		assert.equal(resolveClinicRoute("?stand=cashbox", "").studio?.kind, "cashbox");
 		assert.equal(resolveClinicRoute("", "#odontogram?patientId=123").studio?.kind, "odontogram_fullscreen");
 		assert.equal(isStandalonePatientCardActive("", "#patient-card?id=123"), true);

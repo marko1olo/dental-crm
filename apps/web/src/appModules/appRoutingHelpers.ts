@@ -56,14 +56,6 @@ export function extractHashRouteToken(rawHash: string): string {
 	return token.replace(/^\/+/, "").toLowerCase();
 }
 
-/**
- * Однокаркасная архитектура: рабочее место не демонтируется при открытии студий.
- * Возвращает false для всех маршрутов рабочего контура, чтобы DentalWorkspace и AppNavigationShell оставались живыми.
- */
-export function isStandaloneActive(_customSearch?: string, _customHash?: string): boolean {
-	return false;
-}
-
 export function isStandalonePatientCardActive(customSearch?: string, customHash?: string): boolean {
 	if (typeof window === "undefined" && customSearch === undefined && customHash === undefined) {
 		return false;

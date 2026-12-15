@@ -2,7 +2,7 @@
  * apps/web/src/router/routeResolver.ts
  *
  * Единственный источник правды (SSOT) маршрутизации DENTE CRM.
- * Заменяет 18 веток `else if` в main.tsx и 125 токенов `isStandaloneActive()` в appRoutingHelpers.ts.
+ * Заменяет 18 веток `else if` в main.tsx и legacy standalone-токены маршрутизации в appRoutingHelpers.ts.
  * Обеспечивает работу единого каркаса `ClinicWorkspaceShell` + наложенных студий глубины depth = 1.
  */
 

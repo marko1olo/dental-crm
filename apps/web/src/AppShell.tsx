@@ -21,11 +21,10 @@ import {
 import { useUiSurfaceStore } from "./store/uiSurfaceStore";
 import {
 	extractHashRouteToken,
-	isStandaloneActive,
 	isStandalonePatientCardActive,
 } from "./appModules/appRoutingHelpers";
 
-export { extractHashRouteToken, isStandaloneActive, isStandalonePatientCardActive };
+export { extractHashRouteToken, isStandalonePatientCardActive };
 
 const DentalWorkspace = lazyWithRetry(() =>
 	import("./App").then((m) => ({ default: m.App })),
