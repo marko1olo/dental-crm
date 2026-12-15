@@ -361,7 +361,171 @@ export const FAILURE_MANIFESTOS = {
 			"4. Перезапусти тест: npx vitest run <путь-к-тесту> или npm test — до полного позеленения.",
 		],
 	},
+
+	FAKE_OR_WEAK_TESTS: {
+		title: "HONEST TESTS, 6Г MUTATION DEFENSE & ANTI-FAKE-TEST GATE (ЧАСТЬ 6Г / МАНДАТ 8bk)",
+		summary: "Обнаружен фальшивый или ленивый тест: source-grep без вызова кода, phantom-no-sut, weak-only, skipped, early-return-guard или замер строк файла.",
+		clinicalDanger:
+			"Фейковый тест («зелёный воздух») — хуже отсутствующего теста: он даёт ложное чувство безопасности, пока реальный расчёт зарплаты, кассы 54-ФЗ, RLS-изоляция " +
+			"или мультитенантность разваливаются у врача на приёме!",
+		rottenPatchWarning:
+			"ТОТАЛЬНЫЙ БАН НА ТЕСТОВУЮ ХАЛТУРУ: запрещено подменять вызов реального кода на fs.readFileSync().includes(), проверять typeof fn === 'function' без вызова fn(), " +
+			"прятать assert в if (!x) return или try { ... } catch {}, ставить .skip() или мокать сам тестируемый модуль (vi.mock SUT).",
+		contrast: {
+			rotten: "Копирует формулу внутрь *.test.ts или грепает исходник через readFileSync().includes(), прячет assert внутри try/catch или скипает падающий тест.",
+			canonical: "Импортирует настоящий модуль проекта, гоняет happy-path + границы + отказ 403/422/RLS 42501 и гарантирует падение теста при поломке боевого кода (< -> <=).",
+		},
+		remediationSteps: [
+			"1. Удали test-phantom-no-sut / test-source-grep / test-weak-only / early-return-guard в указанном тесте.",
+			"2. Импортируй и вызови реальную боевую функцию/роут/компонент с конкретными входами и строгим assert.deepEqual / assert.rejects.",
+			"3. Проверь мысленно (или через scratch/mutate.mjs): упадёт ли тест, если в боевом коде поменять '<' на '<=' или убрать 'if'?",
+			"4. Прогони: node scripts/quality-ratchet.mjs --no-tighten --files <файл-теста> && npm run check:diff",
+		],
+	},
+
+	FINANCE_MONEY_AND_LEDGER: {
+		title: "BIGINT KOPECKS, LEDGER & SALARY INTEGRITY GATE (МАНДАТ 8bm / ЧАСТЬ 9)",
+		summary: "Обнаружена ошибка денежной математики (* 100 / 100 / float Rub), сбой статуса возврата/кассы или нарушение зарплатного расчёта IDENT.",
+		clinicalDanger:
+			"Float-арифметика (/ 100, * 0.01) крадёт копейки при сплит-оплате и чеках 54-ФЗ, возврат безнала в наличный ящик ломает Z-отчёт, " +
+			"а обнуление минуса через Math.max(0, payout) дарит врачу деньги при возврате оплаты пациентом.",
+		rottenPatchWarning:
+			"ЗАПРЕТ НА ПОЛОУМНЫЕ ДЕНЬГИ: никаких * 100, / 100, * 0.01, Number(...Rub) в боевом коде! " +
+			"Возврат обязан переводить счёт в 'refunded' (не 'draft'!), безнал не трогает ящик 'main', а отрицательный долг переносится в priorDebtCarryOverKop.",
+		contrast: {
+			rotten: "Считает totalRub / 100, сбрасывает возврат в 'draft', делает Math.max(0, net) вместо переноса долга и INNER JOIN visits.",
+			canonical: "Использует *Kopecks (BIGINT) и @dental/shared/src/money.ts, 100% возврат -> 'refunded' + откат позиций плана, LEFT JOIN visits + priorDebtCarryOverKop.",
+		},
+		remediationSteps: [
+			"1. Удали ручные '* 100', '/ 100', '* 0.01' — замени на formatKopecksToRub / rublesToKopecks / sumKopecks из @dental/shared/src/money.ts.",
+			"2. Проверь ACID: 2+ таблицы строго в db.transaction(), Idempotency-Key (UUIDv7) и ORDER BY id ASC FOR UPDATE.",
+			"3. Проверь леджер возвратов и ЗП по мандату 8bm.",
+			"4. Повтори доменный прогон и npm run check:backend-rot.",
+		],
+	},
 };
+
+export const FAILURE_SIGNAL_ROUTERS = [
+	{
+		gateKey: "ORPHAN_ROUTES",
+		pattern: /ПЕРЕБИТЫЙ ПРОВОД|маршрут[^.\n]*сирот|ANTI_ORPHAN_ROUTE|ANTI_BROKEN_CLIENT|KNOWN_DEAD_ROUTES|KNOWN_MISSING|KNOWN_METHOD_MISMATCH|MAX_MULTIPLE_IMPLEMENTATIONS|routeTopologyAndLiveCallers|webCallsExistingRoutes|routeRegistrationCoverage|дублирующиеся регистрации маршрутов/i,
+		commandHint: "node scripts/check-route-callers.mjs && node --import tsx --test apps/api/src/tests/webCallsExistingRoutes.test.ts",
+	},
+	{
+		gateKey: "FAKE_OR_WEAK_TESTS",
+		pattern: /test-phantom-no-sut|test-source-grep|test-weak-only|test-tautology|test-no-assertion|test-swallowed-assertion|test-self-mock|test-skipped|test-only-left|test-size-assertion|test-early-return-guard|ANTI_GOODHART_AST/i,
+		commandHint: "node scripts/quality-ratchet.mjs --no-tighten --files <путь-к-тесту>",
+	},
+	{
+		gateKey: "FINANCE_MONEY_AND_LEDGER",
+		pattern: /ANTI_BLIND_RAW_MONEY_MATH|duplicate_format_kopecks_clone|float-money-division|money\.ts|priorDebtCarryOverKop|Kopecks.*(?:mismatch|nan|bigint)|formatKopecks/i,
+		commandHint: "npm run check:backend-rot -- --list duplicate_format_kopecks_clone && node scripts/quality-ratchet.mjs --list float-money-division",
+	},
+	{
+		gateKey: "BACKEND_ROT_INQUISITION",
+		pattern: /check-backend-rot|BACKEND_ROT|42501|FORCE RLS|withSavepoint|session_replication_role|ORDER BY id ASC FOR UPDATE|db\.transaction|clinicTimezone|tx_with_external_fetch|global_db_inside_tx|post_commit_side_effect/i,
+		commandHint: "npm run check:backend-rot",
+	},
+	{
+		gateKey: "SINGLE_DOORS",
+		pattern: /UI_CLONE_SUFFIX|UI_SACRED_CLONE|UI_ORPHAN_MODAL|API_UNVALIDATED_MUTATION|check-single-doors|закон замка/i,
+		commandHint: "npm run check:doors",
+	},
+	{
+		gateKey: "UI_XRAY_LAYOUT",
+		pattern: /check-ui-xray|MODAL_FOOTER_CLIPPED|SPATIAL_ZONING|WORK_SURFACE_SQUEEZED|HEADER_STACK_OVERFLOW|overflow-x|elementFromPoint|BottomSheet|44x44/i,
+		commandHint: "npm run check:ui-xray",
+	},
+	{
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
+		pattern: /check-ui-purity|ANTI_BLIND_SOLID_VAR_TEAL|ANTI_BLIND_BLUE_DARK_CARD|ANTI_BLIND_DEV_JARGON|ANTI_BLIND_GLOBAL_POINTER_COARSE|bg-\[var\(--teal\)\]|#2dd4bf|slate-800|043\/у|804н/i,
+		commandHint: "npm run check:ui-purity && npm run check:buttons",
+	},
+	{
+		gateKey: "TYPESCRIPT_COMPILER",
+		pattern: /error TS\d+|exactOptionalPropertyTypes|typecheck failed|TS23\d\d|TS70\d\d/i,
+		commandHint: "npm run typecheck",
+	},
+	{
+		gateKey: "TYPE_RATCHET",
+		pattern: /QUALITY RATCHET|explicit-any|double-cast|non-null-assertion|empty-catch|silent-catch|swallowed-promise|record-cast|ANTI_BLIND_EXPLICIT_ANY|ANTI_BLIND_DOUBLE_CAST|ANTI_BLIND_NON_NULL|ANTI_BLIND_EMPTY_CATCH/i,
+		commandHint: "node scripts/quality-ratchet.mjs --no-tighten && node scripts/quality-ratchet.mjs --list type-assertion --limit=20",
+	},
+	{
+		gateKey: "MIGRATION_DRIFT",
+		pattern: /check-migration-drift|MIGRATION DRIFT|Missing Columns|Missing Tables/i,
+		commandHint: "npm run check:migration-drift",
+	},
+	{
+		gateKey: "REACT_HOOKS",
+		pattern: /check-react-hooks|Rules of Hooks|Rendered fewer hooks|render-phase setState/i,
+		commandHint: "npm run check:react-hooks",
+	},
+	{
+		gateKey: "DYNAMIC_IMPORTS",
+		pattern: /check-dynamic-imports|Cannot find module|несуществующий файл/i,
+		commandHint: "npm run check:dynamic-imports",
+	},
+	{
+		gateKey: "ENCODING_UTF8",
+		pattern: /check-encoding|MOJIBAKE|U\+FFFD|UTF-8 BOM/i,
+		commandHint: "npm run check:encoding",
+	},
+];
+
+/**
+ * Адаптивно определяет подходящие манифесты сбоев по реальному логу ошибки/теста.
+ */
+export function detectMatchingManifestoKeys(failureText) {
+	if (!failureText || typeof failureText !== "string") return ["UNIT_TESTS"];
+	const matched = [];
+	for (const router of FAILURE_SIGNAL_ROUTERS) {
+		if (router.pattern.test(failureText)) {
+			matched.push(router.gateKey);
+		}
+	}
+	return matched.length > 0 ? matched : ["UNIT_TESTS"];
+}
+
+/**
+ * Печатает адаптивный диагноз сбоя: подбирает точные манифесты и команды расследования по логу ошибки.
+ */
+export function printAdaptiveFailureDiagnosis(failureText, extra = {}) {
+	const matchedKeys = detectMatchingManifestoKeys(failureText);
+	const primaryKey = matchedKeys[0];
+	const routerCommands = FAILURE_SIGNAL_ROUTERS
+		.filter((r) => matchedKeys.includes(r.gateKey))
+		.map((r) => r.commandHint);
+
+	const extraSummary = matchedKeys.length > 1
+		? `${extra.details ? `${extra.details}\n   ` : ""}Адаптивно распознаны пересекающиеся проблемы: [${matchedKeys.join(", ")}]`
+		: extra.details;
+
+	printFailureManifesto(primaryKey, {
+		...extra,
+		...(extraSummary ? { details: extraSummary } : {}),
+	});
+
+	if (matchedKeys.length > 1) {
+		console.error("📌 ДОПОЛНИТЕЛЬНО СРАБОТАВШИЕ ШЛЮЗЫ (ЧИНИТЬ ВМЕСТЕ С ОСНОВНЫМ):");
+		for (const key of matchedKeys.slice(1, 4)) {
+			const m = FAILURE_MANIFESTOS[key];
+			if (m) {
+				console.error(`   • [${key}] ${m.title}: ${m.rottenPatchWarning}`);
+			}
+		}
+		console.error("");
+	}
+
+	if (routerCommands.length > 0) {
+		console.error("🎯 АДАПТИВНЫЕ КОМАНДЫ ДИАГНОСТИКИ ПО СБОЮ:");
+		for (const cmd of [...new Set(routerCommands)]) {
+			console.error(`   > ${cmd}`);
+		}
+		console.error("");
+	}
+	return matchedKeys;
+}
 
 /**
  * Форматирует и выводит в консоль развёрнутый архитектурный манифест падения.

@@ -351,3 +351,58 @@ test("CLI integration: quality-ratchet.mjs --no-tighten runs cleanly on reposito
 	assert.equal(res.status, 0, `Expected exit 0. Stderr:\n${res.stderr}\nStdout:\n${res.stdout}`);
 	assert.match(res.stdout, /QUALITY RATCHET v2/);
 });
+
+test("scanTestSource: strictly flags silent guard bails, swallowed assertions, typeof-only checks, and source-grep cheats", () => {
+	// БОЙСКАУТ-КОНТРАКТ (ЧАСТЬ 6Г / 8bk):
+	// Если ты ослабил AST-детектор фейковых тестов — этот тест упадёт.
+	// Любая попытка протащить `if (!x) return`, `assert` в глухом `catch {}`, `typeof fn` без вызова
+	// или `readFileSync().includes()` обязана ловиться машиной с понятным диагнозом!
+	const sneakyTests = `
+		import assert from "node:assert/strict";
+		import fs from "node:fs";
+		import { test } from "node:test";
+		import { realCalc } from "../billing";
+
+		test("early return bail hides unverified code", () => {
+			const maybeRow = undefined;
+			if (!maybeRow) return;
+			assert.equal(maybeRow, 1);
+		});
+
+		test("swallowed assertion never fails", () => {
+			try {
+				assert.equal(realCalc(1), 999);
+			} catch {
+				// silently ignored!
+			}
+		});
+
+		test("typeof without execution proves nothing", () => {
+			assert.equal(typeof realCalc, "function");
+		});
+
+		test("source grep instead of execution", () => {
+			const txt = fs.readFileSync("apps/api/src/billing.ts", "utf8");
+			assert.ok(txt.includes("realCalc"));
+		});
+	`;
+
+	const { findings } = scanTestSource(sneakyTests, "apps/api/src/tests/sneaky6G.test.ts");
+	const rules = new Set(findings.map((f) => f.rule));
+	assert.ok(
+		rules.has("test-early-return-guard"),
+		`Детектор обязан ловить тихий bailout \`if (!x) return\` в тесте (ЧАСТЬ 6Г)! Найдено: ${[...rules].join(", ")}`,
+	);
+	assert.ok(
+		rules.has("test-swallowed-assertion"),
+		`Детектор обязан ловить \`assert\` внутри глухого \`try { ... } catch {}\`! Найдено: ${[...rules].join(", ")}`,
+	);
+	assert.ok(
+		rules.has("test-weak-only") || rules.has("test-phantom-no-sut"),
+		`Детектор обязан ловить \`typeof fn === "function"\` без вызова функции! Найдено: ${[...rules].join(", ")}`,
+	);
+	assert.ok(
+		rules.has("test-source-grep"),
+		`Детектор обязан ловить \`fs.readFileSync().includes()\` вместо живого импорта и вызова! Найдено: ${[...rules].join(", ")}`,
+	);
+});

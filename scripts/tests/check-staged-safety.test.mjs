@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	analyzeDiff,
+	buildAdaptiveDiffCoaching,
 	checkRouteOrphanDiffRegression,
 	checkTestFilesAstRegression,
 	codeOnly,
@@ -12,6 +13,7 @@ import {
 	NON_NULL_RE,
 	RAW_MONEY_MATH_RE,
 } from "../check-staged-safety.mjs";
+import { detectMatchingManifestoKeys } from "../manifests/failure-manifestos.mjs";
 
 /** Собирает минимальный unified diff с одной добавленной строкой. */
 function diffWith(file, addedLine) {
@@ -568,4 +570,37 @@ export const MAX_KNOWN_METHOD_MISMATCH = 2;
 		brokenWireHits.map((h) => h.pattern.rule).sort(),
 		["ANTI_BROKEN_CLIENT_TO_SERVER_WIRE", "ANTI_BROKEN_CLIENT_TO_SERVER_WIRE_METHOD"],
 	);
+});
+
+test("detectMatchingManifestoKeys and buildAdaptiveDiffCoaching route failures to exact domain manifestos", () => {
+	assert.deepEqual(
+		detectMatchingManifestoKeys("ПЕРЕБИТЫЙ ПРОВОД (Client -> Server 404) /api/vk/callback"),
+		["ORPHAN_ROUTES"],
+		"Лог о 404/сиротах обязан адаптивно открывать манифест ORPHAN_ROUTES.",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("AST-ПВО тестов: test-phantom-no-sut (0 -> 1)"),
+		["FAKE_OR_WEAK_TESTS"],
+		"Лог о фейк-тестах 6Г обязан адаптивно открывать манифест FAKE_OR_WEAK_TESTS.",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("42501 FORCE RLS violation & db.transaction missing ORDER BY id ASC FOR UPDATE"),
+		["BACKEND_ROT_INQUISITION"],
+		"Лог о RLS/транзакциях обязан открывать BACKEND_ROT_INQUISITION.",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("totally unknown test assertion mismatch 123 !== 456"),
+		["UNIT_TESTS"],
+		"Неизвестный сбой корректно уходит в общий UNIT_TESTS без потери стека.",
+	);
+
+	const multiCoaching = buildAdaptiveDiffCoaching([
+		{ pattern: { gateKey: "ORPHAN_ROUTES", rule: "ANTI_ORPHAN_ROUTE_NO_CALLER" } },
+		{ pattern: { gateKey: "UNIT_TESTS", rule: "ANTI_GOODHART_AST_TEST_SOURCE_GREP" } },
+		{ pattern: { gateKey: "DIFF_SAFETY", rule: "ANTI_BLIND_RAW_MONEY_MATH" } },
+	]).join("\n");
+
+	assert.match(multiCoaching, /ПРОТИВ ПЕРЕБИТЫХ ПРОВОДОВ/);
+	assert.match(multiCoaching, /ПРОТИВ ФЕЙК-ТЕСТОВ 6Г/);
+	assert.match(multiCoaching, /ДЕНЬГИ 8bm/);
 });

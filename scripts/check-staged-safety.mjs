@@ -29,7 +29,7 @@ import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { scanTestSource } from "./lib/code-health-ast.mjs";
 import { buildTopology, classifySurface, clientUsageIn, collectClientUsage, collectServerRoutes, pathsMatch, surfaceInternal } from "./lib/route-topology.mjs";
-import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
+import { printAdaptiveFailureDiagnosis } from "./manifests/failure-manifestos.mjs";
 
 const isAll = process.argv.includes("--all") || process.argv.includes("-a");
 
@@ -1013,6 +1013,30 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 	return violations;
 }
 
+export function buildAdaptiveDiffCoaching(violations) {
+	const gates = new Set(violations.map((v) => v.pattern?.gateKey).filter(Boolean));
+	const rules = new Set(violations.map((v) => v.pattern?.rule).filter(Boolean));
+	const lines = ["💡 АДАПТИВНОЕ НАСТАВЛЕНИЕ ПО ТЕКУЩЕМУ ДИФФУ:"];
+	lines.push(" 0. Открой каждый затронутый файл ЦЕЛИКОМ через read_file чанками по 800 строк (Закон №0).");
+	if (gates.has("ORPHAN_ROUTES")) {
+		lines.push(" 1. [ПРОТИВ ПЕРЕБИТЫХ ПРОВОДОВ]: проверь оба конца UI <-> *Api.ts <-> apps/api/src/routes и 05C; НЕ вписывай новый долг в KNOWN_DEAD_ROUTES / knownDebtLists.ts — свяжи роут или удали дубль (2FP)!");
+	}
+	if (gates.has("UNIT_TESTS") || [...rules].some((r) => r.startsWith("ANTI_GOODHART_AST"))) {
+		lines.push(" 2. [ПРОТИВ ФЕЙК-ТЕСТОВ 6Г]: вызови реальный импортированный код, убери readFileSync().includes() / phantom / skip / weak-only, добавь негативные кейсы (< -> <= роняет тест!).");
+	}
+	if (gates.has("UI_COPY_AND_BUTTON_PURITY")) {
+		lines.push(" 3. [UI PURITY]: 1 Primary bg-[var(--primary)] text-white (0 bg-[var(--teal)], 0 dark:bg-slate-800), Secondary в <tr>, живой русский без дев-жаргона и кодов приказов.");
+	}
+	if ([...rules].some((r) => r.includes("ANY") || r.includes("CAST") || r.includes("NON_NULL") || r.includes("CATCH"))) {
+		lines.push(" 4. [ТИПЫ И БОЙСКАУТ]: вместо any/!/каста — Zod safeParse, type guards, guard-clause (if (!x) return), явный лог/throw в catch + зачистка соседних долгов в файле.");
+	}
+	if ([...rules].some((r) => r.includes("MONEY"))) {
+		lines.push(" 5. [ДЕНЬГИ 8bm]: только BIGINT *Kopecks и @dental/shared/src/money.ts (0 ручных / 100 и * 0.01).");
+	}
+	lines.push(" 6. Повтори: node scripts/check-staged-safety.mjs");
+	return lines;
+}
+
 export function runDiffSafetyAudit() {
 	console.log(`\n🔎 [DIFF SAFETY GUARD] Инспекция изменений ${isAll ? "(все незакоммиченные файлы)" : "(staged diff)"}...`);
 	const diffText = getDiff();
@@ -1038,25 +1062,25 @@ export function runDiffSafetyAudit() {
 	console.error("=".repeat(80));
 	console.error(`Найдено ${violations.length} грубых нарушений качества в добавляемых строках кода:\n`);
 
+	const diagnosticLines = [];
 	for (let i = 0; i < violations.length; i++) {
 		const v = violations[i];
-		console.error(`[${i + 1}/${violations.length}] ❌ [${v.pattern.severity}] ${v.pattern.title}`);
+		const headerLine = `[${i + 1}/${violations.length}] ❌ [${v.pattern.severity}] ${v.pattern.title}`;
+		diagnosticLines.push(headerLine, v.pattern.rule, v.pattern.message, v.codeSnippet);
+		console.error(headerLine);
 		console.error(`       Локация:   ${v.file}:${v.lineNum}`);
 		console.error(`       Строка:    ${v.codeSnippet}`);
 		console.error(`       Причина:   ${v.pattern.message}\n`);
 	}
 
-	// Печатаем манифест для самого частого или первого критического дефекта
-	const criticalViolation = violations.find((v) => v.pattern.severity === "CRITICAL") || violations[0];
-	printFailureManifesto(criticalViolation.pattern.gateKey, {
-		details: `Ты попытался протащить ${violations.length} костылей в дифф! Нарушение: ${criticalViolation.pattern.title} в ${criticalViolation.file}:${criticalViolation.lineNum}`,
+	printAdaptiveFailureDiagnosis(diagnosticLines.join("\n"), {
+		details: `Дифф остановлен из-за ${violations.length} нарушений (${[...new Set(violations.map((v) => v.pattern.rule))].join(", ")})`,
 	});
 
-	console.error("💡 НАСТАВЛЕНИЕ ДЛЯ АГЕНТА:");
-	console.error(" 1. Открой целевой файл ПОЛНОСТЬЮ через read_file чанками по 800 строк от 1-й строки (Закон №0).");
-	console.error(" 2. Не затыкай дыру 'as any' или '!'. Напиши строгий тип, DTO или безопасный guard: if (!item) return.");
-	console.error(" 3. Проверь смежные вызовы в домене — истреби весь класс проблемы, а не 1 строчку.");
-	console.error(" 4. Повтори проверку: node scripts/check-staged-safety.mjs\n");
+	for (const line of buildAdaptiveDiffCoaching(violations)) {
+		console.error(line);
+	}
+	console.error("");
 
 	return 1;
 }
