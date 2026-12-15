@@ -31,6 +31,23 @@ const STATEMENT_BREAKPOINT = /-->\s*statement-breakpoint/gi;
 const NO_TRANSACTION_MARKER = /^\s*--\s*no-transaction(?:\s|$)/i;
 export const CANONICAL_BASELINE_FILE = "0000_canonical_baseline.sql";
 export const SQUASHED_THRESHOLD = 314; // Baseline covers all schema migrations up to 0314
+export const ARCHIVE_CATCHUP_MIN_NUM = 204; // Oldest ledger head the _archive catch-up can roll forward
+
+/**
+ * Fail-fast guard for pre-squash databases (ROT-025, audit 2026-12-15).
+ * A ledger stopped below ARCHIVE_CATCHUP_MIN_NUM without the canonical
+ * baseline cannot be rolled forward automatically: marking the baseline
+ * would silently skip every table created only by migrations 0205-0314.
+ * Databases that already carry the baseline are safe (schema through 0314
+ * is present) and pass this guard at any ledger head.
+ */
+export function assertExistingDbCanRollForward(maxLedgerNum: number, hasCanonicalBaseline: boolean): void {
+	if (!hasCanonicalBaseline && maxLedgerNum < ARCHIVE_CATCHUP_MIN_NUM) {
+		throw new Error(
+			`[migrate:dual-mode] Существующая БД остановилась на миграции ${maxLedgerNum} (<0204) и не содержит канонический baseline (${CANONICAL_BASELINE_FILE}). Автоматический catch-up для ledger <0204 не поддержан: пометка baseline без исполнения DDL молча потеряла бы таблицы, созданные только миграциями 0205-0314. Восстановите БД из бэкапа актуальной схемы либо выполните инкрементальные миграции из drizzle/_archive вручную по порядку, затем повторите db:migrate.`,
+		);
+	}
+}
 
 export interface MigrationFile {
 	name: string;
@@ -289,9 +306,12 @@ export async function runMigrations(
 			// Scenario 2: Existing Database
 			let maxLedgerNum = maxAppliedMigrationNumber(ledger);
 
+			// ROT-025: БД с ledger <0204 без baseline — громкий fail-fast вместо молчаливой потери таблиц 0205-0314.
+			assertExistingDbCanRollForward(maxLedgerNum, ledger.has(CANONICAL_BASELINE_FILE));
+
 			// Если старая база остановилась между 0204 и SQUASHED_THRESHOLD (напр. 0308),
 			// аккуратно донакатываем недостающие инкрементальные миграции из _archive перед фиксацией v1.0 baseline.
-			if (maxLedgerNum >= 204 && maxLedgerNum < SQUASHED_THRESHOLD) {
+			if (maxLedgerNum >= ARCHIVE_CATCHUP_MIN_NUM && maxLedgerNum < SQUASHED_THRESHOLD) {
 				const catchUp = readArchiveCatchUpFiles(
 					migrationsDir,
 					maxLedgerNum,
