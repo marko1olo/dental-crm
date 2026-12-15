@@ -139,7 +139,7 @@ export async function dispatchWebhookMessage(params: {
 						rawPayload: update as Record<string, unknown>,
 					});
 				});
-				void processInboundEvents().catch((err) => {
+				void processInboundEvents({ organizationId: runtime.organizationId }).catch((err) => {
 					request.log.warn(
 						{ err: safeLogError(err), organizationId: runtime.organizationId },
 						"Telegram human_mode ingestion trigger failed",
@@ -433,7 +433,7 @@ export async function dispatchWebhookMessage(params: {
 					}
 				});
 
-				void processInboundEvents().catch((err) =>
+				void processInboundEvents({ organizationId: runtime.organizationId }).catch((err) =>
 					request.log.warn({ err }, "Telegram messenger ingestion trigger failed"),
 				);
 			} catch (ingestErr) {

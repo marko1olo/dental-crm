@@ -397,10 +397,10 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 		body: Record<string, unknown>,
 		botIdHeader: string,
 		request: FastifyRequest,
-	): Promise<boolean> {
+	): Promise<string | null> {
 		const payloadRaw = body.payload;
 		if (!isPlainRecord(payloadRaw)) {
-			return false;
+			return null;
 		}
 		const payload = payloadRaw;
 
@@ -418,7 +418,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				{ msgTsSec: freshness.msgTsSec, nowSec: freshness.nowSec },
 				"MAX webhook timestamp drift > 300s, skipping ingestion",
 			);
-			return false;
+			return null;
 		}
 
 		const msgIdRaw =
@@ -439,9 +439,9 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				{ botId: botIdHeader },
 				"MAX webhook skipped: ambiguous botId configured across multiple organizations",
 			);
-			return false;
+			return null;
 		}
-		if (botResolution.status !== "found") return false;
+		if (botResolution.status !== "found") return null;
 
 		const inboundOrganizationId = botResolution.organizationId;
 		await withTenantWriteCtx(inboundOrganizationId, async (tx) => {
@@ -460,7 +460,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				);
 			}
 		});
-		return true;
+		return inboundOrganizationId;
 	}
 
 	/**
@@ -491,18 +491,18 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				? request.body
 				: [request.body];
 
-			let hasPersistedEvent = false;
+			const persistedOrgIds = new Set<string>();
 			for (const rawItem of rawEvents) {
 				const parsedItem = maxInboundEventSchema.safeParse(rawItem);
 				if (parsedItem.success && !Array.isArray(rawItem)) {
 					try {
-						const persisted = await processMaxInboundEvent(
+						const persistedOrgId = await processMaxInboundEvent(
 							parsedItem.data,
 							botIdHeader,
 							request,
 						);
-						if (persisted) {
-							hasPersistedEvent = true;
+						if (persistedOrgId) {
+							persistedOrgIds.add(persistedOrgId);
 						}
 					} catch (err) {
 						request.log.warn(
@@ -513,8 +513,8 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				}
 			}
 
-			if (hasPersistedEvent) {
-				void processInboundEvents().catch((err) =>
+			for (const organizationId of persistedOrgIds) {
+				void processInboundEvents({ organizationId }).catch((err) =>
 					request.log.error({ err: safeLogError(err) }, "[Dente] MAX inbound ingestion error"),
 				);
 			}

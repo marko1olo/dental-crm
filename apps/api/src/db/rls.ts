@@ -391,6 +391,79 @@ export async function withTenantReadCtx<T>(
 	);
 }
 
+export interface TenantReadBatchOptions {
+	shouldStop?: (() => boolean) | undefined;
+}
+
+/**
+ * Iterates a batch of tenant organizations inside a single `READ ONLY`
+ * PostgreSQL transaction, re-binding `app.current_tenant` and ALS scopes before
+ * each organization callback. Reduces `BEGIN`/`COMMIT` round-trip overhead on
+ * multi-thousand-clinic background scans without relaxing `FORCE RLS`.
+ */
+export async function withTenantReadBatchCtx<T>(
+	organizationIds: readonly string[],
+	callback: (organizationId: string, tx: TenantDb) => Promise<T>,
+	options: TenantReadBatchOptions = {},
+): Promise<Array<{ readonly organizationId: string; readonly result: T }>> {
+	if (organizationIds.length === 0) return [];
+
+	const activeAls = tenantAlsStorage.getStore();
+	const activeTx = transactionStorage.getStore();
+	if (activeAls || activeTx || bypassScope.getStore() === true) {
+		const nestedResults: Array<{ readonly organizationId: string; readonly result: T }> = [];
+		for (const organizationId of organizationIds) {
+			if (options.shouldStop?.()) break;
+			const result = await withTenantReadCtx(organizationId, (tx) =>
+				callback(organizationId, tx),
+			);
+			nestedResults.push({ organizationId, result });
+		}
+		return nestedResults;
+	}
+
+	return dbRaw.transaction(
+		async (tx) => {
+			if (isPgBouncerTransactionMode()) {
+				await tx.execute(
+					sql`SELECT
+						set_config('plan_cache_mode', ${PG_PLAN_CACHE_MODE}, true),
+						set_config('statement_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.statementTimeoutMs)}, true),
+						set_config('lock_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.lockTimeoutMs)}, true)`,
+				);
+			} else {
+				await tx.execute(
+					sql`SELECT set_config('plan_cache_mode', ${PG_PLAN_CACHE_MODE}, true)`,
+				);
+			}
+
+			const results: Array<{ readonly organizationId: string; readonly result: T }> = [];
+			for (const organizationId of organizationIds) {
+				if (options.shouldStop?.()) break;
+				assertValidTenantUuid(organizationId);
+				await tx.execute(
+					sql`SELECT
+						set_config('app.current_tenant', ${organizationId}, true),
+						set_config('app.superuser_bypass', 'off', true)`,
+				);
+				const store: TenantAlsStore = {
+					tx,
+					organizationId,
+					mode: "read_only",
+				};
+				const result = await postCommitStorage.run(undefined, () =>
+					tenantAlsStorage.run(store, () =>
+						transactionStorage.run(tx, () => callback(organizationId, tx)),
+					),
+				);
+				results.push({ organizationId, result });
+			}
+			return results;
+		},
+		{ isolationLevel: "read committed", accessMode: "read only" },
+	);
+}
+
 /**
  * Executes a read-write tenant transaction (`READ COMMITTED`, `READ WRITE`)
  * with post-commit hook collection. Reuses an active `read_write` same-tenant

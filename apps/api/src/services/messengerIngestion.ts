@@ -35,8 +35,14 @@
  *    сразу. Теперь отказ фиксируется в согласиях по этому каналу.
  */
 
-import { and, eq, gte, inArray, lte, isNull, sql } from "drizzle-orm";
-import { onTenantTxCommit, withSavepoint, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import {
+	onTenantTxCommit,
+	withSavepoint,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+	type TenantDb,
+} from "../db/rls.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { forEachActiveOrganization } from "../db/tenantIterator.js";
 import {
@@ -294,10 +300,37 @@ async function markAsProcessed(tx: TenantDb, organizationId: string, eventId: st
 		);
 }
 
+const INBOUND_SCAN_BATCH_SIZE = 500;
+const INBOUND_SCAN_CONCURRENCY = 8;
+
+async function fetchPendingEventsForOrg(
+	tx: TenantDb,
+	organizationId: string,
+	take: number,
+): Promise<InboundEventRow[]> {
+	if (take <= 0) return [];
+	return tx
+		.select()
+		.from(messengerInboundEvents)
+		.where(
+			and(
+				eq(messengerInboundEvents.organizationId, organizationId),
+				isNull(messengerInboundEvents.processedAt),
+			),
+		)
+		.orderBy(asc(messengerInboundEvents.createdAt), asc(messengerInboundEvents.id))
+		.limit(take);
+}
+
 export async function processInboundEvents(
-	options: { limit?: number; logger?: InboundIngestionLogger } = {},
+	options: {
+		limit?: number | undefined;
+		organizationId?: string | undefined;
+		logger?: InboundIngestionLogger | undefined;
+	} = {},
 ): Promise<InboundIngestionReport> {
 	const limit = Math.max(1, Math.min(500, options.limit ?? 100));
+	const targetOrganizationId = options.organizationId?.trim() || undefined;
 	const logger = options.logger;
 	const report: {
 		processed: number;
@@ -320,24 +353,36 @@ export async function processInboundEvents(
 	};
 
 	const pendingEvents: InboundEventRow[] = [];
-	await forEachActiveOrganization(
-		async (orgId, tx) => {
-			if (pendingEvents.length >= limit) return;
-			const rows = await tx
-				.select()
-				.from(messengerInboundEvents)
-				.where(
-					and(
-						eq(messengerInboundEvents.organizationId, orgId),
-						isNull(messengerInboundEvents.processedAt),
-					),
-				)
-				.orderBy(messengerInboundEvents.createdAt)
-				.limit(limit - pendingEvents.length);
-			pendingEvents.push(...rows);
-		},
-		{ mode: "read_only" },
-	);
+	if (targetOrganizationId) {
+		const rows = await withTenantReadCtx(targetOrganizationId, (tx) =>
+			fetchPendingEventsForOrg(tx, targetOrganizationId, limit),
+		);
+		pendingEvents.push(...rows);
+	} else {
+		await forEachActiveOrganization(
+			async (orgId, tx) => {
+				const remaining = limit - pendingEvents.length;
+				if (remaining <= 0) return;
+				const rows = await fetchPendingEventsForOrg(tx, orgId, remaining);
+				if (rows.length > 0) {
+					pendingEvents.push(...rows);
+				}
+			},
+			{
+				mode: "read_only",
+				batchSize: INBOUND_SCAN_BATCH_SIZE,
+				concurrency: INBOUND_SCAN_CONCURRENCY,
+				shouldStop: () => pendingEvents.length >= limit,
+			},
+		);
+		if (pendingEvents.length > limit) {
+			pendingEvents.sort((a, b) => {
+				const dt = a.createdAt.getTime() - b.createdAt.getTime();
+				return dt !== 0 ? dt : a.id.localeCompare(b.id);
+			});
+			pendingEvents.length = limit;
+		}
+	}
 
 	for (const event of pendingEvents) {
 		try {

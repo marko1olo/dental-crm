@@ -109,7 +109,7 @@ export async function recordPostOpCriticalAlertInDb(
 		});
 	}
 
-	void processInboundEvents().catch((err) => {
+	void processInboundEvents({ organizationId }).catch((err) => {
 		logger.warn(
 			{ err: safeLogError(err), organizationId },
 			"Failed to process post-op critical alert inbound events",

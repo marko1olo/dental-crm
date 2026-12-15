@@ -16,7 +16,11 @@ import {
 	optOutAcknowledgement,
 } from "../services/communications/optOut.js";
 import { processInboundEvents } from "../services/messengerIngestion.js";
-import { withFixtureTenant } from "./support/fixtureOrganizations.js";
+import {
+	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
 
 /**
  * Ответ «СТОП» ничего не менял: таблица согласий заполнялась только руками
@@ -34,13 +38,6 @@ const ORG_ID = "dce70000-0000-4000-8000-000000000301";
 const PATIENT_ID = "dce70000-0000-4000-8000-000000000302";
 const TWIN_A = "dce70000-0000-4000-8000-000000000303";
 const TWIN_B = "dce70000-0000-4000-8000-000000000304";
-
-function isMissingDatabase(error: unknown): boolean {
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|ENOTFOUND|password authentication|does not exist|getaddrinfo|Connection terminated/i.test(
-		message,
-	);
-}
 
 describe("распознавание отказа от сообщений", () => {
 	test("однословный «стоп» в любом регистре и с точкой", () => {
@@ -104,6 +101,7 @@ describe("разбор входящих сообщений", () => {
 
 	before(async () => {
 		try {
+			await purgeFixtureOrganizations([ORG_ID]);
 			// Под принудительным RLS `WITH CHECK` тенант-таблиц сверяет
 			// `organization_id` с `app.current_tenant` и обхода не допускает: сев без
 			// тенант-контекста отвергается кодом 42501, а не создаёт клинику.
@@ -139,7 +137,7 @@ describe("разбор входящих сообщений", () => {
 					.onConflictDoNothing();
 			});
 		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
+			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
 		}
 	});
@@ -232,7 +230,7 @@ describe("разбор входящих сообщений", () => {
 			});
 		});
 
-		await processInboundEvents({ limit: 50 });
+		await processInboundEvents({ limit: 50, organizationId: ORG_ID });
 
 		const queued = await withFixtureTenant(ORG_ID, async () =>
 			db
@@ -285,7 +283,7 @@ describe("разбор входящих сообщений", () => {
 		);
 		assert.ok(event);
 
-		await processInboundEvents({ limit: 50 });
+		await processInboundEvents({ limit: 50, organizationId: ORG_ID });
 		// Разбор повторяется целиком: так бывает при перезапуске обработчика.
 		// `UPDATE` без тенант-контекста тронул бы ноль строк и не сообщил об этом —
 		// повтор разбора просто не состоялся бы, а тест остался бы зелёным.
@@ -295,7 +293,7 @@ describe("разбор входящих сообщений", () => {
 				.set({ processedAt: null })
 				.where(eq(messengerInboundEvents.id, event.id));
 		});
-		await processInboundEvents({ limit: 50 });
+		await processInboundEvents({ limit: 50, organizationId: ORG_ID });
 
 		const acknowledgements = await withFixtureTenant(ORG_ID, async () =>
 			db
@@ -325,7 +323,7 @@ describe("разбор входящих сообщений", () => {
 			});
 		});
 
-		const report = await processInboundEvents({ limit: 50 });
+		const report = await processInboundEvents({ limit: 50, organizationId: ORG_ID });
 		assert.ok(report.optIns >= 1, JSON.stringify(report));
 
 		const rows = await withFixtureTenant(ORG_ID, async () =>
@@ -363,7 +361,7 @@ describe("разбор входящих сообщений", () => {
 			});
 		});
 
-		const report = await processInboundEvents({ limit: 50 });
+		const report = await processInboundEvents({ limit: 50, organizationId: ORG_ID });
 		assert.equal(report.optOuts, 0, JSON.stringify(report));
 
 		const events = await withFixtureTenant(ORG_ID, async () =>
@@ -407,7 +405,7 @@ describe("разбор входящих сообщений", () => {
 			});
 		});
 
-		const report = await processInboundEvents({ limit: 50 });
+		const report = await processInboundEvents({ limit: 50, organizationId: ORG_ID });
 		assert.ok(report.leadsCreated >= 1, JSON.stringify(report));
 
 		// Картотека не пополнилась: раньше здесь появлялся пациент с именем
@@ -450,7 +448,7 @@ describe("разбор входящих сообщений", () => {
 			});
 		});
 
-		const report = await processInboundEvents({ limit: 50 });
+		const report = await processInboundEvents({ limit: 50, organizationId: ORG_ID });
 		assert.ok(report.ambiguous >= 1, JSON.stringify(report));
 
 		// Переписка не ушла ни в одну из двух карточек: раньше брали первую.
@@ -501,7 +499,7 @@ describe("разбор входящих сообщений", () => {
 				.returning({ id: messengerInboundEvents.id }),
 		);
 
-		await processInboundEvents({ limit: 50 });
+		await processInboundEvents({ limit: 50, organizationId: ORG_ID });
 
 		const [row] = await withFixtureTenant(ORG_ID, async () =>
 			db
@@ -523,7 +521,7 @@ describe("разбор входящих сообщений", () => {
 	test("повторный прогон не разбирает уже обработанное", async () => {
 		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
-		const second = await processInboundEvents({ limit: 50 });
+		const second = await processInboundEvents({ limit: 50, organizationId: ORG_ID });
 		assert.equal(second.processed, 0, JSON.stringify(second));
 	});
 });

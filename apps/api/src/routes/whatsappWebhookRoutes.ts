@@ -290,6 +290,7 @@ export async function registerWhatsappWebhookRoutes(
 				return;
 			}
 			const entries = Array.isArray(body.entry) ? body.entry : [];
+			const ingestedOrgIds = new Set<string>();
 
 			for (const entry of entries) {
 				const e = asPlainRecord(entry);
@@ -529,6 +530,7 @@ export async function registerWhatsappWebhookRoutes(
 
 						if (newEvents.length > 0) {
 							await tx.insert(messengerInboundEvents).values(newEvents);
+							ingestedOrgIds.add(inboundOrganizationId);
 						}
 					});
 
@@ -574,10 +576,12 @@ export async function registerWhatsappWebhookRoutes(
 				}
 			}
 
-			// Trigger async processor to ingest into CRM Inbox
-			void processInboundEvents({ logger: request.log }).catch((err) =>
-				request.log.error({ err }, "Whatsapp ingestion error"),
-			);
+			// Trigger async processor to ingest into CRM Inbox (targeted per org)
+			for (const organizationId of ingestedOrgIds) {
+				void processInboundEvents({ organizationId, logger: request.log }).catch((err) =>
+					request.log.error({ err }, "Whatsapp ingestion error"),
+				);
+			}
 		};
 
 		for (const path of webhookPaths) {
