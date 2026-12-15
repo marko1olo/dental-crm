@@ -106,6 +106,12 @@ export interface AgentRouterChatParams {
 	isByok?: boolean | undefined;
 	provider?: string | undefined;
 	knownPiiNames?: readonly (string | null | undefined)[] | undefined;
+	routingTier?: string | undefined;
+	costBucket?: RecordAiUsageInput["costBucket"];
+	/** Pre-authorized outbound guard (avoids duplicate PG TX / quota reservation when caller manages guard lifecycle). */
+	preparedGuard?: PreparedAiOutboundGuard | undefined;
+	/** When true, caller owns `recordAiUsage` and `releaseReservation`; router skips duplicate ledger writes. */
+	skipUsageAccounting?: boolean | undefined;
 }
 
 export interface AgentRouterChoice {

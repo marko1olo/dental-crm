@@ -40,7 +40,7 @@ import {
 	users,
 	workstationProfiles,
 } from "../../db/schema.js";
-import { db, pool } from "../../db/client.js";
+import { pool } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { buildSplitAgentSystemPrompt } from "../../ai/harness/systemPromptBuilder.js";
 import { HARD_LOCK_TOOLS, ToolDispatcher } from "../../ai/harness/toolDispatcher.js";
@@ -101,19 +101,12 @@ describe("Horizon C1-C4: AI Configurator, True Skills, Real MCP Hub & Heartbeat 
 	before(async () => {
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
-		await db.transaction(async (tx) => {
-			await tx.insert(organizations).values([
-				{
-					id: ORG_A,
-					name: "C1-C4 Test Clinic A",
-					clinicMode: "small_clinic",
-				},
-				{
-					id: ORG_B,
-					name: "C1-C4 Test Clinic B",
-					clinicMode: "solo_doctor",
-				},
-			]);
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_A,
+				name: "C1-C4 Test Clinic A",
+				clinicMode: "small_clinic",
+			});
 
 			await tx.insert(clinics).values({
 				id: CLINIC_A,
@@ -141,16 +134,25 @@ describe("Horizon C1-C4: AI Configurator, True Skills, Real MCP Hub & Heartbeat 
 					passwordHash: "not-used",
 					isActive: true,
 				},
-				{
-					id: OWNER_B,
-					organizationId: ORG_B,
-					email: "ownerb-c1c4@test.local",
-					fullName: "Владелец Клиники Б",
-					role: "owner",
-					passwordHash: "not-used",
-					isActive: true,
-				},
 			]);
+		});
+
+		await withTenantWriteCtx(ORG_B, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_B,
+				name: "C1-C4 Test Clinic B",
+				clinicMode: "solo_doctor",
+			});
+
+			await tx.insert(users).values({
+				id: OWNER_B,
+				organizationId: ORG_B,
+				email: "ownerb-c1c4@test.local",
+				fullName: "Владелец Клиники Б",
+				role: "owner",
+				passwordHash: "not-used",
+				isActive: true,
+			});
 		});
 
 		await withTenantWriteCtx(ORG_A, async (tx) => {

@@ -263,20 +263,23 @@ export class AgentRouterClient {
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
 
 		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
-		const guard = await this.prepareGuardFn({
-			organizationId: params.organizationId,
-			userId: params.userId,
-			provider: params.provider ?? rfProviderKind ?? undefined,
-			model: targetModel,
-			baseUrl: effectiveBaseUrl,
-			feature: params.feature,
-			privacyModeOverride: params.privacyMode,
-			isByok: params.isByok || hasByokKey,
-			hasByokKey,
-			estimatedRequestedTokens: estimatePromptTokensForQuota(params.messages),
-			reserve: true,
-			knownPiiNames: params.knownPiiNames,
-		});
+		const ownsGuard = !params.preparedGuard;
+		const guard =
+			params.preparedGuard ??
+			(await this.prepareGuardFn({
+				organizationId: params.organizationId,
+				userId: params.userId,
+				provider: params.provider ?? rfProviderKind ?? undefined,
+				model: targetModel,
+				baseUrl: effectiveBaseUrl,
+				feature: params.feature,
+				privacyModeOverride: params.privacyMode,
+				isByok: params.isByok || hasByokKey,
+				hasByokKey,
+				estimatedRequestedTokens: estimatePromptTokensForQuota(params.messages),
+				reserve: true,
+				knownPiiNames: params.knownPiiNames,
+			}));
 		if (guard.isByok && !hasByokKey && !isAuthOptionalLocal) {
 			throw new AiByokKeyRequiredError();
 		}
@@ -354,18 +357,26 @@ export class AgentRouterClient {
 					const completionTokens =
 						data.usage?.completion_tokens ??
 						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4);
-					await this.recordUsageFn({
-						organizationId: guard.organizationId,
-						userId: guard.userId,
-						provider: guard.provider,
-						model: data.model || targetModel,
-						feature: guard.feature,
-						privacyMode: guard.policy.privacyMode,
-						isByok: guard.isByok,
-						promptTokens,
-						completionTokens,
-						reservationId: guard.quota.reservationId,
-					});
+					if (!params.skipUsageAccounting) {
+						await this.recordUsageFn({
+							organizationId: guard.organizationId,
+							userId: guard.userId,
+							provider: guard.provider,
+							model: data.model || targetModel,
+							feature: guard.feature,
+							privacyMode: guard.policy.privacyMode,
+							isByok: guard.isByok,
+							promptTokens,
+							completionTokens,
+							...(params.routingTier !== undefined
+								? { routingTier: params.routingTier }
+								: {}),
+							...(params.costBucket !== undefined
+								? { costBucket: params.costBucket }
+								: {}),
+							reservationId: guard.quota.reservationId,
+						});
+					}
 					return data;
 				}
 
@@ -426,18 +437,26 @@ export class AgentRouterClient {
 					const completionTokens =
 						data.usage?.completion_tokens ??
 						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4);
-					await this.recordUsageFn({
-						organizationId: guard.organizationId,
-						userId: guard.userId,
-						provider: guard.provider,
-						model: data.model || targetModel,
-						feature: guard.feature,
-						privacyMode: guard.policy.privacyMode,
-						isByok: guard.isByok,
-						promptTokens,
-						completionTokens,
-						reservationId: guard.quota.reservationId,
-					});
+					if (!params.skipUsageAccounting) {
+						await this.recordUsageFn({
+							organizationId: guard.organizationId,
+							userId: guard.userId,
+							provider: guard.provider,
+							model: data.model || targetModel,
+							feature: guard.feature,
+							privacyMode: guard.policy.privacyMode,
+							isByok: guard.isByok,
+							promptTokens,
+							completionTokens,
+							...(params.routingTier !== undefined
+								? { routingTier: params.routingTier }
+								: {}),
+							...(params.costBucket !== undefined
+								? { costBucket: params.costBucket }
+								: {}),
+							reservationId: guard.quota.reservationId,
+						});
+					}
 					recordModelCallOutcome({
 						slot: "clinical_reasoning",
 						modelId: data.model || targetModel,
@@ -577,7 +596,12 @@ export class AgentRouterClient {
 			`AgentRouter exhausted all keys (${attemptsLimit} attempts failed). Errors: [${errors.join("; ")}]`,
 		);
 		} catch (err: unknown) {
-			await this.releaseReservationFn(guard.organizationId, guard.quota.reservationId);
+			if (ownsGuard && !params.skipUsageAccounting) {
+				await this.releaseReservationFn(
+					guard.organizationId,
+					guard.quota.reservationId,
+				);
+			}
 			throw err;
 		}
 	}
@@ -633,20 +657,23 @@ export class AgentRouterClient {
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
 
 		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
-		const guard = await this.prepareGuardFn({
-			organizationId: params.organizationId,
-			userId: params.userId,
-			provider: params.provider ?? rfProviderKind ?? undefined,
-			model: targetModel,
-			baseUrl: effectiveBaseUrl,
-			feature: params.feature,
-			privacyModeOverride: params.privacyMode,
-			isByok: params.isByok || hasByokKey,
-			hasByokKey,
-			estimatedRequestedTokens: estimatePromptTokensForQuota(params.messages),
-			reserve: true,
-			knownPiiNames: params.knownPiiNames,
-		});
+		const ownsGuard = !params.preparedGuard;
+		const guard =
+			params.preparedGuard ??
+			(await this.prepareGuardFn({
+				organizationId: params.organizationId,
+				userId: params.userId,
+				provider: params.provider ?? rfProviderKind ?? undefined,
+				model: targetModel,
+				baseUrl: effectiveBaseUrl,
+				feature: params.feature,
+				privacyModeOverride: params.privacyMode,
+				isByok: params.isByok || hasByokKey,
+				hasByokKey,
+				estimatedRequestedTokens: estimatePromptTokensForQuota(params.messages),
+				reserve: true,
+				knownPiiNames: params.knownPiiNames,
+			}));
 		if (guard.isByok && !hasByokKey && !isAuthOptionalLocal) {
 			const byokErr = new AiByokKeyRequiredError();
 			callbacks.onError?.(byokErr);
@@ -776,18 +803,26 @@ export class AgentRouterClient {
 						Math.ceil(
 							(fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4,
 						);
-					await this.recordUsageFn({
-						organizationId: guard.organizationId,
-						userId: guard.userId,
-						provider: guard.provider,
-						model: fullResponse.model || targetModel,
-						feature: guard.feature,
-						privacyMode: guard.policy.privacyMode,
-						isByok: guard.isByok,
-						promptTokens,
-						completionTokens,
-						reservationId: guard.quota.reservationId,
-					});
+					if (!params.skipUsageAccounting) {
+						await this.recordUsageFn({
+							organizationId: guard.organizationId,
+							userId: guard.userId,
+							provider: guard.provider,
+							model: fullResponse.model || targetModel,
+							feature: guard.feature,
+							privacyMode: guard.policy.privacyMode,
+							isByok: guard.isByok,
+							promptTokens,
+							completionTokens,
+							...(params.routingTier !== undefined
+								? { routingTier: params.routingTier }
+								: {}),
+							...(params.costBucket !== undefined
+								? { costBucket: params.costBucket }
+								: {}),
+							reservationId: guard.quota.reservationId,
+						});
+					}
 					callbacks.onComplete?.(fullResponse);
 					return fullResponse;
 				}
@@ -972,18 +1007,26 @@ export class AgentRouterClient {
 					Math.ceil(
 						(fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4,
 					);
-				await this.recordUsageFn({
-					organizationId: guard.organizationId,
-					userId: guard.userId,
-					provider: guard.provider,
-					model: fullResponse.model || targetModel,
-					feature: guard.feature,
-					privacyMode: guard.policy.privacyMode,
-					isByok: guard.isByok,
-					promptTokens,
-					completionTokens,
-					reservationId: guard.quota.reservationId,
-				});
+				if (!params.skipUsageAccounting) {
+					await this.recordUsageFn({
+						organizationId: guard.organizationId,
+						userId: guard.userId,
+						provider: guard.provider,
+						model: fullResponse.model || targetModel,
+						feature: guard.feature,
+						privacyMode: guard.policy.privacyMode,
+						isByok: guard.isByok,
+						promptTokens,
+						completionTokens,
+						...(params.routingTier !== undefined
+							? { routingTier: params.routingTier }
+							: {}),
+						...(params.costBucket !== undefined
+							? { costBucket: params.costBucket }
+							: {}),
+						reservationId: guard.quota.reservationId,
+					});
+				}
 				recordModelCallOutcome({
 					slot: "clinical_reasoning",
 					modelId: fullResponse.model || targetModel,
@@ -1054,7 +1097,12 @@ export class AgentRouterClient {
 		callbacks.onError?.(aggregatedError);
 		throw aggregatedError;
 		} catch (err: unknown) {
-			await this.releaseReservationFn(guard.organizationId, guard.quota.reservationId);
+			if (ownsGuard && !params.skipUsageAccounting) {
+				await this.releaseReservationFn(
+					guard.organizationId,
+					guard.quota.reservationId,
+				);
+			}
 			throw err;
 		}
 	}
