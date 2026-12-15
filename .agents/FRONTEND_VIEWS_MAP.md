@@ -37,15 +37,20 @@
 | `imaging` | `#imaging` | Рентген и КЛКТ 3D | Врач / Рентгенолог | [`ImagingView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ImagingView.tsx) |
 | `visit` | `#visit` | Приём врача и ЭМК 043/у | Врач-стоматолог | [`VisitView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/VisitView.tsx) |
 | `documents` | `#documents` | Документооборот и акты | Юрист / Регистратор | [`DocumentsView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/DocumentsView.tsx) |
-| `finance` | `#finance` | Касса 54-ФЗ и финансы | Кассир / Управляющий | [`FinanceView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/FinanceView.tsx) |
-| `analytics` | `#analytics` | Аналитика и отчёты | Главврач / Владелец | [`pages/AnalyticsDashboardView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/AnalyticsDashboardView.tsx) |
+| `finance` | `#finance` | Касса 54-ФЗ и финансы | Кассир / Управляющий | [`views/financeView/index.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/views/financeView/index.tsx) |
+| `analytics` | `#analytics` | Аналитика и отчёты | Главврач / Владелец | [`pages/analyticsDashboard/AnalyticsDashboardView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/analyticsDashboard/AnalyticsDashboardView.tsx) |
 | `communications` | `#communications` | Омниканальный чат | Администратор / Колл-центр | [`CommunicationsView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/CommunicationsView.tsx) |
 | `inventory` | `#inventory` | Склад и СанПиН | Медсестра / Завхоз | [`components/InventoryView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/InventoryView.tsx) |
-| `scanner` | `#scanner` | Документ-сканер | Регистратор | [`ScannerView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ScannerView.tsx) |
+| `scanner` | `#scanner` | Стерилизация (НЕ документ-сканер; ⚠️ хеш `#scanner` сейчас резолвится в imaging — открытый P1 S2-01 аудита 2026-12-15) | Медсестра ЦСО / Регистратор | [`ScannerView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ScannerView.tsx) (`routeUtils.ts:49` scanner = «Стерилизация») |
 | `leads` | `#leads` | Воронка обращений CRM | Маркетолог / Куратор | [`components/leads/LeadsKanbanView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/leads/LeadsKanbanView.tsx) |
 | `settings` | `#settings` | Настройки и справочники | Системный администратор | [`SettingsView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/SettingsView.tsx) |
-| `marketing` | `#marketing` | Маркетинг и лояльность | Маркетолог | [`MarketingView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/MarketingView.tsx) |
-| *portal* | *(modal/pwa)* | Портал саморегистрации | Пациент | [`components/portal/selfCheckin/MobileSelfCheckinModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/MobileSelfCheckinModal.tsx) |
+| `marketing` | `#marketing` | Маркетинг и лояльность (⚠️ хеш сейчас уходит в analytics/subTab marketing; MarketingView жив при currentView=marketing — P1 S2-01) | Маркетолог | [`MarketingView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/MarketingView.tsx) |
+| `pipeline` (`treatment_plans`) | `#treatment-plans` | Планы лечения и пайплайн (**добавлено 2026-12-15: отсутствовало в карте**) | Врач / Куратор | `routeResolver.ts:115-123,749-750` -> AppView pipeline; `BusinessOperationsViewRouter.tsx` |
+| `lab` | `#lab` | Зуботехническая лаборатория (**добавлено 2026-12-15: отсутствовало в карте**) | Врач-ортопед / ЗТЛ | `routeResolver.ts:138-146` -> AppView lab (`routeUtils.ts:23`) |
+| `pricelist` | `#pricelist` | Прейскурант услуг (**добавлено 2026-12-15: отсутствовало в карте**) | Администратор | `routeResolver.ts:204-208` -> Primary pricelist / settings prices |
+| *portal* | *(modal/pwa)* | Портал саморегистрации (⚠️ контур шире модалки: public_portal + aux_display) | Пациент | [`components/portal/selfCheckin/MobileSelfCheckinModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/MobileSelfCheckinModal.tsx) + `routeResolver.ts:664-744` (booking/consent_sign/patient_portal, aux cbct_direct/cbct_tuner/reception_board/patient_kiosk) |
+
+> **Сверка 2026-12-15 (глубокий аудит):** код — **15 PrimaryWorkspaceView** (`workspaceRoutes.ts:8-23`) + **16 AppView** (`routeUtils.ts:11-28`); прежняя таблица «14+portal» правила `FinanceView.tsx`/`pages/AnalyticsDashboardView.tsx` не существовали. `inventory` в карте = Primary `warehouse`. Полный аудит: `scratch/audit-2026-12-15/REPORT-FINAL.md` (S2-01/S2-02).
 
 ---
 

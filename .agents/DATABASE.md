@@ -28,7 +28,7 @@ This document details the database architecture, migration mechanism, and table 
 
 ---
 
-> **Актуальный срез БД (замерен 2026-11-27):** **195 таблиц** `pgTable` (24 мёртвые таблицы удалены миграцией `0303` в коммите `58aecfe055`), **79** файлов схемы в `apps/api/src/db/schema/**/*.ts`, **292** SQL-миграции в `apps/api/drizzle/*.sql`. Транзакции RLS разделены на `withTenantReadCtx` (`READ ONLY`) и `withTenantWriteCtx` (`READ WRITE`) + фаза-1 strict DB trap (`48a091d668`); DR-бэкап `DENTETB2` (`schemaBackupRegistry.ts`) динамически покрывает **195/195** таблиц без `session_replication_role` (`7c9b5693cc`).
+> **Актуальный срез БД (замерен 2026-12-15, глубокий аудит, `check:migration-drift` Exit 0):** **323 таблицы** `pgTable`, **105** файлов схемы в `apps/api/src/db/schema/**/*.ts`, **5081 колонка, 49 enum**, **331 SQL** в `apps/api/drizzle/` (29 top-level + 302 в `_archive/`), последняя миграция **`0346`** (`0347` свободен). Предыдущий замер 2026-11-27 (195 табл./292 SQL) устарел и заменён этим. Транзакции RLS разделены на `withTenantReadCtx` (`READ ONLY`) и `withTenantWriteCtx` (`READ WRITE`) + фаза-1 strict DB trap (`48a091d668`); DR-бэкап `DENTETB2` (`schemaBackupRegistry.ts`) — динамический реестр с fail-fast на неклассифицированных таблицах, тенантных таблиц в реестре 310 (аудит 2026-12-15); вне FORCE RLS 8 таблиц: 7 глобальных каталогов без `organization_id` + осознанно non-RLS `public_route_index` (миграция `0316`); без `session_replication_role` в проде (аудит: 0 вызовов вне тестов/комментариев).
 >
 > *(Историческая справка `2026-08-06` ниже сохранена для контекста эволюции PGlite -> PostgreSQL 18.4; актуальные счётчики и транзакционный слой приведены в абзаце выше.)*
 
@@ -196,7 +196,7 @@ npm run db:migrate -- --strict      # treat a changed checksum on an applied mig
     journal as proof a migration exists. The runner ignores the journal entirely — it globs
     `apps/api/drizzle/*.sql` and sorts on the leading ordinal. The `.sql` file on disk is the source of
     truth.
-*   Current state, measured 2026-11-24: **276 `.sql` files in `apps/api/drizzle`** (all 276 files matching the 216 Drizzle tables, 49 enums, and 3011 columns, verified via `npm run check:migration-drift` with Exit Code 0 and 0 drift).
+*   Current state, measured 2026-12-15: **331 `.sql` files in `apps/api/drizzle` recursively (29 top-level + 302 in `_archive/`)**, **323 Drizzle tables, 49 enums, 5081 columns**, verified via `npm run check:migration-drift` Exit 0 / 0 drift (2026-11-24 замер «276/216/3011» заменён).
 *   The SQL splitter is the thing that used to break a clean rollout. `statementsOf()` in
     `apps/api/src/scripts/migrate.ts` once cut files on bare `;`, ignoring comments and dollar quoting,
     which detonated on any migration containing a `DO $$ … $$` block or a semicolon inside a comment.
@@ -246,11 +246,11 @@ npm run db:reset-seed               # npx tsx apps/api/src/scripts/migrateStateT
 
 ## 📋 Core Table Registry & Modular Domain Schema (`apps/api/src/db/schema/`)
 
-> Re-measured 2026-11-24 via `npm run check:migration-drift`:  
+> Re-measured 2026-12-15 via `npm run check:migration-drift` (Exit 0) + `rg 'pgTable\('`:  
 > `apps/api/src/db/schema.ts` is a proxy re-exporting `apps/api/src/db/schema/index.ts`.
-> The schema is organized into 28 domain-driven modules across 78 schema source files in `apps/api/src/db/schema/`, declaring **216 `pgTable`** definitions, 49 enums, and 3011 columns, fully synchronized with 276 physical DDL migrations in `apps/api/drizzle/` without drift.
+> The schema lives in 105 source files in `apps/api/src/db/schema/`, declaring **323 `pgTable`** definitions, 49 enums, and 5081 columns, fully synchronized with the 324 DDL tables in `apps/api/drizzle/` (331 `.sql` files incl. `_archive/`, last `0346`) without drift. (2026-11-24 замер «216/3011/276» заменён.)
 >
-> For the complete HTTP endpoint mapping to these tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** (771+ endpoints with RBAC, Zod schemas, and DB table lineage).
+> For the complete HTTP endpoint mapping to these tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** (1422 paths / 1654 ops по OpenAPI, замер 2026-12-15; доменная таблица каталога историческая).
 
 ### 🧩 Domain Schema Modules (`apps/api/src/db/schema/*.ts`)
 1. **`auth.ts`** (6 tables): `organizations`, `clinics`, `users`, `userInvitations`, `portalOtpCodes`, `clinicWorkflows`.

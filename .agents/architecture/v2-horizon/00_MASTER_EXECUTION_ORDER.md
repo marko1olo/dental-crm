@@ -1,6 +1,7 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-10`)
 
 > **Актуальный срез:** `2026-12-15` (`HEAD = 341e5b6d8b`, ветка `main`; вершина DDL в `main` = **`0346`** `W21/0345 ✅ + H-54/0346 ✅`; следующий свободный монотонный слот = **`0347`**; в схеме **`323` Drizzle / `324` PG18 таблиц** в `105` файлах `apps/api/src/db/schema`, `0` drift, **`0` `bigint mode:"number"`**, **`0` `x!`**, **`scripts/ = 201/205`**).
+> **Аудит-поправка 2026-12-15 (глубокий аудит `e23b883948`):** `MINE-46/H-64` **закрыт в HEAD** (глобальный BigInt `preSerialization`, `pluginRegistrar.ts:49`) — прежние пометки «открыт P0» в строках ниже и в `08_RELEASE` устарели; `H-55` «control-plane не создан» — **создан в HEAD** (деплой — ROT-024). Новый P0 верификации: typecheck OOM Exit 134 на 4 ГБ (ROT-023). Полный отчёт: `scratch/audit-2026-12-15/REPORT-FINAL.md`.
 > **Назначение:** Единая точка правды по порядку исполнения **67 волн (`08A..08P`)**, владельцам SSOT-контрактов и **строго монотонной очереди DDL (`0341..0374`)** (`PG18` `FORCE RLS` vs Zero-PHI `dente_control_plane`). Правило анти-коллизии DDL: 1 DDL-воркер в моменте, либо следующий свободный номер присваивается строго по порядку коммита на L1 без дырок в `_journal.json`.
 > **📦 Архив завершённых планов (`16` документов `v1/v2` на 2.3+ МБ перенесены в `_archive/`):** см. [`_archive/README_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/README_ARCHIVE.md). В рутинной работе архив **НЕ читать**!
 
@@ -133,7 +134,7 @@ flowchart TD
 - **Печать A4:** `DentePrintEngine` (`F11-A`) + `DentePatientLocaleQuickSwitcher` (6 локалей + RTL).
 - **КЛКТ / 3D:** `UnifiedCbctSharedGlEngine` + `cbctAutoArchEngine.ts` + `CbctMprImplantStudioModal` (строго Darkroom).
 - **ИИ & Голос:** `ModelManifestV2` + `Sealed AI Gateway Relay` (`0` ключей в `.exe`/`.apk`) + `useUnifiedDictation` (`Gemini` / `On-Device STT` / `Tier 0`) + **`aiPrivacyFirewall` + `aiQuotaService` в `speechLive.ts`/`speech.ts`** (`MINE-38`).
-- **Control Plane (`Zero-PHI`):** `apps/control-plane/` пока **НЕ создан** (текущий `apps/cloud-relay/src/saasBilling` в RAM — переносится в PG18 `dente_control_plane` по `08L` / `MINE-40`).
+- **Control Plane (`Zero-PHI`):** `apps/control-plane/` **существует в HEAD** (проверено 2026-12-15 аудитом; прежняя строка «пока НЕ создан» устарела), подключён через `apps/cloud-relay` (`saasBillingService`), PG-пул fail-closed. НО деплой его не собирает: RF-прод compose целит в `deploy/services/cloud-relay` (туннель `server.js`) — см. ROT-024 в `SYSTEMIC_ROT_RATCHET.md`.
 - **Финансы & Фискалка:** `@dental/shared/src/money.ts` (`*Kopecks BIGINT`), `mixedReceiptAllocator` (Гамильтон), `PaymentFiscalSaga` (`0333`), `Branch Offline Leases` (`0334`).
 
 ---

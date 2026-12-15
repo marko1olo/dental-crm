@@ -45,7 +45,7 @@ graph TD
 
     subgraph Storage["Database: Native PostgreSQL 18.4"]
         PG["PostgreSQL 18.4 on 127.0.0.1:5432<br/>Data Dir: .data/pg18"]
-        Tables["216 таблиц в 28 доменах (276 миграций, 3011 колонок)<br/>Row-Level Security (RLS)"]
+        Tables["323 таблицы (331 SQL, посл. 0346, 5081 колонка; замер 2026-12-15)<br/>Row-Level Security (RLS), FORCE на 315/323"]
     end
 
     UI --> Zustand
@@ -153,7 +153,7 @@ sequenceDiagram
 ## 6. Database Engine & Multi-Tenant Isolation (PostgreSQL 18.4)
 
 - Ядро базы данных: Полноценный PostgreSQL 18.4 на `127.0.0.1:5432` (каталог данных `.data/pg18`, соединение через пул `pg.Pool`).
-- Схема Drizzle ORM: Схема декомпозирована на 28 доменных модулей (78 файлов схем в `apps/api/src/db/schema/`) с 216 таблицами `pgTable`, 49 enums и 3011 колонками, полностью синхронизированными с 276 физическими DDL-миграциями в `apps/api/drizzle/` без дрифта.
+- Схема Drizzle ORM: 105 файлов схем в `apps/api/src/db/schema/` с 323 таблицами `pgTable`, 49 enums и 5081 колонкой, синхронизированными с 331 физической DDL-миграцией в `apps/api/drizzle/` (последняя `0346`) без дрифта (`check:migration-drift` Exit 0; замер 2026-12-15, прежние «216/276/3011» заменены).
 - Изоляция арендаторов (RLS): Каждый HTTP-запрос выполняется внутри контекста `withTenantCtx` (`AsyncLocalStorage`), устанавливающего `SET LOCAL app.current_tenant = organizationId`. Защита данных пациентов и клиник обеспечивается на уровне ядра СУБД.
 - **Защита от стирания данных (`npm ci` & safety gates):** Бинарники PostgreSQL 18 изолированы от случайного удаления, а деструктивные скрипты (`db:reset-seed`) снабжены защитными блокировками.
 
