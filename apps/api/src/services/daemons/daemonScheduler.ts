@@ -76,6 +76,11 @@ import {
 	ensureAuditQuarterPartitions,
 	runAuditPartitionLifecycleSafe,
 } from "./auditPartitionLifecycle.js";
+import {
+	type RunSyncWatermarkMaintenanceOptions,
+	runSyncWatermarkMaintenance,
+	type SyncWatermarkMaintenanceSummary,
+} from "../sync/syncWatermarkMaintenanceService.js";
 
 export type {
 	DaemonJobName,
@@ -93,8 +98,10 @@ export {
 
 const defaultDaemonLogger = createApiLogger("daemonScheduler");
 
+export type DaemonAdvisoryLockName = DaemonJobName | "sync_watermark_maintenance";
+
 export async function acquireSessionAdvisoryLock(
-	jobName: DaemonJobName,
+	jobName: DaemonAdvisoryLockName,
 	lockPool: AdvisoryLockPool = pool,
 ): Promise<{ client: AdvisoryLockClient | null; acquired: boolean }> {
 	let client: AdvisoryLockClient | null = null;
@@ -138,7 +145,7 @@ export async function acquireSessionAdvisoryLock(
 
 export async function releaseSessionAdvisoryLock(
 	client: AdvisoryLockClient | null,
-	jobName: DaemonJobName,
+	jobName: DaemonAdvisoryLockName,
 ): Promise<void> {
 	if (!client) return;
 	let unlockFailed = false;
@@ -166,7 +173,9 @@ export class DaemonScheduler {
 	private timer: NodeJS.Timeout | null = null;
 	private isRunning = false;
 	private isChecking = false;
+	private stopRequested = false;
 	private lastAgentHeartbeatAtMs = 0;
+	private lastSyncWatermarkMaintenanceAtMs = 0;
 	private lastExecutedDateHourMinute = new BoundedTtlMap<string, string>({
 		maxEntries: 4096,
 		ttlMs: 48 * 60 * 60_000,
@@ -201,6 +210,9 @@ export class DaemonScheduler {
 			enableWeeklyRetention: options?.enableWeeklyRetention ?? true,
 			enableMdlpOutbox: options?.enableMdlpOutbox ?? true,
 			enableRevenueAutopilot: options?.enableRevenueAutopilot ?? true,
+			enableSyncWatermarkMaintenance: options?.enableSyncWatermarkMaintenance ?? true,
+			syncWatermarkMaintenanceIntervalMs:
+				options?.syncWatermarkMaintenanceIntervalMs ?? 60 * 60_000,
 			advisoryLockPool: options?.advisoryLockPool,
 			logger: options?.logger ?? defaultDaemonLogger,
 		};
@@ -259,6 +271,7 @@ export class DaemonScheduler {
 		registerRevenueTaskHandlers();
 		registerSupplyEdoTaskHandlers();
 		if (this.isRunning) return;
+		this.stopRequested = false;
 		this.isRunning = true;
 		this.log("Starting daemon scheduler background loop...");
 
@@ -280,6 +293,7 @@ export class DaemonScheduler {
 	}
 
 	public stop(): void {
+		this.stopRequested = true;
 		if (this.timer) {
 			clearInterval(this.timer);
 			this.timer = null;
@@ -546,6 +560,51 @@ export class DaemonScheduler {
 				}
 			}
 
+			if (
+				!this.stopRequested &&
+				!this.options.advisoryLockPool &&
+				this.options.enableSyncWatermarkMaintenance !== false &&
+				currentNow.getTime() - this.lastSyncWatermarkMaintenanceAtMs >=
+					(this.options.syncWatermarkMaintenanceIntervalMs ?? 60 * 60_000)
+			) {
+				const syncLock = await acquireSessionAdvisoryLock(
+					"sync_watermark_maintenance",
+					this.options.advisoryLockPool,
+				);
+				if (syncLock.acquired) {
+					try {
+						if (!this.stopRequested) {
+							const syncSemResult = await backgroundTaskGovernor.runWithSemaphore(
+								"daemon:sync_watermark_maintenance",
+								() =>
+									this.triggerSyncWatermarkMaintenance({
+										...(this.options.organizationId
+											? { organizationId: this.options.organizationId }
+											: {}),
+										now: currentNow,
+										shouldStop: () => this.stopRequested,
+									}),
+								{ skipIfPoolBusy: true },
+							);
+							if (syncSemResult.executed) {
+								this.lastSyncWatermarkMaintenanceAtMs = currentNow.getTime();
+							}
+						}
+					} catch (syncMaintErr: unknown) {
+						const msg =
+							syncMaintErr instanceof Error
+								? syncMaintErr.message
+								: String(syncMaintErr);
+						this.log(`Sync watermark maintenance failed: ${msg}`);
+					} finally {
+						await releaseSessionAdvisoryLock(
+							syncLock.client,
+							"sync_watermark_maintenance",
+						);
+					}
+				}
+			}
+
 			return executedJobs;
 		} finally {
 			this.isChecking = false;
@@ -769,6 +828,19 @@ export class DaemonScheduler {
 		options?: EnsureAuditPartitionsOptions,
 	): Promise<AuditPartitionLifecycleResult> {
 		return ensureAuditQuarterPartitions(options);
+	}
+
+	public async triggerSyncWatermarkMaintenance(
+		options?: RunSyncWatermarkMaintenanceOptions,
+	): Promise<SyncWatermarkMaintenanceSummary> {
+		const effectiveOrgId =
+			options?.organizationId ?? (this.options.organizationId || undefined);
+		const now = options?.now ?? this.nowProvider();
+		return runSyncWatermarkMaintenance({
+			...options,
+			...(effectiveOrgId !== undefined ? { organizationId: effectiveOrgId } : {}),
+			now,
+		});
 	}
 
 	public async triggerAgentScheduledTasksTick(options?: {

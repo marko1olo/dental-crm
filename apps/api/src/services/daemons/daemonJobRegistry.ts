@@ -94,6 +94,8 @@ export interface DaemonSchedulerOptions {
 	enableWeeklyRetention?: boolean | undefined;
 	enableMdlpOutbox?: boolean | undefined;
 	enableRevenueAutopilot?: boolean | undefined;
+	enableSyncWatermarkMaintenance?: boolean | undefined;
+	syncWatermarkMaintenanceIntervalMs?: number | undefined;
 	advisoryLockPool?: AdvisoryLockPool | undefined;
 	logger?:
 		| FastifyBaseLogger
