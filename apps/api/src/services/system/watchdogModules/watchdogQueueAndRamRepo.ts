@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { db } from "../../../db/client.js";
-import { withSuperuserBypass, withTenantWriteCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { systemBackgroundJobs, systemRamWatchdogs } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
@@ -14,7 +15,7 @@ import { aggregateQueueMetrics } from "./watchdogMetrics.pure.js";
 async function fetchAllEightQueues(
 	executor:
 		| WatchdogQueueDbLike
-		| Parameters<Parameters<typeof withSuperuserBypass>[0]>[0],
+		| Parameters<Parameters<typeof withCrossTenantInfra>[0]>[0],
 ): Promise<QueueAggRow[]> {
 	if (!hasExecuteMethod(executor)) {
 		const legacyRows = await executor
@@ -99,7 +100,7 @@ export async function collectQueueMetricsFromDb(options?: {
 	try {
 		const rawCounts = options?.customDb
 			? await fetchAllEightQueues(options.customDb)
-			: await withSuperuserBypass(fetchAllEightQueues);
+			: await withCrossTenantInfra(fetchAllEightQueues);
 		return aggregateQueueMetrics(rawCounts);
 	} catch (err) {
 		const errorMsg = err instanceof Error ? err.message : String(err);

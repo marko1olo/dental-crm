@@ -9,7 +9,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 import { withFixtureTenant, purgeFixtureOrganizations } from "./support/fixtureOrganizations.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 import {
@@ -219,14 +219,16 @@ describe("Sync Gateway & TaskQueue ACID Resilience Suite", () => {
 
 		// Simulate server crash 10 minutes ago by backdating startedAt in database
 		const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-		await db
-			.update(systemBackgroundJobs)
-			.set({ startedAt: tenMinutesAgo })
-			.where(eq(systemBackgroundJobs.id, d1.id));
-		await db
-			.update(systemBackgroundJobs)
-			.set({ startedAt: tenMinutesAgo })
-			.where(eq(systemBackgroundJobs.id, d2.id));
+		await withTenantWriteCtx(orgAId, async (tx) => {
+			await tx
+				.update(systemBackgroundJobs)
+				.set({ startedAt: tenMinutesAgo })
+				.where(eq(systemBackgroundJobs.id, d1.id));
+			await tx
+				.update(systemBackgroundJobs)
+				.set({ startedAt: tenMinutesAgo })
+				.where(eq(systemBackgroundJobs.id, d2.id));
+		});
 
 		// Run stale task recovery with threshold of 5 minutes (300_000ms)
 		const recoveryReport = await TaskQueueService.recoverStaleTasks({

@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
 import { unguardedBypassAllowed } from "../../security/bypass.js";
-import { type TenantDb, withSuperuserBypass } from "../../db/rls.js";
+import { type TenantDb } from "../../db/rls.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import type { AuthPayloadSchema, PreTenantRead } from "./types.js";
 
@@ -104,7 +105,7 @@ export function authSchemaMessage(
 export async function readUnderBypass<T>(
 	read: (tx: TenantDb) => Promise<T[]>,
 ): Promise<PreTenantRead<T>> {
-	return withSuperuserBypass(async (tx) => {
+	return withCrossTenantInfra(async (tx) => {
 		const rows = await read(tx);
 		if (rows.length > 0) {
 			return { row: rows[0], bypassActive: true };

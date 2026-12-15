@@ -23,10 +23,10 @@ import {
 	decodeTimestampIdCursor,
 } from "../../db/keysetPagination.js";
 import {
-	withSuperuserBypass,
 	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import {
 	type SystemBackgroundJob,
@@ -45,7 +45,7 @@ function runScopedTaskTx<T>(
 			? withTenantReadCtx(organizationId, fn)
 			: withTenantWriteCtx(organizationId, fn);
 	}
-	return withSuperuserBypass(fn);
+	return withCrossTenantInfra(fn);
 }
 
 export type JobStatus =
@@ -348,12 +348,12 @@ export class TaskQueueService {
 		}
 
 		if (targetOrgId === null) {
-			return withSuperuserBypass((tx) => claimCandidate(tx, null));
+			return withCrossTenantInfra((tx) => claimCandidate(tx, null));
 		}
 
 		// Lightweight 1-query peek across all watched queues so idle workers never fan out
 		// into O(queues * orgs) empty READ WRITE transactions every second.
-		const candidateOrgIds = await withSuperuserBypass(async (tx) => {
+		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
 			const now = new Date();
 			const pendingRows = await tx
 				.select({ organizationId: systemBackgroundJobs.organizationId })
@@ -387,7 +387,7 @@ export class TaskQueueService {
 		for (const candidateOrgId of candidateOrgIds) {
 			const claimed =
 				candidateOrgId === null
-					? await withSuperuserBypass((tx) => claimCandidate(tx, null))
+					? await withCrossTenantInfra((tx) => claimCandidate(tx, null))
 					: await withTenantWriteCtx(candidateOrgId, (tx) =>
 							claimCandidate(tx, candidateOrgId),
 						);
@@ -616,13 +616,13 @@ export class TaskQueueService {
 			);
 		}
 		if (targetOrgId === null) {
-			return withSuperuserBypass((tx) => recoverForScope(tx, null));
+			return withCrossTenantInfra((tx) => recoverForScope(tx, null));
 		}
 		const tenantStats = await forEachActiveOrganization(
 			async (orgId, tx) => recoverForScope(tx, orgId),
 			{ mode: "read_write" },
 		);
-		const globalStats = await withSuperuserBypass((tx) =>
+		const globalStats = await withCrossTenantInfra((tx) =>
 			recoverForScope(tx, null),
 		);
 		return tenantStats.reduce(

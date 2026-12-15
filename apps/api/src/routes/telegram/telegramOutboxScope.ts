@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { denteTelegramBotConfigs } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type { DenteTelegramOutboxRuntimeScope } from "./telegramCanonicalStore.js";
@@ -64,7 +64,7 @@ export async function resolveAllTelegramOutboxRuntimes(): Promise<
 
 	// 1. Из физической БД: все активные конфигурации ботов (кросс-тенантный опрос под superuser bypass до входа в TX клиники)
 	try {
-		const configs = await withSuperuserBypass(async (tx) =>
+		const configs = await withCrossTenantInfra(async (tx) =>
 			tx
 				.select({
 					organizationId: denteTelegramBotConfigs.organizationId,

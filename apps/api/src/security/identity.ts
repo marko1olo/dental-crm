@@ -355,7 +355,8 @@ async function fetchStaffSessionState(
 		return cached;
 	}
 
-	const { withSuperuserBypass, withTenantReadCtx } = await import("../db/rls.js");
+	const { withTenantReadCtx } = await import("../db/rls.js");
+	const { withCrossTenantInfra } = await import("./publicTokenResolver.js");
 	const { staffSessions, users } = await import("../db/schema.js");
 	const { and, desc, eq, or } = await import("drizzle-orm");
 
@@ -419,7 +420,7 @@ async function fetchStaffSessionState(
 	const state =
 		organizationId && hasValidUuidOrg
 			? await withTenantReadCtx(organizationId, resolveInTx)
-			: await withSuperuserBypass(resolveInTx);
+			: await withCrossTenantInfra(resolveInTx);
 
 	staffSessionCache.set(cacheKey, state);
 	return state;

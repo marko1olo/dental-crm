@@ -10,10 +10,10 @@ import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
 	runDetachedInTenantCtx,
 	type TenantDb,
-	withSuperuserBypass,
 	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../db/rls.js";
+import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
 import { migrationRuns, migrationStagingRecords } from "../db/schema.js";
 import type { StagedRow } from "./loader.js";
 import type { TransformedRow } from "./rowTransform.js";
@@ -376,7 +376,7 @@ export async function claimNextRun(): Promise<MigrationRunRow | null> {
 	const staleBefore = new Date(Date.now() - HEARTBEAT_STALE_MS);
 
 	// ---- Шаг 1: чей прогон следующий. Единственное межарендное чтение.
-	const candidate = await withSuperuserBypass(async (tx) => {
+	const candidate = await withCrossTenantInfra(async (tx) => {
 		const [row] = await tx
 			.select({
 				id: migrationRuns.id,
@@ -455,7 +455,7 @@ export async function claimNextRun(): Promise<MigrationRunRow | null> {
  * транзакции.
  */
 export async function releaseOwnRuns(): Promise<number> {
-	const own = await withSuperuserBypass(async (tx) =>
+	const own = await withCrossTenantInfra(async (tx) =>
 		tx
 			.select({
 				id: migrationRuns.id,
@@ -514,7 +514,7 @@ export async function releaseOwnRuns(): Promise<number> {
  */
 async function _pendingRunCount(): Promise<number> {
 	const staleBefore = new Date(Date.now() - HEARTBEAT_STALE_MS);
-	return withSuperuserBypass(async (tx) => {
+	return withCrossTenantInfra(async (tx) => {
 		const [row] = await tx
 			.select({ count: sql<string>`count(*)` })
 			.from(migrationRuns)

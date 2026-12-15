@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { dbRaw } from "../db/client.js";
-import { type TenantDb, withTenantReadCtx } from "../db/rls.js";
+import { type TenantDb, withSuperuserBypass, withTenantReadCtx } from "../db/rls.js";
 import { organizations, systemBackgroundJobs } from "../db/schema.js";
 import {
 	listPublicRouteIndexEntries,
@@ -46,6 +46,19 @@ export async function withGlobalCatalogReadTx<T>(
 		isolationLevel: "read committed",
 		accessMode: "read only",
 	});
+}
+
+/**
+ * Единственная дверь кросс-тенантного чтения для системной инфры (ROT-026):
+ * очередь задач, итератор тенантов, watchdog, идемпотентность, миграционные
+ * прогоны и прочие фоновые воркеры, которым нужен глобальный обзор.
+ * Bypass живёт только здесь; вызывающие получают тот же tx-контракт.
+ * Записи чужих тенантов этим не разрешены: RLS `WITH CHECK` bypass не имеет.
+ */
+export async function withCrossTenantInfra<T>(
+	callback: (tx: TenantDb) => Promise<T>,
+): Promise<T> {
+	return withSuperuserBypass(callback);
 }
 
 /**

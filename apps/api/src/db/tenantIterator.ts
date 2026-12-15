@@ -1,8 +1,8 @@
 import { asc, sql } from "drizzle-orm";
 import { getHddDbPoolConfig } from "../lib/hddPerformanceConfig.js";
 import type { TenantDb } from "./client.js";
+import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
 import {
-	withSuperuserBypass,
 	withTenantReadBatchCtx,
 	withTenantReadCtx,
 	withTenantWriteCtx,
@@ -62,7 +62,7 @@ async function fetchActiveOrganizationBatch(
 	batchLimit: number,
 ): Promise<Array<{ readonly id: string; readonly createdAtText: string }>> {
 	if (batchLimit <= 0) return [];
-	return withSuperuserBypass(async (tx) => {
+	return withCrossTenantInfra(async (tx) => {
 		const baseQuery = tx
 			.select({
 				id: organizations.id,

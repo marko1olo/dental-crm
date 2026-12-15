@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
-import { type TenantDb, withSuperuserBypass, withTenantWriteCtx } from "../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../db/rls.js";
+import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
 import { organizations, protocolTemplates, dentalSpecialty } from "../db/schema.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
@@ -538,7 +539,7 @@ import { fileURLToPath } from "node:url";
 
 // Standalone runner
 async function seed() {
-	const [org] = await withSuperuserBypass((tx) => tx.select().from(organizations).limit(1));
+	const [org] = await withCrossTenantInfra((tx) => tx.select().from(organizations).limit(1));
 	if (!org) throw new Error("No organization found to seed templates into.");
 	await ensureClinicalTemplatesSeeded(org.id);
 	process.exit(0);

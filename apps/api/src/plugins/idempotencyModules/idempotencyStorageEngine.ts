@@ -6,10 +6,10 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import { safeJsonStringify } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/client.js";
 import {
-	withSuperuserBypass,
 	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { idempotencyKeys } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -563,5 +563,5 @@ export async function purgeExpiredIdempotencyKeysBatch(
 	if (options.organizationId) {
 		return await withTenantWriteCtx(options.organizationId, runBatchDelete);
 	}
-	return await withSuperuserBypass(runBatchDelete);
+	return await withCrossTenantInfra(runBatchDelete);
 }
