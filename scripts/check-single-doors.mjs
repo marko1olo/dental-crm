@@ -898,8 +898,17 @@ export function checkApiMutationDoors(routeFiles, allowlist) {
 /**
  * Главный раннер санитарной проверки единых дверей.
  */
+const EMPTY_DOORS_ALLOWLIST = {
+	ui_sacred_clones_allowlist: [],
+	ui_orphan_modals_legacy_backlog: [],
+	api_mutation_doors_legacy_backlog: [],
+};
+
 export function runSingleDoorChecks(options = {}) {
-	const allowlist = options.allowlist || loadAllowlist(options.allowlistPath);
+	const strict = Boolean(options.strict);
+	const fileAllowlist = loadAllowlist(options.allowlistPath);
+	const backlogSource = options.allowlist || fileAllowlist;
+	const allowlist = strict ? EMPTY_DOORS_ALLOWLIST : backlogSource;
 	const verbose = Boolean(options.verbose);
 
 	const webFiles =
@@ -927,10 +936,14 @@ export function runSingleDoorChecks(options = {}) {
 		orphanViolations,
 		apiViolations,
 		allViolations,
+		strict,
 		stats: {
 			webFilesCount: webFiles.length,
 			apiFilesCount: apiFiles.length,
 			totalViolationsCount: allViolations.length,
+			backlogClones: (backlogSource.ui_sacred_clones_allowlist || []).length,
+			backlogOrphans: (backlogSource.ui_orphan_modals_legacy_backlog || []).length,
+			backlogApiDoors: (backlogSource.api_mutation_doors_legacy_backlog || []).length,
 		},
 	};
 }
@@ -939,8 +952,9 @@ export function runSingleDoorChecks(options = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const isVerbose = process.argv.includes("--verbose");
 	const isJson = process.argv.includes("--json");
+	const isStrict = process.argv.includes("--strict");
 
-	const result = runSingleDoorChecks({ verbose: isVerbose });
+	const result = runSingleDoorChecks({ verbose: isVerbose, strict: isStrict });
 
 	if (isJson) {
 		console.log(JSON.stringify(result, null, 2));
@@ -979,6 +993,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	}
 
 	console.log("--------------------------------------------------------------------------------");
+	const backlogTotal =
+		result.stats.backlogClones + result.stats.backlogOrphans + result.stats.backlogApiDoors;
+	if (backlogTotal > 0) {
+		console.log(
+			`⚠ DOORS DEBT=${backlogTotal} OPEN (clones=${result.stats.backlogClones} orphans=${result.stats.backlogOrphans} apiDoors=${result.stats.backlogApiDoors}) — allowlist, не чистота${result.strict ? "; strict: exemptions отключены" : "; node scripts/check-single-doors.mjs --strict покажет реальные нарушения"}.`,
+		);
+	}
 	if (result.passed) {
 		console.log("🎉 [VERDICT: EXIT CODE 0] ВСЕ ЕДИНЫЕ ДВЕРИ SSOT ЗАЩИЩЕНЫ. НАРУШЕНИЙ НЕТ.");
 		console.log("================================================================================\n");

@@ -397,3 +397,30 @@ test("Rule 3 (API Mutation Doors): rejects JSON.parse/Date.parse/bare z.object b
 		fs.rmSync(tempDir, { recursive: true, force: true });
 	}
 });
+
+test("ROT-026: strict mode ignores allowlist exemptions and reports backlog stats", () => {
+	fs.mkdirSync(cacheDir, { recursive: true });
+	const tempDir = fs.mkdtempSync(path.join(cacheDir, "dente-door-strict-"));
+
+	try {
+		const modalFile = path.join(tempDir, "StrictOrphanModal.tsx");
+		fs.writeFileSync(modalFile, "export function StrictOrphanModal() { return null; }\n", "utf8");
+		const relModal = path.relative(repoRoot, modalFile).replace(/\\/g, "/");
+		const allowlist = {
+			ui_sacred_clones_allowlist: [],
+			ui_orphan_modals_legacy_backlog: [{ file: relModal, reason: "test backlog" }],
+			api_mutation_doors_legacy_backlog: [],
+		};
+
+		const relaxed = runSingleDoorChecks({ webFiles: [modalFile], apiFiles: [], allowlist });
+		assert.equal(relaxed.passed, true, "allowlisted orphan must pass in relaxed mode");
+		assert.equal(relaxed.stats.backlogOrphans, 1);
+
+		const strict = runSingleDoorChecks({ webFiles: [modalFile], apiFiles: [], allowlist, strict: true });
+		assert.equal(strict.passed, false, "strict mode must ignore exemptions");
+		assert.equal(strict.stats.backlogOrphans, 1);
+		assert.ok(strict.orphanViolations.some((v) => v.file === relModal));
+	} finally {
+		fs.rmSync(tempDir, { recursive: true, force: true });
+	}
+});
