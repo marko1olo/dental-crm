@@ -78,6 +78,7 @@ export const MobileChairsideRadiologyViewer: React.FC<
 				onSelectStudy={onSelectStudy}
 				onCaptureCamera={onCaptureCamera}
 				onPickFiles={onPickFiles}
+				onOpenRadiologyModule={props.onOpenRadiologyModule}
 				triggerHaptic={c.triggerHaptic}
 				isShowcaseOpen={c.isShowcaseOpen}
 				onCloseShowcase={() => c.setIsShowcaseOpen(false)}

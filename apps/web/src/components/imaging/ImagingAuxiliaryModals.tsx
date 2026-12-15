@@ -72,12 +72,16 @@ export function ImagingAuxiliaryModals({
 
 			{isRadiologyModuleOpen && (
 				<div
+					role="dialog"
+					aria-modal="true"
+					aria-label="Цифровая рентгенология и КЛКТ"
+					data-dente-modal-surface="true"
 					data-fullscreen-backdrop="true"
-					className="radiology-module-modal fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-2 sm:p-4"
+					className="radiology-module-modal fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4"
 					onClick={() => setIsRadiologyModuleOpen(false)}
 				>
 					<div
-						className="w-full max-w-7xl h-[92vh] overflow-hidden rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl flex flex-col"
+						className="w-full max-w-7xl h-dvh sm:h-[92vh] overflow-hidden rounded-none sm:rounded-2xl bg-[var(--paper)] border-0 sm:border border-[var(--line)] shadow-2xl flex flex-col"
 						onClick={(e) => e.stopPropagation()}
 					>
 						<RadiologyModule

@@ -8,6 +8,7 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
 export function collectFiles(
 	directory: string,
@@ -180,10 +181,138 @@ export function methodFromOptions(raw: string): string | null {
 	return "GET";
 }
 
+const PREFIX_MATCH_METHODS = new Set([
+	"startsWith",
+	"endsWith",
+	"includes",
+	"indexOf",
+	"lastIndexOf",
+]);
+
+const DIRECT_URL_CALL_NAMES = new Set([
+	"fetch",
+	"apiFetch",
+	"fetchWithHandling",
+	"fetchApiJson",
+	"resilientFetch",
+	"cachedApiFetch",
+	"cachedApiFetchResponse",
+	"settingsGetUnknown",
+	"settingsMutateUnknown",
+	"resolveApiUrl",
+	"apiPath",
+	"Request",
+	"EventSource",
+	"open",
+]);
+
+const URL_JSX_ATTRS = new Set(["href", "src", "action", "formAction"]);
+
+function isPrefixMatcherCallArg(node: ts.Node): boolean {
+	const parent = node.parent;
+	if (!parent || !ts.isCallExpression(parent)) return false;
+	if (!parent.arguments.includes(node as ts.Expression)) return false;
+	const expr = parent.expression;
+	if (ts.isPropertyAccessExpression(expr) && PREFIX_MATCH_METHODS.has(expr.name.text)) {
+		return true;
+	}
+	return false;
+}
+
+function isDirectNetworkUrlUsage(node: ts.Node): boolean {
+	let current: ts.Node = node;
+	while (current.parent) {
+		const parent = current.parent;
+		if (ts.isCallExpression(parent) && parent.arguments.includes(current as ts.Expression)) {
+			const callee = parent.expression;
+			const calleeText = ts.isIdentifier(callee)
+				? callee.text
+				: ts.isPropertyAccessExpression(callee)
+					? callee.name.text
+					: "";
+			if (DIRECT_URL_CALL_NAMES.has(calleeText)) {
+				return true;
+			}
+			return false;
+		}
+		if (ts.isNewExpression(parent) && parent.arguments?.includes(current as ts.Expression)) {
+			const exprText = ts.isIdentifier(parent.expression) ? parent.expression.text : "";
+			return DIRECT_URL_CALL_NAMES.has(exprText);
+		}
+		if (ts.isJsxAttribute(parent) && ts.isIdentifier(parent.name) && URL_JSX_ATTRS.has(parent.name.text)) {
+			return true;
+		}
+		if (
+			ts.isParenthesizedExpression(parent) ||
+			ts.isAsExpression(parent) ||
+			ts.isTypeAssertionExpression(parent) ||
+			ts.isConditionalExpression(parent) ||
+			ts.isBinaryExpression(parent)
+		) {
+			current = parent;
+			continue;
+		}
+		break;
+	}
+	return false;
+}
+
+export function extractWebApiLiteralsFromSource(file: string, source: string): string[] {
+	const found: string[] = [];
+	const scriptKind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+	const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKind);
+	const literalPattern = /^\/api\/[^\s"'`]*/;
+
+	const recordCandidate = (raw: string, node: ts.Node): void => {
+		const matched = literalPattern.exec(raw);
+		if (!matched) return;
+		const candidate = matched[0];
+		if (isPrefixMatcherCallArg(node)) return;
+		if (candidate.endsWith("/") && !isDirectNetworkUrlUsage(node)) return;
+		found.push(candidate);
+	};
+
+	const visit = (node: ts.Node): void => {
+		if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			recordCandidate(node.text, node);
+		} else if (ts.isTemplateExpression(node)) {
+			const trimmedHead = node.head.text.trimStart();
+			if (/^https?:\/\//i.test(trimmedHead)) {
+				// External host template (e.g. local POS daemon http://${hostIp}:${port}/api/sberpos/...), not relative DENTE API.
+			} else if (node.head.text.startsWith("/api/")) {
+				let assembled = node.head.text;
+				for (const span of node.templateSpans) {
+					assembled += `\${}${span.literal.text}`;
+				}
+				recordCandidate(assembled, node);
+			} else {
+				for (let idx = 0; idx < node.templateSpans.length; idx += 1) {
+					const span = node.templateSpans[idx];
+					if (!span) continue;
+					const apiOffset = span.literal.text.indexOf("/api/");
+					if (apiOffset !== -1) {
+						let assembled = span.literal.text.slice(apiOffset);
+						for (let j = idx + 1; j < node.templateSpans.length; j += 1) {
+							const nextSpan = node.templateSpans[j];
+							if (nextSpan) {
+								assembled += `\${}${nextSpan.literal.text}`;
+							}
+						}
+						recordCandidate(assembled, node);
+						break;
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, visit);
+	};
+	ts.forEachChild(parsed, visit);
+	return found;
+}
+
 /** Адреса, которые зовёт интерфейс (только пути). */
 export function webCalls(webSrc: string): Map<string, string[]> {
 	const calls = new Map<string, string[]>();
-	const pattern = /["'`](\/api\/[^"'`\s]*)["'`]/g;
 
 	for (const file of collectFiles(webSrc, [".ts", ".tsx"])) {
 		if (
@@ -192,10 +321,8 @@ export function webCalls(webSrc: string): Map<string, string[]> {
 			file.endsWith(".test.tsx")
 		)
 			continue;
-		const source = stripComments(readFileSync(file, "utf8"));
-		for (const match of source.matchAll(pattern)) {
-			const raw = match[1];
-			if (!raw) continue;
+		const rawSource = readFileSync(file, "utf8");
+		for (const raw of extractWebApiLiteralsFromSource(file, rawSource)) {
 			const normalized = normalizePath(raw);
 			if (!normalized.startsWith("/api/")) continue;
 			if (normalized.includes("${") || normalized.includes("...")) continue;

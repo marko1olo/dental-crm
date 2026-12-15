@@ -10,6 +10,9 @@
 	z-index: 20;
 	width: 100vw;
 	height: 100dvh;
+	padding-top: 44px;
+	padding-bottom: 64px;
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
 	background-color: #000000;
@@ -551,15 +554,4 @@ body:has([data-radiology-darkroom="true"]) [data-testid="global-toast"] {
 	--line-subtle: rgba(255, 255, 255, 0.08);
 	color-scheme: dark;
 }
-
-@media (max-width: 768px) {
-	[data-radiology-darkroom="true"] .dente-slider-input,
-	[data-testid="mobile-wl-drawer-backdrop"] .dente-slider-input {
-		min-height: 6px;
-		height: 6px;
-		padding: 0;
-		margin: 18px 0;
-	}
-}
-
 

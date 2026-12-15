@@ -1,4 +1,4 @@
-import { Camera, UploadCloud } from "lucide-react";
+import { Archive, Camera, UploadCloud } from "lucide-react";
 import React from "react";
 import { DenteButton } from "../../ui";
 
@@ -6,9 +6,25 @@ export const MobileStudiesDrawerFooter: React.FC<{
 	onClose: () => void;
 	onCaptureCamera?: (() => void) | undefined;
 	onPickFiles?: (() => void) | undefined;
-}> = ({ onClose, onCaptureCamera, onPickFiles }) => {
+	onOpenRadiologyModule?: (() => void) | undefined;
+}> = ({ onClose, onCaptureCamera, onPickFiles, onOpenRadiologyModule }) => {
 	return (
 		<div className="mobile-radiology-drawer-footer">
+			{onOpenRadiologyModule && (
+				<DenteButton
+					type="button"
+					variant="secondary"
+					onClick={() => {
+						onClose();
+						onOpenRadiologyModule();
+					}}
+					className="flex-1 min-h-[46px] rounded-xl bg-[var(--paper-soft)] text-xs font-bold shadow-none"
+					data-testid="btn-mobile-sheet-archive"
+					leftIcon={<Archive size={16} className="text-[var(--primary)]" />}
+				>
+					<span>Архив</span>
+				</DenteButton>
+			)}
 			<DenteButton
 				type="button"
 				variant="secondary"

@@ -114,7 +114,7 @@ export function ImagingView(props: ImagingViewProps) {
 								} as React.CSSProperties
 							}
 						>
-							<div className="fixed top-14 left-3 z-[105] pointer-events-auto">
+							<div className="fixed top-[104px] left-3 z-[32] pointer-events-auto">
 								<DenteButton
 									type="button"
 									variant="secondary"

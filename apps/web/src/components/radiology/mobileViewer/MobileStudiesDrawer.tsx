@@ -24,6 +24,7 @@ export const MobileStudiesDrawer: React.FC<MobileStudiesDrawerProps> = ({
 	onSelectStudy,
 	onCaptureCamera,
 	onPickFiles,
+	onOpenRadiologyModule,
 	triggerHaptic,
 }) => {
 	const [filter, setFilter] = useState<string>("all");
@@ -107,6 +108,7 @@ export const MobileStudiesDrawer: React.FC<MobileStudiesDrawerProps> = ({
 					onClose={onClose}
 					onCaptureCamera={onCaptureCamera}
 					onPickFiles={onPickFiles}
+					onOpenRadiologyModule={onOpenRadiologyModule}
 				/>
 			</div>
 		</div>

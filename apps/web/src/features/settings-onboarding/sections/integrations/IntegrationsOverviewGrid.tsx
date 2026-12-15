@@ -1,4 +1,4 @@
-import { CheckCircle2, Globe, MessageCircle, RefreshCw, Send, Smartphone } from "lucide-react";
+import { CheckCircle2, ChevronDown, Globe, MessageCircle, RefreshCw, Send, Smartphone } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
 import { DenteBadge, DenteButton, DenteCard, DenteStatusBanner } from "../../../../components/ui";
@@ -39,6 +39,7 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 	const [channels, setChannels] = useState<readonly ChannelOverviewEntry[]>(DEFAULT_CHANNELS);
 	const [loading, setLoading] = useState(false);
 	const [errorText, setErrorText] = useState<string | null>(null);
+	const [isExpanded, setIsExpanded] = useState(false);
 
 	const loadOverview = useCallback(async () => {
 		setLoading(true);
@@ -70,33 +71,48 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 
 	const target: CanonicalTesterTarget = "messengers";
 
+	const configuredCount = channels.filter((c) => c.configured || c.connected).length;
+
 	return (
-		<div className="space-y-4" data-testid="integrations-overview-grid">
-			<DenteCard padding="md">
-				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-					<div>
-						<h3 className="text-base font-semibold text-[var(--ink)] m-0">
-							Каналы связи с пациентами
+		<div className="space-y-3" data-testid="integrations-overview-grid">
+			<DenteCard padding="sm">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div className="min-w-0">
+						<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
+							Каналы связи с пациентами ({configuredCount}/{channels.length})
 						</h3>
-						<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5">
+						<p className="hidden sm:block text-xs text-[var(--ink-muted)] m-0 mt-0.5">
 							Единый центр подключения мессенджеров и уведомлений клиники.
 						</p>
 					</div>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => void handleRefreshClick()}
-						loading={loading}
-						className="max-sm:min-h-[44px]"
-						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-					>
-						<span>Обновить статусы</span>
-					</DenteButton>
+					<div className="flex items-center gap-2 shrink-0">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => void handleRefreshClick()}
+							loading={loading}
+							className="max-sm:min-h-[44px]"
+							leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+						>
+							<span>Обновить</span>
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setIsExpanded((prev) => !prev)}
+							aria-expanded={isExpanded}
+							className="max-sm:min-h-[44px]"
+							rightIcon={<ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`} aria-hidden="true" />}
+						>
+							<span>{isExpanded ? "Свернуть обзор" : "Обзор"}</span>
+						</DenteButton>
+					</div>
 				</div>
 
 				{errorText ? (
-					<div className="mb-3">
+					<div className="mt-3">
 						<DenteStatusBanner
 							tone="warning"
 							message="Статус каналов временно недоступен"
@@ -107,44 +123,46 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 					</div>
 				) : null}
 
-				<div className="dente-channel-grid">
-					{channels.map((ch) => {
-						const isActive = activeChannel === ch.id;
-						return (
-							<DenteButton
-								key={ch.id}
-								type="button"
-								variant="secondary"
-								multiline={true}
-								onClick={() => onSelectChannel(ch.id)}
-								data-testid={`channel-overview-tile-${ch.id}`}
-								className={[
-									"dente-channel-tile h-auto w-full text-left",
-									isActive ? "dente-channel-tile--active" : "",
-								].join(" ")}
-							>
-								<span className="flex items-center justify-between gap-2 w-full">
-									<span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-										{renderChannelIcon(ch.id)}
-										<span>{ch.label}</span>
+				<div className={isExpanded ? "space-y-3 pt-3 mt-3 border-t border-[var(--line)]" : "hidden"}>
+					<div className="dente-channel-grid">
+						{channels.map((ch) => {
+							const isActive = activeChannel === ch.id;
+							return (
+								<DenteButton
+									key={ch.id}
+									type="button"
+									variant="secondary"
+									multiline={true}
+									onClick={() => onSelectChannel(ch.id)}
+									data-testid={`channel-overview-tile-${ch.id}`}
+									className={[
+										"dente-channel-tile h-auto w-full text-left",
+										isActive ? "dente-channel-tile--active" : "",
+									].join(" ")}
+								>
+									<span className="flex items-center justify-between gap-2 w-full">
+										<span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+											{renderChannelIcon(ch.id)}
+											<span>{ch.label}</span>
+										</span>
+										<DenteBadge tone={ch.connected ? "success" : ch.configured ? "warning" : "neutral"}>
+											{ch.connected ? (
+												<CheckCircle2 className="w-3 h-3 mr-1 shrink-0" aria-hidden="true" />
+											) : null}
+											{ch.connected ? "Активен" : ch.configured ? "Требует проверки" : "Не настроен"}
+										</DenteBadge>
 									</span>
-									<DenteBadge tone={ch.connected ? "success" : ch.configured ? "warning" : "neutral"}>
-										{ch.connected ? (
-											<CheckCircle2 className="w-3 h-3 mr-1 shrink-0" aria-hidden="true" />
-										) : null}
-										{ch.connected ? "Активен" : ch.configured ? "Требует проверки" : "Не настроен"}
-									</DenteBadge>
-								</span>
-								<span className="block mt-1.5 text-xs font-normal text-[var(--ink-muted)] line-clamp-2">
-									{ch.summary || "Нажмите для настройки подключения"}
-								</span>
-							</DenteButton>
-						);
-					})}
+									<span className="block mt-1.5 text-xs font-normal text-[var(--ink-muted)] line-clamp-2">
+										{ch.summary || "Нажмите для настройки подключения"}
+									</span>
+								</DenteButton>
+							);
+						})}
+					</div>
+
+					<ConnectionTesterCard target={target} compact />
 				</div>
 			</DenteCard>
-
-			<ConnectionTesterCard target={target} compact />
 		</div>
 	);
 };

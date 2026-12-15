@@ -939,13 +939,28 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 
 	// 4. Обратное направление (Client -> Server): новые вызовы несуществующих путей (404) или неверных HTTP-методов (405)
 	if (touchedWebFiles.length > 0 && !io.skipLiveRouteCallers) {
+		const PLUGIN_SUBDIR_PREFIXES = [
+			{ dirPrefix: "apps/api/src/routes/inventory/", urlPrefix: "/api/inventory" },
+			{ dirPrefix: "apps/api/src/routes/portal/", urlPrefix: "/api/portal" },
+			{ dirPrefix: "apps/api/src/routes/telephony/", urlPrefix: "/api/telephony" },
+			{ dirPrefix: "apps/api/src/routes/publicBooking/", urlPrefix: "/api/public/booking" },
+		];
 		let serverRoutes = null;
 		if (io.collectServerRoutesFn) {
 			serverRoutes = io.collectServerRoutesFn();
 		} else if (!io.evaluateRouteTopology) {
 			try {
 				const s = collectServerRoutes();
-				if (s.routes.length >= 100) serverRoutes = s.routes;
+				const mountedSubRoutes = [];
+				for (const item of s.nonApi ?? []) {
+					const relWhere = String(item.where ?? "").replace(/\\/g, "/");
+					const match = PLUGIN_SUBDIR_PREFIXES.find((p) => relWhere.startsWith(p.dirPrefix));
+					if (!match) continue;
+					const joined = `${match.urlPrefix}${item.path === "/" ? "" : item.path}`;
+					mountedSubRoutes.push({ method: item.method, path: joined });
+				}
+				const combined = [...s.routes, ...mountedSubRoutes];
+				if (combined.length >= 100) serverRoutes = combined;
 			} catch (err) {
 				console.warn("[WARN] checkRouteOrphanDiffRegression serverRoutes check skipped:", err instanceof Error ? err.message : String(err));
 			}

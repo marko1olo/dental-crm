@@ -227,6 +227,53 @@ function parseWhatsappGatewayStatus(payload: unknown): WhatsappGatewayStatusDto 
 	};
 }
 
+export interface VkBotSettingsDto {
+	readonly configured: boolean;
+	readonly groupId: string | null;
+	readonly tokenMasked: string | null;
+	readonly secretKey: string;
+	readonly confirmationCode: string;
+	readonly webhookUrl: string;
+	readonly isEnabled: boolean;
+	readonly isActive: boolean;
+	readonly updatedAt: string | null;
+}
+
+const vkBotSettingsSchema = z.object({
+	configured: z.boolean().optional().default(false),
+	groupId: z.string().nullable().optional().default(null),
+	tokenMasked: z.string().nullable().optional().default(null),
+	secretKey: z.string().optional().default(""),
+	confirmationCode: z.string().nullable().optional().transform((v) => v ?? ""),
+	webhookUrl: z.string().nullable().optional().transform((v) => v ?? ""),
+	isEnabled: z.boolean().optional().default(false),
+	isActive: z.boolean().optional().default(false),
+	updatedAt: z.string().nullable().optional().default(null),
+});
+
+export async function fetchVkBotSettings(): Promise<VkBotSettingsDto> {
+	const payload = await settingsGetUnknown(
+		"/api/vk/bot/settings",
+		undefined,
+		"Не удалось загрузить настройки сообщества ВКонтакте",
+	);
+	const parsed = vkBotSettingsSchema.safeParse(payload);
+	if (!parsed.success) {
+		return {
+			configured: false,
+			groupId: null,
+			tokenMasked: null,
+			secretKey: "",
+			confirmationCode: "",
+			webhookUrl: "",
+			isEnabled: false,
+			isActive: false,
+			updatedAt: null,
+		};
+	}
+	return parsed.data;
+}
+
 export async function sendVkTestMessage(params: {
 	readonly peerId: string;
 	readonly message: string;
@@ -234,7 +281,10 @@ export async function sendVkTestMessage(params: {
 	await settingsMutateUnknown(
 		"POST",
 		"/api/vk/bot/test-message",
-		params,
+		{
+			recipientId: params.peerId,
+			message: params.message,
+		},
 		undefined,
 		"Не удалось отправить тестовое сообщение ВКонтакте",
 	);

@@ -14,6 +14,7 @@ import {
 	KNOWN_MISSING,
 	MAX_KNOWN_METHOD_MISMATCH,
 	MAX_KNOWN_MISSING,
+	extractWebApiLiteralsFromSource,
 	isServed,
 	methodMismatches,
 	routeRegistrations,
@@ -92,6 +93,29 @@ describe("адреса, которые зовёт интерфейс", () => {
 			registrations,
 			[{ method: "PATCH", route: "/api/real/route" }],
 			"разбор сервера увидел закомментированный маршрут или строку",
+		);
+	});
+
+	test("AST-экстрактор отличает prefix-матчеры, trailing-slash константы и внешние host-шаблоны от реальных API-вызовов", () => {
+		const sampleClient = `
+			const BASE_PREFIX = "/api/telephony/recordings/";
+			const matchesPrefix = url.startsWith("/api/public/atmosphere");
+			const sberPing = \`http://\${cfg.hostIp}:\${cfg.hostPort}/api/sberpos/ping\`;
+			const realFetch = fetch("/api/imaging/cold-media/status?limit=25");
+			const realStream = fetch(\`/api/telephony/recordings/\${encodeURIComponent(id)}/stream\`);
+			const missingEndpoint = fetch("/api/does/not/exist/404");
+		`;
+		const extracted = extractWebApiLiteralsFromSource("sampleClient.ts", sampleClient);
+		assert.ok(!extracted.includes("/api/telephony/recordings/"), "Trailing-slash prefix constant must be ignored");
+		assert.ok(!extracted.includes("/api/public/atmosphere"), "startsWith() prefix argument must be ignored");
+		assert.ok(!extracted.some((u) => u.includes("/api/sberpos/")), "External http://${host}:${port} URL must be ignored");
+		assert.ok(extracted.some((u) => u.startsWith("/api/imaging/cold-media/status")));
+		assert.ok(extracted.some((u) => u.includes("/api/telephony/recordings/${}/stream")));
+		assert.ok(extracted.includes("/api/does/not/exist/404"));
+		assert.equal(
+			isServed("/api/models/opg/models_manifest.json", new Set(["/api/models/*"])),
+			true,
+			"Wildcard /api/models/* must serve manifest subpath",
 		);
 	});
 

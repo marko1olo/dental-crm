@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../components/GlobalToast.js";
+import { fetchVkBotSettings } from "../features/settings-onboarding/sections/integrations/integrationsApi.js";
 import { getDenteAuthHeaders } from "../lib/denteRequestHeaders.js";
 
 export interface VkCommunitySettings {
@@ -54,12 +55,9 @@ export function useVkSettings(serverBaseUrl?: string) {
 		try {
 			const headers = getDenteAuthHeaders();
 
-			// 1. Настройки сообщества
-			const commRes = await fetch(`${baseUrl}/api/vk/bot/settings`, { headers });
-			if (commRes.ok) {
-				const commData = (await commRes.json()) as VkCommunitySettings;
-				setCommunity(commData);
-			}
+			// 1. Настройки сообщества (единый клиент integrationsApi)
+			const commData = await fetchVkBotSettings();
+			setCommunity({ ...commData });
 
 			// 2. Личный аккаунт
 			const accRes = await fetch(`${baseUrl}/api/vk/account/status`, { headers });

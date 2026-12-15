@@ -24,6 +24,7 @@ export const RadiologyStudiesArchive: React.FC<RadiologyStudiesArchiveProps> = (
 	onOpenViewer,
 	onOpenSensorViewer,
 	onUploadNew,
+	onOpenTactileMatrix,
 	onOpenDirectRvgCapture,
 	initialStudies,
 	initialLoading,
@@ -31,6 +32,7 @@ export const RadiologyStudiesArchive: React.FC<RadiologyStudiesArchiveProps> = (
 	const {
 		studies,
 		isLoading,
+		loadError,
 		searchQuery,
 		setSearchQuery,
 		modalityFilter,
@@ -40,12 +42,16 @@ export const RadiologyStudiesArchive: React.FC<RadiologyStudiesArchiveProps> = (
 		activeControlStudy,
 		setActiveControlStudy,
 		filteredStudies,
+		coldJobsByStudyId,
+		coldStatusByStudyId,
+		hydratingStudyIds,
+		hydrateStudy,
 		refetchStudies,
 	} = useRadiologyArchiveLogic(initialStudies, initialLoading);
 
 	return (
 		<div
-			className="flex-1 flex flex-col bg-[var(--paper)] overflow-hidden select-none"
+			className="flex-1 min-h-0 flex flex-col bg-[var(--paper)] overflow-visible sm:overflow-hidden select-none"
 			data-testid="radiology-archive-container"
 		>
 			<RadiologyArchiveStats studies={studies} />
@@ -58,15 +64,26 @@ export const RadiologyStudiesArchive: React.FC<RadiologyStudiesArchiveProps> = (
 				bindingFilter={bindingFilter}
 				setBindingFilter={setBindingFilter}
 				onUploadNew={onUploadNew}
+				onOpenTactileMatrix={onOpenTactileMatrix}
 			/>
 
 			<RadiologyArchiveTable
 				studies={filteredStudies}
 				isLoading={isLoading}
+				loadError={loadError}
+				coldJobsByStudyId={coldJobsByStudyId}
+				coldStatusByStudyId={coldStatusByStudyId}
+				hydratingStudyIds={hydratingStudyIds}
 				onOpenStudio={onOpenStudio}
 				onOpenViewer={onOpenViewer}
 				onOpenSensorViewer={onOpenSensorViewer}
 				onOpenBindControl={(study) => setActiveControlStudy(study)}
+				onHydrateStudy={(study) => {
+					void hydrateStudy(study);
+				}}
+				onRetryLoad={() => {
+					void refetchStudies();
+				}}
 				onUploadNew={onUploadNew}
 				onOpenDirectRvgCapture={onOpenDirectRvgCapture}
 			/>

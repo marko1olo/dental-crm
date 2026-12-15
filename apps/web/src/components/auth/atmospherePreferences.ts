@@ -18,6 +18,8 @@ export interface AuthArtSettingsState {
 export const ATMOSPHERE_SETTINGS_STORAGE_KEY = "dente_auth_art_settings";
 export const ATMOSPHERE_SETTINGS_EVENT = "dente:atmosphere-settings-changed";
 export const ATMOSPHERE_CACHE_NAME = "dente-atmosphere-v2";
+export const ATMOSPHERE_GALLERY_BASE_PREFIX = "/api/public/atmosphere/";
+const RICH_MANIFEST_CACHE_KEY = "/atmosphere-rich-manifest.json";
 const MAX_CACHED_ATMOSPHERE_ASSETS = 60;
 
 export const DEFAULT_ATMOSPHERE_SETTINGS: AuthArtSettingsState = {
@@ -167,14 +169,14 @@ export async function loadRichAtmosphereManifest(): Promise<AuthArtItem[]> {
 				if (typeof caches !== "undefined") {
 					try {
 						const cache = await caches.open(ATMOSPHERE_CACHE_NAME);
-						const cached = await cache.match("/api/public/atmosphere/manifest.json");
+						const cached = await cache.match(RICH_MANIFEST_CACHE_KEY);
 						if (cached && cached.ok) {
 							const cachedRaw: unknown = await cached.json();
 							const cachedPayload = unwrapApiEnvelope(cachedRaw);
 							if (Array.isArray(cachedPayload) && cachedPayload.length > 0) {
 								const validCached = attachSourceBase(
 									cachedPayload.filter(isAuthArtItem),
-									"/api/public/atmosphere",
+									ATMOSPHERE_GALLERY_BASE_PREFIX,
 								);
 								if (validCached.length > 0) {
 									richManifestCache = validCached;
@@ -190,13 +192,13 @@ export async function loadRichAtmosphereManifest(): Promise<AuthArtItem[]> {
 				if (!Array.isArray(payload)) {
 					throw new Error("Rich atmosphere manifest payload is not an array");
 				}
-				const items = attachSourceBase(payload.filter(isAuthArtItem), "/api/public/atmosphere");
+				const items = attachSourceBase(payload.filter(isAuthArtItem), ATMOSPHERE_GALLERY_BASE_PREFIX);
 				richManifestCache = items;
 
 				if (typeof caches !== "undefined" && items.length > 0) {
 					try {
 						const cache = await caches.open(ATMOSPHERE_CACHE_NAME);
-						await cache.put("/api/public/atmosphere/manifest.json", cloneForCache);
+						await cache.put(RICH_MANIFEST_CACHE_KEY, cloneForCache);
 					} catch (putErr: unknown) {
 						logger.warn("[AtmospherePreferences] CacheStorage manifest write skipped", putErr);
 					}

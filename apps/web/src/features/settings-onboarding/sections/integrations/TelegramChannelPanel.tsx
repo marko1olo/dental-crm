@@ -72,9 +72,9 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 
 	const normalizedBaseUrl = webhookDraft.trim().replace(/\/+$/, "");
 	const effectiveWebhookUrl = normalizedBaseUrl
-		? `${normalizedBaseUrl}/api/telegram/bot/webhook`
+		? `${normalizedBaseUrl}/api/telegram/webhook`
 		: typeof window !== "undefined" && !window.location.origin.includes("localhost") && !window.location.origin.includes("127.0.0.1")
-			? `${window.location.origin}/api/telegram/bot/webhook`
+			? `${window.location.origin}/api/telegram/webhook`
 			: "";
 
 	const loadState = useCallback(async () => {

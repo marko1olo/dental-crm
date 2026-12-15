@@ -4,6 +4,7 @@ import {
 	Archive,
 	Box,
 	Check,
+	CloudDownload,
 	Eye,
 	Layers,
 	Scan,
@@ -12,24 +13,45 @@ import {
 	User,
 } from "lucide-react";
 import type { ImagingStudy } from "@dental/shared";
+import type { ColdBackfillQueueItem, ColdStudyStatusDto } from "../../../services/imagingApi";
 import { DenteButton } from "../../ui";
 
 export interface RadiologyStudyRowProps {
 	readonly study: ImagingStudy;
+	readonly coldJob?: ColdBackfillQueueItem | undefined;
+	readonly coldStatus?: ColdStudyStatusDto | undefined;
+	readonly isHydrating?: boolean | undefined;
 	readonly onOpenStudio?: ((study: ImagingStudy) => void) | undefined;
 	readonly onOpenViewer?: ((study: ImagingStudy) => void) | undefined;
 	readonly onOpenSensorViewer?: ((study: ImagingStudy) => void) | undefined;
 	readonly onControlBinding: (study: ImagingStudy) => void;
+	readonly onHydrateStudy?: ((study: ImagingStudy) => void) | undefined;
 }
 
 export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 	study,
+	coldJob,
+	coldStatus,
+	isHydrating = false,
 	onOpenStudio,
 	onOpenViewer,
 	onOpenSensorViewer,
 	onControlBinding,
+	onHydrateStudy,
 }) => {
 	const isCbct = study.kind === "cbct" || (study.sliceCount != null && study.sliceCount > 1);
+	const effectiveColdState = coldStatus?.coldState ?? coldJob?.coldState ?? null;
+	const showColdBadge =
+		effectiveColdState === "archived" ||
+		effectiveColdState === "pending_offload" ||
+		effectiveColdState === "hydrating" ||
+		effectiveColdState === "failed" ||
+		effectiveColdState === "quarantined";
+	const canRestoreColdOriginal =
+		Boolean(onHydrateStudy) &&
+		(effectiveColdState === "archived" ||
+			effectiveColdState === "failed" ||
+			effectiveColdState === "quarantined");
 
 	return (
 		<div
@@ -85,8 +107,8 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 						</span>
 						<span>Серия: {study.seriesDescription || study.sourceName}</span>
 						{study.sliceCount && (
-							<span className="font-semibold text-blue-600 dark:text-blue-400">
-								{study.sliceCount} срез. ({study.voxelSpacing || "0.2mm"})
+							<span className="font-medium text-[var(--ink-muted)]">
+								{study.sliceCount} срез. ({(study.voxelSpacing || "0.2 мм").replace(/mm\b/gi, "мм")})
 							</span>
 						)}
 					</div>
@@ -107,11 +129,13 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 							</span>
 						</div>
 
-						{study.dicomPatientName && (
-							<span className="text-xs text-[var(--muted)] font-mono">
-								(В снимке: {study.dicomPatientName})
-							</span>
-						)}
+						{study.dicomPatientName &&
+							study.bindingStatus !== "auto_bound" &&
+							study.bindingStatus !== "manual_bound" && (
+								<span className="text-xs text-[var(--muted)] font-mono">
+									(В снимке: {study.dicomPatientName})
+								</span>
+							)}
 
 						{/* Бейдж статуса */}
 						{study.bindingStatus === "manual_bound" ? (
@@ -145,12 +169,49 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 								<span>Архив КТ</span>
 							</span>
 						)}
+
+						{showColdBadge && (
+							<span
+								className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border ${
+									effectiveColdState === "failed" || effectiveColdState === "quarantined"
+										? "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40"
+										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
+								}`}
+								data-testid={`badge-cold-state-${study.id}`}
+							>
+								<Archive className="w-3 h-3 shrink-0" aria-hidden="true" />
+								<span>
+									{effectiveColdState === "archived"
+										? "В холодном архиве"
+										: effectiveColdState === "pending_offload"
+											? "Архивация..."
+											: effectiveColdState === "hydrating"
+												? "Загрузка оригинала..."
+												: "Требует восстановления"}
+								</span>
+							</span>
+						)}
 					</div>
 				</div>
 			</div>
 
 			{/* Правая колонка: Кнопки действий */}
 			<div className="flex items-center gap-2 shrink-0 self-end md:self-center flex-wrap">
+				{canRestoreColdOriginal && onHydrateStudy && (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						loading={isHydrating}
+						onClick={() => onHydrateStudy(study)}
+						className="px-3 text-[13px] whitespace-nowrap max-sm:min-h-[44px]"
+						data-testid={`btn-hydrate-study-${study.id}`}
+						title="Загрузить полный оригинал снимка из холодного архива"
+						leftIcon={<CloudDownload className="w-4 h-4 shrink-0" aria-hidden="true" />}
+					>
+						<span>Восстановить</span>
+					</DenteButton>
+				)}
+
 				{/* Контроль сопоставления */}
 				<DenteButton
 					variant="secondary"
@@ -167,7 +228,7 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 				{/* Запуск 3D Студии */}
 				{isCbct && onOpenStudio && (
 					<DenteButton
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						onClick={() => onOpenStudio(study)}
 						className="px-3.5 text-[13px] font-semibold"
@@ -185,17 +246,17 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenSensorViewer(study)}
-						className="px-3 text-[13px] border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+						className="px-3 text-[13px] max-sm:min-h-[44px]"
 						data-testid={`btn-open-sensor-${study.id}`}
-						title="Открыть снимок в 2D Рентген-просмотрщике с калибровкой и фильтрами"
-						leftIcon={<Sparkles className="w-3.5 h-3.5 text-emerald-500" />}
+						title="Открыть снимок в 2D-просмотрщике с калибровкой и фильтрами"
+						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
 					>
-						<span>2D Сенсор</span>
+						<span>Открыть снимок</span>
 					</DenteButton>
 				)}
 
-				{/* Просмотр снимка */}
-				{onOpenViewer && (
+				{/* Просмотр снимка (для КТ или при отсутствии 2D-просмотрщика) */}
+				{onOpenViewer && (!onOpenSensorViewer || isCbct) && (
 					<DenteButton
 						variant="secondary"
 						size="sm"

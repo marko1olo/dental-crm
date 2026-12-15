@@ -570,6 +570,22 @@ export const MAX_KNOWN_METHOD_MISMATCH = 2;
 		brokenWireHits.map((h) => h.pattern.rule).sort(),
 		["ANTI_BROKEN_CLIENT_TO_SERVER_WIRE", "ANTI_BROKEN_CLIENT_TO_SERVER_WIRE_METHOD"],
 	);
+
+	// Mounted plugin subdirectories (inventory, portal, etc.) must resolve valid canonical paths and still block genuine 404s.
+	const pluginDiff = [
+		diffWith("apps/web/src/services/inventoryProbe.ts", 'await fetch("/api/inventory/shift-summary");'),
+		diffWith("apps/web/src/services/inventoryProbeBad.ts", 'await fetch("/api/inventory/nonexistent-404/deep/nested/probe");'),
+	].join("\n");
+	const pluginHits = checkRouteOrphanDiffRegression(pluginDiff, {
+		readBefore: () => "",
+		readAfter: (file) =>
+			file.endsWith("Bad.ts")
+				? 'export async function x() { await fetch("/api/inventory/nonexistent-404/deep/nested/probe", { method: "POST" }); }'
+				: 'export async function y() { await fetch("/api/inventory/shift-summary", { method: "GET" }); }',
+	});
+	assert.equal(pluginHits.length, 1);
+	assert.equal(pluginHits[0]?.file, "apps/web/src/services/inventoryProbeBad.ts");
+	assert.equal(pluginHits[0]?.pattern.rule, "ANTI_BROKEN_CLIENT_TO_SERVER_WIRE");
 });
 
 test("detectMatchingManifestoKeys and buildAdaptiveDiffCoaching route failures to exact domain manifestos", () => {

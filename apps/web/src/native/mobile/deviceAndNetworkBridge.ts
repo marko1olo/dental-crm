@@ -15,48 +15,6 @@ import {
 } from "./capacitorPlugins";
 import { logger } from "../../utils/logger";
 
-// Re-export core platform classifications
-export {
-	isNativePlatform,
-	isMobileApp,
-	isDesktopApp,
-	isPwaApp,
-	isWebApp,
-	getMobilePlatform,
-	getMobileNativeApi,
-	hydrateCapacitorPlatform,
-} from "./platform";
-
-// Re-export modal back stack mechanics
-export {
-	pushModalBackHandler,
-	popModalBackHandler,
-	getModalBackStackDepth,
-	clearModalBackStack,
-	handleHardwareBackAction,
-	initHardwareBackButtonListener,
-	initCapacitorHardwareBackStack,
-} from "./modalBackStack";
-
-// Re-export deep linking and document share mechanics
-export {
-	parseDenteDeepLink,
-	createDenteDeepLink,
-	generateWhatsAppDocShareLink,
-	generateTelegramDocShareLink,
-	shareClinicalDocumentMobile,
-} from "./shareAndDeepLinkBridge";
-
-// Re-export push notifications and channel management
-export {
-	requestPushNotificationPermission,
-	createAndroidNotificationChannels,
-	triggerBackgroundWakeUp,
-	initMobilePushNotifications,
-	setAppBadgeCount,
-	clearAppBadgeCount,
-} from "./pushNotificationsBridge";
-
 // ============================================================================
 // SCREEN WAKE LOCK API (DOCTOR IPAD / SURGICAL OPERATORY SUPPORT)
 // ============================================================================

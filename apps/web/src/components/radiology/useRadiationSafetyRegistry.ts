@@ -5,8 +5,8 @@ import {
 } from "@dental/shared";
 import { useEffect, useMemo, useState } from "react";
 import type { RadiationSafetyRecord } from "./radiationSafetyTypes.js";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
+import { readOptionalStringProp } from "../../utils/typeGuards.js";
+import { fetchImagingStudiesApi } from "../../services/imagingApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 
 export function useRadiationSafetyRegistry(
@@ -26,17 +26,13 @@ export function useRadiationSafetyRegistry(
 		const controller = new AbortController();
 		const load = async () => {
 			try {
-				const res = await fetch(`/api/imaging/studies?patientId=${encodeURIComponent(patientId)}`, {
-					signal: controller.signal,
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) return;
-				const rawJson: unknown = await res.json();
-				const unwrapped = unwrapApiEnvelope(rawJson);
-				if (!Array.isArray(unwrapped) || !active) return;
+				const studies = await fetchImagingStudiesApi(
+					{ patientId },
+					{ signal: controller.signal },
+				);
+				if (!active) return;
 
-				const loadedRecords: RadiationSafetyRecord[] = unwrapped
-					.filter(isPlainRecord)
+				const loadedRecords: RadiationSafetyRecord[] = studies
 					.filter((s) => s.kind !== "photo")
 					.map((s) => {
 						const kind = String(s.kind || "periapical");
@@ -52,15 +48,24 @@ export function useRadiationSafetyRegistry(
 							studyType = "trg_cephalometric_lateral";
 							defaultDose = 0.010;
 						}
-						const doseMsv = typeof s.radiationDoseMsv === "number" && s.radiationDoseMsv > 0
-							? s.radiationDoseMsv
-							: defaultDose;
+						const rawDose = Reflect.get(s, "radiationDoseMsv");
+						const doseMsv =
+							typeof rawDose === "number" && Number.isFinite(rawDose) && rawDose > 0
+								? rawDose
+								: defaultDose;
+						const region = readOptionalStringProp(s, "region");
+						const rawToothCode = Reflect.get(s, "toothCode");
+						const toothCodeStr =
+							typeof rawToothCode === "string" || typeof rawToothCode === "number"
+								? String(rawToothCode)
+								: "";
+						const sourceName = readOptionalStringProp(s, "sourceName");
 						return {
-							id: typeof s.id === "string" && s.id ? s.id : crypto.randomUUID(),
+							id: s.id || crypto.randomUUID(),
 							studyDate: typeof s.capturedAt === "string" ? s.capturedAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
 							studyType,
-							anatomicalArea: (typeof s.region === "string" && s.region) || (s.toothCode ? `Зуб #${String(s.toothCode)}` : "Челюстно-лицевая область"),
-							apparatusName: typeof s.sourceName === "string" && s.sourceName ? s.sourceName : "Цифровой аппарат DENTE",
+							anatomicalArea: region || (toothCodeStr ? `Зуб #${toothCodeStr}` : "Челюстно-лицевая область"),
+							apparatusName: sourceName || "Цифровой аппарат DENTE",
 							effectiveDoseMsv: doseMsv,
 							effectiveDoseMicrosv: Number((doseMsv * 1000).toFixed(1)),
 							doctorName: "Врач клиники",

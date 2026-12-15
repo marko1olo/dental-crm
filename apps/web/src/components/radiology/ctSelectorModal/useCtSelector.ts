@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as fflate from "fflate";
 import { showToast } from "../../GlobalToast";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchImagingStudiesApi } from "../../../services/imagingApi";
 import { logger } from "../../../utils/logger";
 import {
 	getDicomImageLoader,
@@ -142,27 +142,16 @@ export function useCtSelector(props: CtSelectorModalProps) {
 		// Load patient studies if not passed via props
 		if (!propStudies && patientId) {
 			setIsLoadingStudies(true);
-			fetch(`/api/imaging/studies?patientId=${encodeURIComponent(patientId)}`, {
-				headers: denteClinicalReadHeaders(),
-				signal: abortController.signal,
-			})
-				.then(async (res) => {
-					if (!res.ok) {
-						logger.warn("[CtSelectorModal] Patient studies request returned HTTP error:", res.status);
-						return [];
-					}
-					const raw: unknown = await res.json();
-					if (!Array.isArray(raw)) return [];
-					return raw.filter(isCtRecentStudyItem);
-				})
-				.then((data) => {
+			fetchImagingStudiesApi({ patientId }, { signal: abortController.signal })
+				.then((studies) => {
 					if (abortController.signal.aborted) return;
-					const cbctOnly = data.filter((s) => {
-						const kind = Reflect.get(s, "kind");
-						const modality = Reflect.get(s, "modality");
+					const validStudies = studies.filter(isCtRecentStudyItem);
+					const cbctOnly = validStudies.filter((s) => {
+						const kind: string = String(Reflect.get(s, "kind") ?? "");
+						const modality: string = String(Reflect.get(s, "modality") ?? "");
 						return kind === "cbct" || kind === "ct" || modality === "CT";
 					});
-					setPatientStudies(cbctOnly.length > 0 ? cbctOnly : data);
+					setPatientStudies(cbctOnly.length > 0 ? cbctOnly : validStudies);
 				})
 				.catch((err) => {
 					if (abortController.signal.aborted || (err instanceof Error && err.name === "AbortError")) {

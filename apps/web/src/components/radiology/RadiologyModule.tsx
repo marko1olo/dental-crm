@@ -37,6 +37,7 @@ export const RadiologyModule: React.FC<RadiologyModuleProps> = ({
 	const [tactileFilters, setTactileFilters] = useState<RadiologyTactileFilterState>(DEFAULT_TACTILE_FILTERS);
 
 	const [activeView, setActiveView] = useState<"archive" | "hub">("archive");
+	const [showProtocolsBar, setShowProtocolsBar] = useState(false);
 	const [selectedStudyForStudio, setSelectedStudyForStudio] = useState<ImagingStudy | null>(null);
 	const [selectedStudyForViewer, setSelectedStudyForViewer] = useState<ImagingStudy | null>(null);
 	const [selectedStudyForSensorViewer, setSelectedStudyForSensorViewer] = useState<ImagingStudy | null>(null);
@@ -63,9 +64,11 @@ export const RadiologyModule: React.FC<RadiologyModuleProps> = ({
 	};
 
 	return (
-		<div className="flex flex-col w-full h-full bg-[var(--paper)] text-[var(--ink)] overflow-hidden rounded-2xl border border-[var(--line)] shadow-sm" data-testid="radiology-module-container">
+		<div className="flex flex-col w-full h-full bg-[var(--paper)] text-[var(--ink)] overflow-y-auto sm:overflow-hidden rounded-2xl border border-[var(--line)] shadow-sm" data-testid="radiology-module-container">
 			<RadiologyModuleToolbar
 				patientName={patientName} cardNum={cardNum} activeView={activeView} setActiveView={setActiveView}
+				isProtocolsOpen={showProtocolsBar}
+				onToggleProtocols={() => setShowProtocolsBar((prev) => !prev)}
 				onOpenTactileSearch={() => setShowTactileSearch(true)} onOpenReferral={() => setShowReferral(true)}
 				onOpen3dStudio={() => { setSelectedStudyForStudio(null); setShow3dStudio(true); }}
 				onOpenCtSelector={() => setShowCtSelector(true)} onOpenDicomViewer={() => { setSelectedStudyForViewer(null); setShowDicomViewer(true); }}
@@ -74,14 +77,18 @@ export const RadiologyModule: React.FC<RadiologyModuleProps> = ({
 				onOpenHotFolder={() => setShowHotFolder(true)} onOpenImplant={() => setShowImplant(true)} onClose={onClose}
 			/>
 
-			<RadiologyProtocolsBar onInsertProtocol={handleInsertStandardProtocol} />
+			<RadiologyProtocolsBar
+				visible={activeView === "hub" || showProtocolsBar}
+				onInsertProtocol={handleInsertStandardProtocol}
+			/>
 
 			{activeView === "archive" ? (
-				<div className="flex-1 overflow-hidden flex flex-col">
+				<div className="flex-1 min-h-0 sm:overflow-hidden flex flex-col">
 					<RadiologyStudiesArchive
 						onOpenStudio={(s) => { setSelectedStudyForStudio(s); setShow3dStudio(true); }}
 						onOpenViewer={(s) => { setSelectedStudyForViewer(s); setShowDicomViewer(true); }}
 						onOpenSensorViewer={(s) => { setSelectedStudyForSensorViewer(s); setShowSensorViewer(true); }}
+						onOpenTactileMatrix={() => setShowTactileSearch(true)}
 						onUploadNew={() => setShowHotFolder(true)}
 					/>
 				</div>

@@ -57,7 +57,7 @@ export async function hydrateCatalogsFromPersistentStorage(): Promise<number> {
 								} catch (err) {
 									logger.warn("[CatalogWarmup] 804n RAM hydration failed:", err);
 								}
-							} else if (entry.url === "/api/clinical/icd10" || entry.url === "/api/icd10") {
+							} else if (entry.url === "/api/clinical/icd10" || entry.url.startsWith("/api/icd10")) {
 								try {
 									const { setStatutoryCatalogInRam } = await import("../../services/storage/statutoryCatalogCache");
 									setStatutoryCatalogInRam("icd10", entry.data);
@@ -158,11 +158,9 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 		"/api/clinical/804n",
 		"/api/clinical/nomenclature",
 		"/api/clinical/icd10",
-		"/api/icd10",
 		"/api/templates",
 		"/api/emr/templates",
 		"/api/pricing/catalog",
-		"/api/price-lists",
 		"/api/pharmacology/references",
 		"/api/pharmacology/medications",
 	];
@@ -180,8 +178,7 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 			if (
 				missingUrls.includes("/api/clinical/804n") ||
 				missingUrls.includes("/api/clinical/nomenclature") ||
-				missingUrls.includes("/api/pricing/catalog") ||
-				missingUrls.includes("/api/price-lists")
+				missingUrls.includes("/api/pricing/catalog")
 			) {
 				const { STATUTORY_804N_NOMENCLATURE } = await import(
 					"@dental/shared"
@@ -209,20 +206,11 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 			}
 
 			// 2.2 Справочник диагнозов МКБ-10
-			if (
-				missingUrls.includes("/api/clinical/icd10") ||
-				missingUrls.includes("/api/icd10")
-			) {
+			if (missingUrls.includes("/api/clinical/icd10")) {
 				const { ICD10_DICTIONARY } = await import("../icd10");
 				if (ICD10_DICTIONARY && ICD10_DICTIONARY.length > 0) {
 					if (!getCachedApiResponse("/api/clinical/icd10")) {
 						setCachedApiResponse("/api/clinical/icd10", ICD10_DICTIONARY, {
-							ttlMs: 30 * 60 * 1000,
-						});
-						newlySeeded++;
-					}
-					if (!getCachedApiResponse("/api/icd10")) {
-						setCachedApiResponse("/api/icd10", ICD10_DICTIONARY, {
 							ttlMs: 30 * 60 * 1000,
 						});
 						newlySeeded++;

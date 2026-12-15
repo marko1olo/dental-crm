@@ -1,30 +1,56 @@
 /**
- * useRadiologyArchiveLogic.ts — Логика фильтрации, автопривязки и загрузки картотеки снимков из PostgreSQL 18 (Мандат 8b/8be).
+ * useRadiologyArchiveLogic.ts — Логика фильтрации, автопривязки, загрузки и восстановления снимков из PG18 (Мандат 8b/8be).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ImagingStudy } from "@dental/shared";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { showToast } from "../../../GlobalToast";
+import {
+	type ColdBackfillQueueItem,
+	type ColdStudyStatusDto,
+	type FetchImagingStudiesParams,
+	fetchColdMediaStatusApi,
+	fetchImagingStudiesApi,
+	fetchStudyColdStatusApi,
+	hydrateStudyMediaApi,
+} from "../../../../services/imagingApi";
 import { DEMO_ARCHIVE_STUDIES } from "../demoArchiveStudies";
 import type { ArchiveBindingFilter, ArchiveModalityFilter } from "./RadiologyArchiveTypes";
 
-function isImagingStudyRecord(val: unknown): val is ImagingStudy {
-	return isPlainRecord(val) && typeof val.id === "string" && typeof val.kind === "string";
-}
+function buildArchiveQueryParams(params: {
+	page: number;
+	pageSize: number;
+	searchQuery: string;
+	modalityFilter: ArchiveModalityFilter;
+	bindingFilter: ArchiveBindingFilter;
+}): FetchImagingStudiesParams {
+	const modality =
+		params.modalityFilter === "cbct"
+			? "CT"
+			: params.modalityFilter === "opg"
+				? "DX"
+				: params.modalityFilter === "periapical"
+					? "IO"
+					: undefined;
+	const bindingStatus =
+		params.bindingFilter === "bound"
+			? "manual_bound"
+			: params.bindingFilter === "unassigned"
+				? "unassigned"
+				: params.bindingFilter === "pending_review"
+					? "pending_review"
+					: undefined;
 
-function parseStudiesResponsePayload(rawJson: unknown): ImagingStudy[] | null {
-	const unwrapped = unwrapApiEnvelope(rawJson);
-	const list = Array.isArray(unwrapped)
-		? unwrapped
-		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.items)
-			? unwrapped.items
-			: null;
-	if (!list) return null;
-	return list.filter(isImagingStudyRecord);
+	return {
+		limit: params.pageSize,
+		offset: (params.page - 1) * params.pageSize,
+		...(params.searchQuery.trim() ? { search: params.searchQuery.trim() } : {}),
+		...(modality ? { modality } : {}),
+		...(bindingStatus ? { bindingStatus } : {}),
+	};
 }
 
 export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initialLoading?: boolean) {
@@ -32,12 +58,16 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 		initialStudies ?? (isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []),
 	);
 	const [isLoading, setIsLoading] = useState<boolean>(() => initialLoading ?? false);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [searchQuery, setSearchQuery] = useState<string>("");
 	const [modalityFilter, setModalityFilter] = useState<ArchiveModalityFilter>("all");
 	const [bindingFilter, setBindingFilter] = useState<ArchiveBindingFilter>("all");
 	const [activeControlStudy, setActiveControlStudy] = useState<ImagingStudy | null>(null);
 	const [page, setPage] = useState<number>(1);
 	const [pageSize, setPageSize] = useState<number>(50);
+	const [coldJobsByStudyId, setColdJobsByStudyId] = useState<Readonly<Record<string, ColdBackfillQueueItem>>>({});
+	const [coldStatusByStudyId, setColdStatusByStudyId] = useState<Readonly<Record<string, ColdStudyStatusDto>>>({});
+	const [hydratingStudyIds, setHydratingStudyIds] = useState<ReadonlySet<string>>(() => new Set());
 
 	const refetchAbortRef = useRef<AbortController | null>(null);
 
@@ -47,154 +77,133 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 		};
 	}, []);
 
+	const loadArchiveSnapshot = useCallback(
+		async (signal: AbortSignal, isActive: () => boolean) => {
+			setIsLoading(true);
+			setLoadError(null);
+			try {
+				const queryParams = buildArchiveQueryParams({
+					page,
+					pageSize,
+					searchQuery,
+					modalityFilter,
+					bindingFilter,
+				});
+				const fetchedStudies = await fetchImagingStudiesApi(queryParams, { signal });
+				if (!isActive()) return;
+
+				const cleanStudies = isDemoShowcaseMode()
+					? (fetchedStudies.length > 0 ? fetchedStudies : DEMO_ARCHIVE_STUDIES)
+					: fetchedStudies.filter((s) => s.organizationId !== DEMO_SHOWCASE_ORG_ID);
+				setStudies(cleanStudies);
+
+				if (!isDemoShowcaseMode()) {
+					try {
+						const coldPage = await fetchColdMediaStatusApi({ limit: 100 }, { signal });
+						if (isActive()) {
+							const nextMap: Record<string, ColdBackfillQueueItem> = {};
+							for (const job of coldPage.items) {
+								if (job.studyId && !nextMap[job.studyId]) {
+									nextMap[job.studyId] = job;
+								}
+							}
+							setColdJobsByStudyId(nextMap);
+						}
+					} catch (coldErr: unknown) {
+						if (coldErr instanceof Error && coldErr.name === "AbortError") return;
+						clientLogger.warn("[useRadiologyArchiveLogic] Cold media status fetch skipped", coldErr, {
+							module: "useRadiologyArchiveLogic",
+						});
+					}
+				}
+			} catch (err: unknown) {
+				if (err instanceof Error && err.name === "AbortError") return;
+				if (!isActive()) return;
+				const errMsg = err instanceof Error ? err.message : "Не удалось загрузить снимки";
+				clientLogger.warn("[useRadiologyArchiveLogic] Failed to load imaging studies", err, {
+					module: "useRadiologyArchiveLogic",
+				});
+				setLoadError(errMsg);
+				if (isDemoShowcaseMode()) {
+					setStudies(DEMO_ARCHIVE_STUDIES);
+				}
+			} finally {
+				if (isActive() && !signal.aborted) {
+					setIsLoading(false);
+				}
+			}
+		},
+		[pageSize, page, searchQuery, modalityFilter, bindingFilter],
+	);
+
 	const refetchStudies = useCallback(async () => {
 		if (initialStudies !== undefined) {
 			setStudies(initialStudies);
 			return;
 		}
-
 		refetchAbortRef.current?.abort();
 		const controller = new AbortController();
 		refetchAbortRef.current = controller;
-
-		setIsLoading(true);
-		try {
-			const params = new URLSearchParams();
-			params.set("limit", String(pageSize));
-			params.set("offset", String((page - 1) * pageSize));
-
-			if (searchQuery.trim()) {
-				params.set("search", searchQuery.trim());
-			}
-
-			if (modalityFilter === "cbct") {
-				params.set("modality", "CT");
-			} else if (modalityFilter === "opg") {
-				params.set("modality", "DX");
-			} else if (modalityFilter === "periapical") {
-				params.set("modality", "IO");
-			}
-
-			if (bindingFilter === "bound") {
-				params.set("bindingStatus", "manual_bound");
-			} else if (bindingFilter === "unassigned") {
-				params.set("bindingStatus", "unassigned");
-			} else if (bindingFilter === "pending_review") {
-				params.set("bindingStatus", "pending_review");
-			}
-
-			const headers = denteClinicalReadHeaders({ Accept: "application/json" });
-			const response = await fetch(`/api/imaging/studies?${params.toString()}`, {
-				signal: controller.signal,
-				headers,
-			});
-
-			if (response.ok) {
-				const json: unknown = await response.json();
-				const parsed = parseStudiesResponsePayload(json);
-				if (parsed) {
-					const cleanStudies = isDemoShowcaseMode()
-						? (parsed.length > 0 ? parsed : DEMO_ARCHIVE_STUDIES)
-						: parsed.filter((s) => s.organizationId !== DEMO_SHOWCASE_ORG_ID);
-					setStudies(cleanStudies);
-				} else {
-					setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
-				}
-			} else {
-				setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
-			}
-		} catch (err: unknown) {
-			if (err instanceof Error && err.name === "AbortError") return;
-			clientLogger.warn("[useRadiologyArchiveLogic] Failed to refetch imaging studies", err, {
-				module: "useRadiologyArchiveLogic",
-			});
-			setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
-		} finally {
-			if (!controller.signal.aborted) {
-				setIsLoading(false);
-			}
-		}
-	}, [initialStudies, pageSize, page, searchQuery, modalityFilter, bindingFilter]);
+		await loadArchiveSnapshot(controller.signal, () => !controller.signal.aborted);
+	}, [initialStudies, loadArchiveSnapshot]);
 
 	useEffect(() => {
 		if (initialStudies !== undefined) {
 			setStudies(initialStudies);
 			return;
 		}
-
 		let isMounted = true;
 		const controller = new AbortController();
-
-		async function load() {
-			setIsLoading(true);
-			try {
-				const params = new URLSearchParams();
-				params.set("limit", String(pageSize));
-				params.set("offset", String((page - 1) * pageSize));
-
-				if (searchQuery.trim()) {
-					params.set("search", searchQuery.trim());
-				}
-				if (modalityFilter === "cbct") {
-					params.set("modality", "CT");
-				} else if (modalityFilter === "opg") {
-					params.set("modality", "DX");
-				} else if (modalityFilter === "periapical") {
-					params.set("modality", "IO");
-				}
-
-				if (bindingFilter === "bound") {
-					params.set("bindingStatus", "manual_bound");
-				} else if (bindingFilter === "unassigned") {
-					params.set("bindingStatus", "unassigned");
-				} else if (bindingFilter === "pending_review") {
-					params.set("bindingStatus", "pending_review");
-				}
-
-				const headers = denteClinicalReadHeaders({ Accept: "application/json" });
-				const res = await fetch(`/api/imaging/studies?${params.toString()}`, {
-					signal: controller.signal,
-					headers,
-				});
-
-				if (res.ok) {
-					const json: unknown = await res.json();
-					if (isMounted) {
-						const parsed = parseStudiesResponsePayload(json);
-						if (parsed) {
-							const cleanStudies = isDemoShowcaseMode()
-								? (parsed.length > 0 ? parsed : DEMO_ARCHIVE_STUDIES)
-								: parsed.filter((s) => s.organizationId !== DEMO_SHOWCASE_ORG_ID);
-							setStudies(cleanStudies);
-						} else {
-							setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
-						}
-					}
-				} else if (isMounted) {
-					setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
-				}
-			} catch (err: unknown) {
-				const isAborted = err instanceof Error && err.name === "AbortError";
-				if (isMounted && !isAborted) {
-					clientLogger.warn("[useRadiologyArchiveLogic] Failed to load imaging studies", err, {
-						module: "useRadiologyArchiveLogic",
-					});
-					setStudies(isDemoShowcaseMode() ? DEMO_ARCHIVE_STUDIES : []);
-				}
-			} finally {
-				if (isMounted) {
-					setIsLoading(false);
-				}
-			}
-		}
-
-		void load();
-
+		void loadArchiveSnapshot(controller.signal, () => isMounted);
 		return () => {
 			isMounted = false;
 			controller.abort();
 		};
-	}, [initialStudies, searchQuery, modalityFilter, bindingFilter, page, pageSize]);
+	}, [initialStudies, loadArchiveSnapshot]);
+
+	const refreshStudyColdStatus = useCallback(async (studyId: string): Promise<ColdStudyStatusDto | null> => {
+		try {
+			const status = await fetchStudyColdStatusApi(studyId);
+			setColdStatusByStudyId((prev) => ({ ...prev, [studyId]: status }));
+			return status;
+		} catch (err: unknown) {
+			clientLogger.warn("[useRadiologyArchiveLogic] Failed to check study cold status", err, {
+				module: "useRadiologyArchiveLogic",
+				studyId,
+			});
+			return null;
+		}
+	}, []);
+
+	const hydrateStudy = useCallback(
+		async (study: ImagingStudy): Promise<void> => {
+			setHydratingStudyIds((prev) => {
+				const next = new Set(prev);
+				next.add(study.id);
+				return next;
+			});
+			try {
+				await hydrateStudyMediaApi(study.id, { action: "hydrate" });
+				showToast("Оригинал снимка восстановлен из холодного архива", "success");
+				await refreshStudyColdStatus(study.id);
+				await refetchStudies();
+			} catch (err: unknown) {
+				const msg = err instanceof Error ? err.message : "Не удалось загрузить оригинал снимка";
+				clientLogger.warn("[useRadiologyArchiveLogic] Cold study hydration failed", err, {
+					module: "useRadiologyArchiveLogic",
+					studyId: study.id,
+				});
+				showToast(msg, "error");
+			} finally {
+				setHydratingStudyIds((prev) => {
+					const next = new Set(prev);
+					next.delete(study.id);
+					return next;
+				});
+			}
+		},
+		[refreshStudyColdStatus, refetchStudies],
+	);
 
 	const filteredStudies = useMemo(() => {
 		return studies.filter((study) => {
@@ -222,6 +231,7 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 		setStudies,
 		isLoading,
 		setIsLoading,
+		loadError,
 		searchQuery,
 		setSearchQuery,
 		modalityFilter,
@@ -235,6 +245,11 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 		setPage,
 		pageSize,
 		setPageSize,
+		coldJobsByStudyId,
+		coldStatusByStudyId,
+		hydratingStudyIds,
+		refreshStudyColdStatus,
+		hydrateStudy,
 		refetchStudies,
 	};
 }

@@ -5,7 +5,7 @@ import { MedflexSettingsTab } from "../../../../components/settings/integrations
 import { PublicBookingLinkPanel } from "../../../../components/settings/PublicBookingLinkPanel";
 import { SettingsMarketingTab } from "../../../../components/settings/SettingsMarketingTab";
 import { SettingsBpmnTab } from "../../../../components/settings/SettingsBpmnTab";
-import { DenteSegmented } from "../../../../components/ui";
+import { DenteSegmented, DenteSelect } from "../../../../components/ui";
 import type { SettingsViewFeatureFlags } from "../../../../views/settingsView/types.js";
 import {
 	AutopilotSettingsPanel,
@@ -124,6 +124,17 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 	const activeOverviewChannel: ChannelId | "cadence" | "templates" =
 		channelTab === "telephony" || channelTab === "autopilot" ? "sms" : channelTab;
 
+	const channelOptions = [
+		{ value: "telegram", label: "Telegram", testId: "integrations-tab-telegram" },
+		{ value: "whatsapp", label: "WhatsApp", testId: "integrations-tab-whatsapp" },
+		{ value: "vk", label: "ВКонтакте", testId: "integrations-tab-vk" },
+		{ value: "max", label: "MAX", testId: "integrations-tab-max" },
+		{ value: "telephony", label: "Телефония и DaData", testId: "integrations-tab-telephony" },
+		{ value: "cadence", label: "Авторассылки", testId: "integrations-tab-cadence" },
+		{ value: "templates", label: "Шаблоны", testId: "integrations-tab-templates" },
+		{ value: "autopilot", label: "Автопилот", testId: "integrations-tab-autopilot" },
+	] as const;
+
 	return (
 		<div
 			className="dente-integrations-shell"
@@ -134,22 +145,23 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 				onSelectChannel={(ch) => setChannelTab(ch)}
 			/>
 
-			<div className="dente-integrations-channels-bar pb-1">
+			<div className="sm:hidden">
+				<DenteSelect
+					ariaLabel="Выбор канала связи или раздела интеграций"
+					value={channelTab}
+					onChange={(val) => setChannelTab(parseChannelWorkspaceTab(val))}
+					options={channelOptions.map((o) => ({ value: o.value, label: o.label }))}
+					testId="integrations-mobile-channel-select"
+				/>
+			</div>
+
+			<div className="hidden sm:block dente-integrations-channels-bar pb-1">
 				<DenteSegmented
 					size="sm"
 					ariaLabel="Выбор канала связи или раздела интеграций"
 					value={channelTab}
 					onChange={(val) => setChannelTab(parseChannelWorkspaceTab(val))}
-					options={[
-						{ value: "telegram", label: "Telegram", testId: "integrations-tab-telegram" },
-						{ value: "whatsapp", label: "WhatsApp", testId: "integrations-tab-whatsapp" },
-						{ value: "vk", label: "ВКонтакте", testId: "integrations-tab-vk" },
-						{ value: "max", label: "MAX", testId: "integrations-tab-max" },
-						{ value: "telephony", label: "Телефония и DaData", testId: "integrations-tab-telephony" },
-						{ value: "cadence", label: "Авторассылки", testId: "integrations-tab-cadence" },
-						{ value: "templates", label: "Шаблоны", testId: "integrations-tab-templates" },
-						{ value: "autopilot", label: "Автопилот", testId: "integrations-tab-autopilot" },
-					]}
+					options={[...channelOptions]}
 				/>
 			</div>
 

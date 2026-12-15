@@ -1,15 +1,33 @@
 import { Copy, Globe, Send } from "lucide-react";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
 import { DenteButton, DenteCard, DenteInput, DenteTextarea } from "../../../../components/ui";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	ClinicSecretVaultInput,
 	ConnectionTesterCard,
 } from "../../shared";
-import { sendVkTestMessage } from "./integrationsApi";
+import { fetchVkBotSettings, sendVkTestMessage } from "./integrationsApi";
 
 export interface VkChannelPanelProps {
 	readonly publicWebhookBaseUrl?: string | undefined;
+}
+
+function resolveVkWebhookDisplayUrl(
+	serverWebhookUrl: string | null,
+	publicWebhookBaseUrl: string,
+): string {
+	const trimmedServer = serverWebhookUrl?.trim() ?? "";
+	if (!trimmedServer) return "";
+	const normalizedBase = publicWebhookBaseUrl.trim().replace(/\/+$/, "");
+	if (!normalizedBase) return trimmedServer;
+	try {
+		const parsed = new URL(trimmedServer);
+		return `${normalizedBase}${parsed.pathname}`;
+	} catch (err: unknown) {
+		clientLogger.debug("[VkChannelPanel] Invalid server webhookUrl format:", err);
+		return trimmedServer;
+	}
 }
 
 export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
@@ -17,20 +35,42 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 }) => {
 	const [groupId, setGroupId] = useState("");
 	const [confirmationCode, setConfirmationCode] = useState("");
+	const [serverWebhookUrl, setServerWebhookUrl] = useState<string | null>(null);
 	const [testPeerId, setTestPeerId] = useState("");
 	const [testMessage, setTestMessage] = useState(
 		"Здравствуйте! Это тестовое сообщение от клиники.",
 	);
 	const [isSending, setIsSending] = useState(false);
 
-	const normalizedBase = publicWebhookBaseUrl.trim().replace(/\/+$/, "");
-	const callbackUrl = normalizedBase
-		? `${normalizedBase}/api/vk/callback`
-		: typeof window !== "undefined"
-			? `${window.location.origin}/api/vk/callback`
-			: "/api/vk/callback";
+	useEffect(() => {
+		let isMounted = true;
+		void fetchVkBotSettings()
+			.then((settings) => {
+				if (!isMounted) return;
+				if (settings.webhookUrl) {
+					setServerWebhookUrl(settings.webhookUrl);
+				}
+				if (settings.groupId) {
+					setGroupId((prev) => prev || settings.groupId || "");
+				}
+				if (settings.confirmationCode) {
+					setConfirmationCode((prev) => prev || settings.confirmationCode || "");
+				}
+			})
+			.catch((err: unknown) => {
+				if (isMounted) {
+					clientLogger.warn("[VkChannelPanel] Failed to load VK bot settings:", err);
+				}
+			});
+		return () => {
+			isMounted = false;
+		};
+	}, []);
+
+	const callbackUrl = resolveVkWebhookDisplayUrl(serverWebhookUrl, publicWebhookBaseUrl);
 
 	const handleCopyCallback = () => {
+		if (!callbackUrl) return;
 		if (typeof navigator !== "undefined" && navigator.clipboard) {
 			void navigator.clipboard.writeText(callbackUrl);
 			showToast("Адрес приёма событий ВКонтакте скопирован", "info");
@@ -60,8 +100,8 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 	};
 
 	return (
-		<div className="space-y-4" data-testid="vk-channel-panel">
-			<DenteCard padding="md" className="space-y-4">
+		<div className="space-y-4 sm:space-y-5 pb-4" data-testid="vk-channel-panel">
+			<DenteCard padding="md" className="p-3.5 sm:p-5 space-y-3 sm:space-y-5">
 				<div className="space-y-1">
 					<div className="flex items-center gap-2">
 						<Globe className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
@@ -69,14 +109,14 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 							Сообщество ВКонтакте
 						</h4>
 					</div>
-					<p className="text-xs text-[var(--ink-muted)] m-0">
+					<p className="text-xs leading-relaxed text-[var(--ink-muted)] m-0">
 						Приём обращений пациентов из сообщений сообщества и запись на приём.
 					</p>
 				</div>
 
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-					<label className="block space-y-1">
-						<span className="text-xs font-medium text-[var(--ink-muted)]">
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 pt-0.5 sm:pt-1">
+					<label className="block space-y-2">
+						<span className="text-xs font-medium text-[var(--ink-muted)] block">
 							Номер или короткое имя сообщества
 						</span>
 						<DenteInput
@@ -87,8 +127,8 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 						/>
 					</label>
 
-					<label className="block space-y-1">
-						<span className="text-xs font-medium text-[var(--ink-muted)]">
+					<label className="block space-y-2">
+						<span className="text-xs font-medium text-[var(--ink-muted)] block">
 							Строка подтверждения сервера
 						</span>
 						<DenteInput
@@ -103,8 +143,10 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 				<ClinicSecretVaultInput
 					secretKey="integrations.vk.community_token"
 					providerGroup="messengers"
-					label="Ключ доступа сообщества ВКонтакте"
-					placeholder="vk1.a...."
+					label="Ключ доступа"
+					placeholder="Токен сообщества"
+					embedded={true}
+					saveButtonVariant="primary"
 				/>
 
 				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -112,20 +154,27 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 						<div className="text-xs font-semibold text-[var(--ink)]">
 							Адрес для входящих событий сообщества
 						</div>
-						<div className="text-xs text-[var(--ink-muted)] truncate mt-0.5">
-							{callbackUrl}
+						<div className="text-xs text-[var(--ink-muted)] break-all sm:truncate mt-0.5">
+							{callbackUrl
+								? callbackUrl.replace(
+										/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+										"•••",
+									)
+								: "Адрес сформируется после загрузки настроек клиники"}
 						</div>
 					</div>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={handleCopyCallback}
-						className="max-sm:min-h-[44px] shrink-0"
-						leftIcon={<Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-					>
-						<span>Копировать адрес</span>
-					</DenteButton>
+					{callbackUrl ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={handleCopyCallback}
+							className="max-sm:min-h-[44px] shrink-0"
+							leftIcon={<Copy className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>Копировать адрес</span>
+						</DenteButton>
+					) : null}
 				</div>
 
 				<div className="pt-2 border-t border-[var(--line)] space-y-2.5">
@@ -148,7 +197,7 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 							className="max-sm:min-h-[44px]"
 							leftIcon={<Send className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<span>Отправить тестовое сообщение</span>
+							<span>Отправить тест</span>
 						</DenteButton>
 					</div>
 					<DenteTextarea

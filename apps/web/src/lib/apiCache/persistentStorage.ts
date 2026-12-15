@@ -205,7 +205,7 @@ export async function readCatalogFromPersistentStorage<T = unknown>(
 		let catalogKey: "catalog_804n" | "catalog_icd10" | "catalog_templates" | null = null;
 		if (key === "/api/clinical/804n" || key === "/api/clinical/nomenclature") {
 			catalogKey = "catalog_804n";
-		} else if (key === "/api/clinical/icd10" || key === "/api/icd10") {
+		} else if (key === "/api/clinical/icd10" || key.startsWith("/api/icd10")) {
 			catalogKey = "catalog_icd10";
 		} else if (key === "/api/emr/templates" || key === "/api/templates") {
 			catalogKey = "catalog_templates";

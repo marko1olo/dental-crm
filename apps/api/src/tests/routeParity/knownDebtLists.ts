@@ -25,16 +25,11 @@ export const KNOWN_MISSING: readonly string[] = [
 
 /**
  * Известные пары «путь есть, метода нет» — храповик по методам.
- *
- * Аудит расхождений:
- * - GET /api/settings/staff: в PayrollStandaloneLauncher.tsx зовётся GET, но на сервере сотрудники живут на /api/staff
  */
-export const KNOWN_METHOD_MISMATCH: readonly string[] = [
-	"GET /api/settings/staff",
-];
+export const KNOWN_METHOD_MISMATCH: readonly string[] = [];
 
 /**
  * Потолки списков долга. Любое увеличение требует явного пересмотра лимита.
  */
 export const MAX_KNOWN_MISSING = 1;
-export const MAX_KNOWN_METHOD_MISMATCH = 1;
+export const MAX_KNOWN_METHOD_MISMATCH = 0;

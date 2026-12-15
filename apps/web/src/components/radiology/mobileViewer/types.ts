@@ -58,6 +58,7 @@ export interface MobileStudiesDrawerProps {
 	onSelectStudy: (studyId: string) => void;
 	onCaptureCamera?: (() => void) | undefined;
 	onPickFiles?: (() => void) | undefined;
+	onOpenRadiologyModule?: (() => void) | undefined;
 	triggerHaptic: () => void;
 }
 

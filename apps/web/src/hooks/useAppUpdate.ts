@@ -110,7 +110,8 @@ export async function computeSha256(
 			.createHash("sha256")
 			.update(uint8)
 			.digest("hex");
-	} catch {
+	} catch (cryptoErr: unknown) {
+		logger.warn("[OTA] Node crypto SHA-256 fallback unavailable:", cryptoErr);
 		throw new Error(
 			"Криптографический модуль SHA-256 недоступен в данном окружении",
 		);
@@ -173,7 +174,7 @@ export function useAppUpdate(
 		pollIntervalMs = OTA_POLL_INTERVAL_MS,
 		autoDownload = true,
 		notifyOnUpdate = true,
-		apiBaseUrl = "/api/mobile",
+		apiBaseUrl,
 		currentVersion: customCurrentVersion,
 		fetchImpl = typeof window !== "undefined" ? window.fetch.bind(window) : fetch,
 	} = options;
@@ -217,11 +218,14 @@ export function useAppUpdate(
 		setError(null);
 
 		try {
-			const url = `${apiBaseUrl}/version.json?clientVersion=${encodeURIComponent(
-				currentVersion,
-			)}&platform=web`;
-			const response = await fetchImpl(url, {
-				method: "GET",
+			const query = `clientVersion=${encodeURIComponent(currentVersion)}&platform=web`;
+			const normalizedBase = apiBaseUrl?.trim().replace(/\/+$/, "");
+			const response = await fetchImpl(
+				normalizedBase
+					? `${normalizedBase}/version.json?${query}`
+					: `/api/mobile/version.json?${query}`,
+				{
+					method: "GET",
 				headers: {
 					Accept: "application/json",
 					"Cache-Control": "no-cache",
@@ -316,9 +320,12 @@ export function useAppUpdate(
 		setError(null);
 
 		try {
+			const normalizedBase = apiBaseUrl?.trim().replace(/\/+$/, "");
 			const downloadUrl = manifest.downloadUrl.startsWith("http")
 				? manifest.downloadUrl
-				: `${apiBaseUrl.replace(/\/mobile$/, "")}${manifest.downloadUrl}`;
+				: normalizedBase
+					? `${normalizedBase.replace(/\/mobile$/, "")}${manifest.downloadUrl}`
+					: manifest.downloadUrl;
 
 			logger.info(
 				`[OTA] Начало фоновой загрузки бандла v${manifest.version}...`,

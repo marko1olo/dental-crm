@@ -145,13 +145,7 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 			className={className}
 			data-testid={`connection-tester-card-${target}`}
 		>
-			<div
-				className={
-					compact
-						? "flex flex-col justify-between gap-3 h-full"
-						: "flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-				}
-			>
+			<div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
 				<div className="min-w-0 flex-1 space-y-1.5">
 					<div className="flex flex-wrap items-center gap-2">
 						<span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
@@ -214,7 +208,7 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 					) : null}
 				</div>
 
-				<div className={compact ? "shrink-0 flex items-center" : "shrink-0 flex items-center sm:justify-end"}>
+				<div className="shrink-0 flex items-center sm:justify-end">
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -222,7 +216,7 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 						onClick={() => void handleRunTest()}
 						loading={testMutation.isPending}
 						data-testid={`connection-tester-btn-${target}`}
-						className={compact ? "w-full max-sm:min-h-[44px]" : "w-full sm:w-auto max-sm:min-h-[44px]"}
+						className="w-full sm:w-auto max-sm:min-h-[44px]"
 						leftIcon={<RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
 						<span>{testMutation.isPending ? "Проверка..." : "Проверить связь"}</span>

@@ -16,23 +16,19 @@ export const RadiologyArchiveStats: React.FC<RadiologyArchiveStatsProps> = ({ st
 	const unassignedCount = total - boundCount;
 
 	return (
-		<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-[var(--paper)] border-b border-[var(--line)]">
-			<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)]">
-				<div className="text-[10px] text-[var(--text-muted)]">Всего снимков</div>
-				<div className="text-sm font-bold text-[var(--text)]">{total}</div>
-			</div>
-			<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)]">
-				<div className="text-[10px] text-[var(--text-muted)]">3D КЛКТ</div>
-				<div className="text-sm font-bold text-[var(--primary)]">{cbctCount}</div>
-			</div>
-			<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)]">
-				<div className="text-[10px] text-[var(--text-muted)]">В картах пациентов</div>
-				<div className="text-sm font-bold text-[var(--text)]">{boundCount}</div>
-			</div>
-			<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)]">
-				<div className="text-[10px] text-[var(--text-muted)]">Ожидают привязки</div>
-				<div className="text-sm font-bold text-[var(--warning,orange)]">{unassignedCount}</div>
-			</div>
+		<div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5 bg-[var(--paper)] border-b border-[var(--line)] text-xs text-[var(--ink-muted)] shrink-0">
+			<span className="whitespace-nowrap">
+				Всего: <strong className="text-[var(--ink)]">{total}</strong>
+			</span>
+			<span className="whitespace-nowrap">
+				КТ 3D: <strong className="text-[var(--primary)]">{cbctCount}</strong>
+			</span>
+			<span className="whitespace-nowrap">
+				В картах: <strong className="text-[var(--ink)]">{boundCount}</strong>
+			</span>
+			<span className="whitespace-nowrap">
+				Без карты: <strong className={unassignedCount > 0 ? "text-[var(--warn-fg)]" : "text-[var(--ink)]"}>{unassignedCount}</strong>
+			</span>
 		</div>
 	);
 };

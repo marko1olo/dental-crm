@@ -16,6 +16,7 @@ export interface RadiologyStudiesArchiveProps {
 	readonly onOpenViewer?: ((study: ImagingStudy) => void) | undefined;
 	readonly onOpenSensorViewer?: ((study: ImagingStudy) => void) | undefined;
 	readonly onUploadNew?: (() => void) | undefined;
+	readonly onOpenTactileMatrix?: (() => void) | undefined;
 	readonly onOpenDirectRvgCapture?: (() => void) | undefined;
 	readonly initialStudies?: ImagingStudy[] | undefined;
 	readonly initialLoading?: boolean | undefined;

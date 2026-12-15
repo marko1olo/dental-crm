@@ -164,6 +164,10 @@ export function isServed(candidate: string, routes: Set<string>): boolean {
 
 	const candidateSegments = candidate.split("/");
 	for (const route of routes) {
+		if (route.endsWith("/*")) {
+			const wildcardPrefix = route.slice(0, -1);
+			if (candidate.startsWith(wildcardPrefix)) return true;
+		}
 		const routeSegments = route.split("/");
 		if (routeSegments.length !== candidateSegments.length) continue;
 		const same = routeSegments.every(

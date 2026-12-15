@@ -14,6 +14,7 @@ export interface MobileDrawersAndModalsProps {
 	onSelectStudy: (id: string) => void;
 	onCaptureCamera?: (() => void) | undefined;
 	onPickFiles?: (() => void) | undefined;
+	onOpenRadiologyModule?: (() => void) | undefined;
 	triggerHaptic: () => void;
 	isShowcaseOpen: boolean;
 	onCloseShowcase: () => void;
@@ -42,6 +43,7 @@ export const MobileDrawersAndModals: React.FC<MobileDrawersAndModalsProps> = (
 				onSelectStudy={p.onSelectStudy}
 				onCaptureCamera={p.onCaptureCamera}
 				onPickFiles={p.onPickFiles}
+				onOpenRadiologyModule={p.onOpenRadiologyModule}
 				triggerHaptic={p.triggerHaptic}
 			/>
 			<MobilePatientShowcaseOverlay

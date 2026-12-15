@@ -100,9 +100,7 @@ export async function getOrLoadIcd10Dictionary<T = unknown>(): Promise<T[]> {
 		return ramIcd10Cache as T[];
 	}
 
-	const apiCached =
-		getCachedApiResponse<T[]>("/api/clinical/icd10") ||
-		getCachedApiResponse<T[]>("/api/icd10");
+	const apiCached = getCachedApiResponse<T[]>("/api/clinical/icd10");
 	if (apiCached?.data && Array.isArray(apiCached.data) && apiCached.data.length > 0) {
 		ramIcd10Cache = apiCached.data;
 		return apiCached.data;
@@ -120,9 +118,9 @@ export async function getOrLoadIcd10Dictionary<T = unknown>(): Promise<T[]> {
 	}
 
 	try {
-		const persistentApi =
-			(await readCatalogFromPersistentStorage<T[]>("/api/clinical/icd10")) ||
-			(await readCatalogFromPersistentStorage<T[]>("/api/icd10"));
+		const persistentApi = await readCatalogFromPersistentStorage<T[]>(
+			"/api/clinical/icd10",
+		);
 		if (persistentApi?.data && Array.isArray(persistentApi.data) && persistentApi.data.length > 0) {
 			ramIcd10Cache = persistentApi.data;
 			setCachedApiResponse("/api/clinical/icd10", persistentApi.data, { ttlMs: 24 * 60 * 60 * 1000 });
@@ -311,9 +309,7 @@ export function getCachedIcd10Sync<T = unknown>(): T[] | null {
 	if (ramIcd10Cache && ramIcd10Cache.length > 0) {
 		return ramIcd10Cache as T[];
 	}
-	const apiCached =
-		getCachedApiResponse<T[]>("/api/clinical/icd10") ||
-		getCachedApiResponse<T[]>("/api/icd10");
+	const apiCached = getCachedApiResponse<T[]>("/api/clinical/icd10");
 	if (apiCached?.data && Array.isArray(apiCached.data) && apiCached.data.length > 0) {
 		ramIcd10Cache = apiCached.data;
 		return apiCached.data;

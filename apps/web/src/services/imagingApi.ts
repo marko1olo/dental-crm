@@ -10,7 +10,8 @@
  * - Поддержка `AbortSignal` для мгновенной отмены при смене пациента/снимка или размонтировании.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, type ImagingStudy as SharedImagingStudy, imagingStudySchema } from "@dental/shared";
+import { z } from "zod";
 import {
 	HttpResponseError,
 	isPlainRecord,
@@ -745,4 +746,256 @@ export async function savePeriodontogramBatchApi(
 		const msg = await readApiErrorMessage(res, "Ошибка сохранения статуса пародонта");
 		throw new HttpResponseError(msg, res.status);
 	}
+}
+
+// ============================================================================
+// 5. IMAGING STUDIES LIST & COLD MEDIA OFFLOAD / HYDRATION (H-65)
+// ============================================================================
+
+export type ColdMediaState =
+	| "hot"
+	| "pending_offload"
+	| "archived"
+	| "hydrating"
+	| "hydrated"
+	| "failed"
+	| "quarantined";
+
+export type ColdMediaQueueState =
+	| "pending"
+	| "in_progress"
+	| "completed"
+	| "failed"
+	| "quarantined"
+	| "cancelled";
+
+export type ColdMediaOperation =
+	| "cold_archive"
+	| "hydrate_original"
+	| "external_backfill";
+
+const coldMediaStateSchema = z.enum([
+	"hot",
+	"pending_offload",
+	"archived",
+	"hydrating",
+	"hydrated",
+	"failed",
+	"quarantined",
+]);
+
+const coldMediaQueueStateSchema = z.enum([
+	"pending",
+	"in_progress",
+	"completed",
+	"failed",
+	"quarantined",
+	"cancelled",
+]);
+
+const coldBackfillQueueItemSchema = z.object({
+	jobId: z.string(),
+	clinicId: z.string().nullable().optional().default(null),
+	targetPatientId: z.string(),
+	studyId: z.string().nullable().optional().default(null),
+	operation: z.enum(["cold_archive", "hydrate_original", "external_backfill"]).nullable().optional().default(null),
+	coldState: coldMediaStateSchema.nullable().optional().default(null),
+	queueState: coldMediaQueueStateSchema,
+	sha256: z.string().nullable().optional().default(null),
+	attempts: z.number().int().nonnegative().optional().default(0),
+	nextRetryAt: z.string(),
+	lastError: z.string().nullable().optional().default(null),
+	scoutSizeBytes: z.number().int().nonnegative().nullable().optional().default(null),
+	originalSizeBytes: z.number().int().nonnegative().nullable().optional().default(null),
+	createdAt: z.string(),
+	updatedAt: z.string(),
+});
+
+export type ColdBackfillQueueItem = z.infer<typeof coldBackfillQueueItemSchema>;
+
+const coldMediaStatusPageSchema = z.object({
+	items: z.array(coldBackfillQueueItemSchema),
+	nextCursor: z.string().nullable().optional().default(null),
+});
+
+export interface ColdMediaStatusPage {
+	readonly items: ColdBackfillQueueItem[];
+	readonly nextCursor: string | null;
+}
+
+const coldStudyStatusSchema = z.object({
+	studyId: z.string(),
+	organizationId: z.string(),
+	patientId: z.string().nullable().optional().default(null),
+	coldState: coldMediaStateSchema,
+	queueState: coldMediaQueueStateSchema.nullable().optional().default(null),
+	jobId: z.string().nullable().optional().default(null),
+	sha256: z.string().nullable().optional().default(null),
+	attempts: z.number().int().nonnegative().optional().default(0),
+	nextRetryAt: z.string().nullable().optional().default(null),
+	lastError: z.string().nullable().optional().default(null),
+	localOriginalAvailable: z.boolean(),
+	localOriginalPath: z.string().nullable().optional().default(null),
+	scoutAvailable: z.boolean(),
+	scoutRelativePath: z.string().nullable().optional().default(null),
+	scoutSizeBytes: z.number().int().nonnegative().nullable().optional().default(null),
+	originalSizeBytes: z.number().int().nonnegative().nullable().optional().default(null),
+	archivedAt: z.string().nullable().optional().default(null),
+	hydratedAt: z.string().nullable().optional().default(null),
+});
+
+export type ColdStudyStatusDto = z.infer<typeof coldStudyStatusSchema>;
+
+const hydrateStudyResultSchema = z.object({
+	action: z.enum(["hydrate", "regenerate_scout", "archive"]).optional(),
+	studyId: z.string(),
+	hydrated: z.boolean().optional(),
+	alreadyLocal: z.boolean().optional(),
+	storagePath: z.string().nullable().optional(),
+	sha256: z.string().nullable().optional(),
+	fileSizeBytes: z.number().optional(),
+	scoutRelativePath: z.string().nullable().optional(),
+	scoutSizeBytes: z.number().optional(),
+	coldState: coldMediaStateSchema.optional(),
+	queueState: coldMediaQueueStateSchema.optional(),
+	localOriginalRemoved: z.boolean().optional(),
+});
+
+export type HydrateStudyResponseDto = z.infer<typeof hydrateStudyResultSchema>;
+
+export interface FetchImagingStudiesParams {
+	readonly patientId?: string | undefined;
+	readonly modality?: string | undefined;
+	readonly bindingStatus?: "auto_bound" | "manual_bound" | "pending_review" | "unassigned" | undefined;
+	readonly search?: string | undefined;
+	readonly limit?: number | undefined;
+	readonly offset?: number | undefined;
+	readonly cursor?: string | undefined;
+}
+
+export async function fetchImagingStudiesApi(
+	params: FetchImagingStudiesParams = {},
+	options?: ImagingRequestOptions,
+): Promise<SharedImagingStudy[]> {
+	const searchParams = new URLSearchParams();
+	if (params.patientId) searchParams.set("patientId", params.patientId);
+	if (params.modality) searchParams.set("modality", params.modality);
+	if (params.bindingStatus) searchParams.set("bindingStatus", params.bindingStatus);
+	if (params.search && params.search.trim().length > 0) searchParams.set("search", params.search.trim());
+	if (params.limit !== undefined) searchParams.set("limit", String(params.limit));
+	if (params.offset !== undefined) searchParams.set("offset", String(params.offset));
+	if (params.cursor) searchParams.set("cursor", params.cursor);
+
+	const qs = searchParams.toString();
+	const url = qs ? `/api/imaging/studies?${qs}` : "/api/imaging/studies";
+	const res = await fetch(url, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить список снимков");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const rawList = Array.isArray(unwrapped)
+		? unwrapped
+		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.items)
+			? unwrapped.items
+			: Array.isArray(raw)
+				? raw
+				: null;
+	if (!rawList) {
+		throw new HttpResponseError("Некорректный формат списка снимков", res.status);
+	}
+	const relaxedStudySchema = imagingStudySchema.passthrough();
+	const studies: SharedImagingStudy[] = [];
+	for (const item of rawList) {
+		const parsed = relaxedStudySchema.safeParse(item);
+		if (parsed.success) {
+			studies.push(parsed.data);
+		}
+	}
+	return studies;
+}
+
+export interface FetchColdMediaStatusParams {
+	readonly state?: ColdMediaQueueState | undefined;
+	readonly limit?: number | undefined;
+	readonly cursor?: string | undefined;
+}
+
+export async function fetchColdMediaStatusApi(
+	params: FetchColdMediaStatusParams = {},
+	options?: ImagingRequestOptions,
+): Promise<ColdMediaStatusPage> {
+	const searchParams = new URLSearchParams();
+	if (params.state) searchParams.set("state", params.state);
+	searchParams.set("limit", String(params.limit ?? 50));
+	if (params.cursor) searchParams.set("cursor", params.cursor);
+
+	const res = await fetch(`/api/imaging/cold-media/status?${searchParams.toString()}`, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось получить статус архива снимков");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const candidate = isPlainRecord(unwrapped) ? unwrapped : raw;
+	const parsed = coldMediaStatusPageSchema.safeParse(candidate);
+	if (!parsed.success) {
+		throw new HttpResponseError("Некорректный ответ статуса архива снимков", res.status);
+	}
+	return {
+		items: parsed.data.items,
+		nextCursor: parsed.data.nextCursor ?? null,
+	};
+}
+
+export async function fetchStudyColdStatusApi(
+	studyId: string,
+	options?: ImagingRequestOptions,
+): Promise<ColdStudyStatusDto> {
+	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/cold-status`, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось получить статус файла снимка");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	const statusCandidate = obj && "status" in obj ? obj.status : obj;
+	const parsed = coldStudyStatusSchema.safeParse(statusCandidate);
+	if (!parsed.success) {
+		throw new HttpResponseError("Некорректный ответ статуса файла снимка", res.status);
+	}
+	return parsed.data;
+}
+
+export interface HydrateStudyMediaPayload {
+	readonly action?: "hydrate" | "regenerate_scout" | "archive" | undefined;
+	readonly archiveAfterDays?: number | undefined;
+	readonly removeLocalOriginal?: boolean | undefined;
+}
+
+export async function hydrateStudyMediaApi(
+	studyId: string,
+	payload: HydrateStudyMediaPayload = { action: "hydrate" },
+	options?: ImagingRequestOptions,
+): Promise<HydrateStudyResponseDto> {
+	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/hydrate`, {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({
+			action: payload.action ?? "hydrate",
+			...(payload.archiveAfterDays !== undefined ? { archiveAfterDays: payload.archiveAfterDays } : {}),
+			...(payload.removeLocalOriginal !== undefined ? { removeLocalOriginal: payload.removeLocalOriginal } : {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось выполнить операцию с архивом снимка");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const candidate = isPlainRecord(unwrapped) ? unwrapped : raw;
+	const parsed = hydrateStudyResultSchema.safeParse(candidate);
+	if (!parsed.success) {
+		throw new HttpResponseError("Некорректный ответ операции с архивом снимка", res.status);
+	}
+	return parsed.data;
 }

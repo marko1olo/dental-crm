@@ -226,7 +226,7 @@ export function setCachedApiResponse<T = unknown>(
 		let target: { ramKey: "804n" | "icd10" | "templates"; storageKey: "catalog_804n" | "catalog_icd10" | "catalog_templates" } | null = null;
 		if (normalizedUrl === "/api/clinical/804n" || normalizedUrl === "/api/clinical/nomenclature") {
 			target = { ramKey: "804n", storageKey: "catalog_804n" };
-		} else if (normalizedUrl === "/api/clinical/icd10" || normalizedUrl === "/api/icd10") {
+		} else if (normalizedUrl === "/api/clinical/icd10" || normalizedUrl.startsWith("/api/icd10")) {
 			target = { ramKey: "icd10", storageKey: "catalog_icd10" };
 		} else if (normalizedUrl === "/api/emr/templates" || normalizedUrl === "/api/templates") {
 			target = { ramKey: "templates", storageKey: "catalog_templates" };

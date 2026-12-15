@@ -17,6 +17,8 @@ export interface ClinicSecretVaultInputProps {
 	readonly scopeId?: string | null | undefined;
 	readonly onSaved?: (() => void) | undefined;
 	readonly testId?: string | undefined;
+	readonly embedded?: boolean | undefined;
+	readonly saveButtonVariant?: "primary" | "secondary" | undefined;
 }
 
 export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
@@ -29,6 +31,8 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 	scopeId = null,
 	onSaved,
 	testId,
+	embedded = false,
+	saveButtonVariant = "secondary",
 }) => {
 	const {
 		secrets,
@@ -96,7 +100,11 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 
 	return (
 		<div
-			className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 space-y-2.5"
+			className={
+				embedded
+					? "pt-3 border-t border-[var(--line)] space-y-2.5"
+					: "rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 space-y-2.5"
+			}
 			data-testid={testId ?? `secret-vault-field-${secretKey}`}
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -164,7 +172,7 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 				<div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
 					<DenteButton
 						type="button"
-						variant="secondary"
+						variant={saveButtonVariant}
 						size="md"
 						multiline={true}
 						onClick={() => void handleSave()}
