@@ -638,6 +638,40 @@ test("Hardened auditDoors: выявляет мутацию БД внутри GET
 	}
 });
 
+test("Hardened auditDoors: websocket GET handshake is exempt while plain GET mutation still defects", () => {
+	const tmpDir = mkdtempSync(path.join(os.tmpdir(), "dice-doors-ws-"));
+	try {
+		const routesDir = path.join(tmpDir, "apps/api/src/routes");
+		mkdirSync(routesDir, { recursive: true });
+		writeFileSync(
+			path.join(routesDir, "wsLive.ts"),
+			[
+				'import { FastifyInstance } from "fastify";',
+				"export async function wsRoutes(app: FastifyInstance) {",
+				"  const liveWsHandler = async (socket: any, req: any) => {",
+				"    await withTenantCtx(orgId, async (tx) => { await tx.insert(aiUsage).values({ id: 1 }); });",
+				"    socket.send('{}');",
+				"  };",
+				'  app.get("/api/speech/live", { websocket: true }, liveWsHandler);',
+				'  app.get("/api/leaky-read", async (req, reply) => {',
+				"    await withTenantCtx(orgId, async (tx) => { await tx.insert(budgets).values({ id: 1 }); });",
+				"    return { ok: true };",
+				"  });",
+				"}",
+			].join("\n"),
+			"utf8",
+		);
+
+		// Clean GET routes never enter doors; with exemption only the leaky GET remains.
+		const report = auditDoors(tmpDir, createPrng(3), 10);
+		assert.equal(report.totalDoorsFound, 1);
+		assert.equal(report.sampled[0]?.status, "DEFECT");
+		assert.ok(report.sampled[0]?.routeSignature.includes("/api/leaky-read"));
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
 test("Hardened auditFields: различает бонусные баллы/проценты от денежных numeric колонок", () => {
 	const tmpDir = mkdtempSync(path.join(os.tmpdir(), "dice-fields-pct-"));
 	try {

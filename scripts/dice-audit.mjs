@@ -1191,13 +1191,16 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 			const isWebhookRoute = factoryName === "defineWebhookRoute" || WEBHOOK_ROUTE_PATTERN.test(routeUrl);
 
 			if (routeMethod === "GET") {
+				// WS-handshake (websocket: true) — не REST GET: сессия обязана резервировать
+				// квоту/аудит внутри guard до исходящего WS (speechLive, ROT-028 follow-up).
+				const isWebSocketRoute = /websocket\s*:\s*true/.test(codeOnlyCall);
 				// Исключаем обязательное 152-ФЗ логирование чтения PHI (auditLogs / medicalAudit*)
 				const getMutationMatches = (
 					codeOnlyBody.match(
 						/\b(?:db|tx|trx|executor|bypassTx)\.(insert|update|delete)\s*\(\s*(?!\w*audit\w*|systemBackgroundJobs\b)[^)]*/gi,
 					) || []
 				);
-				if (getMutationMatches.length > 0) {
+				if (getMutationMatches.length > 0 && !isWebSocketRoute) {
 					doors.push({
 						relPath,
 						lineNum,
