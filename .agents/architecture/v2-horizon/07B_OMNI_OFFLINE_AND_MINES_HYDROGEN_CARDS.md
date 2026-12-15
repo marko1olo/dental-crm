@@ -111,3 +111,48 @@
   3. **Сценарий 3 (409 Коллизия слота + Мягкое удаление):** попытка занять занятый слот уходит в `quarantined` (не `clear()`), а удаление связанной с визитом услуги отклоняется без потери данных.
 - **6G Acceptance & DoD:**
   - Зелёный прогон Playwright (`1440x900` Light/Dark + `390x844` Light/Dark), 0 `console.error` / `pageerror`, визуальный осмотр 4-State PNG, зелёный прогон `syncMultinodeChaos6G.test.ts` под `DENTE_STRICT_TENANT_DB_TRAP=1`.
+
+---
+
+## H-69 (`W68`) · ⏳ OPEN — Явный Серверный DI-Контейнер (`createDenteApiContainer`) + Ноль `NODE_ENV`-Сирот в `routes/`
+
+- **Приоритет:** P1 (`08F Ч.5`, Мандат `8br`; `0` DDL)
+- **Зависимости:** ПОСЛЕ сдачи `H-57B` и `H-57D1` / `H-65` (чтобы не конфликтовать с роутами).
+- **Точный скоуп файлов:**
+  - `apps/api/src/di/createApiContainer.ts` (новый типизированный composition root)
+  - `apps/api/src/serverModules/index.ts`, `apps/api/src/serverModules/routeRegistrar.ts`, `apps/api/src/serverModules/types.ts`
+  - Пилотный перевод доменных фабрик с наибольшим числом синглтонов/`test-env-sniff` (`publicBooking`, `telegramBotLoyalty`, `periodontogram`, `billing`/`kkt`, `ai`, `medlegal`)
+  - 6Г-тест `apps/api/src/tests/diContainerAndHooksIsolation6G.test.ts`
+- **Техконтракт (`08F §5.2`):**
+  1. Все глобальные/тестовые зависимости (`db`, `clock`, `eventBus`, `kktPrinter`, `aiGateway`, `dadataAddressClient`, `allowSyntheticDemoIds`) собираются в явном `DenteApiContainer` в `createDenteApiApp()` и передаются в `registerAllRoutes(app, container)`.
+  2. Скрытые модульные синглтоны/безразмерные `Map` мигрируются в `container` + `container.dispose()` на `app.onClose`; `NODE_ENV === "test"` ветки внутри прод-роутов заменяются на DI-опции контейнера.
+  3. Проверить через `codebase-memory trace_path` отсутствие утечки root-хуков между плагинами (`app.register`).
+- **6G Acceptance & DoD:** `api tsc = 0`, `check:backend-rot = 0`, `check:route-callers --live` без новых сирот, зелёный `diContainerAndHooksIsolation6G.test.ts` + перезапуск OpenAPI.
+
+---
+
+## H-70 (`W69`) · ⏳ OPEN — Единый URL/Deep-Link Кодек + Типизированный Навигатор + `AddressDto` / `<ClinicAddressField />`
+
+- **Приоритет:** P1 (`08F Ч.5`, Мандат `8br`; `0` DDL)
+- **Зависимости:** ПОСЛЕ `H-49` и `H-57D1` (`routeResolver.ts` / `modalOrchestratorStore.ts`).
+- **Точный скоуп файлов:**
+  - `packages/shared/src/addresses/addressContracts.ts` (новый SSOT-контракт `AddressDto`, форматтеры РФ/KZ/UZ и Zod-схемы)
+  - `apps/web/src/router/routeResolver.ts`, `apps/web/src/store/modalOrchestratorStore.ts`, `apps/web/src/router/clinicNavigation.ts` (единый парсер/сериализатор + `useClinicNavigator`)
+  - `apps/web/src/components/ui/ClinicAddressField.tsx`, `PatientCardModal`, `DocumentsStudioModal`, `OverviewNextAppointmentActions.tsx`, `patientCabinetAppointments.ts`, `ClinicSettings` (адрес и координаты филиала)
+  - 6Г-тесты: `apps/web/src/router/__tests__/routeResolver.test.ts`, `apps/web/src/components/portal/__tests__/patientCabinetCalendarExport.test.ts`
+- **Техконтракт (`08F §5.3`):**
+  1. Убрать дубль `resolveModalSurfaceFromLocation()` из `modalOrchestratorStore.ts`, оперев оба модуля на единый `parseClinicLocation ⇄ serializeClinicLocation`.
+  2. Исправить `appViewToPrimaryView`: `"marketing" -> "marketing"` (`#marketing` подсвечивает «Маркетинг»), `"warehouse"` / `"imaging"` / `"settings"` не подменяют друг друга; `clearStudioFromBrowserUrl({ preserveContext: true })` не теряет `patientId`, `visitId`, `toothNumber`, `subTab`.
+  3. Вычистить зашитые фейковые адреса (`ул. Долгоруковская, д. 21`, `Невский 140`, `г.Москва ул. Стоматологов`) в прод-коде; адрес пациента запрашивается одной строкой с подсказкой строго при юридических/печатных формах (0 тормоза быстрой записи!), а адрес филиала (`actualAddress`, `howToFindNote`, `lat`/`lon`) сквозно кормит Договор А4, ККТ, КНД и кнопку «Маршрут» + `.ics` в Портале.
+- **6G Acceptance & DoD:** `web tsc = 0`, `check:ui-purity = 0`, `routeResolver.test.ts` + `4-State PNG` + `2× flash ACCEPT` (Портал, Пациент, Маркетинг, Настройки адреса).
+
+---
+
+## H-71 (`W70`) · ⏳ OPEN — Сквозная Полировка Всех 9 Остальных Экранов до Планки `08K` и Живые Связи Модулей
+
+- **Приоритет:** P1 (`08E Ч.6`, Мандат `8br`; распиливается по батчам доменов с Disjoint File Scopes: A — Расписание/ЭМК/Планы; B — Касса/ЗП/Документы; C — КЛКТ/Сканнер/ЗТЛ/Склад; D — Аналитика/Маркетинг/Коммуникации/Настройки/Портал)
+- **Точный скоуп (по батчам A..D):** файлы из `08E §5.5–5.6` (`ZG-NEON-01..08`) и `08E §6.1` (вкл. `TimelineAttachmentsSection.tsx:33` -> реальный просмотр снимка/3D, `ScannerView`, `CommunicationsView`, `MarketingView`, `CopilotSettingsModal` без дев-жаргона, `DentalLabPhotoReference` без 168B-пустышек и `/radiology/sample_*`, удаление Unsplash-заглушек и оставшихся 16 потребителей `useAppLogicContext`).
+- **Техконтракт (`08E §6`):**
+  1. Ни один модуль не остаётся визуальным полуфабрикатом или островом: каждый ключевой объект (зуб, снимок, этап плана, счёт, наряд ЗТЛ, претензия ВКК, просевший слот аналитики) имеет живой переход туда и обратно через `useClinicNavigator()`.
+  2. Полная ликвидация дев-жаргона, дублей кнопок/пустых заглушек, фейковых цен/ИНН и светлой засветки в Darkroom КЛКТ/Рентген.
+- **6G Acceptance & DoD:** по каждому батчу `web tsc = 0`, `check:ui-purity/buttons/css-tokens/react-hooks = 0`, живой `check:ui-xray`, `Tab-by-Tab` 4-State PNG с `2× flash ACCEPT` и показом ключевых экранов Создателю.

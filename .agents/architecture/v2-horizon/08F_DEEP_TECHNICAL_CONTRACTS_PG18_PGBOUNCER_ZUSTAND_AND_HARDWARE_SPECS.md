@@ -146,3 +146,68 @@ const { selectedDateYmd, viewMode } = useScheduleViewportStore(
 ### 4.4. Специфика СНГ (`KZ` + `UZ`)
 - **Казахстан (`KZ`):** `WebKassa API v2` (протокол ОФД `2.0.3+`, КГД МФ РК), интеграция `Kaspi QR` (сверка платежей), 12-значный БИН/ИИН (двухпроходный модуль 11), Форма Р-1, ИС ЭСФ, скрытие российских разделов ЕГИСЗ/МДЛП/КНД 1151156 в **`0px`**!
 - **Узбекистан (`UZ`):** обязательный **17-значный код ИКПУ (MXIK из `tasnif.soliq.uz`)** + код упаковки в `services.country_fiscal_codes.UZ` для онлайн-ККМ и ЭСФ (без валидного 17-значного ИКПУ у пациентов ломается 1% гос-кешбэк и клинике выписывается штраф!).
+
+---
+
+## ЧАСТЬ 5. АРХИТЕКТУРА DI-КОНТЕЙНЕРА, ЕДИНЫХ АДРЕСОВ И DEEP-LINK РОУТИНГА (`W68 + W69`)
+
+> **Приказ Создателя (`16.12.2026`):** «Адреса — это должно быть там, где нужно, удобно, продумано в деталях ДО кода. DI-контейнеры, плохие роуты — всё вычистить; как одонтограмму выдрочили, так же выдрочить и связать всю программу целиком».
+
+### 5.1. Диагноз текущей гнили DI, Роутов и Адресов (`[ФАЙЛ:СТРОКА]`)
+1. **Сервер без явного DI-контейнера (`apps/api/src/serverModules/routeRegistrar.ts:151-401`):**
+   - Более 115 функций `registerXRoutes(app)` вызываются плоским списком напрямую на `FastifyInstance`, а модули внутри тянут глобальные синглтоны, модульные `Map`/`Set`, скрытые ветки `process.env.NODE_ENV === "test"` (`test-env-sniff`), либо локально инстанцируют клиенты БД/ККТ/ИИ.
+   - Без явного DI-контейнера невозможны предсказуемая подмена зависимостей в тестах (`allowSyntheticDemoIds`, `kktPrinter`, `clock`, `storage`, `aiGateway`, `dadataClient`), изоляция хуков модулей (`app.register(...)` vs корневой `app`) и единый жизненный цикл shutdown (`onClose`).
+2. **Раздробленный Front-End Router и Потеря Контекста Адреса (`routeResolver.ts` vs `modalOrchestratorStore.ts`):**
+   - `apps/web/src/router/routeResolver.ts:760-773` (`appViewToPrimaryView`) ошибочно сворачивает `"marketing" -> "analytics"`, `"scanner" -> "imaging"`, `"pricelist" -> "settings"` — из-за чего `#marketing` в адресной строке подсвечивает в сайдбаре «Аналитика».
+   - `apps/web/src/router/routeResolver.ts:790-796` (`clearStudioFromBrowserUrl`) при закрытии оверлея **стирает все query-параметры** (`cleanUrl = ...#${nextView}`), сбрасывая открытых `patientId` и `subTab`!
+   - `apps/web/src/store/modalOrchestratorStore.ts:216-273` держит второй дублирующий парсер `resolveModalSurfaceFromLocation()` поверх `resolveClinicRoute()`, с разнобоем параметров (`patientId` vs `patient_id` vs `id`) и алиасов хэшей.
+   - Потребители до сих пор дёргают legacy `useAppLogicContext()` (~16 файлов в `08E §5.4`) и разрозненные `window.dispatchEvent` вместо типизированного навигатора.
+3. **Разрозненные и зашитые физические/юридические адреса (`08E §5.3` + `OverviewNextAppointmentActions.tsx`):**
+   - Клинические/юридические адреса разбросаны несогласованными строками (`address`, `legalAddress`, `clinicAddressRu`) с хардкодами в дефолтах/печати (`"ул. Долгоруковская, д. 21, стр. 1"`, `"Невский 140"`, `"ООО «ДЕНТЕ КЛИНИК»"`, `"г.Москва ул. Стоматологов, д.15"`), при этом в одних формах адрес пациента требуют там, где он мешает быстрой записи (`8e`), а в других (Договор А4, КНД 1151156, Заявление о возврате/ВКК, выписка 789н, Портал пациента «Маршрут» + `.ics`) — теряется или подменяется заглушкой.
+
+### 5.2. Контракт Серверного DI-Контейнера (`apps/api/src/di/createApiContainer.ts`, `W68`)
+- **Единый Composition Root:**
+  ```ts
+  export interface DenteApiContainer {
+    readonly db: DenteDbClient;
+    readonly clock: SystemClock;
+    readonly logger: FastifyBaseLogger;
+    readonly security: {
+      readonly permissionMatrix: typeof PERMISSIONS;
+      readonly verifyActiveStaffSession: VerifyStaffSessionFn;
+      readonly allowSyntheticDemoIds: boolean; // строго из DI (false в prod!), 0 NODE_ENV-хаков
+    };
+    readonly infra: {
+      readonly auditService: AuditService;
+      readonly eventBus: DomainEventBus;       // WS + ККТ + уведомления строго onTenantTxCommit
+      readonly storageDriver: MediaStorageDriver;
+      readonly kktPrinter: KktTransportPort;
+      readonly aiGateway: SealedAiGatewayPort;
+      readonly dadataAddressClient: AddressSuggestPort;
+      readonly outboxWorker: OutboxDispatcherPort;
+    };
+    dispose(): Promise<void>;
+  }
+  ```
+- **Правила регистрации маршрутов (`routeRegistrar.ts`):**
+  1. Каждый доменный модуль экспортирует чистую фабрику `create<Domain>Routes(container: DenteApiContainer)` (или регистрируется через `app.register((scoped) => registerX(scoped, container), { prefix })`).
+  2. Никаких скрытых модульных синглтонов с состоянием: любой in-memory кэш (`BoundedTtlMap`) создаётся внутри `container` и гарантированно очищается в `container.dispose()` при `app.onClose`.
+  3. **0-Orphan Route Parity (`05C`):** на 1 бизнес-операцию — 1 канонический путь (`/api/<domain>/...`), подключённый к OpenAPI SDK / `*Api.ts` и защищённый через 5 `routeFactories` (`READ ONLY` для GET, `defineTenantMutation` для записей, `defineStreamRoute` без удержанной PG TX во время стрима/LLM).
+
+### 5.3. Единый Кодек Адресов & Типизированный Навигатор Фронтенда (`W69`)
+1. **Единый SSOT Адресации Приложения (`apps/web/src/router/clinicNavigation.ts`):**
+   - Удаляется дублирующий `resolveModalSurfaceFromLocation()` из `modalOrchestratorStore.ts` — оба опираются на **один двусторонний кодек** `parseClinicLocation(url) ⇄ serializeClinicLocation(state)`.
+   - Структура адреса строго разделена на 3 ортогональных слоя:
+     - **Основной экран (`view`):** чёткое 1:1 соответствие с сайдбаром (`schedule`, `patients`, `visit`, `treatment_plans`, `cashbox`, `documents`, `lab`, `warehouse`, `imaging`, `communications`, `analytics`, `marketing`, `settings`, `shift`) — `marketing` никогда не подменяется `analytics`!
+     - **Рабочий контекст (`context`):** `branchId`, `patientId`, `visitId`, `toothNumber`, `invoiceId`, `subTab` — передаются детерминированно в query **и сохраняются** при открытии/закрытии любой студии (`clearStudioFromBrowserUrl({ preserveContext: true })`).
+     - **Поверхностный оверлей (`studio`):** закрывается автоматически в `syncFromLocation()`, когда пользователь ушёл на другой базовый `view` или публичный портал (`ZG-NEON-01`).
+   - **Typed Cross-Module Navigator (`useClinicNavigator()`):** все переходы между модулями (из расписания в зубную формулу зуба `36`, из одонтограммы в план/КТ/счёт, из графика аналитики `<65%` в свободные слоты кабинета, из карты пациента в ВKK/выписку/документы, из кассы в чек/возврат) идут через типизированный навигатор поверх Zustand, а не через ручную склейку строк `#...` или `window.dispatchEvent`.
+2. **Продуманная Схема Физических/Юридических Адресов (`@dental/shared/src/addresses/addressContracts.ts`):**
+   - **Где нужен адрес и как устроен (без бюрократии у кресла!):**
+     | Сущность | Когда запрашивается | Структура SSOT (`AddressDto`) | Где используется в сквозной связке |
+     |---|---|---|---|
+     | **Клиника / Филиал** | 1 раз при настройке филиала (`Настройки → Клиника и филиалы`) | `legalAddress`, `actualAddress`, `postalCode`, `city`, `streetLine`, `entranceOrHowToFind` («Вход со двора, домофон 12»), `lat`/`lon`, `timezone` | Шапки Договоров/А4, ККТ/ОФД адрес расчётов, ФНС КНД `1151156`, Портал пациента («Маршрут» на Яндекс/2ГИС + `.ics` `LOCATION` + «Как нас найти») |
+     | **Пациент** | **НЕ блокирует** быструю запись по телефону/имени (`8e`); запрашивается одной умной строкой **только** при оформлении Договора А4 / КНД / Возврата / Выписки 789н / Претензии | `fullAddress`, `postalCode`, `regionCode`, `city`, `street`, `house`, `flat`, `isSameAsRegistration`, `mailingAddress` | Подстановка в Договор А4, Заявление на возврат, ИДС/789н, Рецепт, Справку ФНС — 0 повторного ручного ввода! |
+     | **Законный представитель / Плательщик** | Опциональный блок «Налогоплательщик — другое лицо» / ребёнок < 15 лет | `representativeAddress`, `relationshipType` | Справка ФНС КНД `1151156` (супруг/родитель), выписка ЭМК 789н (доверенность + адрес доставки/вручения) |
+     | **Сетевой / Оборудование** | Только в `IT-Admin Console` и Мастере подключения | `lanOrigin` (`dente.local:4443`), `kktHostPort` (`COM4` / `192.168.x.x:9100`), `lastProbeStatus`, `lastProbeAt` | Печать чеков, Watch Folder КТ, статус локальной сети — `0px` в рабочем интерфейсе врача |
+   - **Единый UX-компонент `<ClinicAddressField />`:** 1 строка свободного ввода с автоподсказкой (DaData / локальный КЛАДР при офлайне) + аккуратный бейдж-раскрытие индекса/квартиры по клику, копирование юридического/фактического адреса «как фактический» в 1 клик (программно, без текста «в 1 клик» в UI!), валидация и 0 хардкодных `"ул. Долгоруковская..."` или `"г.Москва ул. Стоматологов"` в проде.
