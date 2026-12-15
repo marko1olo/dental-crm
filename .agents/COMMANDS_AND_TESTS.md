@@ -52,6 +52,56 @@
 
 ---
 
+## 🧰 Инструменты агентов: `agy-fast` (пакетные команды) и `codebase-memory` (граф кода)
+
+> Обязательно для L1 и всех воркеров. Цель — меньше ходов и 0 слепых правок: одна пакетная команда вместо пачки `run_command`, граф вызовов вместо угадывания, кто зависит от символа. Регламент маршрутизации: `C:/Users/Admin/.gemini/config/plugins/agy-fast/rules/AGENTS.md`.
+
+### Когда что использовать
+
+| Ситуация | Инструмент | Запрещено вместо него |
+|---|---|---|
+| `>=2` независимых команд (гейты, `git`, тесты) | `run_checks` (`outputMode: "compact"`, `<=45 с`) | серия `run_command` по одной |
+| `>=2` поисков (текст/regex/glob/fuzzy/read-only `git`) | `batch_search` (сначала `files_with_matches` / `count`) | `Get-ChildItem -Recurse \| Select-String` вслепую |
+| Разведка файла `>300` строк или `>=3` незнакомых файлов | `quick_outline` → `read_slices` → полный `read_file` редактируемого | чтение «по 50 строк» |
+| `>=2` правок в одном или нескольких файлах | `apply_edits` (`bestEffort: true` при `>=3` файлах, `verify` `<=45 с`) | цепочка одиночных правок |
+| Перед удалением «сироты» / созданием «нового» модуля (2FP) | `codebase-memory` `search_graph` (`max_degree: 0` — сироты; `name_pattern` — клоны) + `batch_search` | создание дубля без поиска |
+| Правка экспорта, сигнатуры, `packages/shared` | `codebase-memory` `trace_path` (`direction: "inbound"`, `depth: 2`) | правка «на авось» |
+| Дифф `>=5` файлов перед коммитом | `codebase-memory` `detect_changes` (+ `get_architecture` при смене слоя) | коммит без анализа радиуса |
+
+Ограничения: не запускать два `batch_search`/`run_command` параллельно в одном ходе; `search_code`, `get_file_outline`, `get_code_snippet` из `codebase-memory` запрещены (для текста и одного файла — `agy-fast`/`read_file`); HTTP-вызовы (`fetch`) граф не видит — их ищут через `batch_search`. Индекс обновлять при устаревании: `index_repository` (`mode: "fast"`, `async: true`).
+
+### MCP (основная сессия L1)
+
+```text
+codebase-memory → list_projects                      # проект: C-Clinic_MVP-dental-crm
+codebase-memory → search_graph { project, name_pattern: "defineTenantMutation", limit: 5 }
+codebase-memory → search_graph { project, max_degree: 0, file_pattern: "apps/web/src/components/**", limit: 50 }   # кандидаты в сироты
+codebase-memory → trace_path   { project, function_name: "<qualified_name>", direction: "inbound", depth: 2 }
+codebase-memory → detect_changes { project }        # радиус влияния текущих изменений (см. схему инструмента: since / base_branch)
+```
+
+Если `trace_path` вернул `status: "ambiguous"` — это сигнал о клонах: взять `qualified_name` из `suggestions` и отдельно проверить, не нарушен ли SSOT. Пример реальной находки (`2026-12-15`): `formatKopecksToRub` объявлен в 3 местах — `packages/shared/src/money.ts` (канон) и клоны в `apps/web/src/components/shift/shiftCatalogData.ts`, `apps/web/src/components/analytics/analyticsWidgetModules/chairHourCalculator.ts`; клоны подлежат замене импортом из `@dental/shared` (мандат `8bf`).
+
+### CLI (воркеры без MCP, скрипты)
+
+```powershell
+# agy-fast: пакет гейтов одной командой (по умолчанию --compact)
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli check "npm run check:encoding" "npm run check:diff" "npm run check:migration-drift" --timeout 45
+
+# agy-fast: поиск, outline, пакет правок из JSON-файла
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli search --text "routeFactories" --path apps/api/src/core --output-mode files_with_matches
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli outline apps/api/src/core/routeFactories.ts
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli edit --best-effort --from-file <scratch>/edits.json
+
+# codebase-memory: граф из shell (JSON-аргументы — как у MCP-инструмента)
+codebase-memory-mcp cli --quiet search_graph '{"project":"C-Clinic_MVP-dental-crm","name_pattern":"defineTenantMutation","limit":3}'
+codebase-memory-mcp cli --quiet trace_path  '{"project":"C-Clinic_MVP-dental-crm","function_name":"formatKopecksToRub","direction":"inbound","depth":1}'
+```
+
+> В PowerShell 5.1 внутренние кавычки JSON экранируются как `\"`; при сложных аргументах кладите JSON в файл в `scratch/` и передавайте `--from-file` (agy-fast).
+
+---
+
 ## 🗄️ Команды базы данных PostgreSQL 18 (`127.0.0.1:5432`)
 
 *   `npm run db:generate` — Генерация миграций Drizzle.
