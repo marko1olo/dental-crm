@@ -9,6 +9,11 @@ import { DicomViewerModal } from "../components/imaging/DicomViewerModal";
 import { VisitDiagnosticsTab } from "../components/visit/VisitDiagnosticsTab";
 import { PatientRadiologyTab } from "../components/patients/tabs/PatientRadiologyTab";
 import { ImagingStudyThumbnail } from "../ImagingView";
+import { AppLogicProvider, type AppLogicContextType } from "../contexts/AppLogicContext";
+
+const testAppLogicValue: Partial<AppLogicContextType> = {
+	dashboard: null,
+};
 
 const getWebRoot = () =>
 	fs.existsSync(path.resolve(process.cwd(), "apps/web"))
@@ -69,7 +74,7 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 		setRuntimeDemoMode(null);
 	});
 
-	it("verifies DicomViewerModal isolates demo scans from real patients unless explicit imageSrc is provided", () => {
+	it("verifies DicomViewerModal isolates real patients and shows honest dropzone without fake canvas demo scan", () => {
 		setRuntimeDemoMode(false);
 		const realHtml = renderToStaticMarkup(
 			React.createElement(DicomViewerModal, {
@@ -80,7 +85,7 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 			}),
 		);
 		assert.equal(realHtml.includes('data-testid="dicom-viewer-dropzone"'), true);
-		assert.equal(realHtml.includes('data-testid="btn-dicom-load-demo"'), true);
+		assert.equal(realHtml.includes('data-testid="btn-dicom-load-demo"'), false);
 
 		const closedHtml = renderToStaticMarkup(
 			React.createElement(DicomViewerModal, {
@@ -93,38 +98,7 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 		setRuntimeDemoMode(null);
 	});
 
-	it("verifies DicomViewerModal renders honest dropzone for real patients when imageSrc is undefined", () => {
-		setRuntimeDemoMode(false);
-
-		const html = renderToStaticMarkup(
-			React.createElement(DicomViewerModal, {
-				isOpen: true,
-				onClose: () => {},
-				patientName: "Кузнецов Дмитрий Павлович",
-				toothFdiCode: "36",
-			}),
-		);
-
-		assert.equal(html.includes('data-testid="dicom-viewer-dropzone"'), true, "Renders honest dropzone when no imageSrc for real patient");
-		assert.equal(html.includes("Область загрузки снимка: перетащите файл"), true, "Contains dropzone invitation");
-		assert.equal(html.includes('data-testid="btn-dicom-load-demo"'), true, "Dropzone contains demo scan preview button");
-		assert.equal(html.includes("Показать демо-снимок"), true, "Contains demo scan button label");
-	});
-
-	it("verifies DicomViewerModal renders sample scan for demo patients or in showcase mode", () => {
-		// Case A: Demo patient
-		setRuntimeDemoMode(false);
-		const htmlDemo = renderToStaticMarkup(
-			React.createElement(DicomViewerModal, {
-				isOpen: true,
-				onClose: () => {},
-				patientName: "demo_patient_smirnova",
-				toothFdiCode: "16",
-			}),
-		);
-		assert.equal(htmlDemo.includes('data-testid="dicom-viewer-dropzone"'), false, "Demo patient does not see empty dropzone");
-
-		// Case B: Demo showcase mode
+	it("verifies DicomViewerModal renders honest dropzone even in demo showcase mode when no real file is passed", () => {
 		setRuntimeDemoMode(true);
 		const htmlShowcase = renderToStaticMarkup(
 			React.createElement(DicomViewerModal, {
@@ -134,16 +108,22 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 				toothFdiCode: "36",
 			}),
 		);
-		assert.equal(htmlShowcase.includes('data-testid="dicom-viewer-dropzone"'), false, "Showcase mode does not see empty dropzone");
+		assert.equal(htmlShowcase.includes('data-testid="dicom-viewer-dropzone"'), true, "Must show honest upload dropzone without synthetic canvas scan");
+		assert.equal(htmlShowcase.includes("Область загрузки снимка: перетащите файл"), true, "Contains dropzone invitation");
+		assert.equal(htmlShowcase.includes('data-testid="btn-dicom-load-demo"'), false, "Synthetic demo scan button must be eliminated");
 		setRuntimeDemoMode(null);
 	});
 
 	it("verifies VisitDiagnosticsTab isolates real patient mode without auto-opening demo scans", () => {
 		setRuntimeDemoMode(false);
 		const html = renderToStaticMarkup(
-			React.createElement(VisitDiagnosticsTab, {
-				activePatient: { id: "real-pat-1", fullName: "Воронова Елена" },
-			}),
+			React.createElement(
+				AppLogicProvider,
+				{ value: testAppLogicValue },
+				React.createElement(VisitDiagnosticsTab, {
+					activePatient: { id: "real-pat-1", fullName: "Воронова Елена" },
+				}),
+			),
 		);
 		assert.equal(html.includes('data-testid="dicom-viewer-dropzone"'), false);
 		assert.equal(html.includes('data-testid="btn-open-dicom-viewer-modal"'), true);
@@ -153,9 +133,13 @@ describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", ()
 	it("verifies VisitDiagnosticsTab attached scans gallery renders compact grid placeholder without horizontal scroll", () => {
 		setRuntimeDemoMode(false);
 		const html = renderToStaticMarkup(
-			React.createElement(VisitDiagnosticsTab, {
-				activePatient: { id: "real-pat-2", fullName: "Соколов Алексей" },
-			}),
+			React.createElement(
+				AppLogicProvider,
+				{ value: testAppLogicValue },
+				React.createElement(VisitDiagnosticsTab, {
+					activePatient: { id: "real-pat-2", fullName: "Соколов Алексей" },
+				}),
+			),
 		);
 
 		assert.equal(html.includes('data-testid="visit-diagnostics-attached-scans-gallery"'), true);

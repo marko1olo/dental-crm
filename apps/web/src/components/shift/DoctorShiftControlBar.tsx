@@ -63,7 +63,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 			}}
 			data-testid="doctor-shift-control-bar"
 		>
-			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "nowrap" }}>
+			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
 				<DoctorShiftControlLeft
 					isShiftOpen={isShiftOpen}
 					cleanDocName={cleanDocName}
@@ -72,7 +72,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 					isOffline={isOffline}
 				/>
 
-				<div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0, flexWrap: "nowrap" }}>
+				<div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0, flexWrap: "wrap" }}>
 					{onChangeChairStatus && (
 						<ChairStatusQuickToggle currentStatus={chairStatus} onChangeStatus={onChangeChairStatus} />
 					)}

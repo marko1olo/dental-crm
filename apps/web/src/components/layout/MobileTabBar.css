@@ -144,7 +144,8 @@
 			[data-testid="offline-sync-guard-modal"],
 			[data-testid="egisz-certificates-hub-modal"],
 			[data-testid="chairside-surgery-hub-modal"],
-			[data-testid="modal-finance-invoices"]
+			[data-testid="modal-finance-invoices"],
+			[data-settings-mobile-detail="true"]
 		) .mobile-tab-bar,
 	body:has(
 			[role="dialog"][aria-modal="true"],
@@ -163,7 +164,8 @@
 			[data-testid="offline-sync-guard-modal"],
 			[data-testid="egisz-certificates-hub-modal"],
 			[data-testid="chairside-surgery-hub-modal"],
-			[data-testid="modal-finance-invoices"]
+			[data-testid="modal-finance-invoices"],
+			[data-settings-mobile-detail="true"]
 		) .dnt-bottom-nav {
 		display: none !important;
 	}

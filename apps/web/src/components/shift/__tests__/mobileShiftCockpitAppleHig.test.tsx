@@ -28,6 +28,7 @@ describe("MobileShiftCockpit Apple iOS HIG & Anti-Desktop-Squeeze Invariants", (
 				doctorCommissionPct: 30,
 				estimatedDoctorPayoutRub: 12750,
 				elapsedTimeDisplay: "06:15:30",
+				userRole: "administrator",
 			}),
 		);
 		const html = cleanSsrHtml(rawHtml);
@@ -68,6 +69,30 @@ describe("MobileShiftCockpit Apple iOS HIG & Anti-Desktop-Squeeze Invariants", (
 			false,
 			"ShiftMetricsHeader must contain zero emojis",
 		);
+
+		// Mandate 8n: non-cash-operator doctor role must NOT see cash register breakdown channels
+		const doctorHtml = cleanSsrHtml(
+			renderToString(
+				React.createElement(ShiftMetricsHeader, {
+					isShiftOpen: true,
+					onToggleShift: () => {},
+					doctorName: "Д-р Смирнова Е.В.",
+					doctorSpecialty: "Врач-стоматолог терапевт-ортопед",
+					cabinetName: "Кабинет 1 (Основной)",
+					totalRevenueRub: 42500,
+					cashInDrawerRub: 15000,
+					cardSumRub: 22500,
+					sbpSumRub: 5000,
+					doctorCommissionPct: 30,
+					estimatedDoctorPayoutRub: 12750,
+					elapsedTimeDisplay: "06:15:30",
+					userRole: "doctor",
+				}),
+			),
+		);
+		assert.equal(doctorHtml.includes("Наличные"), false);
+		assert.equal(doctorHtml.includes("POS карты"), false);
+		assert.equal(doctorHtml.includes("СБП QR"), false);
 	});
 
 	it("2. ShiftActionsToolbar: renders Natural Thumb Zone buttons 'Касса (внесение/выплата)', 'Расходники', 'Закрыть смену'", () => {

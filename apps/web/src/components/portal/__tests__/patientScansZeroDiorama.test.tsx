@@ -20,8 +20,8 @@ describe("Radiology & Patient Portal Zero-Diorama Law (Mandate 11 & Core Route R
 			assert.ok(!scan.previewUrl.includes("<svg"));
 			assert.ok(!scan.previewUrl.includes("<path"));
 
-			// Must point to real clinical radiology paths
-			assert.ok(scan.previewUrl.startsWith("/radiology/"));
+			// Honest empty preview until clinical image file is uploaded (zero fake /radiology URLs)
+			assert.strictEqual(scan.previewUrl ?? "", "");
 
 			// Radiation safety: dose in microSieverts must be positive
 			assert.ok(scan.doseMicroSv > 0);
@@ -48,10 +48,15 @@ describe("Radiology & Patient Portal Zero-Diorama Law (Mandate 11 & Core Route R
 	});
 
 	it("PlanScanViewerModal: Renders diagnostic scan viewer with zoom, invert negative, and dose", () => {
-		const scan = DEFAULT_PATIENT_SCANS[0]!;
+		const baseScan = DEFAULT_PATIENT_SCANS[0];
+		assert.ok(baseScan);
+		const scanWithPreview: PatientDiagnosticScan = {
+			...baseScan,
+			previewUrl: "/radiology/sample_rvg_tooth16.jpg",
+		};
 		const html = renderToString(
 			<PlanScanViewerModal
-				scan={scan}
+				scan={scanWithPreview}
 				scans={DEFAULT_PATIENT_SCANS}
 				onClose={() => {}}
 			/>,
@@ -64,11 +69,11 @@ describe("Radiology & Patient Portal Zero-Diorama Law (Mandate 11 & Core Route R
 		assert.ok(html.includes('data-testid="scan-zoom-out-btn"'));
 		assert.ok(html.includes('data-testid="scan-invert-btn"'));
 		assert.ok(html.includes('data-testid="scan-reset-btn"'));
-		assert.ok(html.includes(scan.titleRu));
+		assert.ok(html.includes(scanWithPreview.titleRu));
 		assert.ok(html.includes("Доза:"));
 		assert.ok(html.includes("мкЗв"));
-		assert.ok(html.includes(scan.conclusionRu));
-		assert.ok(html.includes(scan.previewUrl));
+		assert.ok(html.includes(scanWithPreview.conclusionRu ?? ""));
+		assert.ok(html.includes('src="/radiology/sample_rvg_tooth16.jpg"'));
 		assert.ok(!html.includes("data:image/svg+xml"));
 	});
 

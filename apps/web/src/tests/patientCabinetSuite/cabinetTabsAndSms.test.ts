@@ -273,8 +273,8 @@ describe("Patient Personal Portal - AppointmentsTab & FamilyTab Ergonomics", () 
 	});
 });
 
-describe("Patient Personal Portal - Atmosphere & AuthArtBackground Integration", () => {
-	it("renders PatientCabinetModal with AuthArtBackground inside patient-cabinet-backdrop", () => {
+describe("Patient Personal Portal - Calm Frosted Backdrop Integration", () => {
+	it("renders PatientCabinetModal with calm frosted patient-cabinet-backdrop and zero bokeh art bleed-through", () => {
 		const html = renderToString(
 			React.createElement(PatientCabinetModal, {
 				isOpen: true,
@@ -284,7 +284,7 @@ describe("Patient Personal Portal - Atmosphere & AuthArtBackground Integration",
 		);
 
 		assert.ok(html.includes("patient-cabinet-backdrop"), "Backdrop should be rendered");
-		assert.ok(html.includes("auth-art-background"), "Atmospheric background should be rendered inside backdrop");
+		assert.equal(html.includes("auth-art-background"), false, "Bokeh AuthArtBackground must not bleed behind cabinet modal");
 		assert.ok(html.includes("patient-cabinet-modal"), "Modal content window should be rendered");
 		assert.ok(html.includes(PATIENT_CABINET_PRESET_ALEXEY.fullName), "Patient name should be present in header");
 	});

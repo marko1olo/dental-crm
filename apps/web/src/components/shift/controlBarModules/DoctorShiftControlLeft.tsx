@@ -36,7 +36,7 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 			<Stethoscope size={15} />
 		</div>
 
-		<div style={{ display: "flex", alignItems: "center", gap: "7px", minWidth: 0, flexWrap: "nowrap" }}>
+		<div style={{ display: "flex", alignItems: "center", gap: "7px", minWidth: 0, flexWrap: "wrap" }}>
 			<h3 style={{ margin: 0, fontSize: "13px", fontWeight: 700, color: "var(--ink)", lineHeight: 1.25, whiteSpace: "nowrap" }}>
 				Д-р {cleanDocName} · {cabinetName}
 			</h3>

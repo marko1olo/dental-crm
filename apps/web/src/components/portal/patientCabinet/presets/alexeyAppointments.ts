@@ -1,10 +1,14 @@
 import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
 import type { PatientAppointment } from "../patientCabinetEngine";
 
+function relativeIsoDate(offsetDays: number): string {
+	return new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+}
+
 export const ALEXEY_APPOINTMENTS: readonly PatientAppointment[] = [
 	{
 		id: "apt-8842-1",
-		dateIso: "2026-12-10",
+		dateIso: relativeIsoDate(2),
 		timeRu: "14:30",
 		doctorId: "doc-smirnov",
 		doctorName: "Д-р Смирнов Андрей Васильевич",
@@ -26,7 +30,7 @@ export const ALEXEY_APPOINTMENTS: readonly PatientAppointment[] = [
 	},
 	{
 		id: "apt-8842-2",
-		dateIso: "2026-12-15",
+		dateIso: relativeIsoDate(7),
 		timeRu: "11:00",
 		doctorId: "doc-kuznetsova",
 		doctorName: "Д-р Кузнецова Ольга Игоревна",
