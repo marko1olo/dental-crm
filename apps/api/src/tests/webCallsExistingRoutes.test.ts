@@ -119,8 +119,12 @@ describe("адреса, которые зовёт интерфейс", () => {
 		assert.deepEqual(
 			missing,
 			[],
-			"Интерфейс зовёт адреса, которых нет на сервере. Такой вызов возвращает 404:\n" +
-				missing.join("\n"),
+			"ПЕРЕБИТЫЙ ПРОВОД (Client -> Server 404)! Интерфейс зовёт адреса, которых НЕТ на сервере:\n" +
+				missing.join("\n") +
+				"\n\nБОЙСКАУТ-НАКАЗ (8bf / 05C / ЧАСТЬ 16):\n" +
+				"1. КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО прятать новый сбой в routeParity/knownDebtLists.ts (KNOWN_MISSING) — блокируется pre-commit (check:diff)!\n" +
+				"2. Проверь канонический URL в apps/api/src/routes/** и 05C: почини вызов в *Api.ts / компоненте ИЛИ зарегистрируй недостающий Fastify-роут.\n" +
+				"3. Попутно закрой соседний долг из KNOWN_MISSING / KNOWN_DEAD_ROUTES.",
 		);
 	});
 
@@ -205,21 +209,22 @@ describe("адреса, которые зовёт интерфейс", () => {
 		assert.deepEqual(
 			missing,
 			[],
-			"Интерфейс зовёт существующий путь чужим методом:\n" +
-				missing.join("\n"),
+			"ПЕРЕБИТЫЙ ПРОВОД (неверный HTTP-метод, 404/405)! Клиент шлёт метод, которого НЕТ у маршрута на сервере:\n" +
+				missing.join("\n") +
+				"\n\nБОЙСКАУТ-НАКАЗ (8bf / 05C): КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО вписывать в KNOWN_METHOD_MISMATCH! Синхронизируй метод в *Api.ts или Fastify-роуте.",
 		);
 	});
 
 	test("список известного долга не разрастается молча", () => {
 		assert.ok(
 			KNOWN_MISSING.length <= MAX_KNOWN_MISSING,
-			`Известных отсутствующих адресов стало больше: ${KNOWN_MISSING.length}. ` +
-				"Долг должен уменьшаться, а не расти.",
+			`ПОДЛОГ ХРАПОВИКА: KNOWN_MISSING вырос (${KNOWN_MISSING.length} > ${MAX_KNOWN_MISSING}). ` +
+				"Долг routeParity должен двигаться строго вниз — почини 404-вызов вместо расширения списка!",
 		);
 		assert.ok(
 			KNOWN_METHOD_MISMATCH.length <= MAX_KNOWN_METHOD_MISMATCH,
-			`Известных расхождений по методу стало больше: ${KNOWN_METHOD_MISMATCH.length}. ` +
-				"Долг должен уменьшаться, а не расти.",
+			`ПОДЛОГ ХРАПОВИКА: KNOWN_METHOD_MISMATCH вырос (${KNOWN_METHOD_MISMATCH.length} > ${MAX_KNOWN_METHOD_MISMATCH}). ` +
+				"Долг routeParity должен двигаться строго вниз — синхронизируй HTTP-методы вместо расширения списка!",
 		);
 	});
 

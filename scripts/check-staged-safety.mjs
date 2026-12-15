@@ -28,7 +28,7 @@
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { scanTestSource } from "./lib/code-health-ast.mjs";
-import { buildTopology, classifySurface, collectClientUsage, collectServerRoutes, surfaceInternal } from "./lib/route-topology.mjs";
+import { buildTopology, classifySurface, clientUsageIn, collectClientUsage, collectServerRoutes, pathsMatch, surfaceInternal } from "./lib/route-topology.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const isAll = process.argv.includes("--all") || process.argv.includes("-a");
@@ -651,6 +651,12 @@ export function checkTestFilesAstRegression(diffText, io = {}) {
 
 const KNOWN_DEAD_ROUTES_BLOCK_RE = /const\s+KNOWN_DEAD_ROUTES\s*=\s*new\s+Set\(\s*\[([\s\S]*?)\]\s*\)/;
 const QUOTED_ROUTE_KEY_RE = /"((?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\/api\/[^"]+)"/g;
+const MAX_MULTI_IMPL_RE = /const\s+MAX_MULTIPLE_IMPLEMENTATIONS\s*=\s*(\d+)/;
+const KNOWN_MISSING_RE = /export\s+const\s+KNOWN_MISSING\s*:[^=]*=\s*\[([\s\S]*?)\]/;
+const KNOWN_METHOD_MISMATCH_RE = /export\s+const\s+KNOWN_METHOD_MISMATCH\s*:[^=]*=\s*\[([\s\S]*?)\]/;
+const MAX_KNOWN_MISSING_RE = /export\s+const\s+MAX_KNOWN_MISSING\s*=\s*(\d+)/;
+const MAX_KNOWN_METHOD_MISMATCH_RE = /export\s+const\s+MAX_KNOWN_METHOD_MISMATCH\s*=\s*(\d+)/;
+const QUOTED_API_STRING_RE = /"([^"]*\/api\/[^"]*)"/g;
 
 /**
  * Извлекает ключи маршрутов-сирот из KNOWN_DEAD_ROUTES в scripts/check-route-callers.mjs.
@@ -667,6 +673,45 @@ export function extractKnownDeadRoutes(sourceText) {
 }
 
 /**
+ * Извлекает потолок MAX_MULTIPLE_IMPLEMENTATIONS из scripts/check-route-callers.mjs.
+ */
+export function extractMaxMultipleImplementations(sourceText) {
+	const m = sourceText ? sourceText.match(MAX_MULTI_IMPL_RE) : null;
+	return m ? Number(m[1]) : null;
+}
+
+/**
+ * Извлекает списки долга KNOWN_MISSING / KNOWN_METHOD_MISMATCH и их потолки из knownDebtLists.ts.
+ */
+export function extractParityDebt(sourceText) {
+	const missing = new Set();
+	const methodMismatch = new Set();
+	if (!sourceText) {
+		return { missing, methodMismatch, maxMissing: null, maxMethodMismatch: null };
+	}
+	const missingBlock = sourceText.match(KNOWN_MISSING_RE);
+	if (missingBlock) {
+		for (const m of missingBlock[1].matchAll(QUOTED_API_STRING_RE)) {
+			if (m[1]) missing.add(m[1]);
+		}
+	}
+	const mismatchBlock = sourceText.match(KNOWN_METHOD_MISMATCH_RE);
+	if (mismatchBlock) {
+		for (const m of mismatchBlock[1].matchAll(QUOTED_ROUTE_KEY_RE)) {
+			if (m[1]) methodMismatch.add(m[1]);
+		}
+	}
+	const maxM = sourceText.match(MAX_KNOWN_MISSING_RE);
+	const maxMM = sourceText.match(MAX_KNOWN_METHOD_MISMATCH_RE);
+	return {
+		missing,
+		methodMismatch,
+		maxMissing: maxM ? Number(maxM[1]) : null,
+		maxMethodMismatch: maxMM ? Number(maxMM[1]) : null,
+	};
+}
+
+/**
  * Читает текущий список KNOWN_DEAD_ROUTES из scripts/check-route-callers.mjs.
  */
 export function loadKnownDeadRoutes(filePath = "scripts/check-route-callers.mjs") {
@@ -675,10 +720,20 @@ export function loadKnownDeadRoutes(filePath = "scripts/check-route-callers.mjs"
 }
 
 /**
- * Замок замкнутости API (`No-Orphan-Route` + Anti-Ratchet-Inflation):
- * 1. Категорически блокирует добавление новых/изменённых маршрутов в KNOWN_DEAD_ROUTES.
- * 2. При изменении серверных роутов (`apps/api/src/routes/**` или `server*`) проверяет,
- *    что в затронутых файлах не появилось новых внутренних маршрутов без вызывающего.
+ * Читает текущий MAX_MULTIPLE_IMPLEMENTATIONS из scripts/check-route-callers.mjs.
+ */
+export function loadMaxMultipleImplementations(filePath = "scripts/check-route-callers.mjs") {
+	if (!existsSync(filePath)) return null;
+	return extractMaxMultipleImplementations(readFileSync(filePath, "utf8"));
+}
+
+/**
+ * Замок замкнутости API (`No-Orphan-Route` + Reverse Client->Server + Anti-Ratchet-Inflation):
+ * 1. Блокирует добавление маршрутов в KNOWN_DEAD_ROUTES и поднятие MAX_MULTIPLE_IMPLEMENTATIONS.
+ * 2. Блокирует расширение KNOWN_MISSING / KNOWN_METHOD_MISMATCH и их лимитов в knownDebtLists.ts.
+ * 3. При изменении серверных роутов (`apps/api/src/routes/**` или `server*`) блокирует новые внутренние сироты
+ *    и выводит Boy-Scout наряд на зачистку старых сирот в этом же файле.
+ * 4. При изменении клиентских файлов (`apps/web/src/**`) блокирует новые вызовы 404-путей и неверных HTTP-методов.
  */
 export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 	const violations = [];
@@ -698,7 +753,7 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 		touchedFiles.add(file);
 	}
 
-	// 1. Запрет расширять KNOWN_DEAD_ROUTES (храповик идёт ТОЛЬКО вниз!)
+	// 1. Запрет расширять KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS (храповик идёт ТОЛЬКО вниз!)
 	if (touchedFiles.has("scripts/check-route-callers.mjs")) {
 		const beforeText = readBefore("scripts/check-route-callers.mjs") ?? "";
 		const afterText = readAfter("scripts/check-route-callers.mjs") ?? "";
@@ -720,12 +775,89 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 				codeSnippet: `"${routeKey}"`,
 			});
 		}
+
+		const beforeMultiCap = extractMaxMultipleImplementations(beforeText);
+		const afterMultiCap = extractMaxMultipleImplementations(afterText);
+		if (beforeMultiCap !== null && afterMultiCap !== null && afterMultiCap > beforeMultiCap) {
+			violations.push({
+				file: "scripts/check-route-callers.mjs",
+				lineNum: 877,
+				pattern: {
+					rule: "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION",
+					severity: "CRITICAL",
+					title: `Попытка поднять потолок дублей вызовов MAX_MULTIPLE_IMPLEMENTATIONS (${beforeMultiCap} -> ${afterMultiCap})`,
+					message: "Вместо поднятия лимита сведи дублирующие fetch() в 1 канонический *Api.ts фасад (05C H-57C).",
+					gateKey: "ORPHAN_ROUTES",
+				},
+				codeSnippet: `MAX_MULTIPLE_IMPLEMENTATIONS = ${afterMultiCap}`,
+			});
+		}
 	}
 
-	// 2. Проверка новых/изменённых маршрутов сервера на наличие живого вызывающего
+	// 2. Запрет расширять reverse-храповик KNOWN_MISSING / KNOWN_METHOD_MISMATCH
+	const parityFile = "apps/api/src/tests/routeParity/knownDebtLists.ts";
+	if (touchedFiles.has(parityFile)) {
+		const beforeParity = extractParityDebt(readBefore(parityFile) ?? "");
+		const afterParity = extractParityDebt(readAfter(parityFile) ?? "");
+		for (const p of afterParity.missing) {
+			if (!beforeParity.missing.has(p)) {
+				violations.push({
+					file: parityFile,
+					lineNum: 18,
+					pattern: {
+						rule: "ANTI_ORPHAN_ROUTE_PARITY_DEBT_INFLATION",
+						severity: "CRITICAL",
+						title: `Попытка добавить битый путь "${p}" в KNOWN_MISSING`,
+						message: "Запрещено прятать 404-вызов из UI в KNOWN_MISSING! Почини URL в *Api.ts/UI или зарегистрируй маршрут на сервере.",
+						gateKey: "ORPHAN_ROUTES",
+					},
+					codeSnippet: `"${p}"`,
+				});
+			}
+		}
+		for (const mm of afterParity.methodMismatch) {
+			if (!beforeParity.methodMismatch.has(mm)) {
+				violations.push({
+					file: parityFile,
+					lineNum: 32,
+					pattern: {
+						rule: "ANTI_ORPHAN_ROUTE_PARITY_DEBT_INFLATION",
+						severity: "CRITICAL",
+						title: `Попытка добавить неверный метод "${mm}" в KNOWN_METHOD_MISMATCH`,
+						message: "Запрещено прятать конфликт HTTP-метода в KNOWN_METHOD_MISMATCH! Синхронизируй метод клиента и Fastify-роута.",
+						gateKey: "ORPHAN_ROUTES",
+					},
+					codeSnippet: `"${mm}"`,
+				});
+			}
+		}
+		if (
+			(beforeParity.maxMissing !== null && afterParity.maxMissing !== null && afterParity.maxMissing > beforeParity.maxMissing) ||
+			(beforeParity.maxMethodMismatch !== null && afterParity.maxMethodMismatch !== null && afterParity.maxMethodMismatch > beforeParity.maxMethodMismatch)
+		) {
+			violations.push({
+				file: parityFile,
+				lineNum: 39,
+				pattern: {
+					rule: "ANTI_ORPHAN_ROUTE_PARITY_DEBT_INFLATION",
+					severity: "CRITICAL",
+					title: "Попытка поднять потолок MAX_KNOWN_MISSING / MAX_KNOWN_METHOD_MISMATCH",
+					message: "Потолки долга parity могут двигаться только вниз (Boy-Scout Rule)!",
+					gateKey: "ORPHAN_ROUTES",
+				},
+				codeSnippet: `MAX_KNOWN_MISSING=${afterParity.maxMissing}, MAX_KNOWN_METHOD_MISMATCH=${afterParity.maxMethodMismatch}`,
+			});
+		}
+	}
+
 	const touchedRouteFiles = new Set(
 		[...touchedFiles].filter((f) => /^apps\/api\/src\/(?:routes|server)/.test(f) && !isTestFile(f)),
 	);
+	const touchedWebFiles = [...touchedFiles].filter(
+		(f) => /^apps\/web\/src\/.+\.[cm]?[jt]sx?$/.test(f) && !isTestFile(f),
+	);
+
+	// 3. Проверка новых/изменённых маршрутов сервера на наличие живого вызывающего + Boy-Scout наряд домена
 	if (touchedRouteFiles.size > 0 && !io.skipLiveRouteCallers) {
 		const callersScriptAfter = readAfter("scripts/check-route-callers.mjs") ?? "";
 		const knownDead = extractKnownDeadRoutes(callersScriptAfter);
@@ -750,6 +882,7 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 		}
 
 		if (topology) {
+			const boyScoutInTouchedFiles = [];
 			for (const entry of topology) {
 				if (
 					entry.callers.length > 0 ||
@@ -759,10 +892,17 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 					continue;
 				}
 				if (classifySurface(entry.path) !== surfaceInternal) continue;
-				if (knownDead.has(entry.key)) continue;
 
 				const routeFile = (entry.file ?? (entry.where ? String(entry.where).split(":")[0] : ""))
 					.replace(/\\/g, "/");
+
+				if (knownDead.has(entry.key)) {
+					if (routeFile && touchedRouteFiles.has(routeFile)) {
+						boyScoutInTouchedFiles.push(`${entry.key} (${entry.where || routeFile})`);
+					}
+					continue;
+				}
+
 				if (routeFile && !touchedRouteFiles.has(routeFile)) continue;
 
 				const lineNum = Number(String(entry.where ?? "").split(":")[1]) || 1;
@@ -778,6 +918,94 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 					},
 					codeSnippet: entry.key,
 				});
+			}
+
+			if (boyScoutInTouchedFiles.length > 0 && !io.silentBoyScoutHint) {
+				console.warn(
+					`\n🧭 [БОЙСКАУТ-НАРЯД ДОМЕНА] В тронутых файлах роутов всё ещё висят ${boyScoutInTouchedFiles.length} маршрутов-сирот из KNOWN_DEAD_ROUTES (05C):`,
+				);
+				for (const item of boyScoutInTouchedFiles.slice(0, 8)) {
+					console.warn(`   • ${item}`);
+				}
+				if (boyScoutInTouchedFiles.length > 8) {
+					console.warn(`   … и ещё ${boyScoutInTouchedFiles.length - 8}`);
+				}
+				console.warn(
+					"   👉 По Мандату 8bf/ЧАСТЬ 16 попутно закройте -1..5 из них (подключив *Api.ts/UI или снеся 2FP-алиас) и уберите из KNOWN_DEAD_ROUTES!\n",
+				);
+			}
+		}
+	}
+
+	// 4. Обратное направление (Client -> Server): новые вызовы несуществующих путей (404) или неверных HTTP-методов (405)
+	if (touchedWebFiles.length > 0 && !io.skipLiveRouteCallers) {
+		let serverRoutes = null;
+		if (io.collectServerRoutesFn) {
+			serverRoutes = io.collectServerRoutesFn();
+		} else if (!io.evaluateRouteTopology) {
+			try {
+				const s = collectServerRoutes();
+				if (s.routes.length >= 100) serverRoutes = s.routes;
+			} catch (err) {
+				console.warn("[WARN] checkRouteOrphanDiffRegression serverRoutes check skipped:", err instanceof Error ? err.message : String(err));
+			}
+		}
+
+		if (serverRoutes && serverRoutes.length > 0) {
+			const parityAfter = extractParityDebt(readAfter(parityFile) ?? "");
+			for (const webFile of touchedWebFiles) {
+				const afterText = readAfter(webFile);
+				if (!afterText) continue;
+				const beforeText = readBefore(webFile) ?? "";
+				const beforeCalls = beforeText ? clientUsageIn(webFile, beforeText).calls : [];
+				const beforeCallPairs = new Set(beforeCalls.map((c) => `${c.method ?? "*"} ${c.path}`));
+				const afterUsage = clientUsageIn(webFile, afterText);
+
+				for (const call of afterUsage.calls) {
+					if (call.fromTest) continue;
+					if (!call.path.startsWith("/api/")) continue;
+					if (call.path.startsWith("/api/models/") || call.path.startsWith("/api/radiology/")) continue;
+					const pairKey = `${call.method ?? "*"} ${call.path}`;
+					// Не ломаем несвязанные правки из-за нетронутых старых строк того же файла
+					if (beforeCallPairs.has(pairKey)) continue;
+
+					const pathMatches = serverRoutes.filter((r) => pathsMatch(r.path, call.path));
+					if (pathMatches.length === 0) {
+						if (parityAfter.missing.has(call.path)) continue;
+						violations.push({
+							file: webFile,
+							lineNum: call.line || 1,
+							pattern: {
+								rule: "ANTI_BROKEN_CLIENT_TO_SERVER_WIRE",
+								severity: "CRITICAL",
+								title: `Перебитый провод (Client -> 404): клиент зовёт несуществующий ${pairKey}`,
+								message: `Ни один маршрут в apps/api/src/routes не обслуживает "${call.path}". Проверь путь в apps/api/src/routes и 05C, а не плоди тихие 404!`,
+								gateKey: "ORPHAN_ROUTES",
+							},
+							codeSnippet: pairKey,
+						});
+						continue;
+					}
+
+					if (call.method !== null) {
+						const methodMatched = pathMatches.some((r) => r.method === call.method);
+						if (!methodMatched && !parityAfter.methodMismatch.has(pairKey)) {
+							const expectedMethods = [...new Set(pathMatches.map((r) => r.method))].join("|");
+							violations.push({
+								file: webFile,
+								lineNum: call.line || 1,
+								pattern: {
+									rule: "ANTI_BROKEN_CLIENT_TO_SERVER_WIRE_METHOD",
+									severity: "CRITICAL",
+									title: `Перебитый провод (неверный HTTP-метод): ${pairKey}`,
+									message: `Путь "${call.path}" на сервере принимает [${expectedMethods}], но клиент шлёт ${call.method}! Синхронизируй метод и проверь 05C.`,
+									gateKey: "ORPHAN_ROUTES",
+								},
+								codeSnippet: pairKey,
+							});
+						}
+					}
+				}
 			}
 		}
 	}

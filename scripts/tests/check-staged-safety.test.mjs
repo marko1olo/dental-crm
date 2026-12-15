@@ -6,6 +6,7 @@ import {
 	checkTestFilesAstRegression,
 	codeOnly,
 	extractKnownDeadRoutes,
+	extractParityDebt,
 	FORBIDDEN_DIFF_PATTERNS,
 	FORBIDDEN_TEST_PATTERNS,
 	NON_NULL_RE,
@@ -511,4 +512,60 @@ test("checkRouteOrphanDiffRegression blocks KNOWN_DEAD_ROUTES inflation and unwi
 	assert.equal(unwiredHits.length, 1);
 	assert.equal(unwiredHits[0]?.pattern.rule, "ANTI_ORPHAN_ROUTE_NO_CALLER");
 	assert.equal(unwiredHits[0]?.codeSnippet, "POST /api/patients/dead-draft");
+
+	// Inflating MAX_MULTIPLE_IMPLEMENTATIONS in check-route-callers.mjs MUST fail!
+	const multiBefore = `${beforeScript}\nconst MAX_MULTIPLE_IMPLEMENTATIONS = 324;\n`;
+	const multiAfter = `${beforeScript}\nconst MAX_MULTIPLE_IMPLEMENTATIONS = 330;\n`;
+	const multiInflation = checkRouteOrphanDiffRegression(diffWith("scripts/check-route-callers.mjs", "const MAX_MULTIPLE_IMPLEMENTATIONS = 330;"), {
+		readBefore: () => multiBefore,
+		readAfter: () => multiAfter,
+	});
+	assert.equal(multiInflation.length, 1);
+	assert.equal(multiInflation[0]?.pattern.rule, "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION");
+
+	// Inflating knownDebtLists.ts (KNOWN_MISSING / KNOWN_METHOD_MISMATCH / MAX_*) MUST fail!
+	const parityBefore = `
+export const KNOWN_MISSING: readonly string[] = ["/api/egisz/logs"];
+export const KNOWN_METHOD_MISMATCH: readonly string[] = ["GET /api/settings/staff"];
+export const MAX_KNOWN_MISSING = 1;
+export const MAX_KNOWN_METHOD_MISMATCH = 1;
+`;
+	const parityAfter = `
+export const KNOWN_MISSING: readonly string[] = ["/api/egisz/logs", "/api/new/404"];
+export const KNOWN_METHOD_MISMATCH: readonly string[] = ["GET /api/settings/staff", "POST /api/patients"];
+export const MAX_KNOWN_MISSING = 2;
+export const MAX_KNOWN_METHOD_MISMATCH = 2;
+`;
+	const parityParsed = extractParityDebt(parityBefore);
+	assert.equal(parityParsed.maxMissing, 1);
+	assert.deepEqual([...parityParsed.missing], ["/api/egisz/logs"]);
+
+	const parityDiff = diffWith("apps/api/src/tests/routeParity/knownDebtLists.ts", '"/api/new/404",');
+	const parityHits = checkRouteOrphanDiffRegression(parityDiff, {
+		readBefore: () => parityBefore,
+		readAfter: () => parityAfter,
+	});
+	assert.equal(parityHits.length, 3);
+	assert.ok(parityHits.every((h) => h.pattern.rule === "ANTI_ORPHAN_ROUTE_PARITY_DEBT_INFLATION"));
+
+	// Reverse direction (Client -> Server): broken 404 call or wrong HTTP method in web MUST fail, while existing untouched calls or valid calls pass!
+	const webDiff = diffWith("apps/web/src/services/brokenApi.ts", 'await fetch("/api/nonexistent/wire", { method: "POST" });');
+	const brokenWireHits = checkRouteOrphanDiffRegression(webDiff, {
+		readBefore: () => 'export async function oldLegacy() { await fetch("/api/legacy/untouched", { method: "GET" }); }',
+		readAfter: () => [
+			'export async function oldLegacy() { await fetch("/api/legacy/untouched", { method: "GET" }); }',
+			'export async function validCall() { await fetch("/api/patients/123", { method: "GET" }); }',
+			'export async function broken404() { await fetch("/api/nonexistent/wire", { method: "POST" }); }',
+			'export async function brokenMethod() { await fetch("/api/patients/123", { method: "DELETE" }); }',
+		].join("\n"),
+		collectServerRoutesFn: () => [
+			{ method: "GET", path: "/api/patients/:param" },
+			{ method: "POST", path: "/api/patients" },
+		],
+	});
+	assert.equal(brokenWireHits.length, 2);
+	assert.deepEqual(
+		brokenWireHits.map((h) => h.pattern.rule).sort(),
+		["ANTI_BROKEN_CLIENT_TO_SERVER_WIRE", "ANTI_BROKEN_CLIENT_TO_SERVER_WIRE_METHOD"],
+	);
 });

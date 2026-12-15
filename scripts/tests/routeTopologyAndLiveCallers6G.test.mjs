@@ -2,10 +2,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadKnownDeadRoutes } from "../check-staged-safety.mjs";
+import { loadKnownDeadRoutes, loadMaxMultipleImplementations } from "../check-staged-safety.mjs";
 import { parseFastifyRouteTree } from "../lib/api-route-census.mjs";
 import {
 	buildTopology,
+	callSitesOf,
 	classifySurface,
 	clientUsageIn,
 	collectClientUsage,
@@ -226,17 +227,24 @@ test("live repository topology indexes web, electron, android, cloud-relay, bin,
 	);
 });
 
-test("KNOWN_DEAD_ROUTES ratchet in scripts/check-route-callers.mjs stays <= 517, normalized, and Boy-Scout clean", () => {
+test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-callers.mjs не растут и соответствуют 05C", () => {
 	// BOY-SCOUT CONTRACT (8bf / 05C / ЧАСТЬ 16):
-	// НИКОГДА не дописывайте новые маршруты-сироты в KNOWN_DEAD_ROUTES, чтобы заглушить гейт!
-	// Нашли лишний 2FP-алиас или недовязанный роут -> подключите *Api.ts + UI (или удалите клон через 2FP)
-	// и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок вниз.
+	// 1. НИКОГДА не дописывайте новые маршруты-сироты в KNOWN_DEAD_ROUTES, чтобы заглушить гейт!
+	// 2. Нашли лишний 2FP-алиас или недовязанный роут -> подключите *Api.ts + UI (или удалите клон через 2FP)
+	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (517) вниз.
+	// 3. Не размножайте дублирующие fetch() мимо *Api.ts — потолок дублей (324) движется только вниз!
 	const deadSet = loadKnownDeadRoutes();
+	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
 		deadSet.size > 0 && deadSet.size <= 517,
-		`KNOWN_DEAD_ROUTES нарушил храповик (было максимум 517, стало ${deadSet.size}). ` +
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 517, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
+	);
+	assert.ok(
+		maxMulti !== null && maxMulti <= 324,
+		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 324, стало ${maxMulti}). ` +
+			"Запрещено поднимать потолок клиентских дублей — консолидируй вызовы в *Api.ts (05C H-57C)!",
 	);
 
 	for (const routeKey of deadSet) {
@@ -253,4 +261,31 @@ test("KNOWN_DEAD_ROUTES ratchet in scripts/check-route-callers.mjs stays <= 517,
 			`Неквалифицированный объединённый параметр Fastify в KNOWN_DEAD_ROUTES: ${routeKey}`,
 		);
 	}
+});
+
+test("Клиентские дубли вызовов не превышают потолок H-57C (<= MAX_MULTIPLE_IMPLEMENTATIONS)", () => {
+	const server = collectServerRoutes();
+	const client = collectClientUsage();
+	const topology = buildTopology({
+		routes: server.routes,
+		calls: client.calls,
+		references: client.references,
+	});
+	const maxMulti = loadMaxMultipleImplementations() ?? 324;
+	const multi = topology
+		.map((entry) => ({ entry, sites: callSitesOf(entry) }))
+		.filter((row) => row.sites.length > 1)
+		.sort((a, b) => b.sites.length - a.sites.length);
+
+	const offenders = multi
+		.slice(0, 10)
+		.map((r) => `  - ${r.sites.length}x ${r.entry.key} (сервер: ${r.entry.where}; пример вызова: ${r.sites[0]?.file}:${r.sites[0]?.line})`)
+		.join("\n");
+
+	assert.ok(
+		multi.length <= maxMulti,
+		`ПЛОДЯТСЯ ДУБЛИ ПРОВОДОВ НА КЛИЕНТЕ (${multi.length} > лимита ${maxMulti})!\n` +
+			"БОЙСКАУТ-НАКАЗ (8bf / 05C H-57C): не пиши новый прямой fetch() в компоненте/хуке — переиспользуй или вынеси в 1 канонический *Api.ts фасад!\n" +
+			`Топ-10 разбросанных маршрутов:\n${offenders}`,
+	);
 });

@@ -134,22 +134,22 @@ export const FAILURE_MANIFESTOS = {
 
 	ORPHAN_ROUTES: {
 		title: "NO-ORPHAN-ROUTE & CLOSED-CIRCUIT API GUARDIAN (МАНДАТ 8bf / 05C / ЗАКОН ЗАМКНУТОСТИ)",
-		summary: "Обнаружен неподключённый внутренний API-маршрут или попытка расширить список долга KNOWN_DEAD_ROUTES вместо закрытия проводов.",
+		summary: "Обнаружены перебитые провода (сирота сервера, битый URL/метод клиента 404/405, рост дублей fetch или подлог списка долга KNOWN_DEAD_ROUTES / KNOWN_MISSING).",
 		clinicalDanger:
-			"«Маршрут-сирота» — это перебитый провод под капотом: клиент стучится не в тот URL / не с тем query и получает пустой экран или тихую потерю данных, " +
-			"либо на сервере гниёт забытый 2FP-дубль без FORCE RLS / RBAC, либо фича брошена как 'бумажный DONE' без UI-потребителя.",
+			"«Маршрут-сирота» и «битый вызов» — это перебитые провода под капотом: UI зовёт несуществующий путь или не тот HTTP-метод и тихо теряет запись врача, " +
+			"на сервере гниёт забытый 2FP-дубль мимо FORCE RLS / RBAC, либо фича брошена как 'бумажный DONE' без UI-потребителя.",
 		rottenPatchWarning:
-			"ТОТАЛЬНЫЙ БАН НА ПОДЛОГ ХРАПОВИКА: категорически запрещено вписывать новые или переименованные маршруты в KNOWN_DEAD_ROUTES! " +
-			"Не плоди path-алиасы (/api/v1/*, /api/clinical/*) и не прячь URL в непрослеживаемый fetch(url).",
+			"ТОТАЛЬНЫЙ БАН НА ПОДЛОГ ХРАПОВИКА: категорически запрещено вписывать новые маршруты/долги в KNOWN_DEAD_ROUTES, KNOWN_MISSING или KNOWN_METHOD_MISMATCH! " +
+			"Запрещено плодить path-алиасы (/api/v1/*, /api/clinical/*), дублировать fetch() мимо *Api.ts или прятать URL в непрослеживаемый fetch(url).",
 		contrast: {
-			rotten: "Оставил новый/изменённый роут без вызывающего и дописал его в KNOWN_DEAD_ROUTES, чтобыcheck:route-callers позеленел.",
-			canonical: "Провёл 3× проверку (batch_search/05C -> живой *Api.ts + UI или classifySurface -> check:route-callers --live) + по-бойскаутски снёс 1..5 соседних сирот/алиасов.",
+			rotten: "Оставил серверный роут без клиента / сломал путь в UI / скопировал fetch() в 5-й файл / дописал долг в KNOWN_DEAD_ROUTES или KNOWN_MISSING.",
+			canonical: "Провёл 3× проверку (batch_search/05C -> 1 канонический *Api.ts <-> 1 роут -> check:route-callers --live & check:diff) + по-бойскаутски снёс -1..5 соседних сирот/дублей.",
 		},
 		remediationSteps: [
-			"1. Перед роутом проверь 05C и apps/api/src/routes/: на 1 действие — ровно 1 канонический URL.",
-			"2. Подключи каждый внутренний роут в *Api.ts -> боевой UI / electron / android (либо классифицируй внешний вебхук в scripts/lib/route-topology.mjs).",
-			"3. Если это дубль/алиас (2FP) — переведи тесты/вызовы на канонический путь и удали клон.",
-			"4. Boy-Scout (05C): попутно закрой 1..5 соседних сирот в домене, удали их из KNOWN_DEAD_ROUTES и обнови 05C + openapi:generate.",
+			"1. Проверь ОДНОВРЕМЕННО оба направления: Server -> Client (check:route-callers) и Client -> Server (webCallsExistingRoutes / check:diff).",
+			"2. Подключи внутренний роут в единый *Api.ts -> боевой UI / electron / android (либо классифицируй внешний вебхук в scripts/lib/route-topology.mjs).",
+			"3. Если на клиенте битый URL/метод или дубли fetch() — почини вызов / сведи все места в 1 метод *Api.ts; старый 2FP-алиас удали (git rm / route delete).",
+			"4. Boy-Scout (05C): попутно закрой -1..5 соседних сирот/дублей в домене, удали закрытые ключи из KNOWN_DEAD_ROUTES / knownDebtLists.ts и обнови 05C + openapi:generate.",
 		],
 	},
 

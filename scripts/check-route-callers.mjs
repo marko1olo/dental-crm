@@ -874,6 +874,8 @@ console.log(
 	`НЕИЗВЕСТНО (адрес собран вне вызова):    ${unresolvedProduction.length}`,
 );
 
+const MAX_MULTIPLE_IMPLEMENTATIONS = 324;
+
 /*
  * ХРАПОВИК: поимённый список известного долга.
  *
@@ -1434,6 +1436,24 @@ if (fixedDead.length > 0) {
 	for (const k of fixedDead.sort()) console.log(`   ${k}`);
 	console.log("Удалите закрытые маршруты из KNOWN_DEAD_ROUTES и обновите 05C + openapi.generated.json.");
 	exitCode = 1;
+}
+
+if (multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS) {
+	console.log("");
+	console.log(
+		`❌ ВЫРОСЛО ЧИСЛО ДУБЛИРУЮЩИХ ВЫЗОВОВ (${multipleImplementations.length} > лимита ${MAX_MULTIPLE_IMPLEMENTATIONS}, см. 05C H-57C):`,
+	);
+	for (const { entry, sites } of multipleImplementations.slice(0, 10)) {
+		console.log(`   ${sites.length}x ${entry.key} (${entry.where})`);
+	}
+	console.log(
+		"Сведите дублирующие fetch() в 1 канонический *Api.ts фасад — запрещено раздувать разбросанные вызовы и поднимать MAX_MULTIPLE_IMPLEMENTATIONS!",
+	);
+	exitCode = 1;
+} else if (multipleImplementations.length < MAX_MULTIPLE_IMPLEMENTATIONS) {
+	console.log(
+		`🎉 [H-57C ПРОГРЕСС] Дубли вызовов снизились (${MAX_MULTIPLE_IMPLEMENTATIONS} -> ${multipleImplementations.length}). Скрутите MAX_MULTIPLE_IMPLEMENTATIONS вниз!`,
+	);
 }
 
 if (exitCode === 0) {
