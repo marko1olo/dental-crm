@@ -1105,11 +1105,11 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 			assert.equal(partial.isFullRefund, false);
 			assert.equal(partial.status, "succeeded");
 			assert.equal(store.payments[1]?.status, "refunded");
-			assert.equal(store.payments[1]?.amountKopecks, -400_000);
+			assert.equal(store.payments[1]?.amountKopecks, -400_000n);
 
 			// Main cashbox MUST remain untouched (500_000)
 			assert.equal(store.cashBoxes[0]?.balanceKopecks, 500_000);
-			assert.equal(store.cashBoxes[1]?.balanceKopecks, 750_000);
+			assert.equal(store.cashBoxes[1]?.balanceKopecks, 750_000n);
 
 			// Over-refund attempt rejected
 			await assert.rejects(

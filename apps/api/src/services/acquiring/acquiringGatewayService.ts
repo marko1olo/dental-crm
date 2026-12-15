@@ -395,6 +395,18 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 }
 
 /**
+ * Нормализация суммы из строки инвойса на границе драйвера (ROT-031/N-2):
+ * mode:"bigint" колонки могут прийти числом/строкой от моков и альтернативных
+ * пулов — арифметика ниже требует настоящий BigInt (`%` со строкой падает).
+ */
+function toKopecksBigInt(value: unknown): bigint {
+	if (typeof value === "bigint") return value;
+	if (typeof value === "number" && Number.isFinite(value)) return BigInt(Math.trunc(value));
+	if (typeof value === "string" && /^-?\d+$/.test(value.trim())) return BigInt(value.trim());
+	return 0n;
+}
+
+/**
  * 1. Creates acquiring payment link / SBP QR using TX-Split pattern:
  * Micro-Read TX (validate patient/invoice + compute BigInt mixed VAT receipt) -> Off-TX HTTP -> Micro-Write TX.
  */
@@ -600,8 +612,8 @@ export async function createAcquiringPaymentLinkService(
 						const qtyNum = Number.parseInt(String(row.quantity ?? 1), 10);
 						const safeQty =
 							Number.isFinite(qtyNum) && qtyNum > 0 ? BigInt(qtyNum) : 1n;
-						const totalPriceKop = row.totalPriceKopecks ?? 0n;
-						const unitPriceKop = row.unitPriceKopecks ?? 0n;
+						const totalPriceKop = toKopecksBigInt(row.totalPriceKopecks);
+						const unitPriceKop = toKopecksBigInt(row.unitPriceKopecks);
 						const unitKop =
 							totalPriceKop > 0n && totalPriceKop % safeQty === 0n
 								? totalPriceKop / safeQty

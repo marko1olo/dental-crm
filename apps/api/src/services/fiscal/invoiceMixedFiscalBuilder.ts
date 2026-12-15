@@ -100,6 +100,18 @@ export interface BuildMixedPaymentFiscalParams {
 }
 
 /**
+ * Нормализация суммы из строки инвойса на границе драйвера (ROT-031/N-2):
+ * mode:"bigint" колонки могут прийти числом/строкой — Hamilton-арифметика
+ * ниже требует настоящий BigInt (`%`/`+` со строкой падает).
+ */
+function toKopecksBigInt(value: unknown): bigint {
+	if (typeof value === "bigint") return value;
+	if (typeof value === "number" && Number.isFinite(value)) return BigInt(Math.trunc(value));
+	if (typeof value === "string" && /^-?\d+$/.test(value.trim())) return BigInt(value.trim());
+	return 0n;
+}
+
+/**
  * Resolves ClinicTaxProfile + invoice items, runs BigInt Hamilton-Hare mixed allocation,
  * persists payment_fiscal_line_allocations, and returns an FFD 1.2 receipt payload.
  */
@@ -201,10 +213,12 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 
 	if (rawInvoiceRows.length > 0 && !params.isAdvanceDeposit) {
 		const rawWeights = rawInvoiceRows.map((row) => {
-			if (row.totalPriceKopecks > 0n) return row.totalPriceKopecks;
+			const totalPriceKop = toKopecksBigInt(row.totalPriceKopecks);
+			if (totalPriceKop > 0n) return totalPriceKop;
 			const parsedQty = Number.parseInt(String(row.quantity ?? 1), 10);
 			const qtyNum = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
-			return (row.unitPriceKopecks > 0n ? row.unitPriceKopecks : 0n) * BigInt(qtyNum);
+			const unitPriceKop = toKopecksBigInt(row.unitPriceKopecks);
+			return (unitPriceKop > 0n ? unitPriceKop : 0n) * BigInt(qtyNum);
 		});
 		const weightsSum = rawWeights.reduce((acc, w) => acc + w, 0n);
 
