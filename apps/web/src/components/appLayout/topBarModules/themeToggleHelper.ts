@@ -2,6 +2,8 @@
  * themeToggleHelper — Переключение светлой/тёмной темы оформления.
  */
 
+import { logger } from "../../../utils/logger";
+
 export function toggleTheme(): void {
 	if (typeof document === "undefined") return;
 	const isDark =
@@ -23,7 +25,7 @@ export function toggleTheme(): void {
 	}
 	try {
 		localStorage.setItem("dente_theme", next);
-	} catch {
-		// Ignore storage write failure
+	} catch (err: unknown) {
+		logger.warn("[themeToggleHelper] Failed to persist theme preference", err);
 	}
 }

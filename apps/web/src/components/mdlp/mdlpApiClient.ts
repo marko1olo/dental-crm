@@ -81,6 +81,7 @@ export async function submitMdlpBarcodeScan(
 		const data = await parseJsonEnvelope(res, mdlpScanResponseSchema, "Некорректный ответ сканирования МДЛП");
 		return { success: true, item: data.item ?? null, parsed: data.parsed ?? null, status: data.status ?? "in_stock" };
 	} catch (err: unknown) {
+		logger.warn("[MDLP ApiClient] submitMdlpBarcodeScan failed:", err);
 		return { success: false, error: err instanceof Error ? err.message : "Сетевой сбой при связи с сервером" };
 	}
 }

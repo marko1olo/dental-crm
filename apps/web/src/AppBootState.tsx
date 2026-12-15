@@ -4,6 +4,7 @@ import {
 	getCachedClinicDashboard,
 	setOfflineAutonomyMode,
 } from "./lib/offlineStorage";
+import { logger } from "./utils/logger";
 
 export type AppLoadingStateProps = {
 	actionLabel?: string;
@@ -31,8 +32,8 @@ export function AppLoadingState({
 			if (cached) {
 				setHasCachedData(true);
 			}
-		} catch {
-			// безопасное чтение хранилища
+		} catch (err: unknown) {
+			logger.warn("[AppBootState] Failed to read cached clinic dashboard", err);
 		}
 
 		const timer = setTimeout(() => {

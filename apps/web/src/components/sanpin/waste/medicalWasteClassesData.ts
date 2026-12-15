@@ -60,6 +60,12 @@ export const SANPIN_MEDICAL_WASTE_CLASSES: readonly MedicalWasteClassDefinition[
 ];
 
 export function getMedicalWasteClass(id: MedicalWasteClassId): MedicalWasteClassDefinition {
-	const found = SANPIN_MEDICAL_WASTE_CLASSES.find((c) => c.id === id);
-	return found || SANPIN_MEDICAL_WASTE_CLASSES[1]!;
+	const found =
+		SANPIN_MEDICAL_WASTE_CLASSES.find((c) => c.id === id) ??
+		SANPIN_MEDICAL_WASTE_CLASSES[1] ??
+		SANPIN_MEDICAL_WASTE_CLASSES[0];
+	if (!found) {
+		throw new Error("SANPIN_MEDICAL_WASTE_CLASSES must not be empty");
+	}
+	return found;
 }

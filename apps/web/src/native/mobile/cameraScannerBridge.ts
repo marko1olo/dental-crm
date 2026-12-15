@@ -204,6 +204,7 @@ export async function captureAndAttachPatientPhoto(params: {
 			capturedAt: now,
 		};
 	} catch (err) {
+		logger.warn("[mobileBridge] captureAndAttachPatientPhoto failed:", err);
 		const message = err instanceof Error ? err.message : "Ошибка захвата фото пациента";
 		return {
 			success: false,

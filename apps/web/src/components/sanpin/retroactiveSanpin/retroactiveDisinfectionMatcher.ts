@@ -42,8 +42,11 @@ export function matchPsoDetergent(): string {
 export function resolveAutoclaveRegime(
 	regimeId: AutoclaveRegimeConfig["id"],
 ): AutoclaveRegimeConfig {
-	return (
-		AUTOCLAVE_REGIME_PRESETS.find((r) => r.id === regimeId) ||
-		AUTOCLAVE_REGIME_PRESETS[0]!
-	);
+	const found =
+		AUTOCLAVE_REGIME_PRESETS.find((r) => r.id === regimeId) ??
+		AUTOCLAVE_REGIME_PRESETS[0];
+	if (!found) {
+		throw new Error("AUTOCLAVE_REGIME_PRESETS must not be empty");
+	}
+	return found;
 }

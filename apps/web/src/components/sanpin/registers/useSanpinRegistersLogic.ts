@@ -62,7 +62,8 @@ export function useSanpinRegistersLogic(
 				waste: "waste", "medical-waste": "waste",
 				sterilizers: "sterilizers", fleet: "sterilizers", equipment: "sterilizers",
 			};
-			if (sub && tabMap[sub]) setActiveTab(tabMap[sub]!);
+			const targetTab = sub ? tabMap[sub] : undefined;
+			if (targetTab) setActiveTab(targetTab);
 		};
 		handleHash();
 		window.addEventListener("hashchange", handleHash);

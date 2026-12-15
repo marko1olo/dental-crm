@@ -167,7 +167,7 @@ export function calculateBatchStockDeduction(packagesCount: number): StockDeduct
 
 /** Валидация физических параметров цикла стерилизации */
 export function validateSterilizationCycleParameters(
-	programId: AutoclaveRegimeId,
+	programId: AutoclaveRegimeId | string,
 	temperatureCelsius: number,
 	pressureBar: number,
 	exposureMinutes: number,
@@ -214,8 +214,13 @@ export function createOneClickShiftBatch(options?: {
 	const timeStr = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 	const count = options?.packagesCount ?? 14;
 	const operator = options?.operatorName || "Дежурная медсестра ЦСО";
-	const program: AutoclaveProgram = AUTOCLAVE_PROGRAMS.find((p) => p.id === options?.programId) ?? AUTOCLAVE_PROGRAMS[0]!;
-	const device = options?.autoclaveName || CLINIC_STERILIZERS[0]!.model;
+	const defaultProgram = AUTOCLAVE_PROGRAMS[0];
+	const defaultSterilizer = CLINIC_STERILIZERS[0];
+	if (!defaultProgram || !defaultSterilizer) {
+		throw new Error("AUTOCLAVE_PROGRAMS and CLINIC_STERILIZERS must not be empty");
+	}
+	const program: AutoclaveProgram = AUTOCLAVE_PROGRAMS.find((p) => p.id === options?.programId) ?? defaultProgram;
+	const device = options?.autoclaveName || defaultSterilizer.model;
 
 	return {
 		sterilizationCycle: {
@@ -303,7 +308,7 @@ export function validateSterilizationCycle(params: {
 	actualExposureMinutes: number;
 }): { isValid: boolean; failureReasons: readonly string[] } {
 	const res = validateSterilizationCycleParameters(
-		params.regimeId as AutoclaveRegimeId,
+		params.regimeId,
 		params.actualTemperatureCelsius,
 		params.actualPressureBar,
 		params.actualExposureMinutes,

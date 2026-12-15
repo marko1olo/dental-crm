@@ -26,6 +26,48 @@ import type {
 } from "../VisitViewProps";
 import type { Dashboard } from "@dental/shared";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
+import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
+
+function readOptionalNumber(record: Record<string, unknown>, key: string): number | undefined {
+	const value = record[key];
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function parseSavedLabOrderNotification(raw: unknown): SavedLabOrderNotification | null {
+	if (!isPlainRecord(raw)) return null;
+	const selectedTeethRaw = raw.selectedTeeth;
+	const selectedTeeth = Array.isArray(selectedTeethRaw)
+		? selectedTeethRaw.filter((t): t is number => typeof t === "number" && Number.isFinite(t))
+		: undefined;
+	const toothFdiRaw = raw.toothFdi;
+	const toothFdi =
+		typeof toothFdiRaw === "string" || typeof toothFdiRaw === "number" ? toothFdiRaw : undefined;
+	const orderNumberRaw = raw.orderNumber;
+	const orderNumber =
+		typeof orderNumberRaw === "string" || typeof orderNumberRaw === "number" ? orderNumberRaw : undefined;
+	return {
+		id: readOptionalStringProp(raw, "id"),
+		orderNumber,
+		selectedTeeth,
+		toothFdi,
+		material: readOptionalStringProp(raw, "material"),
+		colorVita: readOptionalStringProp(raw, "colorVita"),
+		patientPriceKopecks: readOptionalNumber(raw, "patientPriceKopecks"),
+		priceRub: readOptionalNumber(raw, "priceRub"),
+		labCostKopecks: readOptionalNumber(raw, "labCostKopecks"),
+		doctorDeductionRub: readOptionalNumber(raw, "doctorDeductionRub"),
+		constructionType: readOptionalStringProp(raw, "constructionType"),
+		includeImpressionBilling:
+			typeof raw.includeImpressionBilling === "boolean" ? raw.includeImpressionBilling : undefined,
+		impressionType: readOptionalStringProp(raw, "impressionType"),
+		impressionPriceRub: readOptionalNumber(raw, "impressionPriceRub"),
+		impressionPriceKopecks: readOptionalNumber(raw, "impressionPriceKopecks"),
+		treatmentPlanId: readOptionalStringProp(raw, "treatmentPlanId"),
+		stageNumber: readOptionalNumber(raw, "stageNumber"),
+		stageTitle: readOptionalStringProp(raw, "stageTitle"),
+		stageId: readOptionalStringProp(raw, "stageId"),
+	};
+}
 
 export interface LabSectionPatient {
 	readonly id?: string | null | undefined;
@@ -136,12 +178,12 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 		if (!isOpen) return;
 
 		const handleOrderSaved = (rawOrder: unknown) => {
-			const order = rawOrder as SavedLabOrderNotification | undefined;
+			const order = parseSavedLabOrderNotification(rawOrder);
 			if (!order) return;
 			let impressionPriceRub = 2500;
 			const targetTeeth =
-				Array.isArray(order.selectedTeeth) && order.selectedTeeth.length > 0
-					? (order.selectedTeeth as number[])
+				order.selectedTeeth && order.selectedTeeth.length > 0
+					? [...order.selectedTeeth]
 					: order.toothFdi
 						? String(order.toothFdi)
 								.split(/[\s,;-]+/)
@@ -177,7 +219,8 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 			const labCostSplitsKopecks = splitKopecks(totalLabCostKopecks, targetTeethCount);
 
 			for (let i = 0; i < targetTeeth.length; i++) {
-				const tooth = targetTeeth[i]!;
+				const tooth = targetTeeth[i];
+				if (tooth === undefined) continue;
 				const toothStr = String(tooth);
 				const toothPriceKopecks = priceSplitsKopecks[i] ?? 0;
 				const toothLabCostKopecks = labCostSplitsKopecks[i] ?? 0;
@@ -247,15 +290,26 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 					if (typeof order.impressionPriceRub === "number" && order.impressionPriceRub > 0) {
 						return rublesToKopecks(order.impressionPriceRub);
 					}
-					const rawDashboard = dashboard as Record<string, unknown> | null | undefined;
-					const servicesList = rawDashboard?.services || rawDashboard?.pricelist || rawDashboard?.catalogServices;
+					const servicesList = isPlainRecord(dashboard)
+						? dashboard.services ?? dashboard.pricelist ?? dashboard.catalogServices
+						: undefined;
 					if (Array.isArray(servicesList)) {
-						const found = servicesList.find((s: LabSectionCatalogService) => s.code804n === "A02.07.010" || s.order804nCode === "A02.07.010" || s.code === "A02.07.010");
-						if (found && typeof found.priceRub === "number" && found.priceRub > 0) {
-							return rublesToKopecks(found.priceRub);
-						}
-						if (found && typeof found.price === "number" && found.price > 0) {
-							return rublesToKopecks(found.price);
+						for (const item of servicesList) {
+							if (!isPlainRecord(item)) continue;
+							const code804n = readOptionalStringProp(item, "code804n");
+							const order804nCode = readOptionalStringProp(item, "order804nCode");
+							const code = readOptionalStringProp(item, "code");
+							if (code804n === "A02.07.010" || order804nCode === "A02.07.010" || code === "A02.07.010") {
+								const pRub = readOptionalNumber(item, "priceRub");
+								if (pRub !== undefined && pRub > 0) {
+									return rublesToKopecks(pRub);
+								}
+								const p = readOptionalNumber(item, "price");
+								if (p !== undefined && p > 0) {
+									return rublesToKopecks(p);
+								}
+								break;
+							}
 						}
 					}
 					return 250000;
@@ -334,7 +388,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 			patientId:
 				(typeof activePatient?.id === "string" ? activePatient.id : undefined) ||
 				(typeof activeAppointment?.patientId === "string" ? activeAppointment.patientId : undefined) ||
-				(((dashboard as Record<string, unknown> | null | undefined)?.activeVisit as { patientId?: string } | undefined)?.patientId) ||
+				readOptionalStringProp(isPlainRecord(dashboard) ? dashboard.activeVisit : undefined, "patientId") ||
 				undefined,
 			patientName:
 				(typeof activePatient?.fullName === "string" ? activePatient.fullName : undefined) ||
@@ -344,9 +398,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 			doctorId:
 				(typeof activeDoctor?.id === "string" ? activeDoctor.id : undefined) ||
 				(typeof activeDoctor?.userId === "string" ? activeDoctor.userId : undefined) ||
-				(typeof (activeAppointment as Record<string, unknown> | null | undefined)?.doctorId === "string"
-					? ((activeAppointment as Record<string, unknown>).doctorId as string)
-					: undefined) ||
+				readOptionalStringProp(activeAppointment, "doctorId") ||
 				undefined,
 			doctorName:
 				(typeof activeDoctor?.fullName === "string" ? activeDoctor.fullName : undefined) ||
@@ -377,7 +429,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 				undefined,
 			patientChartNumber:
 				(typeof activePatient?.cardNumber === "string" ? activePatient.cardNumber : undefined) ||
-				((activePatient as Record<string, unknown> | null | undefined)?.medCardNumber as string | undefined) ||
+				readOptionalStringProp(activePatient, "medCardNumber") ||
 				undefined,
 			onClose: () => {
 				onClose();

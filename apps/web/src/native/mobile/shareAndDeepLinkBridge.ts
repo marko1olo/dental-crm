@@ -37,7 +37,7 @@ export function parseDenteDeepLink(rawUrl: string): DenteDeepLinkPayload | null 
 	} else if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
 		try {
 			const u = new URL(trimmed);
-			protocol = u.protocol.replace(":", "") as "https" | "http";
+			protocol = u.protocol === "https:" ? "https" : "http";
 			actionPath = u.pathname.replace(/^\//, "");
 			queryString = u.search.replace(/^\?/, "");
 		} catch (err: unknown) {
@@ -162,10 +162,17 @@ export async function shareClinicalDocumentMobile(params: {
 			triggerHaptic("success");
 			return { success: true, sharedVia: "native_share", urlOrPayload: shareUrl };
 		} catch (err: unknown) {
-			const errName = (err as { name?: string })?.name;
+			const errName =
+				err instanceof Error
+					? err.name
+					: typeof err === "object" && err !== null && "name" in err && typeof err.name === "string"
+						? err.name
+						: undefined;
 			if (errName === "AbortError") {
+				logger.debug("[mobileBridge] Web Share cancelled by user");
 				return { success: false, sharedVia: "native_share", error: "Отправка документа отменена пользователем" };
 			}
+			logger.warn("[mobileBridge] navigator.share failed, falling back to messenger:", err);
 			// Fall through to Messenger fallback
 		}
 	}

@@ -2,8 +2,11 @@ import { createDefaultChamberPoints, generateDigitalStampHash } from "../calcula
 import { STATUTORY_STERILIZERS, type AutoclaveCycleRecord } from "../types.js";
 
 export function createDailyShiftCycles(dateStr: string, operatorName: string): AutoclaveCycleRecord[] {
-	const melag = STATUTORY_STERILIZERS[0]!;
-	const euronda = STATUTORY_STERILIZERS[1]!;
+	const melag = STATUTORY_STERILIZERS[0];
+	const euronda = STATUTORY_STERILIZERS[1];
+	if (!melag || !euronda) {
+		throw new Error("STATUTORY_STERILIZERS must contain at least 2 sterilizers");
+	}
 
 	return [
 		{

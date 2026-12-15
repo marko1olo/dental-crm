@@ -12,6 +12,7 @@ import {
 	isMobileApp,
 	isNativePlatform,
 } from "../../native/mobileBridge";
+import { logger } from "../../utils/logger";
 import type {
 	OmniEnvironment,
 	PointerType,
@@ -301,7 +302,8 @@ async function defaultProbeClinicOrigin(
 			reachable: res.ok,
 			latencyMs: res.ok ? Math.max(1, Date.now() - start) : null,
 		};
-	} catch {
+	} catch (err: unknown) {
+		logger.debug("[environmentDetector] Origin health probe failed", { origin: clean, err });
 		return { reachable: false, latencyMs: null };
 	} finally {
 		clearTimeout(timer);

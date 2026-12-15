@@ -18,7 +18,7 @@ export function assembleTreatmentPlanStages(
 ): [TreatmentPlanStage, TreatmentPlanStage, TreatmentPlanStage] {
 	// Добавляем 3D-сканирование в начало Этапа 3, если есть ортопедия
 	if (stage3Items.length > 0) {
-		const defScan = DENTAL_SERVICES_CATALOG.IntraoralScanning3D!;
+		const defScan = DENTAL_SERVICES_CATALOG.IntraoralScanning3D;
 		stage3Items.unshift(
 			createPlanItem("s3-intraoral-scan", 3, "stage_3_orthopedics", defScan, undefined, catalog, validDiscountPct, {
 				customTitle: "Оптическое внутриротовое 3D-сканирование зубных рядов и регистрация прикуса",

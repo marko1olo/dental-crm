@@ -59,7 +59,9 @@ export function extractFromTreatmentLines(
 		.filter((p): p is ParsedCompletedLine => p !== null && p.priceRub !== null && p.priceRub > 0);
 
 	if (completedLines.length > 0) {
-		return completedLines.map((cl, idx) => {
+		return completedLines.flatMap((cl, idx) => {
+			const priceRub = cl.priceRub;
+			if (priceRub === null || priceRub <= 0) return [];
 			const itemTooth = cl.toothCode ? (parseInt(cl.toothCode, 10) || cl.toothCode) : toothNumber;
 			let category: ProcedureCategory = "therapy";
 			const code = cl.code804n || "";
@@ -69,16 +71,16 @@ export function extractFromTreatmentLines(
 			else if (code.startsWith("A16.07.001")) category = "surgery";
 			else if (code.startsWith("A16.07.050") || code.startsWith("A16.07.051")) category = "hygiene";
 
-			return {
+			return [{
 				id: `est-parsed-${code || idx + 1}-${idx + 1}`,
 				code,
 				name: cl.title,
 				quantity: cl.quantity,
-				priceRub: cl.priceRub!,
-				totalRub: roundToKopecks(cl.priceRub! * cl.quantity),
+				priceRub,
+				totalRub: roundToKopecks(priceRub * cl.quantity),
 				category,
 				toothNumber: itemTooth,
-			};
+			}];
 		});
 	}
 

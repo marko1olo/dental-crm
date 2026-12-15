@@ -95,11 +95,20 @@ export const CLINIC_AUTOCLAVE_UNITS: readonly AutoclaveUnitPreset[] = [
 ];
 
 export function getKraftMaterialDefinition(id: KraftPackageMaterialId): KraftPackageMaterialDefinition {
-	const found = KRAFT_PACKAGE_MATERIALS.find((m) => m.id === id);
-	return found || KRAFT_PACKAGE_MATERIALS[0]!;
+	const found = KRAFT_PACKAGE_MATERIALS.find((m) => m.id === id) ?? KRAFT_PACKAGE_MATERIALS[0];
+	if (!found) {
+		throw new Error("KRAFT_PACKAGE_MATERIALS must not be empty");
+	}
+	return found;
 }
 
 export function getKraftSizeDefinition(id: KraftPackageSizeId): KraftPackageSizeDefinition {
-	const found = KRAFT_PACKAGE_SIZES.find((s) => s.id === id);
-	return found || KRAFT_PACKAGE_SIZES[1]!;
+	const found =
+		KRAFT_PACKAGE_SIZES.find((s) => s.id === id) ??
+		KRAFT_PACKAGE_SIZES[1] ??
+		KRAFT_PACKAGE_SIZES[0];
+	if (!found) {
+		throw new Error("KRAFT_PACKAGE_SIZES must not be empty");
+	}
+	return found;
 }

@@ -28,10 +28,13 @@ export function ThemeBackground() {
 		}
 	}, [tier, perfState, isCtActive]);
 
-	const currentTheme = useMemo(
-		() => DENTE_THEMES.find((t) => t.id === themeMode) ?? DENTE_THEMES[0]!,
-		[themeMode],
-	);
+	const currentTheme = useMemo(() => {
+		const found = DENTE_THEMES.find((t) => t.id === themeMode) ?? DENTE_THEMES[0];
+		if (!found) {
+			throw new Error("DENTE_THEMES must not be empty");
+		}
+		return found;
+	}, [themeMode]);
 
 	if (
 		isLowSpec ||

@@ -8,6 +8,7 @@ import {
 	initImagingChunkUploadApi,
 	uploadImagingChunkPartApi,
 } from "../../../services/imagingApi.js";
+import { logger } from "../../../utils/logger.js";
 import type { ImagingStudy } from "../types.js";
 
 export const DEFAULT_CHUNK_SIZE_BYTES = 4 * 1024 * 1024;
@@ -217,6 +218,7 @@ export async function uploadImagingScanChunked(params: ChunkedUploadParams): Pro
 		uploadId = initResult.uploadId;
 		uploadedChunks = initResult.uploadedChunks;
 	} catch (initErr: unknown) {
+		logger.warn("[chunkedImagingUpload] Failed to initialize chunked upload", initErr);
 		return {
 			success: false,
 			error: initErr instanceof Error ? initErr.message : "Ошибка инициализации загрузки",
@@ -273,6 +275,7 @@ export async function uploadImagingScanChunked(params: ChunkedUploadParams): Pro
 		params.onProgress?.(100);
 		return { success: true, study };
 	} catch (completeErr: unknown) {
+		logger.warn("[chunkedImagingUpload] Failed to finalize chunked upload", completeErr);
 		return {
 			success: false,
 			error: completeErr instanceof Error ? completeErr.message : "Ошибка финализации снимка",

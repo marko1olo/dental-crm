@@ -68,13 +68,18 @@ export function VisitDiaryPhotoUpload({
 
 	// Список доступных фотографий пациента для DSD студии
 	const dsdPatientPhotos = useMemo(() => {
-		return attachments
-			.filter((att) => Boolean(photoObjectUrls[att.id]))
-			.map((att) => ({
-				id: att.id,
-				url: photoObjectUrls[att.id]!,
-				label: att.name,
-			}));
+		const photos: Array<{ id: string; url: string; label: string }> = [];
+		for (const att of attachments) {
+			const url = photoObjectUrls[att.id];
+			if (url) {
+				photos.push({
+					id: att.id,
+					url,
+					label: att.name,
+				});
+			}
+		}
+		return photos;
 	}, [attachments, photoObjectUrls]);
 
 	return (

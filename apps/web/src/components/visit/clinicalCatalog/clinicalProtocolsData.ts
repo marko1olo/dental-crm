@@ -59,10 +59,11 @@ function buildGroupedProcedures(): GroupedClinicalProcedure[] {
 		if (chunk.chunkType === "diagnosis") continue;
 		const normProcName = chunk.procedureName.trim();
 		const key = `${chunk.categoryKey}:${normProcName.toLowerCase()}`;
-		if (!map.has(key)) {
-			map.set(key, { procedureName: normProcName, categoryKey: chunk.categoryKey, categoryName: chunk.categoryName, chunks: [] });
+		let item = map.get(key);
+		if (!item) {
+			item = { procedureName: normProcName, categoryKey: chunk.categoryKey, categoryName: chunk.categoryName, chunks: [] };
+			map.set(key, item);
 		}
-		const item = map.get(key)!;
 		item.chunks.push(chunk);
 		if (chunk.chunkType === "complaints") item.complaints = chunk;
 		else if (chunk.chunkType === "anamnesis") item.anamnesis = chunk;

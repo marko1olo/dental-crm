@@ -104,6 +104,12 @@ export const SANPIN_WASTE_PACKAGING_TYPES: readonly MedicalWastePackagingDefinit
 ];
 
 export function getMedicalWastePackaging(id: MedicalWastePackagingTypeId): MedicalWastePackagingDefinition {
-	const found = SANPIN_WASTE_PACKAGING_TYPES.find((p) => p.id === id);
-	return found || SANPIN_WASTE_PACKAGING_TYPES[2]!;
+	const found =
+		SANPIN_WASTE_PACKAGING_TYPES.find((p) => p.id === id) ??
+		SANPIN_WASTE_PACKAGING_TYPES[2] ??
+		SANPIN_WASTE_PACKAGING_TYPES[0];
+	if (!found) {
+		throw new Error("SANPIN_WASTE_PACKAGING_TYPES must not be empty");
+	}
+	return found;
 }

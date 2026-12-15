@@ -44,6 +44,11 @@ export const SANPIN_DECONTAMINATION_METHODS: readonly DecontaminationMethodDefin
 ];
 
 export function getDecontaminationMethod(id: DecontaminationMethodType): DecontaminationMethodDefinition {
-	const found = SANPIN_DECONTAMINATION_METHODS.find((m) => m.id === id);
-	return found || SANPIN_DECONTAMINATION_METHODS[0]!;
+	const found =
+		SANPIN_DECONTAMINATION_METHODS.find((m) => m.id === id) ??
+		SANPIN_DECONTAMINATION_METHODS[0];
+	if (!found) {
+		throw new Error("SANPIN_DECONTAMINATION_METHODS must not be empty");
+	}
+	return found;
 }

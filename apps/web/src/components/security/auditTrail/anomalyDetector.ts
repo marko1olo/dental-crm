@@ -127,8 +127,9 @@ export function detectAuditAnomalies(
 		events.sort((a, b) => a.time - b.time);
 
 		for (let i = 0; i <= events.length - burstThreshold; i++) {
-			const start = events[i]!;
-			const end = events[i + burstThreshold - 1]!;
+			const start = events[i];
+			const end = events[i + burstThreshold - 1];
+			if (!start || !end) continue;
 			if (end.time - start.time <= burstWindowMs) {
 				const sampleEntry = entries.find((e) => e.id === start.entryId);
 				const burstEntryIds = events.slice(i, i + burstThreshold).map((e) => e.entryId);

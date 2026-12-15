@@ -33,7 +33,11 @@ export function parseWidgetListPayload<T>(
 	let payload: unknown;
 	try {
 		payload = JSON.parse(trimmed);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[widgetFetchUtils] Failed to parse analytics widget payload", {
+			status,
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return { ok: false, message: WIDGET_LOAD_ERROR_MESSAGE };
 	}
 	const envelope = asRecord(payload);

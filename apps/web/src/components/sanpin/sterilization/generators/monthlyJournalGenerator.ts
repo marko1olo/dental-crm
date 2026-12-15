@@ -43,7 +43,8 @@ export function generateMonthlySanpinJournal(
 	const loadMultiplier = dailyPatientLoadLevel === "high" ? 1.3 : dailyPatientLoadLevel === "moderate" ? 0.8 : 1.0;
 
 	for (let dayIdx = 0; dayIdx < workingDates.length; dayIdx++) {
-		const dateStr = workingDates[dayIdx]!;
+		const dateStr = workingDates[dayIdx];
+		if (!dateStr) continue;
 		const isAltShift = dayIdx % 2 === 1;
 		const operator = isAltShift ? secondaryOperatorFullName : primaryOperatorFullName;
 

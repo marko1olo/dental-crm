@@ -7,7 +7,7 @@
 
 ## 📊 Живой дашборд статусов карточек (`2026-12-14`, `HEAD = b6a563e1ae` + L1 wave)
 
-> **Счётчик (`62` карточки на `2026-12-14`):** ✅ `27+` (вкл. `H-2`, **`H-5A ✅`**, `H-7`, `H-8`, `H-9`, **`H-10+W11 ✅ DONE`**, `H-13`, **`H-15 ✅ DONE`**, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`, `H-33`, `H-49 P1+P2`, `H-42`, **`H-51 ✅ VERIFIED IN HEAD`**, **`H-53 ✅ DONE`**, **`H-54 ✅ DONE`**, **`H-62 ✅ DONE`**, `W07R`, `W18`, `W12D`, `W12A`, **`W12B2 ✅`**, `P0UiRoutingCopilot`) · 🟡 PARTIAL (`H-1`, `H-5B`, `H-11` (`W12C`), `H-14`, `H-17` (`W23-F`), `H-49 P3`, `H-52`, `H-57`, `H-58`) · 🔒 IN PROGRESS (`W12C`, `H-5B`, `H-17 W23-F`, `H-18`) · 🧠 DELEGATED TO NEON (`H-55`, `H-56`) · ⏳ OPEN остальные.
+> **Счётчик (`62` карточки на `2026-12-14`):** ✅ `28+` (вкл. `H-2`, **`H-5A+B ✅`**, `H-7`, `H-8`, `H-9`, **`H-10+W11 ✅ DONE`**, `H-13`, **`H-15 ✅ DONE`**, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`, `H-33`, `H-49 P1+P2`, `H-42`, **`H-51 ✅ VERIFIED IN HEAD`**, **`H-53 ✅ DONE`**, **`H-54 ✅ DONE`**, **`H-62 ✅ DONE`**, `W07R`, `W18`, `W12D`, `W12A`, **`W12B2 ✅`**, `P0UiRoutingCopilot`) · 🟡 PARTIAL (`H-1`, `H-11` (`W12C`), `H-14`, `H-17` (`W23-F`), `H-49 P3`, `H-52`, `H-57`, `H-58`) · 🔒 IN PROGRESS (`W12C`, `H-17 W23-F`, `H-18`, `H-4`, `H-60`) · 🧠 DELEGATED TO NEON (`H-55`, `H-56`) · ⏳ OPEN остальные.
 - **✅ УЖЕ ЗАКРЫТЫ И ВЕРИФИЦИРОВАНЫ В `origin/main` (НЕ брать повторно!):**
   - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
   - `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
@@ -65,13 +65,13 @@
 - **Стоп-зоны:** 0 зашитых S3-ключей, 0 `git filter-repo`!
 - **DoD:** `upload-proofs-s3.test.mjs` = **`PASS`**; новые PNG в `docs/proofs/` игнорируются `git status`.
 
-### Карточка `H-4` · ⏳ OPEN · Прожиг `quality-ratchet` и Бэкенд-Харденинг — Пакет `W06B` (`apps/api/src/**` и API-тесты, вне `W18`)
+### Карточка `H-4` · 🔒 IN PROGRESS (`7cc8dea3`, `W06B` + `MINE-38`) · Прожиг `quality-ratchet` и Бэкенд-Харденинг — Пакет `W06B` (`apps/api/src/**` и API-тесты, вне `W18`)
 - **Том-опора:** [`08A` (`W06`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md) + `GLOBAL_ARCHITECTURAL_MINES*` (`MINE-37..38`)
 - **Скоуп:** `apps/api/src/routes/**`, `apps/api/src/services/**` (строго вне `finance*/fiscal*/billing*` `W18`), `apps/api/src/speech/**`, `apps/api/src/ai/**`, `apps/api/src/tests/**`.
 - **Цель:** (1) Сжечь `>= 500` `test-early-return-guard` (`if (!res.ok) return;` → `assert.equal`) и `>= 400` `test casts` / route `as T`; (2) **Починить `MINE-37`:** подключить polling очередей `warehouse`, `analytics`, `booking_hub` в `serverModules/index.ts:233-239`, зарегистрировать `warehouse_manual_reconciliation` или удалить мёртвый enqueue в `invoiceBalanceReconciler.ts:130`, перенести `lastExecutedDateHourMinute` в `daemonScheduler.ts:462` внутрь успешного `runWithSemaphore`, перевести `mdlp.ts:627` `POST` в `defineTenantMutation`, вынести `withTenant*Ctx` из `aestheticOrthoPerioRoutes.ts:386-478` в `defineTenantQuery`/`defineTenantMutation`, убрать N+1 `listOrthoRemoteInbox` (`orthoCockpitAndMonitoringService.ts:277`); (3) **Починить `MINE-38`:** подключить `aiPrivacyFirewall` + `aiQuotaService` в `speechLive.ts`/`speech.ts`, убрать `relay.dentecrm.ru` из обхода провайдеров в `aiPrivacyFirewall.ts:212,260` + фильтр `scopeType` на `L136-144`, закрыть утечку `__quota_reservation__` в `aiQuotaService.ts:229-248`, заменить фейковый stub `offloadResearchTask` (`offloadAndMarginShield.ts:55-108`) и CLI `tar` в `modelManager.ts:473`; (4) Закрыть `cloudKktRoutes.ts:147` `silent-catch`.
 - **DoD:** Все переписанные и новые 6Г-тесты (`TaskQueue` parity, `speech` 152-ФЗ block, `daemonScheduler` retry) = **`PASS`**, `api tsc = 0`, `check:backend-rot = 0`, реальное падение счётчиков `quality-ratchet`.
 
-### Карточка `H-5` · 🟡 PARTIAL (`H-5A ✅ DONE` `85c29989`: `radiology/trainingTour/native-desktop/hardware/knowledge` `empty-catch 36→0`, `silent-catch 22→0`, `x! 368→0`, `TOTAL DEBT 4937→4418`; остаётся `H-5B`) · Прожиг `quality-ratchet` (`apps/web/src/**`)
+### Карточка `H-5` · ✅ DONE (`H-5A ✅ DONE` `7b58373641` + `H-5B ✅ DONE` `e437d250`: `x! 48 → 0 clean`, `empty-catch 69 → 1`, `silent-catch 77 → 13`, `TOTAL DEBT 4937 → 4340`, `h5bRatchetCatchAndGuard6G.test.ts` `10/10` + `176/176` PASS) · Прожиг `quality-ratchet` (`apps/web/src/**`)
 - **Том-опора:** [`08A` (`W06`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
 - **Цель:** Обнулить `empty-catch` в UI-обработчиках (подключить `readApiErrorMessage` без закрытия модалок!), выжечь `x!` и `as T` в `services/**` и `hooks/**` (`>= 600` ед. долга).
 - **DoD:** `web tsc = 0`, `check:ui-purity` = `PASS`, снижение `TOTAL DEBT >= 600`.
@@ -440,7 +440,7 @@
 - **Скоуп:** `installer/windows/DenteSetup.iss`, `installer/windows/Setup-DenteLanNetwork.ps1`, `installer/windows/DenteService.xml`, `installer/windows/db-preflight.ps1`.
 - **Ключевые инварианты:** Замена устаревших портов `4000/4100` на единый HTTPS `:4443` + `UDP :4101` + `UDP :5353` (при закрытом `TCP :5432`), авто-импорт `ca-cert.pem` в Trusted Root Store Windows, исключения Defender для `pgdata`/`media-vault`/`postgres.exe`, автостарт `DenteClinicServerSvc` в Session 0 + crash recovery после `taskkill /F /IM postgres.exe`.
 
-### Карточка `H-60` · ⏳ OPEN · Pre-Login Topology Step & UI `Warm Standby` / `Branch Cache` (`4-State PNG`)
+### Карточка `H-60` · 🔒 IN PROGRESS (`8044aba6`) · Pre-Login Topology Step & UI `Warm Standby` / `Branch Cache` (`4-State PNG`)
 - **Том-опора:** [`08N` (§0, §3, §5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md)
 - **Скоуп:** `apps/web/src/features/settings-onboarding/onboarding/*`, `apps/web/src/components/settings/hardware/WorkstationPassportAndSelfHealCard.tsx`, `apps/web/src/components/sync/BranchOfflineLeaseAndStandbyCard.tsx`.
 - **Ключевые инварианты:** При чистом старте `.exe` (`getWorkstationIdentity().needsTopologySetup === true`) `AuthHub` открывает `PreLoginTopologyStep` (4 роли); подключение IPC `warmStandbyGetStatus`/`SyncNow`/`PromoteToMainHost` и `branchLeaseGetStatus`/`Refresh`/`Settle` + `4-State PNG` + `2× flash ACCEPT`.

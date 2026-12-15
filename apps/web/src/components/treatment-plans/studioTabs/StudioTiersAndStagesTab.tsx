@@ -298,6 +298,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 
 									{/* Состав процедур этапа */}
 									{isExpanded && (() => {
+										const stageId = stage.id;
 										const rawItems = stage.items || [];
 										const cleanItems = hideMicroConsumablesForPatient ? rawItems.filter((item) => !isMicroConsumable(item)) : rawItems;
 										const itemsToRender = hideMicroConsumablesForPatient && cleanItems.length > 0 ? cleanItems : rawItems;
@@ -317,11 +318,11 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 														</div>
 														<div className="flex items-center gap-2 shrink-0">
 															<span className="font-bold text-[var(--ink)]">{formatRubles(item.priceRub)}</span>
-															{!isExpressMode && onRemoveItemFromStage && stage.id && (
+															{!isExpressMode && onRemoveItemFromStage && stageId && (
 																<DenteButton
 																	variant="ghost"
 																	size="sm"
-																	onClick={() => onRemoveItemFromStage(stage.id!, item.id)}
+																	onClick={() => onRemoveItemFromStage(stageId, item.id)}
 																	className="!h-7 !w-7 !px-0 hover:!text-rose-600"
 																	title="Удалить услугу из этапа"
 																	aria-label="Удалить услугу из этапа"
@@ -340,7 +341,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 												)}
 
 												{/* Инлайн добавление процедуры в экспертном режиме */}
-												{!isExpressMode && onAddItemToStage && stage.id && (
+												{!isExpressMode && onAddItemToStage && stageId && (
 													<div className="pt-2">
 														{isAddingToThis ? (
 															<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-2 text-xs">
@@ -381,7 +382,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 																	<DenteButton
 																		variant="secondary"
 																		size="sm"
-																		onClick={() => handleAddCustomProcedure(stage.id!)}
+																		onClick={() => handleAddCustomProcedure(stageId)}
 																		className="!border-[var(--primary)]/30 !bg-[var(--primary-soft)] !text-[var(--primary)]"
 																	>
 																		Добавить

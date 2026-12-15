@@ -66,8 +66,9 @@ export function useClinicalStenographer({
 			const formatResult = formatClinicalSpeechToDiaryEntry(clean);
 			setLastVoiceResult(formatResult);
 
-			if (formatResult.detectedTeeth.length > 0 && onToothDetected) {
-				onToothDetected(formatResult.detectedTeeth[0]!);
+			const firstDetectedTooth = formatResult.detectedTeeth[0];
+			if (firstDetectedTooth !== undefined && onToothDetected) {
+				onToothDetected(firstDetectedTooth);
 			}
 
 			const textToInsert = formatResult.formattedText;

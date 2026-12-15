@@ -66,6 +66,16 @@ export async function handleWarehouseManualReconciliationJob(
 				}),
 			);
 		} catch (err: unknown) {
+			logger.warn(
+				{
+					err: safeLogError(err),
+					jobId: job.id,
+					organizationId: orgId,
+					visitId,
+					invoiceId,
+				},
+				"[WarehouseQueue] Savepoint auto-storno attempt failed",
+			);
 			retryFailure = err;
 			return null;
 		}

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef } from "react";
 import type { useAppLogic } from "../useAppLogic";
+import { logger } from "../utils/logger";
 
 // Define the shape of our global AppLogic context
 // We expose the entire hook return value as the context type
@@ -31,7 +32,10 @@ export function AppLogicProvider({
 	children,
 	value,
 }: AppLogicProviderProps) {
-	const currentView = (value as { currentView?: string })?.currentView;
+	const currentView =
+		"currentView" in value && typeof value.currentView === "string"
+			? value.currentView
+			: undefined;
 	const prevViewRef = useRef<string | undefined>(currentView);
 
 	// Memory leak guard: when switching tabs/views in the workspace, invoke and drain registered teardown callbacks
@@ -42,8 +46,8 @@ export function AppLogicProvider({
 			for (const callback of callbacksToExecute) {
 				try {
 					callback();
-				} catch {
-					// Safe teardown: one failing callback must not interrupt others
+				} catch (err: unknown) {
+					logger.warn("[AppLogicProvider] Tab teardown callback failed", err);
 				}
 			}
 		}

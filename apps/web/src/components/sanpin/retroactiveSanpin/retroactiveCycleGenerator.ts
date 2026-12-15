@@ -3,6 +3,7 @@ import {
 	RUSSIAN_DAYS_OF_WEEK,
 	STATUTORY_CLINIC_CABINETS,
 	calculatePeriodDateRange,
+	resolveAutoclaveRegime,
 } from "./retroactiveDisinfectionMatcher.js";
 import {
 	buildRetroactiveOffDay,
@@ -33,9 +34,7 @@ export function generateRetroactiveSanpinDays(
 
 	const start = new Date(startDate);
 	const end = new Date(endDate);
-	const regime =
-		AUTOCLAVE_REGIME_PRESETS.find((r) => r.id === options.autoclaveRegimeId) ||
-		AUTOCLAVE_REGIME_PRESETS[0]!;
+	const regime = resolveAutoclaveRegime(options.autoclaveRegimeId);
 
 	const selectedCabinets = STATUTORY_CLINIC_CABINETS.filter((c) =>
 		options.selectedCabinets.includes(c.id),

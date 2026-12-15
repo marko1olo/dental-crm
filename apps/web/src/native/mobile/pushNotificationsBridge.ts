@@ -199,6 +199,7 @@ export async function initMobilePushNotifications(
 
 				return { success: true };
 			} catch (err: unknown) {
+				logger.warn("[mobileBridge] initMobilePushNotifications failed:", err);
 				const msg = err instanceof Error ? err.message : "Ошибка инициализации FCM push";
 				return { success: false, error: msg };
 			}
@@ -250,7 +251,7 @@ export async function setAppBadgeCount(count: number): Promise<void> {
 
 	// 2. Modern Web App Badging API (navigator.setAppBadge)
 	if (typeof navigator !== "undefined") {
-		const nav = navigator as Navigator & NavigatorBadging;
+		const nav: Navigator & NavigatorBadging = navigator;
 		if (typeof nav.setAppBadge === "function") {
 			try {
 				if (count > 0) {

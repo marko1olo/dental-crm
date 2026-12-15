@@ -36,6 +36,7 @@ export function moveStageItem(
 		}
 	}
 	if (!foundItem) return [...stages];
+	const resolvedItem: TreatmentPlanItem = foundItem;
 
 	return stages.map((st) => {
 		const hasTarget = st.stageNumber === targetStageNumber;
@@ -52,7 +53,7 @@ export function moveStageItem(
 
 		if (hasTarget && !hasSource) {
 			const adaptedItem: TreatmentPlanItem = {
-				...foundItem!,
+				...resolvedItem,
 				phase: st.stageNumber,
 				stageKind: st.stageKind,
 			};

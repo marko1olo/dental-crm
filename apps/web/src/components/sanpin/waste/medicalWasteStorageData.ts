@@ -40,6 +40,9 @@ export const SANPIN_STORAGE_LOCATIONS: readonly WasteStorageLocationDefinition[]
 ];
 
 export function getWasteStorageLocation(id: WasteStorageLocationId): WasteStorageLocationDefinition {
-	const found = SANPIN_STORAGE_LOCATIONS.find((l) => l.id === id);
-	return found || SANPIN_STORAGE_LOCATIONS[0]!;
+	const found = SANPIN_STORAGE_LOCATIONS.find((l) => l.id === id) ?? SANPIN_STORAGE_LOCATIONS[0];
+	if (!found) {
+		throw new Error("SANPIN_STORAGE_LOCATIONS must not be empty");
+	}
+	return found;
 }

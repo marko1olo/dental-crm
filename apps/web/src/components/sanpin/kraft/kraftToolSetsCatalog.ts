@@ -100,6 +100,9 @@ export const DENTAL_TOOL_SETS_CATALOG: readonly DentalToolSetDefinition[] = [
 ];
 
 export function getDentalToolSetDefinition(id: string): DentalToolSetDefinition {
-	const found = DENTAL_TOOL_SETS_CATALOG.find((s) => s.id === id);
-	return found || DENTAL_TOOL_SETS_CATALOG[0]!;
+	const found = DENTAL_TOOL_SETS_CATALOG.find((s) => s.id === id) ?? DENTAL_TOOL_SETS_CATALOG[0];
+	if (!found) {
+		throw new Error("DENTAL_TOOL_SETS_CATALOG must not be empty");
+	}
+	return found;
 }

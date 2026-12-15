@@ -140,6 +140,7 @@ export async function submitAutoJoinPin(
 		try {
 			rawJson = await res.json();
 		} catch (parseErr: unknown) {
+			logger.warn("[lanConnectionHelpers] Auto-join response JSON parse failed", parseErr);
 			parseDetail = parseErr instanceof Error ? ` (${parseErr.message})` : "";
 		}
 		const rawRecord = isPlainRecord(rawJson) ? rawJson : null;

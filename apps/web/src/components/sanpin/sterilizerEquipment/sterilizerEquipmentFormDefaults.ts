@@ -58,7 +58,10 @@ export function buildInitialSterilizerFormData(
 	const next6Months = new Date(today);
 	next6Months.setMonth(next6Months.getMonth() + 6);
 
-	const defaultPreset = POPULAR_STERILIZER_BRAND_PRESETS[0]!;
+	const defaultPreset = POPULAR_STERILIZER_BRAND_PRESETS[0];
+	if (!defaultPreset) {
+		throw new Error("POPULAR_STERILIZER_BRAND_PRESETS must not be empty");
+	}
 	return {
 		decommissionReason: "Акт технической экспертизы и дефектации № ",
 		presetId: defaultPreset.id,

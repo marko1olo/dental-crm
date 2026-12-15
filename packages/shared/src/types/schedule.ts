@@ -69,7 +69,7 @@ export const WORKPLACE_CHAIR_PALETTES = [
 
 export type WorkplaceChairPalette = (typeof WORKPLACE_CHAIR_PALETTES)[number];
 
-export const DEFAULT_WORKPLACE_CHAIR_PALETTE: WorkplaceChairPaletteItem = WORKPLACE_CHAIR_PALETTES[0]!;
+export const DEFAULT_WORKPLACE_CHAIR_PALETTE: WorkplaceChairPaletteItem = WORKPLACE_CHAIR_PALETTES[0];
 
 export const WORKPLACE_CHAIR_PALETTES_MAP = {
 	lavender: WORKPLACE_CHAIR_PALETTES[0],
@@ -93,9 +93,19 @@ export function getWorkplaceChairPalette(indexOrId: number | string): WorkplaceC
 		return DEFAULT_WORKPLACE_CHAIR_PALETTE;
 	}
 	const lower = String(indexOrId).toLowerCase();
-	const mapped = (WORKPLACE_CHAIR_PALETTES_MAP as Record<string, WorkplaceChairPaletteItem | undefined>)[lower];
-	if (mapped) {
-		return mapped;
+	switch (lower) {
+		case "lavender":
+			return WORKPLACE_CHAIR_PALETTES_MAP.lavender;
+		case "blue":
+			return WORKPLACE_CHAIR_PALETTES_MAP.blue;
+		case "rose":
+			return WORKPLACE_CHAIR_PALETTES_MAP.rose;
+		case "olive":
+			return WORKPLACE_CHAIR_PALETTES_MAP.olive;
+		case "sand":
+			return WORKPLACE_CHAIR_PALETTES_MAP.sand;
+		default:
+			break;
 	}
 	const num = Number(indexOrId);
 	if (!Number.isNaN(num)) {

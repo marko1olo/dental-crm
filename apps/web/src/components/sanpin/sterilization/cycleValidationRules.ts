@@ -20,7 +20,10 @@ export function validateSterilizationCycle(params: {
 	readonly areIndicatorsCompliant: boolean;
 	readonly failureReasons: readonly string[];
 } {
-	const regime = STATUTORY_REGIMES.find((r) => r.id === params.regimeId) ?? STATUTORY_REGIMES[0]!;
+	const regime = STATUTORY_REGIMES.find((r) => r.id === params.regimeId) ?? STATUTORY_REGIMES[0];
+	if (!regime) {
+		throw new Error("STATUTORY_REGIMES must not be empty");
+	}
 	const failureReasons: string[] = [];
 
 	if (params.actualExposureMinutes <= 0) {

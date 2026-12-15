@@ -27,7 +27,11 @@ export interface PackageExpiryEvaluation {
 }
 
 export function getSanpinPackagingTypeDefinition(typeId: SanpinPackagingTypeId): SanpinPackagingTypeDefinition {
-	return SANPIN_PACKAGING_TYPES.find((t) => t.id === typeId) || SANPIN_PACKAGING_TYPES[0]!;
+	const found = SANPIN_PACKAGING_TYPES.find((t) => t.id === typeId) ?? SANPIN_PACKAGING_TYPES[0];
+	if (!found) {
+		throw new Error("SANPIN_PACKAGING_TYPES must not be empty");
+	}
+	return found;
 }
 
 export function formatDaysRussian(days: number): string {
@@ -85,7 +89,10 @@ export function calculatePackageExpiryDate(
 export function validateSterilizationCycleParameters(
 	regimeId: SterilizationRegimeId, actualTemp: number, actualPressure: number, actualTimeMinutes: number,
 ) {
-	const regime = STERILIZATION_REGIMES.find((r) => r.id === regimeId) || STERILIZATION_REGIMES[0]!;
+	const regime = STERILIZATION_REGIMES.find((r) => r.id === regimeId) ?? STERILIZATION_REGIMES[0];
+	if (!regime) {
+		throw new Error("STERILIZATION_REGIMES must not be empty");
+	}
 	const errors: string[] = [];
 	const warnings: string[] = [];
 

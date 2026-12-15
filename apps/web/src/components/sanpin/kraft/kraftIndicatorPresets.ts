@@ -75,6 +75,9 @@ export const SANPIN_CHEMICAL_INDICATORS: readonly ChemicalIndicatorDefinition[] 
 ];
 
 export function getChemicalIndicatorDefinition(id: string): ChemicalIndicatorDefinition {
-	const found = SANPIN_CHEMICAL_INDICATORS.find((i) => i.id === id);
-	return found || SANPIN_CHEMICAL_INDICATORS[0]!;
+	const found = SANPIN_CHEMICAL_INDICATORS.find((i) => i.id === id) ?? SANPIN_CHEMICAL_INDICATORS[0];
+	if (!found) {
+		throw new Error("SANPIN_CHEMICAL_INDICATORS must not be empty");
+	}
+	return found;
 }

@@ -10,6 +10,16 @@ import {
 } from "./disinfectionLogsEngine.js";
 import { submitGeneralCleaningRecord } from "./generalCleaningSubmitAction.js";
 
+function resolveDisinfectantBrand(brandId: string) {
+	const found =
+		STATUTORY_DISINFECTANTS_CATALOG.find((b) => b.id === brandId) ??
+		STATUTORY_DISINFECTANTS_CATALOG[0];
+	if (!found) {
+		throw new Error("STATUTORY_DISINFECTANTS_CATALOG must not be empty");
+	}
+	return found;
+}
+
 export function useGeneralCleaningForm(
 	onClose: () => void,
 	onSuccess?: (rec: DisinfectionJournalRecord) => void,
@@ -33,8 +43,7 @@ export function useGeneralCleaningForm(
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
 	const selectedBrand = useMemo(() => {
-		const found = STATUTORY_DISINFECTANTS_CATALOG.find((b) => b.id === selectedBrandId);
-		return found || STATUTORY_DISINFECTANTS_CATALOG[0]!;
+		return resolveDisinfectantBrand(selectedBrandId);
 	}, [selectedBrandId]);
 
 	const calculation = useMemo(() => {
@@ -45,7 +54,7 @@ export function useGeneralCleaningForm(
 
 	const handleBrandChange = (brandId: string) => {
 		setSelectedBrandId(brandId);
-		const brand = STATUTORY_DISINFECTANTS_CATALOG.find((b) => b.id === brandId) || STATUTORY_DISINFECTANTS_CATALOG[0]!;
+		const brand = resolveDisinfectantBrand(brandId);
 		const defaultConc = brand.availableConcentrations[0];
 		if (defaultConc) {
 			setConcentrationPercent(defaultConc.percent);

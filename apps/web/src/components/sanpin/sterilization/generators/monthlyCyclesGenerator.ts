@@ -15,6 +15,15 @@ export function generateDayCycles(
 	loadMultiplier: number,
 	startCycleCounter: number,
 ): AutoclaveCycleRecord[] {
+	const primarySterilizer = STATUTORY_STERILIZERS[0];
+	const secondarySterilizer = STATUTORY_STERILIZERS[1];
+	const regimeFast = STATUTORY_REGIMES[0];
+	const regimePrion = STATUTORY_REGIMES[1];
+	const regimeDelicate = STATUTORY_REGIMES[2];
+	if (!primarySterilizer || !secondarySterilizer || !regimeFast || !regimePrion || !regimeDelicate) {
+		throw new Error("STATUTORY_STERILIZERS and STATUTORY_REGIMES catalogs must be populated");
+	}
+
 	const pad2 = (n: number) => String(n).padStart(2, "0");
 	const c1Packs = Math.round(16 * loadMultiplier);
 	const c2Packs = Math.round(8 * loadMultiplier);
@@ -26,11 +35,11 @@ export function generateDayCycles(
 			date: dateStr,
 			time: "08:30",
 			cycleNumber: (dayIdx % 4) + 1,
-			sterilizerId: STATUTORY_STERILIZERS[0]!.id,
-			sterilizerCode: STATUTORY_STERILIZERS[0]!.code,
-			sterilizerBrandModel: STATUTORY_STERILIZERS[0]!.brandModel,
+			sterilizerId: primarySterilizer.id,
+			sterilizerCode: primarySterilizer.code,
+			sterilizerBrandModel: primarySterilizer.brandModel,
 			regimeId: "steam_134_5min",
-			regimeNameRu: STATUTORY_REGIMES[0]!.nameRu,
+			regimeNameRu: regimeFast.nameRu,
 			itemsDescriptionRu: "Терапевтические смотровые наборы (зеркала, зонды, гладилки), наконечники",
 			packsCount: c1Packs,
 			packagingType: "kraft_heat_sealed",
@@ -54,11 +63,11 @@ export function generateDayCycles(
 			date: dateStr,
 			time: "11:30",
 			cycleNumber: (dayIdx % 4) + 2,
-			sterilizerId: STATUTORY_STERILIZERS[0]!.id,
-			sterilizerCode: STATUTORY_STERILIZERS[0]!.code,
-			sterilizerBrandModel: STATUTORY_STERILIZERS[0]!.brandModel,
+			sterilizerId: primarySterilizer.id,
+			sterilizerCode: primarySterilizer.code,
+			sterilizerBrandModel: primarySterilizer.brandModel,
 			regimeId: "steam_134_20min_prion",
-			regimeNameRu: STATUTORY_REGIMES[1]!.nameRu,
+			regimeNameRu: regimePrion.nameRu,
 			itemsDescriptionRu: "Хирургический имплантологический набор (элеваторы, распаторы, кюреты)",
 			packsCount: c2Packs,
 			packagingType: "laminated_heat_sealed",
@@ -82,11 +91,11 @@ export function generateDayCycles(
 			date: dateStr,
 			time: "15:15",
 			cycleNumber: (dayIdx % 4) + 3,
-			sterilizerId: STATUTORY_STERILIZERS[1]!.id,
-			sterilizerCode: STATUTORY_STERILIZERS[1]!.code,
-			sterilizerBrandModel: STATUTORY_STERILIZERS[1]!.brandModel,
+			sterilizerId: secondarySterilizer.id,
+			sterilizerCode: secondarySterilizer.code,
+			sterilizerBrandModel: secondarySterilizer.brandModel,
 			regimeId: "steam_121_20min",
-			regimeNameRu: STATUTORY_REGIMES[2]!.nameRu,
+			regimeNameRu: regimeDelicate.nameRu,
 			itemsDescriptionRu: "Слепочные ложки металлические, ретракторы OptraGate, эндодонтические кассеты",
 			packsCount: c3Packs,
 			packagingType: "kraft_self_adhesive",
