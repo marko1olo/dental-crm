@@ -1,0 +1,628 @@
+/**
+ * PostgreSQL 18 Zero-PHI Control Plane Repository (`dente_control_plane`).
+ * Enforces ACID transactions, SELECT ... FOR UPDATE balance/order locks,
+ * BigInt kopecks math, Ed25519 LicenseTokenV2 issuance, and ON DELETE RESTRICT integrity.
+ */
+
+import { createHash, randomBytes } from "node:crypto";
+import {
+	bigintToSafeKopecksNumber,
+	calculateSaasOrderPricingKopecksBigInt,
+	ControlPlaneBillingError,
+	createControlPlaneLogger,
+	type B2BPartnerRecord,
+	type ControlPlaneLogger,
+	type ControlPlaneTenantRecord,
+	type FleetNodeHeartbeatInput,
+	type FleetNodeRecord,
+	type LegalDpaAcceptanceRecord,
+	type PartnerPayoutInput,
+	type PartnerPayoutRecord,
+	type PartnerRegisterInput,
+	type ReserveTenantSlugInput,
+	type SaasCheckoutInput,
+	type TradeInCreditRecord,
+	type WebsiteCheckoutOrderRecord,
+} from "../types/controlPlaneTypes.js";
+import {
+	computeGraceUntilIso,
+	DEFAULT_LICENSE_KEY_ID,
+	getPlanEntitlements,
+	issueLicenseTokenV2,
+} from "../services/licenseTokenV2.js";
+import type { ControlPlanePgClient, ControlPlanePgPool } from "./controlPlanePool.js";
+import {
+	buildSlugSuggestions,
+	computeDefaultDpaTextSha256,
+	hashAccessToken,
+	mapDpaRow,
+	mapOrderRow,
+	mapPartnerRow,
+	mapPayoutRow,
+	mapTradeInRow,
+	readPgErrorCode,
+	readRowBigInt,
+	readRowInt,
+	readRowNullableString,
+	readRowString,
+	UUID_RE,
+	validateOptionalUuid,
+	verifyAccessTokenTimingSafe,
+} from "./controlPlaneRowMappers.js";
+import {
+	reserveTenantSlugInTx,
+	upsertFleetNodeHeartbeatPg,
+} from "./controlPlaneTenantQueries.js";
+
+export {
+	buildSlugSuggestions,
+	computeDefaultDpaTextSha256,
+	hashAccessToken,
+	validateOptionalUuid,
+	verifyAccessTokenTimingSafe,
+};
+
+export interface CreateCheckoutOrderContext {
+	readonly clientIp?: string | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly dpaTextSha256?: string | undefined;
+}
+
+export interface CreateCheckoutOrderResult {
+	readonly order: WebsiteCheckoutOrderRecord;
+	readonly orderAccessToken: string;
+	readonly dpa: LegalDpaAcceptanceRecord;
+	readonly tradeIn: TradeInCreditRecord | null;
+	readonly idempotentReplay?: boolean | undefined;
+}
+
+export interface ConfirmOrderSigningKey {
+	readonly privateKeyPem: string;
+	readonly kid?: string | undefined;
+}
+
+export interface PartnerDashboardResult {
+	readonly partner: B2BPartnerRecord;
+	readonly availableBalanceKopecks: number;
+	readonly payouts: readonly PartnerPayoutRecord[];
+}
+
+export interface ReserveTenantSlugResult {
+	readonly tenant: ControlPlaneTenantRecord;
+	readonly clinicSlug: string;
+	readonly androidPackageId: string | null;
+}
+
+export interface ControlPlaneRepository {
+	registerPartner(
+		input: PartnerRegisterInput,
+	): Promise<B2BPartnerRecord & { readonly partnerAccessToken: string }>;
+	verifyOrderReadToken(orderId: string, token: string | undefined): Promise<boolean>;
+	verifyPartnerReadToken(partnerCode: string, token: string | undefined): Promise<boolean>;
+	getOrderById(orderId: string): Promise<WebsiteCheckoutOrderRecord | null>;
+	getDpaByOrderId(orderId: string): Promise<LegalDpaAcceptanceRecord | null>;
+	getTradeInByOrderId(orderId: string): Promise<TradeInCreditRecord | null>;
+	createCheckoutOrder(
+		input: SaasCheckoutInput,
+		context?: CreateCheckoutOrderContext,
+	): Promise<CreateCheckoutOrderResult>;
+	confirmOrderPaidAndIssueLicense(
+		orderId: string,
+		signingKey: ConfirmOrderSigningKey,
+	): Promise<WebsiteCheckoutOrderRecord>;
+	requestPartnerPayout(
+		partnerCode: string,
+		input: PartnerPayoutInput,
+		context?: { readonly idempotencyKey?: string | undefined },
+	): Promise<PartnerPayoutRecord>;
+	getPartnerDashboard(partnerCode: string): Promise<PartnerDashboardResult>;
+	reserveTenantSlug(input: ReserveTenantSlugInput): Promise<ReserveTenantSlugResult>;
+	upsertFleetNodeHeartbeat(input: FleetNodeHeartbeatInput): Promise<FleetNodeRecord>;
+	close(): Promise<void>;
+}
+
+export class PgControlPlaneRepository implements ControlPlaneRepository {
+	private readonly pool: ControlPlanePgPool;
+	private readonly ownsPool: boolean;
+	private readonly logger: ControlPlaneLogger;
+
+	constructor(options: {
+		readonly pool: ControlPlanePgPool;
+		readonly ownsPool?: boolean | undefined;
+		readonly logger?: ControlPlaneLogger | undefined;
+	}) {
+		this.pool = options.pool;
+		this.ownsPool = options.ownsPool ?? false;
+		this.logger = options.logger ?? createControlPlaneLogger(true);
+	}
+
+	private async withTransaction<T>(fn: (client: ControlPlanePgClient) => Promise<T>): Promise<T> {
+		const client = await this.pool.connect();
+		try {
+			await client.query("BEGIN");
+			const result = await fn(client);
+			await client.query("COMMIT");
+			return result;
+		} catch (err) {
+			try {
+				await client.query("ROLLBACK");
+			} catch (rollbackErr) {
+				this.logger.error(
+					{ err: rollbackErr instanceof Error ? rollbackErr.message : String(rollbackErr) },
+					"Control plane PG transaction rollback failed",
+				);
+			}
+			throw err;
+		} finally {
+			client.release();
+		}
+	}
+
+	async registerPartner(
+		input: PartnerRegisterInput,
+	): Promise<B2BPartnerRecord & { readonly partnerAccessToken: string }> {
+		const normalizedCode = input.partnerCode.toUpperCase();
+		const partnerAccessToken = `dcp_part_${randomBytes(24).toString("base64url")}`;
+		const accessHash = hashAccessToken(partnerAccessToken);
+
+		try {
+			const res = await this.pool.query(
+				`INSERT INTO "b2b_clinic_referrals" (
+					"partner_code", "partner_name", "partner_inn",
+					"partner_access_token_hash", "commission_bps"
+				) VALUES ($1, $2, $3, $4, 2000) RETURNING *`,
+				[normalizedCode, input.partnerName, input.partnerInn, accessHash],
+			);
+			const row = res.rows[0];
+			if (!row) throw new Error("Failed to insert B2B partner row");
+			return { ...mapPartnerRow(row), partnerAccessToken };
+		} catch (err) {
+			if (readPgErrorCode(err) === "23505") {
+				throw new ControlPlaneBillingError(
+					409,
+					"PARTNER_ALREADY_EXISTS",
+					"Партнёр с таким реферальным кодом уже зарегистрирован.",
+				);
+			}
+			throw err;
+		}
+	}
+
+	async verifyOrderReadToken(orderId: string, token: string | undefined): Promise<boolean> {
+		if (!token || !UUID_RE.test(orderId)) return false;
+		const res = await this.pool.query(
+			`SELECT "order_access_token_hash" FROM "website_checkout_orders" WHERE "id" = $1`,
+			[orderId],
+		);
+		const row = res.rows[0];
+		return row ? verifyAccessTokenTimingSafe(token, readRowNullableString(row, "order_access_token_hash")) : false;
+	}
+
+	async verifyPartnerReadToken(partnerCode: string, token: string | undefined): Promise<boolean> {
+		if (!token) return false;
+		const res = await this.pool.query(
+			`SELECT "partner_access_token_hash" FROM "b2b_clinic_referrals" WHERE "partner_code" = $1`,
+			[partnerCode.toUpperCase()],
+		);
+		const row = res.rows[0];
+		return row ? verifyAccessTokenTimingSafe(token, readRowNullableString(row, "partner_access_token_hash")) : false;
+	}
+
+	async getOrderById(orderId: string): Promise<WebsiteCheckoutOrderRecord | null> {
+		if (!UUID_RE.test(orderId)) return null;
+		const res = await this.pool.query(
+			`SELECT * FROM "website_checkout_orders" WHERE "id" = $1`,
+			[orderId],
+		);
+		const row = res.rows[0];
+		return row ? mapOrderRow(row) : null;
+	}
+
+	async getDpaByOrderId(orderId: string): Promise<LegalDpaAcceptanceRecord | null> {
+		if (!UUID_RE.test(orderId)) return null;
+		const res = await this.pool.query(
+			`SELECT * FROM "legal_dpa_acceptances" WHERE "order_id" = $1 ORDER BY "accepted_at" DESC LIMIT 1`,
+			[orderId],
+		);
+		const row = res.rows[0];
+		return row ? mapDpaRow(row) : null;
+	}
+
+	async getTradeInByOrderId(orderId: string): Promise<TradeInCreditRecord | null> {
+		if (!UUID_RE.test(orderId)) return null;
+		const res = await this.pool.query(
+			`SELECT * FROM "trade_in_credits" WHERE "order_id" = $1 ORDER BY "created_at" DESC LIMIT 1`,
+			[orderId],
+		);
+		const row = res.rows[0];
+		return row ? mapTradeInRow(row) : null;
+	}
+
+	async createCheckoutOrder(
+		input: SaasCheckoutInput,
+		context?: CreateCheckoutOrderContext,
+	): Promise<CreateCheckoutOrderResult> {
+		const idempotencyKey = validateOptionalUuid(context?.idempotencyKey, "idempotencyKey");
+		const refCode = input.referralCode?.toUpperCase() ?? null;
+		const hasValidTradeIn = Boolean(
+			(input.paymentMethod === "trade_in" || input.tradeInSourceCrm) &&
+				input.tradeInSourceCrm &&
+				input.tradeInProofRef,
+		);
+		if (input.paymentMethod === "trade_in" && !hasValidTradeIn) {
+			throw new ControlPlaneBillingError(
+				400,
+				"TRADE_IN_PROOF_REQUIRED",
+				"Для скидки Trade-In укажите текущую систему и номер договора/счёта.",
+			);
+		}
+
+		return this.withTransaction(async (client) => {
+			if (idempotencyKey) {
+				const existingRes = await client.query(
+					`SELECT * FROM "website_checkout_orders" WHERE "idempotency_key" = $1`,
+					[idempotencyKey],
+				);
+				const existingOrderRow = existingRes.rows[0];
+				if (existingOrderRow) {
+					const existingOrder = mapOrderRow(existingOrderRow);
+					const dpaRes = await client.query(
+						`SELECT * FROM "legal_dpa_acceptances" WHERE "order_id" = $1 LIMIT 1`,
+						[existingOrder.id],
+					);
+					const dpaRow = dpaRes.rows[0];
+					if (!dpaRow) throw new Error(`Missing DPA record for order ${existingOrder.id}`);
+					const tiRes = await client.query(
+						`SELECT * FROM "trade_in_credits" WHERE "order_id" = $1 LIMIT 1`,
+						[existingOrder.id],
+					);
+					const tiRow = tiRes.rows[0];
+					return {
+						order: existingOrder,
+						orderAccessToken: "",
+						dpa: mapDpaRow(dpaRow),
+						tradeIn: tiRow ? mapTradeInRow(tiRow) : null,
+						idempotentReplay: true,
+					};
+				}
+			}
+
+			let partnerCommissionBps = 0;
+			if (refCode) {
+				const partnerRes = await client.query(
+					`SELECT "commission_bps" FROM "b2b_clinic_referrals" WHERE "partner_code" = $1`,
+					[refCode],
+				);
+				const partnerRow = partnerRes.rows[0];
+				if (!partnerRow) {
+					throw new ControlPlaneBillingError(
+						404,
+						"REFERRAL_PARTNER_NOT_FOUND",
+						"Указанный партнёрский код не найден.",
+					);
+				}
+				partnerCommissionBps = readRowInt(partnerRow, "commission_bps");
+			}
+
+			const pricing = calculateSaasOrderPricingKopecksBigInt({
+				planCode: input.planCode,
+				chairsCount: input.chairsCount,
+				months: input.months,
+				hasValidTradeIn,
+				partnerCommissionBps,
+			});
+
+			const tenantRes = await client.query(
+				`INSERT INTO "control_plane_tenants" ("deployment_mode") VALUES ('cloud_saas') RETURNING "tenant_id"`,
+			);
+			const tenantRow = tenantRes.rows[0];
+			if (!tenantRow) throw new Error("Failed to allocate control_plane_tenants row");
+			const tenantId = readRowString(tenantRow, "tenant_id");
+
+			let invoiceNumber: string | null = null;
+			if (input.paymentMethod === "invoice_inn") {
+				const seqRes = await client.query(
+					`SELECT nextval('"control_plane_invoice_seq"')::text AS seq`,
+				);
+				const seqRow = seqRes.rows[0];
+				if (!seqRow) throw new Error("Failed to advance control_plane_invoice_seq");
+				invoiceNumber = `DN-${new Date().getUTCFullYear()}-${readRowString(seqRow, "seq")}`;
+			}
+
+			const orderAccessToken = `dcp_ord_${randomBytes(24).toString("base64url")}`;
+			const orderInsertRes = await client.query(
+				`INSERT INTO "website_checkout_orders" (
+					"tenant_id", "clinic_name", "inn", "contact_email", "contact_phone",
+					"plan_code", "chairs_count", "months", "payment_method",
+					"gross_amount_kopecks", "trade_in_discount_kopecks",
+					"net_amount_kopecks", "partner_reward_kopecks",
+					"referral_code", "order_access_token_hash", "invoice_number",
+					"status", "payment_url", "idempotency_key"
+				) VALUES (
+					$1, $2, $3, $4, $5, $6, $7, $8, $9,
+					$10::bigint, $11::bigint, $12::bigint, $13::bigint,
+					$14, $15, $16, 'pending_payment', NULL, $17
+				) RETURNING *`,
+				[
+					tenantId, input.clinicName, input.inn, input.contactEmail, input.contactPhone,
+					input.planCode, input.chairsCount, input.months, input.paymentMethod,
+					pricing.grossAmountKopecks.toString(), pricing.tradeInDiscountKopecks.toString(),
+					pricing.netAmountKopecks.toString(), pricing.partnerRewardKopecks.toString(),
+					refCode, hashAccessToken(orderAccessToken), invoiceNumber, idempotencyKey,
+				],
+			);
+			const insertedOrderRow = orderInsertRes.rows[0];
+			if (!insertedOrderRow) throw new Error("Failed to insert website_checkout_orders row");
+			const orderId = readRowString(insertedOrderRow, "id");
+
+			let finalOrderRow = insertedOrderRow;
+			if (input.paymentMethod !== "invoice_inn") {
+				const paymentUrl = `https://pay.dente-crm.ru/checkout/${orderId}?method=${input.paymentMethod}`;
+				const urlUpdateRes = await client.query(
+					`UPDATE "website_checkout_orders" SET "payment_url" = $2 WHERE "id" = $1 RETURNING *`,
+					[orderId, paymentUrl],
+				);
+				finalOrderRow = urlUpdateRes.rows[0] ?? insertedOrderRow;
+			}
+
+			const ipHash = createHash("sha256")
+				.update(context?.clientIp ?? "unknown", "utf8")
+				.digest("hex");
+			const dpaSha256 =
+				context?.dpaTextSha256 ??
+				input.dpaTextSha256 ??
+				computeDefaultDpaTextSha256(input.dpaVersion);
+
+			const dpaRes = await client.query(
+				`INSERT INTO "legal_dpa_acceptances" (
+					"tenant_id", "order_id", "inn", "dpa_version", "dpa_text_sha256",
+					"legal_basis", "accepted_by_email", "ip_hash"
+				) VALUES ($1, $2, $3, $4, $5, '152-ФЗ ч. 3 ст. 6', $6, $7) RETURNING *`,
+				[tenantId, orderId, input.inn, input.dpaVersion, dpaSha256, input.contactEmail, ipHash],
+			);
+			const dpaRow = dpaRes.rows[0];
+			if (!dpaRow) throw new Error("Failed to insert legal_dpa_acceptances row");
+
+			let tradeIn: TradeInCreditRecord | null = null;
+			if (hasValidTradeIn && input.tradeInSourceCrm && input.tradeInProofRef) {
+				const tiRes = await client.query(
+					`INSERT INTO "trade_in_credits" (
+						"order_id", "tenant_id", "source_crm", "proof_ref", "discount_kopecks", "status"
+					) VALUES ($1, $2, $3, $4, $5::bigint, 'applied') RETURNING *`,
+					[
+						orderId, tenantId, input.tradeInSourceCrm, input.tradeInProofRef,
+						pricing.tradeInDiscountKopecks.toString(),
+					],
+				);
+				const tiRow = tiRes.rows[0];
+				if (!tiRow) throw new Error("Failed to insert trade_in_credits row");
+				tradeIn = mapTradeInRow(tiRow);
+			}
+
+			return {
+				order: mapOrderRow(finalOrderRow),
+				orderAccessToken,
+				dpa: mapDpaRow(dpaRow),
+				tradeIn,
+			};
+		});
+	}
+
+	async confirmOrderPaidAndIssueLicense(
+		orderId: string,
+		signingKey: ConfirmOrderSigningKey,
+	): Promise<WebsiteCheckoutOrderRecord> {
+		if (!UUID_RE.test(orderId)) {
+			throw new ControlPlaneBillingError(404, "ORDER_NOT_FOUND", "Заказ не найден.");
+		}
+		return this.withTransaction(async (client) => {
+			const orderRes = await client.query(
+				`SELECT * FROM "website_checkout_orders" WHERE "id" = $1 FOR UPDATE`,
+				[orderId],
+			);
+			const row = orderRes.rows[0];
+			if (!row) throw new ControlPlaneBillingError(404, "ORDER_NOT_FOUND", "Заказ не найден.");
+			const existing = mapOrderRow(row);
+			if (existing.status === "paid" && existing.licenseToken) return existing;
+			if (existing.status !== "pending_payment") {
+				throw new ControlPlaneBillingError(
+					409,
+					"ORDER_INVALID_STATE",
+					"Заказ не может быть переведён в статус оплаченного.",
+				);
+			}
+
+			const now = new Date();
+			const expires = new Date(now.getTime());
+			expires.setUTCMonth(expires.getUTCMonth() + existing.months);
+			const issuedAt = now.toISOString();
+			const expiresAt = expires.toISOString();
+			const graceUntil = computeGraceUntilIso(expiresAt);
+			const entitlements = getPlanEntitlements(existing.planCode);
+			const kid = signingKey.kid ?? DEFAULT_LICENSE_KEY_ID;
+
+			const licenseToken = issueLicenseTokenV2(
+				{
+					schemaVersion: 2,
+					kid,
+					tenantId: existing.tenantId,
+					orderId: existing.id,
+					clinicName: existing.clinicName,
+					inn: existing.inn,
+					planCode: existing.planCode,
+					chairsLimit: existing.chairsCount,
+					issuedAt,
+					expiresAt,
+					graceUntil,
+					features: entitlements.features,
+					monthlyAiTokenQuota: entitlements.monthlyAiTokenQuota,
+				},
+				signingKey.privateKeyPem,
+			);
+
+			const updatedOrderRes = await client.query(
+				`UPDATE "website_checkout_orders"
+				SET "status" = 'paid', "paid_at" = $2::timestamptz, "license_token" = $3
+				WHERE "id" = $1 RETURNING *`,
+				[orderId, issuedAt, licenseToken],
+			);
+			const updatedRow = updatedOrderRes.rows[0];
+			if (!updatedRow) throw new Error("Failed to update paid website_checkout_orders row");
+
+			const tokenSha256 = createHash("sha256").update(licenseToken, "utf8").digest("hex");
+			await client.query(
+				`INSERT INTO "license_tokens_v2" (
+					"tenant_id", "order_id", "kid", "schema_version", "token_sha256", "token_raw",
+					"issued_at", "expires_at", "grace_until", "monthly_ai_token_quota", "features_json"
+				) VALUES (
+					$1, $2, $3, 2, $4, $5,
+					$6::timestamptz, $7::timestamptz, $8::timestamptz, $9::bigint, $10::jsonb
+				)`,
+				[
+					existing.tenantId, existing.id, kid, tokenSha256, licenseToken,
+					issuedAt, expiresAt, graceUntil, String(entitlements.monthlyAiTokenQuota),
+					JSON.stringify(entitlements.features),
+				],
+			);
+
+			await client.query(
+				`INSERT INTO "control_plane_subscriptions" (
+					"tenant_id", "plan_code", "latest_order_id", "chairs_limit", "status",
+					"starts_at", "expires_at", "grace_until", "monthly_ai_token_quota"
+				) VALUES (
+					$1, $2, $3, $4, 'active',
+					$5::timestamptz, $6::timestamptz, $7::timestamptz, $8::bigint
+				)
+				ON CONFLICT ("tenant_id") DO UPDATE SET
+					"plan_code" = EXCLUDED."plan_code",
+					"latest_order_id" = EXCLUDED."latest_order_id",
+					"chairs_limit" = EXCLUDED."chairs_limit",
+					"status" = 'active',
+					"starts_at" = EXCLUDED."starts_at",
+					"expires_at" = EXCLUDED."expires_at",
+					"grace_until" = EXCLUDED."grace_until",
+					"monthly_ai_token_quota" = EXCLUDED."monthly_ai_token_quota",
+					"updated_at" = now()`,
+				[
+					existing.tenantId, existing.planCode, existing.id, existing.chairsCount,
+					issuedAt, expiresAt, graceUntil, String(entitlements.monthlyAiTokenQuota),
+				],
+			);
+
+			if (existing.referralCode) {
+				const rewardBig = readRowBigInt(row, "partner_reward_kopecks");
+				const partnerLockRes = await client.query(
+					`SELECT "partner_code" FROM "b2b_clinic_referrals" WHERE "partner_code" = $1 FOR UPDATE`,
+					[existing.referralCode],
+				);
+				if (partnerLockRes.rows[0]) {
+					await client.query(
+						`UPDATE "b2b_clinic_referrals"
+						SET "total_accrued_kopecks" = "total_accrued_kopecks" + $2::bigint,
+							"referred_tenants_count" = "referred_tenants_count" + 1
+						WHERE "partner_code" = $1`,
+						[existing.referralCode, rewardBig.toString()],
+					);
+				}
+			}
+
+			return mapOrderRow(updatedRow);
+		});
+	}
+
+	async requestPartnerPayout(
+		partnerCode: string,
+		input: PartnerPayoutInput,
+		context?: { readonly idempotencyKey?: string | undefined },
+	): Promise<PartnerPayoutRecord> {
+		const normalizedCode = partnerCode.toUpperCase();
+		const idempotencyKey = validateOptionalUuid(context?.idempotencyKey, "idempotencyKey");
+		const requestedBig = BigInt(input.amountKopecks);
+
+		return this.withTransaction(async (client) => {
+			if (idempotencyKey) {
+				const existingRes = await client.query(
+					`SELECT * FROM "partner_payouts" WHERE "idempotency_key" = $1`,
+					[idempotencyKey],
+				);
+				if (existingRes.rows[0]) return mapPayoutRow(existingRes.rows[0]);
+			}
+
+			const partnerRes = await client.query(
+				`SELECT "partner_code", "total_accrued_kopecks", "total_paid_kopecks"
+				FROM "b2b_clinic_referrals" WHERE "partner_code" = $1 FOR UPDATE`,
+				[normalizedCode],
+			);
+			const partnerRow = partnerRes.rows[0];
+			if (!partnerRow) {
+				throw new ControlPlaneBillingError(404, "PARTNER_NOT_FOUND", "Партнёр не найден.");
+			}
+
+			const availableBig =
+				readRowBigInt(partnerRow, "total_accrued_kopecks") -
+				readRowBigInt(partnerRow, "total_paid_kopecks");
+			if (requestedBig > availableBig) {
+				throw new ControlPlaneBillingError(
+					409,
+					"INSUFFICIENT_PARTNER_BALANCE",
+					"Недостаточно начисленных средств для выплаты.",
+				);
+			}
+
+			await client.query(
+				`UPDATE "b2b_clinic_referrals"
+				SET "total_paid_kopecks" = "total_paid_kopecks" + $2::bigint
+				WHERE "partner_code" = $1`,
+				[normalizedCode, requestedBig.toString()],
+			);
+
+			const payoutRes = await client.query(
+				`INSERT INTO "partner_payouts" (
+					"partner_code", "amount_kopecks", "bank_bik", "account_masked", "status", "idempotency_key"
+				) VALUES ($1, $2::bigint, $3, $4, 'requested', $5) RETURNING *`,
+				[normalizedCode, requestedBig.toString(), input.bankBik, `****${input.accountLast4}`, idempotencyKey],
+			);
+			const payoutRow = payoutRes.rows[0];
+			if (!payoutRow) throw new Error("Failed to insert partner_payouts row");
+			return mapPayoutRow(payoutRow);
+		});
+	}
+
+	async getPartnerDashboard(partnerCode: string): Promise<PartnerDashboardResult> {
+		const normalizedCode = partnerCode.toUpperCase();
+		const partnerRes = await this.pool.query(
+			`SELECT * FROM "b2b_clinic_referrals" WHERE "partner_code" = $1`,
+			[normalizedCode],
+		);
+		const partnerRow = partnerRes.rows[0];
+		if (!partnerRow) {
+			throw new ControlPlaneBillingError(404, "PARTNER_NOT_FOUND", "Партнёр не найден.");
+		}
+		const availableBig =
+			readRowBigInt(partnerRow, "total_accrued_kopecks") -
+			readRowBigInt(partnerRow, "total_paid_kopecks");
+		const payoutsRes = await this.pool.query(
+			`SELECT * FROM "partner_payouts" WHERE "partner_code" = $1 ORDER BY "created_at" ASC`,
+			[normalizedCode],
+		);
+		return {
+			partner: mapPartnerRow(partnerRow),
+			availableBalanceKopecks: bigintToSafeKopecksNumber(availableBig, "availableBalanceKopecks"),
+			payouts: payoutsRes.rows.map((row) => mapPayoutRow(row)),
+		};
+	}
+
+	reserveTenantSlug(input: ReserveTenantSlugInput): Promise<ReserveTenantSlugResult> {
+		return this.withTransaction((client) => reserveTenantSlugInTx(client, input));
+	}
+
+	upsertFleetNodeHeartbeat(input: FleetNodeHeartbeatInput): Promise<FleetNodeRecord> {
+		return upsertFleetNodeHeartbeatPg(this.pool, input);
+	}
+
+	async close(): Promise<void> {
+		if (this.ownsPool) {
+			await this.pool.end();
+		}
+	}
+}

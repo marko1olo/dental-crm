@@ -1,0 +1,181 @@
+/**
+ * Zero-PHI Control Plane SaaS Billing Facade.
+ * Backed by PostgreSQL 18 (`PgControlPlaneRepository`) in production (fail-closed
+ * when `isProduction: true` and `CONTROL_PLANE_DATABASE_URL` is missing).
+ * Explicit DI accepts `InMemoryControlPlaneRepository` for isolated unit tests.
+ */
+
+import {
+	createControlPlanePool,
+	resolveControlPlaneDatabaseUrl,
+	type ControlPlanePgPool,
+} from "../db/controlPlanePool.js";
+import {
+	PgControlPlaneRepository,
+	type ConfirmOrderSigningKey,
+	type ControlPlaneRepository,
+	type CreateCheckoutOrderContext,
+	type CreateCheckoutOrderResult,
+	type PartnerDashboardResult,
+	type ReserveTenantSlugResult,
+} from "../db/controlPlaneRepository.js";
+import { InMemoryControlPlaneRepository } from "../db/inMemoryControlPlaneRepository.js";
+import { DEFAULT_LICENSE_KEY_ID } from "./licenseTokenV2.js";
+import {
+	createControlPlaneLogger,
+	type B2BPartnerRecord,
+	type ControlPlaneLogger,
+	type FleetNodeHeartbeatInput,
+	type FleetNodeRecord,
+	type LegalDpaAcceptanceRecord,
+	type PartnerPayoutInput,
+	type PartnerPayoutRecord,
+	type PartnerRegisterInput,
+	type ReserveTenantSlugInput,
+	type SaasCheckoutInput,
+	type TradeInCreditRecord,
+	type WebsiteCheckoutOrderRecord,
+} from "../types/controlPlaneTypes.js";
+
+export interface CreateControlPlaneRepositoryConfig {
+	readonly repository?: ControlPlaneRepository | undefined;
+	readonly pool?: ControlPlanePgPool | undefined;
+	readonly connectionString?: string | undefined;
+	readonly schemaName?: string | undefined;
+	readonly isProduction?: boolean | undefined;
+	readonly silentLogs?: boolean | undefined;
+	readonly logger?: ControlPlaneLogger | undefined;
+}
+
+export function createControlPlaneRepository(
+	config: CreateControlPlaneRepositoryConfig = {},
+	env: NodeJS.ProcessEnv = process.env,
+): ControlPlaneRepository {
+	if (config.repository) {
+		return config.repository;
+	}
+	const logger = config.logger ?? createControlPlaneLogger(Boolean(config.silentLogs));
+	if (config.pool) {
+		return new PgControlPlaneRepository({
+			pool: config.pool,
+			ownsPool: false,
+			logger,
+		});
+	}
+
+	const dbUrl = resolveControlPlaneDatabaseUrl(
+		{
+			connectionString: config.connectionString,
+			isProduction: config.isProduction,
+		},
+		env,
+	);
+	if (dbUrl) {
+		const pool = createControlPlanePool({
+			connectionString: dbUrl,
+			schemaName: config.schemaName,
+			isProduction: true,
+			logger,
+		});
+		return new PgControlPlaneRepository({
+			pool,
+			ownsPool: true,
+			logger,
+		});
+	}
+
+	logger.warn(
+		{},
+		"CONTROL_PLANE_DATABASE_URL is not configured in non-production mode; using InMemoryControlPlaneRepository",
+	);
+	return new InMemoryControlPlaneRepository();
+}
+
+export interface ControlPlaneSaasBillingServiceOptions extends CreateControlPlaneRepositoryConfig {
+	readonly defaultLicenseKeyId?: string | undefined;
+}
+
+export class ControlPlaneSaasBillingService {
+	readonly repository: ControlPlaneRepository;
+	private readonly defaultLicenseKeyId: string;
+
+	constructor(options: ControlPlaneSaasBillingServiceOptions = {}) {
+		this.repository = createControlPlaneRepository(options);
+		this.defaultLicenseKeyId = options.defaultLicenseKeyId ?? DEFAULT_LICENSE_KEY_ID;
+	}
+
+	registerPartner(
+		input: PartnerRegisterInput,
+	): Promise<B2BPartnerRecord & { readonly partnerAccessToken: string }> {
+		return this.repository.registerPartner(input);
+	}
+
+	verifyOrderReadToken(orderId: string, token: string | undefined): Promise<boolean> {
+		return this.repository.verifyOrderReadToken(orderId, token);
+	}
+
+	verifyPartnerReadToken(partnerCode: string, token: string | undefined): Promise<boolean> {
+		return this.repository.verifyPartnerReadToken(partnerCode, token);
+	}
+
+	getOrderById(orderId: string): Promise<WebsiteCheckoutOrderRecord | null> {
+		return this.repository.getOrderById(orderId);
+	}
+
+	getDpaByOrderId(orderId: string): Promise<LegalDpaAcceptanceRecord | null> {
+		return this.repository.getDpaByOrderId(orderId);
+	}
+
+	getTradeInByOrderId(orderId: string): Promise<TradeInCreditRecord | null> {
+		return this.repository.getTradeInByOrderId(orderId);
+	}
+
+	createCheckoutOrder(
+		input: SaasCheckoutInput,
+		serverClientIpOrContext?: string | CreateCheckoutOrderContext,
+	): Promise<CreateCheckoutOrderResult> {
+		const context: CreateCheckoutOrderContext | undefined =
+			typeof serverClientIpOrContext === "string"
+				? { clientIp: serverClientIpOrContext }
+				: serverClientIpOrContext;
+		return this.repository.createCheckoutOrder(input, context);
+	}
+
+	confirmOrderPaidAndIssueLicense(
+		orderId: string,
+		signingKeyOrPem: string | ConfirmOrderSigningKey,
+	): Promise<WebsiteCheckoutOrderRecord> {
+		const signingKey: ConfirmOrderSigningKey =
+			typeof signingKeyOrPem === "string"
+				? { privateKeyPem: signingKeyOrPem, kid: this.defaultLicenseKeyId }
+				: {
+						privateKeyPem: signingKeyOrPem.privateKeyPem,
+						kid: signingKeyOrPem.kid ?? this.defaultLicenseKeyId,
+					};
+		return this.repository.confirmOrderPaidAndIssueLicense(orderId, signingKey);
+	}
+
+	requestPartnerPayout(
+		partnerCode: string,
+		input: PartnerPayoutInput,
+		context?: { readonly idempotencyKey?: string | undefined },
+	): Promise<PartnerPayoutRecord> {
+		return this.repository.requestPartnerPayout(partnerCode, input, context);
+	}
+
+	getPartnerDashboard(partnerCode: string): Promise<PartnerDashboardResult> {
+		return this.repository.getPartnerDashboard(partnerCode);
+	}
+
+	reserveTenantSlug(input: ReserveTenantSlugInput): Promise<ReserveTenantSlugResult> {
+		return this.repository.reserveTenantSlug(input);
+	}
+
+	upsertFleetNodeHeartbeat(input: FleetNodeHeartbeatInput): Promise<FleetNodeRecord> {
+		return this.repository.upsertFleetNodeHeartbeat(input);
+	}
+
+	close(): Promise<void> {
+		return this.repository.close();
+	}
+}

@@ -1,0 +1,365 @@
+import { z } from "zod";
+
+export const SaasPlanCodeSchema = z.enum(["solo", "clinic", "network"]);
+export type SaasPlanCode = z.infer<typeof SaasPlanCodeSchema>;
+
+export const SaasPaymentMethodSchema = z.enum(["sbp", "yookassa", "invoice_inn", "trade_in"]);
+export type SaasPaymentMethod = z.infer<typeof SaasPaymentMethodSchema>;
+
+export const DeploymentModeSchema = z.enum(["cloud_saas", "desktop_relay", "air_gapped"]);
+export type DeploymentMode = z.infer<typeof DeploymentModeSchema>;
+
+export const RamTierSchema = z.enum(["potato", "standard", "pro"]);
+export type RamTier = z.infer<typeof RamTierSchema>;
+
+export const LicenseFeatureFlagSchema = z.enum([
+	"ai_cloud",
+	"revenue_autopilot",
+	"multi_branch",
+	"whitelabel_pwa",
+]);
+export type LicenseFeatureFlag = z.infer<typeof LicenseFeatureFlagSchema>;
+
+export const SaasCheckoutInputSchema = z.object({
+	clinicName: z.string().min(2).max(160),
+	inn: z.string().regex(/^\d{10}(\d{2})?$/),
+	contactEmail: z.string().email().max(160),
+	contactPhone: z.string().min(7).max(32),
+	planCode: SaasPlanCodeSchema,
+	chairsCount: z.number().int().min(1).max(200),
+	months: z.number().int().min(1).max(36).default(12),
+	paymentMethod: SaasPaymentMethodSchema,
+	referralCode: z.string().regex(/^[A-Z0-9_-]{3,32}$/).optional(),
+	tradeInSourceCrm: z.string().min(2).max(80).optional(),
+	tradeInProofRef: z.string().min(4).max(256).optional(),
+	dpaAccepted: z.literal(true),
+	dpaVersion: z.string().min(1).max(32).default("152fz-art6-2026.1"),
+	dpaTextSha256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
+}).strict();
+export type SaasCheckoutInput = z.infer<typeof SaasCheckoutInputSchema>;
+
+export const PartnerRegisterInputSchema = z.object({
+	partnerCode: z.string().regex(/^[A-Z0-9_-]{3,32}$/),
+	partnerName: z.string().min(2).max(160),
+	partnerInn: z.string().regex(/^\d{10}(\d{2})?$/),
+}).strict();
+export type PartnerRegisterInput = z.infer<typeof PartnerRegisterInputSchema>;
+
+export const PartnerPayoutInputSchema = z.object({
+	amountKopecks: z.number().int().positive(),
+	bankBik: z.string().regex(/^\d{9}$/),
+	accountLast4: z.string().regex(/^\d{4}$/),
+}).strict();
+export type PartnerPayoutInput = z.infer<typeof PartnerPayoutInputSchema>;
+
+export const ClinicSlugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/);
+
+export const ReserveTenantSlugInputSchema = z.object({
+	tenantId: z.string().uuid(),
+	clinicSlug: ClinicSlugSchema,
+	androidPackageId: z
+		.string()
+		.regex(/^[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}$/)
+		.max(128)
+		.optional(),
+	appDisplayName: z.string().min(2).max(120).optional(),
+	deploymentMode: DeploymentModeSchema.default("cloud_saas"),
+	tunnelPublicKeyEd25519: z.string().min(32).max(2048).optional(),
+	relayCellId: z.string().min(2).max(64).default("ru-msk-1"),
+}).strict();
+export type ReserveTenantSlugInput = z.infer<typeof ReserveTenantSlugInputSchema>;
+
+export const FleetNodeHeartbeatInputSchema = z.object({
+	tenantId: z.string().uuid(),
+	nodeFingerprint: z.string().min(8).max(128),
+	appVersion: z.string().min(1).max(64),
+	pgVersion: z.string().max(64).optional(),
+	ramTier: RamTierSchema.optional(),
+	lastDrDrillStatus: z.string().max(64).optional(),
+}).strict();
+export type FleetNodeHeartbeatInput = z.infer<typeof FleetNodeHeartbeatInputSchema>;
+
+export interface WebsiteCheckoutOrderRecord {
+	readonly id: string;
+	readonly tenantId: string;
+	readonly clinicName: string;
+	readonly inn: string;
+	readonly contactEmail: string;
+	readonly contactPhone: string;
+	readonly planCode: SaasPlanCode;
+	readonly chairsCount: number;
+	readonly months: number;
+	readonly paymentMethod: SaasPaymentMethod;
+	readonly grossAmountKopecks: number;
+	readonly tradeInDiscountKopecks: number;
+	readonly netAmountKopecks: number;
+	readonly partnerRewardKopecks: number;
+	readonly referralCode: string | null;
+	readonly status: "pending_payment" | "paid" | "failed" | "refunded";
+	readonly paymentUrl: string | null;
+	readonly invoiceNumber: string | null;
+	readonly licenseToken: string | null;
+	readonly createdAt: string;
+	readonly paidAt: string | null;
+}
+
+export interface B2BPartnerRecord {
+	readonly id: string;
+	readonly partnerCode: string;
+	readonly partnerName: string;
+	readonly partnerInn: string;
+	readonly commissionBps: number;
+	readonly totalAccruedKopecks: number;
+	readonly totalPaidKopecks: number;
+	readonly referredTenantsCount: number;
+	readonly createdAt: string;
+}
+
+export interface LegalDpaAcceptanceRecord {
+	readonly id: string;
+	readonly tenantId: string;
+	readonly orderId: string;
+	readonly inn: string;
+	readonly dpaVersion: string;
+	readonly dpaTextSha256: string;
+	readonly legalBasis: "152-ФЗ ч. 3 ст. 6";
+	readonly acceptedByEmail: string;
+	readonly ipHash: string;
+	readonly acceptedAt: string;
+}
+
+export interface TradeInCreditRecord {
+	readonly id: string;
+	readonly orderId: string;
+	readonly tenantId: string;
+	readonly sourceCrm: string;
+	readonly proofRef: string;
+	readonly discountKopecks: number;
+	readonly status: "applied" | "verified" | "rejected";
+	readonly createdAt: string;
+}
+
+export interface PartnerPayoutRecord {
+	readonly id: string;
+	readonly partnerCode: string;
+	readonly amountKopecks: number;
+	readonly bankBik: string;
+	readonly accountMasked: string;
+	readonly status: "requested" | "paid" | "rejected";
+	readonly createdAt: string;
+	readonly paidAt: string | null;
+}
+
+export interface ControlPlaneTenantRecord {
+	readonly tenantId: string;
+	readonly clinicSlug: string | null;
+	readonly androidPackageId: string | null;
+	readonly deploymentMode: DeploymentMode;
+	readonly relayCellId: string;
+	readonly createdAt: string;
+	readonly updatedAt: string;
+}
+
+export interface FleetNodeRecord {
+	readonly id: string;
+	readonly tenantId: string;
+	readonly nodeFingerprint: string;
+	readonly appVersion: string;
+	readonly pgVersion: string | null;
+	readonly ramTier: RamTier | null;
+	readonly lastDrDrillStatus: string | null;
+	readonly lastHeartbeatAt: string;
+}
+
+export interface Ed25519SaasLicenseClaimsV1 {
+	readonly tenantId: string;
+	readonly orderId: string;
+	readonly clinicName: string;
+	readonly inn: string;
+	readonly planCode: SaasPlanCode;
+	readonly chairsLimit: number;
+	readonly issuedAt: string;
+	readonly expiresAt: string;
+}
+
+export interface Ed25519SaasLicenseClaimsV2 extends Ed25519SaasLicenseClaimsV1 {
+	readonly schemaVersion: 2;
+	readonly kid: string;
+	readonly graceUntil: string;
+	readonly features: readonly LicenseFeatureFlag[];
+	readonly monthlyAiTokenQuota: number;
+}
+
+export type Ed25519SaasLicenseClaims = Ed25519SaasLicenseClaimsV1 | Ed25519SaasLicenseClaimsV2;
+
+export interface ControlPlaneLogger {
+	readonly debug: (meta: Record<string, unknown>, message: string) => void;
+	readonly info: (meta: Record<string, unknown>, message: string) => void;
+	readonly warn: (meta: Record<string, unknown>, message: string) => void;
+	readonly error: (meta: Record<string, unknown>, message: string) => void;
+}
+
+export function createControlPlaneLogger(silent = false): ControlPlaneLogger {
+	if (silent) {
+		const noop = (): void => {};
+		return { debug: noop, info: noop, warn: noop, error: noop };
+	}
+	const emit = (
+		level: "debug" | "info" | "warn" | "error",
+		meta: Record<string, unknown>,
+		message: string,
+	): void => {
+		const line = JSON.stringify({
+			ts: new Date().toISOString(),
+			level,
+			service: "control-plane",
+			msg: message,
+			...meta,
+		});
+		if (level === "warn" || level === "error") {
+			process.stderr.write(`${line}\n`);
+			return;
+		}
+		process.stdout.write(`${line}\n`);
+	};
+	return {
+		debug: (meta, message) => emit("debug", meta, message),
+		info: (meta, message) => emit("info", meta, message),
+		warn: (meta, message) => emit("warn", meta, message),
+		error: (meta, message) => emit("error", meta, message),
+	};
+}
+
+export class ControlPlaneBillingError extends Error {
+	readonly statusCode: number;
+	readonly code: string;
+	readonly details: Readonly<Record<string, unknown>> | undefined;
+
+	constructor(
+		statusCode: number,
+		code: string,
+		message: string,
+		details?: Readonly<Record<string, unknown>>,
+	) {
+		super(message);
+		this.name = "ControlPlaneBillingError";
+		this.statusCode = statusCode;
+		this.code = code;
+		this.details = details;
+	}
+}
+
+export class ControlPlaneConfigError extends Error {
+	readonly code: string;
+
+	constructor(code: string, message: string) {
+		super(message);
+		this.name = "ControlPlaneConfigError";
+		this.code = code;
+	}
+}
+
+const PLAN_MONTHLY_BASE_KOPECKS_BIGINT: Readonly<Record<SaasPlanCode, bigint>> = {
+	solo: 290_000n,
+	clinic: 790_000n,
+	network: 1_990_000n,
+};
+
+const PLAN_INCLUDED_CHAIRS: Readonly<Record<SaasPlanCode, number>> = {
+	solo: 3,
+	clinic: 5,
+	network: 12,
+};
+
+const EXTRA_CHAIR_MONTHLY_KOPECKS_BIGINT: Readonly<Record<SaasPlanCode, bigint>> = {
+	solo: 100_000n,
+	clinic: 150_000n,
+	network: 120_000n,
+};
+
+export interface SaasPricingBigInt {
+	readonly grossAmountKopecks: bigint;
+	readonly tradeInDiscountKopecks: bigint;
+	readonly netAmountKopecks: bigint;
+	readonly partnerRewardKopecks: bigint;
+}
+
+export interface SaasPricingNumbers {
+	readonly grossAmountKopecks: number;
+	readonly tradeInDiscountKopecks: number;
+	readonly netAmountKopecks: number;
+	readonly partnerRewardKopecks: number;
+}
+
+export function bigintToSafeKopecksNumber(value: bigint, fieldName: string): number {
+	const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+	const minSafe = BigInt(Number.MIN_SAFE_INTEGER);
+	if (value > maxSafe || value < minSafe) {
+		throw new ControlPlaneBillingError(
+			422,
+			"KOPECKS_EXCEEDS_SAFE_INTEGER",
+			`Сумма ${fieldName} выходит за пределы безопасного JSON-числа.`,
+		);
+	}
+	return Number(value);
+}
+
+/**
+ * Exact BigInt kopecks pricing calculation (zero float / Math.floor rounding drift).
+ */
+export function calculateSaasOrderPricingKopecksBigInt(params: {
+	readonly planCode: SaasPlanCode;
+	readonly chairsCount: number;
+	readonly months: number;
+	readonly hasValidTradeIn: boolean;
+	readonly partnerCommissionBps: number;
+}): SaasPricingBigInt {
+	const baseMonthly = PLAN_MONTHLY_BASE_KOPECKS_BIGINT[params.planCode];
+	const includedChairs = PLAN_INCLUDED_CHAIRS[params.planCode];
+	const extraChairs = BigInt(Math.max(0, Math.trunc(params.chairsCount) - includedChairs));
+	const monthlyTotal = baseMonthly + extraChairs * EXTRA_CHAIR_MONTHLY_KOPECKS_BIGINT[params.planCode];
+	const monthsBig = BigInt(Math.max(1, Math.trunc(params.months)));
+	let gross = monthlyTotal * monthsBig;
+
+	// Annual prepay 15% discount (8500 / 10_000 bps in exact BigInt math)
+	if (params.months >= 12) {
+		gross = (gross * 8500n) / 10_000n;
+	}
+
+	// Trade-in credit: 20% off (2000 bps) when proof of prior CRM subscription is supplied
+	const tradeInDiscountKopecks = params.hasValidTradeIn ? (gross * 2000n) / 10_000n : 0n;
+	const netAmountKopecks = gross > tradeInDiscountKopecks ? gross - tradeInDiscountKopecks : 0n;
+
+	// B2B partner revenue share in exact BigInt basis points
+	const bps = BigInt(Math.max(0, Math.trunc(params.partnerCommissionBps)));
+	const partnerRewardKopecks = bps > 0n ? (netAmountKopecks * bps) / 10_000n : 0n;
+
+	return {
+		grossAmountKopecks: gross,
+		tradeInDiscountKopecks,
+		netAmountKopecks,
+		partnerRewardKopecks,
+	};
+}
+
+export function calculateSaasOrderPricingKopecks(params: {
+	readonly planCode: SaasPlanCode;
+	readonly chairsCount: number;
+	readonly months: number;
+	readonly hasValidTradeIn: boolean;
+	readonly partnerCommissionBps: number;
+}): SaasPricingNumbers {
+	const exact = calculateSaasOrderPricingKopecksBigInt(params);
+	return {
+		grossAmountKopecks: bigintToSafeKopecksNumber(exact.grossAmountKopecks, "grossAmountKopecks"),
+		tradeInDiscountKopecks: bigintToSafeKopecksNumber(
+			exact.tradeInDiscountKopecks,
+			"tradeInDiscountKopecks",
+		),
+		netAmountKopecks: bigintToSafeKopecksNumber(exact.netAmountKopecks, "netAmountKopecks"),
+		partnerRewardKopecks: bigintToSafeKopecksNumber(
+			exact.partnerRewardKopecks,
+			"partnerRewardKopecks",
+		),
+	};
+}

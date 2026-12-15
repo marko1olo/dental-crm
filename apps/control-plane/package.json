@@ -1,0 +1,31 @@
+{
+	"name": "@dental/control-plane",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"main": "dist/index.js",
+	"types": "dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"typecheck": "node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+		"typecheck:tests": "node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.tests.json --noEmit",
+		"test": "node --max-old-space-size=1024 --test-timeout=10000 --import tsx --test \"src/__tests__/*.test.ts\""
+	},
+	"dependencies": {
+		"pg": "^8.15.6",
+		"zod": "^3.24.4"
+	},
+	"devDependencies": {
+		"@types/node": "^26.0.0",
+		"@types/pg": "^8.11.14",
+		"tsx": "^4.19.4",
+		"typescript": "^5.8.3"
+	}
+}

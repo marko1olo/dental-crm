@@ -25,9 +25,15 @@ import {
 	verifyDecodedBinaryFrame,
 } from "./chunkProtocol.js";
 import {
+	parseTrustedProxyCidrsFromEnv,
+	resolveClientIpWithTrustedProxies,
+	type ControlPlaneRepository,
+} from "@dental/control-plane";
+import {
 	parseEd25519PrivateKey,
 	parseEd25519PublicKey,
 	verifyBearerTokenTimingSafe,
+	verifyBytesEd25519,
 	verifyHandshakeProof,
 } from "./ed25519Auth.js";
 import { createRelayLogger, serializeRelayError, type RelayLogger } from "./logger.js";
@@ -35,6 +41,7 @@ import { RelayRegistry, type EdgeClinicConnection } from "./relayRegistry.js";
 import {
 	PartnerPayoutInputSchema,
 	PartnerRegisterInputSchema,
+	ReserveTenantSlugInputSchema,
 	SaasCheckoutInputSchema,
 } from "./controlPlane/controlPlaneSchema.js";
 import {
@@ -58,6 +65,12 @@ export interface CloudRelayServerConfig {
 	readonly onLog?: ((entry: Record<string, unknown>, serialized: string) => void) | undefined;
 	readonly controlPlaneAdminSecret?: string | undefined;
 	readonly saasLicensePrivateKeyPem?: string | undefined;
+	readonly saasLicenseKeyId?: string | undefined;
+	readonly controlPlaneDatabaseUrl?: string | undefined;
+	readonly controlPlaneRepository?: ControlPlaneRepository | undefined;
+	readonly controlPlaneRequireDatabase?: boolean | undefined;
+	readonly trustedProxyCidrs?: readonly string[] | undefined;
+	readonly controlPlaneRateLimitPerMinute?: number | undefined;
 	readonly aiGateway?: AiGatewayRouterConfig | undefined;
 }
 
@@ -171,8 +184,10 @@ export class CloudRelayServer {
 	private readonly wss: WebSocketServer;
 	private readonly relayPrivateKey: KeyObject | undefined;
 	private readonly relayPublicKey: KeyObject | undefined;
-	readonly saasBilling = new ControlPlaneSaasBillingService();
+	readonly saasBilling: ControlPlaneSaasBillingService;
 	readonly aiGateway: AiGatewayRouter;
+	private readonly trustedProxyCidrs: readonly string[];
+	private readonly controlPlaneRateLimitPerMinute: number;
 	private readonly controlPlaneIpRateLimits = new BoundedTtlMap<string, number>({
 		maxEntries: 20_000,
 		ttlMs: 60_000,
@@ -186,6 +201,16 @@ export class CloudRelayServer {
 			service: "cloud-relay",
 			silent: Boolean(config.silentLogs),
 			onLog: config.onLog,
+		});
+		this.trustedProxyCidrs = config.trustedProxyCidrs ?? [];
+		this.controlPlaneRateLimitPerMinute = config.controlPlaneRateLimitPerMinute ?? 30;
+		this.saasBilling = new ControlPlaneSaasBillingService({
+			repository: config.controlPlaneRepository,
+			connectionString: config.controlPlaneDatabaseUrl,
+			isProduction: config.controlPlaneRequireDatabase,
+			silentLogs: config.silentLogs,
+			logger: this.logger,
+			defaultLicenseKeyId: config.saasLicenseKeyId,
 		});
 		this.registry = new RelayRegistry();
 		this.aiGateway = new AiGatewayRouter(config.aiGateway ?? {}, this.logger);
@@ -268,6 +293,7 @@ export class CloudRelayServer {
 				this.httpServer.close(() => resolve());
 			});
 		});
+		await this.saasBilling.close();
 		this.started = false;
 	}
 
@@ -757,7 +783,7 @@ export class CloudRelayServer {
 		return verifyBearerTokenTimingSafe(provided, expected);
 	}
 
-	private async readLimitedJsonBody(req: IncomingMessage, maxBytes = 64 * 1024): Promise<unknown> {
+	private async readLimitedBodyText(req: IncomingMessage, maxBytes = 64 * 1024): Promise<string> {
 		const chunks: Buffer[] = [];
 		let total = 0;
 		for await (const chunk of req) {
@@ -768,16 +794,61 @@ export class CloudRelayServer {
 			}
 			chunks.push(buf);
 		}
-		const raw = Buffer.concat(chunks).toString("utf8").trim();
+		return Buffer.concat(chunks).toString("utf8").trim();
+	}
+
+	private async readLimitedJsonBody(req: IncomingMessage, maxBytes = 64 * 1024): Promise<unknown> {
+		const raw = await this.readLimitedBodyText(req, maxBytes);
 		if (!raw) return {};
 		return JSON.parse(raw);
 	}
 
-	private isControlPlaneRateLimited(req: IncomingMessage, maxPerMinute = 30): boolean {
-		const ip = req.socket.remoteAddress ?? "unknown";
+	private readOptionalHeaderString(req: IncomingMessage, headerName: string): string | undefined {
+		const raw = req.headers[headerName];
+		if (typeof raw === "string") {
+			const trimmed = raw.trim();
+			return trimmed.length > 0 ? trimmed : undefined;
+		}
+		return undefined;
+	}
+
+	private isControlPlaneRateLimited(
+		req: IncomingMessage,
+		maxPerMinute = this.controlPlaneRateLimitPerMinute,
+	): boolean {
+		const ip = resolveClientIpWithTrustedProxies(req, this.trustedProxyCidrs);
 		const count = (this.controlPlaneIpRateLimits.get(ip) ?? 0) + 1;
 		this.controlPlaneIpRateLimits.set(ip, count);
 		return count > maxPerMinute;
+	}
+
+	private verifyNodeSlugReservationSignature(
+		req: IncomingMessage,
+		rawBody: string,
+		tenantId: string,
+		bodyPublicKeyPem: string | undefined,
+	): boolean {
+		const sigB64 = this.readOptionalHeaderString(req, "x-dente-node-signature");
+		const tsRaw = this.readOptionalHeaderString(req, "x-dente-node-timestamp");
+		if (!sigB64 || !tsRaw) return false;
+		const tsMs = Number(tsRaw);
+		if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
+			return false;
+		}
+		const publicKeyPem = this.config.clinicPublicKeys?.[tenantId] ?? bodyPublicKeyPem;
+		if (!publicKeyPem) return false;
+		const canonical = Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsRaw}:${rawBody}`, "utf8");
+		return verifyBytesEd25519(
+			canonical,
+			Buffer.from(sigB64, "base64url"),
+			publicKeyPem,
+			(err) => {
+				this.logger.warn(
+					{ tenantId, err: serializeRelayError(err) },
+					"Node Ed25519 slug reservation signature verification error",
+				);
+			},
+		);
 	}
 
 	private async handleControlPlaneHttpRequest(
@@ -786,11 +857,43 @@ export class CloudRelayServer {
 		rawUrl: string,
 	): Promise<void> {
 		const pathOnly = rawUrl.split("?")[0] ?? "/";
-		const readAccessHeader = req.headers["x-control-plane-access-token"];
-		const readAccessToken =
-			typeof readAccessHeader === "string" ? readAccessHeader : undefined;
+		const readAccessToken = this.readOptionalHeaderString(req, "x-control-plane-access-token");
+		const idempotencyKey = this.readOptionalHeaderString(req, "idempotency-key");
 
 		try {
+			if (req.method === "POST" && pathOnly === "/api/control-plane/tenants/reserve-slug") {
+				if (this.isControlPlaneRateLimited(req)) {
+					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" });
+					return;
+				}
+				const rawText = await this.readLimitedBodyText(req);
+				const body: unknown = rawText ? JSON.parse(rawText) : {};
+				const parsed = ReserveTenantSlugInputSchema.safeParse(body);
+				if (!parsed.success) {
+					sendJson(res, 400, { ok: false, error: "VALIDATION_ERROR", issues: parsed.error.issues });
+					return;
+				}
+				const authorized =
+					this.isControlPlaneAdminAuthorized(req) ||
+					this.verifyNodeSlugReservationSignature(
+						req,
+						rawText,
+						parsed.data.tenantId,
+						parsed.data.tunnelPublicKeyEd25519,
+					);
+				if (!authorized) {
+					sendJson(res, 403, {
+						ok: false,
+						error: "FORBIDDEN",
+						message: "Требуется подпись Ed25519 ноды клиники или авторизация control plane.",
+					});
+					return;
+				}
+				const reserved = await this.saasBilling.reserveTenantSlug(parsed.data);
+				sendJson(res, 201, { ok: true, data: reserved });
+				return;
+			}
+
 			if (req.method === "POST" && pathOnly === "/api/control-plane/partner/register") {
 				if (this.isControlPlaneRateLimited(req)) {
 					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" });
@@ -802,7 +905,7 @@ export class CloudRelayServer {
 					sendJson(res, 400, { ok: false, error: "VALIDATION_ERROR", issues: parsed.error.issues });
 					return;
 				}
-				const partner = this.saasBilling.registerPartner(parsed.data);
+				const partner = await this.saasBilling.registerPartner(parsed.data);
 				sendJson(res, 201, { ok: true, data: partner });
 				return;
 			}
@@ -818,10 +921,11 @@ export class CloudRelayServer {
 					sendJson(res, 400, { ok: false, error: "VALIDATION_ERROR", issues: parsed.error.issues });
 					return;
 				}
-				const result = this.saasBilling.createCheckoutOrder(
-					parsed.data,
-					req.socket.remoteAddress ?? undefined,
-				);
+				const clientIp = resolveClientIpWithTrustedProxies(req, this.trustedProxyCidrs);
+				const result = await this.saasBilling.createCheckoutOrder(parsed.data, {
+					clientIp,
+					idempotencyKey,
+				});
 				sendJson(res, 201, { ok: true, data: result });
 				return;
 			}
@@ -843,9 +947,12 @@ export class CloudRelayServer {
 					});
 					return;
 				}
-				const order = this.saasBilling.confirmOrderPaidAndIssueLicense(
+				const order = await this.saasBilling.confirmOrderPaidAndIssueLicense(
 					confirmMatch[1],
-					signingKey,
+					{
+						privateKeyPem: signingKey,
+						kid: this.config.saasLicenseKeyId,
+					},
 				);
 				sendJson(res, 200, { ok: true, data: order });
 				return;
@@ -856,12 +963,12 @@ export class CloudRelayServer {
 				const orderId = orderGetMatch[1];
 				const authorized =
 					this.isControlPlaneAdminAuthorized(req) ||
-					this.saasBilling.verifyOrderReadToken(orderId, readAccessToken);
+					(await this.saasBilling.verifyOrderReadToken(orderId, readAccessToken));
 				if (!authorized) {
 					sendJson(res, 403, { ok: false, error: "FORBIDDEN", message: "Требуется токен доступа к заказу." });
 					return;
 				}
-				const order = this.saasBilling.orders.get(orderId);
+				const order = await this.saasBilling.getOrderById(orderId);
 				if (!order) {
 					sendJson(res, 404, { ok: false, error: "ORDER_NOT_FOUND" });
 					return;
@@ -882,7 +989,11 @@ export class CloudRelayServer {
 					sendJson(res, 400, { ok: false, error: "VALIDATION_ERROR", issues: parsed.error.issues });
 					return;
 				}
-				const payout = this.saasBilling.requestPartnerPayout(partnerPayoutMatch[1], parsed.data);
+				const payout = await this.saasBilling.requestPartnerPayout(
+					partnerPayoutMatch[1],
+					parsed.data,
+					{ idempotencyKey },
+				);
 				sendJson(res, 201, { ok: true, data: payout });
 				return;
 			}
@@ -892,12 +1003,12 @@ export class CloudRelayServer {
 				const partnerCode = partnerDashMatch[1];
 				const authorized =
 					this.isControlPlaneAdminAuthorized(req) ||
-					this.saasBilling.verifyPartnerReadToken(partnerCode, readAccessToken);
+					(await this.saasBilling.verifyPartnerReadToken(partnerCode, readAccessToken));
 				if (!authorized) {
 					sendJson(res, 403, { ok: false, error: "FORBIDDEN", message: "Требуется токен партнёра." });
 					return;
 				}
-				const dash = this.saasBilling.getPartnerDashboard(partnerCode);
+				const dash = await this.saasBilling.getPartnerDashboard(partnerCode);
 				sendJson(res, 200, { ok: true, data: dash });
 				return;
 			}
@@ -905,7 +1016,12 @@ export class CloudRelayServer {
 			sendJson(res, 404, { ok: false, error: "CONTROL_PLANE_ROUTE_NOT_FOUND" });
 		} catch (err) {
 			if (err instanceof ControlPlaneBillingError) {
-				sendJson(res, err.statusCode, { ok: false, error: err.code, message: err.message });
+				sendJson(res, err.statusCode, {
+					...(err.details ?? {}),
+					ok: false,
+					error: err.code,
+					message: err.message,
+				});
 				return;
 			}
 			if (err instanceof SyntaxError) {
@@ -959,5 +1075,12 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 		requestTimeoutMs: Number(process.env.CLOUD_RELAY_TIMEOUT_MS || 60_000),
 		controlPlaneAdminSecret: process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET || undefined,
 		saasLicensePrivateKeyPem: process.env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM || undefined,
+		saasLicenseKeyId: process.env.DENTE_SAAS_LICENSE_KEY_ID || undefined,
+		controlPlaneDatabaseUrl: process.env.CONTROL_PLANE_DATABASE_URL || undefined,
+		controlPlaneRequireDatabase:
+			process.env.CONTROL_PLANE_REQUIRE_DB === "true" ||
+			process.env.NODE_ENV === "production",
+		trustedProxyCidrs: parseTrustedProxyCidrsFromEnv(process.env),
+		controlPlaneRateLimitPerMinute: Number(process.env.CONTROL_PLANE_RATE_LIMIT_PER_MIN || 30),
 	};
 }

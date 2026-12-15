@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import {
 	ALLOWED_RELAY_ROUTES,
@@ -7,6 +8,7 @@ import {
 	evaluateRelayRouteAccess,
 	generateEd25519KeyPair,
 	isRouteAllowedForRelay,
+	signBytesEd25519,
 	verifyEd25519SaasLicense,
 	type CloudRelayServer,
 } from "../src/index.js";
@@ -79,6 +81,12 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 		assert.ok(CONTROL_PLANE_DDL_SQL.includes("legal_dpa_acceptances"));
 		assert.ok(CONTROL_PLANE_DDL_SQL.includes("trade_in_credits"));
 		assert.ok(CONTROL_PLANE_DDL_SQL.includes("partner_payouts"));
+		assert.ok(CONTROL_PLANE_DDL_SQL.includes("control_plane_tenants"));
+		assert.ok(CONTROL_PLANE_DDL_SQL.includes("fleet_nodes_global"));
+		assert.ok(CONTROL_PLANE_DDL_SQL.includes("license_tokens_v2"));
+		assert.ok(CONTROL_PLANE_DDL_SQL.includes("DEFAULT uuidv7()"));
+		assert.ok(CONTROL_PLANE_DDL_SQL.includes("ON DELETE RESTRICT"));
+		assert.ok(!CONTROL_PLANE_DDL_SQL.includes("ON DELETE CASCADE"));
 		assert.ok(!CONTROL_PLANE_DDL_SQL.includes("patients"));
 		assert.ok(!CONTROL_PLANE_DDL_SQL.includes("diagnosis"));
 
@@ -173,7 +181,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 		const confirmJson: unknown = await confirmRes.json();
 		const paidOrder = getField(confirmJson, "data");
 		const licenseToken = String(getField(paidOrder, "licenseToken"));
-		assert.ok(licenseToken.startsWith("DENTE1."));
+		assert.ok(licenseToken.startsWith("DENTE2."));
 
 		const verifiedClaims = verifyEd25519SaasLicense(
 			licenseToken,
@@ -183,6 +191,9 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 		assert.equal(verifiedClaims.orderId, orderId);
 		assert.equal(verifiedClaims.inn, "6316000123");
 		assert.equal(verifiedClaims.chairsLimit, 6);
+		assert.ok("schemaVersion" in verifiedClaims && verifiedClaims.schemaVersion === 2);
+		assert.equal(verifiedClaims.monthlyAiTokenQuota, 5_000_000);
+		assert.ok(Date.parse(verifiedClaims.graceUntil) > Date.parse(verifiedClaims.expiresAt));
 
 		// 5. Partner payout request
 		const payoutRes = await fetch(`${baseUrl}/api/control-plane/partner/DENTPRO20/payout`, {
@@ -200,5 +211,178 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 		assert.equal(payoutRes.status, 201);
 		const payoutJson: unknown = await payoutRes.json();
 		assert.equal(getField(getField(payoutJson, "data"), "accountMasked"), "****4321");
+	});
+
+	it("enforces anti-spoof TRUST_PROXY_CIDRS rate-limit: ignores forged X-Forwarded-For without trust, isolates clinics behind Caddy", async () => {
+		// Server A: NO trusted proxies -> forged X-Forwarded-For MUST NOT bypass rate limit
+		const untrustedServer = createCloudRelayServer({
+			host: "127.0.0.1",
+			port: 0,
+			silentLogs: true,
+			trustedProxyCidrs: [],
+			controlPlaneRateLimitPerMinute: 2,
+		});
+		const infoA = await untrustedServer.start();
+		const urlA = `http://127.0.0.1:${infoA.port}`;
+		try {
+			for (let i = 1; i <= 2; i += 1) {
+				const res = await fetch(`${urlA}/api/control-plane/partner/register`, {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						"x-forwarded-for": `198.51.100.${i}`,
+					},
+					body: JSON.stringify({
+						partnerCode: `UNTRUSTED_${i}`,
+						partnerName: `Партнёр ${i}`,
+						partnerInn: "7707083893",
+					}),
+				});
+				assert.equal(res.status, 201);
+			}
+			// 3rd request spoofs another X-Forwarded-For IP -> MUST still hit 429 on socket 127.0.0.1!
+			const blocked = await fetch(`${urlA}/api/control-plane/partner/register`, {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"x-forwarded-for": "198.51.100.99",
+				},
+				body: JSON.stringify({
+					partnerCode: "UNTRUSTED_3",
+					partnerName: "Партнёр 3",
+					partnerInn: "7707083893",
+				}),
+			});
+			assert.equal(blocked.status, 429);
+		} finally {
+			await untrustedServer.stop();
+		}
+
+		// Server B: Trusts Caddy on 127.0.0.1/32 -> distinct clinics get separate rate-limit buckets,
+		// and prepending a fake left IP in X-Forwarded-For CANNOT bypass the right-most untrusted client bucket!
+		const trustedServer = createCloudRelayServer({
+			host: "127.0.0.1",
+			port: 0,
+			silentLogs: true,
+			trustedProxyCidrs: ["127.0.0.1/32", "::1/128"],
+			controlPlaneRateLimitPerMinute: 2,
+		});
+		const infoB = await trustedServer.start();
+		const urlB = `http://127.0.0.1:${infoB.port}`;
+		try {
+			// Clinic A consumes its 2-request bucket
+			for (let i = 1; i <= 2; i += 1) {
+				const res = await fetch(`${urlB}/api/control-plane/partner/register`, {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						"x-forwarded-for": "198.51.100.10",
+					},
+					body: JSON.stringify({
+						partnerCode: `CLINICA_${i}`,
+						partnerName: `Клиника А ${i}`,
+						partnerInn: "7707083893",
+					}),
+				});
+				assert.equal(res.status, 201);
+			}
+			// Clinic A tries to spoof left-most XFF -> right-most untrusted IP is still 198.51.100.10 -> 429!
+			const spoofAttempt = await fetch(`${urlB}/api/control-plane/partner/register`, {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"x-forwarded-for": "9.9.9.9, 198.51.100.10",
+				},
+				body: JSON.stringify({
+					partnerCode: "CLINICA_SPOOF",
+					partnerName: "Спуф",
+					partnerInn: "7707083893",
+				}),
+			});
+			assert.equal(spoofAttempt.status, 429);
+
+			// Clinic B (198.51.100.20) behind the SAME Caddy 127.0.0.1 gets its own clean bucket -> 201!
+			const clinicBRes = await fetch(`${urlB}/api/control-plane/partner/register`, {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"x-forwarded-for": "198.51.100.20",
+				},
+				body: JSON.stringify({
+					partnerCode: "CLINICB_1",
+					partnerName: "Клиника Б",
+					partnerInn: "7707083893",
+				}),
+			});
+			assert.equal(clinicBRes.status, 201);
+		} finally {
+			await trustedServer.stop();
+		}
+	});
+
+	it("reserves clinic_slug via Ed25519-signed node request and returns 409 SLUG_ALREADY_TAKEN with suggestions", async () => {
+		const nodeKeysA = generateEd25519KeyPair();
+		const nodeKeysB = generateEd25519KeyPair();
+		const tenantA = randomUUID();
+		const tenantB = randomUUID();
+
+		const bodyA = JSON.stringify({
+			tenantId: tenantA,
+			clinicSlug: "dente-samara",
+			androidPackageId: "ru.dentecrm.samara",
+			deploymentMode: "desktop_relay",
+			tunnelPublicKeyEd25519: nodeKeysA.publicKeyPem,
+		});
+		// Unsigned request -> 403 FORBIDDEN
+		const unsignedRes = await fetch(`${baseUrl}/api/control-plane/tenants/reserve-slug`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: bodyA,
+		});
+		assert.equal(unsignedRes.status, 403);
+
+		// Valid Ed25519-signed request -> 201 Created
+		const tsA = String(Date.now());
+		const sigA = signBytesEd25519(
+			Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsA}:${bodyA}`, "utf8"),
+			nodeKeysA.privateKeyPem,
+		).toString("base64url");
+		const resA = await fetch(`${baseUrl}/api/control-plane/tenants/reserve-slug`, {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				"x-dente-node-timestamp": tsA,
+				"x-dente-node-signature": sigA,
+			},
+			body: bodyA,
+		});
+		assert.equal(resA.status, 201);
+
+		// Collision by Tenant B -> 409 SLUG_ALREADY_TAKEN with free suggestions
+		const bodyB = JSON.stringify({
+			tenantId: tenantB,
+			clinicSlug: "dente-samara",
+			deploymentMode: "cloud_saas",
+			tunnelPublicKeyEd25519: nodeKeysB.publicKeyPem,
+		});
+		const tsB = String(Date.now());
+		const sigB = signBytesEd25519(
+			Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsB}:${bodyB}`, "utf8"),
+			nodeKeysB.privateKeyPem,
+		).toString("base64url");
+		const resB = await fetch(`${baseUrl}/api/control-plane/tenants/reserve-slug`, {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				"x-dente-node-timestamp": tsB,
+				"x-dente-node-signature": sigB,
+			},
+			body: bodyB,
+		});
+		assert.equal(resB.status, 409);
+		const jsonB: unknown = await resB.json();
+		assert.equal(getField(jsonB, "error"), "SLUG_ALREADY_TAKEN");
+		const suggested = getField(jsonB, "suggestedSlugs");
+		assert.ok(Array.isArray(suggested) && suggested.includes("dente-samara-2"));
 	});
 });

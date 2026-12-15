@@ -10,3 +10,12 @@ export * from "./services/manifestSigner.js";
 export * from "./services/licenseAuthGuard.js";
 export * from "./services/rfPolicyRouter.js";
 export * from "./routes/aiGateway.js";
+export {
+	DEFAULT_LOCAL_TRUSTED_PROXY_CIDRS,
+	isIpInCidr,
+	isIpInTrustedProxies,
+	normalizeIpAddress,
+	parseTrustedProxyCidrsFromEnv,
+	resolveClientIpWithTrustedProxies,
+	type ClientIpRequestLike,
+} from "@dental/control-plane";

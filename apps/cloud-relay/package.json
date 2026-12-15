@@ -13,6 +13,8 @@
 		"test": "node --max-old-space-size=1024 --test-timeout=10000 --import tsx --test \"tests/*.test.ts\""
 	},
 	"dependencies": {
+		"@dental/control-plane": "*",
+		"pg": "^8.15.6",
 		"ws": "^8.21.0",
 		"zod": "^3.24.4"
 	},
