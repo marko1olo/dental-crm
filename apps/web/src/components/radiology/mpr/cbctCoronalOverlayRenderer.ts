@@ -163,8 +163,9 @@ export function drawCoronalMprOverlay(
 
 		if (interpolatedNerve3D.length > 1) {
 			for (let i = 0; i < interpolatedNerve3D.length - 1; i++) {
-				const p1 = interpolatedNerve3D[i]!;
-				const p2 = interpolatedNerve3D[i + 1]!;
+				const p1 = interpolatedNerve3D[i];
+				const p2 = interpolatedNerve3D[i + 1];
+				if (!p1 || !p2) continue;
 				const midY = (p1.y + p2.y) / 2.0;
 				const deltaY = Math.abs(midY - crosshairMm.y);
 				const gating = calculateNerveDistanceGating(deltaY);
@@ -199,7 +200,8 @@ export function drawCoronalMprOverlay(
 
 		ctx.setLineDash([]);
 		for (let i = 0; i < nervePoints.length; i++) {
-			const pt = nervePoints[i]!;
+			const pt = nervePoints[i];
+			if (!pt) continue;
 			const deltaY = Math.abs(pt.y - crosshairMm.y);
 			const gating = calculateNerveDistanceGating(deltaY);
 

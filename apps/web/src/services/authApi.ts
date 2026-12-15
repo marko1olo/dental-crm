@@ -164,7 +164,7 @@ export async function acceptInviteApi(input: AcceptInviteInput): Promise<AcceptI
 	const staffToken = typeof data.staffToken === "string" ? data.staffToken : "";
 	const user = isPlainRecord(data.user) ? data.user : null;
 	const organizationId = user && typeof user.organizationId === "string" ? user.organizationId : "";
-	if (!clinicToken || !staffToken || !user || !organizationId) {
+	if (!staffToken || !clinicToken || !user || !organizationId) {
 		throw new HttpResponseError("Сервер вернул неполные данные приглашения", res.status);
 	}
 	return {
@@ -248,7 +248,7 @@ export async function registerClinicApi(
 	const staffToken = typeof data.staffToken === "string" ? data.staffToken : "";
 	const organizationId = typeof data.organizationId === "string" ? data.organizationId : "";
 	const userId = typeof data.userId === "string" ? data.userId : undefined;
-	if (!clinicToken || !staffToken || !organizationId) {
+	if (!staffToken || !clinicToken || !organizationId) {
 		throw new HttpResponseError("Сервер вернул неполные данные регистрации", res.status);
 	}
 	return {

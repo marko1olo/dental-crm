@@ -28,11 +28,15 @@ export function findDensityPeaks(
 	const threshold = maxVal * minRelativeThreshold;
 	const peaks: ZPeak[] = [];
 	for (let i = 1; i < profile.length - 1; i++) {
-		const prev = extractor(profile[i - 1]!);
-		const cur = extractor(profile[i]!);
-		const next = extractor(profile[i + 1]!);
+		const prevItem = profile[i - 1];
+		const curItem = profile[i];
+		const nextItem = profile[i + 1];
+		if (!prevItem || !curItem || !nextItem) continue;
+		const prev = extractor(prevItem);
+		const cur = extractor(curItem);
+		const next = extractor(nextItem);
 		if (cur >= prev && cur >= next && cur >= threshold) {
-			peaks.push({ zIndex: profile[i]!.zIndex, zMm: profile[i]!.zMm, score: cur });
+			peaks.push({ zIndex: curItem.zIndex, zMm: curItem.zMm, score: cur });
 		}
 	}
 	return peaks;

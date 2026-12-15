@@ -174,7 +174,7 @@ export function syncDecodeDicomSlices(
 			if (bitsStored >= 16) {
 				if (isLinearInteger) {
 					for (let i = 0; i < sliceVoxelCount; i++) {
-						const val = (rawSlice[i]! + intIntercept) | 0;
+						const val = ((rawSlice[i] ?? 0) + intIntercept) | 0;
 						const hu = val < -32768 ? -32768 : val > 32767 ? 32767 : val;
 						sliceData[i] = hu;
 						if (hu < localMin) localMin = hu;
@@ -182,7 +182,7 @@ export function syncDecodeDicomSlices(
 					}
 				} else {
 					for (let i = 0; i < sliceVoxelCount; i++) {
-						let val = rawSlice[i]!;
+						let val = rawSlice[i] ?? 0;
 						if (isSigned) val = (val << 16) >> 16;
 						const hu = Math.round(val * slope + intercept);
 						const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
@@ -193,7 +193,7 @@ export function syncDecodeDicomSlices(
 				}
 			} else {
 				for (let i = 0; i < sliceVoxelCount; i++) {
-					let val = rawSlice[i]! & mask;
+					let val = (rawSlice[i] ?? 0) & mask;
 					if (isSigned && (val & signBit) !== 0) val -= signExt;
 					const hu = isLinearInteger
 						? ((val + intIntercept) | 0)
@@ -211,7 +211,7 @@ export function syncDecodeDicomSlices(
 				const srcRowOffset = srcY * width;
 				for (let x = 0; x < width; x++) {
 					const srcX = flipX ? width - 1 - x : x;
-					const raw = rawSlice[srcRowOffset + srcX]!;
+					const raw = rawSlice[srcRowOffset + srcX] ?? 0;
 					let val = bitsStored < 16 ? raw & mask : raw;
 					if (isSigned) {
 						if (bitsStored < 16) {
@@ -276,7 +276,8 @@ export function syncGenerateProgressiveLod(
 	let maxHU = -32768;
 
 	for (let lz = 0; lz < lodDepth; lz++) {
-		const sliceItem = payload.sampledSlices[lz]!;
+		const sliceItem = payload.sampledSlices[lz];
+		if (!sliceItem) continue;
 		const buf = sliceItem.buffer;
 		const off = sliceItem.pixelDataByteOffset;
 		const srcSliceVoxelCount = payload.width * payload.height;
@@ -305,7 +306,7 @@ export function syncGenerateProgressiveLod(
 			for (let lx = 0; lx < lodWidth; lx++) {
 				const sx = lx * 2;
 				const srcX = payload.flipX ? payload.width - 1 - sx : sx;
-				const raw = rawSlice[srcRow + srcX]!;
+				const raw = rawSlice[srcRow + srcX] ?? 0;
 				let val = bitsStored < 16 ? raw & mask : raw;
 				if (payload.isSigned) {
 					if (bitsStored < 16) {

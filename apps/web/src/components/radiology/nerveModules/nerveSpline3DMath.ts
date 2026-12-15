@@ -10,16 +10,17 @@ import {
 } from "./nerveTypes";
 
 export function calculatePointToNerveDistance3D(point: Point3D, spline: Point3D[]) {
-	if (spline.length === 0) return { distanceMm: Infinity, closestPointIndex: -1 };
+	const firstPt = spline[0];
+	if (!firstPt) return { distanceMm: Infinity, closestPointIndex: -1 };
 	if (spline.length === 1) {
-		const p0 = spline[0]!;
-		return { distanceMm: Number(Math.hypot(point.x - p0.x, point.y - p0.y, point.z - p0.z).toFixed(2)), closestPointIndex: 0 };
+		return { distanceMm: Number(Math.hypot(point.x - firstPt.x, point.y - firstPt.y, point.z - firstPt.z).toFixed(2)), closestPointIndex: 0 };
 	}
 	let minDistance = Infinity;
 	let closestIdx = 0;
 	for (let i = 0; i < spline.length - 1; i++) {
-		const v = spline[i]!;
-		const w = spline[i + 1]!;
+		const v = spline[i];
+		const w = spline[i + 1];
+		if (!v || !w) continue;
 		const vwx = w.x - v.x;
 		const vwy = w.y - v.y;
 		const vwz = w.z - v.z;
@@ -57,10 +58,10 @@ export function evaluateNerveClearance(distanceMm: number, safetyMarginMm = MAND
 }
 
 export function interpolateNerveSpline3D(controlPoints: readonly Point3D[], subdivisions = 12): Point3D[] {
-	if (controlPoints.length === 0) return [];
+	const firstPt = controlPoints[0];
+	if (!firstPt) return [];
 	if (controlPoints.length === 1) {
-		const p0 = controlPoints[0]!;
-		return [{ x: Number(p0.x.toFixed(3)), y: Number(p0.y.toFixed(3)), z: Number(p0.z.toFixed(3)) }];
+		return [{ x: Number(firstPt.x.toFixed(3)), y: Number(firstPt.y.toFixed(3)), z: Number(firstPt.z.toFixed(3)) }];
 	}
 	if (controlPoints.length === 2) {
 		const [p0, p1] = controlPoints;
@@ -76,10 +77,11 @@ export function interpolateNerveSpline3D(controlPoints: readonly Point3D[], subd
 	const n = pts.length;
 	const spline: Point3D[] = [];
 	for (let i = 0; i < n - 1; i++) {
-		const p0 = i > 0 ? pts[i - 1]! : pts[i]!;
-		const p1 = pts[i]!;
-		const p2 = pts[i + 1]!;
-		const p3 = i < n - 2 ? pts[i + 2]! : p2;
+		const p1 = pts[i];
+		const p2 = pts[i + 1];
+		if (!p1 || !p2) continue;
+		const p0 = (i > 0 ? pts[i - 1] : undefined) ?? p1;
+		const p3 = (i < n - 2 ? pts[i + 2] : undefined) ?? p2;
 		for (let step = 0; step < subdivisions; step++) {
 			const t = step / subdivisions;
 			const t2 = t * t;
@@ -89,8 +91,10 @@ export function interpolateNerveSpline3D(controlPoints: readonly Point3D[], subd
 			spline.push({ x: Number(cr(p0.x, p1.x, p2.x, p3.x).toFixed(3)), y: Number(cr(p0.y, p1.y, p2.y, p3.y).toFixed(3)), z: Number(cr(p0.z, p1.z, p2.z, p3.z).toFixed(3)) });
 		}
 	}
-	const last = pts[n - 1]!;
-	spline.push({ x: Number(last.x.toFixed(3)), y: Number(last.y.toFixed(3)), z: Number(last.z.toFixed(3)) });
+	const last = pts[n - 1];
+	if (last) {
+		spline.push({ x: Number(last.x.toFixed(3)), y: Number(last.y.toFixed(3)), z: Number(last.z.toFixed(3)) });
+	}
 	return spline;
 }
 
@@ -98,7 +102,10 @@ export function calculateSplineLength3DMm(points: Point3D[]): number {
 	if (points.length < 2) return 0;
 	let total = 0;
 	for (let i = 0; i < points.length - 1; i++) {
-		total += Math.hypot(points[i + 1]!.x - points[i]!.x, points[i + 1]!.y - points[i]!.y, points[i + 1]!.z - points[i]!.z);
+		const p1 = points[i];
+		const p2 = points[i + 1];
+		if (!p1 || !p2) continue;
+		total += Math.hypot(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
 	}
 	return Number(total.toFixed(2));
 }

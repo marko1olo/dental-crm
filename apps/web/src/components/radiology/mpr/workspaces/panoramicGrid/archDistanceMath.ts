@@ -18,18 +18,22 @@ export function findArchPointAndNormalAtDistance(
 	}
 
 	const lastIdx = vectorField.length - 1;
-	if (distanceAlongArchMm <= vectorField[0]!.distanceAlongArchMm) {
-		const f = vectorField[0]!;
-		return { point: f.point, normal: f.normal, tangent: f.tangent };
+	const firstPt = vectorField[0];
+	const lastPt = vectorField[lastIdx];
+	if (!firstPt || !lastPt) {
+		return { point: { x: 0, y: 0 }, normal: { x: 0, y: 1 }, tangent: { x: 1, y: 0 } };
 	}
-	if (distanceAlongArchMm >= vectorField[lastIdx]!.distanceAlongArchMm) {
-		const l = vectorField[lastIdx]!;
-		return { point: l.point, normal: l.normal, tangent: l.tangent };
+	if (distanceAlongArchMm <= firstPt.distanceAlongArchMm) {
+		return { point: firstPt.point, normal: firstPt.normal, tangent: firstPt.tangent };
+	}
+	if (distanceAlongArchMm >= lastPt.distanceAlongArchMm) {
+		return { point: lastPt.point, normal: lastPt.normal, tangent: lastPt.tangent };
 	}
 
 	for (let i = 0; i < lastIdx; i++) {
-		const n0 = vectorField[i]!;
-		const n1 = vectorField[i + 1]!;
+		const n0 = vectorField[i];
+		const n1 = vectorField[i + 1];
+		if (!n0 || !n1) continue;
 		if (distanceAlongArchMm >= n0.distanceAlongArchMm && distanceAlongArchMm <= n1.distanceAlongArchMm) {
 			const span = n1.distanceAlongArchMm - n0.distanceAlongArchMm;
 			const t = span > 1e-4 ? (distanceAlongArchMm - n0.distanceAlongArchMm) / span : 0;
@@ -57,6 +61,5 @@ export function findArchPointAndNormalAtDistance(
 		}
 	}
 
-	const fallback = vectorField[0]!;
-	return { point: fallback.point, normal: fallback.normal, tangent: fallback.tangent };
+	return { point: firstPt.point, normal: firstPt.normal, tangent: firstPt.tangent };
 }

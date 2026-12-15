@@ -122,12 +122,29 @@ let activeDesktopHotkeyCleanup: (() => void) | null = null;
  * - Esc: closes top modal or drawer.
  * - F11: toggles desktop kiosk / fullscreen mode.
  */
+function isEventListenerTarget(
+	candidate: unknown,
+): candidate is Pick<EventTarget, "addEventListener" | "removeEventListener"> {
+	return (
+		typeof candidate === "object" &&
+		candidate !== null &&
+		"addEventListener" in candidate &&
+		typeof candidate.addEventListener === "function" &&
+		"removeEventListener" in candidate &&
+		typeof candidate.removeEventListener === "function"
+	);
+}
+
+function isKeyboardLikeEvent(event: Event): event is KeyboardEvent {
+	return "key" in event && typeof event.key === "string";
+}
+
 export function registerDesktopHotkeys(
 	handlers: DesktopHotkeyHandlers = {},
 	options: DesktopHotkeyOptions = {},
 ): () => void {
 	const target = options.target ?? (typeof window !== "undefined" ? window : undefined);
-	if (!target || typeof (target as { addEventListener?: unknown }).addEventListener !== "function") {
+	if (!isEventListenerTarget(target)) {
 		return () => {};
 	}
 
@@ -257,7 +274,9 @@ export function registerDesktopHotkeys(
 		});
 	}
 
-	const handleKeyDown = (event: KeyboardEvent) => {
+	const handleKeyDown: EventListener = (rawEvent: Event) => {
+		if (!isKeyboardLikeEvent(rawEvent)) return;
+		const event = rawEvent;
 		const key = event.key ? event.key.toLowerCase() : "";
 		const code = event.code || "";
 		const isCtrlOrMeta = event.ctrlKey || event.metaKey;
@@ -447,17 +466,17 @@ export function registerDesktopHotkeys(
 		}
 	};
 
-	(target as { addEventListener: (type: string, listener: EventListener, options?: boolean) => void })
-		.addEventListener("keydown", handleKeyDown as EventListener, true);
+	target.addEventListener("keydown", handleKeyDown, true);
 
 	return () => {
 		for (const unsub of unsubs) {
 			try {
 				unsub();
-			} catch {}
+			} catch (err: unknown) {
+				logger.warn("[desktopBridge] Hotkey unsubscribe cleanup failed:", err);
+			}
 		}
-		(target as { removeEventListener: (type: string, listener: EventListener, options?: boolean) => void })
-			.removeEventListener("keydown", handleKeyDown as EventListener, true);
+		target.removeEventListener("keydown", handleKeyDown, true);
 	};
 }
 

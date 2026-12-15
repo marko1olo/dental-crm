@@ -56,8 +56,8 @@ export function generateProgressiveLodVolume(
   const srcSliceVoxelCount = width * height;
 
   for (let lz = 0; lz < lodDepth; lz++) {
-    const origZ = sampledIndices[lz]!;
-    const entry = sliceEntries[origZ];
+    const origZ = sampledIndices[lz];
+    const entry = origZ !== undefined ? sliceEntries[origZ] : undefined;
     if (!entry || !entry.buffer) continue;
 
     const offset = entry.header.pixelDataByteOffset;
@@ -84,7 +84,7 @@ export function generateProgressiveLodVolume(
       for (let lx = 0; lx < lodWidth; lx++) {
         const sx = lx * 2;
         const srcX = flipX ? width - 1 - sx : sx;
-        const raw = rawSlice[srcRow + srcX]!;
+        const raw = rawSlice[srcRow + srcX] ?? 0;
         let val = bitsStored < 16 ? raw & mask : raw;
         if (isSigned) {
           if (bitsStored < 16) {

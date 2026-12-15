@@ -42,7 +42,7 @@ export function handleDecodeDicomSlices(msg: DecodeDicomSlicesPayload, postMessa
 			for (let y = 0; y < height; y++) {
 				const srcRow = (flipY ? height - 1 - y : y) * width; const dstRow = y * width;
 				for (let x = 0; x < width; x++) {
-					const raw = rawSlice[srcRow + (flipX ? width - 1 - x : x)]!;
+					const raw = rawSlice[srcRow + (flipX ? width - 1 - x : x)] ?? 0;
 					const clamped = readRawVoxel(raw, bitsStored, mask, isSigned, signBit, signExt, isLin, intInt, slope, intercept);
 					sliceData[dstRow + x] = clamped;
 					if (clamped < localMin) localMin = clamped; if (clamped > localMax) localMax = clamped;
@@ -70,7 +70,9 @@ export function handleGenerateProgressiveLod(msg: GenerateProgressiveLodPayload,
 		let minHU = 32767; let maxHU = -32768;
 
 		for (let lz = 0; lz < lodD; lz++) {
-			const { buffer: buf, pixelDataByteOffset: off } = msg.sampledSlices[lz]!;
+			const sampled = msg.sampledSlices[lz];
+			if (!sampled) continue;
+			const { buffer: buf, pixelDataByteOffset: off } = sampled;
 			const srcCount = msg.width * msg.height;
 			const rawSlice = getRawSlice(buf, off, srcCount, msg.isSigned);
 			const dstZ = lz * (lodW * lodH);
@@ -78,7 +80,7 @@ export function handleGenerateProgressiveLod(msg: GenerateProgressiveLodPayload,
 				const srcRow = (msg.flipY ? msg.height - 1 - ly * 2 : ly * 2) * msg.width;
 				const dstRow = dstZ + ly * lodW;
 				for (let lx = 0; lx < lodW; lx++) {
-					const sx = lx * 2; const raw = rawSlice[srcRow + (msg.flipX ? msg.width - 1 - sx : sx)]!;
+					const sx = lx * 2; const raw = rawSlice[srcRow + (msg.flipX ? msg.width - 1 - sx : sx)] ?? 0;
 					const clamped = readRawVoxel(raw, bitsStored, mask, msg.isSigned, signBit, signExt, isLin, intInt, slope, intercept);
 					lodData[dstRow + lx] = clamped;
 					if (clamped < minHU) minHU = clamped; if (clamped > maxHU) maxHU = clamped;

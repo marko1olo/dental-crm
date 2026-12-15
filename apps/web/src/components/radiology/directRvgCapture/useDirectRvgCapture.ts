@@ -16,7 +16,28 @@ import { useDirectRvgEmrActions } from "./useDirectRvgEmrActions";
 import { useAppStore } from "../../../store/appStore";
 import { useVisitStore } from "../../../store/visitStore";
 import { generateUuidV7 } from "@dental/shared";
+import { z } from "zod";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+
+const aiErrorSchema = z.object({
+	message: z.string().optional(),
+});
+
+const aiAnalysisResponseSchema = z.object({
+	ok: z.boolean().optional(),
+	summary: z.string().optional(),
+	report: z.string().optional(),
+	toothStates: z.record(z.string()).optional(),
+	toothUpdates: z
+		.array(
+			z.object({
+				code: z.string(),
+				state: z.string(),
+				visualRegionNote: z.string().optional(),
+			}),
+		)
+		.optional(),
+});
 
 export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 	const {
@@ -79,21 +100,24 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 				}),
 			});
 			if (!res.ok) {
-				let errBody: { message?: string } = {};
+				let errMessage: string | undefined;
 				try {
-					errBody = (await res.json()) as { message?: string };
+					const rawErr: unknown = await res.json();
+					const parsedErr = aiErrorSchema.safeParse(rawErr);
+					if (parsedErr.success) {
+						errMessage = parsedErr.data.message;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("[useDirectRvgCapture] Failed to parse error JSON:", parseErr);
 				}
-				throw new Error(errBody.message || `HTTP ${res.status}`);
+				throw new Error(errMessage || `HTTP ${res.status}`);
 			}
-			const data = (await res.json()) as {
-				ok?: boolean;
-				summary?: string;
-				report?: string;
-				toothStates?: Record<string, string>;
-				toothUpdates?: Array<{ code: string; state: string; visualRegionNote?: string }>;
-			};
+			const rawJson: unknown = await res.json();
+			const parsedData = aiAnalysisResponseSchema.safeParse(rawJson);
+			if (!parsedData.success) {
+				throw new Error("Некорректный формат ответа ИИ-анализа снимка");
+			}
+			const data = parsedData.data;
 
 			const conclusionText = data.summary?.trim() || data.report?.trim() || `Зуб #${primaryTooth}: визуальный разбор выполнен.`;
 			const aiSummary = `[Визуальное описание]: Зуб #${primaryTooth}. ${conclusionText}`;

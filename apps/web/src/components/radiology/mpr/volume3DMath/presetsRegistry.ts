@@ -3,48 +3,56 @@ import { CBCT_CLINICAL_VOLUME_PRESETS } from "./presetsClinical";
 
 export { CBCT_CLINICAL_VOLUME_PRESETS };
 
+const SKULL_PRESET: Volume3DPresetSpec = {
+	id: "skull",
+	label: "Череп (Кость / Челюсть)",
+	shortLabel: "Череп",
+	description: "Челюстно-лицевой скелет, нижняя и верхняя челюсти, костные структуры (350+ HU)",
+	huMin: 350,
+	huMax: 2000,
+	colorRgb: [242, 232, 214],
+};
+
+const DENSE_BONE_PRESET: Volume3DPresetSpec = {
+	id: "dense_bone",
+	label: "Плотная кость / Зубы",
+	shortLabel: "Плотная",
+	description: "Кортикальная пластинка, зубной ряд, эмаль и дентин (550+ HU)",
+	huMin: 550,
+	huMax: 3000,
+	colorRgb: [255, 252, 240],
+};
+
+const SOFT_TISSUE_PRESET: Volume3DPresetSpec = {
+	id: "soft_tissue",
+	label: "Мягкие ткани (-100..+300 HU)",
+	shortLabel: "Ткани",
+	description: "Слизистая оболочка, десна и контуры мягких тканей лица (-100..+300 HU)",
+	huMin: -100,
+	huMax: 300,
+	colorRgb: [225, 185, 170],
+};
+
+const MIP_PRESET: Volume3DPresetSpec = {
+	id: "mip",
+	label: "MIP (Макс. интенсивность)",
+	shortLabel: "MIP",
+	description: "Проекция максимальной интенсивности по всей глубине объема (250+ HU)",
+	huMin: 250,
+	huMax: 3000,
+	colorRgb: [220, 240, 255],
+};
+
 export const CBCT_VOLUME_3D_PRESETS: readonly Volume3DPresetSpec[] = [
-	{
-		id: "skull",
-		label: "Череп (Кость / Челюсть)",
-		shortLabel: "Череп",
-		description: "Челюстно-лицевой скелет, нижняя и верхняя челюсти, костные структуры (350+ HU)",
-		huMin: 350,
-		huMax: 2000,
-		colorRgb: [242, 232, 214],
-	},
-	{
-		id: "dense_bone",
-		label: "Плотная кость / Зубы",
-		shortLabel: "Плотная",
-		description: "Кортикальная пластинка, зубной ряд, эмаль и дентин (550+ HU)",
-		huMin: 550,
-		huMax: 3000,
-		colorRgb: [255, 252, 240],
-	},
-	{
-		id: "soft_tissue",
-		label: "Мягкие ткани (-100..+300 HU)",
-		shortLabel: "Ткани",
-		description: "Слизистая оболочка, десна и контуры мягких тканей лица (-100..+300 HU)",
-		huMin: -100,
-		huMax: 300,
-		colorRgb: [225, 185, 170],
-	},
-	{
-		id: "mip",
-		label: "MIP (Макс. интенсивность)",
-		shortLabel: "MIP",
-		description: "Проекция максимальной интенсивности по всей глубине объема (250+ HU)",
-		huMin: 250,
-		huMax: 3000,
-		colorRgb: [220, 240, 255],
-	},
+	SKULL_PRESET,
+	DENSE_BONE_PRESET,
+	SOFT_TISSUE_PRESET,
+	MIP_PRESET,
 ] as const;
 
 export const CBCT_EXTENDED_VOLUME_3D_PRESETS: readonly Volume3DPresetSpec[] = [
-	CBCT_VOLUME_3D_PRESETS[0]!,
-	CBCT_VOLUME_3D_PRESETS[1]!,
+	SKULL_PRESET,
+	DENSE_BONE_PRESET,
 	{
 		id: "hard_bone",
 		label: "Hard Bone (Твердая кость / Эмаль)",
@@ -54,8 +62,8 @@ export const CBCT_EXTENDED_VOLUME_3D_PRESETS: readonly Volume3DPresetSpec[] = [
 		huMax: 3000,
 		colorRgb: [255, 255, 250],
 	},
-	CBCT_VOLUME_3D_PRESETS[3]!,
-	CBCT_VOLUME_3D_PRESETS[2]!,
+	MIP_PRESET,
+	SOFT_TISSUE_PRESET,
 	{
 		id: "transparent_skull",
 		label: "Прозрачный череп (X-Ray VR)",
@@ -96,6 +104,6 @@ export function getVolume3DPreset(id: Volume3DPresetId): Volume3DPresetSpec {
 	return (
 		ALL_CBCT_VOLUME_3D_PRESETS.find((p) => p.id === id) ??
 		CBCT_VOLUME_3D_PRESETS.find((p) => p.id === id) ??
-		CBCT_VOLUME_3D_PRESETS[0]!
+		SKULL_PRESET
 	);
 }

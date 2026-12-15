@@ -4,7 +4,7 @@
 
 import type { CanonicalImplantBrandKey, GuidedSurgeryKitSpec } from "./canonicalCatalogTypes";
 
-export const SURGICAL_KITS: Record<string, GuidedSurgeryKitSpec> = {
+export const SURGICAL_KITS = {
 	osstem_oneguide: {
 		kitName: "Osstem OneGuide",
 		sleeveDiameterMm: 5.0,
@@ -77,7 +77,7 @@ export const SURGICAL_KITS: Record<string, GuidedSurgeryKitSpec> = {
 		availableOffsetsMm: [9.0],
 		drillStopSystemRu: "Субкрестальное направленное заглубление ExpertEase 9 мм",
 	},
-};
+} satisfies Record<string, GuidedSurgeryKitSpec>;
 
 export interface CanonicalBrandMeta {
 	readonly key: CanonicalImplantBrandKey;
@@ -87,15 +87,15 @@ export interface CanonicalBrandMeta {
 }
 
 export const BRAND_METAS: Record<CanonicalImplantBrandKey, CanonicalBrandMeta> = {
-	osstem: { key: "osstem", name: "Osstem", country: "Южная Корея", defaultKit: SURGICAL_KITS.osstem_oneguide! },
-	straumann: { key: "straumann", name: "Straumann", country: "Швейцария", defaultKit: SURGICAL_KITS.straumann_guided! },
-	nobel_biocare: { key: "nobel_biocare", name: "Nobel Biocare", country: "Швейцария/США", defaultKit: SURGICAL_KITS.nobel_guide! },
-	dentium: { key: "dentium", name: "Dentium", country: "Южная Корея", defaultKit: SURGICAL_KITS.dentis_simple_guide! },
-	mis: { key: "mis", name: "MIS Implants", country: "Израиль", defaultKit: SURGICAL_KITS.mis_mguide! },
-	astra_tech: { key: "astra_tech", name: "Astra Tech", country: "Швеция", defaultKit: SURGICAL_KITS.astra_facilitate! },
-	zimmer: { key: "zimmer", name: "Zimmer Dental", country: "США", defaultKit: SURGICAL_KITS.zimmer_guided! },
-	megagen: { key: "megagen", name: "Megagen", country: "Южная Корея", defaultKit: SURGICAL_KITS.megagen_r2gate! },
-	biohorizons: { key: "biohorizons", name: "BioHorizons", country: "США", defaultKit: SURGICAL_KITS.osstem_oneguide! },
-	alphabio: { key: "alphabio", name: "Alpha-Bio Tec", country: "Израиль", defaultKit: SURGICAL_KITS.mis_mguide! },
-	ankylos: { key: "ankylos", name: "Ankylos", country: "Германия", defaultKit: SURGICAL_KITS.ankylos_expertease! },
+	osstem: { key: "osstem", name: "Osstem", country: "Южная Корея", defaultKit: SURGICAL_KITS.osstem_oneguide },
+	straumann: { key: "straumann", name: "Straumann", country: "Швейцария", defaultKit: SURGICAL_KITS.straumann_guided },
+	nobel_biocare: { key: "nobel_biocare", name: "Nobel Biocare", country: "Швейцария/США", defaultKit: SURGICAL_KITS.nobel_guide },
+	dentium: { key: "dentium", name: "Dentium", country: "Южная Корея", defaultKit: SURGICAL_KITS.dentis_simple_guide },
+	mis: { key: "mis", name: "MIS Implants", country: "Израиль", defaultKit: SURGICAL_KITS.mis_mguide },
+	astra_tech: { key: "astra_tech", name: "Astra Tech", country: "Швеция", defaultKit: SURGICAL_KITS.astra_facilitate },
+	zimmer: { key: "zimmer", name: "Zimmer Dental", country: "США", defaultKit: SURGICAL_KITS.zimmer_guided },
+	megagen: { key: "megagen", name: "Megagen", country: "Южная Корея", defaultKit: SURGICAL_KITS.megagen_r2gate },
+	biohorizons: { key: "biohorizons", name: "BioHorizons", country: "США", defaultKit: SURGICAL_KITS.osstem_oneguide },
+	alphabio: { key: "alphabio", name: "Alpha-Bio Tec", country: "Израиль", defaultKit: SURGICAL_KITS.mis_mguide },
+	ankylos: { key: "ankylos", name: "Ankylos", country: "Германия", defaultKit: SURGICAL_KITS.ankylos_expertease },
 };

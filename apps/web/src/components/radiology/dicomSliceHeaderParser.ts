@@ -34,7 +34,8 @@ export const DICOM_TRANSFER_SYNTAX = {
 } as const;
 
 export function isValidTransferSyntax(syntaxUid: string): boolean {
-  return Object.values(DICOM_TRANSFER_SYNTAX).includes(syntaxUid as typeof DICOM_TRANSFER_SYNTAX[keyof typeof DICOM_TRANSFER_SYNTAX]);
+  const validValues: readonly string[] = Object.values(DICOM_TRANSFER_SYNTAX);
+  return validValues.includes(syntaxUid);
 }
 
 export function isEncapsulatedTransferSyntax(syntaxUid: string): boolean {
@@ -560,7 +561,7 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
     if (bitsStored >= 16) {
       if (isLinearInteger) {
         for (let i = 0; i < sliceVoxelCount; i++) {
-          const val = (rawSlice[i]! + intIntercept) | 0;
+          const val = ((rawSlice[i] ?? 0) + intIntercept) | 0;
           const hu = val < -32768 ? -32768 : val > 32767 ? 32767 : val;
           voxelData[baseIdx + i] = hu;
           if (hu < localMin) localMin = hu;
@@ -568,7 +569,7 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
         }
       } else {
         for (let i = 0; i < sliceVoxelCount; i++) {
-          let val = rawSlice[i]!;
+          let val = rawSlice[i] ?? 0;
           if (isSigned) val = (val << 16) >> 16;
           const hu = Math.round(val * slope + intercept);
           const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
@@ -580,7 +581,7 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
     } else {
       if (isLinearInteger) {
         for (let i = 0; i < sliceVoxelCount; i++) {
-          let val = rawSlice[i]! & mask;
+          let val = (rawSlice[i] ?? 0) & mask;
           if (isSigned && (val & signBit) !== 0) val -= signExt;
           const hu = (val + intIntercept) | 0;
           const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
@@ -590,7 +591,7 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
         }
       } else {
         for (let i = 0; i < sliceVoxelCount; i++) {
-          let val = rawSlice[i]! & mask;
+          let val = (rawSlice[i] ?? 0) & mask;
           if (isSigned && (val & signBit) !== 0) val -= signExt;
           const hu = Math.round(val * slope + intercept);
           const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
@@ -607,7 +608,7 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
       const srcRowOffset = srcY * width;
       for (let x = 0; x < width; x++) {
         const srcX = flipX ? width - 1 - x : x;
-        const raw = rawSlice[srcRowOffset + srcX]!;
+        const raw = rawSlice[srcRowOffset + srcX] ?? 0;
         let val = bitsStored < 16 ? raw & mask : raw;
         if (isSigned) {
           if (bitsStored < 16) {

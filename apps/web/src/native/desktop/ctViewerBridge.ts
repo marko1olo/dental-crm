@@ -11,6 +11,28 @@ import { openCbctPopoutWindow } from "./ctPopoutWindow";
 export { scanDownloadsForCt, detectInstalledCtViewers, detectExternalCtViewers } from "./ctInstalledDetection";
 export { openCbctPopoutWindow, openInNewWindow } from "./ctPopoutWindow";
 
+function parseLaunchViewerResponse(raw: unknown): {
+	success: boolean;
+	viewerName?: string;
+	error?: string;
+	canFallbackToInternalStudio?: boolean;
+} | null {
+	if (!raw || typeof raw !== "object") return null;
+	const success = "success" in raw && typeof raw.success === "boolean" ? raw.success : false;
+	const viewerName = "viewerName" in raw && typeof raw.viewerName === "string" ? raw.viewerName : undefined;
+	const error = "error" in raw && typeof raw.error === "string" ? raw.error : undefined;
+	const canFallbackToInternalStudio =
+		"canFallbackToInternalStudio" in raw && typeof raw.canFallbackToInternalStudio === "boolean"
+			? raw.canFallbackToInternalStudio
+			: undefined;
+	return {
+		success,
+		...(viewerName !== undefined ? { viewerName } : {}),
+		...(error !== undefined ? { error } : {}),
+		...(canFallbackToInternalStudio !== undefined ? { canFallbackToInternalStudio } : {}),
+	};
+}
+
 /**
  * Safely launches external CT / DICOM viewer process (Picasso, Ez3D, Romexis, OnDemand3D, Sidexis, 3Shape)
  * or opens internal DENTE 3D MPR Studio.
@@ -51,21 +73,17 @@ export async function launchExternalCtViewer(params: LaunchCtViewerParams): Prom
 				body: JSON.stringify(params),
 			});
 			if (res.ok) {
-				const data = (await res.json()) as {
-					success: boolean;
-					viewerName?: string;
-					error?: string;
-					canFallbackToInternalStudio?: boolean;
-				};
-				if (data.success) {
-					return { success: true, viewerName: data.viewerName || "Нативный просмотрщик КТ" };
+				const parsed = parseLaunchViewerResponse(await res.json());
+				if (parsed?.success) {
+					return { success: true, viewerName: parsed.viewerName || "Нативный просмотрщик КТ" };
 				}
 				return {
 					success: false,
-					error: data.error || "Просмотрщик КТ не найден на данном компьютере",
+					error: parsed?.error || "Просмотрщик КТ не найден на данном компьютере",
 					canFallbackToInternalStudio: true,
 				};
 			}
+			logger.warn("[ctViewerBridge] launch-external-viewer HTTP error:", res.status);
 		} catch (err: unknown) {
 			logger.warn("[ctViewerBridge] Backend launch-external-viewer request failed (offline/unreachable):", err);
 		}

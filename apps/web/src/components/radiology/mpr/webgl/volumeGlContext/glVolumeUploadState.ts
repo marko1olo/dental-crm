@@ -2,6 +2,7 @@ import type { CbctVoxelVolume } from "../../../cbctMprMath";
 import type { CbctRenderingTier } from "@dental/shared";
 import type { GlVolumeUploadDim } from "./types";
 import { uploadCbctVolumeTexture } from "./glTextureManager";
+import { clientLogger } from "../../../../../services/logging/clientLogger";
 
 export class GlVolumeUploadState {
 	public activeVolumeId: string | null = null;
@@ -39,10 +40,15 @@ export class GlVolumeUploadState {
 		let max3dSize = 2048;
 		try {
 			if (typeof gl.getParameter === "function" && gl.MAX_3D_TEXTURE_SIZE !== undefined) {
-				const param = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) as number;
+				const param: unknown = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE);
 				if (typeof param === "number" && param > 0) max3dSize = param;
 			}
-		} catch { max3dSize = 2048; }
+		} catch (err: unknown) {
+			clientLogger.warn("[glVolumeUploadState] Failed to query MAX_3D_TEXTURE_SIZE", err, {
+				module: "glVolumeUploadState",
+			});
+			max3dSize = 2048;
+		}
 
 		if (contextLossCount > 0) {
 			max3dSize = Math.min(max3dSize, contextLossCount >= 2 ? 256 : 512);

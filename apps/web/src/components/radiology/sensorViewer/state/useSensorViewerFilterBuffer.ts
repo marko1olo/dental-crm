@@ -6,6 +6,7 @@ import {
 	EMBOSS_45_KERNEL_3X3,
 } from "../../dentalViewerMath.js";
 import type { RadiologyQuickFilterState } from "../../RadiologyQuickFiltersPanel.js";
+import { clientLogger } from "../../../../services/logging/clientLogger.js";
 
 export function useSensorViewerFilterBuffer(
 	rawImageRef: React.RefObject<HTMLImageElement | null>,
@@ -49,9 +50,9 @@ export function useSensorViewerFilterBuffer(
 				const bFactor = (brightnessPct + 100) * 0.01;
 				const cFactor = (contrastPct + 100) * 0.01;
 				for (let i = 0; i < pixels.length; i += 4) {
-					pixels[i] = Math.min(255, Math.max(0, Math.round(((pixels[i]! - 128) * cFactor + 128) * bFactor)));
-					pixels[i + 1] = Math.min(255, Math.max(0, Math.round(((pixels[i + 1]! - 128) * cFactor + 128) * bFactor)));
-					pixels[i + 2] = Math.min(255, Math.max(0, Math.round(((pixels[i + 2]! - 128) * cFactor + 128) * bFactor)));
+					pixels[i] = Math.min(255, Math.max(0, Math.round((((pixels[i] ?? 0) - 128) * cFactor + 128) * bFactor)));
+					pixels[i + 1] = Math.min(255, Math.max(0, Math.round((((pixels[i + 1] ?? 0) - 128) * cFactor + 128) * bFactor)));
+					pixels[i + 2] = Math.min(255, Math.max(0, Math.round((((pixels[i + 2] ?? 0) - 128) * cFactor + 128) * bFactor)));
 				}
 			}
 
@@ -66,16 +67,18 @@ export function useSensorViewerFilterBuffer(
 
 			if (filters.invert) {
 				for (let i = 0; i < pixels.length; i += 4) {
-					pixels[i] = 255 - pixels[i]!;
-					pixels[i + 1] = 255 - pixels[i + 1]!;
-					pixels[i + 2] = 255 - pixels[i + 2]!;
+					pixels[i] = 255 - (pixels[i] ?? 0);
+					pixels[i + 1] = 255 - (pixels[i + 1] ?? 0);
+					pixels[i + 2] = 255 - (pixels[i + 2] ?? 0);
 				}
 			}
 
 			imgData.data.set(pixels);
 			offCtx.putImageData(imgData, 0, 0);
-		} catch {
-			// Fallback keeps raw image
+		} catch (err: unknown) {
+			clientLogger.warn("[useSensorViewerFilterBuffer] Filter buffer processing failed, keeping raw image", err, {
+				module: "useSensorViewerFilterBuffer",
+			});
 		}
 	}, [rawImageRef, filteredCanvasRef, filters, brightnessPct, contrastPct]);
 

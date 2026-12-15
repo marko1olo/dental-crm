@@ -115,7 +115,7 @@ export function extractMprSlice(
 				}
 
 				const hu = sampleVoxelHU(vx, vy, vz, volume);
-				const gray = lut[(hu + 32768) & 0xffff]!;
+				const gray = lut[(hu + 32768) & 0xffff] ?? 0;
 
 				const pIdx = (row * widthPx + col) * 4;
 				pixelBuffer[pIdx] = gray;
@@ -164,7 +164,7 @@ export function extractMprSlice(
 				if (slabMode === "minip") finalHU = minHU;
 				else if (slabMode === "average") finalHU = count > 0 ? Math.round(sumHU / count) : minHU;
 
-				const gray = lut[(finalHU + 32768) & 0xffff]!;
+				const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
 				const pIdx = (row * widthPx + col) * 4;
 				pixelBuffer[pIdx] = gray;
 				pixelBuffer[pIdx + 1] = gray;

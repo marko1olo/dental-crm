@@ -13,6 +13,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
 import type { CbctVoxelVolume } from "../cbctMprMath";
+import { z } from "zod";
 
 export const CBCT_SYNC_CHANNEL_NAME = "dente_cbct_sync";
 export const CBCT_STORAGE_SYNC_KEY = "dente_cbct_sync_event";
@@ -76,10 +77,37 @@ export interface StudioClosedPayload {
 	readonly durationSeconds?: number | undefined;
 }
 
-interface CbctWindowScope {
-	__cbctSharedVolume?: CbctVoxelVolume | null | undefined;
-	__cbctActiveVolume?: CbctVoxelVolume | undefined;
-	__cbctDemoVolume?: CbctVoxelVolume | undefined;
+const cbctSyncMessageSchema = z.object({
+	id: z.string(),
+	type: z.enum([
+		"IMPLANT_PLACED",
+		"NERVE_TRACED",
+		"CALIPER_MEASURED",
+		"STUDIO_CLOSED",
+		"STUDIO_SNAPSHOT_SAVED",
+		"STUDIO_OPENED",
+	]),
+	studyId: z.string().optional(),
+	patientId: z.string().optional(),
+	patientName: z.string().optional(),
+	timestamp: z.number(),
+	payload: z.unknown(),
+});
+
+function isCbctVoxelVolume(candidate: unknown): candidate is CbctVoxelVolume {
+	return (
+		typeof candidate === "object" &&
+		candidate !== null &&
+		"dimensions" in candidate &&
+		"data" in candidate &&
+		"spacingMm" in candidate
+	);
+}
+
+function readWindowVolumeProperty(target: unknown, key: string): CbctVoxelVolume | null {
+	if (!target || typeof target !== "object") return null;
+	const candidate = Reflect.get(target, key);
+	return isCbctVoxelVolume(candidate) ? candidate : null;
 }
 
 // In-memory cache for shared volumes between opener and popout window
@@ -89,9 +117,9 @@ export function cacheActiveCbctVolume(volume: CbctVoxelVolume | null): void {
 	inMemorySharedVolume = volume;
 	if (typeof window !== "undefined") {
 		try {
-			(window as typeof window & CbctWindowScope).__cbctSharedVolume = volume;
-		} catch {
-			// ignore cross-origin/sandbox quirks
+			Reflect.set(window, "__cbctSharedVolume", volume);
+		} catch (err: unknown) {
+			logger.warn("[cbctStudioSyncChannel] cacheActiveCbctVolume window attach failed:", err);
 		}
 	}
 }
@@ -99,15 +127,20 @@ export function cacheActiveCbctVolume(volume: CbctVoxelVolume | null): void {
 export function getCachedActiveCbctVolume(): CbctVoxelVolume | null {
 	if (inMemorySharedVolume) return inMemorySharedVolume;
 	if (typeof window !== "undefined") {
-		const win = window as typeof window & CbctWindowScope;
-		if (win.__cbctSharedVolume) return win.__cbctSharedVolume;
+		const shared = readWindowVolumeProperty(window, "__cbctSharedVolume");
+		if (shared) return shared;
 		try {
-			const opener = window.opener ? (window.opener as Window & CbctWindowScope) : null;
-			if (opener?.__cbctSharedVolume) return opener.__cbctSharedVolume;
-			if (opener?.__cbctActiveVolume) return opener.__cbctActiveVolume;
-			if (opener?.__cbctDemoVolume) return opener.__cbctDemoVolume;
-		} catch {
-			// Window opener may be blocked or cross-origin
+			const opener: unknown = window.opener;
+			if (opener) {
+				const openerShared = readWindowVolumeProperty(opener, "__cbctSharedVolume");
+				if (openerShared) return openerShared;
+				const openerActive = readWindowVolumeProperty(opener, "__cbctActiveVolume");
+				if (openerActive) return openerActive;
+				const openerDemo = readWindowVolumeProperty(opener, "__cbctDemoVolume");
+				if (openerDemo) return openerDemo;
+			}
+		} catch (err: unknown) {
+			logger.warn("[cbctStudioSyncChannel] opener volume access blocked:", err);
 		}
 	}
 	return null;
@@ -178,8 +211,8 @@ export function publishCbctSyncEvent<T = unknown>(
 	// 2. localStorage fallback for cross-tab notification in restricted sandboxes
 	try {
 		safeLocalStorageSetItem(CBCT_STORAGE_SYNC_KEY, JSON.stringify(message));
-	} catch {
-		// Quota exceeded or private browsing
+	} catch (err: unknown) {
+		logger.warn("[cbctStudioSyncChannel] localStorage sync publish failed:", err);
 	}
 
 	return message;
@@ -214,12 +247,21 @@ export function subscribeCbctSyncEvents(
 	const onStorageEvent = (ev: StorageEvent) => {
 		if (ev.key === CBCT_STORAGE_SYNC_KEY && ev.newValue) {
 			try {
-				const parsed = JSON.parse(ev.newValue) as CbctStudioSyncMessage<unknown>;
-				if (parsed && parsed.type) {
-					handler(parsed);
+				const rawParsed: unknown = JSON.parse(ev.newValue);
+				const parsed = cbctSyncMessageSchema.safeParse(rawParsed);
+				if (parsed.success) {
+					handler({
+						id: parsed.data.id,
+						type: parsed.data.type,
+						studyId: parsed.data.studyId,
+						patientId: parsed.data.patientId,
+						patientName: parsed.data.patientName,
+						timestamp: parsed.data.timestamp,
+						payload: parsed.data.payload,
+					});
 				}
-			} catch {
-				// invalid payload
+			} catch (err: unknown) {
+				logger.warn("[cbctStudioSyncChannel] Invalid sync payload in storage event:", err);
 			}
 		}
 	};
@@ -239,8 +281,8 @@ export function closeCbctSyncChannel(): void {
 	if (broadcastChannelInstance) {
 		try {
 			broadcastChannelInstance.close();
-		} catch {
-			// ignore
+		} catch (err: unknown) {
+			logger.warn("[cbctStudioSyncChannel] closeCbctSyncChannel failed:", err);
 		}
 		broadcastChannelInstance = null;
 	}
@@ -261,12 +303,15 @@ export function saveCbctSessionState<T = unknown>(key: string, data: T): void {
 /**
  * Restores CBCT session state from storage.
  */
-export function loadCbctSessionState<T = unknown>(key: string): T | null {
+export function loadCbctSessionState(key: string): Record<string, unknown> | null {
 	try {
 		const raw = safeLocalStorageGetItem(`${CBCT_SESSION_CACHE_PREFIX}${key}`);
 		if (!raw) return null;
-		return JSON.parse(raw) as T;
-	} catch {
+		const rawParsed: unknown = JSON.parse(raw);
+		const parsed = z.record(z.unknown()).safeParse(rawParsed);
+		return parsed.success ? parsed.data : null;
+	} catch (err: unknown) {
+		logger.warn("[cbctStudioSyncChannel] loadCbctSessionState failed:", err);
 		return null;
 	}
 }

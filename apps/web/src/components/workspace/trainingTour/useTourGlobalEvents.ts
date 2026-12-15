@@ -1,7 +1,13 @@
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 import { isActionTriggerSatisfied } from "../ClinicalQuestTourEngine";
-import type { QuestStep, QuestTrackId } from "../trainingTourModules/trainingTourTypes";
+import { ALL_QUEST_TRACK_IDS, type QuestStep, type QuestTrackId } from "../trainingTourModules/trainingTourTypes";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { clientLogger } from "../../../services/logging/clientLogger";
+
+function parseQuestTrackId(value: unknown): QuestTrackId | undefined {
+	if (typeof value !== "string") return undefined;
+	return ALL_QUEST_TRACK_IDS.find((id) => id === value);
+}
 
 export interface UseTourGlobalEventsParams {
 	readonly isOpen: boolean;
@@ -25,8 +31,8 @@ export function useTourGlobalEvents({
 	useEffect(() => {
 		const unsubStart = onClinicEvent("ui:start-doctor-tour", (detail) => {
 			const trackId =
-				detail && typeof detail === "object" && "trackId" in detail && typeof detail.trackId === "string"
-					? (detail.trackId as QuestTrackId)
+				detail && typeof detail === "object" && "trackId" in detail
+					? parseQuestTrackId(detail.trackId)
 					: undefined;
 			onStartTour(trackId);
 		});
@@ -47,10 +53,12 @@ export function useTourGlobalEvents({
 				const sel = currentStep.targetSelector;
 				const fb = currentStep.fallbackTargetSelector;
 				const targetEl = document.querySelector<HTMLElement>(sel) || (fb ? document.querySelector<HTMLElement>(fb) : null);
-				if (targetEl && (targetEl === e.target || targetEl.contains(e.target as Node))) {
+				if (targetEl && e.target instanceof Node && (targetEl === e.target || targetEl.contains(e.target))) {
 					if (isActionTriggerSatisfied(trigger, { type: "click" })) onStepAccomplished();
 				}
-			} catch { /* Ignore */ }
+			} catch (err: unknown) {
+				clientLogger.warn("[trainingTour] Global click target match failed", err);
+			}
 		};
 		const handleGlobalKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") {
@@ -82,13 +90,15 @@ export function useTourGlobalEvents({
 	useEffect(() => {
 		if (!isOpen) return;
 		const handlePointerDown = (e: MouseEvent | TouchEvent) => {
-			if (!cardRef.current || cardRef.current.contains(e.target as Node)) return;
+			if (!cardRef.current || (e.target instanceof Node && cardRef.current.contains(e.target))) return;
 			try {
 				const sel = currentStep?.targetSelector;
 				const fb = currentStep?.fallbackTargetSelector;
 				const el = sel ? (document.querySelector<HTMLElement>(sel) || (fb ? document.querySelector<HTMLElement>(fb) : null)) : null;
-				if (el && (el === e.target || el.contains(e.target as Node))) return;
-			} catch { /* Ignore */ }
+				if (el && e.target instanceof Node && (el === e.target || el.contains(e.target))) return;
+			} catch (err: unknown) {
+				clientLogger.warn("[trainingTour] PointerDown target match failed", err);
+			}
 			onBackdropNudge();
 		};
 		const timer = setTimeout(() => {

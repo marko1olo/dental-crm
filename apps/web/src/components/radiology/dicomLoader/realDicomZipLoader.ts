@@ -20,7 +20,13 @@ export async function buildVolumeFromDicomFiles(
 	for (let i = 0; i < total; i += concurrency) {
 		const chunk = files.slice(i, i + concurrency);
 		const bufs = await Promise.all(chunk.map((f) => f.arrayBuffer()));
-		for (let j = 0; j < bufs.length; j++) items[i + j] = { buffer: bufs[j]!, fileName: chunk[j]!.name };
+		for (let j = 0; j < bufs.length; j++) {
+			const buf = bufs[j];
+			const fileItem = chunk[j];
+			if (buf && fileItem) {
+				items[i + j] = { buffer: buf, fileName: fileItem.name };
+			}
+		}
 		if (onProgress) onProgress(Math.round(((i + chunk.length) / total) * 35), `Параллельное чтение срезов КТ (${i + chunk.length}/${total})...`);
 		await yieldToEventLoop();
 	}

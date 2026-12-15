@@ -133,14 +133,16 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 			const res = await runEndoAnalysisForToothAsync(volume, selectedTooth, archCurve);
 			if (res) {
 				setCompassData(res.clinicalData);
-				if (res.clinicalData.canals.length > 0) {
-					setActiveCanalId(res.clinicalData.canals[0]!.id);
+				const firstCanal = res.clinicalData.canals[0];
+				if (firstCanal) {
+					setActiveCanalId(firstCanal.id);
 				}
 			} else {
 				const syncRes = runEndoAnalysisForTooth(volume, selectedTooth, archCurve);
 				setCompassData(syncRes);
-				if (syncRes && syncRes.canals.length > 0) {
-					setActiveCanalId(syncRes.canals[0]!.id);
+				const firstCanal = syncRes?.canals[0];
+				if (firstCanal) {
+					setActiveCanalId(firstCanal.id);
 				}
 			}
 		} catch (err) {
@@ -149,8 +151,9 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 			});
 			const syncRes = runEndoAnalysisForTooth(volume, selectedTooth, archCurve);
 			setCompassData(syncRes);
-			if (syncRes && syncRes.canals.length > 0) {
-				setActiveCanalId(syncRes.canals[0]!.id);
+			const firstCanal = syncRes?.canals[0];
+			if (firstCanal) {
+				setActiveCanalId(firstCanal.id);
 			}
 		} finally {
 			setIsAnalyzing(false);

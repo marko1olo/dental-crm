@@ -195,6 +195,7 @@ export async function watchDesktopDicomFolder(
 		return await api.watchLocalDicomFolder(folderPath, callbackId);
 	} catch (err: unknown) {
 		const message = err instanceof Error ? err.message : "Ошибка мониторинга папки DICOM";
+		logger.warn("[desktopBridge] watchLocalDicomFolder failed:", err);
 		return { success: false, error: message };
 	}
 }

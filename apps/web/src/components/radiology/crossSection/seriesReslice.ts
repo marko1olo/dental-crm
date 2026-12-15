@@ -14,8 +14,8 @@ export function extractArchCrossSectionSeries(
 		typeof stepOrOptions === "object" ? stepOrOptions : { stepMm: stepOrOptions };
 	const stepMm = options.stepMm ?? options.stepSpacingMm ?? 2.0;
 	const validStep = Number.isFinite(stepMm) && stepMm > 0 ? stepMm : 2.0;
-	const zCenter = Number.isFinite(options.sliceCenterZMm)
-		? options.sliceCenterZMm!
+	const zCenter = options.sliceCenterZMm !== undefined && Number.isFinite(options.sliceCenterZMm)
+		? options.sliceCenterZMm
 		: (archCurve.planeZMm ?? -10.0);
 
 	const vectorField = calculateArchTangentsAndNormals(archCurve.splinePointsMm);
@@ -36,7 +36,8 @@ export function extractArchCrossSectionSeries(
 	let sliceIdx = 1;
 
 	for (let i = 0; i < vectorField.length; i++) {
-		const node = vectorField[i]!;
+		const node = vectorField[i];
+		if (!node) continue;
 		if (node.distanceAlongArchMm >= currentTargetDist || i === vectorField.length - 1) {
 			const nearestAnchor = findNearestToothAnchorToDistance(node.distanceAlongArchMm, archCurve);
 			const offsetFromMidlineMm = node.distanceAlongArchMm - halfArchLength;

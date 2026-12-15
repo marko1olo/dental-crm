@@ -15,6 +15,7 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import type { CbctInterpolationMethod } from "../cbctLutMath";
 import type { CbctInterpolationOption } from "./webgl/CbctVolumeGlTextures";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 /**
  * Canonical interaction debounce timeout in milliseconds.
@@ -36,8 +37,10 @@ export function notifyCbctSliceInteraction(): void {
 	if (typeof window !== "undefined") {
 		try {
 			window.dispatchEvent(new CustomEvent(CBCT_INTERACTION_EVENT));
-		} catch {
-			// ignore in SSR or non-browser test runners
+		} catch (err: unknown) {
+			clientLogger.debug("[cbctAdaptiveSlicePipeline] Interaction event dispatch skipped", err, {
+				module: "cbctAdaptiveSlicePipeline",
+			});
 		}
 	}
 }

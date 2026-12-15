@@ -2,11 +2,21 @@ import React, { useCallback } from "react";
 import { Folder } from "lucide-react";
 import { DenteButton, DenteFileDropzone } from "../../../ui";
 import { showToast } from "../../../GlobalToast";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 
 interface DirectoryEntryLike {
 	readonly kind: "file" | "directory";
 	readonly getFile?: () => Promise<File>;
 	readonly values?: () => AsyncIterable<DirectoryEntryLike>;
+}
+
+function isDirectoryEntryLike(candidate: unknown): candidate is DirectoryEntryLike {
+	return (
+		candidate !== null &&
+		typeof candidate === "object" &&
+		"values" in candidate &&
+		typeof candidate.values === "function"
+	);
 }
 
 async function collectFilesFromDirectoryHandle(
@@ -80,12 +90,9 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 		) {
 			try {
 				const handle: unknown = await win.showDirectoryPicker();
-				if (handle && typeof handle === "object" && "values" in handle) {
+				if (isDirectoryEntryLike(handle)) {
 					const collected: File[] = [];
-					await collectFilesFromDirectoryHandle(
-						handle as DirectoryEntryLike,
-						collected,
-					);
+					await collectFilesFromDirectoryHandle(handle, collected);
 					if (collected.length > 0) {
 						await processFileList(collected);
 					} else {
@@ -93,8 +100,16 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 					}
 					return;
 				}
-			} catch (err) {
-				if (err instanceof Error && err.name === "AbortError") return;
+			} catch (err: unknown) {
+				if (err instanceof Error && err.name === "AbortError") {
+					clientLogger.debug("[CtSelectorDropzoneSection] Directory picker aborted", undefined, {
+						module: "CtSelectorDropzoneSection",
+					});
+					return;
+				}
+				clientLogger.warn("[CtSelectorDropzoneSection] Directory picker failed", err, {
+					module: "CtSelectorDropzoneSection",
+				});
 			}
 		}
 		showToast("Перетащите папку DICOM прямо в область загрузки или выберите файлы .dcm", "info");

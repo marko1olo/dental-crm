@@ -16,6 +16,7 @@ import type { ConsultationSlot, ViewportState } from "../consultationCanvasRende
 import { useVisitStore } from "../../../store/visitStore.js";
 import type { VisitToothUiState } from "../../../store/visit/types.js";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 export interface UseRadiologyDiagnosticSyncControllerProps {
 	readonly activeToothFdi?: string | number | undefined;
@@ -26,19 +27,15 @@ export interface UseRadiologyDiagnosticSyncControllerProps {
 	readonly setActiveSlot: (slot: ConsultationSlot) => void;
 }
 
-interface StudyTitleProps {
-	readonly title?: string | undefined;
-	readonly studyDescription?: string | undefined;
-}
-
 function extractStudyTitle(
 	study: RadiologyStudy | RadiologyFilmstripItem,
 	fallback: string,
 ): string {
-	const ext = study as (RadiologyStudy | RadiologyFilmstripItem) & StudyTitleProps;
+	const titleVal = "title" in study && typeof study.title === "string" ? study.title : "";
+	const descVal = "studyDescription" in study && typeof study.studyDescription === "string" ? study.studyDescription : "";
 	return (
-		ext.title ||
-		ext.studyDescription ||
+		titleVal ||
+		descVal ||
 		(study.teethFdi?.[0] ? `Зуб ${study.teethFdi[0]}` : fallback)
 	);
 }
@@ -88,8 +85,10 @@ export function useRadiologyDiagnosticSyncController({
 		if (Number.isFinite(toothNum) && toothNum >= 11 && toothNum <= 85) {
 			try {
 				useVisitStore.getState().setActiveToothNumber(toothNum);
-			} catch {
-				// Outside active visit context
+			} catch (err: unknown) {
+				clientLogger.debug("[useRadiologyDiagnosticSyncController] Outside active visit context", err, {
+					module: "useRadiologyDiagnosticSyncController",
+				});
 			}
 		}
 	}, []);
@@ -220,8 +219,10 @@ export function useRadiologyDiagnosticSyncController({
 								immediate: true,
 							});
 				}
-			} catch {
-				// Outside active visit store context
+			} catch (err: unknown) {
+				clientLogger.debug("[useRadiologyDiagnosticSyncController] Outside active visit store context", err, {
+					module: "useRadiologyDiagnosticSyncController",
+				});
 			}
 
 			showToast(

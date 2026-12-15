@@ -152,8 +152,8 @@ export function crossSectionWorldMmToSlicePx(
 	crossDimensions: { readonly widthPx: number; readonly heightPx: number; readonly pixelSpacingMm?: number | undefined },
 	canvasWidth?: number | undefined,
 ): { x: number; y: number } {
-	const pxSpacing = (Number.isFinite(crossDimensions.pixelSpacingMm) && (crossDimensions.pixelSpacingMm ?? 0) > 0)
-		? crossDimensions.pixelSpacingMm!
+	const pxSpacing = (crossDimensions.pixelSpacingMm !== undefined && Number.isFinite(crossDimensions.pixelSpacingMm) && crossDimensions.pixelSpacingMm > 0)
+		? crossDimensions.pixelSpacingMm
 		: 0.25;
 	const cW = canvasWidth ?? crossDimensions.widthPx;
 	const centerX = cW / 2;
@@ -172,8 +172,8 @@ export function crossSectionSlicePxToWorldMm(
 	crossDimensions: { readonly widthPx: number; readonly heightPx: number; readonly pixelSpacingMm?: number | undefined },
 	canvasWidth?: number | undefined,
 ): Point3D {
-	const pxSpacing = (Number.isFinite(crossDimensions.pixelSpacingMm) && (crossDimensions.pixelSpacingMm ?? 0) > 0)
-		? crossDimensions.pixelSpacingMm!
+	const pxSpacing = (crossDimensions.pixelSpacingMm !== undefined && Number.isFinite(crossDimensions.pixelSpacingMm) && crossDimensions.pixelSpacingMm > 0)
+		? crossDimensions.pixelSpacingMm
 		: 0.25;
 	const cW = canvasWidth ?? crossDimensions.widthPx;
 	const centerX = cW / 2;
@@ -257,19 +257,27 @@ export function calculateSlabVoxelBounds(
  * Converts real-world physical millimeters into voxel buffer indices.
  * Overloaded: supports worldMmToVoxel(pointMm, volume) and worldMmToVoxel(volume, pointMm).
  */
+function isCbctVolumeArg(val: unknown): val is CbctVoxelVolume {
+	return typeof val === "object" && val !== null && ("data" in val || "dimensions" in val);
+}
+
+function isPoint3DArg(val: unknown): val is Point3D {
+	return typeof val === "object" && val !== null && "x" in val && "y" in val && "z" in val && !("dimensions" in val);
+}
+
 export function worldMmToVoxel(
 	arg1: Point3D | CbctVoxelVolume,
 	arg2: CbctVoxelVolume | Point3D,
 ): { x: number; y: number; z: number } {
-	let pointMm: Point3D;
-	let volume: CbctVoxelVolume;
+	let pointMm: Point3D | undefined;
+	let volume: CbctVoxelVolume | undefined;
 
-	if ("data" in arg1 || "dimensions" in arg1) {
-		volume = arg1 as CbctVoxelVolume;
-		pointMm = arg2 as Point3D;
+	if (isCbctVolumeArg(arg1)) {
+		volume = arg1;
+		pointMm = isPoint3DArg(arg2) ? arg2 : undefined;
 	} else {
-		pointMm = arg1 as Point3D;
-		volume = arg2 as CbctVoxelVolume;
+		pointMm = isPoint3DArg(arg1) ? arg1 : undefined;
+		volume = isCbctVolumeArg(arg2) ? arg2 : undefined;
 	}
 
 	const sp = volume?.spacingMm;
@@ -320,16 +328,21 @@ export function voxelToWorldMm(
 	let vz = 0;
 
 	if (typeof arg2 === "number") {
-		volume = arg1 as CbctVoxelVolume;
+		if (!isCbctVolumeArg(arg1)) {
+			return { x: 0, y: 0, z: 0 };
+		}
+		volume = arg1;
 		vx = arg2;
 		vy = arg3 ?? 0;
 		vz = arg4 ?? 0;
 	} else {
-		const vox = arg1 as { x: number; y: number; z: number };
-		volume = arg2 as CbctVoxelVolume;
-		vx = vox.x;
-		vy = vox.y;
-		vz = vox.z;
+		if (!isPoint3DArg(arg1) || !isCbctVolumeArg(arg2)) {
+			return { x: 0, y: 0, z: 0 };
+		}
+		volume = arg2;
+		vx = arg1.x;
+		vy = arg1.y;
+		vz = arg1.z;
 	}
 
 	const sp = volume.spacingMm;
@@ -420,7 +433,10 @@ export function sampleVoxelHU(
 		x = arg1;
 		y = arg2;
 		z = arg3;
-		volume = arg4 as CbctVoxelVolume;
+		if (!isCbctVolumeArg(arg4)) {
+			return -1000;
+		}
+		volume = arg4;
 	}
 
 	const w = volume.dimensions?.width ?? 256;

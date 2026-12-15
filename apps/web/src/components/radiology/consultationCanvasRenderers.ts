@@ -199,16 +199,19 @@ export function renderViewportToCanvas(params: {
 		ctx.lineJoin = "round";
 
 		if (ann.type === "freehand" && ann.points.length > 1) {
+			const firstPt = ann.points[0];
+			if (!firstPt) continue;
 			ctx.beginPath();
-			ctx.moveTo(ann.points[0]!.x, ann.points[0]!.y);
+			ctx.moveTo(firstPt.x, firstPt.y);
 			for (let i = 1; i < ann.points.length; i++) {
-				ctx.lineTo(ann.points[i]!.x, ann.points[i]!.y);
+				const pt = ann.points[i];
+				if (pt) ctx.lineTo(pt.x, pt.y);
 			}
 			ctx.stroke();
 		} else if (ann.type === "arrow" && ann.points.length >= 2) {
-			const p1 = ann.points[0]!;
-			const p2 = ann.points[ann.points.length - 1]!;
-			drawVectorArrow(ctx, p1, p2, 14 / effectiveZoom);
+			const p1 = ann.points[0];
+			const p2 = ann.points[ann.points.length - 1];
+			if (p1 && p2) drawVectorArrow(ctx, p1, p2, 14 / effectiveZoom);
 		}
 	}
 
@@ -220,19 +223,22 @@ export function renderViewportToCanvas(params: {
 		ctx.lineCap = "round";
 
 		if (activeTool === "pencil" && draftPoints.length > 1) {
-			ctx.beginPath();
-			ctx.moveTo(draftPoints[0]!.x, draftPoints[0]!.y);
-			for (let i = 1; i < draftPoints.length; i++) {
-				ctx.lineTo(draftPoints[i]!.x, draftPoints[i]!.y);
+			const firstDraft = draftPoints[0];
+			if (firstDraft) {
+				ctx.beginPath();
+				ctx.moveTo(firstDraft.x, firstDraft.y);
+				for (let i = 1; i < draftPoints.length; i++) {
+					const pt = draftPoints[i];
+					if (pt) ctx.lineTo(pt.x, pt.y);
+				}
+				ctx.stroke();
 			}
-			ctx.stroke();
 		} else if (activeTool === "arrow" && draftPoints.length >= 2) {
-			drawVectorArrow(
-				ctx,
-				draftPoints[0]!,
-				draftPoints[draftPoints.length - 1]!,
-				14 / effectiveZoom,
-			);
+			const dStart = draftPoints[0];
+			const dEnd = draftPoints[draftPoints.length - 1];
+			if (dStart && dEnd) {
+				drawVectorArrow(ctx, dStart, dEnd, 14 / effectiveZoom);
+			}
 		}
 	}
 

@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { AppView } from "../../../utils/routeUtils";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	CLINICAL_QUEST_TRACKS,
 	type QuestProgressState,
@@ -89,7 +90,9 @@ export function useTourActions({
 				setCurrentView(currentStep.viewTarget);
 				window.location.hash = `#${currentStep.viewTarget}`;
 			}
-		} catch { /* Fallback */ }
+		} catch (err: unknown) {
+			clientLogger.warn("[trainingTour] Focus target element failed", err);
+		}
 	}, [currentStep, setCurrentView]);
 
 	return {

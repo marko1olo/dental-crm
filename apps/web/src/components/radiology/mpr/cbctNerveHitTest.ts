@@ -43,7 +43,8 @@ export function hitTestNerveControlPoint(
 	let minDistance = tolerancePx;
 
 	for (let i = 0; i < nervePoints.length; i++) {
-		const pt = nervePoints[i]!;
+		const pt = nervePoints[i];
+		if (!pt) continue;
 
 		// Проверка глубины относительно текущего среза
 		let deltaMm = 0;

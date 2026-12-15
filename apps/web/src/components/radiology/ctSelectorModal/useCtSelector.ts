@@ -22,9 +22,23 @@ import {
 	type DesktopExternalViewerInfo,
 } from "../../../native/desktopBridge";
 import type { CtLaunchMode, CtRecentStudyItem, CtSelectorModalProps } from "./types";
-import type { ImagingStudy } from "@dental/shared";
 
 const BATCH_PROCESSING_CHUNK_SIZE = 50;
+
+function readStudyStringField(study: unknown, key: "id" | "storagePath"): string | undefined {
+	if (!study || typeof study !== "object") return undefined;
+	const value = Reflect.get(study, key);
+	return typeof value === "string" ? value : undefined;
+}
+
+function isCtRecentStudyItem(candidate: unknown): candidate is CtRecentStudyItem {
+	return (
+		candidate !== null &&
+		typeof candidate === "object" &&
+		"id" in candidate &&
+		typeof candidate.id === "string"
+	);
+}
 
 export function useCtSelector(props: CtSelectorModalProps) {
 	const {
@@ -132,15 +146,23 @@ export function useCtSelector(props: CtSelectorModalProps) {
 				headers: denteClinicalReadHeaders(),
 				signal: abortController.signal,
 			})
-				.then((res) => (res.ok ? res.json() : []))
+				.then(async (res) => {
+					if (!res.ok) {
+						logger.warn("[CtSelectorModal] Patient studies request returned HTTP error:", res.status);
+						return [];
+					}
+					const raw: unknown = await res.json();
+					if (!Array.isArray(raw)) return [];
+					return raw.filter(isCtRecentStudyItem);
+				})
 				.then((data) => {
 					if (abortController.signal.aborted) return;
-					if (Array.isArray(data)) {
-						const cbctOnly = data.filter(
-							(s) => s.kind === "cbct" || s.kind === "ct" || s.modality === "CT",
-						);
-						setPatientStudies(cbctOnly.length > 0 ? cbctOnly : data);
-					}
+					const cbctOnly = data.filter((s) => {
+						const kind = Reflect.get(s, "kind");
+						const modality = Reflect.get(s, "modality");
+						return kind === "cbct" || kind === "ct" || modality === "CT";
+					});
+					setPatientStudies(cbctOnly.length > 0 ? cbctOnly : data);
 				})
 				.catch((err) => {
 					if (abortController.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
@@ -187,7 +209,6 @@ export function useCtSelector(props: CtSelectorModalProps) {
 	// Execute study opening according to chosen mode
 	const launchStudy = useCallback(
 		async (study: unknown, imageIds?: string[], filePath?: string) => {
-			const studyRecord = study && typeof study === "object" ? (study as Record<string, unknown>) : null;
 			if (launchMode === "crm_window") {
 				launchedInCrmRef.current = true;
 				if (onSelectStudy) {
@@ -201,7 +222,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 				}
 				onClose();
 			} else if (launchMode === "standalone_window") {
-				const studyId = typeof studyRecord?.id === "string" ? studyRecord.id : "quick-ct";
+				const studyId = readStudyStringField(study, "id") ?? "quick-ct";
 				const res = await openCbctPopoutWindow({
 					studyId,
 					patientId: patientId || undefined,
@@ -215,7 +236,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 					onClose();
 				}
 			} else if (launchMode === "external_app") {
-				const resolvedPath = filePath || (typeof studyRecord?.storagePath === "string" ? studyRecord.storagePath : undefined);
+				const resolvedPath = filePath || readStudyStringField(study, "storagePath");
 				const res = await openInExternalViewer({
 					viewerId: selectedViewerId,
 					filePath: resolvedPath,
@@ -336,8 +357,14 @@ export function useCtSelector(props: CtSelectorModalProps) {
 				return;
 			}
 
+			const bufferToUnzip = archiveBuffer;
+			if (!bufferToUnzip) {
+				setIsExtracting(false);
+				return;
+			}
+
 			return new Promise<void>((resolve) => {
-				fflate.unzip(archiveBuffer!, async (err: fflate.FlateError | null, unzipped: fflate.Unzipped) => {
+				fflate.unzip(bufferToUnzip, async (err: fflate.FlateError | null, unzipped: fflate.Unzipped) => {
 					archiveBuffer = null; // Free compressed memory
 					if (err) {
 						logger.error("[CtSelectorModal] Unzip error:", err);
@@ -381,7 +408,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 							if (!fileData) continue;
 
 							if (isDicomEntry(filename, fileData)) {
-								const file = new File([fileData.buffer as ArrayBuffer], filename);
+								const file = new File([new Uint8Array(fileData)], filename);
 								let id = dicomLoader?.wadouri?.fileManager?.add(file);
 								if (!id) {
 									id = URL.createObjectURL(file);

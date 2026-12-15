@@ -7,6 +7,7 @@
 
 import { getDesktopNativeApi } from "./platformDetection";
 import type { DesktopUpdateInfo, DesktopUpdateInstallResult } from "./types";
+import { logger } from "../../utils/logger";
 
 /**
  * Checks for desktop application updates quietly in the background.
@@ -18,6 +19,7 @@ export async function checkDesktopUpdates(): Promise<DesktopUpdateInfo> {
 			return await api.checkForUpdates();
 		} catch (err: unknown) {
 			const message = err instanceof Error ? err.message : "Ошибка проверки обновлений";
+			logger.warn("[desktopBridge] checkForUpdates failed:", err);
 			return {
 				updateAvailable: false,
 				currentVersion: api.version || "0.1.0",
@@ -45,6 +47,7 @@ export async function installDesktopUpdate(): Promise<DesktopUpdateInstallResult
 			return await api.installUpdate();
 		} catch (err: unknown) {
 			const message = err instanceof Error ? err.message : "Ошибка установки обновления";
+			logger.warn("[desktopBridge] installUpdate failed:", err);
 			return { success: false, error: message };
 		}
 	}

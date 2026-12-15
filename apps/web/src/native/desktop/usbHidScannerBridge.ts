@@ -11,6 +11,17 @@ import { parseGs1DataMatrix } from "../mobile/gs1Scanner";
 import { triggerHaptic } from "../mobile/hapticsAndAudio";
 import type { UsbHidScanEvent, UsbHidScannerOptions } from "./types";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { logger } from "../../utils/logger";
+
+function isTextInputLike(el: Element): el is HTMLInputElement | HTMLTextAreaElement {
+	if (typeof HTMLInputElement !== "undefined" && el instanceof HTMLInputElement) return true;
+	if (typeof HTMLTextAreaElement !== "undefined" && el instanceof HTMLTextAreaElement) return true;
+	return (
+		"value" in el &&
+		typeof el.value === "string" &&
+		["INPUT", "TEXTAREA"].includes(el.tagName)
+	);
+}
 
 /**
  * Validates whether a stream of recorded keystrokes represents a high-speed hardware scanner burst.
@@ -104,8 +115,8 @@ export function createUsbHidScannerDetector(options: UsbHidScannerOptions = {}) 
 									parsedGs1,
 									source: "usb_hid_scanner",
 								});
-					} catch {
-						// Ignore event dispatch failure in non-browser envs
+					} catch (err: unknown) {
+						logger.warn("[usbHidScannerBridge] Clinic barcode event dispatch failed:", err);
 					}
 				}
 
@@ -151,26 +162,16 @@ export function createUsbHidScannerDetector(options: UsbHidScannerOptions = {}) 
 			// Clean up focused input if scanner typed into it
 			if (typeof document !== "undefined" && document.activeElement) {
 				const activeEl = document.activeElement;
-				const isInput =
-					(typeof HTMLInputElement !== "undefined" && activeEl instanceof HTMLInputElement) ||
-					(typeof HTMLTextAreaElement !== "undefined" && activeEl instanceof HTMLTextAreaElement) ||
-					Boolean(
-						activeEl instanceof HTMLElement &&
-							"value" in activeEl &&
-							typeof (activeEl as HTMLInputElement).value === "string" &&
-							["INPUT", "TEXTAREA"].includes(activeEl.tagName),
-					);
-				if (isInput) {
-					const inputEl = activeEl as HTMLInputElement | HTMLTextAreaElement;
+				if (isTextInputLike(activeEl)) {
 					try {
-						if (inputEl.value && inputEl.value.includes(result.rawCode)) {
-							inputEl.value = inputEl.value.replace(result.rawCode, "").trim();
-							if (typeof inputEl.dispatchEvent === "function" && typeof Event !== "undefined") {
-								inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+						if (activeEl.value && activeEl.value.includes(result.rawCode)) {
+							activeEl.value = activeEl.value.replace(result.rawCode, "").trim();
+							if (typeof activeEl.dispatchEvent === "function" && typeof Event !== "undefined") {
+								activeEl.dispatchEvent(new Event("input", { bubbles: true }));
 							}
 						}
-					} catch {
-						// Ignored: DOM detachment during rapid hardware keystroke burst
+					} catch (err: unknown) {
+						logger.warn("[usbHidScannerBridge] Active input cleanup failed:", err);
 					}
 				}
 			}

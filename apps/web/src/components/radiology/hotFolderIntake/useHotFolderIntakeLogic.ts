@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ADULT_FDI_TEETH, formatRadiationDose } from "../radiologyMath";
 import { FILTER_PRESETS, type FilterPresetKey } from "../hotFolderTypes";
 import { useVisitStore } from "../../../store/visitStore";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { UseHotFolderIntakeLogicProps } from "./types";
 import { useHotFolderScanner } from "./useHotFolderScanner";
 import { useHotFolderEmrDispatcher } from "./useHotFolderEmrDispatcher";
@@ -29,8 +30,10 @@ export function useHotFolderIntakeLogic({
 			if (planned) return planned;
 			const watch = codes.find((c) => map[c] === "watch");
 			if (watch) return watch;
-		} catch {
-			// ignore
+		} catch (err: unknown) {
+			clientLogger.debug("[useHotFolderIntakeLogic] Visit store unavailable outside visit context", err, {
+				module: "useHotFolderIntakeLogic",
+			});
 		}
 		return null;
 	}, [activeToothFdi]);

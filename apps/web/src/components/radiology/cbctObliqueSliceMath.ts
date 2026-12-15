@@ -312,7 +312,7 @@ export function extractObliqueMprSlice(
 					hu = sampleVoxelHU(Math.round(vx), Math.round(vy), Math.round(vz), volume);
 				}
 
-				const gray = lut[(hu + 32768) & 0xffff]!;
+				const gray = lut[(hu + 32768) & 0xffff] ?? 0;
 
 				pixelBuffer[pIdx] = gray;
 				pixelBuffer[pIdx + 1] = gray;
@@ -421,7 +421,7 @@ export function extractObliqueMprSlice(
 				if (slabMode === "minip") finalHU = minHU;
 				else if (slabMode === "average") finalHU = count > 0 ? Math.round(sumHU / count) : minHU;
 
-				const gray = lut[(finalHU + 32768) & 0xffff]!;
+				const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
 
 				pixelBuffer[pIdx] = gray;
 				pixelBuffer[pIdx + 1] = gray;

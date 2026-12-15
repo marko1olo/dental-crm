@@ -9,6 +9,7 @@
 
 import { isMobileApp } from "../mobile/platform";
 import type { DesktopNativeApi } from "./types";
+import { logger } from "../../utils/logger";
 
 export function isDesktopApp(): boolean {
 	if (typeof window === "undefined") return false;
@@ -77,8 +78,8 @@ export function isPwaApp(): boolean {
 		) {
 			return true;
 		}
-	} catch {
-		// Ignore matchMedia errors in non-browser / test environments
+	} catch (err: unknown) {
+		logger.warn("[platformDetection] matchMedia display-mode probe failed:", err);
 	}
 
 	// 3. iOS Safari standalone home-screen mode

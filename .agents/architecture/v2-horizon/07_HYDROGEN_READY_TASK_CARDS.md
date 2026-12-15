@@ -7,7 +7,7 @@
 
 ## 📊 Живой дашборд статусов карточек (`2026-12-14`, `HEAD = b6a563e1ae` + L1 wave)
 
-> **Счётчик (`62` карточки на `2026-12-14`):** ✅ `22+` (вкл. `H-2`, `H-7`, `H-8`, `H-9`, **`H-10+W11 ✅ DONE`**, `H-13`, **`H-15 ✅ DONE`**, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`, `H-33`, `H-49 P1+P2`, `H-42`, **`H-53 ✅ DONE`**, **`H-54 ✅ DONE`**, `W07R`, `W18`, `W12D`, `W12A`, `P0UiRoutingCopilot`) · 🟡 PARTIAL (`H-1`, `H-5`, `H-11`, `H-14`, `H-17`, `H-49 P3`, `H-52`, `H-57`, `H-58`) · 🔒 IN PROGRESS (`W12B2`, `W12C`, `H-62`, `H-17 W23-C`, `H-5A`) · 🧠 DELEGATED TO NEON (`H-55`, `H-56`) · ⏳ OPEN остальные.
+> **Счётчик (`62` карточки на `2026-12-14`):** ✅ `25+` (вкл. `H-2`, **`H-5A ✅`**, `H-7`, `H-8`, `H-9`, **`H-10+W11 ✅ DONE`**, `H-13`, **`H-15 ✅ DONE`**, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`, `H-33`, `H-49 P1+P2`, `H-42`, **`H-51 ✅ VERIFIED IN HEAD`**, **`H-53 ✅ DONE`**, **`H-54 ✅ DONE`**, `W07R`, `W18`, `W12D`, `W12A`, **`W12B2 ✅`**, `P0UiRoutingCopilot`) · 🟡 PARTIAL (`H-1`, `H-5B`, `H-11` (`W12C`), `H-14`, `H-17` (`W23-D/E`), `H-49 P3`, `H-52`, `H-57`, `H-58`) · 🔒 IN PROGRESS (`W12C`, `H-62`, `H-17 W23-D`, `H-17 W23-E`) · 🧠 DELEGATED TO NEON (`H-55`, `H-56`) · ⏳ OPEN остальные.
 - **✅ УЖЕ ЗАКРЫТЫ И ВЕРИФИЦИРОВАНЫ В `origin/main` (НЕ брать повторно!):**
   - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
   - `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
@@ -71,7 +71,7 @@
 - **Цель:** (1) Сжечь `>= 500` `test-early-return-guard` (`if (!res.ok) return;` → `assert.equal`) и `>= 400` `test casts` / route `as T`; (2) **Починить `MINE-37`:** подключить polling очередей `warehouse`, `analytics`, `booking_hub` в `serverModules/index.ts:233-239`, зарегистрировать `warehouse_manual_reconciliation` или удалить мёртвый enqueue в `invoiceBalanceReconciler.ts:130`, перенести `lastExecutedDateHourMinute` в `daemonScheduler.ts:462` внутрь успешного `runWithSemaphore`, перевести `mdlp.ts:627` `POST` в `defineTenantMutation`, вынести `withTenant*Ctx` из `aestheticOrthoPerioRoutes.ts:386-478` в `defineTenantQuery`/`defineTenantMutation`, убрать N+1 `listOrthoRemoteInbox` (`orthoCockpitAndMonitoringService.ts:277`); (3) **Починить `MINE-38`:** подключить `aiPrivacyFirewall` + `aiQuotaService` в `speechLive.ts`/`speech.ts`, убрать `relay.dentecrm.ru` из обхода провайдеров в `aiPrivacyFirewall.ts:212,260` + фильтр `scopeType` на `L136-144`, закрыть утечку `__quota_reservation__` в `aiQuotaService.ts:229-248`, заменить фейковый stub `offloadResearchTask` (`offloadAndMarginShield.ts:55-108`) и CLI `tar` в `modelManager.ts:473`; (4) Закрыть `cloudKktRoutes.ts:147` `silent-catch`.
 - **DoD:** Все переписанные и новые 6Г-тесты (`TaskQueue` parity, `speech` 152-ФЗ block, `daemonScheduler` retry) = **`PASS`**, `api tsc = 0`, `check:backend-rot = 0`, реальное падение счётчиков `quality-ratchet`.
 
-### Карточка `H-5` · ⏳ OPEN · Прожиг `quality-ratchet` — Пакет `W06C` (`apps/web/src/components/**`, `services/**`, `hooks/**`)
+### Карточка `H-5` · 🟡 PARTIAL (`H-5A ✅ DONE` `85c29989`: `radiology/trainingTour/native-desktop/hardware/knowledge` `empty-catch 36→0`, `silent-catch 22→0`, `x! 368→0`, `TOTAL DEBT 4937→4418`; остаётся `H-5B`) · Прожиг `quality-ratchet` (`apps/web/src/**`)
 - **Том-опора:** [`08A` (`W06`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
 - **Цель:** Обнулить `empty-catch` в UI-обработчиках (подключить `readApiErrorMessage` без закрытия модалок!), выжечь `x!` и `as T` в `services/**` и `hooks/**` (`>= 600` ед. долга).
 - **DoD:** `web tsc = 0`, `check:ui-purity` = `PASS`, снижение `TOTAL DEBT >= 600`.
@@ -381,7 +381,7 @@
 - **Скоуп:** `apps/api/src/routes/mdlp.ts:627`, `apps/api/src/routes/aestheticOrthoPerioRoutes.ts:386-478`, `apps/api/src/services/aesthetic/orthoCockpitAndMonitoringService.ts:277`, `apps/api/src/speech/onDeviceStt/modelManager.ts:473`, `apps/api/src/tests/mines/mine42PoolRoutesNPlus1AndTar6G.test.ts`.
 - **Цель:** Проверить и докоммитить фиксы Неона (`10c0e7fa`) по `MINE-42` + прогнать `mine42PoolRoutesNPlus1AndTar6G.test.ts` под `DENTE_STRICT_TENANT_DB_TRAP=1` (`api tsc = 0`, `check:route-factories = 0`).
 
-### Карточка `H-51` · ⏳ OPEN (`FE-01` / Shared-PC Isolation) · Мгновенная Зачистка Кэша и Черновиков при Смене Врача по PIN (`ChairsideQuickSwitchModal`)
+### Карточка `H-51` · ✅ VERIFIED IN HEAD (`chairsideSessionBarrier.ts` + `ChairsideQuickSwitchModal.tsx` + `chairsideQuickSwitchIsolation6G.test.tsx`, `40/40` PASS) · Мгновенная Зачистка Кэша и Черновиков при Смене Врача по PIN (`FE-01` / Shared-PC Isolation)
 - **Том-опора:** [`05_DEEP_SLIPPERY_EDGES` (§0, `FE-01`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md)
 - **Скоуп:** `apps/web/src/components/auth/ChairsideQuickSwitchModal.tsx`, 5 Zustand-сторов (`useClinicShellStore`, `useActivePatientWorkspaceStore`, `useClinicalDialogsStore`, `useRealtimeSyncAndToastStore`, `useScheduleSurfaceStore`), `apps/web/src/App.tsx`.
 - **Цель:** При переключении сотрудника/выходе принудительно вызывать `queryClient.clear()`, очищать черновики пациентов/финансов между ролями (`0` утечек P&L / медкарт в RAM на общем ПК кабинета).

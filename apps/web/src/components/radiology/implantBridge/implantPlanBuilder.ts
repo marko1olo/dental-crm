@@ -14,6 +14,7 @@ import {
 } from "./implantBridgeTypes";
 import { updateOdontogramToothToPlannedImplant } from "./implantDiarySoapBuilder";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 /**
  * 1. Формирует официальную позицию сметы / плана лечения по Номенклатуре МЗ РФ 804н.
@@ -68,7 +69,10 @@ export function loadPersistedCustomPlanItems(patientId: string): TreatmentPlanIt
 		if (!raw) return [];
 		const parsed = JSON.parse(raw);
 		return Array.isArray(parsed) ? parsed : [];
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[implantPlanBuilder] Failed to load persisted implant plan items", err, {
+			module: "implantPlanBuilder",
+		});
 		return [];
 	}
 }
@@ -80,8 +84,10 @@ export function savePersistedCustomPlanItem(patientId: string, item: TreatmentPl
 		const filtered = existing.filter((it) => it.id !== item.id);
 		filtered.push(item);
 		window.localStorage.setItem(`${STORAGE_PREFIX}${patientId}`, JSON.stringify(filtered));
-	} catch {
-		// ignore
+	} catch (err: unknown) {
+		clientLogger.warn("[implantPlanBuilder] Failed to persist implant plan item", err, {
+			module: "implantPlanBuilder",
+		});
 	}
 }
 
@@ -108,8 +114,10 @@ export function exportImplantToTreatmentPlan(params: CtImplantBridgeParams): Tre
 						toothNumber: params.toothFdi,
 						patientId: params.patientId,
 					});
-		} catch {
-			// ignore
+		} catch (err: unknown) {
+			clientLogger.warn("[implantPlanBuilder] Failed to dispatch treatment-plan event", err, {
+				module: "implantPlanBuilder",
+			});
 		}
 	}
 

@@ -21,7 +21,8 @@ export function renderNerveProjection(
 	ctx.setLineDash([3, 2]);
 	ctx.beginPath();
 	for (let i = 0; i < projectedNerve.safetyCorridorPolygon.length; i++) {
-		const pt = projectedNerve.safetyCorridorPolygon[i]!;
+		const pt = projectedNerve.safetyCorridorPolygon[i];
+		if (!pt) continue;
 		if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
 	}
 	ctx.closePath();
@@ -33,7 +34,8 @@ export function renderNerveProjection(
 	ctx.lineWidth = 2.0;
 	ctx.beginPath();
 	for (let i = 0; i < projectedNerve.projectedPoints.length; i++) {
-		const pt = projectedNerve.projectedPoints[i]!;
+		const pt = projectedNerve.projectedPoints[i];
+		if (!pt) continue;
 		if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
 	}
 	ctx.stroke();

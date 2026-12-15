@@ -97,10 +97,39 @@ export type NerveWorkerOutboundMessage =
 	| NerveWorkerErrorResponse
 	| NerveWorkerPongResponse;
 
-// Dedicated Worker global scope
-const ctx = (
-	typeof self !== "undefined" ? self : {}
-) as DedicatedWorkerGlobalScope;
+interface WorkerScopeLike {
+	postMessage(msg: NerveWorkerOutboundMessage, transfer?: Transferable[]): void;
+	addEventListener?: (
+		type: string,
+		listener: (event: MessageEvent<NerveWorkerInboundMessage>) => void,
+	) => void;
+}
+
+function isWorkerScopeLike(val: unknown): val is WorkerScopeLike {
+	return (
+		typeof val === "object" &&
+		val !== null &&
+		typeof Reflect.get(val, "postMessage") === "function"
+	);
+}
+
+function getWorkerScope(): WorkerScopeLike | null {
+	const rawScope: unknown = typeof self !== "undefined" ? self : null;
+	return isWorkerScopeLike(rawScope) ? rawScope : null;
+}
+
+function defaultPostMessage(
+	msg: NerveWorkerOutboundMessage,
+	transfer?: Transferable[],
+): void {
+	const scope = getWorkerScope();
+	if (!scope) return;
+	if (transfer) {
+		scope.postMessage(msg, transfer);
+	} else {
+		scope.postMessage(msg);
+	}
+}
 
 /**
  * Основной обработчик сообщений Web Worker
@@ -110,7 +139,7 @@ export function handleNerveWorkerMessage(
 	postMessageFn: (
 		msg: NerveWorkerOutboundMessage,
 		transfer?: Transferable[],
-	) => void = (m) => ctx.postMessage(m),
+	) => void = defaultPostMessage,
 ): void {
 	if (!eventData || typeof eventData !== "object") return;
 
@@ -261,8 +290,9 @@ export function handleNerveWorkerMessage(
 
 			let totalLengthMm = 0;
 			for (let i = 0; i < worldPhysicalSpline.length - 1; i++) {
-				const p1 = worldPhysicalSpline[i]!;
-				const p2 = worldPhysicalSpline[i + 1]!;
+				const p1 = worldPhysicalSpline[i];
+				const p2 = worldPhysicalSpline[i + 1];
+				if (!p1 || !p2) continue;
 				totalLengthMm += Math.hypot(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
 			}
 
@@ -313,8 +343,9 @@ export function handleNerveWorkerMessage(
 }
 
 // Автоматическая подписка при работе в нативном Web Worker
-if (typeof ctx.addEventListener === "function") {
-	ctx.addEventListener(
+const workerScope = getWorkerScope();
+if (workerScope && typeof workerScope.addEventListener === "function") {
+	workerScope.addEventListener(
 		"message",
 		(event: MessageEvent<NerveWorkerInboundMessage>) => {
 			handleNerveWorkerMessage(event.data);

@@ -55,13 +55,21 @@ export async function buildVolumeFromDicomweb(
 	const metaRes = await fetch(metaUrl, { headers: { Accept: "application/dicom+json", ...headers } });
 	if (!metaRes.ok) throw new Error(`PACS WADO-RS metadata request failed: HTTP ${metaRes.status}`);
 
-	const metaJson = (await metaRes.json()) as Array<Record<string, { Value?: unknown[] }>>;
-	if (!Array.isArray(metaJson) || metaJson.length === 0) throw new Error("В серии PACS не найдено снимков DICOM");
+	const rawMetaJson: unknown = await metaRes.json();
+	if (!Array.isArray(rawMetaJson) || rawMetaJson.length === 0) throw new Error("В серии PACS не найдено снимков DICOM");
 
 	const validEntries: Array<{ sopUid: string; index: number }> = [];
-	for (let i = 0; i < metaJson.length; i++) {
-		const sopUid = metaJson[i]?.["00080018"]?.Value?.[0] as string | undefined;
-		if (sopUid) validEntries.push({ sopUid, index: i });
+	for (let i = 0; i < rawMetaJson.length; i++) {
+		const item: unknown = rawMetaJson[i];
+		if (!item || typeof item !== "object") continue;
+		const tag = Reflect.get(item, "00080018");
+		if (!tag || typeof tag !== "object") continue;
+		const values = Reflect.get(tag, "Value");
+		if (!Array.isArray(values)) continue;
+		const sopUidCandidate = values[0];
+		if (typeof sopUidCandidate === "string" && sopUidCandidate.length > 0) {
+			validEntries.push({ sopUid: sopUidCandidate, index: i });
+		}
 	}
 	if (validEntries.length === 0) throw new Error("В серии PACS не найдено снимков DICOM");
 
@@ -75,7 +83,8 @@ export async function buildVolumeFromDicomweb(
 	const workers = Array.from({ length: workerCount }, async () => {
 		while (currentIndex < total) {
 			const taskIndex = currentIndex++;
-			const entry = validEntries[taskIndex]!;
+			const entry = validEntries[taskIndex];
+			if (!entry) continue;
 			const frameUrl = `${apiBase}/api/dicomweb/studies/${encodeURIComponent(studyUid)}/series/${encodeURIComponent(seriesUid)}/instances/${encodeURIComponent(entry.sopUid)}`;
 			const frameRes = await fetch(frameUrl, { headers: { Accept: "application/dicom", ...headers } });
 			if (!frameRes.ok) throw new Error(`PACS download failed (${entry.sopUid}): HTTP ${frameRes.status}`);

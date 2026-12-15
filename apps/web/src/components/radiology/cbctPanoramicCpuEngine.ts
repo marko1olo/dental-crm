@@ -20,6 +20,7 @@ import {
 	calculateToothMarkersOnPano,
 	resolveOcclusalCenterZ,
 } from "./cbctPanoramicGeometry";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 export interface PanoramicReconstructionResult {
 	readonly widthPx: number;
@@ -149,7 +150,7 @@ export function reconstructPanoramicView(
 					const step = Math.max(1, Math.floor(pix.length / 256));
 					let hasVisibleSignal = false;
 					for (let i = 0; i < pix.length; i += step) {
-						if (pix[i]! > 0) {
+						if ((pix[i] ?? 0) > 0) {
 							hasVisibleSignal = true;
 							break;
 						}
@@ -157,8 +158,10 @@ export function reconstructPanoramicView(
 					if (hasVisibleSignal) return gpuResult;
 				}
 			}
-		} catch {
-			// Fallback transparently to high-speed CPU path
+		} catch (err: unknown) {
+			clientLogger.warn("[cbctPanoramicCpuEngine] WebGL2 panoramic fallback to CPU", err, {
+				module: "cbctPanoramicCpuEngine",
+			});
 		}
 	}
 
@@ -210,11 +213,14 @@ export function reconstructPanoramicView(
 	let currNode = 0;
 	for (let col = 0; col < outW; col++) {
 		const targetDistMm = (col / denomW) * totalLengthMm;
-		while (currNode < nNodes - 2 && vectorField[currNode + 1]!.distanceAlongArchMm < targetDistMm) {
+		while (currNode < nNodes - 2) {
+			const nextNode = vectorField[currNode + 1];
+			if (!nextNode || nextNode.distanceAlongArchMm >= targetDistMm) break;
 			currNode++;
 		}
-		const n0 = vectorField[currNode]!;
-		const n1 = vectorField[currNode + 1] || n0;
+		const n0 = vectorField[currNode];
+		if (!n0) continue;
+		const n1 = vectorField[currNode + 1] ?? n0;
 		const d0 = n0.distanceAlongArchMm;
 		const d1 = n1.distanceAlongArchMm;
 		const segLen = d1 - d0;
@@ -261,10 +267,10 @@ export function reconstructPanoramicView(
 	const centerS = slabSamples;
 
 	for (let col = 0; col < outW; col += colStep) {
-		const ptX = colPtX[col]!;
-		const ptY = colPtY[col]!;
-		const normX = colNormX[col]!;
-		const normY = colNormY[col]!;
+		const ptX = colPtX[col] ?? 0;
+		const ptY = colPtY[col] ?? 0;
+		const normX = colNormX[col] ?? 0;
+		const normY = colNormY[col] ?? 0;
 
 		let colFocalRadiusMm = focalRadiusMm;
 		const targetDistMm = (col / denomW) * totalLengthMm;
@@ -284,11 +290,11 @@ export function reconstructPanoramicView(
 		}
 
 		for (let row = 0; row < outH; row++) {
-			const vz = rowVoxZ[row]!;
+			const vz = rowVoxZ[row] ?? 0;
 			let finalHU: number;
 
 			if (isSingleSlice) {
-				finalHU = sampleVoxelTrilinearHU(sampleVx[centerS]!, sampleVy[centerS]!, vz, volume);
+				finalHU = sampleVoxelTrilinearHU(sampleVx[centerS] ?? 0, sampleVy[centerS] ?? 0, vz, volume);
 			} else {
 				let maxHU = -32768;
 				let minHU = 32767;
@@ -297,8 +303,8 @@ export function reconstructPanoramicView(
 				let tissueCount = 0;
 
 				for (let s = 0; s < numSlab; s++) {
-					const vx = sampleVx[s]!;
-					const vy = sampleVy[s]!;
+					const vx = sampleVx[s] ?? 0;
+					const vy = sampleVy[s] ?? 0;
 					const hu = sampleVoxelTrilinearHU(vx, vy, vz, volume);
 					if (hu > maxHU) maxHU = hu;
 					if (hu < minHU) minHU = hu;
@@ -325,7 +331,7 @@ export function reconstructPanoramicView(
 				}
 			}
 
-			const gray = lut[(finalHU + 32768) & 0xffff]!;
+			const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
 			const idx = (row * outW + col) * 4;
 			pixelBuffer[idx] = gray;
 			pixelBuffer[idx + 1] = gray;

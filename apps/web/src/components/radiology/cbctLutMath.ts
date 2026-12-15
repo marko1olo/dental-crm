@@ -234,12 +234,11 @@ export function generate16BitLut(
 	const highIdx = Math.max(0, Math.min(65536, Math.ceil(high + 32768)));
 
 	// Air threshold for pitch black air background (-500 HU canonical standard)
-	const hasAirCutoff = typeof softKnee === "object" && typeof softKnee?.airCutoffHU === "number"
-		? true
-		: (windowWidth === 4025 && windowLevel === 525);
-	const airCutoff = typeof softKnee === "object" && typeof softKnee?.airCutoffHU === "number"
-		? softKnee.airCutoffHU!
-		: -500;
+	const airCutoffOption = typeof softKnee === "object" ? softKnee.airCutoffHU : undefined;
+	const hasAirCutoff =
+		typeof airCutoffOption === "number" ||
+		(windowWidth === 4025 && windowLevel === 525);
+	const airCutoff = typeof airCutoffOption === "number" ? airCutoffOption : -500;
 	const airThresholdIdx = Math.max(0, Math.min(65536, Math.floor(airCutoff + 32768)));
 
 	// Clinical soft-knee compression: prevents blinding 255/255/255 whiteout for dense enamel/metal when requested
@@ -465,7 +464,7 @@ export const VALID_CBCT_INTERPOLATION_METHODS: readonly CbctInterpolationMethod[
 ];
 
 export function isValidInterpolationMethod(method: unknown): method is CbctInterpolationMethod {
-	return typeof method === "string" && VALID_CBCT_INTERPOLATION_METHODS.includes(method as CbctInterpolationMethod);
+	return typeof method === "string" && VALID_CBCT_INTERPOLATION_METHODS.some((m) => m === method);
 }
 
 export type {
@@ -737,8 +736,10 @@ export function saveDoctorCbctSettings(
 		try {
 			window.localStorage?.setItem(DOCTOR_CBCT_SETTINGS_STORAGE_KEY, JSON.stringify(merged));
 			emitClinicEvent("radiology:cbct-defaults-updated", merged);
-		} catch {
-			// ignore storage quota errors
+		} catch (err: unknown) {
+			clientLogger.warn("[cbctLutMath] Failed to persist CBCT settings", err, {
+				module: "cbctLutMath",
+			});
 		}
 	}
 	return merged;
@@ -752,8 +753,10 @@ export function resetDoctorCbctSettings(): DoctorCbctDefaultSettings {
 		try {
 			window.localStorage?.removeItem(DOCTOR_CBCT_SETTINGS_STORAGE_KEY);
 			emitClinicEvent("radiology:cbct-defaults-updated", CANONICAL_CBCT_SETTINGS);
-		} catch {
-			// ignore
+		} catch (err: unknown) {
+			clientLogger.warn("[cbctLutMath] Failed to reset CBCT settings", err, {
+				module: "cbctLutMath",
+			});
 		}
 	}
 	return CANONICAL_CBCT_SETTINGS;

@@ -143,8 +143,8 @@ export function renderAxialSliceToCanvas(
 		const baseIdx = sliceZ * sliceVoxelCount;
 		let p = 0;
 		for (let i = 0; i < sliceVoxelCount; i++) {
-			const hu = voxels[baseIdx + i]!;
-			const gray = lut[(hu + 32768) & 0xffff]!;
+			const hu = voxels[baseIdx + i] ?? 0;
+			const gray = lut[(hu + 32768) & 0xffff] ?? 0;
 			rgba[p] = gray;
 			rgba[p + 1] = gray;
 			rgba[p + 2] = gray;
@@ -165,26 +165,26 @@ export function renderAxialSliceToCanvas(
 			if (mode === "mip") {
 				let maxHU = -32768;
 				for (let z = zMin; z <= zMax; z++) {
-					const val = voxels[z * sliceVoxelCount + i]!;
+					const val = voxels[z * sliceVoxelCount + i] ?? -32768;
 					if (val > maxHU) maxHU = val;
 				}
 				finalHU = maxHU;
 			} else if (mode === "average") {
 				let sum = 0;
 				for (let z = zMin; z <= zMax; z++) {
-					sum += voxels[z * sliceVoxelCount + i]!;
+					sum += voxels[z * sliceVoxelCount + i] ?? 0;
 				}
 				finalHU = Math.round(sum / numSteps);
 			} else if (mode === "ray_sum") {
 				let sum = 0;
 				for (let z = zMin; z <= zMax; z++) {
-					const hu = voxels[z * sliceVoxelCount + i]!;
+					const hu = voxels[z * sliceVoxelCount + i] ?? 0;
 					sum += Math.max(0, hu);
 				}
 				finalHU = Math.min(3071, Math.round(sum / Math.sqrt(numSteps)));
 			}
 
-			const gray = lut[(finalHU + 32768) & 0xffff]!;
+			const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
 			rgba[p] = gray;
 			rgba[p + 1] = gray;
 			rgba[p + 2] = gray;
@@ -209,7 +209,8 @@ export function renderAxialSliceToCanvas(
 		ctx.setLineDash([4, 3]);
 
 		for (let i = 0; i < archCurve.splinePointsMm.length; i++) {
-			const pt = archCurve.splinePointsMm[i]!;
+			const pt = archCurve.splinePointsMm[i];
+			if (!pt) continue;
 			const vx = (pt.x - originX) / spX;
 			const vy = (pt.y - originY) / spY;
 			if (i === 0) {

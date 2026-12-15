@@ -137,7 +137,9 @@ export function auditMandibularNerveSafety3D(
 	const idx = ax - ex, idy = ay - ey, idz = az - ez, lenSq = idx * idx + idy * idy + idz * idz;
 
 	for (let i = 0; i < pts.length - 1; i++) {
-		const s1 = pts[i]!, s2 = pts[i + 1]!;
+		const s1 = pts[i];
+		const s2 = pts[i + 1];
+		if (!s1 || !s2) continue;
 		const sdx = s2.x - s1.x, sdy = s2.y - s1.y, sdz = s2.z - s1.z;
 		for (let step = 0; step <= 4; step++) {
 			const st = step / 4;

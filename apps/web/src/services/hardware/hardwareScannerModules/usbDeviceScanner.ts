@@ -43,12 +43,39 @@ interface WebUsbApi {
 	removeEventListener(type: string, listener: (event: Event) => void): void;
 }
 
-interface NavigatorWithUsb {
-	usb?: WebUsbApi;
+function isWebUsbApi(candidate: unknown): candidate is WebUsbApi {
+	return (
+		typeof candidate === "object" &&
+		candidate !== null &&
+		"getDevices" in candidate &&
+		typeof candidate.getDevices === "function" &&
+		"requestDevice" in candidate &&
+		typeof candidate.requestDevice === "function"
+	);
 }
 
-interface UsbConnectionEventLike extends Event {
-	device?: UsbDeviceLike;
+function getWebUsbApi(): WebUsbApi | null {
+	if (typeof navigator === "undefined" || !("usb" in navigator)) return null;
+	const usb = Reflect.get(navigator, "usb");
+	return isWebUsbApi(usb) ? usb : null;
+}
+
+function isUsbDeviceLike(candidate: unknown): candidate is UsbDeviceLike {
+	return (
+		typeof candidate === "object" &&
+		candidate !== null &&
+		"vendorId" in candidate &&
+		typeof candidate.vendorId === "number" &&
+		"productId" in candidate &&
+		typeof candidate.productId === "number"
+	);
+}
+
+function extractErrorName(err: unknown): string | undefined {
+	if (err && typeof err === "object" && "name" in err && typeof err.name === "string") {
+		return err.name;
+	}
+	return undefined;
 }
 
 function mapUsbDeviceToHardwareDevice(dev: UsbDeviceLike): HardwareDevice {
@@ -89,7 +116,7 @@ export async function getAvailableUsbDevices(): Promise<HardwareDevice[]> {
 	}
 
 	try {
-		const usb = (navigator as Navigator & NavigatorWithUsb).usb;
+		const usb = getWebUsbApi();
 		if (!usb) return [];
 		const devices: UsbDeviceLike[] = await usb.getDevices();
 		return devices.map((d) => mapUsbDeviceToHardwareDevice(d));
@@ -119,14 +146,14 @@ export async function requestUsbDevice(): Promise<HardwareDevice | null> {
 			{ vendorId: 0x24dc }, // Rutoken
 		];
 
-		const usb = (navigator as Navigator & NavigatorWithUsb).usb;
+		const usb = getWebUsbApi();
 		if (!usb) return null;
 		const device: UsbDeviceLike = await usb.requestDevice({ filters });
 		if (!device) return null;
 
 		return mapUsbDeviceToHardwareDevice(device);
 	} catch (err) {
-		const name = (err as { name?: string })?.name;
+		const name = extractErrorName(err);
 		if (name !== "NotFoundError" && name !== "AbortError") {
 			logger.warn("[UsbDeviceScanner] USB device request cancelled or failed:", err);
 		}
@@ -145,16 +172,16 @@ export function subscribeUsbDeviceEvents(
 		return () => {};
 	}
 
-	const usb = (navigator as Navigator & NavigatorWithUsb).usb;
+	const usb = getWebUsbApi();
 	if (!usb) {
 		return () => {};
 	}
 
 	const handleConnect = (event: Event) => {
 		try {
-			const device = (event as UsbConnectionEventLike).device;
-			if (device) {
-				onConnect(mapUsbDeviceToHardwareDevice(device));
+			const deviceCandidate = "device" in event ? event.device : undefined;
+			if (isUsbDeviceLike(deviceCandidate)) {
+				onConnect(mapUsbDeviceToHardwareDevice(deviceCandidate));
 			}
 		} catch (err) {
 			logger.warn("[UsbDeviceScanner] Connect event handling error:", err);

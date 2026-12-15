@@ -358,6 +358,14 @@ export async function switchDesktopLocalDatabaseMode(mode: string) {
 	};
 }
 
+function isHtmlIFrameElement(el: Element | null): el is HTMLIFrameElement {
+	return (
+		el !== null &&
+		((typeof HTMLIFrameElement !== "undefined" && el instanceof HTMLIFrameElement) ||
+			(el.tagName === "IFRAME" && "contentDocument" in el))
+	);
+}
+
 /**
  * Нативная печать документов и актов через системный спулер Windows/macOS/Linux в Desktop (.exe/Tauri)
  * или через скрытый iframe в PWA без открытия лишних вкладок браузера (Mandate 8e).
@@ -389,7 +397,8 @@ export async function printDesktopDocumentSilent(
 	if (typeof window !== "undefined" && typeof document !== "undefined") {
 		return new Promise<DesktopDocumentPrintResult>((resolve) => {
 			try {
-				let iframe = document.getElementById("dente-silent-spooler-iframe") as HTMLIFrameElement | null;
+				const existingIframe = document.getElementById("dente-silent-spooler-iframe");
+				let iframe: HTMLIFrameElement | null = isHtmlIFrameElement(existingIframe) ? existingIframe : null;
 				if (!iframe) {
 					iframe = document.createElement("iframe");
 					iframe.id = "dente-silent-spooler-iframe";

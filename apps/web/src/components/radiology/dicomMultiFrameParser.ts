@@ -348,8 +348,9 @@ export function parseMultiFrameDicomHeader(buffer: ArrayBuffer): MultiFrameDicom
           .replace(/\0+$/, "")
           .trim();
         const parts = str.split("\\").map((s) => Number.parseFloat(s.trim()));
-        if (parts.length >= 3 && !Number.isNaN(parts[2])) {
-          zPositions.push(parts[2]!);
+        const zPos = parts[2];
+        if (parts.length >= 3 && zPos !== undefined && !Number.isNaN(zPos)) {
+          zPositions.push(zPos);
         }
       }
     } else if (group === 0x0028 && element === 0x0008) {
@@ -480,21 +481,24 @@ export function parseMultiFrameDicomHeader(buffer: ArrayBuffer): MultiFrameDicom
   let isZDescending = false;
 
   if (zPositions.length >= 2 && numberOfFrames > 1) {
-    const firstZ = zPositions[0]!;
-    const lastZ = zPositions[zPositions.length - 1]!;
+    const firstZ = zPositions[0] ?? 0;
+    const lastZ = zPositions[zPositions.length - 1] ?? 0;
     if (firstZ > lastZ) {
       isZDescending = true;
     }
     const stepDeltas: number[] = [];
     for (let k = 1; k < zPositions.length; k++) {
-      const delta = Math.abs(zPositions[k]! - zPositions[k - 1]!);
+      const curZ = zPositions[k];
+      const prevZ = zPositions[k - 1];
+      if (curZ === undefined || prevZ === undefined) continue;
+      const delta = Math.abs(curZ - prevZ);
       if (delta > 0.001 && delta < 50.0) {
         stepDeltas.push(delta);
       }
     }
     if (stepDeltas.length > 0) {
       stepDeltas.sort((a, b) => a - b);
-      perFrameDeltaZ = stepDeltas[Math.floor(stepDeltas.length / 2)]!;
+      perFrameDeltaZ = stepDeltas[Math.floor(stepDeltas.length / 2)] ?? 0;
     } else {
       const computed = Math.abs(lastZ - firstZ) / (zPositions.length - 1);
       if (computed > 0.001 && computed < 50.0) {

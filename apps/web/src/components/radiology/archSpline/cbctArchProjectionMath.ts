@@ -30,24 +30,26 @@ export function projectPointOntoArchSpline(
 	pt: Point2D,
 	spline: readonly Point2D[],
 ): { projectedPoint: Point2D; distanceAlongArchMm: number; lateralOffsetMm: number } {
-	if (!spline || spline.length === 0) {
+	const firstPt = spline[0];
+	if (!spline || spline.length === 0 || !firstPt) {
 		return { projectedPoint: { ...pt }, distanceAlongArchMm: 0, lateralOffsetMm: 0 };
 	}
 	if (spline.length === 1) {
 		return {
-			projectedPoint: { ...spline[0]! }, distanceAlongArchMm: 0,
-			lateralOffsetMm: Math.hypot(pt.x - spline[0]!.x, pt.y - spline[0]!.y),
+			projectedPoint: { ...firstPt }, distanceAlongArchMm: 0,
+			lateralOffsetMm: Math.hypot(pt.x - firstPt.x, pt.y - firstPt.y),
 		};
 	}
 
 	let bestDistSq = Infinity;
-	let bestPt: Point2D = spline[0]!;
+	let bestPt: Point2D = firstPt;
 	let bestArcDist = 0;
 	let accumulatedDist = 0;
 
 	for (let i = 0; i < spline.length - 1; i++) {
-		const p0 = spline[i]!;
-		const p1 = spline[i + 1]!;
+		const p0 = spline[i];
+		const p1 = spline[i + 1];
+		if (!p0 || !p1) continue;
 		const segDx = p1.x - p0.x;
 		const segDy = p1.y - p0.y;
 		const segLen = Math.hypot(segDx, segDy);

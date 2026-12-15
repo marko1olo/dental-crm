@@ -42,12 +42,37 @@ interface WebSerialApi {
 	removeEventListener(type: string, listener: (event: Event) => void): void;
 }
 
-interface NavigatorWithSerial {
-	serial?: WebSerialApi;
+function isWebSerialApi(candidate: unknown): candidate is WebSerialApi {
+	return (
+		typeof candidate === "object" &&
+		candidate !== null &&
+		"getPorts" in candidate &&
+		typeof candidate.getPorts === "function" &&
+		"requestPort" in candidate &&
+		typeof candidate.requestPort === "function"
+	);
 }
 
-interface SerialPortEventLike extends Event {
-	port?: SerialPortLike;
+function getWebSerialApi(): WebSerialApi | null {
+	if (typeof navigator === "undefined" || !("serial" in navigator)) return null;
+	const serial = Reflect.get(navigator, "serial");
+	return isWebSerialApi(serial) ? serial : null;
+}
+
+function isSerialPortLike(candidate: unknown): candidate is SerialPortLike {
+	return (
+		typeof candidate === "object" &&
+		candidate !== null &&
+		"getInfo" in candidate &&
+		typeof candidate.getInfo === "function"
+	);
+}
+
+function extractErrorName(err: unknown): string | undefined {
+	if (err && typeof err === "object" && "name" in err && typeof err.name === "string") {
+		return err.name;
+	}
+	return undefined;
 }
 
 function mapSerialPortToDevice(port: SerialPortLike, index: number): HardwareDevice {
@@ -89,7 +114,7 @@ export async function getAvailableSerialPorts(): Promise<HardwareDevice[]> {
 	}
 
 	try {
-		const serial = (navigator as Navigator & NavigatorWithSerial).serial;
+		const serial = getWebSerialApi();
 		if (!serial) return [];
 		const ports: SerialPortLike[] = await serial.getPorts();
 		return ports.map((port, idx) => mapSerialPortToDevice(port, idx));
@@ -121,7 +146,7 @@ export async function requestSerialPort(options?: {
 		];
 
 		const filters = options?.filters ?? defaultFilters;
-		const serial = (navigator as Navigator & NavigatorWithSerial).serial;
+		const serial = getWebSerialApi();
 		if (!serial) return null;
 		const port: SerialPortLike = await serial.requestPort({ filters });
 		if (!port) return null;
@@ -129,7 +154,7 @@ export async function requestSerialPort(options?: {
 		return mapSerialPortToDevice(port, 0);
 	} catch (err) {
 		// User cancellation is not an error
-		const name = (err as { name?: string })?.name;
+		const name = extractErrorName(err);
 		if (name !== "NotFoundError" && name !== "AbortError") {
 			logger.warn("[SerialPortScanner] Serial port request cancelled or failed:", err);
 		}
@@ -148,16 +173,16 @@ export function subscribeSerialPortEvents(
 		return () => {};
 	}
 
-	const serial = (navigator as Navigator & NavigatorWithSerial).serial;
+	const serial = getWebSerialApi();
 	if (!serial) {
 		return () => {};
 	}
 
 	const handleConnect = (event: Event) => {
 		try {
-			const port = (event as SerialPortEventLike).port;
-			if (port) {
-				onConnect(mapSerialPortToDevice(port, 0));
+			const portCandidate = "port" in event ? event.port : undefined;
+			if (isSerialPortLike(portCandidate)) {
+				onConnect(mapSerialPortToDevice(portCandidate, 0));
 			}
 		} catch (err) {
 			logger.warn("[SerialPortScanner] Connect event handling error:", err);

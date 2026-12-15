@@ -8,11 +8,21 @@ import React, { useCallback } from "react";
 import { Box, FolderOpen, RotateCcw, Sparkles } from "lucide-react";
 import { DenteButton, DenteFileDropzone } from "../../ui";
 import { showToast } from "../../GlobalToast";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 interface DirectoryEntryHandle {
 	readonly kind: "file" | "directory";
 	readonly getFile?: () => Promise<File>;
 	readonly values?: () => AsyncIterable<DirectoryEntryHandle>;
+}
+
+function isDirectoryEntryHandle(candidate: unknown): candidate is DirectoryEntryHandle {
+	return (
+		candidate !== null &&
+		typeof candidate === "object" &&
+		"values" in candidate &&
+		typeof candidate.values === "function"
+	);
 }
 
 async function collectFilesFromDirHandle(
@@ -65,9 +75,9 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 		) {
 			try {
 				const handle: unknown = await win.showDirectoryPicker();
-				if (handle && typeof handle === "object" && "values" in handle) {
+				if (isDirectoryEntryHandle(handle)) {
 					const collected: File[] = [];
-					await collectFilesFromDirHandle(handle as DirectoryEntryHandle, collected);
+					await collectFilesFromDirHandle(handle, collected);
 					if (collected.length > 0) {
 						onFiles(collected);
 					} else {
@@ -75,8 +85,16 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 					}
 					return;
 				}
-			} catch (err) {
-				if (err instanceof Error && err.name === "AbortError") return;
+			} catch (err: unknown) {
+				if (err instanceof Error && err.name === "AbortError") {
+					clientLogger.debug("[CbctEmptyVolumeDropzone] Directory picker aborted", undefined, {
+						module: "CbctEmptyVolumeDropzone",
+					});
+					return;
+				}
+				clientLogger.warn("[CbctEmptyVolumeDropzone] Directory picker failed", err, {
+					module: "CbctEmptyVolumeDropzone",
+				});
 			}
 		}
 		showToast("Перетащите папку DICOM прямо в область загрузки или выберите архив .ZIP / файлы .dcm", "info");

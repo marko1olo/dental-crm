@@ -22,10 +22,11 @@ export function interpolateNerveSpline2D(controlPoints: Point2D[], subdivisions 
 	const n = pts.length;
 	const spline: Point2D[] = [];
 	for (let i = 0; i < n - 1; i++) {
-		const p0 = i > 0 ? pts[i - 1]! : pts[i]!;
-		const p1 = pts[i]!;
-		const p2 = pts[i + 1]!;
-		const p3 = i < n - 2 ? pts[i + 2]! : p2;
+		const p1 = pts[i];
+		const p2 = pts[i + 1];
+		if (!p1 || !p2) continue;
+		const p0 = (i > 0 ? pts[i - 1] : undefined) ?? p1;
+		const p3 = (i < n - 2 ? pts[i + 2] : undefined) ?? p2;
 		for (let step = 0; step < subdivisions; step++) {
 			const t = step / subdivisions, t2 = t * t, t3 = t2 * t;
 			const x = 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
@@ -33,8 +34,10 @@ export function interpolateNerveSpline2D(controlPoints: Point2D[], subdivisions 
 			spline.push({ x: Number(x.toFixed(3)), y: Number(y.toFixed(3)) });
 		}
 	}
-	const last = pts[n - 1]!;
-	spline.push({ x: Number(last.x.toFixed(3)), y: Number(last.y.toFixed(3)) });
+	const last = pts[n - 1];
+	if (last) {
+		spline.push({ x: Number(last.x.toFixed(3)), y: Number(last.y.toFixed(3)) });
+	}
 	return spline;
 }
 
@@ -42,7 +45,10 @@ export function calculateSplineLengthMm(points: Point2D[], w = 1000, h = 1000, s
 	if (points.length < 2) return 0;
 	let total = 0;
 	for (let i = 0; i < points.length - 1; i++) {
-		total += calculatePhysicalDistanceMm(points[i]!, points[i + 1]!, w, h, sp);
+		const p1 = points[i];
+		const p2 = points[i + 1];
+		if (!p1 || !p2) continue;
+		total += calculatePhysicalDistanceMm(p1, p2, w, h, sp);
 	}
 	return Number(total.toFixed(2));
 }
@@ -55,9 +61,10 @@ export function generateNerveSafetyCorridor2D(pts: Point2D[], marginMm = MANDIBU
 	const left: Point2D[] = [];
 	const right: Point2D[] = [];
 	for (let i = 0; i < pts.length; i++) {
-		const prev = i === 0 ? pts[i]! : pts[i - 1]!;
-		const next = i === pts.length - 1 ? pts[i]! : pts[i + 1]!;
-		const curr = pts[i]!;
+		const curr = pts[i];
+		if (!curr) continue;
+		const prev = (i > 0 ? pts[i - 1] : undefined) ?? curr;
+		const next = (i < pts.length - 1 ? pts[i + 1] : undefined) ?? curr;
 		const dx = next.x - prev.x;
 		const dy = next.y - prev.y;
 		const len = Math.hypot(dx, dy) || 1;
@@ -81,12 +88,16 @@ export function distancePointToSegment2DMm(point: Point2D, segStart: Point2D, se
 }
 
 export function calculatePointToNerveDistance2D(point: Point2D, spline: Point2D[], w = 1000, h = 1000, sp = 0.1) {
-	if (spline.length === 0) return { distanceMm: Infinity, closestPointIndex: -1 };
-	if (spline.length === 1) return { distanceMm: calculatePhysicalDistanceMm(point, spline[0]!, w, h, sp), closestPointIndex: 0 };
+	const firstPt = spline[0];
+	if (!firstPt) return { distanceMm: Infinity, closestPointIndex: -1 };
+	if (spline.length === 1) return { distanceMm: calculatePhysicalDistanceMm(point, firstPt, w, h, sp), closestPointIndex: 0 };
 	let minDist = Infinity;
 	let closestIdx = 0;
 	for (let i = 0; i < spline.length - 1; i++) {
-		const d = distancePointToSegment2DMm(point, spline[i]!, spline[i + 1]!, w, h, sp);
+		const segStart = spline[i];
+		const segEnd = spline[i + 1];
+		if (!segStart || !segEnd) continue;
+		const d = distancePointToSegment2DMm(point, segStart, segEnd, w, h, sp);
 		if (d < minDist) { minDist = d; closestIdx = i; }
 	}
 	return { distanceMm: minDist, closestPointIndex: closestIdx };

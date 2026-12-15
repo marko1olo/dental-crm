@@ -16,6 +16,19 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import type { CbctViewportType } from "../cbctMprMath";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
+function parseCbctViewportType(value: unknown): CbctViewportType | undefined {
+	switch (value) {
+		case "axial":
+		case "coronal":
+		case "sagittal":
+		case "panoramic":
+		case "cross_section":
+			return value;
+		default:
+			return undefined;
+	}
+}
+
 export interface UseCbctClipboardSnapshotProps {
 	readonly activeViewport?: CbctViewportType | undefined;
 	readonly patientDisplayName?: string | undefined;
@@ -168,8 +181,10 @@ export function useCbctClipboardSnapshot({
 				if (overlay && overlay.width > 0 && overlay.height > 0) {
 					try {
 						ctx.drawImage(overlay, 0, 0, width, height);
-					} catch {
-						// Ignore overlay drawing error if detached
+					} catch (err: unknown) {
+						clientLogger.warn("[useCbctClipboardSnapshot] Overlay canvas draw skipped", err, {
+							module: "useCbctClipboardSnapshot",
+						});
 					}
 				}
 
@@ -259,7 +274,7 @@ export function useCbctClipboardSnapshot({
 		if (!isEnabled) return;
 
 		const handleKeyDown = (e: KeyboardEvent) => {
-			const target = e.target as HTMLElement | null;
+			const target = e.target instanceof HTMLElement ? e.target : null;
 			if (
 				target &&
 				(target.tagName === "INPUT" ||
@@ -292,7 +307,7 @@ export function useCbctClipboardSnapshot({
 		return onClinicEvent("radiology:copy-cbct-snapshot", (detail) => {
 			const viewport =
 				detail && typeof detail === "object" && "viewport" in detail
-					? (detail.viewport as CbctViewportType | undefined)
+					? parseCbctViewportType(detail.viewport)
 					: undefined;
 			void copySnapshotToClipboard(viewport);
 		});

@@ -181,7 +181,16 @@ export function mapPanoPointerToCrosshairAndSlice(
 		totalLengthMm,
 	);
 
-	const targetSlice = crossSections[closestIdx] ?? crossSections[0]!;
+	const targetSlice = crossSections[closestIdx] ?? crossSections[0];
+	if (!targetSlice) {
+		return {
+			worldMm: currentCrosshairMm,
+			crossSectionIdx: 0,
+			nearestToothFdi: "46",
+			hitToothMarker: false,
+			clickedToothFdi: null,
+		};
+	}
 
 	// 2. Map vertical Y position to Z physical millimeter coordinate
 	const zTopMm = heightMm / 2.0;
@@ -235,11 +244,12 @@ export function findCrossSectionAndPositionByFdi(
 				(a) => a.toothFdi === fdiStr || Number.parseInt(a.toothFdi, 10) === fdiNum,
 			);
 
-			let chosenIdx = matchingIndices[Math.floor(matchingIndices.length / 2)]!;
+			let chosenIdx = matchingIndices[Math.floor(matchingIndices.length / 2)] ?? matchingIndices[0] ?? 0;
 			if (anchor) {
 				let minDist = Infinity;
 				for (const idx of matchingIndices) {
-					const slice = crossSections[idx]!;
+					const slice = crossSections[idx];
+					if (!slice) continue;
 					const dist = Math.hypot(slice.centerPointMm.x - anchor.positionMm.x, slice.centerPointMm.y - anchor.positionMm.y);
 					if (dist < minDist) {
 						minDist = dist;
@@ -248,13 +258,15 @@ export function findCrossSectionAndPositionByFdi(
 				}
 			}
 
-			const slice = crossSections[chosenIdx]!;
-			return {
-				crossSectionIdx: chosenIdx,
-				positionMm: { x: slice.centerPointMm.x, y: slice.centerPointMm.y, z: anchor?.zMm ?? currentZMm },
-				nearestToothFdi: slice.nearestToothFdi,
-				found: true,
-			};
+			const slice = crossSections[chosenIdx];
+			if (slice) {
+				return {
+					crossSectionIdx: chosenIdx,
+					positionMm: { x: slice.centerPointMm.x, y: slice.centerPointMm.y, z: anchor?.zMm ?? currentZMm },
+					nearestToothFdi: slice.nearestToothFdi,
+					found: true,
+				};
+			}
 		}
 	}
 
@@ -267,7 +279,8 @@ export function findCrossSectionAndPositionByFdi(
 		if (crossSections.length > 0) {
 			let minDist = Infinity;
 			for (let i = 0; i < crossSections.length; i++) {
-				const s = crossSections[i]!;
+				const s = crossSections[i];
+				if (!s) continue;
 				const dist = Math.hypot(s.centerPointMm.x - activeAnchor.positionMm.x, s.centerPointMm.y - activeAnchor.positionMm.y);
 				if (dist < minDist) {
 					minDist = dist;
@@ -295,7 +308,8 @@ export function findCrossSectionAndPositionByFdi(
 			if (crossSections.length > 0) {
 				let minDist = Infinity;
 				for (let i = 0; i < crossSections.length; i++) {
-					const s = crossSections[i]!;
+					const s = crossSections[i];
+					if (!s) continue;
 					const dist = Math.hypot(s.centerPointMm.x - defAnchor.positionMm.x, s.centerPointMm.y - defAnchor.positionMm.y);
 					if (dist < minDist) {
 						minDist = dist;

@@ -7,6 +7,7 @@ import { type CbctVoxelVolume } from "./cbctMprMath";
 import { type Point2D } from "./cbctCaliperNerveMath";
 import { type DentalArchCurve } from "./cbctArchSplineMath";
 import { findOcclusalZPlane } from "./cbctAutoArchEngine";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 /**
  * Resolves the optimal Z height (mm) for the panoramic reconstruction.
@@ -29,8 +30,11 @@ export function resolveOcclusalCenterZ(
 		const zList = archCurve.anchors
 			.map((a) => {
 				if (typeof a.zMm === "number") return a.zMm;
-				const pos = a.positionMm as Point2D & { z?: number };
-				return typeof pos.z === "number" ? pos.z : undefined;
+				const zVal =
+					"z" in a.positionMm && typeof a.positionMm.z === "number"
+						? a.positionMm.z
+						: undefined;
+				return zVal;
 			})
 			.filter((z): z is number => typeof z === "number" && Number.isFinite(z));
 		if (zList.length > 0) {
@@ -39,7 +43,10 @@ export function resolveOcclusalCenterZ(
 	}
 	try {
 		return findOcclusalZPlane(volume, archCurve.jawType);
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[cbctPanoramicGeometry] Occlusal plane Z detection failed", err, {
+			module: "cbctPanoramicGeometry",
+		});
 		return 0.0;
 	}
 }

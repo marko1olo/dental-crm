@@ -17,7 +17,11 @@ describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => 
 	beforeEach(() => {
 		FiscalReceiptQueueManager.clearQueue();
 		if (typeof window !== "undefined" && typeof window.dispatchEvent !== "function") {
-			(window as unknown as { dispatchEvent: () => boolean }).dispatchEvent = () => true;
+			Object.defineProperty(window, "dispatchEvent", {
+				value: () => true,
+				configurable: true,
+				writable: true,
+			});
 		}
 	});
 
@@ -165,7 +169,7 @@ describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => 
 				play: async () => {
 					throw new Error("NotAllowedError: Autoplay blocked");
 				},
-			} as unknown as HTMLVideoElement;
+			};
 
 			// Mock navigator.mediaDevices.getUserMedia
 			const mockNavigator = {

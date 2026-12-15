@@ -237,19 +237,19 @@ export interface SurgicalDrillDepthResult {
  * Resolves default surgical guide kit spec by manufacturer brand or kit name.
  */
 export function resolveSurgicalKit(kitNameOrBrand?: string): GuidedSurgeryKitSpec {
-	if (!kitNameOrBrand) return SURGICAL_KITS.osstem_oneguide!;
+	if (!kitNameOrBrand) return SURGICAL_KITS.osstem_oneguide;
 
 	const lower = kitNameOrBrand.toLowerCase();
-	if (lower.includes("straumann")) return SURGICAL_KITS.straumann_guided!;
-	if (lower.includes("nobel")) return SURGICAL_KITS.nobel_guide!;
-	if (lower.includes("dentis") || lower.includes("dentium")) return SURGICAL_KITS.dentis_simple_guide!;
-	if (lower.includes("mis")) return SURGICAL_KITS.mis_mguide!;
-	if (lower.includes("astra")) return SURGICAL_KITS.astra_facilitate!;
-	if (lower.includes("zimmer") || lower.includes("biohorizons")) return SURGICAL_KITS.zimmer_guided!;
-	if (lower.includes("megagen") || lower.includes("r2gate")) return SURGICAL_KITS.megagen_r2gate!;
-	if (lower.includes("ankylos")) return SURGICAL_KITS.ankylos_expertease!;
+	if (lower.includes("straumann")) return SURGICAL_KITS.straumann_guided;
+	if (lower.includes("nobel")) return SURGICAL_KITS.nobel_guide;
+	if (lower.includes("dentis") || lower.includes("dentium")) return SURGICAL_KITS.dentis_simple_guide;
+	if (lower.includes("mis")) return SURGICAL_KITS.mis_mguide;
+	if (lower.includes("astra")) return SURGICAL_KITS.astra_facilitate;
+	if (lower.includes("zimmer") || lower.includes("biohorizons")) return SURGICAL_KITS.zimmer_guided;
+	if (lower.includes("megagen") || lower.includes("r2gate")) return SURGICAL_KITS.megagen_r2gate;
+	if (lower.includes("ankylos")) return SURGICAL_KITS.ankylos_expertease;
 
-	return SURGICAL_KITS.osstem_oneguide!;
+	return SURGICAL_KITS.osstem_oneguide;
 }
 
 /**

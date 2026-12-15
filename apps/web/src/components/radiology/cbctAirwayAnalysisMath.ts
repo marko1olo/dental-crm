@@ -26,7 +26,7 @@ export function analyzeAirwayVolume(volume: CbctVoxelVolume): AirwayAnalysisResu
 	const len = data.length;
 	const step = 4;
 	for (let i = 0; i < len; i += step) {
-		const hu = data[i]!;
+		const hu = data[i] ?? 0;
 		if (hu >= -1024 && hu <= -600) {
 			airwayVoxels++;
 		}

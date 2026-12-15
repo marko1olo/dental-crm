@@ -30,8 +30,9 @@ export function getGatedNerveSegments(spline3D: Point3D[], sliceZMm: number): Ga
 	if (spline3D.length < 2) return [];
 	const segments: GatedNerveSegment3D[] = [];
 	for (let i = 0; i < spline3D.length - 1; i++) {
-		const p1 = spline3D[i]!;
-		const p2 = spline3D[i + 1]!;
+		const p1 = spline3D[i];
+		const p2 = spline3D[i + 1];
+		if (!p1 || !p2) continue;
 		const midZ = (p1.z + p2.z) / 2.0;
 		const gating = calculateNerveDistanceGating(midZ - sliceZMm);
 		if (gating.isVisible) {
@@ -45,7 +46,8 @@ export function hitTestNerveNode3D(pointerMm: Point3D, nervePoints: readonly Poi
 	let closestIdx = -1;
 	let minDistance = toleranceMm;
 	for (let i = 0; i < nervePoints.length; i++) {
-		const pt = nervePoints[i]!;
+		const pt = nervePoints[i];
+		if (!pt) continue;
 		const dist = Math.hypot(pt.x - pointerMm.x, pt.y - pointerMm.y, pt.z - pointerMm.z);
 		if (dist <= minDistance) { minDistance = dist; closestIdx = i; }
 	}
@@ -56,7 +58,8 @@ export function hitTestNerveNodeOnAxialSlice(pointerMm: Point3D, nervePoints: re
 	let closestIdx = -1;
 	let minDistance2D = tol2D;
 	for (let i = 0; i < nervePoints.length; i++) {
-		const pt = nervePoints[i]!;
+		const pt = nervePoints[i];
+		if (!pt) continue;
 		if (Math.abs(pt.z - pointerMm.z) <= maxDeltaZ) {
 			const dist2D = Math.hypot(pt.x - pointerMm.x, pt.y - pointerMm.y);
 			if (dist2D <= minDistance2D) { minDistance2D = dist2D; closestIdx = i; }
@@ -65,14 +68,20 @@ export function hitTestNerveNodeOnAxialSlice(pointerMm: Point3D, nervePoints: re
 	return closestIdx;
 }
 
+function isPoint3DList(
+	value: BuildMandibularNerve3DSplineParams | readonly Point3D[],
+): value is readonly Point3D[] {
+	return Array.isArray(value);
+}
+
 export function buildMandibularNerve3DSpline(points: readonly Point3D[], subdivisions?: number): MandibularNerve3DSpline;
 export function buildMandibularNerve3DSpline(params: BuildMandibularNerve3DSplineParams): MandibularNerve3DSpline;
 export function buildMandibularNerve3DSpline(
 	paramsOrPoints: BuildMandibularNerve3DSplineParams | readonly Point3D[],
 	subdivisions?: number,
 ): MandibularNerve3DSpline {
-	if (Array.isArray(paramsOrPoints)) {
-		const controlPoints = paramsOrPoints as readonly Point3D[];
+	if (isPoint3DList(paramsOrPoints)) {
+		const controlPoints = paramsOrPoints;
 		const curve = interpolateNerveSpline3D(controlPoints, subdivisions);
 		return {
 			id: `nerve-spline-3d-${Date.now()}-${controlPoints.length}`,
@@ -85,7 +94,7 @@ export function buildMandibularNerve3DSpline(
 			safetyMarginMm: MANDIBULAR_NERVE_SAFETY_MARGIN_MM,
 		};
 	}
-	const p = paramsOrPoints as BuildMandibularNerve3DSplineParams;
+	const p = paramsOrPoints;
 	const curve = interpolateNerveSpline3D(p.controlPoints, p.subdivisionsPerSegment);
 	const sideLabel = p.side === "left" ? "левый" : p.side === "right" ? "правый" : "двусторонний";
 	return {

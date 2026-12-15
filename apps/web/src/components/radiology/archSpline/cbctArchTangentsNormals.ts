@@ -26,39 +26,48 @@ export function calculateArchTangentsAndNormals(spline: readonly Point2D[]): Arc
 	let lastValidTangent: Point2D | null = null;
 
 	for (let i = 0; i < validSpline.length; i++) {
-		const cur = validSpline[i]!;
+		const cur = validSpline[i];
+		if (!cur) continue;
 		let tx = 0;
 		let ty = 0;
 
 		if (validSpline.length === 1) {
 			tx = 1.0; ty = 0.0;
 		} else if (i === 0) {
-			const next = validSpline[1]!;
-			tx = next.x - cur.x; ty = next.y - cur.y;
+			const next = validSpline[1];
+			if (next) {
+				tx = next.x - cur.x; ty = next.y - cur.y;
+			}
 		} else if (i === validSpline.length - 1) {
-			const prev = validSpline[i - 1]!;
-			tx = cur.x - prev.x; ty = cur.y - prev.y;
-			const stepDist = Math.hypot(tx, ty);
-			if (Number.isFinite(stepDist)) accumulatedDist += stepDist;
+			const prev = validSpline[i - 1];
+			if (prev) {
+				tx = cur.x - prev.x; ty = cur.y - prev.y;
+				const stepDist = Math.hypot(tx, ty);
+				if (Number.isFinite(stepDist)) accumulatedDist += stepDist;
+			}
 		} else {
-			const prev = validSpline[i - 1]!;
-			const next = validSpline[i + 1]!;
-			tx = next.x - prev.x; ty = next.y - prev.y;
-			const stepDist = Math.hypot(cur.x - prev.x, cur.y - prev.y);
-			if (Number.isFinite(stepDist)) accumulatedDist += stepDist;
+			const prev = validSpline[i - 1];
+			const next = validSpline[i + 1];
+			if (prev && next) {
+				tx = next.x - prev.x; ty = next.y - prev.y;
+				const stepDist = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+				if (Number.isFinite(stepDist)) accumulatedDist += stepDist;
+			}
 		}
 
 		let len = Math.hypot(tx, ty);
 		if (!Number.isFinite(len) || len < 1e-6) {
-			if (i < validSpline.length - 1) {
-				const fwdX = validSpline[i + 1]!.x - cur.x;
-				const fwdY = validSpline[i + 1]!.y - cur.y;
+			const fwdPt = validSpline[i + 1];
+			if (i < validSpline.length - 1 && fwdPt) {
+				const fwdX = fwdPt.x - cur.x;
+				const fwdY = fwdPt.y - cur.y;
 				const fwdLen = Math.hypot(fwdX, fwdY);
 				if (Number.isFinite(fwdLen) && fwdLen >= 1e-6) { tx = fwdX; ty = fwdY; len = fwdLen; }
 			}
-			if (len < 1e-6 && i > 0) {
-				const bwdX = cur.x - validSpline[i - 1]!.x;
-				const bwdY = cur.y - validSpline[i - 1]!.y;
+			const bwdPt = validSpline[i - 1];
+			if (len < 1e-6 && i > 0 && bwdPt) {
+				const bwdX = cur.x - bwdPt.x;
+				const bwdY = cur.y - bwdPt.y;
 				const bwdLen = Math.hypot(bwdX, bwdY);
 				if (Number.isFinite(bwdLen) && bwdLen >= 1e-6) { tx = bwdX; ty = bwdY; len = bwdLen; }
 			}
@@ -79,22 +88,29 @@ export function calculateArchTangentsAndNormals(spline: readonly Point2D[]): Arc
 	const results: ArchVectorNode[] = [];
 
 	for (let i = 0; i < nNodes; i++) {
-		const cur = rawNodes[i]!;
+		const cur = rawNodes[i];
+		if (!cur) continue;
 		if (nNodes < 2) { results.push({ ...cur, curvature: 0.0 }); continue; }
 
 		let dTx = 0; let dTy = 0; let ds = 1.0;
 		if (i === 0) {
-			const next = rawNodes[1]!;
-			dTx = next.tangent.x - cur.tangent.x; dTy = next.tangent.y - cur.tangent.y;
-			ds = Math.max(1e-4, next.distanceAlongArchMm - cur.distanceAlongArchMm);
+			const next = rawNodes[1];
+			if (next) {
+				dTx = next.tangent.x - cur.tangent.x; dTy = next.tangent.y - cur.tangent.y;
+				ds = Math.max(1e-4, next.distanceAlongArchMm - cur.distanceAlongArchMm);
+			}
 		} else if (i === nNodes - 1) {
-			const prev = rawNodes[i - 1]!;
-			dTx = cur.tangent.x - prev.tangent.x; dTy = cur.tangent.y - prev.tangent.y;
-			ds = Math.max(1e-4, cur.distanceAlongArchMm - prev.distanceAlongArchMm);
+			const prev = rawNodes[i - 1];
+			if (prev) {
+				dTx = cur.tangent.x - prev.tangent.x; dTy = cur.tangent.y - prev.tangent.y;
+				ds = Math.max(1e-4, cur.distanceAlongArchMm - prev.distanceAlongArchMm);
+			}
 		} else {
-			const prev = rawNodes[i - 1]!; const next = rawNodes[i + 1]!;
-			dTx = next.tangent.x - prev.tangent.x; dTy = next.tangent.y - prev.tangent.y;
-			ds = Math.max(1e-4, next.distanceAlongArchMm - prev.distanceAlongArchMm);
+			const prev = rawNodes[i - 1]; const next = rawNodes[i + 1];
+			if (prev && next) {
+				dTx = next.tangent.x - prev.tangent.x; dTy = next.tangent.y - prev.tangent.y;
+				ds = Math.max(1e-4, next.distanceAlongArchMm - prev.distanceAlongArchMm);
+			}
 		}
 
 		const dTdsX = dTx / ds; const dTdsY = dTy / ds;

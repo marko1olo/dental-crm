@@ -115,8 +115,9 @@ export function useCephLandmarks({
 			if (serverStudy.imageUrl && !imageUrl) {
 				setImageUrl(serverStudy.imageUrl);
 			}
-			if (serverStudy.landmarks && Object.keys(serverStudy.landmarks).length > 0) {
-				setLandmarks((prev) => (Object.keys(prev).length === 0 ? serverStudy.landmarks! : prev));
+			const serverLandmarks = serverStudy.landmarks;
+			if (serverLandmarks && Object.keys(serverLandmarks).length > 0) {
+				setLandmarks((prev) => (Object.keys(prev).length === 0 ? serverLandmarks : prev));
 			}
 			if (serverStudy.scaleMmPerPixel) {
 				setScaleMmPerPixel(serverStudy.scaleMmPerPixel);
@@ -227,8 +228,8 @@ export function useCephLandmarks({
 			const count = CEPHALOMETRIC_LANDMARKS.length;
 			const nextUnplaced = Array.from({ length: count }, (_, offset) => {
 				const idx = (currentIndex + 1 + offset) % count;
-				return CEPHALOMETRIC_LANDMARKS[idx]!;
-			}).find((l) => l.key !== key && !landmarks[l.key]);
+				return CEPHALOMETRIC_LANDMARKS[idx];
+			}).find((l): l is (typeof CEPHALOMETRIC_LANDMARKS)[number] => Boolean(l && l.key !== key && !landmarks[l.key]));
 			setActiveTargetKey(nextUnplaced ? nextUnplaced.key : null);
 		}
 	}, [landmarks]);
@@ -446,14 +447,35 @@ export function useCephLandmarks({
 	useEffect(() => {
 		if (!isOpen) return;
 		const unsub = subscribeCephSyncChannel((msg) => {
-			if (msg.type === "CEPH_LANDMARKS_UPDATED") {
-				const payload = msg.payload as { landmarks?: LandmarkMap; scaleMmPerPixel?: number };
-				if (payload?.landmarks) setLandmarks(payload.landmarks);
-				if (payload?.scaleMmPerPixel) setScaleMmPerPixel(payload.scaleMmPerPixel);
-			} else if (msg.type === "CEPH_INSERT_TO_PROTOCOL") {
-				const payload = msg.payload as { protocolText?: string };
-				if (payload?.protocolText && onInsertToProtocol) {
-					onInsertToProtocol(payload.protocolText);
+			if (msg.type === "CEPH_LANDMARKS_UPDATED" && msg.payload && typeof msg.payload === "object") {
+				const rawLandmarks = "landmarks" in msg.payload ? msg.payload.landmarks : undefined;
+				if (rawLandmarks && typeof rawLandmarks === "object" && !Array.isArray(rawLandmarks)) {
+					const validLandmarks: LandmarkMap = {};
+					for (const def of CEPHALOMETRIC_LANDMARKS) {
+						const pt: unknown = Reflect.get(rawLandmarks, def.key);
+						if (
+							pt &&
+							typeof pt === "object" &&
+							"x" in pt &&
+							typeof pt.x === "number" &&
+							"y" in pt &&
+							typeof pt.y === "number"
+						) {
+							validLandmarks[def.key] = { x: pt.x, y: pt.y };
+						}
+					}
+					if (Object.keys(validLandmarks).length > 0) {
+						setLandmarks(validLandmarks);
+					}
+				}
+				const rawScale = "scaleMmPerPixel" in msg.payload ? msg.payload.scaleMmPerPixel : undefined;
+				if (typeof rawScale === "number" && Number.isFinite(rawScale) && rawScale > 0) {
+					setScaleMmPerPixel(rawScale);
+				}
+			} else if (msg.type === "CEPH_INSERT_TO_PROTOCOL" && msg.payload && typeof msg.payload === "object") {
+				const protocolText = "protocolText" in msg.payload ? msg.payload.protocolText : undefined;
+				if (typeof protocolText === "string" && protocolText.length > 0 && onInsertToProtocol) {
+					onInsertToProtocol(protocolText);
 				}
 			}
 		});

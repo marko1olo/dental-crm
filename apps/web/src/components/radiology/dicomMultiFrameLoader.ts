@@ -174,18 +174,27 @@ export interface MultiFrameVolumeIngestionOptions {
   enableProgressiveLOD?: boolean | undefined;
 }
 
-interface GlobalWithScheduler {
-  scheduler?: { yield?: () => Promise<void> };
+interface SchedulerLike {
+  yield?: () => Promise<void>;
+}
+
+function getGlobalScheduler(): SchedulerLike | undefined {
+  if (!("scheduler" in globalThis)) return undefined;
+  const candidate = Reflect.get(globalThis, "scheduler");
+  if (!candidate || typeof candidate !== "object") return undefined;
+  const yieldFn = Reflect.get(candidate, "yield");
+  if (typeof yieldFn === "function") {
+    return { yield: () => Promise.resolve(yieldFn.call(candidate)) };
+  }
+  return undefined;
 }
 
 /**
  * Yields execution back to the browser / Node event loop to prevent UI thread starvation.
  */
 export async function yieldToEventLoop(): Promise<void> {
-  const scheduler = "scheduler" in globalThis
-    ? (globalThis as GlobalWithScheduler).scheduler
-    : undefined;
-  if (scheduler && typeof scheduler.yield === "function") {
+  const scheduler = getGlobalScheduler();
+  if (scheduler?.yield) {
     await scheduler.yield();
   } else {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -246,7 +255,7 @@ export function generateMultiFrameProgressiveLodVolume(
   let maxHU = -32768;
 
   for (let lz = 0; lz < lodDepth; lz++) {
-    const origZ = sampledIndices[lz]!;
+    const origZ = sampledIndices[lz] ?? 0;
     const frameOffset = pixelDataOffset + origZ * frameByteLength;
     if (frameOffset + frameByteLength > buffer.byteLength) continue;
 
@@ -273,7 +282,7 @@ export function generateMultiFrameProgressiveLodVolume(
 
       for (let lx = 0; lx < lodWidth; lx++) {
         const sx = lx * 2;
-        const raw = rawSlice[srcRow + sx]!;
+        const raw = rawSlice[srcRow + sx] ?? 0;
         let val = bitsStored < 16 ? raw & mask : raw;
         if (isSigned) {
           if (bitsStored < 16) {
@@ -395,10 +404,11 @@ export async function buildVolumeFromMultiFrameDicom(
   if (gpuTarget?.gl && gpuTarget.texture) {
     const gl = gpuTarget.gl;
     if (typeof gl.isContextLost !== "function" || !gl.isContextLost()) {
-      const max3dSize =
-        (typeof gl.getParameter === "function" && gl.MAX_3D_TEXTURE_SIZE !== undefined
-          ? (gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) as number)
-          : 2048) || 2048;
+      const rawMaxParam: unknown =
+        typeof gl.getParameter === "function" && gl.MAX_3D_TEXTURE_SIZE !== undefined
+          ? gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)
+          : 2048;
+      const max3dSize = typeof rawMaxParam === "number" && rawMaxParam > 0 ? rawMaxParam : 2048;
 
       if (width <= max3dSize && height <= max3dSize && depth <= max3dSize) {
         canDirectStreamGpu = true;
@@ -480,7 +490,7 @@ export async function buildVolumeFromMultiFrameDicom(
       if (bitsStored >= 16) {
         if (isLinearInteger) {
           for (let i = 0; i < sliceVoxelCount; i++) {
-            const val = (rawSlice[i]! + intIntercept) | 0;
+            const val = ((rawSlice[i] ?? 0) + intIntercept) | 0;
             const hu = val < -32768 ? -32768 : val > 32767 ? 32767 : val;
             voxelData[baseIdx + i] = hu;
             if (hu < localMin) localMin = hu;
@@ -488,7 +498,7 @@ export async function buildVolumeFromMultiFrameDicom(
           }
         } else {
           for (let i = 0; i < sliceVoxelCount; i++) {
-            let val = rawSlice[i]!;
+            let val = rawSlice[i] ?? 0;
             if (isSigned) val = (val << 16) >> 16;
             const hu = Math.round(val * slope + intercept);
             const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
@@ -501,7 +511,7 @@ export async function buildVolumeFromMultiFrameDicom(
         // 12-bit / 14-bit masked detector path
         if (isLinearInteger) {
           for (let i = 0; i < sliceVoxelCount; i++) {
-            let val = rawSlice[i]! & mask;
+            let val = (rawSlice[i] ?? 0) & mask;
             if (isSigned && (val & signBit) !== 0) val -= signExt;
             const hu = (val + intIntercept) | 0;
             const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
@@ -511,7 +521,7 @@ export async function buildVolumeFromMultiFrameDicom(
           }
         } else {
           for (let i = 0; i < sliceVoxelCount; i++) {
-            let val = rawSlice[i]! & mask;
+            let val = (rawSlice[i] ?? 0) & mask;
             if (isSigned && (val & signBit) !== 0) val -= signExt;
             const hu = Math.round(val * slope + intercept);
             const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
@@ -558,7 +568,10 @@ export async function buildVolumeFromMultiFrameDicom(
             gl.SHORT,
             voxelData.subarray(baseIdx, baseIdx + sliceVoxelCount),
           );
-        } catch {
+        } catch (err: unknown) {
+          clientLogger.warn("[dicomMultiFrameLoader] GPU texSubImage3D stream failed, continuing CPU", err, {
+            module: "dicomMultiFrameLoader",
+          });
           canDirectStreamGpu = false;
         }
       }

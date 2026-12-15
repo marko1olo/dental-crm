@@ -47,8 +47,11 @@ export function traceAdaptiveBoneRidgeTails(
 		return { x: Number((isRight ? prevX - 1.5 : prevX + 1.5).toFixed(2)), y: Number(clampedY.toFixed(2)) };
 	};
 
-	const rightAnch = anchors[0]!.positionMm;
-	const leftAnch = anchors[anchors.length - 1]!.positionMm;
+	const firstAnchor = anchors[0];
+	const lastAnchor = anchors[anchors.length - 1];
+	if (!firstAnchor || !lastAnchor) return { rightExt: [], leftExt: [] };
+	const rightAnch = firstAnchor.positionMm;
+	const leftAnch = lastAnchor.positionMm;
 	const nSteps = 3;
 	const stepMm = extendMm / nSteps;
 	const rightPts: Point2D[] = [];

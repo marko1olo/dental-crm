@@ -12,6 +12,18 @@ import {
 	type ClinicalExpressPreset, type RadiologyReferralModalProps,
 } from "../radiologyReferralPrintTemplate.js";
 
+function resolveRequiredProtocol<T extends { readonly id: string }>(
+	items: readonly T[],
+	selectedId: string,
+	label: string,
+): T {
+	const found = items.find((item) => item.id === selectedId) ?? items[0];
+	if (!found) {
+		throw new Error(`Справочник "${label}" пуст`);
+	}
+	return found;
+}
+
 export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 	const [selectedFovId, setSelectedFovId] = useState("cbct_full_jaws_16x10");
 	const [selectedGoalId, setSelectedGoalId] = useState<CbctDiagnosticGoalId>("implantation");
@@ -26,9 +38,9 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 	const [hasMetallicArtifacts, setHasMetallicArtifacts] = useState(false);
 	const [isTmjOpenClosedProtocol, setIsTmjOpenClosedProtocol] = useState(true);
 
-	const currentFov: CbctScanFovProtocol = CBCT_SCAN_FOV_PROTOCOLS.find((f) => f.id === selectedFovId) ?? CBCT_SCAN_FOV_PROTOCOLS[0]!;
-	const currentGoal: CbctDiagnosticGoal = CBCT_DIAGNOSTIC_GOALS.find((g) => g.id === selectedGoalId) ?? CBCT_DIAGNOSTIC_GOALS[0]!;
-	const currentPartner: CbctReferralPartner = CBCT_REFERRAL_PARTNERS.find((p) => p.id === selectedPartnerId) ?? CBCT_REFERRAL_PARTNERS[0]!;
+	const currentFov: CbctScanFovProtocol = resolveRequiredProtocol(CBCT_SCAN_FOV_PROTOCOLS, selectedFovId, "FOV протоколы");
+	const currentGoal: CbctDiagnosticGoal = resolveRequiredProtocol(CBCT_DIAGNOSTIC_GOALS, selectedGoalId, "Цели диагностики");
+	const currentPartner: CbctReferralPartner = resolveRequiredProtocol(CBCT_REFERRAL_PARTNERS, selectedPartnerId, "Партнеры КЛКТ");
 
 	useEffect(() => {
 		if (!p.isOpen) return;

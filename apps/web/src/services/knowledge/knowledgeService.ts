@@ -20,6 +20,16 @@ import {
 	listAllComponents,
 } from "@dental/shared";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { clientLogger } from "../logging/clientLogger";
+
+function isInteractiveElement(el: Element | null): el is HTMLElement {
+	return (
+		el !== null &&
+		((typeof HTMLElement !== "undefined" && el instanceof HTMLElement) ||
+			("click" in el && typeof el.click === "function") ||
+			("focus" in el && typeof el.focus === "function"))
+	);
+}
 
 export interface ComponentTourStep {
 	targetSelector: string;
@@ -365,7 +375,8 @@ export class KnowledgeService {
 
 		for (const sel of rawSelectors) {
 			try {
-				const el = doc.querySelector(sel) as HTMLElement | null;
+				const queried = doc.querySelector(sel);
+				const el = isInteractiveElement(queried) ? queried : null;
 				if (el) {
 					// If button or link, trigger click
 					if (
@@ -399,8 +410,8 @@ export class KnowledgeService {
 						};
 					}
 				}
-			} catch {
-				// Continue to next selector
+			} catch (err: unknown) {
+				clientLogger.warn("[KnowledgeService] Self-healing selector probe failed", { selector: sel, err });
 			}
 		}
 

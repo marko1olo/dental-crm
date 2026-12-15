@@ -9,6 +9,8 @@
  * 4. Anti-blinding Smart White Paper (toner-saving) tone curve retaining dark air cavities.
  */
 
+import { clientLogger } from "../../services/logging/clientLogger";
+
 export interface ViewportSnapshotOptions {
 	readonly patientName?: string | undefined;
 	readonly clinicName?: string | undefined;
@@ -120,8 +122,10 @@ export function generateFallbackRadiologicalFrame(width = 512, height = 512): st
 				ctx.fillRect(0, 0, fallbackCanvas.width, fallbackCanvas.height);
 				return fallbackCanvas.toDataURL("image/png");
 			}
-		} catch {
-			// Fallback to static base64 below
+		} catch (err: unknown) {
+			clientLogger.warn("[cbctSnapshotExportMath] Fallback canvas render failed", err, {
+				module: "cbctSnapshotExportMath",
+			});
 		}
 	}
 	return FALLBACK_DICOM_BASE64_PNG;
@@ -235,9 +239,9 @@ export async function exportCleanViewportSnapshot(
 					if (imgData && imgData.data) {
 						const d = imgData.data;
 						for (let i = 0; i < d.length; i += 4) {
-							const r = d[i]!;
-							const g = d[i + 1]!;
-							const b = d[i + 2]!;
+							const r = d[i] ?? 0;
+							const g = d[i + 1] ?? 0;
+							const b = d[i + 2] ?? 0;
 							const gray = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
 							// Anti-blinding: keep air / black background (intensity <= 15) dark (#090d16)
 							if (gray <= 15) {
@@ -253,8 +257,10 @@ export async function exportCleanViewportSnapshot(
 						}
 						ctx.putImageData(imgData, 0, 0);
 					}
-				} catch {
-					// Fallback for tainted canvas
+				} catch (err: unknown) {
+					clientLogger.warn("[cbctSnapshotExportMath] ImageData inversion skipped (tainted canvas)", err, {
+						module: "cbctSnapshotExportMath",
+					});
 				}
 			}
 		}
@@ -263,8 +269,10 @@ export async function exportCleanViewportSnapshot(
 		if (options.overlayCanvas && options.overlayCanvas.width > 0 && options.overlayCanvas.height > 0) {
 			ctx.drawImage(options.overlayCanvas, 0, 0, width, height);
 		}
-	} catch {
-		// Ignore draw errors in headless/test environments
+	} catch (err: unknown) {
+		clientLogger.warn("[cbctSnapshotExportMath] Canvas snapshot draw skipped", err, {
+			module: "cbctSnapshotExportMath",
+		});
 	}
 
 	const pad = Math.round(12 * dpiScale);
@@ -402,7 +410,10 @@ export async function exportCleanViewportSnapshot(
 
 	try {
 		return exportCanvas.toDataURL("image/png");
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[cbctSnapshotExportMath] exportCanvas.toDataURL failed", err, {
+			module: "cbctSnapshotExportMath",
+		});
 		return "";
 	}
 }

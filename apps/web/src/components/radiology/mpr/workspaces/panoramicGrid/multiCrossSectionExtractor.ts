@@ -34,8 +34,8 @@ export function extractMultiCrossSectionsAroundCenter(
 	} = {},
 ): MultiCrossSectionItem[] {
 	const count = options.count === 6 ? 6 : options.count === 10 ? 10 : 8;
-	const stepMm = Number.isFinite(options.stepMm) && (options.stepMm ?? 0) > 0 ? options.stepMm! : 1.0;
-	const zCenter = Number.isFinite(options.sliceCenterZMm) ? options.sliceCenterZMm! : (archCurve.planeZMm ?? -10.0);
+	const stepMm = options.stepMm !== undefined && Number.isFinite(options.stepMm) && options.stepMm > 0 ? options.stepMm : 1.0;
+	const zCenter = options.sliceCenterZMm !== undefined && Number.isFinite(options.sliceCenterZMm) ? options.sliceCenterZMm : (archCurve.planeZMm ?? -10.0);
 	const windowWidth = options.windowWidth ?? 4025;
 	const windowLevel = options.windowLevel ?? 525;
 	const gamma = options.gamma ?? 1.50;

@@ -45,13 +45,16 @@ export function refineHonestFdiCentroids(
 	let minY = Infinity;
 	let midIdx = 0;
 	for (let i = 0; i < vectorField.length; i++) {
-		if (vectorField[i]!.point.y < minY) {
-			minY = vectorField[i]!.point.y;
+		const node = vectorField[i];
+		if (node && node.point.y < minY) {
+			minY = node.point.y;
 			midIdx = i;
 		}
 	}
-	const midlineDist = vectorField[midIdx]!.distanceAlongArchMm;
-	const midlinePt = vectorField[midIdx]!.point;
+	const midNode = vectorField[midIdx];
+	if (!midNode) return [];
+	const midlineDist = midNode.distanceAlongArchMm;
+	const midlinePt = midNode.point;
 
 	// 2. Profile density across normal rays along the arch
 	const normalRaySpanMm = Math.max(4.0, Math.min(8.0, (volume.physicalSizeMm?.x ?? 100) * 0.06));
@@ -68,7 +71,8 @@ export function refineHonestFdiCentroids(
 	const profile: ProfileSample[] = [];
 
 	for (let i = 0; i < vectorField.length; i++) {
-		const node = vectorField[i]!;
+		const node = vectorField[i];
+		if (!node) continue;
 		let maxHU = -1000;
 		let sumHU = 0;
 		let sumHUX = 0;
@@ -125,11 +129,13 @@ export function refineHonestFdiCentroids(
 	const minInterToothMm = 5.0; // Minimal anatomical adult inter-crown spacing
 
 	for (let i = 1; i < profile.length - 1; i++) {
-		const cur = profile[i]!;
-		if (cur.maxHU < 1400 || cur.enamelMass <= 0) continue;
+		const cur = profile[i];
+		const prevSample = profile[i - 1];
+		const nextSample = profile[i + 1];
+		if (!cur || !prevSample || !nextSample || cur.maxHU < 1400 || cur.enamelMass <= 0) continue;
 
 		// Local peak along arc
-		if (cur.maxHU >= profile[i - 1]!.maxHU && cur.maxHU >= profile[i + 1]!.maxHU) {
+		if (cur.maxHU >= prevSample.maxHU && cur.maxHU >= nextSample.maxHU) {
 			const isRight = cur.comPt.x < midlinePt.x;
 			const existingClose = peaks.find((p) => Math.hypot(p.pos.x - cur.comPt.x, p.pos.y - cur.comPt.y) < minInterToothMm);
 

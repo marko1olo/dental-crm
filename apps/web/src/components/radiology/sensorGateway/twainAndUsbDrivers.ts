@@ -41,7 +41,8 @@ export function lookupSensorByUsbVidPid(vid: number, pid?: number | undefined): 
 	for (const profile of SENSOR_VENDOR_PROFILES) {
 		for (const entry of profile.knownVidPids) {
 			if (entry.vid === vid && (pid === undefined || entry.pid === undefined || entry.pid === pid)) {
-				const defaultModel = UNIVERSAL_SENSOR_CATALOG.find((s) => s.brand === profile.brand) || UNIVERSAL_SENSOR_CATALOG[0]!;
+				const defaultModel = UNIVERSAL_SENSOR_CATALOG.find((s) => s.brand === profile.brand) ?? UNIVERSAL_SENSOR_CATALOG[0];
+				if (!defaultModel) continue;
 				return {
 					brand: profile.brand,
 					brandName: profile.name,

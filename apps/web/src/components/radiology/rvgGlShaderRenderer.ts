@@ -163,22 +163,39 @@ function compileShader(gl: WebGLRenderingContext, type: number, source: string):
 	return shader;
 }
 
+function isWebGlRenderingContextLike(candidate: unknown): candidate is WebGLRenderingContext {
+	return (
+		candidate !== null &&
+		typeof candidate === "object" &&
+		"createShader" in candidate &&
+		typeof candidate.createShader === "function" &&
+		"createProgram" in candidate &&
+		typeof candidate.createProgram === "function"
+	);
+}
+
 export function createRvgGlRenderer(canvas: HTMLCanvasElement): RvgGlRendererInstance | null {
 	if (!canvas) return null;
 
 	let gl: WebGLRenderingContext | null = null;
 	try {
-		gl = (canvas.getContext("webgl", {
-			alpha: false,
-			depth: false,
-			stencil: false,
-			antialias: false,
-			preserveDrawingBuffer: true,
-			powerPreference: "high-performance",
-		}) || canvas.getContext("experimental-webgl", {
-			powerPreference: "high-performance",
-		})) as WebGLRenderingContext | null;
-	} catch {
+		const rawGl: unknown =
+			canvas.getContext("webgl", {
+				alpha: false,
+				depth: false,
+				stencil: false,
+				antialias: false,
+				preserveDrawingBuffer: true,
+				powerPreference: "high-performance",
+			}) ||
+			canvas.getContext("experimental-webgl", {
+				powerPreference: "high-performance",
+			});
+		gl = isWebGlRenderingContextLike(rawGl) ? rawGl : null;
+	} catch (err: unknown) {
+		clientLogger.warn("[RvgGlRenderer] WebGL context init failed, using 2D fallback", err, {
+			module: "RvgGlRenderer",
+		});
 		gl = null;
 	}
 
@@ -363,8 +380,10 @@ export function createRvgGlRenderer(canvas: HTMLCanvasElement): RvgGlRendererIns
 			if (fragShader) gl.deleteShader(fragShader);
 			if (program) gl.deleteProgram(program);
 			gl.getExtension("WEBGL_lose_context")?.loseContext();
-		} catch {
-			// ignore cleanup errors
+		} catch (err: unknown) {
+			clientLogger.warn("[RvgGlRenderer] WebGL cleanup error", err, {
+				module: "RvgGlRenderer",
+			});
 		}
 	};
 

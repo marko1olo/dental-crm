@@ -10,6 +10,7 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { z } from "zod";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
@@ -23,6 +24,50 @@ import type {
 } from "./hardwareTypes.js";
 import { KktLanPrinterService } from "./kktLanPrinter.js";
 import { logger } from "../../utils/logger.js";
+
+const queuedFiscalReceiptItemSchema: z.ZodType<QueuedFiscalReceiptItem> = z.object({
+	id: z.string().min(1),
+	organizationId: z.string().optional(),
+	paymentId: z.string().nullable().optional(),
+	visitId: z.string().nullable().optional(),
+	receiptType: z.string(),
+	status: z.enum(["pending_print", "hardware_offline", "printed", "failed"]),
+	payload: z.object({
+		clinicName: z.string().optional(),
+		clientMutationId: z.string().optional(),
+		patientId: z.string().optional(),
+		visitId: z.string().optional(),
+		operationType: z.enum(["income", "income_return", "expense", "expense_return"]),
+		customerContact: z.string().optional(),
+		cashierFullName: z.string(),
+		cashierInn: z.string().optional(),
+		items: z.array(
+			z.object({
+				name: z.string(),
+				priceRub: z.number(),
+				quantity: z.number(),
+				amountRub: z.number(),
+				vatRate: z.enum(["vat_20", "vat_10", "vat_0", "vat_none"]).optional(),
+				paymentMethod: z.enum(["full_payment", "advance", "prepayment", "full_prepayment"]).optional(),
+				paymentSubject: z.enum(["service", "commodity", "goods_with_marking"]).optional(),
+				medicalServiceCode804n: z.string().optional(),
+				markingCode: z.string().optional(),
+			}),
+		),
+		totalRub: z.number(),
+		cashRub: z.number().optional(),
+		electronicRub: z.number().optional(),
+		sbpRub: z.number().optional(),
+		prepaidRub: z.number().optional(),
+		taxationSystem: z.enum(["usn_income", "usn_income_expense", "osn", "psn"]).optional(),
+		taxDeductionCategory: z.enum(["code_1_standard", "code_2_expensive_treatment"]).optional(),
+	}),
+	retryCount: z.number(),
+	lastError: z.string().nullable().optional(),
+	printedAt: z.string().nullable().optional(),
+	createdAt: z.string(),
+	updatedAt: z.string(),
+});
 
 type QueueEventListener = (items: QueuedFiscalReceiptItem[]) => void;
 type ReceiptPrintedListener = (receipt: QueuedFiscalReceiptItem, result: FiscalReceiptPrintResult) => void;
@@ -45,13 +90,16 @@ export class FiscalReceiptQueueManager {
 		try {
 			const raw = safeLocalStorageGetItem(this.STORAGE_KEY);
 			if (raw) {
-				const parsed = JSON.parse(raw) as QueuedFiscalReceiptItem[];
-				if (Array.isArray(parsed)) {
-					for (const item of parsed) {
-						if (item && item.id && !this.inMemoryQueue.has(item.id)) {
+				const rawParsed: unknown = JSON.parse(raw);
+				const listParsed = z.array(queuedFiscalReceiptItemSchema).safeParse(rawParsed);
+				if (listParsed.success) {
+					for (const item of listParsed.data) {
+						if (item.id && !this.inMemoryQueue.has(item.id)) {
 							this.inMemoryQueue.set(item.id, item);
 						}
 					}
+				} else {
+					logger.warn("[FiscalReceiptQueueManager] Invalid stored queue payload ignored", listParsed.error.issues);
 				}
 			}
 		} catch (err) {

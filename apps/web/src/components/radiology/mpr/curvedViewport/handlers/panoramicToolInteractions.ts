@@ -121,8 +121,8 @@ export function handlePanoramicToolMouseDown(
 			return true;
 		}
 
-		if (nervePoints.length === 1 && volume) {
-			const startSeed = nervePoints[0]!;
+		const startSeed = nervePoints[0];
+		if (nervePoints.length === 1 && startSeed && volume) {
 			const endSeed = pointMm;
 			setNervePoints([startSeed, endSeed]);
 			traceMandibularNerveSeedsAsync(volume, startSeed, endSeed, setNervePoints);

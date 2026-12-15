@@ -342,7 +342,8 @@ export function useRadiologyConsultationSplitController(props: RadiologyConsulta
 			if (activeTool === "pencil") {
 				setDraftPoints((prev) => [...prev, pt]);
 			} else {
-				setDraftPoints([draftPoints[0]!, pt]);
+				const firstDraft = draftPoints[0];
+				setDraftPoints(firstDraft ? [firstDraft, pt] : [pt]);
 			}
 		}
 	};

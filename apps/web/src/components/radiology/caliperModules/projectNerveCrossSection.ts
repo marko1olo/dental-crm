@@ -34,8 +34,9 @@ export function project3DNerveToCrossSection(
 	let minPlaneDist = Infinity;
 
 	for (let i = 0; i < nerve3D.length - 1; i++) {
-		const p1 = nerve3D[i]!;
-		const p2 = nerve3D[i + 1]!;
+		const p1 = nerve3D[i];
+		const p2 = nerve3D[i + 1];
+		if (!p1 || !p2) continue;
 		const d1 = (p1.x - sliceCenterMm.x) * tx + (p1.y - sliceCenterMm.y) * ty;
 		const d2 = (p2.x - sliceCenterMm.x) * tx + (p2.y - sliceCenterMm.y) * ty;
 

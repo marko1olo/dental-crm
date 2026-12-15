@@ -476,7 +476,10 @@ interface DemoCbctManifest {
 
 					const chunkBufs = await Promise.all(
 						chunkIndices.map(async (idx) => {
-							const name = manifest.slices[idx]!;
+							const name = manifest.slices[idx];
+							if (!name) {
+								throw new Error(`Отсутствует имя среза #${idx} в манифесте КЛКТ`);
+							}
 							const u = name.startsWith("/") || name.startsWith("http") ? name : `/radiology/demo_cbct/${name}`;
 							const res = await fetch(u, { signal });
 							if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке ${name}`);
@@ -621,7 +624,7 @@ interface DemoCbctManifest {
 				setWindowWidth(wlFinal.windowWidth);
 				setWindowLevel(wlFinal.windowLevel);
 				if (typeof window !== "undefined") {
-					(window as typeof window & { __cbctDemoVolume?: CbctVoxelVolume }).__cbctDemoVolume = finalVol;
+					Reflect.set(window, "__cbctDemoVolume", finalVol);
 				}
 
 				const arch = alignArchAndCrosshair(finalVol);

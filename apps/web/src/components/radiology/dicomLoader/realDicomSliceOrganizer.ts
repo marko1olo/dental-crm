@@ -62,11 +62,15 @@ export function organizeAndFilterDicomSlices(sliceEntries: DicomSliceEntry[]): {
 			if (unique.length === 0) {
 				unique.push(entry);
 			} else {
-				const prev = unique[unique.length - 1]!;
-				const distPrev = computeSliceNormalDistance(prev.header.imagePositionPatient, prev.header.imageOrientationPatient, prev.header.sliceLocationZ);
-				const distCur = computeSliceNormalDistance(entry.header.imagePositionPatient, entry.header.imageOrientationPatient, entry.header.sliceLocationZ);
-				if (Math.abs(distCur - distPrev) >= 0.01) {
+				const prev = unique[unique.length - 1];
+				if (!prev) {
 					unique.push(entry);
+				} else {
+					const distPrev = computeSliceNormalDistance(prev.header.imagePositionPatient, prev.header.imageOrientationPatient, prev.header.sliceLocationZ);
+					const distCur = computeSliceNormalDistance(entry.header.imagePositionPatient, entry.header.imageOrientationPatient, entry.header.sliceLocationZ);
+					if (Math.abs(distCur - distPrev) >= 0.01) {
+						unique.push(entry);
+					}
 				}
 			}
 		}
@@ -75,19 +79,26 @@ export function organizeAndFilterDicomSlices(sliceEntries: DicomSliceEntry[]): {
 	}
 
 	// 5. Робастный медианный шаг по Z
-	const refHeader = unique[0]!.header;
+	const firstSlice = unique[0];
+	if (!firstSlice) {
+		return { validSlices: [], computedSpacingZ: sliceEntries[0]?.header.sliceThickness ?? 0.5 };
+	}
+	const refHeader = firstSlice.header;
 	let computedSpacingZ = refHeader.sliceThickness;
 	if (unique.length > 1) {
 		const steps: number[] = [];
 		for (let i = 0; i < unique.length - 1; i++) {
-			const d1 = computeSliceNormalDistance(unique[i]!.header.imagePositionPatient, unique[i]!.header.imageOrientationPatient, unique[i]!.header.sliceLocationZ);
-			const d2 = computeSliceNormalDistance(unique[i + 1]!.header.imagePositionPatient, unique[i + 1]!.header.imageOrientationPatient, unique[i + 1]!.header.sliceLocationZ);
+			const sliceA = unique[i];
+			const sliceB = unique[i + 1];
+			if (!sliceA || !sliceB) continue;
+			const d1 = computeSliceNormalDistance(sliceA.header.imagePositionPatient, sliceA.header.imageOrientationPatient, sliceA.header.sliceLocationZ);
+			const d2 = computeSliceNormalDistance(sliceB.header.imagePositionPatient, sliceB.header.imageOrientationPatient, sliceB.header.sliceLocationZ);
 			const diff = Math.abs(d2 - d1);
 			if (diff > 0.001) steps.push(diff);
 		}
 		if (steps.length > 0) {
 			steps.sort((a, b) => a - b);
-			computedSpacingZ = steps[Math.floor(steps.length / 2)]!;
+			computedSpacingZ = steps[Math.floor(steps.length / 2)] ?? computedSpacingZ;
 		}
 	}
 

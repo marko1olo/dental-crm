@@ -47,17 +47,14 @@ export function deriveActive3DImplants({
 		return quadWorld.map((w) =>
 			convertImplantWorldToVolume3DParam(w, volume),
 		);
-	} else if (
-		safeMandibularWorld.length > 0 &&
-		safeMandibularWorld[0]?.targetToothFdi === 46
-	) {
-		return [
-			convertImplantWorldToVolume3DParam(safeMandibularWorld[0]!, volume),
-		];
-	} else {
-		const quadWorld = generate4JawImplants(volume, null);
-		return [convertImplantWorldToVolume3DParam(quadWorld[0]!, volume)];
 	}
+	const firstSafe = safeMandibularWorld[0];
+	if (firstSafe && firstSafe.targetToothFdi === 46) {
+		return [convertImplantWorldToVolume3DParam(firstSafe, volume)];
+	}
+	const quadWorld = generate4JawImplants(volume, null);
+	const firstQuad = quadWorld[0];
+	return firstQuad ? [convertImplantWorldToVolume3DParam(firstQuad, volume)] : [];
 }
 
 export function deriveAirwayAnalysis(

@@ -9,6 +9,7 @@ import type {
 	HardwareDevice,
 	HardwareDeviceKind,
 } from "./types.js";
+import { logger } from "../../../utils/logger.js";
 
 export interface NetworkEndpointDescriptor {
 	port: number;
@@ -80,13 +81,11 @@ export async function pingDeviceEndpoint(
 		});
 		return true;
 	} catch (err: unknown) {
-		const isAbort = (err as { name?: string })?.name === "AbortError";
-		// If timeout reached without reply -> host offline.
-		// If refused or reset (TypeError) -> host may still be alive on network but closed HTTP
-		if (isAbort) {
-			return false;
-		}
-		// In Chromium, connection refusal on localhost/LAN usually yields a fast TypeError within 50ms
+		const isAbort =
+			err instanceof Error
+				? err.name === "AbortError"
+				: typeof err === "object" && err !== null && "name" in err && err.name === "AbortError";
+		logger.debug("[NetworkDeviceScanner] Endpoint probe failed:", { host, port, isAbort, err });
 		return false;
 	} finally {
 		clearTimeout(timer);

@@ -3,6 +3,7 @@
  */
 
 import { Decoder } from "jpeg-lossless-decoder-js";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export function decodeJpegLosslessSliceBuffer(buffer: ArrayBuffer): Uint16Array | null {
 	const u8 = new Uint8Array(buffer);
@@ -29,7 +30,10 @@ export function decodeJpegLosslessSliceBuffer(buffer: ArrayBuffer): Uint16Array 
 		const arrBuf = subBuf.buffer.slice(subBuf.byteOffset, subBuf.byteOffset + subBuf.byteLength);
 		const decoded = dec.decode(arrBuf, 0, arrBuf.byteLength, 2);
 		return decoded instanceof Uint16Array ? decoded : new Uint16Array(decoded.buffer);
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[realDicomJpegDecoder] Failed to decode JPEG Lossless slice", err, {
+			module: "realDicomJpegDecoder",
+		});
 		return null;
 	}
 }

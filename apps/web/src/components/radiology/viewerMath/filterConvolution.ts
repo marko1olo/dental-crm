@@ -155,10 +155,10 @@ export function apply2DSpatialConvolution(
 
 			// Handle boundaries with clamp-to-edge
 			if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
-				output[idx] = data[idx]!;
-				output[idx + 1] = data[idx + 1]!;
-				output[idx + 2] = data[idx + 2]!;
-				output[idx + 3] = data[idx + 3]!;
+				output[idx] = data[idx] ?? 0;
+				output[idx + 1] = data[idx + 1] ?? 0;
+				output[idx + 2] = data[idx + 2] ?? 0;
+				output[idx + 3] = data[idx + 3] ?? 255;
 				continue;
 			}
 
@@ -170,17 +170,17 @@ export function apply2DSpatialConvolution(
 			for (let ky = -1; ky <= 1; ky++) {
 				for (let kx = -1; kx <= 1; kx++) {
 					const neighborIdx = ((y + ky) * width + (x + kx)) * 4;
-					const weight = kernel[kIdx++]!;
-					r += data[neighborIdx]! * weight;
-					g += data[neighborIdx + 1]! * weight;
-					b += data[neighborIdx + 2]! * weight;
+					const weight = kernel[kIdx++] ?? 0;
+					r += (data[neighborIdx] ?? 0) * weight;
+					g += (data[neighborIdx + 1] ?? 0) * weight;
+					b += (data[neighborIdx + 2] ?? 0) * weight;
 				}
 			}
 
 			output[idx] = Math.min(255, Math.max(0, Math.round(r / divisor + offset)));
 			output[idx + 1] = Math.min(255, Math.max(0, Math.round(g / divisor + offset)));
 			output[idx + 2] = Math.min(255, Math.max(0, Math.round(b / divisor + offset)));
-			output[idx + 3] = data[idx + 3]!;
+			output[idx + 3] = data[idx + 3] ?? 255;
 		}
 	}
 
@@ -207,10 +207,10 @@ export function apply5x5SpatialConvolution(
 
 			// Handle boundaries
 			if (x < 2 || y < 2 || x >= width - 2 || y >= height - 2) {
-				output[idx] = data[idx]!;
-				output[idx + 1] = data[idx + 1]!;
-				output[idx + 2] = data[idx + 2]!;
-				output[idx + 3] = data[idx + 3]!;
+				output[idx] = data[idx] ?? 0;
+				output[idx + 1] = data[idx + 1] ?? 0;
+				output[idx + 2] = data[idx + 2] ?? 0;
+				output[idx + 3] = data[idx + 3] ?? 255;
 				continue;
 			}
 
@@ -222,17 +222,17 @@ export function apply5x5SpatialConvolution(
 			for (let ky = -2; ky <= 2; ky++) {
 				for (let kx = -2; kx <= 2; kx++) {
 					const neighborIdx = ((y + ky) * width + (x + kx)) * 4;
-					const weight = kernel[kIdx++]!;
-					r += data[neighborIdx]! * weight;
-					g += data[neighborIdx + 1]! * weight;
-					b += data[neighborIdx + 2]! * weight;
+					const weight = kernel[kIdx++] ?? 0;
+					r += (data[neighborIdx] ?? 0) * weight;
+					g += (data[neighborIdx + 1] ?? 0) * weight;
+					b += (data[neighborIdx + 2] ?? 0) * weight;
 				}
 			}
 
 			output[idx] = Math.min(255, Math.max(0, Math.round(r / divisor + offset)));
 			output[idx + 1] = Math.min(255, Math.max(0, Math.round(g / divisor + offset)));
 			output[idx + 2] = Math.min(255, Math.max(0, Math.round(b / divisor + offset)));
-			output[idx + 3] = data[idx + 3]!;
+			output[idx + 3] = data[idx + 3] ?? 255;
 		}
 	}
 

@@ -43,7 +43,7 @@ export function measureAlveolarRidgeCrossSection(
 		let maxX = -1;
 		const rowOffset = y * widthPx * 4;
 		for (let x = 0; x < widthPx; x++) {
-			const val = pixelData[rowOffset + x * 4]!;
+			const val = pixelData[rowOffset + x * 4] ?? 0;
 			if (val >= 40) {
 				if (minX === -1) minX = x;
 				maxX = x;

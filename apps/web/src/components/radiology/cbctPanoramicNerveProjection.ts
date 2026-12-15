@@ -90,8 +90,9 @@ export function project3DNerveToPanorama(
 		let bestArcDistMm = 0;
 
 		for (let i = 0; i < vectorField.length - 1; i++) {
-			const n0 = vectorField[i]!;
-			const n1 = vectorField[i + 1]!;
+			const n0 = vectorField[i];
+			const n1 = vectorField[i + 1];
+			if (!n0 || !n1) continue;
 
 			const segDx = n1.point.x - n0.point.x;
 			const segDy = n1.point.y - n0.point.y;
@@ -134,7 +135,8 @@ export function project3DNerveToPanorama(
 	const nPts = projectedPoints.length;
 
 	for (let i = 0; i < nPts; i++) {
-		const cur = projectedPoints[i]!;
+		const cur = projectedPoints[i];
+		if (!cur) continue;
 		let tx = 0;
 		let ty = 0;
 
@@ -142,18 +144,24 @@ export function project3DNerveToPanorama(
 			tx = 1;
 			ty = 0;
 		} else if (i === 0) {
-			const next = projectedPoints[1]!;
-			tx = next.x - cur.x;
-			ty = next.y - cur.y;
+			const next = projectedPoints[1];
+			if (next) {
+				tx = next.x - cur.x;
+				ty = next.y - cur.y;
+			}
 		} else if (i === nPts - 1) {
-			const prev = projectedPoints[i - 1]!;
-			tx = cur.x - prev.x;
-			ty = cur.y - prev.y;
+			const prev = projectedPoints[i - 1];
+			if (prev) {
+				tx = cur.x - prev.x;
+				ty = cur.y - prev.y;
+			}
 		} else {
-			const prev = projectedPoints[i - 1]!;
-			const next = projectedPoints[i + 1]!;
-			tx = next.x - prev.x;
-			ty = next.y - prev.y;
+			const prev = projectedPoints[i - 1];
+			const next = projectedPoints[i + 1];
+			if (prev && next) {
+				tx = next.x - prev.x;
+				ty = next.y - prev.y;
+			}
 		}
 
 		const len = Math.hypot(tx, ty) || 1.0;
@@ -178,7 +186,7 @@ export function project3DNerveToPanorama(
 		...safetyCorridorLower.slice().reverse(),
 	];
 
-	const total3DLength = calculateSplineLength3DMm(interpolatedNerve3D as Point3D[]);
+	const total3DLength = calculateSplineLength3DMm([...interpolatedNerve3D]);
 
 	return {
 		projectedPoints,

@@ -49,9 +49,10 @@ export function executeCrossSectionMouseDown(
 			showToast("Точка 1 (Кросс-секция): Зафиксирована. Кликните вторую точку для автотрассировки", "info");
 			return;
 		}
-		if (nervePoints.length === 1 && volume) {
-			setNervePoints([nervePoints[0]!, pointMm]);
-			traceMandibularNerveSeedsAsync(volume, nervePoints[0]!, pointMm, setNervePoints);
+		const firstSeed = nervePoints[0];
+		if (nervePoints.length === 1 && firstSeed && volume) {
+			setNervePoints([firstSeed, pointMm]);
+			traceMandibularNerveSeedsAsync(volume, firstSeed, pointMm, setNervePoints);
 			return;
 		}
 		setNervePoints((prev) => [...prev, pointMm]);

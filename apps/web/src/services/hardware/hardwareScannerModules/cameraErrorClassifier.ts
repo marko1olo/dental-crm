@@ -5,8 +5,15 @@
 
 import type { BarcodeFormat } from "@dental/shared";
 
+function extractErrorName(err: unknown): string {
+	if (err && typeof err === "object" && "name" in err && typeof err.name === "string") {
+		return err.name;
+	}
+	return "";
+}
+
 export function classifyCameraErrorCode(err: unknown): string {
-	const name = (err as { name?: string })?.name || "";
+	const name = extractErrorName(err);
 	switch (name) {
 		case "NotAllowedError":
 		case "PermissionDeniedError":
@@ -27,7 +34,7 @@ export function classifyCameraErrorCode(err: unknown): string {
 }
 
 export function classifyCameraErrorMessage(err: unknown): string {
-	const name = (err as { name?: string })?.name || "";
+	const name = extractErrorName(err);
 	switch (name) {
 		case "NotAllowedError":
 		case "PermissionDeniedError":

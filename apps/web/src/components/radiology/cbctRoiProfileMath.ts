@@ -378,7 +378,8 @@ export function detectAlveolarCorticalPlates(
 	let bStart = -1;
 	let bEnd = -1;
 	for (let i = 0; i < n; i++) {
-		if (samples[i]!.hu >= corticalThresholdHU) {
+		const sample = samples[i];
+		if (sample && sample.hu >= corticalThresholdHU) {
 			bStart = i;
 			break;
 		}
@@ -386,7 +387,8 @@ export function detectAlveolarCorticalPlates(
 	if (bStart !== -1) {
 		bEnd = bStart;
 		for (let i = bStart + 1; i < n; i++) {
-			if (samples[i]!.hu >= corticalThresholdHU) {
+			const sample = samples[i];
+			if (sample && sample.hu >= corticalThresholdHU) {
 				bEnd = i;
 			} else {
 				break;
@@ -398,7 +400,8 @@ export function detectAlveolarCorticalPlates(
 	let lStart = -1;
 	let lEnd = -1;
 	for (let i = n - 1; i >= 0; i--) {
-		if (samples[i]!.hu >= corticalThresholdHU) {
+		const sample = samples[i];
+		if (sample && sample.hu >= corticalThresholdHU) {
 			lEnd = i;
 			break;
 		}
@@ -406,7 +409,8 @@ export function detectAlveolarCorticalPlates(
 	if (lEnd !== -1) {
 		lStart = lEnd;
 		for (let i = lEnd - 1; i >= 0; i--) {
-			if (samples[i]!.hu >= corticalThresholdHU) {
+			const sample = samples[i];
+			if (sample && sample.hu >= corticalThresholdHU) {
 				lStart = i;
 			} else {
 				break;
@@ -421,54 +425,66 @@ export function detectAlveolarCorticalPlates(
 	if (bStart !== -1 && bEnd !== -1) {
 		if (lStart !== -1 && lEnd !== -1 && bStart === lStart && bEnd === lEnd) {
 			// Single dense cortical ridge (e.g. sharp knife-edge crest)
-			let peak = samples[bStart]!.hu;
+			let peak = samples[bStart]?.hu ?? 0;
 			let sum = 0;
+			let count = 0;
 			for (let i = bStart; i <= bEnd; i++) {
-				const hu = samples[i]!.hu;
+				const sample = samples[i];
+				if (!sample) continue;
+				const hu = sample.hu;
 				sum += hu;
+				count++;
 				if (hu > peak) peak = hu;
 			}
-			const count = bEnd - bStart + 1;
+			const effectiveCount = Math.max(1, count);
 			buccalPlate = {
 				startIndex: bStart,
 				endIndex: bEnd,
-				thicknessMm: Number((count * step).toFixed(2)),
+				thicknessMm: Number((effectiveCount * step).toFixed(2)),
 				peakHU: peak,
-				meanHU: Math.round(sum / count),
+				meanHU: Math.round(sum / effectiveCount),
 			};
 		} else {
 			// Two distinct plates
-			let bPeak = samples[bStart]!.hu;
+			let bPeak = samples[bStart]?.hu ?? 0;
 			let bSum = 0;
+			let bCount = 0;
 			for (let i = bStart; i <= bEnd; i++) {
-				const hu = samples[i]!.hu;
+				const sample = samples[i];
+				if (!sample) continue;
+				const hu = sample.hu;
 				bSum += hu;
+				bCount++;
 				if (hu > bPeak) bPeak = hu;
 			}
-			const bCount = bEnd - bStart + 1;
+			const effectiveBCount = Math.max(1, bCount);
 			buccalPlate = {
 				startIndex: bStart,
 				endIndex: bEnd,
-				thicknessMm: Number((bCount * step).toFixed(2)),
+				thicknessMm: Number((effectiveBCount * step).toFixed(2)),
 				peakHU: bPeak,
-				meanHU: Math.round(bSum / bCount),
+				meanHU: Math.round(bSum / effectiveBCount),
 			};
 
 			if (lStart !== -1 && lEnd !== -1 && lStart > bEnd) {
-				let lPeak = samples[lStart]!.hu;
+				let lPeak = samples[lStart]?.hu ?? 0;
 				let lSum = 0;
+				let lCount = 0;
 				for (let i = lStart; i <= lEnd; i++) {
-					const hu = samples[i]!.hu;
+					const sample = samples[i];
+					if (!sample) continue;
+					const hu = sample.hu;
 					lSum += hu;
+					lCount++;
 					if (hu > lPeak) lPeak = hu;
 				}
-				const lCount = lEnd - lStart + 1;
+				const effectiveLCount = Math.max(1, lCount);
 				lingualPlate = {
 					startIndex: lStart,
 					endIndex: lEnd,
-					thicknessMm: Number((lCount * step).toFixed(2)),
+					thicknessMm: Number((effectiveLCount * step).toFixed(2)),
 					peakHU: lPeak,
-					meanHU: Math.round(lSum / lCount),
+					meanHU: Math.round(lSum / effectiveLCount),
 				};
 			}
 		}
@@ -484,7 +500,9 @@ export function detectAlveolarCorticalPlates(
 
 	if (coreStart <= coreEnd && coreStart < n && coreEnd >= 0) {
 		for (let i = coreStart; i <= coreEnd; i++) {
-			const hu = samples[i]!.hu;
+			const sample = samples[i];
+			if (!sample) continue;
+			const hu = sample.hu;
 			coreSum += hu;
 			coreCount++;
 			if (hu < coreMin) coreMin = hu;

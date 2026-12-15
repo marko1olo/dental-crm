@@ -11,6 +11,8 @@
  * Production-ready: 0% fakes, typed, typed arrays, zero-GC.
  */
 
+import { clientLogger } from "../../services/logging/clientLogger";
+
 export interface GpuCostFieldParams {
 	readonly roiDimensions: {
 		readonly width: number;
@@ -351,6 +353,17 @@ export function computeCostFieldCpu(
 
 // ─── 4. WEBGL2 HARDWARE ACCELERATION RUNNER ──────────────────────────────────
 
+function isWebGl2ContextLike(candidate: unknown): candidate is WebGL2RenderingContext {
+	return (
+		candidate !== null &&
+		typeof candidate === "object" &&
+		"createShader" in candidate &&
+		typeof candidate.createShader === "function" &&
+		"texImage3D" in candidate &&
+		typeof candidate.texImage3D === "function"
+	);
+}
+
 /**
  * Исполнение расчета 3D поля стоимостей на видеокарте через WebGL2 (GLSL ES 3.00).
  * За один проход рассчитывает градиенты, сигмоиду и HU-штраф за < 2 мс.
@@ -375,21 +388,26 @@ export function computeCostFieldWebGL2(
 		try {
 			if (typeof OffscreenCanvas !== "undefined") {
 				canvas = new OffscreenCanvas(rw, rh * rd);
-				gl = canvas.getContext("webgl2", {
+				const rawCtx: unknown = canvas.getContext("webgl2", {
 					antialias: false,
 					depth: false,
-				}) as WebGL2RenderingContext | null;
+				});
+				gl = isWebGl2ContextLike(rawCtx) ? rawCtx : null;
 			} else if (typeof document !== "undefined") {
 				canvas = document.createElement("canvas");
 				canvas.width = rw;
 				canvas.height = rh * rd;
-				gl = canvas.getContext("webgl2", {
+				const rawCtx: unknown = canvas.getContext("webgl2", {
 					antialias: false,
 					depth: false,
-				}) as WebGL2RenderingContext | null;
+				});
+				gl = isWebGl2ContextLike(rawCtx) ? rawCtx : null;
 			}
 			shouldDisposeContext = true;
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[cbctNerveCostShader] WebGL2 context init failed", err, {
+				module: "cbctNerveCostShader",
+			});
 			gl = null;
 		}
 	}
@@ -608,7 +626,10 @@ export function computeCostFieldWebGL2(
 			backend: "webgl2",
 			voxelCount: totalVoxels,
 		};
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[cbctNerveCostShader] WebGL2 cost field computation failed", err, {
+			module: "cbctNerveCostShader",
+		});
 		return null;
 	}
 }

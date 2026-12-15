@@ -7,6 +7,7 @@ import { updateSliceBasisUniformsOnProgram, clearCanvasToBlack } from "./glRende
 import { GlSliceRenderManager } from "./glSliceRenderManager";
 import { CbctVolumeGlContextBase } from "./CbctVolumeGlContextBase";
 import { webGlContextLeaseManager } from "../../../../imaging/webgl/WebGlContextLeaseManager";
+import { clientLogger } from "../../../../../services/logging/clientLogger";
 
 export class CbctVolumeGlContextRenderOps extends CbctVolumeGlContextBase {
 	public readonly renderMgr = new GlSliceRenderManager();
@@ -43,7 +44,13 @@ export class CbctVolumeGlContextRenderOps extends CbctVolumeGlContextBase {
 				this.cleanupListeners = () => { canvas.removeEventListener("webglcontextlost", onLost); canvas.removeEventListener("webglcontextrestored", onRestored); };
 			}
 			return success;
-		} catch { this.isInitialized = false; return false; }
+		} catch (err: unknown) {
+			clientLogger.warn("[CbctVolumeGlContextRenderOps] WebGL2 init failed", err, {
+				module: "CbctVolumeGlContextRenderOps",
+			});
+			this.isInitialized = false;
+			return false;
+		}
 	}
 
 	public handleContextLostDirect(): void {

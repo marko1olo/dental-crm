@@ -16,9 +16,9 @@ export function extractSingleCrossSectionSlice(
 	nearestAnchor: DentalArchAnchor,
 	options: CrossSectionRenderOptions = {},
 ): CrossSectionSliceData {
-	const widthMm = Number.isFinite(options.widthMm) && (options.widthMm ?? 0) > 0 ? options.widthMm! : 24.0;
-	const heightMm = Number.isFinite(options.heightMm) && (options.heightMm ?? 0) > 0 ? options.heightMm! : 32.0;
-	const pixelSpacingMm = Number.isFinite(options.pixelSpacingMm) && (options.pixelSpacingMm ?? 0) > 0 ? options.pixelSpacingMm! : 0.25;
+	const widthMm = options.widthMm !== undefined && Number.isFinite(options.widthMm) && options.widthMm > 0 ? options.widthMm : 24.0;
+	const heightMm = options.heightMm !== undefined && Number.isFinite(options.heightMm) && options.heightMm > 0 ? options.heightMm : 32.0;
+	const pixelSpacingMm = options.pixelSpacingMm !== undefined && Number.isFinite(options.pixelSpacingMm) && options.pixelSpacingMm > 0 ? options.pixelSpacingMm : 0.25;
 	const windowWidth = options.windowWidth ?? (volume.defaultWindowWidth && volume.defaultWindowWidth >= 1000 ? volume.defaultWindowWidth : 4025);
 	const windowLevel = options.windowLevel ?? (volume.defaultWindowLevel !== undefined && volume.defaultWindowLevel <= 1000 ? volume.defaultWindowLevel : 525);
 	const invert = options.invert ?? false;

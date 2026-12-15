@@ -7,6 +7,7 @@ import type { CbctVoxelVolume } from "../../../cbctMprMath";
 import type { CbctRenderingTier } from "@dental/shared";
 import { uploadVolumeTo3DTexture } from "../CbctVolumeGlTextures";
 import type { GlVolumeUploadDim } from "./types";
+import { clientLogger } from "../../../../../services/logging/clientLogger";
 
 export interface GlVolumeTextureUploadResult {
 	texture: WebGLTexture;
@@ -21,12 +22,15 @@ export function resolveMax3dTextureSize(
 	let max3dSize = 2048;
 	try {
 		if (typeof gl.getParameter === "function" && gl.MAX_3D_TEXTURE_SIZE !== undefined) {
-			const param = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) as number;
+			const param: unknown = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE);
 			if (typeof param === "number" && param > 0) {
 				max3dSize = param;
 			}
 		}
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[glTextureManager] Failed to query MAX_3D_TEXTURE_SIZE", err, {
+			module: "glTextureManager",
+		});
 		max3dSize = 2048;
 	}
 

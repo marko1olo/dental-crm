@@ -33,7 +33,7 @@ export function rasterizeCrossSectionSoftware(options: RasterizeOptions): void {
 			if (rawHuData) {
 				rawHuData[huRowIdx + x] = Math.max(-32768, Math.min(32767, Math.round(hu)));
 			}
-			const gray = lut[(hu + 32768) & 0xffff]!;
+			const gray = lut[(hu + 32768) & 0xffff] ?? 0;
 
 			const idx = rowIdx + (x << 2);
 			pixelData[idx] = gray;

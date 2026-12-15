@@ -89,10 +89,10 @@ export class WorkerPoolManager {
 	}
 
 	public getNextWorker(): Worker {
-		if (this.workers.length === 0) {
+		const w = this.workers[this.roundRobinIndex % Math.max(1, this.workers.length)];
+		if (!w) {
 			throw new Error("CbctWorkerBridge: No active workers in pool.");
 		}
-		const w = this.workers[this.roundRobinIndex % this.workers.length]!;
 		this.roundRobinIndex = (this.roundRobinIndex + 1) % this.workers.length;
 		return w;
 	}

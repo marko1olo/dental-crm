@@ -86,7 +86,7 @@ export function sealReactTypedArrayProps<T extends object>(
 export function disposeCbctVolume(volume: CbctVoxelVolume): void {
 	if (volume && !volume.isDisposed) {
 		volume.data = null;
-		(volume as { isDisposed: boolean }).isDisposed = true;
+		Reflect.set(volume, "isDisposed", true);
 	}
 }
 
@@ -292,13 +292,14 @@ export function getCompositeViewportCanvas(
 	if (!baseCanvas && !overlayCanvas) return null;
 	if (baseCanvas && !overlayCanvas) return baseCanvas;
 	if (!baseCanvas && overlayCanvas) return overlayCanvas;
+	if (!baseCanvas || !overlayCanvas) return null;
 
 	if (typeof document === "undefined" || !document.createElement) {
-		return baseCanvas || overlayCanvas;
+		return baseCanvas;
 	}
 
-	const w = baseCanvas!.width > 0 ? baseCanvas!.width : (overlayCanvas!.width > 0 ? overlayCanvas!.width : 512);
-	const h = baseCanvas!.height > 0 ? baseCanvas!.height : (overlayCanvas!.height > 0 ? overlayCanvas!.height : 512);
+	const w = baseCanvas.width > 0 ? baseCanvas.width : (overlayCanvas.width > 0 ? overlayCanvas.width : 512);
+	const h = baseCanvas.height > 0 ? baseCanvas.height : (overlayCanvas.height > 0 ? overlayCanvas.height : 512);
 
 	const composite = document.createElement("canvas");
 	composite.width = w;

@@ -78,6 +78,9 @@ export function drawCurvedCanal(
 ): void {
 	if (!points || points.length === 0) return;
 
+	const firstPt = points[0];
+	if (!firstPt) return;
+
 	ctx.save();
 	ctx.strokeStyle = color;
 	ctx.lineWidth = isDraft ? 2.0 : 2.8;
@@ -89,16 +92,18 @@ export function drawCurvedCanal(
 
 	// Draw polyline
 	ctx.beginPath();
-	ctx.moveTo(points[0]!.x, points[0]!.y);
+	ctx.moveTo(firstPt.x, firstPt.y);
 	for (let i = 1; i < points.length; i++) {
-		ctx.lineTo(points[i]!.x, points[i]!.y);
+		const pt = points[i];
+		if (pt) ctx.lineTo(pt.x, pt.y);
 	}
 	ctx.stroke();
 	ctx.setLineDash([]);
 
 	// Draw waypoint vertices
 	for (let i = 0; i < points.length; i++) {
-		const pt = points[i]!;
+		const pt = points[i];
+		if (!pt) continue;
 		const isFirst = i === 0;
 		const isLast = i === points.length - 1 && points.length > 1;
 
@@ -112,8 +117,8 @@ export function drawCurvedCanal(
 	}
 
 	// Draw WL Result pill near the apex or midpoint
-	if (points.length >= 2) {
-		const lastPt = points[points.length - 1]!;
+	const lastPt = points[points.length - 1];
+	if (points.length >= 2 && lastPt) {
 		const pillText = label || `WL: ${totalLengthMm.toFixed(1)} мм`;
 		ctx.font = "bold 13px monospace";
 		const textWidth = ctx.measureText(pillText).width;
@@ -152,6 +157,9 @@ export function drawLesionContour(
 ): void {
 	if (!points || points.length === 0) return;
 
+	const firstPt = points[0];
+	if (!firstPt) return;
+
 	ctx.save();
 	ctx.strokeStyle = color;
 	ctx.lineWidth = isDraft ? 1.8 : 2.5;
@@ -163,9 +171,10 @@ export function drawLesionContour(
 
 	// Draw polygon
 	ctx.beginPath();
-	ctx.moveTo(points[0]!.x, points[0]!.y);
+	ctx.moveTo(firstPt.x, firstPt.y);
 	for (let i = 1; i < points.length; i++) {
-		ctx.lineTo(points[i]!.x, points[i]!.y);
+		const pt = points[i];
+		if (pt) ctx.lineTo(pt.x, pt.y);
 	}
 	if (!isDraft && points.length >= 3) {
 		ctx.closePath();
@@ -181,7 +190,8 @@ export function drawLesionContour(
 
 	// Draw vertices
 	for (let i = 0; i < points.length; i++) {
-		const pt = points[i]!;
+		const pt = points[i];
+		if (!pt) continue;
 		ctx.beginPath();
 		ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
 		ctx.fillStyle = color;

@@ -346,9 +346,9 @@ export class CbctWorkerBridge {
 					supersedePrevious: params.supersedePrevious,
 				}),
 			]).then(([axial, coronal, sagittal]) => ({
-				axial: axial!,
-				coronal: coronal!,
-				sagittal: sagittal!,
+				axial,
+				coronal,
+				sagittal,
 			}));
 		}
 

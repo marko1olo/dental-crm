@@ -54,16 +54,29 @@ interface WebBluetoothApi {
 	}): Promise<WebBluetoothDevice>;
 }
 
-function getWebBluetoothApi(): WebBluetoothApi | null {
-	if (typeof navigator === "undefined" || !("bluetooth" in navigator)) return null;
-	const candidate = navigator.bluetooth;
-	if (
-		candidate &&
+function isWebBluetoothApi(candidate: unknown): candidate is WebBluetoothApi {
+	return (
+		candidate !== null &&
 		typeof candidate === "object" &&
 		"requestDevice" in candidate &&
 		typeof candidate.requestDevice === "function"
-	) {
-		return candidate as WebBluetoothApi;
+	);
+}
+
+function getWebBluetoothApi(): WebBluetoothApi | null {
+	if (typeof navigator === "undefined" || !("bluetooth" in navigator)) return null;
+	const candidate = navigator.bluetooth;
+	return isWebBluetoothApi(candidate) ? candidate : null;
+}
+
+function getMobileNativeThermalApi(): MobileNativeThermalApi | null {
+	const raw = getMobileNativeApi();
+	if (!raw || typeof raw !== "object") return null;
+	if ("printThermalBinary" in raw && typeof raw.printThermalBinary === "function") {
+		const printThermalBinary = raw.printThermalBinary.bind(raw);
+		return {
+			printThermalBinary: (bytes: number[]) => printThermalBinary(bytes),
+		};
 	}
 	return null;
 }
@@ -72,8 +85,8 @@ export async function dispatchBluetoothPrintBuffer(
 	buffer: Uint8Array,
 ): Promise<BluetoothDispatchResult> {
 	// 1. Native Mobile Bridge if present
-	const nativeApi = getMobileNativeApi() as MobileNativeThermalApi | null;
-	if (nativeApi && typeof nativeApi.printThermalBinary === "function") {
+	const nativeApi = getMobileNativeThermalApi();
+	if (nativeApi?.printThermalBinary) {
 		try {
 			const res = await nativeApi.printThermalBinary(Array.from(buffer));
 			return { success: Boolean(res?.success) };
@@ -105,6 +118,7 @@ export async function dispatchBluetoothPrintBuffer(
 				return { success: true };
 			}
 		} catch (btErr: unknown) {
+			logger.warn("[HardwarePrinter] Bluetooth print failed:", btErr);
 			return {
 				success: false,
 				error: btErr instanceof Error ? btErr.message : "Bluetooth disconnected",

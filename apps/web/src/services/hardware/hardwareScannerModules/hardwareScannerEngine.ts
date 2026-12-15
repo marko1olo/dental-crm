@@ -5,7 +5,7 @@
  */
 
 import {
-	classifyBarcodeScan,
+	barcodeFormatSchema,
 	type BarcodeFormat,
 	type CameraScanOptions,
 	type HardwareScanResult,
@@ -73,10 +73,35 @@ function getErrorName(err: unknown): string {
 	return "";
 }
 
+function parseBarcodeFormat(raw: string | undefined): BarcodeFormat {
+	if (!raw) return "unknown";
+	const parsed = barcodeFormatSchema.safeParse(raw);
+	return parsed.success ? parsed.data : "unknown";
+}
+
+function extractNativeBarcodeDetail(event: Event): { barcode: string; format?: string } | null {
+	if (!("detail" in event)) return null;
+	const detail = event.detail;
+	if (!detail || typeof detail !== "object") return null;
+	if (!("barcode" in detail) || typeof detail.barcode !== "string") return null;
+	const format = "format" in detail && typeof detail.format === "string" ? detail.format : undefined;
+	return format !== undefined ? { barcode: detail.barcode, format } : { barcode: detail.barcode };
+}
+
+export interface ScannerVideoTarget {
+	srcObject: MediaStream | null;
+	setAttribute(name: string, value: string): void;
+	muted: boolean;
+	play(): Promise<void>;
+	readonly readyState?: number;
+	readonly videoWidth?: number;
+	readonly videoHeight?: number;
+}
+
 export class HardwareScanner {
 	private state: HardwareScannerState = "idle";
 	private activeMediaStream: MediaStream | null = null;
-	private activeVideoElement: HTMLVideoElement | null = null;
+	private activeVideoElement: ScannerVideoTarget | null = null;
 	private animationFrameId: number | null = null;
 	private subscribers = new Set<HardwareScannerSubscriber>();
 	private errorSubscribers = new Set<HardwareScannerErrorSubscriber>();
@@ -94,9 +119,9 @@ export class HardwareScanner {
 		this.initDetectorIfAvailable();
 		if (typeof window !== "undefined") {
 			const onNativeBarcode = (event: Event) => {
-				const customEv = event as CustomEvent<{ barcode: string; format?: string }>;
-				if (customEv.detail?.barcode) {
-					this.handleScannedCode(customEv.detail.barcode, customEv.detail.format as BarcodeFormat, "camera_mlkit_native");
+				const detail = extractNativeBarcodeDetail(event);
+				if (detail?.barcode) {
+					this.handleScannedCode(detail.barcode, parseBarcodeFormat(detail.format), "camera_mlkit_native");
 				}
 			};
 
@@ -107,7 +132,7 @@ export class HardwareScanner {
 				const format = "format" in detail && typeof detail.format === "string" ? detail.format : undefined;
 				const code = rawCode || codeProp;
 				if (code) {
-					this.handleScannedCode(code, format as BarcodeFormat, "usb_hid_keyboard");
+					this.handleScannedCode(code, parseBarcodeFormat(format), "usb_hid_keyboard");
 				}
 			};
 
@@ -120,7 +145,7 @@ export class HardwareScanner {
 				const code = rawCode || codeProp;
 				if (code) {
 					const source = sourceProp === "usb_hid_scanner" ? "usb_hid_keyboard" : "camera_mlkit_native";
-					this.handleScannedCode(code, format as BarcodeFormat, source);
+					this.handleScannedCode(code, parseBarcodeFormat(format), source);
 				}
 			};
 
@@ -272,7 +297,7 @@ export class HardwareScanner {
 	 * Runs a 60 FPS detection loop for 2D DataMatrix and barcodes.
 	 */
 	public async startCameraStream(
-		videoElement: HTMLVideoElement,
+		videoElement: ScannerVideoTarget,
 		options: CameraScanOptions = {},
 	): Promise<MediaStream> {
 		if (typeof window !== "undefined") {
@@ -442,8 +467,9 @@ export class HardwareScanner {
 	/**
 	 * Continuous 60 FPS detection loop using BarcodeDetector or Canvas analysis.
 	 */
-	private startDetectionLoop(video: HTMLVideoElement): void {
+	private startDetectionLoop(video: ScannerVideoTarget): void {
 		let isProcessingFrame = false;
+		let hasLoggedFrameError = false;
 		let canvas: HTMLCanvasElement | null = null;
 		let ctx: CanvasRenderingContext2D | null = null;
 
@@ -452,7 +478,10 @@ export class HardwareScanner {
 				return;
 			}
 
-			if (!isProcessingFrame && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+			const isDomVideo = typeof HTMLVideoElement !== "undefined" && video instanceof HTMLVideoElement;
+			const readyState = video.readyState ?? 0;
+			const haveCurrentData = typeof HTMLMediaElement !== "undefined" ? HTMLMediaElement.HAVE_CURRENT_DATA : 2;
+			if (isDomVideo && !isProcessingFrame && readyState >= haveCurrentData) {
 				isProcessingFrame = true;
 				const startTs = performance.now();
 
@@ -518,8 +547,11 @@ export class HardwareScanner {
 							this.emitScan(scanResult);
 						}
 					}
-				} catch (_frameErr) {
-					// Ignore individual frame decoding errors
+				} catch (frameErr: unknown) {
+					if (!hasLoggedFrameError) {
+						hasLoggedFrameError = true;
+						logger.warn("[HardwareScanner] Frame barcode decode error:", frameErr);
+					}
 				} finally {
 					isProcessingFrame = false;
 				}
@@ -658,7 +690,7 @@ export class HardwareScanner {
 	 * Single-shot WebRTC barcode scanner that opens camera, awaits first valid detection, and cleans up.
 	 */
 	public async scanSingleWebcamCode(
-		videoElement: HTMLVideoElement,
+		videoElement: ScannerVideoTarget,
 		timeoutMs = 15000,
 	): Promise<HardwareScanResult> {
 		return new Promise<HardwareScanResult>((resolve, reject) => {

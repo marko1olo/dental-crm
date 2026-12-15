@@ -86,7 +86,8 @@ export function drawAxialMprOverlay(
 		ctx.beginPath();
 		const spline = archCurve.splinePointsMm;
 		for (let i = 0; i < spline.length; i++) {
-			const pt = spline[i]!;
+			const pt = spline[i];
+			if (!pt) continue;
 			const v = worldMmToVoxel({ x: pt.x, y: pt.y, z: crosshairMm.z }, volume);
 			if (i === 0) ctx.moveTo(v.x, v.y);
 			else ctx.lineTo(v.x, v.y);
@@ -249,8 +250,9 @@ export function drawAxialMprOverlay(
 
 		if (interpolatedNerve3D.length > 1) {
 			for (let i = 0; i < interpolatedNerve3D.length - 1; i++) {
-				const p1 = interpolatedNerve3D[i]!;
-				const p2 = interpolatedNerve3D[i + 1]!;
+				const p1 = interpolatedNerve3D[i];
+				const p2 = interpolatedNerve3D[i + 1];
+				if (!p1 || !p2) continue;
 				const midZ = (p1.z + p2.z) / 2.0;
 				const deltaZ = Math.abs(midZ - crosshairMm.z);
 				const gating = calculateNerveDistanceGating(deltaZ);
@@ -285,7 +287,8 @@ export function drawAxialMprOverlay(
 
 		ctx.setLineDash([]);
 		for (let i = 0; i < nervePoints.length; i++) {
-			const pt = nervePoints[i]!;
+			const pt = nervePoints[i];
+			if (!pt) continue;
 			const deltaZ = Math.abs(pt.z - crosshairMm.z);
 			const gating = calculateNerveDistanceGating(deltaZ);
 

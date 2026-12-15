@@ -48,7 +48,8 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 
 	const centerDistanceMm = useMemo(() => {
 		if (activeCrossSection && Number.isFinite(activeCrossSection.distanceAlongArchMm)) return activeCrossSection.distanceAlongArchMm;
-		if (crossSections[activeCrossSectionIdx]?.distanceAlongArchMm !== undefined) return crossSections[activeCrossSectionIdx]!.distanceAlongArchMm;
+		const activeSlice = crossSections[activeCrossSectionIdx];
+		if (activeSlice?.distanceAlongArchMm !== undefined) return activeSlice.distanceAlongArchMm;
 		return (archCurve?.totalArcLengthMm || 100.0) * 0.5;
 	}, [activeCrossSection, crossSections, activeCrossSectionIdx, archCurve]);
 
@@ -62,13 +63,14 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 			if (resliced.length > 0) return resliced;
 		}
 
-		if (crossSections.length > 0) {
+		const firstSlice = crossSections[0];
+		if (firstSlice) {
 			const centerIdx = Math.floor((sliceCount - 1) / 2);
 			return Array.from({ length: sliceCount }, (_, i) => {
 				const offsetStep = i - centerIdx;
 				const deltaOffsetMm = offsetStep * activeStep;
 				const targetDist = centerDistanceMm + deltaOffsetMm;
-				let bestSlice = crossSections[0]!, minDiff = Infinity;
+				let bestSlice = firstSlice, minDiff = Infinity;
 				for (const s of crossSections) {
 					const diff = Math.abs(s.distanceAlongArchMm - targetDist);
 					if (diff < minDiff) { minDiff = diff; bestSlice = s; }
@@ -91,7 +93,9 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 		if (!onChangeCrossSectionIdx || totalSectionsCount === 0) return;
 		let chosenIdx = activeCrossSectionIdx, minDiff = Infinity;
 		for (let i = 0; i < crossSections.length; i++) {
-			const diff = Math.abs(crossSections[i]!.distanceAlongArchMm - item.slice.distanceAlongArchMm);
+			const cs = crossSections[i];
+			if (!cs) continue;
+			const diff = Math.abs(cs.distanceAlongArchMm - item.slice.distanceAlongArchMm);
 			if (diff < minDiff) { minDiff = diff; chosenIdx = i; }
 		}
 		onChangeCrossSectionIdx(chosenIdx);

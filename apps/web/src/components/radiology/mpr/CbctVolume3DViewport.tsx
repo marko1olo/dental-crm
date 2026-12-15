@@ -12,6 +12,7 @@
 import { Wind } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { webGlContextLeaseManager } from "../../imaging/webgl/WebGlContextLeaseManager";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { resolveColorMapCode } from "./webgl/CbctVolumeGlContext";
 import { CbctVolume3DClippingPanel } from "./CbctVolume3DClippingPanel";
 import {
@@ -167,7 +168,12 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 					gpuSuccess = true;
 					if (!isGpuActive) setIsGpuActive(true);
 					return;
-				} catch { gpuSuccess = false; }
+				} catch (err: unknown) {
+					clientLogger.warn("[CbctVolume3DViewport] WebGL2 raymarching failed, falling back to 2D", err, {
+						module: "CbctVolume3DViewport",
+					});
+					gpuSuccess = false;
+				}
 			}
 		}
 		if (!gpuSuccess) {

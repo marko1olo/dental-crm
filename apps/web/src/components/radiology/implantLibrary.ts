@@ -281,8 +281,9 @@ export function inspectImplantBodyToNerve3D(
 	const iLenSq = idx * idx + idy * idy + idz * idz;
 
 	for (let i = 0; i < nerveSpline.length - 1; i++) {
-		const p1 = nerveSpline[i]!;
-		const p2 = nerveSpline[i + 1]!;
+		const p1 = nerveSpline[i];
+		const p2 = nerveSpline[i + 1];
+		if (!p1 || !p2) continue;
 		const sdx = p2.x - p1.x;
 		const sdy = p2.y - p1.y;
 		const sdz = p2.z - p1.z;

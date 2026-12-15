@@ -401,9 +401,9 @@ export function computeGlCrossSectionCoordinates(
 	options?: { widthMm?: number | undefined; heightMm?: number | undefined; pixelSpacingMm?: number | undefined; slabMode?: SlabProjectionMode | undefined; slabThicknessMm?: number | undefined },
 ): GlSliceCoordinates {
 	const dim = volume.dimensions, sp = volume.spacingMm, origin = volume.originMm;
-	const widthMm = Number.isFinite(options?.widthMm) && (options?.widthMm ?? 0) > 0 ? options!.widthMm! : 24.0;
-	const heightMm = Number.isFinite(options?.heightMm) && (options?.heightMm ?? 0) > 0 ? options!.heightMm! : 34.0;
-	const pixelSpacingMm = Number.isFinite(options?.pixelSpacingMm) && (options?.pixelSpacingMm ?? 0) > 0 ? options!.pixelSpacingMm! : 0.25;
+	const widthMm = options?.widthMm !== undefined && Number.isFinite(options.widthMm) && options.widthMm > 0 ? options.widthMm : 24.0;
+	const heightMm = options?.heightMm !== undefined && Number.isFinite(options.heightMm) && options.heightMm > 0 ? options.heightMm : 34.0;
+	const pixelSpacingMm = options?.pixelSpacingMm !== undefined && Number.isFinite(options.pixelSpacingMm) && options.pixelSpacingMm > 0 ? options.pixelSpacingMm : 0.25;
 
 	const widthPx = Math.max(1, Math.round(widthMm / pixelSpacingMm));
 	const heightPx = Math.max(1, Math.round(heightMm / pixelSpacingMm));

@@ -169,9 +169,13 @@ export function renderMeasurementsOverlay(
 		ctx.lineWidth = 2.0;
 		ctx.setLineDash([4, 3]);
 		ctx.beginPath();
-		const first = points[0]!;
+		const first = points[0];
+		if (!first) continue;
 		ctx.moveTo(first.x, first.y);
-		for (let i = 1; i < points.length; i++) ctx.lineTo(points[i]!.x, points[i]!.y);
+		for (let i = 1; i < points.length; i++) {
+			const pt = points[i];
+			if (pt) ctx.lineTo(pt.x, pt.y);
+		}
 		ctx.closePath();
 		ctx.fill();
 		ctx.stroke();

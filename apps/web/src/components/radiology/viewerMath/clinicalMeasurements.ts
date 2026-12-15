@@ -4,6 +4,7 @@
  */
 
 import type { ViewerPoint2D } from "./types.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 /**
  * Standard adult FDI tooth numbers partitioned by quadrants.
@@ -105,8 +106,9 @@ export function calculateCurvedCanalLengthMm(
 	if (points.length < 2) return 0;
 	let totalPx = 0;
 	for (let i = 1; i < points.length; i++) {
-		const p1 = points[i - 1]!;
-		const p2 = points[i]!;
+		const p1 = points[i - 1];
+		const p2 = points[i];
+		if (!p1 || !p2) continue;
 		totalPx += Math.hypot(p2.x - p1.x, p2.y - p1.y);
 	}
 	const totalMm = totalPx * mmPerPixel;
@@ -150,8 +152,9 @@ export function calculateLesionAreaGaussMm2(
 	let sum = 0;
 	const n = points.length;
 	for (let i = 0; i < n; i++) {
-		const curr = points[i]!;
-		const next = points[(i + 1) % n]!;
+		const curr = points[i];
+		const next = points[(i + 1) % n];
+		if (!curr || !next) continue;
 		sum += curr.x * next.y - next.x * curr.y;
 	}
 	const areaPx2 = 0.5 * Math.abs(sum);
@@ -170,8 +173,9 @@ export function calculatePolygonPerimeterMm(
 	let totalPx = 0;
 	const n = points.length;
 	for (let i = 0; i < n; i++) {
-		const curr = points[i]!;
-		const next = points[(i + 1) % n]!;
+		const curr = points[i];
+		const next = points[(i + 1) % n];
+		if (!curr || !next) continue;
 		totalPx += Math.hypot(next.x - curr.x, next.y - curr.y);
 	}
 	const totalMm = totalPx * mmPerPixel;
@@ -200,7 +204,10 @@ export function formatHumanStudyDate(dateStr?: string | null): string {
 		const hours = String(d.getHours()).padStart(2, "0");
 		const mins = String(d.getMinutes()).padStart(2, "0");
 		return `${day}.${month}.${year} ${hours}:${mins}`;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[clinicalMeasurements] Failed to parse study date", { dateStr, err }, {
+			module: "clinicalMeasurements",
+		});
 		return trimmed;
 	}
 }
@@ -226,7 +233,8 @@ export function formatPatientAge(
 		if (/^\d{2}\.\d{2}\.\d{4}$/.test(trimmed)) {
 			formattedBirthDate = trimmed;
 			const parts = trimmed.split(".");
-			const birthYear = Number.parseInt(parts[2]!, 10);
+			const yearPart = parts[2];
+			const birthYear = yearPart ? Number.parseInt(yearPart, 10) : Number.NaN;
 			if (!Number.isNaN(birthYear)) {
 				const currentYear = new Date().getFullYear();
 				const calcAge = Math.max(0, currentYear - birthYear);
@@ -244,8 +252,10 @@ export function formatPatientAge(
 					const calcAge = Math.max(0, currentYear - year);
 					formattedAge = `${calcAge} лет (${calcAge}Y)`;
 				}
-			} catch {
-				// Keep fallback
+			} catch (err: unknown) {
+				clientLogger.warn("[clinicalMeasurements] Failed to parse patient birth date", { birthDateStr, err }, {
+					module: "clinicalMeasurements",
+				});
 			}
 		}
 	}

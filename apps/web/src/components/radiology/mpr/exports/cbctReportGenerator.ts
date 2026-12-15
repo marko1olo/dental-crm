@@ -16,6 +16,7 @@ import { exportPdfImplantReport } from "../../ctImplantIntegrationBridge";
 import { exportCleanViewportSnapshot } from "../../cbctSnapshotExportMath";
 import { captureSliceFromDOMOrRef } from "./cbctCanvasCapture";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 
 export interface CbctReportGeneratorParams {
 	readonly patientId?: string | undefined;
@@ -108,8 +109,10 @@ export function executeExportToLab(params: CbctReportGeneratorParams): DentalLab
 		try {
 			window.localStorage.setItem("dente_pending_lab_order_draft", JSON.stringify(labDraft));
 			emitClinicEvent("lab:open-order", labDraft);
-		} catch {
-			// Ignore localStorage write error
+		} catch (err: unknown) {
+			clientLogger.warn("[cbctReportGenerator] Failed to save pending lab order draft", err, {
+				module: "cbctReportGenerator",
+			});
 		}
 	}
 

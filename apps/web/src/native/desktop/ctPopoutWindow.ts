@@ -70,6 +70,7 @@ export async function openInNewWindow(params: {
 		try {
 			return await api.openInNewWindow(params);
 		} catch (err: unknown) {
+			logger.warn("[desktopBridge] openInNewWindow failed:", err);
 			return { success: false, error: err instanceof Error ? err.message : "Сбой запуска отдельного окна" };
 		}
 	}

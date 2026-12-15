@@ -87,12 +87,23 @@ export function calculateApexToNerve3DDistance(
 	const pts = nerveSplinePoints.map((p) => ({
 		x: Array.isArray(p) ? p[0] : p.x, y: Array.isArray(p) ? p[1] : p.y, z: Array.isArray(p) ? p[2] : p.z,
 	}));
+	const firstPt = pts[0];
+	if (!firstPt) {
+		return {
+			distanceToCanalCenterMm: 0, netClearanceToCanalWallMm: 0, netClearanceToSafetyCorridorMm: 0,
+			safetyStatus: "unmeasured", isDangerous: false, isWarning: false, isSafe: false, shouldTriggerAudioAlarm: false,
+			closestApexPoint: { x: ax, y: ay, z: az }, closestNervePoint: { x: 0, y: 0, z: 0 },
+			closestSegmentIndex: -1, canalRadiusMm, safetyMarginMm, clinicalMessageRu: "Канал не размечен",
+		};
+	}
 	let minDistance = Number.POSITIVE_INFINITY;
-	let closestPoint = { x: pts[0]!.x, y: pts[0]!.y, z: pts[0]!.z };
+	let closestPoint = { x: firstPt.x, y: firstPt.y, z: firstPt.z };
 	let closestSegIdx = 0;
 
 	for (let i = 0; i < pts.length - 1; i++) {
-		const p1 = pts[i]!, p2 = pts[i + 1]!;
+		const p1 = pts[i];
+		const p2 = pts[i + 1];
+		if (!p1 || !p2) continue;
 		const dx = p2.x - p1.x, dy = p2.y - p1.y, dz = p2.z - p1.z;
 		const lenSq = dx * dx + dy * dy + dz * dz;
 		const t = lenSq < 0.00001 ? 0 : Math.max(0, Math.min(1, ((ax - p1.x) * dx + (ay - p1.y) * dy + (az - p1.z) * dz) / lenSq));

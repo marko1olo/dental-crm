@@ -34,6 +34,7 @@ import {
 	formatKopecksToRub,
 	generateUuidV7,
 } from "@dental/shared";
+import { z } from "zod";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { hardwarePrinter } from "./HardwarePrinter.js";
 import { showToast } from "../../components/GlobalToast.js";
@@ -74,6 +75,55 @@ export interface ExecutePaymentOptions {
 	autoPrintSlip?: boolean | undefined;
 	onStatusUpdate?: SberTerminalStatusListener | undefined;
 }
+
+const reconcileRrnResponseSchema = z.object({
+	success: z.boolean(),
+	status: z.string(),
+	amountKop: z.number().optional(),
+	message: z.string().optional(),
+});
+
+const sberSettlementTotalsSchema = z.object({
+	batchNumber: z.number(),
+	dateTime: z.string(),
+	saleCount: z.number(),
+	saleTotalKop: z.number(),
+	refundCount: z.number(),
+	refundTotalKop: z.number(),
+	voidCount: z.number(),
+	voidTotalKop: z.number(),
+	sberpayQrCount: z.number(),
+	sberpayQrTotalKop: z.number(),
+	biometryCount: z.number(),
+	biometryTotalKop: z.number(),
+	netTotalKop: z.number(),
+});
+
+const sberPosTransactionResponseSchema: z.ZodType<SberPosTransactionResponse> = z.object({
+	success: z.boolean(),
+	responseCode: z.string(),
+	responseMessageRu: z.string(),
+	terminalId: z.string(),
+	merchantId: z.string(),
+	rrn: z.string(),
+	authCode: z.string(),
+	cardHash: z.string(),
+	cardIssuer: z.string(),
+	aid: z.string(),
+	tvr: z.string(),
+	amountKop: z.number(),
+	transactionDateTime: z.string(),
+	operationType: z.enum(["sale", "refund", "void", "settlement", "sberpay_qr", "biometry_facepay"]),
+	customerSlip: z.string(),
+	merchantSlip: z.string(),
+	qrPayload: z.string().optional(),
+	settlementTotals: sberSettlementTotalsSchema.optional(),
+});
+
+const terminalErrorPayloadSchema = z.object({
+	message: z.string().optional(),
+	error: z.string().optional(),
+});
 
 export class TerminalConnectionError extends Error {
 	public readonly code: string;
@@ -255,12 +305,19 @@ export class SberbankTerminalService {
 			});
 
 			if (res.ok) {
-				const data = (await res.json()) as {
-					success: boolean;
-					status: string;
-					amountKop?: number;
-					message?: string;
-				};
+				const rawJson: unknown = await res.json();
+				const parsed = reconcileRrnResponseSchema.safeParse(rawJson);
+				if (!parsed.success) {
+					const invalidMsg = "Некорректный формат ответа службы сверки RRN.";
+					this.updateStatus("communication_error", invalidMsg);
+					return {
+						success: false,
+						status: "communication_error",
+						rrn,
+						responseMessageRu: invalidMsg,
+					};
+				}
+				const data = parsed.data;
 
 				const isPaid = data.status === "SETTLED" || data.status === "SUCCESS" || data.status === "AUTHORIZED";
 				const mappedStatus: SberPosTerminalStatus = isPaid ? "success" : "ready";
@@ -485,12 +542,22 @@ export class SberbankTerminalService {
 			clearTimeout(timeoutId);
 
 			if (res.ok) {
-				const data = (await res.json()) as SberPosTransactionResponse;
-				return data;
+				const rawJson: unknown = await res.json();
+				const parsed = sberPosTransactionResponseSchema.safeParse(rawJson);
+				if (!parsed.success) {
+					const msg = "Некорректный формат ответа терминала Сбербанка";
+					this.updateStatus("communication_error", msg);
+					throw new TerminalConnectionError(msg, "TERMINAL_COMMAND_FAILED");
+				}
+				return parsed.data;
 			}
-			let errPayload: { message?: string; error?: string } = {};
+			let errPayload: { message?: string | undefined; error?: string | undefined } = {};
 			try {
-				errPayload = (await res.json()) as { message?: string; error?: string };
+				const rawErr: unknown = await res.json();
+				const parsedErr = terminalErrorPayloadSchema.safeParse(rawErr);
+				if (parsedErr.success) {
+					errPayload = parsedErr.data;
+				}
 			} catch (parseErr) {
 				logger.warn("[SberbankTerminalService] dispatchDriverCommand error JSON parse failed", {
 					status: res.status,

@@ -48,6 +48,17 @@ export interface UseCbctStudioControllerProps {
 	readonly modalContainerRef: React.RefObject<HTMLDivElement | null>;
 }
 
+function parseGlColorMapMode(mode: string): "grayscale" | "bone_density" | "endo" | "inverted" {
+	switch (mode) {
+		case "bone_density":
+		case "endo":
+		case "inverted":
+			return mode;
+		default:
+			return "grayscale";
+	}
+}
+
 export function useCbctStudioController({
 	isOpen,
 	onClose,
@@ -457,9 +468,11 @@ export function useCbctStudioController({
 	const handleChangeColorMap = useCallback((mode: string) => {
 		state.setColorMap(mode);
 		try {
-			getSharedCbctGlContext().setColorMap(mode as "grayscale" | "bone_density" | "endo" | "inverted");
-		} catch {
-			/* ignore headless GL */
+			getSharedCbctGlContext().setColorMap(parseGlColorMapMode(mode));
+		} catch (err: unknown) {
+			clientLogger.debug("[useCbctStudioController] Shared GL setColorMap skipped", err, {
+				module: "useCbctStudioController",
+			});
 		}
 	}, [state]);
 
@@ -469,8 +482,10 @@ export function useCbctStudioController({
 		state.setIsUnsharpActive(clamped > 0.05);
 		try {
 			getSharedCbctGlContext().setSharpenAmount(clamped);
-		} catch {
-			/* ignore headless GL */
+		} catch (err: unknown) {
+			clientLogger.debug("[useCbctStudioController] Shared GL setSharpenAmount skipped", err, {
+				module: "useCbctStudioController",
+			});
 		}
 	}, [state]);
 

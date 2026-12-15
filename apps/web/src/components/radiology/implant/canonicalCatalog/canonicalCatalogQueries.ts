@@ -62,7 +62,7 @@ export function calculateDrillDepth(
 	sleeveOffsetMm = 9.0,
 	kit?: GuidedSurgeryKitSpec,
 ): SleeveDrillCalculation {
-	const kitSpec = kit ?? SURGICAL_KITS.osstem_oneguide!;
+	const kitSpec = kit ?? SURGICAL_KITS.osstem_oneguide;
 	const offset = sleeveOffsetMm > 0 ? sleeveOffsetMm : kitSpec.defaultOffsetMm;
 	const drillTotal = Number((implantLengthMm + offset).toFixed(1));
 

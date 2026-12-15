@@ -48,16 +48,21 @@ export function renderCanvas2DPreviewSlice(
 	const tFar = maxDim * 0.55;
 	const dt = (tFar - tNear) / STEPS;
 
+	const col0 = rotMat[0];
+	const col1 = rotMat[1];
+	const col2 = rotMat[2];
+	if (!col0 || !col1 || !col2) return;
+
 	executeRaymarchLoop({
 		width, height, centerX: width / 2 + pan.x, centerY: height / 2 + pan.y,
-		invScale, col0: rotMat[0]!, col1: rotMat[1]!, col2: rotMat[2]!,
+		invScale, col0, col1, col2,
 		dimW: dim.width, dimH: dim.height, dimD: dim.depth,
 		halfW: dim.width / 2, halfH: dim.height / 2, halfD: dim.depth / 2,
 		sliceSize: dim.width * dim.height, data: volume.data, clipping,
 		huMin: preset.huMin, huMax: preset.huMax,
 		baseR: preset.colorRgb[0], baseG: preset.colorRgb[1], baseB: preset.colorRgb[2],
 		subSample, STEPS, tNear,
-		stepDx: rotMat[2]![0] * dt, stepDy: rotMat[2]![1] * dt, stepDz: rotMat[2]![2] * dt,
+		stepDx: col2[0] * dt, stepDy: col2[1] * dt, stepDz: col2[2] * dt,
 		isAirway: activePreset === "airway", isMip: activePreset === "mip", u32,
 	});
 

@@ -179,8 +179,11 @@ export function CephTab1TopControls({
 								const curIdx = CEPHALOMETRIC_LANDMARKS.findIndex((l) => l.key === activeLm.key);
 								const next = Array.from({ length: count }, (_, offset) => {
 									const idx = (curIdx + 1 + offset) % count;
-									return CEPHALOMETRIC_LANDMARKS[idx]!;
-								}).find((l) => l.key !== activeLm.key && !landmarks[l.key]);
+									return CEPHALOMETRIC_LANDMARKS[idx];
+								}).find(
+									(l): l is (typeof CEPHALOMETRIC_LANDMARKS)[number] =>
+										Boolean(l && l.key !== activeLm.key && !landmarks[l.key]),
+								);
 								if (next) setActiveTargetKey(next.key);
 							}}
 							className="h-auto px-2 py-1 rounded text-[11px] bg-[var(--paper-soft)] hover:bg-[var(--paper)] shadow-none shrink-0"

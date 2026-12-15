@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { QuestStep } from "../trainingTourModules/trainingTourTypes";
 import type { AppView } from "../../../utils/routeUtils";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export function useTargetMeasurement(
 	isOpen: boolean,
@@ -25,7 +26,9 @@ export function useTargetMeasurement(
 					return;
 				}
 			}
-		} catch { /* Fallback */ }
+		} catch (err: unknown) {
+			clientLogger.warn("[trainingTour] Target measurement failed", err);
+		}
 		setTargetRect(null);
 	}, [isOpen, currentStep]);
 
@@ -41,7 +44,9 @@ export function useTargetMeasurement(
 					el.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
 				}
 			}
-		} catch { /* Non-blocking */ }
+		} catch (err: unknown) {
+			clientLogger.warn("[trainingTour] Scroll target into view failed", err);
+		}
 	}, [isOpen, currentStep]);
 
 	useEffect(() => {
@@ -68,7 +73,9 @@ export function useTargetMeasurement(
 				resizeObserver = new ResizeObserver(() => scheduleUpdate());
 				resizeObserver.observe(targetEl);
 			}
-		} catch { /* Ignore */ }
+		} catch (err: unknown) {
+			clientLogger.warn("[trainingTour] ResizeObserver attach failed", err);
+		}
 		window.addEventListener("resize", scheduleUpdate, { passive: true });
 		window.addEventListener("scroll", scheduleUpdate, true);
 		return () => {
