@@ -44,7 +44,7 @@ export function ClinicControlPill({
 
 	const isSidebar = className.includes("sidebar-control-pill");
 	const wrapperClassName = isSidebar
-		? "dnt-clinic-control-wrapper dnt-clinic-control-wrapper--sidebar relative block w-full min-w-0"
+		? "dnt-clinic-control-wrapper dnt-clinic-control-wrapper--sidebar relative flex justify-center w-full min-w-0"
 		: `dnt-clinic-control-wrapper ${className}`.trim();
 
 	return (

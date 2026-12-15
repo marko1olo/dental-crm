@@ -9,7 +9,7 @@
 import React from "react";
 import { Trash2 } from "lucide-react";
 import type { QuickCanalState } from "./endodonticsCatalogData";
-import { DenteButton } from "../ui/DenteButton";
+import { DenteButton, DenteCheckbox } from "../ui";
 
 export interface ChairsideCanalRowProps {
 	readonly canal: QuickCanalState;
@@ -63,18 +63,17 @@ export function ChairsideCanalRow({
 					</div>
 				</div>
 				<div className="flex items-center gap-1.5">
-					<label className="flex items-center gap-1 text-[11px] text-[var(--muted)] cursor-pointer">
-						<input
-							type="checkbox"
-							checked={Boolean(c.isObliterated)}
-							onChange={(e) => onUpdate(c.id, {
-								isObliterated: e.target.checked,
-								workingLengthMm: e.target.checked ? 0 : c.workingLengthMm,
-							})}
-							className="rounded text-[var(--primary)]"
-						/>
-						<span>Склероз</span>
-					</label>
+					<DenteCheckbox
+						label="Склероз"
+						checked={Boolean(c.isObliterated)}
+						onCheckedChange={(checked) =>
+							onUpdate(c.id, {
+								isObliterated: checked,
+								workingLengthMm: checked ? 0 : c.workingLengthMm,
+							})
+						}
+						className="text-xs [&_span.block]:text-[11px] [&_span.block]:text-[var(--muted)]"
+					/>
 					{canalsCount > 1 && (
 						<DenteButton
 							variant="ghost"

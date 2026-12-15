@@ -1,13 +1,15 @@
 import { ArrowRight, KeyRound, Shield, User } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { DenteButton } from "../ui/DenteButton";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
+import { acceptInviteApi } from "../../services/authApi";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 import type { StaffUser } from "./staffPinPad/staffPinPadTypes";
 
@@ -50,14 +52,7 @@ export function AcceptInvite({
 
 		setLoading(true);
 		try {
-			const response = await fetch("/api/auth/invites/accept", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ token, fullName, password, pinCode }),
-			});
-			const data = await response.json();
-			if (!response.ok)
-				throw new Error(data.message || "Ошибка принятия приглашения");
+			const data = await acceptInviteApi({ token, fullName, password, pinCode });
 
 			safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, data.clinicToken);
 			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, data.staffToken);
@@ -90,7 +85,7 @@ export function AcceptInvite({
 						<label htmlFor="accept-invite-fullname" className="auth-label">
 							<User size={12} className="auth-icon-inline" /> ФИО
 						</label>
-						<input
+						<DenteInput
 							id="accept-invite-fullname"
 							type="text"
 							value={fullName}
@@ -105,7 +100,7 @@ export function AcceptInvite({
 							<KeyRound size={12} className="auth-icon-inline" /> Придумайте
 							пароль (для входа из дома)
 						</label>
-						<input
+						<DenteInput
 							id="accept-invite-password"
 							type="password"
 							value={password}
@@ -120,7 +115,7 @@ export function AcceptInvite({
 							<KeyRound size={12} className="auth-icon-inline" /> Придумайте
 							PIN-код (4 цифры для работы в клинике)
 						</label>
-						<input
+						<DenteInput
 							id="accept-invite-pincode"
 							type="text"
 							maxLength={4}

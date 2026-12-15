@@ -24,7 +24,7 @@ export function EndoStudioToolbar(props: EndoStudioToolbarProps) {
 	const [showMobileProtocols, setShowMobileProtocols] = React.useState(false);
 
 	return (
-		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
+		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 			<div className="flex items-center gap-1.5 sm:hidden w-full">
 				<DenteButton
 					variant="secondary"
@@ -33,7 +33,7 @@ export function EndoStudioToolbar(props: EndoStudioToolbarProps) {
 					className="flex-1 min-h-[44px] text-xs whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:leading-tight"
 					leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" strokeWidth={2.5} />}
 				>
-					Обтурировать (норма)
+					Обтурировано (норма)
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
@@ -44,17 +44,17 @@ export function EndoStudioToolbar(props: EndoStudioToolbarProps) {
 					{showMobileProtocols ? "Скрыть" : "Протоколы"}
 				</DenteButton>
 			</div>
-			<div className={`${showMobileProtocols ? "grid grid-cols-1" : "hidden sm:flex"} sm:items-center gap-1 sm:gap-1.5 sm:flex-wrap max-w-full`}>
+			<div className={`${showMobileProtocols ? "grid grid-cols-1" : "hidden sm:flex"} sm:items-center gap-1.5 sm:flex-wrap max-w-full`}>
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					data-testid="btn-endo-obturation-norm"
 					onClick={props.onApplyOneClickObturationNorm}
 					className="btn-endo-obturation-norm hidden sm:inline-flex shrink-0"
-					title="Мгновенно обтурировать каналы анатомической нормой: длина по FDI, МАФ 25.04, эпоксидный силер или резорбируемая паста, NaOCl 3%"
+					title="Заполнить обтурацию каналов по анатомической длине (МАФ 25.04, эпоксидный силер, NaOCl 3%)"
 					leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={2.5} />}
 				>
-					<span>Каналы запломбированы (физиологическая норма)</span>
+					<span>Обтурировано (норма)</span>
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
@@ -94,9 +94,9 @@ export function EndoStudioToolbar(props: EndoStudioToolbarProps) {
 					data-testid="btn-endo-anatomical-autofill"
 					onClick={props.onApplyAnatomicalNorm}
 					className="btn-endo-anatomical-autofill shrink-0"
-					title="Восстановить анатомическую норму каналов по FDI"
+					title="Восстановить анатомическое число и длину каналов"
 				>
-					Норма (FDI)
+					Анатомия каналов
 				</DenteButton>
 			</div>
 			<DenteButton

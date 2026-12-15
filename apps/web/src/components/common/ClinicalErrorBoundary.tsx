@@ -14,11 +14,13 @@
 
 import React, { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, FileText, RefreshCw } from "lucide-react";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { loadVisitDraftSync } from "../../services/offline/offlineStorage";
 import { useVisitStore } from "../../store/visitStore";
 import { useAppStore } from "../../store/appStore";
+import { DenteButton } from "../ui";
 
 export interface ClinicalErrorBoundaryProps {
 	/** Human-readable name of the protected clinical workspace (e.g., "Приём 043/у", "Расписание", "Канбан") */
@@ -107,14 +109,14 @@ export class ClinicalErrorBoundary extends Component<
 				const effectiveVisitId = visitId || useAppStore.getState().dashboard?.activeVisit?.id;
 				if (effectiveVisitId) {
 					const draft = loadVisitDraftSync(effectiveVisitId);
-					if (draft && draft.data) {
-						const form = draft.data as Record<string, string>;
+					if (draft && isPlainRecord(draft.data)) {
+						const form = draft.data;
 						useVisitStore.getState().setVisitNoteForm({
-							complaint: form.complaint || "",
-							anamnesis: form.anamnesis || "",
-							objectiveStatus: form.objectiveStatus || "",
-							diagnosis: form.diagnosis || "",
-							treatmentPlan: form.treatmentPlan || "",
+							complaint: typeof form.complaint === "string" ? form.complaint : "",
+							anamnesis: typeof form.anamnesis === "string" ? form.anamnesis : "",
+							objectiveStatus: typeof form.objectiveStatus === "string" ? form.objectiveStatus : "",
+							diagnosis: typeof form.diagnosis === "string" ? form.diagnosis : "",
+							treatmentPlan: typeof form.treatmentPlan === "string" ? form.treatmentPlan : "",
 						});
 						this.setState({
 							draftRecovered: true,
@@ -203,23 +205,25 @@ export class ClinicalErrorBoundary extends Component<
 				)}
 
 				<div className="flex flex-wrap items-center gap-2.5 pt-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={this.handleRetry}
-						className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-contrast,#ffffff)] hover:opacity-95 active:scale-95 transition-all h-9"
+						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
 					>
-						<RefreshCw className="w-3.5 h-3.5" />
 						Повторить попытку
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={this.handleRecoverDraft}
-						className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] hover:bg-[var(--line-subtle)] text-[var(--ink)] active:scale-95 transition-all h-9"
+						leftIcon={<FileText className="w-3.5 h-3.5" />}
 					>
-						<FileText className="w-3.5 h-3.5" />
 						Восстановить черновик из локального кэша
-					</button>
+					</DenteButton>
 				</div>
 			</section>
 		);

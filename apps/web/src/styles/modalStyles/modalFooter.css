@@ -10,7 +10,7 @@
 	justify-content: flex-end;
 	gap: 12px;
 	padding: 14px 20px;
-	border-top: 1px solid var(--line, #e2e8f0);
+	border-top: 1px solid var(--line-strong, var(--line, #cbd5e1));
 	background: var(--paper-soft, #f8fafc);
 	flex-shrink: 0;
 }
@@ -92,7 +92,7 @@
 /* Dark Theme Overrides */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-footer {
 	background: var(--paper-soft, #1e293b);
-	border-top-color: var(--line, #334155);
+	border-top-color: var(--line-strong, var(--line, #334155));
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-footer-hint {

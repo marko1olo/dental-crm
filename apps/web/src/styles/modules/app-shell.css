@@ -66,7 +66,6 @@
 .nav-item:hover {
 	background: rgba(15, 118, 110, 0.25);
 	color: #ffffff;
-	transform: translateX(3px);
 	box-shadow: inset 3px 0 0 var(--primary);
 }
 
@@ -248,7 +247,6 @@ body {
 }
 .sidebar .nav-item:hover {
 	background: rgba(255, 255, 255, 0.08);
-	transform: translateX(4px);
 }
 .sidebar .nav-item.active {
 	background: linear-gradient(

@@ -83,7 +83,7 @@
 }
 
 .modal-viewport-guard,
-[role="dialog"]:not(.fixed):not(.dente-modal-surface) {
+[role="dialog"]:not(.fixed):not(.dente-modal-surface):not(.dente-drawer-panel) {
 	max-height: 90vh;
 	max-height: 90dvh;
 	max-width: 100vw;

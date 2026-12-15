@@ -14,6 +14,7 @@ import {
 	type OfflineConflictResolutionSelection,
 } from "../../offline/OfflineConflictResolutionDialog";
 import type { TopBarEmergencyAndSyncProps } from "../types/topBarBaseTypes";
+import { DenteButton } from "../../ui";
 
 export const TopBarContinuitySection = React.memo(function TopBarContinuitySection({
 	browserContinuityCritical: browserContinuityCriticalProp,
@@ -119,26 +120,30 @@ export const TopBarContinuitySection = React.memo(function TopBarContinuitySecti
 
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				data-testid="topbar-continuity-chip"
 				onClick={() => {
 					void syncOfflineMutations();
 					void flushPendingVisitSaves({ silent: false });
 				}}
-				className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+				className="bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
 				title="Состояние подключения и очереди синхронизации"
+				leftIcon={
+					!isOnline ? (
+						<WifiOff className="w-3.5 h-3.5 text-[var(--danger)] shrink-0" aria-hidden="true" />
+					) : (
+						<RefreshCw
+							className={`w-3.5 h-3.5 text-[var(--primary)] shrink-0 ${busy ? "animate-spin" : ""}`}
+							aria-hidden="true"
+						/>
+					)
+				}
 			>
-				{!isOnline ? (
-					<WifiOff className="w-3.5 h-3.5 text-[var(--danger)] shrink-0" aria-hidden="true" />
-				) : (
-					<RefreshCw
-						className={`w-3.5 h-3.5 text-[var(--primary)] shrink-0 ${busy ? "animate-spin" : ""}`}
-						aria-hidden="true"
-					/>
-				)}
-				<span>{label}</span>
-			</button>
+				{label}
+			</DenteButton>
 			{conflictDialogNode}
 		</>
 	);

@@ -166,10 +166,10 @@ export function TelephonyHeaderCapsule({
 							)}
 						</span>
 					}
-					className="h-8 min-h-[32px] px-2.5 rounded-lg bg-transparent border-none text-inherit font-inherit outline-hidden"
+					className={`h-8 min-h-[32px] ${activeCall ? "px-2.5" : "max-xl:px-2 xl:px-2.5 max-xl:gap-0"} rounded-lg bg-transparent border-none text-inherit font-inherit outline-hidden`}
 				>
 					<span
-						className={`truncate font-medium transition-all ${
+						className={`${activeCall ? "inline" : "hidden xl:inline"} truncate font-medium transition-all ${
 							isFullBannerActive
 								? "max-w-[200px] sm:max-w-[300px]"
 								: "max-w-[140px] sm:max-w-[190px]"

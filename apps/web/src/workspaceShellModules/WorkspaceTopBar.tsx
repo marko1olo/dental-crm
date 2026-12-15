@@ -107,7 +107,7 @@ export function WorkspaceTopbar({
 	);
 
 	return (
-		<header className="topbar h-11 min-h-[44px] max-h-[44px] px-2 sm:px-4 flex items-center justify-between gap-3 overflow-visible border-b border-[var(--line)] bg-[var(--glass-bg)] backdrop-blur-md sticky top-0 z-25">
+		<header className="topbar h-11 min-h-[44px] max-h-[44px] px-2 sm:px-4 flex items-center justify-between gap-3 md:gap-4 overflow-visible border-b border-[var(--line)] bg-[var(--glass-bg)] backdrop-blur-md sticky top-0 z-25">
 			{/* ОСТРОВ 1: Левый остров — Клинический контекст, Бренд и Кабинет */}
 			<WorkspaceTopBarStatusAndSearch
 				clinicName={clinicName}

@@ -10,17 +10,19 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Activity, Check, ChevronDown, Copy, FileText, Printer } from "lucide-react";
-import { kopecksToRubles, formatKopecksToRub, type EndoCanalData, type EndoToothClinicalData } from "@dental/shared";
+import { kopecksToRubles, type EndoCanalData, type EndoToothClinicalData } from "@dental/shared";
 import { getToothAnatomicalNameRu } from "../../lib/clinicalProtocols";
 import { showToast } from "../GlobalToast";
 import { useVisitStore } from "../../store/visitStore";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import {
+	deductEndoInventoryMaterialsApi,
+	fetchToothEndoDataApi,
+	saveToothEndoProtocolApi,
+} from "../../services/endoApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { printHtmlViaIframe } from "../documents/printHtmlViaIframe";
-import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
-import { DenteButton } from "../ui/DenteButton";
-import { DenteMoney } from "../ui/DenteMoney";
+import { DenteButton, DenteMoney, DenteSelect, DenteTextarea, ResponsiveModalSurface } from "../ui";
 import {
 	CANONICAL_ENDO_PROTOCOLS, CANONICAL_IRRIGATION_SOLUTIONS, NITI_SYSTEM_OPTIONS,
 	calculateEndoBillingAndMaterialsEstimate, calculateEndoTreatmentCostKopecks,
@@ -150,19 +152,19 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 		if (!props.isOpen || !props.patientId || props.initialCanals?.length) return;
 		let cancelled = false;
 		setIsLoadingFromDb(true);
-		fetch(`/api/patients/${props.patientId}/tooth-states/${activeTooth}/endo`, { headers: getDenteAuthHeaders() })
-			.then((res) => (res.ok ? res.json() : null))
-			.then((data) => {
-				const payload = data?.data ?? data;
-				if (!cancelled && payload?.clinicalData?.canals?.length) {
-					setCanals(payload.clinicalData.canals);
-					if (payload.clinicalData.rotarySystem) setRotarySystem(payload.clinicalData.rotarySystem);
-					if (payload.clinicalData.irrigation) setIrrigation(payload.clinicalData.irrigation);
-					if (payload.clinicalData.radiologyControl) setRadiologyControl(payload.clinicalData.radiologyControl);
-					if (payload.clinicalData.stageStamp) setStageStamp(payload.clinicalData.stageStamp);
+		void fetchToothEndoDataApi(props.patientId, activeTooth)
+			.then((clinicalData) => {
+				if (!cancelled && clinicalData?.canals?.length) {
+					setCanals(clinicalData.canals);
+					if (clinicalData.rotarySystem) setRotarySystem(clinicalData.rotarySystem);
+					if (clinicalData.irrigation) setIrrigation(clinicalData.irrigation);
+					if (clinicalData.radiologyControl) setRadiologyControl(clinicalData.radiologyControl);
+					if (clinicalData.stageStamp === "COMPLETED" || clinicalData.stageStamp === "TEMP_CAOH2" || clinicalData.stageStamp === "DRAFT") {
+						setStageStamp(clinicalData.stageStamp);
+					}
 				}
 			})
-			.catch((err) => {
+			.catch((err: unknown) => {
 				clientLogger.error("Ошибка загрузки эндодонтических данных", err, { module: "EndodonticStudioModal" });
 			})
 			.finally(() => { if (!cancelled) setIsLoadingFromDb(false); });
@@ -466,13 +468,8 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 
 		if (origin && materialsEstimate.materials.length > 0) {
 			const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : undefined;
-			fetch(`${origin}/api/inventory/deduct`, {
-				method: "POST",
-				headers: getDenteAuthHeaders({
-					"Content-Type": "application/json",
-					...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-				}),
-				body: JSON.stringify({
+			void deductEndoInventoryMaterialsApi(
+				{
 					materials: materialsEstimate.materials.map((m) => ({
 						inventoryItemId: m.itemId,
 						id: m.itemId,
@@ -485,17 +482,12 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 					allowOverdraft: true,
 					reason: `Автоматическое списание эндодонтических материалов для зуба #${activeTooth} (Soft Negative Stock)`,
 					notes: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
-				}),
-			})
-				.then(async (res) => {
-					if (!res.ok) {
-						clientLogger.warn("Фоновое списание материалов завершилось с ошибкой", { status: res.status }, { module: "EndodonticStudioModal" });
-					}
-				})
-				.catch((err) => {
-					clientLogger.error("Ошибка фонового списания материалов", err, { module: "EndodonticStudioModal" });
-					showToast("Склад: задержка фонового списания материалов (Soft Overdraft сохранён)", "warning", 3000);
-				});
+				},
+				{ baseUrl: origin, idempotencyKey },
+			).catch((err: unknown) => {
+				clientLogger.error("Ошибка фонового списания материалов", err, { module: "EndodonticStudioModal" });
+				showToast("Склад: задержка фонового списания материалов (Soft Overdraft сохранён)", "warning", 3000);
+			});
 		}
 
 		let apiSaveFailed = false;
@@ -512,13 +504,10 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 		} else if (props.patientId && origin) {
 			try {
 				const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : undefined;
-				const res = await fetch(`${origin}/api/patients/${props.patientId}/tooth-states/${activeTooth}/endo`, {
-					method: "POST",
-					headers: getDenteAuthHeaders({
-						"Content-Type": "application/json",
-						...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-					}),
-					body: JSON.stringify({
+				await saveToothEndoProtocolApi(
+					props.patientId,
+					activeTooth,
+					{
 						toothNumber: activeTooth,
 						canals: sanitized,
 						irrigation: clinicalData.irrigation,
@@ -528,16 +517,10 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 						stageStamp: clinicalData.stageStamp,
 						notes: clinicalData.notes,
 						visitId: props.visitId,
-					}),
-				});
-				if (!res.ok) {
-					clientLogger.warn("Fallback сохранение каналов завершилось с ошибкой", { status: res.status, activeTooth }, { module: "EndodonticStudioModal" });
-					if (!isDemoShowcaseMode()) {
-						apiSaveFailed = true;
-						showToast(`Не удалось сохранить протокол каналов на сервере (${res.status})`, "warning", 4000);
-					}
-				}
-			} catch (err) {
+					},
+					{ baseUrl: origin, idempotencyKey },
+				);
+			} catch (err: unknown) {
 				clientLogger.error("Ошибка fallback сохранения каналов в API", err, { module: "EndodonticStudioModal" });
 				if (!isDemoShowcaseMode()) {
 					apiSaveFailed = true;
@@ -573,69 +556,54 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 			size="xl"
 			testId="endodontic-studio-modal"
 			footer={
-				<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-2.5 w-full">
-					<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
-						<div className="flex items-center gap-1.5 sm:gap-2">
-							<DenteButton
-								variant="secondary"
-								size="md"
-								onClick={handlePrintWorksheet}
-								data-testid="endo-print-worksheet-btn"
-								className="flex-1 sm:flex-initial max-md:min-h-[44px]"
-								title="Распечатать эндодонтическую карту (А4)"
-								leftIcon={<Printer className="w-4 h-4 text-[var(--primary)]" />}
-							>
-								<span className="hidden sm:inline">Печать эндо-карты (А4)</span>
-								<span className="sm:hidden">Печать А4</span>
-							</DenteButton>
-							<DenteButton
-								variant="secondary"
-								size="md"
-								onClick={handleCopyPatientMemo}
-								data-testid="endo-copy-patient-memo-btn"
-								className="flex-1 sm:flex-initial max-md:min-h-[44px]"
-								title="Скопировать памятку для пациента"
-								leftIcon={<Copy className="w-4 h-4 text-[var(--primary)]" />}
-							>
-								<span className="hidden sm:inline">Скопировать для пациента</span>
-								<span className="sm:hidden">Памятка</span>
-							</DenteButton>
-						</div>
-						<div className="flex items-center gap-1.5 sm:gap-2">
-							<select
-								value={stageStamp}
-								onChange={(e) => {
-									const v = e.target.value;
-									if (v === "COMPLETED" || v === "TEMP_CAOH2" || v === "DRAFT") setStageStamp(v);
-								}}
-								aria-label="Клинический штамп этапа лечения"
-								className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-xl text-xs font-bold bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] cursor-pointer"
-							>
-								<option value="COMPLETED">Обтурировано</option>
-								<option value="TEMP_CAOH2">Временная обтурация</option>
-								<option value="DRAFT">Черновик</option>
-							</select>
-							<DenteButton
-								variant="secondary"
-								size="md"
-								onClick={handleClose}
-								className="max-md:min-h-[44px]"
-							>
-								Отмена
-							</DenteButton>
-						</div>
+				<div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center justify-between gap-2 w-full">
+					<div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={handlePrintWorksheet}
+							data-testid="endo-print-worksheet-btn"
+							className="flex-1 sm:flex-initial h-9 px-2.5 max-md:min-h-[44px]"
+							title="Распечатать эндодонтическую карту (А4)"
+							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						>
+							<span className="hidden sm:inline">Печать эндо-карты (А4)</span>
+							<span className="sm:hidden">Печать А4</span>
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={handleCopyPatientMemo}
+							data-testid="endo-copy-patient-memo-btn"
+							className="flex-1 sm:flex-initial h-9 px-2.5 max-md:min-h-[44px]"
+							title="Скопировать памятку для пациента"
+							leftIcon={<Copy className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						>
+							<span className="hidden sm:inline">Скопировать для пациента</span>
+							<span className="sm:hidden">Памятка</span>
+						</DenteButton>
 					</div>
-					<DenteButton
-						variant="primary"
-						size="md"
-						data-testid="insert-endo-protocol-btn"
-						onClick={handleCommitProtocol}
-						className="primary-button w-full sm:w-auto min-h-[44px] sm:min-h-[36px] whitespace-nowrap"
-						title="Зафиксировать протокол каналов"
-						leftIcon={<Check className="w-4 h-4" />}
-					>
-						{isSaving ? "Сохранение..." : "Зафиксировать протокол каналов"}
-					</DenteButton>
+					<div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2 ml-auto w-full sm:w-auto shrink-0">
+						<DenteButton
+							variant="secondary"
+							size="md"
+							onClick={handleClose}
+							className="px-3 max-md:min-h-[44px]"
+						>
+							Отмена
+						</DenteButton>
+						<DenteButton
+							variant="primary"
+							size="md"
+							data-testid="insert-endo-protocol-btn"
+							onClick={handleCommitProtocol}
+							className="primary-button w-full sm:w-auto px-3.5 min-h-[44px] sm:min-h-[36px] whitespace-nowrap"
+							title="Зафиксировать протокол каналов"
+							leftIcon={<Check className="w-4 h-4" />}
+						>
+							{isSaving ? "Сохранение..." : "Зафиксировать протокол каналов"}
+						</DenteButton>
+					</div>
 				</div>
 			}
 		>
@@ -667,24 +635,50 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 				/>
 
 				{/* Клинические параметры */}
-				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-					<div className="p-3 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)]">
-						<span className="text-[11px] font-bold text-[var(--ink)] block mb-1.5">Машинная NiTi-система:</span>
-						<select value={rotarySystem} onChange={(e) => setRotarySystem(e.target.value)} className="w-full min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] cursor-pointer">
-							{NITI_SYSTEM_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-						</select>
+				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5">
+					<div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+						<div className="min-w-0">
+							<DenteSelect
+								label="Машинная NiTi-система:"
+								value={rotarySystem}
+								onChange={setRotarySystem}
+								className="[&_button]:h-auto [&_button]:min-h-[36px] [&_button]:py-1.5 [&_button>span]:!whitespace-normal [&_button>span]:!overflow-visible [&_button>span]:!text-clip [&_button>span]:text-left [&_button>span]:leading-snug"
+								options={NITI_SYSTEM_OPTIONS.map((s) => ({ value: s, label: s }))}
+							/>
+						</div>
+						<div className="min-w-0">
+							<DenteSelect
+								label="Ирригация и УЗ-активация:"
+								value={irrigation}
+								onChange={setIrrigation}
+								className="[&_button]:h-auto [&_button]:min-h-[36px] [&_button]:py-1.5 [&_button>span]:!whitespace-normal [&_button>span]:!overflow-visible [&_button>span]:!text-clip [&_button>span]:text-left [&_button>span]:leading-snug"
+								options={CANONICAL_IRRIGATION_SOLUTIONS.map((s) => ({ value: s, label: s }))}
+							/>
+						</div>
 					</div>
-					<div className="p-3 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)]">
-						<span className="text-[11px] font-bold text-[var(--ink)] block mb-1.5">Ирригация и УЗ-активация:</span>
-						<select value={irrigation} onChange={(e) => setIrrigation(e.target.value)} className="w-full min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] cursor-pointer">
-							{CANONICAL_IRRIGATION_SOLUTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-						</select>
-					</div>
-					<div className="p-3 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)]">
-						<span className="text-[11px] font-bold text-[var(--ink)] block mb-1.5">Предварительный расчёт:</span>
-						<div className="flex items-center justify-between text-xs pt-0.5">
-							<DenteMoney kopecks={Math.round(costEstimate.totalRubles * 100)} emphasize="default" />
-							<span className="text-[11px] text-[var(--muted)]">({costEstimate.services.length} усл.)</span>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-[var(--line)] items-center">
+						<div className="min-w-0">
+							<DenteSelect
+								label="Этап обтурации:"
+								value={stageStamp}
+								onChange={(v) => {
+									if (v === "COMPLETED" || v === "TEMP_CAOH2" || v === "DRAFT") setStageStamp(v);
+								}}
+								ariaLabel="Клинический штамп этапа лечения"
+								className="[&_button]:min-h-[36px] [&_button]:text-xs"
+								options={[
+									{ value: "COMPLETED", label: "Обтурировано" },
+									{ value: "TEMP_CAOH2", label: "Временная обтурация" },
+									{ value: "DRAFT", label: "Черновик" },
+								]}
+							/>
+						</div>
+						<div className="min-w-0 flex items-center justify-between gap-2 px-1">
+							<span className="text-xs font-medium text-[var(--ink-2)]">Предварительный расчёт:</span>
+							<div className="flex items-center gap-2">
+								<DenteMoney kopecks={costEstimate.totalKopecks} emphasize="default" />
+								<span className="text-[11px] text-[var(--muted)]">({costEstimate.services.length} усл.)</span>
+							</div>
 						</div>
 					</div>
 				</div>
@@ -696,7 +690,13 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 						<ChevronDown size={14} className="text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
 					</summary>
 					<div className="p-3 border-t border-[var(--line)] space-y-2">
-						<textarea readOnly rows={5} value={generatedProtocolText} className="w-full p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-mono text-[11px] text-[var(--ink)] outline-none resize-none" />
+						<DenteTextarea
+							readOnly
+							rows={5}
+							value={generatedProtocolText}
+							aria-label="Сформированный клинический протокол эндодонтии"
+							className="font-mono text-[11px] resize-none bg-[var(--paper)]"
+						/>
 						<div className="flex justify-end">
 							<DenteButton
 								variant="secondary"

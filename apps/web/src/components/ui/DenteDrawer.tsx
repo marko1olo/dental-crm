@@ -12,6 +12,8 @@ export interface DenteDrawerProps {
 	readonly subtitle?: string | undefined;
 	readonly side?: "right" | "left" | undefined;
 	readonly widthPx?: number | undefined;
+	readonly panelClassName?: string | undefined;
+	readonly headerActions?: React.ReactNode | undefined;
 	/** Embedded 380px panel mode (e.g. EMR template sidebar) without portal overlay on desktop */
 	readonly embedded?: boolean | undefined;
 	readonly footer?: React.ReactNode | undefined;
@@ -30,6 +32,8 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 	subtitle,
 	side = "right",
 	widthPx = 380,
+	panelClassName,
+	headerActions,
 	embedded = false,
 	footer,
 	testId = "dente-drawer",
@@ -89,7 +93,7 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 	if (!open) return null;
 
 	const headerNode = (
-		<div className="h-14 px-4 border-b border-[var(--line)] shrink-0 flex items-center justify-between gap-3">
+		<div className="h-14 px-4 border-b border-[var(--line-strong)] shrink-0 flex items-center justify-between gap-3">
 			<div className="min-w-0 flex-1">
 				<h2
 					id={titleId}
@@ -106,15 +110,18 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 					</p>
 				) : null}
 			</div>
-			<button
-				type="button"
-				aria-label="Закрыть"
-				data-testid={`${testId}-close-btn`}
-				onClick={onClose}
-				className="dente-ui-control appearance-none border-0 bg-transparent inline-flex items-center justify-center w-8 h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
-			>
-				<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-			</button>
+			<div className="flex items-center gap-1 shrink-0">
+				{headerActions}
+				<button
+					type="button"
+					aria-label="Закрыть"
+					data-testid={`${testId}-close-btn`}
+					onClick={onClose}
+					className="dente-ui-control appearance-none border-0 bg-transparent inline-flex items-center justify-center w-8 h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+				>
+					<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+				</button>
+			</div>
 		</div>
 	);
 
@@ -135,7 +142,7 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 				{headerNode}
 				<div className="p-4 overflow-y-auto space-y-3 flex-1 min-h-0">{children}</div>
 				{footer ? (
-					<div className="p-4 border-t border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
+					<div className="modal-footer p-4 border-t border-[var(--line-strong)] bg-[var(--paper-soft)] shrink-0">
 						{footer}
 					</div>
 				) : null}
@@ -164,10 +171,10 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 				tabIndex={-1}
 				data-testid={testId}
 				onClick={(event) => event.stopPropagation()}
-				style={{ maxWidth: "100vw" }}
 				className={[
-					"box-border bg-[var(--paper)] text-[var(--ink)] shadow-2xl flex flex-col overflow-hidden",
-					"w-[380px] h-full border-[var(--line)]",
+					"box-border bg-[var(--paper)] text-[var(--ink)] shadow-2xl flex flex-col overflow-hidden max-w-[100vw]",
+					panelClassName ?? "w-[380px]",
+					"h-full border-[var(--line)]",
 					side === "left"
 						? "dente-drawer-panel--left border-r"
 						: "dente-drawer-panel border-l",
@@ -186,7 +193,7 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 					{children}
 				</div>
 				{footer ? (
-					<div className="px-4 py-3 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-end gap-2 shrink-0">
+					<div className="modal-footer px-4 py-3 border-t border-[var(--line-strong)] bg-[var(--paper-soft)] flex items-center justify-end gap-2 shrink-0">
 						{footer}
 					</div>
 				) : null}

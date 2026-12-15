@@ -37,7 +37,7 @@ export function WorkspaceTopBarStatusAndSearch({
 
 			{/* Название клиники и дата */}
 			<div
-				className={`topbar-clinic ${hasBranchSelector ? "hidden sm:flex sm:max-w-[180px] lg:max-w-[210px] 2xl:max-w-[260px]" : "flex sm:max-w-[240px] lg:max-w-[290px] 2xl:max-w-[340px]"} flex-1 sm:flex-initial min-w-0 flex-col justify-center leading-tight`}
+				className={`topbar-clinic ${hasBranchSelector ? "hidden sm:flex sm:max-w-[220px] lg:max-w-[280px] 2xl:max-w-[340px]" : "flex sm:max-w-[300px] md:max-w-[340px] lg:max-w-[380px] 2xl:max-w-[440px]"} flex-1 sm:flex-initial min-w-0 flex-col justify-center leading-tight`}
 			>
 				<p className="eyebrow truncate leading-none text-xs m-0 mb-0.5 text-[var(--muted)] hidden sm:block">
 					{formattedDate.replace(" г.", "").replace(",", " ·")}
@@ -58,7 +58,7 @@ export function WorkspaceTopBarStatusAndSearch({
 
 			{/* Тихий индикатор кабинета для клиники 1-3 кресел */}
 			{cabinetName && (
-				<div className="topbar-chair-badge hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)] shrink-0">
+				<div className="topbar-chair-badge hidden lg:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)] shrink-0">
 					<Armchair size={12} className="text-[var(--primary-text,var(--teal-text,#0f766e))] opacity-80" aria-hidden="true" />
 					<span>{cabinetName}</span>
 				</div>

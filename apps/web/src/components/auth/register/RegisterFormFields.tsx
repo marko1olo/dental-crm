@@ -1,6 +1,8 @@
 import React from "react";
 import { ArrowRight, Building, Eye, EyeOff, KeyRound, Mail, User, Zap } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteCheckbox } from "../../ui/DenteCheckbox";
+import { DenteInput } from "../../ui/DenteInput";
 import type { PracticeScale } from "./registerHelpers";
 
 interface RegisterFormFieldsProps {
@@ -30,7 +32,7 @@ export function RegisterFormFields({
 					{scale === "solo" ? <User size={15} /> : <Building size={15} />}
 					{scale === "solo" ? "ФИО врача" : "Название клиники"}
 				</label>
-				<input
+				<DenteInput
 					id="register-name-input"
 					type="text"
 					value={name}
@@ -46,7 +48,7 @@ export function RegisterFormFields({
 				<label htmlFor="register-email-input" className="auth-label">
 					<Mail size={15} /> Email или телефон
 				</label>
-				<input
+				<DenteInput
 					id="register-email-input"
 					type="text"
 					value={email}
@@ -65,41 +67,38 @@ export function RegisterFormFields({
 					</label>
 					<span className="auth-input-subhint">От 6 знаков</span>
 				</div>
-				<div className="auth-input-wrapper">
-					<input
-						id="register-password-input"
-						type={showPassword ? "text" : "password"}
-						value={password}
-						onChange={(e) => setPassword(e.target.value)}
-						placeholder="••••••••"
-						className="auth-input auth-input--with-icon"
-						disabled={loading}
-						autoComplete="new-password"
-					/>
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						className="auth-input-icon-btn"
-						onClick={() => setShowPassword((v) => !v)}
-						tabIndex={-1}
-						aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
-					>
-						{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-					</DenteButton>
-				</div>
+				<DenteInput
+					id="register-password-input"
+					type={showPassword ? "text" : "password"}
+					value={password}
+					onChange={(e) => setPassword(e.target.value)}
+					placeholder="••••••••"
+					className="auth-input auth-input--with-icon"
+					disabled={loading}
+					autoComplete="new-password"
+					rightSlot={
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							type="button"
+							className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							onClick={() => setShowPassword((v) => !v)}
+							tabIndex={-1}
+							aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+							leftIcon={showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+						/>
+					}
+				/>
 			</div>
 
-			<label className="auth-checkbox-label">
-				<input
-					type="checkbox"
+			<div className="auth-checkbox-label">
+				<DenteCheckbox
 					checked={seedDemoData}
-					onChange={(e) => setSeedDemoData(e.target.checked)}
-					className="auth-checkbox"
+					onCheckedChange={setSeedDemoData}
+					label="✨ Заполнить демо-пациентами и расписанием для быстрого старта"
+					className="auth-checkbox-text"
 				/>
-				<span className="auth-checkbox-text">
-					✨ Заполнить демо-пациентами и расписанием для быстрого старта
-				</span>
-			</label>
+			</div>
 
 			<DenteButton type="submit" variant="primary" size="lg" fullWidth loading={loading} className="auth-submit-btn auth-submit-btn--glow" leftIcon={!loading ? <Zap size={18} /> : undefined} rightIcon={!loading ? <ArrowRight size={18} /> : undefined}>
 				Создать кабинет бесплатно

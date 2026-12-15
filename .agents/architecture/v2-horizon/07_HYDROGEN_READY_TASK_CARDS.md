@@ -102,7 +102,7 @@
 - **Том-опора:** [`08A` (`W11`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
 - **Итог (`14.12.2026`):** `283→0` raw контролов (`check:ui-purity = 0`), `imagingApi.ts` + `photographyApi.ts`, реальный интраоральный DSD без `"Зрачки: +0.0°"`, непрозрачный `BeforeAfterSplitSlider`, `174/174` тестов PASS (`43+123` node:test + `8` Vitest), `0` ошибок `tsc` в скоупе, `check:med-device-redlines = 0`, 31 PNG `ACCEPT` (`R13 16784adb` + L1). *(Отдельный слот `radiology/` `6acdb58d` остаётся `🔒 IN PROGRESS`.)*
 
-### Карточка `H-11` · 🟡 PARTIAL (`W12A ✅ DONE` `7e4fb59e`; `W12D ✅ DONE` `14fdd196`; `W12B2` `5f12f9dc` & `W12C` `6bf1d34a` 🔒 IN PROGRESS) · UI Kit 2.0 Финальный Хвост (`370` raw → `0` по всему вебу!)
+### Карточка `H-11` · 🟡 PARTIAL (`W12A ✅ DONE` `fdcc208840`; `W12D ✅ DONE` `d9b436bece`; **`W12B2 ✅ DONE`** `5f12f9dc`, 13 PNG `2× flash ACCEPT`; `W12C` `6bf1d34a` 🔒 IN PROGRESS) · UI Kit 2.0 Финальный Хвост (`370` raw → `0` по всему вебу!)
 - **Том-опора:** [`08A` (`W12`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
 - **Резать на 3 независимых Гидрогена:** `W12A` (`emr/`, `visit/`, `emergency/`, `anesthesia/`, `orthodontics/`, `treatment-plans/` + фиксация `dir="ltr"` на контейнере Wheeler из `08G`!), `W12B` (`copilot/`, `ui/`, `workspace/`, `headerModules/`, `doctor-portal/` + фикс обрезания `"Автономный кабинет врача D..."`), `W12C` (`egisz/`, `communications/`, `marketing/`, `portal/`).
 - **DoD:** `npm run check:ui-purity` по всему фронту = **`0` (`EXIT 0`)**; `4-State PNG` по каждому пакету + `flash` = **`ACCEPT`**.

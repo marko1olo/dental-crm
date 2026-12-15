@@ -104,7 +104,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 				: "login";
 
 	return (
-		<ClinicBrandingProvider mode="public" scopeToContainer>
+		<ClinicBrandingProvider mode="standalone" scopeToContainer>
 		<div style={{ position: "fixed", inset: 0, overflow: "hidden" }}>
 			<AuthArtBackground surfaceVariant="auth_split" />
 

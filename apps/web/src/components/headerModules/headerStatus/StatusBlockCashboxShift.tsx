@@ -7,6 +7,7 @@ import React from "react";
 import { Clock, CreditCard, FileText, Play, ShieldCheck } from "lucide-react";
 import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
+import { DenteButton } from "../../ui";
 import type { StatusBlockCashboxShiftProps } from "./headerStatusTypes.js";
 
 export function StatusBlockCashboxShift({
@@ -66,25 +67,29 @@ export function StatusBlockCashboxShift({
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleOpenReport}
-					className="dnt-cc-btn dnt-cc-btn--secondary flex-1 min-h-[44px] md:min-h-[34px] gap-2"
+					className="dnt-cc-btn dnt-cc-btn--secondary flex-1 max-md:min-h-[44px]"
 					title="Снять промежуточный отчет без закрытия смены"
+					leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<FileText size={14} className="shrink-0" />
-					<span>Текущий отчёт</span>
-				</button>
+					Текущий отчёт
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant={isShiftOpen ? "secondary" : "primary"}
+					size="sm"
 					onClick={handleShiftAction}
-					className={`dnt-cc-btn flex-1 min-h-[44px] md:min-h-[34px] gap-2 ${isShiftOpen ? "dnt-cc-btn--secondary" : "dnt-cc-btn--primary"}`}
+					className={`dnt-cc-btn flex-1 max-md:min-h-[44px] ${isShiftOpen ? "dnt-cc-btn--secondary" : "dnt-cc-btn--primary"}`}
 					title={isShiftOpen ? "Закрыть смену и сформировать отчет" : "Открыть новую кассовую смену"}
+					leftIcon={isShiftOpen ? <CreditCard className="w-3.5 h-3.5 shrink-0" /> : <Play className="w-3.5 h-3.5 shrink-0" />}
 				>
-					{isShiftOpen ? <CreditCard size={14} className="shrink-0" /> : <Play size={14} className="shrink-0" />}
-					<span>{isShiftOpen ? "Закрыть смену" : "Открыть смену"}</span>
-				</button>
+					{isShiftOpen ? "Закрыть смену" : "Открыть смену"}
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -11,6 +11,7 @@ import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageRemoveIt
 import { useClinicShellStore } from "../../../store/useClinicShellStore";
 import { useRealtimeSyncAndToastStore } from "../../../store/useRealtimeSyncAndToastStore";
 import { DemoModeBanner } from "../../demo/DemoModeBanner";
+import { DenteButton } from "../../ui";
 import type { DenteTelegramHandoffTarget } from "../../../AppConstants";
 
 export interface TopBarNoticesProps {
@@ -99,17 +100,19 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 							<strong>Клиника ещё не настроена?</strong> Переименуйте её в настройках или пройдите быструю настройку.
 						</p>
 					</div>
-					<button className="secondary-button banner-btn" type="button" onClick={reopenOnboarding}>
+					<DenteButton variant="secondary" size="sm" className="banner-btn" type="button" onClick={reopenOnboarding}>
 						Пройти настройку
-					</button>
-					<button
-						className="secondary-button banner-btn"
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						className="banner-btn"
 						type="button"
 						onClick={() => setDefaultClinicNoticeHidden?.(true)}
 						aria-label="Скрыть подсказку"
 					>
 						Скрыть
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -124,9 +127,9 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 				<section className="app-notice" role="alert" aria-live="assertive">
 					<AlertTriangle aria-hidden="true" />
 					<p>{error}</p>
-					<button className="secondary-button" type="button" onClick={() => setError?.(null)}>
+					<DenteButton variant="secondary" size="sm" type="button" onClick={() => setError?.(null)}>
 						Понятно
-					</button>
+					</DenteButton>
 				</section>
 			) : null}
 
@@ -134,9 +137,9 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 				<section className="app-notice" role="alert" aria-live="assertive">
 					<AlertTriangle aria-hidden="true" />
 					<p>{uiPreferencesSyncError}</p>
-					<button className="secondary-button" type="button" onClick={() => setUiPreferencesSyncError?.(null)}>
+					<DenteButton variant="secondary" size="sm" type="button" onClick={() => setUiPreferencesSyncError?.(null)}>
 						Понятно
-					</button>
+					</DenteButton>
 				</section>
 			) : null}
 
@@ -146,9 +149,9 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 					<p>
 						Открыто из Telegram: <strong>{telegramHandoffNotice.title}</strong>. {telegramHandoffNotice.detail}
 					</p>
-					<button className="secondary-button" type="button" onClick={() => setTelegramHandoffNotice?.(null)}>
+					<DenteButton variant="secondary" size="sm" type="button" onClick={() => setTelegramHandoffNotice?.(null)}>
 						Понятно
-					</button>
+					</DenteButton>
 				</section>
 			) : null}
 		</>

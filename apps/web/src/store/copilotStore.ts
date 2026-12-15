@@ -8,7 +8,12 @@
 import { create } from "zustand";
 import { logger } from "../utils/logger";
 import { showToast } from "../components/GlobalToast";
-import { safeLocalStorageGetJson, safeLocalStorageSetJson } from "../lib/safeLocalStorage";
+import {
+	readDenteClinicToken,
+	readDenteStaffToken,
+	safeLocalStorageGetJson,
+	safeLocalStorageSetJson,
+} from "../lib/safeLocalStorage";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { type ContextTelemetryData, PRODUCTION_TELEMETRY, SHOWCASE_TELEMETRY } from "../components/copilot/telemetry/telemetryTypes";
 import { SHOWCASE_MEMORY_FACTS, SHOWCASE_THREADS, SHOWCASE_TOOL_LOGS } from "./copilotShowcaseData";
@@ -452,10 +457,13 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 }));
 
 if (typeof window !== "undefined") {
-	setTimeout(() => {
+	const syncAuthenticatedCopilot = () => {
+		if (!readDenteClinicToken() && !readDenteStaffToken()) return;
 		void useCopilotStore.getState().hydrateSessionsFromBackend();
 		void useCopilotStore.getState().loadRemoteSettings();
-	}, 50);
+	};
+	setTimeout(syncAuthenticatedCopilot, 50);
+	window.addEventListener("dente:auth-updated", syncAuthenticatedCopilot);
 	let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	window.addEventListener("resize", () => {
 		if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);

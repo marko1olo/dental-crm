@@ -5,6 +5,7 @@
 
 import React from "react";
 import { ChevronDown, Phone, PhoneCall, ShieldCheck, Zap } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { ClinicControlPillViewProps } from "./headerStatusTypes.js";
 
 export function ClinicControlPillView({
@@ -19,12 +20,14 @@ export function ClinicControlPillView({
 	} = status;
 
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="secondary"
+			size="sm"
 			onClick={onToggleOpen}
-			className={`dnt-clinic-control-pill h-8 min-h-[32px] max-h-8 ${isOpen ? "dnt-clinic-control-pill--open" : ""} ${className}`}
+			className={`dnt-clinic-control-pill h-8 min-h-[32px] max-h-8 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5 ${isOpen ? "dnt-clinic-control-pill--open" : ""} ${className}`}
 			aria-expanded={isOpen}
-			aria-label="Пульт управления клиникой (macOS Control Center)"
+			aria-label="Пульт управления клиникой"
 			title="Открыть центр управления статусом клиники"
 			data-testid="clinic-control-center-trigger"
 		>
@@ -115,6 +118,6 @@ export function ClinicControlPillView({
 				size={12}
 				className={`opacity-60 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
 			/>
-		</button>
+		</DenteButton>
 	);
 }

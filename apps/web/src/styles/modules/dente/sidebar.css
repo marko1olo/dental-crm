@@ -101,11 +101,12 @@ html.dark .sidebar .nav-item.active,
 	overflow-y: auto;
 	overflow-x: hidden;
 	scrollbar-width: thin;
+	scrollbar-gutter: stable;
 	min-height: 0;
 	flex: 1 1 0%;
 	width: 100%;
 	max-width: 100%;
-	padding: 0 6px 10px 4px;
+	padding: 0 8px 10px 4px;
 	margin-bottom: 4px;
 	box-sizing: border-box;
 }
@@ -114,7 +115,7 @@ html.dark .sidebar .nav-item.active,
 	align-items: center;
 	flex-shrink: 0;
 	gap: 10px;
-	padding: 6px 10px;
+	padding: 7px 12px 7px 10px;
 	border-radius: 8px;
 	color: var(--ink-2);
 	font-weight: 500;
@@ -193,22 +194,23 @@ html.dark .sidebar .nav-item.active,
 }
 @media (max-width: 1280px) {
 	:root {
-		--sidebar-width: 190px;
+		--sidebar-width: 224px;
 	}
 	.sidebar {
-		width: var(--sidebar-width, 190px);
-		padding: 12px 6px;
+		width: var(--sidebar-width, 224px);
+		padding: 12px 10px;
 		flex-direction: column;
 		flex-wrap: nowrap;
 		align-items: stretch;
 	}
 	.sidebar nav {
 		gap: 2px;
+		padding: 0 8px 10px 2px;
 	}
 	.nav-item {
 		flex-shrink: 0;
-		padding: 5px 8px;
-		gap: 7px;
+		padding: 6px 12px 6px 10px;
+		gap: 8px;
 		min-width: 0;
 		width: 100%;
 		margin: 0;
@@ -262,11 +264,13 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 	}
 	.sidebar nav {
 		gap: 1px;
-		padding-bottom: 4px;
+		padding: 0 8px 20px 2px;
+		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 24px), transparent 100%);
+		mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 24px), transparent 100%);
 	}
 	.nav-item {
 		flex-shrink: 0;
-		padding: 5px 10px;
+		padding: 6px 12px 6px 10px;
 		gap: 8px;
 		font-size: 13px;
 		min-width: 0;
@@ -297,22 +301,22 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 		padding: 2px 4px 6px;
 	}
 	.sidebar nav {
-		gap: 2px;
-		padding-bottom: 6px;
+		gap: 1px;
+		padding: 0 8px 8px 2px;
 	}
 	.nav-item {
 		flex-shrink: 0;
-		padding: 5px 9px;
+		padding: 4px 12px 4px 10px;
 		gap: 8px;
-		min-height: 36px;
+		min-height: 32px;
 	}
 	.nav-label {
 		font-size: 12.5px;
-		line-height: 1.25;
+		line-height: 1.2;
 	}
 	.nav-copy small {
 		font-size: 10.5px;
-		line-height: 1.2;
+		line-height: 1.15;
 	}
 	.sidebar-footer {
 		padding-top: 6px;
@@ -403,19 +407,27 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 		rotate 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* сворачивание: data-collapsed="true" на контейнере приложения или aside.sidebar (60px Icon Rail) */
+/* сворачивание: data-collapsed="true" на контейнере приложения или aside.sidebar (92px Icon Rail) */
 .app-shell:has(> .sidebar[data-collapsed="true"]),
 [data-collapsed="true"],
 .sidebar[data-collapsed="true"] {
-	--sidebar-width: 60px;
+	--sidebar-width: 92px;
 }
 .app-shell:has(> .sidebar[data-collapsed="true"]) {
-	grid-template-columns: 60px minmax(0, 1fr);
+	grid-template-columns: 92px minmax(0, 1fr);
 }
 .sidebar[data-collapsed="true"],
 [data-collapsed="true"] .sidebar {
-	width: 60px;
-	padding: 12px 4px;
+	width: 92px;
+	padding: 12px 8px;
+}
+.sidebar[data-collapsed="true"] nav,
+[data-collapsed="true"] .sidebar nav {
+	padding: 0 2px 22px 2px;
+	scrollbar-gutter: auto;
+	gap: 2px;
+	-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 24px), transparent 100%);
+	mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 24px), transparent 100%);
 }
 .sidebar[data-collapsed="true"] .nav-copy,
 .sidebar[data-collapsed="true"] .brand-mark span,
@@ -427,9 +439,9 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 [data-collapsed="true"] .nav-item {
 	justify-content: center;
 	width: 100%;
-	min-height: 36px;
+	min-height: 40px;
 	margin: 0;
-	padding: 6px 2px;
+	padding: 5px 6px;
 }
 .sidebar[data-collapsed="true"] .brand-mark,
 [data-collapsed="true"] .brand-mark {
@@ -441,6 +453,19 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 	flex-direction: column;
 	align-items: center;
 	gap: 6px;
+}
+.sidebar[data-collapsed="true"] .sidebar-footer > *,
+[data-collapsed="true"] .sidebar-footer > * {
+	display: flex;
+	justify-content: center;
+	width: 100%;
+}
+.sidebar[data-collapsed="true"] .sidebar-footer .dente-ui-btn,
+.sidebar[data-collapsed="true"] .sidebar-footer .theme-footer-control,
+[data-collapsed="true"] .sidebar-footer .dente-ui-btn,
+[data-collapsed="true"] .sidebar-footer .theme-footer-control {
+	margin-left: auto;
+	margin-right: auto;
 }
 .sidebar[data-collapsed="true"] .theme-switcher,
 [data-collapsed="true"] .theme-switcher {

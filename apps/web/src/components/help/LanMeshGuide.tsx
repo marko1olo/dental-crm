@@ -124,7 +124,7 @@ export const LanMeshGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 					</div>
 					<div className="min-w-0">
 						<div className="font-semibold text-sm text-[var(--ink)] flex flex-wrap items-center gap-2">
-							<span>Локальная сеть клиники (LAN Mesh)</span>
+							<span>Локальная сеть клиники (планшеты у кресла)</span>
 							<span className="h-6 px-2 text-xs font-medium rounded-full inline-flex items-center gap-1 bg-[var(--success-soft,rgba(16,185,129,0.12))] text-[var(--primary)]">
 								{isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
 								<span>{isOnline ? "Сеть активна" : "Автономный офлайн-режим"}</span>

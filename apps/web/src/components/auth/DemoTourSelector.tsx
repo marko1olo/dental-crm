@@ -12,7 +12,8 @@ import {
 import type React from "react";
 import { useState } from "react";
 import { DenteButton } from "../ui/DenteButton";
-import { generateUuidV7, type StaffRole } from "@dental/shared";
+import { type StaffRole } from "@dental/shared";
+import { seedDemoTourApi } from "../../services/authApi";
 import type { AppView } from "../../utils/routeUtils";
 import {
 	DEMO_SHOWCASE_ORG_ID,
@@ -269,20 +270,14 @@ export function DemoTourSelector({
 
 			// Честный засев PostgreSQL 18 через Fastify API перед переходом в витрину
 			try {
-				const res = await fetch("/api/demo/seed", {
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-						"x-dente-clinic-token": `demo-showcase-token-${roleOption.id}`,
-						"x-dente-staff-token": `demo-showcase-staff-token-${roleOption.id}`,
-					},
-					body: JSON.stringify({ forceReset: false }),
+				const seedRes = await seedDemoTourApi({
+					clinicToken: `demo-showcase-token-${roleOption.id}`,
+					staffToken: `demo-showcase-staff-token-${roleOption.id}`,
 				});
-				if (!res.ok) {
+				if (!seedRes.ok) {
 					clientLogger.warn(
 						"[DEMO_TOUR_API_SEED_WARN] Серверный засев вернул ошибку",
-						{ status: res.status },
+						{ status: seedRes.status },
 						{ module: "DemoTourSelector" },
 					);
 				}

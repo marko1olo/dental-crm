@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Headphones, PhoneCall, Volume2, VolumeX } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { StatusBlockTelephonyProps } from "./headerStatusTypes.js";
 
 const AGENT_STATES = [
@@ -31,59 +32,66 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 			{/* Agent state selector */}
 			<div className="grid grid-cols-3 gap-1.5 mb-1.5">
 				{AGENT_STATES.map((st) => (
-					<button
+					<DenteButton
 						key={st.id}
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setAgentState(st.id)}
-						className={`min-h-[44px] md:min-h-[32px] py-1 px-2 rounded-lg text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+						className={`font-bold ${
 							agentState === st.id
 								? `${st.color} shadow-xs`
-								: "bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--muted,#475569)] border-[var(--line,#e2e8f0)] hover:text-[var(--ink,#0f172a)]"
+								: "bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--muted,#475569)]"
 						}`}
+						leftIcon={<span className={`w-2 h-2 rounded-full ${st.dot}`} />}
 					>
-						<span className={`w-2 h-2 rounded-full ${st.dot}`} />
-						<span>{st.label}</span>
-					</button>
+						{st.label}
+					</DenteButton>
 				))}
 			</div>
 
 			{/* Telephony Controls */}
 			<div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--line,#e2e8f0)]">
 				<div className="flex items-center gap-1">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => switchLine(activeLineId === 1 ? 2 : 1)}
-						className="dnt-cc-btn dnt-cc-btn--secondary min-h-[44px] md:min-h-[34px] px-2.5 text-xs font-mono"
+						className="dnt-cc-btn dnt-cc-btn--secondary font-mono"
 						title="Переключить телефонную линию"
 					>
-						Линия: Л{activeLineId}
-					</button>
+						{`Линия: Л${activeLineId}`}
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={toggleMute}
-						className="dnt-cc-btn dnt-cc-btn--secondary min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-[34px] p-1.5"
+						className="dnt-cc-btn dnt-cc-btn--secondary w-8 px-0 max-md:w-11"
 						title={isMuted ? "Включить звонок" : "Выключить звонок"}
 						aria-label={isMuted ? "Включить звонок" : "Выключить звонок"}
-					>
-						{isMuted ? <VolumeX size={16} className="text-rose-500" /> : <Volume2 size={16} />}
-					</button>
+						leftIcon={isMuted ? <VolumeX className="w-4 h-4 text-rose-500" /> : <Volume2 className="w-4 h-4" />}
+					/>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => {
 						onClose();
 						if (typeof window !== "undefined") {
 							window.location.hash = "#telephony";
 						}
 					}}
-					className="dnt-cc-btn dnt-cc-btn--secondary min-h-[44px] md:min-h-[34px] gap-2 px-3 text-xs"
+					className="dnt-cc-btn dnt-cc-btn--secondary"
 					title="Открыть журнал вызовов"
+					leftIcon={<PhoneCall className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
 				>
-					<PhoneCall size={14} className="text-emerald-500 shrink-0" />
-					<span>Вызовы</span>
-				</button>
+					Вызовы
+				</DenteButton>
 			</div>
 		</div>
 	);

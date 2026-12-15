@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { globalCircuitBreaker } from "../../../lib/resilience/apiClientResilience.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { probeServerHealthApi } from "../../../services/systemStatusApi.js";
 import { useOfflineStore } from "../../../store/offlineStore.js";
 import { useTelephonyStore } from "../../../store/telephonyStore.js";
 import { useL2StorageStatus } from "../../../services/storage/clinicalIndexedDbL2.js";
@@ -45,18 +46,18 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 			setSyncLatencyMs(null);
 			return;
 		}
-		const start = performance.now();
 		try {
-			const res = await fetch("/api/health", { cache: "no-store" });
-			if (res.ok) {
-				setSyncLatencyMs(Math.max(1, Math.round(performance.now() - start)));
+			const probe = await probeServerHealthApi();
+			if (probe.ok) {
+				setSyncLatencyMs(probe.latencyMs);
 				setIsServerReachable(true);
 				setIsReconnecting(false);
 				return;
 			}
 			setIsServerReachable(false);
 			setIsReconnecting(true);
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useClinicSystemStatus] Health probe failed", err);
 			setSyncLatencyMs(null);
 			setIsServerReachable(false);
 			setIsReconnecting(typeof navigator === "undefined" || navigator.onLine);

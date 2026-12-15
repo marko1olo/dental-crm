@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
-import { DenteButton } from "../ui/DenteButton";
 import {
 	DEMO_SHOWCASE_ORG_ID,
 	enableDemoShowcaseMode,
@@ -20,13 +19,22 @@ import {
 	DENTE_CLINIC_TOKEN_KEY,
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
+import { clinicLoginApi } from "../../services/authApi";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 interface ClinicLoginProps {
-	onLoginSuccess: (clinicProfile: { id?: string; name?: string; email?: string; [key: string]: unknown }) => void;
-	onSwitchToUserLogin?: () => void;
-	onSwitchToDemoTour?: () => void;
+	onLoginSuccess: (clinicProfile: {
+		id?: string | undefined;
+		organizationId?: string | undefined;
+		name?: string | undefined;
+		email?: string | undefined;
+		[key: string]: unknown;
+	}) => void;
+	onSwitchToUserLogin?: (() => void) | undefined;
+	onSwitchToDemoTour?: (() => void) | undefined;
 }
 
 export function ClinicLogin({
@@ -57,16 +65,7 @@ export function ClinicLogin({
 
 		setLoading(true);
 		try {
-			const response = await fetch("/api/auth/clinic/login", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ email: email.trim(), password }),
-			});
-
-			const data = await response.json();
-			if (!response.ok) {
-				throw new Error(data.message || "Ошибка входа клиники");
-			}
+			const data = await clinicLoginApi(email.trim(), password);
 
 			safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, data.clinicToken);
 			showToast("Вход в рабочее пространство клиники выполнен", "success");
@@ -118,7 +117,7 @@ export function ClinicLogin({
 					<label htmlFor="clinic-login-email" className="auth-label">
 						<Building size={15} className="auth-icon-inline" /> Email или ID клиники
 					</label>
-					<input
+					<DenteInput
 						id="clinic-login-email"
 						type="text"
 						value={email}
@@ -137,28 +136,28 @@ export function ClinicLogin({
 						</label>
 						<span className="auth-input-subhint">От 6 знаков</span>
 					</div>
-					<div className="auth-input-wrapper">
-						<input
-							id="clinic-login-password"
-							type={showPassword ? "text" : "password"}
-							value={password}
-							onChange={(e) => setPassword(e.target.value)}
-							placeholder="••••••••"
-							className="auth-input auth-input--with-icon"
-							disabled={loading}
-							autoComplete="current-password"
-						/>
-						<DenteButton
-							variant="ghost"
-							size="sm"
-							className="auth-input-icon-btn"
-							onClick={() => setShowPassword((v) => !v)}
-							tabIndex={-1}
-							aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
-						>
-							{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-						</DenteButton>
-					</div>
+					<DenteInput
+						id="clinic-login-password"
+						type={showPassword ? "text" : "password"}
+						value={password}
+						onChange={(e) => setPassword(e.target.value)}
+						placeholder="••••••••"
+						className="auth-input auth-input--with-icon"
+						disabled={loading}
+						autoComplete="current-password"
+						rightSlot={
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								type="button"
+								className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+								onClick={() => setShowPassword((v) => !v)}
+								tabIndex={-1}
+								aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+								leftIcon={showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+							/>
+						}
+					/>
 				</div>
 
 				<DenteButton type="submit" variant="primary" size="lg" fullWidth loading={loading} className="auth-submit-btn auth-submit-btn--glow" rightIcon={!loading ? <ArrowRight size={18} /> : undefined}>

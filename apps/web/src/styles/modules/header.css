@@ -45,7 +45,7 @@
 .topbar-clinic {
 	flex-shrink: 1;
 	min-width: 0;
-	max-width: 280px;
+	max-width: 380px;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;

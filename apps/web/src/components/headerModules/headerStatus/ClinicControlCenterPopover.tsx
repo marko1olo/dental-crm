@@ -12,6 +12,7 @@ import { StatusBlockTelephony } from "./StatusBlockTelephony.js";
 import { StatusBlockOfflineSync } from "./StatusBlockOfflineSync.js";
 import { StatusBlockQuickActions } from "./StatusBlockQuickActions.js";
 import { staffRoleLabels } from "../../../workspaceUiLabels.js";
+import { DenteButton } from "../../ui";
 import type { ClinicControlCenterPopoverProps } from "./headerStatusTypes.js";
 
 export function ClinicControlCenterPopover({
@@ -37,8 +38,8 @@ export function ClinicControlCenterPopover({
 	if (!isOpen) return null;
 
 	const desktopPositionClass = isSidebar
-		? "fixed bottom-16 left-4 z-[40] w-[360px] max-w-[calc(100vw-32px)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink)] border border-[var(--line-strong,var(--line))] p-4 shadow-2xl overflow-x-clip"
-		: "fixed top-14 right-4 z-[40] w-[372px] max-w-[calc(100vw-32px)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink)] border border-[var(--line-strong,var(--line))] p-4 shadow-2xl overflow-x-clip";
+		? "fixed bottom-16 left-4 z-[40] w-[404px] max-w-[calc(100vw-32px)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink)] border border-[var(--line-strong,var(--line))] p-4 shadow-2xl overflow-x-clip"
+		: "fixed top-14 right-4 z-[40] w-[408px] max-w-[calc(100vw-32px)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink)] border border-[var(--line-strong,var(--line))] p-4 shadow-2xl overflow-x-clip";
 
 	const content = (
 		<section
@@ -71,14 +72,15 @@ export function ClinicControlCenterPopover({
 						</p>
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] p-1.5 rounded-lg text-[var(--muted,#475569)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,rgba(0,0,0,0.05))] transition-colors inline-flex items-center justify-center cursor-pointer"
+					className="w-8 h-8 min-h-[32px] max-md:min-h-[44px] max-md:min-w-[44px] px-0 text-[var(--muted,#475569)]"
 					aria-label="Закрыть пульт"
-				>
-					<X size={16} />
-				</button>
+					leftIcon={<X className="w-4 h-4" />}
+				/>
 			</div>
 
 			<StatusBlockCashboxShift status={status} onClose={onClose} onOpenShiftModal={onOpenShiftModal} />
@@ -93,6 +95,7 @@ export function ClinicControlCenterPopover({
 			<>
 				{isMobile && (
 					<div
+						data-fullscreen-backdrop="true"
 						className="fixed inset-0 bg-black/40 backdrop-blur-xs z-[40] transition-opacity"
 						onClick={onClose}
 						aria-hidden="true"

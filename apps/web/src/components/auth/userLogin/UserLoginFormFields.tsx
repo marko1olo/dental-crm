@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowRight, Building2, Compass, Eye, EyeOff, KeyRound, Mail, Phone } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 import type { IdentityType } from "../authSmartIdentity";
 
 interface UserLoginFormFieldsProps {
@@ -53,18 +54,16 @@ export function UserLoginFormFields({
 					</label>
 					<span className="auth-input-type-tag">{getIdentityHint()}</span>
 				</div>
-				<div className="auth-input-wrapper">
-					<input
-						id="universal-login-identity"
-						type={detectedType === "phone" ? "tel" : "text"}
-						value={identity}
-						onChange={(e) => setIdentity(e.target.value)}
-						placeholder={getIdentityPlaceholder()}
-						className="auth-input"
-						disabled={loading}
-						autoComplete="username"
-					/>
-				</div>
+				<DenteInput
+					id="universal-login-identity"
+					type={detectedType === "phone" ? "tel" : "text"}
+					value={identity}
+					onChange={(e) => setIdentity(e.target.value)}
+					placeholder={getIdentityPlaceholder()}
+					className="auth-input"
+					disabled={loading}
+					autoComplete="username"
+				/>
 			</div>
 
 			<div className="auth-form-group">
@@ -74,29 +73,28 @@ export function UserLoginFormFields({
 					</label>
 					<span className="auth-input-subhint">От 6 символов</span>
 				</div>
-				<div className="auth-input-wrapper">
-					<input
-						id="universal-login-password"
-						type={showPassword ? "text" : "password"}
-						value={password}
-						onChange={(e) => setPassword(e.target.value)}
-						placeholder="••••••••"
-						className="auth-input auth-input--with-icon"
-						disabled={loading}
-						autoComplete="current-password"
-					/>
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						type="button"
-						className="auth-input-icon-btn"
-						onClick={() => setShowPassword((v) => !v)}
-						tabIndex={-1}
-						aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
-					>
-						{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-					</DenteButton>
-				</div>
+				<DenteInput
+					id="universal-login-password"
+					type={showPassword ? "text" : "password"}
+					value={password}
+					onChange={(e) => setPassword(e.target.value)}
+					placeholder="••••••••"
+					className="auth-input auth-input--with-icon"
+					disabled={loading}
+					autoComplete="current-password"
+					rightSlot={
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							type="button"
+							className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							onClick={() => setShowPassword((v) => !v)}
+							tabIndex={-1}
+							aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+							leftIcon={showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+						/>
+					}
+				/>
 			</div>
 
 			<DenteButton

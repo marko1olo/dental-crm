@@ -24,6 +24,7 @@ import {
 	isOnDeviceSttRunnable,
 } from "../services/voice/onDeviceSttService";
 import { showToast } from "../components/GlobalToast";
+import { readDenteClinicToken, readDenteStaffToken } from "../lib/safeLocalStorage";
 import { logger } from "../utils/logger";
 
 function isSpeechProviderRecord(value: unknown): value is Record<string, unknown> {
@@ -131,6 +132,9 @@ export function useUnifiedDictation(
 
 	useEffect(() => {
 		if (typeof window === "undefined" || typeof navigator === "undefined" || typeof fetch !== "function") {
+			return;
+		}
+		if (!readDenteStaffToken() && !readDenteClinicToken()) {
 			return;
 		}
 		let cancelled = false;

@@ -247,6 +247,9 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		} else if (!staffAuthed || !clinicAuthed) {
 			setApiCacheScope(null);
 		}
+		if (typeof window !== "undefined") {
+			window.dispatchEvent(new Event("dente:auth-updated"));
+		}
 	}, [activeStaffUser?.id, staffAuthed, clinicAuthed]);
 
 	const handleLockSession = useCallback(() => {

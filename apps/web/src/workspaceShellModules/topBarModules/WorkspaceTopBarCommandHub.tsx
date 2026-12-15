@@ -102,7 +102,7 @@ export function WorkspaceTopBarCommandHub() {
 	};
 
 	return (
-		<div className="topbar-command-hub flex-1 min-w-0 sm:min-w-[136px] lg:min-w-[160px] max-w-[420px] 2xl:mx-auto flex items-center gap-1.5 z-10">
+		<div className="topbar-command-hub flex-initial w-[112px] sm:w-[136px] md:w-[168px] lg:w-[200px] 2xl:w-[260px] min-w-[88px] max-w-[320px] shrink 2xl:mx-auto flex items-center gap-1.5 z-10">
 			<DenteButton
 				type="button"
 				variant="secondary"

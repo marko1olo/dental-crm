@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { DEMO_SHOWCASE_ORG_ID, enableDemoShowcaseMode } from "../../../lib/demoMode";
+import { enableDemoShowcaseMode } from "../../../lib/demoMode";
 import { cacheActiveStaffUser, cacheClinicDashboard, createOfflineFallbackDashboard } from "../../../lib/offlineStorage";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import { registerClinicApi } from "../../../services/authApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { useOnboardingStore } from "../../../store/onboardingStore";
 import { showToast } from "../../GlobalToast";
 import { normalizeContactInput, type PracticeScale, type RegisterProps } from "./registerHelpers";
@@ -43,26 +45,31 @@ export function useRegister(onSuccess: RegisterProps["onSuccess"]) {
 
 		setLoading(true);
 		try {
-			const res = await fetch("/api/auth/register", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ clinicName: clinicTitle, ownerName: ownerTitle, email: loginIdentifier, phone: normalizedPhone, password, practiceType: scale, withDemoData: seedDemoData }),
+			const regRes = await registerClinicApi({
+				clinicName: clinicTitle,
+				ownerName: ownerTitle,
+				email: loginIdentifier,
+				phone: normalizedPhone,
+				password,
+				practiceType: scale,
+				withDemoData: seedDemoData,
 			});
-			if (res.ok) {
-				const data = await res.json();
-				safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, data.clinicToken);
-				safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, data.staffToken);
-				const userProfile = { id: data.userId || "owner-user-id", fullName: ownerTitle, role: "owner", email: loginIdentifier, organizationId: data.organizationId };
+			if (regRes.ok) {
+				const { clinicToken, staffToken, organizationId, userId } = regRes.data;
+				safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, clinicToken);
+				safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, staffToken);
+				const userProfile = { id: userId || "owner-user-id", fullName: ownerTitle, role: "owner", email: loginIdentifier, organizationId };
 				cacheActiveStaffUser(userProfile);
 				const mode = scale === "solo" ? "solo_doctor" : "small_clinic";
 				useOnboardingStore.getState().setOperationalMode(mode);
 				useOnboardingStore.getState().updateProfile({ clinicName: clinicTitle, mode });
 				showToast("Кабинет успешно создан! Добро пожаловать.", "success");
-				onSuccess({ organizationId: data.organizationId, name: clinicTitle }, userProfile);
+				onSuccess({ organizationId, name: clinicTitle }, userProfile);
 				return;
 			}
 			applyLocalFallback(clinicTitle, ownerTitle, loginIdentifier);
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useRegister] Registration request failed, activating local solo cabinet", err);
 			applyLocalFallback(clinicTitle, ownerTitle, loginIdentifier);
 		} finally {
 			setLoading(false);

@@ -1,0 +1,1601 @@
+{
+  "captures": [
+    {
+      "tag": "12_auth_login_light",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "light",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 314,
+      "clinicTitle": {
+        "text": null,
+        "width": null,
+        "scrollWidth": null,
+        "clientWidth": null,
+        "clipped": false
+      },
+      "sidebarCount": 0,
+      "minSidebarRightGapCopy": 999,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [],
+      "footerButtons": [],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "13_auth_mobile_dark",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "dark",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 314,
+      "clinicTitle": {
+        "text": null,
+        "width": null,
+        "scrollWidth": null,
+        "clientWidth": null,
+        "clipped": false
+      },
+      "sidebarCount": 0,
+      "minSidebarRightGapCopy": 999,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [],
+      "footerButtons": [],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "01_pc_light_1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "light",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 1822,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 232,
+        "scrollWidth": 232,
+        "clientWidth": 232,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 13,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 8,
+          "w": 177,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 191,
+          "w": 32,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        }
+      ],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "02_pc_dark_1440x900_control",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "dark",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 2306,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 232,
+        "scrollWidth": 232,
+        "clientWidth": 232,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 13,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 8,
+          "w": 177,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 191,
+          "w": 32,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        }
+      ],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "03_pc_light_1440x900_150pct",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "dpr": 1
+      },
+      "a11yFont": "xx-large",
+      "theme": "light",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 1745,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 216,
+        "scrollWidth": 216,
+        "clientWidth": 216,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 13,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 207,
+          "btnRight": 219,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 6
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 207,
+          "btnRight": 219,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 6
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 207,
+          "btnRight": 219,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 6
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 207,
+          "btnRight": 219,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 6
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 207,
+          "btnRight": 219,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 6
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 207,
+          "btnRight": 219,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 6
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 207,
+          "btnRight": 219,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 6
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 207,
+          "btnRight": 219,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 6
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 10,
+          "w": 189,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 205,
+          "w": 32,
+          "h": 30
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 10,
+          "w": 227,
+          "h": 30
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 10,
+          "w": 227,
+          "h": 30
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 10,
+          "w": 227,
+          "h": 30
+        }
+      ],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "04_pc_light_1280x720",
+      "viewport": {
+        "width": 1280,
+        "height": 720,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "light",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 1773,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 232,
+        "scrollWidth": 232,
+        "clientWidth": 232,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 13,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 5
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 5
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 5
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 5
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 5
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 5
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 5
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 5
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 8,
+          "w": 177,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 191,
+          "w": 32,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        }
+      ],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "05_pc_light_960x600_zoom150",
+      "viewport": {
+        "width": 960,
+        "height": 600,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "light",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 1280,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 232,
+        "scrollWidth": 232,
+        "clientWidth": 232,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 52,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 44,
+          "btnRight": 52,
+          "rightGapCopy": 52,
+          "rightGapLabel": 52,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 114
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 44,
+          "btnRight": 52,
+          "rightGapCopy": 52,
+          "rightGapLabel": 52,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 159
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 44,
+          "btnRight": 52,
+          "rightGapCopy": 52,
+          "rightGapLabel": 52,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 204
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 44,
+          "btnRight": 52,
+          "rightGapCopy": 52,
+          "rightGapLabel": 52,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 249
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 44,
+          "btnRight": 52,
+          "rightGapCopy": 52,
+          "rightGapLabel": 52,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 294
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 44,
+          "btnRight": 52,
+          "rightGapCopy": 52,
+          "rightGapLabel": 52,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 339
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 44,
+          "btnRight": 52,
+          "rightGapCopy": 52,
+          "rightGapLabel": 52,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 384
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 44,
+          "btnRight": 52,
+          "rightGapCopy": 52,
+          "rightGapLabel": 52,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 429
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 10,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 10,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 10,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 10,
+          "w": 44,
+          "h": 44
+        }
+      ],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "06_pc_dark_collapsed_sidebar",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "dark",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 1427,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 232,
+        "scrollWidth": 232,
+        "clientWidth": 232,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 999,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 71,
+          "btnRight": 81,
+          "rightGapCopy": null,
+          "rightGapLabel": 7,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": null
+        },
+        {
+          "text": "Запись",
+          "btnWidth": 71,
+          "btnRight": 81,
+          "rightGapCopy": null,
+          "rightGapLabel": 7,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": null
+        },
+        {
+          "text": "Карты",
+          "btnWidth": 71,
+          "btnRight": 81,
+          "rightGapCopy": null,
+          "rightGapLabel": 7,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": null
+        },
+        {
+          "text": "Планы",
+          "btnWidth": 71,
+          "btnRight": 81,
+          "rightGapCopy": null,
+          "rightGapLabel": 7,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": null
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 71,
+          "btnRight": 81,
+          "rightGapCopy": null,
+          "rightGapLabel": 7,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": null
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 71,
+          "btnRight": 81,
+          "rightGapCopy": null,
+          "rightGapLabel": 7,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": null
+        },
+        {
+          "text": "Бланки",
+          "btnWidth": 71,
+          "btnRight": 81,
+          "rightGapCopy": null,
+          "rightGapLabel": 7,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": null
+        },
+        {
+          "text": "Касса",
+          "btnWidth": 71,
+          "btnRight": 81,
+          "rightGapCopy": null,
+          "rightGapLabel": 7,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": null
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 30,
+          "w": 32,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 30,
+          "w": 32,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 24,
+          "w": 44,
+          "h": 36
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 30,
+          "w": 32,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 30,
+          "w": 32,
+          "h": 32
+        }
+      ],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "09_help_drawer_light",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "light",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 4895,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 232,
+        "scrollWidth": 232,
+        "clientWidth": 232,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 13,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 8,
+          "w": 177,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 191,
+          "w": 32,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        }
+      ],
+      "modalDialogs": [
+        {
+          "label": "help-drawer",
+          "width": 1440,
+          "height": 900,
+          "fitsViewport": true,
+          "footerVisible": true
+        }
+      ],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "10_chairside_switch_modal_light",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "light",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 2027,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 232,
+        "scrollWidth": 232,
+        "clientWidth": 232,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 13,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 8,
+          "w": 177,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 191,
+          "w": 32,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        }
+      ],
+      "modalDialogs": [
+        {
+          "label": "chairside-quick-switch-modal",
+          "width": 440,
+          "height": 578,
+          "fitsViewport": true,
+          "footerVisible": true
+        }
+      ],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "11_endo_studio_modal_light",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "dpr": 1
+      },
+      "a11yFont": "normal",
+      "theme": "light",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 2410,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 232,
+        "scrollWidth": 232,
+        "clientWidth": 232,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 13,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 195,
+          "btnRight": 205,
+          "rightGapCopy": 13,
+          "rightGapLabel": 17,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 7
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 8,
+          "w": 177,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 191,
+          "w": 32,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 8,
+          "w": 215,
+          "h": 32
+        }
+      ],
+      "modalDialogs": [
+        {
+          "label": "endodontic-studio-modal",
+          "width": 980,
+          "height": 792,
+          "fitsViewport": true,
+          "footerVisible": true
+        }
+      ],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "07_mobile_light_390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 2
+      },
+      "a11yFont": "normal",
+      "theme": "light",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 258,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 228,
+        "scrollWidth": 228,
+        "clientWidth": 228,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 0,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        }
+      ],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    },
+    {
+      "tag": "08_mobile_dark_390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 2
+      },
+      "a11yFont": "normal",
+      "theme": "dark",
+      "horizontalOverflowPx": 0,
+      "bodyTextLen": 258,
+      "clinicTitle": {
+        "text": "вторник · 15 декабря 2026Кабинет DENTEАвтономный кабинет врача DENTE",
+        "width": 228,
+        "scrollWidth": 228,
+        "clientWidth": 228,
+        "clipped": false
+      },
+      "sidebarCount": 15,
+      "minSidebarRightGapCopy": 0,
+      "anyNavLabelClipped": false,
+      "sidebarSample": [
+        {
+          "text": "Смена",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Записи",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Пациенты",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Планы лечения",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Снимки",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Приём",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Документы",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        },
+        {
+          "text": "Оплаты",
+          "btnWidth": 0,
+          "btnRight": 0,
+          "rightGapCopy": 0,
+          "rightGapLabel": 0,
+          "lblClipped": false,
+          "hintClipped": false,
+          "hintBottomGap": 0
+        }
+      ],
+      "footerButtons": [
+        {
+          "cls": "theme-footer-control",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "cls": "sidebar-collapse-button",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "cls": "sidebar-control-pill",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "cls": "setup-checklist-sidebar-btn",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "cls": "sidebar-tablet-handoff-btn",
+          "x": 0,
+          "w": 0,
+          "h": 0
+        }
+      ],
+      "modalDialogs": [],
+      "mobileTouchViolations": []
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "http5xx": []
+}

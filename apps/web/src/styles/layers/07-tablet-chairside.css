@@ -31,9 +31,9 @@
 
 		.sidebar nav {
 			scrollbar-width: thin;
-			padding-bottom: 14px;
-			-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
-			mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+			padding-bottom: 24px;
+			-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 28px), transparent 100%);
+			mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 28px), transparent 100%);
 		}
 
 		.sidebar .brand-mark span,
@@ -66,10 +66,21 @@
 			position: relative;
 		}
 
+		.sidebar .sidebar-control-pill > span {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 3px;
+			width: auto;
+			flex: none;
+		}
+
+		.sidebar .sidebar-pill-info {
+			gap: 0;
+		}
+
 		.sidebar .sidebar-pill-dot {
-			position: absolute;
-			top: 8px;
-			right: 8px;
+			position: static;
 			width: 6px;
 			height: 6px;
 		}

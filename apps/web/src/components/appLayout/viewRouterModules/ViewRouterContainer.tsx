@@ -17,6 +17,7 @@ import {
 	viewLabels,
 } from "../../../utils/routeUtils";
 import { TrainingSandboxBanner } from "../../../features/settings-onboarding/onboarding";
+import { DenteButton } from "../../ui";
 import type { AppViewRouterProps } from "../types";
 
 const GRID_VIEWS = new Set([
@@ -72,13 +73,14 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 					<p className="text-sm text-[var(--ink-muted)]">
 						У текущей роли нет прав для просмотра раздела «{viewLabels[currentView as AppView] ?? currentView}».
 					</p>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={() => useAppStore.getState().setCurrentView(fallbackView)}
-						className="h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm inline-flex items-center justify-center shrink-0 cursor-pointer"
 					>
-						Перейти в раздел «{viewLabels[fallbackView]}»
-					</button>
+						{`Перейти в раздел «${viewLabels[fallbackView]}»`}
+					</DenteButton>
 				</div>
 			) : (
 				<>

@@ -461,7 +461,7 @@
 
 ---
 
-### `W12` · Финальный Хвост UI Kit 2.0: `emr/`, `visit/`, `emergency/`, `anesthesia/`, `copilot/`, `portal/`, `marketing/`, `egisz/` (`370` raw → `0`) — **🟡 PARTIAL (`documents/` `W12B ✅ DONE`, `doctor/doctor-portal/clinicalAiPersonalize` `W12D ✅ DONE 16 PNG ACCEPT`, `W12A` ✅ DONE `24/24 X-Ray PASS`, `W12B2` & `W12C` 🔒 IN PROGRESS)**
+### `W12` · Финальный Хвост UI Kit 2.0: `emr/`, `visit/`, `emergency/`, `anesthesia/`, `copilot/`, `portal/`, `marketing/`, `egisz/` (`370` raw → `0`) — **🟡 PARTIAL (`documents/` `W12B ✅ DONE`, `doctor/doctor-portal/clinicalAiPersonalize` `W12D ✅ DONE 16 PNG ACCEPT`, `W12A` ✅ DONE `24/24 X-Ray PASS`, **`W12B2 ✅ DONE`** `5f12f9dc` (`headerModules/appLayout/endo/common/auth`, `212/212` L1 + `13 PNG 2× flash ACCEPT`), `W12C` 🔒 IN PROGRESS)**
 **Приоритет:** 🟠 P1 (полное обнуление сырого UI по всему приложению, разбивается на 3 параллельных Disjoint-слота) | **DDL:** Нет
 
 #### I. Контекст, живая телеметрия на диске и бизнес-цена дефекта

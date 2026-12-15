@@ -1,10 +1,9 @@
 import { actionFailureToast, NO_RESPONSE_CAUSE } from "../../../lib/panelStateText";
 import {
-	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,
-	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
+import { unlockStaffByPinApi } from "../../../services/authApi";
 import { logger } from "../../../utils/logger";
 import { DEMO_CHIEF_DOCTOR } from "../staffUnlockState";
 import { DEMO_SHOWCASE_ORG_ID, isDemoShowcaseMode } from "../../../lib/demoMode";
@@ -39,26 +38,13 @@ export async function requestStaffUnlock(
 	}
 
 	try {
-		const clinicToken = safeLocalStorageGetItem(DENTE_CLINIC_TOKEN_KEY);
-		const response = await fetch("/api/auth/staff/unlock", {
-			method: "POST",
-			headers: { "Content-Type": "application/json", "x-dente-clinic-token": clinicToken || "" },
-			body: JSON.stringify({ userId: user.id, pinCode: completedPin }),
-		});
-		const rawBody = await response.text();
-		let payload: { message?: unknown; staffToken?: unknown; user?: Partial<StaffUser> } | null = null;
-		if (rawBody) {
-			try { payload = JSON.parse(rawBody); } catch {
-				logger.error("[StaffPinPad] ответ сервера не JSON", response.status, rawBody.slice(0, 200));
-			}
+		const unlockRes = await unlockStaffByPinApi({ userId: user.id, pinCode: completedPin });
+		if (!unlockRes.ok) {
+			const serverMsg = /[А-Яа-яЁё]/.test(unlockRes.message) ? unlockRes.message : "";
+			return { success: false, error: serverMsg || actionFailureToast("Смена не открыта", unlockRes.status) };
 		}
-		if (!response.ok) {
-			const rawMsg = typeof payload?.message === "string" ? payload.message.trim() : "";
-			const serverMsg = /[А-Яа-яЁё]/.test(rawMsg) ? rawMsg : "";
-			return { success: false, error: serverMsg || actionFailureToast("Смена не открыта", response.status) };
-		}
-		const staffToken = typeof payload?.staffToken === "string" ? payload.staffToken.trim() : "";
-		const rawUser = payload?.user && typeof payload.user === "object" ? payload.user : null;
+		const staffToken = unlockRes.staffToken;
+		const rawUser = unlockRes.user;
 		const unlockedUser: StaffUser | null = rawUser && typeof rawUser.id === "string" ? {
 			id: rawUser.id,
 			fullName: typeof rawUser.fullName === "string" ? rawUser.fullName : (user.fullName || "Сотрудник"),

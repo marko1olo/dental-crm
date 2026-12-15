@@ -1,6 +1,7 @@
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { isLowSpecDevice } from "../../lib/hardwareCapabilities";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
+import { fetchAtmosphereAssetResponseApi, fetchAtmosphereJsonApi } from "../../services/authApi";
 import { logger } from "../../utils/logger";
 import type { AuthArtItem, AuthArtPack } from "./authArtSelector";
 
@@ -132,12 +133,7 @@ function attachSourceBase(items: AuthArtItem[], sourceBase: string): AuthArtItem
 }
 
 async function fetchManifestArray(url: string, sourceBase: string): Promise<AuthArtItem[]> {
-	const res = await fetch(url, { headers: { Accept: "application/json" } });
-	if (!res.ok) {
-		throw new Error(`HTTP ${res.status}`);
-	}
-	const rawJson: unknown = await res.json();
-	const payload = unwrapApiEnvelope(rawJson);
+	const { payload } = await fetchAtmosphereJsonApi(url);
 	if (!Array.isArray(payload)) {
 		throw new Error("Atmosphere manifest payload is not an array");
 	}
@@ -190,15 +186,7 @@ export async function loadRichAtmosphereManifest(): Promise<AuthArtItem[]> {
 					}
 				}
 
-				const res = await fetch("/api/public/atmosphere/manifest.json", {
-					headers: { Accept: "application/json" },
-				});
-				if (!res.ok) {
-					throw new Error(`HTTP ${res.status}`);
-				}
-				const cloneForCache = res.clone();
-				const rawJson: unknown = await res.json();
-				const payload = unwrapApiEnvelope(rawJson);
+				const { res: cloneForCache, payload } = await fetchAtmosphereJsonApi("/api/public/atmosphere/manifest.json");
 				if (!Array.isArray(payload)) {
 					throw new Error("Rich atmosphere manifest payload is not an array");
 				}
@@ -258,7 +246,7 @@ export async function warmAtmosphereAssetCache(url: string): Promise<void> {
 		const cache = await caches.open(ATMOSPHERE_CACHE_NAME);
 		const existing = await cache.match(url);
 		if (existing) return;
-		const res = await fetch(url);
+		const res = await fetchAtmosphereAssetResponseApi(url);
 		if (!res.ok) return;
 		await cache.put(url, res);
 		const keys = await cache.keys();

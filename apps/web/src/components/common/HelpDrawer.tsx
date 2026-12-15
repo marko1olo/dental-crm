@@ -27,14 +27,12 @@ import {
 	Gamepad2,
 	HelpCircle,
 	Keyboard,
-	Maximize2,
 	Network,
 	PhoneCall,
 	Printer,
 	Search,
 	Sparkles,
 	Wrench,
-	X,
 	Zap,
 } from "lucide-react";
 import {
@@ -60,6 +58,7 @@ import { GuidanceCheatSheet } from "../guidance/GuidanceCheatSheet";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
+import { DenteButton, DenteDrawer, DenteInput, DenteSelect } from "../ui";
 
 export interface HelpDrawerProps {
 	readonly isOpen: boolean;
@@ -142,8 +141,6 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 		}
 	}, [isOpen, isFullScreenStudioActive, hasPrimaryModal]);
 
-	if (!isOpen || isFullScreenStudioActive) return null;
-
 	const handlePrint = () => {
 		if (typeof window !== "undefined") {
 			window.print();
@@ -191,171 +188,161 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 	};
 
 	return (
-		<div
-			className="fixed inset-0 z-[50] flex justify-end bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="help-drawer-title"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) {
-					onClose();
-				}
-			}}
-		>
-			<div
-				className="w-full max-w-2xl bg-[var(--paper)] text-[var(--ink)] border-l border-[var(--line)] shadow-2xl flex flex-col h-full animate-in slide-in-from-right duration-200 z-[50] overflow-hidden"
-				onClick={(e) => e.stopPropagation()}
-			>
-				{/* Drawer Header */}
-				<div className="p-3.5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-3 shrink-0">
-					<div className="flex items-center gap-2.5">
-						<div className="p-2 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400">
-							<BookOpen size={18} />
-						</div>
-						<div>
-							<h2 id="help-drawer-title" className="text-sm font-bold tracking-tight">
-								База знаний и клинические руководства DENTE
-							</h2>
-							<p className="text-[11px] text-[var(--muted)]">
-								Человеческий гид по всем 12 модулям программы без канцелярита
-							</p>
-						</div>
-					</div>
-
-					<div className="flex items-center gap-1">
-						<button
-							type="button"
-							onClick={handleOpenHub}
-							title="Развернуть Базу знаний на весь экран"
-							className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors cursor-pointer"
-							aria-label="Развернуть на весь экран"
-						>
-							<Expand size={16} />
-						</button>
-						<button
-							type="button"
-							onClick={handlePrint}
-							title="Печать текущей шпаргалки"
-							className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors cursor-pointer"
-							aria-label="Печать шпаргалки"
-						>
-							<Printer size={16} />
-						</button>
-						<button
-							type="button"
-							onClick={onClose}
-							className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors cursor-pointer"
-							aria-label="Закрыть шторку справки"
-						>
-							<X size={18} />
-						</button>
-					</div>
-				</div>
-
-				{/* Search Bar & Action Buttons */}
-				<div className="p-3 border-b border-[var(--line)] bg-[var(--paper)] space-y-2.5 shrink-0">
+		<DenteDrawer
+			open={isOpen && !isFullScreenStudioActive}
+			onClose={onClose}
+			title="База знаний и клинические руководства"
+			subtitle="Краткий клинический гид по разделам программы"
+			panelClassName="w-full max-w-3xl"
+			testId="help-drawer"
+			headerActions={
+				<>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={handleOpenHub}
+						title="Развернуть Базу знаний на весь экран"
+						aria-label="Развернуть на весь экран"
+						leftIcon={<Expand className="w-4 h-4" />}
+					/>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={handlePrint}
+						title="Печать текущей шпаргалки"
+						aria-label="Печать шпаргалки"
+						leftIcon={<Printer className="w-4 h-4" />}
+					/>
+				</>
+			}
+			footer={
+				<div className="w-full flex flex-wrap items-center justify-between gap-2 text-[11px]">
 					<div className="flex items-center gap-2">
-						<div className="relative flex-1">
-							<Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
-							<input
-								ref={searchInputRef}
-								type="text"
-								value={searchQuery}
-								onChange={(e) => setSearchQuery(e.target.value)}
-								placeholder="Поиск по руководствам (например: сплит, кариес, КТ, автоклав, наряд)..."
-								className="w-full pl-9 pr-3 py-1.5 text-xs bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg text-[var(--ink)] placeholder-[var(--muted)] focus:outline-hidden focus:ring-1 focus:ring-teal-500"
-							/>
-						</div>
-
-						{/* Interactive Game Tour Button */}
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={handleOpenHub}
+							className="text-[var(--primary)]"
+							leftIcon={<BookOpen className="w-3.5 h-3.5" />}
+						>
+							Открыть базу знаний
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => {
 								onClose();
 								emitClinicEvent("ui:start-doctor-tour");
 							}}
-							className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-medium text-[var(--ink)] hover:border-teal-500 hover:text-teal-500 transition-colors cursor-pointer shrink-0"
-							title="Запустить интерактивное обучение с подсветкой кнопок"
+							className="text-[var(--primary)]"
+							leftIcon={<Gamepad2 className="w-3.5 h-3.5" />}
 						>
-							<Gamepad2 size={13} className="text-teal-500" />
+							Интерактивный тур
+						</DenteButton>
+					</div>
+					<div className="flex items-center gap-1.5 text-[var(--muted)]">
+						<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-mono">
+							Esc
+						</kbd>
+						<span>закрыть</span>
+					</div>
+				</div>
+			}
+		>
+			<div className="space-y-3" data-testid="help-drawer-content">
+				{/* Compact 2-Row Filter & Section Navigation */}
+				<div className="pb-2.5 border-b border-[var(--line-strong)] space-y-2">
+					<div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_184px_auto_auto] items-center gap-2">
+						<DenteInput
+							ref={searchInputRef}
+							type="text"
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+							onClear={() => setSearchQuery("")}
+							leftIcon={<Search className="w-4 h-4" />}
+							placeholder="Поиск по руководствам (кариес, сплит, КТ, стерилизация)..."
+							containerClassName="!w-full min-w-0"
+						/>
+
+						<DenteSelect
+							ariaLabel="Категория руководств"
+							value={selectedCategory}
+							onChange={(val) => setSelectedCategory(val as ClinicalGuideCategory | "all")}
+							className="!w-full min-w-0 [&_button]:h-9 [&_button]:text-xs"
+							options={[
+								{ value: "all", label: `Все разделы (${CLINICAL_GUIDES.length})` },
+								...GUIDE_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.label })),
+							]}
+						/>
+
+						{/* Interactive Game Tour Button */}
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={() => {
+								onClose();
+								emitClinicEvent("ui:start-doctor-tour");
+							}}
+							title="Запустить интерактивное обучение с подсветкой кнопок"
+							className="shrink-0"
+							leftIcon={<Gamepad2 className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						>
 							<span className="hidden sm:inline">Обучение</span>
-						</button>
+						</DenteButton>
 
 						{onOpenShortcutsModal && (
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => {
 									onClose();
 									onOpenShortcutsModal();
 								}}
-								className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-medium text-[var(--ink)] hover:border-teal-500 hover:text-teal-500 transition-colors cursor-pointer shrink-0"
 								title="Открыть шпаргалку горячих клавиш (?)"
+								className="shrink-0"
+								leftIcon={<Keyboard className="w-3.5 h-3.5 text-[var(--primary)]" />}
+								rightIcon={
+									<kbd className="px-1.5 py-0.2 bg-[var(--paper-soft)] rounded border border-[var(--line)] text-[10px] font-mono font-bold">
+										?
+									</kbd>
+								}
 							>
-								<Keyboard size={14} className="text-teal-500" />
 								<span className="hidden sm:inline">Клавиши</span>
-								<kbd className="px-1.5 py-0.2 bg-[var(--paper)] rounded border border-[var(--line)] text-[10px] font-mono font-bold">
-									?
-								</kbd>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 
-					{/* Category Filter Chips */}
-					<div className="flex items-center gap-1 overflow-x-auto pb-1 text-xs no-scrollbar">
-						<button
-							type="button"
-							onClick={() => setSelectedCategory("all")}
-							className={`px-2 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-								selectedCategory === "all"
-									? "bg-teal-500/15 text-teal-700 dark:text-teal-300 font-semibold"
-									: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-							}`}
-						>
-							Все разделы ({CLINICAL_GUIDES.length})
-						</button>
-						{GUIDE_CATEGORIES.map((cat) => (
-							<button
-								key={cat.id}
-								type="button"
-								onClick={() => setSelectedCategory(cat.id)}
-								className={`px-2 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-									selectedCategory === cat.id
-										? "bg-teal-500/15 text-teal-700 dark:text-teal-300 font-semibold"
-										: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-								}`}
-							>
-								{cat.label}
-							</button>
-						))}
-					</div>
-
-					{/* Navigation Tabs */}
-					<div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
+					{/* Navigation Tabs: Clean 2x6 grid on desktop, no orphan 3rd row */}
+					<div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5 text-xs">
 						{filteredGuides.map((guide) => {
 							const isActive = activeTab === guide.id;
 							const Icon = getGuideIcon(guide.id);
 
 							return (
-								<button
+								<DenteButton
 									key={guide.id}
 									type="button"
+									variant={isActive ? "primary" : "secondary"}
+									size="sm"
 									onClick={() => setActiveTab(guide.id)}
-									className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-										isActive
-											? "bg-teal-500 text-white font-semibold shadow-xs"
-											: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)]/50"
-									}`}
+									className="w-full justify-start px-2.5"
+									leftIcon={<Icon className="w-3.5 h-3.5" />}
 								>
-									<Icon size={13} />
-									<span>{guide.shortTitle}</span>
-								</button>
+									{guide.shortTitle}
+								</DenteButton>
 							);
 						})}
 					</div>
 				</div>
 
 				{/* Drawer Body — Active Guide Content */}
-				<div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
+				<div className="space-y-4">
 					{filteredGuides.length === 0 ? (
 						<div className="py-12 text-center text-[var(--muted)] space-y-1.5">
 							<HelpCircle size={28} className="mx-auto text-[var(--muted)]/50" />
@@ -382,40 +369,8 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 						<GuidanceCheatSheet onOpenFullModal={onOpenShortcutsModal} />
 					</div>
 				</div>
-
-				{/* Drawer Footer */}
-				<div className="p-3 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between text-[11px] shrink-0">
-					<div className="flex items-center gap-3">
-						<button
-							type="button"
-							onClick={handleOpenHub}
-							className="text-[var(--teal,#0d9488)] hover:underline font-semibold cursor-pointer inline-flex items-center gap-1"
-						>
-							<BookOpen size={12} />
-							<span>Открыть Базу знаний (Хаб)</span>
-						</button>
-						<span className="text-[var(--line)]">•</span>
-						<button
-							type="button"
-							onClick={() => {
-								onClose();
-								emitClinicEvent("ui:start-doctor-tour");
-							}}
-							className="text-[var(--teal,#0d9488)] hover:underline font-semibold cursor-pointer inline-flex items-center gap-1"
-						>
-							<Gamepad2 size={12} />
-							<span>Интерактивный тур</span>
-						</button>
-					</div>
-					<div className="flex items-center gap-1.5 text-[var(--muted)]">
-						<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-mono">
-							Esc
-						</kbd>
-						<span>закрыть</span>
-					</div>
-				</div>
 			</div>
-		</div>
+		</DenteDrawer>
 	);
 });
 

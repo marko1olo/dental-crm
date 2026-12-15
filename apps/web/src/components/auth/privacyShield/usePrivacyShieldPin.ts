@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
-	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_PRIVACY_SHIELD_LOCKED_KEY,
 	DENTE_STAFF_TOKEN_KEY,
-	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
+import { unlockStaffByPinApi } from "../../../services/authApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import type { DoctorPrivacyShieldProps, DoctorProfile } from "../doctorPrivacyShieldHelpers";
@@ -63,26 +62,16 @@ export function usePrivacyShieldPin(
 			setErrorShake(false);
 			setErrorText(null);
 			try {
-				const clinicToken = safeLocalStorageGetItem(DENTE_CLINIC_TOKEN_KEY);
 				const targetUserId = doctor?.id;
-				const response = await fetch("/api/auth/staff/unlock", {
-					method: "POST",
-					headers: { "Content-Type": "application/json", "x-dente-clinic-token": clinicToken || "" },
-					body: JSON.stringify({ ...(targetUserId ? { userId: targetUserId } : {}), pinCode: completedPin }),
+				const unlockRes = await unlockStaffByPinApi({
+					userId: targetUserId,
+					pinCode: completedPin,
 				});
-				const rawBody = await response.text();
-				let payload: { message?: unknown; staffToken?: unknown; user?: unknown } | null = null;
-				if (rawBody) {
-					try { payload = JSON.parse(rawBody); } catch {
-						logger.error("[DoctorPrivacyShield] Server response is not JSON", response.status, rawBody.slice(0, 100));
-					}
-				}
-				if (response.ok) {
-					const staffToken = typeof payload?.staffToken === "string" ? payload.staffToken.trim() : "";
-					if (staffToken) safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, staffToken);
+				if (unlockRes.ok) {
+					if (unlockRes.staffToken) safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, unlockRes.staffToken);
 					safeLocalStorageRemoveItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY);
 					setPin("");
-					const returnedUser = toDoctorProfile(payload?.user, doctor);
+					const returnedUser = toDoctorProfile(unlockRes.user, doctor);
 					if (returnedUser && doctor?.id && returnedUser.id !== doctor.id) {
 						showToast(`Смена врача: ${returnedUser.fullName || "Врач-стоматолог"}. Приём открыт.`, "success");
 					} else {
@@ -91,7 +80,7 @@ export function usePrivacyShieldPin(
 					onUnlock(returnedUser);
 					return;
 				}
-				const rawMsg = typeof payload?.message === "string" ? payload.message.trim() : "";
+				const rawMsg = unlockRes.message;
 				const serverMsg = /[А-Яа-яЁё]/.test(rawMsg) ? rawMsg : "Неверный PIN-код сотрудника.";
 				failUnlock(serverMsg);
 			} catch (err) {

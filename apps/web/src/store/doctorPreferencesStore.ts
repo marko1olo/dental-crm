@@ -8,6 +8,8 @@
 
 import { create } from "zustand";
 import {
+	readDenteClinicToken,
+	readDenteStaffToken,
 	safeLocalStorageGetJson,
 	safeLocalStorageSetJson,
 } from "../lib/safeLocalStorage";
@@ -70,6 +72,7 @@ export const useDoctorPreferencesStore = create<DoctorPreferencesState>(
 	(set, get) => ({
 		preferences: readStoredPreferences(),
 		loadServerPreferences: async () => {
+			if (!readDenteStaffToken() && !readDenteClinicToken()) return;
 			const serverPrefs = await fetchDoctorPreferencesFromApi();
 			if (serverPrefs && Object.keys(serverPrefs).length > 0) {
 				const merged: DoctorPreferences = {
@@ -112,5 +115,12 @@ export const useDoctorPreferencesStore = create<DoctorPreferencesState>(
 );
 
 if (typeof window !== "undefined") {
-	void useDoctorPreferencesStore.getState().loadServerPreferences();
+	if (readDenteStaffToken() || readDenteClinicToken()) {
+		void useDoctorPreferencesStore.getState().loadServerPreferences();
+	}
+	window.addEventListener("dente:auth-updated", () => {
+		if (readDenteStaffToken() || readDenteClinicToken()) {
+			void useDoctorPreferencesStore.getState().loadServerPreferences();
+		}
+	});
 }

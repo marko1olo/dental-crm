@@ -12,6 +12,7 @@ import { WorkspaceRouteErrorBoundary } from "../../../workspaceRouteErrorBoundar
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { hasCapability, resolveClinicMode } from "../../../lib/clinicCapabilities";
 import { useAppStore } from "../../../store/appStore";
+import { DenteButton } from "../../ui";
 import type { AppViewRouterProps } from "../types";
 
 const SettingsView = lazyWithRetry(() =>
@@ -72,13 +73,14 @@ export function BusinessOperationsViewRouter({
 				<div className="m-6 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-xs flex flex-col items-start gap-3 max-w-lg" role="alert">
 					<h2 className="text-base font-semibold text-[var(--ink)]">Раздел маркетинга отключён</h2>
 					<p className="text-sm text-[var(--ink-muted)]">Продвижение и массовые кампании скрыты в режиме соло-врача или настройках модулей.</p>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={() => useAppStore.getState().setCurrentView("schedule")}
-						className="h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm inline-flex items-center justify-center shrink-0 cursor-pointer"
 					>
 						Перейти в расписание
-					</button>
+					</DenteButton>
 				</div>
 			);
 		}

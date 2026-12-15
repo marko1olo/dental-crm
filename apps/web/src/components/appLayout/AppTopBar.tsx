@@ -85,7 +85,7 @@ export const AppTopBar = React.memo(function AppTopBar(props: AppTopBarProps) {
 				showDoctorVisitShortcut={showDoctorVisitShortcut ?? false}
 				staffRoleLabels={
 					staffRoleLabels && Object.keys(staffRoleLabels).length > 0
-						? (staffRoleLabels as Record<StaffRole, string>)
+						? staffRoleLabels
 						: defaultStaffRoleLabels
 				}
 				todayIso={dashboard?.todayIso || props.todayIso || ""}

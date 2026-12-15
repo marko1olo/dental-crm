@@ -12,7 +12,7 @@ import { generateUuidV7, kopecksToRubles, rublesToKopecks, type EndoCanalData } 
 import { getToothAnatomicalNameRu } from "../../lib/clinicalProtocols";
 import { showToast } from "../GlobalToast";
 import { useVisitStore } from "../../store/visitStore";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { deductEndoInventoryMaterialsApi, saveToothEndoProtocolApi } from "../../services/endoApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { calculateEndoBillingAndMaterialsEstimate, getChairsideDefaultCanals, getAnatomicalWorkingLength, type EndoStageStamp, type QuickCanalState } from "./endodonticsCatalogData";
 import { generateSoapEndoProtocol } from "./chairsideEndoSoapBuilder";
@@ -118,17 +118,15 @@ export function executeChairsideTransferToDiary({
 				const baseUrl = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null" ? window.location.origin : "";
 				if (baseUrl) {
 					const idempotencyKey = generateUuidV7();
-					fetch(`${baseUrl}/api/inventory/deduct`, {
-						method: "POST",
-						headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
-						body: JSON.stringify({
+					void deductEndoInventoryMaterialsApi(
+						{
 							materials: billing.materials.map((m) => ({ inventoryItemId: m.itemId, id: m.itemId, itemId: m.itemId, name: m.itemName, itemName: m.itemName, quantity: m.quantity, unitCostRub: m.costPriceKopecks ? kopecksToRubles(m.costPriceKopecks) : 0 })),
-							allowOverdraft: true, reason: `Автоматическое списание эндодонтических материалов для зуба #${activeTooth} (Soft Negative Stock)`,
+							allowOverdraft: true,
+							reason: `Автоматическое списание эндодонтических материалов для зуба #${activeTooth} (Soft Negative Stock)`,
 							notes: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
-						}),
-					}).then(async (res) => {
-						if (!res.ok) clientLogger.warn("Списание материалов завершилось с ошибкой", { status: res.status }, { module: "ChairsideEndoQuickBar" });
-					}).catch((err) => {
+						},
+						{ baseUrl, idempotencyKey },
+					).catch((err: unknown) => {
 						clientLogger.error("Ошибка списания материалов", err, { module: "ChairsideEndoQuickBar" });
 						showToast("Склад: задержка фонового списания (Soft Overdraft сохранён)", "warning", 3000);
 					});
@@ -143,17 +141,23 @@ export function executeChairsideTransferToDiary({
 		const baseUrl = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null" ? window.location.origin : "";
 		if (baseUrl) {
 			const idempotencyKey = generateUuidV7();
-			fetch(`${baseUrl}/api/patients/${patientId}/tooth-states/${activeTooth}/endo`, {
-				method: "POST",
-				headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
-				body: JSON.stringify({
-					toothNumber: activeTooth, canals: sharedCanals, irrigation: "3% NaOCl + 17% EDTA с УЗ-активацией", rotarySystem: "Машинная NiTi ротационная система",
-					radiologyControl: "Контрольная радиовизиография: каналы гомогенно обтурированы до апекса.", apexLocator: dynamicApexLocator, stageStamp, ...(visitId ? { visitId } : {}),
-				}),
-			}).then((res) => {
-				if (!res.ok) { clientLogger.warn("Сохранение параметров каналов завершилось с ошибкой", { status: res.status }, { module: "ChairsideEndoQuickBar" }); showToast("Не удалось синхронизировать параметры каналов с сервером", "warning", 3500); }
-			}).catch((err) => {
-				clientLogger.error("Ошибка сохранения параметров каналов", err, { module: "ChairsideEndoQuickBar" }); showToast("Ошибка соединения при сохранении протокола каналов", "warning", 3500);
+			void saveToothEndoProtocolApi(
+				patientId,
+				activeTooth,
+				{
+					toothNumber: activeTooth,
+					canals: sharedCanals,
+					irrigation: "3% NaOCl + 17% EDTA с УЗ-активацией",
+					rotarySystem: "Машинная NiTi ротационная система",
+					radiologyControl: "Контрольная радиовизиография: каналы гомогенно обтурированы до апекса.",
+					apexLocator: dynamicApexLocator,
+					stageStamp,
+					...(visitId ? { visitId } : {}),
+				},
+				{ baseUrl, idempotencyKey },
+			).catch((err: unknown) => {
+				clientLogger.error("Ошибка сохранения параметров каналов", err, { module: "ChairsideEndoQuickBar" });
+				showToast("Ошибка соединения при сохранении протокола каналов", "warning", 3500);
 			});
 		}
 	}

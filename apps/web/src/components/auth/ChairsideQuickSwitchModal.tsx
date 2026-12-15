@@ -7,23 +7,20 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { AlertCircle, Check, Loader2, Lock, UserCheck, X } from "lucide-react";
-import { DenteButton } from "../ui/DenteButton";
-import { generateUuidV7, staffRoleSchema, type StaffRole } from "@dental/shared";
-import {
-	isPlainRecord,
-	parseJsonEnvelope,
-	readApiErrorMessage,
-	unwrapApiEnvelope,
-} from "../../lib/apiResponseHandler";
+import { AlertCircle, Check, Loader2, Lock } from "lucide-react";
+import { staffRoleSchema, type StaffRole } from "@dental/shared";
+import { HttpResponseError, isPlainRecord } from "../../lib/apiResponseHandler";
 import { switchChairsideOperator } from "../../lib/chairsideSessionBarrier";
+import { getCachedActiveStaffUser, getCachedStaffList } from "../../lib/offlineStorage";
 import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../lib/denteRequestHeaders";
-import { getCachedStaffList } from "../../lib/offlineStorage";
+	fetchStaffDirectoryApi,
+	switchStaffRoleApi,
+} from "../../services/authApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import { staffRoleLabels } from "../../workspaceUiLabels";
 
 export interface ChairsideStaffMember {
@@ -35,37 +32,11 @@ export interface ChairsideStaffMember {
 	readonly active?: boolean | undefined;
 }
 
-interface StaffSwitchResponse {
-	readonly staffToken?: string | undefined;
-	readonly user?: ChairsideStaffMember | undefined;
-	readonly message?: string | undefined;
-}
-
 function isChairsideStaffMember(value: unknown): value is ChairsideStaffMember {
 	if (!isPlainRecord(value)) return false;
 	if (typeof value.id !== "string" || value.id.length === 0) return false;
 	if (typeof value.fullName !== "string") return false;
 	return staffRoleSchema.safeParse(value.role).success;
-}
-
-function parseStaffListPayload(value: unknown): ChairsideStaffMember[] | null {
-	const unwrapped = unwrapApiEnvelope(value);
-	const listCandidate = Array.isArray(unwrapped)
-		? unwrapped
-		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.staff)
-			? unwrapped.staff
-			: null;
-	if (!listCandidate) return null;
-	return listCandidate.filter(isChairsideStaffMember);
-}
-
-function isStaffSwitchResponse(value: unknown): value is StaffSwitchResponse {
-	if (!isPlainRecord(value)) return false;
-	const validToken =
-		value.staffToken === undefined || typeof value.staffToken === "string";
-	const validUser =
-		value.user === undefined || isChairsideStaffMember(value.user);
-	return validToken && validUser;
 }
 
 export interface ChairsideQuickSwitchModalProps {
@@ -100,55 +71,52 @@ export function ChairsideQuickSwitchModal({
 		let cancelled = false;
 
 		// Загрузка доступного персонала из кэша как мгновенный fallback
+		const currentUser = getCachedActiveStaffUser();
+		const currentUserId =
+			currentUser && typeof currentUser === "object" && "id" in currentUser && typeof currentUser.id === "string"
+				? currentUser.id
+				: null;
+		const pickInitialStaff = (list: readonly ChairsideStaffMember[]): ChairsideStaffMember | null =>
+			(currentUserId ? list.find((m) => m.id === currentUserId) : undefined) ?? list[0] ?? null;
+
 		const rawCached = getCachedStaffList();
 		const cachedActive = Array.isArray(rawCached)
 			? rawCached.filter(isChairsideStaffMember).filter((s) => s.active !== false)
 			: [];
 		if (cachedActive.length > 0) {
 			setStaffList(cachedActive);
+			setSelectedStaff((prev) => prev ?? pickInitialStaff(cachedActive));
 		}
 		setLoadWarning(null);
 
 		const loadStaff = async () => {
 			try {
-				const res = await fetch("/api/settings/staff", {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) {
-					const msg = await readApiErrorMessage(
-						res,
-						"Не удалось обновить список сотрудников",
-					);
+				const normalized = await fetchStaffDirectoryApi();
+				if (!cancelled) {
+					const activeServer = normalized.filter((s) => s.active !== false);
+					setStaffList(activeServer);
+					setSelectedStaff((prev) => prev ?? pickInitialStaff(activeServer));
+					setLoadWarning(null);
+				}
+			} catch (err: unknown) {
+				if (err instanceof HttpResponseError) {
 					clientLogger.warn(
 						"[ChairsideQuickSwitchModal] Ошибка загрузки списка сотрудников",
-						{ status: res.status, message: msg },
+						{ status: err.status, message: err.message },
 						{ module: "Auth" },
 					);
 					if (!cancelled) {
 						const warningText =
-							res.status === 401 || res.status === 403
+							err.status === 401 || err.status === 403
 								? "Нет доступа к серверному списку сотрудников. Войдите в кабинет клиники."
 								: cachedActive.length > 0
-									? `${msg}. Показан сохранённый список.`
-									: msg;
+									? `${err.message}. Показан сохранённый список.`
+									: err.message;
 						setLoadWarning(warningText);
-						showToast(warningText, res.status === 401 || res.status === 403 ? "error" : "warning");
+						showToast(warningText, err.status === 401 || err.status === 403 ? "error" : "warning");
 					}
 					return;
 				}
-
-				const parsedList = await parseJsonEnvelope(
-					res,
-					(payload): payload is ChairsideStaffMember[] =>
-						parseStaffListPayload(payload) !== null,
-					"Не удалось разобрать список сотрудников",
-				);
-				if (!cancelled) {
-					const normalized = parseStaffListPayload(parsedList) ?? [];
-					setStaffList(normalized.filter((s) => s.active !== false));
-					setLoadWarning(null);
-				}
-			} catch (err: unknown) {
 				clientLogger.warn(
 					"[ChairsideQuickSwitchModal] Сетевой сбой при загрузке списка сотрудников",
 					err,
@@ -201,43 +169,18 @@ export function ChairsideQuickSwitchModal({
 		setErrorMessage(null);
 
 		try {
-			const response = await fetch("/api/auth/staff/switch-role", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					targetRole: selectedStaff.role,
-					targetUserId: selectedStaff.id,
-					pinCode: pinCode.trim() || undefined,
-				}),
+			const result = await switchStaffRoleApi({
+				targetRole: selectedStaff.role,
+				targetUserId: selectedStaff.id,
+				pinCode: pinCode.trim() || undefined,
 			});
-
-			if (!response.ok) {
-				const msg = await readApiErrorMessage(
-					response,
-					"Неверный PIN-код или ошибка авторизации",
-				);
-				clientLogger.warn(
-					"[ChairsideQuickSwitchModal] Ошибка переключения сотрудника",
-					{ status: response.status, message: msg },
-					{ module: "Auth" },
-				);
-				setErrorMessage(msg);
-				showToast(msg, "error");
-				return;
-			}
-
-			const result = await parseJsonEnvelope(
-				response,
-				isStaffSwitchResponse,
-				"Некорректный ответ при смене сотрудника",
-			);
 
 			// Успешная смена: атомарный барьер изоляции сессии (FE-01: парковка черновика ->
 			// смена токена -> сброс React Query и приватных Zustand-слайсов -> проверка маршрута)
-			const nextOperator = result.user ?? selectedStaff;
+			const nextOperator =
+				result.user && isChairsideStaffMember(result.user)
+					? result.user
+					: selectedStaff;
 			await switchChairsideOperator({
 				nextStaffToken: result.staffToken,
 				nextUser: nextOperator,
@@ -246,8 +189,18 @@ export function ChairsideQuickSwitchModal({
 			onSuccess?.(nextOperator);
 			onClose();
 		} catch (err: unknown) {
+			if (err instanceof HttpResponseError) {
+				clientLogger.warn(
+					"[ChairsideQuickSwitchModal] Ошибка переключения сотрудника",
+					{ status: err.status, message: err.message },
+					{ module: "Auth" },
+				);
+				setErrorMessage(err.message);
+				showToast(err.message, "error");
+				return;
+			}
 			clientLogger.warn(
-				"[ChairsideQuickSwitchModal] Сбой сети при переключении сотрудника",
+				"[ChairsideQuickSwitchModal] Сетевой сбой при переключении сотрудника",
 				err,
 				{ module: "Auth" },
 			);
@@ -263,45 +216,45 @@ export function ChairsideQuickSwitchModal({
 	};
 
 	return (
-		<div
-			className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="chairside-quick-switch-title"
-		>
-			<div className="w-full max-w-md bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-				{/* Шапка модалки по Мандату 8d (Zero-Drift Layout: h-14 px-6 border-b) */}
-				<div className="h-14 px-6 border-b border-[var(--line)] flex items-center justify-between shrink-0">
-					<div className="flex items-center gap-2">
-						<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
-							<UserCheck className="w-4 h-4" aria-hidden="true" />
-						</div>
-						<div>
-							<h3
-								id="chairside-quick-switch-title"
-								className="text-base font-semibold text-[var(--ink)] leading-tight"
-							>
-								Смена врача у кресла
-							</h3>
-							<p className="text-xs text-[var(--ink-muted)]">
-								Мгновенная смена смены по PIN без выхода
-							</p>
-						</div>
-					</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Смена врача у кресла"
+			subtitle="Быстрое переключение врача по PIN без выхода"
+			size="sm"
+			testId="chairside-quick-switch-modal"
+			footer={
+				<>
 					<DenteButton
-						variant="ghost"
-						size="sm"
+						variant="secondary"
+						size="lg"
 						type="button"
-						className="w-8 h-8 min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+						className="secondary-button min-h-[44px] h-11 px-4 rounded-xl text-base font-medium"
 						onClick={onClose}
-						aria-label="Закрыть"
+						disabled={isLoading}
 					>
-						<X className="w-4 h-4" aria-hidden="true" />
+						Отмена
 					</DenteButton>
-				</div>
-
-				{/* Тело модалки */}
-				<div className="p-6 overflow-y-auto space-y-4">
+					<DenteButton
+						variant="primary"
+						size="lg"
+						type="button"
+						className="primary-button min-h-[44px] h-11 px-5 rounded-xl text-base font-semibold shadow-sm"
+						onClick={() => void handleSubmitSwitch()}
+						disabled={!selectedStaff || isLoading}
+					>
+						{isLoading ? (
+							<>
+								<Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+								<span>Переключение...</span>
+							</>
+						) : (
+							<span>Переключить смену</span>
+						)}
+					</DenteButton>
+				</>
+			}
+		>
 					{loadWarning ? (
 						<div
 							className="p-3 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-fg)]/20 text-[var(--warn-fg)] text-xs flex items-center gap-2"
@@ -335,11 +288,14 @@ export function ChairsideQuickSwitchModal({
 											key={member.id}
 											variant="secondary"
 											size="lg"
+											fullWidth
 											type="button"
-											className={`w-full min-h-[44px] h-12 px-3 rounded-xl border text-left justify-between ${
+											aria-pressed={isSelected}
+											data-selected={isSelected ? "true" : "false"}
+											className={`w-full min-h-[48px] h-auto py-2 px-3 rounded-xl text-left [&>span.truncate]:flex [&>span.truncate]:w-full [&>span.truncate]:items-center [&>span.truncate]:justify-between [&>span.truncate]:gap-3 ${
 												isSelected
-													? "border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--ink)]"
-													: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
+													? "!border-2 !border-[var(--primary)] !bg-[var(--teal-surface,rgba(13,148,136,0.1))] ring-2 ring-[var(--primary)]/20 text-[var(--ink)]"
+													: "!border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
 											}`}
 											onClick={() => {
 												setSelectedStaff(member);
@@ -356,7 +312,7 @@ export function ChairsideQuickSwitchModal({
 												>
 													{member.fullName.slice(0, 1) || "С"}
 												</div>
-												<div className="truncate">
+												<div className="min-w-0 truncate">
 													<div className="text-sm font-medium leading-tight truncate">
 														{member.fullName}
 													</div>
@@ -365,12 +321,16 @@ export function ChairsideQuickSwitchModal({
 													</div>
 												</div>
 											</div>
-											{isSelected ? (
-												<Check
-													className="w-4 h-4 text-[var(--primary)] shrink-0"
-													aria-hidden="true"
-												/>
-											) : null}
+											<span
+												className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+													isSelected
+														? "bg-[var(--primary)] border-[var(--primary)] text-white"
+														: "border-[var(--line-strong)] bg-[var(--paper)]"
+												}`}
+												aria-hidden="true"
+											>
+												{isSelected ? <Check className="w-3.5 h-3.5" strokeWidth={2.5} /> : null}
+											</span>
 										</DenteButton>
 									);
 								})
@@ -423,7 +383,7 @@ export function ChairsideQuickSwitchModal({
 							</div>
 
 							{/* Скрытый инпут для аппаратной клавиатуры */}
-							<input
+							<DenteInput
 								id="chairside-pin-input"
 								type="password"
 								inputMode="numeric"
@@ -435,7 +395,7 @@ export function ChairsideQuickSwitchModal({
 									setPinCode(val);
 									setErrorMessage(null);
 								}}
-								className="sr-only"
+								containerClassName="sr-only"
 								autoFocus
 							/>
 
@@ -469,39 +429,6 @@ export function ChairsideQuickSwitchModal({
 							</div>
 						</div>
 					) : null}
-				</div>
-
-				{/* Футер по Мандату 8d: h-16 px-6 border-t, кнопка «Отмена» слева от Primary CTA */}
-				<div className="h-16 px-6 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-end gap-3 shrink-0">
-					<DenteButton
-						variant="secondary"
-						size="lg"
-						type="button"
-						className="secondary-button min-h-[44px] h-11 px-4 rounded-xl text-base font-medium"
-						onClick={onClose}
-						disabled={isLoading}
-					>
-						Отмена
-					</DenteButton>
-					<DenteButton
-						variant="primary"
-						size="lg"
-						type="button"
-						className="primary-button min-h-[44px] h-11 px-5 rounded-xl text-base font-semibold shadow-sm"
-						onClick={() => void handleSubmitSwitch()}
-						disabled={!selectedStaff || isLoading}
-					>
-						{isLoading ? (
-							<>
-								<Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-								<span>Переключение...</span>
-							</>
-						) : (
-							<span>Переключить смену</span>
-						)}
-					</DenteButton>
-				</div>
-			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 }

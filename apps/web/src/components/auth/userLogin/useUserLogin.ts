@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { DEMO_SHOWCASE_ORG_ID, enableDemoShowcaseMode, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { cacheActiveStaffUser } from "../../../lib/offlineStorage";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
-import { clientLogger } from "../../../services/logging/clientLogger";
+import { clinicLoginApi, staffLoginApi } from "../../../services/authApi";
 import { showToast } from "../../GlobalToast";
 import { detectIdentityType, getLiveTimeOfDayGreeting, getQuickResumeData, type IdentityType, type QuickResumeData } from "../authSmartIdentity";
 import type { UserLoginProps } from "./userLoginTypes";
@@ -50,51 +49,37 @@ export function useUserLogin(onSuccess: UserLoginProps["onSuccess"]) {
 		setLoading(true);
 		try {
 			if (detectedType === "clinic_id") {
-				const response = await fetch("/api/auth/clinic/login", {
-					method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: trimmedIdentity, password }),
-				});
-				const data = await response.json();
-				if (response.ok) {
-					safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, data.clinicToken);
-					showToast("Вход в рабочее пространство клиники выполнен", "success");
-					onSuccess(data.clinicProfile, null);
-					return;
-				}
-				throw new Error(data.message || "Ошибка входа клиники");
+				const data = await clinicLoginApi(trimmedIdentity, password);
+				safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, data.clinicToken);
+				showToast("Вход в рабочее пространство клиники выполнен", "success");
+				onSuccess({ ...data.clinicProfile }, null);
+				return;
 			}
 
-			const staffRes = await fetch("/api/auth/login", {
-				method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: trimmedIdentity, password }),
-			});
-			if (!staffRes.ok) {
-				const clinicRes = await fetch("/api/auth/clinic/login", {
-					method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: trimmedIdentity, password }),
-				});
-				if (clinicRes.ok) {
-					const data = await clinicRes.json();
-					safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, data.clinicToken);
-					showToast("Вход в кабинет клиники выполнен", "success");
-					onSuccess(data.clinicProfile, null);
-					return;
-				}
-				let errMsg = "Неверный логин или пароль";
+			const staffAttempt = await staffLoginApi(trimmedIdentity, password);
+			if (!staffAttempt.ok) {
 				try {
-					const errData: unknown = await staffRes.json();
-					if (isPlainRecord(errData) && typeof errData.message === "string" && errData.message) {
-						errMsg = errData.message;
-					}
-				} catch (parseErr) {
-					clientLogger.warn("[useUserLogin] Non-JSON login error response", parseErr);
+					const clinicData = await clinicLoginApi(trimmedIdentity, password);
+					safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, clinicData.clinicToken);
+					showToast("Вход в кабинет клиники выполнен", "success");
+					onSuccess({ ...clinicData.clinicProfile }, null);
+					return;
+				} catch {
+					throw new Error(staffAttempt.message || "Неверный логин или пароль");
 				}
-				throw new Error(errMsg);
 			}
 
-			const data = await staffRes.json();
+			const { data } = staffAttempt;
 			safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, data.clinicToken);
 			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, data.staffToken);
 			cacheActiveStaffUser(data.user);
-			showToast(`Добро пожаловать, ${data.user?.fullName || "доктор"}!`, "success");
-			onSuccess({ organizationId: data.user?.organizationId ?? data.organizationId }, data.user);
+			showToast(`Добро пожаловать, ${typeof data.user.fullName === "string" ? data.user.fullName : "доктор"}!`, "success");
+			const orgId = typeof data.user.organizationId === "string" ? data.user.organizationId : data.organizationId;
+			const resolvedUser =
+				typeof data.user.id === "string" && data.user.id.length > 0
+					? { ...data.user, id: data.user.id }
+					: null;
+			onSuccess(orgId ? { organizationId: orgId } : {}, resolvedUser);
 		} catch (err: unknown) {
 			const errMsg = err instanceof Error ? err.message : "";
 			if (!navigator.onLine || errMsg.includes("Failed to fetch")) {

@@ -6,6 +6,7 @@ import React from "react";
 import { Armchair, ChevronDown, Stethoscope } from "lucide-react";
 import { formatDisplayClinicName } from "../../../workspaceShellModules/topBarModules";
 import { workspaceTopbarLabels } from "../../../workspaceUiLabels";
+import { DenteButton } from "../../ui";
 import type { StaffRole } from "@dental/shared";
 
 export interface TopBarClinicSelectorProps {
@@ -72,12 +73,15 @@ export function TopBarClinicSelector({
 					</summary>
 					<div className="role-switcher-options">
 						{availableRoles.map((role) => (
-							<button
-								className={`min-h-[44px] flex items-center px-3 py-2 text-left w-full ${
-									selectedWorkspaceRole === role ? "active" : ""
-								}`}
+							<DenteButton
 								key={role}
 								type="button"
+								variant="ghost"
+								size="md"
+								fullWidth
+								className={`justify-start text-left max-md:min-h-[44px] ${
+									selectedWorkspaceRole === role ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] font-semibold" : ""
+								}`}
 								aria-pressed={selectedWorkspaceRole === role}
 								aria-label={`${workspaceTopbarLabels.role.region}: ${staffRoleLabels[role]}`}
 								onClick={(e) => {
@@ -86,7 +90,7 @@ export function TopBarClinicSelector({
 								}}
 							>
 								{staffRoleLabels[role]}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</details>

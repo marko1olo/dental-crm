@@ -5,6 +5,7 @@
 
 import React from "react";
 import { ChevronDown, PhoneCall, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { ClinicControlPillViewProps } from "./headerStatusTypes.js";
 
 export function SidebarClinicControlPillView({
@@ -20,32 +21,40 @@ export function SidebarClinicControlPillView({
 
 	if (collapsed) {
 		return (
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onToggleOpen}
-				className={`sidebar-control-pill w-8 h-8 min-w-[32px] max-w-[32px] min-h-[32px] max-h-[32px] p-0 rounded-lg flex items-center justify-center border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)] transition-colors cursor-pointer relative mx-auto select-none shadow-xs ${isOpen ? "ring-2 ring-[var(--primary)]" : ""} ${className}`}
+				className={`sidebar-control-pill !w-11 !min-w-[44px] !h-9 !px-0 justify-center mx-auto select-none ${isOpen ? "ring-2 ring-[var(--primary)]" : ""} ${className}`}
 				aria-expanded={isOpen}
 				aria-label="Пульт управления клиникой"
 				title={`Центр управления: ${isOnline ? "Онлайн" : "Офлайн"} • ${isShiftOpen ? "Смена открыта" : "Смена закрыта"}`}
 				data-testid="clinic-control-center-trigger"
-			>
-				{activeCall ? (
-					<PhoneCall size={14} className="text-current animate-bounce shrink-0" />
-				) : (
-					<ShieldCheck size={15} className="text-current shrink-0" />
-				)}
-				<span
-					className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${isOnline ? "bg-emerald-500" : "bg-rose-500"}`}
-				/>
-			</button>
+				leftIcon={
+					<span className="inline-flex items-center justify-center gap-1 px-0.5">
+						<span
+							className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOnline ? "bg-emerald-500" : isReconnecting ? "bg-amber-500" : "bg-rose-500"}`}
+						/>
+						{activeCall ? (
+							<PhoneCall size={13} className="text-current animate-bounce shrink-0" />
+						) : (
+							<ShieldCheck size={13} className="text-current shrink-0" />
+						)}
+					</span>
+				}
+			/>
 		);
 	}
 
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="secondary"
+			size="sm"
+			fullWidth
 			onClick={onToggleOpen}
-			className={`sidebar-control-pill flex items-center justify-between gap-2 w-full h-8 min-h-[32px] max-h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)] transition-colors cursor-pointer text-xs select-none shadow-xs ${isOpen ? "ring-2 ring-[var(--primary)]" : ""} ${className}`}
+			className={`sidebar-control-pill h-8 min-h-[32px] max-h-8 px-2.5 text-xs select-none [&>span.truncate]:flex [&>span.truncate]:w-full [&>span.truncate]:items-center [&>span.truncate]:justify-between [&>span.truncate]:gap-2 ${isOpen ? "ring-2 ring-[var(--primary)]" : ""} ${className}`}
 			aria-expanded={isOpen}
 			aria-label="Пульт управления клиникой"
 			title={`Центр управления: ${isOnline ? "Онлайн" : "Офлайн"} • ${isShiftOpen ? "Смена открыта" : "Смена закрыта"} • Локально: ${l2PatientSnapshotsCount} карт`}
@@ -78,6 +87,6 @@ export function SidebarClinicControlPillView({
 					className={`sidebar-pill-chevron opacity-65 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
 				/>
 			</div>
-		</button>
+		</DenteButton>
 	);
 }

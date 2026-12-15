@@ -99,5 +99,5 @@ export const collapsedNavLabels: Partial<Record<AppView, string>> = {
 	shift: "Смена", schedule: "Запись", patients: "Карты", pipeline: "Планы",
 	imaging: "Снимки", visit: "Приём", documents: "Бланки", finance: "Касса",
 	analytics: "Отчёты", communications: "Связь", inventory: "Склад", lab: "Лаб.",
-	scanner: "Автоклав", leads: "Лиды", settings: "Опции", marketing: "Акции",
+	scanner: "Циклы", leads: "Лиды", settings: "Опции", marketing: "Акции",
 };

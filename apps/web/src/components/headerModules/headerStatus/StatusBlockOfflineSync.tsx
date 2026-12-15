@@ -7,6 +7,7 @@ import React from "react";
 import { Database, HardDrive, QrCode, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import type { StatusBlockOfflineSyncProps } from "./headerStatusTypes.js";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSyncProps) {
 	const {
@@ -107,25 +108,29 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 			</div>
 
 			<div className="grid grid-cols-2 gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
+					fullWidth
 					onClick={() => void handleManualSync()}
-					className="w-full h-9 min-h-[40px] md:min-h-[34px] md:h-[34px] px-2.5 rounded-lg text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+					leftIcon={<RefreshCw className={`w-3.5 h-3.5 text-[var(--primary)] ${isSyncing ? "animate-spin" : ""}`} />}
 				>
-					<RefreshCw size={13} className={isSyncing ? "animate-spin shrink-0 text-[var(--primary)]" : "shrink-0 text-[var(--primary)]"} />
-					<span>{isSyncing ? "Синхр..." : "Синхронизация"}</span>
-				</button>
+					{isSyncing ? "Синхр..." : "Синхронизация"}
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
+					fullWidth
 					onClick={handleOpenQr}
-					className="w-full h-9 min-h-[40px] sm:min-h-[36px] px-2.5 rounded-lg text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
 					data-testid="cc-lan-qr-connect-btn"
 					title="Подключить телефон или планшет врача у кресла по Wi-Fi"
+					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<QrCode size={13} className="text-[var(--primary)] shrink-0" />
-					<span>Wi-Fi (QR)</span>
-				</button>
+					Wi-Fi (QR)
+				</DenteButton>
 			</div>
 		</div>
 	);

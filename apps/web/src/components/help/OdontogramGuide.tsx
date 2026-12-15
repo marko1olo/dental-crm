@@ -215,7 +215,7 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 				</div>
 
 				{/* Visual Tooth Grid */}
-				<div className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-3 overflow-x-auto">
+				<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-2 overflow-x-auto">
 					{/* Upper Arch (Верхняя челюсть) */}
 					<div className="space-y-1">
 						<div className="text-xs font-semibold text-[var(--muted)] text-center">
@@ -229,19 +229,22 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 										key={t.fdi}
 										variant="secondary"
 										size="sm"
+										multiline
 										onClick={() => setSelectedFdi(t.fdi)}
-										className={`!w-9 !h-11 !min-h-0 !px-1 !py-1 flex-col !justify-between !gap-0 relative ${getToothStatusColor(
+										className={`!w-10 !min-w-[40px] !h-[52px] !min-h-[52px] !px-1 !py-1 relative ${getToothStatusColor(
 											t.status,
 										)} ${selectedFdi === t.fdi ? "ring-2 ring-[var(--primary)] scale-105 z-10" : "hover:!border-[var(--primary)]/50"}`}
 										title={`${t.fdi} · ${t.name}: ${getStatusBadge(t.status)}`}
 									>
-										<span className="text-[9px] font-mono font-bold leading-none">{t.fdi}</span>
-										{/* Anatomical Mini-Crown Graphic */}
-										<div className="w-5 h-4 rounded-xs border border-current/40 flex items-center justify-center text-[7px] font-bold">
-											{t.status === "missing" ? "✕" : t.status === "caries" ? "C" : t.status === "pulpitis" ? "P" : t.status === "crown" ? "K" : t.status === "filling" ? "F" : "N"}
-										</div>
-										<span className="text-[8px] font-medium leading-none truncate max-w-full">
-											{t.surface || ""}
+										<span className="flex flex-col items-center justify-between w-full h-full gap-0.5">
+											<span className="text-[10px] font-mono font-bold leading-none">{t.fdi}</span>
+											{/* Anatomical Mini-Crown Graphic */}
+											<span className="w-5 h-4 rounded-xs border border-current/40 flex items-center justify-center text-[8px] font-bold leading-none">
+												{t.status === "missing" ? "✕" : t.status === "caries" ? "C" : t.status === "pulpitis" ? "P" : t.status === "crown" ? "K" : t.status === "filling" ? "F" : "N"}
+											</span>
+											<span className="h-2.5 text-[8px] font-semibold leading-none">
+												{t.surface || "\u00A0"}
+											</span>
 										</span>
 									</DenteButton>
 								))}
@@ -261,19 +264,22 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 										key={t.fdi}
 										variant="secondary"
 										size="sm"
+										multiline
 										onClick={() => setSelectedFdi(t.fdi)}
-										className={`!w-9 !h-11 !min-h-0 !px-1 !py-1 flex-col !justify-between !gap-0 relative ${getToothStatusColor(
+										className={`!w-10 !min-w-[40px] !h-[52px] !min-h-[52px] !px-1 !py-1 relative ${getToothStatusColor(
 											t.status,
 										)} ${selectedFdi === t.fdi ? "ring-2 ring-[var(--primary)] scale-105 z-10" : "hover:!border-[var(--primary)]/50"}`}
 										title={`${t.fdi} · ${t.name}: ${getStatusBadge(t.status)}`}
 									>
-										<span className="text-[8px] font-medium leading-none truncate max-w-full">
-											{t.surface || ""}
+										<span className="flex flex-col items-center justify-between w-full h-full gap-0.5">
+											<span className="h-2.5 text-[8px] font-semibold leading-none">
+												{t.surface || "\u00A0"}
+											</span>
+											<span className="w-5 h-4 rounded-xs border border-current/40 flex items-center justify-center text-[8px] font-bold leading-none">
+												{t.status === "missing" ? "✕" : t.status === "caries" ? "C" : t.status === "pulpitis" ? "P" : t.status === "crown" ? "K" : t.status === "filling" ? "F" : "N"}
+											</span>
+											<span className="text-[10px] font-mono font-bold leading-none">{t.fdi}</span>
 										</span>
-										<div className="w-5 h-4 rounded-xs border border-current/40 flex items-center justify-center text-[7px] font-bold">
-											{t.status === "missing" ? "✕" : t.status === "caries" ? "C" : t.status === "pulpitis" ? "P" : t.status === "crown" ? "K" : t.status === "filling" ? "F" : "N"}
-										</div>
-										<span className="text-[9px] font-mono font-bold leading-none">{t.fdi}</span>
 									</DenteButton>
 								))}
 						</div>
@@ -364,7 +370,7 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 						<span className="w-5 h-5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center text-[11px] font-bold shrink-0">
 							1
 						</span>
-						<span>Клик 1: Выбор зуба или поверхности</span>
+						<span>Шаг 1. Выбор зуба или поверхности</span>
 					</div>
 					<p className="text-[var(--muted)] text-[11px] leading-relaxed">
 						Кликните по номеру зуба (FDI 11–48) или конкретной анатомической поверхности:
@@ -383,7 +389,7 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 						<span className="w-5 h-5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center text-[11px] font-bold shrink-0">
 							2
 						</span>
-						<span>Клик 2: Назначение патологии</span>
+						<span>Шаг 2. Фиксация патологии</span>
 					</div>
 					<p className="text-[var(--muted)] text-[11px] leading-relaxed">
 						В появившейся шторке зуба или нажатием клавиши выберите статус.

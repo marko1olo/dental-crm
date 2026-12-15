@@ -62,7 +62,7 @@ export const GUIDE_CATEGORIES: readonly ClinicalGuideCategoryMeta[] = [
 	{ id: "finance", label: "Касса и чеки", description: "Приём оплаты, сплит, кассовые чеки и эквайринг, расчёт зарплат" },
 	{ id: "diagnostics", label: "Диагностика и снимки", description: "Снимки визиографа, 3D томография КЛКТ и замеры кости" },
 	{ id: "lab_warehouse", label: "Склад и стерилизация", description: "Зуботехнические наряды, шкала VITA и неблокируемый склад" },
-	{ id: "infrastructure", label: "Сеть и безопасность", description: "Журнал автоклавирования, этикетки крафт-пакетов и автономный LAN Mesh" },
+	{ id: "infrastructure", label: "Сеть и безопасность", description: "Журнал автоклавирования, этикетки крафт-пакетов и локальная сеть планшетов" },
 ];
 
 export function getCategoryById(id: ClinicalGuideCategory): ClinicalGuideCategoryMeta | undefined {
@@ -260,8 +260,8 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 	{
 		id: "lan_mesh",
 		category: "infrastructure",
-		title: "LAN Zero-Conf Mesh (Планшеты у кресла)",
-		shortTitle: "LAN Mesh",
+		title: "Локальная сеть планшетов у кресла",
+		shortTitle: "Планшеты",
 		badge: "Планшеты и офлайн",
 		description: "Сопряжение планшетов у кресла по 6-значному PIN / QR за 5 секунд и автономная работа без интернета.",
 		hotkeys: ["Ctrl+Alt+N", "F5"],

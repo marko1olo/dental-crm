@@ -6,7 +6,9 @@ import { AuthArtBackground } from "./components/auth/AuthArtBackground";
 import { CopilotGlobalHost } from "./components/copilot/CopilotGlobalHost";
 import { ThemeBackground } from "./components/theme";
 import { emitClinicEvent } from "./lib/clinicEventBus";
+import { isDemoShowcaseMode } from "./lib/demoMode";
 import { useRegisterHotkeys } from "./lib/hotkeys/HotkeyScopeRegistry";
+import { readDenteClinicToken, readDenteStaffToken } from "./lib/safeLocalStorage";
 import { applyThemeToRoot, resolveTheme } from "./lib/themeClasses";
 import { useAppStore } from "./store/appStore";
 import { useThemeStore } from "./store/themeStore";
@@ -114,6 +116,9 @@ function GlobalKeyboardShortcuts() {
 
 export function AppShell() {
 	const [isBootstrapped, setIsBootstrapped] = useState(false);
+	const [hasSessionAuth, setHasSessionAuth] = useState(() =>
+		Boolean(readDenteClinicToken() || readDenteStaffToken() || isDemoShowcaseMode()),
+	);
 	const activeOrchestratedSurface = useModalOrchestratorStore((s) => s.active);
 	const primaryModalId = useUiSurfaceStore((s) => s.primaryModal?.id ?? null);
 	const hasInitialRouteSurface =
@@ -127,6 +132,15 @@ export function AppShell() {
 
 	useEffect(() => {
 		setIsBootstrapped(true);
+		const syncAuth = () => {
+			setHasSessionAuth(Boolean(readDenteClinicToken() || readDenteStaffToken() || isDemoShowcaseMode()));
+		};
+		window.addEventListener("dente:auth-updated", syncAuth);
+		window.addEventListener("storage", syncAuth);
+		return () => {
+			window.removeEventListener("dente:auth-updated", syncAuth);
+			window.removeEventListener("storage", syncAuth);
+		};
 	}, []);
 
 	if (!isBootstrapped) {
@@ -169,8 +183,12 @@ export function AppShell() {
 				<DentalWorkspace />
 			</Suspense>
 			<ModalOrchestrator />
-			<CopilotGlobalHost />
-			<Omnibar />
+			{hasSessionAuth ? (
+				<>
+					<CopilotGlobalHost />
+					<Omnibar />
+				</>
+			) : null}
 			<Suspense fallback={null}>
 				<DiagnosticDrawer />
 				<ClinicalGuidanceHost />
