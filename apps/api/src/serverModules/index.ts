@@ -312,6 +312,11 @@ export async function startDenteApiServer(
 
 export { setupProxyAndTunnels } from "./corsAndSecurity.js";
 export {
+	containsBigInt,
+	registerBigIntPreSerializationHook,
+	serializeBigIntsForFastifyPayload,
+} from "./bigIntSerializationHook.js";
+export {
 	resolveLanTlsServerConfig,
 	startLanTlsServer,
 	type LanTlsServerConfig,

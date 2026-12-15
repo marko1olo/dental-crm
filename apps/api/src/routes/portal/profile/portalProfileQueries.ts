@@ -198,15 +198,19 @@ export async function fetchPatientFamilyData(
 			};
 			const relMap = new Map<string, RelPatientItem>();
 			for (const p of relPatients) {
-				relMap.set(p.id, p as RelPatientItem);
+				relMap.set(p.id, p);
 			}
 
 			familyMembersList = relationships.map((r) => {
 				const otherId = r.patientId === patientId ? r.relatedPatientId : r.patientId;
 				const pInfo = relMap.get(otherId);
-				const adminProf = pInfo?.administrativeProfile as Record<string, unknown> | null;
+				const rawAdminProf = pInfo?.administrativeProfile;
+				const rawCardNum =
+					typeof rawAdminProf === "object" && rawAdminProf !== null
+						? Reflect.get(rawAdminProf, "cardNumber")
+						: undefined;
 				const cardNum =
-					(adminProf?.cardNumber as string | undefined) ||
+					(typeof rawCardNum === "string" && rawCardNum.trim() ? rawCardNum : undefined) ||
 					(pInfo?.id ? `К-${pInfo.id.slice(0, 6).toUpperCase()}` : undefined);
 				return {
 					id: otherId,

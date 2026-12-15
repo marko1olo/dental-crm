@@ -4,6 +4,7 @@
  */
 
 import { and, desc, eq } from "drizzle-orm";
+import { serializeBigIntsForFastifyPayload } from "../../../lib/moneyBigint.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	generatedDocuments,
@@ -81,7 +82,7 @@ export async function fetchPatientMedicalRecords(
 			};
 		});
 
-		const plans = await tx
+		const rawPlans = await tx
 			.select()
 			.from(treatmentPlans)
 			.where(
@@ -91,7 +92,17 @@ export async function fetchPatientMedicalRecords(
 				),
 			);
 
-		const invoices = await tx
+		const plans = rawPlans.map((plan) => {
+			const {
+				curatorNotes: _curatorNotes,
+				curatorFunnelStage: _curatorFunnelStage,
+				curatorNextContactDate: _curatorNextContactDate,
+				...safePlan
+			} = plan;
+			return serializeBigIntsForFastifyPayload(safePlan);
+		});
+
+		const rawInvoices = await tx
 			.select()
 			.from(patientInvoices)
 			.where(
@@ -100,6 +111,10 @@ export async function fetchPatientMedicalRecords(
 					eq(patientInvoices.organizationId, organizationId),
 				),
 			);
+
+		const invoices = rawInvoices.map((invoice) =>
+			serializeBigIntsForFastifyPayload(invoice),
+		);
 
 		const documents = await tx
 			.select()

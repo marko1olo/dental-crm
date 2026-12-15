@@ -7,6 +7,8 @@
  * - Supports arbitrary-precision totals exceeding `Number.MAX_SAFE_INTEGER` (2^53 - 1).
  */
 
+import { serializeBigIntValue } from "../core/safeJson.js";
+
 export { serializeBigIntValue, toSafeKopecksNumber } from "../core/safeJson.js";
 
 const INTEGER_STRING_RE = /^[+-]?\d+$/;
@@ -74,6 +76,106 @@ export function formatBigIntForJson(value: bigint | number | string): string {
 	return toBigIntKopecks(value).toString(10);
 }
 
+function isPassthroughBinaryOrStreamObject(value: object): boolean {
+	if (
+		value instanceof Date ||
+		value instanceof RegExp ||
+		Buffer.isBuffer(value) ||
+		ArrayBuffer.isView(value) ||
+		value instanceof ArrayBuffer
+	) {
+		return true;
+	}
+	if ("pipe" in value && typeof Reflect.get(value, "pipe") === "function") {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Zero-allocation fast-path predicate checking whether `value` contains any native `bigint`.
+ * Skips primitives, null/undefined, Date, RegExp, Buffer/Uint8Array/TypedArrays, and streams.
+ * Uses WeakSet cycle protection so cyclic graphs never overflow the call stack.
+ */
+export function containsBigInt(
+	value: unknown,
+	visited?: WeakSet<object>,
+): boolean {
+	if (typeof value === "bigint") {
+		return true;
+	}
+	if (value === null || value === undefined || typeof value !== "object") {
+		return false;
+	}
+	if (isPassthroughBinaryOrStreamObject(value)) {
+		return false;
+	}
+	const seen = visited ?? new WeakSet<object>();
+	if (seen.has(value)) {
+		return false;
+	}
+	seen.add(value);
+	if (Array.isArray(value)) {
+		for (let i = 0; i < value.length; i += 1) {
+			if (containsBigInt(value[i], seen)) {
+				return true;
+			}
+		}
+		return false;
+	}
+	for (const key in value) {
+		if (!Object.prototype.hasOwnProperty.call(value, key)) {
+			continue;
+		}
+		if (containsBigInt(Reflect.get(value, key), seen)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Recursively transforms `bigint` fields in a Fastify response payload into JSON-safe values
+ * (`number` within `±Number.MAX_SAFE_INTEGER` and exact base-10 `string` beyond safe integer bounds)
+ * without mutating `BigInt.prototype`. Preserves Dates, Buffers, TypedArrays, and streams.
+ */
+export function serializeBigIntsForFastifyPayload(
+	value: unknown,
+	ancestors: WeakSet<object> = new WeakSet(),
+): unknown {
+	if (typeof value === "bigint") {
+		return serializeBigIntValue(value);
+	}
+	if (value === null || value === undefined || typeof value !== "object") {
+		return value;
+	}
+	if (isPassthroughBinaryOrStreamObject(value)) {
+		return value;
+	}
+	if (ancestors.has(value)) {
+		throw new MoneyBigIntError(
+			"Circular reference detected while serializing BigInt Fastify payload",
+		);
+	}
+	ancestors.add(value);
+	try {
+		if (Array.isArray(value)) {
+			const out: unknown[] = new Array<unknown>(value.length);
+			for (let i = 0; i < value.length; i += 1) {
+				out[i] = serializeBigIntsForFastifyPayload(value[i], ancestors);
+			}
+			return out;
+		}
+		const out: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(value)) {
+			out[k] = serializeBigIntsForFastifyPayload(v, ancestors);
+		}
+		return out;
+	} finally {
+		ancestors.delete(value);
+	}
+}
+
 /**
  * Recursively transforms any `bigint` fields in a DTO payload into canonical base-10 strings
  * before `reply.send()`, guaranteeing zero `TypeError: Do not know how to serialize a BigInt`
@@ -89,21 +191,25 @@ export function serializeBigIntsForJson(
 	if (value === null || value === undefined || typeof value !== "object") {
 		return value;
 	}
-	if (value instanceof Date) {
+	if (isPassthroughBinaryOrStreamObject(value)) {
 		return value;
 	}
 	if (seen.has(value)) {
 		throw new MoneyBigIntError("Circular reference detected while serializing BigInt DTO");
 	}
 	seen.add(value);
-	if (Array.isArray(value)) {
-		return value.map((item) => serializeBigIntsForJson(item, seen));
+	try {
+		if (Array.isArray(value)) {
+			return value.map((item) => serializeBigIntsForJson(item, seen));
+		}
+		const out: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(value)) {
+			out[k] = serializeBigIntsForJson(v, seen);
+		}
+		return out;
+	} finally {
+		seen.delete(value);
 	}
-	const out: Record<string, unknown> = {};
-	for (const [k, v] of Object.entries(value)) {
-		out[k] = serializeBigIntsForJson(v, seen);
-	}
-	return out;
 }
 
 export function addKopecks(

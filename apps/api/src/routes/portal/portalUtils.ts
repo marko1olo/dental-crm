@@ -5,6 +5,7 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
+import { serializeBigIntsForFastifyPayload } from "../../lib/moneyBigint.js";
 import type { treatmentPlanItemsNew, treatmentPlans } from "../../db/schema.js";
 import {
 	DEFAULT_OTP_SMS_TEMPLATE,
@@ -328,16 +329,41 @@ export function buildPortalThreeTierPlansPayload(
 				}
 			: null;
 
-	const enrichedPlans = dbPlans.map((p) => ({
-		...p,
-		items: planItems
-			.filter((it) => it.planId === p.id)
-			.map((it) => {
-				// 152-ФЗ / Коммерческая тайна: зарплатные ставки и начисления врачу не должны утекать пациенту
-				const { commissionAmount: _comm, ...safeItem } = it;
-				return safeItem;
-			}),
-	}));
+	const resolvePlanItemDisplayName = (it: PortalPlanItemRow): string => {
+		const explicitName = it.name?.trim();
+		if (explicitName) return explicitName;
+		const separatorIndex = (it.priceId ?? "").indexOf("::");
+		return separatorIndex >= 0
+			? it.priceId.slice(separatorIndex + 2) || "Лечебная процедура"
+			: it.priceId || "Лечебная процедура";
+	};
+
+	const enrichedPlans = dbPlans.map((p) => {
+		// 152-ФЗ / Внутренняя CRM-информация: служебные заметки куратора не должны утекать пациенту
+		const {
+			curatorNotes: _curatorNotes,
+			curatorFunnelStage: _curatorFunnelStage,
+			curatorNextContactDate: _curatorNextContactDate,
+			...safePlan
+		} = p;
+		return serializeBigIntsForFastifyPayload({
+			...safePlan,
+			items: planItems
+				.filter((it) => it.planId === p.id)
+				.map((it) => {
+					// 152-ФЗ / Коммерческая тайна: зарплатные ставки и начисления врачу не должны утекать пациенту
+					const {
+						commissionAmount: _comm,
+						commissionKopecks: _commKop,
+						...safeItem
+					} = it;
+					return {
+						...safeItem,
+						name: resolvePlanItemDisplayName(it),
+					};
+				}),
+		});
+	});
 
 	return {
 		plans: enrichedPlans,

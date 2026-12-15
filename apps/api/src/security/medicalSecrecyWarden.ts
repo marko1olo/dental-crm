@@ -25,6 +25,7 @@ import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import { clinicalAdminSecret } from "./authSecret.js";
 import { isDevelopmentSyntheticAdminSecret } from "./bypass.js";
 import { getRequestIdentity } from "./identity.js";
+import { verifyTokenWithKeyRing } from "./keyRing.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 
@@ -377,6 +378,40 @@ export function shouldStripMedicalData(request: FastifyRequest): boolean {
 			normalizedRole === "administrator"
 		) {
 			return false;
+		}
+	}
+
+	// 3б. 323-ФЗ ст. 22: сам пациент в своём Личном Кабинете (/api/portal/*) с криптографически
+	// проверенным токеном kind="portal" имеет законное право видеть собственный план лечения и визиты
+	// (внутренние заметки врачей, кураторов и комиссии вырезаются явно в роутах портала).
+	if (!rawRole) {
+		const urlPath = (request.url || "").split("?")[0] ?? "";
+		if (urlPath.startsWith("/api/portal/")) {
+			const rawAuth = request.headers.authorization;
+			const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
+			if (typeof authHeader === "string" && authHeader.toLowerCase().startsWith("bearer ")) {
+				const bearer = authHeader.slice(7).trim();
+				if (bearer) {
+					try {
+						const portalPayload = verifyTokenWithKeyRing(bearer);
+						if (
+							portalPayload &&
+							portalPayload.kind === "portal" &&
+							typeof portalPayload.sub === "string" &&
+							portalPayload.sub.length > 0 &&
+							typeof portalPayload.organizationId === "string" &&
+							portalPayload.organizationId.length > 0
+						) {
+							return false;
+						}
+					} catch (err) {
+						logger.debug(
+							{ err: safeLogError(err) },
+							"[medicalSecrecyWarden] Portal bearer verification failed; falling back to fail-closed stripping",
+						);
+					}
+				}
+			}
 		}
 	}
 

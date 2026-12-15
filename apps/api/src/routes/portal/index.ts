@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
+import { registerBigIntPreSerializationHook } from "../../serverModules/bigIntSerializationHook.js";
 import { registerPortalAppointmentsRoutes } from "./portalAppointmentsRoutes.js";
 import { registerPortalImagingRoutes } from "./portalImagingRoutes.js";
 import { registerPortalOdontogramRoutes } from "./portalOdontogramRoutes.js";
@@ -33,6 +34,8 @@ export * from "./portalOdontogramRoutes.js";
 export const portalRoutes: FastifyPluginAsync = async (
 	server: FastifyInstance,
 ) => {
+	// Идемпотентная защита от BigInt 500 даже при автономной регистрации плагина без createDenteApiApp()
+	registerBigIntPreSerializationHook(server);
 	await registerPortalAuthRoutes(server);
 	await registerPortalTelegramAuthRoutes(server);
 	await registerPortalKioskRoutes(server);

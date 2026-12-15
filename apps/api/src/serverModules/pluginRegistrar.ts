@@ -6,6 +6,7 @@ import { idempotencyPlugin } from "../plugins/idempotencyPlugin.js";
 import { registerMedicalSecrecyPayloadStripping } from "../security/medicalSecrecyWarden.js";
 import { registerRateLimiting } from "../security/rateLimit.js";
 import { registerRouteNotFoundHandler } from "../utils/routeNotFound.js";
+import { registerBigIntPreSerializationHook } from "./bigIntSerializationHook.js";
 
 /**
  * Регистрация базовых Fastify плагинов безопасности, логирования и кэширования.
@@ -41,6 +42,11 @@ export async function registerCorePlugins(app: FastifyInstance): Promise<void> {
 	// Данные врачебной тайны (диагнозы, одонтограмма, ЭМК, клинические заметки) физически вырезаются
 	// из JSON-ответов сервера ДО отправки на клиент для ролей marketer, receptionist, admin (без клинической роли).
 	registerMedicalSecrecyPayloadStripping(app);
+
+	// MINE-46 (H-64): Глобальный zero-allocation fast-path preSerialization-хук для BigInt.
+	// Регистрируется строго ПОСЛЕ medicalSecrecyWarden, чтобы WeakSet<FastifyRequest> срабатывал
+	// ровно 1 раз без повторного JSON.parse в onSend и без TypeError при сериализации bigint.
+	registerBigIntPreSerializationHook(app);
 
 	// Несуществующий адрес: канонический русский ответ.
 	// Несуществующий адрес отвечал штатным английским текстом Fastify с методом и

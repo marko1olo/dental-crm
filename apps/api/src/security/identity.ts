@@ -152,12 +152,14 @@ export function getRequestIdentity(request: FastifyRequest): RequestIdentity {
 	let clinicToken = headerValue(request, CLINIC_TOKEN_HEADER);
 	let staffToken = headerValue(request, STAFF_TOKEN_HEADER);
 
-	if (!clinicToken && !staffToken) {
+	if (!clinicToken || !staffToken) {
 		const authHeader = headerValue(request, "authorization");
 		if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
 			const bearer = authHeader.slice(7).trim();
-			clinicToken = bearer;
-			staffToken = bearer;
+			if (bearer) {
+				if (!clinicToken) clinicToken = bearer;
+				if (!staffToken) staffToken = bearer;
+			}
 		}
 	}
 
