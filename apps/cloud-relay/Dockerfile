@@ -1,0 +1,22 @@
+# DENTE Cloud Relay (SaaS control-plane + Sealed AI Gateway) — ROT-024.
+# Build context MUST be the repository root (workspace deps @dental/control-plane):
+#   docker build -f apps/cloud-relay/Dockerfile .
+FROM node:22-alpine AS build
+WORKDIR /repo
+COPY . .
+RUN npm ci --ignore-scripts --no-audit --no-fund \
+	&& npm run build -w @dental/control-plane \
+	&& npm run build -w @dental/cloud-relay \
+	&& npm prune --omit=dev --ignore-scripts
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+RUN apk add --no-cache ca-certificates wget
+COPY --from=build /repo/node_modules ./node_modules
+COPY --from=build /repo/apps/cloud-relay/package.json ./apps/cloud-relay/package.json
+COPY --from=build /repo/apps/cloud-relay/dist ./apps/cloud-relay/dist
+COPY --from=build /repo/apps/control-plane/package.json ./apps/control-plane/package.json
+COPY --from=build /repo/apps/control-plane/dist ./apps/control-plane/dist
+USER node
+EXPOSE 4050
+CMD ["node", "apps/cloud-relay/dist/main.js"]

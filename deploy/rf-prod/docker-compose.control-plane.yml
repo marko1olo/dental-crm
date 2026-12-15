@@ -80,9 +80,11 @@ services:
   # CLOUD RELAY & SEALED AI GATEWAY (ZERO-PHI, ED25519 MANIFEST SIGNING)
   # ----------------------------------------------------------------------------
   cloud-relay:
+    # ROT-024: собирается настоящий apps/cloud-relay (SaaS + Sealed Gateway),
+    # контекст — корень монорепо (workspace @dental/control-plane).
     build:
-      context: ../services/cloud-relay
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: apps/cloud-relay/Dockerfile
     image: ${DENTE_CLOUD_RELAY_IMAGE:-dente-cloud-relay:rf-prod}
     container_name: dente-rf-cloud-relay
     restart: unless-stopped
@@ -101,14 +103,11 @@ services:
     environment:
       - NODE_ENV=production
       - NODE_OPTIONS=--max-old-space-size=1024
-      - PORT=4000
+      - CLOUD_RELAY_PORT=4000
       - TZ=${TZ:-Europe/Moscow}
       - CONTROL_PLANE_DATABASE_URL=postgresql://${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required}:${PG_CONTROL_PLANE_PASSWORD:?PG_CONTROL_PLANE_PASSWORD is required}@pg18-control-plane:5432/${PG_CONTROL_PLANE_DB:-dente_control_plane}?sslmode=prefer
-      - RELAY_AUTH_TOKEN=${RELAY_AUTH_TOKEN:?RELAY_AUTH_TOKEN is required}
-      - CONTROL_PLANE_ADMIN_SECRET=${CONTROL_PLANE_ADMIN_SECRET:?CONTROL_PLANE_ADMIN_SECRET is required}
-      - ED25519_MANIFEST_PUBLIC_KEY_B64=${ED25519_MANIFEST_PUBLIC_KEY_B64:?ED25519_MANIFEST_PUBLIC_KEY_B64 is required}
-      - SEALED_AI_GATEWAY_ENABLED=true
-      - ZERO_PHI_STRICT_MODE=true
+      - CLOUD_RELAY_TOKEN=${RELAY_AUTH_TOKEN:?RELAY_AUTH_TOKEN is required}
+      - DENTE_CONTROL_PLANE_ADMIN_SECRET=${CONTROL_PLANE_ADMIN_SECRET:?CONTROL_PLANE_ADMIN_SECRET is required}
     depends_on:
       pg18-control-plane:
         condition: service_healthy
