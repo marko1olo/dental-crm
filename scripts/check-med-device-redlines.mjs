@@ -8,6 +8,11 @@
  *   - apps/api/src/routes/imaging
  *   - apps/web/src/components/radiology
  *   - apps/website
+ *   - apps/api/src/routes/analytics (added 2026-12-16, ROT-027)
+ *   - apps/web/src/utils/demoModeModules (added 2026-12-16, ROT-027)
+ * NOTE: the diagnosisOrFinding identifier rule is still scoped to the
+ * roots above; prod occurrences in ai/vision/db/documents/shared are
+ * enumerated in ROT-027 and pending the field rename to visualRegionNote.
  *
  * Blocks prohibited phrases & legacy diagnostic identifiers:
  *   - "Клиническое заключение ИИ"
@@ -27,6 +32,8 @@ export const DEFAULT_SCAN_ROOTS = [
 	"apps/api/src/routes/imaging",
 	"apps/web/src/components/radiology",
 	"apps/website",
+	"apps/api/src/routes/analytics",
+	"apps/web/src/utils/demoModeModules",
 ];
 
 export const MED_DEVICE_REDLINE_RULES = [
@@ -172,6 +179,6 @@ if (isDirectCli) {
 		process.exit(1);
 	}
 	console.log(
-		`[check:med-device-redlines] PASS: 0 redline violations across ${result.scannedFiles} files (imaging + radiology + website).`,
+		`[check:med-device-redlines] PASS: 0 redline violations across ${result.scannedFiles} files (all scan roots).`,
 	);
 }

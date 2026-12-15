@@ -114,11 +114,11 @@ export async function registerDiagnocatAnalyticsRoutes(app: FastifyInstance) {
 					data: stats,
 				};
 			} catch (e) {
-				request.log.error({ err: e }, "Не удалось загрузить статистику ИИ-диагностики снимков");
+				request.log.error({ err: e }, "Не удалось загрузить статистику анализа снимков");
 				return reply.code(503).send({
 					success: false,
 					error: "AiDiagnosticsAnalyticsUnavailable",
-					message: "Не удалось загрузить аналитику ИИ-диагностики снимков.",
+					message: "Не удалось загрузить сводку по анализу снимков.",
 				});
 			}
 		},
