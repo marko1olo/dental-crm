@@ -122,6 +122,8 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 						renderRegistryList={renderRegistryList}
 						tableDensity={typeof densityVal === "string" ? densityVal : undefined}
 						reducedMotion={typeof reducedMotionVal === "boolean" ? reducedMotionVal : undefined}
+						visibility={visibility}
+						clinicTimezone={clinicTimezone}
 					/>
 				);
 			}

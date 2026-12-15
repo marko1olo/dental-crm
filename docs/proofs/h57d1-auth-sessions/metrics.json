@@ -1,0 +1,300 @@
+[
+  {
+    "state": "pc_light",
+    "filename": "h57d1_profile_security_pc_light_1440x900.png",
+    "sizeKb": 145.1,
+    "md5": "20edc86420696b41f3fafaddf005975b",
+    "cardVisible": true,
+    "cardBox": {
+      "x": 490,
+      "y": 156.5,
+      "width": 904,
+      "height": 582
+    },
+    "buttonMetrics": [
+      {
+        "testId": "btn-refresh-auth-sessions",
+        "text": "Обновить",
+        "width": 97.8,
+        "height": 32
+      },
+      {
+        "testId": "btn-toggle-all-sessions",
+        "text": "Показать ещё (16)",
+        "width": 123,
+        "height": 32
+      },
+      {
+        "testId": "btn-revoke-other-sessions",
+        "text": "Завершить все остальные",
+        "width": 225.3,
+        "height": 39.5
+      },
+      {
+        "testId": "btn-auth-logout",
+        "text": "Выйти на этом устройстве",
+        "width": 226.6,
+        "height": 39.5
+      },
+      {
+        "testId": "btn-clinic-set-password",
+        "text": "Обновить пароль кабинета",
+        "width": 234.9,
+        "height": 39.5
+      },
+      {
+        "testId": "select-staff-security-member",
+        "text": "Д-р Воронов М. С. — Владелец",
+        "width": 753.6,
+        "height": 36
+      },
+      {
+        "testId": "btn-staff-admin-set-pin",
+        "text": "Установить PIN",
+        "width": 154.6,
+        "height": 39.5
+      }
+    ],
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "authScopeHttp4xx5xx": [],
+    "http4xx5xx": [
+      "400 http://127.0.0.1:5173/api/agent/sessions/thread-active/messages",
+      "400 http://127.0.0.1:5173/api/agent/sessions/thread-active/messages"
+    ],
+    "pageErrors": []
+  },
+  {
+    "state": "pc_dark",
+    "filename": "h57d1_profile_security_pc_dark_1440x900.png",
+    "sizeKb": 143.2,
+    "md5": "e5ab3ba4dca625c2696ea4e2710d72bc",
+    "cardVisible": true,
+    "cardBox": {
+      "x": 490,
+      "y": 156.5,
+      "width": 904,
+      "height": 582
+    },
+    "buttonMetrics": [
+      {
+        "testId": "btn-refresh-auth-sessions",
+        "text": "Обновить",
+        "width": 97.8,
+        "height": 32
+      },
+      {
+        "testId": "btn-toggle-all-sessions",
+        "text": "Показать ещё (16)",
+        "width": 123,
+        "height": 32
+      },
+      {
+        "testId": "btn-revoke-other-sessions",
+        "text": "Завершить все остальные",
+        "width": 225.3,
+        "height": 39.5
+      },
+      {
+        "testId": "btn-auth-logout",
+        "text": "Выйти на этом устройстве",
+        "width": 226.6,
+        "height": 39.5
+      },
+      {
+        "testId": "btn-clinic-set-password",
+        "text": "Обновить пароль кабинета",
+        "width": 234.9,
+        "height": 39.5
+      },
+      {
+        "testId": "select-staff-security-member",
+        "text": "Д-р Воронов М. С. — Владелец",
+        "width": 753.6,
+        "height": 36
+      },
+      {
+        "testId": "btn-staff-admin-set-pin",
+        "text": "Установить PIN",
+        "width": 154.6,
+        "height": 39.5
+      }
+    ],
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "authScopeHttp4xx5xx": [],
+    "http4xx5xx": [
+      "400 http://127.0.0.1:5173/api/agent/sessions/thread-active/messages",
+      "400 http://127.0.0.1:5173/api/agent/sessions/thread-active/messages"
+    ],
+    "pageErrors": []
+  },
+  {
+    "state": "mobile_light",
+    "filename": "h57d1_profile_security_mobile_light_390x844.png",
+    "sizeKb": 152,
+    "md5": "06abcc45a0a78810143bb048bf067951",
+    "cardVisible": true,
+    "cardBox": {
+      "x": 38,
+      "y": 48,
+      "width": 314,
+      "height": 918.75
+    },
+    "buttonMetrics": [
+      {
+        "testId": "btn-refresh-auth-sessions",
+        "text": "Обновить",
+        "width": 115.1,
+        "height": 44
+      },
+      {
+        "testId": "btn-toggle-all-sessions",
+        "text": "Показать ещё (16)",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "btn-revoke-other-sessions",
+        "text": "Завершить все остальные",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "btn-auth-logout",
+        "text": "Выйти на этом устройстве",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "btn-clinic-set-password",
+        "text": "Обновить пароль кабинета",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "select-staff-security-member",
+        "text": "Д-р Воронов М. С. — Владелец",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "btn-staff-admin-set-pin",
+        "text": "Установить PIN",
+        "width": 292,
+        "height": 44
+      }
+    ],
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "authScopeHttp4xx5xx": [],
+    "http4xx5xx": [
+      "400 http://127.0.0.1:5173/api/agent/sessions/thread-active/messages",
+      "400 http://127.0.0.1:5173/api/agent/sessions/thread-active/messages"
+    ],
+    "pageErrors": []
+  },
+  {
+    "state": "mobile_light_pin",
+    "filename": "h57d1_profile_security_pin_mobile_light_390x844.png",
+    "sizeKb": 138.8,
+    "md5": "50f27e7629ddf176de8590759a269b29",
+    "pinZoneBox": {
+      "x": 49,
+      "y": 461.75,
+      "width": 292,
+      "height": 231
+    },
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "authScopeHttp4xx5xx": [],
+    "pageErrors": []
+  },
+  {
+    "state": "mobile_dark",
+    "filename": "h57d1_profile_security_mobile_dark_390x844.png",
+    "sizeKb": 154.3,
+    "md5": "24a02554ab34dd336eb54d8c9b25fcd7",
+    "cardVisible": true,
+    "cardBox": {
+      "x": 38,
+      "y": 48,
+      "width": 314,
+      "height": 918.75
+    },
+    "buttonMetrics": [
+      {
+        "testId": "btn-refresh-auth-sessions",
+        "text": "Обновить",
+        "width": 115.1,
+        "height": 44
+      },
+      {
+        "testId": "btn-toggle-all-sessions",
+        "text": "Показать ещё (16)",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "btn-revoke-other-sessions",
+        "text": "Завершить все остальные",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "btn-auth-logout",
+        "text": "Выйти на этом устройстве",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "btn-clinic-set-password",
+        "text": "Обновить пароль кабинета",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "select-staff-security-member",
+        "text": "Д-р Воронов М. С. — Владелец",
+        "width": 292,
+        "height": 44
+      },
+      {
+        "testId": "btn-staff-admin-set-pin",
+        "text": "Установить PIN",
+        "width": 292,
+        "height": 44
+      }
+    ],
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "authScopeHttp4xx5xx": [],
+    "http4xx5xx": [
+      "400 http://127.0.0.1:5173/api/agent/sessions/thread-active/messages",
+      "400 http://127.0.0.1:5173/api/agent/sessions/thread-active/messages"
+    ],
+    "pageErrors": []
+  },
+  {
+    "state": "mobile_dark_pin",
+    "filename": "h57d1_profile_security_pin_mobile_dark_390x844.png",
+    "sizeKb": 141.9,
+    "md5": "374d9aa12ea6313ad436486482ea84b4",
+    "pinZoneBox": {
+      "x": 49,
+      "y": 461.75,
+      "width": 292,
+      "height": 231
+    },
+    "xrayPassed": true,
+    "xrayBlockers": [],
+    "xrayWarnings": [],
+    "authScopeHttp4xx5xx": [],
+    "pageErrors": []
+  }
+]

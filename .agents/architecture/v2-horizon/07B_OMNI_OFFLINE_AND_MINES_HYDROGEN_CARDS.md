@@ -7,7 +7,7 @@
 
 ---
 
-## H-65 *(бывш. 07B H-47)* · ⏳ OPEN — Cold Media Offload Worker & Tier-1 Scout Fallback (`migration_media_backfill_queue`)
+## H-65 *(бывш. 07B H-47)* · ✅ DONE — Cold Media Offload Worker, Tier-1 Scout Fallback & Archive UI Wiring (`migration_media_backfill_queue`)
 
 - **Приоритет:** P1 (`HYB-GAP-6`)
 - **Предусловия:** Таблица `migration_media_backfill_queue` (`DDL 0345`) развёрнута с `FORCE RLS` и индексами `(state, next_retry_at)`.

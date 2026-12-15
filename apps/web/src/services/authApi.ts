@@ -8,6 +8,7 @@
  */
 
 import { generateUuidV7, staffRoleSchema, type StaffRole } from "@dental/shared";
+import { z } from "zod";
 import {
 	HttpResponseError,
 	isPlainRecord,
@@ -381,4 +382,195 @@ export async function fetchAtmosphereJsonApi(url: string): Promise<{
 
 export async function fetchAtmosphereAssetResponseApi(url: string): Promise<Response> {
 	return fetch(url);
+}
+
+const authStatusUserSchema = z.object({
+	id: z.string(),
+	fullName: z.string(),
+	role: z.string(),
+});
+
+const authStatusResponseSchema = z.object({
+	clinicUnlocked: z.boolean(),
+	staffUnlocked: z.boolean(),
+	organizationId: z.string().nullable(),
+	activeUser: authStatusUserSchema.nullable(),
+});
+
+export type AuthStatusResult = z.infer<typeof authStatusResponseSchema>;
+
+const authSessionEntrySchema = z.object({
+	id: z.string(),
+	sessionKey: z.string(),
+	keyId: z.string().nullable().optional(),
+	deviceLabel: z.string().nullable().optional(),
+	ipAddress: z.string().nullable().optional(),
+	userAgent: z.string().nullable().optional(),
+	expiresAt: z.string(),
+	revokedAt: z.string().nullable().optional(),
+	revokedReason: z.string().nullable().optional(),
+	lastSeenAt: z.string(),
+	createdAt: z.string(),
+});
+
+export type AuthSessionEntryDto = z.infer<typeof authSessionEntrySchema>;
+
+const authSessionsListResponseSchema = z.object({
+	ok: z.boolean(),
+	sessions: z.array(authSessionEntrySchema),
+});
+
+const revokeAllSessionsResponseSchema = z.object({
+	ok: z.boolean(),
+	revokedCount: z.number(),
+	wsDisconnected: z.number(),
+});
+
+export type RevokeAllSessionsResult = z.infer<typeof revokeAllSessionsResponseSchema>;
+
+const logoutSessionResponseSchema = z.object({
+	ok: z.boolean(),
+	revoked: z.boolean(),
+	revokedCount: z.number().optional(),
+	wsDisconnected: z.number().optional(),
+});
+
+export type LogoutSessionResult = z.infer<typeof logoutSessionResponseSchema>;
+
+const authActionMessageResponseSchema = z.object({
+	ok: z.boolean(),
+	message: z.string(),
+});
+
+export type AuthActionMessageResult = z.infer<typeof authActionMessageResponseSchema>;
+
+const staffTelemetrySessionSchema = z.object({
+	sessionId: z.string(),
+	ipAddress: z.string().nullable(),
+	userAgent: z.string().nullable(),
+	status: z.string(),
+	connectedAt: z.string().nullable(),
+	lastActivityAt: z.string().nullable(),
+});
+
+const staffSessionsTelemetryResponseSchema = z.object({
+	staffId: z.string(),
+	fullName: z.string(),
+	hasActiveSession: z.boolean(),
+	sessions: z.array(staffTelemetrySessionSchema),
+});
+
+export type StaffTelemetrySessionDto = z.infer<typeof staffTelemetrySessionSchema>;
+export type StaffSessionsTelemetryResult = z.infer<typeof staffSessionsTelemetryResponseSchema>;
+
+export async function fetchAuthStatusApi(): Promise<AuthStatusResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/status"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+	});
+	return parseJsonEnvelope(
+		res,
+		authStatusResponseSchema,
+		"Не удалось проверить статус входа",
+	);
+}
+
+export async function fetchMyAuthSessionsApi(): Promise<AuthSessionEntryDto[]> {
+	const res = await fetch(resolveApiUrl("/api/auth/sessions"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+	});
+	const parsed = await parseJsonEnvelope(
+		res,
+		authSessionsListResponseSchema,
+		"Не удалось загрузить список активных сессий",
+	);
+	return parsed.sessions;
+}
+
+export async function revokeAllAuthSessionsApi(params?: {
+	readonly includeCurrent?: boolean | undefined;
+}): Promise<RevokeAllSessionsResult> {
+	const bodyPayload =
+		params?.includeCurrent !== undefined
+			? { includeCurrent: params.includeCurrent }
+			: {};
+	const res = await fetch(resolveApiUrl("/api/auth/sessions/revoke-all"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+		body: JSON.stringify(bodyPayload),
+	});
+	return parseJsonEnvelope(
+		res,
+		revokeAllSessionsResponseSchema,
+		"Не удалось завершить другие сессии",
+	);
+}
+
+export async function logoutAuthSessionApi(): Promise<LogoutSessionResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/logout"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+		body: JSON.stringify({}),
+	});
+	return parseJsonEnvelope(
+		res,
+		logoutSessionResponseSchema,
+		"Не удалось завершить текущую сессию",
+	);
+}
+
+export async function setClinicPasswordApi(params: {
+	readonly newPassword: string;
+	readonly organizationId?: string | undefined;
+}): Promise<AuthActionMessageResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/clinic/set-password"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+		body: JSON.stringify({
+			newPassword: params.newPassword,
+			...(params.organizationId ? { organizationId: params.organizationId } : {}),
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		authActionMessageResponseSchema,
+		"Не удалось обновить пароль клиники",
+	);
+}
+
+export async function setStaffPinByAdminApi(params: {
+	readonly userId: string;
+	readonly newPin: string;
+}): Promise<AuthActionMessageResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/staff/set-pin"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+		body: JSON.stringify({
+			userId: params.userId,
+			newPin: params.newPin,
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		authActionMessageResponseSchema,
+		"Не удалось обновить PIN-код сотрудника",
+	);
+}
+
+export async function fetchStaffSessionsTelemetryApi(
+	staffId: string,
+): Promise<StaffSessionsTelemetryResult> {
+	const res = await fetch(
+		resolveApiUrl(`/api/staff/${encodeURIComponent(staffId)}/sessions`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		},
+	);
+	return parseJsonEnvelope(
+		res,
+		staffSessionsTelemetryResponseSchema,
+		"Не удалось загрузить сессии сотрудника",
+	);
 }
