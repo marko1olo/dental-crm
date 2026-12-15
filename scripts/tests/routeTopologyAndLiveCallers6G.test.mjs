@@ -1,0 +1,226 @@
+#!/usr/bin/env node
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseFastifyRouteTree } from "../lib/api-route-census.mjs";
+import {
+	buildTopology,
+	classifySurface,
+	clientUsageIn,
+	collectClientUsage,
+	collectServerRoutes,
+	extractNonJsApiReferences,
+	normalizeRoutePath,
+	surfaceInternal,
+} from "../lib/route-topology.mjs";
+
+test("extractNonJsApiReferences extracts real Android Java/Kotlin/JSON /api/ references and ignores comments", () => {
+	const javaSource = [
+		"package ru.dente.crm;",
+		'// String deadComment = "/api/android/commented-out";',
+		"/*",
+		' * String blockComment = "/api/android/in-block";',
+		" */",
+		"public class SyncBridge {",
+		'  private static final String OTA = "/api/mobile/version.json?clientVersion=2";',
+		'  private static final String HEALTH = "https://clinic.local/api/health";',
+		"}",
+	].join("\n");
+
+	const res = extractNonJsApiReferences(
+		"android/app/src/main/java/ru/dente/crm/SyncBridge.java",
+		javaSource,
+		{ label: "android/app/src/main/java/ru/dente/crm/SyncBridge.java" },
+	);
+	assert.equal(res.calls.length, 0);
+	assert.equal(res.unresolved.length, 0);
+	assert.deepEqual(
+		res.references.map((r) => ({ line: r.line, path: r.path })),
+		[
+			{ line: 7, path: "/api/mobile/version.json" },
+			{ line: 8, path: "/api/health" },
+		],
+	);
+});
+
+test("normalizeRoutePath handles Fastify merged radix parameter nodes (:a|:b) without truncation", () => {
+	assert.equal(
+		normalizeRoutePath("/api/patients/:patientId|:id/consents"),
+		"/api/patients/:param/consents",
+	);
+	assert.equal(
+		normalizeRoutePath("/api/inventory/:organizationId|:itemId/rules/:serviceId|:ruleId"),
+		"/api/inventory/:param/rules/:param",
+	);
+	assert.equal(
+		normalizeRoutePath("/api/clinical/implants/:installationId|:patientId|:id/passport"),
+		"/api/clinical/implants/:param/passport",
+	);
+	assert.equal(
+		normalizeRoutePath("/api/communications/outbox${query}"),
+		"/api/communications/outbox",
+	);
+});
+
+test("parseFastifyRouteTree + normalizeRoutePath accurately reconstructs live Fastify routes with merged params", () => {
+	const tree = [
+		"└── /api/",
+		"    ├── patients",
+		"    │   ├──  (GET, HEAD, POST)",
+		"    │   └── /:patientId|:id",
+		"    │       ├──  (GET, HEAD, PUT, PATCH)",
+		"    │       └── /consents (GET, HEAD, POST)",
+		"    └── imaging/studies (GET, HEAD, POST)",
+	].join("\n");
+
+	const parsed = parseFastifyRouteTree(tree).filter((e) => e.method !== "HEAD");
+	const keys = parsed.map((e) => `${e.method} ${normalizeRoutePath(e.routePath)}`).sort();
+
+	assert.deepEqual(keys, [
+		"GET /api/imaging/studies",
+		"GET /api/patients",
+		"GET /api/patients/:param",
+		"GET /api/patients/:param/consents",
+		"PATCH /api/patients/:param",
+		"POST /api/imaging/studies",
+		"POST /api/patients",
+		"POST /api/patients/:param/consents",
+		"PUT /api/patients/:param",
+	]);
+});
+
+test("clientUsageIn resolves default-param fetch wrappers, external probes, and useClinicMutation dynamic endpoints", () => {
+	const source = [
+		"function useClinicMutation(opts: { endpoint: string | ((i: any) => string); method: string }) {",
+		"  return {",
+		"    mutateAsync: (input: any) => {",
+		'      const url = typeof opts.endpoint === "function" ? opts.endpoint(input) : opts.endpoint;',
+		"      return fetch(url, { method: opts.method });",
+		"    },",
+		"  };",
+		"}",
+		"class ModelStore {",
+		"  constructor(private readonly fetchFn: typeof fetch = (input, init) => fetch(input, init)) {}",
+		"}",
+		"async function probeExternal(host: string, port: number, baseUrl: string) {",
+		"  await fetch(`http://${host}:${port}`, { method: 'HEAD' });",
+		"  await fetch(`${baseUrl}/odata/standard.odata/$metadata`, { method: 'GET' });",
+		"}",
+		"function useScheduleDrafts(staffId: string, chairId: string) {",
+		'  const workingHoursMutation = useClinicMutation({ endpoint: (input: { endpoint: string }) => input.endpoint, method: "PUT" });',
+		"  void workingHoursMutation.mutateAsync({ endpoint: `/api/settings/staff/${staffId}/working-hours` });",
+		"  void workingHoursMutation.mutateAsync({ endpoint: `/api/settings/chairs/${chairId}/working-hours` });",
+		"}",
+	].join("\n");
+
+	const res = clientUsageIn("dynamicResolversSample.ts", source);
+	assert.equal(
+		res.unresolved.length,
+		0,
+		`Expected 0 unresolved fetches, got ${JSON.stringify(res.unresolved)}`,
+	);
+	assert.deepEqual(
+		res.calls.map((c) => `${c.method} ${c.path}`).sort(),
+		[
+			"PUT /api/settings/chairs/:param/working-hours",
+			"PUT /api/settings/staff/:param/working-hours",
+		],
+	);
+});
+
+test("classifySurface distinguishes Class A external/system surfaces from internal CRM screens", () => {
+	assert.notEqual(classifySurface("/api/system/metrics"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/telegram/health"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/fleet/heartbeat"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/mobile/publish"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/photo-bridge/presign-put"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/telegram/loyalty/nps"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/telegram/family/confirm-booking"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/demo/state"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/radiology/*"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/network/lan-standby/heartbeat"), surfaceInternal);
+
+	// Genuine internal screens MUST stay classified as internal
+	assert.equal(classifySurface("/api/patients"), surfaceInternal);
+	assert.equal(classifySurface("/api/telegram/loyalty/retention-radar"), surfaceInternal);
+	assert.equal(classifySurface("/api/supply/suppliers"), surfaceInternal);
+});
+
+test("live repository topology indexes web, electron, android, cloud-relay, bin, n8n and excludes deleted H-57B part 2 aliases", () => {
+	const server = collectServerRoutes();
+	const client = collectClientUsage();
+
+	assert.ok(client.surfaceCounts, "collectClientUsage must expose surfaceCounts");
+	assert.ok(client.surfaceCounts.web > 1000, "web surface must be scanned");
+	assert.ok(client.surfaceCounts.electron > 10, "electron surface must be scanned");
+	assert.ok(client.surfaceCounts.android >= 1, "android native surface must be scanned");
+	assert.ok(client.surfaceCounts.cloudRelay >= 5, "apps/cloud-relay/src surface must be scanned");
+	assert.ok(client.surfaceCounts.cliAndPackages >= 2, "bin and n8n package surfaces must be scanned");
+
+	// Cloud-relay reference captured
+	assert.ok(
+		client.references.some(
+			(r) => !r.fromTest && r.file.startsWith("apps/cloud-relay/src/") && r.path === "/api/health",
+		),
+		"apps/cloud-relay/src references must be captured",
+	);
+
+	// bin/clinic-lan-node.mjs and n8n callers captured
+	assert.ok(
+		client.references.some(
+			(r) => !r.fromTest && r.file === "bin/clinic-lan-node.mjs" && r.path === "/api/network/lan-mesh/handshake",
+		),
+		"bin/clinic-lan-node.mjs lan-mesh references must be captured",
+	);
+	assert.ok(
+		client.references.some(
+			(r) =>
+				!r.fromTest &&
+				r.file.startsWith("packages/n8n-nodes-dente/") &&
+				r.path === "/api/acquiring/payments",
+		),
+		"packages/n8n-nodes-dente callers must be captured",
+	);
+
+	// Unresolved production fetches tightened <= 16 and 0 unparsed methods
+	const prodCalls = client.calls.filter((c) => !c.fromTest);
+	const prodUnresolved = client.unresolved.filter((u) => !u.fromTest);
+	assert.equal(prodCalls.filter((c) => c.method === null).length, 0);
+	assert.ok(
+		prodUnresolved.length <= 16,
+		`Expected <= 16 unresolved dynamic fetches, got ${prodUnresolved.length}`,
+	);
+
+	// Deleted H-57B part 2 2FP aliases must no longer exist in server routes
+	const topology = buildTopology({
+		routes: server.routes,
+		calls: client.calls,
+		references: client.references,
+	});
+	const keys = new Set(topology.map((e) => e.key));
+	const deletedAliases = [
+		"GET /api/radiology/studies",
+		"POST /api/imaging/studies/:param/measurements",
+		"PATCH /api/imaging/studies/:param/bind-tooth",
+		"PATCH /api/imaging/studies/:param/bind-visit",
+		"POST /api/sanpin/autoclave/cycles",
+		"GET /api/sanpin/sterilization/cycles",
+		"GET /api/pricelists",
+		"POST /api/services/batch-reprice",
+		"PATCH /api/clinical/lab-orders/batch-status",
+		"POST /api/clinical/lab-orders/batch-status",
+		"PUT /api/clinical/lab-orders/:param/status",
+		"PUT /api/lab/orders/:param/status",
+	];
+	for (const alias of deletedAliases) {
+		assert.equal(
+			keys.has(alias),
+			false,
+			`Deleted 2FP alias still registered on server: ${alias}`,
+		);
+	}
+	assert.ok(
+		keys.has("POST /api/sanpin/sterilization/autoclave-import"),
+		"Canonical autoclave-import route must be registered under /api/sanpin/sterilization/",
+	);
+});

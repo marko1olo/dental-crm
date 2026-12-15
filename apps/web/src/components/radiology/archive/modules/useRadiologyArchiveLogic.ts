@@ -84,17 +84,10 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 			}
 
 			const headers = denteClinicalReadHeaders({ Accept: "application/json" });
-			let response = await fetch(`/api/imaging/studies?${params.toString()}`, {
+			const response = await fetch(`/api/imaging/studies?${params.toString()}`, {
 				signal: controller.signal,
 				headers,
 			});
-
-			if (!response.ok) {
-				response = await fetch(`/api/radiology/studies?${params.toString()}`, {
-					signal: controller.signal,
-					headers,
-				});
-			}
 
 			if (response.ok) {
 				const json: unknown = await response.json();
@@ -159,17 +152,10 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 				}
 
 				const headers = denteClinicalReadHeaders({ Accept: "application/json" });
-				let res = await fetch(`/api/imaging/studies?${params.toString()}`, {
+				const res = await fetch(`/api/imaging/studies?${params.toString()}`, {
 					signal: controller.signal,
 					headers,
 				});
-
-				if (!res.ok) {
-					res = await fetch(`/api/radiology/studies?${params.toString()}`, {
-						signal: controller.signal,
-						headers,
-					});
-				}
 
 				if (res.ok) {
 					const json: unknown = await res.json();

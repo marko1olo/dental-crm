@@ -37,9 +37,8 @@ export async function registerStudiesRoutes(app: FastifyInstance) {
 	} as const;
 	const STUDIES_BODY_LIMIT = 34 * 1024 * 1024;
 
-	// List & Search (GET /api/radiology/studies retained while components/radiology/archive fallback still calls it)
+	// List & Search (canonical /api/imaging/studies)
 	defineTenantQuery(app, { method: "GET", path: "/api/imaging/studies", permission: studiesReadPermission, authOptions: studiesReadAuthOptions, handler: getStudiesHandler });
-	defineTenantQuery(app, { method: "GET", path: "/api/radiology/studies", permission: studiesReadPermission, authOptions: studiesReadAuthOptions, handler: getStudiesHandler });
 
 	// Get Study By Id
 	defineTenantQuery(app, { method: "GET", path: "/api/imaging/studies/:id", permission: studiesReadPermission, authOptions: studiesReadAuthOptions, handler: getStudyByIdHandler });
@@ -48,10 +47,9 @@ export async function registerStudiesRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, { method: "GET", path: "/api/imaging/studies/:id/viewer-session", permission: studiesReadPermission, authOptions: studiesReadAuthOptions, handler: getViewerSessionHandler });
 	defineTenantMutation(app, { method: "PUT", path: "/api/imaging/studies/:id/viewer-session", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "exempt_idempotent_put_or_delete", bodyLimit: STUDIES_BODY_LIMIT, handler: putViewerSessionHandler });
 
-	// Measurements
+	// Measurements (canonical GET + PUT)
 	defineTenantQuery(app, { method: "GET", path: "/api/imaging/studies/:id/measurements", permission: studiesReadPermission, authOptions: studiesReadAuthOptions, handler: getMeasurementsHandler });
 	defineTenantMutation(app, { method: "PUT", path: "/api/imaging/studies/:id/measurements", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "exempt_idempotent_put_or_delete", bodyLimit: STUDIES_BODY_LIMIT, handler: saveMeasurementsHandler });
-	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/:id/measurements", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: saveMeasurementsHandler });
 
 	// CRUD (create & delete touch PACS disk storage -> stay in defineStreamRoute; update is pure PG18 metadata)
 	defineStreamRoute(app, { method: "POST", path: "/api/imaging/studies", permission: studiesWritePermission, authOptions: studiesAuthOptions, bodyLimit: STUDIES_BODY_LIMIT, handler: createStudyHandler });
@@ -62,12 +60,10 @@ export async function registerStudiesRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/preview.svg", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: previewSvgHandler });
 	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/file", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: fileStreamHandler });
 
-	// Binding & Management
+	// Binding & Management (canonical POST endpoints)
 	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/:id/bind-patient", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: bindPatientHandler });
 	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/:id/bind-tooth", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: bindToothHandler });
-	defineTenantMutation(app, { method: "PATCH", path: "/api/imaging/studies/:id/bind-tooth", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: bindToothHandler });
 	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/:id/bind-visit", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: bindVisitHandler });
-	defineTenantMutation(app, { method: "PATCH", path: "/api/imaging/studies/:id/bind-visit", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: bindVisitHandler });
 	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/:id/unbind-patient", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: unbindPatientHandler });
 	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/auto-bind-scan", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: autoBindHandler });
 

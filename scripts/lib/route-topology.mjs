@@ -56,6 +56,10 @@ const repositoryRoot = path.resolve(
 export const apiSourceRoot = path.join(repositoryRoot, "apps", "api", "src");
 export const webSourceRoot = path.join(repositoryRoot, "apps", "web", "src");
 export const electronRoot = path.join(repositoryRoot, "electron");
+export const androidRoot = path.join(repositoryRoot, "android");
+export const cloudRelaySourceRoot = path.join(repositoryRoot, "apps", "cloud-relay", "src");
+export const binRoot = path.join(repositoryRoot, "bin");
+export const n8nNodesRoot = path.join(repositoryRoot, "packages", "n8n-nodes-dente", "nodes");
 export const apiRoutesRoot = path.join(apiSourceRoot, "routes");
 export const apiServerFile = path.join(apiSourceRoot, "server.ts");
 
@@ -126,14 +130,24 @@ function relative(filePath) {
 }
 
 /** Рекурсивный обход исходников. Сборка и зависимости не читаются. */
-export function sourceFiles(directory, extensions) {
+export function sourceFiles(directory, extensions, { excludeDirPaths = [] } = {}) {
 	if (!existsSync(directory)) return [];
+	const normalizedExcludes = excludeDirPaths.map((p) => path.resolve(p));
 	const collected = [];
 	for (const entry of readdirSync(directory, { withFileTypes: true })) {
 		const full = path.join(directory, entry.name);
 		if (entry.isDirectory()) {
-			if (entry.name === "node_modules" || entry.name === "dist") continue;
-			collected.push(...sourceFiles(full, extensions));
+			if (
+				entry.name === "node_modules" ||
+				entry.name === "dist" ||
+				entry.name === "build" ||
+				entry.name === ".gradle"
+			) {
+				continue;
+			}
+			const resolvedFull = path.resolve(full);
+			if (normalizedExcludes.some((ex) => resolvedFull === ex)) continue;
+			collected.push(...sourceFiles(full, extensions, { excludeDirPaths }));
 			continue;
 		}
 		if (!entry.isFile()) continue;
@@ -141,6 +155,48 @@ export function sourceFiles(directory, extensions) {
 			collected.push(full);
 	}
 	return collected;
+}
+
+/**
+ * Извлечение `/api/...` ссылок из не-JS файлов (Android Java/Kotlin/XML/JSON).
+ * Игнорирует однострочные и блочные комментарии.
+ */
+export function extractNonJsApiReferences(
+	file,
+	source,
+	{ fromTest = false, label = file } = {},
+) {
+	const references = [];
+	if (!source.includes("/api/")) return { calls: [], references, unresolved: [] };
+	const stripped = source.replace(
+		/(?:"(?:\\.|[^"\\\n\r])*"|'(?:\\.|[^'\\\n\r])*')|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+		(match) => {
+			if (match.startsWith('"') || match.startsWith("'")) return match;
+			return match.replace(/[^\n]/g, " ");
+		},
+	);
+	const lines = stripped.split("\n");
+	const pattern = /["']([^"'\n\r]*\/api\/[^"'\s<>]*)["']/g;
+	for (let idx = 0; idx < lines.length; idx += 1) {
+		const lineText = lines[idx] ?? "";
+		if (!lineText.includes("/api/")) continue;
+		pattern.lastIndex = 0;
+		let match = pattern.exec(lineText);
+		while (match) {
+			const raw = match[1];
+			const found = apiPathInside(raw);
+			if (found !== null) {
+				references.push({
+					file: label,
+					line: idx + 1,
+					fromTest,
+					path: normalizeRoutePath(found),
+				});
+			}
+			match = pattern.exec(lineText);
+		}
+	}
+	return { calls: [], references, unresolved: [] };
 }
 
 function parseSource(file, source) {
@@ -476,7 +532,10 @@ export function normalizeRoutePath(raw) {
 	const withParams = withoutQuery
 		.replace(/\$\{\}/g, ":param")
 		.replace(/\$\{[^}]*\}/g, ":param")
-		.replace(/:[A-Za-z_][A-Za-z0-9_]*/g, ":param")
+		.replace(
+			/:[A-Za-z_][A-Za-z0-9_]*(?:\|:[A-Za-z_][A-Za-z0-9_]*)*/g,
+			":param",
+		)
 		.replace(/\/+$/, "");
 	const segments = withParams.split("/");
 	const glued = segments.findIndex(
@@ -1161,6 +1220,7 @@ function matchParamRef(expr, paramRefsByName, localUrlFns, localVarExprs, depth 
 			name !== null &&
 			(name === "useRef" ||
 				URL_WRAPPER_NAMES.has(name) ||
+				name === "rewriteApiRequestInput" ||
 				(urlFn && !urlFn.hasFixedApiLiteral)) &&
 			cur.arguments.length > 0
 		) {
@@ -1531,7 +1591,37 @@ export function collectClientUsage() {
 		".mjs",
 		".cjs",
 	]);
-	const files = [...webFiles, ...electronFiles];
+	const cloudRelayFiles = sourceFiles(cloudRelaySourceRoot, [
+		".ts",
+		".tsx",
+		".js",
+		".mjs",
+		".cjs",
+	]);
+	const binFiles = sourceFiles(binRoot, [".ts", ".js", ".mjs", ".cjs"]);
+	const n8nFiles = sourceFiles(n8nNodesRoot, [".ts", ".js", ".mjs"]);
+	// Native Android Capacitor sources only — exclude compiled web bundle copy in assets/public
+	const androidPublicAssetsDir = path.join(
+		androidRoot,
+		"app",
+		"src",
+		"main",
+		"assets",
+		"public",
+	);
+	const androidNativeFiles = sourceFiles(
+		path.join(androidRoot, "app", "src", "main"),
+		[".java", ".kt", ".xml", ".json"],
+		{ excludeDirPaths: [androidPublicAssetsDir] },
+	);
+
+	const files = [
+		...webFiles,
+		...electronFiles,
+		...cloudRelayFiles,
+		...binFiles,
+		...n8nFiles,
+	];
 	const parsedEntries = [];
 	const exportedWrappersByFile = new Map();
 	const exportedConstantsByFile = new Map();
@@ -1981,7 +2071,30 @@ export function collectClientUsage() {
 		unresolved.push(...found.unresolved);
 	}
 
-	return { calls, references, unresolved, fileCount: files.length };
+	for (const file of androidNativeFiles) {
+		const source = readFileSync(file, "utf8");
+		const found = extractNonJsApiReferences(file, source, {
+			fromTest: isTestFile(file),
+			label: relative(file),
+		});
+		calls.push(...found.calls);
+		references.push(...found.references);
+		unresolved.push(...found.unresolved);
+	}
+
+	return {
+		calls,
+		references,
+		unresolved,
+		fileCount: files.length + androidNativeFiles.length,
+		surfaceCounts: {
+			web: webFiles.length,
+			electron: electronFiles.length,
+			android: androidNativeFiles.length,
+			cloudRelay: cloudRelayFiles.length,
+			cliAndPackages: binFiles.length + n8nFiles.length,
+		},
+	};
 }
 
 function collectImportedMap(file, parsed, exportedByFile) {
@@ -2127,7 +2240,10 @@ export function clientUsageIn(
 				const cname = calleeName(cur.expression);
 				if (
 					cname !== null &&
-					(cname === "useRef" || URL_WRAPPER_NAMES.has(cname) || localUrlFns.has(cname)) &&
+					(cname === "useRef" ||
+						URL_WRAPPER_NAMES.has(cname) ||
+						cname === "rewriteApiRequestInput" ||
+						localUrlFns.has(cname)) &&
 					cur.arguments.length > 0
 				) {
 					return isWrapperParamRef(
@@ -2169,10 +2285,12 @@ export function clientUsageIn(
 					apiHits.push(found);
 				} else if (raw.includes("${}")) {
 					const isStaticNonApiLiteral =
-						raw.startsWith("/") &&
-						!raw.startsWith("/api") &&
-						!raw.startsWith("/${}") &&
-						!raw.includes("/api");
+						(raw.startsWith("/") &&
+							!raw.startsWith("/api") &&
+							!raw.startsWith("/${}") &&
+							!raw.includes("/api")) ||
+						/^https?:\/\/\$\{\}(?::\$\{\})?\/?$/.test(raw) ||
+						raw.includes("/odata/");
 					if (!isStaticNonApiLiteral) {
 						hasUnresolvedPlaceholder = true;
 					}
@@ -2215,12 +2333,15 @@ export function clientUsageIn(
 			}
 		};
 
+		const dynamicMutationVars = new Map();
+
 		const visit = (node, scope, initScope, scopeExprs, activeWrapperParams, assignedFnName = null, fetchEventNames = new Set()) => {
 			if (
 				ts.isFunctionDeclaration(node) ||
 				ts.isFunctionExpression(node) ||
 				ts.isArrowFunction(node) ||
-				ts.isMethodDeclaration(node)
+				ts.isMethodDeclaration(node) ||
+				ts.isConstructorDeclaration(node)
 			) {
 				const nextScope = new Map(scope);
 				const nextInitScope = new Map(initScope);
@@ -2247,27 +2368,40 @@ export function clientUsageIn(
 							}
 						}
 					}
-				} else {
-					if (fnName && fileFnHints.has(fnName)) {
-						for (const [hintKey, hintVals] of fileFnHints.get(fnName)) {
-							nextScope.set(hintKey, hintVals);
-						}
-					}
-					if (
-						!fnName &&
-						node.parent &&
-						ts.isParameter(node.parent) &&
-						node.parameters.length > 0 &&
-						ts.isIdentifier(node.parameters[0].name)
-					) {
-						nextWrapperParams = new Set(activeWrapperParams);
-						nextWrapperParams.add(node.parameters[0].name.text);
+				} else if (fnName && fileFnHints.has(fnName)) {
+					for (const [hintKey, hintVals] of fileFnHints.get(fnName)) {
+						nextScope.set(hintKey, hintVals);
 					}
 				}
 
+				const paramDefaultWrappers = new Set();
 				for (const param of node.parameters) {
 					if (ts.isIdentifier(param.name)) {
 						if (param.initializer) {
+							const unwrappedParamInit = unwrapTypeExpr(param.initializer);
+							if (
+								unwrappedParamInit &&
+								(ts.isArrowFunction(unwrappedParamInit) ||
+									ts.isFunctionExpression(unwrappedParamInit)) &&
+								unwrappedParamInit.parameters.length > 0 &&
+								ts.isIdentifier(unwrappedParamInit.parameters[0].name)
+							) {
+								paramDefaultWrappers.add(param);
+								const defaultParamWrapperSet = new Set(nextWrapperParams);
+								defaultParamWrapperSet.add(
+									unwrappedParamInit.parameters[0].name.text,
+								);
+								visit(
+									unwrappedParamInit,
+									nextScope,
+									nextInitScope,
+									nextScopeExprs,
+									defaultParamWrapperSet,
+									null,
+									nextFetchEventNames,
+								);
+								continue;
+							}
 							const cands = resolveExprCandidates(
 								param.initializer,
 								nextScope,
@@ -2294,9 +2428,10 @@ export function clientUsageIn(
 						}
 					}
 				}
-				ts.forEachChild(node, (child) =>
-					visit(child, nextScope, nextInitScope, nextScopeExprs, nextWrapperParams, null, nextFetchEventNames),
-				);
+				ts.forEachChild(node, (child) => {
+					if (paramDefaultWrappers.has(child)) return;
+					visit(child, nextScope, nextInitScope, nextScopeExprs, nextWrapperParams, null, nextFetchEventNames);
+				});
 				return;
 			}
 
@@ -2336,6 +2471,45 @@ export function clientUsageIn(
 							ts.isConditionalExpression(unwrappedInit))
 					) {
 						initScope.set(node.name.text, unwrappedInit);
+					}
+					if (
+						unwrappedInit &&
+						ts.isCallExpression(unwrappedInit) &&
+						calleeName(unwrappedInit.expression) === "useClinicMutation" &&
+						allWrappers.has("useClinicMutation")
+					) {
+						const wrapper = allWrappers.get("useClinicMutation");
+						const urlArg = extractWrapperUrlArgNode(unwrappedInit, wrapper);
+						const unwrappedUrlArg = unwrapTypeExpr(urlArg);
+						if (
+							unwrappedUrlArg &&
+							(ts.isArrowFunction(unwrappedUrlArg) ||
+								ts.isFunctionExpression(unwrappedUrlArg)) &&
+							unwrappedUrlArg.parameters.length > 0 &&
+							ts.isIdentifier(unwrappedUrlArg.parameters[0].name)
+						) {
+							const paramName = unwrappedUrlArg.parameters[0].name.text;
+							const bodyExpr = unwrapTypeExpr(unwrappedUrlArg.body);
+							if (
+								bodyExpr &&
+								ts.isPropertyAccessExpression(bodyExpr) &&
+								ts.isIdentifier(bodyExpr.expression) &&
+								bodyExpr.expression.text === paramName
+							) {
+								const methods = resolveWrapperMethods(
+									unwrappedInit,
+									wrapper,
+									scope,
+									initScope,
+									localUrlFns,
+								);
+								dynamicMutationVars.set(node.name.text, {
+									propName: bodyExpr.name.text,
+									methods,
+								});
+								return;
+							}
+						}
 					}
 					if (!unwrappedInit || !ts.isObjectLiteralExpression(unwrappedInit)) {
 						const cands = resolveExprCandidates(
@@ -2469,6 +2643,21 @@ export function clientUsageIn(
 							localUrlFns,
 						);
 						emitCallCandidates(line, rawCandidates, methods, arg0);
+					}
+				} else if (
+					ts.isPropertyAccessExpression(node.expression) &&
+					ts.isIdentifier(node.expression.expression) &&
+					(node.expression.name.text === "mutate" ||
+						node.expression.name.text === "mutateAsync") &&
+					dynamicMutationVars.has(node.expression.expression.text) &&
+					node.arguments.length >= 1
+				) {
+					const dynSpec = dynamicMutationVars.get(node.expression.expression.text);
+					const propExpr = extractObjectPropPath(node.arguments[0], [dynSpec.propName]);
+					if (propExpr) {
+						const line = lineOf(parsed, node);
+						const rawCandidates = resolveExprCandidates(propExpr, scope, localUrlFns);
+						emitCallCandidates(line, rawCandidates, dynSpec.methods, propExpr);
 					}
 				} else if (name !== null && allWrappers.has(name)) {
 					const wrapper = allWrappers.get(name);
@@ -2675,10 +2864,24 @@ export function classifySurface(routePath) {
 	if (routePath.startsWith("/api/ws/")) return "живые обновления (WebSocket)";
 	if (routePath.startsWith("/api/dicomweb/"))
 		return "DICOMweb (зовёт внешняя станция)";
-	if (/^\/api\/(health|health\/ready|healthz|ready|metrics|version)$/.test(routePath))
-		return "служебный";
-	if (routePath.startsWith("/api/telegram/webapp/") || /^\/api\/(?:p|g)\/:param$/.test(routePath) || /^\/api\/(?:p|g)\//.test(routePath))
-		return "внешний клиент (Mini App / короткая ссылка)";
+	if (
+		/^\/api\/(?:health|health\/ready|healthz|ready|metrics|version|system\/(?:health\/detailed|metrics|local-bridges\/readiness|resource-governor(?:\/(?:acquire|release))?|single-session-enforcements|support-bundle)|hardware\/health|telegram\/health|pharmacology\/warmup-status)$/.test(
+			routePath,
+		)
+	)
+		return "служебный (health / metrics / diagnostics)";
+	if (
+		routePath.startsWith("/api/telegram/webapp/") ||
+		routePath.startsWith("/api/telegram/family/") ||
+		/^\/api\/telegram\/loyalty\/(?:nps|process-referral|referral-link\/:param)$/.test(
+			routePath,
+		) ||
+		/^\/api\/(?:p|g)\/:param$/.test(routePath) ||
+		/^\/api\/(?:p|g)\//.test(routePath)
+	)
+		return "внешний клиент (Mini App / Telegram Bot / короткая ссылка)";
+	if (routePath.startsWith("/api/photo-bridge/"))
+		return "внешний клиент (Photo Bridge / смартфон-камера)";
 	if (
 		routePath.startsWith("/api/v1/integrations/") ||
 		routePath.startsWith("/api/open/") ||
@@ -2687,8 +2890,22 @@ export function classifySurface(routePath) {
 		return "внешняя интеграция / S2S (1C, OpenAPI, партнёр ЗТЛ)";
 	if (routePath.startsWith("/api/schedule/ical/") || routePath.startsWith("/api/schedule/caldav/"))
 		return "внешний календарь (CalDAV / iCal)";
-	if (/^\/api\/mobile\/(?:bundle\.zip|health|version\.json)$/.test(routePath))
+	if (/^\/api\/mobile\/(?:bundle\.zip|health|version\.json|publish)$/.test(routePath))
 		return "мобильное приложение / OTA";
+	if (routePath.startsWith("/api/fleet/"))
+		return "fleet / Zero-Brick агент узлов";
+	if (
+		routePath.startsWith("/api/network/lan-mesh/") ||
+		routePath === "/api/network/lan-standby/heartbeat"
+	)
+		return "LAN Mesh / Warm Standby (узел ↔ узел)";
+	if (
+		routePath.startsWith("/api/demo/") ||
+		routePath === "/api/auth/demo/seed"
+	)
+		return "демо / песочница (showcase / CI)";
+	if (/^\/api\/(?:models|radiology)\/\*$/.test(routePath))
+		return "публичные статические ассеты (ONNX / демо-снимки)";
 	return "внутренний экран";
 }
 

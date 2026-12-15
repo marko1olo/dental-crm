@@ -133,12 +133,12 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 
 			if (!res || !res.ok) {
 				try {
-					res = await fetch("/api/sanpin/autoclave/cycles", {
+					res = await fetch("/api/sanpin/sterilization", {
 						method: "POST", headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
 						body: JSON.stringify(payload),
 					});
 				} catch (err) {
-					clientLogger.warn("[SanPinSterilizationJournal] Ошибка fallback autoclave/cycles", err, { module: "SanPin" });
+					clientLogger.warn("[SanPinSterilizationJournal] Ошибка fallback /api/sanpin/sterilization", err, { module: "SanPin" });
 				}
 			}
 

@@ -1086,7 +1086,7 @@ describe(
 			};
 			const r1 = await app.inject({
 				method: "POST",
-				url: "/api/sterilization/autoclave-import",
+				url: "/api/sanpin/sterilization/autoclave-import",
 				headers: authHeaders(randomUUID()),
 				payload: reqBody,
 			});
@@ -1099,7 +1099,7 @@ describe(
 			// Repeat upload -> deduplicated = true, 0 duplicate rows!
 			const r2 = await app.inject({
 				method: "POST",
-				url: "/api/sterilization/autoclave-import",
+				url: "/api/sanpin/sterilization/autoclave-import",
 				headers: authHeaders(randomUUID()),
 				payload: reqBody,
 			});

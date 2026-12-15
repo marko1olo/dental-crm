@@ -85,13 +85,6 @@ const pricelistMutationSchema = {
 export async function registerPricelistRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
-		path: "/api/pricelists",
-		permission: PRICELIST_READ_PERMISSION,
-		authOptions: PRICELIST_AUTH_OPTIONS,
-		handler: ({ organizationId, request, reply }) => handleGetPricelists(request, reply, organizationId),
-	});
-	defineTenantQuery(app, {
-		method: "GET",
 		path: "/api/pricelist",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
@@ -278,18 +271,6 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist/batch-reprice",
-		permission: PRICELIST_WRITE_PERMISSION,
-		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
-		bodySchema: batchRepriceBodySchema,
-		validationErrorCode: "PricelistValidationError",
-		validationErrorMessage: "Некорректные параметры пакетной переоценки услуг.",
-		idempotency: "optional_header",
-		schema: pricelistMutationSchema,
-		handler: ({ organizationId, request, reply }) => handleBatchReprice(request, reply, organizationId),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/services/batch-reprice",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		bodySchema: batchRepriceBodySchema,

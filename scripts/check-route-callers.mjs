@@ -44,6 +44,10 @@
  *   --all   печатать находки целиком, без сокращения длинных списков.
  */
 
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
 	buildTopology,
 	callSitesOf,
@@ -51,12 +55,18 @@ import {
 	clientUsageIn,
 	collectClientUsage,
 	collectServerRoutes,
+	extractNonJsApiReferences,
 	matchPrecision,
 	normalizeRoutePath,
 	pathsMatch,
 	routeRegistrationsIn,
 	surfaceInternal,
 } from "./lib/route-topology.mjs";
+
+const repositoryRoot = path.resolve(
+	path.dirname(fileURLToPath(import.meta.url)),
+	"..",
+);
 
 const printAll = process.argv.includes("--all");
 const withLiveCensus = process.argv.includes("--live");
@@ -190,6 +200,32 @@ function fail(message, ...details) {
 		) !== "/api/ws/schedule"
 	) {
 		fail("нормализация испортила адрес живых обновлений.");
+	}
+	if (
+		normalizeRoutePath("/api/patients/:patientId|:id/consents") !==
+		"/api/patients/:param/consents"
+	) {
+		fail(
+			"нормализация сломала объединённый узел параметров Fastify `:patientId|:id`.",
+			`получено: ${normalizeRoutePath("/api/patients/:patientId|:id/consents")}`,
+		);
+	}
+	const androidProbe = extractNonJsApiReferences(
+		"android/app/src/main/java/ru/dente/crm/Probe.java",
+		[
+			'// String ignored = "/api/never/android-comment";',
+			'/* "/api/never/android-block" */',
+			'String url = baseUrl + "/api/mobile/version.json?clientVersion=1";',
+		].join("\n"),
+	);
+	if (
+		androidProbe.references.length !== 1 ||
+		androidProbe.references[0]?.path !== "/api/mobile/version.json"
+	) {
+		fail(
+			"разбор Android Java/Kotlin ссылок не сработал.",
+			`получено: ${JSON.stringify(androidProbe.references)}`,
+		);
 	}
 
 	// ── Свод: мёртвый маршрут находится, живой — нет ────────────────────────────
@@ -476,7 +512,7 @@ console.log(
 console.log(`файлов сервера просмотрено:            ${server.fileCount}`);
 console.log(`маршрутов /api найдено:                ${server.routes.length}`);
 console.log(`маршрутов вне /api (не проверяются):   ${server.nonApi.length}`);
-console.log(`файлов клиента просмотрено:            ${client.fileCount}`);
+console.log(`файлов клиента просмотрено:            ${client.fileCount}${client.surfaceCounts ? ` (web=${client.surfaceCounts.web}, electron=${client.surfaceCounts.electron}, android=${client.surfaceCounts.android}, cloud-relay=${client.surfaceCounts.cloudRelay}, cli/packages=${client.surfaceCounts.cliAndPackages})` : ""}`);
 console.log(
 	`вызовов fetch к своему серверу:        ${productionCalls.length} (плюс ${client.calls.length - productionCalls.length} из тестов)`,
 );
@@ -699,27 +735,93 @@ if (withLiveCensus) {
 	);
 	try {
 		const census = await import("./lib/api-route-census.mjs");
-		const { app } = await census.createRealApiApp();
-		const live = census
-			.collectRouteTable(app)
-			.filter((entry) => entry.routePath.startsWith("/api/"))
-			.map((entry) => `${entry.method} ${normalizeRoutePath(entry.routePath)}`);
-		await app.close();
-		const liveSet = new Set(live);
+		let rawLive = null;
+		let liveSourceLabel = "apps/api/dist/server.js";
+		try {
+			const { app } = await census.createRealApiApp();
+			rawLive = census.collectRouteTable(app);
+			await app.close();
+		} catch (distErr) {
+			// Fallback: read-only live boot of apps/api/src/server.ts via tsx without mutating apps/api/dist
+			const serverTsUrl = pathToFileURL(
+				path.join(repositoryRoot, "apps", "api", "src", "server.ts"),
+			).href;
+			const censusUrl = pathToFileURL(
+				path.join(repositoryRoot, "scripts", "lib", "api-route-census.mjs"),
+			).href;
+			const marker = "__DENTE_LIVE_ROUTES_JSON__";
+			const inlineLoader = [
+				`import { randomUUID } from "node:crypto";`,
+				`import { clearDevelopmentEscapes, collectRouteTable } from ${JSON.stringify(censusUrl)};`,
+				`await clearDevelopmentEscapes();`,
+				`process.env.NODE_ENV = "development";`,
+				`if (!process.env.AUTH_TOKEN_SECRET?.trim()) process.env.AUTH_TOKEN_SECRET = "live-census-" + randomUUID();`,
+				`const mod = await import(${JSON.stringify(serverTsUrl)});`,
+				`const app = await mod.createDenteApiApp({ startTelegramWorker: false, startCommunicationWorker: false, startMigrationWorker: false });`,
+				`await app.ready();`,
+				`const table = collectRouteTable(app);`,
+				`await app.close();`,
+				`process.stdout.write(${JSON.stringify(marker)} + JSON.stringify(table) + ${JSON.stringify(marker)});`,
+				`process.exit(0);`,
+			].join("\n");
+			try {
+				const rawOut = execFileSync(
+					process.execPath,
+					["--max-old-space-size=2048", "--import", "tsx", "--input-type=module", "-e", inlineLoader],
+					{
+						cwd: repositoryRoot,
+						encoding: "utf8",
+						maxBuffer: 16 * 1024 * 1024,
+						stdio: ["ignore", "pipe", "pipe"],
+					},
+				);
+				const startIdx = rawOut.indexOf(marker);
+				const endIdx = rawOut.lastIndexOf(marker);
+				if (startIdx >= 0 && endIdx > startIdx) {
+					rawLive = JSON.parse(rawOut.slice(startIdx + marker.length, endIdx));
+					liveSourceLabel = "apps/api/src/server.ts (via tsx, dist устарел)";
+				} else {
+					throw distErr;
+				}
+			} catch {
+				throw distErr;
+			}
+		}
+
+		const liveApiRaw = rawLive.filter((entry) =>
+			entry.routePath.startsWith("/api/"),
+		);
+		const liveGetPaths = new Set(
+			liveApiRaw
+				.filter((entry) => entry.method === "GET")
+				.map((entry) => normalizeRoutePath(entry.routePath)),
+		);
 		const staticSet = new Set(topology.map((entry) => entry.key));
-		const onlyLive = [...liveSet].filter((key) => !staticSet.has(key));
-		const onlyStatic = [...staticSet].filter((key) => !liveSet.has(key));
-		console.log(`в живой таблице:            ${liveSet.size}`);
-		console.log(`в статическом разборе:      ${staticSet.size}`);
+		const liveKeys = [];
+		for (const entry of liveApiRaw) {
+			const normPath = normalizeRoutePath(entry.routePath);
+			const key = `${entry.method} ${normPath}`;
+			// Fastify auto-registers HEAD for every GET; exclude auto-HEAD unless static explicitly declared HEAD
+			if (entry.method === "HEAD" && liveGetPaths.has(normPath) && !staticSet.has(key)) {
+				continue;
+			}
+			liveKeys.push(key);
+		}
+		const liveSet = new Set(liveKeys);
+		const onlyLive = [...liveSet].filter((key) => !staticSet.has(key)).sort();
+		const onlyStatic = [...staticSet].filter((key) => !liveSet.has(key)).sort();
+		console.log(`источник живой таблицы:      ${liveSourceLabel}`);
+		console.log(`в живой таблице (без auto-HEAD): ${liveSet.size} (всего с HEAD: ${liveApiRaw.length})`);
+		console.log(`в статическом разборе:           ${staticSet.size}`);
 		console.log(
-			`есть живьём, нет в разборе:  ${onlyLive.length}  (разбор слеп на них — маршрут не проверяется)`,
+			`есть живьём, нет в разборе:      ${onlyLive.length}  (динамические циклы/хелперы регистрации — см. 05C)`,
 		);
 		console.log(
-			`есть в разборе, нет живьём:  ${onlyStatic.length}  (разбор выдумал — они попали бы в находки зря)`,
+			`есть в разборе, нет живьём:      ${onlyStatic.length}  (wildcard printRoutes / шаблоны — 0 фантомов)`,
 		);
-		for (const key of onlyLive.slice(0, 20))
+		for (const key of (printAll ? onlyLive : onlyLive.slice(0, 20)))
 			console.log(`    только живьём: ${key}`);
-		for (const key of onlyStatic.slice(0, 20))
+		for (const key of (printAll ? onlyStatic : onlyStatic.slice(0, 20)))
 			console.log(`    только в разборе: ${key}`);
 	} catch (error) {
 		console.log(
@@ -849,8 +951,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/communications/patients/search",
 	"GET /api/corporate-contracts",
 	"GET /api/currency/exchange-snapshots",
-	"GET /api/demo/ephemeral-session/:param",
-	"GET /api/demo/state",
 	"GET /api/document-templates/:param",
 	"GET /api/document-templates/variables",
 	"GET /api/documents/:param",
@@ -875,11 +975,7 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/fiscal/cloud/:param/status/:param",
 	"GET /api/fiscal/queue",
 	"GET /api/fiscal/x-report",
-	"GET /api/fleet/nodes",
-	"GET /api/fleet/releases/check",
-	"GET /api/fleet/upgrade-events",
 	"GET /api/hardware/devices/probe-tcp",
-	"GET /api/hardware/health",
 	"GET /api/imaging/chunks/:param",
 	"GET /api/imaging/local-offline/studies/:param",
 	"GET /api/imaging/local-offline/sync-status",
@@ -919,7 +1015,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/migration/watermarks",
 	"GET /api/migration/worker/status",
 	"GET /api/my-earnings",
-	"GET /api/network/lan-mesh/handshake",
 	"GET /api/network/stock-transfers/:param",
 	"GET /api/odontogram/patient/:param",
 	"GET /api/odontogram/tooth-connections/:param/:param",
@@ -945,7 +1040,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/periodontogram/snapshots/:param",
 	"GET /api/pharmacology/catalog",
 	"GET /api/pharmacology/prescriptions/patient/:param",
-	"GET /api/pharmacology/warmup-status",
 	"GET /api/platform/api-keys",
 	"GET /api/prescriptions/:param",
 	"GET /api/prescriptions/:param/print-html",
@@ -953,8 +1047,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/pricelist/:param/bom",
 	"GET /api/pricelist/categories",
 	"GET /api/pricelist/export",
-	"GET /api/pricelists",
-	"GET /api/radiology/*",
 	"GET /api/referrals/my-code/:param",
 	"GET /api/registers/emergency-biohazard",
 	"GET /api/registers/regulatory-export",
@@ -997,19 +1089,11 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/sync/admin/dlq",
 	"GET /api/sync/admin/queue/stats",
 	"GET /api/sync/admin/vectors",
-	"GET /api/system/health/detailed",
-	"GET /api/system/local-bridges/readiness",
-	"GET /api/system/metrics",
-	"GET /api/system/resource-governor",
-	"GET /api/system/single-session-enforcements",
 	"GET /api/tasks/presets",
 	"GET /api/telegram/account/status",
 	"GET /api/telegram/billing/plans",
 	"GET /api/telegram/billing/usage",
 	"GET /api/telegram/bot-token",
-	"GET /api/telegram/family/members/:param",
-	"GET /api/telegram/health",
-	"GET /api/telegram/loyalty/referral-link/:param",
 	"GET /api/telegram/loyalty/retention-radar",
 	"GET /api/telegram/onboarding-guide",
 	"GET /api/telegram/presets",
@@ -1033,10 +1117,7 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"PATCH /api/clinical/implants/checkpoints/:param",
 	"PATCH /api/clinical/lab-orders/:param",
 	"PATCH /api/clinical/lab-orders/:param/status",
-	"PATCH /api/clinical/lab-orders/batch-status",
 	"PATCH /api/clinical/rules/:param",
-	"PATCH /api/imaging/studies/:param/bind-tooth",
-	"PATCH /api/imaging/studies/:param/bind-visit",
 	"PATCH /api/leads/:param/stage",
 	"PATCH /api/periodontogram/snapshots/:param/sites",
 	"PATCH /api/periodontogram/snapshots/:param/teeth",
@@ -1048,7 +1129,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"PATCH /api/tasks/:param",
 	"PATCH /api/workspace/profile",
 	"POST /api/accounting/adjustment-notes",
-	"POST /api/acquiring/payments",
 	"POST /api/acquiring/payments/:param/:param/refund",
 	"POST /api/acquiring/probe/:param",
 	"POST /api/agent/mcp/:param/call",
@@ -1060,7 +1140,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/analytics/warehouse/recompute",
 	"POST /api/audit/events",
 	"POST /api/auth/clinic/set-password",
-	"POST /api/auth/demo/seed",
 	"POST /api/auth/logout",
 	"POST /api/auth/sessions/revoke-all",
 	"POST /api/auth/setup/init",
@@ -1087,7 +1166,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/clinical/lab-orders/:param/pay",
 	"POST /api/clinical/lab-orders/:param/pipeline-stage",
 	"POST /api/clinical/lab-orders/:param/warranty-passport",
-	"POST /api/clinical/lab-orders/batch-status",
 	"POST /api/communications/bridges/:param/probe",
 	"POST /api/communications/bridges/:param/send",
 	"POST /api/communications/chats/:param/heartbeat",
@@ -1100,9 +1178,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/corporate-contracts/:param/settle-copay",
 	"POST /api/currency/consolidate",
 	"POST /api/currency/exchange-snapshots",
-	"POST /api/demo/ephemeral-session",
-	"POST /api/demo/ephemeral-session/:param/ai-quota",
-	"POST /api/demo/ephemeral-session/cleanup",
 	"POST /api/document-templates/:param/render",
 	"POST /api/documents/pep-sms/send",
 	"POST /api/documents/pep-sms/verify",
@@ -1126,9 +1201,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/fiscal/queue/retry-all",
 	"POST /api/fiscal/tax-profiles",
 	"POST /api/fiscal/validate",
-	"POST /api/fleet/heartbeat",
-	"POST /api/fleet/nodes",
-	"POST /api/fleet/upgrade-events",
 	"POST /api/imaging/cbct/implant-critic",
 	"POST /api/imaging/daemon/config",
 	"POST /api/imaging/daemon/start",
@@ -1136,7 +1208,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/imaging/local-offline/register",
 	"POST /api/imaging/local-offline/sync-queue",
 	"POST /api/imaging/studies/:param/bind-tooth",
-	"POST /api/imaging/studies/:param/measurements",
 	"POST /api/imaging/studies/auto-bind-scan",
 	"POST /api/imports/patients/preview",
 	"POST /api/imports/torture/commit",
@@ -1163,8 +1234,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/integrations/calendar-sync/config",
 	"POST /api/integrations/calendar-sync/feed-url/rotate",
 	"POST /api/integrations/calendar-sync/probe",
-	"POST /api/integrations/calendar-sync/pull",
-	"POST /api/integrations/calendar-sync/push",
 	"POST /api/invoices/validate-plan",
 	"POST /api/lab-exchange/sla-alerts/scan",
 	"POST /api/lab-orders/:param/mark-installed",
@@ -1200,11 +1269,7 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/migration/dicom/inspect",
 	"POST /api/migration/import",
 	"POST /api/migration/run",
-	"POST /api/mobile/publish",
 	"POST /api/network/clearing/warranty-remake-recharge",
-	"POST /api/network/lan-mesh/handshake",
-	"POST /api/network/lan-mesh/mutations",
-	"POST /api/network/lan-standby/heartbeat",
 	"POST /api/network/mesh/auto-join/rotate",
 	"POST /api/odontogram/tooth-state",
 	"POST /api/onboarding/import/commit",
@@ -1228,8 +1293,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/periodontogram/snapshots/:param/close",
 	"POST /api/pharmacology/check-interactions",
 	"POST /api/pharmacology/prescriptions",
-	"POST /api/photo-bridge/barcode/:param",
-	"POST /api/photo-bridge/presign-put",
 	"POST /api/platform/api-keys",
 	"POST /api/prescriptions/:param/verify",
 	"POST /api/prescriptions/preview-html",
@@ -1263,7 +1326,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/sbp/verify-payload",
 	"POST /api/security/dlp/export-approvals",
 	"POST /api/security/dlp/export-approvals/challenge",
-	"POST /api/services/batch-reprice",
 	"POST /api/settings/backup/restore",
 	"POST /api/settings/catalog-seed-baseline",
 	"POST /api/settings/message-templates",
@@ -1285,9 +1347,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/sync/admin/replay",
 	"POST /api/sync/push",
 	"POST /api/sync/reconcile",
-	"POST /api/system/resource-governor/acquire",
-	"POST /api/system/resource-governor/release",
-	"POST /api/system/support-bundle",
 	"POST /api/telegram/account/confirm-qr",
 	"POST /api/telegram/account/disconnect",
 	"POST /api/telegram/account/request-code",
@@ -1299,9 +1358,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/telegram/bot/apply-preset",
 	"POST /api/telegram/bot/setup-webhook",
 	"POST /api/telegram/bot/test",
-	"POST /api/telegram/family/confirm-booking",
-	"POST /api/telegram/loyalty/nps",
-	"POST /api/telegram/loyalty/process-referral",
 	"POST /api/telegram/supervisor/bots/:param/reload",
 	"POST /api/telegram/surveys/evaluate-post-op",
 	"POST /api/telegram/treatment-plans/:param/installment-calc",
@@ -1323,7 +1379,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"PUT /api/appointments/:param",
 	"PUT /api/clinical/lab-orders/:param",
 	"PUT /api/clinical/lab-orders/:param/items/:param",
-	"PUT /api/clinical/lab-orders/:param/status",
 	"PUT /api/clinical/tasks/:param",
 	"PUT /api/documents/cis-fiscal-codes",
 	"PUT /api/finance/family/:param",
@@ -1332,7 +1387,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"PUT /api/integrations/aggregators/settings",
 	"PUT /api/integrations/booking-channels/:param",
 	"PUT /api/lab/orders/:param/items/:param",
-	"PUT /api/lab/orders/:param/status",
 	"PUT /api/leads/:param",
 	"PUT /api/licensing/subscription",
 	"PUT /api/outpatient/verify/:param/status",

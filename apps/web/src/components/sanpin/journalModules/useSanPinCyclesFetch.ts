@@ -105,18 +105,6 @@ export function useSanPinCyclesFetch(period: SanPinJournalPeriod) {
 				});
 			}
 
-			if (!res || !res.ok) {
-				try {
-					res = await fetch(`/api/sanpin/sterilization/cycles?period=${targetPeriod}`, {
-						headers: getDenteAuthHeaders(),
-					});
-				} catch (err) {
-					clientLogger.warn("[useSanPinCyclesFetch] Fallback endpoint fetch failed", {
-						error: String(err),
-					});
-				}
-			}
-
 			if (res && res.ok) {
 				const data: unknown = await res.json();
 				if (Array.isArray(data) && data.length > 0) {

@@ -64,7 +64,6 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 	registeredSterilizationApps.add(app);
 
 	// Журнал работы стерилизаторов: канонические циклы с изоляцией organizationId и Idempotency-Key
-	// (POST /api/sanpin/autoclave/cycles и GET /api/sanpin/sterilization/cycles оставлены для вызывающих в components/sanpin/**)
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sanpin/sterilization",
@@ -81,23 +80,6 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handleCreateSterilizationLog,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/autoclave/cycles",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleCreateSterilizationLog,
-	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/sanpin/sterilization/cycles",
-		permission: "inventory.read",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: ({ tx, organizationId, request }) =>
-			handleGetSterilizationLogs({ tx, organizationId, request }),
 	});
 
 	// Запуск партии автоклава (134°C / 2.15 бар или 121°C / 1.15 бар)
@@ -232,7 +214,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 	});
 	defineTenantMutation(app, {
 		method: "POST",
-		path: "/api/sterilization/autoclave-import",
+		path: "/api/sanpin/sterilization/autoclave-import",
 		permission: "inventory.write",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		idempotency: "optional_header",

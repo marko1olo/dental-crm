@@ -1,65 +1,172 @@
-# 🕸️ Том 05C — Топология Маршрутов, Сироты (`665`), Динамические `fetch(url)` (`314`), Клиентские Дубли (`302`) и `Wire to UI` (`H-57`)
+# 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 517`), Динамические `fetch(url)` (`314 → 16`), Клиентские Дубли (`322`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Статус:** 🟡 PARTIAL (**`H-57` Этап А `2647f6cbfd` ✅ + `H-57A` & `H-57B` Часть 1 ✅ `fb018d25`**: `dynFetchCount` `314→19`, `unparsedMethod` `7→0`, `uncalledInternal` `665→565`, удалено `37` 2FP-алиасов, починен `400` `?offset=0` в `studiesQueryHandler.ts`**; в работе: финал `H-57B`, `H-57C` и `H-57D`).
+> **Статус:** 🟡 PARTIAL (**`H-57` Этап А `2647f6cbfd` ✅ + `H-57A` & `H-57B` ч.1 `fb018d25` ✅ + `H-57B` ч.2 & `MINE-44` Архитектурный `--live` аудит ✅ (2026-12-15):** подключено сканирование `android/**`, `apps/cloud-relay/src/**`, `bin/**`, `packages/n8n-nodes-dente/nodes/**`; починена нормализация объединённых radix-параметров Fastify `:a|:b` и `--live` fallback на живой `apps/api/src/server.ts` через `tsx`; `dynFetchCount` **`314 → 19 → 16`**, `unparsedMethod` **`7 → 0`**, `uncalledInternal` **`665 → 565 → 517`** (`-148`), физически снесено **`49`** доказанных 2FP-алиасов (`37` в ч.1 + `12` в ч.2) и переключены 4 UI-алиаса `radiology`/`sanpin`; в работе: миграция старых lab-тестов, `H-57C` и `H-57D`).
 > **Диспетчер:** [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) | [`05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md#L239-L261) | Карточка: [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) (`H-57`) | Реестр: [`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md).
 
 ---
 
-## 1. Живой машинный срез (`node scripts/check-route-callers.mjs --all`, 2026-12-14)
+## 1. Живой машинный срез (`node scripts/check-route-callers.mjs --live`, 2026-12-15)
 
-| Метрика | Значение | Комментарий и первопричина |
-|---|---:|---|
-| Файлов сервера просмотрено | **1 183** *(было 1 165)* | Сканирование `apps/api/src/routes/**` (`routeRegistrar.ts`) |
-| Всего маршрутов `/api/*` (+ вне `/api`) | **1 504** (+ **128**) *(было 1 542)* | `-37` снесённых 2FP path-alias дублей; включает 6 префиксов плагинов |
-| Файлов клиента просмотрено | **10 076** *(было 10 004)* | Включён `electron/**`: **1 324** `fetch` (+41 в тестах), **529** вне `fetch` |
-| Легитимных внешних поверхностей (`classifySurface`) | **91** | `33` webhook, `19` S2S/1C/OpenAPI/ZTL, `11` public widget, `8` Mini App / shortlinks, `7` patient portal, `6` CalDAV/iCal, `3` DICOMweb, `3` OTA mobile, `1` health |
-| Внутренних маршрутов без статического вызывающего | **565** *(было 665, `-100`)* | Честная синхронизация `KNOWN_DEAD_ROUTES` (`-94` закрытых/удалённых, `+16` вскрытых методов), `EXIT=0` |
-| **`fetch(url)` с неразобранным динамическим адресом** | **19** *(было 314, `-94%`)* | **✅ `H-57A`:** AST-трассировка `*Api.ts` обёрток, `useClinicMutation`, `useMemo`/`useCallback`, `electron/**`, `RequestInit` |
-| Маршрутов с несколькими дублями вызова на клиенте | **313** *(было 302)* | Расширилось после раскрытия 314 скрытых обёрток → цель `H-57C` |
-| Вызовов с неразобранным HTTP-методом | **0** *(было 7)* | **✅ `H-57A`:** `SpreadAssignment` / локальный `requestInit` / `documentsApiClient.ts` полностью разобраны |
+| Метрика | Было (`2647f6cb` → `fb018d25`) | Стало (`MINE-44`) | Комментарий и первопричина |
+|---|---:|---:|---|
+| Файлов сервера просмотрено | `1 165 → 1 183` | **1 193** | Сканирование `apps/api/src/routes/**` + `server.ts` |
+| Статических маршрутов `/api/*` (+ вне `/api`) | `1 542 → 1 504` | **1 494** (+ **128**) | `-12` снесённых 2FP-алиасов в `H-57B ч.2` (итого `-49` за `H-57B`) |
+| **Живых маршрутов Fastify `--live` (без auto-HEAD)** | *не измерялось (dist устарел)* | **2 009** *(2 770 с `HEAD`)* | Реальный `createDenteApiApp()` / `printRoutes()`, `0` фантомных файлов! |
+| Живых маршрутов вне статики (`onlyLive`) | *неизвестно* | **518** | `183` вызываются UI, `83` внешние, **`293`** внутренние uncalled (циклы `for (const path of [...])` и `registerX(path)`) |
+| Фантомных/неподключённых файлов (`onlyStatic`) | *70 ложных из-за бага `:a\|:b`* | **0 фантомов** *(3 wildcard/шаблона)* | `GET /api/models/*`, `GET /api/radiology/*` (смонтированы в `routeRegistrar.ts:345`, сворачиваются `find-my-way`) + шаблон `/api/portal/:slug/${asset}` |
+| Файлов клиента просмотрено | `10 004 → 10 076` | **10 116** | `web=10 020`, `electron=68`, `android=9` (нативные без `assets/public`), `cloud-relay=15`, `cli/packages=4` |
+| Вызовов `fetch` (+ вне `fetch`) | `1 324` (+ `529`) | **1 323** (+ **616**) | `+41` тестовых; `+87` ссылок с `cloud-relay`, `bin`, `n8n` |
+| Легитимных внешних/служебных поверхностей (`classifySurface`) | `91` | **113** | Полная раскладка по 14 честным категориям (Класс A ниже) |
+| **Внутренних маршрутов без вызывающего (`KNOWN_DEAD_ROUTES`)** | `665 → 565` | **517** (`-48`, итого `-148`) | `EXIT=0`, храповик затянут строго вниз (`-9` удалённых dead-алиасов, `-6` найденных в `bin`/`n8n`, `-33` честный Класс A) |
+| **`fetch(url)` с неразобранным адресом (`dynFetchCount`)** | `314 → 19` | **16** (`-95%`) | Добиты default-param wrapper (`opgModelStorage.ts:179`), `useClinicMutation` (`useStaffChairScheduleDrafts.ts:64`), и внешние не-API зонды (`networkDeviceScanner`, 1C OData) |
+| Вызовов с неразобранным HTTP-методом | `7 → 0` | **0** | `100%` чистота |
+| Маршрутов с мульти-вызовами на клиенте (`H-57C`) | `302 → 313` | **322** (`181` с >1 прямым `fetch`) | `+9` из-за включения ссылок `cloud-relay/src` (напр. `POST /api/max/webhook`, `GET /api/health`) |
 
 ---
 
-## 2. Корневая анатомия «мёртвых» роутов (Почему это НЕ просто мусор, а 4 разных диагноза)
+## 2. Исчерпывающая 5-классовая архитектура всех маршрутов (Классы A / B / C / D / E)
 
-### Диагноз A. Ложные сироты из-за обёрток `*Api.ts` (`314` слепых `fetch(url)`)
-При миграциях UI-волн прямые `fetch("/api/...")` из компонентов переезжали в единые `*Api.ts` с общим помощником `requestJson(url, options)`. Текущий [`scripts/lib/route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs) ищет строковый литерал пути внутри самого `fetch(...)`, поэтому передача `url` аргументом в `requestJson("/api/marketing/promos")` порождает «неизвестный `fetch(url)`» и мгновенно выкидывает живой эндпоинт в список мёртвых (`+22` ложных долга в последнем прогоне).
+### Класс A — Ложные сироты: реально живые маршруты вне `apps/web/src` (закрыто `-39` в `MINE-44`, всего `113` поверхностей)
 
-**Топ-10 папок с неразобранным `fetch(url)` (`314`):**
-- `apps/web/src/components/copilot`: **38**
-- `apps/web/src/components/radiology`: **10**
-- `apps/web/src/components/booking`: **8**
-- `apps/web/src/services/ai`: **5**
-- `apps/web/src/components/lab`: **4**
-- `apps/web/src/services/hardware`: **4**
-- `apps/web/src/services/voice`: **4**
-- `apps/web/src/components/dicom`: **3**
-- `apps/web/src/components/sanpin`: **3**
-- Прочие `services/*` + `components/*` (`cashbox`, `inventory`, `shift`, `telephony`, `medlegal`, `billing`, `documents`, `egisz`, `loyalty`, `perio`, `warranty` и др.): **235**
+1. **Реальные вызывающие в репозитории вне `apps/web/src` (переведены из «мёртвых» в живые, `-6`):**
+   - **LAN Mesh CLI-узел [`bin/clinic-lan-node.mjs`](file:///C:/Clinic_MVP/dental-crm/bin/clinic-lan-node.mjs#L241-L471) (`-3`):** `GET /api/network/lan-mesh/handshake`, `POST /api/network/lan-mesh/handshake`, `POST /api/network/lan-mesh/mutations`.
+   - **Официальная нода n8n [`packages/n8n-nodes-dente/nodes/Dente/Dente.node.ts`](file:///C:/Clinic_MVP/dental-crm/packages/n8n-nodes-dente/nodes/Dente/Dente.node.ts#L293-L337) (`-3`):** `POST /api/acquiring/payments`, `POST /api/integrations/calendar-sync/push`, `POST /api/integrations/calendar-sync/pull`.
+   - **Cloud Relay [`apps/cloud-relay/src/chunkProtocol.ts`](file:///C:/Clinic_MVP/dental-crm/apps/cloud-relay/src/chunkProtocol.ts#L379-L429) и [`apps/cloud-relay/src/server.ts`](file:///C:/Clinic_MVP/dental-crm/apps/cloud-relay/src/server.ts#L145-L154):** подключён read-only скан (проксируемые `ALLOWED_RELAY_ROUTES` и вебхуки).
+   - **Android Capacitor (`android/app/src/main/**` без `assets/public`):** подключён парсер `extractNonJsApiReferences` для `.java`/`.kt`/`.xml`/`.json` (`MainActivity.java` — тонкий `BridgeActivity`, все UI-вызовы Android живут в `apps/web/src`).
+2. **Честно переклассифицированные не-UI поверхности в `classifySurface()` (`-33` из `KNOWN_DEAD_ROUTES`, итого `113`):**
+   - `29` — вебхуки чужих систем (`/webhook`, `/webhooks`, `/receipts/`)
+   - `16` — S2S-интеграции (`1C CommerceML`, `OpenAPI BI`, партнёры ЗТЛ `/api/lab-exchange/partner/*`)
+   - `13` — Telegram Mini App / Bot / короткие ссылки (`/api/telegram/webapp/*`, `/api/telegram/family/*` & `/api/telegram/loyalty/(nps|process-referral|referral-link)` — подтверждено `allowTelegramWebApp: true` в [`telegramReferralActionHandlers.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/telegramBotLoyalty/telegramReferralActionHandlers.ts#L484-L683), `/api/p/*`, `/api/g/*`)
+   - `11` — публичный виджет записи (`/api/public/*`, `/api/v1/public/*`)
+   - `11` — служебные health/metrics/diagnostics (`GET /api/system/health/detailed`, `metrics`, `local-bridges/readiness`, `resource-governor/*`, `single-session-enforcements`, `POST /api/system/support-bundle`, `GET /api/hardware/health`, `GET /api/telegram/health` — вызывается из [`deploy/docker-compose.telegram-bot.yml:21`](file:///C:/Clinic_MVP/dental-crm/deploy/docker-compose.telegram-bot.yml#L21), `GET /api/pharmacology/warmup-status`)
+   - `7` — портал пациента (`/api/portal/*`)
+   - `6` — демо/песочница (`/api/demo/*`, `POST /api/auth/demo/seed`)
+   - `6` — Zero-Brick Fleet daemon (`/api/fleet/nodes`, `heartbeat`, `releases/check`, `upgrade-events`)
+   - `4` — внешний календарь CalDAV / iCal
+   - `3` — DICOMweb (внешние КТ/RVG-станции)
+   - `3` — мобильный OTA + CI/CD publish (`POST /api/mobile/publish` — `requireSuperadmin` в [`mobileOta.ts:543`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/mobileOta.ts#L543-L553))
+   - `2` — Photo Bridge смартфон-камера (`POST /api/photo-bridge/barcode/:param`, `presign-put` — в `ALLOWED_RELAY_ROUTES` [`chunkProtocol.ts:383`](file:///C:/Clinic_MVP/dental-crm/apps/cloud-relay/src/chunkProtocol.ts#L383))
+   - `1` — Warm Standby heartbeat (`POST /api/network/lan-standby/heartbeat`)
+   - `1` — публичные статические ассеты (`GET /api/radiology/*`, `GET /api/models/*` — [`publicAssetsRoutes.ts:376-392`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/publicAssetsRoutes.ts#L376-L392))
 
-### Диагноз B. Исторические Path-Alias клоны и 2FP дубли маршрутов (реальный мусор сервера)
-Один и тот же хендлер исторически регистрировался под 2–5 разными URL-префиксами одновременно вместо одного канонического пути:
-1. **`imaging` vs `radiology` (`29` роутов в [`studiesRegistration.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/imaging/modules/studiesRegistration.ts#L41-L89)):**
-   - `/api/imaging/studies` + `/api/radiology/studies` + `/api/patients/:patientId/studies` + `/api/patients/:patientId/imaging/studies` + `/api/patients/:patientId/radiology/studies` (то же самое для `:id`, `viewer-session`, `measurements`, `bind-patient/tooth/visit`).
-   - **Баг контракта, вскрытый W11 (`400 ValidationError` на живой БД):** клиент `RadiologyModule` вызывает `GET /api/imaging/studies?limit=50&offset=0`, тогда как [`studiesQueryHandler.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/imaging/modules/studiesQueryHandler.ts#L11-L22) использует `querySchema.strict()` только с `limit` и `cursor` (без `offset` -> HTTP `400`).
-2. **Стерилизация / СанПиН (`19` роутов в [`sterilizationRoutes.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts#L67-L340)):** 4 параллельных семейства (`/api/sanpin/sterilization*`, `/api/sanpin/autoclave/cycles`, `/api/sterilization/*`, `/api/sanpin/sterilization-cycles/*`).
-3. **Пародонтограмма (`perio`):** [`visitPerioRoutes.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/visits/visitPerioRoutes.ts#L226-L273) дублирует `GET/PUT/POST` (`/api/visits/:visitId/perio` ⇄ `/api/clinical/visits/:visitId/perio`), параллельно существуют `routes/periodontogram/*` (`snapshots`, `draft`, `sites`, `teeth`) и часть `aestheticOrthoPerioRoutes.ts` (`9` без вызывающих).
-4. **ЗТЛ / Наряды ([`routes/lab/`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/lab/)):** [`orderItemsRoutes.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/lab/orderItemsRoutes.ts) (`8`), [`pipelineRoutes.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/lab/pipelineRoutes.ts) (`9`), [`orderStatusPatchRoutes.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/lab/orderStatusPatchRoutes.ts) (`6`) + алиасы `/api/lab/orders`, `/api/clinical/lab-orders`, `/api/dental-lab/orders`.
-5. **Следующий этап записи ([`appointmentsMutationRoutes.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/appointments/appointmentsMutationRoutes.ts#L863-L876)):** двойная регистрация `POST /api/appointments/:appointmentId/next-stage` и `POST /api/schedule/appointments/:appointmentId/next-stage`.
-6. **Прочие крупные скопления в `uncalledByFile` (`Top-15` файлов):** `supplyEdoRoutes.ts` (`12`), `telegramStatusRoutes.ts` (`11`), `fiscal/receiptRoutes/index.ts` (`10`), `pricelist/routeHandlers.ts` (`10`), `egisz/outboxRoutes.ts` (`9`), `whitelabelRoutes.ts` (`9`), `aiModelsSyncRoutes.ts` (`7`), `aggregatorsRoutes.ts` (`7`), `calendarSyncRoutes.ts` (`7`), `omnichannelBots/index.ts` (`7`), `sync/index.ts` (`7`), `dmsAndCorporateRoutes.ts` (`7`).
+---
 
-### Диагноз C. Клиентские дубли вызова одного роута (`302` маршрута)
-Без единого SSOT `*Api.ts` / `@dental/shared/apiClient` одни и те же URL вызываются в десятках компонентов напрямую:
-- `15×` `GET /api/clinical/804n` | `15×` `GET /api/clinical/icd10` | `14×` `GET /api/emr/templates`
-- `12×` `GET /api/patients` | `12×` `GET /api/templates` | `12×` `POST /api/templates`
-- `11×` `GET /api/clinical/nomenclature` | `11×` `POST /api/patients`
-- `9×` `GET /api/imaging/studies` | `9×` `GET /api/ws/schedule`
-- `8×` `POST /api/imaging/studies` | `8×` `POST /api/patients/:param/tooth-states/batch`
-- `7×` `POST /api/documents` | `7×` `GET /api/imaging/studies/:param/file`
-- `6×` `GET /api/documents`, `GET/PUT /api/settings/preferences`.
+### Класс B — Реальный мусор сервера: 2FP path-alias дубли (снесено `49`, остаток к зачистке)
 
-### Диагноз D. Реально недоподключённые backend-фичи (`Wire to UI`) & Electron/Android-only клиенты
-Серверные ручки, написанные в волнах `V3 / W17 / W18 / W24 / EGIZ / EDO / WhiteLabel`, для которых UI ещё не прикручен или клиент живёт в `electron/**` / `apps/mobile/**` (вне корня `apps/web/src`, либо выносимых в `08M..08P`).
+#### ✅ Выполнено в `H-57B ч.1` (`fb018d25`, `-37`) + `H-57B ч.2` (`MINE-44`, `-12` = итого `-49` алиасов):
+- **Радиология (`-4` в ч.2):** удалены `GET /api/radiology/studies`, `POST /api/imaging/studies/:id/measurements`, `PATCH /api/imaging/studies/:id/bind-tooth`, `PATCH /api/imaging/studies/:id/bind-visit` из [`studiesRegistration.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/imaging/modules/studiesRegistration.ts); удалены 2 мёртвых fallback-вызова в [`useRadiologyArchiveLogic.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/archive/modules/useRadiologyArchiveLogic.ts).
+- **Стерилизация / СанПиН (`-2` + `1` канонизация в ч.2):** удалены `POST /api/sanpin/autoclave/cycles` и `GET /api/sanpin/sterilization/cycles` из [`sterilizationRoutes.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts); переключены [`SanPinSterilizationJournal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/SanPinSterilizationJournal.tsx), [`useSanPinCyclesFetch.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/journalModules/useSanPinCyclesFetch.ts); `POST /api/sterilization/autoclave-import` канонизирован в `POST /api/sanpin/sterilization/autoclave-import` ([`AutoclaveLogImportCard.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/AutoclaveLogImportCard.tsx) + [`waveH2DeltaH6HardwareBridges.test.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/tests/routes/waveH2DeltaH6HardwareBridges.test.ts)).
+- **Прейскурант (`-2` в ч.2):** удалены 0-caller алиасы `GET /api/pricelists` и `POST /api/services/batch-reprice` из [`pricelist/routeHandlers.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/pricelist/routeHandlers.ts).
+- **ЗТЛ / Наряды (`-4` в ч.2):** удалены 0-caller алиасы `PATCH/POST /api/clinical/lab-orders/batch-status` и `PUT /api/{clinical/lab-orders,lab/orders}/:id/status` из [`orderStatusPatchRoutes.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/lab/orderStatusPatchRoutes.ts).
+
+#### 🗑️ Оставшиеся 2FP-алиасы на снос (Транш `H-57B ч.3` — требует миграции старых API-тестов):
+1. **В статическом списке `517` (`~44` 2FP-алиаса):**
+   - `routes/lab/*` (`18`): `/api/clinical/lab-orders*` (`16`) и `/api/lab-orders/:id/(pay|mark-installed)` (`2`) — **0 вызовов в UI/Electron/Android/Relay**, но вызываются из 11 старых интеграционных тестов (`redteamFixerSurgeonLab.test.ts`, `cashLabPaymentKopecks.test.ts`, `deepRoutesPrivacyAudit.test.ts`, `wave10PerimeterAndMedicalSecrecyPenetration.test.ts`, `labOrderMoney.test.ts` и др.). Перевести тесты на канонические `/api/lab/orders/*` → снести все `18`.
+   - `routes/egisz/outboxRoutes.ts` (`4`): `/api/clinical/egisz/outbox/*` (дубли к `/api/egisz/outbox/*`).
+   - `routes/appointments/appointmentsMutationRoutes.ts` (`4`): `GET /api/schedule`, `PUT /api/appointments/:id`, `PUT/PATCH /api/schedule/appointments/:id` (канон: `GET /api/appointments`, `PATCH /api/appointments/:id`).
+   - `routes/odontogram/` (`4`): `GET /api/odontogram/patient/:id`, `GET /api/patients/:id/odontogram`, `GET /api/odontogram/tooth-history/:p/:t`, `GET /api/patients/:id/tooth-states/history`.
+   - `routes/telephony/index.ts` (`4`): алиасы с `:organizationId` в URL (`/:orgId/outbound`, `/:orgId/outbound-call`, `/:orgId/calls/:id/transcript`).
+   - Прочие дубли (`10`): `GET /api/my-earnings` (дубль `/api/doctor/my-earnings`), `POST /api/billing/sbp/verify-payload` (дубль `/api/sbp/verify-payload`), `POST /api/patients/recall-candidates/:id/status` (дубль `/api/recalls/:id/status`), `DELETE /api/staff/:id` (дубль `/api/settings/staff/:id`), `PUT /api/clinical/tasks/:id` (дубль `/api/tasks/:id`), `GET /api/documents/templates*` (дубль `/api/document-templates*`), `POST /api/cash/refund` (дубль `/api/fiscal/refund`).
+2. **Вскрытые `--live` в циклах `for (const path of [...])` (`293` внутренних uncalled live-only роутов):**
+   - **НЕ мусор (`25`):** `POST/PUT/PATCH/DELETE` 403-блокеры иммутабельности 152-ФЗ в [`audit.ts:472-505`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/audit.ts#L472-L505).
+   - **2FP-алиасы `/api/v1/*` (`~68`):** параллельные `/api/v1/` к `/api/` в `treatmentPlanRoutes.ts`, `clinicalBundlesRoutes.ts`, `agentSessionRoutes.ts` (`/api/copilot/sessions` vs `/api/v1/copilot/sessions` vs канонический `/api/agent/sessions`), `billingRoutes`, `expenses`, `finance`, `orthodontics`, `patients/relationships`, `schedule/leases`.
+   - **2FP-алиасы Кассы/Фискала (`~42`):** 4-кратное размножение `/api/cash/*` ⇄ `/api/cashbox/*` ⇄ `/api/fiscal/*` ⇄ `/api/finance/*` в `shiftLifecycleRoutes.ts`, `receiptRoutes/index.ts`, `cashboxPaymentRoutes.ts`.
+   - **2FP-алиасы Склада (`~56`):** дублирование `/api/inventory/:orgId/*` vs `/api/inventory/*` vs `/api/treatment-consumables/*`.
+   - **Прочие `--live` алиасы (`~48`):** `/api/telephony/:organizationId/*`, `/api/crypto/*` (дубль `/api/cryptopro/native/*`), `/api/settings/clinic-profile` (дубль `/api/settings/clinic/profile`), `/api/perio/:id` (дубль `/api/periodontogram/:id`), `/api/dsd/*` (дубль `/api/aesthetic/dsd/*`), `/api/installments/contracts` (дубль `/api/installments`).
+   - **Реальные неподключённые `Wire to UI` внутри `--live` (`~54`):** `POST /api/agent/proactive/(approve|reject|dismiss-alert)`, `POST /api/imaging/cbct/stl-registration`, `POST /api/patients/:id/treatment-plans/:planId/(price-freeze|discount-mode)`, `POST /api/schedule/(day-confirmations|tomorrow-reminders)/dispatch`, `POST /api/orthodontics/:id/(aligners/issue-set|stages/advance)`.
+
+---
+
+### Класс C — Живой готовый Backend без UI-проводов (`~473` из `517` статических маршрутов)
+
+Честное разделение на **`PILOT-0` (`H-57D`, нужно подключить в боевой UI до пилота)** и **`future_horizon_api` (`V3/V4`, не блокирует пилот и НЕ является гнилью)**:
+
+#### 1. Приоритет `PILOT-0` / `H-57D` (`~125` маршрутов — реальные пробелы UI)
+| Бизнес-домен | Кол-во | Ключевые маршруты | Целевое место в UI |
+|---|---:|---|---|
+| **Авторизация и сессии** | **8** | `GET /api/auth/sessions`, `POST /api/auth/sessions/revoke-all`, `POST /api/auth/logout`, `GET /api/auth/status`, `POST /api/auth/clinic/set-password`, `POST /api/auth/staff/set-pin`, `POST /api/auth/setup/init`, `GET /api/staff/:id/sessions` | `Настройки → Безопасность и сессии` + кнопка «Выйти на всех устройствах» |
+| **Касса, ККТ и авансы** | **18** | `GET /api/fiscal/queue`, `POST /api/fiscal/queue/:id/retry`, `retry-all`, `POST /api/fiscal/correction*` (`3`), `GET /api/fiscal/x-report`, `POST /api/fiscal/devices/test-connection`, `POST /api/fiscal/validate`, `GET /api/cashbox/patients/:id/balance`, `POST .../advance/(credit|debit)`, `POST .../retry-fiscalize`, `GET /api/cash/expense-reasons`, `GET /api/billing/fiscal-queue/pending` | `Касса → Очередь чеков ККТ / Коррекция / X-отчёт` + `Карта пациента → Баланс и аванс` |
+| **Семейный счёт** | **4** | `GET/PUT/DELETE /api/finance/family*` | `Карта пациента → Семейный депозит` |
+| **ЭМК, приём и техкарты (BOM)** | **16** | `GET/PUT /api/pricelist/:id/bom`, `GET /api/pricelist/(categories|export)`, `GET/POST /api/visits/:id/consumables`, `POST /api/visits/:id/(apply-plan-items|complete-work-order)`, `GET/POST /api/visits/:id/photo-protocol`, `GET/POST/PUT /api/visits/:id/perio`, `GET /api/appointments/:id/visit`, `GET /api/outpatient/verify*` (`3`) | `Приём / ЭМК` (вкладки Расходники, Фотопротокол, Пародонтограмма) + `Прейскурант → BOM` |
+| **Карта пациента и рекламации** | **12** | `GET/POST/PUT/DELETE /api/patients/:id/tickets*`, `PUT/DELETE /api/patients/:id/reclamations/:id`, `POST .../formal-response`, `POST .../vkk-invitation`, `GET /api/patients/archive-reasons`, `POST /api/patients/:id/unarchive`, `POST /api/patients/:id/reveal-phone`, `POST /api/patients/:id/consents/share-link` | `Карта пациента → Архив / Рекламации / Согласия` |
+| **СанПиН и ЦСО (индикаторы/журналы)** | **16** | `GET/POST /api/sanpin/sterilization/daily-tests`, `POST .../pso-tests`, `scan`, `link`, `generate-barcode`, `unseal`, `GET/POST /api/registers/temperature-humidity/*` (`4`), `GET/POST /api/registers/emergency-biohazard`, `GET/POST /api/registers/(sanpin|regulatory-export|sanpin/shift-close)`, `DELETE .../bactericidal|pso` | `СанПиН / ЦСО` (доподключить кнопки «Ежедневный тест», «Сканер пакетов», «Температурный журнал», «Экспорт») |
+| **Настройки, бэкапы, шаблоны, чат** | **15** | `GET /api/settings/backup/list`, `POST /api/settings/backup/restore`, `CRUD /api/settings/message-templates` (`4`), `POST /api/staff-chat/read`, `GET/PATCH /api/workspace/(chairs|profile)`, `DELETE /api/waitlist/:id`, `GET/POST /api/document-templates/(variables|:id|:id/render)`, `GET /api/documents/:id/treatment-plan-pdf`, `POST /api/documents/pep-sms/(send|verify)` | `Настройки → Резервные копии / Шаблоны`, `Чат персонала` (`W12B2`), `Документы` |
+| **AI Copilot (режимы и проактивность)** | **6** | `GET /api/agent/tools`, `GET /api/agent/proactive/pending`, `POST /api/agent/sentinel/analyze`, `POST /api/agent/tier0/route`, `POST /api/agent/mcp/:id/call`, `POST /api/agent/offload-research` | `DentaAssistantDrawer` + `Настройки ИИ` |
+| **Оборудование, ресепшен и экспорт** | **12** | `PUT/DELETE /api/hardware/devices/:id`, `GET /api/hardware/devices/probe-tcp`, `GET /api/export/(leads|patients|pricelist)`, `GET /api/schedule/(slots|workplaces)`, `GET /api/shifts/status`, `GET /api/attachments/:id/download`, `GET/POST /api/communications/chats/:id/(lock|unlock|heartbeat|lock-status)` | `Настройки → Оборудование`, `Омниканальный чат`, `Экспорт CSV` |
+| **Остальные мелкие CRUD-хвосты** | **18** | `PATCH/DELETE /api/clinical/rules/:id`, `DELETE /api/anesthesia/logs/:id`, `GET /api/tasks/presets`, `DELETE/PATCH/PUT /api/tasks/:id`, `POST /api/audit/events`, `GET /api/staff/(extended|:id/profile)`, `POST /api/staff/(evaluate-password|validate-duplicates)`, `GET /api/speech/chunks`, `GET /api/v1/speech/live/status`, `GET /api/ai/recognition-jobs`, `POST /api/invoices/validate-plan`, `GET /api/catalogs/(teeth|tooth-defects/tree|mkb/categories/tree)` | По профильным экранам (задача `H-57D`) |
+
+#### 2. Горизонт `V3 / V4` — `future_horizon_api` (`~348` маршрутов: готовый сервер, не нужен в `PILOT-0`)
+- **Снабжение и ЭДО/УПД (`supplyEdoRoutes.ts` `12` + `edoGatewayRoutes.ts` `5` = `17`):** прогнозы закупок, поставщики, УПД-парсинг/генерация, ЭДО-шлюз.
+- **ДМС-клиринг и корпоративные B2B-договоры (`dmsAndCorporateRoutes.ts` `7` + `dmsRegistries` `6` + `claimApproval` `3` + `policyQuery` `3` + `guaranteeLetters` `4` = `23`):** реестры ДМС, МЭЭ-дефекты, гарантийные письма, ежемесячные акты.
+- **Финансовая броня, Fraud Audit, Analytics Warehouse и доп. отчёты (`financialArmor` `6` + `fraudAudit` `3` + `warehouseAnalytics` `3` + `reports/*` `8` + `analytics/*` `5` + `reconciliation/integrity` `1` = `26`):** корректировочные записки, сверка эквайринга, когорты/LTV, кассовый прогноз.
+- **Агрегаторы записи, СНГ-мультивалютность, CalDAV-синхронизация, DaData (`aggregators` `7` + `currency` `5` + `calendarSync` `5` + `bookingHub` `3` + `dadata` `3` + `yandex-calendar` `1` + `cis-fiscal-codes` `2` = `26`).**
+- **ЕГИСЗ N3.Health PIX/EMK/EventLog/NSI + РЭМД + DSS (`n3/*` `10` + `egisz/outbox` `4` + `visitCdaExport` `1` + `medlegal/dss-sign` `1` = `16`).**
+- **Омниканальные боты, Telegram Account/Billing/Supervisor/Presets и WABA (`telegram/*` `22` + `omnichannelBots` `8` + `whatsapp/*` `3` + `communications/bridges|campaigns|templates` `4` = `37`).**
+- **Специализированные студии V3: Пародонтограмма v2 (`10`), Ортодонтия и курсы ЗоЗПП (`8`), Импланты ISQ/паспорта (`6`), Педиатрия (`4`), Рецепты и Фармакология (`10`), Хирургия (`2`), 3D/Интраоральные сканы/DICOM-сервер и offline-буфер (`17`) = `57`.**
+- **Лояльность, Маркетинг, Лиды, Revenue Autopilot (`loyalty/*` `12` + `marketing/*` `6` + `leads/*` `4` + `revenue/*` `3` + `recalls` `2` = `27`).**
+- **Миграция данных из старых CRM, Torture-импорты, Sync Admin DLQ/Replay (`migration/*` `10` + `imports/*` `5` + `onboarding/import` `2` + `sync/admin|push|reconcile` `7` = `24`).**
+- **White-Label Mobile App Builder (`4`), Open Platform API Keys (`3`), Лицензирование (`3`), DLP Shield (`6`), МДЛП (`6`), Эквайринг/Сбербанк POS/Cloud ККТ (`14`), Сеть филиалов (`2`), ЗТЛ SLA/items/events/pipeline (`17`), Индикаторные/сервисные хвосты (`30`) = `85`.**
+
+---
+
+### Класс D — `322` маршрута с клиентскими дублями (`H-57C` Zero-Guessing план консолидации)
+
+> **Ключевой архитектурный инсайт:** из `322` маршрутов с >1 обращением **только `181`** имеют >1 прямой `fetch(...)`. Топ-7 позиций по общему числу обращений (`804n`, `icd10`, `emr/templates`, `templates`, `nomenclature`, `ws/schedule`) имеют `0–1` `fetch` и `11–15` строковых ключей в 4 файлах кэша (`apiCache/*`, `statutoryCatalogCache.ts`, `wsUrlResolver.ts`) — их нужно свести к **единым константам `API_ENDPOINTS`** без переписывания сети!
+
+**Топ-20 целей консолидации `H-57C` (`181` реальных `fetch`-дублей → `<= 30`):**
+
+| # | Маршрут | Всего (`fetch` / `ref`) | Текущие разбросанные клиенты | Целевой SSOT фасад (`H-57C`) |
+|---:|---|---:|---|---|
+| 1 | `GET /api/clinical/804n` | **16** (`1` / `15`) | `apiCache/{cacheEngineCore,catalogWarmup,persistentStorage}.ts`, `statutoryCatalogCache.ts` | Единый `STATUTORY_CATALOG_URLS` в `services/storage/statutoryCatalogCache.ts` |
+| 2 | `GET /api/clinical/icd10` | **16** (`1` / `15`) | Те же 4 файла кэша | Единый `STATUTORY_CATALOG_URLS` |
+| 3 | `GET /api/emr/templates` | **14** (`0` / `14`) | Те же 4 файла кэша | Единый `STATUTORY_CATALOG_URLS` |
+| 4 | `GET /api/templates` + `POST /api/templates` | **13** / **12** (`1` / `12`) | Те же 4 файла кэша | Единый `STATUTORY_CATALOG_URLS` |
+| 5 | `GET /api/ws/schedule` | **13** (`0` / `13`) | `wsUrlResolver.ts` + 7 прямых хуков (`NotificationBell`, `useOdontogramSync`, `useScheduleRealtime`, `useSoftPresence` и др.) | Всегда `resolveScheduleWsUrl()` из `lib/wsUrlResolver.ts` |
+| 6 | `GET /api/clinical/nomenclature` | **11** (`0` / `11`) | 4 файла кэша | Единый `STATUTORY_CATALOG_URLS` |
+| 7 | **`GET /api/imaging/studies`** | **11** (`9` / `2`) | `useToothScanThumbnail`, `useRadiologyArchiveLogic`, `useCtSelector`, `useRadiationSafetyRegistry`, `useImagingQueries`, `odontogramApiClient`, `patientsApi`, `visitApi` | **`services/imagingApi.ts` (`fetchImagingStudies`)** |
+| 8 | **`POST /api/patients/:param/tooth-states/batch`** | **11** (`9` / `2`) | `odontogramApiBatchSync` (`3×`), `formulaSyncService`, `visitCompletionPipeline`, `useImagingQueries`, `imagingApi`, `visitApi`, `demoInteractiveSimulation` | **`services/odontogramApiClient.ts` (`batchSaveToothStates`)** |
+| 9 | **`GET /api/patients`** | **11** (`8` / `3`) | `Omnibar`, `StudyPatientBindControlModal`, `usePatientIntake`, `dicomAndCtApi`, `shiftClosingApi`, `surgeryHubApi`, `usePatientsQuery`, `patientsApi` | **`services/patientsApi.ts` (`searchPatients` / `usePatientsQuery`)** |
+| 10 | **`POST /api/patients`** | **11** (`8` / `3`) | `usePatientIntake`, `useDrawerPatientIntake`, `useIncomingCallPopupController`, `CitoEmergencyIntakeModal` (`2×`), `usePatientCoreSave`, `patientsApi`, `scheduleApi` | **`services/patientsApi.ts` (`createPatient`)** |
+| 11 | `GET /api/health` | **10** (`5` / `5`) | `environmentDetector`, `lanProbeCore`, `systemStatusApi`, `networkConnectivity`, `electron/*`, `cloud-relay` | `services/systemStatusApi.ts` (Web) |
+| 12 | **`POST /api/imaging/studies`** | **9** (`7` / `2`) | `directRvgFileValidation`, `useHotFolderEmrDispatcher`, `radiologyExportService`, `useSensorViewerExportProtocol`, `useImagingQueries`, `imagingApi`, `mediaSyncQueue` | **`services/imagingApi.ts` (`uploadImagingStudy`)** |
+| 13 | **`POST /api/documents`** | **7** (`5` / `2`) | `useDocumentStudioSignAndIssue`, `blankPrintActions`, `medlegalApi`, `useDocumentCreation`, `useTreatmentContractActions` | **`services/documentsApi.ts` (`createClinicDocument`)** |
+| 14 | `GET /api/imaging/studies/:param/file` | **7** (`0` / `7`) | 6 компонентов строят URL вручную (`ToothDrawerRvgAccordion`, `DicomViewerModal`, `useToothScanThumbnail`, `useVisitDiagnosticsTab` и др.) | `buildImagingStudyFileUrl(id)` в `services/imagingApi.ts` |
+| 15 | **`POST /api/patients/:param/tooth-states/:param/endo`** | **7** (`4` / `3`) | `OdontogramModalsLayer`, `endoClinicalIntegrationBridge`, `endoApi`, `visitApi` | **`services/endoApi.ts`** |
+| 16 | **`GET` & `PUT /api/settings/preferences`** | **7** / **7** (`3` / `4`) | `preferenceHelpers.ts`, `uiRenderHelpers.tsx`, `themePreferences.ts`, `uiPreferencesConstants.ts`, `PreferencesHelpers.ts` | Единый `services/uiPreferencesApi.ts` |
+| 17 | **`POST /api/settings/staff`** | **6** (`6` / `0`) | `useScheduleChairDoctorOps`, `useStaffAddForm`, `useStaffSettingsLogic`, `scheduleApi` | **`components/settings/staffMutationRequest.ts`** |
+| 18 | **`PUT /api/sanpin/sterilization/equipments/:param`** | **6** (`5` / `1`) | `sterilizerDecommissionActions`, `sterilizerEquipmentFormApi`, `SterilizerFleetManager` | **`components/sanpin/sterilizerEquipment/sterilizerEquipmentFormApi.ts`** |
+| 19 | **`PATCH /api/appointments/:param`** | **5** (`5` / `0`) | `PendingOnlineBookingsModal`, `useQuickBookingSubmit`, `useAppointmentMutations`, `communicationsApi`, `scheduleApi` | **`services/scheduleApi.ts` (`patchAppointment`)** |
+| 20 | **`GET /api/lab/orders` & `PATCH .../status`** | **5** / **5** (`4–5` / `0–1`) | `DentalLabOrdersView`, `useLabOrdersData`, `useDentalLabStudioState`, `patientsApi`, `scheduleApi` | **`services/labOrdersApi.ts`** |
+
+---
+
+### Класс E — Вскрытые архитектурные дефекты роутинга и безопасности
+
+1. **Баг обрезки Fastify radix-параметров `:a|:b` в `normalizeRoutePath()` — ✅ ПОЧИНЕН (`MINE-44`):**
+   - `printRoutes()` склеивает параметры с разными именами на одном уровне дерева как `:patientId|:id`. Старый `normalizeRoutePath` резал такой путь на `:param|:param` → обрубал хвост, создавая `70` ложных `onlyStatic` и `~190` ложных коллизий. Исправлено регулярным выражением `/:[A-Za-z_][A-Za-z0-9_]*(?:\|:[A-Za-z_][A-Za-z0-9_]*)*/g` + добавлен регрессионный тест.
+2. **Нерабочий `--live` при устаревшем `apps/api/dist` — ✅ ПОЧИНЕН (`MINE-44`):**
+   - `scripts/check-route-callers.mjs --live` теперь автоматически подхватывает живой `apps/api/src/server.ts` через read-only `tsx` без перезаписи `dist` и отфильтровывает авто-`HEAD` Fastify.
+3. **Несогласованные имена URL-параметров Fastify (9 объединённых radix-узлов `P2`):**
+   - Живой `printRoutes()` вскрыл `9` веток с разными именами одного параметра в одном префиксе:
+     - `/api/inventory/:organizationId|:itemId` (**повышенный риск:** `GET /api/inventory/:organizationId` и `DELETE /api/inventory/:itemId` делят один параметр!)
+     - `/api/treatment-consumables/:id|:organizationId` (тот же риск!)
+     - `/api/patients/:patientId|:id`
+     - `/api/finance/family/:familyGroupId|:id`
+     - `/api/clinical/implants/:installationId|:patientId|:id`
+     - `/api/ortho/courses/:patientId|:id`
+     - `/api/warranty/certificates/:patientId|:id`
+     - `/api/schedule/ical/doctor/:doctorId|:token`
+     - `/api/inventory/:organizationId|:itemId/rules/:serviceId|:ruleId`
+   - **Рекомендация:** при чистке `inventory`/`treatment-consumables` убрать устаревший `:organizationId` из URL (тенант всегда берётся из `principal.organizationId` по мандату `8bo`!) и унифицировать `:id` vs `:patientId`.
+4. **Конфликты `method + path` в Fastify:** **`0` реальных конфликтов** (`3` безобидных trailing-slash дубля `/api/public/booking[/]` и `/api/treatment-consumables[/]` `GET`/`POST`).
+5. **Покрытие `routeFactories` и аудит `definePublicRoute`:**
+   - `npm run check:route-factories = EXIT 0` (100% роутов на 5 фабриках, 0 потерянных `routeFactories`).
+   - Проверенные `definePublicRoute` вне `public/`/`portal/`/`auth/`/`health` обоснованы: статические справочники без ПДн (`outpatient.ts`, `pharmacology.ts`, `clinicalDiagnosisHandlers.ts`), 403-блокеры иммутабельности 152-ФЗ (`audit.ts`), `requireSuperadmin` (`mobileOta.ts:547`) и `resolveAuthorizedOrg({ allowTelegramWebApp: true })` (`telegramReferralActionHandlers.ts`).
+   - **Точечный флаг внимания (`P2`):** в [`outpatient.ts:33`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/outpatient.ts#L33) задано `allowUnverifiedHeaderRead: true` для read-ручек верификации ЭМК — перепроверить на закрытие в волне RBAC hardening.
+6. **Оставшиеся `16` динамических `fetch(url)` (`НЕИЗВЕСТНО`):**
+   - `13` — честные runtime-URL (бинарные/blob/presigned/аудио/внешние скачивания моделей: `activeAvifUrl`, `uploadUrl`, `att.url`, `sensorAcq.capturedImage`, `cleanUrl`, `raw16BitUrl`, `study.previewUrl`, `thumbnailUrl`, `streamUrl`, `nextTrack.streamUrl`, `dental3dSceneEngine.ts url`, `sttDownloader.cjs url`);
+   - `1` — сам глобальный перехватчик [`apiAuthFetch.ts:487`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/lib/apiAuthFetch.ts#L487) (`resilientFetch(rewritten.nextInput)`);
+   - `2` — внешние 1C OData зонды в `electron/src/migrationDbProbeHelpers.cjs:521` и `migrationLocalBridge.cjs:183`.
 
 ---
 
@@ -67,27 +174,23 @@
 
 | Поднаправление | Цель и точный скоуп | Критерий приёмки (DoD) |
 |---|---|---|
-| **`H-57A` ✅ DONE (`fb018d25`)** | AST-парсер [`scripts/lib/route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs) доучен (обёртки `*Api.ts`, `electron/**`, `RequestInit` / реэкспорты) + [`route-callers.test.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/tests/route-callers.test.mjs) | `dynFetchCount` **`314 → 19`**, `unparsedMethod` **`7 → 0`**, `7/7` PASS, `check:route-callers --all = EXIT 0` |
-| **`H-57B` 🟡 PARTIAL (`Часть 1 ✅ DONE fb018d25`)** | Снесено **`37`** 0-caller 2FP алиасов (`studiesRegistration` `-22`, `sterilizationRoutes` `-11`, `visitPerioRoutes` `-3`, `next-stage` `-1`) + **починен `?offset=0` `400→200`** в [`studiesQueryHandler.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/imaging/modules/studiesQueryHandler.ts); **хвост `Части 2`:** переключить 4 UI-алиаса (`useRadiologyArchiveLogic.ts:93,168` `GET /api/radiology/studies`, `SanPinSterilizationJournal.tsx:136` `POST /api/sanpin/autoclave/cycles`, `useSanPinCyclesFetch.ts:110` `GET /api/sanpin/sterilization/cycles`, `AutoclaveLogImportCard.tsx:126` `POST /api/sterilization/autoclave-import`) + `lab/*`, `pricelist`, `egisz`, `receiptRoutes` | `59/59` PG18 API PASS + `openapi:generate -- --check = 0`; после части 2 — ещё `-40..60` алиасов |
-| **`H-57C` (Консолидация `302` клиентских дублей)** | Убрать дублирующие прямые `fetch()` в UI, переведя `clinical/804n`, `clinical/icd10`, `emr/templates`, `patients`, `templates`, `imaging/studies`, `documents`, `preferences`, `sanpin/sterilization` в единые `*Api.ts` + `generatedClient` (Strict Type Contract, `staffToken || clinicToken`, UUIDv7 `Idempotency-Key`) | `multiCallRoutesCount` **`302 → <= 30`** (только легитимные SSOT/shared хелперы) |
-| **`H-57D` (`Wire to UI` V3/V4 эндпоинтов)** | Подключить к боевому UI реально недоподключённые живые фичи (`supplyEdo`, `whitelabel`, `egisz/outbox`, `dmsAndCorporate`, `aestheticOrthoPerioRoutes`, `financialArmorRoutes`, `calendarSync`, `staff-chat` после `W12B2`) либо при явной неактуальности до следующего эшелона зафиксировать в профильной карте | Оставшиеся внутренние мёртвые роуты: **`665 → <= 40 → 0`**, `KNOWN_DEAD_ROUTES` опустошён, `check:route-callers = EXIT 0` |
+| **`H-57A` ✅ DONE (`fb018d25` + `MINE-44`)** | AST-парсер [`scripts/lib/route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs) доучен на `web` + `electron` + `android` + `cloud-relay` + `bin` + `n8n`, `normalizeRoutePath` `:a\|:b`, `--live` через `tsx`, + [`routeTopologyAndLiveCallers6G.test.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/tests/routeTopologyAndLiveCallers6G.test.mjs) | `dynFetchCount` **`314 → 16`**, `unparsedMethod` **`7 → 0`**, `--live` работает на живом `createDenteApiApp()`, `check:route-callers = EXIT 0` |
+| **`H-57B` 🟡 PARTIAL (ч.1 ✅ + ч.2 ✅ = `-49` алиасов; ч.3 — миграция тестов)** | Снесено **`49`** 2FP-алиасов (`37` ч.1 + `12` ч.2: `studiesRegistration`, `sterilizationRoutes`, `pricelist`, `orderStatusPatchRoutes`) + переключены 4 UI-точки + канонизирован `/api/sanpin/sterilization/autoclave-import`; **ч.3:** мигрировать 11 старых тестов `lab`/`egisz`/`appointments`/`cashbox`/`inventory` и вычистить оставшиеся `~44` статических + `~214` `--live` алиасов | `69/69` PG18 API PASS в ч.2; после ч.3 — `0` 2FP-алиасов и `0` опасных `:organizationId\|:itemId` узлов |
+| **`H-57C` (Консолидация `181` прямых `fetch`-дублей из `322`)** | Свести Топ-20 дублей (см. таблицу Класса D) в единые `*Api.ts` фасады и `STATUTORY_CATALOG_URLS` (Strict Type Contract, `staffToken \|\| clinicToken`, UUIDv7 `Idempotency-Key`) | `multiFetchOnly` **`181 → <= 30`** |
+| **`H-57D` (`Wire to UI` для `~125` `PILOT-0` эндпоинтов)** | Подключить к UI реальные пробелы `PILOT-0` (сессии/logout, очередь ККТ/коррекция/X-отчёт, аванс/семейный счёт, BOM, фотопротокол/расходники приёма, СанПиН daily-tests, `staff-chat/read`, бэкапы); `~348` маршрутов `V3/V4` зафиксированы как `future_horizon_api` | `KNOWN_DEAD_ROUTES` **`665 → 517 → <= 350 (V3/V4 only) → 0`** |
 
 ---
 
 ## 4. Сопутствующий системный инвариант (RBAC-порядок и закрытый `PERMISSIONS`)
 
 Вскрыто в живой проверке при разборе [`signUkep.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/documents/signUkep.ts#L141-L275) и [`logsListRoute.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/anesthesia/logsListRoute.ts#L18):
-1. **Порядок `403` ДО криптографии / тяжёлой валидации:** проверка `404` существования документа и `403` RBAC (`evaluateClinicalAccess` / `assertRoutePermission`) обязана выполняться **до** `validateGostCmsPkcs7Signature` / `validateCertificateStatus` / парсинга вложений, чтобы бесправная роль (например, администратор-ресепшионист) не получала `400/422` до отсечения доступом (`403`) и не тратила CPU на подписи. Тяжёлая криптография и вычисления по-прежнему выполняются **вне** транзакции БД (`runReadTx` / `runWriteTx` короткими фазами).
-2. **Закрытый enum `PERMISSIONS` (`permissionMatrix.ts`):** `permission` в `defineTenantQuery`/`defineTenantMutation` и ручных проверках обязан строго совпадать с [`PERMISSIONS`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/security/permissionMatrix.ts) — запрещены придуманные строки вроде `"clinical.anesthesia.read"`, дающие расхождение между фабрикой (`"clinical.read"`) и телами обработчиков.
+1. **Порядок `403` ДО криптографии / тяжёлой валидации:** проверка `404` существования документа и `403` RBAC (`evaluateClinicalAccess` / `assertRoutePermission`) обязана выполняться **до** `validateGostCmsPkcs7Signature` / `validateCertificateStatus` / парсинга вложений, чтобы бесправная роль не получала `400/422` до отсечения доступом (`403`) и не тратила CPU на подписи. Тяжёлая криптография выполняется **вне** транзакции БД.
+2. **Закрытый enum `PERMISSIONS` (`permissionMatrix.ts`):** `permission` в фабриках обязан строго совпадать с [`PERMISSIONS`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/security/permissionMatrix.ts).
 
 ---
 
-## 5. Жёсткие предохранители против ложной «зелени» (`MINE-44` — обязательный протокол `H-57B ч.2..D`)
+## 5. Жёсткие предохранители против ложной «зелени» (`MINE-44`)
 
-Чтобы закрытие `check:route-callers` никогда не превратилось в бумажную иллюзию:
-1. **`EXIT 0` ≠ «0 мёртвых роутов» (`KNOWN_DEAD_ROUTES` = `565` строк):** храповик защищает лишь от *нового* мусора; реальная цель в [`H-57B ч.2 / C / D`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) — пошагово опустошить `KNOWN_DEAD_ROUTES` до **`0`** (через реальное удаление 2FP-дублей и `Wire to UI`).
-2. **Запрет удаления по одной лишь статике (Capacitor APK + `cloud-relay` + `--live` Fastify):** [`route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs) сканирует только `apps/web/src` и `electron/`. Перед сносом любого роута из `565` агент **ОБЯЗАН**:
-   - выполнить `batch_search` по **ВСЕМУ** репозиторию (`apps/`, `packages/`, `electron/`, **`android/`**, **`apps/cloud-relay/`**, `deploy/`);
-   - собрать API (`npm run build -w @dental/api`) и прогнать **`node scripts/check-route-callers.mjs --live --all`** (сверка с живой таблицей маршрутов Fastify, чтобы не пропустить динамически собранные пути).
-3. **Разбор `313` клиентских дублей (`H-57C`):** прямые повторяющиеся `fetch` одного URL (`15× 804n/icd10`, `14× emr/templates`, `12× patients/templates`) должны быть сведены в 1 SSOT `*Api.ts` / `generatedClient` (`313 → <= 30`), иначе расходится формат ошибок, заголовки и идемпотентность.
-4. **Сквозной пост-волновой `tsc` монорепо:** во время параллельных бэкенд-рефакторингов вроде `H-53` локальные коммиты проверяются скоуповым `tsc`, но **финальная приёмка этапа запрещена до полного зелёного `npm run typecheck:raw` (`0` ошибок в `@dental/shared`, `@dental/api` и `@dental/web`)**.
+1. **`EXIT 0` ≠ «0 мёртвых роутов» (`KNOWN_DEAD_ROUTES` = `517`):** храповик запрещает рост долга и требует удаления каждого закрытого маршрута. Цель `H-57B ч.3..D` — довести `PILOT-0` хвост до `0` и держать `V3/V4` под явной маркировкой `future_horizon_api`.
+2. **Мультиплатформенная проверка + `--live` обязательны перед любым сносом 2FP-алиаса:** [`route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs) сканирует `web`, `electron`, `android`, `apps/cloud-relay/src`, `bin`, `packages/n8n-nodes-dente/nodes`, а [`check-route-callers.mjs --live`](file:///C:/Clinic_MVP/dental-crm/scripts/check-route-callers.mjs) сверяется с реальным `createDenteApiApp()`.
+3. **Сквозной пост-волновой `tsc` монорепо:** локальные коммиты воркеров проверяются скоуповым `tsc`, финальная приёмка L1 — полным `npm run typecheck:raw` (`0` ошибок в `@dental/shared`, `@dental/api` и `@dental/web`).

@@ -123,7 +123,7 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 			if (sterilizerEquipmentId) body.sterilizerEquipmentId = sterilizerEquipmentId;
 			if (operatorName && operatorName.trim()) body.operatorName = operatorName.trim();
 
-			const res = await fetch("/api/sterilization/autoclave-import", {
+			const res = await fetch("/api/sanpin/sterilization/autoclave-import", {
 				method: "POST",
 				headers: {
 					...denteClinicalMutationHeaders(),

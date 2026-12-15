@@ -28,26 +28,6 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 		handler: async ({ tx, organizationId, request, reply }) =>
 			batchPatchLabOrdersHandler(request, reply, { organizationId, tx }),
 	});
-	defineTenantMutation(app, {
-		method: "PATCH",
-		path: "/api/clinical/lab-orders/batch-status",
-		permission: LAB_PATCH_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "optional_header",
-		schema: batchStatusSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			batchPatchLabOrdersHandler(request, reply, { organizationId, tx }),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/clinical/lab-orders/batch-status",
-		permission: LAB_PATCH_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "optional_header",
-		schema: batchStatusSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			batchPatchLabOrdersHandler(request, reply, { organizationId, tx }),
-	});
 
 	/**
 	 * PATCH /api/lab/orders/:id, /api/clinical/lab-orders/:id
@@ -63,12 +43,6 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 		headers: {
 			type: "object",
 			description: "Обновление статуса наряда ЗТЛ с проверкой organizationId и Idempotency-Key",
-		},
-	} as const;
-	const putStatusUpdateSchema = {
-		headers: {
-			type: "object",
-			description: "Обновление статуса наряда ЗТЛ (PUT-алиас) с проверкой organizationId и Idempotency-Key",
 		},
 	} as const;
 
@@ -109,28 +83,6 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 		authOptions: LAB_READ_AUTH,
 		idempotency: "optional_header",
 		schema: statusUpdateSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, tx }),
-	});
-
-	// PUT aliases for unified status updates
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/clinical/lab-orders/:id/status",
-		permission: LAB_PATCH_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "exempt_idempotent_put_or_delete",
-		schema: putStatusUpdateSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, tx }),
-	});
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/lab/orders/:id/status",
-		permission: LAB_PATCH_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "exempt_idempotent_put_or_delete",
-		schema: putStatusUpdateSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>
 			patchLabOrderHandler(request, reply, { organizationId, tx }),
 	});
