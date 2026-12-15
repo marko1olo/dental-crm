@@ -7,6 +7,8 @@ export {
 	createDenteApiApp,
 	startDenteApiServer,
 	setupProxyAndTunnels,
+	resolveLanTlsServerConfig,
+	startLanTlsServer,
 } from "./serverModules/index.js";
 export type * from "./serverModules/types.js";
 

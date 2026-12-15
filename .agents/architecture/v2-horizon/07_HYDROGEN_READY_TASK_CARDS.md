@@ -7,7 +7,7 @@
 
 ## 📊 Живой дашборд статусов карточек (`2026-12-14`, `HEAD = b6a563e1ae` + L1 wave)
 
-> **Счётчик (`62` карточки на `2026-12-14`):** ✅ `28+` (вкл. `H-2`, **`H-5A+B ✅`**, `H-7`, `H-8`, `H-9`, **`H-10+W11 ✅ DONE`**, `H-13`, **`H-15 ✅ DONE`**, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`, `H-33`, `H-49 P1+P2`, `H-42`, **`H-51 ✅ VERIFIED IN HEAD`**, **`H-53 ✅ DONE`**, **`H-54 ✅ DONE`**, **`H-62 ✅ DONE`**, `W07R`, `W18`, `W12D`, `W12A`, **`W12B2 ✅`**, `P0UiRoutingCopilot`) · 🟡 PARTIAL (`H-1`, `H-11` (`W12C`), `H-14`, `H-17` (`W23-F ✅`, далее `W23-G`), `H-49 P3`, `H-52`, `H-57`, `H-58`) · 🔒 IN PROGRESS (`W12C`, `H-18`, `H-4`, `H-59`, `H-60`, `H-61`) · 🧠 DELEGATED TO NEON (`H-55`, `H-56`) · ⏳ OPEN остальные.
+> **Счётчик (`62` карточки на `2026-12-14`):** ✅ `29+` (вкл. `H-2`, **`H-5A+B ✅`**, `H-7`, `H-8`, `H-9`, **`H-10+W11 ✅ DONE`**, `H-13`, **`H-15 ✅ DONE`**, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`, `H-33`, `H-49 P1+P2`, `H-42`, **`H-51 ✅ VERIFIED IN HEAD`**, **`H-53 ✅ DONE`**, **`H-54 ✅ DONE`**, **`H-61 ✅ DONE`**, **`H-62 ✅ DONE`**, `W07R`, `W18`, `W12D`, `W12A`, **`W12B2 ✅`**, `P0UiRoutingCopilot`) · 🟡 PARTIAL (`H-1`, `H-11` (`W12C`), `H-14`, `H-17` (`W23-F ✅`, в работе `W23-G`), `H-49 P3`, `H-52`, `H-57`, `H-58`) · 🔒 IN PROGRESS (`W12C`, `H-18`, `H-4`, `H-59`, `H-60`, `H-17 W23-G`) · 🧠 DELEGATED TO NEON (`H-55`, `H-56`) · ⏳ OPEN остальные.
 - **✅ УЖЕ ЗАКРЫТЫ И ВЕРИФИЦИРОВАНЫ В `origin/main` (НЕ брать повторно!):**
   - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
   - `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
@@ -125,7 +125,7 @@
 
 ### Карточка `H-16` · ✅ DONE (`W22`) · Распил `AppLogicContext` (`128 → 5` Zustand v5 + `useShallow`, `0` лишних ре-рендеров, `48/48` тестов, `2× flash ACCEPT`)
 
-### Карточка `H-17` · 🟡 PARTIAL (`W23-A..F ✅ DONE`, в т.ч. `W23-F` `81c1260d`) · Распил Топ-Монолитов Бэкенда (`edoDocumentsAdapter` `1272→37L` ✅, `financialArmorService` `1261→21L` ✅, `enterpriseData1cExporter` `1157→33L` ✅, `structured.ts` `1324→19L` ✅, `reconcile.ts` `1162→182L` ✅, `rowTransform.ts` `1130→225L` ✅, `mediaVaultSync.ts` `1109→30L` ✅, `configBundleService.ts` `1103→26L` ✅, `digestBuilders.ts` `1098→18L` ✅, **`toothConnectionsBuilder.ts` `1648→185L` ✅**, **`calendarSyncService.ts` `1052→40L` ✅**, **`lanMeshService.ts` `1080→36L` ✅**; далее `W23-G`)
+### Карточка `H-17` · 🟡 PARTIAL (`W23-A..F ✅ DONE`, `W23-G` 🔒) · Распил Топ-Монолитов Бэкенда (`edoDocumentsAdapter` `1272→37L` ✅, `financialArmorService` `1261→21L` ✅, `enterpriseData1cExporter` `1157→33L` ✅, `structured.ts` `1324→19L` ✅, `reconcile.ts` `1162→182L` ✅, `rowTransform.ts` `1130→225L` ✅, `mediaVaultSync.ts` `1109→30L` ✅, `configBundleService.ts` `1103→26L` ✅, `digestBuilders.ts` `1098→18L` ✅, **`toothConnectionsBuilder.ts` `1648→185L` ✅**, **`calendarSyncService.ts` `1052→40L` ✅**, **`lanMeshService.ts` `1080→36L` ✅**; в работе `W23-G`: `migrationHistory.ts`/`entityLoaderAppointments.ts`/`linkResolver.ts`)
 - **Том-опора:** [`08B` (`W23`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) + скилл `decomposer`!
 - **Резать на 3 параллельных Гидрогена (`W23A/B/C`):** 3-слойная нарезка `Routes (<=250L) -> Service (<=350L) -> Pure/Repo (<=350L)`, XXE-защита в `commerceMlXmlParser`, проверка под `DENTE_STRICT_TENANT_DB_TRAP=1`.
 - **DoD:** `api tsc = 0`, `check:backend-rot = 0`, `openapi:check = 0`, тесты всех извлечённых `*.pure.ts` = **`PASS`**.
@@ -435,7 +435,7 @@
 
 ## 🌐 ОБОЙМА XVIII — Zero-IT Инсталлятор, LAN HTTPS `:4443`, Warm Standby UI & Единый Офлайн (`08N`, `H-59 → H-62`)
 
-### Карточка `H-59` · 🔒 IN PROGRESS (`installer/windows/**`) · Windows Zero-IT Installer & Служба (`DenteClinicServerSvc`, Firewall `:4443`, Defender)
+### Карточка `H-59` · 🔒 IN PROGRESS (`cac7f60f`, `installer/windows/**`) · Windows Zero-IT Installer & Служба (`DenteClinicServerSvc`, Firewall `:4443`, Defender)
 - **Том-опора:** [`08N` (§1, §5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md)
 - **Скоуп:** `installer/windows/DenteSetup.iss`, `installer/windows/Setup-DenteLanNetwork.ps1`, `installer/windows/DenteService.xml`, `installer/windows/db-preflight.ps1`.
 - **Ключевые инварианты:** Замена устаревших портов `4000/4100` на единый HTTPS `:4443` + `UDP :4101` + `UDP :5353` (при закрытом `TCP :5432`), авто-импорт `ca-cert.pem` в Trusted Root Store Windows, исключения Defender для `pgdata`/`media-vault`/`postgres.exe`, автостарт `DenteClinicServerSvc` в Session 0 + crash recovery после `taskkill /F /IM postgres.exe`.
@@ -445,7 +445,7 @@
 - **Скоуп:** `apps/web/src/features/settings-onboarding/onboarding/*`, `apps/web/src/components/settings/hardware/WorkstationPassportAndSelfHealCard.tsx`, `apps/web/src/components/sync/BranchOfflineLeaseAndStandbyCard.tsx`.
 - **Ключевые инварианты:** При чистом старте `.exe` (`getWorkstationIdentity().needsTopologySetup === true`) `AuthHub` открывает `PreLoginTopologyStep` (4 роли); подключение IPC `warmStandbyGetStatus`/`SyncNow`/`PromoteToMainHost` и `branchLeaseGetStatus`/`Refresh`/`Settle` + `4-State PNG` + `2× flash ACCEPT`.
 
-### Карточка `H-61` · 🔒 IN PROGRESS (`c90d24e7`) · Раздача Root CA (`.crt` / `.mobileconfig`) & LAN TLS Fastify Listener `:4443`
+### Карточка `H-61` · ✅ DONE (`c90d24e7`) · Раздача Root CA (`.crt` / `.mobileconfig`) & LAN TLS Fastify Listener `:4443` (`15/15` PG18 + `5/5` Electron, `api tsc = 0`)
 - **Том-опора:** [`08N` (§2, §5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md)
 - **Скоуп:** `apps/api/src/routes/lanNetworkModules/*`, `apps/api/src/server.ts`, `android/app/src/main/res/xml/network_security_config.xml`.
 - **Ключевые инварианты:** На `server_host` Fastify читает `DENTE_LAN_TLS_CERT_PATH` / `DENTE_LAN_TLS_KEY_PATH` и поднимает HTTPS/WSS `:4443`; эндпоинты `GET /api/network/lan-ca.crt` и `GET /api/network/lan-ca.mobileconfig` (для iPad/iPhone и `useLanConnection.ts`); `<certificates src="user" />` в `network_security_config.xml` для Android APK.

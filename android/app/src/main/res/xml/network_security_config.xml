@@ -4,10 +4,20 @@
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
+            <certificates src="user" />
         </trust-anchors>
     </base-config>
 
-    <!-- Allow HTTP only for local loopbacks and clinic LAN discovery hosts -->
+    <!-- Trust system + user-installed clinic Local Root CA over HTTPS for *.lan.dentecrm.ru -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">lan.dentecrm.ru</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </domain-config>
+
+    <!-- Allow HTTP only for local loopbacks and clinic LAN discovery hosts, trusting user CA for HTTPS -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>
         <domain includeSubdomains="false">127.0.0.1</domain>
@@ -15,5 +25,9 @@
         <domain includeSubdomains="true">dente.local</domain>
         <domain includeSubdomains="true">clinic.local</domain>
         <domain includeSubdomains="true">local</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
     </domain-config>
 </network-security-config>

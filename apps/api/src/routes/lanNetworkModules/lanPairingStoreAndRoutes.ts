@@ -25,6 +25,7 @@ import {
 	getRankedLanInterfaces,
 } from "../../services/lanDiscoveryService.js";
 import { signToken, verifyToken } from "../../utils/cryptoHelper.js";
+import { resolveLanCaCertificateMaterial } from "./lanCaRoutes.js";
 
 export const lanAuthOptions = {
 	allowAdminSecretBypass: true,
@@ -292,6 +293,10 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 		const rankedInterfaces = getRankedLanInterfaces();
 		const activeLanAddresses = getLocalLanAddresses();
 		const primaryIp = metadata.primaryIp;
+		const caMaterial = await resolveLanCaCertificateMaterial();
+		const caFingerprintSha256 =
+			caMaterial?.fingerprintSha256 ??
+			(process.env.DENTE_LAN_CA_FINGERPRINT?.trim() || null);
 
 		// Check session identity: guests receive network topology, but no doctor tokens
 		const identity = getRequestIdentity(request);
@@ -322,6 +327,8 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			httpsPort: metadata.httpsPort,
 			lanHttpsOrigin: pairingInfo?.lanHttpsOrigin ?? metadata.lanHttpsOrigin,
 			lanMdnsOrigin: pairingInfo?.lanMdnsOrigin ?? metadata.lanMdnsOrigin,
+			caConfigured: Boolean(caMaterial || caFingerprintSha256),
+			caFingerprintSha256,
 			interfaces: rankedInterfaces,
 			requiresAuth: !isAuthenticated,
 			pairingToken: pairingInfo?.token ?? null,

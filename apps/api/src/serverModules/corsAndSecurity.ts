@@ -132,7 +132,7 @@ export function resolveWebOrigins(): (string | RegExp)[] {
 		rawWebOrigin = "http://127.0.0.1:5173";
 	}
 
-	return rawWebOrigin
+	const resolvedOrigins: (string | RegExp)[] = rawWebOrigin
 		.split(",")
 		.map((origin) => origin.trim())
 		.filter(Boolean)
@@ -151,6 +151,36 @@ export function resolveWebOrigins(): (string | RegExp)[] {
 				throw new Error(`Invalid WEB_ORIGIN configured: "${origin}"`);
 			}
 		});
+
+	const lanHttpsActive =
+		process.env.DENTE_LAN_HTTPS_ENABLED === "1" ||
+		process.env.DENTE_NODE_ROLE === "server_host" ||
+		(Boolean(process.env.DENTE_LAN_TLS_CERT_PATH?.trim()) &&
+			Boolean(process.env.DENTE_LAN_TLS_KEY_PATH?.trim()));
+	if (lanHttpsActive && process.env.DENTE_LAN_HTTPS_ENABLED !== "0") {
+		resolvedOrigins.push(
+			/^https:\/\/dente\.local(?::\d+)?$/i,
+			/^https:\/\/(?:[a-z0-9-]+\.)+lan\.dentecrm\.ru(?::\d+)?$/i,
+			"https://localhost",
+			"capacitor://localhost",
+		);
+		for (const envOrigin of [
+			process.env.DENTE_LAN_ORIGIN,
+			process.env.DENTE_LAN_MDNS_ORIGIN,
+		]) {
+			if (envOrigin?.trim()) {
+				try {
+					resolvedOrigins.push(new URL(envOrigin.trim()).origin);
+				} catch (err) {
+					process.stderr.write(
+						`[cors] Ignoring invalid LAN origin "${envOrigin}": ${err instanceof Error ? err.message : String(err)}\n`,
+					);
+				}
+			}
+		}
+	}
+
+	return resolvedOrigins;
 }
 
 export async function registerCorsAndSecurity(app: FastifyInstance) {

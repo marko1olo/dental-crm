@@ -40,6 +40,7 @@ import {
 } from "../ai/modelManifestSyncService.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
 import { safeJsonStringify } from "../core/safeJson.js";
+import { registerLanTlsCloseHook } from "./lanTlsListener.js";
 import {
 	resolveDenteProcessRole,
 	shouldRunBackgroundWorkersForRole,
@@ -98,6 +99,7 @@ export function publicApiErrorMessage(error: unknown, statusCode: number): strin
  * Регистрация хуков жизненного цикла Fastify (onRequest, onRoute, setErrorHandler, onSend).
  */
 export function registerLifecycleHooks(app: FastifyInstance): void {
+	registerLanTlsCloseHook(app);
 	app.setReplySerializer((payload) => {
 		if (typeof payload === "string") return payload;
 		return safeJsonStringify(payload);

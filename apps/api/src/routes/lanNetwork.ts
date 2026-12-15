@@ -11,6 +11,7 @@ import {
 import { registerLanMeshSyncRoutes } from "./lanNetworkModules/lanMeshSyncRoutes.js";
 import { registerLanMeshDiscoveryAndAutoJoinRoutes } from "./lanNetworkModules/lanMeshDiscoveryAndAutoJoinRoutes.js";
 import { registerWarmLanStandbyRoutes } from "./lanNetworkModules/warmLanStandbyRoutes.js";
+import { registerLanCaRoutes } from "./lanNetworkModules/lanCaRoutes.js";
 
 export type { LanPairingPayload, ActivePairingNonceEntry };
 export {
@@ -25,6 +26,7 @@ export {
  */
 export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<void> {
   await registerLanInfoAndPairingRoutes(app);
+  registerLanCaRoutes(app);
   await registerLanMeshSyncRoutes(app);
   await registerLanMeshDiscoveryAndAutoJoinRoutes(app);
   registerWarmLanStandbyRoutes(app);

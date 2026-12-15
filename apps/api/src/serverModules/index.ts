@@ -43,6 +43,11 @@ import {
 } from "./lifecycleHooks.js";
 import { registerAllRoutes } from "./routeRegistrar.js";
 import { apiLogger, bindServerLogger, safeLogError } from "../observability/index.js";
+import {
+	resolveLanTlsServerConfig,
+	startLanTlsServer,
+	type LanTlsServerHandle,
+} from "./lanTlsListener.js";
 import type { CreateDenteApiAppOptions } from "./types.js";
 
 loadAdditionalServerEnv();
@@ -161,9 +166,35 @@ export async function startDenteApiServer(
 
 	const host = process.env.API_HOST ?? "0.0.0.0";
 	const port = Number(process.env.API_PORT ?? 4100);
+	const lanTlsConfig = resolveLanTlsServerConfig({
+		primaryHost: host,
+		primaryPort: port,
+	});
 
+	let lanTlsHandle: LanTlsServerHandle | null = null;
 	try {
-		await app.listen({ host, port });
+		if (lanTlsConfig.enabled && lanTlsConfig.primaryPortIsTls) {
+			await app.ready();
+			lanTlsHandle = await startLanTlsServer(app, lanTlsConfig);
+			app.log.info(
+				{ host: lanTlsConfig.host, port: lanTlsHandle.port },
+				`[Server] LAN HTTPS/WSS listener active on https://${lanTlsConfig.host}:${lanTlsHandle.port}`,
+			);
+		} else {
+			await app.listen({ host, port });
+			if (lanTlsConfig.enabled) {
+				lanTlsHandle = await startLanTlsServer(app, lanTlsConfig);
+				app.log.info(
+					{ host: lanTlsConfig.host, port: lanTlsHandle.port },
+					`[Server] Companion LAN HTTPS/WSS listener active on https://${lanTlsConfig.host}:${lanTlsHandle.port}`,
+				);
+			} else if (lanTlsConfig.missingConfigReason) {
+				app.log.warn(
+					{ reason: lanTlsConfig.missingConfigReason },
+					"[Server] LAN HTTPS listener skipped (TLS cert/key paths not configured)",
+				);
+			}
+		}
 
 		let taskQueueWorker: WorkerHandle | null = null;
 		let telephonySttWorker: WorkerHandle | null = null;
@@ -209,6 +240,10 @@ export async function startDenteApiServer(
 					stopPoolWatchdog();
 					resetLanMeshServiceForTest();
 					resetLanMeshAutoJoinServiceForTest();
+					if (lanTlsHandle) {
+						await lanTlsHandle.close();
+						lanTlsHandle = null;
+					}
 					await app.close();
 					// Единственное закрытие пула на процесс: владелец — процесс, не
 					// приложение. endPool идемпотентен, повторный вызов дожидается
@@ -276,4 +311,10 @@ export async function startDenteApiServer(
 }
 
 export { setupProxyAndTunnels } from "./corsAndSecurity.js";
+export {
+	resolveLanTlsServerConfig,
+	startLanTlsServer,
+	type LanTlsServerConfig,
+	type LanTlsServerHandle,
+} from "./lanTlsListener.js";
 export type * from "./types.js";
