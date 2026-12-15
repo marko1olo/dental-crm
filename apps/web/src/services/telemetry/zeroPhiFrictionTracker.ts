@@ -9,7 +9,7 @@
  * - Окно наблюдения ограничено 72 часами с авто-очисткой устаревших событий.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { formatTimeInTimeZone, generateUuidV7 } from "@dental/shared";
 import { sanitizePayload, sanitizeString } from "@dental/shared/logging";
 import { z } from "zod";
 import { safeLocalStorageGetJson, safeLocalStorageSetJson } from "../../lib/safeLocalStorage";
@@ -17,6 +17,7 @@ import { clientLogger } from "../logging/clientLogger";
 
 export const FRICTION_WINDOW_72H_MS = 72 * 60 * 60 * 1000;
 export const FRICTION_STORAGE_KEY = "dente_zero_phi_friction_72h_v1";
+export const LAST_COM_SEARCH_SESSION_KEY = "dente_zero_phi_kkt_com_search_v1";
 export const MAX_FRICTION_EVENTS = 150;
 export const SLOW_SCREEN_THRESHOLD_MS = 2500;
 export const RAGE_CLICK_THRESHOLD = 4;
@@ -446,4 +447,133 @@ export function exportScrubbedFrictionSnapshot(nowMs = Date.now()): Record<strin
 export function clearFrictionEvents(nowMs = Date.now()): void {
 	clickBurstTracker.clear();
 	saveActiveStore(createInitialStoreState(nowMs));
+}
+
+export const comPortSearchStateSchema = z.enum([
+	"found_verified",
+	"found_unverified",
+	"probe_failed",
+	"not_found",
+	"desktop_only",
+	"error",
+]);
+export type ComPortSearchState = z.infer<typeof comPortSearchStateSchema>;
+
+export const lastComPortSearchStatusSchema = z.object({
+	state: comPortSearchStateSchema,
+	port: z.string().nullable(),
+	probeOk: z.boolean().nullable(),
+	statusCode: z.number().int().nullable(),
+	checkedPortsCount: z.number().int().nonnegative(),
+	checkedPorts: z.array(z.string()).max(16),
+	checkedAtIso: z.string(),
+	detailText: z.string().nullable().default(null),
+});
+export type LastComPortSearchStatus = z.infer<typeof lastComPortSearchStatusSchema>;
+
+let inMemoryLastComPortSearch: LastComPortSearchStatus | null = null;
+
+function sanitizeComPortSearchStatus(input: LastComPortSearchStatus): LastComPortSearchStatus {
+	const safePort = input.port ? scrubFrictionText(input.port, 32) : null;
+	const safePorts = input.checkedPorts
+		.slice(0, 16)
+		.map((p) => scrubFrictionText(p, 32))
+		.filter(Boolean);
+	const safeDetail = input.detailText ? scrubFrictionText(input.detailText, 160) : null;
+	return {
+		state: input.state,
+		port: safePort && safePort.length > 0 ? safePort : null,
+		probeOk: input.probeOk,
+		statusCode: input.statusCode,
+		checkedPortsCount: Math.max(0, Math.round(input.checkedPortsCount)),
+		checkedPorts: safePorts,
+		checkedAtIso: input.checkedAtIso,
+		detailText: safeDetail && safeDetail.length > 0 ? safeDetail : null,
+	};
+}
+
+export function saveLastComPortSearchStatus(
+	input: LastComPortSearchStatus,
+): LastComPortSearchStatus {
+	const sanitized = sanitizeComPortSearchStatus(input);
+	inMemoryLastComPortSearch = sanitized;
+	if (typeof window !== "undefined") {
+		try {
+			window.sessionStorage.setItem(LAST_COM_SEARCH_SESSION_KEY, JSON.stringify(sanitized));
+		} catch (err: unknown) {
+			clientLogger.warn("[zeroPhiFrictionTracker] Failed to write COM search status to sessionStorage", err, {
+				module: "ZeroPhiFrictionTracker",
+			});
+		}
+	}
+	return sanitized;
+}
+
+export function getLastComPortSearchStatus(): LastComPortSearchStatus | null {
+	if (typeof window === "undefined") {
+		return inMemoryLastComPortSearch;
+	}
+	try {
+		const raw = window.sessionStorage.getItem(LAST_COM_SEARCH_SESSION_KEY);
+		if (!raw) {
+			return inMemoryLastComPortSearch;
+		}
+		const parsedJson: unknown = JSON.parse(raw);
+		const parsed = lastComPortSearchStatusSchema.safeParse(parsedJson);
+		if (!parsed.success) {
+			return null;
+		}
+		inMemoryLastComPortSearch = parsed.data;
+		return parsed.data;
+	} catch (err: unknown) {
+		clientLogger.warn("[zeroPhiFrictionTracker] Failed to read COM search status from sessionStorage", err, {
+			module: "ZeroPhiFrictionTracker",
+		});
+		return inMemoryLastComPortSearch;
+	}
+}
+
+export function clearLastComPortSearchStatus(): void {
+	inMemoryLastComPortSearch = null;
+	if (typeof window !== "undefined") {
+		try {
+			window.sessionStorage.removeItem(LAST_COM_SEARCH_SESSION_KEY);
+		} catch (err: unknown) {
+			clientLogger.warn("[zeroPhiFrictionTracker] Failed to clear COM search status from sessionStorage", err, {
+				module: "ZeroPhiFrictionTracker",
+			});
+		}
+	}
+}
+
+export function formatComPortSearchStatusText(
+	status: LastComPortSearchStatus,
+	clinicTimezone?: string | null,
+): string {
+	const timeLabel = formatTimeInTimeZone(status.checkedAtIso, clinicTimezone, "ru-RU");
+	const portLabel = status.port?.trim() || "";
+	if (status.state === "found_verified" && portLabel) {
+		const code = status.statusCode ?? 200;
+		return `Найден порт ${portLabel} · тест ${code} OK · ${timeLabel}`;
+	}
+	if (status.state === "found_unverified" && portLabel) {
+		return `Найден порт ${portLabel} · порт активен · ${timeLabel}`;
+	}
+	if (status.state === "probe_failed" && portLabel) {
+		const reason = status.statusCode ? `код ${status.statusCode}` : "нет ответа";
+		return `Порт ${portLabel} найден, но касса не отвечает (${reason}) · ${timeLabel}`;
+	}
+	if (status.state === "desktop_only") {
+		return `Доступно в приложении для ПК · ${timeLabel}`;
+	}
+	if (status.state === "error") {
+		return `Ошибка проверки кассы · ${timeLabel}`;
+	}
+	if (status.checkedPorts.length > 0) {
+		return `Касса не найдена (проверено: ${status.checkedPorts.join(", ")}) · ${timeLabel}`;
+	}
+	if (status.checkedPortsCount > 0) {
+		return `Касса не найдена (проверено портов: ${status.checkedPortsCount}) · ${timeLabel}`;
+	}
+	return `Касса не найдена (порты не обнаружены) · ${timeLabel}`;
 }

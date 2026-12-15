@@ -297,7 +297,23 @@ function registerIpcHandlers({
 	});
 	ipcMain.handle("dente:second-display-get-state", async () => getSecondDisplayScene());
 	ipcMain.handle("dente:run-self-healing", async (_event, params) => {
-		return await runSelfHealingActions(params?.actions || [], params?.context || {}, {});
+		const context = params?.context || {};
+		const deps = {};
+		if (context.kktHost && context.kktPort) {
+			deps.probeKktPortFn = async () => {
+				const res = await checkKktStatusTcpSocket({
+					host: String(context.kktHost),
+					port: Number(context.kktPort),
+					protocol: context.kktProtocol === "shtrih" ? "shtrih" : "atol",
+				});
+				return {
+					ok: Boolean(res?.online),
+					statusCode: res?.online ? 200 : 503,
+					kktSerialNumber: res?.kktSerialNumber,
+				};
+			};
+		}
+		return await runSelfHealingActions(params?.actions || [], context, deps);
 	});
 	ipcMain.handle("dente:build-support-bundle", async (_event, params) => {
 		const buf = await buildAnonymizedSupportBundleBuffer(params || {});

@@ -7,7 +7,7 @@
   "theme": "light",
   "splashScreenDetected": false,
   "horizontalOverflowPx": 0,
-  "topChromeHeightPx": 181,
+  "topChromeHeightPx": 182,
   "topChromeElements": [
     {
       "selector": "header.topbar.h-11.min-h-[44px]",
@@ -16,12 +16,12 @@
     },
     {
       "selector": "header.flex.flex-col.lg:flex-row",
-      "top": 90,
+      "top": 91,
       "height": 45
     },
     {
       "selector": "div.dente-segmented-bar.box-border.p-1",
-      "top": 145,
+      "top": 146,
       "height": 36
     }
   ],
@@ -40,8 +40,8 @@
     {
       "text": "Скачать пакет диагностики",
       "rect": {
-        "x": 957,
-        "y": 658,
+        "x": 958,
+        "y": 678,
         "w": 233,
         "h": 36
       },

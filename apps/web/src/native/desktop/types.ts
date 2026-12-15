@@ -440,6 +440,12 @@ export interface DesktopSelfHealOutcome {
 	readonly action: string;
 	readonly status: "repaired" | "healthy" | "manual_required" | "failed";
 	readonly message: string;
+	readonly port?: string | null | undefined;
+	readonly probeOk?: boolean | null | undefined;
+	readonly statusCode?: number | null | undefined;
+	readonly checkedAtIso?: string | undefined;
+	readonly checkedPortsCount?: number | undefined;
+	readonly checkedPorts?: readonly string[] | undefined;
 	readonly details?: Record<string, unknown> | undefined;
 	readonly rebound?: ReadonlyArray<{
 		readonly bindingId?: string | undefined;
@@ -449,6 +455,9 @@ export interface DesktopSelfHealOutcome {
 		readonly vendorId?: string | null | undefined;
 		readonly productId?: string | null | undefined;
 		readonly chipVendor?: string | null | undefined;
+		readonly kktVerified?: boolean | undefined;
+		readonly statusCode?: number | undefined;
+		readonly kktSerialNumber?: string | undefined;
 	}> | undefined;
 }
 

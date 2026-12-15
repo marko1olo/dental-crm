@@ -8,7 +8,10 @@ import { SecurityAudit152FzPanel } from "../../../../components/settings/auditMo
 import { AuditPersistencePanel } from "../../../../components/settings/auditModules/AuditPersistencePanel";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { SettingsAuditHistoryPanel } from "../../shell/SettingsAuditHistoryPanel";
-import type { SettingsVisibilityContext } from "../../shell/types";
+import type {
+	SettingsSectionNavigateFn,
+	SettingsVisibilityContext,
+} from "../../shell/types";
 import type { SettingsAuditLogEntryDto } from "../../shell/useSettingsV2";
 import { useConfigBundleAuditSnapshotsQuery } from "../it-admin/itAdminApi";
 import {
@@ -57,6 +60,8 @@ export interface DataBackupAuditSectionProps {
 	readonly resolvedSubTab: string;
 	readonly visibility?: SettingsVisibilityContext | undefined;
 	readonly settingsProps: Record<string, unknown>;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly onNavigateToSection?: SettingsSectionNavigateFn | undefined;
 	readonly auditEntries: readonly SettingsAuditLogEntryDto[];
 	readonly isAuditLoading: boolean;
 	readonly isRollingBack: boolean;
@@ -85,6 +90,8 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 	resolvedSubTab,
 	visibility,
 	settingsProps,
+	clinicTimezone,
+	onNavigateToSection,
 	auditEntries,
 	isAuditLoading,
 	isRollingBack,
@@ -156,7 +163,11 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 	if (resolvedSubTab === "diagnostics") {
 		return (
 			<div className="space-y-6" data-testid="settings-domain-data-diagnostics">
-				<ClinicDiagnosticsPanel visibility={visibility} />
+				<ClinicDiagnosticsPanel
+					visibility={visibility}
+					clinicTimezone={clinicTimezone}
+					onNavigateToSection={onNavigateToSection}
+				/>
 			</div>
 		);
 	}

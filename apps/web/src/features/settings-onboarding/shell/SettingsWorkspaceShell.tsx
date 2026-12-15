@@ -27,6 +27,7 @@ import {
 	getVisibleSettingsSections,
 	getVisibleSubTabsForSection,
 	resolveSubTabForSetting,
+	type SettingsNavigationOptions,
 	type SettingsVisibilityContext,
 } from "./types.js";
 import { useSettingsV2 } from "./useSettingsV2.js";
@@ -112,6 +113,9 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	);
 	const [highlightedKey, setHighlightedKey] = useState<string | null>(
 		initialRoute.focusKey,
+	);
+	const [requestedHardwareDomain, setRequestedHardwareDomain] = useState<string | undefined>(
+		undefined,
 	);
 	const rightPanelRef = useRef<HTMLDivElement | null>(null);
 	const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -212,17 +216,31 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	}, [canUseItAdmin, showItAdmin, visibility, triggerHighlight]);
 
 	const selectSection = useCallback(
-		(sectionId: SettingsSectionId, explicitSubTab?: string) => {
+		(
+			sectionId: SettingsSectionId,
+			explicitSubTab?: string,
+			options?: SettingsNavigationOptions,
+		) => {
 			const subTabs = getVisibleSubTabsForSection(sectionId, visibility);
 			const nextSub = explicitSubTab ?? subTabs[0]?.id ?? "";
 			setActiveSection(sectionId);
 			setActiveSubTab(nextSub);
+			setRequestedHardwareDomain(sectionId === "hardware" ? options?.hardwareDomain : undefined);
 			setMobileShowDetail(true);
 			const matchingLegacy =
 				subTabs.find((t) => t.id === nextSub)?.legacyTabId ?? sectionId;
 			logic.setSettingsTab?.(matchingLegacy);
 			if (typeof window !== "undefined") {
-				window.location.hash = `settings/${sectionId}`;
+				const defaultSubTab = subTabs[0]?.id ?? "";
+				const qs = new URLSearchParams();
+				if (explicitSubTab && explicitSubTab !== defaultSubTab) {
+					qs.set("tab", explicitSubTab);
+				}
+				if (sectionId === "hardware" && options?.hardwareDomain) {
+					qs.set("domain", options.hardwareDomain);
+				}
+				const query = qs.toString();
+				window.location.hash = query ? `settings/${sectionId}?${query}` : `settings/${sectionId}`;
 				window.scrollTo({ top: 0, behavior: "auto" });
 			}
 		},
@@ -277,6 +295,8 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 					sectionId={activeMeta.id}
 					activeSubTab={activeSubTab}
 					onSelectSubTab={setActiveSubTab}
+					onNavigateToSection={selectSection}
+					requestedHardwareDomain={requestedHardwareDomain}
 					visibility={visibility}
 					settingsProps={settingsProps}
 					logic={logic}

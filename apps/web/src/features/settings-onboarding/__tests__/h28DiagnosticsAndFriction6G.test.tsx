@@ -8,22 +8,32 @@ import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage.js";
 import {
 	FRICTION_WINDOW_72H_MS,
 	clearFrictionEvents,
+	clearLastComPortSearchStatus,
 	exportScrubbedFrictionSnapshot,
+	formatComPortSearchStatusText,
 	getFrictionEvents,
 	getFrictionSummary72h,
+	getLastComPortSearchStatus,
 	recordAbandonedModal,
 	recordFormValidationError,
 	recordIncompleteFirstLogin,
 	recordKktComDisconnect,
 	recordRageClickCandidate,
 	recordSlowScreenLoad,
+	saveLastComPortSearchStatus,
 } from "../../../services/telemetry/zeroPhiFrictionTracker.js";
+import { useClinicShellStore } from "../../../store/useClinicShellStore.js";
 import { resolveSettingsRouteFromHash } from "../../../utils/routeUtils.js";
 import { DataBackupAuditSection } from "../sections/data/DataBackupAuditSection.js";
 import { HardwareAndWorkstationSection } from "../sections/hardware/HardwareAndWorkstationSection.js";
 import {
 	ClinicDiagnosticsPanel,
 	canAccessClinicDiagnosticsPanel,
+	extractComSearchStatusFromDesktopOutcome,
+	humanizeSelfHealOutcomeMessage,
+	readCurrentLowSpecEnabled,
+	resolveFrictionCategoryActionMeta,
+	toggleLowSpecModeFromDiagnostics,
 } from "../sections/system/ClinicDiagnosticsPanel.js";
 import { SettingsSectionContent } from "../shell/SettingsSectionContent.js";
 import { getVisibleSubTabsForSection, type SettingsVisibilityContext } from "../shell/types.js";
@@ -76,7 +86,9 @@ function renderWithProviders(element: React.ReactElement): string {
 
 afterEach(() => {
 	clearFrictionEvents();
+	clearLastComPortSearchStatus();
 	clearInMemoryStorageCache();
+	useClinicShellStore.getState().setLowSpecMode(false);
 });
 
 describe("H-28: Zero-PHI Friction Tracker & ClinicDiagnosticsPanel (W53 + W55)", () => {
@@ -303,5 +315,221 @@ describe("H-28: Zero-PHI Friction Tracker & ClinicDiagnosticsPanel (W53 + W55)",
 			}),
 		);
 		assert.ok(sectionHtml.includes('data-testid="clinic-diagnostics-panel"'));
+	});
+
+	it("4. COM/USB auto-search status formats strictly in clinicTimezone, persists across clears of friction events, and scrubs PII", () => {
+		const saved = saveLastComPortSearchStatus({
+			state: "found_verified",
+			port: "COM7",
+			probeOk: true,
+			statusCode: 200,
+			checkedPortsCount: 2,
+			checkedPorts: ["COM1", "COM7"],
+			checkedAtIso: "2026-12-15T10:30:00.000Z",
+			detailText: "Иванов Иван +7 916 555-44-33",
+		});
+		assert.equal(saved.detailText?.includes("Иванов"), false);
+		assert.equal(saved.detailText?.includes("916"), false);
+
+		// Clearing friction events does NOT wipe COM status; explicit clear does
+		clearFrictionEvents();
+		assert.equal(getLastComPortSearchStatus()?.port, "COM7");
+
+		const moscowText = formatComPortSearchStatusText(saved, "Europe/Moscow");
+		assert.equal(moscowText, "Найден порт COM7 · тест 200 OK · 13:30");
+
+		const vladivostokText = formatComPortSearchStatusText(saved, "Asia/Vladivostok");
+		assert.equal(vladivostokText, "Найден порт COM7 · тест 200 OK · 20:30");
+
+		const notFoundText = formatComPortSearchStatusText(
+			{
+				state: "not_found",
+				port: null,
+				probeOk: false,
+				statusCode: null,
+				checkedPortsCount: 2,
+				checkedPorts: ["COM1", "COM3"],
+				checkedAtIso: "2026-12-15T10:30:00.000Z",
+				detailText: null,
+			},
+			"Europe/Moscow",
+		);
+		assert.equal(notFoundText, "Касса не найдена (проверено: COM1, COM3) · 13:30");
+
+		const desktopOnlyText = formatComPortSearchStatusText(
+			{
+				state: "desktop_only",
+				port: null,
+				probeOk: null,
+				statusCode: null,
+				checkedPortsCount: 0,
+				checkedPorts: [],
+				checkedAtIso: "2026-12-15T10:30:00.000Z",
+				detailText: null,
+			},
+			"Europe/Moscow",
+		);
+		assert.equal(desktopOnlyText, "Доступно в приложении для ПК · 13:30");
+
+		const extracted = extractComSearchStatusFromDesktopOutcome(
+			{
+				action: "rebind_usb_com",
+				status: "repaired",
+				message: "Перепривязан порт",
+				port: "COM9",
+				probeOk: true,
+				statusCode: 200,
+				checkedAtIso: "2026-12-15T10:30:00.000Z",
+				checkedPortsCount: 1,
+				checkedPorts: ["COM9"],
+			},
+			0,
+			[],
+			"2026-12-15T10:30:00.000Z",
+		);
+		assert.equal(extracted.state, "found_verified");
+		assert.equal(extracted.port, "COM9");
+		assert.equal(extracted.statusCode, 200);
+
+		clearLastComPortSearchStatus();
+		assert.equal(getLastComPortSearchStatus(), null);
+	});
+
+	it("5. Interactive friction rows route kkt_com_disconnect to hardware and toggle low-spec-mode for slow_screen_load", () => {
+		const ownerCtx: SettingsVisibilityContext = {
+			role: "owner",
+			clinicMode: "clinic",
+			isSoloDoctor: false,
+		};
+
+		const classes = new Set<string>();
+		const attrs = new Map<string, string>();
+		const prevDocument = globalThis.document;
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			value: {
+				createElement: () => ({
+					getContext: () => null,
+				}),
+				documentElement: {
+					classList: {
+						contains: (cls: string) => classes.has(cls),
+						add: (cls: string) => classes.add(cls),
+						remove: (cls: string) => classes.delete(cls),
+					},
+					getAttribute: (name: string) => attrs.get(name) ?? null,
+					setAttribute: (name: string, val: string) => attrs.set(name, val),
+					removeAttribute: (name: string) => attrs.delete(name),
+				},
+			},
+		});
+
+		try {
+			assert.equal(readCurrentLowSpecEnabled(), false);
+			const turnedOn = toggleLowSpecModeFromDiagnostics();
+			assert.equal(turnedOn, true);
+			assert.equal(classes.has("low-spec-mode"), true);
+			assert.equal(attrs.get("data-low-spec"), "true");
+			assert.equal(useClinicShellStore.getState().lowSpecMode, true);
+
+			const turnedOff = toggleLowSpecModeFromDiagnostics();
+			assert.equal(turnedOff, false);
+			assert.equal(classes.has("low-spec-mode"), false);
+			assert.equal(attrs.has("data-low-spec"), false);
+			assert.equal(useClinicShellStore.getState().lowSpecMode, false);
+		} finally {
+			Object.defineProperty(globalThis, "document", {
+				configurable: true,
+				value: prevDocument,
+			});
+		}
+
+		const kktMeta = resolveFrictionCategoryActionMeta("kkt_com_disconnect", false);
+		assert.equal(kktMeta.targetSection, "hardware");
+		assert.equal(kktMeta.targetSubTab, "devices");
+		assert.equal(kktMeta.targetHardwareDomain, "kkt");
+
+		const humanizedRebind = humanizeSelfHealOutcomeMessage(
+			"rebind_usb_com",
+			"Диагностика 'rebind_usb_com' зафиксирована на сервере.",
+		);
+		assert.equal(humanizedRebind.includes("rebind_usb_com"), false);
+		const humanizedDicom = humanizeSelfHealOutcomeMessage(
+			"restart_dicom_scp",
+			"DICOM SCP не запущен (требуется автостарт или локальный хост).",
+		);
+		assert.equal(humanizedDicom.includes("DICOM SCP"), false);
+
+		const slowMetaOff = resolveFrictionCategoryActionMeta("slow_screen_load", false);
+		assert.equal(slowMetaOff.isLowSpecToggle, true);
+		assert.equal(slowMetaOff.actionLabel, "Включить");
+
+		const slowMetaOn = resolveFrictionCategoryActionMeta("slow_screen_load", true);
+		assert.equal(slowMetaOn.actionLabel, "Выключить");
+
+		const summary = {
+			windowStartedAtIso: "2026-12-10T09:00:00.000Z",
+			windowEndsAtIso: "2026-12-13T09:00:00.000Z",
+			isWithin72hWindow: true,
+			remainingHours: 48,
+			totalEventsCount: 3,
+			categories: [
+				{
+					kind: "kkt_com_disconnect" as const,
+					titleRu: "Обрывы связи с кассой",
+					count: 1,
+					lastOccurredAtIso: "2026-12-11T11:00:00.000Z",
+				},
+				{
+					kind: "slow_screen_load" as const,
+					titleRu: "Долгая загрузка экранов",
+					count: 2,
+					lastOccurredAtIso: "2026-12-11T11:05:00.000Z",
+				},
+			],
+			recentEvents: [],
+		};
+
+		const comStatus = {
+			state: "found_verified" as const,
+			port: "COM7",
+			probeOk: true,
+			statusCode: 200,
+			checkedPortsCount: 1,
+			checkedPorts: ["COM7"],
+			checkedAtIso: "2026-12-15T10:30:00.000Z",
+			detailText: null,
+		};
+
+		const html = renderWithProviders(
+			React.createElement(ClinicDiagnosticsPanel, {
+				visibility: ownerCtx,
+				clinicTimezone: "Europe/Moscow",
+				initialFrictionSummary: summary,
+				initialComSearchStatus: comStatus,
+			}),
+		);
+
+		assert.ok(html.includes('data-testid="clinic-diag-kkt-com-status"'));
+		assert.ok(html.includes("Найден порт COM7 · тест 200 OK · 13:30"));
+		assert.ok(html.includes('data-testid="btn-clinic-diag-reset-com-status"'));
+		assert.ok(html.includes('data-testid="clinic-friction-action-kkt_com_disconnect"'));
+		assert.ok(html.includes('data-testid="clinic-friction-action-slow_screen_load"'));
+		assert.ok(html.includes('data-testid="clinic-friction-low-spec-status"'));
+		assert.ok(html.includes("Упрощённый режим для 4 ГБ ПК: выключен"));
+		assert.ok(html.includes("Оборудование"));
+
+		// Strictly 1 Primary CTA button even with interactive friction rows and reset button
+		const primaryMatches = html.match(/<button[^>]*bg-\[var\(--primary\)\]/g) ?? [];
+		assert.equal(primaryMatches.length, 1);
+
+		const visibleText = stripTags(html);
+		for (const banned of BANNED_8ZG_WORDS) {
+			assert.equal(
+				visibleText.toLowerCase().includes(banned.toLowerCase()),
+				false,
+				`Updated ClinicDiagnosticsPanel exposed banned 8zg term "${banned}"`,
+			);
+		}
 	});
 });

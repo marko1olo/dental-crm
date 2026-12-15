@@ -85,9 +85,20 @@ function matchPortToBinding(binding, detectedPorts) {
 }
 
 function rebindUsbComPorts({ bindings = [], detectedPorts = [], pinpadIniPath } = {}) {
+	const checkedAtIso = new Date().toISOString();
+	const checkedPorts = detectedPorts
+		.map((p) => String(p?.path || "").trim())
+		.filter(Boolean);
 	const rebound = [];
+	let matchedPort = null;
+
 	for (const binding of bindings) {
 		const match = matchPortToBinding(binding, detectedPorts);
+		const role = String(binding.deviceRole || "").toLowerCase();
+		const isKktRole = role === "kkt" || role === "atol" || role === "shtrih" || role === "fiscal_kkt";
+		if (match && match.path && (isKktRole || !matchedPort)) {
+			matchedPort = match.path;
+		}
 
 		if (match && match.path && match.path !== binding.lastComPort) {
 			const pVid = normalizeHexId(match.vendorId);
@@ -112,18 +123,43 @@ function rebindUsbComPorts({ bindings = [], detectedPorts = [], pinpadIniPath } 
 		}
 	}
 
+	if (bindings.length === 0 && !matchedPort) {
+		const kktCandidate = detectedPorts.find((p) => {
+			const pVid = normalizeHexId(p?.vendorId);
+			return Boolean(pVid && KNOWN_KKT_USB_VENDORS[pVid] && String(p?.path || "").trim());
+		});
+		if (kktCandidate?.path) {
+			matchedPort = String(kktCandidate.path).trim();
+		}
+	}
+
+	const resolvedPort = (rebound[0] && rebound[0].newPort) || matchedPort || null;
+
 	return {
 		action: "rebind_usb_com",
 		status: rebound.length > 0 ? "repaired" : "healthy",
 		message:
 			rebound.length > 0
 				? `Перепривязано USB-COM портов: ${rebound.length} (${rebound.map((r) => `${r.oldPort || "—"} → ${r.newPort}`).join(", ")})`
-				: detectedPorts.length > 0
-					? `USB-COM привязки устройств актуальны (проверено портов: ${detectedPorts.length}).`
-					: "USB-COM привязки устройств актуальны.",
+				: resolvedPort
+					? `Порт кассы активен: ${resolvedPort} (проверено портов: ${detectedPorts.length}).`
+					: detectedPorts.length > 0
+						? `USB-COM привязки устройств актуальны (проверено портов: ${detectedPorts.length}).`
+						: "USB-COM привязки устройств актуальны.",
+		port: resolvedPort,
+		probeOk: null,
+		statusCode: null,
+		checkedAtIso,
+		checkedPortsCount: detectedPorts.length,
+		checkedPorts,
 		details: {
 			reboundCount: rebound.length,
 			checkedPortsCount: detectedPorts.length,
+			checkedPorts,
+			port: resolvedPort,
+			probeOk: null,
+			statusCode: null,
+			checkedAtIso,
 		},
 		rebound,
 	};
@@ -137,7 +173,7 @@ async function rebindUsbComPortsAsync(context = {}, deps = {}) {
 		detectedPorts = await listPortsFn();
 	}
 
-	const bindings = Array.isArray(context.bindings) ? context.bindings : [];
+	const bindings = Array.isArray(context.bindings) ? [...context.bindings] : [];
 	if (bindings.length === 0 && context.knownKktPort) {
 		bindings.push({
 			id: "kkt-primary",
@@ -155,15 +191,39 @@ async function rebindUsbComPortsAsync(context = {}, deps = {}) {
 		detectedPorts,
 	});
 
-	if (typeof deps.probeKktPortFn === "function" && result.rebound.length > 0) {
-		for (const item of result.rebound) {
-			if (item.deviceRole === "kkt" || item.deviceRole === "fiscal_kkt") {
-				const probe = await deps.probeKktPortFn(item.newPort);
-				item.kktVerified = Boolean(probe?.ok);
-				if (probe?.kktSerialNumber) {
-					item.kktSerialNumber = probe.kktSerialNumber;
+	if (typeof deps.probeKktPortFn === "function") {
+		if (result.rebound.length > 0) {
+			for (const item of result.rebound) {
+				if (item.deviceRole === "kkt" || item.deviceRole === "fiscal_kkt" || item.deviceRole === "atol" || item.deviceRole === "shtrih") {
+					const probe = await deps.probeKktPortFn(item.newPort);
+					const probeOk = Boolean(probe?.ok);
+					const statusCode =
+						typeof probe?.statusCode === "number" ? probe.statusCode : probeOk ? 200 : 503;
+					item.kktVerified = probeOk;
+					item.statusCode = statusCode;
+					if (probe?.kktSerialNumber) {
+						item.kktSerialNumber = probe.kktSerialNumber;
+					}
+					if (result.probeOk === null) {
+						result.probeOk = probeOk;
+						result.statusCode = statusCode;
+					}
 				}
 			}
+		} else if (result.port) {
+			const probe = await deps.probeKktPortFn(result.port);
+			result.probeOk = Boolean(probe?.ok);
+			result.statusCode =
+				typeof probe?.statusCode === "number" ? probe.statusCode : result.probeOk ? 200 : 503;
+		} else {
+			result.probeOk = false;
+			result.statusCode = null;
+		}
+		result.checkedAtIso = new Date().toISOString();
+		if (result.details) {
+			result.details.probeOk = result.probeOk;
+			result.details.statusCode = result.statusCode;
+			result.details.checkedAtIso = result.checkedAtIso;
 		}
 	}
 

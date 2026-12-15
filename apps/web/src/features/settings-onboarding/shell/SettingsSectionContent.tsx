@@ -23,6 +23,7 @@ import { SettingsRegistryFieldList } from "./SettingsRegistryFieldList.js";
 import {
 	getVisibleSubTabsForSection,
 	type SettingsBranchOption,
+	type SettingsSectionNavigateFn,
 	type SettingsVisibilityContext,
 } from "./types.js";
 import type {
@@ -34,6 +35,8 @@ export interface SettingsSectionContentProps {
 	readonly sectionId: SettingsSectionId;
 	readonly activeSubTab: string;
 	readonly onSelectSubTab: (subTabId: string) => void;
+	readonly onNavigateToSection?: SettingsSectionNavigateFn | undefined;
+	readonly requestedHardwareDomain?: string | undefined;
 	readonly visibility: SettingsVisibilityContext;
 	readonly settingsProps: Record<string, unknown>;
 	readonly logic: SettingsViewLogicBag;
@@ -56,6 +59,8 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 	sectionId,
 	activeSubTab,
 	onSelectSubTab,
+	onNavigateToSection,
+	requestedHardwareDomain,
 	visibility,
 	settingsProps,
 	logic,
@@ -78,6 +83,17 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 	const resolvedSubTab = subTabs.some((t) => t.id === activeSubTab)
 		? activeSubTab
 		: (subTabs[0]?.id ?? "");
+
+	const rawTimezoneSetting = getEffectiveEntry("localization.timezone").value;
+	const rawClinicRecord = settingsProps.clinicSettings;
+	const clinicTimezone =
+		typeof rawTimezoneSetting === "string" && rawTimezoneSetting.trim().length > 0
+			? rawTimezoneSetting.trim()
+			: isPlainRecord(rawClinicRecord) &&
+				  typeof rawClinicRecord.timezone === "string" &&
+				  rawClinicRecord.timezone.trim().length > 0
+				? rawClinicRecord.timezone.trim()
+				: undefined;
 
 	const renderRegistryList = (keysFilter?: (def: SettingDefinition) => boolean) => (
 		<SettingsRegistryFieldList
@@ -168,6 +184,9 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 						<HardwareAndWorkstationSection
 							resolvedSubTab={resolvedSubTab}
 							visibility={visibility}
+							clinicTimezone={clinicTimezone}
+							initialHardwareDomain={requestedHardwareDomain}
+							onNavigateToSection={onNavigateToSection}
 							renderRegistryList={renderRegistryList}
 						/>
 					</ErrorBoundary>
@@ -212,6 +231,8 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 							resolvedSubTab={resolvedSubTab}
 							visibility={visibility}
 							settingsProps={settingsProps}
+							clinicTimezone={clinicTimezone}
+							onNavigateToSection={onNavigateToSection}
 							auditEntries={auditEntries}
 							isAuditLoading={isAuditLoading}
 							isRollingBack={isRollingBack}

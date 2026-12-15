@@ -166,10 +166,49 @@ test("H-28 Self-Healing Engine auto-discovers shifted KKT COM port, prevents emp
 
 		assert.equal(outcomes[0].action, "rebind_usb_com");
 		assert.equal(outcomes[0].status, "repaired");
+		assert.equal(outcomes[0].port, "COM5");
+		assert.equal(outcomes[0].probeOk, true);
+		assert.equal(outcomes[0].statusCode, 200);
+		assert.equal(outcomes[0].checkedPortsCount, 1);
+		assert.deepEqual(outcomes[0].checkedPorts, ["COM5"]);
+		assert.equal(Number.isFinite(Date.parse(outcomes[0].checkedAtIso)), true);
 		assert.equal(outcomes[0].rebound[0].oldPort, "COM3");
 		assert.equal(outcomes[0].rebound[0].newPort, "COM5");
 		assert.equal(probedPort, "COM5");
 		assert.equal(outcomes[0].rebound[0].kktVerified, true);
+		assert.equal(outcomes[0].rebound[0].statusCode, 200);
+
+		// When bindings are empty, auto-discover known KKT USB vendor port and probe it
+		const autoDiscovered = await selfHealingEngine.rebindUsbComPortsAsync(
+			{},
+			{
+				listSerialPortsFn: async () => [
+					{ path: "COM1", vendorId: "0x0000", manufacturer: "Generic" },
+					{ path: "COM7", vendorId: "0x2912", productId: "0x000A", manufacturer: "ATOL" },
+				],
+				probeKktPortFn: async (port) => ({ ok: true, statusCode: 200, kktSerialNumber: "SN-7" }),
+			},
+		);
+		assert.equal(autoDiscovered.port, "COM7");
+		assert.equal(autoDiscovered.probeOk, true);
+		assert.equal(autoDiscovered.statusCode, 200);
+		assert.equal(autoDiscovered.checkedPortsCount, 2);
+		assert.deepEqual(autoDiscovered.checkedPorts, ["COM1", "COM7"]);
+
+		// When no KKT port is found, returns honest null port + checkedPorts list
+		const notFoundOutcome = await selfHealingEngine.rebindUsbComPortsAsync(
+			{},
+			{
+				listSerialPortsFn: async () => [
+					{ path: "COM1", manufacturer: "Unknown" },
+				],
+				probeKktPortFn: async () => ({ ok: false, statusCode: 503 }),
+			},
+		);
+		assert.equal(notFoundOutcome.port, null);
+		assert.equal(notFoundOutcome.probeOk, false);
+		assert.equal(notFoundOutcome.checkedPortsCount, 1);
+		assert.deepEqual(notFoundOutcome.checkedPorts, ["COM1"]);
 
 		assert.equal(outcomes[1].action, "cleanup_temp_cache");
 		assert.equal(outcomes[1].status, "repaired");

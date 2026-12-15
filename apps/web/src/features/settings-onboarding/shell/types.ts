@@ -23,6 +23,16 @@ import {
 } from "lucide-react";
 import type { SettingsViewFeatureFlags } from "../../../views/settingsView/types.js";
 
+export interface SettingsNavigationOptions {
+	readonly hardwareDomain?: string | undefined;
+}
+
+export type SettingsSectionNavigateFn = (
+	sectionId: SettingsSectionId,
+	subTabId?: string,
+	options?: SettingsNavigationOptions,
+) => void;
+
 export interface SettingsSubTabDefinition {
 	readonly id: string;
 	readonly label: string;

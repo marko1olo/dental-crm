@@ -3,6 +3,7 @@ import {
 	Activity,
 	AlertTriangle,
 	CheckCircle2,
+	ChevronRight,
 	Cpu,
 	Database,
 	Download,
@@ -13,7 +14,12 @@ import {
 	Trash2,
 	Wrench,
 } from "lucide-react";
-import type { SelfHealAction, TriggerSelfHealResponse } from "@dental/shared";
+import {
+	formatTimeInTimeZone,
+	type SelfHealAction,
+	type TriggerSelfHealResponse,
+} from "@dental/shared";
+import type { SettingsSectionId } from "@dental/shared/settings";
 import { showToast } from "../../../../components/GlobalToast";
 import {
 	DenteBadge,
@@ -22,7 +28,14 @@ import {
 	DenteStatusBanner,
 	type DenteBadgeTone,
 } from "../../../../components/ui";
-import { triggerWorkstationSelfHeal } from "../../../../hooks/useHardwareSettings";
+import {
+	applyLowSpecOverrideToDom,
+	triggerWorkstationSelfHeal,
+} from "../../../../hooks/useHardwareSettings";
+import {
+	getLowSpecOverride,
+	onHardwareProfileChange,
+} from "../../../../lib/hardwareCapabilities/index.js";
 import { getDesktopNativeApi } from "../../../../native/desktop/platformDetection";
 import type { DesktopSelfHealOutcome } from "../../../../native/desktop/types";
 import {
@@ -35,21 +48,34 @@ import { clientLogger } from "../../../../services/logging/clientLogger";
 import { triggerBrowserBlobDownload } from "../../../../services/settingsApi";
 import {
 	clearFrictionEvents,
+	clearLastComPortSearchStatus,
 	exportScrubbedFrictionSnapshot,
+	formatComPortSearchStatusText,
 	getFrictionSummary72h,
+	getLastComPortSearchStatus,
 	recordKktComDisconnect,
+	saveLastComPortSearchStatus,
+	type FrictionEventKind,
 	type FrictionSummary72h,
+	type LastComPortSearchStatus,
 } from "../../../../services/telemetry/zeroPhiFrictionTracker";
+import { useClinicShellStore } from "../../../../store/useClinicShellStore";
 import { useSettingsStore } from "../../../../store/settingsStore";
 import { useConnectionTestersStatus } from "../../shared/connectionTesterApi";
-import type { SettingsVisibilityContext } from "../../shell/types";
+import type {
+	SettingsSectionNavigateFn,
+	SettingsVisibilityContext,
+} from "../../shell/types";
 import { downloadSanitizedDiagnosticsBundle } from "../it-admin/itAdminApi";
 
 export interface ClinicDiagnosticsPanelProps {
 	readonly visibility?: SettingsVisibilityContext | undefined;
 	readonly workstationId?: string | null | undefined;
 	readonly compact?: boolean | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly initialFrictionSummary?: FrictionSummary72h | undefined;
+	readonly initialComSearchStatus?: LastComPortSearchStatus | null | undefined;
+	readonly onNavigateToSection?: SettingsSectionNavigateFn | undefined;
 }
 
 const DEFAULT_SELF_HEAL_ACTIONS: readonly SelfHealAction[] = [
@@ -117,14 +143,197 @@ function decodeBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
 	return bytes;
 }
 
-function formatTimeRu(iso: string | null | undefined): string {
+function formatTimeRu(
+	iso: string | null | undefined,
+	clinicTimezone?: string | null,
+): string {
 	if (!iso) return "не проверялось";
-	const parsed = new Date(iso);
-	if (Number.isNaN(parsed.getTime())) return "не проверялось";
-	return parsed.toLocaleTimeString("ru-RU", {
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+	const formatted = formatTimeInTimeZone(iso, clinicTimezone, "ru-RU");
+	return formatted === "—" ? "не проверялось" : formatted;
+}
+
+export function readCurrentLowSpecEnabled(): boolean {
+	if (typeof document !== "undefined" && document.documentElement) {
+		if (document.documentElement.classList.contains("low-spec-mode")) {
+			return true;
+		}
+		if (document.documentElement.getAttribute("data-low-spec") === "true") {
+			return true;
+		}
+	}
+	return useClinicShellStore.getState().lowSpecMode || getLowSpecOverride() === true;
+}
+
+export function toggleLowSpecModeFromDiagnostics(): boolean {
+	const nextEnabled = !readCurrentLowSpecEnabled();
+	const nextMode = nextEnabled ? "force_low_spec" : "force_full";
+	applyLowSpecOverrideToDom(nextMode);
+	useClinicShellStore.getState().setLowSpecMode(nextEnabled);
+	const nativeApi = getDesktopNativeApi();
+	if (nativeApi?.saveWorkstationLocalConfig) {
+		void nativeApi.saveWorkstationLocalConfig({ lowSpecOverride: nextMode }).catch((err: unknown) => {
+			clientLogger.warn("[ClinicDiagnosticsPanel] Failed to sync lowSpecOverride to workstation config", err, {
+				module: "ClinicDiagnosticsPanel",
+			});
+		});
+	}
+	return nextEnabled;
+}
+
+export function extractComSearchStatusFromDesktopOutcome(
+	outcome: DesktopSelfHealOutcome | undefined,
+	fallbackPortsCount: number,
+	fallbackPorts: readonly string[],
+	nowIso: string,
+): LastComPortSearchStatus {
+	const details = outcome?.details ?? {};
+	const firstRebound = outcome?.rebound?.[0];
+	const rawPort =
+		typeof outcome?.port === "string"
+			? outcome.port
+			: typeof details.port === "string"
+				? details.port
+				: firstRebound?.newPort ?? null;
+	const port = rawPort && rawPort.trim().length > 0 ? rawPort.trim() : null;
+
+	const probeOk =
+		typeof outcome?.probeOk === "boolean"
+			? outcome.probeOk
+			: typeof details.probeOk === "boolean"
+				? details.probeOk
+				: typeof firstRebound?.kktVerified === "boolean"
+					? firstRebound.kktVerified
+					: null;
+
+	const rawStatusCode =
+		typeof outcome?.statusCode === "number"
+			? outcome.statusCode
+			: typeof details.statusCode === "number"
+				? details.statusCode
+				: typeof firstRebound?.statusCode === "number"
+					? firstRebound.statusCode
+					: probeOk === true
+						? 200
+						: probeOk === false
+							? 503
+							: null;
+
+	const rawCheckedPorts = Array.isArray(outcome?.checkedPorts)
+		? outcome.checkedPorts
+		: Array.isArray(details.checkedPorts)
+			? details.checkedPorts.filter((item): item is string => typeof item === "string")
+			: fallbackPorts;
+	const checkedPorts = rawCheckedPorts.map((p) => p.trim()).filter(Boolean);
+
+	const checkedPortsCount =
+		typeof outcome?.checkedPortsCount === "number"
+			? outcome.checkedPortsCount
+			: typeof details.checkedPortsCount === "number"
+				? details.checkedPortsCount
+				: Math.max(fallbackPortsCount, checkedPorts.length);
+
+	const checkedAtIso =
+		typeof outcome?.checkedAtIso === "string"
+			? outcome.checkedAtIso
+			: typeof details.checkedAtIso === "string"
+				? details.checkedAtIso
+				: nowIso;
+
+	const state: LastComPortSearchStatus["state"] = port
+		? probeOk === true
+			? "found_verified"
+			: probeOk === false
+				? "probe_failed"
+				: "found_unverified"
+		: "not_found";
+
+	return {
+		state,
+		port,
+		probeOk,
+		statusCode: rawStatusCode,
+		checkedPortsCount,
+		checkedPorts,
+		checkedAtIso,
+		detailText: outcome?.message ?? null,
+	};
+}
+
+export interface FrictionCategoryActionMeta {
+	readonly actionLabel: string;
+	readonly targetSection?: SettingsSectionId | undefined;
+	readonly targetSubTab?: string | undefined;
+	readonly targetHardwareDomain?: string | undefined;
+	readonly isLowSpecToggle?: boolean | undefined;
+}
+
+const HUMAN_SELF_HEAL_FALLBACKS: Readonly<Record<string, string>> = {
+	rebind_usb_com: "Проверка портов кассы зафиксирована (автопоиск работает в приложении для ПК)",
+	restart_print_spooler: "Состояние очереди печати зафиксировано на сервере",
+	rotate_kkt_shift: "Состояние кассовой смены зафиксировано на сервере",
+	repair_lan_firewall: "Параметры локальной сети клиники проверены",
+	restart_dicom_scp: "Приёмник рентген-снимков работает через главный компьютер клиники",
+};
+
+export function humanizeSelfHealOutcomeMessage(action: string, rawMessage: string): string {
+	const trimmed = (rawMessage || "").trim();
+	if (!trimmed) {
+		return HUMAN_SELF_HEAL_FALLBACKS[action] ?? "Проверка службы завершена";
+	}
+	if (
+		/Диагностика\s+'[^']+'\s+зафиксирована/i.test(trimmed) ||
+		/\b(rebind_usb_com|restart_print_spooler|rotate_kkt_shift|repair_lan_firewall|restart_dicom_scp)\b/.test(
+			trimmed,
+		)
+	) {
+		return HUMAN_SELF_HEAL_FALLBACKS[action] ?? "Проверка службы зафиксирована на сервере";
+	}
+	if (/\bDICOM(?:\s+C-STORE)?\s+SCP\b/i.test(trimmed)) {
+		if (/не\s+запущен/i.test(trimmed)) {
+			return "Приёмник рентген-снимков на этом устройстве отключён (снимки принимаются через главный компьютер)";
+		}
+		return trimmed.replace(/\bDICOM(?:\s+C-STORE)?\s+SCP\b/gi, "Приёмник рентген-снимков");
+	}
+	return trimmed;
+}
+
+export function resolveFrictionCategoryActionMeta(
+	kind: FrictionEventKind,
+	isLowSpecEnabled: boolean,
+): FrictionCategoryActionMeta {
+	switch (kind) {
+		case "kkt_com_disconnect":
+			return {
+				actionLabel: "Оборудование",
+				targetSection: "hardware",
+				targetSubTab: "devices",
+				targetHardwareDomain: "kkt",
+			};
+		case "slow_screen_load":
+			return {
+				actionLabel: isLowSpecEnabled ? "Выключить" : "Включить",
+				isLowSpecToggle: true,
+			};
+		case "incomplete_first_login":
+			return {
+				actionLabel: "Профиль",
+				targetSection: "profile",
+				targetSubTab: "account",
+			};
+		case "form_validation_error":
+			return {
+				actionLabel: "Клиника",
+				targetSection: "clinic",
+				targetSubTab: "general",
+			};
+		case "rage_click":
+		case "abandoned_modal":
+			return {
+				actionLabel: "Интерфейс",
+				targetSection: "profile",
+				targetSubTab: "parameters",
+			};
+	}
 }
 
 function mapTesterTargetTone(lastVerifyOk: boolean | null | undefined): {
@@ -136,11 +345,45 @@ function mapTesterTargetTone(lastVerifyOk: boolean | null | undefined): {
 	return { label: "Не проверялось", tone: "neutral" };
 }
 
+function mapComStatusToBadge(
+	status: LastComPortSearchStatus | null,
+	fallbackTesterOk: boolean | null | undefined,
+): {
+	readonly label: string;
+	readonly tone: DenteBadgeTone;
+} {
+	if (!status) {
+		return mapTesterTargetTone(fallbackTesterOk);
+	}
+	if (status.state === "found_verified" || status.state === "found_unverified") {
+		return {
+			label: status.port ? `Порт ${status.port}` : "Подключена",
+			tone: "success",
+		};
+	}
+	if (status.state === "probe_failed") {
+		return { label: "Нет ответа", tone: "warning" };
+	}
+	if (status.state === "not_found") {
+		return { label: "Не найдена", tone: "warning" };
+	}
+	if (status.state === "error") {
+		return { label: "Ошибка", tone: "warning" };
+	}
+	if (fallbackTesterOk != null) {
+		return mapTesterTargetTone(fallbackTesterOk);
+	}
+	return { label: "Только для ПК", tone: "neutral" };
+}
+
 export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 	visibility,
 	workstationId = null,
 	compact = false,
+	clinicTimezone = null,
 	initialFrictionSummary,
+	initialComSearchStatus,
+	onNavigateToSection,
 }) => {
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const effectiveVisibility = useMemo<WorkstationInfraVisibilityInput>(() => {
@@ -165,6 +408,15 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 	const [frictionSummary, setFrictionSummary] = useState<FrictionSummary72h>(
 		() => initialFrictionSummary ?? getFrictionSummary72h(),
 	);
+	const [lastComStatus, setLastComStatus] = useState<LastComPortSearchStatus | null>(
+		() =>
+			initialComSearchStatus !== undefined
+				? initialComSearchStatus
+				: getLastComPortSearchStatus(),
+	);
+	const [isLowSpecEnabled, setIsLowSpecEnabled] = useState<boolean>(() =>
+		readCurrentLowSpecEnabled(),
+	);
 	const [isHealing, setIsHealing] = useState(false);
 	const [isDownloadingBundle, setIsDownloadingBundle] = useState(false);
 	const [isClearingCache, setIsClearingCache] = useState(false);
@@ -174,6 +426,25 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [serialPortsCount, setSerialPortsCount] = useState<number | null>(null);
 	const [localDbRunning, setLocalDbRunning] = useState<boolean | null>(null);
+
+	useEffect(() => {
+		const syncLowSpec = () => {
+			setIsLowSpecEnabled(readCurrentLowSpecEnabled());
+		};
+		syncLowSpec();
+		const unsubHw = onHardwareProfileChange(() => {
+			syncLowSpec();
+		});
+		const unsubStore = useClinicShellStore.subscribe((state, prevState) => {
+			if (state.lowSpecMode !== prevState.lowSpecMode) {
+				setIsLowSpecEnabled(readCurrentLowSpecEnabled());
+			}
+		});
+		return () => {
+			unsubHw();
+			unsubStore();
+		};
+	}, []);
 
 	const refreshLocalTelemetry = useCallback(async () => {
 		setIsRefreshing(true);
@@ -228,7 +499,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 				? { label: "Остановлена", tone: "danger" as const }
 				: mapTesterTargetTone(backupTester?.lastVerifyOk);
 
-	const kktVisual = mapTesterTargetTone(kktTester?.lastVerifyOk);
+	const kktVisual = mapComStatusToBadge(lastComStatus, kktTester?.lastVerifyOk);
 	const syncErrorsCount = clientLogger
 		.getLogs()
 		.filter((entry) => entry.level === "ERROR").length;
@@ -247,7 +518,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			statusLabel: dbVisual.label,
 			tone: dbVisual.tone,
 			detail: backupTester?.lastVerifiedAt
-				? `Проверка: ${formatTimeRu(backupTester.lastVerifiedAt)}`
+				? `Проверка: ${formatTimeRu(backupTester.lastVerifiedAt, clinicTimezone)}`
 				: "Контроль целостности базы и резервного хранилища",
 			icon: <Database className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />,
 		},
@@ -256,8 +527,9 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			title: "Касса и чеки",
 			statusLabel: kktVisual.label,
 			tone: kktVisual.tone,
-			detail:
-				serialPortsCount !== null
+			detail: lastComStatus
+				? formatComPortSearchStatusText(lastComStatus, clinicTimezone)
+				: serialPortsCount !== null
 					? `Найдено портов подключения: ${serialPortsCount}`
 					: "Автопоиск порта кассы при смене разъёма",
 			icon: <Printer className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />,
@@ -300,12 +572,16 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 	const handleRunSelfHeal = async () => {
 		setIsHealing(true);
 		setActionError(null);
+		const nowIso = new Date().toISOString();
 		try {
 			const nativeApi = getDesktopNativeApi();
 			if (nativeApi?.runSelfHealing) {
 				const detectedPorts = nativeApi.listSerialPorts
 					? await nativeApi.listSerialPorts()
 					: undefined;
+				const detectedPortPaths = Array.isArray(detectedPorts)
+					? detectedPorts.map((p) => p.path).filter(Boolean)
+					: [];
 				if (Array.isArray(detectedPorts)) {
 					setSerialPortsCount(detectedPorts.length);
 				}
@@ -316,9 +592,19 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 					},
 				});
 				setHealOutcomes(desktopOutcomes);
-				setLastHealAtIso(new Date().toISOString());
+				setLastHealAtIso(nowIso);
 
 				const comOutcome = desktopOutcomes.find((o) => o.action === "rebind_usb_com");
+				const savedComStatus = saveLastComPortSearchStatus(
+					extractComSearchStatusFromDesktopOutcome(
+						comOutcome,
+						Array.isArray(detectedPorts) ? detectedPorts.length : 0,
+						detectedPortPaths,
+						nowIso,
+					),
+				);
+				setLastComStatus(savedComStatus);
+
 				if (comOutcome?.rebound && comOutcome.rebound.length > 0) {
 					const firstRebound = comOutcome.rebound[0];
 					if (firstRebound) {
@@ -330,8 +616,12 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 						setFrictionSummary(getFrictionSummary72h());
 					}
 					showToast(`Порты кассы обновлены: ${comOutcome.message}`, "success");
+				} else if (savedComStatus.state === "found_verified" || savedComStatus.state === "found_unverified") {
+					showToast(`Найден порт кассы: ${savedComStatus.port}`, "success");
+				} else if (savedComStatus.state === "probe_failed") {
+					showToast(`Порт ${savedComStatus.port ?? ""} найден, но касса не отвечает`, "warning");
 				} else {
-					showToast("Проверка служб и портов кассы завершена", "success");
+					showToast("Проверка служб завершена: касса не найдена", "warning");
 				}
 				return;
 			}
@@ -348,7 +638,51 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 					details: o.details,
 				})),
 			);
-			setLastHealAtIso(serverRes.executedAt);
+			const executedAtIso = serverRes.executedAt || nowIso;
+			setLastHealAtIso(executedAtIso);
+
+			const serverComOutcome = serverRes.outcomes.find((o) => o.action === "rebind_usb_com");
+			const serverPortRaw = serverComOutcome?.details?.port;
+			const serverPort =
+				typeof serverPortRaw === "string" && serverPortRaw.trim().length > 0
+					? serverPortRaw.trim()
+					: null;
+			const savedWebComStatus = saveLastComPortSearchStatus(
+				serverPort
+					? {
+							state:
+								serverComOutcome?.details?.probeOk === true
+									? "found_verified"
+									: "found_unverified",
+							port: serverPort,
+							probeOk:
+								typeof serverComOutcome?.details?.probeOk === "boolean"
+									? serverComOutcome.details.probeOk
+									: null,
+							statusCode:
+								typeof serverComOutcome?.details?.statusCode === "number"
+									? serverComOutcome.details.statusCode
+									: null,
+							checkedPortsCount:
+								typeof serverComOutcome?.details?.checkedPortsCount === "number"
+									? serverComOutcome.details.checkedPortsCount
+									: 1,
+							checkedPorts: [serverPort],
+							checkedAtIso: executedAtIso,
+							detailText: serverComOutcome?.message ?? null,
+						}
+					: {
+							state: "desktop_only",
+							port: null,
+							probeOk: null,
+							statusCode: null,
+							checkedPortsCount: 0,
+							checkedPorts: [],
+							checkedAtIso: executedAtIso,
+							detailText: null,
+						},
+			);
+			setLastComStatus(savedWebComStatus);
 			showToast("Самовосстановление служб рабочего места выполнено", "success");
 		} catch (err: unknown) {
 			const msg =
@@ -358,10 +692,67 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			clientLogger.warn("[ClinicDiagnosticsPanel] Self-heal failed", err, {
 				module: "ClinicDiagnosticsPanel",
 			});
+			const savedErrStatus = saveLastComPortSearchStatus({
+				state: "error",
+				port: null,
+				probeOk: false,
+				statusCode: null,
+				checkedPortsCount: 0,
+				checkedPorts: [],
+				checkedAtIso: new Date().toISOString(),
+				detailText: msg,
+			});
+			setLastComStatus(savedErrStatus);
 			setActionError(msg);
 			showToast(msg, "error");
 		} finally {
 			setIsHealing(false);
+		}
+	};
+
+	const handleResetComStatus = () => {
+		clearLastComPortSearchStatus();
+		setLastComStatus(null);
+	};
+
+	const navigateToSettingsSection = (
+		sectionId: SettingsSectionId,
+		subTabId?: string,
+		hardwareDomain?: string,
+	) => {
+		if (onNavigateToSection) {
+			onNavigateToSection(sectionId, subTabId, hardwareDomain ? { hardwareDomain } : undefined);
+			return;
+		}
+		useClinicShellStore.getState().setSettingsTab(sectionId);
+		if (typeof window !== "undefined") {
+			const qs = new URLSearchParams();
+			if (subTabId) qs.set("tab", subTabId);
+			if (hardwareDomain) qs.set("domain", hardwareDomain);
+			const query = qs.toString();
+			window.location.hash = query ? `settings/${sectionId}?${query}` : `settings/${sectionId}`;
+		}
+	};
+
+	const handleFrictionCategoryClick = (kind: FrictionEventKind) => {
+		const meta = resolveFrictionCategoryActionMeta(kind, isLowSpecEnabled);
+		if (meta.isLowSpecToggle) {
+			const nextEnabled = toggleLowSpecModeFromDiagnostics();
+			setIsLowSpecEnabled(nextEnabled);
+			showToast(
+				nextEnabled
+					? "Упрощённый режим для 4 ГБ ПК включён"
+					: "Упрощённый режим для 4 ГБ ПК выключен",
+				"success",
+			);
+			return;
+		}
+		if (meta.targetSection) {
+			navigateToSettingsSection(
+				meta.targetSection,
+				meta.targetSubTab,
+				meta.targetHardwareDomain,
+			);
 		}
 	};
 
@@ -379,6 +770,8 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 				setLastHealAtIso(new Date().toISOString());
 			}
 			clearFrictionEvents();
+			clearLastComPortSearchStatus();
+			setLastComStatus(null);
 			setFrictionSummary(getFrictionSummary72h());
 			showToast("Временный кэш и счётчик замечаний очищены", "success");
 		} catch (err: unknown) {
@@ -510,17 +903,69 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 							</span>
 						</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-							{frictionSummary.categories.map((cat) => (
-								<div
-									key={cat.kind}
-									className="px-3 py-2 rounded-lg bg-[var(--paper)] flex items-center justify-between gap-2 text-xs"
-								>
-									<span className="text-[var(--ink)] font-medium break-words">
-										{cat.titleRu}
-									</span>
-									<DenteBadge tone="warning">{cat.count}</DenteBadge>
-								</div>
-							))}
+							{frictionSummary.categories.map((cat) => {
+								const actionMeta = resolveFrictionCategoryActionMeta(
+									cat.kind,
+									isLowSpecEnabled,
+								);
+								return (
+									<DenteButton
+										key={cat.kind}
+										type="button"
+										variant="secondary"
+										size="sm"
+										fullWidth
+										multiline={true}
+										onClick={() => handleFrictionCategoryClick(cat.kind)}
+										data-testid={`clinic-friction-action-${cat.kind}`}
+										aria-label={`${cat.titleRu}: ${actionMeta.actionLabel}`}
+										className="justify-between min-h-[44px] px-3 py-2 font-normal"
+									>
+										<span className="flex flex-col gap-1.5 w-full min-w-0">
+											<span className="flex items-center justify-between gap-2 w-full min-w-0">
+												<span className="text-xs font-medium text-[var(--ink)] leading-snug break-words min-w-0 flex-1">
+													{cat.titleRu}
+												</span>
+												<span className="flex items-center gap-2 shrink-0">
+													<span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-xs font-semibold bg-[var(--warn-bg)] text-[var(--warn-fg)] shrink-0">
+														{cat.count}
+													</span>
+													<span className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--primary)] whitespace-nowrap">
+														<span>{actionMeta.actionLabel}</span>
+														<ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+													</span>
+												</span>
+											</span>
+											{cat.kind === "slow_screen_load" ? (
+												<span
+													data-testid="clinic-friction-low-spec-status"
+													className={[
+														"flex items-center gap-1.5 w-full text-[11px] font-medium leading-snug break-words",
+														isLowSpecEnabled
+															? "text-[var(--accent-text)] dark:text-[var(--teal-2)]"
+															: "text-[var(--ink-muted)]",
+													].join(" ")}
+												>
+													<span
+														aria-hidden="true"
+														className={[
+															"w-2 h-2 rounded-full shrink-0",
+															isLowSpecEnabled
+																? "bg-[var(--primary)]"
+																: "bg-[var(--ink-muted)]/50",
+														].join(" ")}
+													/>
+													<span>
+														{isLowSpecEnabled
+															? "Упрощённый режим для 4 ГБ ПК: включён"
+															: "Упрощённый режим для 4 ГБ ПК: выключен"}
+													</span>
+												</span>
+											) : null}
+										</span>
+									</DenteButton>
+								);
+							})}
 						</div>
 					</div>
 				) : null}
@@ -546,7 +991,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 								<span>Результат проверки и восстановления</span>
 							</span>
 							<span className="text-[var(--ink-muted)]">
-								{formatTimeRu(lastHealAtIso)}
+								{formatTimeRu(lastHealAtIso, clinicTimezone)}
 							</span>
 						</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -594,7 +1039,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 												</DenteBadge>
 											</div>
 											<div className="text-[var(--ink-muted)] leading-snug break-words">
-												{item.message}
+												{humanizeSelfHealOutcomeMessage(item.action, item.message)}
 											</div>
 										</div>
 									</div>
@@ -650,6 +1095,28 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 						</DenteButton>
 					</div>
 				</div>
+
+				{lastComStatus ? (
+					<div
+						className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--paper-soft)] text-xs text-[var(--ink-muted)]"
+						data-testid="clinic-diag-kkt-com-status"
+					>
+						<span className="min-w-0 flex-1 break-words leading-snug">
+							<span className="font-semibold text-[var(--ink)]">Автопоиск кассы: </span>
+							{formatComPortSearchStatusText(lastComStatus, clinicTimezone)}
+						</span>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={handleResetComStatus}
+							className="shrink-0 max-md:min-h-[44px]"
+							data-testid="btn-clinic-diag-reset-com-status"
+						>
+							Сбросить
+						</DenteButton>
+					</div>
+				) : null}
 			</div>
 		</DenteCard>
 	);

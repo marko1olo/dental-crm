@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { UNIVERSAL_SENSOR_CATALOG, autoDetectConnectedSensor, testSensorConnection } from "../../radiology/sensorGateway/index.js";
 import { useHardwareSettings } from "../../../hooks/useHardwareSettings.js";
 import { getCachedActiveStaffUser } from "../../../lib/offlineStorage.js";
@@ -20,12 +20,42 @@ import { WorkstationPassportAndSelfHealCard } from "./WorkstationPassportAndSelf
 
 export type { HardwareDomainTab };
 
+function resolveHardwareDomainFromHash(): HardwareDomainTab | undefined {
+	if (typeof window === "undefined") return undefined;
+	const hash = window.location.hash || "";
+	const qIndex = hash.indexOf("?");
+	if (qIndex === -1) return undefined;
+	const domain = new URLSearchParams(hash.slice(qIndex + 1)).get("domain")?.trim().toLowerCase();
+	if (
+		domain === "workstation" ||
+		domain === "imaging" ||
+		domain === "kkt" ||
+		domain === "scanners" ||
+		domain === "labels" ||
+		domain === "audio"
+	) {
+		return domain;
+	}
+	return undefined;
+}
+
 export function HardwareSettingsTabContent({
 	hideCockpitBar = false,
+	initialDomain,
 }: {
 	readonly hideCockpitBar?: boolean | undefined;
+	readonly initialDomain?: HardwareDomainTab | undefined;
 } = {}) {
-	const [activeDomain, setActiveDomain] = useState<HardwareDomainTab>("imaging");
+	const [activeDomain, setActiveDomain] = useState<HardwareDomainTab>(
+		() => initialDomain ?? resolveHardwareDomainFromHash() ?? "imaging",
+	);
+
+	useEffect(() => {
+		const next = initialDomain ?? resolveHardwareDomainFromHash();
+		if (next) {
+			setActiveDomain(next);
+		}
+	}, [initialDomain]);
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const activeStaff = getCachedActiveStaffUser();
 	const activeStaffRole = extractCachedStaffRole(activeStaff);
