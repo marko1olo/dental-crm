@@ -284,8 +284,8 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					await tx.delete(patients).where(eq(patients.organizationId, ORG_B));
 					await tx.delete(users).where(eq(users.organizationId, ORG_B));
 				});
-			} catch {
-				// cleanup ignore
+			} catch (err: unknown) {
+				console.warn("[prosecutorWave13] cleanup warning:", err);
 			}
 		}
 		await app.close();
@@ -488,7 +488,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 		const concurrentInserts = teeth.map((toothFdi) =>
 			app.inject({
 				method: "POST",
-				url: `/api/clinical/lab-orders/${LAB_ORDER_A_ID}/items`,
+				url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
 				headers: headersOrgA,
 				payload: {
 					toothFdi,
@@ -558,7 +558,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 		// Клиника Б с токеном Клиники Б шлет запрос на добавление позиции в LAB_ORDER_A_ID
 		const response = await app.inject({
 			method: "POST",
-			url: `/api/clinical/lab-orders/${LAB_ORDER_A_ID}/items`,
+			url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
 			headers: headersOrgB, // Токен Клиники Б!
 			payload: {
 				toothFdi: 23,
@@ -616,7 +616,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 
 		const response = await app.inject({
 			method: "POST",
-			url: `/api/clinical/lab-orders/${nonExistentOrderId}/items`,
+			url: `/api/lab/orders/${nonExistentOrderId}/items`,
 			headers: headersOrgA,
 			payload: {
 				toothFdi: 46,

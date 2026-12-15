@@ -42,7 +42,7 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  *    - Ролевой барьер (152-ФЗ / 323-ФЗ ст. 13): запрет доступа маркетологам / ресепшену
  *
  * 2. Зуботехническая лаборатория (ЗТЛ):
- *    - POST /api/clinical/lab-orders/:id/items: невалидные номера зубов (< 11, > 85, фантомные 19/20/49)
+ *    - POST /api/lab/orders/:id/items: невалидные номера зубов (< 11, > 85, фантомные 19/20/49)
  *    - Отрицательная цена в наряде ЗТЛ
  *    - Изоляция тенантов: попытка добавить позицию в наряд ЗТЛ чужой клиники
  *    - Изоляция выборки: невозможность утечки нарядов ЗТЛ между клиниками
@@ -106,7 +106,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 							.where(eq(electronicPrescriptions.organizationId, org));
 					});
 				} catch (e) {
-					// ignore
+					console.warn("[RED_TEAM SETUP CLEAN] warning:", e);
 				}
 			}
 		}
@@ -503,7 +503,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			// toothFdi: 5 (< 11)
 			const resLow = await app.inject({
 				method: "POST",
-				url: `/api/clinical/lab-orders/${LAB_ORDER_A_ID}/items`,
+				url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
 				payload: {
 					toothFdi: 5,
@@ -518,7 +518,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			// toothFdi: 99 (> 85)
 			const resHigh = await app.inject({
 				method: "POST",
-				url: `/api/clinical/lab-orders/${LAB_ORDER_A_ID}/items`,
+				url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
 				payload: {
 					toothFdi: 99,
@@ -537,7 +537,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			// Зуб 19 не существует в природе и в нотации FDI (зубы 11-18)
 			const resGhostTooth = await app.inject({
 				method: "POST",
-				url: `/api/clinical/lab-orders/${LAB_ORDER_A_ID}/items`,
+				url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
 				payload: {
 					toothFdi: 19,
@@ -563,7 +563,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 
 			const resNegPrice = await app.inject({
 				method: "POST",
-				url: `/api/clinical/lab-orders/${LAB_ORDER_A_ID}/items`,
+				url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
 				payload: {
 					toothFdi: 16,
@@ -585,7 +585,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			// Доктор А пытается добавить зуб в заказ LAB_ORDER_B_ID Клиники Б
 			const resCrossOrder = await app.inject({
 				method: "POST",
-				url: `/api/clinical/lab-orders/${LAB_ORDER_B_ID}/items`,
+				url: `/api/lab/orders/${LAB_ORDER_B_ID}/items`,
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
 				payload: {
 					toothFdi: 46,
@@ -601,12 +601,12 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.error, "LabOrderNotFound");
 		});
 
-		it("2.5. Полная межклиническая изоляция списка заказов ЗТЛ (GET /api/clinical/lab-orders)", async () => {
+		it("2.5. Полная межклиническая изоляция списка заказов ЗТЛ (GET /api/lab/orders)", async () => {
 			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const res = await app.inject({
 				method: "GET",
-				url: "/api/clinical/lab-orders",
+				url: "/api/lab/orders",
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
 			});
 

@@ -42,14 +42,14 @@ describe("Domain 25 Red Team Fixer Surgeon: API & Lab Cost Calculator", () => {
 
 	it("2. Канонический Fastify app.inject() для валидации Idempotency-Key в labOrderMarkInstalledHandler", async () => {
 		const app = Fastify();
-		app.post<{ Params: { id: string } }>("/api/lab-orders/:id/mark-installed", labOrderMarkInstalledHandler);
+		app.post<{ Params: { id: string } }>("/api/lab/orders/:id/mark-installed", labOrderMarkInstalledHandler);
 		await app.ready();
 
 		try {
 			// Тест 1: Запрос с невалидным Idempotency-Key (не UUID) должен вернуть 400 InvalidIdempotencyKey
 			const resInvalid = await app.inject({
 				method: "POST",
-				url: `/api/lab-orders/${generateUuidV7()}/mark-installed`,
+				url: `/api/lab/orders/${generateUuidV7()}/mark-installed`,
 				headers: { "idempotency-key": "not-a-valid-uuid" },
 				payload: {},
 			});
@@ -61,7 +61,7 @@ describe("Domain 25 Red Team Fixer Surgeon: API & Lab Cost Calculator", () => {
 			// Тест 2: Запрос без переданного Idempotency-Key отклоняется с 400 IdempotencyKeyRequired (Мандат 8d/8zp)
 			const resNoKey = await app.inject({
 				method: "POST",
-				url: `/api/lab-orders/${generateUuidV7()}/mark-installed`,
+				url: `/api/lab/orders/${generateUuidV7()}/mark-installed`,
 				headers: {},
 				payload: {},
 			});
@@ -74,7 +74,7 @@ describe("Domain 25 Red Team Fixer Surgeon: API & Lab Cost Calculator", () => {
 			const validKey = generateUuidV7();
 			const resValid = await app.inject({
 				method: "POST",
-				url: `/api/lab-orders/${generateUuidV7()}/mark-installed`,
+				url: `/api/lab/orders/${generateUuidV7()}/mark-installed`,
 				headers: { "idempotency-key": validKey },
 				payload: {},
 			});

@@ -285,7 +285,7 @@ describe("Cash Box V2, Installments & Lab Orders Financial Rails", () => {
 			// Pay lab order from account cash box
 			const payLabRes = await app.inject({
 				method: "POST",
-				url: `/api/lab-orders/${labOrderId}/pay`,
+				url: `/api/lab/orders/${labOrderId}/pay`,
 				headers: {
 					...headers,
 					"Idempotency-Key": randomUUID(),
@@ -302,7 +302,7 @@ describe("Cash Box V2, Installments & Lab Orders Financial Rails", () => {
 			// Mark lab order as installed (locks it permanently)
 			const installRes = await app.inject({
 				method: "POST",
-				url: `/api/lab-orders/${labOrderId}/mark-installed`,
+				url: `/api/lab/orders/${labOrderId}/mark-installed`,
 				headers: {
 					...headers,
 					"Idempotency-Key": randomUUID(),

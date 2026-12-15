@@ -12,7 +12,7 @@ import {
 } from "./warrantyPassportHandler.js";
 
 /**
- * POST /api/clinical/lab-orders/:id/warranty-passport & POST /api/lab/orders/:id/warranty-passport
+ * POST /api/lab/orders/:id/warranty-passport
  * Идемпотентная регистрация гарантийного сертификата в PG18 в рамках единой write-транзакции.
  */
 export async function handleIssueWarrantyPassport(

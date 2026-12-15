@@ -715,10 +715,10 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		assert.strictEqual(body.permission, "clinical.write");
 	});
 
-	await suite.test("20. GET /api/clinical/lab-orders — маркетолог блокируется с 403 при чтении нарядов ЗТЛ", async () => {
+	await suite.test("20. GET /api/lab/orders — маркетолог блокируется с 403 при чтении нарядов ЗТЛ", async () => {
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": marketerToken,
@@ -735,10 +735,10 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		assert.strictEqual(body.permission, "clinical.lab_order.read");
 	});
 
-	await suite.test("21. POST /api/clinical/lab-orders — маркетолог блокируется с 403 при создании наряда ЗТЛ", async () => {
+	await suite.test("21. POST /api/lab/orders — маркетолог блокируется с 403 при создании наряда ЗТЛ", async () => {
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": marketerToken,
@@ -760,10 +760,10 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		assert.strictEqual(body.permission, "clinical.lab_order.write");
 	});
 
-	await suite.test("22. GET /api/clinical/lab-orders/:id/warranty-passport — маркетолог блокируется с 403 при запросе гарантийного паспорта", async () => {
+	await suite.test("22. GET /api/lab/orders/:id/warranty-passport — маркетолог блокируется с 403 при запросе гарантийного паспорта", async () => {
 		const res = await app.inject({
 			method: "GET",
-			url: `/api/clinical/lab-orders/${fixtureUuid(NAMESPACE, 98)}/warranty-passport`,
+			url: `/api/lab/orders/${fixtureUuid(NAMESPACE, 98)}/warranty-passport`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": marketerToken,
@@ -780,10 +780,10 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		assert.strictEqual(body.permission, "clinical.lab_order.passport.read");
 	});
 
-	await suite.test("23. POST /api/clinical/lab-orders/:id/pipeline-stage — маркетолог блокируется с 403 при смене клинического этапа ЗТЛ", async () => {
+	await suite.test("23. POST /api/lab/orders/:id/pipeline-stage — маркетолог блокируется с 403 при смене клинического этапа ЗТЛ", async () => {
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/clinical/lab-orders/${fixtureUuid(NAMESPACE, 98)}/pipeline-stage`,
+			url: `/api/lab/orders/${fixtureUuid(NAMESPACE, 98)}/pipeline-stage`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": marketerToken,

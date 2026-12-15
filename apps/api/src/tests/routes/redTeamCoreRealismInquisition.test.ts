@@ -378,7 +378,7 @@ describe("RED TEAM CORE REALISM INQUISITION: REAL DB EXECUTION (POSTGRESQL 18)",
 		it("4.1. Creates real dental lab order in PostgreSQL", async () => {
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/clinical/lab-orders",
+				url: "/api/lab/orders",
 				headers: headersA,
 				payload: {
 					patientId,
@@ -413,7 +413,7 @@ describe("RED TEAM CORE REALISM INQUISITION: REAL DB EXECUTION (POSTGRESQL 18)",
 		it("4.2. Updates lab order stage with real persistence", async () => {
 			const res = await app.inject({
 				method: "PATCH",
-				url: `/api/clinical/lab-orders/${labOrderId}/status`,
+				url: `/api/lab/orders/${labOrderId}/status`,
 				headers: headersA,
 				payload: {
 					status: "sent",

@@ -20,7 +20,7 @@
  * 12. PUT /api/patients/:patientIdB под токеном клиники А -> 404 Not Found (запрет мутации чужой карточки)
  * 13. GET /api/diaries/visit/:visitIdB под токеном клиники А -> 404 VisitNotFound (чужой дневник недостижим)
  * 14. GET /api/treatment-plans/:planIdB под токеном клиники А -> 404 TreatmentPlanNotFound
- * 15. PUT /api/clinical/lab-orders/:labOrderIdB под токеном клиники А -> 404 LabOrderNotFound
+ * 15. PUT /api/lab/orders/:labOrderIdB под токеном клиники А -> 404 LabOrderNotFound
  * 16. GET /api/invoices/:invoiceIdB под токеном клиники А -> 404 InvoiceNotFound
  * 17. Контрольный опыт целостности: Врач клиники А успешно читает СВОЕГО пациента, СВОЙ план лечения и СВОЙ счёт (200 OK)
  */
@@ -725,12 +725,12 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.error, "TreatmentPlanNotFound");
 	});
 
-	test("15. Multi-Tenant Isolation: PUT /api/clinical/lab-orders/:labOrderIdB from Org A returns 404 LabOrderNotFound", async () => {
+	test("15. Multi-Tenant Isolation: PUT /api/lab/orders/:labOrderIdB from Org A returns 404 LabOrderNotFound", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "PUT",
-			url: `/api/clinical/lab-orders/${LAB_ORDER_B}`,
+			url: `/api/lab/orders/${LAB_ORDER_B}`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorStaffTokenA,

@@ -227,18 +227,84 @@ test("live repository topology indexes web, electron, android, cloud-relay, bin,
 	);
 });
 
+test("H-57B part 3: deleted 2FP lab & egisz/outbox aliases are removed while canonical routes remain registered", () => {
+	const server = collectServerRoutes();
+	const keys = new Set(server.routes.map((r) => `${r.method} ${r.path}`));
+	const deletedPart3Aliases = [
+		"GET /api/clinical/lab-orders",
+		"POST /api/clinical/lab-orders",
+		"PUT /api/clinical/lab-orders/:param",
+		"DELETE /api/clinical/lab-orders/:param",
+		"PATCH /api/clinical/lab-orders/:param",
+		"PATCH /api/clinical/lab-orders/:param/status",
+		"GET /api/clinical/lab-orders/:param/items",
+		"POST /api/clinical/lab-orders/:param/items",
+		"PUT /api/clinical/lab-orders/:param/items/:param",
+		"DELETE /api/clinical/lab-orders/:param/items/:param",
+		"GET /api/clinical/lab-orders/:param/events",
+		"POST /api/clinical/lab-orders/:param/events",
+		"GET /api/clinical/lab-orders/:param/warranty-passport",
+		"POST /api/clinical/lab-orders/:param/warranty-passport",
+		"POST /api/clinical/lab-orders/:param/pipeline-stage",
+		"POST /api/lab-orders/:param/pay",
+		"POST /api/clinical/lab-orders/:param/pay",
+		"POST /api/lab-orders/:param/mark-installed",
+		"POST /api/clinical/lab-orders/:param/mark-installed",
+		"POST /api/clinical/egisz/outbox/dispatch",
+		"POST /api/clinical/egisz/outbox/sync-status",
+		"GET /api/clinical/egisz/outbox/status",
+		"GET /api/clinical/egisz/outbox/:param/receipt",
+	];
+	for (const alias of deletedPart3Aliases) {
+		assert.equal(
+			keys.has(alias),
+			false,
+			`Deleted H-57B part 3 2FP alias still registered on server: ${alias}`,
+		);
+	}
+	const canonicalRoutes = [
+		"GET /api/lab/orders",
+		"POST /api/lab/orders",
+		"PUT /api/lab/orders/:param",
+		"DELETE /api/lab/orders/:param",
+		"PATCH /api/lab/orders/:param",
+		"PATCH /api/lab/orders/:param/status",
+		"GET /api/lab/orders/:param/items",
+		"POST /api/lab/orders/:param/items",
+		"PUT /api/lab/orders/:param/items/:param",
+		"DELETE /api/lab/orders/:param/items/:param",
+		"GET /api/lab/orders/:param/events",
+		"POST /api/lab/orders/:param/events",
+		"GET /api/lab/orders/:param/warranty-passport",
+		"POST /api/lab/orders/:param/warranty-passport",
+		"POST /api/lab/orders/:param/pipeline-stage",
+		"POST /api/lab/orders/:param/pay",
+		"POST /api/lab/orders/:param/mark-installed",
+		"POST /api/egisz/outbox/dispatch",
+		"POST /api/egisz/outbox/sync-status",
+		"GET /api/egisz/outbox/status",
+		"GET /api/egisz/outbox/:param/receipt",
+	];
+	for (const canonical of canonicalRoutes) {
+		assert.ok(
+			keys.has(canonical),
+			`Canonical route missing on server: ${canonical}`,
+		);
+	}
+});
+
 test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-callers.mjs не растут и соответствуют 05C", () => {
 	// BOY-SCOUT CONTRACT (8bf / 05C / ЧАСТЬ 16):
 	// 1. НИКОГДА не дописывайте новые маршруты-сироты в KNOWN_DEAD_ROUTES, чтобы заглушить гейт!
 	// 2. Нашли лишний 2FP-алиас или недовязанный роут -> подключите *Api.ts + UI (или удалите клон через 2FP)
-	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (517) вниз.
+	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (494) вниз.
 	// 3. Не размножайте дублирующие fetch() мимо *Api.ts — потолок дублей (324) движется только вниз!
 	const deadSet = loadKnownDeadRoutes();
 	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 517,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 517, стало ${deadSet.size}). ` +
+		deadSet.size > 0 && deadSet.size <= 494,
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 494, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(

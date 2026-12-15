@@ -9,7 +9,7 @@ import { wsBroker } from "../../../services/websocketBroker.js";
 import { deleteLabOrderInDb } from "./labOrderDbOperations.js";
 
 /**
- * DELETE /api/clinical/lab-orders/:id, /api/lab/orders/:id, /api/dental-lab/orders/:id
+ * DELETE /api/lab/orders/:id
  * Удаление заказа ЗТЛ (только черновики или отмененные) с атомарной транзакцией и идемпотентностью.
  */
 export async function deleteLabOrderHandler(

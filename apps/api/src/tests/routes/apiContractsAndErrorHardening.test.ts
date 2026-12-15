@@ -492,10 +492,10 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 	// 9. Lab Orders & ZTL SQL 22P02 Defense
 	// ==========================================
 	describe("9. Lab Orders & ZTL SQL 22P02 Defense", () => {
-		test("PUT /api/clinical/lab-orders/not-a-uuid returns 400 (not 500 SQL 22P02)", async () => {
+		test("PUT /api/lab/orders/not-a-uuid returns 400 (not 500 SQL 22P02)", async () => {
 			const res = await app.inject({
 				method: "PUT",
-				url: "/api/clinical/lab-orders/not-a-uuid",
+				url: "/api/lab/orders/not-a-uuid",
 				headers: staffHeaders,
 				payload: {
 					patientId: USER_ID,
@@ -510,10 +510,10 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			assert.match(body.message, /Некорректный идентификатор заказа ЗТЛ/);
 		});
 
-		test("PATCH /api/clinical/lab-orders/not-a-uuid returns 400 (not 500 SQL 22P02)", async () => {
+		test("PATCH /api/lab/orders/not-a-uuid returns 400 (not 500 SQL 22P02)", async () => {
 			const res = await app.inject({
 				method: "PATCH",
-				url: "/api/clinical/lab-orders/not-a-uuid",
+				url: "/api/lab/orders/not-a-uuid",
 				headers: staffHeaders,
 				payload: {
 					stage: "model_cast",
@@ -526,10 +526,10 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			assert.match(body.message, /Некорректный идентификатор заказа ЗТЛ/);
 		});
 
-		test("DELETE /api/clinical/lab-orders/not-a-uuid returns 400 (not 500 SQL 22P02)", async () => {
+		test("DELETE /api/lab/orders/not-a-uuid returns 400 (not 500 SQL 22P02)", async () => {
 			const res = await app.inject({
 				method: "DELETE",
-				url: "/api/clinical/lab-orders/not-a-uuid",
+				url: "/api/lab/orders/not-a-uuid",
 				headers: staffHeaders,
 			});
 

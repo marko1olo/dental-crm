@@ -47,14 +47,6 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 
 	defineTenantQuery(app, {
 		method: "GET",
-		path: "/api/clinical/lab-orders/:id/items",
-		permission: LAB_ITEMS_READ_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		handler: async ({ organizationId, tx, request, reply }) =>
-			getOrderItemsHandler(organizationId, tx, request.params, reply),
-	});
-	defineTenantQuery(app, {
-		method: "GET",
 		path: "/api/lab/orders/:id/items",
 		permission: LAB_ITEMS_READ_PERMISSION,
 		authOptions: LAB_READ_AUTH,
@@ -127,16 +119,6 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 			description: "Добавление единицы протезирования с проверкой organizationId и Idempotency-Key",
 		},
 	} as const;
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/clinical/lab-orders/:id/items",
-		permission: LAB_ITEMS_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "optional_header",
-		schema: postItemSchema,
-		handler: async ({ organizationId, tx, request, reply }) =>
-			postOrderItemHandler(organizationId, tx, request, reply),
-	});
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/items",
@@ -218,16 +200,6 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 	} as const;
 	defineTenantMutation(app, {
 		method: "PUT",
-		path: "/api/clinical/lab-orders/:id/items/:itemId",
-		permission: LAB_ITEMS_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "exempt_idempotent_put_or_delete",
-		schema: putItemSchema,
-		handler: async ({ organizationId, tx, request, reply }) =>
-			putOrderItemHandler(organizationId, tx, request, reply),
-	});
-	defineTenantMutation(app, {
-		method: "PUT",
 		path: "/api/lab/orders/:id/items/:itemId",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
@@ -292,16 +264,6 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 			description: "Удаление единицы протезирования с проверкой organizationId и Idempotency-Key",
 		},
 	} as const;
-	defineTenantMutation(app, {
-		method: "DELETE",
-		path: "/api/clinical/lab-orders/:id/items/:itemId",
-		permission: LAB_ITEMS_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "exempt_idempotent_put_or_delete",
-		schema: deleteItemSchema,
-		handler: async ({ organizationId, tx, request, reply }) =>
-			deleteOrderItemHandler(organizationId, tx, request, reply),
-	});
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/lab/orders/:id/items/:itemId",

@@ -30,7 +30,7 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 	});
 
 	/**
-	 * PATCH /api/lab/orders/:id, /api/clinical/lab-orders/:id
+	 * PATCH /api/lab/orders/:id
 	 * Частичное обновление наряда ЗТЛ (статус, этап, клинические заметки, фиксация события в labOrderEvents).
 	 */
 	const partialUpdateSchema = {
@@ -59,26 +59,6 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/lab/orders/:id/status",
-		permission: LAB_PATCH_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "optional_header",
-		schema: statusUpdateSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, tx }),
-	});
-	defineTenantMutation(app, {
-		method: "PATCH",
-		path: "/api/clinical/lab-orders/:id",
-		permission: LAB_PATCH_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "optional_header",
-		schema: partialUpdateSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, tx }),
-	});
-	defineTenantMutation(app, {
-		method: "PATCH",
-		path: "/api/clinical/lab-orders/:id/status",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
 		idempotency: "optional_header",

@@ -5,8 +5,7 @@ import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import { cashBoxes, labOrders, organizations, patients, users } from "../../db/schema.js";
-import { registerCashLabPaymentRoutes } from "../../routes/lab/index.js";
-import { registerLabRoutes } from "../../routes/lab/index.js";
+import { registerCashLabPaymentRoutes, registerLabRoutes } from "../../routes/lab/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -115,12 +114,12 @@ describe("Связка наряда лаборатории с кассой (amou
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
-	test("1. POST /api/lab-orders/:id/pay принимает amountKopecks и проводит расход по статье 11", async (t) => {
+	test("1. POST /api/lab/orders/:id/pay принимает amountKopecks и проводит расход по статье 11", async (t) => {
 		if (!databaseReady) return t.skip("база недоступна");
 
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/lab-orders/${ORDER_ID}/pay`,
+			url: `/api/lab/orders/${ORDER_ID}/pay`,
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -175,12 +174,12 @@ describe("Связка наряда лаборатории с кассой (amou
 		assert.equal(wageWarranty.isBalanced, true);
 	});
 
-	test("4. POST /api/lab-orders/:id/mark-installed намертво фиксирует наряд", async (t) => {
+	test("4. POST /api/lab/orders/:id/mark-installed намертво фиксирует наряд", async (t) => {
 		if (!databaseReady) return t.skip("база недоступна");
 
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/lab-orders/${ORDER_ID}/mark-installed`,
+			url: `/api/lab/orders/${ORDER_ID}/mark-installed`,
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -197,8 +196,19 @@ describe("Связка наряда лаборатории с кассой (amou
 		assert.equal(json.labOrder.status, "completed");
 	});
 
-	test("5. Симметричные алиасы /api/lab/orders/:id/pay и /api/lab/orders/:id/mark-installed работают без 404", async (t) => {
+	test("5. Канонические /api/lab/orders/:id/pay и /mark-installed работают, а удалённые 2FP-алиасы возвращают 404", async (t) => {
 		if (!databaseReady) return t.skip("база недоступна");
+
+		const legacyAliasPayRes = await app.inject({
+			method: "POST",
+			url: `/api/lab-orders/${ORDER_ID_2}/pay`,
+			headers: {
+				"x-dente-clinic-token": staffToken,
+				"x-dente-staff-token": staffToken,
+			},
+			payload: { cashBoxId: CASHBOX_ID, amountKopecks: 800000 },
+		});
+		assert.equal(legacyAliasPayRes.statusCode, 404, "Deleted 2FP alias /api/lab-orders/:id/pay must return 404");
 
 		const payRes = await app.inject({
 			method: "POST",
@@ -210,10 +220,10 @@ describe("Связка наряда лаборатории с кассой (amou
 			payload: {
 				cashBoxId: CASHBOX_ID,
 				amountKopecks: 800000,
-				notes: "Оплата вкладки E.max через алиас",
+				notes: "Оплата вкладки E.max через канонический URL",
 			},
 		});
-		assert.equal(payRes.statusCode, 200, `Pay alias returned ${payRes.statusCode}: ${payRes.body}`);
+		assert.equal(payRes.statusCode, 200, `Canonical pay returned ${payRes.statusCode}: ${payRes.body}`);
 
 		const installRes = await app.inject({
 			method: "POST",
@@ -227,7 +237,7 @@ describe("Связка наряда лаборатории с кассой (amou
 				clinicalNotes: "Вкладка зафиксирована, окклюзия проверена",
 			},
 		});
-		assert.equal(installRes.statusCode, 200, `Install alias returned ${installRes.statusCode}: ${installRes.body}`);
+		assert.equal(installRes.statusCode, 200, `Canonical install returned ${installRes.statusCode}: ${installRes.body}`);
 		const installJson = JSON.parse(installRes.body);
 		assert.equal(installJson.labOrder.isLockedInstalled, true);
 	});

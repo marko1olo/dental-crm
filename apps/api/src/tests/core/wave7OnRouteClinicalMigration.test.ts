@@ -180,7 +180,7 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 		try {
 			await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		} catch (err) {
-			void err;
+			console.warn("[wave7OnRouteClinicalMigration] cleanup warning:", err);
 		}
 	});
 
@@ -287,7 +287,7 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 			`/api/periodontogram/patients/${PATIENT_A}/snapshots`,
 			`/api/patients/${PATIENT_A}/consents`,
 			`/api/diaries/visit/${VISIT_A}`,
-			"/api/clinical/lab-orders",
+			"/api/lab/orders",
 			"/api/registers/sanpin",
 			"/api/registers/summary",
 			`/api/clinical/implants/patient/${PATIENT_A}`,
@@ -339,7 +339,7 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 
 	test("revoked staff sessionId returns 401 across migrated clinical routes", async () => {
 		const guardedUrls = [
-			"/api/clinical/lab-orders",
+			"/api/lab/orders",
 			"/api/registers/sanpin",
 			`/api/patients/${PATIENT_A}/tooth-states`,
 		];

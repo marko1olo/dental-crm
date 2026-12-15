@@ -40,7 +40,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 	async function createOrder(body: Record<string, unknown>) {
 		const response = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -415,7 +415,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		// 3. Запрашиваем гарантийный паспорт
 		const passportRes = await app.inject({
 			method: "GET",
-			url: `/api/clinical/lab-orders/${orderId}/warranty-passport`,
+			url: `/api/lab/orders/${orderId}/warranty-passport`,
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -450,7 +450,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		// 2. Врач запрашивает паспорт до завершения (например, для согласования с пациентом)
 		const passportRes = await app.inject({
 			method: "GET",
-			url: `/api/clinical/lab-orders/${orderId}/warranty-passport`,
+			url: `/api/lab/orders/${orderId}/warranty-passport`,
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,

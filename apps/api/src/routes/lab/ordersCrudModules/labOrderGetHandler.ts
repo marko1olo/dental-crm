@@ -13,7 +13,7 @@ import {
 import { labOrdersQuerySchema } from "./labOrderValidationSchemas.js";
 
 /**
- * GET /api/clinical/lab-orders, /api/lab/orders, /api/dental-lab/orders
+ * GET /api/lab/orders
  * Получение всех заказов лаборатории клиники с возможностью фильтрации по пациенту.
  */
 export async function getLabOrdersHandler(

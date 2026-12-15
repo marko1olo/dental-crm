@@ -43,7 +43,9 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 			await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
 				await tx.execute(sql`UPDATE lab_orders SET parent_lab_order_id = NULL WHERE organization_id::text = ${ORGANIZATION_ID}::text`);
 				await tx.execute(sql`DELETE FROM idempotency_keys WHERE clinic_id::text = ${ORGANIZATION_ID}::text`);
-			}).catch(() => {});
+			}).catch((err: unknown) => {
+				console.warn("[redteamFixerLab] pre-cleanup warning:", err);
+			});
 			await purgeFixtureOrganizations([ORGANIZATION_ID]);
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
@@ -126,19 +128,21 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 			await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
 				await tx.execute(sql`UPDATE lab_orders SET parent_lab_order_id = NULL WHERE organization_id::text = ${ORGANIZATION_ID}::text`);
 				await tx.execute(sql`DELETE FROM idempotency_keys WHERE clinic_id::text = ${ORGANIZATION_ID}::text`);
-			}).catch(() => {});
+			}).catch((err: unknown) => {
+				console.warn("[redteamFixerLab] post-cleanup warning:", err);
+			});
 			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch {
-			// ignore cleanup error
+		} catch (err: unknown) {
+			console.warn("[redteamFixerLab] after purge warning:", err);
 		}
 	});
 
-	test("ДЕФЕКТ 1: POST /api/clinical/lab-orders сохраняет все гарантийные поля и связи в БД", async (t) => {
+	test("ДЕФЕКТ 1: POST /api/lab/orders сохраняет все гарантийные поля и связи в БД", async (t) => {
 		if (!databaseReady) return t.skip("Database is unavailable");
 
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -181,13 +185,13 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		assert.equal(inDb.remakeReason, "Скол керамического края на этапе примерки", "remakeReason must be persisted");
 	});
 
-	test("ДЕФЕКТ 2: PUT /api/clinical/lab-orders/:id физически обновляет is_warranty и гарантийные связи", async (t) => {
+	test("ДЕФЕКТ 2: PUT /api/lab/orders/:id физически обновляет is_warranty и гарантийные связи", async (t) => {
 		if (!databaseReady) return t.skip("Database is unavailable");
 
 		// Сначала создаем обычный заказ
 		const createRes = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -209,7 +213,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		// Переводим через PUT в гарантию с указанием причины
 		const putRes = await app.inject({
 			method: "PUT",
-			url: `/api/clinical/lab-orders/${order.id}`,
+			url: `/api/lab/orders/${order.id}`,
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -261,7 +265,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		// Первый запрос
 		const res1 = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -277,7 +281,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		// Второй идентичный запрос с тем же Idempotency-Key
 		const res2 = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -298,7 +302,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		const nonExistentOrderId = fixtureUuid(NAMESPACE, 88);
 		const res = await app.inject({
 			method: "GET",
-			url: `/api/clinical/lab-orders/${nonExistentOrderId}/scans/download-url?storageKey=org_${ORGANIZATION_ID}/lab_orders/${nonExistentOrderId}/scan.stl`,
+			url: `/api/lab/orders/${nonExistentOrderId}/scans/download-url?storageKey=org_${ORGANIZATION_ID}/lab_orders/${nonExistentOrderId}/scan.stl`,
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -306,6 +310,8 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		});
 
 		assert.equal(res.statusCode, 404, "Non existent order should return 404 via tenant context");
+		const errBody = JSON.parse(res.body) as { error?: string };
+		assert.equal(errBody.error, "LabOrderNotFound", "Handler must return LabOrderNotFound (not route-not-found)");
 	});
 
 	test("ДЕФЕКТ 5: buildLabOrderApiPayload в @dental/shared сохраняет все поля гарантии", () => {
@@ -341,7 +347,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		// Создаем наряд с позициями lab_items
 		const createRes = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -382,7 +388,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		// Выполняем PATCH рекламации
 		const patchRes = await app.inject({
 			method: "PATCH",
-			url: `/api/clinical/lab-orders/${order.id}`,
+			url: `/api/lab/orders/${order.id}`,
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -422,9 +428,8 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 	});
 
 	test("МЕРТВЫЙ КОД: updateLabOrderStatusByToken и updateLabOrderStatusByClinic удалены из labQuery.ts", () => {
-		const exports = labQueryModule as Record<string, unknown>;
-		assert.equal(exports.updateLabOrderStatusByToken, undefined, "updateLabOrderStatusByToken must be deleted");
-		assert.equal(exports.updateLabOrderStatusByClinic, undefined, "updateLabOrderStatusByClinic must be deleted");
+		assert.equal(Reflect.get(labQueryModule, "updateLabOrderStatusByToken"), undefined, "updateLabOrderStatusByToken must be deleted");
+		assert.equal(Reflect.get(labQueryModule, "updateLabOrderStatusByClinic"), undefined, "updateLabOrderStatusByClinic must be deleted");
 	});
 
 	test("ДЕФЕКТ 5: Отказ в создании наряда без врача (400 DoctorRequired, запрет тихого .limit(1))", async (t) => {
@@ -432,7 +437,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -452,7 +457,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		const invalidDocId = fixtureUuid(NAMESPACE, 77);
 		const resNoDoctor = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
@@ -493,7 +498,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 
 		const payRes = await app.inject({
 			method: "POST",
-			url: `/api/lab-orders/${zeroCostOrderId}/pay`,
+			url: `/api/lab/orders/${zeroCostOrderId}/pay`,
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,

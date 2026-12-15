@@ -363,7 +363,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 		const labMutationKey = randomUUID();
 		const labRes1 = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorStaffToken,
@@ -392,7 +392,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 		// Повторный запрос с тем же Idempotency-Key (проверка идемпотентности)
 		const labRes2 = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorStaffToken,

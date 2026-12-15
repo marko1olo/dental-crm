@@ -23,15 +23,6 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 	// Action routes (external REMD/OIIS HTTP I/O stays outside open PG transactions)
 	defineStreamRoute(app, {
 		method: "POST",
-		path: "/api/clinical/egisz/outbox/dispatch",
-		permission: "egisz.submit",
-		authOptions: EGISZ_AUTH_OPTIONS,
-		schema: outboxDispatchSchema,
-		handler: async ({ organizationId, request, reply }) =>
-			handleOutboxDispatch(request, reply, organizationId ?? ""),
-	});
-	defineStreamRoute(app, {
-		method: "POST",
 		path: "/api/egisz/outbox/dispatch",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
@@ -42,14 +33,6 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 
 	defineStreamRoute(app, {
 		method: "POST",
-		path: "/api/clinical/egisz/outbox/sync-status",
-		permission: "egisz.submit",
-		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) =>
-			handleOutboxSyncStatus(request, reply, organizationId ?? ""),
-	});
-	defineStreamRoute(app, {
-		method: "POST",
 		path: "/api/egisz/outbox/sync-status",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
@@ -57,13 +40,7 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 			handleOutboxSyncStatus(request, reply, organizationId ?? ""),
 	});
 	defineTenantQuery(app, {
-		path: "/api/clinical/egisz/outbox/status",
-		permission: "egisz.submit",
-		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) =>
-			handleOutboxStatus(request, reply, organizationId),
-	});
-	defineTenantQuery(app, {
+		method: "GET",
 		path: "/api/egisz/outbox/status",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
@@ -95,13 +72,6 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 	});
 
 	// Receipt routes
-	defineTenantQuery(app, {
-		path: "/api/clinical/egisz/outbox/:outboxId/receipt",
-		permission: "egisz.submit",
-		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) =>
-			handleOutboxReceipt(request, reply, organizationId),
-	});
 	defineTenantQuery(app, {
 		path: "/api/egisz/outbox/:outboxId/receipt",
 		permission: "egisz.submit",

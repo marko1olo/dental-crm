@@ -18,7 +18,7 @@ const labCreateIdempotencyBodySchema = z
 	.passthrough();
 
 /**
- * POST /api/clinical/lab-orders, /api/lab/orders, /api/dental-lab/orders
+ * POST /api/lab/orders
  * Создание нового наряд-заказа в зуботехническую лабораторию.
  */
 export async function createLabOrderHandler(

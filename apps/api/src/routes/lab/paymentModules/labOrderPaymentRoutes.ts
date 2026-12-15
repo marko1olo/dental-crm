@@ -32,27 +32,7 @@ export async function registerLabPaymentRoutes(app: FastifyInstance) {
 	// 1. Оплата наряда ЗТЛ из кассы по статье 11 («Оплата услуг лаборатории»)
 	defineTenantMutation(app, {
 		method: "POST",
-		path: "/api/lab-orders/:id/pay",
-		permission: LAB_PAYMENT_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "domain_managed",
-		schema: paySchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			labOrderPayHandler(request, reply, organizationId, tx),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
 		path: "/api/lab/orders/:id/pay",
-		permission: LAB_PAYMENT_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "domain_managed",
-		schema: paySchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			labOrderPayHandler(request, reply, organizationId, tx),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/clinical/lab-orders/:id/pay",
 		permission: LAB_PAYMENT_PERMISSION,
 		authOptions: LAB_READ_AUTH,
 		idempotency: "domain_managed",
@@ -64,27 +44,7 @@ export async function registerLabPaymentRoutes(app: FastifyInstance) {
 	// 2. Сдача конструкции пациенту и намертво блокировка наряда (installed)
 	defineTenantMutation(app, {
 		method: "POST",
-		path: "/api/lab-orders/:id/mark-installed",
-		permission: LAB_PAYMENT_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "domain_managed",
-		schema: markInstalledSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			labOrderMarkInstalledHandler(request, reply, organizationId, tx),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
 		path: "/api/lab/orders/:id/mark-installed",
-		permission: LAB_PAYMENT_PERMISSION,
-		authOptions: LAB_READ_AUTH,
-		idempotency: "domain_managed",
-		schema: markInstalledSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			labOrderMarkInstalledHandler(request, reply, organizationId, tx),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/clinical/lab-orders/:id/mark-installed",
 		permission: LAB_PAYMENT_PERMISSION,
 		authOptions: LAB_READ_AUTH,
 		idempotency: "domain_managed",

@@ -113,14 +113,6 @@
       "reason": "Frozen legacy route pending Zod body schema (apps/api/src/routes/inventory/procedureRuleRoutes.ts)"
     },
     {
-      "pattern": "DELETE /api/clinical/lab-orders/:id",
-      "reason": "Frozen legacy route pending Zod body schema (apps/api/src/routes/lab/ordersCrudRoutes.ts)"
-    },
-    {
-      "pattern": "DELETE /api/clinical/lab-orders/:id/items/:itemId",
-      "reason": "Frozen legacy route pending Zod body schema (apps/api/src/routes/lab/orderItemsRoutes.ts)"
-    },
-    {
       "pattern": "DELETE /api/clinical/rules/:ruleId",
       "reason": "Frozen legacy route pending Zod body schema (apps/api/src/routes/clinicalRoutes/clinicalProtocolHandlers.ts)"
     },
@@ -323,10 +315,6 @@
     {
       "pattern": "POST /api/cashbox/transactions/:id/retry-fiscalize",
       "reason": "Frozen legacy route pending Zod body schema (apps/api/src/routes/cashbox/cashboxPaymentRoutes.ts)"
-    },
-    {
-      "pattern": "POST /api/clinical/egisz/outbox/sync-status",
-      "reason": "Frozen legacy route pending Zod body schema (apps/api/src/routes/egisz/outboxRoutes.ts)"
     },
     {
       "pattern": "POST /api/communications/campaigns/:campaignId/cancel",

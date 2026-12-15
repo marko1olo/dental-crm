@@ -168,15 +168,15 @@ describe("DENTE Dental Lab SSOT Consolidation & Orders Inquisitor [LAB-01..05]",
 			assert.ok(hasRoute("DELETE", "/api/lab/orders/:id"), "Must register DELETE /api/lab/orders/:id");
 		});
 
-		it("4.2. registerOrdersCrudRoutes preserves backward compatibility with /api/clinical/lab-orders", async () => {
+		it("4.2. registerOrdersCrudRoutes keeps deleted /api/clinical/lab-orders 2FP aliases unregistered", async () => {
 			const routes = await collectRegisteredLabRoutes();
 			const hasRoute = (method: string, url: string) =>
 				routes.some((r) => r.method === method && r.url === url);
 
-			assert.ok(hasRoute("GET", "/api/clinical/lab-orders"), "Must register GET /api/clinical/lab-orders");
-			assert.ok(hasRoute("POST", "/api/clinical/lab-orders"), "Must register POST /api/clinical/lab-orders");
-			assert.ok(hasRoute("PUT", "/api/clinical/lab-orders/:id"), "Must register PUT /api/clinical/lab-orders/:id");
-			assert.ok(hasRoute("DELETE", "/api/clinical/lab-orders/:id"), "Must register DELETE /api/clinical/lab-orders/:id");
+			assert.equal(hasRoute("GET", "/api/clinical/lab-orders"), false, "Must NOT register deleted alias GET /api/clinical/lab-orders");
+			assert.equal(hasRoute("POST", "/api/clinical/lab-orders"), false, "Must NOT register deleted alias POST /api/clinical/lab-orders");
+			assert.equal(hasRoute("PUT", "/api/clinical/lab-orders/:id"), false, "Must NOT register deleted alias PUT /api/clinical/lab-orders/:id");
+			assert.equal(hasRoute("DELETE", "/api/clinical/lab-orders/:id"), false, "Must NOT register deleted alias DELETE /api/clinical/lab-orders/:id");
 			assert.ok(hasRoute("GET", "/api/lab/orders"), "Must register canonical GET /api/lab/orders");
 		});
 

@@ -337,7 +337,7 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 	test("P1-1.2: migrated routes enforce 401/403 RBAC and imagingHelpers rejects DENTAL_STATE_PERSISTENCE=off hardcoded org", async () => {
 		const guardedGetUrls = [
 			"/api/sanpin/sterilization",
-			`/api/clinical/lab-orders/${LAB_ORDER_1}/events`,
+			`/api/lab/orders/${LAB_ORDER_1}/events`,
 			"/api/pricelist",
 			"/api/imaging/daemon/status",
 		];
@@ -409,7 +409,7 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 		// Also verify via HTTP route when doctorId is omitted and placeholder "Врач-ортопед" is sent
 		const soloCreateRes = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				[STAFF_TOKEN_HEADER]: doctorToken,
 				"idempotency-key": randomUUID(),
@@ -430,7 +430,7 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 		// 2. Explicit nonexistent UUID doctorId must still return 400 doctor_not_found
 		const badDocRes = await app.inject({
 			method: "POST",
-			url: "/api/clinical/lab-orders",
+			url: "/api/lab/orders",
 			headers: {
 				[STAFF_TOKEN_HEADER]: doctorToken,
 				"idempotency-key": randomUUID(),
@@ -497,7 +497,7 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 		// 5. mark-installed requires Idempotency-Key and sets warranty certificate dates in clinicTimezone
 		const noKeyInstall = await app.inject({
 			method: "POST",
-			url: `/api/lab-orders/${LAB_ORDER_3}/mark-installed`,
+			url: `/api/lab/orders/${LAB_ORDER_3}/mark-installed`,
 			headers: { [STAFF_TOKEN_HEADER]: doctorToken },
 			payload: {},
 		});
@@ -506,7 +506,7 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 
 		const okInstall = await app.inject({
 			method: "POST",
-			url: `/api/lab-orders/${LAB_ORDER_3}/mark-installed`,
+			url: `/api/lab/orders/${LAB_ORDER_3}/mark-installed`,
 			headers: {
 				[STAFF_TOKEN_HEADER]: doctorToken,
 				"idempotency-key": randomUUID(),

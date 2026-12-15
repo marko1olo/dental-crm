@@ -10,7 +10,7 @@ import { updateLabOrderInDb } from "./labOrderDbOperations.js";
 import { updateLabOrderSchema } from "./labOrderValidationSchemas.js";
 
 /**
- * PUT /api/clinical/lab-orders/:id, /api/lab/orders/:id, /api/dental-lab/orders/:id
+ * PUT /api/lab/orders/:id
  * Обновление заказа ЗТЛ клиникой с проверкой допустимости переходов состояний и идемпотентностью.
  */
 export async function putLabOrderHandler(
