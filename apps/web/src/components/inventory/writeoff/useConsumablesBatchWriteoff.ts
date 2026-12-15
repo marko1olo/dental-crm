@@ -38,6 +38,17 @@ async function safeReadWriteoffErrorMessage(res: Response, fallback: string): Pr
 	}
 }
 
+function readWriteoffSuccessMessage(raw: unknown, fallback: string): string {
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (isPlainRecord(unwrapped) && typeof unwrapped.message === "string" && unwrapped.message.trim()) {
+		return unwrapped.message;
+	}
+	if (isPlainRecord(raw) && typeof raw.message === "string" && raw.message.trim()) {
+		return raw.message;
+	}
+	return fallback;
+}
+
 function isShiftBatchWriteoffData(value: unknown): value is ShiftBatchWriteoffData {
 	return (
 		isPlainRecord(value) &&
@@ -170,12 +181,14 @@ export function useConsumablesBatchWriteoff({
 			setIsLoading(true);
 			try {
 				const headers = getHeaders ? getHeaders() : {};
-				const orgParam = organizationId ? `/${organizationId}` : "";
-				const res = await fetch(`/api/inventory${orgParam}/shift-summary`, { headers });
+				const res = await fetch("/api/inventory/shift-summary", { headers });
 				if (res.ok) {
 					const resJson: unknown = await res.json();
 					const payload = unwrapApiEnvelope(resJson);
 					if (isMounted && isShiftBatchWriteoffData(payload)) setData(payload);
+				} else {
+					const errMsg = await safeReadWriteoffErrorMessage(res, "Не удалось загрузить сводку списания смены");
+					clientLogger.warn("[useConsumablesBatchWriteoff] Shift summary request failed", { status: res.status, errMsg }, { module: "Inventory" });
 				}
 			} catch (err) {
 				clientLogger.warn("[useConsumablesBatchWriteoff] Не удалось загрузить сводку списания смены, используются техкарты по умолчанию", err, { module: "Inventory" });
@@ -283,29 +296,20 @@ export function useConsumablesBatchWriteoff({
 				...(getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }),
 				"Idempotency-Key": idempotencyKey,
 			};
-			const orgParam = organizationId ? `/${organizationId}` : "";
 			const payload = {
 				date: data.date,
 				notes: `Пакетное списание расходников за смену (${data.shiftStats.completedVisitsCount} приёмов${omittedCount > 0 ? `, исключено ВН: ${omittedCount}` : ""})`,
 				items: activeItems.map((c) => ({ itemId: c.itemId, qty: c.qtyToDeduct, name: c.itemName })),
 			};
 
-			// Реальный вызов Fastify API: /shift-batch-deduct с фоллбэком на /shift-deduct
-			let res = await fetch(`/api/inventory${orgParam}/shift-batch-deduct`, {
+			const res = await fetch("/api/inventory/shift-batch-deduct", {
 				method: "POST",
 				headers,
 				body: JSON.stringify(payload),
 			});
-			if (!res.ok) {
-				res = await fetch(`/api/inventory${orgParam}/shift-deduct`, {
-					method: "POST",
-					headers,
-					body: JSON.stringify(payload),
-				});
-			}
 
 			if (res.ok) {
-				const resData = await res.json();
+				const resJson: unknown = await res.json();
 				if (inventoryStore?.deductStock && activeItems.length > 0) {
 					const deductions = activeItems.map((item) => ({
 						inventoryItemId: item.itemId,
@@ -314,7 +318,7 @@ export function useConsumablesBatchWriteoff({
 					}));
 					await inventoryStore.deductStock(organizationId || "default", deductions, { skipNetworkSync: true });
 				}
-				const successMsg = resData.message || "Расходники смены успешно списаны";
+				const successMsg = readWriteoffSuccessMessage(resJson, "Расходники смены успешно списаны");
 				setStatusMessage(successMsg);
 				showToast(successMsg, "success");
 				if (onWriteoffCompleted) await onWriteoffCompleted();
@@ -361,15 +365,14 @@ export function useConsumablesBatchWriteoff({
 				...(getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }),
 				"Idempotency-Key": generateUuidV7(),
 			};
-			const orgParam = organizationId ? `/${organizationId}` : "";
-			const res = await fetch(`/api/inventory${orgParam}/quick-writeoff-carpules`, {
+			const res = await fetch("/api/inventory/quick-writeoff-carpules", {
 				method: "POST",
 				headers,
 				body: JSON.stringify({ carpulesCount: 1, drugName: "Анестетик артикаинового ряда (карпулы)" }),
 			});
 			if (res.ok) {
-				const d = await res.json();
-				showToast(d.message || "Пакет анестезии списан по техкарте (мягкий овердрафт активен)", "success");
+				const d: unknown = await res.json();
+				showToast(readWriteoffSuccessMessage(d, "Пакет анестезии списан по техкарте (мягкий овердрафт активен)"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать анестезию: сбой сервера");
 				showToast(msg, "error");
@@ -386,15 +389,14 @@ export function useConsumablesBatchWriteoff({
 				...(getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }),
 				"Idempotency-Key": generateUuidV7(),
 			};
-			const orgParam = organizationId ? `/${organizationId}` : "";
-			const res = await fetch(`/api/inventory${orgParam}/quick-writeoff-package`, {
+			const res = await fetch("/api/inventory/quick-writeoff-package", {
 				method: "POST",
 				headers,
 				body: JSON.stringify({ packageId: "anesthesia" }),
 			});
 			if (res.ok) {
-				const d = await res.json();
-				showToast(d.message || "Полный пакет анестезии списан по техкарте", "success");
+				const d: unknown = await res.json();
+				showToast(readWriteoffSuccessMessage(d, "Полный пакет анестезии списан по техкарте"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать пакет анестезии: сбой сервера");
 				showToast(msg, "error");
@@ -411,15 +413,14 @@ export function useConsumablesBatchWriteoff({
 				...(getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }),
 				"Idempotency-Key": generateUuidV7(),
 			};
-			const orgParam = organizationId ? `/${organizationId}` : "";
-			const res = await fetch(`/api/inventory${orgParam}/quick-writeoff-visit-bundle`, {
+			const res = await fetch("/api/inventory/quick-writeoff-visit-bundle", {
 				method: "POST",
 				headers,
 				body: JSON.stringify({ visitType: "therapy" }),
 			});
 			if (res.ok) {
-				const d = await res.json();
-				showToast(d.message || "Расходники терапии списаны по техкарте", "success");
+				const d: unknown = await res.json();
+				showToast(readWriteoffSuccessMessage(d, "Расходники терапии списаны по техкарте"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать расходники терапии: сбой сервера");
 				showToast(msg, "error");
@@ -436,15 +437,14 @@ export function useConsumablesBatchWriteoff({
 				...(getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }),
 				"Idempotency-Key": generateUuidV7(),
 			};
-			const orgParam = organizationId ? `/${organizationId}` : "";
-			const res = await fetch(`/api/inventory${orgParam}/quick-writeoff-surgery`, {
+			const res = await fetch("/api/inventory/quick-writeoff-surgery", {
 				method: "POST",
 				headers,
 				body: JSON.stringify({}),
 			});
 			if (res.ok) {
-				const d = await res.json();
-				showToast(d.message || "Расходники хирургии списаны по техкарте", "success");
+				const d: unknown = await res.json();
+				showToast(readWriteoffSuccessMessage(d, "Расходники хирургии списаны по техкарте"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать расходники хирургии: сбой сервера");
 				showToast(msg, "error");
@@ -461,22 +461,14 @@ export function useConsumablesBatchWriteoff({
 				...(getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }),
 				"Idempotency-Key": generateUuidV7(),
 			};
-			const orgParam = organizationId ? `/${organizationId}` : "";
-			let res = await fetch(`/api/inventory${orgParam}/quick-writeoff-hygiene`, {
+			const res = await fetch("/api/inventory/quick-writeoff-hygiene", {
 				method: "POST",
 				headers,
 				body: JSON.stringify({}),
 			});
-			if (!res.ok) {
-				res = await fetch(`/api/inventory${orgParam}/quick-writeoff-visit-bundle`, {
-					method: "POST",
-					headers,
-					body: JSON.stringify({ visitType: "hygiene" }),
-				});
-			}
 			if (res.ok) {
-				const d = await res.json();
-				showToast(d.message || "Расходники профгигиены списаны по техкарте", "success");
+				const d: unknown = await res.json();
+				showToast(readWriteoffSuccessMessage(d, "Расходники профгигиены списаны по техкарте"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать расходники профгигиены: сбой сервера");
 				showToast(msg, "error");

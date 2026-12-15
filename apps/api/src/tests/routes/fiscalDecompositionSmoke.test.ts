@@ -114,26 +114,40 @@ describe("54-FZ Fiscal Receipt Routes Decomposition Smoke & Parity Suite", () =>
 		const requiredEndpoints = [
 			"GET /api/fiscal/sbp-status",
 			"POST /api/fiscal/sbp-status",
-			"GET /api/payments/status",
-			"POST /api/payments/status",
 			"POST /api/fiscal/validate",
 			"GET /api/fiscal/devices/status",
 			"POST /api/fiscal/devices/test-connection",
 			"POST /api/fiscal/receipts",
-			"POST /api/finance/receipts",
 			"POST /api/fiscal/refund",
-			"POST /api/finance/refund",
+			"POST /api/fiscal/correction",
+			"POST /api/fiscal/correction/self-calculation",
+			"POST /api/fiscal/correction/prescription",
 			"GET /api/fiscal/queue",
 			"POST /api/fiscal/queue/:id/retry",
 			"POST /api/fiscal/queue/retry-all",
 			"POST /api/fiscal/queue/auto-retry/start",
 			"POST /api/fiscal/queue/auto-retry/stop",
+			"POST /api/fiscal/marking/validate",
 		];
 
 		for (const route of requiredEndpoints) {
 			assert.ok(
 				registeredPaths.has(route),
 				`Expected endpoint "${route}" to be registered in Fastify. Registered: ${Array.from(registeredPaths).join(", ")}`,
+			);
+		}
+
+		for (const removedAlias of [
+			"GET /api/payments/status",
+			"POST /api/payments/status",
+			"POST /api/finance/receipts",
+			"POST /api/billing/fiscalize-receipt",
+			"POST /api/finance/refund",
+		]) {
+			assert.equal(
+				registeredPaths.has(removedAlias),
+				false,
+				`Legacy 2FP alias "${removedAlias}" must NOT be registered`,
 			);
 		}
 

@@ -6,6 +6,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
+import type { TenantDb } from "../../../db/client.js";
 import { defineTenantMutation, defineTenantQuery } from "../../../core/routeFactories.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import {
@@ -163,86 +164,137 @@ function resolveScopedOrgId(req: FastifyRequest, rep: FastifyReply, resolved: st
 	return target;
 }
 
+type WriteOffBatchHandlerArgs = {
+	tx: TenantDb;
+	organizationId: string;
+	request: FastifyRequest;
+	reply: FastifyReply;
+};
+
 export async function registerBatchDeductionRoutes(server: FastifyInstance): Promise<void> {
 	// Списание расходников за смену и по технологическим картам услуг (BOM)
-	const registerShiftDeduct = (p: string) => {
-		defineTenantMutation(server, {
-			method: "POST",
-			path: p,
-			permission: "inventory.write",
-			authOptions: INVENTORY_WRITE_AUTH,
-			idempotency: "optional_header",
-			handler: async ({ tx, organizationId: resolved, request, reply }) => {
-				const targetOrgId = resolveScopedOrgId(request, reply, resolved);
-				if (!targetOrgId) return;
-				const parsedBody = shiftBatchDeductBodySchema.safeParse(request.body ?? {});
-				if (!parsedBody.success) return sendValidationError(reply, parsedBody.error.issues);
-				const body = parsedBody.data;
-				const effectiveUserId = getRequestIdentity(request).userId ?? request.user?.id ?? null;
+	const handleShiftDeduct = async ({
+		tx,
+		organizationId: resolved,
+		request,
+		reply,
+	}: WriteOffBatchHandlerArgs) => {
+		const targetOrgId = resolveScopedOrgId(request, reply, resolved);
+		if (!targetOrgId) return;
+		const parsedBody = shiftBatchDeductBodySchema.safeParse(request.body ?? {});
+		if (!parsedBody.success) return sendValidationError(reply, parsedBody.error.issues);
+		const body = parsedBody.data;
+		const effectiveUserId = getRequestIdentity(request).userId ?? request.user?.id ?? null;
 
-				const headerIdemKey = readHeaderIdempotencyKey(request);
-				const bodyIdemKey = typeof body.idempotencyKey === "string" && body.idempotencyKey.trim()
-					? body.idempotencyKey.trim()
-					: undefined;
-				const idemKey = headerIdemKey ?? bodyIdemKey;
-				const effectiveMutationId = idemKey || body.clientMutationId || undefined;
+		const headerIdemKey = readHeaderIdempotencyKey(request);
+		const bodyIdemKey = typeof body.idempotencyKey === "string" && body.idempotencyKey.trim()
+			? body.idempotencyKey.trim()
+			: undefined;
+		const idemKey = headerIdemKey ?? bodyIdemKey;
+		const effectiveMutationId = idemKey || body.clientMutationId || undefined;
 
-				if (Array.isArray(body.services) && body.services.length > 0) {
-					return TreatmentConsumablesService.executeAutoBomWriteoff(tx, {
-						organizationId: targetOrgId,
-						visitId: body.visitId || effectiveMutationId || generateUuidV7(),
-						services: body.services.map((item) => ({
-							serviceId: item.serviceId,
-							...(item.quantity !== undefined ? { quantity: item.quantity } : {}),
-						})),
-						userId: effectiveUserId,
-						notes: body.notes,
-						allowOverdraft: true,
-						clientMutationId: effectiveMutationId,
-					});
-				}
-				return TreatmentConsumablesService.executeShiftBatchDeduction(tx, {
-					organizationId: targetOrgId,
-					date: body.date,
-					userId: effectiveUserId,
-					items: body.items,
-					notes: body.notes ?? undefined,
-					idempotencyKey: idemKey,
-					clientMutationId: effectiveMutationId,
-				});
-			},
+		if (Array.isArray(body.services) && body.services.length > 0) {
+			return TreatmentConsumablesService.executeAutoBomWriteoff(tx, {
+				organizationId: targetOrgId,
+				visitId: body.visitId || effectiveMutationId || generateUuidV7(),
+				services: body.services.map((item) => ({
+					serviceId: item.serviceId,
+					...(item.quantity !== undefined ? { quantity: item.quantity } : {}),
+				})),
+				userId: effectiveUserId,
+				notes: body.notes,
+				allowOverdraft: true,
+				clientMutationId: effectiveMutationId,
+			});
+		}
+		return TreatmentConsumablesService.executeShiftBatchDeduction(tx, {
+			organizationId: targetOrgId,
+			date: body.date,
+			userId: effectiveUserId,
+			items: body.items,
+			notes: body.notes ?? undefined,
+			idempotencyKey: idemKey,
+			clientMutationId: effectiveMutationId,
 		});
 	};
-	[
-		"/:organizationId/shift-batch-deduct",
-		"/shift-batch-deduct",
-		"/:organizationId/shift-deduct",
-		"/shift-deduct",
-		"/:organizationId/batch-writeoff",
-		"/batch-writeoff",
-	].forEach(registerShiftDeduct);
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/:organizationId/shift-batch-deduct",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleShiftDeduct,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/shift-batch-deduct",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleShiftDeduct,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/:organizationId/shift-deduct",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleShiftDeduct,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/shift-deduct",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleShiftDeduct,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/:organizationId/batch-writeoff",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleShiftDeduct,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/batch-writeoff",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleShiftDeduct,
+	});
 
 	// Сводка списания расходников за смену для ConsumablesBatchWriteoffModal
-	const registerShiftSummary = (p: string) => {
-		defineTenantQuery(server, {
-			path: p,
-			permission: "inventory.read",
-			authOptions: INVENTORY_READ_AUTH,
-			handler: async ({ tx, organizationId: resolved, request, reply }) => {
-				const targetOrgId = resolveScopedOrgId(request, reply, resolved);
-				if (!targetOrgId) return;
-				const parsedQuery = shiftSummaryQuerySchema.safeParse(request.query ?? {});
-				if (!parsedQuery.success) return sendValidationError(reply, parsedQuery.error.issues);
-				return TreatmentConsumablesService.getShiftConsumablesSummary(
-					tx,
-					targetOrgId,
-					parsedQuery.data.date,
-				);
-			},
-		});
+	const handleShiftSummary = async ({
+		tx,
+		organizationId: resolved,
+		request,
+		reply,
+	}: WriteOffBatchHandlerArgs) => {
+		const targetOrgId = resolveScopedOrgId(request, reply, resolved);
+		if (!targetOrgId) return;
+		const parsedQuery = shiftSummaryQuerySchema.safeParse(request.query ?? {});
+		if (!parsedQuery.success) return sendValidationError(reply, parsedQuery.error.issues);
+		return TreatmentConsumablesService.getShiftConsumablesSummary(
+			tx,
+			targetOrgId,
+			parsedQuery.data.date,
+		);
 	};
-	registerShiftSummary("/:organizationId/shift-summary");
-	registerShiftSummary("/shift-summary");
+	defineTenantQuery(server, {
+		path: "/:organizationId/shift-summary",
+		permission: "inventory.read",
+		authOptions: INVENTORY_READ_AUTH,
+		handler: handleShiftSummary,
+	});
+	defineTenantQuery(server, {
+		path: "/shift-summary",
+		permission: "inventory.read",
+		authOptions: INVENTORY_READ_AUTH,
+		handler: handleShiftSummary,
+	});
 
 	// Протоколы процедур
 	defineTenantMutation(server, {
@@ -294,36 +346,46 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 	registerSteril("/:organizationId/quick-writeoff-sterilization-kit");
 	registerSteril("/quick-writeoff-sterilization-kit");
 
-	const registerCarp = (p: string) => {
-		defineTenantMutation(server, {
-			method: "POST",
-			path: p,
-			permission: "inventory.write",
-			authOptions: INVENTORY_WRITE_AUTH,
-			idempotency: "optional_header",
-			handler: async ({ tx, organizationId: resolved, request: req, reply: rep }) => {
-				const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
-				const parsed = carpulesBodySchema.safeParse(req.body ?? {});
-				if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
-				const b = parsed.data;
-				const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
-				const idempotencyKey = readHeaderIdempotencyKey(req);
-				return TreatmentConsumablesService.quickWriteoffCarpules(tx, {
-					organizationId: org,
-					carpulesCount: b.carpulesCount ?? b.count ?? 1,
-					needlesCount: b.needlesCount,
-					drugName: b.drugName ?? b.drugId,
-					needleName: b.needleName,
-					userId: uid,
-					visitId: b.visitId,
-					notes: b.notes,
-					idempotencyKey,
-				});
-			},
+	const handleCarp: (args: WriteOffBatchHandlerArgs) => Promise<unknown> = async ({
+		tx,
+		organizationId: resolved,
+		request: req,
+		reply: rep,
+	}) => {
+		const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
+		const parsed = carpulesBodySchema.safeParse(req.body ?? {});
+		if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
+		const b = parsed.data;
+		const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
+		const idempotencyKey = readHeaderIdempotencyKey(req);
+		return TreatmentConsumablesService.quickWriteoffCarpules(tx, {
+			organizationId: org,
+			carpulesCount: b.carpulesCount ?? b.count ?? 1,
+			needlesCount: b.needlesCount,
+			drugName: b.drugName ?? b.drugId,
+			needleName: b.needleName,
+			userId: uid,
+			visitId: b.visitId,
+			notes: b.notes,
+			idempotencyKey,
 		});
 	};
-	registerCarp("/:organizationId/quick-writeoff-carpules");
-	registerCarp("/quick-writeoff-carpules");
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/:organizationId/quick-writeoff-carpules",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleCarp,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/quick-writeoff-carpules",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleCarp,
+	});
 
 	defineTenantMutation(server, {
 		method: "POST",
@@ -349,28 +411,42 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 		},
 	});
 
+	const handleVisitBundle: (args: WriteOffBatchHandlerArgs) => Promise<unknown> = async ({
+		tx,
+		organizationId: resolved,
+		request: req,
+		reply: rep,
+	}) => {
+		const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
+		const parsed = visitBundleBodySchema.safeParse(req.body ?? {});
+		if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
+		const b = parsed.data;
+		const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
+		const idempotencyKey = readHeaderIdempotencyKey(req);
+		return TreatmentConsumablesService.quickWriteoffVisitBundle(tx, {
+			organizationId: org,
+			visitType: b.visitType || "therapy",
+			userId: uid,
+			visitId: b.visitId,
+			notes: b.notes,
+			idempotencyKey,
+		});
+	};
 	defineTenantMutation(server, {
 		method: "POST",
 		path: "/:organizationId/quick-writeoff-visit-bundle",
 		permission: "inventory.write",
 		authOptions: INVENTORY_WRITE_AUTH,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: resolved, request: req, reply: rep }) => {
-			const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
-			const parsed = visitBundleBodySchema.safeParse(req.body ?? {});
-			if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
-			const b = parsed.data;
-			const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
-			const idempotencyKey = readHeaderIdempotencyKey(req);
-			return TreatmentConsumablesService.quickWriteoffVisitBundle(tx, {
-				organizationId: org,
-				visitType: b.visitType || "therapy",
-				userId: uid,
-				visitId: b.visitId,
-				notes: b.notes,
-				idempotencyKey,
-			});
-		},
+		handler: handleVisitBundle,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/quick-writeoff-visit-bundle",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleVisitBundle,
 	});
 
 	defineTenantMutation(server, {
@@ -398,86 +474,120 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 		},
 	});
 
-	const registerSurg = (p: string) => {
-		defineTenantMutation(server, {
-			method: "POST",
-			path: p,
-			permission: "inventory.write",
-			authOptions: INVENTORY_WRITE_AUTH,
-			idempotency: "optional_header",
-			handler: async ({ tx, organizationId: resolved, request: req, reply: rep }) => {
-				const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
-				const parsed = surgeryBodySchema.safeParse(req.body ?? {});
-				if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
-				const b = parsed.data;
-				const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
-				const idempotencyKey = readHeaderIdempotencyKey(req);
-				return TreatmentConsumablesService.quickWriteoffSurgery(tx, {
-					organizationId: org,
-					userId: uid,
-					category: b.category || "extraction",
-					operationTitle: b.operationTitle,
-					toothNumber: b.toothNumber,
-					visitId: b.visitId,
-					notes: b.notes,
-					idempotencyKey,
-				});
-			},
+	const handleSurg: (args: WriteOffBatchHandlerArgs) => Promise<unknown> = async ({
+		tx,
+		organizationId: resolved,
+		request: req,
+		reply: rep,
+	}) => {
+		const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
+		const parsed = surgeryBodySchema.safeParse(req.body ?? {});
+		if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
+		const b = parsed.data;
+		const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
+		const idempotencyKey = readHeaderIdempotencyKey(req);
+		return TreatmentConsumablesService.quickWriteoffSurgery(tx, {
+			organizationId: org,
+			userId: uid,
+			category: b.category || "extraction",
+			operationTitle: b.operationTitle,
+			toothNumber: b.toothNumber,
+			visitId: b.visitId,
+			notes: b.notes,
+			idempotencyKey,
 		});
 	};
-	registerSurg("/:organizationId/quick-writeoff-surgery");
-	registerSurg("/quick-writeoff-surgery");
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/:organizationId/quick-writeoff-surgery",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleSurg,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/quick-writeoff-surgery",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleSurg,
+	});
 
-	const registerHygiene = (p: string) => {
-		defineTenantMutation(server, {
-			method: "POST",
-			path: p,
-			permission: "inventory.write",
-			authOptions: INVENTORY_WRITE_AUTH,
-			idempotency: "optional_header",
-			handler: async ({ tx, organizationId: resolved, request: req, reply: rep }) => {
-				const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
-				const parsed = hygieneBodySchema.safeParse(req.body ?? {});
-				if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
-				const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
-				const idempotencyKey = readHeaderIdempotencyKey(req);
-				return TreatmentConsumablesService.quickWriteoffVisitBundle(tx, {
-					organizationId: org,
-					visitType: "hygiene",
-					userId: uid,
-					visitId: parsed.data.visitId,
-					notes: parsed.data.notes,
-					idempotencyKey,
-				});
-			},
+	const handleHygiene: (args: WriteOffBatchHandlerArgs) => Promise<unknown> = async ({
+		tx,
+		organizationId: resolved,
+		request: req,
+		reply: rep,
+	}) => {
+		const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
+		const parsed = hygieneBodySchema.safeParse(req.body ?? {});
+		if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
+		const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
+		const idempotencyKey = readHeaderIdempotencyKey(req);
+		return TreatmentConsumablesService.quickWriteoffVisitBundle(tx, {
+			organizationId: org,
+			visitType: "hygiene",
+			userId: uid,
+			visitId: parsed.data.visitId,
+			notes: parsed.data.notes,
+			idempotencyKey,
 		});
 	};
-	registerHygiene("/:organizationId/quick-writeoff-hygiene");
-	registerHygiene("/quick-writeoff-hygiene");
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/:organizationId/quick-writeoff-hygiene",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleHygiene,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/quick-writeoff-hygiene",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleHygiene,
+	});
 
+	const handleQuickPackage: (args: WriteOffBatchHandlerArgs) => Promise<unknown> = async ({
+		tx,
+		organizationId: resolved,
+		request: req,
+		reply: rep,
+	}) => {
+		const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
+		const parsed = quickPackageBodySchema.safeParse(req.body ?? {});
+		if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
+		const b = parsed.data;
+		const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
+		const idempotencyKey = readHeaderIdempotencyKey(req);
+		return executeQuickPackageWriteOff(tx, {
+			organizationId: org,
+			effectiveUserId: uid,
+			packageId: b.packageId,
+			quantityMultiplier: b.quantityMultiplier,
+			visitId: b.visitId,
+			notes: b.notes,
+			idempotencyKey,
+		});
+	};
 	defineTenantMutation(server, {
 		method: "POST",
 		path: "/:organizationId/quick-writeoff-package",
 		permission: "inventory.write",
 		authOptions: INVENTORY_WRITE_AUTH,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: resolved, request: req, reply: rep }) => {
-			const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
-			const parsed = quickPackageBodySchema.safeParse(req.body ?? {});
-			if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
-			const b = parsed.data;
-			const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
-			const idempotencyKey = readHeaderIdempotencyKey(req);
-			return executeQuickPackageWriteOff(tx, {
-				organizationId: org,
-				effectiveUserId: uid,
-				packageId: b.packageId,
-				quantityMultiplier: b.quantityMultiplier,
-				visitId: b.visitId,
-				notes: b.notes,
-				idempotencyKey,
-			});
-		},
+		handler: handleQuickPackage,
+	});
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/quick-writeoff-package",
+		permission: "inventory.write",
+		authOptions: INVENTORY_WRITE_AUTH,
+		idempotency: "optional_header",
+		handler: handleQuickPackage,
 	});
 
 	const registerAntishock = (p: string) => {

@@ -25,6 +25,83 @@ import type {
 } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
+function toPlainRecord(value: unknown): Record<string, unknown> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return null;
+	}
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = v;
+	}
+	return out;
+}
+
+function readOptionalString(record: Record<string, unknown> | null, key: string): string | undefined {
+	if (!record) return undefined;
+	const val = record[key];
+	return typeof val === "string" ? val : undefined;
+}
+
+function parseForm043Note(raw: unknown): Form043Note | undefined {
+	const rec = toPlainRecord(raw);
+	if (!rec) return undefined;
+	const rawTooth = rec.tooth;
+	const tooth = typeof rawTooth === "number" || typeof rawTooth === "string" ? rawTooth : undefined;
+	return {
+		...(tooth !== undefined ? { tooth } : {}),
+		diagnosis: readOptionalString(rec, "diagnosis"),
+		complaint: readOptionalString(rec, "complaint"),
+		anamnesis: readOptionalString(rec, "anamnesis"),
+		objectiveStatus: readOptionalString(rec, "objectiveStatus"),
+		treatmentPlan: readOptionalString(rec, "treatmentPlan"),
+	};
+}
+
+function parseNudgeItem(raw: unknown): CopilotNudge | null {
+	const rec = toPlainRecord(raw);
+	if (!rec) return null;
+	const id = readOptionalString(rec, "id");
+	const kind = readOptionalString(rec, "kind");
+	if (!id || !kind) return null;
+	const createdAt = readOptionalString(rec, "created_at") ?? new Date().toISOString();
+	const rawPriority = rec.priority;
+	const priority =
+		rawPriority === "low" || rawPriority === "medium" || rawPriority === "high"
+			? rawPriority
+			: undefined;
+	const payload = toPlainRecord(rec.payload) ?? undefined;
+	return {
+		id,
+		kind,
+		created_at: createdAt,
+		text: readOptionalString(rec, "text"),
+		title: readOptionalString(rec, "title"),
+		priority,
+		payload,
+		expires_at: readOptionalString(rec, "expires_at"),
+	};
+}
+
+function extractNudgesList(unwrappedData: unknown, rootRec: Record<string, unknown> | null): CopilotNudge[] {
+	let candidates: unknown[] = [];
+	if (Array.isArray(unwrappedData)) {
+		candidates = unwrappedData;
+	} else {
+		const unwrappedRec = toPlainRecord(unwrappedData);
+		if (unwrappedRec && Array.isArray(unwrappedRec.nudges)) {
+			candidates = unwrappedRec.nudges;
+		} else if (rootRec && Array.isArray(rootRec.nudges)) {
+			candidates = rootRec.nudges;
+		}
+	}
+	const out: CopilotNudge[] = [];
+	for (const item of candidates) {
+		const parsed = parseNudgeItem(item);
+		if (parsed) out.push(parsed);
+	}
+	return out;
+}
+
 interface UseCopilotActionsParams {
 	apiBaseUrl: string;
 	busy: boolean;
@@ -109,11 +186,12 @@ export async function executeCopilotConfirmationWithResult({
 		});
 		let json: Record<string, unknown> = {};
 		try {
-			json = (await res.json()) as Record<string, unknown>;
+			const rawJson: unknown = await res.json();
+			json = toPlainRecord(rawJson) ?? {};
 		} catch (parseErr) {
 			clientLogger.warn("[useCopilotActions] Invalid JSON response from /api/agent/confirm:", parseErr);
 		}
-		const payload = (typeof json.data === "object" && json.data !== null ? json.data : json) as Record<string, unknown>;
+		const payload = toPlainRecord(json.data) ?? json;
 		const ok = res.ok && json.ok !== false && payload.ok !== false;
 		if (ok) {
 			// Reactive cache invalidation via canonical denteQueryClient (Мандат 8d/8zq)
@@ -277,8 +355,8 @@ export function useCopilotActions({
 			if (busy) return;
 			const previousPending = pending;
 			const targetMsg = messages.find(
-				(m) => m.kind === "confirmation" && m.callId === callId,
-			) as ConfirmUiMessage | undefined;
+				(m): m is ConfirmUiMessage => m.kind === "confirmation" && m.callId === callId,
+			);
 			const previousResolved = targetMsg?.resolved;
 
 			setMessages((prev) =>
@@ -334,7 +412,7 @@ export function useCopilotActions({
 					reason,
 					apiBaseUrl,
 					sessionId: sessId,
-					patientId: (targetMsg?.args?.patientId as string) || undefined,
+					patientId: typeof targetMsg?.args?.patientId === "string" ? targetMsg.args.patientId : undefined,
 				});
 				if (!res.ok) {
 					revertConfirmationUi();
@@ -372,7 +450,7 @@ export function useCopilotActions({
 
 	const applyNudgeProtocol = useCallback(
 		(nudge: CopilotNudge) => {
-			const f043 = nudge.payload?.form043 as Form043Note | undefined;
+			const f043 = parseForm043Note(nudge.payload?.form043);
 
 			if (f043) {
 				useVisitStore.getState().setVisitNoteForm((prev) => {
@@ -401,25 +479,15 @@ export function useCopilotActions({
 
 	const loadNudges = useCallback(async () => {
 		try {
-			const res = await fetch(`${apiBaseUrl}/api/v1/copilot/nudges`, {
+			const res = await fetch(`${apiBaseUrl}/api/agent/nudges`, {
 				credentials: "include",
 				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
 				const rawJson: unknown = await res.json();
-				const unwrapped =
-					rawJson && typeof rawJson === "object" && "data" in rawJson
-						? (rawJson as { data?: unknown }).data
-						: rawJson;
-				const nudgesList = Array.isArray(unwrapped)
-					? unwrapped
-					: unwrapped &&
-						  typeof unwrapped === "object" &&
-						  "nudges" in unwrapped &&
-						  Array.isArray((unwrapped as { nudges?: unknown }).nudges)
-						? (unwrapped as { nudges: CopilotNudge[] }).nudges
-						: [];
-				setNudges(nudgesList as CopilotNudge[]);
+				const rootRec = toPlainRecord(rawJson);
+				const payload = rootRec && "data" in rootRec ? rootRec.data : rawJson;
+				setNudges(extractNudgesList(payload, rootRec));
 			}
 		} catch (err) {
 			clientLogger.info("[useCopilotActions] Load nudges offline fallback:", err);
@@ -431,7 +499,7 @@ export function useCopilotActions({
 		async (id: string) => {
 			setNudges((prev) => prev.filter((n) => n.id !== id));
 			try {
-				const res = await fetch(`${apiBaseUrl}/api/v1/copilot/dismiss-nudge`, {
+				const res = await fetch(`${apiBaseUrl}/api/agent/dismiss-nudge`, {
 					method: "POST",
 					credentials: "include",
 					headers: denteClinicalMutationHeaders({
@@ -459,7 +527,7 @@ export function useCopilotActions({
 			);
 
 			try {
-				const res = await fetch(`${apiBaseUrl}/api/v1/copilot/proactive/approve`, {
+				const res = await fetch(`${apiBaseUrl}/api/agent/proactive/approve`, {
 					method: "POST",
 					credentials: "include",
 					headers: denteClinicalMutationHeaders({
@@ -500,7 +568,7 @@ export function useCopilotActions({
 			);
 
 			try {
-				const res = await fetch(`${apiBaseUrl}/api/v1/copilot/proactive/reject`, {
+				const res = await fetch(`${apiBaseUrl}/api/agent/proactive/reject`, {
 					method: "POST",
 					credentials: "include",
 					headers: denteClinicalMutationHeaders({
@@ -536,7 +604,7 @@ export function useCopilotActions({
 		async (alertId: string) => {
 			setProactiveAlerts((prev) => prev.filter((a) => a.id !== alertId));
 			try {
-				const res = await fetch(`${apiBaseUrl}/api/v1/copilot/proactive/dismiss-alert`, {
+				const res = await fetch(`${apiBaseUrl}/api/agent/proactive/dismiss-alert`, {
 					method: "POST",
 					credentials: "include",
 					headers: denteClinicalMutationHeaders({

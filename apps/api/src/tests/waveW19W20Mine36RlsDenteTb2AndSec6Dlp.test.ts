@@ -655,7 +655,7 @@ describe("Wave W19 (MINE-36 PgBouncer/FORCE RLS/routeFactories) + W20 (DENTETB2 
 		// Schedule endpoint does not false-positive trigger DLP block for doctor
 		const scheduleRes = await app.inject({
 			method: "GET",
-			url: "/api/schedule",
+			url: "/api/appointments",
 			headers: authHeaders(doctorAToken),
 		});
 		assert.equal(scheduleRes.statusCode, 200);

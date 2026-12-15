@@ -176,7 +176,7 @@ test("PWA Manifest & Offline Mutation Outbox Verification Suite", async (t) => {
 		const resolveStrategy = sandbox.resolveSwCacheStrategy as (u: string, m?: string) => string;
 		assert.equal(resolveStrategy("/api/fiscal/receipts", "GET"), "network_only_fiscal_and_auth");
 		assert.equal(resolveStrategy("/api/payments/123", "GET"), "network_only_fiscal_and_auth");
-		assert.equal(resolveStrategy("/api/cash/shift", "GET"), "network_only_fiscal_and_auth");
+		assert.equal(resolveStrategy("/api/cashbox/shift", "GET"), "network_only_fiscal_and_auth");
 		assert.equal(resolveStrategy("/api/auth/me", "GET"), "network_only_fiscal_and_auth");
 		assert.equal(resolveStrategy("/api/kkt/status", "GET"), "network_only_fiscal_and_auth");
 		assert.equal(resolveStrategy("/api/patients", "POST"), "network_only_fiscal_and_auth");
@@ -214,7 +214,7 @@ test("PWA Manifest & Offline Mutation Outbox Verification Suite", async (t) => {
 		// Zero cache for fiscal/auth/kkt/payments/cash
 		await dispatchFetch("/api/fiscal/receipts");
 		await dispatchFetch("/api/payments/tx-1");
-		await dispatchFetch("/api/cash/shift");
+		await dispatchFetch("/api/cashbox/shift");
 		await dispatchFetch("/api/auth/session");
 		await dispatchFetch("/api/kkt/ping");
 		await dispatchFetch("/api/services", "POST");

@@ -1,7 +1,7 @@
 /**
  * expensesApi.ts — API Client for Clinic Operating Expenses & P&L.
  *
- * Implements CRUD operations against Fastify /api/v1/expenses endpoints.
+ * Implements CRUD operations against Fastify /api/expenses endpoints.
  * All monetary amounts in communication are handled in integer kopecks.
  */
 
@@ -48,7 +48,7 @@ export async function createExpense(
 	payload: CreateExpensePayload,
 ): Promise<{ success: boolean; data: ExpenseRecord }> {
 	const idempotencyKey = headers["Idempotency-Key"] || headers["idempotency-key"] || generateUuidV7();
-	const res = await fetch("/api/v1/expenses", {
+	const res = await fetch("/api/expenses", {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
@@ -69,7 +69,7 @@ export async function fetchExpenses(
 	if (params.endDate) query.set("endDate", params.endDate);
 	if (params.category) query.set("category", params.category);
 
-	const url = `/api/v1/expenses${query.toString() ? `?${query.toString()}` : ""}`;
+	const url = `/api/expenses${query.toString() ? `?${query.toString()}` : ""}`;
 	const res = await fetch(url, { method: "GET", headers });
 	return handleApiResponse<{ data: ExpenseRecord[]; total: number }>(res, "Ошибка загрузки расходов");
 }
@@ -82,7 +82,7 @@ export async function fetchExpensesSummary(
 	if (params.month) query.set("month", params.month);
 	if (params.revenueRub !== undefined) query.set("revenueRub", String(params.revenueRub));
 
-	const url = `/api/v1/expenses/summary${query.toString() ? `?${query.toString()}` : ""}`;
+	const url = `/api/expenses/summary${query.toString() ? `?${query.toString()}` : ""}`;
 	const res = await fetch(url, { method: "GET", headers });
 	return handleApiResponse<{ data: ExpensesSummaryResponse }>(res, "Ошибка загрузки сводки расходов");
 }
@@ -92,7 +92,7 @@ export async function deleteExpense(
 	expenseId: string,
 ): Promise<{ success: boolean; id: string }> {
 	const idempotencyKey = headers["Idempotency-Key"] || headers["idempotency-key"] || generateUuidV7();
-	const res = await fetch(`/api/v1/expenses/${encodeURIComponent(expenseId)}`, {
+	const res = await fetch(`/api/expenses/${encodeURIComponent(expenseId)}`, {
 		method: "DELETE",
 		headers: {
 			"Idempotency-Key": idempotencyKey,

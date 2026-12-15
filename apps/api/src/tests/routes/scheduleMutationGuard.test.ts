@@ -19,10 +19,8 @@ interface ScheduleMutationTarget {
 
 const MUTATING_ROUTES: readonly ScheduleMutationTarget[] = [
 	{ method: "POST", url: "/api/appointments" },
-	{ method: "PUT", url: `/api/appointments/${ANY_APPOINTMENT}` },
 	{ method: "PATCH", url: `/api/appointments/${ANY_APPOINTMENT}` },
-	{ method: "PUT", url: `/api/schedule/appointments/${ANY_APPOINTMENT}` },
-	{ method: "PATCH", url: `/api/schedule/appointments/${ANY_APPOINTMENT}` },
+	{ method: "PATCH", url: `/api/appointments/${ANY_APPOINTMENT}/status` },
 	{ method: "POST", url: `/api/appointments/${ANY_APPOINTMENT}/next-stage` },
 	{ method: "POST", url: "/api/schedule/leases/acquire" },
 	{ method: "POST", url: "/api/schedule/leases/heartbeat" },

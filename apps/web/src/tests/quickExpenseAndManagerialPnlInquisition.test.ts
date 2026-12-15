@@ -123,44 +123,45 @@ describe("Red Team Inquisition: Quick Expense & Managerial P&L Invariants", () =
 	});
 
 	it("4. expensesApi: API helpers correctly structure requests and query parameters", async () => {
-		const mockFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+		const mockFetch: typeof fetch = async (input, init) => {
 			const urlStr = String(input);
-			if (urlStr.startsWith("/api/v1/expenses?") || urlStr === "/api/v1/expenses") {
+			if (urlStr.startsWith("/api/expenses?") || urlStr === "/api/expenses") {
 				if (init?.method === "POST") {
-					const body = JSON.parse(String(init.body));
-					return {
-						ok: true,
-						json: async () => ({ success: true, data: { id: "mock-exp-1", ...body } }),
-					} as Response;
+					const body: unknown = JSON.parse(String(init.body));
+					const bodyObj = body && typeof body === "object" && !Array.isArray(body) ? body : {};
+					return new Response(
+						JSON.stringify({ success: true, data: { id: "mock-exp-1", ...bodyObj } }),
+						{ status: 200, headers: { "content-type": "application/json" } },
+					);
 				}
-				return {
-					ok: true,
-					json: async () => ({ data: [], total: 0 }),
-				} as Response;
+				return new Response(JSON.stringify({ data: [], total: 0 }), {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				});
 			}
-			if (urlStr.startsWith("/api/v1/expenses/summary")) {
-				return {
-					ok: true,
-					json: async () => ({
+			if (urlStr.startsWith("/api/expenses/summary")) {
+				return new Response(
+					JSON.stringify({
 						data: {
 							summary: { totalExpensesKopecks: 0, totalExpensesRub: 0, categoryTotalsKopecks: {}, categoryTotalsRub: {}, expenseCount: 0 },
 							profit: { revenueRub: 0, expensesRub: 0, netProfitRub: 0, profitMarginPercent: 0, isProfitable: true },
 						},
 					}),
-				} as Response;
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
 			}
-			if (urlStr.startsWith("/api/v1/expenses/exp-del-1") && init?.method === "DELETE") {
-				return {
-					ok: true,
-					json: async () => ({ success: true, id: "exp-del-1" }),
-				} as Response;
+			if (urlStr.startsWith("/api/expenses/exp-del-1") && init?.method === "DELETE") {
+				return new Response(JSON.stringify({ success: true, id: "exp-del-1" }), {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				});
 			}
 			throw new Error(`Unexpected mock URL: ${urlStr}`);
 		};
 
 		// Override global.fetch for this isolated test
 		const originalFetch = global.fetch;
-		global.fetch = mockFetch as any;
+		global.fetch = mockFetch;
 
 		try {
 			const created = await createExpense({ "x-test-token": "123" }, {

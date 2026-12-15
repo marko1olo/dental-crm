@@ -7,7 +7,10 @@
 
 import { generateUuidV7, rublesToKopecks } from "@dental/shared";
 import { StaffActionAuditService } from "../../services/audit/staffActionAuditService.js";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 
 export interface CloseShiftPayload {
@@ -54,8 +57,11 @@ export async function executeCloseShiftDbTransaction(payload: CloseShiftPayload)
 			let parsedMessage = "";
 			try {
 				const errRaw: unknown = await res.json();
-				if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-					parsedMessage = (errRaw as { message: string }).message;
+				if (errRaw && typeof errRaw === "object") {
+					const msg = Reflect.get(errRaw, "message");
+					if (typeof msg === "string") {
+						parsedMessage = msg;
+					}
 				}
 			} catch (parseErr: unknown) {
 				clientLogger.warn(`[executeCloseShiftDbTransaction] Ошибка разбора JSON ответа ${canonicalEndpoint}`, parseErr, { module: "Shift" });
@@ -107,4 +113,94 @@ export async function executeOpenShiftDbTransaction(payload: OpenShiftPayload): 
 		clientLogger.warn(`[executeOpenShiftDbTransaction] Сбой при вызове ${canonicalEndpoint}`, endpointErr, { module: "Shift" });
 	}
 	return false;
+}
+
+export async function fetchCashboxShiftsRaw(): Promise<Response> {
+	return fetch("/api/cashbox/shifts", {
+		headers: denteClinicalReadHeaders(),
+	});
+}
+
+async function readCashboxDrawerTransferResponse(
+	res: Response,
+	fallbackErrorPrefix: string,
+): Promise<unknown> {
+	if (!res.ok) {
+		let message = "";
+		try {
+			const errRaw: unknown = await res.json();
+			if (errRaw && typeof errRaw === "object") {
+				const directMsg = Reflect.get(errRaw, "message");
+				if (typeof directMsg === "string" && directMsg.length > 0) {
+					message = directMsg;
+				} else {
+					const dataField = Reflect.get(errRaw, "data");
+					if (dataField && typeof dataField === "object") {
+						const nestedMsg = Reflect.get(dataField, "message");
+						if (typeof nestedMsg === "string" && nestedMsg.length > 0) {
+							message = nestedMsg;
+						}
+					}
+				}
+			}
+		} catch (parseErr: unknown) {
+			clientLogger.warn(`${fallbackErrorPrefix} (${res.status}) JSON parse failed`, parseErr, { module: "Shift" });
+			throw new Error(
+				parseErr instanceof Error
+					? `Ошибка чтения ответа (${res.status})`
+					: `${fallbackErrorPrefix} (${res.status})`,
+			);
+		}
+		throw new Error(message || `${fallbackErrorPrefix} (${res.status})`);
+	}
+	try {
+		return await res.json();
+	} catch (parseErr: unknown) {
+		clientLogger.warn(`${fallbackErrorPrefix} success JSON parse failed`, parseErr, { module: "Shift" });
+		return null;
+	}
+}
+
+export interface CashIntroductionRequest {
+	readonly amountRub: number;
+	readonly reasonText: string;
+	readonly typeAlias?: string | undefined;
+	readonly cashierFullName?: string | undefined;
+}
+
+export async function introduceCashToCashboxApi(payload: CashIntroductionRequest): Promise<unknown> {
+	const res = await fetch("/api/cash/cash-introduction", {
+		method: "POST",
+		headers: buildShiftMutationHeaders(),
+		body: JSON.stringify({
+			amountRub: payload.amountRub,
+			reasonText: payload.reasonText,
+			...(payload.typeAlias !== undefined ? { typeAlias: payload.typeAlias } : {}),
+			...(payload.cashierFullName !== undefined ? { cashierFullName: payload.cashierFullName } : {}),
+		}),
+	});
+	return readCashboxDrawerTransferResponse(res, "Ошибка внесения");
+}
+
+export interface CashWithdrawalRequest {
+	readonly amountRub: number;
+	readonly reasonText: string;
+	readonly recipientFio?: string | undefined;
+	readonly typeAlias?: string | undefined;
+	readonly cashierFullName?: string | undefined;
+}
+
+export async function withdrawCashFromCashboxApi(payload: CashWithdrawalRequest): Promise<unknown> {
+	const res = await fetch("/api/cash/cash-withdrawal", {
+		method: "POST",
+		headers: buildShiftMutationHeaders(),
+		body: JSON.stringify({
+			amountRub: payload.amountRub,
+			reasonText: payload.reasonText,
+			...(payload.recipientFio !== undefined ? { recipientFio: payload.recipientFio } : {}),
+			...(payload.typeAlias !== undefined ? { typeAlias: payload.typeAlias } : {}),
+			...(payload.cashierFullName !== undefined ? { cashierFullName: payload.cashierFullName } : {}),
+		}),
+	});
+	return readCashboxDrawerTransferResponse(res, "Ошибка инкассации");
 }

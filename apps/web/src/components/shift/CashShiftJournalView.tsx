@@ -22,8 +22,8 @@ import {
 	X,
 } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { fetchCashboxShiftsRaw } from "./cashShiftService";
 import {
 	DenteBadge,
 	DenteButton,
@@ -93,9 +93,7 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 		if (isRefreshing) return;
 		setIsRefreshing(true);
 		try {
-			const res = await fetch("/api/cashbox/shifts", {
-				headers: denteClinicalReadHeaders(),
-			});
+			const res = await fetchCashboxShiftsRaw();
 			if (!res.ok) {
 				clientLogger.warn("[CashShiftJournalView] Ошибка загрузки смен", { status: res.status }, { module: "Shift" });
 				return;

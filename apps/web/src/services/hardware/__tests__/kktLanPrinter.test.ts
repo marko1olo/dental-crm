@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import type { FiscalRefundPayloadInput } from "@dental/shared";
 import type { DesktopNativeApi } from "../../../native/desktopBridge.js";
 import type { FiscalReceiptPrintPayload } from "../hardwareTypes.js";
 import { KktLanPrinterService } from "../kktLanPrinter.js";
@@ -265,6 +266,113 @@ describe("KktLanPrinterService — Direct LAN TCP KKT Printing (54-ФЗ)", () =>
 		const resetTelemetry = KktLanPrinterService.getCircuitBreakerTelemetry();
 		assert.equal(resetTelemetry.state, "CLOSED");
 		assert.equal(resetTelemetry.consecutiveFailures, 0);
+	});
+
+	it("printRefundReceipt sends POST /api/fiscal/refund with Idempotency-Key and handles printed / hardware_offline / HTTP 500", async () => {
+		KktLanPrinterService.resetCircuitBreaker();
+		// @ts-expect-error clean desktop context so web fetch branch runs
+		delete globalThis.window;
+
+		const originalFetch = globalThis.fetch;
+		const capturedRequests: Array<{ url: string; method?: string; idempotencyKey: string | null; body: string }> = [];
+
+		const refundPayload: FiscalRefundPayloadInput = {
+			clientMutationId: "01950f4b-8e2a-7c1d-9a0b-1234567890ab",
+			patientId: "11111111-1111-4111-8111-111111111111",
+			originalReceiptNumber: "CHK-104",
+			refundCashKopecks: 0,
+			refundElectronicKopecks: 250000,
+			refundPrepaidKopecks: 0,
+			totalRefundKopecks: 250000,
+			reason: "Отказ от услуги до оказания",
+			cashierFullName: "Иванова А. С.",
+			items: [
+				{
+					name: "Профессиональная гигиена",
+					priceKopecks: 250000,
+					quantity: 1,
+					amountKopecks: 250000,
+					subject: "service",
+					method: "full_payment",
+					vatRate: "vat_none",
+					measure: "piece",
+					taxDeductionCode: "code_1_standard",
+					isUpsell: false,
+					requiresAddendum: false,
+					addendumConfirmed: false,
+				},
+			],
+		};
+
+		try {
+			// 1. Printed 200 OK
+			globalThis.fetch = async (input, init) => {
+				const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+				const headers = new Headers(init?.headers);
+				capturedRequests.push({
+					url,
+					method: init?.method,
+					idempotencyKey: headers.get("Idempotency-Key"),
+					body: typeof init?.body === "string" ? init.body : "",
+				});
+				return new Response(
+					JSON.stringify({
+						success: true,
+						status: "printed",
+						refundQueueId: "rfq-1",
+						fnSerial: "9999078900012345",
+						fiscalDocumentNumber: 77,
+						fiscalSign: "3216549870",
+						ofdVerificationUrl: "https://ofd.ru/check?fd=77",
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			};
+
+			const okResult = await KktLanPrinterService.printRefundReceipt(refundPayload);
+			assert.equal(okResult.success, true);
+			assert.equal(okResult.status, "printed");
+			assert.equal(okResult.queueId, "rfq-1");
+			assert.equal(okResult.fiscalDocNum, "77");
+			assert.equal(okResult.fiscalSign, "3216549870");
+			assert.equal(capturedRequests.length, 1);
+			assert.equal(capturedRequests[0]?.url, "/api/fiscal/refund");
+			assert.equal(capturedRequests[0]?.method, "POST");
+			assert.equal(capturedRequests[0]?.idempotencyKey, "01950f4b-8e2a-7c1d-9a0b-1234567890ab");
+
+			// 2. Buffered hardware_offline 200 OK
+			globalThis.fetch = async () =>
+				new Response(
+					JSON.stringify({
+						success: false,
+						status: "hardware_offline",
+						refundQueueId: "rfq-offline-2",
+						message: "ККТ оффлайн, чек возврата поставлен в очередь",
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+
+			const offlineResult = await KktLanPrinterService.printRefundReceipt(refundPayload);
+			assert.equal(offlineResult.success, false);
+			assert.equal(offlineResult.status, "hardware_offline");
+			assert.equal(offlineResult.queueId, "rfq-offline-2");
+			assert.match(offlineResult.error || "", /оффлайн/i);
+
+			// 3. Server HTTP 500 error
+			globalThis.fetch = async () =>
+				new Response(
+					JSON.stringify({ message: "Фискальный шлюз недоступен" }),
+					{ status: 500, headers: { "Content-Type": "application/json" } },
+				);
+
+			const errResult = await KktLanPrinterService.printRefundReceipt(refundPayload);
+			assert.equal(errResult.success, false);
+			assert.equal(errResult.status, "hardware_offline");
+			assert.equal(errResult.error, "Фискальный шлюз недоступен");
+		} finally {
+			globalThis.fetch = originalFetch;
+			KktLanPrinterService.resetCircuitBreaker();
+		}
 	});
 });
 

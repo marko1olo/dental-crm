@@ -17,6 +17,7 @@ import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
 import { StaffActionAuditService } from "../../../../services/audit/staffActionAuditService";
+import { KktLanPrinterService } from "../../../../services/hardware/kktLanPrinter";
 import type {
 	RefundClinicInfo,
 	RefundFiscalInfo,
@@ -220,6 +221,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 	const [itemPreviewLoading, setItemPreviewLoading] = useState(false);
 	const [itemPreviewError, setItemPreviewError] = useState<string | null>(null);
 	const [previewRetryTick, setPreviewRetryTick] = useState(0);
+	const [lastRefundMutationId, setLastRefundMutationId] = useState<string | null>(null);
 
 	const effectivePaymentId = props.originalPaymentId || props.paymentId || "";
 	const selectedAllocationItems = useMemo(() => {
@@ -344,6 +346,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		setIsProcessing(true);
 
 		const clientMutationId = generateUuidV7();
+		setLastRefundMutationId(clientMutationId);
 
 		const { reasonText } = buildRefundFiscalPayload({
 			clientMutationId,
@@ -464,6 +467,56 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 				})
 			: "";
 
+	const handlePrintFiscalRefundReceipt = useCallback(async () => {
+		if (!hasRealFiscalData && completedResult && !isDemo && lastRefundMutationId) {
+			const { refundPayload } = buildRefundFiscalPayload({
+				clientMutationId: lastRefundMutationId,
+				patientId,
+				originalPaymentId,
+				invoiceId,
+				invoiceNumber,
+				originalReceiptNumber,
+				originalFiscalSign,
+				paymentMethod,
+				reasonCategory,
+				customReason,
+				calculation,
+			});
+			const printResult = await KktLanPrinterService.printRefundReceipt(refundPayload);
+			if (printResult.success && (printResult.fnSerial || printResult.fiscalDocNum || printResult.fiscalSign)) {
+				setFiscalInfo((prev) => ({
+					fnSerial: printResult.fnSerial ?? prev?.fnSerial,
+					fiscalDocNumber: printResult.fiscalDocNum ?? prev?.fiscalDocNumber,
+					fiscalSign: printResult.fiscalSign ?? prev?.fiscalSign,
+					ofdUrl: printResult.ofdVerificationUrl ?? prev?.ofdUrl,
+					queueId: printResult.queueId ?? prev?.queueId,
+					isOfflineBuffered: false,
+				}));
+				showToast("Чек возврата фискализирован на ККТ", "success");
+			} else if (printResult.error) {
+				showToast(printResult.error, "warning");
+			}
+		}
+		if (typeof window !== "undefined" && typeof window.print === "function") {
+			window.print();
+		}
+	}, [
+		hasRealFiscalData,
+		completedResult,
+		isDemo,
+		lastRefundMutationId,
+		patientId,
+		originalPaymentId,
+		invoiceId,
+		invoiceNumber,
+		originalReceiptNumber,
+		originalFiscalSign,
+		paymentMethod,
+		reasonCategory,
+		customReason,
+		calculation,
+	]);
+
 	return {
 		isDemo,
 		rawServices,
@@ -487,6 +540,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		retryItemPreview,
 		toggleSelectItem,
 		handleExecuteRefund,
+		handlePrintFiscalRefundReceipt,
 		clinicInfo,
 		hasRealFiscalData,
 		receiptQrPayload,

@@ -376,7 +376,7 @@ describe("возврат пациентов", () => {
 
 		const response = await app.inject({
 			method: "PATCH",
-			url: `/api/patients/recall-candidates/${DUE_PATIENT}/status`,
+			url: `/api/recalls/${DUE_PATIENT}/status`,
 			headers: ORG_HEADERS,
 			payload: {
 				status: "CONFIRMED",

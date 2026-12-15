@@ -73,7 +73,7 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	for (const path of ["/api/settings/clinic/profile", "/api/settings/clinic-profile"] as const) {
+	for (const path of ["/api/settings/clinic/profile"] as const) {
 		defineTenantQuery(app, {
 			method: "GET",
 			path,
@@ -225,8 +225,6 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		["PUT", "/api/settings/clinic/profile"],
 		["PATCH", "/api/settings/clinic/profile"],
 		["POST", "/api/settings/clinic/profile"],
-		["PUT", "/api/settings/clinic-profile"],
-		["PATCH", "/api/settings/clinic-profile"],
 		["PUT", "/api/settings/clinic"],
 		["PATCH", "/api/settings/clinic"],
 		["POST", "/api/settings/clinic"],

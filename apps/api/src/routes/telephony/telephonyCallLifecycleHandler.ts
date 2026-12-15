@@ -578,68 +578,62 @@ export async function handleCleanupStaleCalls(
 }
 
 export const telephonyCallLifecycleRoutes: FastifyPluginAsync = async (server) => {
-	for (const path of ["/:organizationId/calls/answer", "/calls/answer"] as const) {
-		defineTenantMutation(server, {
-			method: "POST",
-			path,
-			permission: TELEPHONY_LIFECYCLE_PERMISSION,
-			authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
-			idempotency: "optional_header",
-			handler: async ({ tx, organizationId, request, reply }) =>
-				executeAnswerCallInTx({
-					tx,
-					resolvedOrgId: organizationId,
-					rawOrgId: readRawOrgIdParam(request.params),
-					request,
-					reply,
-				}),
-		});
-	}
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/calls/answer",
+		permission: TELEPHONY_LIFECYCLE_PERMISSION,
+		authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) =>
+			executeAnswerCallInTx({
+				tx,
+				resolvedOrgId: organizationId,
+				rawOrgId: readRawOrgIdParam(request.params),
+				request,
+				reply,
+			}),
+	});
 
-	for (const path of ["/:organizationId/calls/end", "/calls/end"] as const) {
-		defineStreamRoute(server, {
-			method: "POST",
-			path,
-			permission: TELEPHONY_LIFECYCLE_PERMISSION,
-			authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
-			handler: async ({ organizationId, runWriteTx, request, reply }) => {
-				if (!organizationId) {
-					return reply.status(401).send({
-						error: "AuthRequired",
-						message: "Требуется авторизация рабочего кабинета клиники.",
-					});
-				}
-				return executeEndCall({
-					orgId: organizationId,
-					rawOrgId: readRawOrgIdParam(request.params),
-					runWriteTx,
-					request,
-					reply,
+	defineStreamRoute(server, {
+		method: "POST",
+		path: "/calls/end",
+		permission: TELEPHONY_LIFECYCLE_PERMISSION,
+		authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
+		handler: async ({ organizationId, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({
+					error: "AuthRequired",
+					message: "Требуется авторизация рабочего кабинета клиники.",
 				});
-			},
-		});
-	}
+			}
+			return executeEndCall({
+				orgId: organizationId,
+				rawOrgId: readRawOrgIdParam(request.params),
+				runWriteTx,
+				request,
+				reply,
+			});
+		},
+	});
 
-	for (const path of ["/:organizationId/calls/cleanup-stale", "/calls/cleanup-stale"] as const) {
-		defineTenantMutation(server, {
-			method: "POST",
-			path,
-			permission: TELEPHONY_LIFECYCLE_PERMISSION,
-			authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
-			idempotency: "optional_header",
-			handler: async ({ tx, organizationId, request, reply }) => {
-				const rawOrgId = readRawOrgIdParam(request.params);
-				if (rawOrgId && rawOrgId !== organizationId) {
-					reply.status(403);
-					return {
-						error: "OrganizationMismatch",
-						message: "Несовпадение идентификатора организации",
-					};
-				}
-				const result = await cleanupStaleRingingCalls(organizationId, 300, tx);
-				reply.status(200);
-				return { success: true, ...result };
-			},
-		});
-	}
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/calls/cleanup-stale",
+		permission: TELEPHONY_LIFECYCLE_PERMISSION,
+		authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => {
+			const rawOrgId = readRawOrgIdParam(request.params);
+			if (rawOrgId && rawOrgId !== organizationId) {
+				reply.status(403);
+				return {
+					error: "OrganizationMismatch",
+					message: "Несовпадение идентификатора организации",
+				};
+			}
+			const result = await cleanupStaleRingingCalls(organizationId, 300, tx);
+			reply.status(200);
+			return { success: true, ...result };
+		},
+	});
 };

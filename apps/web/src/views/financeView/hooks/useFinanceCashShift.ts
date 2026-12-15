@@ -17,6 +17,11 @@ import {
 	safeLocalStorageRemoveItem,
 } from "../../../lib/safeLocalStorage";
 import { localDayKey, summarizeCashDay } from "../../../components/finance/cashDaySummary";
+import { printFiscalXReportApi } from "../../../components/cashbox/studioModules/cashRegisterApi";
+import {
+	introduceCashToCashboxApi,
+	withdrawCashFromCashboxApi,
+} from "../../../components/shift/cashShiftService";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface ServerCashBoxItem {
@@ -134,30 +139,6 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		invalidates: () => [clinicQueryKeys.billing.all(activeOrgId), clinicQueryKeys.invoices.all(activeOrgId)],
 		offlinePolicy: "online_only_with_retry_toast",
 		errorTitle: "Не удалось закрыть смену",
-	});
-	const cashIntroductionMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
-		endpoint: "/api/cash/cash-introduction",
-		method: "POST",
-		responseSchema: shiftGenericSchema,
-		invalidates: () => [clinicQueryKeys.billing.all(activeOrgId)],
-		offlinePolicy: "online_only_with_retry_toast",
-		errorTitle: "Ошибка внесения наличных",
-	});
-	const cashWithdrawalMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
-		endpoint: "/api/cash/cash-withdrawal",
-		method: "POST",
-		responseSchema: shiftGenericSchema,
-		invalidates: () => [clinicQueryKeys.billing.all(activeOrgId)],
-		offlinePolicy: "online_only_with_retry_toast",
-		errorTitle: "Ошибка изъятия наличных",
-	});
-	const xReportMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
-		endpoint: "/api/fiscal/x-report",
-		method: "POST",
-		responseSchema: shiftGenericSchema,
-		invalidates: () => [],
-		offlinePolicy: "online_only_with_retry_toast",
-		errorTitle: "Ошибка формирования X-отчёта",
 	});
 
 	const [isShiftOpen, setIsShiftOpen] = useState<boolean>(() => {
@@ -387,12 +368,18 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			if (propsOnCashIn) {
 				await propsOnCashIn(amountRub, basis, typeAlias);
 			} else {
-				await cashIntroductionMutation.mutateAsync({
-					amountRub,
-					reasonText: basis || "Служебное внесение разменного фонда",
-					typeAlias,
-					cashierFullName: paymentFiscalCashierName || undefined,
-				});
+				try {
+					await introduceCashToCashboxApi({
+						amountRub,
+						reasonText: basis || "Служебное внесение разменного фонда",
+						typeAlias,
+						cashierFullName: paymentFiscalCashierName || undefined,
+					});
+				} catch (err: unknown) {
+					clientLogger.warn("[useFinanceCashShift] Failed cash introduction", err, { module: "Finance" });
+					showToast(err instanceof Error ? err.message : "Ошибка внесения наличных", "error");
+					throw err;
+				}
 			}
 			setManualCashDeltaRub((prev) => {
 				const nextKop = rublesToKopecks(prev) + rublesToKopecks(amountRub);
@@ -403,7 +390,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			void invalidateDomains(["billing"]);
 			void fetchServerCashBoxBalance();
 		},
-		[propsOnCashIn, cashIntroductionMutation, paymentFiscalCashierName, invalidateDomains, fetchServerCashBoxBalance],
+		[propsOnCashIn, paymentFiscalCashierName, invalidateDomains, fetchServerCashBoxBalance],
 	);
 
 	const handleCashOut = useCallback(
@@ -416,17 +403,23 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			if (propsOnCashOut) {
 				await propsOnCashOut(amountRub, basis, recipientFio, typeAlias);
 			} else {
-				await cashWithdrawalMutation.mutateAsync({
-					amountRub,
-					reasonText:
-						basis ||
-						(recipientFio
-							? `Инкассация: ${recipientFio}`
-							: "Служебное изъятие наличных средств"),
-					recipientFio,
-					typeAlias,
-					cashierFullName: paymentFiscalCashierName || undefined,
-				});
+				try {
+					await withdrawCashFromCashboxApi({
+						amountRub,
+						reasonText:
+							basis ||
+							(recipientFio
+								? `Инкассация: ${recipientFio}`
+								: "Служебное изъятие наличных средств"),
+						recipientFio,
+						typeAlias,
+						cashierFullName: paymentFiscalCashierName || undefined,
+					});
+				} catch (err: unknown) {
+					clientLogger.warn("[useFinanceCashShift] Failed cash withdrawal", err, { module: "Finance" });
+					showToast(err instanceof Error ? err.message : "Ошибка изъятия наличных", "error");
+					throw err;
+				}
 			}
 			setManualCashDeltaRub((prev) => {
 				const nextKop = rublesToKopecks(prev) - rublesToKopecks(amountRub);
@@ -437,20 +430,20 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			void invalidateDomains(["billing"]);
 			void fetchServerCashBoxBalance();
 		},
-		[propsOnCashOut, cashWithdrawalMutation, paymentFiscalCashierName, invalidateDomains, fetchServerCashBoxBalance],
+		[propsOnCashOut, paymentFiscalCashierName, invalidateDomains, fetchServerCashBoxBalance],
 	);
 
 	const handlePrintXReport = useCallback(async () => {
 		try {
-			await xReportMutation.mutateAsync({
-				cashierFullName: paymentFiscalCashierName || undefined,
+			await printFiscalXReportApi(
+				paymentFiscalCashierName || "Кассир-администратор",
 				shiftNumber,
-			});
+			);
 		} catch (err: unknown) {
 			clientLogger.warn("[useFinanceCashShift] Failed X-report", err, { module: "Finance" });
 			showToast(err instanceof Error ? err.message : "Ошибка формирования X-отчёта", "error");
 		}
-	}, [xReportMutation, paymentFiscalCashierName, shiftNumber]);
+	}, [paymentFiscalCashierName, shiftNumber]);
 
 	return {
 		advanceOffsetRub,

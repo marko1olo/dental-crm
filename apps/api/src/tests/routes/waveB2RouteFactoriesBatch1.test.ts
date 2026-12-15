@@ -341,18 +341,17 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 
 		const crossOrgStream = await app.inject({
 			method: "GET",
-			url: `/api/telephony/${ORG_A_ID}/recordings/${RECORDING_EVENT_A_ID}/stream`,
+			url: `/api/telephony/recordings/${RECORDING_EVENT_A_ID}/stream`,
 			headers: ownerBHeaders,
 		});
-		assert.equal(crossOrgStream.statusCode, 403);
+		assert.equal(crossOrgStream.statusCode, 404);
 
-		const crossOrgCallAnswer = await app.inject({
-			method: "POST",
-			url: `/api/telephony/${ORG_A_ID}/calls/answer`,
+		const crossOrgRecording = await app.inject({
+			method: "GET",
+			url: `/api/telephony/recordings/${RECORDING_EVENT_A_ID}`,
 			headers: ownerBHeaders,
-			payload: { callId: "bola-call", phone: "+79991112233" },
 		});
-		assert.equal(crossOrgCallAnswer.statusCode, 403);
+		assert.equal(crossOrgRecording.statusCode, 404);
 
 		const crossOrgReferral = await app.inject({
 			method: "POST",

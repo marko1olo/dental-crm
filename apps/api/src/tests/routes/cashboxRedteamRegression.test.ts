@@ -427,7 +427,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 			kopecksToRub(Number(openMainShift.startBalanceKopecks)) + 5000 - 1500;
 		const closeRes = await app.inject({
 			method: "POST",
-			url: "/api/cashbox/shifts/close",
+			url: "/api/cashbox/shift/close",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: staffToken,
@@ -554,7 +554,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 		const expectedCashRub = kopecksToRub(Number(shiftAfterDelete.startBalanceKopecks));
 		const closeRes = await app.inject({
 			method: "POST",
-			url: "/api/cashbox/shifts/close",
+			url: "/api/cashbox/shift/close",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: staffToken,

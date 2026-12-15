@@ -617,16 +617,14 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 		return { success: true, familyGroupId: family.id, message: "Права распоряжения семейным авансом сохранены" };
 	};
 
-	for (const path of ["/api/finance/family/permissions", "/api/finance/family/:id/permissions"] as const) {
-		defineTenantMutation(app, {
-			method: "PATCH",
-			path,
-			permission: "finance.write",
-			authOptions: { requireStaffToken: true },
-			idempotency: "optional_header",
-			handler: updatePermissionsHandler,
-		});
-	}
+	defineTenantMutation(app, {
+		method: "PATCH",
+		path: "/api/finance/family/permissions",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: updatePermissionsHandler,
+	});
 
 	// DELETE /api/finance/family/:id — delete a family group
 	defineTenantMutation(app, {

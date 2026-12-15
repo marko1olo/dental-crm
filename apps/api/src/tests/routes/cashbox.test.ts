@@ -113,10 +113,10 @@ describe("Cash Box V2, Installments & Lab Orders Financial Rails", () => {
 			assert.equal(reasonUnderReport.isLocked, true, "Under-report reason 8 must be locked");
 			assert.equal(reasonLab.isLocked, true, "Lab reason 11 must be locked");
 
-			// 4. POST /api/cash/cash-box-all-open -> open shift across all boxes
+			// 4. POST /api/cashbox/shift/open -> open shift across all boxes
 			const openShiftsRes = await app.inject({
 				method: "POST",
-				url: "/api/cash/cash-box-all-open",
+				url: "/api/cashbox/shift/open",
 				headers,
 				payload: {
 					openedByUserId: userId,
@@ -328,10 +328,10 @@ describe("Cash Box V2, Installments & Lab Orders Financial Rails", () => {
 			});
 			assert.equal(patchAttemptRes.statusCode, 409, "Locked installed lab order must reject edits with 409");
 
-			// 11. POST /api/cash/cash-box-all-closing -> close shifts and get Z-reports
+			// 11. POST /api/cashbox/shift/close -> close shifts and get Z-reports
 			const closeShiftsRes = await app.inject({
 				method: "POST",
-				url: "/api/cash/cash-box-all-closing",
+				url: "/api/cashbox/shift/close",
 				headers: {
 					...headers,
 					"Idempotency-Key": randomUUID(),

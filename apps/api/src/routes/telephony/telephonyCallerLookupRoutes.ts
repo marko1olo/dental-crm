@@ -2,7 +2,6 @@
  * telephonyCallerLookupRoutes.ts
  *
  * Fastify plugin providing high-performance caller resolution routes for Telephony Screen Pop:
- * - GET /:organizationId/lookup
  * - GET /lookup
  */
 
@@ -15,6 +14,12 @@ const CALLER_LOOKUP_AUTH = {
 	allowAdminSecretBypass: true,
 };
 
+function readQueryStringField(query: unknown, key: string): string | undefined {
+	if (typeof query !== "object" || query === null) return undefined;
+	const value = Reflect.get(query, key);
+	return typeof value === "string" ? value : undefined;
+}
+
 export const telephonyCallerLookupRoutes: FastifyPluginAsync = async (server) => {
 	const registerLookupRoute = (path: string) => {
 		defineTenantQuery(server, {
@@ -23,24 +28,13 @@ export const telephonyCallerLookupRoutes: FastifyPluginAsync = async (server) =>
 			permission: { anyOf: ["communications.read", "clinical.read", "patients.read"] },
 			authOptions: CALLER_LOOKUP_AUTH,
 			handler: async ({ organizationId: resolvedOrgId, tx, request, reply }) => {
-				const params = (request.params ?? {}) as { organizationId?: string };
-				const query = (request.query ?? {}) as {
-					phone?: string;
-					patientId?: string;
-					organizationId?: string;
-				};
-
-				if (params.organizationId && params.organizationId !== resolvedOrgId) {
-					return reply.status(403).send({
-						error: "OrganizationMismatch",
-						message: "Несовпадение идентификатора организации",
-					});
-				}
+				const phone = readQueryStringField(request.query, "phone");
+				const patientId = readQueryStringField(request.query, "patientId");
 
 				const result = await CallerLookupService.lookupCaller({
 					organizationId: resolvedOrgId,
-					phone: query.phone,
-					patientId: query.patientId,
+					phone,
+					patientId,
 					tx,
 					logger: request.log,
 				});
@@ -50,10 +44,8 @@ export const telephonyCallerLookupRoutes: FastifyPluginAsync = async (server) =>
 		});
 	};
 
-	registerLookupRoute("/:organizationId/lookup");
 	registerLookupRoute("/lookup");
 
-	// Backward-compatibility aliases for CTI screen pop specifications
-	registerLookupRoute("/:organizationId/lookup-caller");
+	// Backward-compatibility alias for CTI screen pop specifications
 	registerLookupRoute("/lookup-caller");
 };

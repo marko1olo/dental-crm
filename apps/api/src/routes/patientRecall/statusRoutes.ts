@@ -152,30 +152,6 @@ export function registerStatusRoutes(app: FastifyInstance) {
 
 	defineTenantMutation(app, {
 		method: "PATCH",
-		path: "/api/patients/recall-candidates/:patientId/status",
-		permission: statusPermission,
-		authOptions: statusAuthOptions,
-		idempotency: "optional_header",
-		handler: async (ctx) => handleStatusUpdate(ctx),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/patients/recall-candidates/:patientId/status",
-		permission: statusPermission,
-		authOptions: statusAuthOptions,
-		idempotency: "optional_header",
-		handler: async (ctx) => handleStatusUpdate(ctx),
-	});
-	defineTenantMutation(app, {
-		method: "PATCH",
-		path: "/api/recalls/:patientId/status",
-		permission: statusPermission,
-		authOptions: statusAuthOptions,
-		idempotency: "optional_header",
-		handler: async (ctx) => handleStatusUpdate(ctx),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
 		path: "/api/recalls/:patientId/status",
 		permission: statusPermission,
 		authOptions: statusAuthOptions,

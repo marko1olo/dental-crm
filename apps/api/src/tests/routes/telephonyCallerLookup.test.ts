@@ -173,12 +173,12 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 		assert.equal(v1Json.patient.id, PATIENT_A_ID);
 	});
 
-	test("3. Resolves caller via parameterized orgId route /api/telephony/:organizationId/lookup", async () => {
+	test("3. Resolves caller via canonical /api/telephony/lookup with 8-prefix phone", async () => {
 		if (!databaseReady) return;
 
 		const response = await app.inject({
 			method: "GET",
-			url: `/api/telephony/${ORG_A_ID}/lookup?phone=89998881122`,
+			url: "/api/telephony/lookup?phone=89998881122",
 			headers: {
 				"x-dente-staff-token": staffTokenA,
 			},
@@ -205,7 +205,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 
 		const response = await app.inject({
 			method: "GET",
-			url: `/api/telephony/${ORG_B_ID}/lookup?phone=%2B79998881122`,
+			url: "/api/telephony/lookup?phone=%2B79998881122",
 			headers: {
 				"x-dente-staff-token": staffTokenB,
 			},
@@ -223,7 +223,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 		// Patient phone is +79998881122. Incoming call is 7-digit urban suffix 8881122
 		const response = await app.inject({
 			method: "GET",
-			url: `/api/telephony/${ORG_A_ID}/lookup?phone=8881122`,
+			url: "/api/telephony/lookup?phone=8881122",
 			headers: {
 				"x-dente-staff-token": staffTokenA,
 			},
@@ -280,15 +280,15 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 		assert.equal(json.familyMembers?.length, 2);
 	});
 
-	test("8. Outbound routes /outbound and /outbound-call are both registered and active", async () => {
-		// Verify /outbound route exists (not 404)
+	test("8. Canonical outbound route /outbound-call is active while legacy /outbound alias is removed (404)", async () => {
+		// Verify legacy /outbound alias is removed (404)
 		const res1 = await app.inject({
 			method: "POST",
 			url: "/api/telephony/outbound",
 			headers: { "x-dente-staff-token": staffTokenA },
 			body: { phone: "+79991234567" },
 		});
-		assert.notEqual(res1.statusCode, 404, "Route /outbound must be registered");
+		assert.equal(res1.statusCode, 404, "Legacy /outbound alias must return 404 after 2FP removal");
 
 		// Verify /outbound-call route exists (not 404)
 		const res2 = await app.inject({
@@ -297,7 +297,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 			headers: { "x-dente-staff-token": staffTokenA },
 			body: { phone: "+79991234567" },
 		});
-		assert.notEqual(res2.statusCode, 404, "Route /outbound-call must be registered");
+		assert.notEqual(res2.statusCode, 404, "Canonical /outbound-call must be registered");
 	});
 
 	test("9. resolveWebhookOrgId verifies routeOrgId existence in organizations table", async () => {

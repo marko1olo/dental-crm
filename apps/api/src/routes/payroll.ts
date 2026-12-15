@@ -101,13 +101,6 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		authOptions: { requireStaffToken: true },
 		handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply),
 	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/my-earnings",
-		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
-		authOptions: { requireStaffToken: true },
-		handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply),
-	});
 
 	// Живой счётчик заработка врача за смену (Doctor Today Earnings Hook)
 	defineTenantQuery(app, {

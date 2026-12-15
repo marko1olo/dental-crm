@@ -244,7 +244,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		// Perform real cash refund of 10 000 RUB (1 000 000 kopecks) -> creates cashOperations expense with isRefund: true
 		const refundRes = await app.inject({
 			method: "POST",
-			url: "/api/cash/refund",
+			url: "/api/cashbox/refund",
 			headers: {
 				...makeHeaders(ORG_PNL_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -477,7 +477,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		// Attempt card refund explicitly specifying physical "main" drawer -> rejected 400
 		const badRefundRes = await app.inject({
 			method: "POST",
-			url: "/api/cash/refund",
+			url: "/api/cashbox/refund",
 			headers: {
 				...makeHeaders(ORG_REFUND_TAX_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -497,7 +497,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		// Legitimate card refund without main drawer -> routes to cashless box and stamps taxationSystem="osn" in receipt queue
 		const goodRefundRes = await app.inject({
 			method: "POST",
-			url: "/api/cash/refund",
+			url: "/api/cashbox/refund",
 			headers: {
 				...makeHeaders(ORG_REFUND_TAX_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -1047,7 +1047,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				.where(eq(fiscalReceiptQueue.paymentId, famRefund.payment.id)),
 		);
 		assert.ok(famQueue && typeof famQueue.payloadJson === "object" && famQueue.payloadJson !== null);
-		assert.equal(Reflect.get(famQueue.payloadJson, "tag1055_taxationSystem"), 16);
+		assert.equal(Reflect.get(famQueue.payloadJson, "tag1055_taxationSystem"), 32); // 54-FZ FFD 1.2 Tag 1055: 32 = PSN (Patent)
 
 		const integrity = await reconcileOrganizationLedgerIntegrity(ORG_FAMILY_DEBT_ID);
 		assert.equal(integrity.ok, true, JSON.stringify(integrity.discrepancies));

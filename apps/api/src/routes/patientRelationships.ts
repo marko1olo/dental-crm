@@ -4,10 +4,10 @@
  * ═══════════════════════════════════════════════════════════════════════════
  *
  * Implements endpoints:
- * - GET    /api/patients/:patientId/relationships (and /api/v1/patients/:id/relationships)
- * - POST   /api/patients/:patientId/relationships (and /api/v1/patients/:id/relationships)
- * - PATCH  /api/patients/:patientId/relationships/:id (and /api/v1/patients/:id/relationships/:relationId)
- * - DELETE /api/patients/:patientId/relationships/:id (and /api/v1/patients/:id/relationships/:relationId)
+ * - GET    /api/patients/:patientId/relationships
+ * - POST   /api/patients/:patientId/relationships
+ * - PATCH  /api/patients/:patientId/relationships/:id
+ * - DELETE /api/patients/:patientId/relationships/:id
  *
  * Implements:
  * - Dynamic mutual inversion:
@@ -88,14 +88,6 @@ function resolveRelationRouteParams(params: {
 		patientId: params.id ?? null,
 		relationId: null,
 	};
-}
-
-function resolveRelationId(params: {
-	patientId?: string | undefined;
-	id?: string | undefined;
-	relationId?: string | undefined;
-}): string | null {
-	return resolveRelationRouteParams(params).relationId;
 }
 
 export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
@@ -776,29 +768,15 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 		};
 	};
 
-	// ─── Route Registrations (both canonical /api and backward-compatible /api/v1) ───
+	// ─── Route Registrations (canonical /api) ───
 
 	const relationshipAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
 	} as const;
 
-	const relationshipMutationSchema = {
-		description: "Patient relationship mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-				"x-organization-id": { type: "string" },
-			},
-		},
-	} as const;
-
 	// GET
 	for (const path of [
 		"/api/patients/:patientId/relationships",
-		"/api/v1/patients/:id/relationships",
 	] as const) {
 		defineTenantQuery(app, {
 			method: "GET",
@@ -812,7 +790,6 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 	// POST
 	for (const path of [
 		"/api/patients/:patientId/relationships",
-		"/api/v1/patients/:id/relationships",
 	] as const) {
 		defineTenantMutation(app, {
 			method: "POST",
@@ -827,7 +804,6 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 	// PATCH
 	for (const path of [
 		"/api/patients/:patientId/relationships/:id",
-		"/api/v1/patients/:id/relationships/:relationId",
 	] as const) {
 		defineTenantMutation(app, {
 			method: "PATCH",
@@ -842,7 +818,6 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 	// DELETE
 	for (const path of [
 		"/api/patients/:patientId/relationships/:id",
-		"/api/v1/patients/:id/relationships/:relationId",
 	] as const) {
 		defineTenantMutation(app, {
 			method: "DELETE",

@@ -181,34 +181,37 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 		assert.strictEqual(body.invoice.totalAmountRub, 4850);
 		assert.strictEqual(body.invoice.status, "issued");
 
-		// Верификация в PostgreSQL 18
-		const [dbInvoice] = await db
-			.select()
-			.from(patientInvoices)
-			.where(
-				and(
-					eq(patientInvoices.organizationId, ORG_ID),
-					eq(patientInvoices.id, body.invoice.id),
-				),
-			)
-			.limit(1);
+		// Верификация в PostgreSQL 18 (внутри tenant-контекста под STRICT_TENANT_DB_TRAP)
+		const { dbInvoice, dbItems } = await withFixtureTenant(ORG_ID, async (tx) => {
+			const [inv] = await tx
+				.select()
+				.from(patientInvoices)
+				.where(
+					and(
+						eq(patientInvoices.organizationId, ORG_ID),
+						eq(patientInvoices.id, body.invoice.id),
+					),
+				)
+				.limit(1);
+
+			const items = await tx
+				.select()
+				.from(treatmentItems)
+				.where(
+					and(
+						eq(treatmentItems.organizationId, ORG_ID),
+						eq(treatmentItems.visitId, VISIT_ID),
+					),
+				);
+
+			return { dbInvoice: inv, dbItems: items };
+		});
 
 		assert.ok(dbInvoice, "Invoice record must exist in PostgreSQL patient_invoices");
 		assert.strictEqual(dbInvoice.patientId, PATIENT_ID);
 		assert.strictEqual(dbInvoice.visitId, VISIT_ID);
 		assert.strictEqual(Number(dbInvoice.totalPriceKopecks), 485000);
 		assert.strictEqual(dbInvoice.status, "issued");
-
-		// Верификация treatment_items
-		const dbItems = await db
-			.select()
-			.from(treatmentItems)
-			.where(
-				and(
-					eq(treatmentItems.organizationId, ORG_ID),
-					eq(treatmentItems.visitId, VISIT_ID),
-				),
-			);
 
 		assert.strictEqual(dbItems.length, 2, "Must persist 2 treatment items in database");
 		const toothItem = dbItems.find((it) => it.toothCode === "16");
@@ -264,12 +267,12 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 		assert.strictEqual(body.invoice.totalAmountRub, 4850);
 	});
 
-	it("5. POST /api/v1/visits/:visitId/invoice accepts visitId from URL route parameter", async (t) => {
+	it("5. POST /api/visits/:visitId/invoice accepts visitId from URL route parameter", async (t) => {
 		if (!databaseReady) return t.skip("Database is unavailable in this test environment");
 
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/v1/visits/${VISIT_2_ID}/invoice`,
+			url: `/api/visits/${VISIT_2_ID}/invoice`,
 			headers: {
 				Authorization: `Bearer ${token}`,
 				"Content-Type": "application/json",

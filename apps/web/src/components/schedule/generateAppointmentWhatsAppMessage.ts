@@ -474,17 +474,44 @@ export function checkQuietHoursPolicy(
 	};
 }
 
+export interface AppointmentActionLinkCodes {
+	readonly confirmCode?: string | undefined;
+	readonly rescheduleCode?: string | undefined;
+}
+
+function formatPublicActionLink(
+	base: string,
+	codeOrId: string,
+	fallbackIntent: "confirm" | "reschedule",
+	hasCode: boolean,
+): string {
+	const actionSegment = encodeURIComponent(codeOrId) + (hasCode ? "" : `?intent=${fallbackIntent}`);
+	return `${base}/api/p/${actionSegment}`;
+}
+
 /**
  * Формирует интерактивные ссылки подтверждения и переноса приёма.
+ * Использует канонический публичный маршрут `/api/p/:code`.
  */
 export function buildAppointmentActionLinks(
 	appointmentId: string,
 	baseUrl = "",
+	codes?: AppointmentActionLinkCodes,
 ): { confirmUrl: string; rescheduleUrl: string } {
 	const base = baseUrl.replace(/\/$/, "");
 	return {
-		confirmUrl: `${base}/api/public/appointment/${encodeURIComponent(appointmentId)}/confirm`,
-		rescheduleUrl: `${base}/api/public/appointment/${encodeURIComponent(appointmentId)}/reschedule`,
+		confirmUrl: formatPublicActionLink(
+			base,
+			codes?.confirmCode || appointmentId,
+			"confirm",
+			Boolean(codes?.confirmCode),
+		),
+		rescheduleUrl: formatPublicActionLink(
+			base,
+			codes?.rescheduleCode || appointmentId,
+			"reschedule",
+			Boolean(codes?.rescheduleCode),
+		),
 	};
 }
 

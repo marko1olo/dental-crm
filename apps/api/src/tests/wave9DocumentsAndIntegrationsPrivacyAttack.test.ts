@@ -27,6 +27,7 @@ import {
 } from "../db/schema.js";
 import { registerDiagnocatRoutes } from "../routes/integrations/diagnocat.js";
 import { registerDocumentRoutes } from "../routes/documents.js";
+import { registerDocumentTemplateRoutes } from "../routes/documentTemplates.js";
 import { registerPatientRoutes } from "../routes/patients.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { registerMedicalSecrecyPayloadStripping } from "../security/medicalSecrecyWarden.js";
@@ -70,6 +71,7 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 		registerMedicalSecrecyPayloadStripping(app);
 		await registerPatientRoutes(app);
 		await registerDocumentRoutes(app);
+		await registerDocumentTemplateRoutes(app);
 		await registerDiagnocatRoutes(app);
 		await app.ready();
 
@@ -380,7 +382,7 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 	});
 
 	// =========================================================================
-	// АТАКА 4: GET /api/documents/templates — КАТАЛОГ ШАБЛОНОВ ДОКУМЕНТОВ
+	// АТАКА 4: GET /api/document-templates — КАТАЛОГ ШАБЛОНОВ ДОКУМЕНТОВ
 	// =========================================================================
 	await suite.test("ATTACK 4: Document templates catalog filtered for non-clinical personnel", async (t) => {
 		if (!databaseReady) return t.skip("БД недоступна");
@@ -388,7 +390,7 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 		// 1. Маркетолог запрашивает список шаблонов
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/documents/templates",
+			url: "/api/document-templates",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": marketerToken,
@@ -399,9 +401,13 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 		const body = JSON.parse(res.body);
 		assert.ok(Array.isArray(body.templates), "Должен вернуться список шаблонов");
 
-		// Проверяем, что клинические шаблоны (медкарта 043/у, план лечения) отфильтрованы
+		// Проверяем, что клинические шаблоны (имплантация, медкарта, план лечения) отфильтрованы
 		const clinicalTemplate = body.templates.find(
-			(tmpl: { kind: string }) => tmpl.kind === "dental_medical_card_043u" || tmpl.kind === "treatment_plan",
+			(tmpl: { systemAlias?: string; categoryId?: number }) =>
+				tmpl.systemAlias === "ids_implant" ||
+				tmpl.systemAlias === "medplan" ||
+				tmpl.systemAlias === "outpatient-card" ||
+				(typeof tmpl.categoryId === "number" && tmpl.categoryId !== 1),
 		);
 		assert.equal(
 			clinicalTemplate,
@@ -409,10 +415,10 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 			"Клинические медицинские шаблоны не должны отображаться маркетологу",
 		);
 
-		// 2. Маркетолог пытается напрямую запросить медицинский шаблон по типу
+		// 2. Маркетолог пытается напрямую запросить медицинский шаблон по типу/алиасу
 		const templateLeak = await app.inject({
 			method: "GET",
-			url: "/api/documents/templates/dental_medical_card_043u",
+			url: "/api/document-templates/ids_implant",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": marketerToken,
@@ -420,7 +426,7 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 		});
 
 		console.log(
-			"\n[RED-TEAM AUDIT 4: GET /api/documents/templates/dental_medical_card_043u by Marketer]\nStatus:",
+			"\n[RED-TEAM AUDIT 4: GET /api/document-templates/ids_implant by Marketer]\nStatus:",
 			templateLeak.statusCode,
 			"\nPayload:",
 			templateLeak.body,
@@ -437,13 +443,13 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 		// Врач получает медицинский шаблон -> 200 OK
 		const docTmpl = await app.inject({
 			method: "GET",
-			url: "/api/documents/templates/dental_medical_card_043u",
+			url: "/api/document-templates/ids_implant",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
 			},
 		});
-		assert.equal(docTmpl.statusCode, 200, "Врач имеет доступ к шаблону 043/у");
+		assert.equal(docTmpl.statusCode, 200, "Врач имеет доступ к клиническому шаблону");
 		console.log("✔ АТАКА 4 ОТБИТА: Каталог медицинских шаблонов закрыт для неклинических ролей (403).");
 	});
 

@@ -648,7 +648,7 @@ describe("F1-A useClinicMutation & executeClinicMutation — Идемпотен�
 					queryClient: qc,
 					input: { shiftId: "sh-1" },
 					options: {
-						endpoint: "/api/cash/shift/close",
+						endpoint: "/api/cashbox/shift/close",
 						method: "POST",
 						responseSchema: z.object({ closed: z.boolean() }),
 						invalidates: () => [],

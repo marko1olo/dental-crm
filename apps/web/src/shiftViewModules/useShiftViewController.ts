@@ -47,7 +47,7 @@ export function useShiftViewController({
 		if (docId && staffById.has(docId)) {
 			const staffMember = staffById.get(docId);
 			if (typeof staffMember === "object" && staffMember && "fullName" in staffMember) {
-				const name = (staffMember as { fullName?: unknown }).fullName;
+				const name = Reflect.get(staffMember, "fullName");
 				if (typeof name === "string" && name.trim()) return name.trim();
 			}
 		}
@@ -83,7 +83,7 @@ export function useShiftViewController({
 			reason,
 		});
 		try {
-			await fetch("/api/fiscal/shift/close", {
+			await fetch("/api/cashbox/shift/close", {
 				method: "POST",
 				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
@@ -152,22 +152,22 @@ export function useShiftViewController({
 						signal: controller.signal,
 					});
 				} catch (err) {
-					if ((err as { name?: string })?.name === "AbortError") return;
+					if (err instanceof Error && err.name === "AbortError") return;
 					logger.warn("[useShiftViewController] auto-close-check failed:", err);
 				}
-				const res = await fetch("/api/cash/shift-reconciliation", {
+				const res = await fetch("/api/cashbox/shift", {
 					headers: denteClinicalReadHeaders(),
 					signal: controller.signal,
 				});
 				if (!res.ok) return;
 				const unwrapped = unwrapApiEnvelope(await res.json());
-				const hasOpenShift =
+				const rawHasOpen =
 					unwrapped &&
 					typeof unwrapped === "object" &&
-					"hasOpenShift" in unwrapped &&
-					typeof (unwrapped as { hasOpenShift?: unknown }).hasOpenShift === "boolean"
-						? (unwrapped as { hasOpenShift: boolean }).hasOpenShift
+					"hasOpenShift" in unwrapped
+						? Reflect.get(unwrapped, "hasOpenShift")
 						: null;
+				const hasOpenShift = typeof rawHasOpen === "boolean" ? rawHasOpen : null;
 				if (!isCancelled && hasOpenShift !== null) {
 					setIsShiftOpen(hasOpenShift);
 					try {
@@ -177,7 +177,7 @@ export function useShiftViewController({
 					}
 				}
 			} catch (err) {
-				if ((err as { name?: string })?.name === "AbortError") return;
+				if (err instanceof Error && err.name === "AbortError") return;
 				logger.warn("[useShiftViewController] Shift reconciliation sync failed:", err);
 			}
 		}
@@ -207,7 +207,7 @@ export function useShiftViewController({
 			const meta = getDashboardRuntimeMeta(dashboard);
 			staffTelemetryService.logShiftOpen("SHIFT-ACTIVE", meta?.activeAppointment?.doctorId, meta?.activeAppointment?.doctorName);
 			try {
-				await fetch("/api/fiscal/shift/open", {
+				await fetch("/api/cashbox/shift/open", {
 					method: "POST",
 					headers: denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
@@ -239,7 +239,7 @@ export function useShiftViewController({
 			countedCashRub: summary?.countedCashRub,
 		});
 		try {
-			await fetch("/api/fiscal/shift/close", {
+			await fetch("/api/cashbox/shift/close", {
 				method: "POST",
 				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",

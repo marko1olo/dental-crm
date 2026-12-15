@@ -62,11 +62,6 @@ export function registerSbpRoutes(app: FastifyInstance): void {
 
 	definePublicRoute(app, {
 		method: "POST",
-		path: "/api/billing/sbp/verify-payload",
-		handler: async ({ request, reply }) => handleVerifyPayload(request, reply),
-	});
-	definePublicRoute(app, {
-		method: "POST",
 		path: "/api/sbp/verify-payload",
 		handler: async ({ request, reply }) => handleVerifyPayload(request, reply),
 	});

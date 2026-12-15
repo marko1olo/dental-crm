@@ -257,7 +257,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/cash/refund",
+				url: "/api/cashbox/refund",
 				headers,
 				payload: {
 					amountRub: 500,

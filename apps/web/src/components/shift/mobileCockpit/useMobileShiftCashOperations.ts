@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	introduceCashToCashboxApi,
+	withdrawCashFromCashboxApi,
+} from "../cashShiftService";
 import { showToast } from "../../GlobalToast";
 
 export interface UseMobileShiftCashOperationsParams {
@@ -30,33 +34,11 @@ export function useMobileShiftCashOperations({
 		}
 		setIsSubmittingCashIn(true);
 		try {
-			const res = await fetch("/api/cash/cash-introduction", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					amountRub: cashInAmount,
-					reasonText: cashInReason,
-					typeAlias: "change_float",
-				}),
+			await introduceCashToCashboxApi({
+				amountRub: cashInAmount,
+				reasonText: cashInReason,
+				typeAlias: "change_float",
 			});
-			if (!res.ok) {
-				let message = "";
-				try {
-					const errRaw: unknown = await res.json();
-					if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-						message = (errRaw as { message: string }).message;
-					}
-				} catch (parseErr) {
-					showToast(
-						parseErr instanceof Error ? `Ошибка чтения ответа (${res.status})` : `Ошибка внесения (${res.status})`,
-						"error",
-					);
-				}
-				throw new Error(message || `Ошибка внесения (${res.status})`);
-			}
 			showToast(`Внесено в кассу: ${cashInAmount} ₽ (${cashInReason})`, "success");
 			setIsCashInSheetOpen(false);
 		} catch (err: unknown) {
@@ -79,33 +61,11 @@ export function useMobileShiftCashOperations({
 						: 0;
 
 			if (withdrawAmount > 0) {
-				const withdrawRes = await fetch("/api/cash/cash-withdrawal", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						amountRub: withdrawAmount,
-						reasonText: "Инкассация выручки за смену в главную кассу",
-						typeAlias: "encashment",
-					}),
+				await withdrawCashFromCashboxApi({
+					amountRub: withdrawAmount,
+					reasonText: "Инкассация выручки за смену в главную кассу",
+					typeAlias: "encashment",
 				});
-				if (!withdrawRes.ok) {
-					let message = "";
-					try {
-						const errRaw: unknown = await withdrawRes.json();
-						if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-							message = (errRaw as { message: string }).message;
-						}
-					} catch (parseErr) {
-						showToast(
-							parseErr instanceof Error ? `Ошибка чтения ответа (${withdrawRes.status})` : `Ошибка инкассации (${withdrawRes.status})`,
-							"error",
-						);
-					}
-					throw new Error(message || `Ошибка инкассации (${withdrawRes.status})`);
-				}
 			}
 
 			const resClose = await fetch("/api/cashbox/shift/close", {

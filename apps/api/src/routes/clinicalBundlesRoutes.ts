@@ -220,11 +220,8 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 	};
 
 	registerListBundles("/api/clinical-bundles");
-	registerListBundles("/api/v1/clinical-bundles");
 	registerGetBundle("/api/clinical-bundles/:id");
-	registerGetBundle("/api/v1/clinical-bundles/:id");
 	registerApplyBundle("/api/clinical-bundles/apply");
-	registerApplyBundle("/api/v1/clinical-bundles/apply");
 };
 
 export default clinicalBundlesRoutes;

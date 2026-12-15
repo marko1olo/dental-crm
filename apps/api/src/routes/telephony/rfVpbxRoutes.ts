@@ -189,10 +189,6 @@ export const rfVpbxRoutes: FastifyPluginAsync<RfVpbxRoutesOptions> = async (
 	};
 
 	registerClickToCall("/providers/:provider/click-to-call", providerParamSchema);
-	registerClickToCall(
-		"/:organizationId/providers/:provider/click-to-call",
-		orgAndProviderParamSchema,
-	);
 
 	const registerProbe = <
 		TParams extends typeof providerParamSchema | typeof orgAndProviderParamSchema,
@@ -252,10 +248,6 @@ export const rfVpbxRoutes: FastifyPluginAsync<RfVpbxRoutesOptions> = async (
 	};
 
 	registerProbe("/providers/:provider/probe", providerParamSchema);
-	registerProbe(
-		"/:organizationId/providers/:provider/probe",
-		orgAndProviderParamSchema,
-	);
 
 	await server.register(async (webhookScope) => {
 		for (const ct of [

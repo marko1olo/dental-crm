@@ -31,7 +31,7 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 		handler: async ({ request, reply }) => handlePendingInvoices(request, reply),
 	});
 
-	for (const path of ["/api/invoices", "/api/v1/billing/invoices"]) {
+	for (const path of ["/api/invoices"] as const) {
 		defineTenantQuery(app, {
 			method: "GET",
 			path,
@@ -43,10 +43,8 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 
 	for (const path of [
 		"/api/invoices",
-		"/api/v1/billing/invoices",
 		"/api/visits/:visitId/invoice",
-		"/api/v1/visits/:visitId/invoice",
-	]) {
+	] as const) {
 		defineTenantMutation(app, {
 			method: "POST",
 			path,
@@ -57,11 +55,7 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 		});
 	}
 
-	for (const path of [
-		"/api/invoices/:id",
-		"/api/v1/billing/invoices/:id",
-		"/api/billing/invoices/:id",
-	]) {
+	for (const path of ["/api/invoices/:id"] as const) {
 		defineTenantQuery(app, {
 			method: "GET",
 			path,

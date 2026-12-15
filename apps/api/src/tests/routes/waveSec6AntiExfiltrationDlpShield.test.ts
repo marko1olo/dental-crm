@@ -531,7 +531,7 @@ describe("Wave SEC-6 (DDL 0324): Anti-Exfiltration DLP Shield", () => {
 
 		const docScheduleRes = await app.inject({
 			method: "GET",
-			url: "/api/schedule",
+			url: "/api/appointments?limit=5",
 			headers: authHeaders(doctorAToken),
 		});
 		assert.equal(docScheduleRes.statusCode, 200);

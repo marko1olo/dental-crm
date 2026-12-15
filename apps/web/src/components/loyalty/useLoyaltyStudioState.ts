@@ -5,8 +5,13 @@
  */
 
 import { useState, useEffect, useMemo } from "react";
+import { HttpResponseError } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	addFamilyMemberApi,
+	createFamilyGroupApi,
+} from "../../services/patientsApi";
 import { showToast } from "../GlobalToast";
 import {
 	calculateTierProgression,
@@ -20,6 +25,7 @@ import {
 import {
 	postLoyaltyJson,
 	readLoyaltyResponseJson,
+	toLoyaltyRecord,
 	unwrapLoyaltyDataRecord,
 	extractLoyaltyErrorMessage,
 	type VerifiedCertState,
@@ -215,19 +221,20 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	const handleCreateFamilyGroup = async () => {
 		const gName = newFamilyGroupName.trim() || `Семья ${patientName.split(" ")[0] || "Пациента"}`;
 		try {
-			const res = await postLoyaltyJson("/api/finance/family", { name: gName, headPatientId: patientId });
-			if (!res.ok) {
-				const errJson = await readLoyaltyResponseJson(res);
-				showToast(extractLoyaltyErrorMessage(errJson, "Не удалось создать семейную группу"), "warning");
-				return;
-			}
-			const rawCreated = await readLoyaltyResponseJson(res);
-			const created = unwrapLoyaltyDataRecord(rawCreated);
+			const rawCreated = await createFamilyGroupApi({ name: gName, headPatientId: patientId ?? "" });
+			const created = unwrapLoyaltyDataRecord(toLoyaltyRecord(rawCreated));
 			if (typeof created.id === "string") setFamilyGroupId(created.id);
 			setFamilyName(gName); setHasFamilyGroup(true);
 			setFamilyMembers([{ patientId: patientId || "", fullName: `${patientName} (Глава)`, roleRu: "Глава семьи", individualPointsBalance: pointsBalance, lifetimeSpentKop, isBonusSpendingAllowed: true }]);
 			setIsCreateFamilyOpen(false); showToast(`Семейный счет «${gName}» активирован`, "success");
-		} catch (err) { clientLogger.error("[LoyaltyStudioModal] Family creation failed", err, { module: "useLoyaltyStudioState" }); showToast("Ошибка сети при создании семейной группы", "error"); }
+		} catch (err) {
+			if (err instanceof HttpResponseError) {
+				showToast(err.message || "Не удалось создать семейную группу", "warning");
+				return;
+			}
+			clientLogger.error("[LoyaltyStudioModal] Family creation failed", err, { module: "useLoyaltyStudioState" });
+			showToast("Ошибка сети при создании семейной группы", "error");
+		}
 	};
 
 	const handleLinkRelative = async () => {
@@ -239,15 +246,10 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 
 		try {
 			if (isUuid && targetGroupId) {
-				const res = await postLoyaltyJson(`/api/finance/family/${encodeURIComponent(targetGroupId)}/members`, {
+				await addFamilyMemberApi(targetGroupId, {
 					patientId: input,
 					canSpendFamilyWallet: true,
 				});
-				if (!res.ok) {
-					const err = await readLoyaltyResponseJson(res);
-					showToast(extractLoyaltyErrorMessage(err, "Не удалось добавить родственника в семью"), "warning");
-					return;
-				}
 				setFamilyMembers((prev) => [
 					...prev,
 					{
@@ -275,16 +277,19 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 				}
 				const raw = await readLoyaltyResponseJson(res);
 				const data = unwrapLoyaltyDataRecord(raw);
-				const rel = data.relative as { id?: string; fullName?: string; individualPointsBalance?: number } | undefined;
+				const relRaw = toLoyaltyRecord(data.relative);
+				const relId = typeof relRaw.id === "string" ? relRaw.id : undefined;
+				const relFullName = typeof relRaw.fullName === "string" ? relRaw.fullName : undefined;
+				const relPoints = Number(relRaw.individualPointsBalance || 0);
 				if (typeof data.familyGroupId === "string") setFamilyGroupId(data.familyGroupId);
 				setHasFamilyGroup(true);
 				setFamilyMembers((prev) => [
 					...prev,
 					{
-						patientId: rel?.id || input,
-						fullName: rel?.fullName || `Родственник (${input})`,
+						patientId: relId || input,
+						fullName: relFullName || `Родственник (${input})`,
 						roleRu: relativeRoleInput,
-						individualPointsBalance: Number(rel?.individualPointsBalance || 0),
+						individualPointsBalance: Number.isFinite(relPoints) ? relPoints : 0,
 						lifetimeSpentKop: 0,
 						isBonusSpendingAllowed: true,
 					},
@@ -294,6 +299,10 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 				showToast(typeof data.message === "string" ? data.message : "Родственник успешно привязан к семейному счету", "success");
 			}
 		} catch (err) {
+			if (err instanceof HttpResponseError) {
+				showToast(err.message || "Не удалось добавить родственника в семью", "warning");
+				return;
+			}
 			clientLogger.warn("[LoyaltyStudioModal] Link relative failed", err, { module: "useLoyaltyStudioState" });
 			showToast("Ошибка привязки родственника к семейному счету", "warning");
 		}

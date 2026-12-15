@@ -291,7 +291,7 @@ describe("Wave B2 Phase 2 (Batch 3) — Typed Route Factories & PG18 RLS Securit
 		const checks: Array<{ method: "GET" | "POST" | "PUT" | "DELETE"; url: string; payload?: object }> = [
 			{ method: "GET", url: `/api/cashbox/patients/${PATIENT_A_ID}/balance` },
 			{ method: "GET", url: "/api/cashbox/shifts" },
-			{ method: "GET", url: "/api/cash/shift-reconciliation" },
+			{ method: "GET", url: "/api/cashbox/shift" },
 			{ method: "GET", url: "/api/installments" },
 			{ method: "POST", url: "/api/finance/family", payload: { name: "Test" } },
 			{ method: "POST", url: "/api/fiscal/validate", payload: {} },
@@ -431,16 +431,21 @@ describe("Wave B2 Phase 2 (Batch 3) — Typed Route Factories & PG18 RLS Securit
 			sessionId: SESSION_OWNER_B,
 		});
 
-		for (const url of ["/api/cash/shift-reconciliation", "/api/cashbox/shift"]) {
-			const res = await app.inject({
-				method: "GET",
-				url,
-				headers: ownerBHeaders,
-			});
-			assert.equal(res.statusCode, 200, `${url} -> ${res.statusCode}: ${res.body}`);
-			const parsed = reconciliationSchema.parse(res.json());
-			assert.equal(parsed.hasOpenShift, false);
-		}
+		const shiftRes = await app.inject({
+			method: "GET",
+			url: "/api/cashbox/shift",
+			headers: ownerBHeaders,
+		});
+		assert.equal(shiftRes.statusCode, 200, `${shiftRes.statusCode}: ${shiftRes.body}`);
+		const parsed = reconciliationSchema.parse(shiftRes.json());
+		assert.equal(parsed.hasOpenShift, false);
+
+		const removedAliasRes = await app.inject({
+			method: "GET",
+			url: "/api/cash/shift-reconciliation",
+			headers: ownerBHeaders,
+		});
+		assert.equal(removedAliasRes.statusCode, 404);
 
 		const xReportRes = await app.inject({
 			method: "GET",

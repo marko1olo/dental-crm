@@ -241,20 +241,8 @@ export async function registerPatientPeriodontogramRoutes(
 		}
 	};
 
-	// Единые SSOT роуты: /api/periodontogram/:patientId и /api/perio/:patientId
-	const perioMutationSchema = {
-		description: "Periodontogram mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-				"x-organization-id": { type: "string" },
-			},
-		},
-	} as const;
-	for (const path of ["/api/periodontogram/:patientId", "/api/perio/:patientId"]) {
+	// Единый SSOT роут: /api/periodontogram/:patientId
+	for (const path of ["/api/periodontogram/:patientId"] as const) {
 		defineTenantQuery(app, {
 			path,
 			permission: PERIO_READ_PERMISSION,

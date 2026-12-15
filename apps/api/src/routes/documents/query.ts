@@ -38,12 +38,6 @@ const documentIdParamsSchema = z
 	})
 	.strict();
 
-const documentTemplateKindParamsSchema = z
-	.object({
-		kind: z.string().trim().min(1).max(120),
-	})
-	.strict();
-
 export const clinicalDocKinds = new Set<string>([
 	"dental_medical_card_043u",
 	"orthodontic_medical_card_043_1u",
@@ -360,103 +354,6 @@ export async function registerQuery(app: FastifyInstance) {
 			return reply.send({
 				success: true,
 				document: toPublicGeneratedDocument(document),
-			});
-		},
-	});
-
-	// 3. GET /api/documents/templates — список шаблонов документов
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/documents/templates",
-		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: queryAuthOptions,
-		handler: async ({ req, reply }) => {
-			const identity = getRequestIdentity(req);
-			const access = evaluateClinicalAccess(identity.role, {
-				clinicalRole: identity.clinicalRole ?? null,
-				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-				specialties: identity.specialties ?? null,
-			});
-
-			const allKinds = documentKindSchema.options;
-			const templates = allKinds
-				.filter((kind) => {
-					if (
-						clinicalDocKinds.has(kind) &&
-						!access.hasClinicalAccess &&
-						!isReceptionistAllowedPrimaryDoc(kind, identity.role)
-					) {
-						return false;
-					}
-					return true;
-				})
-				.map((kind) => {
-					const meta = documentKindMetadata[kind as DocumentKind];
-					return {
-						kind,
-						label: meta?.label ?? kind,
-						isClinical: clinicalDocKinds.has(kind),
-						group:
-							meta?.group ??
-							(clinicalDocKinds.has(kind) ? "clinical" : "general"),
-					};
-				});
-
-			return reply.send({
-				success: true,
-				templates,
-				total: templates.length,
-			});
-		},
-	});
-
-	// 4. GET /api/documents/templates/:kind — получение шаблона по типу
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/documents/templates/:kind",
-		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: queryAuthOptions,
-		handler: async ({ req, reply }) => {
-			const paramsParsed = documentTemplateKindParamsSchema.safeParse(req.params);
-			if (!paramsParsed.success) {
-				return reply.code(404).send(apiError("Шаблон документа не найден"));
-			}
-			const { kind } = paramsParsed.data;
-			const identity = getRequestIdentity(req);
-			const access = evaluateClinicalAccess(identity.role, {
-				clinicalRole: identity.clinicalRole ?? null,
-				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-				specialties: identity.specialties ?? null,
-			});
-
-			if (
-				clinicalDocKinds.has(kind) &&
-				!access.hasClinicalAccess &&
-				!isReceptionistAllowedPrimaryDoc(kind, identity.role)
-			) {
-				return reply.code(403).send({
-					error: "PermissionDenied",
-					permission: "clinical.document.template.read",
-					role: identity.role,
-					message:
-						"Доступ к медицинскому клиническому шаблону ограничен 152-ФЗ и 323-ФЗ ст. 13.",
-				});
-			}
-
-			const parsedKind = documentKindSchema.safeParse(kind);
-			if (!parsedKind.success) {
-				return reply.code(404).send(apiError("Шаблон документа не найден"));
-			}
-
-			const meta = documentKindMetadata[parsedKind.data];
-			return reply.send({
-				success: true,
-				template: {
-					kind: parsedKind.data,
-					label: meta?.label ?? parsedKind.data,
-					isClinical: clinicalDocKinds.has(parsedKind.data),
-					metadata: meta,
-				},
 			});
 		},
 	});

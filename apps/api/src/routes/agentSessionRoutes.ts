@@ -183,9 +183,7 @@ const sessionIdParamsSchema = z
 
 const SESSION_PREFIXES = [
 	"/api/agent/sessions",
-	"/api/v1/copilot/sessions",
-	"/api/copilot/sessions",
-];
+] as const;
 
 export async function registerAgentSessionRoutes(server: FastifyInstance): Promise<void> {
 	for (const prefix of SESSION_PREFIXES) {
@@ -466,7 +464,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 					{
 						sessionId: id,
 						organizationId,
-						role: body.role as CopilotRole,
+						role: body.role,
 						content: body.content,
 						toolCalls: body.toolCalls,
 						autoCompact: body.autoCompact,

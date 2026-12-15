@@ -44,7 +44,6 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { maskPhoneDisplay } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	appointments,
 	communicationEvents,
@@ -431,10 +430,9 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 			if (!databaseReady) return;
 
 			// Verify appointment exists in 'planned' status
-			const [beforeAppt] = await db
-				.select()
-				.from(appointments)
-				.where(eq(appointments.id, APPT_A_ID));
+			const [beforeAppt] = await withFixtureTenant(ORG_A_ID, (tx) =>
+				tx.select().from(appointments).where(eq(appointments.id, APPT_A_ID)),
+			);
 			assert.ok(beforeAppt);
 			assert.equal(beforeAppt.status, "planned");
 
@@ -446,10 +444,9 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 					.where(eq(appointments.id, APPT_A_ID));
 			});
 
-			const [afterAppt] = await db
-				.select()
-				.from(appointments)
-				.where(eq(appointments.id, APPT_A_ID));
+			const [afterAppt] = await withFixtureTenant(ORG_A_ID, (tx) =>
+				tx.select().from(appointments).where(eq(appointments.id, APPT_A_ID)),
+			);
 			assert.ok(afterAppt);
 			assert.equal(afterAppt.status, "confirmed");
 		});
@@ -611,7 +608,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 
 			const unknownRes = await app.inject({
 				method: "PATCH",
-				url: `/api/telephony/${ORG_A_ID}/calls/nonexistent-call-${Date.now()}`,
+				url: `/api/telephony/calls/nonexistent-call-${Date.now()}`,
 				headers: {
 					"x-dente-staff-token": signToken(
 						{ organizationId: ORG_A_ID, userId: STAFF_A_ID, role: "admin" },
@@ -628,7 +625,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 
 			const response = await app.inject({
 				method: "PATCH",
-				url: `/api/telephony/${ORG_A_ID}/calls/${providerCallId}`,
+				url: `/api/telephony/calls/${providerCallId}`,
 				headers: {
 					"x-dente-staff-token": signToken(
 						{ organizationId: ORG_A_ID, userId: STAFF_A_ID, role: "admin" },
@@ -647,10 +644,12 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 			assert.ok(json.call?.id, "Must return real persisted communicationEvent ID");
 
 			// Check physical DB record
-			const [dbRecord] = await db
-				.select()
-				.from(communicationEvents)
-				.where(eq(communicationEvents.id, json.call.id));
+			const [dbRecord] = await withFixtureTenant(ORG_A_ID, (tx) =>
+				tx
+					.select()
+					.from(communicationEvents)
+					.where(eq(communicationEvents.id, json.call.id)),
+			);
 			assert.ok(dbRecord, "Record must physically exist in communicationEvents table");
 			assert.ok(dbRecord.message.includes(noteText));
 			assert.equal(dbRecord.providerCallId, providerCallId, "Must preserve providerCallId");
@@ -659,7 +658,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 			const updatedNoteText = "Повторное уточнение: запись перенесена на 16:30";
 			const secondPatchRes = await app.inject({
 				method: "PATCH",
-				url: `/api/telephony/${ORG_A_ID}/calls/${json.call.id}`,
+				url: `/api/telephony/calls/${json.call.id}`,
 				headers: {
 					"x-dente-staff-token": signToken(
 						{ organizationId: ORG_A_ID, userId: STAFF_A_ID, role: "admin" },
@@ -671,10 +670,12 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 				},
 			});
 			assert.equal(secondPatchRes.statusCode, 200);
-			const [dbRecordUpdated] = await db
-				.select()
-				.from(communicationEvents)
-				.where(eq(communicationEvents.id, json.call.id));
+			const [dbRecordUpdated] = await withFixtureTenant(ORG_A_ID, (tx) =>
+				tx
+					.select()
+					.from(communicationEvents)
+					.where(eq(communicationEvents.id, json.call.id)),
+			);
 			assert.ok(dbRecordUpdated, "Updated record must exist");
 			assert.ok(dbRecordUpdated.message.includes(updatedNoteText));
 			assert.equal(dbRecordUpdated.providerCallId, providerCallId, "Must still preserve providerCallId after multiple updates");

@@ -43,6 +43,7 @@ export const RefundServiceModal: React.FC<RefundServiceModalProps> = (props) => 
 					setActiveTab={controller.setActiveTab}
 					onClose={onClose}
 					handleExecuteRefund={controller.handleExecuteRefund}
+					onPrintReceipt={controller.handlePrintFiscalRefundReceipt}
 					isProcessing={controller.isProcessing}
 					hasSelection={controller.selectedItemIds.size > 0 && controller.rawServices.length > 0}
 					calculation={controller.calculation}

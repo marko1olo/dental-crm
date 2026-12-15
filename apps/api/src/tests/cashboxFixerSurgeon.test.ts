@@ -260,7 +260,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 		}
 	});
 
-	it("7. POST /api/cash/refund enforces mandatory UUID Idempotency-Key", async () => {
+	it("7. POST /api/cashbox/refund enforces mandatory UUID Idempotency-Key", async () => {
 		const app = Fastify();
 		await registerCashboxRefundRoutes(app);
 		await app.ready();
@@ -269,7 +269,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			// 7a. Missing Idempotency-Key
 			const resMissing = await app.inject({
 				method: "POST",
-				url: "/api/cash/refund",
+				url: "/api/cashbox/refund",
 				headers: {
 					"x-dente-clinic-token": "demo-showcase-clinic-token",
 					"x-dente-staff-token": "demo-showcase-staff-token",
@@ -287,7 +287,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			// 7b. Non-UUID Idempotency-Key
 			const resInvalid = await app.inject({
 				method: "POST",
-				url: "/api/cash/refund",
+				url: "/api/cashbox/refund",
 				headers: {
 					"idempotency-key": "invalid-refund-idempotency-key",
 					"x-dente-clinic-token": "demo-showcase-clinic-token",

@@ -21,6 +21,7 @@ import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { showToast } from "../GlobalToast";
+import { fetchCashboxShiftsRaw } from "./cashShiftService";
 import { DenteButton, DenteSegmented } from "../ui";
 import {
 	type CashShiftRecord,
@@ -169,7 +170,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 			try {
 				const [shiftRes, journalRes] = await Promise.all([
 					fetch("/api/cashbox/shift", { headers: denteClinicalReadHeaders() }),
-					fetch("/api/cashbox/shifts", { headers: denteClinicalReadHeaders() }),
+					fetchCashboxShiftsRaw(),
 				]);
 
 				if (!cancelled && shiftRes.ok) {

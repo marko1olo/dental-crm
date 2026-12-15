@@ -492,7 +492,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 			// First open shift
 			const openRes = await app.inject({
 				method: "POST",
-				url: "/api/fiscal/shift/open",
+				url: "/api/cashbox/shift/open",
 				headers: {
 					"content-type": "application/json",
 					"x-dente-staff-token": staffToken,
@@ -507,7 +507,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 			// Now close shift with 1-click kopeck-exact reconciliation
 			const closeRes = await app.inject({
 				method: "POST",
-				url: "/api/fiscal/shift/close",
+				url: "/api/cashbox/shift/close",
 				headers: {
 					"content-type": "application/json",
 					"x-dente-staff-token": staffToken,

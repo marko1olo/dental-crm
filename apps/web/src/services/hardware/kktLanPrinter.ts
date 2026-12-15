@@ -10,6 +10,8 @@
  * - 54-FZ (FFD 1.2) compliant formatting with kopeck-exact arithmetic and Chestny ZNAK
  */
 
+import { z } from "zod";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -22,8 +24,10 @@ import {
 } from "../../native/desktopBridge.js";
 import {
 	computeFpd54Fz,
+	fiscalRefundPayloadSchema,
 	format54FzFtsQrString,
 	generateUuidV7,
+	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
 import { logger } from "../../utils/logger.js";
@@ -483,5 +487,183 @@ export class KktLanPrinterService {
 			ofdVerificationUrl: undefined,
 			error: "Кассовый аппарат недоступен. Чек сохранен для отложенной печати.",
 		};
+	}
+
+	/**
+	 * Issues and prints a 54-FZ FFD 1.2 income-return (refund) receipt via Desktop LAN TCP or `POST /api/fiscal/refund`.
+	 */
+	public static async printRefundReceipt(
+		payload: z.input<typeof fiscalRefundPayloadSchema>,
+		overrideConfig?: Partial<KktLanPrinterConfig>,
+	): Promise<FiscalReceiptPrintResult> {
+		const cfg = { ...this.defaultConfig, ...overrideConfig };
+		const now = new Date();
+		const totalRub = kopecksToRubles(payload.totalRefundKopecks);
+
+		if (payload.totalRefundKopecks <= 0) {
+			return {
+				success: true,
+				status: "printed",
+				printedAt: now.toISOString(),
+				qrString: "",
+				ofdVerificationUrl: "",
+			};
+		}
+
+		if (!this.checkCircuitPermitted()) {
+			return {
+				success: false,
+				status: "hardware_offline",
+				error: "Кассовый аппарат временно недоступен (Circuit Breaker OPEN). Чек возврата ожидает очереди.",
+			};
+		}
+
+		if (isDesktopApp()) {
+			const desktopPayload: DesktopFiscalReceiptPayload = {
+				cashierName: payload.cashierFullName || cfg.cashierFullName,
+				items: payload.items.map((item) => ({
+					name: item.name,
+					priceRub: kopecksToRubles(item.priceKopecks),
+					quantity: item.quantity ?? 1,
+					vatPercent: item.vatRate === "vat_20" ? 20 : item.vatRate === "vat_10" ? 10 : 0,
+				})),
+				totalRub,
+				paymentType: (payload.refundCashKopecks ?? 0) > 0 ? "cash" : "card",
+			};
+
+			const desktopResult = await printDesktopFiscalReceiptTcp({
+				host: cfg.host,
+				port: cfg.port,
+				protocol: cfg.protocol,
+				payload: desktopPayload,
+			});
+
+			if (desktopResult.success) {
+				this.recordSuccess();
+				const resultFn = desktopResult.fnSerial;
+				const resultFiscalSign = desktopResult.fiscalSign;
+				const resultFiscalDocNum = desktopResult.fiscalDocNum ? String(desktopResult.fiscalDocNum) : undefined;
+				const qrString = resultFn && resultFiscalSign && resultFiscalDocNum
+					? this.generate54FzQrString({
+							issuedAt: desktopResult.printedAt || now,
+							totalRub,
+							fnSerial: resultFn,
+							fiscalDocNum: resultFiscalDocNum,
+							fiscalSign: resultFiscalSign,
+							operationType: "income_return",
+						})
+					: undefined;
+				const ofdUrl = resultFn && resultFiscalSign && resultFiscalDocNum
+					? `https://ofd.ru/check?fn=${resultFn}&fd=${resultFiscalDocNum}&fpd=${resultFiscalSign}&s=${totalRub.toFixed(2)}&n=2`
+					: undefined;
+
+				return {
+					success: true,
+					status: "printed",
+					fiscalSign: resultFiscalSign,
+					fiscalDocNum: resultFiscalDocNum,
+					shiftNum: desktopResult.shiftNum || 1,
+					kktSerialNumber: desktopResult.kktSerialNumber,
+					fnSerial: resultFn,
+					printedAt: desktopResult.printedAt || now.toISOString(),
+					qrString,
+					ofdVerificationUrl: ofdUrl,
+				};
+			}
+
+			this.recordFailure();
+			return {
+				success: false,
+				status: "hardware_offline",
+				error: desktopResult.error || "Кассовый аппарат недоступен в локальной сети",
+			};
+		}
+
+		const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		const idempotencyKey =
+			payload.clientMutationId && uuidPattern.test(payload.clientMutationId)
+				? payload.clientMutationId
+				: generateUuidV7();
+
+		const fiscalRefundResponseSchema = z
+			.object({
+				success: z.boolean().optional(),
+				status: z.string().optional(),
+				refundQueueId: z.string().optional(),
+				fnSerial: z.string().optional(),
+				fiscalDocumentNumber: z.union([z.string(), z.number()]).optional(),
+				fiscalSign: z.string().optional(),
+				ofdVerificationUrl: z.string().optional(),
+				message: z.string().optional(),
+			})
+			.passthrough();
+
+		try {
+			const res = await fetch("/api/fiscal/refund", {
+				method: "POST",
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": idempotencyKey,
+				}),
+				body: JSON.stringify({
+					...payload,
+					clientMutationId: idempotencyKey,
+					cashierFullName: payload.cashierFullName || cfg.cashierFullName,
+				}),
+			});
+
+			let rawJson: unknown = null;
+			try {
+				rawJson = await res.json();
+			} catch (parseErr: unknown) {
+				logger.warn("[KktLanPrinterService] Failed to parse fiscal refund receipt JSON:", parseErr);
+			}
+
+			const parsed = fiscalRefundResponseSchema.safeParse(unwrapApiEnvelope(rawJson));
+			if (res.ok && parsed.success) {
+				const data = parsed.data;
+				const isOffline = data.status === "hardware_offline";
+				if (isOffline) {
+					this.recordFailure();
+				} else {
+					this.recordSuccess();
+				}
+				return {
+					success: !isOffline,
+					status: isOffline ? "hardware_offline" : "printed",
+					queueId: data.refundQueueId,
+					fiscalSign: isOffline ? undefined : data.fiscalSign,
+					fiscalDocNum: isOffline
+						? undefined
+						: data.fiscalDocumentNumber !== undefined
+							? String(data.fiscalDocumentNumber)
+							: undefined,
+					fnSerial: isOffline ? undefined : data.fnSerial,
+					printedAt: now.toISOString(),
+					ofdVerificationUrl: isOffline ? undefined : data.ofdVerificationUrl,
+					error: isOffline
+						? data.message || "Кассовый аппарат временно недоступен (чек возврата в буфере ОФД)"
+						: undefined,
+				};
+			}
+
+			this.recordFailure();
+			return {
+				success: false,
+				status: "hardware_offline",
+				error:
+					(parsed.success ? parsed.data.message : undefined) ||
+					`Ошибка фискализации возврата (HTTP ${res.status})`,
+			};
+		} catch (err: unknown) {
+			this.recordFailure();
+			const errorMsg = err instanceof Error ? err.message : "Сетевой сбой отправки чека возврата";
+			logger.warn("[KktLanPrinterService] Network error sending fiscal refund receipt:", errorMsg);
+			return {
+				success: false,
+				status: "hardware_offline",
+				error: errorMsg,
+			};
+		}
 	}
 }

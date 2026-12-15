@@ -5,8 +5,7 @@
 import { strict as assert } from "node:assert";
 import { before, describe, it } from "node:test";
 import Fastify from "fastify";
-import { db } from "../db/client.js";
-import { withTenantWriteCtx } from "../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { organizations, users } from "../db/schema.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
@@ -70,13 +69,13 @@ describe("Expenses & P&L API Routes", () => {
 				.onConflictDoNothing();
 		});
 	});
-	it("creates a new operating expense via POST /api/v1/expenses", async () => {
+	it("creates a new operating expense via POST /api/expenses", async () => {
 		const app = await buildTestApp();
 		const headers = createStaffHeaders(ORG_ID_1);
 
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/v1/expenses",
+			url: "/api/expenses",
 			headers,
 			payload: {
 				organizationId: ORG_ID_1,
@@ -90,7 +89,7 @@ describe("Expenses & P&L API Routes", () => {
 		});
 
 		if (res.statusCode !== 201) {
-			console.error("POST /api/v1/expenses failed with:", res.body);
+			console.error("POST /api/expenses failed with:", res.body);
 		}
 		assert.equal(res.statusCode, 201);
 		const json = res.json();
@@ -101,7 +100,7 @@ describe("Expenses & P&L API Routes", () => {
 		assert.ok(json.data.id);
 	});
 
-	it("lists operating expenses via GET /api/v1/expenses with category filter and strict tenant isolation", async () => {
+	it("lists operating expenses via GET /api/expenses with category filter and strict tenant isolation", async () => {
 		const app = await buildTestApp();
 		const headersOrg1 = createStaffHeaders(ORG_ID_1);
 		const headersOrg2 = createStaffHeaders(ORG_ID_2);
@@ -109,7 +108,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Add supplies expense for org1
 		await app.inject({
 			method: "POST",
-			url: "/api/v1/expenses",
+			url: "/api/expenses",
 			headers: headersOrg1,
 			payload: {
 				category: "supplies",
@@ -122,7 +121,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Add supplies expense for org2
 		await app.inject({
 			method: "POST",
-			url: "/api/v1/expenses",
+			url: "/api/expenses",
 			headers: headersOrg2,
 			payload: {
 				category: "supplies",
@@ -135,7 +134,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Org 1 lists expenses
 		const res1 = await app.inject({
 			method: "GET",
-			url: "/api/v1/expenses?category=supplies",
+			url: "/api/expenses?category=supplies",
 			headers: headersOrg1,
 		});
 
@@ -148,7 +147,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Org 2 lists expenses
 		const res2 = await app.inject({
 			method: "GET",
-			url: "/api/v1/expenses?category=supplies",
+			url: "/api/expenses?category=supplies",
 			headers: headersOrg2,
 		});
 		assert.equal(res2.statusCode, 200);
@@ -156,13 +155,13 @@ describe("Expenses & P&L API Routes", () => {
 		assert.ok(json2.data.every((e: { organizationId: string }) => e.organizationId === ORG_ID_2));
 	});
 
-	it("computes monthly P&L summary via GET /api/v1/expenses/summary", async () => {
+	it("computes monthly P&L summary via GET /api/expenses/summary", async () => {
 		const app = await buildTestApp();
 		const headers = createStaffHeaders(ORG_ID_1);
 
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/v1/expenses/summary?month=2026-08&revenueRub=500000",
+			url: "/api/expenses/summary?month=2026-08&revenueRub=500000",
 			headers,
 		});
 
@@ -175,7 +174,7 @@ describe("Expenses & P&L API Routes", () => {
 		assert.equal(typeof json.data.profit.profitMarginPercent, "number");
 	});
 
-	it("deletes an expense via DELETE /api/v1/expenses/:id and prevents BOLA/IDOR cross-tenant deletion", async () => {
+	it("deletes an expense via DELETE /api/expenses/:id and prevents BOLA/IDOR cross-tenant deletion", async () => {
 		const app = await buildTestApp();
 		const headersOrg1 = createStaffHeaders(ORG_ID_1);
 		const headersOrg2 = createStaffHeaders(ORG_ID_2);
@@ -183,7 +182,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Create in Org 1
 		const createRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/expenses",
+			url: "/api/expenses",
 			headers: headersOrg1,
 			payload: {
 				category: "marketing",
@@ -196,7 +195,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Attempt deletion from Org 2 -> should return 404 (IDOR prevented)
 		const idorDelRes = await app.inject({
 			method: "DELETE",
-			url: `/api/v1/expenses/${expenseId}`,
+			url: `/api/expenses/${expenseId}`,
 			headers: headersOrg2,
 		});
 		assert.equal(idorDelRes.statusCode, 404);
@@ -205,7 +204,7 @@ describe("Expenses & P&L API Routes", () => {
 		const doctorHeaders = createStaffHeaders(ORG_ID_1, DOCTOR_USER_ID, "doctor");
 		const doctorDelRes = await app.inject({
 			method: "DELETE",
-			url: `/api/v1/expenses/${expenseId}`,
+			url: `/api/expenses/${expenseId}`,
 			headers: doctorHeaders,
 		});
 		assert.equal(doctorDelRes.statusCode, 403);
@@ -213,7 +212,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Delete from Org 1 by admin -> 200
 		const delRes = await app.inject({
 			method: "DELETE",
-			url: `/api/v1/expenses/${expenseId}`,
+			url: `/api/expenses/${expenseId}`,
 			headers: headersOrg1,
 		});
 		assert.equal(delRes.statusCode, 200);
@@ -222,24 +221,26 @@ describe("Expenses & P&L API Routes", () => {
 		// Verify audit trail entry was recorded in audit_events [SEC-06]
 		const { auditEvents } = await import("../db/schema.js");
 		const { eq: eqAudit, and: andAudit } = await import("drizzle-orm");
-		const [auditEntry] = await db
-			.select()
-			.from(auditEvents)
-			.where(
-				andAudit(
-					eqAudit(auditEvents.organizationId, ORG_ID_1),
-					eqAudit(auditEvents.entityId, expenseId),
-					eqAudit(auditEvents.action, "delete_expense"),
-				),
-			)
-			.limit(1);
+		const [auditEntry] = await withTenantReadCtx(ORG_ID_1, async (tx) =>
+			tx
+				.select()
+				.from(auditEvents)
+				.where(
+					andAudit(
+						eqAudit(auditEvents.organizationId, ORG_ID_1),
+						eqAudit(auditEvents.entityId, expenseId),
+						eqAudit(auditEvents.action, "delete_expense"),
+					),
+				)
+				.limit(1),
+		);
 		assert.ok(auditEntry, "Audit event must be recorded for deleted expense");
 		assert.equal(auditEntry.actorUserId, ADMIN_USER_ID);
 
 		// Delete again -> 404
 		const delAgainRes = await app.inject({
 			method: "DELETE",
-			url: `/api/v1/expenses/${expenseId}`,
+			url: `/api/expenses/${expenseId}`,
 			headers: headersOrg1,
 		});
 		assert.equal(delAgainRes.statusCode, 404);
@@ -252,7 +253,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Create an expense dated in July 2026
 		await app.inject({
 			method: "POST",
-			url: "/api/v1/expenses",
+			url: "/api/expenses",
 			headers,
 			payload: {
 				category: "utilities",
@@ -265,7 +266,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Query specifically for July range
 		const resJuly = await app.inject({
 			method: "GET",
-			url: "/api/v1/expenses?startDate=2026-07-01&endDate=2026-07-31",
+			url: "/api/expenses?startDate=2026-07-01&endDate=2026-07-31",
 			headers,
 		});
 
@@ -277,7 +278,7 @@ describe("Expenses & P&L API Routes", () => {
 		// Query for June range -> July expense must NOT be included
 		const resJune = await app.inject({
 			method: "GET",
-			url: "/api/v1/expenses?startDate=2026-06-01&endDate=2026-06-30",
+			url: "/api/expenses?startDate=2026-06-01&endDate=2026-06-30",
 			headers,
 		});
 
@@ -292,7 +293,7 @@ describe("Expenses & P&L API Routes", () => {
 
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/v1/expenses/summary?month=2026-08",
+			url: "/api/expenses/summary?month=2026-08",
 			headers,
 		});
 

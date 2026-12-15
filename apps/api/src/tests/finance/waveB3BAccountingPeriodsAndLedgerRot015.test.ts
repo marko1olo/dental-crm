@@ -5,7 +5,7 @@
  * 1. Accounting periods (`accounting_periods` FORCE RLS): close -> backdated payment/expense/payroll returns 409 AccountingPeriodClosed; reopen -> succeeds.
  * 2. Cross-period refund: refunding a payment from a closed past period runs on current open date and creates `payroll_clawback_adjustments` in current open period.
  * 3. PG18 `cash_operations` append-only triggers: rejects `UPDATE`, `DELETE` (without fixture purge GUC), and `TRUNCATE` with SQLSTATE `42501`;
- *    `DELETE /api/v1/expenses/:id` and `POST /api/v1/payroll/reopen-settlement` write storno `INSERT`s cleanly.
+ *    `DELETE /api/expenses/:id` and `POST /api/v1/payroll/reopen-settlement` write storno `INSERT`s cleanly.
  * 4. DDL 0309 FK columns (`payments.{parentPaymentId, invoiceId, installmentContractId}`, `installmentContracts.invoiceId`, `fiscalReceiptQueue.clientMutationId` UNIQUE)
  *    & removal of global `BigInt.prototype.toJSON` with safe Fastify JSON serialization.
  * 5. F9-B timeseries[] (`*Kopecks` + `previousPeriodKopecks`) in `/api/v1/manager/reports/financial`, `/api/reports/pnl`, and `/api/doctor/my-earnings?range=30d`,
@@ -325,7 +325,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 		// Backdated payment in closed 2026-09 -> 409 AccountingPeriodClosed
 		const backdatedPay = await app.inject({
 			method: "POST",
-			url: "/api/cash/payments",
+			url: "/api/cashbox/payments",
 			headers: {
 				...makeHeaders(ORG_PERIODS_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -344,7 +344,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 		// Backdated expense in closed 2026-09 -> 409 AccountingPeriodClosed
 		const backdatedExpense = await app.inject({
 			method: "POST",
-			url: "/api/v1/expenses",
+			url: "/api/expenses",
 			headers: {
 				...makeHeaders(ORG_PERIODS_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -381,7 +381,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 		// Cross-period refund today for closed 2026-08 payment -> succeeds in current open month & creates payroll_clawback_adjustment
 		const crossRefundRes = await app.inject({
 			method: "POST",
-			url: "/api/cash/refund",
+			url: "/api/cashbox/refund",
 			headers: {
 				...makeHeaders(ORG_PERIODS_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -448,7 +448,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 
 		const reopenedExpenseRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/expenses",
+			url: "/api/expenses",
 			headers: {
 				...makeHeaders(ORG_PERIODS_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -475,7 +475,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 
 		const createExpRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/expenses",
+			url: "/api/expenses",
 			headers: {
 				...makeHeaders(ORG_APPEND_ONLY_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -524,10 +524,10 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 			(err) => getPgSqlState(err) === "42501",
 		);
 
-		// DELETE /api/v1/expenses/:id inserts a reversing storno row instead of mutating/deleting
+		// DELETE /api/expenses/:id inserts a reversing storno row instead of mutating/deleting
 		const delExpRes = await app.inject({
 			method: "DELETE",
-			url: `/api/v1/expenses/${expenseId}`,
+			url: `/api/expenses/${expenseId}`,
 			headers: {
 				...makeHeaders(ORG_APPEND_ONLY_ID, ownerId, "owner"),
 				"Idempotency-Key": generateUuidV7(),
@@ -537,7 +537,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 
 		const listExpRes = await app.inject({
 			method: "GET",
-			url: "/api/v1/expenses",
+			url: "/api/expenses",
 			headers: makeHeaders(ORG_APPEND_ONLY_ID, ownerId, "owner"),
 		});
 		assert.equal(listExpRes.statusCode, 200, listExpRes.body);

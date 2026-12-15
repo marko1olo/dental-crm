@@ -454,10 +454,10 @@ describe("Periodontogram Fastify Routes Integration (/api/periodontogram/*)", ()
 		assert.equal(json.error, "InvalidPatientId");
 	});
 
-	it("GET /api/periodontogram/:patientId and /api/perio/:patientId support demo non-UUID without 400", async () => {
+	it("GET /api/periodontogram/:patientId supports demo non-UUID without 400", async () => {
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/perio/demo_perio_patient",
+			url: "/api/periodontogram/demo_perio_patient",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 			},
@@ -501,10 +501,10 @@ describe("Periodontogram Fastify Routes Integration (/api/periodontogram/*)", ()
 		assert.equal(json.error, "InvalidPatientId");
 	});
 
-	it("POST /api/perio/:patientId supports demo non-UUID patient ID cleanly", async () => {
+	it("POST /api/periodontogram/:patientId supports demo non-UUID patient ID cleanly", async () => {
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/perio/demo_perio_patient",
+			url: "/api/periodontogram/demo_perio_patient",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: staffToken,
@@ -519,11 +519,11 @@ describe("Periodontogram Fastify Routes Integration (/api/periodontogram/*)", ()
 		assert.equal(json.success, true);
 	});
 
-	it("POST /api/perio/:patientId rejects non-existent patient with 404 PatientNotFound in production mode", async () => {
+	it("POST /api/periodontogram/:patientId rejects non-existent patient with 404 PatientNotFound in production mode", async () => {
 		const nonExistentId = fixtureUuid(NAMESPACE, 999);
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/perio/${nonExistentId}`,
+			url: `/api/periodontogram/${nonExistentId}`,
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: staffToken,
@@ -538,10 +538,10 @@ describe("Periodontogram Fastify Routes Integration (/api/periodontogram/*)", ()
 		assert.equal(json.error, "PatientNotFound");
 	});
 
-	it("POST /api/perio/:patientId successfully saves periodontogram for existing patient in database", async () => {
+	it("POST /api/periodontogram/:patientId successfully saves periodontogram for existing patient in database", async () => {
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/perio/${PATIENT_ID}`,
+			url: `/api/periodontogram/${PATIENT_ID}`,
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: staffToken,
@@ -560,7 +560,7 @@ describe("Periodontogram Fastify Routes Integration (/api/periodontogram/*)", ()
 	it("POST /api/periodontogram/snapshots/:id/close preserves psrData in indices", async () => {
 		const createRes = await app.inject({
 			method: "POST",
-			url: `/api/perio/${PATIENT_ID}`,
+			url: `/api/periodontogram/${PATIENT_ID}`,
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: staffToken,
@@ -597,7 +597,7 @@ describe("Periodontogram Fastify Routes Integration (/api/periodontogram/*)", ()
 	it("POST /api/periodontogram/snapshots/:id/close returns cached 200 OK on idempotency retry instead of 409", async () => {
 		const createRes = await app.inject({
 			method: "POST",
-			url: `/api/perio/${PATIENT_ID}`,
+			url: `/api/periodontogram/${PATIENT_ID}`,
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: staffToken,
@@ -655,11 +655,13 @@ describe("Periodontogram Fastify Routes Integration (/api/periodontogram/*)", ()
 
 	it("POST /api/periodontogram/snapshots/:id/close returns 409 Conflict if idempotency key status is in_flight", async () => {
 		const inFlightKey = "01933a00-2222-7000-8000-000000000099";
-		await db.insert(idempotencyKeys).values({
-			clinicId: ORG_ID,
-			key: inFlightKey,
-			status: "in_flight",
-			lockedAt: new Date(),
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(idempotencyKeys).values({
+				clinicId: ORG_ID,
+				key: inFlightKey,
+				status: "in_flight",
+				lockedAt: new Date(),
+			});
 		});
 
 		const idemApp = await createIdempotentTenantTestApp();
@@ -685,13 +687,15 @@ describe("Periodontogram Fastify Routes Integration (/api/periodontogram/*)", ()
 		}
 	});
 
-	it("POST /api/perio/:patientId returns 409 Conflict if idempotency key status is in_flight", async () => {
+	it("POST /api/periodontogram/:patientId returns 409 Conflict if idempotency key status is in_flight", async () => {
 		const inFlightKey = "01933a00-3333-7000-8000-000000000099";
-		await db.insert(idempotencyKeys).values({
-			clinicId: ORG_ID,
-			key: inFlightKey,
-			status: "in_flight",
-			lockedAt: new Date(),
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(idempotencyKeys).values({
+				clinicId: ORG_ID,
+				key: inFlightKey,
+				status: "in_flight",
+				lockedAt: new Date(),
+			});
 		});
 
 		const idemApp = await createIdempotentTenantTestApp();
@@ -699,7 +703,7 @@ describe("Periodontogram Fastify Routes Integration (/api/periodontogram/*)", ()
 		try {
 			const res = await idemApp.inject({
 				method: "POST",
-				url: `/api/perio/${PATIENT_ID}`,
+				url: `/api/periodontogram/${PATIENT_ID}`,
 				headers: {
 					[CLINIC_TOKEN_HEADER]: clinicToken,
 					[STAFF_TOKEN_HEADER]: staffToken,

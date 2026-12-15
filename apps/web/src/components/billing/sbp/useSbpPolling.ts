@@ -22,7 +22,10 @@ import { z } from "zod";
 import { generateUuidV7 } from "@dental/shared";
 import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { playTactileEarcon } from "../../../lib/chairsideErgonomics.js";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders.js";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import { copySbpUrlToClipboard, fetchSbpDynamicQr, type SbpDynamicQrPayloadData } from "../sbpQrEngine.js";
@@ -32,6 +35,93 @@ const sbpStatusResponseSchema = z.object({
 	found: z.boolean().optional(),
 	status: z.string().nullable().optional(),
 });
+
+const fiscalSbpStatusResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		paid: z.boolean().optional(),
+		status: z.string().nullable().optional(),
+		paymentId: z.string().nullable().optional(),
+		message: z.string().optional(),
+	})
+	.passthrough();
+
+export interface FiscalSbpStatusResult {
+	readonly ok: boolean;
+	readonly statusCode: number;
+	readonly paid: boolean;
+	readonly status: string | null;
+	readonly paymentId: string | null;
+	readonly errorMessage?: string | undefined;
+}
+
+export async function fetchFiscalSbpStatus(params: {
+	readonly orderId: string;
+	readonly invoiceId?: string | undefined;
+}): Promise<FiscalSbpStatusResult> {
+	const query = new URLSearchParams({ orderId: params.orderId });
+	if (params.invoiceId) {
+		query.set("invoiceId", params.invoiceId);
+	}
+	const res = await fetch(`/api/fiscal/sbp-status?${query.toString()}`, {
+		credentials: "same-origin",
+		headers: denteClinicalReadHeaders(),
+	});
+	let raw: unknown = null;
+	try {
+		raw = await res.json();
+	} catch (parseErr: unknown) {
+		clientLogger.warn("fetchFiscalSbpStatus response parse failed", { error: String(parseErr) }, { module: "Billing" });
+	}
+	const parsed = fiscalSbpStatusResponseSchema.safeParse(unwrapApiEnvelope(raw));
+	const data = parsed.success ? parsed.data : null;
+	return {
+		ok: res.ok,
+		statusCode: res.status,
+		paid: Boolean(data?.paid || isTerminalPaidSbpStatus(data?.status)),
+		status: data?.status ?? null,
+		paymentId: data?.paymentId ?? null,
+		...(data?.message ? { errorMessage: data.message } : {}),
+	};
+}
+
+export async function confirmFiscalSbpManual(params: {
+	readonly orderId: string;
+	readonly qrId?: string | undefined;
+	readonly invoiceId?: string | undefined;
+}): Promise<FiscalSbpStatusResult> {
+	const mutationId = generateUuidV7();
+	const res = await fetch("/api/fiscal/sbp-status", {
+		method: "POST",
+		credentials: "same-origin",
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			"Idempotency-Key": mutationId,
+		}),
+		body: JSON.stringify({
+			orderId: params.orderId,
+			...(params.qrId ? { qrId: params.qrId } : {}),
+			...(params.invoiceId ? { invoiceId: params.invoiceId } : {}),
+			action: "confirm_manual",
+		}),
+	});
+	let raw: unknown = null;
+	try {
+		raw = await res.json();
+	} catch (parseErr: unknown) {
+		clientLogger.warn("confirmFiscalSbpManual response parse failed", { error: String(parseErr) }, { module: "Billing" });
+	}
+	const parsed = fiscalSbpStatusResponseSchema.safeParse(unwrapApiEnvelope(raw));
+	const data = parsed.success ? parsed.data : null;
+	return {
+		ok: res.ok,
+		statusCode: res.status,
+		paid: Boolean(data?.paid || isTerminalPaidSbpStatus(data?.status)),
+		status: data?.status ?? null,
+		paymentId: data?.paymentId ?? null,
+		...(data?.message ? { errorMessage: data.message } : {}),
+	};
+}
 
 export const PAID_SBP_STATUSES = new Set([
 	"PAID",
@@ -102,14 +192,14 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 		void loadQr();
 	}, [loadQr, qrIteration]);
 
-	const handleConfirmPayment = useCallback(() => {
+	const handleConfirmPayment = useCallback((resolvedPaymentId?: string) => {
 		if (!qrData || status === "paid") return;
 		setStatus("paid");
 		playTactileEarcon("pay");
 		showToast(`Оплата ${sumRub.toLocaleString("ru-RU")} ₽ по СБП проведена`, "success");
 		onPaymentSuccess?.({
 			operationId: qrData.operationId,
-			paymentId: qrData.operationId,
+			paymentId: resolvedPaymentId || qrData.operationId,
 			sumRub,
 			method: "sbp",
 			timestampIso: new Date().toISOString(),
@@ -120,6 +210,7 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 		if (!qrData || status === "paid") return false;
 		if (manual) setIsCheckingSbp(true);
 		try {
+			let remoteStatus: string | null | undefined = null;
 			const res = await fetch(`/api/sbp/status/${encodeURIComponent(qrData.operationId)}`, {
 				credentials: "same-origin",
 				headers: denteClinicalReadHeaders(),
@@ -139,18 +230,31 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 				} catch (parseErr: unknown) {
 					clientLogger.warn("useSbpPolling response parse failed", { error: String(parseErr) });
 				}
-				const remoteStatus = json?.status?.trim();
+				remoteStatus = json?.status?.trim();
 				if (json?.found && isTerminalPaidSbpStatus(remoteStatus)) {
 					setSbpCheckMessage(null);
 					handleConfirmPayment();
 					return true;
 				}
-				if (manual) {
-					setSbpCheckMessage(resolveSbpManualCheckMessage(remoteStatus));
-					setTimeout(() => setSbpCheckMessage(null), 3500);
+			}
+
+			const fiscalStatus = await fetchFiscalSbpStatus({
+				orderId: qrData.operationId,
+				invoiceId,
+			});
+			if (fiscalStatus.ok && fiscalStatus.paid) {
+				setSbpCheckMessage(null);
+				handleConfirmPayment(fiscalStatus.paymentId ?? undefined);
+				return true;
+			}
+
+			if (manual) {
+				const effectiveStatus = remoteStatus || fiscalStatus.status;
+				if (res.ok || fiscalStatus.ok) {
+					setSbpCheckMessage(resolveSbpManualCheckMessage(effectiveStatus));
+				} else {
+					setSbpCheckMessage("Не удалось проверить статус оплаты в банке");
 				}
-			} else if (manual) {
-				setSbpCheckMessage("Не удалось проверить статус оплаты в банке");
 				setTimeout(() => setSbpCheckMessage(null), 3500);
 			}
 		} catch (pollErr: unknown) {
@@ -160,7 +264,7 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 			if (manual) setIsCheckingSbp(false);
 		}
 		return false;
-	}, [qrData, status, handleConfirmPayment]);
+	}, [qrData, status, invoiceId, handleConfirmPayment]);
 
 	useEffect(() => {
 		if (status !== "awaiting") return;
@@ -183,9 +287,33 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 	}, [status, pollSbpStatus]);
 
 	const handleManualConfirmation = useCallback(async () => {
-		if (hideManualConfirm) return;
-		await pollSbpStatus(true);
-	}, [hideManualConfirm, pollSbpStatus]);
+		if (hideManualConfirm || !qrData || status === "paid") return;
+		const alreadyPaid = await pollSbpStatus(true);
+		if (alreadyPaid) return;
+
+		setIsCheckingSbp(true);
+		try {
+			const confirmRes = await confirmFiscalSbpManual({
+				orderId: qrData.operationId,
+				...(orderId ? { qrId: orderId } : {}),
+				...(invoiceId ? { invoiceId } : {}),
+			});
+			if (confirmRes.ok && confirmRes.paid) {
+				setSbpCheckMessage(null);
+				handleConfirmPayment(confirmRes.paymentId ?? undefined);
+				return;
+			}
+			if (confirmRes.errorMessage) {
+				setSbpCheckMessage(confirmRes.errorMessage);
+				setTimeout(() => setSbpCheckMessage(null), 3500);
+			}
+		} catch (confirmErr: unknown) {
+			clientLogger.warn("useSbpPolling manual confirm failed", confirmErr, { module: "Billing" });
+			setSbpCheckMessage("Не удалось подтвердить оплату СБП на сервере");
+		} finally {
+			setIsCheckingSbp(false);
+		}
+	}, [hideManualConfirm, qrData, status, orderId, invoiceId, pollSbpStatus, handleConfirmPayment]);
 
 	const handleCopyLink = async () => {
 		if (!qrData) return;

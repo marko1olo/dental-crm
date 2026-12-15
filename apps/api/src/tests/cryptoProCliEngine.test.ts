@@ -372,23 +372,11 @@ PrivateKey: Present
 			assert.strictEqual(nativeBody.success, true);
 		});
 
-		it("GET /api/crypto/certificates and /api/cryptopro/native/certificates return 503 CSP_NOT_INSTALLED when not installed", async () => {
+		it("GET /api/cryptopro/native/certificates returns 503 CSP_NOT_INSTALLED when not installed", async () => {
 			const installed = await isCryptoProInstalled();
 			if (!installed) {
 				const app = Fastify();
 				await registerCryptoProNativeRoutes(app);
-
-				const response = await app.inject({
-					method: "GET",
-					url: "/api/crypto/certificates",
-					headers: authHeaders,
-				});
-
-				assert.strictEqual(response.statusCode, 503);
-				const body = JSON.parse(response.body);
-				assert.strictEqual(body.success, false);
-				assert.strictEqual(body.code, "CSP_NOT_INSTALLED");
-				assert.match(body.message, /КриптоПро CSP не обнаружен/);
 
 				const nativeRes = await app.inject({
 					method: "GET",
@@ -398,6 +386,7 @@ PrivateKey: Present
 				assert.strictEqual(nativeRes.statusCode, 503);
 				const nativeBody = JSON.parse(nativeRes.body);
 				assert.strictEqual(nativeBody.code, "CSP_NOT_INSTALLED");
+				assert.match(nativeBody.message, /КриптоПро CSP не обнаружен/);
 			}
 		});
 
@@ -466,13 +455,13 @@ PrivateKey: Present
 			assert.ok(res2.statusCode === 400 || res2.statusCode === 503);
 		});
 
-		it("GET /api/crypto/certificates/:thumbprint rejects invalid thumbprint with 400", async () => {
+		it("GET /api/cryptopro/native/certificates/:thumbprint rejects invalid thumbprint with 400", async () => {
 			const app = Fastify();
 			await registerCryptoProNativeRoutes(app);
 
 			const res = await app.inject({
 				method: "GET",
-				url: "/api/crypto/certificates/invalid-thumbprint-123",
+				url: "/api/cryptopro/native/certificates/invalid-thumbprint-123",
 				headers: authHeaders,
 			});
 			assert.strictEqual(res.statusCode, 400);

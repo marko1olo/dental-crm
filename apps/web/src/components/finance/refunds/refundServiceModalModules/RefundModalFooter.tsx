@@ -9,6 +9,7 @@ export interface RefundModalFooterProps {
 	readonly setActiveTab: (tab: RefundTabMode) => void;
 	readonly onClose: () => void;
 	readonly handleExecuteRefund: () => Promise<void>;
+	readonly onPrintReceipt?: (() => void | Promise<void>) | undefined;
 	readonly isProcessing: boolean;
 	readonly hasSelection: boolean;
 	readonly calculation: PartialRefundCalculationResult;
@@ -19,6 +20,7 @@ export const RefundModalFooter: React.FC<RefundModalFooterProps> = ({
 	setActiveTab,
 	onClose,
 	handleExecuteRefund,
+	onPrintReceipt,
 	isProcessing,
 	hasSelection: _hasSelection,
 	calculation,
@@ -65,7 +67,13 @@ export const RefundModalFooter: React.FC<RefundModalFooterProps> = ({
 						<DenteButton
 							type="button"
 							variant="secondary"
-							onClick={() => window.print()}
+							onClick={() => {
+								if (onPrintReceipt) {
+									void onPrintReceipt();
+								} else {
+									window.print();
+								}
+							}}
 						>
 							<Printer className="w-4 h-4 shrink-0" />
 							<span>Печать</span>

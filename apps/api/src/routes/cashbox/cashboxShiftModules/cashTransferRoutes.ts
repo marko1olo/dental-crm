@@ -2,8 +2,8 @@
  * cashTransferRoutes.ts — Cash Introduction & Cash Withdrawal Endpoints.
  *
  * Implements:
- * - POST /api/cash/cash-introduction & POST /api/fiscal/cash-in
- * - POST /api/cash/cash-withdrawal & POST /api/fiscal/cash-out
+ * - POST /api/cash/cash-introduction
+ * - POST /api/cash/cash-withdrawal
  *
  * Strict compliance with:
  * - Order 804n / 54-FZ cash transfer accounting
@@ -38,7 +38,7 @@ import type {
 
 export function registerCashTransferRoutes(app: FastifyInstance): void {
 	/**
-	 * 1. POST /api/cash/cash-introduction & POST /api/fiscal/cash-in
+	 * 1. POST /api/cash/cash-introduction
 	 * Служебное внесение наличных/разменной монеты в кассу.
 	 */
 	const handleCashIntroduction = async (
@@ -233,26 +233,18 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		return reply.send(response);
 	};
 
-	for (const path of [
-		"/api/cash/cash-introduction",
-		"/api/fiscal/cash-in",
-		"/api/finance/cash-in",
-		"/api/cashbox/operations/in",
-		"/api/billing/cash/in",
-	]) {
-		defineTenantMutation(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: { requireStaffToken: true },
-			idempotency: "optional_header",
-			handler: async ({ organizationId, tx, request, reply }) =>
-				handleCashIntroduction(request, reply, { organizationId, tx }),
-		});
-	}
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/cash/cash-introduction",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleCashIntroduction(request, reply, { organizationId, tx }),
+	});
 
 	/**
-	 * 2. POST /api/cash/cash-withdrawal & POST /api/fiscal/cash-out
+	 * 2. POST /api/cash/cash-withdrawal
 	 * Служебное изъятие / инкассация наличных из кассы.
 	 */
 	const handleCashWithdrawal = async (
@@ -466,23 +458,15 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		return reply.send(response);
 	};
 
-	for (const path of [
-		"/api/cash/cash-withdrawal",
-		"/api/fiscal/cash-out",
-		"/api/finance/cash-out",
-		"/api/cashbox/operations/out",
-		"/api/billing/cash/out",
-	]) {
-		defineTenantMutation(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: { requireStaffToken: true },
-			idempotency: "optional_header",
-			handler: async ({ organizationId, tx, request, reply }) =>
-				handleCashWithdrawal(request, reply, { organizationId, tx }),
-		});
-	}
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/cash/cash-withdrawal",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleCashWithdrawal(request, reply, { organizationId, tx }),
+	});
 
 	/**
 	 * 3. POST /api/cash/cash-transfer
@@ -624,7 +608,6 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				};
 			}
 
-			await assertAccountingPeriodOpen(tx, orgId, new Date());
 			// Deterministic lock order (ORDER BY id ASC FOR UPDATE) prevents PG 40P01 deadlocks
 			const orderedIds = [fromCashBoxId, toCashBoxId].sort();
 			const lockedBoxes = await tx

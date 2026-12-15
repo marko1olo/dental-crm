@@ -1,8 +1,7 @@
 import { createPaymentSchema } from "@dental/shared";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
-import { handleCashRefund } from "../cashbox/cashboxRefundRoutes.js";
 import {
 	handleFiscalQueueList,
 	handleFiscalQueueRetry,
@@ -75,8 +74,6 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		"/api/billing/payments",
 		"/api/payments",
 		"/api/finance/payments",
-		"/api/v1/billing/payments",
-		"/api/v1/finance/payments",
 	]) {
 		defineTenantMutation(app, {
 			method: "POST",
@@ -92,11 +89,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 	}
 
 	for (const path of [
-		"/api/billing/invoices/:id/payments",
 		"/api/invoices/:id/pay",
-		"/api/v1/invoices/:id/pay",
-		"/api/invoices/:id/payments",
-		"/api/v1/billing/invoices/:id/payments",
 	]) {
 		defineTenantMutation(app, {
 			method: "POST",
@@ -126,11 +119,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		permission: "finance.write",
 		authOptions: BILLING_AUTH_OPTIONS,
 		schema: billingPaymentMutationSchema,
-		handler: async ({ request, reply }) =>
-			handleFiscalQueueRetry(
-				request as FastifyRequest<{ Params: { id: string } }>,
-				reply,
-			),
+		handler: async ({ request, reply }) => handleFiscalQueueRetry(request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",

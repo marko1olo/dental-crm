@@ -565,7 +565,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 		// -------------------------------------------------------------------------
 		const openShiftRes = await app.inject({
 			method: "POST",
-			url: "/api/cash/cash-box-all-open",
+			url: "/api/cashbox/shift/open",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": adminStaffToken,
@@ -716,7 +716,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 		// Закрываем смену кассы со снятием Z-отчета
 		const closeShiftRes = await app.inject({
 			method: "POST",
-			url: "/api/cash/cash-box-all-closing",
+			url: "/api/cashbox/shift/close",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": adminStaffToken,

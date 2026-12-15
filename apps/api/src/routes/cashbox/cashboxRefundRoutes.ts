@@ -190,15 +190,6 @@ export async function handleCashRefund(
 export async function registerCashboxRefundRoutes(app: FastifyInstance): Promise<void> {
 	defineTenantMutation(app, {
 		method: "POST",
-		path: "/api/cash/refund",
-		permission: "finance.write",
-		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
-		handler: async ({ organizationId, tx, request, reply }) =>
-			handleCashRefund(request, reply, { organizationId, tx }),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
 		path: "/api/cashbox/refund",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },

@@ -229,14 +229,6 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		idempotency: "optional_header",
 		handler: handleClinicalTaskStatusUpdate,
 	});
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/clinical/tasks/:taskId",
-		permission: "clinical.write",
-		authOptions: CLINICAL_TREATMENT_AUTH,
-		idempotency: "optional_header",
-		handler: handleClinicalTaskStatusUpdate,
-	});
 
 	// COMPETITOR FEATURE #47: crm::конструктор_типов_задач_без_привязки_к_визиту
 	defineTenantQuery(app, {

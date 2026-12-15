@@ -311,26 +311,20 @@ export function registerAppointmentStatusRoutes(
 	const authOptions = {
 		allowClinicTokenWithoutStaff: true,
 		allowAdminSecretBypass: true,
+		distinguishExpiredClinicToken: true,
 	} as const;
 
-	for (const route of [
-		{ method: "PATCH" as const, path: "/api/appointments/:appointmentId/status" },
-		{ method: "PUT" as const, path: "/api/appointments/:appointmentId/status" },
-		{ method: "PUT" as const, path: "/api/schedule/appointments/:appointmentId/status" },
-		{ method: "PATCH" as const, path: "/api/schedule/appointments/:appointmentId/status" },
-	]) {
-		defineTenantMutation(app, {
-			method: route.method,
-			path: route.path,
-			permission: "schedule.write",
-			authOptions,
-			idempotency: "optional_header",
-			handler: async ({ organizationId, tx, request, reply }) =>
-				statusHandler(
-					request as FastifyRequest<{ Params: AppointmentIdParams }>,
-					reply,
-					{ organizationId, tx },
-				),
-		});
-	}
+	defineTenantMutation(app, {
+		method: "PATCH",
+		path: "/api/appointments/:appointmentId/status",
+		permission: "schedule.write",
+		authOptions,
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
+			statusHandler(
+				request as FastifyRequest<{ Params: AppointmentIdParams }>,
+				reply,
+				{ organizationId, tx },
+			),
+	});
 }

@@ -802,6 +802,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 	const authOptions = {
 		allowClinicTokenWithoutStaff: true,
 		allowAdminSecretBypass: true,
+		distinguishExpiredClinicToken: true,
 	} as const;
 
 	defineTenantQuery(app, {
@@ -823,18 +824,6 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		authOptions,
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleGetNextFreeSlots(request, reply, organizationId, tx),
-	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/schedule",
-		permission: "schedule.read",
-		authOptions,
-		handler: async ({ principal, organizationId, tx, request, reply }) =>
-			handleGetAppointments(
-				request as FastifyRequest<{ Querystring: AppointmentQueryParams }>,
-				reply,
-				{ organizationId, tx, principal },
-			),
 	});
 	defineTenantQuery(app, {
 		method: "GET",
@@ -884,46 +873,6 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 				{ organizationId, tx },
 			),
 	});
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/appointments/:appointmentId",
-		permission: "schedule.write",
-		authOptions,
-		idempotency: "optional_header",
-		handler: async ({ organizationId, tx, request, reply }) =>
-			updateAppointmentHandler(
-				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
-				reply,
-				{ organizationId, tx },
-			),
-	});
 
 	registerAppointmentStatusRoutes(app, updateAppointmentHandler);
-
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/schedule/appointments/:appointmentId",
-		permission: "schedule.write",
-		authOptions,
-		idempotency: "optional_header",
-		handler: async ({ organizationId, tx, request, reply }) =>
-			updateAppointmentHandler(
-				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
-				reply,
-				{ organizationId, tx },
-			),
-	});
-	defineTenantMutation(app, {
-		method: "PATCH",
-		path: "/api/schedule/appointments/:appointmentId",
-		permission: "schedule.write",
-		authOptions,
-		idempotency: "optional_header",
-		handler: async ({ organizationId, tx, request, reply }) =>
-			updateAppointmentHandler(
-				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
-				reply,
-				{ organizationId, tx },
-			),
-	});
 }

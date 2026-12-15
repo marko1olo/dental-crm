@@ -287,7 +287,7 @@ async function setupPageMocks(page, theme) {
     if (url.includes('/api/schedule/appointments')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([MOCK_APPOINTMENT]) });
     }
-    if (url.includes('/api/v1/copilot/nudges')) {
+    if (url.includes('/api/agent/nudges')) {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',

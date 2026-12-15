@@ -6,6 +6,12 @@ import {
 	documentTemplates,
 	documentTemplateVariables,
 } from "../../db/schema.js";
+import { getRequestIdentity } from "../../security/identity.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import {
+	clinicalDocKinds,
+	isReceptionistAllowedPrimaryDoc,
+} from "../documents/query.js";
 import {
 	ALL_DOCUMENT_TEMPLATE_VARIABLES,
 	resolveFallbackStatutoryTemplateByIdentifier,
@@ -20,6 +26,49 @@ const DOC_TEMPLATES_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
 } as const;
+
+const CLINICAL_TEMPLATE_PREFIXES = [
+	"ids_",
+	"medplan",
+	"outpatient-card",
+	"orthodontic-card",
+	"x-ray",
+	"anketa_",
+	"otkaz_",
+	"dental-work-order",
+	"protocol_",
+] as const;
+
+function isClinicalDocumentTemplate(template: {
+	categoryId?: number | null | undefined;
+	systemAlias?: string | null | undefined;
+	type?: string | null | undefined;
+	isXrayIds?: boolean | null | undefined;
+	isEgisz?: boolean | null | undefined;
+}): boolean {
+	const alias = (template.systemAlias ?? "").trim().toLowerCase();
+	if (alias && clinicalDocKinds.has(alias)) return true;
+	if (template.categoryId != null && template.categoryId !== 1) return true;
+	if (template.isXrayIds || template.isEgisz || template.type === "consent") return true;
+	return CLINICAL_TEMPLATE_PREFIXES.some((prefix) => alias.startsWith(prefix));
+}
+
+function isTemplateBlockedForNonClinicalStaff(
+	template: {
+		categoryId?: number | null | undefined;
+		systemAlias?: string | null | undefined;
+		type?: string | null | undefined;
+		isXrayIds?: boolean | null | undefined;
+		isEgisz?: boolean | null | undefined;
+	},
+	role: string | null,
+	hasClinicalAccess: boolean,
+): boolean {
+	if (!role || hasClinicalAccess) return false;
+	if (!isClinicalDocumentTemplate(template)) return false;
+	const alias = (template.systemAlias ?? "").trim();
+	return !isReceptionistAllowedPrimaryDoc(alias, role);
+}
 
 /**
  * Маршруты каталога переменных, списка 10 рубрик Минздрава РФ и чтения шаблона документа
@@ -148,9 +197,19 @@ export async function registerTemplateCrudRoutes(
 				.where(whereClause)
 				.orderBy(asc(documentTemplates.name));
 
+			const identity = getRequestIdentity(request);
+			const access = evaluateClinicalAccess(identity.role, {
+				clinicalRole: identity.clinicalRole ?? null,
+				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+				specialties: identity.specialties ?? null,
+			});
+			const visibleTemplates = templatesList.filter(
+				(t) => !isTemplateBlockedForNonClinicalStaff(t, identity.role, access.hasClinicalAccess),
+			);
+
 			// Группировка по 10 категориям
 			const categoriesWithTemplates = categories.map((cat) => {
-				const catTemplates = templatesList.filter(
+				const catTemplates = visibleTemplates.filter(
 					(t) => t.categoryId === cat.id,
 				);
 				return {
@@ -164,9 +223,9 @@ export async function registerTemplateCrudRoutes(
 
 			return reply.send({
 				ok: true,
-				totalCount: templatesList.length,
+				totalCount: visibleTemplates.length,
 				categories: categoriesWithTemplates,
-				templates: templatesList,
+				templates: visibleTemplates,
 			});
 		},
 	});
@@ -191,6 +250,27 @@ export async function registerTemplateCrudRoutes(
 				});
 			}
 			const identifier = parsedParams.data.id;
+			const identity = getRequestIdentity(request);
+			const access = evaluateClinicalAccess(identity.role, {
+				clinicalRole: identity.clinicalRole ?? null,
+				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+				specialties: identity.specialties ?? null,
+			});
+			if (
+				isTemplateBlockedForNonClinicalStaff(
+					{ systemAlias: identifier },
+					identity.role,
+					access.hasClinicalAccess,
+				)
+			) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.document.template.read",
+					role: identity.role,
+					message:
+						"Доступ к медицинскому клиническому шаблону ограничен 152-ФЗ и 323-ФЗ ст. 13.",
+				});
+			}
 
 			const conditions: SQL[] = [];
 			if (UUID_REGEX.test(identifier)) {
@@ -222,6 +302,21 @@ export async function registerTemplateCrudRoutes(
 				const fallbackTemplate =
 					resolveFallbackStatutoryTemplateByIdentifier(identifier);
 				if (fallbackTemplate) {
+					if (
+						isTemplateBlockedForNonClinicalStaff(
+							fallbackTemplate,
+							identity.role,
+							access.hasClinicalAccess,
+						)
+					) {
+						return reply.code(403).send({
+							error: "PermissionDenied",
+							permission: "clinical.document.template.read",
+							role: identity.role,
+							message:
+								"Доступ к медицинскому клиническому шаблону ограничен 152-ФЗ и 323-ФЗ ст. 13.",
+						});
+					}
 					return reply.send({
 						ok: true,
 						template: fallbackTemplate,
@@ -231,6 +326,22 @@ export async function registerTemplateCrudRoutes(
 				return reply.code(404).send({
 					error: "TemplateNotFound",
 					message: `Шаблон документа с идентификатором «${identifier}» не найден в библиотеке клиники.`,
+				});
+			}
+
+			if (
+				isTemplateBlockedForNonClinicalStaff(
+					template,
+					identity.role,
+					access.hasClinicalAccess,
+				)
+			) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.document.template.read",
+					role: identity.role,
+					message:
+						"Доступ к медицинскому клиническому шаблону ограничен 152-ФЗ и 323-ФЗ ст. 13.",
 				});
 			}
 

@@ -428,7 +428,7 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 		// Open cash shifts
 		const openRes = await app.inject({
 			method: "POST",
-			url: "/api/cash/cash-box-all-open",
+			url: "/api/cashbox/shift/open",
 			headers: {
 				...headers,
 				"Idempotency-Key": randomUUID(),
@@ -462,7 +462,7 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 		// Mandate 8e: closing shifts with active visits must NOT block with 409; returns 200 + unfinishedVisitsWarning
 		const closeRes = await app.inject({
 			method: "POST",
-			url: "/api/cash/cash-box-all-closing",
+			url: "/api/cashbox/shift/close",
 			headers: {
 				...headers,
 				"Idempotency-Key": randomUUID(),

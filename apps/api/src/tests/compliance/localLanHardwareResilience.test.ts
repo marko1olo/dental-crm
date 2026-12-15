@@ -492,11 +492,11 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 	it("3.3 POST /api/telephony/asterisk/ami-event processes local PBX ringing and matches patient card", async () => {
 		const response = await app.inject({
 			method: "POST",
-			url: `/api/telephony/${ORG_A_ID}/asterisk/ami-event`,
+			url: "/api/telephony/asterisk/ami-event",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000104",
+				"idempotency-key": "00000000-0000-7000-8000-000000000303",
 			},
 			payload: {
 				event: "Ringing",
@@ -522,7 +522,7 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000104",
+				"idempotency-key": "00000000-0000-7000-8000-000000000304",
 			},
 			payload: { forceCloudFallback: true },
 		});
@@ -559,7 +559,7 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000104",
+				"idempotency-key": "00000000-0000-7000-8000-000000000305",
 			},
 			payload: { forceCloudFallback: false },
 		});

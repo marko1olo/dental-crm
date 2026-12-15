@@ -51,10 +51,10 @@ const LATIN = /[A-Za-z]/;
 /** Следующий шаг: повелительный глагол, а не констатация отказа. */
 const NEXT_STEP = /Войдите|войдите|Откройте|откройте|Обратитесь|Позовите/;
 
-const ROUTES: Array<{ method: "POST" | "PATCH" | "PUT"; url: string }> = [
+const ROUTES: Array<{ method: "POST" | "PATCH"; url: string }> = [
 	{ method: "POST", url: "/api/appointments" },
 	{ method: "PATCH", url: `/api/appointments/${APPOINTMENT}` },
-	{ method: "PUT", url: `/api/schedule/appointments/${APPOINTMENT}` },
+	{ method: "PATCH", url: `/api/appointments/${APPOINTMENT}/status` },
 ];
 
 describe("отказ расписания объяснён администратору", () => {
@@ -71,7 +71,7 @@ describe("отказ расписания объяснён администра�
 	});
 
 	async function refusal(
-		route: { method: "POST" | "PATCH" | "PUT"; url: string },
+		route: { method: "POST" | "PATCH"; url: string },
 		token: string | null,
 	): Promise<{ statusCode: number; error: string; message: string }> {
 		const headers: Record<string, string> = {

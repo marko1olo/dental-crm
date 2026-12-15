@@ -86,10 +86,9 @@ function readStringArrayProp(record: Record<string, unknown>, key: string): stri
 export async function registerAgentProactiveAndNudgeRoutes(
 	server: FastifyInstance,
 ): Promise<void> {
-	for (const endpoint of ["/api/agent/nudges", "/api/v1/copilot/nudges"]) {
 		defineTenantQuery(server, {
 			method: "GET",
-			path: endpoint,
+			path: "/api/agent/nudges",
 			permission: "agent.read",
 			authOptions: PROACTIVE_AUTH_OPTIONS,
 			handler: async ({ tx, principal, organizationId, request, reply }) => {
@@ -182,12 +181,10 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 			},
 		});
-	}
 
-	for (const endpoint of ["/api/agent/dismiss-nudge", "/api/v1/copilot/dismiss-nudge"]) {
 		defineTenantMutation(server, {
 			method: "POST",
-			path: endpoint,
+			path: "/api/agent/dismiss-nudge",
 			permission: "agent.write",
 			authOptions: PROACTIVE_AUTH_OPTIONS,
 			idempotency: "optional_header",
@@ -227,7 +224,6 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 			},
 		});
-	}
 
 	defineTenantQuery(server, {
 		method: "GET",
@@ -442,10 +438,9 @@ export async function registerAgentProactiveAndNudgeRoutes(
 			},
 		});
 
-	for (const endpoint of ["/api/agent/proactive/approve", "/api/v1/copilot/proactive/approve"]) {
 		defineTenantMutation(server, {
 			method: "POST",
-			path: endpoint,
+			path: "/api/agent/proactive/approve",
 			permission: "agent.write",
 			authOptions: PROACTIVE_AUTH_OPTIONS,
 			idempotency: "optional_header",
@@ -599,12 +594,10 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 			},
 		});
-	}
 
-	for (const endpoint of ["/api/agent/proactive/reject", "/api/v1/copilot/proactive/reject"]) {
 		defineTenantMutation(server, {
 			method: "POST",
-			path: endpoint,
+			path: "/api/agent/proactive/reject",
 			permission: "agent.write",
 			authOptions: PROACTIVE_AUTH_OPTIONS,
 			idempotency: "optional_header",
@@ -650,12 +643,10 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 			},
 		});
-	}
 
-	for (const endpoint of ["/api/agent/proactive/dismiss-alert", "/api/v1/copilot/proactive/dismiss-alert"]) {
 		defineTenantMutation(server, {
 			method: "POST",
-			path: endpoint,
+			path: "/api/agent/proactive/dismiss-alert",
 			permission: "agent.write",
 			authOptions: PROACTIVE_AUTH_OPTIONS,
 			idempotency: "optional_header",
@@ -707,7 +698,6 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 			},
 		});
-	}
 
 	defineTenantMutation(server, {
 		method: "POST",

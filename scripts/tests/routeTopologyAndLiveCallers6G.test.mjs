@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadKnownDeadRoutes, loadMaxMultipleImplementations } from "../check-staged-safety.mjs";
 import { parseFastifyRouteTree } from "../lib/api-route-census.mjs";
 import {
@@ -293,23 +296,175 @@ test("H-57B part 3: deleted 2FP lab & egisz/outbox aliases are removed while can
 	}
 });
 
+test("H-57B part 3b: deleted 2FP schedule, telephony, staff, recall, sbp, tasks, cash & document-templates aliases are not registered in createDenteApiApp()", () => {
+	const deletedPart3bAliases = [
+		// Appointments / schedule
+		"GET /api/schedule",
+		"PUT /api/appointments/:param",
+		"PUT /api/schedule/appointments/:param",
+		"PATCH /api/schedule/appointments/:param",
+		"PUT /api/appointments/:param/status",
+		"PUT /api/schedule/appointments/:param/status",
+		"PATCH /api/schedule/appointments/:param/status",
+		// Telephony non-webhook :organizationId aliases & /outbound
+		"GET /api/telephony/:param/missed-calls",
+		"GET /api/telephony/:param/calls",
+		"PATCH /api/telephony/:param/calls/:param",
+		"POST /api/telephony/:param/calls/:param/transcript",
+		"POST /api/telephony/:param/outbound-call",
+		"POST /api/telephony/:param/outbound",
+		"POST /api/telephony/outbound",
+		"POST /api/telephony/:param/sip/credentials",
+		"GET /api/telephony/:param/sip/status",
+		"POST /api/telephony/:param/sip/failover",
+		"POST /api/telephony/:param/asterisk/ami-event",
+		"POST /api/telephony/:param/sip/transfer",
+		"GET /api/telephony/:param/lookup",
+		"GET /api/telephony/:param/lookup-caller",
+		"POST /api/telephony/:param/calls/answer",
+		"POST /api/telephony/:param/calls/end",
+		"POST /api/telephony/:param/calls/cleanup-stale",
+		"GET /api/telephony/:param/recordings/:param/stream",
+		"GET /api/telephony/:param/recordings/:param",
+		"GET /api/telephony/:param/recordings/stream",
+		"POST /api/telephony/:param/providers/:param/click-to-call",
+		"POST /api/telephony/:param/providers/:param/probe",
+		// Other 0-caller / test-only 2FP aliases (05C L69)
+		"GET /api/my-earnings",
+		"POST /api/billing/sbp/verify-payload",
+		"PATCH /api/patients/recall-candidates/:param/status",
+		"POST /api/patients/recall-candidates/:param/status",
+		"POST /api/recalls/:param/status",
+		"DELETE /api/staff/:param",
+		"PUT /api/clinical/tasks/:param",
+		"GET /api/documents/templates",
+		"GET /api/documents/templates/:param",
+		"POST /api/cash/refund",
+	];
+
+	const canonicalRoutes = [
+		"GET /api/appointments",
+		"PATCH /api/appointments/:param",
+		"PATCH /api/appointments/:param/status",
+		"GET /api/telephony/missed-calls",
+		"GET /api/telephony/calls",
+		"PATCH /api/telephony/calls/:param",
+		"POST /api/telephony/calls/:param/transcript",
+		"POST /api/telephony/outbound-call",
+		"POST /api/telephony/sip/credentials",
+		"GET /api/telephony/sip/status",
+		"POST /api/telephony/sip/failover",
+		"POST /api/telephony/asterisk/ami-event",
+		"POST /api/telephony/sip/transfer",
+		"GET /api/telephony/lookup",
+		"POST /api/telephony/calls/answer",
+		"POST /api/telephony/calls/end",
+		"POST /api/telephony/calls/cleanup-stale",
+		"GET /api/telephony/recordings/:param/stream",
+		"GET /api/telephony/recordings/:param",
+		"GET /api/telephony/recordings/stream",
+		"POST /api/telephony/providers/:param/click-to-call",
+		"POST /api/telephony/providers/:param/probe",
+		// External webhooks with :organizationId remain registered
+		"POST /api/telephony/:param/webhook",
+		"POST /api/telephony/:param/webhook/async",
+		"POST /api/telephony/:param/sms/webhook",
+		"POST /api/telephony/:param/providers/:param/webhook",
+		// Canonical endpoints for other domains
+		"GET /api/doctor/my-earnings",
+		"POST /api/sbp/verify-payload",
+		"PATCH /api/recalls/:param/status",
+		"DELETE /api/settings/staff/:param",
+		"PATCH /api/clinical/tasks/:param",
+		"GET /api/clinical/tasks",
+		"GET /api/document-templates",
+		"GET /api/document-templates/:param",
+		"POST /api/cashbox/refund",
+	];
+
+	// 1. Static server AST check
+	const server = collectServerRoutes();
+	const staticKeys = new Set(server.routes.map((r) => `${r.method} ${r.path}`));
+	for (const alias of deletedPart3bAliases) {
+		assert.equal(
+			staticKeys.has(alias),
+			false,
+			`Deleted H-57B part 3b 2FP alias still in static server routes: ${alias}`,
+		);
+	}
+
+	// 2. Live createDenteApiApp() route table check
+	const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+	const serverTsUrl = pathToFileURL(path.join(repoRoot, "apps", "api", "src", "server.ts")).href;
+	const censusUrl = pathToFileURL(path.join(repoRoot, "scripts", "lib", "api-route-census.mjs")).href;
+	const marker = "__H57B3B_LIVE_ROUTES__";
+	const loader = [
+		`import { randomUUID } from "node:crypto";`,
+		`import { clearDevelopmentEscapes, collectRouteTable } from ${JSON.stringify(censusUrl)};`,
+		`await clearDevelopmentEscapes();`,
+		`process.env.NODE_ENV = "development";`,
+		`if (!process.env.AUTH_TOKEN_SECRET?.trim()) process.env.AUTH_TOKEN_SECRET = "h57b3b-" + randomUUID();`,
+		`const mod = await import(${JSON.stringify(serverTsUrl)});`,
+		`const app = await mod.createDenteApiApp({ startTelegramWorker: false, startCommunicationWorker: false, startMigrationWorker: false });`,
+		`await app.ready();`,
+		`const table = collectRouteTable(app);`,
+		`await app.close();`,
+		`process.stdout.write(${JSON.stringify(marker)} + JSON.stringify(table) + ${JSON.stringify(marker)});`,
+		`process.exit(0);`,
+	].join("\n");
+
+	const rawOut = execFileSync(
+		process.execPath,
+		["--max-old-space-size=2048", "--import", "tsx", "--input-type=module", "-e", loader],
+		{
+			cwd: repoRoot,
+			encoding: "utf8",
+			maxBuffer: 16 * 1024 * 1024,
+			stdio: ["ignore", "pipe", "pipe"],
+		},
+	);
+	const startIdx = rawOut.indexOf(marker);
+	const endIdx = rawOut.lastIndexOf(marker);
+	assert.ok(startIdx >= 0 && endIdx > startIdx, "Failed to collect live routes from createDenteApiApp()");
+	const liveTable = JSON.parse(rawOut.slice(startIdx + marker.length, endIdx));
+	const liveKeys = new Set(
+		liveTable
+			.filter((entry) => entry.method !== "HEAD")
+			.map((entry) => `${entry.method} ${normalizeRoutePath(entry.routePath)}`),
+	);
+
+	for (const alias of deletedPart3bAliases) {
+		assert.equal(
+			liveKeys.has(alias),
+			false,
+			`Deleted H-57B part 3b 2FP alias still registered in createDenteApiApp(): ${alias}`,
+		);
+	}
+	for (const canonical of canonicalRoutes) {
+		assert.ok(
+			liveKeys.has(canonical),
+			`Canonical route missing in createDenteApiApp(): ${canonical}`,
+		);
+	}
+});
+
 test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-callers.mjs не растут и соответствуют 05C", () => {
 	// BOY-SCOUT CONTRACT (8bf / 05C / ЧАСТЬ 16):
 	// 1. НИКОГДА не дописывайте новые маршруты-сироты в KNOWN_DEAD_ROUTES, чтобы заглушить гейт!
 	// 2. Нашли лишний 2FP-алиас или недовязанный роут -> подключите *Api.ts + UI (или удалите клон через 2FP)
-	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (494) вниз.
-	// 3. Не размножайте дублирующие fetch() мимо *Api.ts — потолок дублей (324) движется только вниз!
+	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (477) вниз.
+	// 3. Не размножайте дублирующие fetch() мимо *Api.ts — потолок дублей (323) движется только вниз!
 	const deadSet = loadKnownDeadRoutes();
 	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 494,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 494, стало ${deadSet.size}). ` +
+		deadSet.size > 0 && deadSet.size <= 477,
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 477, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(
-		maxMulti !== null && maxMulti <= 324,
-		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 324, стало ${maxMulti}). ` +
+		maxMulti !== null && maxMulti <= 323,
+		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 323, стало ${maxMulti}). ` +
 			"Запрещено поднимать потолок клиентских дублей — консолидируй вызовы в *Api.ts (05C H-57C)!",
 	);
 

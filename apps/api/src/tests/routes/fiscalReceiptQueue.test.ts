@@ -128,7 +128,7 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 
 		const response = await app.inject({
 			method: "POST",
-			url: "/api/billing/fiscalize-receipt",
+			url: "/api/fiscal/receipts",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
@@ -188,7 +188,7 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		const mutationId = `mut-offline-${Date.now()}`;
 		const response = await app.inject({
 			method: "POST",
-			url: "/api/billing/fiscalize-receipt",
+			url: "/api/fiscal/receipts",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
@@ -362,7 +362,7 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		process.env.KKM_FORCE_OFFLINE = "1";
 		const orgARes = await app.inject({
 			method: "POST",
-			url: "/api/billing/fiscalize-receipt",
+			url: "/api/fiscal/receipts",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,

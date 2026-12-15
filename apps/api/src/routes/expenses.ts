@@ -176,12 +176,11 @@ const EXPENSE_AUTH_OPTIONS = {
 } as const;
 
 export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
-	// 1. GET /api/v1/expenses & /api/expenses
-	const registerListExpenses = (path: string) => {
-		defineTenantQuery(server, {
-			path,
-			permission: "finance.read",
-			authOptions: EXPENSE_AUTH_OPTIONS,
+	// 1. GET /api/expenses
+	defineTenantQuery(server, {
+		path: "/api/expenses",
+		permission: "finance.read",
+		authOptions: EXPENSE_AUTH_OPTIONS,
 			query: async ({ tx, principal, request, reply }) => {
 				const organizationId = principal.organizationId;
 				const parsed = listExpensesQuerySchema.safeParse(request.query);
@@ -226,19 +225,14 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 
 				return { data: filtered, total: filtered.length };
 			},
-		});
-	};
+	});
 
-	registerListExpenses("/api/v1/expenses");
-	registerListExpenses("/api/expenses");
-
-	// 2. POST /api/v1/expenses & /api/expenses
-	const registerCreateExpense = (path: string) => {
-		defineTenantMutation(server, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: EXPENSE_AUTH_OPTIONS,
+	// 2. POST /api/expenses
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/api/expenses",
+		permission: "finance.write",
+		authOptions: EXPENSE_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, request, reply }) => {
 				const organizationId = principal.organizationId;
@@ -374,18 +368,13 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				reply.status(201);
 				return { success: true, data: rowToExpenseRecord(operation, clinicTz) };
 			},
-		});
-	};
+	});
 
-	registerCreateExpense("/api/v1/expenses");
-	registerCreateExpense("/api/expenses");
-
-	// 3. GET /api/v1/expenses/summary & /api/expenses/summary
-	const registerExpensesSummary = (path: string) => {
-		defineTenantQuery(server, {
-			path,
-			permission: "finance.read",
-			authOptions: EXPENSE_AUTH_OPTIONS,
+	// 3. GET /api/expenses/summary
+	defineTenantQuery(server, {
+		path: "/api/expenses/summary",
+		permission: "finance.read",
+		authOptions: EXPENSE_AUTH_OPTIONS,
 			query: async ({ tx, principal, request, reply }) => {
 				const organizationId = principal.organizationId;
 				const parsed = summaryQuerySchema.safeParse(request.query);
@@ -468,21 +457,17 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					},
 				};
 			},
-		});
-	};
+	});
 
-	registerExpensesSummary("/api/v1/expenses/summary");
-	registerExpensesSummary("/api/expenses/summary");
-
-	// 4. DELETE /api/v1/expenses/:id & /api/expenses/:id
+	// 4. DELETE /api/expenses/:id
 	// Мандат безопасности [SEC-06]: удаление расхода разрешено строго ролям owner / admin / administrator
 	// и сопровождается обязательной фиксацией в журнале аудита audit_events в единой транзакции.
-	const registerDeleteExpense = (path: string) => {
-		defineTenantMutation(server, {
-			method: "DELETE",
-			path,
-			permission: "finance.write",
-			authOptions: EXPENSE_AUTH_OPTIONS,
+	// door-validation: none — удаление расхода по URL-параметру :id без тела запроса
+	defineTenantMutation(server, {
+		method: "DELETE",
+		path: "/api/expenses/:id",
+		permission: "finance.write",
+		authOptions: EXPENSE_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, request, reply }) => {
 				if (
@@ -656,11 +641,5 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 
 				return { success: true };
 			},
-		});
-	};
-
-	// door-validation: none — удаление расхода по URL-параметру :id без тела запроса
-	registerDeleteExpense("/api/v1/expenses/:id");
-	// door-validation: none — удаление расхода по URL-параметру :id без тела запроса
-	registerDeleteExpense("/api/expenses/:id");
+	});
 };

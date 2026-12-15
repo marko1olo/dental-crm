@@ -501,18 +501,16 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 		};
 	};
 
-	for (const path of ["/api/installments/tranches/:id/pay", "/api/installment-payments/:id/pay"] as const) {
-		defineTenantMutation(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: { requireStaffToken: true },
-			idempotency: "domain_managed",
-			paramsSchema: trancheIdParamsSchema,
-			bodySchema: payTrancheBodySchema,
-			validationErrorCode: "ValidationError",
-			validationErrorMessage: "Некорректные параметры оплаты транша рассрочки.",
-			handler: handlePayTranche,
-		});
-	}
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/installments/tranches/:id/pay",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "domain_managed",
+		paramsSchema: trancheIdParamsSchema,
+		bodySchema: payTrancheBodySchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректные параметры оплаты транша рассрочки.",
+		handler: handlePayTranche,
+	});
 }

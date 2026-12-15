@@ -1,6 +1,6 @@
-# 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 494`), Динамические `fetch(url)` (`314 → 16`), Клиентские Дубли (`324`) и `Wire to UI` (`H-57` / `MINE-44`)
+# 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 477`), Динамические `fetch(url)` (`314 → 16`), Клиентские Дубли (`323`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Статус:** 🟡 PARTIAL (**`H-57` Этап А `2647f6cbfd` ✅ + `H-57A` & `H-57B` ч.1 `fb018d25` ✅ + `H-57B` ч.2 & `MINE-44` Архитектурный `--live` аудит ✅ + `H-57B` ч.3a ✅ + `H-57C ч.1 ✅` (`2026-12-15`):** консолидированы 4 клиентские цепочки `#16 uiPreferencesApi`, `#18 sterilizerEquipmentFormApi`, `#19 scheduleApi`, `#13 documentsApi`, 22 файла, `-25` долга); в работе: `H-57B ч.3b/4a/4b`, остаток `H-57C` и `H-57D`).
+> **Статус:** 🟡 PARTIAL (**`H-57` Этап А `2647f6cbfd` ✅ + `H-57A` & `H-57B` ч.1 `fb018d25` ✅ + `H-57B` ч.2 & `MINE-44` `--live` аудит ✅ + `H-57B` ч.3a ✅ (`1f8dbe58c5`) + `H-57B` ч.3b/4a/4b ✅ + `H-57C ч.1` ✅ (`73875767b1`)**; в работе: остаток `H-57C`, `H-57D1` `/api/auth/*` `-7` и `H-65`).
 > **Диспетчер:** [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) | [`05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md#L239-L261) | Карточка: [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) (`H-57`) | Реестр: [`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md).
 
 ---
@@ -17,10 +17,10 @@
 | Файлов клиента просмотрено | `10 004 → 10 076` | **10 116** | `web=10 020`, `electron=68`, `android=9` (нативные без `assets/public`), `cloud-relay=15`, `cli/packages=4` |
 | Вызовов `fetch` (+ вне `fetch`) | `1 324` (+ `529`) | **1 323** (+ **616**) | `+41` тестовых; `+87` ссылок с `cloud-relay`, `bin`, `n8n` |
 | Легитимных внешних/служебных поверхностей (`classifySurface`) | `91` | **113** | Полная раскладка по 14 честным категориям (Класс A ниже) |
-| **Внутренних маршрутов без вызывающего (`KNOWN_DEAD_ROUTES`)** | `665 → 565 → 517` | **494** (`-23` ч.3a, итого `-171`) | `EXIT=0`, храповик затянут строго вниз (`-19` `lab/*` + `-4` `egisz/outbox/*` 2FP-алиасов после миграции `14` старых API-тестов в `H-57B ч.3a`) |
+| **Внутренних маршрутов без вызывающего (`KNOWN_DEAD_ROUTES`)** | `665 → 565 → 517 → 494` | **477** (`-17` ч.3b, итого `-188`; плюс снесены `106` `--live` 2FP-алиасов ч.3b/4a/4b) | `EXIT=0`, затянуто вниз (`39` в ч.3b + `31` в ч.4a + `53` в ч.4b 2FP-алиасов; довязаны `POST /api/fiscal/refund` и `GET/POST /api/fiscal/sbp-status` ч.4a; `--live` Fastify `1952 → 1868`) |
 | **`fetch(url)` с неразобранным адресом (`dynFetchCount`)** | `314 → 19` | **16** (`-95%`) | Добиты default-param wrapper (`opgModelStorage.ts:179`), `useClinicMutation` (`useStaffChairScheduleDrafts.ts:64`), и внешние не-API зонды (`networkDeviceScanner`, 1C OData) |
 | Вызовов с неразобранным HTTP-методом | `7 → 0` | **0** | `100%` чистота |
-| Маршрутов с мульти-вызовами на клиенте (`H-57C`) | `302 → 313` | **322** (`181` с >1 прямым `fetch`) | `+9` из-за включения ссылок `cloud-relay/src` (напр. `POST /api/max/webhook`, `GET /api/health`) |
+| Маршрутов с мульти-вызовами на клиенте (`H-57C`) | `302 → 313 → 324` | **323** (`MAX_MULTIPLE_IMPLEMENTATIONS = 323`) | `-1` после чистки `H-57B ч.4a/4b` (`-30` долга `quality-ratchet`) |
 
 ---
 

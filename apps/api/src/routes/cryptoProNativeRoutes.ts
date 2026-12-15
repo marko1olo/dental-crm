@@ -400,10 +400,10 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 	};
 
 	/**
-	 * GET /api/crypto/certificates & GET /api/cryptopro/native/certificates
+	 * GET /api/cryptopro/native/certificates
 	 * Получение списка установленных сертификатов УКЭП с фильтрацией по текущей клинике/врачу.
 	 */
-	for (const path of ["/api/crypto/certificates", "/api/cryptopro/native/certificates"] as const) {
+	for (const path of ["/api/cryptopro/native/certificates"] as const) {
 		defineStreamRoute(app, {
 			method: "GET",
 			path,
@@ -503,10 +503,9 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 	};
 
 	/**
-	 * GET /api/crypto/certificates/:thumbprint & GET /api/cryptopro/native/certificates/:thumbprint
+	 * GET /api/cryptopro/native/certificates/:thumbprint
 	 */
 	for (const path of [
-		"/api/crypto/certificates/:thumbprint",
 		"/api/cryptopro/native/certificates/:thumbprint",
 	] as const) {
 		defineStreamRoute(app, {

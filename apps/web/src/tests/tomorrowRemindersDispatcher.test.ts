@@ -170,8 +170,15 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 
 	test("3.1. buildAppointmentActionLinks formats valid confirm and reschedule URLs", () => {
 		const links = buildAppointmentActionLinks("appt-12345", "https://dente.clinic");
-		assert.strictEqual(links.confirmUrl, "https://dente.clinic/api/public/appointment/appt-12345/confirm");
-		assert.strictEqual(links.rescheduleUrl, "https://dente.clinic/api/public/appointment/appt-12345/reschedule");
+		assert.strictEqual(links.confirmUrl, "https://dente.clinic/api/p/appt-12345?intent=confirm");
+		assert.strictEqual(links.rescheduleUrl, "https://dente.clinic/api/p/appt-12345?intent=reschedule");
+
+		const codedLinks = buildAppointmentActionLinks("appt-12345", "https://dente.clinic", {
+			confirmCode: "Ab3xK9mQ2T",
+			rescheduleCode: "Cd7yM4nP9W",
+		});
+		assert.strictEqual(codedLinks.confirmUrl, "https://dente.clinic/api/p/Ab3xK9mQ2T");
+		assert.strictEqual(codedLinks.rescheduleUrl, "https://dente.clinic/api/p/Cd7yM4nP9W");
 	});
 
 	test("3.2. buildTelegramUrl and buildWhatsAppUrl format correct direct links", () => {
@@ -208,8 +215,8 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 		assert.strictEqual(rem1.preferredChannel, "telegram");
 		assert.strictEqual(rem1.hasAllergyWarning, true);
 		assert.ok(rem1.allergyWarningText?.includes("пенициллин"));
-		assert.ok(rem1.reminderText.includes("[Подтвердить]: https://clinic.dente.ru/api/public/appointment/appt-1/confirm"));
-		assert.ok(rem1.reminderText.includes("[Перенести]: https://clinic.dente.ru/api/public/appointment/appt-1/reschedule"));
+		assert.ok(rem1.reminderText.includes("[Подтвердить]: https://clinic.dente.ru/api/p/appt-1?intent=confirm"));
+		assert.ok(rem1.reminderText.includes("[Перенести]: https://clinic.dente.ru/api/p/appt-1?intent=reschedule"));
 		assert.ok(!rem1.reminderText.includes("👍"), "Reminder text must not contain cartoon 👍 emoji");
 		assert.ok(!rem1.reminderText.includes("❌"), "Reminder text must not contain cartoon ❌ emoji");
 		assert.ok(!rem1.reminderText.includes("⚠️"), "Reminder text must not contain ⚠️ emoji");

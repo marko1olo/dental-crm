@@ -52,13 +52,14 @@ export function CallAudioPlayer({
 
 	// Resolve canonical protected stream endpoint without leaking tokens into query params
 	const streamEndpoint = useMemo(() => {
+		const recordingsPrefix = "/api/telephony/recordings/";
 		if (eventId && /^[0-9a-fA-F-]{36}$/.test(eventId.trim())) {
 			return `/api/telephony/recordings/${eventId.trim()}/stream`;
 		}
 		if (!recordingUrl || recordingUrl.trim() === "") return "";
 		const trimmed = recordingUrl.trim();
 		if (/^[0-9a-fA-F-]{36}$/.test(trimmed)) return `/api/telephony/recordings/${trimmed}/stream`;
-		if (trimmed.startsWith("/api/telephony/recordings/")) return trimmed.split("?")[0];
+		if (trimmed.startsWith(recordingsPrefix)) return trimmed.split("?")[0] ?? "";
 		if (trimmed.startsWith("blob:")) return trimmed;
 		const uuidMatch = trimmed.match(/[0-9a-fA-F-]{36}/);
 		return uuidMatch ? `/api/telephony/recordings/${uuidMatch[0]}/stream` : "";
@@ -101,8 +102,9 @@ export function CallAudioPlayer({
 					setBlobAudioSrc(newUrl);
 				}
 			})
-			.catch(() => {
+			.catch((err: unknown) => {
 				if (active) {
+					clientLogger.warn("[CallAudioPlayer] Failed to load call recording stream:", err);
 					p.setPlaybackError(true);
 					revokeBlob();
 					setBlobAudioSrc("");

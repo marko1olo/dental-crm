@@ -310,7 +310,10 @@ export async function toggleCashboxShiftApi(action: "open" | "close", cashierFul
 	void unwrapApiEnvelope(okRaw);
 }
 
-export async function printFiscalXReportApi(cashierFullName: string): Promise<void> {
+export async function printFiscalXReportApi(
+	cashierFullName: string,
+	shiftNumber?: number | undefined,
+): Promise<void> {
 	const headers = denteClinicalMutationHeaders({
 		"Content-Type": "application/json",
 		"Idempotency-Key": generateUuidV7(),
@@ -318,7 +321,10 @@ export async function printFiscalXReportApi(cashierFullName: string): Promise<vo
 	const res = await fetch("/api/fiscal/x-report", {
 		method: "POST",
 		headers,
-		body: JSON.stringify({ cashierFullName }),
+		body: JSON.stringify({
+			cashierFullName,
+			...(shiftNumber !== undefined ? { shiftNumber } : {}),
+		}),
 	});
 	if (!res.ok) {
 		const errRaw = await parseJsonUnknownLogged(res, "x-report:error");

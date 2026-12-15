@@ -23,6 +23,8 @@ import {
 	copySbpUrlToClipboard,
 } from "../sbpQrEngine.js";
 import {
+	fetchFiscalSbpStatus,
+	confirmFiscalSbpManual,
 	isTerminalPaidSbpStatus,
 	resolveSbpManualCheckMessage,
 } from "../sbp/useSbpPolling.js";
@@ -151,6 +153,84 @@ describe("Honest SBP QR contour", () => {
 			assert.ok(html.includes('data-testid="quick-presets-section"'), "Renders quick presets section");
 			assert.ok(html.includes('data-testid="btn-checkout-split-50-50"'), "Renders 50/50 preset");
 			assert.ok(html.includes('data-testid="split-tender-panel"'), "Renders tender split section");
+		});
+	});
+
+	describe("6. Canonical /api/fiscal/sbp-status HTTP wire helpers", () => {
+		it("fetchFiscalSbpStatus calls GET /api/fiscal/sbp-status and confirmFiscalSbpManual calls POST with confirm_manual + Idempotency-Key", async () => {
+			const originalFetch = globalThis.fetch;
+			const calls: Array<{ url: string; method: string; idempotencyKey: string | null; body: string | null }> = [];
+
+			try {
+				globalThis.fetch = async (input, init) => {
+					const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+					const headers = new Headers(init?.headers);
+					calls.push({
+						url,
+						method: init?.method || "GET",
+						idempotencyKey: headers.get("Idempotency-Key"),
+						body: typeof init?.body === "string" ? init.body : null,
+					});
+
+					if ((init?.method || "GET") === "GET") {
+						return new Response(
+							JSON.stringify({
+								data: {
+									paid: true,
+									status: "PAID",
+									paymentId: "pay-sbp-101",
+								},
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } },
+						);
+					}
+
+					return new Response(
+						JSON.stringify({
+							status: "pending",
+							paid: false,
+							message: "Платёж по СБП не найден",
+						}),
+						{ status: 404, headers: { "Content-Type": "application/json" } },
+					);
+				};
+
+				const statusResult = await fetchFiscalSbpStatus({
+					orderId: "ord-77",
+					invoiceId: "inv-88",
+				});
+				assert.equal(statusResult.ok, true);
+				assert.equal(statusResult.statusCode, 200);
+				assert.equal(statusResult.paid, true);
+				assert.equal(statusResult.status, "PAID");
+				assert.equal(statusResult.paymentId, "pay-sbp-101");
+				assert.equal(calls[0]?.method, "GET");
+				assert.equal(calls[0]?.url, "/api/fiscal/sbp-status?orderId=ord-77&invoiceId=inv-88");
+
+				const confirmResult = await confirmFiscalSbpManual({
+					orderId: "ord-77",
+					qrId: "qr-99",
+					invoiceId: "inv-88",
+				});
+				assert.equal(confirmResult.ok, false);
+				assert.equal(confirmResult.statusCode, 404);
+				assert.equal(confirmResult.paid, false);
+				assert.equal(confirmResult.errorMessage, "Платёж по СБП не найден");
+				assert.equal(calls[1]?.method, "POST");
+				assert.equal(calls[1]?.url, "/api/fiscal/sbp-status");
+				assert.match(calls[1]?.idempotencyKey || "", /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+				const parsedBody: unknown = JSON.parse(calls[1]?.body || "{}");
+				assert.equal(typeof parsedBody, "object");
+				assert.notEqual(parsedBody, null);
+				if (typeof parsedBody === "object" && parsedBody !== null) {
+					assert.equal(Reflect.get(parsedBody, "orderId"), "ord-77");
+					assert.equal(Reflect.get(parsedBody, "qrId"), "qr-99");
+					assert.equal(Reflect.get(parsedBody, "invoiceId"), "inv-88");
+					assert.equal(Reflect.get(parsedBody, "action"), "confirm_manual");
+				}
+			} finally {
+				globalThis.fetch = originalFetch;
+			}
 		});
 	});
 });

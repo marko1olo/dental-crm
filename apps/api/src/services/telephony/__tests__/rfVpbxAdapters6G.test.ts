@@ -892,7 +892,7 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 			const logsBefore = requestLogs.length;
 			const c2cRes = await app.inject({
 				method: "POST",
-				url: `/api/telephony/${DEMO_SHOWCASE_ORG_ID}/providers/rostelecom/click-to-call`,
+				url: "/api/telephony/providers/rostelecom/click-to-call",
 				headers: {
 					"x-dente-clinic-token": "demo-showcase-clinic-token",
 					"x-dente-staff-token": "demo-showcase-staff-token",

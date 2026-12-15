@@ -15,7 +15,6 @@ import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import {
 	advanceDepositTaggings,
 	cashBoxes,
@@ -107,23 +106,26 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 			// 3. Открываем смены во всех кассах
 			const openShiftsRes = await app.inject({
 				method: "POST",
-				url: "/api/cash/cash-box-all-open",
+				url: "/api/cashbox/shift/open",
 				headers,
 				payload: {
 					openedByUserId: userId,
 				},
 			});
 			assert.equal(openShiftsRes.statusCode, 200);
-			const [mainShift] = await db
-				.select()
-				.from(cashBoxShifts)
-				.where(
-					and(
-						eq(cashBoxShifts.organizationId, orgId),
-						eq(cashBoxShifts.cashBoxId, mainBox.id),
-						eq(cashBoxShifts.status, "open"),
-					),
-				);
+			const mainShift = await withFixtureTenant(orgId, async (tx) => {
+				const [row] = await tx
+					.select()
+					.from(cashBoxShifts)
+					.where(
+						and(
+							eq(cashBoxShifts.organizationId, orgId),
+							eq(cashBoxShifts.cashBoxId, mainBox.id),
+							eq(cashBoxShifts.status, "open"),
+						),
+					);
+				return row;
+			});
 			assert.ok(mainShift, "Смена в основной кассе должна быть открыта");
 			const shiftId = mainShift.id;
 
@@ -176,10 +178,13 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 			assert.equal(downPaymentRow.status, "paid");
 
 			// Проверяем, что смена кассы учла 30 000 ₽ в выручке
-			const [shiftAfterDown] = await db
-				.select()
-				.from(cashBoxShifts)
-				.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
+			const shiftAfterDown = await withFixtureTenant(orgId, async (tx) => {
+				const [row] = await tx
+					.select()
+					.from(cashBoxShifts)
+					.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
+				return row;
+			});
 			assert.ok(shiftAfterDown, "Смена после первого взноса обязана существовать");
 			assert.equal(Number(shiftAfterDown.incomeTotalKopecks), 3000000, "Выручка смены должна отражать 30 000 ₽ первого взноса");
 
@@ -270,10 +275,13 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 			assert.equal(Number(tranchePaymentRow.amountKopecks), Number(firstTranche.amountKopecks));
 
 			// Проверяем, что смена кассы увеличилась на сумму транша
-			const [shiftAfterTranche] = await db
-				.select()
-				.from(cashBoxShifts)
-				.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
+			const shiftAfterTranche = await withFixtureTenant(orgId, async (tx) => {
+				const [row] = await tx
+					.select()
+					.from(cashBoxShifts)
+					.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
+				return row;
+			});
 			assert.ok(shiftAfterTranche, "Смена после оплаты транша обязана существовать");
 			const expectedShiftIncomeKopecks = 3000000 + Number(firstTranche.amountKopecks);
 			assert.equal(Number(shiftAfterTranche.incomeTotalKopecks), expectedShiftIncomeKopecks, "Выручка смены должна учесть сумму транша");
@@ -296,10 +304,13 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 			assert.equal(replayJson.isDuplicate, true);
 
 			// Проверяем, что выручка в смене НЕ удвоилась!
-			const [shiftAfterReplay] = await db
-				.select()
-				.from(cashBoxShifts)
-				.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
+			const shiftAfterReplay = await withFixtureTenant(orgId, async (tx) => {
+				const [row] = await tx
+					.select()
+					.from(cashBoxShifts)
+					.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
+				return row;
+			});
 			assert.ok(shiftAfterReplay, "Смена после идемпотентного повтора обязана существовать");
 			assert.equal(Number(shiftAfterReplay.incomeTotalKopecks), expectedShiftIncomeKopecks, "Выручка смены не должна повторно увеличиваться");
 
@@ -334,7 +345,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 			// 5.6. ТЕСТ 3c: Создание договоров на 10 и 18 месяцев (проверка расширения Zod-схемы)
 			const create10MonthRes = await app.inject({
 				method: "POST",
-				url: "/api/installments/contracts",
+				url: "/api/installments",
 				headers: {
 					...headers,
 					"Idempotency-Key": randomUUID(),
@@ -353,7 +364,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 
 			const create18MonthRes = await app.inject({
 				method: "POST",
-				url: "/api/installments/contracts",
+				url: "/api/installments",
 				headers: {
 					...headers,
 					"Idempotency-Key": randomUUID(),
@@ -541,7 +552,7 @@ describe("Cashbox Installments & Patient Balance Segregation Integrity", () => {
 
 			await app.inject({
 				method: "POST",
-				url: "/api/cash/cash-box-all-open",
+				url: "/api/cashbox/shift/open",
 				headers,
 				payload: { openedByUserId: userId },
 			});

@@ -151,7 +151,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	});
 
 	/**
-	 * 2. GET /api/cash/expense-reasons & GET /api/cash/expense-reason
+	 * 2. GET /api/cash/expense-reasons
 	 * 12 регламентированных статей расхода клиники.
 	 */
 	defineStreamRoute(app, {
@@ -265,7 +265,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	});
 
 	/**
-	 * 6. POST /api/cashbox/transactions/:id/retry-fiscalize & POST /api/cash/transactions/:id/retry-fiscalize
+	 * 6. POST /api/cashbox/transactions/:id/retry-fiscalize
 	 * Безопасная повторная фискализация чека (54-ФЗ) после восстановления связи/бумаги.
 	 */
 	const isIdParamsRequest = (
@@ -311,7 +311,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	});
 
 	/**
-	 * 7. POST /api/cashbox/payments, POST /api/cash/payments, POST /api/cashbox/receipt, POST /api/cash/receipt
+	 * 7. POST /api/cashbox/payments
 	 * Канонический эндпоинт проведения оплаты через кассу: целочисленные копейки (amountKopecks: bigint),
 	 * проводка в кассовый журнал cashOperations, обновление баланса cashBoxes и кассовый чек.
 	 */
@@ -369,19 +369,12 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		return reply.code(result.statusCode).send(result.body);
 	};
 
-	for (const path of [
-		"/api/cashbox/payments",
-		"/api/cash/payments",
-		"/api/cashbox/receipt",
-		"/api/cash/receipt",
-	]) {
-		defineTenantMutation(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: { requireStaffToken: true },
-			idempotency: "optional_header",
-			handler: handleCashboxPayment,
-		});
-	}
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/cashbox/payments",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: handleCashboxPayment,
+	});
 }

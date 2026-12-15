@@ -2,10 +2,10 @@
  * index.ts — Layer 5: Fastify Plugin & Master Coordinator for Fiscal Receipt Routes.
  *
  * Statutory 54-FZ (FFD 1.2 / ФФД 1.2) Fiscal & Split Payment Routes:
- * - POST /api/fiscal/receipts & POST /api/finance/receipts
+ * - POST /api/fiscal/receipts
  * - POST /api/fiscal/validate
- * - POST /api/fiscal/refund & POST /api/finance/refund
- * - GET  /api/fiscal/sbp-status & POST /api/fiscal/sbp-status (also /api/payments/status)
+ * - POST /api/fiscal/refund
+ * - GET  /api/fiscal/sbp-status & POST /api/fiscal/sbp-status
  * - GET  /api/fiscal/devices/status
  * - POST /api/fiscal/devices/test-connection
  * - GET  /api/fiscal/queue
@@ -82,23 +82,21 @@ export async function registerFiscalReceiptRoutes(
 	_opts?: Record<string, unknown>,
 ): Promise<void> {
 	// SBP status query & manual confirmation
-	for (const path of ["/api/fiscal/sbp-status", "/api/payments/status"] as const) {
-		defineStreamRoute(app, {
-			method: "GET",
-			path,
-			permission: "finance.read",
-			authOptions: fiscalAuthOptions,
-			handler: async ({ request, reply }) => handleSbpStatus(request, reply),
-		});
-		defineStreamRoute(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: fiscalAuthOptions,
-			schema: fiscalTelemetrySchema,
-			handler: async ({ request, reply }) => handleSbpStatus(request, reply),
-		});
-	}
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/fiscal/sbp-status",
+		permission: "finance.read",
+		authOptions: fiscalAuthOptions,
+		handler: async ({ request, reply }) => handleSbpStatus(request, reply),
+	});
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/sbp-status",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalTelemetrySchema,
+		handler: async ({ request, reply }) => handleSbpStatus(request, reply),
+	});
 
 	// Pre-flight validator
 	defineTenantQuery(app, {
@@ -128,32 +126,24 @@ export async function registerFiscalReceiptRoutes(
 	});
 
 	// Fiscal receipt generation & print
-	for (const path of [
-		"/api/fiscal/receipts",
-		"/api/finance/receipts",
-		"/api/billing/fiscalize-receipt",
-	] as const) {
-		defineStreamRoute(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: fiscalAuthOptions,
-			schema: fiscalMutationSchema,
-			handler: async ({ request, reply }) => handleFiscalReceipt(request, reply),
-		});
-	}
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/receipts",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalMutationSchema,
+		handler: async ({ request, reply }) => handleFiscalReceipt(request, reply),
+	});
 
 	// Fiscal refund generation & print
-	for (const path of ["/api/fiscal/refund", "/api/finance/refund"] as const) {
-		defineStreamRoute(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: fiscalAuthOptions,
-			schema: fiscalMutationSchema,
-			handler: async ({ request, reply }) => handleFiscalRefund(request, reply),
-		});
-	}
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/refund",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalMutationSchema,
+		handler: async ({ request, reply }) => handleFiscalRefund(request, reply),
+	});
 
 	// 54-FZ Correction Receipts (self-initiated & tax authority prescription)
 	defineStreamRoute(app, {

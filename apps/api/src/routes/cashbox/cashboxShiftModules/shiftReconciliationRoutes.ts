@@ -2,8 +2,8 @@
  * shiftReconciliationRoutes.ts — Mid-shift X-Reports and Live Reconciliation Endpoints.
  *
  * Implements:
- * - GET & POST /api/cash/x-report & /api/fiscal/x-report (54-FZ X-Report without closing)
- * - GET & POST /api/cash/shift-reconciliation (Pre-closure financial audit)
+ * - GET & POST /api/fiscal/x-report (54-FZ X-Report without closing)
+ * - GET /api/cashbox/shift (Pre-closure financial audit)
  *
  * Strict compliance with:
  * - Federal Law 54-FZ (X-Report without shift reset)
@@ -13,10 +13,9 @@
 
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { kopecksToRub } from "@dental/shared";
 import {
 	defineStreamRoute,
-	defineTenantMutation,
 	defineTenantQuery,
 	type StreamRouteContext,
 } from "../../../core/routeFactories.js";
@@ -24,18 +23,8 @@ import type { TenantDb } from "../../../db/rls.js";
 import { cashBoxes, cashBoxShifts } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
-import { checkAndAutoCloseExpiredShifts } from "../../shifts/shiftAutoCloseService.js";
 import { xReportQueryOrBodySchema } from "../cashboxSchemas.js";
 import { calculateShiftTenderTotals } from "./shiftReconciliationEngine.js";
-
-function resolveSafeKopecks(
-	kopecksVal: number | null | undefined,
-	rubVal: number | null | undefined,
-): number {
-	const kop = kopecksVal ?? 0;
-	const rub = Number(rubVal || 0);
-	return kop !== 0 || rub === 0 ? kop : rublesToKopecks(rub);
-}
 
 async function readXReportDbSnapshot(tx: TenantDb, orgId: string) {
 	const boxes = await tx
@@ -226,30 +215,15 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 	});
 
 	/**
-	 * 2. GET & POST /api/cash/shift-reconciliation & /api/cashbox/shift
+	 * 2. GET /api/cashbox/shift
 	 * Полный срез сумм по открытой смене перед снятием Z-отчета.
 	 */
-	for (const path of ["/api/cash/shift-reconciliation", "/api/cashbox/shift"] as const) {
-		defineTenantQuery(app, {
-			method: "GET",
-			path,
-			permission: "finance.read",
-			authOptions: { allowClinicTokenWithoutStaff: true },
-			handler: async ({ tx, organizationId: orgId }) =>
-				buildShiftReconciliationPayload(tx, orgId),
-		});
-
-		defineTenantMutation(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: { allowClinicTokenWithoutStaff: true },
-			idempotency: "optional_header",
-			handler: async ({ tx, organizationId: orgId }) => {
-				await ensureOrganizationCashBoxes(tx, orgId);
-				await checkAndAutoCloseExpiredShifts(tx, orgId);
-				return buildShiftReconciliationPayload(tx, orgId);
-			},
-		});
-	}
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/cashbox/shift",
+		permission: "finance.read",
+		authOptions: { allowClinicTokenWithoutStaff: true },
+		handler: async ({ tx, organizationId: orgId }) =>
+			buildShiftReconciliationPayload(tx, orgId),
+	});
 }

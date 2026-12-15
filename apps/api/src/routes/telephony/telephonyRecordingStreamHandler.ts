@@ -346,9 +346,6 @@ export const telephonyRecordingStreamRoutes: FastifyPluginAsync = async (server)
 		"/recordings/:eventId/stream",
 		"/recordings/:eventId",
 		"/recordings/stream",
-		"/:organizationId/recordings/:eventId/stream",
-		"/:organizationId/recordings/:eventId",
-		"/:organizationId/recordings/stream",
 	] as const;
 
 	for (const path of paths) {

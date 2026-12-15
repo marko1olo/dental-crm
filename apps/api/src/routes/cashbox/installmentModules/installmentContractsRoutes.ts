@@ -36,7 +36,6 @@ import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceR
 import {
 	resolveCashBoxPaymentMethod,
 	resolveLockedCashBoxForInstallment,
-	resolveSafeKopecks,
 	serializeInstallmentContractDto,
 	serializeInstallmentTrancheDto,
 } from "./installmentHelpers.js";
@@ -527,70 +526,66 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 		};
 	};
 
-	for (const path of ["/api/installments", "/api/installments/contracts"] as const) {
-		defineTenantMutation(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: { requireStaffToken: true },
-			idempotency: "optional_header",
-			bodySchema: createContractBodySchema,
-			validationErrorCode: "ValidationError",
-			validationErrorMessage: "Некорректные параметры договора рассрочки.",
-			handler: async (ctx) => {
-				const out = await handleCreateContract(ctx);
-				if (!ctx.reply.sent && out !== undefined) {
-					ctx.reply.code(out.isDuplicate ? 200 : 201);
-				}
-				return out;
-			},
-		});
-	}
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/installments",
+		permission: "finance.write",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		bodySchema: createContractBodySchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректные параметры договора рассрочки.",
+		handler: async (ctx) => {
+			const out = await handleCreateContract(ctx);
+			if (!ctx.reply.sent && out !== undefined) {
+				ctx.reply.code(out.isDuplicate ? 200 : 201);
+			}
+			return out;
+		},
+	});
 
-	for (const path of ["/api/installments", "/api/installments/contracts"] as const) {
-		defineTenantQuery(app, {
-			method: "GET",
-			path,
-			permission: "finance.read",
-			authOptions: { allowClinicTokenWithoutStaff: true },
-			querySchema: listContractsQuerySchema,
-			validationErrorCode: "ValidationError",
-			validationErrorMessage: "Некорректные параметры фильтрации договоров рассрочки.",
-			handler: async ({ tx, organizationId: orgId, query: filter }) => {
-				const conditions = [eq(installmentContracts.organizationId, orgId)];
-				if (filter.patientId) {
-					conditions.push(eq(installmentContracts.patientId, filter.patientId));
-				}
-				if (filter.status) {
-					conditions.push(eq(installmentContracts.status, filter.status));
-				}
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/installments",
+		permission: "finance.read",
+		authOptions: { allowClinicTokenWithoutStaff: true },
+		querySchema: listContractsQuerySchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректные параметры фильтрации договоров рассрочки.",
+		handler: async ({ tx, organizationId: orgId, query: filter }) => {
+			const conditions = [eq(installmentContracts.organizationId, orgId)];
+			if (filter.patientId) {
+				conditions.push(eq(installmentContracts.patientId, filter.patientId));
+			}
+			if (filter.status) {
+				conditions.push(eq(installmentContracts.status, filter.status));
+			}
 
-				const contractsList = await tx
-					.select({
-						contract: installmentContracts,
-						patientName: patients.fullName,
-						patientPhone: patients.phone,
-					})
-					.from(installmentContracts)
-					.innerJoin(
-						patients,
-						and(
-							eq(patients.id, installmentContracts.patientId),
-							eq(patients.organizationId, orgId),
-						),
-					)
-					.where(and(...conditions))
-					.orderBy(desc(installmentContracts.createdAt));
+			const contractsList = await tx
+				.select({
+					contract: installmentContracts,
+					patientName: patients.fullName,
+					patientPhone: patients.phone,
+				})
+				.from(installmentContracts)
+				.innerJoin(
+					patients,
+					and(
+						eq(patients.id, installmentContracts.patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
+				.where(and(...conditions))
+				.orderBy(desc(installmentContracts.createdAt));
 
-				const serializedContracts = contractsList.map((row) => ({
-					...row,
-					contract: serializeInstallmentContractDto(row.contract),
-				}));
+			const serializedContracts = contractsList.map((row) => ({
+				...row,
+				contract: serializeInstallmentContractDto(row.contract),
+			}));
 
-				return { success: true, data: serializedContracts, total: serializedContracts.length };
-			},
-		});
-	}
+			return { success: true, data: serializedContracts, total: serializedContracts.length };
+		},
+	});
 
 	defineTenantQuery(app, {
 		method: "GET",
