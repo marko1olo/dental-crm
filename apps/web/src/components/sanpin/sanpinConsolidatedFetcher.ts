@@ -1,5 +1,6 @@
 import type { ConsolidatedSanpinJournalData } from "@dental/shared";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import { fetchSterilizerEquipmentsApi } from "./sterilizerEquipment/sterilizerEquipmentFormApi.js";
 import {
 	mapRawPsoRecords,
 	mapRawSterilizersAndCycles,
@@ -100,7 +101,7 @@ function isRawSterilizationCycleDto(item: unknown): item is RawSterilizationCycl
 }
 
 function isRawSterilizerEquipmentDto(item: unknown): item is RawSterilizerEquipmentDto {
-	return typeof item === "object" && item !== null && "id" in item && typeof (item as { id: unknown }).id === "string";
+	return typeof item === "object" && item !== null && "id" in item && typeof item.id === "string";
 }
 
 function isRawBactericidalLogDto(item: unknown): item is RawBactericidalLogDto {
@@ -108,7 +109,7 @@ function isRawBactericidalLogDto(item: unknown): item is RawBactericidalLogDto {
 }
 
 function isRawBactericidalEquipmentDto(item: unknown): item is RawBactericidalEquipmentDto {
-	return typeof item === "object" && item !== null && "id" in item && typeof (item as { id: unknown }).id === "string";
+	return typeof item === "object" && item !== null && "id" in item && typeof item.id === "string";
 }
 
 function isRawGeneralCleaningDto(item: unknown): item is RawGeneralCleaningDto {
@@ -155,7 +156,7 @@ export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): 
 	] = await Promise.allSettled([
 		fetch("/api/registers/pso", { headers }),
 		fetch("/api/sanpin/sterilization", { headers }),
-		fetch("/api/sanpin/sterilization/equipments", { headers }),
+		fetchSterilizerEquipmentsApi({ headers }),
 		fetch("/api/registers/bactericidal/logs", { headers }),
 		fetch("/api/registers/bactericidal/equipments", { headers }),
 		fetch("/api/registers/cleaning", { headers }),
@@ -164,7 +165,10 @@ export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): 
 
 	const rawPso = await extractJsonList(psoRes, isRawPsoRecordDto);
 	const rawSterilization = await extractJsonList(sterilizationRes, isRawSterilizationCycleDto);
-	const rawSterilizers = await extractJsonList(sterilizersRes, isRawSterilizerEquipmentDto);
+	const rawSterilizers: RawSterilizerEquipmentDto[] =
+		sterilizersRes.status === "fulfilled"
+			? sterilizersRes.value.filter(isRawSterilizerEquipmentDto)
+			: [];
 	const rawBacLogs = await extractJsonList(bacLogsRes, isRawBactericidalLogDto);
 	const rawBacEquip = await extractJsonList(bacEquipRes, isRawBactericidalEquipmentDto);
 	const rawCleaning = await extractJsonList(cleaningRes, isRawGeneralCleaningDto);

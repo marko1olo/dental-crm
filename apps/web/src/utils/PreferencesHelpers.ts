@@ -9,7 +9,9 @@ import {
 import { isRecordKey } from "./typeGuards";
 
 
-export const uiPreferencesServerPath = "/api/settings/preferences";
+import { uiPreferencesServerPath } from "../services/uiPreferencesApi";
+
+export { uiPreferencesServerPath };
 
 export const uiLanguageLabels: Record<UiLanguage, string> = {
 	ru: "Русский",

@@ -197,7 +197,8 @@ async function throwBookingHttpError(res: Response, fallbackMessage: string): Pr
 	const innerError = record && isPlainRecord(record.error) ? record.error : null;
 	const code =
 		(typeof record?.code === "string" ? record.code : undefined) ??
-		(typeof innerError?.code === "string" ? innerError.code : undefined);
+		(typeof innerError?.code === "string" ? innerError.code : undefined) ??
+		(typeof record?.error === "string" ? record.error : undefined);
 	const reason = typeof record?.reason === "string" ? record.reason : undefined;
 	const suggestedSlots = Array.isArray(record?.suggestedSlots)
 		? record.suggestedSlots.filter((s): s is string => typeof s === "string")
@@ -296,6 +297,8 @@ export async function updateScheduleAppointment(
 			: undefined;
 	return { appointment, dashboard, raw };
 }
+
+export const patchAppointment = updateScheduleAppointment;
 
 export async function updateScheduleAppointmentStatus(
 	appointmentId: string,

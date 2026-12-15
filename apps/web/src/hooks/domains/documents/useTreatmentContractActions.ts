@@ -1,4 +1,3 @@
-import { z } from "zod";
 import {
 	type GeneratedDocument,
 	type IssueDocumentInput,
@@ -14,10 +13,8 @@ import { showToast } from "../../../components/GlobalToast";
 import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import {
-	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
 	useClinicDomainInvalidation,
-	useClinicMutation,
 } from "../../../lib/query/index";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { staffRoleLabels } from "../../../workspaceUiLabels";
@@ -63,13 +60,6 @@ export function useTreatmentContractActions(
 	} = props;
 	const activeOrgId = resolveActiveClinicQueryOrgId();
 	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
-	useClinicMutation<Record<string, unknown>, Record<string, unknown>>({
-		endpoint: "/api/documents",
-		method: "POST",
-		responseSchema: z.record(z.string(), z.unknown()),
-		invalidates: () => [clinicQueryKeys.documents.all(activeOrgId)],
-		offlinePolicy: "online_only_with_retry_toast",
-	});
 
 	async function updateDocumentStatus(
 		documentId: string,
@@ -123,7 +113,7 @@ export function useTreatmentContractActions(
 			showToast(
 				actionFailureToast(
 					"Статус документа не обновлен",
-					(error as { status?: number })?.status ?? null,
+					getErrorStatus(error),
 				),
 				"error",
 			);

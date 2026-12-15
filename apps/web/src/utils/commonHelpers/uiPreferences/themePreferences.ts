@@ -67,8 +67,12 @@ import {
 	defaultUiLanguageOption,
 	isUiLanguage,
 	pickUiPreference,
-	uiPreferencesServerPath,
 } from "../../PreferencesHelpers";
+import {
+	loadServerUiPreferences as loadServerUiPreferencesFromApi,
+	saveServerUiPreferences,
+	uiPreferencesServerPath,
+} from "../../../services/uiPreferencesApi";
 import {
 	defaultUiPreferences,
 	type UiPreferences,
@@ -79,12 +83,6 @@ import {
 	isTelegramOutboxStatusFilterPreference,
 	isTelegramOutboxTemplateFilterPreference,
 } from "../../TelegramHelpers";
-import { responseErrorMessage } from "../errorHelpers";
-import {
-	denteAdminSecretHeaderName,
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
 import {
 	isBooleanPreference,
 	isBoundedPreferenceString,
@@ -171,10 +169,7 @@ export function isPricelistSourceKind(
 }
 
 export function isAiJobKind(value: unknown): value is AiJobKind {
-	return (
-		typeof value === "string" &&
-		aiJobKindPreferenceValues.includes(value as AiJobKind)
-	);
+	return isStringUnionValue(value, aiJobKindPreferenceValues);
 }
 
 export function isAiRecognitionTarget(
@@ -248,10 +243,7 @@ export function isDocumentIssueSignatureModePreference(
 export function isOnboardingStepPreference(
 	value: unknown,
 ): value is OnboardingStep {
-	return (
-		typeof value === "string" &&
-		onboardingStepValues.includes(value as OnboardingStep)
-	);
+	return isStringUnionValue(value, onboardingStepValues);
 }
 
 export function normalizedTreatmentPlanAcceptanceVariant(
@@ -633,39 +625,10 @@ export function withSavedUiPreferenceTimestamp(
 export async function loadServerUiPreferences(
 	adminSecret?: string,
 ): Promise<UiPreferences | null> {
-	const trimmedSecret = adminSecret?.trim();
-	const response = await fetch(uiPreferencesServerPath, {
-		headers: denteClinicalReadHeaders(
-			trimmedSecret ? { [denteAdminSecretHeaderName]: trimmedSecret } : {},
-		),
-	});
-	if (!response.ok) return null;
-	const payload: unknown = await response.json();
-	if (!payload || typeof payload !== "object" || !("preferences" in payload)) {
-		return null;
-	}
-	return normalizeUiPreferencesPayload(payload.preferences) ?? null;
+	return loadServerUiPreferencesFromApi(adminSecret, normalizeUiPreferencesPayload);
 }
 
-export async function saveServerUiPreferences(
-	preferences: UiPreferences,
-	adminSecret?: string,
-): Promise<void> {
-	const trimmedSecret = adminSecret?.trim();
-	const response = await fetch(uiPreferencesServerPath, {
-		method: "PUT",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			...(trimmedSecret ? { [denteAdminSecretHeaderName]: trimmedSecret } : {}),
-		}),
-		body: JSON.stringify(preferences),
-	});
-	if (!response.ok) {
-		throw new Error(
-			await responseErrorMessage(response, "Настройки интерфейса не сохранены"),
-		);
-	}
-}
+export { saveServerUiPreferences, uiPreferencesServerPath };
 
 export { defaultUiLanguageOption };
 

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { POPULAR_STERILIZER_BRAND_PRESETS, type SterilizerEquipment } from "@dental/shared";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { POPULAR_STERILIZER_BRAND_PRESETS } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { loadSavedClinicAutoclaves } from "../sanpinCatalogData";
+import { fetchSterilizerEquipmentsApi } from "../sterilizerEquipment/sterilizerEquipmentFormApi";
 
 export function useRetroactiveSterilizers() {
 	const [sterilizerModel, setSterilizerModel] = useState("Melag Vacuklav 23B+ (B-класс)");
@@ -11,23 +11,17 @@ export function useRetroactiveSterilizers() {
 
 	const fetchSterilizers = async () => {
 		try {
-			const res = await fetch("/api/sanpin/sterilization/equipments", {
-				headers: denteClinicalReadHeaders(),
-			});
-
-			if (res.ok) {
-				const data: SterilizerEquipment[] = await res.json();
-				if (Array.isArray(data) && data.length > 0) {
-					const activeList = data.filter((d) => d.status === "active");
-					const mapped = (activeList.length > 0 ? activeList : data).map((d) => ({
-						id: d.id,
-						label: `${d.name} (${d.chamberVolumeLiters} л, Зав. №${d.serialNumber})`,
-						modelName: d.brandModel || d.name,
-					}));
-					setAvailableSterilizers(mapped);
-					if (mapped[0]) setSterilizerModel(mapped[0].modelName);
-					return;
-				}
+			const data = await fetchSterilizerEquipmentsApi();
+			if (data.length > 0) {
+				const activeList = data.filter((d) => d.status === "active");
+				const mapped = (activeList.length > 0 ? activeList : data).map((d) => ({
+					id: d.id,
+					label: `${d.name} (${d.chamberVolumeLiters} л, Зав. №${d.serialNumber})`,
+					modelName: d.brandModel || d.name,
+				}));
+				setAvailableSterilizers(mapped);
+				if (mapped[0]) setSterilizerModel(mapped[0].modelName);
+				return;
 			}
 		} catch (err) {
 			clientLogger.error("Failed to load sterilizers for batch tab", err);

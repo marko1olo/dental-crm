@@ -28,6 +28,7 @@ import type {
 } from "../../consents/consentCatalogData";
 import { generateUuidV7, kopecksToRubles, rublesToKopecks, type TaxDeductionRelationship } from "@dental/shared";
 import { postDocumentMutation } from "../services/documentsApiClient";
+import { createClinicDocumentResult, DOCUMENTS_ENDPOINT } from "../../../services/documentsApi";
 
 function toPlainRecord(value: unknown): Record<string, unknown> | null {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -342,7 +343,7 @@ export async function executeDocumentIssueAndSign(
 		const createMutationId = generateUuidV7();
 		let docCreateRes: Awaited<ReturnType<typeof postDocumentMutation>>;
 		try {
-			docCreateRes = await postDocumentMutation("/api/documents", createPayload, createMutationId);
+			docCreateRes = await createClinicDocumentResult(createPayload, { idempotencyKey: createMutationId });
 		} catch (networkErr) {
 			clientLogger.warn("[useDocumentStudioSignAndIssue] Сетевой сбой создания документа, ставим в офлайн-очередь:", networkErr);
 			await useOfflineStore.getState().enqueue({
@@ -351,7 +352,7 @@ export async function executeDocumentIssueAndSign(
 				entityType: "DOCUMENT_DRAFT",
 				entityId: options.effectivePatientId,
 				action: "create",
-				endpoint: "/api/documents",
+				endpoint: DOCUMENTS_ENDPOINT,
 				payload: createPayload,
 			});
 			options.showToast("Нет связи с сервером: документ сохранён в офлайн-очередь и будет подписан при подключении", "info");

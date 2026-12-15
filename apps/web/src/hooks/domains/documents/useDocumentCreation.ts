@@ -1,5 +1,5 @@
+import { useMutation } from "@tanstack/react-query";
 import {
-	generatedDocumentSchema,
 	type Dashboard,
 	type DocumentKind,
 	type GeneratedDocument,
@@ -19,8 +19,9 @@ import {
 	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
 	useClinicDomainInvalidation,
-	useClinicMutation,
+	useSafeClinicQueryClient,
 } from "../../../lib/query/index";
+import { createClinicDocument } from "../../../services/documentsApi";
 import type { DocumentState } from "../../../store/documentStore";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { type DocumentPackageId } from "../../../utils/documentPackages";
@@ -52,23 +53,28 @@ export function useDocumentCreation({
 }: UseDocumentCreationProps) {
 	const activeOrgId = resolveActiveClinicQueryOrgId();
 	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
-	const createDocumentMutation = useClinicMutation<
+	const queryClient = useSafeClinicQueryClient();
+	const createDocumentMutation = useMutation<
+		GeneratedDocument,
+		Error,
 		{
 			patientId: string;
 			kind: DocumentKind;
 			payload: Record<string, unknown>;
 			visitId: string | null;
-		},
-		GeneratedDocument
+		}
 	>({
-		endpoint: "/api/documents",
-		method: "POST",
-		responseSchema: generatedDocumentSchema,
-		invalidates: () => [clinicQueryKeys.documents.all(activeOrgId), clinicQueryKeys.patients.all(activeOrgId)],
-		offlinePolicy: "online_only_with_retry_toast",
-		errorTitle: "Ошибка при создании документа",
-		headers: auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
-	});
+		mutationFn: async (input) =>
+			createClinicDocument(input, {
+				headers: auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
+			}),
+		onSuccess: async () => {
+			await Promise.all([
+				queryClient.invalidateQueries({ queryKey: clinicQueryKeys.documents.all(activeOrgId) }),
+				queryClient.invalidateQueries({ queryKey: clinicQueryKeys.patients.all(activeOrgId) }),
+			]);
+		},
+	}, queryClient);
 	function applyQuickDocumentPackage(packageId: DocumentPackageId) {
 		const patientNameStr =
 			dashboard && documentPatient
@@ -132,16 +138,12 @@ export function useDocumentCreation({
 						: null;
 
 			const finalPayload: Record<string, unknown> = payload ?? {};
-			const outcome = await createDocumentMutation.mutateAsync({
+			const created = await createDocumentMutation.mutateAsync({
 				patientId: documentPatient.id,
 				kind,
 				payload: finalPayload,
 				visitId,
 			});
-			if (outcome.status !== "synced") {
-				return null;
-			}
-			const created = outcome.data;
 			showToast(
 				`Документ «${documentLabels[kind] || kind}» успешно создан`,
 				"success",

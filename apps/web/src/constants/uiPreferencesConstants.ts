@@ -20,7 +20,11 @@ import type {
 	TaxDeductionApplicationForm,
 	UiLanguage,
 } from "@dental/shared";
-import { readDenteClinicToken } from "../lib/safeLocalStorage";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
+import { uiPreferencesServerPath } from "../services/uiPreferencesApi";
 import type { OnboardingStep } from "./onboardingConstants";
 import type {
 	TelegramLinkSubjectType,
@@ -162,7 +166,7 @@ export const settingsTabs = [
 	{ id: "deep-clinical", title: "Автономия и ЭМК", group: "clinical" },
 ] as const;
 
-export const uiPreferencesServerPath = "/api/settings/preferences";
+export { uiPreferencesServerPath };
 
 export const denteAdminSecretHeaderName = "x-dente-admin-secret";
 
@@ -217,25 +221,12 @@ export const initialUiPreferences: UiPreferences = defaultUiPreferences;
 export const auth = {
 	denteClinicalReadHeaders: (
 		customHeaders: Record<string, string> = {},
-		adminSecret?: string,
-	): Record<string, string> => {
-		const token = readDenteClinicToken();
-		const headers: Record<string, string> = { ...customHeaders };
-		if (token) headers["x-dente-clinic-token"] = token;
-		if (adminSecret) headers["x-dente-admin-secret"] = adminSecret;
-		return headers;
-	},
+	): Record<string, string> => denteClinicalReadHeaders(customHeaders),
 	denteClinicalMutationHeaders: (
 		customHeaders: Record<string, string> = {},
-		adminSecret?: string,
-	): Record<string, string> => {
-		const token = readDenteClinicToken();
-		const headers: Record<string, string> = {
+	): Record<string, string> =>
+		denteClinicalMutationHeaders({
 			"Content-Type": "application/json",
 			...customHeaders,
-		};
-		if (token) headers["x-dente-clinic-token"] = token;
-		if (adminSecret) headers["x-dente-admin-secret"] = adminSecret;
-		return headers;
-	},
+		}),
 };

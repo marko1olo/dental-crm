@@ -4,6 +4,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
+import { createClinicDocument } from "../../services/documentsApi";
 import {
 	clinicalEvidenceEvaluationSchema,
 	dailyEvidenceDigestSchema,
@@ -244,29 +245,17 @@ export async function recordVisitRefusalOverride(body: {
 	title: string;
 	summary: string;
 }): Promise<void> {
-	const res = await fetch("/api/documents", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({
-			patientId: body.patientId,
-			kind: "medical_intervention_refusal",
-			title: body.title,
-			summary: body.summary,
-			payload: {
-				visitId: body.visitId,
-				refusalBasis: "patient_refusal_of_recommended_diagnostics_or_treatment",
-				recordedAt: new Date().toISOString(),
-			},
-		}),
+	await createClinicDocument({
+		patientId: body.patientId,
+		kind: "medical_intervention_refusal",
+		title: body.title,
+		summary: body.summary,
+		payload: {
+			visitId: body.visitId,
+			refusalBasis: "patient_refusal_of_recommended_diagnostics_or_treatment",
+			recordedAt: new Date().toISOString(),
+		},
 	});
-	if (!res.ok) {
-		throw new Error(
-			await readApiErrorMessage(res, "Не удалось зафиксировать отказ от вмешательства."),
-		);
-	}
 }
 
 export async function fetchDiaryRevisions(

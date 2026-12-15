@@ -1,5 +1,4 @@
 import { useState, useRef } from "react";
-import { z } from "zod";
 import { generateUuidV7, type Appointment } from "@dental/shared";
 import { isTechnicalBreakAppointment } from "./scheduleCatalogData";
 import { useScheduleStore } from "../../store/scheduleStore";
@@ -7,10 +6,8 @@ import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { safeLocalStorageRemoveItem } from "../../lib/safeLocalStorage";
 import {
-  clinicQueryKeys,
   resolveActiveClinicQueryOrgId,
   useClinicDomainInvalidation,
-  useClinicMutation,
 } from "../../lib/query/index";
 import type { UseQuickBookingSubmitParams } from "./QuickBookingDrawerTypes";
 import { executeCopyConfirmationFlow } from "./quickBookingConfirmationText";
@@ -21,17 +18,9 @@ import { HttpResponseError } from "../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../lib/panelStateText";
 import {
   createScheduleAppointment,
+  patchAppointment,
   ScheduleSlotConflictError,
-  updateScheduleAppointment,
 } from "../../services/scheduleApi";
-
-const quickBookingResponseSchema = z
-  .object({
-    success: z.boolean().optional(),
-    appointment: z.record(z.string(), z.unknown()).optional(),
-    dashboard: z.record(z.string(), z.unknown()).optional(),
-  })
-  .passthrough();
 
 export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
   const {
@@ -43,15 +32,6 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
 
   const activeOrgId = resolveActiveClinicQueryOrgId();
   const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
-  useClinicMutation<Record<string, unknown>, z.infer<typeof quickBookingResponseSchema>>({
-    endpoint: isEditing && editingAppointmentId
-      ? `/api/appointments/${encodeURIComponent(editingAppointmentId)}`
-      : "/api/appointments",
-    method: isEditing ? "PATCH" : "POST",
-    responseSchema: quickBookingResponseSchema,
-    invalidates: () => [clinicQueryKeys.schedule.all(activeOrgId), clinicQueryKeys.patients.all(activeOrgId)],
-    offlinePolicy: "online_only_with_retry_toast",
-  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inFlightRef = useRef(false);
 
@@ -106,7 +86,7 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
       try {
         mutationResult =
           isEditing && editingAppointmentId
-            ? await updateScheduleAppointment(editingAppointmentId, payload, {
+            ? await patchAppointment(editingAppointmentId, payload, {
                 idempotencyKey: mutationKey,
               })
             : await createScheduleAppointment(payload, {

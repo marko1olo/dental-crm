@@ -4,21 +4,20 @@
  */
 
 import {
-	generateUuidV7,
 	type Dashboard,
 } from "@dental/shared";
 import {
 	isPlainRecord,
 } from "../lib/apiResponseHandler";
 import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../lib/denteRequestHeaders";
+	loadServerUiPreferences as loadServerUiPreferencesFromApi,
+	saveServerUiPreferences,
+	uiPreferencesServerPath,
+} from "../services/uiPreferencesApi";
 import {
 	logger,
 } from "../utils/logger";
 import {
-	readDenteClinicToken,
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "../lib/safeLocalStorage";
@@ -93,11 +92,8 @@ import {
 	type OnboardingDismissalState,
 	type OnboardingStep,
 } from "./types";
-import {
-	responseErrorMessage,
-} from "./workflowErrors";
 
-export const uiPreferencesServerPath = "/api/settings/preferences";
+export { saveServerUiPreferences, uiPreferencesServerPath };
 
 export const denteAdminSecretHeaderName = "x-dente-admin-secret";
 
@@ -443,34 +439,9 @@ export function persistUiPreferences(
 }
 
 export async function loadServerUiPreferences(
-	_adminSecret?: string,
+	adminSecret?: string,
 ): Promise<UiPreferences | null> {
-	const response = await fetch(uiPreferencesServerPath, {
-		headers: denteClinicalReadHeaders(),
-	});
-	if (!response.ok) return null;
-	const payload: unknown = await response.json();
-	const rawPrefs = isPlainRecord(payload) ? payload.preferences : undefined;
-	return normalizeUiPreferencesPayload(rawPrefs) ?? null;
-}
-
-export async function saveServerUiPreferences(
-	preferences: UiPreferences,
-	_adminSecret?: string,
-): Promise<void> {
-	const response = await fetch(uiPreferencesServerPath, {
-		method: "PUT",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(preferences),
-	});
-	if (!response.ok) {
-		throw new Error(
-			await responseErrorMessage(response, "Настройки интерфейса не сохранены"),
-		);
-	}
+	return loadServerUiPreferencesFromApi(adminSecret, normalizeUiPreferencesPayload);
 }
 
 export function parseOnboardingDismissalState(

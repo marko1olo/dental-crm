@@ -20,6 +20,8 @@ import {
 import { showToast } from "../../../components/GlobalToast";
 import { DEFAULT_SOLO_CHAIR } from "../../../components/schedule/ScheduleGrid";
 import {
+	getErrorStatus,
+	HttpResponseError,
 	isDashboardPayload,
 	isPlainRecord,
 	parseJsonEnvelope,
@@ -31,6 +33,10 @@ import {
 } from "../../../offline/offlineAppointmentQueue";
 import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	patchAppointment,
+	ScheduleSlotConflictError,
+} from "../../../services/scheduleApi";
 import { type ScheduleStore, useScheduleStore } from "../../../store/scheduleStore";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { emptyAppointmentScheduleDraft } from "../../../utils/draftDefaults";
@@ -227,48 +233,29 @@ export function useAppointmentMutations({
 				appointmentMutationIdRef.current = generateUuidV7();
 			}
 			const mutationId = appointmentMutationIdRef.current;
-			const response = await fetchWithHandling(`/api/appointments/${appointmentId}`, {
-				method: "PATCH",
-				headers: auth.scheduleMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": mutationId,
-				}),
-				body: JSON.stringify({
+			const result = await patchAppointment(
+				appointmentId,
+				{
 					...appointmentUpdateInputFromDraft(draft),
 					clientMutationId: mutationId,
 					...(options.allowOverbooking !== undefined ? { allowOverbooking: options.allowOverbooking } : {}),
 					...(options.allowEmergencyOverride !== undefined
 						? { allowEmergencyOverride: options.allowEmergencyOverride }
 						: {}),
-				}),
-			});
-			if (!response.ok) {
-				setScheduleAdminSecretDemand((await scheduleAdminSecretRefusal(response)) ?? "");
-				if (response.status === 409) {
-					let errPayload: unknown = null;
-					try {
-						errPayload = await response.clone().json();
-					} catch (parseErr: unknown) {
-						clientLogger.debug("[useAppointmentMutations] Failed to parse 409 conflict payload", parseErr, { module: "Schedule" });
-					}
-					if (isPlainRecord(errPayload) && Array.isArray(errPayload.suggestedSlots)) {
-						const suggestedSlots = errPayload.suggestedSlots.filter((s): s is string => typeof s === "string");
-						setSlotConflict({
-							message: typeof errPayload.message === "string" && errPayload.message ? errPayload.message : "Слот уже занят",
-							suggestedSlots,
-							appointmentId,
-						});
-					}
-				}
-				throw new Error(await responseErrorMessage(response, "Запись не сохранена"));
+				},
+				{
+					headers: auth.scheduleMutationHeaders(),
+					idempotencyKey: mutationId,
+				},
+			);
+			const nextDashboard =
+				result.dashboard ??
+				(isDashboardPayload(result.raw) ? result.raw : null);
+			if (!nextDashboard) {
+				throw new HttpResponseError("Запись не сохранена", 500);
 			}
 			appointmentMutationIdRef.current = null;
 			setScheduleAdminSecretDemand("");
-			const nextDashboard = await parseJsonEnvelope(
-				response,
-				isDashboardPayload,
-				"Запись не сохранена",
-			);
 			setDashboard(nextDashboard);
 			const savedAppointment = nextDashboard.appointments?.find(
 				(appointment) => appointment.id === appointmentId,
@@ -314,7 +301,22 @@ export function useAppointmentMutations({
 			setError(null);
 			return true;
 		} catch (saveError) {
-			if (isNetworkFailure(saveError)) {
+			if (
+				saveError instanceof HttpResponseError &&
+				(saveError.code === "ScheduleAdminSecretRequired" ||
+					saveError.code === "ScheduleAdminSecretMissing")
+			) {
+				setScheduleAdminSecretDemand(saveError.code);
+			}
+			if (saveError instanceof ScheduleSlotConflictError) {
+				setSlotConflict({
+					message: saveError.message,
+					suggestedSlots: [...saveError.suggestedSlots],
+					appointmentId,
+				});
+			}
+			const errStatus = getErrorStatus(saveError) ?? undefined;
+			if (!(saveError instanceof ScheduleSlotConflictError) && isNetworkFailure(saveError, errStatus)) {
 				const sourcePatient = dashboard?.patients?.find((p) => p.id === (draft.patientId || sourceAppointment?.patientId));
 				const patientName = sourcePatient?.fullName || "Пациент";
 				const sourceDoctor = dashboard?.clinicSettings?.staff?.find((s) => s.id === (draft.doctorUserId || sourceAppointment?.doctorUserId));

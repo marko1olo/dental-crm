@@ -1,0 +1,188 @@
+/**
+ * documentsApi.ts — Единый SSOT HTTP-клиент создания клинических документов (/api/documents).
+ *
+ * Инварианты (Мандаты 8be, 8bi, 8bo, H-57C):
+ * - Авторизация строго через `denteClinicalMutationHeaders` (`staffToken || clinicToken`).
+ * - RFC 9562 UUIDv7 `Idempotency-Key` на каждой мутации.
+ * - Принудительное вырезание `x-dente-admin-secret`.
+ * - Строгая проверка `res.ok`, `unwrapApiEnvelope` + Zod/type-guard валидация без слепых `as T`.
+ */
+
+import {
+	generatedDocumentSchema,
+	generateUuidV7,
+	type CreateDocumentInput,
+	type GeneratedDocument,
+} from "@dental/shared";
+import type { JsonMutationResult } from "../components/documents/services/documentsApiClient";
+import {
+	HttpResponseError,
+	isPlainRecord,
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../lib/apiResponseHandler";
+import {
+	denteAdminSecretHeaderName,
+	denteClinicalMutationHeaders,
+} from "../lib/denteRequestHeaders";
+import { clientLogger } from "./logging/clientLogger";
+
+export const DOCUMENTS_ENDPOINT = "/api/documents";
+
+export interface DocumentsRequestOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+export interface CreateClinicDocumentPayload extends Record<string, unknown> {
+	readonly patientId: string;
+	readonly kind: string;
+	readonly title?: string | undefined;
+}
+
+function stripForbiddenAdminSecret(
+	headers: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+	if (!headers) return {};
+	const clean: Record<string, string> = {};
+	for (const [key, val] of Object.entries(headers)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		clean[key] = val;
+	}
+	return clean;
+}
+
+function buildDocumentsMutationHeaders(
+	extra?: Readonly<Record<string, string>> | undefined,
+	idempotencyKey?: string | undefined,
+): Record<string, string> {
+	const cleaned = stripForbiddenAdminSecret(extra);
+	return denteClinicalMutationHeaders({
+		Accept: "application/json",
+		"Content-Type": "application/json",
+		...cleaned,
+		"Idempotency-Key":
+			idempotencyKey?.trim() ||
+			cleaned["Idempotency-Key"]?.trim() ||
+			generateUuidV7(),
+	});
+}
+
+function toPlainRecord(value: unknown): Record<string, unknown> | null {
+	if (!isPlainRecord(value)) return null;
+	return Object.fromEntries(Object.entries(value));
+}
+
+async function safeReadJsonRecord(res: Response): Promise<Record<string, unknown> | null> {
+	try {
+		const text = await res.text();
+		if (!text.trim()) return null;
+		const parsed: unknown = JSON.parse(text);
+		return toPlainRecord(parsed);
+	} catch (err: unknown) {
+		clientLogger.warn("[documentsApi] Failed to parse JSON response", err, {
+			status: res.status,
+		});
+		return null;
+	}
+}
+
+async function sendCreateDocumentRequest(
+	payload: CreateDocumentInput | Record<string, unknown>,
+	options?: DocumentsRequestOptions,
+): Promise<Response> {
+	return fetch(DOCUMENTS_ENDPOINT, {
+		method: "POST",
+		headers: buildDocumentsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+function extractGeneratedDocument(raw: unknown): GeneratedDocument | null {
+	const direct = generatedDocumentSchema.safeParse(raw);
+	if (direct.success) {
+		return direct.data;
+	}
+	const unwrapped = unwrapApiEnvelope(raw);
+	const unwrappedDirect = generatedDocumentSchema.safeParse(unwrapped);
+	if (unwrappedDirect.success) {
+		return unwrappedDirect.data;
+	}
+	if (isPlainRecord(unwrapped) && "document" in unwrapped) {
+		const nested = generatedDocumentSchema.safeParse(unwrapped.document);
+		if (nested.success) {
+			return nested.data;
+		}
+	}
+	if (isPlainRecord(raw) && "document" in raw) {
+		const nested = generatedDocumentSchema.safeParse(raw.document);
+		if (nested.success) {
+			return nested.data;
+		}
+	}
+	return null;
+}
+
+export async function createClinicDocument(
+	payload: CreateDocumentInput | CreateClinicDocumentPayload | Record<string, unknown>,
+	options?: DocumentsRequestOptions,
+): Promise<GeneratedDocument> {
+	const res = await sendCreateDocumentRequest(payload, options);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось создать документ");
+		throw new HttpResponseError(message, res.status);
+	}
+
+	let parsedJson: unknown;
+	try {
+		parsedJson = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn("[documentsApi] Invalid JSON in document create response", err, {
+			status: res.status,
+		});
+		throw new HttpResponseError(
+			"Не удалось создать документ: некорректный JSON-ответ сервера",
+			res.status,
+		);
+	}
+
+	const document = extractGeneratedDocument(parsedJson);
+	if (!document) {
+		throw new HttpResponseError(
+			"Не удалось создать документ: ответ сервера не соответствует контракту",
+			res.status,
+		);
+	}
+	return document;
+}
+
+export async function createClinicDocumentResult(
+	payload: CreateDocumentInput | Record<string, unknown>,
+	options?: DocumentsRequestOptions,
+): Promise<JsonMutationResult> {
+	const res = await sendCreateDocumentRequest(payload, options);
+	const raw = await safeReadJsonRecord(res);
+	const unwrapped = raw ? toPlainRecord(unwrapApiEnvelope(raw)) ?? raw : null;
+	if (!res.ok) {
+		const msg =
+			(typeof raw?.message === "string" && raw.message.trim()) ||
+			(typeof unwrapped?.message === "string" && unwrapped.message.trim()) ||
+			null;
+		return {
+			ok: false,
+			status: res.status,
+			data: unwrapped,
+			raw,
+			errorMessage: msg,
+		};
+	}
+	return {
+		ok: true,
+		status: res.status,
+		data: unwrapped,
+		raw,
+		errorMessage: null,
+	};
+}

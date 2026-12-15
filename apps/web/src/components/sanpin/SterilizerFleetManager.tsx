@@ -8,12 +8,16 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { CheckCircle2, ShieldCheck, AlertTriangle, Plus, Pencil, Archive, RefreshCw } from "lucide-react";
-import { generateUuidV7, type SterilizerEquipment } from "@dental/shared";
+import type { SterilizerEquipment } from "@dental/shared";
 import { DenteBadge, DenteButton, DenteCard, DenteEmptyState } from "../ui/index.js";
 import { SterilizerEquipmentModal } from "./SterilizerEquipmentModal";
 import { SterilizerDecommissionModal } from "./SterilizerDecommissionModal";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
-import { readApiErrorMessage, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import {
+	deleteSterilizerEquipmentApi,
+	fetchSterilizerEquipmentsApi,
+	updateSterilizerEquipmentApi,
+} from "./sterilizerEquipment/sterilizerEquipmentFormApi";
+import { HttpResponseError } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -86,25 +90,11 @@ export function SterilizerFleetManager({
 	const fetchEquipments = useCallback(async () => {
 		setIsLoading(true);
 		try {
-			const res = await fetch("/api/sanpin/sterilization/equipments", {
-				headers: { ...denteClinicalReadHeaders() },
-			});
-			if (res.ok) {
-				const raw: unknown = await res.json();
-				const dtoPayload =
-					typeof raw === "object" && raw !== null && "data" in raw ? raw.data : raw;
-				const unwrapped = unwrapApiEnvelope(dtoPayload);
-				const list = Array.isArray(unwrapped)
-					? unwrapped.filter((item): item is SterilizerEquipment => typeof item === "object" && item !== null)
-					: [];
-				if (list.length > 0) {
-					setEquipments(list);
-					onEquipmentsChange?.(list);
-					return;
-				}
-			} else {
-				const errMsg = await readApiErrorMessage(res, "Ошибка загрузки оборудования ЦСО");
-				clientLogger.warn("[SterilizerFleetManager] Failed to load equipment:", errMsg);
+			const list = await fetchSterilizerEquipmentsApi();
+			if (list.length > 0) {
+				setEquipments(list);
+				onEquipmentsChange?.(list);
+				return;
 			}
 			if (isDemoShowcaseMode()) {
 				setEquipments(DEMO_FALLBACK_EQUIPMENT);
@@ -150,31 +140,20 @@ export function SterilizerFleetManager({
 		if (!decommissionTarget) return;
 		setIsDecommissioning(true);
 		try {
-			const res = await fetch(`/api/sanpin/sterilization/equipments/${decommissionTarget.id}`, {
-				method: "DELETE",
-				headers: {
-					...denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
-					"Idempotency-Key": generateUuidV7(),
-				},
-				body: JSON.stringify({ reason: decommissionReason || "Вывод из эксплуатации" }),
-			});
-			if (!res.ok) {
-				const putRes = await fetch(`/api/sanpin/sterilization/equipments/${decommissionTarget.id}`, {
-					method: "PUT",
-					headers: {
-						...denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
-						"Idempotency-Key": generateUuidV7(),
-					},
-					body: JSON.stringify({
-						status: "decommissioned",
-						isCommissioned: false,
-						decommissioningDate: new Date().toISOString().slice(0, 10),
-						notes: `${decommissionTarget.notes || ""} [Списан: ${decommissionReason || "по регламенту"}]`.trim(),
-					}),
+			try {
+				await deleteSterilizerEquipmentApi(decommissionTarget.id, {
+					reason: decommissionReason || "Вывод из эксплуатации",
 				});
-				if (!putRes.ok) {
-					throw new Error(await readApiErrorMessage(putRes, "Не удалось списать аппарат"));
+			} catch (deleteErr: unknown) {
+				if (deleteErr instanceof HttpResponseError && (deleteErr.status === 401 || deleteErr.status === 403)) {
+					throw deleteErr;
 				}
+				await updateSterilizerEquipmentApi(decommissionTarget.id, {
+					status: "decommissioned",
+					isCommissioned: false,
+					decommissioningDate: new Date().toISOString().slice(0, 10),
+					notes: `${decommissionTarget.notes || ""} [Списан: ${decommissionReason || "по регламенту"}]`.trim(),
+				});
 			}
 			showToast(`Аппарат «${decommissionTarget.name}» списан`, "success");
 			setDecommissionTarget(null);

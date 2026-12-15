@@ -4,7 +4,7 @@
  */
 
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { postDocumentMutation } from "../services/documentsApiClient";
+import { createClinicDocumentResult } from "../../../services/documentsApi";
 import { printHtmlViaWindowOrIframe } from "../../consents/consentTemplates";
 import { showToast } from "../../GlobalToast";
 import type { BlankContractOptions, BlankContractPatientInfo } from "./blankContractTypes";
@@ -32,7 +32,7 @@ export async function printBlankMedicalContract(
 		try {
 			const todayIso = new Date().toISOString().slice(0, 10);
 			const contractNum = options?.contractNumber?.trim() || `БЛАНК-${Date.now().toString().slice(-6)}`;
-			const res = await postDocumentMutation("/api/documents", {
+			const res = await createClinicDocumentResult({
 				patientId,
 				kind: "paid_medical_services_contract",
 				title: "Договор платных медицинских услуг (Бланк)",
