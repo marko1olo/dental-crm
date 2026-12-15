@@ -425,7 +425,7 @@ test("Desktop Standalone Windows Runtime Harness", async (t) => {
 		fs.mkdirSync(tempDir, { recursive: true });
 		try {
 			fs.writeFileSync(path.join(tempDir, "Барабаш_И_В_CBCT_Scan.zip"), Buffer.alloc(1024));
-			const scanResults = await scanDownloadsForCt({ hotFolderPath: tempDir, maxDays: 7, maxDepth: 2 });
+			const scanResults = await scanDownloadsForCt({ hotFolderPath: tempDir, includeDownloads: false, maxDays: 7, maxDepth: 2 });
 			assert.equal(scanResults.length, 1);
 			assert.equal(scanResults[0].detectedModality, "CBCT");
 		} finally {

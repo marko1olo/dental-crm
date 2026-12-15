@@ -32,6 +32,37 @@ function encodeCp1251Buffer(text) {
 	return out;
 }
 
+function decodeCp1251Buffer(buf) {
+	if (!Buffer.isBuffer(buf)) return String(buf ?? "");
+	if (typeof TextDecoder === "function") {
+		try {
+			return new TextDecoder("windows-1251").decode(buf);
+		} catch (err) {
+			logger.debug("TextDecoder windows-1251 unavailable, using fallback table", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
+	let out = "";
+	for (let i = 0; i < buf.length; i += 1) {
+		const b = buf[i];
+		if (b <= 0x7f) {
+			out += String.fromCharCode(b);
+		} else if (b >= 0xc0 && b <= 0xff) {
+			out += String.fromCharCode(0x0410 + (b - 0xc0));
+		} else if (b === 0xa8) {
+			out += "Ё";
+		} else if (b === 0xb8) {
+			out += "ё";
+		} else if (b === 0xb9) {
+			out += "№";
+		} else {
+			out += "?";
+		}
+	}
+	return out;
+}
+
 function writeBridgeTextFile(filePath, content, encoding = "cp1251") {
 	if (String(encoding).toLowerCase() === "utf8") {
 		fs.writeFileSync(filePath, content, "utf8");
@@ -624,8 +655,10 @@ function copyDigoraCommandToClipboard(commandStr, deps = {}) {
 			electronMod.clipboard.writeText(commandStr);
 			return { copied: true };
 		}
-	} catch {
-		// Headless Node fallback below
+	} catch (err) {
+		logger.debug("Electron clipboard unavailable outside main process, using OS fallback", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 	}
 	if (process.platform === "win32") {
 		execFileSync(
@@ -907,6 +940,7 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 
 module.exports = {
 	encodeCp1251Buffer,
+	decodeCp1251Buffer,
 	VENDOR_CLI_TEMPLATES,
 	sanitizeVddsPatId,
 	generateVddsPatIniContent,

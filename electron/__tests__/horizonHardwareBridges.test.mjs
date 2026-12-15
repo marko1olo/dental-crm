@@ -9,6 +9,8 @@ import kktProtocolFramingCjs from "../src/kktProtocolFramingCjs.cjs";
 import twainWiaScannerBridge from "../src/twainWiaScannerBridge.cjs";
 import ctDownloadsScanner from "../src/ctDownloadsScanner.cjs";
 
+const encodeCp1251Buffer = imagingExchangeProtocols.encodeCp1251Buffer;
+const decodeCp1251Buffer = imagingExchangeProtocols.decodeCp1251Buffer;
 const generateVddsPatIniContent = imagingExchangeProtocols.generateVddsPatIniContent;
 const parseVddsMmiIni = imagingExchangeProtocols.parseVddsMmiIni;
 const generateVatechLinkageXml = imagingExchangeProtocols.generateVatechLinkageXml;
@@ -55,8 +57,12 @@ function parseIniSections(rawText) {
 	return sections;
 }
 
-function readIniFileStructured(target) {
-	return parseIniSections(fs.readFileSync(target, "utf8"));
+function readIniFileStructured(target, encoding = "cp1251") {
+	const buf = fs.readFileSync(target);
+	const text = String(encoding).toLowerCase() === "utf8"
+		? buf.toString("utf8")
+		: decodeCp1251Buffer(buf);
+	return parseIniSections(text);
 }
 
 test("VDDS-Media enforces PATID <= 12, READY=0, parses VDDS_MMI.INI and spawns PATDATIMPORT", async () => {
@@ -155,9 +161,12 @@ test("Vatech linkage.xml, SLIDA sifiledb.ini/siomin.sdx (dd.MM.yyyy), Carestream
 		assert.equal(slidaRes.sdxPath, targetSdx);
 		assert.equal(slidaRes.sifiledbConnected, true);
 
-		const sdxSections = readIniFileStructured(targetSdx);
+		const sdxRaw = fs.readFileSync(targetSdx);
+		assert.equal(sdxRaw.includes(encodeCp1251Buffer("Елена")), true);
+		const sdxSections = readIniFileStructured(targetSdx, "cp1251");
 		assert.equal(sdxSections.U?.BirthDate, "22.04.1993");
 		assert.equal(sdxSections.U?.FirstName, "Елена");
+		assert.equal(sdxSections.U?.LastName, "Орлова");
 
 		const csSections = parseIniSections(
 			generateCarestreamFileDataContent({
@@ -297,8 +306,25 @@ test("TWAIN/WIA uses Windows WIA before HotFolder fallback and CT scanner has no
 	try {
 		// A file only containing "Барабаш_И_В.zip" without CT/CBCT/DICOM markers must NOT falsely match
 		fs.writeFileSync(path.join(tmpDir, "Барабаш_И_В_Документ.zip"), Buffer.alloc(512));
-		const res = await scanDownloadsForCt({ hotFolderPath: tmpDir, maxDays: 7, maxDepth: 2 });
+		const res = await scanDownloadsForCt({ hotFolderPath: tmpDir, includeDownloads: false, maxDays: 7, maxDepth: 2 });
 		assert.equal(res.length, 0);
+
+		const fakeDownloads = fs.mkdtempSync(path.join(os.tmpdir(), "dente-ct-dl-"));
+		try {
+			fs.writeFileSync(path.join(fakeDownloads, "Иванов_CBCT_2026.zip"), Buffer.alloc(512));
+			fs.writeFileSync(path.join(fakeDownloads, "Обычный_файл.zip"), Buffer.alloc(512));
+			const dlRes = await scanDownloadsForCt({
+				hotFolderPath: tmpDir,
+				downloadsDir: fakeDownloads,
+				maxDays: 7,
+				maxDepth: 2,
+			});
+			assert.equal(dlRes.length, 1);
+			assert.equal(dlRes[0].detectedModality, "CBCT");
+			assert.equal(dlRes[0].patientHint, "Иванов");
+		} finally {
+			fs.rmSync(fakeDownloads, { recursive: true, force: true });
+		}
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}

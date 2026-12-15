@@ -139,12 +139,30 @@ function detectCtModality(name, isDirectory) {
 	return "CT";
 }
 
-async function scanDownloadsForCt({ hotFolderPath, maxDays = 7, maxDepth = 2 } = {}) {
+async function scanDownloadsForCt({
+	hotFolderPath,
+	downloadsDir,
+	includeDownloads = true,
+	maxDays = 7,
+	maxDepth = 2,
+} = {}) {
 	const cutoffTime = Date.now() - maxDays * 24 * 60 * 60 * 1000;
 	const candidateRoots = [];
-	if (hotFolderPath && fs.existsSync(hotFolderPath)) candidateRoots.push(hotFolderPath);
-	const userDownloads = path.join(os.homedir(), "Downloads");
-	if (fs.existsSync(userDownloads) && userDownloads !== hotFolderPath) candidateRoots.push(userDownloads);
+	const seenRoots = new Set();
+	const addRoot = (dirPath) => {
+		if (!dirPath || typeof dirPath !== "string") return;
+		const resolved = path.resolve(dirPath);
+		const dedupeKey = process.platform === "win32" ? resolved.toLowerCase() : resolved;
+		if (!seenRoots.has(dedupeKey) && fs.existsSync(resolved)) {
+			seenRoots.add(dedupeKey);
+			candidateRoots.push(resolved);
+		}
+	};
+	if (hotFolderPath) addRoot(hotFolderPath);
+	if (includeDownloads !== false) {
+		const userDownloads = downloadsDir !== undefined ? downloadsDir : path.join(os.homedir(), "Downloads");
+		addRoot(userDownloads);
+	}
 
 	const results = [];
 	const visitedDirs = new Set();
