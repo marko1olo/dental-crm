@@ -10,8 +10,16 @@ import { ClinicBrandingProvider } from "../../providers/ClinicBrandingProvider";
 import { PreLoginTopologyStep } from "../../features/settings-onboarding/onboarding/PreLoginTopologyStep";
 import {
 	getTopologyModeLabel,
+	readSavedBranchCachePreference,
+	readSavedDesktopTopologyRole,
 	readSavedTopologyProfile,
+	syncTopologyProfileFromDesktopIdentity,
 } from "../../features/settings-onboarding/onboarding/preLoginTopologyStorage";
+import {
+	fetchDesktopWorkstationIdentity,
+	getWorkstationTopologyRoleLabel,
+} from "../../native/workstation/workstationStandbyAndLeaseClient";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
 import { AcceptInvite } from "./AcceptInvite";
@@ -43,6 +51,8 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 	const [savedTopology, setSavedTopology] = useState<PreLoginTopologyProfile | null>(() =>
 		readSavedTopologyProfile(),
 	);
+	const [savedDesktopRole, setSavedDesktopRole] = useState(() => readSavedDesktopTopologyRole());
+	const [needsDesktopTopologySetup, setNeedsDesktopTopologySetup] = useState<boolean>(false);
 	const [view, setView] = useState<AuthHubView>(() => {
 		if (typeof window !== "undefined") {
 			if (window.location.hash === "#/auth/topology") {
@@ -56,6 +66,45 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 		return "user_login";
 	});
 	const [inviteToken, setInviteToken] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const bridge = window.denteDesktopNative;
+		if (!bridge || typeof bridge.getWorkstationIdentity !== "function") return;
+		let cancelled = false;
+
+		void fetchDesktopWorkstationIdentity()
+			.then((identity) => {
+				if (cancelled || !identity) return;
+				if (identity.needsTopologySetup === true) {
+					setNeedsDesktopTopologySetup(true);
+					const hash = window.location.hash;
+					if (
+						!hash.startsWith("#/auth/accept-invite") &&
+						hash !== "#/auth/register" &&
+						hash !== "#/auth/demo"
+					) {
+						setView("topology_step0");
+					}
+					return;
+				}
+				setNeedsDesktopTopologySetup(false);
+				if (identity.nodeRole) {
+					setSavedDesktopRole(identity.nodeRole);
+				}
+				const synced = syncTopologyProfileFromDesktopIdentity(identity);
+				if (synced) {
+					setSavedTopology(synced);
+				}
+			})
+			.catch((err: unknown) => {
+				clientLogger.warn("[AuthHub] Failed to inspect desktop workstation identity", err);
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, []);
 
 	useEffect(() => {
 		const checkHash = () => {
@@ -113,7 +162,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 				<div className="auth-glow auth-glow--right" />
 
 				<div
-					className={`auth-modal auth-glass-surface ${view === "demo_tour" || view === "topology_step0" ? "auth-modal--demo-tour" : ""} ${view === "topology_step0" ? "max-h-[calc(100dvh-24px)] overflow-y-auto my-auto" : ""}`}
+					className={`auth-modal auth-glass-surface ${view === "demo_tour" || view === "topology_step0" ? "auth-modal--demo-tour" : ""} ${view === "topology_step0" ? "max-h-[calc(100dvh-24px)] overflow-hidden my-auto flex flex-col max-sm:!p-4" : ""}`}
 				>
 					{/* Unified Segmented Navigation Tab Bar */}
 					{view !== "topology_step0" ? (
@@ -151,7 +200,14 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 								<span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)] truncate">
 									<Laptop className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 									<span className="truncate">
-										Режим: <strong className="font-medium text-[var(--ink)]">{savedTopology ? getTopologyModeLabel(savedTopology.mode) : "Не выбран"}</strong>
+										Режим:{" "}
+										<strong className="font-medium text-[var(--ink)]">
+											{savedDesktopRole
+												? getWorkstationTopologyRoleLabel(savedDesktopRole)
+												: savedTopology
+													? getTopologyModeLabel(savedTopology.mode)
+													: "Не выбран"}
+										</strong>
 									</span>
 								</span>
 								<DenteButton
@@ -171,19 +227,33 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 					{view === "topology_step0" && (
 						<PreLoginTopologyStep
 							initialMode={savedTopology?.mode}
+							initialStandbyEnabled={savedTopology?.standbyEnabled}
+							initialBranchCacheEnabled={
+								savedDesktopRole === "cloud_saas"
+									? false
+									: savedDesktopRole === "branch_cache"
+										? true
+										: readSavedBranchCachePreference()
+							}
 							onComplete={(profile) => {
 								setSavedTopology(profile);
+								setSavedDesktopRole(readSavedDesktopTopologyRole());
+								setNeedsDesktopTopologySetup(false);
 								if (typeof window !== "undefined" && window.location.hash === "#/auth/topology") {
 									window.location.hash = "";
 								}
 								setView("user_login");
 							}}
-							onBack={() => {
-								if (typeof window !== "undefined" && window.location.hash === "#/auth/topology") {
-									window.location.hash = "";
-								}
-								setView("user_login");
-							}}
+							onBack={
+								needsDesktopTopologySetup && !savedTopology
+									? undefined
+									: () => {
+											if (typeof window !== "undefined" && window.location.hash === "#/auth/topology") {
+												window.location.hash = "";
+											}
+											setView("user_login");
+										}
+							}
 						/>
 					)}
 					{view === "register" && (

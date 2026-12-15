@@ -8,11 +8,16 @@ export type HardwareDomainTab = "workstation" | "imaging" | "kkt" | "scanners" |
 interface Props {
 	activeDomain: HardwareDomainTab;
 	onSelectDomain: (domain: HardwareDomainTab) => void;
+	hideWorkstationTab?: boolean | undefined;
 }
 
-export const HardwareDomainTabs: React.FC<Props> = ({ activeDomain, onSelectDomain }) => {
+export const HardwareDomainTabs: React.FC<Props> = ({
+	activeDomain,
+	onSelectDomain,
+	hideWorkstationTab = false,
+}) => {
 	const isMobile = useIsMobile(768);
-	const options = [
+	const allOptions = [
 		{
 			value: "workstation" as const,
 			label: "Рабочее место",
@@ -56,6 +61,9 @@ export const HardwareDomainTabs: React.FC<Props> = ({ activeDomain, onSelectDoma
 			testId: "domain-tab-audio",
 		},
 	];
+	const options = hideWorkstationTab
+		? allOptions.filter((opt) => opt.value !== "workstation")
+		: allOptions;
 
 	if (isMobile) {
 		return (

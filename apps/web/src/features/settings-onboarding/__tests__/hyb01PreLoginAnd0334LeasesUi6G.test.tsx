@@ -1,8 +1,22 @@
+import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { AuthHub } from "../../../components/auth/AuthHub";
+import type {
+	DesktopBranchLeaseStatus,
+	DesktopNativeApi,
+	DesktopWarmStandbyStatus,
+	DesktopWorkstationIdentity,
+	DesktopWorkstationLocalConfigPatch,
+} from "../../../native/desktop/types";
 import { PreLoginTopologyStep } from "../onboarding/PreLoginTopologyStep";
+import {
+	clearSavedTopologyProfile,
+	readSavedDesktopTopologyRole,
+	saveTopologyProfile,
+	syncTopologyProfileFromDesktopIdentity,
+} from "../onboarding/preLoginTopologyStorage";
 import { BranchOfflineLeaseAndStandbyCard } from "../sections/data/BranchOfflineLeaseAndStandbyCard";
 import type {
 	ActiveBranchLeasesPayload,
@@ -25,6 +39,17 @@ const SOLO_VISIBILITY: SettingsVisibilityContext = {
 	canManageStaff: false,
 	canManageBilling: true,
 	canManageIntegrations: false,
+};
+
+const MULTI_CHAIR_DOCTOR_VISIBILITY: SettingsVisibilityContext = {
+	...SOLO_VISIBILITY,
+	role: "doctor",
+	isSoloDoctor: false,
+	clinicMode: "clinic",
+	hasMultipleChairs: true,
+	hasAssistants: true,
+	canManageClinicSettings: false,
+	canManageBilling: false,
 };
 
 const NETWORK_VISIBILITY: SettingsVisibilityContext = {
@@ -111,7 +136,95 @@ const SAMPLE_STANDBY: WarmStandbyClusterStatusDto = {
 	evaluatedAt: "2026-12-09T12:00:00.000Z",
 };
 
-describe("HYB-01 & HYB-03 UI 6G Render Inquisition", () => {
+const SAMPLE_DESKTOP_STANDBY: DesktopWarmStandbyStatus = {
+	roleStatus: "standby_idle",
+	primaryServerUrl: "https://dente.local:4443",
+	fencingEpoch: 2,
+	lastSeqId: 1024,
+	lastSnapshotPath: "C:\\ProgramData\\DenteCRM\\warm-standby\\latest.dentetb2",
+	lastSnapshotSha256: "abcdef0123456789",
+	lastSnapshotBytes: 1048576,
+	lastSnapshotAtIso: "2026-12-09T11:58:00.000Z",
+	lastMediaVaultSyncAtIso: "2026-12-09T11:58:00.000Z",
+	mediaChunksSynced: 12,
+	primaryReachable: true,
+	consecutivePrimaryFailures: 0,
+	primaryUnreachableSinceIso: null,
+	promotedAtIso: null,
+	promoteReason: null,
+	lastError: null,
+	updatedAtIso: "2026-12-09T11:58:00.000Z",
+	running: true,
+	isSyncing: false,
+	canPromote: true,
+};
+
+const SAMPLE_DESKTOP_LEASE: DesktopBranchLeaseStatus = {
+	status: "active",
+	wanOnline: true,
+	running: true,
+	leaseId: "01950000-0000-7000-8000-000000000101",
+	leaseEpoch: 3,
+	clinicId: "01950000-0000-7000-8000-000000000011",
+	deviceId: "reception-pc-north",
+	legalInn: "7707083893",
+	expiresAtIso: "2026-12-09T16:00:00.000Z",
+	remainingMs: 14400000,
+	signatureEd25519Present: true,
+	escrowReserves: [],
+	pendingSettlementsCount: 2,
+	lastRefreshAtIso: "2026-12-09T12:00:00.000Z",
+	lastSettleAtIso: null,
+	lastError: null,
+};
+
+function createTestDesktopBridge(
+	overrides: Partial<DesktopNativeApi> = {},
+): DesktopNativeApi {
+	return {
+		isDesktop: true,
+		platform: "win32",
+		version: "0.1.0",
+		listSerialPorts: async () => [],
+		listTwainDevices: async () => [],
+		acquireTwainImage: async () => ({ success: false }),
+		printFiscalReceiptTcp: async () => ({ success: false }),
+		watchLocalDicomFolder: async () => ({ success: true }),
+		unwatchLocalDicomFolder: async () => ({ success: true }),
+		...overrides,
+	};
+}
+
+function setGlobalWindowBridge(bridge: DesktopNativeApi | undefined): () => void {
+	const prevWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+	if (typeof globalThis.window === "undefined") {
+		const fakeWindow: { denteDesktopNative?: DesktopNativeApi | undefined; location: { hash: string; origin: string; hostname: string } } = {
+			denteDesktopNative: bridge,
+			location: { hash: "", origin: "http://127.0.0.1:5173", hostname: "127.0.0.1" },
+		};
+		Object.defineProperty(globalThis, "window", {
+			configurable: true,
+			writable: true,
+			value: fakeWindow,
+		});
+	} else {
+		globalThis.window.denteDesktopNative = bridge;
+	}
+
+	return () => {
+		if (prevWindowDescriptor) {
+			Object.defineProperty(globalThis, "window", prevWindowDescriptor);
+		} else {
+			Reflect.deleteProperty(globalThis, "window");
+		}
+	};
+}
+
+afterEach(() => {
+	clearSavedTopologyProfile();
+});
+
+describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 	it("1. PreLoginTopologyStep renders all 4 plain-Russian mode cards with zero dev jargon", () => {
 		const html = renderToStaticMarkup(
 			<PreLoginTopologyStep initialMode="solo_local" onComplete={() => {}} />,
@@ -121,31 +234,150 @@ describe("HYB-01 & HYB-03 UI 6G Render Inquisition", () => {
 		expect(html).toContain("Сервер клиники в локальной сети");
 		expect(html).toContain("Подключиться к компьютеру клиники (Кабинет)");
 		expect(html).toContain("Облако DENTE + локальный резерв");
+		expect(html).toContain("Настройка места");
 		expect(html).toContain('data-testid="prelogin-topology-continue-btn"');
+		expect(html).not.toContain("Шаг 0");
 		expect(html).not.toContain("PostgreSQL");
+		expect(html).not.toContain("SQLite");
 		expect(html).not.toContain("mDNS");
 		expect(html).not.toContain("IndexedDB");
 		expect(html).not.toContain(":4100");
 	});
 
-	it("2. PreLoginTopologyStep in lan_client mode embeds LanClientJoinWizard with HTTPS dente.local:4443 and 6-digit PIN", () => {
+	it("2. PreLoginTopologyStep in lan_client mode embeds LanClientJoinWizard and warm standby toggle", () => {
 		const html = renderToStaticMarkup(
 			<PreLoginTopologyStep initialMode="lan_client" onComplete={() => {}} />,
 		);
 
 		expect(html).toContain('data-testid="prelogin-topology-lan-join-box"');
+		expect(html).toContain('data-testid="prelogin-topology-standby-toggle"');
 		expect(html).toContain("https://dente.local:4443");
 		expect(html).toContain("6-значный PIN с главного ПК");
 		expect(html).not.toContain("http://192.168.1.100:4100");
 	});
 
-	it("3. AuthHub exposes Pre-Login topology selector button before sign-in", () => {
+	it("3. PreLoginTopologyStep in cloud_hybrid mode exposes branch cache toggle without dev jargon", () => {
+		const html = renderToStaticMarkup(
+			<PreLoginTopologyStep initialMode="cloud_hybrid" onComplete={() => {}} />,
+		);
+
+		expect(html).toContain('data-testid="prelogin-topology-branch-cache-box"');
+		expect(html).toContain('data-testid="prelogin-topology-branch-cache-toggle"');
+		expect(html).toContain("Локальный резерв: включён");
+		expect(html).not.toContain("буфер");
+		expect(html).not.toContain("SQLite");
+		expect(html).not.toContain("0334");
+	});
+
+	it("4. AuthHub exposes Pre-Login topology selector button before sign-in", () => {
 		const html = renderToStaticMarkup(<AuthHub onSuccess={() => {}} />);
 		expect(html).toContain('data-testid="auth-open-topology-step0-btn"');
 		expect(html).toContain("Режим:");
 	});
 
-	it("4. BranchOfflineLeaseAndStandbyCard renders strictly 0px (empty) in solo_doctor mode (Mandate 8n)", () => {
+	it("5. AuthHub opens PreLoginTopologyStep automatically on clean desktop launch without saved profile", () => {
+		const restore = setGlobalWindowBridge(
+			createTestDesktopBridge({
+				getWorkstationIdentity: async () => ({
+					deviceFingerprint: "fp-clean-boot-001",
+					workstationId: null,
+					hostname: "DESKTOP-CAB1",
+					platform: "electron_win",
+					displayName: "DESKTOP-CAB1",
+					nodeRole: null,
+					topologyConfigured: false,
+					needsTopologySetup: true,
+					lowSpecOverride: "auto",
+				}),
+			}),
+		);
+		try {
+			const html = renderToStaticMarkup(<AuthHub onSuccess={() => {}} />);
+			expect(html).toContain('data-testid="prelogin-topology-step"');
+			expect(html).toContain("Как будет работать этот компьютер?");
+		} finally {
+			restore();
+		}
+	});
+
+	it("6. saveTopologyProfile sends exact desktop nodeRole (solo_local, server_host, warm_standby, branch_cache, cloud_saas) and surfaces IPC errors", async () => {
+		const recordedPatches: DesktopWorkstationLocalConfigPatch[] = [];
+		const restore = setGlobalWindowBridge(
+			createTestDesktopBridge({
+				saveWorkstationLocalConfig: async (patch) => {
+					recordedPatches.push(patch);
+					return { ok: true };
+				},
+			}),
+		);
+
+		try {
+			await saveTopologyProfile({ mode: "solo_local" });
+			expect(recordedPatches.at(-1)?.nodeRole).toBe("solo_local");
+			expect(recordedPatches.at(-1)?.topologyConfigured).toBe(true);
+			expect(readSavedDesktopTopologyRole()).toBe("solo_local");
+
+			await saveTopologyProfile({ mode: "lan_server" });
+			expect(recordedPatches.at(-1)?.nodeRole).toBe("server_host");
+
+			await saveTopologyProfile({ mode: "lan_client", standbyEnabled: true });
+			expect(recordedPatches.at(-1)?.nodeRole).toBe("warm_standby");
+
+			await saveTopologyProfile({ mode: "cloud_hybrid", branchCacheEnabled: true });
+			expect(recordedPatches.at(-1)?.nodeRole).toBe("branch_cache");
+
+			await saveTopologyProfile({ mode: "cloud_hybrid", branchCacheEnabled: false });
+			expect(recordedPatches.at(-1)?.nodeRole).toBe("cloud_saas");
+		} finally {
+			restore();
+		}
+
+		const restoreFail = setGlobalWindowBridge(
+			createTestDesktopBridge({
+				saveWorkstationLocalConfig: async () => ({
+					ok: false,
+					error: "Диск защищён от записи",
+				}),
+			}),
+		);
+		try {
+			await assert.rejects(
+				() => saveTopologyProfile({ mode: "lan_server" }),
+				/Диск защищён от записи/,
+			);
+		} finally {
+			restoreFail();
+		}
+	});
+
+	it("7. syncTopologyProfileFromDesktopIdentity hydrates local topology from disk identity and ignores unconfigured nodes", () => {
+		const unconfigured: DesktopWorkstationIdentity = {
+			deviceFingerprint: "fp-unconf",
+			workstationId: null,
+			hostname: "PC-1",
+			platform: "electron_win",
+			displayName: "PC-1",
+			nodeRole: null,
+			topologyConfigured: false,
+			needsTopologySetup: true,
+			lowSpecOverride: "auto",
+		};
+		expect(syncTopologyProfileFromDesktopIdentity(unconfigured)).toBeNull();
+
+		const standbyIdentity: DesktopWorkstationIdentity = {
+			...unconfigured,
+			nodeRole: "warm_standby",
+			topologyConfigured: true,
+			needsTopologySetup: false,
+			clinicServerUrl: "https://dente.local:4443",
+		};
+		const synced = syncTopologyProfileFromDesktopIdentity(standbyIdentity);
+		expect(synced?.mode).toBe("lan_client");
+		expect(synced?.standbyEnabled).toBe(true);
+		expect(readSavedDesktopTopologyRole()).toBe("warm_standby");
+	});
+
+	it("8. BranchOfflineLeaseAndStandbyCard renders strictly 0px (empty) in solo_doctor AND for multi-chair role=doctor", () => {
 		const soloHtml = renderToStaticMarkup(
 			<BranchOfflineLeaseAndStandbyCard
 				visibility={SOLO_VISIBILITY}
@@ -154,9 +386,18 @@ describe("HYB-01 & HYB-03 UI 6G Render Inquisition", () => {
 			/>,
 		);
 		expect(soloHtml).toBe("");
+
+		const doctorHtml = renderToStaticMarkup(
+			<BranchOfflineLeaseAndStandbyCard
+				visibility={MULTI_CHAIR_DOCTOR_VISIBILITY}
+				initialLeasesData={SAMPLE_LEASES}
+				initialStandbyStatus={SAMPLE_STANDBY}
+			/>,
+		);
+		expect(doctorHtml).toBe("");
 	});
 
-	it("5. BranchOfflineLeaseAndStandbyCard renders 0334 escrow limits in DenteMoney and Warm Standby failover controls for multi-branch clinics", () => {
+	it("9. BranchOfflineLeaseAndStandbyCard renders 0334 escrow limits, desktop standby sync/promote and branch settle controls without dev jargon", () => {
 		const html = renderToStaticMarkup(
 			<BranchOfflineLeaseAndStandbyCard
 				visibility={NETWORK_VISIBILITY}
@@ -164,15 +405,18 @@ describe("HYB-01 & HYB-03 UI 6G Render Inquisition", () => {
 				clinicName="Филиал Север"
 				initialLeasesData={SAMPLE_LEASES}
 				initialStandbyStatus={SAMPLE_STANDBY}
+				initialDesktopStandbyStatus={SAMPLE_DESKTOP_STANDBY}
+				initialDesktopLeaseStatus={SAMPLE_DESKTOP_LEASE}
 			/>,
 		);
 
 		expect(html).toContain("Автономный резерв филиала");
 		expect(html).toContain("Допуск активен");
-		expect(html).toContain("15");
-		expect(html).toContain("12");
+		expect(html).toContain("В очереди: 2");
 		expect(html).toContain("Продлить резерв");
 		expect(html).toContain("Отозвать допуск");
+		expect(html).toContain('data-testid="branch-lease-settle-btn"');
+		expect(html).toContain('data-testid="warm-standby-sync-now-btn"');
 		expect(html).toContain("Резервный компьютер в локальной сети");
 		expect(html).toContain("Главный ПК не отвечает");
 		expect(html).toContain("Резервный ПК Кабинет 2");
@@ -182,5 +426,8 @@ describe("HYB-01 & HYB-03 UI 6G Render Inquisition", () => {
 		expect(html).not.toContain("lease_epoch");
 		expect(html).not.toContain("split-brain");
 		expect(html).not.toContain("0334");
+		expect(html).not.toContain("DENTETB2");
+		expect(html).not.toContain("SHA-256");
+		expect(html).not.toContain("fencingEpoch");
 	});
 });

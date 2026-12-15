@@ -10,19 +10,24 @@ import {
 	ArrowRight,
 	CheckCircle2,
 	Cloud,
+	HardDriveDownload,
 	Laptop,
 	Monitor,
 	Server,
+	ShieldCheck,
 } from "lucide-react";
 import { LanClientJoinWizard } from "../../../components/network/lanQrModal/LanClientJoinWizard";
-import { DenteBadge, DenteButton } from "../../../components/ui";
+import { DenteBadge, DenteButton, DenteStatusBanner } from "../../../components/ui";
 import {
+	readSavedBranchCachePreference,
 	readSavedTopologyProfile,
 	saveTopologyProfile,
 } from "./preLoginTopologyStorage";
 
 export interface PreLoginTopologyStepProps {
 	readonly initialMode?: ClinicTopologyMode | undefined;
+	readonly initialStandbyEnabled?: boolean | undefined;
+	readonly initialBranchCacheEnabled?: boolean | undefined;
 	readonly onComplete: (profile: PreLoginTopologyProfile) => void;
 	readonly onBack?: (() => void) | undefined;
 	readonly compact?: boolean | undefined;
@@ -37,6 +42,8 @@ function renderModeIcon(mode: ClinicTopologyMode): React.ReactNode {
 
 export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 	initialMode,
+	initialStandbyEnabled,
+	initialBranchCacheEnabled,
 	onComplete,
 	onBack,
 	compact = false,
@@ -46,13 +53,26 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 		const saved = readSavedTopologyProfile();
 		return saved?.mode ?? "solo_local";
 	});
+	const [standbyEnabled, setStandbyEnabled] = useState<boolean>(() => {
+		if (typeof initialStandbyEnabled === "boolean") return initialStandbyEnabled;
+		const saved = readSavedTopologyProfile();
+		return Boolean(saved?.standbyEnabled);
+	});
+	const [branchCacheEnabled, setBranchCacheEnabled] = useState<boolean>(() => {
+		if (typeof initialBranchCacheEnabled === "boolean") return initialBranchCacheEnabled;
+		return readSavedBranchCachePreference();
+	});
 	const [saving, setSaving] = useState(false);
+	const [saveError, setSaveError] = useState<string | null>(null);
 
 	const handleConfirmSelection = async (overrideOrigin?: string | null) => {
 		setSaving(true);
+		setSaveError(null);
 		try {
 			const saved = await saveTopologyProfile({
 				mode: selectedMode,
+				standbyEnabled: selectedMode === "lan_client" ? standbyEnabled : false,
+				branchCacheEnabled: selectedMode === "cloud_hybrid" ? branchCacheEnabled : false,
 				serverOrigin:
 					overrideOrigin !== undefined
 						? overrideOrigin
@@ -63,111 +83,184 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 								: null,
 			});
 			onComplete(saved);
+		} catch (err: unknown) {
+			setSaveError(
+				err instanceof Error
+					? err.message
+					: "Не удалось сохранить режим работы компьютера.",
+			);
 		} finally {
 			setSaving(false);
 		}
 	};
 
 	const isLanClientSelected = selectedMode === "lan_client";
+	const isCloudHybridSelected = selectedMode === "cloud_hybrid";
 
 	return (
 		<div
-			className={`space-y-3 sm:space-y-4 min-w-0 ${compact ? "" : "p-0.5 sm:p-1"}`}
+			className={`flex flex-col min-h-0 flex-1 min-w-0 gap-3 sm:gap-4 ${compact ? "" : "p-0.5 sm:p-1"}`}
 			data-testid="prelogin-topology-step"
 		>
-			<div className="space-y-1">
+			<div className="space-y-1 shrink-0">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<h2 className="m-0 text-base sm:text-lg font-semibold tracking-tight text-[var(--ink)]">
 						Как будет работать этот компьютер?
 					</h2>
-					<DenteBadge tone="neutral">Шаг 0</DenteBadge>
+					<DenteBadge tone="neutral">Настройка места</DenteBadge>
 				</div>
 				<p className="m-0 text-xs sm:text-sm text-[var(--ink-muted)] leading-snug sm:leading-relaxed">
 					Выберите подходящий вариант — его можно изменить позже в настройках клиники без потери данных.
 				</p>
 			</div>
 
-			<div
-				className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3"
-				role="radiogroup"
-				aria-label="Режим работы компьютера"
-			>
-				{CLINIC_TOPOLOGY_MODE_CATALOG.map((item) => {
-					const isSelected = selectedMode === item.mode;
-					return (
-						<div
-							key={item.mode}
-							role="radio"
-							aria-checked={isSelected}
-							tabIndex={0}
-							data-testid={`topology-mode-card-${item.mode}`}
-							onClick={() => setSelectedMode(item.mode)}
-							onKeyDown={(e) => {
-								if (e.key === "Enter" || e.key === " ") {
-									e.preventDefault();
-									setSelectedMode(item.mode);
-								}
-							}}
-							className={`min-h-[44px] rounded-xl border p-3 sm:p-4 text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
-								isSelected
-									? "border-[var(--primary)] bg-[var(--paper)] shadow-xs"
-									: "border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
-							}`}
-						>
-							<div className="flex items-start justify-between gap-2.5">
-								<div
-									className={`w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${
-										isSelected
-											? "bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)]"
-											: "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]"
-									}`}
-								>
-									{renderModeIcon(item.mode)}
+			<div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 sm:space-y-3 pr-0.5">
+				{saveError ? (
+					<DenteStatusBanner
+						tone="warning"
+						message={saveError}
+						actionLabel="Повторить"
+						onAction={() => void handleConfirmSelection()}
+					/>
+				) : null}
+
+				<div
+					className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3"
+					role="radiogroup"
+					aria-label="Режим работы компьютера"
+				>
+					{CLINIC_TOPOLOGY_MODE_CATALOG.map((item) => {
+						const isSelected = selectedMode === item.mode;
+						return (
+							<div
+								key={item.mode}
+								role="radio"
+								aria-checked={isSelected}
+								tabIndex={0}
+								data-testid={`topology-mode-card-${item.mode}`}
+								onClick={() => setSelectedMode(item.mode)}
+								onKeyDown={(e) => {
+									if (e.key === "Enter" || e.key === " ") {
+										e.preventDefault();
+										setSelectedMode(item.mode);
+									}
+								}}
+								className={`min-h-[44px] rounded-xl border p-3 sm:p-4 text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+									isSelected
+										? "border-[var(--primary)] bg-[var(--paper)] shadow-xs"
+										: "border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
+								}`}
+							>
+								<div className="flex items-start justify-between gap-2.5">
+									<div
+										className={`w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${
+											isSelected
+												? "bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)]"
+												: "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]"
+										}`}
+									>
+										{renderModeIcon(item.mode)}
+									</div>
+									<div className="flex items-center gap-1.5 shrink-0">
+										<DenteBadge tone={isSelected ? "accent" : "neutral"}>
+											{item.badge}
+										</DenteBadge>
+										{isSelected ? (
+											<CheckCircle2
+												className="w-4 h-4 text-[var(--primary)] shrink-0"
+												aria-hidden="true"
+											/>
+										) : null}
+									</div>
 								</div>
-								<div className="flex items-center gap-1.5 shrink-0">
-									<DenteBadge tone={isSelected ? "accent" : "neutral"}>
-										{item.badge}
-									</DenteBadge>
-									{isSelected ? (
-										<CheckCircle2
-											className="w-4 h-4 text-[var(--primary)] shrink-0"
-											aria-hidden="true"
-										/>
-									) : null}
+
+								<div className="space-y-1 min-w-0">
+									<div className="text-sm font-semibold text-[var(--ink)] leading-snug">
+										{item.title}
+									</div>
+									<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
+										{item.description}
+									</p>
 								</div>
 							</div>
+						);
+					})}
+				</div>
 
-							<div className="space-y-1 min-w-0">
-								<div className="text-sm font-semibold text-[var(--ink)] leading-snug">
-									{item.title}
+				{isLanClientSelected ? (
+					<div
+						className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 space-y-3"
+						data-testid="prelogin-topology-lan-join-box"
+					>
+						<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
+							<div className="space-y-0.5 min-w-0">
+								<div className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
+									<HardDriveDownload className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+									<span>Резервная копия на этом компьютере</span>
 								</div>
-								<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
-									{item.description}
+								<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
+									Позволит быстро переключить клинику на этот ПК при поломке главного компьютера.
 								</p>
 							</div>
+							<DenteButton
+								type="button"
+								variant={standbyEnabled ? "secondary" : "ghost"}
+								size="sm"
+								aria-pressed={standbyEnabled}
+								onClick={() => setStandbyEnabled((prev) => !prev)}
+								data-testid="prelogin-topology-standby-toggle"
+								className={`shrink-0 max-md:w-full ${
+									standbyEnabled ? "border-[var(--primary)] font-semibold" : ""
+								}`}
+							>
+								{standbyEnabled ? "Резервный ПК: включён" : "Сделать резервным ПК"}
+							</DenteButton>
 						</div>
-					);
-				})}
+
+						<div className="text-xs font-semibold text-[var(--ink)]">
+							Подключение кабинета к главному компьютеру клиники
+						</div>
+						<LanClientJoinWizard
+							initialOrigin={buildCanonicalLanHttpsOrigin({ preferLocalMdns: true })}
+							onConnected={(connectedOrigin) => {
+								void handleConfirmSelection(connectedOrigin);
+							}}
+						/>
+					</div>
+				) : null}
+
+				{isCloudHybridSelected ? (
+					<div
+						className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+						data-testid="prelogin-topology-branch-cache-box"
+					>
+						<div className="space-y-0.5 min-w-0">
+							<div className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
+								<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+								<span>Локальный резерв филиала на случай отключения интернета</span>
+							</div>
+							<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
+								Сохраняет разрешённую квоту депозитов и очередь приёма на этом компьютере при обрыве связи.
+							</p>
+						</div>
+						<DenteButton
+							type="button"
+							variant={branchCacheEnabled ? "secondary" : "ghost"}
+							size="sm"
+							aria-pressed={branchCacheEnabled}
+							onClick={() => setBranchCacheEnabled((prev) => !prev)}
+							data-testid="prelogin-topology-branch-cache-toggle"
+							className={`shrink-0 max-md:w-full ${
+								branchCacheEnabled ? "border-[var(--primary)] font-semibold" : ""
+							}`}
+						>
+							{branchCacheEnabled ? "Локальный резерв: включён" : "Только облачный доступ"}
+						</DenteButton>
+					</div>
+				) : null}
 			</div>
 
-			{isLanClientSelected ? (
-				<div
-					className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 space-y-2.5"
-					data-testid="prelogin-topology-lan-join-box"
-				>
-					<div className="text-xs font-semibold text-[var(--ink)]">
-						Подключение кабинета к главному компьютеру клиники
-					</div>
-					<LanClientJoinWizard
-						initialOrigin={buildCanonicalLanHttpsOrigin({ preferLocalMdns: true })}
-						onConnected={(connectedOrigin) => {
-							void handleConfirmSelection(connectedOrigin);
-						}}
-					/>
-				</div>
-			) : null}
-
-			<div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-1">
+			<div className="shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2.5 border-t border-[var(--line)]">
 				{onBack ? (
 					<DenteButton
 						variant="ghost"
@@ -180,7 +273,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 						Назад ко входу
 					</DenteButton>
 				) : (
-					<span className="text-xs text-[var(--ink-muted)]">
+					<span className="text-xs text-[var(--ink-muted)] hidden sm:inline">
 						Выбор сохраняется для этого рабочего места.
 					</span>
 				)}
@@ -192,7 +285,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 						loading={saving}
 						onClick={() => void handleConfirmSelection()}
 						rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
-						className="max-sm:w-full sm:ml-auto"
+						className="max-sm:w-full max-sm:min-h-[48px] sm:ml-auto"
 						data-testid="prelogin-topology-continue-btn"
 					>
 						Продолжить
@@ -203,7 +296,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 						size="md"
 						loading={saving}
 						onClick={() => void handleConfirmSelection()}
-						className="max-sm:w-full sm:ml-auto"
+						className="max-sm:w-full max-sm:min-h-[48px] sm:ml-auto"
 						data-testid="prelogin-topology-skip-join-btn"
 					>
 						Сохранить режим и перейти ко входу

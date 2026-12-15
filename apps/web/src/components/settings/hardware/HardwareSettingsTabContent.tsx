@@ -1,7 +1,13 @@
 import React, { useState, useMemo } from "react";
 import { UNIVERSAL_SENSOR_CATALOG, autoDetectConnectedSensor, testSensorConnection } from "../../radiology/sensorGateway/index.js";
 import { useHardwareSettings } from "../../../hooks/useHardwareSettings.js";
+import { getCachedActiveStaffUser } from "../../../lib/offlineStorage.js";
+import {
+	canAccessWorkstationPassportInfra,
+	extractCachedStaffRole,
+} from "../../../native/workstation/workstationStandbyAndLeaseClient.js";
 import type { HardwareDeviceConfig } from "../../../services/hardware/hardwarePresets.js";
+import { useSettingsStore } from "../../../store/settingsStore.js";
 import { showToast } from "../../GlobalToast.js";
 import { HardwareCockpitBar } from "./HardwareCockpitBar.js";
 import { HardwareKktSection } from "./HardwareKktSection.js";
@@ -20,6 +26,14 @@ export function HardwareSettingsTabContent({
 	readonly hideCockpitBar?: boolean | undefined;
 } = {}) {
 	const [activeDomain, setActiveDomain] = useState<HardwareDomainTab>("imaging");
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const activeStaff = getCachedActiveStaffUser();
+	const activeStaffRole = extractCachedStaffRole(activeStaff);
+	const canViewWorkstationInfra = canAccessWorkstationPassportInfra({
+		role: activeStaffRole,
+		clinicMode,
+		isSoloDoctor: clinicMode === "solo_doctor",
+	});
 	const hw = useHardwareSettings();
 	const [isPresetsPickerOpen, setIsPresetsPickerOpen] = useState(false);
 	const [selectedNewPresetId, setSelectedNewPresetId] = useState(hw.presets[0]?.id || "vatech_ezdent");
@@ -73,16 +87,25 @@ export function HardwareSettingsTabContent({
 
 	return (
 		<div className="hw-studio-container" data-testid="hardware-studio-container">
-			<HardwareDomainTabs activeDomain={activeDomain} onSelectDomain={setActiveDomain} />
+			<HardwareDomainTabs
+				activeDomain={activeDomain}
+				onSelectDomain={setActiveDomain}
+				hideWorkstationTab={!canViewWorkstationInfra}
+			/>
 			{!hideCockpitBar ? (
 				<HardwareCockpitBar onTestHotFolder={() => { void hw.testAllDevices(); }} />
 			) : null}
-			{activeDomain === "workstation" && (
+			{activeDomain === "workstation" && canViewWorkstationInfra && (
 				<WorkstationPassportAndSelfHealCard
 					workstation={hw.workstation}
 					isSelfHealing={hw.isSelfHealing}
 					selfHealResult={hw.selfHealResult}
 					selfHealError={hw.selfHealError}
+					visibility={{
+						role: activeStaffRole,
+						clinicMode,
+						isSoloDoctor: clinicMode === "solo_doctor",
+					}}
 					onChangeNodeRole={(role) => {
 						void hw.setNodeRole(role);
 					}}

@@ -325,6 +325,112 @@ export interface DesktopExternalViewerInfo {
 	isDefault?: boolean | undefined;
 }
 
+export interface DesktopWarmStandbyStatus {
+	version?: number | undefined;
+	roleStatus:
+		| "standby_idle"
+		| "syncing"
+		| "paused_low_disk"
+		| "paused_for_priority_workload"
+		| "error"
+		| "promoted_main_host";
+	primaryServerUrl: string | null;
+	fencingEpoch: number;
+	lastSeqId: number;
+	lastSnapshotPath: string | null;
+	lastSnapshotSha256: string | null;
+	lastSnapshotBytes: number;
+	lastSnapshotAtIso: string | null;
+	lastMediaVaultSyncAtIso: string | null;
+	mediaChunksSynced: number;
+	primaryReachable: boolean;
+	consecutivePrimaryFailures: number;
+	primaryUnreachableSinceIso: string | null;
+	promotedAtIso: string | null;
+	promoteReason: string | null;
+	lastError: string | null;
+	updatedAtIso: string;
+	standbyDir?: string | undefined;
+	statePath?: string | undefined;
+	running: boolean;
+	isSyncing: boolean;
+	throttleBytesPerSec?: number | undefined;
+	intervalMs?: number | undefined;
+	canPromote: boolean;
+}
+
+export interface DesktopWarmStandbySyncResult {
+	ok: boolean;
+	skipped?: boolean | undefined;
+	paused?: boolean | undefined;
+	reason?: string | undefined;
+	error?: string | undefined;
+	snapshotBytes?: number | undefined;
+	snapshotSha256?: string | undefined;
+	mediaChunksSynced?: number | undefined;
+	lastSeqId?: number | undefined;
+	status: DesktopWarmStandbyStatus;
+}
+
+export interface DesktopWarmStandbyPromoteResult {
+	ok: boolean;
+	code?: string | undefined;
+	error?: string | undefined;
+	fencingEpoch?: number | undefined;
+	previousEpoch?: number | undefined;
+	snapshotPath?: string | null | undefined;
+	snapshotSha256?: string | undefined;
+	status?: DesktopWarmStandbyStatus | undefined;
+}
+
+export interface DesktopBranchLeaseEscrowReserve {
+	walletSourceType: string;
+	walletId: string;
+	sourceLegalInn: string;
+	reservedKopecks: number;
+	spentOfflineKopecks: number;
+	availableKopecks: number;
+}
+
+export interface DesktopBranchLeaseStatus {
+	status: "no_lease" | "active" | "expired" | "overdraft_reconciliation";
+	wanOnline: boolean;
+	running: boolean;
+	leaseId: string | null;
+	leaseEpoch: number;
+	clinicId: string | null;
+	deviceId: string | null;
+	legalInn: string | null;
+	expiresAtIso: string | null;
+	remainingMs: number;
+	signatureEd25519Present: boolean;
+	escrowReserves: DesktopBranchLeaseEscrowReserve[];
+	pendingSettlementsCount: number;
+	lastRefreshAtIso: string | null;
+	lastSettleAtIso: string | null;
+	lastError: string | null;
+	statePath?: string | undefined;
+}
+
+export interface DesktopBranchLeaseRefreshResult {
+	ok: boolean;
+	reason?: string | undefined;
+	statusCode?: number | undefined;
+	error?: string | undefined;
+	status: DesktopBranchLeaseStatus;
+}
+
+export interface DesktopBranchLeaseSettleResult {
+	ok: boolean;
+	reason?: string | undefined;
+	code?: string | undefined;
+	statusCode?: number | undefined;
+	error?: string | undefined;
+	settledCount?: number | undefined;
+	remainingPendingCount?: number | undefined;
+	status: DesktopBranchLeaseStatus;
+}
+
 export interface DesktopNativeApi {
 	isDesktop: boolean;
 	platform: "win32" | "darwin" | "linux" | "web";
@@ -486,12 +592,12 @@ export interface DesktopNativeApi {
 		caCreated: boolean;
 		leafRefreshed: boolean;
 	}>;
-	warmStandbyGetStatus?: () => Promise<Record<string, unknown>>;
-	warmStandbySyncNow?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
-	warmStandbyPromoteToMainHost?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
-	branchLeaseGetStatus?: () => Promise<Record<string, unknown>>;
-	branchLeaseRefresh?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
-	branchLeaseSettle?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	warmStandbyGetStatus?: () => Promise<DesktopWarmStandbyStatus>;
+	warmStandbySyncNow?: (options?: Record<string, unknown>) => Promise<DesktopWarmStandbySyncResult>;
+	warmStandbyPromoteToMainHost?: (options?: Record<string, unknown>) => Promise<DesktopWarmStandbyPromoteResult>;
+	branchLeaseGetStatus?: () => Promise<DesktopBranchLeaseStatus>;
+	branchLeaseRefresh?: (options?: Record<string, unknown>) => Promise<DesktopBranchLeaseRefreshResult>;
+	branchLeaseSettle?: (options?: Record<string, unknown>) => Promise<DesktopBranchLeaseSettleResult>;
 	openCbctPopoutWindow?: (params: {
 		url?: string | undefined;
 		studyId?: string | undefined;
