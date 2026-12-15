@@ -13,63 +13,57 @@ import {
 	requestPersistentOfflineStorage,
 } from "../../services/offline/storageQuotaGuard";
 import {
+	CATALOG_CACHE_STORE_NAME,
+	LEGACY_CATALOG_DB_NAME,
+	OFFLINE_DB_NAME,
+	OFFLINE_DB_VERSION,
+} from "../../services/offline/storage/constants";
+import {
+	isIndexedDbAvailable,
+	openOfflineOutboxDb,
+} from "../../services/offline/storage/idbDatabase";
+import {
 	parseJsonNonBlocking,
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "../safeLocalStorage";
 
-export const CATALOG_DB_NAME = "dente-catalog-persistent-cache-v1";
-export const CATALOG_DB_VERSION = 1;
-export const CATALOG_STORE_NAME = "catalogs";
+export const CATALOG_DB_NAME = OFFLINE_DB_NAME;
+export const LEGACY_CATALOG_DB_NAME_ALIAS = LEGACY_CATALOG_DB_NAME;
+export const CATALOG_DB_VERSION = OFFLINE_DB_VERSION;
+export const CATALOG_STORE_NAME = CATALOG_CACHE_STORE_NAME;
 export const LOCAL_STORAGE_CATALOG_PREFIX = "dente:catalog-cache:";
 
-let catalogDbPromise: Promise<IDBDatabase | null> | null = null;
+let storageChecksTriggered = false;
 
-export function openCatalogDb(): Promise<IDBDatabase | null> {
-	if (typeof window === "undefined" || !("indexedDB" in window)) {
-		return Promise.resolve(null);
+function isCachedApiResponseEntry<T>(value: unknown): value is CachedApiResponse<T> {
+	if (typeof value !== "object" || value === null) return false;
+	const url = Reflect.get(value, "url");
+	const timestamp = Reflect.get(value, "timestamp");
+	return typeof url === "string" && typeof timestamp === "number";
+}
+
+export async function openCatalogDb(): Promise<IDBDatabase | null> {
+	if (!isIndexedDbAvailable()) {
+		return null;
 	}
-	if (catalogDbPromise) return catalogDbPromise;
-
-	catalogDbPromise = new Promise((resolve) => {
-		try {
-			const request = window.indexedDB.open(CATALOG_DB_NAME, CATALOG_DB_VERSION);
-			request.onupgradeneeded = () => {
-				const db = request.result;
-				if (!db.objectStoreNames.contains(CATALOG_STORE_NAME)) {
-					db.createObjectStore(CATALOG_STORE_NAME, { keyPath: "url" });
-				}
-			};
-			request.onsuccess = () => {
-				const db = request.result;
-				db.onversionchange = () => {
-					catalogDbPromise = null;
-					db.close();
-				};
-				db.onclose = () => {
-					catalogDbPromise = null;
-				};
-				void requestPersistentOfflineStorage().catch((persistErr: unknown) => {
-					logger.debug("[CatalogCache] navigator.storage.persist check skipped:", persistErr);
-				});
-				void ensureOfflineStorageQuotaProtectionOnce().catch((quotaErr: unknown) => {
-					logger.debug("[CatalogCache] StorageQuotaGuard pre-check skipped:", quotaErr);
-				});
-				resolve(db);
-			};
-			request.onerror = () => {
-				catalogDbPromise = null;
-				resolve(null);
-			};
-		} catch (err) {
-			logger.debug("[CatalogCache] Failed to open IndexedDB:", err);
-			catalogDbPromise = null;
-			resolve(null);
+	try {
+		const db = await openOfflineOutboxDb();
+		if (!storageChecksTriggered) {
+			storageChecksTriggered = true;
+			void requestPersistentOfflineStorage().catch((persistErr: unknown) => {
+				logger.debug("[CatalogCache] navigator.storage.persist check skipped:", persistErr);
+			});
+			void ensureOfflineStorageQuotaProtectionOnce().catch((quotaErr: unknown) => {
+				logger.debug("[CatalogCache] StorageQuotaGuard pre-check skipped:", quotaErr);
+			});
 		}
-	});
-
-	return catalogDbPromise;
+		return db;
+	} catch (err: unknown) {
+		logger.debug("[CatalogCache] Failed to open unified offline store:", err);
+		return null;
+	}
 }
 
 // Low-Spec 5400 RPM HDD Batch Write Buffer for Persistent Catalogs
@@ -89,7 +83,7 @@ export async function flushPendingCatalogWrites(): Promise<void> {
 	pendingCatalogBatch.clear();
 
 	const db = await openCatalogDb();
-	if (db) {
+	if (db && db.objectStoreNames.contains(CATALOG_STORE_NAME)) {
 		try {
 			await new Promise<void>((resolve, reject) => {
 				const tx = db.transaction(CATALOG_STORE_NAME, "readwrite");
@@ -159,27 +153,27 @@ export async function readCatalogFromPersistentStorage<T = unknown>(
 		}
 	}
 
-	// 1. Проверяем IndexedDB
+	// 1. Проверяем локальное хранилище
 	const db = await openCatalogDb();
-	if (db) {
+	if (db && db.objectStoreNames.contains(CATALOG_STORE_NAME)) {
 		try {
 			const record = await new Promise<CachedApiResponse<T> | null>((resolve) => {
 				const tx = db.transaction(CATALOG_STORE_NAME, "readonly");
 				const store = tx.objectStore(CATALOG_STORE_NAME);
 				const req = store.get(key);
 				req.onsuccess = () => {
-					const res = req.result;
-					if (!res) {
+					const rawRes: unknown = req.result;
+					if (!isCachedApiResponseEntry<T>(rawRes)) {
 						resolve(null);
 						return;
 					}
 					// Проверка срока жизни (TTL)
-					if (res.ttlMs !== null && Date.now() > res.timestamp + res.ttlMs) {
+					if (rawRes.ttlMs !== null && Date.now() > rawRes.timestamp + rawRes.ttlMs) {
 						void deleteCatalogFromPersistentStorage(key);
 						resolve(null);
 						return;
 					}
-					resolve(res as CachedApiResponse<T>);
+					resolve(rawRes);
 				};
 				req.onerror = () => resolve(null);
 			});
@@ -193,8 +187,11 @@ export async function readCatalogFromPersistentStorage<T = unknown>(
 	try {
 		const raw = safeLocalStorageGetItem(LOCAL_STORAGE_CATALOG_PREFIX + key);
 		if (raw) {
-			const parsed = (await parseJsonNonBlocking<CachedApiResponse<T>>(raw)) as CachedApiResponse<T>;
-			if (parsed && (parsed.ttlMs === null || Date.now() <= parsed.timestamp + parsed.ttlMs)) {
+			const parsed: unknown = await parseJsonNonBlocking<CachedApiResponse<T>>(raw);
+			if (
+				isCachedApiResponseEntry<T>(parsed) &&
+				(parsed.ttlMs === null || Date.now() <= parsed.timestamp + parsed.ttlMs)
+			) {
 				return parsed;
 			}
 			safeLocalStorageRemoveItem(LOCAL_STORAGE_CATALOG_PREFIX + key);
@@ -260,9 +257,9 @@ export async function deleteCatalogFromPersistentStorage(
 		}
 	}
 
-	// IndexedDB
+	// Unified IDB store cleanup
 	const db = await openCatalogDb();
-	if (db) {
+	if (db && db.objectStoreNames.contains(CATALOG_STORE_NAME)) {
 		try {
 			await new Promise<void>((resolve) => {
 				const tx = db.transaction(CATALOG_STORE_NAME, "readwrite");

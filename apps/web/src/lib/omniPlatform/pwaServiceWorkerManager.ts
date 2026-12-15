@@ -51,7 +51,16 @@ export function resolveSwCacheStrategy(urlString: string, method = "GET"): SwCac
 		pathname.startsWith("/api/fiscal") ||
 		pathname.startsWith("/api/cash") ||
 		pathname.startsWith("/api/payments") ||
-		pathname.startsWith("/api/sync/branch-lease")
+		pathname.startsWith("/api/kkt") ||
+		pathname.startsWith("/api/sync/branch-lease") ||
+		pathname.startsWith("/api/documents") ||
+		pathname.startsWith("/api/imaging") ||
+		pathname.startsWith("/api/dicom") ||
+		pathname.startsWith("/api/files") ||
+		pathname.startsWith("/api/uploads") ||
+		pathname.startsWith("/api/medical-documents") ||
+		/^\/(?:documents|imaging|dicom|files|uploads|medical-documents)(?:\/|$)/.test(pathname) ||
+		/\.(?:dcm|dicom|stl|obj|ply|glb|gltf|nii|nrrd|mhd|raw)$/i.test(pathname)
 	) {
 		return "network_only_fiscal_and_auth";
 	}

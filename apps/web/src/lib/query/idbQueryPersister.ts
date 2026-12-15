@@ -9,13 +9,22 @@
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
+	OFFLINE_DB_NAME,
+	OFFLINE_DB_VERSION,
+	QUERY_CACHE_ENTRIES_STORE_NAME,
+} from "../../services/offline/storage/constants.js";
+import {
+	isIndexedDbAvailable,
+	openOfflineOutboxDb,
+} from "../../services/offline/storage/idbDatabase.js";
+import {
 	extractOrgIdFromClinicQueryKey,
 	isPersistableClinicQueryKey,
 } from "./clinicQueryKeys.js";
 
-export const QUERY_CACHE_IDB_NAME = "dente_clinic_query_cache_v1";
-export const QUERY_CACHE_IDB_VERSION = 1;
-export const QUERY_CACHE_STORE_NAME = "react_query_entries";
+export const QUERY_CACHE_IDB_NAME = OFFLINE_DB_NAME;
+export const QUERY_CACHE_IDB_VERSION = OFFLINE_DB_VERSION;
+export const QUERY_CACHE_STORE_NAME = QUERY_CACHE_ENTRIES_STORE_NAME;
 
 export const DEFAULT_SCHEDULE_PERSIST_TTL_MS = 1000 * 60 * 60 * 12; // 12 часов
 export const DEFAULT_CATALOG_PERSIST_TTL_MS = 1000 * 60 * 60 * 24; // 24 часа
@@ -150,6 +159,89 @@ function isPersistedQueryRecord(value: unknown): value is PersistedQueryRecord {
 	);
 }
 
+function wrapDomIdbRequest<T>(req: IDBRequest<T>): MinimalIdbRequest<unknown> {
+	return {
+		get result(): unknown {
+			return req.result;
+		},
+		get error(): { readonly message: string } | null {
+			return req.error ? { message: req.error.message } : null;
+		},
+		get onsuccess(): ((ev: Event) => void) | null {
+			return null;
+		},
+		set onsuccess(handler: ((ev: Event) => void) | null) {
+			req.onsuccess = handler;
+		},
+		get onerror(): ((ev: Event) => void) | null {
+			return null;
+		},
+		set onerror(handler: ((ev: Event) => void) | null) {
+			req.onerror = handler;
+		},
+	};
+}
+
+function wrapDomObjectStore(store: IDBObjectStore): MinimalIdbObjectStore {
+	return {
+		createIndex: (idxName: string, keyPath: string, idxOpts?: IDBIndexParameters) =>
+			store.createIndex(idxName, keyPath, idxOpts),
+		put: (value: unknown) => wrapDomIdbRequest(store.put(value)),
+		getAll: () => wrapDomIdbRequest(store.getAll()),
+		delete: (key: string) => wrapDomIdbRequest(store.delete(key)),
+		clear: () => wrapDomIdbRequest(store.clear()),
+	};
+}
+
+function wrapDomIdbDatabase(db: IDBDatabase): MinimalIdbDatabase {
+	return {
+		objectStoreNames: db.objectStoreNames,
+		get onversionchange() {
+			return null;
+		},
+		set onversionchange(handler: ((ev: IDBVersionChangeEvent) => void) | null) {
+			db.onversionchange = handler;
+		},
+		get onclose() {
+			return null;
+		},
+		set onclose(handler: ((ev: Event) => void) | null) {
+			db.onclose = handler;
+		},
+		close: () => db.close(),
+		createObjectStore: (name: string, opts?: IDBObjectStoreParameters): MinimalIdbObjectStore =>
+			wrapDomObjectStore(db.createObjectStore(name, opts)),
+		transaction: (storeName: string, mode: IDBTransactionMode): MinimalIdbTransaction => {
+			const tx = db.transaction(storeName, mode);
+			return {
+				get error(): { readonly message: string } | null {
+					return tx.error ? { message: tx.error.message } : null;
+				},
+				get oncomplete() {
+					return null;
+				},
+				set oncomplete(handler: ((ev: Event) => void) | null) {
+					tx.oncomplete = handler;
+				},
+				get onerror() {
+					return null;
+				},
+				set onerror(handler: ((ev: Event) => void) | null) {
+					tx.onerror = handler;
+				},
+				get onabort() {
+					return null;
+				},
+				set onabort(handler: ((ev: Event) => void) | null) {
+					tx.onabort = handler;
+				},
+				objectStore: (name: string): MinimalIdbObjectStore =>
+					wrapDomObjectStore(tx.objectStore(name)),
+			};
+		},
+	};
+}
+
 export function createIdbQueryPersister(
 	options: IdbQueryPersisterOptions = {},
 ): ClinicQueryPersister {
@@ -161,6 +253,7 @@ export function createIdbQueryPersister(
 
 	let dbPromise: Promise<MinimalIdbDatabase | null> | null = null;
 	let openedDb: MinimalIdbDatabase | null = null;
+	let usesUnifiedDb = false;
 	const pendingWrites = new Map<string, PersistedQueryRecord>();
 	const pendingDeletes = new Set<string>();
 	let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -173,6 +266,23 @@ export function createIdbQueryPersister(
 	}
 
 	function openDb(): Promise<MinimalIdbDatabase | null> {
+		if (options.idbFactory === undefined && options.dbName === undefined) {
+			if (!isIndexedDbAvailable()) {
+				return Promise.resolve(null);
+			}
+			usesUnifiedDb = true;
+			return openOfflineOutboxDb()
+				.then((db) => wrapDomIdbDatabase(db))
+				.catch((error: unknown) => {
+					clientLogger.warn(
+						"Failed to open unified query cache store",
+						{ error: error instanceof Error ? error.message : String(error) },
+						{ module: "QueryPersister" },
+					);
+					return null;
+				});
+		}
+
 		const factory = getFactory();
 		if (!factory) {
 			return Promise.resolve(null);
@@ -526,7 +636,7 @@ export function createIdbQueryPersister(
 			clearTimeout(flushTimer);
 			flushTimer = null;
 		}
-		if (openedDb) {
+		if (!usesUnifiedDb && openedDb) {
 			openedDb.close();
 			openedDb = null;
 		}

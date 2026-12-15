@@ -11,6 +11,17 @@ import {
 	safeLocalStorageSetItem,
 	safeLocalStorageRemoveItem,
 } from "../lib/safeLocalStorage";
+import {
+	LEGACY_PATIENT_OFFLINE_DB_NAME,
+	OFFLINE_DB_NAME,
+	OFFLINE_DB_VERSION,
+	PATIENT_BOOKINGS_QUEUE_STORE_NAME,
+	PATIENT_UPCOMING_VISIT_STORE_NAME,
+} from "../services/offline/storage/constants";
+import {
+	isIndexedDbAvailable,
+	withIdbTransactionRetry,
+} from "../services/offline/storage/idbDatabase";
 
 export interface UpcomingVisit {
 	id: string;
@@ -58,16 +69,16 @@ export interface OfflinePatientBookingRequest {
 	lastError?: string | undefined;
 }
 
-export const PATIENT_OFFLINE_DB_NAME = "dente-patient-pwa-storage";
-export const PATIENT_OFFLINE_DB_VERSION = 2;
-export const UPCOMING_VISIT_STORE = "upcoming_visit";
-export const BOOKINGS_QUEUE_STORE = "bookings_queue";
+export const PATIENT_OFFLINE_DB_NAME = OFFLINE_DB_NAME;
+export const LEGACY_PATIENT_OFFLINE_DB_NAME_ALIAS = LEGACY_PATIENT_OFFLINE_DB_NAME;
+export const PATIENT_OFFLINE_DB_VERSION = OFFLINE_DB_VERSION;
+export const UPCOMING_VISIT_STORE = PATIENT_UPCOMING_VISIT_STORE_NAME;
+export const BOOKINGS_QUEUE_STORE = PATIENT_BOOKINGS_QUEUE_STORE_NAME;
 export const LEGACY_BOOKINGS_QUEUE_STORE = "offline_booking_queue";
 
 export const LOCAL_STORAGE_UPCOMING_VISIT_KEY = "dente_pwa_cached_upcoming_visit_v1";
 export const LOCAL_STORAGE_BOOKING_QUEUE_KEY = "dente_pwa_offline_booking_queue_v1";
 
-let dbInstancePromise: Promise<IDBDatabase> | null = null;
 let storagePersistRequested = false;
 
 function requestBrowserPersistentStorageOnce(): void {
@@ -82,76 +93,26 @@ function requestBrowserPersistentStorageOnce(): void {
 
 function isUpcomingVisitRecord(value: unknown): value is UpcomingVisit {
 	if (!value || typeof value !== "object") return false;
-	const rec = value as { id?: unknown; patientId?: unknown; dateIso?: unknown };
-	return typeof rec.id === "string" && typeof rec.patientId === "string" && typeof rec.dateIso === "string";
+	const id = Reflect.get(value, "id");
+	const patientId = Reflect.get(value, "patientId");
+	const dateIso = Reflect.get(value, "dateIso");
+	return typeof id === "string" && typeof patientId === "string" && typeof dateIso === "string";
 }
 
 function isOfflineBookingRecord(value: unknown): value is OfflinePatientBookingRequest {
 	if (!value || typeof value !== "object") return false;
-	const rec = value as { id?: unknown; patientFullName?: unknown; patientPhone?: unknown };
+	const id = Reflect.get(value, "id");
+	const patientFullName = Reflect.get(value, "patientFullName");
+	const patientPhone = Reflect.get(value, "patientPhone");
 	return (
-		typeof rec.id === "string" &&
-		typeof rec.patientFullName === "string" &&
-		typeof rec.patientPhone === "string"
+		typeof id === "string" &&
+		typeof patientFullName === "string" &&
+		typeof patientPhone === "string"
 	);
 }
 
-function isIndexedDbSupported(): boolean {
-	return typeof window !== "undefined" && Boolean(window.indexedDB) && typeof window.indexedDB.open === "function";
-}
-
-function openPatientOfflineDb(): Promise<IDBDatabase> {
-	if (dbInstancePromise) return dbInstancePromise;
-
-	dbInstancePromise = new Promise<IDBDatabase>((resolve, reject) => {
-		if (!isIndexedDbSupported()) {
-			return reject(new Error("IndexedDB is not supported in this environment"));
-		}
-
-		try {
-			const request = window.indexedDB.open(PATIENT_OFFLINE_DB_NAME, PATIENT_OFFLINE_DB_VERSION);
-
-			request.onupgradeneeded = (event) => {
-				const db = ((event?.target as IDBOpenDBRequest)?.result || request.result);
-				if (!db.objectStoreNames.contains(UPCOMING_VISIT_STORE)) {
-					db.createObjectStore(UPCOMING_VISIT_STORE, { keyPath: "id" });
-				}
-				if (!db.objectStoreNames.contains(BOOKINGS_QUEUE_STORE)) {
-					const queueStore = db.createObjectStore(BOOKINGS_QUEUE_STORE, { keyPath: "id" });
-					queueStore.createIndex("status", "status", { unique: false });
-					queueStore.createIndex("createdAtIso", "createdAtIso", { unique: false });
-				}
-				if (!db.objectStoreNames.contains(LEGACY_BOOKINGS_QUEUE_STORE)) {
-					const queueStore = db.createObjectStore(LEGACY_BOOKINGS_QUEUE_STORE, { keyPath: "id" });
-					queueStore.createIndex("status", "status", { unique: false });
-					queueStore.createIndex("createdAtIso", "createdAtIso", { unique: false });
-				}
-			};
-
-			request.onsuccess = () => {
-				const db = request.result;
-				db.onversionchange = () => {
-					db.close();
-					dbInstancePromise = null;
-				};
-				resolve(db);
-			};
-
-			request.onerror = () => {
-				dbInstancePromise = null;
-				reject(request.error || new Error("Failed to open IndexedDB"));
-			};
-
-			request.onblocked = () => {
-				logger.warn("IndexedDB blocked by another open tab");
-			};
-		} catch (err) {
-			dbInstancePromise = null;
-			reject(err);
-		}
-	});
-
-	return dbInstancePromise;
+function isUnifiedStorageSupported(): boolean {
+	return isIndexedDbAvailable();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -166,18 +127,20 @@ export async function cacheUpcomingVisit(visit: UpcomingVisit): Promise<void> {
 	};
 
 	try {
-		if (isIndexedDbSupported()) {
-			const db = await openPatientOfflineDb();
-			await new Promise<void>((resolve, reject) => {
-				const tx = db.transaction(UPCOMING_VISIT_STORE, "readwrite");
-				const store = tx.objectStore(UPCOMING_VISIT_STORE);
-				const req = store.put(enrichedVisit);
-				req.onsuccess = () => resolve();
-				req.onerror = () => reject(req.error);
+		if (isUnifiedStorageSupported()) {
+			await withIdbTransactionRetry(async (db) => {
+				if (!db.objectStoreNames.contains(UPCOMING_VISIT_STORE)) return;
+				await new Promise<void>((resolve, reject) => {
+					const tx = db.transaction(UPCOMING_VISIT_STORE, "readwrite");
+					const store = tx.objectStore(UPCOMING_VISIT_STORE);
+					const req = store.put(enrichedVisit);
+					req.onsuccess = () => resolve();
+					req.onerror = () => reject(req.error);
+				});
 			});
 		}
 	} catch (err) {
-		logger.warn("IndexedDB cacheUpcomingVisit fallback to localStorage", err);
+		logger.warn("Local store cacheUpcomingVisit fallback to localStorage", err);
 	}
 
 	// Always update localStorage as immediate synchronous fallback
@@ -189,30 +152,32 @@ export async function cacheUpcomingVisit(visit: UpcomingVisit): Promise<void> {
 }
 
 export async function getCachedUpcomingVisit(): Promise<UpcomingVisit | null> {
-	// Try IndexedDB first
+	// Try unified local store first
 	try {
-		if (isIndexedDbSupported()) {
-			const db = await openPatientOfflineDb();
-			const result = await new Promise<UpcomingVisit | null>((resolve, reject) => {
-				const tx = db.transaction(UPCOMING_VISIT_STORE, "readonly");
-				const store = tx.objectStore(UPCOMING_VISIT_STORE);
-				const req = store.getAll();
-				req.onsuccess = () => {
-					const visits = req.result as UpcomingVisit[];
-					if (visits && visits.length > 0) {
-						// Return latest or first active visit
-						resolve(visits[0] || null);
-					} else {
-						resolve(null);
-					}
-				};
-				req.onerror = () => reject(req.error);
+		if (isUnifiedStorageSupported()) {
+			const result = await withIdbTransactionRetry(async (db) => {
+				if (!db.objectStoreNames.contains(UPCOMING_VISIT_STORE)) return null;
+				return new Promise<UpcomingVisit | null>((resolve, reject) => {
+					const tx = db.transaction(UPCOMING_VISIT_STORE, "readonly");
+					const store = tx.objectStore(UPCOMING_VISIT_STORE);
+					const req = store.getAll();
+					req.onsuccess = () => {
+						const raw: unknown = req.result;
+						if (Array.isArray(raw)) {
+							const valid = raw.find(isUpcomingVisitRecord);
+							resolve(valid ?? null);
+						} else {
+							resolve(null);
+						}
+					};
+					req.onerror = () => reject(req.error);
+				});
 			});
 
 			if (result) return result;
 		}
 	} catch (err) {
-		logger.warn("IndexedDB getCachedUpcomingVisit error, checking localStorage", err);
+		logger.warn("Local store getCachedUpcomingVisit error, checking localStorage", err);
 	}
 
 	// Fallback to localStorage
@@ -233,18 +198,20 @@ export async function getCachedUpcomingVisit(): Promise<UpcomingVisit | null> {
 
 export async function clearCachedUpcomingVisit(): Promise<void> {
 	try {
-		if (isIndexedDbSupported()) {
-			const db = await openPatientOfflineDb();
-			await new Promise<void>((resolve, reject) => {
-				const tx = db.transaction(UPCOMING_VISIT_STORE, "readwrite");
-				const store = tx.objectStore(UPCOMING_VISIT_STORE);
-				const req = store.clear();
-				req.onsuccess = () => resolve();
-				req.onerror = () => reject(req.error);
+		if (isUnifiedStorageSupported()) {
+			await withIdbTransactionRetry(async (db) => {
+				if (!db.objectStoreNames.contains(UPCOMING_VISIT_STORE)) return;
+				await new Promise<void>((resolve, reject) => {
+					const tx = db.transaction(UPCOMING_VISIT_STORE, "readwrite");
+					const store = tx.objectStore(UPCOMING_VISIT_STORE);
+					const req = store.clear();
+					req.onsuccess = () => resolve();
+					req.onerror = () => reject(req.error);
+				});
 			});
 		}
 	} catch (err) {
-		logger.warn("IndexedDB clearCachedUpcomingVisit error", err);
+		logger.warn("Local store clearCachedUpcomingVisit error", err);
 	}
 
 	try {
@@ -273,24 +240,29 @@ export async function enqueueOfflinePatientBooking(
 	};
 
 	try {
-		if (isIndexedDbSupported()) {
-			const db = await openPatientOfflineDb();
-			await new Promise<void>((resolve, reject) => {
-				const tx = db.transaction(BOOKINGS_QUEUE_STORE, "readwrite");
-				const store = tx.objectStore(BOOKINGS_QUEUE_STORE);
-				const req = store.put(booking);
-				req.onsuccess = () => resolve();
-				req.onerror = () => reject(req.error);
+		if (isUnifiedStorageSupported()) {
+			await withIdbTransactionRetry(async (db) => {
+				if (!db.objectStoreNames.contains(BOOKINGS_QUEUE_STORE)) return;
+				await new Promise<void>((resolve, reject) => {
+					const tx = db.transaction(BOOKINGS_QUEUE_STORE, "readwrite");
+					const store = tx.objectStore(BOOKINGS_QUEUE_STORE);
+					const req = store.put(booking);
+					req.onsuccess = () => resolve();
+					req.onerror = () => reject(req.error);
+				});
 			});
 		}
 	} catch (err) {
-		logger.warn("IndexedDB enqueueOfflinePatientBooking error, using localStorage fallback", err);
+		logger.warn("Local store enqueueOfflinePatientBooking error, using localStorage fallback", err);
 	}
 
 	// Always sync to localStorage
 	try {
 		const raw = safeLocalStorageGetItem(LOCAL_STORAGE_BOOKING_QUEUE_KEY);
-		const queue: OfflinePatientBookingRequest[] = raw ? JSON.parse(raw) : [];
+		const parsed: unknown = raw ? JSON.parse(raw) : [];
+		const queue: OfflinePatientBookingRequest[] = Array.isArray(parsed)
+			? parsed.filter(isOfflineBookingRecord)
+			: [];
 		queue.push(booking);
 		safeLocalStorageSetItem(LOCAL_STORAGE_BOOKING_QUEUE_KEY, JSON.stringify(queue));
 	} catch (err) {
@@ -305,20 +277,25 @@ export async function enqueueOfflinePatientBooking(
 
 export async function getQueuedOfflinePatientBookings(): Promise<OfflinePatientBookingRequest[]> {
 	try {
-		if (isIndexedDbSupported()) {
-			const db = await openPatientOfflineDb();
-			const result = await new Promise<OfflinePatientBookingRequest[]>((resolve, reject) => {
-				const tx = db.transaction(BOOKINGS_QUEUE_STORE, "readonly");
-				const store = tx.objectStore(BOOKINGS_QUEUE_STORE);
-				const req = store.getAll();
-				req.onsuccess = () => resolve((req.result as OfflinePatientBookingRequest[]) || []);
-				req.onerror = () => reject(req.error);
+		if (isUnifiedStorageSupported()) {
+			const result = await withIdbTransactionRetry(async (db) => {
+				if (!db.objectStoreNames.contains(BOOKINGS_QUEUE_STORE)) return [];
+				return new Promise<OfflinePatientBookingRequest[]>((resolve, reject) => {
+					const tx = db.transaction(BOOKINGS_QUEUE_STORE, "readonly");
+					const store = tx.objectStore(BOOKINGS_QUEUE_STORE);
+					const req = store.getAll();
+					req.onsuccess = () => {
+						const raw: unknown = req.result;
+						resolve(Array.isArray(raw) ? raw.filter(isOfflineBookingRecord) : []);
+					};
+					req.onerror = () => reject(req.error);
+				});
 			});
 
-			if (result && result.length > 0) return result;
+			if (result.length > 0) return result;
 		}
 	} catch (err) {
-		logger.warn("IndexedDB getQueuedOfflinePatientBookings error, checking localStorage", err);
+		logger.warn("Local store getQueuedOfflinePatientBookings error, checking localStorage", err);
 	}
 
 	// Fallback to localStorage
@@ -359,24 +336,27 @@ export async function exportPatientOfflineBackupJson(): Promise<string> {
 
 export async function removeQueuedOfflinePatientBooking(id: string): Promise<void> {
 	try {
-		if (isIndexedDbSupported()) {
-			const db = await openPatientOfflineDb();
-			await new Promise<void>((resolve, reject) => {
-				const tx = db.transaction(BOOKINGS_QUEUE_STORE, "readwrite");
-				const store = tx.objectStore(BOOKINGS_QUEUE_STORE);
-				const req = store.delete(id);
-				req.onsuccess = () => resolve();
-				req.onerror = () => reject(req.error);
+		if (isUnifiedStorageSupported()) {
+			await withIdbTransactionRetry(async (db) => {
+				if (!db.objectStoreNames.contains(BOOKINGS_QUEUE_STORE)) return;
+				await new Promise<void>((resolve, reject) => {
+					const tx = db.transaction(BOOKINGS_QUEUE_STORE, "readwrite");
+					const store = tx.objectStore(BOOKINGS_QUEUE_STORE);
+					const req = store.delete(id);
+					req.onsuccess = () => resolve();
+					req.onerror = () => reject(req.error);
+				});
 			});
 		}
 	} catch (err) {
-		logger.warn("IndexedDB removeQueuedOfflinePatientBooking error", err);
+		logger.warn("Local store removeQueuedOfflinePatientBooking error", err);
 	}
 
 	try {
 		const raw = safeLocalStorageGetItem(LOCAL_STORAGE_BOOKING_QUEUE_KEY);
 		if (raw) {
-			const queue: OfflinePatientBookingRequest[] = JSON.parse(raw);
+			const parsed: unknown = JSON.parse(raw);
+			const queue = Array.isArray(parsed) ? parsed.filter(isOfflineBookingRecord) : [];
 			const filtered = queue.filter((item) => item.id !== id);
 			safeLocalStorageSetItem(LOCAL_STORAGE_BOOKING_QUEUE_KEY, JSON.stringify(filtered));
 		}

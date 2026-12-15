@@ -46,6 +46,12 @@ import {
 	loadConflictAuditTrailFromIdb,
 } from "../../services/sync/conflictResolver";
 import type { ConflictAuditRecord } from "../../services/sync/types";
+import {
+	exportOfflineDraftsSnapshot,
+	type PersistentStorageGuardStatus,
+	requestPersistentStorageGuard,
+} from "../../lib/omniPlatform/pwaServiceWorkerManager";
+import { exportPatientOfflineBackupJson } from "../../pwa/patientOfflineStorage";
 import { useOfflineStore } from "../../store/offlineStore";
 import { showToast } from "../GlobalToast";
 import {
@@ -74,6 +80,8 @@ export interface OfflineSyncGuardModalProps {
 	readonly customGatewayPushFn?:
 		| ((batch: SyncPushBatchRequest) => Promise<SyncPushBatchResponse>)
 		| undefined;
+	readonly storageGuard?: PersistentStorageGuardStatus | null | undefined;
+	readonly onExportItpDrafts?: (() => void) | undefined;
 }
 
 type GuardTabValue = "overview" | "queue" | "audit";
@@ -281,6 +289,8 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 	onClose,
 	onSyncComplete,
 	customGatewayPushFn,
+	storageGuard = null,
+	onExportItpDrafts,
 }) => {
 	const {
 		isOnline,
@@ -312,6 +322,10 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 	);
 	const [activeConflict, setActiveConflict] = useState<ActiveConflictState | null>(null);
 	const [isResolvingConflict, setIsResolvingConflict] = useState(false);
+	const [internalStorageGuard, setInternalStorageGuard] =
+		useState<PersistentStorageGuardStatus | null>(null);
+
+	const effectiveStorageGuard = storageGuard ?? internalStorageGuard;
 
 	const refreshOverviewData = useCallback(async () => {
 		try {
@@ -346,7 +360,18 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 			return;
 		}
 
+		let cancelled = false;
 		void refreshOverviewData();
+
+		if (storageGuard === undefined && internalStorageGuard === null) {
+			void requestPersistentStorageGuard()
+				.then((status) => {
+					if (!cancelled) setInternalStorageGuard(status);
+				})
+				.catch((err: unknown) => {
+					clientLogger.warn("[OfflineSyncGuardModal] requestPersistentStorageGuard failed", err);
+				});
+		}
 
 		const unsubscribe = offlineSyncService.subscribe((event) => {
 			if (
@@ -360,9 +385,16 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 		});
 
 		return () => {
+			cancelled = true;
 			unsubscribe();
 		};
-	}, [isOpen, refreshOverviewData, refreshPendingMutations]);
+	}, [
+		internalStorageGuard,
+		isOpen,
+		refreshOverviewData,
+		refreshPendingMutations,
+		storageGuard,
+	]);
 
 	const conflictedMutations = useMemo(
 		() => pendingMutations.filter(isMutationConflict),
@@ -686,15 +718,6 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 								if (first) handleOpenConflictForMutation(first);
 							}}
 						/>
-					) : activeTab === "overview" ? (
-						<div className="flex flex-wrap items-center justify-between gap-2">
-							<span className="text-xs font-medium text-[var(--ink-muted)]">
-								Статус локального хранилища
-							</span>
-							<DenteBadge tone={vaultStatusBadge.tone} dot>
-								{vaultStatusBadge.label}
-							</DenteBadge>
-						</div>
 					) : null}
 
 					<div className="overflow-x-auto pb-0.5">
@@ -709,6 +732,48 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 
 					{activeTab === "overview" ? (
 						<div className="space-y-4 min-w-0">
+							{effectiveStorageGuard?.isIosSafariItpRisk && effectiveStorageGuard.warningRu ? (
+								<DenteStatusBanner
+									tone="warning"
+									message="В Safari черновики могут очиститься через 7 дней"
+									detail={effectiveStorageGuard.warningRu}
+									actionLabel="Сохранить черновики"
+									onAction={() => {
+										if (onExportItpDrafts) {
+											onExportItpDrafts();
+											return;
+										}
+										void Promise.all([
+											Promise.resolve(exportOfflineDraftsSnapshot()),
+											exportPatientOfflineBackupJson(),
+										])
+											.then(([snapshot, patientRaw]) => {
+												const patientData: unknown = JSON.parse(patientRaw);
+												const blob = new Blob(
+													[JSON.stringify({ snapshot, patientData }, null, 2)],
+													{ type: "application/json" },
+												);
+												const url = URL.createObjectURL(blob);
+												try {
+													const anchor = document.createElement("a");
+													anchor.href = url;
+													anchor.download = "dente-drafts-backup.json";
+													document.body.appendChild(anchor);
+													anchor.click();
+													document.body.removeChild(anchor);
+												} finally {
+													URL.revokeObjectURL(url);
+												}
+												showToast("Резервный файл черновиков сохранён", "success");
+											})
+											.catch((err: unknown) => {
+												clientLogger.warn("[OfflineSyncGuardModal] Draft backup export failed", err);
+												showToast("Не удалось сохранить резервный файл черновиков", "error");
+											});
+									}}
+									data-testid="ios-itp-warning-banner"
+								/>
+							) : null}
 							<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 								<DenteCard
 									padding="sm"
@@ -716,12 +781,12 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 									headerActions={connectionStatus.icon}
 								>
 									<div className="space-y-1.5">
-										<div className="flex items-center justify-between gap-2">
+										<div className="flex flex-wrap items-center justify-between gap-2">
 											<span className="text-sm font-medium text-[var(--ink)]">
 												{connectionStatus.label}
 											</span>
-											<DenteBadge tone={connectionStatus.tone}>
-												{isOnline ? "Готово" : isLan ? "Внутренняя" : "Офлайн"}
+											<DenteBadge tone={vaultStatusBadge.tone} dot>
+												{vaultStatusBadge.label}
 											</DenteBadge>
 										</div>
 										<p className="text-xs text-[var(--ink-muted)]">

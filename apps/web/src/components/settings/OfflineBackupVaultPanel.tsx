@@ -5,8 +5,6 @@ import type {
 } from "@dental/shared";
 import {
 	Activity,
-	AlertTriangle,
-	CheckCircle2,
 	Clock,
 	Database,
 	HardDrive,
@@ -21,6 +19,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
+import { NetworkStatusIndicator } from "../sync/NetworkStatusIndicator";
 import { OfflineSyncGuardModal } from "../sync/OfflineSyncGuardModal";
 import {
 	type ExportBackupResult,
@@ -305,14 +304,11 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 						{isOnline ? <Wifi size={18} /> : <WifiOff size={18} />}
 					</div>
 					<div>
-						<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-							<h3 style={{ margin: 0, fontSize: "14.5px", fontWeight: "600", color: "var(--ink, #1e293b)" }}>
+						<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+							<h3 style={{ margin: 0, fontSize: "14.5px", fontWeight: "600", color: "var(--ink)" }}>
 								{isOnline ? "Режим репликации: Синхронизировано" : "Автономная буферизация"}
 							</h3>
-							<span className="whitespace-nowrap shrink-0" style={{ fontSize: "11px", fontWeight: "700", padding: "2px 8px", borderRadius: "12px", background: isOnline ? "rgba(16, 185, 129, 0.15)" : "rgba(245, 158, 11, 0.2)", color: isOnline ? "var(--ok-fg)" : "var(--warn-fg)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-								{isOnline ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
-								{isOnline ? "В сети" : "Буферизация"}
-							</span>
+							<NetworkStatusIndicator onOpenModal={() => setIsSyncGuardOpen(true)} />
 							{syncQueueStatus.failedCount > 0 && (
 								<span style={{ fontSize: "11px", fontWeight: "700", padding: "2px 8px", borderRadius: "12px", background: "rgba(239, 68, 68, 0.15)", color: "var(--bad-fg)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
 									<XCircle size={12} /> Ошибок: {syncQueueStatus.failedCount}

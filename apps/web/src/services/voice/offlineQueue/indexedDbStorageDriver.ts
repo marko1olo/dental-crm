@@ -7,6 +7,13 @@ import { openOfflineOutboxDb } from "../../offline/storage/idbDatabase";
 import { type PendingTranscriptionRecord, VOICE_OFFLINE_STORE_NAME } from "./types";
 import type { StorageDriver } from "./storageDriverInterface";
 
+function isPendingTranscriptionRecord(value: unknown): value is PendingTranscriptionRecord {
+	if (typeof value !== "object" || value === null) return false;
+	const id = Reflect.get(value, "id");
+	const timestamp = Reflect.get(value, "timestamp");
+	return typeof id === "string" && typeof timestamp === "number";
+}
+
 export class IndexedDbStorageDriver implements StorageDriver {
 	private dbName: string;
 	private dbVersion: number;
@@ -67,7 +74,10 @@ export class IndexedDbStorageDriver implements StorageDriver {
 		return new Promise((resolve, reject) => {
 			const tx = db.transaction([VOICE_OFFLINE_STORE_NAME], "readonly");
 			const request = tx.objectStore(VOICE_OFFLINE_STORE_NAME).get(id);
-			request.onsuccess = () => resolve((request.result as PendingTranscriptionRecord) || null);
+			request.onsuccess = () => {
+				const raw: unknown = request.result;
+				resolve(isPendingTranscriptionRecord(raw) ? raw : null);
+			};
 			request.onerror = () => reject(request.error || new Error(`Failed to get record ${id}`));
 		});
 	}
@@ -78,7 +88,8 @@ export class IndexedDbStorageDriver implements StorageDriver {
 			const tx = db.transaction([VOICE_OFFLINE_STORE_NAME], "readonly");
 			const request = tx.objectStore(VOICE_OFFLINE_STORE_NAME).getAll();
 			request.onsuccess = () => {
-				const items = (request.result as PendingTranscriptionRecord[]) || [];
+				const raw: unknown = request.result;
+				const items = Array.isArray(raw) ? raw.filter(isPendingTranscriptionRecord) : [];
 				items.sort((a, b) => a.timestamp - b.timestamp);
 				resolve(items);
 			};

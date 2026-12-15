@@ -23,7 +23,13 @@ export {
 
 export const OFFLINE_DB_NAME = "dente_clinic_outbox_v1";
 export const LEGACY_OFFLINE_DB_NAME = "dente-crm-offline-outbox";
-export const OFFLINE_DB_VERSION = 5;
+export const LEGACY_PATIENT_OFFLINE_DB_NAME = "dente-patient-pwa-storage";
+export const LEGACY_CATALOG_DB_NAME = "dente-catalog-persistent-cache-v1";
+export const LEGACY_OPG_MODELS_DB_NAME = "dente_ai_models_db";
+export const LEGACY_DICTATION_SPOOL_DB_NAME = "dente_offline_dictation_spool_v1";
+export const LEGACY_QUERY_CACHE_DB_NAME = "dente_clinic_query_cache_v1";
+export const LEGACY_L2_DB_NAME = "dente_clinical_offline_v1";
+export const OFFLINE_DB_VERSION = 6;
 export const STAFF_AUDIT_STORE_NAME = "staff_events";
 export const MUTATIONS_STORE_NAME = "mutations";
 export const DRAFTS_STORE_NAME = "drafts";
@@ -43,6 +49,14 @@ export const DICOM_LOCAL_STUDIES_STORE_NAME = "local_studies";
 export const DICOM_LOCAL_SLICES_STORE_NAME = "local_slices";
 export const MEDIA_ITEMS_STORE_NAME = "media_items";
 export const MEDIA_BLOBS_STORE_NAME = "media_blobs";
+export const PATIENT_UPCOMING_VISIT_STORE_NAME = "upcoming_visit";
+export const PATIENT_BOOKINGS_QUEUE_STORE_NAME = "bookings_queue";
+export const CATALOG_CACHE_STORE_NAME = "catalogs";
+export const DICTATION_SPOOL_STORE_NAME = "spool_chunks";
+export const QUERY_CACHE_ENTRIES_STORE_NAME = "react_query_entries";
+export const L2_MUTATIONS_STORE_NAME = "offline_mutations";
+export const L2_PATIENTS_STORE_NAME = "patient_snapshots";
+export const L2_SCHEDULE_STORE_NAME = "schedule_cache";
 
 export const LOCAL_STORAGE_MUTATIONS_KEY = "dente_offline_mutations_v1";
 export const LOCAL_STORAGE_DRAFTS_PREFIX = "dente_offline_draft_v1:";

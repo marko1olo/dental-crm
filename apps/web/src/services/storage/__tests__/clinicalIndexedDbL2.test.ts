@@ -165,10 +165,10 @@ class MockIDBDatabase {
 
 	createObjectStore(
 		name: string,
-		options: { keyPath: string },
+		options?: { keyPath?: string },
 	): MockIDBObjectStore {
 		const storeData: MockStoreData = {
-			keyPath: options.keyPath,
+			keyPath: options?.keyPath ?? "id",
 			indexes: new Map(),
 			records: new Map(),
 		};

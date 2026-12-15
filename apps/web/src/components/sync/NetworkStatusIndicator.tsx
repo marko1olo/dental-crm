@@ -13,12 +13,27 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	Activity,
 	AlertTriangle,
+	Download,
 	RefreshCw,
 	Wifi,
 	WifiOff,
 } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { useOfflineSync } from "../../hooks/useOfflineSync";
+import { resolveConfiguredLanBaseOrigin } from "../../lib/apiAuthFetch";
+import {
+	type ClinicNetworkModeResolution,
+	detectClinicNetworkMode,
+} from "../../lib/omniPlatform/environmentDetector";
+import {
+	exportOfflineDraftsSnapshot,
+	type PersistentStorageGuardStatus,
+	requestPersistentStorageGuard,
+} from "../../lib/omniPlatform/pwaServiceWorkerManager";
+import { exportPatientOfflineBackupJson } from "../../pwa/patientOfflineStorage";
+import { isLocalOrLanHostname } from "../../utils/networkConnectivity";
+import { logger } from "../../utils/logger";
+import { showToast } from "../GlobalToast";
 import {
 	DENTE_OFFLINE_CONFLICT_DIALOG_EVENT,
 	OfflineConflictResolutionDialog,
@@ -31,17 +46,27 @@ export interface NetworkStatusIndicatorProps {
 	readonly className?: string | undefined;
 	readonly compact?: boolean | undefined;
 	readonly onOpenModal?: (() => void) | undefined;
+	readonly initialClinicNetwork?: ClinicNetworkModeResolution | null | undefined;
+	readonly initialStorageGuard?: PersistentStorageGuardStatus | null | undefined;
 }
 
 export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 	className = "",
 	compact = false,
 	onOpenModal,
+	initialClinicNetwork = null,
+	initialStorageGuard = null,
 }) => {
 	const [isModalOpen, setIsModalOpen] = useState(false);
 	const [syncError, setSyncError] = useState<string | null>(null);
 	const [conflictDialogState, setConflictDialogState] =
 		useState<OfflineConflictDialogEventDetail | null>(null);
+	const [clinicNetwork, setClinicNetwork] = useState<ClinicNetworkModeResolution | null>(
+		initialClinicNetwork,
+	);
+	const [storageGuard, setStorageGuard] = useState<PersistentStorageGuardStatus | null>(
+		initialStorageGuard,
+	);
 
 	useEffect(() => {
 		if (typeof window === "undefined") return;
@@ -79,6 +104,7 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 	const {
 		isOnline,
 		isLan,
+		rttMs,
 		isSyncing,
 		pendingMutationCount,
 		syncNow,
@@ -86,6 +112,110 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 	} = useOfflineSync({
 		autoSyncOnReconnect: true,
 	});
+
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		let cancelled = false;
+
+		const probeClinicRoute = async () => {
+			try {
+				const configuredLan = resolveConfiguredLanBaseOrigin();
+				const currentOrigin =
+					window.location?.origin && window.location.origin !== "null"
+						? window.location.origin
+						: null;
+				const currentHost = window.location?.hostname ?? "";
+				const isCurrentHostLan = isLocalOrLanHostname(currentHost);
+				const lanOrigin = configuredLan ?? (isCurrentHostLan ? currentOrigin : null);
+				const cloudOrigin =
+					currentOrigin && currentOrigin !== lanOrigin ? currentOrigin : null;
+				const nextMode = await detectClinicNetworkMode({
+					lanOrigin,
+					cloudOrigin,
+					timeoutMs: 1500,
+				});
+				if (!cancelled) {
+					setClinicNetwork(nextMode);
+				}
+			} catch (err: unknown) {
+				logger.warn("[NetworkStatusIndicator] detectClinicNetworkMode failed", err);
+			}
+		};
+
+		void probeClinicRoute();
+		const timer = setInterval(() => {
+			if (typeof document !== "undefined" && document.hidden) return;
+			void probeClinicRoute();
+		}, 30000);
+
+		const onOnlineEvent = () => {
+			void probeClinicRoute();
+		};
+		const onOfflineEvent = () => {
+			void probeClinicRoute();
+		};
+		window.addEventListener("online", onOnlineEvent);
+		window.addEventListener("offline", onOfflineEvent);
+
+		return () => {
+			cancelled = true;
+			clearInterval(timer);
+			window.removeEventListener("online", onOnlineEvent);
+			window.removeEventListener("offline", onOfflineEvent);
+		};
+	}, []);
+
+	useEffect(() => {
+		if (typeof window === "undefined" || initialStorageGuard !== null) return;
+		let cancelled = false;
+		void requestPersistentStorageGuard()
+			.then((status) => {
+				if (!cancelled) {
+					setStorageGuard(status);
+				}
+			})
+			.catch((err: unknown) => {
+				logger.warn("[NetworkStatusIndicator] requestPersistentStorageGuard failed", err);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [initialStorageGuard]);
+
+	const handleExportItpDrafts = useCallback(async () => {
+		try {
+			const [localSnapshot, patientBackupRaw] = await Promise.all([
+				Promise.resolve(exportOfflineDraftsSnapshot()),
+				exportPatientOfflineBackupJson(),
+			]);
+			const patientBackup: unknown = JSON.parse(patientBackupRaw);
+			const payload = {
+				exportedAtIso: new Date().toISOString(),
+				draftsSnapshot: localSnapshot,
+				patientOfflineBackup: patientBackup,
+			};
+			const blob = new Blob([JSON.stringify(payload, null, 2)], {
+				type: "application/json",
+			});
+			const url = URL.createObjectURL(blob);
+			try {
+				const now = new Date();
+				const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+				const anchor = document.createElement("a");
+				anchor.href = url;
+				anchor.download = `dente-drafts-backup-${localDate}.json`;
+				document.body.appendChild(anchor);
+				anchor.click();
+				document.body.removeChild(anchor);
+			} finally {
+				URL.revokeObjectURL(url);
+			}
+			showToast("Резервный файл черновиков сохранён", "success");
+		} catch (err: unknown) {
+			logger.warn("[NetworkStatusIndicator] Draft export failed", err);
+			showToast("Не удалось сохранить резервный файл черновиков", "error");
+		}
+	}, []);
 
 	// Защита от потери клинических данных врача при закрытии вкладки с неопорожненной очередью
 	useEffect(() => {
@@ -137,157 +267,192 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 
 	// Determine status visual theme and labels with proper memoization
 	const effectiveError = syncError || lastSyncError;
+	const effectiveLatencyMs = clinicNetwork?.latencyMs ?? rttMs ?? null;
+	const effectiveOffline =
+		clinicNetwork !== null ? clinicNetwork.mode === "offline" : !isOnline && !isLan;
+	const effectiveLan =
+		!effectiveOffline && (clinicNetwork?.mode === "lan_wifi" || isLan);
 
 	const config = useMemo(() => {
 		if (isSyncing) {
 			return {
 				label: "Синхронизация",
+				shortLabel: "Синхронизация",
+				ariaStatus: "Синхронизация",
 				sublabel: `${pendingMutationCount} в очереди`,
-				bgStyle: {
-					background: "var(--teal-soft, rgba(14, 165, 233, 0.1))",
-					color: "var(--teal-dark, #0284c7)",
-					borderColor: "var(--teal, rgba(14, 165, 233, 0.3))",
-				},
 				icon: RefreshCw,
 				spin: true,
-				dotStyle: { background: "var(--teal, #0284c7)" },
+				dotStyle: { background: "var(--primary, #0d9488)" },
 			};
 		}
 
-		if (!isOnline) {
+		if (effectiveOffline) {
 			return {
-				label: "Офлайн-режим",
+				label:
+					pendingMutationCount > 0
+						? `Автономный режим · в очереди: ${pendingMutationCount}`
+						: "Автономный режим",
+				shortLabel: "Офлайн",
+				ariaStatus: "Офлайн · Автономный режим",
 				sublabel:
 					pendingMutationCount > 0
 						? `${pendingMutationCount} сохранено локально`
 						: "Буферизация активна",
-				bgStyle: {
-					background: "rgba(239, 68, 68, 0.1)",
-					color: "var(--critical, #dc2626)",
-					borderColor: "rgba(239, 68, 68, 0.3)",
-				},
 				icon: WifiOff,
 				spin: false,
-				dotStyle: { background: "var(--critical, #dc2626)" },
+				dotStyle: { background: "var(--danger-fg, #dc2626)" },
 			};
 		}
 
 		if (effectiveError) {
 			return {
 				label: "Ошибка синхронизации",
+				shortLabel: "Ошибка сети",
+				ariaStatus: "Ошибка синхронизации",
 				sublabel: effectiveError,
-				bgStyle: {
-					background: "rgba(245, 158, 11, 0.12)",
-					color: "var(--warn, #d97706)",
-					borderColor: "rgba(245, 158, 11, 0.35)",
-				},
 				icon: AlertTriangle,
 				spin: false,
-				dotStyle: { background: "var(--warn, #d97706)" },
+				dotStyle: { background: "var(--warn-fg, #d97706)" },
 			};
 		}
 
-		if (isLan) {
+		if (effectiveLan) {
 			return {
-				label: "В сети клиники",
+				label:
+					effectiveLatencyMs !== null
+						? `В сети клиники · ${effectiveLatencyMs} мс`
+						: "В сети клиники",
+				shortLabel: "Сеть клиники",
+				ariaStatus: "Сеть клиники",
 				sublabel: "Главный компьютер клиники доступен",
-				bgStyle: {
-					background: "var(--paper)",
-					color: "var(--ink)",
-					borderColor: "var(--line)",
-				},
 				icon: Activity,
 				spin: false,
-				dotStyle: { background: "var(--teal, #0d9488)" },
+				dotStyle: { background: "var(--primary, #0d9488)" },
+			};
+		}
+
+		if (clinicNetwork?.mode === "cloud_wan") {
+			return {
+				label:
+					effectiveLatencyMs !== null
+						? `Облако · ${effectiveLatencyMs} мс`
+						: "Облако",
+				shortLabel: "Облако",
+				ariaStatus: "Онлайн · Облако",
+				sublabel:
+					pendingMutationCount > 0
+						? `${pendingMutationCount} на отправку`
+						: "Связь стабильна",
+				icon: Wifi,
+				spin: false,
+				dotStyle: { background: "var(--ok-fg, #059669)" },
 			};
 		}
 
 		return {
 			label: "Онлайн",
+			shortLabel: "Онлайн",
+			ariaStatus: "Онлайн",
 			sublabel:
 				pendingMutationCount > 0
 					? `${pendingMutationCount} на отправку`
 					: "Связь стабильна",
-			bgStyle: {
-				background: "var(--paper)",
-				color: "var(--ink)",
-				borderColor: "var(--line)",
-			},
 			icon: Wifi,
 			spin: false,
-			dotStyle: { background: "var(--success, #059669)" },
+			dotStyle: { background: "var(--ok-fg, #059669)" },
 		};
-	}, [isSyncing, isOnline, effectiveError, isLan, pendingMutationCount]);
+	}, [
+		isSyncing,
+		effectiveOffline,
+		effectiveError,
+		effectiveLan,
+		effectiveLatencyMs,
+		clinicNetwork?.mode,
+		pendingMutationCount,
+	]);
 
 	const IconComponent = config.icon;
+	const showItpExportButton = Boolean(storageGuard?.isIosSafariItpRisk && !compact);
 
 	return (
 		<>
-			<div
-				className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg border transition-all cursor-pointer select-none text-xs h-8 min-h-[32px] shrink-0 flex-shrink-0 whitespace-nowrap shadow-2xs hover:border-[var(--line-strong)] ${className}`}
-				style={{
-					background: "var(--paper)",
-					borderColor: "var(--line)",
-					color: "var(--ink)",
-					boxShadow: "0 1px 2px rgba(0, 0, 0, 0.04)",
-				}}
-				onClick={handleClick}
-				onKeyDown={handleKeyDown}
-				tabIndex={0}
-				role="button"
-				aria-label={`Статус сети: ${config.label}. ${config.sublabel}`}
-				data-testid="network-status-indicator"
-				title="Нажмите для открытия панели синхронизации клиники"
-			>
-				{/* Status indicator pulse dot */}
-				<span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-					<span
-						className="relative inline-flex rounded-full h-2 w-2"
-						style={config.dotStyle}
-					/>
-				</span>
-
-				<IconComponent
-					className={`w-3.5 h-3.5 shrink-0 text-[var(--muted)] ${config.spin ? "animate-spin" : ""}`}
-					aria-hidden="true"
-				/>
-
-				{!compact && (
-					<>
-						<span className="hidden 2xl:inline font-semibold tracking-tight whitespace-nowrap shrink-0 text-xs">
-							{config.label}
-						</span>
-						<span className="hidden sm:inline 2xl:hidden font-semibold tracking-tight whitespace-nowrap shrink-0 text-xs">
-							{isLan ? "Сеть клиники" : config.label}
-						</span>
-					</>
-				)}
-
-				{pendingMutationCount > 0 && (
-					<span
-						className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-bold"
-						style={{
-							background: "var(--paper-soft, rgba(0, 0, 0, 0.08))",
-							color: "inherit",
-						}}
-						data-testid="pending-mutation-badge"
-					>
-						{pendingMutationCount}
+			<div className={`inline-flex items-center gap-1.5 shrink-0 ${className}`}>
+				<div
+					className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] transition-colors cursor-pointer select-none text-xs min-h-[44px] h-11 md:h-8 md:min-h-[32px] shrink-0 whitespace-nowrap hover:border-[var(--line-strong)]"
+					onClick={handleClick}
+					onKeyDown={handleKeyDown}
+					tabIndex={0}
+					role="button"
+					aria-label={`Статус сети: ${config.ariaStatus}. ${config.sublabel}`}
+					data-testid="network-status-indicator"
+					title={
+						storageGuard?.isIosSafariItpRisk && storageGuard.warningRu
+							? storageGuard.warningRu
+							: "Нажмите для открытия панели синхронизации клиники"
+					}
+				>
+					{/* Status indicator pulse dot */}
+					<span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+						<span
+							className="relative inline-flex rounded-full h-2 w-2"
+							style={config.dotStyle}
+						/>
 					</span>
-				)}
 
-				{/* Quick Sync Button if mutations are pending and we are online */}
-				{isOnline && pendingMutationCount > 0 && !isSyncing && (
+					<IconComponent
+						className={`w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)] ${config.spin ? "animate-spin" : ""}`}
+						aria-hidden="true"
+					/>
+
+					{!compact && (
+						<>
+							<span className="hidden 2xl:inline font-semibold tracking-tight whitespace-nowrap shrink-0 text-xs">
+								{config.label}
+							</span>
+							<span className="inline 2xl:hidden font-semibold tracking-tight whitespace-nowrap shrink-0 text-xs">
+								{config.shortLabel}
+							</span>
+						</>
+					)}
+
+					{pendingMutationCount > 0 && (
+						<span
+							className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--paper-soft)] text-[var(--ink)] font-mono tabular-nums"
+							data-testid="pending-mutation-badge"
+						>
+							{pendingMutationCount}
+						</span>
+					)}
+
+					{/* Quick Sync Button if mutations are pending and we are online */}
+					{isOnline && pendingMutationCount > 0 && !isSyncing && (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={handleSyncClick}
+							className="ml-1 p-1 h-6 rounded-full"
+							aria-label="Синхронизировать сейчас"
+							data-testid="quick-sync-button"
+							title="Синхронизировать очередь прямо сейчас"
+						>
+							<RefreshCw className="w-3 h-3 text-current" />
+						</DenteButton>
+					)}
+				</div>
+
+				{showItpExportButton && (
 					<DenteButton
-						variant="ghost"
+						variant="secondary"
 						size="sm"
-						onClick={handleSyncClick}
-						className="ml-1 p-1 h-6 rounded-full"
-						aria-label="Синхронизировать сейчас"
-						data-testid="quick-sync-button"
-						title="Синхронизировать очередь прямо сейчас"
+						leftIcon={<Download />}
+						onClick={() => {
+							void handleExportItpDrafts();
+						}}
+						title={storageGuard?.warningRu ?? "Сохранить резервный файл черновиков"}
+						data-testid="ios-itp-export-drafts-button"
+						className="whitespace-nowrap shrink-0"
 					>
-						<RefreshCw className="w-3 h-3 text-current" />
+						Сохранить черновики
 					</DenteButton>
 				)}
 			</div>
@@ -297,6 +462,10 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 				<OfflineSyncGuardModal
 					isOpen={isModalOpen}
 					onClose={() => setIsModalOpen(false)}
+					storageGuard={storageGuard}
+					onExportItpDrafts={() => {
+						void handleExportItpDrafts();
+					}}
 				/>
 			)}
 

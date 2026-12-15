@@ -11,10 +11,21 @@
 import { generateUuidV7 } from "@dental/shared";
 import { clientLogger } from "../logging/clientLogger";
 import { onClinicEvent } from "../../lib/clinicEventBus";
+import {
+	DICTATION_SPOOL_STORE_NAME,
+	LEGACY_DICTATION_SPOOL_DB_NAME,
+	OFFLINE_DB_NAME,
+	OFFLINE_DB_VERSION,
+} from "../offline/storage/constants";
+import {
+	isIndexedDbAvailable,
+	withIdbTransactionRetry,
+} from "../offline/storage/idbDatabase";
 
-export const OFFLINE_DICTATION_SPOOL_DB_NAME = "dente_offline_dictation_spool_v1";
-export const OFFLINE_DICTATION_SPOOL_DB_VERSION = 1;
-export const OFFLINE_DICTATION_SPOOL_STORE = "spool_chunks";
+export const OFFLINE_DICTATION_SPOOL_DB_NAME = OFFLINE_DB_NAME;
+export const LEGACY_OFFLINE_DICTATION_SPOOL_DB_NAME_ALIAS = LEGACY_DICTATION_SPOOL_DB_NAME;
+export const OFFLINE_DICTATION_SPOOL_DB_VERSION = OFFLINE_DB_VERSION;
+export const OFFLINE_DICTATION_SPOOL_STORE = DICTATION_SPOOL_STORE_NAME;
 export const SPOOL_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type SpoolChunkState =
@@ -111,100 +122,68 @@ class InMemorySpoolBackend implements SpoolStorageBackend {
 	}
 }
 
-class IndexedDbSpoolBackend implements SpoolStorageBackend {
-	private dbPromise: Promise<IDBDatabase> | null = null;
-
-	private getDb(): Promise<IDBDatabase> {
-		if (this.dbPromise) return this.dbPromise;
-		this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-			if (typeof window === "undefined" || !("indexedDB" in window) || !window.indexedDB) {
-				reject(new Error("Локальное хранилище записи недоступно в текущем окружении"));
-				return;
-			}
-			const request = window.indexedDB.open(
-				OFFLINE_DICTATION_SPOOL_DB_NAME,
-				OFFLINE_DICTATION_SPOOL_DB_VERSION,
-			);
-			request.onupgradeneeded = () => {
-				const db = request.result;
-				if (!db.objectStoreNames.contains(OFFLINE_DICTATION_SPOOL_STORE)) {
-					const store = db.createObjectStore(OFFLINE_DICTATION_SPOOL_STORE, {
-						keyPath: "spoolChunkId",
-					});
-					store.createIndex("visitId", "visitId");
-					store.createIndex("expiresAtIso", "expiresAtIso");
-				}
-			};
-			request.onsuccess = () => {
-				const db = request.result;
-				db.onversionchange = () => {
-					db.close();
-					this.dbPromise = null;
-				};
-				db.onclose = () => {
-					this.dbPromise = null;
-				};
-				resolve(db);
-			};
-			request.onerror = () => {
-				this.dbPromise = null;
-				reject(request.error ?? new Error("Не удалось открыть локальное хранилище записи"));
-			};
-		});
-		return this.dbPromise;
-	}
-
+class UnifiedIdbSpoolBackend implements SpoolStorageBackend {
 	async getAll(): Promise<EncryptedSpoolChunkRecord[]> {
-		const db = await this.getDb();
-		return new Promise((resolve, reject) => {
-			const tx = db.transaction([OFFLINE_DICTATION_SPOOL_STORE], "readonly");
-			const req = tx.objectStore(OFFLINE_DICTATION_SPOOL_STORE).getAll();
-			req.onsuccess = () => {
-				const rawList: unknown = req.result;
-				const list = Array.isArray(rawList)
-					? (rawList.filter((item): item is EncryptedSpoolChunkRecord =>
-							typeof item === "object" &&
-							item !== null &&
-							"spoolChunkId" in item &&
-							typeof item.spoolChunkId === "string",
-						))
-					: [];
-				list.sort(
-					(a, b) => a.segmentSeq - b.segmentSeq || a.capturedAtIso.localeCompare(b.capturedAtIso),
-				);
-				resolve(list);
-			};
-			req.onerror = () => reject(req.error ?? new Error("Ошибка чтения локальной записи"));
+		return withIdbTransactionRetry(async (db) => {
+			if (!db.objectStoreNames.contains(OFFLINE_DICTATION_SPOOL_STORE)) {
+				return [];
+			}
+			return new Promise<EncryptedSpoolChunkRecord[]>((resolve, reject) => {
+				const tx = db.transaction([OFFLINE_DICTATION_SPOOL_STORE], "readonly");
+				const req = tx.objectStore(OFFLINE_DICTATION_SPOOL_STORE).getAll();
+				req.onsuccess = () => {
+					const rawList: unknown = req.result;
+					const list = Array.isArray(rawList)
+						? rawList.filter((item): item is EncryptedSpoolChunkRecord =>
+								typeof item === "object" &&
+								item !== null &&
+								"spoolChunkId" in item &&
+								typeof item.spoolChunkId === "string",
+							)
+						: [];
+					list.sort(
+						(a, b) => a.segmentSeq - b.segmentSeq || a.capturedAtIso.localeCompare(b.capturedAtIso),
+					);
+					resolve(list);
+				};
+				req.onerror = () => reject(req.error ?? new Error("Ошибка чтения локальной записи"));
+			});
 		});
 	}
 
 	async put(record: EncryptedSpoolChunkRecord): Promise<void> {
-		const db = await this.getDb();
-		return new Promise((resolve, reject) => {
-			const tx = db.transaction([OFFLINE_DICTATION_SPOOL_STORE], "readwrite");
-			const req = tx.objectStore(OFFLINE_DICTATION_SPOOL_STORE).put(record);
-			req.onsuccess = () => resolve();
-			req.onerror = () => reject(req.error ?? new Error("Ошибка сохранения фрагмента записи"));
+		await withIdbTransactionRetry(async (db) => {
+			if (!db.objectStoreNames.contains(OFFLINE_DICTATION_SPOOL_STORE)) return;
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction([OFFLINE_DICTATION_SPOOL_STORE], "readwrite");
+				const req = tx.objectStore(OFFLINE_DICTATION_SPOOL_STORE).put(record);
+				req.onsuccess = () => resolve();
+				req.onerror = () => reject(req.error ?? new Error("Ошибка сохранения фрагмента записи"));
+			});
 		});
 	}
 
 	async delete(spoolChunkId: string): Promise<void> {
-		const db = await this.getDb();
-		return new Promise((resolve, reject) => {
-			const tx = db.transaction([OFFLINE_DICTATION_SPOOL_STORE], "readwrite");
-			const req = tx.objectStore(OFFLINE_DICTATION_SPOOL_STORE).delete(spoolChunkId);
-			req.onsuccess = () => resolve();
-			req.onerror = () => reject(req.error ?? new Error("Ошибка удаления фрагмента записи"));
+		await withIdbTransactionRetry(async (db) => {
+			if (!db.objectStoreNames.contains(OFFLINE_DICTATION_SPOOL_STORE)) return;
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction([OFFLINE_DICTATION_SPOOL_STORE], "readwrite");
+				const req = tx.objectStore(OFFLINE_DICTATION_SPOOL_STORE).delete(spoolChunkId);
+				req.onsuccess = () => resolve();
+				req.onerror = () => reject(req.error ?? new Error("Ошибка удаления фрагмента записи"));
+			});
 		});
 	}
 
 	async clear(): Promise<void> {
-		const db = await this.getDb();
-		return new Promise((resolve, reject) => {
-			const tx = db.transaction([OFFLINE_DICTATION_SPOOL_STORE], "readwrite");
-			const req = tx.objectStore(OFFLINE_DICTATION_SPOOL_STORE).clear();
-			req.onsuccess = () => resolve();
-			req.onerror = () => reject(req.error ?? new Error("Ошибка очистки локального буфера"));
+		await withIdbTransactionRetry(async (db) => {
+			if (!db.objectStoreNames.contains(OFFLINE_DICTATION_SPOOL_STORE)) return;
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction([OFFLINE_DICTATION_SPOOL_STORE], "readwrite");
+				const req = tx.objectStore(OFFLINE_DICTATION_SPOOL_STORE).clear();
+				req.onsuccess = () => resolve();
+				req.onerror = () => reject(req.error ?? new Error("Ошибка очистки локального буфера"));
+			});
 		});
 	}
 }
@@ -279,11 +258,7 @@ export class OfflineDictationSpoolManager {
 		if (storage) {
 			this.storage = storage;
 		} else {
-			const hasIdb =
-				typeof window !== "undefined" &&
-				"indexedDB" in window &&
-				window.indexedDB !== null;
-			this.storage = hasIdb ? new IndexedDbSpoolBackend() : new InMemorySpoolBackend();
+			this.storage = isIndexedDbAvailable() ? new UnifiedIdbSpoolBackend() : new InMemorySpoolBackend();
 		}
 	}
 

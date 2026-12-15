@@ -4,12 +4,20 @@
  * Conforms to Mandate 8b (< 500 lines limit).
  */
 
-export const L2_DB_NAME = "dente_clinical_offline_v1";
-export const L2_DB_VERSION = 1;
+import {
+	OFFLINE_DB_NAME,
+	OFFLINE_DB_VERSION,
+	L2_MUTATIONS_STORE_NAME,
+	L2_PATIENTS_STORE_NAME,
+	L2_SCHEDULE_STORE_NAME,
+} from "../offline/storage/constants";
 
-export const L2_STORE_MUTATIONS = "offline_mutations";
-export const L2_STORE_PATIENTS = "patient_snapshots";
-export const L2_STORE_SCHEDULE = "schedule_cache";
+export const L2_DB_NAME = OFFLINE_DB_NAME;
+export const L2_DB_VERSION = OFFLINE_DB_VERSION;
+
+export const L2_STORE_MUTATIONS = L2_MUTATIONS_STORE_NAME;
+export const L2_STORE_PATIENTS = L2_PATIENTS_STORE_NAME;
+export const L2_STORE_SCHEDULE = L2_SCHEDULE_STORE_NAME;
 
 export type L2MutationStatus = "pending" | "synced" | "failed";
 

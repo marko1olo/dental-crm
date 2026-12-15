@@ -8,6 +8,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NetworkStatusIndicator } from "../NetworkStatusIndicator";
 import { OfflineMutationQueueViewer } from "../OfflineMutationQueueViewer";
+import { OfflineSyncGuardModal } from "../OfflineSyncGuardModal";
 
 describe("NetworkStatusIndicator & Offline Mutation Outbox", () => {
 	it("1. NetworkStatusIndicator renders cleanly in SSR without errors", () => {
@@ -86,6 +87,88 @@ describe("NetworkStatusIndicator & Offline Mutation Outbox", () => {
 			!markup.includes("Локальная сеть (LAN)"),
 			"Compact mode must enforce Quiet Telemetry and eliminate screaming LAN text ovals",
 		);
+	});
+
+	it("6. NetworkStatusIndicator integrates detectClinicNetworkMode labels (LAN / Cloud / Offline)", () => {
+		const lanHtml = renderToStaticMarkup(
+			createElement(NetworkStatusIndicator, {
+				compact: false,
+				initialClinicNetwork: {
+					mode: "lan_wifi",
+					activeOrigin: "https://dente.local:4443",
+					lanReachable: true,
+					cloudReachable: false,
+					latencyMs: 5,
+					checkedAtIso: "2026-12-14T20:00:00Z",
+				},
+			}),
+		);
+		assert.ok(lanHtml.includes("В сети клиники · 5 мс"));
+		assert.ok(lanHtml.includes("Сеть клиники"));
+
+		const cloudHtml = renderToStaticMarkup(
+			createElement(NetworkStatusIndicator, {
+				compact: false,
+				initialClinicNetwork: {
+					mode: "cloud_wan",
+					activeOrigin: "https://app.dentecrm.ru",
+					lanReachable: false,
+					cloudReachable: true,
+					latencyMs: 42,
+					checkedAtIso: "2026-12-14T20:00:00Z",
+				},
+			}),
+		);
+		assert.ok(cloudHtml.includes("Облако · 42 мс"));
+
+		const offlineHtml = renderToStaticMarkup(
+			createElement(NetworkStatusIndicator, {
+				compact: false,
+				initialClinicNetwork: {
+					mode: "offline",
+					activeOrigin: null,
+					lanReachable: false,
+					cloudReachable: false,
+					latencyMs: null,
+					checkedAtIso: "2026-12-14T20:00:00Z",
+				},
+			}),
+		);
+		assert.ok(offlineHtml.includes("Автономный режим"));
+		assert.ok(offlineHtml.includes("Офлайн"));
+	});
+
+	it("7. NetworkStatusIndicator and OfflineSyncGuardModal surface iOS Safari ITP export guard", () => {
+		const itpGuard = {
+			supported: true,
+			persisted: false,
+			usageBytes: 1024,
+			quotaBytes: 1024 * 1024,
+			isIosSafari: true,
+			isStandalonePwa: false,
+			isIosSafariItpRisk: true,
+			warningRu:
+				"В Safari на iPhone/iPad локальные черновики могут очиститься через 7 дней бездействия.",
+		};
+
+		const indicatorHtml = renderToStaticMarkup(
+			createElement(NetworkStatusIndicator, {
+				compact: false,
+				initialStorageGuard: itpGuard,
+			}),
+		);
+		assert.ok(indicatorHtml.includes('data-testid="ios-itp-export-drafts-button"'));
+		assert.ok(indicatorHtml.includes("Сохранить черновики"));
+
+		const modalHtml = renderToStaticMarkup(
+			createElement(OfflineSyncGuardModal, {
+				isOpen: true,
+				onClose: () => {},
+				storageGuard: itpGuard,
+			}),
+		);
+		assert.ok(modalHtml.includes("В Safari черновики могут очиститься через 7 дней"));
+		assert.ok(modalHtml.includes("Сохранить черновики"));
 	});
 });
 
