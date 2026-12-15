@@ -5,7 +5,6 @@
  * and magic bytes validation for medical imaging scans per Mandate 8b and 152-FZ.
  */
 
-import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { isHeicOrHeifBuffer } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -152,9 +151,13 @@ export function resolvePacsTenantStoragePath(organizationId: string, candidatePa
 	}
 
 	const normalizedCand = decoded.replaceAll("\\", "/");
+	const tenantPacsPrefix = `uploads/pacs/${organizationId}/`;
 	let resolved: string;
 	if (path.isAbsolute(decoded)) {
 		resolved = path.resolve(decoded);
+	} else if (normalizedCand.startsWith(tenantPacsPrefix)) {
+		const innerRel = normalizedCand.slice(tenantPacsPrefix.length);
+		resolved = path.resolve(tenantDir, innerRel);
 	} else if (normalizedCand.startsWith("uploads/") || normalizedCand.startsWith(".data/")) {
 		resolved = path.resolve(process.cwd(), normalizedCand);
 	} else {
@@ -275,6 +278,10 @@ export function validateAndResolvePacsLocalFilePath(organizationId: string, cand
 	}
 
 	const normalizedRel = decoded.replaceAll("\\", "/");
+	const tenantPacsPrefix = `uploads/pacs/${organizationId}/`;
+	if (normalizedRel.startsWith(tenantPacsPrefix)) {
+		return resolvePacsTenantStoragePath(organizationId, decoded);
+	}
 	if (normalizedRel.startsWith("uploads/") || normalizedRel.startsWith(".data/")) {
 		const resolved = path.resolve(process.cwd(), normalizedRel);
 		if (

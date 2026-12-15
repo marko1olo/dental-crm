@@ -18,6 +18,7 @@ import { fileStreamHandler, previewSvgHandler } from "./studiesFileStreamHandler
 import { getMeasurementsHandler, saveMeasurementsHandler } from "./studiesMeasurementsHandler.js";
 import { getStudiesHandler, getStudyByIdHandler } from "./studiesQueryHandler.js";
 import { getViewerSessionHandler, putViewerSessionHandler } from "./studiesViewerSessionHandler.js";
+import { registerColdMediaRoutes } from "./coldMediaRoutes.js";
 
 export async function registerStudiesRoutes(app: FastifyInstance) {
 	const studiesReadAuthOptions = {
@@ -70,4 +71,7 @@ export async function registerStudiesRoutes(app: FastifyInstance) {
 	// CBCT Tuner (patients list is pure PG18 read; volume-binary streams file from disk -> stays in defineStreamRoute)
 	defineTenantQuery(app, { method: "GET", path: "/api/cbct-tuner/patients", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: cbctTunerPatientsHandler });
 	defineStreamRoute(app, { method: "GET", path: "/api/cbct-tuner/volume-binary", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: cbctTunerVolumeHandler });
+
+	// Cold Media Offload & Tier-1 Scout Fallback (H-65)
+	await registerColdMediaRoutes(app);
 }

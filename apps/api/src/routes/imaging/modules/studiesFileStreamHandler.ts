@@ -3,11 +3,20 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { xrayScans } from "../../../db/schema.js";
+import { imagingStudies, xrayScans } from "../../../db/schema.js";
 import { getImagingStudyById } from "../../../db/imagingQuery.js";
 import { browserRenderableImageMimeType, isDicomOrRadiographFile } from "../../../imaging/previewFormats.js";
 import { LocalPacsStorageService, PathTraversalError, TenantIsolationError } from "../../../services/imaging/localPacsStorageService.js";
 import { anonymizeDicomBuffer } from "../../../services/imaging/dicomAnonymizer.js";
+import {
+	ColdMediaHashMismatchError,
+	ColdMediaTransientError,
+	hydrateColdStudyOnDemand,
+} from "../../../services/imaging/coldMediaOffloadWorker.js";
+import {
+	findColdBackfillJobForStudyInTx,
+	resolveStudyMediaAccess,
+} from "../../../services/imaging/mediaVaultService.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import { extractRouteIdParam, sendImagingStudyNotFound, type StudiesReadContext } from "../imagingHelpers.js";
 import { previewSvg } from "../previewSvg.js";
@@ -17,6 +26,8 @@ const fileStreamQuerySchema = z
 		raw: z.enum(["true", "false"]).optional(),
 		download: z.enum(["true", "false"]).optional(),
 		anonymize: z.enum(["true", "false"]).optional(),
+		tier: z.enum(["auto", "original", "scout"]).optional(),
+		hydrate: z.enum(["true", "false"]).optional(),
 	})
 	.strict();
 
@@ -29,8 +40,19 @@ export async function previewSvgHandler({ organizationId: orgId, runReadTx, requ
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
-	const study = await runReadTx((tx) => getImagingStudyById(orgId, id, tx));
-	if (!study) return sendImagingStudyNotFound(reply);
+	const snapshot = await runReadTx(async (tx) => {
+		const found = await getImagingStudyById(orgId, id, tx);
+		if (!found) return null;
+		const [rowMeta] = await tx
+			.select({ previewThumbPath: imagingStudies.previewThumbPath })
+			.from(imagingStudies)
+			.where(and(eq(imagingStudies.id, id), eq(imagingStudies.organizationId, orgId)))
+			.limit(1);
+		const coldMatch = await findColdBackfillJobForStudyInTx(orgId, id, found.patientId, tx);
+		return { study: found, previewThumbPath: rowMeta?.previewThumbPath ?? null, coldMatch };
+	});
+	if (!snapshot) return sendImagingStudyNotFound(reply);
+	const { study, previewThumbPath, coldMatch } = snapshot;
 
 	// Честный рендеринг реального кадра: если у исследования есть файл снимка на диске (png/jpg/webp), отдаем его
 	const storagePath = typeof study.storagePath === "string" ? study.storagePath.trim() : "";
@@ -44,7 +66,32 @@ export async function previewSvgHandler({ organizationId: orgId, runReadTx, requ
 				return reply.send(createReadStream(resolved));
 			}
 		} catch (previewErr) {
-			request.log.debug({ err: previewErr, studyId: id }, "Fallback to informational SVG preview card");
+			request.log.debug({ err: previewErr, studyId: id }, "Checking Tier-1 scout preview fallback");
+		}
+	}
+
+	if (previewThumbPath || coldMatch) {
+		try {
+			const scoutAccess = await resolveStudyMediaAccess(
+				orgId,
+				{
+					id: study.id,
+					patientId: study.patientId,
+					storagePath: study.storagePath ?? null,
+					previewThumbPath,
+				},
+				coldMatch,
+				{ preferScout: true },
+			);
+			if (scoutAccess.tier === "tier1_scout") {
+				reply.header("X-Dente-Media-Tier", "tier1-scout");
+				reply.header("X-Dente-Cold-State", scoutAccess.coldState);
+				reply.header("Content-Length", scoutAccess.fileSizeBytes);
+				reply.type(scoutAccess.mimeType);
+				return reply.send(scoutAccess.stream);
+			}
+		} catch (scoutErr) {
+			request.log.debug({ err: scoutErr, studyId: id }, "Fallback to informational SVG preview card");
 		}
 	}
 
@@ -62,13 +109,26 @@ export async function fileStreamHandler({ organizationId: orgId, runReadTx, requ
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректные параметры запроса файла снимка." });
 	}
 
-	const { study, legacyDataUri, legacyMimeType } = await runReadTx(async (tx) => {
+	const { study, previewThumbPath, coldMatch, legacyDataUri, legacyMimeType } = await runReadTx(async (tx) => {
 		const foundStudy = await getImagingStudyById(orgId, id, tx);
 		if (!foundStudy) {
-			return { study: null, legacyDataUri: null, legacyMimeType: null };
+			return { study: null, previewThumbPath: null, coldMatch: null, legacyDataUri: null, legacyMimeType: null };
 		}
+		const [rowMeta] = await tx
+			.select({ previewThumbPath: imagingStudies.previewThumbPath })
+			.from(imagingStudies)
+			.where(and(eq(imagingStudies.id, id), eq(imagingStudies.organizationId, orgId)))
+			.limit(1);
+		const match = await findColdBackfillJobForStudyInTx(orgId, id, foundStudy.patientId, tx);
+
 		if (typeof foundStudy.storagePath === "string" && foundStudy.storagePath.trim().length > 0) {
-			return { study: foundStudy, legacyDataUri: null, legacyMimeType: null };
+			return {
+				study: foundStudy,
+				previewThumbPath: rowMeta?.previewThumbPath ?? null,
+				coldMatch: match,
+				legacyDataUri: null,
+				legacyMimeType: null,
+			};
 		}
 		const [legacyScan] = await tx
 			.select({ imageDataUri: xrayScans.imageDataUri, mimeType: xrayScans.mimeType })
@@ -77,14 +137,89 @@ export async function fileStreamHandler({ organizationId: orgId, runReadTx, requ
 			.limit(1);
 		return {
 			study: foundStudy,
+			previewThumbPath: rowMeta?.previewThumbPath ?? null,
+			coldMatch: match,
 			legacyDataUri: legacyScan?.imageDataUri ?? null,
 			legacyMimeType: legacyScan?.mimeType ?? null,
 		};
 	});
 	if (!study) return sendImagingStudyNotFound(reply);
 
-	const storagePath = typeof study.storagePath === "string" ? study.storagePath.trim() : "";
+	const requestedTier = parsedQuery.data.tier ?? "auto";
+	const wantsHydrate = parsedQuery.data.hydrate === "true";
+
+	if (requestedTier === "scout") {
+		const scoutAccess = await resolveStudyMediaAccess(
+			orgId,
+			{
+				id: study.id,
+				patientId: study.patientId,
+				storagePath: study.storagePath ?? null,
+				previewThumbPath,
+			},
+			coldMatch,
+			{ preferScout: true },
+		);
+		if (scoutAccess.tier === "tier1_scout") {
+			reply.type(scoutAccess.mimeType);
+			reply.header("Content-Length", scoutAccess.fileSizeBytes);
+			reply.header("X-Dente-Media-Tier", "tier1-scout");
+			reply.header("X-Dente-Cold-State", scoutAccess.coldState);
+			return reply.send(scoutAccess.stream);
+		}
+		return reply.code(404).send({
+			error: "ImagingScoutNotFound",
+			message: "Локальное скаут-превью снимка не найдено.",
+		});
+	}
+
+	let storagePath = typeof study.storagePath === "string" ? study.storagePath.trim() : "";
+
+	if (wantsHydrate && coldMatch) {
+		try {
+			const hydrated = await hydrateColdStudyOnDemand({
+				organizationId: orgId,
+				studyId: study.id,
+			});
+			storagePath = hydrated.storagePath;
+		} catch (err: unknown) {
+			if (err instanceof ColdMediaHashMismatchError) {
+				return reply.code(422).send({
+					error: "ColdMediaHashMismatch",
+					message: err.message,
+				});
+			}
+			if (err instanceof ColdMediaTransientError) {
+				return reply.code(503).send({
+					error: "ColdMediaTransientUnavailable",
+					message: err.message,
+				});
+			}
+			throw err;
+		}
+	}
+
 	if (!storagePath) {
+		if (previewThumbPath || coldMatch) {
+			const fallback = await resolveStudyMediaAccess(
+				orgId,
+				{
+					id: study.id,
+					patientId: study.patientId,
+					storagePath: null,
+					previewThumbPath,
+				},
+				coldMatch,
+				{ preferScout: false },
+			);
+			if (fallback.tier === "tier1_scout") {
+				reply.type(fallback.mimeType);
+				reply.header("Content-Length", fallback.fileSizeBytes);
+				reply.header("X-Dente-Media-Tier", "tier1-scout");
+				reply.header("X-Dente-Cold-State", fallback.coldState);
+				return reply.send(fallback.stream);
+			}
+		}
 		if (legacyDataUri) {
 			const match = legacyDataUri.match(/^data:([^;]+);base64,(.+)$/s);
 			const mime = match?.[1] || legacyMimeType || "image/png";
@@ -112,6 +247,26 @@ export async function fileStreamHandler({ organizationId: orgId, runReadTx, requ
 	try {
 		fileStat = await stat(resolved);
 	} catch (err) {
+		if (requestedTier !== "original" && (previewThumbPath || coldMatch)) {
+			const fallback = await resolveStudyMediaAccess(
+				orgId,
+				{
+					id: study.id,
+					patientId: study.patientId,
+					storagePath,
+					previewThumbPath,
+				},
+				coldMatch,
+				{ preferScout: false },
+			);
+			if (fallback.tier === "tier1_scout") {
+				reply.type(fallback.mimeType);
+				reply.header("Content-Length", fallback.fileSizeBytes);
+				reply.header("X-Dente-Media-Tier", "tier1-scout");
+				reply.header("X-Dente-Cold-State", fallback.coldState);
+				return reply.send(fallback.stream);
+			}
+		}
 		request.log.error({ err }, "Failed to access imaging file on disk");
 		return reply.code(404).send({ error: "ImagingFileNotFoundOnDisk", message: "Файл снимка не найден на диске клиники." });
 	}
@@ -122,6 +277,12 @@ export async function fileStreamHandler({ organizationId: orgId, runReadTx, requ
 	const baseName = safeContentDispositionFilename(resolved);
 
 	if (shouldAnonymize) {
+		if (fileStat.size > 32 * 1024 * 1024) {
+			return reply.code(413).send({
+				error: "ImagingFileTooLargeForAnonymize",
+				message: "Файл слишком велик для анонимизации в памяти (> 32 МБ).",
+			});
+		}
 		const rawBuf = await readFile(resolved);
 		const anonymizedBuf = anonymizeDicomBuffer(rawBuf, {
 			patientName: "ANONYMIZED^PATIENT",
@@ -138,6 +299,7 @@ export async function fileStreamHandler({ organizationId: orgId, runReadTx, requ
 	if (browserMime && !isDownload) {
 		reply.type(browserMime);
 		reply.header("Content-Length", fileStat.size);
+		reply.header("X-Dente-Media-Tier", wantsHydrate ? "tier0-hydrated" : "tier0-local");
 		return reply.send(createReadStream(resolved));
 	}
 
@@ -146,6 +308,7 @@ export async function fileStreamHandler({ organizationId: orgId, runReadTx, requ
 		const mime = ext === ".dcm" || ext === ".dicom" || ext === ".ima" ? "application/dicom" : (browserMime || "application/octet-stream");
 		reply.type(mime);
 		reply.header("Content-Length", fileStat.size);
+		reply.header("X-Dente-Media-Tier", wantsHydrate ? "tier0-hydrated" : "tier0-local");
 		reply.header("Content-Disposition", `${isDownload ? "attachment" : "inline"}; filename="${baseName}"`);
 		return reply.send(createReadStream(resolved));
 	}
