@@ -30,7 +30,7 @@ export interface CapacitorAppConfig {
 const config: CapacitorAppConfig = {
 	appId: "ru.dente.crm",
 	appName: "DENTE Dental CRM",
-	webDir: "dist",
+	webDir: "apps/web/dist",
 	bundledWebRuntime: false,
 	includePlugins: [
 		"@capacitor/app",
