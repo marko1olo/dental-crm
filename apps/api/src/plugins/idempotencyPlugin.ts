@@ -371,11 +371,22 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 					);
 					const pgCode = extractPgErrorCode(inFlightRes.error);
 					if (pgCode === "23503") {
-						return reply.code(400).send({
-							error: "InvalidOrganization",
-							message:
-								"Указанная организация не найдена для фиксации ключа идемпотентности.",
-						});
+						// ROT-031/N-1: FK-мимо означает, что тенанта нет в БД этого пула (тестовый
+						// токен, чужая БД, гость). Плагин не вправе маскировать auth/валидацию
+						// роута ответом 400 — деградируем в in-memory дедуп и отдаём решение
+						// фабричному периметру/хендлеру (401/403/404 по контракту роута).
+						request.log.warn(
+							{ tenantId, idempotencyKey },
+							"[IdempotencyPlugin] Organization not found for DB lock; degrading to in-memory dedup",
+						);
+						request._idempotencyContext = {
+							idempotencyKey,
+							organizationId: tenantId,
+							memScope,
+							payloadHash,
+							useDatabase: false,
+						};
+						return;
 					}
 					return reply.code(503).send({
 						error: "IdempotencyStoreUnavailable",

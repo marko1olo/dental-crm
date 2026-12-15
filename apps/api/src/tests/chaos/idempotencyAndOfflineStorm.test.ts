@@ -383,7 +383,8 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 		assert.equal(singlePayment.amountKopecks, 5000000n);
 		assert.equal(kopecksToRubles(singlePayment.amountKopecks), 50000);
 		assert.equal(
-			Number.isInteger(singlePayment.amountKopecks),
+			typeof singlePayment.amountKopecks === "bigint" &&
+				Number.isInteger(Number(singlePayment.amountKopecks)),
 			true,
 			"Kopecks must be a pure integer without floating point corruption",
 		);

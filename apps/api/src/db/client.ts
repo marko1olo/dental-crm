@@ -251,7 +251,21 @@ pool.on("error", (err) => {
  * одно приложение из многих не вправе гасить общий ресурс.
  */
 let poolEnding: Promise<void> | undefined;
-export const endPool = (): Promise<void> => (poolEnding ??= pool.end());
+export const endPool = (): Promise<void> => {
+	// ROT-031/N-3: прямые pool.end() в обход мемо (seed-скрипты) уже могли закрыть
+	// пул — тогда pool.end() здесь бросает синхронно и ??= никогда не присваивает
+	// промис, а каждый повторный endPool() падал в beforeExit. Цель уже достигнута
+	// (пул закрыт) — превращаем этот отказ в разрешённый промис.
+	poolEnding ??= Promise.resolve()
+		.then(() => pool.end())
+		.catch((err: unknown) => {
+			if (err instanceof Error && err.message.includes("Called end on pool more than once")) {
+				return;
+			}
+			throw err;
+		});
+	return poolEnding;
+};
 
 export const dbRaw = drizzle(pool, { schema });
 export const dbSystemRaw = dbRaw;
