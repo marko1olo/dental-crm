@@ -125,7 +125,7 @@
 
 ### Карточка `H-16` · ✅ DONE (`W22`) · Распил `AppLogicContext` (`128 → 5` Zustand v5 + `useShallow`, `0` лишних ре-рендеров, `48/48` тестов, `2× flash ACCEPT`)
 
-### Карточка `H-17` · 🟡 PARTIAL (`W23-A ✅ DONE` `f5a3cb83cf`, `W23-B ✅ DONE`; `W23-C/D ⏳ OPEN` — `36+` API-монолитов `>700L` на `14.12`) · Распил Топ-Монолитов Бэкенда (`edoDocumentsAdapter` 1180L, `enterpriseData1cExporter` 1086L, `structured` 1325L, `financialArmorService` 1259L, `reconcile` 1163L, `W23`)
+### Карточка `H-17` · 🟡 PARTIAL (`W23-A ✅ DONE` `f5a3cb83cf`, `W23-B ✅ DONE` `6c2aa58974`, `W23-C ✅ DONE` `e8e95bd7`; `W23-D` 🔒 `e00f5cff`) · Распил Топ-Монолитов Бэкенда (`edoDocumentsAdapter` `1272→37L` ✅, `financialArmorService` `1261→21L` ✅, `enterpriseData1cExporter` `1157→33L` ✅; в работе `structured.ts`, `reconcile.ts`, `rowTransform.ts`, `W23`)
 - **Том-опора:** [`08B` (`W23`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) + скилл `decomposer`!
 - **Резать на 3 параллельных Гидрогена (`W23A/B/C`):** 3-слойная нарезка `Routes (<=250L) -> Service (<=350L) -> Pure/Repo (<=350L)`, XXE-защита в `commerceMlXmlParser`, проверка под `DENTE_STRICT_TENANT_DB_TRAP=1`.
 - **DoD:** `api tsc = 0`, `check:backend-rot = 0`, `openapi:check = 0`, тесты всех извлечённых `*.pure.ts` = **`PASS`**.
