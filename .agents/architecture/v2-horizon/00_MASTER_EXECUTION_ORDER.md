@@ -1,7 +1,7 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-10`)
 
-> **Актуальный срез:** `2026-12-14` (`HEAD = bb4a54e09a`, ветка `main`; вершина DDL в `main` = **`0346`** `W21/0345 ✅ + H-54/0346 ✅`; следующий свободный монотонный слот = **`0347`**; в схеме **`323` Drizzle / `324` PG18 таблиц** в `105` файлах `apps/api/src/db/schema`, `0` drift).
-> **Назначение:** Единая точка правды по порядку исполнения **67 волн (`08A..08P`)**, владельцам SSOT-контрактов и **строго монотонной очереди DDL (`0341..0373`)** (`PG18` `FORCE RLS` vs Zero-PHI `dente_control_plane`). Правило анти-коллизии DDL: 1 DDL-воркер в моменте, либо следующий свободный номер присваивается строго по порядку коммита на L1 без дырок в `_journal.json`.
+> **Актуальный срез:** `2026-12-15` (`HEAD = 341e5b6d8b`, ветка `main`; вершина DDL в `main` = **`0346`** `W21/0345 ✅ + H-54/0346 ✅`; следующий свободный монотонный слот = **`0347`**; в схеме **`323` Drizzle / `324` PG18 таблиц** в `105` файлах `apps/api/src/db/schema`, `0` drift, **`0` `bigint mode:"number"`**, **`0` `x!`**, **`scripts/ = 201/205`**).
+> **Назначение:** Единая точка правды по порядку исполнения **67 волн (`08A..08P`)**, владельцам SSOT-контрактов и **строго монотонной очереди DDL (`0341..0374`)** (`PG18` `FORCE RLS` vs Zero-PHI `dente_control_plane`). Правило анти-коллизии DDL: 1 DDL-воркер в моменте, либо следующий свободный номер присваивается строго по порядку коммита на L1 без дырок в `_journal.json`.
 > **📦 Архив завершённых планов (`16` документов `v1/v2` на 2.3+ МБ перенесены в `_archive/`):** см. [`_archive/README_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/README_ARCHIVE.md). В рутинной работе архив **НЕ читать**!
 
 ---
@@ -9,20 +9,20 @@
 ## 0. Активная полка стратегических документов (9 командных + 9 профильных чертежей; 16 закрытых планов — в `_archive/`)
 
 ### Управление, Аудит, Безопасность и Будущее (`Core Command`)
-1. **[`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)** — этот диспетчер (очередь, DDL-арбитраж `0315..0373`, SSOT-владельцы, DoD).
-2. **[`01_EXISTING_PLANS_PROGRESS_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/01_EXISTING_PLANS_PROGRESS_AUDIT.md)** — инструментальный аудит реального среза (`2026-12-14`: `321` табл., `14 932` TS, `20 961` тест, `TOTAL DEBT = 5 172` FAIL).
+1. **[`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)** — этот диспетчер (очередь, DDL-арбитраж `0315..0374`, SSOT-владельцы, DoD).
+2. **[`01_EXISTING_PLANS_PROGRESS_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/01_EXISTING_PLANS_PROGRESS_AUDIT.md)** — инструментальный аудит реального среза (`2026-12-15`: `HEAD = 341e5b6d8b`, `323/324` табл., `0` `bigint mode:"number"`, `0` `x!`, `scripts/ 201/205`, `TOTAL DEBT = 4 340` в `HEAD` / `4 037` с `H-4` на диске).
 3. **[`04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md)** — **главная стратегия будущего**: `PILOT-0` (Detox + Live Mines + Deploy РФ + 5 клиник) → ROI-ядро `Horizon v3` → **`Horizon v4` (`V4-1..V4-8`, `DDL 0347..0354`)**.
-4. **[`05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md)** — **40+ слепых зон и скользких мест** (`BE-01..11`, `INFRA-01..02`, `I18N-01..12`: `243` `mode:"number"`, `237` `onDelete:"cascade"`, `TaskQueueService` мёртвые очереди, 152-ФЗ в `speech`, физический `DELETE` в `SyncEntityHandlers`, RAM-Control-Plane).
-- **`05C` Топология Маршрутов (`665` сирот, `314` `fetch(url)`, `302` дублей):** [`05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md) (`H-57A..H-57D`: трассировка `*Api.ts` + `electron/`, снос 2FP alias-клонов, консолидация UI, `Wire to UI`).
+4. **[`05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md)** — **40+ слепых зон и скользких мест** (`BE-01..11`, `INFRA-01..02`, `I18N-01..12`; `W15` `mode:"number"` и `CASCADE`, `MINE-37/38/39/42` закрыты в `main`; открыты RAM Control Plane `H-55`, `offloadResearchTask` `H-56`, `MINE-45..47`).
+- **`05C` Топология Маршрутов (`565` сирот, `19` `fetch(url)`, `313` дублей):** [`05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md) (`H-57A ✅`, `H-57B ч.1 ✅`; открыты `H-57B ч.2`, `H-57C`, `H-57D`).
 6. **[`06_DEPLOYMENT_RUNBOOK_RF_AND_P0_SLIPPERY_FIX_CONTRACTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/06_DEPLOYMENT_RUNBOOK_RF_AND_P0_SLIPPERY_FIX_CONTRACTS.md)** — **Боевой Runbook деплоя РФ за `<= 25 000 ₽/мес`** (2-узловая архитектура `Selectel/YC`, DNS/Plex-Direct, EV `.exe` Canary, Runbook «Суббота 10:00») + **6 готовых инженерных P0-контрактов** (`ChairsideSessionBarrier`, аудит `ON DELETE CASCADE`, `DiskSpaceSentinel`, `Outbox Upcasters`, `FDI/Universal` в голосе + `Structured ApiError`, и план первого экспорта **`KZ за 30 дней`**).
-6. **[`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)** — **Полная обойма Zero-Guessing карточек для Hydrogen (`H-1..H-58`)** — 58 готовых автономных ТЗ (включая `08H`, анти-холодные-души `08I`, 3D-одонтограмму `08K` + Одонтограмму 3.0 `H-49`, Control Plane / Chairside OS `08L`, конкурентный рывок `08M`, фидбек 223k врачей `H-38..H-46`, авто-подхват КТ/РГ + Центр Задач `08P` `H-47..H-48`, и глубокие мины/W15/гигиену `05B` `H-50..H-58`).
-7. **[`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md)** — **Генеральный 67-Волновой План к Релизу (`08A..08P`)** + [`05B`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md): `08A..08D` (`W01–W42`), `08E`, `08F`, `08G`, `08H`, `08I`, `08J`, `08K` (`W57A–W57C` + Одонтограмма 3.0 `H-49`), `08L` (`W58–W60`), `08M` (`W61–W65`), **`08P`** (`W66–W67`, `H-47..H-48`).
-8. **[`GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md)** — живой Red-Team реестр **`43` системных мин (`MINE-01..43`)** со статусом `✅ DEFUSED` vs `🔴 ARMED` на `14.12`.
-9. **[`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md)** — оперативные `🔒` Claim-замки и трекер метрик гнили.
+7. **[`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)** + **[`07B`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md)** — **Полная обойма Zero-Guessing карточек (`H-1..H-68`)** без коллизий ID (`H-63` SSOT денег `21` файл, `H-64` P0 `BigInt` JSON `preSerialization` + 5 API/8 Radiology регрессий, `H-65..H-68` перенумерованные Omni-Offline хвосты из `07B`).
+8. **[`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md)** — **Генеральный 67-Волновой План к Релизу (`08A..08P`, 16 томов)** + [`05B`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md): `08A..08D` (`W01–W42`), `08E..08M`, **`08N`** (Electron LAN/Warm Standby), **`08O`** (Omni-Offline 5 платформ), **`08P`** (`W66–W67`, `H-47..H-48`).
+9. **[`GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md)** — живой Red-Team реестр **`47` системных мин (`MINE-01..47`)** со статусом `✅ DEFUSED` vs `🔴 ARMED` на `15.12`.
+10. **[`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md)** — оперативные `🔒` Claim-замки и трекер метрик гнили.
 
 ### Открытые боевые чертежи `Horizon v3` (9 профильных чертежей)
 
-> ⚠️ **Сверка DDL (2026-12-14):** номера миграций внутри самих чертежей исторические. Действует ТОЛЬКО таблица §1.2 ниже: `HYB-05` → `0345`, `MA-3` → `0346`, `O1–O6` / Lab OS / Franchise / `P3–P5` → `0357–0360`, `I3–I5` (`INTL`) — без собственного слота (база `0343` уже в `main`), Platform `P1–P2` — Zero-PHI `dente_control_plane` (вне `apps/api/drizzle/`).
+> ⚠️ **Сверка DDL (2026-12-15):** номера миграций внутри самих чертежей исторические. Действует ТОЛЬКО таблица §1.2 ниже: `HYB-05` → `0345 ✅`, `H-54` → `0346 ✅`, `W33–W37 (H-19) + MA-3` → **`0374`**, `O1–O6` / Lab OS / Franchise / `P3–P5` → `0357–0360`, `I3–I5` (`INTL`) — без собственного слота (база `0343` уже в `main`), Platform `P1–P2` — Zero-PHI `dente_control_plane` (вне `apps/api/drizzle/`).
 
 10. **[`CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md)** — живой хвост `V2–V5`: `relay.dentecrm.ru` Sealed AI Gateway + `ModelManifestV2` CDN + нативный `sherpa-onnx`/`whisper-cli` + UI `photo_triage_vision` + `Apache-2.0 D-FINE`.
 11. **[`HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md)** — `HYB-01..04` ✅ `d106d7b345`; открыты `HYB-05..06` (`DDL 0345` вместе с `W21`): Pre-Login Шаг 0, `https://dente.local:4443`, `Warm LAN Standby`, UI `0334` Leases/Escrow, `lz4` & Cold Media Offload.
@@ -30,7 +30,7 @@
 13. **[`CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT.md)** — `O1–O6` (`DDL 0357–0360`, перенос с исторических `0336..0339`): Live Chairside Nervous System, `Delay Ripple`, `₽/кресло-час`, 60д Cashflow, Off-Peak Yield, Retention Radar, Smile Passport, Local Ark.
 14. **[`AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT.md)** — `V3-A1..A4` (`DDL 0340` — **✅ IN MAIN `d1d34f61fc`**).
 15. **[`DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT.md)** — `V3-LAB` + `V3-FRANCHISE` (монотонные слоты `0358..0359`).
-16. **[`AMBIENT_CLINIC_MUSIC_AND_ZONES_AUDIO_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/AMBIENT_CLINIC_MUSIC_AND_ZONES_AUDIO_BLUEPRINT.md)** — `MA-3` (`DDL 0346`, зональный UI + дакинг + `Mic-Lock`).
+16. **[`AMBIENT_CLINIC_MUSIC_AND_ZONES_AUDIO_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/AMBIENT_CLINIC_MUSIC_AND_ZONES_AUDIO_BLUEPRINT.md)** — `MA-3` (**`DDL 0374`** вместе с `H-19`, перенесено с `0346`, отданного `H-54`; зональный UI + дакинг + `Mic-Lock`).
 17. **[`GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md)** — `I3–I5` (база `INTL-01` уже в `main` через `DDL 0343` / `W17`; СНГ/MENA/EU-расширения — без отдельного слота до нового арбитража).
 18. **[`PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md)** — `P1–P2` (Zero-PHI `dente_control_plane`) + `P3–P5` (`DDL 0357–0360`).
 19. **[`08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md)** — **`W66–W67` (`H-47..H-48`, `DDL 0372–0373`)**: потоковый авто-подхват КТ/Рентгенов (`Watch Folder` + `.zip/.7z/.rar` + RVG), `MatchConfidenceEngine`, `Unmatched Radiology Inbox` и единый Ролевой Центр Задач Клиники (`12` ролей + `solo_doctor`, Auto-Resolve & End-of-Shift Sweep).
@@ -47,7 +47,7 @@
 ### 1.2. Строго монотонная очередь миграций (`0341..0373`)
 | Слот | Волна | Статус (`14.12`) | Основные таблицы / изменения (`FORCE RLS` + `uuidv7()` + `*Kopecks BIGINT`) |
 |---|---|---|---|
-| **`0341`** | `W15` (`DB-01`) | **🟡 PARTIAL / DB-01 DONE (`5cc4dfe7`)** | `restrict_fk_finance_clinical`: `38→0` в 13 фин/клин. схемах + `moneyBigint.ts` (остаток `W15`: **`243` `bigint mode:"number"`** и **`237` `onDelete:"cascade"`** во всей `db/schema/**`!) |
+| **`0341`** | `W15` (`DB-01`) | **✅ DONE (`5cc4dfe7` + `342ae9b425` `H-53` + `bb4a54e09a` `H-54`)** | `restrict_fk_finance_clinical`: `38→0` в 13 схемах + добито в `H-53` (`243→0` `bigint mode:"number"`) и `H-54` (`DDL 0346`, `189` FK `CASCADE→RESTRICT`)! *(Следствие `H-53`: закрыть `MINE-46` — глобальный `preSerialization` для `BigInt` в Fastify, иначе `500` на `/api/portal/me`!)* |
 | **`0342`** | `W16` | **✅ DONE (`5cc4dfe7`)** | `normalize_text_dates_and_tz`: `31→0` `TEXT`-дат (`30 DATE` + `1 TIMESTAMPTZ`) + `dente_date_iso_immutable` GIN + VIEW + `clinicTime.ts` + `check:backend-rot=0` |
 | **`0343`** | `W17` (`H-13`) | **✅ DONE (`W17+W09`)** | `i18n_currency_and_cis_profiles`: `country_code`, 6 валют (`RUB..KGS`), `translations JSONB`, `country_fiscal_codes` (17-зн. ИКПУ РУз + КНД 1151156 Код 1/2, `FORCE RLS`, `RESTRICT`) |
 | **`0344`** | `W18` | **✅ DONE (`6f4148b65e`)** | `fiscal_saga_clearing_and_acquiring`: `fiscal_saga_jobs`, `interbranch_clearing_entries`, `acquiring_reconcile_*` + Hamilton 2FP + Billing UI (`2× flash ACCEPT`) |
@@ -77,7 +77,7 @@
 | **`0374`** | `W33–W37` (`H-19`) + `MA-3` | ⏳ OPEN | `v3_ztl_udi_aggregators_signage_kz`: ЗТЛ `stlHeaderScrubber`, `implant_passports`, `ortho_stage_ledgers`, ДМС/агрегаторы, `MA-3` музыка, `KZ` WebKassa *(перенесено с `0346`, отданного `H-54`)* |
 
 ### 1.3. Правило выдачи слота
-1. Взять первый `⏳ OPEN` слот своей волны из §1.2; номер `<= 0343` запрещён.
+1. Взять первый `⏳ OPEN` слот своей волны из §1.2; **номер `<= 0346` запрещён** (вершина в `main` = `0346`).
 2. Отметить `🔒` в этой таблице и в `SYSTEMIC_ROT_RATCHET.md` в том же коммите, что и SQL.
 3. `npm run db:migrate` ×2 (идемпотентность) → `npm run check:migration-drift` = `0` → коммит `--only` вместе с `meta/_journal.json`.
 4. Если волна отменена — слот не переиспользуется молча: пометить `❌ VOID` и сдвинуть очередь явно.
@@ -87,30 +87,30 @@
 
 ---
 
-## 2. Актуальная последовательность исполнения (`2026-12-14 → 2028`)
+## 2. Актуальная последовательность исполнения (`2026-12-15 → 2028`)
 
 ```mermaid
 flowchart TD
-  L1["ШАГ 0 (сейчас): закрыть 6 активных замков W07R, W57C, H-7, H-10, W18 (0344), H-11 и закоммитить грязный worktree пофайлово"]
-  A["ЭШЕЛОН A — PILOT-0: UI Kit 2.0 до 0 (W08, W11, W12), W13 первый день, W25 rot, W30 70-Screen E2E, W31 15 DoD + 5 пилотных клиник"]
-  B1["ЭШЕЛОН B1 (ROI): W21 DDL 0345 + HYB-05..06, W61–W65 конкурентный рывок (0356, 0361–0363), H-38..H-46 (0364–0371)"]
-  B2["ЭШЕЛОН B2 (Рост): W33–W37 (0346), O1–O6 + Lab OS + Franchise (0357–0360)"]
-  B3["ЭШЕЛОН B3 (Масштаб): Platform P1–P2 (control plane) + P3–P5 (0357–0360), W58–W60"]
+  L1["ШАГ 0 (P0 сейчас): закрыть MINE-46 (H-64 BigInt preSerialization / portal 500), закоммитить готовые на диске H-59 + H-4, пересобрать OpenAPI и закрыть 5 паузнутых Hydrogen (W12C, H-18, H-60, W23-G, W23-H)"]
+  A["ЭШЕЛОН A — PILOT-0: H-63 (SSOT денег 21 файл), H-55/H-56 (Неон Control Plane + LLM offload), H-12 (W13+W14), H-28, H-49 P3, H-52 (S3 proofs), H-57B ч.2..D, W30 70-Screen E2E, W31 15 DoD + 5 пилотных клиник"]
+  B1["ЭШЕЛОН B1 (ROI): H-65..H-68 (Omni-Offline хвосты 07B), W61–W65 конкурентный рывок (0356, 0361–0363), H-38..H-46 (0364–0371), H-47..H-48 (0372–0373)"]
+  B2["ЭШЕЛОН B2 (Рост): W33–W37 + MA-3 (0374), O1–O6 + Lab OS + Franchise (0357–0360)"]
+  B3["ЭШЕЛОН B3 (Масштаб): Platform P1–P2 (dente_control_plane) + P3–P5 (0357–0360), W58–W60"]
   C["ЭШЕЛОН C — HORIZON v4 (2027–2028): V4-1 L0 Support -> V4-2 Eval Flywheel -> V4-3 Supply -> V4-4 DMS -> V4-5 Oral Twin -> V4-6 РУ РЗН -> V4-7 SDK -> V4-8 CFO"]
 
   L1 --> A --> B1 --> B2 --> B3 --> C
 ```
 
-### Оперативный 6-слотовый конвейер (`2026-12-14`, `Disjoint File Scopes`)
+### Оперативный 6-слотовый конвейер (`2026-12-15`, `Disjoint File Scopes`)
 
 | Слот | Замок | Скоуп | Следующий шаг |
 |---|---|---|---|
 | 1 | *(закрыт `bb4a54e09a`)* `Neon-OmniOffline-W21` (`834b22a9`) | `0345`, `services/sync/**`, `services/offline/**`, `07B_*`, `08O_*` | **✅ DONE (`bb4a54e09a`)** |
 | 2 | *(закрыт `da193a2d02`)* `Neon-DeepMines` | `MINE-37/38/42`, `speech*`, `mdlp`, `05B_*` | **✅ DONE (`da193a2d02`)** |
 | 3 | *(закрыт `aab11ed8ac`)* `Neon-ElectronLanMobile` | `electron/**`, `:4443`, `Warm Standby`, `08N_*` | **✅ DONE (`aab11ed8ac`)** |
-| ⏸️ | Активные волны (`W21/0345` ✅ `bb4a54e09a`, `H-54/0346` ✅ `bb4a54e09a`, `05C` + OpenAPI + RBAC `faf8cc1d2d`, `P0UiRoutingCopilot` ✅ `f6eb6349c8`, `W11-Radiology` ✅ `719f262904`, **`H-57AB ✅`** `157253017b`, **`H-17 W23-B ✅`** `6c2aa58974`, **`H-53 A..D ✅`** `342ae9b425`, **`H-49P2 + H-42 ✅`** `f36c07a14b`, **`H-58B ✅`** `2d21c81853`, **`H-2 / W02 ✅`** `3a094ae26b`, **`H-17 W23-C ✅`** `ab3037a2c6`, **`W12B2 ✅`** `a1ad8ae33c`, **`H-5A ✅`** `7b58373641`, **`H-51 ✅ HEAD`**, **`H-17 W23-D+E ✅`** `4d693f2a7d`, **`H-62 ✅`** `acfec3fdcf`, **`H-5B ✅`** `d6c9d19cb0`, **`H-17 W23-F ✅`** `857cb52720`, **`H-61 ✅`** `c90d24e7`) | В работе 6 слотов: `W12C` (`6bf1d34a`), **`H-18`** (`cfc5b849`), **`H-4 / MINE-38`** (`7cc8dea3`), **`H-60`** (`8044aba6`), **`H-59`** (`cac7f60f`), **`H-17 W23-G`** (`migrationHistory.ts`/`entityLoaderAppointments.ts`/`linkResolver.ts`) | Далее: `openapi:generate` (после `H-4`), `H-28`, `H-49` Фаза 3 (после `W12C`), `H-57B ч.2/C/D`, `H-55/H-56` |
+| ⏸️ | **В `origin/main` (`341e5b6d8b`):** `W21/0345`, `H-54/0346`, `H-53 A..D`, `H-5A+B`, `H-2/W02`, `H-7..H-10`, `W07R`, `W11-Radiology`, `W12A/B2/D`, `W18/0344`, `H-17 W23-A..F`, `H-49 P1+P2`, `H-42`, `H-50` (`MINE-42`), `H-51`, `H-57A/B1`, `H-58B`, `H-61`, `H-62`. **Готово на диске (ожидают коммита L1):** `H-59` (`installer/windows/**`, 1 фикс `test-source-grep`), `H-4` (`7cc8dea3`, `46` файлов). **На паузе квоты 429 (НЕ будить без команды):** `W12C` (`6bf1d34a`), `H-18` (`cfc5b849`), `H-60` (`8044aba6`), `W23-G` (`52909d7b`), `W23-H` (`20bdd9eb`). | 5 Hydrogen-слотов на паузе `429` (`Disjoint Stop-Zones` сохранять неприкосновенными!) | **Приоритет Неон/L1:** (1) **`H-64`** (`MINE-46` P0 `BigInt` JSON `preSerialization` + `/api/portal/me` `500` + 4 API/8 Radiology теста); (2) Докоммитить `H-59` & `H-4` + `openapi:generate`; (3) **`H-63`** (`MINE-45` SSOT денег `21` файл); (4) Неон-задачи **`H-55`** (PG18 `apps/control-plane/`) & **`H-56`** (реальный LLM `offloadResearchTask`). |
 
-**Очередь на освободившийся слот:** `H-10` (коммит L1) → `H-11 / W12A` (досъём `01-visit` X-Ray и коммит) → `W11-Radiology` → `W12D` → `H-49` (Одонтограмма 3.0) + `W12C` + `H-53` (`243 mode:"number"` Батчи A–D) + `H-54` (`DDL 0346`) + `H-52` (финал `.gitignore`/S3) + `H-57` (UI-провода/2FP дублей); сложные мины **`H-55` (Control Plane)** & **`H-56` (`offloadResearchTask`)** & **`MINE-37/38/39/42`** → строго **Неонам**!
+**Очередь на свободные слоты (`0` DDL сначала → `0347+` строго по 1 DDL-слоту):** **`H-64`** (P0 `MINE-46`) → **`H-63`** (`MINE-45` money SSOT) → **`H-55` / `H-56`** (строго Неон) → `H-12` (`W13+W14`) → `H-28` (`L0 Self-Heal UI`) → `H-49 P3` (после `W12C`) → `H-52` (`.gitignore`/S3 `docs/proofs`) → `H-57B ч.2/C/D` (`565→0` сирот / `313→<=30` дублей) → `H-65..H-68` (Omni-Offline хвосты `07B`) → DDL-волны `0347..0374` (`H-20`, `H-34..H-48`, `H-19+MA-3`).
 
 #### История среза `2026-12-09` (все слоты закрыты, оставлено для трассировки)
 1. **Дожиг слотов (закрыты: `b173ca5dc1`, `4df04f2869`):**
@@ -144,4 +144,4 @@ flowchart TD
 2. Реальные 6Г-тесты против PG18 / DOM (0 `phantom-no-sut`, 0 `source-grep`, 0 пустых `catch`).
 3. Для UI: `check:ui-xray` + `Tab-by-Tab` 4-State PNG (Darkroom для КЛКТ) + **Двойная Перепроверка** (критик воркера `flash` → финальный критик L1 `flash` до коммита).
 4. **Anti-Loop Sync:** обновление статусов в `00_MASTER_EXECUTION_ORDER.md`, `01_EXISTING_PLANS_PROGRESS_AUDIT.md`, профильном чертеже и `SYSTEMIC_ROT_RATCHET.md` в том же коммите на `main`.
-5. **Кросс-плановые инварианты `MINE-01..44`:** 0 `AGPL` весов, 0 СППВР-формулировок без РУ, 0 `1536 МБ` хардкода на 4 ГБ ПК, 0 `.ru`-TLD/Relay-URL обходов 152-ФЗ (`da193a2d02` ✅), 0 обходов `HARD_LOCK_TOOLS`, 0 `GET`-мутаций публичных ссылок, 0 мёртвых очередей `TaskQueueService` (`da193a2d02` ✅), 0 RAM-биллинга SaaS в бою, `0px` корпоративных модулей в `solo_doctor` (`8n`), `plan_cache_mode = force_custom_plan` + `initPlan` `FORCE RLS` под PgBouncer (`MINE-36`), **и `MINE-44`: обязательный `--live` + `android/`/`cloud-relay/` аудит перед сносом маршрутов, опустошение `565` `KNOWN_DEAD_ROUTES` + сведение `313` UI-дублей и глобальный `npm run typecheck:raw = 0` после сдачи `H-53`/`H-17`**.
+5. **Кросс-плановые инварианты `MINE-01..47`:** 0 `AGPL` весов, 0 СППВР-формулировок без РУ, 0 `1536 МБ` хардкода на 4 ГБ ПК, 0 `.ru`-TLD/Relay-URL обходов 152-ФЗ (`da193a2d02` ✅), 0 обходов `HARD_LOCK_TOOLS`, 0 `GET`-мутаций публичных ссылок, 0 мёртвых очередей `TaskQueueService` (`da193a2d02` ✅), 0 RAM-биллинга SaaS в бою (`H-55`), `0px` корпоративных модулей в `solo_doctor` (`8n`), `plan_cache_mode = force_custom_plan` + `initPlan` `FORCE RLS` под PgBouncer (`MINE-36`), **`MINE-44`**: `--live` + `android/`/`cloud-relay/` аудит до сноса маршрутов (`565 → 0`) + `typecheck:raw = 0`, **`MINE-45`**: 1 SSOT денег (`packages/shared/src/money.ts` без float `Number(bigint)/100`, 0 клонов `formatKopecks*` в `21` файле, `H-63`), **`MINE-46`**: глобальный `preSerialization` BigInt-сериализатор в Fastify против HTTP `500` на `/api/portal/me` & `/treatment-plans` (`H-64`), **`MINE-47`**: 0 дублей ID карточек `H-*` между `07` и `07B` и 0 расхождений DDL (`0346` vs `0374`).

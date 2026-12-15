@@ -1,11 +1,13 @@
-# `07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md` — Zero-Guessing Hydrogen Task Cards (`H-47 .. H-52`)
+# `07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md` — Zero-Guessing Task Cards (`H-65 .. H-68`, перенумеровано с `H-47..H-52` против коллизии с `07`)
 
-> **Назначение:** Готовые к автономному выполнению задачи («Гидрогены») для полного доведения Omni-Offline контура после закрытия `W21 + DDL 0345 + MINE-39`.  
+> **Анти-коллизия (`MINE-47`, `2026-12-15`):** Исторические номера `H-47..H-52` в этом файле конфликтовали с `07_HYDROGEN_READY_TASK_CARDS.md` (`08P` КТ/Задачи, Одонтограмма 3.0, `MINE-42`, `FE-01`, `S3 proofs`).
+> - Старые `07B H-49` (унификация `indexedDB.open()`) и `07B H-50` (единый HTTPS `:4443` + Local Root CA) **✅ УЖЕ ЗАКРЫТЫ** в `origin/main` как **`H-62`** (`acfec3fdcf`) и **`H-61`** (`fb47388487`) + `H-59` (на диске).
+> - Оставшиеся 4 открытые карточки перенумерованы в канонический диапазон **`H-65 .. H-68`**.
 > **Базовая архитектура:** [`08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md`](./08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md), [`HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md`](./HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md)
 
 ---
 
-## H-47 — Cold Media Offload Worker & Tier-1 Scout Fallback (`migration_media_backfill_queue`)
+## H-65 *(бывш. 07B H-47)* · ⏳ OPEN — Cold Media Offload Worker & Tier-1 Scout Fallback (`migration_media_backfill_queue`)
 
 - **Приоритет:** P1 (`HYB-GAP-6`)
 - **Предусловия:** Таблица `migration_media_backfill_queue` (`DDL 0345`) развёрнута с `FORCE RLS` и индексами `(state, next_retry_at)`.
@@ -24,7 +26,7 @@
 
 ---
 
-## H-48 — OPFS + SQLite-WASM Локальный Индекс на 50 000+ Пациентов и 10 000+ Услуг
+## H-66 *(бывш. 07B H-48)* · ⏳ OPEN — OPFS + SQLite-WASM Локальный Индекс на 50 000+ Пациентов и 10 000+ Услуг
 
 - **Приоритет:** P1 (Low-Spec Perf + Large Clinic Scale)
 - **Точный скоуп файлов:**
@@ -42,7 +44,7 @@
 
 ---
 
-## H-49 — Финальная Унификация Остаточных `indexedDB.open()` в `dente_clinic_outbox_v1`
+## ✅ SUPERSEDED BY `H-62` (`acfec3fdcf`) *(бывш. 07B H-49)* — Финальная Унификация Остаточных `indexedDB.open()` в `dente_clinic_outbox_v1`
 
 - **Приоритет:** P1 (`HYB-GAP-5` остаточный хвост)
 - **Контекст:** В `W21` унифицирован `OpgModelStorage` (`media_blobs`) и подключён `StorageQuotaGuard` в `persistentStorage.ts`. Остаются 3 остаточных независимых БД.
@@ -60,7 +62,7 @@
 
 ---
 
-## H-50 — Единый HTTPS Origin `:4443` + Local Root CA + Запрет Локального PG на `client_workstation` (`HYB-GAP-3`)
+## ✅ SUPERSEDED BY `H-61` (`fb47388487`) + `H-59` *(бывш. 07B H-50)* — Единый HTTPS Origin `:4443` + Local Root CA + Запрет Локального PG на `client_workstation` (`HYB-GAP-3`)
 
 - **Приоритет:** P0 (`HYB-01`)
 - **Точный скоуп файлов:**
@@ -79,7 +81,7 @@
 
 ---
 
-## H-51 — Electron Демоны `Warm LAN Standby` & `Branch Cache Node` + TTL-очистка `sync_change_log`
+## H-67 *(бывш. 07B H-51)* · ⏳ OPEN — Electron Демоны `Warm LAN Standby` & `Branch Cache Node` + TTL-очистка `sync_change_log`
 
 - **Приоритет:** P1 (`HYB-GAP-4` + `HYB-GAP-6`)
 - **Точный скоуп файлов:**
@@ -97,7 +99,7 @@
 
 ---
 
-## H-52 — Multi-Platform Network Chaos & Reconnect E2E Suite (Desktop Chrome + Mobile 390px + Android APK WebView)
+## H-68 *(бывш. 07B H-52)* · ⏳ OPEN — Multi-Platform Network Chaos & Reconnect E2E Suite (Desktop Chrome + Mobile 390px + Android APK WebView)
 
 - **Приоритет:** P1 (Релизный DoD)
 - **Точный скоуп файлов:**

@@ -1,41 +1,32 @@
-# ⚡ DENTE CRM — Полная Обойма Боевых Карточек для Субагентов Hydrogen (`H-1 → H-62`, Zero-Guessing Execution Pack)
+# ⚡ DENTE CRM — Полная Обойма Боевых Карточек (`H-1 → H-68`, Zero-Guessing Execution Pack)
 
-> **Дата актуализации:** `2026-12-14` | **Синхронизировано с:** `HEAD = b6a563e1ae` (`DDL 0344` в `main`, слот `0345` выдан `W21`, слот `0346` зарезервирован под `H-54`) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**14 томов `08A..08P`, 67 волн `W01–W67`** + Раздел 7 `08K` Одонтограмма 3.0 + [`05B`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md))
-> **Главная идея:** Неоны (`High`) закрыли самые тяжёлые архитектурные мины и расписали до байта каждый контракт в `08A–08P` и `05B`. **Гидрогены (`Medium`)** берут любую **свободную (`⏳ OPEN`)** карточку ниже (`H-2..H-58`, за исключением **🔴/🟠 DELEGATED TO NEON `H-55`/`H-56`**!), читают указанный раздел тома целиком и доводят её до `100% DONE` — **НЕ повторяя `✅ DONE` и НЕ залезая в `🔒 IN PROGRESS`!**
+> **Дата актуализации:** `2026-12-15` | **Синхронизировано с:** `HEAD = 341e5b6d8b` (`DDL 0346` в `main`: `0345 W21 ✅`, `0346 H-54 ✅`; свободный монотонный слот = **`0347`**) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**16 томов `08A..08P`, 67 волн `W01–W67`** + [`05B`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md) + [`07B`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md) `H-65..H-68`)
+> **Главная идея:** Неоны (`High`) закрывают самые тяжёлые архитектурные мины (**`H-64` P0 `MINE-46`**, **`H-55` Control Plane**, **`H-56` real LLM offload**, **`H-63` SSOT денег**) и держат контракты `08A–08P`/`05B`. Гидрогены (`Medium`) берут свободные (`⏳ OPEN`) карточки ниже — **НЕ повторяя `✅ DONE`, НЕ залезая в `⏸️ PAUSED 429` и строго без коллизий ID/DDL!**
 
 ---
 
-## 📊 Живой дашборд статусов карточек (`2026-12-14`, `HEAD = b6a563e1ae` + L1 wave)
+## 📊 Живой дашборд статусов карточек (`2026-12-15`, `HEAD = 341e5b6d8b` + worktree)
 
-> **Счётчик (`62` карточки на `2026-12-14`):** ✅ `29+` (вкл. `H-2`, **`H-5A+B ✅`**, `H-7`, `H-8`, `H-9`, **`H-10+W11 ✅ DONE`**, `H-13`, **`H-15 ✅ DONE`**, `H-16`, `H-22`–`H-24`, `H-26`, `H-27`, `H-29`, `H-33`, `H-49 P1+P2`, `H-42`, **`H-51 ✅ VERIFIED IN HEAD`**, **`H-53 ✅ DONE`**, **`H-54 ✅ DONE`**, **`H-61 ✅ DONE`**, **`H-62 ✅ DONE`**, `W07R`, `W18`, `W12D`, `W12A`, **`W12B2 ✅`**, `P0UiRoutingCopilot`) · 🟡 PARTIAL (`H-1`, `H-11` (`W12C`), `H-14`, `H-17` (`W23-F ✅`, в работе `W23-G`), `H-49 P3`, `H-52`, `H-57`, `H-58`) · 🔒 IN PROGRESS (`W12C`, `H-18`, `H-4`, `H-59`, `H-60`, `H-17 W23-G`) · 🧠 DELEGATED TO NEON (`H-55`, `H-56`) · ⏳ OPEN остальные.
+> **Счётчик (`68` карточек на `2026-12-15`):** ✅ `34` закрыто в `origin/main` · 🟡 ON DISK (`H-59`, `H-4` ждут коммита L1) · ⏸️ PAUSED `429` (`W12C`, `H-18`, `H-60`, `H-17 W23-G`, `H-17 W23-H` — НЕ будить без команды, их файлы = стоп-зоны!) · 🧠 NEON LIVE (`H-64` P0, `H-56`, `H-55`) · 🧠 NEON QUEUE (`H-63`) · ⏳ OPEN остальные (`H-3`/`H-6`/`H-12`/`H-19..20`/`H-28`/`H-31..32`/`H-34..41`/`H-43..48`/`H-52`/`H-57B2..D`/`H-65..68`).
 - **✅ УЖЕ ЗАКРЫТЫ И ВЕРИФИЦИРОВАНЫ В `origin/main` (НЕ брать повторно!):**
-  - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
-  - `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
-  - `W07` (`#schedule` UI Kit 2.0 + `QuickBookingDrawer` spatial overhaul + `0` secret leaks/`fetch` + `12/12` PNG `2× flash ACCEPT` — `✅ DONE 2fa065a08b`)
-  - `W17 + W09` (`H-13 + H-8`: `DDL 0343` СНГ i18n/6 валют/17-зн. ИКПУ + `Swiss Print Kit A4` КНД `1151156` Код 1/2 + ПДн `420-ФЗ` + Отказ ЕГИСЗ + `documents/**` UI Kit — `✅ DONE a433cb1b36`)
-  - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов — `✅ DONE 4dcbe4af9c`)
-  - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
-  - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
-  - **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-9` (`W10`)** (`299d27fe2f`), **`H-24` (`W50`)** (`823fd25130`), **`H-26` (`W52`)** (`aa1e601fcb`), **`Dentist-Chats-Verbatim-Miner`** (`823fd25130`) — **`✅ DONE`**!
-- **🔒 СЕЙЧАС В РАБОТЕ (`6/6` кодовых слотов — СТОП-ЗОНЫ!):**
-  - `H-7` (`f73732ef`: `W08` `settings/` & `settings-onboarding/`)
-  - `H-10` (`6353420a`: `W11` `imaging/`, `diagnostics/`, `photography/`)
-  - `H-30` (`ff22f379`: `W57C` 3D WebP Hybrid + `ArchGingivalMarginOverlay`)
-  - `W07-R / H-34 UI` (`3c58acf5`: `#schedule` редизайн единым каноном карточек и шкалы времени)
-  - **`W18`** (`DDL 0344`: `PaymentFiscalSaga`, 3-филиальный клиринг, `acquiring_reconcile`, ФФД 1.2 + `components/billing/**`)
-  - **`H-11 / W12A`** (`emr/`, `visit/`, `treatment-plans/`, `orthodontics/`, `anesthesia/`, `emergency/` UI Kit 2.0 + `fetch` API)
-- **🟡 PARTIAL (часть закрыта в `main`, но по аудиту `14.12` остаётся живой хвост!):**
-  - `H-1` (`W01`: `openapi:generate -- --check` сейчас `EXIT 1` в dirty worktree — пересобрать после посадки API-волн)
-  - `W04 + W05` (`speechLive.ts`/`speech.ts` обходят `aiPrivacyFirewall`/`aiQuotaService` `MINE-38`, `aiPrivacyFirewall.ts:212,260` пускает `openai` через `relay.dentecrm.ru`, `modelManager.ts:473` зовёт `tar`)
-  - `H-14` (`W19 + W20` `d2882cb881`: `DENTETB2` & `MINE-36` сданы, но `Stream=326`, `raw=3`, `TaskQueueService` не опрашивает `warehouse`/`analytics`/`booking_hub` `MINE-37`, `daemonScheduler.ts:462` race, `mdlp.ts:627` `POST` в `READ ONLY`)
-  - `W15` (`DDL 0341` `DB-01` в `main`, но осталось `243` `mode:"number"` и `237` `onDelete:"cascade"` в `db/schema/**`) + `W18` (`hamiltonAllocator` сдан, `0344` в работе)
-  - `H-21` (`W49A` `492da9a137`) & `H-25` (`W51` `525e4b6ec9`): шины сданы, но в `tochka/alfa/yookassa/cloudKkt` осталось `8` `silent-catch`
-  - `H-33` (`W61`: **Phase 1 ✅ DONE** `5b3fc66f05` + **Phase 2 ✅ DONE** `ed5c2278` — `settings/` CSV, `150%`, `BranchesCrudCard`, `2× flash ACCEPT`)
-  - `H-15` (`W21` — ядро в `main`, но нет PG-адаптера `OfflineMergeReconcilerService`, `syncEntityHandlers:204-230` физически удаляет `treatmentItems`/`toothStates` `MINE-39`, upcasters покрывают 6 из 12 типов, открыт `DDL 0345`)
-  - `H-17` (`W23` — **`W23-A ✅ DONE` `f5a3cb83cf`**; **`W23-B/C/D ⏳ OPEN`** — `39+` API-монолитов `>700L`, лидер `aggregatorSlotCoordinator.ts` `1347L`, `edoDocumentsAdapter` `1180L`, `enterpriseData1cExporter` `1086L`)
-- **🟢 СВОБОДНЫ В ОЧЕРЕДИ ЗАПУСКА (`⏳ OPEN`, без коллизий DDL брать строго по порядку из `00_MASTER_EXECUTION_ORDER.md`!):**
-  1. *Сразу на ближайшие свободные слоты (0 DDL):* **`H-33 Фаза 2`** (сразу после `H-7`), **`H-28`** (`W53+W55` L0 Self-Heal + `dente-diag.zip` после `H-7`), **`H-11`** (`W12B/C` — после закрытия `W12A`), **`H-12`** (`W13+W14`), **`H-17`** (`W23-B/C/D`), **`H-18`** (`W25`), **`H-4..H-6`** (`W06B–D`), **`H-42`** (после `W57C`).
-  2. *Затем DDL-волны строго по 1 слоту на DDL-вершину (`0344+`):* `W18` (`0344`) → `H-15 tail` (`0345`) → `H-19A..F` (`W32–W37`) → `H-34 P2` (`W62` Пн–Вс графики/отпуска), `H-35` (`W63/W47` Склад ⇄ У кресел), `H-36` (`W64` СФР/премии/налоги), `H-37` (`W65` после `W57C`) → `H-31 + H-32` (`W58–W60`) → `H-38..H-46` (`0364..0371`, подтверждённые дыры из фидбека врачей; `H-42` `0` DDL после `W57C`!) → **`H-47..H-48` (`0372–0373`, `08P`: авто-подхват КТ/РГ и ролевой Центр Задач)** → `H-20A..F` (`W38–W48`) → финал **`H-2`/`H-3`/`W30`/`W31`**!
+  - `W02` (`H-2`, `3a094ae26b`: `scripts/ 1 954 → 201/205`) · `W04+W05` (`c10203ed19` + `da193a2d02` speech 152-ФЗ & pure-Node tar) · `W06A` (`d516ca6c2a`) · **`H-5A+B` (`W06C`, `7b58373641` + `d6c9d19cb0`: `x! 440 → 0`)** · `W07` (`2fa065a08b`) · `W07-R` (`65b691fb2b`) · **`H-7` (`W08`, `d7ec64b3c7`)** · **`H-8 + H-13` (`W09 + W17 DDL 0343`, `a433cb1b36`)** · **`H-9` (`W10`, `299d27fe2f`)** · **`H-10` (`W11`, `4096f2455c` + `W11-Radiology` `719f262904`)** · `W12A/B/B2/D` (`fdcc208840`, `a1ad8ae33c`, `d9b436bece`) · **`H-53` (`W15`, `342ae9b425`: `243 → 0` `bigint mode:"number"`)** · **`H-54` (`W15 DDL 0346`, `bb4a54e09a`: `189` FK `RESTRICT`)** · `W16` (`DDL 0342`) · **`W18` (`DDL 0344`, `6f4148b65e`)** · `W19+W20` (`d2882cb881` + `da193a2d02` `MINE-37/38/42`) · **`H-15` (`W21 DDL 0345`, `bb4a54e09a`)** · **`H-16` (`W22`, `4dcbe4af9c`)** · **`H-17 W23-A..F`** (`f5a3cb83cf`, `6c2aa58974`, `ab3037a2c6`, `4d693f2a7d`, `857cb52720`) · `W24+W26` (`2835045fb4`) · `W27+W28` (`68902be389`) · **`H-21..H-27`** (`W49–W52`, `W54`, `W56`) · **`H-29 + H-30` (`W57A–C`, `777176f58c`)** · **`H-33 P1+P2`** (`ccb5c8622a`) · **`H-42 + H-49 P1+P2`** (`f36c07a14b`) · **`H-50` (`MINE-42`, `da193a2d02`)** · **`H-51` (`FE-01` verified)** · **`H-61`** (`fb47388487`: `:4443` + Root CA) · **`H-62`** (`acfec3fdcf`: единый `sw.js` + `dente_clinic_outbox_v1`).
+- **🟡 ГОТОВО НА ДИСКЕ (ожидают финального коммита L1):**
+  - `H-59` (`installer/windows/**`, `16/17` пунктов `check:diff` пофикшены, остался 1 фикс `test-source-grep` в `powershell-scripts.test.ts` → Commit #31)
+  - `H-4` (`7cc8dea3` `idle`, `46` файлов проверены на L1, `test-early-return-guard 953→659`, `-301` долга → Commit #32 + `H-1` `openapi:generate`)
+- **⏸️ НА ПАУЗЕ `429` (`5` Hydrogen-слотов — СТОП-ЗОНЫ, НЕ будить без команды!):**
+  - `W12C` (`6bf1d34a`: `egisz/`, `communications/`, `marketing/`, `portal/`)
+  - `H-18` (`cfc5b849`: `W25` `e.code`/`Esc` LIFO + `check-bundle-budget` + `soak-shift-memory`)
+  - `H-60` (`8044aba6`: `PreLoginTopologyStep` + `WarmStandby/BranchCache` UI)
+  - `H-17 W23-G` (`52909d7b`: `migrationHistory.ts`, `entityLoaderAppointments.ts`, `linkResolver.ts`)
+  - `H-17 W23-H` (`20bdd9eb`: loyalty/watchdog/implant decomposer)
+- **🧠 ПРИОРИТЕТ НЕОНОВ (`P0/P1` системные мины в `HEAD`):**
+  1. **`H-64` (🔴 P0 `MINE-46`, LIVE `018b7330`):** глобальный Fastify `preSerialization` BigInt-сериализатор (чинит боевой HTTP `500` на `/api/portal/me` & `/treatment-plans` после `H-53`!) + 4 вскрытых `H-4` API security/idempotency теста + 8 `radiology/__tests__/*`.
+  2. **`H-56` (🟠 P1 `MINE-41` ч.1, LIVE `17f47b3a`):** реальный вызов `agentRouterClient` в `offloadAndMarginShield.ts` вместо extractive-стаба + `releaseAiQuotaReservation` + `BigInt` cost.
+  3. **`H-55` (🔴 P1 `MINE-40B`, LIVE):** реальный Zero-PHI `apps/control-plane/` на PG18 вместо RAM `saasBillingService.ts` в `cloud-relay`.
+  4. **`H-63` (🟠 P1 `MINE-45`):** снос `21` клона `formatKopecks*` и float `Number(bigint)/100` в `packages/shared/src/money.ts:55-59` + AST-бан.
+- **🟢 ДАЛЕЕ В ОЧЕРЕДИ (`⏳ OPEN`, 0 DDL → затем строго по 1 DDL-слоту `0347..0374`):**
+  - *0 DDL:* `H-1` (`openapi:generate`), `H-12` (`W13+W14`), `H-28` (`L0 Self-Heal UI`), `H-49 P3` (после `W12C`), `H-52` (`.gitignore`/S3 `docs/proofs`), `H-57B ч.2/C/D` (`05C` + `MINE-44`), `H-6` (`W06D`), `H-65..H-68` (Omni-Offline хвосты из `07B`).
+  - *DDL `0347..0374`:* `H-20` (`0347–0356`) → `H-34 P2` (`0361`), `H-35` (`0356`), `H-36` (`0362`), `H-37` (`0363`) → `H-38..H-46` (`0364–0371`) → `H-47..H-48` (`0372–0373`) → **`H-19 + MA-3` (`0374`)**.
 
 ---
 
@@ -139,7 +130,7 @@
 
 ## ОБОЙМА IV — Коммерческие ROI-Волны `Horizon v3 & v4` (`W32–W48`)
 
-### Карточка `H-19` · ⏳ OPEN · Боевые ROI-Модули `V3` (`DDL 0346` — 1 Гидроген на каждый модуль!)
+### Карточка `H-19` · ⏳ OPEN · Боевые ROI-Модули `V3` (`DDL 0374`, перенесено с `0346`, отданного `H-54` — 1 слот на модуль!)
 - **`H-19A` (`W32` Сеть HQ & `initPlan` RLS):** `networkAnalyticsService` (`₽/кресло-час`, 60д Cashflow, Off-Peak `<65%`), `get_current_org_clinic_ids()` + `EXPLAIN ANALYZE` тест, `NetworkHqDashboard` + `4-State PNG`.
 - **`H-19B` (`W33` Биржа ЗТЛ + `stlHeaderScrubber` `152-ФЗ`):** побитовый скраббер Binary/ASCII STL/PLY/OBJ (не трогая байты `80..83`!), 24ч SLA-бейдж в расписании, `ExternalZtlPortalView` + `4-State PNG`.
 - **`H-19C` (`W34` Имплант-паспорт GS1 UDI с `ЙЦУКЕН→QWERTY` + МДЛП `10531`/`531` анестетики + Ортодонтия ЗоЗПП):** `gs1UdiParser.ts`, `implantPassportService`, `orthoZozppLedgerService` (ст. 32 ЗоЗПП) + `4-State PNG`.
@@ -376,10 +367,9 @@
 
 ## 🛡️ ОБОЙМА XVII — Обезвреживание Мин (`MINE-37..43`), Хвост `W15`, `route-callers` & Гигиена Репозитория (`05B`, `H-50 → H-58`, `DDL 0346`)
 
-### Карточка `H-50` · 🧠 DELEGATED TO NEON / VERIFY (`MINE-42` / `W19`) · API `pg.Pool` TX-Hold, `N+1` Орто-Инбокс & Pure-Node Распаковка STT (`BE-11` / `INFRA-02`)
+### Карточка `H-50` · ✅ VERIFIED IN HEAD (`da193a2d02`, `MINE-42` / `W19`) · API `pg.Pool` TX-Hold, `N+1` Орто-Инбокс & Pure-Node Распаковка STT (`BE-11` / `INFRA-02`)
 - **Том-опора:** [`05_DEEP_SLIPPERY_EDGES` (§6 `BE-11`, `INFRA-02`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md) + `apps/api/src/tests/mines/mine42PoolRoutesNPlus1AndTar6G.test.ts`
-- **Скоуп:** `apps/api/src/routes/mdlp.ts:627`, `apps/api/src/routes/aestheticOrthoPerioRoutes.ts:386-478`, `apps/api/src/services/aesthetic/orthoCockpitAndMonitoringService.ts:277`, `apps/api/src/speech/onDeviceStt/modelManager.ts:473`, `apps/api/src/tests/mines/mine42PoolRoutesNPlus1AndTar6G.test.ts`.
-- **Цель:** Проверить и докоммитить фиксы Неона (`10c0e7fa`) по `MINE-42` + прогнать `mine42PoolRoutesNPlus1AndTar6G.test.ts` под `DENTE_STRICT_TENANT_DB_TRAP=1` (`api tsc = 0`, `check:route-factories = 0`).
+- **Проверено в `HEAD = 341e5b6d8b` (`15.12`):** `mdlp.ts:627` на `defineTenantMutation`, `orthoCockpitAndMonitoringService.ts:263-315` использует батчевый `row_number()` CTE, `modelManager.ts:471` использует pure-Node `extractTarGzSafely`, `mine42PoolRoutesNPlus1AndTar6G.test.ts` PASS (`aestheticOrthoPerioRoutes.ts:388` — легальный портал пациента через `extractPortalPatient` + `withTenantReadCtx`).
 
 ### Карточка `H-51` · ✅ VERIFIED IN HEAD (`chairsideSessionBarrier.ts` + `ChairsideQuickSwitchModal.tsx` + `chairsideQuickSwitchIsolation6G.test.tsx`, `40/40` PASS) · Мгновенная Зачистка Кэша и Черновиков при Смене Врача по PIN (`FE-01` / Shared-PC Isolation)
 - **Том-опора:** [`05_DEEP_SLIPPERY_EDGES` (§0, `FE-01`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md)
@@ -435,7 +425,7 @@
 
 ## 🌐 ОБОЙМА XVIII — Zero-IT Инсталлятор, LAN HTTPS `:4443`, Warm Standby UI & Единый Офлайн (`08N`, `H-59 → H-62`)
 
-### Карточка `H-59` · 🔒 IN PROGRESS (`cac7f60f`, `installer/windows/**`) · Windows Zero-IT Installer & Служба (`DenteClinicServerSvc`, Firewall `:4443`, Defender)
+### Карточка `H-59` · 🟡 READY ON DISK (blocked by 1 `test-source-grep` in `powershell-scripts.test.ts`, pending Commit #31) · Windows Zero-IT Installer & Служба (`DenteClinicServerSvc`, Firewall `:4443`, Defender)
 - **Том-опора:** [`08N` (§1, §5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md)
 - **Скоуп:** `installer/windows/DenteSetup.iss`, `installer/windows/Setup-DenteLanNetwork.ps1`, `installer/windows/DenteService.xml`, `installer/windows/db-preflight.ps1`.
 - **Ключевые инварианты:** Замена устаревших портов `4000/4100` на единый HTTPS `:4443` + `UDP :4101` + `UDP :5353` (при закрытом `TCP :5432`), авто-импорт `ca-cert.pem` в Trusted Root Store Windows, исключения Defender для `pgdata`/`media-vault`/`postgres.exe`, автостарт `DenteClinicServerSvc` в Session 0 + crash recovery после `taskkill /F /IM postgres.exe`.
@@ -454,3 +444,24 @@
 - **Том-опора:** [`08N` (§4, §5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md)
 - **Скоуп:** `apps/web/public/sw.js`, `apps/web/src/pwa/patientOfflineStorage.ts`, `apps/web/src/services/offline/*`, `apps/web/src/components/sync/NetworkStatusIndicator.tsx`.
 - **Ключевые инварианты:** `public/sw.js` с 4 стратегиями `resolveSwCacheStrategy` (0 кэша для `/api/fiscal`, `/api/payments`, `/api/cash`, `/api/auth`), индикация `detectClinicNetworkMode` + iOS Safari ITP (`requestPersistentStorageGuard`), перенос `indexedDB.open()` из `patientOfflineStorage`, `persistentStorage`, `opgModelStorage`, `offlineDictationSpool` в единый Outbox `dente_clinic_outbox_v1`.
+
+
+---
+
+## 🔥 ОБОЙМА XIX — Системные Мины Неон-Аудита `15.12` (`MINE-45..46`, `H-63 → H-64`, `0` DDL) & Omni-Offline Хвосты (`07B`, `H-65 → H-68`)
+
+### Карточка `H-63` · ⏳ OPEN (`MINE-45`, `8bf`/`8bm`, `0` DDL) · Единый SSOT Форматирования Денег: Снос `21` Клона `formatKopecks*`, Убийство Float в `money.ts:55-59` & AST-Бан
+- **Контекст:** По живому аудиту `15.12` `formatKopecks*` переобъявлены в **`21` файле** (`14` в `apps/web/src`: `analyticsCatalogData`, `chairHourCalculator`, `cashRegisterCatalogData`, `pricelistCatalogData`, `consentCatalogData`, `paidContract/moneyFormatting`, `acceptanceWaybillMath`, `warehouseAuditMath`, `dentalLabCatalogData`, `loyaltyCatalogData`, `shiftCatalogData`, `pricingFormatters`, `roadmapFormatters`, `utils/formatters`; `5` в `packages/shared/src` вне `money.ts`; `2` в `apps/api/src` — дубль `formatKopecksDecimalString` в `moneyBigint.ts:137` vs `acquiringProviderAdapter.ts:149`). Одинаковые имена дают разные форматы (`"150.00"` vs `"150 ₽"` vs `"12 500,00"`), `consentCatalogData.ts:519` и `loyaltyCatalogData.ts:75` зануляют отрицательные суммы и режут копейки, а канонический `packages/shared/src/money.ts:55-59` сам использует float `Number(kopecks) / 100`!
+- **Цель:** (1) Перевести `packages/shared/src/money.ts:55-59` на чистое BigInt string-slicing (0 float `Number(bigint)/100`); (2) Убрать дубль `formatKopecksDecimalString` из `acquiringProviderAdapter.ts:149` → импорт из `moneyBigint.ts`; (3) Свести все `14` web + `5` shared файлов к каноническим экспортам `@dental/shared`, починив отрицательные суммы/копейки в `consentCatalogData` & `loyaltyCatalogData`; (4) Добавить AST-правило в `check:ui-purity` и `check:backend-rot`, запрещающее объявлять `formatKopecks*` вне `packages/shared/src/money.ts` / `apps/api/src/lib/moneyBigint.ts`.
+- **DoD:** `@dental/shared`, `@dental/api`, `@dental/web` `tsc = 0`, unit-тест `BigInt` `9_500_000_000_000_000n` и `-15099n` в `money.ts` = `PASS`, `check:ui-purity` + `check:backend-rot` = `0`.
+
+### Карточка `H-64` · 🧠 NEON LIVE (`018b7330`, P0 `MINE-46`, `0` DDL) · Глобальный Fastify `preSerialization` BigInt-Сериализатор (Фикс Боевого HTTP `500` `/api/portal/me` & `/treatment-plans`) + 4 Вскрытых API-Теста + 8 `radiology/__tests__/*`
+- **Контекст:** После `H-53` (`230` `bigint` колонок → `mode:"bigint"`) Fastify роняет HTTP `500 TypeError: Do not know how to serialize a BigInt` на сырых Drizzle-ответах (`apps/api/src/routes/portal/profile/index.ts:75-87`, `portalDocumentsRoutes.ts:402-419`), т.к. `preSerialization` имеет только `medicalSecrecyWarden.ts:708`. Снятие `if (!res.ok) return;` в `H-4` вскрыло 5 провалов: `portalSecurityAnd152FzAudit.test.ts` (2,3,6,10), `medicalPrivacyPenTest.test.ts` (6), `scheduleSlotLeaseStress.test.ts` (1.11), `cashboxFixerSurgeon.test.ts` (6,7,9), `orthodonticsRoutes.test.ts` (12), плюс `8` падений в `apps/web/src/components/radiology/__tests__/*`.
+- **Цель:** (1) Зарегистрировать в `apps/api/src/serverModules/` zero-alloc fast-path `preSerialization` хук `registerBigIntSafeSerializationHook` (если в объекте нет `bigint`, возвращает оригинальную ссылку без аллокаций; при наличии `bigint` — вызывает `serializeBigIntsForJson` без мутации `BigInt.prototype`; игнорирует `Buffer`/Stream/string); (2) Явно санитизировать DTO в `routes/portal/profile/` и `portalDocumentsRoutes.ts`; (3) Починить 4 вскрытых API security/idempotency регрессии и 8 `radiology/__tests__/*`.
+- **DoD:** Все `5` API сьютов под `DENTE_STRICT_TENANT_DB_TRAP=1` (вкл. `/api/portal/me` с ненулевыми `BigInt` планами/счетами → `200 OK`) + `radiology/__tests__/*` = **`100% PASS`**, `api tsc = 0`.
+
+### Карточки `H-65 → H-68` · ⏳ OPEN · Omni-Offline 5 Платформ Хвосты (Перенумерованы из [`07B`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md) для устранения коллизии `H-47..H-52`!)
+- **`H-65`** (бывш. `07B H-47`): Cold Media Offload Worker & Tier-1 Scout Fallback (`migration_media_backfill_queue`, `DDL 0345`).
+- **`H-66`** (бывш. `07B H-48`): OPFS + SQLite-WASM Локальный Индекс FTS5 на `50 000+` пациентов и `10 000+` услуг.
+- **`H-67`** (бывш. `07B H-51`): Electron Демоны `Warm LAN Standby` & `Branch Cache Node` + `syncWatermarkMaintenanceService` TTL-очистка `sync_change_log`.
+- **`H-68`** (бывш. `07B H-52`): Multi-Platform Network Chaos & Reconnect E2E Suite (Desktop Chrome + Mobile `390px` + Android WebView).
