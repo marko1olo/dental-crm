@@ -6,6 +6,10 @@ import {
 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
+import {
+	downloadPortalTaxCertificatePdfApi,
+	fetchPortalTaxCertificateHtmlApi,
+} from "../../../../services/portalApi.js";
 import type { PatientPersonalCabinetData } from "../patientCabinetEngine.js";
 import { downloadHtmlFile } from "./documentsDownloadUtils.js";
 
@@ -120,31 +124,23 @@ export async function downloadPatientTaxCertificate1151156(
 
 	// Попытка скачивания официального PDF с канонического API бэкенда для ЛК Налогоплательщика
 	try {
-		const token = tokenOverride || (typeof window !== "undefined" ? localStorage.getItem("dente_portal_token") : null);
-		const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
-		const pdfResp = await fetch(`/api/portal/tax-certificate/pdf?year=${taxYear}`, { headers });
-		if (pdfResp.ok) {
-			const blob = await pdfResp.blob();
-			if (blob && blob.size > 0 && blob.type.includes("pdf")) {
-				const pdfFilename = `Spravka_FNS_KND_1151156_${sanitizedName}_${taxYear}.pdf`;
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement("a");
-				a.href = url;
-				a.download = pdfFilename;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(url);
-				return;
-			}
+		const blob = await downloadPortalTaxCertificatePdfApi(taxYear, tokenOverride);
+		if (blob) {
+			const pdfFilename = `Spravka_FNS_KND_1151156_${sanitizedName}_${taxYear}.pdf`;
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement("a");
+			a.href = url;
+			a.download = pdfFilename;
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			URL.revokeObjectURL(url);
+			return;
 		}
-		const resp = await fetch(`/api/portal/tax-certificate/html?year=${taxYear}`, { headers });
-		if (resp.ok) {
-			const html = await resp.text();
-			if (html && html.includes("<!DOCTYPE html>")) {
-				downloadHtmlFile(html, filename);
-				return;
-			}
+		const html = await fetchPortalTaxCertificateHtmlApi(taxYear, tokenOverride);
+		if (html) {
+			downloadHtmlFile(html, filename);
+			return;
 		}
 	} catch (err) {
 		clientLogger.warn("[documentsTaxCertificate] Server PDF/HTML unavailable, falling back to local certificate:", err);

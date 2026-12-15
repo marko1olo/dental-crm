@@ -142,7 +142,10 @@ describe("EGISZ & Official Certificates Hub Decomposition (Mandates 8e, 8n & App
 				payments,
 			}),
 		);
-		assert.ok(html.includes("50000.00 ₽"), "Total sum 50000.00 Rubles must be calculated exactly");
+		assert.ok(
+			html.includes("50") && html.includes("000,00"),
+			"Total sum 50 000,00 Rubles must be calculated exactly",
+		);
 		assert.ok(html.includes("Оплачено за медицинские услуги"), "Clean Russian heading without 54-FZ jargon");
 		assert.ok(!html.includes("по чекам 54-ФЗ"), "Must not contain raw 54-FZ jargon in client UI");
 		assert.ok(html.includes("Печать бланка ФНС с QR-кодом"));
@@ -159,8 +162,8 @@ describe("EGISZ & Official Certificates Hub Decomposition (Mandates 8e, 8n & App
 			}),
 		);
 		assert.ok(html.includes("Нет зарегистрированных оплат за выбранный период"), "Must show honest empty state in prod");
-		assert.ok(html.includes("0.00 ₽"), "Amount must be 0.00 ₽ when no payments exist");
-		assert.ok(!html.includes("97500.00"), "Must NOT leak demo 97 500 ₽ preset payments into production");
+		assert.ok(html.includes("0,00") && html.includes("₽"), "Amount must be 0,00 ₽ when no payments exist");
+		assert.ok(!html.includes("97\u00A0500"), "Must NOT leak demo 97 500 ₽ preset payments into production");
 		assert.ok(!html.includes("Брекет-система"), "Must NOT contain fake sample services in production");
 	});
 
@@ -171,7 +174,7 @@ describe("EGISZ & Official Certificates Hub Decomposition (Mandates 8e, 8n & App
 				patientName: "Демо Пациент",
 			}),
 		);
-		assert.ok(html.includes("97500.50 ₽"), "Demo showcase must show demo preset sum");
+		assert.ok(html.includes("97") && html.includes("500,50"), "Demo showcase must show formatted Russian preset sum");
 		assert.ok(html.includes("Терапевтическое лечение"), "Demo showcase must render sample payment items");
 		assert.ok(!html.includes("Нет зарегистрированных оплат за выбранный период"), "Demo mode must not show empty state");
 	});

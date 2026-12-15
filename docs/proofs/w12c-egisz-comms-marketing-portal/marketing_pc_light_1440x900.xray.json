@@ -1,0 +1,144 @@
+{
+  "metrics": {
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "isMobile": false
+    },
+    "theme": "light",
+    "splashScreenDetected": false,
+    "horizontalOverflowPx": 0,
+    "topChromeHeightPx": 235,
+    "topChromeElements": [
+      {
+        "selector": "header.topbar.h-11.min-h-[44px]",
+        "top": 72,
+        "height": 44
+      },
+      {
+        "selector": "header.analytics-header.flex.flex-wrap",
+        "top": 142,
+        "height": 47
+      },
+      {
+        "selector": "header.flex.flex-wrap.items-center",
+        "top": 199,
+        "height": 36
+      }
+    ],
+    "modalFooterClippedCount": 0,
+    "modalFooterClipped": [],
+    "crampedModalSectionsCount": 0,
+    "crampedModalSections": [],
+    "squeezedWorkSurfacesCount": 0,
+    "squeezedWorkSurfaces": [],
+    "primaryCtaCount": 2,
+    "modalPrimaryCtaCount": 0,
+    "workspacePrimaryCtaCount": 2,
+    "tableRowPrimaryButtonsCount": 0,
+    "tableRowPrimaryButtons": [],
+    "primaryCtas": [
+      {
+        "text": "Создать клиникуСоздать свою клинику бесплатно",
+        "rect": {
+          "x": 1169,
+          "y": 24,
+          "w": 137,
+          "h": 28
+        },
+        "selector": "button[data-testid=\"create-clinic-free-btn\"].dente-ui-btn.box-border.appearance-none",
+        "inTableRow": false,
+        "inModal": false
+      },
+      {
+        "text": "Добавить канал",
+        "rect": {
+          "x": 1231,
+          "y": 266,
+          "w": 152,
+          "h": 36
+        },
+        "selector": "button.dente-ui-btn.box-border.appearance-none",
+        "inTableRow": false,
+        "inModal": false
+      }
+    ],
+    "duplicatePrimaryLabelsCount": 0,
+    "duplicatePrimaryLabels": [],
+    "duplicateCloseButtonsCount": 0,
+    "viewportClippedControlsCount": 0,
+    "viewportClippedControls": [],
+    "containerOverflowControlsCount": 0,
+    "containerOverflowControls": [],
+    "textCollisionsCount": 0,
+    "textCollisions": [],
+    "distinctFontSizesCount": 8,
+    "typographyBloatCount": 1,
+    "typographyBloat": [
+      {
+        "reason": "MICRO_FONT",
+        "text": "14",
+        "fontSize": 9,
+        "lineHeightRatio": 1,
+        "selector": "span[data-testid=\"notification-bell-badge\"].absolute.-top-1.5.-right-2"
+      }
+    ],
+    "styleBloatCount": 0,
+    "styleBloat": [],
+    "iconButtonsMissingLabelCount": 0,
+    "iconButtonsMissingLabel": [],
+    "lowContrastControlsCount": 0,
+    "lowContrastControls": [],
+    "clippedTextsCount": 0,
+    "clippedTexts": [],
+    "undersizedTargetsCount": 0,
+    "undersizedTargets": [],
+    "allCapsViolationsCount": 0,
+    "allCapsViolations": [],
+    "inputIconOverlapsCount": 0,
+    "inputIconOverlaps": [],
+    "rawMachineLeaks": [],
+    "darkModeWhiteBlobsCount": 0,
+    "darkModeWhiteBlobs": [],
+    "blueDarkCardsCount": 0,
+    "blueDarkCards": [],
+    "washedOutDarkTabsCount": 0,
+    "washedOutDarkTabs": [],
+    "blankTopVoidPx": 0,
+    "disabledCriticalCtasCount": 0,
+    "disabledCriticalCtas": [],
+    "brokenImagesCount": 0,
+    "brokenImages": [],
+    "duplicateSvgIdsCount": 0,
+    "duplicateSvgIds": [],
+    "stackedModalsCount": 0,
+    "modalOccludedByNavCount": 0,
+    "modalOccludedByNav": [],
+    "toastCoveringControlsCount": 0,
+    "toastCoveringControls": [],
+    "duplicateCardCodesCount": 0,
+    "duplicateCardCodes": [],
+    "toolbarHeightMismatchesCount": 0,
+    "toolbarHeightMismatches": [],
+    "overlappingControlsCount": 0,
+    "overlappingControls": [],
+    "fabOverlapsCount": 0,
+    "fabOverlaps": []
+  },
+  "report": {
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TYPOGRAPHY_BLOAT",
+        "message": "[marketing pc_light] Избыточный/слипшийся шрифт (1 шт.): \"14\" (MICRO_FONT: 9px, lh=1).",
+        "hint": "Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px."
+      },
+      {
+        "code": "HEADER_STACK_OVERFLOW",
+        "message": "[marketing pc_light] Многоэтажная шапка сверху 235px (лимит <= 195px).",
+        "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+      }
+    ],
+    "warnings": []
+  }
+}

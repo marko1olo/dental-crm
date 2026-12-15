@@ -70,7 +70,7 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 				<div className="marketing-kpi-card">
 					<div className="marketing-kpi-card__top">
 						<Sparkles size={16} className="text-[var(--primary)]" aria-hidden="true" />
-						<span className="marketing-kpi-label">Окупаемость (ROMI)</span>
+						<span className="marketing-kpi-label">Окупаемость рекламы</span>
 					</div>
 					<div className="marketing-kpi-value text-[var(--primary)] font-extrabold">
 						{stats.romiPercent > 0 ? `+${stats.romiPercent}%` : `${stats.romiPercent}%`}

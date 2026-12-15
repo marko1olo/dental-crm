@@ -44,7 +44,7 @@
 	border-radius: 6px;
 	padding: 4px 8px;
 	margin-top: 2px;
-	font-size: 10.5px;
+	font-size: 11px;
 }
 
 .marketing-mini-stat {
@@ -62,7 +62,8 @@
 
 .marketing-mini-stat__lbl {
 	color: var(--muted);
-	font-size: 9.5px;
+	font-size: 11px;
+	line-height: 1.3;
 }
 
 .marketing-mini-stat-sep {

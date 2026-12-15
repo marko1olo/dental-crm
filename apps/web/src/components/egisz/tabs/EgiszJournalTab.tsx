@@ -7,6 +7,10 @@
  */
 
 import React from "react";
+import { Info } from "lucide-react";
+import { DenteButton } from "../../ui";
+import { DentePrintEngine } from "../../print/DentePrintEngine";
+import { generateEgiszSnilsRefusalPrintHtml } from "../egiszRemdPrintTemplates";
 import { JournalHeaderActions } from "./journal/JournalHeaderActions";
 import { JournalRecordsTable } from "./journal/JournalRecordsTable";
 import { JournalRemediationCard } from "./journal/JournalRemediationCard";
@@ -32,13 +36,48 @@ export const EgiszJournalTab: React.FC<EgiszJournalTabProps> = ({
 }) => {
 	const selectedRecord = records.find((r) => r.id === selectedJournalId);
 
+	const handlePrintSnilsRefusal = () => {
+		DentePrintEngine.printHtml(
+			generateEgiszSnilsRefusalPrintHtml({
+				patientFullName: selectedRecord?.patient.fullName,
+			}),
+			{
+				iframeId: "dente-egisz-journal-snils-refusal-iframe",
+				title: "Отказ от предоставления СНИЛС",
+			},
+		);
+	};
+
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+		<div className="flex flex-col gap-2.5 sm:gap-4">
 			<JournalHeaderActions
 				onBatchSendShift={onBatchSendShift}
 				onRefreshOutbox={onRefreshOutbox}
 				onBatchZipExport={onBatchZipExport}
 			/>
+
+			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-[var(--info-line,var(--line))] bg-[var(--info-soft,var(--paper-soft))] px-3.5 py-2.5 text-xs text-[var(--ink)]">
+				<div className="flex items-start gap-2 min-w-0">
+					<Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--info-fg,var(--primary))]" strokeWidth={1.75} />
+					<div className="min-w-0 space-y-0.5">
+						<div className="font-semibold text-[var(--ink)]">
+							Регламент передачи сведений: 1 рабочий день
+						</div>
+						<div className="text-[var(--ink-muted)] leading-snug">
+							При отказе пациента от СНИЛС оформите письменный отказ.
+						</div>
+					</div>
+				</div>
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					data-testid="egisz-print-snils-refusal-btn"
+					className="shrink-0 max-sm:w-full"
+					onClick={handlePrintSnilsRefusal}
+				>
+					Печать отказа от СНИЛС
+				</DenteButton>
+			</div>
 
 			<JournalStatsRibbon
 				records={records}

@@ -22,8 +22,8 @@ export interface EgiszSigningTabProps {
 	readonly onSignBothInOneClick?: () => void;
 	readonly onSendToRegistry: () => void;
 	readonly onQueueDeferred: () => void;
-	readonly onUploadDetachedSig: (e: React.ChangeEvent<HTMLInputElement>) => void;
-	readonly onUploadDetachedMoSig: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	readonly onUploadDetachedSig: (input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => void;
+	readonly onUploadDetachedMoSig: (input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => void;
 	readonly onRefreshCerts: () => void;
 	readonly onPrint: () => void;
 	readonly onDownloadXml: () => void;

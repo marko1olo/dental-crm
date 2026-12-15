@@ -12,6 +12,7 @@
 import React, { memo } from "react";
 import { XCircle } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 
 export interface SelfCheckinPhoneInputProps {
 	readonly phoneDigits: string;
@@ -46,29 +47,14 @@ export const SelfCheckinPhoneInput: React.FC<SelfCheckinPhoneInputProps> = memo(
 			: "Номер телефона для оформления";
 
 	return (
-		<div className="selfcheckin-phone-input-container" style={{ width: "100%", marginBottom: "10px" }}>
-			<div
-				style={{
-					textAlign: "center",
-					fontSize: "12px",
-					fontWeight: 600,
-					color: "var(--muted)",
-					marginBottom: "6px",
-				}}
-			>
+		<div className="selfcheckin-phone-input-container w-full mb-2">
+			<div className="text-center text-xs font-semibold text-[var(--muted)] mb-1.5">
 				{titleLabel || defaultLabel}
 			</div>
 
-			{/* 4-Digit Display Box */}
+			{/* 4-Digit Display Box + Clean External Clear Target */}
 			<div
-				style={{
-					display: "flex",
-					justifyContent: "center",
-					alignItems: "center",
-					gap: "10px",
-					marginBottom: "8px",
-					position: "relative",
-				}}
+				className="flex justify-center items-center gap-2 sm:gap-2.5 mb-1 sm:mb-1.5"
 				data-testid="kiosk-digits-display"
 			>
 				{[0, 1, 2, 3].map((idx) => {
@@ -76,22 +62,11 @@ export const SelfCheckinPhoneInput: React.FC<SelfCheckinPhoneInputProps> = memo(
 					return (
 						<div
 							key={idx}
+							className="w-11 h-11 sm:w-14 sm:h-[54px] rounded-xl flex items-center justify-center text-2xl font-extrabold text-[var(--ink)] transition-all"
 							style={{
-								width: "56px",
-								height: "58px",
-								borderRadius: "12px",
 								border: digit ? "2px solid var(--primary)" : "2px dashed var(--line)",
-								backgroundColor: digit
-									? "var(--primary-soft)"
-									: "var(--paper)",
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								fontSize: "26px",
-								fontWeight: 800,
-								color: "var(--ink)",
+								backgroundColor: digit ? "var(--primary-soft)" : "var(--paper)",
 								boxShadow: digit ? "0 0 0 2px var(--primary-soft)" : "none",
-								transition: "all 0.15s ease",
 							}}
 						>
 							{digit || "•"}
@@ -99,27 +74,28 @@ export const SelfCheckinPhoneInput: React.FC<SelfCheckinPhoneInputProps> = memo(
 					);
 				})}
 
-				{/* Quick Clear Button when digits exist */}
+				{/* Quick Clear Button placed cleanly outside digit boxes */}
 				{phoneDigits.length > 0 && !disabled && (
 					<DenteButton
-						variant="ghost"
+						variant="secondary"
 						size="sm"
 						onClick={handleClear}
 						title="Очистить номер"
-						className="absolute right-2 top-1/2 -translate-y-1/2"
-					>
-						<XCircle size={18} />
-					</DenteButton>
+						aria-label="Очистить номер"
+						className="!min-w-[44px] !min-h-[44px] !w-11 !h-11 !px-0 shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+						leftIcon={<XCircle className="w-5 h-5" />}
+					/>
 				)}
 			</div>
 
 			{/* Hidden native input for hardware barcode/magnetic/keyboard input */}
-			<input
+			<DenteInput
 				type="text"
 				value={phoneDigits}
 				onChange={handleInputChange}
 				disabled={disabled}
-				style={{ position: "absolute", opacity: 0, pointerEvents: "none", width: 1, height: 1 }}
+				containerClassName="sr-only"
+				aria-label="Номер телефона для регистрации"
 				data-testid="one-touch-phone-input"
 				maxLength={maxLen}
 				autoComplete="off"

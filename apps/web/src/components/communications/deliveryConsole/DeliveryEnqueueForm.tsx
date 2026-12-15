@@ -1,5 +1,5 @@
 import React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 import { DeliveryEnqueueChannelBar } from "./DeliveryEnqueueChannelBar";
 import { DeliveryEnqueueRecipientBar } from "./DeliveryEnqueueRecipientBar";
 import type { TemplateItem } from "./types";
@@ -56,14 +56,16 @@ export function DeliveryEnqueueForm({
 						Текст возьмётся из шаблона. Переменные без значений сервер не подставит пустотой — для разовой отправки с подстановками удобнее готовый текст ниже.
 					</p>
 				) : (
-					<span className="ops-field mb-3">
-						<label htmlFor="enqueue-body">Текст сообщения</label>
-						<textarea
-							id="enqueue-body" data-testid="outbox-enqueue-body"
-							value={enqueueBody} onChange={(e) => setEnqueueBody(e.target.value)}
-							placeholder="Текст сообщения..." rows={4}
-						/>
-					</span>
+					<DenteTextarea
+						id="enqueue-body"
+						data-testid="outbox-enqueue-body"
+						label="Текст сообщения"
+						value={enqueueBody}
+						onChange={(e) => setEnqueueBody(e.target.value)}
+						placeholder="Текст сообщения..."
+						rows={4}
+						containerClassName="mb-3"
+					/>
 				)}
 				{enqueueChannel === "sms" && uisQuota !== null && uisQuota.remaining <= 0 && (
 					<div className="ops-notice ops-notice--warn mb-3" role="alert" data-testid="sms-quota-warning-banner">

@@ -27,7 +27,7 @@ export interface FullscreenChatViewProps {
 	isSendingMessage: boolean;
 	textareaRef: React.RefObject<HTMLTextAreaElement | null>;
 	fileInputRef?: React.RefObject<HTMLInputElement | null>;
-	onFileChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	onFileChange?: ((input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => void) | undefined;
 }
 
 export const FullscreenChatView: React.FC<FullscreenChatViewProps> = ({

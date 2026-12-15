@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2, FileCheck, Lock, RefreshCw, Smartphone, X } from "lucide-react";
 import type { PatientStatutoryConsent } from "../patientCabinetEngine";
 import { DenteButton } from "../../../ui/DenteButton";
+import { DenteInput } from "../../../ui/DenteInput";
 import { DenteSegmented } from "../../../ui/DenteSegmented";
 
 export interface ConsentSigningSheetProps {
@@ -110,7 +111,7 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 						{/* 6-Digit PIN Inputs */}
 						<div className="pc-otp-container">
 							{otpDigits.map((digit, idx) => (
-								<input
+								<DenteInput
 									key={idx}
 									id={`pc-otp-${idx}`}
 									type="text"
@@ -118,7 +119,8 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 									maxLength={1}
 									value={digit}
 									onChange={(e) => onOtpDigitChange(idx, e.target.value)}
-									className="pc-otp-digit"
+									containerClassName="w-11 shrink-0"
+									className="pc-otp-digit !px-0 text-center font-mono text-lg font-bold"
 									aria-label={`Цифра ${idx + 1} SMS кода`}
 									autoFocus={idx === 0}
 								/>

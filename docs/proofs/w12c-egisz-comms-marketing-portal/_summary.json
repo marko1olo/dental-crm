@@ -1,0 +1,220 @@
+[
+  {
+    "screen": "egisz_remd",
+    "state": "pc_light",
+    "pngName": "egisz_remd_pc_light_1440x900.png",
+    "sizeKb": 88.7,
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 176,
+    "topChromeElements": [
+      {
+        "selector": "header.egisz-modal-header",
+        "top": 25,
+        "height": 113
+      },
+      {
+        "selector": "nav.egisz-tabs-nav.max-md:!grid.max-md:!grid-cols-5",
+        "top": 138,
+        "height": 38
+      }
+    ],
+    "horizontalOverflowPx": 0
+  },
+  {
+    "screen": "egisz_remd",
+    "state": "pc_dark",
+    "pngName": "egisz_remd_pc_dark_1440x900.png",
+    "sizeKb": 90.8,
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 176,
+    "topChromeElements": [
+      {
+        "selector": "header.egisz-modal-header",
+        "top": 25,
+        "height": 113
+      },
+      {
+        "selector": "nav.egisz-tabs-nav.max-md:!grid.max-md:!grid-cols-5",
+        "top": 138,
+        "height": 38
+      }
+    ],
+    "horizontalOverflowPx": 0
+  },
+  {
+    "screen": "egisz_remd",
+    "state": "mobile_light",
+    "pngName": "egisz_remd_mobile_light_390x844.png",
+    "sizeKb": 130.4,
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 109,
+    "topChromeElements": [
+      {
+        "selector": "header.egisz-modal-header",
+        "top": 0,
+        "height": 61
+      },
+      {
+        "selector": "nav.egisz-tabs-nav.max-md:!grid.max-md:!grid-cols-5",
+        "top": 61,
+        "height": 48
+      }
+    ],
+    "horizontalOverflowPx": 0
+  },
+  {
+    "screen": "egisz_remd",
+    "state": "mobile_dark",
+    "pngName": "egisz_remd_mobile_dark_390x844.png",
+    "sizeKb": 131.7,
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 109,
+    "topChromeElements": [
+      {
+        "selector": "header.egisz-modal-header",
+        "top": 0,
+        "height": 61
+      },
+      {
+        "selector": "nav.egisz-tabs-nav.max-md:!grid.max-md:!grid-cols-5",
+        "top": 61,
+        "height": 48
+      }
+    ],
+    "horizontalOverflowPx": 0
+  },
+  {
+    "screen": "communications",
+    "state": "pc_light",
+    "pngName": "communications_pc_light_1440x900.png",
+    "sizeKb": 137,
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TYPOGRAPHY_BLOAT",
+        "message": "[communications pc_light] Избыточный/слипшийся шрифт (1 шт.): \"14\" (MICRO_FONT: 9px, lh=1).",
+        "hint": "Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 169,
+    "topChromeElements": [
+      {
+        "selector": "header.topbar.h-11.min-h-[44px]",
+        "top": 72,
+        "height": 44
+      },
+      {
+        "selector": "div.dente-segmented-bar.box-border.p-1",
+        "top": 133,
+        "height": 36
+      }
+    ],
+    "horizontalOverflowPx": 0
+  },
+  {
+    "screen": "communications",
+    "state": "pc_dark",
+    "pngName": "communications_pc_dark_1440x900.png",
+    "sizeKb": 139.6,
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TYPOGRAPHY_BLOAT",
+        "message": "[communications pc_dark] Избыточный/слипшийся шрифт (1 шт.): \"14\" (MICRO_FONT: 9px, lh=1).",
+        "hint": "Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 170,
+    "topChromeElements": [
+      {
+        "selector": "header.topbar.h-11.min-h-[44px]",
+        "top": 72,
+        "height": 44
+      },
+      {
+        "selector": "div.dente-segmented-bar.box-border.p-1",
+        "top": 134,
+        "height": 36
+      }
+    ],
+    "horizontalOverflowPx": 0
+  },
+  {
+    "screen": "communications",
+    "state": "mobile_light",
+    "pngName": "communications_mobile_light_390x844.png",
+    "sizeKb": 153.3,
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TYPOGRAPHY_BLOAT",
+        "message": "[communications mobile_light] Избыточный/слипшийся шрифт (1 шт.): \"14\" (MICRO_FONT: 9px, lh=1).",
+        "hint": "Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px."
+      },
+      {
+        "code": "HEADER_STACK_OVERFLOW",
+        "message": "[communications mobile_light] Многоэтажная шапка сверху 170px (лимит <= 125px).",
+        "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 170,
+    "topChromeElements": [
+      {
+        "selector": "header.topbar.h-11.min-h-[44px]",
+        "top": 0,
+        "height": 52
+      },
+      {
+        "selector": "div.dente-segmented-bar.box-border.p-1",
+        "top": 118,
+        "height": 52
+      }
+    ],
+    "horizontalOverflowPx": 0
+  },
+  {
+    "screen": "communications",
+    "state": "mobile_dark",
+    "pngName": "communications_mobile_dark_390x844.png",
+    "sizeKb": 153.4,
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TYPOGRAPHY_BLOAT",
+        "message": "[communications mobile_dark] Избыточный/слипшийся шрифт (1 шт.): \"14\" (MICRO_FONT: 9px, lh=1).",
+        "hint": "Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px."
+      },
+      {
+        "code": "HEADER_STACK_OVERFLOW",
+        "message": "[communications mobile_dark] Многоэтажная шапка сверху 170px (лимит <= 125px).",
+        "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 170,
+    "topChromeElements": [
+      {
+        "selector": "header.topbar.h-11.min-h-[44px]",
+        "top": 0,
+        "height": 52
+      },
+      {
+        "selector": "div.dente-segmented-bar.box-border.p-1",
+        "top": 118,
+        "height": 52
+      }
+    ],
+    "horizontalOverflowPx": 0
+  }
+]

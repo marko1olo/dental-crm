@@ -9,13 +9,12 @@
 	left: 0;
 	right: 0;
 	bottom: 0;
-	background: rgba(15, 23, 42, 0.72);
-	backdrop-filter: blur(6px);
+	background: #eef2f6;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	z-index: 100;
-	padding: 12px;
+	padding: 8px;
 	box-sizing: border-box;
 	overflow: hidden;
 }
@@ -59,7 +58,7 @@
 	box-shadow: var(--pc-shadow);
 	width: 100%;
 	max-width: 1160px;
-	height: min(92vh, 880px);
+	max-height: min(97vh, 884px);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;

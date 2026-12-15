@@ -8,6 +8,7 @@ import { Send, MessageSquare } from "lucide-react";
 import type { PatientSegmentOption } from "./marketingTypes";
 import { MarketingCampaignLaunchControls } from "./MarketingCampaignLaunchControls";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface MarketingCampaignLaunchSectionProps {
 	readonly segments: readonly PatientSegmentOption[];
@@ -84,21 +85,17 @@ export const MarketingCampaignLaunchSection: React.FC<MarketingCampaignLaunchSec
 
 			{onChangeTestRecipient && (
 				<div className="mb-3 flex flex-col sm:flex-row sm:items-center gap-2">
-					<label
-						htmlFor="marketing-test-recipient"
-						className="text-xs text-[var(--ink-muted)] shrink-0"
-					>
-						Получатель теста:
-					</label>
-					<input
-						id="marketing-test-recipient"
-						type="text"
-						value={testRecipient ?? ""}
-						onChange={(e) => onChangeTestRecipient(e.target.value)}
-						placeholder="+79991234567 или ID чата"
-						className="h-9 min-h-[44px] sm:min-h-0 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm w-full sm:max-w-[260px]"
-						data-testid="input-test-recipient"
-					/>
+					<div className="w-full sm:max-w-[320px]">
+						<DenteInput
+							id="marketing-test-recipient"
+							label="Получатель теста"
+							type="text"
+							value={testRecipient ?? ""}
+							onChange={(e) => onChangeTestRecipient(e.target.value)}
+							placeholder="+79991234567 или ID чата"
+							data-testid="input-test-recipient"
+						/>
+					</div>
 				</div>
 			)}
 

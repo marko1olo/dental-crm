@@ -11,6 +11,7 @@ import {
 import { isValidUuid } from "@dental/shared";
 import { DenteButton } from "../../../ui/DenteButton";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { downloadPortalScanBlobApi } from "../../../../services/portalApi";
 import { showToast } from "../../../GlobalToast";
 import type { PatientImagingScan } from "./types";
 
@@ -135,18 +136,7 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 					: null);
 
 			if (serverDownloadUrl) {
-				const headers: Record<string, string> = {};
-				const effectiveToken =
-					sessionToken ||
-					(typeof window !== "undefined" ? localStorage.getItem("dente_portal_token") : null);
-				if (effectiveToken) {
-					headers.Authorization = `Bearer ${effectiveToken}`;
-				}
-				const res = await fetch(serverDownloadUrl, { headers });
-				if (!res.ok) {
-					throw new Error(`HTTP ${res.status}`);
-				}
-				const serverBlob = await res.blob();
+				const serverBlob = await downloadPortalScanBlobApi(serverDownloadUrl, sessionToken);
 				if (serverBlob.size > 0) {
 					const ext = serverBlob.type.includes("dicom")
 						? "dcm"

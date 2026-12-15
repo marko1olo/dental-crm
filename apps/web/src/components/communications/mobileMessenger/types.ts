@@ -14,7 +14,7 @@ export interface MobilePatientDialogSummary {
 	patientPhone: string;
 	lastMessage: string;
 	lastMessageAt: string;
-	channel: "whatsapp" | "telegram" | "sms" | "max";
+	channel: "whatsapp" | "telegram" | "sms" | "max" | "phone";
 	direction: "inbound" | "outbound";
 	unreadCount: number;
 }

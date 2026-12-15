@@ -9,7 +9,7 @@
 	flex-direction: column;
 	gap: 12px;
 	background: var(--paper-soft);
-	border: 1px solid var(--line);
+	border: none;
 	border-radius: 14px;
 	padding: 14px;
 }

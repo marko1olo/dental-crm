@@ -32,7 +32,7 @@ export const SigningHeader: React.FC<SigningHeaderProps> = ({
 				onChange={onSignaturePreviewModeChange}
 				options={[
 					{ value: "print", label: "Медицинская карта приёма" },
-					{ value: "xml", label: "HL7 CDA R2 XML" },
+					{ value: "xml", label: "Электронный документ" },
 				]}
 			/>
 		</div>

@@ -8,7 +8,7 @@
 	flex-direction: column;
 	width: 100%;
 	max-width: 100vw;
-	min-height: 100dvh;
+	min-height: 0;
 	background: var(--paper);
 	color: var(--ink);
 	overflow-x: clip;
@@ -18,19 +18,15 @@
 
 /* ─── 1. Header Bar ─── */
 .mobile-messenger-header {
-	position: sticky;
-	top: 0;
-	z-index: 30;
+	position: static;
 	display: flex;
 	flex-direction: column;
-	background: color-mix(in srgb, var(--paper) 92%, transparent);
-	backdrop-filter: blur(20px);
-	-webkit-backdrop-filter: blur(20px);
+	background: var(--paper);
 	border-bottom: 1px solid var(--line);
-	padding-top: max(10px, env(safe-area-inset-top));
-	padding-left: 16px;
-	padding-right: 16px;
-	padding-bottom: 8px;
+	padding-top: 6px;
+	padding-left: 12px;
+	padding-right: 12px;
+	padding-bottom: 6px;
 }
 
 .mobile-messenger-header-top {

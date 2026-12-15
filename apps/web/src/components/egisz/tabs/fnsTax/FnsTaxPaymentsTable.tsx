@@ -5,7 +5,15 @@
 import React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { formatKopecksToRubles, type FnsTaxPaymentItem } from "../../egiszRemdEngine";
-import { DenteButton, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../../ui";
+import {
+	DenteButton,
+	DenteDateInput,
+	DenteInput,
+	DenteMoney,
+	DenteSelect,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../../ui";
 
 export interface FnsTaxPaymentsTableProps {
 	readonly taxPayments: readonly FnsTaxPaymentItem[];
@@ -19,6 +27,11 @@ export interface FnsTaxPaymentsTableProps {
 
 type TaxPaymentRow = FnsTaxPaymentItem & { readonly __idx: number };
 
+const SERVICE_CODE_OPTIONS = [
+	{ value: "1", label: "1 (Обычное лечение)" },
+	{ value: "2", label: "2 (Дорогостоящее лечение)" },
+] as const;
+
 export const FnsTaxPaymentsTable: React.FC<FnsTaxPaymentsTableProps> = ({
 	taxPayments,
 	onAddTaxPayment,
@@ -31,20 +44,16 @@ export const FnsTaxPaymentsTable: React.FC<FnsTaxPaymentsTableProps> = ({
 	const totalKopecks = taxPayments.reduce((s, p) => s + (p.amountKopecks || 0), 0);
 	const rows: readonly TaxPaymentRow[] = taxPayments.map((pay, __idx) => ({ ...pay, __idx }));
 
-	const inputClass =
-		"h-8 max-md:h-11 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/25";
-
 	const columns: readonly DenteVirtualColumn<TaxPaymentRow>[] = [
 		{
 			key: "date",
 			header: "Дата",
-			widthClass: "w-[148px]",
+			widthClass: "w-[164px]",
 			render: (pay) => (
-				<input
-					type="date"
+				<DenteDateInput
+					mode="date"
 					value={String(pay.date).slice(0, 10)}
-					onChange={(e) => onUpdateTaxPaymentDate(pay.__idx, e.target.value)}
-					className={inputClass}
+					onChange={(val) => onUpdateTaxPaymentDate(pay.__idx, val)}
 					aria-label="Дата оплаты"
 				/>
 			),
@@ -52,28 +61,24 @@ export const FnsTaxPaymentsTable: React.FC<FnsTaxPaymentsTableProps> = ({
 		{
 			key: "serviceCode",
 			header: "Код услуги",
-			widthClass: "w-[196px]",
+			widthClass: "w-[210px]",
 			render: (pay) => (
-				<select
+				<DenteSelect
 					value={pay.serviceCode}
-					onChange={(e) => onUpdateTaxPaymentServiceCode(pay.__idx, e.target.value === "2" ? "2" : "1")}
-					className={`${inputClass} w-full`}
-					aria-label="Код услуги"
-				>
-					<option value="1">1 (Обычное лечение)</option>
-					<option value="2">2 (Дорогостоящее лечение)</option>
-				</select>
+					options={[...SERVICE_CODE_OPTIONS]}
+					onChange={(val) => onUpdateTaxPaymentServiceCode(pay.__idx, val === "2" ? "2" : "1")}
+					ariaLabel="Код услуги"
+				/>
 			),
 		},
 		{
 			key: "description",
 			header: "Описание",
 			render: (pay) => (
-				<input
+				<DenteInput
 					type="text"
 					value={pay.serviceDescription || ""}
 					onChange={(e) => onUpdateTaxPaymentDescription(pay.__idx, e.target.value)}
-					className={`${inputClass} w-full`}
 					aria-label="Описание услуги"
 				/>
 			),
@@ -84,11 +89,11 @@ export const FnsTaxPaymentsTable: React.FC<FnsTaxPaymentsTableProps> = ({
 			align: "right",
 			widthClass: "w-[132px]",
 			render: (pay) => (
-				<input
+				<DenteInput
 					type="text"
 					value={formatKopecksToRubles(pay.amountKopecks)}
 					onChange={(e) => onUpdateTaxPaymentAmount(pay.__idx, e.target.value)}
-					className={`${inputClass} w-[112px] text-right font-mono tabular-nums`}
+					className="text-right font-mono tabular-nums"
 					aria-label="Сумма в рублях"
 				/>
 			),
@@ -135,11 +140,11 @@ export const FnsTaxPaymentsTable: React.FC<FnsTaxPaymentsTableProps> = ({
 				renderMobileCard={(pay) => (
 					<div className="space-y-2.5">
 						<div className="flex items-center justify-between gap-2">
-							<input
-								type="date"
+							<DenteDateInput
+								mode="date"
 								value={String(pay.date).slice(0, 10)}
-								onChange={(e) => onUpdateTaxPaymentDate(pay.__idx, e.target.value)}
-								className={`${inputClass} flex-1`}
+								onChange={(val) => onUpdateTaxPaymentDate(pay.__idx, val)}
+								containerClassName="flex-1"
 								aria-label="Дата оплаты"
 							/>
 							<DenteButton
@@ -150,27 +155,23 @@ export const FnsTaxPaymentsTable: React.FC<FnsTaxPaymentsTableProps> = ({
 								leftIcon={<Trash2 className="w-4 h-4" strokeWidth={1.75} />}
 							/>
 						</div>
-						<select
+						<DenteSelect
 							value={pay.serviceCode}
-							onChange={(e) => onUpdateTaxPaymentServiceCode(pay.__idx, e.target.value === "2" ? "2" : "1")}
-							className={`${inputClass} w-full`}
-							aria-label="Код услуги"
-						>
-							<option value="1">1 (Обычное лечение)</option>
-							<option value="2">2 (Дорогостоящее лечение)</option>
-						</select>
-						<input
+							options={[...SERVICE_CODE_OPTIONS]}
+							onChange={(val) => onUpdateTaxPaymentServiceCode(pay.__idx, val === "2" ? "2" : "1")}
+							ariaLabel="Код услуги"
+						/>
+						<DenteInput
 							type="text"
 							value={pay.serviceDescription || ""}
 							onChange={(e) => onUpdateTaxPaymentDescription(pay.__idx, e.target.value)}
-							className={`${inputClass} w-full`}
 							aria-label="Описание услуги"
 						/>
-						<input
+						<DenteInput
 							type="text"
 							value={formatKopecksToRubles(pay.amountKopecks)}
 							onChange={(e) => onUpdateTaxPaymentAmount(pay.__idx, e.target.value)}
-							className={`${inputClass} w-full text-right font-mono tabular-nums`}
+							className="text-right font-mono tabular-nums"
 							aria-label="Сумма в рублях"
 						/>
 					</div>

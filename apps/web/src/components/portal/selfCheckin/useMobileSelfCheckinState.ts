@@ -12,8 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { generateQrCodeSvg } from "@dental/shared/fiscal/qrGenerator";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { clientLogger } from "../../../services/logging/clientLogger";
+import { submitPortalSelfCheckinApi } from "../../../services/portalApi";
 import {
 	type StatutoryConsentItem,
 	DEFAULT_CONSENTS,
@@ -239,90 +238,45 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		setIsSubmitting(true);
 		setAuthError(null);
 		try {
-			const endpoint = payload.isEmergency ? "/api/portal/kiosk/emergency-checkin" : "/api/portal/self-checkin";
-			const res = await fetch(endpoint, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": crypto.randomUUID(),
-				},
-				body: JSON.stringify({
-					organizationId: props.organizationId || undefined,
-					phoneLast4: phoneDigits.slice(-4),
-					patientPhone: phoneDigits.length >= 10 ? phoneDigits : (props.initialPhone || undefined),
-					patientId: props.patientId,
-					patientFullName: payload.patientFullName || firstTimeName || effectivePatientName || undefined,
-					signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
-					somaticProfile: payload.evaluatedRisks,
-					isEmergency: Boolean(payload.isEmergency),
-					isFirstTime: Boolean(payload.isFirstTime),
-					kioskMode: payload.isEmergency ? "emergency" : payload.isFirstTime ? "first_time" : "scheduled",
-				}),
+			const payloadData = await submitPortalSelfCheckinApi(Boolean(payload.isEmergency), {
+				organizationId: props.organizationId || undefined,
+				phoneLast4: phoneDigits.slice(-4),
+				patientPhone: phoneDigits.length >= 10 ? phoneDigits : (props.initialPhone || undefined),
+				patientId: props.patientId,
+				patientFullName: payload.patientFullName || firstTimeName || effectivePatientName || undefined,
+				signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
+				somaticProfile: payload.evaluatedRisks,
+				isEmergency: Boolean(payload.isEmergency),
+				isFirstTime: Boolean(payload.isFirstTime),
+				kioskMode: payload.isEmergency ? "emergency" : payload.isFirstTime ? "first_time" : "scheduled",
 			});
-			if (res.ok) {
-				const json: unknown = await res.json();
-				const payloadData =
-					isPlainRecord(json) && isPlainRecord(json.data)
-						? json.data
-						: isPlainRecord(json)
-							? json
-							: null;
-				const readStr = (key: string): string | undefined => {
-					const val = payloadData ? Reflect.get(payloadData, key) : undefined;
-					return typeof val === "string" && val.length > 0 ? val : undefined;
-				};
-				const pName = readStr("patientName");
-				const dName = readStr("doctorName");
-				const apptTime = readStr("appointmentTime");
-				const cabName = readStr("cabinetName");
-				const qTicket = readStr("queueTicket");
-				const pId = readStr("patientId");
-				const vStatus = readStr("visitStatus");
+			const readStr = (key: string): string | undefined => {
+				const val = payloadData ? Reflect.get(payloadData, key) : undefined;
+				return typeof val === "string" && val.length > 0 ? val : undefined;
+			};
+			const pName = readStr("patientName");
+			const dName = readStr("doctorName");
+			const apptTime = readStr("appointmentTime");
+			const cabName = readStr("cabinetName");
+			const qTicket = readStr("queueTicket");
+			const pId = readStr("patientId");
+			const vStatus = readStr("visitStatus");
 
-				if (pName) setServerPatientName(pName);
-				if (dName) setServerDoctorName(dName);
-				if (apptTime) setServerAppointmentTime(apptTime);
-				if (cabName) setServerCabinetName(cabName);
-				if (qTicket) setServerQueueTicket(qTicket);
+			if (pName) setServerPatientName(pName);
+			if (dName) setServerDoctorName(dName);
+			if (apptTime) setServerAppointmentTime(apptTime);
+			if (cabName) setServerCabinetName(cabName);
+			if (qTicket) setServerQueueTicket(qTicket);
 
-				setStep("completed");
-				props.onCheckinSuccess?.({
-					patientId: pId || props.patientId || "",
-					signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
-					somaticProfile: payload.evaluatedRisks,
-					queueTicket: qTicket || displayQueueTicket,
-					visitStatus: vStatus || (payload.isEmergency ? "⚡ В холле / Ожидает экстренного врача" : payload.isFirstTime ? "🆕 В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма"),
-				});
-				return;
-			}
-			let errorMessage: string | undefined;
-			try {
-				const rawErr: unknown = await res.json();
-				if (isPlainRecord(rawErr)) {
-					const msg = Reflect.get(rawErr, "message");
-					const errStr = Reflect.get(rawErr, "error");
-					errorMessage =
-						(typeof msg === "string" && msg) ||
-						(typeof errStr === "string" && errStr) ||
-						undefined;
-				}
-			} catch (parseErr) {
-				clientLogger.warn("[useMobileSelfCheckinState] Failed to parse error JSON:", parseErr);
-			}
-			setAuthError(
-				errorMessage ||
-					"Не удалось зарегистрировать визит. Пожалуйста, обратитесь к администратору на ресепшн.",
-			);
-			if (isDemo) {
-				setStep("completed");
-				props.onCheckinSuccess?.({
-					patientId: props.patientId || "",
-					signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
-					somaticProfile: payload.evaluatedRisks,
-					queueTicket: payload.isEmergency ? "Талон № Э-01" : payload.isFirstTime ? "Талон № П-01" : displayQueueTicket,
-					visitStatus: payload.isEmergency ? "⚡ В холле / Ожидает экстренного врача" : payload.isFirstTime ? "🆕 В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма",
-				});
-			}
+			setStep("completed");
+			props.onCheckinSuccess?.({
+				patientId: pId || props.patientId || "",
+				signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
+				somaticProfile: payload.evaluatedRisks,
+				queueTicket: qTicket || displayQueueTicket,
+				visitStatus: vStatus || (payload.isEmergency ? "⚡ В холле / Ожидает экстренного врача" : payload.isFirstTime ? "🆕 В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма"),
+			});
+			return;
 		} catch (err: unknown) {
 			const networkMsg = err instanceof Error ? err.message : "Ошибка связи с сервером терминала. Пожалуйста, обратитесь к администратору на ресепшн.";
 			setAuthError(networkMsg);

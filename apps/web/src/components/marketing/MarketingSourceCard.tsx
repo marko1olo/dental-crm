@@ -32,7 +32,7 @@ export function MarketingSourceCard({ metric }: MarketingSourceCardProps) {
 					<span className="text-[11px] text-[var(--muted)]">{metric.categoryRu}</span>
 				</div>
 				<DenteBadge tone={badgeTone} className="tabular-nums font-mono shrink-0">
-					{metric.romiStatus === "organic" ? "Органика" : `ROMI ${metric.romiFormatted}`}
+					{metric.romiStatus === "organic" ? "Органика" : `Окупаемость ${metric.romiFormatted}`}
 				</DenteBadge>
 			</div>
 

@@ -16,9 +16,9 @@
 	box-shadow: var(--shadow);
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	padding: 20px;
-	margin-bottom: 20px;
+	gap: 10px;
+	padding: 14px 16px;
+	margin-bottom: 16px;
 	min-width: 0;
 	max-width: 100%;
 	box-sizing: border-box;
@@ -28,9 +28,9 @@
 .marketing-romi-header {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: flex-start;
+	align-items: center;
 	justify-content: space-between;
-	gap: 12px;
+	gap: 10px;
 	width: 100%;
 	min-width: 0;
 	box-sizing: border-box;

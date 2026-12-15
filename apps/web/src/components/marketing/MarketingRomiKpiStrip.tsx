@@ -32,46 +32,46 @@ export function MarketingRomiKpiStrip({ summary }: MarketingRomiKpiStripProps) {
 	return (
 		<div className="romi-kpi-grid">
 			<div className="romi-kpi-item">
-				<span className="romi-kpi-label">Потрачено на рекламу</span>
+				<span className="romi-kpi-label">Расход</span>
 				<strong className="romi-kpi-value text-[var(--ink)]">
-					<DenteMoney kopecks={summary.totalSpentKopecks} size="md" align="left" className="!text-lg !font-extrabold" />
+					<DenteMoney kopecks={summary.totalSpentKopecks} size="md" align="left" className="!text-base sm:!text-lg !font-extrabold" />
 				</strong>
-				<span className="romi-kpi-hint">Затраты за расчетный период</span>
+				<span className="romi-kpi-hint hidden md:inline">За период</span>
 			</div>
 
 			<div className="romi-kpi-item">
-				<span className="romi-kpi-label">Лиды и доходимость</span>
+				<span className="romi-kpi-label">Лиды</span>
 				<strong className="romi-kpi-value text-[var(--ink)]">
 					{formatLeads(summary.totalLeadsCount)}
 				</strong>
-				<span className="romi-kpi-hint">
+				<span className="romi-kpi-hint hidden md:inline">
 					Доходимость: {summary.overallShowUpRatePercent}% ({formatAppointmentsCount(summary.totalPrimaryPatientsCount)})
 				</span>
 			</div>
 
 			<div className="romi-kpi-item">
-				<span className="romi-kpi-label">Выручка от первичных</span>
+				<span className="romi-kpi-label">Выручка</span>
 				<strong className="romi-kpi-value text-[var(--ink)]">
-					<DenteMoney kopecks={summary.totalRevenueKopecks} size="md" align="left" className="!text-lg !font-extrabold" />
+					<DenteMoney kopecks={summary.totalRevenueKopecks} size="md" align="left" className="!text-base sm:!text-lg !font-extrabold" />
 				</strong>
-				<span className="romi-kpi-hint inline-flex items-center gap-1 flex-wrap">
+				<span className="romi-kpi-hint hidden md:inline-flex items-center gap-1 flex-wrap">
 					<span>Ср. чек:</span>
 					<DenteMoney kopecks={summary.overallAverageCheckKopecks} size="xs" align="left" />
 				</span>
 			</div>
 
 			<div className="romi-kpi-item">
-				<span className="romi-kpi-label">LTV и повторные визиты</span>
+				<span className="romi-kpi-label">Повторные</span>
 				<strong className="romi-kpi-value text-[var(--ok-fg)]">
-					<DenteMoney kopecks={summary.overallLtvKopecks} size="md" align="left" className="!text-lg !font-extrabold" />
+					<DenteMoney kopecks={summary.overallLtvKopecks} size="md" align="left" className="!text-base sm:!text-lg !font-extrabold" />
 				</strong>
-				<span className="romi-kpi-hint">
+				<span className="romi-kpi-hint hidden md:inline">
 					Повторных: {summary.totalRepeatVisitsCount} ({summary.overallRepeatRatePercent}%)
 				</span>
 			</div>
 
-			<div className="romi-kpi-item highlight">
-				<span className="romi-kpi-label">Общий ROMI клиники</span>
+			<div className="romi-kpi-item highlight max-md:flex-row max-md:items-center max-md:justify-between">
+				<span className="romi-kpi-label">Окупаемость рекламы</span>
 				<strong
 					className={`romi-kpi-value ${
 						summary.overallRomiPercent === null
@@ -83,7 +83,7 @@ export function MarketingRomiKpiStrip({ summary }: MarketingRomiKpiStripProps) {
 				>
 					{summary.overallRomiFormatted}
 				</strong>
-				<span className="romi-kpi-hint inline-flex items-center gap-1 flex-wrap">
+				<span className="romi-kpi-hint hidden md:inline-flex items-center gap-1 flex-wrap">
 					<span>Чистая прибыль:</span>
 					<DenteMoney kopecks={summary.totalProfitKopecks} size="xs" align="left" />
 				</span>

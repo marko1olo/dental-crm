@@ -1,7 +1,7 @@
 /* cabinetDarkTheme.css — Patient Cabinet Deep Dark Theme (Mandate 8b <= 120 lines) */
 :root[data-theme="dark"],
 .dark {
-	--pc-backdrop: rgba(0, 0, 0, 0.78);
+	--pc-backdrop: rgba(6, 19, 24, 0.88);
 	--pc-bg: var(--paper);
 	--pc-surface: var(--paper-soft);
 	--pc-border: var(--line);

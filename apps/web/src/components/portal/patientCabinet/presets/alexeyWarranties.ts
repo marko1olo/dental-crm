@@ -1,7 +1,7 @@
 import type { PatientWarrantyCard } from "../patientCabinetEngine";
-import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
+import { fetchPortalPatientWarrantiesApi } from "../../../../services/portalApi.js";
 
 function readWarrantyString(obj: Record<string, unknown>, ...keys: string[]): string | undefined {
 	for (const key of keys) {
@@ -79,12 +79,8 @@ export async function fetchPatientWarranties(patientId: string): Promise<Patient
 		return [];
 	}
 	try {
-		const res = await fetch(`/api/warranty/patient/${patientId}`);
-		if (!res.ok) return [];
-		const json: unknown = await res.json();
-		const rawCertificates = isPlainRecord(json) ? Reflect.get(json, "certificates") : undefined;
-		if (!Array.isArray(rawCertificates)) return [];
-		return rawCertificates.filter(isPlainRecord).map((c) => {
+		const rawCertificates = await fetchPortalPatientWarrantiesApi(patientId);
+		return rawCertificates.map((c) => {
 			const issuedAt = Reflect.get(c, "issuedAt");
 			const expiresAt = Reflect.get(c, "expiresAt");
 			const nextRecallDate = Reflect.get(c, "nextRecallDate");

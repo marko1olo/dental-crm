@@ -1,6 +1,9 @@
-import { generateUuidV7, sha256Hex } from "@dental/shared";
-import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
+import { sha256Hex } from "@dental/shared";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	sendPortalSmsOtpApi,
+	signPortalConsentViaOtpApi,
+} from "../../../../services/portalApi.js";
 import type { ConsentSignatureAudit } from "./patientCabinetTypes.js";
 import type { PatientStatutoryConsent } from "./patientCabinetProfileTypes.js";
 
@@ -23,29 +26,7 @@ export async function sendPortalSmsOtp(
 	organizationId?: string,
 ): Promise<{ success: boolean; error?: string }> {
 	try {
-		const res = await fetch("/api/portal/auth/send-otp", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			},
-			body: JSON.stringify({ phone, organizationId }),
-		});
-		if (!res.ok) {
-			let errorMessage: string | undefined;
-			try {
-				const raw: unknown = await res.json();
-				const msg = isPlainRecord(raw) ? Reflect.get(raw, "message") : undefined;
-				if (typeof msg === "string" && msg) errorMessage = msg;
-			} catch (parseErr) {
-				clientLogger.warn("[patientCabinetPepEngine] send-otp error JSON parse failed", {
-					status: res.status,
-					error: String(parseErr),
-				});
-			}
-			return { success: false, error: errorMessage || "Не удалось отправить SMS-код." };
-		}
-		return { success: true };
+		return await sendPortalSmsOtpApi(phone, organizationId);
 	} catch (err) {
 		clientLogger.warn("[patientCabinetPepEngine] send-otp network error", { error: String(err) });
 		return { success: false, error: "Ошибка сети при отправке SMS." };
@@ -71,50 +52,8 @@ export async function signConsentViaServerApi(
 	pepCode: string,
 	token?: string,
 ): Promise<{ success: boolean; error?: string }> {
-	const effectiveToken =
-		token ||
-		(typeof window !== "undefined"
-			? localStorage.getItem("dente_portal_token")
-			: null);
 	try {
-		const res = await fetch(
-			`/api/portal/consents/${encodeURIComponent(consentId)}/sign`,
-			{
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					...(effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {}),
-				},
-				body: JSON.stringify({
-					signatureMethod: "sms_otp",
-					pepCode,
-					deviceMeta:
-						typeof navigator !== "undefined"
-							? navigator.userAgent
-							: "PWA Patient Cabinet",
-				}),
-			},
-		);
-		if (!res.ok) {
-			let errorMessage: string | undefined;
-			try {
-				const raw: unknown = await res.json();
-				const msg = isPlainRecord(raw) ? Reflect.get(raw, "message") : undefined;
-				if (typeof msg === "string" && msg) errorMessage = msg;
-			} catch (parseErr) {
-				clientLogger.warn("[patientCabinetPepEngine] sign-consent error JSON parse failed", {
-					consentId,
-					status: res.status,
-					error: String(parseErr),
-				});
-			}
-			return {
-				success: false,
-				error: errorMessage || "Неверный код подтверждения из SMS.",
-			};
-		}
-		return { success: true };
+		return await signPortalConsentViaOtpApi(consentId, pepCode, token);
 	} catch (err) {
 		clientLogger.warn("[patientCabinetPepEngine] sign-consent network error", {
 			consentId,

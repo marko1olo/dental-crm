@@ -1,7 +1,7 @@
 import React, { useRef } from "react";
 import { Paperclip, Send, X } from "lucide-react";
 import { SmartMicrophoneButton } from "../../SmartMicrophoneButton";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteFileDropzone, DenteTextarea } from "../../ui";
 import type { ChatChannel } from "./types";
 
 export interface MessageInputFloatingBarProps {
@@ -16,40 +16,39 @@ export interface MessageInputFloatingBarProps {
 	isSendingMessage: boolean;
 	textareaRef: React.RefObject<HTMLTextAreaElement | null>;
 	fileInputRef?: React.RefObject<HTMLInputElement | null> | undefined;
-	onFileChange?: ((e: React.ChangeEvent<HTMLInputElement>) => void) | undefined;
+	onFileChange?: ((input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => void) | undefined;
 }
 
 export const MessageInputFloatingBar: React.FC<MessageInputFloatingBarProps> = ({
 	inputText, setInputText, activeChannel, onToggleChannel, attachedFileName,
 	onAttachFile, onRemoveAttachedFile, onSendMessage, isSendingMessage, textareaRef,
-	fileInputRef, onFileChange,
+	fileInputRef: _fileInputRef, onFileChange,
 }) => {
-	const localFileInputRef = useRef<HTMLInputElement | null>(null);
-	const resolvedFileInputRef = fileInputRef || localFileInputRef;
+	const dropzoneHostRef = useRef<HTMLDivElement | null>(null);
 	const channelColor = activeChannel === "whatsapp" ? "text-emerald-600" : activeChannel === "telegram" ? "text-sky-600" : "text-blue-600";
 	const channelText = activeChannel === "whatsapp" ? "WA" : activeChannel === "telegram" ? "TG" : "SMS";
 
-	const handleDefaultFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		if (onFileChange) {
-			onFileChange(e);
+	const handleTriggerAttach = () => {
+		const input = dropzoneHostRef.current?.querySelector<HTMLInputElement>('input[type="file"]');
+		if (input) {
+			input.click();
 			return;
 		}
-		e.target.value = "";
+		onAttachFile();
 	};
 
 	return (
 		<>
-			<input
-				ref={resolvedFileInputRef}
-				id="mobile-chat-file-input"
-				type="file"
-				accept="image/*,.pdf,.dcm,application/dicom"
-				className="hidden"
-				style={{ display: "none" }}
-				aria-hidden="true"
-				tabIndex={-1}
-				onChange={handleDefaultFileChange}
-			/>
+			<div ref={dropzoneHostRef} className="hidden" aria-hidden="true">
+				<DenteFileDropzone
+					compact
+					accept="image/*,.pdf,.dcm,application/dicom"
+					selectLabel="Прикрепить файл"
+					onFilesSelected={(files) => {
+						onFileChange?.(files);
+					}}
+				/>
+			</div>
 			{attachedFileName && (
 				<div className="px-4 py-1.5 bg-teal-500/10 border-t border-teal-500/20 flex items-center justify-between text-xs text-teal-700 dark:text-teal-300">
 					<span className="flex items-center gap-1.5 truncate">
@@ -86,16 +85,21 @@ export const MessageInputFloatingBar: React.FC<MessageInputFloatingBarProps> = (
 					variant="ghost"
 					size="sm"
 					className="mobile-touch-btn shrink-0"
-					onClick={onAttachFile}
+					onClick={handleTriggerAttach}
 					aria-label="Прикрепить снимок"
 					title="Прикрепить снимок"
 				>
 					<Paperclip className="w-4 h-4 shrink-0 text-[var(--muted)]" />
 				</DenteButton>
 
-				<textarea
-					ref={textareaRef} className="mobile-chat-textarea" placeholder="Сообщение..." rows={1}
-					value={inputText} onChange={(e) => setInputText(e.target.value)}
+				<DenteTextarea
+					ref={textareaRef}
+					containerClassName="flex-1 min-w-0"
+					className="mobile-chat-textarea !py-2 !min-h-[40px] !resize-none"
+					placeholder="Сообщение..."
+					rows={1}
+					value={inputText}
+					onChange={(e) => setInputText(e.target.value)}
 					onKeyDown={(e) => {
 						if (e.key === "Enter" && !e.shiftKey) {
 							e.preventDefault();

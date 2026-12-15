@@ -1,23 +1,12 @@
-import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
+	fetchMobileInboxThreadApi,
+	takeoverMobileBotChatApi,
+} from "../../../services/communicationsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { ChatChannel, MobileChatMessageItem, MobileCommunicationsMessengerProps } from "./types";
-
-interface RawMobileApiMessage {
-	id?: string;
-	message?: string;
-	bodyText?: string;
-	direction?: string;
-	channel?: string;
-	createdAt?: string;
-	status?: string;
-}
 
 interface RawCommunicationEvent {
 	id?: string;
@@ -58,24 +47,13 @@ export function useMobileChatThread(
 	const handleMobileTakeoverChat = useCallback(async () => {
 		if (!selectedPatientId) return;
 		try {
-			const res = await fetch(`/api/bots/chats/${encodeURIComponent(selectedPatientId)}/takeover`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					channel: activeChannel,
-					operatorName: "Оператор клиники",
-				}),
+			await takeoverMobileBotChatApi(selectedPatientId, {
+				channel: activeChannel,
+				operatorName: "Оператор клиники",
 			});
-			if (!res.ok) {
-				showToast("Не удалось перехватить диалог на сервере", "error");
-				return;
-			}
 		} catch (err) {
 			clientLogger.error("[useMobileChatThread] Takeover failed:", err);
-			showToast("Сетевая ошибка при перехвате диалога", "error");
+			showToast("Не удалось перехватить диалог на сервере", "error");
 			return;
 		}
 
@@ -96,35 +74,24 @@ export function useMobileChatThread(
 	const fetchChatThread = useCallback(async (pId: string) => {
 		setIsFetchingChat(true);
 		try {
-			const res = await fetch(`/api/communications/inbox/${encodeURIComponent(pId)}`, {
-				headers: denteClinicalReadHeaders(),
-			});
-			if (res.ok) {
-				const data = (await res.json()) as
-					| RawMobileApiMessage[]
-					| { messages?: RawMobileApiMessage[] };
-				const list = (Array.isArray(data)
-					? data
-					: Array.isArray(data.messages)
-						? data.messages
-						: []) as RawMobileApiMessage[];
-				if (list.length > 0) {
-					setChatMessages(
-						list.map((m, idx: number) => ({
-							id: m.id || `msg-${idx}`,
-							patientId: pId,
-							text: m.message || m.bodyText || "",
-							direction: m.direction === "inbound" ? "inbound" : "outbound",
-							channel: parseChannel(m.channel),
-							timestamp: m.createdAt || new Date().toISOString(),
-							status:
-								m.direction === "inbound"
-									? undefined
-									: parseMessageStatus(m.status),
-						})),
-					);
-					return;
-				}
+			const list = await fetchMobileInboxThreadApi(pId);
+			if (list.length > 0) {
+				setChatMessages(
+					list.map((m, idx: number) => ({
+						id: m.id || `msg-${idx}`,
+						patientId: pId,
+						text: m.message || m.bodyText || "",
+						direction: m.direction === "inbound" ? "inbound" : "outbound",
+						channel: parseChannel(m.channel),
+						timestamp: m.createdAt || new Date().toISOString(),
+						status:
+							m.direction === "inbound"
+								? undefined
+								: parseMessageStatus(m.status),
+					})),
+				);
+				setIsFetchingChat(false);
+				return;
 			}
 		} catch (err) {
 			clientLogger.debug("[useMobileChatThread] Inbox thread fallback:", err);

@@ -17,8 +17,8 @@ export interface SigningActionButtonsProps {
 	readonly onPrint: () => void;
 	readonly onDownloadXml: () => void;
 	readonly onValidateCdaXml: () => void;
-	readonly onUploadDetachedSig: (e: React.ChangeEvent<HTMLInputElement>) => void;
-	readonly onUploadDetachedMoSig: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	readonly onUploadDetachedSig: (input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => void;
+	readonly onUploadDetachedMoSig: (input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => void;
 }
 
 export const SigningActionButtons: React.FC<SigningActionButtonsProps> = ({

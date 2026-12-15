@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteSelect } from "../../ui";
 import { channelLabels, intentLabels } from "./constants";
 
 export interface DeliveryEnqueueChannelBarProps {
@@ -22,53 +23,52 @@ export function DeliveryEnqueueChannelBar({
 }: DeliveryEnqueueChannelBarProps) {
 	return (
 		<div className="ops-toolbar">
-			<span className="ops-field">
-				<label htmlFor="enqueue-channel">Канал</label>
-				<select
+			<div className="ops-field min-w-[140px]">
+				<DenteSelect
 					id="enqueue-channel"
-					data-testid="outbox-enqueue-channel"
+					testId="outbox-enqueue-channel"
+					label="Канал"
 					value={enqueueChannel}
-					onChange={(event) => {
-						setEnqueueChannel(event.target.value as "sms" | "email" | "whatsapp" | "telegram");
-						setEnqueueTemplateId("");
+					options={(["sms", "email", "whatsapp", "telegram"] as const).map((code) => ({
+						value: code,
+						label: channelLabels[code] ?? code,
+					}))}
+					onChange={(val) => {
+						if (val === "sms" || val === "email" || val === "whatsapp" || val === "telegram") {
+							setEnqueueChannel(val);
+							setEnqueueTemplateId("");
+						}
 					}}
-				>
-					{(["sms", "email", "whatsapp", "telegram"] as const).map((code) => (
-						<option key={code} value={code}>
-							{channelLabels[code]}
-						</option>
-					))}
-				</select>
-			</span>
+				/>
+			</div>
 
-			<span className="ops-field ops-field--grow">
-				<label htmlFor="enqueue-intent">Назначение</label>
-				<select
+			<div className="ops-field ops-field--grow min-w-[200px]">
+				<DenteSelect
 					id="enqueue-intent"
-					data-testid="outbox-enqueue-intent"
+					testId="outbox-enqueue-intent"
+					label="Назначение"
 					value={enqueueIntent}
-					onChange={(event) => setEnqueueIntent(event.target.value)}
-				>
-					{Object.entries(intentLabels).map(([code, label]) => (
-						<option key={code} value={code}>
-							{label}
-						</option>
-					))}
-				</select>
-			</span>
+					options={Object.entries(intentLabels).map(([code, label]) => ({
+						value: code,
+						label,
+					}))}
+					onChange={setEnqueueIntent}
+				/>
+			</div>
 
-			<span className="ops-field">
-				<label htmlFor="enqueue-scope">Тип</label>
-				<select
+			<div className="ops-field min-w-[150px]">
+				<DenteSelect
 					id="enqueue-scope"
-					data-testid="outbox-enqueue-scope"
+					testId="outbox-enqueue-scope"
+					label="Тип"
 					value={enqueueScope}
-					onChange={(event) => setEnqueueScope(event.target.value as "service" | "marketing")}
-				>
-					<option value="service">Сервисное</option>
-					<option value="marketing">Рекламное</option>
-				</select>
-			</span>
+					options={[
+						{ value: "service", label: "Сервисное" },
+						{ value: "marketing", label: "Рекламное" },
+					]}
+					onChange={(val) => setEnqueueScope(val === "marketing" ? "marketing" : "service")}
+				/>
+			</div>
 		</div>
 	);
 }

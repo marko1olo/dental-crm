@@ -19,10 +19,10 @@
 	}
 
 	.pc-header {
-		padding: 10px 12px;
+		padding: 8px 12px;
 		flex-direction: column;
 		align-items: stretch;
-		gap: 8px;
+		gap: 4px;
 	}
 
 	.pc-header-user {
@@ -76,23 +76,26 @@
 	}
 
 	.pc-body {
-		padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 88px) 12px;
-		gap: 12px;
+		padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 80px) 10px;
+		gap: 8px;
 	}
 
 	.pc-card {
-		padding: 12px 10px;
+		padding: 9px 10px;
 	}
 
 	.pc-alert-banner {
-		padding: 10px 12px;
-		flex-direction: column;
-		align-items: stretch;
+		padding: 8px 10px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
 	}
 
 	.pc-alert-banner button {
-		width: 100%;
+		width: auto;
 		min-height: 44px;
+		flex-shrink: 0;
 	}
 }
 

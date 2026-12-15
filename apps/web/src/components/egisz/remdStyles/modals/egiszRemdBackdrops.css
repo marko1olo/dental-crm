@@ -29,14 +29,21 @@
 .egisz-modal-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 50;
-	background: rgba(0, 0, 0, 0.5);
-	backdrop-filter: blur(4px);
+	width: 100vw;
+	height: 100dvh;
+	z-index: 200;
+	background: rgba(9, 13, 14, 0.96);
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: center;
-	padding: 1rem;
-	animation: egiszFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+	padding: 1.5rem 1rem 0.75rem 1rem;
+}
+
+@media (max-width: 768px) {
+	.egisz-modal-backdrop {
+		padding: 0;
+		align-items: stretch;
+	}
 }
 
 @keyframes egiszFadeIn {

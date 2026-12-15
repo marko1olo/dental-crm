@@ -24,8 +24,8 @@
 		display: flex !important;
 		flex-direction: column !important;
 		align-items: stretch !important;
-		padding: 0.75rem 1rem !important;
-		gap: 0.65rem !important;
+		padding: 0.5rem 0.75rem !important;
+		gap: 0.25rem !important;
 	}
 
 	.egisz-header-top-row {
@@ -55,8 +55,7 @@
 	}
 
 	.egisz-header-toolbar-row {
-		display: flex !important;
-		width: 100% !important;
+		display: none !important;
 	}
 
 	.egisz-doc-filter-toolbar {

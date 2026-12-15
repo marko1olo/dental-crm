@@ -14,8 +14,8 @@ describe("MessageDeliveryConsole Markup Autonomy (Mandates 8e & 8n)", () => {
 		);
 		expect(html).toContain('id="enqueue-body"');
 		expect(html).toContain('data-testid="outbox-enqueue-body"');
-		expect(html).not.toMatch(/<textarea[^>]*id="enqueue-body"[^>]*disabled/);
-		expect(html).not.toMatch(/<textarea[^>]*disabled[^>]*id="enqueue-body"/);
+		expect(html).not.toMatch(/<textarea[^>]*id="enqueue-body"[^>]*\sdisabled(?=[\s=>])/);
+		expect(html).not.toMatch(/<textarea[^>]*\sdisabled(?=[\s=>])[^>]*id="enqueue-body"/);
 	});
 
 	it("2. displays helpful warning banner suggesting WhatsApp/Telegram when SMS quota is exhausted", () => {
@@ -38,7 +38,7 @@ describe("MessageDeliveryConsole Markup Autonomy (Mandates 8e & 8n)", () => {
 			</AppLogicProvider>,
 		);
 		expect(html).toContain('id="enqueue-body"');
-		expect(html).not.toMatch(/<textarea[^>]*id="enqueue-body"[^>]*disabled/);
+		expect(html).not.toMatch(/<textarea[^>]*id="enqueue-body"[^>]*\sdisabled(?=[\s=>])/);
 		expect(html).not.toContain("Лимит SMS исчерпан");
 		expect(html).not.toContain('data-testid="sms-quota-warning-banner"');
 	});

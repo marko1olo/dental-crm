@@ -1,5 +1,4 @@
 import {
-	generateUuidV7,
 	type CommunicationTaskOutcome,
 	type Dashboard,
 	type GeneratedDocument,
@@ -9,7 +8,8 @@ import { FileText, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { updateAppointmentStatusFromTaskApi } from "../../services/communicationsApi";
+import { getErrorStatus } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	CommunicationOutcomeSelector,
@@ -40,27 +40,18 @@ function AppointmentConfirmWidget({
 		setApptActionLoading(true);
 		setApptActionError(null);
 		try {
-			const res = await fetch(`/api/appointments/${appointmentId}`, {
-				method: "PATCH",
-				credentials: "include",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ status }),
-			});
-			if (!res.ok) {
-				setApptActionError(
-					res.status === 403
-						? "Нет прав на изменение записи в расписании"
-						: `Ошибка обновления приёма (${res.status})`,
-				);
-			} else {
-				setApptActionDone(status);
-			}
+			await updateAppointmentStatusFromTaskApi(appointmentId, status);
+			setApptActionDone(status);
 		} catch (err: unknown) {
 			clientLogger.warn("[AppointmentConfirmWidget] Appointment confirmation failed", err);
-			setApptActionError("Ошибка сети при обновлении приёма");
+			const httpStatus = getErrorStatus(err);
+			setApptActionError(
+				httpStatus === 403
+					? "Нет прав на изменение записи в расписании"
+					: err instanceof Error
+						? err.message
+						: "Ошибка сети при обновлении приёма",
+			);
 		} finally {
 			setApptActionLoading(false);
 		}

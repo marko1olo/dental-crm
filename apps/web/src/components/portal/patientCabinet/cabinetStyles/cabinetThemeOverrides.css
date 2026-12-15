@@ -30,7 +30,12 @@ html[data-theme="light"] .patient-cabinet-modal,
 }
 
 [data-theme="light"] .patient-cabinet-backdrop {
-	background: rgba(15, 23, 42, 0.45);
+	background: #eef2f6;
+}
+
+html.dark:not([data-theme="light"]) .patient-cabinet-backdrop,
+[data-theme="dark"] .patient-cabinet-backdrop {
+	background: #090d12;
 }
 
 html.dark:not([data-theme="light"]) .patient-cabinet-modal,

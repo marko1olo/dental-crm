@@ -12,3 +12,7 @@ export {
 	generateMedicalRecordExtractPrintHtml,
 	type MedicalRecordExtractPayload,
 } from "./printTemplates/printExtractTemplate";
+export {
+	generateEgiszSnilsRefusalPrintHtml,
+	type SnilsRefusalTemplateOptions,
+} from "./printTemplates/printSnilsRefusalTemplate";

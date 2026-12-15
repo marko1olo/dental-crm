@@ -75,7 +75,7 @@ export const XmlTechAccordion: React.FC<XmlTechAccordionProps> = ({
 					userSelect: "none",
 				}}
 			>
-				Технические сведения для администратора (структура XML, тегов: {xmlValidation.tagCount})
+				Технические сведения для администратора (структура документа, полей: {xmlValidation.tagCount})
 			</summary>
 
 			<div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "1rem" }}>

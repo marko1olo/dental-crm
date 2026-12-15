@@ -24,7 +24,7 @@
 	box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
 	width: 100%;
 	max-width: 1120px;
-	max-height: 92vh;
+	max-height: calc(100dvh - 3.5rem);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -32,8 +32,8 @@
 
 [data-theme="dark"] .egisz-modal-container,
 .dark .egisz-modal-container {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--line, #1e293b);
+	background: var(--paper-strong, #111315);
+	border-color: var(--line, rgba(255, 255, 255, 0.12));
 	color: var(--ink, #f8fafc);
 }
 /* Responsive Rules */
@@ -56,5 +56,15 @@
 	}
 	.egisz-btn-group .egisz-btn {
 		width: 100%;
+	}
+}
+
+@media (max-width: 768px) {
+	.egisz-modal-container,
+	.egisz-modal-container[role="dialog"] {
+		height: 100dvh;
+		max-height: 100dvh;
+		border-radius: 0;
+		border: none;
 	}
 }

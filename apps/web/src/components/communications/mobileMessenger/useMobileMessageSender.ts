@@ -1,35 +1,13 @@
 import type React from "react";
 import { useCallback, useRef, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
 import {
-	isPlainRecord,
-	parseJsonEnvelope,
-	readApiErrorMessage,
-} from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+	sendMobileInboxMessageApi,
+	uploadWhatsappMediaApi,
+} from "../../../services/communicationsApi";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { QuickTemplateItem } from "../../chat/whatsAppChatTemplates";
 import type { ChatChannel, MobileChatMessageItem } from "./types";
-
-interface MobileSendPayload {
-	readonly warning?: string | undefined;
-	readonly event?: { readonly status?: MobileChatMessageItem["status"] | undefined } | undefined;
-}
-
-function isMobileSendPayload(value: unknown): value is MobileSendPayload {
-	return isPlainRecord(value);
-}
-
-interface MobileUploadPayload {
-	readonly ok?: boolean | undefined;
-	readonly mediaUrl?: string | undefined;
-	readonly message?: string | undefined;
-}
-
-function isMobileUploadPayload(value: unknown): value is MobileUploadPayload {
-	return isPlainRecord(value);
-}
 
 export function useMobileMessageSender(
 	selectedPatientId: string | null,
@@ -79,32 +57,16 @@ export function useMobileMessageSender(
 		setIsSendingMessage(true);
 
 		try {
-			const res = await fetch(`/api/communications/inbox/${encodeURIComponent(selectedPatientId)}/send`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ message: fullText, channel: activeChannel }),
+			const data = await sendMobileInboxMessageApi(selectedPatientId, {
+				message: fullText,
+				channel: activeChannel,
 			});
-			if (!res.ok) {
-				const errMsg = await readApiErrorMessage(res, "Ошибка отправки через шлюз");
-				clientLogger.warn("[useMobileMessageSender] Ошибка отправки сообщения", { status: res.status, message: errMsg }, { module: "Chat" });
-				showToast(errMsg, "error");
-				setChatMessages((prev) => prev.map((m) => (m.id === newMsg.id ? { ...m, status: "failed" } : m)));
-				return;
-			}
-			const data = await parseJsonEnvelope(
-				res,
-				isMobileSendPayload,
-				"Ошибка отправки через шлюз",
-			);
 			if (data.warning) showToast(data.warning, "info");
 			setChatMessages((prev) => prev.map((m) => (m.id === newMsg.id ? { ...m, status: data.event?.status ?? "sent" } : m)));
 			showToast(`Сообщение отправлено в ${communicationChannelLabels[activeChannel] || activeChannel}`, "success");
 		} catch (err) {
 			clientLogger.error("Failed to send mobile message via API:", err);
-			showToast("Сбой сети при отправке сообщения", "error");
+			showToast(err instanceof Error ? err.message : "Сбой сети при отправке сообщения", "error");
 			setChatMessages((prev) => prev.map((m) => (m.id === newMsg.id ? { ...m, status: "failed" } : m)));
 		} finally {
 			setIsSendingMessage(false);
@@ -118,71 +80,63 @@ export function useMobileMessageSender(
 
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-	const handleFileChange = useCallback(
-		(e: React.ChangeEvent<HTMLInputElement>) => {
-			const target = e.target;
-			const file = target.files?.[0];
-			if (file) {
-				if (!selectedPatientId) {
-					showToast("Для отправки файла выберите диалог с пациентом", "warning");
-					target.value = "";
-					return;
-				}
-				if (file.size > 16 * 1024 * 1024) {
-					showToast("Максимальный размер вложения — 16 МБ", "error");
-					target.value = "";
-					return;
-				}
-				const reader = new FileReader();
-				reader.onload = async () => {
-					const result = reader.result;
-					if (typeof result !== "string") return;
-					const base64Data = result.includes(",") ? result.split(",")[1] : result;
-					if (!base64Data) return;
-
-					showToast(`Загрузка «${file.name}»...`, "info");
-					try {
-						const res = await fetch("/api/whatsapp/media/upload", {
-							method: "POST",
-							headers: denteClinicalMutationHeaders({
-								"Content-Type": "application/json",
-								"Idempotency-Key": generateUuidV7(),
-							}),
-							body: JSON.stringify({
-								patientId: selectedPatientId,
-								fileName: file.name,
-								mimeType: file.type || "application/octet-stream",
-								base64Data,
-							}),
-						});
-						if (!res.ok) {
-							const errMsg = await readApiErrorMessage(res, "Ошибка загрузки файла");
-							clientLogger.warn("[useMobileMessageSender] Ошибка загрузки файла", { status: res.status, message: errMsg }, { module: "Chat" });
-							showToast(errMsg, "error");
-							return;
-						}
-						const data = await parseJsonEnvelope(
-							res,
-							isMobileUploadPayload,
-							"Ошибка загрузки файла",
-						);
-						if (data.mediaUrl) {
-							setAttachedFileName(file.name);
-							setAttachedMediaUrl(data.mediaUrl);
-							showToast(`Файл «${file.name}» загружен и прикреплен`, "success");
-						} else {
-							showToast(data.message || "Ошибка загрузки файла", "error");
-						}
-					} catch (err: unknown) {
-						clientLogger.warn("[useMobileMessageSender] Сбой сети при загрузке файла", err, { module: "Chat" });
-						showToast("Сбой сети при загрузке файла", "error");
-					}
-				};
-				reader.readAsDataURL(file);
+	const uploadAttachedFile = useCallback(
+		(file: File) => {
+			if (!selectedPatientId) {
+				showToast("Для отправки файла выберите диалог с пациентом", "warning");
+				return;
 			}
-			target.value = "";
+			if (file.size > 16 * 1024 * 1024) {
+				showToast("Максимальный размер вложения — 16 МБ", "error");
+				return;
+			}
+			const reader = new FileReader();
+			reader.onload = async () => {
+				const result = reader.result;
+				if (typeof result !== "string") return;
+				const base64Data = result.includes(",") ? result.split(",")[1] : result;
+				if (!base64Data) return;
+
+				showToast(`Загрузка «${file.name}»...`, "info");
+				try {
+					const data = await uploadWhatsappMediaApi({
+						patientId: selectedPatientId,
+						fileName: file.name,
+						mimeType: file.type || "application/octet-stream",
+						base64Data,
+					});
+					if (data.mediaUrl) {
+						setAttachedFileName(file.name);
+						setAttachedMediaUrl(data.mediaUrl);
+						showToast(`Файл «${file.name}» загружен и прикреплен`, "success");
+					} else {
+						showToast(data.message || "Ошибка загрузки файла", "error");
+					}
+				} catch (err: unknown) {
+					clientLogger.warn("[useMobileMessageSender] Сбой загрузки файла", err, { module: "Chat" });
+					showToast(err instanceof Error ? err.message : "Сбой сети при загрузке файла", "error");
+				}
+			};
+			reader.readAsDataURL(file);
 		},
 		[selectedPatientId],
+	);
+
+	const handleFileChange = useCallback(
+		(input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => {
+			if (Array.isArray(input)) {
+				const file = input[0];
+				if (file) uploadAttachedFile(file);
+				return;
+			}
+			if ("target" in input) {
+				const target = input.target;
+				const file = target.files?.[0];
+				if (file) uploadAttachedFile(file);
+				target.value = "";
+			}
+		},
+		[uploadAttachedFile],
 	);
 
 	const handleAttachFile = useCallback(() => {

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Download, Printer, ShieldCheck } from "lucide-react";
 import type { MedicalRecordExtractPayload } from "./egiszRemdPrintTemplates";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteTextarea } from "../ui";
 
 export interface MedicalRecordExtractDrawerProps {
 	readonly patientName: string;
@@ -75,16 +75,13 @@ export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProp
 				})}
 			</div>
 
-			<div className="space-y-1.5">
-				<label className="block text-xs font-medium text-[var(--ink-muted)]">Клиническое заключение</label>
-				<textarea
-					rows={3}
-					className="w-full rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-sm text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/25"
-					value={conclusion}
-					onChange={(e) => setConclusion(e.target.value)}
-					placeholder="Введите заключение..."
-				/>
-			</div>
+			<DenteTextarea
+				label="Клиническое заключение"
+				rows={3}
+				value={conclusion}
+				onChange={(e) => setConclusion(e.target.value)}
+				placeholder="Введите заключение..."
+			/>
 
 			<div className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3">
 				<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />

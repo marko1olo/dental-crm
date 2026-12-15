@@ -104,7 +104,7 @@ export function useMobileMessengerLogic({
 
 	const handleSelectDialog = useCallback((dialog: MobilePatientDialogSummary) => {
 		setSelectedPatientId(dialog.patientId);
-		sender.setActiveChannel(dialog.channel === "max" ? "whatsapp" : dialog.channel);
+		sender.setActiveChannel(dialog.channel === "max" || dialog.channel === "phone" ? "whatsapp" : dialog.channel);
 	}, [sender]);
 
 	const handleQuickBook = useCallback(() => {

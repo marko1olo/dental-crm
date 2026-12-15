@@ -1,6 +1,7 @@
 import type React from "react";
 import { Check, HeartPulse, Trash2, X } from "lucide-react";
 import { DenteButton } from "../../../ui/DenteButton";
+import { DenteInput } from "../../../ui/DenteInput";
 import type { ToothComplaintType } from "./toothPickerTypes.js";
 import { getToothAnatomicalTitle, TOOTH_COMPLAINT_CATALOG } from "./toothPickerTypes.js";
 
@@ -101,8 +102,14 @@ export function ToothPickerBottomSheet({
 					</div>
 
 					<div className="mt-3">
-						<label className="text-[11px] font-semibold text-[var(--tg-text-muted)] mb-1 block">Дополнительный комментарий врачу (необязательно):</label>
-						<input type="text" placeholder="Например: болит уже 3 дня, реагирует на горячий чай" value={notes} onChange={(e) => onChangeNotes(e.target.value)} className="w-full bg-[var(--tg-card-inner)] border border-[var(--tg-border)] rounded-xl px-3 py-2 text-xs text-[var(--tg-text)] placeholder:text-[var(--tg-text-muted)] focus:outline-none focus:border-[var(--primary)]" />
+						<DenteInput
+							label="Дополнительный комментарий врачу (необязательно):"
+							type="text"
+							placeholder="Например: болит уже 3 дня, реагирует на горячий чай"
+							value={notes}
+							onChange={(e) => onChangeNotes(e.target.value)}
+							className="bg-[var(--tg-card-inner)] border-[var(--tg-border)] rounded-xl text-xs text-[var(--tg-text)] placeholder:text-[var(--tg-text-muted)]"
+						/>
 					</div>
 
 					<div className="mt-4 pt-2 space-y-2">

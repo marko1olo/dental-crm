@@ -31,51 +31,60 @@ export const SelfCheckinKioskModeTiles: React.FC<SelfCheckinKioskModeTilesProps>
 
 	return (
 		<div
-			className="kiosk-mode-tiles-grid grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2.5 my-3"
+			className="kiosk-mode-tiles-grid grid grid-cols-3 gap-1.5 sm:gap-2 my-1 sm:my-1.5"
 		>
 			<DenteButton
 				variant="secondary"
-				size="lg"
+				size="md"
+				multiline
 				onClick={() => handleSelect("scheduled")}
 				data-testid="kiosk-tile-scheduled"
-				className={`min-h-[72px] h-auto py-3 px-2 rounded-[14px] flex-col gap-1.5 border-2 ${
+				className={`min-h-[46px] sm:min-h-[60px] !h-auto py-1 sm:py-2 px-1.5 sm:px-2 rounded-[14px] border-2 ${
 					activeMode === "scheduled"
-						? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+						? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-hover,#0f766e)] dark:text-[#5eead4]"
 						: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 				}`}
 			>
-				<Calendar size={22} />
-				<span className="text-sm font-bold">Я по записи</span>
+				<div className="flex flex-col items-center justify-center gap-1 w-full text-center">
+					<Calendar className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+					<span className="text-xs sm:text-sm font-bold leading-tight">Я по записи</span>
+				</div>
 			</DenteButton>
 
 			<DenteButton
 				variant="secondary"
-				size="lg"
+				size="md"
+				multiline
 				onClick={() => handleSelect("first_time")}
 				data-testid="kiosk-tile-first-time"
-				className={`min-h-[72px] h-auto py-3 px-2 rounded-[14px] flex-col gap-1.5 border-2 ${
+				className={`min-h-[46px] sm:min-h-[60px] !h-auto py-1 sm:py-2 px-1.5 sm:px-2 rounded-[14px] border-2 ${
 					activeMode === "first_time"
-						? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+						? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-hover,#0f766e)] dark:text-[#5eead4]"
 						: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 				}`}
 			>
-				<UserPlus size={22} />
-				<span className="text-sm font-bold">Первичный</span>
+				<div className="flex flex-col items-center justify-center gap-1 w-full text-center">
+					<UserPlus className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+					<span className="text-xs sm:text-sm font-bold leading-tight">Первичный</span>
+				</div>
 			</DenteButton>
 
 			<DenteButton
 				variant="secondary"
-				size="lg"
+				size="md"
+				multiline
 				onClick={() => handleSelect("emergency")}
 				data-testid="kiosk-tile-emergency"
-				className={`min-h-[72px] h-auto py-3 px-2 rounded-[14px] flex-col gap-1.5 border-2 ${
+				className={`min-h-[46px] sm:min-h-[60px] !h-auto py-1 sm:py-2 px-1.5 sm:px-2 rounded-[14px] border-2 ${
 					activeMode === "emergency"
-						? "border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)]"
+						? "border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)] dark:text-[#fbbf24]"
 						: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 				}`}
 			>
-				<AlertCircle size={22} />
-				<span className="text-sm font-bold">Острая боль</span>
+				<div className="flex flex-col items-center justify-center gap-1 w-full text-center">
+					<AlertCircle className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+					<span className="text-xs sm:text-sm font-bold leading-tight">Острая боль</span>
+				</div>
 			</DenteButton>
 		</div>
 	);

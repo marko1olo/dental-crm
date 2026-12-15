@@ -3,7 +3,6 @@ import { Download, Layers, ReceiptText, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../../ui/DenteButton";
 import {
 	calculatePercentDiscountKopecks,
-	generateUuidV7,
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -20,6 +19,11 @@ import { openPrintWindow } from "../patientCabinetDocuments.js";
 import { PatientPlanDentalFormula } from "../PatientPlanDentalFormula.js";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
+import {
+	approvePortalTreatmentPlanApi,
+	resolvePortalToken,
+	selectPortalTreatmentPlanTierApi,
+} from "../../../../services/portalApi.js";
 import { PATIENT_CABINET_PRESET_ALEXEY } from "../patientCabinetPresets.js";
 import { TreatmentPlanEmptyState } from "./treatmentPlan/TreatmentPlanEmptyState.js";
 import { TreatmentPlanHeroCard } from "./treatmentPlan/TreatmentPlanHeroCard.js";
@@ -102,32 +106,21 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 	if (!currentPlan) return <TreatmentPlanEmptyState curatingDoctor={data.curatingDoctor} onBookAppointment={onBookAppointment} />;
 
 	const handleApprovePlan = () => {
-		const token = typeof window !== "undefined" ? localStorage.getItem("dente_portal_token") : null;
+		const token = resolvePortalToken();
 		const pepTrace = `ПЭП-63ФЗ-ВЕРИФИЦИРОВАНО:${Date.now()}`;
 		const signed = signTreatmentPlanWithPep(currentPlan, data.phone, pepTrace, data.fullName);
 		if (basePlan?.id && token) {
-			void fetch(`/api/portal/treatment-plans/${encodeURIComponent(basePlan.id)}/approve`, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					Authorization: `Bearer ${token}`,
-				},
-				body: JSON.stringify({ pepCode: pepTrace, selectedTier }),
-			})
-				.then((res) => {
-					if (!res.ok) {
-						clientLogger.warn("[TreatmentPlanTab] Ошибка согласования плана на сервере:", res.status);
-						onShowToast?.(`Не удалось сохранить согласование на сервере (${res.status})`);
-						return;
-					}
+			void approvePortalTreatmentPlanApi(basePlan.id, { pepCode: pepTrace, selectedTier }, token)
+				.then(() => {
 					setLocalApproved(true);
 					if (onApproveTreatmentPlan) onApproveTreatmentPlan(signed);
 					if (onShowToast) onShowToast("План лечения успешно согласован!");
 				})
 				.catch((err) => {
-					clientLogger.warn("[TreatmentPlanTab] Сетевая ошибка согласования плана:", err);
-					onShowToast?.("Сетевая ошибка при сохранении согласования плана");
+					clientLogger.warn("[TreatmentPlanTab] Ошибка согласования плана на сервере:", err);
+					onShowToast?.(
+						err instanceof Error ? err.message : "Сетевая ошибка при сохранении согласования плана",
+					);
 				});
 			return;
 		}
@@ -139,28 +132,17 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 	const handleSelectTier = (tier: "basic" | "standard" | "premium") => {
 		setSelectedTier(tier);
 		const tierName = tier === "basic" ? "Эконом" : tier === "premium" ? "Премиум" : "Оптимум";
-		const token = typeof window !== "undefined" ? localStorage.getItem("dente_portal_token") : null;
+		const token = resolvePortalToken();
 		if (basePlan?.id && token) {
-			void fetch(`/api/portal/treatment-plans/${encodeURIComponent(basePlan.id)}/select-tier`, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					Authorization: `Bearer ${token}`,
-				},
-				body: JSON.stringify({ tierId: tier }),
-			})
-				.then((res) => {
-					if (!res.ok) {
-						clientLogger.warn("[TreatmentPlanTab] Ошибка сохранения тарифа на сервере:", res.status);
-						onShowToast?.(`Не удалось сохранить выбранный тариф на сервере (${res.status})`);
-						return;
-					}
+			void selectPortalTreatmentPlanTierApi(basePlan.id, tier, token)
+				.then(() => {
 					onShowToast?.(`Выбран тариф «${tierName}». План лечения пересчитан.`);
 				})
 				.catch((err) => {
-					clientLogger.warn("[TreatmentPlanTab] Сетевая ошибка сохранения тарифа:", err);
-					onShowToast?.("Сетевая ошибка при сохранении выбранного тарифа");
+					clientLogger.warn("[TreatmentPlanTab] Ошибка сохранения тарифа на сервере:", err);
+					onShowToast?.(
+						err instanceof Error ? err.message : "Сетевая ошибка при сохранении выбранного тарифа",
+					);
 				});
 			return;
 		}

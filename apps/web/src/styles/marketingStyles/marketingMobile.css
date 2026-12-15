@@ -6,7 +6,7 @@
 
 @media (max-width: 768px) {
 	.marketing-zone {
-		padding: 12px;
+		padding: 12px 12px 84px 12px;
 		max-width: 100vw;
 		overflow-x: clip;
 		box-sizing: border-box;

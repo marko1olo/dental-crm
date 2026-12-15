@@ -25,6 +25,8 @@ import {
 	Zap,
 } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteCheckbox } from "../../ui/DenteCheckbox";
+import { DenteInput } from "../../ui/DenteInput";
 import type {
 	SomaticQuestionnaireData,
 	SomaticRiskAlert,
@@ -240,32 +242,27 @@ export const SelfCheckinSomaticSection: React.FC<SelfCheckinSomaticSectionProps>
 						</div>
 					</div>
 
-					<label className="selfcheckin-checkbox-label">
-						<input
-							type="checkbox"
-							checked={somaticData.allergies.hasAllergies}
-							onChange={(e) => {
-								const checked = e.target.checked;
-								setSomaticData({
-									...somaticData,
-									allergies: {
-										...somaticData.allergies,
-										hasAllergies: checked,
-									},
-								});
-								if (!checked) {
-									setAllergyDetails("");
-								}
-							}}
-						/>
-						<span>
-							Имеются другие аллергические реакции на медикаменты/вещества
-						</span>
-					</label>
+					<DenteCheckbox
+						label="Имеются другие аллергические реакции на медикаменты/вещества"
+						checked={somaticData.allergies.hasAllergies}
+						onCheckedChange={(checked) => {
+							setSomaticData({
+								...somaticData,
+								allergies: {
+									...somaticData.allergies,
+									hasAllergies: checked,
+								},
+							});
+							if (!checked) {
+								setAllergyDetails("");
+							}
+						}}
+						containerClassName="selfcheckin-checkbox-label"
+					/>
 
 					{somaticData.allergies.hasAllergies && (
 						<div className="selfcheckin-suboptions">
-							<input
+							<DenteInput
 								type="text"
 								className="selfcheckin-input selfcheckin-input-sm"
 								placeholder="Укажите препараты или симптомы..."
@@ -286,41 +283,37 @@ export const SelfCheckinSomaticSection: React.FC<SelfCheckinSomaticSectionProps>
 						/>
 						2. Сердечно-сосудистая система
 					</div>
-					<label className="selfcheckin-checkbox-label">
-						<input
-							type="checkbox"
-							checked={somaticData.cardiovascular.hasRisk}
-							onChange={(e) =>
-								setSomaticData({
-									...somaticData,
-									cardiovascular: {
-										...somaticData.cardiovascular,
-										hasRisk: e.target.checked,
-									},
-								})
-							}
-						/>
-						<span>Гипертензия / Аритмия / ИБС / Инфаркт</span>
-					</label>
+					<DenteCheckbox
+						label="Гипертензия / Аритмия / ИБС / Инфаркт"
+						checked={somaticData.cardiovascular.hasRisk}
+						onCheckedChange={(checked) =>
+							setSomaticData({
+								...somaticData,
+								cardiovascular: {
+									...somaticData.cardiovascular,
+									hasRisk: checked,
+								},
+							})
+						}
+						containerClassName="selfcheckin-checkbox-label"
+					/>
 					{somaticData.cardiovascular.hasRisk && (
 						<div className="selfcheckin-suboptions">
-							<label className="selfcheckin-checkbox-label">
-								<input
-									type="checkbox"
-									checked={somaticData.cardiovascular.pacemaker}
-									onChange={(e) =>
-										setSomaticData({
-											...somaticData,
-											cardiovascular: {
-												...somaticData.cardiovascular,
-												pacemaker: e.target.checked,
-											},
-										})
-									}
-								/>
-								<span>Установлен кардиостимулятор (ЭКС)</span>
-							</label>
-							<input
+							<DenteCheckbox
+								label="Установлен кардиостимулятор (ЭКС)"
+								checked={somaticData.cardiovascular.pacemaker}
+								onCheckedChange={(checked) =>
+									setSomaticData({
+										...somaticData,
+										cardiovascular: {
+											...somaticData.cardiovascular,
+											pacemaker: checked,
+										},
+									})
+								}
+								containerClassName="selfcheckin-checkbox-label"
+							/>
+							<DenteInput
 								type="text"
 								className="selfcheckin-input selfcheckin-input-sm"
 								placeholder="Обычные показатели АД (например 140/90)..."
@@ -340,27 +333,23 @@ export const SelfCheckinSomaticSection: React.FC<SelfCheckinSomaticSectionProps>
 						/>
 						3. Свертываемость крови и антикоагулянты
 					</div>
-					<label className="selfcheckin-checkbox-label">
-						<input
-							type="checkbox"
-							checked={somaticData.coagulation.onAnticoagulants}
-							onChange={(e) =>
-								setSomaticData({
-									...somaticData,
-									coagulation: {
-										...somaticData.coagulation,
-										onAnticoagulants: e.target.checked,
-										hasBleedingDisorder: e.target.checked,
-									},
-								})
-							}
-						/>
-						<span>
-							Прием кроверазжижающих (Ксарелто, Варфарин, Аспирин)
-						</span>
-					</label>
+					<DenteCheckbox
+						label="Прием кроверазжижающих (Ксарелто, Варфарин, Аспирин)"
+						checked={somaticData.coagulation.onAnticoagulants}
+						onCheckedChange={(checked) =>
+							setSomaticData({
+								...somaticData,
+								coagulation: {
+									...somaticData.coagulation,
+									onAnticoagulants: checked,
+									hasBleedingDisorder: checked,
+								},
+							})
+						}
+						containerClassName="selfcheckin-checkbox-label"
+					/>
 					{somaticData.coagulation.onAnticoagulants && (
-						<input
+						<DenteInput
 							type="text"
 							className="selfcheckin-input selfcheckin-input-sm"
 							placeholder="Название препарата и дозировка..."
@@ -380,38 +369,34 @@ export const SelfCheckinSomaticSection: React.FC<SelfCheckinSomaticSectionProps>
 						4. Диабет / Беременность
 					</div>
 					<div className="selfcheckin-suboptions-row">
-						<label className="selfcheckin-checkbox-label">
-							<input
-								type="checkbox"
-								checked={somaticData.diabetes.hasDiabetes}
-								onChange={(e) =>
-									setSomaticData({
-										...somaticData,
-										diabetes: {
-											...somaticData.diabetes,
-											hasDiabetes: e.target.checked,
-										},
-									})
-								}
-							/>
-							<span>Сахарный диабет</span>
-						</label>
-						<label className="selfcheckin-checkbox-label">
-							<input
-								type="checkbox"
-								checked={somaticData.pregnancy.isPregnantOrLactating}
-								onChange={(e) =>
-									setSomaticData({
-										...somaticData,
-										pregnancy: {
-											...somaticData.pregnancy,
-											isPregnantOrLactating: e.target.checked,
-										},
-									})
-								}
-							/>
-							<span>Беременность / Лактация</span>
-						</label>
+						<DenteCheckbox
+							label="Сахарный диабет"
+							checked={somaticData.diabetes.hasDiabetes}
+							onCheckedChange={(checked) =>
+								setSomaticData({
+									...somaticData,
+									diabetes: {
+										...somaticData.diabetes,
+										hasDiabetes: checked,
+									},
+								})
+							}
+							containerClassName="selfcheckin-checkbox-label"
+						/>
+						<DenteCheckbox
+							label="Беременность / Лактация"
+							checked={somaticData.pregnancy.isPregnantOrLactating}
+							onCheckedChange={(checked) =>
+								setSomaticData({
+									...somaticData,
+									pregnancy: {
+										...somaticData.pregnancy,
+										isPregnantOrLactating: checked,
+									},
+								})
+							}
+							containerClassName="selfcheckin-checkbox-label"
+						/>
 					</div>
 				</div>
 			</div>

@@ -66,8 +66,8 @@ describe("1. EgiszRemdHubModal — UKEP Signing Studio (Order 947n and 63-FZ)", 
 			"Contains view tab for clinical record sheet",
 		);
 		assert.ok(
-			html.includes("HL7 CDA R2 XML"),
-			"Contains view tab for CDA XML",
+			html.includes("Электронный документ"),
+			"Contains view tab for electronic document",
 		);
 	});
 
@@ -82,7 +82,7 @@ describe("1. EgiszRemdHubModal — UKEP Signing Studio (Order 947n and 63-FZ)", 
 		);
 
 		assert.ok(
-			html.includes("Подписать пакет (Врач и клиника)"),
+			html.includes("Подписать пакет (врач и клиника)"),
 			"Contains 1-click Doctor + Clinic dual signing button",
 		);
 		assert.ok(

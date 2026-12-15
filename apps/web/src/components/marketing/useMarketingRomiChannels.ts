@@ -4,12 +4,10 @@
  */
 
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { z } from "zod";
 import { showToast } from "../GlobalToast.js";
 import {
 	type AdvertisingChannelInput,
 	type AdvertisingChannelMetric,
-	advertisingChannelInputSchema,
 	buildAdvertisingChannelMetric,
 	calculateMarketingRomiSummary,
 	aggregateCrmMarketingMetrics,
@@ -19,18 +17,17 @@ import {
 } from "@dental/shared";
 import { formatAppointmentsCount } from "./MarketingRomiKpiStrip.js";
 import { logger } from "../../utils/logger.js";
-import { isPlainRecord, parseJsonEnvelope } from "../../lib/apiResponseHandler.js";
+import { isPlainRecord } from "../../lib/apiResponseHandler.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
+import {
+	fetchMarketingRomiChannelsApi,
+	saveMarketingRomiCampaignsApi,
+} from "../../services/marketingApi.js";
 import { useOptionalAppLogicContext, type AppLogicContextType } from "../../contexts/AppLogicContext.js";
 import { DEFAULT_DENTE_CHANNELS } from "./marketingRomiPresets.js";
 import type { RomiFieldKey } from "./MarketingRomiTableRow.js";
 
 type CrmMetricsInput = Parameters<typeof aggregateCrmMarketingMetrics>[0];
-
-const romiChannelsResponseSchema = z.object({
-	channels: z.array(advertisingChannelInputSchema).optional(),
-});
 
 function readStringField(obj: Record<string, unknown>, key: string): string | undefined {
 	const val = obj[key];
@@ -160,17 +157,8 @@ export function useMarketingRomiChannels() {
 		const idempotencyKey = retryKey ?? generateUuidV7();
 		persistKeyRef.current = idempotencyKey;
 		try {
-			const headers = {
-				"Content-Type": "application/json",
-				...denteClinicalMutationHeaders({ "Idempotency-Key": idempotencyKey }),
-			};
-			fetch("/api/marketing/campaigns", {
-				method: "POST",
-				headers,
-				body: JSON.stringify({ channels: updated, campaigns: updated }),
-			})
-				.then((res) => {
-					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			saveMarketingRomiCampaignsApi(updated, { idempotencyKey })
+				.then(() => {
 					if (persistKeyRef.current === idempotencyKey) persistKeyRef.current = null;
 				})
 				.catch((err) => {
@@ -246,14 +234,10 @@ export function useMarketingRomiChannels() {
 	);
 
 	const loadRomiFromServer = useCallback(() => {
-		fetch("/api/marketing/romi", { headers: denteClinicalReadHeaders() })
-			.then(async (res) => {
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				return parseJsonEnvelope(res, romiChannelsResponseSchema, "Ошибка чтения каналов ROMI");
-			})
-			.then((parsed) => {
-				if (Array.isArray(parsed.channels)) {
-					setChannels(parsed.channels);
+		fetchMarketingRomiChannelsApi()
+			.then((loadedChannels) => {
+				if (Array.isArray(loadedChannels)) {
+					setChannels(loadedChannels);
 				}
 			})
 			.catch((err) => {
@@ -276,10 +260,7 @@ export function useMarketingRomiChannels() {
 			customBudgetsKopecks,
 		});
 		persistChannels(aggregated);
-		fetch("/api/marketing/romi", { headers: denteClinicalReadHeaders() })
-			.then((res) => {
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			})
+		fetchMarketingRomiChannelsApi()
 			.catch((err) => {
 				logger.error("[useMarketingRomiChannels] Sync error:", err);
 				showToast("Не удалось синхронизировать метрики ROMI", "error", 6000, {

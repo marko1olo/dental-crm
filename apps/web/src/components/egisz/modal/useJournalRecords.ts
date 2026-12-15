@@ -3,10 +3,9 @@
  * Mandate 8b compliant (<= 120 lines). Mandate 8f Real Persistence.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { showToast } from "../../GlobalToast";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { dispatchEgiszOutboxApi } from "../../../services/egiszApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { EgiszClinicInfo } from "../egiszRemdEngine";
 import { type RemdDocumentRecord, type RemdDocumentStatus } from "../egiszJournalData";
@@ -24,11 +23,15 @@ export function useJournalRecords(
 	const [journalFilter, setJournalFilter] = useState<RemdDocumentStatus | "all">(initialFilter || "all");
 	const [selectedJournalId, setSelectedJournalId] = useState<string>(initialSelectedId || (initialRecords?.[0]?.id || ""));
 
+	const clinicRef = useRef<EgiszClinicInfo>(clinic);
+	clinicRef.current = clinic;
+	const clinicKey = `${clinic.clinicName}|${clinic.clinicInn}|${clinic.clinicOgrn}`;
+
 	useEffect(() => {
 		if (!isOpen) return;
 		let isMounted = true;
 		setIsLoadingJournal(true);
-		fetchOutboxRecordsFromBackend(clinic)
+		fetchOutboxRecordsFromBackend(clinicRef.current)
 			.then((outboxDocs) => {
 				if (!isMounted) return;
 				setRecords(outboxDocs || []);
@@ -41,7 +44,7 @@ export function useJournalRecords(
 				showToast("Не удалось загрузить журнал РЭМД с сервера", "error");
 			});
 		return () => { isMounted = false; };
-	}, [isOpen, clinic]);
+	}, [isOpen, clinicKey]);
 
 	useEffect(() => {
 		if (!selectedJournalId && records.length > 0) {
@@ -67,25 +70,7 @@ export function useJournalRecords(
 	const handleBatchSendShift = useCallback(async (setIsSending: (v: boolean) => void) => {
 		setIsSending(true);
 		try {
-			const res = await fetch("/api/egisz/outbox/dispatch", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-			});
-			if (!res.ok) {
-				let serverMsg = "";
-				try {
-					const rawErr: unknown = await res.json();
-					if (typeof rawErr === "object" && rawErr !== null && "message" in rawErr && typeof rawErr.message === "string") {
-						serverMsg = rawErr.message;
-					}
-				} catch (parseErr) {
-					clientLogger.warn("[useJournalRecords] Не удалось разобрать ответ ошибки диспетчера ЕГИСЗ:", parseErr);
-				}
-				throw new Error(serverMsg || `Ошибка сервера (${res.status})`);
-			}
+			await dispatchEgiszOutboxApi();
 			const outboxDocs = await fetchOutboxRecordsFromBackend(clinic);
 			setRecords(outboxDocs || []);
 			showToast("Пакетная отправка очереди ЕГИСЗ запущена на сервере", "success");

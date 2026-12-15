@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { DenteCheckbox, DenteDateInput } from "../../ui";
 import { minutesToTime, timeToMinutes } from "./constants";
 import type { CommunicationSettings } from "./types";
 
@@ -13,6 +14,21 @@ export function DeliverySettingsSection({
 	busy,
 	saveSettings,
 }: DeliverySettingsSectionProps) {
+	const [quietStart, setQuietStart] = useState(() =>
+		minutesToTime(settings?.quietHoursStartMinute ?? 0),
+	);
+	const [quietEnd, setQuietEnd] = useState(() =>
+		minutesToTime(settings?.quietHoursEndMinute ?? 0),
+	);
+
+	useEffect(() => {
+		setQuietStart(minutesToTime(settings?.quietHoursStartMinute ?? 0));
+	}, [settings?.quietHoursStartMinute]);
+
+	useEffect(() => {
+		setQuietEnd(minutesToTime(settings?.quietHoursEndMinute ?? 0));
+	}, [settings?.quietHoursEndMinute]);
+
 	return (
 		<>
 			{/* ── Правила ───────────────────────────────────────────────────── */}
@@ -31,14 +47,13 @@ export function DeliverySettingsSection({
 					</p>
 
 					<div className="ops-toolbar">
-						<span className="ops-field">
-							<label htmlFor="quiet-start">Тихие часы с</label>
-							<input
+						<div className="ops-field w-[150px]">
+							<DenteDateInput
 								id="quiet-start"
-								type="time"
-								defaultValue={minutesToTime(
-									settings?.quietHoursStartMinute ?? 0,
-								)}
+								mode="time"
+								label="Тихие часы с"
+								value={quietStart}
+								onChange={setQuietStart}
 								onBlur={(event) => {
 									const minutes = timeToMinutes(event.target.value);
 									if (
@@ -49,13 +64,14 @@ export function DeliverySettingsSection({
 									}
 								}}
 							/>
-						</span>
-						<span className="ops-field">
-							<label htmlFor="quiet-end">до</label>
-							<input
+						</div>
+						<div className="ops-field w-[150px]">
+							<DenteDateInput
 								id="quiet-end"
-								type="time"
-								defaultValue={minutesToTime(settings?.quietHoursEndMinute ?? 0)}
+								mode="time"
+								label="до"
+								value={quietEnd}
+								onChange={setQuietEnd}
 								onBlur={(event) => {
 									const minutes = timeToMinutes(event.target.value);
 									if (
@@ -66,24 +82,22 @@ export function DeliverySettingsSection({
 									}
 								}}
 							/>
-						</span>
+						</div>
 					</div>
 
-					<label className="ops-checkbox" htmlFor="reminders-enabled">
-						<input
+					<div className="mt-2">
+						<DenteCheckbox
 							id="reminders-enabled"
-							type="checkbox"
 							checked={settings?.appointmentReminderEnabled ?? false}
 							disabled={busy}
-							onChange={(event) =>
+							onCheckedChange={(checked) =>
 								void saveSettings({
-									appointmentReminderEnabled: event.target.checked,
+									appointmentReminderEnabled: checked,
 								})
 							}
-						/>{" "}
-						Напоминать о приёме автоматически за{" "}
-						{(settings?.appointmentReminderLeadHours ?? []).join(", ")} ч
-					</label>
+							label={`Напоминать о приёме автоматически за ${(settings?.appointmentReminderLeadHours ?? []).join(", ")} ч`}
+						/>
+					</div>
 					{settings?.appointmentReminderEnabled ? null : (
 						<p className="ops-hint">
 							Пока выключено. Для включения нужен активный шаблон с назначением

@@ -25,7 +25,7 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 	onGoToSchedule,
 }) => {
 	return (
-		<header className="mobile-messenger-header">
+		<div className="mobile-messenger-header">
 			<div className="mobile-messenger-header-top">
 				<div className="mobile-messenger-title-group">
 					<h1 className="mobile-messenger-title">Связь с пациентами</h1>
@@ -69,11 +69,12 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 				value={activeSection}
 				onChange={setActiveSection}
 				ariaLabel="Разделы коммуникаций"
-				className="w-full [&_[role=tablist]]:w-full [&_[role=tab]]:flex-1 [&_[role=tab]]:px-1.5 [&_[role=tab]]:text-xs"
+				className="w-full [&_[role=tablist]]:w-full [&_[role=tab]]:flex-1 [&_[role=tab]]:min-w-0 [&_[role=tab]]:px-1 [&_[role=tab]]:text-[11px] [&_[role=tab]]:gap-1"
 				options={[
 					{
 						value: "dialogs",
 						label: "Диалоги",
+						shortLabel: "Чаты",
 						...(dialogsCount > 0 ? { count: dialogsCount } : {}),
 						testId: "tab-mobile-dialogs",
 					},
@@ -102,6 +103,6 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 					},
 				]}
 			/>
-		</header>
+		</div>
 	);
 };

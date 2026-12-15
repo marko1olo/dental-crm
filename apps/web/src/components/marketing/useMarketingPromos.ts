@@ -10,25 +10,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../GlobalToast";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../lib/denteRequestHeaders";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	createMarketingPromoApi,
+	fetchMarketingPromosApi,
+	toggleMarketingPromoStatusApi,
+} from "../../services/marketingApi";
 import { DEFAULT_MARKETING_PROMOS } from "./marketingPresets";
 import type { MarketingPromo } from "./marketingTypes";
-
-function isMarketingPromo(value: unknown): value is MarketingPromo {
-	return (
-		isPlainRecord(value) &&
-		typeof value.id === "string" &&
-		typeof value.title === "string" &&
-		typeof value.promoCode === "string" &&
-		(value.status === "active" || value.status === "archived")
-	);
-}
 
 export function useMarketingPromos() {
 	const isDemo = isDemoShowcaseMode();
@@ -45,15 +35,7 @@ export function useMarketingPromos() {
 		let cancelled = false;
 		async function loadPromosFromServer() {
 			try {
-				const res = await fetch("/api/marketing/promos", {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) {
-					throw new Error(`HTTP ${res.status}`);
-				}
-				const raw: unknown = await res.json();
-				const payload = unwrapApiEnvelope(raw);
-				const list = isPlainRecord(payload) && Array.isArray(payload.promos) ? payload.promos.filter(isMarketingPromo) : [];
+				const list = await fetchMarketingPromosApi();
 				if (cancelled || list.length === 0) return;
 				setPromos(list);
 				setSelectedPromoId((prev) => prev || list[0]?.id || "");
@@ -84,17 +66,7 @@ export function useMarketingPromos() {
 			prev.map((p) => (p.id === promoId ? { ...p, status: nextStatus } : p)),
 		);
 
-		fetch(`/api/marketing/promos/${encodeURIComponent(promoId)}/status`, {
-			method: "PATCH",
-			headers: {
-				"Content-Type": "application/json",
-				...denteClinicalMutationHeaders({ "Idempotency-Key": idempotencyKey }),
-			},
-			body: JSON.stringify({ status: nextStatus }),
-		})
-			.then((res) => {
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			})
+		toggleMarketingPromoStatusApi(promoId, nextStatus, { idempotencyKey })
 			.catch((err) => {
 				clientLogger.error("[useMarketingPromos] Ошибка смены статуса акции:", err);
 				setPromos((prev) =>
@@ -120,17 +92,7 @@ export function useMarketingPromos() {
 			return newPromo.id;
 		});
 
-		fetch("/api/marketing/promos", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				...denteClinicalMutationHeaders({ "Idempotency-Key": idempotencyKey }),
-			},
-			body: JSON.stringify(newPromo),
-		})
-			.then((res) => {
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			})
+		createMarketingPromoApi(newPromo, { idempotencyKey })
 			.catch((err) => {
 				clientLogger.error("[useMarketingPromos] Ошибка сохранения новой акции:", err);
 				setPromos(previousPromos);

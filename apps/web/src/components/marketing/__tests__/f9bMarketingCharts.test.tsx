@@ -151,7 +151,7 @@ describe("F9-B Marketing & ROMI Charts (6G Verification)", () => {
 		assert.ok(!(/\sdisabled(?==|[\s>])/.test(html)));
 	});
 
-	test("MarketingRomiTable рендерит честный EmptyState в боевом режиме без данных и график ROMI в демо-режиме без дубля модалки", () => {
+	test("MarketingRomiTable рендерит честный EmptyState в боевом режиме без данных и график окупаемости в демо-режиме без дубля модалки или англицизма ROMI", () => {
 		setRuntimeDemoMode(false);
 		const emptyHtml = renderToString(<MarketingRomiTable />);
 		assert.ok(emptyHtml.includes("marketing-romi-table-section"));
@@ -159,7 +159,8 @@ describe("F9-B Marketing & ROMI Charts (6G Verification)", () => {
 
 		setRuntimeDemoMode(true);
 		const html = renderToString(<MarketingRomiTable />);
-		assert.ok(html.includes("Окупаемость рекламных каналов (ROMI)"), "Рендерит карточку графика ROMI");
+		assert.ok(html.includes("Окупаемость рекламных каналов"), "Рендерит карточку графика окупаемости");
+		assert.ok(!html.includes("ROMI"), "Англицизм ROMI запрещён в видимом UI маркетинга");
 		assert.ok(html.includes("Итого по всем каналам:"), "Итоги в sentence case");
 		assert.ok(!html.includes("ИТОГО ПО ВСЕМ КАНАЛАМ"), "ALL CAPS в таблице запрещён");
 		assert.ok(!html.includes("marketing-roi-modal-overlay"), "Дубль модалки MarketingDashboardView удалён");

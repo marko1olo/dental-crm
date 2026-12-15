@@ -69,7 +69,7 @@ export function MarketingRomiTableFooter({ summary }: MarketingRomiTableFooterPr
 					</strong>
 				</span>
 				<DenteBadge tone={totalTone} className="tabular-nums font-mono">
-					ROMI: {summary.overallRomiFormatted}
+					Окупаемость: {summary.overallRomiFormatted}
 				</DenteBadge>
 			</div>
 		</div>

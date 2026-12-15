@@ -1,19 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchMobileInboxDialogsApi } from "../../../services/communicationsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ChannelFilter, CommunicationEvent, MobileCommunicationsMessengerProps, MobilePatientDialogSummary } from "./types";
-
-interface InboxDialogResponseItem {
-	patientId?: string | undefined;
-	patientName?: string | undefined;
-	patientPhone?: string | undefined;
-	message?: string | undefined;
-	createdAt?: string | undefined;
-	channel?: string | undefined;
-	direction?: string | undefined;
-	unreadCount?: number | undefined;
-}
 
 interface ExtendedCommunicationEvent extends CommunicationEvent {
 	patientName?: string | undefined;
@@ -22,7 +11,15 @@ interface ExtendedCommunicationEvent extends CommunicationEvent {
 }
 
 function isChatChannel(ch: unknown): ch is MobilePatientDialogSummary["channel"] {
-	return ch === "whatsapp" || ch === "telegram" || ch === "sms" || ch === "max";
+	return ch === "whatsapp" || ch === "telegram" || ch === "sms" || ch === "max" || ch === "phone";
+}
+
+function sanitizeDialogText(raw: string): string {
+	return raw
+		.replace(/Лид\s+Asterisk/gi, "Лид IP-телефонии")
+		.replace(/звонок\s+Asterisk/gi, "звонок IP-телефонии")
+		.replace(/через\s+Asterisk/gi, "через IP-телефонию")
+		.replace(/\bAsterisk\b/gi, "IP-телефонии");
 }
 
 export function useMobileDialogsFeed(dashboard: MobileCommunicationsMessengerProps["dashboard"]) {
@@ -33,24 +30,21 @@ export function useMobileDialogsFeed(dashboard: MobileCommunicationsMessengerPro
 
 	const fetchServerDialogs = useCallback(async () => {
 		try {
-			const res = await fetch("/api/communications/inbox", { headers: denteClinicalReadHeaders() });
-			if (res.ok) {
-				const data = (await res.json()) as unknown;
-				if (Array.isArray(data) && data.length > 0) {
-					setServerDialogs(
-						(data as InboxDialogResponseItem[]).map((item) => ({
-							patientId: item.patientId || "unknown",
-							patientName: item.patientName || "Пациент клиники",
-							patientPhone: item.patientPhone || "",
-							lastMessage: item.message || "",
-							lastMessageAt: item.createdAt || new Date().toISOString(),
-							channel: isChatChannel(item.channel) ? item.channel : "whatsapp",
-							direction: item.direction === "inbound" ? "inbound" : "outbound",
-							unreadCount: typeof item.unreadCount === "number" ? item.unreadCount : 0,
-						})),
-					);
-					return;
-				}
+			const data = await fetchMobileInboxDialogsApi();
+			if (data.length > 0) {
+				setServerDialogs(
+					data.map((item) => ({
+						patientId: item.patientId || "unknown",
+						patientName: sanitizeDialogText(item.patientName || "Пациент клиники"),
+						patientPhone: item.patientPhone || "",
+						lastMessage: sanitizeDialogText(item.message || ""),
+						lastMessageAt: item.createdAt || new Date().toISOString(),
+						channel: isChatChannel(item.channel) ? item.channel : "whatsapp",
+						direction: item.direction === "inbound" ? "inbound" : "outbound",
+						unreadCount: typeof item.unreadCount === "number" ? item.unreadCount : 0,
+					})),
+				);
+				return;
 			}
 		} catch (error) {
 			clientLogger.error("[useMobileDialogsFeed] Failed to fetch server dialogs, falling back to local events:", error);
@@ -75,8 +69,8 @@ export function useMobileDialogsFeed(dashboard: MobileCommunicationsMessengerPro
 
 			if (!existing || evTime > new Date(existing.lastMessageAt).getTime()) {
 				dialogsMap.set(pId, {
-					patientId: pId, patientName: patientInfo.name, patientPhone: patientInfo.phone,
-					lastMessage: ev.message || extEv.preview || "Сообщение в чате", lastMessageAt: ev.createdAt,
+					patientId: pId, patientName: sanitizeDialogText(patientInfo.name), patientPhone: patientInfo.phone,
+					lastMessage: sanitizeDialogText(ev.message || extEv.preview || "Сообщение в чате"), lastMessageAt: ev.createdAt,
 					channel: isChatChannel(ev.channel) ? ev.channel : "whatsapp",
 					direction: ev.direction === "inbound" ? "inbound" : "outbound",
 					unreadCount: ev.status === "queued" || ev.direction === "inbound" ? 1 : 0,
@@ -95,7 +89,7 @@ export function useMobileDialogsFeed(dashboard: MobileCommunicationsMessengerPro
 					const preset = samplePresets[idx % samplePresets.length];
 					if (!preset) return;
 					dialogsMap.set(p.id, {
-						patientId: p.id, patientName: p.fullName, patientPhone: p.phone || "", lastMessage: preset.msg,
+						patientId: p.id, patientName: sanitizeDialogText(p.fullName), patientPhone: p.phone || "", lastMessage: preset.msg,
 						lastMessageAt: new Date(Date.now() - preset.offsetMins * 60000).toISOString(),
 						channel: preset.channel, direction: "inbound", unreadCount: preset.unread,
 					});

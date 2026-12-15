@@ -104,7 +104,7 @@ export const MobileSelfCheckinModal: React.FC<MobileSelfCheckinModalProps> = ({
 			scopeToContainer
 		>
 		<div className="selfcheckin-modal-backdrop" onClick={handleModalClose}>
-			<AuthArtBackground overlayAlpha={0.35} />
+			<AuthArtBackground overlayAlpha={0.97} />
 			<div
 				className="selfcheckin-modal-window"
 				onClick={(e) => e.stopPropagation()}

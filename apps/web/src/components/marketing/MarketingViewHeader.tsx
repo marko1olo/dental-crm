@@ -10,11 +10,12 @@ import React from "react";
 import { Megaphone, Plus, BarChart3, Tag, TrendingUp, Users } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
+import { DenteSelect } from "../ui/DenteSelect";
 
 export type MarketingTab = "promos" | "recalls" | "romi" | "analytics";
 
 export const MARKETING_TABS = [
-	{ id: "romi" as const, label: "Аналитика и ROMI", title: "Окупаемость рекламы и каналов (ROMI)", testId: "tab-nav-romi", Icon: BarChart3 },
+	{ id: "romi" as const, label: "Окупаемость рекламы", title: "Окупаемость рекламы и каналов", testId: "tab-nav-romi", Icon: BarChart3 },
 	{ id: "promos" as const, label: "Промокоды", title: "Акции и промокоды", testId: "tab-nav-promos", Icon: Tag },
 	{ id: "analytics" as const, label: "Воронка лидов", title: "Сквозная аналитика и воронка", testId: "tab-nav-analytics", Icon: TrendingUp },
 	{ id: "recalls" as const, label: "Журнал напоминаний", title: "Плановый профосмотр или возврат пациентов", testId: "tab-nav-recalls", Icon: Users },
@@ -32,19 +33,16 @@ export function MarketingViewHeader({
 	onOpenNewPromoModal,
 }: MarketingViewHeaderProps) {
 	return (
-		<div className="marketing-header-row min-h-[48px] mb-3 pr-12 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
-			<div className="marketing-header-title-wrap flex items-center gap-2.5 min-w-0 flex-1 sm:flex-initial">
+		<div className="marketing-header-row min-h-[48px] mb-3 flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--line)]">
+			<div className="marketing-header-title-wrap flex items-center gap-2.5 min-w-0 shrink-0">
 				<div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
 					<Megaphone size={18} aria-hidden="true" />
 				</div>
 				<div className="min-w-0">
-					<h2 className="marketing-header-title text-[15px] sm:text-lg font-semibold tracking-tight text-[var(--ink)] leading-tight" title="Маркетинг и акции клиники">
+					<h2 className="marketing-header-title text-[15px] sm:text-base font-semibold tracking-tight text-[var(--ink)] leading-tight" title="Маркетинг и акции клиники">
 						Акции и реклама клиники
 					</h2>
 				</div>
-				<span className="hidden sm:inline-flex shrink-0">
-					<span className="status-pill status-confirmed">активен</span>
-				</span>
 			</div>
 
 			{activeTab === "promos" && (
@@ -63,7 +61,23 @@ export function MarketingViewHeader({
 				</div>
 			)}
 
-			<nav className="w-full sm:w-auto order-3 sm:order-2 overflow-x-auto no-scrollbar" aria-label="Разделы маркетинга">
+			<div className="w-full sm:hidden order-3">
+				<DenteSelect
+					ariaLabel="Разделы маркетинга"
+					value={activeTab}
+					onChange={(val) => {
+						if (val === "romi" || val === "promos" || val === "analytics" || val === "recalls") {
+							onSelectTab(val);
+						}
+					}}
+					options={MARKETING_TABS.map(({ id, label }) => ({
+						value: id,
+						label,
+					}))}
+				/>
+			</div>
+
+			<nav className="hidden sm:block min-w-0 flex-1 order-3 sm:order-2 overflow-x-auto no-scrollbar" aria-label="Разделы маркетинга">
 				<DenteSegmented
 					size="sm"
 					value={activeTab}

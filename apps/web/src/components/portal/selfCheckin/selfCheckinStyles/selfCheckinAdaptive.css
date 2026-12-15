@@ -13,11 +13,21 @@
 		max-width: 100vw;
 	}
 	.selfcheckin-header {
-		padding: 0.875rem 1rem;
+		padding: 0.45rem 0.75rem;
+	}
+	.selfcheckin-steps-bar {
+		padding: 0.35rem 0.75rem;
 	}
 	.selfcheckin-content {
-		padding: 1rem;
+		padding: 0.45rem 0.75rem;
 		overflow-x: clip;
+	}
+	.selfcheckin-welcome-card {
+		padding: 0.45rem 0.65rem;
+		gap: 0.5rem;
+	}
+	.selfcheckin-step-box {
+		gap: 0.25rem;
 	}
 	.selfcheckin-quick-allergies-grid {
 		grid-template-columns: 1fr;

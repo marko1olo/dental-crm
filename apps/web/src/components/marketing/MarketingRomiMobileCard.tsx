@@ -4,11 +4,12 @@
  */
 
 import React from "react";
-import { X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { type AdvertisingChannelMetric, kopecksToRubles } from "@dental/shared";
 import type { RomiFieldKey } from "./MarketingRomiTableRow.js";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteBadge } from "../ui/DenteBadge";
+import { DenteInput } from "../ui/DenteInput";
 import { DenteMoney } from "../ui/DenteMoney";
 
 export interface MarketingRomiMobileCardProps {
@@ -49,48 +50,48 @@ export function MarketingRomiMobileCard({
 					</div>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
-					<DenteBadge tone={badgeTone} className="tabular-nums font-mono">ROMI: {metric.romiFormatted}</DenteBadge>
+					<DenteBadge tone={badgeTone} className="tabular-nums font-mono">Окупаемость: {metric.romiFormatted}</DenteBadge>
 					<DenteButton
 						variant="ghost"
 						size="sm"
 						onClick={() => onRemoveChannel(metric.id)}
-						className="romi-delete-btn max-md:min-w-[44px] max-md:min-h-[44px] !px-0"
-						title={`Удалить ${metric.nameRu}`}
-						aria-label={`Удалить ${metric.nameRu}`}
-						leftIcon={<X className="w-4 h-4" />}
+						className="romi-delete-btn max-md:!w-11 max-md:!h-11 max-md:!min-w-[44px] max-md:!min-h-[44px] !px-0 shrink-0"
+						title={`Удалить канал ${metric.nameRu}`}
+						aria-label={`Удалить канал ${metric.nameRu}`}
+						leftIcon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
 					/>
 				</div>
 			</div>
 
 			<div className="romi-mobile-card-grid">
 				<div className="romi-mobile-field">
-					<span className="romi-mobile-field-lbl">Потрачено (₽)</span>
-					<input
+					<DenteInput
+						label="Потрачено (₽)"
 						type="number"
 						value={spentVal}
 						onChange={(e) => onInputChange(metric.id, "spent", e.target.value)}
 						onBlur={() => onInputBlur(metric.id, "spent")}
-						className="romi-table-input w-full min-h-[44px]"
+						className="font-mono tabular-nums"
 					/>
 				</div>
 				<div className="romi-mobile-field">
-					<span className="romi-mobile-field-lbl">Первичных (чел)</span>
-					<input
+					<DenteInput
+						label="Первичных (чел.)"
 						type="number"
 						value={patientsVal}
 						onChange={(e) => onInputChange(metric.id, "patients", e.target.value)}
 						onBlur={() => onInputBlur(metric.id, "patients")}
-						className="romi-table-input w-full min-h-[44px]"
+						className="font-mono tabular-nums"
 					/>
 				</div>
 				<div className="romi-mobile-field">
-					<span className="romi-mobile-field-lbl">Выручка (₽)</span>
-					<input
+					<DenteInput
+						label="Выручка (₽)"
 						type="number"
 						value={revVal}
 						onChange={(e) => onInputChange(metric.id, "revenue", e.target.value)}
 						onBlur={() => onInputBlur(metric.id, "revenue")}
-						className="romi-table-input w-full min-h-[44px]"
+						className="font-mono tabular-nums"
 					/>
 				</div>
 				<div className="romi-mobile-field">

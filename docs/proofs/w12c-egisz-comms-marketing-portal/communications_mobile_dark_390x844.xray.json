@@ -1,0 +1,114 @@
+{
+  "metrics": {
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "isMobile": true
+    },
+    "theme": "dark",
+    "splashScreenDetected": false,
+    "horizontalOverflowPx": 0,
+    "topChromeHeightPx": 170,
+    "topChromeElements": [
+      {
+        "selector": "header.topbar.h-11.min-h-[44px]",
+        "top": 0,
+        "height": 52
+      },
+      {
+        "selector": "div.dente-segmented-bar.box-border.p-1",
+        "top": 118,
+        "height": 52
+      }
+    ],
+    "modalFooterClippedCount": 0,
+    "modalFooterClipped": [],
+    "crampedModalSectionsCount": 0,
+    "crampedModalSections": [],
+    "squeezedWorkSurfacesCount": 0,
+    "squeezedWorkSurfaces": [],
+    "primaryCtaCount": 0,
+    "modalPrimaryCtaCount": 0,
+    "workspacePrimaryCtaCount": 0,
+    "tableRowPrimaryButtonsCount": 0,
+    "tableRowPrimaryButtons": [],
+    "primaryCtas": [],
+    "duplicatePrimaryLabelsCount": 0,
+    "duplicatePrimaryLabels": [],
+    "duplicateCloseButtonsCount": 0,
+    "viewportClippedControlsCount": 0,
+    "viewportClippedControls": [],
+    "containerOverflowControlsCount": 0,
+    "containerOverflowControls": [],
+    "textCollisionsCount": 0,
+    "textCollisions": [],
+    "distinctFontSizesCount": 6,
+    "typographyBloatCount": 1,
+    "typographyBloat": [
+      {
+        "reason": "MICRO_FONT",
+        "text": "14",
+        "fontSize": 9,
+        "lineHeightRatio": 1,
+        "selector": "span[data-testid=\"notification-bell-badge\"].absolute.-top-1.5.-right-2"
+      }
+    ],
+    "styleBloatCount": 0,
+    "styleBloat": [],
+    "iconButtonsMissingLabelCount": 0,
+    "iconButtonsMissingLabel": [],
+    "lowContrastControlsCount": 0,
+    "lowContrastControls": [],
+    "clippedTextsCount": 0,
+    "clippedTexts": [],
+    "undersizedTargetsCount": 0,
+    "undersizedTargets": [],
+    "allCapsViolationsCount": 0,
+    "allCapsViolations": [],
+    "inputIconOverlapsCount": 0,
+    "inputIconOverlaps": [],
+    "rawMachineLeaks": [],
+    "darkModeWhiteBlobsCount": 0,
+    "darkModeWhiteBlobs": [],
+    "blueDarkCardsCount": 0,
+    "blueDarkCards": [],
+    "washedOutDarkTabsCount": 0,
+    "washedOutDarkTabs": [],
+    "blankTopVoidPx": 0,
+    "disabledCriticalCtasCount": 0,
+    "disabledCriticalCtas": [],
+    "brokenImagesCount": 0,
+    "brokenImages": [],
+    "duplicateSvgIdsCount": 0,
+    "duplicateSvgIds": [],
+    "stackedModalsCount": 0,
+    "modalOccludedByNavCount": 0,
+    "modalOccludedByNav": [],
+    "toastCoveringControlsCount": 0,
+    "toastCoveringControls": [],
+    "duplicateCardCodesCount": 0,
+    "duplicateCardCodes": [],
+    "toolbarHeightMismatchesCount": 0,
+    "toolbarHeightMismatches": [],
+    "overlappingControlsCount": 0,
+    "overlappingControls": [],
+    "fabOverlapsCount": 0,
+    "fabOverlaps": []
+  },
+  "report": {
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TYPOGRAPHY_BLOAT",
+        "message": "[communications mobile_dark] Избыточный/слипшийся шрифт (1 шт.): \"14\" (MICRO_FONT: 9px, lh=1).",
+        "hint": "Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px."
+      },
+      {
+        "code": "HEADER_STACK_OVERFLOW",
+        "message": "[communications mobile_dark] Многоэтажная шапка сверху 170px (лимит <= 125px).",
+        "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+      }
+    ],
+    "warnings": []
+  }
+}

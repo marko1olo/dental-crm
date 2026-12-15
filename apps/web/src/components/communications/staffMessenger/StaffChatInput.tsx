@@ -1,6 +1,6 @@
 import { Send } from "lucide-react";
 import type React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 import { StaffChatPresetsBar } from "./StaffChatPresetsBar";
 import type { StaffChatInputProps } from "./types";
 
@@ -28,13 +28,13 @@ export const StaffChatInput: React.FC<StaffChatInputProps> = ({
 			onSubmit={handleSubmit}
 			className="p-3 border-t border-[var(--line)] bg-[var(--paper-soft)]/60 flex items-center gap-2 select-none"
 		>
-			<input
+			<DenteInput
 				ref={inputRef}
 				type="text"
 				value={messageText}
 				onChange={(e) => onChangeMessageText(e.target.value)}
 				placeholder={`Сообщение в #${activeChannelName || "чат"}... (Enter для отправки)`}
-				className="flex-1 bg-[var(--paper)] border border-[var(--line)] rounded-xl px-3 py-2 text-xs text-[var(--ink)] placeholder-[var(--muted)] focus:outline-none focus:border-[var(--primary)] min-h-[44px]"
+				containerClassName="flex-1 min-w-0"
 				data-testid="staff-chat-input"
 			/>
 			<DenteButton

@@ -85,7 +85,7 @@ export const PATIENT_CABINET_PRESET_ALEXEY: PatientPersonalCabinetData = {
 		{
 			id: "alert_cardio",
 			severity: "warning",
-			title: "КАРДИОВАСКУЛЯРНЫЙ РИСК: Артериальная гипертензия",
+			title: "Кардиоваскулярный риск: артериальная гипертензия",
 			message: "Лимит эпинефрина: не более 0.04 мг. Контроль АД перед операцией.",
 			recommendedAction: "Ультракаин Д-С 1:200 000 не более 4 карпул или Скандонест 3%.",
 			category: "cardio",

@@ -1,7 +1,11 @@
 import { type IntercomLocationItem, type StaffChatChannel, type StaffMemberPresenceItem } from "@dental/shared";
 import { useCallback, useState } from "react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	fetchStaffChatChannelsApi,
+	fetchStaffChatLocationsApi,
+	fetchStaffChatMembersApi,
+} from "../../../services/communicationsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { getDemoChannels, getDemoLocations } from "./staffMessengerDemoData";
 
@@ -15,17 +19,14 @@ export function useStaffChannels(cabinetNumber = "Каб. 1") {
 
 	const loadLocations = useCallback(async () => {
 		try {
-			const res = await fetch("/api/staff-chat/locations", { headers: getDenteAuthHeaders() });
-			if (res.ok) {
-				const data = await res.json();
-				if (Array.isArray(data.locations) && data.locations.length > 0) {
-					setLocations(data.locations);
-					const first = data.locations[0];
-					if (first && (!selectedLocation || selectedLocation === "Каб. 1")) {
-						setSelectedLocation(first.name);
-					}
-					return;
+			const loadedLocations = await fetchStaffChatLocationsApi();
+			if (loadedLocations.length > 0) {
+				setLocations(loadedLocations);
+				const first = loadedLocations[0];
+				if (first && (!selectedLocation || selectedLocation === "Каб. 1")) {
+					setSelectedLocation(first.name);
 				}
+				return;
 			}
 		} catch (e) {
 			clientLogger.error("Ошибка загрузки локаций:", e);
@@ -42,17 +43,14 @@ export function useStaffChannels(cabinetNumber = "Каб. 1") {
 	const loadChannels = useCallback(async () => {
 		try {
 			setIsLoading(true);
-			const res = await fetch("/api/staff-chat/channels", { headers: getDenteAuthHeaders() });
-			if (res.ok) {
-				const data = await res.json();
-				if (Array.isArray(data.channels) && data.channels.length > 0) {
-					setChannels(data.channels);
-					if (!activeChannelId) {
-						const defaultCh = data.channels.find((c: StaffChatChannel) => c.slug === "general") || data.channels[0];
-						if (defaultCh) setActiveChannelId(defaultCh.id);
-					}
-					return;
+			const loadedChannels = await fetchStaffChatChannelsApi();
+			if (loadedChannels.length > 0) {
+				setChannels(loadedChannels);
+				if (!activeChannelId) {
+					const defaultCh = loadedChannels.find((c: StaffChatChannel) => c.slug === "general") || loadedChannels[0];
+					if (defaultCh) setActiveChannelId(defaultCh.id);
 				}
+				return;
 			}
 			if (isDemoShowcaseMode()) {
 				const fallback = getDemoChannels();
@@ -73,11 +71,8 @@ export function useStaffChannels(cabinetNumber = "Каб. 1") {
 
 	const loadMembers = useCallback(async () => {
 		try {
-			const res = await fetch("/api/staff-chat/members", { headers: getDenteAuthHeaders() });
-			if (res.ok) {
-				const data = await res.json();
-				if (Array.isArray(data.members)) setMembers(data.members);
-			}
+			const loadedMembers = await fetchStaffChatMembersApi();
+			setMembers(loadedMembers);
 		} catch (e) {
 			clientLogger.error("Ошибка загрузки сотрудников:", e);
 		}

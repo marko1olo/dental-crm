@@ -1,4 +1,4 @@
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 import { CampaignAudienceFilter, CampaignQuickPresets } from "./CampaignAudienceFilter.js";
 import { type TemplateOption, type TemplateVariable, channelLabels } from "./types.js";
 
@@ -32,24 +32,29 @@ export function CampaignEditor({
 						}}
 					/>
 					<div className="ops-toolbar">
-						<span className="ops-field ops-field--grow">
-							<label htmlFor="campaign-title">Название</label>
-							<input
-								id="campaign-title" type="text" value={title}
-								onChange={(e) => setTitle(e.target.value)} placeholder="Приглашение на осмотр"
+						<div className="ops-field ops-field--grow min-w-[200px]">
+							<DenteInput
+								id="campaign-title"
+								label="Название"
+								type="text"
+								value={title}
+								onChange={(e) => setTitle(e.target.value)}
+								placeholder="Приглашение на осмотр"
 							/>
-						</span>
-						<span className="ops-field">
-							<label htmlFor="campaign-template">Шаблон</label>
-							<select id="campaign-template" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
-								<option value="">Выберите шаблон</option>
-								{templates.map((template) => (
-									<option key={template.id} value={template.id}>
-										{template.title} · {channelLabels[template.channel] ?? template.channel}
-									</option>
-								))}
-							</select>
-						</span>
+						</div>
+						<div className="ops-field min-w-[200px]">
+							<DenteSelect
+								id="campaign-template"
+								label="Шаблон"
+								value={templateId}
+								placeholder="Выберите шаблон"
+								options={templates.map((template) => ({
+									value: template.id,
+									label: `${template.title} · ${channelLabels[template.channel] ?? template.channel}`,
+								}))}
+								onChange={setTemplateId}
+							/>
+						</div>
 						<CampaignAudienceFilter
 							scope={scope} setScope={setScope}
 							monthsSinceVisit={monthsSinceVisit} setMonthsSinceVisit={setMonthsSinceVisit}

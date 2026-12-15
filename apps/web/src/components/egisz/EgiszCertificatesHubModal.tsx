@@ -7,15 +7,21 @@ import { SAMPLE_REMD_JOURNAL_RECORDS } from "./egiszJournalData";
 import { generateFnsTaxCertificatePrintHtml, generateMedicalRecordExtractPrintHtml } from "./egiszRemdPrintTemplates";
 import { SAMPLE_FNS_TAX_1151156_PRESET } from "./sampleFnsTaxPreset";
 import type { FnsTaxPaymentItem } from "./cdaR2/fnsTaxTypes";
-import { formatKopecksToRubles } from "@dental/shared";
+import { formatKopecksRu } from "@dental/shared";
 import { TaxDeductionCertificateModal } from "../documents/DocumentsStudioModal";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import { useAppStore } from "../../store/appStore";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { readOptionalStringProp } from "../../utils/typeGuards";
-import { DenteButton, DenteSegmented, ResponsiveModalSurface } from "../ui";
+import { DenteButton, DenteMoney, DenteSegmented, DenteSelect, ResponsiveModalSurface } from "../ui";
 import { DentePrintEngine } from "../print/DentePrintEngine";
 import "./egiszRemd.css";
+
+function formatPaymentDateRu(raw: string | Date): string {
+	const parsed = raw instanceof Date ? raw : new Date(raw);
+	if (Number.isNaN(parsed.getTime())) return typeof raw === "string" ? raw : "";
+	return parsed.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
 
 export interface TaxDeductionCertificateDrawerProps {
 	readonly patientName: string;
@@ -54,13 +60,11 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 	const code2Kopecks = effectivePayments.filter((p) => p.serviceCode === "2").reduce((sum, p) => sum + (p.amountKopecks || 0), 0);
 
 	return (
-		<div className="egisz-tax-drawer space-y-4" data-testid="tax-deduction-drawer">
-			<div className="space-y-1.5">
-				<label className="block text-xs font-medium text-[var(--ink-muted)]">Отчетный налоговый период</label>
-				<DenteSegmented<string>
+		<div className="egisz-tax-drawer space-y-2 sm:space-y-4" data-testid="tax-deduction-drawer">
+			<div className="grid grid-cols-2 gap-2 sm:gap-3">
+				<DenteSelect
+					label="Отчетный налоговый период"
 					ariaLabel="Отчетный налоговый период"
-					className="w-full sm:w-auto"
-					mobileLayout="grid2"
 					value={String(selectedYear)}
 					onChange={(val) => setSelectedYear(Number(val))}
 					options={years.map((y) => ({
@@ -68,24 +72,9 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 						label: `${y} год`,
 					}))}
 				/>
-			</div>
-
-			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4">
-				<div className="text-xs font-medium text-[var(--ink-muted)]">Оплачено за медицинские услуги</div>
-				<div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]" data-testid="tax-total-amount">
-					{`${formatKopecksToRubles(totalKopecks)} ₽`}
-				</div>
-				<div className="mt-1 text-xs text-[var(--ink-muted)] font-mono tabular-nums">
-					{`Обычное лечение (код 1): ${formatKopecksToRubles(code1Kopecks)} ₽ • Дорогостоящее (код 2): ${formatKopecksToRubles(code2Kopecks)} ₽`}
-				</div>
-			</div>
-
-			<div className="space-y-1.5">
-				<label className="block text-xs font-medium text-[var(--ink-muted)]">Получатель вычета</label>
-				<DenteSegmented<string>
+				<DenteSelect
+					label="Получатель вычета"
 					ariaLabel="Получатель вычета"
-					className="w-full sm:w-auto"
-					mobileLayout="grid2"
 					value={relationshipCode}
 					onChange={setRelationshipCode}
 					options={[
@@ -97,14 +86,24 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 				/>
 			</div>
 
-			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3">
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-2.5 sm:p-4">
+				<div className="text-xs font-medium text-[var(--ink-muted)]">Оплачено за медицинские услуги</div>
+				<div className="mt-0.5 sm:mt-1" data-testid="tax-total-amount">
+					<DenteMoney kopecks={totalKopecks} showKopecks size="hero" align="left" />
+				</div>
+				<div className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+					{`Обычное лечение (код 1): ${formatKopecksRu(code1Kopecks)} • Дорогостоящее (код 2): ${formatKopecksRu(code2Kopecks)}`}
+				</div>
+			</div>
+
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2.5 sm:p-3">
 				<div className="text-sm font-semibold text-[var(--ink)]">{patientName}</div>
 				<div className="text-xs text-[var(--ink-muted)] mt-0.5">
 					ИНН: {patientInn || "не указан"} • Справка для налогового вычета (13% НДФЛ)
 				</div>
 			</div>
 
-			<div className="space-y-2">
+			<div className="space-y-1.5 sm:space-y-2">
 				<div className="text-xs font-semibold text-[var(--ink-muted)]">
 					Подтвержденные оплаты ({effectivePayments.length})
 				</div>
@@ -114,16 +113,16 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 					effectivePayments.map((p, idx) => (
 						<div
 							key={idx}
-							className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2"
+							className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 sm:px-3 py-1.5 sm:py-2"
 						>
-							<div className="min-w-0">
-								<div className="font-semibold text-xs text-[var(--ink)] truncate">{p.serviceDescription}</div>
+							<div className="min-w-0 flex-1">
+								<div className="font-semibold text-xs text-[var(--ink)] leading-snug">{p.serviceDescription}</div>
 								<div className="text-xs text-[var(--ink-muted)]">
-									{typeof p.date === "string" ? p.date : p.date.toLocaleDateString("ru-RU")} • Код: {p.serviceCode}
+									{formatPaymentDateRu(p.date)} • Код: {p.serviceCode}
 								</div>
 							</div>
-							<div className="font-semibold text-sm font-mono tabular-nums text-[var(--ink)] shrink-0">
-								{`${formatKopecksToRubles(p.amountKopecks)} ₽`}
+							<div className="shrink-0">
+								<DenteMoney kopecks={p.amountKopecks} showKopecks size="sm" />
 							</div>
 						</div>
 					))
@@ -264,7 +263,7 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 	};
 
 	const taxFooter = activeSection === "tax_deduction" ? (
-		<div className="flex flex-wrap items-center justify-end gap-2 w-full">
+		<div className="flex flex-wrap max-md:grid max-md:grid-cols-[auto_1fr] items-center justify-end gap-2 w-full">
 			<DenteButton
 				variant="secondary"
 				size="md"
@@ -277,14 +276,16 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 				size="md"
 				onClick={handleOpenFullTaxForm}
 				data-testid="open-full-tax-modal-btn"
+				className="max-md:w-full max-md:text-xs"
 			>
-				Полная форма (13% НДФЛ)
+				<span className="hidden md:inline">Полная форма (13% НДФЛ)</span>
+				<span className="md:hidden">Полная форма</span>
 			</DenteButton>
 			<DenteButton
 				variant="primary"
 				size="md"
 				onClick={() => handlePrintFns(selectedTaxYear)}
-				className="egisz-primary-cta-btn"
+				className="egisz-primary-cta-btn max-md:col-span-2 max-md:w-full"
 				data-testid="print-fns-tax-btn"
 				title="Печать бланка ФНС с QR-кодом"
 				leftIcon={<CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />}
@@ -301,36 +302,56 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 			title="ЕГИСЗ и официальные справки"
 			subtitle="Фоновая отправка в Минздрав и печать справок пациентам"
 			size="xl"
+			mobilePresentation="fullscreen-sheet"
+			initialFocus="surface"
 			footer={taxFooter}
 			testId="egisz-certificates-hub-modal"
 		>
-			<div className="space-y-4">
-				<DenteSegmented<EgiszHubSection>
-					ariaLabel="Разделы справок и ЕГИСЗ"
-					className="max-sm:flex-wrap max-sm:overflow-visible max-sm:w-full"
-					value={activeSection}
-					onChange={setActiveSection}
-					options={[
-						{
-							value: "queue",
-							label: "Фоновый журнал",
-							shortLabel: "Журнал",
-							icon: <Archive className="w-4 h-4" strokeWidth={1.75} />,
-						},
-						{
-							value: "tax_deduction",
-							label: "Справка для налогового вычета",
-							shortLabel: "Вычет 13%",
-							icon: <Receipt className="w-4 h-4" strokeWidth={1.75} />,
-						},
-						{
-							value: "extracts",
-							label: "Выписки и справки",
-							shortLabel: "Выписки",
-							icon: <FileText className="w-4 h-4" strokeWidth={1.75} />,
-						},
-					]}
-				/>
+			<div className="space-y-3 sm:space-y-4 pb-4 sm:min-h-[680px]">
+				<div className="md:hidden">
+					<DenteSelect
+						label="Раздел"
+						ariaLabel="Разделы справок и ЕГИСЗ"
+						value={activeSection}
+						onChange={(val) => {
+							if (val === "queue" || val === "tax_deduction" || val === "extracts") {
+								setActiveSection(val);
+							}
+						}}
+						options={[
+							{ value: "queue", label: "Фоновый журнал" },
+							{ value: "tax_deduction", label: "Справка для налогового вычета (13%)" },
+							{ value: "extracts", label: "Выписки и справки" },
+						]}
+					/>
+				</div>
+				<div className="hidden md:block">
+					<DenteSegmented<EgiszHubSection>
+						ariaLabel="Разделы справок и ЕГИСЗ"
+						value={activeSection}
+						onChange={setActiveSection}
+						options={[
+							{
+								value: "queue",
+								label: "Фоновый журнал",
+								shortLabel: "Журнал",
+								icon: <Archive className="w-4 h-4" strokeWidth={1.75} />,
+							},
+							{
+								value: "tax_deduction",
+								label: "Справка для налогового вычета",
+								shortLabel: "Вычет 13%",
+								icon: <Receipt className="w-4 h-4" strokeWidth={1.75} />,
+							},
+							{
+								value: "extracts",
+								label: "Выписки и справки",
+								shortLabel: "Выписки",
+								icon: <FileText className="w-4 h-4" strokeWidth={1.75} />,
+							},
+						]}
+					/>
+				</div>
 
 				<div>
 					{activeSection === "queue" && (

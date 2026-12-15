@@ -30,7 +30,7 @@
 	align-items: center;
 	justify-content: center;
 	border: 2px solid var(--paper);
-	font-size: 9px;
+	font-size: 10px;
 }
 
 .channel-badge-whatsapp {
@@ -45,5 +45,10 @@
 
 .channel-badge-sms {
 	background: #2563eb;
+	color: #ffffff;
+}
+
+.channel-badge-phone {
+	background: #0d9488;
 	color: #ffffff;
 }

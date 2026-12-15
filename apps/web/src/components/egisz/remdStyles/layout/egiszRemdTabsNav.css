@@ -8,14 +8,14 @@
 	gap: 0.25rem;
 	overflow-x: auto;
 	flex-shrink: 0;
-	min-height: 48px;
+	min-height: 38px;
 	-webkit-overflow-scrolling: touch;
 }
 
 [data-theme="dark"] .egisz-tabs-nav,
 .dark .egisz-tabs-nav {
-	background: var(--paper-strong, #0f172a);
-	border-bottom-color: var(--line, #1e293b);
+	background: var(--paper-strong, #111315);
+	border-bottom-color: var(--line, rgba(255, 255, 255, 0.12));
 }
 
 .egisz-tab-btn {
@@ -52,9 +52,9 @@
 
 [data-theme="dark"] .egisz-tab-btn.active,
 .dark .egisz-tab-btn.active {
-	background: var(--paper, #1e293b);
-	color: var(--primary, #38bdf8);
-	border-bottom-color: var(--primary, #38bdf8);
+	background: var(--paper, #16181a);
+	color: var(--primary, #0d9488);
+	border-bottom-color: var(--primary, #0d9488);
 }
 
 .egisz-tab-badge {

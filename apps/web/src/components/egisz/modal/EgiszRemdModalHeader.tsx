@@ -27,10 +27,9 @@ export const EgiszRemdModalHeader: React.FC<EgiszRemdModalHeaderProps> = ({
 
 	return (
 		<header className="egisz-modal-header">
-			<div className="egisz-mobile-drag-handle" aria-hidden="true" />
 			<div className="egisz-header-top-row">
 				<div className="egisz-header-left">
-					<div className="egisz-header-icon-badge teal">
+					<div className="egisz-header-icon-badge teal hidden md:flex">
 						<ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
 					</div>
 					<div className="egisz-header-title-group">
@@ -41,9 +40,8 @@ export const EgiszRemdModalHeader: React.FC<EgiszRemdModalHeaderProps> = ({
 							</h2>
 							<DenteBadge tone="accent">Минздрав РФ</DenteBadge>
 						</div>
-						<div className="egisz-modal-subtitle text-xs m-0">
-							<span className="hidden sm:inline">Электронные медицинские карты и справки на налоговый вычет</span>
-							<span className="sm:hidden">ЭМК, РЭМД и справки на вычет</span>
+						<div className="egisz-modal-subtitle text-xs m-0 hidden">
+							Электронные медицинские карты и справки на налоговый вычет
 						</div>
 					</div>
 				</div>
@@ -57,7 +55,7 @@ export const EgiszRemdModalHeader: React.FC<EgiszRemdModalHeaderProps> = ({
 				/>
 			</div>
 
-			<div className="egisz-header-toolbar-row">
+			<div className="egisz-header-toolbar-row hidden md:flex">
 				<div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Фильтр видов документов">
 					<DenteButton
 						variant={activeDocType === "cda_semd" && semdDocCode === "302" ? "secondary" : "ghost"}

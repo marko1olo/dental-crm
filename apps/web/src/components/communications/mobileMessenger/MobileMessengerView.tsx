@@ -23,7 +23,7 @@ export const MobileMessengerView: React.FC<MobileMessengerViewProps> = ({ props,
 	const { onGoToSchedule } = props;
 
 	return (
-		<div className="mobile-messenger-root" data-testid="mobile-communications-messenger">
+		<div className="mobile-messenger-root flex flex-col max-h-[calc(100dvh-140px)] overflow-hidden" data-testid="mobile-communications-messenger">
 			<MessengerHeaderBar
 				activeSection={logic.activeSection} setActiveSection={logic.setActiveSection}
 				dialogsCount={logic.serverDialogs.length} tasksCount={logic.communicationTasks.length}

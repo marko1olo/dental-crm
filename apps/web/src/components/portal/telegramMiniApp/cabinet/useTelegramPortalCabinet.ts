@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	calculatePercentDiscountKopecks,
-	generateUuidV7,
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	confirmTelegramFamilyAppointmentApi,
+	createTelegramWebAppSessionApi,
+	fetchPortalImagingApi,
+	fetchPortalProfileApi,
+} from "../../../../services/portalApi";
 import { showToast } from "../../../GlobalToast";
 import {
 	applyTelegramThemeParams,
@@ -43,28 +49,7 @@ export interface SubmitTelegramConfirmParams {
 export async function submitTelegramAppointmentConfirmation(
 	params: SubmitTelegramConfirmParams,
 ): Promise<{ ok: boolean; status: number }> {
-	const headers: Record<string, string> = {
-		"Content-Type": "application/json",
-		"Idempotency-Key": generateUuidV7(),
-	};
-	if (params.sessionToken) {
-		headers.Authorization = `Bearer ${params.sessionToken}`;
-	}
-	if (params.initData) {
-		headers["x-telegram-init-data"] = params.initData;
-	}
-	const doFetch = params.fetchFn ?? fetch;
-	const res = await doFetch("/api/telegram/webapp/family/confirm", {
-		method: "POST",
-		headers,
-		body: JSON.stringify({
-			organizationId: params.organizationId,
-			parentPatientId: params.parentPatientId,
-			appointmentId: params.appointmentId,
-			...(params.initData ? { initData: params.initData } : {}),
-		}),
-	});
-	return { ok: res.ok, status: res.status };
+	return confirmTelegramFamilyAppointmentApi(params);
 }
 
 interface RawApiFamilyMember {
@@ -196,42 +181,28 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 
 		const fetchSession = async () => {
 			try {
-				const res = await fetch("/api/telegram/webapp/session", {
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					body: JSON.stringify({
-						initData: initData || undefined,
-						...(effectiveOrgId ? { organizationId: effectiveOrgId } : {}),
-						patientId: effectivePatientId || undefined,
-					}),
+				const data = await createTelegramWebAppSessionApi({
+					initData: initData || undefined,
+					...(effectiveOrgId ? { organizationId: effectiveOrgId } : {}),
+					patientId: effectivePatientId || undefined,
 				});
+				if (!isMounted) return;
 
-				if (!res.ok) {
-					clientLogger.warn("[useTelegramPortalCabinet] Ошибка открытия сессии WebApp:", res.status);
-					return;
-				}
-				const data = await res.json();
-				if (!isMounted || !data) return;
-
-				if (data.token) {
-					setSessionToken(data.token);
+				const sessionTok = typeof data.token === "string" ? data.token : null;
+				if (sessionTok) {
+					setSessionToken(sessionTok);
 					try {
-						localStorage.setItem("dente_portal_token", data.token);
+						localStorage.setItem("dente_portal_token", sessionTok);
 					} catch (storageErr) {
 						clientLogger.warn("[useTelegramPortalCabinet] localStorage unavailable:", storageErr);
 					}
 
 					// Честная гидратация счетов пациента из /api/portal/profile
-					void fetch("/api/portal/profile", {
-						headers: { Authorization: `Bearer ${data.token}` },
-					})
-						.then((r) => (r.ok ? r.json() : null))
+					void fetchPortalProfileApi(sessionTok)
 						.then((profileData) => {
-							if (isMounted && profileData?.invoices && Array.isArray(profileData.invoices) && profileData.invoices.length > 0) {
-								setInvoices(profileData.invoices);
+							const rawInv = profileData.invoices;
+							if (isMounted && Array.isArray(rawInv) && rawInv.length > 0) {
+								setInvoices(rawInv as PatientPersonalCabinetData["invoices"]);
 							}
 						})
 						.catch((err) => {
@@ -239,67 +210,74 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 						});
 
 					// Гидратация снимков пациента из /api/portal/imaging
-					void fetch("/api/portal/imaging", {
-						headers: { Authorization: `Bearer ${data.token}` },
-					})
-						.then((r) => (r.ok ? r.json() : null))
-						.then((imgData: {
-							scans?: Array<{
-								id: string;
-								studyDateIso?: string;
-								modality?: string;
-								modalityLabel?: string;
-								toothFdi?: string[];
-								effectiveDoseMicrosv?: number | null;
-								imageUrl?: string;
-								diagnosticConclusion?: string;
-							}>;
-						} | null) => {
-							if (!isMounted || !imgData?.scans || imgData.scans.length === 0) return;
-							const mapped: PatientImagingScan[] = imgData.scans.map((s) => ({
-								id: s.id,
-								title: s.toothFdi?.length
-									? `${s.modalityLabel || "Снимок"} #${s.toothFdi.join(", ")}`
-									: s.modalityLabel || "Диагностический снимок",
-								scanType: s.modality === "cbct" ? "cbct_3d" : s.modality === "optg" ? "optg_pano" : "rvg_2d",
-								scanTypeLabel: s.modalityLabel || "Радиовизиография 2D",
-								dateStr: s.studyDateIso || "",
-								doctorName: "Лечащий врач",
-								radiationDoseMsv: typeof s.effectiveDoseMicrosv === "number" ? s.effectiveDoseMicrosv / 1000 : 0.002,
-								doctorNotes: s.diagnosticConclusion || "Заключение врача не добавлено",
-								diagnosisBadge: s.toothFdi?.length ? `Зуб ${s.toothFdi.join(", ")}` : "Диагностика",
-								downloadUrl: `/api/portal/scans/${encodeURIComponent(s.id)}/download`,
-								imageUrl: s.imageUrl,
-							}));
-							setImagingList(mapped);
-							setSelectedScanId((prev) => prev || mapped[0]?.id || "");
+					void fetchPortalImagingApi(sessionTok)
+						.then((imgData) => {
+							const rawScans = Array.isArray(imgData.scans) ? imgData.scans : [];
+							if (!isMounted || rawScans.length === 0) return;
+							const mapped: PatientImagingScan[] = rawScans
+								.filter(isPlainRecord)
+								.map((s) => {
+									const id = typeof s.id === "string" ? s.id : String(s.id ?? "");
+									const toothFdi = Array.isArray(s.toothFdi)
+										? s.toothFdi.filter((t): t is string => typeof t === "string")
+										: [];
+									const modalityLabel = typeof s.modalityLabel === "string" ? s.modalityLabel : undefined;
+									const modality = typeof s.modality === "string" ? s.modality : undefined;
+									const studyDateIso = typeof s.studyDateIso === "string" ? s.studyDateIso : "";
+									const effectiveDoseMicrosv = typeof s.effectiveDoseMicrosv === "number" ? s.effectiveDoseMicrosv : null;
+									const imageUrl = typeof s.imageUrl === "string" ? s.imageUrl : undefined;
+									const diagnosticConclusion = typeof s.diagnosticConclusion === "string" ? s.diagnosticConclusion : undefined;
+									return {
+										id,
+										title: toothFdi.length
+											? `${modalityLabel || "Снимок"} #${toothFdi.join(", ")}`
+											: modalityLabel || "Диагностический снимок",
+										scanType: modality === "cbct" ? "cbct_3d" : modality === "optg" ? "optg_pano" : "rvg_2d",
+										scanTypeLabel: modalityLabel || "Радиовизиография 2D",
+										dateStr: studyDateIso,
+										doctorName: "Лечащий врач",
+										radiationDoseMsv: effectiveDoseMicrosv !== null ? effectiveDoseMicrosv / 1000 : 0.002,
+										doctorNotes: diagnosticConclusion || "Заключение врача не добавлено",
+										diagnosisBadge: toothFdi.length ? `Зуб ${toothFdi.join(", ")}` : "Диагностика",
+										downloadUrl: `/api/portal/scans/${encodeURIComponent(id)}/download`,
+										imageUrl,
+									};
+								});
+							if (mapped.length > 0) {
+								setImagingList(mapped);
+								setSelectedScanId((prev) => prev || mapped[0]?.id || "");
+							}
 						})
 						.catch((err) => {
 							clientLogger.warn("[useTelegramPortalCabinet] Ошибка загрузки снимков портала:", err);
 						});
 				}
 				if (Array.isArray(data.invoices) && data.invoices.length > 0) {
-					setInvoices(data.invoices);
+					setInvoices(data.invoices as PatientPersonalCabinetData["invoices"]);
 				}
-				if (data.patient?.bonusBalanceRub !== undefined) {
-					setBonusBalance(data.patient.bonusBalanceRub);
+				if (isPlainRecord(data.patient)) {
+					if (typeof data.patient.bonusBalanceRub === "number") {
+						setBonusBalance(data.patient.bonusBalanceRub);
+					}
+					if (typeof data.patient.depositBalanceRub === "number") {
+						setDepositBalance(data.patient.depositBalanceRub);
+					}
+					if (typeof data.patient.totalYearExpenseRub === "number") {
+						setTotalYearExpense(data.patient.totalYearExpenseRub);
+					}
+					if (typeof data.patient.fullName === "string" && data.patient.fullName) {
+						const fullName = data.patient.fullName;
+						setPayerFullName((prev) => prev || fullName);
+					}
 				}
-				if (data.patient?.depositBalanceRub !== undefined) {
-					setDepositBalance(data.patient.depositBalanceRub);
-				}
-				if (data.patient?.totalYearExpenseRub !== undefined) {
-					setTotalYearExpense(data.patient.totalYearExpenseRub);
-				}
-				if (data.patient?.fullName) {
-					setPayerFullName((prev) => prev || data.patient.fullName);
-				}
-				if (data.clinic) {
-					if (data.clinic.name) setClinicName(data.clinic.name);
-					if (data.clinic.inn) setClinicInn(data.clinic.inn);
-					if (data.clinic.kpp) setClinicKpp(data.clinic.kpp);
-					if (data.clinic.license) setClinicLicense(data.clinic.license);
+				if (isPlainRecord(data.clinic)) {
+					if (typeof data.clinic.name === "string" && data.clinic.name) setClinicName(data.clinic.name);
+					if (typeof data.clinic.inn === "string" && data.clinic.inn) setClinicInn(data.clinic.inn);
+					if (typeof data.clinic.kpp === "string" && data.clinic.kpp) setClinicKpp(data.clinic.kpp);
+					if (typeof data.clinic.license === "string" && data.clinic.license) setClinicLicense(data.clinic.license);
 					const resolvedBot = normalizeTelegramBotUsername(
-						data.clinic.telegramBotUsername || data.clinic.botUsername,
+						(typeof data.clinic.telegramBotUsername === "string" ? data.clinic.telegramBotUsername : undefined) ||
+							(typeof data.clinic.botUsername === "string" ? data.clinic.botUsername : undefined),
 					);
 					if (resolvedBot) setTelegramBotUsername(resolvedBot);
 				}
@@ -379,13 +357,19 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 					setAppointments(combinedAppointments);
 				}
 
-				if (data.family?.members && Array.isArray(data.family.members) && data.family.members.length > 0) {
-					const mappedFamily: FamilyMember[] = data.family.members.map((m: RawApiFamilyMember) => ({
-						id: String(m.patientId || m.id || "self"),
-						name: String(m.fullName || "Член семьи"),
-						relation: String(m.relation || "self"),
-					}));
-					setFamilyMembers(mappedFamily);
+				const rawFamily = Reflect.get(data, "family");
+				const rawMembers = isPlainRecord(rawFamily) ? Reflect.get(rawFamily, "members") : undefined;
+				if (Array.isArray(rawMembers) && rawMembers.length > 0) {
+					const mappedFamily: FamilyMember[] = rawMembers
+						.filter(isPlainRecord)
+						.map((m: RawApiFamilyMember) => ({
+							id: String(m.patientId || m.id || "self"),
+							name: String(m.fullName || "Член семьи"),
+							relation: String(m.relation || "self"),
+						}));
+					if (mappedFamily.length > 0) {
+						setFamilyMembers(mappedFamily);
+					}
 				}
 			} catch (err) {
 				clientLogger.warn("[useTelegramPortalCabinet] Ошибка гидратации сессии WebApp:", err);

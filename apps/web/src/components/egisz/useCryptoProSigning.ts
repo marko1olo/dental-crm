@@ -27,15 +27,18 @@ export function useCryptoProSigning({
 	const [isSigning, setIsSigning] = useState<boolean>(false);
 	const { selectedCert, setSelectedCert, availableCerts, isCheckingCerts, refreshCerts } = useCertList();
 
-	const handleUploadDetachedSig = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
+	const extractFirstFile = (input: React.ChangeEvent<HTMLInputElement> | readonly File[]): File | undefined =>
+		Array.isArray(input) ? input[0] : ("target" in input ? input.target.files?.[0] : undefined);
+
+	const handleUploadDetachedSig = async (input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => {
+		const file = extractFirstFile(input);
 		if (!file) return;
 		const sig = await parseDetachedSigFile(file, doctor.doctorFullName || "Врач (открепленная подпись)", false);
 		if (sig) setDoctorSig(sig);
 	};
 
-	const handleUploadDetachedMoSig = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
+	const handleUploadDetachedMoSig = async (input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => {
+		const file = extractFirstFile(input);
 		if (!file) return;
 		const sig = await parseDetachedSigFile(file, clinic.clinicName || "Медицинская организация", true);
 		if (sig) setMoSig(sig);

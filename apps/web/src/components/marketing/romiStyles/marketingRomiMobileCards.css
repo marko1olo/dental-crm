@@ -3,47 +3,11 @@
    Co-located component CSS for MarketingRomiTable.tsx
    Strict <= 120 lines. Apple HIG >= 44px.
    ------------------------------------------- */
-@media (max-width: 768px) {
-	.marketing-romi-card {
-		padding: 12px;
-		gap: 12px;
-		overflow-x: clip;
-		max-width: 100%;
-		box-sizing: border-box;
-	}
-
-	.marketing-romi-title {
-		font-size: 15px;
-		line-height: 1.3;
-	}
-
-	.marketing-romi-header-actions {
-		width: 100%;
-		justify-content: flex-start;
-		flex-wrap: wrap;
-		gap: 8px;
-	}
-
-	.romi-action-btn {
-		min-height: 44px;
-		padding: 10px 14px;
-		font-size: 13px;
-	}
-
-	.romi-delete-btn {
-		min-width: 44px;
-		min-height: 44px;
-	}
-
-	.romi-table-container {
-		display: none;
-	}
-
-	.romi-mobile-cards-list {
-		display: flex;
-	}
-}
-
+/* -------------------------------------------
+   MARKETING ROMI MOBILE GROUPED CARDS
+   Co-located component CSS for MarketingRomiTable.tsx
+   Strict <= 120 lines. Apple HIG >= 44px.
+   ------------------------------------------- */
 .romi-mobile-cards-list {
 	display: none;
 	flex-direction: column;
@@ -59,6 +23,58 @@
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
+}
+
+@media (max-width: 768px) {
+	.marketing-romi-card {
+		background: transparent;
+		border: none;
+		box-shadow: none;
+		padding: 0;
+		gap: 10px;
+		overflow-x: clip;
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+
+	.marketing-romi-title {
+		font-size: 15px;
+		line-height: 1.3;
+	}
+
+	.marketing-romi-header-actions {
+		width: 100%;
+		justify-content: flex-start;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.romi-action-btn {
+		min-height: 44px;
+		padding: 8px 10px;
+		font-size: 12.5px;
+	}
+
+	.romi-delete-btn {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	.romi-table-container {
+		display: none;
+	}
+
+	.romi-mobile-cards-list {
+		display: flex;
+		padding-bottom: 84px;
+	}
+
+	.romi-mobile-card {
+		background: transparent;
+		border: none;
+		border-radius: 0;
+		padding: 0;
+	}
 }
 
 .romi-mobile-card-header {

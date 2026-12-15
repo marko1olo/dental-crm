@@ -2,7 +2,10 @@ import type { StaffChatChannel, StaffChatMessage } from "@dental/shared";
 import type React from "react";
 import { useCallback, useRef, useState } from "react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	fetchStaffChatMessagesApi,
+	sendStaffChatMessageApi,
+} from "../../../services/communicationsApi";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { getDemoMessages } from "./staffMessengerDemoData";
@@ -16,15 +19,10 @@ export function useStaffMessages(channels: StaffChatChannel[], activeChannelId: 
 
 	const loadMessages = useCallback(async (channelId: string) => {
 		try {
-			const res = await fetch(`/api/staff-chat/messages?channelId=${channelId}`, {
-				headers: getDenteAuthHeaders(),
-			});
-			if (res.ok) {
-				const data = await res.json();
-				if (Array.isArray(data.messages) && data.messages.length > 0) {
-					setMessages(data.messages);
-					return;
-				}
+			const loaded = await fetchStaffChatMessagesApi(channelId);
+			if (loaded.length > 0) {
+				setMessages(loaded);
+				return;
 			}
 			if (isDemoShowcaseMode()) {
 				const activeCh = channels.find((c) => c.id === channelId);
@@ -46,22 +44,18 @@ export function useStaffMessages(channels: StaffChatChannel[], activeChannelId: 
 
 		try {
 			setIsSending(true);
-			const headers = getDenteAuthHeaders({ "Content-Type": "application/json" });
-			const res = await fetch("/api/staff-chat/messages", {
-				method: "POST", headers,
-				body: JSON.stringify({ channelId: activeChannelId, content: text, messageType: "text", urgency: "normal" }),
+			const message = await sendStaffChatMessageApi({
+				channelId: activeChannelId,
+				content: text,
+				messageType: "text",
+				urgency: "normal",
 			});
-			if (res.ok) {
-				const data = await res.json();
-				setMessages((prev) => [...prev, data.message]);
-				setMessageText("");
-				inputRef.current?.focus();
-			} else {
-				showToast("Не удалось отправить сообщение", "warning");
-			}
+			setMessages((prev) => [...prev, message]);
+			setMessageText("");
+			inputRef.current?.focus();
 		} catch (e) {
 			clientLogger.error("Ошибка отправки сообщения:", e);
-			showToast("Сетевая ошибка при отправке", "error");
+			showToast("Не удалось отправить сообщение", "error");
 		} finally {
 			setIsSending(false);
 		}

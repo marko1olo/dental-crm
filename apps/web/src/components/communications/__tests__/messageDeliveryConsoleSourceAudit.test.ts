@@ -34,7 +34,7 @@ describe("MessageDeliveryConsole Render Autonomy (Mandate 8e — Zero Disabled I
 		);
 
 		assert.ok(html.includes('id="enqueue-body"'), "Must render textarea#enqueue-body");
-		assert.ok(!/<textarea[^>]*id="enqueue-body"[^>]*disabled/i.test(html), "Textarea must never be disabled");
+		assert.ok(!/<textarea[^>]*id="enqueue-body"[^>]*\sdisabled(?=[\s=>])/i.test(html), "Textarea must never be disabled");
 		assert.ok(html.includes('data-testid="outbox-enqueue-submit"'), "Must render enqueue submit CTA");
 		assert.ok(!/<button[^>]*data-testid="outbox-enqueue-submit"[^>]*disabled/i.test(html), "Submit button must never be disabled by empty recipient/body");
 		assert.ok(html.includes('data-testid="sms-quota-warning-banner"'), "Must display non-blocking SMS quota banner");

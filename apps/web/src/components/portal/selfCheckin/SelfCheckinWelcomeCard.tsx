@@ -51,17 +51,22 @@ export const SelfCheckinWelcomeCard: React.FC<SelfCheckinWelcomeCardProps> = mem
 						"Добро пожаловать в клинику!"
 					)}
 				</div>
-				<div className="selfcheckin-welcome-sub">
+				<div className="selfcheckin-welcome-sub flex flex-col gap-0.5 leading-snug">
 					{appointmentTime && doctorName ? (
 						<>
-							Ваш прием: <strong>{appointmentTime}</strong> у <strong>{doctorName}</strong>.
+							<div>
+								Ваш прием: <strong>{appointmentTime}</strong>
+							</div>
+							<div>
+								Врач: <strong>{doctorName}</strong>
+							</div>
 						</>
 					) : appointmentTime ? (
-						<>Ваш прием: <strong>{appointmentTime}</strong>.</>
+						<div>Ваш прием: <strong>{appointmentTime}</strong></div>
 					) : doctorName ? (
-						<>Прием у врача: <strong>{doctorName}</strong>.</>
+						<div>Врач: <strong>{doctorName}</strong></div>
 					) : (
-						"Выберите цель визита на сенсорном терминале самообслуживания."
+						<div>Выберите цель визита на сенсорном терминале самообслуживания.</div>
 					)}
 				</div>
 			</div>

@@ -1,4 +1,4 @@
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSelect } from "../../ui";
 
 export type CampaignAudienceFilterProps = {
 	scope: "service" | "marketing";
@@ -55,21 +55,37 @@ export function CampaignAudienceFilter({
 }: Omit<CampaignAudienceFilterProps, "onApplyPreset">) {
 	return (
 		<>
-			<span className="ops-field">
-				<label htmlFor="campaign-scope">Вид</label>
-				<select id="campaign-scope" value={scope} onChange={(e) => setScope(e.target.value as "service" | "marketing")}>
-					<option value="service">Сервисная — в рамках договора</option>
-					<option value="marketing">Рекламная — нужно согласие пациента</option>
-				</select>
-			</span>
-			<span className="ops-field">
-				<label htmlFor="campaign-months">Не был, месяцев</label>
-				<input id="campaign-months" type="number" min={0} max={120} value={monthsSinceVisit} onChange={(e) => setMonthsSinceVisit(e.target.value)} />
-			</span>
-			<label className="ops-checkbox" htmlFor="campaign-exclude-booked">
-				<input id="campaign-exclude-booked" type="checkbox" checked={excludeBooked} onChange={(e) => setExcludeBooked(e.target.checked)} />{" "}
-				Не писать тем, кто уже записан
-			</label>
+			<div className="ops-field min-w-[240px]">
+				<DenteSelect
+					id="campaign-scope"
+					label="Вид"
+					value={scope}
+					options={[
+						{ value: "service", label: "Сервисная — в рамках договора" },
+						{ value: "marketing", label: "Рекламная — нужно согласие пациента" },
+					]}
+					onChange={(val) => setScope(val === "marketing" ? "marketing" : "service")}
+				/>
+			</div>
+			<div className="ops-field w-[150px]">
+				<DenteInput
+					id="campaign-months"
+					label="Не был, месяцев"
+					type="number"
+					min={0}
+					max={120}
+					value={monthsSinceVisit}
+					onChange={(e) => setMonthsSinceVisit(e.target.value)}
+				/>
+			</div>
+			<div className="flex items-end pb-1">
+				<DenteCheckbox
+					id="campaign-exclude-booked"
+					checked={excludeBooked}
+					onCheckedChange={setExcludeBooked}
+					label="Не писать тем, кто уже записан"
+				/>
+			</div>
 		</>
 	);
 }

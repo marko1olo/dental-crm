@@ -20,6 +20,7 @@ import { MarketingRomiTableHeader } from "./MarketingRomiTableHeader.js";
 import { MarketingSourcesCardsGrid } from "./MarketingSourcesCardsGrid.js";
 import { useMarketingRomiChannels } from "./useMarketingRomiChannels.js";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { DenteInput } from "../ui/DenteInput";
 import { DenteMoney } from "../ui/DenteMoney";
 import { DenteVirtualTable, type DenteVirtualColumn } from "../ui/DenteVirtualTable";
 import { DenteBarChart, DenteChartCard, type ChartDataRow } from "../ui/charts";
@@ -84,7 +85,7 @@ export function MarketingRomiTable() {
 			header: "Расход (₽)",
 			align: "right",
 			render: (m) => (
-				<input
+				<DenteInput
 					type="number"
 					min="0"
 					step="500"
@@ -92,7 +93,8 @@ export function MarketingRomiTable() {
 					onChange={(e) => handleInputChange(m.id, "spent", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "spent")}
 					aria-label={`Затраты на ${m.nameRu}`}
-					className="romi-table-input text-right tabular-nums font-mono w-20"
+					containerClassName="w-24 ml-auto"
+					className="!h-8 !px-2 text-right tabular-nums font-mono"
 				/>
 			),
 		},
@@ -101,7 +103,7 @@ export function MarketingRomiTable() {
 			header: "Лиды",
 			align: "center",
 			render: (m) => (
-				<input
+				<DenteInput
 					type="number"
 					min="0"
 					step="1"
@@ -109,7 +111,8 @@ export function MarketingRomiTable() {
 					onChange={(e) => handleInputChange(m.id, "leads", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "leads")}
 					aria-label={`Лиды ${m.nameRu}`}
-					className="romi-table-input text-center tabular-nums font-mono w-14"
+					containerClassName="w-16 mx-auto"
+					className="!h-8 !px-1.5 text-center tabular-nums font-mono"
 				/>
 			),
 		},
@@ -124,7 +127,7 @@ export function MarketingRomiTable() {
 			header: "Перв.",
 			align: "center",
 			render: (m) => (
-				<input
+				<DenteInput
 					type="number"
 					min="0"
 					step="1"
@@ -132,7 +135,8 @@ export function MarketingRomiTable() {
 					onChange={(e) => handleInputChange(m.id, "patients", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "patients")}
 					aria-label={`Первичные ${m.nameRu}`}
-					className="romi-table-input text-center tabular-nums font-mono w-14"
+					containerClassName="w-16 mx-auto"
+					className="!h-8 !px-1.5 text-center tabular-nums font-mono"
 				/>
 			),
 		},
@@ -141,7 +145,7 @@ export function MarketingRomiTable() {
 			header: "Выручка (₽)",
 			align: "right",
 			render: (m) => (
-				<input
+				<DenteInput
 					type="number"
 					min="0"
 					step="1000"
@@ -149,7 +153,8 @@ export function MarketingRomiTable() {
 					onChange={(e) => handleInputChange(m.id, "revenue", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "revenue")}
 					aria-label={`Выручка ${m.nameRu}`}
-					className="romi-table-input text-right tabular-nums font-mono w-20"
+					containerClassName="w-24 ml-auto"
+					className="!h-8 !px-2 text-right tabular-nums font-mono"
 				/>
 			),
 		},
@@ -164,7 +169,7 @@ export function MarketingRomiTable() {
 			header: "Повт.",
 			align: "center",
 			render: (m) => (
-				<input
+				<DenteInput
 					type="number"
 					min="0"
 					step="1"
@@ -172,7 +177,8 @@ export function MarketingRomiTable() {
 					onChange={(e) => handleInputChange(m.id, "repeatVisits", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "repeatVisits")}
 					aria-label={`Повторные ${m.nameRu}`}
-					className="romi-table-input text-center tabular-nums font-mono w-14"
+					containerClassName="w-16 mx-auto"
+					className="!h-8 !px-1.5 text-center tabular-nums font-mono"
 				/>
 			),
 		},
@@ -196,7 +202,7 @@ export function MarketingRomiTable() {
 		},
 		{
 			key: "romi",
-			header: "ROMI",
+			header: "Окупаемость",
 			align: "center",
 			render: (m) => <MarketingRomiStatusBadge metric={m} />,
 		},
@@ -222,7 +228,7 @@ export function MarketingRomiTable() {
 	], [getInputValue, handleInputBlur, handleInputChange, handleRemoveChannel]);
 
 	return (
-		<section className="marketing-romi-card" aria-label="Окупаемость рекламы и каналов привлечения (ROMI)" data-testid="marketing-romi-table-section">
+		<section className="marketing-romi-card" aria-label="Окупаемость рекламы и каналов привлечения" data-testid="marketing-romi-table-section">
 			<MarketingRomiTableHeader
 				onSyncWithCrm={handleSyncWithCrm}
 				onResetDefaults={handleResetDefaults}
@@ -258,47 +264,18 @@ export function MarketingRomiTable() {
 				/>
 			) : (
 				<>
-					<DenteChartCard
-						title="Окупаемость рекламных каналов (ROMI)"
-						subtitle="Рентабельность по платным каналам с порогом окупаемости 100%"
-						primaryMetricFormatted={summary.overallRomiFormatted}
-						isEmpty={romiChartData.length === 0}
-						emptyState={{
-							title: "Нет платных каналов с заданным бюджетом",
-							description: "Укажите рекламные расходы хотя бы по одному каналу, чтобы построить график ROMI.",
-						}}
-						heightDesktopPx={240}
-						heightMobilePx={190}
-					>
-						<DenteBarChart
-							data={romiChartData}
-							xKey="channel"
-							valueMode="percent"
-							referenceValue={100}
-							referenceLabel="Окупаемость 100%"
-							height={230}
-							series={[
-								{
-									dataKey: "romiPercent",
-									label: "ROMI %",
-									color: "var(--chart-series-1)",
-								},
-							]}
-						/>
-					</DenteChartCard>
-
 					<div data-testid="romi-table">
 						<DenteVirtualTable<AdvertisingChannelMetric>
 							rows={[...calculatedMetrics]}
 							columns={columns}
 							getRowKey={(m) => m.id}
-							rowHeightPx={isMobile ? 250 : 56}
+							rowHeightPx={isMobile ? 250 : 52}
 							containerHeightPx={
 								isMobile
 									? calculatedMetrics.length <= 20
 										? Math.max(480, calculatedMetrics.length * 260 + 24)
 										: 1600
-									: Math.min(720, Math.max(220, calculatedMetrics.length * 64 + 48))
+									: Math.min(720, Math.max(240, calculatedMetrics.length * 56 + 44))
 							}
 							renderMobileCard={(metric) => (
 								<MarketingRomiMobileCard
@@ -313,7 +290,36 @@ export function MarketingRomiTable() {
 						<MarketingRomiTableFooter summary={summary} />
 					</div>
 
-					<div className="mt-4 pt-4 border-t border-[var(--line)]">
+					<DenteChartCard
+						title="Окупаемость рекламных каналов"
+						subtitle="Рентабельность платных каналов с порогом окупаемости 100%"
+						primaryMetricFormatted={summary.overallRomiFormatted}
+						isEmpty={romiChartData.length === 0}
+						emptyState={{
+							title: "Нет платных каналов с заданным бюджетом",
+							description: "Укажите рекламные расходы хотя бы по одному каналу, чтобы построить график окупаемости.",
+						}}
+						heightDesktopPx={200}
+						heightMobilePx={170}
+					>
+						<DenteBarChart
+							data={romiChartData}
+							xKey="channel"
+							valueMode="percent"
+							referenceValue={100}
+							referenceLabel="Окупаемость 100%"
+							height={190}
+							series={[
+								{
+									dataKey: "romiPercent",
+									label: "Окупаемость, %",
+									color: "var(--chart-series-1)",
+								},
+							]}
+						/>
+					</DenteChartCard>
+
+					<div className="mt-3 pt-3 border-t border-[var(--line)]">
 						<MarketingSourcesCardsGrid metrics={calculatedMetrics} onSyncWithCrm={handleSyncWithCrm} />
 					</div>
 				</>

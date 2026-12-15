@@ -49,7 +49,7 @@ export const SelfCheckinNumericKeypad: React.FC<SelfCheckinNumericKeypadProps> =
 
 	return (
 		<div
-			className="kiosk-keypad-grid grid grid-cols-3 gap-2 max-w-[320px] mx-auto mb-2.5"
+			className="kiosk-keypad-grid grid grid-cols-3 gap-1 sm:gap-1.5 max-w-[320px] mx-auto mb-1.5 sm:mb-2"
 			data-testid="kiosk-keypad"
 		>
 			{DIGIT_KEYS.map((num) => (
@@ -57,7 +57,7 @@ export const SelfCheckinNumericKeypad: React.FC<SelfCheckinNumericKeypadProps> =
 					key={num}
 					variant="secondary"
 					size="lg"
-					className="kiosk-keypad-btn min-w-[64px] min-h-[56px] rounded-[14px] text-[22px] font-bold"
+					className="kiosk-keypad-btn min-w-[64px] min-h-[44px] sm:min-h-[46px] rounded-[14px] text-[20px] sm:text-[22px] font-bold"
 					disabled={disabled}
 					onClick={() => handleDigit(String(num))}
 					data-testid={`keypad-digit-${num}`}
@@ -69,7 +69,7 @@ export const SelfCheckinNumericKeypad: React.FC<SelfCheckinNumericKeypadProps> =
 			<DenteButton
 				variant="secondary"
 				size="lg"
-				className="kiosk-keypad-btn min-w-[64px] min-h-[56px] rounded-[14px] text-[15px] font-bold text-[var(--ink-muted)] bg-[var(--paper-soft)]"
+				className="kiosk-keypad-btn min-w-[64px] min-h-[44px] sm:min-h-[46px] rounded-[14px] text-[15px] font-bold text-[var(--ink-muted)] bg-[var(--paper-soft)]"
 				disabled={disabled}
 				onClick={handleClearClick}
 				title="Очистить ввод"
@@ -81,7 +81,7 @@ export const SelfCheckinNumericKeypad: React.FC<SelfCheckinNumericKeypadProps> =
 			<DenteButton
 				variant="secondary"
 				size="lg"
-				className="kiosk-keypad-btn min-w-[64px] min-h-[56px] rounded-[14px] text-[22px] font-bold"
+				className="kiosk-keypad-btn min-w-[64px] min-h-[44px] sm:min-h-[46px] rounded-[14px] text-[20px] sm:text-[22px] font-bold"
 				disabled={disabled}
 				onClick={() => handleDigit("0")}
 				data-testid="keypad-digit-0"
@@ -92,7 +92,7 @@ export const SelfCheckinNumericKeypad: React.FC<SelfCheckinNumericKeypadProps> =
 			<DenteButton
 				variant="secondary"
 				size="lg"
-				className="kiosk-keypad-btn min-w-[64px] min-h-[56px] rounded-[14px] text-[var(--ink-muted)] bg-[var(--paper-soft)]"
+				className="kiosk-keypad-btn min-w-[64px] min-h-[44px] sm:min-h-[46px] rounded-[14px] text-[var(--ink-muted)] bg-[var(--paper-soft)]"
 				disabled={disabled}
 				onClick={handleBackspaceClick}
 				title="Стереть последнюю цифру"

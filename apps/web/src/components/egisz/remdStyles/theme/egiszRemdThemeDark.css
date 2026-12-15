@@ -38,8 +38,10 @@
 
 @media (max-width: 768px) {
 	.egisz-modal-container {
-		max-height: 98vh;
-		border-radius: 8px;
+		height: 100dvh;
+		max-height: 100dvh;
+		border-radius: 0;
+		border: none;
 	}
 	.egisz-teeth-row {
 		grid-template-columns: repeat(8, minmax(0, 1fr));

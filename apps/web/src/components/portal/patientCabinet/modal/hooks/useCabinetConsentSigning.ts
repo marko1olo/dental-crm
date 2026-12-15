@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
+import {
+	resolvePortalToken,
+	signPortalConsentInCabinetApi,
+} from "../../../../../services/portalApi.js";
 import {
 	sendPortalSmsOtp,
 	signConsentViaServerApi,
@@ -101,47 +103,25 @@ export function useCabinetConsentSigning(
 		const signed = signConsentWithPep(signingConsent, data.phone, "CABINET_PEP", data.fullName);
 
 		// Реальная отправка на сервер Fastify API
-		const effectiveToken = token || (typeof window !== "undefined" ? localStorage.getItem("dente_portal_token") : null);
+		const effectiveToken = resolvePortalToken(token);
 		if (effectiveToken) {
 			try {
-				const res = await fetch(`/api/portal/consents/${encodeURIComponent(signingConsent.id)}/sign`, {
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-						Authorization: `Bearer ${effectiveToken}`,
-					},
-					body: JSON.stringify({
+				await signPortalConsentInCabinetApi(
+					signingConsent.id,
+					{
 						signatureMethod: "portal_pep",
 						signatureSvg: signed.signatureAudit?.signatureSvg,
 						deviceMeta: typeof navigator !== "undefined" ? navigator.userAgent : "PWA Patient Cabinet",
-					}),
-				});
-				if (!res.ok) {
-					let rawJson: unknown = null;
-					try {
-						rawJson = await res.json();
-					} catch (parseErr) {
-						clientLogger.warn("[useCabinetConsentSigning] Failed to parse error JSON:", parseErr);
-					}
-					const unwrapped = unwrapApiEnvelope(rawJson);
-					const errObj = isPlainRecord(unwrapped)
-						? unwrapped
-						: isPlainRecord(rawJson)
-							? rawJson
-							: null;
-					const msg = errObj ? Reflect.get(errObj, "message") : undefined;
-					const err = errObj ? Reflect.get(errObj, "error") : undefined;
-					const errorText =
-						(typeof msg === "string" && msg) ||
-						(typeof err === "string" && err) ||
-						`Ошибка подписания согласия (${res.status})`;
-					setOtpError(errorText);
-					return;
-				}
+					},
+					effectiveToken,
+				);
 			} catch (err) {
 				clientLogger.warn("[useCabinetConsentSigning] Ошибка подписания согласия в ЛК:", err);
-				setOtpError("Сетевая ошибка при подписании согласия. Повторите попытку.");
+				setOtpError(
+					err instanceof Error
+						? err.message
+						: "Сетевая ошибка при подписании согласия. Повторите попытку.",
+				);
 				return;
 			}
 		}

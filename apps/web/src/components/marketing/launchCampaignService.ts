@@ -5,12 +5,13 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
-import {
-	isPlainRecord,
-	parseJsonEnvelope,
-	readApiErrorMessage,
-} from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	createMarketingCampaignApi,
+	createMarketingTemplateApi,
+	fetchMarketingTemplatesApi,
+	launchMarketingCampaignApi,
+} from "../../services/marketingApi";
 import type { MarketingPromo, MessageChannel } from "./marketingTypes";
 
 export interface LaunchCampaignResult {
@@ -27,63 +28,6 @@ export interface LaunchCampaignIdempotencyKeys {
 	readonly launchKey?: string | undefined;
 }
 
-interface TemplateListPayload {
-	readonly templates?: Array<{ id: string; title: string; channel: string }> | undefined;
-}
-
-function isTemplateListPayload(value: unknown): value is TemplateListPayload {
-	if (!isPlainRecord(value)) return false;
-	if (value.templates === undefined) return true;
-	return (
-		Array.isArray(value.templates) &&
-		value.templates.every(
-			(t) =>
-				isPlainRecord(t) &&
-				typeof t.id === "string" &&
-				typeof t.title === "string" &&
-				typeof t.channel === "string",
-		)
-	);
-}
-
-interface CreatedTemplatePayload {
-	readonly template?: { id: string } | undefined;
-}
-
-function isCreatedTemplatePayload(value: unknown): value is CreatedTemplatePayload {
-	if (!isPlainRecord(value)) return false;
-	if (value.template === undefined) return true;
-	return isPlainRecord(value.template) && typeof value.template.id === "string";
-}
-
-interface CreatedCampaignPayload {
-	readonly campaign?: { id: string } | undefined;
-}
-
-function isCreatedCampaignPayload(value: unknown): value is CreatedCampaignPayload {
-	if (!isPlainRecord(value)) return false;
-	if (value.campaign === undefined) return true;
-	return isPlainRecord(value.campaign) && typeof value.campaign.id === "string";
-}
-
-interface LaunchResponsePayload {
-	readonly queued?: number | undefined;
-	readonly alreadyQueued?: number | undefined;
-	readonly matched?: number | undefined;
-	readonly message?: string | undefined;
-}
-
-function isLaunchResponsePayload(value: unknown): value is LaunchResponsePayload {
-	if (!isPlainRecord(value)) return false;
-	const numOrUndef = (v: unknown) => v === undefined || typeof v === "number";
-	return (
-		numOrUndef(value.queued) &&
-		numOrUndef(value.alreadyQueued) &&
-		numOrUndef(value.matched) &&
-		(value.message === undefined || typeof value.message === "string")
-	);
-}
-
 export async function launchMarketingCampaign(params: {
 	readonly promo: MarketingPromo;
 	readonly channel: MessageChannel;
@@ -93,7 +37,6 @@ export async function launchMarketingCampaign(params: {
 	readonly idempotencyKeys?: LaunchCampaignIdempotencyKeys | undefined;
 }): Promise<LaunchCampaignResult> {
 	const { promo, channel, segmentId, consentOnly, mutationHeaders, idempotencyKeys } = params;
-	const headers: Record<string, string> = { "Content-Type": "application/json", ...mutationHeaders };
 
 	let criteria: Record<string, unknown> = { status: "active" };
 	if (segmentId === "no_visit_6m" || segmentId === "missed_hygiene") {
@@ -102,15 +45,10 @@ export async function launchMarketingCampaign(params: {
 	}
 
 	// 1. Resolve or create communication template for this channel
-	const tplRes = await fetch("/api/communications/templates", { headers });
 	let templateId: string | undefined;
-	if (tplRes.ok) {
-		const tplData = await parseJsonEnvelope(
-			tplRes,
-			isTemplateListPayload,
-			"Не удалось разобрать шаблоны рассылки",
-		);
-		const existing = (tplData.templates ?? []).find(
+	const existingTemplates = await fetchMarketingTemplatesApi({ extraHeaders: mutationHeaders });
+	if (existingTemplates) {
+		const existing = existingTemplates.find(
 			(t) => t.title === promo.title && t.channel === channel,
 		);
 		if (existing) {
@@ -119,7 +57,7 @@ export async function launchMarketingCampaign(params: {
 	} else {
 		clientLogger.warn(
 			"[launchMarketingCampaign] Не удалось получить список шаблонов, создаём новый",
-			{ status: tplRes.status },
+			undefined,
 			{ module: "Marketing" },
 		);
 	}
@@ -132,49 +70,24 @@ export async function launchMarketingCampaign(params: {
 					? promo.templates.telegram
 					: promo.templates.sms;
 
-		const createTplRes = await fetch("/api/communications/templates", {
-			method: "POST",
-			headers: {
-				...headers,
-				"Idempotency-Key": idempotencyKeys?.createTemplateKey ?? generateUuidV7(),
-			},
-			body: JSON.stringify({
+		templateId = await createMarketingTemplateApi(
+			{
 				title: promo.title,
 				channel,
 				intent: "general",
 				body,
 				isActive: true,
-			}),
-		});
-
-		if (!createTplRes.ok) {
-			throw new Error(
-				await readApiErrorMessage(
-					createTplRes,
-					"Не удалось подготовить шаблон сообщения для выбранного канала",
-				),
-			);
-		}
-		const createdData = await parseJsonEnvelope(
-			createTplRes,
-			isCreatedTemplatePayload,
-			"Не удалось подготовить шаблон сообщения",
+			},
+			{
+				extraHeaders: mutationHeaders,
+				idempotencyKey: idempotencyKeys?.createTemplateKey ?? generateUuidV7(),
+			},
 		);
-		templateId = createdData.template?.id;
-	}
-
-	if (!templateId) {
-		throw new Error("Не удалось подготовить шаблон сообщения для выбранного канала");
 	}
 
 	// 2. Create communication campaign record
-	const createCampaignRes = await fetch("/api/communications/campaigns", {
-		method: "POST",
-		headers: {
-			...headers,
-			"Idempotency-Key": idempotencyKeys?.createCampaignKey ?? generateUuidV7(),
-		},
-		body: JSON.stringify({
+	const campaignId = await createMarketingCampaignApi(
+		{
 			title: `${promo.title} · ${channel.toUpperCase()}`,
 			templateId,
 			scope: "marketing",
@@ -182,48 +95,18 @@ export async function launchMarketingCampaign(params: {
 				...criteria,
 				consentOnly,
 			},
-		}),
-	});
-
-	if (!createCampaignRes.ok) {
-		throw new Error(
-			await readApiErrorMessage(
-				createCampaignRes,
-				"Не удалось создать кампанию рассылки",
-			),
-		);
-	}
-
-	const campaignData = await parseJsonEnvelope(
-		createCampaignRes,
-		isCreatedCampaignPayload,
-		"Не удалось создать кампанию рассылки",
+		},
+		{
+			extraHeaders: mutationHeaders,
+			idempotencyKey: idempotencyKeys?.createCampaignKey ?? generateUuidV7(),
+		},
 	);
-	const campaignId = campaignData.campaign?.id;
-	if (!campaignId) {
-		throw new Error("Сервер не вернул идентификатор созданной кампании");
-	}
 
 	// 3. Launch campaign via canonical route
-	const launchRes = await fetch(`/api/communications/campaigns/${campaignId}/launch`, {
-		method: "POST",
-		headers: {
-			...headers,
-			"Idempotency-Key": idempotencyKeys?.launchKey ?? generateUuidV7(),
-		},
+	const launchResult = await launchMarketingCampaignApi(campaignId, {
+		extraHeaders: mutationHeaders,
+		idempotencyKey: idempotencyKeys?.launchKey ?? generateUuidV7(),
 	});
-
-	if (!launchRes.ok) {
-		throw new Error(
-			await readApiErrorMessage(launchRes, "Не удалось запустить кампанию рассылки"),
-		);
-	}
-
-	const launchResult = await parseJsonEnvelope(
-		launchRes,
-		isLaunchResponsePayload,
-		"Не удалось разобрать результат запуска кампании",
-	);
 
 	return {
 		ok: true,

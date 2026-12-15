@@ -112,24 +112,22 @@
 	color: var(--pc-text-main);
 }
 
-/* Compact Family Strip (Zero Duplication of Header Patient Identity) */
+/* Compact Family Strip (Inside Overview Aside) */
 .pc-family-strip {
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-	padding: 10px 14px;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+	padding: 12px 14px;
 	border-radius: var(--pc-radius-md);
 	background: var(--pc-surface);
 	border: 1px solid var(--pc-border);
-	flex-wrap: nowrap;
 }
 
 .pc-family-strip-info {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	flex-wrap: wrap;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
 	font-size: 0.8125rem;
 	min-width: 0;
 }

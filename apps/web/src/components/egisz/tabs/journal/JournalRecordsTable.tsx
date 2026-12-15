@@ -36,8 +36,10 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 	if (isLoading) {
 		return (
 			<DenteEmptyState
-				icon={<RefreshCw className="w-10 h-10 animate-spin text-[var(--primary)]" strokeWidth={1.5} />}
-				title="Загрузка очереди РЭМД из базы данных..."
+				compact={true}
+				className="!py-2 !px-3"
+				icon={<RefreshCw className="w-6 h-6 animate-spin text-[var(--primary)]" strokeWidth={1.5} />}
+				title="Загрузка очереди РЭМД..."
 			/>
 		);
 	}
@@ -134,9 +136,10 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 			containerHeightPx={460}
 			emptyState={
 				<DenteEmptyState
-					icon={<FileText className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
-					title={journalFilter === "all" ? "В базе данных нет документов РЭМД" : `В очереди нет документов со статусом «${journalFilter}»`}
-					description="Документы попадают в журнал после наложения УКЭП врача и клиники либо при отложенной пакетной отправке."
+					compact={true}
+					className="!py-2 !px-3"
+					icon={<FileText className="w-6 h-6 text-[var(--ink-muted)]" strokeWidth={1.5} />}
+					title={journalFilter === "all" ? "В базе данных нет документов РЭМД" : `Нет документов со статусом «${journalFilter}»`}
 				/>
 			}
 			renderMobileCard={(rec) => (

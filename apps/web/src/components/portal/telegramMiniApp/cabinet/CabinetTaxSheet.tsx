@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { generateQrCodeSvg } from "@dental/shared";
 import { DenteButton } from "../../../ui/DenteButton";
+import { DenteInput } from "../../../ui/DenteInput";
+import { DenteRadioGroup } from "../../../ui/DenteRadioGroup";
 import { DenteSegmented } from "../../../ui/DenteSegmented";
 
 export type PayerType = "self" | "child" | "spouse";
@@ -188,88 +190,53 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 
 							{/* Поля реквизитов налогоплательщика */}
 							<div className="space-y-2.5 bg-[var(--paper-soft)] p-3 rounded-2xl border border-[var(--line)]">
-								<div>
-									<label className="tg-field-label">
-										ФИО налогоплательщика:
-									</label>
-									<input
-										type="text"
-										value={payerFullName}
-										onChange={(e) => onChangePayerFullName(e.target.value)}
-										className="tg-field-input"
-									/>
-								</div>
+								<DenteInput
+									label="ФИО налогоплательщика:"
+									type="text"
+									value={payerFullName}
+									onChange={(e) => onChangePayerFullName(e.target.value)}
+									className="tg-field-input"
+								/>
 
 								<div className="grid grid-cols-2 gap-2">
-									<div>
-										<label className="tg-field-label">
-											ИНН (12 цифр):
-										</label>
-										<input
-											type="text"
-											value={payerInn}
-											maxLength={12}
-											onChange={(e) => onChangePayerInn(e.target.value.replace(/\D/g, ""))}
-											className="tg-field-input font-mono font-bold"
-										/>
-									</div>
-									<div>
-										<label className="tg-field-label">
-											Паспорт РФ:
-										</label>
-										<input
-											type="text"
-											value={payerPassport}
-											onChange={(e) => onChangePayerPassport(e.target.value)}
-											className="tg-field-input"
-										/>
-									</div>
+									<DenteInput
+										label="ИНН (12 цифр):"
+										type="text"
+										value={payerInn}
+										maxLength={12}
+										onChange={(e) => onChangePayerInn(e.target.value.replace(/\D/g, ""))}
+										className="tg-field-input font-mono font-bold"
+									/>
+									<DenteInput
+										label="Паспорт РФ:"
+										type="text"
+										value={payerPassport}
+										onChange={(e) => onChangePayerPassport(e.target.value)}
+										className="tg-field-input"
+									/>
 								</div>
 							</div>
 
 							{/* Код услуги ФНС */}
-							<div>
-								<label className="tg-field-label">
-									Код медицинской услуги:
-								</label>
-								<div className="space-y-2">
-									<label
-										className={`tg-service-radio-card ${serviceCode === "1" ? "active" : ""}`}
-									>
-										<input
-											type="radio"
-											name="serviceCode"
-											checked={serviceCode === "1"}
-											onChange={() => onChangeServiceCode("1")}
-											className="mt-0.5 accent-[var(--primary)]"
-										/>
-										<div>
-											<div className="tg-radio-title">Код 1 — Медицинские услуги</div>
-											<div className="tg-radio-desc">
-												Терапия, эндодонтия, гигиена (лимит 150 000 ₽)
-											</div>
-										</div>
-									</label>
-
-									<label
-										className={`tg-service-radio-card ${serviceCode === "2" ? "active" : ""}`}
-									>
-										<input
-											type="radio"
-											name="serviceCode"
-											checked={serviceCode === "2"}
-											onChange={() => onChangeServiceCode("2")}
-											className="mt-0.5 accent-[var(--primary)]"
-										/>
-										<div>
-											<div className="tg-radio-title">Код 2 — Дорогостоящее лечение</div>
-											<div className="tg-radio-desc">
-												Дентальная имплантация, костная пластика (вычет БЕЗ лимита!)
-											</div>
-										</div>
-									</label>
-								</div>
-							</div>
+							<DenteRadioGroup<"1" | "2">
+								label="Код медицинской услуги:"
+								name="serviceCode"
+								variant="card"
+								value={serviceCode}
+								onChange={onChangeServiceCode}
+								options={[
+									{
+										value: "1",
+										label: "Код 1 — Медицинские услуги",
+										description: "Терапия, эндодонтия, гигиена (лимит 150 000 ₽)",
+									},
+									{
+										value: "2",
+										label: "Код 2 — Дорогостоящее лечение",
+										description: "Дентальная имплантация, костная пластика (вычет БЕЗ лимита!)",
+									},
+								]}
+							/>
 
 							{/* Сводка и итоговая кнопка */}
 							{totalYearExpense === 0 ? (

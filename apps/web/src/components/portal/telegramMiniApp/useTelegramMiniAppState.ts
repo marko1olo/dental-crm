@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { fetchPublicBookingConfigApi } from "../../../services/portalApi";
 import type { ToothComplaint } from "./TelegramInteractiveToothPicker";
 import type { FamilyMember } from "./TelegramMiniAppTopHeader";
 import type { TelegramTab } from "./TelegramMiniAppView";
@@ -117,12 +117,7 @@ export function useTelegramMiniAppState(initialTab?: TelegramTab, options?: UseT
 		const orgId = options?.organizationId;
 		if (!orgId) return;
 		let cancelled = false;
-		void fetch(`/api/public/booking/${encodeURIComponent(orgId)}/config`)
-			.then(async (res) => {
-				if (!res.ok) return null;
-				const json: unknown = await res.json();
-				return unwrapApiEnvelope(json);
-			})
+		void fetchPublicBookingConfigApi(orgId)
 			.then((raw: unknown) => {
 				if (cancelled || !isTelegramRecord(raw)) return;
 				const clinic = isTelegramRecord(raw.clinic) ? raw.clinic : raw;

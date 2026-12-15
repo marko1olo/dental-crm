@@ -24,46 +24,42 @@ export function MarketingRomiTableHeader({
 }: MarketingRomiTableHeaderProps) {
 	return (
 		<div className="marketing-romi-header">
-			<div>
-				<div className="marketing-romi-title-row">
-					<BarChart3 className="text-[var(--primary)]" aria-hidden="true" />
-					<h3 className="marketing-romi-title">
-						Эффективность рекламы и окупаемость каналов (ROMI)
-					</h3>
-				</div>
-				<p className="marketing-romi-subtitle">
-					Сводная таблица для владельца: реальные затраты, первичные и повторные пациенты, LTV выручка и чистый возврат инвестиций (ROMI).
-				</p>
+			<div className="marketing-romi-title-row">
+				<BarChart3 className="text-[var(--primary)]" aria-hidden="true" />
+				<h3 className="marketing-romi-title">
+					Окупаемость рекламы и каналов
+				</h3>
 			</div>
 
-			<div className="marketing-romi-header-actions">
+			<div className="marketing-romi-header-actions flex-wrap">
 				<DenteButton
 					variant="secondary"
-					size="md"
+					size="sm"
 					className="romi-action-btn secondary"
 					onClick={onSyncWithCrm}
 					title="Синхронизировать показатели с живой базой CRM"
 					data-testid="romi-sync-crm-btn"
 					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 				>
-					Синхронизировать с CRM
+					<span className="hidden sm:inline">Синхронизировать с CRM</span>
+					<span className="sm:hidden">Из CRM</span>
 				</DenteButton>
 				{onOpenRoiModal ? (
 					<DenteButton
 						variant="secondary"
-						size="md"
+						size="sm"
 						className="romi-action-btn secondary"
 						onClick={onOpenRoiModal}
-						title="Открыть подробный сквозной аудит ROI и воронки"
+						title="Открыть подробный сквозной аудит и воронку"
 						data-testid="romi-open-roi-modal-btn"
 						leftIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 					>
-						Сквозной аудит
+						Аудит
 					</DenteButton>
 				) : null}
 				<DenteButton
 					variant="secondary"
-					size="md"
+					size="sm"
 					className="romi-action-btn secondary"
 					onClick={onResetDefaults}
 					title="Восстановить типовые каналы"
@@ -73,12 +69,12 @@ export function MarketingRomiTableHeader({
 				</DenteButton>
 				<DenteButton
 					variant="primary"
-					size="md"
+					size="sm"
 					className="romi-action-btn primary"
 					onClick={onToggleAddChannel}
 					leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
 				>
-					{isAddingChannel ? "Скрыть форму" : "Добавить канал"}
+					{isAddingChannel ? "Скрыть" : "Добавить канал"}
 				</DenteButton>
 			</div>
 		</div>

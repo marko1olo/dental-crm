@@ -3,8 +3,11 @@
  * Mandate 8b compliant (<= 120 lines).
  */
 
+import type React from "react";
 import type { CertificateInfo } from "../../../lib/cryptopro";
 import type { EgiszClinicInfo, EgiszDoctorInfo, GostSignatureInfo } from "../egiszRemdEngine";
+
+export type DetachedSigInput = React.ChangeEvent<HTMLInputElement> | readonly File[];
 
 export interface UseCryptoProSigningProps {
 	readonly initialDoctorSig?: GostSignatureInfo | undefined;
@@ -25,8 +28,8 @@ export interface UseCryptoProSigningReturn {
 	readonly isSigning: boolean;
 	readonly isCheckingCerts: boolean;
 	readonly refreshCerts: (isManual?: boolean) => Promise<void>;
-	readonly handleUploadDetachedSig: (e: React.ChangeEvent<HTMLInputElement>) => void;
-	readonly handleUploadDetachedMoSig: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	readonly handleUploadDetachedSig: (input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => void;
+	readonly handleUploadDetachedMoSig: (input: React.ChangeEvent<HTMLInputElement> | readonly File[]) => void;
 	readonly handleSignDocument: () => Promise<void>;
 	readonly handleSignMoDocument: () => Promise<void>;
 	readonly handleSignBothInOneClick: () => Promise<void>;

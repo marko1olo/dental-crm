@@ -22,27 +22,34 @@ export const OverviewStatusHero: React.FC<OverviewStatusHeroProps> = ({ data, on
 	if (!hasFamily) return null;
 
 	return (
-		<div className="pc-family-strip" data-testid="pc-patient-status-card">
-			<div className="pc-family-strip-info" data-testid="pc-family-pool-pill">
-				<Users size={16} className="pc-icon-primary shrink-0" />
-				<span className="pc-family-strip-label">
-					{`Семейный счёт${data.familyMembersCount ? ` (${data.familyMembersCount} чел.)` : ""}:`}
-				</span>
-				<strong className="pc-family-strip-val">
-					{data.familyBalanceRub !== undefined ? `${data.familyBalanceRub.toLocaleString("ru-RU")} ₽` : ""}
-					{data.familyBonusPool !== undefined ? ` • ${data.familyBonusPool.toLocaleString("ru-RU")} бонусов` : ""}
-				</strong>
+		<div className="pc-card pc-family-strip" data-testid="pc-patient-status-card">
+			<div className="flex items-start justify-between gap-2.5 w-full">
+				<div className="pc-family-strip-info" data-testid="pc-family-pool-pill">
+					<div className="flex items-center gap-2 min-w-0">
+						<Users size={16} className="pc-icon-primary text-[var(--pc-primary)] shrink-0" />
+						<span className="pc-family-strip-label">
+							{`Семейный счёт${data.familyMembersCount ? ` (${data.familyMembersCount} чел.)` : ""}:`}
+						</span>
+					</div>
+					<strong className="pc-family-strip-val block">
+						{data.familyBalanceRub !== undefined ? `${data.familyBalanceRub.toLocaleString("ru-RU")} ₽` : ""}
+						{data.familyBonusPool !== undefined ? ` • ${data.familyBonusPool.toLocaleString("ru-RU")} бонусов` : ""}
+					</strong>
+					<span className="text-[11px] text-[var(--pc-text-muted)] block">
+						Общий семейный депозит и бонусный пул
+					</span>
+				</div>
+				{onOpenTab && (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						className="shrink-0 max-md:min-h-[44px]"
+						onClick={() => onOpenTab("family")}
+					>
+						Управлять
+					</DenteButton>
+				)}
 			</div>
-			{onOpenTab && (
-				<DenteButton
-					variant="ghost"
-					size="sm"
-					className="shrink-0 max-md:min-h-[44px]"
-					onClick={() => onOpenTab("family")}
-				>
-					Управлять
-				</DenteButton>
-			)}
 		</div>
 	);
 };

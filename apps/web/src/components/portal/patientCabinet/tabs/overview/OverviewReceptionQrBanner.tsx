@@ -23,6 +23,7 @@ export const OverviewReceptionQrBanner: React.FC<OverviewReceptionQrBannerProps>
 				{qrSvg ? (
 					<div
 						className="pc-qr-preview-box"
+						data-preserve-white="true"
 						aria-label="QR-пропуск на стойку регистрации"
 						dangerouslySetInnerHTML={{ __html: qrSvg }}
 					/>
@@ -34,7 +35,7 @@ export const OverviewReceptionQrBanner: React.FC<OverviewReceptionQrBannerProps>
 				<div className="pc-reception-text">
 					<h3 className="pc-reception-title">Пропуск на регистратуру</h3>
 					<p className="pc-reception-desc">
-						Покажите QR-код администратору или поднесите к 2D-сканеру при входе
+						Покажите код администратору или сканеру на стойке регистрации
 					</p>
 				</div>
 				<DenteButton

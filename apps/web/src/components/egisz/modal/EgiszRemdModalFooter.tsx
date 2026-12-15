@@ -34,36 +34,42 @@ export const EgiszRemdModalFooter: React.FC<EgiszRemdModalFooterProps> = ({
 		: "Сформировать и отправить в налоговую";
 
 	return (
-		<footer className="px-5 py-3.5 bg-[var(--paper-soft)]/60 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
-			<div className="flex flex-wrap items-center gap-2">
+		<footer className="px-3 md:px-5 py-2.5 md:py-3 bg-[var(--paper-soft)]/60 border-t border-[var(--line)] shrink-0 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+			<div className="grid grid-cols-3 md:flex md:flex-wrap items-center gap-1.5 md:gap-2">
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					onClick={onPrint}
+					className="max-md:px-1.5 max-md:text-xs"
 					leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					Печать бланка
+					<span className="hidden md:inline">Печать бланка</span>
+					<span className="md:hidden">Печать</span>
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					onClick={onValidateCdaXml}
+					className="max-md:px-1.5 max-md:text-xs"
 					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={1.75} />}
 				>
-					Проверка пакета
+					<span className="hidden md:inline">Проверка пакета</span>
+					<span className="md:hidden">Проверка</span>
 				</DenteButton>
-			</div>
-
-			<div className="flex flex-wrap items-center gap-2">
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					onClick={onQueueDeferred}
+					className="max-md:px-1.5 max-md:text-xs"
 					leftIcon={<Clock className="w-3.5 h-3.5" strokeWidth={1.75} />}
 				>
-					Отложить отправку
+					<span className="hidden md:inline">Отложить отправку</span>
+					<span className="md:hidden">Отложить</span>
 				</DenteButton>
-				<DenteButton variant="ghost" size="md" onClick={onClose}>
+			</div>
+
+			<div className="flex items-center justify-end gap-2 w-full md:w-auto">
+				<DenteButton variant="ghost" size="md" onClick={onClose} className="shrink-0">
 					Отмена
 				</DenteButton>
 				<DenteButton
@@ -71,6 +77,7 @@ export const EgiszRemdModalFooter: React.FC<EgiszRemdModalFooterProps> = ({
 					size="md"
 					loading={isSending}
 					onClick={onSendToRegistry}
+					className="max-md:flex-1"
 					leftIcon={<Send className="w-4 h-4" strokeWidth={1.75} />}
 				>
 					{sendLabel}

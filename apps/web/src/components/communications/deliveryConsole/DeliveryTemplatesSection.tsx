@@ -1,5 +1,5 @@
 import React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../../ui";
 import { channelLabels, intentLabels } from "./constants";
 import { DeliveryTemplateList } from "./DeliveryTemplateList";
 import { DeliveryTemplatePreview } from "./DeliveryTemplatePreview";
@@ -41,40 +41,55 @@ export function DeliveryTemplatesSection({
 			/>
 			<div className="ops-editor">
 				<div className="ops-toolbar">
-					<span className="ops-field ops-field--grow">
-						<label htmlFor="template-title">Название</label>
-						<input
-							id="template-title" type="text" value={draftTitle}
-							onChange={(e) => setDraftTitle(e.target.value)} placeholder="Напоминание о приёме"
+					<div className="ops-field ops-field--grow min-w-[200px]">
+						<DenteInput
+							id="template-title"
+							label="Название"
+							type="text"
+							value={draftTitle}
+							onChange={(e) => setDraftTitle(e.target.value)}
+							placeholder="Напоминание о приёме"
 						/>
-					</span>
-					<span className="ops-field">
-						<label htmlFor="template-channel">Канал</label>
-						<select
-							id="template-channel" value={draftChannel}
-							onChange={(e) => setDraftChannel(e.target.value as ChannelCode)}
-						>
-							{["sms", "email", "whatsapp", "telegram"].map((code) => (
-								<option key={code} value={code}>{channelLabels[code]}</option>
-							))}
-						</select>
-					</span>
-					<span className="ops-field">
-						<label htmlFor="template-intent">Назначение</label>
-						<select id="template-intent" value={draftIntent} onChange={(e) => setDraftIntent(e.target.value)}>
-							{Object.entries(intentLabels).map(([code, label]) => (
-								<option key={code} value={code}>{label}</option>
-							))}
-						</select>
-					</span>
+					</div>
+					<div className="ops-field min-w-[140px]">
+						<DenteSelect
+							id="template-channel"
+							label="Канал"
+							value={draftChannel}
+							options={(["sms", "email", "whatsapp", "telegram"] as const).map((code) => ({
+								value: code,
+								label: channelLabels[code] ?? code,
+							}))}
+							onChange={(val) => {
+								if (val === "sms" || val === "email" || val === "whatsapp" || val === "telegram") {
+									setDraftChannel(val);
+								}
+							}}
+						/>
+					</div>
+					<div className="ops-field min-w-[200px]">
+						<DenteSelect
+							id="template-intent"
+							label="Назначение"
+							value={draftIntent}
+							options={Object.entries(intentLabels).map(([code, label]) => ({
+								value: code,
+								label,
+							}))}
+							onChange={setDraftIntent}
+						/>
+					</div>
 				</div>
-				<span className="ops-field">
-					<label htmlFor="template-body">Текст</label>
-					<textarea
-						id="template-body" rows={4} value={draftBody}
-						onChange={(e) => setDraftBody(e.target.value)} placeholder="{patient}, напоминаем: приём {date} в {time}."
+				<div className="mb-3">
+					<DenteTextarea
+						id="template-body"
+						label="Текст"
+						rows={4}
+						value={draftBody}
+						onChange={(e) => setDraftBody(e.target.value)}
+						placeholder="{patient}, напоминаем: приём {date} в {time}."
 					/>
-				</span>
+				</div>
 				<DeliveryTemplateVariables variableCatalog={variableCatalog} insertTemplateVariable={insertTemplateVariable} />
 				<DeliveryTemplatePreview preview={preview} previewError={previewError} />
 				<DenteButton

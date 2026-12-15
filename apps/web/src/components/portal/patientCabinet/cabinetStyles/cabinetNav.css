@@ -4,7 +4,7 @@
 	align-items: center;
 	background: var(--pc-bg);
 	border-bottom: 1px solid var(--pc-border);
-	padding: 10px 20px;
+	padding: 5px 20px;
 	overflow-x: auto;
 	-webkit-overflow-scrolling: touch;
 	flex-shrink: 0;
@@ -27,7 +27,7 @@
 }
 
 .pc-tab-btn {
-	min-height: 36px;
+	min-height: 32px;
 	padding: 0 12px;
 	background: transparent;
 	border: none;

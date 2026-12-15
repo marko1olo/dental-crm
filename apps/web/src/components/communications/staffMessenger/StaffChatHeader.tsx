@@ -1,6 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import type React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSelect } from "../../ui";
 import type { StaffChatHeaderProps } from "./types";
 
 export const StaffChatHeader: React.FC<StaffChatHeaderProps> = ({
@@ -47,23 +47,22 @@ export const StaffChatHeader: React.FC<StaffChatHeaderProps> = ({
 			</div>
 
 			{/* Селектор рабочего места врача */}
-			<div className="flex items-center gap-1.5 sm:gap-2 bg-[var(--paper)] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl border border-[var(--line)] shadow-2xs shrink-0">
-				<span className="text-[11px] text-[var(--muted)] font-medium hidden sm:inline shrink-0">
+			<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+				<span className="text-[11px] text-[var(--ink-muted)] font-medium hidden sm:inline shrink-0">
 					Мой кабинет:
 				</span>
-				<select
-					value={selectedLocation}
-					onChange={(e) => onLocationChange(e.target.value)}
-					className="text-[11px] sm:text-xs font-bold rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] px-1.5 sm:px-2 py-1 cursor-pointer focus:outline-teal-500 max-w-[125px] sm:max-w-none truncate"
-					title="Выберите рабочее место для подстановки в вызов интеркома"
-					data-testid="chairside-location-selector"
-				>
-					{locations.map((loc) => (
-						<option key={loc.id} value={loc.name}>
-							{loc.name}
-						</option>
-					))}
-				</select>
+				<div className="min-w-[125px] max-w-[180px]">
+					<DenteSelect
+						value={selectedLocation}
+						onChange={onLocationChange}
+						options={locations.map((loc) => ({
+							value: loc.name,
+							label: loc.name,
+						}))}
+						ariaLabel="Выберите рабочее место для подстановки в вызов интеркома"
+						testId="chairside-location-selector"
+					/>
+				</div>
 			</div>
 		</div>
 	);

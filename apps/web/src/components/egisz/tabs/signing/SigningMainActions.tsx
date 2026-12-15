@@ -30,12 +30,13 @@ export const SigningMainActions: React.FC<SigningMainActionsProps> = ({
 			<DenteButton
 				variant="secondary"
 				size="md"
+				multiline
 				loading={isSigning}
 				onClick={onSignBoth}
 				data-testid="egisz-sign-both-one-click-btn"
 				leftIcon={<Key className="w-4 h-4" strokeWidth={1.75} />}
 			>
-				{isSigning ? "Выполняется подписание..." : "Подписать пакет (Врач и клиника)"}
+				{isSigning ? "Выполняется подписание..." : "Подписать пакет (врач и клиника)"}
 			</DenteButton>
 			<DenteButton
 				variant="secondary"
@@ -70,10 +71,12 @@ export const SigningMainActions: React.FC<SigningMainActionsProps> = ({
 			<DenteButton
 				variant="ghost"
 				size="md"
+				multiline
 				onClick={onQueueDeferred}
 				leftIcon={<Clock className="w-4 h-4" strokeWidth={1.75} />}
 			>
-				Отложить отправку (не блокировать приём)
+				<span className="hidden sm:inline">Отложить отправку (не блокировать приём)</span>
+				<span className="sm:hidden">Отложить отправку</span>
 			</DenteButton>
 		</div>
 	);

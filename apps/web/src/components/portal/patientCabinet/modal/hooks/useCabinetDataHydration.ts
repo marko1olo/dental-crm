@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
+import { isPlainRecord } from "../../../../../lib/apiResponseHandler.js";
 import {
 	createEmptyPatientCabinetData,
 	type PatientPersonalCabinetData,
 } from "../../patientCabinetEngine.js";
 import { DEMO_PATIENT_CABINET } from "../../patientCabinetPresets.js";
 import { isDemoShowcaseMode } from "../../../../../lib/demoMode.js";
-import { isPlainRecord } from "../../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../../services/logging/clientLogger.js";
+import {
+	fetchPortalConsentsApi,
+	fetchPortalMeApi,
+} from "../../../../../services/portalApi.js";
 import { useOfflinePatientSync } from "../../../../../pwa/patientOfflineStorage.js";
 import { mapServerPortalMeToCabinetData } from "../../patientCabinetMapper.js";
 import type { AvailableDoctorItem } from "../types.js";
@@ -37,47 +41,66 @@ export function useCabinetDataHydration(initialData?: PatientPersonalCabinetData
 		setIsFetchingMe(true);
 		const fetchMe = async () => {
 			try {
-				const consentsPromise = (async () => {
-					try {
-						return await fetch("/api/portal/consents", { headers: { Authorization: `Bearer ${token}` } });
-					} catch (err) {
-						clientLogger.warn("[PatientCabinetModal] Failed to fetch /api/portal/consents:", err);
-						return null;
-					}
-				})();
-				const [res, consentsRes] = await Promise.all([
-					fetch("/api/portal/me", { headers: { Authorization: `Bearer ${token}` } }),
+				const consentsPromise = fetchPortalConsentsApi(token).catch((err) => {
+					clientLogger.warn("[PatientCabinetModal] Failed to fetch /api/portal/consents:", err);
+					return undefined;
+				});
+				const [json, serverConsents] = await Promise.all([
+					fetchPortalMeApi(token),
 					consentsPromise,
 				]);
-				if (!res.ok) {
-					clientLogger.warn("[PatientCabinetModal] /api/portal/me returned non-OK status:", res.status);
-					if (isMounted) handleShowCabinetToast("Не удалось обновить данные личного кабинета");
-					return;
-				}
-				const json = await res.json();
-				let serverConsents: Array<Record<string, unknown>> | undefined;
-				if (consentsRes && consentsRes.ok) {
-					try {
-						const consentsJson: unknown = await consentsRes.json();
-						if (isPlainRecord(consentsJson) && Array.isArray(consentsJson.consents)) {
-							serverConsents = consentsJson.consents.filter(isPlainRecord);
-						} else if (Array.isArray(consentsJson)) {
-							serverConsents = consentsJson.filter(isPlainRecord);
-						}
-					} catch (err) {
-						clientLogger.warn("[PatientCabinetModal] Failed to parse /api/portal/consents:", err);
-					}
-				}
-				if (isMounted && json && json.patient) {
-					const mapped = mapServerPortalMeToCabinetData(json, serverConsents);
+				const rawPatient = Reflect.get(json, "patient");
+				if (isMounted && isPlainRecord(rawPatient)) {
+					const rawOrgId = Reflect.get(json, "organizationId");
+					const rawVisits = Reflect.get(json, "visits");
+					const rawPlans = Reflect.get(json, "plans");
+					const rawInvoices = Reflect.get(json, "invoices");
+					const rawDocuments = Reflect.get(json, "documents");
+					const rawAppointments = Reflect.get(json, "appointments");
+					const rawScans = Reflect.get(json, "scans");
+					const rawPrescriptions = Reflect.get(json, "prescriptions");
+					const rawDoctors = Reflect.get(json, "doctors");
+					const rawClinicInfo = Reflect.get(json, "clinicInfo");
+					const parsedClinicInfo: PatientPersonalCabinetData["clinicInfo"] | undefined = isPlainRecord(rawClinicInfo)
+						? {
+								...(typeof rawClinicInfo.nameRu === "string" ? { nameRu: rawClinicInfo.nameRu } : {}),
+								...(typeof rawClinicInfo.legalName === "string" ? { legalName: rawClinicInfo.legalName } : {}),
+								...(typeof rawClinicInfo.phone === "string" ? { phone: rawClinicInfo.phone } : {}),
+								...(typeof rawClinicInfo.address === "string" ? { address: rawClinicInfo.address } : {}),
+							}
+						: undefined;
+					const mapped = mapServerPortalMeToCabinetData(
+						{
+							...(typeof rawOrgId === "string" ? { organizationId: rawOrgId } : {}),
+							patient: rawPatient,
+							...(Array.isArray(rawVisits) ? { visits: rawVisits.filter(isPlainRecord) } : {}),
+							...(Array.isArray(rawPlans) ? { plans: rawPlans.filter(isPlainRecord) } : {}),
+							...(Array.isArray(rawInvoices) ? { invoices: rawInvoices.filter(isPlainRecord) } : {}),
+							...(Array.isArray(rawDocuments) ? { documents: rawDocuments.filter(isPlainRecord) } : {}),
+							...(Array.isArray(rawAppointments) ? { appointments: rawAppointments.filter(isPlainRecord) } : {}),
+							...(Array.isArray(rawScans) ? { scans: rawScans.filter(isPlainRecord) } : {}),
+							...(Array.isArray(rawPrescriptions) ? { prescriptions: rawPrescriptions.filter(isPlainRecord) } : {}),
+							...(parsedClinicInfo ? { clinicInfo: parsedClinicInfo } : {}),
+						},
+						serverConsents,
+					);
 					setData(mapped);
-					if (Array.isArray(json.doctors)) {
-						setAvailableDoctors(json.doctors);
+					if (Array.isArray(rawDoctors)) {
+						const doctorsList: AvailableDoctorItem[] = rawDoctors
+							.filter(isPlainRecord)
+							.map((doc, idx) => ({
+								id: typeof doc.id === "string" ? doc.id : `doc-${idx}`,
+								fullName: typeof doc.fullName === "string" ? doc.fullName : "Врач клиники",
+								...(Array.isArray(doc.specialties)
+									? { specialties: doc.specialties.filter((s): s is string => typeof s === "string") }
+									: {}),
+							}));
+						setAvailableDoctors(doctorsList);
 					}
 				}
 			} catch (err) {
 				clientLogger.error("[PatientCabinetModal] Failed to fetch /api/portal/me:", err);
-				if (isMounted) handleShowCabinetToast("Ошибка сети при загрузке данных кабинета");
+				if (isMounted) handleShowCabinetToast("Не удалось обновить данные личного кабинета");
 			} finally {
 				if (isMounted) setIsFetchingMe(false);
 			}

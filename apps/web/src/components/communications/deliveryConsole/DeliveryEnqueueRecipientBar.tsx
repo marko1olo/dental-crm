@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteInput, DenteSelect } from "../../ui";
 import { intentLabels } from "./constants";
 import type { TemplateItem } from "./types";
 
@@ -27,13 +28,11 @@ export function DeliveryEnqueueRecipientBar({
 }: DeliveryEnqueueRecipientBarProps) {
 	return (
 		<div className="ops-toolbar">
-			<span className="ops-field ops-field--grow">
-				<label htmlFor="enqueue-recipient">
-					{enqueueChannel === "email" ? "Адрес почты" : "Телефон или идентификатор"}
-				</label>
-				<input
+			<div className="ops-field ops-field--grow min-w-[200px]">
+				<DenteInput
 					id="enqueue-recipient"
 					data-testid="outbox-enqueue-recipient"
+					label={enqueueChannel === "email" ? "Адрес почты" : "Телефон или идентификатор"}
 					type={enqueueChannel === "email" ? "email" : "text"}
 					value={enqueueRecipient}
 					onChange={(event) => setEnqueueRecipient(event.target.value)}
@@ -46,43 +45,42 @@ export function DeliveryEnqueueRecipientBar({
 					}
 					autoComplete="off"
 				/>
-			</span>
+			</div>
 
 			{enqueueChannel === "email" ? (
-				<span className="ops-field ops-field--grow">
-					<label htmlFor="enqueue-subject">Тема письма</label>
-					<input
+				<div className="ops-field ops-field--grow min-w-[180px]">
+					<DenteInput
 						id="enqueue-subject"
 						data-testid="outbox-enqueue-subject"
+						label="Тема письма"
 						type="text"
 						value={enqueueSubject}
 						onChange={(event) => setEnqueueSubject(event.target.value)}
 						placeholder="Сообщение из клиники"
 					/>
-				</span>
+				</div>
 			) : null}
 
-			<span className="ops-field ops-field--grow">
-				<label htmlFor="enqueue-template">Шаблон (необязательно)</label>
-				<select
+			<div className="ops-field ops-field--grow min-w-[200px]">
+				<DenteSelect
 					id="enqueue-template"
-					data-testid="outbox-enqueue-template"
+					testId="outbox-enqueue-template"
+					label="Шаблон (необязательно)"
 					value={enqueueTemplateId}
-					onChange={(event) => {
-						const next = event.target.value;
+					placeholder="Без шаблона — свой текст"
+					options={[
+						{ value: "", label: "Без шаблона — свой текст" },
+						...(enqueueTemplates || []).map((t) => ({
+							value: t.id,
+							label: `${t.title}${intentLabels[t.intent] ? ` · ${intentLabels[t.intent]}` : ""}`,
+						})),
+					]}
+					onChange={(next) => {
 						setEnqueueTemplateId(next);
 						if (next) setEnqueueBody("");
 					}}
-				>
-					<option value="">Без шаблона — свой текст</option>
-					{(enqueueTemplates || []).map((t) => (
-						<option key={t.id} value={t.id}>
-							{t.title}
-							{intentLabels[t.intent] ? ` · ${intentLabels[t.intent]}` : ""}
-						</option>
-					))}
-				</select>
-			</span>
+				/>
+			</div>
 		</div>
 	);
 }

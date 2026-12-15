@@ -53,7 +53,8 @@
 	overscroll-behavior-x: contain;
 	-webkit-overflow-scrolling: touch;
 	scrollbar-width: none;
-	padding: 8px 16px;
+	padding: 4px 12px;
+	flex-shrink: 0;
 }
 
 .mobile-channels-filter-strip::-webkit-scrollbar {

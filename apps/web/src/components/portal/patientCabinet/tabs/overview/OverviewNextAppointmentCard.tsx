@@ -25,61 +25,70 @@ export const OverviewNextAppointmentCard: React.FC<OverviewNextAppointmentCardPr
 
 	return (
 		<div className="pc-card pc-next-appointment-card" data-testid="pc-next-appointment-card">
-			<div className="pc-card-header">
-				<div className="pc-card-title">
-					<Calendar size={18} className="pc-icon-primary" />
+			<div className="pc-card-header gap-2">
+				<div className="pc-card-title flex items-center gap-2 min-w-0">
+					<Calendar size={18} className="pc-icon-primary text-[var(--pc-primary)] shrink-0" />
 					<span>Ближайший приём</span>
 				</div>
-				<div className="pc-header-tags">
-					<span className="pc-status-badge paid">
-						<Check size={13} />
+				<div className="pc-header-tags flex items-center flex-wrap gap-1.5 shrink-0 max-w-full">
+					<span className="pc-status-badge paid whitespace-nowrap">
+						<Check size={13} className="shrink-0" />
 						<span>Подтверждено</span>
 					</span>
 					{countdown && (
-						<span className="pc-status-badge unpaid pc-countdown-badge">
-							<Clock size={13} />
-							<span>Через {countdown}</span>
+						<span className="pc-status-badge unpaid pc-countdown-badge whitespace-nowrap">
+							<Clock size={13} className="shrink-0" />
+							<span>
+								{/^(сегодня|приём|прием|идёт|идет)/i.test(countdown.trim())
+									? countdown
+									: `Через ${countdown}`}
+							</span>
 						</span>
 					)}
 				</div>
 			</div>
 
-			<div className="pc-next-appt-body">
-				<div className="pc-time-room-highlight">
-					<span className="pc-next-visit-time">{appt.timeRu}</span>
-					{appt.roomNumber && <span className="pc-next-visit-room">{appt.roomNumber}</span>}
+			<div className="pc-next-appt-body flex flex-col gap-1.5 sm:gap-2">
+				<div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 pb-1 sm:pb-1.5 border-b border-[var(--line)]">
+					<div className="pc-time-room-highlight">
+						<span className="pc-next-visit-time tabular-nums">{appt.timeRu}</span>
+						{appt.roomNumber && <span className="pc-next-visit-room">{appt.roomNumber}</span>}
+					</div>
+					<time dateTime={appt.dateIso} data-date-iso={appt.dateIso} className="text-xs font-medium text-[var(--pc-text-muted)]">
+						{formattedDate}
+					</time>
 				</div>
-				<div className="pc-next-appt-info">
-					<div className="flex flex-col gap-0.5">
-						<time dateTime={appt.dateIso} data-date-iso={appt.dateIso} className="text-xs font-medium text-[var(--pc-text-muted)]">
-							{formattedDate}
-						</time>
-						<span className="text-sm font-semibold text-[var(--pc-text-main)] leading-snug">{appt.titleRu}</span>
+
+				<div className="pc-next-appt-info flex flex-col gap-1.5">
+					<div className="text-sm font-semibold text-[var(--pc-text-main)] leading-snug">
+						{appt.titleRu}
 					</div>
-					<div className="pc-appt-meta">
-						Врач: <strong>{appt.doctorName}</strong>
-						{appt.doctorSpecialtyRu ? ` (${appt.doctorSpecialtyRu})` : ""}
-					</div>
-					{(appt.clinicName || appt.clinicAddressRu) && (
-						<div className="pc-appt-address flex items-center gap-1.5 text-xs text-[var(--pc-text-muted)]">
-							<MapPin size={14} className="shrink-0" />
-							<span>
-								{[appt.clinicName, appt.clinicAddressRu].filter(Boolean).join(" • ")}
+					<div className="pc-appt-meta flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--pc-text-muted)] leading-relaxed">
+						<span>
+							Врач: <strong className="font-semibold text-[var(--pc-text-main)]">{appt.doctorName}</strong>
+							{appt.doctorSpecialtyRu ? ` (${appt.doctorSpecialtyRu})` : ""}
+						</span>
+						{(appt.clinicName || appt.clinicAddressRu) && (
+							<span className="pc-appt-address hidden sm:inline-flex items-center gap-1 text-xs text-[var(--pc-text-muted)]">
+								<MapPin size={13} className="shrink-0" />
+								<span>{[appt.clinicName, appt.clinicAddressRu].filter(Boolean).join(" • ")}</span>
 							</span>
-						</div>
-					)}
+						)}
+					</div>
 				</div>
 			</div>
 
-			<OverviewNextAppointmentActions
-				appt={appt}
-				clinicPhone={clinicPhone}
-				onOpenSelfCheckin={onOpenSelfCheckin}
-				onOpenReceptionQr={onOpenReceptionQr}
-				onOpenReschedule={onOpenReschedule}
-			/>
+			<div className="pt-1.5 sm:pt-2 border-t border-[var(--line)] flex flex-col gap-1.5">
+				<OverviewNextAppointmentActions
+					appt={appt}
+					clinicPhone={clinicPhone}
+					onOpenSelfCheckin={onOpenSelfCheckin}
+					onOpenReceptionQr={onOpenReceptionQr}
+					onOpenReschedule={onOpenReschedule}
+				/>
 
-			<OverviewCalendarButtons appt={appt} />
+				<OverviewCalendarButtons appt={appt} />
+			</div>
 		</div>
 	);
 };

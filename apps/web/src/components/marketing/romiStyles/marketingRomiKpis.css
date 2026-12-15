@@ -18,7 +18,16 @@
 @media (max-width: 768px) {
 	.romi-kpi-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		gap: 6px;
+	}
+
+	.romi-kpi-item {
+		padding: 6px 10px;
+		gap: 1px;
+	}
+
+	.romi-kpi-value {
+		font-size: 15px;
 	}
 
 	.romi-kpi-item.highlight {
@@ -44,10 +53,10 @@
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
-	padding: 12px 14px;
+	padding: 8px 12px;
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
+	gap: 2px;
 }
 
 .romi-kpi-item.highlight {

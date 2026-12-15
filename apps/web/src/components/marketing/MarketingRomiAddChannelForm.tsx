@@ -8,6 +8,7 @@ import { type AdvertisingChannelInput, rublesToKopecks } from "@dental/shared";
 import type { QuickChannelPreset } from "./marketingRomiPresets.js";
 import { MarketingRomiQuickPresets } from "./MarketingRomiQuickPresets.js";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface MarketingRomiAddChannelFormProps {
 	readonly channelsCount: number;
@@ -69,34 +70,13 @@ export function MarketingRomiAddChannelForm({
 			<h4 className="romi-add-title">Добавление рекламного канала</h4>
 			<MarketingRomiQuickPresets onSelectPreset={handleAddPreset} />
 			<div className="romi-add-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-				<div>
-					<label className="romi-form-label">Название канала</label>
-					<input type="text" required placeholder="Например: Telegram-канал" value={name} onChange={(e) => setName(e.target.value)} className="romi-input" />
-				</div>
-				<div>
-					<label className="romi-form-label">Категория</label>
-					<input type="text" placeholder="Соцсети / Промо" value={category} onChange={(e) => setCategory(e.target.value)} className="romi-input" />
-				</div>
-				<div>
-					<label className="romi-form-label">Потрачено (₽)</label>
-					<input type="number" min="0" step="100" placeholder="0" value={spentInput} onChange={(e) => setSpentInput(e.target.value)} className="romi-input" />
-				</div>
-				<div>
-					<label className="romi-form-label">Лидов (чел)</label>
-					<input type="number" min="0" step="1" placeholder="0" value={leads} onChange={(e) => setLeads(e.target.value)} className="romi-input" />
-				</div>
-				<div>
-					<label className="romi-form-label">Первичных (чел)</label>
-					<input type="number" min="0" step="1" placeholder="0" value={patients} onChange={(e) => setPatients(e.target.value)} className="romi-input" />
-				</div>
-				<div>
-					<label className="romi-form-label">Повторных (чел)</label>
-					<input type="number" min="0" step="1" placeholder="0" value={repeatVisits} onChange={(e) => setRepeatVisits(e.target.value)} className="romi-input" />
-				</div>
-				<div>
-					<label className="romi-form-label">Выручка (₽)</label>
-					<input type="number" min="0" step="1000" placeholder="0" value={revenueInput} onChange={(e) => setRevenueInput(e.target.value)} className="romi-input" />
-				</div>
+				<DenteInput label="Название канала" type="text" required placeholder="Например: Telegram-канал" value={name} onChange={(e) => setName(e.target.value)} />
+				<DenteInput label="Категория" type="text" placeholder="Соцсети / Промо" value={category} onChange={(e) => setCategory(e.target.value)} />
+				<DenteInput label="Потрачено (₽)" type="number" min="0" step="100" placeholder="0" value={spentInput} onChange={(e) => setSpentInput(e.target.value)} />
+				<DenteInput label="Лидов (чел)" type="number" min="0" step="1" placeholder="0" value={leads} onChange={(e) => setLeads(e.target.value)} />
+				<DenteInput label="Первичных (чел)" type="number" min="0" step="1" placeholder="0" value={patients} onChange={(e) => setPatients(e.target.value)} />
+				<DenteInput label="Повторных (чел)" type="number" min="0" step="1" placeholder="0" value={repeatVisits} onChange={(e) => setRepeatVisits(e.target.value)} />
+				<DenteInput label="Выручка (₽)" type="number" min="0" step="1000" placeholder="0" value={revenueInput} onChange={(e) => setRevenueInput(e.target.value)} />
 			</div>
 			<div className="romi-add-actions">
 				<DenteButton type="submit" variant="primary" size="md">

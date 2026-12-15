@@ -62,8 +62,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 				onOpenReceptionQr={onOpenReceptionQr}
 			/>
 
-			<OverviewStatusHero data={data} onOpenTab={onOpenTab} />
-
 			<div className="pc-overview-grid">
 				<div className="pc-overview-main">
 					{summary.nextAppointment && (
@@ -84,12 +82,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 						onOpenSbpForInvoice={onOpenSbpForInvoice}
 					/>
 					<OverviewSomaticCard data={data} onOpenSelfCheckin={onOpenSelfCheckin} />
-					{pwaSlot}
 				</div>
 
 				<aside className="pc-overview-aside">
 					<OverviewReceptionQrBanner data={data} onOpenReceptionQr={onOpenReceptionQr} />
 					<OverviewSummaryGrid summary={summary} />
+					<OverviewStatusHero data={data} onOpenTab={onOpenTab} />
+					{pwaSlot}
 				</aside>
 			</div>
 		</div>

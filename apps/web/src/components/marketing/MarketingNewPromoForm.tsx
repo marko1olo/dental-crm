@@ -7,6 +7,9 @@ import React, { useState } from "react";
 import { Plus } from "lucide-react";
 import type { MarketingPromo } from "./marketingTypes";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteSelect } from "../ui/DenteSelect";
+import { DenteTextarea } from "../ui/DenteTextarea";
 
 export interface MarketingNewPromoFormProps {
 	readonly onSave: (promo: MarketingPromo) => void;
@@ -61,43 +64,74 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 	};
 
 	return (
-		<form onSubmit={handleSubmit} className="marketing-modal-form">
+		<form onSubmit={handleSubmit} className="marketing-modal-form space-y-4">
 			<div className="marketing-form-grid">
-				<div className="marketing-form-field">
-					<label htmlFor="promo-title" className="marketing-form-label">Название акции *</label>
-					<input id="promo-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Например: Профгигиена Air-Flow" className="marketing-form-input" data-testid="input-promo-title" />
-				</div>
-				<div className="marketing-form-field">
-					<label htmlFor="promo-code" className="marketing-form-label">Промокод</label>
-					<input id="promo-code" type="text" value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase())} placeholder="HYGIENE3500" className="marketing-form-input font-mono" data-testid="input-promo-code" />
-				</div>
-				<div className="marketing-form-field">
-					<label htmlFor="promo-category" className="marketing-form-label">Категория</label>
-					<select id="promo-category" value={category} onChange={(e) => setCategory(e.target.value)} className="marketing-form-select">
-						<option value="Профилактика и гигиена">Профилактика и гигиена</option>
-						<option value="Терапия и эстетика">Терапия и эстетика</option>
-						<option value="Ортодонтия и брекеты">Ортодонтия и брекеты</option>
-						<option value="Имплантация и хирургия">Имплантация и хирургия</option>
-						<option value="Семейная стоматология">Семейная стоматология</option>
-					</select>
-				</div>
-				<div className="marketing-form-field">
-					<label htmlFor="promo-discount" className="marketing-form-label">Выгода</label>
-					<input id="promo-discount" type="text" value={discountText} onChange={(e) => setDiscountText(e.target.value)} placeholder="-15% или 3 500 ₽" className="marketing-form-input" />
-				</div>
-				<div className="marketing-form-field">
-					<label htmlFor="promo-valid-until" className="marketing-form-label">Срок действия</label>
-					<input id="promo-valid-until" type="text" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} placeholder="31.12.2026" className="marketing-form-input" />
-				</div>
-				<div className="marketing-form-field">
-					<label htmlFor="promo-min-invoice" className="marketing-form-label">Мин. чек (₽)</label>
-					<input id="promo-min-invoice" type="number" min="0" step="100" value={minInvoiceRub} onChange={(e) => setMinInvoiceRub(Number(e.target.value))} className="marketing-form-input" />
-				</div>
+				<DenteInput
+					id="promo-title"
+					label="Название акции *"
+					type="text"
+					value={title}
+					onChange={(e) => setTitle(e.target.value)}
+					placeholder="Например: Профгигиена Air-Flow"
+					data-testid="input-promo-title"
+				/>
+				<DenteInput
+					id="promo-code"
+					label="Промокод"
+					type="text"
+					value={promoCode}
+					onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+					placeholder="HYGIENE3500"
+					className="font-mono"
+					data-testid="input-promo-code"
+				/>
+				<DenteSelect
+					id="promo-category"
+					label="Категория"
+					value={category}
+					options={[
+						{ value: "Профилактика и гигиена", label: "Профилактика и гигиена" },
+						{ value: "Терапия и эстетика", label: "Терапия и эстетика" },
+						{ value: "Ортодонтия и брекеты", label: "Ортодонтия и брекеты" },
+						{ value: "Имплантация и хирургия", label: "Имплантация и хирургия" },
+						{ value: "Семейная стоматология", label: "Семейная стоматология" },
+					]}
+					onChange={setCategory}
+				/>
+				<DenteInput
+					id="promo-discount"
+					label="Выгода"
+					type="text"
+					value={discountText}
+					onChange={(e) => setDiscountText(e.target.value)}
+					placeholder="-15% или 3 500 ₽"
+				/>
+				<DenteInput
+					id="promo-valid-until"
+					label="Срок действия"
+					type="text"
+					value={validUntil}
+					onChange={(e) => setValidUntil(e.target.value)}
+					placeholder="31.12.2026"
+				/>
+				<DenteInput
+					id="promo-min-invoice"
+					label="Мин. чек (₽)"
+					type="number"
+					min="0"
+					step="100"
+					value={minInvoiceRub}
+					onChange={(e) => setMinInvoiceRub(Number(e.target.value))}
+				/>
 			</div>
-			<div className="marketing-form-field">
-				<label htmlFor="promo-desc" className="marketing-form-label">Описание</label>
-				<textarea id="promo-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Описание для регистратора…" className="marketing-form-textarea" />
-			</div>
+			<DenteTextarea
+				id="promo-desc"
+				label="Описание"
+				rows={2}
+				value={description}
+				onChange={(e) => setDescription(e.target.value)}
+				placeholder="Описание для регистратора…"
+			/>
 			<div className="marketing-modal-footer flex justify-end gap-2">
 				<DenteButton variant="secondary" size="md" onClick={onClose}>
 					Отмена

@@ -1,4 +1,7 @@
 import React from "react";
+import { DenteDateInput } from "../../../../ui/DenteDateInput";
+import { DenteInput } from "../../../../ui/DenteInput";
+import { DenteSelect } from "../../../../ui/DenteSelect";
 import { RELATIONSHIP_OPTIONS } from "./familyConstants";
 
 export interface FamilyAddMemberFieldsProps {
@@ -29,73 +32,46 @@ export const FamilyAddMemberFields: React.FC<FamilyAddMemberFieldsProps> = ({
 	cardPlaceholder,
 }) => {
 	return (
-		<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "10px" }}>
-			<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-				<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-text-main, #334155)" }}>
-					ФИО родственника *
-				</label>
-				<input
-					type="text"
-					value={newFullName}
-					onChange={(e) => setNewFullName(e.target.value)}
-					placeholder="Фамилия Имя Отчество"
-					required
-					style={{ padding: "7px 10px", fontSize: "0.8125rem", borderRadius: "6px", border: "1px solid var(--pc-border, #cbd5e1)", background: "var(--pc-surface, #ffffff)", color: "var(--pc-text-main, #0f172a)" }}
-				/>
-			</div>
+		<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<DenteInput
+				label="ФИО родственника *"
+				type="text"
+				value={newFullName}
+				onChange={(e) => setNewFullName(e.target.value)}
+				placeholder="Фамилия Имя Отчество"
+				required
+			/>
 
-			<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-				<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-text-main, #334155)" }}>
-					Степень родства *
-				</label>
-				<select
-					value={newRelationship}
-					onChange={(e) => setNewRelationship(e.target.value)}
-					style={{ padding: "7px 10px", fontSize: "0.8125rem", borderRadius: "6px", border: "1px solid var(--pc-border, #cbd5e1)", background: "var(--pc-surface, #ffffff)", color: "var(--pc-text-main, #0f172a)" }}
-				>
-					{RELATIONSHIP_OPTIONS.map((rel) => (
-						<option key={rel} value={rel}>{rel}</option>
-					))}
-				</select>
-			</div>
+			<DenteSelect
+				label="Степень родства *"
+				value={newRelationship}
+				onChange={setNewRelationship}
+				options={RELATIONSHIP_OPTIONS.map((rel) => ({ value: rel, label: rel }))}
+			/>
 
-			<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-				<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-text-muted, #64748b)" }}>
-					Дата рождения
-				</label>
-				<input
-					type="date"
-					value={newBirthDate}
-					onChange={(e) => setNewBirthDate(e.target.value)}
-					style={{ padding: "7px 10px", fontSize: "0.8125rem", borderRadius: "6px", border: "1px solid var(--pc-border, #cbd5e1)", background: "var(--pc-surface, #ffffff)", color: "var(--pc-text-main, #0f172a)" }}
-				/>
-			</div>
+			<DenteDateInput
+				label="Дата рождения"
+				mode="date"
+				value={newBirthDate}
+				onChange={setNewBirthDate}
+			/>
 
-			<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-				<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-text-muted, #64748b)" }}>
-					Телефон (для уведомлений)
-				</label>
-				<input
-					type="tel"
-					value={newPhone}
-					onChange={(e) => setNewPhone(e.target.value)}
-					placeholder="+7 (___) ___-__-__"
-					style={{ padding: "7px 10px", fontSize: "0.8125rem", borderRadius: "6px", border: "1px solid var(--pc-border, #cbd5e1)", background: "var(--pc-surface, #ffffff)", color: "var(--pc-text-main, #0f172a)" }}
-				/>
-			</div>
+			<DenteInput
+				label="Телефон (для уведомлений)"
+				type="tel"
+				value={newPhone}
+				onChange={(e) => setNewPhone(e.target.value)}
+				placeholder="+7 (___) ___-__-__"
+			/>
 
-			<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-				<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-text-muted, #64748b)" }}>
-					Номер медицинской карты (если уже оформлена)
-				</label>
-				<input
-					type="text"
-					value={newCardNumber}
-					onChange={(e) => setNewCardNumber(e.target.value)}
-					placeholder={cardPlaceholder}
-					style={{ padding: "7px 10px", fontSize: "0.8125rem", borderRadius: "6px", border: "1px solid var(--pc-border, #cbd5e1)", background: "var(--pc-surface, #ffffff)", color: "var(--pc-text-main, #0f172a)" }}
-				/>
-			</div>
+			<DenteInput
+				label="Номер медицинской карты (если уже оформлена)"
+				type="text"
+				value={newCardNumber}
+				onChange={(e) => setNewCardNumber(e.target.value)}
+				placeholder={cardPlaceholder}
+				containerClassName="sm:col-span-2"
+			/>
 		</div>
 	);
 };

@@ -9,6 +9,7 @@ import type { MarketingPromo, MessageChannel } from "./marketingTypes";
 import { showToast } from "../GlobalToast";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
+import { sendMarketingOutboxTestApi } from "../../services/marketingApi";
 import { useCampaignSegments } from "./useCampaignSegments";
 import { launchMarketingCampaign } from "./launchCampaignService";
 import { MarketingCampaignHeader } from "./MarketingCampaignHeader";
@@ -99,25 +100,17 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 			if (!testSendKeyRef.current) {
 				testSendKeyRef.current = generateUuidV7();
 			}
-			const headers = {
-				"Content-Type": "application/json",
-				...denteClinicalMutationHeaders({ "Idempotency-Key": testSendKeyRef.current }),
-			};
-			const res = await fetch("/api/communications/outbox", {
-				method: "POST",
-				headers,
-				body: JSON.stringify({
+			await sendMarketingOutboxTestApi(
+				{
 					channel,
 					intent: "general",
 					scope: "marketing",
 					recipientAddress: targetRecipient,
 					body: `[ТЕСТ] ${compiledPreview}`,
 					dedupeKey: `test_${promo.id}_${testSendKeyRef.current}`,
-				}),
-			});
-			if (!res.ok) {
-				throw new Error(`HTTP ${res.status}`);
-			}
+				},
+				{ idempotencyKey: testSendKeyRef.current },
+			);
 			testSendKeyRef.current = null;
 			setTestSent(true);
 			showToast(`Тестовое сообщение (${channel.toUpperCase()}) отправлено на ${targetRecipient}`, "info");

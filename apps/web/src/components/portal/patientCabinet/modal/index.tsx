@@ -10,10 +10,9 @@
 
 import React, { useEffect, useRef } from "react";
 import { LogOut, RefreshCw, X } from "lucide-react";
-import { generateUuidV7 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
-import { formatRubles, type PatientInvoiceItem } from "../patientCabinetEngine.js";
+import { createPortalCardOrderApi } from "../../../../services/portalApi.js";
+import { type PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { TaxDeductionCertificateModal } from "../../../documents/DocumentsStudioModal";
 import { MobileSelfCheckinModal } from "../../selfCheckin/index";
 import { OverviewTab, InvoicesTab, DocumentsTab, FamilyTab } from "../tabs/index.js";
@@ -26,7 +25,6 @@ import {
 	BookingSheet,
 } from "../sheets/index.js";
 import { IosInstallGuideSheet, PushOptInBanner } from "../pwa/index.js";
-import { AuthArtBackground } from "../../../auth/AuthArtBackground";
 import { DenteButton } from "../../../ui/DenteButton";
 import "../patientCabinet.css";
 
@@ -134,27 +132,11 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 			return;
 		}
 		try {
-			const res = await fetch("/api/portal/payments/create-card-order", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					Authorization: `Bearer ${token}`,
-				},
-				body: JSON.stringify({ invoiceId: inv.id }),
-			});
-			let raw: unknown = null;
-			try {
-				raw = await res.json();
-			} catch (parseErr) {
-				clientLogger.warn("[PatientCabinetModal] Non-JSON card-order response", parseErr);
-			}
-			const unwrapped = unwrapApiEnvelope(raw);
-			const payload = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
-			const formUrl = payload ? Reflect.get(payload, "formUrl") : undefined;
-			const message = payload ? Reflect.get(payload, "message") : undefined;
+			const payload = await createPortalCardOrderApi(inv.id, token);
+			const formUrl = Reflect.get(payload, "formUrl");
+			const message = Reflect.get(payload, "message");
 
-			if (res.ok && typeof formUrl === "string" && formUrl) {
+			if (typeof formUrl === "string" && formUrl) {
 				window.open(formUrl, "_blank", "noopener,noreferrer");
 				handleShowCabinetToast(`Платёжная форма для счёта № ${inv.invoiceNumber} открыта`);
 				return;
@@ -167,7 +149,11 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 			handleStartSbpPayment(inv);
 		} catch (networkErr) {
 			clientLogger.warn("[PatientCabinetModal] Card payment gateway error", networkErr);
-			handleShowCabinetToast("Ошибка соединения с платёжным шлюзом — доступна оплата по СБП");
+			handleShowCabinetToast(
+				networkErr instanceof Error
+					? networkErr.message
+					: "Ошибка соединения с платёжным шлюзом — доступна оплата по СБП",
+			);
 			handleStartSbpPayment(inv);
 		}
 	};
@@ -190,7 +176,6 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 				aria-modal="true"
 				style={isChildModalOpen ? { display: "none" } : undefined}
 			>
-				<AuthArtBackground overlayAlpha={0.4} />
 				<div className="patient-cabinet-modal" onClick={(e) => e.stopPropagation()}>
 				{/* Top Header HUD (Single patient identity & bonus counter) */}
 				<header className="pc-header">
@@ -238,8 +223,11 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 									В очереди: {queuedBookingsCount}
 								</DenteButton>
 							)}
-							<span className="pc-badge-bonus" data-testid="pc-header-bonus-badge">
-								<span>{data.loyaltyBonusBalance.toLocaleString("ru-RU")} бонусов</span>
+							<span className="pc-badge-bonus whitespace-nowrap" data-testid="pc-header-bonus-badge">
+								<span>
+									{data.loyaltyBonusBalance.toLocaleString("ru-RU")}
+									<span className="hidden sm:inline"> личных</span> бонусов
+								</span>
 							</span>
 						</div>
 
@@ -247,7 +235,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 							<DenteButton
 								variant="ghost"
 								size="sm"
-								className="max-md:min-h-[44px]"
+								className="max-md:min-h-[44px] max-md:!px-2"
 								leftIcon={<LogOut className="w-4 h-4 shrink-0" />}
 								onClick={() => {
 									void handlePortalLogout();
@@ -255,7 +243,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 								aria-label="Выйти из кабинета"
 								data-testid="pc-logout-btn"
 							>
-								Выйти
+								<span className="hidden sm:inline">Выйти</span>
 							</DenteButton>
 						)}
 

@@ -11,6 +11,7 @@
 import React, { memo } from "react";
 import { CheckCircle2, Ticket } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 import type { KioskSelectionMode } from "./SelfCheckinKioskModeTiles";
 import { SelfCheckinNumericKeypad } from "./SelfCheckinNumericKeypad";
 import { SelfCheckinPhoneInput } from "./SelfCheckinPhoneInput";
@@ -71,52 +72,37 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 
 	return (
 		<div
-			style={{
-				padding: "12px 14px",
-				borderRadius: "16px",
-				border: "1px solid var(--line)",
-				backgroundColor: "var(--paper-soft, var(--paper))",
-				marginBottom: "10px",
-			}}
+			className="p-2 sm:p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--paper-soft,var(--paper))] mb-1 sm:mb-2"
 		>
 			{/* 1-Touch Express Norm Button */}
 			<DenteButton
 				variant="secondary"
 				size="lg"
 				fullWidth
+				multiline
 				clinicalAutonomy
-				className="selfcheckin-btn-kiosk-express min-h-[60px] !h-auto py-3 px-4 mb-2.5 !justify-start text-left !whitespace-normal [&>span]:flex [&>span]:flex-1 [&>span]:min-w-0 [&>span]:flex-col [&>span]:items-start [&>span]:gap-0.5 [&>span]:whitespace-normal [&>span]:overflow-visible border-[1.5px] border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+				className="selfcheckin-btn-kiosk-express min-h-[44px] sm:min-h-[54px] !h-auto py-1.5 sm:py-2 px-3 mb-1.5 sm:mb-2 !justify-start text-left border-[1.5px] border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-hover,#0f766e)] dark:text-[#5eead4]"
 				onClick={handleExpressNormClick}
 				data-testid="kiosk-express-norm-btn"
 				title="Мгновенный самочекин: соматическая норма + получение талона очереди"
-				leftIcon={<CheckCircle2 size={24} className="shrink-0" />}
+				leftIcon={<CheckCircle2 className="w-5 h-5 shrink-0" />}
 			>
-				<span className="font-extrabold text-[15px] leading-snug">
-					✓ Чувствую себя хорошо / Соматическая норма
-				</span>
-				<span className="text-xs opacity-85 font-medium leading-snug">
-					Экспресс-чекин и получение талона очереди
-				</span>
+				<div className="flex flex-col items-start gap-0.5 text-left min-w-0">
+					<span className="font-extrabold text-[14px] leading-snug">
+						✓ Чувствую себя хорошо / Соматическая норма
+					</span>
+					<span className="text-xs opacity-85 font-medium leading-snug">
+						Экспресс-чекин и получение талона очереди
+					</span>
+				</div>
 			</DenteButton>
 
 			{/* First-time patient name input */}
 			{activeMode === "first_time" && (
-				<div style={{ marginBottom: "12px" }}>
-					<label
-						htmlFor="kiosk-first-time-fullname"
-						style={{
-							display: "block",
-							fontSize: "12px",
-							fontWeight: 600,
-							color: "var(--muted)",
-							marginBottom: "6px",
-							textAlign: "center",
-						}}
-					>
-						Ваше ФИО (для оформления первичного талона)
-					</label>
-					<input
+				<div className="mb-3">
+					<DenteInput
 						id="kiosk-first-time-fullname"
+						label="Ваше ФИО (для оформления первичного талона)"
 						type="text"
 						value={patientName}
 						onChange={(e) => {
@@ -125,19 +111,7 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 						}}
 						placeholder="Фамилия Имя Отчество"
 						data-testid="kiosk-first-time-name-input"
-						style={{
-							width: "100%",
-							height: "44px",
-							borderRadius: "12px",
-							border: "1px solid var(--line)",
-							backgroundColor: "var(--paper-card, var(--paper))",
-							padding: "0 14px",
-							fontSize: "15px",
-							color: "var(--ink)",
-							textAlign: "center",
-							fontWeight: 600,
-							outline: "none",
-						}}
+						className="h-11 rounded-xl text-center text-[15px] font-semibold"
 					/>
 				</div>
 			)}
@@ -185,7 +159,8 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 				variant="ghost"
 				size="sm"
 				fullWidth
-				className="mt-2 text-[var(--primary)]"
+				multiline
+				className="mt-1 sm:mt-1.5 max-sm:min-h-[44px] text-[var(--primary-hover,#0f766e)] dark:text-[#5eead4]"
 				leftIcon={<Ticket className="w-4 h-4 shrink-0" />}
 				onClick={() => {
 					if (phoneDigits.length < 4 && !patientName) {
@@ -197,7 +172,8 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 				title="Быстрый чекин по персональному QR-коду"
 				data-testid="qr-checkin-btn"
 			>
-				Быстрый чекин по QR-коду из приглашения
+				<span className="hidden sm:inline">Быстрый чекин по QR-коду из приглашения</span>
+				<span className="sm:hidden">Чекин по QR-коду</span>
 			</DenteButton>
 		</div>
 	);

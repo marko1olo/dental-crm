@@ -1,5 +1,5 @@
 import { SmartMicrophoneButton } from "../../SmartMicrophoneButton";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 import { COMMUNICATION_NOTE_QUICK_CHIPS } from "./communicationsConstants";
 import type { CommunicationsChatFooterInputProps } from "./types";
 
@@ -38,14 +38,14 @@ export function CommunicationsChatFooterInput({
 					className="inline-flex gap-1.5 items-center px-3 py-1.5 text-[var(--teal-dark,#0f766e)] bg-[var(--teal-soft,#ccfbf1)] border-none rounded-lg font-semibold text-xs hover:opacity-80 transition-opacity"
 				/>
 			</div>
-			<textarea
+			<DenteTextarea
 				id={communicationNoteInputId}
 				value={communicationNote}
 				onChange={(event) => onCommunicationNoteChange(event.target.value)}
 				aria-describedby={communicationNoteDescriptionId}
 				placeholder="Нажмите для ввода или надиктуйте результат связи..."
 				rows={2}
-				className="w-full p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm resize-y mb-3 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,rgba(20,184,166,0.5))]"
+				containerClassName="mb-3"
 			/>
 			{closingNoteArmed ? (
 				<div className="flex flex-wrap items-center justify-between gap-2 mb-3">

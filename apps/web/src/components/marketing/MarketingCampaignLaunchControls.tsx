@@ -7,6 +7,7 @@
 
 import React from "react";
 import { ShieldCheck } from "lucide-react";
+import { DenteCheckbox } from "../ui";
 
 interface MarketingCampaignLaunchControlsProps {
 	consentOnly: boolean;
@@ -25,18 +26,18 @@ export function MarketingCampaignLaunchControls({
 }: MarketingCampaignLaunchControlsProps) {
 	return (
 		<div className="marketing-launch-controls">
-			<label className="marketing-compliance-checkbox">
-				<input
-					type="checkbox"
+			<div className="marketing-compliance-checkbox">
+				<DenteCheckbox
 					checked={consentOnly}
-					onChange={(e) => onChangeConsentOnly(e.target.checked)}
-					className="marketing-checkbox-input"
+					onCheckedChange={onChangeConsentOnly}
+					label={
+						<span className="inline-flex items-center gap-1.5 text-xs font-normal text-[var(--ink-muted)]">
+							<ShieldCheck size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<span>Только пациенты с подтвержденным согласием на сервисные и рекламные сообщения</span>
+						</span>
+					}
 				/>
-				<ShieldCheck size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
-				<span className="marketing-compliance-text">
-					Только пациенты с подтвержденным согласием на сервисные и рекламные сообщения
-				</span>
-			</label>
+			</div>
 
 			<div className="marketing-budget-calc">
 				<span className="marketing-budget-label">Расчетный бюджет:</span>

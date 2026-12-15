@@ -23,7 +23,7 @@ export const EgiszRemdModalBody: React.FC<EgiszRemdModalBodyProps> = ({
 	onExportCurrentPackageZip, onCopyXml,
 }) => {
 	return (
-		<div className="egisz-modal-body" style={{ flex: 1, overflowY: "auto", padding: "1.25rem", minHeight: 0 }}>
+		<div className="egisz-modal-body flex-1 overflow-y-auto min-h-0 p-3 sm:p-5">
 			{activeTab === "clinical" && activeDocType === "cda_semd" && (
 				<EgiszClinicalTab
 					semdDocCode={state.semdDocCode} onSemdDocCodeChange={state.setSemdDocCode}

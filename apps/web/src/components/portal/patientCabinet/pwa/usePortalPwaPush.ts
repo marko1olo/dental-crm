@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { probePortalManifestApi } from "../../../../services/portalApi";
 import {
 	type ClinicGetAppInfo,
 	type PortalInstallEnvironment,
@@ -138,12 +139,9 @@ export function usePortalPwaPush(input: UsePortalPwaPushInput): UsePortalPwaPush
 		setIsBusy(true);
 		setStatusError(null);
 		try {
-			const manifestRes = await fetch(
-				`/api/portal/${encodeURIComponent(clinicSlug)}/manifest.webmanifest`,
-				{ method: "GET" },
-			);
-			if (!manifestRes.ok && manifestRes.status !== 404) {
-				clientLogger.warn("[usePortalPwaPush] Manifest probe failed", { status: manifestRes.status });
+			const manifestOk = await probePortalManifestApi(clinicSlug);
+			if (!manifestOk) {
+				clientLogger.warn("[usePortalPwaPush] Manifest probe failed", { clinicSlug });
 			}
 
 			const vapidPublicKey =

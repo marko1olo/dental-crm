@@ -1,0 +1,448 @@
+/**
+ * communicationsApi.ts — Единый типизированный HTTP-транспорт коммуникаций, чатов и интеркома.
+ *
+ * Инварианты:
+ * - Авторизация строго через `denteClinicalReadHeaders` / `denteClinicalMutationHeaders` (`staffToken || clinicToken`).
+ * - Каждая мутация (`POST` / `PATCH`) несёт RFC 9562 UUIDv7 `Idempotency-Key`.
+ * - Строгая проверка `res.ok`, безопасный JSON-разбор через `unwrapApiEnvelope` / `parseJsonEnvelope`.
+ */
+
+import {
+	generateUuidV7,
+	type IntercomLocationItem,
+	type IntercomPresetKey,
+	type StaffChatChannel,
+	type StaffChatMessage,
+	type StaffMemberPresenceItem,
+} from "@dental/shared";
+import {
+	HttpResponseError,
+	isPlainRecord,
+	parseJsonEnvelope,
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../lib/apiResponseHandler";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
+import { resolveApiUrl } from "../lib/resolveApiUrl";
+
+function apiPath(path: string): string {
+	return typeof window !== "undefined" ? resolveApiUrl(path) : path;
+}
+
+export interface CommunicationsRequestOptions {
+	readonly signal?: AbortSignal | undefined;
+	readonly idempotencyKey?: string | undefined;
+}
+
+export async function updateAppointmentStatusFromTaskApi(
+	appointmentId: string,
+	status: "confirmed" | "cancelled",
+	options?: CommunicationsRequestOptions,
+): Promise<void> {
+	const res = await fetch(apiPath(`/api/appointments/${encodeURIComponent(appointmentId)}`), {
+		method: "PATCH",
+		credentials: "include",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify({ status }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const fallback =
+			res.status === 403
+				? "Нет прав на изменение записи в расписании"
+				: `Ошибка обновления приёма (${res.status})`;
+		const msg = await readApiErrorMessage(res, fallback);
+		throw new HttpResponseError(res.status === 403 ? fallback : msg, res.status);
+	}
+}
+
+export interface MobileInboxDialogRawItem {
+	readonly patientId?: string | undefined;
+	readonly patientName?: string | undefined;
+	readonly patientPhone?: string | undefined;
+	readonly message?: string | undefined;
+	readonly createdAt?: string | undefined;
+	readonly channel?: string | undefined;
+	readonly direction?: string | undefined;
+	readonly unreadCount?: number | undefined;
+}
+
+export async function fetchMobileInboxDialogsApi(
+	options?: CommunicationsRequestOptions,
+): Promise<MobileInboxDialogRawItem[]> {
+	const res = await fetch(apiPath("/api/communications/inbox"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `Ошибка загрузки списка диалогов (${res.status})`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const raw: unknown = await res.json();
+	const payload = unwrapApiEnvelope(raw);
+	if (!Array.isArray(payload)) {
+		return [];
+	}
+	return payload.filter(isPlainRecord).map((item) => ({
+		patientId: typeof item.patientId === "string" ? item.patientId : undefined,
+		patientName: typeof item.patientName === "string" ? item.patientName : undefined,
+		patientPhone: typeof item.patientPhone === "string" ? item.patientPhone : undefined,
+		message: typeof item.message === "string" ? item.message : undefined,
+		createdAt: typeof item.createdAt === "string" ? item.createdAt : undefined,
+		channel: typeof item.channel === "string" ? item.channel : undefined,
+		direction: typeof item.direction === "string" ? item.direction : undefined,
+		unreadCount: typeof item.unreadCount === "number" ? item.unreadCount : undefined,
+	}));
+}
+
+export interface MobileInboxMessageRawItem {
+	readonly id?: string | undefined;
+	readonly message?: string | undefined;
+	readonly bodyText?: string | undefined;
+	readonly direction?: string | undefined;
+	readonly channel?: string | undefined;
+	readonly createdAt?: string | undefined;
+	readonly status?: string | undefined;
+}
+
+function toMobileInboxMessageRawItem(item: Record<string, unknown>): MobileInboxMessageRawItem {
+	return {
+		id: typeof item.id === "string" ? item.id : undefined,
+		message: typeof item.message === "string" ? item.message : undefined,
+		bodyText: typeof item.bodyText === "string" ? item.bodyText : undefined,
+		direction: typeof item.direction === "string" ? item.direction : undefined,
+		channel: typeof item.channel === "string" ? item.channel : undefined,
+		createdAt: typeof item.createdAt === "string" ? item.createdAt : undefined,
+		status: typeof item.status === "string" ? item.status : undefined,
+	};
+}
+
+export async function fetchMobileInboxThreadApi(
+	patientId: string,
+	options?: CommunicationsRequestOptions,
+): Promise<MobileInboxMessageRawItem[]> {
+	const res = await fetch(
+		apiPath(`/api/communications/inbox/${encodeURIComponent(patientId)}`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `Ошибка загрузки переписки (${res.status})`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const raw: unknown = await res.json();
+	const payload = unwrapApiEnvelope(raw);
+	const rawList = Array.isArray(payload)
+		? payload
+		: isPlainRecord(payload) && Array.isArray(payload.messages)
+			? payload.messages
+			: [];
+	return rawList.filter(isPlainRecord).map(toMobileInboxMessageRawItem);
+}
+
+export async function takeoverMobileBotChatApi(
+	patientId: string,
+	payload: { readonly channel: string; readonly operatorName: string },
+	options?: CommunicationsRequestOptions,
+): Promise<void> {
+	const res = await fetch(
+		apiPath(`/api/bots/chats/${encodeURIComponent(patientId)}/takeover`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			}),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось перехватить диалог на сервере");
+		throw new HttpResponseError(msg, res.status);
+	}
+}
+
+export interface MobileSendMessagePayload {
+	readonly warning?: string | undefined;
+	readonly event?: { readonly status?: "delivered" | "read" | "failed" | "sent" | undefined } | undefined;
+}
+
+function isMobileSendPayload(value: unknown): value is MobileSendMessagePayload {
+	return isPlainRecord(value);
+}
+
+export async function sendMobileInboxMessageApi(
+	patientId: string,
+	payload: { readonly message: string; readonly channel: string },
+	options?: CommunicationsRequestOptions,
+): Promise<MobileSendMessagePayload> {
+	const res = await fetch(
+		apiPath(`/api/communications/inbox/${encodeURIComponent(patientId)}/send`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			}),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Ошибка отправки через шлюз");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(res, isMobileSendPayload, "Ошибка отправки через шлюз");
+}
+
+export interface MobileMediaUploadPayload {
+	readonly ok?: boolean | undefined;
+	readonly mediaUrl?: string | undefined;
+	readonly message?: string | undefined;
+}
+
+function isMobileMediaUploadPayload(value: unknown): value is MobileMediaUploadPayload {
+	return isPlainRecord(value);
+}
+
+export async function uploadWhatsappMediaApi(
+	payload: {
+		readonly patientId: string;
+		readonly fileName: string;
+		readonly mimeType: string;
+		readonly base64Data: string;
+	},
+	options?: CommunicationsRequestOptions,
+): Promise<MobileMediaUploadPayload> {
+	const res = await fetch(apiPath("/api/whatsapp/media/upload"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Ошибка загрузки файла");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(res, isMobileMediaUploadPayload, "Ошибка загрузки файла");
+}
+
+function isLocationsPayload(value: unknown): value is { readonly locations?: IntercomLocationItem[] | undefined } {
+	return isPlainRecord(value) && (value.locations === undefined || Array.isArray(value.locations));
+}
+
+export async function fetchStaffChatLocationsApi(
+	options?: CommunicationsRequestOptions,
+): Promise<IntercomLocationItem[]> {
+	const res = await fetch(apiPath("/api/staff-chat/locations"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `Ошибка загрузки локаций (${res.status})`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(res, isLocationsPayload, "Ошибка чтения локаций");
+	return Array.isArray(parsed.locations) ? parsed.locations : [];
+}
+
+function isChannelsPayload(value: unknown): value is { readonly channels?: StaffChatChannel[] | undefined } {
+	return isPlainRecord(value) && (value.channels === undefined || Array.isArray(value.channels));
+}
+
+export async function fetchStaffChatChannelsApi(
+	options?: CommunicationsRequestOptions,
+): Promise<StaffChatChannel[]> {
+	const res = await fetch(apiPath("/api/staff-chat/channels"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `Ошибка загрузки каналов (${res.status})`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(res, isChannelsPayload, "Ошибка чтения каналов");
+	return Array.isArray(parsed.channels) ? parsed.channels : [];
+}
+
+function isMembersPayload(value: unknown): value is { readonly members?: StaffMemberPresenceItem[] | undefined } {
+	return isPlainRecord(value) && (value.members === undefined || Array.isArray(value.members));
+}
+
+export async function fetchStaffChatMembersApi(
+	options?: CommunicationsRequestOptions,
+): Promise<StaffMemberPresenceItem[]> {
+	const res = await fetch(apiPath("/api/staff-chat/members"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `Ошибка загрузки сотрудников (${res.status})`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(res, isMembersPayload, "Ошибка чтения сотрудников");
+	return Array.isArray(parsed.members) ? parsed.members : [];
+}
+
+function isMessagesPayload(value: unknown): value is { readonly messages?: StaffChatMessage[] | undefined } {
+	return isPlainRecord(value) && (value.messages === undefined || Array.isArray(value.messages));
+}
+
+export async function fetchStaffChatMessagesApi(
+	channelId: string,
+	options?: CommunicationsRequestOptions,
+): Promise<StaffChatMessage[]> {
+	const res = await fetch(
+		apiPath(`/api/staff-chat/messages?channelId=${encodeURIComponent(channelId)}`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `Ошибка загрузки сообщений (${res.status})`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(res, isMessagesPayload, "Ошибка чтения сообщений");
+	return Array.isArray(parsed.messages) ? parsed.messages : [];
+}
+
+function isSingleMessagePayload(value: unknown): value is { readonly message: StaffChatMessage } {
+	return isPlainRecord(value) && isPlainRecord(value.message);
+}
+
+export async function sendStaffChatMessageApi(
+	payload: {
+		readonly channelId: string;
+		readonly content: string;
+		readonly messageType: string;
+		readonly urgency: string;
+	},
+	options?: CommunicationsRequestOptions,
+): Promise<StaffChatMessage> {
+	const res = await fetch(apiPath("/api/staff-chat/messages"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось отправить сообщение");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(res, isSingleMessagePayload, "Некорректный ответ отправки сообщения");
+	return parsed.message;
+}
+
+export interface StaffIntercomPingPayload {
+	readonly presetKey: IntercomPresetKey;
+	readonly cabinetNumber: string;
+	readonly reason?: string | undefined;
+	readonly patientId?: string | undefined;
+	readonly patientName?: string | undefined;
+	readonly customNote?: string | undefined;
+}
+
+export interface StaffIntercomPingResponse {
+	readonly channelSlug?: string | undefined;
+	readonly message?: StaffChatMessage | undefined;
+}
+
+function isIntercomPingResponse(value: unknown): value is StaffIntercomPingResponse {
+	return isPlainRecord(value);
+}
+
+export async function sendStaffIntercomPingApi(
+	payload: StaffIntercomPingPayload,
+	options?: CommunicationsRequestOptions,
+): Promise<StaffIntercomPingResponse> {
+	const res = await fetch(apiPath("/api/staff-chat/intercom-ping"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Ошибка отправки сигнала интеркома");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(res, isIntercomPingResponse, "Ошибка чтения ответа интеркома");
+}
+
+export async function ackStaffIntercomApi(
+	payload: { readonly messageId: string; readonly ackType: string },
+	options?: CommunicationsRequestOptions,
+): Promise<StaffChatMessage> {
+	const res = await fetch(apiPath("/api/staff-chat/intercom-ack"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось подтвердить сигнал интеркома");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(res, isSingleMessagePayload, "Некорректный ответ подтверждения интеркома");
+	return parsed.message;
+}
+
+function isDirectChannelPayload(value: unknown): value is { readonly channel: StaffChatChannel } {
+	return isPlainRecord(value) && isPlainRecord(value.channel);
+}
+
+export async function openStaffDirectChannelApi(
+	targetUserId: string,
+	options?: CommunicationsRequestOptions,
+): Promise<StaffChatChannel> {
+	const res = await fetch(apiPath("/api/staff-chat/channels/direct"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify({ targetUserId }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось открыть личный чат");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(res, isDirectChannelPayload, "Некорректный ответ создания чата");
+	return parsed.channel;
+}

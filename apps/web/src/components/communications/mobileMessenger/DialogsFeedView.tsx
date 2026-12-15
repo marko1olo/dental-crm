@@ -1,6 +1,6 @@
 import React from "react";
-import { MessageSquare, Search, X } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { MessageSquare, Search } from "lucide-react";
+import { DenteButton, DenteInput } from "../../ui";
 import { DialogItemRow } from "./DialogItemRow";
 import type { ChannelFilter, MobilePatientDialogSummary } from "./types";
 
@@ -18,70 +18,79 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 	isSearchOpen, searchQuery, setSearchQuery, channelFilter,
 	setChannelFilter, filteredDialogs, onSelectDialog,
 }) => {
+	const [visibleLimit, setVisibleLimit] = React.useState(5);
+	const visibleDialogs = filteredDialogs.slice(0, visibleLimit);
+	const remainingCount = Math.max(0, filteredDialogs.length - visibleDialogs.length);
+
 	return (
 		<>
 			{isSearchOpen && (
 				<div className="mobile-search-bar animate-in fade-in">
-					<div className="mobile-search-input-wrap">
-						<Search size={16} className="text-[var(--muted)]" />
-						<input
-							type="text" className="mobile-search-input"
-							placeholder="Поиск по пациенту, телефону или тексту..."
-							value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} autoFocus
-						/>
-						{searchQuery && (
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => setSearchQuery("")}
-								aria-label="Очистить поиск"
-								className="!px-1.5"
-							>
-								<X className="w-4 h-4 shrink-0" />
-							</DenteButton>
-						)}
-					</div>
+					<DenteInput
+						type="text"
+						leftIcon={<Search className="w-4 h-4 shrink-0" />}
+						placeholder="Поиск по пациенту, телефону или тексту..."
+						value={searchQuery}
+						onChange={(e) => setSearchQuery(e.target.value)}
+						onClear={searchQuery ? () => setSearchQuery("") : undefined}
+						autoFocus
+					/>
 				</div>
 			)}
 
-			<div className="mobile-channels-filter-strip" role="tablist" aria-label="Фильтр каналов">
+			<div className="mobile-channels-filter-strip" role="group" aria-label="Фильтр каналов">
 				{(["all", "whatsapp", "telegram", "sms"] as const).map((ch) => {
 					const isActive = channelFilter === ch;
 					const label =
 						ch === "all"
-							? "Все каналы"
+							? "Все"
 							: ch === "whatsapp"
 								? "WhatsApp"
 								: ch === "telegram"
 									? "Telegram"
 									: "SMS";
 					return (
-						<button
+						<DenteButton
 							key={ch}
 							type="button"
+							variant={isActive ? "secondary" : "ghost"}
+							size="sm"
 							role="tab"
 							aria-selected={isActive}
-							className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center justify-center transition-colors border cursor-pointer ${
+							className={`!rounded-full shrink-0 !border ${
 								isActive
-									? "bg-[var(--paper)] text-[var(--ink)] border-[var(--primary)] shadow-xs"
-									: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"
+									? "!border-[var(--primary)] !bg-[var(--paper)] !text-[var(--ink)] shadow-xs"
+									: "!border-[var(--line)] !bg-[var(--paper-soft)] !text-[var(--ink-muted)]"
 							}`}
 							onClick={() => setChannelFilter(ch)}
 						>
 							{label}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
 
 			<main className="mobile-dialogs-container">
 				{filteredDialogs.length > 0 ? (
-					<div className="mobile-dialogs-card">
-						{filteredDialogs.map((dialog) => (
-							<DialogItemRow key={dialog.patientId} dialog={dialog} onSelectDialog={onSelectDialog} />
-						))}
-					</div>
+					<>
+						<div className="mobile-dialogs-card">
+							{visibleDialogs.map((dialog) => (
+								<DialogItemRow key={dialog.patientId} dialog={dialog} onSelectDialog={onSelectDialog} />
+							))}
+						</div>
+						{remainingCount > 0 && (
+							<div className="flex justify-center pt-1 pb-2">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => setVisibleLimit((prev) => prev + 10)}
+								>
+									Показать ещё ({remainingCount})
+								</DenteButton>
+							</div>
+						)}
+					</>
 				) : (
 					<div className="p-6 text-center text-[var(--muted)] bg-[var(--paper)] rounded-2xl border border-[var(--line)] my-4 space-y-2">
 						<MessageSquare size={36} className="mx-auto text-[var(--primary)]/70" strokeWidth={1.5} />
