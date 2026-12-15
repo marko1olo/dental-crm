@@ -1,4 +1,4 @@
-import type { Dashboard } from "@dental/shared";
+import { kopecksMul, kopecksToRubles, rublesToKopecks, type Dashboard } from "@dental/shared";
 import { ClipboardList, CreditCard, FileText } from "lucide-react";
 import { useMemo } from "react";
 import { DenteButton, DenteVirtualList } from "./components/ui/index.js";
@@ -78,10 +78,14 @@ export function FinanceLedger({
 						dataTestId="finance-treatment-virtual-list"
 						renderItem={(item) => {
 							const service = catalogById.get(item.serviceId);
-							const total = Math.max(
+							// ROT-030: деньги считаем в целых копейках, рубли — только на входе/форматтере.
+							const safeRub = (value: number): number => (Number.isFinite(value) ? value : 0);
+							const totalKopecks = Math.max(
 								0,
-								item.unitPriceRub * item.quantity - item.discountRub,
+								kopecksMul(rublesToKopecks(safeRub(item.unitPriceRub)), safeRub(item.quantity)) -
+									rublesToKopecks(safeRub(item.discountRub)),
 							);
+							const total = kopecksToRubles(totalKopecks);
 							return (
 								<article className={`finance-row plan-${item.status}`}>
 									<ClipboardList aria-hidden="true" />

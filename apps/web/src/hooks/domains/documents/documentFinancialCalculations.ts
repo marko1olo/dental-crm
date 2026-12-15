@@ -1,4 +1,7 @@
 import {
+	kopecksMul,
+	kopecksToRubles,
+	rublesToKopecks,
 	type Dashboard,
 	type GeneratedDocument,
 	type Patient,
@@ -86,9 +89,14 @@ export function createDocumentFinancialCalculations({
 				const service = dashboard?.serviceCatalog?.find(
 					(catalogItem) => catalogItem.id === item.serviceId,
 				);
-				const totalRub = Math.max(
-					0,
-					item.unitPriceRub * item.quantity - item.discountRub,
+				// ROT-030: строка считается в целых копейках; totalRub в payload — только совместимый вывод.
+				const safeRub = (value: number): number => (Number.isFinite(value) ? value : 0);
+				const totalRub = kopecksToRubles(
+					Math.max(
+						0,
+						kopecksMul(rublesToKopecks(safeRub(item.unitPriceRub)), safeRub(item.quantity)) -
+							rublesToKopecks(safeRub(item.discountRub)),
+					),
 				);
 				return {
 					serviceName: service?.title ?? item.serviceId,

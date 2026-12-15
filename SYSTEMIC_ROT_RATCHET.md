@@ -254,7 +254,7 @@
 - **Статус:** 🔴 OPEN. Android-ассеты от 2026-11-11: ghost `sw.js` 2988B + workbox + registerSW; `capacitor.config.ts:33` webDir=корневой `dist` (от 08.12) вместо живого `apps/web/dist`; дубль `services/portal/patientPushService.ts` мёртв (0 импортёров). Фикс: пересинхр. android из `apps/web/dist`, снести VitePWA-остатки и мёртвый дубль.
 
 ### ROT-030: *Rub float-арифметика на фронте/документах мимо детекторов (S2-13/S3-12, P1)
-- **Статус:** 🔴 OPEN. `FinanceLedger.tsx:83` и `documentFinancialCalculations.ts:91`: `unitPriceRub*quantity-discountRub`; `patientCabinetMapper.ts:408` float `totalAmountRub/paidAmountRub` мимо `float-money-division` (детектор ловит только `/100`). Хранение в БД чисто (0 колонок `*Rub` — S1), гниль на границе/фронте. Фикс: копейки в финансах/документах, детектор на `*Rub`-арифметику вне `money.ts`/ввода.
+- **Статус:** 🔄 PARTIAL (2026-12-16, L1): две флагманские формулы переведены на целые копейки (`FinanceLedger.tsx`: `kopecksMul(rublesToKopecks(unit), quantity) - rublesToKopecks(discount)`, обратно только `kopecksToRubles` для форматтера; `documentFinancialCalculations.ts` plannedServiceLines — аналогично, payload-форма сохранена). Прогоны: `f3PerformanceAndLeaks.test.tsx` 6/6 PASS, `documentGenerators.test.ts` 30/30 PASS (Exit 0 оба). Остаток 🔴: `patientCabinetMapper.ts:408` float `totalAmountRub/paidAmountRub` мимо `float-money-division` (детектор ловит только `/100`), `tierPricing.ts` float-округления к 50₽, сумма `payment.amountRub` в `documentFinancialCalculations.ts:64`, расширение детектора на `*Rub`-арифметику вне `money.ts`/ввода. Хранение в БД чисто (0 колонок `*Rub` — S1), гниль на границе/фронте.
 
 ---
 
