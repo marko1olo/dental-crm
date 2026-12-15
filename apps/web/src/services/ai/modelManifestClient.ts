@@ -7,12 +7,14 @@
 import {
 	modelAvailabilitySummarySchema,
 	modelManifestSyncResultSchema,
-	photoTriageResultSchema,
 	type ModelAvailabilitySummary,
 	type ModelManifestSyncRequest,
 	type ModelManifestSyncResult,
+} from "@dental/shared/ai/modelManifestContracts";
+import {
+	photoTriageResultSchema,
 	type PhotoTriageResult,
-} from "@dental/shared";
+} from "@dental/shared/ai/photoTriageContracts";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
