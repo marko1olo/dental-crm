@@ -18,6 +18,11 @@ import {
 } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	AiByokKeyRequiredError,
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+} from "../../ai/privacy/index.js";
 import { transcribeGeminiBatch } from "../../speech/geminiBatchTranscribe.js";
 import { ReviewCollectionPlugin } from "../bots/plugins/ReviewCollectionPlugin.js";
 import {
@@ -376,12 +381,29 @@ export function registerRevenueTaskHandlers(): void {
 		}
 
 		const contentType = resp.headers.get("content-type")?.split(";")[0]?.trim() || "audio/mpeg";
-		const sttResult = await transcribeGeminiBatch({
-			audio: audioBuffer,
-			mimeType: contentType,
-			language: "ru",
-			diarization: true,
-		});
+		let sttResult: Awaited<ReturnType<typeof transcribeGeminiBatch>>;
+		try {
+			sttResult = await transcribeGeminiBatch({
+				audio: audioBuffer,
+				mimeType: contentType,
+				language: "ru",
+				diarization: true,
+				organizationId: orgId,
+			});
+		} catch (sttErr: unknown) {
+			if (
+				sttErr instanceof AiPrivacyBlockedError ||
+				sttErr instanceof AiQuotaExceededError ||
+				sttErr instanceof AiByokKeyRequiredError
+			) {
+				logger.warn(
+					{ orgId, callId, code: sttErr.code },
+					"[telephony.transcribe_recording] Blocked by 152-FZ / AI quota policy",
+				);
+				return { skipped: sttErr.code };
+			}
+			throw sttErr;
+		}
 
 		const transcriptText = sttResult.text.trim();
 		if (!transcriptText) {

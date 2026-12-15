@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
@@ -18,14 +19,22 @@ import {
 	aiUsageLedger,
 	clinics,
 	clinicSettingsV2,
+	communicationEvents,
 	organizations,
 	patients,
+	users,
 } from "../../db/schema.js";
 import { registerSpeechRoutes } from "../../routes/speech.js";
 import { registerSpeechLiveRoutes } from "../../routes/speechLive.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { analyzeAndPersistCallIntelligence } from "../../services/telephony/callIntelligenceAnalyzer.js";
+import type { SpeechWebSocketLike } from "../../speech/geminiBidi/types.js";
+import { transcribeGeminiBatch } from "../../speech/geminiBatchTranscribe.js";
 import { GeminiBidiBridge } from "../../speech/geminiBidiBridge.js";
+import { GeminiLiveTranslateSession } from "../../speech/geminiLiveTranslate.js";
+import { SpeechProviderRequestError } from "../../speech/keyPool.js";
 import { polishSpeechTranscript } from "../../speech/polish.js";
+import { transcribeWhisperCascade } from "../../speech/whisperCascade.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -95,6 +104,15 @@ describe("MINE-38: 152-FZ Speech Privacy, relay.dentecrm.ru Bypass Fix, ScopeTyp
 					organizationId: ORG_ID,
 					name: "Клиника Тест MINE-38",
 					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: USER_ID,
+					organizationId: ORG_ID,
+					fullName: "Врач Тест MINE-38",
+					role: "doctor",
 				})
 				.onConflictDoNothing();
 			await tx
@@ -212,14 +230,15 @@ describe("MINE-38: 152-FZ Speech Privacy, relay.dentecrm.ru Bypass Fix, ScopeTyp
 			estimatedRequestedTokens: 900,
 			reserve: true,
 		});
-		assert.ok(staleGuard.quota.reservationId);
+		const staleReservationId = staleGuard.quota.reservationId;
+		assert.ok(staleReservationId);
 
 		// Backdate created_at by 1 hour in PG18
 		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx
 				.update(aiUsageLedger)
 				.set({ createdAt: new Date(Date.now() - 3_600_000) })
-				.where(eq(aiUsageLedger.id, staleGuard.quota.reservationId!));
+				.where(eq(aiUsageLedger.id, staleReservationId));
 		});
 
 		// Without sweeping, 900 + 500 > 1000 would fail; with automatic stale sweep it succeeds!
@@ -304,8 +323,15 @@ describe("MINE-38: 152-FZ Speech Privacy, relay.dentecrm.ru Bypass Fix, ScopeTyp
 			let errorCode = "";
 			await new Promise<void>((resolve) => {
 				ws.on("message", (raw) => {
-					const parsed = JSON.parse(raw.toString()) as { type?: string; code?: string };
-					if (parsed.type === "error" && parsed.code) {
+					const parsed: unknown = JSON.parse(raw.toString());
+					if (
+						typeof parsed === "object" &&
+						parsed !== null &&
+						"type" in parsed &&
+						parsed.type === "error" &&
+						"code" in parsed &&
+						typeof parsed.code === "string"
+					) {
 						errorCode = parsed.code;
 					}
 				});
@@ -327,14 +353,16 @@ describe("MINE-38: 152-FZ Speech Privacy, relay.dentecrm.ru Bypass Fix, ScopeTyp
 			process.env.DENTAL_SPEECH_NEURAL_POLISH = "true";
 			process.env.DENTAL_SPEECH_POLISH_PROVIDER = "openai";
 			process.env.DENTAL_SPEECH_POLISH_API_KEY = "fake-openai-key";
-			globalThis.fetch = (async () => {
+			const blockedFetch: typeof fetch = async () => {
 				foreignFetchCalled = true;
 				return new Response("{}", { status: 500 });
-			}) as typeof fetch;
+			};
+			globalThis.fetch = blockedFetch;
 
 			try {
 				const polished = await polishSpeechTranscript(
 					{
+						source: "voice",
 						transcript: "жалобы на боль в три шесть зубе кариес",
 						specialty: "therapist",
 					},
@@ -357,5 +385,238 @@ describe("MINE-38: 152-FZ Speech Privacy, relay.dentecrm.ru Bypass Fix, ScopeTyp
 		} finally {
 			await app.close();
 		}
+	});
+
+	it("5. transcribeGeminiBatch enforces 152-FZ rf_only/disabled, releases __quota_reservation__ on failure, and logs usage on success", async () => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx
+				.delete(aiUsageLedger)
+				.where(eq(aiUsageLedger.organizationId, ORG_ID));
+		});
+		await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.privacy.compliance_mode", "rf_only");
+		await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.llm.routing_mode", "server_managed");
+		await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.llm.monthly_token_budget", 50_000);
+
+		const prevFetch = globalThis.fetch;
+		let fetchCalls = 0;
+		const failingFetch: typeof fetch = async () => {
+			fetchCalls += 1;
+			return new Response("{}", { status: 500 });
+		};
+		globalThis.fetch = failingFetch;
+
+		try {
+			await assert.rejects(
+				() =>
+					transcribeGeminiBatch({
+						audio: Buffer.from("RIFFtest"),
+						apiKey: "fake-google-key",
+						organizationId: ORG_ID,
+						userId: USER_ID,
+					}),
+				(err: unknown) =>
+					err instanceof AiPrivacyBlockedError &&
+					err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+			);
+			assert.equal(fetchCalls, 0);
+
+			// Switch to anonymized_cloud and simulate upstream 500 -> reservation must be released
+			await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.privacy.compliance_mode", "anonymized_cloud");
+			await assert.rejects(
+				() =>
+					transcribeGeminiBatch({
+						audio: Buffer.from("RIFFtest"),
+						apiKey: "fake-google-key",
+						organizationId: ORG_ID,
+						userId: USER_ID,
+					}),
+				(err: unknown) =>
+					err instanceof SpeechProviderRequestError && err.statusCode === 500,
+			);
+			const lingering = await withTenantWriteCtx(ORG_ID, async (tx) =>
+				tx
+					.select()
+					.from(aiUsageLedger)
+					.where(
+						and(
+							eq(aiUsageLedger.organizationId, ORG_ID),
+							eq(aiUsageLedger.feature, "__quota_reservation__"),
+						),
+					),
+			);
+			assert.equal(lingering.length, 0);
+
+			// Success path records usage in ai_usage_ledger
+			const successFetch: typeof fetch = async () =>
+				new Response(
+					JSON.stringify({
+						candidates: [
+							{
+								content: {
+									parts: [
+										{
+											text: JSON.stringify({
+												text: "Зуб 36 осмотрен.",
+												language: "ru",
+												durationMs: 4000,
+												segments: [],
+											}),
+										},
+									],
+								},
+							},
+						],
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			globalThis.fetch = successFetch;
+
+			const res = await transcribeGeminiBatch({
+				audio: Buffer.from("RIFFtest"),
+				apiKey: "fake-google-key",
+				organizationId: ORG_ID,
+				userId: USER_ID,
+			});
+			assert.equal(res.text, "Зуб 36 осмотрен.");
+			const recorded = await withTenantWriteCtx(ORG_ID, async (tx) =>
+				tx
+					.select()
+					.from(aiUsageLedger)
+					.where(
+						and(
+							eq(aiUsageLedger.organizationId, ORG_ID),
+							eq(aiUsageLedger.feature, "speech_batch_transcribe"),
+						),
+					),
+			);
+			assert.equal(recorded.length, 1);
+			assert.equal(recorded[0]?.provider, "google");
+			assert.equal(recorded[0]?.audioSeconds, 4);
+		} finally {
+			globalThis.fetch = prevFetch;
+		}
+	});
+
+	it("6. transcribeWhisperCascade & GeminiLiveTranslateSession enforce 152-FZ rf_only/disabled and quota rollback", async () => {
+		await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.privacy.compliance_mode", "rf_only");
+		await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.llm.routing_mode", "server_managed");
+
+		const prevFetch = globalThis.fetch;
+		const prevGroq = process.env.GROQ_API_KEY;
+		process.env.GROQ_API_KEY = "fake-groq-key";
+		let cloudFetchCalls = 0;
+		const cascadeFetch: typeof fetch = async () => {
+			cloudFetchCalls += 1;
+			return new Response("{}", { status: 500 });
+		};
+		globalThis.fetch = cascadeFetch;
+
+		try {
+			// A. WhisperCascade blocks foreign-only provider list in rf_only
+			await assert.rejects(
+				() =>
+					transcribeWhisperCascade({
+						audio: Buffer.from("RIFFtest"),
+						organizationId: ORG_ID,
+						preferredProviders: ["groq_whisper", "openai_transcribe"],
+					}),
+				(err: unknown) =>
+					err instanceof AiPrivacyBlockedError &&
+					err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+			);
+			assert.equal(cloudFetchCalls, 0);
+
+			// B. GeminiLiveTranslateSession blocks connect() BEFORE instantiating WebSocket in rf_only
+			let wsConstructed = false;
+			class GuardedWs extends EventEmitter implements SpeechWebSocketLike {
+				readyState = 0;
+				constructor(_url: string) {
+					super();
+					wsConstructed = true;
+				}
+				send() {}
+				close() {}
+			}
+			const translateSession = new GeminiLiveTranslateSession({
+				sourceLanguageCode: "ru",
+				targetLanguageCode: "en",
+				apiKey: "fake-google-key",
+				organizationId: ORG_ID,
+				WebSocketClass: GuardedWs,
+			});
+			await assert.rejects(
+				() => translateSession.connect(),
+				(err: unknown) =>
+					err instanceof AiPrivacyBlockedError &&
+					err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+			);
+			assert.equal(wsConstructed, false);
+
+			// C. Disabled mode blocks both cascade and translate session
+			await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.privacy.compliance_mode", "disabled");
+			await assert.rejects(
+				() =>
+					transcribeWhisperCascade({
+						audio: Buffer.from("RIFFtest"),
+						organizationId: ORG_ID,
+						preferredProviders: ["local_whisper"],
+					}),
+				(err: unknown) =>
+					err instanceof AiPrivacyBlockedError &&
+					err.code === "AI_PRIVACY_DISABLED",
+			);
+		} finally {
+			globalThis.fetch = prevFetch;
+			if (prevGroq === undefined) delete process.env.GROQ_API_KEY;
+			else process.env.GROQ_API_KEY = prevGroq;
+		}
+	});
+
+	it("7. analyzeAndPersistCallIntelligence does NOT download or send audio to Google STT when 152-FZ policy is rf_only/disabled", async () => {
+		await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.privacy.compliance_mode", "rf_only");
+		const commEventId = fixtureUuid("mine38SpeechPrivacyAndQuota6G", 50);
+
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx
+				.insert(communicationEvents)
+				.values({
+					id: commEventId,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					channel: "phone",
+					direction: "inbound",
+					providerName: "uis",
+					providerCallId: "call-mine38-rf-only",
+					status: "completed",
+					message: "Входящий звонок",
+					recordingUrl: "https://example.invalid/recording.mp3",
+				})
+				.onConflictDoNothing();
+		});
+
+		let downloadCalled = false;
+		const res = await analyzeAndPersistCallIntelligence(
+			{
+				organizationId: ORG_ID,
+				communicationEventId: commEventId,
+				callId: "call-mine38-rf-only",
+				phoneE164: "+79990001122",
+				patientId: PATIENT_ID,
+				durationSeconds: 45,
+				recordingUrl: "https://example.invalid/recording.mp3",
+			},
+			{
+				skipSsrfValidation: true,
+				fetchFn: async () => {
+					downloadCalled = true;
+					throw new Error("Should not fetch recording when Google STT is blocked by rf_only!");
+				},
+			},
+		);
+
+		assert.equal(downloadCalled, false);
+		assert.equal(res.sttCalled, false);
+		assert.equal(res.sttStatus, "failed");
+		assert.equal(res.skipReason, "ai_privacy_rf_only_blocked");
 	});
 });

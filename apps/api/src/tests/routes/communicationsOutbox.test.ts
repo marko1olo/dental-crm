@@ -157,8 +157,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		process.env = originalEnv;
 	});
 
-	test("шаблон с опечаткой в переменной не сохраняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("шаблон с опечаткой в переменной не сохраняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -178,8 +178,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.ok(body.message.includes("{pacient}"), body.message);
 	});
 
-	test("медицинская переменная не проходит в канал без согласия", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("медицинская переменная не проходит в канал без согласия", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -199,8 +199,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		);
 	});
 
-	test("слишком длинная SMS отклоняется с указанием числа сегментов", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("слишком длинная SMS отклоняется с указанием числа сегментов", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -220,8 +220,8 @@ describe("маршруты сообщений пациентам", { concurrency
 
 	let templateId = "";
 
-	test("корректный шаблон сохраняется вместе со списком переменных", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("корректный шаблон сохраняется вместе со списком переменных", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -247,8 +247,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.equal(body.sms.segments, 1);
 	});
 
-	test("предпросмотр подставляет примеры и считает сегменты", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("предпросмотр подставляет примеры и считает сегменты", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -268,8 +268,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.equal(body.sms.encoding, "ucs2");
 	});
 
-	test("отправка по шаблону без значения переменной останавливается", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отправка по шаблону без значения переменной останавливается", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Пациент не должен получить «ждём вас {date} в {time}».
 		const response = await app.inject({
@@ -292,8 +292,8 @@ describe("маршруты сообщений пациентам", { concurrency
 
 	let outboxId = "";
 
-	test("сообщение с заполненными переменными встаёт в очередь", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("сообщение с заполненными переменными встаёт в очередь", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -325,8 +325,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.equal(row?.recipientAddress, "79160000001");
 	});
 
-	test("повторная постановка с тем же ключом не создаёт второе сообщение", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторная постановка с тем же ключом не создаёт второе сообщение", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -360,8 +360,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.equal(rows.length, 1);
 	});
 
-	test("ненастроенный шлюз даёт suppressed с причиной, а не «отправлено»", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("ненастроенный шлюз даёт suppressed с причиной, а не «отправлено»", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -391,8 +391,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.equal(row?.lockedAt, null);
 	});
 
-	test("отказ пациента останавливает следующее сообщение", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отказ пациента останавливает следующее сообщение", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const consentResponse = await app.inject({
 			method: "PUT",
@@ -445,8 +445,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		);
 	});
 
-	test("журнал показывает сводку по статусам", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("журнал показывает сводку по статусам", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -459,8 +459,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.ok(body.summary.suppressed >= 2, JSON.stringify(body.summary));
 	});
 
-	test("отправленное отменить нельзя, задержанное — можно повторить", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отправленное отменить нельзя, задержанное — можно повторить", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Сообщение уже в статусе suppressed: отменять нечего.
 		const cancel = await app.inject({
@@ -487,8 +487,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.equal(row?.attempts, 0);
 	});
 
-	test("состояние шлюзов сообщает, что не настроено", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("состояние шлюзов сообщает, что не настроено", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -512,8 +512,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		]);
 	});
 
-	test("настройки рассылки сохраняются и читаются", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("настройки рассылки сохраняются и читаются", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const saved = await app.inject({
 			method: "PUT",
@@ -538,8 +538,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.equal(body.settings.dailyLimitPerPatient, 2);
 	});
 
-	test("несогласованный интервал повторов отклоняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("несогласованный интервал повторов отклоняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "PUT",
@@ -550,8 +550,8 @@ describe("маршруты сообщений пациентам", { concurrency
 		assert.equal(response.statusCode, 400, response.body);
 	});
 
-	test("сообщение чужой организации не видно в журнале", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("сообщение чужой организации не видно в журнале", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const rows = await withFixtureTenant(ORG_ID, async (tx) =>
 			tx

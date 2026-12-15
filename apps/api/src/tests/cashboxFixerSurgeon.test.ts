@@ -45,6 +45,11 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 					organizationId: orgId,
 					paymentId: "00000000-0000-7000-8000-000000000002",
 					visitId: null,
+					workstationId: null,
+					fiscalProvider: "atol_dto10",
+					externalRequestId: null,
+					nextRetryAt: new Date(),
+					markingValidationJson: null,
 					clientMutationId: "00000000-0000-7000-8000-000000000888",
 					receiptType: "income",
 					status: "printed",
@@ -249,7 +254,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			});
 			assert.equal(resInvalid.statusCode, 400);
 			const jsonInvalid = resInvalid.json();
-			assert.equal(jsonInvalid.error, "ValidationError");
+			assert.equal(jsonInvalid.error, "InvalidIdempotencyKey");
 		} finally {
 			await app.close();
 		}
@@ -296,7 +301,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			});
 			assert.equal(resInvalid.statusCode, 400);
 			const jsonInvalid = resInvalid.json();
-			assert.equal(jsonInvalid.error, "ValidationError");
+			assert.equal(jsonInvalid.error, "InvalidIdempotencyKey");
 		} finally {
 			await app.close();
 		}
@@ -412,7 +417,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			});
 			assert.equal(resInvalid.statusCode, 400);
 			const jsonInvalid = resInvalid.json();
-			assert.equal(jsonInvalid.error, "ValidationError");
+			assert.equal(jsonInvalid.error, "InvalidIdempotencyKey");
 		} finally {
 			await app.close();
 		}

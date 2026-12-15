@@ -237,8 +237,8 @@ describe("рассылки пациентам", () => {
 		assert.equal(telegram.billableUnits, 100);
 	});
 
-	test("рекламная рассылка отбирает только тех, кто дал согласие", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("рекламная рассылка отбирает только тех, кто дал согласие", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// В бою отбор вызывается из previewCampaign/launchCampaign, а те — из
 		// маршрута под `withTenantReadCtx`. Прямой вызов без контекста читал бы ноль
@@ -264,8 +264,8 @@ describe("рассылки пациентам", () => {
 		);
 	});
 
-	test("сервисная рассылка не требует согласия по умолчанию", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("сервисная рассылка не требует согласия по умолчанию", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Напоминание о приёме — сервисное сообщение в рамках договора.
 		const audience = await withFixtureTenant(ORG_ID, async () =>
@@ -280,8 +280,8 @@ describe("рассылки пациентам", () => {
 		assert.equal(audience.deliverable, 2, JSON.stringify(audience));
 	});
 
-	test("отбор «давно не были» опирается на завершённые приёмы", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отбор «давно не были» опирается на завершённые приёмы", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const halfYearAgo = new Date(
 			now.getTime() - 182 * 24 * 60 * 60 * 1000,
@@ -301,8 +301,8 @@ describe("рассылки пациентам", () => {
 		assert.equal(audience.candidates[0]?.patientId, CONSENTED);
 	});
 
-	test("отбор «ни разу не были» исключает того, у кого приём есть", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отбор «ни разу не были» исключает того, у кого приём есть", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const audience = await withFixtureTenant(ORG_ID, async () =>
 			resolveAudience({
@@ -320,8 +320,8 @@ describe("рассылки пациентам", () => {
 	let templateId = "";
 	let campaignId = "";
 
-	test("шаблон рассылки не принимает переменные конкретного приёма", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("шаблон рассылки не принимает переменные конкретного приёма", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const template = await app.inject({
 			method: "POST",
@@ -355,8 +355,8 @@ describe("рассылки пациентам", () => {
 		);
 	});
 
-	test("рассылка создаётся на пригодном шаблоне", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("рассылка создаётся на пригодном шаблоне", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const template = await app.inject({
 			method: "POST",
@@ -388,8 +388,8 @@ describe("рассылки пациентам", () => {
 		assert.equal(JSON.parse(campaign.body).campaign.status, "draft");
 	});
 
-	test("предпросмотр показывает отсев и стоимость до запуска", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("предпросмотр показывает отсев и стоимость до запуска", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -418,8 +418,8 @@ describe("рассылки пациентам", () => {
 		);
 	});
 
-	test("запуск ставит в очередь только получателей с согласием", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("запуск ставит в очередь только получателей с согласием", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -462,8 +462,8 @@ describe("рассылки пациентам", () => {
 	 * Теперь идущая рассылка второй раз не запускается вовсе, и проверяются оба
 	 * следствия: понятный отказ и по-прежнему ровно одно сообщение в очереди.
 	 */
-	test("идущая рассылка второй раз не запускается", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("идущая рассылка второй раз не запускается", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -490,8 +490,8 @@ describe("рассылки пациентам", () => {
 		assert.equal(rows.length, 1);
 	});
 
-	test("ход рассылки содержит снимок аудитории на момент запуска", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("ход рассылки содержит снимок аудитории на момент запуска", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -511,8 +511,8 @@ describe("рассылки пациентам", () => {
 		assert.ok(typeof progress.snapshot.takenAt === "string");
 	});
 
-	test("отмена снимает неотправленное с очереди", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отмена снимает неотправленное с очереди", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -544,8 +544,8 @@ describe("рассылки пациентам", () => {
 		assert.equal(campaign?.status, "cancelled");
 	});
 
-	test("отменённую рассылку запустить нельзя", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отменённую рассылку запустить нельзя", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -556,8 +556,8 @@ describe("рассылки пациентам", () => {
 		assert.ok(JSON.parse(response.body).message.includes("Отменённую"));
 	});
 
-	test("неизвестный признак отбора отклоняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("неизвестный признак отбора отклоняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Схема строгая: «гибкий конструктор запросов» по медицинской базе рано
 		// или поздно выгрузил бы всю картотеку одним условием.
@@ -570,8 +570,8 @@ describe("рассылки пациентам", () => {
 		assert.equal(response.statusCode, 400, response.body);
 	});
 
-	test("рассылка чужой организации не видна и не запускается", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("рассылка чужой организации не видна и не запускается", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const otherOrgHeaders = {
 			"x-dente-staff-token": signToken(

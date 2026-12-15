@@ -93,10 +93,17 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 							organizationId: ORG_ID,
 							fullName: "Врач-Ортопед Соколов В.П.",
 							role: "doctor",
+							currentSessionId: "session-other-456",
 							isActive: true,
 						},
 					])
-					.onConflictDoNothing();
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							currentSessionId: "session-other-456",
+							isActive: true,
+						},
+					});
 
 				await tx
 					.insert(chairs)
@@ -212,8 +219,8 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		});
 	}
 
-	it("1.1 Successfully acquires slot lease and verifies DB record", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.1 Successfully acquires slot lease and verifies DB record", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const res = await acquireLease({
 			startsAt: "2029-03-01T10:00:00.000Z",
@@ -231,22 +238,24 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		assert.equal(json.remainingSeconds, 90);
 
 		// Verify in DB
-		const [dbRecord] = await db
-			.select()
-			.from(scheduleSlotLeases)
-			.where(
-				and(
-					eq(scheduleSlotLeases.organizationId, ORG_ID),
-					eq(scheduleSlotLeases.leaseToken, json.leaseToken),
+		const [dbRecord] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(scheduleSlotLeases)
+				.where(
+					and(
+						eq(scheduleSlotLeases.organizationId, ORG_ID),
+						eq(scheduleSlotLeases.leaseToken, json.leaseToken),
+					),
 				),
-			);
+		);
 
 		assert.ok(dbRecord, "Lease must exist in database");
 		assert.equal(dbRecord.holderSessionId, "session-alpha");
 	});
 
-	it("1.2 Conflicting acquire from another session returns 409 SLOT_LEASED", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.2 Conflicting acquire from another session returns 409 SLOT_LEASED", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Another session tries to acquire overlapping slot
 		const res = await acquireLease({
@@ -264,8 +273,8 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		assert.ok(json.expiresAt, "expiresAt must be returned");
 	});
 
-	it("1.3 Same session renews lease smoothly (idempotent drag/edit)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.3 Same session renews lease smoothly (idempotent drag/edit)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const res = await acquireLease({
 			startsAt: "2029-03-01T10:00:00.000Z",
@@ -283,20 +292,22 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		assert.equal(json.remainingSeconds, 120);
 	});
 
-	it("1.4 Heartbeat extends lease expiration", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.4 Heartbeat extends lease expiration", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Get active token from alpha
-		const [active] = await db
-			.select()
-			.from(scheduleSlotLeases)
-			.where(
-				and(
-					eq(scheduleSlotLeases.organizationId, ORG_ID),
-					eq(scheduleSlotLeases.holderSessionId, "session-alpha"),
-				),
-			)
-			.limit(1);
+		const [active] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(scheduleSlotLeases)
+				.where(
+					and(
+						eq(scheduleSlotLeases.organizationId, ORG_ID),
+						eq(scheduleSlotLeases.holderSessionId, "session-alpha"),
+					),
+				)
+				.limit(1),
+		);
 
 		assert.ok(active, "Active lease for alpha must exist");
 
@@ -311,19 +322,21 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		assert.equal(badHb.statusCode, 409, `Expected 409 for bad token: ${badHb.body}`);
 	});
 
-	it("1.5 Release frees the slot immediately for other sessions", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.5 Release frees the slot immediately for other sessions", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
-		const [active] = await db
-			.select()
-			.from(scheduleSlotLeases)
-			.where(
-				and(
-					eq(scheduleSlotLeases.organizationId, ORG_ID),
-					eq(scheduleSlotLeases.holderSessionId, "session-alpha"),
-				),
-			)
-			.limit(1);
+		const [active] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(scheduleSlotLeases)
+				.where(
+					and(
+						eq(scheduleSlotLeases.organizationId, ORG_ID),
+						eq(scheduleSlotLeases.holderSessionId, "session-alpha"),
+					),
+				)
+				.limit(1),
+		);
 
 		assert.ok(active);
 
@@ -348,8 +361,8 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		await releaseLease(betaJson.leaseToken);
 	});
 
-	it("1.6 10-thread concurrent acquire storm: exactly 1 wins, 9 receive 409 SLOT_LEASED", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.6 10-thread concurrent acquire storm: exactly 1 wins, 9 receive 409 SLOT_LEASED", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const startsAt = "2029-03-01T11:00:00.000Z";
 		const endsAt = "2029-03-01T11:30:00.000Z";
@@ -373,12 +386,14 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		assert.equal(conflicts.length, concurrency - 1, "All other concurrent acquires must receive 409");
 
 		// Clean up winning lease
-		const winJson = JSON.parse(successes[0]!.body);
+		const winningResponse = successes[0];
+		assert.ok(winningResponse);
+		const winJson = JSON.parse(winningResponse.body);
 		await releaseLease(winJson.leaseToken);
 	});
 
-	it("1.7 Appointment creation atomically consumes and deletes the leaseToken", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.7 Appointment creation atomically consumes and deletes the leaseToken", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const startsAt = "2029-03-01T12:00:00.000Z";
 		const endsAt = "2029-03-01T12:30:00.000Z";
@@ -411,21 +426,23 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		await new Promise((resolve) => setTimeout(resolve, 50));
 
 		// 3. Verify lease is deleted in DB
-		const [consumedLease] = await db
-			.select()
-			.from(scheduleSlotLeases)
-			.where(
-				and(
-					eq(scheduleSlotLeases.organizationId, ORG_ID),
-					eq(scheduleSlotLeases.leaseToken, leaseToken),
+		const [consumedLease] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(scheduleSlotLeases)
+				.where(
+					and(
+						eq(scheduleSlotLeases.organizationId, ORG_ID),
+						eq(scheduleSlotLeases.leaseToken, leaseToken),
+					),
 				),
-			);
+		);
 
 		assert.equal(consumedLease, undefined, "Lease must be deleted from DB after consumption");
 	});
 
-	it("1.8 Active lease blocks appointment creation from third parties without token", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.8 Active lease blocks appointment creation from third parties without token", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const startsAt = "2029-03-01T13:00:00.000Z";
 		const endsAt = "2029-03-01T13:30:00.000Z";
@@ -456,8 +473,8 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		await releaseLease(leaseToken);
 	});
 
-	it("1.9 Doctor overbooking bypasses lease block (Mandate 8e)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.9 Doctor overbooking bypasses lease block (Mandate 8e)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const startsAt = "2029-03-01T14:00:00.000Z";
 		const endsAt = "2029-03-01T14:30:00.000Z";
@@ -490,8 +507,8 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		await releaseLease(leaseToken);
 	});
 
-	it("1.10 Acquire rejects slot if already occupied by approved appointment", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.10 Acquire rejects slot if already occupied by approved appointment", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const startsAt = "2029-03-01T15:00:00.000Z";
 		const endsAt = "2029-03-01T15:30:00.000Z";
@@ -521,8 +538,8 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		assert.equal(json.error, "SLOT_OCCUPIED");
 	});
 
-	it("1.11 Releasing another session's lease without admin privileges is rejected with 403", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1.11 Releasing another session's lease without admin privileges is rejected with 403", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Acquire a lease from session-owner
 		const acqRes = await acquireLease({
@@ -552,7 +569,8 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 			url: "/api/schedule/leases/release",
 			headers: {
 				"content-type": "application/json",
-				"x-staff-token": doctorToken,
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": doctorToken,
 				authorization: `Bearer ${doctorToken}`,
 				"idempotency-key": randomUUID(),
 			},
@@ -562,7 +580,7 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 			},
 		});
 
-		assert.equal(relRes.statusCode, 403);
+		assert.equal(relRes.statusCode, 403, `Expected 403, got ${relRes.statusCode}: ${relRes.body}`);
 		const json = JSON.parse(relRes.body);
 		assert.equal(json.error, "PermissionDenied");
 

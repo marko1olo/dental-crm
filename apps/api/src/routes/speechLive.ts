@@ -13,10 +13,11 @@
 
 import { Buffer } from "node:buffer";
 import fastifyWebsocket from "@fastify/websocket";
-import type { DentalSpecialty } from "@dental/shared";
+import { type DentalSpecialty, dentalSpecialtySchema } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
 import { z } from "zod";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import {
 	getNetworkShieldStatus,
 	isNetworkShieldEnabled,
@@ -27,7 +28,6 @@ import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
 	assertAiPrivacyAllowsOutbound,
-	assertAiQuotaAvailable,
 	isValidPrivacyOrgUuid,
 	prepareAiOutboundGuard,
 	recordAiUsage,
@@ -60,6 +60,26 @@ interface SpeechLiveQueryParams {
 	readonly model?: string | undefined;
 	readonly key?: string | undefined;
 	readonly ticket?: string | undefined;
+}
+
+function parseDentalSpecialty(value: unknown): DentalSpecialty | undefined {
+	const parsed = dentalSpecialtySchema.safeParse(value);
+	return parsed.success ? parsed.data : undefined;
+}
+
+function readSpeechLiveQueryParams(rawQuery: unknown): SpeechLiveQueryParams {
+	if (!isPlainRecord(rawQuery)) return {};
+	const specialty = parseDentalSpecialty(rawQuery.specialty);
+	const sampleRate =
+		typeof rawQuery.sampleRate === "string" || typeof rawQuery.sampleRate === "number"
+			? rawQuery.sampleRate
+			: undefined;
+	const customTerms =
+		typeof rawQuery.customTerms === "string" ? rawQuery.customTerms : undefined;
+	const model = typeof rawQuery.model === "string" ? rawQuery.model : undefined;
+	const key = typeof rawQuery.key === "string" ? rawQuery.key : undefined;
+	const ticket = typeof rawQuery.ticket === "string" ? rawQuery.ticket : undefined;
+	return { specialty, sampleRate, customTerms, model, key, ticket };
 }
 
 interface VerifiedWsSession {
@@ -132,7 +152,7 @@ function resolveInitialWsSession(request: FastifyRequest): VerifiedWsSession | n
 		};
 	}
 
-	const query = (request.query || {}) as SpeechLiveQueryParams;
+	const query = readSpeechLiveQueryParams(request.query);
 	let urlTicket: string | null = null;
 	if (typeof request.url === "string" && request.url.includes("ticket=")) {
 		try {
@@ -238,14 +258,24 @@ export async function registerSpeechLiveRoutes(
 		const headerKey = request.headers["x-gemini-api-key"];
 		const hasByokKey = typeof headerKey === "string" && headerKey.trim().length > 0;
 		try {
-			const policy = await resolveClinicAiPrivacyPolicy(organizationId);
-			assertAiPrivacyAllowsOutbound(policy.privacyMode, "google", geminiEndpoint);
 			if (isValidPrivacyOrgUuid(organizationId)) {
-				await assertAiQuotaAvailable(organizationId, {
-					isByok: hasByokKey || policy.routingMode === "custom_byok",
-					hasByokKey,
+				await prepareAiOutboundGuard({
+					organizationId,
+					userId: principal?.userId ?? null,
 					provider: "google",
+					model:
+						parsedBody.data.model ??
+						process.env.GEMINI_BIDI_MODEL ??
+						"models/gemini-3.5-transcribe-live",
+					baseUrl: geminiEndpoint,
+					feature: "speech_live_ticket",
+					isByok: hasByokKey,
+					hasByokKey,
+					reserve: false,
 				});
+			} else {
+				const policy = await resolveClinicAiPrivacyPolicy(organizationId);
+				assertAiPrivacyAllowsOutbound(policy.privacyMode, "google", geminiEndpoint);
 			}
 		} catch (guardErr: unknown) {
 			if (guardErr instanceof AiPrivacyBlockedError) {
@@ -276,7 +306,11 @@ export async function registerSpeechLiveRoutes(
 		let secret: string;
 		try {
 			secret = authTokenSecret();
-		} catch {
+		} catch (secretErr: unknown) {
+			speechLiveLog.warn(
+				{ err: safeLogError(secretErr) },
+				"Auth token secret unavailable while issuing speech WS ticket",
+			);
 			return reply.status(503).send({
 				ok: false,
 				error: "AuthNotConfigured",
@@ -314,8 +348,8 @@ export async function registerSpeechLiveRoutes(
 
 	// WebSocket Live Transcription Handler
 	const liveWsHandler = (clientSocket: WebSocket, request: FastifyRequest) => {
-			const query = (request.query || {}) as SpeechLiveQueryParams;
-			const baseSpecialty = query.specialty as DentalSpecialty | undefined;
+			const query = readSpeechLiveQueryParams(request.query);
+			const baseSpecialty = query.specialty;
 			const baseSampleRate = query.sampleRate ? Number(query.sampleRate) : 16000;
 			const baseCustomTerms = query.customTerms
 				? query.customTerms.split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean)
@@ -645,7 +679,11 @@ export async function registerSpeechLiveRoutes(
 								return;
 							}
 							authMsg = validatedAuth.data;
-						} catch {
+						} catch (parseAuthErr: unknown) {
+							request.log.debug(
+								{ err: safeLogError(parseAuthErr) },
+								"[speechLive] Invalid JSON payload before auth",
+							);
 							rejectUnauthorized("invalid_json_before_auth");
 							return;
 						}
@@ -677,7 +715,7 @@ export async function registerSpeechLiveRoutes(
 
 						clearAuthTimer();
 						activeSession = verified;
-						const initSpecialty = typeof authMsg.specialty === "string" ? (authMsg.specialty as DentalSpecialty) : undefined;
+						const initSpecialty = parseDentalSpecialty(authMsg.specialty);
 						const initSampleRate = typeof authMsg.sampleRate === "number" && authMsg.sampleRate > 0 ? authMsg.sampleRate : undefined;
 						const initModel = typeof authMsg.model === "string" ? authMsg.model : undefined;
 						const initCustomTerms = Array.isArray(authMsg.customTerms)
@@ -737,7 +775,11 @@ export async function registerSpeechLiveRoutes(
 
 					if (treatAsBinary) {
 						// Binary audio frame (PCM)
-						activeBridge.sendAudio(data as Buffer | ArrayBuffer);
+						if (Buffer.isBuffer(data) || data instanceof ArrayBuffer) {
+							activeBridge.sendAudio(data);
+						} else if (Array.isArray(data)) {
+							activeBridge.sendAudio(Buffer.concat(data));
+						}
 						return;
 					}
 
@@ -784,10 +826,15 @@ export async function registerSpeechLiveRoutes(
 							}
 							return;
 						}
-					} catch {
+					} catch (payloadErr: unknown) {
 						// Non-JSON text payload: if base64 encoded audio, attempt sending
 						if (/^[A-Za-z0-9+/=]+$/.test(text.trim())) {
 							activeBridge.sendAudio(text.trim());
+						} else {
+							request.log.debug(
+								{ err: safeLogError(payloadErr) },
+								"[speechLive] Ignored non-JSON text frame",
+							);
 						}
 					}
 				} catch (msgErr: unknown) {

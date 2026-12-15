@@ -169,8 +169,8 @@ describe("разбор входящих сообщений", () => {
 		}
 	});
 
-	test("«СТОП» от известного пациента отзывает согласие по каналу", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("«СТОП» от известного пациента отзывает согласие по каналу", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Входящее событие — такая же тенант-строка, как и всё остальное: без
 		// контекста её вставка отвергается кодом 42501, а чтение согласий ниже
@@ -219,8 +219,8 @@ describe("разбор входящих сообщений", () => {
 		);
 	});
 
-	test("после «СТОП» пациенту уходит подтверждение, а не тишина", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("после «СТОП» пациенту уходит подтверждение, а не тишина", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db.insert(messengerInboundEvents).values({
@@ -268,8 +268,8 @@ describe("разбор входящих сообщений", () => {
 		assert.ok(acknowledgement.body.includes("СТАРТ"), acknowledgement.body);
 	});
 
-	test("повторный разбор того же события не удваивает подтверждение", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторный разбор того же события не удваивает подтверждение", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const [event] = await withFixtureTenant(ORG_ID, async () =>
 			db
@@ -312,8 +312,8 @@ describe("разбор входящих сообщений", () => {
 		assert.equal(acknowledgements.length, 1, "подтверждение поставлено дважды");
 	});
 
-	test("«СТАРТ» возвращает только сервисные сообщения, но не рекламу", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("«СТАРТ» возвращает только сервисные сообщения, но не рекламу", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db.insert(messengerInboundEvents).values({
@@ -350,8 +350,8 @@ describe("разбор входящих сообщений", () => {
 		assert.equal(byScope.get("marketing"), "revoked");
 	});
 
-	test("обычное сообщение попадает в переписку без изменения согласий", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("обычное сообщение попадает в переписку без изменения согласий", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db.insert(messengerInboundEvents).values({
@@ -387,8 +387,8 @@ describe("разбор входящих сообщений", () => {
 		assert.ok(events.every((row) => row.direction === "inbound"));
 	});
 
-	test("незнакомый номер становится лидом, а не карточкой пациента", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("незнакомый номер становится лидом, а не карточкой пациента", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const patientsBefore = await withFixtureTenant(ORG_ID, async () =>
 			db
@@ -437,8 +437,8 @@ describe("разбор входящих сообщений", () => {
 		assert.ok(leads[0]?.notes?.includes("имплантация"));
 	});
 
-	test("номер, подходящий двум карточкам, не сопоставляется наугад", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("номер, подходящий двум карточкам, не сопоставляется наугад", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db.insert(messengerInboundEvents).values({
@@ -479,8 +479,8 @@ describe("разбор входящих сообщений", () => {
 		);
 	});
 
-	test("событие без текста закрывается без записи в переписку", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("событие без текста закрывается без записи в переписку", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const eventsBefore = await withFixtureTenant(ORG_ID, async () =>
 			db
@@ -520,8 +520,8 @@ describe("разбор входящих сообщений", () => {
 		assert.equal(eventsAfter.length, eventsBefore.length);
 	});
 
-	test("повторный прогон не разбирает уже обработанное", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторный прогон не разбирает уже обработанное", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const second = await processInboundEvents({ limit: 50 });
 		assert.equal(second.processed, 0, JSON.stringify(second));

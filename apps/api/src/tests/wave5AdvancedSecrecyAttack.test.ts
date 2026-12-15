@@ -97,7 +97,7 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 		}
 
 		if (typeof payload === "object") {
-			for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
+			for (const [key, value] of Object.entries(payload)) {
 				const path = currentPath ? `${currentPath}.${key}` : key;
 				const lowerKey = key.toLowerCase();
 				if (
@@ -331,8 +331,8 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// =========================================================================
 	// АТАКА 1: ЭКСПОРТ HTML КАРТЫ 043/У — GET /api/documents/:id/html ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 1: Document HTML Leakage — Marketer requesting Form 043/u HTML", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 1: Document HTML Leakage — Marketer requesting Form 043/u HTML", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -374,8 +374,8 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// =========================================================================
 	// АТАКА 2: ЭКСПОРТ PDF КАРТЫ 043/У — GET /api/documents/:id/pdf ПОД ОПЕРАТОРОМ
 	// =========================================================================
-	test("ATTACK 2: Document PDF Leakage — Call-Center Operator requesting Form 043/u PDF", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 2: Document PDF Leakage — Call-Center Operator requesting Form 043/u PDF", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -411,8 +411,8 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// =========================================================================
 	// АТАКА 3: ЧЕРНОВИК ИДС — GET /api/documents/:id/html ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 3: Consent HTML Draft — Marketer requesting draft Informed Consent", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 3: Consent HTML Draft — Marketer requesting draft Informed Consent", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -447,8 +447,8 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// =========================================================================
 	// АТАКА 4: РЕНТГЕНОВСКИЕ СНИМКИ — GET /api/imaging/studies?patientId=... ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 4: X-Ray Scans List — Marketer querying GET /api/imaging/studies?patientId=...", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 4: X-Ray Scans List — Marketer querying GET /api/imaging/studies?patientId=...", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -490,8 +490,8 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// =========================================================================
 	// АТАКА 5: СЫРОЙ РЕНТГЕНОВСКИЙ СНИМОК — GET /api/imaging/studies/:id ПОД ОПЕРАТОРОМ
 	// =========================================================================
-	test("ATTACK 5: X-Ray Raw Scan Detail — Call-Center Operator querying GET /api/imaging/studies/:id", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 5: X-Ray Raw Scan Detail — Call-Center Operator querying GET /api/imaging/studies/:id", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -529,8 +529,8 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// =========================================================================
 	// АТАКА 6: DICOM / ИССЛЕДОВАНИЯ — GET /api/imaging/studies ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 6: Imaging Studies Reconnaissance — Marketer querying GET /api/imaging/studies", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 6: Imaging Studies Reconnaissance — Marketer querying GET /api/imaging/studies", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",

@@ -104,8 +104,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 	// 1. RESILIENT TRANSACTION SUITE
 	// =========================================================================
 	describe("withResilientTransaction", () => {
-		test("executes and commits a normal transaction without retries", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("executes and commits a normal transaction without retries", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			let executionCount = 0;
 			const result = await withResilientTransaction(
@@ -126,8 +126,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(executionCount, 1);
 		});
 
-		test("retries on serialization_failure (40001) with exponential backoff and succeeds", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("retries on serialization_failure (40001) with exponential backoff and succeeds", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			let attempts = 0;
 			const retryEvents: Array<{ attempt: number; delayMs: number }> =
@@ -165,8 +165,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			);
 		});
 
-		test("retries on deadlock_detected (40P01) through multiple backoffs", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("retries on deadlock_detected (40P01) through multiple backoffs", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			let attempts = 0;
 			const retryDelays: number[] = [];
@@ -207,7 +207,7 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			);
 		});
 
-		test("retries on connection_failure (08006), admin_shutdown (57P01), and lock_not_available (55P03)", async (t) => {
+		test("retries on connection_failure (08006), admin_shutdown (57P01), and lock_not_available (55P03)", async () => {
 			const errConn = makePgCodedError("connection failure", "08006");
 			assert.equal(isRetryablePgError(errConn), true);
 
@@ -233,7 +233,7 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.ok(RETRYABLE_PG_CODES.has("57P01"));
 			assert.ok(RETRYABLE_PG_CODES.has("55P03"));
 
-			if (!dbAvailable) return t.skip("Database is unavailable");
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			let attempts = 0;
 			const lockResult = await withResilientTransaction(
@@ -253,8 +253,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(attempts, 2);
 		});
 
-		test("does NOT retry non-transient errors (e.g. 23505 unique_violation or validation)", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("does NOT retry non-transient errors (e.g. 23505 unique_violation or validation)", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			let attempts = 0;
 			const uniqueError = makePgCodedError(
@@ -285,8 +285,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(attempts, 1);
 		});
 
-		test("throws last error when retries are exhausted", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("throws last error when retries are exhausted", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			let attempts = 0;
 			const deadlockErr = makePgCodedError("persistent deadlock", "40P01");
@@ -312,8 +312,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(attempts, 3);
 		});
 
-		test("guarantees tenant context (SET LOCAL app.current_tenant) is preserved and reset across retries", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("guarantees tenant context (SET LOCAL app.current_tenant) is preserved and reset across retries", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			let attempts = 0;
 			const recordedTenants: Array<string | null> = [];
@@ -349,8 +349,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(recordedTenants[1], FIXTURE_ORG);
 		});
 
-		test("guarantees clinic and organization context (app.current_clinic, app.current_organization_id) is preserved across retries", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("guarantees clinic and organization context (app.current_clinic, app.current_organization_id) is preserved across retries", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			const FIXTURE_CLINIC = "clinic-branch-001";
 			let attempts = 0;
@@ -405,8 +405,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(recordedContexts[1].clinic, FIXTURE_CLINIC);
 		});
 
-		test("reentrant execution inside withTenantWriteCtx reuses ambient transaction without deadlocking pool", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("reentrant execution inside withTenantWriteCtx reuses ambient transaction without deadlocking pool", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			const initialWaiting = pool.waitingCount;
 
@@ -431,8 +431,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 	// 2. CONNECTION POOL WATCHDOG SUITE
 	// =========================================================================
 	describe("ConnectionPoolWatchdog", () => {
-		test("executes non-blocking SELECT 1 probe and returns healthy status", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("executes non-blocking SELECT 1 probe and returns healthy status", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			const report = await checkPoolHealth({
 				probeTimeoutMs: 2000,
@@ -512,8 +512,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			}
 		});
 
-		test("terminateHungPoolTransactions executes safely and tracks telemetry", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("terminateHungPoolTransactions executes safely and tracks telemetry", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			const beforeTotal = getPoolHealth().totalTerminatedHungTransactions;
 			const result = await terminateHungPoolTransactions(30, pool);
@@ -527,8 +527,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			);
 		});
 
-		test("when pool has waitingCount > 0, watchdog uses dedicated emergency pg.Client with try/finally end()", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("when pool has waitingCount > 0, watchdog uses dedicated emergency pg.Client with try/finally end()", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			const saturatedPool = new pg.Pool({
 				connectionString: requireDatabaseUrl(),
@@ -915,8 +915,8 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(res.headers["x-idempotency-status"], undefined);
 		});
 
-		test("PostgreSQL idempotency_keys persistence under live RLS (without sync_idempotency_records pollution)", async (t) => {
-			if (!dbAvailable) return t.skip("Database is unavailable");
+		test("PostgreSQL idempotency_keys persistence under live RLS (without sync_idempotency_records pollution)", async () => {
+			assert.ok(dbAvailable, "Database is unavailable");
 
 			const key = generateUuidV7();
 			const payload = { name: "Sidorov Semen", fee: 15000 };

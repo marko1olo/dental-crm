@@ -81,8 +81,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			}
 		});
 
-		it("4.3 handles failed payment status without creating positive paid payment record", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("4.3 handles failed payment status without creating positive paid payment record", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			const orderId = "sber-failed-order-002";
 			await withFixtureTenant(ORG_ID, async () => {
@@ -128,8 +128,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(paidList.length, 0);
 		});
 
-		it("4.4 prevents cross-tenant transaction hijacking via webhook callback", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("4.4 prevents cross-tenant transaction hijacking via webhook callback", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			const OTHER_ORG = fixtureUuid(NAMESPACE, 99);
 			const orderId = "sber-other-org-order";
@@ -185,8 +185,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 	// Feature 7: Schedule Concurrency Boundaries
 	// ==========================================
 	describe("Feature 7: Schedule Concurrency Boundaries", () => {
-		it("7.1 accepts contiguous non-overlapping boundary (exact touch 10:00-10:30 and 10:30-11:00)", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("7.1 accepts contiguous non-overlapping boundary (exact touch 10:00-10:30 and 10:30-11:00)", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			const res1 = await ctx.makeAppointment({
 				doctorUserId: DOCTOR_1_ID,
@@ -207,8 +207,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(res2.statusCode, 201);
 		});
 
-		it("7.2 rejects 1-second overlap interval with 409 Conflict", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("7.2 rejects 1-second overlap interval with 409 Conflict", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			const res = await ctx.makeAppointment({
 				doctorUserId: DOCTOR_1_ID,
@@ -220,8 +220,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(res.statusCode, 409);
 		});
 
-		it("7.3 rejects inverted time range (endsAt before startsAt) with 400 Validation Error", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("7.3 rejects inverted time range (endsAt before startsAt) with 400 Validation Error", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			const res = await ctx.makeAppointment({
 				doctorUserId: DOCTOR_1_ID,
@@ -233,8 +233,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(res.statusCode, 400);
 		});
 
-		it("7.4 canceled appointments do not block future bookings on the same slot", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("7.4 canceled appointments do not block future bookings on the same slot", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			const startsAt = "2029-01-10T16:00:00.000Z";
 			const endsAt = "2029-01-10T16:30:00.000Z";
@@ -269,8 +269,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(retryRes.statusCode, 201);
 		});
 
-		it("7.5 prevents concurrent chair double-booking while doctor is distinct", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("7.5 prevents concurrent chair double-booking while doctor is distinct", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			const startsAt = "2029-01-10T17:00:00.000Z";
 			const endsAt = "2029-01-10T17:45:00.000Z";
@@ -303,8 +303,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 	describe("Feature 8: 043/u EMR Drafts & SHA-256 Boundaries", () => {
 		const BOUNDARY_VISIT_ID = fixtureUuid(NAMESPACE, 85);
 
-		it("8.1 handles null/undefined optional clinical notes as empty strings in SHA-256 hash", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("8.1 handles null/undefined optional clinical notes as empty strings in SHA-256 hash", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			await withFixtureTenant(ORG_ID, async () => {
 				await db
@@ -343,8 +343,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(body.hash.length, 64);
 		});
 
-		it("8.2 hashes large clinical text notes (>5000 chars) reliably without memory limits", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("8.2 hashes large clinical text notes (>5000 chars) reliably without memory limits", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			const largeVisitId = fixtureUuid(NAMESPACE, 86);
 			await withFixtureTenant(ORG_ID, async () => {
@@ -404,8 +404,8 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(res.statusCode, 400);
 		});
 
-		it("8.4 revision ceremony requires non-empty revisionReason to unlock post-signing", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("8.4 revision ceremony requires non-empty revisionReason to unlock post-signing", async () => {
+			assert.ok(ctx.databaseAvailable, "DB unavailable");
 
 			const res = await ctx.app.inject({
 				method: "POST",

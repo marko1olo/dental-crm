@@ -175,8 +175,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 					await db.delete(users).where(eq(users.organizationId, ORG_ID));
 				});
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// cleanup ignore
+			} catch (cleanupErr: unknown) {
+				process.stderr.write(`[prosecutorWave7] cleanup error: ${String(cleanupErr)}\n`);
 			}
 		}
 		await app.close();
@@ -186,8 +186,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 	// СЕКТОР 1: БАЗОВОЕ СОЗДАНИЕ И КОНФЛИКТЫ КРЕСЛА (CHAIR CONFLICTS)
 	// =========================================================================
 
-	test("ВЕКТОР 7.1: Легитимное создание базового приёма в Кресле 1 (14:00 - 15:00)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 7.1: Легитимное создание базового приёма в Кресле 1 (14:00 - 15:00)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -211,8 +211,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		console.log(`[ВЕКТОР 7.1]: Базовый приём успешно создан в Кресле 1 (14:00-15:00)`);
 	});
 
-	test("ВЕКТОР 7.2 [КОНФЛИКТ КРЕСЛА]: Точное совпадение времени (14:00 - 15:00) в Кресле 1 блокируется", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 7.2 [КОНФЛИКТ КРЕСЛА]: Точное совпадение времени (14:00 - 15:00) в Кресле 1 блокируется", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Другой пациент и другой врач пытаются занять то же Кресло 1 на то же время
 		const response = await app.inject({
@@ -247,8 +247,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		);
 	});
 
-	test("ВЕКТОР 7.3 [НАХЛЕСТ СПРАВА]: Частичный нахлест на вторую половину приёма (14:30 - 15:30)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 7.3 [НАХЛЕСТ СПРАВА]: Частичный нахлест на вторую половину приёма (14:30 - 15:30)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -272,8 +272,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		);
 	});
 
-	test("ВЕКТОР 7.4 [НАХЛЕСТ СЛЕВА И ПОГЛОЩЕНИЕ]: Нахлест 13:30-14:30 и 13:00-16:00 блокируются", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 7.4 [НАХЛЕСТ СЛЕВА И ПОГЛОЩЕНИЕ]: Нахлест 13:30-14:30 и 13:00-16:00 блокируются", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Нахлест слева (13:30 - 14:30)
 		const resLeft = await app.inject({
@@ -313,8 +313,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 	// СЕКТОР 2: КОНФЛИКТЫ ВРАЧА И ПАЦИЕНТА (РАЗДЕЛЕНИЕ ВИНОВНИКОВ)
 	// =========================================================================
 
-	test("ВЕКТОР 7.5 [КОНФЛИКТ ВРАЧА]: Один врач в двух разных креслах одновременно (14:00 - 15:00)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 7.5 [КОНФЛИКТ ВРАЧА]: Один врач в двух разных креслах одновременно (14:00 - 15:00)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Доктор 1 уже занят в Кресле 1 с 14:00 до 15:00.
 		// Пытаемся назначить его во второе СВОБОДНОЕ Кресло 2 в то же самое время!
@@ -350,8 +350,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		);
 	});
 
-	test("ВЕКТОР 7.6 [КОНФЛИКТ ПАЦИЕНТА]: Один пациент на двух приёмах одновременно", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 7.6 [КОНФЛИКТ ПАЦИЕНТА]: Один пациент на двух приёмах одновременно", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Пациент 1 уже записан к Доктору 1 в Кресло 1 с 14:00 до 15:00.
 		// Пытаемся записать его же к Доктору 2 в Кресло 2 с 14:00 до 15:00.
@@ -390,8 +390,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 	// СЕКТОР 3: МАТЕМАТИКА ПОЛУИНТЕРВАЛОВ (СТЫК В СТЫК [startsAt, endsAt))
 	// =========================================================================
 
-	test("ВЕКТОР 7.7 [СТЫК В СТЫК]: Приемы встык (13:00-14:00 и 15:00-16:00) разрешены", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 7.7 [СТЫК В СТЫК]: Приемы встык (13:00-14:00 и 15:00-16:00) разрешены", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// 1. Предшествующий приём встык (13:00 - 14:00) в Кресле 1 с Доктором 1
 		const resBefore = await app.inject({
@@ -442,8 +442,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 	// СЕКТОР 4: ТЕХНИЧЕСКИЕ РЕЗЕРВЫ ВРЕМЕНИ (КВАРЦЕВАНИЕ / ОБЕД / ТЕХОБСЛУЖИВАНИЕ)
 	// =========================================================================
 
-	test("ВЕКТОР 7.8 [ТЕХНИЧЕСКИЙ РЕЗЕРВ]: Бронирование кресла под кварцевание/санобработку блокирует запись", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 7.8 [ТЕХНИЧЕСКИЙ РЕЗЕРВ]: Бронирование кресла под кварцевание/санобработку блокирует запись", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Администратор создает технический блок (кварцевание/техобслуживание) в Кресле 2 на 16:00 - 17:00
 		const reserveRes = await app.inject({
@@ -499,8 +499,8 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 	// СЕКТОР 5: ВАЛИДАЦИЯ ВРЕМЕНИ ВСПЯТЬ
 	// =========================================================================
 
-	test("ВЕКТОР 7.9 [ВРЕМЯ ВСПЯТЬ]: endsAt <= startsAt отклоняется кодом 400 Bad Request", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 7.9 [ВРЕМЯ ВСПЯТЬ]: endsAt <= startsAt отклоняется кодом 400 Bad Request", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",

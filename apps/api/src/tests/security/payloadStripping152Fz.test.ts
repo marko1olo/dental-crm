@@ -21,6 +21,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { describe, test } from "node:test";
+import { z } from "zod";
 import {
 	isSensitiveKey,
 	maskPhoneDisplay,
@@ -455,7 +456,24 @@ describe("152-ФЗ RBAC Warden, PII Stripping & Privacy Audit", () => {
 			},
 		};
 
-		const sanitized = sanitizePayload(requestLogPayload);
+		const sanitized = z
+			.object({
+				url: z.string(),
+				method: z.string(),
+				patient: z.object({
+					fullName: z.string(),
+					passport: z.string(),
+					snils: z.string(),
+					password: z.string(),
+					diagnosis: z.string(),
+					cardPan: z.string(),
+					cvv: z.string(),
+				}),
+				metadata: z.object({
+					tags: z.array(z.string()),
+				}),
+			})
+			.parse(sanitizePayload(requestLogPayload));
 
 		// Проверяем, что чувствительные ключи скрыты
 		assert.strictEqual(sanitized.patient.password, "[СКРЫТО]");

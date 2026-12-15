@@ -100,8 +100,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		await app.close();
 	});
 
-	it("1. GET /api/orthodontics/:patientId/progress returns 200 with hasActiveTreatment: false when no active ortho treatment exists (DEF-ORTHO-02 / Мандат 8aj)", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("1. GET /api/orthodontics/:patientId/progress returns 200 with hasActiveTreatment: false when no active ortho treatment exists (DEF-ORTHO-02 / Мандат 8aj)", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const res = await app.inject({
 			method: "GET",
@@ -116,8 +116,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(body.patientId, PATIENT_ID);
 	});
 
-	it("2. POST /api/orthodontics/:patientId/aligners/issue-set issues aligner set in 1 click (Mandate 8e)", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("2. POST /api/orthodontics/:patientId/aligners/issue-set issues aligner set in 1 click (Mandate 8e)", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const res = await app.inject({
 			method: "POST",
@@ -152,8 +152,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(progressBody.currentAligner, 2);
 	});
 
-	it("3. POST /api/orthodontics/:patientId/archwire-change records archwire change in 1 click", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("3. POST /api/orthodontics/:patientId/archwire-change records archwire change in 1 click", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const res = await app.inject({
 			method: "POST",
@@ -231,8 +231,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.ok(lowerBody.progress.archwire.includes("SS .019x.025\" (НЧ)"));
 	});
 
-	it("4. POST /api/orthodontics/:patientId/ligatures-activate records activation & Power Chain", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("4. POST /api/orthodontics/:patientId/ligatures-activate records activation & Power Chain", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const res = await app.inject({
 			method: "POST",
@@ -251,8 +251,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.ok(body.actionSummary.includes("Установка цепочки Power Chain (сегмент 13-23)"));
 	});
 
-	it("5. POST /api/orthodontics/:patientId/stages/advance advances orthodontic stage without 8-photo blocker (Mandate 8e)", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("5. POST /api/orthodontics/:patientId/stages/advance advances orthodontic stage without 8-photo blocker (Mandate 8e)", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const res = await app.inject({
 			method: "POST",
@@ -273,8 +273,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(body.progress.currentStage, 2);
 	});
 
-	it("6. Tenant isolation: other organization cannot view or modify orthodontic progress", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("6. Tenant isolation: other organization cannot view or modify orthodontic progress", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		// Attempt GET from other org
 		const getRes = await app.inject({
@@ -297,8 +297,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(postRes.statusCode, 404);
 	});
 
-	it("7. POST /api/orthodontics/:patientId/deduct-materials deducts materials with soft overdraft", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("7. POST /api/orthodontics/:patientId/deduct-materials deducts materials with soft overdraft", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const res = await app.inject({
 			method: "POST",
@@ -320,8 +320,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(body.deduction.deductedQty, 2);
 	});
 
-	it("8. POST /api/orthodontics/:patientId/rebracket records rebracket and deducts bracket in 1 click", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("8. POST /api/orthodontics/:patientId/rebracket records rebracket and deducts bracket in 1 click", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const res = await app.inject({
 			method: "POST",
@@ -345,8 +345,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(body.progress.lastActionSummary, body.actionSummary);
 	});
 
-	it("9. POST /api/orthodontics/:patientId/ceph-analysis persists 16 landmarks and calculated metrics in PostgreSQL 18", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("9. POST /api/orthodontics/:patientId/ceph-analysis persists 16 landmarks and calculated metrics in PostgreSQL 18", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const res = await app.inject({
 			method: "POST",
@@ -395,8 +395,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(body.study.analysis.anb, 2.5);
 	});
 
-	it("10. GET /api/orthodontics/:patientId/ceph-analysis returns persisted ceph analysis from PostgreSQL 18", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("10. GET /api/orthodontics/:patientId/ceph-analysis returns persisted ceph analysis from PostgreSQL 18", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const res = await app.inject({
 			method: "GET",
@@ -413,8 +413,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(body.study.analysis.sna, 82.5);
 	});
 
-	it("11. linkOrthoServiceToBillingSafely calculates exact kopecks and formats totals without float drift (Mandate 8bm)", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("11. linkOrthoServiceToBillingSafely calculates exact kopecks and formats totals without float drift (Mandate 8bm)", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const VISIT_ID = fixtureUuid(NAMESPACE, 15);
 		const result1 = await linkOrthoServiceToBillingSafely({
@@ -446,8 +446,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(result2.amountKopecks, 149950);
 	});
 
-	it("12. DEF-ORTHO-API-01: Idempotency-Key validation & replay caching on archwire-change and ligatures-activate (Mandates 8bo, 8zp)", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("12. DEF-ORTHO-API-01: Idempotency-Key validation & replay caching on archwire-change and ligatures-activate (Mandates 8bo, 8zp)", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		// 12a. archwire-change rejects non-UUID idempotency key
 		const invalidIdemRes = await app.inject({
@@ -465,7 +465,7 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		});
 		assert.equal(invalidIdemRes.statusCode, 400);
 		const invalidBody = JSON.parse(invalidIdemRes.body);
-		assert.equal(invalidBody.error, "IdempotencyKeyRequired");
+		assert.equal(invalidBody.error, "InvalidIdempotencyKey");
 
 		// 12b. archwire-change performs exactly-once execution and idempotent replay
 		const idemKey1 = fixtureUuid(NAMESPACE, 21);
@@ -689,8 +689,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.deepEqual(secondDeductBody, firstDeductBody);
 	});
 
-	it("13. DEF-ORTHO-API-02: Sealed Zod schemas with .strict() reject extra unknown properties (Mandate 8bq)", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("13. DEF-ORTHO-API-02: Sealed Zod schemas with .strict() reject extra unknown properties (Mandate 8bq)", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		// 13a. issueAlignerSetSchema .strict()
 		const alignerRes = await app.inject({
@@ -755,8 +755,8 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(deductRes.statusCode, 400);
 	});
 
-	it("14. Clinical RBAC & UUID validation: marketer is blocked with 403 and non-UUID patientId returns 400", async (t) => {
-		if (!databaseAvailable) return t.skip("Database is unavailable");
+	it("14. Clinical RBAC & UUID validation: marketer is blocked with 403 and non-UUID patientId returns 400", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const marketerGet = await app.inject({
 			method: "GET",

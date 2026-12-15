@@ -69,7 +69,6 @@ describe("MINE-37: TaskQueueService orphan queues & DaemonScheduler poolBusy ded
 					id: VISIT_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					visitDate: new Date("2026-12-14T10:00:00.000Z"),
 					status: "signed",
 				})
 				.onConflictDoNothing();
@@ -207,9 +206,13 @@ describe("MINE-37: TaskQueueService orphan queues & DaemonScheduler poolBusy ded
 
 		let runnerCalls = 0;
 		const origRunner = somaticJob.runner;
-		somaticJob.runner = async () => {
-			runnerCalls += 1;
-		};
+		Object.defineProperty(somaticJob, "runner", {
+			value: async () => {
+				runnerCalls += 1;
+			},
+			configurable: true,
+			writable: true,
+		});
 
 		// Same Moscow minute 07:30 (UTC 04:30)
 		const targetMoment = new Date("2026-12-14T04:30:10.000Z");
@@ -221,7 +224,7 @@ describe("MINE-37: TaskQueueService orphan queues & DaemonScheduler poolBusy ded
 			if (simulatePoolBusy && taskName === "daemon:somatic_radar_0730") {
 				return {
 					executed: false,
-					deferredReason: "active_http_queries_busy" as const,
+					result: undefined,
 				};
 			}
 			return origRunWithSemaphore(taskName, fn, opts);
@@ -249,7 +252,11 @@ describe("MINE-37: TaskQueueService orphan queues & DaemonScheduler poolBusy ded
 			assert.equal(runnerCalls, 1);
 		} finally {
 			backgroundTaskGovernor.runWithSemaphore = origRunWithSemaphore;
-			somaticJob.runner = origRunner;
+			Object.defineProperty(somaticJob, "runner", {
+				value: origRunner,
+				configurable: true,
+				writable: true,
+			});
 		}
 	});
 });

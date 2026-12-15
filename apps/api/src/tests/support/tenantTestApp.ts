@@ -52,10 +52,10 @@ export function createTenantTestApp(): FastifyInstance {
 		if (identity?.organizationId) {
 			request.tenantId = identity.organizationId;
 		}
-		if (identity?.userId) {
+		if (identity?.userId && identity.organizationId) {
 			request.user = {
 				id: identity.userId,
-				role: identity.role,
+				role: identity.role ?? "staff",
 				organizationId: identity.organizationId,
 				fullName: identity.fullName,
 				sessionId: identity.sessionId,

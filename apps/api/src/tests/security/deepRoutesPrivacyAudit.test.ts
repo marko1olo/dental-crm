@@ -378,8 +378,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 	// РАЗДЕЛ 1: RBAC МАТРИЦА 152-ФЗ / 323-ФЗ (БЛОКИРОВКА НЕКЛИНИЧЕСКИХ РОЛЕЙ)
 	// =========================================================================
 
-	test("1. GET /api/diaries/visit/:visitId under Marketer is BLOCKED with 403", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("1. GET /api/diaries/visit/:visitId under Marketer is BLOCKED with 403", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -400,8 +400,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.ok(["clinical.read", "clinical.diary.read"].includes(body.permission));
 	});
 
-	test("2. GET /api/diaries/:id/revisions under Marketer is BLOCKED with 403", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("2. GET /api/diaries/:id/revisions under Marketer is BLOCKED with 403", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -422,8 +422,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.ok(["clinical.read", "clinical.diary.read"].includes(body.permission));
 	});
 
-	test("3. GET /api/imaging/studies under Marketer is BLOCKED with 403", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("3. GET /api/imaging/studies under Marketer is BLOCKED with 403", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -444,8 +444,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.permission, "clinical.imaging.read");
 	});
 
-	test("4. GET /api/imaging/studies/:id under Marketer is BLOCKED with 403", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("4. GET /api/imaging/studies/:id under Marketer is BLOCKED with 403", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -466,8 +466,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.permission, "clinical.imaging.read");
 	});
 
-	test("5. GET /api/anesthesia/patients/:patientId/logs under Marketer is BLOCKED with 403", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("5. GET /api/anesthesia/patients/:patientId/logs under Marketer is BLOCKED with 403", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -488,8 +488,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.ok(["clinical.read", "clinical.anesthesia.read"].includes(body.permission));
 	});
 
-	test("6. POST /api/anesthesia/patients/:patientId/logs under Marketer is BLOCKED with 403", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("6. POST /api/anesthesia/patients/:patientId/logs under Marketer is BLOCKED with 403", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -514,8 +514,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.ok(["clinical.write", "clinical.anesthesia.write"].includes(body.permission));
 	});
 
-	test("7. GET /api/clinical/implants/patient/:patientId under Marketer is BLOCKED with 403", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("7. GET /api/clinical/implants/patient/:patientId under Marketer is BLOCKED with 403", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -536,8 +536,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.ok(["clinical.read", "clinical.implants.read"].includes(body.permission));
 	});
 
-	test("8. POST /api/clinical/implants/installations under Marketer is BLOCKED with 403", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("8. POST /api/clinical/implants/installations under Marketer is BLOCKED with 403", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -564,8 +564,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.permission, "clinical.implants.write");
 	});
 
-	test("9. POST /api/documents under Marketer is BLOCKED with 403", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("9. POST /api/documents under Marketer is BLOCKED with 403", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -591,8 +591,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.ok(["clinical.write", "clinical.document.write"].includes(body.permission));
 	});
 
-	test("10. Legitimate Doctor access is permitted (200 OK) and logged to audit trail", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("10. Legitimate Doctor access is permitted (200 OK) and logged to audit trail", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -625,8 +625,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 	// РАЗДЕЛ 2: МЕЖКЛИНИЧЕСКАЯ ИЗОЛЯЦИЯ АРЕНДАТОРОВ (MULTI-TENANT ISOLATION)
 	// =========================================================================
 
-	test("11. Multi-Tenant Isolation: GET /api/patients/:patientIdB from Org A returns 404 (zero PII leakage)", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("11. Multi-Tenant Isolation: GET /api/patients/:patientIdB from Org A returns 404 (zero PII leakage)", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -655,8 +655,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		);
 	});
 
-	test("12. Multi-Tenant Isolation: PUT /api/patients/:patientIdB from Org A is REJECTED with 404", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("12. Multi-Tenant Isolation: PUT /api/patients/:patientIdB from Org A is REJECTED with 404", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "PUT",
@@ -683,8 +683,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(patientB?.fullName, FOREIGN_PATIENT_NAME, "ФИО чужого пациента не должно было измениться!");
 	});
 
-	test("13. Multi-Tenant Isolation: GET /api/diaries/visit/:visitIdB from Org A returns 404 VisitNotFound", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("13. Multi-Tenant Isolation: GET /api/diaries/visit/:visitIdB from Org A returns 404 VisitNotFound", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -704,8 +704,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.error, "VisitNotFound");
 	});
 
-	test("14. Multi-Tenant Isolation: GET /api/treatment-plans/:planIdB from Org A returns 404 TreatmentPlanNotFound", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("14. Multi-Tenant Isolation: GET /api/treatment-plans/:planIdB from Org A returns 404 TreatmentPlanNotFound", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -725,8 +725,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.error, "TreatmentPlanNotFound");
 	});
 
-	test("15. Multi-Tenant Isolation: PUT /api/clinical/lab-orders/:labOrderIdB from Org A returns 404 LabOrderNotFound", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("15. Multi-Tenant Isolation: PUT /api/clinical/lab-orders/:labOrderIdB from Org A returns 404 LabOrderNotFound", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "PUT",
@@ -749,8 +749,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.error, "LabOrderNotFound");
 	});
 
-	test("16. Multi-Tenant Isolation: GET /api/invoices/:invoiceIdB from Org A returns 404 InvoiceNotFound", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("16. Multi-Tenant Isolation: GET /api/invoices/:invoiceIdB from Org A returns 404 InvoiceNotFound", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -770,8 +770,8 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.error, "InvoiceNotFound");
 	});
 
-	test("17. Positive Control: Legitimate Doctor from Org A accesses OWN patient, plan, and invoice (200 OK)", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("17. Positive Control: Legitimate Doctor from Org A accesses OWN patient, plan, and invoice (200 OK)", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		// 1. Свой пациент
 		const patientRes = await app.inject({

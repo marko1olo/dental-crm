@@ -197,7 +197,6 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 						organizationId: ORG_A,
 						name: "Главный филиал",
 						timezone: "Europe/Moscow",
-						isPrimary: true,
 					})
 					.onConflictDoNothing();
 
@@ -689,6 +688,9 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 							staffFullName: "Иванов Сергей Петрович",
 							staffRole: "главный врач",
 							identityChecked: true,
+							documentOpenedAndChecked: true,
+							recipientSigned: true,
+							clinicRepresentativeSigned: true,
 						},
 					})
 					.onConflictDoNothing();
@@ -718,6 +720,9 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 							staffFullName: "Иванов Сергей Петрович",
 							staffRole: "главный врач",
 							identityChecked: true,
+							documentOpenedAndChecked: true,
+							recipientSigned: true,
+							clinicRepresentativeSigned: true,
 						},
 					})
 					.onConflictDoNothing();
@@ -775,7 +780,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 							doctorCertSubject: "CN=Иванов Сергей Петрович",
 							doctorSignedAt: new Date(Date.now() - 120 * 60 * 60 * 1000),
 							remdSlaDeadlineAt: new Date(Date.now() - 72 * 60 * 60 * 1000),
-							remdRegistrationNumber: "REMD-2026-0001",
+							remdDocumentId: "REMD-2026-0001",
 							dedupeKey: `l5-reg-remd-${EGISZ_REGISTERED_REMD_A}`,
 						},
 						{
@@ -793,7 +798,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 							doctorCertSubject: "CN=Иванов Сергей Петрович",
 							doctorSignedAt: new Date(Date.now() - 120 * 60 * 60 * 1000),
 							remdSlaDeadlineAt: new Date(Date.now() - 72 * 60 * 60 * 1000),
-							remdRegistrationNumber: "EPGU-2026-0002",
+							remdDocumentId: "EPGU-2026-0002",
 							dedupeKey: `l5-epgu-${EGISZ_DELIVERED_EPGU_A}`,
 						},
 					])

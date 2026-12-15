@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import Fastify, { type FastifyInstance } from "fastify";
 import { requireAuthTokenSecret } from "../../accessGuard.js";
 import {
@@ -171,8 +172,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		process.env = originalEnv;
 	});
 
-	test("1. Multi-Tenant Isolation: OTP request with organizationId disambiguates shared phone number", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("1. Multi-Tenant Isolation: OTP request with organizationId disambiguates shared phone number", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Request OTP specifically for Clinic A
 		const sendOtpResA = await app.inject({
@@ -184,7 +185,9 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			},
 		});
 		assert.equal(sendOtpResA.statusCode, 202);
-		const sendOtpBodyA = sendOtpResA.json() as { status: string; message: string };
+		const sendOtpBodyA = z
+			.object({ status: z.string(), message: z.string() })
+			.parse(sendOtpResA.json());
 		assert.equal(sendOtpBodyA.status, "accepted");
 
 		// Verify OTP record was created in tenant A context
@@ -198,8 +201,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		assert.equal(otpRows[0]?.patientId, PATIENT_A);
 	});
 
-	test("2. Medical Secrecy: GET /me strictly strips doctor/staff internal notes and curator commissions", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("2. Medical Secrecy: GET /me strictly strips doctor/staff internal notes and curator commissions", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -207,13 +210,15 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			headers: { authorization: `Bearer ${tokenA}` },
 		});
 		assert.equal(res.statusCode, 200);
-		const body = res.json() as {
-			patient: {
-				id: string;
-				notes: string | null;
-				administrativeProfile?: Record<string, unknown>;
-			};
-		};
+		const body = z
+			.object({
+				patient: z.object({
+					id: z.string(),
+					notes: z.string().nullable(),
+					administrativeProfile: z.record(z.string(), z.unknown()).optional(),
+				}),
+			})
+			.parse(res.json());
 
 		// 1. Staff internal notes must NEVER leak to patient
 		assert.equal(
@@ -244,8 +249,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		assert.equal(adminProfile.preferredAppointmentNote, "Пациент просит звонить после 18:00");
 	});
 
-	test("3. Commercial Secrecy: GET /treatment-plans strips doctor salary commission rate from items", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("3. Commercial Secrecy: GET /treatment-plans strips doctor salary commission rate from items", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -253,12 +258,22 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			headers: { authorization: `Bearer ${tokenA}` },
 		});
 		assert.equal(res.statusCode, 200);
-		const body = res.json() as {
-			plans: Array<{
-				id: string;
-				items: Array<{ id: string; name: string; commissionAmount?: unknown }>;
-			}>;
-		};
+		const body = z
+			.object({
+				plans: z.array(
+					z.object({
+						id: z.string(),
+						items: z.array(
+							z.object({
+								id: z.string(),
+								name: z.string(),
+								commissionAmount: z.unknown().optional(),
+							}),
+						),
+					}),
+				),
+			})
+			.parse(res.json());
 
 		assert.ok(Array.isArray(body.plans));
 		const plan = body.plans.find((p) => p.id === PLAN_A);
@@ -274,8 +289,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		);
 	});
 
-	test("4. 152-FZ Compliance: Statutory consent catalog and 63-FZ cryptographic PEP vector signing", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("4. 152-FZ Compliance: Statutory consent catalog and 63-FZ cryptographic PEP vector signing", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Catalog verification: must contain pd_152
 		const catalogRes = await app.inject({
@@ -284,9 +299,18 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			headers: { authorization: `Bearer ${tokenA}` },
 		});
 		assert.equal(catalogRes.statusCode, 200);
-		const catalogBody = catalogRes.json() as {
-			consents: Array<{ id: string; code: string; titleRu: string; statutoryBasis: string }>;
-		};
+		const catalogBody = z
+			.object({
+				consents: z.array(
+					z.object({
+						id: z.string(),
+						code: z.string(),
+						titleRu: z.string(),
+						statutoryBasis: z.string(),
+					}),
+				),
+			})
+			.parse(catalogRes.json());
 		const pdConsent = catalogBody.consents.find((c) => c.id === "pd_152");
 		assert.ok(pdConsent, "Mandatory 152-FZ consent (pd_152) must exist in consents catalog");
 		assert.equal(pdConsent.statutoryBasis, "152-ФЗ");
@@ -308,13 +332,15 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			},
 		});
 		assert.equal(signRes.statusCode, 200);
-		const signBody = signRes.json() as {
-			success: boolean;
-			consentId: string;
-			status: string;
-			ipAddress: string;
-			integrityHash: string;
-		};
+		const signBody = z
+			.object({
+				success: z.boolean(),
+				consentId: z.string(),
+				status: z.string(),
+				ipAddress: z.string(),
+				integrityHash: z.string(),
+			})
+			.parse(signRes.json());
 		assert.equal(signBody.success, true);
 		assert.equal(signBody.consentId, "pd_152");
 		assert.equal(signBody.status, "signed");
@@ -340,8 +366,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		);
 	});
 
-	test("5. Cross-Tenant IDOR Prevention: Portal Budget rejects arbitrary treatment plan UUIDs", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("5. Cross-Tenant IDOR Prevention: Portal Budget rejects arbitrary treatment plan UUIDs", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// An attacker attempts to query Clinic B's treatment plan ID directly via budget endpoint
 		const idorRes = await app.inject({
@@ -356,8 +382,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		);
 	});
 
-	test("6. Multi-Tenant Strict Isolation: Token for Tenant A cannot access Tenant B patient data", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("6. Multi-Tenant Strict Isolation: Token for Tenant A cannot access Tenant B patient data", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Tenant A user attempts to request me endpoint with token A
 		const resA = await app.inject({
@@ -366,7 +392,9 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			headers: { authorization: `Bearer ${tokenA}` },
 		});
 		assert.equal(resA.statusCode, 200);
-		const bodyA = resA.json() as { patient: { id: string; fullName: string } };
+		const bodyA = z
+			.object({ patient: z.object({ id: z.string(), fullName: z.string() }) })
+			.parse(resA.json());
 		assert.equal(bodyA.patient.id, PATIENT_A);
 		assert.notEqual(bodyA.patient.id, PATIENT_B);
 
@@ -377,13 +405,15 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			headers: { authorization: `Bearer ${tokenB}` },
 		});
 		assert.equal(resB.statusCode, 200);
-		const bodyB = resB.json() as { patient: { id: string; fullName: string } };
+		const bodyB = z
+			.object({ patient: z.object({ id: z.string(), fullName: z.string() }) })
+			.parse(resB.json());
 		assert.equal(bodyB.patient.id, PATIENT_B);
 		assert.equal(bodyB.patient.fullName, "Иванов Иван Иванович (Клиника Б)");
 	});
 
-	test("7. SMS Rate Limiting & Telecom Flood Prevention (IP & Phone Limits)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("7. SMS Rate Limiting & Telecom Flood Prevention (IP & Phone Limits)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		resetPortalOtpRateLimitsForTesting();
 
@@ -408,7 +438,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			payload: { phone: "+7 999 111-00-99", organizationId: ORG_A },
 		});
 		assert.equal(rateLimitedRes.statusCode, 429, "6th request from same IP must be rate-limited with 429");
-		const errBody = rateLimitedRes.json() as { error: string };
+		const errBody = z.object({ error: z.string() }).parse(rateLimitedRes.json());
 		assert.equal(errBody.error, "TooManyRequests");
 
 		// 2. Phone rate limit test: Max 3 requests per phone within 10 minutes (even from different IPs)
@@ -457,8 +487,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		);
 	});
 
-	test("8. Double-Booking Prevention & Pessimistic Concurrency Locking in Patient Portal", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("8. Double-Booking Prevention & Pessimistic Concurrency Locking in Patient Portal", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const startsAt = "2029-10-23T10:00:00.000Z";
 		const endsAt = "2029-10-23T11:00:00.000Z";
@@ -476,7 +506,9 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			},
 		});
 		assert.equal(bookRes1.statusCode, 201, "First booking must succeed with 201 Created");
-		const bookBody1 = bookRes1.json() as { success: boolean; appointment: { id: string } };
+		const bookBody1 = z
+			.object({ success: z.boolean(), appointment: z.object({ id: z.string() }) })
+			.parse(bookRes1.json());
 		assert.equal(bookBody1.success, true);
 		assert.ok(bookBody1.appointment.id);
 
@@ -500,7 +532,9 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			409,
 			"Conflicting slot must be rejected with 409 Conflict",
 		);
-		const conflictBody = conflictRes.json() as { error: string; message: string };
+		const conflictBody = z
+			.object({ error: z.string(), message: z.string() })
+			.parse(conflictRes.json());
 		assert.equal(conflictBody.error, "SlotConflict");
 
 		// 3. Verify Patient Appointments listing
@@ -510,15 +544,17 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			headers: { authorization: `Bearer ${tokenA}` },
 		});
 		assert.equal(listRes.statusCode, 200);
-		const listBody = listRes.json() as {
-			appointments: Array<{ id: string; doctorUserId: string }>;
-		};
+		const listBody = z
+			.object({
+				appointments: z.array(z.object({ id: z.string(), doctorUserId: z.string() })),
+			})
+			.parse(listRes.json());
 		assert.ok(Array.isArray(listBody.appointments));
 		assert.ok(listBody.appointments.some((a) => a.id === bookBody1.appointment.id));
 	});
 
-	test("9. Somatic Health Questionnaire & Penicillin/Beta-Lactam Risk Evaluation", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("9. Somatic Health Questionnaire & Penicillin/Beta-Lactam Risk Evaluation", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Submit questionnaire for Patient A with penicillin allergy, asthma and cardiovascular history
 		const questionnairePayload = {
@@ -549,22 +585,26 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		});
 
 		assert.equal(submitRes.statusCode, 200, "Submission must return 200 OK");
-		const submitBody = submitRes.json() as {
-			success: boolean;
-			riskLevel: string;
-			somaticProfile: {
-				hasPenicillinAllergy: boolean;
-				hasCardiovascularRisk: boolean;
-				hasBronchialAsthma: boolean;
-			};
-			alerts: Array<{
-				id: string;
-				severity: string;
-				title: string;
-				message: string;
-				recommendedAction: string;
-			}>;
-		};
+		const submitBody = z
+			.object({
+				success: z.boolean(),
+				riskLevel: z.string(),
+				somaticProfile: z.object({
+					hasPenicillinAllergy: z.boolean(),
+					hasCardiovascularRisk: z.boolean(),
+					hasBronchialAsthma: z.boolean(),
+				}),
+				alerts: z.array(
+					z.object({
+						id: z.string(),
+						severity: z.string(),
+						title: z.string(),
+						message: z.string(),
+						recommendedAction: z.string(),
+					}),
+				),
+			})
+			.parse(submitRes.json());
 
 		assert.equal(submitBody.success, true);
 		assert.equal(submitBody.riskLevel, "high", "Penicillin allergy must elevate somaticRiskLevel to 'high'");
@@ -603,18 +643,20 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			headers: { authorization: `Bearer ${tokenA}` },
 		});
 		assert.equal(getRes.statusCode, 200);
-		const getBody = getRes.json() as {
-			riskLevel: string;
-			somaticProfile: { hasPenicillinAllergy: boolean };
-			alerts: Array<{ id: string }>;
-		};
+		const getBody = z
+			.object({
+				riskLevel: z.string(),
+				somaticProfile: z.object({ hasPenicillinAllergy: z.boolean() }),
+				alerts: z.array(z.object({ id: z.string() })),
+			})
+			.parse(getRes.json());
 		assert.equal(getBody.riskLevel, "high");
 		assert.equal(getBody.somaticProfile.hasPenicillinAllergy, true);
 		assert.ok(getBody.alerts.some((a) => a.id === "alert_penicillin_allergy"));
 	});
 
-	test("10. Session Security, Logout Invalidation & Token Revocation", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("10. Session Security, Logout Invalidation & Token Revocation", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// 1. Verify token lifespan constant compliance (<= 30 days for mobile PWA)
 		assert.ok(
@@ -655,7 +697,9 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			headers: { authorization: `Bearer ${sessionToken}` },
 		});
 		assert.equal(logoutRes.statusCode, 200, "Logout with valid token must succeed with 200 OK");
-		const logoutBody = logoutRes.json() as { success: boolean; message: string; revokedAt: string };
+		const logoutBody = z
+			.object({ success: z.boolean(), message: z.string(), revokedAt: z.string() })
+			.parse(logoutRes.json());
 		assert.equal(logoutBody.success, true);
 		assert.ok(logoutBody.revokedAt, "Logout response must include revokedAt timestamp");
 
@@ -670,7 +714,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			401,
 			"Revoked token must be rejected on /me with 401 Unauthorized",
 		);
-		const errBody = postLogoutMeRes.json() as { error: string };
+		const errBody = z.object({ error: z.string() }).parse(postLogoutMeRes.json());
 		assert.equal(errBody.error, "SessionRevoked");
 
 		// 6. Subsequent access to /health-questionnaire with revoked token must also be rejected
@@ -710,8 +754,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		assert.equal(reLogoutRes.statusCode, 401, "Second logout with revoked token must return 401");
 	});
 
-	test("11. Portal Booking Invariants: Rejects past time and night slots outside working hours (SEV-2)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("11. Portal Booking Invariants: Rejects past time and night slots outside working hours (SEV-2)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Reset revocation for patient A to allow authenticated booking check
 		resetPortalRevokedTokensForTesting();
@@ -738,7 +782,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			},
 		});
 		assert.equal(pastRes.statusCode, 400, "Booking in the past must be rejected with 400");
-		const pastJson = pastRes.json() as { error: string };
+		const pastJson = z.object({ error: z.string() }).parse(pastRes.json());
 		assert.equal(pastJson.error, "InvalidAppointmentTime");
 
 		// 2. Попытка записи глубокой ночью (03:00) должна отвергаться с 409 OutsideWorkingHours
@@ -754,12 +798,12 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			},
 		});
 		assert.equal(nightRes.statusCode, 409, "Night booking outside working hours must be rejected with 409");
-		const nightJson = nightRes.json() as { error: string };
+		const nightJson = z.object({ error: z.string() }).parse(nightRes.json());
 		assert.equal(nightJson.error, "OutsideWorkingHours");
 	});
 
-	test("12. Multi-Tenant Isolation: rejects 'default', omitted, and invalid organizationId on OTP routes without cross-tenant leak", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("12. Multi-Tenant Isolation: rejects 'default', omitted, and invalid organizationId on OTP routes without cross-tenant leak", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		resetPortalOtpRateLimitsForTesting();
 		const { findPatientsByPhone, findPendingRegistrationOtp } = await import(
@@ -799,7 +843,9 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			payload: { phone: SHARED_PHONE, code: "123456", organizationId: "default" },
 		});
 		assert.equal(verifyDefaultRes.statusCode, 401);
-		const verifyBody = verifyDefaultRes.json() as { error: string; token?: string };
+		const verifyBody = z
+			.object({ error: z.string(), token: z.string().optional() })
+			.parse(verifyDefaultRes.json());
 		assert.equal(verifyBody.error, "InvalidOtp");
 		assert.equal(verifyBody.token, undefined);
 

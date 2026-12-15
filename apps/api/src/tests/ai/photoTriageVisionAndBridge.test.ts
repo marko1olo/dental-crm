@@ -54,7 +54,12 @@ describe("Background photo_triage_vision Pipeline & Confidence Gates", () => {
 		const wsEvents: Array<{ type: string; payload: unknown }> = [];
 		const origBroadcast = wsBroker.broadcastToOrganization.bind(wsBroker);
 		wsBroker.broadcastToOrganization = (_orgId, event) => {
-			wsEvents.push({ type: event.type, payload: event.payload });
+			const rawType = Reflect.get(event, "type");
+			const rawPayload = Reflect.get(event, "payload");
+			wsEvents.push({
+				type: typeof rawType === "string" ? rawType : "",
+				payload: rawPayload,
+			});
 		};
 
 		try {

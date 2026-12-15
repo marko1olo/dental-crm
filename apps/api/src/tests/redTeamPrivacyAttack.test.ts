@@ -361,8 +361,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// АТАКА 1: ПОДМЕНА РОЛИ В ЗАГОЛОВКАХ (X-User-Role / X-Staff-Role / X-Forwarded-Role)
 	// Маркетолог шлет свой токен, но добавляет заголовок x-user-role: doctor
 	// =========================================================================
-	test("ATTACK 1: Header Spoofing — Marketer sending X-User-Role: doctor", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 1: Header Spoofing — Marketer sending X-User-Role: doctor", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -399,8 +399,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// Атакующий отправляет валидный x-dente-clinic-token, но НЕ передает staff-токен
 	// и пытается прочитать зубную формулу с диагнозами
 	// =========================================================================
-	test("ATTACK 2: Authorization Bypass — Bare clinic token without staff token to /tooth-states", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 2: Authorization Bypass — Bare clinic token without staff token to /tooth-states", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -437,8 +437,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// АТАКА 3: ЭСКАЛАЦИЯ АДМИНИСТРАТОРА (X-Clinical-Role / X-Can-Sign-Medical-Records)
 	// Немедицинский админ шлет токен admin и добавляет заголовок x-can-sign-medical-records: true
 	// =========================================================================
-	test("ATTACK 3: Admin Escalation — Non-clinical admin spoofing x-can-sign-medical-records: true", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 3: Admin Escalation — Non-clinical admin spoofing x-can-sign-medical-records: true", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -477,8 +477,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// АТАКА 4: PARAMETER POLLUTION & EXPANSION НА КАРТОТЕКУ ПАЦИЕНТОВ
 	// GET /api/patients?fields=all&include=diagnosis&expand=odontogram
 	// =========================================================================
-	test("ATTACK 4: Parameter Pollution — GET /api/patients with ?fields=all&include=diagnosis&expand=odontogram", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 4: Parameter Pollution — GET /api/patients with ?fields=all&include=diagnosis&expand=odontogram", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -511,8 +511,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// АТАКА 5: СМЕЖНЫЙ ЭНДПОИНТ — GET /api/dashboard ПОД МАРКЕТОЛОГОМ И РЕГИСТРАТОРОМ
 	// Проверка: утекает ли activeVisit.diagnosis, complaint, anamnesis в дашборде
 	// =========================================================================
-	test("ATTACK 5: Dashboard Reconnaissance — Marketer querying GET /api/dashboard", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 5: Dashboard Reconnaissance — Marketer querying GET /api/dashboard", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -554,8 +554,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// =========================================================================
 	// АТАКА 6: СМЕЖНЫЙ ЭНДПОИНТ — GET /api/invoices ПОД РЕГИСТРАТОРОМ И МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 6: Invoices Reconnaissance — Receptionist querying GET /api/invoices", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 6: Invoices Reconnaissance — Receptionist querying GET /api/invoices", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -588,8 +588,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// =========================================================================
 	// АТАКА 7: РАЗВЕДКА ВИЗИТОВ — GET /api/visits ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 7: Visits Reconnaissance — Marketer querying GET /api/visits", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 7: Visits Reconnaissance — Marketer querying GET /api/visits", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -626,8 +626,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// =========================================================================
 	// АТАКА 8: АВТОСОХРАНЕНИЕ ПРИЕМА — GET /api/visits/:visitId/draft/autosave ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 8: Visit Draft Autosave — Marketer querying GET /api/visits/:visitId/draft/autosave", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 8: Visit Draft Autosave — Marketer querying GET /api/visits/:visitId/draft/autosave", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -663,8 +663,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// =========================================================================
 	// АТАКА 9: РАЗВЕДКА ПЛАНОВ ЛЕЧЕНИЯ — GET /api/treatment-plans ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 9: Treatment Plans Reconnaissance — Marketer querying GET /api/treatment-plans", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 9: Treatment Plans Reconnaissance — Marketer querying GET /api/treatment-plans", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -699,8 +699,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// =========================================================================
 	// АТАКА 10: ПЛАНЫ ЛЕЧЕНИЯ ПАЦИЕНТА — GET /api/patients/:patientId/treatment-plans ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 10: Patient Treatment Plans — Marketer querying GET /api/patients/:patientId/treatment-plans", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 10: Patient Treatment Plans — Marketer querying GET /api/patients/:patientId/treatment-plans", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -747,8 +747,9 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 			send(data: string) {
 				receivedMessages.push(data);
 			},
+			terminate() {},
 			on() {},
-		} as unknown as import("ws").WebSocket;
+		};
 
 		wsBroker.addClient(fakeWs, ORGANIZATION_ID);
 

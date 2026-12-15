@@ -313,8 +313,8 @@ describe("страница подтверждения приёма", () => {
 		return link.slice(BASE_URL.length);
 	}
 
-	test("без публичного адреса ссылки не выдаются", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("без публичного адреса ссылки не выдаются", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Сообщение с нерабочей ссылкой хуже сообщения без неё.
 		const links = await issueAppointmentActionLinks(
@@ -325,8 +325,8 @@ describe("страница подтверждения приёма", () => {
 		assert.equal(links, null);
 	});
 
-	test("подтверждение переводит приём в confirmed и показывает страницу", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("подтверждение переводит приём в confirmed и показывает страницу", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		/*
 		 * Выдача ссылок ВСТАВЛЯЕТ коды, а сверка статуса ЧИТАЕТ приём. В бою обе
@@ -389,8 +389,8 @@ describe("страница подтверждения приёма", () => {
 		assert.equal(row?.status, "confirmed");
 	});
 
-	test("повторное нажатие не считается ошибкой", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторное нажатие не считается ошибкой", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const links = await withFixtureTenant(ORG_ID, async () =>
 			issueAppointmentActionLinks(
@@ -412,8 +412,8 @@ describe("страница подтверждения приёма", () => {
 		assert.ok(response.body.includes("уже подтверждён"));
 	});
 
-	test("повторная выдача возвращает тот же код", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторная выдача возвращает тот же код", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Напоминание может уйти дважды — за сутки и за два часа. В обоих
 		// сообщениях должна быть одна ссылка, иначе первая перестанет работать.
@@ -443,8 +443,8 @@ describe("страница подтверждения приёма", () => {
 		assert.equal(first?.cancelLink, second?.cancelLink);
 	});
 
-	test("прошедший приём подтвердить нельзя, и об этом сказано понятно", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("прошедший приём подтвердить нельзя, и об этом сказано понятно", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const links = await withFixtureTenant(ORG_ID, async () =>
 			issueAppointmentActionLinks(
@@ -469,8 +469,8 @@ describe("страница подтверждения приёма", () => {
 		);
 	});
 
-	test("просроченный код не срабатывает", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("просроченный код не срабатывает", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Код на пару «приём + действие» один: сдвигаем срок у существующего, а
 		// не вставляем второй — на это есть уникальный индекс.
@@ -513,8 +513,8 @@ describe("страница подтверждения приёма", () => {
 		});
 	});
 
-	test("неизвестный и просроченный код отвечают одинаково", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("неизвестный и просроченный код отвечают одинаково", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// По разнице ответов можно было бы перебором находить живые ссылки.
 		const unknown = await app.inject({
@@ -525,16 +525,16 @@ describe("страница подтверждения приёма", () => {
 		assert.ok(unknown.body.includes("недействительна"));
 	});
 
-	test("мусор вместо кода не доходит до базы", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("мусор вместо кода не доходит до базы", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		assert.equal(await resolveActionCode("короткий"), null);
 		assert.equal(await resolveActionCode("с-дефисом-и-длинный"), null);
 		assert.equal(await resolveActionCode(""), null);
 	});
 
-	test("отмена освобождает слот, снимает напоминание и ставит задачу администратору", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отмена освобождает слот, снимает напоминание и ставит задачу администратору", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Напоминание уже стоит в очереди — после отказа оно уйти не должно.
 		await withFixtureTenant(ORG_ID, async () => {
@@ -611,8 +611,8 @@ describe("страница подтверждения приёма", () => {
 		assert.ok(tasks[0]?.body.includes("листа ожидания"));
 	});
 
-	test("повторная отмена не создаёт вторую задачу", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторная отмена не создаёт вторую задачу", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const links = await withFixtureTenant(ORG_ID, async () =>
 			issueAppointmentActionLinks(
@@ -642,8 +642,8 @@ describe("страница подтверждения приёма", () => {
 		assert.equal(tasks.length, 1);
 	});
 
-	test("перенос по ссылке ставит задачу администратору и возвращает 200", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("перенос по ссылке ставит задачу администратору и возвращает 200", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const links = await withFixtureTenant(ORG_ID, async () =>
 			issueAppointmentActionLinks(
@@ -685,8 +685,8 @@ describe("страница подтверждения приёма", () => {
 		assert.ok(tasks[0]?.title.includes("перенос"));
 	});
 
-	test("переход по ссылке отмечается временем", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("переход по ссылке отмечается временем", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const rows = await withFixtureTenant(ORG_ID, async () =>
 			db
@@ -740,8 +740,8 @@ describe("снятие устаревших напоминаний", () => {
 		}
 	});
 
-	test("снимаются только неотправленные напоминания этого приёма", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("снимаются только неотправленные напоминания этого приёма", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const targetAppointment = "dce70000-0000-4000-8000-000000000611";
 		const otherAppointment = "dce70000-0000-4000-8000-000000000612";
@@ -833,8 +833,8 @@ describe("снятие устаревших напоминаний", () => {
 		);
 	});
 
-	test("повторный вызов ничего не ломает", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторный вызов ничего не ломает", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const removed = await invalidateAppointmentReminders(
 			ORG_ID,

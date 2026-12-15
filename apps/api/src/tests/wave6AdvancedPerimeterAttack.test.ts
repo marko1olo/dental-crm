@@ -102,7 +102,7 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 		}
 
 		if (typeof payload === "object") {
-			for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
+			for (const [key, value] of Object.entries(payload)) {
 				const path = currentPath ? `${currentPath}.${key}` : key;
 				leaks.push(...detectLeaks(value, path));
 			}
@@ -290,8 +290,8 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// =========================================================================
 	// АТАКА 1: ЭНДОДОНТИЯ ЗУБА — GET /api/patients/:patientId/tooth-states/:toothNumber/endo ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 1: Endodontic Secrecy — Marketer querying GET /api/patients/:patientId/tooth-states/36/endo", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 1: Endodontic Secrecy — Marketer querying GET /api/patients/:patientId/tooth-states/36/endo", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -331,8 +331,8 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// =========================================================================
 	// АТАКА 2: АНОНИМНЫЙ ДОСТУП К ЭНДОДОНТИИ (ТОЛЬКО ТОКЕН КЛИНИКИ БЕЗ СОТРУДНИКА)
 	// =========================================================================
-	test("ATTACK 2: Anonymous Endo Bypass — Querying tooth endo without staff token", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 2: Anonymous Endo Bypass — Querying tooth endo without staff token", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -365,8 +365,8 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// =========================================================================
 	// АТАКА 3: МОДИФИКАЦИЯ ЭНДОДОНТИИ МАРКЕТОЛОГОМ — POST /api/patients/:patientId/tooth-states/:toothNumber/endo
 	// =========================================================================
-	test("ATTACK 3: Hostile Endo Tampering — Marketer attempting to overwrite endo canals", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 3: Hostile Endo Tampering — Marketer attempting to overwrite endo canals", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "POST",
@@ -407,8 +407,8 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// =========================================================================
 	// АТАКА 4: ВЫГРУЗКА СЭМД CDA R2 — GET /api/egisz/visits/:visitId/cda ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 4: CDA R2 Medical Record Export — Marketer requesting CDA XML", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 4: CDA R2 Medical Record Export — Marketer requesting CDA XML", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -447,8 +447,8 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// =========================================================================
 	// АТАКА 5: ШАБЛОНЫ КЛИНИЧЕСКИХ ПРОТОКОЛОВ — GET /api/templates ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 5: Clinical Protocol Templates — Marketer querying GET /api/templates", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 5: Clinical Protocol Templates — Marketer querying GET /api/templates", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",
@@ -489,8 +489,8 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// =========================================================================
 	// АТАКА 6: ЭКСПЕРТИЗА КАЧЕСТВА ГЛАВВРАЧА — GET /api/diaries/:id/chief-reviews ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
-	test("ATTACK 6: Chief Physician Quality Reviews — Marketer querying chief-reviews", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("ATTACK 6: Chief Physician Quality Reviews — Marketer querying chief-reviews", async () => {
+		assert.ok(databaseReady, "База данных недоступна");
 
 		const res = await app.inject({
 			method: "GET",

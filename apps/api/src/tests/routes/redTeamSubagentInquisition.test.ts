@@ -323,8 +323,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 	// 1. АНЕСТЕЗИОЛОГИЧЕСКИЙ МОДУЛЬ: КАЛЬКУЛЯТОР И ПРОТОКОЛЫ
 	// =========================================================================
 	describe("1. ПЕНТЕСТ АНЕСТЕЗИИ: КАЛЬКУЛЯТОР, ВАЛИДАЦИЯ И ЖУРНАЛ", () => {
-		it("1.1. POST /api/anesthesia/calculate-safety удалён по мандату 8y и logs отклоняет отрицательный вес пациента (HTTP 400)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.1. POST /api/anesthesia/calculate-safety удалён по мандату 8y и logs отклоняет отрицательный вес пациента (HTTP 400)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const removedRes = await app.inject({
 				method: "POST",
@@ -370,8 +370,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.ok(calcRes.clinicalWarnings.some((w: string) => w.includes("ПРЕВЫШЕНА ТОКСИЧЕСКАЯ ДОЗА")));
 		});
 
-		it("1.3. Отклоняет создание протокола анестезии с отрицательным весом (HTTP 400)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.3. Отклоняет создание протокола анестезии с отрицательным весом (HTTP 400)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const res = await app.inject({
 				method: "POST",
@@ -391,8 +391,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.message, "Некорректные параметры протокола анестезии");
 		});
 
-		it("1.4. Отклоняет создание протокола с несуществующим visitId (HTTP 404)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.4. Отклоняет создание протокола с несуществующим visitId (HTTP 404)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const fakeVisitId = fixtureUuid(FIXTURE, 999);
 			const res = await app.inject({
@@ -414,8 +414,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.message, "Приём не найден в текущей клинике");
 		});
 
-		it("1.5. Отклоняет привязку анестезии к приёму другого пациента (HTTP 400)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.5. Отклоняет привязку анестезии к приёму другого пациента (HTTP 400)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			// Приём VISIT_A2 принадлежит Пациенту А2, но мы шлем в URL Пациента А1
 			const res = await app.inject({
@@ -437,8 +437,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.message, "Приём принадлежит другому пациенту");
 		});
 
-		it("1.6. Блокирует межклиническую инфильтрацию: создание анестезии для пациента другой клиники (HTTP 404)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.6. Блокирует межклиническую инфильтрацию: создание анестезии для пациента другой клиники (HTTP 404)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			// Доктор А пытается записать анестезию пациенту PATIENT_B1 Клиники Б
 			const res = await app.inject({
@@ -459,8 +459,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.message, "Пациент не найден");
 		});
 
-		it("1.7. Блокирует доступ к журналу анестезии неклиническому персоналу (маркетолог) по 152-ФЗ / 323-ФЗ (HTTP 403)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.7. Блокирует доступ к журналу анестезии неклиническому персоналу (маркетолог) по 152-ФЗ / 323-ФЗ (HTTP 403)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const res = await app.inject({
 				method: "GET",
@@ -475,8 +475,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.permission, "clinical.read");
 		});
 
-		it("1.8. Предотвращает межклиническую утечку (Cross-Tenant Leakage) логов анестезии", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.8. Предотвращает межклиническую утечку (Cross-Tenant Leakage) логов анестезии", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			// Доктор А запрашивает логи пациента PATIENT_B1 из Клиники Б
 			const res = await app.inject({
@@ -497,8 +497,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 	// 2. ЗУБОТЕХНИЧЕСКАЯ ЛАБОРАТОРИЯ (ЗТЛ): НАРЯДЫ И ПОЗИЦИИ
 	// =========================================================================
 	describe("2. ПЕНТЕСТ ЗТЛ: ВАЛИДАЦИЯ НОМЕРОВ ЗУБОВ, ЦЕНЫ И ИЗОЛЯЦИЯ", () => {
-		it("2.1. Отклоняет добавление позиции ЗТЛ с номером зуба вне диапазона (FDI < 11 или > 85) (HTTP 400)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("2.1. Отклоняет добавление позиции ЗТЛ с номером зуба вне диапазона (FDI < 11 или > 85) (HTTP 400)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			// toothFdi: 5 (< 11)
 			const resLow = await app.inject({
@@ -531,8 +531,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(resHigh.statusCode, 400);
 		});
 
-		it("2.2. АУДИТ ДЕФЕКТА: Проверяет валидацию несуществующих номеров зубов внутри диапазона 11..85 (например, зуб 19)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("2.2. АУДИТ ДЕФЕКТА: Проверяет валидацию несуществующих номеров зубов внутри диапазона 11..85 (например, зуб 19)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			// Зуб 19 не существует в природе и в нотации FDI (зубы 11-18)
 			const resGhostTooth = await app.inject({
@@ -558,8 +558,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.match(body.message, /FDI/i);
 		});
 
-		it("2.3. Отклоняет добавление позиции ЗТЛ с отрицательной ценой (HTTP 400)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("2.3. Отклоняет добавление позиции ЗТЛ с отрицательной ценой (HTTP 400)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const resNegPrice = await app.inject({
 				method: "POST",
@@ -579,8 +579,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.error, "LabItemValidationError");
 		});
 
-		it("2.4. Блокирует добавление зубов в чужой наряд ЗТЛ другой клиники (HTTP 404)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("2.4. Блокирует добавление зубов в чужой наряд ЗТЛ другой клиники (HTTP 404)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			// Доктор А пытается добавить зуб в заказ LAB_ORDER_B_ID Клиники Б
 			const resCrossOrder = await app.inject({
@@ -601,8 +601,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.error, "LabOrderNotFound");
 		});
 
-		it("2.5. Полная межклиническая изоляция списка заказов ЗТЛ (GET /api/clinical/lab-orders)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("2.5. Полная межклиническая изоляция списка заказов ЗТЛ (GET /api/clinical/lab-orders)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const res = await app.inject({
 				method: "GET",
@@ -623,8 +623,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 	// 3. РЕЦЕПТЫ И УКЭП (ПРИКАЗ 1094н / 63-ФЗ)
 	// =========================================================================
 	describe("3. ПЕНТЕСТ РЕЦЕПТОВ: ПОДПИСАНИЕ УКЭП И РОЛЕВОЙ БАРЬЕР", () => {
-		it("3.1. Запрещает подписание рецепта УКЭП неклиническому сотруднику без прав врача (HTTP 403)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("3.1. Запрещает подписание рецепта УКЭП неклиническому сотруднику без прав врача (HTTP 403)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			// Администратор ресепшена пытается подписать рецепт
 			const res = await app.inject({
@@ -643,8 +643,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.permission, "clinical.prescription.sign_ukep");
 		});
 
-		it("3.2. Блокирует подписание рецепта чужой клиники (HTTP 404)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("3.2. Блокирует подписание рецепта чужой клиники (HTTP 404)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const genuineSig = createDemonstrationGostCmsSignature({
 				documentId: PRESCRIPTION_A_ID,
@@ -669,8 +669,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.error, "PrescriptionNotFound");
 		});
 
-		it("3.3. Легитимное подписание рецепта УКЭП лечащим врачом клиники завершается успехом (HTTP 200)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("3.3. Легитимное подписание рецепта УКЭП лечащим врачом клиники завершается успехом (HTTP 200)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const genuineSig = createDemonstrationGostCmsSignature({
 				documentId: PRESCRIPTION_A_ID,
@@ -698,8 +698,8 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.ok(body.id);
 		});
 
-		it("3.4. Повторная попытка подписать уже подписанный рецепт отклоняется с конфликтом (HTTP 409)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("3.4. Повторная попытка подписать уже подписанный рецепт отклоняется с конфликтом (HTTP 409)", async () => {
+			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const genuineSig = createDemonstrationGostCmsSignature({
 				documentId: PRESCRIPTION_A_ID,

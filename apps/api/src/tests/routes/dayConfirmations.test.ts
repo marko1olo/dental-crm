@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { db } from "../../db/client.js";
 import { appointmentActionCodes } from "../../db/communicationsSchema.js";
 import {
@@ -89,34 +90,37 @@ const FOREIGN_ORG = fixtureUuid(FIXTURE, 0xff);
  * типа без единого свойства. Именно так главное поле этого экрана оставалось
  * непроверяемым: опечатка в его имени не поймалась бы ничем.
  */
-type DayConfirmationsRow = {
-	appointmentId: string;
-	startsAt: string;
-	status: string;
-	patientId: string;
-	patientName: string;
-	phone: string | null;
-	doctorName: string | null;
-	needsCall: boolean;
-	patientClickedAt: string | null;
-	reminder: { state: string; detail: string | null };
-};
+const dayConfirmationsBodySchema = z.object({
+	date: z.string(),
+	timeZone: z.string(),
+	isEmpty: z.boolean(),
+	rows: z.array(
+		z.object({
+			appointmentId: z.string(),
+			startsAt: z.string(),
+			status: z.string(),
+			patientId: z.string(),
+			patientName: z.string(),
+			phone: z.string().nullable(),
+			doctorName: z.string().nullable(),
+			needsCall: z.boolean(),
+			patientClickedAt: z.string().nullable(),
+			reminder: z.object({ state: z.string(), detail: z.string().nullable() }),
+		}),
+	),
+	summary: z.object({
+		total: z.number(),
+		confirmed: z.number(),
+		awaiting: z.number(),
+		cancelled: z.number(),
+		noShow: z.number(),
+		needsCall: z.number(),
+		withoutPhone: z.number(),
+	}),
+});
 
-type DayConfirmationsBody = {
-	date: string;
-	timeZone: string;
-	isEmpty: boolean;
-	rows: DayConfirmationsRow[];
-	summary: {
-		total: number;
-		confirmed: number;
-		awaiting: number;
-		cancelled: number;
-		noShow: number;
-		needsCall: number;
-		withoutPhone: number;
-	};
-};
+type DayConfirmationsBody = z.infer<typeof dayConfirmationsBodySchema>;
+type DayConfirmationsRow = DayConfirmationsBody["rows"][number];
 
 /** Строки по идентификатору приёма: ключ типизирован, значение — строка ответа. */
 function rowsByAppointment(
@@ -494,8 +498,8 @@ describe("список подтверждений на день", () => {
 		process.env = originalEnv;
 	});
 
-	test("по умолчанию берётся завтрашний день в поясе клиники", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("по умолчанию берётся завтрашний день в поясе клиники", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -503,21 +507,21 @@ describe("список подтверждений на день", () => {
 			headers: ORG_HEADERS,
 		});
 		assert.equal(response.statusCode, 200, response.body);
-		const body = JSON.parse(response.body) as DayConfirmationsBody;
+		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		assert.equal(body.date, isoDate, `ожидалась дата ${isoDate}`);
 		assert.equal(body.timeZone, "Europe/Moscow");
 		assert.equal(body.summary.total, 4, JSON.stringify(body.summary));
 	});
 
-	test("звонить нужно только тем, до кого напоминание не дошло", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("звонить нужно только тем, до кого напоминание не дошло", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
 			headers: ORG_HEADERS,
 		});
-		const body = JSON.parse(response.body) as DayConfirmationsBody;
+		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		const byId = rowsByAppointment(body);
 
 		// Подтвердил — звонить не нужно.
@@ -535,15 +539,15 @@ describe("список подтверждений на день", () => {
 		assert.equal(body.summary.withoutPhone, 1);
 	});
 
-	test("состояние напоминания и причина отказа видны в строке", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("состояние напоминания и причина отказа видны в строке", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
 			headers: ORG_HEADERS,
 		});
-		const body = JSON.parse(response.body) as DayConfirmationsBody;
+		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		const byId = rowsByAppointment(body);
 
 		assert.equal(byId.get(DELIVERED_APPOINTMENT)?.reminder.state, "delivered");
@@ -557,30 +561,30 @@ describe("список подтверждений на день", () => {
 		);
 	});
 
-	test("нажатие ссылки видно отдельно от статуса записи", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("нажатие ссылки видно отдельно от статуса записи", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
 			headers: ORG_HEADERS,
 		});
-		const body = JSON.parse(response.body) as DayConfirmationsBody;
+		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		const byId = rowsByAppointment(body);
 
 		assert.notEqual(byId.get(CONFIRMED_APPOINTMENT)?.patientClickedAt, null);
 		assert.equal(byId.get(DELIVERED_APPOINTMENT)?.patientClickedAt, null);
 	});
 
-	test("строки идут по времени приёма", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("строки идут по времени приёма", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
 			headers: ORG_HEADERS,
 		});
-		const body = JSON.parse(response.body) as DayConfirmationsBody;
+		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		const times = body.rows.map((row) => new Date(row.startsAt).getTime());
 		assert.deepEqual(
 			times,
@@ -595,8 +599,8 @@ describe("список подтверждений на день", () => {
 		assert.equal(earliest.doctorName, "Смирнов Сергей Сергеевич");
 	});
 
-	test("день без приёмов помечен явно", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("день без приёмов помечен явно", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -604,14 +608,14 @@ describe("список подтверждений на день", () => {
 			headers: ORG_HEADERS,
 		});
 		assert.equal(response.statusCode, 200, response.body);
-		const body = JSON.parse(response.body) as DayConfirmationsBody;
+		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		assert.equal(body.isEmpty, true);
 		assert.equal(body.summary.total, 0);
 		assert.deepEqual(body.rows, []);
 	});
 
-	test("испорченная дата отклоняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("испорченная дата отклоняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -621,8 +625,8 @@ describe("список подтверждений на день", () => {
 		assert.equal(response.statusCode, 400, response.body);
 	});
 
-	test("данные чужой организации не видны", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("данные чужой организации не видны", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const foreignToken = signToken(
 			{

@@ -11,10 +11,14 @@ import { z } from "zod";
 import { createChatCompletion } from "../../ai/agentRouterClient.js";
 import { routeClinicalTask } from "../../ai/clinicalModelRouter.js";
 import {
+	AiByokKeyRequiredError,
+	AiPrivacyBlockedError,
 	AiPrivacySession,
-	resolveClinicAiPrivacyPolicy,
+	AiQuotaExceededError,
+	isRfOrLocalAiTarget,
+	resolveClinicAiPrivacyPolicyInTx,
 	runWithAiPrivacyContext,
-} from "../../ai/privacy/aiPrivacyFirewall.js";
+} from "../../ai/privacy/index.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	aiUsageLedger,
@@ -296,10 +300,16 @@ export async function analyzeAndPersistCallIntelligence(
 			.orderBy(asc(appointments.startsAt))
 			.limit(20);
 
+		const privacyPolicy = await resolveClinicAiPrivacyPolicyInTx(
+			tx,
+			input.organizationId,
+		);
+
 		return {
 			isSoloDoctor: orgRow?.clinicMode === "solo_doctor",
 			timezone: resolvedTimezone,
 			patientFullName: patientRow?.fullName ?? null,
+			privacyPolicy,
 			preFilter,
 			vipThresholdKop,
 			upcomingHourKeys: new Set(
@@ -370,6 +380,61 @@ export async function analyzeAndPersistCallIntelligence(
 	if (preContext.preFilter.action === "use_native_transcript") {
 		transcript = preContext.preFilter.transcript;
 		sttStatus = "transcribed_native";
+	} else if (
+		input.recordingUrl &&
+		!deps?.sttTranscribe &&
+		(preContext.privacyPolicy.privacyMode === "disabled" ||
+			(preContext.privacyPolicy.privacyMode === "rf_only" &&
+				!isRfOrLocalAiTarget("google", "https://generativelanguage.googleapis.com")))
+	) {
+		sttStatus = "failed";
+		skipReason =
+			preContext.privacyPolicy.privacyMode === "disabled"
+				? "ai_privacy_disabled"
+				: "ai_privacy_rf_only_blocked";
+		const savedBlocked = await withTenantWriteCtx(input.organizationId, async (tx) => {
+			const [row] = await tx
+				.insert(callAiAnalyses)
+				.values({
+					organizationId: input.organizationId,
+					clinicId: input.clinicId ?? null,
+					communicationEventId: input.communicationEventId,
+					patientId: input.patientId ?? null,
+					phoneE164: input.phoneE164,
+					callDirection: input.direction ?? "inbound",
+					durationSeconds: Math.max(0, Math.trunc(input.durationSeconds)),
+					sttStatus,
+					skipReason,
+					aiPrivacyMaskedUsed: true,
+					estimatedLostKopecks: 0n,
+					rescueStatus: "none",
+					analyzedAt: new Date(),
+				})
+				.onConflictDoUpdate({
+					target: [callAiAnalyses.organizationId, callAiAnalyses.communicationEventId],
+					set: {
+						sttStatus,
+						skipReason,
+						updatedAt: new Date(),
+					},
+				})
+				.returning({ id: callAiAnalyses.id });
+			return row;
+		});
+		return {
+			analysisId: savedBlocked?.id ?? "",
+			sttStatus,
+			skipReason,
+			aiPrivacyMaskedUsed: true,
+			callIntent: null,
+			outcome: null,
+			estimatedLostKopecks: 0,
+			coachingScoreTotal: null,
+			rescueStatus: "none",
+			rescueDraftText: null,
+			sttCalled: false,
+			llmCalled: false,
+		};
 	} else if (input.recordingUrl) {
 		const sttOutcome = await withDownloadedRecordingFile(
 			{
@@ -421,17 +486,34 @@ export async function analyzeAndPersistCallIntelligence(
 					};
 				}
 
-				const sttRes = await transcribeGeminiBatch({
-					audio: audioBuffer,
-					mimeType: downloaded.mimeType,
-					diarization: true,
-					speakerRoles: { S1: "Администратор", S2: "Пациент" },
-				});
-				return {
-					ok: true as const,
-					text: sttRes.text.trim(),
-					model: sttRes.model,
-				};
+				try {
+					const sttRes = await transcribeGeminiBatch({
+						audio: audioBuffer,
+						mimeType: downloaded.mimeType,
+						diarization: true,
+						speakerRoles: { S1: "Администратор", S2: "Пациент" },
+						organizationId: input.organizationId,
+					});
+					return {
+						ok: true as const,
+						text: sttRes.text.trim(),
+						model: sttRes.model,
+						usageRecordedByBatch: true,
+					};
+				} catch (sttErr: unknown) {
+					if (
+						sttErr instanceof AiPrivacyBlockedError ||
+						sttErr instanceof AiQuotaExceededError ||
+						sttErr instanceof AiByokKeyRequiredError
+					) {
+						return {
+							ok: false as const,
+							sttStatus: "failed" as const,
+							reason: sttErr.code,
+						};
+					}
+					throw sttErr;
+				}
 			},
 		);
 
@@ -487,17 +569,19 @@ export async function analyzeAndPersistCallIntelligence(
 		transcript = sttOutcome.text;
 		sttStatus = "transcribed_gemini";
 
-		// Record STT usage outside any long lock
-		await withTenantWriteCtx(input.organizationId, async (tx) => {
-			await tx.insert(aiUsageLedger).values({
-				organizationId: input.organizationId,
-				provider: "google",
-				model: sttOutcome.model,
-				feature: "telephony_stt",
-				privacyMode: "anonymized_cloud",
-				audioSeconds: Math.max(0, Math.trunc(input.durationSeconds)),
+		// Record STT usage outside any long lock (transcribeGeminiBatch already records via aiQuotaService)
+		if (!("usageRecordedByBatch" in sttOutcome && sttOutcome.usageRecordedByBatch)) {
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
+				await tx.insert(aiUsageLedger).values({
+					organizationId: input.organizationId,
+					provider: "google",
+					model: sttOutcome.model,
+					feature: "telephony_stt",
+					privacyMode: preContext.privacyPolicy.privacyMode,
+					audioSeconds: Math.max(0, Math.trunc(input.durationSeconds)),
+				});
 			});
-		});
+		}
 	}
 
 	if (!transcript) {
@@ -518,7 +602,7 @@ export async function analyzeAndPersistCallIntelligence(
 	}
 
 	// Step 3: AiPrivacySession masks PHI BEFORE external LLM call (strict 152-ФЗ shield)
-	const privacyPolicy = await resolveClinicAiPrivacyPolicy(input.organizationId);
+	const privacyPolicy = preContext.privacyPolicy;
 	const privacySession = new AiPrivacySession(privacyPolicy.privacyMode, true);
 	privacySession.registerKnownNames([preContext.patientFullName]);
 	const maskedTranscript = privacySession.sanitizeText(

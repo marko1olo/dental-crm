@@ -2,6 +2,17 @@ import { Buffer } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import WebSocket, { type ClientOptions } from "ws";
 import {
+	type AiPrivacyMode,
+	assertAiPrivacyAllowsOutbound,
+	getActiveAiPrivacyContext,
+	isValidPrivacyOrgUuid,
+	normalizeAiPrivacyMode,
+	prepareAiOutboundGuard,
+	type PreparedAiOutboundGuard,
+	recordAiUsage,
+	resolveCurrentOrganizationId,
+} from "../ai/privacy/index.js";
+import {
 	getWsProxyAgent,
 	recordProviderKeyFailure,
 	recordProviderKeySuccess,
@@ -26,6 +37,9 @@ export interface GeminiLiveTranslateOptions {
 	apiKey?: string | undefined;
 	wsEndpoint?: string | undefined;
 	customSystemInstruction?: string | undefined;
+	organizationId?: string | null | undefined;
+	userId?: string | null | undefined;
+	privacyModeOverride?: AiPrivacyMode | undefined;
 	onTextTranslated?: ((text: string, isFinal: boolean) => void) | undefined;
 	onAudioTranslated?: ((audioBuffer: Buffer, mimeType: string) => void) | undefined;
 	onError?: ((error: Error) => void) | undefined;
@@ -63,6 +77,8 @@ export class GeminiLiveTranslateSession {
 	private model: string;
 	private keyFingerprint?: string | undefined;
 	private activeApiKey?: string | undefined;
+	private preparedGuard: PreparedAiOutboundGuard | null = null;
+	private connectedAtMs: number | null = null;
 
 	constructor(options: GeminiLiveTranslateOptions) {
 		this.options = {
@@ -108,10 +124,44 @@ export class GeminiLiveTranslateSession {
 			return;
 		}
 
+		const privacyEndpoint =
+			this.options.wsEndpoint ||
+			"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+		const orgId = resolveCurrentOrganizationId(this.options.organizationId);
+		let guard: PreparedAiOutboundGuard | null = null;
+		if (orgId && isValidPrivacyOrgUuid(orgId)) {
+			guard = await prepareAiOutboundGuard({
+				organizationId: orgId,
+				userId: this.options.userId ?? null,
+				provider: "google",
+				model: this.model,
+				baseUrl: privacyEndpoint,
+				feature: "speech_live_translate",
+				privacyModeOverride: this.options.privacyModeOverride,
+				isByok: Boolean(this.options.apiKey?.trim()),
+				hasByokKey: Boolean(this.options.apiKey?.trim()),
+				estimatedRequestedTokens: 500,
+				reserve: true,
+			});
+			this.preparedGuard = guard;
+		} else {
+			const activeMode =
+				this.options.privacyModeOverride ??
+				getActiveAiPrivacyContext()?.privacyMode ??
+				normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE);
+			if (activeMode === "disabled" || activeMode === "rf_only") {
+				assertAiPrivacyAllowsOutbound(activeMode, "google", privacyEndpoint);
+			}
+		}
+
 		let apiKey = this.options.apiKey?.trim();
 		if (!apiKey) {
 			const candidate = selectProviderKey("google_speech");
 			if (!candidate) {
+				if (guard) {
+					this.preparedGuard = null;
+					await guard.releaseReservation();
+				}
 				throw new SpeechProviderRequestError(
 					"Google Speech API key is not configured or available for Live Translate.",
 					{ statusCode: 503, retryable: true },
@@ -145,6 +195,11 @@ export class GeminiLiveTranslateSession {
 					err instanceof Error
 						? err
 						: new Error("Failed to initialize WebSocket client");
+				if (this.preparedGuard) {
+					const g = this.preparedGuard;
+					this.preparedGuard = null;
+					void g.releaseReservation();
+				}
 				this.notifyError(error);
 				reject(error);
 				return;
@@ -181,6 +236,7 @@ export class GeminiLiveTranslateSession {
 					if (message.setupComplete || message.serverContent) {
 						if (!this.isReadyState) {
 							this.isReadyState = true;
+							this.connectedAtMs = Date.now();
 							if (this.keyFingerprint && this.activeApiKey) {
 								recordProviderKeySuccess("google_speech", {
 									value: this.activeApiKey,
@@ -211,6 +267,11 @@ export class GeminiLiveTranslateSession {
 				if (!isResolved) {
 					isResolved = true;
 					clearTimeout(connectTimeout);
+					if (this.preparedGuard) {
+						const g = this.preparedGuard;
+						this.preparedGuard = null;
+						void g.releaseReservation();
+					}
 					reject(err);
 				}
 			});
@@ -381,6 +442,29 @@ export class GeminiLiveTranslateSession {
 	}
 
 	close(code = 1000, reason = "Normal Closure"): void {
+		const guard = this.preparedGuard;
+		this.preparedGuard = null;
+		const connectedAt = this.connectedAtMs;
+		this.connectedAtMs = null;
+		if (guard && guard.organizationId) {
+			if (connectedAt !== null) {
+				const audioSeconds = Math.max(1, Math.round((Date.now() - connectedAt) / 1000));
+				void recordAiUsage({
+					organizationId: guard.organizationId,
+					userId: guard.userId,
+					provider: "google",
+					model: this.model,
+					feature: "speech_live_translate",
+					privacyMode: guard.policy.privacyMode,
+					isByok: guard.isByok,
+					audioSeconds,
+					costBucket: "voice_stt",
+					reservationId: guard.quota.reservationId,
+				});
+			} else {
+				void guard.releaseReservation();
+			}
+		}
 		if (this.ws) {
 			try {
 				if (

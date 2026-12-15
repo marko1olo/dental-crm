@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { patientDuplicateDecisions } from "../../db/patientsSchema.js";
 import {
 	appointments,
@@ -154,15 +155,15 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 						.where(eq(patients.organizationId, ORG_ID));
 				});
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// игнорируем ошибку при финальной зачистке
+			} catch (cleanupErr: unknown) {
+				process.stderr.write(`[prosecutorCloneSaboteur] cleanup error: ${String(cleanupErr)}\n`);
 			}
 		}
 		await app.close();
 	});
 
-	test("ШАГ 1: Легитимное создание первичного пациента (Иванова Екатерина Сергеевна)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ШАГ 1: Легитимное создание первичного пациента (Иванова Екатерина Сергеевна)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -181,7 +182,9 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 			201,
 			`Ожидался статус 201 Created, получен ${response.statusCode}: ${response.body}`,
 		);
-		const body = JSON.parse(response.body) as { id: string; fullName: string };
+		const body = z
+			.object({ id: z.string(), fullName: z.string() })
+			.parse(JSON.parse(response.body));
 		assert.ok(body.id, "Сервер должен вернуть присвоенный UUID пациента");
 		assert.equal(body.fullName, ORIGINAL_NAME);
 		originalPatientId = body.id;
@@ -194,8 +197,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		assert.equal(patientInDb.fullName, ORIGINAL_NAME);
 	});
 
-	test("ШАГ 2 [АТАКА]: Регистрация дубля с опечаткой в имени ('Екалерина' вместо 'Екатерина') при том же телефоне и дате рождения", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ШАГ 2 [АТАКА]: Регистрация дубля с опечаткой в имени ('Екалерина' вместо 'Екатерина') при том же телефоне и дате рождения", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -218,13 +221,15 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 			`КРИТИЧЕСКИЙ БРАК: Сервер создал дубль с опечаткой (${response.statusCode}) вместо блокировки 409 Conflict: ${response.body}`,
 		);
 
-		const body = JSON.parse(response.body) as {
-			error?: string;
-			message?: string;
-			existingPatientId?: string;
-			matchConfidencePercent?: number;
-			reasons?: string[];
-		};
+		const body = z
+			.object({
+				error: z.string().optional(),
+				message: z.string().optional(),
+				existingPatientId: z.string().optional(),
+				matchConfidencePercent: z.number().optional(),
+				reasons: z.array(z.string()).optional(),
+			})
+			.parse(JSON.parse(response.body));
 
 		assert.equal(body.error, "PatientDuplicateError");
 		assert.equal(body.existingPatientId, originalPatientId);
@@ -243,8 +248,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		);
 	});
 
-	test("ШАГ 3 [АТАКА]: Регистрация дубля с переставленными словами ФИО ('Екатерина Сергеевна Иванова')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ШАГ 3 [АТАКА]: Регистрация дубля с переставленными словами ФИО ('Екатерина Сергеевна Иванова')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -263,11 +268,13 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 			`КРИТИЧЕСКИЙ БРАК: Сервер создал дубль с перестановкой слов ФИО (${response.statusCode}) вместо 409: ${response.body}`,
 		);
 
-		const body = JSON.parse(response.body) as {
-			error?: string;
-			existingPatientId?: string;
-			matchConfidencePercent?: number;
-		};
+		const body = z
+			.object({
+				error: z.string().optional(),
+				existingPatientId: z.string().optional(),
+				matchConfidencePercent: z.number().optional(),
+			})
+			.parse(JSON.parse(response.body));
 		assert.equal(body.error, "PatientDuplicateError");
 		assert.equal(body.existingPatientId, originalPatientId);
 
@@ -276,8 +283,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		);
 	});
 
-	test("ШАГ 4 [КОНТРОЛЬ]: Полное совпадение имени и телефона блокируется сервером (HTTP 409)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ШАГ 4 [КОНТРОЛЬ]: Полное совпадение имени и телефона блокируется сервером (HTTP 409)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -294,12 +301,14 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 			409,
 			`Точный дубль обязан возвращать HTTP 409, получен ${response.statusCode}`,
 		);
-		const body = JSON.parse(response.body) as { error?: string };
+		const body = z
+			.object({ error: z.string().optional() })
+			.parse(JSON.parse(response.body));
 		assert.equal(body.error, "PatientDuplicateError");
 	});
 
-	test("ШАГ 5: Засев исторического дубля в БД и ретроспективный поиск (GET /api/patients/duplicates)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ШАГ 5: Засев исторического дубля в БД и ретроспективный поиск (GET /api/patients/duplicates)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Засеваем в БД дубль напрямую (имитация унаследованных данных до внедрения шлюза)
 		await withFixtureTenant(ORG_ID, async (tx) => {
@@ -320,15 +329,19 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		});
 
 		assert.equal(response.statusCode, 200, response.body);
-		const body = JSON.parse(response.body) as {
-			candidates: Array<{
-				leftPatientId: string;
-				rightPatientId: string;
-				reason: string;
-				confidence: number;
-			}>;
-			examinedPatients: number;
-		};
+		const body = z
+			.object({
+				candidates: z.array(
+					z.object({
+						leftPatientId: z.string(),
+						rightPatientId: z.string(),
+						reason: z.string(),
+						confidence: z.number(),
+					}),
+				),
+				examinedPatients: z.number(),
+			})
+			.parse(JSON.parse(response.body));
 
 		assert.ok(
 			body.candidates.length >= 1,
@@ -351,8 +364,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		);
 	});
 
-	test("ШАГ 6 [СЛИЯНИЕ]: Засев клинических данных вторичной карты (визиты, приёмы, оплаты)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ШАГ 6 [СЛИЯНИЕ]: Засев клинических данных вторичной карты (визиты, приёмы, оплаты)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Засеваем на вторичную карту (клон):
 		// 1 приём, 1 визит, 1 платёж
@@ -400,8 +413,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		assert.equal(paymentBefore?.amountKopecks, 850_000n);
 	});
 
-	test("ШАГ 7 [СЛИЯНИЕ]: Выполнение POST /api/patients/duplicates/merge и инспекция БД", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ШАГ 7 [СЛИЯНИЕ]: Выполнение POST /api/patients/duplicates/merge и инспекция БД", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -532,8 +545,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		);
 	});
 
-	test("ШАГ 8 [ЗАЩИТА]: Повторное слияние уже объединенной карты отклоняется (HTTP 409)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ШАГ 8 [ЗАЩИТА]: Повторное слияние уже объединенной карты отклоняется (HTTP 409)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -556,8 +569,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		assert.match(String(body.message), /уже объединена/);
 	});
 
-	test("ШАГ 9 [ЗАЩИТА]: Самослияние (primaryId === duplicateId) отклоняется (HTTP 400)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ШАГ 9 [ЗАЩИТА]: Самослияние (primaryId === duplicateId) отклоняется (HTTP 400)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",

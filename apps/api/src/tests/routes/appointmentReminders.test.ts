@@ -224,8 +224,8 @@ describe("автоматические напоминания о приёме", 
 		assert.equal(shortDoctorName("иванов иван иванович"), "иванов И. И.");
 	});
 
-	test("напоминания нельзя включить без шаблона", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("напоминания нельзя включить без шаблона", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Иначе получилась бы автоматика, которая ничего не отправляет и молчит.
 		const response = await app.inject({
@@ -241,8 +241,8 @@ describe("автоматические напоминания о приёме", 
 		);
 	});
 
-	test("после создания шаблона напоминания включаются", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("после создания шаблона напоминания включаются", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const template = await app.inject({
 			method: "POST",
@@ -275,8 +275,8 @@ describe("автоматические напоминания о приёме", 
 		);
 	});
 
-	test("приём в окне порождает ровно одно напоминание", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("приём в окне порождает ровно одно напоминание", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const first = await scheduleAppointmentReminders({
 			organizationId: ORG_ID,
@@ -317,8 +317,8 @@ describe("автоматические напоминания о приёме", 
 		);
 	});
 
-	test("повторный запуск планировщика не создаёт второе напоминание", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторный запуск планировщика не создаёт второе напоминание", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// За повторное сообщение клиника платит дважды, а доверие теряет один раз.
 		const second = await scheduleAppointmentReminders({
@@ -342,8 +342,8 @@ describe("автоматические напоминания о приёме", 
 		assert.equal(rows.length, 1);
 	});
 
-	test("отменённый приём напоминания не получает", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отменённый приём напоминания не получает", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// DELETE и UPDATE без контекста трогают НОЛЬ строк и молчат об этом:
 		// очередь осталась бы непустой, а приём — запланированным.
@@ -372,8 +372,8 @@ describe("автоматические напоминания о приёме", 
 		});
 	});
 
-	test("отказ пациента отменяет напоминание по этому каналу", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отказ пациента отменяет напоминание по этому каналу", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db
@@ -404,8 +404,8 @@ describe("автоматические напоминания о приёме", 
 		});
 	});
 
-	test("приём вне окна не трогается", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("приём вне окна не трогается", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db
@@ -423,8 +423,8 @@ describe("автоматические напоминания о приёме", 
 		assert.equal(report.queued, 0, JSON.stringify(report));
 	});
 
-	test("ручной запуск доступен через маршрут", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("ручной запуск доступен через маршрут", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db

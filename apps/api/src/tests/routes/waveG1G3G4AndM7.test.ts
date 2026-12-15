@@ -101,9 +101,6 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 					.values({
 						id: ORG_A,
 						name: "Стоматология Альфа (G1/M7)",
-						slug: `alpha-g1m7-${ORG_A.slice(0, 8)}`,
-						subscriptionTier: "clinic",
-						isActive: true,
 					})
 					.onConflictDoNothing();
 
@@ -113,9 +110,7 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 						id: CLINIC_A,
 						organizationId: ORG_A,
 						name: "Альфа Центр",
-						slug: "alpha-center",
 						timezone: "Europe/Samara",
-						isActive: true,
 					})
 					.onConflictDoNothing();
 
@@ -371,9 +366,6 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 					.values({
 						id: ORG_B,
 						name: "Клиника Бета (G1/M7)",
-						slug: `beta-g1m7-${ORG_B.slice(0, 8)}`,
-						subscriptionTier: "clinic",
-						isActive: true,
 					})
 					.onConflictDoNothing();
 

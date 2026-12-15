@@ -2,6 +2,19 @@ import { Buffer } from "node:buffer";
 import type { DentalSpecialty, SpeechTranscriptionSource } from "@dental/shared";
 import { postProcessDentalSpeech } from "@dental/shared";
 import {
+	type AiPrivacyMode,
+	assertAiPrivacyAllowsOutbound,
+	assertAiQuotaAvailable,
+	getActiveAiPrivacyContext,
+	isRfOrLocalAiTarget,
+	isValidPrivacyOrgUuid,
+	normalizeAiPrivacyMode,
+	recordAiUsage,
+	releaseAiQuotaReservation,
+	resolveClinicAiPrivacyPolicy,
+	resolveCurrentOrganizationId,
+} from "../ai/privacy/index.js";
+import {
 	extractResponseErrorMessage,
 	isPlainRecord,
 	parseResponseJsonSafe,
@@ -143,6 +156,9 @@ export interface WhisperCascadeInput {
 	preferredProviders?: WhisperProviderId[] | undefined;
 	timeoutMs?: number | undefined;
 	customPrompt?: string | null | undefined;
+	organizationId?: string | null | undefined;
+	userId?: string | null | undefined;
+	privacyModeOverride?: AiPrivacyMode | undefined;
 }
 
 export interface WhisperCascadeAttempt {
@@ -212,6 +228,7 @@ async function callGeminiBatchWhisper(
 	prompt: string | null,
 	specialty?: DentalSpecialty | null,
 	timeoutMs?: number,
+	organizationId?: string | null,
 ): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
 	const result = await transcribeGeminiBatch({
 		audio,
@@ -223,6 +240,8 @@ async function callGeminiBatchWhisper(
 		diarization: false,
 		wordTimestamps: false,
 		timeoutMs,
+		organizationId,
+		skipOutboundGuard: true,
 	});
 
 	return {
@@ -587,9 +606,68 @@ export async function transcribeWhisperCascade(
 		"local_whisper",
 	];
 
-	const providersToTry = input.preferredProviders?.length
+	const requestedProviders = input.preferredProviders?.length
 		? input.preferredProviders
 		: defaultCascade;
+
+	const effectiveOrgId = resolveCurrentOrganizationId(input.organizationId);
+	let privacyMode: AiPrivacyMode =
+		input.privacyModeOverride ??
+		getActiveAiPrivacyContext()?.privacyMode ??
+		normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE) ??
+		"anonymized_cloud";
+	let isByok = false;
+
+	if (effectiveOrgId && isValidPrivacyOrgUuid(effectiveOrgId)) {
+		const policy = await resolveClinicAiPrivacyPolicy(
+			effectiveOrgId,
+			input.privacyModeOverride,
+		);
+		privacyMode = policy.privacyMode;
+		isByok = policy.routingMode === "custom_byok";
+	}
+
+	if (privacyMode === "disabled") {
+		assertAiPrivacyAllowsOutbound(
+			"disabled",
+			requestedProviders[0] ?? "groq_whisper",
+		);
+	}
+
+	const providersToTry =
+		privacyMode === "rf_only"
+			? requestedProviders.filter((id) =>
+					isRfOrLocalAiTarget(
+						id === "local_whisper"
+							? "local"
+							: id === "gemini_batch"
+								? "google"
+								: id,
+					),
+				)
+			: requestedProviders;
+
+	if (privacyMode === "rf_only" && providersToTry.length === 0) {
+		assertAiPrivacyAllowsOutbound(
+			"rf_only",
+			requestedProviders[0] ?? "groq_whisper",
+		);
+	}
+
+	const hasCloudProviders = providersToTry.some((id) => id !== "local_whisper");
+	let reservationId: string | undefined;
+	let usageRecorded = false;
+	if (hasCloudProviders && effectiveOrgId && isValidPrivacyOrgUuid(effectiveOrgId)) {
+		const quotaRes = await assertAiQuotaAvailable(effectiveOrgId, {
+			isByok,
+			hasByokKey: isByok,
+			provider: providersToTry.find((id) => id !== "local_whisper") ?? "groq_whisper",
+			estimatedRequestedTokens: 300,
+			reserve: true,
+		});
+		reservationId = quotaRes.reservationId;
+		isByok = quotaRes.isByok;
+	}
 
 	const prompt =
 		input.customPrompt?.trim() ||
@@ -604,6 +682,7 @@ export async function transcribeWhisperCascade(
 	const cascadeStartTime = Date.now();
 
 	let cascadeIndex = 0;
+	try {
 	for (const providerId of providersToTry) {
 		cascadeIndex++;
 		const attemptStart = Date.now();
@@ -626,6 +705,7 @@ export async function transcribeWhisperCascade(
 					prompt,
 					input.specialty,
 					timeoutMs,
+					effectiveOrgId,
 				);
 			} else if (providerId === "groq_whisper") {
 				result = await callGroqWhisper(
@@ -714,6 +794,22 @@ export async function transcribeWhisperCascade(
 				);
 			}
 
+			if (effectiveOrgId && isValidPrivacyOrgUuid(effectiveOrgId)) {
+				await recordAiUsage({
+					organizationId: effectiveOrgId,
+					userId: input.userId ?? null,
+					provider: providerId,
+					model: providerId,
+					feature: "speech_whisper_cascade",
+					privacyMode,
+					isByok,
+					costBucket: "voice_stt",
+					isLocal: providerId === "local_whisper",
+					reservationId,
+				});
+				usageRecorded = true;
+			}
+
 			return {
 				text: finalCleanText,
 				confidence: result.confidence,
@@ -738,7 +834,6 @@ export async function transcribeWhisperCascade(
 		}
 	}
 
-	const totalDuration = Date.now() - cascadeStartTime;
 	const failureSummary = attempts
 		.map(
 			(a) =>
@@ -750,4 +845,9 @@ export async function transcribeWhisperCascade(
 		`Каскад Whisper исчерпал все доступные провайдеры (${providersToTry.join(" -> ")}): ${failureSummary}`,
 		{ statusCode: 502, retryable: true },
 	);
+	} finally {
+		if (reservationId && !usageRecorded && effectiveOrgId) {
+			await releaseAiQuotaReservation(effectiveOrgId, reservationId);
+		}
+	}
 }

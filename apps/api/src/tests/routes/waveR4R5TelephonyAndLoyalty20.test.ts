@@ -35,6 +35,7 @@ import {
 	waitlistSlotOffers,
 } from "../../db/schema.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
+import { registerBigIntPreSerializationHook } from "../../serverModules/bigIntSerializationHook.js";
 import { registerLoyaltyRoutes } from "../../routes/loyalty.js";
 import { registerRevenueAutopilotRoutes } from "../../routes/revenueAutopilotRoutes.js";
 import { fetchDoctorPayrollDataset } from "../../routes/payrollModules/payrollDatasetQuery.js";
@@ -214,6 +215,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 
 	async function buildTestServer(): Promise<FastifyInstance> {
 		const srv = Fastify({ logger: false });
+		registerBigIntPreSerializationHook(srv);
 		await srv.register(idempotencyPlugin);
 		await registerLoyaltyRoutes(srv);
 		await registerRevenueAutopilotRoutes(srv, {
@@ -742,7 +744,6 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 				id: visitId,
 				organizationId: ORG_A,
 				patientId: PATIENT_A,
-				visitDate: new Date(),
 			});
 		});
 
@@ -871,7 +872,6 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 			await tx.insert(appointments).values({
 				id: apptCancelId,
 				organizationId: ORG_A,
-				clinicId: CLINIC_A1,
 				patientId: PATIENT_A,
 				doctorUserId: DOCTOR_A,
 				startsAt: new Date(Date.now() + 3600_000),
@@ -997,16 +997,16 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 		const ztlMsg = buildPlanHunterMessage({
 			kind: "ztl_ready_fixation",
 			patientFirstName: "Сергей",
-			planTitle: "План",
-			planTotalKopecks: 0,
-			stepNumber: 1,
+			step: 1,
+			installmentEnabled: false,
+			installmentMaxMonths: 6,
 		});
 		const impMsg = buildPlanHunterMessage({
 			kind: "implant_osseointegration",
 			patientFirstName: "Олег",
-			planTitle: "План",
-			planTotalKopecks: 0,
-			stepNumber: 1,
+			step: 1,
+			installmentEnabled: false,
+			installmentMaxMonths: 6,
 		});
 		assert.equal(
 			MessageTemplateEngine.detectMedicalSecrecyLeaks(ztlMsg.body, { scope: "open_messenger" }).hasLeak,

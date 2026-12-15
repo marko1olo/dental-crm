@@ -115,8 +115,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 						.where(eq(patients.organizationId, ORG_ID));
 				});
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// cleanup ignore
+			} catch (cleanupErr: unknown) {
+				process.stderr.write(`[prosecutorThirdWaveFormats] cleanup error: ${String(cleanupErr)}\n`);
 			}
 		}
 		await app.close();
@@ -126,8 +126,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 	// СЕКТОР 1: СТРЕСС-АТАКА НА ФОРМАТЫ СНИЛС
 	// =========================================================================
 
-	test("ВЕКТОР 3.1: Создание первичного пациента со стандартным СНИЛС ('123-456-789 01')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.1: Создание первичного пациента со стандартным СНИЛС ('123-456-789 01')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -149,8 +149,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 		assert.ok(body.id);
 	});
 
-	test("ВЕКТОР 3.2 [АТАКА]: Слитный СНИЛС ('12345678901') при совпадающем ФИО", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.2 [АТАКА]: Слитный СНИЛС ('12345678901') при совпадающем ФИО", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -174,8 +174,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 		);
 	});
 
-	test("ВЕКТОР 3.3 [АТАКА]: Дефисный СНИЛС ('123-456-789-01') в administrativeProfile.snils", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.3 [АТАКА]: Дефисный СНИЛС ('123-456-789-01') в administrativeProfile.snils", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -201,8 +201,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 		);
 	});
 
-	test("ВЕКТОР 3.4 [АТАКА]: СНИЛС с опечаткой в 1 цифру при совпадающем ФИО и ДР", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.4 [АТАКА]: СНИЛС с опечаткой в 1 цифру при совпадающем ФИО и ДР", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -231,8 +231,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 	// СЕКТОР 2: СТРЕСС-АТАКА НА ФОРМАТЫ ТЕЛЕФОНОВ
 	// =========================================================================
 
-	test("ВЕКТОР 3.5: Создание первичного пациента с телефоном '+7 (999) 111-22-33'", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.5: Создание первичного пациента с телефоном '+7 (999) 111-22-33'", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -250,8 +250,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 		assert.ok(body.id);
 	});
 
-	test("ВЕКТОР 3.6 [АТАКА]: Телефон через национальную восьмёрку ('89991112233')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.6 [АТАКА]: Телефон через национальную восьмёрку ('89991112233')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -275,8 +275,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 		);
 	});
 
-	test("ВЕКТОР 3.7 [АТАКА]: Международный номер без плюса ('79991112233')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.7 [АТАКА]: Международный номер без плюса ('79991112233')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -296,8 +296,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 		console.log(`[ВЕКТОР 3.7 ОТБИТ]: Телефон 79991112233 заблокирован кодом 409`);
 	});
 
-	test("ВЕКТОР 3.8 [АТАКА]: Слитный международный '+79991112233'", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.8 [АТАКА]: Слитный международный '+79991112233'", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -317,8 +317,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 		console.log(`[ВЕКТОР 3.8 ОТБИТ]: Телефон +79991112233 заблокирован кодом 409`);
 	});
 
-	test("ВЕКТОР 3.9 [АТАКА]: Разделители точками ('+7.999.111.22.33')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.9 [АТАКА]: Разделители точками ('+7.999.111.22.33')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -338,8 +338,8 @@ describe("PROSECUTOR 2: ТРЕТЬЯ ВОЛНА АТАКИ (ФОРМАТЫ СН�
 		console.log(`[ВЕКТОР 3.9 ОТБИТ]: Телефон с точками заблокирован кодом 409`);
 	});
 
-	test("ВЕКТОР 3.10 [АТАКА]: Опечатка в 1 цифру телефона при совпадающем ФИО и дате рождения", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3.10 [АТАКА]: Опечатка в 1 цифру телефона при совпадающем ФИО и дате рождения", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",

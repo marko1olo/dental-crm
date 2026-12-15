@@ -208,8 +208,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 					await db.delete(users).where(eq(users.organizationId, ORG_ID));
 				});
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// cleanup ignore
+			} catch (cleanupErr: unknown) {
+				process.stderr.write(`[prosecutorWave8] cleanup error: ${String(cleanupErr)}\n`);
 			}
 		}
 		await app.close();
@@ -219,8 +219,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 	// СЕКТОР 1: АДМИНИСТРАТИВНОЕ РАСПИСАНИЕ CRM (POST /api/appointments)
 	// =========================================================================
 
-	test("ВЕКТОР 8.1 [АДМИН РАСПИСАНИЕ]: Попытка записи черносписочника блокируется кодом 403 Forbidden", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 8.1 [АДМИН РАСПИСАНИЕ]: Попытка записи черносписочника блокируется кодом 403 Forbidden", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -250,8 +250,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 		);
 	});
 
-	test("ВЕКТОР 8.2 [АДМИН РАСПИСАНИЕ]: Попытка записи архивного пациента блокируется кодом 403 Forbidden", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 8.2 [АДМИН РАСПИСАНИЕ]: Попытка записи архивного пациента блокируется кодом 403 Forbidden", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -280,8 +280,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 		);
 	});
 
-	test("ВЕКТОР 8.3 [АДМИН РАСПИСАНИЕ]: Легитимная запись активного пациента разрешена (201 Created)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 8.3 [АДМИН РАСПИСАНИЕ]: Легитимная запись активного пациента разрешена (201 Created)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -311,8 +311,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 	// СЕКТОР 2: ПУБЛИЧНЫЙ ОНЛАЙН-ВИДЖЕТ ЗАПИСИ (POST /api/public/booking/:org/book)
 	// =========================================================================
 
-	test("ВЕКТОР 8.4 [ОНЛАЙН-ВИДЖЕТ]: Черносписочник по номеру телефона блокируется кодом 403 Forbidden", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 8.4 [ОНЛАЙН-ВИДЖЕТ]: Черносписочник по номеру телефона блокируется кодом 403 Forbidden", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -340,8 +340,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 		);
 	});
 
-	test("ВЕКТОР 8.5 [ОНЛАЙН-ВИДЖЕТ]: Архивный пациент по номеру телефона блокируется кодом 403 Forbidden", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 8.5 [ОНЛАЙН-ВИДЖЕТ]: Архивный пациент по номеру телефона блокируется кодом 403 Forbidden", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -368,8 +368,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 		);
 	});
 
-	test("ВЕКТОР 8.6 [ОНЛАЙН-ВИДЖЕТ]: Попытка обхода под новым номером с ФИО из чёрного списка блокируется кодом 403", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 8.6 [ОНЛАЙН-ВИДЖЕТ]: Попытка обхода под новым номером с ФИО из чёрного списка блокируется кодом 403", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Пациент использует совершенно новый «левый» номер телефона, но указывает ФИО из чёрного списка
 		const response = await app.inject({
@@ -397,8 +397,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 		);
 	});
 
-	test("ВЕКТОР 8.7 [ОНЛАЙН-ВИДЖЕТ]: Легитимная запись нового добросовестного пациента проходит успешно", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 8.7 [ОНЛАЙН-ВИДЖЕТ]: Легитимная запись нового добросовестного пациента проходит успешно", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -429,8 +429,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 	// СЕКТОР 3: ПЕРЕНОС / ОБНОВЛЕНИЕ ПРИЁМА НА АРХИВНОГО / ЧЕРНОСПИСОЧНИКА
 	// =========================================================================
 
-	test("ВЕКТОР 8.8 [ПЕРЕНОС И СМЕНА ПАЦИЕНТА]: Попытка подмены пациента на архивного/черносписочника блокируется 403", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 8.8 [ПЕРЕНОС И СМЕНА ПАЦИЕНТА]: Попытка подмены пациента на архивного/черносписочника блокируется 403", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Сначала находим легитимный приём, созданный в Векторе 8.3
 		const [activeAppt] = await withFixtureTenant(ORG_ID, async () =>
@@ -487,8 +487,8 @@ describe("PROSECUTOR 2: ВОСЬМАЯ ВОЛНА (ARCHIVE PATIENTS & BLACKLIST 
 	// СЕКТОР 4: ПРОВЕРКА ЦЕЛОСТНОСТИ БАЗЫ ДАННЫХ (ZERO LEAKAGE)
 	// =========================================================================
 
-	test("ВЕКТОР 8.9 [ЦЕЛОСТНОСТЬ БД]: В таблице appointments строго 0 записей для черносписочников и архивных", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 8.9 [ЦЕЛОСТНОСТЬ БД]: В таблице appointments строго 0 записей для черносписочников и архивных", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const blockedAppointments = await withFixtureTenant(ORG_ID, async () =>
 			db

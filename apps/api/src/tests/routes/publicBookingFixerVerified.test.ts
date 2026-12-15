@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { db } from "../../db/client.js";
 import {
 	appointments,
@@ -21,6 +22,7 @@ import {
 import { isAnyChairAvailable } from "../../routes/publicBooking/slotAvailabilityEngine.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { OnlineBookingPlugin } from "../../services/bots/plugins/OnlineBookingPlugin.js";
+import type { OmnichannelBotRuntime } from "../../services/bots/types.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -102,8 +104,8 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		}
 	});
 
-	it("1. POST /:organizationId/send-otp and POST /:organizationId/verify-otp aliases work correctly", async (t) => {
-		if (!databaseAvailable) return t.skip("Database not available");
+	it("1. POST /:organizationId/send-otp and POST /:organizationId/verify-otp aliases work correctly", async () => {
+		assert.ok(databaseAvailable, "Database not available");
 
 		const testPhone = "+7 (999) 765-43-21";
 
@@ -142,8 +144,8 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		assert.equal(verifyData.verified, true);
 	});
 
-	it("2. Defect 1 Fix: Web booking without verificationCode succeeds in live mode as unconfirmed pre-booking", async (t) => {
-		if (!databaseAvailable) return t.skip("Database not available");
+	it("2. Defect 1 Fix: Web booking without verificationCode succeeds in live mode as unconfirmed pre-booking", async () => {
+		assert.ok(databaseAvailable, "Database not available");
 
 		// Future date/time in 2029
 		const startsAt = "2029-06-15T10:00:00.000Z";
@@ -172,42 +174,50 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		assert.equal(body.appointment, undefined);
 
 		// Verify appointment in DB has status planned
-		const [createdAppt] = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.doctorUserId, DOCTOR_ID),
-					eq(appointments.startsAt, new Date(startsAt)),
-				),
-			)
-			.limit(1);
+		const [createdAppt] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.doctorUserId, DOCTOR_ID),
+						eq(appointments.startsAt, new Date(startsAt)),
+					),
+				)
+				.limit(1),
+		);
 
 		assert.equal(createdAppt?.status, "planned");
+		assert.ok(createdAppt?.patientId, "Created appointment must link to a patient");
+		const createdPatientId = createdAppt.patientId;
 
 		// Verify patient phone was normalized to E.164 (+79274567890)
-		const [createdPatient] = await db
-			.select()
-			.from(patients)
-			.where(eq(patients.id, createdAppt!.patientId!))
-			.limit(1);
+		const [createdPatient] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(eq(patients.id, createdPatientId))
+				.limit(1),
+		);
 
 		assert.equal(createdPatient?.phone, "+79274567890", "Phone must be normalized to E.164");
 
 		// Verify CRM lead was registered as unconfirmed
-		const [lead] = await db
-			.select()
-			.from(crmLeads)
-			.where(and(eq(crmLeads.organizationId, ORG_ID), eq(crmLeads.patientName, "Воронова Елена Дмитриевна")))
-			.limit(1);
+		const [lead] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(crmLeads)
+				.where(and(eq(crmLeads.organizationId, ORG_ID), eq(crmLeads.patientName, "Воронова Елена Дмитриевна")))
+				.limit(1),
+		);
 
 		assert.ok(lead);
 		assert.ok(lead?.status === "consult_booked" || lead?.status === "new", `Lead status must be consult_booked or new, got: ${lead?.status}`);
 	});
 
-	it("3. Web booking with verificationCode succeeds as confirmed", async (t) => {
-		if (!databaseAvailable) return t.skip("Database not available");
+	it("3. Web booking with verificationCode succeeds as confirmed", async () => {
+		assert.ok(databaseAvailable, "Database not available");
 
 		const testPhone = "+7 (916) 123-45-67";
 		// Request OTP
@@ -240,26 +250,49 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		assert.equal(body.appointment, undefined);
 
 		// Verify appointment in DB has status confirmed
-		const [createdAppt] = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.doctorUserId, DOCTOR_ID),
-					eq(appointments.startsAt, new Date(startsAt)),
-				),
-			)
-			.limit(1);
+		const [createdAppt] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.doctorUserId, DOCTOR_ID),
+						eq(appointments.startsAt, new Date(startsAt)),
+					),
+				)
+				.limit(1),
+		);
 
 		assert.equal(createdAppt?.status, "confirmed");
 	});
 
-	it("4. OnlineBookingPlugin: calculates slots dynamically via calculateAvailableSlots and books via executeBookingTransaction", async (t) => {
-		if (!databaseAvailable) return t.skip("Database not available");
+	it("4. OnlineBookingPlugin: calculates slots dynamically via calculateAvailableSlots and books via executeBookingTransaction", async () => {
+		assert.ok(databaseAvailable, "Database not available");
 
 		const plugin = new OnlineBookingPlugin();
-		const mockRuntime: any = {};
+		const mockRuntime: OmnichannelBotRuntime = {
+			botId: `telegram:${ORG_ID}:cfg_test_123`,
+			channel: "telegram",
+			organizationId: ORG_ID,
+			clinicId: CLINIC_ID,
+			botConfigId: "cfg_test_123",
+			tokenHash: "test-hash",
+			isActive: true,
+			enabledPlugins: ["online_booking"],
+			registeredAt: new Date(),
+			lastActiveAt: null,
+			lastError: null,
+			metadata: {},
+			metrics: {
+				totalMessages: 0,
+				successMessages: 0,
+				failedMessages: 0,
+				rateLimitedMessages: 0,
+				avgLatencyMs: 0,
+				lastLatencyMs: 0,
+			},
+		};
 
 		// 1. Request slots via message text "записаться"
 		const slotsReply = await plugin.handle(
@@ -362,8 +395,8 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		assert.equal(isAnyChairAvailable([], bothOccupied, slotStartMs, slotEndMs), true);
 	});
 
-	it("6. Chair pre-check in calculateAvailableSlots excludes time slots when all clinic chairs are occupied", async (t) => {
-		if (!databaseAvailable) return t.skip("Database not available");
+	it("6. Chair pre-check in calculateAvailableSlots excludes time slots when all clinic chairs are occupied", async () => {
+		assert.ok(databaseAvailable, "Database not available");
 
 		const CHAIR_ID = fixtureUuid(NAMESPACE, 99);
 		const testDate = "2029-06-20";
@@ -398,7 +431,9 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		});
 
 		assert.equal(res.statusCode, 200);
-		const slots = JSON.parse(res.body) as Array<{ startsAt: string }>;
+		const slots = z
+			.array(z.object({ startsAt: z.string() }))
+			.parse(JSON.parse(res.body));
 		assert.ok(Array.isArray(slots));
 
 		// Ensure 10:00-10:30 slot is NOT in the list because sole chair was occupied
@@ -406,8 +441,8 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		assert.equal(hasBusySlot, false, "Slot with occupied physical chair must be excluded from available slots");
 	});
 
-	it("7. Multi-Tenant Strict Isolation: POST /send-otp without organizationId rejects with 404 ClinicNotFound", async (t) => {
-		if (!databaseAvailable) return t.skip("Database not available");
+	it("7. Multi-Tenant Strict Isolation: POST /send-otp without organizationId rejects with 404 ClinicNotFound", async () => {
+		assert.ok(databaseAvailable, "Database not available");
 
 		const testPhone = "+7 (999) 111-22-33";
 
@@ -441,8 +476,8 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		assert.ok(validBody.challengeId);
 	});
 
-	it("8. Clinic work hours saved via PUT /api/settings/clinic/profile govern public booking slots and closed-day 409", async (t) => {
-		if (!databaseAvailable) return t.skip("Database not available");
+	it("8. Clinic work hours saved via PUT /api/settings/clinic/profile govern public booking slots and closed-day 409", async () => {
+		assert.ok(databaseAvailable, "Database not available");
 
 		const WORK_ORG_ID = fixtureUuid(NAMESPACE, 100);
 		const WORK_DOC_ID = fixtureUuid(NAMESPACE, 101);
@@ -492,8 +527,14 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 				});
 				return {
 					status: r.statusCode,
-					slots: r.statusCode === 200 ? (JSON.parse(r.body) as Array<{ time: string }>) : null,
-					error: r.statusCode !== 200 ? ((JSON.parse(r.body) as { error?: string }).error ?? null) : null,
+					slots:
+						r.statusCode === 200
+							? z.array(z.object({ time: z.string() })).parse(JSON.parse(r.body))
+							: null,
+					error:
+						r.statusCode !== 200
+							? (z.object({ error: z.string().optional() }).parse(JSON.parse(r.body)).error ?? null)
+							: null,
 				};
 			};
 
@@ -569,8 +610,8 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		}
 	});
 
-	it("6. [W16-BK-01] rejects patientId in public /book payload and returns minimal public DTO without internal UUIDs", async (t) => {
-		if (!databaseAvailable) return t.skip("Database not available");
+	it("6. [W16-BK-01] rejects patientId in public /book payload and returns minimal public DTO without internal UUIDs", async () => {
+		assert.ok(databaseAvailable, "Database not available");
 
 		const [foreignPatient] = await withFixtureTenant(ORG_ID, async (tx) => {
 			return tx
@@ -611,8 +652,8 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		assert.equal(waitlistIdor.statusCode, 403, `Waitlist must reject mismatched patientId phone, got ${waitlistIdor.statusCode}: ${waitlistIdor.body}`);
 	});
 
-	it("7. [W16-BK-02] blocks OTP brute-force bypass after 3 failed DB attempts without falling back to in-memory cache", async (t) => {
-		if (!databaseAvailable) return t.skip("Database not available");
+	it("7. [W16-BK-02] blocks OTP brute-force bypass after 3 failed DB attempts without falling back to in-memory cache", async () => {
+		assert.ok(databaseAvailable, "Database not available");
 
 		const targetPhone = "+7 (926) 777-88-99";
 		const issued = await requestPhoneVerification(targetPhone, "sms", "127.0.0.2", ORG_ID);

@@ -5,13 +5,15 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import { collaborativeChatProcessingStates, organizations } from "../../db/schema.js";
 import { registerCommunicationRoutes } from "../../routes/communications.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 import { withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const ORG_ID_1 = "dce70000-0000-4000-8000-000000000901";
 const ORG_ID_2 = "dce70000-0000-4000-8000-000000000902";
-const HEADERS_ORG_1 = { "x-organization-id": ORG_ID_1 };
-const HEADERS_ORG_2 = { "x-organization-id": ORG_ID_2 };
+let HEADERS_ORG_1: Record<string, string> = {};
+let HEADERS_ORG_2: Record<string, string> = {};
 
 const CHAT_ID_A = "dce70000-0000-4000-8000-000000000911";
 const CHAT_ID_RACE = "dce70000-0000-4000-8000-000000000999";
@@ -43,6 +45,16 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
 		process.env.NODE_ENV = "development";
+
+		const secret = authTokenSecret();
+		HEADERS_ORG_1 = {
+			"x-organization-id": ORG_ID_1,
+			"x-dente-clinic-token": signToken({ organizationId: ORG_ID_1 }, secret),
+		};
+		HEADERS_ORG_2 = {
+			"x-organization-id": ORG_ID_2,
+			"x-dente-clinic-token": signToken({ organizationId: ORG_ID_2 }, secret),
+		};
 
 		app = createTenantTestApp();
 		await registerCommunicationRoutes(app);
@@ -79,8 +91,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		await app?.close();
 	});
 
-	test("начальный статус: чат свободен", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("начальный статус: чат свободен", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
@@ -95,8 +107,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.equal(body.remainingSeconds, 0);
 	});
 
-	test("оператор успешно захватывает блокировку чата на 5 минут", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("оператор успешно захватывает блокировку чата на 5 минут", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -126,8 +138,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.ok(statusBody.remainingSeconds > 280);
 	});
 
-	test("повторный захват тем же оператором продлевает блокировку (идемпотентность)", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторный захват тем же оператором продлевает блокировку (идемпотентность)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -145,8 +157,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.equal(body.lockedByAgent, "Анна Смирнова");
 	});
 
-	test("второй оператор получает 409 Conflict при попытке захвата занятого чата", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("второй оператор получает 409 Conflict при попытке захвата занятого чата", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -166,8 +178,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.ok(body.message.includes("Анна Смирнова"));
 	});
 
-	test("heartbeat от активного оператора продлевает блокировку", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("heartbeat от активного оператора продлевает блокировку", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -185,8 +197,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.equal(body.lockedByAgent, "Анна Смирнова");
 	});
 
-	test("чужой оператор не может отправить heartbeat на заблокированный чат (409 Conflict)", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("чужой оператор не может отправить heartbeat на заблокированный чат (409 Conflict)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -202,8 +214,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.equal(body.error, "ChatLockMismatchError");
 	});
 
-	test("чужой оператор без флага force не может освободить чужую блокировку (409 Conflict)", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("чужой оператор без флага force не может освободить чужую блокировку (409 Conflict)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -221,8 +233,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.equal(body.lockedByAgent, "Анна Смирнова");
 	});
 
-	test("активный оператор успешно освобождает блокировку (unlock)", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("активный оператор успешно освобождает блокировку (unlock)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -249,8 +261,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.equal(statusBody.lockedByAgent, null);
 	});
 
-	test("после освобождения второй оператор может захватить чат", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("после освобождения второй оператор может захватить чат", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -268,8 +280,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.equal(body.lockedByAgent, "Борис Иванов");
 	});
 
-	test("мультитенантная изоляция: блокировка в клинике 1 не видна и не мешает клинике 2", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("мультитенантная изоляция: блокировка в клинике 1 не видна и не мешает клинике 2", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// CHAT_ID_A занят Борисом в клинике 1 (ORG_ID_1).
 		// В клинике 2 (ORG_ID_2) тот же самый CHAT_ID_A должен быть свободен:
@@ -307,8 +319,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.equal(statusBodyOrg1.lockedByAgent, "Борис Иванов");
 	});
 
-	test("СТРЕСС-ТЕСТ RACE CONDITION: 5 параллельных операторов борются за один чат", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("СТРЕСС-ТЕСТ RACE CONDITION: 5 параллельных операторов борются за один чат", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const agents = [
 			"Оператор 1 (Алексей)",
@@ -380,8 +392,8 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		assert.ok(firstRow.lockExpiresAt);
 	});
 
-	test("детерминированный порядок ORDER BY id ASC: при наличии 2 строк блокировка/статус берут минимальный id", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("детерминированный порядок ORDER BY id ASC: при наличии 2 строк блокировка/статус берут минимальный id", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const dupChatId = "dce70000-0000-4000-8000-0000000009aa";
 		const lowId = "00000000-0000-4000-8000-000000000001";

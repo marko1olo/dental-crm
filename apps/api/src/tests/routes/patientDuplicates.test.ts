@@ -93,14 +93,14 @@ describe("нормализация имени", () => {
 describe("связи карточки пациента в базе", () => {
 	let databaseAvailable = true;
 
-	test("список ссылок берётся из каталога и не пуст", async (context) => {
+	test("список ссылок берётся из каталога и не пуст", async () => {
 		let columns: Awaited<ReturnType<typeof patientReferenceColumns>>;
 		try {
 			columns = await withSuperuserBypass((tx) => patientReferenceColumns(tx));
 		} catch (error) {
 			if (!isMissingDatabase(error)) throw error;
 			databaseAvailable = false;
-			return context.skip("база недоступна");
+			assert.fail("PostgreSQL 18 недоступен для теста");
 		}
 
 		// Зашивать список в код нельзя: добавят таблицу — слияние начнёт оставлять
@@ -360,8 +360,8 @@ describe("поиск и слияние дублей", () => {
 		process.env = originalEnv;
 	});
 
-	test("настоящий дубль находится с высокой уверенностью", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("настоящий дубль находится с высокой уверенностью", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -386,8 +386,8 @@ describe("поиск и слияние дублей", () => {
 		assert.equal(pair.caution, null);
 	});
 
-	test("родственники на одном номере — не дубль, и это сказано словами", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("родственники на одном номере — не дубль, и это сказано словами", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -412,8 +412,8 @@ describe("поиск и слияние дублей", () => {
 		assert.ok(body.note.includes("родственники"), body.note);
 	});
 
-	test("полные тёзки с разными датами рождения не предлагаются", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("полные тёзки с разными датами рождения не предлагаются", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -429,8 +429,8 @@ describe("поиск и слияние дублей", () => {
 		assert.equal(pair, undefined, "разные люди предложены как дубль");
 	});
 
-	test("«это разные люди» запоминается и пара исчезает из списка", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("«это разные люди» запоминается и пара исчезает из списка", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const dismissed = await app.inject({
 			method: "POST",
@@ -452,8 +452,8 @@ describe("поиск и слияние дублей", () => {
 		assert.ok(JSON.parse(response.body).dismissedPairs >= 1);
 	});
 
-	test("слияние переносит все записи и ничего не теряет", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("слияние переносит все записи и ничего не теряет", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -539,8 +539,8 @@ describe("поиск и слияние дублей", () => {
 		assert.ok(body.summary.includes("Перенесено записей"), body.summary);
 	});
 
-	test("конфликт согласий разобран в пользу основной карточки", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("конфликт согласий разобран в пользу основной карточки", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// У обоих было согласие по SMS: у основной granted, у дубля revoked.
 		// Уникальность не позволяет держать оба — остаться должно согласие
@@ -563,8 +563,8 @@ describe("поиск и слияние дублей", () => {
 		assert.equal(consents[0]?.state, "granted");
 	});
 
-	test("карточка не удалена, а стала архивной ссылкой", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("карточка не удалена, а стала архивной ссылкой", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Под контекстом клиники: без него карточка не видна, и «карточка дубля
 		// удалена — этого делать нельзя» прозвучало бы о политике, а не о слиянии.
@@ -587,8 +587,8 @@ describe("поиск и слияние дублей", () => {
 		assert.ok(merged?.notes?.includes("объединена"), merged?.notes ?? "");
 	});
 
-	test("пустые поля основной карточки дозаполнены, заполненные не тронуты", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("пустые поля основной карточки дозаполнены, заполненные не тронуты", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Тот же контекст, что и у маршрута: иначе основная карточка не читается
 		// вовсе и сверять дозаполненные поля было бы не с чем.
@@ -613,8 +613,8 @@ describe("поиск и слияние дублей", () => {
 		);
 	});
 
-	test("повторное слияние той же карточки отклоняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторное слияние той же карточки отклоняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -629,8 +629,8 @@ describe("поиск и слияние дублей", () => {
 		assert.ok(JSON.parse(response.body).message.includes("уже объединена"));
 	});
 
-	test("слияние карточки с самой собой отклоняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("слияние карточки с самой собой отклоняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -641,8 +641,8 @@ describe("поиск и слияние дублей", () => {
 		assert.equal(response.statusCode, 400, response.body);
 	});
 
-	test("карточка чужой организации не сливается", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("карточка чужой организации не сливается", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const alienOrgId = "dce70000-0000-4000-8000-0000000008ff";
 		const alienToken = signToken(
@@ -662,8 +662,8 @@ describe("поиск и слияние дублей", () => {
 		assert.ok(JSON.parse(response.body).message.includes("не найдена"));
 	});
 
-	test("дубли конкретной карточки доступны отдельно", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("дубли конкретной карточки доступны отдельно", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "GET",
@@ -674,8 +674,8 @@ describe("поиск и слияние дублей", () => {
 		assert.equal(JSON.parse(response.body).patientId, KIN_MOTHER);
 	});
 
-	test("обратное слияние в уже объединённую карточку (B -> A) отклоняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("обратное слияние в уже объединённую карточку (B -> A) отклоняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Попытка объединить DUP_PRIMARY в DUP_SECOND (где DUP_SECOND уже объединен в DUP_PRIMARY)
 		const response = await app.inject({
@@ -696,8 +696,8 @@ describe("поиск и слияние дублей", () => {
 		);
 	});
 
-	test("параллельные встречные слияния (A -> B и B -> A) не вызывают deadlock и не создают цикл", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("параллельные встречные слияния (A -> B и B -> A) не вызывают deadlock и не создают цикл", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const PAT_X = "dce70000-0000-4000-8000-000000000841";
 		const PAT_Y = "dce70000-0000-4000-8000-000000000842";

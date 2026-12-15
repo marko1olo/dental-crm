@@ -38,6 +38,11 @@ function makeCatalogRow(overrides: Partial<ServiceCatalogRow>): ServiceCatalogRo
 		labCostKopecks: 0n,
 		salaryPriceKopecks: null,
 		tierPrices: {},
+		fiscalCategory: "medical_service",
+		vatRateOverride: null,
+		allowCheckDiscount: true,
+		isMedicalTaxDeductible: true,
+		translations: {},
 		isActive: true,
 		...overrides,
 	};

@@ -207,8 +207,8 @@ describe("доступ к записи фрагмента диктовки", () 
 		);
 	});
 
-	test("с действующим токеном кабинета фрагмент сохраняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("с действующим токеном кабинета фрагмент сохраняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -232,8 +232,8 @@ describe("доступ к записи фрагмента диктовки", () 
 		);
 	});
 
-	test("с действующим токеном регистратора/администратора фрагмент диктовки сохраняется (Мандат 8e, 8n)", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("с действующим токеном регистратора/администратора фрагмент диктовки сохраняется (Мандат 8e, 8n)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const staffTokenReceptionist = signToken(
 			{
@@ -268,8 +268,8 @@ describe("доступ к записи фрагмента диктовки", () 
 		assert.ok(body.chunk.transcript.includes("Пациент записан"));
 	});
 
-	test("токен чужой клиники не пишет в карту пациента по patientId", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("токен чужой клиники не пишет в карту пациента по patientId", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",
@@ -289,8 +289,8 @@ describe("доступ к записи фрагмента диктовки", () 
 		assert.ok(body.message.includes("не найден"), body.message);
 	});
 
-	test("токен чужой клиники не пишет в прием чужой клиники", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("токен чужой клиники не пишет в прием чужой клиники", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const response = await app.inject({
 			method: "POST",

@@ -158,6 +158,7 @@ async function evaluateAndReserveQuotaInTx(
 		readonly isByok: boolean;
 		readonly hasByokKey?: boolean | undefined;
 		readonly provider?: string | undefined;
+		readonly privacyMode?: AiPrivacyMode | undefined;
 		readonly rawBudget: unknown;
 		readonly estimatedRequestedTokens?: number | undefined;
 		readonly reserve?: boolean | undefined;
@@ -250,7 +251,7 @@ async function evaluateAndReserveQuotaInTx(
 				provider: normalizedProvider || "pending",
 				model: "pending",
 				feature: "__quota_reservation__",
-				privacyMode: "anonymized_cloud",
+				privacyMode: params.privacyMode ?? "anonymized_cloud",
 				isByok: false,
 				promptTokens: requested,
 				completionTokens: 0,
@@ -299,6 +300,7 @@ export async function assertAiQuotaAvailable(
 			isByok,
 			hasByokKey: options?.hasByokKey,
 			provider: options?.provider,
+			privacyMode: policyWithBudget.privacyMode,
 			rawBudget: policyWithBudget.monthlyTokenBudgetRaw,
 			estimatedRequestedTokens: options?.estimatedRequestedTokens,
 			reserve: options?.reserve,
@@ -660,6 +662,7 @@ export async function prepareAiOutboundGuard(
 			isByok: effectiveIsByok,
 			hasByokKey: input.hasByokKey,
 			provider,
+			privacyMode: resolvedPolicy.privacyMode,
 			rawBudget: policyWithBudget.monthlyTokenBudgetRaw,
 			estimatedRequestedTokens: input.estimatedRequestedTokens,
 			reserve: input.reserve,

@@ -204,9 +204,7 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 					organizationId: ORG_A,
 					clinicId: CLINIC_A1,
 					patientId: PATIENT_A,
-					invoiceNumber: "INV-V3F1-001",
-					totalKopecks: 550_000,
-					paidKopecks: 0,
+					totalPriceKopecks: 550_000n,
 					status: "issued",
 				})
 				.onConflictDoNothing();
@@ -727,9 +725,7 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 					organizationId: ORG_A,
 					clinicId: CLINIC_A1,
 					patientId: PATIENT_A,
-					invoiceNumber: "INV-SAGA-001",
-					totalKopecks: 200_000,
-					paidKopecks: 200_000,
+					totalPriceKopecks: 200_000n,
 					status: "paid",
 				})
 				.onConflictDoNothing();
@@ -840,9 +836,7 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 					organizationId: ORG_A,
 					clinicId: CLINIC_A1,
 					patientId: PATIENT_A,
-					invoiceNumber: "INV-SAGA-002",
-					totalKopecks: 150_000,
-					paidKopecks: 150_000,
+					totalPriceKopecks: 150_000n,
 					status: "paid",
 				})
 				.onConflictDoNothing();

@@ -161,6 +161,9 @@ describe("Radiology Backend Engine: Security & Consistency SSOT Suite", () => {
 				dicomPatientName: null,
 				dicomPatientId: null,
 				dicomBirthDate: null,
+				previewThumbPath: null,
+				previewViewPath: null,
+				previewGeneratedAt: null,
 				aiSummary: null,
 				createdAt: new Date(),
 			};

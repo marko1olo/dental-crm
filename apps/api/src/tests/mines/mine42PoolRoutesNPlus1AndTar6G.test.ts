@@ -124,7 +124,6 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 					organizationId: ORG_ID,
 					fullName: "Ортодонт Тестов",
 					role: "doctor",
-					clinicalRole: "doctor",
 					email: `mine42-${ORG_ID.slice(0, 6)}@test.local`,
 				})
 				.onConflictDoNothing();
@@ -357,8 +356,8 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 						entryFileName: "final.mdl",
 						downloadUrl: "http://127.0.0.1/flat-model.tar.gz",
 						sha256: flatSha,
-						license: "Apache-2.0",
-						sourceNote: "unit test",
+						manifestVerified: true,
+						descriptionRu: "Тестовая модель",
 					},
 				],
 				fetchFn: async () =>

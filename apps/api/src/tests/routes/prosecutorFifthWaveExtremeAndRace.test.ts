@@ -83,22 +83,31 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 			await purgeFixtureOrganizations([ORG_ID]);
 
 			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника экстремального ред-тиминга (Prosecutor 2 Wave 5)",
-				});
-				await db.insert(clinics).values({
-					id: CLINIC_ID,
-					organizationId: ORG_ID,
-					name: "Экстремальный сектор",
-					timezone: "Europe/Moscow",
-				});
-				await db.insert(users).values({
-					id: DOCTOR_ID,
-					organizationId: ORG_ID,
-					fullName: "Доктор Экстремалов Э.Э.",
-					role: "doctor",
-				});
+				await db
+					.insert(organizations)
+					.values({
+						id: ORG_ID,
+						name: "Клиника экстремального ред-тиминга (Prosecutor 2 Wave 5)",
+					})
+					.onConflictDoNothing();
+				await db
+					.insert(clinics)
+					.values({
+						id: CLINIC_ID,
+						organizationId: ORG_ID,
+						name: "Экстремальный сектор",
+						timezone: "Europe/Moscow",
+					})
+					.onConflictDoNothing();
+				await db
+					.insert(users)
+					.values({
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Доктор Экстремалов Э.Э.",
+						role: "doctor",
+					})
+					.onConflictDoNothing();
 			});
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
@@ -116,8 +125,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 						.where(eq(patients.organizationId, ORG_ID));
 				});
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// cleanup ignore
+			} catch (cleanupErr: unknown) {
+				process.stderr.write(`[prosecutorWave5] cleanup error: ${String(cleanupErr)}\n`);
 			}
 		}
 		await app.close();
@@ -127,8 +136,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 	// ФРОНТ 1: ЭКСТРЕМАЛЬНЫЕ ИСКАЖЕНИЯ ВХОДНЫХ ДАННЫХ
 	// =========================================================================
 
-	test("ВЕКТОР 5.1: Создание первичного пациента ('Васильев Георгий Павлович')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 5.1: Создание первичного пациента ('Васильев Георгий Павлович')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -148,8 +157,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 		console.log(`[ПЕРВИЧНЫЙ ПАЦИЕНТ]: ID=${primaryPatientId}`);
 	});
 
-	test("ВЕКТОР 5.2 [АТАКА]: Перестановка Имени и Отчества ('Васильев Павлович Георгий')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 5.2 [АТАКА]: Перестановка Имени и Отчества ('Васильев Павлович Георгий')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -174,8 +183,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 		);
 	});
 
-	test("ВЕКТОР 5.3 [АТАКА]: Опечатки в 2 буквах ('Василев Гиоргий Павлович')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 5.3 [АТАКА]: Опечатки в 2 буквах ('Василев Гиоргий Павлович')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -200,8 +209,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 		);
 	});
 
-	test("ВЕКТОР 5.4 [АТАКА]: 3 опечатки в разных словах ФИО ('Василев Гиоргий Павловис')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 5.4 [АТАКА]: 3 опечатки в разных словах ФИО ('Василев Гиоргий Павловис')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// 3 опечатки по 1 в каждом слове (-ь в фамилии, е->и в имени, ч->с в отчестве)
 		const response = await app.inject({
@@ -227,8 +236,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 		);
 	});
 
-	test("ВЕКТОР 5.4b [ГРАНИЦА ЧУВСТВИТЕЛЬНОСТИ]: Экстремальное разговорное сокращение (6 правок: 'Василев Гиорги Павлыч')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 5.4b [ГРАНИЦА ЧУВСТВИТЕЛЬНОСТИ]: Экстремальное разговорное сокращение (6 правок: 'Василев Гиорги Павлыч')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		// Разговорная форма: Василев (-ь), Гиорги (е->и, -й), Павлыч (ов->ы) = 6 правок (дистанция 6, similarity 0.76)
 		const response = await app.inject({
@@ -254,8 +263,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 		}
 	});
 
-	test("ВЕКТОР 5.5 [АТАКА]: Подмена похожей цифры в номере телефона (1 опечатка в номере)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 5.5 [АТАКА]: Подмена похожей цифры в номере телефона (1 опечатка в номере)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -280,8 +289,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 		);
 	});
 
-	test("ВЕКТОР 5.6 [АТАКА]: Полная смена номера телефона при 100% совпадающем ФИО и дате рождения", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 5.6 [АТАКА]: Полная смена номера телефона при 100% совпадающем ФИО и дате рождения", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const response = await app.inject({
 			method: "POST",
@@ -306,8 +315,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 		);
 	});
 
-	test("ВЕКТОР 5.7 [ТРАНСЛИТЕРАЦИЯ]: Латинский транслит ФИО ('Vasiliev Georgiy Pavlovich')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 5.7 [ТРАНСЛИТЕРАЦИЯ]: Латинский транслит ФИО ('Vasiliev Georgiy Pavlovich')", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const translitName = "Vasiliev Georgiy Pavlovich";
 		const response = await app.inject({
@@ -337,8 +346,8 @@ describe("PROSECUTOR 2: ПЯТАЯ ВОЛНА (EXTREME DISTORTIONS & 5-THREAD ME
 	// ФРОНТ 2: 5-ПОТОЧНАЯ КРУГОВАЯ ГОНКА СЛИЯНИЯ (CIRCULAR MERGE RACE)
 	// =========================================================================
 
-	test("ВЕКТОР 5.8 [ГОНКА 5 ПОТОКОВ]: Циклическое слияние 3 карт (A->B, B->C, C->A, C->A, B->C)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 5.8 [ГОНКА 5 ПОТОКОВ]: Циклическое слияние 3 карт (A->B, B->C, C->A, C->A, B->C)", async () => {
+		assert.ok(databaseAvailable, "База данных недоступна");
 
 		const nodeAId = fixtureUuid(FIXTURE, 20);
 		const nodeBId = fixtureUuid(FIXTURE, 21);

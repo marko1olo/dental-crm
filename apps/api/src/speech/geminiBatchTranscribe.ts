@@ -1,5 +1,14 @@
 import type { DentalSpecialty } from "@dental/shared";
 import {
+	assertAiPrivacyAllowsOutbound,
+	getActiveAiPrivacyContext,
+	isValidPrivacyOrgUuid,
+	normalizeAiPrivacyMode,
+	recordAiUsage,
+	resolveCurrentOrganizationId,
+	withAiOutboundGuard,
+} from "../ai/privacy/index.js";
+import {
 	extractResponseErrorMessage,
 	isPlainRecord,
 	parseResponseJsonSafe,
@@ -48,6 +57,9 @@ export interface GeminiBatchTranscribeInput {
 	customPrompt?: string | null | undefined;
 	apiKey?: string | undefined;
 	timeoutMs?: number | undefined;
+	organizationId?: string | null | undefined;
+	userId?: string | null | undefined;
+	skipOutboundGuard?: boolean | undefined;
 }
 
 export interface GeminiBatchTranscribeResult {
@@ -439,12 +451,62 @@ export async function transcribeGeminiBatch(
 		);
 	}
 
+	const model = getGeminiBatchModel();
+	const privacyEndpoint = "https://generativelanguage.googleapis.com";
+	if (input.skipOutboundGuard !== true) {
+		const orgId = resolveCurrentOrganizationId(input.organizationId);
+		if (orgId && isValidPrivacyOrgUuid(orgId)) {
+			return withAiOutboundGuard(
+				{
+					organizationId: orgId,
+					userId: input.userId ?? null,
+					provider: "google",
+					model,
+					baseUrl: privacyEndpoint,
+					feature: "speech_batch_transcribe",
+					isByok: Boolean(input.apiKey),
+					hasByokKey: Boolean(input.apiKey),
+					estimatedRequestedTokens: 500,
+					reserve: true,
+				},
+				async (guard) => {
+					const result = await executeGeminiBatchRequest(input, model);
+					await recordAiUsage({
+						organizationId: orgId,
+						userId: input.userId ?? null,
+						provider: "google",
+						model,
+						feature: "speech_batch_transcribe",
+						privacyMode: guard.policy.privacyMode,
+						isByok: guard.isByok,
+						audioSeconds: Math.max(1, Math.round((result.durationMs ?? 5_000) / 1000)),
+						costBucket: "voice_stt",
+						reservationId: guard.quota.reservationId,
+					});
+					return result;
+				},
+			);
+		}
+		const activeMode =
+			getActiveAiPrivacyContext()?.privacyMode ??
+			normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE);
+		if (activeMode === "disabled" || activeMode === "rf_only") {
+			assertAiPrivacyAllowsOutbound(activeMode, "google", privacyEndpoint);
+		}
+	}
+
+	return executeGeminiBatchRequest(input, model);
+}
+
+async function executeGeminiBatchRequest(
+	input: GeminiBatchTranscribeInput,
+	model: string,
+): Promise<GeminiBatchTranscribeResult> {
 	const mimeType = normalizeAudioMimeType(input.mimeType);
 	const language = input.language || "ru";
 	const diarization = input.diarization !== false;
 	const wordTimestamps = input.wordTimestamps !== false;
 	const timeoutMs = input.timeoutMs ?? geminiBatchTimeoutMs();
-	const model = getGeminiBatchModel();
 
 	const systemPrompt = buildBatchTranscriptionPrompt({
 		language,
