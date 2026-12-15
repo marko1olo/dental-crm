@@ -25,9 +25,11 @@ import {
 	getBaseline,
 	HARD_ZERO_RULES,
 	isTestFile,
+	RULE_GUIDANCE,
 	saveBaseline,
 	scanUppercaseButtons,
 } from "../quality-ratchet.mjs";
+import { detectMatchingManifestoKeys } from "../manifests/failure-manifestos.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -404,5 +406,26 @@ test("scanTestSource: strictly flags silent guard bails, swallowed assertions, t
 	assert.ok(
 		rules.has("test-source-grep"),
 		`Детектор обязан ловить \`fs.readFileSync().includes()\` вместо живого импорта и вызова! Найдено: ${[...rules].join(", ")}`,
+	);
+});
+
+test("RULE_GUIDANCE covers all DEBT_RULES and failures route adaptively to domain manifestos", () => {
+	for (const rule of DEBT_RULES) {
+		const guidance = RULE_GUIDANCE[rule];
+		assert.ok(guidance, `Для правила '${rule}' в quality-ratchet.mjs отсутствует RULE_GUIDANCE (агент не получит ПОЧЕМУ ОПАСНО + КАК ЧИНИТЬ)!`);
+		assert.ok(guidance.title && guidance.title.length >= 10, `${rule}: пустой title`);
+		assert.ok(guidance.why && guidance.why.length >= 30, `${rule}: слишком сухое/короткое объяснение why`);
+		assert.ok(guidance.fix && guidance.fix.length >= 30, `${rule}: слишком сухой алгоритм fix`);
+	}
+
+	assert.deepEqual(
+		detectMatchingManifestoKeys("QUALITY RATCHET\ntest-source-grep: 1 > 0"),
+		["FAKE_OR_WEAK_TESTS", "TYPE_RATCHET"],
+		"Регрессия test-source-grep в quality-ratchet обязана активировать FAKE_OR_WEAK_TESTS + TYPE_RATCHET!",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("QUALITY RATCHET\nfloat-money-division: 1 > 0"),
+		["FINANCE_MONEY_AND_LEDGER", "TYPE_RATCHET"],
+		"Регрессия float-money-division в quality-ratchet обязана активировать FINANCE_MONEY_AND_LEDGER + TYPE_RATCHET!",
 	);
 });

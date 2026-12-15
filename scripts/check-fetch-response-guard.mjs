@@ -49,6 +49,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const require_ = createRequire(import.meta.url);
 const ts = require_("typescript");
@@ -338,6 +339,9 @@ export function runFetchResponseGuard() {
 				"Если ответ проверяется в другом месте — внесите запись в ALLOWED " +
 				"в этом файле с указанием, где именно.",
 		);
+		printFailureManifesto("FETCH_AND_IO_BOUNDARIES", {
+			details: `Непроверенных fetch(): ${findings.length}; без распаковки DTO-конверта Fastify: ${envelopeViolations.length}.`,
+		});
 		return 1;
 	}
 

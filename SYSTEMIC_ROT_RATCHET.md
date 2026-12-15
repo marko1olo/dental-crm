@@ -228,6 +228,9 @@
   4. `DF-BUG-04` (**Скрытый Склад у кресел & Перегруз `#schedule`**): `InventoryToolbarIdentity.tsx:37-53` прячет трансферы у кресел в однофилиальных клиниках за `isMultiBranch && !isSoloDoctor` (`W63` / `H-35`), `ScheduleGridDesktopLayout.tsx:49-52` держит 3 колонки (`isCockpitOpen` default `true`, нет Swap/истории переносов/отложенных без даты) (`W62` / `H-34`).
   5. `DF-BUG-05` (**Слепые KPI Лаборатории**): `LabOrdersFilterBar.tsx:32` скрывает 4 счётчика за `hidden 2xl:flex` (не видно на `1366–1440px`) → `W65` (`H-37`).
 
+### ROT-022: Нарушения `check:test-safety` в старых тестах (`23` находки `setupMockDom`/`createRoot`, вскрыто `2026-12-15`)
+- **Статус:** 🔴 OPEN (`npm run check:test-safety` падает по 23 строкам вне `TEST_SAFETY_ALLOWLIST` в `w07rScheduleRedesignAndSwap6G.test.tsx`, `w07ScheduleApiAndDraftIntegrity6G.test.tsx`, `doctorShiftRoleSeparation.test.tsx`, `denteChartsSystem.test.tsx`). Перевести на чистую логику / `renderToStaticMarkup` (не раздувать allowlist вслепую!).
+
 ---
 
 ## 📊 ТРЕКЕР МЕТРИК (ОБНОВЛЯЕТСЯ ПРИ КАЖДОМ СРЕЗЕ)

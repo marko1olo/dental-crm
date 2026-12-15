@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -241,6 +242,11 @@ function main() {
 	}
 
 	if (!report.ok) {
+		if (!jsonMode) {
+			printFailureManifesto("BUNDLE_AND_SCRIPTS_BUDGET", {
+				details: `initialEntryJsGzip=${report.totalInitialJsGzipKb} KB (лимит ${(report.maxInitialEntryGzipBytes / 1024).toFixed(0)} KB), forbiddenDeps=${report.forbiddenFindings.length}`,
+			});
+		}
 		process.exitCode = 1;
 	}
 }

@@ -51,7 +51,7 @@ import {
 	scanProductionSource,
 	scanTestSource,
 } from "./lib/code-health-ast.mjs";
-import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
+import { printAdaptiveFailureDiagnosis } from "./manifests/failure-manifestos.mjs";
 
 export { collectFiles, isTestFile };
 
@@ -370,11 +370,146 @@ const LABELS = {
 	"test-unsafe-double-cast": "as unknown as / as any fake stub cast in test",
 };
 
-const RULE_GUIDANCE = {
+export const RULE_GUIDANCE = {
+	"documented-swallow": {
+		title: "ДОКУМЕНТИРОВАННОЕ ПОДАВЛЕНИЕ ОШИБКИ (`swallow-ok`)",
+		why: "Если причина `swallow-ok` устарела или прикрывает критичный сбой сети/БД/ККТ — клиника потеряет данные без следа в логах.",
+		fix: "Убедитесь, что `swallow-ok` стоит только на заведомо необязательной телеметрии/подчистке и сопровождается реальным логом, а не маскирует сбой оплаты или записи.",
+	},
+	"explicit-any": {
+		title: "ЗАПРЕЩЁННЫЙ `any` (ВРЕД ТИПАМ И ДЕНЕЖНЫМ/МЕДИЦИНСКИМ DTO)",
+		why: "Каждый `any` полностью выключает TypeScript: в `amountKopecks` молча прилетает float/null, в статус зуба — строка, а при рефакторинге схемы компилятор промолчит и UI упадёт на приёме.",
+		fix: "Объявите явный TypeScript-интерфейс или `z.infer<typeof schema>`, а для неизвестного входа используйте `unknown` + type guard / Zod `.safeParse()`.",
+	},
+	"z-any": {
+		title: "ZOD `z.any()` ПРОПУСКАЕТ МУСОР И ИНЪЕКЦИИ",
+		why: "`z.any()` отключает валидацию на границе HTTP/IPC/JSON, пропуская произвольные поля и типы мимо контракта Fastify.",
+		fix: "Замените `z.any()` на строгую `z.object(...).strict()`, `z.unknown()` или дискриминированный `z.union`.",
+	},
+	"double-cast": {
+		title: "СЛЕПОЙ ДВОЙНОЙ КАСТ (`as unknown as T` / `as any as T`) В ПРОД-КОДЕ",
+		why: "Двойной каст обманывает компилятор: реальная структура ответа сервера/БД/IPC больше не проверяется — в рантайме поле оказывается `undefined`.",
+		fix: "Уберите каст; распарсите данные через `unwrapApiEnvelope` + Zod `.safeParse()` или честный runtime type guard.",
+	},
+	"as-never": {
+		title: "ОБХОД ТИПОВ ЧЕРЕЗ `as never`",
+		why: "`as never` скрывает несовместимость сигнатур или пропущенный вариант enum/union, ломая вызов в бою.",
+		fix: "Исправьте исходный интерфейс/обобщение (`FastifyRequest<...>`, `Record<Key, Val>`), либо добавьте явный exhaustive check.",
+	},
+	"record-cast": {
+		title: "СЛЕПОЙ КАСТ В `as Record<string, unknown>`",
+		why: "Без runtime-проверки `typeof v === 'object' && v !== null && !Array.isArray(v)` каст на массиве/примитиве/null проходит молча и падает позже.",
+		fix: "Используйте общий helper `isPlainRecord(val)` или `z.record(z.unknown()).safeParse(val)`.",
+	},
+	"type-assertion": {
+		title: "СЛЕПОЕ ПРИВЕДЕНИЕ ТИПОВ (`as T`) ВМЕСТО ВАЛИДАЦИИ НА ГРАНИЦЕ I/O",
+		why: "Замаскированный `res.json() as Patient`, `JSON.parse(...) as Config` или `req.body as Payload` пропускает битые/изменённые поля в состояние без ошибки и взрывается у врача в карточке.",
+		fix: "Для `req.*` используйте `FastifyRequest<{ Body: ...; Params: ...; Querystring: ... }>`; для `fetch`/JSON/IPC — `unwrapApiEnvelope` + Zod `.safeParse()` или сужение через `in` / `??`.",
+	},
+	"non-null-assertion": {
+		title: "ОПЕРАТОР `!` (NON-NULL ASSERTION) — ОТЛОЖЕННЫЙ `TypeError` У КРЕСЛА",
+		why: "Знак `!` утверждает «тут точно не null/undefined» без единой проверки в рантайме. На пустой БД, отмене запроса или редком зубе приложение падает белым экраном.",
+		fix: "Замените `x!` на ранний `if (!x) return` / `throw`, опциональную цепочку `?.` или явный фолбэк `??`.",
+	},
+	"ts-suppression": {
+		title: "ДИРЕКТИВЫ `@ts-ignore` / `@ts-expect-error` / `@ts-nocheck` ЗАТЫКАЮТ КОМПИЛЯТОР",
+		why: "Отключение проверки типов прячет сломанные контракты и `exactOptionalPropertyTypes` при смене схем в `@dental/shared`.",
+		fix: "Удалите комментарий подавления и почините тип в корне: для опциональных полей с `undefined` объявляйте `prop?: T | undefined;`.",
+	},
+	"linter-suppression": {
+		title: "ПОДАВЛЕНИЕ ПРАВИЛ ЛИНТЕРА (`biome-ignore` / `eslint-disable`)",
+		why: "Вместо устранения причины подавление консервирует гниль (лишние хуки, зависимости эффекта или утечки) в продакшене.",
+		fix: "Удалите suppress-комментарий и перепишите проблемный блок по правилам React 19 / TypeScript.",
+	},
+	"empty-catch": {
+		title: "ПУСТОЙ БЛОК `catch {}` — МОЛЧАЛИВОЕ ПРОГЛАТЫВАНИЕ СБОЕВ",
+		why: "Когда база, ККТ, сеть или парсер падают, пустой `catch {}` прячет ошибку: врач думает, что всё сохранилось, а данные потеряны и в логах пусто.",
+		fix: "Логируйте через `request.log.warn` / клиентский логгер с кодом контекста и отдавайте честную ошибку/тост с повтором (или бросайте выше).",
+	},
+	"silent-catch": {
+		title: "ТИХИЙ `catch` БЕЗ ЛОГА, ОШИБКИ И `throw`",
+		why: "Возврат `null`/`[]`/`false` из `catch` без логирования маскирует 500/403/42501 RLS, превращая аварию клиники в «пустой список пациентов».",
+		fix: "Добавьте структурный лог (`safeLogError` / `request.log.warn` / `clientLogger`) и либо пробросьте ошибку, либо покажите явное состояние отказа пользователю.",
+	},
+	"swallowed-promise": {
+		title: "ТИХОЕ ПОДАВЛЕНИЕ PROMISE (`.catch(() => null / [] / {})`)",
+		why: "На сбое сети `.catch(() => null)` обнуляет склад/техкарты/балансы до получения `res.ok`, создавая иллюзию успешного ответа с пустотой.",
+		fix: "Уберите `.catch(() => ...)` перед `try/catch`; проверяйте `if (!res.ok)` и показывайте явную ошибку с кнопкой повтора.",
+	},
+	"console-noise": {
+		title: "СЫРЫЕ `console.log`/`debug` В ПРОД-КОДЕ",
+		why: "Сырой `console.log` мимо структурного логгера может слить ПДн/телефоны/диагнозы в stdout (нарушение Zero-PHI / 152-ФЗ) и замусорить логи Electron.",
+		fix: "Используйте `request.log` / `fastify.log` на сервере или `clientLogger` / Zero-PHI logger на клиенте.",
+	},
+	"prod-imports-test-code": {
+		title: "ПРОД-КОД ИМПОРТИРУЕТ ТЕСТОВЫЙ МОДУЛЬ",
+		why: "Продуктовая сборка Vite / API ломается или втягивает фикстуры/секреты тестов в боевую поставку.",
+		fix: "Вынесите общие типы/утилиты в боевой модуль или `@dental/shared`, удалив импорт из `*.test.*`/`__tests__`.",
+	},
+	"test-env-sniff": {
+		title: "В ПРОД-КОДЕ ОБНАРУЖЕН ОБХОД ПО `NODE_ENV === 'test'`",
+		why: "Секретные лазейки и фейковые токены вроде `allowDevBypass` при изменении env превращаются в критические уязвимости аутентификации и RLS в клинике.",
+		fix: "Используйте явный Dependency Injection (передавайте опции/адаптер в параметрах) вместо ветвления по `NODE_ENV` в роутах, сервисах и демонах.",
+	},
+	"float-money-division": {
+		title: "РУЧНОЕ ДЕЛЕНИЕ ДЕНЕГ `/ 100` (FLOAT-БОМБА В UI)",
+		why: "IEEE 754 float ломает копейки при сплит-оплатах, скидках и фискализации.",
+		fix: "Храните суммы в `*Kopecks` (`bigint`/`number` целых копеек) и форматируйте исключительно через `formatKopecksToRub()` из `@dental/shared/src/money.ts`.",
+	},
+	"uppercase-button": {
+		title: "КАПСЛОК НА КНОПКАХ/ЧИПАХ/ТАБАХ (МАНДАТ 8d / 8am)",
+		why: "Текст ВЕРХНИМ РЕГИСТРОМ на кнопках и табах кликает в глаза, ломает ширину узких колонок и мобильного интерфейса (клиппинг `...`).",
+		fix: "Переведите в спокойный Sentence case (`Сохранить план`), удалив `uppercase` и `text-transform: uppercase`.",
+	},
+	"test-no-assertion": {
+		title: "ПУСТОЙ ТЕСТ БЕЗ ЕДИНОЙ ПРОВЕРКИ (`assert`/`expect` ОТСУТСТВУЕТ)",
+		why: "Такой тест всегда зелёный — он не доказывает вообще ничего, даже если тестируемая функция молча вернула неверные копейки или пустой массив.",
+		fix: "Добавьте чёткие `assert.deepEqual` / `assert.equal` / `assert.rejects` по реальному выходу и ошибкам SUT.",
+	},
 	"test-weak-only": {
 		title: "ТЕСТ СОДЕРЖИТ ТОЛЬКО СЛАБЫЕ ПРОВЕРКИ (Часть 6Г — Запрет пустышек)",
 		why: "Проверки вроде toBeDefined(), toBeTruthy(), toBeTypeOf('function'), fn.name, arr.length >= 0 или res.status < 500 не проверяют ни бизнес-логику, ни значения. Даже если расчёт копеек или RBAC сломаются — такой тест останется зелёным.",
 		fix: "Замените пустышки на предметные проверки результатов реального вызова SUT: точные суммы в копейках, поля ответа, статус-коды (403/422/200), SQL-эффекты и граничные негативные кейсы.",
+	},
+	"test-tautology": {
+		title: "ТАВТОЛОГИЯ В ТЕСТЕ (`true === true` / `x === x`)",
+		why: "Проверка, которая математически не способна упасть ни при какой поломке кода, — это имитация тестирования.",
+		fix: "Сравните реальный вывод функции проекта (`SUT(...)`) с независимо посчитанным ожидаемым результатом.",
+	},
+	"test-phantom-no-sut": {
+		title: "ФАНТОМНЫЙ ТЕСТ БЕЗ ВЫЗОВА БОЕВОГО КОДА ПРОЕКТА",
+		why: "Тест сравнивает локальные JS-литералы или переписанные копии формул внутри самого `.test.ts` файла и никогда не падает при поломке реального сервиса/компонента.",
+		fix: "Импортируйте и вызывайте реальную функцию/хук/роут/компонент из `packages/shared`, `apps/api` или `apps/web`, проверяя его реальный вывод и ошибки.",
+	},
+	"test-skipped": {
+		title: "ОТКЛЮЧЁННЫЙ ТЕСТ (`it.skip` / `test.skip` / `.todo`) — ЖЁСТКИЙ 0",
+		why: "Скип упавшего теста вместо починки скрывает реальную регрессию.",
+		fix: "Разберите причину падения по цепочке до корня, почините код или актуализируйте честный тест и удалите `.skip`.",
+	},
+	"test-only-left": {
+		title: "ОСТАВЛЕН `.only()` В ТЕСТЕ — ОТКЛЮЧИЛ ВСЕ ОСТАЛЬНЫЕ СЬЮТЫ",
+		why: "Забытый `test.only`/`it.only` тихо пропускает 99% проверок файла, делая зелёный отчёт фальшивкой.",
+		fix: "Удалите `.only` и перезапустите весь тестовый файл целиком.",
+	},
+	"test-size-assertion": {
+		title: "ЗАМЕР КОЛИЧЕСТВА СТРОК ИСХОДНИКА ВМЕСТО ТЕСТИРОВАНИЯ ПОВЕДЕНИЯ",
+		why: "Тест `lines.length <= N` проверяет размер текста вместо логики и не ловит ни одного реального бага.",
+		fix: "Удалите проверку длины файла и проверьте поведение извлечённых модулей и их контракты.",
+	},
+	"test-source-grep": {
+		title: "`fs.readFileSync().includes(...)` ВМЕСТО РЕАЛЬНОГО ЗАПУСКА КОДА (ЧАСТЬ 6Г)",
+		why: "Греп строки в исходнике остаётся зелёным даже когда функция сломана, закомментирована или не вызывается в рантайме.",
+		fix: "Импортируйте реальный модуль/Fastify/компонент (`renderToStaticMarkup`) и проверьте его работу вживую; для AST-проверок используйте AST-инспекторы.",
+	},
+	"test-swallowed-assertion": {
+		title: "`assert`/`expect` СПРЯТАН ВНУТРИ `try { ... } catch {}`",
+		why: "Когда внутри `try` срабатывает исключение или падает `assert`, пустой `catch` глушит падение и тест проходит зелёным!",
+		fix: "Вынесите `assert` наружу либо используйте `await assert.rejects(() => fn(), /expected/)`.",
+	},
+	"test-self-mock": {
+		title: "ТЕСТ МОКАЕТ САМ ТЕСТИРУЕМЫЙ МОДУЛЬ (`vi.mock` SUT)",
+		why: "Если тестируемый модуль подменён моком, тест проверяет придуманную заглушку вместо реального кода приложения.",
+		fix: "Мокайте только внешний сетевой транспорт/таймер на границе, но никогда не сам тестируемый сервис или компонент.",
 	},
 	"test-early-return-guard": {
 		title: "РАННИЙ ВЫХОД В ТЕСТЕ (`if (...) return;`) БЕЗ ASSERT (ТИХИЙ САБОТАЖ 6Г)",
@@ -385,11 +520,6 @@ const RULE_GUIDANCE = {
 		title: "НЕБЕЗОПАСНЫЙ ДВОЙНОЙ КАСТ (`as unknown as T` / `as any`) В ТЕСТЕ",
 		why: "Подмена полного доменного контракта (`Dashboard`, `AppLogicContextType`) обрезанной заглушкой через `as unknown as` отключает TypeScript-проверку: при переименовании `balanceRub -> balanceKopecks` или добавлении обязательного `organizationId` тест продолжает собираться на мёртвых полях.",
 		fix: "Вынесите типобезопасную фабрику тестовых фикстур (`makeTestPatient()`, `makeTestContext()`), строго удовлетворяющую реальному интерфейсу из `@dental/shared`, либо передавайте минимальный реальный проп в тестируемый субкомпонент.",
-	},
-	"test-phantom-no-sut": {
-		title: "ФАНТОМНЫЙ ТЕСТ БЕЗ ВЫЗОВА БОЕВОГО КОДА ПРОЕКТА",
-		why: "Тест сравнивает локальные JS-литералы или переписанные копии формул внутри самого `.test.ts` файла и никогда не падает при поломке реального сервиса/компонента.",
-		fix: "Импортируйте и вызывайте реальную функцию/хук/роут/компонент из `packages/shared`, `apps/api` или `apps/web`, проверяя его реальный вывод и ошибки.",
 	},
 };
 
@@ -529,12 +659,15 @@ function runCli() {
 		}
 	}
 	if (failed) {
-		printFailureManifesto("TYPE_RATCHET", {
-			details: [
-				...integrity.violations,
-				...evaluation.regressions.map((r) => `${labelOf(r.rule)}: ${r.current} > ${r.limit}`),
-				...evaluation.floorBreaches.map((b) => `floor ${b.key}: ${b.current} < ${b.floor}`),
-			].join("; "),
+		const failureDetails = [
+			...integrity.violations,
+			...evaluation.regressions.map((r) => `${r.rule} (${labelOf(r.rule)}): ${r.current} > ${r.limit}`),
+			...evaluation.floorBreaches.map((b) => `floor ${b.key}: ${b.current} < ${b.floor}`),
+			...(failedToParse.length > 0 ? [`unparsed files: ${failedToParse.map((f) => f.file).join(", ")}`] : []),
+		];
+		const signalText = ["QUALITY RATCHET", ...failureDetails].join("\n");
+		printAdaptiveFailureDiagnosis(signalText, {
+			details: failureDetails.join("; "),
 		});
 		process.exit(1);
 	}

@@ -15,6 +15,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -447,6 +448,9 @@ async function main() {
 			console.error(`  - [${err.code}] ${err.locale} | ${err.key}`);
 			console.error(`    ${err.message}\n`);
 		}
+		printFailureManifesto("I18N_PARITY", {
+			details: `Нарушения словарей i18n/ICU/8zg: ${report.errors.length} (локалей: ${report.stats.localesChecked}).`,
+		});
 		process.exit(1);
 	}
 

@@ -603,4 +603,40 @@ test("detectMatchingManifestoKeys and buildAdaptiveDiffCoaching route failures t
 	assert.match(multiCoaching, /ПРОТИВ ПЕРЕБИТЫХ ПРОВОДОВ/);
 	assert.match(multiCoaching, /ПРОТИВ ФЕЙК-ТЕСТОВ 6Г/);
 	assert.match(multiCoaching, /ДЕНЬГИ 8bm/);
+
+	assert.deepEqual(
+		detectMatchingManifestoKeys("OpenAPI or SDK artifacts are out of date"),
+		["OPENAPI_CONTRACT_DRIFT"],
+		"Дрифт OpenAPI обязан маршрутизироваться в OPENAPI_CONTRACT_DRIFT.",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("Ответ fetch не проверен до разбора тела / unwrapApiEnvelope"),
+		["FETCH_AND_IO_BOUNDARIES"],
+		"Сбой проверки fetch/envelope обязан маршрутизироваться в FETCH_AND_IO_BOUNDARIES.",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("check-route-factories rawHttpRoutes=2 withSuperuserBypass"),
+		["ROUTE_FACTORIES_AND_RLS"],
+		"Нарушения routeFactories/withSuperuserBypass обязаны открывать ROUTE_FACTORIES_AND_RLS.",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("MAX_INITIAL_ENTRY_GZIP_BYTES exceeded by recharts"),
+		["BUNDLE_AND_SCRIPTS_BUDGET"],
+		"Превышение бюджета бандла/скриптов обязано открывать BUNDLE_AND_SCRIPTS_BUDGET.",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("check:test-safety setupMockDom --test-timeout=0"),
+		["TEST_SAFETY_AND_HOST_LIMITS"],
+		"Нарушения check:test-safety обязаны открывать TEST_SAFETY_AND_HOST_LIMITS.",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("check:med-device-redlines EDENTULOUS_REFERENCE_PROFILES"),
+		["SECURITY_AND_MED_REDLINES"],
+		"Нарушения РЗН/лицензий обязаны открывать SECURITY_AND_MED_REDLINES.",
+	);
+	assert.deepEqual(
+		detectMatchingManifestoKeys("check:i18n MISSING_TRANSLATION_KEY ICU_PLACEHOLDER"),
+		["I18N_PARITY"],
+		"Сбой словарей i18n обязан открывать I18N_PARITY.",
+	);
 });

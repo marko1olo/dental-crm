@@ -17,6 +17,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -182,10 +183,20 @@ function main() {
 
 	if (isReport) return;
 	if (b7bViolations.length > 0 || actionLinksViolation.length > 0) {
+		if (!isJson) {
+			printFailureManifesto("ROUTE_FACTORIES_AND_RLS", {
+				details: `Возврат withSuperuserBypass в зачищенный периметр B7B: нарушений ${b7bViolations.length + actionLinksViolation.length}.`,
+			});
+		}
 		process.exitCode = 1;
 		return;
 	}
 	if (isStrict && outsideResolverHits.length > 0) {
+		if (!isJson) {
+			printFailureManifesto("ROUTE_FACTORIES_AND_RLS", {
+				details: `--strict: найдено ${outsideResolverHits.length} вызовов withSuperuserBypass вне publicTokenResolver.ts.`,
+			});
+		}
 		process.exitCode = 1;
 	}
 }

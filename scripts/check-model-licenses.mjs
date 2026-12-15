@@ -16,6 +16,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 export const ALLOWED_MODEL_LICENSES = new Set([
 	"Apache-2.0",
@@ -208,6 +209,9 @@ if (isDirectCli) {
 		for (const v of result.violations) {
 			console.error(`  - [${v.code}] ${v.path}: ${v.message}`);
 		}
+		printFailureManifesto("SECURITY_AND_MED_REDLINES", {
+			details: `Нарушения лицензий/SHA-256 ML-моделей (MINE-11): ${result.violations.length} нарушений.`,
+		});
 		process.exit(1);
 	}
 	console.log(

@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -107,6 +108,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
 		console.error(
 			`Scripts count ${result.totalScripts} exceeds MAX_SCRIPTS_CEILING (${result.maxCeiling})`,
 		);
+	}
+	if (!result.ok) {
+		printFailureManifesto("BUNDLE_AND_SCRIPTS_BUDGET", {
+			details: `scripts/: ${result.totalScripts}/${result.maxCeiling}, missingRefs=${result.missingReferenced.length}, disposable=${result.disposableUnreferenced.length}`,
+		});
 	}
 	process.exit(result.ok ? 0 : 1);
 }

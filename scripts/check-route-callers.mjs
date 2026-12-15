@@ -48,6 +48,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 import {
 	buildTopology,
 	callSitesOf,
@@ -1433,7 +1434,23 @@ if (multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS) {
 	);
 }
 
-if (exitCode === 0) {
+if (newDead.length > 0 || multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS) {
+	const summaryParts = [];
+	if (newDead.length > 0) summaryParts.push(`новых сирот без потребителя: ${newDead.length}`);
+	if (fixedDead.length > 0) summaryParts.push(`закрытых долгов к удалению из KNOWN_DEAD_ROUTES: ${fixedDead.length}`);
+	if (multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS) {
+		summaryParts.push(`клиентских дублей сверх лимита (${multipleImplementations.length} > ${MAX_MULTIPLE_IMPLEMENTATIONS})`);
+	}
+	printFailureManifesto("ORPHAN_ROUTES", {
+		details: summaryParts.join("; "),
+	});
+} else if (fixedDead.length > 0) {
+	console.error("");
+	console.error("🎯 ОТЛИЧНАЯ РАБОТА, НО ФИНАЛЬНЫЙ ШАГ ОБЯЗАТЕЛЕН (ХРАПОВИК ИДЁТ ТОЛЬКО ВНИЗ!):");
+	console.error(`   Ты сжёг ${fixedDead.length} мёртвых/дублирующих маршрутов (новых сирот: 0).`);
+	console.error("   1. Удали перечисленные выше ключи из KNOWN_DEAD_ROUTES (scripts/check-route-callers.mjs) и снизь потолок в routeTopologyAndLiveCallers6G.test.mjs.");
+	console.error("   2. Обнови счётчики в 05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md и пересобери `npm run openapi:generate`.\n");
+} else {
 	console.log("");
 	console.log("✅ Долг не вырос. Храповик пройден.");
 }

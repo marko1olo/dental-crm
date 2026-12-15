@@ -14,6 +14,7 @@
 
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { extname, join } from "node:path";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const SCAN_DIRS = ["apps", "packages", "scripts"];
 
@@ -193,6 +194,9 @@ if (violations.length > 0) {
 		console.error(`    Фрагмент: ${v.text}`);
 		console.error(`    Правило:  ${v.rule}\n`);
 	}
+	printFailureManifesto("TEST_SAFETY_AND_HOST_LIMITS", {
+		details: `Нарушений защиты памяти/таймаутов тестов: ${violations.length} (setupMockDom/createRoot или нет --max-old-space-size / --test-timeout).`,
+	});
 	process.exit(1);
 }
 

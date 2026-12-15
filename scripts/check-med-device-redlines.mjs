@@ -21,6 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 export const DEFAULT_SCAN_ROOTS = [
 	"apps/api/src/routes/imaging",
@@ -165,6 +166,9 @@ if (isDirectCli) {
 			console.error(`  - [${v.ruleId}] ${v.path}:${v.line} -> ${v.message}`);
 			console.error(`      ${v.snippet}`);
 		}
+		printFailureManifesto("SECURITY_AND_MED_REDLINES", {
+			details: `Запрещённые СППВР/РЗН формулировки (MINE-10): ${result.violations.length} нарушений в imaging/radiology/website.`,
+		});
 		process.exit(1);
 	}
 	console.log(

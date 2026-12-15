@@ -134,22 +134,152 @@ export const FAILURE_MANIFESTOS = {
 
 	ORPHAN_ROUTES: {
 		title: "NO-ORPHAN-ROUTE & CLOSED-CIRCUIT API GUARDIAN (МАНДАТ 8bf / 05C / ЗАКОН ЗАМКНУТОСТИ)",
-		summary: "Обнаружены перебитые провода (сирота сервера, битый URL/метод клиента 404/405, рост дублей fetch или подлог списка долга KNOWN_DEAD_ROUTES / KNOWN_MISSING).",
+		summary: "Обнаружены перебитые провода: сирота на сервере, битый URL/метод клиента (404/405), рост дублей fetch() или попытка дописать долг в KNOWN_DEAD_ROUTES / knownDebtLists.ts.",
+		firstErrorRule:
+			"НЕ ГАДАЙ И НЕ ЗАТЫКАЙ ГЕЙТ! Если маршрут красный — значит либо клиент бьёт мимо живого Fastify (в клинике это 404 и пустой экран), либо на сервере брошен огрызок без UI/тестов, либо размножается 2FP-дубль мимо RLS/RBAC!",
 		clinicalDanger:
-			"«Маршрут-сирота» и «битый вызов» — это перебитые провода под капотом: UI зовёт несуществующий путь или не тот HTTP-метод и тихо теряет запись врача, " +
-			"на сервере гниёт забытый 2FP-дубль мимо FORCE RLS / RBAC, либо фича брошена как 'бумажный DONE' без UI-потребителя.",
+			"«Маршрут-сирота» и «битый вызов» — это оборванные провода под капотом: врач нажимает кнопку, UI зовёт старый или выдуманный URL, глотает 404 в тихом catch — и запись, снимок или платёж бесследно пропадают. " +
+			"А забытый 2FP-алиас (/api/v1/*, /api/clinical/*) остаётся дырой в RBAC и FORCE RLS после правки основного маршрута.",
 		rottenPatchWarning:
-			"ТОТАЛЬНЫЙ БАН НА ПОДЛОГ ХРАПОВИКА: категорически запрещено вписывать новые маршруты/долги в KNOWN_DEAD_ROUTES, KNOWN_MISSING или KNOWN_METHOD_MISMATCH! " +
-			"Запрещено плодить path-алиасы (/api/v1/*, /api/clinical/*), дублировать fetch() мимо *Api.ts или прятать URL в непрослеживаемый fetch(url).",
+			"ТОТАЛЬНЫЙ БАН НА ПОДЛОГ ХРАПОВИКА: категорически запрещено дописывать новые маршруты/долги в KNOWN_DEAD_ROUTES, KNOWN_MISSING или KNOWN_METHOD_MISMATCH либо поднимать MAX_MULTIPLE_IMPLEMENTATIONS! " +
+			"Это автоматически режется pre-commit (check:diff) и считается прямым саботажем.",
 		contrast: {
-			rotten: "Оставил серверный роут без клиента / сломал путь в UI / скопировал fetch() в 5-й файл / дописал долг в KNOWN_DEAD_ROUTES или KNOWN_MISSING.",
-			canonical: "Провёл 3× проверку (batch_search/05C -> 1 канонический *Api.ts <-> 1 роут -> check:route-callers --live & check:diff) + по-бойскаутски снёс -1..5 соседних сирот/дублей.",
+			rotten: "Оставил новый роут без клиента / сломал URL или query в UI / скопировал fetch() в ещё один компонент / дописал хвост в KNOWN_DEAD_ROUTES или knownDebtLists.ts.",
+			canonical: "Провёл 3× проверку (batch_search + 05C + trace_path -> ровно 1 *Api.ts <-> 1 канонический роут -> check:route-callers --live & webCallsExistingRoutes) + по-бойскаутски снёс 1..5 соседних сирот/2FP-дублей.",
 		},
 		remediationSteps: [
-			"1. Проверь ОДНОВРЕМЕННО оба направления: Server -> Client (check:route-callers) и Client -> Server (webCallsExistingRoutes / check:diff).",
-			"2. Подключи внутренний роут в единый *Api.ts -> боевой UI / electron / android (либо классифицируй внешний вебхук в scripts/lib/route-topology.mjs).",
-			"3. Если на клиенте битый URL/метод или дубли fetch() — почини вызов / сведи все места в 1 метод *Api.ts; старый 2FP-алиас удали (git rm / route delete).",
-			"4. Boy-Scout (05C): попутно закрой -1..5 соседних сирот/дублей в домене, удали закрытые ключи из KNOWN_DEAD_ROUTES / knownDebtLists.ts и обнови 05C + openapi:generate.",
+			"1. Проверь ОБА направления сразу: Server -> Client (`node scripts/check-route-callers.mjs --live`) и Client -> Server (`webCallsExistingRoutes.test.ts`).",
+			"2. Если новый/изменённый серверный роут: в том же пакете подключи его в единый `*Api.ts` -> боевой UI / Electron / Android (или явно классифицируй внешний вебхук в `scripts/lib/route-topology.mjs` `classifySurface()`).",
+			"3. Если это старый 2FP-алиас: найди всех вызывающих в `apps/web`, `electron`, `android`, `apps/cloud-relay`, `bin`, `packages`, переведи их + старые тесты на канонический URL и удали дубль.",
+			"4. Если на клиенте битый URL/метод или дубли fetch(): почини путь/метод 1:1 к серверному Zod `.strict()` и сведи все вызовы в 1 метод `*Api.ts`.",
+			"5. Бойскаут (05C / Ч.16): закрой 1..5 соседних сирот/дублей в том же домене, УДАЛИ закрытые ключи из `KNOWN_DEAD_ROUTES` / `knownDebtLists.ts` (храповик вниз!), обнови `05C` и прогони `npm run openapi:generate`.",
+		],
+	},
+
+	FETCH_AND_IO_BOUNDARIES: {
+		title: "FETCH, HTTP STATUS & DTO ENVELOPE BOUNDARY GUARD (МАНДАТ 8bi / 8be / ЧАСТЬ 9)",
+		summary: "Клиентский fetch() читает .json() без проверки res.ok/res.status или не распаковывает безопасный DTO-конверт Fastify (envelope.data).",
+		firstErrorRule:
+			"fetch() НЕ бросает исключение на 401/403/404/500! Если ты сразу делаешь `const data = await res.json()`, при любой ошибке сервера вместо списка пациентов в state ляжет `{ error: 'Forbidden' }` и экран взорвётся на `.map()`!",
+		clinicalDanger:
+			"В живой клинике на слабом Wi-Fi или при нехватке прав экран молча обнуляет остатки склада, закрывает модалку с фальшивым 'успешно сохранено', подставляет фейковый UUID или показывает врачу пустоту вместо ясной ошибки с кнопкой повтора.",
+		rottenPatchWarning:
+			"ЗАПРЕТ НА ОПТИМИСТИЧНОЕ ВРАНЬЁ: никаких `fetch().catch(() => null)`, `res.json().catch(() => [])`, `if (!res.ok) return []`, `crypto.randomUUID()` вместо ID сервера, `clinicToken` перед `staffToken` или слепых `as MyDto` без `unwrapEnvelope` + Zod/guard!",
+		contrast: {
+			rotten: "`const res = await fetch(...); const data = await res.json().catch(() => []); return data;` или прячет ошибку 403/500 и закрывает форму.",
+			canonical: "Ставит `staffToken || clinicToken` + `Idempotency-Key`, проверяет `if (!res.ok) throw ...` с разбором `readApiErrorMessage`, распаковывает `unwrapApiEnvelope` + guard/Zod и оставляет форму открытой с кнопкой повтора.",
+		},
+		remediationSteps: [
+			"1. Открой каждый `[ФАЙЛ:СТРОКА]` из лога целиком (Закон №0) и проверь все ветки ответа.",
+			"2. Проверь `if (!res.ok)` ДО `await res.json()` успеха: при `!res.ok` читай текст/ошибку сервера и бросай/возвращай явный отказ, НЕ закрывая модалку и НЕ сбрасывая черновик.",
+			"3. Распакуй ответ через `unwrapApiEnvelope` / `parseJsonEnvelope` (либо явный `payload?.data ?? payload` + type guard / Zod `safeParse`) вместо слепого каста `as T`.",
+			"4. Проверь порядок токенов (`staffToken || clinicToken`) и UUIDv7 `Idempotency-Key` на POST/PUT/PATCH.",
+			"5. Запусти повторно: `npm run check:fetch-response` и доменный тест API-клиента.",
+		],
+	},
+
+	ROUTE_FACTORIES_AND_RLS: {
+		title: "PG18 FORCE RLS, ROUTE FACTORIES & TENANT ISOLATION GUARD (МАНДАТ 8bo / ЧАСТЬ 12)",
+		summary: "Обнаружен обход канонических фабрик `routeFactories` (сырой `app.get/post`, `tenantTxSelfManaged`, `permission: 'public'` в тенанте, `withTenantCtx`) или утечка `withSuperuserBypass`.",
+		firstErrorRule:
+			"ПОД `FORCE RLS` ЗАПРОС ВНЕ ТРАНЗАКЦИИ С `SET LOCAL app.current_tenant` МОЛЧА ВОЗВРАЩАЕТ `[]` НА SELECT! А `withSuperuserBypass` вне узкого `publicTokenResolver.ts` пробивает межарендную изоляцию медкарт!",
+		clinicalDanger:
+			"Сырые маршруты мимо `defineTenantQuery` (`READ ONLY`), `defineTenantMutation` (`READ WRITE` + `Idempotency`) и `defineStreamRoute` вешают 5-слотовый пул PostgreSQL на HDD во время запросов к LLM/СБП/файлам, ломают `403 RBAC` порядок или сливают данные чужой клиники.",
+		rottenPatchWarning:
+			"НЕ СМЕЙ ставить `tenantTxSelfManaged: true`, пихать `fetch()`/чтение файлов внутрь `tx`, дёргать глобальный `db` внутри `function(tx)` (self-deadlock!) или вписывать файл в allowlist вместо переноса в `routeFactories`!",
+		contrast: {
+			rotten: "Регистрирует `app.post(...)` вручную, внутри держит долгий `fetch()` в транзакции `withTenantCtx`, проверяет `403` ПОСЛЕ парсинга подписей или зовёт `withSuperuserBypass` прямо в роуте.",
+			canonical: "Использует `defineTenantQuery` / `defineTenantMutation` / `defineStreamRoute` с точным `PERMISSIONS.*` enum, короткими `runReadTx`/`runWriteTx` вокруг I/O и передаёт явный `tx` до каждого хелпера.",
+		},
+		remediationSteps: [
+			"1. Переведи сырые маршруты и `withTenantCtx` на 5 канонических фабрик (`apps/api/src/routes/routeFactories.ts`).",
+			"2. Проверь `permission` — только существующий ключ из `PERMISSIONS` (`permissionMatrix.ts`); `public` допустим только в `definePublicRoute` / `defineWebhookRoute` с явной аутентификацией/подписью.",
+			"3. Убедись, что проверка `404` и `403 RBAC` идёт СТРОГО ДО криптографии PKCS#7/парсинга вложений, а сетевой I/O/LLM/файлы — строго ВНЕ PG TX.",
+			"4. Вынеси поиск тенанта по токену без ПДн в `publicTokenResolver.ts`; не плоди `withSuperuserBypass` в рабочих роутах и сервисах.",
+			"5. Прогони: `npm run check:route-factories && npm run check:superuser-bypass && npm run check:backend-rot`.",
+		],
+	},
+
+	OPENAPI_CONTRACT_DRIFT: {
+		title: "OPENAPI 3.1 & TYPED SDK CONTRACT DRIFT (МАНДАТ 8bf / W01 / 05C)",
+		summary: "Спецификация `apps/api/openapi.generated.json` или клиент `packages/shared/src/apiClient/generatedClient.ts` устарели относительно роутов Fastify либо содержат предупреждения схемы.",
+		firstErrorRule:
+			"Ты изменил, добавил или удалил серверные маршруты/Zod-схемы — но оставил старый `openapi.generated.json` и `generatedClient.ts`! Фронт и внешние интеграции теперь видят фантомные или битые контракты.",
+		clinicalDanger:
+			"Рассинхронизированный OpenAPI ломает сгенерированный клиент `@dental/shared`, BI/n8n коннекторы и статический аудит замкнутости роутов.",
+		rottenPatchWarning:
+			"Запрещено править `openapi.generated.json` или `generatedClient.ts` руками и запрещено сдавать правки роутов с красным `openapi:generate -- --check`!",
+		contrast: {
+			rotten: "Удалил/поправил роут в `apps/api/src/routes/`, а OpenAPI/SDK оставил со вчерашними эндпоинтами и сломал `openapi:check`.",
+			canonical: "После финальной правки роутов прогнал `npm run openapi:generate`, убедился в 0 warnings и пересобрал `@dental/shared`.",
+		},
+		remediationSteps: [
+			"1. Если были предупреждения валидации OpenAPI — исправь неоднозначный путь/метод/Zod-схему в исходном роуте (никаких ручных правок `.json`).",
+			"2. Пересобери артефакты командой: `npm run openapi:generate`.",
+			"3. Перепроверь: `node scripts/generate-openapi.mjs --check` и `npm run build -w @dental/shared` -> строго Exit Code 0.",
+			"4. Проверь следом маршруты: `node scripts/check-route-callers.mjs --live`.",
+		],
+	},
+
+	BUNDLE_AND_SCRIPTS_BUDGET: {
+		title: "4GB HOST PERFORMANCE, BUNDLE & SCRIPTS HYGIENE BUDGET (МАНДАТ 8wx / H-2 / H-18)",
+		summary: "Раздут стартовый JS-бандл веба (> 250 КБ gz / тяжёлые библиотеки в entry) ИЛИ папка `scripts/` замусорена одноразовыми скриптами сверх лимита.",
+		clinicalDanger:
+			"Клинические компьютеры с 4 ГБ ОЗУ и старым HDD виснут по 15 секунд на экране входа, если в стартовый чанк утекли `recharts`, `@cornerstonejs`, `three` или `pdfjs`! А свалка одноразовых `probe_*`/`fix_*`/`capture_*` в `scripts/` превращает репозиторий в помойку.",
+		rottenPatchWarning:
+			"ЗАПРЕЩЕНО поднимать `MAX_INITIAL_ENTRY_GZIP_BYTES` или `MAX_SCRIPTS_CEILING` ради зелёного прогона! Запрещено тащить тяжёлые студии в `App.tsx` без ленивого `import()`.",
+		contrast: {
+			rotten: "Импортировал `recharts`/`cornerstone`/`three` в стартовый экран или сложил временный скрипт `scripts/fix_tmp.mjs` в репозиторий.",
+			canonical: "Вынес тяжёлые визуализации за динамический `import()` / отдельный чанк, а одноразовые скрипты держит строго в `scratch/`.",
+		},
+		remediationSteps: [
+			"1. Для bundle-budget: найди статический import тяжёлой библиотеки из стартового графа и переведи на ленивую загрузку по открытию студии.",
+			"2. Для scripts-budget: перенеси временные скрипты в `scratch/` (или интегрируй пресет в `scripts/visual-harness.mjs` + `visual-presets.json`), а удалённые ссылки вычисти из `package.json`/workflows.",
+			"3. Проверь: `npm run check:bundle-budget -- --skip-build` / `npm run check:scripts-budget` -> Exit Code 0.",
+		],
+	},
+
+	TEST_SAFETY_AND_HOST_LIMITS: {
+		title: "TEST MEMORY CEILING & HOST ANTI-HANG GUARD (МАНДАТ 8wx / 4GB HOST)",
+		summary: "Тест создаёт рекурсивный самописный DOM (`setupMockDom`/`createMockElement`/`createRoot` без изоляции) или запускается без `--max-old-space-size` и `--test-timeout`.",
+		clinicalDanger:
+			"Бесконечный обход дерева Fiber в самописном DOM-моке или тест без таймаута подвешивают Node-раннер, съедают все 4 ГБ ОЗУ хоста и валят соседние процессы в рое.",
+		rottenPatchWarning:
+			"ЗАПРЕЩЕНО бездумное расширение `TEST_SAFETY_ALLOWLIST` и запрещены `--test-timeout=0`! Используй чистую бизнес-логику или `renderToStaticMarkup` из `react-dom/server`.",
+		remediationSteps: [
+			"1. Удали `setupMockDom` / `createMockElement` / `createRoot` из теста; проверяй логику напрямую или через `renderToStaticMarkup`.",
+			"2. Убедись, что любой CLI-скрипт `node --test` в `package.json` имеет `--max-old-space-size=...` и `--test-timeout=10000`.",
+			"3. Запусти повторно: `npm run check:test-safety` -> Exit Code 0.",
+		],
+	},
+
+	SECURITY_AND_MED_REDLINES: {
+		title: "MED-DEVICE RZN REDLINES & MODEL LICENSE PURITY GUARD (MINE-10 / MINE-11)",
+		summary: "В радиологическом/маркетинговом коде пролезли запрещённые СППВР-формулировки без РУ РЗН ЛИБО найдены неразрешённые/битые ML-модели (AGPL/неизвестный `.onnx`/`.bin`).",
+		clinicalDanger:
+			"Заявления вроде «Клиническое заключение ИИ», «ИИ-диагностика» или «требует синус-лифтинга» переводят ПО под уголовно-регуляторный риск незарегистрированного медизделия (ч. 1 ст. 38 323-ФЗ). А левые веса без Apache-2.0/MIT/BSD-3-Clause ломают чистоту поставки.",
+		rottenPatchWarning:
+			"НЕ переименовывай поля синонимами ради обхода регулярки и НЕ тащи веса `.onnx`/`.gguf`/`.bin` мимо `MODEL_LICENSE_MANIFEST.json`!",
+		remediationSteps: [
+			"1. Замени диагностические формулировки в рентгене/КЛКТ на нейтральное описание области (`visualRegionNote`, «Наблюдение по снимку — требует оценки врача»).",
+			"2. Убери фантомные эталоны (`EDENTULOUS_REFERENCE_PROFILES`) и хирургические прескрипторы (`sinusLiftRecommendation`).",
+			"3. Все бинарные модели вне разрешённых Apache-2.0/MIT/BSD-3-Clause удали (`git rm`) или задекларируй в `MODEL_LICENSE_MANIFEST.json` с точным SHA-256.",
+			"4. Проверь: `npm run check:med-device-redlines && npm run check:model-licenses`.",
+		],
+	},
+
+	I18N_PARITY: {
+		title: "I18N DICTIONARIES PARITY, ICU & CLEAN CLINICAL COPY GUARD (МАНДАТ 8x / 8zg / INTL)",
+		summary: "Нарушен паритет ключей/плейсхолдеров ICU между локалями (`ru-RU` и остальными) либо в словари попал ведомственный/дев-жаргон.",
+		clinicalDanger:
+			"Если в `kk-KZ`/`uz-Latn-UZ`/`en-US`/`de-DE`/`ar-AE` пропущен ключ или сломан `{count}` plural ICU-шаблон, экран врача или пациента падает с исключением форматирования или показывает сырые технические ключи вроде `billing.invoice.status`.",
+		rottenPatchWarning:
+			"НЕ удаляй проблемную локаль и НЕ глуши падение fallback-ключом вместо перевода! Держи 100% паритет ключей и `{placeholders}` во всех обязательных локалях.",
+		remediationSteps: [
+			"1. Открой указанные в отчёте файлы словарей `apps/web/src/i18n/dictionaries/`.",
+			"2. Синхронизируй недостающие/лишние ключи относительно `ru-RU` и проверь точное совпадение всех ICU `{variables}` и plural форм.",
+			"3. Убери дев-жаргон и ведомственные коды (`043/у`, `54-ФЗ`, `UUID`, `indexeddb`) — оставь чистый клинический язык.",
+			"4. Прогони: `npm run check:i18n` -> Exit Code 0.",
 		],
 	},
 
@@ -342,44 +472,46 @@ export const FAILURE_MANIFESTOS = {
 	},
 
 	UNIT_TESTS: {
-		title: "REGRESSION & DOMAIN UNIT TESTS SUITE (МАНДАТ 8af / 8bk)",
-		summary: "Упали модульные тесты предметной области (npm test).",
+		title: "REGRESSION & DOMAIN UNIT TESTS SUITE (МАНДАТ 8af / 8bk / ЧАСТЬ 17)",
+		summary: "Упали доменные тесты! Бизнес-логика, HTTP-контракт или UI-компонент сломались и не проходят проверку.",
+		firstErrorRule:
+			"СТОП! НЕ ПЕРЕПИСЫВАЙ АССЕРТ ПОД ОШИБКУ И НЕ СТАВЬ `.skip()`! Сначала докажи по коду по правилу «5 Причин Насквозь»: сломан реальный код (БД/роут/сервис/UI) или тест устарел после законного рефакторинга.",
 		clinicalDanger:
-			"Тесты защищают финансовые алгоритмы кассы 54-ФЗ, расчёт дозировок анестетиков по Wheeler и Hess, начисление зарплат и складские остатки. " +
-			"Падение теста означает, что внесённые изменения сломали ранее доказанный бизнес-инвариант клиники.",
+			"Тесты защищают кассовый расчёт копеек, ЗП врачей, дозировки, права ролей, права доступа тенантов и формулу Wheeler. " +
+			"Если тест красный — в бою у врача сломается реальный сценарий. Подгонка теста вместо починки кода — это замазанная мина замедленного действия.",
 		rottenPatchWarning:
-			"ТОТАЛЬНЫЙ ЗАПРЕТ НА ТЕСТЫ-САБОТАЖНИКИ: категорически запрещено «чинить тест», просто закомментировав assert, отключив через '.skip()' или подкрутив мок под сломанную логику! " +
-			"Если тест упал — это сигнал о реальном регрессе бизнес-логики. Чини боевой код!",
+			"ТОТАЛЬНЫЙ БАН НА ПОДЛОГ ТЕСТОВ: запрещено удалять/ослаблять assert, вешать `it.skip()`/`.only()`, мокать сам тестируемый модуль (`vi.mock SUT`), прятать падение в `if (!x) return` или глушить исключения в `try/catch`!",
 		contrast: {
-			rotten: "Комментирует упавший assert, отключает тест через 'it.skip()', подкручивает мок, скрывая баг в рантайме.",
-			canonical: "Изучает разницу actual vs expected, находит дефект в боевом сервисе/роуте и чинит реальный код с сохранением 100% assertions.",
+			rotten: "Видит красный тест — меняет `expected` под сломанный `actual`, ставит `it.skip()` или подсовывает заглушку, лишь бы раннер позеленел.",
+			canonical: "Открывает упавший тест И целевой файл `1..EOF`, находит расхождение по всей цепочке (Schema/RLS -> Service -> Route -> *Api.ts -> UI), чинит корень и усиливает тест граничным/отказным кейсом.",
 		},
 		remediationSteps: [
-			"1. Изучи упавший тест, точный stack-trace и разницу (diff) между actual и expected.",
-			"2. Открой целевой файл сервиса или роута через read_file и пойми, где нарушен контракт.",
-			"3. Исправь дефект в боевом коде, а не в тестовом моке.",
-			"4. Перезапусти тест: npx vitest run <путь-к-тесту> или npm test — до полного позеленения.",
+			"1. Прочитай точный stack-trace и разницу actual vs expected (не гадай — посмотри самую первую ошибку!).",
+			"2. Открой целевой тест и боевой модуль через read_file `1..EOF` (Закон №0) и проверь цепочку вызовов (`trace_path` / `batch_search`).",
+			"3. Устрани корневую причину в боевом коде (или обнови тест ТОЛЬКО если контракт намеренно изменён и согласован по цепочке до UI).",
+			"4. Проверь мутационным вопросом: упадёт ли тест, если в боевом коде инвертировать условие (`<` -> `<=`)? При необходимости добавь негативный кейс (`403`/`409`/`422`).",
+			"5. Перезапусти точечно тест и следом полную проверку до чистого Exit Code 0.",
 		],
 	},
 
 	FAKE_OR_WEAK_TESTS: {
 		title: "HONEST TESTS, 6Г MUTATION DEFENSE & ANTI-FAKE-TEST GATE (ЧАСТЬ 6Г / МАНДАТ 8bk)",
-		summary: "Обнаружен фальшивый или ленивый тест: source-grep без вызова кода, phantom-no-sut, weak-only, skipped, early-return-guard или замер строк файла.",
+		summary: "Пойман фейковый или ленивый тест: source-grep без запуска кода, phantom-no-sut, weak-only, early-return-guard, `.skip()`, self-mock или замер строк файла.",
+		firstErrorRule:
+			"ХВАТИТ ГНАТЬ «ЗЕЛЁНЫЙ ВОЗДУХ»! Тест, который грепает текст исходника через `readFileSync().includes()` или молча делает `if (!res.ok) return;`, НЕ ПРОВЕРЯЕТ НИЧЕГО — при реальной поломке в бою он всё равно будет зелёным!",
 		clinicalDanger:
-			"Фейковый тест («зелёный воздух») — хуже отсутствующего теста: он даёт ложное чувство безопасности, пока реальный расчёт зарплаты, кассы 54-ФЗ, RLS-изоляция " +
-			"или мультитенантность разваливаются у врача на приёме!",
+			"Фейковый тест хуже отсутствующего: команда уверена, что касса, права доступа, FORCE RLS и приём врача защищены, пока реальный код падает у живого пациента на приёме.",
 		rottenPatchWarning:
-			"ТОТАЛЬНЫЙ БАН НА ТЕСТОВУЮ ХАЛТУРУ: запрещено подменять вызов реального кода на fs.readFileSync().includes(), проверять typeof fn === 'function' без вызова fn(), " +
-			"прятать assert в if (!x) return или try { ... } catch {}, ставить .skip() или мокать сам тестируемый модуль (vi.mock SUT).",
+			"ТОТАЛЬНЫЙ БАН НА ТЕСТОВУЮ ХАЛТУРУ: запрещены `fs.readFileSync().includes()` вместо импорта модуля, `typeof fn === 'function'` без вызова, тихий `if (...) return` без `assert`, `assert` внутри `try/catch`, `.skip()`/`.only()` и копипаста формул внутри `.test.ts`!",
 		contrast: {
-			rotten: "Копирует формулу внутрь *.test.ts или грепает исходник через readFileSync().includes(), прячет assert внутри try/catch или скипает падающий тест.",
-			canonical: "Импортирует настоящий модуль проекта, гоняет happy-path + границы + отказ 403/422/RLS 42501 и гарантирует падение теста при поломке боевого кода (< -> <=).",
+			rotten: "Копирует формулу расчёта внутрь *.test.ts, проверяет `lines.length`, грепает исходник строкой, прячет `assert` в `try/catch` или сливается через `if (!ready) return;`.",
+			canonical: "Импортирует реальную функцию/роут/компонент (SUT), гоняет happy-path + границы + отказы (`401`/`403`/`409`/`422`/PG `42501`) и падает при малейшей поломке боевого кода.",
 		},
 		remediationSteps: [
-			"1. Удали test-phantom-no-sut / test-source-grep / test-weak-only / early-return-guard в указанном тесте.",
-			"2. Импортируй и вызови реальную боевую функцию/роут/компонент с конкретными входами и строгим assert.deepEqual / assert.rejects.",
-			"3. Проверь мысленно (или через scratch/mutate.mjs): упадёт ли тест, если в боевом коде поменять '<' на '<=' или убрать 'if'?",
-			"4. Прогони: node scripts/quality-ratchet.mjs --no-tighten --files <файл-теста> && npm run check:diff",
+			"1. Удали в указанном файле `test-phantom-no-sut` / `test-source-grep` / `test-weak-only` / `test-early-return-guard` / `.skip()`.",
+			"2. Импортируй и вызови настоящий боевой модуль/роут/компонент с конкретными входами и строгими проверками (`assert.deepEqual` / `assert.rejects` / `renderToStaticMarkup`).",
+			"3. Проверь мутационным допросом (`node scratch/mutate.mjs` или мысленно): если в боевом коде сломать `if` или знак — тест ОБЯЗАН упасть красным!",
+			"4. Прогони: `node scripts/quality-ratchet.mjs --no-tighten` и `npm run check:diff`.",
 		],
 	},
 
@@ -408,13 +540,28 @@ export const FAILURE_MANIFESTOS = {
 export const FAILURE_SIGNAL_ROUTERS = [
 	{
 		gateKey: "ORPHAN_ROUTES",
-		pattern: /ПЕРЕБИТЫЙ ПРОВОД|маршрут[^.\n]*сирот|ANTI_ORPHAN_ROUTE|ANTI_BROKEN_CLIENT|KNOWN_DEAD_ROUTES|KNOWN_MISSING|KNOWN_METHOD_MISMATCH|MAX_MULTIPLE_IMPLEMENTATIONS|routeTopologyAndLiveCallers|webCallsExistingRoutes|routeRegistrationCoverage|дублирующиеся регистрации маршрутов/i,
-		commandHint: "node scripts/check-route-callers.mjs && node --import tsx --test apps/api/src/tests/webCallsExistingRoutes.test.ts",
+		pattern: /ПЕРЕБИТЫЙ ПРОВОД|маршрут[^.\n]*сирот|ANTI_ORPHAN_ROUTE|ANTI_BROKEN_CLIENT|KNOWN_DEAD_ROUTES|KNOWN_MISSING|KNOWN_METHOD_MISMATCH|MAX_MULTIPLE_IMPLEMENTATIONS|routeTopologyAndLiveCallers|webCallsExistingRoutes|routeRegistrationCoverage|дублирующиеся регистрации маршрутов|check-route-callers/i,
+		commandHint: "node scripts/check-route-callers.mjs --live && node --import tsx --test apps/api/src/tests/routeRegistrationCoverage.test.ts apps/api/src/tests/webCallsExistingRoutes.test.ts",
+	},
+	{
+		gateKey: "OPENAPI_CONTRACT_DRIFT",
+		pattern: /OpenAPI or SDK artifacts are out of date|OpenAPI 3\.1 validation failed|generate-openapi|openapi:generate/i,
+		commandHint: "npm run openapi:generate && npm run build -w @dental/shared",
+	},
+	{
+		gateKey: "FETCH_AND_IO_BOUNDARIES",
+		pattern: /check-fetch-response|Ответ fetch не проверен|не распаковывает DTO-конверт|unwrapApiEnvelope|parseJsonEnvelope/i,
+		commandHint: "npm run check:fetch-response",
+	},
+	{
+		gateKey: "ROUTE_FACTORIES_AND_RLS",
+		pattern: /check-route-factories|check-superuser-bypass|tenantTxSelfManaged|rawHttpRoutes|publicInTenantFactories|withTenantCtx|withSuperuserBypass|b7bClearedViolations/i,
+		commandHint: "npm run check:route-factories && npm run check:superuser-bypass",
 	},
 	{
 		gateKey: "FAKE_OR_WEAK_TESTS",
-		pattern: /test-phantom-no-sut|test-source-grep|test-weak-only|test-tautology|test-no-assertion|test-swallowed-assertion|test-self-mock|test-skipped|test-only-left|test-size-assertion|test-early-return-guard|ANTI_GOODHART_AST/i,
-		commandHint: "node scripts/quality-ratchet.mjs --no-tighten --files <путь-к-тесту>",
+		pattern: /test-phantom-no-sut|test-source-grep|test-weak-only|test-tautology|test-no-assertion|test-swallowed-assertion|test-self-mock|test-skipped|test-only-left|test-size-assertion|test-early-return-guard|test-unsafe-double-cast|ANTI_GOODHART_AST/i,
+		commandHint: "node scripts/quality-ratchet.mjs --list test-source-grep && node scripts/quality-ratchet.mjs --no-tighten",
 	},
 	{
 		gateKey: "FINANCE_MONEY_AND_LEDGER",
@@ -430,6 +577,26 @@ export const FAILURE_SIGNAL_ROUTERS = [
 		gateKey: "SINGLE_DOORS",
 		pattern: /UI_CLONE_SUFFIX|UI_SACRED_CLONE|UI_ORPHAN_MODAL|API_UNVALIDATED_MUTATION|check-single-doors|закон замка/i,
 		commandHint: "npm run check:doors",
+	},
+	{
+		gateKey: "BUNDLE_AND_SCRIPTS_BUDGET",
+		pattern: /check:bundle-budget|MAX_INITIAL_ENTRY_GZIP_BYTES|FORBIDDEN dependencies in initial entry|check:scripts-budget|MAX_SCRIPTS_CEILING|disposableUnreferenced/i,
+		commandHint: "npm run check:bundle-budget -- --skip-build && npm run check:scripts-budget",
+	},
+	{
+		gateKey: "TEST_SAFETY_AND_HOST_LIMITS",
+		pattern: /check:test-safety|setupMockDom|createMockElement|createRoot in Node|test-timeout=0|--max-old-space-size/i,
+		commandHint: "npm run check:test-safety",
+	},
+	{
+		gateKey: "SECURITY_AND_MED_REDLINES",
+		pattern: /check:med-device-redlines|redline-|sinusLiftRecommendation|EDENTULOUS_REFERENCE_PROFILES|check:model-licenses|UNREGISTERED_MODEL_ARTIFACT|MANIFEST_SHA256_MISMATCH|MODEL_LICENSE_MANIFEST/i,
+		commandHint: "npm run check:med-device-redlines && npm run check:model-licenses",
+	},
+	{
+		gateKey: "I18N_PARITY",
+		pattern: /check:i18n|ORPHAN_TRANSLATION_KEY|MISSING_TRANSLATION_KEY|ICU_PLACEHOLDER|Ошибка ICU-шаблона/i,
+		commandHint: "npm run check:i18n",
 	},
 	{
 		gateKey: "UI_XRAY_LAYOUT",
@@ -448,7 +615,7 @@ export const FAILURE_SIGNAL_ROUTERS = [
 	},
 	{
 		gateKey: "TYPE_RATCHET",
-		pattern: /QUALITY RATCHET|explicit-any|double-cast|non-null-assertion|empty-catch|silent-catch|swallowed-promise|record-cast|ANTI_BLIND_EXPLICIT_ANY|ANTI_BLIND_DOUBLE_CAST|ANTI_BLIND_NON_NULL|ANTI_BLIND_EMPTY_CATCH/i,
+		pattern: /QUALITY RATCHET|explicit-any|double-cast|non-null-assertion|empty-catch|silent-catch|swallowed-promise|record-cast|type-assertion|ts-suppression|linter-suppression|ANTI_BLIND_EXPLICIT_ANY|ANTI_BLIND_DOUBLE_CAST|ANTI_BLIND_NON_NULL|ANTI_BLIND_EMPTY_CATCH/i,
 		commandHint: "node scripts/quality-ratchet.mjs --no-tighten && node scripts/quality-ratchet.mjs --list type-assertion --limit=20",
 	},
 	{

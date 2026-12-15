@@ -23,6 +23,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -564,6 +565,9 @@ function main() {
 		process.stderr.write(
 			`\n🚨 [STRICT FAIL] Осталось ${debtTotal} нарушений периметра routeFactories / legacy guards.\n`,
 		);
+		printFailureManifesto("ROUTE_FACTORIES_AND_RLS", {
+			details: `rawHttpRoutes=${totals.rawHttpRoutes}, tenantTxSelfManaged=${totals.tenantTxSelfManaged}, publicInTenant=${totals.publicInTenantFactories}, withTenantCtx=${totals.withTenantCtxCalls}, accessGuard=${totals.accessGuardImports}`,
+		});
 		process.exit(1);
 	}
 	process.stdout.write("\n✅ [ROUTE FACTORIES REPORT OK]\n\n");

@@ -31,15 +31,15 @@ test("all scripts referenced by package.json and workflows exist on disk and mee
 	const summary = evaluateScriptsBudget(root);
 	assert.equal(summary.maxCeiling, MAX_SCRIPTS_CEILING);
 	assert.ok(MAX_SCRIPTS_CEILING <= 205, `Ceiling regressed above 205: ${MAX_SCRIPTS_CEILING}`);
-	assert.deepEqual(summary.missingReferenced, []);
+	assert.deepEqual(summary.missingReferenced, [], `В package.json / CI остались ссылки на удалённые скрипты: ${summary.missingReferenced.join(", ")}. Почисти битые ссылки или восстанови канонический скрипт.`);
 	assert.deepEqual(
 		summary.disposableUnreferenced,
 		[],
-		`Unexpected disposable scripts found: ${summary.disposableUnreferenced.join(", ")}`,
+		`В scripts/ залезли одноразовые скрипты (${summary.disposableUnreferenced.join(", ")})! Перенеси временные пробы/скрины в scratch/ или оформи пресет в scripts/visual-harness.mjs (H-2 / 8au).`,
 	);
 	assert.ok(
 		summary.totalScripts <= summary.maxCeiling,
-		`scripts/ count ${summary.totalScripts} exceeds ceiling ${summary.maxCeiling}`,
+		`scripts/ раздулся до ${summary.totalScripts} при потолке ${summary.maxCeiling}! Запрещено поднимать MAX_SCRIPTS_CEILING — вынеси временное в scratch/ или удали старый 2FP-скрипт.`,
 	);
 });
 

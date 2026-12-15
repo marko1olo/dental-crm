@@ -172,12 +172,16 @@ test("каждый модуль маршрутов импортируется в
 	assert.deepEqual(
 		unregistered,
 		[],
-		`Эти модули объявляют HTTP-маршруты, но не импортированы в serverModules/routeRegistrar.ts — ` +
-			`все их пути отвечают 404: ${unregistered.join(", ")}`,
+		`❌ ПЕРЕБИТЫЙ ПРОВОД НА СЕРВЕРЕ: эти модули объявляют HTTP-маршруты, но не импортированы в apps/api/src/serverModules/routeRegistrar.ts!\n` +
+			`   В живой клинике ВСЕ их пути ответят 404, а UI молча покажет пустоту при зелёном tsc.\n` +
+			`   Неподключённые модули: ${unregistered.join(", ")}\n` +
+			`   ЧТО ДЕЛАТЬ (без халтуры):\n` +
+			`     1) Если модуль рабочий — подключи его регистратор в routeRegistrar.ts и прогони 'node scripts/check-route-callers.mjs --live' + 'npm run openapi:generate'.\n` +
+			`     2) Если это мёртвый 2FP-дубль — проверь потребителей (batch_search + trace_path), перенеси тесты на канон и удали через git rm.`,
 	);
 	assert.ok(
 		DECLARING_ROUTE_FILES.length >= 20,
-		`Ожидалось >= 20 модулей маршрутов, найдено ${DECLARING_ROUTE_FILES.length}`,
+		`❌ АВАРИЯ СКАНЕРА МАРШРУТОВ: ожидалось >= 20 модулей, найдено ${DECLARING_ROUTE_FILES.length}. Не сломай AST-разбор routeRegistrationCoverage.test.ts!`,
 	);
 });
 
@@ -189,7 +193,8 @@ test("каждый импортированный модуль маршруто�
 	assert.deepEqual(
 		neverInvoked,
 		[],
-		`Импортированы, но ни разу не вызваны — маршруты не подключены: ${neverInvoked.join(", ")}`,
+		`❌ МЁРТВЫЙ ИМПОРТ В routeRegistrar.ts: функции импортированы, но НИ РАЗУ НЕ ВЫЗВАНЫ — маршруты не смонтированы в Fastify (${neverInvoked.join(", ")})!\n` +
+			`   Вызови регистратор в registerAllRoutes(app) или удали мёртвый импорт + файл после 2FP-проверки.`,
 	);
 });
 
@@ -241,7 +246,10 @@ test("registerAllRoutes реально монтирует маршруты в ж
 	assert.deepEqual(
 		duplicateRegistrations,
 		[],
-		`Обнаружены дублирующиеся регистрации маршрутов Fastify (оставляйте ровно 1 канонический URL и сносите 2FP-дубли): ${duplicateRegistrations.join(", ")}`,
+		`❌ ДУБЛИРУЮЩИЕСЯ РЕГИСТРАЦИИ МАРШРУТОВ FASTIFY (8bf / 05C / ЧАСТЬ 16):\n` +
+			`   Один (METHOD, URL) зарегистрирован 2+ раза — это ломает предсказуемость RBAC/FORCE RLS и скрывает перебитые провода!\n` +
+			`   Дубли: ${duplicateRegistrations.join(", ")}\n` +
+			`   ЧТО ДЕЛАТЬ: открой оба обработчика 1..EOF, перенеси нужную логику в 1 канонический маршрут, удали дубль и прогони 'node scripts/check-route-callers.mjs --live' + 'npm run openapi:generate'.`,
 	);
 	await app.close();
 });
