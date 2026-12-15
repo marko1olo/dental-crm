@@ -431,6 +431,45 @@ export interface DesktopBranchLeaseSettleResult {
 	status: DesktopBranchLeaseStatus;
 }
 
+export interface DesktopSelfHealParams {
+	readonly actions: readonly string[];
+	readonly context?: Record<string, unknown> | undefined;
+}
+
+export interface DesktopSelfHealOutcome {
+	readonly action: string;
+	readonly status: "repaired" | "healthy" | "manual_required" | "failed";
+	readonly message: string;
+	readonly details?: Record<string, unknown> | undefined;
+	readonly rebound?: ReadonlyArray<{
+		readonly bindingId?: string | undefined;
+		readonly deviceRole?: string | undefined;
+		readonly oldPort?: string | null | undefined;
+		readonly newPort: string;
+		readonly vendorId?: string | null | undefined;
+		readonly productId?: string | null | undefined;
+		readonly chipVendor?: string | null | undefined;
+	}> | undefined;
+}
+
+export interface DesktopSupportBundleParams {
+	readonly appVersion?: string | undefined;
+	readonly platform?: string | undefined;
+	readonly workstations?: readonly Record<string, unknown>[] | undefined;
+	readonly hardwareDevices?: readonly Record<string, unknown>[] | undefined;
+	readonly firewallStatus?: Record<string, unknown> | undefined;
+	readonly systemHealth?: Record<string, unknown> | undefined;
+	readonly kktStatus?: Record<string, unknown> | undefined;
+	readonly frictionTelemetry?: Record<string, unknown> | undefined;
+	readonly logsText?: string | undefined;
+}
+
+export interface DesktopSupportBundleResult {
+	readonly zipBase64: string;
+	readonly sizeBytes: number;
+	readonly filename?: string | undefined;
+}
+
 export interface DesktopNativeApi {
 	isDesktop: boolean;
 	platform: "win32" | "darwin" | "linux" | "web";
@@ -598,6 +637,8 @@ export interface DesktopNativeApi {
 	branchLeaseGetStatus?: () => Promise<DesktopBranchLeaseStatus>;
 	branchLeaseRefresh?: (options?: Record<string, unknown>) => Promise<DesktopBranchLeaseRefreshResult>;
 	branchLeaseSettle?: (options?: Record<string, unknown>) => Promise<DesktopBranchLeaseSettleResult>;
+	runSelfHealing?: (params: DesktopSelfHealParams) => Promise<DesktopSelfHealOutcome[]>;
+	buildSupportBundle?: (params?: DesktopSupportBundleParams) => Promise<DesktopSupportBundleResult>;
 	openCbctPopoutWindow?: (params: {
 		url?: string | undefined;
 		studyId?: string | undefined;

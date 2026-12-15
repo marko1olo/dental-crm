@@ -30,6 +30,7 @@ export interface SettingsSubTabDefinition {
 	readonly legacyTabId: string;
 	readonly requiredFlag?: keyof SettingsViewFeatureFlags | undefined;
 	readonly hiddenInSoloDoctor?: boolean | undefined;
+	readonly adminInfraOnly?: boolean | undefined;
 }
 
 export interface SettingsSectionBlueprint extends SettingsSectionMeta {
@@ -145,6 +146,13 @@ export const SETTINGS_SECTION_SUBTABS: Readonly<
 	data: [
 		{ id: "imports", label: "Перенос базы", shortLabel: "Перенос", legacyTabId: "imports" },
 		{ id: "backup", label: "Резервные копии", shortLabel: "Бэкапы", legacyTabId: "backup" },
+		{
+			id: "diagnostics",
+			label: "Диагностика и система",
+			shortLabel: "Диагностика",
+			legacyTabId: "backup",
+			adminInfraOnly: true,
+		},
 		{ id: "audit", label: "Журнал действий", shortLabel: "Аудит", legacyTabId: "audit" },
 		{ id: "medlegal", label: "Юридический щит", shortLabel: "Щит", legacyTabId: "audit" },
 		{ id: "history", label: "История настроек", shortLabel: "История", legacyTabId: "audit" },
@@ -291,15 +299,29 @@ export function canRoleOpenSettingsSection(
 	return getVisibleSettingsSections(ctx).some((s) => s.id === sectionId);
 }
 
+const DIAGNOSTICS_ADMIN_ROLES: ReadonlySet<SettingsStaffRole> = new Set([
+	"owner",
+	"admin",
+	"system_admin",
+	"head_doctor",
+	"senior_admin",
+	"administrator",
+]);
+
 export function getVisibleSubTabsForSection(
 	sectionId: SettingsSectionId,
 	ctx: SettingsVisibilityContext,
 ): readonly SettingsSubTabDefinition[] {
 	const isSolo = isSoloClinicContext(ctx);
 	const flags = ctx.flags;
+	const hasExplicitRole = Boolean(ctx.role && ctx.role.trim().length > 0);
+	const role = normalizeStaffRoleForShell(ctx.role);
+	const canViewAdminInfra =
+		isSolo || !hasExplicitRole || DIAGNOSTICS_ADMIN_ROLES.has(role);
 	const list = SETTINGS_SECTION_SUBTABS[sectionId] ?? [];
 	return list.filter((tab) => {
 		if (isSolo && tab.hiddenInSoloDoctor) return false;
+		if (tab.adminInfraOnly && !canViewAdminInfra) return false;
 		if (tab.requiredFlag && flags && flags[tab.requiredFlag] === false) return false;
 		return true;
 	});

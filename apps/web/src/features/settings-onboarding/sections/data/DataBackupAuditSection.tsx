@@ -16,6 +16,7 @@ import {
 	ConnectionTesterCard,
 } from "../../shared";
 import { BranchOfflineLeaseAndStandbyCard } from "./BranchOfflineLeaseAndStandbyCard";
+import { ClinicDiagnosticsPanel } from "../system/ClinicDiagnosticsPanel";
 
 const MedLegalShieldStudio = lazy(() =>
 	import("../../../medlegal/studio/MedLegalShieldStudio").then((m) => ({
@@ -148,6 +149,14 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 					persistenceHealth={persistenceHealth}
 					formatDateTime={formatDateTime}
 				/>
+			</div>
+		);
+	}
+
+	if (resolvedSubTab === "diagnostics") {
+		return (
+			<div className="space-y-6" data-testid="settings-domain-data-diagnostics">
+				<ClinicDiagnosticsPanel visibility={visibility} />
 			</div>
 		);
 	}

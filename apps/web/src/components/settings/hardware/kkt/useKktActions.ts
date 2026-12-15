@@ -4,6 +4,7 @@ import { showToast } from "../../../GlobalToast.js";
 import type { KktDeviceHealthStatus, CircuitBreakerTelemetry } from "../../../../services/hardware/hardwareTypes.js";
 import type { TestReceiptResult } from "./kktTypes.js";
 import { printEmulatorReceipt } from "./kktEmulatorService.js";
+import { recordKktComDisconnect } from "../../../../services/telemetry/zeroPhiFrictionTracker.js";
 
 interface KktOptions {
 	protocol: "atol" | "shtrih";
@@ -45,6 +46,13 @@ export function useKktActions({ protocol, host, port, cashier, isEmulatorMode }:
 			const res = await KktLanPrinterService.checkDeviceHealth({ host, port: Number(port), protocol });
 			setHealthStatus(res);
 			setCircuitTelemetry(KktLanPrinterService.getCircuitBreakerTelemetry());
+			if (!res.online) {
+				recordKktComDisconnect({
+					portHint: String(port),
+					protocol,
+					errorCode: res.error ? "KKT_OFFLINE" : "KKT_TIMEOUT",
+				});
+			}
 			showToast(res.online ? `Связь с ККТ установлена (${res.latencyMs} мс)` : `ККТ недоступна: ${res.error || "Таймаут сокета"}`, res.online ? "success" : "error");
 		} catch (err) {
 			showToast(`Ошибка проверки ККТ: ${err instanceof Error ? err.message : String(err)}`, "error");
@@ -79,6 +87,11 @@ export function useKktActions({ protocol, host, port, cashier, isEmulatorMode }:
 				setLastReceipt(rec);
 				showToast(`Фискальный чек №${rec.docNum} успешно напечатан на ККТ`, "success");
 			} else {
+				recordKktComDisconnect({
+					portHint: String(port),
+					protocol,
+					errorCode: "KKT_PRINT_FAILED",
+				});
 				showToast(`Сбой печати на ККТ: ${printRes.error || "Аппарат оффлайн"}`, "error");
 			}
 		} catch (err) {

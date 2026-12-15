@@ -1,9 +1,12 @@
 import React from "react";
 import { HardwareSettingsTab } from "../../../../components/settings/HardwareSettingsTab";
 import { ConnectionTesterCard } from "../../shared";
+import type { SettingsVisibilityContext } from "../../shell/types";
+import { ClinicDiagnosticsPanel } from "../system/ClinicDiagnosticsPanel";
 
 export interface HardwareAndWorkstationSectionProps {
 	readonly resolvedSubTab: string;
+	readonly visibility?: SettingsVisibilityContext | undefined;
 	readonly renderRegistryList: () => React.ReactNode;
 }
 
@@ -13,11 +16,13 @@ export interface HardwareAndWorkstationSectionProps {
  */
 export const HardwareAndWorkstationSection: React.FC<HardwareAndWorkstationSectionProps> = ({
 	resolvedSubTab,
+	visibility,
 	renderRegistryList,
 }) => {
 	if (resolvedSubTab === "parameters") {
 		return (
 			<div className="space-y-6" data-testid="settings-domain-hardware-parameters">
+				<ClinicDiagnosticsPanel visibility={visibility} compact />
 				{renderRegistryList()}
 			</div>
 		);

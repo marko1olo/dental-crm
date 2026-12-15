@@ -1,31 +1,59 @@
 /**
- * DENTE Dental CRM — Anonymized Support Bundle Builder (`PiiAndSecretSanitizer`) (H6)
+ * DENTE Dental CRM — Anonymized Support Bundle Builder (`Zero-PHI dente-diag.zip`) (H6 / H-28)
  *
- * Strictly scrubs all PII (FIO, phones, emails, ICD-10 K0x codes) and ALL secrets
- * (JWTs, encryption keys, admin secrets, tokens, passwords) before writing `.zip` with `yazl`.
+ * Strictly scrubs all PII (FIO, initials, phones, emails, SNILS, passports, cards, ICD-10 diagnoses)
+ * and ALL secrets (JWTs, Bearer/Basic tokens, DB DSNs, encryption keys, passwords) before writing `.zip` with `yazl`.
  */
 
 const { PassThrough } = require("node:stream");
 const yazl = require("yazl");
 
+const DEFAULT_BUNDLE_FILENAME = "dente-diag.zip";
+const MAX_LOG_LINES = 500;
+const MAX_LOGS_BYTES = 1_200_000;
+
 const JWT_RE = /\b(?:Bearer\s+)?eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/gi;
+const BEARER_OR_BASIC_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9\-_.~+/=]{8,}\b/gi;
+const DSN_PASSWORD_RE =
+	/((?:postgres(?:ql)?|mysql|redis|valkey|mongodb|amqps?|https?):\/\/[^:\s/@"']+:)([^@\s"']+)(@)/gi;
 const SECRET_KV_RE =
-	/\b(password|passwd|secret|token|apikey|api_key|encryption_key|clinictoken|stafftoken|authorization|auth_token_secret|clinic_encryption_key|sbp_webhook_secret)\s*[:=]\s*([^\s,;'"}\]]+)/gi;
-const PHONE_RE = /(?:\+7|8)[\s\-()]*\d{3}[\s\-()]*\d{3}[\s\-()]*\d{2}[\s\-()]*\d{2}/g;
+	/\b(password|passwd|pwd|secret|token|apikey|api_key|encryption_key|clinictoken|stafftoken|authorization|auth_token_secret|clinic_encryption_key|sbp_webhook_secret|vault_kek_hex|pgpassword|database_url|dente_admin_secret|x-dente-admin-secret|x-api-key|signing_key|private_key)\s*[:=]\s*(?:"([^"]*)"|'([^']*)'|([^\s,;'"}\]]+))/gi;
+const CARD_PAN_RE = /(?<!\d)(?:\d{4}[ -]){3}\d{4}(?!\d)/g;
+const SNILS_RE = /(?<!\d)\d{3}[-\s_]?\d{3}[-\s_]?\d{3}[-\s_]?\d{2}(?!\d)/g;
+const PASSPORT_RE = /(?<!\d)\d{2}[\s_]?\d{2}[\s_]\d{6}(?!\d)/g;
+const PASSPORT_LABELED_RE =
+	/(паспорт|серия|passport)\s*[:=#№]?\s*\d{2}[\s_]*\d{2}[\s_]*\d{6}/gi;
+const PHONE_RE = /(?<!\d)(?:\+7|8)[\s\-()_]*\d{3}[\s\-()_]*\d{3}[\s\-()_]*\d{2}[\s\-()_]*\d{2}(?!\d)/g;
+const INTL_PHONE_RE =
+	/(?<![A-Za-z0-9.])\+(?:998|375|994|995|996|374|971|49|44|33|1)[\s\-()]*(?:\d[\s\-()]*){7,11}\d/g;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const ICD_K0X_RE = /(^|[^A-Za-z0-9])K0[0-9](?:\.[0-9]{1,2})?(?=$|[^A-Za-z0-9])/gi;
+const ICD_DENTAL_RE =
+	/(^|[^A-Za-z0-9])(?:K[01][0-9]|M2[67]|S0[0-9]|T78|T8[0-8]|Z01|Z9[67]|G50)(?:\.[0-9]{1,2})?(?=$|[^A-Za-z0-9])/gi;
 const FIO_RE =
-	/(^|[^А-ЯЁа-яёA-Za-z0-9_])[А-ЯЁ][а-яё]{1,24}\s+[А-ЯЁ][а-яё]{1,24}(?:\s+[А-ЯЁ][а-яё]{2,28})?(?=$|[^А-ЯЁа-яёA-Za-z0-9_])/g;
+	/(^|[^А-ЯЁа-яёA-Za-z0-9])[А-ЯЁ][а-яё]{1,24}(?:\s+|_)[А-ЯЁ][а-яё]{1,24}(?:(?:\s+|_)[А-ЯЁ][а-яё]{2,28})?(?=$|[^А-ЯЁа-яёA-Za-z0-9])/g;
+const FIO_INITIALS_RE =
+	/(^|[^А-ЯЁа-яёA-Za-z0-9])[А-ЯЁ][а-яё]{1,24}(?:\s+|_)[А-ЯЁ]\.(?:\s*|_)[А-ЯЁ]\.(?=$|[^А-ЯЁа-яёA-Za-z0-9])/g;
+const FIO_UPPER_RE =
+	/(^|[^А-ЯЁа-яёA-Za-z0-9])[А-ЯЁ]{2,24}(?:\s+|_)[А-ЯЁ]{2,24}(?:\s+|_)[А-ЯЁ]{2,28}(?=$|[^А-ЯЁа-яёA-Za-z0-9])/g;
 const SENSITIVE_KEY_RE =
-	/(name|fio|fullName|firstName|lastName|middleName|patient|phone|mobile|email|diagnosis|complaint|icd|mkb|token|secret|password|key|auth|cookie|credential|encrypted)/i;
+	/(name|fio|fullName|firstName|lastName|middleName|patient|phone|mobile|email|snils|passport|oms|polis|birth|dob|address|street|diagnosis|complaint|anamnesis|treatment|icd|mkb|token|secret|password|passwd|pwd|key|auth|cookie|credential|encrypted|dsn|database_url|pgpassword|connectionstring|kek|private)/i;
 
 function scrubSupportText(input) {
 	return String(input ?? "")
 		.replace(JWT_RE, "[REDACTED_JWT]")
+		.replace(BEARER_OR_BASIC_RE, "$1 [REDACTED_TOKEN]")
+		.replace(DSN_PASSWORD_RE, "$1[REDACTED_SECRET]$3")
 		.replace(SECRET_KV_RE, "$1=[REDACTED_SECRET]")
 		.replace(EMAIL_RE, "[REDACTED_EMAIL]")
+		.replace(CARD_PAN_RE, "[REDACTED_CARD]")
+		.replace(PASSPORT_LABELED_RE, "$1 [REDACTED_PASSPORT]")
+		.replace(PASSPORT_RE, "[REDACTED_PASSPORT]")
+		.replace(SNILS_RE, "[REDACTED_SNILS]")
 		.replace(PHONE_RE, "[REDACTED_PHONE]")
-		.replace(ICD_K0X_RE, "$1[REDACTED_DIAGNOSIS]")
+		.replace(INTL_PHONE_RE, "[REDACTED_PHONE]")
+		.replace(ICD_DENTAL_RE, "$1[REDACTED_DIAGNOSIS]")
+		.replace(FIO_INITIALS_RE, "$1[REDACTED_FIO]")
+		.replace(FIO_UPPER_RE, "$1[REDACTED_FIO]")
 		.replace(FIO_RE, "$1[REDACTED_FIO]");
 }
 
@@ -33,6 +61,7 @@ function scrubSupportValue(val, depth = 0) {
 	if (depth > 8 || val === null || val === undefined) return val;
 	if (typeof val === "string") return scrubSupportText(val);
 	if (typeof val === "number" || typeof val === "boolean") return val;
+	if (typeof val === "bigint") return val.toString();
 	if (val instanceof Date) return val.toISOString();
 	if (Array.isArray(val)) return val.map((x) => scrubSupportValue(x, depth + 1));
 	if (typeof val === "object") {
@@ -45,6 +74,18 @@ function scrubSupportValue(val, depth = 0) {
 	return scrubSupportText(String(val));
 }
 
+function trimAndScrubLogs(rawLogsText) {
+	const scrubbed = scrubSupportText(String(rawLogsText || ""));
+	const lines = scrubbed.split(/\r?\n/);
+	const tailLines = lines.length > MAX_LOG_LINES ? lines.slice(-MAX_LOG_LINES) : lines;
+	const joined = tailLines.join("\n");
+	if (Buffer.byteLength(joined, "utf8") <= MAX_LOGS_BYTES) {
+		return joined;
+	}
+	const buf = Buffer.from(joined, "utf8");
+	return buf.subarray(buf.length - MAX_LOGS_BYTES).toString("utf8");
+}
+
 function buildAnonymizedSupportBundleBuffer(payload = {}) {
 	return new Promise((resolve, reject) => {
 		const zip = new yazl.ZipFile();
@@ -55,26 +96,53 @@ function buildAnonymizedSupportBundleBuffer(payload = {}) {
 		out.on("end", () => resolve(Buffer.concat(chunks)));
 		zip.outputStream.pipe(out);
 
+		const generatedAt = new Date().toISOString();
 		const sanitizedSummary = scrubSupportValue({
-			generatedAt: new Date().toISOString(),
+			bundleFormat: "DENTE_ZERO_PHI_DIAG_V1",
+			generatedAt,
 			appVersion: payload.appVersion || "unknown",
+			platform: payload.platform || process.platform,
 			workstations: payload.workstations || [],
 			hardwareDevices: payload.hardwareDevices || [],
 			firewallStatus: payload.firewallStatus || {},
+			piiScrubbed: true,
 		});
-		const sanitizedLogs = scrubSupportText(String(payload.logsText || ""));
+		const sanitizedLogs = trimAndScrubLogs(payload.logsText || "");
 
 		zip.addBuffer(
 			Buffer.from(JSON.stringify(sanitizedSummary, null, 2), "utf8"),
 			"support-summary.json",
 		);
 		zip.addBuffer(Buffer.from(sanitizedLogs, "utf8"), "hardware-logs.txt");
+
+		if (payload.systemHealth !== undefined) {
+			zip.addBuffer(
+				Buffer.from(JSON.stringify(scrubSupportValue(payload.systemHealth), null, 2), "utf8"),
+				"system-health.json",
+			);
+		}
+		if (payload.kktStatus !== undefined) {
+			zip.addBuffer(
+				Buffer.from(JSON.stringify(scrubSupportValue(payload.kktStatus), null, 2), "utf8"),
+				"kkt-status.json",
+			);
+		}
+		if (payload.frictionTelemetry !== undefined) {
+			zip.addBuffer(
+				Buffer.from(JSON.stringify(scrubSupportValue(payload.frictionTelemetry), null, 2), "utf8"),
+				"friction-telemetry.json",
+			);
+		}
+
 		zip.end();
 	});
 }
 
 module.exports = {
+	DEFAULT_BUNDLE_FILENAME,
+	MAX_LOG_LINES,
 	scrubSupportText,
 	scrubSupportValue,
+	trimAndScrubLogs,
 	buildAnonymizedSupportBundleBuffer,
 };

@@ -301,6 +301,7 @@ export const LEGACY_HASH_TO_SETTINGS_TARGET: Readonly<Record<string, SettingsRou
 	ai: { section: "ai", subTab: "assistant" },
 	imports: { section: "data", subTab: "imports" },
 	backup: { section: "data", subTab: "backup" },
+	diagnostics: { section: "data", subTab: "diagnostics" },
 	audit: { section: "data", subTab: "audit" },
 	team: { section: "team", subTab: "staff" },
 	clinical: { section: "clinical", subTab: "prices" },

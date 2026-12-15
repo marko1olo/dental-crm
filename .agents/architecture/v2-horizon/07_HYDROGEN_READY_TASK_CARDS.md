@@ -192,11 +192,11 @@
 - **Ключевые инварианты:** 12 видов грязи (`cp1251`, 6 форматов телефонов, кривые даты `"15.04.24"`, дубли, минусовые депозиты, флаг `migrated_advance_already_fiscalized` под тег `1215`), дельта сумм авансов и долгов в Акте Сверки === `0n` копеек, генерация 1-страничного продающего `Trojan Revenue Audit PDF`!
 - **DoD:** 6Г-тест на грязной синтетической базе IDENT из 500 пациентов с битыми строками -> `delta === 0n` + валидный PDF = **`PASS`**.
 
-### Карточка `H-28` · ⏳ OPEN · `L0 Self-Heal UI`, Zero-PHI `dente-diag.zip` & `Friction Telemetry` первых 72 часов (`W53 + W55`; Electron-модули `.cjs` УЖЕ в `HEAD`!)
+### Карточка `H-28` · ✅ DONE (`W53 + W55`) · `L0 Self-Heal UI`, Zero-PHI `dente-diag.zip` & `Friction Telemetry` первых 72 часов (`9/9` Electron + `20/20` Web + `10/10` PNG/X-Ray PASS, `2× flash ACCEPT`)
 - **Том-опора:** [`08G` (Раздел 5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08G_SECURITY_152FZ_CHAOS_TESTING_AND_CIS_GLOBAL_EXPANSION_BLUEPRINT.md) + [`08I` (Холодный душ №1 & №3)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08I_COLD_SHOWER_ANTI_FAILURE_DEPLOYMENT_MIGRATION_AND_GTM_PLAYBOOK.md)
-- **Скоуп:** проверка и доводка существующих `electron/src/supportBundleBuilder.cjs` и `electron/src/selfHealingEngine.cjs` (уже подключены в `electron/src/ipcHandlers.cjs`!), плюс новые `apps/web/src/features/settings-onboarding/sections/system/ClinicDiagnosticsPanel.tsx` (после закрытия `H-7`!) и `apps/web/src/services/telemetry/zeroPhiFrictionTracker.ts`.
-- **Ключевые инварианты:** 0 байт ФИО/телефонов/диагнозов/токенов в `dente-diag.zip` и `Friction Telemetry`, панель скрыта от роли `doctor`, `4-State PNG` + `flash` = `ACCEPT`.
-- **DoD:** 6Г-тест Zero-PHI скраббинга на синтетических ПДн в `dente-diag.zip` + тест авто-поиска нового COM-порта ККТ + `4-State PNG` = **`ACCEPT`**.
+- **Скоуп:** `electron/src/{supportBundleBuilder,selfHealingEngine,ipcHandlers}.cjs`, `apps/web/src/native/desktop/types.ts`, `apps/web/src/features/settings-onboarding/{shell/types.ts,shell/SettingsSectionContent.tsx,sections/data/DataBackupAuditSection.tsx,sections/hardware/HardwareAndWorkstationSection.tsx,sections/system/ClinicDiagnosticsPanel.tsx,sections/system/index.ts}`, `apps/web/src/services/telemetry/zeroPhiFrictionTracker.ts`, `apps/web/src/utils/routeUtils.ts`, `apps/web/src/components/{settings/hardware/kkt/useKktActions.ts,notifications/NotificationBell.tsx}`, `electron/__tests__/h28SupportBundleAndComSelfHeal.test.mjs`, `apps/web/src/features/settings-onboarding/__tests__/h28DiagnosticsAndFriction6G.test.tsx`, `docs/proofs/h28-diagnostics-selfheal/`.
+- **Ключевые инварианты:** 0 байт ФИО/телефонов/диагнозов/токенов в `dente-diag.zip` и `Friction Telemetry`, панель скрыта от роли `doctor`, авто-поиск COM-порта ККТ с уведомлением, `4-State PNG` + `X-Ray` + `2× flash` = `ACCEPT`.
+- **DoD:** `9/9` Electron 6Г-тест Zero-PHI скраббинга & COM self-heal + `20/20` Web Diagnostics & Friction 6Г + `4-State PNG` + `4/4 X-Ray 0 blockers` + `2× flash` = **`ACCEPT`**.
 
 ---
 

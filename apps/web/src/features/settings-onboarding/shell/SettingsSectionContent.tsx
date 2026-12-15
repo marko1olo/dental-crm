@@ -167,6 +167,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 					<ErrorBoundary moduleName="Оборудование и рентген">
 						<HardwareAndWorkstationSection
 							resolvedSubTab={resolvedSubTab}
+							visibility={visibility}
 							renderRegistryList={renderRegistryList}
 						/>
 					</ErrorBoundary>

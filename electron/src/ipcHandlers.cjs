@@ -297,11 +297,15 @@ function registerIpcHandlers({
 	});
 	ipcMain.handle("dente:second-display-get-state", async () => getSecondDisplayScene());
 	ipcMain.handle("dente:run-self-healing", async (_event, params) => {
-		return await runSelfHealingActions(params?.actions || [], params?.context || {});
+		return await runSelfHealingActions(params?.actions || [], params?.context || {}, {});
 	});
 	ipcMain.handle("dente:build-support-bundle", async (_event, params) => {
 		const buf = await buildAnonymizedSupportBundleBuffer(params || {});
-		return { zipBase64: buf.toString("base64"), sizeBytes: buf.length };
+		return {
+			zipBase64: buf.toString("base64"),
+			sizeBytes: buf.length,
+			filename: "dente-diag.zip",
+		};
 	});
 	ipcMain.handle("dente:save-sealed-ai-key", async (_event, params) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
