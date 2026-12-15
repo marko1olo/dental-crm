@@ -7,37 +7,76 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-// Mock browser global environment for Node.js test runner
-if (typeof (globalThis as any).window === "undefined") {
-	class MockWindow extends EventTarget {
-		localStorage = {
-			_storage: new Map<string, string>(),
-			getItem(key: string) {
-				return this._storage.get(key) ?? null;
-			},
-			setItem(key: string, value: string) {
-				this._storage.set(key, String(value));
-			},
-			removeItem(key: string) {
-				this._storage.delete(key);
-			},
-			clear() {
-				this._storage.clear();
-			},
-		};
-		open() {
-			return {
-				document: {
-					open() {},
-					write() {},
-					close() {},
+// Helper harness for isolated hidden-iframe printing (DentePrintEngine Wave F11-A)
+interface IframePrintHarness {
+	readonly getPrintedHtml: () => string;
+	readonly isDocClosed: () => boolean;
+	readonly wasWindowOpenCalled: () => boolean;
+	readonly cleanup: () => void;
+}
+
+function installIframePrintHarness(): IframePrintHarness {
+	const prevWindow: unknown = Reflect.get(globalThis, "window");
+	const prevDocument: unknown = Reflect.get(globalThis, "document");
+	let printedHtml = "";
+	let docClosed = false;
+	let windowOpenCalled = false;
+
+	const fakeBody = {
+		appendChild: () => ({}),
+	};
+
+	const fakeIframe = {
+		id: "",
+		tabIndex: 0,
+		style: {} as Record<string, string>,
+		parentNode: fakeBody,
+		setAttribute: () => {},
+		remove: () => {},
+		contentWindow: {
+			document: {
+				open() {},
+				write(html: string) {
+					printedHtml += html;
 				},
-				focus() {},
-				print() {},
-			};
-		}
-	}
-	(globalThis as any).window = new MockWindow();
+				close() {
+					docClosed = true;
+				},
+			},
+			focus() {},
+			print() {},
+			addEventListener() {},
+		},
+	};
+
+	const fakeDocument = {
+		body: fakeBody,
+		getElementById: () => null,
+		createElement: () => fakeIframe,
+	};
+
+	const fakeWindow = {
+		document: fakeDocument,
+		open() {
+			windowOpenCalled = true;
+			return null;
+		},
+	};
+
+	Reflect.set(globalThis, "document", fakeDocument);
+	Reflect.set(globalThis, "window", fakeWindow);
+
+	return {
+		getPrintedHtml: () => printedHtml,
+		isDocClosed: () => docClosed,
+		wasWindowOpenCalled: () => windowOpenCalled,
+		cleanup: () => {
+			if (prevWindow === undefined) Reflect.deleteProperty(globalThis, "window");
+			else Reflect.set(globalThis, "window", prevWindow);
+			if (prevDocument === undefined) Reflect.deleteProperty(globalThis, "document");
+			else Reflect.set(globalThis, "document", prevDocument);
+		},
+	};
 }
 
 import {
@@ -189,22 +228,7 @@ describe("Wave 28 Domain 2 — Alveolar Ridge Honesty & Zero-Falsification Audit
 		};
 
 		it("handles exportPdfImplantReport safely with unmeasured ridge without error", () => {
-			let printedHtml = "";
-			let docClosed = false;
-			const origOpen = window.open;
-			window.open = (() => ({
-				document: {
-					open() {},
-					write(html: string) {
-						printedHtml += html;
-					},
-					close() {
-						docClosed = true;
-					},
-				},
-				focus() {},
-				print() {},
-			})) as unknown as typeof window.open;
+			const harness = installIframePrintHarness();
 			try {
 				exportPdfImplantReport({
 					targetTooth: 36,
@@ -226,31 +250,18 @@ describe("Wave 28 Domain 2 — Alveolar Ridge Honesty & Zero-Falsification Audit
 						clinicalMessageRu: "Безопасная зона",
 					},
 				});
-				assert.equal(docClosed, true);
+				const printedHtml = harness.getPrintedHtml();
+				assert.equal(harness.wasWindowOpenCalled(), false);
+				assert.equal(harness.isDocClosed(), true);
 				assert.equal(printedHtml.includes("Аудит Пациент"), true);
 				assert.equal(printedHtml.includes("Не измерялась (—)"), true);
 			} finally {
-				window.open = origOpen;
+				harness.cleanup();
 			}
 		});
 
 		it("handles exportPdfImplantReport with activeCaliper measurement", () => {
-			let printedHtml = "";
-			let docClosed = false;
-			const origOpen = window.open;
-			window.open = (() => ({
-				document: {
-					open() {},
-					write(html: string) {
-						printedHtml += html;
-					},
-					close() {
-						docClosed = true;
-					},
-				},
-				focus() {},
-				print() {},
-			})) as unknown as typeof window.open;
+			const harness = installIframePrintHarness();
 			try {
 				exportPdfImplantReport({
 					targetTooth: 36,
@@ -273,25 +284,40 @@ describe("Wave 28 Domain 2 — Alveolar Ridge Honesty & Zero-Falsification Audit
 					},
 					activeCaliper: MOCK_CALIPER,
 				});
-				assert.equal(docClosed, true);
+				const printedHtml = harness.getPrintedHtml();
+				assert.equal(harness.wasWindowOpenCalled(), false);
+				assert.equal(harness.isDocClosed(), true);
 				assert.equal(printedHtml.includes("13.5 мм"), true);
 				assert.equal(printedHtml.includes("6.8 мм"), true);
 			} finally {
-				window.open = origOpen;
+				harness.cleanup();
 			}
 		});
 	});
 
 	describe("4. measureAlveolarRidgeCrossSection & Cross-Section Measurement Invariant", () => {
 		it("safely handles null / empty slice data without error", () => {
-			assert.equal(measureAlveolarRidgeCrossSection(null as any), null);
-			assert.equal(measureAlveolarRidgeCrossSection({ pixelData: new Uint8ClampedArray(0) } as any), null);
+			assert.equal(Reflect.apply(measureAlveolarRidgeCrossSection, undefined, [null]), null);
+			assert.equal(
+				Reflect.apply(measureAlveolarRidgeCrossSection, undefined, [{ pixelData: new Uint8ClampedArray(0) }]),
+				null,
+			);
 		});
 
 		it("extracts cortical crest height and alveolar ridge width from slice data when present", () => {
-			const mockSlice: any = {
+			const mockSlice: Parameters<typeof measureAlveolarRidgeCrossSection>[0] = {
 				sliceIndex: 12,
+				toothIndex: 0,
 				nearestToothFdi: "46",
+				distanceAlongArchMm: 35,
+				centerPointMm: { x: -25, y: -24, z: -6 },
+				tangentVector2D: { x: 0, y: -1 },
+				normalVector2D: { x: -1, y: 0 },
+				widthMm: 24,
+				heightMm: 34,
+				widthPx: 96,
+				heightPx: 136,
+				pixelSpacingMm: 0.25,
 				corticalCrestHeightMm: 14.2,
 				alveolarRidgeWidthMm: 7.4,
 				pixelData: new Uint8ClampedArray(100),

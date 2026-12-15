@@ -1,7 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import React from "react";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
+import {
+	clickNode,
+	findAllNodesByTag,
+	findNodeByTestId,
+	setupMockDom,
+} from "../../schedule/__tests__/scheduleMockDomHarness";
 import {
 	RadiologyPatientSearchModal,
 	matchesTactileModality,
@@ -395,18 +402,49 @@ describe("Window #2 Red Team Inquisition: Tactical Search Matrix & Patient Timel
 		assert.strictEqual(twainBadge.label, "ДРУГОЕ");
 	});
 
-	it("11. PatientTimeline includes all 7 apparatus options in dropdown filter matching EzDent-i", () => {
-		const html = renderToStaticMarkup(
-			<PatientTimeline studies={[]} />
-		);
+	it("11. PatientTimeline includes all 7 apparatus options in dropdown filter matching EzDent-i", async () => {
+		const prevWindow: unknown = Reflect.get(globalThis, "window");
+		const prevDocument: unknown = Reflect.get(globalThis, "document");
+		const { doc } = setupMockDom();
+		const container = doc.createElement("div");
+		doc.body.appendChild(container);
+		const root = createRoot(container);
 
-		assert.ok(html.includes("Все режимы"));
-		assert.ok(html.includes("IO-сенсор (RVG)"));
-		assert.ok(html.includes("Панорама (ОПТГ)"));
-		assert.ok(html.includes("КТ 3D (КЛКТ)"));
-		assert.ok(html.includes("Цефалостат (ТРГ)"));
-		assert.ok(html.includes("IO-камера (Видео)"));
-		assert.ok(html.includes("Другое (TWAIN/Фото)"));
+		try {
+			await act(async () => {
+				root.render(<PatientTimeline studies={[]} />);
+			});
+
+			const modalityTrigger = findNodeByTestId(container, "timeline-modality-filter");
+			assert.ok(modalityTrigger, "Modality DenteSelect trigger must render");
+			assert.ok((modalityTrigger.textContent ?? "").includes("Все режимы"), "Default label 'Все режимы' rendered");
+
+			await clickNode(modalityTrigger);
+
+			const listbox = doc.body.querySelector('[role="listbox"]');
+			assert.ok(listbox, "Modality DenteSelect portal listbox must open on click");
+
+			const optionLabels = findAllNodesByTag(listbox, "BUTTON")
+				.filter((btn) => btn.getAttribute("role") === "option")
+				.map((btn) => (btn.textContent ?? "").trim());
+
+			assert.equal(optionLabels.length, 7, "All 7 apparatus options must render in listbox");
+			assert.ok(optionLabels.includes("Все режимы"));
+			assert.ok(optionLabels.includes("IO-сенсор (RVG)"));
+			assert.ok(optionLabels.includes("Панорама (ОПТГ)"));
+			assert.ok(optionLabels.includes("КТ 3D (КЛКТ)"));
+			assert.ok(optionLabels.includes("Цефалостат (ТРГ)"));
+			assert.ok(optionLabels.includes("IO-камера (Видео)"));
+			assert.ok(optionLabels.includes("Другое (TWAIN/Фото)"));
+		} finally {
+			await act(async () => {
+				root.unmount();
+			});
+			if (prevWindow === undefined) Reflect.deleteProperty(globalThis, "window");
+			else Reflect.set(globalThis, "window", prevWindow);
+			if (prevDocument === undefined) Reflect.deleteProperty(globalThis, "document");
+			else Reflect.set(globalThis, "document", prevDocument);
+		}
 	});
 });
 

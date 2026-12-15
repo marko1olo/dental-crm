@@ -84,7 +84,8 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 
 		const fakeCanvas = makeFakeCanvas(200, 200);
 		const slice = makeFakeCrossSection();
-		const spec = STANDARD_IMPLANT_CATALOG[0]!;
+		const spec = STANDARD_IMPLANT_CATALOG[0];
+		assert.ok(spec, "Standard implant catalog must contain at least one spec");
 
 		// Simulate 20 incremental mousemove calls (+2 px X per step = +40 px total; at 0.25 mm/px => wait pxSpacing * dx = +10.0 clamped to 8.0 or +16px => +4.0 mm)
 		for (let step = 1; step <= 16; step++) {
@@ -534,12 +535,16 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 		);
 		assert.ok(panoVisibleHtml.includes('data-testid="cbct-panoramic-dominant-container"'));
 		assert.ok(!panoVisibleHtml.includes('data-testid="cbct-panoramic-dominant-container"') || !panoVisibleHtml.match(/class="[^"]*hidden lg:flex[^"]*" data-testid="cbct-panoramic-dominant-container"/));
-		assert.ok(panoVisibleHtml.includes("Слой:"));
+		assert.ok(panoVisibleHtml.includes('data-testid="cbct-pano-quiet-hud-chip"'));
+		assert.ok(panoVisibleHtml.includes("Панорама ОПТГ"));
+		assert.ok(panoVisibleHtml.replace(/<!--\s*-->/g, "").includes("12.0 мм"));
+		assert.match(panoVisibleHtml, /class="[^"]*hidden lg:flex[^"]*" data-testid="cbct-panoramic-axial-quadrant"/);
 
 		const axialActiveHtml = renderToString(
 			React.createElement(PanoramicWorkspace, makeWorkspaceProps("axial")),
 		);
 		assert.match(axialActiveHtml, /class="[^"]*hidden lg:flex[^"]*" data-testid="cbct-panoramic-dominant-container"/);
+		assert.ok(!axialActiveHtml.match(/class="[^"]*hidden lg:flex[^"]*" data-testid="cbct-panoramic-axial-quadrant"/));
 
 		const cardHtml = renderToString(
 			React.createElement(CrossSectionCard, {

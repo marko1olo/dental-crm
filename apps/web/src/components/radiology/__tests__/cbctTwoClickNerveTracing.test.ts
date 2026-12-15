@@ -106,7 +106,7 @@ describe("CBCT Two-Click Mandibular Nerve Tracing & Autonomy Suite", () => {
 			assert.match(statusRight.titleRu, /Foramen mentale/i);
 			assert.match(statusRight.hintRu, /Правый \(4\.4-4\.8\)/i);
 			assert.equal(statusRight.isCompleted, false);
-			assert.match(statusRight.badgeClass, /emerald/i);
+			assert.match(statusRight.badgeClass, /border-\[var\(--primary\)\]/);
 
 			const statusLeft = formatNerveStepStatus(0, 0, "left");
 			assert.equal(statusLeft.step, 1);
@@ -119,17 +119,18 @@ describe("CBCT Two-Click Mandibular Nerve Tracing & Autonomy Suite", () => {
 			assert.match(status.titleRu, /Foramen mandibulae/i);
 			assert.match(status.hintRu, /ветви челюсти/i);
 			assert.equal(status.isCompleted, false);
-			assert.match(status.badgeClass, /amber/i);
+			assert.match(status.badgeClass, /var\(--warning\)/);
 		});
 
 		it("returns Step 3 completed status with length badge when Click 2 is completed", () => {
 			const status = formatNerveStepStatus(8, 48.6, "right");
 			assert.equal(status.step, 3);
 			assert.match(status.titleRu, /48\.6 мм/i);
-			assert.match(status.titleRu, /Fast Marching Vatech/i);
+			assert.match(status.titleRu, /Нижнечелюстной нерв: 48\.6 мм/i);
+			assert.equal(/Vatech|Fast Marching/i.test(status.titleRu), false);
 			assert.equal(status.isCompleted, true);
-			assert.match(status.hintRu, /микроподгонки/i);
-			assert.match(status.badgeClass, /cyan/i);
+			assert.match(status.hintRu, /подгонки/i);
+			assert.match(status.badgeClass, /bg-\[var\(--primary\)\]/);
 		});
 	});
 
@@ -155,8 +156,10 @@ describe("CBCT Two-Click Mandibular Nerve Tracing & Autonomy Suite", () => {
 			assert.ok(result.executionTimeMs >= 0, "Execution time measured");
 
 			// Start and end points should correspond closely to seeds
-			const startPoint = result.controlPoints[0]!;
-			const endPoint = result.controlPoints[result.controlPoints.length - 1]!;
+			const startPoint = result.controlPoints[0];
+			const endPoint = result.controlPoints[result.controlPoints.length - 1];
+			assert.ok(startPoint, "Start point must exist");
+			assert.ok(endPoint, "End point must exist");
 
 			const distStart = Math.hypot(startPoint.x - seed1.x, startPoint.y - seed1.y, startPoint.z - seed1.z);
 			const distEnd = Math.hypot(endPoint.x - seed2.x, endPoint.y - seed2.y, endPoint.z - seed2.z);
@@ -256,8 +259,10 @@ describe("CBCT Two-Click Mandibular Nerve Tracing & Autonomy Suite", () => {
 			assert.ok(DEFAULT_LEFT_IAN_NERVE_POINTS.length >= 2, "Left canal has default landmarks");
 
 			// In standard dental CT space: right side has x > 0 (or positive offset), left side has x < 0
-			const rightFirst = DEFAULT_RIGHT_IAN_NERVE_POINTS[0]!;
-			const leftFirst = DEFAULT_LEFT_IAN_NERVE_POINTS[0]!;
+			const rightFirst = DEFAULT_RIGHT_IAN_NERVE_POINTS[0];
+			const leftFirst = DEFAULT_LEFT_IAN_NERVE_POINTS[0];
+			assert.ok(rightFirst, "Right first point must exist");
+			assert.ok(leftFirst, "Left first point must exist");
 
 			assert.notEqual(rightFirst.x, leftFirst.x, "Right and left landmarks must not collide");
 			assert.ok(rightFirst.x > 0, "Right mandibular canal has positive X coordinate");

@@ -82,7 +82,8 @@ describe("IntraoralScan3DViewerModal Component Specs", () => {
 		assert.ok(html.includes('role="dialog"'));
 		assert.ok(html.includes('data-testid="intraoral-scan-3d-viewer-modal"'));
 		assert.ok(html.includes("Кузнецов А.В."));
-		assert.ok(html.includes("Зуб № 26"));
+		assert.ok(html.includes('data-testid="viewer3d-tooth-badge"'));
+		assert.ok(html.includes("Зуб №26"));
 		assert.ok(html.includes('data-testid="btn-scan3d-popout"'));
 		assert.ok(html.includes("На 2-й монитор"));
 		assert.ok(html.includes("viewer3d.html"));
