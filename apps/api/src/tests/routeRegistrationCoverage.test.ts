@@ -222,5 +222,26 @@ test("registerAllRoutes реально монтирует маршруты в ж
 			`Критический маршрут ${criticalEndpoint} не зарегистрирован в registerAllRoutes`,
 		);
 	}
+
+	// БОЙСКАУТ-КОНТРАКТ ЗАМКНУТОСТИ (8bf / 05C / ЧАСТЬ 16):
+	// Дублирующая регистрация одного (METHOD, URL) в registerAllRoutes ломает предсказуемость RBAC/RLS
+	// и маскирует перебитые провода. На 1 действие — 1 канонический маршрут без мёртвых клонов.
+	const seenMethodUrl = new Map<string, number>();
+	const duplicateRegistrations: string[] = [];
+	for (const r of registeredRoutes) {
+		const methods = Array.isArray(r.method) ? r.method : [r.method];
+		for (const m of methods) {
+			if (m === "HEAD") continue;
+			const key = `${m.toUpperCase()} ${r.url}`;
+			const nextCount = (seenMethodUrl.get(key) ?? 0) + 1;
+			seenMethodUrl.set(key, nextCount);
+			if (nextCount === 2) duplicateRegistrations.push(key);
+		}
+	}
+	assert.deepEqual(
+		duplicateRegistrations,
+		[],
+		`Обнаружены дублирующиеся регистрации маршрутов Fastify (оставляйте ровно 1 канонический URL и сносите 2FP-дубли): ${duplicateRegistrations.join(", ")}`,
+	);
 	await app.close();
 });

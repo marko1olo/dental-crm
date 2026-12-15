@@ -1411,17 +1411,28 @@ let exitCode = 0;
 
 if (newDead.length > 0) {
 	console.log("");
-	console.log(`❌ НОВЫЙ ДОЛГ (${newDead.length} маршрутов):`);
+	console.log(`❌ НОВЫЙ ДОЛГ (${newDead.length} маршрутов-сирот БЕЗ потребителя):`);
 	for (const k of newDead.sort()) console.log(`   ${k}`);
-	console.log("Добавьте их в KNOWN_DEAD_ROUTES или почините.");
+	console.log(
+		"❌ БАН НА ПОДЛОГ: КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО дописывать новые маршруты в KNOWN_DEAD_ROUTES (блокируется в check:diff / pre-commit)!",
+	);
+	console.log(
+		"   1. Подключите маршрут к реальному клиенту (*Api.ts -> боевой UI / electron / android) или классифицируйте внешний вебхук в scripts/lib/route-topology.mjs.",
+	);
+	console.log(
+		"   2. Если это дубль/алиас (2FP) — перенесите старые тесты/вызовы на канонический URL и удалите клон.",
+	);
+	console.log(
+		"   3. Бойскаут (8bf / 05C): попутно закройте 1..5 соседних сирот/алиасов в домене, удалив их из KNOWN_DEAD_ROUTES + обновив 05C.",
+	);
 	exitCode = 1;
 }
 
 if (fixedDead.length > 0) {
 	console.log("");
-	console.log(`⚠️  ДОЛГ ЗАКРЫТ (${fixedDead.length} маршрутов):`);
+	console.log(`⚠️  ДОЛГ ЗАКРЫТ (${fixedDead.length} маршрутов — храповик идёт вниз!):`);
 	for (const k of fixedDead.sort()) console.log(`   ${k}`);
-	console.log("Удалите их из KNOWN_DEAD_ROUTES.");
+	console.log("Удалите закрытые маршруты из KNOWN_DEAD_ROUTES и обновите 05C + openapi.generated.json.");
 	exitCode = 1;
 }
 

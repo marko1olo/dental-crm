@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { loadKnownDeadRoutes } from "../check-staged-safety.mjs";
 import { parseFastifyRouteTree } from "../lib/api-route-census.mjs";
 import {
 	buildTopology,
@@ -223,4 +224,33 @@ test("live repository topology indexes web, electron, android, cloud-relay, bin,
 		keys.has("POST /api/sanpin/sterilization/autoclave-import"),
 		"Canonical autoclave-import route must be registered under /api/sanpin/sterilization/",
 	);
+});
+
+test("KNOWN_DEAD_ROUTES ratchet in scripts/check-route-callers.mjs stays <= 517, normalized, and Boy-Scout clean", () => {
+	// BOY-SCOUT CONTRACT (8bf / 05C / ЧАСТЬ 16):
+	// НИКОГДА не дописывайте новые маршруты-сироты в KNOWN_DEAD_ROUTES, чтобы заглушить гейт!
+	// Нашли лишний 2FP-алиас или недовязанный роут -> подключите *Api.ts + UI (или удалите клон через 2FP)
+	// и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок вниз.
+	const deadSet = loadKnownDeadRoutes();
+
+	assert.ok(
+		deadSet.size > 0 && deadSet.size <= 517,
+		`KNOWN_DEAD_ROUTES нарушил храповик (было максимум 517, стало ${deadSet.size}). ` +
+			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
+	);
+
+	for (const routeKey of deadSet) {
+		const spaceIdx = routeKey.indexOf(" ");
+		assert.ok(spaceIdx > 0, `Некорректный формат ключа в KNOWN_DEAD_ROUTES: ${routeKey}`);
+		const routePath = routeKey.slice(spaceIdx + 1);
+		assert.equal(
+			classifySurface(routePath),
+			surfaceInternal,
+			`Внешний/служебный маршрут ${routeKey} не должен висеть в KNOWN_DEAD_ROUTES — его поверхность: ${classifySurface(routePath)}`,
+		);
+		assert.ok(
+			!/:[A-Za-z_]+\|/.test(routePath),
+			`Неквалифицированный объединённый параметр Fastify в KNOWN_DEAD_ROUTES: ${routeKey}`,
+		);
+	}
 });

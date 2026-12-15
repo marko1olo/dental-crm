@@ -132,6 +132,27 @@ export const FAILURE_MANIFESTOS = {
 		],
 	},
 
+	ORPHAN_ROUTES: {
+		title: "NO-ORPHAN-ROUTE & CLOSED-CIRCUIT API GUARDIAN (МАНДАТ 8bf / 05C / ЗАКОН ЗАМКНУТОСТИ)",
+		summary: "Обнаружен неподключённый внутренний API-маршрут или попытка расширить список долга KNOWN_DEAD_ROUTES вместо закрытия проводов.",
+		clinicalDanger:
+			"«Маршрут-сирота» — это перебитый провод под капотом: клиент стучится не в тот URL / не с тем query и получает пустой экран или тихую потерю данных, " +
+			"либо на сервере гниёт забытый 2FP-дубль без FORCE RLS / RBAC, либо фича брошена как 'бумажный DONE' без UI-потребителя.",
+		rottenPatchWarning:
+			"ТОТАЛЬНЫЙ БАН НА ПОДЛОГ ХРАПОВИКА: категорически запрещено вписывать новые или переименованные маршруты в KNOWN_DEAD_ROUTES! " +
+			"Не плоди path-алиасы (/api/v1/*, /api/clinical/*) и не прячь URL в непрослеживаемый fetch(url).",
+		contrast: {
+			rotten: "Оставил новый/изменённый роут без вызывающего и дописал его в KNOWN_DEAD_ROUTES, чтобыcheck:route-callers позеленел.",
+			canonical: "Провёл 3× проверку (batch_search/05C -> живой *Api.ts + UI или classifySurface -> check:route-callers --live) + по-бойскаутски снёс 1..5 соседних сирот/алиасов.",
+		},
+		remediationSteps: [
+			"1. Перед роутом проверь 05C и apps/api/src/routes/: на 1 действие — ровно 1 канонический URL.",
+			"2. Подключи каждый внутренний роут в *Api.ts -> боевой UI / electron / android (либо классифицируй внешний вебхук в scripts/lib/route-topology.mjs).",
+			"3. Если это дубль/алиас (2FP) — переведи тесты/вызовы на канонический путь и удали клон.",
+			"4. Boy-Scout (05C): попутно закрой 1..5 соседних сирот в домене, удали их из KNOWN_DEAD_ROUTES и обнови 05C + openapi:generate.",
+		],
+	},
+
 	DICE_AUDIT: {
 		title: "MONTE CARLO REALITY AUDIT (КУБИК ТИМАЭРТА — МАНДАТ 8bq)",
 		summary: "Случайный бросок кубика по кодовой базе выявил скрытые архитектурные язвы и системный брак.",

@@ -28,6 +28,7 @@
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { scanTestSource } from "./lib/code-health-ast.mjs";
+import { buildTopology, classifySurface, collectClientUsage, collectServerRoutes, surfaceInternal } from "./lib/route-topology.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const isAll = process.argv.includes("--all") || process.argv.includes("-a");
@@ -648,6 +649,142 @@ export function checkTestFilesAstRegression(diffText, io = {}) {
 	return violations;
 }
 
+const KNOWN_DEAD_ROUTES_BLOCK_RE = /const\s+KNOWN_DEAD_ROUTES\s*=\s*new\s+Set\(\s*\[([\s\S]*?)\]\s*\)/;
+const QUOTED_ROUTE_KEY_RE = /"((?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\/api\/[^"]+)"/g;
+
+/**
+ * Извлекает ключи маршрутов-сирот из KNOWN_DEAD_ROUTES в scripts/check-route-callers.mjs.
+ */
+export function extractKnownDeadRoutes(sourceText) {
+	const result = new Set();
+	if (!sourceText) return result;
+	const block = sourceText.match(KNOWN_DEAD_ROUTES_BLOCK_RE);
+	if (!block) return result;
+	for (const match of block[1].matchAll(QUOTED_ROUTE_KEY_RE)) {
+		if (match[1]) result.add(match[1]);
+	}
+	return result;
+}
+
+/**
+ * Читает текущий список KNOWN_DEAD_ROUTES из scripts/check-route-callers.mjs.
+ */
+export function loadKnownDeadRoutes(filePath = "scripts/check-route-callers.mjs") {
+	if (!existsSync(filePath)) return new Set();
+	return extractKnownDeadRoutes(readFileSync(filePath, "utf8"));
+}
+
+/**
+ * Замок замкнутости API (`No-Orphan-Route` + Anti-Ratchet-Inflation):
+ * 1. Категорически блокирует добавление новых/изменённых маршрутов в KNOWN_DEAD_ROUTES.
+ * 2. При изменении серверных роутов (`apps/api/src/routes/**` или `server*`) проверяет,
+ *    что в затронутых файлах не появилось новых внутренних маршрутов без вызывающего.
+ */
+export function checkRouteOrphanDiffRegression(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	const readBefore = io.readBefore ?? defaultReadHeadText;
+	const useStaged = io.stagedOnly ?? !isAll;
+	const readAfter = io.readAfter ?? ((file) => defaultReadTargetText(file, useStaged));
+	const touchedFiles = new Set();
+
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		touchedFiles.add(file);
+	}
+
+	// 1. Запрет расширять KNOWN_DEAD_ROUTES (храповик идёт ТОЛЬКО вниз!)
+	if (touchedFiles.has("scripts/check-route-callers.mjs")) {
+		const beforeText = readBefore("scripts/check-route-callers.mjs") ?? "";
+		const afterText = readAfter("scripts/check-route-callers.mjs") ?? "";
+		const beforeDead = extractKnownDeadRoutes(beforeText);
+		const afterDead = extractKnownDeadRoutes(afterText);
+		const addedDead = [...afterDead].filter((k) => !beforeDead.has(k));
+
+		for (const routeKey of addedDead) {
+			violations.push({
+				file: "scripts/check-route-callers.mjs",
+				lineNum: 886,
+				pattern: {
+					rule: "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION",
+					severity: "CRITICAL",
+					title: `Попытка расширить KNOWN_DEAD_ROUTES (${beforeDead.size} -> ${afterDead.size})`,
+					message: `Запрещено добавлять "${routeKey}" в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI (или классифицируй внешний вебхук в route-topology.mjs) и попутно зачисти 1..5 соседних сирот по Бойскауту (05C).`,
+					gateKey: "ORPHAN_ROUTES",
+				},
+				codeSnippet: `"${routeKey}"`,
+			});
+		}
+	}
+
+	// 2. Проверка новых/изменённых маршрутов сервера на наличие живого вызывающего
+	const touchedRouteFiles = new Set(
+		[...touchedFiles].filter((f) => /^apps\/api\/src\/(?:routes|server)/.test(f) && !isTestFile(f)),
+	);
+	if (touchedRouteFiles.size > 0 && !io.skipLiveRouteCallers) {
+		const callersScriptAfter = readAfter("scripts/check-route-callers.mjs") ?? "";
+		const knownDead = extractKnownDeadRoutes(callersScriptAfter);
+		let topology = null;
+
+		if (io.evaluateRouteTopology) {
+			topology = io.evaluateRouteTopology();
+		} else {
+			try {
+				const server = collectServerRoutes();
+				const client = collectClientUsage();
+				if (server.routes.length >= 100 && client.calls.filter((c) => !c.fromTest).length >= 100) {
+					topology = buildTopology({
+						routes: server.routes,
+						calls: client.calls,
+						references: client.references,
+					});
+				}
+			} catch (err) {
+				console.warn("[WARN] checkRouteOrphanDiffRegression topology check skipped:", err instanceof Error ? err.message : String(err));
+			}
+		}
+
+		if (topology) {
+			for (const entry of topology) {
+				if (
+					entry.callers.length > 0 ||
+					entry.methodUnknownCallers.length > 0 ||
+					entry.referrers.length > 0
+				) {
+					continue;
+				}
+				if (classifySurface(entry.path) !== surfaceInternal) continue;
+				if (knownDead.has(entry.key)) continue;
+
+				const routeFile = (entry.file ?? (entry.where ? String(entry.where).split(":")[0] : ""))
+					.replace(/\\/g, "/");
+				if (routeFile && !touchedRouteFiles.has(routeFile)) continue;
+
+				const lineNum = Number(String(entry.where ?? "").split(":")[1]) || 1;
+				violations.push({
+					file: routeFile || "apps/api/src/routes",
+					lineNum,
+					pattern: {
+						rule: "ANTI_ORPHAN_ROUTE_NO_CALLER",
+						severity: "CRITICAL",
+						title: `Новый/изменённый маршрут-сирота без вызывающего: ${entry.key}`,
+						message: `Маршрут "${entry.key}" не имеет живого клиента в web/electron/android и не относится к внешним поверхностям. Подключи его к UI или удали дубль (2FP), вместо того чтобы бросать перебитые провода.`,
+						gateKey: "ORPHAN_ROUTES",
+					},
+					codeSnippet: entry.key,
+				});
+			}
+		}
+	}
+
+	return violations;
+}
+
 export function runDiffSafetyAudit() {
 	console.log(`\n🔎 [DIFF SAFETY GUARD] Инспекция изменений ${isAll ? "(все незакоммиченные файлы)" : "(staged diff)"}...`);
 	const diffText = getDiff();
@@ -657,7 +794,11 @@ export function runDiffSafetyAudit() {
 		return 0;
 	}
 
-	const violations = [...analyzeDiff(diffText), ...checkTestFilesAstRegression(diffText)];
+	const violations = [
+		...analyzeDiff(diffText),
+		...checkTestFilesAstRegression(diffText),
+		...checkRouteOrphanDiffRegression(diffText),
+	];
 
 	if (violations.length === 0) {
 		console.log("✅ [DIFF SAFETY PASSED] В добавляемом коде нет запрещённых костылей (as any, !, suppressions, float money). Чисто!\n");

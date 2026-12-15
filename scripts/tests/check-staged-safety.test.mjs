@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	analyzeDiff,
+	checkRouteOrphanDiffRegression,
 	checkTestFilesAstRegression,
 	codeOnly,
+	extractKnownDeadRoutes,
 	FORBIDDEN_DIFF_PATTERNS,
 	FORBIDDEN_TEST_PATTERNS,
 	NON_NULL_RE,
@@ -421,4 +423,92 @@ test("frontend UI purity diff guards catch solid var(--teal) buttons, slate-800 
 	assert.ok(hits("apps/web/src/components/Bar.tsx", `<button className="[@media(pointer:coarse)]:h-12">`).includes("ANTI_BLIND_GLOBAL_POINTER_COARSE"));
 	assert.deepEqual(hits("scripts/lib/helper.mjs", `console.log("ok");`), []);
 	assert.deepEqual(hits(".agents/skills/visual-audit-pipeline/scripts/probe.mjs", `const re = /043\\/у|indexeddb/;`), []);
+});
+
+test("checkRouteOrphanDiffRegression blocks KNOWN_DEAD_ROUTES inflation and unwired routes, while allowing Boy-Scout cleanup", () => {
+	const beforeScript = [
+		"const KNOWN_DEAD_ROUTES = new Set([",
+		'  "GET /api/legacy/a",',
+		'  "POST /api/legacy/b",',
+		"]);",
+	].join("\n");
+	const inflatedScript = [
+		"const KNOWN_DEAD_ROUTES = new Set([",
+		'  "GET /api/legacy/a",',
+		'  "POST /api/legacy/b",',
+		'  "POST /api/new/orphan",',
+		"]);",
+	].join("\n");
+	const shrunkScript = [
+		"const KNOWN_DEAD_ROUTES = new Set([",
+		'  "GET /api/legacy/a",',
+		"]);",
+	].join("\n");
+
+	assert.deepEqual([...extractKnownDeadRoutes(beforeScript)], ["GET /api/legacy/a", "POST /api/legacy/b"]);
+
+	const scriptDiff = diffWith("scripts/check-route-callers.mjs", '  "POST /api/new/orphan",');
+	const inflationHits = checkRouteOrphanDiffRegression(scriptDiff, {
+		readBefore: () => beforeScript,
+		readAfter: () => inflatedScript,
+	});
+	assert.equal(inflationHits.length, 1);
+	assert.equal(inflationHits[0]?.pattern.rule, "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION");
+
+	// Boy-Scout shrinking KNOWN_DEAD_ROUTES must pass cleanly!
+	const shrunkHits = checkRouteOrphanDiffRegression(scriptDiff, {
+		readBefore: () => beforeScript,
+		readAfter: () => shrunkScript,
+	});
+	assert.deepEqual(shrunkHits, []);
+
+	// Touching a route file with a new uncalled internal route MUST fail!
+	const routeDiff = diffWith("apps/api/src/routes/patients.ts", 'app.post("/api/patients/dead-draft", handler);');
+	const unwiredHits = checkRouteOrphanDiffRegression(routeDiff, {
+		readAfter: () => beforeScript,
+		evaluateRouteTopology: () => [
+			{
+				key: "POST /api/patients/dead-draft",
+				method: "POST",
+				path: "/api/patients/dead-draft",
+				where: "apps/api/src/routes/patients.ts:42",
+				callers: [],
+				methodUnknownCallers: [],
+				referrers: [],
+			},
+			// Pre-existing dead route in an untouched file must not block unrelated commits
+			{
+				key: "GET /api/unrelated/old",
+				method: "GET",
+				path: "/api/unrelated/old",
+				where: "apps/api/src/routes/unrelated.ts:10",
+				callers: [],
+				methodUnknownCallers: [],
+				referrers: [],
+			},
+			// External webhook without web callers is classified outside surfaceInternal
+			{
+				key: "POST /api/patients/webhook",
+				method: "POST",
+				path: "/api/patients/webhook",
+				where: "apps/api/src/routes/patients.ts:99",
+				callers: [],
+				methodUnknownCallers: [],
+				referrers: [],
+			},
+			// Properly wired internal route passes
+			{
+				key: "POST /api/patients/wired",
+				method: "POST",
+				path: "/api/patients/wired",
+				where: "apps/api/src/routes/patients.ts:120",
+				callers: [{ file: "apps/web/src/services/patientsApi.ts", line: 10 }],
+				methodUnknownCallers: [],
+				referrers: [],
+			},
+		],
+	});
+	assert.equal(unwiredHits.length, 1);
+	assert.equal(unwiredHits[0]?.pattern.rule, "ANTI_ORPHAN_ROUTE_NO_CALLER");
+	assert.equal(unwiredHits[0]?.codeSnippet, "POST /api/patients/dead-draft");
 });
