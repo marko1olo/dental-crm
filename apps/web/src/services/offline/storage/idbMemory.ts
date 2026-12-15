@@ -32,6 +32,12 @@ export const inMemoryOdontogramsMap = new Map<string, CachedOdontogram>();
 export const inMemoryPriceListsMap = new Map<string, CachedPriceList804n>();
 export const inMemoryIcd10Map = new Map<string, CachedIcd10Dictionary>();
 
+const memoryResetters = new Set<() => void>();
+
+export function registerOfflineMemoryResetter(resetter: () => void): void {
+	memoryResetters.add(resetter);
+}
+
 export function clearInMemoryOfflineStorage(): void {
 	inMemoryMutationsMap.clear();
 	inMemoryDraftsMap.clear();
@@ -41,4 +47,7 @@ export function clearInMemoryOfflineStorage(): void {
 	inMemoryOdontogramsMap.clear();
 	inMemoryPriceListsMap.clear();
 	inMemoryIcd10Map.clear();
+	for (const resetter of memoryResetters) {
+		resetter();
+	}
 }

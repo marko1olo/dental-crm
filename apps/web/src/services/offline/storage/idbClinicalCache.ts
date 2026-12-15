@@ -1,4 +1,9 @@
 import { logger } from "../../../utils/logger";
+import type { PatientIndexInput, SqliteSearchEngine } from "../sqliteWasm/sqliteSearchEngine";
+import {
+	SQLITE_SEARCH_ROUTING_THRESHOLD,
+	type SqliteTombstoneInput,
+} from "../sqliteWasm/types";
 import {
 	CLINICAL_CACHE_STORE_NAME,
 	LOCAL_STORAGE_CLINICAL_CACHE_PREFIX,
@@ -9,6 +14,7 @@ import {
 	SCHEDULES_CACHE_STORE_NAME,
 } from "./constants";
 import { queueBatchedStorePut } from "./idbBatchBuffer";
+import { deleteCachedPriceListItems } from "./idbCatalogsCache";
 import { withIdbTransactionRetry } from "./idbDatabase";
 import {
 	getFromLocalStorageSafe,
@@ -22,6 +28,7 @@ import {
 	inMemoryClinicalCacheMap,
 	inMemoryPatientsMap,
 	inMemorySchedulesMap,
+	registerOfflineMemoryResetter,
 	setBoundedInMemoryMap,
 } from "./idbMemory";
 import type {
@@ -31,6 +38,89 @@ import type {
 } from "./types";
 
 export { removeLocalStorageClinicalCache, saveLocalStorageClinicalCache };
+
+const knownPatientIdsByOrg = new Map<string, Set<string>>();
+const sqlitePatientsActiveOrgs = new Set<string>();
+let sqliteModulePromise: Promise<typeof import("../sqliteWasm/sqliteSearchEngine")> | null = null;
+
+function loadSqliteSearchEngineModule(): Promise<typeof import("../sqliteWasm/sqliteSearchEngine")> {
+	if (!sqliteModulePromise) {
+		sqliteModulePromise = import("../sqliteWasm/sqliteSearchEngine");
+	}
+	return sqliteModulePromise;
+}
+
+registerOfflineMemoryResetter(() => {
+	knownPatientIdsByOrg.clear();
+	sqlitePatientsActiveOrgs.clear();
+	if (sqliteModulePromise) {
+		void sqliteModulePromise
+			.then((mod) => mod.resetSqliteSearchEngines())
+			.catch((err: unknown) => {
+				logger.debug("[OfflineStorage] Resetting SQLite patient search engines skipped:", err);
+			});
+	}
+});
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isCachedActiveSchedule(value: unknown): value is CachedActiveSchedule {
+	return (
+		isRecord(value) &&
+		typeof value.scheduleKey === "string" &&
+		typeof value.date === "string" &&
+		Array.isArray(value.appointments)
+	);
+}
+
+function isCachedPatientCard(value: unknown): value is CachedPatientCard {
+	return (
+		isRecord(value) &&
+		typeof value.patientId === "string" &&
+		isRecord(value.personalInfo) &&
+		typeof value.personalInfo.fullName === "string"
+	);
+}
+
+function trackPatientId(orgScope: string, patientId: string): number {
+	let set = knownPatientIdsByOrg.get(orgScope);
+	if (!set) {
+		set = new Set();
+		knownPatientIdsByOrg.set(orgScope, set);
+	}
+	set.add(patientId);
+	return set.size;
+}
+
+async function getInitializedPatientsEngine(orgScope: string): Promise<SqliteSearchEngine> {
+	const mod = await loadSqliteSearchEngineModule();
+	const engine = mod.getSqliteSearchEngine(orgScope);
+	await engine.init();
+	return engine;
+}
+
+function shouldUseSqliteForPatients(orgScope: string): boolean {
+	if (sqlitePatientsActiveOrgs.has(orgScope)) return true;
+	const knownCount = knownPatientIdsByOrg.get(orgScope)?.size ?? 0;
+	return knownCount >= SQLITE_SEARCH_ROUTING_THRESHOLD;
+}
+
+function normalizeClinicalSearchText(raw: string): string {
+	return raw.trim().toLowerCase().replace(/ё/g, "е");
+}
+
+function extractClinicalPhoneDigits(raw: string): string {
+	let out = "";
+	for (let i = 0; i < raw.length; i++) {
+		const code = raw.charCodeAt(i);
+		if (code >= 48 && code <= 57) {
+			out += raw[i] ?? "";
+		}
+	}
+	return out;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 9. Patient Data Fast Cache in IndexedDB (Zero Blank Screen / Instant Offline Retrieval)
@@ -70,7 +160,7 @@ export async function savePatientClinicalCache<T = unknown>(
 	};
 
 	// 1. L1 Instant 0ms RAM cache hit
-	setBoundedInMemoryMap(inMemoryClinicalCacheMap, cacheKey, record as PatientClinicalCacheRecord<unknown>);
+	setBoundedInMemoryMap(inMemoryClinicalCacheMap, cacheKey, record);
 
 	// 2. Queue for coalesced batched write to IndexedDB / localStorage (Low-Spec HDD Saver)
 	queueBatchedStorePut({
@@ -116,20 +206,21 @@ export async function getPatientClinicalCache<T = unknown>(
 	}
 
 	if (idbResult !== null && idbResult !== undefined) {
-		setBoundedInMemoryMap(inMemoryClinicalCacheMap, cacheKey, {
+		const hydratedRecord: PatientClinicalCacheRecord<unknown> = {
 			cacheKey,
 			entityKind: "clinical",
 			entityId: cacheKey,
 			data: idbResult,
 			cachedAtMs: Date.now(),
 			cachedAtIso: new Date().toISOString(),
-		} as PatientClinicalCacheRecord<unknown>);
+		};
+		setBoundedInMemoryMap(inMemoryClinicalCacheMap, cacheKey, hydratedRecord);
 		return idbResult;
 	}
 
 	const localRecord = getLocalStorageClinicalCache<T>(cacheKey);
 	if (localRecord?.data !== undefined && localRecord?.data !== null) {
-		setBoundedInMemoryMap(inMemoryClinicalCacheMap, cacheKey, localRecord as PatientClinicalCacheRecord<unknown>);
+		setBoundedInMemoryMap(inMemoryClinicalCacheMap, cacheKey, localRecord);
 		return localRecord.data;
 	}
 
@@ -171,10 +262,34 @@ export async function listPatientClinicalCache<T = unknown>(
 	});
 }
 
+function parseTombstoneFromCacheKey(cacheKey: string): SqliteTombstoneInput | null {
+	const prefixes = [
+		"patient_",
+		"patient_administrative_profile_",
+		"service_catalog_item_",
+		"service_item_",
+		"pricelist_804n_",
+	];
+	for (const prefix of prefixes) {
+		if (cacheKey.startsWith(prefix)) {
+			const entityId = cacheKey.slice(prefix.length).trim();
+			if (!entityId) return null;
+			return {
+				entityKind: prefix.slice(0, -1),
+				entityId,
+			};
+		}
+	}
+	return null;
+}
+
 /**
  * Удаление записи клинического кэша
  */
-export async function deletePatientClinicalCache(cacheKey: string): Promise<void> {
+export async function deletePatientClinicalCache(
+	cacheKey: string,
+	organizationId?: string | undefined,
+): Promise<void> {
 	inMemoryClinicalCacheMap.delete(cacheKey);
 	removeLocalStorageClinicalCache(cacheKey);
 	try {
@@ -190,6 +305,26 @@ export async function deletePatientClinicalCache(cacheKey: string): Promise<void
 		});
 	} catch (err) {
 		logger.warn(`[OfflineStorage] Failed to delete clinical cache for ${cacheKey}`, err);
+	}
+
+	if (sqliteModulePromise !== null) {
+		const tombstone = parseTombstoneFromCacheKey(cacheKey);
+		if (tombstone) {
+			try {
+				const mod = await loadSqliteSearchEngineModule();
+				if (organizationId !== undefined) {
+					const orgScope = resolveActiveOfflineOrgScope(organizationId);
+					const engine = mod.getSqliteSearchEngine(orgScope);
+					await engine.deleteTombstones([tombstone]);
+				} else {
+					for (const engine of mod.getActiveSqliteSearchEngines()) {
+						await engine.deleteTombstones([tombstone]);
+					}
+				}
+			} catch (sqliteErr: unknown) {
+				logger.warn(`[OfflineStorage] Failed to delete tombstone ${cacheKey} from SQLite index:`, sqliteErr);
+			}
+		}
 	}
 }
 
@@ -251,7 +386,10 @@ export async function getCachedActiveSchedule(
 				const tx = db.transaction(SCHEDULES_CACHE_STORE_NAME, "readonly");
 				const store = tx.objectStore(SCHEDULES_CACHE_STORE_NAME);
 				const req = store.get(scheduleKey);
-				req.onsuccess = () => resolve((req.result as CachedActiveSchedule) ?? null);
+				req.onsuccess = () => {
+					const raw: unknown = req.result;
+					resolve(isCachedActiveSchedule(raw) ? raw : null);
+				};
 				req.onerror = () => reject(req.error);
 			});
 		});
@@ -267,11 +405,10 @@ export async function getCachedActiveSchedule(
 	const rawLocal = getFromLocalStorageSafe(`${LOCAL_STORAGE_SCHEDULES_PREFIX}${scheduleKey}`);
 	if (rawLocal) {
 		try {
-			const parsed = await parseJsonNonBlocking(rawLocal);
-			if (parsed && typeof parsed === "object") {
-				const record = parsed as CachedActiveSchedule;
-				setBoundedInMemoryMap(inMemorySchedulesMap, scheduleKey, record);
-				return record;
+			const parsed: unknown = await parseJsonNonBlocking(rawLocal);
+			if (isCachedActiveSchedule(parsed)) {
+				setBoundedInMemoryMap(inMemorySchedulesMap, scheduleKey, parsed);
+				return parsed;
 			}
 		} catch (err: unknown) {
 			logger.warn("[OfflineStorage] Failed to parse schedule from local storage:", err);
@@ -292,7 +429,10 @@ export async function listCachedActiveSchedules(
 				const tx = db.transaction(SCHEDULES_CACHE_STORE_NAME, "readonly");
 				const store = tx.objectStore(SCHEDULES_CACHE_STORE_NAME);
 				const req = store.getAll();
-				req.onsuccess = () => resolve((req.result as CachedActiveSchedule[]) || []);
+				req.onsuccess = () => {
+					const raw: unknown = req.result;
+					resolve(Array.isArray(raw) ? raw.filter(isCachedActiveSchedule) : []);
+				};
 				req.onerror = () => reject(req.error);
 			});
 		});
@@ -340,7 +480,7 @@ export async function clearCachedActiveSchedules(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 11. Patient Cards & Form 043/u Offline IndexedDB Cache
+// 11. Patient Cards & Form 043/u Offline IndexedDB Cache (+ OPFS/FTS >= 2000)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function cachePatientCard(
@@ -373,7 +513,175 @@ export async function cachePatientCard(
 		serializedValue: JSON.stringify(record),
 	});
 
+	const orgScope = resolveActiveOfflineOrgScope(card.organizationId);
+	const wasActive = sqlitePatientsActiveOrgs.has(orgScope);
+	const knownCount = trackPatientId(orgScope, card.patientId);
+
+	if (wasActive) {
+		const engine = await getInitializedPatientsEngine(orgScope);
+		await engine.upsertPatients([record]);
+	} else if (knownCount >= SQLITE_SEARCH_ROUTING_THRESHOLD) {
+		sqlitePatientsActiveOrgs.add(orgScope);
+		const existingCards = await listCachedPatientCards(card.organizationId);
+		const byId = new Map<string, CachedPatientCard>();
+		for (const item of existingCards) {
+			byId.set(item.patientId, item);
+		}
+		byId.set(record.patientId, record);
+		const engine = await getInitializedPatientsEngine(orgScope);
+		await engine.upsertPatients(Array.from(byId.values()));
+	}
+
 	return record;
+}
+
+export async function cachePatientCardsBatch(
+	cards: readonly PatientIndexInput[],
+	organizationId?: string | undefined,
+): Promise<number> {
+	if (cards.length === 0) return 0;
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const existingKnownCount = knownPatientIdsByOrg.get(orgScope)?.size ?? 0;
+	const shouldUseSqlite =
+		sqlitePatientsActiveOrgs.has(orgScope) ||
+		cards.length >= SQLITE_SEARCH_ROUTING_THRESHOLD ||
+		existingKnownCount + cards.length >= SQLITE_SEARCH_ROUTING_THRESHOLD;
+
+	const nowMs = Date.now();
+	const nowIso = new Date(nowMs).toISOString();
+
+	if (!shouldUseSqlite) {
+		for (const card of cards) {
+			if ("personalInfo" in card) {
+				await cachePatientCard({
+					patientId: card.patientId,
+					organizationId: card.organizationId ?? organizationId,
+					personalInfo: card.personalInfo,
+					card043: card.card043,
+					odontogram: card.odontogram,
+				});
+			} else {
+				await cachePatientCard({
+					patientId: card.patientId,
+					organizationId: card.organizationId ?? organizationId,
+					personalInfo: {
+						fullName: card.fullName,
+						phone: card.phone,
+						birthDate: card.birthDate,
+					},
+					card043: card.card043,
+					odontogram: card.odontogram,
+				});
+			}
+		}
+		return cards.length;
+	}
+
+	const wasActive = sqlitePatientsActiveOrgs.has(orgScope);
+	sqlitePatientsActiveOrgs.add(orgScope);
+	const engine = await getInitializedPatientsEngine(orgScope);
+
+	if (!wasActive && existingKnownCount > 0) {
+		const priorCards = await listCachedPatientCards(organizationId);
+		if (priorCards.length > 0) {
+			await engine.upsertPatients(priorCards);
+		}
+	}
+
+	const normalizedBatch: PatientIndexInput[] = cards.map((card) => {
+		if ("personalInfo" in card) {
+			return {
+				...card,
+				organizationId: card.organizationId ?? organizationId,
+				cachedAt: card.cachedAt ?? nowIso,
+				cachedAtMs: card.cachedAtMs ?? nowMs,
+			};
+		}
+		return {
+			...card,
+			organizationId: card.organizationId ?? organizationId,
+			cachedAt: card.cachedAt ?? nowIso,
+			cachedAtMs: card.cachedAtMs ?? nowMs,
+		};
+	});
+
+	const res = await engine.upsertPatients(normalizedBatch);
+
+	// Keep L1 RAM hot with the tail without saturating localStorage on 50k+ sync
+	const tailStart = Math.max(0, normalizedBatch.length - 50);
+	for (let i = tailStart; i < normalizedBatch.length; i++) {
+		const item = normalizedBatch[i];
+		if (!item) continue;
+		const asCard: CachedPatientCard =
+			"personalInfo" in item
+				? {
+						patientId: item.patientId,
+						organizationId: item.organizationId,
+						personalInfo: item.personalInfo,
+						card043: item.card043,
+						odontogram: item.odontogram,
+						cachedAt: item.cachedAt ?? nowIso,
+						cachedAtMs: item.cachedAtMs ?? nowMs,
+					}
+				: {
+						patientId: item.patientId,
+						organizationId: item.organizationId,
+						personalInfo: {
+							fullName: item.fullName,
+							phone: item.phone,
+							birthDate: item.birthDate,
+						},
+						card043: item.card043,
+						odontogram: item.odontogram,
+						cachedAt: item.cachedAt ?? nowIso,
+						cachedAtMs: item.cachedAtMs ?? nowMs,
+					};
+		setBoundedInMemoryMap(inMemoryPatientsMap, asCard.patientId, asCard);
+	}
+
+	return res.upsertedCount;
+}
+
+export async function searchCachedPatientCards(
+	query: string,
+	organizationId?: string | undefined,
+	limit = 50,
+): Promise<CachedPatientCard[]> {
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	if (shouldUseSqliteForPatients(orgScope)) {
+		const engine = await getInitializedPatientsEngine(orgScope);
+		return engine.searchPatients(query, limit);
+	}
+
+	const cards = await listCachedPatientCards(organizationId);
+	const qNorm = normalizeClinicalSearchText(query || "");
+	if (!qNorm) {
+		return cards.slice(0, Math.max(1, limit));
+	}
+
+	const tokens = qNorm.split(/\s+/).filter(Boolean);
+	const matched: CachedPatientCard[] = [];
+	for (const card of cards) {
+		const fullNameNorm = normalizeClinicalSearchText(card.personalInfo.fullName || "");
+		const phoneDigits = extractClinicalPhoneDigits(card.personalInfo.phone || "");
+		const allHit = tokens.every((token) => {
+			if (fullNameNorm.includes(token)) return true;
+			const tokenDigits = extractClinicalPhoneDigits(token);
+			if (tokenDigits.length > 0 && phoneDigits) {
+				const effective =
+					tokenDigits.length >= 4 && (tokenDigits.startsWith("7") || tokenDigits.startsWith("8"))
+						? tokenDigits.slice(1)
+						: tokenDigits;
+				return phoneDigits.includes(tokenDigits) || (effective.length > 0 && phoneDigits.includes(effective));
+			}
+			return false;
+		});
+		if (allHit) {
+			matched.push(card);
+			if (matched.length >= limit) break;
+		}
+	}
+	return matched;
 }
 
 export async function getCachedPatientCard(
@@ -396,7 +704,10 @@ export async function getCachedPatientCard(
 				const tx = db.transaction(PATIENTS_CACHE_STORE_NAME, "readonly");
 				const store = tx.objectStore(PATIENTS_CACHE_STORE_NAME);
 				const req = store.get(patientId);
-				req.onsuccess = () => resolve((req.result as CachedPatientCard) ?? null);
+				req.onsuccess = () => {
+					const raw: unknown = req.result;
+					resolve(isCachedPatientCard(raw) ? raw : null);
+				};
 				req.onerror = () => reject(req.error);
 			});
 		});
@@ -414,8 +725,8 @@ export async function getCachedPatientCard(
 	const rawLocal = getFromLocalStorageSafe(`${LOCAL_STORAGE_PATIENTS_PREFIX}${patientId}`);
 	if (rawLocal) {
 		try {
-			const parsed = (await parseJsonNonBlocking<CachedPatientCard>(rawLocal)) as CachedPatientCard;
-			if (parsed && typeof parsed === "object") {
+			const parsed: unknown = await parseJsonNonBlocking<CachedPatientCard>(rawLocal);
+			if (isCachedPatientCard(parsed)) {
 				if (!organizationId || !parsed.organizationId || parsed.organizationId === organizationId) {
 					setBoundedInMemoryMap(inMemoryPatientsMap, patientId, parsed);
 					return parsed;
@@ -440,7 +751,10 @@ export async function listCachedPatientCards(
 				const tx = db.transaction(PATIENTS_CACHE_STORE_NAME, "readonly");
 				const store = tx.objectStore(PATIENTS_CACHE_STORE_NAME);
 				const req = store.getAll();
-				req.onsuccess = () => resolve((req.result as CachedPatientCard[]) || []);
+				req.onsuccess = () => {
+					const raw: unknown = req.result;
+					resolve(Array.isArray(raw) ? raw.filter(isCachedPatientCard) : []);
+				};
 				req.onerror = () => reject(req.error);
 			});
 		});
@@ -459,9 +773,20 @@ export async function listCachedPatientCards(
 	});
 }
 
-export async function deleteCachedPatientCard(patientId: string): Promise<void> {
+export async function deleteCachedPatientCard(
+	patientId: string,
+	organizationId?: string | undefined,
+): Promise<void> {
 	inMemoryPatientsMap.delete(patientId);
 	removeFromLocalStorageSafe(`${LOCAL_STORAGE_PATIENTS_PREFIX}${patientId}`);
+	if (organizationId !== undefined) {
+		const orgScope = resolveActiveOfflineOrgScope(organizationId);
+		knownPatientIdsByOrg.get(orgScope)?.delete(patientId);
+	} else {
+		for (const idSet of knownPatientIdsByOrg.values()) {
+			idSet.delete(patientId);
+		}
+	}
 	try {
 		await withIdbTransactionRetry(async (db) => {
 			if (!db.objectStoreNames.contains(PATIENTS_CACHE_STORE_NAME)) return;
@@ -476,4 +801,117 @@ export async function deleteCachedPatientCard(patientId: string): Promise<void> 
 	} catch (err: unknown) {
 		logger.warn(`[OfflineStorage] Failed to delete patient card from IDB for ${patientId}:`, err);
 	}
+
+	if (sqliteModulePromise !== null) {
+		try {
+			const mod = await loadSqliteSearchEngineModule();
+			const tombstones: SqliteTombstoneInput[] = [{ entityKind: "patient", entityId: patientId }];
+			if (organizationId !== undefined) {
+				const orgScope = resolveActiveOfflineOrgScope(organizationId);
+				const engine = mod.getSqliteSearchEngine(orgScope);
+				await engine.deleteTombstones(tombstones);
+			} else {
+				for (const engine of mod.getActiveSqliteSearchEngines()) {
+					await engine.deleteTombstones(tombstones);
+				}
+			}
+		} catch (sqliteErr: unknown) {
+			logger.warn(`[OfflineStorage] Failed to delete patient ${patientId} from SQLite index:`, sqliteErr);
+		}
+	}
+}
+
+export async function applyOfflineSyncTombstones(
+	tombstones: readonly SqliteTombstoneInput[],
+	organizationId?: string | undefined,
+): Promise<number> {
+	if (tombstones.length === 0) return 0;
+
+	const patientEntityIds: string[] = [];
+	const serviceEntityIds: string[] = [];
+	const clinicalCacheKeys: string[] = [];
+
+	for (const tomb of tombstones) {
+		const kind = tomb.entityKind.trim().toLowerCase();
+		const targetId = tomb.entityId.trim();
+		if (!targetId) continue;
+
+		if (kind === "patient" || kind === "patient_administrative_profile" || kind === "patient_card") {
+			patientEntityIds.push(targetId);
+			inMemoryPatientsMap.delete(targetId);
+			removeFromLocalStorageSafe(`${LOCAL_STORAGE_PATIENTS_PREFIX}${targetId}`);
+			if (organizationId !== undefined) {
+				knownPatientIdsByOrg.get(resolveActiveOfflineOrgScope(organizationId))?.delete(targetId);
+			} else {
+				for (const idSet of knownPatientIdsByOrg.values()) {
+					idSet.delete(targetId);
+				}
+			}
+		} else if (
+			kind === "service_catalog_item" ||
+			kind === "service_item" ||
+			kind === "pricelist" ||
+			kind === "pricelist_804n"
+		) {
+			serviceEntityIds.push(targetId);
+		}
+
+		const cacheKey = `${kind}_${targetId}`;
+		clinicalCacheKeys.push(cacheKey);
+		inMemoryClinicalCacheMap.delete(cacheKey);
+		removeLocalStorageClinicalCache(cacheKey);
+	}
+
+	if (patientEntityIds.length > 0 || clinicalCacheKeys.length > 0) {
+		try {
+			await withIdbTransactionRetry(async (db) => {
+				const storesToWrite: string[] = [];
+				if (patientEntityIds.length > 0 && db.objectStoreNames.contains(PATIENTS_CACHE_STORE_NAME)) {
+					storesToWrite.push(PATIENTS_CACHE_STORE_NAME);
+				}
+				if (clinicalCacheKeys.length > 0 && db.objectStoreNames.contains(CLINICAL_CACHE_STORE_NAME)) {
+					storesToWrite.push(CLINICAL_CACHE_STORE_NAME);
+				}
+				if (storesToWrite.length === 0) return;
+				return new Promise<void>((resolve, reject) => {
+					const tx = db.transaction(storesToWrite, "readwrite");
+					if (storesToWrite.includes(PATIENTS_CACHE_STORE_NAME)) {
+						const pStore = tx.objectStore(PATIENTS_CACHE_STORE_NAME);
+						for (const pid of patientEntityIds) {
+							pStore.delete(pid);
+						}
+					}
+					if (storesToWrite.includes(CLINICAL_CACHE_STORE_NAME)) {
+						const cStore = tx.objectStore(CLINICAL_CACHE_STORE_NAME);
+						for (const ck of clinicalCacheKeys) {
+							cStore.delete(ck);
+						}
+					}
+					tx.oncomplete = () => resolve();
+					tx.onerror = () => reject(tx.error ?? new Error("Failed to batch delete tombstones in IDB"));
+				});
+			});
+		} catch (err: unknown) {
+			logger.warn("[OfflineStorage] Batch tombstone IDB cleanup skipped:", err);
+		}
+	}
+
+	if (serviceEntityIds.length > 0) {
+		await deleteCachedPriceListItems(serviceEntityIds, organizationId);
+	}
+
+	if (sqliteModulePromise !== null) {
+		const mod = await loadSqliteSearchEngineModule();
+		if (organizationId !== undefined) {
+			const orgScope = resolveActiveOfflineOrgScope(organizationId);
+			const engine = mod.getSqliteSearchEngine(orgScope);
+			await engine.deleteTombstones(tombstones);
+		} else {
+			for (const engine of mod.getActiveSqliteSearchEngines()) {
+				await engine.deleteTombstones(tombstones);
+			}
+		}
+	}
+
+	return clinicalCacheKeys.length;
 }
