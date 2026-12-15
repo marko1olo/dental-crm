@@ -6,7 +6,7 @@ import {
 	lanMeshReplicationService,
 	offlineSyncService,
 } from "../../index";
-import { setupStressTestEnv } from "./testEnvironment";
+import { buildSyncBatchSuccessResponse, createMockFetch, setupStressTestEnv } from "./testEnvironment";
 
 describe("STRESS 31: 3-Tier Seamless Network Transition", () => {
 	let env: ReturnType<typeof setupStressTestEnv>;
@@ -35,16 +35,11 @@ describe("STRESS 31: 3-Tier Seamless Network Transition", () => {
 		const tierAfterCloud = lanMeshReplicationService.evaluateNetworkTier({ isOnline: true, isCloudReachable: true, lanServer: localServer });
 		assert.strictEqual(tierAfterCloud, "cloud_postgresql");
 
-		const mockCloudDrain = async (_url: string | URL | Request, init?: RequestInit) => {
-			const body = JSON.parse(String(init?.body || "{}"));
-			const results = body.mutations.map((m: any) => ({
-				mutationId: m.mutationId, idempotencyKey: m.idempotencyKey, status: "applied",
-				entityKind: m.entityKind, entityId: m.entityId, appliedAt: new Date().toISOString(),
-			}));
-			return new Response(JSON.stringify({ syncBatchId: body.syncBatchId, processedCount: results.length, appliedCount: results.length, results }), { status: 200, headers: { "Content-Type": "application/json" } });
-		};
+		const mockCloudDrain = createMockFetch(async (_url, init) =>
+			buildSyncBatchSuccessResponse(init),
+		);
 
-		const drainRes = await offlineSyncService.drainOutbox({ organizationId: orgId, fetchImpl: mockCloudDrain as unknown as typeof fetch });
+		const drainRes = await offlineSyncService.drainOutbox({ organizationId: orgId, fetchImpl: mockCloudDrain });
 		assert.strictEqual(drainRes.appliedCount, 2);
 		assert.strictEqual((await getPendingOfflineMutations({ organizationId: orgId })).length, 0);
 	});

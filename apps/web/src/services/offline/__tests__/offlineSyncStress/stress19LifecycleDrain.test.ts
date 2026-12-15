@@ -5,7 +5,7 @@ import {
 	getPendingOfflineMutations,
 	offlineSyncService,
 } from "../../index";
-import { setupStressTestEnv } from "./testEnvironment";
+import { buildSyncBatchSuccessResponse, createMockFetch, setupStressTestEnv } from "./testEnvironment";
 
 describe("STRESS 19: Browser visibilitychange & focus event handlers", () => {
 	let env: ReturnType<typeof setupStressTestEnv>;
@@ -20,37 +20,43 @@ describe("STRESS 19: Browser visibilitychange & focus event handlers", () => {
 		await enqueueOfflineMutation({ entityType: "DOCUMENT_DRAFT", entityId: "vis-3", payload: { a: 3 }, organizationId: orgId });
 
 		let drainExecuted = false;
-		const mockGatewayFetch = async (_url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+		let syncedMutationCount = 0;
+		const mockGatewayFetch = createMockFetch(async (_url, init) => {
 			drainExecuted = true;
-			const body = JSON.parse(String(init?.body || "{}"));
-			const results = body.mutations.map((m: any) => ({
-				mutationId: m.mutationId, idempotencyKey: m.idempotencyKey, status: "applied",
-				entityKind: "visit_diary", entityId: "vis", appliedAt: new Date().toISOString(),
-			}));
-			return new Response(JSON.stringify({
-				syncBatchId: body.syncBatchId, processedCount: results.length, appliedCount: results.length,
-				results, serverTime: new Date().toISOString(),
-			}), { status: 200, headers: { "Content-Type": "application/json" } });
-		};
+			return buildSyncBatchSuccessResponse(init, {
+				onMutation: () => {
+					syncedMutationCount++;
+				},
+			});
+		});
 
-		const documentListeners = new Map<string, Function>();
-		const windowListeners = new Map<string, Function>();
+		const documentListeners = new Map<string, () => void>();
+		const windowListeners = new Map<string, () => void>();
 		const mockDoc = {
 			visibilityState: "visible",
-			addEventListener: (event: string, fn: Function) => { documentListeners.set(event, fn); },
+			addEventListener: (event: string, fn: () => void) => { documentListeners.set(event, fn); },
 			removeEventListener: (event: string) => { documentListeners.delete(event); },
 		};
 
-		const prevDoc = (globalThis as any).document;
-		(globalThis as any).document = mockDoc;
-		const mockWin = {
-			...(globalThis as any).window,
-			addEventListener: (event: string, fn: Function) => { windowListeners.set(event, fn); },
-			removeEventListener: (event: string) => { windowListeners.delete(event); },
-		};
-		(globalThis as any).window = mockWin;
+		const prevDocDesc = Object.getOwnPropertyDescriptor(globalThis, "document");
+		Object.defineProperty(globalThis, "document", {
+			value: mockDoc,
+			configurable: true,
+			writable: true,
+		});
+		const prevWinValue: unknown = Reflect.get(globalThis, "window");
+		const baseWin = typeof prevWinValue === "object" && prevWinValue !== null ? prevWinValue : {};
+		Object.defineProperty(globalThis, "window", {
+			value: {
+				...baseWin,
+				addEventListener: (event: string, fn: () => void) => { windowListeners.set(event, fn); },
+				removeEventListener: (event: string) => { windowListeners.delete(event); },
+			},
+			configurable: true,
+			writable: true,
+		});
 		const prevFetch = globalThis.fetch;
-		globalThis.fetch = mockGatewayFetch as unknown as typeof fetch;
+		globalThis.fetch = mockGatewayFetch;
 
 		try {
 			offlineSyncService.cleanupBrowserLifecycleListeners();
@@ -66,16 +72,21 @@ describe("STRESS 19: Browser visibilitychange & focus event handlers", () => {
 			visHandler();
 
 			const deadline = Date.now() + 3000;
-			while (!drainExecuted && Date.now() < deadline) {
+			while (syncedMutationCount < 3 && Date.now() < deadline) {
 				await new Promise((resolve) => setTimeout(resolve, 50));
 			}
 
 			assert.strictEqual(drainExecuted, true);
+			assert.strictEqual(syncedMutationCount, 3);
 			const pendingAfter = await getPendingOfflineMutations({ organizationId: orgId });
 			assert.strictEqual(pendingAfter.length, 0);
 		} finally {
 			offlineSyncService.cleanupBrowserLifecycleListeners();
-			(globalThis as any).document = prevDoc;
+			if (prevDocDesc) {
+				Object.defineProperty(globalThis, "document", prevDocDesc);
+			} else {
+				Reflect.deleteProperty(globalThis, "document");
+			}
 			globalThis.fetch = prevFetch;
 		}
 	});

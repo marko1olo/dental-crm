@@ -10,7 +10,7 @@ import {
 	saveForm043Draft,
 	saveOdontogramDraft,
 } from "../../index";
-import { setupStressTestEnv } from "./testEnvironment";
+import { buildSyncBatchSuccessResponse, createMockFetch, setupStressTestEnv } from "./testEnvironment";
 
 describe("STRESS 28: Long-running network requests (> 3s)", () => {
 	let env: ReturnType<typeof setupStressTestEnv>;
@@ -27,7 +27,9 @@ describe("STRESS 28: Long-running network requests (> 3s)", () => {
 		});
 
 		const pendingList = await getPendingOfflineMutations({ organizationId: orgId });
-		const expectedMutId = pendingList[0]!.mutationId;
+		const firstPending = pendingList[0];
+		assert.ok(firstPending);
+		const expectedMutId = firstPending.mutationId;
 
 		const slowEvents: unknown[] = [];
 		const unsubscribe = offlineSyncService.subscribe((evt) => {
@@ -35,15 +37,16 @@ describe("STRESS 28: Long-running network requests (> 3s)", () => {
 		});
 
 		try {
-			const slowFetchImpl = async () => {
+			const slowFetchImpl = createMockFetch(async (_url, init) => {
 				await new Promise((resolve) => setTimeout(resolve, 3200));
-				return new Response(JSON.stringify({
-					batchId: "slow_batch_1", serverTime: new Date().toISOString(),
-					results: [{ mutationId: expectedMutId, status: "applied", entityKind: "visit", entityId: `visit_${patientId}_1`, action: "update", appliedAt: new Date().toISOString() }],
-				}), { status: 200, headers: { "Content-Type": "application/json" } });
-			};
+				return buildSyncBatchSuccessResponse(init, {
+					onMutation: (m) => {
+						assert.strictEqual(m.mutationId, expectedMutId);
+					},
+				});
+			});
 
-			const drainPromise = offlineSyncService.drainOutbox({ organizationId: orgId, fetchImpl: slowFetchImpl as unknown as typeof fetch });
+			const drainPromise = offlineSyncService.drainOutbox({ organizationId: orgId, fetchImpl: slowFetchImpl });
 
 			const typeStartMs = Date.now();
 			await saveForm043Draft(patientId, { complaints: "Пациент не испытывает задержек", diagnosis: "К02.1" });

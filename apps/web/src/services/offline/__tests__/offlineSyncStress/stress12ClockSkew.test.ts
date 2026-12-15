@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import {
 	calibrateClockSkew,
-	getAdjustedNowIso,
 	getAdjustedNowMs,
 	getGlobalClockSkew,
 	mergeFieldLevelCrdt,
 	resetGlobalClockSkew,
 } from "@dental/shared";
-import { enqueueOfflineMutation } from "../../index";
+import { enqueueOfflineMutation, type OfflineMutation } from "../../index";
 import { setupStressTestEnv } from "./testEnvironment";
 
 describe("STRESS 12: Client Clock Skew Calibration & CMOS Battery Drift", () => {
@@ -20,23 +19,31 @@ describe("STRESS 12: Client Clock Skew Calibration & CMOS Battery Drift", () => 
 		resetGlobalClockSkew();
 		assert.strictEqual(getGlobalClockSkew(), 0);
 
-		const nowLocalMs = Date.now();
-		const expectedSkewMs = 2 * 60 * 60 * 1000;
-		const simulatedServerIso = new Date(nowLocalMs + expectedSkewMs).toISOString();
+		const origDateNow = Date.now;
+		const serverNowMs = origDateNow();
+		const cmosDriftMs = 2 * 60 * 60 * 1000;
+		const cmosLocalMs = serverNowMs - cmosDriftMs;
+		const serverIso = new Date(serverNowMs).toISOString();
 
-		const calculatedSkew = calibrateClockSkew(simulatedServerIso, nowLocalMs);
-		assert.strictEqual(calculatedSkew, expectedSkewMs);
-		assert.strictEqual(getAdjustedNowMs(nowLocalMs), nowLocalMs + expectedSkewMs);
+		const calculatedSkew = calibrateClockSkew(serverIso, cmosLocalMs);
+		assert.strictEqual(calculatedSkew, cmosDriftMs);
+		assert.strictEqual(getAdjustedNowMs(cmosLocalMs), serverNowMs);
 
-		const mut = await enqueueOfflineMutation({
-			entityType: "DIARY_043_DRAFT",
-			entityId: "visit-clock-skew-1",
-			payload: { anamnesis: "Пульпит 24", diagnosisIcd10: "K04.0" },
-			organizationId: "org-clock-skew-test",
-		});
-		assert.ok(mut.timestampMs >= nowLocalMs + expectedSkewMs - 1000);
+		Date.now = () => origDateNow() - cmosDriftMs;
+		let mut: OfflineMutation<Record<string, unknown>>;
+		try {
+			mut = await enqueueOfflineMutation<Record<string, unknown>>({
+				entityType: "DIARY_043_DRAFT",
+				entityId: "visit-clock-skew-1",
+				payload: { anamnesis: "Пульпит 24", diagnosisIcd10: "K04.0" },
+				organizationId: "org-clock-skew-test",
+			});
+		} finally {
+			Date.now = origDateNow;
+		}
+		assert.ok(mut.timestampMs >= serverNowMs - 1000);
 
-		const olderServerTimestamp = new Date(nowLocalMs + 1.5 * 60 * 60 * 1000).toISOString();
+		const olderServerTimestamp = new Date(serverNowMs - 30 * 60 * 1000).toISOString();
 		const serverEntity = { id: "visit-clock-skew-1", anamnesis: "Старая (11:30)", diagnosisIcd10: "K02.1" };
 		const serverVector = {
 			anamnesis: { updatedAt: olderServerTimestamp, version: 1 },
@@ -48,7 +55,7 @@ describe("STRESS 12: Client Clock Skew Calibration & CMOS Battery Drift", () => 
 			entityId: "visit-clock-skew-1",
 			serverEntity,
 			serverVector,
-			clientPatch: mut.payload as Record<string, unknown>,
+			clientPatch: mut.payload,
 			clientUpdatedAt: mut.timestamp,
 			clientVector: {
 				anamnesis: { updatedAt: mut.timestamp, version: 1 },

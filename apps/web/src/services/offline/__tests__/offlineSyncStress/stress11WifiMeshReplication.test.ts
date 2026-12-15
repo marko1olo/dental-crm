@@ -6,7 +6,7 @@ import {
 	offlineSyncService,
 } from "../../index";
 import { discoverLocalClinicServer } from "../../../lanDiscovery/lanServerDiscovery";
-import { setupStressTestEnv } from "./testEnvironment";
+import { buildSyncBatchSuccessResponse, createMockFetch, setupStressTestEnv } from "./testEnvironment";
 
 describe("STRESS 11: Multi-Cabinet Clinic Wi-Fi Mesh & LAN Microserver Sync", () => {
 	let env: ReturnType<typeof setupStressTestEnv>;
@@ -23,12 +23,12 @@ describe("STRESS 11: Multi-Cabinet Clinic Wi-Fi Mesh & LAN Microserver Sync", ()
 		] as const;
 
 		for (const m of mutations) {
-			await enqueueOfflineMutation({ ...m, organizationId: orgId });
+			await enqueueOfflineMutation<Record<string, unknown>>({ ...m, organizationId: orgId });
 		}
 		const pendingBefore = await getPendingOfflineMutations({ organizationId: orgId });
 		assert.strictEqual(pendingBefore.length, 4);
 
-		const mockNetworkFetch = async (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+		const mockNetworkFetch = createMockFetch(async (url, init) => {
 			const urlStr = String(url);
 			if (urlStr.includes("/api/health/discovery") && (urlStr.includes("dente-server.local:4100") || urlStr.includes("192.168.1.100:4100"))) {
 				return new Response(JSON.stringify({
@@ -38,28 +38,20 @@ describe("STRESS 11: Multi-Cabinet Clinic Wi-Fi Mesh & LAN Microserver Sync", ()
 			}
 
 			if (urlStr.includes("dente-server.local:4100") || urlStr.includes("192.168.1.100:4100")) {
-				const body = JSON.parse(String(init?.body || "{}"));
-				const results = (body.mutations || []).map((m: any) => ({
-					mutationId: m.mutationId, idempotencyKey: m.idempotencyKey, status: "applied",
-					entityKind: "clinical_record", entityId: "mesh-entity", appliedAt: new Date().toISOString(),
-				}));
-				return new Response(JSON.stringify({
-					syncBatchId: body.syncBatchId, processedCount: results.length, appliedCount: results.length,
-					results, serverTime: new Date().toISOString(),
-				}), { status: 200, headers: { "Content-Type": "application/json" } });
+				return buildSyncBatchSuccessResponse(init, { entityIdOverride: "mesh-entity" });
 			}
 			throw new TypeError("Failed to fetch: WAN Cloud Gateway unreachable");
-		};
+		});
 
 		const origFetch = globalThis.fetch;
-		globalThis.fetch = mockNetworkFetch as unknown as typeof fetch;
+		globalThis.fetch = mockNetworkFetch;
 		try {
 			const discovered = await discoverLocalClinicServer({ forceRefresh: true, additionalCandidates: ["http://dente-server.local:4100"] });
 			assert.ok(discovered);
 			assert.strictEqual(discovered?.hostname, "dente-server.local");
 
 			const lanDrain = await offlineSyncService.drainOutbox({
-				organizationId: orgId, batchSize: 50, fetchImpl: mockNetworkFetch as unknown as typeof fetch,
+				organizationId: orgId, batchSize: 50, fetchImpl: mockNetworkFetch,
 				gatewayUrl: `${discovered.baseUrl}/api/sync/gateway/drain`,
 			});
 			assert.strictEqual(lanDrain.processedCount, 4);

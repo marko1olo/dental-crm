@@ -57,7 +57,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface MockStoreData {
-	keyPath: string;
+	keyPath: string | null;
 	indexes: Map<string, string>;
 	records: Map<string, unknown>;
 }
@@ -104,32 +104,43 @@ class MockIDBTransaction {
 		};
 
 		return {
-			put: (value: Record<string, unknown>) => {
-				const key = String(value[store.keyPath]);
+			put: (value: unknown, explicitKey?: IDBValidKey) => {
+				let key: string;
+				if (store.keyPath !== null) {
+					if (typeof value !== "object" || value === null) {
+						throw new Error(`Invalid record for store "${storeName}" with keyPath "${store.keyPath}"`);
+					}
+					key = String(Reflect.get(value, store.keyPath));
+				} else {
+					if (explicitKey === undefined) {
+						throw new Error(`Explicit key required for out-of-line store "${storeName}"`);
+					}
+					key = String(explicitKey);
+				}
 				const req: { result?: unknown; error?: unknown; onsuccess?: (() => void) | null; onerror?: (() => void) | null } = { result: key };
 				return wrap(req, () => {
-					store.records.set(key, JSON.parse(JSON.stringify(value)));
+					store.records.set(key, structuredClone(value));
 				});
 			},
-			get: (key: string) => {
+			get: (key: IDBValidKey) => {
+				const keyStr = String(key);
 				const req: { result?: unknown; error?: unknown; onsuccess?: (() => void) | null; onerror?: (() => void) | null } = {};
 				return wrap(req, () => {
-					const record = store.records.get(key);
-					req.result = record ? JSON.parse(JSON.stringify(record)) : undefined;
+					const record = store.records.get(keyStr);
+					req.result = record !== undefined ? structuredClone(record) : undefined;
 				});
 			},
 			getAll: () => {
 				const req: { result?: unknown; error?: unknown; onsuccess?: (() => void) | null; onerror?: (() => void) | null } = {};
 				return wrap(req, () => {
-					req.result = Array.from(store.records.values()).map((r) =>
-						JSON.parse(JSON.stringify(r)),
-					);
+					req.result = Array.from(store.records.values()).map((r) => structuredClone(r));
 				});
 			},
-			delete: (key: string) => {
+			delete: (key: IDBValidKey) => {
+				const keyStr = String(key);
 				const req: { result?: unknown; error?: unknown; onsuccess?: (() => void) | null; onerror?: (() => void) | null } = { result: undefined };
 				return wrap(req, () => {
-					store.records.delete(key);
+					store.records.delete(keyStr);
 				});
 			},
 			count: () => {
@@ -160,9 +171,9 @@ class MockIDBDatabase {
 		};
 	}
 
-	createObjectStore(name: string, options: { keyPath: string }) {
+	createObjectStore(name: string, options?: { keyPath?: string | null }) {
 		const storeData: MockStoreData = {
-			keyPath: options.keyPath,
+			keyPath: options?.keyPath ?? null,
 			indexes: new Map(),
 			records: new Map(),
 		};
@@ -250,7 +261,7 @@ describe("AUTOMATED OFFLINE ENCRYPTED BACKUP VAULT & INTEGRITY SUITE", () => {
 		if (originalWindowDesc) {
 			Object.defineProperty(globalThis, "window", originalWindowDesc);
 		} else {
-			delete (globalThis as unknown as { window?: unknown }).window;
+			Reflect.deleteProperty(globalThis, "window");
 		}
 	});
 
@@ -556,15 +567,17 @@ describe("AUTOMATED OFFLINE ENCRYPTED BACKUP VAULT & INTEGRITY SUITE", () => {
 
 		const snapshots = listLocalVaultSnapshots();
 		assert.ok(snapshots.length >= 1);
-		assert.strictEqual(snapshots[0]?.autoSnapshot, true);
+		const firstSnapshot = snapshots[0];
+		assert.ok(firstSnapshot);
+		assert.strictEqual(firstSnapshot.autoSnapshot, true);
 
 		// Check snapshot content retrieval
-		const content = getLocalVaultSnapshotContent(snapshots[0]!.id);
+		const content = getLocalVaultSnapshotContent(firstSnapshot.id);
 		assert.ok(content);
 		assert.strictEqual(content, res.backupString);
 
 		// Check snapshot deletion
-		const deleted = deleteLocalVaultSnapshot(snapshots[0]!.id);
+		const deleted = deleteLocalVaultSnapshot(firstSnapshot.id);
 		assert.strictEqual(deleted, true);
 
 		stopAutoBackupSchedule();
