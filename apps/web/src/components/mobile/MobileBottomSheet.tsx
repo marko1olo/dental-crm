@@ -10,6 +10,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { triggerHaptic } from "../../native/mobileBridge";
 import "./mobileHigPrimitives.css";
 
@@ -47,16 +48,12 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  useOverlayEscapeStack({
+    id: `mobile-bottom-sheet-${testId}`,
+    isOpen,
+    onClose,
+    priority: OVERLAY_PRIORITY.MODAL,
+  });
 
   // Touch drag-down gesture handling for tactile dismissal
   const handleTouchStart = (e: React.TouchEvent) => {

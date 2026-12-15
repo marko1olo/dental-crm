@@ -22,6 +22,7 @@ import { CopilotSettingsTrustTab } from "./settings/CopilotSettingsTrustTab";
 import { CopilotSettingsPersonaTab } from "./settings/CopilotSettingsPersonaTab";
 import { CopilotSettingsVoicePrivacyTab } from "./settings/CopilotSettingsVoicePrivacyTab";
 import { DenteButton, DenteInput, DenteSegmented, ResponsiveModalSurface } from "../ui/index.js";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 
 export interface CopilotSettingsModalProps {
 	isOpen: boolean;
@@ -85,14 +86,12 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 		setLocalDropzonePath(settings.localDropzonePath || "C:\\Radiology\\Export");
 	}, [isOpen, settings]);
 
-	React.useEffect(() => {
-		if (!isOpen || !embedded) return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onClose();
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [isOpen, embedded, onClose]);
+	useOverlayEscapeStack({
+		id: "copilot-settings-embedded",
+		isOpen: Boolean(isOpen && embedded),
+		priority: OVERLAY_PRIORITY.SUB_OVERLAY,
+		onClose,
+	});
 
 	if (!isOpen) return null;
 

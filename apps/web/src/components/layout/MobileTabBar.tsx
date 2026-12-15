@@ -23,6 +23,7 @@ import {
 	X,
 } from "lucide-react";
 import { triggerHaptic } from "../../native/mobileBridge";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { useClinicalDialogsStore } from "../../store/useClinicalDialogsStore";
 import type { AppView } from "../../utils/routeUtils";
@@ -209,18 +210,13 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 		return undefined;
 	}, [isMoreOpen]);
 
-	// Закрытие по Escape (физический event.code для RU/EN раскладок)
-	useEffect(() => {
-		if (!isMoreOpen) return undefined;
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.code === "Escape" || e.key === "Escape") {
-				e.stopPropagation();
-				setIsMoreOpen(false);
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isMoreOpen, setIsMoreOpen]);
+	// Единый LIFO-стек Escape (физический event.code для RU/EN раскладок)
+	useOverlayEscapeStack({
+		id: "mobile-tab-bar-more-sheet",
+		isOpen: isMoreOpen,
+		priority: OVERLAY_PRIORITY.DRAWER,
+		onClose: () => setIsMoreOpen(false),
+	});
 
 	const visiblePrimaryTabs = allowedViews
 		? PRIMARY_TABS.filter((tab) => allowedViews.includes(tab.id))

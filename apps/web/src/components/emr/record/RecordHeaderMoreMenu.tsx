@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Copy, Download, MoreHorizontal } from "lucide-react";
 import { DenteButton } from "../../ui";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../../hooks/useOverlayEscapeStack";
 
 export interface RecordHeaderMoreMenuProps {
 	readonly copiedToast: boolean;
@@ -21,6 +22,13 @@ export const RecordHeaderMoreMenu: React.FC<RecordHeaderMoreMenuProps> = React.m
 		const buttonRef = useRef<HTMLButtonElement>(null);
 		const dropdownRef = useRef<HTMLDivElement>(null);
 
+		useOverlayEscapeStack({
+			id: "emr-record-header-more-menu",
+			isOpen,
+			priority: OVERLAY_PRIORITY.MENU,
+			onClose: () => setIsOpen(false),
+		});
+
 		useEffect(() => {
 			if (!isOpen) return;
 			const handleClickOutside = (e: MouseEvent) => {
@@ -29,19 +37,11 @@ export const RecordHeaderMoreMenu: React.FC<RecordHeaderMoreMenuProps> = React.m
 					setIsOpen(false);
 				}
 			};
-			const handleEscape = (e: KeyboardEvent) => {
-				if (e.key === "Escape") {
-					e.stopPropagation();
-					setIsOpen(false);
-				}
-			};
 			const handleResize = () => setIsOpen(false);
 			document.addEventListener("mousedown", handleClickOutside);
-			window.addEventListener("keydown", handleEscape, true);
 			window.addEventListener("resize", handleResize);
 			return () => {
 				document.removeEventListener("mousedown", handleClickOutside);
-				window.removeEventListener("keydown", handleEscape, true);
 				window.removeEventListener("resize", handleResize);
 			};
 		}, [isOpen]);

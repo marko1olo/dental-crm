@@ -20,24 +20,22 @@ import {
 	safeLocalStorageSetItem,
 	safeLocalStorageRemoveItem,
 } from "../lib/safeLocalStorage";
+import {
+	DEFAULT_BASE_VERSION,
+	MAX_CONSECUTIVE_CRASHES_BEFORE_ROLLBACK,
+	STORAGE_KEYS,
+	recordBootCrashAndCheckRollback,
+} from "../lib/otaCrashGuard";
 import { logger } from "../utils/logger";
 
-export const DEFAULT_BASE_VERSION = "2.4.0";
+export {
+	DEFAULT_BASE_VERSION,
+	MAX_CONSECUTIVE_CRASHES_BEFORE_ROLLBACK,
+	STORAGE_KEYS,
+	recordBootCrashAndCheckRollback,
+};
 export const OTA_POLL_INTERVAL_MS = 15 * 60 * 1000; // 15 минут
 export const OTA_STABILIZATION_TIME_MS = 10000; // 10 секунд до фиксации стабильной версии
-export const MAX_CONSECUTIVE_CRASHES_BEFORE_ROLLBACK = 2;
-
-// Ключи локального хранилища
-export const STORAGE_KEYS = {
-	ACTIVE_VERSION: "dente_ota_active_version",
-	ACTIVE_HASH: "dente_ota_active_hash",
-	LAST_KNOWN_GOOD_VERSION: "dente_ota_last_known_good_version",
-	PENDING_VERSION: "dente_ota_pending_version",
-	PENDING_HASH: "dente_ota_pending_hash",
-	CRASH_COUNT: "dente_ota_consecutive_crashes",
-	LAST_BOOT_TIME: "dente_ota_last_boot_time",
-	DISMISSED_VERSION: "dente_ota_dismissed_version",
-} as const;
 
 /**
  * Безопасное чтение из localStorage с in-memory кэшированием (0 мс, анти-HDD фриз).
@@ -130,42 +128,6 @@ export function markAppBootStable(): void {
 	logger.info(
 		`[OTA] Версия ${currentVersion} успешно стабилизирована и отмечена как Last Known Good.`,
 	);
-}
-
-/**
- * Регистрация аварийного падения при старте и оценка необходимости отката.
- */
-export function recordBootCrashAndCheckRollback(): {
-	shouldRollback: boolean;
-	rollbackVersion: string;
-	crashCount: number;
-} {
-	const currentCrashes =
-		Number.parseInt(safeGetStorage(STORAGE_KEYS.CRASH_COUNT) ?? "0", 10) +
-		1;
-	safeSetStorage(STORAGE_KEYS.CRASH_COUNT, String(currentCrashes));
-
-	const lastKnownGood =
-		safeGetStorage(STORAGE_KEYS.LAST_KNOWN_GOOD_VERSION) ??
-		DEFAULT_BASE_VERSION;
-	const shouldRollback =
-		currentCrashes >= MAX_CONSECUTIVE_CRASHES_BEFORE_ROLLBACK;
-
-	if (shouldRollback) {
-		logger.error(
-			`[OTA CRASH GUARD] Зафиксировано ${currentCrashes} сбоев подряд. Запускается аварийный откат на стабильную версию ${lastKnownGood}.`,
-		);
-		safeSetStorage(STORAGE_KEYS.ACTIVE_VERSION, lastKnownGood);
-		safeSetStorage(STORAGE_KEYS.CRASH_COUNT, "0");
-		safeRemoveStorage(STORAGE_KEYS.PENDING_VERSION);
-		safeRemoveStorage(STORAGE_KEYS.PENDING_HASH);
-	}
-
-	return {
-		shouldRollback,
-		rollbackVersion: lastKnownGood,
-		crashCount: currentCrashes,
-	};
 }
 
 /**

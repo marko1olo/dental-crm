@@ -12,11 +12,10 @@
 import {
 	CORRELATION_ID_HEADER,
 	generateCorrelationId,
-	generateUuidV7,
 	type StaffActionAuditEntry,
-} from "@dental/shared";
+} from "@dental/shared/logging";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
-import { openOfflineOutboxDb } from "../../offline/storage/idbDatabase.js";
 import {
 	LEGACY_OFFLINE_STAFF_AUDIT_KEY,
 	LOCAL_STORAGE_STAFF_EVENTS_KEY,
@@ -131,7 +130,8 @@ export function clearStaffEventsFromStorage(): void {
  */
 export function backupStaffEventsToIndexedDb(events: StaffActionAuditEntry[]): void {
 	if (typeof window === "undefined" || events.length === 0) return;
-	void openOfflineOutboxDb()
+	void import("../../offline/storage/idbDatabase.js")
+		.then(({ openOfflineOutboxDb }) => openOfflineOutboxDb())
 		.then((idb) => {
 			try {
 				if (!idb.objectStoreNames.contains(STAFF_AUDIT_IDB_STORE)) return;

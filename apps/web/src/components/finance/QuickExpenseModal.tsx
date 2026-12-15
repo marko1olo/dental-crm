@@ -94,16 +94,11 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 		}
 	}, [isOpen, initialCategory]);
 
-	// Desktop Keyboard Navigation: Esc closes modal
-	useEffect(() => {
-		const handleKeyDown = (e: globalThis.KeyboardEvent) => {
-			if (e.key === "Escape" && isOpen && !isSubmitting) {
-				onClose();
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, isSubmitting, onClose]);
+	const handleSafeClose = useCallback(() => {
+		if (!isSubmitting) {
+			onClose();
+		}
+	}, [isSubmitting, onClose]);
 
 	const applyPreset = useCallback((preset: typeof COMMON_PRESETS[0]) => {
 		setCategory(preset.category);
@@ -159,7 +154,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
-			onClose={onClose}
+			onClose={handleSafeClose}
 			title="Внесение расхода клиники"
 			subtitle="Операционные расходы, закупки и оплата поставщикам"
 			size="md"

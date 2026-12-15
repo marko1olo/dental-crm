@@ -10,6 +10,7 @@ import {
 	useHotkeyScope,
 	useRegisterHotkeys,
 } from "../../lib/hotkeys/HotkeyScopeRegistry";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { triggerHaptic } from "../../native/mobile";
 
 export interface DenteContextMenuItem {
@@ -91,18 +92,15 @@ export const DenteContextMenu: React.FC<DenteContextMenuProps> = ({
 
 	useHotkeyScope("modal", open, "context-menu");
 
+	useOverlayEscapeStack({
+		id: `dente-context-menu-${testId}`,
+		isOpen: open,
+		priority: OVERLAY_PRIORITY.MENU,
+		onClose,
+	});
+
 	useRegisterHotkeys(
 		[
-			{
-				id: "context-menu-esc",
-				combo: "escape",
-				scope: "modal",
-				priority: 20,
-				allowInInputs: true,
-				handler: () => {
-					onClose();
-				},
-			},
 			{
 				id: "context-menu-down",
 				combo: "arrowdown",

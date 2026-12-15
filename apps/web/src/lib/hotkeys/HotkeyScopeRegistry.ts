@@ -108,7 +108,7 @@ const CYRILLIC_TO_LATIN_KEY: Readonly<Record<string, string>> = {
 	ю: ".",
 };
 
-const CODE_TO_LOGICAL_KEY: Readonly<Record<string, string>> = {
+export const CODE_TO_LOGICAL_KEY: Readonly<Record<string, string>> = {
 	KeyA: "a",
 	KeyB: "b",
 	KeyC: "c",
@@ -145,10 +145,44 @@ const CODE_TO_LOGICAL_KEY: Readonly<Record<string, string>> = {
 	Digit7: "7",
 	Digit8: "8",
 	Digit9: "9",
+	Numpad0: "0",
+	Numpad1: "1",
+	Numpad2: "2",
+	Numpad3: "3",
+	Numpad4: "4",
+	Numpad5: "5",
+	Numpad6: "6",
+	Numpad7: "7",
+	Numpad8: "8",
+	Numpad9: "9",
+	NumpadAdd: "+",
+	NumpadSubtract: "-",
+	NumpadMultiply: "*",
+	NumpadDivide: "/",
+	NumpadDecimal: ".",
+	NumpadEnter: "enter",
+	BracketLeft: "[",
+	BracketRight: "]",
+	Backslash: "\\",
+	Semicolon: ";",
+	Quote: "'",
+	Comma: ",",
+	Period: ".",
 	Slash: "/",
+	Minus: "-",
+	Equal: "=",
+	Backquote: "`",
 	Space: "space",
 	Escape: "escape",
 	Enter: "enter",
+	Tab: "tab",
+	Backspace: "backspace",
+	Delete: "delete",
+	Insert: "insert",
+	Home: "home",
+	End: "end",
+	PageUp: "pageup",
+	PageDown: "pagedown",
 	ArrowUp: "arrowup",
 	ArrowDown: "arrowdown",
 	ArrowLeft: "arrowleft",
@@ -198,15 +232,16 @@ export function isEditableEventTarget(
 	return false;
 }
 
-function normalizeEventKey(event: KeyboardEvent): string {
+export function normalizeEventKey(event: KeyboardEvent): string {
+	// Physical event.code takes precedence so shortcuts work uniformly across RU/EN/CIS layouts
+	if (event.code && CODE_TO_LOGICAL_KEY[event.code]) {
+		return CODE_TO_LOGICAL_KEY[event.code] ?? "";
+	}
 	const rawKey = (event.key || "").toLowerCase();
 	if (rawKey === " ") return "space";
 	if (rawKey === "esc") return "escape";
 	const mappedCyrillic = CYRILLIC_TO_LATIN_KEY[rawKey];
 	if (mappedCyrillic) return mappedCyrillic;
-	if (event.code && CODE_TO_LOGICAL_KEY[event.code]) {
-		return CODE_TO_LOGICAL_KEY[event.code] ?? rawKey;
-	}
 	return rawKey;
 }
 
@@ -224,7 +259,7 @@ export function matchesHotkeyCombo(event: KeyboardEvent, rawCombo: string): bool
 			(event.key === "/" ||
 				event.key === "," ||
 				event.code === "Slash" ||
-				event.code === "Digit7")
+				(event.code === "Digit7" && event.key !== "&"))
 		) {
 			return true;
 		}
@@ -289,6 +324,7 @@ export class HotkeyScopeRegistry {
 	private listeners = new Set<() => void>();
 
 	private readonly handleWindowKeyDown = (event: KeyboardEvent) => {
+		if (event.defaultPrevented || event.isComposing) return;
 		this.dispatchKeyEvent(event);
 	};
 
@@ -433,6 +469,7 @@ export class HotkeyScopeRegistry {
 			}
 			if (candidate.stopPropagation !== false) {
 				event.stopPropagation();
+				event.stopImmediatePropagation?.();
 			}
 			return true;
 		}

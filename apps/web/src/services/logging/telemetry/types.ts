@@ -5,7 +5,7 @@
  * В соответствии с 152-ФЗ, 323-ФЗ и Мандатами 8d (Quiet Telemetry) и 8e (Doctor Autonomy).
  */
 
-import type { StaffActionAuditEntry, StaffActionType } from "@dental/shared";
+import type { StaffActionAuditEntry, StaffActionType } from "@dental/shared/logging";
 
 export const LOCAL_STORAGE_STAFF_EVENTS_KEY = "dente_staff_audit_events_v1";
 export const LEGACY_OFFLINE_STAFF_AUDIT_KEY = "dente_offline_staff_audit_buffer";

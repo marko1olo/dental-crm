@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "./useOverlayEscapeStack";
 
 export const FOCUSABLE_ELEMENTS_SELECTOR =
 	'button:not([disabled]):not([aria-hidden="true"]), [href], input:not([disabled]):not([type="hidden"]):not([aria-hidden="true"]), select:not([disabled]):not([aria-hidden="true"]), textarea:not([disabled]):not([aria-hidden="true"]), [tabindex]:not([tabindex="-1"]):not([aria-hidden="true"])';
@@ -128,19 +129,18 @@ export function useModalA11y<T extends HTMLElement = HTMLDivElement>({
 		return () => clearTimeout(timer);
 	}, [isOpen, autoFocusRef, initialFocusSelector]);
 
-	// 2. Глобальный обработчик Escape и Focus Trap
+	// 2. Единый LIFO-стек Escape и Focus Trap (Tab / Shift+Tab)
+	useOverlayEscapeStack({
+		isOpen: isOpen && enableEscape,
+		onClose,
+		priority: OVERLAY_PRIORITY.MODAL,
+	});
+
 	useEffect(() => {
-		if (!isOpen) return;
+		if (!isOpen || !enableFocusTrap) return;
 
 		const handleKeyDown = (e: KeyboardEvent) => {
-			if (enableEscape && e.key === "Escape") {
-				e.preventDefault();
-				e.stopPropagation();
-				onClose();
-				return;
-			}
-
-			if (enableFocusTrap && e.key === "Tab" && modalRef.current) {
+			if (e.key === "Tab" && modalRef.current) {
 				trapTabKey(e, modalRef.current, document.activeElement);
 			}
 		};
@@ -149,7 +149,7 @@ export function useModalA11y<T extends HTMLElement = HTMLDivElement>({
 		return () => {
 			window.removeEventListener("keydown", handleKeyDown);
 		};
-	}, [isOpen, onClose, enableEscape, enableFocusTrap]);
+	}, [isOpen, enableFocusTrap]);
 
 	// 3. Обработчик нажатия Enter в инпутах
 	const handleInputEnterKeyDown = (

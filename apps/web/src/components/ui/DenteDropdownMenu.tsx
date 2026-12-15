@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { pushModalBackHandler } from "../../native/mobile/modalBackStack";
+import { OVERLAY_PRIORITY, pushModalBackHandler } from "../../native/mobile/modalBackStack";
 import "./uiPrimitives.css";
 
 export interface DenteDropdownMenuItem {
@@ -114,13 +114,6 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 			setOpen(false);
 		};
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				event.preventDefault();
-				event.stopPropagation();
-				event.stopImmediatePropagation();
-				setOpen(false);
-				return;
-			}
 			if (items.length === 0) return;
 
 			if (event.key === "ArrowDown") {
@@ -164,10 +157,14 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 			}
 		};
 
-		const unregisterBack = pushModalBackHandler(`dente-dropdown-${menuId}`, () => {
-			setOpen(false);
-			return true;
-		}, 35);
+		const unregisterBack = pushModalBackHandler(
+			`dente-dropdown-${menuId}`,
+			() => {
+				setOpen(false);
+				return true;
+			},
+			OVERLAY_PRIORITY.MENU,
+		);
 
 		window.addEventListener("resize", handleReposition);
 		window.addEventListener("scroll", handleReposition, true);

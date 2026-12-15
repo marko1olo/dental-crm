@@ -148,6 +148,56 @@ export default defineConfig({
 					) {
 						return "vendor-icons";
 					}
+					// 3b. entry-core: prevent Rollup from hoisting entry helpers/preload into lazy 3D/clinical chunks
+					if (
+						normalizedId.includes("vite/preload-helper") ||
+						normalizedId.includes("commonjsHelpers") ||
+						normalizedId.endsWith("/apps/web/src/bootErrorBoundary.tsx") ||
+						normalizedId.endsWith("/apps/web/src/components/GlobalToast.tsx") ||
+						normalizedId.endsWith("/apps/web/src/components/photography/presentationSyncProtocol.ts") ||
+						normalizedId.endsWith("/apps/web/src/i18n/activeLocaleState.ts") ||
+						normalizedId.endsWith("/apps/web/src/i18n/types.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/apiAuthFetch.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/apiResponseHandler.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/clinicEventBus.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/denteRequestHeaders.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/hardwareCapabilities.ts") ||
+						normalizedId.includes("/apps/web/src/lib/hardwareCapabilities/") ||
+						normalizedId.endsWith("/apps/web/src/lib/lazyWithRetry.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/orgScope.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/otaCrashGuard.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/publicPortalRoute.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/query/clinicQueryKeys.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/query/combinedAbortSignal.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/query/idbQueryPersister.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/queryClient.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/resilience/apiClientResilience.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/resolveApiUrl.ts") ||
+						normalizedId.endsWith("/apps/web/src/lib/safeLocalStorage.ts") ||
+						normalizedId.includes("/apps/web/src/lib/safeStorageModules/") ||
+						normalizedId.endsWith("/apps/web/src/lib/themeClasses.ts") ||
+						normalizedId.endsWith("/apps/web/src/router/TopLevelSurfaceRouters.tsx") ||
+						normalizedId.endsWith("/apps/web/src/services/ai/modelManifestClient.ts") ||
+						normalizedId.endsWith("/apps/web/src/services/lanDiscovery/lanStorageState.ts") ||
+						normalizedId.includes("/apps/web/src/services/logging/") ||
+						normalizedId.endsWith("/apps/web/src/store/themeStore.ts") ||
+						normalizedId.endsWith("/apps/web/src/store/updater.ts") ||
+						normalizedId.endsWith("/apps/web/src/store/useClinicalDialogsStore.ts") ||
+						normalizedId.endsWith("/apps/web/src/store/useRealtimeSyncAndToastStore.ts") ||
+						normalizedId.endsWith("/apps/web/src/utils/logger.ts") ||
+						normalizedId.endsWith("/apps/web/src/utils/networkConnectivity.ts") ||
+						normalizedId.endsWith("/apps/web/src/utils/runtimeRouterModules/auxStudioRouteParsers.ts") ||
+						normalizedId.endsWith("/packages/shared/src/ai/modelManifestContracts.ts") ||
+						normalizedId.endsWith("/packages/shared/src/ai/photoTriageContracts.ts") ||
+						normalizedId.includes("/packages/shared/src/apiClient/") ||
+						normalizedId.includes("/packages/shared/src/errors/") ||
+						normalizedId.endsWith("/packages/shared/src/hardware/hardwareContracts.ts") ||
+						normalizedId.endsWith("/packages/shared/src/intl/icuMessageEngine.ts") ||
+						normalizedId.includes("/packages/shared/src/logging/") ||
+						normalizedId.endsWith("/packages/shared/src/sync/hashing.ts")
+					) {
+						return "entry-core";
+					}
 					// 4. chunk-imaging-3d (Three.js, Cornerstone3D, DICOM, 3D/CBCT/MPR render engines)
 					if (
 						normalizedId.includes("/node_modules/three") ||
@@ -164,10 +214,7 @@ export default defineConfig({
 						normalizedId.includes("/apps/web/src/components/imaging/dental3d/") ||
 						normalizedId.includes("/apps/web/src/components/radiology/mpr/") ||
 						normalizedId.includes("/apps/web/src/components/radiology/cbctVolume3D/") ||
-						normalizedId.includes("/apps/web/src/components/radiology/cbctPanoramic") ||
-						normalizedId.includes("/packages/shared/src/imaging/") ||
-						normalizedId.includes("/packages/shared/src/radiology/") ||
-						normalizedId.includes("/packages/shared/src/dicom/")
+						normalizedId.includes("/apps/web/src/components/radiology/cbctPanoramic")
 					) {
 						return "chunk-imaging-3d";
 					}

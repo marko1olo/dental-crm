@@ -231,6 +231,36 @@
 			"types": "./dist/time/clinicTime.d.ts",
 			"import": "./dist/time/clinicTime.js",
 			"default": "./dist/time/clinicTime.js"
+		},
+		"./logging": {
+			"types": "./dist/logging/index.d.ts",
+			"import": "./dist/logging/index.js",
+			"default": "./dist/logging/index.js"
+		},
+		"./sync/hashing": {
+			"types": "./dist/sync/hashing.d.ts",
+			"import": "./dist/sync/hashing.js",
+			"default": "./dist/sync/hashing.js"
+		},
+		"./ai/modelManifestContracts": {
+			"types": "./dist/ai/modelManifestContracts.d.ts",
+			"import": "./dist/ai/modelManifestContracts.js",
+			"default": "./dist/ai/modelManifestContracts.js"
+		},
+		"./ai/photoTriageContracts": {
+			"types": "./dist/ai/photoTriageContracts.d.ts",
+			"import": "./dist/ai/photoTriageContracts.js",
+			"default": "./dist/ai/photoTriageContracts.js"
+		},
+		"./hardware/hardwareContracts": {
+			"types": "./dist/hardware/hardwareContracts.d.ts",
+			"import": "./dist/hardware/hardwareContracts.js",
+			"default": "./dist/hardware/hardwareContracts.js"
+		},
+		"./intl/icuMessageEngine": {
+			"types": "./dist/intl/icuMessageEngine.d.ts",
+			"import": "./dist/intl/icuMessageEngine.js",
+			"default": "./dist/intl/icuMessageEngine.js"
 		}
 	},
 	"scripts": {

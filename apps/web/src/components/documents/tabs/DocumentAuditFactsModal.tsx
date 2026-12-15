@@ -1,6 +1,7 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { createPortal } from "react-dom";
 import type { DocumentAuditFacts, DocumentKind, DocumentSourceStatus, DocumentStatus } from "@dental/shared";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../../hooks/useOverlayEscapeStack";
 import { DocumentAuditModalHeader } from "./auditFacts/DocumentAuditModalHeader";
 import { DocumentAuditRequisitesSection } from "./auditFacts/DocumentAuditRequisitesSection";
 import { DocumentAuditSignatureSection } from "./auditFacts/DocumentAuditSignatureSection";
@@ -86,14 +87,12 @@ export const DocumentAuditFactsModal: React.FC<DocumentAuditFactsModalProps> = R
 	function DocumentAuditFactsModal(props) {
 		const { documentAuditFacts, setDocumentAuditFacts } = props;
 
-		useEffect(() => {
-			if (!documentAuditFacts) return;
-			const handleKeyDown = (e: KeyboardEvent) => {
-				if (e.key === "Escape") setDocumentAuditFacts(null);
-			};
-			window.addEventListener("keydown", handleKeyDown);
-			return () => window.removeEventListener("keydown", handleKeyDown);
-		}, [documentAuditFacts, setDocumentAuditFacts]);
+		useOverlayEscapeStack({
+			id: "document-audit-facts-modal",
+			isOpen: Boolean(documentAuditFacts),
+			priority: OVERLAY_PRIORITY.MODAL,
+			onClose: () => setDocumentAuditFacts(null),
+		});
 
 		if (!documentAuditFacts) return null;
 

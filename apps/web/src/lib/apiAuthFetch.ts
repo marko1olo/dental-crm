@@ -7,12 +7,12 @@
  * (apps/web/src/lib/query/ + idbQueryPersister.ts).
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import type {} from "../native/mobile/types";
 import { parseJsonEnvelope, type JsonValidator } from "./apiResponseHandler";
 import { onClinicEvent } from "./clinicEventBus";
 import { isDemoRuntimeContext } from "./denteRequestHeaders";
-import { createCombinedAbortSignal } from "./query/useClinicQuery";
+import { createCombinedAbortSignal } from "./query/combinedAbortSignal";
 import { resilientFetch } from "./resilience/apiClientResilience";
 import {
 	DENTE_CLINIC_TOKEN_KEY,

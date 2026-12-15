@@ -27,6 +27,7 @@ import {
 	type ToothNotation,
 	type WorldCurrencyCode,
 } from "@dental/shared/intl";
+import { activeStaffUiLocaleState } from "./activeLocaleState.js";
 import { loadLocaleDictionary, loadLocaleNamespace } from "./loaders";
 import {
 	I18N_NAMESPACES,
@@ -651,3 +652,8 @@ export function createI18nStore(options?: CreateI18nStoreOptions): ClinicI18nSto
 }
 
 export const defaultClinicI18nStore = createI18nStore();
+
+activeStaffUiLocaleState.current = defaultClinicI18nStore.getSnapshot().staffUiLocale;
+defaultClinicI18nStore.subscribe(() => {
+	activeStaffUiLocaleState.current = defaultClinicI18nStore.getSnapshot().staffUiLocale;
+});

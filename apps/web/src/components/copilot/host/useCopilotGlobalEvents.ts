@@ -5,6 +5,10 @@ import { resolveClinicRoute } from '../../../router/routeResolver';
 import type { CopilotUiMessage, PendingConfirmation } from '../copilotTypes';
 import type { SpecialtyCategoryKey } from '../../visit/clinicalCatalog/clinicalProtocolsCatalog';
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import {
+	isEditableEventTarget,
+	normalizeEventKey,
+} from "../../../lib/hotkeys/HotkeyScopeRegistry";
 
 function matchesConfiguredHotkey(e: KeyboardEvent, rawCombo: string): boolean {
   const combo = rawCombo.trim().toLowerCase();
@@ -19,13 +23,16 @@ function matchesConfiguredHotkey(e: KeyboardEvent, rawCombo: string): boolean {
   if (e.ctrlKey !== needsCtrl || e.shiftKey !== needsShift || e.altKey !== needsAlt || e.metaKey !== needsMeta) {
     return false;
   }
-  const normalizedKey = e.key.toLowerCase();
-  const normalizedCode = e.code.toLowerCase();
-  const isMatch = normalizedKey === keyPart || (keyPart === "space" && (normalizedKey === " " || normalizedCode === "space"));
+  const logicalKey = normalizeEventKey(e);
+  const normalizedKey = (e.key || "").toLowerCase();
+  const normalizedCode = (e.code || "").toLowerCase();
+  const isMatch =
+    logicalKey === keyPart ||
+    normalizedKey === keyPart ||
+    (keyPart === "space" && (normalizedKey === " " || normalizedCode === "space"));
   if (!isMatch) return false;
 
-  const target = e.target as HTMLElement | null;
-  const isTypingTarget = Boolean(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable));
+  const isTypingTarget = isEditableEventTarget(e.target);
   const isFunctionKey = /^f([1-9]|1[0-2])$/.test(keyPart);
   if (isTypingTarget && !needsCtrl && !needsAlt && !needsMeta && !isFunctionKey) {
     return false;
@@ -144,7 +151,8 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'c') || (e.altKey && e.key.toLowerCase() === 'c')) {
+      const logicalKey = normalizeEventKey(e);
+      if ((e.ctrlKey && e.shiftKey && logicalKey === "c") || (e.altKey && logicalKey === "c")) {
         e.preventDefault();
         optsRef.current.toggleHud();
         return;

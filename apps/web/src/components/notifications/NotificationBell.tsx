@@ -12,6 +12,7 @@ import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { useWebsocket } from "../../hooks/useWebsocket";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { useTelephonyStore } from "../../store/telephonyStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
@@ -169,15 +170,16 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 		updatePopoverPos();
 	}, [isOpen, updatePopoverPos]);
 
-	// Закрытие по клику вне компонента и Escape
+	useOverlayEscapeStack({
+		id: "header-notification-bell",
+		isOpen,
+		priority: OVERLAY_PRIORITY.POPOVER,
+		onClose: () => setIsOpen(false),
+	});
+
+	// Закрытие по клику вне компонента
 	useEffect(() => {
 		if (!isOpen) return;
-
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				setIsOpen(false);
-			}
-		};
 
 		const handlePointerDown = (e: MouseEvent | TouchEvent) => {
 			if (!(e.target instanceof Node)) return;
@@ -187,14 +189,12 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 			setIsOpen(false);
 		};
 
-		document.addEventListener("keydown", handleKeyDown);
 		document.addEventListener("mousedown", handlePointerDown);
 		document.addEventListener("touchstart", handlePointerDown);
 		window.addEventListener("resize", updatePopoverPos);
 		window.addEventListener("scroll", updatePopoverPos, true);
 
 		return () => {
-			document.removeEventListener("keydown", handleKeyDown);
 			document.removeEventListener("mousedown", handlePointerDown);
 			document.removeEventListener("touchstart", handlePointerDown);
 			window.removeEventListener("resize", updatePopoverPos);

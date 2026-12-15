@@ -15,6 +15,27 @@ const modalBackStack: ModalBackHandlerEntry[] = [];
 let isHardwareBackListenerInitialized = false;
 let activeCleanupFn: (() => void) | null = null;
 
+export const OVERLAY_PRIORITY = {
+	ORCHESTRATOR_FALLBACK: 5,
+	DRAWER: 10,
+	MODAL: 15,
+	SUB_OVERLAY: 25,
+	POPOVER: 30,
+	MENU: 35,
+	OMNIBAR: 45,
+} as const;
+
+export function peekTopOverlayId(): string | null {
+	return modalBackStack[modalBackStack.length - 1]?.id ?? null;
+}
+
+export function getOverlayStackSnapshot(): ReadonlyArray<{
+	readonly id: string;
+	readonly priority: number;
+}> {
+	return modalBackStack.map(({ id, priority }) => ({ id, priority }));
+}
+
 /**
  * Registers a dismiss/close callback on the global LIFO Modal Back Stack.
  * When the user presses the Android hardware/gesture Back button or Escape key,
@@ -84,22 +105,42 @@ export function handleHardwareBackAction(): boolean {
 		return false;
 	}
 
-	const top = modalBackStack.pop();
-	if (!top) return false;
-
-	try {
-		const result = top.handler();
-		if (result === false) {
-			// Handler did not consume the action, continue down the stack
-			return handleHardwareBackAction();
+	const skipped: ModalBackHandlerEntry[] = [];
+	const restoreSkipped = () => {
+		for (let i = skipped.length - 1; i >= 0; i -= 1) {
+			const entry = skipped[i];
+			if (entry) {
+				modalBackStack.push(entry);
+			}
 		}
-		triggerHaptic("light");
-		return true;
-	} catch (err: unknown) {
-		logger.error("[HardwareBack] Error in modal back handler:", err);
-		return true;
+	};
+
+	while (modalBackStack.length > 0) {
+		const top = modalBackStack.pop();
+		if (!top) break;
+
+		try {
+			const result = top.handler();
+			if (result === false) {
+				// Handler declined consumption; preserve it and walk down the stack
+				skipped.push(top);
+				continue;
+			}
+			restoreSkipped();
+			triggerHaptic("light");
+			return true;
+		} catch (err: unknown) {
+			logger.error("[HardwareBack] Error in modal back handler:", err);
+			restoreSkipped();
+			return true;
+		}
 	}
+
+	restoreSkipped();
+	return false;
 }
+
+export const popTopOverlay = handleHardwareBackAction;
 
 /**
  * Initializes global Android hardware back button and Escape key listeners.
@@ -151,13 +192,20 @@ export function initHardwareBackButtonListener(): () => void {
 		});
 	}
 
-	// 2. Keyboard Escape / Android keycode 4 (Back)
+	// 2. Keyboard Escape (physical event.code for RU/EN/CIS layouts) / Android keycode 4 (Back)
 	const keydownHandler = (e: KeyboardEvent) => {
-		if (e.key === "Escape" || e.keyCode === 27 || e.keyCode === 4) {
-			const consumed = handleHardwareBackAction();
+		if (e.defaultPrevented || e.isComposing) return;
+		if (
+			e.code === "Escape" ||
+			e.key === "Escape" ||
+			e.keyCode === 27 ||
+			e.keyCode === 4
+		) {
+			const consumed = popTopOverlay();
 			if (consumed) {
 				e.preventDefault();
 				e.stopPropagation();
+				e.stopImmediatePropagation?.();
 			}
 		}
 	};

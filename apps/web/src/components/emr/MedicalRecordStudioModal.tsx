@@ -14,6 +14,7 @@ import {
 	User, HeartPulse, Activity, Calendar, Award, ShieldCheck, Loader2,
 } from "lucide-react";
 import { useAppStore } from "../../store/appStore";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { usePatientStore } from "../../store/patientStore";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type {
@@ -233,19 +234,19 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 			onClose();
 		}, [resetDraft, onClose]);
 
-		useEffect(() => {
-			if (!isOpen) return;
-			const handleKeyDown = (e: KeyboardEvent) => {
-				if (e.key !== "Escape") return;
-				if (isProtocolGeneratorOpen) {
-					setIsProtocolGeneratorOpen(false);
-					return;
-				}
-				handleClose();
-			};
-			window.addEventListener("keydown", handleKeyDown);
-			return () => window.removeEventListener("keydown", handleKeyDown);
-		}, [isOpen, isProtocolGeneratorOpen, handleClose]);
+		useOverlayEscapeStack({
+			id: "emr-medical-record-studio-modal",
+			isOpen,
+			priority: OVERLAY_PRIORITY.MODAL,
+			onClose: handleClose,
+		});
+
+		useOverlayEscapeStack({
+			id: "emr-protocol-generator-sub-overlay",
+			isOpen: isOpen && isProtocolGeneratorOpen,
+			priority: OVERLAY_PRIORITY.SUB_OVERLAY,
+			onClose: () => setIsProtocolGeneratorOpen(false),
+		});
 
 		const { handlePrint, handleExportXml, handleExportJson, handleCopyText } = useRecordExports({ formData, effectiveIsDraft, setCopiedToast });
 		const { isSaving, handleSaveForm } = useMedicalRecordSave({ formData, onSave, visitId, patientId: effectivePatientId, initialData, effectiveIsDraft });

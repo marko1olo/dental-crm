@@ -5,7 +5,7 @@
  * дедупликацией и синхронизацией с локальным хранилищем.
  */
 
-import type { StaffActionAuditEntry } from "@dental/shared";
+import type { StaffActionAuditEntry } from "@dental/shared/logging";
 import {
 	clearStaffEventsFromStorage,
 	loadStaffEventsFromStorage,

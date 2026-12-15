@@ -7,6 +7,7 @@ import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DenteButton } from "../ui";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { MoreMenuClinicalModules } from "./MoreMenuClinicalModules";
 import { MoreMenuDisplayModes } from "./MoreMenuDisplayModes";
 import type { OdontogramToolbarMoreMenuProps } from "./OdontogramToolbarMoreMenuTypes.js";
@@ -45,6 +46,13 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 			};
 		}, [props.isMoreMenuOpen]);
 
+		useOverlayEscapeStack({
+			id: "odontogram-toolbar-more-menu",
+			isOpen: props.isMoreMenuOpen,
+			priority: OVERLAY_PRIORITY.MENU,
+			onClose: () => props.setIsMoreMenuOpen(false),
+		});
+
 		useEffect(() => {
 			const handleClickOutside = (e: MouseEvent) => {
 				if (!(e.target instanceof Node)) return;
@@ -55,18 +63,11 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					props.setIsMoreMenuOpen(false);
 				}
 			};
-			const handleKeyDown = (e: KeyboardEvent) => {
-				if (e.key === "Escape") {
-					props.setIsMoreMenuOpen(false);
-				}
-			};
 			if (props.isMoreMenuOpen) {
 				document.addEventListener("mousedown", handleClickOutside);
-				document.addEventListener("keydown", handleKeyDown);
 			}
 			return () => {
 				document.removeEventListener("mousedown", handleClickOutside);
-				document.removeEventListener("keydown", handleKeyDown);
 			};
 		}, [props.isMoreMenuOpen, props.setIsMoreMenuOpen]);
 

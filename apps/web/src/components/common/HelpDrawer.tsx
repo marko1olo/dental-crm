@@ -91,22 +91,6 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 		}
 	}, [isOpen, initialTab]);
 
-	// Escape key dismissal
-	useEffect(() => {
-		if (!isOpen) return;
-
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				e.preventDefault();
-				e.stopPropagation();
-				onClose();
-			}
-		};
-
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, onClose]);
-
 	// Filter guides based on search query and category
 	const filteredGuides = useMemo(() => {
 		let list = searchQuery.trim() ? searchClinicalGuides(searchQuery) : CLINICAL_GUIDES;

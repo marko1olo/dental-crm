@@ -9,22 +9,13 @@
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
-	OFFLINE_DB_NAME,
-	OFFLINE_DB_VERSION,
-	QUERY_CACHE_ENTRIES_STORE_NAME,
-} from "../../services/offline/storage/constants.js";
-import {
-	isIndexedDbAvailable,
-	openOfflineOutboxDb,
-} from "../../services/offline/storage/idbDatabase.js";
-import {
 	extractOrgIdFromClinicQueryKey,
 	isPersistableClinicQueryKey,
 } from "./clinicQueryKeys.js";
 
-export const QUERY_CACHE_IDB_NAME = OFFLINE_DB_NAME;
-export const QUERY_CACHE_IDB_VERSION = OFFLINE_DB_VERSION;
-export const QUERY_CACHE_STORE_NAME = QUERY_CACHE_ENTRIES_STORE_NAME;
+export const QUERY_CACHE_IDB_NAME = "dente_clinic_outbox_v1";
+export const QUERY_CACHE_IDB_VERSION = 6;
+export const QUERY_CACHE_STORE_NAME = "react_query_entries";
 
 export const DEFAULT_SCHEDULE_PERSIST_TTL_MS = 1000 * 60 * 60 * 12; // 12 часов
 export const DEFAULT_CATALOG_PERSIST_TTL_MS = 1000 * 60 * 60 * 24; // 24 часа
@@ -265,22 +256,26 @@ export function createIdbQueryPersister(
 		return resolveDefaultIdbFactory();
 	}
 
-	function openDb(): Promise<MinimalIdbDatabase | null> {
+	async function openDb(): Promise<MinimalIdbDatabase | null> {
 		if (options.idbFactory === undefined && options.dbName === undefined) {
-			if (!isIndexedDbAvailable()) {
-				return Promise.resolve(null);
-			}
-			usesUnifiedDb = true;
-			return openOfflineOutboxDb()
-				.then((db) => wrapDomIdbDatabase(db))
-				.catch((error: unknown) => {
-					clientLogger.warn(
-						"Failed to open unified query cache store",
-						{ error: error instanceof Error ? error.message : String(error) },
-						{ module: "QueryPersister" },
-					);
+			try {
+				const { isIndexedDbAvailable, openOfflineOutboxDb } = await import(
+					"../../services/offline/storage/idbDatabase.js"
+				);
+				if (!isIndexedDbAvailable()) {
 					return null;
-				});
+				}
+				usesUnifiedDb = true;
+				const db = await openOfflineOutboxDb();
+				return wrapDomIdbDatabase(db);
+			} catch (error: unknown) {
+				clientLogger.warn(
+					"Failed to open unified query cache store",
+					{ error: error instanceof Error ? error.message : String(error) },
+					{ module: "QueryPersister" },
+				);
+				return null;
+			}
 		}
 
 		const factory = getFactory();

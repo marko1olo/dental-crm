@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { FOCUSABLE_ELEMENTS_SELECTOR, trapTabKey } from "../../hooks/useModalA11y";
-import { pushModalBackHandler } from "../../native/mobile/modalBackStack";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import "./uiPrimitives.css";
 
 export interface DenteDrawerProps {
@@ -45,6 +45,17 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 	const panelRef = useRef<HTMLDivElement | null>(null);
 	const previousActiveRef = useRef<HTMLElement | null>(null);
 
+	useOverlayEscapeStack({
+		id: `dente-drawer-${backId}`,
+		isOpen: open && !embedded,
+		priority: OVERLAY_PRIORITY.DRAWER,
+		onClose: () => {
+			if (document.querySelector(".dente-popover-panel")) return false;
+			onClose();
+			return true;
+		},
+	});
+
 	useEffect(() => {
 		if (!open || embedded) return;
 
@@ -59,20 +70,7 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 			else panel.focus();
 		}, 16);
 
-		const unregisterBack = pushModalBackHandler(`dente-drawer-${backId}`, () => {
-			if (document.querySelector(".dente-popover-panel")) return false;
-			onClose();
-			return true;
-		});
-
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				if (document.querySelector(".dente-popover-panel")) return;
-				event.preventDefault();
-				event.stopPropagation();
-				onClose();
-				return;
-			}
 			if (event.key === "Tab" && panelRef.current) {
 				trapTabKey(event, panelRef.current, document.activeElement);
 			}
@@ -81,14 +79,13 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 		window.addEventListener("keydown", handleKeyDown, false);
 		return () => {
 			window.clearTimeout(focusTimer);
-			unregisterBack();
 			window.removeEventListener("keydown", handleKeyDown, false);
 			const prev = previousActiveRef.current;
 			if (prev && prev.isConnected) {
 				prev.focus();
 			}
 		};
-	}, [open, embedded, backId, onClose]);
+	}, [open, embedded]);
 
 	if (!open) return null;
 

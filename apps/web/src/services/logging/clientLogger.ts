@@ -15,11 +15,11 @@ import {
 	type StaffActionAuditEntry,
 	type StaffActionType,
 	generateCorrelationId,
-	generateUuidV7,
 	sanitizeAuditPayload,
 	sanitizePayload,
 	sanitizeString,
-} from "@dental/shared";
+} from "@dental/shared/logging";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import {
 	staffTelemetryService,
 	registerTelemetryLoggerBridge,

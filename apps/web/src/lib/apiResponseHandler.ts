@@ -11,8 +11,8 @@ import {
 	type ApiErrorRecoveryAction,
 	type StructuredApiErrorParams,
 } from "@dental/shared/errors";
-import { formatIcuMessage, type IcuParamValue } from "@dental/shared/intl";
-import { defaultClinicI18nStore } from "../i18n/i18nStore.js";
+import { formatIcuMessage, type IcuParamValue } from "@dental/shared/intl/icuMessageEngine";
+import { activeStaffUiLocaleState } from "../i18n/activeLocaleState.js";
 import { resolveSupportedUiLocale, type SupportedUiLocale } from "../i18n/types.js";
 import { clientLogger } from "../services/logging/clientLogger.js";
 
@@ -144,7 +144,7 @@ export function resolveLocalizedApiErrorMessage(
 	if (!normalizedCode) return null;
 
 	const activeLocale = resolveSupportedUiLocale(
-		overrideLocale ?? defaultClinicI18nStore.getSnapshot().staffUiLocale,
+		overrideLocale ?? activeStaffUiLocaleState.current,
 	);
 	const lookupChain: SupportedUiLocale[] = [activeLocale, "en-US", "ru-RU"];
 

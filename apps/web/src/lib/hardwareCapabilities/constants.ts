@@ -6,7 +6,7 @@
  */
 
 import type { HardwareDeviceType, HardwareConnectionProtocol } from "./types";
-import { getHardwareAdaptiveSettings } from "@dental/shared";
+import { getHardwareAdaptiveSettings } from "@dental/shared/hardware/hardwareContracts";
 export { getHardwareAdaptiveSettings };
 
 // ============================================================================

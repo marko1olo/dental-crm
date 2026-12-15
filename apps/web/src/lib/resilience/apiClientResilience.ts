@@ -13,7 +13,7 @@
  *    Emits non-blocking notification to UI toast and auto-recovers on the next successful probe.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { showToast } from "../../components/GlobalToast";
 import { logger } from "../../utils/logger";
 

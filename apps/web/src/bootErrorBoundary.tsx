@@ -1,6 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { recordBootCrashAndCheckRollback } from "./hooks/useAppUpdate";
-import { logger } from "./utils/logger";
+import { recordBootCrashAndCheckRollback } from "./lib/otaCrashGuard";
 
 /**
  * ГРАНИЦА ОШИБОК ТОЧКИ ВХОДА. Одна на оба контура, которые монтирует main.tsx.
@@ -129,21 +128,35 @@ export class BootErrorBoundary extends Component<
 		/*
 		 * Журнал ведётся в ЛЮБОМ режиме, включая production.
 		 */
-		logger.error(
-			`DENTE boot failed (${this.props.audience})`,
-			error,
-			errorInfo.componentStack,
-		);
-
 		// Защита от окирпичивания при сбоях OTA-бандла
+		let rollbackVersionToWarn: string | null = null;
 		if (this.props.audience === "clinic") {
 			const rollbackResult = recordBootCrashAndCheckRollback();
 			if (rollbackResult.shouldRollback) {
-				logger.warn(
-					`[OTA CRASH RECOVERY] Обнаружен фатальный сбой при запуске. Выполнен откат на стабильную версию ${rollbackResult.rollbackVersion}`,
+				rollbackVersionToWarn = rollbackResult.rollbackVersion;
+				console.warn(
+					`[OTA CRASH RECOVERY] Обнаружен фатальный сбой при запуске. Выполнен откат на стабильную версию ${rollbackVersionToWarn}`,
 				);
 			}
 		}
+
+		console.error(`DENTE boot failed (${this.props.audience})`, error);
+		void import("./utils/logger")
+			.then(({ logger }) => {
+				logger.error(
+					`DENTE boot failed (${this.props.audience})`,
+					error,
+					errorInfo.componentStack,
+				);
+				if (rollbackVersionToWarn) {
+					logger.warn(
+						`[OTA CRASH RECOVERY] Обнаружен фатальный сбой при запуске. Выполнен откат на стабильную версию ${rollbackVersionToWarn}`,
+					);
+				}
+			})
+			.catch((logErr: unknown) => {
+				console.error("[BootErrorBoundary] Lazy logger load failed:", logErr);
+			});
 	}
 
 	render() {

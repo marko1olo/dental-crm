@@ -5,7 +5,7 @@
  * оплата, возвраты, записи в расписании, печать и экспорт документов, ревизии ЭМК.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import type { RecordStaffActionInput } from "./types.js";
 
 /**

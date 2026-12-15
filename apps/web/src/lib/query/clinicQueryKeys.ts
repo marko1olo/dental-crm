@@ -9,7 +9,7 @@
 import {
 	UNSCOPED_OFFLINE_ORG_SCOPE,
 	resolveActiveOfflineOrgScope,
-} from "../../services/offline/storage/constants.js";
+} from "../orgScope.js";
 
 export interface PatientsListQueryFilters {
 	readonly q?: string | undefined;

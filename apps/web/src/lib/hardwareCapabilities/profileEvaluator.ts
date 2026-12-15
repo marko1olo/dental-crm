@@ -9,7 +9,7 @@ import {
 	type HardwareTier,
 	type HardwareProfile,
 	hardwareProfileSchema,
-} from "@dental/shared";
+} from "@dental/shared/hardware/hardwareContracts";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { isPlainRecord } from "../apiResponseHandler";
 import {

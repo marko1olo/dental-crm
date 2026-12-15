@@ -138,17 +138,6 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 	}, [props.toothNumber, props.initialCanals, props.initialRotarySystem, props.initialIrrigation, props.initialRadiologyControl]);
 
 	useEffect(() => {
-		if (!props.isOpen) return;
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				handleClose();
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [props.isOpen, handleClose]);
-
-	useEffect(() => {
 		if (!props.isOpen || !props.patientId || props.initialCanals?.length) return;
 		let cancelled = false;
 		setIsLoadingFromDb(true);

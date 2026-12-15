@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useCopilotStore, type CopilotThread } from "../../store/copilotStore";
 import { DenteButton, DenteInput, ResponsiveModalSurface } from "../ui/index.js";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { fetchRemoteSessions } from "../../store/copilotSessionApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { showToast } from "../GlobalToast";
@@ -93,12 +94,12 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 		return () => { active = false; clearTimeout(timer); };
 	}, [isOpen, searchQuery]);
 
-	useEffect(() => {
-		if (!isOpen) return;
-		const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [isOpen, onClose]);
+	useOverlayEscapeStack({
+		id: "copilot-history-drawer",
+		isOpen: Boolean(isOpen && embedded),
+		priority: OVERLAY_PRIORITY.SUB_OVERLAY,
+		onClose,
+	});
 
 	if (!isOpen) return null;
 

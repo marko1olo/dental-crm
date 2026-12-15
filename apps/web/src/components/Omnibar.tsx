@@ -4,6 +4,7 @@ import {
 	useHotkeyScope,
 	useRegisterHotkeys,
 } from "../lib/hotkeys/HotkeyScopeRegistry";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../hooks/useOverlayEscapeStack";
 import { matchSmartClinicQuery } from "../lib/search/smartClinicSearch";
 import {
 	Banknote,
@@ -596,17 +597,15 @@ export function Omnibar() {
 
 	useHotkeyScope("omnibar", isOmnibarOpen, "omnibar-palette");
 
+	useOverlayEscapeStack({
+		id: "global-omnibar",
+		isOpen: isOmnibarOpen,
+		priority: OVERLAY_PRIORITY.OMNIBAR,
+		onClose: () => setOmnibarOpen(false),
+	});
+
 	useRegisterHotkeys(
 		[
-			{
-				id: "omnibar-escape",
-				combo: "escape",
-				scope: "omnibar",
-				allowInInputs: true,
-				handler: () => {
-					setOmnibarOpen(false);
-				},
-			},
 			{
 				id: "omnibar-down",
 				combo: "arrowdown",

@@ -5,7 +5,7 @@
  * ЭМК, диагностика, услуги, гарантийные скидки, кассовые смены, оплата, расписание, документы.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import type { RecordStaffActionInput } from "./types.js";
 
 /**

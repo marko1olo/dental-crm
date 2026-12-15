@@ -1,6 +1,7 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { createPortal } from "react-dom";
 import type { DocumentIssueSignatureMode, DocumentKind, GeneratedDocument, Patient } from "@dental/shared";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../../hooks/useOverlayEscapeStack";
 import { DocumentIssueModalHeader } from "./issueConfirmation/DocumentIssueModalHeader";
 import { DocumentIssueParamsCard } from "./issueConfirmation/DocumentIssueParamsCard";
 import { DocumentIssueAttestationGrid } from "./issueConfirmation/DocumentIssueAttestationGrid";
@@ -119,12 +120,12 @@ export const DocumentIssueConfirmationModal: React.FC<DocumentIssueConfirmationM
 	function DocumentIssueConfirmationModal(props) {
 		const { documentIssueConfirmation, setDocumentIssueConfirmationId } = props;
 
-		useEffect(() => {
-			if (!documentIssueConfirmation) return;
-			const handleKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") setDocumentIssueConfirmationId(null); };
-			window.addEventListener("keydown", handleKeyDown);
-			return () => window.removeEventListener("keydown", handleKeyDown);
-		}, [documentIssueConfirmation, setDocumentIssueConfirmationId]);
+		useOverlayEscapeStack({
+			id: "document-issue-confirmation-modal",
+			isOpen: Boolean(documentIssueConfirmation),
+			priority: OVERLAY_PRIORITY.MODAL,
+			onClose: () => setDocumentIssueConfirmationId(null),
+		});
 
 		if (!documentIssueConfirmation) return null;
 

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
-import { pushModalBackHandler } from "../../native/mobile/modalBackStack";
+import { OVERLAY_PRIORITY, pushModalBackHandler } from "../../native/mobile/modalBackStack";
 import "./uiPrimitives.css";
 
 export interface DenteSelectOption {
@@ -115,30 +115,23 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 			}
 			setIsOpen(false);
 		};
-		const handleEscape = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				event.preventDefault();
-				event.stopPropagation();
-				event.stopImmediatePropagation();
+		const unregisterBack = pushModalBackHandler(
+			`dente-select-${listboxId}`,
+			() => {
 				setIsOpen(false);
 				triggerRef.current?.focus();
-			}
-		};
-		const unregisterBack = pushModalBackHandler(`dente-select-${listboxId}`, () => {
-			setIsOpen(false);
-			triggerRef.current?.focus();
-			return true;
-		}, 30);
+				return true;
+			},
+			OVERLAY_PRIORITY.POPOVER,
+		);
 		window.addEventListener("resize", handleReposition);
 		window.addEventListener("scroll", handleReposition, true);
 		document.addEventListener("mousedown", handlePointerDown);
-		window.addEventListener("keydown", handleEscape, true);
 		return () => {
 			unregisterBack();
 			window.removeEventListener("resize", handleReposition);
 			window.removeEventListener("scroll", handleReposition, true);
 			document.removeEventListener("mousedown", handlePointerDown);
-			window.removeEventListener("keydown", handleEscape, true);
 		};
 	}, [isOpen, listboxId, updatePosition]);
 

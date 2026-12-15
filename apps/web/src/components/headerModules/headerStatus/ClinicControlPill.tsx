@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../../hooks/useOverlayEscapeStack";
 import { ClinicControlPillView } from "./ClinicControlPillView.js";
 import { SidebarClinicControlPillView } from "./SidebarClinicControlPillView.js";
 import { ClinicControlCenterPopover } from "./ClinicControlCenterPopover.js";
@@ -21,6 +22,13 @@ export function ClinicControlPill({
 	const popoverRef = useRef<HTMLElement | null>(null);
 	const status = useClinicSystemStatus();
 
+	useOverlayEscapeStack({
+		id: "header-clinic-control-pill",
+		isOpen,
+		priority: OVERLAY_PRIORITY.POPOVER,
+		onClose: () => setIsOpen(false),
+	});
+
 	useEffect(() => {
 		if (!isOpen) return;
 		const handleClickOutside = (e: MouseEvent) => {
@@ -31,14 +39,9 @@ export function ClinicControlPill({
 				setIsOpen(false);
 			}
 		};
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") setIsOpen(false);
-		};
 		document.addEventListener("mousedown", handleClickOutside);
-		document.addEventListener("keydown", handleKeyDown);
 		return () => {
 			document.removeEventListener("mousedown", handleClickOutside);
-			document.removeEventListener("keydown", handleKeyDown);
 		};
 	}, [isOpen]);
 

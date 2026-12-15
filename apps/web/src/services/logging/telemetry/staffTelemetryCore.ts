@@ -6,10 +6,10 @@
  */
 
 import {
-	generateUuidV7,
 	sanitizeAuditPayload,
 	type StaffActionAuditEntry,
-} from "@dental/shared";
+} from "@dental/shared/logging";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import {
 	broadcastStaffActionToLan,
 	getActiveLoggerBridge,

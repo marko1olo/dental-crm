@@ -12,6 +12,7 @@
 import React, { useEffect, useState } from "react";
 import { Camera, Contrast, Scan, X, ZoomIn, ZoomOut } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton.js";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 
 export interface PatientDiagnosticScan {
 	readonly id: string;
@@ -91,17 +92,12 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 		setImgLoadError(false);
 	}, [scan?.id, scan?.previewUrl]);
 
-	useEffect(() => {
-		if (!scan || typeof window === "undefined") return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				e.preventDefault();
-				onClose();
-			}
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [scan, onClose]);
+	useOverlayEscapeStack({
+		id: "imaging-plan-scan-viewer-modal",
+		isOpen: Boolean(scan),
+		priority: OVERLAY_PRIORITY.SUB_OVERLAY,
+		onClose,
+	});
 
 	if (!scan) return null;
 

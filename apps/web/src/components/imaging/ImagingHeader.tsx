@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { ImagingHeaderPatientBadge } from "./header/ImagingHeaderPatientBadge";
 import { ImagingHeaderFilterTabs } from "./header/ImagingHeaderFilterTabs";
 import { ImagingHeaderActions } from "./header/ImagingHeaderActions";
@@ -39,6 +40,13 @@ export function ImagingHeader(props: ImagingHeaderProps) {
 	const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 	const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
+	useOverlayEscapeStack({
+		id: "imaging-header-more-menu",
+		isOpen: isMoreMenuOpen,
+		priority: OVERLAY_PRIORITY.MENU,
+		onClose: () => setIsMoreMenuOpen(false),
+	});
+
 	useEffect(() => {
 		if (!isMoreMenuOpen) return;
 		const handleOutsideClick = (e: MouseEvent) => {
@@ -46,14 +54,9 @@ export function ImagingHeader(props: ImagingHeaderProps) {
 				setIsMoreMenuOpen(false);
 			}
 		};
-		const handleEscape = (e: KeyboardEvent) => {
-			if (e.key === "Escape") setIsMoreMenuOpen(false);
-		};
 		window.addEventListener("mousedown", handleOutsideClick);
-		window.addEventListener("keydown", handleEscape);
 		return () => {
 			window.removeEventListener("mousedown", handleOutsideClick);
-			window.removeEventListener("keydown", handleEscape);
 		};
 	}, [isMoreMenuOpen]);
 

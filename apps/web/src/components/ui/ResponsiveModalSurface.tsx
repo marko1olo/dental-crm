@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { FOCUSABLE_ELEMENTS_SELECTOR, trapTabKey } from "../../hooks/useModalA11y";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { triggerHaptic } from "../../native/mobile";
-import { pushModalBackHandler } from "../../native/mobile/modalBackStack";
 import { DenteButton } from "./DenteButton";
 import "./uiPrimitives.css";
 
@@ -146,6 +146,27 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 		};
 	}, [open]);
 
+	useOverlayEscapeStack({
+		id: effectiveBackId,
+		isOpen: open && !onRegisterBackHandler && !showDirtyConfirm,
+		priority: OVERLAY_PRIORITY.MODAL,
+		onClose: () => {
+			if (document.querySelector(".dente-popover-panel")) return false;
+			requestClose();
+			return true;
+		},
+	});
+
+	useOverlayEscapeStack({
+		id: `${effectiveBackId}-dirty-confirm`,
+		isOpen: open && !onRegisterBackHandler && showDirtyConfirm,
+		priority: OVERLAY_PRIORITY.SUB_OVERLAY,
+		onClose: () => {
+			setShowDirtyConfirm(false);
+			return true;
+		},
+	});
+
 	useEffect(() => {
 		if (!open) return;
 
@@ -155,20 +176,9 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 					requestClose();
 					return true;
 				})
-			: pushModalBackHandler(effectiveBackId, () => {
-					if (document.querySelector(".dente-popover-panel")) return false;
-					requestClose();
-					return true;
-				});
+			: undefined;
 
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				if (document.querySelector(".dente-popover-panel")) return;
-				event.preventDefault();
-				event.stopPropagation();
-				requestClose();
-				return;
-			}
 			if (event.key === "Tab" && surfaceRef.current) {
 				trapTabKey(event, surfaceRef.current, document.activeElement);
 			}
@@ -176,7 +186,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 
 		window.addEventListener("keydown", handleKeyDown, false);
 		return () => {
-			unregisterBack();
+			unregisterBack?.();
 			window.removeEventListener("keydown", handleKeyDown, false);
 		};
 	}, [open, effectiveBackId, onRegisterBackHandler, requestClose]);

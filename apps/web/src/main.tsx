@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BootErrorBoundary } from "./bootErrorBoundary";
 import { GlobalToast } from "./components/GlobalToast";
 import { installApiAuthFetch } from "./lib/apiAuthFetch";
-import { ensureBrowserOnlineManifestSyncWatcher } from "./services/ai";
+import { ensureBrowserOnlineManifestSyncWatcher } from "./services/ai/modelManifestClient";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { publicPortalRouteFromHash } from "./lib/publicPortalRoute";
 import { DenteQueryClientProvider } from "./lib/queryClient";
@@ -12,7 +12,7 @@ import { initHardwareCapabilities } from "./lib/hardwareCapabilities";
 import { isPatientPresentationRoute } from "./components/photography/presentationSyncProtocol";
 import { AuxDisplayPopoutRouter, PublicSurfaceRouter, type AuxDisplayMode } from "./router/TopLevelSurfaceRouters";
 import { useThemeStore } from "./store/themeStore";
-import { parseCbctStudioRoute, parseCephStudioRoute } from "./utils/runtimeRouter";
+import { parseCbctStudioRoute, parseCephStudioRoute } from "./utils/runtimeRouterModules/auxStudioRouteParsers";
 import { logger } from "./utils/logger";
 
 const AppShell = lazyWithRetry(() => import("./AppShell").then((m) => ({ default: m.AppShell })));

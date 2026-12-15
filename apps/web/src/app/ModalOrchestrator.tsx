@@ -15,7 +15,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { isDemoShowcaseMode } from "../lib/demoMode.js";
-import { pushModalBackHandler } from "../native/mobile/modalBackStack.js";
+import { OVERLAY_PRIORITY, pushModalBackHandler } from "../native/mobile/modalBackStack.js";
 import { AppLogicProvider, useOptionalAppLogicContext } from "../contexts/AppLogicContext.js";
 import { AuthProvider } from "../contexts/AuthContext.js";
 import { useAppSessionBridgeStore } from "../store/appSessionBridgeStore.js";
@@ -141,7 +141,7 @@ export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({ surfaceOve
 				handleClose();
 				return true;
 			},
-			25,
+			OVERLAY_PRIORITY.ORCHESTRATOR_FALLBACK,
 		);
 	}, [effectiveSurface, handleClose]);
 

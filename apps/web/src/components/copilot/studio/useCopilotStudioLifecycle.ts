@@ -11,6 +11,7 @@ import { detectRuntimeEnvironment, type CopilotRuntimeEnvironment } from "../../
 import { SHOWCASE_INITIAL_MESSAGES } from "../../../store/copilotShowcaseData";
 import { parseChatMsgs, type CopilotChatMessage } from "./copilotStudioHelpers";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../../hooks/useOverlayEscapeStack";
 
 export function useCopilotStudioLifecycle(params: {
   isOpen: boolean;
@@ -91,6 +92,13 @@ export function useCopilotStudioLifecycle(params: {
     }
   }, [runtimeMode, setRuntimeMode]);
 
+  useOverlayEscapeStack({
+    id: "copilot-studio-modal",
+    isOpen: isOpen && !isSettingsOpen && !isHistoryOpen,
+    priority: OVERLAY_PRIORITY.MODAL,
+    onClose,
+  });
+
   useEffect(() => {
     if (!isOpen) return;
     if (typeof document !== "undefined") {
@@ -107,10 +115,6 @@ export function useCopilotStudioLifecycle(params: {
           clientLogger.debug("[CopilotStudioModal] WakeLock unavailable:", err);
         });
     }
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isSettingsOpen && !isHistoryOpen) onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
     return () => {
       if (typeof document !== "undefined") {
         syncCopilotStudioBodyClasses(false, document.body.classList);
@@ -118,9 +122,8 @@ export function useCopilotStudioLifecycle(params: {
       sentinel?.release().catch((err) => {
         clientLogger.debug("[CopilotStudioModal] WakeLock release skipped:", err);
       });
-      window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, isSettingsOpen, isHistoryOpen, onClose]);
+  }, [isOpen]);
 }
 
 export function syncCopilotStudioBodyClasses(

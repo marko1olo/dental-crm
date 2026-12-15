@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { pushModalBackHandler } from "../../native/mobile/modalBackStack";
+import { OVERLAY_PRIORITY, pushModalBackHandler } from "../../native/mobile/modalBackStack";
 import "./uiPrimitives.css";
 
 export interface DentePopoverProps {
@@ -94,29 +94,22 @@ export const DentePopover: React.FC<DentePopoverProps> = ({
 			}
 			setOpen(false);
 		};
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				event.preventDefault();
-				event.stopPropagation();
-				event.stopImmediatePropagation();
+		const unregisterBack = pushModalBackHandler(
+			`dente-popover-${popoverId}`,
+			() => {
 				setOpen(false);
-			}
-		};
-
-		const unregisterBack = pushModalBackHandler(`dente-popover-${popoverId}`, () => {
-			setOpen(false);
-			return true;
-		}, 30);
+				return true;
+			},
+			OVERLAY_PRIORITY.POPOVER,
+		);
 		window.addEventListener("resize", handleReposition);
 		window.addEventListener("scroll", handleReposition, true);
 		document.addEventListener("mousedown", handleOutsideClick);
-		window.addEventListener("keydown", handleKeyDown, true);
 		return () => {
 			unregisterBack();
 			window.removeEventListener("resize", handleReposition);
 			window.removeEventListener("scroll", handleReposition, true);
 			document.removeEventListener("mousedown", handleOutsideClick);
-			window.removeEventListener("keydown", handleKeyDown, true);
 		};
 	}, [isOpen, popoverId, setOpen, updatePosition]);
 
