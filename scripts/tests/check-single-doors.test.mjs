@@ -20,6 +20,7 @@ import {
 	checkApiMutationDoors,
 	checkUiClones,
 	checkUiOrphans,
+	doorValidationOverrides,
 	loadAllowlist,
 	runSingleDoorChecks,
 } from "../check-single-doors.mjs";
@@ -443,6 +444,66 @@ test("ROT-026: NodeNext .js specifier resolves to .tsx modal (no false orphan)",
 			ui_orphan_modals_legacy_backlog: [],
 		});
 		assert.equal(violations.length, 0, ".js specifier must resolve to the .tsx source");
+	} finally {
+		fs.rmSync(tempDir, { recursive: true, force: true });
+	}
+});
+
+test("Rule 3 (S60 P2-2): short door-validation: none reason no longer bypasses the gate", () => {
+	fs.mkdirSync(cacheDir, { recursive: true });
+	const tempDir = fs.mkdtempSync(path.join(cacheDir, "dente-door-override-"));
+
+	try {
+		const routeFile = path.join(tempDir, "shortReasonRoute.ts");
+		fs.writeFileSync(
+			routeFile,
+			`
+			import { FastifyInstance } from "fastify";
+			export async function testRoutes(fastify: FastifyInstance) {
+				// door-validation: none — ok
+				fastify.post("/api/short-reason-test", async (req) => {
+					return { ok: true };
+				});
+			}
+			`,
+			"utf8",
+		);
+
+		const violations = checkApiMutationDoors([routeFile], { api_mutation_doors_legacy_backlog: [] });
+		assert.equal(violations.length, 1, "short reason must NOT legitimize the unvalidated mutation");
+		assert.equal(violations[0].rule, "API_MUTATION_UNVALIDATED");
+		assert.ok(doorValidationOverrides.some((o) => o.accepted === false && o.file.includes("shortReasonRoute.ts")));
+	} finally {
+		fs.rmSync(tempDir, { recursive: true, force: true });
+	}
+});
+
+test("Rule 3 (S60 P2-2): meaningful reason still passes and is recorded in the audit", () => {
+	fs.mkdirSync(cacheDir, { recursive: true });
+	const tempDir = fs.mkdtempSync(path.join(cacheDir, "dente-door-override2-"));
+
+	try {
+		const routeFile = path.join(tempDir, "realReasonRoute.ts");
+		fs.writeFileSync(
+			routeFile,
+			`
+			import { FastifyInstance } from "fastify";
+			export async function testRoutes(fastify: FastifyInstance) {
+				// door-validation: none — удаление нормы расхода по URL-параметру :id без тела запроса
+				fastify.post("/api/real-reason-test", async (req) => {
+					return { ok: true };
+				});
+			}
+			`,
+			"utf8",
+		);
+
+		const violations = checkApiMutationDoors([routeFile], { api_mutation_doors_legacy_backlog: [] });
+		assert.equal(violations.length, 0, "a meaningful reason keeps the legitimate exemption");
+		assert.ok(
+			doorValidationOverrides.some((o) => o.accepted === true && o.file.includes("realReasonRoute.ts")),
+			"accepted override must appear in the audit trail",
+		);
 	} finally {
 		fs.rmSync(tempDir, { recursive: true, force: true });
 	}

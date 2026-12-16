@@ -438,17 +438,9 @@ export function hasAstValidation(node, parsedSourceFile) {
 	if (!node) return false;
 
 	// Проверяем комментарии door-validation: none у самого узла функции
-	if (parsedSourceFile) {
-		const fullText = parsedSourceFile.getFullText();
-		const leadingComments = ts.getLeadingCommentRanges(fullText, node.getFullStart());
-		if (leadingComments) {
-			for (const c of leadingComments) {
-				const commentText = fullText.slice(c.pos, c.end);
-				if (/door-validation:\s*none\s*[—-]\s*.{5,}/.test(commentText)) {
-					return true;
-				}
-			}
-		}
+	// (та же hardened-логика, что и у hasCommentValidationOverride выше).
+	if (parsedSourceFile && hasCommentValidationOverride(parsedSourceFile, node)) {
+		return true;
 	}
 
 	let hasValidation = false;
@@ -584,15 +576,37 @@ function hasSchemaBodyInOptions(optionsNode) {
 
 /**
  * Проверка комментария // door-validation: none — <причина>.
+ *
+ * 2026-12-16 (S60 P2-2): self-service лазейка закрыта видимостью и требованием
+ * причины. Раньше один комментарий с причиной от 5 символов («tbd», «later»)
+ * гасил проверку валидации тела мутации, и гейт об этом МОЛЧАЛ. Теперь каждая
+ * заявка попадает в doorValidationOverrides и печатается в вердикте гейта,
+ * а причина обязана быть осмысленной (>= DOOR_OVERRIDE_REASON_MIN символов);
+ * короткая причина перестаёт быть обходом — маршрут остаётся нарушением.
  */
+const DOOR_OVERRIDE_REASON_MIN = 20;
+const DOOR_OVERRIDE_PATTERN = /door-validation:\s*none\s*[—-]\s*(.+)/;
+export const doorValidationOverrides = [];
+
 function hasCommentValidationOverride(parsedSourceFile, node) {
 	const fullText = parsedSourceFile.getFullText();
 	const leadingComments = ts.getLeadingCommentRanges(fullText, node.getFullStart());
 	if (leadingComments) {
 		for (const c of leadingComments) {
 			const commentText = fullText.slice(c.pos, c.end);
-			if (/door-validation:\s*none\s*[—-]\s*.{5,}/.test(commentText)) {
-				return true;
+			const match = DOOR_OVERRIDE_PATTERN.exec(commentText);
+			if (match) {
+				const reason = match[1].trim();
+				const { line } = parsedSourceFile.getLineAndCharacterOfPosition(node.getStart(parsedSourceFile));
+				// fileName — свойство SourceFile; getFileName есть не у всех обёрток,
+				// поэтому координата вычисляется защита-первая (не роняет гейт).
+				const sourceName = (parsedSourceFile.fileName ?? parsedSourceFile.getFileName?.() ?? "<unknown>").replace(/\\/g, "/");
+				doorValidationOverrides.push({
+					file: `${sourceName}:${line + 1}`,
+					reason,
+					accepted: reason.length >= DOOR_OVERRIDE_REASON_MIN,
+				});
+				return reason.length >= DOOR_OVERRIDE_REASON_MIN;
 			}
 		}
 	}
@@ -1009,6 +1023,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	}
 
 	console.log("--------------------------------------------------------------------------------");
+	// 2026-12-16 (S60 P2-2): self-service исключения door-validation: none печатаются
+	// в вердикте — обход валидации перестаёт быть молчащим.
+	if (doorValidationOverrides.length > 0) {
+		console.log(`\nAUDIT: комментарии «door-validation: none» — валидация тела снята комментарием в ${doorValidationOverrides.length} мест(е):`);
+		for (const o of doorValidationOverrides) {
+			console.log(
+				o.accepted
+					? `  - ${o.file} — «${o.reason}»`
+					: `  - ${o.file} — ОТКЛОНЕНО: причина короче ${DOOR_OVERRIDE_REASON_MIN} символов («${o.reason}») — закройте дверь схемой или напишите осмысленную причину`,
+			);
+		}
+	}
 	const backlogTotal =
 		result.stats.backlogClones + result.stats.backlogOrphans + result.stats.backlogApiDoors;
 	if (backlogTotal > 0) {
