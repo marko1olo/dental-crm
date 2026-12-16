@@ -65,7 +65,6 @@ export function emptyPatientAdministrativeProfileDraft(): PatientAdministrativeP
 		dmsPolicyNumber: "",
 		dmsGuaranteeLetterNumber: "",
 		dmsCoverageLimitKopecks: null,
-		dmsCoverageLimitRub: null,
 		utmSource: "",
 		utmMedium: "",
 		utmCampaign: "",

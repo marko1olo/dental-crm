@@ -60,7 +60,6 @@ export interface PatientGeneralInfo {
 	dmsPolicyNumber?: string | null | undefined;
 	dmsProgramName?: string | null | undefined;
 	dmsGuaranteeLetterNumber?: string | null | undefined;
-	dmsCoverageLimitRub?: number | string | null | undefined;
 	dmsCoverageLimitKopecks?: number | null | undefined;
 
 	// 3. Заметки и особенности обслуживания

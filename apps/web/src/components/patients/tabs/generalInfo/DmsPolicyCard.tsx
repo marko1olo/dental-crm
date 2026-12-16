@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Shield } from "lucide-react";
-import { rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { fetchInsuranceContractsApi } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { DenteButton, DenteInput } from "../../../ui";
@@ -146,10 +146,10 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 					label="Лимит покрытия (₽)"
 					type="number"
 					className="text-xs font-mono"
-					value={patient?.dmsCoverageLimitRub ?? ""}
+					value={patient?.dmsCoverageLimitKopecks != null ? kopecksToRubles(patient.dmsCoverageLimitKopecks) : ""}
 					onChange={(e) => {
+						// Канон 8bm: хранятся только целые копейки; рубли — экран ввода.
 						const val = e.target.value ? parseFloat(e.target.value) : undefined;
-						onUpdatePatient?.("dmsCoverageLimitRub", val);
 						onUpdatePatient?.("dmsCoverageLimitKopecks", val !== undefined ? rublesToKopecks(val) : undefined);
 					}}
 					placeholder="50000"

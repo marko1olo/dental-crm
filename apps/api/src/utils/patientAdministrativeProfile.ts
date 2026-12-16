@@ -106,10 +106,8 @@ export function normalizePatientAdministrativeProfile(
 			typeof input?.dmsCoverageLimitKopecks === "number"
 				? input.dmsCoverageLimitKopecks
 				: null,
-		dmsCoverageLimitRub:
-			typeof input?.dmsCoverageLimitRub === "number"
-				? input.dmsCoverageLimitRub
-				: null,
+		// dmsCoverageLimitRub снесён (ROT-030, S54): float-рублёвый двойник рядом с
+		// каноничным dmsCoverageLimitKopecks расползался в JSONB без конверсии/сверки.
 		snils: nullableTrimmed(input?.snils),
 		legalRepresentativeFullName: nullableTrimmed(
 			input?.legalRepresentativeFullName,

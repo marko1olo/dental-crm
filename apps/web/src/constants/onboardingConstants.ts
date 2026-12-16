@@ -99,7 +99,6 @@ export type PatientAdministrativeProfileDraft = {
 		| "dmsInsuranceCompany"
 		| "dmsGuaranteeLetterNumber"
 		| "dmsCoverageLimitKopecks"
-		| "dmsCoverageLimitRub"
 		| "telegramUserId"
 		| "telegramUsername"
 		| "treatmentPlanApprovals"
@@ -126,7 +125,6 @@ export type PatientAdministrativeProfileDraft = {
 	dmsInsuranceCompany?: string | null | undefined;
 	dmsGuaranteeLetterNumber?: string | null | undefined;
 	dmsCoverageLimitKopecks?: number | null | undefined;
-	dmsCoverageLimitRub?: number | null | undefined;
 	utmSource?: string | null | undefined;
 	utmMedium?: string | null | undefined;
 	utmCampaign?: string | null | undefined;
