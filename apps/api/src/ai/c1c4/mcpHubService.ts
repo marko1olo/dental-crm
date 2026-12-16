@@ -642,10 +642,26 @@ export async function getMcpPromptOnHub(input: {
 			`Активный MCP сервер '${input.slug}' не найден.`,
 		);
 	}
+	// FIND-S28-01: prompt arguments can carry PHI assembled by the LLM copilot from
+	// session context; they go to an external MCP server, so they pass through the
+	// same privacy session sanitizer as tool-call arguments (152-ФЗ invariant).
+	const privacyPolicy = await resolveClinicAiPrivacyPolicy(input.organizationId);
+	const privacySession = new AiPrivacySession(
+		privacyPolicy.privacyMode,
+		privacyPolicy.maskPatientPhi,
+	);
+	const sanitizedPromptArgs: Record<string, string> | undefined = input.args
+		? Object.fromEntries(
+				Object.entries(input.args).map(([key, value]) => [
+					key,
+					privacySession.sanitizeText(value),
+				]),
+			)
+		: undefined;
 	const rawPrompt = await getMcpServerPrompt(
 		toConnectionSpec(row),
 		input.promptName,
-		input.args,
+		sanitizedPromptArgs,
 	);
 	markSessionUntrustedTainted(input.sessionId, `mcp_prompt:${row.slug}`);
 	const pruned = pruneToolResultToBudget(
