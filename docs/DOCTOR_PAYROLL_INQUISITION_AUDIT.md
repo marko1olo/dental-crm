@@ -1,4 +1,6 @@
 # DOCTOR PAYROLL, COMMISSIONS, NET REVENUE & SHIFT TIMESHEET AUDIT (MANDATES 8e, 8n, 8x, HIG)
+> ℹ️ **Актуализация путей (2026-12-16):** Отчёт зафиксирован на дату аудита: часть тестов и модулей в тексте позже переименована или удалена. Актуальная раскладка — `apps/web/src/components/payroll/`, `packages/shared/src/tests/doctorPayrollEngine.test.ts`, `apps/api/src/tests/routes/doctorPayroll.test.ts`.
+
 
 > 🏛️ SUPREME RED TEAM AUDIT & PURGE OF BUREAUCRATIC CODES:  
 > Autonomous audit and refactoring of Doctor Payroll, Payout Wallet, Timesheets and Commission Calculations in DENTE CRM.

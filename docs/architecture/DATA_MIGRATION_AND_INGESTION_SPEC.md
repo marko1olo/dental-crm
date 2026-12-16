@@ -1,4 +1,6 @@
 # Архитектурная спецификация: Перенос и импорт данных (Data Migration & Ingestion Engine)
+> ℹ️ **Актуализация путей (2026-12-16):** Пути `components/settings/migration/Migration*Step.tsx` ниже — историческая раскладка. Сейчас: `apps/web/src/components/settings/migration/` (`MigrationMappingPanel.tsx`, `MigrationRunningPanel.tsx`, `MigrationReportPanel.tsx`, `migrationTypes.ts`), стили — `settings/MigrationWizard.css`.
+
 
 > 🏛️ DENTE Dental CRM Core Specification  
 > Статус: Утверждено (Approved)  
