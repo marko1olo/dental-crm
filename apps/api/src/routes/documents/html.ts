@@ -170,7 +170,7 @@ export async function register(app: FastifyInstance) {
 				diagnosis: document.title,
 			});
 
-			const issuedSnapshot = readIssuedDocumentSnapshot(document);
+			const issuedSnapshot = await readIssuedDocumentSnapshot(document);
 			if (requiresIssued) {
 				if (!documentHasIssuedArchiveMetadata(document)) {
 					return reply.code(409).send(apiError(issuedArchiveIntegrityError));

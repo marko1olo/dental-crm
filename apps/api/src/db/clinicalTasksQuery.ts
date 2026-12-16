@@ -292,9 +292,17 @@ export async function getClinicalTasksFromDb(
 	tx?: TenantDb,
 ): Promise<ClinicalTaskRecord[]> {
 	const runQuery = (executor: TenantDb) => {
+		// Явные колонки вместо `SELECT *`: маппер mapClinicalTaskRow читает ровно
+		// этот набор, а звёздочка тянет будущие тяжёлые столбцы (jsonb-payload и
+		// т.п.) в каждый листинг. LIMIT — храповик против неограниченной выборки
+		// (канон: бан SELECT * без LIMIT).
+		const columns = sql`
+			id, organization_id, patient_id, treatment_plan_id, assigned_doctor_id,
+			task_type, status, title, description, due_at, created_at
+		`;
 		const query = patientId
-			? sql`SELECT * FROM clinical_tasks WHERE organization_id = ${organizationId}::uuid AND patient_id = ${patientId}::uuid ORDER BY created_at DESC`
-			: sql`SELECT * FROM clinical_tasks WHERE organization_id = ${organizationId}::uuid ORDER BY created_at DESC`;
+			? sql`SELECT ${columns} FROM clinical_tasks WHERE organization_id = ${organizationId}::uuid AND patient_id = ${patientId}::uuid ORDER BY created_at DESC LIMIT 500`
+			: sql`SELECT ${columns} FROM clinical_tasks WHERE organization_id = ${organizationId}::uuid ORDER BY created_at DESC LIMIT 500`;
 		return executor.execute(query);
 	};
 	const res = tx ? await runQuery(tx) : await withTenantReadCtx(organizationId, runQuery);

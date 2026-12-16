@@ -80,7 +80,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				return { error: "Not found" };
 			}
 
-			const issuedSnapshot = readIssuedDocumentSnapshot(document);
+			const issuedSnapshot = await readIssuedDocumentSnapshot(document);
 			if (!issuedSnapshot) {
 				reply.status(409);
 				return { error: "Архивная копия документа отсутствует" };

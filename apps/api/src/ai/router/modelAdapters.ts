@@ -25,6 +25,7 @@ import {
 } from "./rfProviderAdapters.js";
 import { isForbiddenPrivateIp } from "../../services/telephony/telephonySecurity.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 
 const logger = createApiLogger("aiModelAdapters");
 
@@ -309,7 +310,14 @@ export async function validateSsrfSafeAiBaseUrl(
 		};
 	}
 
-	if (process.env.NODE_ENV === "production" && !allowOnPremLocal && parsed.protocol !== "https:") {
+	// Гейт HTTPS в production — через канон bypass.ts, а не сырой NODE_ENV.
+	// БЫЛО: `process.env.NODE_ENV === "production"` — при пустом/незаданном
+	// NODE_ENV на реальном сервере (apps/api start-скрипт его не задаёт) гейт
+	// был ОТКЛЮЧЁН. Стало fail-closed: HTTP разрешён только при явно названном
+	// режиме разработки/теста (namedDevelopmentModeActive) или для on-prem
+	// локальных провайдеров; production и пустое/незнакомое окружение требуют
+	// HTTPS.
+	if (!allowOnPremLocal && !namedDevelopmentModeActive() && parsed.protocol !== "https:") {
 		return {
 			valid: false,
 			error: "В production разрешены только HTTPS URL провайдеров ИИ",
