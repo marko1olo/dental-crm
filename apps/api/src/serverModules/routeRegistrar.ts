@@ -64,6 +64,7 @@ import { registerLabRoutes } from "../routes/lab/index.js";
 import { registerLeadsRoutes } from "../routes/leads.js";
 import { registerLoyaltyRoutes } from "../routes/loyalty.js";
 import { registerExportRoutes } from "../routes/export.js";
+import { registerBackupSnapshotRoutes } from "../routes/backupSnapshotRoutes.js";
 import { registerMarketingRoutes } from "../routes/marketing.js";
 import { registerMaxRoutes } from "../routes/max.js";
 import { registerMdlpRoutes } from "../routes/mdlp.js";
