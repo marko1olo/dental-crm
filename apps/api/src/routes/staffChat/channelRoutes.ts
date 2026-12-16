@@ -1,4 +1,5 @@
 import type { StaffMemberPresenceItem } from "@dental/shared";
+import { safeLogError } from "../../observability/logger.js";
 import type { FastifyInstance } from "fastify";
 import {
 	defineStreamRoute,
@@ -47,7 +48,7 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 				);
 				return { channels };
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при получении списка каналов клиники.",
@@ -115,7 +116,7 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 				const locations = await listClinicIntercomLocations(organizationId, tx);
 				return { locations };
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при получении списка кресел/кабинетов.",
@@ -171,7 +172,7 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 
 				return { members };
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при получении списка сотрудников.",

@@ -4,6 +4,7 @@
  * and treatment plan / post-visit personalization.
  */
 
+import { safeLogError } from "../../observability/logger.js";
 import {
 	treatmentPlanPayloadSchema,
 	treatmentPlanValidateAndCommentRequestSchema,
@@ -219,7 +220,7 @@ export async function registerClinicalAiRoutes(
 
 				return reply.send(result);
 			} catch (err: unknown) {
-				request.log.error(err);
+				request.log.error({ err: safeLogError(err) }, "Raw DB error sanitized");
 				const errMessage =
 					err instanceof Error ? err.message : "Неизвестная ошибка";
 				return reply.code(500).send({
@@ -267,7 +268,7 @@ export async function registerClinicalAiRoutes(
 					),
 				);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при генерации черновика дневника приёма.",
@@ -296,7 +297,7 @@ export async function registerClinicalAiRoutes(
 				);
 				return reply.send(result);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при выполнении клинического AI-сценария.",
@@ -325,7 +326,7 @@ export async function registerClinicalAiRoutes(
 				);
 				return reply.send(result);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при персонализации плана лечения.",
@@ -359,7 +360,7 @@ export async function registerClinicalAiRoutes(
 				);
 				return reply.send(result);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при валидации и ИИ-комментировании плана лечения.",
@@ -388,7 +389,7 @@ export async function registerClinicalAiRoutes(
 				);
 				return reply.send(result);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при персонализации рекомендаций после приёма.",

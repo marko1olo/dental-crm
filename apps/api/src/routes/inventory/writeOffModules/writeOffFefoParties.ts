@@ -3,6 +3,7 @@
  * Реализует Mandate 8n (Soft Negative Stock: 0-блокировка врача, отсутствие 422 ошибок).
  */
 
+import { safeLogError } from "../../../observability/logger.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { isValidUuid } from "@dental/shared";
@@ -94,7 +95,7 @@ export async function handleDeductRequest(
 			message: `Списано позиций по FEFO: ${results.length}`,
 		});
 	} catch (error: unknown) {
-		request.log.error(error, "Fatal error during FEFO stock deduction in database");
+		request.log.error({ err: safeLogError(error) }, "Fatal error during FEFO stock deduction in database");
 		return reply.status(500).send({
 			success: false,
 			error: "InternalServerError",

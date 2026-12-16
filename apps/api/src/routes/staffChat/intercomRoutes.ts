@@ -3,6 +3,7 @@ import {
 	sendIntercomAckInputSchema,
 	sendIntercomPingInputSchema,
 } from "@dental/shared";
+import { safeLogError } from "../../observability/logger.js";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
@@ -35,7 +36,7 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 		authOptions: staffChatAuthOptions,
 		idempotency: "optional_header",
 		onHandlerError: (error, reply) => {
-			reply.request.log.error(error);
+			reply.request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 			reply.status(500).send({
 				error: "InternalServerError",
 				message: "Ошибка при выполнении вызова интеркома.",

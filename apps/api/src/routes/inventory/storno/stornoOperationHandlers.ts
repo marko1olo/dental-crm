@@ -3,6 +3,7 @@
  * Автоматический возврат ТМЦ на склад при удалении услуг из визита или полном возврате оплаты.
  */
 
+import { safeLogError } from "../../../observability/logger.js";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
@@ -281,7 +282,7 @@ export async function handleStornoRequest(
 					: "Нет материалов для отмены списания",
 		});
 	} catch (err) {
-		request.log.error(err, "Storno error");
+		request.log.error({ err: safeLogError(err) }, "Storno error");
 		return reply.status(500).send({
 			error: "StornoFailed",
 			message: err instanceof Error ? err.message : "Не удалось выполнить сторно материалов",
