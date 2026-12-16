@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
@@ -47,6 +47,10 @@ const LEAD_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: false,
 	allowAdminSecretBypass: true,
 };
+
+/** Окно дедупликации ручных лидов (F19/R29): повтор сабмита/ретрая в пределах 10 минут
+ * по (телефон | patientId, источник) возвращается 409 LeadDuplicateError вместо нового лида. */
+const LEAD_DEDUP_WINDOW_MS = 10 * 60 * 1000;
 
 export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise<void> {
 	defineTenantQuery(app, {
@@ -180,6 +184,49 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 			const cleanPhone = data.phone
 				? normalizePhone(data.phone) ?? data.phone.trim()
 				: null;
+
+			// Дедуп-гейт (F19/R29): повторный сабмит формы или сетевой ретрай не должны
+			// плодить дубли. Ключ дедупа — (организация, телефон/patientId, источник) в окне.
+			// Сериализация конкурирующих запросов — advisory-лок (прецедент:
+			// patientMergeAndArchiveQuery.ts). Ответ — честный 409, не молчаливый 200.
+			const dedupPhoneKey = cleanPhone || data.patientId || null;
+			if (dedupPhoneKey) {
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'lead_dedup', ${organizationId}::text, ${dedupPhoneKey}::text)))`,
+				);
+
+				const dedupWindowStart = new Date(now.getTime() - LEAD_DEDUP_WINDOW_MS);
+				const dedupConditions = [
+					eq(crmLeads.organizationId, organizationId),
+					gte(crmLeads.createdAt, dedupWindowStart),
+					// trash/converted — осознанные исходы, повторное обращение законно.
+					ne(crmLeads.status, "trash"),
+					ne(crmLeads.status, "converted"),
+				];
+				if (cleanPhone) {
+					dedupConditions.push(eq(crmLeads.phone, cleanPhone));
+				} else {
+					dedupConditions.push(eq(crmLeads.patientId, data.patientId ?? ""));
+				}
+				if (data.source) {
+					dedupConditions.push(eq(crmLeads.source, data.source));
+				}
+				const [existingLead] = await tx
+					.select({ id: crmLeads.id, status: crmLeads.status })
+					.from(crmLeads)
+					.where(and(...dedupConditions))
+					.orderBy(desc(crmLeads.createdAt))
+					.limit(1);
+
+				if (existingLead) {
+					return reply.code(409).send({
+						error: "LeadDuplicateError",
+						message:
+							"Обращение с такими телефоном и источником уже создано за последнее время. Повторная отправка не создаёт дубль.",
+						existingLeadId: existingLead.id,
+					});
+				}
+			}
 
 			const insertValues: typeof crmLeads.$inferInsert = {
 				organizationId,
