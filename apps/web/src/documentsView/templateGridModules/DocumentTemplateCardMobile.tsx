@@ -7,6 +7,7 @@
 import type { DocumentKind } from "@dental/shared";
 import { Eye, FilePlus, FileText, Printer } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../components/ui";
 import type { DocumentCardItemProps } from "./documentTemplateTypes";
 
 export const DocumentTemplateCardMobile: React.FC<DocumentCardItemProps> = ({
@@ -60,27 +61,32 @@ export const DocumentTemplateCardMobile: React.FC<DocumentCardItemProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2 shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={handleEditor}
-					className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl flex items-center justify-center bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] active:scale-95 transition-transform"
 					title="Редактор"
 					aria-label="Редактор"
-				>
-					<Eye size={18} />
-				</button>
-				<button
+					leftIcon={<Eye className="w-4 h-4 shrink-0" />}
+				/>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					disabled={false}
 					onClick={handlePrimary}
-					className="min-h-[44px] h-11 px-3.5 rounded-xl primary-button flex items-center gap-1.5 text-xs font-semibold active:scale-95 transition-transform"
 					title={isPackage ? "Распечатать" : "Создать"}
+					leftIcon={
+						isPackage ? (
+							<Printer className="w-4 h-4 shrink-0" />
+						) : (
+							<FilePlus className="w-4 h-4 shrink-0" />
+						)
+					}
 				>
-					{isPackage ? <Printer size={16} /> : <FilePlus size={16} />}
-					<span>
-						{isPackage ? "Печать" : isSaving ? "Создаю..." : "Создать"}
-					</span>
-				</button>
+					{isPackage ? "Печать" : isSaving ? "Создаю..." : "Создать"}
+				</DenteButton>
 			</div>
 		</div>
 	);

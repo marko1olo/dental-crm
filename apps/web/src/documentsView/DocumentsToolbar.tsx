@@ -15,6 +15,7 @@ import {
 	Search,
 	X,
 } from "lucide-react";
+import { DenteButton, DenteInput, DenteSegmented } from "../components/ui";
 import type { DocumentsToolbarProps } from "./types";
 import type { DocumentCategoryTab } from "../components/documents/DocumentNavTabs";
 
@@ -71,93 +72,73 @@ export const DocumentsToolbar: React.FC<DocumentsToolbarProps> = ({
 				</div>
 
 				{/* Сегментированный переключатель категорий (Apple HIG Segmented Bar) */}
-				<nav
-					className="documents-category-segmented-bar inline-flex items-center p-0.5 rounded-lg bg-[var(--paper-soft,#f1f5f9)] border border-[var(--line,#e2e8f0)] gap-0.5 shrink-0"
-					aria-label="Фильтр по категориям документов"
-				>
-					{CATEGORY_TABS.map((cat) => {
-						const count = navCategoryCounts ? navCategoryCounts[cat.key] : undefined;
-						const isActive = activeCategoryTab === cat.key;
-						return (
-							<button
-								key={cat.key}
-								type="button"
-								onClick={() => onSelectCategoryTab(cat.key)}
-								className={`h-7 px-2.5 rounded-md text-xs font-medium transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${
-									isActive
-										? "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] font-semibold shadow-2xs border border-[var(--line,#e2e8f0)]"
-										: "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] border border-transparent"
-								}`}
-							>
-								<span>{cat.label}</span>
-								{typeof count === "number" && (
-									<span
-										className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-											isActive
-												? "bg-[var(--teal,#0d9488)]/15 text-[var(--teal,#0d9488)]"
-												: "bg-[var(--line,#e2e8f0)] text-[var(--muted,#64748b)]"
-										}`}
-									>
-										{count}
-									</span>
-								)}
-							</button>
-						);
-					})}
-				</nav>
+				<DenteSegmented<DocumentCategoryTab>
+					size="sm"
+					className="documents-category-segmented-bar shrink-0"
+					ariaLabel="Фильтр по категориям документов"
+					value={activeCategoryTab}
+					onChange={onSelectCategoryTab}
+					options={CATEGORY_TABS.map((cat) => ({
+						value: cat.key,
+						label: cat.label,
+						count: navCategoryCounts ? navCategoryCounts[cat.key] : undefined,
+					}))}
+				/>
 			</div>
 
 			{/* Правый остров: Канонический поиск с padding-left >= 38px + Кнопки действий */}
 			<div className="flex items-center gap-2 shrink-0">
 				{/* Поисковое поле по стандарту Mandate Search Input */}
-				<div className="dente-search-wrap relative flex items-center">
-					<Search
-						size={15}
-						className="absolute left-3 text-[var(--muted,#64748b)] pointer-events-none"
-					/>
-					<input
-						type="search"
-						value={searchQuery}
-						onChange={(e) => onSearchChange(e.target.value)}
-						placeholder="Поиск бланка или шаблона..."
-						style={{ paddingLeft: "38px", paddingRight: searchQuery ? "32px" : "12px" }}
-						className="h-8 w-48 sm:w-60 text-xs rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] placeholder:text-[var(--muted,#64748b)] focus:outline-none focus:border-[var(--teal,#0d9488)] focus:ring-2 focus:ring-[var(--teal,#0d9488)]/15 transition-all"
-					/>
-					{searchQuery && (
-						<button
-							type="button"
-							onClick={() => onSearchChange("")}
-							className="icon-button absolute right-2 text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] cursor-pointer w-6 h-6 min-w-0 min-h-0 border-none bg-transparent"
-							title="Очистить поиск"
-						>
-							<X size={14} />
-						</button>
-					)}
-				</div>
+				<DenteInput
+					type="search"
+					value={searchQuery}
+					onChange={(e) => onSearchChange(e.target.value)}
+					placeholder="Поиск бланка или шаблона..."
+					containerClassName="w-48 sm:w-60 shrink-0"
+					leftIcon={<Search className="w-4 h-4 shrink-0" />}
+					rightSlot={
+						searchQuery ? (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => onSearchChange("")}
+								title="Очистить поиск"
+								aria-label="Очистить поиск"
+								leftIcon={<X className="w-4 h-4 shrink-0" />}
+							/>
+						) : undefined
+					}
+				/>
 
 				{/* Быстрая печать первичного пакета */}
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={onOpenPrimaryIntakePackage}
 					data-testid="btn-print-primary-intake-package"
-					className="primary-button h-8 px-3 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer"
 					title="Распечатать пакет первичного приёма (Договор + ИДС + Персданные + Анкета)"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 				>
-					<Printer size={14} />
-					<span>Распечатать пакет первичного приёма</span>
-				</button>
+					Распечатать пакет первичного приёма
+				</DenteButton>
 
 				{/* Журнал стерилизации и автоклавирования (Тест-якорь) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenAutoclaveLog}
-					className="secondary-button documents-open-autoclave-log-257-btn h-8 px-2.5 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer"
+					className="documents-open-autoclave-log-257-btn"
 					data-testid="documents-open-autoclave-log-257-btn"
 					title="Открыть журнал контроля стерилизации и автоклавирования"
+					leftIcon={
+						<FileCheck className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
+					}
 				>
-					<FileCheck size={14} className="text-[var(--teal,#0d9488)]" />
 					<span className="hidden sm:inline">Журнал автоклавирования</span>
-				</button>
+				</DenteButton>
 			</div>
 		</header>
 	);

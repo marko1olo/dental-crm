@@ -22,6 +22,7 @@ import { resolvePatientPreferredLocale } from "../components/print/patientLocale
 import { resolvePrintI18nText } from "../components/print/printLocaleHelper.js";
 import { useClinicLocale } from "../i18n/ClinicLocaleContext.js";
 import { clientLogger } from "../services/logging/clientLogger.js";
+import { DenteButton, DenteSelect } from "../components/ui";
 import type { DocumentsA4PrintPreviewProps } from "./types";
 
 export function DocumentsA4PrintPreview({
@@ -110,15 +111,16 @@ export function DocumentsA4PrintPreview({
 
 			{/* Top Navigation & Actions Bar (1 Row, Depth 1) */}
 			<div className="flex items-center justify-between pb-3 mb-4 border-b border-[var(--line,#e2e8f0)] gap-3 flex-wrap">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={() => onCloseFocus?.()}
-					className="secondary-button h-9 px-3.5 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f8fafc)] text-xs font-semibold text-[var(--ink,#0f172a)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
 					data-testid="btn-close-focus-editor"
+					leftIcon={<ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<ChevronLeft size={16} aria-hidden="true" />
-					<span>← Назад в каталог бланков</span>
-				</button>
+					← Назад в каталог бланков
+				</DenteButton>
 
 				<div className="flex items-center gap-2">
 					<Shield
@@ -136,31 +138,34 @@ export function DocumentsA4PrintPreview({
 
 				<div className="flex items-center gap-2">
 					{onPrint && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={onPrint}
-							className="secondary-button h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+							leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<Printer size={14} aria-hidden="true" />
-							<span>Печать A4</span>
-						</button>
+							Печать A4
+						</DenteButton>
 					)}
 
 					{onDownloadPdf && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={onDownloadPdf}
-							className="secondary-button h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+							leftIcon={<Download className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<Download size={14} aria-hidden="true" />
-							<span>Скачать PDF</span>
-						</button>
+							Скачать PDF
+						</DenteButton>
 					)}
 
-					<button
-						className="primary-button h-9 px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+					<DenteButton
+						variant="primary"
+						size="md"
 						type="button"
-						aria-busy={isSelectedDocumentCreating || undefined}
+						loading={isSelectedDocumentCreating}
 						aria-describedby={selectedDocumentCreateGuidanceId}
 						onClick={() => {
 							if (documentCreateSavingKind) return;
@@ -168,12 +173,10 @@ export function DocumentsA4PrintPreview({
 							void onCreateDocument?.(targetKind);
 						}}
 						data-testid="btn-create-selected-document"
+						leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<FileText size={14} aria-hidden="true" />
-						<span>
-							{isSelectedDocumentCreating ? "Создаю..." : "Сохранить бланк"}
-						</span>
-					</button>
+						{isSelectedDocumentCreating ? "Создаю..." : "Сохранить бланк"}
+					</DenteButton>
 				</div>
 			</div>
 
@@ -230,27 +233,20 @@ export function DocumentsA4PrintPreview({
 				aria-label="Быстро создать документ"
 			>
 				<div className="document-factory-toolbar document-factory-selected-kind mb-3 hidden">
-					<select
+					<DenteSelect
 						id="document-kind-selector"
-						className="document-factory-select"
+						testId="select-document-kind"
 						value={selectedDocumentKind}
-						onChange={(event) =>
-							setSelectedDocumentKind?.(
-								normalizedDocumentKind(event.target.value),
-							)
+						onChange={(val) =>
+							setSelectedDocumentKind?.(normalizedDocumentKind(val))
 						}
-						data-testid="select-document-kind"
-					>
-						{(sanitizedDocumentFactoryGroups ?? []).map((group) => (
-							<optgroup key={group.title} label={group.title}>
-								{(group?.kinds ?? []).map((kind) => (
-									<option key={kind} value={kind}>
-										{documentLabels?.[kind] ?? kind}
-									</option>
-								))}
-							</optgroup>
-						))}
-					</select>
+						options={(sanitizedDocumentFactoryGroups ?? []).flatMap((group) =>
+							(group?.kinds ?? []).map((kind) => ({
+								value: kind,
+								label: documentLabels?.[kind] ?? kind,
+							})),
+						)}
+					/>
 				</div>
 
 				{formProps ? (

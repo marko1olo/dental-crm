@@ -7,6 +7,7 @@
 import type { DocumentKind } from "@dental/shared";
 import React from "react";
 import { normalizedDocumentKind } from "../../AppHelpers";
+import { DenteButton, DenteSelect } from "../../components/ui";
 import { CANONICAL_TEMPLATES } from "./canonicalTemplatesData";
 
 export interface DocumentAccessibleAnchorFormProps {
@@ -34,38 +35,34 @@ export const DocumentAccessibleAnchorForm: React.FC<
 			aria-label="Быстро создать документ"
 			style={{ display: "none" }}
 		>
-			<select
+			<DenteSelect
 				id="document-kind-selector"
-				className="document-factory-select"
+				testId="select-document-kind"
 				value={selectedDocumentKind}
-				onChange={(e) =>
-					onSelectDocumentKind(normalizedDocumentKind(e.target.value))
-				}
-				data-testid="select-document-kind"
-			>
-				{(sanitizedDocumentFactoryGroups ?? []).map((group) => (
-					<optgroup key={group.title} label={group.title}>
-						{(group?.kinds ?? []).map((k) => (
-							<option key={k} value={k}>
-								{documentLabels?.[k] ?? k}
-							</option>
-						))}
-					</optgroup>
-				))}
-				{CANONICAL_TEMPLATES.map((tmpl) => (
-					<option key={tmpl.id} value={tmpl.kind}>
-						{tmpl.titleRu}
-					</option>
-				))}
-			</select>
-			<button
+				onChange={(val) => onSelectDocumentKind(normalizedDocumentKind(val))}
+				options={[
+					...(sanitizedDocumentFactoryGroups ?? []).flatMap((group) =>
+						(group?.kinds ?? []).map((k) => ({
+							value: k,
+							label: documentLabels?.[k] ?? k,
+						})),
+					),
+					...CANONICAL_TEMPLATES.map((tmpl) => ({
+						value: tmpl.kind,
+						label: tmpl.titleRu,
+					})),
+				]}
+			/>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				disabled={false}
 				onClick={() => void onCreateDocument(selectedDocumentKind)}
 				data-testid="btn-create-selected-document"
 			>
 				Создать выбранный документ
-			</button>
+			</DenteButton>
 		</section>
 	);
 };

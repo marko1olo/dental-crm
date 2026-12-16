@@ -6,6 +6,7 @@
 
 import { Printer } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../components/ui";
 
 export interface PrimaryIntakePackageBannerProps {
 	readonly onOpenPrimaryIntakePackage?: (() => void) | undefined;
@@ -38,16 +39,17 @@ export const PrimaryIntakePackageBanner: React.FC<
 					</p>
 				</div>
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				size="md"
 				onClick={onOpenPrimaryIntakePackage}
 				data-testid="btn-print-primary-intake-package"
-				className="primary-button h-8 sm:h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-2 cursor-pointer"
 				title="Распечатать пакет первичного приёма (Договор + Согласие + Персданные + Анкета)"
+				leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 			>
-				<Printer size={15} />
-				<span>Распечатать пакет первичного приёма</span>
-			</button>
+				Распечатать пакет первичного приёма
+			</DenteButton>
 		</div>
 	);
 };

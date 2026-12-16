@@ -51,8 +51,9 @@ describe("Decomposed DocumentsView Submodules (apps/web/src/documentsView/)", ()
 			"Must preserve autoclave log button test anchor",
 		);
 		assert.ok(
-			html.includes("padding-left:38px") || html.includes("padding-left: 38px"),
-			"Search input must enforce >= 38px left padding for icon clearance",
+			html.includes('placeholder="Поиск бланка или шаблона..."') &&
+				html.includes("pl-10"),
+			"Search input must enforce >= 38px left padding for icon clearance (DenteInput pl-10 = 40px)",
 		);
 		assert.ok(html.includes("Смирнов Алексей Владимирович"), "Must render active patient name");
 	});

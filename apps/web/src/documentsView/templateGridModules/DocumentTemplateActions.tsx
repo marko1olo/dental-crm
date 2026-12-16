@@ -8,6 +8,7 @@
 import type { DocumentKind } from "@dental/shared";
 import { Eye, FilePlus, Printer } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../components/ui";
 import type {
 	DocumentTemplateItem,
 	TemplateActionHandlers,
@@ -49,32 +50,38 @@ export const DocumentTemplateActions: React.FC<
 
 	return (
 		<div className="flex items-center justify-between gap-1.5 pt-2.5 border-t border-[var(--line-subtle,#f1f5f9)]">
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={handleEditorClick}
-				className="secondary-button button-sm h-7 px-2.5 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer"
 				title="Открыть в редакторе"
+				leftIcon={<Eye className="w-4 h-4 shrink-0" />}
 			>
-				<Eye size={13} />
-				<span>Редактор</span>
-			</button>
+				Редактор
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				disabled={false}
 				onClick={handlePrimaryClick}
-				className="primary-button button-sm h-7 px-2.5 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer"
 				title={
 					isPackage
 						? "Распечатать комплект первичных документов"
 						: "Сформировать и сохранить документ"
 				}
+				leftIcon={
+					isPackage ? (
+						<Printer className="w-4 h-4 shrink-0" />
+					) : (
+						<FilePlus className="w-4 h-4 shrink-0" />
+					)
+				}
 			>
-				{isPackage ? <Printer size={13} /> : <FilePlus size={13} />}
-				<span>
-					{isPackage ? "Распечатать" : isSaving ? "Создаю..." : "Создать"}
-				</span>
-			</button>
+				{isPackage ? "Распечатать" : isSaving ? "Создаю..." : "Создать"}
+			</DenteButton>
 		</div>
 	);
 };
