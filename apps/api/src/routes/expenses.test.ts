@@ -5,8 +5,9 @@
 import { strict as assert } from "node:assert";
 import { before, describe, it } from "node:test";
 import Fastify from "fastify";
+import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
-import { organizations, users } from "../db/schema.js";
+import { cashBoxes, organizations, users } from "../db/schema.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { registerExpensesRoutes } from "./expenses.js";
@@ -98,6 +99,69 @@ describe("Expenses & P&L API Routes", () => {
 		assert.equal(json.data.amountKopecks, 20000000);
 		assert.equal(json.data.organizationId, ORG_ID_1);
 		assert.ok(json.data.id);
+	});
+
+	it("rejects a cash expense exceeding the cash box balance with 400 InsufficientFunds (LG-1)", async () => {
+		const app = await buildTestApp();
+		const headers = createStaffHeaders(ORG_ID_1);
+
+		// Основная (наличная) касса: остаток 100 000 ₽.
+		await withTenantWriteCtx(ORG_ID_1, async (tx) => {
+			await tx
+				.update(cashBoxes)
+				.set({ balanceKopecks: 10_000_000n })
+				.where(and(eq(cashBoxes.organizationId, ORG_ID_1), eq(cashBoxes.type, "main")));
+		});
+
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/expenses",
+			headers,
+			payload: {
+				organizationId: ORG_ID_1,
+				category: "rent",
+				amountKopecks: 50_000_000, // 500 000 ₽ — больше остатка
+				expenseDate: "2026-12-01",
+				paymentMethod: "cash",
+			},
+		});
+
+		assert.equal(res.statusCode, 400);
+		const json = res.json();
+		assert.equal(json.error, "InsufficientFunds");
+		assert.ok(json.message.includes("100000.00"), "в сообщении — доступная сумма");
+		assert.ok(json.message.includes("500000.00"), "в сообщении — запрошенная сумма");
+
+		// Ящик не изменился: минус невозможен.
+		const [box] = await withTenantWriteCtx(ORG_ID_1, async (tx) =>
+			tx
+				.select()
+				.from(cashBoxes)
+				.where(and(eq(cashBoxes.organizationId, ORG_ID_1), eq(cashBoxes.type, "main")))
+				.limit(1),
+		);
+		assert.ok(box, "основная касса должна существовать после ensureOrganizationCashBoxes");
+		assert.equal(BigInt(box.balanceKopecks ?? 0n), 10_000_000n);
+	});
+
+	it("still allows a cashless expense exceeding the box balance (LG-2 out of scope)", async () => {
+		const app = await buildTestApp();
+		const headers = createStaffHeaders(ORG_ID_1);
+
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/expenses",
+			headers,
+			payload: {
+				organizationId: ORG_ID_1,
+				category: "rent",
+				amountKopecks: 50_000_000,
+				expenseDate: "2026-12-01",
+				paymentMethod: "cashless_invoice",
+			},
+		});
+
+		assert.equal(res.statusCode, 201);
 	});
 
 	it("lists operating expenses via GET /api/expenses with category filter and strict tenant isolation", async () => {
