@@ -12,7 +12,12 @@
 import { create } from "zustand";
 import type { WorkspaceOverlayStudio } from "@dental/shared";
 import { onClinicEvent, emitClinicEvent } from "../lib/clinicEventBus.js";
-import { clearStudioFromBrowserUrl, parseTopLevelSurface, resolveClinicRoute } from "../router/routeResolver.js";
+import {
+	clearStudioFromBrowserUrl,
+	EXTRA_URL_PARAMS_TO_CLEAR,
+	parseTopLevelSurface,
+	resolveClinicRoute,
+} from "../router/routeResolver.js";
 import { hasLocationToken, isCbctDirectActive } from "../appModules/appRoutingHelpers.js";
 import { usePatientStore } from "./patientStore.js";
 import { useAppStore } from "./appStore.js";
@@ -156,21 +161,6 @@ export const ORCHESTRATED_PRIMARY_MODAL_IDS = new Set<string>([
 	"cbct_implant_studio",
 	"medical_record",
 ]);
-
-const EXTRA_URL_PARAMS_TO_CLEAR = [
-	"consent",
-	"egisz",
-	"remd",
-	"semd",
-	"certificates",
-	"egisz-certificates",
-	"emergency",
-	"antishock",
-	"cbct",
-	"wallet",
-	"doctor_wallet",
-	"payout",
-] as const;
 
 function clearOrchestratedUrlParams(): void {
 	clearStudioFromBrowserUrl();

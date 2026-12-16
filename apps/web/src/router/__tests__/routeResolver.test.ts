@@ -1,12 +1,37 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+	clearStudioFromBrowserUrl,
 	parseTopLevelSurface,
 	resolveClinicRoute,
 	primaryViewToAppView,
 	appViewToPrimaryView,
 	buildClinicHashUrl,
 } from "../routeResolver";
+
+/** Installs a minimal window mock around `run`, returns the last replaceState URL. */
+function withBrowserUrl(url: string, run: () => void): string {
+	const parsed = new URL(url);
+	const replaceCalls: string[] = [];
+	const mockWindow = {
+		location: { pathname: parsed.pathname, search: parsed.search, hash: parsed.hash },
+		history: {
+			replaceState: (_state: unknown, _title: unknown, next: string | URL) => {
+				replaceCalls.push(String(next));
+			},
+		},
+	};
+	const globalAny = globalThis as { window?: unknown };
+	const prevWindow = globalAny.window;
+	globalAny.window = mockWindow;
+	try {
+		run();
+	} finally {
+		if (prevWindow === undefined) delete globalAny.window;
+		else globalAny.window = prevWindow;
+	}
+	return replaceCalls[replaceCalls.length - 1] ?? "";
+}
 
 describe("routeResolver SSOT", () => {
 	it("parses public portals into public_portal contour", () => {
@@ -132,5 +157,43 @@ describe("routeResolver SSOT", () => {
 
 		const url = buildClinicHashUrl({ view: "visit", studio: "perio", entityId: "p-1" });
 		assert.equal(url, "#perio?view=visit&patientId=p-1");
+	});
+});
+
+describe("clearStudioFromBrowserUrl (E3a: targeted URL cleanup)", () => {
+	it("drops the studio token but keeps subTab, patientId and custom params in the hash query", () => {
+		const next = withBrowserUrl(
+			"https://crm.local/#treatment-studio?view=treatment_plans&subTab=grid&patientId=p-42&custom=keep",
+			() => clearStudioFromBrowserUrl(),
+		);
+		assert.equal(next, "/#treatment-plans?subTab=grid&patientId=p-42&custom=keep");
+	});
+
+	it("removes only EXTRA_URL_PARAMS_TO_CLEAR from location.search and keeps the rest", () => {
+		const next = withBrowserUrl(
+			"https://crm.local/?consent=1&utm_source=mail#shift-studio?view=shift",
+			() => clearStudioFromBrowserUrl(),
+		);
+		assert.equal(next, "/?utm_source=mail#shift");
+	});
+
+	it("removes targeted extras inside the hash query while keeping non-targeted hash params", () => {
+		const next = withBrowserUrl(
+			"https://crm.local/#shift-studio?view=shift&emergency=1&subTab=today&patientId=p-7",
+			() => clearStudioFromBrowserUrl(),
+		);
+		assert.equal(next, "/#shift?subTab=today&patientId=p-7");
+	});
+
+	it("keeps the legacy no-query shape when the URL is already clean", () => {
+		const next = withBrowserUrl("https://crm.local/#perio?view=finance", () =>
+			clearStudioFromBrowserUrl(),
+		);
+		assert.equal(next, "/#finance");
+	});
+
+	it("keeps the default shift view when no route is present", () => {
+		const next = withBrowserUrl("https://crm.local/", () => clearStudioFromBrowserUrl("patients"));
+		assert.equal(next, "/#shift");
 	});
 });

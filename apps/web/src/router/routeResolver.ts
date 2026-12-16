@@ -793,10 +793,50 @@ export function buildClinicHashUrl(route: {
 	return qs ? `${hashBase}?${qs}` : hashBase;
 }
 
+/**
+ * E3a (S2-1): параметры, удаляемые из URL при закрытии оркестрированной студии.
+ * Живёт здесь (SSOT маршрутизации), чтобы `clearStudioFromBrowserUrl` делал ту же
+ * точечную чистку, что и `clearOrchestratedUrlParams` в modalOrchestratorStore.
+ * Все прочие query- и hash-query-параметры (subTab, patientId, кастомные) сохраняются.
+ */
+export const EXTRA_URL_PARAMS_TO_CLEAR = [
+	"consent",
+	"egisz",
+	"remd",
+	"semd",
+	"certificates",
+	"egisz-certificates",
+	"emergency",
+	"antishock",
+	"cbct",
+	"wallet",
+	"doctor_wallet",
+	"payout",
+] as const;
+
 export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "shift"): void {
 	if (typeof window === "undefined" || !window.location || !window.history?.replaceState) return;
-	const current = resolveClinicRoute(window.location.search ?? "", window.location.hash ?? "");
+	const pathname = window.location.pathname ?? "/";
+	const rawSearch = window.location.search ?? "";
+	const rawHash = window.location.hash ?? "";
+	const current = resolveClinicRoute(rawSearch, rawHash);
 	const nextView = current.view || fallbackView;
-	const cleanUrl = `${window.location.pathname ?? "/"}#${nextView.replace(/_/g, "-")}`;
-	window.history.replaceState(null, "", cleanUrl);
+
+	// Точечная чистка search: удаляются только целевые параметры, остальной query сохраняется.
+	const searchParams = new URLSearchParams(rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch);
+	for (const key of EXTRA_URL_PARAMS_TO_CLEAR) searchParams.delete(key);
+	const searchQs = searchParams.toString();
+
+	// Hash-роутинг: "#<token>?<query>" — токен студии заменяется базовым view,
+	// query внутри hash парсится отдельно: целевые параметры и маркер студии `view`
+	// (ставится buildClinicHashUrl только при активной студии) удаляются, остальное сохраняется.
+	const cleanedHash = rawHash.startsWith("#") ? rawHash.slice(1) : rawHash;
+	const qIndex = cleanedHash.indexOf("?");
+	const hashParams = new URLSearchParams(qIndex >= 0 ? cleanedHash.slice(qIndex + 1) : "");
+	for (const key of EXTRA_URL_PARAMS_TO_CLEAR) hashParams.delete(key);
+	hashParams.delete("view");
+	const hashQs = hashParams.toString();
+
+	const nextHash = `#${nextView.replace(/_/g, "-")}${hashQs ? `?${hashQs}` : ""}`;
+	window.history.replaceState(null, "", `${pathname}${searchQs ? `?${searchQs}` : ""}${nextHash}`);
 }
