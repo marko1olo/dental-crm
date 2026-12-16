@@ -280,10 +280,19 @@ export function buildClinicalPayload(
 	}
 
 	if (kind === "dental_medical_card_043u") {
-		const { dentalMedicalCard043uPayloadValue } = state;
-		return {
-			dentalMedicalCard043u: dentalMedicalCard043uPayloadValue(),
-		};
+		const { dentalMedicalCard043uPayloadValue, allowBlankForPrint } = state;
+		const payload = dentalMedicalCard043uPayloadValue();
+		/*
+		 * R20 #3 / F29: маркер бланка ставится ТОЛЬКО когда пользователь
+		 * осознанно выбрал «печатать пустой бланк» (allowBlankForPrint).
+		 * Обычная карта marker не получает и проходит полную валидацию.
+		 */
+		if (allowBlankForPrint) {
+			return {
+				dentalMedicalCard043u: { ...payload, isBlankForPrint: true },
+			};
+		}
+		return { dentalMedicalCard043u: payload };
 	}
 
 	if (kind === "medical_record_extract") {

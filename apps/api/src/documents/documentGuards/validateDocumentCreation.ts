@@ -39,15 +39,30 @@ export function payloadKindMismatchReason(input: CreateDocumentInput): string | 
 export function structuredPayloadMissingReason(
 	input: CreateDocumentInput,
 ): string | null {
-	// Мандат 8e / Red Team: при создании базового черновика документа (быстрая печать бланка "_______",
-	// регистрация первичного договора/ИДС) пустой payload не блокирует создание документа 409-й ошибкой.
-	if (!input.payload || Object.keys(input.payload).length === 0) {
-		if (input.kind === "payment_refund_correction_request") {
-			return "Для возврата или коррекции оплаты нужны структурированные данные: действие, сумма, основание, способ, получатель, исходный чек и решение ответственного.";
-		}
-		return null;
-	}
-
+	/*
+	 * R20 #3 / F29: ранний `return null` для пустого payload УДАЛЁН.
+	 *
+	 * БЫЛО: пустой (или отсутствующий) payload выходил из функции до всех
+	 * kind-гардов — для всех видов, кроме payment_refund_correction_request.
+	 * Строгие схемы (treatmentPlanPayloadSchema, informedConsentPayloadSchema,
+	 * z.literal(true) подтверждений пациента) применялись к отсутствующему
+	 * payload опционально и не выполнялись никогда: POST /api/documents с
+	 * payload: null создавал черновик клинического документа без единой
+	 * серверной проверки — фронтовые валидаторы (clinicalFormValidators.ts)
+	 * оставались без бэк-дубля.
+	 *
+	 * СТАЛО: fail-closed. Пустой payload проваливается в существующие
+	 * presence-гарды (consentGuards, clinicalRecordGuards, prescriptionGuards,
+	 * финансовые ветки ниже) и получает честный 409 с перечнем отсутствующих
+	 * полей. Виды без структурированной формы (parent_memo, bravery_diploma,
+	 * налоговые справки с автозахватом платежей) продолжают приниматься с
+	 * пустым payload — у них нет ни payload-ключей, ни strict-схем.
+	 *
+	 * Легитимный бланк-путь 043/у сохранён: фронт присылает НЕ отсутствующий
+	 * payload, а структурный скелет с явным маркером isBlankForPrint
+	 * (dentalMedicalCard043uPayloadSchema) — «печатается пустой бланк»
+	 * фиксируется в самих данных, а не отсутствием данных.
+	 */
 	const consentMissing = checkConsentPayloadMissingReason(input);
 	if (consentMissing) return consentMissing;
 

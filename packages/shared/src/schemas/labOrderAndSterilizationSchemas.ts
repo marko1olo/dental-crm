@@ -277,6 +277,14 @@ export type DentalMedicalCard043uDoctor = z.infer<
 
 export const dentalMedicalCard043uPayloadSchema = z.object({
 	formNumber: z.literal("043/у"),
+	/*
+	 * R20 #3 / F29: явный маркер «печатается пустой бланк для ручного
+	 * заполнения». Легитимный бланк-путь обязан существовать КАК ДАННЫЕ:
+	 * пустой бланк = payload со скелетом формы и этим маркером, а не
+	 * отсутствующий payload (раньше отсутствие payload молча обходило все
+	 * серверные проверки). Маркер читают гейты создания и выдачи.
+	 */
+	isBlankForPrint: z.boolean().optional(),
 	organization: dentalMedicalCard043uOrganizationSchema,
 	patient: dentalMedicalCard043uPatientSchema,
 	doctor: dentalMedicalCard043uDoctorSchema,

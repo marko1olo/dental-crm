@@ -390,9 +390,40 @@ export function documentPayloadBlockReason(
 	}
 	if (
 		document.kind === "dental_medical_card_043u" &&
-		!hasClinicalToothRows(document.payload?.dentalMedicalCard043u)
+		!hasClinicalToothRows(document.payload?.dentalMedicalCard043u) &&
+		!document.payload?.dentalMedicalCard043u?.isBlankForPrint
 	) {
 		return "Для выдачи медицинской карты приёма нужны клинические строки по зубам или сегментам: зуб/область, поверхности, статус, диагноз/находка, показание и действие.";
+	}
+	if (
+		document.kind === "orthodontic_medical_card_043_1u" &&
+		!document.payload?.orthodonticCard043_1u
+	) {
+		return "Для выдачи ортодонтической медицинской карты 043-1/у нужны структурированные данные: организация, номер и дата открытия карты, пациент, врач-ортодонт и диагноз.";
+	}
+	if (
+		document.kind === "daily_dentist_diary_037u" &&
+		!document.payload?.dailyDentistDiary037u
+	) {
+		return "Для выдачи дневника ежедневного учёта работы врача 037/у нужны структурированные данные: записи приёмов с датой, жалобами, объективным статусом, диагнозом и лечением.";
+	}
+	if (
+		document.kind === "summary_dentist_statement_039u" &&
+		!document.payload?.summaryDentistStatement039u
+	) {
+		return "Для выдачи сводной ведомости учёта работы врача 039/у нужны структурированные данные: период, врач и сводные записи о посещениях и санации.";
+	}
+	if (
+		document.kind === "radiation_dose_sheet" &&
+		!document.payload?.radiationDoseSheet
+	) {
+		return "Для выдачи листа учёта дозовых нагрузок нужны структурированные данные: организация, пациент, номер карты, отчётный год, записи об облучениях и итоговые показатели.";
+	}
+	if (
+		document.kind === "outpatient_medical_card_025u" &&
+		!document.payload?.outpatientMedicalCard025u
+	) {
+		return "Для выдачи амбулаторной карты 025/у нужны структурированные данные: организация, пациент, номер карты и записи приёмов.";
 	}
 	if (
 		document.kind === "medical_record_copy_request" &&
