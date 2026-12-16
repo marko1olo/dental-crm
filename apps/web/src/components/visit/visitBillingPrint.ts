@@ -5,6 +5,7 @@
  */
 
 import { hardwarePrinter } from "../../services/hardware/HardwarePrinter.js";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
 import type { VisitBillingServiceItem, VisitBillingTotals } from "./visitBillingTypes.js";
 
@@ -96,7 +97,10 @@ th { background: #f8fafc; font-weight: 700; padding: 10px 12px; border-bottom: 2
 		downloadFilename: `Smeta_${Date.now()}.html`,
 	}).then(() => {
 		showToast("Смета отправлена на печать", "success", 2000);
-	}).catch(() => {
+	}).catch((err: unknown) => {
+		// S23-11: не проглатываем err — эталон обработки: DentePrintEngine.ts.
+		const error = err instanceof Error ? err : new Error(String(err));
+		clientLogger.error("[visitBillingPrint] Failed to print visit billing estimate:", error);
 		showToast("Ошибка отправки сметы на печать", "error", 2500);
 	});
 }

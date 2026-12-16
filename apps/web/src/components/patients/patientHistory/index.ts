@@ -12,3 +12,4 @@ export * from "./HistoryTimelineCard";
 export * from "./HistoryFinancialSummary";
 export * from "./HistoryDetailDrawer";
 export * from "./HistoryEmptyState";
+export * from "./HistoryErrorState";
