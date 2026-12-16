@@ -341,7 +341,61 @@ export async function isWebhookDeliveryProcessed(
 
 /**
  * Фиксация входящего события вебхука в журнале доставки.
+ *
+ * 152-ФЗ: в журнал пишется МИНИМИЗИРОВАННЫЙ payload — ФИО, телефоны и иные
+ * персональные данные пациента вырезаются, остаются только идентификаторы
+ * и тип события. Дедупликация по delivery_id от этого не зависит.
  */
+const MEDFLEX_PII_KEYS = new Set([
+	"fullname",
+	"firstname",
+	"lastname",
+	"middlename",
+	"surname",
+	"patronymic",
+	"phone",
+	"phonenumber",
+	"mobile",
+	"email",
+	"address",
+	"birthdate",
+	"birthday",
+	"dateofbirth",
+	"comment",
+	"comments",
+	"note",
+	"notes",
+]);
+
+export function sanitizeMedflexWebhookPayload(
+	payload: unknown,
+): Record<string, unknown> {
+	if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+		return {};
+	}
+
+	const sanitizeValue = (value: unknown): unknown => {
+		if (Array.isArray(value)) {
+			return value.map((item) => sanitizeValue(item));
+		}
+		if (value && typeof value === "object") {
+			const source = value as Record<string, unknown>;
+			const result: Record<string, unknown> = {};
+			for (const [key, val] of Object.entries(source)) {
+				if (MEDFLEX_PII_KEYS.has(key.toLowerCase())) {
+					result[key] = "[redacted]";
+				} else {
+					result[key] = sanitizeValue(val);
+				}
+			}
+			return result;
+		}
+		return value;
+	};
+
+	return sanitizeValue(payload) as Record<string, unknown>;
+}
+
 export async function recordMedflexWebhookLog(
 	tx: TenantDb,
 	organizationId: string,
@@ -357,7 +411,7 @@ export async function recordMedflexWebhookLog(
 			organizationId,
 			eventType,
 			deliveryId,
-			payload: payload && typeof payload === "object" ? payload : {},
+			payload: sanitizeMedflexWebhookPayload(payload),
 			status,
 			errorMessage: errorMessage ?? null,
 		})
@@ -379,10 +433,16 @@ export async function getMedflexWebhookLogs(
 	limit = 20,
 ): Promise<MedflexWebhookLog[]> {
 	const safeLimit = Math.max(1, Math.min(100, limit));
-	return await tx
+	const logs = await tx
 		.select()
 		.from(medflexWebhookLogs)
 		.where(eq(medflexWebhookLogs.organizationId, organizationId))
 		.orderBy(desc(medflexWebhookLogs.createdAt))
 		.limit(safeLimit);
+
+	// 152-ФЗ: записи, записанные до минимизации payload, тоже не отдают ПДн.
+	return logs.map((log) => ({
+		...log,
+		payload: sanitizeMedflexWebhookPayload(log.payload),
+	}));
 }
