@@ -59,9 +59,10 @@ describe("Red Team Inquisition: Human Clinical Language (Part 4: EMR, Protocols,
 			{ fullName: "Иванов И.", phone: "+7 (999) 111-22-33", snils: "" },
 			{ ...DEFAULT_PATIENT_FIELD_REQUIREMENTS, requireSnils: true },
 		);
-		assert.equal(validation.isValid, true);
+		// R34 FR-2: missing SNILS with the toggle on now blocks (code matches the UI label)
+		assert.equal(validation.isValid, false);
 		assert.ok(validation.missingRequiredLabels.includes("СНИЛС"));
-		assert.ok(validation.guidanceMessage?.includes("не блокируют регистрацию"));
+		assert.ok(validation.errors.snils);
 	});
 
 	it("18. RecordNewDiaryInlineForm renders physiological norm title without bare 'Санация'", () => {
