@@ -4,7 +4,6 @@
  */
 
 import {
-	DEFAULT_DENTE_BACKUP_PASSPHRASE,
 	restoreEncryptedDenteBackup,
 } from "@dental/shared";
 import { logger } from "../../../utils/logger";
@@ -44,7 +43,13 @@ export async function importOfflineClinicBackup(
 		overwrite?: boolean | undefined;
 	},
 ): Promise<RestoreBackupResult> {
-	const passphrase = options?.passphrase || DEFAULT_DENTE_BACKUP_PASSPHRASE;
+	// [S49 P1-1] Fail-closed: восстановление PHI без явной пассфразы пользователя запрещено.
+	const passphrase = options?.passphrase;
+	if (!passphrase) {
+		throw new Error(
+			"Парольная фраза обязательна для восстановления бэкапа PHI (.dente): укажите passphrase, которой был создан экспорт. Бэкапы, созданные до 2026-12-16, зашифрованы старой публичной фразой из исходника — введите её вручную.",
+		);
+	}
 	const { header, payload } = restoreEncryptedDenteBackup(
 		rawBackupText,
 		passphrase,

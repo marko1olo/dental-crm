@@ -4,7 +4,6 @@
  */
 
 import {
-	DEFAULT_DENTE_BACKUP_PASSPHRASE,
 	type DatabaseSnapshot,
 	type DenteBackupHeader,
 	type DenteBackupItemsCount,
@@ -22,7 +21,6 @@ import {
 import type { ExportBackupOptions } from "./types.js";
 
 export {
-	DEFAULT_DENTE_BACKUP_PASSPHRASE,
 	createDatabaseSnapshot,
 	createEncryptedDenteBackup,
 	executeDryRunRestoreCheck,

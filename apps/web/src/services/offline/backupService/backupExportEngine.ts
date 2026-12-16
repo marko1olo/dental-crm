@@ -4,7 +4,6 @@
  */
 
 import {
-	DEFAULT_DENTE_BACKUP_PASSPHRASE,
 	type DatabaseSnapshot,
 	type DenteBackupHeader,
 	type DenteBackupPayload,
@@ -178,7 +177,13 @@ export async function exportOfflineClinicBackup(
 	options?: ExportBackupOptions,
 ): Promise<ExportBackupResult> {
 	const orgId = options?.organizationId;
-	const passphrase = options?.passphrase || DEFAULT_DENTE_BACKUP_PASSPHRASE;
+	// [S49 P1-1] Fail-closed: экспорт PHI без пассфразы пользователя запрещён (152-ФЗ).
+	const passphrase = options?.passphrase;
+	if (!passphrase) {
+		throw new Error(
+			"Парольная фраза обязательна для создания зашифрованного бэкапа PHI (.dente): укажите passphrase в опциях экспорта. Публичные/дефолтные фразы запрещены.",
+		);
+	}
 	const encryptionAlgorithm = options?.encryptionAlgorithm || "AES-GCM-256";
 
 	// 0. Сброс отложенных пакетных записей перед экспортом
