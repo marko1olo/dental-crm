@@ -23,7 +23,7 @@ import {
 } from "@dental/shared";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteInput } from "../ui";
 import { CANONICAL_STAMP_MATRIX } from "@dental/shared";
 import type { ToothState } from "./ToothChart";
 
@@ -108,36 +108,34 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 			data-testid="odontogram-quick-text-input"
 		>
 			<div className="flex items-center gap-1.5 w-full">
-				<div className="relative flex-1 flex items-center min-w-0">
-					<div className="absolute left-3 pointer-events-none flex items-center justify-center text-[var(--ink-muted)]">
-						<Keyboard className="w-4 h-4 shrink-0" />
-					</div>
-					<input
-						type="text"
-						value={text}
-						onChange={(e) => setText(e.target.value)}
-						onFocus={() => setIsFocused(true)}
-						onBlur={() => setIsFocused(false)}
-						onKeyDown={handleKeyDown}
-						placeholder={effectivePlaceholder}
-						data-testid="odontogram-quick-input-field"
-						id="odontogram-quick-formula-input"
-						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 pl-10 pr-8 rounded-xl bg-[var(--paper)] text-xs sm:text-sm font-medium text-[var(--ink)] placeholder:text-[var(--ink-muted)] border border-[var(--line)] focus:outline-hidden focus:border-[var(--primary)] transition-all"
-					/>
-					{text && (
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => setText("")}
-							className="absolute right-1.5 !px-1.5"
-							title="Очистить ввод"
-							aria-label="Очистить ввод"
-						>
-							<X className="w-3.5 h-3.5 shrink-0" />
-						</DenteButton>
-					)}
-				</div>
+				<DenteInput
+					type="text"
+					value={text}
+					onChange={(e) => setText(e.target.value)}
+					onFocus={() => setIsFocused(true)}
+					onBlur={() => setIsFocused(false)}
+					onKeyDown={handleKeyDown}
+					placeholder={effectivePlaceholder}
+					data-testid="odontogram-quick-input-field"
+					id="odontogram-quick-formula-input"
+					containerClassName="flex-1 min-w-0"
+					leftIcon={<Keyboard className="w-4 h-4 shrink-0" />}
+					rightSlot={
+						text ? (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => setText("")}
+								className="!px-1.5"
+								title="Очистить ввод"
+								aria-label="Очистить ввод"
+							>
+								<X className="w-3.5 h-3.5 shrink-0" />
+							</DenteButton>
+						) : undefined
+					}
+				/>
 
 				<DenteButton
 					type="button"
