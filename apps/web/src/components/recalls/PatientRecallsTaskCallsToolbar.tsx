@@ -2,6 +2,7 @@ import type React from "react";
 import { Search, X } from "lucide-react";
 import { CLINICAL_TASK_CALLS_CATALOG, type ClinicalTaskCallType } from "@dental/shared";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 import type { TaskCallCandidateItem } from "./PatientRecallsTaskCallsTab";
 
 export interface PatientRecallsTaskCallsToolbarProps {
@@ -29,11 +30,11 @@ export const PatientRecallsTaskCallsToolbar: React.FC<PatientRecallsTaskCallsToo
 		<div className="recall-toolbar">
 			<div className="recall-toolbar-top">
 				<div className="recall-search-input-wrap">
-					<Search size={15} className="recall-search-icon" aria-hidden="true" />
 					<label htmlFor="task-call-search-input" className="sr-only">Поиск по пациенту, телефону или врачу</label>
-					<input
+					<DenteInput
 						id="task-call-search-input"
 						type="search"
+						leftIcon={<Search size={15} aria-hidden="true" />}
 						className="recall-search-input max-md:min-h-[44px] max-md:h-11"
 						placeholder="Поиск по пациенту, телефону или врачу..."
 						value={searchQuery}

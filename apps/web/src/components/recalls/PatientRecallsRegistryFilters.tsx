@@ -1,6 +1,8 @@
 import type React from "react";
 import { LayoutGrid, List, Search, X } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteSelect } from "../ui/DenteSelect";
 import type { RecallPeriodFilter } from "./patientRecallEngine";
 
 const RECALL_PERIOD_FILTERS: readonly RecallPeriodFilter[] = [
@@ -40,9 +42,9 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 	return (
 		<div className="recall-filters-row">
 			<div className="recall-search-input-wrap">
-				<Search size={15} className="recall-search-icon" aria-hidden="true" />
-				<input
+				<DenteInput
 					type="search"
+					leftIcon={<Search size={15} aria-hidden="true" />}
 					className="recall-search-input max-md:min-h-[44px] max-md:h-11"
 					placeholder="Поиск по пациенту, телефону или врачу..."
 					value={searchQuery}
@@ -56,30 +58,32 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 			</div>
 
 			<div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
-				<select
-					className="recall-filter-select w-full sm:w-auto min-w-0"
-					data-testid="doctor-filter-select"
-					value={selectedDoctorId}
-					onChange={(e) => onDoctorChange(e.target.value)}
-				>
-					<option value="all">Все врачи</option>
-					{uniqueDoctors.map((d) => (
-						<option key={d.id} value={d.id}>{d.name}</option>
-					))}
-				</select>
+				<div className="w-full sm:w-auto min-w-0">
+					<DenteSelect
+						testId="doctor-filter-select"
+						value={selectedDoctorId}
+						onChange={(next) => onDoctorChange(next)}
+						options={[
+							{ value: "all", label: "Все врачи" },
+							...uniqueDoctors.map((d) => ({ value: d.id, label: d.name })),
+						]}
+					/>
+				</div>
 
-				<select
-					className="recall-filter-select w-full sm:w-auto min-w-0"
-					data-testid="period-filter-select"
-					value={selectedPeriod}
-					onChange={(e) => onPeriodChange(toRecallPeriodFilter(e.target.value))}
-				>
-					<option value="all">Все периоды</option>
-					<option value="overdue">Просрочено</option>
-					<option value="this_month">Текущий месяц</option>
-					<option value="next_month">Следующий месяц</option>
-					<option value="next_30_days">Ближайшие 30 дней</option>
-				</select>
+				<div className="w-full sm:w-auto min-w-0">
+					<DenteSelect
+						testId="period-filter-select"
+						value={selectedPeriod}
+						onChange={(next) => onPeriodChange(toRecallPeriodFilter(next))}
+						options={[
+							{ value: "all", label: "Все периоды" },
+							{ value: "overdue", label: "Просрочено" },
+							{ value: "this_month", label: "Текущий месяц" },
+							{ value: "next_month", label: "Следующий месяц" },
+							{ value: "next_30_days", label: "Ближайшие 30 дней" },
+						]}
+					/>
+				</div>
 
 				<div className="recall-view-mode-toggle dente-segmented-bar col-span-2 sm:col-auto grid grid-cols-2 sm:inline-flex w-full sm:w-auto" role="tablist" aria-label="Режим отображения">
 					<DenteButton

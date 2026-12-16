@@ -1,6 +1,7 @@
 import type React from "react";
 import { Check, Clock, Send } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteSelect } from "../ui/DenteSelect";
 import {
 	fromCanonicalRecallStatus,
 	toCanonicalRecallStatus,
@@ -86,21 +87,21 @@ export const PatientRecallsKanbanDropdownMenu: React.FC<PatientRecallsKanbanDrop
 			<div className="h-px bg-[var(--line)] my-0.5" />
 			<div className="px-2 py-1">
 				<div className="text-[11px] text-[var(--ink-muted)] mb-1">Статус канбана:</div>
-				<select
-					className="w-full px-1 py-1 rounded border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)]"
+				<DenteSelect
 					value={toCanonicalRecallStatus(candidate.status)}
-					onChange={(e) => {
-						onStatusUpdate(candidate.id, fromCanonicalRecallStatus(toCanonicalWorkflowStatus(e.target.value)));
+					onChange={(next) => {
+						onStatusUpdate(candidate.id, fromCanonicalRecallStatus(toCanonicalWorkflowStatus(next)));
 						onClose();
 					}}
-					aria-label="Изменить статус в канбане"
-					data-testid={`kanban-status-select-${candidate.id}`}
-				>
-					<option value="not_called">Не звонили</option>
-					<option value="reached">Дозвонились</option>
-					<option value="declined">Отказ / Перенос</option>
-					<option value="scheduled">Записан</option>
-				</select>
+					ariaLabel="Изменить статус в канбане"
+					testId={`kanban-status-select-${candidate.id}`}
+					options={[
+						{ value: "not_called", label: "Не звонили" },
+						{ value: "reached", label: "Дозвонились" },
+						{ value: "declined", label: "Отказ / Перенос" },
+						{ value: "scheduled", label: "Записан" },
+					]}
+				/>
 			</div>
 		</div>
 	);
