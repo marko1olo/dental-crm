@@ -80,6 +80,26 @@ run_daemon_tick() {
 	if [ "${current_hour}" = "${NIGHTLY_HOUR_MSK}" ] && [ "${last_day}" != "${today}" ]; then
 		run_full_backup
 	else
+		# S61/D2: heartbeat "ok" is only honest if WAL archiving itself is not
+		# failing. When a postgres client is available (psql), compare
+		# pg_stat_archiver.failed_count against the last observed value: growth
+		# means segments are NOT leaving pg_wal, so report failure instead of
+		# painting the heartbeat green. Without psql this check degrades to the
+		# freshness+status gate in the sidecar healthcheck.
+		if command -v psql >/dev/null 2>&1; then
+			failed_now=$(psql -tAc "SELECT failed_count FROM pg_stat_archiver" 2>/dev/null || echo "")
+			if [ -n "${failed_now}" ]; then
+				failed_last=""
+				[ -f "${HEARTBEAT_FILE%.json}-archiver-failed" ] && \
+					failed_last=$(cat "${HEARTBEAT_FILE%.json}-archiver-failed" 2>/dev/null || true)
+				if [ -n "${failed_last}" ] && [ "${failed_now}" -gt "${failed_last}" ] 2>/dev/null; then
+					write_heartbeat "wal_archiver" "failed"
+					notify_telegram "CRITICAL" "WAL archiver failed_count increased (${failed_last} -> ${failed_now}): segments are NOT leaving pg_wal"
+					exit 1
+				fi
+				printf '%s' "${failed_now}" > "${HEARTBEAT_FILE%.json}-archiver-failed"
+			fi
+		fi
 		write_heartbeat "wal_archiver_tick" "ok"
 	fi
 }
