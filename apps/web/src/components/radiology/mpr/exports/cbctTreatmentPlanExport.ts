@@ -52,6 +52,16 @@ export interface CbctTreatmentPlanExportParams {
 }
 
 /**
+ * Честный разбор FDI-номера зуба со среза (мандат 8bi): фантомный #46 с потолка запрещён —
+ * если срез не привязан к зубу, экспорт честно отклоняется.
+ */
+function resolveRealToothFdi(raw: string | null | undefined): number | null {
+	if (!raw) return null;
+	const n = Number.parseInt(raw, 10);
+	return Number.isFinite(n) && n >= 11 && n <= 85 ? n : null;
+}
+
+/**
  * Exports complete 3-position implant suite (fixture + healing abutment + custom crown) to patient's treatment plan.
  */
 export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void {
@@ -72,7 +82,11 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 		crossSectionCanvasRef,
 	} = params;
 
-	const targetTooth = Number.parseInt(activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
+	const targetTooth = resolveRealToothFdi(activeCrossSection?.nearestToothFdi);
+	if (targetTooth === null) {
+		showToast("Зуб для имплантации не определён на срезе — выберите зуб в планировщике перед экспортом.", "error", 5000);
+		return;
+	}
 	const isMaxilla = targetTooth < 30;
 	const anatomyLabel = isMaxilla ? "пазухи" : "канала IAN";
 	const nerveStatus =
@@ -175,7 +189,11 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
  * Exports implant parameters as a drafted slot into appointment scheduling.
  */
 export function executeExportToSchedule(params: CbctTreatmentPlanExportParams): void {
-	const targetTooth = Number.parseInt(params.activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
+	const targetTooth = resolveRealToothFdi(params.activeCrossSection?.nearestToothFdi);
+	if (targetTooth === null) {
+		showToast("Зуб для имплантации не определён на срезе — выберите зуб в планировщике перед экспортом.", "error", 5000);
+		return;
+	}
 	exportImplantToScheduleDraft({
 		patientId: params.patientId,
 		patientName: params.patientDisplayName,
@@ -218,8 +236,20 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 		onApplyToDiary,
 	} = params;
 
-	const targetTooth = Number.parseInt(activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
-	const effectivePatientId = patientId || "cbct-patient";
+	const targetTooth = resolveRealToothFdi(activeCrossSection?.nearestToothFdi);
+	// Мандаты 8bi/8bo: в ЭМК прикрепляется только реальный срез реального пациента; фантомный
+	// 'cbct-patient' и выдуманная доза 15 мкЗв запрещены — дозиметрия только из реального протокола.
+	if (targetTooth === null || !patientId) {
+		showToast(
+			targetTooth === null
+				? "Зуб для имплантации не определён на срезе — выберите зуб в планировщике перед экспортом в ЭМК."
+				: "Экспорт в ЭМК невозможен без пациента — откройте визит конкретного пациента.",
+			"error",
+			5000,
+		);
+		return;
+	}
+	const effectivePatientId = patientId;
 	const sliceDataUrl = captureSliceFromDOMOrRef(crossSectionCanvasRef);
 
 	if (sliceDataUrl && typeof window !== "undefined") {
@@ -235,7 +265,8 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 				previewUrl: sliceDataUrl,
 				viewerUrl: sliceDataUrl,
 				capturedAt: new Date().toISOString(),
-				effectiveDoseMicrosv: 15,
+				// Доза облучения — только из реального дозиметрического журнала/протокола; выдуманное число запрещено (8bi).
+				...(study && typeof study.effectiveDoseMicrosv === "number" ? { effectiveDoseMicrosv: study.effectiveDoseMicrosv } : {}),
 				status: "available",
 				notes: `Плотность Misch ${displayBoneClass} (${Math.round(displayMeanHU ?? huSamplingResult.overallMeanHU)} HU), зазор до канала: ${displayNerveClearanceMm ?? "—"} мм`,
 			};
