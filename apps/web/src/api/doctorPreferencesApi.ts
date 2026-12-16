@@ -144,7 +144,15 @@ export async function saveDoctorPreferencesToApi(
 				specialty: specialty || preferences.specialty,
 			}),
 		});
-		return res.ok;
+		if (!res.ok) {
+			// Мандат 8zr: отказ сервера не схлопывается в молчаливый false —
+			// код ответа уходит в лог для поддержки.
+			clientLogger.warn(
+				`[doctorPreferencesApi] Сервер отклонил сохранение предпочтений врача (HTTP ${res.status})`,
+			);
+			return false;
+		}
+		return true;
 	} catch (err: unknown) {
 		clientLogger.warn("[doctorPreferencesApi] Failed to save doctor preferences", err);
 		return false;

@@ -17,6 +17,7 @@ import {
 	fetchDoctorPreferencesFromApi,
 	saveDoctorPreferencesToApi,
 } from "../api/doctorPreferencesApi";
+import { showToast } from "../components/GlobalToast";
 import {
 	ADHESIVE_OPTIONS,
 	ANESTHETIC_OPTIONS,
@@ -64,7 +65,17 @@ function triggerSyncToApi(prefs: DoctorPreferences) {
 	if (typeof window === "undefined") return;
 	if (syncTimer) clearTimeout(syncTimer);
 	syncTimer = setTimeout(() => {
-		void saveDoctorPreferencesToApi(prefs);
+		void saveDoctorPreferencesToApi(prefs).then((saved) => {
+			if (!saved) {
+				// Мандат 8zr: сбой синхронизации предпочтений не может быть
+				// тихим — врач продолжает работать на локальных настройках,
+				// но должен знать, что на сервере остались прежние.
+				showToast(
+					"Клинические настройки не сохранены на сервере — проверьте связь и повторите изменение",
+					"warning",
+				);
+			}
+		});
 	}, 400);
 }
 
