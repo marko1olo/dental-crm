@@ -67,110 +67,42 @@ npm run dente:info
 
 ---
 
-## 3. Облачный сервер (Docker Compose + Caddy Reverse Proxy)
+## 3. Облачный сервер (RF Production Cluster: docker compose + Caddy)
 
-Для сетевых клиник или удаленного доступа врачей развертывание выполняется на выделенном виртуальном сервере под управлением Ubuntu 22.04 / 24.04 LTS.
+Для сетевых клиник или удаленного доступа врачей развертывание выполняется на выделенных российских VPS (Selectel / Yandex Cloud ru-central1 / Timeweb RU) под управлением Ubuntu 22.04 / 24.04 LTS.
 
-### 3.1. Структура `docker-compose.production.yml`
-```yaml
-version: "3.8"
+> S77/D5: ранее этот раздел описывал несуществующий файл `docker-compose.production.yml` из корня репо. Боевой канон кластера — `deploy/rf-prod/`. Ниже — соответствие реальности.
 
-services:
-  postgres:
-    image: postgres:18-alpine
-    container_name: dente-postgres
-    restart: always
-    environment:
-      POSTGRES_DB: dental_crm
-      POSTGRES_USER: dental
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    volumes:
-      - dente_pgdata:/var/lib/postgresql/data
-    networks:
-      - dente_backend
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dental -d dental_crm"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+### 3.1. Структура боевого кластера (`deploy/rf-prod/`)
 
-  api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-    container_name: dente-api
-    restart: always
-    environment:
-      NODE_ENV: production
-      PORT: 4000
-      DATABASE_URL: postgres://dental:${POSTGRES_PASSWORD}@postgres:5432/dental_crm
-      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET}
-      NODE_ENV: production
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - dente_documents:/app/storage/documents
-      - dente_attachments:/app/storage/attachments
-    networks:
-      - dente_backend
-      - dente_frontend
+| Файл | Роль |
+| :--- | :--- |
+| `docker-compose.prod.yml` | Узел 1 (152-ФЗ PHI): caddy (сборка с RU DNS-01 модулями), dente-web, dente-api-1/2 (порт `4100`), pg18-tenant (сборка `Dockerfile.pg18-walg` с wal-g v3.0.5), valkey 8, wal-g sidecar (ночной шифрованный бэкап + еженедельная restore-дрель + экспортер метрик), node-exporter / postgres-exporter |
+| `docker-compose.control-plane.yml` | Узел 2 (Zero-PHI): pg18-control-plane, cloud-relay (порт `4000`), coredns-lan (авторитетная зона `*.lan.dentecrm.ru`) |
+| `Caddyfile` | 6 российских доменов, DNS-01 wildcard, SSE `flush_interval -1`, self-only CSP |
+| `.env.prod.example` | Шаблон окружения — копируется в `.env.prod` (SOPS/age), реальные секреты в Git запрещены |
+| `scripts/preflight-env-check.mjs` | Пре-деплой гейт: энтропия/формат секретов, CORS, Dual-DB изоляция, RU S3, NTP |
+| `monitoring/alerts.yml` | Алерты Prometheus/VictoriaMetrics (источники метрик задокументированы в шапке файла) |
+| `postgres/`, `caddy/`, `backup/` | Конфиги PG18 (io_uring, checksums), сборка Caddy, скрипты wal-g и restore-дрели |
 
-  caddy:
-    image: caddy:2-alpine
-    container_name: dente-caddy
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    networks:
-      - dente_frontend
+Пользователь/БД боевого контура: `dente_med_app` / `dente_tenant_med` (узел 1) и `dente_cp_app` / `dente_control_plane` (узел 2). Порт боевого API — `4100`.
 
-networks:
-  dente_backend:
-    internal: true
-  dente_frontend:
+### 3.2. Порядок развертывания узла 1
 
-volumes:
-  dente_pgdata:
-  dente_documents:
-  dente_attachments:
-  caddy_data:
-  caddy_config:
+```bash
+# 1. Окружение из шаблона (все секреты непустые, валидируются префлайтом)
+cp deploy/rf-prod/.env.prod.example deploy/rf-prod/.env.prod
+# Заполнить .env.prod (SOPS/age). Ключ шифрования бэкапа:
+#   openssl rand -hex 32   -> WALG_LIBSODIUM_KEY_HEX (hex-канон, см. 5.1)
+
+# 2. Пре-деплой гейт (обязателен, exit 1 = деплой запрещен)
+node deploy/rf-prod/scripts/preflight-env-check.mjs --env-file deploy/rf-prod/.env.prod
+
+# 3. Сборка и запуск боевого стека
+cd deploy/rf-prod && docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-### 3.2. Конфигурация Caddyfile с авто-SSL
-```caddy
-crm.yourclinic.ru {
-    encode gzip zstd
-
-    # Статический кэш для собранных бандлов
-    @static {
-        file
-        path *.js *.css *.png *.svg *.ico *.woff2
-    }
-    header @static Cache-Control "public, max-age=31536000, immutable"
-
-    # Защитные HTTP-заголовки
-    header {
-        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
-        X-Content-Type-Options "nosniff"
-        X-Frame-Options "SAMEORIGIN"
-        Referrer-Policy "strict-origin-when-cross-origin"
-    }
-
-    # Проксирование REST API и WebSocket
-    reverse_proxy api:4000 {
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-For {remote_host}
-        header_up X-Forwarded-Proto {scheme}
-    }
-}
-```
+Caddy выпускает wildcard `*.lan.dentecrm.ru` строго через DNS-01 (`RU_DNS_API_TOKEN` обязателен — пустой токен блокирует запуск compose).
 
 ---
 
@@ -202,16 +134,20 @@ DENTE поддерживает работу на мобильных планше
 
 ## 5. Политика резервного копирования (Zero-Knowledge)
 
-Медицинские и финансовые данные клиники должны быть защищены как от технического выхода накопителей из строя, так и от физической кражи оборудования.
+Медицинские и финансовые данные клиники должны быть защищены как от технического выхода накопителей из строя, так и от физической кражи оборудования. Канон определяется контуром развертывания:
 
-### 5.1. Регламент создания снимков БД
-1. Периодичность: Ежедневно в 23:00 после завершения клинической смены.
-2. Глубина архива (Retention Policy):
-   - 7 ежедневных инкрементальных копий;
-   - 4 еженедельных полных архива;
-   - 12 ежемесячных архивных снимков (хранение 5 лет по закону об архивном хранении медицинских документов).
+### 5.1. Облачный боевой контур (deploy/rf-prod): WAL-G 3-2-1 + еженедельная restore-дрель
 
-### 5.2. Скрипт создания зашифрованного резервного архива (`scripts/backup-encrypted.sh`)
+1. Непрерывное архивирование WAL (`archive_command` -> wal-g -> RU S3, `archive_timeout=60s`) + ночной полный шифрованный `backup-push` (sidecar `wal-g`, ~03:00 МСК).
+2. Шифрование на клиенте ДО выгрузки: Libsodium. Канон ключа — **64-символьный HEX** (`openssl rand -hex 32`, переменная `WALG_LIBSODIUM_KEY_HEX`); compose задает `WALG_LIBSODIUM_KEY_TRANSFORM=hex`, без которого wal-g прочитал бы ключ как «сырой» материал. Префлайт проверяет hex-формат и длину 64.
+3. Retention: `WALG_RETAIN_FULL_COUNT=14` полных копий (wal-g `delete retain FULL 14`); PITR на любую точку внутри окна — из архива WAL. Долгосрочное хранение медицинских документов (5 лет) обеспечивается lifecycle-политикой S3-бакета на стороне оператора.
+4. Еженедельная restore-дрель (`backup/restore-drill-smoke.sh`) запускается автоматически daemon-tick'ом wal-g sidecar (`WALG_RESTORE_DRILL_INTERVAL_DAYS=7`): изолированный `backup-fetch LATEST`, изолированный PG18 на loopback-порту, проверка `data_checksums=on` и порога числа пациентов (`DRILL_MIN_PATIENT_COUNT`), замер RTO. Прошедшая дрель обновляет метрику `dente_walg_last_restore_drill_timestamp_seconds` (алерт `DenteWalgRestoreDrillStale`).
+5. DR базы control-plane (узел 2): nightly `pg_dump`-скрипт `backup/control-plane-pg-dump.sh` (хост-cron, AES-256, локальный retention 14 дней + off-node rsync-хук `DR_REMOTE_TARGET`).
+
+### 5.2. Автономный контур (on-premises): пример скрипта шифрованного дампа
+
+> S77/D5: файла `scripts/backup-encrypted.sh` в репо НЕТ — это пример листинга для автономного контура macOS/Windows, который оператор создает сам (боевой облачный канон — 5.1). Порт локального PG из инсталлятора — `5438`, роль/БД — `dental`/`dental_crm`.
+
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
@@ -225,9 +161,9 @@ PASSPHRASE_FILE="/etc/dente_backup.key"
 mkdir -p "${BACKUP_DIR}"
 
 # 1. Дамп базы данных с компрессией gzip
-pg_dump -h 127.0.0.1 -p 5432 -U dental -d dental_crm | gzip -9 > "${TEMP_DUMP}"
+pg_dump -h 127.0.0.1 -p 5438 -U dental -d dental_crm | gzip -9 > "${TEMP_DUMP}"
 
-# 2. Асимметричное шифрование AES-256-CBC с солью
+# 2. Симметричное шифрование AES-256-CBC с солью (один passphrase-файл)
 openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
   -in "${TEMP_DUMP}" -out "${TARGET_ENC}" \
   -pass file:"${PASSPHRASE_FILE}"
@@ -243,7 +179,9 @@ if [ -d "/Volumes/DENTE_BACKUP" ]; then
 fi
 ```
 
-### 5.3. Восстановление базы данных из резервной копии
+> Примечание: AES-256-CBC — симметричный шифр (один ключ на шифрование и расшифровку). Ключ хранится отдельно от архива (`/etc/dente_backup.key`, chmod 600).
+
+### 5.3. Восстановление базы данных из резервной копии (автономный контур)
 ```bash
 # 1. Расшифровка архива
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
@@ -251,10 +189,12 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
   -pass file:"/etc/dente_backup.key"
 
 # 2. Развертывание в чистую базу данных
-gunzip < "/tmp/restore_dump.sql.gz" | psql -h 127.0.0.1 -p 5432 -U dental -d dental_crm
+gunzip < "/tmp/restore_dump.sql.gz" | psql -h 127.0.0.1 -p 5438 -U dental -d dental_crm
 
 rm -f "/tmp/restore_dump.sql.gz"
 ```
+
+Для боевого облачного контура восстановление — `wal-g backup-fetch` + накат WAL (см. `deploy/rf-prod/backup/restore-drill-smoke.sh` — тот же путь автоматически проверяется еженедельной дрелью).
 
 ---
 
