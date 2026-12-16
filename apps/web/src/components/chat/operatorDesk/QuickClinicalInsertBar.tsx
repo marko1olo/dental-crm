@@ -293,18 +293,21 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 								{freeSlots.map((slot) => {
 									const label = `${formatSlotDateRu(slot.actualDate)}, ${slot.localTime} · ${slot.doctorName}`;
 									return (
-										<button
+										<DenteButton
 											key={`${slot.actualDate}-${slot.localTime}-${slot.doctorName}`}
 											type="button"
+											variant="secondary"
+											size="sm"
+											multiline
 											onClick={() => {
 												onInsertText(`Можем предложить свободное окно для записи: ${formatSlotDateRu(slot.actualDate)} в ${slot.localTime} (${slot.doctorName}). Подходит ли вам это время?`);
 												close();
 											}}
-											className="w-full text-left px-2.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs transition-colors cursor-pointer"
+											className="w-full"
 										>
 											<div className="font-medium text-[var(--ink)]">{label}</div>
 											<div className="text-[11px] text-[var(--ink-muted)]">{slot.chairName}</div>
-										</button>
+										</DenteButton>
 									);
 								})}
 							</div>

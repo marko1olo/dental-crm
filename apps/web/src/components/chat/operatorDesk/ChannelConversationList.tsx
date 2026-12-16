@@ -10,6 +10,7 @@ import {
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { formatPatientInitials, formatPhoneDisplay, getAvatarColor } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 import { DenteSegmented } from "../../ui/DenteSegmented";
 import { CHANNEL_CONFIGS, getSourceBadgeInfo } from "./constants";
 import type { BotChannel, InboxConversation } from "./types";
@@ -81,28 +82,28 @@ export function ChannelConversationList({
 				</div>
 
 				{/* Search input */}
-				<div className="dente-search-wrap">
-					<Search size={14} className="dente-search-icon" />
-					<input
-						type="text"
-						placeholder="Пациент или телефон"
-						value={searchQuery}
-						onChange={(e) => onSetSearchQuery(e.target.value)}
-						className="dente-search-input"
-					/>
-					{searchQuery && (
-						<DenteButton
-							variant="ghost"
-							size="sm"
-							type="button"
-							onClick={() => onSetSearchQuery("")}
-							className="dente-search-clear h-6 min-h-0 px-1"
-							aria-label="Очистить поиск"
-						>
-							<X size={13} />
-						</DenteButton>
-					)}
-				</div>
+				<DenteInput
+					type="text"
+					placeholder="Пациент или телефон"
+					value={searchQuery}
+					onChange={(e) => onSetSearchQuery(e.target.value)}
+					className="dente-search-input"
+					leftIcon={<Search className="w-4 h-4 shrink-0" />}
+					rightSlot={
+						searchQuery ? (
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								type="button"
+								onClick={() => onSetSearchQuery("")}
+								className="dente-search-clear h-6 min-h-0 px-1"
+								aria-label="Очистить поиск"
+							>
+								<X className="w-4 h-4 shrink-0" />
+							</DenteButton>
+						) : undefined
+					}
+				/>
 
 				{/* Channel Filter (Segmented Control) */}
 				<DenteSegmented

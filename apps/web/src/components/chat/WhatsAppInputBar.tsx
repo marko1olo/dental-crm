@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { Paperclip, Send } from "lucide-react";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteTextarea } from "../ui/DenteTextarea";
 
 export interface WhatsAppInputBarProps {
 	inputText: string;
@@ -84,17 +85,16 @@ export function WhatsAppInputBar({
 					<Paperclip size={18} />
 				</DenteButton>
 
-				<div className="flex-1 min-w-0 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/20 transition-all p-2 flex flex-col">
-					<textarea
-						ref={textareaRef}
-						value={inputText}
-						onChange={(e) => onChangeText(e.target.value)}
-						onKeyDown={handleKeyDown}
-						rows={Math.min(5, Math.max(1, inputText.split("\n").length))}
-						placeholder="Введите текст сообщения (Enter для отправки)..."
-						className="w-full bg-transparent text-xs sm:text-sm text-[var(--ink)] focus:outline-none resize-none leading-relaxed min-w-0 break-words"
-					/>
-				</div>
+				<DenteTextarea
+					ref={textareaRef}
+					value={inputText}
+					onChange={(e) => onChangeText(e.target.value)}
+					onKeyDown={handleKeyDown}
+					rows={Math.min(5, Math.max(1, inputText.split("\n").length))}
+					placeholder="Введите текст сообщения (Enter для отправки)..."
+					containerClassName="flex-1 min-w-0"
+					className="resize-none"
+				/>
 
 				{/* Send Button >= 44x44px (Mandate 8e: disabled ONLY while sending) */}
 				<DenteButton

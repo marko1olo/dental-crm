@@ -10,6 +10,7 @@ import {
 	X,
 } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 import { WhatsAppPatientSummaryStrip } from "./WhatsAppPatientSummaryStrip";
 
 export interface WhatsAppChatHeaderProps {
@@ -210,28 +211,29 @@ export function WhatsAppChatHeader({
 			{/* Search Input Bar (if toggled) */}
 			{isSearchOpen && (
 				<div className="p-2 bg-[var(--paper-soft)] border-b border-[var(--line)] flex items-center gap-2 animate-fade-in">
-					<div className="dente-search-wrap w-full">
-						<Search size={14} className="dente-search-icon" />
-						<input
-							type="text"
-							value={searchQuery}
-							onChange={(e) => onSearchChange(e.target.value)}
-							placeholder="Поиск по тексту диалога..."
-							className="dente-search-input w-full text-xs"
-						/>
-						{searchQuery && (
-							<DenteButton
-								variant="ghost"
-								size="sm"
-								type="button"
-								onClick={onClearSearch}
-								className="dente-search-clear h-6 min-h-0 px-1"
-								aria-label="Очистить поиск"
-							>
-								<X size={14} />
-							</DenteButton>
-						)}
-					</div>
+					<DenteInput
+						type="text"
+						value={searchQuery}
+						onChange={(e) => onSearchChange(e.target.value)}
+						placeholder="Поиск по тексту диалога..."
+						containerClassName="w-full"
+						className="dente-search-input"
+						leftIcon={<Search className="w-4 h-4 shrink-0" />}
+						rightSlot={
+							searchQuery ? (
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									type="button"
+									onClick={onClearSearch}
+									className="dente-search-clear h-6 min-h-0 px-1"
+									aria-label="Очистить поиск"
+								>
+									<X className="w-4 h-4 shrink-0" />
+								</DenteButton>
+							) : undefined
+						}
+					/>
 				</div>
 			)}
 

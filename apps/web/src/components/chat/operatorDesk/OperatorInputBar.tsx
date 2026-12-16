@@ -2,6 +2,8 @@ import React from "react";
 import { RefreshCw, Send, Shield } from "lucide-react";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
+import { DenteTextarea } from "../../ui/DenteTextarea";
 
 export interface OperatorInputBarProps {
 	inputText: string;
@@ -34,7 +36,7 @@ export function OperatorInputBar({
 	return (
 		<div className="p-3 border-t border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] flex flex-col gap-2">
 			<div className="flex items-end gap-2">
-				<textarea
+				<DenteTextarea
 					rows={2}
 					placeholder={`Ответить пациенту от имени ${operatorName}...`}
 					value={inputText}
@@ -45,7 +47,8 @@ export function OperatorInputBar({
 							handleSend();
 						}
 					}}
-					className="flex-1 p-2.5 text-xs rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] resize-none"
+					containerClassName="flex-1 min-w-0"
+					className="resize-none"
 					data-testid="operator-message-input"
 				/>
 				<DenteButton
@@ -69,11 +72,11 @@ export function OperatorInputBar({
 				</div>
 				<div className="flex items-center gap-1 shrink-0">
 					<span>Оператор:</span>
-					<input
+					<DenteInput
 						type="text"
 						value={operatorName}
 						onChange={(e) => onOperatorNameChange(e.target.value)}
-						className="w-24 sm:w-28 text-[11px] px-1 py-0.5 rounded border border-[var(--line)] bg-transparent font-medium"
+						containerClassName="w-24 sm:w-28 shrink-0"
 						title="Имя оператора для подписи в чате"
 					/>
 				</div>
