@@ -12,6 +12,7 @@ import {
 import { kopecksToRubles, rublesToKopecks, percentageOfKopecks, splitKopecks } from "@dental/shared";
 import { DenteBadge } from "../../../components/ui/DenteBadge";
 import { DenteButton } from "../../../components/ui/DenteButton";
+import { DenteInput } from "../../../components/ui/DenteInput";
 import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { DenteSegmented } from "../../../components/ui/DenteSegmented";
 import { broadcastPatientDisplayPayload } from "../../../components/photography/presentationSyncProtocol";
@@ -305,15 +306,17 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 						Введите ваш PIN-код сотрудника, чтобы завершить режим демонстрации на планшете.
 					</p>
 					<div className="flex flex-wrap items-center gap-2">
-						<input
-							type="password"
-							inputMode="numeric"
-							maxLength={8}
-							value={exitPin}
-							onChange={(e) => setExitPin(e.target.value)}
-							placeholder="PIN-код врача"
-							className="h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--brand-primary,var(--primary))]"
-						/>
+						<div className="w-44">
+							<DenteInput
+								type="password"
+								inputMode="numeric"
+								maxLength={8}
+								value={exitPin}
+								onChange={(e) => setExitPin(e.target.value)}
+								placeholder="PIN-код врача"
+								containerClassName="min-w-0"
+							/>
+						</div>
 						<DenteButton
 							variant="secondary"
 							size="md"
@@ -387,8 +390,11 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 						{payload.tiers.map((tier) => {
 							const isSelected = activeTier?.id === tier.id;
 							return (
-								<button
+								<DenteButton
 									key={tier.id}
+									variant="ghost"
+									size="md"
+									multiline
 									type="button"
 									onClick={() => handleSelectTier(tier.id)}
 									aria-pressed={isSelected}
@@ -440,7 +446,7 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 											<DenteMoney kopecks={roundKopecksToWholeRubles(tier.monthly12mKopecks)} size="xs" /> / мес
 										</span>
 									</div>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

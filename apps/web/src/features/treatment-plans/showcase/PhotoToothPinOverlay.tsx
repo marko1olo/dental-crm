@@ -126,7 +126,9 @@ export const PhotoToothPinOverlay: React.FC<PhotoToothPinOverlayProps> = ({
 						: "bg-[var(--paper)]/95 text-[var(--ink)] border-[var(--line)]";
 					return (
 						<React.Fragment key={pin.id}>
-							<button
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								type="button"
 								onClick={() => onSelectTooth(isActive ? null : pin.toothNumber)}
 								style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
@@ -135,7 +137,7 @@ export const PhotoToothPinOverlay: React.FC<PhotoToothPinOverlayProps> = ({
 								className={`hidden md:inline-flex items-center justify-center absolute z-10 pointer-events-auto -translate-x-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] px-2 rounded-full text-xs font-mono font-semibold shadow-sm border transition-transform hover:scale-105 ${chipStyle}`}
 							>
 								{pin.toothNumber}
-							</button>
+							</DenteButton>
 							<span
 								aria-hidden="true"
 								style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
