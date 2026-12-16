@@ -26,7 +26,7 @@ export function FinanceToolbarActions({
 				<DenteButton
 					variant="secondary"
 					size="sm"
-					className="bg-[var(--teal-surface,rgba(13,148,136,0.08))] text-[var(--teal-strong,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border-[var(--teal,#0d9488)]/30 hover:bg-[var(--teal-surface,rgba(13,148,136,0.15))]"
+					className="bg-[var(--teal-surface,rgba(13,148,136,0.08))] text-[var(--teal-strong,#0f766e)] dark:text-[var(--primary)] border-[var(--teal,#0d9488)]/30 hover:bg-[var(--teal-surface,rgba(13,148,136,0.15))]"
 					type="button"
 					onClick={onPayDebtQuick}
 					title={`Быстрая оплата остатка долга: ${money(billingSummary.totalDueRub)}`}
