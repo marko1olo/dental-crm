@@ -14,6 +14,13 @@ import { reverseVisitConsumablesTx } from "../inventory/storno/stornoOperationHa
 
 const reconcilerLogger = createApiLogger("invoiceBalanceReconciler");
 
+/** BigInt kopecks -> number, clamped to MAX_SAFE_INTEGER (canonical: never lose kopecks via Number(bigint)). */
+export function bigintToSafeKopecks(value: bigint): number {
+	if (value > BigInt(Number.MAX_SAFE_INTEGER)) return Number.MAX_SAFE_INTEGER;
+	if (value < -BigInt(Number.MAX_SAFE_INTEGER)) return -Number.MAX_SAFE_INTEGER;
+	return Number(value);
+}
+
 /**
  * Atomically reverts completed treatment items back to "approved" inside `tx`
  * when an invoice or visit has reached a full refund (net paid <= 0 and refunded > 0).
@@ -202,7 +209,7 @@ export async function reconcileInvoiceBalanceInDb(
 		};
 	}
 
-	const invoiceTotalKopecks = Number(invoice.totalPriceKopecks ?? 0);
+	const invoiceTotalKop = BigInt(invoice.totalPriceKopecks ?? 0n);
 
 	let useLegacyVisitFallback = false;
 	if (invoice.visitId) {
@@ -272,18 +279,18 @@ export async function reconcileInvoiceBalanceInDb(
 		flowSummary.refundedKopecks > 0n ||
 		fullFlowSummary.refundedKopecks > 0n ||
 		hasInPlaceRefund;
-	const paidKopecks = flowSummary.netKopecks > 0n ? Number(flowSummary.netKopecks) : 0;
-	const remainingKopecks = Math.max(0, invoiceTotalKopecks - paidKopecks);
-	const isFullyPaid = paidKopecks >= invoiceTotalKopecks;
+	const netPaidKop = flowSummary.netKopecks > 0n ? flowSummary.netKopecks : 0n;
+	const remainingKop = netPaidKop >= invoiceTotalKop ? 0n : invoiceTotalKop - netPaidKop;
+	const isFullyPaid = netPaidKop >= invoiceTotalKop;
 
 	const nextStatus =
 		invoice.status === "voided" || invoice.status === "cancelled"
 			? invoice.status
-			: isFullyPaid && (invoiceTotalKopecks > 0 || !hasAnyRefund)
+			: isFullyPaid && (invoiceTotalKop > 0n || !hasAnyRefund)
 				? invoice.status === "paid_warranty"
 					? "paid_warranty"
 					: "paid"
-				: paidKopecks > 0
+				: netPaidKop > 0n
 					? hasAnyRefund
 						? "partially_refunded"
 						: "partially_paid"
@@ -315,9 +322,9 @@ export async function reconcileInvoiceBalanceInDb(
 	}
 
 	return {
-		invoiceTotalKopecks,
-		paidKopecks,
-		remainingKopecks,
+		invoiceTotalKopecks: bigintToSafeKopecks(invoiceTotalKop),
+		paidKopecks: bigintToSafeKopecks(netPaidKop),
+		remainingKopecks: bigintToSafeKopecks(remainingKop),
 		isFullyPaid,
 	};
 }

@@ -1,4 +1,4 @@
-import { kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks, sumPaymentFlowBigInt } from "@dental/shared";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { requireResolvedOrganizationId } from "../../../security/tenantContext.j
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { installmentContracts, patientInvoices, payments } from "../../../db/schema.js";
 import { handleCreatePayment } from "./paymentCreateHandler.js";
+import { bigintToSafeKopecks } from "../invoiceBalanceReconciler.js";
 
 const invoicePayParamsSchema = z
 	.object({
@@ -96,7 +97,7 @@ export async function invoicePayHandler(
 				.limit(1);
 			if (!invRow) return null;
 
-			const totalKop = Number(invRow.totalPriceKopecks ?? 0);
+			const totalKop = BigInt(invRow.totalPriceKopecks ?? 0n);
 
 			let useLegacyVisitFallback = false;
 			if (invRow.visitId) {
@@ -150,23 +151,15 @@ export async function invoicePayHandler(
 					),
 				);
 
-			const grossPaidKop = sumKopecks(
-				paidRows
-					.filter((p) => p.status === "paid")
-					.map((p) => Number(p.amountKopecks ?? 0)),
-			);
-			const negRefundKop = sumKopecks(
-				paidRows
-					.filter((p) => p.status === "refunded")
-					.map((p) => {
-						const kop = Number(p.amountKopecks ?? 0);
-						return kop < 0 ? Math.abs(kop) : 0;
-					}),
-			);
-			const netPaidKop = Math.max(0, grossPaidKop - negRefundKop);
+			// SSOT: same canonical BigInt ledger math as invoiceBalanceReconciler —
+			// in-place refunds (positive rows with status "refunded") contribute 0,
+			// negative counter-entry rows deduct.
+			const flowSummary = sumPaymentFlowBigInt(paidRows, "ledger");
+			const netPaidKop = flowSummary.netKopecks > 0n ? flowSummary.netKopecks : 0n;
+			const remainingKop = netPaidKop >= totalKop ? 0n : totalKop - netPaidKop;
 			return {
 				patientId: invRow.patientId,
-				remainingKopecks: Math.max(0, totalKop - netPaidKop),
+				remainingKopecks: bigintToSafeKopecks(remainingKop),
 			};
 		};
 		const resolved = externalCtx
