@@ -16,6 +16,7 @@ const STEPS = [
 	{ name: "@dental/shared unit tests", cmd: "npm", args: ["run", "test", "-w", "@dental/shared"] },
 	{ name: "@dental/api integration tests", cmd: "npm", args: ["run", "test", "-w", "@dental/api"] },
 	{ name: "@dental/web component tests", cmd: "npm", args: ["run", "test", "-w", "@dental/web"] },
+	{ name: "B7 website auth tests (booking-server fail-fast/fail-closed + Android manifest)", cmd: "node", args: ["--test", "--test-timeout=30000", "deploy/services/booking-server/server.auth.test.mjs"] },
 ];
 
 const MAX_CAPTURE_CHARS = 48_000;

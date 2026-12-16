@@ -317,3 +317,6 @@ android/app/src/main/assets/public/
 android/app/build/
 android/.gradle/
 
+
+# booking-server runtime data (test/integration runs)
+deploy/services/booking-server/data/

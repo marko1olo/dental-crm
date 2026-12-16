@@ -14,7 +14,16 @@ import {
 } from "../../lib/safeLocalStorage";
 import { logger } from "../../utils/logger";
 import { getMobileNativeApi, isNativePlatform } from "./platform";
-import { loadCapacitorPreferences } from "./capacitorPlugins";
+import { loadCapacitorPreferences, loadDenteSecureStorage } from "./capacitorPlugins";
+import {
+	deleteSecureToken,
+	readSecureToken,
+	writeSecureToken,
+	type SecureTokenStorageDeps,
+	type SecureTokenStore,
+} from "./secureTokenStorageCore";
+
+const SECURE_TOKEN_KEY_PREFIX = "dente_sec_";
 
 const MOBILE_DRAFT_PREFIX = "dente_mobile_draft_";
 const MOBILE_DRAFT_INDEX_KEY = "dente_mobile_draft_index_v1";
@@ -169,9 +178,67 @@ export async function exportMobileOfflineDraftsJson(): Promise<string> {
 	);
 }
 
+function sessionStorageTokenStore(): SecureTokenStore {
+	return {
+		get: (key) =>
+			Promise.resolve(safeSessionStorageGetItem(`${SECURE_TOKEN_KEY_PREFIX}${key}`)),
+		set: async (key, value) => {
+			safeSessionStorageSetItem(`${SECURE_TOKEN_KEY_PREFIX}${key}`, value);
+		},
+		remove: (key) => {
+			safeSessionStorageRemoveItem(`${SECURE_TOKEN_KEY_PREFIX}${key}`);
+			return Promise.resolve();
+		},
+	};
+}
+
 /**
- * Secure token storage backed by Android Keystore / Capacitor Preferences in native mobile app,
- * or encrypted session storage fallback in browser environments.
+ * Сборка бэкендов для хранилища auth-токенов (S10).
+ *
+ * Android: основной контур — нативный DenteSecureStorage (EncryptedSharedPreferences).
+ * @capacitor/preferences (plaintext SharedPreferences) остаётся ТОЛЬКО как источник
+ * однократной миграции старых токенов, и его запись для токенов запрещена —
+ * это страховка от регрессии к plaintext.
+ */
+async function buildSecureTokenDeps(): Promise<SecureTokenStorageDeps> {
+	if (!isNativePlatform()) {
+		return { sessionStore: sessionStorageTokenStore() };
+	}
+	const [securePlugin, prefs] = await Promise.all([
+		loadDenteSecureStorage(),
+		loadCapacitorPreferences(),
+	]);
+
+	const secureStore: SecureTokenStore | null = securePlugin
+		? {
+				get: async (key) => (await securePlugin.get({ key })).value ?? null,
+				set: (key, value) => securePlugin.set({ key, value }),
+				remove: async (key) => {
+					await securePlugin.remove({ key });
+				},
+			}
+		: null;
+
+	const legacyPlaintextStore: SecureTokenStore | null = prefs
+		? {
+				get: async (key) => (await prefs.get({ key })).value ?? null,
+				set: async () => {
+					throw new Error(
+						"[offlineStorageBridge] plaintext preferences must never store auth tokens (S10)",
+					);
+				},
+				remove: async (key) => {
+					await prefs.remove({ key });
+				},
+			}
+		: null;
+
+	return { secureStore, legacyPlaintextStore, sessionStore: sessionStorageTokenStore() };
+}
+
+/**
+ * Secure token storage: native EncryptedSharedPreferences (Android Keystore),
+ * либо session storage fallback в браузерных окружениях.
  */
 export async function saveSecureToken(
 	key: string,
@@ -181,29 +248,18 @@ export async function saveSecureToken(
 	if (api?.setSecureSecret) {
 		return api.setSecureSecret(key, value);
 	}
-	if (isNativePlatform()) {
-		const prefs = await loadCapacitorPreferences();
-		if (prefs) {
-			try {
-				await prefs.set({ key: `dente_sec_${key}`, value });
-				return { success: true };
-			} catch (err: unknown) {
-				logger.warn("[offlineStorageBridge] @capacitor/preferences set failed:", err);
-			}
-		}
-	}
-	try {
-		safeSessionStorageSetItem(`dente_sec_${key}`, value);
-		return { success: true };
-	} catch (err: unknown) {
-		logger.warn("[offlineStorageBridge] Session storage write failed:", err);
-		const msg = err instanceof Error ? err.message : "Session storage unavailable";
+	const deps = await buildSecureTokenDeps();
+	const target = await writeSecureToken(deps, key, value);
+	if (target === "failed") {
+		const msg = "Secure token storage unavailable";
+		logger.warn("[offlineStorageBridge] secure token write failed", { key });
 		return { success: false, error: msg };
 	}
+	return { success: true };
 }
 
 /**
- * Retrieves a secure token from native Keystore or session storage fallback.
+ * Retrieves a secure token from native EncryptedSharedPreferences or session storage fallback.
  */
 export async function getSecureToken(
 	key: string,
@@ -212,28 +268,16 @@ export async function getSecureToken(
 	if (api?.getSecureSecret) {
 		return api.getSecureSecret(key);
 	}
-	if (isNativePlatform()) {
-		const prefs = await loadCapacitorPreferences();
-		if (prefs) {
-			try {
-				const res = await prefs.get({ key: `dente_sec_${key}` });
-				if (res.value !== null) {
-					return { success: true, value: res.value };
-				}
-			} catch (err: unknown) {
-				logger.warn("[offlineStorageBridge] @capacitor/preferences get failed:", err);
-			}
-		}
-	}
-	const val = safeSessionStorageGetItem(`dente_sec_${key}`);
-	if (val !== null) {
-		return { success: true, value: val };
+	const deps = await buildSecureTokenDeps();
+	const result = await readSecureToken(deps, key);
+	if (result.value !== null) {
+		return { success: true, value: result.value };
 	}
 	return { success: true };
 }
 
 /**
- * Removes a secure token from native Keystore or session storage.
+ * Removes a secure token from all stores (encrypted, legacy plaintext, session).
  */
 export async function removeSecureToken(
 	key: string,
@@ -242,18 +286,7 @@ export async function removeSecureToken(
 	if (api?.removeSecureSecret) {
 		return api.removeSecureSecret(key);
 	}
-	if (isNativePlatform()) {
-		const prefs = await loadCapacitorPreferences();
-		if (prefs) {
-			try {
-				await prefs.remove({ key: `dente_sec_${key}` });
-				return { success: true };
-			} catch (err: unknown) {
-				logger.warn("[offlineStorageBridge] @capacitor/preferences remove failed:", err);
-			}
-		}
-	}
-	safeSessionStorageRemoveItem(`dente_sec_${key}`);
+	await deleteSecureToken(await buildSecureTokenDeps(), key);
 	return { success: true };
 }
 
