@@ -1,4 +1,4 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db } from "./client.js";
 import { withTenantWriteCtx, type TenantDb } from "./rls.js";
 import { patientArchiveReasonsAndBlacklists, patients } from "./schema.js";
@@ -8,6 +8,39 @@ import {
 } from "../services/patients/duplicateDetection.js";
 
 export const inMemoryBlacklist = new Set<string>();
+
+/**
+ * S57/Q3: тёзки в чёрном списке — для ревью перед явным подтверждением из UI.
+ *
+ * Снятие запрета выполняется строго по patient_id (см. setPatientArchiveStatusInDb).
+ * Если администратор хочет снять запрет ещё и по имени (человек завёл новую
+ * карту), UI обязан показать список тёзок с активным запретом и получить
+ * явное подтверждение — эта функция возвращает такой список. Она ТОЛЬКО читает:
+ * ни одна строка здесь не удаляется.
+ */
+export async function findBlacklistNamesakesInDb(
+	orgId: string,
+	patientName: string,
+	excludePatientId: string,
+	tx: TenantDb,
+) {
+	return tx
+		.select({
+			patientId: patientArchiveReasonsAndBlacklists.patientId,
+			patientName: patientArchiveReasonsAndBlacklists.patientName,
+			archiveReason: patientArchiveReasonsAndBlacklists.archiveReason,
+			blacklistReason: patientArchiveReasonsAndBlacklists.blacklistReason,
+		})
+		.from(patientArchiveReasonsAndBlacklists)
+		.where(
+			and(
+				eq(patientArchiveReasonsAndBlacklists.organizationId, orgId),
+				eq(patientArchiveReasonsAndBlacklists.patientName, patientName),
+				eq(patientArchiveReasonsAndBlacklists.isBlacklisted, true),
+				ne(patientArchiveReasonsAndBlacklists.patientId, excludePatientId),
+			),
+		);
+}
 
 export async function getPatientArchiveReasonsAndBlacklistsFromDb(
 	orgId: string,
@@ -237,18 +270,18 @@ export async function setPatientArchiveStatusInDb(
 			});
 			inMemoryBlacklist.add(`${orgId}:${patientId}`);
 		} else {
+			// S57/Q3: снятие запрета — СТРОГО по patient_id. Раньше здесь стоял
+			// OR patient_name = ФИО: у двух однофамильцев (модуль сам ловит их
+			// fuzzy-порогом 0.85) снятие блокировки одного молча разблокировало
+			// второго — а чёрный список это защита персонала. Удаление по имени
+			// допускается только через явное подтверждение из UI с ревью списка
+			// тёзок: findBlacklistNamesakesInDb + адресная передача их id.
 			await tx
 				.delete(patientArchiveReasonsAndBlacklists)
 				.where(
 					and(
 						eq(patientArchiveReasonsAndBlacklists.organizationId, orgId),
-						or(
-							eq(patientArchiveReasonsAndBlacklists.patientId, patientId),
-							eq(
-								patientArchiveReasonsAndBlacklists.patientName,
-								patientName || "",
-							),
-						),
+						eq(patientArchiveReasonsAndBlacklists.patientId, patientId),
 					),
 				);
 			await tx
