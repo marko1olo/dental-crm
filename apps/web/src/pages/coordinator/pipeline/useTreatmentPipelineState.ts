@@ -229,7 +229,7 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 		{ planId: string },
 		z.infer<typeof pipelineActionResponseSchema>
 	>({
-		endpoint: (input) => `/api/v1/treatment-plans/${input.planId}/create-budget-link`,
+		endpoint: (input) => `/api/treatment-plans/${input.planId}/create-budget-link`,
 		method: "POST",
 		responseSchema: pipelineActionResponseSchema,
 		invalidates: () => [clinicQueryKeys.treatmentPlans.all(activeOrgId)],
