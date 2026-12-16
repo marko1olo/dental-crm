@@ -566,6 +566,16 @@ jobs:
       - name: 'db:migrate'
         run: npm run db:migrate
 
+      # ГЕЙТ ЗАМКНУТОСТИ API (05C): сироты маршрутов и дублирующие fetch().
+      # До этого шага гейт был только ручным и краснел с d26ead0c (324 > 323),
+      # никем не замеченный: в CI, lint и check:ready он не входил вовсе.
+      # Здесь apps/api/dist уже собран (шагом выше) и база поднята, поэтому
+      # --live реально сверяет статический разбор с живой таблицей Fastify.
+      # Шаг блокирующий: код возврата храповика (KNOWN_DEAD_ROUTES +
+      # MAX_MULTIPLE_IMPLEMENTATIONS) и есть исход шага.
+      - name: 'check:route-callers --live (сироты маршрутов и дубли fetch)'
+        run: npm run check:route-callers -- --live
+
       # smoke:all не запускает smoke:schedule-configuration: тот начинается с
       # `npm run db:reset-seed`, а runner отбирает только команды, начинающиеся
       # с `node `. Разрушительный сид в CI не выполняется — проверено чтением
