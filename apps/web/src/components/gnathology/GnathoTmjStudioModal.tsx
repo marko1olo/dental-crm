@@ -20,7 +20,12 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteCheckbox } from "../ui/DenteCheckbox";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteSelect } from "../ui/DenteSelect";
 import { DenteSegmented } from "../ui/DenteSegmented";
+import { DenteSlider } from "../ui/DenteSlider";
+import { DenteTextarea } from "../ui/DenteTextarea";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 
 export interface GnathoTmjStudioModalProps {
@@ -382,34 +387,24 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 							<span>Сустав и открывание рта</span>
 						</h4>
 						<div className="grid grid-cols-2 gap-2.5 text-xs">
-							<label className="space-y-1">
-								<span className="text-[var(--ink-muted)]">Открывание рта (мм)</span>
-								<input
-									type="number"
-									min={0}
-									max={90}
-									value={maxOpeningMm}
-									onChange={(e) => setMaxOpeningMm(Number(e.target.value))}
-									className="w-full h-9 max-md:h-11 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-semibold tabular-nums text-[var(--ink)]"
-								/>
-							</label>
-							<label className="space-y-1">
-								<span className="text-[var(--ink-muted)]">Траектория</span>
-								<select
-									value={trajectory}
-									onChange={(e) => {
-										const matched = TRAJECTORY_OPTIONS.find((opt) => opt.value === e.target.value);
-										if (matched) setTrajectory(matched.value);
-									}}
-									className="w-full h-9 max-md:h-11 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-								>
-									{TRAJECTORY_OPTIONS.map((opt) => (
-										<option key={opt.value} value={opt.value}>
-											{opt.label}
-										</option>
-									))}
-								</select>
-							</label>
+							<DenteInput
+								label="Открывание рта (мм)"
+								type="number"
+								min={0}
+								max={90}
+								value={maxOpeningMm}
+								onChange={(e) => setMaxOpeningMm(Number(e.target.value))}
+								className="w-full h-9 max-md:h-11 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-semibold tabular-nums text-[var(--ink)]"
+							/>
+							<DenteSelect
+								label="Траектория"
+								value={trajectory}
+								onChange={(next) => {
+									const matched = TRAJECTORY_OPTIONS.find((opt) => opt.value === next);
+									if (matched) setTrajectory(matched.value);
+								}}
+								options={TRAJECTORY_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+							/>
 						</div>
 
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
@@ -451,20 +446,16 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 							))}
 						</div>
 
-						<label className="block text-xs text-[var(--ink-muted)] pt-1">
-							Уровень боли (0–10):{" "}
-							<span className="font-semibold tabular-nums text-[var(--ink)]">
-								{vasPainScore} из 10
-							</span>
-							<input
-								type="range"
+						<div className="pt-1">
+							<DenteSlider
+								label="Уровень боли (0–10)"
+								formatValue={(value) => `${value} из 10`}
 								min={0}
 								max={10}
 								value={vasPainScore}
-								onChange={(e) => setVasPainScore(Number(e.target.value))}
-								className="w-full accent-[var(--primary)] mt-1"
+								onChange={setVasPainScore}
 							/>
-						</label>
+						</div>
 					</section>
 
 					{/* Block 2: Muscle Palpation Map (Compact 5-row Left/Right table) */}
@@ -529,18 +520,14 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 								Окклюзия и центральное соотношение
 							</h4>
 							<div className="flex items-center gap-1.5">
-								<select
-									aria-label="Зуб для окклюзионного контакта"
-									value={newContactTooth}
-									onChange={(e) => setNewContactTooth(e.target.value)}
-									className="h-8 max-md:h-11 pl-2.5 pr-8 min-w-[100px] rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold tabular-nums text-[var(--ink)]"
-								>
-									{OCCLUSAL_FDI_OPTIONS.map((fdi) => (
-										<option key={fdi} value={fdi}>
-											Зуб {fdi}
-										</option>
-									))}
-								</select>
+								<div className="min-w-[100px] shrink-0">
+									<DenteSelect
+										ariaLabel="Зуб для окклюзионного контакта"
+										value={newContactTooth}
+										onChange={(next) => setNewContactTooth(next)}
+										options={OCCLUSAL_FDI_OPTIONS.map((fdi) => ({ value: fdi, label: `Зуб ${fdi}` }))}
+									/>
+								</div>
 								<DenteButton
 									type="button"
 									variant="ghost"
@@ -587,7 +574,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 							))}
 						</div>
 
-						<textarea
+						<DenteTextarea
 							rows={2}
 							value={centricNote}
 							onChange={(e) => setCentricNote(e.target.value)}
@@ -641,15 +628,11 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 							})}
 						</div>
 
-						<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
-							<input
-								type="checkbox"
-								checked={createLabOrder}
-								onChange={(e) => setCreateLabOrder(e.target.checked)}
-								className="rounded border-[var(--line)] accent-[var(--primary)]"
-							/>
-							<span>Создать наряд в зуботехническую лабораторию</span>
-						</label>
+						<DenteCheckbox
+							checked={createLabOrder}
+							onChange={(e) => setCreateLabOrder(e.target.checked)}
+							label="Создать наряд в зуботехническую лабораторию"
+						/>
 
 						<div className="rounded-lg bg-[var(--paper-soft)]/70 p-2.5 space-y-1.5">
 							<div className="flex items-center justify-between text-xs">
