@@ -208,8 +208,7 @@ CREATE POLICY "tenant_isolation" ON "public"."doctor_clinical_style_profiles"
 		)
 	)
 	WITH CHECK (
-		current_setting('app.superuser_bypass', true) = 'on'
-		OR (
+		(
 			NULLIF(current_setting('app.current_tenant', true), '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 			AND "organization_id" = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 		)
@@ -231,8 +230,7 @@ CREATE POLICY "tenant_isolation" ON "public"."radiology_ai_feedback"
 		)
 	)
 	WITH CHECK (
-		current_setting('app.superuser_bypass', true) = 'on'
-		OR (
+		(
 			NULLIF(current_setting('app.current_tenant', true), '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 			AND "organization_id" = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 		)
@@ -254,8 +252,7 @@ CREATE POLICY "tenant_isolation" ON "public"."ai_action_undo_ledger"
 		)
 	)
 	WITH CHECK (
-		current_setting('app.superuser_bypass', true) = 'on'
-		OR (
+		(
 			NULLIF(current_setting('app.current_tenant', true), '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 			AND "organization_id" = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 		)
@@ -277,8 +274,7 @@ CREATE POLICY "tenant_isolation" ON "public"."visit_ambient_evidence"
 		)
 	)
 	WITH CHECK (
-		current_setting('app.superuser_bypass', true) = 'on'
-		OR (
+		(
 			NULLIF(current_setting('app.current_tenant', true), '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 			AND "organization_id" = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 		)
