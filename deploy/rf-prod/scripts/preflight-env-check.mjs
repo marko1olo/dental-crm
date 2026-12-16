@@ -49,6 +49,12 @@ export const SECRET_SPECS = [
 	{ name: "RELAY_AUTH_TOKEN", minLength: 32, minEntropyBitsPerChar: 3.0 },
 	{ name: "CONTROL_PLANE_ADMIN_SECRET", minLength: 32, minEntropyBitsPerChar: 3.0 },
 	{ name: "WALG_LIBSODIUM_KEY_HEX", minLength: 64, minEntropyBitsPerChar: 3.0, hexOnly: true },
+	// S77/D6: the LAN wildcard (*.lan.dentecrm.ru) TLS chain is DNS-01 only —
+	// an empty/weak token surfaces as an ACME order failure at renewal time.
+	// docker-compose.prod.yml now fails closed on it too. Selectel/Timeweb API
+	// tokens are long opaque strings; the bar here is presence + minimal
+	// strength, not a format check (providers change token shapes).
+	{ name: "RU_DNS_API_TOKEN", minLength: 16, minEntropyBitsPerChar: 2.5 },
 	{ name: "AWS_ACCESS_KEY_ID", minLength: 12, minEntropyBitsPerChar: 2.5 },
 	{ name: "AWS_SECRET_ACCESS_KEY", minLength: 24, minEntropyBitsPerChar: 3.0 },
 	{ name: "ED25519_MANIFEST_PUBLIC_KEY_B64", minLength: 32, minEntropyBitsPerChar: 3.0 },

@@ -71,6 +71,7 @@ function makeValidProdEnv() {
 		RELAY_AUTH_TOKEN: makeHighEntropyHex(32),
 		CONTROL_PLANE_ADMIN_SECRET: makeHighEntropyHex(32),
 		WALG_LIBSODIUM_KEY_HEX: makeHighEntropyHex(32),
+		RU_DNS_API_TOKEN: crypto.randomBytes(24).toString("hex"),
 		AWS_ENDPOINT: "https://s3.ru-1.storage.selcloud.ru",
 		AWS_ACCESS_KEY_ID: makeHighEntropyHex(12),
 		AWS_SECRET_ACCESS_KEY: makeHighEntropyHex(24),
@@ -166,6 +167,22 @@ describe("W27 RF Production Preflight Gate (preflight-env-check.mjs)", () => {
 		assert.equal(withForeignS3.ok, false);
 		assert.equal(
 			withForeignS3.errors.some((e) => e.code === "FOREIGN_S3_ENDPOINT_FORBIDDEN"),
+			true,
+		);
+
+		// S77/D6: missing or weak RU_DNS_API_TOKEN must fail the gate (LAN
+		// wildcard TLS is DNS-01 only — a bad token surfaces at ACME renewal).
+		const { RU_DNS_API_TOKEN: _omit, ...withoutDnsToken } = base;
+		const withMissingDnsToken = validateProductionEnv(withoutDnsToken);
+		assert.equal(withMissingDnsToken.ok, false);
+		assert.equal(
+			withMissingDnsToken.errors.some((e) => e.key === "RU_DNS_API_TOKEN" && e.code === "MISSING_SECRET"),
+			true,
+		);
+		const withWeakDnsToken = validateProductionEnv({ ...base, RU_DNS_API_TOKEN: "tok" });
+		assert.equal(withWeakDnsToken.ok, false);
+		assert.equal(
+			withWeakDnsToken.errors.some((e) => e.key === "RU_DNS_API_TOKEN" && e.code === "SECRET_TOO_SHORT"),
 			true,
 		);
 	});
@@ -294,5 +311,27 @@ describe("W27 External Foreign CDN Gate (check-external-cdn.mjs)", () => {
 			`Unexpected external CDN references in repo web assets: ${JSON.stringify(report.violations)}`,
 		);
 		assert.equal(report.scannedFiles >= 1, true);
+	});
+
+	it("6. S77/D10: forbidden hosts match as exact domains — merged-host names pass, subdomains and dot look-alikes fail", () => {
+		// Hosts MERGED into longer names must NOT be flagged (old regex matched
+		// any [a-z0-9.-]* prefix glued to the forbidden host)
+		assert.deepEqual(scanHtmlOrAssetContent('<script src="https://mygithub.com/x.js"></script>', "x.html"), []);
+		assert.deepEqual(scanHtmlOrAssetContent('<script src="https://notunpkg.com/x.js"></script>', "x.html"), []);
+
+		// Subdomains of forbidden hosts ARE flagged
+		const subHits = scanHtmlOrAssetContent('<script src="https://cdn.jsdelivr.net/npm/x"></script>', "x.html");
+		assert.equal(subHits.length, 1);
+		assert.equal(subHits[0].host, "cdn.jsdelivr.net");
+
+		// Most-specific host wins the report (cdnjs.cloudflare.com, not cloudflare.com)
+		const cdnjsHits = scanHtmlOrAssetContent('<script src="https://cdnjs.cloudflare.com/x.js"></script>', "x.html");
+		assert.equal(cdnjsHits.length, 1);
+		assert.equal(cdnjsHits[0].host, "cdnjs.cloudflare.com");
+
+		// Dot look-alikes (github.com.evil.io) stay flagged — conservative gate
+		const lookalike = scanHtmlOrAssetContent('<a href="https://github.com.evil.io/steal">x</a>', "x.html");
+		assert.equal(lookalike.length, 1);
+		assert.equal(lookalike[0].host, "github.com");
 	});
 });
