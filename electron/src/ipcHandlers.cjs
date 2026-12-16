@@ -109,6 +109,8 @@ const {
 const { ensureClinicLanTlsFiles } = require("./lanTlsAndDiscovery.cjs");
 const { createWarmStandbySyncDaemon } = require("./warmStandbySyncDaemon.cjs");
 const { createBranchCacheLeaseDaemon } = require("./branchCacheLeaseDaemon.cjs");
+const { createValidatedHandle } = require("./ipcValidation.cjs");
+const { ipcSchemas } = require("./ipcSchemas.cjs");
 
 function registerIpcHandlers({
 	ipcMain,
@@ -126,6 +128,7 @@ function registerIpcHandlers({
 	getBranchLeaseDaemon,
 } = {}) {
 	if (!ipcMain) return;
+	const { validatedHandle } = createValidatedHandle({ ipcMain });
 	let fallbackStandbyDaemon = null;
 	let fallbackBranchLeaseDaemon = null;
 	const resolveStandbyDaemon = (overrides = {}) => {
@@ -159,144 +162,327 @@ function registerIpcHandlers({
 		return fallbackBranchLeaseDaemon;
 	};
 
-	ipcMain.handle("dente:list-serial-ports", async () => await getWindowsSerialPorts());
-	ipcMain.handle("dente:list-twain-devices", async () => await getTwainDevices());
-	ipcMain.handle("dente:acquire-twain-image", async (_event, deviceId) => await acquireTwainImage(deviceId));
-	ipcMain.handle("dente:validate-hot-folder", async (_event, folderPath) => await validateHotFolderPath(folderPath));
+	validatedHandle(
+		"dente:list-serial-ports",
+		ipcSchemas["dente:list-serial-ports"],
+		async () => await getWindowsSerialPorts());
+	validatedHandle(
+		"dente:list-twain-devices",
+		ipcSchemas["dente:list-twain-devices"],
+		async () => await getTwainDevices());
+	validatedHandle(
+		"dente:acquire-twain-image",
+		ipcSchemas["dente:acquire-twain-image"],
+		async (deviceId) => await acquireTwainImage(deviceId));
+	validatedHandle(
+		"dente:validate-hot-folder",
+		ipcSchemas["dente:validate-hot-folder"],
+		async (folderPath) => await validateHotFolderPath(folderPath));
 
-	ipcMain.handle("dente:detect-dental-hardware", async () => detectInstalledDentalHardware());
-	ipcMain.handle("dente:get-dental-hardware-presets", async () => DENTAL_HARDWARE_PRESETS);
-	ipcMain.handle("dente:launch-slida-export", async (_event, params) => launchSlidaExport(params || {}));
-	ipcMain.handle("dente:launch-vdds-export", async (_event, params) => launchVddsExport(params || {}));
-	ipcMain.handle("dente:launch-cli-bridge", async (_event, params) => await launchCliBridge(params || {}));
-	ipcMain.handle("dente:parse-slida-response", async (_event, content) => parseSlidaResponse(content || ""));
-	ipcMain.handle("dente:parse-vdds-response", async (_event, content) => parseVddsMediaResponse(content || ""));
-	ipcMain.handle("dente:get-photo-protocol-slots", async () => DENTAL_PHOTO_PROTOCOL_12);
-	ipcMain.handle("dente:match-photo-protocol-slot", async (_event, fileName) => matchPhotoProtocolSlot(fileName || ""));
-	ipcMain.handle("dente:parse-hot-folder-metadata", async (_event, { fileName, targetPath } = {}) => {
+	validatedHandle(
+		"dente:detect-dental-hardware",
+		ipcSchemas["dente:detect-dental-hardware"],
+		async () => detectInstalledDentalHardware());
+	validatedHandle(
+		"dente:get-dental-hardware-presets",
+		ipcSchemas["dente:get-dental-hardware-presets"],
+		async () => DENTAL_HARDWARE_PRESETS);
+	validatedHandle(
+		"dente:launch-slida-export",
+		ipcSchemas["dente:launch-slida-export"],
+		async (params) => launchSlidaExport(params || {}));
+	validatedHandle(
+		"dente:launch-vdds-export",
+		ipcSchemas["dente:launch-vdds-export"],
+		async (params) => launchVddsExport(params || {}));
+	validatedHandle(
+		"dente:launch-cli-bridge",
+		ipcSchemas["dente:launch-cli-bridge"],
+		async (params) => await launchCliBridge(params || {}));
+	validatedHandle(
+		"dente:parse-slida-response",
+		ipcSchemas["dente:parse-slida-response"],
+		async (content) => parseSlidaResponse(content || ""));
+	validatedHandle(
+		"dente:parse-vdds-response",
+		ipcSchemas["dente:parse-vdds-response"],
+		async (content) => parseVddsMediaResponse(content || ""));
+	validatedHandle(
+		"dente:get-photo-protocol-slots",
+		ipcSchemas["dente:get-photo-protocol-slots"],
+		async () => DENTAL_PHOTO_PROTOCOL_12);
+	validatedHandle(
+		"dente:match-photo-protocol-slot",
+		ipcSchemas["dente:match-photo-protocol-slot"],
+		async (fileName) => matchPhotoProtocolSlot(fileName || ""));
+	validatedHandle(
+		"dente:parse-hot-folder-metadata",
+		ipcSchemas["dente:parse-hot-folder-metadata"],
+		async ({ fileName, targetPath } = {}) => {
 		return parseHotFolderFilenameMetadata(fileName, targetPath);
 	});
 
-	ipcMain.handle("dente:list-printers", async () => await getSystemPrinters(getMainWindow));
-	ipcMain.handle("dente:print-thermal-label", async (_event, params) => await printThermalLabel(params));
-	ipcMain.handle("dente:print-escpos-receipt", async (_event, params) => await printEscPosReceipt(params));
-	ipcMain.handle("dente:print-fiscal-receipt-tcp", async (_event, params) => await printFiscalReceiptTcpSocket(params));
-	ipcMain.handle("dente:check-kkt-status-tcp", async (_event, params) => await checkKktStatusTcpSocket(params));
-	ipcMain.handle("dente:print-atol10-fiscal-receipt", async (_event, params) => await printAtol10FiscalReceipt(params));
-	ipcMain.handle("dente:print-shtrih-fiscal-receipt", async (_event, params) => await printShtrihMFiscalReceipt(params));
-	ipcMain.handle("dente:print-document-silent", async (_event, params) => await printDocumentSilent(params));
+	validatedHandle(
+		"dente:list-printers",
+		ipcSchemas["dente:list-printers"],
+		async () => await getSystemPrinters(getMainWindow));
+	validatedHandle(
+		"dente:print-thermal-label",
+		ipcSchemas["dente:print-thermal-label"],
+		async (params) => await printThermalLabel(params));
+	validatedHandle(
+		"dente:print-escpos-receipt",
+		ipcSchemas["dente:print-escpos-receipt"],
+		async (params) => await printEscPosReceipt(params));
+	validatedHandle(
+		"dente:print-fiscal-receipt-tcp",
+		ipcSchemas["dente:print-fiscal-receipt-tcp"],
+		async (params) => await printFiscalReceiptTcpSocket(params));
+	validatedHandle(
+		"dente:check-kkt-status-tcp",
+		ipcSchemas["dente:check-kkt-status-tcp"],
+		async (params) => await checkKktStatusTcpSocket(params));
+	validatedHandle(
+		"dente:print-atol10-fiscal-receipt",
+		ipcSchemas["dente:print-atol10-fiscal-receipt"],
+		async (params) => await printAtol10FiscalReceipt(params));
+	validatedHandle(
+		"dente:print-shtrih-fiscal-receipt",
+		ipcSchemas["dente:print-shtrih-fiscal-receipt"],
+		async (params) => await printShtrihMFiscalReceipt(params));
+	validatedHandle(
+		"dente:print-document-silent",
+		ipcSchemas["dente:print-document-silent"],
+		async (params) => await printDocumentSilent(params));
 
-	ipcMain.handle("dente:watch-dicom-folder", async (_event, { folderPath, callbackId } = {}) => {
+	validatedHandle(
+		"dente:watch-dicom-folder",
+		ipcSchemas["dente:watch-dicom-folder"],
+		async ({ folderPath, callbackId } = {}) => {
 		return setupDicomFolderWatch(folderPath, callbackId, getMainWindow);
 	});
-	ipcMain.handle("dente:unwatch-dicom-folder", async (_event, { folderPath } = {}) => {
+	validatedHandle(
+		"dente:unwatch-dicom-folder",
+		ipcSchemas["dente:unwatch-dicom-folder"],
+		async ({ folderPath } = {}) => {
 		return unwatchDicomFolder(folderPath);
 	});
 
-	ipcMain.handle("dente:toggle-fullscreen", async (_event, flag) => toggleFullScreen(flag));
-	ipcMain.handle("dente:toggle-kiosk", async (_event, flag) => toggleKioskMode(flag));
-	ipcMain.handle("dente:get-window-state", async () => getWindowState());
+	validatedHandle(
+		"dente:toggle-fullscreen",
+		ipcSchemas["dente:toggle-fullscreen"],
+		async (flag) => toggleFullScreen(flag));
+	validatedHandle(
+		"dente:toggle-kiosk",
+		ipcSchemas["dente:toggle-kiosk"],
+		async (flag) => toggleKioskMode(flag));
+	validatedHandle(
+		"dente:get-window-state",
+		ipcSchemas["dente:get-window-state"],
+		async () => getWindowState());
 
-	ipcMain.handle("dente:get-local-server-status", async () => await getLocalServerStatus());
-	ipcMain.handle("dente:get-loopback-url", async () => ({ loopbackUrl: getLoopbackBaseUrl() }));
-	ipcMain.handle("dente:get-startup-progress", async () => getStartupProgress());
-	ipcMain.handle("dente:switch-local-database-mode", async (_event, mode) => await switchLocalDatabaseMode(mode));
+	validatedHandle(
+		"dente:get-local-server-status",
+		ipcSchemas["dente:get-local-server-status"],
+		async () => await getLocalServerStatus());
+	validatedHandle(
+		"dente:get-loopback-url",
+		ipcSchemas["dente:get-loopback-url"],
+		async () => ({ loopbackUrl: getLoopbackBaseUrl() }));
+	validatedHandle(
+		"dente:get-startup-progress",
+		ipcSchemas["dente:get-startup-progress"],
+		async () => getStartupProgress());
+	validatedHandle(
+		"dente:switch-local-database-mode",
+		ipcSchemas["dente:switch-local-database-mode"],
+		async (mode) => await switchLocalDatabaseMode(mode));
 
-	ipcMain.handle("dente:get-vault-status", async () => {
+	validatedHandle(
+		"dente:get-vault-status",
+		ipcSchemas["dente:get-vault-status"],
+		async () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return getVaultStatus({ userDataDir });
 	});
-	ipcMain.handle("dente:export-recovery-key", async (_event, options) => {
+	validatedHandle(
+		"dente:export-recovery-key",
+		ipcSchemas["dente:export-recovery-key"],
+		async (options) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return exportOneTimeRecoveryKey({ ...(options || {}), userDataDir });
 	});
-	ipcMain.handle("dente:restore-recovery-key", async (_event, recoveryInput) => {
+	validatedHandle(
+		"dente:restore-recovery-key",
+		ipcSchemas["dente:restore-recovery-key"],
+		async (recoveryInput) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return restoreClinicEncryptionKeyFromRecovery(recoveryInput, { userDataDir });
 	});
 
-	ipcMain.handle("dente:discover-lan-servers", async (_event, options) => {
+	validatedHandle(
+		"dente:discover-lan-servers",
+		ipcSchemas["dente:discover-lan-servers"],
+		async (options) => {
 		const servers = await probeLanServersViaUdp(options || {});
 		const interfaces = getLocalPhysicalLanAddresses();
 		return { servers, interfaces };
 	});
-	ipcMain.handle("dente:probe-lan-server", async (_event, baseUrl) => await probeClinicDiscoveryEndpoint(baseUrl));
+	validatedHandle(
+		"dente:probe-lan-server",
+		ipcSchemas["dente:probe-lan-server"],
+		async (baseUrl) => await probeClinicDiscoveryEndpoint(baseUrl));
 
-	ipcMain.handle("dente:run-vault-backup", async (_event, options) => {
+	validatedHandle(
+		"dente:run-vault-backup",
+		ipcSchemas["dente:run-vault-backup"],
+		async (options) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return await runVaultBackupCycle({ ...(options || {}), userDataDir });
 	});
-	ipcMain.handle("dente:list-vault-backups", async (_event, options) => {
+	validatedHandle(
+		"dente:list-vault-backups",
+		ipcSchemas["dente:list-vault-backups"],
+		async (options) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return await listVaultBackups({ ...(options || {}), userDataDir });
 	});
 
-	ipcMain.handle("dente:check-for-updates", async () => await checkForDesktopUpdates());
-	ipcMain.handle("dente:install-update", async () => await installDesktopUpdate());
-	ipcMain.handle("dente:get-update-recovery-status", async () => {
+	validatedHandle(
+		"dente:check-for-updates",
+		ipcSchemas["dente:check-for-updates"],
+		async () => await checkForDesktopUpdates());
+	validatedHandle(
+		"dente:install-update",
+		ipcSchemas["dente:install-update"],
+		async () => await installDesktopUpdate());
+	validatedHandle(
+		"dente:get-update-recovery-status",
+		ipcSchemas["dente:get-update-recovery-status"],
+		async () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return getLastUpdateRecoveryReport(userDataDir);
 	});
 
-	ipcMain.handle("dente:detect-installed-ct-viewers", async () => await detectInstalledCtViewers());
-	ipcMain.handle("dente:launch-external-ct-viewer", async (_event, params) => {
+	validatedHandle(
+		"dente:detect-installed-ct-viewers",
+		ipcSchemas["dente:detect-installed-ct-viewers"],
+		async () => await detectInstalledCtViewers());
+	validatedHandle(
+		"dente:launch-external-ct-viewer",
+		ipcSchemas["dente:launch-external-ct-viewer"],
+		async (params) => {
 		return await launchExternalCtViewer({ ...(params || {}), getLoopbackBaseUrl, getMainWindow });
 	});
-	ipcMain.handle("dente:scan-downloads-for-ct", async (_event, options) => await scanDownloadsForCt(options));
-	ipcMain.handle("dente:open-cbct-popout-window", async (_event, params) => {
+	validatedHandle(
+		"dente:scan-downloads-for-ct",
+		ipcSchemas["dente:scan-downloads-for-ct"],
+		async (options) => await scanDownloadsForCt(options));
+	validatedHandle(
+		"dente:open-cbct-popout-window",
+		ipcSchemas["dente:open-cbct-popout-window"],
+		async (params) => {
 		return await openCbctPopoutWindow({ ...(params || {}), getLoopbackBaseUrl, getMainWindow });
 	});
 
-	ipcMain.handle("dente:migration-discover-local-crms", async (_event, options) => {
+	validatedHandle(
+		"dente:migration-discover-local-crms",
+		ipcSchemas["dente:migration-discover-local-crms"],
+		async (options) => {
 		return await discoverLocalCrms(options || {});
 	});
-	ipcMain.handle("dente:migration-probe-connection", async (_event, params) => {
+	validatedHandle(
+		"dente:migration-probe-connection",
+		ipcSchemas["dente:migration-probe-connection"],
+		async (params) => {
 		return await probeDatabaseConnection(params || {});
 	});
-	ipcMain.handle("dente:migration-restore-bak-localdb", async (_event, params) => {
+	validatedHandle(
+		"dente:migration-restore-bak-localdb",
+		ipcSchemas["dente:migration-restore-bak-localdb"],
+		async (params) => {
 		return await restoreBakLocalDb(params || {});
 	});
-	ipcMain.handle("dente:migration-extract-to-local-ndjson", async (_event, params) => {
+	validatedHandle(
+		"dente:migration-extract-to-local-ndjson",
+		ipcSchemas["dente:migration-extract-to-local-ndjson"],
+		async (params) => {
 		return await extractToLocalNdjson(params || {});
 	});
-	ipcMain.handle("dente:migration-scan-imaging-root", async (_event, params) => {
+	validatedHandle(
+		"dente:migration-scan-imaging-root",
+		ipcSchemas["dente:migration-scan-imaging-root"],
+		async (params) => {
 		return await scanImagingRoot(params || {});
 	});
 
-	ipcMain.handle("dente:pick-directory-dialog", async (_event, options) => {
+	validatedHandle(
+		"dente:pick-directory-dialog",
+		ipcSchemas["dente:pick-directory-dialog"],
+		async (options) => {
 		return await pickDirectoryDialog(options || {}, { dialog, getMainWindow });
 	});
-	ipcMain.handle("dente:get-workstation-identity", async () => {
+	validatedHandle(
+		"dente:get-workstation-identity",
+		ipcSchemas["dente:get-workstation-identity"],
+		async () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return await getWorkstationIdentity({ userDataDir });
 	});
-	ipcMain.handle("dente:save-workstation-local-config", async (_event, patch) => {
+	validatedHandle(
+		"dente:save-workstation-local-config",
+		ipcSchemas["dente:save-workstation-local-config"],
+		async (patch) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return await saveWorkstationLocalConfig(patch || {}, { userDataDir });
 	});
-	ipcMain.handle("dente:detect-local-legacy-crms", async (_event, options) => {
+	validatedHandle(
+		"dente:detect-local-legacy-crms",
+		ipcSchemas["dente:detect-local-legacy-crms"],
+		async (options) => {
 		return await detectLocalLegacyCrms(options || {});
 	});
-	ipcMain.handle("dente:export-recovery-key-sheet", async (_event, options) => {
+	validatedHandle(
+		"dente:export-recovery-key-sheet",
+		ipcSchemas["dente:export-recovery-key-sheet"],
+		async (options) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return exportRecoveryKeySheet(options || {}, { userDataDir });
 	});
 
-	ipcMain.handle("dente:scan-external-ct-media", async (_event, params) => {
+	validatedHandle(
+		"dente:scan-external-ct-media",
+		ipcSchemas["dente:scan-external-ct-media"],
+		async (params) => {
 		return await scanExternalCtMediaDirectory(params?.rootPath, params || {});
 	});
-	ipcMain.handle("dente:execute-pos-terminal", async (_event, params) => {
+	validatedHandle(
+		"dente:execute-pos-terminal",
+		ipcSchemas["dente:execute-pos-terminal"],
+		async (params) => {
 		return await executePosTerminalCommand(params?.command || params, params?.config || {});
 	});
-	ipcMain.handle("dente:second-display-get-displays", async () => getAvailableDisplaysSafe());
-	ipcMain.handle("dente:second-display-update", async (_event, params) => {
+	validatedHandle(
+		"dente:second-display-get-displays",
+		ipcSchemas["dente:second-display-get-displays"],
+		async () => getAvailableDisplaysSafe());
+	validatedHandle(
+		"dente:second-display-update",
+		ipcSchemas["dente:second-display-update"],
+		async (params) => {
 		if (params?.reset) {
 			return resetSecondDisplayToIdle(params.clinicBrandTitle);
 		}
 		return updateSecondDisplayScene(params?.scene || params || {}, { patientId: params?.patientId });
 	});
-	ipcMain.handle("dente:second-display-get-state", async () => getSecondDisplayScene());
-	ipcMain.handle("dente:run-self-healing", async (_event, params) => {
+	validatedHandle(
+		"dente:second-display-get-state",
+		ipcSchemas["dente:second-display-get-state"],
+		async () => getSecondDisplayScene());
+	validatedHandle(
+		"dente:run-self-healing",
+		ipcSchemas["dente:run-self-healing"],
+		async (params) => {
 		const context = params?.context || {};
 		const deps = {};
 		if (context.kktHost && context.kktPort) {
@@ -315,7 +501,10 @@ function registerIpcHandlers({
 		}
 		return await runSelfHealingActions(params?.actions || [], context, deps);
 	});
-	ipcMain.handle("dente:build-support-bundle", async (_event, params) => {
+	validatedHandle(
+		"dente:build-support-bundle",
+		ipcSchemas["dente:build-support-bundle"],
+		async (params) => {
 		const buf = await buildAnonymizedSupportBundleBuffer(params || {});
 		return {
 			zipBase64: buf.toString("base64"),
@@ -323,7 +512,10 @@ function registerIpcHandlers({
 			filename: "dente-diag.zip",
 		};
 	});
-	ipcMain.handle("dente:save-sealed-ai-key", async (_event, params) => {
+	validatedHandle(
+		"dente:save-sealed-ai-key",
+		ipcSchemas["dente:save-sealed-ai-key"],
+		async (params) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return saveSealedAiProviderKey(params || {}, {
 			userDataDir,
@@ -331,7 +523,10 @@ function registerIpcHandlers({
 			cryptoBackend,
 		});
 	});
-	ipcMain.handle("dente:delete-sealed-ai-key", async (_event, providerId) => {
+	validatedHandle(
+		"dente:delete-sealed-ai-key",
+		ipcSchemas["dente:delete-sealed-ai-key"],
+		async (providerId) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return deleteSealedAiProviderKey(providerId, {
 			userDataDir,
@@ -339,7 +534,10 @@ function registerIpcHandlers({
 			cryptoBackend,
 		});
 	});
-	ipcMain.handle("dente:get-sealed-ai-keys-status", async () => {
+	validatedHandle(
+		"dente:get-sealed-ai-keys-status",
+		ipcSchemas["dente:get-sealed-ai-keys-status"],
+		async () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return getSealedAiProviderKeyStatuses({
 			userDataDir,
@@ -347,14 +545,20 @@ function registerIpcHandlers({
 			cryptoBackend,
 		});
 	});
-	ipcMain.handle("dente:get-stt-storage-info", async () => {
+	validatedHandle(
+		"dente:get-stt-storage-info",
+		ipcSchemas["dente:get-stt-storage-info"],
+		async () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return {
 			storageRootPath: resolveDesktopSttModelsDir(userDataDir),
 			excludedFromBackup: true,
 		};
 	});
-	ipcMain.handle("dente:trigger-ai-manifest-sync", async (_event, params) => {
+	validatedHandle(
+		"dente:trigger-ai-manifest-sync",
+		ipcSchemas["dente:trigger-ai-manifest-sync"],
+		async (params) => {
 		const loopbackUrl = params?.loopbackUrl || getLoopbackBaseUrl();
 		return await triggerLoopbackManifestSync({
 			loopbackUrl,
@@ -362,12 +566,18 @@ function registerIpcHandlers({
 			clinicToken: params?.clinicToken,
 		});
 	});
-	ipcMain.handle("dente:get-boot-slot-state", async () => {
+	validatedHandle(
+		"dente:get-boot-slot-state",
+		ipcSchemas["dente:get-boot-slot-state"],
+		async () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
 		const statePath = path.join(userDataDir, "boot-state.json");
 		return initOrReadBootSlotState(statePath, "1.0.0");
 	});
-	ipcMain.handle("dente:evaluate-upgrade-safety-gate", async (_event, params) => {
+	validatedHandle(
+		"dente:evaluate-upgrade-safety-gate",
+		ipcSchemas["dente:evaluate-upgrade-safety-gate"],
+		async (params) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
 		const statePath = path.join(userDataDir, "boot-state.json");
 		const bootState = initOrReadBootSlotState(statePath, "1.0.0");
@@ -385,7 +595,10 @@ function registerIpcHandlers({
 			quarantinedVersions: bootState.quarantinedVersions || [],
 		});
 	});
-	ipcMain.handle("dente:acquire-resource-lease", async (_event, params) => {
+	validatedHandle(
+		"dente:acquire-resource-lease",
+		ipcSchemas["dente:acquire-resource-lease"],
+		async (params) => {
 		return desktopResourceArbitrator.acquire({
 			workload: String(params?.workload || "cbct_slicer"),
 			holderId: String(params?.holderId || "renderer"),
@@ -393,7 +606,10 @@ function registerIpcHandlers({
 			ttlMs: Number(params?.ttlMs || 30_000),
 		});
 	});
-	ipcMain.handle("dente:ensure-lan-tls", async (_event, params) => {
+	validatedHandle(
+		"dente:ensure-lan-tls",
+		ipcSchemas["dente:ensure-lan-tls"],
+		async (params) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
 		const mat = ensureClinicLanTlsFiles({
 			userDataDir,
@@ -413,22 +629,40 @@ function registerIpcHandlers({
 			leafRefreshed: mat.leafRefreshed,
 		};
 	});
-	ipcMain.handle("dente:warm-standby-status", async () => {
+	validatedHandle(
+		"dente:warm-standby-status",
+		ipcSchemas["dente:warm-standby-status"],
+		async () => {
 		return resolveStandbyDaemon().getStatus();
 	});
-	ipcMain.handle("dente:warm-standby-sync-now", async (_event, params) => {
+	validatedHandle(
+		"dente:warm-standby-sync-now",
+		ipcSchemas["dente:warm-standby-sync-now"],
+		async (params) => {
 		return await resolveStandbyDaemon(params || {}).syncOnce(params || {});
 	});
-	ipcMain.handle("dente:warm-standby-promote", async (_event, params) => {
+	validatedHandle(
+		"dente:warm-standby-promote",
+		ipcSchemas["dente:warm-standby-promote"],
+		async (params) => {
 		return await resolveStandbyDaemon(params || {}).promoteToMainHost(params || {});
 	});
-	ipcMain.handle("dente:branch-lease-status", async () => {
+	validatedHandle(
+		"dente:branch-lease-status",
+		ipcSchemas["dente:branch-lease-status"],
+		async () => {
 		return resolveBranchLeaseDaemon().getLeaseStatus();
 	});
-	ipcMain.handle("dente:branch-lease-refresh", async (_event, params) => {
+	validatedHandle(
+		"dente:branch-lease-refresh",
+		ipcSchemas["dente:branch-lease-refresh"],
+		async (params) => {
 		return await resolveBranchLeaseDaemon(params || {}).refreshLease(params || {});
 	});
-	ipcMain.handle("dente:branch-lease-settle", async (_event, params) => {
+	validatedHandle(
+		"dente:branch-lease-settle",
+		ipcSchemas["dente:branch-lease-settle"],
+		async (params) => {
 		return await resolveBranchLeaseDaemon(params || {}).settlePendingOnReconnect(params || {});
 	});
 }
