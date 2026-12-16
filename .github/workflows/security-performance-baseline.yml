@@ -24,7 +24,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          fetch-depth: 2
+          # Full history: gitleaks-action scans the PR range
+          # `<first-PR-commit>^..<head>`, which requires the base commit to be
+          # present locally. fetch-depth: 2 does not fetch the PR base for a
+          # single-commit branch, so the range is unresolvable and the job dies
+          # with "fatal: ambiguous argument ... unknown revision" (exit 1) —
+          # observed on PR #773 at 7e1756f0.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Scan checked-out source for leaked credentials
