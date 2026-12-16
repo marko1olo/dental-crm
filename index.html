@@ -1076,9 +1076,24 @@
 
 
 <script>
+// SW teardown (canon 08N §4.1): the root page previously registered a rogue
+// cache-first sw.js that fought the canonical 4-strategy app SW. Unregister any
+// still-installed root worker and drop its legacy caches so clients migrate
+// clean; no worker is registered here.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW registration:', err));
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      for (const reg of regs) {
+        if ((reg.active && reg.active.scriptURL.endsWith('/sw.js')) || (reg.installing && reg.installing.scriptURL.endsWith('/sw.js')) || (reg.waiting && reg.waiting.scriptURL.endsWith('/sw.js'))) {
+          reg.unregister().catch(function () {});
+        }
+      }
+    }).catch(function () {});
+    if (typeof caches !== 'undefined' && caches.keys) {
+      caches.keys().then(function (keys) {
+        return Promise.all(keys.filter(function (k) { return k.indexOf('dente-pwa-shell-') === 0; }).map(function (k) { return caches.delete(k); }));
+      }).catch(function () {});
+    }
   });
 }
 </script>
