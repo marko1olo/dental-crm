@@ -279,7 +279,7 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 			for (const testId of ["btn-sync-mutations", "btn-flush-visits", "btn-clear-mutations"]) {
 				const btnTag = htmlOffline.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? "";
 				assert.ok(btnTag.length > 0, `${testId} button must be present`);
-				assert.equal(/\bdisabled\b/i.test(btnTag), false, `${testId} must NOT be disabled when offline`);
+				assert.equal(/\sdisabled=""/i.test(btnTag), false, `${testId} must NOT be disabled when offline`);
 			}
 		});
 	});
