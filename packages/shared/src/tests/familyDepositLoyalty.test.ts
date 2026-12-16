@@ -405,7 +405,7 @@ describe("Round 47: Family Deposit Balances, Loyalty & Multi-Currency Engine", (
 				bankSpreadPercent: 2.0, // +2.0% bank conversion markup
 			});
 
-			assert.equal(withSpread.officialCbrRateRub, 91.5);
+			assert.equal(withSpread.referenceRateRub, 91.5);
 			assert.equal(withSpread.effectiveRateRub, 93.33); // 91.5 * 1.02 = 93.33
 			assert.equal(withSpread.targetAmountDecimal, 980.39); // 91 500 / 93.33 = $980.39
 		});

@@ -432,8 +432,8 @@ export interface ClinicExpensesA4ReportParams {
 export function formatClinicExpensesAndChairCostA4Report(
 	params: ClinicExpensesA4ReportParams,
 ): string {
-	const clinic = params.clinicName ?? "СТОМАТОЛОГИЧЕСКАЯ КЛИНИКА «ДЕНТЕ»";
-	const org = params.organizationName ?? "ООО / ИП СТОМАТОЛОГИЧЕСКАЯ ПРАКТИКА";
+	const clinic = params.clinicName?.trim() || "Наименование клиники не указано";
+	const org = params.organizationName?.trim() || "Наименование организации не указано";
 	const period = params.periodMonthYear ?? new Date().toISOString().slice(0, 7);
 	const auditor = params.auditorName ?? "Финансовый управляющий / Главный врач";
 	const r = params.chairCostResult;

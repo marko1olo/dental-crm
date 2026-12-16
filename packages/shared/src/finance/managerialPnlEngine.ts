@@ -549,7 +549,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 
 	return {
 		period: input.period,
-		clinicName: input.clinicName || "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+		clinicName: input.clinicName?.trim() || "Наименование клиники не указано",
 		grossRevenueRub,
 		departmentRevenue,
 		cashBoxRevenue,

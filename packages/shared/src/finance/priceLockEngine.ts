@@ -276,7 +276,7 @@ export function renderSupplementaryAgreementHtml(draft: SupplementaryAgreementDr
 		<div class="sig-col">
 			<strong>ПАЦИЕНТ (ЗАКАЗЧИК):</strong><br />
 			${esc(draft.patientFullName)}<br />
-			Документ: ${esc(draft.patientPassportOrDoc ?? "Паспорт гражданина РФ")}<br />
+			Документ: ${esc(draft.patientPassportOrDoc || "Документ не указан")}<br />
 			<br />
 			Со стоимостью и объемом согласен:<br />
 			<div class="sig-line"></div>

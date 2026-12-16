@@ -86,7 +86,7 @@ export function renderPassportSectionHtml(passport: ClinicalPassportData): strin
     </tr>
     <tr>
       <td><strong>Документ (Паспорт):</strong></td>
-      <td>${escapeHtml(passport.patientIdentityDocument || "Паспорт гражданина РФ")}</td>
+      <td>${escapeHtml(passport.patientIdentityDocument || "Документ не указан")}</td>
       <td><strong>СНИЛС:</strong></td>
       <td>${escapeHtml(passport.patientSnils || "—")}</td>
     </tr>

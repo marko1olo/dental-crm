@@ -245,7 +245,7 @@ export async function saveRadiologyAiFindingsForStudy(
 				toothUpdates: normalizedUpdates,
 				attentionZones: input.attentionZones ?? [],
 			},
-			confidenceScore: input.confidenceScore ?? "0.850",
+			confidenceScore: input.confidenceScore ?? null,
 		});
 	};
 

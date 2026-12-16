@@ -200,7 +200,8 @@ export function formatMoney(
 				: amountKopecksOrUnits;
 		const kopecks = parseKopecks(raw);
 		return formatKopecksRu(kopecks);
-	} catch {
-		return formatKopecksRu(0);
+	} catch (err: unknown) {
+		// Мандат 8bi/8zr: битая сумма — честная ошибка, а не молча напечатанные «0 ₽» в бланке.
+		throw new Error(`Не удалось отформатировать сумму документа: ${String(amountKopecksOrUnits)}`, { cause: err });
 	}
 }

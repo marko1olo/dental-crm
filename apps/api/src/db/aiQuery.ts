@@ -11,60 +11,21 @@ import { aiJobs } from "./schema.js";
 
 const logger = createApiLogger("aiQuery");
 
-function buildRecognitionOutput(input: CreateAiRecognitionJobInput) {
-	const normalized = input.inputText
-		.replace(/\r\n/g, "\n")
-		.replace(/[ \t]+/g, " ")
-		.trim();
-	const hasPhone =
-		/(?:\+7|8)\s?\(?\d{3}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/.test(normalized);
-	const hasDate = /\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/.test(normalized);
-
-	if (input.target === "patient_import" || input.kind === "paper_ocr") {
-		const resultText = normalized.includes(";")
-			? normalized
-			: `ИМЯ;ТЕЛЕФОН;ДАТА_РОЖДЕНИЯ\n${normalized}`;
-		return {
-			resultText,
-			confidence: hasPhone ? 0.82 : 0.48,
-			warnings: [
-				"OCR/распознавание текста может ошибаться. Проверьте данные перед сохранением.",
-				...(hasPhone ? [] : ["Номер телефона не найден в тексте."]),
-			],
-			suggestedNextStep: "Проверить извлеченные данные и импортировать в базу.",
-		};
-	}
-
-	if (input.target === "imaging_summary" || input.kind === "image_summary") {
-		return {
-			resultText: `Описание снимка: ${normalized}. Требуется подтверждение врачом.`,
-			confidence: hasDate ? 0.68 : 0.58,
-			warnings: [
-				"AI не ставит диагнозы. Только описывает снимок.",
-				"Для полноты картины нужен очный осмотр.",
-			],
-			suggestedNextStep: "Перейти к просмотру снимка и подтвердить описание.",
-		};
-	}
-
-	if (input.target === "document_draft" || input.kind === "document_draft") {
-		return {
-			resultText: `Черновик документа: ${normalized}`,
-			confidence: 0.64,
-			warnings: ["Черновик требует тщательной проверки перед подписанием."],
-			suggestedNextStep: "Открыть черновик в редакторе, внести правки.",
-		};
-	}
-
+/**
+ * Честная очередь ручной обработки (мандаты 8bi/8a): сервер НЕ выполняет распознавание —
+ * ни результат, ни confidence не выдумываются. Регулярные выражения с «уверенностью 0.82»
+ * имитировали модель; теперь задача создаётся без фиктивных данных и ждёт оператора
+ * или реального AI-провайдера.
+ */
+function buildManualReviewOutput(input: CreateAiRecognitionJobInput) {
 	return {
-		resultText: `Распознанный текст: ${normalized}`,
-		confidence: 0.72,
+		resultText: "",
+		confidence: 0,
 		warnings: [
-			"Качество распознавания зависит от четкости аудио.",
-			"Диктовка может содержать ошибки из-за шума.",
+			"Автоматическое распознавание не выполнялось — результат и уверенность не выдуманы.",
+			input.inputText.trim().length === 0 ? "Исходный текст пуст." : "Текст ожидает ручной обработки оператором.",
 		],
-		suggestedNextStep:
-			"Скопировать текст и использовать для заполнения приема.",
+		suggestedNextStep: "Обработать данные вручную и подтвердить перед сохранением.",
 	};
 }
 
@@ -103,7 +64,7 @@ export async function createAiRecognitionJobInDb(
 	organizationId: string,
 	input: CreateAiRecognitionJobInput,
 ): Promise<AiRecognitionJob> {
-	const output = buildRecognitionOutput(input);
+	const output = buildManualReviewOutput(input);
 	return withTenantWriteCtx(organizationId, async (tx) => {
 		const [job] = await tx
 			.insert(aiJobs)

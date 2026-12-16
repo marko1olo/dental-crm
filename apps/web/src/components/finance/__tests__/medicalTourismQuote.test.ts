@@ -48,7 +48,7 @@ describe("Medical Tourism Multi-Currency Conversion & Quote Engine", () => {
 			bankSpreadPercent: 2.0,
 		});
 
-		assert.equal(resSpread.officialCbrRateRub, 91.5);
+		assert.equal(resSpread.referenceRateRub, 91.5);
 		assert.equal(resSpread.effectiveRateRub, 93.33);
 		assert.equal(resSpread.bankSpreadPercent, 2.0);
 		// 100,000 / 93.33 = 1071.467... -> 1071.47 USD

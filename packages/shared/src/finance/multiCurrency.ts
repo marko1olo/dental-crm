@@ -22,6 +22,10 @@ export interface CurrencyMetadata {
 const cbr = (code: SupportedCurrency, symbol: string, nameRu: string, nameEn: string, nominal: number, cbrRateRub: number, minorUnitNameRu: string): CurrencyMetadata =>
 	({ code, symbol, nameRu, nameEn, nominal, cbrRateRub, minorUnitRatio: 100, minorUnitNameRu });
 
+// ВНИМАНИЕ (мандат 8bi): значения cbrRateRub — внутренние СПРАВОЧНЫЕ курсы клиники с потолка,
+// а НЕ официальный курс ЦБ. Реальный курс должен приходить из источника данных; до подключения
+// такового никакой документ не вправе называть эти числа «официальным курсом ЦБ».
+
 export const CBR_CURRENCIES: Record<SupportedCurrency, CurrencyMetadata> = {
 	RUB: cbr("RUB", "₽", "Российский рубль", "Russian Ruble", 1, 1.0, "копейка"),
 	USD: cbr("USD", "$", "Доллар США", "US Dollar", 1, 91.5, "цент"),
@@ -48,14 +52,13 @@ export interface CurrencyConversionResult {
 	readonly targetCurrency: SupportedCurrency;
 	readonly targetSymbol: string;
 	readonly nominal: number;
-	readonly officialCbrRateRub: number;
+	readonly referenceRateRub: number;
 	readonly effectiveRateRub: number;
 	readonly bankSpreadPercent: number;
 	readonly targetAmountMinor: number;
 	readonly targetAmountDecimal: number;
 	readonly targetFormatted: string;
 }
-
 export interface MedicalTourismQuoteItem {
 	readonly serviceNameRu: string;
 	readonly serviceNameEn: string;
@@ -97,7 +100,7 @@ export interface MedicalTourismQuoteResult {
 	readonly validUntilIso: string;
 	readonly targetCurrency: SupportedCurrency;
 	readonly targetSymbol: string;
-	readonly officialCbrRate: number;
+	readonly referenceRateRub: number;
 	readonly effectiveRate: number;
 	readonly totalGrossRub: number;
 	readonly totalGrossRubKopecks: number;
@@ -123,7 +126,7 @@ export function convertRubToForeignCurrency(input: CurrencyConversionInput): Cur
 	const meta = CBR_CURRENCIES[input.targetCurrency] ?? CBR_CURRENCIES.RUB;
 	if (meta.code === "RUB") {
 		const f = formatCurrencyAmount(kopecksToRub(rubKop), "RUB");
-		return { sourceRubKopecks: rubKop, sourceRubFormatted: f, targetCurrency: "RUB", targetSymbol: "₽", nominal: 1, officialCbrRateRub: 1, effectiveRateRub: 1, bankSpreadPercent: 0, targetAmountMinor: rubKop, targetAmountDecimal: kopecksToRub(rubKop), targetFormatted: f };
+		return { sourceRubKopecks: rubKop, sourceRubFormatted: f, targetCurrency: "RUB", targetSymbol: "₽", nominal: 1, referenceRateRub: 1, effectiveRateRub: 1, bankSpreadPercent: 0, targetAmountMinor: rubKop, targetAmountDecimal: kopecksToRub(rubKop), targetFormatted: f };
 	}
 	const spread = Math.max(0, input.bankSpreadPercent ?? 0);
 	const effRate = (input.customRateRub ?? meta.cbrRateRub) * (1 + spread / 100);
@@ -132,7 +135,7 @@ export function convertRubToForeignCurrency(input: CurrencyConversionInput): Cur
 	return {
 		sourceRubKopecks: rubKop, sourceRubFormatted: `${kopecksToNumericString(rubKop)} ₽`,
 		targetCurrency: meta.code, targetSymbol: meta.symbol, nominal: meta.nominal,
-		officialCbrRateRub: meta.cbrRateRub, effectiveRateRub: Math.round(effRate * 10000) / 10000,
+		referenceRateRub: meta.cbrRateRub, effectiveRateRub: Math.round(effRate * 10000) / 10000,
 		bankSpreadPercent: spread, targetAmountMinor: targetMinor, targetAmountDecimal: targetDec,
 		targetFormatted: formatCurrencyAmount(targetDec, meta.code, false),
 	};
@@ -166,7 +169,7 @@ export function calculateMedicalTourismQuote(input: MedicalTourismQuoteInput): M
 	return {
 		quoteNumber,
 		patientFullName: input.patientFullName, dateIso: formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE), validUntilIso: formatDateIsoInTimeZone(validUntil, DEFAULT_CLINIC_TIMEZONE),
-		targetCurrency: input.targetCurrency, targetSymbol: netConv.targetSymbol, officialCbrRate: netConv.officialCbrRateRub, effectiveRate: netConv.effectiveRateRub,
+		targetCurrency: input.targetCurrency, targetSymbol: netConv.targetSymbol, referenceRateRub: netConv.referenceRateRub, effectiveRate: netConv.effectiveRateRub,
 		totalGrossRub: kopecksToRub(grossKop), totalGrossRubKopecks: grossKop, discountRub: kopecksToRub(discountKop), totalNetRub: kopecksToRub(netKop), totalNetRubKopecks: netKop,
 		totalNetForeignDecimal: netConv.targetAmountDecimal, totalNetForeignFormatted: netConv.targetFormatted, items,
 		recommendedPaymentChannelsRu: ["Банковская карта МИР / UnionPay (оплата на терминале клиники)", "Оплата через СБП (Система быстрых платежей / QR-код)", "Прямой банковский перевод по реквизитам клиники (RUB/CNY)", "Наличный расчет в кассе клиники (RUB)"],

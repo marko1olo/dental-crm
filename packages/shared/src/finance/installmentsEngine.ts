@@ -415,7 +415,8 @@ export function generateInstallmentReminder(params: {
 	const cleanPhone = (params.plan.patientPhone || "").replace(/\D/g, "");
 	const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageText)}`;
 
-	const smsText = `Клиника ${params.clinicName}: очередной платеж по рассрочке ${amountFormatted} до ${dueDateRu}. Остаток: ${remainingDebtFormatted}. Тел: +7 (495) 000-00-00`;
+	// Мандат 8bi: никакой выдуманный телефон клиники не уходит пациенту в СМС.
+	const smsText = `Клиника ${params.clinicName}: очередной платеж по рассрочке ${amountFormatted} до ${dueDateRu}. Остаток: ${remainingDebtFormatted}`;
 
 	return {
 		patientName: params.patientName,
@@ -500,7 +501,7 @@ export function createDefaultInternalInstallmentsPreset(
 	patientName: string,
 	presetType: TreatmentPresetType = "aligners",
 	startDateIso: string = new Date().toISOString(),
-	patientPhone: string = "+7 (926) 000-00-00",
+	patientPhone: string = "",
 ): InstallmentPlan {
 	const cfg = TREATMENT_INSTALLMENT_PRESETS[presetType];
 	const totalKop = rublesToKopecks(cfg.totalRubles);
