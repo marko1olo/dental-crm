@@ -67,7 +67,7 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 							size="sm"
 							onClick={() => onToggleWarranty(item.id)}
 							title="Оформить по 100% гарантии (0 ₽)"
-							className={`h-7 px-2.5 text-xs font-bold ${item.isWarranty ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "hover:border-emerald-400 text-emerald-700 dark:text-emerald-300"}`}
+							className={`h-7 px-2.5 text-xs font-bold max-md:h-11 ${item.isWarranty ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "hover:border-emerald-400 text-emerald-700 dark:text-emerald-300"}`}
 							data-testid={`btn-warranty-toggle-${item.id}`}
 							leftIcon={<ShieldCheck className="w-3 h-3 shrink-0" />}
 						>
@@ -79,7 +79,7 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 								variant={isFittingDone ? "primary" : "secondary"}
 								size="sm"
 								onClick={() => setIsFittingDone((p) => !p)}
-								className={`h-7 px-2.5 text-xs font-bold ${isFittingDone ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100"}`}
+								className={`h-7 px-2.5 text-xs font-bold max-md:h-11 ${isFittingDone ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100"}`}
 								data-testid={`chairside-confirm-fitting-btn-${item.id}`}
 								leftIcon={<Check className="w-3 h-3 shrink-0" />}
 							>
@@ -113,7 +113,7 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 							size="sm"
 							onClick={handleRemove}
 							title="Удалить услугу из визита"
-							className="w-7 h-7 px-0 text-[var(--ink-muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+							className="w-7 h-7 px-0 max-md:w-11 max-md:h-11 text-[var(--ink-muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
 							data-testid={`btn-remove-service-${item.id}`}
 						>
 							<Trash2 className="w-3.5 h-3.5 shrink-0" />
