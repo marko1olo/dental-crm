@@ -22,6 +22,7 @@ import {
 } from "./types.js";
 import { classifyMischBone, getMischBoneClinicalGuidance } from "./boneDensityClassifier.js";
 import { determineOsteotomyProtocol } from "./implantStabilityPredictor.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /**
  * Classifies bone architecture according to Lekholm & Zarb (1985) based on
@@ -198,7 +199,7 @@ export function sampleImplantSiteBoneQuality(
 			minHU: 0,
 			maxHU: 0,
 			stdDevHU: 0,
-			assessmentDate: new Date().toISOString().slice(0, 10),
+			assessmentDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 		};
 	}
 
@@ -328,7 +329,7 @@ export function sampleImplantSiteBoneQuality(
 		minHU: minHU === Infinity ? 0 : Math.round(minHU * 10) / 10,
 		maxHU: maxHU === -Infinity ? 0 : Math.round(maxHU * 10) / 10,
 		stdDevHU,
-		assessmentDate: new Date().toISOString().slice(0, 10),
+		assessmentDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 	};
 }
 

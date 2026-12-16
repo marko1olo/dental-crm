@@ -4,6 +4,7 @@ import {
 	dentalRadiologyStudyLabels,
 	dentalRadiologyStudyTypeSchema,
 } from "./radiationDoseSheet.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../time/clinicTime.js";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -151,7 +152,7 @@ export function generateRadiologyReferralPayloadFromSoap(options: {
 	return {
 		formType: "radiology_referral",
 		referralNumber: referralNum,
-		referralDate: new Date().toISOString().slice(0, 10),
+		referralDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 		clinicLegalName: options.clinic.fullName,
 		clinicAddress: options.clinic.address || null,
 		clinicPhone: options.clinic.phone || null,

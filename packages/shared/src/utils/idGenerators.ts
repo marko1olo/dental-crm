@@ -335,7 +335,7 @@ export function generateDoctorShiftId(doctorId: string, shiftDate?: Date | strin
 		? (typeof shiftDate === "string" ? new Date(shiftDate) : shiftDate)
 		: new Date();
 	const validDate = Number.isNaN(d.getTime()) ? new Date() : d;
-	const datePart = validDate.toISOString().slice(0, 10).replace(/-/g, "");
+	const datePart = formatDateIsoInTimeZone(validDate, DEFAULT_CLINIC_TIMEZONE).replace(/-/g, "");
 	const cleanDocId = doctorId.replace(/[^a-zA-Z0-9_-]/g, "");
 	return `shift_${cleanDocId}_${datePart}_${generateSecureAlphanumericId(6)}`;
 }
@@ -430,4 +430,5 @@ export function isValidUuidV7(id: unknown): boolean {
 }
 
 export { generateUuidV7 } from "../sync/hashing.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 

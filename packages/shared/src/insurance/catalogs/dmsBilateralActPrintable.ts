@@ -23,6 +23,7 @@ import {
 	type DmsRegistrySummary,
 	calculateRegistryTotals,
 } from "./dmsRegistryExportOps.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 export function generateBilateralAcceptanceActHtml(params: {
 	records?: readonly DmsRegistryServiceRecord[] | undefined;
@@ -66,7 +67,7 @@ export function convertRecordsToDmsRegistryData(
 	period: string,
 	regNum: string,
 ): DmsRegistryData {
-	const todayIso = new Date().toISOString().slice(0, 10);
+	const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	return {
 		registryNumber: regNum,
 		registryDate: todayIso,

@@ -13,6 +13,7 @@ import {
 	type Form257Record,
 	type SterilizationRegimeId,
 } from "../sanpinRegistryEngine.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 export interface CanonicalShiftAutoclaveOptions {
 	date?: string;
@@ -41,7 +42,7 @@ function resolvePrimaryAutoclaveModel() {
 export function createCanonicalShiftAutoclaveBatch(
 	options: CanonicalShiftAutoclaveOptions = {},
 ): AutoclaveCycleRecord {
-	const date = options.date || new Date().toISOString().slice(0, 10);
+	const date = options.date || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const cycleNumber = options.cycleNumber ?? 1;
 	const packsCount = options.packsCount ?? 18;
 	const operatorFullName = options.operatorFullName || "Медсестра ЦСО";

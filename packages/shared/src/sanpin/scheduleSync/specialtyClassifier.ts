@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../../time/clinicTime.js";
 import { type SanpinClinicalSpecialty, type SanpinAppointmentSource } from './types.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -91,11 +92,11 @@ export function extractIsoDateString(value: string | Date): string {
 		}
 		const d = new Date(value);
 		if (!Number.isNaN(d.getTime())) {
-			return d.toISOString().slice(0, 10);
+			return formatDateIsoInTimeZone(d, DEFAULT_CLINIC_TIMEZONE);
 		}
 		return value.slice(0, 10);
 	}
-	return value.toISOString().slice(0, 10);
+	return formatDateIsoInTimeZone(value, DEFAULT_CLINIC_TIMEZONE);
 }
 
 /**
@@ -114,7 +115,7 @@ export function generateDateSequence(startDateStr: string, endDateStr: string): 
 	const target = new Date(`${end}T00:00:00.000Z`);
 
 	while (current <= target) {
-		dates.push(current.toISOString().slice(0, 10));
+		dates.push(formatDateIsoInTimeZone(current, DEFAULT_CLINIC_TIMEZONE));
 		current.setUTCDate(current.getUTCDate() + 1);
 	}
 

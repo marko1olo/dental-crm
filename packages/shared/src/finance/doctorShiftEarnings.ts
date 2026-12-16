@@ -32,6 +32,7 @@ import {
 	type DoctorShiftAppointment,
 	type DoctorShiftServiceItem,
 } from "../doctor-portal/doctorShiftEngine.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../time/clinicTime.js";
 
 export interface ChairsidePatientEarningsItem {
 	readonly appointmentId: string;
@@ -105,7 +106,7 @@ export function calculateChairsideShiftEarnings(
 	const zeroKop = toExactKopecks(0);
 	const shiftDate = input.shiftDateIso
 		? (input.shiftDateIso.split("T")[0] ?? input.shiftDateIso.slice(0, 10))
-		: new Date().toISOString().slice(0, 10);
+		: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const defaultCommission = input.defaultCommissionPercent ?? 25;
 
 	const targetDocId = input.doctorId?.trim();
@@ -249,7 +250,7 @@ export function calculateChairsideShiftEarnings(
 export function createSampleChairsideShiftAppointments(
 	doctorId = "doc-1",
 	doctorFullName = "Д-р Смирнов Алексей Петрович",
-	shiftDateIso = new Date().toISOString().slice(0, 10),
+	shiftDateIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 ): DoctorShiftAppointment[] {
 	return [
 		{

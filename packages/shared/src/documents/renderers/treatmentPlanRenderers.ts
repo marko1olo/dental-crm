@@ -8,6 +8,7 @@
 
 import type { MedicalCardExtract003vuPayload } from "./types.js";
 import { escapeHtml, CLINICAL_DOCUMENT_PRINT_STYLES } from "./sharedStyles.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /** Интерфейс строки этапа лечения в медицинской выписке */
 export interface MedicalCardExtractStageLike {
@@ -97,7 +98,7 @@ export function renderForm003vuHtml(payload: MedicalCardExtract003vuPayload | Fo
 	const licenseIssuer = p.clinicLicenseIssuer || "Департамент здравоохранения г. Москвы";
 
 	const regNumber = p.extractRegistrationNumber || "ВЫП-2026/001";
-	const issueDate = p.extractIssueDate || new Date().toISOString().slice(0, 10);
+	const issueDate = p.extractIssueDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const destination = p.extractDestinationInstitution || "По месту требования";
 
 	const patientName = p.patient?.fullName || p.patientFullName || "—";

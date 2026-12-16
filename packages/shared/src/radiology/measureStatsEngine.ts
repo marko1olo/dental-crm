@@ -18,6 +18,7 @@
 
 import { trilinear, type VolumeSamplingData, type Vec3 } from "./cprMath.js";
 import { getMischBoneClinicalGuidance, classifyBone, type BoneClass } from "./boneQualityEngine.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../time/clinicTime.js";
 
 export type { Vec3 };
 
@@ -372,7 +373,7 @@ export function formatMeasureStatsA4Report(
 ): string {
 	const patientName = input.patientName || "Не указан";
 	const patientBirthDate = input.patientBirthDate || "Не указана";
-	const studyDate = input.studyDate || new Date().toISOString().slice(0, 10);
+	const studyDate = input.studyDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const doctorName = input.doctorName || "Врач-стоматолог / Рентгенолог";
 	const clinicName = input.clinicName || "Стоматологическая клиника DENTE";
 	const modality = input.studyModality || "КЛКТ (CBCT, 3D компьютерная томография)";

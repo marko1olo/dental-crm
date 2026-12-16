@@ -4,6 +4,7 @@
  */
 
 import { kopecksToNumericString, kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 
 export type SupportedCurrency = "RUB" | "USD" | "EUR" | "KZT" | "BYN" | "CNY" | "AED" | "GEL" | "AMD" | "UZS";
 
@@ -164,7 +165,7 @@ export function calculateMedicalTourismQuote(input: MedicalTourismQuoteInput): M
 	const quoteNumber = input.quoteNumberOverride || `MED-TOUR-${now.getFullYear()}-${String(seq).padStart(4, "0")}`;
 	return {
 		quoteNumber,
-		patientFullName: input.patientFullName, dateIso: now.toISOString().slice(0, 10), validUntilIso: validUntil.toISOString().slice(0, 10),
+		patientFullName: input.patientFullName, dateIso: formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE), validUntilIso: formatDateIsoInTimeZone(validUntil, DEFAULT_CLINIC_TIMEZONE),
 		targetCurrency: input.targetCurrency, targetSymbol: netConv.targetSymbol, officialCbrRate: netConv.officialCbrRateRub, effectiveRate: netConv.effectiveRateRub,
 		totalGrossRub: kopecksToRub(grossKop), totalGrossRubKopecks: grossKop, discountRub: kopecksToRub(discountKop), totalNetRub: kopecksToRub(netKop), totalNetRubKopecks: netKop,
 		totalNetForeignDecimal: netConv.targetAmountDecimal, totalNetForeignFormatted: netConv.targetFormatted, items,

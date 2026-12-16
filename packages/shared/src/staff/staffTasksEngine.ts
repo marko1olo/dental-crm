@@ -15,6 +15,7 @@
 
 import { z } from "zod";
 import { generateSecureAlphanumericId } from "../utils/idGenerators.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 
 // ============================================================================
 // 1. SCHEMAS & TYPES
@@ -687,7 +688,7 @@ export function isStaffTaskOverdue(
 	}
 	if (!task.dueDate) return false;
 
-	const todayIso = now.toISOString().slice(0, 10);
+	const todayIso = formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE);
 	return task.dueDate < todayIso;
 }
 

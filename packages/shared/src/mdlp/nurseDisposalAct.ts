@@ -4,6 +4,7 @@ import type {
 	SeniorNurseDisposalActItem,
 } from "./types.js";
 import { formatKopecksToRubles, kopecksToRubles, rublesToKopecks } from "../money.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 
 // ─── Russian Number to Words Formatter (Сумма прописью) ─────────────────────
 
@@ -162,7 +163,7 @@ export function formatSeniorNurseDisposalActData(options: {
 	const actNumber =
 		options.actNumber ??
 		`СПИС-${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}-${String(actSequenceCounter).padStart(3, "0")}`;
-	const actDate = options.actDate ?? now.toISOString().slice(0, 10);
+	const actDate = options.actDate ?? formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE);
 
 	let totalCostKopecks = 0;
 	const actItems: SeniorNurseDisposalActItem[] = options.items.map((it, idx) => {

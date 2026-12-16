@@ -13,6 +13,7 @@ import type {
 } from "../dmsFranchiseEngine.js";
 import type { ClinicLegalInfo } from "../../sanpin/index.js";
 import type { DmsSplitCalculationResult } from "../../schemas/dmsSplitAndScalePresetSchemas.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 export type { ClinicLegalInfo };
 
@@ -283,7 +284,7 @@ export function getStatutoryProgramByKey(key: string): DmsProgramDefinition {
 
 export function validateDmsPolicy(
 	policy: Partial<DmsPolicy>,
-	checkDateStr = new Date().toISOString().slice(0, 10),
+	checkDateStr = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 ): { isValid: boolean; errors: string[] } {
 	const errors: string[] = [];
 	if (!policy.insurerId || !RUSSIAN_DMS_INSURERS.some((i) => i.id === policy.insurerId || i.key === policy.insurerId)) {

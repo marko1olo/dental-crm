@@ -1,4 +1,5 @@
 import { escapeHtml, CLINICAL_DOCUMENT_PRINT_STYLES } from "../sharedStyles.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../../time/clinicTime.js";
 
 export interface RadiologyReferralRenderPayload {
 	readonly clinicLegalName?: string | undefined;
@@ -32,7 +33,7 @@ export function renderRadiologyReferralHtml(payload: RadiologyReferralRenderPayl
 	const clinicAddress = payload.clinicAddress || payload.organization?.address || "—";
 	const clinicPhone = payload.clinicPhone || payload.organization?.phone || "—";
 	const refNum = payload.referralNumber || "—";
-	const refDate = payload.referralDate || new Date().toISOString().slice(0, 10);
+	const refDate = payload.referralDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const patientName = payload.patientFullName || payload.patient?.fullName || "—";
 	const patientBirth = payload.patientBirthDate || payload.patient?.birthDate || "—";
 	const patientPhone = payload.patientPhone || payload.patient?.phone || "—";

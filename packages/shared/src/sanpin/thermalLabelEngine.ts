@@ -19,6 +19,7 @@ import {
 	type KraftPackageStatus,
 	type ThermalLabelSize,
 } from "./kraftPackageTypes.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 
 /**
  * Calculates statutory package expiration date based on SanPiN 3.3686-21 norms:
@@ -68,8 +69,8 @@ export function calculatePackageExpiration(
 		humanReadableRemainingRu = `Осталось ${daysRemaining} дн. стерильности`;
 	}
 
-	const packDateFormatted = packDate.toISOString().slice(0, 10);
-	const expDateFormatted = expDate.toISOString().slice(0, 10);
+	const packDateFormatted = formatDateIsoInTimeZone(packDate, DEFAULT_CLINIC_TIMEZONE);
+	const expDateFormatted = formatDateIsoInTimeZone(expDate, DEFAULT_CLINIC_TIMEZONE);
 
 	return {
 		packDateFormatted,

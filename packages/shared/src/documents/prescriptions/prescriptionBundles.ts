@@ -4,6 +4,7 @@ import type {
 	PrescriptionDoctorUkep,
 	PrescriptionDrugItem,
 } from "./types.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /** ═══════════════════════════════════════════════════════════════════════════
  * 1-КЛИК КАНОНИЧЕСКИЕ РЕЦЕПТУРНЫЕ ПАКЕТЫ НАЗНАЧЕНИЙ (ПРИКАЗ МЗ РФ № 1094н)
@@ -376,7 +377,7 @@ export function generatePrescriptionPayloadFromBundle(
 		clinicInn: options.clinic.inn || null,
 		medicalLicenseNumber: options.clinic.medicalLicenseNumber || null,
 		prescriptionSeriesNumber: seriesNum,
-		prescriptionDate: new Date().toISOString().slice(0, 10),
+		prescriptionDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 		patientFullName: options.patient.fullName,
 		patientBirthDate: options.patient.birthDate,
 		medicalCardNumber: options.patient.medicalCardNumber,

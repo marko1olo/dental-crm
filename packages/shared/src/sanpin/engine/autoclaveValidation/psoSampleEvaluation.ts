@@ -5,6 +5,7 @@
  */
 
 import { generateDeterministicOrSecureInteger } from "../../../utils/idGenerators.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../../time/clinicTime.js";
 
 export function calculatePsoSampleRequirements(
 	batchCount: number,
@@ -96,7 +97,7 @@ export function evaluatePsoTrialResult(params: {
 }
 
 export function generatePsoRecordId(
-	dateStr: string = new Date().toISOString().slice(0, 10),
+	dateStr: string = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 	seq?: number,
 ): string {
 	const effectiveSeq = seq ?? generateDeterministicOrSecureInteger(100, 999, dateStr);

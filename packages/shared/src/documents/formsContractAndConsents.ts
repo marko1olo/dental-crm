@@ -58,7 +58,7 @@ export * from "./informedConsent1051n.js";
 
 export const paidServiceContract736PayloadSchema = z.object({
 	contractNumber: z.string().trim().min(1).max(64),
-	contractDate: z.string().trim().min(10).max(32).default(() => new Date().toISOString().slice(0, 10)),
+	contractDate: z.string().trim().min(10).max(32).default(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)),
 	clinicLegalName: z.string().trim().min(1).max(240).default('ООО "Денте Клиник"'),
 	clinicAddress: z.string().trim().max(240).default(""),
 	clinicOgrn: z.string().trim().max(32).default("1234567890123"),
@@ -98,7 +98,7 @@ export type PaidServiceContract736RenderInput = Partial<PaidServiceContract736Pa
  */
 export function renderPaidServiceContract736Html(payload: PaidServiceContract736RenderInput): string {
 	const contractNum = payload.contractNumber || "ДОГ-2026/043";
-	const contractDate = payload.contractDate || new Date().toISOString().slice(0, 10);
+	const contractDate = payload.contractDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const clinicName = payload.clinicLegalName || 'ООО "Денте Клиник"';
 	const clinicAddress = payload.clinicAddress || "";
 	const clinicOgrn = payload.clinicOgrn || "—";
@@ -269,9 +269,9 @@ export type ActOfCompletedWorksItem = z.infer<typeof actOfCompletedWorksItemSche
 
 export const actOfCompletedWorksPayloadSchema = z.object({
 	actNumber: z.string().trim().min(1).max(64),
-	actDate: z.string().trim().min(10).max(32).default(() => new Date().toISOString().slice(0, 10)),
+	actDate: z.string().trim().min(10).max(32).default(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)),
 	contractNumber: z.string().trim().min(1).max(64).default("ДОГ-2026/043"),
-	contractDate: z.string().trim().min(10).max(32).default(() => new Date().toISOString().slice(0, 10)),
+	contractDate: z.string().trim().min(10).max(32).default(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)),
 	clinicLegalName: z.string().trim().min(1).max(240).default('ООО "Денте Клиник"'),
 	clinicAddress: z.string().trim().max(240).default(""),
 	clinicOgrn: z.string().trim().max(32).default(""),
@@ -298,7 +298,7 @@ export type ActOfCompletedWorksRenderInput = Partial<Omit<ActOfCompletedWorksPay
  */
 export function renderActOfCompletedWorksHtml(payload: ActOfCompletedWorksRenderInput): string {
 	const actNum = payload.actNumber || "АКТ-2026/043";
-	const actDate = payload.actDate || new Date().toISOString().slice(0, 10);
+	const actDate = payload.actDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const contractNum = payload.contractNumber || "ДОГ-2026/043";
 	const contractDate = payload.contractDate || actDate;
 	const clinicName = payload.clinicLegalName || 'ООО "Денте Клиник"';
@@ -453,4 +453,5 @@ export {
 	type ClinicalVariableContext,
 	type StomxVariableContext,
 } from "../legal/clinicalLegalConsentsCatalog.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../time/clinicTime.js";
 

@@ -8,6 +8,7 @@ import { DMS_STATUS_HUMAN_LABELS, validateGuaranteeLetterDates } from "./guarant
 import { checkServiceScopeExclusion } from "./guaranteeServiceScope.js";
 
 export { applyGuaranteeLetterDeduction } from "./guaranteeDeduction.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 export function evaluateGuaranteeLetterCoverage(
 	letter: DmsGuaranteeLetter,
@@ -17,7 +18,7 @@ export function evaluateGuaranteeLetterCoverage(
 	if (!Number.isInteger(requestedKopecks) || requestedKopecks < 0) {
 		throw new Error(`Запрашиваемая сумма должна быть неотрицательным целым числом копеек, получено ${requestedKopecks}`);
 	}
-	const serviceDate = options.serviceDate ?? new Date().toISOString().slice(0, 10);
+	const serviceDate = options.serviceDate ?? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const recommendations: string[] = [];
 	const isUrgentCare = Boolean(options.isEmergency || options.hasAcutePain);
 
