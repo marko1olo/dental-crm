@@ -12,9 +12,7 @@
  */
 
 import React from "react";
-import { createPortal } from "react-dom";
-import { PackageCheck, X } from "lucide-react";
-import { DenteButton } from "../ui/index.js";
+import { ResponsiveModalSurface } from "../ui/index.js";
 import { ClinicalWriteoffQuickStrip } from "./writeoff/ClinicalWriteoffQuickStrip.js";
 import {
 	type ShiftConsumableItem,
@@ -141,116 +139,29 @@ export const ConsumablesBatchWriteoffModal: React.FC<ConsumablesBatchWriteoffMod
 	const effectiveServiceCode = serviceCode || statutoryCode || service804nCode;
 	const isClinicalMode = Boolean(patientName || initialServices || effectiveTitle || effectiveServiceCode);
 	const isEmptyServices = Boolean(initialServices && initialServices.length === 0);
+	const subtitle = effectiveTitle
+		? `${effectiveTitle} • Расходные материалы приёма${patientName ? ` • ${patientName}` : ""}${effectiveTooth ? ` • Зуб №${effectiveTooth}` : ""}${effectiveDoctor ? ` • Врач: ${effectiveDoctor}` : ""}`
+		: patientName
+			? `Пациент: ${patientName}${effectiveDoctor ? ` • Врач: ${effectiveDoctor}` : ""}${effectiveTooth ? ` • Зуб №${effectiveTooth}` : ""}`
+			: effectiveDoctor
+				? `Врач: ${effectiveDoctor}${effectiveTooth ? ` • Зуб №${effectiveTooth}` : ""}`
+				: `Автоматический расчет по ${data.shiftStats.completedVisitsCount} завершенным приёмам`;
 
-	const content = (
-		<div
-			className="dente-modal-backdrop fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-[2px] overflow-y-auto animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			data-testid={isClinicalMode ? "clinical-writeoff-modal" : "consumables-batch-writeoff-modal"}
-			data-cy="clinical-writeoff-modal"
-			onClick={(e) => {
-				if (e.target === e.currentTarget && !isSubmitting) onClose();
-			}}
-		>
-			<div
-				className="relative w-full max-w-3xl rounded-t-[24px] sm:rounded-2xl bg-[var(--paper)] border-t sm:border border-[var(--line)] shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[85vh] overflow-hidden text-[var(--ink)] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-				data-testid="consumables-deduction-modal"
-				data-cy="clinical-writeoff-dialog"
-			>
-				{/* Apple HIG: тактильный Drag Handle 36x5px для смартфонов */}
-				<div className="w-9 h-1.5 rounded-full bg-neutral-400/50 dark:bg-neutral-500/50 mx-auto mt-2.5 mb-1 sm:hidden shrink-0" aria-hidden="true" />
-
-				{/* Шапка модалки */}
-				<div className="p-3.5 sm:p-4 border-b border-[var(--line)] flex items-center justify-between shrink-0 bg-[var(--paper-soft)]">
-					<div className="flex items-center gap-3">
-						<div className="w-9 h-9 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
-							<PackageCheck size={20} />
-						</div>
-						<div>
-							<div className="flex items-center gap-2">
-								<h3 className="text-base sm:text-lg font-bold text-[var(--ink)]">
-									{isClinicalMode ? "Клиническое списание материалов (Расходные материалы приёма)" : "Списание расходников за смену"}
-								</h3>
-								<span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30">
-									{isClinicalMode ? "Норма расхода (по техкартам)" : "Списание по техкартам"}
-								</span>
-							</div>
-							<p className="text-xs text-[var(--muted)]">
-								{effectiveTitle
-									? `${effectiveTitle} • Расходные материалы приёма${patientName ? ` • ${patientName}` : ""}${effectiveTooth ? ` • Зуб №${effectiveTooth}` : ""}${effectiveDoctor ? ` • Врач: ${effectiveDoctor}` : ""}`
-									: patientName
-									? `Пациент: ${patientName}${effectiveDoctor ? ` • Врач: ${effectiveDoctor}` : ""}${effectiveTooth ? ` • Зуб №${effectiveTooth}` : ""}`
-									: effectiveDoctor
-									? `Врач: ${effectiveDoctor}${effectiveTooth ? ` • Зуб №${effectiveTooth}` : ""}`
-									: `Автоматический расчет по ${data.shiftStats.completedVisitsCount} завершенным приёмам`}
-							</p>
-						</div>
-					</div>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						leftIcon={<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
-						onClick={onClose}
-						aria-label="Закрыть"
-					/>
-				</div>
-
-				{/* Тело модалки */}
-				<div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-3.5 overflow-x-clip">
-					{isEmptyServices ? (
-						<div data-testid="cw-empty-services" className="p-8 text-center text-sm text-[var(--muted)] bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
-							В текущем приёме нет выполненных клинических услуг
-						</div>
-					) : (
-						<>
-							{/* Выполненные клинические услуги приёма при наличии */}
-							{Array.isArray(initialServices) && initialServices.length > 0 && (
-								<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] space-y-1.5 text-xs">
-									<div className="font-semibold text-[var(--ink)] flex items-center justify-between">
-										<span>Выполненные клинические услуги</span>
-										{effectiveDoctor && <span className="text-[var(--muted)]">{effectiveDoctor}</span>}
-									</div>
-									{initialServices.map((srv, idx) => (
-										<div key={srv.id || idx} className="flex items-center justify-between text-[var(--ink)]">
-											<div className="flex items-center gap-1.5">
-												{srv.serviceCode && <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--line)]/50">{srv.serviceCode}</span>}
-												<span>{srv.serviceTitle || srv.serviceName || "Стоматологическая услуга"}</span>
-											</div>
-											{srv.toothNumber && <span className="font-semibold text-[var(--primary)]">Зуб №{srv.toothNumber}</span>}
-										</div>
-									))}
-								</div>
-							)}
-
-							{/* Экспресс-списание по техкартам и процедурам */}
-							<ClinicalWriteoffQuickStrip
-								onQuickCarpuleWriteoff={handleQuickCarpules}
-								onQuickAnesthesiaPackageWriteoff={handleQuickAnesthesiaPackage}
-								onQuickTherapyWriteoff={handleQuickTherapy}
-								onQuickSurgeryWriteoff={handleQuickSurgery}
-								onQuickHygieneWriteoff={handleQuickHygiene}
-							/>
-
-							{/* Сводные показатели смены и предупреждение о мягком овердрафте */}
-							<BatchWriteoffShiftStats
-								date={data.date}
-								shiftStats={data.shiftStats}
-								hasOverdraft={hasOverdraft}
-							/>
-
-							{/* Таблица списываемых материалов */}
-							<BatchWriteoffConsumablesTable
-								consumables={data.consumablesSummary}
-								onToggleOmit={handleToggleOmit}
-								onAdjustQuantity={handleAdjustQuantity}
-							/>
-						</>
-					)}
-				</div>
-
-				{/* Футер: Ровно 1 Primary CTA кнопка var(--teal), второстепенные — secondary (Мандаты 8e, 8am, 8ze) */}
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={isClinicalMode ? "Клиническое списание материалов (Расходные материалы приёма)" : "Списание расходников за смену"}
+			subtitle={subtitle}
+			size="lg"
+			testId={isClinicalMode ? "clinical-writeoff-modal" : "consumables-batch-writeoff-modal"}
+			closeOnBackdrop={!isSubmitting}
+			headerActions={
+				<span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30">
+					{isClinicalMode ? "Норма расхода (по техкартам)" : "Списание по техкартам"}
+				</span>
+			}
+			footer={
 				<BatchWriteoffFooterActions
 					isSubmitting={isSubmitting}
 					onPrintAct={handlePrintAct}
@@ -259,11 +170,61 @@ export const ConsumablesBatchWriteoffModal: React.FC<ConsumablesBatchWriteoffMod
 					confirmTestId={confirmTestId || (isClinicalMode ? "btn-confirm-deduction" : "batch-writeoff-submit-button")}
 					confirmLabel={confirmLabel || (isClinicalMode ? "Списать материалы в наряд" : "✓ Списать расходники смены")}
 				/>
-			</div>
-		</div>
-	);
+			}
+		>
+			<div data-testid="consumables-deduction-modal" data-cy="clinical-writeoff-dialog">
+				{isEmptyServices ? (
+					<div data-testid="cw-empty-services" className="p-8 text-center text-sm text-[var(--muted)] bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
+						В текущем приёме нет выполненных клинических услуг
+					</div>
+				) : (
+					<div className="space-y-3.5">
+						{/* Выполненные клинические услуги приёма при наличии */}
+						{Array.isArray(initialServices) && initialServices.length > 0 && (
+							<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] space-y-1.5 text-xs">
+								<div className="font-semibold text-[var(--ink)] flex items-center justify-between">
+									<span>Выполненные клинические услуги</span>
+									{effectiveDoctor && <span className="text-[var(--muted)]">{effectiveDoctor}</span>}
+								</div>
+								{initialServices.map((srv, idx) => (
+									<div key={srv.id || idx} className="flex items-center justify-between text-[var(--ink)]">
+										<div className="flex items-center gap-1.5">
+											{srv.serviceCode && <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--line)]/50">{srv.serviceCode}</span>}
+											<span>{srv.serviceTitle || srv.serviceName || "Стоматологическая услуга"}</span>
+										</div>
+										{srv.toothNumber && <span className="font-semibold text-[var(--primary)]">Зуб №{srv.toothNumber}</span>}
+									</div>
+								))}
+							</div>
+						)}
 
-	return typeof document === "undefined" ? content : createPortal(content, document.body);
+						{/* Экспресс-списание по техкартам и процедурам */}
+						<ClinicalWriteoffQuickStrip
+							onQuickCarpuleWriteoff={handleQuickCarpules}
+							onQuickAnesthesiaPackageWriteoff={handleQuickAnesthesiaPackage}
+							onQuickTherapyWriteoff={handleQuickTherapy}
+							onQuickSurgeryWriteoff={handleQuickSurgery}
+							onQuickHygieneWriteoff={handleQuickHygiene}
+						/>
+
+						{/* Сводные показатели смены и предупреждение о мягком овердрафте */}
+						<BatchWriteoffShiftStats
+							date={data.date}
+							shiftStats={data.shiftStats}
+							hasOverdraft={hasOverdraft}
+						/>
+
+						{/* Таблица списываемых материалов */}
+						<BatchWriteoffConsumablesTable
+							consumables={data.consumablesSummary}
+							onToggleOmit={handleToggleOmit}
+							onAdjustQuantity={handleAdjustQuantity}
+						/>
+					</div>
+				)}
+			</div>
+		</ResponsiveModalSurface>
+	);
 };
 
 // Канонические SSOT алиасы (Мандаты 8b, 8e, 8n, 8s: ликвидация дублирующих файлов-пустышек)

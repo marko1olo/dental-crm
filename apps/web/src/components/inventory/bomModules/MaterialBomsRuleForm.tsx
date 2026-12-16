@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
-import React from "react";
+import React, { useState } from "react";
+import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/index.js";
 import type { ProcedureRuleModalState } from "../MaterialBomsRuleModal.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
@@ -27,8 +28,36 @@ export const MaterialBomsRuleForm: React.FC<MaterialBomsRuleFormProps> = ({
 	onChangeModalState,
 	onOpenCatalog,
 }) => {
+	const [showRequiredErrors, setShowRequiredErrors] = useState(false);
+
+	const handleSubmit = (e: React.FormEvent) => {
+		const missingService = !modalState.serviceId;
+		const missingItem = !modalState.inventoryItemId;
+		if (missingService || missingItem) {
+			e.preventDefault();
+			setShowRequiredErrors(true);
+			showToast(
+				missingService && missingItem
+					? "Выберите услугу прейскуранта и складской материал"
+					: missingService
+						? "Выберите услугу из прейскуранта"
+						: "Выберите складской материал на складе",
+				"error",
+			);
+			if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+				const focusTestId = missingService ? "material-bom-service-select" : "material-bom-item-select";
+				const focusTarget = document.querySelector(`[data-testid="${focusTestId}"]`);
+				if (focusTarget instanceof HTMLElement) {
+					focusTarget.focus({ preventScroll: true });
+				}
+			}
+			return;
+		}
+		onSave(e);
+	};
+
 	return (
-		<form onSubmit={onSave}>
+		<form onSubmit={handleSubmit}>
 			<div className="material-boms-modal-body">
 				<div className="mb-3">
 					<DenteButton
@@ -47,6 +76,8 @@ export const MaterialBomsRuleForm: React.FC<MaterialBomsRuleFormProps> = ({
 					availableServices={availableServices}
 					warehouseItems={warehouseItems}
 					onChangeModalState={onChangeModalState}
+					serviceError={showRequiredErrors && !modalState.serviceId ? "Выберите услугу из прейскуранта" : undefined}
+					inventoryItemError={showRequiredErrors && !modalState.inventoryItemId ? "Выберите материал на складе" : undefined}
 				/>
 
 				<MaterialBomsQuantityGroup

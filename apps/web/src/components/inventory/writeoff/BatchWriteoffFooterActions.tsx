@@ -26,7 +26,7 @@ export const BatchWriteoffFooterActions: React.FC<BatchWriteoffFooterActionsProp
 	confirmLabel,
 }) => {
 	return (
-		<div className="p-3 sm:p-4 border-t border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0">
+		<div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0">
 			<div className="flex items-center gap-2">
 				<DenteButton
 					variant="secondary"
