@@ -13,7 +13,7 @@ The platform is a full-stack dental practice and imaging system built with **Rea
 | Layer / Directory | Role | Primary Docs |
 | :--- | :--- | :--- |
 | **`packages/shared/`** | Domain math, integer money (`money.ts`), Zod schemas, treatment plans, CBCT math, generated OpenAPI 3.1 client | [packages/shared/README.md](packages/shared/README.md) |
-| **`apps/api/`** | Fastify 5 API (`127.0.0.1:4100` dev / `4000` installer), WebSocket broker, `1 661` API ops across `1 182` route files, `323` Drizzle / `324` PG18 tables (`5 081` cols, `49` enums, `105` schema files), `29` active SQL migrations (`0000` baseline .. `0346`), `FORCE ROW LEVEL SECURITY` + 5 route factories | [apps/api/README.md](apps/api/README.md) |
+| **`apps/api/`** | Fastify 5 API (`127.0.0.1:4100` dev / `4000` installer), WebSocket broker, `1 651` API ops across `1 215` route files, `323` Drizzle / `324` PG18 tables (`5 081` cols, `49` enums, `105` schema files), `30` active SQL migrations (`0000` baseline .. `0347`), `FORCE ROW LEVEL SECURITY` + 5 route factories | [apps/api/README.md](apps/api/README.md) |
 | **`apps/web/`** | React 19 SPA (`127.0.0.1:5173` dev), Wheeler 2.5D & hybrid 3D odontogram, 3D DICOM/CBCT MPR darkroom, schedule, split cashbox, patient portal PWA | [apps/web/README.md](apps/web/README.md) |
 | **`apps/website/`** | Public product landing & static site generator (`@dental/website`) | [apps/website/README.md](apps/website/README.md) |
 | **`apps/cloud-relay/`** | WebSocket relay tunnel between clinic on-prem servers and cloud booking/portal services | [apps/cloud-relay/README.md](apps/cloud-relay/README.md) |
@@ -27,7 +27,7 @@ The platform is a full-stack dental practice and imaging system built with **Rea
 
 ## Release Planning (`.agents/architecture/v2-horizon/`)
 
-- **[`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)** — execution order, monotonic DDL queue (`0347+` next above `0346` in `main`), active pipeline, SSOT owners, acceptance rules.
+- **[`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)** — execution order, monotonic DDL queue (`0348+` next above `0347` in `main` — вершину проверять `ls apps/api/drizzle/*.sql | sort | tail -1`), active pipeline, SSOT owners, acceptance rules.
 - **[`08_RELEASE_MASTERPLAN_42_WAVES.md`](.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md)** — 67 release waves across 14 engineering volumes (`08A..08P`) with per-echelon tracking.
 - **[`07_HYDROGEN_READY_TASK_CARDS.md`](.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)** — self-contained task cards `H-1..H-62`.
 - **[`05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md`](.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md)** — backend route topology & client wiring audit.

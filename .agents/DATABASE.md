@@ -19,7 +19,7 @@ This document details the database architecture, migration mechanism, and table 
 * 🗺️ **[INDEX.md](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md)** — Central Documentation Index.
 * 📚 **[docs/README.md](file:///C:/Clinic_MVP/dental-crm/docs/README.md)** — Documentation Knowledge Hub & Specifications Gateway.
 * 🏗️ **[ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md)** — Monorepo layout, Fastify API structure, Vite Frontend, and Real-time WebSocket architecture.
-* 🛣️ **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Comprehensive Fastify API Routes Catalog (771 endpoints, 14 domains, Zod validation, RBAC, DB tables).
+* 🛣️ **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Comprehensive Fastify API Routes Catalog (актуальные счётчики путей/операций — в статус-шапке самого каталога; жёсткие числа в указателях не публикуем, чтобы не плодить дрейф).
 * 💳 **[BILLING_AND_FINANCE.md](file:///C:/Clinic_MVP/dental-crm/.agents/BILLING_AND_FINANCE.md)** — 54-FZ fiscal receipts, cashboxes, family shared balances, and payment idempotency.
 * ⚕️ **[CLINICAL_RULES.md](file:///C:/Clinic_MVP/dental-crm/.agents/CLINICAL_RULES.md)** — Clinical rules engine, triggers matching, prerequisite checks, and warning/blocking actions.
 * 📞 **[TELEPHONY_AND_PORTAL.md](file:///C:/Clinic_MVP/dental-crm/.agents/TELEPHONY_AND_PORTAL.md)** — Mango/Zadarma/UIS Telephony webhooks, WebSocket broadcasts, Patient Portal OTP auth, and PWA setup.
@@ -28,7 +28,7 @@ This document details the database architecture, migration mechanism, and table 
 
 ---
 
-> **Актуальный срез БД (замерен 2026-12-15, глубокий аудит, `check:migration-drift` Exit 0):** **323 таблицы** `pgTable`, **105** файлов схемы в `apps/api/src/db/schema/**/*.ts`, **5081 колонка, 49 enum**, **331 SQL** в `apps/api/drizzle/` (29 top-level + 302 в `_archive/`), последняя миграция **`0346`** (`0347` свободен). Предыдущий замер 2026-11-27 (195 табл./292 SQL) устарел и заменён этим. Транзакции RLS разделены на `withTenantReadCtx` (`READ ONLY`) и `withTenantWriteCtx` (`READ WRITE`) + фаза-1 strict DB trap (`48a091d668`); DR-бэкап `DENTETB2` (`schemaBackupRegistry.ts`) — динамический реестр с fail-fast на неклассифицированных таблицах, тенантных таблиц в реестре 310 (аудит 2026-12-15); вне FORCE RLS 8 таблиц: 7 глобальных каталогов без `organization_id` + осознанно non-RLS `public_route_index` (миграция `0316`); без `session_replication_role` в проде (аудит: 0 вызовов вне тестов/комментариев).
+> **Актуальный срез БД (замерен 2026-12-16, сверка по HEAD, `check:migration-drift` Exit 0):** **323 таблицы** `pgTable`, **105** файлов схемы в `apps/api/src/db/schema/**/*.ts`, **5081 колонка, 49 enum**, **332 SQL** в `apps/api/drizzle/` (30 top-level + 302 в `_archive/`), последняя миграция **`0347`** (следующий свободный слот — **`0348`**; вершину очереди не цитируйте по памяти — проверяйте командой `ls apps/api/drizzle/*.sql | sort | tail -1`, цифра протухает за один мерж). Предыдущие замеры 2026-11-27 (195 табл./292 SQL) и 2026-12-15 (331 SQL, вершина `0346`) устарели и заменены этим. Транзакции RLS разделены на `withTenantReadCtx` (`READ ONLY`) и `withTenantWriteCtx` (`READ WRITE`) + фаза-1 strict DB trap (`48a091d668`); DR-бэкап `DENTETB2` (`schemaBackupRegistry.ts`) — динамический реестр с fail-fast на неклассифицированных таблицах, тенантных таблиц в реестре 310 (аудит 2026-12-15); вне FORCE RLS 8 таблиц: 7 глобальных каталогов без `organization_id` + осознанно non-RLS `public_route_index` (миграция `0316`); без `session_replication_role` в проде (аудит: 0 вызовов вне тестов/комментариев).
 >
 > *(Историческая справка `2026-08-06` ниже сохранена для контекста эволюции PGlite -> PostgreSQL 18.4; актуальные счётчики и транзакционный слой приведены в абзаце выше.)*
 
@@ -248,9 +248,9 @@ npm run db:reset-seed               # npx tsx apps/api/src/scripts/migrateStateT
 
 > Re-measured 2026-12-15 via `npm run check:migration-drift` (Exit 0) + `rg 'pgTable\('`:  
 > `apps/api/src/db/schema.ts` is a proxy re-exporting `apps/api/src/db/schema/index.ts`.
-> The schema lives in 105 source files in `apps/api/src/db/schema/`, declaring **323 `pgTable`** definitions, 49 enums, and 5081 columns, fully synchronized with the 324 DDL tables in `apps/api/drizzle/` (331 `.sql` files incl. `_archive/`, last `0346`) without drift. (2026-11-24 замер «216/3011/276» заменён.)
+> The schema lives in 105 source files in `apps/api/src/db/schema/`, declaring **323 `pgTable`** definitions, 49 enums, and 5081 columns, fully synchronized with the DDL queue in `apps/api/drizzle/` (332 `.sql` files incl. `_archive/`, last `0347`) without drift. (2026-11-24 замер «216/3011/276» заменён.)
 >
-> For the complete HTTP endpoint mapping to these tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** (1422 paths / 1654 ops по OpenAPI, замер 2026-12-15; доменная таблица каталога историческая).
+> For the complete HTTP endpoint mapping to these tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** (1429 paths / 1651 ops по OpenAPI, замер 2026-12-16; доменная таблица каталога историческая).
 
 ### 🧩 Domain Schema Modules (`apps/api/src/db/schema/*.ts`)
 1. **`auth.ts`** (6 tables): `organizations`, `clinics`, `users`, `userInvitations`, `portalOtpCodes`, `clinicWorkflows`.
@@ -303,22 +303,22 @@ npm run db:reset-seed               # npx tsx apps/api/src/scripts/migrateStateT
 
 ---
 
-## 🔒 Row-Level Security — live, enforced, and load-bearing (measured 2026-08-06)
+## 🔒 Row-Level Security — live, enforced, and load-bearing (срез 2026-12-16)
 
-RLS is not a plan in this repo; it is deployed and it is doing work. Inventory taken by querying
-`dental_crm` directly on 2026-08-06:
+RLS is not a plan in this repo; it is deployed and it is doing work. The inventory below is
+re-anchored to the fresh repo-side slice (323 `pgTable` definitions, `check:migration-drift` Exit 0 —
+see the «Актуальный срез БД» block above) instead of the stale 2026-08-06 DB dump (147/148 tables):
 
 | Measure | Value |
 | :--- | :--- |
-| Tables in `public` | 148 |
-| With `rowsecurity` | 147 |
-| With `relforcerowsecurity` | 147 |
-| Policies in `public` | 147 (all named `tenant_isolation`, all `FOR ALL`, all `TO public`) |
-| Policies with a NULL `WITH CHECK` | **0** |
-| Only table outside the perimeter | `_dente_migrations` (the runner's own ledger — correct, it has no tenant) |
+| Drizzle `pgTable` definitions | **323** (in 105 schema files) |
+| With `relforcerowsecurity` | **315** — every tenant-scoped table |
+| Without the FORCE perimeter | **8**: 7 global catalogs without `organization_id` + deliberately non-RLS `public_route_index` (migration `0316`) |
+| Policies | one `tenant_isolation` policy (`FOR ALL`, `TO public`) per tenant table — design invariant of the RLS migration template |
+| Runner's own ledger | `_dente_migrations` (no tenant by design, not a Drizzle `pgTable`) |
 
 **Why `FORCE ROW LEVEL SECURITY` is the whole ballgame here.** The application connects as role `dental`.
-That role is not a superuser and does not hold `BYPASSRLS` — but it owns all 148 tables. In
+That role is not a superuser and does not hold `BYPASSRLS` — but it owns all tables. In
 PostgreSQL a table owner is exempt from that table's policies unless `FORCE ROW LEVEL SECURITY` is set.
 So on this deployment, `ENABLE ROW LEVEL SECURITY` alone would have been decorative: the one role that
 ever connects would have bypassed every policy. `FORCE` is what makes the policies apply to it. If you

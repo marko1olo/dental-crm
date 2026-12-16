@@ -52,7 +52,7 @@ npm run dev -w @dental/web
 npm run build -w @dental/web
 
 # Проверка типов и тесты
-npm run typecheck:web
+npm run typecheck -w @dental/web
 npm run test -w @dental/web
 ```
 

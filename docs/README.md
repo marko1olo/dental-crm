@@ -9,7 +9,7 @@
 | Документ | Назначение |
 | --- | --- |
 | [README.md](../README.md) | Главная витрина проекта, обзор возможностей, актуальные скриншоты и Quickstart |
-| [README_ARCHITECTURE.md](../README_ARCHITECTURE.md) | Карта модулей монорепозитория, БД (`323` Drizzle / `324` PG18 табл., `DDL 0346`) и OpenAPI (`1 661` ops) |
+| [README_ARCHITECTURE.md](../README_ARCHITECTURE.md) | Карта модулей монорепозитория, БД (`323` Drizzle / `324` PG18 табл., `DDL 0347`) и OpenAPI (`1 651` ops) |
 | [PROJECT.md](../PROJECT.md) | Паспорт проекта: назначение, стек, статус подсистем, машинные гейты |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Подробное описание архитектуры UI, API, БД, 3D КЛКТ/MPR и защиты данных |
 | [00-product-architecture.md](00-product-architecture.md) | Продуктовая архитектура, роли сотрудников и клинические потоки |
