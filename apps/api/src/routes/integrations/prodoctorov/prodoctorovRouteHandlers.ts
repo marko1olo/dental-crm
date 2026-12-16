@@ -13,6 +13,9 @@ import {
 	defineWebhookRoute,
 } from "../../../core/routeFactories.js";
 import { dbRaw } from "../../../db/client.js";
+import { getRequestIdentity } from "../../../security/identity.js";
+import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
+import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
@@ -552,10 +555,32 @@ export async function registerProdoctorovRouteEndpoints(
 		path: "/api/integrations/medflex/webhook-logs",
 		permission: "settings.read",
 		authOptions: PRODOCTOROV_AUTH_OPTIONS,
-		handler: async ({ tx, organizationId, request }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
+			// 152-ФЗ / 323-ФЗ: журнал вебхуков МедФлекс содержит данные пациентов.
+			// Чтение — только клинический персонал, с аудитом доступа (канон diagnocat.ts).
+			const identity = getRequestIdentity(request);
+			const access = evaluateClinicalAccess(identity.role);
+			if (!access.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "integrations.medflex.webhook-logs.read",
+					role: identity.role,
+					message:
+						"Доступ к журналу вебхуков МедФлекс ограничен 152-ФЗ: требуются права клинического персонала.",
+				});
+			}
+
 			const limitRaw = readStringProp(request.query, "limit");
 			const limit = limitRaw ? Number.parseInt(limitRaw, 10) : 20;
 			const logs = await getMedflexWebhookLogs(tx, organizationId, limit);
+			await auditMedicalAccessFromRequest(request, {
+				organizationId,
+				action: "VIEW_MEDFLEX_WEBHOOK_LOGS",
+				metadata: {
+					resourceType: "medflex_webhook_logs",
+					justification: "Просмотр журнала вебхуков МедФлекс",
+				},
+			});
 			return { success: true, logs };
 		},
 	});
