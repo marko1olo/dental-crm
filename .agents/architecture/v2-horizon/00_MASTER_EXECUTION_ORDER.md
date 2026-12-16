@@ -56,6 +56,7 @@
 | **`0346`** | `W15` (`H-54`, `MINE-40A`) | **✅ DONE (`bb4a54e09a`)** | `restrict_remaining_clinical_finance_fk`: `189` FK (`237→48` с `44 // SAFE CASCADE:` + `4 sync.ts`) переведены на `RESTRICT` + AST-гейт + 203 `pg_constraint` `confdeltype='r'` (`05B` §1.2) |
 | **`0347–0348`** | `W38` | ⏳ OPEN | `v4_case_coordinator_cadence` + `v4_slot_gap_filler_claims` (`SKIP LOCKED`) |
 | **`0349–0350`** | `W39` | ⏳ OPEN | `v4_longitudinal_perio_endo` (PG-триггер неизменяемости) + `v4_radiology_comparison_pairs` |
+| **`0349` (фиксер-волна)** | R22 P1 | 🔒 IN PROGRESS (`F42`) | `fk_indexes`: 73 `CREATE INDEX` на FK-колонки горячих целей (patients/clinics/visits/users/payments), каталог-верифицировано против `pg_index` (дубли исключены). Строго после merge `0348` (F15). Заложено в `apps/api/drizzle/_staged/0349_fk_indexes.staged.sql`. |
 | **`0351–0352`** | `W40` | ⏳ OPEN | `v4_vk_quality_control_audit` (Приказ `785н`, протоколы ВК) + `v4_qms_samd_traceability` |
 | **`0353`** | `W41` | ⏳ OPEN | `v4_open_platform_sdk_and_webhooks` (`integration_api_keys`, `integration_webhook_*`) |
 | **`0354`** | `W42` | ⏳ OPEN | `v4_cfo_data_room_and_benchmarks` (`cfo_data_room_sessions`, `cfo_monthly_kpi_snapshots`) |
