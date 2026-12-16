@@ -23,6 +23,22 @@ export type GostContainerOrigin =
 	| "HARDWARE_CADES_CSP"
 	| "DETERMINISTIC_TEST_ENVELOPE";
 
+/**
+ * [S56-09] Опции валидации ГОСТ CMS контейнера.
+ *
+ * `requireCryptographicVerification: true` — боевой режим (fail-closed):
+ * для аппаратного контейнера (HARDWARE_CADES_CSP) настоящий движок не умеет
+ * верифицировать значение ГОСТ Р 34.10-2012 подписи криптографически (это
+ * делает только КриптоПро CSP/CAdESCOM), поэтому валидатор возвращает
+ * явную ошибку `CryptographicVerificationUnavailable` вместо «зелёного»
+ * структурно-проверенного статуса. Детерминированный тестовый конверт
+ * (DETERMINISTIC_TEST_ENVELOPE) верифицируется полностью и проходит всегда,
+ * когда сходятся его детерминированные байты подписи.
+ */
+export interface GostCmsValidationOptions {
+	requireCryptographicVerification?: boolean;
+}
+
 // ─── ASN.1 DER Encoding Primitives ────────────────────────────────────────
 
 /**
@@ -313,6 +329,7 @@ export function isDeterministicGostTestContainer(buf: Uint8Array): boolean {
 export function validateGostCmsPkcs7Signature(
 	signatureBase64: string,
 	expectedDocumentHashHex?: string,
+	options?: GostCmsValidationOptions,
 ): {
 	valid: boolean;
 	error?: string;
@@ -321,6 +338,8 @@ export function validateGostCmsPkcs7Signature(
 	details?: {
 		format: "CMS_PKCS7_DETACHED_CADES_BES";
 		containerOrigin: GostContainerOrigin;
+		/** [S56-09] Честный маркер: была ли выполнена настоящая криптографическая проверка значения подписи. */
+		cryptographicVerification: "performed" | "structure_only";
 		byteLength: number;
 		hasGostOid: boolean;
 		hasSignedDataOid: boolean;
@@ -487,21 +506,37 @@ export function validateGostCmsPkcs7Signature(
 	// 5. Проверка целостности документа по хэшу (Tamper Resistance / Защита от модификации документа)
 	// [CRY-02]: Строгая сверка хэша документа. Исключен обход проверки через любой непустой 32-байтный messageDigest.
 	// embeddedDigest обязан строго совпадать с вычисленным хэшем (ГОСТ Р 34.11-2012 / SHA-256).
+	// [S68-01 P0] Fail-closed: в боевом режиме подпись ОБЯЗАНА быть привязана к документу.
+	// Отсутствие expectedDocumentHashHex в боевом вызове — явный отказ, а не «верифицировано»:
+	// без эталонного хэша подпись одного документа может пройти проверку для другого.
+	if (options?.requireCryptographicVerification && !expectedDocumentHashHex) {
+		return {
+			valid: false,
+			errorCode: "MissingExpectedDigest",
+			tamperDetected: false,
+			error:
+				"Боевой вызов без эталонного хэша документа запрещён: expectedDocumentHashHex обязателен (fail-closed, 63-ФЗ). Передайте хэш подписываемого документа — иначе подпись не привязана к документу и сверка целостности невозможна.",
+		};
+	}
 	if (expectedDocumentHashHex) {
 		const cleanExpected = expectedDocumentHashHex.replace(/[^a-fA-F0-9]/g, "");
 		if (cleanExpected.length >= 32) {
 			const expectedBytes = Buffer.from(cleanExpected, "hex");
+			// [CRY-02][S56-08] Строгая привязка: сверяется ТОЛЬКО атрибут messageDigest
+			// (OID 1.2.840.113549.1.9.4) встроенного SignerInfo. Ранее ветка
+			// `buf.includes(expectedBytes)` принимала хэш, лежащий в любом месте
+			// контейнера, что позволяло подделать целостность. Поиск по контейнеру запрещён.
 			const digestMatches =
-				(embeddedDigest !== null && embeddedDigest.equals(expectedBytes)) ||
-				buf.includes(expectedBytes);
-
+				embeddedDigest !== null && embeddedDigest.equals(expectedBytes);
 			if (!digestMatches) {
 				return {
 					valid: false,
-					errorCode: "TamperDetected",
-					tamperDetected: true,
+					errorCode: embeddedDigest === null ? "MissingMessageDigest" : "TamperDetected",
+					tamperDetected: embeddedDigest !== null,
 					error:
-						"Хэш документа не совпадает с хэшем в электронной подписи (целостность нарушена: обнаружена модификация документа).",
+						embeddedDigest === null
+							? "В контейнере подписи отсутствует обязательный атрибут messageDigest (OID 1.2.840.113549.1.9.4): сверка целостности документа невозможна."
+							: "Хэш документа не совпадает с хэшем в электронной подписи (целостность нарушена: обнаружена модификация документа).",
 				};
 			}
 		}
@@ -544,6 +579,18 @@ export function validateGostCmsPkcs7Signature(
 				};
 			}
 		} else if (!isDeterministicEnvelope) {
+			// [S56-09] Fail-closed: для аппаратного контейнера КриптоПро CSP настоящий
+			// движок НЕ верифицирует значение ГОСТ-подписи криптографически — здесь
+			// допустима только структурная проверка (вырожденность вектора (r, s)).
+			if (options?.requireCryptographicVerification) {
+				return {
+					valid: false,
+					errorCode: "CryptographicVerificationUnavailable",
+					tamperDetected: false,
+					error:
+						"Криптографическая верификация аппаратной ГОСТ-подписи недоступна в этом движке: структурная проверка контейнера пройдена, но значение ЭЦП ГОСТ Р 34.10-2012 не верифицировано. Боевой контур обязан делегировать проверку в сертифицированное СКЗИ (КриптоПро CSP / CAdESCOM) — зелёный статус без криптографической верификации запрещён (63-ФЗ).",
+				};
+			}
 			// Для аппаратного контейнера КриптоПро CSP проверяем, что вектор подписи (r, s) не вырожден (не заполнен нулями или одним байтом)
 			const firstSigByte = sigBytes[0] ?? 0;
 			const isDegenerateSig = sigBytes.every((b) => b === firstSigByte);
@@ -564,6 +611,7 @@ export function validateGostCmsPkcs7Signature(
 		details: {
 			format: "CMS_PKCS7_DETACHED_CADES_BES",
 			containerOrigin,
+			cryptographicVerification: isDeterministicEnvelope ? "performed" : "structure_only",
 			byteLength: buf.length,
 			hasGostOid: true,
 			hasSignedDataOid: true,
