@@ -2,6 +2,10 @@ import "../AnalyticsDashboardView.css";
 import { useEffect, useState } from "react";
 import { ExecutiveAnalyticsStudioModal } from "../../components/analytics/ExecutiveAnalyticsStudioModal";
 import { useClinicAnalyticsSSOT } from "../../components/analytics/useAnalyticsDashboardData";
+import {
+	allTimeCustomRange,
+	mapDateRangeToAnalyticsPeriod,
+} from "../../components/analytics/periodMapping";
 import { AnalyticsHeaderBar } from "./AnalyticsHeaderBar";
 import { AnalyticsSubDashboards } from "./AnalyticsSubDashboards";
 import type { AnalyticsSection } from "./types";
@@ -83,17 +87,9 @@ export function AnalyticsDashboardView() {
 		retry,
 		handleExportCsv,
 	} = useClinicAnalyticsSSOT(
-		dateRange === "today"
-			? "day"
-			: dateRange === "yesterday"
-				? "yesterday"
-				: dateRange === "week"
-					? "week"
-					: dateRange === "quarter"
-						? "quarter"
-						: dateRange === "year"
-							? "year"
-							: "month",
+		// R30 MC-7: "all" теперь честно запрашивает custom + from/to, а не тихий месяц
+		mapDateRangeToAnalyticsPeriod(dateRange),
+		mapDateRangeToAnalyticsPeriod(dateRange) === "custom" ? allTimeCustomRange() : undefined,
 	);
 
 	return (
@@ -133,19 +129,7 @@ export function AnalyticsDashboardView() {
 			<ExecutiveAnalyticsStudioModal
 				isOpen={isAnalyticsStudioOpen}
 				onClose={() => setIsAnalyticsStudioOpen(false)}
-				initialPeriod={
-					dateRange === "today"
-						? "day"
-						: dateRange === "yesterday"
-							? "yesterday"
-							: dateRange === "week"
-								? "week"
-								: dateRange === "quarter"
-									? "quarter"
-									: dateRange === "year"
-										? "year"
-										: "month"
-				}
+				initialPeriod={mapDateRangeToAnalyticsPeriod(dateRange)}
 			/>
 
 			{/* Clearance spacer for floating softphone and dev HUD triggers */}

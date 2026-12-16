@@ -38,6 +38,7 @@ import {
 	type HeatmapCellDatum,
 } from "../ui/charts";
 import { getOccupancyStatus } from "./analyticsCatalogData";
+import { ALL_TIME_FROM_ISO, todayIso } from "./periodMapping";
 import {
 	isChairBarUnderCorridor,
 	navigateToScheduleFreeSlots,
@@ -78,7 +79,7 @@ export interface ChairOccupancyReportProps {
 	readonly onPrint?: () => void;
 }
 
-type OccupancyPeriod = "day" | "week" | "month" | "quarter" | "year";
+type OccupancyPeriod = "day" | "week" | "month" | "quarter" | "year" | "custom";
 type HeatmapViewMode = "occupancy" | "noshow";
 
 export interface AppointmentHeatmapInput {
@@ -94,6 +95,7 @@ const PERIOD_OPTIONS: readonly DenteSegmentedOption<OccupancyPeriod>[] = [
 	{ value: "month", label: "Месяц" },
 	{ value: "quarter", label: "Квартал" },
 	{ value: "year", label: "Год" },
+	{ value: "custom", label: "Всё время" },
 ];
 
 const HEATMAP_MODE_OPTIONS: readonly DenteSegmentedOption<HeatmapViewMode>[] = [
@@ -104,7 +106,15 @@ const HEATMAP_MODE_OPTIONS: readonly DenteSegmentedOption<HeatmapViewMode>[] = [
 const HEATMAP_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const;
 
 function isOccupancyPeriod(value: string): value is OccupancyPeriod {
-	return value === "day" || value === "week" || value === "month" || value === "quarter" || value === "year";
+	return (
+		value === "day" ||
+		value === "week" ||
+		value === "month" ||
+		value === "quarter" ||
+		value === "year" ||
+		// R30 MC-7: «Всё время» — честный период, а не тихий месяц
+		value === "custom"
+	);
 }
 
 function parseChairBasis(raw: unknown): ChairLoadBasis {
@@ -136,6 +146,7 @@ function parseChairRows(raw: unknown): ChairLoadApiRow[] {
 }
 
 function resolvePeriodStartMs(period: OccupancyPeriod, nowMs: number): number {
+	if (period === "custom") return 0; // R30 MC-7: «Всё время» — вся история
 	const dt = new Date(nowMs);
 	if (period === "day") {
 		return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
@@ -320,11 +331,16 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	const fetchChairs = useCallback(async (p: string) => {
 		setLoading(true);
 		try {
+			// R30 MC-7: «Всё время» (custom) — честный диапазон from/to вместо тихого месяца
+			const periodQuery =
+				p === "custom"
+					? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayIso())}`
+					: `period=${encodeURIComponent(p)}`;
 			const [occRes, kpiRes] = await Promise.allSettled([
-				fetch(`/api/v1/manager/reports/chair-occupancy?period=${encodeURIComponent(p)}`, {
+				fetch(`/api/v1/manager/reports/chair-occupancy?${periodQuery}`, {
 					headers: denteClinicalReadHeaders(),
 				}),
-				fetch(`/api/v1/manager/reports/kpi?period=${encodeURIComponent(p)}`, {
+				fetch(`/api/v1/manager/reports/kpi?${periodQuery}`, {
 					headers: denteClinicalReadHeaders(),
 				}),
 			]);
