@@ -95,7 +95,6 @@ export function useScheduleRealtime(
 					freedBecause: `Освободился слот (${payload?.durationMinutes || 60} мин)`,
 				};
 				emitClinicEvent("schedule:open-waitlist-for-slot", slotInfo);
-				emitClinicEvent("schedule:open-waitlist-for-slot", slotInfo);
 			}
 		}
 
@@ -124,12 +123,10 @@ export function useScheduleRealtime(
 		const unsubClinicEv_0 = onClinicEvent("lab:order-status-changed", () => { handleLabStatusSync(); });
 		const unsubClinicEv_1 = onClinicEvent("lab:order-created", () => { handleLabStatusSync(); });
 		const unsubClinicEv_2 = onClinicEvent("lab:order-ready", () => { handleLabStatusSync(); });
-		const unsubClinicEv_3 = onClinicEvent("lab:order-status-changed", () => { handleLabStatusSync(); });
 		return () => {
 			unsubClinicEv_0();
 			unsubClinicEv_1();
 			unsubClinicEv_2();
-			unsubClinicEv_3();
 		};
 	}, []);
 
