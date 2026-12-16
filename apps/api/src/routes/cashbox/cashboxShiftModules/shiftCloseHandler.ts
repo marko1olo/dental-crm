@@ -494,7 +494,12 @@ export async function handleCloseCashShift(
 			return response;
 		});
 	} catch (phase3Err: unknown) {
-		if (preflight.claimedShiftIds.length > 0 && !kktZResult?.success) {
+		// Roll the claim back unconditionally: if Phase 3 failed, the close did not
+		// complete in the DB, so shifts must not sit in "closing" until the 120s
+		// stale-lock timer expires and block the cashbox with 409 ShiftCloseInProgress.
+		// A successful KKT Z-report does not change this — the DB state is the source
+		// of truth and the idempotency key makes the retry safe.
+		if (preflight.claimedShiftIds.length > 0) {
 			try {
 				await withTenantWriteCtx(orgId, async (tx) => {
 					await tx

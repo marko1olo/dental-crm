@@ -286,11 +286,11 @@ export async function reconcileInvoiceBalanceInDb(
 	const nextStatus =
 		invoice.status === "voided" || invoice.status === "cancelled"
 			? invoice.status
-			: isFullyPaid && (invoiceTotalKopecks > 0 || !hasAnyRefund)
+			: isFullyPaid && (invoiceTotalKop > 0n || !hasAnyRefund)
 				? invoice.status === "paid_warranty"
 					? "paid_warranty"
 					: "paid"
-				: paidKopecks > 0
+				: netPaidKop > 0n
 					? hasAnyRefund
 						? "partially_refunded"
 						: "partially_paid"

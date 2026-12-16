@@ -481,7 +481,7 @@ export async function processDepositAndFamilyStage(
 				await tx.insert(advanceDepositTaggings).values({
 					organizationId: orgId,
 					patientId: resolvedPatientId,
-					patientName: patientRow?.fullName || "Пациент клиники",
+					patientName: patientRow?.fullName || "Розничный покупатель",
 					depositAmountKopecks: remainingToDeductKop,
 					taggedTargetType: "treatment_plan",
 					taggedTargetName: `Зачёт аванса по леджеру (счёт ${body.invoiceId || "б/н"})`,
