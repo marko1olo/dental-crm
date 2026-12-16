@@ -15,6 +15,10 @@ import type {
 import type { AlveolarRidgeCaliperMeasurement } from "../cbctCaliperNerveMath";
 import type { HUZoneSampling, MischClassificationResult } from "../boneDensityMischMath";
 import type { RadiologyStudy } from "../types";
+import { resolveRadiologyPrice } from "../radiologyPriceSource";
+import { FALLBACK_CBCT_RUB } from "../radiologyPriceFallback";
+
+const CBCT_PRICE = resolveRadiologyPrice("A06.07.013", FALLBACK_CBCT_RUB);
 
 export type {
 	ImplantBrandKey,
@@ -116,13 +120,8 @@ export const BRAND_LABELS: Record<ImplantBrandKey, string> = {
 	mis: "MIS V3/Seven (Израиль)",
 };
 
-export const DEFAULT_IMPLANT_PRICES_RUB: Record<ImplantBrandKey, number> = {
-	straumann: 48000,
-	nobel_biocare: 45000,
-	osstem: 24000,
-	dentium: 26000,
-	mis: 22000,
-};
+// FALLBACK_UNTIL_PRICEBOOK: брендовые цены имплантации вынесены в
+// radiologyPriceFallback.ts и подключаются через resolveRadiologyPrice() в мостах.
 
 export const STORAGE_PREFIX = "dente_custom_plan_items_";
 
@@ -135,8 +134,10 @@ export const STATUTORY_CBCT_804N = {
 	statutoryTitle804n: "Компьютерная томография челюстно-лицевой области",
 	commercialTitle: "3D Компьютерная томография (КЛКТ) челюстно-лицевой области (обе челюсти)",
 	category: "radiology",
-	basePriceRub: 3800,
-	basePriceKopecks: 380000,
+	// FALLBACK_UNTIL_PRICEBOOK: цена разрешается через прайс-лист PG18 по коду 804н,
+	// фолбэк 3800 ₽ — в radiologyPriceFallback.ts.
+	basePriceRub: CBCT_PRICE.priceRub,
+	basePriceKopecks: CBCT_PRICE.priceKopecks,
 	stageKind: "stage_1_therapy" as const,
 	vatRate: 0 as const,
 	vatExemptionArticle: "пп. 2 п. 2 ст. 149 НК РФ",

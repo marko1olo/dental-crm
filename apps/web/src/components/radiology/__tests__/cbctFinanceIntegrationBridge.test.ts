@@ -25,6 +25,8 @@ import { useDocumentStore } from "../../../store/documentStore";
 import { validateTreatmentPlanStarProtocols } from "../../treatment-plans/starProtocolValidationEngine";
 import type { TreatmentPlanStage, TreatmentPlanItem } from "../../treatment-plans/types";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { resolveRadiologyPrice } from "../radiologyPriceSource";
+import { FALLBACK_IMPLANT_PRICES_RUB } from "../radiologyPriceFallback";
 
 const normalizeSpaces = (s: string) => (s || "").replace(/[\u00a0\u202f]/g, " ");
 
@@ -305,7 +307,12 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 		const planItem = buildImplantTreatmentPlanItem(bridgeParams);
 		assert.strictEqual(planItem.code804n, "A16.07.054");
 		assert.strictEqual(planItem.toothNumber, 46);
-		assert.strictEqual(planItem.priceRub, 24000);
+		// FALLBACK_UNTIL_PRICEBOOK: цена приходит из прайс-листа (code804n A16.07.054.001),
+		// а не из зашитой константы — мост обязан резолвить цену так же, как прод-код.
+		assert.strictEqual(
+			planItem.priceRub,
+			resolveRadiologyPrice("A16.07.054.001", FALLBACK_IMPLANT_PRICES_RUB.osstem).priceRub,
+		);
 		assert.ok(planItem.clinicalRationale?.includes("H=13.5 мм"));
 		assert.ok(planItem.clinicalRationale?.includes("W=7.2 мм"));
 		assert.ok(planItem.clinicalRationale?.includes("3.5 мм"));

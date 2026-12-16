@@ -37,6 +37,16 @@ import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { savePersistedCustomPlanItem } from "./ctImplantIntegrationBridge";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import {
+	FALLBACK_ENDO_BUILDUP_RUB,
+	FALLBACK_ENDO_CANAL_PREP_MILD_RUB,
+	FALLBACK_ENDO_CANAL_PREP_MODERATE_RUB,
+	FALLBACK_ENDO_CANAL_PREP_SEVERE_RUB,
+	FALLBACK_ENDO_COFFERDAM_RUB,
+	FALLBACK_ENDO_OBTURATION_MILD_RUB,
+	FALLBACK_ENDO_OBTURATION_SEVERE_RUB,
+} from "./radiologyPriceFallback";
+import { resolveRadiologyPrice, rubPriceToKopecks } from "./radiologyPriceSource";
 
 export interface EndoClinicalExportParams {
 	readonly patientId?: string | undefined;
@@ -162,8 +172,10 @@ export function buildEndoTreatmentPlanSuite(
 		code804n: "A16.07.051",
 		name: `Наложение коффердама (раббердама) при лечении зуба #${toothFdi}`,
 		category: "Терапия",
-		priceRub: 800,
-		unitPriceRub: 800,
+		// FALLBACK_UNTIL_PRICEBOOK: цена коффердама — из прайс-листа PG18 по A16.07.051,
+		// фолбэк 800 ₽ — в radiologyPriceFallback.ts.
+		priceRub: resolveRadiologyPrice("A16.07.051", FALLBACK_ENDO_COFFERDAM_RUB).priceRub,
+		unitPriceRub: resolveRadiologyPrice("A16.07.051", FALLBACK_ENDO_COFFERDAM_RUB).priceRub,
 		discountRub: 0,
 		quantity: 1,
 		phase: 1,
@@ -174,7 +186,12 @@ export function buildEndoTreatmentPlanSuite(
 	});
 
 	// Item 2: A16.07.030.001 — Инструментальная и медикаментозная обработка корневого канала
-	const prepPricePerCanal = isSevere ? 3200 : isModerate ? 2800 : 2500;
+	// FALLBACK_UNTIL_PRICEBOOK: тариф подготовки канала — из прайс-листа PG18 по A16.07.030.001,
+	// фолбэк по степени риска — в radiologyPriceFallback.ts.
+	const prepPricePerCanal = resolveRadiologyPrice(
+		"A16.07.030.001",
+		isSevere ? FALLBACK_ENDO_CANAL_PREP_SEVERE_RUB : isModerate ? FALLBACK_ENDO_CANAL_PREP_MODERATE_RUB : FALLBACK_ENDO_CANAL_PREP_MILD_RUB,
+	).priceRub;
 	items.push({
 		id: `plan-endo-prep-${toothFdi}-${timestamp}-1`,
 		toothNumber: toothFdi,
@@ -194,7 +211,12 @@ export function buildEndoTreatmentPlanSuite(
 	});
 
 	// Item 3: A16.07.008.002 — Пломбирование корневого канала зуба
-	const obtPricePerCanal = isSevere ? 2600 : 2200;
+	// FALLBACK_UNTIL_PRICEBOOK: тариф обтурации — из прайс-листа PG18 по A16.07.008.002,
+	// фолбэк по степени риска — в radiologyPriceFallback.ts.
+	const obtPricePerCanal = resolveRadiologyPrice(
+		"A16.07.008.002",
+		isSevere ? FALLBACK_ENDO_OBTURATION_SEVERE_RUB : FALLBACK_ENDO_OBTURATION_MILD_RUB,
+	).priceRub;
 	items.push({
 		id: `plan-endo-obt-${toothFdi}-${timestamp}-2`,
 		toothNumber: toothFdi,
@@ -221,8 +243,10 @@ export function buildEndoTreatmentPlanSuite(
 		code804n: "A16.07.002.001",
 		name: `Восстановление зуба пломбой (билдинг-ап полости доступа композитом, зуб #${toothFdi})`,
 		category: "Терапия",
-		priceRub: 4500,
-		unitPriceRub: 4500,
+		// FALLBACK_UNTIL_PRICEBOOK: цена билдинг-апа — из прайс-листа PG18 по A16.07.002.001,
+		// фолбэк 4500 ₽ — в radiologyPriceFallback.ts.
+		priceRub: resolveRadiologyPrice("A16.07.002.001", FALLBACK_ENDO_BUILDUP_RUB).priceRub,
+		unitPriceRub: resolveRadiologyPrice("A16.07.002.001", FALLBACK_ENDO_BUILDUP_RUB).priceRub,
 		discountRub: 0,
 		quantity: 1,
 		phase: 1,
@@ -232,7 +256,9 @@ export function buildEndoTreatmentPlanSuite(
 		clinicalRationale: `Восстановление коронковой герметичности зуба #${toothFdi} после эндодонтического доступа`,
 	});
 
-	const totalPriceRub = items.reduce((acc, it) => acc + it.priceRub, 0);
+	// ROT-030: итог считается в целых копейках через money.ts, рубли — производные.
+	const totalPriceKopecks = BigInt(items.reduce((acc, it) => acc + rubPriceToKopecks(it.priceRub), 0));
+	const totalPriceRub = Number(totalPriceKopecks / 100n);
 
 	return {
 		toothNumber: toothFdi,

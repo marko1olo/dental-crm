@@ -17,6 +17,7 @@ import { exportCleanViewportSnapshot } from "../../cbctSnapshotExportMath";
 import { captureSliceFromDOMOrRef } from "./cbctCanvasCapture";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { FALLBACK_SURGICAL_GUIDE_LAB_RUB } from "../../radiologyPriceFallback";
 
 export interface CbctReportGeneratorParams {
 	readonly patientId?: string | undefined;
@@ -101,7 +102,9 @@ export function executeExportToLab(params: CbctReportGeneratorParams): DentalLab
 		clinicalNotes,
 		attachedImageUrl: sliceDataUrl,
 		status: "draft",
-		priceRub: 7500,
+		// FALLBACK_UNTIL_PRICEBOOK: наряд ЗТЛ — не позиция 804н, кода в прайс-листе нет;
+		// фолбэк 7500 ₽ — в radiologyPriceFallback.ts (до появления позиции в прайс-листе).
+		priceRub: FALLBACK_SURGICAL_GUIDE_LAB_RUB,
 		createdAt: new Date().toISOString(),
 	};
 

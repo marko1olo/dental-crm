@@ -47,6 +47,8 @@ import {
 	type CtImplantBridgeParams,
 } from "../ctImplantIntegrationBridge";
 import { buildImplantProstheticSuite } from "../implantSafetyEngine";
+import { resolveRadiologyPrice } from "../radiologyPriceSource";
+import { FALLBACK_IMPLANT_PRICES_RUB } from "../radiologyPriceFallback";
 
 const MOCK_IMPLANT_PARAMS: CtImplantBridgeParams = {
 	patientId: "pat-test-101",
@@ -114,8 +116,13 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 		});
 
 		it("applies default brand pricing when custom price is not provided", () => {
+			// FALLBACK_UNTIL_PRICEBOOK: мост резолвит цену по code804n A16.07.054.001;
+			// брендовые константы — только фолбэк, если позиции в прайс-листе нет.
 			const itemOsstem = buildImplantTreatmentPlanItem(MOCK_IMPLANT_PARAMS);
-			assert.equal(itemOsstem.priceRub, 24000);
+			assert.equal(
+				itemOsstem.priceRub,
+				resolveRadiologyPrice("A16.07.054.001", FALLBACK_IMPLANT_PRICES_RUB.osstem).priceRub,
+			);
 
 			const itemStraumann = buildImplantTreatmentPlanItem({
 				...MOCK_IMPLANT_PARAMS,
@@ -124,7 +131,10 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 					brand: "straumann",
 				},
 			});
-			assert.equal(itemStraumann.priceRub, 48000);
+			assert.equal(
+				itemStraumann.priceRub,
+				resolveRadiologyPrice("A16.07.054.001", FALLBACK_IMPLANT_PRICES_RUB.straumann).priceRub,
+			);
 
 			const itemDentium = buildImplantTreatmentPlanItem({
 				...MOCK_IMPLANT_PARAMS,
@@ -133,7 +143,10 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 					brand: "dentium",
 				},
 			});
-			assert.equal(itemDentium.priceRub, 26000);
+			assert.equal(
+				itemDentium.priceRub,
+				resolveRadiologyPrice("A16.07.054.001", FALLBACK_IMPLANT_PRICES_RUB.dentium).priceRub,
+			);
 		});
 
 		it("respects custom clinic price override if specified", () => {

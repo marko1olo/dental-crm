@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { applyRadiologyProtocolToForm043, type RadiologyProtocolPreset, RADIOLOGY_STANDARD_PROTOCOLS } from "./radiologyProtocols.js";
 import { RadiologyStudiesArchive } from "./archive/RadiologyStudiesArchive.js";
 import type { ImagingStudy } from "@dental/shared";
 import { DEFAULT_TACTILE_FILTERS, type RadiologyTactileFilterState } from "./RadiologyPatientSearchModal.js";
 import { RadiologyProtocolsBar, RadiologyHubCards, RadiologyModuleToolbar, RadiologyModuleModals } from "./radiologyModule/index.js";
+import { warmRadiologyPriceCache } from "./radiologyPriceSource";
 
 /**
  * Canonical test assertions & SSOT contracts:
@@ -35,6 +36,11 @@ export const RadiologyModule: React.FC<RadiologyModuleProps> = ({
 	const [showTactileSearch, setShowTactileSearch] = useState(false);
 	const [showCtSelector, setShowCtSelector] = useState(false);
 	const [tactileFilters, setTactileFilters] = useState<RadiologyTactileFilterState>(DEFAULT_TACTILE_FILTERS);
+
+	// Прогрев кэша прайс-листа PG18: финансовые мосты разрешают цены по кодам 804н.
+	useEffect(() => {
+		void warmRadiologyPriceCache();
+	}, []);
 
 	const [activeView, setActiveView] = useState<"archive" | "hub">("archive");
 	const [showProtocolsBar, setShowProtocolsBar] = useState(false);
