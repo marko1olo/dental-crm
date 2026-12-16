@@ -5,7 +5,8 @@
  */
 
 import { BarChart3, MoreHorizontal, RotateCcw } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadsKanbanMoreMenuProps {
@@ -19,9 +20,23 @@ export const LeadsKanbanMoreMenu: React.FC<LeadsKanbanMoreMenuProps> = ({
 }) => {
 	const [isMenuOpen, setIsMenuOpen] = useState(false);
 	const menuRef = useRef<HTMLDivElement>(null);
+	const buttonRef = useRef<HTMLButtonElement>(null);
+	const [menuPos, setMenuPos] = useState<{ top: number; right: number }>({ top: 0, right: 8 });
+
+	useLayoutEffect(() => {
+		if (!isMenuOpen) return;
+		const rect = buttonRef.current?.getBoundingClientRect();
+		if (rect) {
+			setMenuPos({
+				top: Math.round(rect.bottom + 4),
+				right: Math.max(8, Math.round(window.innerWidth - rect.right)),
+			});
+		}
+	}, [isMenuOpen]);
 
 	useEffect(() => {
 		const handleClickOutside = (e: MouseEvent) => {
+			if (e.target instanceof Element && e.target.closest(".leads-more-menu-dropdown")) return;
 			if (menuRef.current && e.target instanceof Node && !menuRef.current.contains(e.target)) {
 				setIsMenuOpen(false);
 			}
@@ -36,6 +51,7 @@ export const LeadsKanbanMoreMenu: React.FC<LeadsKanbanMoreMenuProps> = ({
 			ref={menuRef}
 		>
 			<DenteButton
+				ref={buttonRef}
 				variant="secondary"
 				size="md"
 				className="leads-more-menu-btn h-9 w-9 min-h-[36px] min-w-[36px] !px-0 rounded-xl hover:!border-[var(--primary)] hover:!text-[var(--primary)]"
@@ -47,9 +63,11 @@ export const LeadsKanbanMoreMenu: React.FC<LeadsKanbanMoreMenuProps> = ({
 				<MoreHorizontal className="w-4 h-4" />
 			</DenteButton>
 
-			{isMenuOpen && (
+			{isMenuOpen && typeof document !== "undefined" && document.body &&
+				createPortal(
 				<div
-					className="leads-more-menu-dropdown absolute right-0 top-[calc(100%+4px)] z-50 min-w-[210px] bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl shadow-lg p-1.5 flex flex-col gap-1"
+					className="leads-more-menu-dropdown fixed top-auto min-w-[210px] bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl shadow-lg p-1.5 flex flex-col gap-1 z-[140]"
+					style={{ top: `${menuPos.top}px`, right: `${menuPos.right}px` }}
 					role="menu"
 				>
 					<DenteButton
@@ -83,7 +101,8 @@ export const LeadsKanbanMoreMenu: React.FC<LeadsKanbanMoreMenuProps> = ({
 					>
 						Детектор оттока (&gt;210 дней)
 					</DenteButton>
-				</div>
+				</div>,
+				document.body,
 			)}
 		</div>
 	);
