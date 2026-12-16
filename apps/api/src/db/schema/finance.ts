@@ -9,6 +9,7 @@ import { sql } from "drizzle-orm";
 import {
 	bigint,
 	boolean,
+	check,
 	date,
 	index,
 	integer,
@@ -64,6 +65,10 @@ export const cashBoxes = pgTable(
 	(t) => ({
 		organizationIdIdx: index("cash_boxes_organization_id_idx").on(t.organizationId),
 		typeIdx: index("cash_boxes_type_idx").on(t.type),
+		balanceNonnegCheck: check(
+			"chk_cash_boxes_balance_nonneg",
+			sql`${t.balanceKopecks} >= 0`,
+		),
 	}),
 );
 
@@ -114,6 +119,22 @@ export const cashBoxShifts = pgTable(
 		cashBoxIdIdx: index("cash_box_shifts_cash_box_id_idx").on(t.cashBoxId),
 		statusIdx: index("cash_box_shifts_status_idx").on(t.status),
 		openedAtIdx: index("cash_box_shifts_opened_at_idx").on(t.organizationId, t.openedAt),
+		startBalanceNonnegCheck: check(
+			"chk_cash_box_shifts_start_balance_nonneg",
+			sql`${t.startBalanceKopecks} >= 0`,
+		),
+		closingBalanceNonnegCheck: check(
+			"chk_cash_box_shifts_closing_balance_nonneg",
+			sql`${t.closingBalanceKopecks} >= 0`,
+		),
+		incomeTotalNonnegCheck: check(
+			"chk_cash_box_shifts_income_total_nonneg",
+			sql`${t.incomeTotalKopecks} >= 0`,
+		),
+		expenseTotalNonnegCheck: check(
+			"chk_cash_box_shifts_expense_total_nonneg",
+			sql`${t.expenseTotalKopecks} >= 0`,
+		),
 	}),
 );
 
@@ -216,6 +237,18 @@ export const cashOperations = pgTable(
 			t.organizationId,
 			t.operationType,
 		),
+		amountNonnegCheck: check(
+			"chk_cash_operations_amount_nonneg",
+			sql`${t.amountKopecks} >= 0`,
+		),
+		balanceBeforeNonnegCheck: check(
+			"chk_cash_operations_balance_before_nonneg",
+			sql`${t.balanceBeforeKopecks} >= 0`,
+		),
+		balanceAfterNonnegCheck: check(
+			"chk_cash_operations_balance_after_nonneg",
+			sql`${t.balanceAfterKopecks} >= 0`,
+		),
 	}),
 );
 
@@ -272,6 +305,22 @@ export const installmentContracts = pgTable(
 		orgCreatedAtIdx: index("installment_contracts_org_created_idx").on(
 			t.organizationId,
 			t.createdAt,
+		),
+		totalAmountNonnegCheck: check(
+			"chk_installment_contracts_total_amount_nonneg",
+			sql`${t.totalAmountKopecks} >= 0`,
+		),
+		downPaymentNonnegCheck: check(
+			"chk_installment_contracts_down_payment_nonneg",
+			sql`${t.downPaymentKopecks} >= 0`,
+		),
+		paidAmountNonnegCheck: check(
+			"chk_installment_contracts_paid_amount_nonneg",
+			sql`${t.paidAmountKopecks} >= 0`,
+		),
+		remainingAmountNonnegCheck: check(
+			"chk_installment_contracts_remaining_amount_nonneg",
+			sql`${t.remainingAmountKopecks} >= 0`,
 		),
 	}),
 );
@@ -444,3 +493,35 @@ export const accountingPeriods = pgTable(
 		),
 	}),
 );
+
+/**
+ * Эскалация нарушений денежных CHECK-констрейнтов (миграция 0348, R22/LG-1):
+ * миграция складывает сюда уже существующие отрицательные строки вместо
+ * падения на живых данных. Констрейнты добавлены NOT VALID — новые/обновлённые
+ * строки проверяются БД немедленно; после операторской чистки строк из этой
+ * таблицы констрейнты VALIDATE-ются отдельным runbook-шагом.
+ */
+export const moneyCheckViolations0348 = pgTable(
+	"money_check_violations_0348",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id),
+		tableName: text("table_name").notNull(),
+		constraintName: text("constraint_name").notNull(),
+		rowId: uuid("row_id").notNull(),
+		columnName: text("column_name").notNull(),
+		violatingValue: text("violating_value").notNull(),
+		detectedAt: timestamp("detected_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		constraintNameIdx: index("money_check_violations_0348_constraint_idx").on(
+			t.constraintName,
+		),
+		orgIdx: index("money_check_violations_0348_org_idx").on(t.organizationId),
+	}),
+);
+
