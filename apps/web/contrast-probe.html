@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Контраст-проба (dark)</title>
+<script type="module" src="/src/contrastProbe.ts"></script></head>
+<body>
+  <main style="padding:24px; display:flex; flex-direction:column; gap:20px; max-width:720px;">
+    <section data-probe="emr-tabs">
+      <button class="emr-studio-tab-btn active">План лечения</button>
+      <button class="emr-studio-tab-btn">Осмотр</button>
+      <span class="emr-studio-badge">EMR</span>
+    </section>
+    <section data-probe="rvg-overlay" style="position:relative; height:160px; background:rgba(9,13,22,0.88); border-radius:12px; display:flex; align-items:center; justify-content:center;">
+      <div class="rvg-scanner-beam" style="max-width:400px;"></div>
+      <span style="color: var(--teal-2, #0d9488); position:absolute;">Съёмка…</span>
+    </section>
+    <section data-probe="continuity" class="workspace-continuity-strip" style="padding:14px; border-radius:10px;">
+      <strong>Непрерывность</strong>
+      <p>Локальный режим активен, синхронизация отложена.</p>
+    </section>
+  </main>
+</body>
+</html>
