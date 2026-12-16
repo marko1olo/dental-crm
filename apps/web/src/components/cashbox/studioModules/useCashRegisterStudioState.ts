@@ -82,7 +82,10 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		let isCancelled = false;
 		void fetchClinicFiscalMeta()
 			.then((meta) => { if (!isCancelled && meta) setClinicFiscalMeta(meta); })
-			.catch((err) => { clientLogger.warn("[useCashRegisterStudioState] Ошибка чтения настроек ККТ", err, { module: "Cashbox" }); });
+			.catch((err) => {
+				clientLogger.warn("[useCashRegisterStudioState] Ошибка чтения настроек ККТ", err, { module: "Cashbox" });
+				showToast("Не удалось загрузить настройки ККТ — реквизиты фискализации могут быть неполными", "error");
+			});
 		return () => { isCancelled = true; };
 	}, [isOpen, propKktRegNumber, propOfdName]);
 
@@ -292,7 +295,10 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		let isCancelled = false;
 		void fetchCashRecentOperations()
 			.then((ops) => { if (!isCancelled) setRecentOperations(ops); })
-			.catch((err) => { clientLogger.warn("[useCashRegisterStudioState] Ошибка чтения операций кассы", err, { module: "Cashbox" }); });
+			.catch((err) => {
+				clientLogger.warn("[useCashRegisterStudioState] Ошибка чтения операций кассы", err, { module: "Cashbox" });
+				showToast("Не удалось загрузить операции кассы — финансовая лента может быть неполной", "error");
+			});
 		return () => { isCancelled = true; };
 	}, [isOpen, isShiftActive]);
 
