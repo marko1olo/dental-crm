@@ -380,6 +380,7 @@ export async function setPlanDiscountMode(
 
 	let totalPlanDiscountKopecks = 0;
 	const updatedLineKopecks: number[] = [];
+	const pendingDiscounts: Array<{ id: string; discountText: string }> = [];
 
 	for (const item of items) {
 		const unitPriceRub = Number(item.price || 0);
@@ -402,17 +403,10 @@ export async function setPlanDiscountMode(
 			itemDiscountRub = Number(item.discount || 0);
 		}
 
-		await tx
-			.update(treatmentPlanItemsNew)
-			.set({
-				discount: String(itemDiscountRub),
-			})
-			.where(
-				and(
-					eq(treatmentPlanItemsNew.id, item.id),
-					eq(treatmentPlanItemsNew.organizationId, input.organizationId),
-				),
-			);
+		pendingDiscounts.push({
+			id: item.id,
+			discountText: String(itemDiscountRub),
+		});
 
 		const lineKop = chargeLineKopecks({
 			patientId: input.patientId,
@@ -423,6 +417,22 @@ export async function setPlanDiscountMode(
 		});
 		updatedLineKopecks.push(lineKop);
 		totalPlanDiscountKopecks += rublesToKopecks(itemDiscountRub) * item.quantity;
+	}
+
+	// S57/Q2: один пакетный UPDATE ... FROM (VALUES ...) вместо N+1 UPDATE.
+	// Канон (GEMINI.md 8bm, Часть 9): UPDATE ... FROM (VALUES ...); образец —
+	// bulkAdjustPricelistInDb [pricelistSeedAndReprice.ts]. org-фильтр сохранён.
+	if (pendingDiscounts.length > 0) {
+		const valuesList = pendingDiscounts.map(
+			(u) => sql`(${u.id}::uuid, ${u.discountText}::numeric)`,
+		);
+		await tx.execute(sql`
+			UPDATE treatment_plan_items_new AS tpi
+			SET discount = v.next_discount
+			FROM (VALUES ${sql.join(valuesList, sql`, `)}) AS v(item_id, next_discount)
+			WHERE tpi.id = v.item_id
+				AND tpi.organization_id = ${input.organizationId}::uuid
+		`);
 	}
 
 	const newTotalPriceKopecks = sumKopecks(updatedLineKopecks);
