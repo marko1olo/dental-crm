@@ -1,5 +1,7 @@
 # 🏗️ DENTE Dental CRM — System Architecture
 
+> 📌 **Канонический архитектурный документ (SSOT) — [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md)** («Архитектурный манифест»). Настоящий файл — инженерное дополнение к нему: роут-фабрики, фоновые воркеры, speech-gating и фронтенд-оболочка. Жёсткие числа (таблицы, миграции, эндпоинты) здесь не дублируются — они живут в «Актуальном срезе БД» [`.agents/DATABASE.md`](DATABASE.md) и статус-шапке [`.agents/API_ROUTES_CATALOG.md`](API_ROUTES_CATALOG.md).
+
 > ⚠️ ВЫСШАЯ КОНСТИТУЦИЯ (THE SUPREME LAW): [`.agents/THE_HAMMER_MASTER_PROMPT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) и [`.agents/AGENTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md).
 >
 > 🎯 СТРАТЕГИЧЕСКИЙ ПРИОРИТЕТ №1 И ГЛАВНЫЙ АКЦЕНТ СИСТЕМЫ:
@@ -23,8 +25,8 @@ This document describes the structure, data flows, and architectural conventions
 * 📋 **[AGENTS.md](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md)** — Core Identity, Standards, Mojibake Prevention Rules, and General Constraints.
 * 🗺️ **[INDEX.md](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md)** — Central Documentation Index.
 * 📚 **[docs/README.md](file:///C:/Clinic_MVP/dental-crm/docs/README.md)** — Documentation Knowledge Hub & Specifications Gateway.
-* 🛣️ **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Comprehensive Fastify API Routes Catalog (771 endpoints, 14 domains, Zod validation, RBAC, DB tables).
-* 🗄️ **[DATABASE.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)** — PostgreSQL 18.4 engine, Drizzle ORM schema (**195 `pgTable`** across 79 schema files, **292 migrations** as of `2026-11-27`), RLS `withTenantReadCtx`/`withTenantWriteCtx`, `DENTETB2` full DR backup, and migration pipeline.
+* 🛣️ **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Comprehensive Fastify API Routes Catalog (актуальные пути/операции — в статус-шапке каталога; Zod validation, RBAC, DB tables).
+* 🗄️ **[DATABASE.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)** — PostgreSQL 18.4 engine, Drizzle ORM schema (актуальные счётчики таблиц/файлов/миграций — в «Актуальном срезе БД» в шапке каталога), RLS `withTenantReadCtx`/`withTenantWriteCtx`, `DENTETB2` full DR backup, and migration pipeline.
 * 💳 **[BILLING_AND_FINANCE.md](file:///C:/Clinic_MVP/dental-crm/.agents/BILLING_AND_FINANCE.md)** — 54-FZ fiscal receipts, cashboxes, family shared balances, and payment idempotency.
 * ⚕️ **[CLINICAL_RULES.md](file:///C:/Clinic_MVP/dental-crm/.agents/CLINICAL_RULES.md)** — Clinical rules engine, triggers matching, prerequisite checks, and warning/blocking actions.
 * 📞 **[TELEPHONY_AND_PORTAL.md](file:///C:/Clinic_MVP/dental-crm/.agents/TELEPHONY_AND_PORTAL.md)** — Mango/Zadarma/UIS Telephony webhooks, WebSocket broadcasts, Patient Portal OTP auth, and PWA setup.
@@ -53,7 +55,7 @@ The backend is built with Fastify and uses Drizzle ORM for PostgreSQL interactio
 
 ### 🛣️ API Routes Highway Architecture
 All backend endpoints are modularized under `apps/api/src/routes/` and registered in `apps/api/src/server.ts`.
-For an exhaustive, machine-verified catalog of all 771 endpoints with method, path, handler, Zod schema, RBAC guards, and DB tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)**.
+For an exhaustive, machine-verified catalog of all endpoints with method, path, handler, Zod schema, RBAC guards, and DB tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)**.
 
 #### Functional Domains (14 Subsystems):
 1.  Auth & Identity: Staff credentials, PIN switch, sessions, and guest patient OTP portal (`routes/auth.ts`, `routes/portal.ts`, `routes/staff.ts`).
@@ -112,7 +114,7 @@ DENTE integrates automated voice dictation for dental visits.
 ## 🗄️ Database Integration Layer (`apps/api/src/db`)
 
 *   Native PostgreSQL 18.4 Engine: Connected over TCP at `127.0.0.1:5432` via `pg.Pool`. Requires valid `DATABASE_URL`.
-*   Modular Drizzle Schema: `apps/api/src/db/schema.ts` re-exports domain schema modules under `apps/api/src/db/schema/` (79 files defining **195 `pgTable`** entities, 292 SQL migrations in `apps/api/drizzle/` as of `2026-11-27`; 24 dead tables dropped in `0303` / `58aecfe055`).
+*   Modular Drizzle Schema: `apps/api/src/db/schema.ts` re-exports domain schema modules under `apps/api/src/db/schema/` (105 files; актуальные счётчики таблиц/миграций — в «Актуальном срезе БД» в `.agents/DATABASE.md`; исторически: 24 dead tables dropped in `0303` / `58aecfe055`).
 *   ALS Proxy Client & Phase-1 Trap: `db` (`apps/api/src/db/client.ts`) proxies queries directly to the active `AsyncLocalStorage` transaction opened by `withTenantReadCtx`/`withTenantWriteCtx`/`withTenantCtx` and flags unscoped tenant accesses under `strictUnscopedDbTrapStorage`.
 
 ---
