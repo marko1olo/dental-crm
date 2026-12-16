@@ -361,7 +361,19 @@ export class CloudRelayServer {
 		const nonceHeader = req.headers["x-dente-ed25519-nonce"];
 		const keyIdHeader = req.headers["x-dente-ed25519-key-id"];
 
-		if (clinicPubPem && typeof sigHeader === "string") {
+		// B6 / S4-2 fail-closed: when a public key is configured for the clinic, the
+		// Ed25519 handshake is MANDATORY. A check that cannot run (missing headers)
+		// must reject the channel, never let it through on the bearer token alone.
+		if (clinicPubPem) {
+			if (typeof sigHeader !== "string") {
+				this.logger.warn(
+					{ clinicId },
+					"Rejected edge upgrade: clinic key configured but Ed25519 handshake headers missing",
+				);
+				socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+				socket.destroy();
+				return;
+			}
 			const verifyRes = verifyHandshakeProof({
 				clinicId,
 				keyId: typeof keyIdHeader === "string" ? keyIdHeader : "default",
@@ -377,7 +389,7 @@ export class CloudRelayServer {
 				socket.destroy();
 				return;
 			}
-		} else if (this.config.requireEd25519Signatures && !clinicPubPem && !this.config.authToken) {
+		} else if (this.config.requireEd25519Signatures) {
 			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
 			socket.destroy();
 			return;
@@ -826,7 +838,6 @@ export class CloudRelayServer {
 		req: IncomingMessage,
 		rawBody: string,
 		tenantId: string,
-		bodyPublicKeyPem: string | undefined,
 	): boolean {
 		const sigB64 = this.readOptionalHeaderString(req, "x-dente-node-signature");
 		const tsRaw = this.readOptionalHeaderString(req, "x-dente-node-timestamp");
@@ -835,7 +846,10 @@ export class CloudRelayServer {
 		if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
 			return false;
 		}
-		const publicKeyPem = this.config.clinicPublicKeys?.[tenantId] ?? bodyPublicKeyPem;
+		// Fail-closed: only a tenant key pinned in config may authorize the
+		// signature. A client-supplied body key would let any caller mint its
+		// own trust anchor (S5-P1).
+		const publicKeyPem = this.config.clinicPublicKeys?.[tenantId];
 		if (!publicKeyPem) return false;
 		const canonical = Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsRaw}:${rawBody}`, "utf8");
 		return verifyBytesEd25519(
@@ -879,7 +893,6 @@ export class CloudRelayServer {
 						req,
 						rawText,
 						parsed.data.tenantId,
-						parsed.data.tunnelPublicKeyEd25519,
 					);
 				if (!authorized) {
 					sendJson(res, 403, {

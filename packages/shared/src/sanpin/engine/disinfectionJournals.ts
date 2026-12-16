@@ -21,6 +21,7 @@ import type {
 	SterileTrayCheck,
 	SurfaceDisinfectionCheck,
 } from "./types.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. BACTERICIDAL LAMP HOURS & FLEET ENGINE (Р 3.5.1904-04)
@@ -174,14 +175,14 @@ export function calculateNextGeneralCleaningDate(
 	if (Number.isNaN(baseDate.getTime())) {
 		const d = new Date();
 		d.setDate(d.getDate() + 7);
-		return d.toISOString().slice(0, 10);
+		return formatDateIsoInTimeZone(d, DEFAULT_CLINIC_TIMEZONE);
 	}
 
 	const preset = GENERAL_CLEANING_PRESETS.find((p) => p.roomType === roomType);
 	const intervalDays = preset?.statutoryFrequencyDays || 7;
 
 	const nextDate = new Date(baseDate.getTime() + intervalDays * 24 * 60 * 60 * 1000);
-	return nextDate.toISOString().slice(0, 10);
+	return formatDateIsoInTimeZone(nextDate, DEFAULT_CLINIC_TIMEZONE);
 }
 
 export function validateCleaningScheduleCompliance(
@@ -414,7 +415,7 @@ export function evaluateCabinetReadiness(
 }
 
 export function generateCabinetReadinessId(
-	dateStr: string = new Date().toISOString().slice(0, 10),
+	dateStr: string = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 	cabinetNumber = "1",
 	seq?: number,
 ): string {

@@ -41,6 +41,9 @@ import {
 const ACQUIRING_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
+	// n8n-нода Dente шлёт Bearer dnt_live_... на этот маршрут: доступ по
+	// скоупу ключа (finance:write), а не по роли.
+	allowOpenApiKey: true,
 } as const;
 
 const createAcquiringReceiptLineSchema = z

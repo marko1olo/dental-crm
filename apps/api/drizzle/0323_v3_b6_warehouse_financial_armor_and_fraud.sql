@@ -38,7 +38,7 @@ ALTER TABLE analytics_daily_facts FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON analytics_daily_facts;
 CREATE POLICY tenant_isolation ON analytics_daily_facts
 	USING (
-		current_setting('app.rls_superuser_bypass', true) = '1'
+		current_setting('app.superuser_bypass', true) = 'on'
 		OR organization_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 	)
 	WITH CHECK (
@@ -71,7 +71,7 @@ ALTER TABLE accounting_adjustment_notes FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON accounting_adjustment_notes;
 CREATE POLICY tenant_isolation ON accounting_adjustment_notes
 	USING (
-		current_setting('app.rls_superuser_bypass', true) = '1'
+		current_setting('app.superuser_bypass', true) = 'on'
 		OR organization_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 	)
 	WITH CHECK (
@@ -103,7 +103,7 @@ ALTER TABLE cash_shift_handover_discrepancies FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON cash_shift_handover_discrepancies;
 CREATE POLICY tenant_isolation ON cash_shift_handover_discrepancies
 	USING (
-		current_setting('app.rls_superuser_bypass', true) = '1'
+		current_setting('app.superuser_bypass', true) = 'on'
 		OR organization_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 	)
 	WITH CHECK (
@@ -136,7 +136,7 @@ ALTER TABLE acquiring_shift_reconciliations FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON acquiring_shift_reconciliations;
 CREATE POLICY tenant_isolation ON acquiring_shift_reconciliations
 	USING (
-		current_setting('app.rls_superuser_bypass', true) = '1'
+		current_setting('app.superuser_bypass', true) = 'on'
 		OR organization_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 	)
 	WITH CHECK (
@@ -169,7 +169,7 @@ ALTER TABLE acquiring_reconciliation_items FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON acquiring_reconciliation_items;
 CREATE POLICY tenant_isolation ON acquiring_reconciliation_items
 	USING (
-		current_setting('app.rls_superuser_bypass', true) = '1'
+		current_setting('app.superuser_bypass', true) = 'on'
 		OR organization_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 	)
 	WITH CHECK (
@@ -214,7 +214,7 @@ ALTER TABLE clinic_anomaly_alerts FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON clinic_anomaly_alerts;
 CREATE POLICY tenant_isolation ON clinic_anomaly_alerts
 	USING (
-		current_setting('app.rls_superuser_bypass', true) = '1'
+		current_setting('app.superuser_bypass', true) = 'on'
 		OR organization_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid
 	)
 	WITH CHECK (

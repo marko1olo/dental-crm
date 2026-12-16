@@ -15,6 +15,7 @@ import {
 	type KraftPackageStatus,
 } from "./kraftPackageTypes.js";
 import { calculatePackageExpiration } from "./thermalLabelEngine.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 
 export function generateKraftBatchRecords(options: KraftBatchOptions): KraftPackageRecord[] {
 	const quantity = Math.max(1, Math.min(200, options.quantity));
@@ -24,7 +25,7 @@ export function generateKraftBatchRecords(options: KraftBatchOptions): KraftPack
 	const toolSet = getDentalToolSetDefinition(options.toolSetId);
 	const material = getKraftMaterialDefinition(options.packageType);
 	const sizeDef = getKraftSizeDefinition(options.packageSize);
-	const batchId = options.customBatchId || `KB-${now.toISOString().slice(0, 10).replace(/-/g, "")}-${String(options.cycleNumber).padStart(2, "0")}`;
+	const batchId = options.customBatchId || `KB-${formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE).replace(/-/g, "")}-${String(options.cycleNumber).padStart(2, "0")}`;
 	const itemsList = options.customItems && options.customItems.length > 0 ? options.customItems : toolSet.typicalItemsRu;
 	const records: KraftPackageRecord[] = [];
 

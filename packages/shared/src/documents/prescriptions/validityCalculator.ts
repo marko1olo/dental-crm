@@ -1,4 +1,5 @@
 import type { PrescriptionFormType } from "./types.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /** ═══════════════════════════════════════════════════════════════════════════
  * СТАТУТОРНЫЙ ДВИЖОК ПРОВЕРКИ СРОКА ДЕЙСТВИЯ И ПРАВИЛ ВЫПИСКИ (ПРИКАЗ № 1094н)
@@ -40,11 +41,11 @@ export function calculatePrescriptionExpiration(
 	if (Number.isNaN(date.getTime())) {
 		const fallback = new Date();
 		fallback.setDate(fallback.getDate() + Number(validityDays));
-		return fallback.toISOString().slice(0, 10);
+		return formatDateIsoInTimeZone(fallback, DEFAULT_CLINIC_TIMEZONE);
 	}
 	const daysToAdd = typeof validityDays === "number" ? validityDays : Number.parseInt(validityDays, 10);
 	date.setDate(date.getDate() + daysToAdd);
-	return date.toISOString().slice(0, 10);
+	return formatDateIsoInTimeZone(date, DEFAULT_CLINIC_TIMEZONE);
 }
 
 /** Проверка соответствия рецепта нормам Приказа Минздрава РФ № 1094н */
@@ -104,7 +105,7 @@ export function verifyPrescriptionStatutoryValidity(
 	}
 
 	// 3. Расчет срока истечения и остатка дней
-	const issuedAtIso = prescription.prescriptionDate || new Date().toISOString().slice(0, 10);
+	const issuedAtIso = prescription.prescriptionDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const expiresAtIso = calculatePrescriptionExpiration(issuedAtIso, validityDaysNum);
 	
 	const refDate = referenceDateIso ? new Date(referenceDateIso) : new Date();

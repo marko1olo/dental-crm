@@ -16,15 +16,14 @@ import {
 	upsertClinicPriceOverridesInTx,
 } from "../../services/network/index.js";
 import { handleNetworkRouteError } from "./networkRouteErrors.js";
+import { isExecutiveRole } from "../../security/permissionsModules/permissionChecks.js";
 
-const NETWORK_EXECUTIVE_ROLES = new Set([
-	"owner",
-	"manager",
-	"director",
-	"chief_doctor",
-	"head_doctor",
-	"accountant",
-]);
+/*
+ * S14-2: executive-роль определяется из SSOT-матрицы прав (isExecutiveRole:
+ * право `analytics.pnl` из собственной строки матрицы; алиасы без собственной
+ * строки — через гранулярную нормализацию). Прежний хардкод-Set дрейфовал от
+ * матрицы при её изменении; теперь источник один — ROLE_PERMISSIONS.
+ */
 
 export async function registerNetworkPnlAndClearingRoutes(
 	app: FastifyInstance,
@@ -38,7 +37,7 @@ export async function registerNetworkPnlAndClearingRoutes(
 			const normalizedRole = principal.role.trim().toLowerCase();
 			if (
 				principal.authMode !== "admin_secret" &&
-				!NETWORK_EXECUTIVE_ROLES.has(normalizedRole)
+				!isExecutiveRole(normalizedRole)
 			) {
 				return reply.code(403).send({
 					error: "PermissionDenied",

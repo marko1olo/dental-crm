@@ -8,7 +8,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
 	cashBoxes,
@@ -119,17 +119,15 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 			}
 
 			// Проверяем, что семейный баланс уменьшился ровно на 20 000 ₽ (стал 30 000 ₽)
-			const [updatedFamily] = await db
-				.select()
-				.from(familyGroups)
-				.where(eq(familyGroups.id, familyId));
+			const [updatedFamily] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
 			assert.equal(Number(updatedFamily?.balance), 30000, "Family balance must be 30 000 ₽");
 
 			// Проверяем фиксацию в кассовом аудите cashOperations
-			const [op] = await db
-				.select()
-				.from(cashOperations)
-				.where(eq(cashOperations.patientId, patientId));
+			const [op] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(cashOperations).where(eq(cashOperations.patientId, patientId)),
+			);
 			assert.ok(op, "Cash operation must be recorded");
 			assert.equal(Number(op?.amountKopecks), 2000000);
 			assert.ok(op?.reasonText?.includes("Зачёт аванса/депозита"));
@@ -178,10 +176,12 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 			assert.equal(outcome.statusCode, 200);
 
 			// Проверяем, что остаток аванса уменьшился до 5 000 ₽
-			const [adv] = await db
-				.select()
-				.from(advanceDepositTaggings)
-				.where(eq(advanceDepositTaggings.patientName, "Смирнова Елена Сергеевна"));
+			const [adv] = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select()
+					.from(advanceDepositTaggings)
+					.where(eq(advanceDepositTaggings.patientName, "Смирнова Елена Сергеевна")),
+			);
 			assert.equal(Number(adv?.depositAmountKopecks), 500000, "Remaining advance must be 5 000 ₽");
 		} finally {
 			await purgeFixtureOrganizations([orgId]);
@@ -308,10 +308,12 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 				assert.equal(outcome.body.data.status, "paid");
 				assert.ok(outcome.body.data.fiscalReceiptQueueId, "Must return fiscalReceiptQueueId");
 
-				const [queueItem] = await db
-					.select()
-					.from(fiscalReceiptQueue)
-					.where(eq(fiscalReceiptQueue.id, String(outcome.body.data.fiscalReceiptQueueId)));
+				const [queueItem] = await withTenantReadCtx(orgId, (tx) =>
+					tx
+						.select()
+						.from(fiscalReceiptQueue)
+						.where(eq(fiscalReceiptQueue.id, String(outcome.body.data.fiscalReceiptQueueId))),
+				);
 
 				assert.ok(queueItem, "Receipt must be enqueued in database table fiscalReceiptQueue");
 				assert.equal(queueItem.status, "pending_print");
@@ -572,6 +574,433 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 					);
 					return true;
 				},
+			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+});
+
+describe("S12-02: Deposit self-funding guard & advance topup clamp", () => {
+	it("(а) blocks self-funded deposit: isAdvanceDeposit + method=deposit with 0 prior balance returns 400 and creates no tagging", async () => {
+		const orgId = fixtureUuid("s1202SelfFund", 1);
+		const patientId = fixtureUuid("s1202SelfFund", 2);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Само-Финансирования Тест",
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Аносов Всеволод Кириллович",
+					phone: "+79001230001",
+				});
+			});
+
+			// Пациент без депозита: «пополнить депозит и сразу оплатить с него же» —
+			// депозит не имеет права оплатить сам себя
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				method: "deposit",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-s1202a-${Date.now()}`,
+			});
+
+			assert.equal(outcome.statusCode, 400, "Must return HTTP 400 Bad Request");
+			if (outcome.statusCode === 400) {
+				assert.equal(outcome.body.error, "InsufficientDepositBalance");
+			}
+
+			// tagging не создан: платёж отклонён целиком
+			const rows = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select()
+					.from(advanceDepositTaggings)
+					.where(eq(advanceDepositTaggings.patientId, patientId)),
+			);
+			assert.equal(rows.length, 0, "No tagging may be created for a rejected self-funded payment");
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(б) clamps topup to the remainder: deposit 40 000 ₽ of 100 000 ₽ payment leaves exactly 60 000 ₽ unallocated", async () => {
+		const orgId = fixtureUuid("s1202Clamp", 1);
+		const patientId = fixtureUuid("s1202Clamp", 2);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Клэмпа Депозита Тест",
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Белова Дарья Максимовна",
+					phone: "+79001230002",
+				});
+				// Предыдущий депозит пациента: ровно 40 000 ₽ — покрывает depositAmountKopecks
+				await tx.insert(advanceDepositTaggings).values({
+					organizationId: orgId,
+					patientId,
+					patientName: "Белова Дарья Максимовна",
+					depositAmountKopecks: 40000n,
+					taggedTargetType: "patient_deposit",
+					taggedTargetName: "Предыдущий аванс 40 000 ₽",
+					allocationStatus: "unallocated",
+				});
+			});
+
+			// Платёж 100 000 ₽: из них 40 000 ₽ — списание с депозита, пополнить можно только остаток
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				depositAmountKopecks: 40000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-s1202b-${Date.now()}`,
+			});
+
+			assert.equal(outcome.statusCode, 200, `Must return HTTP 200 OK, got: ${JSON.stringify(outcome)}`);
+
+			const rows = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select()
+					.from(advanceDepositTaggings)
+					.where(eq(advanceDepositTaggings.patientId, patientId)),
+			);
+			assert.equal(rows.length, 2, "Exactly seeded + clamped topup taggings expected");
+
+			const seeded = rows.find((r) => r.taggedTargetName === "Предыдущий аванс 40 000 ₽");
+			const topup = rows.find((r) => r.taggedTargetName !== "Предыдущий аванс 40 000 ₽");
+			assert.ok(seeded, "Seeded tagging must exist");
+			assert.ok(topup, "Clamped topup tagging must exist");
+
+			// Списание 40 000 ₽ погасило предыдущий аванс
+			assert.equal(seeded?.allocationStatus, "spent");
+			assert.equal(BigInt(seeded?.depositAmountKopecks ?? 0n), 0n);
+
+			// В unallocated попал только остаток: total 100 000 − deposit 40 000
+			assert.equal(topup?.allocationStatus, "unallocated");
+			assert.equal(BigInt(topup?.depositAmountKopecks ?? 0n), 60000n);
+
+			// Денежный инвариант: sum(unallocated) + spent == totalKopecks платежа
+			const unallocatedSum = rows
+				.filter((r) => r.allocationStatus === "unallocated")
+				.reduce((acc, r) => acc + BigInt(r.depositAmountKopecks ?? 0n), 0n);
+			const spentSum = rows
+				.filter((r) => r.allocationStatus === "spent")
+				.reduce((acc, r) => acc + 40000n, 0n); // спенсенные строки хранят 0 — учитываем исходные суммы
+			assert.equal(unallocatedSum + spentSum, 100000n, "sum(unallocated) + spent must equal payment total");
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(в) regression: plain topup without deposit spend writes the full total into taggings", async () => {
+		const orgId = fixtureUuid("s1202FullTopup", 1);
+		const patientId = fixtureUuid("s1202FullTopup", 2);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Полного Пополнения Тест",
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Гаврилов Тимур Артурович",
+					phone: "+79001230003",
+				});
+			});
+
+			// Обычное пополнение депозита без списаний — в taggings идёт полный платёж
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-s1202c-${Date.now()}`,
+			});
+
+			assert.equal(outcome.statusCode, 200, `Must return HTTP 200 OK, got: ${JSON.stringify(outcome)}`);
+
+			const rows = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select()
+					.from(advanceDepositTaggings)
+					.where(eq(advanceDepositTaggings.patientId, patientId)),
+			);
+			assert.equal(rows.length, 1, "Exactly one topup tagging expected");
+			assert.equal(rows[0]?.allocationStatus, "unallocated");
+			assert.equal(BigInt(rows[0]?.depositAmountKopecks ?? 0n), 100000n, "Full total must be topped up");
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+});
+
+describe("C2b: Family topup guard ignores the payment's own credit (S12-02 mirror)", () => {
+	it("(а) blocks family topup + family spend in one payment with 0 prior balance: the payment's own credit is not counted", async () => {
+		const orgId = fixtureUuid("c2bFamSelfFund", 1);
+		const patientId = fixtureUuid("c2bFamSelfFund", 2);
+		const familyId = fixtureUuid("c2bFamSelfFund", 3);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Семейного Само-Финансирования Тест",
+				});
+				await tx.insert(familyGroups).values({
+					id: familyId,
+					organizationId: orgId,
+					name: "Семья Аносовых",
+					balance: "0.00",
+					headPatientId: patientId,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Аносов Всеволод Кириллович",
+					phone: "+79001230011",
+					familyGroupId: familyId,
+				});
+			});
+
+			// Семейный топап и списание с семейного кошелька в одном платеже при нуле
+			// на балансе: платёж не имеет права пройти семейный гард своим же
+			// только что созданным кредитом (зеркало персонального S12-02)
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				familyGroupId: familyId,
+				depositAmountKopecks: 100000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-c2b-a-${Date.now()}`,
+			});
+
+			assert.equal(
+				outcome.statusCode,
+				402,
+				`Must return HTTP 402 InsufficientFamilyBalance, got: ${JSON.stringify(outcome)}`,
+			);
+			if (outcome.statusCode === 402) {
+				assert.equal(outcome.body.error, "InsufficientFamilyBalance");
+			}
+
+			// Кредит отклонённого платежа не должен был попасть на семейный баланс
+			const [fg] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
+			assert.equal(
+				BigInt(fg?.balanceKopecks ?? 0n),
+				0n,
+				"Family balance must stay 0 after the rejected self-funded payment",
+			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(б) with nonzero prior balance: a spend larger than the real available balance is rejected even though the payment tops up the wallet", async () => {
+		const orgId = fixtureUuid("c2bFamGuard", 1);
+		const patientId = fixtureUuid("c2bFamGuard", 2);
+		const familyId = fixtureUuid("c2bFamGuard", 3);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Семейного Гарда Тест",
+				});
+				await tx.insert(familyGroups).values({
+					id: familyId,
+					organizationId: orgId,
+					name: "Семья Беловых",
+					balance: "400.00",
+					headPatientId: patientId,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Белова Дарья Максимовна",
+					phone: "+79001230012",
+					familyGroupId: familyId,
+				});
+			});
+
+			// Реально доступно 400.00 ₽; платёж топапит кошелёк на 1000.00 ₽ и сразу
+			// тратит 600.00 ₽ — без исключения собственного кредита гард увидел бы
+			// 1400.00 ₽ и пропустил бы списание сверх реального баланса
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				familyGroupId: familyId,
+				depositAmountKopecks: 60000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-c2b-b-${Date.now()}`,
+			});
+
+			assert.equal(
+				outcome.statusCode,
+				402,
+				`Must return HTTP 402 InsufficientFamilyBalance, got: ${JSON.stringify(outcome)}`,
+			);
+			if (outcome.statusCode === 402) {
+				assert.equal(outcome.body.error, "InsufficientFamilyBalance");
+				assert.ok(
+					outcome.body.message.includes("Доступно: 400.00 ₽"),
+					`Available must be reported without the payment's own credit, got: ${outcome.body.message}`,
+				);
+			}
+
+			const [fg] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
+			assert.equal(
+				fg?.balance,
+				"400",
+				"Family balance must be unchanged after the rejected payment",
+			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(в) balance invariant: credited − spent equals the family balance change for a legitimate topup + spend", async () => {
+		const orgId = fixtureUuid("c2bFamInvariant", 1);
+		const patientId = fixtureUuid("c2bFamInvariant", 2);
+		const familyId = fixtureUuid("c2bFamInvariant", 3);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Семейного Инварианта Тест",
+				});
+				await tx.insert(familyGroups).values({
+					id: familyId,
+					organizationId: orgId,
+					name: "Семья Гавриловых",
+					balance: "300.00",
+					headPatientId: patientId,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Гаврилов Тимур Артурович",
+					phone: "+79001230013",
+					familyGroupId: familyId,
+				});
+			});
+
+			// Легитимная комбинация: топап 1000.00 ₽, из них 300.00 ₽ — трата с семейного.
+			// Кредитируется только остаток (700.00 ₽), затем списывается 300.00 ₽.
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				familyGroupId: familyId,
+				depositAmountKopecks: 30000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-c2b-v-${Date.now()}`,
+			});
+
+			assert.equal(
+				outcome.statusCode,
+				200,
+				`Legitimate combination with sufficient prior balance must pass, got: ${JSON.stringify(outcome)}`,
+			);
+
+			const [fg] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
+			const prevBal = 30000n;
+			const credited = 70000n; // clamped: total 100000 − spend 30000
+			const spent = 30000n;
+			const finalBal = BigInt(fg?.balanceKopecks ?? 0n);
+			assert.equal(
+				finalBal,
+				prevBal + credited - spent,
+				`Invariant credited − spent must equal the balance change: balance ${finalBal}, expected ${prevBal + credited - spent}`,
+			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(г) regression: plain family topup without a spend credits the full total", async () => {
+		const orgId = fixtureUuid("c2bFamFullTopup", 1);
+		const patientId = fixtureUuid("c2bFamFullTopup", 2);
+		const familyId = fixtureUuid("c2bFamFullTopup", 3);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Полного Семейного Пополнения Тест",
+				});
+				await tx.insert(familyGroups).values({
+					id: familyId,
+					organizationId: orgId,
+					name: "Семья Дмитриевых",
+					balance: "0.00",
+					headPatientId: patientId,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Дмитриев Артём Сергеевич",
+					phone: "+79001230014",
+					familyGroupId: familyId,
+				});
+			});
+
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				familyGroupId: familyId,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-c2b-g-${Date.now()}`,
+			});
+
+			assert.equal(
+				outcome.statusCode,
+				200,
+				`Plain family topup must succeed, got: ${JSON.stringify(outcome)}`,
+			);
+
+			const [fg] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
+			assert.equal(
+				BigInt(fg?.balanceKopecks ?? 0n),
+				100000n,
+				"Full payment total must be credited when there is no family spend component",
 			);
 		} finally {
 			await purgeFixtureOrganizations([orgId]);

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { kopecksToRubles, rublesToKopecks } from "../money.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../time/clinicTime.js";
 
 /**
  * Maximum length for a consumable recipe link note.
@@ -453,7 +454,7 @@ export function categorizeInventoryExpiry(
 		return { status: "no_date", daysRemaining: null };
 	}
 
-	const todayStr = referenceDate.toISOString().slice(0, 10);
+	const todayStr = formatDateIsoInTimeZone(referenceDate, DEFAULT_CLINIC_TIMEZONE);
 	const todayTime = new Date(`${todayStr}T00:00:00Z`).getTime();
 
 	const diffDays = Math.round((expTime - todayTime) / (1000 * 60 * 60 * 24));
@@ -766,14 +767,14 @@ export function deductBatchStockWithSoftOverdraft<T extends GenericStockBatch>(
 				...templateBatch,
 				batchId: `overdraft-${Date.now()}`,
 				quantityAvailable: -overdraftQuantity,
-				receiptDate: new Date().toISOString().slice(0, 10),
+				receiptDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 				unitCostKopecks,
 				lotNumber: "ОФ-НАКЛАДНАЯ-В-ПУТИ",
 			}
 		: {
 				batchId: `overdraft-${Date.now()}`,
 				quantityAvailable: -overdraftQuantity,
-				receiptDate: new Date().toISOString().slice(0, 10),
+				receiptDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 				unitCostKopecks,
 				lotNumber: "ОФ-НАКЛАДНАЯ-В-ПУТИ",
 			};

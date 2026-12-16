@@ -18,6 +18,7 @@ import {
 	canSignMedicalRecords,
 	canManageStaffAuthority,
 	getAccessLevelBadge,
+	normalizeStaffRoleStrict,
 	maskRussianPhone,
 	maskRussianPassport,
 	maskRussianSnils,
@@ -80,7 +81,44 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 		assert.strictEqual(normalizeStaffRole("marketer"), "marketer");
 		assert.strictEqual(normalizeStaffRole("dental_technician"), "dental_technician");
 		assert.strictEqual(normalizeStaffRole("lab_technician"), "dental_technician");
-		assert.strictEqual(normalizeStaffRole("unknown_role"), "registrar"); // Fail-closed default
+		/*
+		 * S14-3: легаси-обёртка сохраняет дефолт для путей отображения, но
+		 * строгая нормализация (и все серверные проверки прав) неизвестную
+		 * роль не маппит ни на одну гранулярную — см. тест ниже.
+		 */
+		assert.strictEqual(normalizeStaffRole("unknown_role"), "registrar");
+		assert.strictEqual(normalizeStaffRoleStrict("unknown_role"), null);
+		assert.strictEqual(normalizeStaffRoleStrict("owner"), "owner");
+		assert.strictEqual(normalizeStaffRoleStrict(null), null);
+		assert.strictEqual(normalizeStaffRoleStrict(""), null);
+	});
+
+	it("S14-3: unknown role gets NO PII access (fail-closed, not registrar)", () => {
+		// Прежде unknown_role нормализовался в registrar, чья строка матрицы
+		// содержит patients.pii_full: "full" — испорченная запись сотрудника
+		// видела неэкранированные телефоны, СНИЛС и паспорта пациентов.
+		assert.strictEqual(canAccessFullPatientPii("unknown_role"), false);
+		assert.strictEqual(canAccessFullPatientPii("totally_bogus_role"), false);
+		assert.strictEqual(canAccessFullPatientPii(""), false);
+		assert.strictEqual(canAccessFullPatientPii(null), false);
+		assert.strictEqual(canAccessFullPatientPii(undefined), false);
+
+		// Маскирование обязано отработать: карточка не проходит насквозь.
+		const patient = {
+			id: "p1",
+			fullName: "Иванов Иван Иванович",
+			phone: "+7 912 345-67-89",
+			passport: "4510 123456",
+			snils: "112-233-445 95",
+		};
+		const masked = sanitizePatientRecordForViewer(patient, "unknown_role");
+		assert.notEqual(masked.phone, patient.phone, "телефон не замаскирован для неизвестной роли");
+		assert.notEqual(masked.passport, patient.passport, "паспорт не замаскирован для неизвестной роли");
+		assert.notEqual(masked.snils, patient.snils, "СНИЛС не замаскирован для неизвестной роли");
+
+		// Известная роль с полным ПДн-доступом не маскируется — контрольная.
+		const ownerView = sanitizePatientRecordForViewer(patient, "owner");
+		assert.equal(ownerView.phone, patient.phone);
 	});
 
 	it("strictly isolates clinic P&L financial reports from clinicians and assistants", () => {

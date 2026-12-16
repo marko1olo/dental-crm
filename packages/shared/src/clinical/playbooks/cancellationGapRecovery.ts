@@ -11,6 +11,7 @@ import {
 	type RecallPathologyUrgency,
 	recallPathologyUrgencySchema,
 } from "./playbookTypes.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 export const cancellationSlotSchema = z.object({
 	startTime: z.string(), endTime: z.string().optional(), durationMinutes: z.number().int().positive(),
@@ -73,7 +74,7 @@ export function calculateCandidateMatchScore(
 export function findCancellationGapCandidates(input: {
 	slotMinutes: number; recalls: PlaybookRecallItem[]; candidateLimits?: number | undefined; currentDate?: string | undefined;
 }): RankedGapCandidate[] {
-	const refDate = input.currentDate ?? new Date().toISOString().slice(0, 10);
+	const refDate = input.currentDate ?? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const limit = input.candidateLimits ?? 3;
 	const bestCandidateByPatient = new Map<string, RankedGapCandidate>();
 

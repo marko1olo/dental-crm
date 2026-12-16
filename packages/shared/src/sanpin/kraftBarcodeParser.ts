@@ -9,6 +9,7 @@ import { getDentalToolSetDefinition } from "./kraftCatalogs.js";
 import type { ParsedKraftBarcode, ParseKraftBarcodeOptions } from "./kraftBarcodeTypes.js";
 
 export * from "./kraftBarcodeTypes.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../time/clinicTime.js";
 
 export interface FormatSterilizationRecordParams {
 	readonly autoclaveId: string;
@@ -39,14 +40,14 @@ export const format043SterilizationRecord = formatSterilizationDiaryRecord;
 function normalizeDate(d: string | Date | undefined, fallback: string): string {
 	if (!d) return fallback;
 	if (typeof d === "string") return d.trim().slice(0, 10);
-	return d.toISOString().slice(0, 10);
+	return formatDateIsoInTimeZone(d, DEFAULT_CLINIC_TIMEZONE);
 }
 
 function addDaysToIso(iso: string, days: number): string {
 	const dt = new Date(`${iso}T12:00:00.000Z`);
 	if (Number.isNaN(dt.getTime())) return iso;
 	dt.setUTCDate(dt.getUTCDate() + days);
-	return dt.toISOString().slice(0, 10);
+	return formatDateIsoInTimeZone(dt, DEFAULT_CLINIC_TIMEZONE);
 }
 
 function daysDiff(fromIso: string, toIso: string): number {
@@ -61,7 +62,7 @@ export function parseAndValidateKraftBarcode(
 	options: ParseKraftBarcodeOptions = {},
 ): ParsedKraftBarcode {
 	const trimmed = (rawInput || "").trim();
-	const refDate = normalizeDate(options.referenceDate, new Date().toISOString().slice(0, 10));
+	const refDate = normalizeDate(options.referenceDate, getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE));
 	const operatorName = options.defaultOperatorName || "Медсестра ЦСО";
 	const autoclaveId = options.defaultAutoclaveId || "Автоклав №1";
 

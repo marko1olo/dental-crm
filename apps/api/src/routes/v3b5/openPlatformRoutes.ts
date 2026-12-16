@@ -186,14 +186,20 @@ export async function registerV3B5OpenPlatformRoutes(
 
 	// --- Outbound Webhooks Management (SSRF + DNS outside PG TX!) ---
 
+	// n8n-нода Dente шлёт Bearer dnt_live_... на все /api/platform/webhooks*
+	// маршруты: доступ по скоупу ключа (webhooks:manage), а не по роли.
+	// Управление ключами API (/api/platform/api-keys) под мост НЕ подпадает.
+	const webhookAuthOptions = {
+		requireStaffToken: true,
+		allowAdminSecretBypass: true,
+		allowOpenApiKey: true,
+	} as const;
+
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/platform/webhooks",
 		permission: "settings.read",
-		authOptions: {
-			requireStaffToken: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: webhookAuthOptions,
 		handler: async ({ tx, organizationId }) => {
 			const subscriptions = await listWebhookSubscriptionsInTx(
 				tx,
@@ -207,10 +213,7 @@ export async function registerV3B5OpenPlatformRoutes(
 		method: "POST",
 		path: "/api/platform/webhooks",
 		permission: "settings.write",
-		authOptions: {
-			requireStaffToken: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: webhookAuthOptions,
 		bodySchema: createOutboundWebhookSchema,
 		handler: async ({ organizationId, principal, body, runWriteTx, reply }) => {
 			const ssrfCheck = await validateOutboundWebhookTargetUrlStrict(
@@ -238,10 +241,7 @@ export async function registerV3B5OpenPlatformRoutes(
 		method: "PATCH",
 		path: "/api/platform/webhooks/:id",
 		permission: "settings.write",
-		authOptions: {
-			requireStaffToken: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: webhookAuthOptions,
 		paramsSchema: uuidParamSchema,
 		bodySchema: updateOutboundWebhookSchema,
 		handler: async ({
@@ -286,10 +286,7 @@ export async function registerV3B5OpenPlatformRoutes(
 		method: "DELETE",
 		path: "/api/platform/webhooks/:id",
 		permission: "settings.write",
-		authOptions: {
-			requireStaffToken: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: webhookAuthOptions,
 		idempotency: "optional_header",
 		paramsSchema: uuidParamSchema,
 		handler: async ({ tx, organizationId, params, reply }) => {
@@ -313,10 +310,7 @@ export async function registerV3B5OpenPlatformRoutes(
 		method: "GET",
 		path: "/api/platform/webhooks/:id/deliveries",
 		permission: "settings.read",
-		authOptions: {
-			requireStaffToken: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: webhookAuthOptions,
 		paramsSchema: uuidParamSchema,
 		querySchema: deliveriesQuerySchema,
 		handler: async ({ tx, organizationId, params, query }) => {
@@ -334,10 +328,7 @@ export async function registerV3B5OpenPlatformRoutes(
 		method: "POST",
 		path: "/api/platform/webhooks/:id/test",
 		permission: "settings.write",
-		authOptions: {
-			requireStaffToken: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: webhookAuthOptions,
 		paramsSchema: uuidParamSchema,
 		bodySchema: testWebhookBodySchema,
 		handler: async ({ organizationId, params, body, runReadTx, runWriteTx, reply }) => {
@@ -412,10 +403,7 @@ export async function registerV3B5OpenPlatformRoutes(
 		method: "GET",
 		path: "/api/platform/webhooks/:id/dlq",
 		permission: "settings.read",
-		authOptions: {
-			requireStaffToken: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: webhookAuthOptions,
 		paramsSchema: uuidParamSchema,
 		querySchema: deliveriesQuerySchema,
 		handler: async ({ tx, organizationId, params, query }) => {
@@ -441,10 +429,7 @@ export async function registerV3B5OpenPlatformRoutes(
 		method: "POST",
 		path: "/api/platform/webhooks/:id/deliveries/:deliveryId/retry",
 		permission: "settings.write",
-		authOptions: {
-			requireStaffToken: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: webhookAuthOptions,
 		paramsSchema: retryDeliveryParamsSchema,
 		handler: async ({ organizationId, params, runReadTx, runWriteTx, reply }) => {
 			const loaded = await runReadTx(async (tx) => {

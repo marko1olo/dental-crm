@@ -23,7 +23,25 @@ import {
 	enqueueOfflineMutation,
 	getPendingOfflineMutations,
 	removeOfflineMutation,
+	updateOfflineMutationStatus,
 } from "../../../services/offline/offlineStorage";
+
+/**
+ * Стабильный entityId статусной партии: «тот же пациент + те же зубы» = одно
+ * логическое изменение. Суффикс Date.now() здесь ломал дедуп Outbox
+ * (idbBatchOperations требует точного равенства entityId+payloadHash).
+ */
+function toothBatchEntityId(patientId: string, toothNumbers: number[]): string {
+	return `${patientId}_tooth_${toothNumbers.join("_")}`;
+}
+
+/**
+ * Стабильный entityId партии резорбции — аналогично, без временной составляющей:
+ * время конверт уже хранит в timestamp/timestampMs.
+ */
+function resorptionEntityId(patientId: string): string {
+	return `${patientId}_resorption`;
+}
 
 export interface ToothBatchPayload {
 	toothNumbers: number[];
@@ -139,9 +157,13 @@ export async function sendToothStatesBatch(
 		try {
 			await enqueueOfflineMutation({
 				entityType: "ODONTOGRAM_STATUS",
-				entityId: `${patientId}_tooth_${toothNumbers.join("_")}_${Date.now()}`,
+				entityId: toothBatchEntityId(patientId, toothNumbers),
 				action: "update",
 				payload: offlinePayload,
+				// Ключ генерируется ОДИН раз и персистится в конверте: все ретраи
+				// флеша переиспользуют его (серверный replay требует одинаковый
+				// ключ; чистый UUID — требование isValidUuid на /tooth-states/batch).
+				idempotencyKey: generateUuidV7(),
 			});
 			showToast(
 				"Отметка сохранена локально на диск (офлайн). Данные в безопасности и синхронизируются при связи",
@@ -188,9 +210,10 @@ export async function sendToothStatesBatch(
 			try {
 				await enqueueOfflineMutation({
 					entityType: "ODONTOGRAM_STATUS",
-					entityId: `${patientId}_tooth_${toothNumbers.join("_")}_${Date.now()}`,
+					entityId: toothBatchEntityId(patientId, toothNumbers),
 					action: "update",
 					payload: offlinePayload,
+					idempotencyKey: generateUuidV7(),
 				});
 			} catch (queueErr) {
 				logger.warn("[odontogramApiBatchSync] Failed to enqueue into offline storage:", queueErr);
@@ -209,9 +232,10 @@ export async function sendToothStatesBatch(
 		try {
 			await enqueueOfflineMutation({
 				entityType: "ODONTOGRAM_STATUS",
-				entityId: `${patientId}_tooth_${toothNumbers.join("_")}_${Date.now()}`,
+				entityId: toothBatchEntityId(patientId, toothNumbers),
 				action: "update",
 				payload: offlinePayload,
+				idempotencyKey: generateUuidV7(),
 			});
 		} catch (queueErr) {
 			logger.warn("[odontogramApiBatchSync] Failed to enqueue into offline storage:", queueErr);
@@ -294,7 +318,10 @@ export async function flushPendingOdontogramMutations(
 					method: "POST",
 					headers: denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
+						// Тот же ключ, что был при энкью: сервер возвращает закэшированный
+						// replay вместо повторного применения (образец — gateway-дрейн,
+						// syncBatchProcessor.ts). Свежий ключ здесь ломал идемпотентность.
+						"Idempotency-Key": mut.idempotencyKey ?? generateUuidV7(),
 					}),
 					body: JSON.stringify(flushBody),
 				});
@@ -306,10 +333,22 @@ export async function flushPendingOdontogramMutations(
 					await removeOfflineMutation(mut.mutationId);
 					failedCount++;
 				} else {
+					// 5xx: конверт остаётся в очереди; фиксируем неудачу в retryCount,
+					// чтобы ретраи были наблюдаемы (храповик/бэкофф по нему).
+					await updateOfflineMutationStatus(
+						mut.mutationId,
+						"failed",
+						`Tooth states batch flush failed with HTTP ${res.status}`,
+					);
 					failedCount++;
 				}
 			} catch (err) {
 				logger.warn(`[odontogramApiBatchSync] Failed to sync offline tooth mutation ${mut.mutationId}:`, err);
+				await updateOfflineMutationStatus(
+					mut.mutationId,
+					"failed",
+					err instanceof Error ? err.message : String(err),
+				);
 				failedCount++;
 			}
 		}
@@ -383,9 +422,12 @@ export async function sendToothResorptionBatch(
 		try {
 			await enqueueOfflineMutation({
 				entityType: "ODONTOGRAM_STATUS",
-				entityId: `${patientId}_resorption_${Date.now()}`,
+				entityId: resorptionEntityId(patientId),
 				action: "update",
 				payload: offlinePayload,
+				// Один ключ на логическую мутацию, персистится в конверте —
+				// ретраи флеша переиспользуют его (см. toothBatchEntityId выше).
+				idempotencyKey: generateUuidV7(),
 			});
 			showToast(
 				"Резорбция сохранена локально (офлайн). Синхронизируется при связи",
@@ -430,9 +472,10 @@ export async function sendToothResorptionBatch(
 			try {
 				await enqueueOfflineMutation({
 					entityType: "ODONTOGRAM_STATUS",
-					entityId: `${patientId}_resorption_${Date.now()}`,
+					entityId: resorptionEntityId(patientId),
 					action: "update",
 					payload: offlinePayload,
+					idempotencyKey: generateUuidV7(),
 				});
 			} catch (e) {
 				logger.warn("[odontogramApiBatchSync] Offline queue failed:", e);
@@ -445,9 +488,10 @@ export async function sendToothResorptionBatch(
 		try {
 			await enqueueOfflineMutation({
 				entityType: "ODONTOGRAM_STATUS",
-				entityId: `${patientId}_resorption_${Date.now()}`,
+				entityId: resorptionEntityId(patientId),
 				action: "update",
 				payload: offlinePayload,
+				idempotencyKey: generateUuidV7(),
 			});
 		} catch (e) {
 			logger.warn("[odontogramApiBatchSync] Offline queue failed:", e);

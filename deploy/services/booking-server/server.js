@@ -13,7 +13,15 @@ const __dirname = path.dirname(__filename);
 // Environment Configuration
 const PORT = parseInt(process.env.PORT || "3000", 10);
 const DOMAIN = process.env.DOMAIN || "dente.pro";
-const JWT_SECRET = process.env.JWT_SECRET || "dente_insecure_jwt_secret_please_set_in_env";
+// S6-09/S8-F09: JWT-секрет обязателен. Никаких insecure-дефолтов: старт без
+// секрета (или со старым утечённым дефолтом) — fail-fast.
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET || JWT_SECRET === "dente_insecure_jwt_secret_please_set_in_env") {
+  console.error(
+    "[BookingServer] FATAL: JWT_SECRET env is required. Set a strong secret (e.g. `openssl rand -hex 32`) and restart. Refusing to start with an absent or known-insecure default.",
+  );
+  process.exit(1);
+}
 const RELAY_SECRET = process.env.RELAY_SECRET || "";
 const REDIS_URL = process.env.REDIS_URL;
 const CLOUD_RELAY_URL = process.env.CLOUD_RELAY_URL || "http://cloud-relay:4000";
@@ -444,7 +452,7 @@ app.post("/api/booking/book", async (req, reply) => {
   };
 });
 
-// 6. Patient Portal Auth: OTP Request
+// 6. Patient Portal Auth: OTP Request — fail-closed (S6-02/S8-F09)
 app.post("/api/portal/auth/request-otp", async (req, reply) => {
   const { phone } = req.body || {};
   const clean = (phone || "").replace(/\D/g, "");
@@ -452,20 +460,28 @@ app.post("/api/portal/auth/request-otp", async (req, reply) => {
     return reply.status(400).send({ error: "InvalidPhone", message: "Укажите номер телефона" });
   }
 
-  // Generate 4-digit OTP code (default 1234 in staging/dev if SMS gateway not set)
-  const otpCode = process.env.SMS_GATEWAY_API_KEY ? String(Math.floor(1000 + Math.random() * 9000)) : "1234";
-
-  if (redis && redis.status === "ready") {
-    await redis.setex(`dente:otp:${clean}`, 300, otpCode);
+  // Fail-closed: OTP выдаётся ТОЛЬКО при настроенном SMS-шлюзе и готовом
+  // redis-хранилище (иначе выпущенный код невозможно проверить). Раньше при
+  // отсутствии шлюза выдавался статический фолбэк-код «1234» — это был вход в
+  // пациентский портал без SMS. Теперь шлюз недоступен = OTP не выдан.
+  const smsGatewayConfigured = Boolean(process.env.SMS_GATEWAY_API_KEY);
+  const otpStoreReady = Boolean(redis && redis.status === "ready");
+  if (!smsGatewayConfigured || !otpStoreReady) {
+    return reply.status(503).send({
+      error: "SmsGatewayUnavailable",
+      message: "Сервис отправки SMS временно недоступен. Позвоните в клинику, чтобы получить доступ к кабинету пациента."
+    });
   }
 
-  console.log(`[Portal:Auth] OTP for +${clean}: ${otpCode}`);
+  // Генерируем одноразовый 4-значный код и держим его ТОЛЬКО в хранилище:
+  // печать кода в stdout делала бы fail-closed бессмысленным.
+  const otpCode = String(Math.floor(1000 + Math.random() * 9000));
+  await redis.setex(`dente:otp:${clean}`, 300, otpCode);
 
   return {
     success: true,
     message: "Код подтверждения отправлен по SMS",
-    expiresInSeconds: 300,
-    devCodeHint: process.env.SMS_GATEWAY_API_KEY ? undefined : "1234"
+    expiresInSeconds: 300
   };
 });
 
@@ -483,10 +499,8 @@ app.post("/api/portal/auth/verify-otp", async (req, reply) => {
     }
   }
 
-  // Fallback dev code "1234"
-  if (!process.env.SMS_GATEWAY_API_KEY && String(code).trim() === "1234") {
-    valid = true;
-  }
+  // S6-02: фолбэк-код «1234» устранён. Код действителен только если он был
+  // выдан в хранилище по request-otp.
 
   if (!valid) {
     return reply.status(400).send({ error: "InvalidCode", message: "Неверный или просроченный код из SMS" });

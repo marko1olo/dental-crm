@@ -130,6 +130,17 @@ jobs:
       - name: check:encoding
         run: npm run check:encoding
 
+      # ДОГОВОР «КОД <-> СПЕКА + SDK». Спека apps/api/openapi.generated.json и
+      # сгенерированный клиент packages/shared/src/apiClient/generatedClient.ts
+      # едут ПАРОЙ и обязаны соответствовать маршрутам в коде. Гейт перегенерирует
+      # оба артефакта и сверяет с закоммиченными: добавил маршрут, а спеку
+      # забыл — сборка красная. Требует собранного @dental/shared (генератор
+      # читает runtime Zod-схемы из packages/shared/dist/index.js): без него
+      # гейт тоже упадёт, но ЧУЖИМ сообщением — «artifacts are out of date»,
+      # маскируя настоящую причину, поэтому шаг сборки стоит выше в этой джобе.
+      - name: check:openapi
+        run: npm run check:openapi
+
       - name: check:dynamic-imports
         run: npm run check:dynamic-imports
 
@@ -321,6 +332,11 @@ jobs:
 
       - name: Тесты @dental/web
         run: npm run test -w @dental/web
+
+      - name: Тесты B7 website-аутентификации (booking-server fail-fast/fail-closed + манифест Android)
+        run: |
+          npm install --prefix deploy/services/booking-server --no-save --no-package-lock --no-audit --no-fund
+          node --test --test-timeout=30000 deploy/services/booking-server/server.auth.test.mjs
 
   # ===========================================================================
   # ТЕСТЫ API — ХРАПОВИК. Набор красный (63 fail локально), поэтому исход
@@ -549,6 +565,16 @@ jobs:
 
       - name: 'db:migrate'
         run: npm run db:migrate
+
+      # ГЕЙТ ЗАМКНУТОСТИ API (05C): сироты маршрутов и дублирующие fetch().
+      # До этого шага гейт был только ручным и краснел с d26ead0c (324 > 323),
+      # никем не замеченный: в CI, lint и check:ready он не входил вовсе.
+      # Здесь apps/api/dist уже собран (шагом выше) и база поднята, поэтому
+      # --live реально сверяет статический разбор с живой таблицей Fastify.
+      # Шаг блокирующий: код возврата храповика (KNOWN_DEAD_ROUTES +
+      # MAX_MULTIPLE_IMPLEMENTATIONS) и есть исход шага.
+      - name: 'check:route-callers --live (сироты маршрутов и дубли fetch)'
+        run: npm run check:route-callers -- --live
 
       # smoke:all не запускает smoke:schedule-configuration: тот начинается с
       # `npm run db:reset-seed`, а runner отбирает только команды, начинающиеся

@@ -11,6 +11,7 @@ import type { DmsSplitLineResult } from "../../schemas/dmsSplitAndScalePresetSch
 
 // Re-export Bilateral Acceptance Acts & Printables
 export * from "./dmsBilateralActPrintable.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 export interface DmsRegistryServiceRecord {
 	readonly id?: string | undefined;
@@ -145,7 +146,7 @@ export function buildDmsReconciliationRegistry(params: {
 		patKop += linePat;
 	}
 
-	const todayIso = new Date().toISOString().slice(0, 10);
+	const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const fallbackRegistryNum = `РЕЕСТР-${todayIso.replace(/-/g, "")}`;
 
 	return {
@@ -169,7 +170,7 @@ export function exportDmsRegistryToCsv(registry: {
 	totalDmsClaimedRubles?: number | undefined;
 	totalPatientCoPaymentRubles?: number | undefined;
 }): string {
-	const todayIso = new Date().toISOString().slice(0, 10);
+	const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const fallbackRegNum = `РЕЕСТР-${todayIso.replace(/-/g, "")}`;
 	const items = registry.splitResults || registry.items || [];
 	const lines = [
@@ -363,7 +364,7 @@ export function generateDmsStatutoryRegistry(params: {
 	const dmsKop = services.reduce((acc: number, s) => acc + (s.dmsAcceptedKopecks ?? s.dmsCoveredKopecks ?? (s.dmsCoveredRub ? rublesToKopecks(s.dmsCoveredRub) : 0)), 0);
 	const patientKop = services.reduce((acc: number, s) => acc + (s.patientPaidKopecks ?? (s.patientPaidRub ? rublesToKopecks(s.patientPaidRub) : 0)), 0);
 
-	const todayIso = new Date().toISOString().slice(0, 10);
+	const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const monthStartIso = `${todayIso.slice(0, 7)}-01`;
 	const fallbackRegistryNum = `РЕЕСТР-${todayIso.replace(/-/g, "")}`;
 

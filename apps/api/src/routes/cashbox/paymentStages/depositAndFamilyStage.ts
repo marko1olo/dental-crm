@@ -46,6 +46,10 @@ export async function processDepositAndFamilyStage(
 		patientName,
 	} = ctx;
 
+	// [S12-02] id unallocated-tagging, созданного этим же платежом выше: гард обязан
+	// считать доступный аванс БЕЗ него, иначе депозит оплачивает сам себя
+	let selfTopupTaggingId: string | null = null;
+
 	// 1. Пополнение депозита при isAdvanceDeposit === true
 	if (body.isAdvanceDeposit === true) {
 		if (body.familyGroupId) {
@@ -65,7 +69,17 @@ export async function processDepositAndFamilyStage(
 			ctx.topupPrevBalKop = fg.balanceKopecks != null && (Number(fg.balanceKopecks) !== 0 || !fg.balance || parseKopecks(fg.balance) === 0)
 				? BigInt(fg.balanceKopecks)
 				: BigInt(parseKopecks(fg.balance ?? 0));
-			ctx.topupNewBalKop = ctx.topupPrevBalKop + totalKopecks;
+			// [C2b] Клэмп (зеркало персонального S12-02, образец — advanceDebitOp.ts):
+			// если этим же платежом часть суммы уходит на списание с семейного баланса
+			// (requiredDepositKopecks), кредитуется только остаток — иначе семейный
+			// кошелёк оплатил бы сам себя собственным только что созданным кредитом.
+			const selfFamilySpendKop =
+				requiredDepositKopecks > 0n && patientRow ? requiredDepositKopecks : 0n;
+			const topupCreditKop =
+				totalKopecks > selfFamilySpendKop
+					? totalKopecks - selfFamilySpendKop
+					: 0n;
+			ctx.topupNewBalKop = ctx.topupPrevBalKop + topupCreditKop;
 			const newBalanceStr = kopecksToNumericString(Number(ctx.topupNewBalKop));
 
 			await tx
@@ -88,15 +102,28 @@ export async function processDepositAndFamilyStage(
 				});
 			});
 		} else if (resolvedPatientId) {
-			await tx.insert(advanceDepositTaggings).values({
-				organizationId: orgId,
-				patientId: resolvedPatientId,
-				patientName: patientRow?.fullName || patientName,
-				depositAmountKopecks: BigInt(totalKopecks),
-				taggedTargetType: "patient_deposit",
-				taggedTargetName: body.note?.trim() || "Внесение авансового депозита",
-				allocationStatus: "unallocated",
-			});
+			// [S12-02] Клэмп (образец — advanceDebitOp.ts): если этим же платежом часть
+			// суммы уходит на списание с депозита (requiredDepositKopecks), в unallocated
+			// пополнение попадает только остаток — иначе депозит оплатил бы сам себя.
+			const topupKopecks =
+				totalKopecks > requiredDepositKopecks
+					? totalKopecks - requiredDepositKopecks
+					: 0n;
+			if (topupKopecks > 0n) {
+				const [insertedTagging] = await tx
+					.insert(advanceDepositTaggings)
+					.values({
+						organizationId: orgId,
+						patientId: resolvedPatientId,
+						patientName: patientRow?.fullName || patientName,
+						depositAmountKopecks: topupKopecks,
+						taggedTargetType: "patient_deposit",
+						taggedTargetName: body.note?.trim() || "Внесение авансового депозита",
+						allocationStatus: "unallocated",
+					})
+					.returning({ id: advanceDepositTaggings.id });
+				selfTopupTaggingId = insertedTagging?.id ?? null;
+			}
 		}
 	}
 
@@ -124,7 +151,7 @@ export async function processDepositAndFamilyStage(
 			explicitFamilySplit;
 
 		// Сначала проверяем личные размеченные авансы пациента (P0-2: личный депозит не перехватывается семейным пулом)
-		const preloadAdvanceRows = isExplicitFamilyTarget
+		const lockedAdvanceRows = isExplicitFamilyTarget
 			? []
 			: await tx
 					.select()
@@ -147,6 +174,12 @@ export async function processDepositAndFamilyStage(
 					)
 					.orderBy(asc(advanceDepositTaggings.id))
 					.for("update");
+
+		// [S12-02] Гард считает available без только что созданного unallocated-tagging:
+		// он ещё не «деньги пациента», пока не списана его депозитная часть платежа
+		const preloadAdvanceRows = selfTopupTaggingId
+			? lockedAdvanceRows.filter((adv) => adv.id !== selfTopupTaggingId)
+			: lockedAdvanceRows;
 
 		let preloadAdvanceTotalKop = 0n;
 		for (const adv of preloadAdvanceRows) {
@@ -242,6 +275,13 @@ export async function processDepositAndFamilyStage(
 				: BigInt(parseKopecks(lockedFamilyGroup.balance ?? 0)))
 			: 0n;
 		ctx.familyBalanceKop = familyBalanceKop;
+		// [C2b] Гард считает доступный семейный баланс БЕЗ кредита текущего платежа:
+		// баланс строки уже включает записанный выше топап этого же платежа, а он ещё
+		// не «деньги семьи», пока не списана его платежная часть
+		const guardAvailableKop =
+			lockedFamilyGroup && ctx.lockedTopupFamilyGroup?.id === lockedFamilyGroup.id
+				? ctx.topupPrevBalKop
+				: familyBalanceKop;
 
 		// Изоляция балансов (ROT-002): семейный депозит и личный аванс строго изолированы
 		if (lockedFamilyGroup) {
@@ -258,7 +298,7 @@ export async function processDepositAndFamilyStage(
 					family: {
 						...lockedFamilyGroup,
 						headPatientId: effectiveOwnerId,
-						balanceKopecks: familyBalanceKop,
+						balanceKopecks: guardAvailableKop,
 					},
 					patientId: resolvedPatientId,
 					debitKopecks: Number(requiredDepositKopecks),
@@ -269,7 +309,7 @@ export async function processDepositAndFamilyStage(
 						return {
 							failure: {
 								kind: "insufficient_deposit",
-								availableRub: kopecksToNumericString(Number(familyBalanceKop)),
+								availableRub: kopecksToNumericString(Number(guardAvailableKop)),
 								requiredRub: kopecksToNumericString(Number(requiredDepositKopecks)),
 								isFamilyWallet: true,
 							},
@@ -285,8 +325,8 @@ export async function processDepositAndFamilyStage(
 				throw err;
 			}
 
-			if (familyBalanceKop < requiredDepositKopecks) {
-				const availableRub = kopecksToNumericString(Number(familyBalanceKop));
+			if (guardAvailableKop < requiredDepositKopecks) {
+				const availableRub = kopecksToNumericString(Number(guardAvailableKop));
 				const requiredRub = kopecksToNumericString(Number(requiredDepositKopecks));
 				return {
 					failure: {

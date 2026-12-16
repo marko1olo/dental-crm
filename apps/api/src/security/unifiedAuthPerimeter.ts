@@ -3,7 +3,11 @@
  * RBAC-проверки прав и идемпотентного выполнения мутаций в транзакции.
  */
 
-import { computePayloadHash } from "@dental/shared";
+import {
+	computePayloadHash,
+	OPEN_API_KEY_PREFIX,
+	type OpenApiScope,
+} from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../db/client.js";
 import { withTenantWriteCtx } from "../db/rls.js";
@@ -43,6 +47,10 @@ import {
 } from "../utils/clinicSessionRefusal.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import {
+	authenticateOpenApiKey,
+	OpenApiAuthError,
+} from "../services/openPlatform/apiKeysService.js";
+import {
 	getRequestIdentity,
 	getStaffSessionCacheStatsForTest,
 	identityRejectionOf,
@@ -69,7 +77,12 @@ export interface VerifiedPrincipal {
 	isMedicalWorker?: boolean | undefined;
 	fullName: string | null;
 	sessionId: string | null;
-	authMode: "staff_token" | "clinic_token" | "demo_showcase" | "admin_secret";
+	authMode:
+		| "staff_token"
+		| "clinic_token"
+		| "demo_showcase"
+		| "admin_secret"
+		| "api_key";
 }
 
 export type PermissionRequirement =
@@ -98,6 +111,13 @@ export interface PrincipalAuthOptions {
 	allowClinicTokenWithoutStaff?: boolean | undefined;
 	allowAdminSecretBypass?: boolean | undefined;
 	allowUnverifiedHeaderRead?: boolean | undefined;
+	/**
+	 * Разрешить аутентификацию scoped-ключом Open API (`dnt_live_...`) на
+	 * этом маршруте (мост для n8n-ноды и внешних коннекторов). Ключ проходит
+	 * ТОЛЬКО если его скоупы покрывают требуемое право (см.
+	 * OPEN_API_SCOPE_BY_PERMISSION) — роль принципала роли не играет.
+	 */
+	allowOpenApiKey?: boolean | undefined;
 	distinguishExpiredClinicToken?: boolean | undefined;
 	missingAuthCode?: string | undefined;
 	missingAuthMessage?: string | undefined;
@@ -238,6 +258,93 @@ async function checkPermissionRequirement(
 }
 
 /**
+ * Мост permission -> скоуп Open API. Ключ `dnt_live_...` не имеет роли и
+ * персональной сессии: его допуск на tenant-маршрут определяется исключительно
+ * скоупами ключа. Для каждого backend-права объявлена точная пара скоупов
+ * (read/write); права без пары (payroll, egisz, system.*) ключам недоступны.
+ */
+export const OPEN_API_SCOPE_BY_PERMISSION: Record<string, OpenApiScope> = {
+	"schedule.read": "schedule:read",
+	"schedule.write": "schedule:write",
+	"patients.read": "patients:read",
+	"clinical.read": "emr:read",
+	"finance.read": "finance:read",
+	"finance.write": "finance:write",
+	"analytics.read": "analytics:read",
+	"analytics.pnl": "analytics:read",
+	"settings.read": "webhooks:manage",
+	"settings.write": "webhooks:manage",
+};
+
+function readBearerToken(request: FastifyRequest): string {
+	const auth = request.headers.authorization;
+	if (typeof auth !== "string") return "";
+	const match = auth.match(/^Bearer\s+(.+)$/i);
+	return match?.[1]?.trim() ?? "";
+}
+
+/**
+ * Попытка аутентификации scoped-ключом Open API (`dnt_live_...`).
+ * Возвращает null, если заголовок не похож на ключ Open API или опция
+ * allowOpenApiKey не включена. Бросает OpenApiAuthError (401/403/429),
+ * если это ключ, но он не проходит проверку скоупов/лимитов — вызывающий
+ * код обязан превратить ошибку в честный HTTP-ответ.
+ */
+async function tryAuthenticateOpenApiKey(
+	request: FastifyRequest,
+	permission: PermissionRequirement,
+	options: PrincipalAuthOptions | undefined,
+): Promise<VerifiedPrincipal | null> {
+	if (options?.allowOpenApiKey !== true) return null;
+	const bearer = readBearerToken(request);
+	if (!bearer.startsWith(OPEN_API_KEY_PREFIX)) return null;
+
+	let requiredScopes: readonly OpenApiScope[];
+	if (typeof permission === "string") {
+		const mapped = OPEN_API_SCOPE_BY_PERMISSION[permission];
+		if (!mapped) {
+			// Права без скоуп-пары (payroll, egisz, system.*) ключам недоступны.
+			throw new OpenApiAuthError(
+				403,
+				"INSUFFICIENT_SCOPE",
+				`Ключам Open API запрещено право ${permission}.`,
+			);
+		}
+		requiredScopes = [mapped];
+	} else if ("anyOf" in permission) {
+		const mapped = permission.anyOf
+			.map((perm) => OPEN_API_SCOPE_BY_PERMISSION[perm])
+			.filter((scope): scope is OpenApiScope => scope !== undefined);
+		if (mapped.length === 0) {
+			throw new OpenApiAuthError(
+				403,
+				"INSUFFICIENT_SCOPE",
+				"Ключам Open API недоступно это действие.",
+			);
+		}
+		requiredScopes = mapped;
+	} else {
+		throw new OpenApiAuthError(
+			403,
+			"INSUFFICIENT_SCOPE",
+			"Ключам Open API недоступно это действие.",
+		);
+	}
+
+	const auth = await authenticateOpenApiKey(bearer, requiredScopes);
+	return {
+		organizationId: auth.organizationId,
+		userId: null,
+		role: "api_key",
+		clinicalRole: null,
+		canSignMedicalRecords: false,
+		fullName: auth.name,
+		sessionId: null,
+		authMode: "api_key",
+	};
+}
+
+/**
  * Единая точка проверки аутентификации, отзыва сессии и RBAC-прав.
  * Возвращает VerifiedPrincipal или null (при возврате null ответ 401/403 уже отправлен).
  */
@@ -247,6 +354,23 @@ export async function requireVerifiedPrincipal(
 	permission: PermissionRequirement,
 	options?: PrincipalAuthOptions,
 ): Promise<VerifiedPrincipal | null> {
+	const apiKeyPrincipal = await tryAuthenticateOpenApiKey(
+		request,
+		permission,
+		options,
+	).catch((err: unknown) => {
+		if (err instanceof OpenApiAuthError) {
+			if (err.retryAfterSeconds !== undefined) {
+				reply.header("Retry-After", String(err.retryAfterSeconds));
+			}
+			reply.code(err.statusCode);
+			reply.send({ error: err.code, message: err.message });
+			return null;
+		}
+		throw err;
+	});
+	if (apiKeyPrincipal) return apiKeyPrincipal;
+
 	const identity = getRequestIdentity(request);
 
 	if (hasDemoShowcaseHeaders(request)) {

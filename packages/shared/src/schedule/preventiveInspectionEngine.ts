@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 /**
  * preventiveInspectionEngine.ts — Сервисный контроль осмотров по гарантии и профгигиены.
  * Mandate 8x & Human Clinical UX Invariant.
@@ -92,7 +93,7 @@ export function findPreventiveInspectionCandidates(
 
 	const now = typeof referenceDate === "string" ? new Date(referenceDate) : new Date(referenceDate.getTime());
 	const nowMs = now.getTime();
-	const nowIso = now.toISOString().slice(0, 10);
+	const nowIso = formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE);
 
 	const doctorsMap = new Map<string, string>();
 	for (const doc of doctors) {
@@ -104,7 +105,7 @@ export function findPreventiveInspectionCandidates(
 	for (const a of appointments) {
 		if (a.status === "cancelled" || a.status === "no_show") continue;
 		const startRaw = a.startsAt || a.startTime || "";
-		const startStr = typeof startRaw === "string" ? startRaw.slice(0, 10) : startRaw instanceof Date ? startRaw.toISOString().slice(0, 10) : "";
+		const startStr = typeof startRaw === "string" ? formatDateIsoInTimeZone(new Date(startRaw), DEFAULT_CLINIC_TIMEZONE) : startRaw instanceof Date ? formatDateIsoInTimeZone(startRaw, DEFAULT_CLINIC_TIMEZONE) : "";
 		if (startStr >= nowIso && a.patientId) {
 			patientsWithFutureAppointments.add(a.patientId);
 		}
@@ -138,7 +139,7 @@ export function findPreventiveInspectionCandidates(
 		if (!lastAppt) continue;
 
 		const lastRaw = lastAppt.startsAt || lastAppt.startTime || "";
-		const lastDateStr = typeof lastRaw === "string" ? lastRaw.slice(0, 10) : lastRaw instanceof Date ? lastRaw.toISOString().slice(0, 10) : "";
+		const lastDateStr = typeof lastRaw === "string" ? formatDateIsoInTimeZone(new Date(lastRaw), DEFAULT_CLINIC_TIMEZONE) : lastRaw instanceof Date ? formatDateIsoInTimeZone(lastRaw, DEFAULT_CLINIC_TIMEZONE) : "";
 		const lastDateObj = new Date(`${lastDateStr}T12:00:00Z`);
 		if (Number.isNaN(lastDateObj.getTime())) continue;
 

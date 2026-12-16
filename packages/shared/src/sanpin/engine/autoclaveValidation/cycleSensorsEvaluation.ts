@@ -6,6 +6,7 @@
 
 import { findStatutorySterilizationRegime } from "../sanpinNorms.js";
 import type { PhysicalSensorsData, SterilizationCycleCompliance, SterilizationRegimeId } from "../types.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../../../time/clinicTime.js";
 
 export function evaluateCycleParameters(
 	regimeId: SterilizationRegimeId,
@@ -82,7 +83,7 @@ export function checkNextBioControlDeadline(
 
 	return {
 		lastTestDate,
-		nextDeadlineDate: nextDeadline.toISOString().slice(0, 10),
+		nextDeadlineDate: formatDateIsoInTimeZone(nextDeadline, DEFAULT_CLINIC_TIMEZONE),
 		daysRemaining,
 		isOverdue,
 		statusDescriptionRu: isOverdue

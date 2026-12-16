@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import {
 	ALLOWED_RELAY_ROUTES,
-	CONTROL_PLANE_DDL_SQL,
 	createCloudRelayServer,
 	evaluateRelayRouteAccess,
 	generateEd25519KeyPair,
+	getControlPlaneDdlSql,
 	isRouteAllowedForRelay,
 	signBytesEd25519,
 	verifyEd25519SaasLicense,
@@ -21,6 +21,11 @@ function getField(obj: unknown, key: string): unknown {
 describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Billing", () => {
 	const adminSecret = "test-control-plane-admin-secret-32chars";
 	const licenseKeys = generateEd25519KeyPair();
+	// Fail-closed (S5-P1): node keys must be pinned in config, not accepted from the body.
+	const nodeKeysA = generateEd25519KeyPair();
+	const nodeKeysB = generateEd25519KeyPair();
+	const tenantA = randomUUID();
+	const tenantB = randomUUID();
 	let server: CloudRelayServer;
 	let baseUrl: string;
 
@@ -31,6 +36,10 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			silentLogs: true,
 			controlPlaneAdminSecret: adminSecret,
 			saasLicensePrivateKeyPem: licenseKeys.privateKeyPem,
+			clinicPublicKeys: {
+				[tenantA]: nodeKeysA.publicKeyPem,
+				[tenantB]: nodeKeysB.publicKeyPem,
+			},
 		});
 		const info = await server.start();
 		baseUrl = `http://127.0.0.1:${info.port}`;
@@ -76,6 +85,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 	});
 
 	it("keeps Zero-PHI control-plane DDL isolated and processes partner 20% + Trade-In + 152-FZ DPA + Ed25519 license", async () => {
+		const CONTROL_PLANE_DDL_SQL = getControlPlaneDdlSql();
 		assert.ok(CONTROL_PLANE_DDL_SQL.includes("website_checkout_orders"));
 		assert.ok(CONTROL_PLANE_DDL_SQL.includes("b2b_clinic_referrals"));
 		assert.ok(CONTROL_PLANE_DDL_SQL.includes("legal_dpa_acceptances"));
@@ -321,11 +331,6 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 	});
 
 	it("reserves clinic_slug via Ed25519-signed node request and returns 409 SLUG_ALREADY_TAKEN with suggestions", async () => {
-		const nodeKeysA = generateEd25519KeyPair();
-		const nodeKeysB = generateEd25519KeyPair();
-		const tenantA = randomUUID();
-		const tenantB = randomUUID();
-
 		const bodyA = JSON.stringify({
 			tenantId: tenantA,
 			clinicSlug: "dente-samara",

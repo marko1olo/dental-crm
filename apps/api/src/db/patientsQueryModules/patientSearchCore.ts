@@ -145,6 +145,15 @@ function readStringField(record: Record<string, unknown> | null, key: string): s
 	return typeof val === "string" ? val : undefined;
 }
 
+// D2: колонки gender в таблице patients нет, пол живёт в jsonb
+// administrative_profile. Верхнеуровневое поле схемы обязано отражать
+// сохранённые данные, а не молча деградировать до null; мусор в jsonb —
+// это null, а не падение parse.
+function readGenderField(record: Record<string, unknown> | null): "male" | "female" | "other" | null {
+	const val = record?.gender;
+	return val === "male" || val === "female" || val === "other" ? val : null;
+}
+
 export function rowToPatient(
 	p: typeof schema.patients.$inferSelect,
 	balanceRub: number | null = null,
@@ -159,12 +168,16 @@ export function rowToPatient(
 		readStringField(adminProfile, "somaticNotes") ??
 		readStringField(safetyProfile, "somaticNotes") ??
 		null;
+	const extractedGender = readGenderField(adminProfile);
 
 	const rawPreferredLocale = adminProfile?.preferredLocale;
 	const parsedPreferredLocale = clinicLocaleCodeSchema.safeParse(rawPreferredLocale);
 	const sanitizedAdminProfile = adminProfile
 		? {
 				...adminProfile,
+				// Мусорное значение gender в jsonb не должно ронять patientSchema.parse
+				// (nested enum): приводим к известному значению или null.
+				gender: extractedGender ?? null,
 				...(adminProfile.clinicalSafetyProfile !== undefined
 					? { clinicalSafetyProfile: safetyProfile }
 					: {}),
@@ -192,6 +205,7 @@ export function rowToPatient(
 		notes: p.notes,
 		allergies: extractedAllergies,
 		somaticNotes: extractedSomaticNotes,
+		gender: extractedGender,
 		weightKg: p.weightKg !== null && p.weightKg !== undefined && p.weightKg !== "" ? Number(p.weightKg) : null,
 		isAnonymous: typeof adminProfile?.isAnonymous === "boolean" ? adminProfile.isAnonymous : false,
 		anonymousCode: typeof adminProfile?.anonymousCode === "string" ? adminProfile.anonymousCode : null,

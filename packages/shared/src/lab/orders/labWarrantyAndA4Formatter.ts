@@ -15,6 +15,7 @@ import {
 	type LabWorkType,
 	type ProstheticMaterial,
 } from "./labOrderSchemasAndEnums.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 // ─── STATUTORY FORM ZTL-1 METADATA (STaR / GOST R 51087-97) ─────────────────
 
@@ -207,8 +208,8 @@ export function generateProstheticWarrantyPassport(params: {
 		cementationProtocol: params.cementationProtocol || "Адгезивный протокол двойного отверждения (композитный цемент)",
 		warrantyYears: years,
 		...(months !== undefined ? { warrantyMonths: months } : {}),
-		fixationDate: fixation.toISOString().slice(0, 10),
-		expirationDate: expiration.toISOString().slice(0, 10),
+		fixationDate: formatDateIsoInTimeZone(fixation, DEFAULT_CLINIC_TIMEZONE),
+		expirationDate: formatDateIsoInTimeZone(expiration, DEFAULT_CLINIC_TIMEZONE),
 		gostStandard: "ГОСТ Р 51087-97 / ГОСТ 31576-2012 / Клинические рекомендации СтАР",
 		sanpinDisinfectionMark: "СанПиН 3.3686-21: Оттиски, прикусные блоки и конструкции дезинфицированы",
 		...(params.isDraft !== undefined ? { isDraft: params.isDraft } : {}),
@@ -342,7 +343,7 @@ export const formatLabOrderFormZtl1A4Protocol = (
 			toothReference: Array.isArray(order.toothNumbers) ? order.toothNumbers.join(", ") : (order.toothReference || undefined),
 			antagonistInfo: order.antagonistInfo || undefined,
 			impressionType: "digital_scan",
-			sentDate: order.sentDate || new Date().toISOString().slice(0, 10),
+			sentDate: order.sentDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 			expectedDate: order.expectedDate || undefined,
 			receivedDate: order.receivedDate || undefined,
 			status: "sent",

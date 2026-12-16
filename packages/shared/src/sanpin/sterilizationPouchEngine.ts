@@ -20,6 +20,7 @@ import {
 	createCanonicalShiftAutoclaveBatch,
 	type CanonicalShiftAutoclaveOptions,
 } from "./shiftAutopilot/autoclaveShiftGenerator.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../time/clinicTime.js";
 
 export { createCanonicalShiftAutoclaveBatch, type CanonicalShiftAutoclaveOptions };
 
@@ -103,7 +104,7 @@ export const DEFAULT_CHAIRSIDE_AUTOCLAVE_PARAMS: ChairsideAutoclaveParams = {
 	temperatureC: 134,
 	pressureBar: 2.1,
 	exposureMinutes: 5,
-	dateIso: new Date().toISOString().slice(0, 10),
+	dateIso: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 	shiftName: "Смена 1 (утро)",
 	cycleNumber: 1,
 	operatorName: "Медсестра ЦСО",
@@ -227,7 +228,7 @@ export function parseChairsidePouchInput(
 } {
 	const input = (rawInput || "").trim();
 	const refDt = typeof referenceDate === "string" ? new Date(referenceDate) : referenceDate;
-	const refDateIso = Number.isNaN(refDt.getTime()) ? new Date().toISOString().slice(0, 10) : refDt.toISOString().slice(0, 10);
+	const refDateIso = Number.isNaN(refDt.getTime()) ? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE) : formatDateIsoInTimeZone(refDt, DEFAULT_CLINIC_TIMEZONE);
 
 	if (!input) {
 		const defaultCode = generateChairsidePouchCode(refDateIso, 14);
@@ -416,7 +417,7 @@ export function createChairsidePouchRecord(
 	options: CreateChairsidePouchOptions = {},
 ): ChairsidePouchRecord {
 	const refDt = typeof options.referenceDate === "string" ? new Date(options.referenceDate) : options.referenceDate || new Date();
-	const refDateIso = Number.isNaN(refDt.getTime()) ? new Date().toISOString().slice(0, 10) : refDt.toISOString().slice(0, 10);
+	const refDateIso = Number.isNaN(refDt.getTime()) ? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE) : formatDateIsoInTimeZone(refDt, DEFAULT_CLINIC_TIMEZONE);
 
 	const parsed = parseChairsidePouchInput(options.rawInput || options.customCode || "", refDateIso);
 	const pouchCode = normalizeChairsidePouchCode(options.customCode || parsed.pouchCode);
@@ -430,7 +431,7 @@ export function createChairsidePouchRecord(
 	// Срок годности по СанПиН (50-180 суток в зависимости от упаковки)
 	const expDt = new Date(`${packDateIso}T12:00:00.000Z`);
 	expDt.setUTCDate(expDt.getUTCDate() + trayPreset.shelfLifeDays);
-	const expDateIso = expDt.toISOString().slice(0, 10);
+	const expDateIso = formatDateIsoInTimeZone(expDt, DEFAULT_CLINIC_TIMEZONE);
 
 	const todayDt = new Date(`${refDateIso}T00:00:00.000Z`).getTime();
 	const expTime = new Date(`${expDateIso}T00:00:00.000Z`).getTime();

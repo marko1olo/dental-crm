@@ -9,13 +9,13 @@ import {
 	type ClinicalSpecialty, type SpecialtyFilterOption, SPECIALTY_FILTERS,
 	type ClinicalMaterialItem, type ClinicalAttachedScan, type ClinicalVisitItem,
 	type PatientHistoryTabProps, DEFAULT_CLINICAL_VISITS, usePatientHistory,
-	HistoryFiltersBar, HistoryFinancialSummary, HistoryDetailDrawer, HistoryEmptyState,
+	HistoryFiltersBar, HistoryFinancialSummary, HistoryDetailDrawer,
+	HistoryEmptyState, HistoryErrorState, HistoryLoadingState,
 } from "./patientHistory";
 import { PatientTimelineScroller, type VirtualTimelineEntry } from "./patientHistory/PatientTimelineScroller";
 
 export type {
-	ClinicalSpecialty, SpecialtyFilterOption, ClinicalMaterialItem,
-	ClinicalAttachedScan, ClinicalVisitItem, PatientHistoryTabProps, VirtualTimelineEntry,
+	ClinicalSpecialty, SpecialtyFilterOption, ClinicalMaterialItem, ClinicalAttachedScan, ClinicalVisitItem, PatientHistoryTabProps, VirtualTimelineEntry,
 };
 export { SPECIALTY_FILTERS, DEFAULT_CLINICAL_VISITS };
 
@@ -44,7 +44,11 @@ export const PatientHistoryTab: React.FC<PatientHistoryTabProps> = React.memo(
 					<HistoryFinancialSummary summary={state.financialSummary} patientName={patientName} />
 				)}
 
-				{state.filteredVisits.length === 0 ? (
+				{state.recordsError ? (
+					<HistoryErrorState message={state.recordsError} onRetry={state.reloadRecords} />
+				) : state.isLoadingRecords ? (
+					<HistoryLoadingState />
+				) : state.filteredVisits.length === 0 ? (
 					<HistoryEmptyState searchQuery={state.searchQuery} />
 				) : (
 					<PatientTimelineScroller

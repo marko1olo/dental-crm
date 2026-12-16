@@ -58,17 +58,23 @@ export function usePatientHistory({
 	const [selectedDetailVisit, setSelectedDetailVisit] = useState<ClinicalVisitItem | null>(null);
 	const [serverVisits, setServerVisits] = useState<ClinicalVisitItem[]>([]);
 	const [isLoadingRecords, setIsLoadingRecords] = useState<boolean>(false);
+	// S23-05: ошибка загрузки истории — отдельно от пустого состояния, чтобы клиника
+	// не видела ложное «Приёмы не найдены» при сетевом сбое.
+	const [recordsError, setRecordsError] = useState<string | null>(null);
+	const [reloadKey, setReloadKey] = useState<number>(0);
 
 	// Загрузка реальных клинических записей из PostgreSQL (/api/patients/:id/records)
 	useEffect(() => {
 		const cleanId = (patientId ?? "").trim();
 		if (!cleanId) {
 			setServerVisits([]);
+			setRecordsError(null);
 			return;
 		}
 
 		let isMounted = true;
 		setIsLoadingRecords(true);
+		setRecordsError(null);
 
 		async function fetchRecords() {
 			try {
@@ -84,7 +90,10 @@ export function usePatientHistory({
 				setServerVisits(mapped);
 			} catch (e) {
 				clientLogger.warn("[usePatientHistory] Failed to fetch patient records from DB:", e);
-				if (isMounted) setServerVisits([]);
+				if (!isMounted) return;
+				setServerVisits([]);
+				// Пользователю — стабильное клиническое сообщение; исходная ошибка — в clientLogger.
+				setRecordsError("Не удалось загрузить историю визитов");
 			} finally {
 				if (isMounted) setIsLoadingRecords(false);
 			}
@@ -95,7 +104,13 @@ export function usePatientHistory({
 		return () => {
 			isMounted = false;
 		};
-	}, [patientId]);
+	}, [patientId, reloadKey]);
+
+	// S23-05: кнопка «Повторить» — повторить запрос истории.
+	const reloadRecords = useCallback(() => {
+		setRecordsError(null);
+		setReloadKey((k) => k + 1);
+	}, []);
 
 	const rawVisitsList = useMemo<ClinicalVisitItem[]>(() => {
 		if (initialVisits && initialVisits.length > 0) {
@@ -199,6 +214,8 @@ export function usePatientHistory({
 		groupedByMonth,
 		financialSummary,
 		isLoadingRecords,
+		recordsError,
+		reloadRecords,
 		getSpecialtyCount,
 		toggleAccordion,
 		handleExpandAll,

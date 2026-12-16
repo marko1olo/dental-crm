@@ -38,6 +38,7 @@ import {
 } from "../../db/paymentRefundSql.js";
 import {
 	buildPayrollServicesAndAllocateLabOrders,
+	type PayrollAppointmentRow,
 	type TrackedDoctorLabOrder,
 } from "./payrollLabAllocation.js";
 import {
@@ -56,6 +57,28 @@ import {
 	isNotSandboxTreatmentItemSql,
 	isNotSandboxVisitSql,
 } from "../../services/finance/trainingSandboxIsolation.js";
+
+/**
+ * C3/S13-2: строка выборки приёмов (drizzle-тип со статусом-enum) -> строка билдера
+ * (PayrollAppointmentRow). Отдельная чистая функция — обход дисперсии concat.
+ */
+function toBuilderApptRow(a: {
+	id: string;
+	patientId: string | null;
+	status: string | null;
+	startsAt: Date;
+	patientName: string | null;
+	cardNumber: string;
+}): PayrollAppointmentRow {
+	return {
+		id: a.id,
+		patientId: a.patientId ?? "",
+		status: a.status,
+		startsAt: a.startsAt,
+		patientName: a.patientName,
+		cardNumber: a.cardNumber,
+	};
+}
 
 /**
  * */
@@ -227,6 +250,36 @@ export async function fetchDoctorPayrollDataset(params: {
 			'К-0'
 		)`;
 
+		// C3/S13-2: визиты с appointment_id = NULL (ссылка на приём потеряна — onDelete:
+		// set null, или визит создан без приёма) выпадали из completedServices: цепочка
+		// строилась только от приёмов. Анкерим врача по visitId: списание абонемента,
+		// treatment plan визита или платёж периода (напрямую payments.visit_id либо через
+		// documentId -> patient_invoices.visit_id) — без требования appointments.
+		const orphanAnchorVisits = await dbClient
+			.select({
+				visitId: visits.id,
+				visitStart: sql<Date | null>`coalesce(${visits.signedAt}, ${visits.createdAt})`,
+				patientId: visits.patientId,
+				patientName: patients.fullName,
+				cardNumber: cardNumSql,
+			})
+			.from(visits)
+			.leftJoin(patients, eq(visits.patientId, patients.id))
+			.where(
+				and(
+					eq(visits.organizationId, orgId),
+					isNotSandboxVisitSql(),
+					sql`${visits.appointmentId} IS NULL`,
+					sql`coalesce(${visits.signedAt}, ${visits.createdAt}) >= ${fromDate}`,
+					sql`coalesce(${visits.signedAt}, ${visits.createdAt}) <= ${toDate}`,
+					or(
+						sql`EXISTS (SELECT 1 FROM ${patientAbonementUsages} WHERE ${patientAbonementUsages.visitId} = ${visits.id} AND ${patientAbonementUsages.organizationId} = ${orgId} AND ${patientAbonementUsages.doctorUserId} = ${resolvedDocId} AND ${patientAbonementUsages.isReversed} = false)`,
+						sql`EXISTS (SELECT 1 FROM ${treatmentItems} JOIN ${treatmentPlans} ON ${treatmentItems.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE ${treatmentItems.visitId} = ${visits.id} AND ${treatmentItems.organizationId} = ${orgId} AND ${treatmentPlans.doctorId} = ${resolvedDocId} AND ${isNotSandboxTreatmentItemSql()})`,
+						sql`EXISTS (SELECT 1 FROM ${payments} LEFT JOIN ${patientInvoices} ON ${payments.documentId} = ${patientInvoices.id} AND ${patientInvoices.organizationId} = ${orgId} LEFT JOIN ${treatmentPlans} ON ${patientInvoices.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE (${payments.visitId} = ${visits.id} OR ${patientInvoices.visitId} = ${visits.id}) AND ${payments.organizationId} = ${orgId} AND ${isIncomePaymentRowSql()} AND ${isNotSandboxPaymentSql()} AND ${payments.paidAt} >= ${fromDate} AND ${payments.paidAt} <= ${toDate} AND ${treatmentPlans.doctorId} = ${resolvedDocId})`,
+					),
+				),
+			);
+
 		const appts = await dbClient
 			.select({
 				id: appointments.id,
@@ -250,6 +303,22 @@ export async function fetchDoctorPayrollDataset(params: {
 
 		const visitIds = clinicVisits.map((v) => v.id);
 		const visitToAppt = new Map(clinicVisits.map((v) => [v.id, v.appointmentId]));
+
+		// C3/S13-2: вливаем сиротские визиты в общий конвейер visitId -> treatment_items
+		// -> платежи. Псевдо-приём (orphan-visit:<id>) даёт билдеру пациента и дату
+		// coalesce(signed_at, created_at) вместо «Пациент»/начала периода.
+		const orphanPseudoAppts: PayrollAppointmentRow[] = orphanAnchorVisits.map((orphan) => ({
+			id: `orphan-visit:${orphan.visitId}`,
+			patientId: orphan.patientId,
+			status: null,
+			startsAt: orphan.visitStart ? new Date(orphan.visitStart) : null,
+			patientName: orphan.patientName,
+			cardNumber: orphan.cardNumber,
+		}));
+		for (const orphan of orphanAnchorVisits) {
+			visitIds.push(orphan.visitId);
+			visitToAppt.set(orphan.visitId, `orphan-visit:${orphan.visitId}`);
+		}
 
 		// (status = 'paid', включая оплаты через documentId -> patient_invoices.visit_id когда payments.visit_id IS NULL)
 		const paidVisitRows = visitIds.length > 0
@@ -394,6 +463,7 @@ export async function fetchDoctorPayrollDataset(params: {
 			.select({
 				period: doctorPayrollStatements.period,
 				netPayoutKopecks: doctorPayrollStatements.netPayoutKopecks,
+				negativeCarryOverKopecks: doctorPayrollStatements.negativeCarryOverKopecks,
 				createdAt: doctorPayrollStatements.createdAt,
 			})
 			.from(doctorPayrollStatements)
@@ -429,9 +499,12 @@ export async function fetchDoctorPayrollDataset(params: {
 					parsed.end.getTime() < fromDate.getTime()
 				) {
 					foundLatestPrior = true;
-					const priorPayoutKop = Number(cs.netPayoutKopecks ?? 0);
-					if (priorPayoutKop < 0) {
-						priorDebtCarryOverKop = Math.abs(priorPayoutKop);
+					// C3/S13-1: остаток долга — персистированный negativeCarryOverKop закрытой
+					// ведомости, а не модуль netPayoutKopecks (= signedNetBalance, в который
+					// уже вмешано удержание текущего периода — иначе долг вычитается дважды).
+					const priorCarryKop = Number(cs.negativeCarryOverKopecks ?? 0n);
+					if (priorCarryKop > 0) {
+						priorDebtCarryOverKop = priorCarryKop;
 					}
 				}
 				if (parsed) {
@@ -558,28 +631,9 @@ export async function fetchDoctorPayrollDataset(params: {
 			}
 		}
 
-		const {
-			orders: builtOrders,
-			completedServices: builtServices,
-			unallocatedLabKop,
-		} = buildPayrollServicesAndAllocateLabOrders({
-			treats,
-			appts: appts.map((a) => ({ ...a, patientId: a.patientId ?? "" })),
-			visitToAppt,
-			totalGrossByVisit,
-			paidKopByVisit,
-			remainingPaidKopByVisit,
-			fiscalReceiptByVisit,
-			trackedLabOrders,
-			matCostByTreatmentId,
-			salaryRuleByServiceKey,
-			resolvedDocId,
-			fromStr,
-			toStr,
-			clinicTimeZone,
-		});
-
-		// Списания визитов по предоплаченным абонементам за период (LEFT JOIN visits — авансовые списания попадают в ЗП врача при проведении визита)
+		// Списания визитов по предоплаченным абонементам за период (LEFT JOIN visits — авансовые списания попадают в ЗП врача при проведении визита).
+		// Запрос поднят выше билдера: C3/S13-3 — выручка визита, покрытого абонементом,
+		// учитывается один раз, дедуп по visitId между билдером и abonement-циклом.
 		const abonementUsageRows = await dbClient
 			.select({
 				usageId: patientAbonementUsages.id,
@@ -632,6 +686,41 @@ export async function fetchDoctorPayrollDataset(params: {
 				),
 			)
 			.orderBy(asc(patientAbonementUsages.redeemedAt), asc(patientAbonementUsages.id));
+
+		// C3/S13-3: абонемент-строка (isPaid: true, allocatedRevenueKopecks — реально
+		// распределённая выручка) ложилась ПОВЕРХ treatment_item того же визита — визит
+		// зарабатывал дважды (в т.ч. в gross_before_discount через resolveIdentItemBasis).
+		// Выручку визита несёт абонемент-строка; treatment_items этого визита из билдера
+		// исключаются.
+		const abonementCoveredVisitIds = new Set(
+			abonementUsageRows
+				.map((ab) => ab.visitId)
+				.filter((id): id is string => typeof id === "string" && id.length > 0),
+		);
+		const builderTreats = abonementCoveredVisitIds.size > 0
+			? treats.filter((t) => !(t.visitId && abonementCoveredVisitIds.has(t.visitId)))
+			: treats;
+
+		const {
+			orders: builtOrders,
+			completedServices: builtServices,
+			unallocatedLabKop,
+		} = buildPayrollServicesAndAllocateLabOrders({
+			treats: builderTreats,
+			appts: [...appts.map(toBuilderApptRow), ...orphanPseudoAppts],
+			visitToAppt,
+			totalGrossByVisit,
+			paidKopByVisit,
+			remainingPaidKopByVisit,
+			fiscalReceiptByVisit,
+			trackedLabOrders,
+			matCostByTreatmentId,
+			salaryRuleByServiceKey,
+			resolvedDocId,
+			fromStr,
+			toStr,
+			clinicTimeZone,
+		});
 
 		for (const ab of abonementUsageRows) {
 			const grossKop = Math.max(0, Math.trunc(Number(ab.allocatedRevenueKopecks ?? 0)));

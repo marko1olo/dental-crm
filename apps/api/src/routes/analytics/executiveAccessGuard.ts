@@ -11,18 +11,18 @@ import {
 } from "../../security/identity.js";
 import {
 	roleHasPermissionWithOverrides,
+	isExecutiveRole,
 } from "../../security/permissions.js";
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 
-const EXECUTIVE_ROLES = new Set([
-	"owner",
-	"manager",
-	"director",
-	"chief_doctor",
-	"head_doctor",
-	"accountant",
-]);
+/*
+ * S14-2: executive-роль определяется из SSOT-матрицы прав (isExecutiveRole:
+ * право `analytics.pnl` из собственной строки матрицы; алиасы без собственной
+ * строки — через гранулярную нормализацию). Прежний хардкод-Set дрейфовал от
+ * матрицы при её изменении: роль теряла доступ к P&L или получала его мимо
+ * матрицы.
+ */
 
 export async function requireExecutiveAccess(
 	request: FastifyRequest,
@@ -58,7 +58,7 @@ export async function requireExecutiveAccess(
 
 	if (identity.userId) {
 		const role = (identity.role ?? "").toLowerCase();
-		if (EXECUTIVE_ROLES.has(role)) {
+		if (isExecutiveRole(role)) {
 			return orgId;
 		}
 

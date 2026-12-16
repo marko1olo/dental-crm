@@ -13,6 +13,7 @@ import type {
 	GeneralCleaningJournalRecord,
 	PsoJournalRecord,
 } from "./sanpinRegistryEngine.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. CONFIGURATION & CONTRACT INTERFACES
@@ -169,7 +170,7 @@ export function toDateString(val: string | Date): string {
 		if (match) return match[0];
 		const parsed = new Date(val);
 		if (!Number.isNaN(parsed.getTime())) {
-			return parsed.toISOString().slice(0, 10);
+			return formatDateIsoInTimeZone(parsed, DEFAULT_CLINIC_TIMEZONE);
 		}
 		return val;
 	}
@@ -190,7 +191,7 @@ export function parseDateUtc(dateStr: string): Date {
 export function addDaysUtc(dateStr: string, days: number): string {
 	const dt = parseDateUtc(dateStr);
 	dt.setUTCDate(dt.getUTCDate() + days);
-	return dt.toISOString().slice(0, 10);
+	return formatDateIsoInTimeZone(dt, DEFAULT_CLINIC_TIMEZONE);
 }
 
 export function getDayOfWeekUtc(dateStr: string): number {

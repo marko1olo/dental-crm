@@ -7,6 +7,7 @@ import {
 	CONSUMABLE_CATEGORY_LABELS, CONSUMABLE_UNIT_LABELS,
 	type TreatmentDeductionResult, type ConsumableDeductionResult,
 } from "./consumableTypes.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 const formatDateTimeRu = (s: string) => {
 	const d = new Date(s);
@@ -59,7 +60,7 @@ export function formatConsumablesWriteOffA4Report(
 	const clinic = meta?.clinicName ?? "ООО «ДЕНТЕ» СТОМАТОЛОГИЧЕСКАЯ КЛИНИКА";
 	const patient = meta?.patientFullName ?? `Пациент ID: ${result.patientId}`;
 	const doctor = meta?.doctorFullName ?? `Врач ID: ${result.doctorId}`;
-	const date = meta?.visitDate ?? new Date().toISOString().slice(0, 10);
+	const date = meta?.visitDate ?? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const card = meta?.cardRecordNumber ?? "б/н";
 	const actNum = meta?.actNumber ?? `АКТ-МАТ-${result.visitId.slice(-6).toUpperCase()}`;
 	const div = "=".repeat(78);

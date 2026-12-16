@@ -12,6 +12,7 @@ import type {
 	MedicalInterventionRefusal1051nOptions,
 	MedicalRefusalPresetKey,
 } from "./types.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /**
  * Генератор пресета Отказа от медицинского вмешательства (Приказ МЗ РФ № 1051н, Приложение № 2).
@@ -87,7 +88,7 @@ export function generateStatutoryRefusal1051nPayload(params: {
 		representativePassport: rep?.passport || null,
 		representativeRelation: rep?.relation || null,
 		toothNumbers: params.toothNumbers || null,
-		refusalConfirmedAt: params.refusalDate || new Date().toISOString().slice(0, 10),
+		refusalConfirmedAt: params.refusalDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 		patientUnderstandsConsequences: true as const,
 		secondOpinionOffered: true as const,
 		emergencyCareExplained: true as const,
