@@ -7787,7 +7787,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:808",
+        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:869",
         "x-dente-mounted": true,
         "x-dente-permission": "schedule.read"
       },
@@ -7842,7 +7842,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:841",
+        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:902",
         "x-dente-mounted": true,
         "x-dente-permission": "schedule.write"
       }
@@ -7884,7 +7884,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:820",
+        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:881",
         "x-dente-mounted": true,
         "x-dente-permission": "schedule.read"
       }
@@ -7936,7 +7936,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:828",
+        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:889",
         "x-dente-mounted": true,
         "x-dente-permission": "schedule.read"
       },
@@ -7999,7 +7999,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:863",
+        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:924",
         "x-dente-mounted": true,
         "x-dente-permission": "schedule.write"
       }
@@ -8064,7 +8064,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:850",
+        "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:911",
         "x-dente-mounted": true,
         "x-dente-permission": "schedule.write"
       }
@@ -64320,7 +64320,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:222",
+        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:269",
         "x-dente-mounted": true
       }
     },
@@ -64357,7 +64357,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:647",
+        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:706",
         "x-dente-mounted": true
       }
     },
@@ -64394,7 +64394,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:521",
+        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:576",
         "x-dente-mounted": true
       }
     },
@@ -64431,7 +64431,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:324",
+        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:375",
         "x-dente-mounted": true
       }
     },
@@ -68966,7 +68966,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/warranty/readCertificateRoutes.ts:357",
+        "x-dente-source": "apps/api/src/routes/warranty/readCertificateRoutes.ts:365",
         "x-dente-mounted": true
       }
     },
@@ -91937,7 +91937,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:213",
+        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:260",
         "x-dente-mounted": true
       }
     },
@@ -91974,7 +91974,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:638",
+        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:697",
         "x-dente-mounted": true
       }
     },
@@ -92011,7 +92011,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:503",
+        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:558",
         "x-dente-mounted": true
       }
     },
@@ -92048,7 +92048,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:512",
+        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:567",
         "x-dente-mounted": true
       }
     },
@@ -92085,7 +92085,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:314",
+        "x-dente-source": "apps/api/src/routes/publicBudgetRoutes.ts:365",
         "x-dente-mounted": true
       }
     },
@@ -98595,7 +98595,7 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1194,
+    "scannedRouteFiles": 1196,
     "totalOperations": 1652,
     "uniquePaths": 1430,
     "duplicateCount": 3,
