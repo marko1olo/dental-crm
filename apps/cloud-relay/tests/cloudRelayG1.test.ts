@@ -21,6 +21,11 @@ function getField(obj: unknown, key: string): unknown {
 describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Billing", () => {
 	const adminSecret = "test-control-plane-admin-secret-32chars";
 	const licenseKeys = generateEd25519KeyPair();
+	// Fail-closed (S5-P1): node keys must be pinned in config, not accepted from the body.
+	const nodeKeysA = generateEd25519KeyPair();
+	const nodeKeysB = generateEd25519KeyPair();
+	const tenantA = randomUUID();
+	const tenantB = randomUUID();
 	let server: CloudRelayServer;
 	let baseUrl: string;
 
@@ -31,6 +36,10 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			silentLogs: true,
 			controlPlaneAdminSecret: adminSecret,
 			saasLicensePrivateKeyPem: licenseKeys.privateKeyPem,
+			clinicPublicKeys: {
+				[tenantA]: nodeKeysA.publicKeyPem,
+				[tenantB]: nodeKeysB.publicKeyPem,
+			},
 		});
 		const info = await server.start();
 		baseUrl = `http://127.0.0.1:${info.port}`;
@@ -322,11 +331,6 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 	});
 
 	it("reserves clinic_slug via Ed25519-signed node request and returns 409 SLUG_ALREADY_TAKEN with suggestions", async () => {
-		const nodeKeysA = generateEd25519KeyPair();
-		const nodeKeysB = generateEd25519KeyPair();
-		const tenantA = randomUUID();
-		const tenantB = randomUUID();
-
 		const bodyA = JSON.stringify({
 			tenantId: tenantA,
 			clinicSlug: "dente-samara",
