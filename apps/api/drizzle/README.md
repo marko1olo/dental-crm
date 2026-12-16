@@ -168,3 +168,16 @@ README выше). Восстановление состояния — из бэ�
 где стоят сентинелы 1970/1900 по всем 30 колонкам из fallback-таблицы 0342 и
 сколько карт потеряли `birth_date`. Восстановление значений — из backup-дампа
 до 0342.
+
+## Снос колонок-сирот: 0349 (`order804n_code`)
+
+В `service_catalog_items` исторически были ДВА столбца кода 804н: сирота
+`"order804n_code"` (архивная 0179) и рабочая `"order_804n_code"`
+(ORM-свойство `order804nCode`, [treatmentPlanItemsTable.ts:58]). Потребителей
+сироты в `apps/api/src` и `packages/shared` нет — снесена миграцией
+`0349_drop_orphan_service_catalog_order804n_code.sql` по доктрине карантина:
+непустые значения перед DROP COLUMN сохраняются в
+`_dente_quarantine_service_catalog_items_order804n_code`
+(id + organization_id + значение + время), счётчик печатается в NOTICE.
+Содержимое живой БД при написании миграции не вердиктировалось — потому
+карантин обязателен, а не прямой DROP.
