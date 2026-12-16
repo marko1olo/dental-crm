@@ -184,7 +184,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 		assert.equal(receipt.items[0]?.amountKopecks, 370368);
 	});
 
-	it("4. Sberbank pay body schema accepts amountKopecks (canonical) and amount (legacy alias)", () => {
+	it("4. Sberbank pay body schema accepts amountKopecks (canonical) and rejects the amount alias", () => {
 		const patientId = "00000000-0000-7000-8000-000000000001";
 
 		// Canonical DTO
@@ -194,12 +194,9 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 		});
 		assert.equal(canonical.amountKopecks, 50000);
 
-		// Legacy DTO with alias
-		const legacy = sberbankPayBodySchema.parse({
-			patientId,
-			amount: 75000,
-		});
-		assert.equal(legacy.amountKopecks, 75000);
+		// P2-5 (S03): the ambiguous rubles/kopecks alias must be rejected —
+		// only the canonical amountKopecks contract is accepted.
+		assert.throws(() => sberbankPayBodySchema.parse({ patientId, amount: 75000 }));
 
 		// Rejects non-positive or missing
 		assert.throws(() => sberbankPayBodySchema.parse({ patientId, amountKopecks: -100 }));
@@ -423,7 +420,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 		}
 	});
 
-	it("10. POST /api/sbp/create-qr enforces mandatory UUID Idempotency-Key and tenant context", async () => {
+	it("10. POST /api/sbp/generate-qr enforces mandatory UUID Idempotency-Key and tenant context", async () => {
 		const app = Fastify();
 		registerSbpRoutes(app);
 		await app.ready();
@@ -432,7 +429,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			// 10a. Missing Idempotency-Key
 			const resMissing = await app.inject({
 				method: "POST",
-				url: "/api/sbp/create-qr",
+				url: "/api/sbp/generate-qr",
 				headers: {
 					"x-dente-clinic-token": "demo-showcase-clinic-token",
 					organizationid: "00000000-0000-7000-8000-000000000099",
@@ -452,7 +449,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			// 10b. Non-UUID Idempotency-Key
 			const resInvalid = await app.inject({
 				method: "POST",
-				url: "/api/sbp/create-qr",
+				url: "/api/sbp/generate-qr",
 				headers: {
 					"idempotency-key": "not-a-valid-sbp-qr-uuid",
 					"x-dente-clinic-token": "demo-showcase-clinic-token",
@@ -474,7 +471,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			const validKey = "00000000-0000-7000-8000-000000000555";
 			const resValid = await app.inject({
 				method: "POST",
-				url: "/api/sbp/create-qr",
+				url: "/api/sbp/generate-qr",
 				headers: {
 					"idempotency-key": validKey,
 					"x-dente-clinic-token": "demo-showcase-clinic-token",

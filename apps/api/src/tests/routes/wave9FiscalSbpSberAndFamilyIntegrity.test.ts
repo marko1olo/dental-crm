@@ -315,7 +315,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		};
 		const resCrossTenant = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/webhook",
+			url: "/api/sbp/webhook",
 			payload: {
 				...paramsCrossTenant,
 				signature: signParams(paramsCrossTenant, TEST_SBP_SECRET, "="),
@@ -334,7 +334,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		};
 		const resMismatch = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/webhook",
+			url: "/api/sbp/webhook",
 			payload: {
 				...paramsMismatch,
 				signature: signParams(paramsMismatch, TEST_SBP_SECRET, "="),
@@ -355,7 +355,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 			};
 			const resProd = await app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/webhook",
+				url: "/api/sbp/webhook",
 				payload: {
 					...paramsProd,
 					signature: signParams(paramsProd, TEST_SBP_SECRET, "="),

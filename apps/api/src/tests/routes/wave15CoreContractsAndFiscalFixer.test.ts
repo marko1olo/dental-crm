@@ -391,12 +391,12 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 			assert.equal(settings.branchId, null);
 		});
 
-		it("POST /api/billing/sbp/generate-qr returns 404 for foreign or non-existent invoiceId", async (t) => {
+		it("POST /api/sbp/generate-qr returns 404 for foreign or non-existent invoiceId", async (t) => {
 			if (!dbAvailable) return t.skip("PostgreSQL unavailable");
 
 			const resMissing = await app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/generate-qr",
+				url: "/api/sbp/generate-qr",
 				headers: {
 					"x-dente-clinic-token": tokenA,
 					"idempotency-key": crypto.randomUUID(),

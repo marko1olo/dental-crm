@@ -4,6 +4,9 @@ import { fiscalReceiptQueue, patients, payments, sberbankTransactions } from "..
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import {
+	resolveAcquiringFiscalTaxationInTx,
+} from "../sberbankRoutes/fiscalTaxation.js";
+import {
 	isSberTerminalRefundedOrReversed,
 	reconcileAcquiringRefundInDb,
 } from "../sberbankRoutes/sberbankUtils.js";
@@ -64,6 +67,8 @@ export async function handleSbpWebhookRefund(params: {
 					? Number(lockedPayment.amountKopecks)
 					: Number(lockedSberTx?.amountKopecks ?? 0);
 			if (refundKopecks > 0) {
+				// S04 P1-1: taxation from the clinic tax profile, never a hardcoded usn_income.
+				const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId);
 				await applyAcquiringCashboxLedgerInTx(tx, {
 					organizationId: orgId,
 					direction: "refund",
@@ -95,7 +100,7 @@ export async function handleSbpWebhookRefund(params: {
 					invoiceId: lockedSberTx?.invoiceId ?? undefined,
 					clientMutationId: `${lockedPayment.clientMutationId ?? lockedPayment.id}:return`,
 					operationType: "income_return",
-					taxationSystem: "usn_income",
+					taxationSystem: taxation.taxationSystem,
 					cashierFullName: "Кассир-администратор",
 					customerContact: resolvedContact,
 					sbpKopecks: refundKopecks,
@@ -108,7 +113,7 @@ export async function handleSbpWebhookRefund(params: {
 							amountKopecks: refundKopecks,
 							subject: "service",
 							method: "full_payment",
-							vatRate: "vat_none",
+							vatRate: taxation.vatRate,
 							measure: "piece",
 						},
 					],

@@ -18,6 +18,10 @@ import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLed
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
 import { verifyAndResolveAcquiringWebhook } from "./acquiringWebhookSecurity.js";
 import {
+	resolveAcquiringFiscalTaxationInTx,
+	resolvePatientFiscalContactInTx,
+} from "./fiscalTaxation.js";
+import {
 	acquireSberTxAdvisoryLock,
 	findUniqueSberbankTxInTenant,
 	isSberSettledOrPaid,
@@ -138,8 +142,10 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 			}
 
 			const operation = String(payload.operation ?? "").toLowerCase();
+			// P1-2 (S03): no default-to-success on an unrecognized/truncated payload;
+			// code 0 is PENDING per mapSberbankOrderStatus — never a success marker.
 			const rawStatus = String(
-				payload.status ?? payload.operation ?? payload.actionCode ?? "success",
+				payload.status ?? payload.operation ?? payload.actionCode ?? "",
 			).toLowerCase();
 
 			// 1 & 2. Refund or Reversal handling
@@ -213,6 +219,11 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 								? Number(lockedPayment.amountKopecks)
 								: Number(lockedTx.amountKopecks);
 
+						const refundTaxation = await resolveAcquiringFiscalTaxationInTx(
+							tx,
+							lockedTx.organizationId,
+						);
+
 						await applyAcquiringCashboxLedgerInTx(tx, {
 							organizationId: lockedTx.organizationId,
 							direction: "refund",
@@ -231,13 +242,15 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 							documentId: lockedTx.documentId || undefined,
 							invoiceId: lockedTx.invoiceId || undefined,
 							clientMutationId: `sberbank:${lockedTx.orderId}:return`,
+							// S03 якорь 2: честный контакт — из payload или из карты пациента, никаких выдуманных
 							customerContact:
-								(typeof payload.customerContact === "string"
-									? payload.customerContact
-									: undefined) || "cardholder@clinic.ru",
+								(typeof payload.customerContact === "string" && payload.customerContact.trim().length > 0
+									? payload.customerContact.trim()
+									: null) ??
+								(await resolvePatientFiscalContactInTx(tx, lockedTx.organizationId, lockedTx.patientId)),
 							cashierFullName: "Кассир-администратор",
 							operationType: "income_return",
-							taxationSystem: "usn_income",
+							taxationSystem: refundTaxation.taxationSystem,
 							electronicCardKopecks: refundKopecks,
 							totalKopecks: refundKopecks,
 							items: [
@@ -248,7 +261,7 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 									amountKopecks: refundKopecks,
 									subject: "service",
 									method: "full_payment",
-									vatRate: "vat_none",
+									vatRate: refundTaxation.vatRate,
 									measure: "piece",
 								},
 							],
@@ -347,8 +360,7 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 				rawStatus === "success" ||
 				rawStatus === "deposited" ||
 				rawStatus === "paid" ||
-				rawStatus === "2" ||
-				rawStatus === "0";
+				rawStatus === "2";
 
 			if (isSuccess) {
 				const isAlreadyProcessed =
@@ -439,6 +451,10 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 
 				if (insertedPayment) {
 					const amountKopNum = Number(lockedTx.amountKopecks);
+					const incomeTaxation = await resolveAcquiringFiscalTaxationInTx(
+						tx,
+						lockedTx.organizationId,
+					);
 					await applyAcquiringCashboxLedgerInTx(tx, {
 						organizationId: lockedTx.organizationId,
 						direction: "income",
@@ -452,10 +468,16 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 					});
 
 					const customerContact =
-						(typeof payload.customerContact === "string" ? payload.customerContact : undefined) ||
-						(typeof payload.email === "string" ? payload.email : undefined) ||
-						(typeof payload.phone === "string" ? payload.phone : undefined) ||
-						"cardholder@clinic.ru";
+						(typeof payload.customerContact === "string" && payload.customerContact.trim().length > 0
+							? payload.customerContact.trim()
+							: undefined) ||
+						(typeof payload.email === "string" && payload.email.trim().length > 0
+							? payload.email.trim()
+							: undefined) ||
+						(typeof payload.phone === "string" && payload.phone.trim().length > 0
+							? payload.phone.trim()
+							: undefined) ||
+						(await resolvePatientFiscalContactInTx(tx, lockedTx.organizationId, lockedTx.patientId));
 
 					const ffdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 						patientId: lockedTx.patientId,
@@ -466,7 +488,7 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 						customerContact,
 						cashierFullName: "Кассир-администратор",
 						operationType: "income",
-						taxationSystem: "usn_income",
+						taxationSystem: incomeTaxation.taxationSystem,
 						electronicCardKopecks: amountKopNum,
 						totalKopecks: amountKopNum,
 						items: [
@@ -481,7 +503,7 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 								amountKopecks: amountKopNum,
 								subject: "service",
 								method: "full_payment",
-								vatRate: "vat_none",
+								vatRate: incomeTaxation.vatRate,
 								measure: "piece",
 							},
 						],

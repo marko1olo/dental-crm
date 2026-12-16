@@ -207,12 +207,22 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 			if (!ok) {
 				throw new Error("Не удалось зафиксировать оплату транша на сервере.");
 			}
-			const { updatedPlan, receipt } = recordInstallmentPayment({
-				plan, paymentItemId: selectedPaymentItemId, paidAmountKopecks: enteredKop,
-				paymentMethod: selectedPaymentMethod, paidAtIso: new Date().toISOString(),
-			});
-			setPlan(updatedPlan); setLastReceipt(receipt); onPlanUpdate?.(updatedPlan); setActiveSubView("schedule");
-			showToast(`Платеж ${receipt.formattedAmount} принят! Чек ${receipt.receiptNumber} сформирован.`, "success");
+			try {
+				const { updatedPlan, receipt } = recordInstallmentPayment({
+					plan, paymentItemId: selectedPaymentItemId, paidAmountKopecks: enteredKop,
+					paymentMethod: selectedPaymentMethod, paidAtIso: new Date().toISOString(),
+				});
+				setPlan(updatedPlan); setLastReceipt(receipt); onPlanUpdate?.(updatedPlan); setActiveSubView("schedule");
+				showToast(`Платеж ${receipt.formattedAmount} принят! Чек ${receipt.receiptNumber} сформирован.`, "success");
+			} catch (receiptErr) {
+				// S55 P1: без реквизитов реальной ККТ чек не выпускается — платёж
+				// на сервере зафиксирован, но синтетический чек не показываем.
+				if (receiptErr instanceof Error && receiptErr.message.startsWith("FISCAL_RECEIPT_NOT_ISSUED")) {
+					showToast("Платёж принят. Чек 54-ФЗ не выпущен: фискализация выполнится на реальной ККТ.", "success");
+					return;
+				}
+				throw receiptErr;
+			}
 		} catch (err) {
 			showToast(err instanceof Error ? err.message : "Ошибка проведения платежа", "error");
 		}

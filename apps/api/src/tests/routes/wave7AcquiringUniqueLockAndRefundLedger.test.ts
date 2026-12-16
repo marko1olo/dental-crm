@@ -360,7 +360,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 			method: "POST",
 			url: "/api/sberbank/pay",
 			headers: { "x-dente-staff-token": staffTokenA },
-			payload: { patientId: PATIENT_A_ID, amount: 1500 },
+			payload: { patientId: PATIENT_A_ID, amountKopecks: 150000 },
 		});
 		assert.equal(missingKeyRes.statusCode, 400);
 		assert.equal(missingKeyRes.json().error, "IdempotencyKeyRequired");
@@ -373,7 +373,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 					"x-dente-staff-token": staffTokenA,
 					"idempotency-key": crypto.randomUUID(),
 				},
-				payload: { patientId: PATIENT_A_ID, amount: 1500 },
+				payload: { patientId: PATIENT_A_ID, amountKopecks: 150000 },
 			}),
 			app.inject({
 				method: "POST",
@@ -382,7 +382,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 					"x-dente-staff-token": staffTokenA,
 					"idempotency-key": crypto.randomUUID(),
 				},
-				payload: { patientId: PATIENT_A_ID, amount: 1500 },
+				payload: { patientId: PATIENT_A_ID, amountKopecks: 150000 },
 			}),
 		]);
 
@@ -405,14 +405,14 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 		assert.equal(txRows.length, 1);
 	});
 
-	test("[BUG-02] POST /api/billing/sbp/generate-qr inserts unique sberbankTransactions and replays idempotently", async () => {
+	test("[BUG-02] POST /api/sbp/generate-qr inserts unique sberbankTransactions and replays idempotently", async () => {
 		const key1 = crypto.randomUUID();
 		const key2 = crypto.randomUUID();
 		const sbpOperationId = `SBPQR-${key1.slice(0, 12)}`;
 		const [res1, res2] = await Promise.all([
 			app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/generate-qr",
+				url: "/api/sbp/generate-qr",
 				headers: {
 					"x-dente-staff-token": staffTokenA,
 					"idempotency-key": key1,
@@ -426,7 +426,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 			}),
 			app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/generate-qr",
+				url: "/api/sbp/generate-qr",
 				headers: {
 					"x-dente-staff-token": staffTokenA,
 					"idempotency-key": key2,
@@ -448,7 +448,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 		// Sequential idempotency replay with same key also returns 201
 		const replayRes = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/generate-qr",
+			url: "/api/sbp/generate-qr",
 			headers: {
 				"x-dente-staff-token": staffTokenA,
 				"idempotency-key": key1,
@@ -667,7 +667,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 		const payParams = { operationId: opIdVisit, status: "PAID", amountKopecks: "320000" };
 		const payRes = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/webhook",
+			url: "/api/sbp/webhook",
 			payload: { ...payParams, signature: signSbpParams(payParams, ENV_SBP_SECRET) },
 		});
 		assert.equal(payRes.statusCode, 200, payRes.body);
@@ -676,7 +676,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 		const refSig = signSbpParams(refParams, ENV_SBP_SECRET);
 		const refRes1 = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/webhook",
+			url: "/api/sbp/webhook",
 			payload: { ...refParams, signature: refSig },
 		});
 		assert.equal(refRes1.statusCode, 200, refRes1.body);
@@ -684,7 +684,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 
 		const refRes2 = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/webhook",
+			url: "/api/sbp/webhook",
 			payload: { ...refParams, signature: refSig },
 		});
 		assert.equal(refRes2.statusCode, 200, refRes2.body);
@@ -729,7 +729,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 		const settleInvParams = { operationId: opIdInvDoc, status: "PAID", amountKopecks: "180000" };
 		const settleInvRes = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/webhook",
+			url: "/api/sbp/webhook",
 			payload: { ...settleInvParams, signature: signSbpParams(settleInvParams, ENV_SBP_SECRET) },
 		});
 		assert.equal(settleInvRes.statusCode, 200, settleInvRes.body);
@@ -745,7 +745,7 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 		const settleGenParams = { operationId: opIdGenDoc, status: "PAID", amountKopecks: "90000" };
 		const settleGenRes = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/webhook",
+			url: "/api/sbp/webhook",
 			payload: { ...settleGenParams, signature: signSbpParams(settleGenParams, ENV_SBP_SECRET) },
 		});
 		assert.equal(settleGenRes.statusCode, 200, settleGenRes.body);

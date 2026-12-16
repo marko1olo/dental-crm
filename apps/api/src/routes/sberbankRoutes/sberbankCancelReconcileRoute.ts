@@ -88,15 +88,22 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 
 				const shouldReverseExternally =
 					code === 0 || code === 1 || (code !== 2 && code !== 4 && Boolean(forceReverse));
+				let externalReversalConfirmed = false;
 				if (shouldReverseExternally) {
 					try {
 						await client.reverseOrder(orderId);
+						externalReversalConfirmed = true;
 					} catch (reverseErr) {
-						request.log.warn({ orderId, err: reverseErr }, "[Sberbank] Reversal warning");
+						// P1-3 (S03): a failed bank reversal must NOT be persisted as
+						// "reversed" — that would write off money the bank still holds.
+						request.log.error(
+							{ orderId, err: reverseErr },
+							"[Sberbank] External reversal failed; refusing to persist reversal",
+						);
 					}
 				}
 
-				return await runWriteTx(async (tx) => {
+				const outcome = await runWriteTx(async (tx) => {
 					await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 					const lockedLookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, true);
 					if (lockedLookup.kind === "ambiguous") {
@@ -245,6 +252,20 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 
 					// 2. Transaction is Pending (Code 0) or Approved / Held (Code 1) -> Persist Reversal
 					if (code === 0 || code === 1 || forceReverse) {
+						// P1-3 (S03): the external reversal at the bank failed — the money
+						// is still held by the gateway. Honest 502, no "reversed" write,
+						// no ledger write-off, no return receipt.
+						if (shouldReverseExternally && !externalReversalConfirmed) {
+							// Outer handler maps this marker to an honest HTTP 502.
+							return {
+								__reversalFailed: true as const,
+								success: false,
+								status: "reversal_failed",
+								message:
+									"Реверс в банке не подтверждён: отмена не записана, деньги остались в шлюзе. Повторите операцию или проверьте статус заказа в банке.",
+							};
+						}
+
 						if (
 							isSberTerminalRefundedOrReversed(lockedTx.status) &&
 							lockedPayment?.status !== "paid"
@@ -360,6 +381,17 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 						message: "Транзакция не проведена банком.",
 					};
 				});
+
+				// P1-3 (S03): map the in-tx reversal-failure marker to an honest 502.
+				if (
+					outcome &&
+					typeof outcome === "object" &&
+					"__reversalFailed" in outcome &&
+					(outcome as { __reversalFailed?: boolean }).__reversalFailed === true
+				) {
+					return reply.status(502).send(outcome);
+				}
+				return outcome;
 			} catch (error) {
 				return reply.status(500).send({
 					error: "SberbankError",

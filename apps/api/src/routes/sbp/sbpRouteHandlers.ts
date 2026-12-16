@@ -56,21 +56,17 @@ export function registerSbpRoutes(
 		},
 	} as const;
 
-	for (const path of [
-		"/api/billing/sbp/generate-qr",
-		"/api/sbp/generate-qr",
-		"/api/sbp/create-qr",
-		"/api/sbp/qr/create",
-	] as const) {
-		defineStreamRoute(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: sbpAuthOptions,
-			schema: sbpQrSchema,
-			handler: async ({ request, reply }) => handleGenerateQr(request, reply),
-		});
-	}
+	// P2-2 (S03) / S62-D4: one canonical URL per contract (Mandate 37, 05C).
+	// Former aliases /api/billing/sbp/generate-qr, /api/sbp/create-qr,
+	// /api/sbp/qr/create — removed (no callers found via route-caller recon).
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/sbp/generate-qr",
+		permission: "finance.write",
+		authOptions: sbpAuthOptions,
+		schema: sbpQrSchema,
+		handler: async ({ request, reply }) => handleGenerateQr(request, reply),
+	});
 
 	definePublicRoute(app, {
 		method: "POST",
@@ -78,38 +74,29 @@ export function registerSbpRoutes(
 		handler: async ({ request, reply }) => handleVerifyPayload(request, reply),
 	});
 
-	defineWebhookRoute(app, {
-		method: "POST",
-		path: "/api/billing/sbp/webhook",
-		handler: async ({ request, reply }) => handleSbpWebhook(request, reply),
-	});
+	// S62-D4: single canonical SBP webhook registration.
 	defineWebhookRoute(app, {
 		method: "POST",
 		path: "/api/sbp/webhook",
 		handler: async ({ request, reply }) => handleSbpWebhook(request, reply),
 	});
 
-	for (const path of [
-		"/api/billing/sbp/status/:id",
-		"/api/sbp/status/:id",
-		"/api/sbp/qr/:id/status",
-	] as const) {
-		defineStreamRoute(app, {
-			method: "GET",
-			path,
-			permission: "finance.read",
-			authOptions: sbpAuthOptions,
-			handler: async ({ request, reply }) => {
-				if (!isSbpStatusRequest(request)) {
-					return reply.status(400).send({
-						error: "MissingOperationId",
-						message: "Идентификатор операции не указан.",
-					});
-				}
-				return handleGetSbpStatus(request, reply);
-			},
-		});
-	}
+	// Canonical status URL used by the web polling client.
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/sbp/status/:id",
+		permission: "finance.read",
+		authOptions: sbpAuthOptions,
+		handler: async ({ request, reply }) => {
+			if (!isSbpStatusRequest(request)) {
+				return reply.status(400).send({
+					error: "MissingOperationId",
+					message: "Идентификатор операции не указан.",
+				});
+			}
+			return handleGetSbpStatus(request, reply);
+		},
+	});
 
 	defineStreamRoute(app, {
 		method: "POST",

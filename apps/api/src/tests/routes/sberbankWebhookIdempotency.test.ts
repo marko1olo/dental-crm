@@ -492,7 +492,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 		// First SBP webhook delivery -> 200 OK, processed: true
 		const res1 = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/webhook",
+			url: "/api/sbp/webhook",
 			payload: { ...paramsToSign, signature },
 		});
 		assert.equal(res1.statusCode, 200);
@@ -504,7 +504,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 		// Second duplicate SBP webhook delivery -> 200 OK, processed: false, reason: already_processed
 		const res2 = await app.inject({
 			method: "POST",
-			url: "/api/billing/sbp/webhook",
+			url: "/api/sbp/webhook",
 			payload: { ...paramsToSign, signature },
 		});
 		assert.equal(res2.statusCode, 200);
@@ -574,27 +574,27 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 		const results = await Promise.all([
 			app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/webhook",
+				url: "/api/sbp/webhook",
 				payload: { ...paramsToSign, signature },
 			}),
 			app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/webhook",
+				url: "/api/sbp/webhook",
 				payload: { ...paramsToSign, signature },
 			}),
 			app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/webhook",
+				url: "/api/sbp/webhook",
 				payload: { ...paramsToSign, signature },
 			}),
 			app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/webhook",
+				url: "/api/sbp/webhook",
 				payload: { ...paramsToSign, signature },
 			}),
 			app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/webhook",
+				url: "/api/sbp/webhook",
 				payload: { ...paramsToSign, signature },
 			}),
 		]);

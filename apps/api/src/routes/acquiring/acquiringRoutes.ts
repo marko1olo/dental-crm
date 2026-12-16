@@ -53,7 +53,25 @@ const createAcquiringReceiptLineSchema = z
 		quantity: z.number().int().positive(),
 		unitPriceKopecks: z.number().int().nonnegative(),
 		netKopecks: z.number().int().nonnegative(),
-		vatRate: z.string().trim().min(1).max(32).default("vat_none"),
+		vatRate: z
+			.enum([
+				"none",
+				"vat_none",
+				"vat_0",
+				"vat_5",
+				"vat_7",
+				"vat_10",
+				"vat_20",
+				"vat_22",
+				"vat_5_105",
+				"vat_7_107",
+				"vat_10_110",
+				"vat_20_120",
+				"vat_22_122",
+				"vat20",
+				"vat10",
+			])
+			.default("vat_none"),
 		ikpuCode17: z.string().trim().max(32).optional(),
 		packageCode: z.string().trim().max(64).optional(),
 	})
@@ -200,7 +218,9 @@ export async function registerAcquiringRoutes(
 							quantity: BigInt(line.quantity),
 							unitPriceKopecks: BigInt(line.unitPriceKopecks),
 							netKopecks: BigInt(line.netKopecks),
-							vatRate: "vat_none" as const,
+							// P1-5 (S03): pass the client-provided VAT rate through — silently
+							// downgrading it to vat_none distorts the 54-FZ receipt.
+							vatRate: line.vatRate,
 							...(line.ikpuCode17 !== undefined
 								? { ikpuCode17: line.ikpuCode17 }
 								: {}),

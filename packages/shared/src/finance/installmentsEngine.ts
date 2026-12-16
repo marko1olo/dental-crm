@@ -245,6 +245,18 @@ export interface RecordInstallmentPaymentInput {
 	readonly paymentMethod?: "cash" | "card" | "sbp" | undefined;
 	readonly paidAtIso?: string | undefined;
 	readonly cashierName?: string | undefined;
+	/**
+	 * S55 P1: реквизиты РЕАЛЬНОГО чека ККТ (ФФД 1.2). Синтетика ФПД/ФН
+	 * запрещена — чек только от реальной ККТ, иначе честная ошибка
+	 * «чек не выпущен».
+	 */
+	readonly realKktReceipt?:
+		| {
+				readonly fnSerial: string;
+				readonly fiscalDocumentNumber: number;
+				readonly fiscalSign: string;
+		  }
+		| undefined;
 }
 
 export interface FiscalReceiptResult {
@@ -300,15 +312,18 @@ export function recordInstallmentPayment(
 	const newPaidKop = toExactKopecks(Math.min(targetItem.amountKopecks, targetItem.paidKopecks + payAmountKop));
 	const isFullyPaid = newPaidKop >= targetItem.amountKopecks;
 
-	// Генерация фискального чека 54-ФЗ (ФФД 1.2, тег 1214) — детерминированный фискальный признак (FNV-хэш)
-	const fiscalSeed = `${input.plan.id}:${targetItem.id}:${targetItemIndex + 1}:${currentIso}`;
-	let fiscalHash = 0;
-	for (let i = 0; i < fiscalSeed.length; i++) {
-		fiscalHash = ((fiscalHash << 5) - fiscalHash + fiscalSeed.charCodeAt(i)) | 0;
+	// S55 P1: никаких синтетических фискальных реквизитов (FNV-хэш ФПД,
+	// фиктивный ФН 999907890001). Чек 54-ФЗ печатает только реальная ККТ:
+	// без реальных реквизитов — честная ошибка «чек не выпущен», план не
+	// мутируется, ложного подтверждения оплаты нет.
+	const realKkt = input.realKktReceipt;
+	if (!realKkt || !realKkt.fnSerial || !realKkt.fiscalSign || !Number.isInteger(realKkt.fiscalDocumentNumber) || realKkt.fiscalDocumentNumber <= 0) {
+		throw new Error(
+			"FISCAL_RECEIPT_NOT_ISSUED: чек 54-ФЗ не выпущен — оплата взноса по рассрочке должна фискализироваться через реальную ККТ (ФФД 1.2). Синтетические фискальные реквизиты запрещены.",
+		);
 	}
-	const absHash = Math.abs(fiscalHash);
-	const docNum = (absHash % 90000) + 10000;
-	const fpd = (1000000000 + (absHash % 9000000000)).toString();
+	const docNum = realKkt.fiscalDocumentNumber;
+	const fpd = realKkt.fiscalSign;
 	const receiptNumber = `ФД-${docNum}`;
 
 	// Тег 1214: Признак способа расчета (2 — предоплата, 4 — полный расчет при закрытии последнего взноса)
@@ -316,7 +331,7 @@ export function recordInstallmentPayment(
 	const tag1214 = isLastPayment ? 4 : 2;
 	const tag1214NameRu = isLastPayment ? "Полный расчет" : "Аванс / Взнос по рассрочке";
 
-	const qrPayload = `t=${currentIso.replace(/[-:]/g, "").slice(0, 15)}&s=${kopecksToNumericString(payAmountKop)}&fn=999907890001&i=${docNum}&fp=${fpd}&n=1`;
+	const qrPayload = `t=${currentIso.replace(/[-:]/g, "").slice(0, 15)}&s=${kopecksToNumericString(payAmountKop)}&fn=${realKkt.fnSerial}&i=${docNum}&fp=${fpd}&n=1`;
 
 	const updatedSchedule = input.plan.schedule.map((item, idx) => {
 		if (idx === targetItemIndex) {

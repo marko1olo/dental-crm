@@ -266,7 +266,7 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 	test("Block A1: idempotencyPlugin exempts all bank/SBP/SberPOS webhook endpoints without Idempotency-Key", async () => {
 		const webhookPaths = [
 			"/api/sbp/webhook",
-			"/api/billing/sbp/webhook",
+			"/api/sbp/webhook",
 			"/api/payments/sberbank/pos/webhook",
 			"/api/payments/sberbank/qr/webhook",
 			"/api/payments/sberpos/webhook",
