@@ -569,9 +569,18 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 						patientId={selectedPatient?.id}
 						patientName={selectedPatient?.fullName}
 						medicalCardNumber={
-							selectedPatient?.id
-								? `№ ${String(selectedPatient.id).slice(0, 8)}`
-								: "—"
+							// S47/8bi: реальный номер медкарты или честный дефолт модала
+							// ("№ —") — срез UUID больше не выдаётся за номер карты.
+							(selectedPatient &&
+							"cardNumber" in selectedPatient &&
+							typeof selectedPatient.cardNumber === "string"
+								? selectedPatient.cardNumber
+								: undefined) ??
+							(selectedPatient &&
+							"medicalCardNumber" in selectedPatient &&
+							typeof selectedPatient.medicalCardNumber === "string"
+								? selectedPatient.medicalCardNumber
+								: undefined)
 						}
 					/>
 				</Suspense>
@@ -601,8 +610,9 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 								: undefined) ??
 							("medicalCardNumber" in selectedPatient && typeof selectedPatient.medicalCardNumber === "string"
 								? selectedPatient.medicalCardNumber
-								: undefined) ??
-							(selectedPatient.id ? `№ ${String(selectedPatient.id).slice(0, 8)}` : undefined)
+								: undefined)
+							// S47/8bi: реальный номер карты или undefined — модал сам
+							// честно показывает пустоту; UUID-срез снесён.
 						}
 					/>
 				</Suspense>
