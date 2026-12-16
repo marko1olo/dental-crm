@@ -334,43 +334,49 @@ class LocalSttRunner {
 		const text = await new Promise((resolve, reject) => {
 			let settled = false;
 			let buffer = "";
-			const timeout = setTimeout(() => {
-				if (!settled) {
-					settled = true;
-					reject(new Error("STT_WORKER_TIMEOUT"));
-				}
-			}, 15_000);
-			if (typeof timeout.unref === "function") timeout.unref();
+
+			// why: timeout/error paths must tear down the stdout/error subscriptions;
+			// otherwise repeated stalled transcriptions leak listeners onto the long-lived worker child.
+			const finish = (settleFn) => {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timeout);
+				child.stdout.off("data", onData);
+				child.off("error", onError);
+				settleFn();
+			};
+
+			const onError = (err) => {
+				finish(() => reject(err));
+			};
 
 			const onData = (chunk) => {
 				buffer += chunk.toString("utf8");
 				const newlineIdx = buffer.indexOf("\n");
-				if (newlineIdx >= 0 && !settled) {
-					settled = true;
-					clearTimeout(timeout);
-					child.stdout.off("data", onData);
+				if (newlineIdx >= 0) {
 					const line = buffer.slice(0, newlineIdx).trim();
-					try {
-						const parsed = JSON.parse(line);
-						resolve(typeof parsed.text === "string" ? parsed.text : line);
-					} catch (parseErr) {
-						logger.debug("Worker stdout line is plain text rather than JSON", {
-							error: parseErr instanceof Error ? parseErr.message : String(parseErr),
-						});
-						resolve(line);
-					}
+					finish(() => {
+						try {
+							const parsed = JSON.parse(line);
+							resolve(typeof parsed.text === "string" ? parsed.text : line);
+						} catch (parseErr) {
+							logger.debug("Worker stdout line is plain text rather than JSON", {
+								error: parseErr instanceof Error ? parseErr.message : String(parseErr),
+							});
+							resolve(line);
+						}
+					});
 				}
 			};
 
+			const timeout = setTimeout(() => {
+				finish(() => reject(new Error("STT_WORKER_TIMEOUT")));
+				child.kill();
+			}, 15_000);
+			if (typeof timeout.unref === "function") timeout.unref();
+
 			child.stdout.on("data", onData);
-			child.once("error", (err) => {
-				if (!settled) {
-					settled = true;
-					clearTimeout(timeout);
-					child.stdout.off("data", onData);
-					reject(err);
-				}
-			});
+			child.once("error", onError);
 
 			const frame = JSON.stringify({
 				type: "transcribe",
