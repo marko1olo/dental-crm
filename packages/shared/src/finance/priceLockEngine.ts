@@ -23,6 +23,10 @@ import {
 	formatKopecksRu,
 } from "../money.js";
 import { kopecksToWordsRu } from "../moneyWordsRu.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+} from "../time/clinicTime.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. POLICY TYPES & SCHEMAS
@@ -154,26 +158,45 @@ export interface SupplementaryAgreementDraft {
 }
 
 /**
+ * HTML-escape для интерполяций в печатных формах.
+ *
+ * Все значения, попадающие в HTML дополнительного соглашения (ФИО, номера
+ * договоров, реквизиты, основания изменений), поступают из форм администратора
+ * и не доверены: без эскейпа символы `<`, `>`, `&`, кавычки ломают разметку
+ * документа и открывают XSS в окне предпросмотра печатной формы.
+ * Правило: КАЖДАЯ интерполяция — через esc(), без исключений.
+ */
+function esc(value: unknown): string {
+	return String(value)
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+
+/**
  * Рендерит официальное Дополнительное соглашение к Договору и Плану лечения (HTML).
+ * Все строковые интерполяции проходят через esc() — без исключений.
  */
 export function renderSupplementaryAgreementHtml(draft: SupplementaryAgreementDraft): string {
 	const deltaFormatted = formatKopecksRu(toExactKopecks(Math.abs(draft.deltaKopecks)));
-	const deltaWords = kopecksToWordsRu(Math.abs(draft.deltaKopecks));
+	const deltaWords = esc(kopecksToWordsRu(Math.abs(draft.deltaKopecks)));
 	const newTotalFormatted = formatKopecksRu(draft.newPlanTotalKopecks);
-	const newTotalWords = kopecksToWordsRu(draft.newPlanTotalKopecks);
+	const newTotalWords = esc(kopecksToWordsRu(draft.newPlanTotalKopecks));
 
 	const itemsHtml = draft.modifiedItems
 		.map(
 			(item, idx) => `
 		<tr>
 			<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${idx + 1}</td>
-			<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${item.toothNumber ? `Зуб ${item.toothNumber}` : "—"}</td>
-			<td style="border:1px solid #cbd5e1;padding:6px 8px;"><strong>${item.code804n}</strong> ${item.serviceTitle}</td>
-			<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${item.quantity}</td>
+			<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${item.toothNumber !== null ? esc(`Зуб ${item.toothNumber}`) : "—"}</td>
+			<td style="border:1px solid #cbd5e1;padding:6px 8px;"><strong>${esc(item.code804n)}</strong> ${esc(item.serviceTitle)}</td>
+			<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${esc(item.quantity)}</td>
 			<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">${formatKopecksRu(item.oldUnitPriceKopecks)}</td>
 			<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">${formatKopecksRu(item.newUnitPriceKopecks)}</td>
 			<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-weight:600;">${formatKopecksRu(item.lineNewTotalKopecks)}</td>
-			<td style="border:1px solid #cbd5e1;padding:6px 8px;font-size:11px;">${item.changeReasonRu}</td>
+			<td style="border:1px solid #cbd5e1;padding:6px 8px;font-size:11px;">${esc(item.changeReasonRu)}</td>
 		</tr>
 	`,
 		)
@@ -184,7 +207,7 @@ export function renderSupplementaryAgreementHtml(draft: SupplementaryAgreementDr
 <html lang="ru">
 <head>
 	<meta charset="utf-8" />
-	<title>Дополнительное соглашение № ${draft.agreementNumber}</title>
+	<title>Дополнительное соглашение № ${esc(draft.agreementNumber)}</title>
 	<style>
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px; color: #0f172a; line-height: 1.5; padding: 24px; }
 		h1 { font-size: 17px; text-align: center; margin-bottom: 4px; text-transform: uppercase; }
@@ -199,11 +222,11 @@ export function renderSupplementaryAgreementHtml(draft: SupplementaryAgreementDr
 	</style>
 </head>
 <body>
-	<h1>ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ № ${draft.agreementNumber}</h1>
-	<div class="subtitle">к Договору на оказание платных медицинских услуг № ${draft.contractNumber || draft.planNumber} и Плану лечения № ${draft.planNumber}</div>
+	<h1>ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ № ${esc(draft.agreementNumber)}</h1>
+	<div class="subtitle">к Договору на оказание платных медицинских услуг № ${esc(draft.contractNumber || draft.planNumber)} и Плану лечения № ${esc(draft.planNumber)}</div>
 	
 	<div class="parties">
-		<strong>${draft.clinicLegalName}</strong>, именуемое в дальнейшем «Исполнитель», в лице лечащего врача <strong>${draft.doctorFullName}</strong>, с одной стороны, и Пациент (Заказчик) <strong>${draft.patientFullName}</strong>, с другой стороны, совместно именуемые «Стороны», заключили настоящее Дополнительное соглашение о нижеследующем:
+		<strong>${esc(draft.clinicLegalName)}</strong>, именуемое в дальнейшем «Исполнитель», в лице лечащего врача <strong>${esc(draft.doctorFullName)}</strong>, с одной стороны, и Пациент (Заказчик) <strong>${esc(draft.patientFullName)}</strong>, с другой стороны, совместно именуемые «Стороны», заключили настоящее Дополнительное соглашение о нижеследующем:
 	</div>
 
 	<p>1. В связи с изменением клинической картины / актуализацией прейскуранта медицинских услуг Стороны пришли к соглашению изложить стоимость следующих позиций плана лечения в новой редакции:</p>
@@ -237,23 +260,23 @@ export function renderSupplementaryAgreementHtml(draft: SupplementaryAgreementDr
 		}
 	</div>
 
-	<p>2. Основание внесения изменений: ${draft.justificationRu}</p>
+	<p>2. Основание внесения изменений: ${esc(draft.justificationRu)}</p>
 	<p>3. Настоящее Дополнительное соглашение составлено в двух экземплярах, имеющих равную юридическую силу, по одному для каждой из Сторон, и вступает в силу с момента его подписания.</p>
 
 	<div class="signatures">
 		<div class="sig-col">
 			<strong>ИСПОЛНИТЕЛЬ:</strong><br />
-			${draft.clinicLegalName}<br />
-			ИНН ${draft.clinicInn} ОГРН ${draft.clinicOgrn}<br />
-			Адрес: ${draft.clinicAddress}<br />
-			Врач: ${draft.doctorFullName}<br />
+			${esc(draft.clinicLegalName)}<br />
+			ИНН ${esc(draft.clinicInn)} ОГРН ${esc(draft.clinicOgrn)}<br />
+			Адрес: ${esc(draft.clinicAddress)}<br />
+			Врач: ${esc(draft.doctorFullName)}<br />
 			<div class="sig-line"></div>
 			<div style="font-size:10px;color:#64748b;text-align:center;margin-top:2px;">(подпись, М.П.)</div>
 		</div>
 		<div class="sig-col">
 			<strong>ПАЦИЕНТ (ЗАКАЗЧИК):</strong><br />
-			${draft.patientFullName}<br />
-			Документ: ${draft.patientPassportOrDoc ?? "Паспорт гражданина РФ"}<br />
+			${esc(draft.patientFullName)}<br />
+			Документ: ${esc(draft.patientPassportOrDoc ?? "Паспорт гражданина РФ")}<br />
 			<br />
 			Со стоимостью и объемом согласен:<br />
 			<div class="sig-line"></div>
@@ -274,14 +297,38 @@ export interface PriceLockEvaluationStatus {
 	readonly policy: PriceLockPolicyConfig;
 }
 
+/**
+ * Разница в календарных днях (по датам `YYYY-MM-DD`) в часовом поясе клиники.
+ *
+ * Канон дат проекта — clinicTimezone (`packages/shared/src/time/clinicTime.ts`,
+ * W16/MINE-03): `Math.floor((now - created) / 86400000)` считает по UTC-полуночи
+ * и даёт «вчерашний» день для клиник восточнее UTC (напр. Москва +03: — визит
+ * вечером 1-го числа считался как прошедший день только в 03:00 МСК следующего
+ * дня). Здесь сравниваются календарные даты в часовом поясе клиники, DST-безопасно.
+ */
+function calendarDaysElapsed(
+	createdAtIso: string,
+	nowIso: string,
+	ianaTz: string = DEFAULT_CLINIC_TIMEZONE,
+): number {
+	const createdYmd = formatDateIsoInTimeZone(createdAtIso, ianaTz);
+	const nowYmd = formatDateIsoInTimeZone(nowIso, ianaTz);
+	const createdUtcMs = Date.parse(`${createdYmd}T00:00:00Z`);
+	const nowUtcMs = Date.parse(`${nowYmd}T00:00:00Z`);
+	return Math.max(0, Math.round((nowUtcMs - createdUtcMs) / (1000 * 60 * 60 * 24)));
+}
+
 export function calculatePriceLockStatus(
 	createdAtIso: string,
 	policy: PriceLockPolicyConfig = PRICE_LOCK_POLICY_CONFIGS.standard_30_days,
 	isSignedWithPatient = false,
+	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
 ): PriceLockEvaluationStatus {
-	const createdMs = new Date(createdAtIso).getTime();
-	const nowMs = Date.now();
-	const daysElapsed = Math.max(0, Math.floor((nowMs - createdMs) / (1000 * 60 * 60 * 24)));
+	const daysElapsed = calendarDaysElapsed(
+		createdAtIso,
+		new Date().toISOString(),
+		clinicTimezone,
+	);
 	const validityDays = policy.validityDays;
 
 	let isLocked = false;
@@ -291,7 +338,7 @@ export function calculatePriceLockStatus(
 	if (policy.id === "strict_fixed_contract") {
 		isLocked = isSignedWithPatient;
 		isExpired = false;
-		daysRemaining = 365;
+		daysRemaining = policy.validityDays;
 	} else if (policy.id === "market_floating") {
 		isLocked = false;
 		isExpired = false;
