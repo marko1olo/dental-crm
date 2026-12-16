@@ -256,9 +256,16 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 					role = identity.role ?? "staff";
 					isPatientSocket = false;
 
-					// Проверка активной сессии в базе данных (users + staff_sessions) при наличии sessionId в токене
+					// Проверка активной сессии в базе данных (users + staff_sessions).
+					// S15-02 (fail-closed): проверка выполняется и при sessionId === null
+					// (токен без клейма сессии) — раньше ветка null пропускала проверку
+					// целиком, что позволяло обходить отзыв сессии в реалтайм-канале.
+					// Семантика зеркалит HTTP-контур isStaffSessionActive: токен без
+					// клейма sessionId принимается только пока у сотрудника в БД нет
+					// активной сессии (current_session_id пуст) и его staff-токен
+					// не отозван/не истёк в staff_sessions (сопоставление по token_hash).
 					const activeSessionId = identity.sessionId;
-					if (activeSessionId && identity.userId) {
+					if (identity.userId) {
 						const checkedUserId = identity.userId;
 						const checkedOrgId = identity.organizationId;
 						const rawStaffTokenStr =
@@ -285,7 +292,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 
 								const matchConds = [
 									...(tokenHash ? [eq(staffSessions.tokenHash, tokenHash)] : []),
-									eq(staffSessions.sessionKey, activeSessionId),
+									...(activeSessionId ? [eq(staffSessions.sessionKey, activeSessionId)] : []),
 								];
 								const [sessionRow] = await tx
 									.select({
@@ -316,9 +323,20 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 									return;
 								}
 							}
-							if (!user.currentSessionId || user.currentSessionId !== identity.sessionId) {
-								socket.close(CLOSE_UNAUTHORIZED, "invalid_session");
-								return;
+							if (activeSessionId) {
+								// Токен с клеймом сессии обязан указывать на текущую активную сессию.
+								if (!user.currentSessionId || user.currentSessionId !== identity.sessionId) {
+									socket.close(CLOSE_UNAUTHORIZED, "invalid_session");
+									return;
+								}
+							} else {
+								// S15-02 (fail-closed): токен без клейма sessionId принимается
+								// только пока у сотрудника в БД не зафиксирована активная сессия —
+								// та же семантика, что у HTTP-контура isStaffSessionActive.
+								if (user.currentSessionId) {
+									socket.close(CLOSE_UNAUTHORIZED, "invalid_session");
+									return;
+								}
 							}
 						} catch (sessionErr) {
 							request.log.warn({ sessionErr }, "Failed to verify session id against database");
