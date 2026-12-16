@@ -71,18 +71,26 @@ export const SCAN_MIME_TYPES: Record<string, string> = {
 
 let ephemeralDirectStorageSecret: string | null = null;
 
+/**
+ * [S67 P2] Секрет подписи Presigned URL хранилища — ВЫДЕЛЕННЫЙ домен безопасности.
+ *
+ * Ранее в порядке фолбэка стояли AUTH_SECRET/JWT_SECRET/LAB_PORTAL_SECRET: один
+ * секрет обслуживал два разных домена (аутентификация сессий и подпись URL S3),
+ * а «предназначенный» STORAGE_SIGNING_SECRET вообще не использовался, пока
+ * установлен AUTH_SECRET. Крипто-гигиена: у каждого протокола свой ключ —
+ * утечка/ротация одного секрета не должна затрагивать другой домен.
+ *
+ * Валидация подписи (scansLocalStorageHandlers.ts) принимает ТОЛЬКО этот секрет:
+ * auth-секреты не используются для подписи URL и наоборот.
+ */
 export function getDirectStorageSecret(): string {
-	const configured =
-		process.env.AUTH_SECRET ||
-		process.env.JWT_SECRET ||
-		process.env.STORAGE_SIGNING_SECRET ||
-		process.env.LAB_PORTAL_SECRET;
-	if (configured) {
-		return configured;
+	const configured = process.env.STORAGE_SIGNING_SECRET;
+	if (configured && configured.trim().length > 0) {
+		return configured.trim();
 	}
 	if (process.env.NODE_ENV === "production") {
 		throw new Error(
-			"FATAL_SECURITY_ERROR: AUTH_SECRET, JWT_SECRET, or STORAGE_SIGNING_SECRET must be configured for direct scan storage in production environment!",
+			"FATAL_SECURITY_ERROR: STORAGE_SIGNING_SECRET must be explicitly configured for direct scan storage URL signing in production environment! Auth/JWT secrets are not permitted for storage URL signing (separate security domains).",
 		);
 	}
 	if (!ephemeralDirectStorageSecret) {
