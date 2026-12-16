@@ -152,11 +152,33 @@ const DEFAULT_REDACTED_KEYS: readonly string[] = [
 	"pan",
 	"bankAccount",
 	"accountNumber",
+	// 152-ФЗ ПДн (S16-F01): контакты и идентификаторы пациента
+	"phone",
+	"phoneNumber",
+	"phone_number",
+	"telephone",
+	"mobile",
+	"mobilePhone",
+	"tel",
+	"msisdn",
+	"snils",
+	"fullName",
+	"full_name",
+	"fio",
+	"birthDate",
+	"birth_date",
+	"dateOfBirth",
+	"date_of_birth",
+	"dob",
 ];
 
 const JWT_REGEX = /ey[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]{2,}/g;
 const BEARER_REGEX = /Bearer\s+([A-Za-z0-9\-_.~+/]+=*)/gi;
 const CARD_16_DIGITS_REGEX = /\b(?:\d{4}[ -]?){3}\d{4}\b/g;
+// S16-F01: телефоны РФ (+7/8, группы 3-3-2-2) и E.164 (международные, 9–15 цифр).
+// Границы (?<!\d)/(?!\d) не дают маске съесть часть СНИЛС/паспорта/карты.
+const RF_PHONE_REGEX = /(?<!\d)(?:\+7|8)[\s\-()]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}(?!\d)/g;
+const E164_PHONE_REGEX = /(?<!\d)\+\d{9,15}(?!\d)/g;
 
 /**
  * Strips sensitive strings (JWTs, Bearer tokens, raw PAN cards) from text without touching ICD diagnoses or amounts.
@@ -173,6 +195,8 @@ function sanitizeAuditString(val: string): string {
 		}
 		return "[REDACTED_CARD]";
 	});
+	res = res.replace(RF_PHONE_REGEX, "[REDACTED_PHONE]");
+	res = res.replace(E164_PHONE_REGEX, "[REDACTED_PHONE]");
 	return res;
 }
 
