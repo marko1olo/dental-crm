@@ -42,8 +42,8 @@ export const XmlTelemetryStatusCard: React.FC<XmlTelemetryStatusCardProps> = ({
 			className="egisz-telemetry-card"
 			data-testid="egisz-quiet-telemetry-card"
 			style={{
-				background: "linear-gradient(135deg, rgba(13, 148, 136, 0.08) 0%, rgba(14, 165, 233, 0.06) 100%)",
-				border: "1px solid rgba(13, 148, 136, 0.25)",
+				background: "var(--teal-surface, rgba(13, 148, 136, 0.08))",
+				border: "1px solid var(--line)",
 				borderRadius: "12px",
 				padding: "1.25rem",
 				display: "flex",
