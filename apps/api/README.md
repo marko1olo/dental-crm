@@ -48,7 +48,7 @@ npm run build -w @dental/api
 npm run db:migrate
 
 # Проверка типов и тесты пакета
-npm run typecheck:api
+npm run typecheck -w @dental/api
 npm run test -w @dental/api
 ```
 

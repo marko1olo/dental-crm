@@ -18,7 +18,7 @@
 
 ```bash
 # Проверка типов общего пакета
-npm run typecheck:shared
+npm run typecheck -w @dental/shared
 
 # Сборка пакета
 npm run build -w @dental/shared
