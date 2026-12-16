@@ -4,20 +4,13 @@
  * Provides WebUSB direct printer connection and raw TCP socket printing (ESC/POS).
  */
 
+import { escapeHtml } from "@dental/shared";
 import { printDesktopEscPosReceipt } from "../../native/desktopBridge.js";
 import { hardwarePrinter } from "../../services/hardware/HardwarePrinter.js";
 import { logger } from "../../utils/logger.js";
 import { isAndroidNativeApp, isDesktopExecutable, printMobileThermalBinary } from "../omniPlatformAdapter.js";
 import type { UniversalPrintResult } from "./printingTypes.js";
 
-function escapeHtml(text: string): string {
-	return text
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
-}
 
 interface WebUsbEndpointLike {
 	direction?: string;

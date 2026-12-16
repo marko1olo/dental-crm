@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import type { LegalSignatureClass } from "@dental/shared";
+import { escapeHtml, type LegalSignatureClass } from "@dental/shared";
 import { renderIssuedHtmlToPdf } from "../../../routes/documents/sharedDocUtils/archiveAndPdfRenderer.js";
 import { UPLOADS_DIR } from "../../../routes/fileModules/common.js";
 import { MedLegalDomainError } from "./types.js";
@@ -195,14 +195,6 @@ export interface StampPdfResult {
 	readonly stampedPdfSha256: string;
 	readonly stampedPdfSizeBytes: number;
 	readonly pdfBuffer: Buffer;
-}
-
-function escapeHtml(text: string): string {
-	return text
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;");
 }
 
 function classLabelRu(cls: LegalSignatureClass): string {

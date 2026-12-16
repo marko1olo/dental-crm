@@ -2,18 +2,12 @@
  * printSnilsRefusalTemplate.ts — Printable A4 refusal form for patients declining SNILS / EGISZ submission.
  */
 
+import { escapeHtml } from "@dental/shared";
+
 export interface SnilsRefusalTemplateOptions {
 	readonly clinicName?: string | undefined;
 	readonly patientFullName?: string | undefined;
 	readonly dateLabel?: string | undefined;
-}
-
-function escapeHtml(raw: string): string {
-	return raw
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;");
 }
 
 export function generateEgiszSnilsRefusalPrintHtml(

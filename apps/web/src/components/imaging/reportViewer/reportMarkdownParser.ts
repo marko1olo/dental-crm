@@ -5,15 +5,9 @@
 
 import type React from "react";
 import { AlertTriangle, Bone, FileText, MapPin, Pin, Wrench } from "lucide-react";
+import { escapeHtml } from "@dental/shared";
 
-export function escapeHtml(value: string): string {
-	return String(value)
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
-}
+export { escapeHtml };
 
 export function renderMarkdown(text: string): string {
 	return escapeHtml(text)

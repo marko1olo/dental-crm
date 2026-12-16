@@ -1,5 +1,8 @@
 import type { CollageFormatType } from '../photoProtocolMath';
 
+// Канонический эскейпер — @dental/shared (F9: дубль снесён).
+export { escapeHtml } from "@dental/shared";
+
 export interface BeforeAfterCollagePayload {
 	readonly clinicName: string;
 	readonly patientName: string;
@@ -13,13 +16,4 @@ export interface BeforeAfterCollagePayload {
 	readonly afterShade?: string | undefined;
 	readonly dateStr?: string | undefined;
 	readonly format?: CollageFormatType;
-}
-
-export function escapeHtml(str: string): string {
-	return str
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&#039;');
 }

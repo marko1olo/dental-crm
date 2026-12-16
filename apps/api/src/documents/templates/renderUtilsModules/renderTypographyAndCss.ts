@@ -1,18 +1,17 @@
 import {
 	type ClinicalToothRow,
+	escapeHtml as escapeHtmlCanonical,
 	kopecksToNumericString,
 	kopecksToRubles,
 	parseKopecks,
 } from "@dental/shared";
 
-export function escapeHtml(value: string | null | undefined) {
-	if (value === null || value === undefined) return "";
-	return String(value)
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;")
-		.replaceAll("'", "&#039;");
+/**
+ * Переэкспорт канонического escapeHtml из @dental/shared: печатные формы
+ * шаблонизатора обязаны использовать один эскейпер для всего документа.
+ */
+export function escapeHtml(value: string | null | undefined): string {
+	return escapeHtmlCanonical(value);
 }
 
 /**
