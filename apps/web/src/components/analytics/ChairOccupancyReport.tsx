@@ -11,7 +11,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Armchair, Printer, RefreshCw } from "lucide-react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { parseJsonEnvelope, isPlainRecord } from "../../lib/apiResponseHandler";
-import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import type { NoShowHeatmapData } from "../../pages/analyticsDoctorMetricTypes";
 import {
@@ -37,7 +36,6 @@ import {
 	type ChartDataRow,
 	type HeatmapCellDatum,
 } from "../ui/charts";
-import { getOccupancyStatus } from "./analyticsCatalogData";
 import {
 	isChairBarUnderCorridor,
 	navigateToScheduleFreeSlots,
@@ -107,14 +105,21 @@ function isOccupancyPeriod(value: string): value is OccupancyPeriod {
 	return value === "day" || value === "week" || value === "month" || value === "quarter" || value === "year";
 }
 
-function parseChairBasis(raw: unknown): ChairLoadBasis {
+function parseChairBasis(raw: unknown): ChairLoadBasis | null {
+	// [S31 P3-4] Честный знаменатель: при отсутствии/битой базе плановых часов — null вместо выдуманных 24 смен × 12 ч
 	if (!isPlainRecord(raw)) {
-		return { workingDays: 24, minutesPerDay: 720, totalMinutesPerChair: 17280, note: "" };
+		return null;
+	}
+	const workingDays = typeof raw.workingDays === "number" ? raw.workingDays : null;
+	const minutesPerDay = typeof raw.minutesPerDay === "number" ? raw.minutesPerDay : null;
+	const totalMinutesPerChair = typeof raw.totalMinutesPerChair === "number" ? raw.totalMinutesPerChair : null;
+	if (workingDays === null || minutesPerDay === null || totalMinutesPerChair === null) {
+		return null;
 	}
 	return {
-		workingDays: typeof raw.workingDays === "number" ? raw.workingDays : 24,
-		minutesPerDay: typeof raw.minutesPerDay === "number" ? raw.minutesPerDay : 720,
-		totalMinutesPerChair: typeof raw.totalMinutesPerChair === "number" ? raw.totalMinutesPerChair : 17280,
+		workingDays,
+		minutesPerDay,
+		totalMinutesPerChair,
 		note: typeof raw.note === "string" ? raw.note : "",
 	};
 }
@@ -225,52 +230,17 @@ export function buildChairComparisonBarData(chairs: readonly ChairLoadItem[]): C
 	}));
 }
 
-function buildDemoOccupancyHeatmapCells(chairsCount: number): HeatmapCellDatum[] {
-	const safeChairs = Math.max(1, chairsCount);
-	const cells: HeatmapCellDatum[] = [];
-	for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
-		for (const hour of HEATMAP_HOURS) {
-			const isWeekend = dayIndex >= 5;
-			const isPeak = hour >= 10 && hour <= 13 || hour >= 16 && hour <= 19;
-			const basePct = isWeekend ? (isPeak ? 58 : 35) : isPeak ? 82 : 66;
-			const valuePct = Math.min(96, Math.max(18, basePct - ((dayIndex + hour) % 3) * 6));
-			cells.push({
-				dayIndex,
-				hour,
-				valuePct,
-				occupiedCount: Math.max(1, Math.round((valuePct / 100) * safeChairs)),
-				capacityCount: safeChairs,
-			});
-		}
-	}
-	return cells;
-}
-
-function buildDemoNoShowHeatmap(): NoShowHeatmapData {
-	const cells: NoShowHeatmapData["cells"][number][] = [];
-	const dayNames = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-	for (let dow = 1; dow <= 7; dow++) {
-		for (const hour of HEATMAP_HOURS) {
-			const isSpike = (dow === 1 && hour === 9) || (dow === 5 && hour >= 18);
-			const noShowCount = isSpike ? 2 : dow === 3 && hour === 14 ? 1 : 0;
-			const cancelledCount = dow === 2 && hour === 11 ? 1 : 0;
-			cells.push({
-				dayOfWeek: dow,
-				dayName: dayNames[dow - 1] ?? "Пн",
-				hour,
-				cancelledCount,
-				noShowCount,
-				totalLost: cancelledCount + noShowCount,
-			});
-		}
-	}
-	return {
-		totalCancelled: 1,
-		totalNoShow: 5,
-		peakDay: "Пятница",
-		peakHour: 18,
-		cells,
-	};
+/**
+ * [S31 P2-2] Статус кресла строго по настраиваемому коридору нормы (единый источник — настройки KPI).
+ */
+function resolveChairLoadStatus(
+	percent: number,
+	minPct: number,
+	maxPct: number,
+): ChairLoadItem["status"] {
+	if (percent < minPct) return "low";
+	if (percent > maxPct) return "high";
+	return "optimal";
 }
 
 function getStatusBadgeMeta(status: ChairLoadItem["status"]): {
@@ -302,6 +272,14 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	const [chairs, setChairs] = useState<ChairLoadItem[]>([]);
 	const [basis, setBasis] = useState<ChairLoadBasis | null>(null);
 	const [noShowHeatmap, setNoShowHeatmap] = useState<NoShowHeatmapData | undefined>(undefined);
+
+	// [S31 P2-2] Единый источник нормы загрузки — настраиваемый коридор из настроек KPI (объявлен выше fetchChairs: статус строк считается по нему)
+	const targetCorridor = useClinicKpiTargetCorridor({
+		targetPreset: "chair_occupancy",
+	});
+	const corridorMinPct = targetCorridor.corridor?.minPct ?? 65;
+	const corridorMaxPct = targetCorridor.corridor?.maxPct ?? 85;
+	const corridorSpanLabel = `${corridorMinPct}–${corridorMaxPct}%`;
 
 	useEffect(() => {
 		if (isOccupancyPeriod(period)) {
@@ -359,7 +337,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 					"Не удалось загрузить загрузку кресел",
 				);
 				const b = parseChairBasis(payload.basis);
-				const plannedH = Math.round(b.totalMinutesPerChair / 60);
+				const plannedH = b ? Math.round(b.totalMinutesPerChair / 60) : 0;
 				const rawRows = parseChairRows(payload.chairs ?? payload.rows);
 				const mappedRows: ChairLoadItem[] = rawRows.map((r) => {
 					const workedH = Math.round(((r.bookedMinutes || 0) / 60) * 10) / 10;
@@ -375,7 +353,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 						workedHours: workedH,
 						freeHours: freeH,
 						utilizationPercent: uPercent,
-						status: getOccupancyStatus(uPercent),
+						status: resolveChairLoadStatus(uPercent, corridorMinPct, corridorMaxPct),
 					};
 				});
 
@@ -390,85 +368,27 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				occRes.status === "fulfilled" ? { status: occRes.value.status, period: p } : occRes.reason,
 				{ module: "ChairOccupancyReport" },
 			);
-			if (!isDemoShowcaseMode()) {
-				showToast("Не удалось загрузить загрузку кресел", "error");
-			}
+			showToast("Не удалось загрузить загрузку кресел", "error");
 		} catch (err: unknown) {
 			clientLogger.warn(
 				"Failed to fetch chair utilization from API",
 				err,
 				{ module: "ChairOccupancyReport" },
 			);
-			if (!isDemoShowcaseMode()) {
-				showToast("Не удалось загрузить загрузку кресел", "error");
-			}
+			showToast("Не удалось загрузить загрузку кресел", "error");
 		}
 
-		if (isDemoShowcaseMode()) {
-			const demoRows: ChairLoadItem[] = [
-				{
-					chairId: "chair-1",
-					chairName: "Кресло 1 (Терапия и эндодонтия)",
-					appointments: 54,
-					bookedMinutes: 8100,
-					utilization: 0.78,
-					plannedHours: 173,
-					workedHours: 135,
-					freeHours: 38,
-					utilizationPercent: 78,
-					status: "optimal",
-				},
-				{
-					chairId: "chair-2",
-					chairName: "Кресло 2 (Ортопедия и хирургия)",
-					appointments: 42,
-					bookedMinutes: 6720,
-					utilization: 0.65,
-					plannedHours: 173,
-					workedHours: 112,
-					freeHours: 61,
-					utilizationPercent: 65,
-					status: "optimal",
-				},
-				{
-					chairId: "chair-3",
-					chairName: "Кресло 3 (Гигиена и профилактика)",
-					appointments: 36,
-					bookedMinutes: 4680,
-					utilization: 0.45,
-					plannedHours: 173,
-					workedHours: 78,
-					freeHours: 95,
-					utilizationPercent: 45,
-					status: "low",
-				},
-			];
-			setChairs(demoRows);
-			setBasis({
-				workingDays: 24,
-				minutesPerDay: 720,
-				totalMinutesPerChair: 10380,
-				note: "Знаменатель: 24 рабочих дн. × 12 ч. Отменённые приёмы в занятые часы не входят.",
-			});
-			setNoShowHeatmap(buildDemoNoShowHeatmap());
-		} else {
-			setChairs([]);
-			setBasis(null);
-			setNoShowHeatmap(undefined);
-		}
+		// [S31 P1-3] Честный empty-стейт в любом режиме — никаких витринных кресел и теплокарт при сбое API
+		setChairs([]);
+		setBasis(null);
+		setNoShowHeatmap(undefined);
 		setLoading(false);
-	}, []);
+	}, [corridorMaxPct, corridorMinPct]);
 
 	useEffect(() => {
 		void fetchChairs(activePeriod);
 	}, [activePeriod, fetchChairs]);
 
-	const targetCorridor = useClinicKpiTargetCorridor({
-		targetPreset: "chair_occupancy",
-	});
-	const corridorMinPct = targetCorridor.corridor?.minPct ?? 65;
-	const corridorMaxPct = targetCorridor.corridor?.maxPct ?? 85;
-	const corridorSpanLabel = `${corridorMinPct}–${corridorMaxPct}%`;
 	const effectiveChairs = useMemo<ChairLoadItem[]>(
 		() =>
 			chairs.map((chair) => ({
@@ -503,15 +423,12 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 
 	const chairsCountForGrid = Math.max(1, chairs.length);
 
-	const occupancyCells = useMemo(() => {
-		const liveCells = buildChairOccupancyHeatmapCells(
-			appointmentsSource,
-			chairsCountForGrid,
-			activePeriod,
-		);
-		if (liveCells.length > 0) return liveCells;
-		return isDemoShowcaseMode() ? buildDemoOccupancyHeatmapCells(chairsCountForGrid) : [];
-	}, [activePeriod, appointmentsSource, chairsCountForGrid]);
+	const occupancyCells = useMemo(
+		() =>
+			// [S31 P1-3] Только живые приёмы из расписания; пусто — честный empty-стейт без витринной синтетики
+			buildChairOccupancyHeatmapCells(appointmentsSource, chairsCountForGrid, activePeriod),
+		[activePeriod, appointmentsSource, chairsCountForGrid],
+	);
 
 	const noShowCells = useMemo(
 		() => mapNoShowHeatmapToGridCells(noShowHeatmap, chairsCountForGrid),
@@ -672,7 +589,9 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 						{loading ? "..." : `${totalPlanned} ч.`}
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-						{basis?.workingDays || 0} смен по {Math.round((basis?.minutesPerDay || 720) / 60)} ч.
+						{basis
+							? `${basis.workingDays} смен по ${Math.round(basis.minutesPerDay / 60)} ч.`
+							: "База плановых часов не настроена"}
 					</div>
 				</div>
 
@@ -872,7 +791,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 					className="w-2 h-2 rounded-full shrink-0"
 					style={{ backgroundColor: "var(--chart-series-1)" }}
 				/>
-				<span>Оптимальная клиническая загрузка кресел: норма 65–85% от сменного фонда.</span>
+				<span>Оптимальная клиническая загрузка кресел: норма {corridorSpanLabel} от сменного фонда.</span>
 			</div>
 		</div>
 	);

@@ -23,7 +23,6 @@ import "./MarketingDashboardView.css";
 export type { MarketingDashboardViewProps };
 
 export function MarketingDashboardView({
-	clinicName = "Стоматология ДЕНТЕ",
 	onNavigateToRecalls,
 	embedded = false,
 }: MarketingDashboardViewProps) {

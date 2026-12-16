@@ -1,6 +1,7 @@
 import React from "react";
 import { ShieldCheck, TrendingUp, Users } from "lucide-react";
-import { formatKopecksToRub } from "../analyticsWidgetData.js";
+// [S31 P2-4] Канонический денежный форматтер напрямую из @dental/shared — алиас-перехватчик в barrel снесён
+import { formatKopecksToRub } from "@dental/shared";
 import type { LostPatientsKpis } from "./lostPatientTypes";
 import "../styles/analyticsStudio.css";
 
@@ -81,11 +82,14 @@ export function LostPatientsKpiGrid({ kpis }: LostPatientsKpiGridProps) {
 						Потенциал возврата
 					</span>
 					<span className="font-semibold text-[var(--ok-fg)]">
-						{kpis.totalRiskPatients} визитов
+						{kpis.totalRiskPatients} чел
 					</span>
 				</div>
 				<div className="text-base font-bold text-[var(--ink)]">
 					{formatKopecksToRub(kpis.estimatedRecallRevenueKopecks)}
+				</div>
+				<div className="text-[11px] text-[var(--muted)] mt-0.5">
+					Потенциал выручки при возврате пациентов
 				</div>
 			</div>
 		</div>

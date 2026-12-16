@@ -6,7 +6,6 @@
 
 import type { MarketingPromo } from "./marketingTypes";
 import { DEFAULT_PATIENT_SEGMENTS } from "./marketingSegmentsPresets.js";
-import { DEFAULT_ARCHIVED_PROMOS } from "./marketingArchivedPromosPresets.js";
 
 export { DEFAULT_PATIENT_SEGMENTS };
 
@@ -97,7 +96,6 @@ export const DEFAULT_ACTIVE_PROMOS: readonly MarketingPromo[] = [
 	},
 ];
 
-export const DEFAULT_MARKETING_PROMOS: readonly MarketingPromo[] = [
-	...DEFAULT_ACTIVE_PROMOS,
-	...DEFAULT_ARCHIVED_PROMOS,
-];
+// [S31 P1-2] Каталог промо — только живые шаблоны с честными нулевыми статистиками;
+// архив акций читается из PostgreSQL 18 (GET /api/marketing/promos), витринные выдуманные цифры запрещены
+export const DEFAULT_MARKETING_PROMOS: readonly MarketingPromo[] = [...DEFAULT_ACTIVE_PROMOS];

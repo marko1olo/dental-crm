@@ -24,7 +24,6 @@ import {
 	UserCheck,
 } from "lucide-react";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
-import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
@@ -38,7 +37,6 @@ import {
 } from "../ui";
 import {
 	CLINICAL_TARGET_PERCENT,
-	DEMO_REBOOKING_FALLBACK,
 	normalizeStaffItem,
 	rebookingApiPayloadSchema,
 	type NormalizedRebookingStaffStats,
@@ -97,12 +95,6 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 		[onPeriodChange],
 	);
 
-	const applyFallbackData = useCallback(() => {
-		setSummary(DEMO_REBOOKING_FALLBACK.summary);
-		setStaffList([...DEMO_REBOOKING_FALLBACK.staff]);
-		setRecentEvents([...DEMO_REBOOKING_FALLBACK.events]);
-	}, []);
-
 	const fetchConversionData = useCallback(async () => {
 		setLoading(true);
 		setLoadError(null);
@@ -127,9 +119,8 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 					(parsedData.byStaff ?? []).map((item, idx) => normalizeStaffItem(item, idx)),
 				);
 				setRecentEvents(parsedData.events ?? []);
-			} else if (isDemoShowcaseMode()) {
-				applyFallbackData();
 			} else {
+				// [S31 P1-1] Честный error-стейт в любом режиме — никакой витринной синтетики при сбое API
 				setSummary(null);
 				setStaffList([]);
 				setRecentEvents([]);
@@ -140,18 +131,14 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				module: "RebookingConversionPanel",
 				error: err instanceof Error ? err.message : String(err),
 			});
-			if (isDemoShowcaseMode()) {
-				applyFallbackData();
-			} else {
-				setSummary(null);
-				setStaffList([]);
-				setRecentEvents([]);
-				setLoadError("Не удалось загрузить данные повторной записи");
-			}
+			setSummary(null);
+			setStaffList([]);
+			setRecentEvents([]);
+			setLoadError("Не удалось загрузить данные повторной записи");
 		} finally {
 			setLoading(false);
 		}
-	}, [activePeriod, applyFallbackData, isSoloDoctor]);
+	}, [activePeriod, isSoloDoctor]);
 
 	useEffect(() => {
 		void fetchConversionData();

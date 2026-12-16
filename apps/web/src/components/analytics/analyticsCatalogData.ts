@@ -161,6 +161,17 @@ export function normalizeServiceCategoryRu(rawCategory?: string | null): string 
 }
 
 /**
+ * [S31 P2-3] Единый SSOT-словарь названий способов расчёта (Мандат 8bf):
+ * одни и те же 4 метода должны называться одинаково во всех отчётах руководителя.
+ */
+export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethodItem["id"], string>> = Object.freeze({
+	cash: "Наличные (касса)",
+	card: "Банковские карты",
+	sbp: "СБП QR-код",
+	deposit: "Аванс / Депозит",
+});
+
+/**
  * Расчет статуса загрузки кресла: норма стоматологической практики 65–85%.
  */
 export function getOccupancyStatus(percent: number): "low" | "optimal" | "high" {
@@ -208,10 +219,10 @@ export function createEmptyAnalyticsState(period: AnalyticsPeriod = "month"): Cl
 		ANALYTICS_PERIOD_OPTIONS.find((p) => p.key === period)?.label ?? "Текущий период";
 
 	const methods: PaymentMethodItem[] = [
-		{ id: "card", label: "Банковские карты", amountKopecks: 0, percent: 0, formatted: "0 ₽" },
-		{ id: "sbp", label: "СБП QR-код", amountKopecks: 0, percent: 0, formatted: "0 ₽" },
-		{ id: "cash", label: "Наличные (касса)", amountKopecks: 0, percent: 0, formatted: "0 ₽" },
-		{ id: "deposit", label: "Аванс / Депозит", amountKopecks: 0, percent: 0, formatted: "0 ₽" },
+		{ id: "card", label: PAYMENT_METHOD_LABELS.card, amountKopecks: 0, percent: 0, formatted: "0 ₽" },
+		{ id: "sbp", label: PAYMENT_METHOD_LABELS.sbp, amountKopecks: 0, percent: 0, formatted: "0 ₽" },
+		{ id: "cash", label: PAYMENT_METHOD_LABELS.cash, amountKopecks: 0, percent: 0, formatted: "0 ₽" },
+		{ id: "deposit", label: PAYMENT_METHOD_LABELS.deposit, amountKopecks: 0, percent: 0, formatted: "0 ₽" },
 	];
 
 	return {
@@ -306,28 +317,28 @@ export async function fetchClinicAnalyticsSSOT(
 		const methods: PaymentMethodItem[] = [
 			{
 				id: "card",
-				label: "Банковские карты",
+				label: PAYMENT_METHOD_LABELS.card,
 				amountKopecks: cardKop,
 				percent: calcSharePercent(cardKop, sumKop),
 				formatted: formatKopecksCompactSpacedRu(cardKop),
 			},
 			{
 				id: "sbp",
-				label: "СБП QR-код",
+				label: PAYMENT_METHOD_LABELS.sbp,
 				amountKopecks: sbpKop,
 				percent: calcSharePercent(sbpKop, sumKop),
 				formatted: formatKopecksCompactSpacedRu(sbpKop),
 			},
 			{
 				id: "cash",
-				label: "Наличные (касса)",
+				label: PAYMENT_METHOD_LABELS.cash,
 				amountKopecks: cashKop,
 				percent: calcSharePercent(cashKop, sumKop),
 				formatted: formatKopecksCompactSpacedRu(cashKop),
 			},
 			{
 				id: "deposit",
-				label: "Аванс / Депозит",
+				label: PAYMENT_METHOD_LABELS.deposit,
 				amountKopecks: depositKop,
 				percent: calcSharePercent(depositKop, sumKop),
 				formatted: formatKopecksCompactSpacedRu(depositKop),

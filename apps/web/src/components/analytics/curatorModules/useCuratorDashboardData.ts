@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { generateUuidV7, type CuratorFunnelStage, type CuratorPatientQueueItem } from "@dental/shared";
+import {
+	curatorPatientQueueItemSchema,
+	generateUuidV7,
+	type CuratorFunnelStage,
+	type CuratorPatientQueueItem,
+} from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { isPlainRecord, parseJsonEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
@@ -23,14 +28,34 @@ export function useCuratorDashboardData(dashboardContextQueue: CuratorPatientQue
 					"Ошибка чтения очереди куратора",
 				);
 				if (Array.isArray(payload.queue) && payload.queue.length > 0) {
-					const items = payload.queue as readonly CuratorPatientQueueItem[];
-					setQueueItems(
-						items.map((item) => ({
-							...item,
-							funnelStage: normalizeToCuratorFunnelStage(item.funnelStage),
-						})),
-					);
-					return;
+					// [S31 P2-8] Валидация элементов очереди канонической zod-схемой @dental/shared:
+					// битые элементы отбрасываются с warn вместо тихого протечки дрейфа бэка в UI и мутации advanceStage
+					const validItems: CuratorPatientQueueItem[] = [];
+					let droppedCount = 0;
+					for (const rawItem of payload.queue) {
+						const parsed = curatorPatientQueueItemSchema.safeParse(rawItem);
+						if (parsed.success) {
+							validItems.push(parsed.data);
+						} else {
+							droppedCount += 1;
+							clientLogger.warn("Curator queue item failed schema validation, dropped", {
+								module: "useCuratorDashboardData",
+								issues: parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`),
+							});
+						}
+					}
+					if (droppedCount > 0) {
+						showToast(`Часть очереди куратора пропущена (${droppedCount}) из-за некорректных данных`, "warning");
+					}
+					if (validItems.length > 0) {
+						setQueueItems(
+							validItems.map((item) => ({
+								...item,
+								funnelStage: normalizeToCuratorFunnelStage(item.funnelStage),
+							})),
+						);
+						return;
+					}
 				}
 			} else {
 				clientLogger.warn(
