@@ -220,6 +220,12 @@ export async function closeSettlementPeriodInDb(
 					totalAccruedKopecks: totalAccruedKop,
 					ndfl13Kopecks: ndflKop,
 					netPayoutKopecks: payoutKop,
+					// C3/S13-1 (S26 P1-1): re-close обязан персистировать долг 137 ТК и
+					// negative carry-over так же, как INSERT-ветка ниже, — иначе при
+					// повторном закрытии в БД остаётся старый перенос и следующий
+					// период удерживает долг дважды (или недоудерживает).
+					laborCode137DeferredKopecks: laborCode137DeferredKop,
+					negativeCarryOverKopecks: negativeCarryOverKop,
 					isFinalized: true,
 					rkoNumber: rkoNumber,
 					paidAt: params.markPaid && payoutKop > 0n ? now : existingRows[0].paidAt,
