@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { generateUuidV7, type Patient } from "@dental/shared";
+import { type Patient } from "@dental/shared";
 import { parseSearchQueryForQuickPatient, searchPatientsQuick } from "./patientSearchEngine";
 import { showToast } from "../GlobalToast";
 import { ResponsiveModalSurface } from "../ui";
@@ -59,46 +59,58 @@ export function PatientSearchModal({
 		setTimeout(() => quickNameRef.current?.focus(), 50);
 	};
 
-	const handleQuickSubmit = (e?: React.FormEvent) => {
+	const handleQuickSubmit = async (e?: React.FormEvent) => {
 		if (e) e.preventDefault();
 		const trimmedName = quickFullName.trim() || rawQuery.trim() || "Новый пациент";
 		const trimmedPhone = quickPhone.trim() || null;
-		const now = new Date().toISOString();
-		const generatedId = generateUuidV7();
-		const newPatient: Patient = {
-			id: generatedId,
-			organizationId: patients[0]?.organizationId ?? "",
-			status: "active",
-			fullName: trimmedName,
-			phone: trimmedPhone,
-			birthDate: null,
-			gender: null,
-			email: null,
-			notes: null,
-			administrativeProfile: null,
-			balanceRub: 0,
-			balanceKopecks: 0,
-			createdAt: now,
-			updatedAt: now,
-		};
 
-		// Background asynchronous persistence to Fastify PostgreSQL
-		void quickCreateSchedulePatient({
-			fullName: trimmedName,
-			phone: trimmedPhone,
-		}).catch((err) => {
-			clientLogger.warn("Background patient creation failed, using local UUIDv7", err, { module: "PatientSearchModal" });
-			notify(
-				err instanceof Error
-					? `Пациент создан локально: ${err.message}`
-					: "Сетевая ошибка сохранения пациента на сервере — создана локальная карточка",
-				"warning",
-				4000,
-			);
-		});
+		// Пациент создаётся на сервере ДО выбора для записи: фантомные клиентские UUID
+		// с несуществующим в PG id запрещены (мандат 8bi, S71 P1-3).
+		try {
+			const created = await quickCreateSchedulePatient({
+				fullName: trimmedName,
+				phone: trimmedPhone,
+			});
 
-		if (onSelectPatientForBooking) onSelectPatientForBooking(newPatient);
-		else if (onQuickBookNewPatient) onQuickBookNewPatient(newPatient);
+			if (created.patient) {
+				// 201: реальная карточка из PG18 либо найденный дубликат при 409.
+				if (onSelectPatientForBooking) onSelectPatientForBooking(created.patient);
+				else if (onQuickBookNewPatient) onQuickBookNewPatient(created.patient);
+			} else if (created.existingPatientId) {
+				// 409 без полной карточки: бронируем по серверному id, данные — введённые врачом.
+				const now = new Date().toISOString();
+				const existingPatient: Patient = {
+					id: created.existingPatientId,
+					organizationId: patients[0]?.organizationId ?? "",
+					status: "active",
+					fullName: trimmedName,
+					phone: trimmedPhone,
+					birthDate: null,
+					gender: null,
+					email: null,
+					notes: null,
+					administrativeProfile: null,
+					balanceRub: 0,
+					balanceKopecks: 0,
+					createdAt: now,
+					updatedAt: now,
+				};
+				if (onSelectPatientForBooking) onSelectPatientForBooking(existingPatient);
+				else if (onQuickBookNewPatient) onQuickBookNewPatient(existingPatient);
+				notify("Пациент с такими данными уже существует — выбрана существующая карточка", "info", 4000);
+			} else {
+				// Сервер не вернул карточку — выбрать пациента для записи честно нельзя.
+				clientLogger.error("[PatientSearchModal] quickCreateSchedulePatient вернул ответ без карточки пациента", created, { module: "Schedule" });
+				notify("Не удалось создать пациента — проверьте данные и попробуйте ещё раз", "error", 4000);
+				return;
+			}
+		} catch (err) {
+			// Модалка остаётся открытой: введённые данные сохраняются, врач повторяет отправку (мандат 8d/8zq).
+			clientLogger.error("[PatientSearchModal] Не удалось создать пациента на сервере", err, { module: "Schedule" });
+			notify(err instanceof Error ? err.message : "Сетевая ошибка сохранения пациента — проверьте связь и повторите", "error", 5000);
+			return;
+		}
+
 		onQuickCreatePatient?.({ fullName: trimmedName, phone: trimmedPhone || "" });
 		onClose();
 	};
