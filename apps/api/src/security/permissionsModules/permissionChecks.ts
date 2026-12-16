@@ -2,7 +2,7 @@
  * permissionChecks.ts — проверки прав ролей и формирование человекочитаемых отказов.
  */
 
-import { normalizeStaffRoleToCanonical, staffRoleSchema } from "@dental/shared";
+import { normalizeStaffRole, normalizeStaffRoleToCanonical, staffRoleSchema } from "@dental/shared";
 import {
 	type Permission,
 	ROLE_PERMISSIONS,
@@ -62,6 +62,41 @@ export function roleHasPermission(
 	permission: Permission,
 ): boolean {
 	return permissionsForRole(role).includes(permission);
+}
+
+/**
+ * Executive-роли выводятся из матрицы, а не переписываются рядом с ней (S14-2).
+ *
+ * Executive — это роли, которым матрица выдала право `analytics.pnl` (P&L
+ * аналитика руководителя клиники). Прежде guard аналитики и сетевой маршрут
+ * держали каждый собственный хардкод-Set; при изменении матрицы копии молча
+ * расходились с ней: роль теряла доступ к P&L или получала его мимо матрицы.
+ */
+export function executiveRolesFromMatrix(): ReadonlySet<string> {
+	const roles = new Set<string>();
+	for (const role of ROLES_IN_MATRIX) {
+		if (ROLE_PERMISSIONS[role]?.includes("analytics.pnl")) {
+			roles.add(role);
+		}
+	}
+	return roles;
+}
+
+/**
+ * Членство в executive-ролях с разрешением алиасов (S14-2).
+ *
+ * Роль с СОБСТВЕННОЙ строкой в матрице доверяет только ей: `admin` остаётся
+ * без P&L, хотя общая гранулярная матрица нормализует это написание к owner
+ * (Мандат 8n). Алиас без собственной строки (`chief_doctor`, `director`)
+ * резолвится через гранулярную нормализацию общей матрицы — chief_doctor
+ * доходит до head_doctor с его analytics.pnl, director — до owner.
+ */
+export function isExecutiveRole(role: string | null | undefined): boolean {
+	if (!role) return false;
+	const normalized = role.toLowerCase().trim();
+	const direct = ROLE_PERMISSIONS[normalized];
+	if (direct) return direct.includes("analytics.pnl");
+	return roleHasPermission(normalizeStaffRole(normalized), "analytics.pnl");
 }
 
 /**

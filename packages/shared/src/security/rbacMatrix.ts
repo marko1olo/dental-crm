@@ -623,12 +623,28 @@ export const GRANULAR_ROLE_MATRIX: Record<
 	},
 };
 
+export interface HasPermissionOptions {
+	isSoloDoctor?: boolean;
+}
+
 /**
- * Нормализует строковое значение роли к гранулярному перечислению
+ * Строгая нормализация роли (S14-3): неизвестная строка — НЕ регистратор.
+ *
+ * Прежде `normalizeStaffRole` возвращал "registrar" на любую незнакомую роль,
+ * а строка registrar в матрице содержит `patients.pii_full: "full"`: испорченная
+ * или устаревшая запись сотрудника видела неэкранированные телефоны, СНИЛС и
+ * паспорта пациентов. Неизвестная роль не маппится ни на одну гранулярную роль —
+ * право не выдано вовсе (fail closed).
+ *
+ * Возвращает null, если роль неизвестна; серверные проверки ПДн обязаны
+ * трактовать null как отсутствие прав.
  */
-export function normalizeStaffRole(rawRole: string | null | undefined): GranularStaffRole {
-	if (!rawRole) return "registrar";
+export function normalizeStaffRoleStrict(
+	rawRole: string | null | undefined,
+): GranularStaffRole | null {
+	if (!rawRole) return null;
 	const normalized = rawRole.trim().toLowerCase();
+	if (!normalized) return null;
 	switch (normalized) {
 		case "owner":
 		case "director":
@@ -687,12 +703,23 @@ export function normalizeStaffRole(rawRole: string | null | undefined): Granular
 		case "ztl":
 			return "dental_technician";
 		default:
-			return "registrar";
+			return null;
 	}
 }
 
-export interface HasPermissionOptions {
-	isSoloDoctor?: boolean;
+/**
+ * Нормализует строковое значение роли к гранулярному перечислению.
+ *
+ * Легаси-обёртка для путей отображения и соло-режимов: неизвестная роль
+ * по-прежнему даёт registrar (сотрудник ещё не настроен), но серверные
+ * проверки прав и ПДн используют `normalizeStaffRoleStrict` — там
+ * неизвестная роль не получает ничего (S14-3).
+ */
+export function normalizeStaffRole(rawRole: string | null | undefined): GranularStaffRole {
+	const strict = normalizeStaffRoleStrict(rawRole);
+	if (strict) return strict;
+	// Пустая роль — «сотрудник ещё не настроен», легаси-дефолт сохранён.
+	return "registrar";
 }
 
 /**
@@ -704,7 +731,15 @@ export function hasPermission(
 	minimumLevel: AccessLevel = "read",
 	options?: HasPermissionOptions,
 ): boolean {
-	const granularRole = normalizeStaffRole(role);
+	/*
+	 * S14-3: серверные проверки прав — строгие. Неизвестная ИЛИ пустая роль
+	 * не маппится ни на одну гранулярную роль и не получает ничего (fail
+	 * closed): прежде пустая роль наследовала строку registrar с её полным
+	 * ПДн-доступом. Легаси-дефолт registrar живёт только в обёртке
+	 * normalizeStaffRole для путей отображения.
+	 */
+	const granularRole = normalizeStaffRoleStrict(role);
+	if (!granularRole) return false;
 	// Mandate 8e / 8n: Solo doctor sovereignty (full autonomy without roadblocks)
 	if (options?.isSoloDoctor && (granularRole === "doctor" || granularRole === "owner")) {
 		if (
