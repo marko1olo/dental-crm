@@ -39,109 +39,176 @@
 --   tooth_state_history.visit_id      -> visits.id            ON DELETE SET NULL
 --      (no app path cleans tooth_state_history; tooth history must survive).
 --
+-- RLS NOTE. Migrations run as the table owner `dental` (NOSUPERUSER NOBYPASSRLS)
+-- under FORCE ROW LEVEL SECURITY. A bare DELETE/UPDATE without tenant context
+-- sees ZERO rows (the USING policy is `superuser_bypass OR organization_id =
+-- current_tenant`) and would silently clean nothing — and so would the very
+-- cursor `SELECT DISTINCT organization_id`. Therefore each block: (a) collects
+-- the org list under `app.superuser_bypass = on` (present in the USING clause of
+-- every tenant policy, so SELECT is legitimate there), then (b) runs all DML
+-- strictly under per-org `app.current_tenant` (transaction-local set_config),
+-- exactly like the application does. The bypass is NEVER used for DML: it is
+-- absent from WITH CHECK, so UPDATEs under it would be rejected anyway.
+--
 -- Covering indexes already exist (visit_diaries_visit_id_idx,
 -- visit_diaries_patient_id_idx, visit_diary_revisions_diary_id_idx,
 -- tooth_state_history_visit_id_idx) — no new indexes here (index wave: 0349).
 --
--- Idempotent: guarded by IF NOT EXISTS-style duplicate_object exception handling,
--- safe to re-run on fresh and upgraded PG18 databases.
+-- Idempotent: cleanup DML re-runs as a no-op; FK additions are guarded by
+-- duplicate_object exception handling. Safe on fresh and upgraded PG18.
 
 -- ── 1. Orphan cleanup: visit_diaries.visit_id → DELETE ─────────────────────────
 DO $$
 DECLARE
-	v_removed integer;
+	v_orgs uuid[];
+	v_org uuid;
+	v_removed integer := 0;
+	v_step integer;
 BEGIN
-	WITH orphans AS (
-		SELECT d.id FROM visit_diaries d
-		WHERE NOT EXISTS (SELECT 1 FROM visits v WHERE v.id = d.visit_id)
-	), deleted AS (
-		DELETE FROM visit_diaries WHERE id IN (SELECT id FROM orphans) RETURNING 1
-	)
-	SELECT count(*) INTO v_removed FROM deleted;
+	PERFORM set_config('app.superuser_bypass', 'on', true);
+	v_orgs := ARRAY(SELECT DISTINCT organization_id FROM visit_diaries);
+	PERFORM set_config('app.superuser_bypass', 'off', true);
+	FOREACH v_org IN ARRAY v_orgs LOOP
+		PERFORM set_config('app.current_tenant', v_org::text, true);
+		WITH orphans AS (
+			SELECT d.id FROM visit_diaries d
+			WHERE NOT EXISTS (SELECT 1 FROM visits v WHERE v.id = d.visit_id)
+		), deleted AS (
+			DELETE FROM visit_diaries WHERE id IN (SELECT id FROM orphans) RETURNING 1
+		)
+		SELECT count(*) INTO v_step FROM deleted;
+		v_removed := v_removed + v_step;
+	END LOOP;
+	PERFORM set_config('app.current_tenant', '', true);
 	RAISE NOTICE '[0350] visit_diaries: removed % orphan row(s) with non-existent visit_id', v_removed;
-END;
+END $$;
 --> statement-breakpoint
 
 -- ── 2. Orphan cleanup: visit_diaries.patient_id → re-attach from visit, else NULL ─
 DO $$
 DECLARE
-	v_reattached integer;
-	v_nulled integer;
+	v_orgs uuid[];
+	v_org uuid;
+	v_reattached integer := 0;
+	v_nulled integer := 0;
+	v_step integer;
 BEGIN
-	-- 2a. Dangling patient_id, live visit: take the visit's patient.
-	WITH fixable AS (
-		SELECT d.id, v.patient_id AS correct_patient_id FROM visit_diaries d
-		JOIN visits v ON v.id = d.visit_id
-		WHERE d.patient_id IS NOT NULL
-		  AND NOT EXISTS (SELECT 1 FROM patients p WHERE p.id = d.patient_id)
-		  AND EXISTS (SELECT 1 FROM patients p2 WHERE p2.id = v.patient_id)
-	), updated AS (
-		UPDATE visit_diaries d SET patient_id = f.correct_patient_id
-		FROM fixable f WHERE d.id = f.id RETURNING 1
-	)
-	SELECT count(*) INTO v_reattached FROM updated;
+	PERFORM set_config('app.superuser_bypass', 'on', true);
+	v_orgs := ARRAY(SELECT DISTINCT organization_id FROM visit_diaries);
+	PERFORM set_config('app.superuser_bypass', 'off', true);
+	FOREACH v_org IN ARRAY v_orgs LOOP
+		PERFORM set_config('app.current_tenant', v_org::text, true);
 
-	-- 2b. Still dangling (no live visit or visit's patient also gone): SET NULL.
-	WITH dangling AS (
-		SELECT d.id FROM visit_diaries d
-		WHERE d.patient_id IS NOT NULL
-		  AND NOT EXISTS (SELECT 1 FROM patients p WHERE p.id = d.patient_id)
-	), updated AS (
-		UPDATE visit_diaries SET patient_id = NULL
-		WHERE id IN (SELECT id FROM dangling) RETURNING 1
-	)
-	SELECT count(*) INTO v_nulled FROM updated;
+		-- 2a. Dangling patient_id, live visit: take the visit's patient.
+		WITH fixable AS (
+			SELECT d.id, v.patient_id AS correct_patient_id FROM visit_diaries d
+			JOIN visits v ON v.id = d.visit_id
+			WHERE d.patient_id IS NOT NULL
+			  AND NOT EXISTS (SELECT 1 FROM patients p WHERE p.id = d.patient_id)
+			  AND EXISTS (SELECT 1 FROM patients p2 WHERE p2.id = v.patient_id)
+		), updated AS (
+			UPDATE visit_diaries d SET patient_id = f.correct_patient_id
+			FROM fixable f WHERE d.id = f.id RETURNING 1
+		)
+		SELECT count(*) INTO v_step FROM updated;
+		v_reattached := v_reattached + v_step;
 
+		-- 2b. Still dangling (no live visit or visit's patient also gone): SET NULL.
+		WITH dangling AS (
+			SELECT d.id FROM visit_diaries d
+			WHERE d.patient_id IS NOT NULL
+			  AND NOT EXISTS (SELECT 1 FROM patients p WHERE p.id = d.patient_id)
+		), updated AS (
+			UPDATE visit_diaries SET patient_id = NULL
+			WHERE id IN (SELECT id FROM dangling) RETURNING 1
+		)
+		SELECT count(*) INTO v_step FROM updated;
+		v_nulled := v_nulled + v_step;
+	END LOOP;
+	PERFORM set_config('app.current_tenant', '', true);
 	RAISE NOTICE '[0350] visit_diaries: re-attached % dangling patient_id(s) from live visit, set NULL on %',
 		v_reattached, v_nulled;
-END;
+END $$;
 --> statement-breakpoint
 
 -- ── 3. Mismatch report only: patient_id valid but differs from visit's patient ──
 DO $$
 DECLARE
-	v_mismatch integer;
+	v_orgs uuid[];
+	v_org uuid;
+	v_mismatch integer := 0;
+	v_step integer;
 BEGIN
-	SELECT count(*) INTO v_mismatch
-	FROM visit_diaries d
-	JOIN visits v ON v.id = d.visit_id
-	WHERE d.patient_id IS NOT NULL AND d.patient_id <> v.patient_id;
+	PERFORM set_config('app.superuser_bypass', 'on', true);
+	v_orgs := ARRAY(SELECT DISTINCT organization_id FROM visit_diaries);
+	PERFORM set_config('app.superuser_bypass', 'off', true);
+	FOREACH v_org IN ARRAY v_orgs LOOP
+		PERFORM set_config('app.current_tenant', v_org::text, true);
+		SELECT count(*) INTO v_step
+		FROM visit_diaries d
+		JOIN visits v ON v.id = d.visit_id
+		WHERE d.patient_id IS NOT NULL AND d.patient_id <> v.patient_id;
+		v_mismatch := v_mismatch + v_step;
+	END LOOP;
+	PERFORM set_config('app.current_tenant', '', true);
 	RAISE NOTICE '[0350] visit_diaries: % row(s) have a valid patient_id differing from the visit patient (reported, not modified)', v_mismatch;
-END;
+END $$;
 --> statement-breakpoint
 
 -- ── 4. Orphan cleanup: visit_diary_revisions.diary_id → DELETE ──────────────────
 DO $$
 DECLARE
-	v_removed integer;
+	v_orgs uuid[];
+	v_org uuid;
+	v_removed integer := 0;
+	v_step integer;
 BEGIN
-	WITH orphans AS (
-		SELECT r.id FROM visit_diary_revisions r
-		WHERE NOT EXISTS (SELECT 1 FROM visit_diaries d WHERE d.id = r.diary_id)
-	), deleted AS (
-		DELETE FROM visit_diary_revisions WHERE id IN (SELECT id FROM orphans) RETURNING 1
-	)
-	SELECT count(*) INTO v_removed FROM deleted;
+	PERFORM set_config('app.superuser_bypass', 'on', true);
+	v_orgs := ARRAY(SELECT DISTINCT organization_id FROM visit_diary_revisions);
+	PERFORM set_config('app.superuser_bypass', 'off', true);
+	FOREACH v_org IN ARRAY v_orgs LOOP
+		PERFORM set_config('app.current_tenant', v_org::text, true);
+		WITH orphans AS (
+			SELECT r.id FROM visit_diary_revisions r
+			WHERE NOT EXISTS (SELECT 1 FROM visit_diaries d WHERE d.id = r.diary_id)
+		), deleted AS (
+			DELETE FROM visit_diary_revisions WHERE id IN (SELECT id FROM orphans) RETURNING 1
+		)
+		SELECT count(*) INTO v_step FROM deleted;
+		v_removed := v_removed + v_step;
+	END LOOP;
+	PERFORM set_config('app.current_tenant', '', true);
 	RAISE NOTICE '[0350] visit_diary_revisions: removed % orphan row(s) with non-existent diary_id', v_removed;
-END;
+END $$;
 --> statement-breakpoint
 
 -- ── 5. Orphan cleanup: tooth_state_history.visit_id → SET NULL ──────────────────
 DO $$
 DECLARE
-	v_nulled integer;
+	v_orgs uuid[];
+	v_org uuid;
+	v_nulled integer := 0;
+	v_step integer;
 BEGIN
-	WITH dangling AS (
-		SELECT t.id FROM tooth_state_history t
-		WHERE t.visit_id IS NOT NULL
-		  AND NOT EXISTS (SELECT 1 FROM visits v WHERE v.id = t.visit_id)
-	), updated AS (
-		UPDATE tooth_state_history SET visit_id = NULL
-		WHERE id IN (SELECT id FROM dangling) RETURNING 1
-	)
-	SELECT count(*) INTO v_nulled FROM updated;
+	PERFORM set_config('app.superuser_bypass', 'on', true);
+	v_orgs := ARRAY(SELECT DISTINCT organization_id FROM tooth_state_history);
+	PERFORM set_config('app.superuser_bypass', 'off', true);
+	FOREACH v_org IN ARRAY v_orgs LOOP
+		PERFORM set_config('app.current_tenant', v_org::text, true);
+		WITH dangling AS (
+			SELECT t.id FROM tooth_state_history t
+			WHERE t.visit_id IS NOT NULL
+			  AND NOT EXISTS (SELECT 1 FROM visits v WHERE v.id = t.visit_id)
+		), updated AS (
+			UPDATE tooth_state_history SET visit_id = NULL
+			WHERE id IN (SELECT id FROM dangling) RETURNING 1
+		)
+		SELECT count(*) INTO v_step FROM updated;
+		v_nulled := v_nulled + v_step;
+	END LOOP;
+	PERFORM set_config('app.current_tenant', '', true);
 	RAISE NOTICE '[0350] tooth_state_history: set visit_id to NULL on % row(s) referencing non-existent visit', v_nulled;
-END;
+END $$;
 --> statement-breakpoint
 
 -- ── 6. Foreign keys ──────────────────────────────────────────────────────────────
