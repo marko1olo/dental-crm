@@ -826,7 +826,6 @@ export class CloudRelayServer {
 		req: IncomingMessage,
 		rawBody: string,
 		tenantId: string,
-		bodyPublicKeyPem: string | undefined,
 	): boolean {
 		const sigB64 = this.readOptionalHeaderString(req, "x-dente-node-signature");
 		const tsRaw = this.readOptionalHeaderString(req, "x-dente-node-timestamp");
@@ -835,7 +834,10 @@ export class CloudRelayServer {
 		if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
 			return false;
 		}
-		const publicKeyPem = this.config.clinicPublicKeys?.[tenantId] ?? bodyPublicKeyPem;
+		// Fail-closed: only a tenant key pinned in config may authorize the
+		// signature. A client-supplied body key would let any caller mint its
+		// own trust anchor (S5-P1).
+		const publicKeyPem = this.config.clinicPublicKeys?.[tenantId];
 		if (!publicKeyPem) return false;
 		const canonical = Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsRaw}:${rawBody}`, "utf8");
 		return verifyBytesEd25519(
@@ -879,7 +881,6 @@ export class CloudRelayServer {
 						req,
 						rawText,
 						parsed.data.tenantId,
-						parsed.data.tunnelPublicKeyEd25519,
 					);
 				if (!authorized) {
 					sendJson(res, 403, {
