@@ -5,8 +5,9 @@ import {
 	upsertBookingChannelSchema,
 } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { Readable } from "node:stream";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
@@ -291,9 +292,32 @@ export async function registerBookingHubRoutes(
 		},
 	});
 
-	defineWebhookRoute(app, {
-		method: "POST",
-		path: "/api/webhooks/booking/:channelCode",
+	// Сырое тело вебхука канала записи: подпись HMAC обязана считаться по байтам,
+	// присланным провайдером, а не по ре-сериализованному JSON (канон aggregators/bridges).
+	const rawBookingWebhookBuffers = new WeakMap<FastifyRequest, Buffer>();
+
+	function extractRawBookingWebhookBody(request: FastifyRequest): string {
+		const captured = rawBookingWebhookBuffers.get(request);
+		if (captured) return captured.toString("utf8");
+		if (typeof request.body === "string") return request.body;
+		return JSON.stringify(request.body ?? {});
+	}
+
+	await app.register(async (bookingWebhookScope) => {
+		bookingWebhookScope.addHook("preParsing", async (request, _reply, payload) => {
+			const chunks: Buffer[] = [];
+			for await (const chunk of payload) {
+				chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+			}
+			const rawBuf = Buffer.concat(chunks);
+			rawBookingWebhookBuffers.set(request, rawBuf);
+			// Тело должно остаться доступным обычному JSON-парсеру Fastify.
+			return Readable.from(rawBuf);
+		});
+
+		defineWebhookRoute(bookingWebhookScope, {
+			method: "POST",
+			path: "/api/webhooks/booking/:channelCode",
 		paramsSchema: channelParamsSchema,
 		bodySchema: bookingWebhookPayloadSchema,
 		handler: async ({
@@ -361,8 +385,20 @@ export async function registerBookingHubRoutes(
 			}
 
 			const adapter = getBookingChannelAdapter(params.channelCode);
-			if (connectionInfo.secretPlaintext) {
-				const rawBodyText = JSON.stringify(request.body);
+			if (!connectionInfo.secretPlaintext) {
+				// Fail-closed: вебхук броней без настроенного секрета не принимается.
+				request.log.warn(
+					{ channelCode: params.channelCode, clinicId },
+					"Booking channel webhook secret not configured",
+				);
+				reply.code(503);
+				return {
+					error: "BookingWebhookSecretNotConfigured",
+					message: "Вебхук канала записи не настроен: задайте секрет вебхука в настройках подключения.",
+				};
+			}
+			{
+				const rawBodyText = extractRawBookingWebhookBody(request);
 				const verified = adapter.verifyWebhookSignature(
 					rawBodyText,
 					request.headers,
@@ -426,5 +462,6 @@ export async function registerBookingHubRoutes(
 				externalBookingLinkId: outcome.externalBookingLinkId,
 			};
 		},
+		});
 	});
 }
