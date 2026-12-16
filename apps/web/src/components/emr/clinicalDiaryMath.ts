@@ -11,8 +11,8 @@ export * from "./math/recordMathIndices.js";
 export * from "./math/recordMathValidation.js";
 export * from "./math/recordMathStamps.js";
 
-export { renderFdiFormulaTableHtml } from "./record/html/recordHtmlFdiTable.js";
-export { generateMedicalRecordPrintHtml } from "./record/html/recordHtmlGenerator.js";
+export { renderFdiFormulaTableHtml } from "@dental/shared";
+export { generateMedicalRecordPrintHtml } from "@dental/shared";
 
 export { escapeXml, generateMedicalRecordXmlCda } from "./export/recordExportXml.js";
 export {
