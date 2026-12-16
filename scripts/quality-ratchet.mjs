@@ -253,8 +253,33 @@ function gitShow(repoRoot, relPath) {
 	}
 }
 
-function countLedgerLines(text) {
-	return text ? text.split("\n").filter((l) => l.trim().length > 0).length : 0;
+/**
+ * kind ledger-записи, легализующий снижение конкретного пола. 2026-12-16 (S60 P2-5):
+ * раньше защита считалась ПО ЧИСЛУ СТРОК ledger — любая дописанная строка
+ * (например, prod-files-removal) «легализовала» снижение ЛЮБОГО пола, включая
+ * tests. Теперь сверяется kind записи с ключом пола; строки, не распарсившиеся
+ * как JSON с полем kind, не легализуют ничего.
+ */
+const LEDGER_KIND_BY_FLOOR_KEY = Object.freeze({
+	tests: "test-removal",
+	prodFiles: "prod-files-removal",
+	testFiles: "test-files-removal",
+});
+
+function ledgerKinds(text) {
+	if (!text) return [];
+	const kinds = [];
+	for (const line of text.split("\n")) {
+		const trimmed = line.trim();
+		if (trimmed.length === 0) continue;
+		try {
+			const parsed = JSON.parse(trimmed);
+			if (parsed && typeof parsed.kind === "string") kinds.push(parsed.kind);
+		} catch {
+			// Мусорная строка не легализует снижение пола — см. комментарий выше.
+		}
+	}
+	return kinds;
 }
 
 /**
@@ -279,9 +304,14 @@ export function checkBaselineIntegrity(working, committed, ledgers = { workingLe
 		if (typeof old === "number" && value < old) loweredFloors.push(`${key}: ${old} -> ${value}`);
 	}
 	if (loweredFloors.length > 0) {
-		const added = countLedgerLines(ledgers.workingLedger) - countLedgerLines(ledgers.committedLedger);
-		if (added < 1) {
-			violations.push(`floor lowered without a ledger entry (${loweredFloors.join(", ")}). Use --accept-test-removal with --reason.`);
+		const kinds = ledgerKinds(ledgers.workingLedger);
+		const unbacked = loweredFloors.filter((key) => {
+			const floorKey = key.split(":")[0].trim();
+			const needed = LEDGER_KIND_BY_FLOOR_KEY[floorKey];
+			return !needed || !kinds.includes(needed);
+		});
+		if (unbacked.length > 0) {
+			violations.push(`floor lowered without a matching ledger entry (${unbacked.join(", ")}). Use --accept-test-removal with --reason.`);
 		}
 	}
 	return { violations, skipped: false };
@@ -322,9 +352,15 @@ export function buildBaselineFrom(counts, totals, previous = null) {
 		limits[rule] = typeof old === "number" ? Math.min(old, now) : now;
 	}
 	const floors = {};
+	// 2026-12-16 (S60 P2-5): полы больше не поднимаются автосканом. Прежний
+	// `Math.max(old, totals[key])` при каждом tighten запоминал транзитный всплеск
+	// (временные тесты/файлы) как вечный минимум: после их удаления гейт становился
+	// вечнокрасным, а «лечение» шло через ledger-запись о снижении. Теперь floors
+	// наследуются от предыдущего baseline как есть — вверх пол задаёт только рука
+	// владельца (правка baseline коммитом), вниз — только ledger.
 	for (const key of FLOOR_KEYS) {
 		const old = previous?.floors?.[key];
-		floors[key] = typeof old === "number" ? Math.max(old, totals[key]) : totals[key];
+		floors[key] = typeof old === "number" ? old : totals[key];
 	}
 	return { version: 2, description: "DENTE ratchet baseline. Debt limits only fall; floors only rise (floors fall only via the ledger).", limits, floors };
 }
@@ -530,10 +566,18 @@ export function labelOf(rule) {
 /* ------------------------------------------------------------------ CLI */
 
 function parseArgs(argv) {
-	const args = { tighten: true, json: false, list: null, limit: 40, acceptRemoval: null, reason: null };
+	// 2026-12-16 (S60 P2-4): tighten инвертирован в opt-in. Раньше дефолт был
+	// `tighten: true`, и любой verify-прогон (`npm run check:ratchet`, `npm run lint`)
+	// МОЛЧА ПЕРЕЗАПИСЫВАЛ scripts/config/sanitary-baseline.json при улучшении —
+	// «проверка» вела себя как запись в git-tracked конфиг (коммит 38ea525b —
+	// живой пример такой автозатяжки). Теперь verify только читает; запись
+	// baseline разрешена только явным `--tighten`. `--no-tighten` / `--dry-run` /
+	// `--no-auto-ratchet` остаются принятыми (no-op) для совместимости вызовов.
+	const args = { tighten: false, json: false, list: null, limit: 40, acceptRemoval: null, reason: null };
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
 		if (a === "--no-tighten" || a === "--dry-run" || a === "--no-auto-ratchet") args.tighten = false;
+		else if (a === "--tighten" || a === "--auto-ratchet") args.tighten = true;
 		else if (a === "--json") args.json = true;
 		else if (a === "--list") args.list = argv[++i] ?? null;
 		else if (a.startsWith("--limit=")) args.limit = Number(a.slice(8)) || 40;
@@ -676,7 +720,7 @@ function runCli() {
 		const next = buildBaselineFrom(counts, totals, baseline);
 		if (JSON.stringify(next) !== JSON.stringify(baseline)) {
 			saveBaseline(DEFAULT_BASELINE_PATH, next);
-			console.log("\nBaseline tightened to the current measurements. Commit scripts/config/sanitary-baseline.json.");
+			console.log("\nBaseline tightened to the current measurements (explicit --tighten). Commit scripts/config/sanitary-baseline.json.");
 			for (const imp of evaluation.improvements) console.log(`  ${imp.rule}: ${imp.limit} -> ${imp.current}`);
 		}
 	}

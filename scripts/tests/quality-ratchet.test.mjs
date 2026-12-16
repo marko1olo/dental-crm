@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -330,6 +330,55 @@ test("saveBaseline & checkBaselineIntegrity: forbid raising limits and forbid lo
 	}
 });
 
+test("buildBaselineFrom: floors do not self-raise from transient scans (S60 P2-5)", () => {
+	const zeroCounts = Object.fromEntries(DEBT_RULES.map((r) => [r, 0]));
+	const initial = buildBaselineFrom({ ...zeroCounts }, { prodFiles: 100, testFiles: 20, tests: 200 });
+	// Транзитный всплеск (временные тесты/файлы) НЕ должен стать вечным полом.
+	const transient = buildBaselineFrom({ ...zeroCounts }, { prodFiles: 130, testFiles: 40, tests: 260 }, initial);
+	assert.equal(transient.floors.tests, 200);
+	assert.equal(transient.floors.prodFiles, 100);
+	assert.equal(transient.floors.testFiles, 20);
+	// После снятия всплеска гейт не оказывается вечнокрасным.
+	const back = buildBaselineFrom({ ...zeroCounts }, { prodFiles: 100, testFiles: 20, tests: 200 }, transient);
+	assert.equal(back.floors.tests, 200);
+});
+
+test("checkBaselineIntegrity: ledger entry must match the floor kind it legitimizes (S60 P2-5)", () => {
+	const zeroCounts = Object.fromEntries(DEBT_RULES.map((r) => [r, 0]));
+	const committed = buildBaselineFrom({ ...zeroCounts, "explicit-any": 5 }, { prodFiles: 100, testFiles: 20, tests: 200 });
+	const working = structuredClone(committed);
+	working.floors.tests = 150;
+
+	const wrongKindLedger = `${JSON.stringify({
+		at: "2026-12-16T00:00:00Z",
+		kind: "prod-files-removal",
+		prodFilesFloorFrom: 100,
+		prodFilesFloorTo: 99,
+		reason: "unrelated prod files removal",
+	})}\n`;
+	assert.ok(
+		checkBaselineIntegrity(working, committed, { workingLedger: wrongKindLedger, committedLedger: "" }).violations.length > 0,
+		"prod-files-removal must NOT legitimize lowering the tests floor",
+	);
+
+	const rightKindLedger = `${JSON.stringify({
+		at: "2026-12-16T00:00:00Z",
+		kind: "test-removal",
+		testsFloorFrom: 200,
+		testsFloorTo: 150,
+		reason: "real, reviewed test removal",
+	})}\n`;
+	assert.deepEqual(
+		checkBaselineIntegrity(working, committed, { workingLedger: rightKindLedger, committedLedger: "" }).violations,
+		[],
+	);
+
+	assert.ok(
+		checkBaselineIntegrity(working, committed, { workingLedger: "not json at all\n", committedLedger: "" }).violations.length > 0,
+		"garbage ledger lines must not legitimize anything",
+	);
+});
+
 test("Current sanitary-baseline.json is valid v2 with all rules and floors", () => {
 	const baseline = getBaseline(DEFAULT_BASELINE_PATH);
 	assert.equal(baseline.version, 2);
@@ -352,6 +401,20 @@ test("CLI integration: quality-ratchet.mjs --no-tighten runs cleanly on reposito
 	});
 	assert.equal(res.status, 0, `Expected exit 0. Stderr:\n${res.stderr}\nStdout:\n${res.stdout}`);
 	assert.match(res.stdout, /QUALITY RATCHET v2/);
+});
+
+test("CLI integration: default (no flags) does not rewrite sanitary-baseline.json (S60 P2-4)", () => {
+	const before = readFileSync(DEFAULT_BASELINE_PATH, "utf8");
+	const res = spawnSync(process.execPath, [ratchetScriptPath, "--json"], {
+		cwd: repoRoot,
+		encoding: "utf8",
+		env: { ...process.env, NODE_ENV: "test" },
+	});
+	const after = readFileSync(DEFAULT_BASELINE_PATH, "utf8");
+	// Гейт может быть красным на транзитном долге (это не цель теста); цель —
+	// verify-прогон не мутирует git-tracked baseline.
+	assert.equal(after, before, "verify run must not modify scripts/config/sanitary-baseline.json");
+	assert.match(res.stdout, /"totalDebt"/, "--json mode must print the evaluation JSON");
 });
 
 test("scanTestSource: strictly flags silent guard bails, swallowed assertions, typeof-only checks, and source-grep cheats", () => {
