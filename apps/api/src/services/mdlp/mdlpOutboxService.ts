@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import {
 	generateMdlpCanonicalSchemaPayload,
 	generateUuidV7,
 	kopecksToRubles,
 	type MdlpDisposalItem,
+	type MdlpSchema10560Document,
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	todayDateKeyInTimeZone,
@@ -74,6 +76,21 @@ export type MdlpOutboxRecord = {
 	updatedAt: Date;
 	[key: string]: unknown;
 };
+
+export interface EnqueueDisposalOutboxParams {
+	organizationId: string;
+	docNum: string;
+	docDate: string;
+	patientId?: string | null | undefined;
+	visitId?: string | null | undefined;
+	doctorId?: string | null | undefined;
+	reason?: string | null | undefined;
+	disposalItems: MdlpDisposalItem[];
+	schemaDoc: MdlpSchema10560Document;
+}
+
+const OUTBOX_ENTITY_UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * mdlpOutboxService — Transactional Outbox Engine для МДЛП «Честный Знак».
@@ -301,6 +318,87 @@ export class MdlpOutboxService {
 
 		mdlpLogger.info(
 			`[mdlpOutboxService] Outbox task registered for visit ${visitId} (idempotencyKey: ${idempotencyKey}, items: ${itemsForDisposal.length})`,
+		);
+
+		return {
+			enqueued: true,
+			outboxId: inserted?.id,
+		};
+	}
+
+	/**
+	 * Атомарно ставит задачу отправки Схемы 10560 (ручное пакетное выбытие старшей
+	 * медсестры / врача) в mdlp_outbox ВНУТРИ транзакции disposeBatch — тот же
+	 * транзакционный outbox-паттерн, что и enqueueVisitOutbox для визитного списания.
+	 * Сбой постановки откатывает всё выбытие: государство не может «не узнать» о
+	 * проведённом выводе из оборота (M-1 досье R17).
+	 */
+	public async enqueueDisposalOutbox(
+		tx: DbExecutor,
+		params: EnqueueDisposalOutboxParams,
+	): Promise<{ enqueued: boolean; outboxId?: string | undefined; reason?: string | undefined }> {
+		const { organizationId, docNum, docDate, disposalItems, schemaDoc } = params;
+
+		if (disposalItems.length === 0) {
+			return { enqueued: false, reason: "Нет маркированных препаратов для выбытия в МДЛП" };
+		}
+
+		if (
+			await isTrainingSandboxRecordInTx(tx, organizationId, {
+				patientId: params.patientId ?? null,
+				visitId: params.visitId ?? null,
+			})
+		) {
+			return { enqueued: false, reason: "TRAINING_SANDBOX_SKIPPED" };
+		}
+
+		// Один SGTIN может быть выведен из оборота только один раз (guard disposeBatch),
+		// поэтому ключ стабилен: повторный вызов с тем же документом и составом позиций
+		// вырождается в ON CONFLICT DO NOTHING.
+		const sgtinsSignature = disposalItems.map((item) => item.sgtin).sort().join(",");
+		const itemsHash = createHash("sha256").update(sgtinsSignature).digest("hex").slice(0, 16);
+		const idempotencyKey = `mdlp_outbox_disposal_552_${docNum}_${itemsHash}`;
+
+		const payload = {
+			organizationId,
+			docNum,
+			docDate,
+			patientId: params.patientId ?? null,
+			visitId: params.visitId ?? null,
+			doctorId: params.doctorId ?? null,
+			// Истинный документ — Схема 10560 (вывод из оборота, withdrawal_type 13).
+			// Колонки document_type/mdlp_schema_code держат канонический код 552:
+			// это единственный код CHECK-констрайнта chk_mdlp_outbox_schema_code
+			// для withdrawal_type 13 (словарь 0331: 10531/531/552), DDL вне скоупа.
+			// Транспорт (defaultCrptTransport) отправляет payload.schemaDoc.xmlContent
+			// как есть — код колонки влияет только на выбор маршрута (LAN РВ/ЦРПТ).
+			schemaCode: "10560",
+			items: disposalItems,
+			schemaDoc,
+		};
+
+		const visitId = params.visitId?.trim() ? params.visitId : null;
+		const [inserted] = await tx
+			.insert(mdlpOutboxTable)
+			.values({
+				organizationId,
+				entityType: visitId ? "visit" : "manual_batch",
+				// entityId — uuid-колонка: не-uuid идентификатор визита не роняет постановку
+				entityId: visitId && OUTBOX_ENTITY_UUID_RE.test(visitId) ? visitId : null,
+				documentType: "552",
+				mdlpSchemaCode: "552",
+				idempotencyKey,
+				payload,
+				status: "pending",
+				attempts: 0,
+				maxAttempts: 5,
+				nextRetryAt: new Date(),
+			})
+			.onConflictDoNothing({ target: mdlpOutboxTable.idempotencyKey })
+			.returning({ id: mdlpOutboxTable.id });
+
+		mdlpLogger.info(
+			`[mdlpOutboxService] Outbox task registered for disposal doc ${docNum} (idempotencyKey: ${idempotencyKey}, items: ${disposalItems.length})`,
 		);
 
 		return {

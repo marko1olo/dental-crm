@@ -40,6 +40,7 @@ import { inventoryItems } from "../../db/schema/inventory.js";
 import { fefoStockService } from "../inventory/fefoStockService.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import { mdlpLogger } from "./logger.js";
+import { mdlpOutboxService } from "./mdlpOutboxService.js";
 import { mdlpQueueService } from "./MdlpQueueService.js";
 
 export type MdlpVerificationStatus =
@@ -462,8 +463,18 @@ export class MdlpDisposalService {
 				rawItems.push(...input.items);
 			}
 
-			const disposalItems: MdlpDisposalItem[] = [];
-			const resolvedKopecksBySgtin = new Map<string, number | null>();
+			const readyToDispose: Array<{
+				item: MdlpDisposalItem;
+				resolvedKopecks: number | null;
+				existingRow: typeof mdlpItems.$inferSelect | null;
+				inventoryItemId: string | null;
+				batchId: string | null;
+				inventoryTransactionId: string | null;
+			}> = [];
+			const failedSgtins: string[] = [];
+			const skippedAlreadyDisposedSgtins: string[] = [];
+			const seenSgtins = new Set<string>();
+			const warehouseId = input.warehouseId ?? null;
 
 			for (const it of rawItems) {
 				let sgtin = it.sgtin?.trim();
@@ -495,15 +506,20 @@ export class MdlpDisposalService {
 					);
 				}
 
+				// Дубль того же SGTIN внутри одного вызова: второй раз не списываем и не выбываем
+				if (seenSgtins.has(sgtin)) {
+					continue;
+				}
+				seenSgtins.add(sgtin);
+
 				const resolvedKopecks =
 					it.costKopecks != null
 						? Math.round(it.costKopecks)
 						: it.costRub != null
 							? rublesToKopecks(it.costRub)
 							: null;
-				resolvedKopecksBySgtin.set(sgtin, resolvedKopecks);
 
-				disposalItems.push({
+				const disposalItem: MdlpDisposalItem = {
 					sgtin,
 					gtin: gtin ?? sgtin.slice(0, 14),
 					serialNumber: serial ?? sgtin.slice(14),
@@ -513,35 +529,35 @@ export class MdlpDisposalService {
 					costRub: resolvedKopecks != null ? kopecksToRubles(resolvedKopecks) : (it.costRub ?? null),
 					tradeName: it.tradeName ?? parsedBarcode?.recognizedDrug?.tradeName ?? null,
 					inn: it.inn ?? parsedBarcode?.recognizedDrug?.inn ?? null,
-				});
-			}
+				};
 
-			// Generate official Schema 10560 XML & JSON payload
-			schemaDoc = generateMdlpSchema10560Payload({
-				subjectId: orgId,
-				operationDate: now.toISOString(),
-				docNum,
-				docDate,
-				withdrawalType: 13,
-				patientId: input.patientId ?? null,
-				visitId: input.visitId ?? null,
-				doctorId: input.doctorId ?? null,
-				items: disposalItems,
-				notes: input.reason ?? "Оказание медицинской помощи (Схема 10560)",
-			});
+				// M-2 (досье R17): guard повторного выбытия — ДО складского списания.
+				// FOR UPDATE сериализует конкурентные выбытия одного SGTIN: второй вызов
+				// дождётся коммита первого и честно увидит status = "disposed".
+				const [existingRow] = await tx
+					.select()
+					.from(mdlpItems)
+					.where(
+						and(
+							eq(mdlpItems.organizationId, orgId),
+							eq(mdlpItems.sgtin, sgtin),
+						),
+					)
+					.limit(1)
+					.for("update");
 
-			const failedSgtins: string[] = [];
+				if (existingRow && existingRow.status === "disposed") {
+					skippedAlreadyDisposedSgtins.push(sgtin);
+					continue;
+				}
 
-			for (const it of disposalItems) {
-				const warehouseId = input.warehouseId ?? null;
 				let inventoryItemId: string | null = null;
 				let batchId: string | null = null;
 				let inventoryTransactionId: string | null = null;
-				let stockSyncFailed = false;
-				const resolvedKopecks = resolvedKopecksBySgtin.get(it.sgtin) ?? null;
 
 				// Синхронное списание 1 единицы препарата со склада по FEFO при наличии в номенклатуре
 				// SAVEPOINT защищает внешнюю транзакцию от 25P02 при сбое склада
+				let stockSyncFailed = false;
 				try {
 					await withSavepoint(tx, async (spTx) => {
 						const [inv] = await spTx
@@ -551,10 +567,10 @@ export class MdlpDisposalService {
 								and(
 									eq(inventoryItems.organizationId, orgId),
 									or(
-										eq(inventoryItems.barcode, it.gtin),
-										eq(inventoryItems.barcode, it.sgtin),
-										...(it.tradeName ? [ilike(inventoryItems.name, `%${escapeLikePattern(it.tradeName)}%`)] : []),
-										...(it.inn ? [ilike(inventoryItems.name, `%${escapeLikePattern(it.inn)}%`)] : []),
+										eq(inventoryItems.barcode, disposalItem.gtin),
+										eq(inventoryItems.barcode, disposalItem.sgtin),
+										...(disposalItem.tradeName ? [ilike(inventoryItems.name, `%${escapeLikePattern(disposalItem.tradeName)}%`)] : []),
+										...(disposalItem.inn ? [ilike(inventoryItems.name, `%${escapeLikePattern(disposalItem.inn)}%`)] : []),
 									),
 								),
 							)
@@ -573,7 +589,7 @@ export class MdlpDisposalService {
 								userId: input.doctorId ?? undefined,
 								allowOverdraft: true,
 								transactionType: "write_off_mdlp",
-								notes: `Выбытие МДЛП Схема 10560 (${it.sgtin})`,
+								notes: `Выбытие МДЛП Схема 10560 (${disposalItem.sgtin})`,
 							});
 
 							const firstBatch = fefoRes.batchesUsed[0];
@@ -587,81 +603,109 @@ export class MdlpDisposalService {
 					stockSyncFailed = true;
 					mdlpLogger.warn(
 						stockErr,
-						`[MdlpDisposalService] Сбой синхронизации склада для ${it.sgtin} — статус disposed не установлен`,
+						`[MdlpDisposalService] Сбой синхронизации склада для ${disposalItem.sgtin} — статус disposed не установлен`,
 					);
 				}
 
 				if (stockSyncFailed) {
-					failedSgtins.push(it.sgtin);
+					failedSgtins.push(disposalItem.sgtin);
 					continue;
 				}
 
-				const [existing] = await tx
-					.select()
-					.from(mdlpItems)
-					.where(
-						and(
-							eq(mdlpItems.organizationId, orgId),
-							eq(mdlpItems.sgtin, it.sgtin),
-						),
-					)
-					.limit(1);
+				readyToDispose.push({
+					item: disposalItem,
+					resolvedKopecks,
+					existingRow: existingRow ?? null,
+					inventoryItemId,
+					batchId,
+					inventoryTransactionId,
+				});
+			}
 
-				if (existing) {
+			if (readyToDispose.length === 0 && failedSgtins.length > 0) {
+				throw new Error(
+					`Не удалось списать маркированные препараты со склада (SGTIN: ${failedSgtins.join(", ")}). Статус МДЛП не переведён в disposed.`,
+				);
+			}
+
+			// M-2: повторное выбытие заблокировано — это ошибка вызова, а не тихий успех
+			if (readyToDispose.length === 0 && skippedAlreadyDisposedSgtins.length > 0) {
+				throw new Error(
+					`Повторное выбытие заблокировано: SGTIN уже выведен из оборота (${skippedAlreadyDisposedSgtins.join(", ")}).`,
+				);
+			}
+
+			// Generate official Schema 10560 XML & JSON payload — строго по фактически выбывшим позициям
+			schemaDoc = generateMdlpSchema10560Payload({
+				subjectId: orgId,
+				operationDate: now.toISOString(),
+				docNum,
+				docDate,
+				withdrawalType: 13,
+				patientId: input.patientId ?? null,
+				visitId: input.visitId ?? null,
+				doctorId: input.doctorId ?? null,
+				items: readyToDispose.map((r) => r.item),
+				notes: input.reason ?? "Оказание медицинской помощи (Схема 10560)",
+			});
+
+			for (const r of readyToDispose) {
+				const disposalReason = input.reason ?? "Оказание медицинской помощи (Схема 10560)";
+				if (r.existingRow) {
 					const [res] = await tx
 						.update(mdlpItems)
 						.set({
 							status: "disposed",
 							disposedAt: now,
-							disposalReason: input.reason ?? "Оказание медицинской помощи (Схема 10560)",
+							disposalReason,
 							disposalType: "13",
-							patientId: input.patientId ?? existing.patientId,
-							visitId: input.visitId ?? existing.visitId,
-							doctorId: input.doctorId ?? existing.doctorId,
-							warehouseId: warehouseId ?? existing.warehouseId,
-							inventoryItemId: inventoryItemId ?? existing.inventoryItemId,
-							batchId: batchId ?? existing.batchId,
-							inventoryTransactionId: inventoryTransactionId ?? existing.inventoryTransactionId,
+							patientId: input.patientId ?? r.existingRow.patientId,
+							visitId: input.visitId ?? r.existingRow.visitId,
+							doctorId: input.doctorId ?? r.existingRow.doctorId,
+							warehouseId: warehouseId ?? r.existingRow.warehouseId,
+							inventoryItemId: r.inventoryItemId ?? r.existingRow.inventoryItemId,
+							batchId: r.batchId ?? r.existingRow.batchId,
+							inventoryTransactionId: r.inventoryTransactionId ?? r.existingRow.inventoryTransactionId,
 							costKopecks:
-								resolvedKopecks != null
-									? BigInt(resolvedKopecks)
-									: existing.costKopecks,
+								r.resolvedKopecks != null
+									? BigInt(r.resolvedKopecks)
+									: r.existingRow.costKopecks,
 							crptReceiptNumber,
 							schema10560Xml: schemaDoc.xmlContent,
 							schema10560Json: schemaDoc.jsonContent,
 							updatedAt: now,
 						})
-						.where(eq(mdlpItems.id, existing.id))
+						.where(eq(mdlpItems.id, r.existingRow.id))
 						.returning();
 					if (res) {
 						updatedItems.push(toSerializableMdlpItem(res));
-						disposedSgtins.push(it.sgtin);
+						disposedSgtins.push(r.item.sgtin);
 					}
 				} else {
 					const [res] = await tx
 						.insert(mdlpItems)
 						.values({
 							organizationId: orgId,
-							sgtin: it.sgtin,
-							gtin: it.gtin,
-							serialNumber: it.serialNumber,
-							rawBarcode: it.sgtin,
-							tradeName: it.tradeName ?? "Медицинский препарат (МДЛП)",
-							inn: it.inn ?? null,
-							series: it.series ?? null,
-							expirationDate: it.expirationDate ?? null,
+							sgtin: r.item.sgtin,
+							gtin: r.item.gtin,
+							serialNumber: r.item.serialNumber,
+							rawBarcode: r.item.sgtin,
+							tradeName: r.item.tradeName ?? "Медицинский препарат (МДЛП)",
+							inn: r.item.inn ?? null,
+							series: r.item.series ?? null,
+							expirationDate: r.item.expirationDate ?? null,
 							status: "disposed",
 							disposedAt: now,
-							disposalReason: input.reason ?? "Оказание медицинской помощи (Схема 10560)",
+							disposalReason,
 							disposalType: "13",
 							patientId: input.patientId ?? null,
 							visitId: input.visitId ?? null,
 							doctorId: input.doctorId ?? null,
 							warehouseId,
-							inventoryItemId,
-							batchId,
-							inventoryTransactionId,
-							costKopecks: resolvedKopecks != null ? BigInt(resolvedKopecks) : null,
+							inventoryItemId: r.inventoryItemId,
+							batchId: r.batchId,
+							inventoryTransactionId: r.inventoryTransactionId,
+							costKopecks: r.resolvedKopecks != null ? BigInt(r.resolvedKopecks) : null,
 							crptReceiptNumber,
 							schema10560Xml: schemaDoc.xmlContent,
 							schema10560Json: schemaDoc.jsonContent,
@@ -669,15 +713,27 @@ export class MdlpDisposalService {
 						.returning();
 					if (res) {
 						updatedItems.push(toSerializableMdlpItem(res));
-						disposedSgtins.push(it.sgtin);
+						disposedSgtins.push(r.item.sgtin);
 					}
 				}
 			}
 
-			if (disposedSgtins.length === 0 && failedSgtins.length > 0) {
-				throw new Error(
-					`Не удалось списать маркированные препараты со склада (SGTIN: ${failedSgtins.join(", ")}). Статус МДЛП не переведён в disposed.`,
-				);
+			// M-1 (досье R17): транзакционный outbox «Честный Знак» — строго в ЭТОЙ ЖЕ
+			// транзакции, что и бизнес-мутация (образец visitDeductionHandler).
+			// Сбой постановки откатывает выбытие целиком: XML 10560 больше не может
+			// остаться локальной строкой mdlp_items, не долетев до государства.
+			if (readyToDispose.length > 0) {
+				await mdlpOutboxService.enqueueDisposalOutbox(tx, {
+					organizationId: orgId,
+					docNum,
+					docDate,
+					patientId: input.patientId ?? null,
+					visitId: input.visitId ?? null,
+					doctorId: input.doctorId ?? null,
+					reason: input.reason ?? null,
+					disposalItems: readyToDispose.map((r) => r.item),
+					schemaDoc,
+				});
 			}
 		};
 		if (externalTx) {
