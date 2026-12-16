@@ -5,644 +5,210 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1778612832179,
-      "tag": "0000_gifted_masked_marvel",
+      "when": 1779000000000,
+      "tag": "0000_canonical_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1778619639654,
-      "tag": "0001_rare_cable",
+      "when": 1779000001000,
+      "tag": "0315_b8_dms_claims_and_licensing",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1778626892962,
-      "tag": "0002_striped_ultimo",
+      "when": 1779000002000,
+      "tag": "0316_v29_cleanup_phantom_tables_and_public_route_index",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1778874147408,
-      "tag": "0003_ceph_imaging_kind",
+      "when": 1779000003000,
+      "tag": "0317_v3_b1_multi_branch_hq_and_clearing",
       "breakpoints": true
     },
     {
       "idx": 4,
       "version": "7",
-      "when": 1779062400000,
-      "tag": "0004_document_catalog_hardening",
+      "when": 1779000004000,
+      "tag": "0318_v3_b2_dental_lab_b2b_exchange",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "7",
-      "when": 1779062500000,
-      "tag": "0005_document_tax_year",
+      "when": 1779000005000,
+      "tag": "0319_v3_b3_unit_margin_supply_and_edo",
       "breakpoints": true
     },
     {
       "idx": 6,
       "version": "7",
-      "when": 1779062600000,
-      "tag": "0006_document_snapshot_and_fiscal_fields",
+      "when": 1779000006000,
+      "tag": "0320_v3_b3b_implants_ortho_zozpp_and_legacy_advance",
       "breakpoints": true
     },
     {
       "idx": 7,
       "version": "7",
-      "when": 1779062700000,
-      "tag": "0007_clinic_legal_and_payer_identity",
+      "when": 1779000007000,
+      "tag": "0321_v3_b4_aggregators_dms_corporate_and_cis_currency",
       "breakpoints": true
     },
     {
       "idx": 8,
       "version": "7",
-      "when": 1779062800000,
-      "tag": "0008_document_payload_storage",
+      "when": 1779000008000,
+      "tag": "0322_v3_b5_fleet_open_platform_and_restore_drill",
       "breakpoints": true
     },
     {
       "idx": 9,
       "version": "7",
-      "when": 1779062900000,
-      "tag": "0009_patient_administrative_profile",
+      "when": 1779000009000,
+      "tag": "0323_v3_b6_warehouse_financial_armor_and_fraud",
       "breakpoints": true
     },
     {
       "idx": 10,
       "version": "7",
-      "when": 1779063000000,
-      "tag": "0010_appointment_assistant_resource",
+      "when": 1779000010000,
+      "tag": "0324_sec6_anti_exfiltration_dlp_shield",
       "breakpoints": true
     },
     {
       "idx": 11,
       "version": "7",
-      "when": 1779063100000,
-      "tag": "0011_document_tax_payment_snapshot",
+      "when": 1779000011000,
+      "tag": "0325_r2_r3_revenue_autopilot_core",
       "breakpoints": true
     },
     {
       "idx": 12,
       "version": "7",
-      "when": 1779063200000,
-      "tag": "0012_payments_runtime_contract",
+      "when": 1779000012000,
+      "tag": "0326_r4_r5_call_intelligence_loyalty_and_attribution",
       "breakpoints": true
     },
     {
       "idx": 13,
       "version": "7",
-      "when": 1779063300000,
-      "tag": "0013_communication_telegram_runtime_tables",
+      "when": 1779000013000,
+      "tag": "0327_v2_v5_clinical_ai_brain_and_undo_ledger",
       "breakpoints": true
     },
     {
       "idx": 14,
       "version": "7",
-      "when": 1779063400000,
-      "tag": "0014_payment_structured_fiscal_receipt",
+      "when": 1779000014000,
+      "tag": "0328_c1_c4_ai_configurator_skills_rules_and_mcp",
       "breakpoints": true
     },
     {
       "idx": 15,
       "version": "7",
-      "when": 1779063500000,
-      "tag": "0015_telegram_welcome_image",
+      "when": 1779000015000,
+      "tag": "0329_hardware_bridges_autoclave_and_self_healing",
       "breakpoints": true
     },
     {
       "idx": 16,
       "version": "7",
-      "when": 1779063600000,
-      "tag": "0016_communication_task_workflow_code",
+      "when": 1779000016000,
+      "tag": "0330_medlegal_l2_l3_signing_warranty_claims_emk_vault",
       "breakpoints": true
     },
     {
       "idx": 17,
       "version": "7",
-      "when": 1779063700000,
-      "tag": "0017_document_issue_attestation_and_release_journal",
+      "when": 1779000017000,
+      "tag": "0331_medlegal_l4_l6_fns_egisz_mdlp_152fz",
       "breakpoints": true
     },
     {
       "idx": 18,
       "version": "7",
-      "when": 1779063800000,
-      "tag": "0018_document_void_attestation",
+      "when": 1779000018000,
+      "tag": "0332_g1_m7_whitelabel_pwa_push_and_migration_trojan",
       "breakpoints": true
     },
     {
       "idx": 19,
       "version": "7",
-      "when": 1779063900000,
-      "tag": "0019_document_tax_xml_snapshot",
+      "when": 1779000019000,
+      "tag": "0333_v3_f1_mixed_vat_2026_and_fiscal_saga_armor",
       "breakpoints": true
     },
     {
       "idx": 20,
       "version": "7",
-      "when": 1779064000000,
-      "tag": "0020_outpatient_medical_card_025u",
+      "when": 1779000020000,
+      "tag": "0334_v3_f2_hybrid_branch_leases_and_zero_brick_fleet",
       "breakpoints": true
     },
     {
       "idx": 21,
       "version": "7",
-      "when": 1779064100000,
-      "tag": "0021_telegram_visual_cards",
+      "when": 1779000021000,
+      "tag": "0335_v3_3d_stl_icp_all_on_4_sinus_and_guides",
       "breakpoints": true
     },
     {
       "idx": 22,
       "version": "7",
-      "when": 1779064200000,
-      "tag": "0022_telegram_post_visit_checkup_delays",
+      "when": 1779000022000,
+      "tag": "0340_aesthetic_ortho_perio_gnatho_studio",
       "breakpoints": true
     },
     {
       "idx": 23,
       "version": "7",
-      "when": 1779064300000,
-      "tag": "0023_telegram_review_request_delay",
+      "when": 1779000023000,
+      "tag": "0341_restrict_fk_finance_clinical",
       "breakpoints": true
     },
     {
       "idx": 24,
       "version": "7",
-      "when": 1782925072560,
-      "tag": "0024_small_namor",
+      "when": 1779000024000,
+      "tag": "0342_normalize_text_dates_and_tz",
       "breakpoints": true
     },
     {
       "idx": 25,
       "version": "7",
-      "when": 1783133970729,
-      "tag": "0025_yellow_hedge_knight",
+      "when": 1779000025000,
+      "tag": "0343_i18n_currency_and_cis_profiles",
       "breakpoints": true
     },
     {
       "idx": 26,
       "version": "7",
-      "when": 1783172100723,
-      "tag": "0026_secret_nuke",
+      "when": 1779000026000,
+      "tag": "0344_fiscal_saga_clearing_and_acquiring",
       "breakpoints": true
     },
     {
       "idx": 27,
       "version": "7",
-      "when": 1783188246349,
-      "tag": "0027_rich_slayback",
+      "when": 1779000027000,
+      "tag": "0345_sync_outbox_tombstones_and_backfill",
       "breakpoints": true
     },
     {
       "idx": 28,
       "version": "7",
-      "when": 1783190000000,
-      "tag": "0034_tenant_scope_addons",
+      "when": 1779000028000,
+      "tag": "0346_restrict_remaining_clinical_finance_fk",
       "breakpoints": true
     },
     {
       "idx": 29,
       "version": "7",
-      "when": 1783200000000,
-      "tag": "0151_dental_medical_card_043u",
-      "breakpoints": true
-    },
-    {
-      "idx": 30,
-      "version": "7",
-      "when": 1785929447332,
-      "tag": "0157_rls_tenant_isolation",
-      "breakpoints": true
-    },
-    {
-      "idx": 31,
-      "version": "7",
-      "when": 1785932000000,
-      "tag": "0158_rls_superuser_bypass",
-      "breakpoints": true
-    },
-    {
-      "idx": 32,
-      "version": "7",
-      "when": 1785945360000,
-      "tag": "0159_rls_force_and_write_check",
-      "breakpoints": true
-    },
-    {
-      "idx": 33,
-      "version": "7",
-      "when": 1785956553000,
-      "tag": "0160_rls_perimeter_orphan_tables",
-      "breakpoints": true
-    },
-    {
-      "idx": 34,
-      "version": "7",
-      "when": 1785964254684,
-      "tag": "0161_audit_append_only",
-      "breakpoints": true
-    },
-    {
-      "idx": 35,
-      "version": "7",
-      "when": 1785970620380,
-      "tag": "0162_treatment_items_line_integrity",
-      "breakpoints": true
-    },
-    {
-      "idx": 36,
-      "version": "7",
-      "when": 1786026240000,
-      "tag": "0163_organizations_write_check_no_bypass",
-      "breakpoints": true
-    },
-    {
-      "idx": 37,
-      "version": "7",
-      "when": 1786082825554,
-      "tag": "0037_fine_spyke",
-      "breakpoints": true
-    },
-    {
-      "idx": 38,
-      "version": 7,
-      "when": 1786126936833,
-      "tag": "0165_add_clinic_workflows",
-      "breakpoints": true
-    },
-    {
-      "idx": 39,
-      "version": "7",
-      "when": 1786208686774,
-      "tag": "0039_add_current_session_id",
-      "breakpoints": true
-    },
-    {
-      "idx": 40,
-      "version": "7",
-      "when": 1786263440539,
-      "tag": "0040_exotic_monster_badoon",
-      "breakpoints": true
-    },
-    {
-      "idx": 41,
-      "version": "7",
-      "when": 1786617096863,
-      "tag": "0041_tidy_cerebro",
-      "breakpoints": true
-    },
-    {
-      "idx": 42,
-      "version": "7",
-      "when": 1786690000000,
-      "tag": "0170_schedule_4d_exclusion_hardening",
-      "breakpoints": true
-    },
-    {
-      "idx": 43,
-      "version": "7",
-      "when": 1786982400000,
-      "tag": "0171_fiscal_receipt_queue",
-      "breakpoints": true
-    },
-    {
-      "idx": 44,
-      "version": "7",
-      "when": 1787154118139,
-      "tag": "0044_plain_stingray",
-      "breakpoints": true
-    },
-    {
-      "idx": 45,
-      "version": "7",
-      "when": 1787400000000,
-      "tag": "0178_generated_documents_cda_columns",
-      "breakpoints": true
-    },
-    {
-      "idx": 46,
-      "version": "7",
-      "when": 1787400001000,
-      "tag": "0179_service_catalog_items_columns",
-      "breakpoints": true
-    },
-    {
-      "idx": 47,
-      "version": "7",
-      "when": 1787400002000,
-      "tag": "0180_service_catalog_items_order_804n_code",
-      "breakpoints": true
-    },
-    {
-      "idx": 48,
-      "version": "7",
-      "when": 1787400003000,
-      "tag": "0181_inventory_transfer_items",
-      "breakpoints": true
-    },
-    {
-      "idx": 49,
-      "version": "7",
-      "when": 1787400004000,
-      "tag": "0182_allow_inventory_deficit",
-      "breakpoints": true
-    },
-    {
-      "idx": 50,
-      "version": "7",
-      "when": 1787400005000,
-      "tag": "0183_copilot_sessions_and_actions",
-      "breakpoints": true
-    },
-    {
-      "idx": 51,
-      "version": "7",
-      "when": 1787400006000,
-      "tag": "0184_rag_pgvector_knowledge",
-      "breakpoints": true
-    },
-    {
-      "idx": 52,
-      "version": "7",
-      "when": 1787400007000,
-      "tag": "0185_ai_token_telemetry",
-      "breakpoints": true
-    },
-    {
-      "idx": 53,
-      "version": "7",
-      "when": 1787400008000,
-      "tag": "0186_copilot_persistent_sessions",
-      "breakpoints": true
-    },
-    {
-      "idx": 54,
-      "version": "7",
-      "when": 1787400009000,
-      "tag": "0187_rls_phase26_and_sanpin_tables",
-      "breakpoints": true
-    },
-    {
-      "idx": 55,
-      "version": "7",
-      "when": 1787400010000,
-      "tag": "0188_dms_guarantee_letters",
-      "breakpoints": true
-    },
-    {
-      "idx": 56,
-      "version": "7",
-      "when": 1787400011000,
-      "tag": "0189_users_add_snils_column",
-      "breakpoints": true
-    },
-    {
-      "idx": 57,
-      "version": "7",
-      "when": 1787400012000,
-      "tag": "0190_patients_add_weight_kg",
-      "breakpoints": true
-    },
-    {
-      "idx": 58,
-      "version": "7",
-      "when": 1787400013000,
-      "tag": "0191_alternative_treatment_plans",
-      "breakpoints": true
-    },
-    {
-      "idx": 59,
-      "version": "7",
-      "when": 1787400014000,
-      "tag": "0192_price_freeze_tokens_and_discount_modes",
-      "breakpoints": true
-    },
-    {
-      "idx": 60,
-      "version": "7",
-      "when": 1787400015000,
-      "tag": "0193_patient_archive_reasons_catalog",
-      "breakpoints": true
-    },
-    {
-      "idx": 61,
-      "version": "7",
-      "when": 1787400020000,
-      "tag": "0198_stock_warehouses_fefo_batches_and_bom",
-      "breakpoints": true
-    },
-    {
-      "idx": 62,
-      "version": "7",
-      "when": 1787400021000,
-      "tag": "0199_crm_leak_detector_leads",
-      "breakpoints": true
-    },
-    {
-      "idx": 63,
-      "version": "7",
-      "when": 1787400030000,
-      "tag": "0206_imaging_studies_doctor_and_instances_pacs_indexing",
-      "breakpoints": true
-    },
-    {
-      "idx": 64,
-      "version": "7",
-      "when": 1787400040000,
-      "tag": "0207_imaging_studies_patient_binding_and_ct_metadata",
-      "breakpoints": true
-    },
-    {
-      "idx": 65,
-      "version": "7",
-      "when": 1787400050000,
-      "tag": "0208_hardened_indexes_and_fk_cascades",
-      "breakpoints": true
-    },
-    {
-      "idx": 66,
-      "version": "7",
-      "when": 1787400060000,
-      "tag": "0209_staff_chat_and_clinic_intercom",
-      "breakpoints": true
-    },
-    {
-      "idx": 67,
-      "version": "7",
-      "when": 1787400070000,
-      "tag": "0210_idempotency_keys_and_totipotency",
-      "breakpoints": true
-    },
-    {
-      "idx": 68,
-      "version": "7",
-      "when": 1787400080000,
-      "tag": "0220_radiology_studies_and_imaging_measurements_views",
-      "breakpoints": true
-    },
-    {
-      "idx": 69,
-      "version": "7",
-      "when": 1787400090000,
-      "tag": "0221_treatment_items_treatment_plan_fk",
-      "breakpoints": true
-    },
-    {
-      "idx": 70,
-      "version": "7",
-      "when": 1787400100000,
-      "tag": "0222_communication_events_idempotency_key",
-      "breakpoints": true
-    },
-    {
-      "idx": 71,
-      "version": "7",
-      "when": 1787400110000,
-      "tag": "0278_payments_amount_kopecks",
-      "breakpoints": true
-    },
-    {
-      "idx": 72,
-      "version": "7",
-      "when": 1787400120000,
-      "tag": "0282_implant_passport_and_guided_surgery_columns",
-      "breakpoints": true
-    },
-    {
-      "idx": 73,
-      "version": "7",
-      "when": 1787400130000,
-      "tag": "0283_branches_and_cross_branch_shifts",
-      "breakpoints": true
-    },
-    {
-      "idx": 74,
-      "version": "7",
-      "when": 1787400140000,
-      "tag": "0284_crm_leads_kopecks_and_appointment_id",
-      "breakpoints": true
-    },
-    {
-      "idx": 75,
-      "version": "7",
-      "when": 1787500140000,
-      "tag": "0318_v3_b2_dental_lab_b2b_exchange",
-      "breakpoints": true
-    },
-    {
-      "idx": 76,
-      "version": "7",
-      "when": 1787500200000,
-      "tag": "0319_v3_b3_unit_margin_supply_and_edo",
-      "breakpoints": true
-    },
-    {
-      "idx": 77,
-      "version": "7",
-      "when": 1787500300000,
-      "tag": "0320_v3_b3b_implants_ortho_zozpp_and_legacy_advance",
-      "breakpoints": true
-    },
-    {
-      "idx": 78,
-      "version": "7",
-      "when": 1787500400000,
-      "tag": "0321_v3_b4_aggregators_dms_corporate_and_cis_currency",
-      "breakpoints": true
-    },
-    {
-      "idx": 79,
-      "version": "7",
-      "when": 1787500500000,
-      "tag": "0322_v3_b5_fleet_open_platform_and_restore_drill",
-      "breakpoints": true
-    },
-    {
-      "idx": 80,
-      "version": "7",
-      "when": 1787600500000,
-      "tag": "0323_v3_b6_warehouse_financial_armor_and_fraud",
-      "breakpoints": true
-    },
-    {
-      "idx": 81,
-      "version": "7",
-      "when": 1787700500000,
-      "tag": "0324_sec6_anti_exfiltration_dlp_shield",
-      "breakpoints": true
-    },
-    {
-      "idx": 82,
-      "version": "7",
-      "when": 1787800500000,
-      "tag": "0325_r2_r3_revenue_autopilot_core",
-      "breakpoints": true
-    },
-    {
-      "idx": 83,
-      "version": "7",
-      "when": 1787900500000,
-      "tag": "0335_v3_3d_stl_icp_all_on_4_sinus_and_guides",
-      "breakpoints": true
-    },
-    {
-      "idx": 84,
-      "version": "7",
-      "when": 1787901000000,
-      "tag": "0340_aesthetic_ortho_perio_gnatho_studio",
-      "breakpoints": true
-    },
-    {
-      "idx": 85,
-      "version": "7",
-      "when": 1787902000000,
-      "tag": "0341_restrict_fk_finance_clinical",
-      "breakpoints": true
-    },
-    {
-      "idx": 86,
-      "version": "7",
-      "when": 1787903000000,
-      "tag": "0342_normalize_text_dates_and_tz",
-      "breakpoints": true
-    },
-    {
-      "idx": 87,
-      "version": "7",
-      "when": 1787904000000,
-      "tag": "0343_i18n_currency_and_cis_profiles",
-      "breakpoints": true
-    },
-    {
-      "idx": 88,
-      "version": "7",
-      "when": 1787905000000,
-      "tag": "0344_fiscal_saga_clearing_and_acquiring",
-      "breakpoints": true
-    },
-    {
-      "idx": 89,
-      "version": "7",
-      "when": 1787906000000,
-      "tag": "0345_sync_outbox_tombstones_and_backfill",
-      "breakpoints": true
-    },
-    {
-      "idx": 90,
-      "version": "7",
-      "when": 1787907000000,
-      "tag": "0346_restrict_remaining_clinical_finance_fk",
-      "breakpoints": true
-    },
-    {
-      "idx": 91,
-      "version": "7",
-      "when": 1797907000000,
+      "when": 1779000029000,
       "tag": "0347_payroll_statement_carry_over_columns",
       "breakpoints": true
     }
