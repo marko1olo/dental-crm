@@ -370,6 +370,11 @@ function* filesToCheck() {
 
 const problems = [];
 let checked = 0;
+// 2026-12-16 (S60 P2-1): каждый файл, выведший себя из-под правил порчи
+// маркером, попадает в этот список и печатается в вердикте — self-service
+// исключение становится видимой и ревьюируемой, а не молчащей.
+const fixtureMarkerFiles = [];
+const FIXTURE_MARKER_REASON_MIN = 20;
 
 for (const filePath of filesToCheck()) {
 	// Файлы больше 8 МБ — это не исходники, а выгрузки и логи.
@@ -417,7 +422,22 @@ for (const filePath of filesToCheck()) {
 
 	// Fixtures are exempt from the damage rules only. Validity and BOM still apply,
 	// which is why this check sits after those two.
-	if (FIXTURE_ALLOWLIST.has(relativePath) || text.includes(FIXTURE_MARKER)) {
+	const markerIndex = text.indexOf(FIXTURE_MARKER);
+	if (FIXTURE_ALLOWLIST.has(relativePath) || markerIndex >= 0) {
+		// Сам гейт исключён из аудита: маркер в нём — определение константы,
+		// а не заявка на исключение (иначе в каждом прогоне висел ложный пункт).
+		if (markerIndex >= 0 && relativePath !== "scripts/check-encoding.mjs") {
+			const reason = text
+				.slice(markerIndex + FIXTURE_MARKER.length)
+				.split("\n")[0]
+				.replace(/^\s*[:—-]?\s*/, "")
+				.trim();
+			fixtureMarkerFiles.push(
+				reason.length >= FIXTURE_MARKER_REASON_MIN
+					? `${relativePath} — «${reason}»`
+					: `${relativePath} — ПРИЧИНА КОРОЧЕ ${FIXTURE_MARKER_REASON_MIN} СИМВОЛОВ ИЛИ ОТСУТСТВУЕТ`,
+			);
+		}
 		continue;
 	}
 
@@ -462,12 +482,29 @@ if (problems.length === 0) {
 	console.log(
 		`Кодировка в порядке: проверено ${checked} файлов, замечаний нет.`,
 	);
+	// Аудит self-service исключений: маркер обязан оставаться видимым.
+	if (fixtureMarkerFiles.length > 0) {
+		console.log(
+			`\nАудит маркера «${FIXTURE_MARKER}» — правило порчи снято в ${fixtureMarkerFiles.length} файл(ах):`,
+		);
+		for (const entry of fixtureMarkerFiles) console.log(`  - ${entry}`);
+		console.log(
+			`Каждая строка с маркером обязана нести причину (>= ${FIXTURE_MARKER_REASON_MIN} символов) и проверяется на ревью: исключение — не по умолчанию.`,
+		);
+	}
 	process.exit(0);
 }
 
 console.error(
 	`Найдены проблемы с кодировкой (${problems.length}) среди ${checked} файлов:\n`,
 );
+if (fixtureMarkerFiles.length > 0) {
+	console.error(
+		`Аудит маркера «${FIXTURE_MARKER}» — правило порчи снято в ${fixtureMarkerFiles.length} файл(ах):`,
+	);
+	for (const entry of fixtureMarkerFiles) console.error(`  - ${entry}`);
+	console.error("");
+}
 for (const problem of problems) {
 	console.error(`  [${problem.kind}] ${problem.file}`);
 	console.error(`      ${problem.detail}`);
