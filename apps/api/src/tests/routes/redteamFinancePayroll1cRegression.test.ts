@@ -45,6 +45,7 @@ import {
 import { fetchAndReconcilePayments } from "../../services/finance/commerceMl/modules/paymentReconciliation.js";
 import {
 	fixtureUuid,
+	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -714,4 +715,121 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 			await purgeFixtureOrganizations([orgId]);
 		}
 	});
+});
+
+it("R10 R-1: cash refund cannot debit a cashless box — honest rejection, balance untouched", async (context) => {
+	const orgId = fixtureUuid("rtFinR1", 1);
+	const patientId = fixtureUuid("rtFinR1", 2);
+	const cashlessBoxId = fixtureUuid("rtFinR1", 3);
+	const mainBoxId = fixtureUuid("rtFinR1", 4);
+	const paymentId = fixtureUuid("rtFinR1", 5);
+
+	let databaseAvailable = true;
+	try {
+		await purgeFixtureOrganizations([orgId]);
+	} catch (error) {
+		if (!isDatabaseUnavailable(error)) throw error;
+		databaseAvailable = false;
+	}
+	if (!databaseAvailable) return context.skip("База данных недоступна");
+
+	try {
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(organizations).values({ id: orgId, name: "RT R1 Clinic" });
+			await tx.insert(patients).values({
+				id: patientId,
+				organizationId: orgId,
+				fullName: "Возврат Зеркало",
+				phone: "+79005556677",
+			});
+			await tx.insert(cashBoxes).values([
+				{
+					id: mainBoxId,
+					organizationId: orgId,
+					name: "Основная касса",
+					type: "main",
+					isMain: true,
+					isCashless: false,
+					balanceKopecks: 500000n,
+				},
+				{
+					id: cashlessBoxId,
+					organizationId: orgId,
+					name: "Эквайринг / СБП",
+					type: "cashless",
+					isMain: false,
+					isCashless: true,
+					balanceKopecks: 0n,
+				},
+			]);
+			await tx.insert(payments).values({
+				id: paymentId,
+				organizationId: orgId,
+				patientId,
+				amountKopecks: 500000n,
+				method: "card",
+				status: "paid",
+				paidAt: new Date(),
+				clientMutationId: randomUUID(),
+			});
+		});
+
+		// ДО фикса: cash-возврат с явным cashless-ящиком проходил и уводил его
+		// баланс в минус (замерено: kind "ok", balanceKopecks = -300000n).
+		const cashOnCashless = await executeCashRefundTransaction(orgId, {
+			cashBoxId: cashlessBoxId,
+			refundKop: 300000,
+			amountRub: 3000,
+			method: "cash",
+			paymentId,
+			patientId,
+			effectiveMutationId: randomUUID(),
+		});
+		assert.equal(cashOnCashless.kind, "invalid_cashbox_for_method");
+		if (cashOnCashless.kind === "invalid_cashbox_for_method") {
+			assert.equal(cashOnCashless.method, "cash");
+		}
+
+		// Зеркальный сценарий остаётся закрытым: безнал не идёт с наличного ящика.
+		const cardOnMain = await executeCashRefundTransaction(orgId, {
+			cashBoxId: mainBoxId,
+			refundKop: 300000,
+			amountRub: 3000,
+			method: "card",
+			paymentId,
+			patientId,
+			effectiveMutationId: randomUUID(),
+		});
+		assert.equal(cardOnMain.kind, "invalid_cashbox_for_method");
+
+		// Оба отказа — до списания: балансы нетронуты, ни одной операции.
+		await withFixtureTenant(orgId, async (tx) => {
+			const boxes = await tx.select().from(cashBoxes).where(eq(cashBoxes.organizationId, orgId));
+			const balanceById = new Map(boxes.map((b) => [b.id, b.balanceKopecks]));
+			assert.equal(balanceById.get(cashlessBoxId), 0n, "Cashless box must keep its zero balance after a rejected cash refund");
+			assert.equal(balanceById.get(mainBoxId), 500000n, "Main box must keep its balance after a rejected card refund");
+			const ops = await tx
+				.select({ id: cashOperations.id })
+				.from(cashOperations)
+				.where(eq(cashOperations.organizationId, orgId));
+			assert.equal(ops.length, 0, "A rejected refund must not write a cash operation");
+		});
+
+		// Happy path: cash-возврат с наличного ящика по-прежнему проходит.
+		const cashOnMain = await executeCashRefundTransaction(orgId, {
+			cashBoxId: mainBoxId,
+			refundKop: 300000,
+			amountRub: 3000,
+			method: "cash",
+			paymentId,
+			patientId,
+			effectiveMutationId: randomUUID(),
+		});
+		assert.equal(cashOnMain.kind, "ok");
+		if (cashOnMain.kind === "ok") {
+			assert.equal(cashOnMain.cashBox.balanceKopecks, 200000n, "Cash refund debits the cash box");
+		}
+	} finally {
+		await purgeFixtureOrganizations([orgId]);
+	}
 });

@@ -822,7 +822,7 @@ export async function executeOrthoZozppTerminationInTx(
 				throw new ImplantOrthoDomainError(
 					400,
 					"InvalidCashboxForRefundMethod",
-					`Безналичный возврат (${refundResult.method}) нельзя проводить через наличный ящик.`,
+					`Возврат (${refundResult.method}) несовместим с типом выбранного ящика: наличные списываются только с наличной кассы, безналичные — только с безналичного ящика.`,
 				);
 			}
 			if (refundResult.kind === "box_not_found") {

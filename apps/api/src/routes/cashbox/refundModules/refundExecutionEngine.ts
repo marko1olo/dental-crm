@@ -150,6 +150,20 @@ export async function executeCashRefundTransaction(
 					method: methodHint || "card",
 				};
 			}
+			// Зеркальная проверка к ветке выше: наличный возврат обязан списываться
+			// только с наличного ящика. Без неё cash-возврат с явным cashBoxId
+			// проходил по cashless-ящику и уводил его баланс в минус (R10 R-1).
+			if (
+				box &&
+				!isDepositRefund &&
+				methodHint === "cash" &&
+				(box.isCashless || box.type === "cashless" || box.type === "sbp" || box.type === "account")
+			) {
+				return {
+					kind: "invalid_cashbox_for_method",
+					method: methodHint,
+				};
+			}
 			targetBox = box;
 		} else {
 			const preferredBoxTypes: string[] = isDepositRefund
