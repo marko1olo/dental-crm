@@ -8,8 +8,8 @@ import type { PatientGeneralInfo, PatientGeneralInfoFieldValue } from "../tabs/P
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
 import type { PatientSectionSaveState } from "../patientCardSavePill";
-import { DEMO_PATIENT_CATALOG } from "../patientCatalogData";
-import { DEMO_SHOWCASE_MODAL_PATIENT, DEMO_SHOWCASE_MODAL_SAFETY, type PatientCardTab, type PatientCardModalProps } from "./patientCardModalTypes";
+import { DEMO_SHOWCASE_MODAL_SAFETY, type PatientCardTab, type PatientCardModalProps } from "./patientCardModalTypes";
+import { resolveDemoModalPatientFallback } from "../../../utils/demo/demoPatientModalFallback.js";
 import { usePatientCardDraftSync } from "./usePatientCardDraftSync";
 import { savePatientCardModal } from "./patientCardSaveAction";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
@@ -25,17 +25,8 @@ export function usePatientCardModalState(props: PatientCardModalProps) {
 	const storePatient = useAppStore((s) =>
 		targetId ? s.dashboard?.patients?.find((p) => p.id === targetId) : undefined,
 	);
-	const isDemo = isDemoShowcaseMode() || (typeof process !== "undefined" && process.env?.NODE_ENV === "test");
-	const demoMatch = (isDemo && targetId) ? DEMO_PATIENT_CATALOG.find((p) => p.id === targetId) : null;
-	const fallbackDemoPatient = demoMatch ? {
-		id: demoMatch.id,
-		fullName: demoMatch.fullName,
-		phone: demoMatch.phone,
-		birthDate: demoMatch.birthDate,
-		balanceKopecks: demoMatch.balanceKopecks,
-		patientBalanceRub: kopecksToRubles(demoMatch.balanceKopecks),
-		doctorClinicalNotes: demoMatch.notes,
-	} : (isDemo ? DEMO_SHOWCASE_MODAL_PATIENT : {});
+	const isDemo = isDemoShowcaseMode();
+	const fallbackDemoPatient = isDemo ? resolveDemoModalPatientFallback(targetId) : {};
 
 	const rawP = initP ?? initPAlias ?? storePatient ?? fallbackDemoPatient;
 	const effP = mapPatientToGeneralInfo(rawP);

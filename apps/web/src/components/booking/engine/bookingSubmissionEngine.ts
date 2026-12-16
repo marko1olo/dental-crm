@@ -63,7 +63,9 @@ export async function submitBookingRequest(params: BookingSubmissionParams): Pro
 		createdAt: new Date().toISOString(),
 	};
 
-	if (!organizationId && (isDemoShowcaseMode() || (typeof process !== "undefined" && process.env?.NODE_ENV === "test"))) {
+	// 6Г: демо-шорткат только по явному флагу isDemoShowcaseMode() —
+	// никакого env-сниффинга: демо-режим только по явному флагу isDemoShowcaseMode(), тесты включают его тем же флагом.
+	if (!organizationId && isDemoShowcaseMode()) {
 		return finalConfirmation;
 	}
 
@@ -209,7 +211,9 @@ export async function submitWaitlistRequest(params: WaitlistSubmissionParams): P
 		createdAt: new Date().toISOString(),
 	};
 
-	if (!organizationId && (isDemoShowcaseMode() || (typeof process !== "undefined" && process.env?.NODE_ENV === "test"))) {
+	// 6Г: демо-шорткат только по явному флагу isDemoShowcaseMode() —
+	// никакого env-сниффинга: демо-режим только по явному флагу isDemoShowcaseMode(), тесты включают его тем же флагом.
+	if (!organizationId && isDemoShowcaseMode()) {
 		return finalConfirmation;
 	}
 
