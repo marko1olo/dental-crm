@@ -4,7 +4,7 @@ import { MobileShiftCockpit, type MobileShiftAppointmentSummary } from "../compo
 import { type ShiftViewStats, getDashboardRuntimeMeta } from "./shiftViewTypes";
 
 export interface ShiftMobileCockpitWrapProps {
-	dashboard?: Dashboard;
+	dashboard?: Dashboard | undefined;
 	todayIso: string;
 	isShiftOpen: boolean;
 	onToggleShift: () => void;
