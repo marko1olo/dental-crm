@@ -8,7 +8,10 @@ import {
 } from "../../core/routeFactories.js";
 import { attachApiContainerToFastify, getApiContainerForFastify } from "../../di/createApiContainer.js";
 import type { DenteApiContainer } from "../../di/types.js";
-import { explicitProductionModeActive } from "../../security/bypass.js";
+import {
+	isDemoShowcaseMode,
+	namedDevelopmentModeActive,
+} from "../../security/bypass.js";
 import type { BotChannel } from "../../services/bots/types.js";
 import {
 	exportZipHandler,
@@ -421,13 +424,14 @@ export async function registerOmnichannelBotRoutes(
 		permission: "communications.write",
 		authOptions: BOTS_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) => {
-			const isDemoMode =
-				request.headers["x-demo-mode"] === "true" ||
-				process.env.DENTE_DEMO_MODE === "true";
+			// Канон bypass.ts: послабление только для серверной конфигурации или
+			// ЯВНО НАЗВАННОГО режима разработки. Клиентские заголовки (x-demo-mode)
+			// и «не production»-снифы запрещены: владелец communications.write
+			// не может включать симуляцию входящих в боевом омниканальном ящике.
 			const simulationAllowed =
 				options?.allowTestIncomingSimulation ??
 				container?.policies.allowOmnichannelTestSimulation ??
-				(!explicitProductionModeActive() || isDemoMode);
+				(namedDevelopmentModeActive() || isDemoShowcaseMode());
 			if (!simulationAllowed) {
 				return reply.status(403).send({
 					error: "Forbidden",
