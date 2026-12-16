@@ -60,12 +60,13 @@ export function useClinicalAndTransferHandlers(
 					`Акт списания зарегистрирован (проведено ${deductedCount} поз., мягкий овердрафт разрешен)`,
 					"success",
 				);
+				// Закрываем модалку только при успехе: при ошибке врач не теряет введённый акт (мандат 8d/8zq).
+				onClose();
 			}
 		} catch (e) {
 			clientLogger.error("[useClinicalAndTransferHandlers] Clinical writeoff failed", e, { module: "Inventory" });
 			showToast("Ошибка при фиксации акта списания", "error");
 		} finally {
-			onClose();
 			fetchItems();
 		}
 	};
