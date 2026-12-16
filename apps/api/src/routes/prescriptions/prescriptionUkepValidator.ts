@@ -1,15 +1,76 @@
+import crypto from "node:crypto";
 import {
 	extractGostCmsMetadata,
 	validateCertificateStatus,
 	validateGostCmsPkcs7Signature,
 } from "@dental/shared";
 import type { z } from "zod";
+import type { electronicPrescriptionItems, electronicPrescriptions } from "../../db/schema.js";
 import type { signUkepBodySchema } from "./prescriptionSchemas.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("prescriptionUkepValidator");
 
 type SignUkepBody = z.infer<typeof signUkepBodySchema>;
+
+/**
+ * [S68-01 P0] Канонический SHA-256 хэш рецепта: детерминированный JSON
+ * неизменяемых клинических полей рецепта и позиций назначения. Эталон для
+ * привязки УКЭП к документу — подпись обязана покрывать ровно этот payload.
+ */
+export function computePrescriptionCanonicalSha256(
+	doc: typeof electronicPrescriptions.$inferSelect,
+	items: ReadonlyArray<typeof electronicPrescriptionItems.$inferSelect>,
+): string {
+	const stableStringify = (value: unknown): string => {
+		if (Array.isArray(value)) {
+			return `[${value.map(stableStringify).join(",")}]`;
+		}
+		if (value instanceof Date) {
+			return JSON.stringify(value.toISOString());
+		}
+		if (value && typeof value === "object") {
+			const entries = Object.entries(value as Record<string, unknown>)
+				.filter(([, v]) => v !== undefined)
+				.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+			return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
+		}
+		return JSON.stringify(value ?? null);
+	};
+
+	const canonical = {
+		prescriptionId: doc.id,
+		patientId: doc.patientId,
+		visitId: doc.visitId,
+		formType: doc.formType,
+		validityPeriod: doc.validityPeriod,
+		isSpecialChronicIndication: doc.isSpecialChronicIndication,
+		chronicDispenseFrequencyNotes: doc.chronicDispenseFrequencyNotes,
+		patientFullName: doc.patientFullName,
+		patientCardNumber: doc.patientCardNumber,
+		doctorFullName: doc.doctorFullName,
+		clinicalDiagnosisDescription: doc.clinicalDiagnosisDescription,
+		issuedAt: doc.issuedAt ? doc.issuedAt.toISOString() : null,
+		expiresAt: doc.expiresAt ? doc.expiresAt.toISOString() : null,
+		items: [...items]
+			.sort((a, b) => a.itemIndex - b.itemIndex)
+			.map((item) => ({
+				itemIndex: item.itemIndex,
+				innLatin: item.innLatin,
+				tradeName: item.tradeName,
+				dosageFormLatin: item.dosageFormLatin,
+				dosageDoseConcentration: item.dosageDoseConcentration,
+				dispenseInstructionLatin: item.dispenseInstructionLatin,
+				signatureDirectionRussian: item.signatureDirectionRussian,
+				quantityPackages: item.quantityPackages,
+				durationDays: item.durationDays,
+				frequencyTimesPerDay: item.frequencyTimesPerDay,
+				mealRelation: item.mealRelation,
+			})),
+	};
+
+	return crypto.createHash("sha256").update(stableStringify(canonical), "utf8").digest("hex");
+}
 
 export interface UkepValidationResult {
 	readonly valid: boolean;
@@ -30,8 +91,19 @@ export interface UkepValidationResult {
 	};
 }
 
-export function validateUkepSignaturePayload(data: SignUkepBody): UkepValidationResult {
-	const sigValidation = validateGostCmsPkcs7Signature(data.pkcs7Signature);
+export function validateUkepSignaturePayload(
+	data: SignUkepBody,
+	expectedPrescriptionCanonicalSha256Hex: string,
+): UkepValidationResult {
+	// [S68-01 P0] Fail-closed: подпись УКЭП обязана быть привязана к каноническому
+	// хэшу рецепта, вычисленному на сервере. Без эталонного хэша проверка запрещена.
+	const sigValidation = validateGostCmsPkcs7Signature(
+		data.pkcs7Signature,
+		expectedPrescriptionCanonicalSha256Hex,
+		{
+			requireCryptographicVerification: true,
+		},
+	);
 	if (!sigValidation.valid) {
 		return {
 			valid: false,

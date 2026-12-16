@@ -95,6 +95,7 @@ export function evaluateUkepDocumentSigningGuards(
 	const tamperCheck = validateGostCmsPkcs7Signature(
 		pkcs7Signature,
 		doc.issuedSnapshotSha256,
+		{ requireCryptographicVerification: true },
 	);
 	if (!tamperCheck.valid) {
 		return {
@@ -218,7 +219,13 @@ export async function register(app: FastifyInstance) {
 
 				const { doc, isSignatureReplayed, actorUserId } = readCheck;
 
-				const signatureValidation = validateGostCmsPkcs7Signature(pkcs7Signature);
+				// [S68-01 P0] Fail-closed: боевая проверка подписи обязана быть привязана
+				// к хэшу выпущенного документа (issuedSnapshotSha256).
+				const signatureValidation = validateGostCmsPkcs7Signature(
+					pkcs7Signature,
+					doc.issuedSnapshotSha256 ?? "",
+					{ requireCryptographicVerification: true },
+				);
 				if (!signatureValidation.valid) {
 					return reply.code(400).send({
 						error: "SignatureVerificationFailed",

@@ -1,10 +1,10 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { TenantMutationContext } from "../../core/routeFactories.js";
-import { electronicPrescriptions } from "../../db/schema.js";
+import { electronicPrescriptionItems, electronicPrescriptions } from "../../db/schema.js";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { signUkepBodySchema } from "./prescriptionSchemas.js";
-import { validateUkepSignaturePayload } from "./prescriptionUkepValidator.js";
+import { computePrescriptionCanonicalSha256, validateUkepSignaturePayload } from "./prescriptionUkepValidator.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -51,15 +51,9 @@ export async function handleSignUkepPrescription({
 		});
 	}
 
-	const validation = validateUkepSignaturePayload(parsedBody.data);
-	if (!validation.valid) {
-		return reply.code(validation.statusCode ?? 400).send({
-			error: validation.error,
-			errorCode: validation.errorCode,
-			message: validation.message,
-		});
-	}
-
+	// [S68-01 P0] Рецепт загружается ДО проверки подписи: эталонный канонический
+	// хэш документа вычисляется на сервере и передаётся в верификатор УКЭП.
+	// Без привязки к хэшу документа проверка подписи fail-closed (MissingExpectedDigest).
 	const [doc] = await tx
 		.select()
 		.from(electronicPrescriptions)
@@ -76,8 +70,29 @@ export async function handleSignUkepPrescription({
 		return reply.code(409).send({ error: "AlreadySigned", message: "Рецепт уже подписан УКЭП врача." });
 	}
 
+	const prescriptionItems = await tx
+		.select()
+		.from(electronicPrescriptionItems)
+		.where(
+			and(
+				eq(electronicPrescriptionItems.prescriptionId, id),
+				eq(electronicPrescriptionItems.organizationId, orgId),
+			),
+		);
+
+	const expectedCanonicalSha256 = computePrescriptionCanonicalSha256(doc, prescriptionItems);
+
+	const validation = validateUkepSignaturePayload(parsedBody.data, expectedCanonicalSha256);
+	if (!validation.valid) {
+		return reply.code(validation.statusCode ?? 400).send({
+			error: validation.error,
+			errorCode: validation.errorCode,
+			message: validation.message,
+		});
+	}
+
 	const currentSnapshot = toPlainRecord(doc.safetyAuditSnapshotJson);
-	const [updated] = await tx
+	const [updatedFinal] = await tx
 		.update(electronicPrescriptions)
 		.set({
 			cryptoSignaturePkcs7: parsedBody.data.pkcs7Signature,
@@ -88,9 +103,9 @@ export async function handleSignUkepPrescription({
 		.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId), isNull(electronicPrescriptions.cryptoSignaturePkcs7)))
 		.returning();
 
-	if (!updated) {
+	if (!updatedFinal) {
 		return reply.code(409).send({ error: "AlreadySigned", message: "Рецепт уже подписан УКЭП." });
 	}
 
-	return reply.send({ success: true, id: updated.id, status: updated.status, signedAt: new Date().toISOString() });
+	return reply.send({ success: true, id: updatedFinal.id, status: updatedFinal.status, signedAt: new Date().toISOString() });
 }
