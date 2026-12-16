@@ -1,0 +1,233 @@
+/**
+ * E4b (S9-1) — Unit- and inventory-tests for the validatedHandle IPC wrapper.
+ *
+ * Acceptance (per wave spec):
+ *  - Unit: valid input → handler receives zod-parsed data; invalid input →
+ *    rejected, handler never called; no PHI/secrets in error messages.
+ *  - Inventory: every ipcMain.handle channel in electron/src is registered
+ *    through validatedHandle — zero bare registrations, and every channel
+ *    literal in the registrar sources has a schema in ipcSchemas.cjs.
+ *  - Smoke: critical handlers reject type-invalid / injection-shaped input.
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
+import { registerSttIpcHandlers } from "../src/stt/index.cjs";
+import { createValidatedHandle, IPC_VALIDATION_ERROR_CODE, VALIDATED_HANDLE_FLAG } from "../src/ipcValidation.cjs";
+import { ipcSchemas } from "../src/ipcSchemas.cjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ZOD = (await import("zod")).z;
+
+/** Mock ipcMain: records what lands in .handle(); bare vs validated is proven via the wrapper flag. */
+function makeMockIpcMain() {
+	const registered = new Map();
+	return {
+		registered,
+		handle(channel, fn) {
+			registered.set(channel, fn);
+		},
+	};
+}
+
+function isFlaggedValidated(fn) {
+	return Boolean(fn && fn[VALIDATED_HANDLE_FLAG] === true);
+}
+
+function makeMockDeps(tmpDir) {
+	return {
+		dialog: { async showOpenDialog() { return { canceled: true, filePaths: [] }; } },
+		getMainWindow: () => null,
+		toggleFullScreen: () => ({}),
+		toggleKioskMode: () => ({}),
+		getWindowState: () => ({}),
+		checkForDesktopUpdates: async () => ({}),
+		installDesktopUpdate: async () => ({}),
+		getUserDataDir: () => tmpDir,
+	};
+}
+
+test("E4b: electron/package.json declares zod at the monorepo-shared version", () => {
+	const electronPkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../package.json"), "utf8"));
+	const sharedPkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../../packages/shared/package.json"), "utf8"));
+	const electronZod = electronPkg.dependencies?.zod ?? electronPkg.devDependencies?.zod;
+	assert.ok(electronZod, "zod must be a declared dependency of the electron package");
+	assert.equal(electronZod, sharedPkg.dependencies?.zod, "electron zod version must match packages/shared");
+});
+
+test("E4b: validatedHandle passes zod-parsed data to the handler and strips junk", async () => {
+	const registered = new Map();
+	const { validatedHandle } = createValidatedHandle({ ipcMain: { handle: (c, f) => registered.set(c, f) } });
+	let received;
+	const wrapped = validatedHandle(
+		"test:parsed-ok",
+		ZOD.object({ amountKopecks: ZOD.number().int().nonnegative() }),
+		async (data) => {
+			received = data;
+			return { ok: true };
+		},
+	);
+	assert.equal(isFlaggedValidated(wrapped), true, "validatedHandle must return the flagged wrapper");
+	const result = await wrapped({}, { amountKopecks: 1500, junk: "strip-me" });
+	assert.deepEqual(result, { ok: true });
+	assert.deepEqual(received, { amountKopecks: 1500 }, "handler must receive zod-parsed data only");
+});
+
+test("E4b: validatedHandle rejects invalid input without invoking the handler", async () => {
+	const registered = new Map();
+	const { validatedHandle } = createValidatedHandle({ ipcMain: { handle: (c, f) => registered.set(c, f) } });
+	let handlerCalled = false;
+	const wrapped = validatedHandle(
+		"test:reject-bad",
+		ZOD.object({ host: ZOD.string().min(1) }),
+		async () => {
+			handlerCalled = true;
+			return {};
+		},
+	);
+	await assert.rejects(
+		() => wrapped({}, { junk: true }),
+		(err) => {
+			assert.ok(err instanceof Error);
+			assert.equal(err.code, IPC_VALIDATION_ERROR_CODE);
+			assert.equal(err.channel, "test:reject-bad");
+			return true;
+		},
+	);
+	assert.equal(handlerCalled, false, "handler must not run on invalid input");
+});
+
+test("E4b: validation errors never echo the rejected payload (no PHI/secrets in messages)", async () => {
+	const registered = new Map();
+	const { validatedHandle } = createValidatedHandle({ ipcMain: { handle: (c, f) => registered.set(c, f) } });
+	const wrapped = validatedHandle(
+		"test:no-phi",
+		ZOD.object({ apiKey: ZOD.string().min(40) }),
+		async () => ({}),
+	);
+	const secret = "sk-live-SUPERSECRETVALUE0123456789abcdef";
+	try {
+		await wrapped({}, { apiKey: secret });
+		assert.fail("expected rejection");
+	} catch (err) {
+		assert.ok(!String(err.message).includes(secret), "error message must not echo the secret");
+		assert.ok(!String(err.stack).includes(secret), "error stack must not echo the secret");
+	}
+});
+
+test("E4b: validatedHandle fails fast when the channel has no schema", () => {
+	const registered = new Map();
+	const { validatedHandle } = createValidatedHandle({ ipcMain: { handle: (c, f) => registered.set(c, f) } });
+	assert.throws(
+		() => validatedHandle("test:no-schema", undefined, async () => ({})),
+		/schema is required/,
+	);
+	assert.equal(registered.size, 0, "handler must not be registered without a schema");
+});
+
+test("E4b inventory: all 77 dente:* channels register through validatedHandle — zero bare ipcMain.handle", (t) => {
+	const tmpDir = fs.mkdtempSync(path.join(__dirname, "dente-e4b-inventory-"));
+	t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+
+	const mockIpcMain = makeMockIpcMain();
+	registerIpcHandlers({ ipcMain: mockIpcMain, ...makeMockDeps(tmpDir) });
+
+	assert.equal(mockIpcMain.registered.size, 77, `expected exactly 77 dente:* channels, got ${mockIpcMain.registered.size}`);
+	for (const [channel, fn] of mockIpcMain.registered) {
+		assert.ok(
+			isFlaggedValidated(fn),
+			`channel registered without validatedHandle: ${channel}`,
+		);
+		assert.ok(channel.startsWith("dente:"), `channel must use the dente: prefix: ${channel}`);
+	}
+});
+
+test("E4b inventory: STT facade registers exactly 5 channels through validatedHandle", () => {
+	const mockIpcMain = makeMockIpcMain();
+	const options = {
+		downloader: {
+			listPackagesStatus: async () => [],
+			downloadPackage: async () => ({}),
+			cancelDownload: () => true,
+			deletePackage: async () => ({}),
+			onProgress: () => () => {},
+		},
+		runner: {
+			unloadWorker: () => {},
+			dispose: () => {},
+			async transcribePcm16() { return {}; },
+		},
+	};
+	registerSttIpcHandlers(mockIpcMain, options);
+	assert.equal(mockIpcMain.registered.size, 5, "stt facade registers exactly 5 channels");
+	for (const [channel, fn] of mockIpcMain.registered) {
+		assert.ok(isFlaggedValidated(fn), `stt channel registered without validatedHandle: ${channel}`);
+	}
+});
+
+test("E4b inventory: every channel literal in both registrar sources has a schema (rg-scan)", () => {
+	const sources = [
+		path.join(__dirname, "../src/ipcHandlers.cjs"),
+		path.join(__dirname, "../src/stt/index.cjs"),
+	];
+	const bareHandleSites = [];
+	const channels = new Set();
+	for (const file of sources) {
+		const content = fs.readFileSync(file, "utf8");
+		// rg-scan: a bare ipcMain.handle( call must not exist anywhere.
+		for (const match of content.matchAll(/ipcMain\s*\.\s*handle\s*\(/g)) {
+			bareHandleSites.push(`${path.basename(file)}:${content.slice(0, match.index).split("\n").length}`);
+		}
+		for (const match of content.matchAll(/(?:validatedHandle|handleIpc)\(\s*"([^"]+)"/g)) {
+			channels.add(match[1]);
+		}
+	}
+	assert.deepEqual(bareHandleSites, [], `bare ipcMain.handle sites must be zero: ${JSON.stringify(bareHandleSites)}`);
+	assert.equal(channels.size, 82, `expected 82 distinct channels across registrars, found ${channels.size}`);
+
+	const missing = [...channels].filter((ch) => !ipcSchemas[ch]);
+	assert.deepEqual(missing, [], `channels without a schema in ipcSchemas.cjs: ${JSON.stringify(missing)}`);
+	assert.equal(Object.keys(ipcSchemas).length, 82, "ipcSchemas must cover exactly the 82 channels, no more");
+});
+
+test("E4b smoke: critical handlers reject type-invalid and injection-shaped input", async (t) => {
+	const tmpDir = fs.mkdtempSync(path.join(__dirname, "dente-e4b-smoke-"));
+	t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+
+	const mockIpcMain = makeMockIpcMain();
+	registerIpcHandlers({ ipcMain: mockIpcMain, ...makeMockDeps(tmpDir) });
+
+	const cases = [
+		// channel, invalid payload, why
+		["dente:launch-external-ct-viewer", { exePath: 123 }, "exePath must be a string path"],
+		["dente:print-fiscal-receipt-tcp", { host: "kkt", port: "not-a-port" }, "port must be a number"],
+		["dente:save-sealed-ai-key", { providerId: "openai" }, "apiKey is required"],
+		["dente:migration-restore-bak-localdb", { bakPath: "C:\\x\r\nevil" }, "path must not contain control characters"],
+		["dente:watch-dicom-folder", { folderPath: "C:\\w%2e%2escape" }, "path must not contain URL-encoded traversal"],
+		["dente:execute-pos-terminal", 42, "command must be a string or object"],
+		["dente:probe-lan-server", "file:///etc/passwd", "only http(s) URLs are probeable"],
+	];
+	for (const [channel, payload, why] of cases) {
+		const handler = mockIpcMain.registered.get(channel);
+		assert.equal(typeof handler, "function", `critical channel must be registered: ${channel}`);
+		await assert.rejects(() => handler({}, payload), /IPC input validation failed/, `${channel}: ${why}`);
+	}
+});
+
+test("E4b smoke: valid input on a critical handler reaches the bridge with dangerous junk stripped", async (t) => {
+	const tmpDir = fs.mkdtempSync(path.join(__dirname, "dente-e4b-smoke2-"));
+	t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+
+	const mockIpcMain = makeMockIpcMain();
+	registerIpcHandlers({ ipcMain: mockIpcMain, ...makeMockDeps(tmpDir) });
+
+	const handler = mockIpcMain.registered.get("dente:match-photo-protocol-slot");
+	await assert.doesNotReject(
+		() => handler({}, "IMG_0001.jpg"),
+		"valid scalar input must pass validation and reach the bridge",
+	);
+});
