@@ -28,6 +28,18 @@ function cliOut(...args: unknown[]): void {
 	process.stdout.write(`${format(...args)}\n`);
 }
 
+/**
+ * Точная печать копеек как рублей без float-деления (`/ 100` на верификаторе
+ * денег сам был бы источником погрешности, против которой он проверяет).
+ */
+function formatKopecksForVerify(kopecks: bigint): string {
+	const sign = kopecks < 0n ? "-" : "";
+	const abs = kopecks < 0n ? -kopecks : kopecks;
+	const rubles = abs / 100n;
+	const kop = abs % 100n;
+	return `${sign}${rubles}.${kop.toString().padStart(2, "0")}`;
+}
+
 function cliErr(...args: unknown[]): void {
 	process.stderr.write(`${format(...args)}\n`);
 }
@@ -291,18 +303,18 @@ try {
 		.select({ amountKopecks: payments.amountKopecks, patientId: payments.patientId })
 		.from(payments)
 		.where(eq(payments.organizationId, ORG));
-	const loadedRubs = loadedPayments.map((p) => Number(p.amountKopecks ?? 0) / 100);
+	const loadedKopecks = loadedPayments.map((p) => p.amountKopecks ?? 0n);
 	cliOut(
-		`       суммы в базе: ${loadedRubs.join(", ")}`,
+		`       суммы в базе: ${loadedKopecks.map((kop) => `${formatKopecksForVerify(kop)} руб.`).join(", ")}`,
 	);
 	same("загружено 2 платежа", loadedPayments.length, 2);
 	check(
 		"сумма 1500 разобрана из '1 500,00 руб.'",
-		loadedRubs.some((amt) => amt === 1500),
+		loadedKopecks.some((kop) => kop === 150_000n),
 	);
 	check(
 		"сумма 23400,50 доехала до колонки без округления",
-		loadedRubs.some((amt) => amt === 23400.5),
+		loadedKopecks.some((kop) => kop === 2_340_050n),
 	);
 
 	const payQ = await listQuarantine(ORG, payRun.run.runId, 50);
@@ -640,19 +652,19 @@ try {
 			.from(payments)
 			.where(eq(payments.organizationId, ORG));
 		const amounts = isolationPayments
-			.map((p) => Number(p.amountKopecks ?? 0) / 100)
-			.sort((a, b) => a - b);
-		cliOut(`       суммы в базе: ${amounts.join(", ")}`);
+			.map((p) => p.amountKopecks ?? 0n)
+			.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+		cliOut(`       суммы в базе: ${amounts.map((kop) => `${formatKopecksForVerify(kop)} руб.`).join(", ")}`);
 
 		// Две исправные строки обязаны загрузиться, несмотря на отказ третьей.
 		check(
 			"исправные строки партии загружены",
-			amounts.includes(2000) && amounts.includes(3000),
+			amounts.includes(200_000n) && amounts.includes(300_000n),
 			amounts.join(", "),
 		);
 		check(
 			"строка с битой ссылкой не загружена",
-			!amounts.includes(1000),
+			!amounts.includes(100_000n),
 			amounts.join(", "),
 		);
 
