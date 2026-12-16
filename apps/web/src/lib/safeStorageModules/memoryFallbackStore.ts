@@ -38,12 +38,45 @@ export function configureSafeStorage(config: SafeStorageRuntimeConfig): void {
 		storageState.immediateDiskFlush = config.immediateDiskFlush;
 	}
 }
+/**
+ * СНОС ЛЕГАСИ-COOKIE ТОКЕНОВ (S64, секреты/PII).
+ *
+ * БЫЛО: staff/clinic токены дублировались в JS-cookie на 365 дней без
+ * HttpOnly/Secure — cookie доступна любому JS (XSS-кража сессии) и уезжает
+ * на каждый запрос домена. Сервер cookie-сессий не выдаёт (fail-closed тесты
+ * universalLoginHandlers запрещают set-cookie), а API-клиент шлёт токены
+ * заголовками — cookie-копия была мёртвым дублем с максимальной surface-атакой.
+ *
+ * СТАЛО: единственная копия токена — localStorage (immediate write).
+ * Чтение/запись токенового ключа через cookie-канал сносит легаси-cookie,
+ * оставшуюся от прежних сборок, — на случай, если она уже лежит на диске.
+ * Переезд на HttpOnly-cookie — серверная волна (отдельный контур auth).
+ */
+const LEGACY_TOKEN_COOKIE_KEYS: readonly string[] = [
+	DENTE_STAFF_TOKEN_KEY,
+	DENTE_CLINIC_TOKEN_KEY,
+	PATIENT_TOKEN_KEY,
+];
+
+function purgeLegacyTokenCookie(name: string): void {
+	if (typeof document === "undefined") return;
+	try {
+		document.cookie = `${encodeURIComponent(name)}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+	} catch (err) {
+		logStorageFallback("purgeLegacyTokenCookie", err);
+	}
+}
 
 /**
  * Безопасное чтение cookie по имени (с защитой от SSR / запрета в приватном режиме).
+ * Токеновым ключам в JS-cookie не место: легаси-копия сносится, возвращается null.
  */
 export function safeGetCookie(name: string): string | null {
 	if (typeof document === "undefined") return null;
+	if (LEGACY_TOKEN_COOKIE_KEYS.includes(name)) {
+		purgeLegacyTokenCookie(name);
+		return null;
+	}
 	try {
 		const prefix = `${encodeURIComponent(name)}=`;
 		const cookies = document.cookie ? document.cookie.split("; ") : [];
@@ -59,11 +92,16 @@ export function safeGetCookie(name: string): string | null {
 }
 
 /**
- * Запись долговечной cookie (1 год) для гарантированного сохранения сессии на компьютере (Мандат 8e).
- * Работает и по HTTP (в локальной сети LAN по IP 192.168.x.x), и по HTTPS.
+ * Cookie-канал для не-токеновых ключей. Токеновые ключи сюда не доходят:
+ * safeLocalStorageSetItem больше не зеркалирует их в cookie
+ * (см. storageEncryptionAndSanitizer.ts).
  */
 export function safeSetCookie(name: string, value: string, days = 365): boolean {
 	if (typeof document === "undefined") return false;
+	if (LEGACY_TOKEN_COOKIE_KEYS.includes(name)) {
+		purgeLegacyTokenCookie(name);
+		return false;
+	}
 	try {
 		const expires = new Date(Date.now() + days * 864e5).toUTCString();
 		document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; path=/; expires=${expires}; SameSite=Lax`;
@@ -75,7 +113,7 @@ export function safeSetCookie(name: string, value: string, days = 365): boolean 
 }
 
 /**
- * Удаление cookie при явном ручном логауте пользователя.
+ * Удаление cookie (ручной логаут и очистка легаси-копий).
  */
 export function safeDeleteCookie(name: string): boolean {
 	if (typeof document === "undefined") return false;
@@ -87,6 +125,8 @@ export function safeDeleteCookie(name: string): boolean {
 		return false;
 	}
 }
+
+
 
 function getIdbFactory(): IDBFactory | null {
 	try {

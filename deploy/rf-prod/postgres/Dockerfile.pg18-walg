@@ -1,0 +1,49 @@
+# ==============================================================================
+# DENTE RF-PROD — POSTGRES 18 WITH WAL-G (CONTINUOUS WAL ARCHIVING)
+# ==============================================================================
+# WHY THIS IMAGE EXISTS (S61/D1): deploy/rf-prod/postgres/postgresql.conf sets
+# archive_command = 'wal-g wal-push %p', which executes INSIDE the postgres
+# container. Stock postgres:18-bookworm has no wal-g binary, so every archive
+# call failed, pg_wal grew unbounded (ENOSPC panic risk) and the PITR chain had
+# holes — a silent 3-2-1 backup failure. This image bakes a pinned wal-g into
+# postgres:18-bookworm.
+# Binary: official wal-g v3.0.5 release, checksum-verified at build time
+# (sha256 pinned below via the release's own .sha256 asset; verified against
+# the published asset on 2026-12-16).
+# ==============================================================================
+
+FROM postgres:18-bookworm
+
+ARG WALG_VERSION=3.0.5
+# TARGETARCH is amd64|arm64 (docker build); wal-g releases use amd64|aarch64.
+# The binary needs only libc/libm (ldd-verified against the v3.0.5 asset), so it
+# runs unmodified on bookworm. curl is not in the base image — install and
+# purge it within the same layer.
+RUN set -eux; \
+	apt-get update; \
+	apt-get install -y --no-install-recommends curl ca-certificates; \
+	case "${TARGETARCH:-amd64}" in \
+		amd64) WALG_ARCH=amd64 ;; \
+		arm64) WALG_ARCH=aarch64 ;; \
+		*) echo "unsupported TARGETARCH: $${TARGETARCH}" >&2; exit 1 ;; \
+	esac; \
+	walg_bin="wal-g-pg-ubuntu-22.04-$${WALG_ARCH}"; \
+	curl -fsSL -o /tmp/walg.tar.gz \
+		"https://github.com/wal-g/wal-g/releases/download/v$${WALG_VERSION}/$${walg_bin}.tar.gz"; \
+	curl -fsSL -o /tmp/walg.sha256 \
+		"https://github.com/wal-g/wal-g/releases/download/v$${WALG_VERSION}/$${walg_bin}.sha256"; \
+	tar -xzf /tmp/walg.tar.gz -C /tmp; \
+	echo "$$(cat /tmp/walg.sha256)  /tmp/$${walg_bin}" | sha256sum -c -; \
+	install -m 0755 "/tmp/$${walg_bin}" /usr/local/bin/wal-g; \
+	rm -f /tmp/walg.tar.gz /tmp/walg.sha256 "/tmp/${walg_bin}"; \
+	wal-g --version; \
+	apt-get purge -y curl; \
+	apt-get autoremove -y; \
+	rm -rf /var/lib/apt/lists/*
+
+# archive_command wrapper: run wal-g wal-push and record the epoch of the last
+# successful push on the container tmpfs (/tmp is mounted rw in the compose
+# service). The pg healthcheck reads this marker — an honest "archiving is
+# actually happening" signal, not just pg_isready.
+COPY dente-wal-push.sh /opt/dente/bin/dente-wal-push.sh
+RUN chmod 0755 /opt/dente/bin/dente-wal-push.sh

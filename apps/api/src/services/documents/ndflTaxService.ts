@@ -83,25 +83,42 @@ export class NdflInvalidDateRangeError extends Error {
 	}
 }
 
+/**
+ * Копейки из JSON-входа — только целые. Дробное значение — грязные данные:
+ * громкий отказ вместо тихого Math.round (мандат 8bm).
+ */
+function kopecksFromStrictNumber(value: number, field: string): bigint {
+	if (!Number.isInteger(value)) {
+		throw new Error(
+			`${field}: ожиданы целые копейки, получено дробное значение ${value}.`,
+		);
+	}
+	return BigInt(value);
+}
+
 const receiptItemLikeSchema = z.object({
 	id: z.string().optional(),
 	name: z.string().optional(),
 	category: z.string().optional(),
 	code804n: z.string().optional(),
-	amountKopecks: z.number().optional(),
+	// Копейки — только целые: дробное значение на входе НДФЛ-расчёта — грязные
+	// данные, а не повод для тихого округления (мандат 8bm).
+	amountKopecks: z.number().int().optional(),
 	amountRub: z.union([z.number(), z.string()]).optional(),
 	priceRub: z.number().optional(),
 	quantity: z.number().optional(),
 });
 
 const paymentSplitMetadataSchema = z.object({
-	amountKopecks: z.union([z.number(), z.bigint(), z.null()]).optional(),
+	amountKopecks: z
+		.union([z.number().int(), z.bigint(), z.null()])
+		.optional(),
 	serviceName: z.string().optional(),
 	category: z.string().optional(),
 	code804n: z.string().optional(),
-	code1AmountKopecks: z.number().optional(),
+	code1AmountKopecks: z.number().int().optional(),
 	code1AmountRub: z.number().optional(),
-	code2AmountKopecks: z.number().optional(),
+	code2AmountKopecks: z.number().int().optional(),
 	code2AmountRub: z.number().optional(),
 	items: z.array(receiptItemLikeSchema).optional(),
 	positions: z.array(receiptItemLikeSchema).optional(),
@@ -348,7 +365,7 @@ export class NdflTaxService {
 				typeof payMeta.amountKopecks === "bigint"
 					? payMeta.amountKopecks
 					: typeof payMeta.amountKopecks === "number"
-						? BigInt(Math.round(payMeta.amountKopecks))
+						? kopecksFromStrictNumber(payMeta.amountKopecks, "paymentSplitMetadata.amountKopecks")
 						: BigInt(parseKopecks(pay.amountRub));
 			const rawAmountKop = Number(rawAmountKopBi);
 
@@ -524,7 +541,7 @@ export class NdflTaxService {
 				for (const item of items) {
 					const itemKopBi =
 						typeof item.amountKopecks === "number"
-							? BigInt(Math.round(item.amountKopecks))
+							? kopecksFromStrictNumber(item.amountKopecks, "receiptItem.amountKopecks")
 							: item.amountRub != null
 								? BigInt(parseKopecks(item.amountRub))
 								: typeof item.priceRub === "number"

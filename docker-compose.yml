@@ -1,7 +1,13 @@
 services:
   # Database
   postgres:
-    image: postgres:16-alpine
+    # S61/D3: канон проекта — 100% реальный PostgreSQL 18 (GEMINI.md 8z/8wy;
+    # ci.yml сам гоняет тесты на postgres:18). Локальный файл отставал на PG16 —
+    # PG18-фичи (io_method, uuidv7(), OLD/NEW RETURNING) локально не проверялись.
+    # ВНИМАНИЕ: существующий volume postgres_data с данными PG16 на 18 не
+    # поднимется без pg_upgrade/pg_dump — для локальной проверки пересоздайте
+    # volume (docker compose down -v) или снимите дамп.
+    image: postgres:18-alpine
     container_name: dental-crm-postgres
     restart: unless-stopped
     environment:

@@ -14,8 +14,6 @@ import {
 	putInMemoryStorageCache,
 	removeIdbStorageFallback,
 	safeDeleteCookie,
-	safeGetCookie,
-	safeSetCookie,
 	saveIdbStorageFallback,
 } from "./memoryFallbackStore.js";
 import {
@@ -116,14 +114,18 @@ export function safeLocalStorageGetItem(key: string): string | null {
 }
 
 export function safeLocalStorageSetItem(key: string, value: string, immediate = false): boolean {
+	// S64: единственная копия токена — localStorage. JS-cookie (365 дней,
+	// без HttpOnly/Secure) и IndexedDB-дубль больше не пишутся — оба канала
+	// читаемы любым JS и расширяли surface-атаку без единого потребителя:
+	// сервер cookie-сессий не выдаёт, API-клиент шлёт токен заголовками из JS.
 	if (key === DENTE_STAFF_TOKEN_KEY) {
 		storageState.inMemoryStaffToken = value.trim();
-		safeSetCookie(DENTE_STAFF_TOKEN_KEY, storageState.inMemoryStaffToken, 365);
-		void saveIdbStorageFallback(DENTE_STAFF_TOKEN_KEY, storageState.inMemoryStaffToken);
+		safeDeleteCookie(DENTE_STAFF_TOKEN_KEY);
+		void removeIdbStorageFallback(DENTE_STAFF_TOKEN_KEY);
 	} else if (key === DENTE_CLINIC_TOKEN_KEY) {
 		storageState.inMemoryClinicToken = value.trim();
-		safeSetCookie(DENTE_CLINIC_TOKEN_KEY, storageState.inMemoryClinicToken, 365);
-		void saveIdbStorageFallback(DENTE_CLINIC_TOKEN_KEY, storageState.inMemoryClinicToken);
+		safeDeleteCookie(DENTE_CLINIC_TOKEN_KEY);
+		void removeIdbStorageFallback(DENTE_CLINIC_TOKEN_KEY);
 	}
 
 	// 1. Проверка на идентичность: исключаем паразитный дисковый I/O на HDD 5400 RPM, если значение не изменилось
@@ -234,15 +236,8 @@ export function readDenteStaffToken(): string {
 		return storageState.inMemoryStaffToken;
 	}
 	ensureTokenStorageListener();
-	let token = safeLocalStorageGetItem(DENTE_STAFF_TOKEN_KEY)?.trim() || "";
-	// Резервное восстановление из Cookie (Мандат 8e: гарантированное сохранение сессии)
-	if (!token) {
-		const cookieToken = safeGetCookie(DENTE_STAFF_TOKEN_KEY)?.trim() || "";
-		if (cookieToken) {
-			token = cookieToken;
-			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, token, true);
-		}
-	}
+	// S64: cookie-восстановление снесено — легаси-cookie токена сносится при записи токена.
+	const token = safeLocalStorageGetItem(DENTE_STAFF_TOKEN_KEY)?.trim() || "";
 	if (token) {
 		storageState.inMemoryStaffToken = token;
 	}
@@ -258,15 +253,8 @@ export function readDenteClinicToken(): string {
 		return storageState.inMemoryClinicToken;
 	}
 	ensureTokenStorageListener();
-	let token = safeLocalStorageGetItem(DENTE_CLINIC_TOKEN_KEY)?.trim() || "";
-	// Резервное восстановление из Cookie (Мандат 8e: гарантированное сохранение сессии)
-	if (!token) {
-		const cookieToken = safeGetCookie(DENTE_CLINIC_TOKEN_KEY)?.trim() || "";
-		if (cookieToken) {
-			token = cookieToken;
-			safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, token, true);
-		}
-	}
+	// S64: cookie-восстановление снесено — легаси-cookie токена сносится при записи токена.
+	const token = safeLocalStorageGetItem(DENTE_CLINIC_TOKEN_KEY)?.trim() || "";
 	if (token) {
 		storageState.inMemoryClinicToken = token;
 	}

@@ -1,6 +1,8 @@
 /**
- * Тест сессионной стойкости: токены дублируются в cookies и восстанавливаются
- * при очистке localStorage (Мандат 8e / защита от выкидывания из аккаунта).
+ * Тест сессионной безопасности (S64): токен хранится ЕДИНСТВЕННОЙ копией в
+ * localStorage. JS-cookie токенов запрещены (XSS-кража сессии, 365 дней без
+ * HttpOnly/Secure в легаси-сборках), IndexedDB-дубль не пишется. Легаси-cookie,
+ * оставшаяся от прежних сборок, активно сносится при чтении/записи токена.
  */
 
 import assert from "node:assert/strict";
@@ -19,7 +21,7 @@ import {
 	clearInMemoryStorageCache,
 } from "../lib/safeLocalStorage.js";
 
-describe("Session Persistence: Cookies + LocalStorage Dual-Tier", () => {
+describe("Session Security: Single-Tier Token Storage, No JS-Cookie Duplication (S64)", () => {
 	// Имитируем окружение браузера с document.cookie
 	let mockCookieStore = "";
 
@@ -54,7 +56,7 @@ describe("Session Persistence: Cookies + LocalStorage Dual-Tier", () => {
 		});
 	});
 
-	it("safeSetCookie, safeGetCookie и safeDeleteCookie корректно сохраняют и читают куки", () => {
+	it("safeSetCookie, safeGetCookie и safeDeleteCookie корректно работают для не-токеновых ключей", () => {
 		safeSetCookie("test_cookie", "secret_value_123");
 		assert.equal(safeGetCookie("test_cookie"), "secret_value_123");
 
@@ -62,48 +64,53 @@ describe("Session Persistence: Cookies + LocalStorage Dual-Tier", () => {
 		assert.equal(safeGetCookie("test_cookie"), null);
 	});
 
-	it("при записи DENTE_CLINIC_TOKEN_KEY токен попадает и в localStorage, и в document.cookie", () => {
+	it("запись staff/clinic токена НЕ создаёт JS-cookie — единственная копия в localStorage", () => {
 		safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, "clinic-token-xyz-777", true);
 
-		// Проверяем куку
-		assert.equal(safeGetCookie(DENTE_CLINIC_TOKEN_KEY), "clinic-token-xyz-777");
+		assert.equal(safeGetCookie(DENTE_CLINIC_TOKEN_KEY), null);
+		assert.equal(mockCookieStore.includes("dente_clinic_token"), false);
 		assert.equal(readDenteClinicToken(), "clinic-token-xyz-777");
+
+		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "staff-token-xyz-777", true);
+		assert.equal(safeGetCookie(DENTE_STAFF_TOKEN_KEY), null);
+		assert.equal(mockCookieStore.includes("dente_staff_token"), false);
+		assert.equal(readDenteStaffToken(), "staff-token-xyz-777");
 	});
 
-	it("если localStorage очистился (например, чистка кэша браузером), readDenteClinicToken восстанавливает токен из Cookie", () => {
-		// Записываем токен
-		safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, "resilient-clinic-token", true);
-		assert.equal(safeGetCookie(DENTE_CLINIC_TOKEN_KEY), "resilient-clinic-token");
+	it("легаси-cookie токена от прежней сборки сносится при чтении через cookie-канал", () => {
+		// Симулируем легаси-состояние: cookie записана напрямую, минуя guard
+		mockCookieStore = `${DENTE_STAFF_TOKEN_KEY}=legacy-staff-token; ${DENTE_CLINIC_TOKEN_KEY}=legacy-clinic-token`;
 
-		// Очищаем in-memory и localStorage, но кука остается
-		clearInMemoryStorageCache();
-		resetInMemoryAuthTokens();
-		if (typeof globalThis.localStorage !== "undefined") {
-			globalThis.localStorage.removeItem(DENTE_CLINIC_TOKEN_KEY);
-		}
-
-		// readDenteClinicToken обязан восстановить токен из cookie!
-		const recovered = readDenteClinicToken();
-		assert.equal(recovered, "resilient-clinic-token");
+		// Чтение через safeGetCookie обязано снести легаси-куку и не вернуть токен
+		assert.equal(safeGetCookie(DENTE_STAFF_TOKEN_KEY), null);
+		assert.equal(mockCookieStore.includes("dente_staff_token"), false);
+		assert.equal(safeGetCookie(DENTE_CLINIC_TOKEN_KEY), null);
+		assert.equal(mockCookieStore.includes("dente_clinic_token"), false);
 	});
 
-	it("если localStorage очистился, readDenteStaffToken восстанавливает токен сотрудника из Cookie", () => {
+	it("запись токена через safeSetCookie отказана и сносит легаси-куку", () => {
+		mockCookieStore = `${DENTE_CLINIC_TOKEN_KEY}=legacy-token`;
+
+		const written = safeSetCookie(DENTE_CLINIC_TOKEN_KEY, "fresh-evil-token");
+		assert.equal(written, false);
+		assert.equal(mockCookieStore.includes("dente_clinic_token"), false);
+	});
+
+	it("токен читается из localStorage после очистки in-memory кэша (без cookie-фолбэка)", () => {
 		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "resilient-staff-token", true);
-		assert.equal(safeGetCookie(DENTE_STAFF_TOKEN_KEY), "resilient-staff-token");
+		safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, "resilient-clinic-token", true);
 
 		clearInMemoryStorageCache();
 		resetInMemoryAuthTokens();
 		if (typeof globalThis.localStorage !== "undefined") {
-			globalThis.localStorage.removeItem(DENTE_STAFF_TOKEN_KEY);
+			// localStorage жив — токены восстанавливаются из него
+			assert.equal(readDenteStaffToken(), "resilient-staff-token");
+			assert.equal(readDenteClinicToken(), "resilient-clinic-token");
 		}
-
-		const recovered = readDenteStaffToken();
-		assert.equal(recovered, "resilient-staff-token");
 	});
 
-	it("при явном safeLocalStorageRemoveItem токен удаляется и из localStorage, и из cookies", () => {
+	it("явный safeLocalStorageRemoveItem не оставляет cookie-хвостов токена", () => {
 		safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, "token-to-delete", true);
-		assert.equal(safeGetCookie(DENTE_CLINIC_TOKEN_KEY), "token-to-delete");
 
 		safeLocalStorageRemoveItem(DENTE_CLINIC_TOKEN_KEY);
 		assert.equal(safeGetCookie(DENTE_CLINIC_TOKEN_KEY), null);

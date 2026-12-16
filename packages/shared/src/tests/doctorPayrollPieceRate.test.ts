@@ -274,13 +274,12 @@ describe("Doctor & Staff Piece-Rate Payroll Engine", () => {
 		assert.equal(res.grossPayoutBeforeTaxKop, res.ndfl13TaxKop + res.netPayoutToDoctorKop);
 	});
 
-	it("1.8 Progressive NDFL (13% up to 5M RUB, 15% above) per Art. 224 & Art. 225 p. 6 Tax Code RF", () => {
-		// Scenario A: Payout straddles the 5,000,000 RUB (500,000,000 kop) threshold in a single period
-		// Gross payout before tax: 6,000,000 RUB (600,000,000 kop)
-		// First 5,000,000 RUB @ 13% = 650,000 RUB (65,000,000 kop)
-		// Remaining 1,000,000 RUB @ 15% = 150,000 RUB (15,000,000 kop)
-		// Total tax = 800,000 RUB (80,000,000 kop)
-		// Net to doctor = 5,200,000 RUB (520,000,000 kop)
+	it("1.8 Progressive NDFL (2025 scale: 13/15/18/20/22 per Art. 224 p. 1.1) with whole-ruble rounding per Art. 225 p. 6 Tax Code RF", () => {
+		// Scenario A: Payout crosses the 2025 progressive tiers in a single period
+		// Gross payout before tax: 7,500,000 RUB (750,000,000 kop)
+		// 2025 scale (176-ФЗ): 2.4M @ 13% = 312,000 RUB; (5M - 2.4M) @ 15% = 390,000 RUB;
+		// (7.5M - 5M) @ 18% = 450,000 RUB. Total tax = 1,152,000 RUB (115,200,000 kop)
+		// Net to doctor = 6,348,000 RUB (634,800,000 kop)
 		const servicesStraddle: DoctorCompletedServiceItem[] = [
 			{
 				id: "srv-top-1",
@@ -309,17 +308,17 @@ describe("Doctor & Staff Piece-Rate Payroll Engine", () => {
 		// KPI bonus: Tier 1 (+5%) on 30M -> 5% of 30M = 1,500,000 RUB -> Gross = 7,500,000 RUB (750,000,000 kop)
 		assert.equal(resStraddle.grossPayoutBeforeTaxKop, 750000000);
 		assert.equal(resStraddle.isProgressiveTaxApplied, true);
-		// 5M @ 13% = 650,000 RUB (65,000,000 kop)
-		assert.equal(resStraddle.ndfl13TaxKop, 65000000);
-		// 2.5M @ 15% = 375,000 RUB (37,500,000 kop)
-		assert.equal(resStraddle.ndfl15TaxKop, 37500000);
-		// Total tax: 650,000 + 375,000 = 1,025,000 RUB (102,500,000 kop)
-		assert.equal(resStraddle.ndflTaxKop, 102500000);
-		// Net to doctor: 7,500,000 - 1,025,000 = 6,475,000 RUB (647,500,000 kop)
-		assert.equal(resStraddle.netPayoutToDoctorKop, 647500000);
+		// Base-tier portion (first 2.4M of gross) @ 13% = 312,000 RUB (31,200,000 kop)
+		assert.equal(resStraddle.ndfl13TaxKop, 31200000);
+		// Progressive tiers (15/18/20/22 above 2.4M): 1,152,000 - 312,000 = 840,000 RUB (84,000,000 kop)
+		assert.equal(resStraddle.ndfl15TaxKop, 84000000);
+		// Total tax: 312,000 + 390,000 + 450,000 = 1,152,000 RUB (115,200,000 kop)
+		assert.equal(resStraddle.ndflTaxKop, 115200000);
+		// Net to doctor: 7,500,000 - 1,152,000 = 6,348,000 RUB (634,800,000 kop)
+		assert.equal(resStraddle.netPayoutToDoctorKop, 634800000);
 
 		// Scenario B: Doctor already had 5,000,000 RUB YTD cumulative gross income
-		// Every ruble in this new period is taxed strictly at 15%
+		// Every ruble of this payout lands in the 18% tier (5M–20M) of the 2025 scale
 		const resAlreadyAbove = calculateDoctorPeriodPayroll({
 			doctorId: "doc-already-above",
 			doctorName: "Д-р Высокодоходный В. Д.",
@@ -346,10 +345,10 @@ describe("Doctor & Staff Piece-Rate Payroll Engine", () => {
 		assert.equal(resAlreadyAbove.grossPayoutBeforeTaxKop, 12000000);
 		assert.equal(resAlreadyAbove.isProgressiveTaxApplied, true);
 		assert.equal(resAlreadyAbove.ndfl13TaxKop, 0);
-		// 15% of 120,000 = 18,000 RUB (1,800,000 kop)
-		assert.equal(resAlreadyAbove.ndfl15TaxKop, 1800000);
-		assert.equal(resAlreadyAbove.ndflTaxKop, 1800000);
-		assert.equal(resAlreadyAbove.netPayoutToDoctorKop, 10200000); // 102,000 RUB
+		// 18% of 120,000 (marginal on YTD diff) = 21,600 RUB (2,160,000 kop)
+		assert.equal(resAlreadyAbove.ndfl15TaxKop, 2160000);
+		assert.equal(resAlreadyAbove.ndflTaxKop, 2160000);
+		assert.equal(resAlreadyAbove.netPayoutToDoctorKop, 9840000); // 98,400 RUB
 	});
 
 	it("1.9 Protects general clinic overhead consumables (gloves, napkins, saliva ejectors) from doctor salary deduction", () => {

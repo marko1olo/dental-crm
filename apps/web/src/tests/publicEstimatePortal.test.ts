@@ -16,24 +16,24 @@ describe("PublicEstimatePortal - Financial Totals, Discounts & 2FA Hashing", () 
 			title: "КЛКТ",
 			tooth_number: null,
 			quantity: 1,
-			unit_price_rub: 4500,
-			line_total_rub: 4500,
-			discount_rub: 0,
-			net_line_total_rub: 4500,
+			unit_price_kopecks: 450_000,
+			line_total_kopecks: 450_000,
+			discount_kopecks: 0,
+			net_line_total_kopecks: 450_000,
 		};
-		assert.equal(calculateEstimateItemNet(itemWithoutDiscount), 4500);
+		assert.equal(calculateEstimateItemNet(itemWithoutDiscount), 450_000);
 
 		const itemWithDiscount: PublicEstimateItem = {
 			id: "i2",
 			title: "Коронка ZrO2",
 			tooth_number: 16,
 			quantity: 2,
-			unit_price_rub: 25000,
-			line_total_rub: 50000,
-			discount_rub: 5000,
-			net_line_total_rub: 45000,
+			unit_price_kopecks: 2_500_000,
+			line_total_kopecks: 5_000_000,
+			discount_kopecks: 500_000,
+			net_line_total_kopecks: 4_500_000,
 		};
-		assert.equal(calculateEstimateItemNet(itemWithDiscount), 45000);
+		assert.equal(calculateEstimateItemNet(itemWithDiscount), 4_500_000);
 	});
 
 	it("calculates multi-item estimate subtotal, discount and grand total", () => {
@@ -43,37 +43,37 @@ describe("PublicEstimatePortal - Financial Totals, Discounts & 2FA Hashing", () 
 				title: "Консультация",
 				tooth_number: null,
 				quantity: 1,
-				unit_price_rub: 2000,
-				line_total_rub: 2000,
-				discount_rub: 500,
-				net_line_total_rub: 1500,
+				unit_price_kopecks: 200_000,
+				line_total_kopecks: 200_000,
+				discount_kopecks: 50_000,
+				net_line_total_kopecks: 150_000,
 			},
 			{
 				id: "i2",
 				title: "Пломбирование",
 				tooth_number: 24,
 				quantity: 2,
-				unit_price_rub: 7000,
-				line_total_rub: 14000,
-				discount_rub: 1000,
-				net_line_total_rub: 13000,
+				unit_price_kopecks: 700_000,
+				line_total_kopecks: 1_400_000,
+				discount_kopecks: 100_000,
+				net_line_total_kopecks: 1_300_000,
 			},
 		];
 
 		const totals = calculateEstimateTotals(items);
-		assert.equal(totals.subtotal, 16000);
-		assert.equal(totals.discount, 1500);
-		assert.equal(totals.total, 14500);
+		assert.equal(totals.subtotal, 1_600_000);
+		assert.equal(totals.discount, 150_000);
+		assert.equal(totals.total, 1_450_000);
 	});
 
 	it("generates deterministic tamper-proof SHA-256 document signature hash", () => {
 		const estimate = {
 			id: "est-123",
 			estimate_number: "СМ-2026/001",
-			total_rub: 14500,
+			total_kopecks: 1_450_000,
 			items: [
-				{ id: "i1", net_line_total_rub: 1500 },
-				{ id: "i2", net_line_total_rub: 13000 },
+				{ id: "i1", net_line_total_kopecks: 150_000 },
+				{ id: "i2", net_line_total_kopecks: 1_300_000 },
 			],
 		};
 
@@ -92,7 +92,7 @@ describe("PublicEstimatePortal - Financial Totals, Discounts & 2FA Hashing", () 
 		// Any modification changes hash
 		const tamperedEstimate = {
 			...estimate,
-			total_rub: 10000,
+			total_kopecks: 1_000_000,
 		};
 		const tamperedHash = computeEstimateDocumentHash(tamperedEstimate, sig);
 		assert.notEqual(hash1, tamperedHash);
