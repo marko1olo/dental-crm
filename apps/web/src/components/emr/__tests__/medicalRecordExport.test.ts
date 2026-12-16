@@ -337,7 +337,7 @@ describe("Medical Record Document Generators", () => {
 	});
 
 	it("escapes HTML and XML special characters safely", () => {
-		assert.equal(escapeHtml("<script>alert('XSS')&\"test\"</script>"), "&lt;script&gt;alert(&#039;XSS&#039;)&amp;&quot;test&quot;&lt;/script&gt;");
+		assert.equal(escapeHtml("<script>alert('XSS')&\"test\"</script>"), "&lt;script&gt;alert(&#39;XSS&#39;)&amp;&quot;test&quot;&lt;/script&gt;");
 		assert.equal(escapeXml("<tag attr=\"val\" & 'x'>"), "&lt;tag attr=&quot;val&quot; &amp; &apos;x&apos;&gt;");
 	});
 });
