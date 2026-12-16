@@ -190,8 +190,8 @@ describe("Сохранение клинических настроек врач�
 				defaultVisitDuration: 45,
 				favoriteAnesthetic: "articaine_100k",
 				favoriteNeedleType: "septoject_27g_long",
-				favoriteImplantSystem: "implant_osstem_tsiii",
-				favoriteBoneMaterial: "bone_bio_oss_spongiosa",
+				favoriteImplantSystem: "implant_osstem",
+				favoriteBoneMaterial: "bone_bio_oss",
 			},
 		};
 
