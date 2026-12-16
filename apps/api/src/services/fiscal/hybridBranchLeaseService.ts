@@ -20,6 +20,7 @@ import { familyGroups } from "../../db/schema/patientsSchema/loyaltyModules/fami
 import {
 	branchDepositEscrowReserves,
 	branchOfflineLeases,
+	type BranchOfflineLeaseRow,
 } from "../../db/schema/v3F1F2FiscalAndFleet.js";
 
 interface LeaseKeypairBundle {
@@ -90,6 +91,70 @@ export function verifyBranchLeaseSignature(params: {
 		pubKey,
 		Buffer.from(params.signatureB64, "base64"),
 	);
+}
+
+export type LeaseSignatureIntegrityCheck =
+	| { readonly intact: true }
+	| { readonly intact: false; readonly reason: string };
+
+/**
+ * Rebuilds the canonical signing payload from the persisted lease row plus its
+ * escrow reserves, then re-verifies both the payload SHA-256 and the stored
+ * Ed25519 signature. Called on the money-moving path (settle) so a lease row
+ * tampered in the database cannot silently move family/deposit money.
+ */
+export function verifyPersistedBranchLeaseRecord(params: {
+	readonly lease: BranchOfflineLeaseRow;
+	readonly escrowReserves: ReadonlyArray<{
+		readonly walletSourceType: string;
+		readonly walletId: string;
+		readonly offlineSpendReserveKopecks: bigint | number;
+	}>;
+	readonly publicKeyPem?: string | undefined;
+}): LeaseSignatureIntegrityCheck {
+	// Same deterministic order as the issuing path: escrow requests are sorted
+	// by walletId before reserves are written, so a stable sort reproduces the
+	// exact signed payload from DB rows.
+	const orderedReserves = [...params.escrowReserves].sort((a, b) =>
+		a.walletId.localeCompare(b.walletId),
+	);
+	const canonicalPayload = buildCanonicalLeaseSigningPayload({
+		leaseId: params.lease.id,
+		organizationId: params.lease.organizationId,
+		clinicId: params.lease.clinicId,
+		deviceId: params.lease.deviceId,
+		legalInn: params.lease.legalInn,
+		leaseEpoch: params.lease.leaseEpoch,
+		issuedAtIso: params.lease.issuedAt.toISOString(),
+		expiresAtIso: params.lease.expiresAt.toISOString(),
+		maxOfflineReceipts: params.lease.maxOfflineReceipts,
+		escrowReserves: orderedReserves.map((r) => ({
+			walletSourceType: r.walletSourceType,
+			walletId: r.walletId,
+			reserveKopecks: Number(r.offlineSpendReserveKopecks),
+		})),
+	});
+	const recomputedSha256 = createHash("sha256")
+		.update(canonicalPayload, "utf8")
+		.digest("hex");
+	if (recomputedSha256 !== params.lease.payloadSha256) {
+		return {
+			intact: false,
+			reason: "payload_sha256 mismatch: the persisted lease payload was modified after signing",
+		};
+	}
+	const signatureValid = verifyBranchLeaseSignature({
+		canonicalPayload,
+		signatureB64: params.lease.ed25519SignatureB64,
+		publicKeyPem: params.publicKeyPem,
+	});
+	if (!signatureValid) {
+		return {
+			intact: false,
+			reason: "ed25519 signature does not verify under the lease signing key",
+		};
+	}
+	return { intact: true };
 }
 
 export class HybridBranchLeaseError extends Error {
@@ -462,6 +527,36 @@ export async function settleBranchOfflineLeaseInTx(
 			"LEASE_NOT_FOUND",
 			`Offline lease ${request.leaseId} not found`,
 			404,
+		);
+	}
+
+	// Signature integrity before ANY money moves: a lease row tampered in DB
+	// (amounts, dates, signature) must fail loudly instead of settling against
+	// escrow reserves it was never signed for.
+	const persistedReservesForIntegrity = await tx
+		.select({
+			walletSourceType: branchDepositEscrowReserves.walletSourceType,
+			walletId: branchDepositEscrowReserves.walletId,
+			offlineSpendReserveKopecks:
+				branchDepositEscrowReserves.offlineSpendReserveKopecks,
+		})
+		.from(branchDepositEscrowReserves)
+		.where(
+			and(
+				eq(branchDepositEscrowReserves.leaseId, lease.id),
+				eq(branchDepositEscrowReserves.organizationId, organizationId),
+			),
+		)
+		.orderBy(asc(branchDepositEscrowReserves.id));
+	const leaseIntegrity = verifyPersistedBranchLeaseRecord({
+		lease,
+		escrowReserves: persistedReservesForIntegrity,
+	});
+	if (!leaseIntegrity.intact) {
+		throw new HybridBranchLeaseError(
+			"LEASE_SIGNATURE_INVALID",
+			`Offline lease ${lease.id} failed signature integrity check: ${leaseIntegrity.reason}`,
+			409,
 		);
 	}
 

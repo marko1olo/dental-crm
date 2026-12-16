@@ -12,15 +12,15 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1651,
-	"uniquePaths": 1429,
+	"totalOperations": 1652,
+	"uniquePaths": 1430,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
 		"tenant_query": 493,
 		"tenant_mutation": 599,
-		"stream_route": 305,
+		"stream_route": 307,
 		"public_route": 221,
-		"webhook_route": 30,
+		"webhook_route": 29,
 		"websocket_upgrade": 3,
 		"raw_http": 0
 	}
@@ -404,7 +404,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "portal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "delete_api_pricelist_by_serviceIdby",
@@ -683,7 +683,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "accounting",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -1019,7 +1019,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "analytics",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -1047,7 +1047,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "analytics",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -1089,7 +1089,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "analytics",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -1131,7 +1131,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "analytics",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -3077,7 +3077,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "fleet",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -3274,7 +3274,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "get_api_imaging_chunks_by_uploadIdby",
@@ -3553,7 +3553,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "insurance",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -4365,7 +4365,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "loyalty",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -4673,7 +4673,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "medlegal",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -4687,7 +4687,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "medlegal",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -4771,7 +4771,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "medlegal",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -4883,7 +4883,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "migration",
 		"hasParams": true,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -5135,7 +5135,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "network",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -5149,7 +5149,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "network",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -5303,7 +5303,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "network",
 		"hasParams": true,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -5317,7 +5317,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "network",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -5331,7 +5331,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "network",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -5443,7 +5443,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "open",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -5457,7 +5457,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "open",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -5471,7 +5471,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "open",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -7459,7 +7459,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "revenue",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -7501,7 +7501,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "revenue",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -7515,7 +7515,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "revenue",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -7598,6 +7598,20 @@ export const DENTE_API_OPERATIONS = [
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "sberbank",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_sbp_status_by_idby",
+		"method": "GET",
+		"path": "/api/sbp/status/{id}",
+		"factoryKind": "stream_route",
+		"permission": "finance.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "sbp",
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
@@ -7809,7 +7823,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "security",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -8397,7 +8411,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "supply",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -8411,7 +8425,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "supply",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -8425,7 +8439,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "supply",
 		"hasParams": false,
-		"hasQuery": true,
+		"hasQuery": false,
 		"hasBody": false
 	},
 	{
@@ -9854,7 +9868,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_agent_mcp_servers_by_slugby",
@@ -9868,7 +9882,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_agent_rules_by_ruleIdby",
@@ -9882,7 +9896,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_agent_scheduled_tasks_by_taskIdby",
@@ -9896,7 +9910,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_agent_skills_by_slugby",
@@ -9910,7 +9924,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_analytics_curators_stage",
@@ -9938,7 +9952,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "analytics",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_appointments_by_appointmentIdby",
@@ -10008,7 +10022,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "cashbox",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_clinical_implants_checkpoints_by_idby",
@@ -10022,7 +10036,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "clinical",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_clinical_rules_by_ruleIdby",
@@ -10190,7 +10204,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_lab_exchange_partner_orders_by_orderIdby_stage",
@@ -10204,7 +10218,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_lab_exchange_partners_by_partnerIdby",
@@ -10218,7 +10232,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_lab_orders_batch_status",
@@ -10330,7 +10344,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_migration_media_backfill_by_jobIdby",
@@ -10442,7 +10456,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "platform",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_portal_appointments_by_idby_cancel",
@@ -10540,7 +10554,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "security",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_settings_branding",
@@ -10568,7 +10582,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "supply",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "patch_api_tasks_by_idby",
@@ -10694,7 +10708,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "accounting",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_acquiring_payments",
@@ -10764,7 +10778,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_chat",
@@ -10792,7 +10806,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_configurator_preview_diff",
@@ -10806,7 +10820,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_configurator_rollback",
@@ -10820,7 +10834,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_dismiss_nudge",
@@ -10848,7 +10862,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_mcp_by_slugby_call",
@@ -10862,7 +10876,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_mcp_by_slugby_discover",
@@ -10904,7 +10918,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_mcp_servers",
@@ -10918,7 +10932,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_offload_research",
@@ -10988,7 +11002,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_scheduled_tasks",
@@ -11002,7 +11016,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_scheduled_tasks_by_taskIdby_run",
@@ -11044,7 +11058,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_skills_by_slugby_run_script",
@@ -11086,7 +11100,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_undo_by_undoBatchIdby",
@@ -11100,7 +11114,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_undo_by_undoBatchIdby_items_by_ledgerItemIdby",
@@ -11114,7 +11128,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_agent_validate_key",
@@ -11156,7 +11170,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ai",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_ai_parse_dictation",
@@ -11240,7 +11254,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ai",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_ai_treatment_plan_synthesize_3tier",
@@ -11254,7 +11268,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ai",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_ai_treatment_plan_validate_and_comment",
@@ -11268,7 +11282,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ai",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_ai_visit_flow",
@@ -11282,7 +11296,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ai",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_ai_visit_note_draft",
@@ -11296,7 +11310,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ai",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_analytics_fraud_audit_scan",
@@ -11310,7 +11324,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "analytics",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_analytics_rebooking_conversion",
@@ -11338,7 +11352,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "analytics",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_anesthesia_logs",
@@ -11677,20 +11691,6 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
-		"operationId": "post_api_billing_sbp_webhook",
-		"method": "POST",
-		"path": "/api/billing/sbp/webhook",
-		"factoryKind": "webhook_route",
-		"permission": null,
-		"idempotency": null,
-		"deprecated": false,
-		"duplicateOf": null,
-		"tag": "billing",
-		"hasParams": false,
-		"hasQuery": false,
-		"hasBody": false
-	},
-	{
 		"operationId": "post_api_bots_chats_by_senderIdby_book_appointment",
 		"method": "POST",
 		"path": "/api/bots/chats/{senderId}/book-appointment",
@@ -11870,7 +11870,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "cashbox",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_cashbox_patients_by_patientIdby_advance_credit",
@@ -11940,7 +11940,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "cashbox",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_cashbox_shift_close",
@@ -11982,7 +11982,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "cashbox",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_cashbox_shifts_by_idby_handover_discrepancy",
@@ -11996,7 +11996,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "cashbox",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_cashbox_transactions_by_idby_retry_fiscalize",
@@ -12094,7 +12094,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "clinical",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_clinical_implants_by_installationIdby_isq",
@@ -12122,7 +12122,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "clinical",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_clinical_phase_completions",
@@ -12486,7 +12486,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "corporate-contracts",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_corporate_contracts_by_idby_members",
@@ -12500,7 +12500,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "corporate-contracts",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_corporate_contracts_by_idby_monthly_act",
@@ -12514,7 +12514,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "corporate-contracts",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_corporate_contracts_by_idby_settle_copay",
@@ -12528,7 +12528,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "corporate-contracts",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_currency_consolidate",
@@ -12542,7 +12542,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "currency",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_currency_exchange_snapshots",
@@ -12556,7 +12556,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "currency",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_demo_ephemeral_session",
@@ -13312,7 +13312,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "fiscal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_fiscal_sagas_by_sagaIdby_probe_fn",
@@ -13326,7 +13326,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "fiscal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_fiscal_sbp_status",
@@ -13354,7 +13354,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "fiscal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_fiscal_validate",
@@ -13396,7 +13396,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "fleet",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_fleet_nodes",
@@ -13410,7 +13410,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "fleet",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_fleet_restore_drill_run",
@@ -13424,7 +13424,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "fleet",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_fleet_upgrade_events",
@@ -13438,7 +13438,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "fleet",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_g_by_shortCodeby",
@@ -13480,7 +13480,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "gnathology",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_hardware_devices",
@@ -13578,7 +13578,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_cbct_background_slicer_propose",
@@ -13592,7 +13592,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_cbct_by_studyIdby_surgical_guide_send_to_lab",
@@ -13606,7 +13606,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_cbct_endo_critic",
@@ -13620,7 +13620,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_cbct_implant_critic",
@@ -13634,7 +13634,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_cbct_initial_scout",
@@ -13648,7 +13648,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_cbct_multi_implant_critic",
@@ -13662,7 +13662,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_cbct_opg_multimodal_batch",
@@ -13676,7 +13676,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_cbct_sinus_gbr_assess",
@@ -13690,7 +13690,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_cbct_sinus_gbr_critic",
@@ -13704,7 +13704,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_imaging_chunks_by_uploadIdby_complete",
@@ -14418,7 +14418,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "insurance",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_insurance_dms_registries",
@@ -14432,7 +14432,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "insurance",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_insurance_dms_registries_by_registryIdby_items",
@@ -14446,7 +14446,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "insurance",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_insurance_dms_registries_by_registryIdby_mee_defects",
@@ -14460,7 +14460,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "insurance",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_insurance_dms_registries_by_registryIdby_reconcile",
@@ -14474,7 +14474,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "insurance",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_insurance_dms_registries_by_registryIdby_submit",
@@ -14530,7 +14530,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "insurance",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_insurance_pre_auth_request",
@@ -14656,7 +14656,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "integrations",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_integrations_calendar_sync_config",
@@ -15244,7 +15244,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_lab_exchange_acts_by_actIdby_reconcile_payment",
@@ -15258,7 +15258,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_lab_exchange_acts_generate",
@@ -15272,7 +15272,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_lab_exchange_orders_by_orderIdby_cad_stream",
@@ -15300,7 +15300,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_lab_exchange_partner_orders_by_orderIdby_cad_stream",
@@ -15328,7 +15328,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_lab_exchange_partners",
@@ -15342,7 +15342,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_lab_exchange_partners_by_partnerIdby_tokens",
@@ -15356,7 +15356,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "lab-exchange",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_lab_exchange_sla_alerts_scan",
@@ -15594,7 +15594,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "licensing",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_loyalty_abonements",
@@ -15608,7 +15608,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "loyalty",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_loyalty_abonements_by_idby_redeem",
@@ -15622,7 +15622,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "loyalty",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_loyalty_abonements_by_idby_refund",
@@ -15636,7 +15636,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "loyalty",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_loyalty_accrue",
@@ -16042,7 +16042,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_documents_by_idby_freeze",
@@ -16070,7 +16070,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_egisz_dss_sign",
@@ -16084,7 +16084,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_emk_copy_requests",
@@ -16098,7 +16098,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_emk_copy_requests_by_idby_issue",
@@ -16140,7 +16140,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_orthodontics_handover_acts",
@@ -16154,7 +16154,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_pdn_compliance_destruction_acts",
@@ -16168,7 +16168,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_pdn_compliance_generate_lna",
@@ -16182,7 +16182,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_pdn_compliance_incidents",
@@ -16196,7 +16196,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_pep_agreement",
@@ -16210,7 +16210,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_reclamations_by_idby_formal_response",
@@ -16224,7 +16224,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_reclamations_by_idby_vkk_invitation",
@@ -16238,7 +16238,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_signing_packets",
@@ -16252,7 +16252,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_tax_deductions_batch_prepare",
@@ -16266,7 +16266,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_tax_deductions_by_idby_correct",
@@ -16280,7 +16280,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_tax_deductions_by_idby_export_tks_zip",
@@ -16294,7 +16294,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_medlegal_vkk_audits_generate",
@@ -16308,7 +16308,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "medlegal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_messengers_test_connection",
@@ -16350,7 +16350,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_migration_bundles_by_bundleIdby_clarify",
@@ -16364,7 +16364,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_migration_bundles_by_bundleIdby_execute",
@@ -16378,7 +16378,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_migration_bundles_by_bundleIdby_ingest_stream",
@@ -16406,7 +16406,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_migration_bundles_by_bundleIdby_merge_secondary",
@@ -16420,7 +16420,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_migration_bundles_by_bundleIdby_probe",
@@ -16434,7 +16434,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_migration_bundles_by_bundleIdby_quarantine_resolve",
@@ -16448,7 +16448,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_migration_bundles_by_bundleIdby_revenue_audit",
@@ -16476,7 +16476,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_migration_bundles_by_bundleIdby_sources",
@@ -16490,7 +16490,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_migration_bundles_by_bundleIdby_upload",
@@ -16658,7 +16658,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_network_clearing_warranty_remake_recharge",
@@ -16686,7 +16686,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_network_franchise_emr_consents_by_idby_revoke",
@@ -16756,7 +16756,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_network_lan_standby_promote",
@@ -16770,7 +16770,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_network_lan_standby_register",
@@ -16784,7 +16784,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_network_mesh_auto_join_rotate",
@@ -16854,7 +16854,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_network_stock_transfers_by_idby_dispatch",
@@ -16868,7 +16868,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_network_stock_transfers_by_idby_receive",
@@ -16882,7 +16882,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_odontogram_status",
@@ -17022,7 +17022,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ortho",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_ortho_courses_by_idby_milestones_by_milestoneIdby_complete",
@@ -17036,7 +17036,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ortho",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_ortho_courses_by_idby_terminate_zozpp_execute",
@@ -17050,7 +17050,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ortho",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_ortho_courses_by_idby_terminate_zozpp_preview",
@@ -17064,7 +17064,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "ortho",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_orthodontics_by_patientIdby_activations",
@@ -17078,7 +17078,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "orthodontics",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_orthodontics_by_patientIdby_ceph_analyses",
@@ -17092,7 +17092,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "orthodontics",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_orthodontics_by_patientIdby_ceph_critic",
@@ -17120,7 +17120,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "orthodontics",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_orthodontics_remote_inbox_by_checkinIdby_verdict",
@@ -17176,7 +17176,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "patients",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_patients_by_patientIdby_archive",
@@ -17344,7 +17344,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "patients",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_patients_by_patientIdby_reclamations_by_reclamationIdby_vkk_invitation",
@@ -17358,7 +17358,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "patients",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_patients_by_patientIdby_tickets",
@@ -17680,7 +17680,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "periodontogram",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_periodontogram_patients_by_patientIdby_draft",
@@ -17806,7 +17806,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "platform",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_platform_webhooks",
@@ -17820,7 +17820,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "platform",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_platform_webhooks_by_idby_deliveries_by_deliveryIdby_retry",
@@ -17974,7 +17974,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "portal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_portal_by_clinicSlugby_push_subscribe",
@@ -17988,7 +17988,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "portal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_portal_by_clinicSlugby_push_unsubscribe",
@@ -18002,7 +18002,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "portal",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_portal_consents_by_consentIdby_sign",
@@ -18114,7 +18114,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "portal",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_portal_payments_confirm_sbp",
@@ -18646,7 +18646,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "public",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_public_signing_packets_by_tokenby_send_otp",
@@ -19108,7 +19108,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "revenue",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_revenue_calls_by_analysisIdby_rescue",
@@ -19122,7 +19122,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "revenue",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_revenue_curator_brief_by_planIdby",
@@ -19136,7 +19136,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "revenue",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_revenue_gap_filler_offers_by_idby_launch",
@@ -19150,7 +19150,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "revenue",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_revenue_growth_run_tick",
@@ -19164,7 +19164,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "revenue",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_revenue_handoffs",
@@ -19178,7 +19178,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "revenue",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_revenue_reputation_nps_by_idby_resolve",
@@ -19192,7 +19192,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "revenue",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_sanpin_month_autofill",
@@ -19433,6 +19433,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_sbp_generate_qr",
+		"method": "POST",
+		"path": "/api/sbp/generate-qr",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "sbp",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "post_api_sbp_qr_by_idby_refund",
 		"method": "POST",
 		"path": "/api/sbp/qr/{id}/refund",
@@ -19570,7 +19584,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "security",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_security_dlp_export_approvals_challenge",
@@ -19878,7 +19892,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "speech",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_speech_polish_transcript",
@@ -20074,7 +20088,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "supply",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_supply_edo_upd_generate",
@@ -20130,7 +20144,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "supply",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_supply_purchase_orders_generate_suggested",
@@ -20144,7 +20158,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "supply",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_supply_suppliers",
@@ -20158,7 +20172,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "supply",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_surgery_materials_quick_deduct",
@@ -20172,7 +20186,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "surgery",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_surgery_protocols",
@@ -20186,7 +20200,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "surgery",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_sync_admin_recover_stale",
@@ -20228,7 +20242,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "sync",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_sync_branch_lease_revoke",
@@ -20242,7 +20256,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "sync",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_sync_branch_lease_settle",
@@ -20256,7 +20270,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "sync",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_sync_gateway",
@@ -20354,7 +20368,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "system",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_system_resource_governor_release",
@@ -20368,7 +20382,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "system",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_system_support_bundle",
@@ -21236,7 +21250,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "finance",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_v1_finance_clearing_batches_settle",
@@ -21250,7 +21264,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "finance",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_v1_finance_clearing_entries",
@@ -21264,7 +21278,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "finance",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_v1_finance_fiscal_saga_execute",
@@ -21278,7 +21292,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "finance",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_v1_integrations_1c_commerceml_check_double_posting",
@@ -21810,7 +21824,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "warranty",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_warranty_cycles_by_cycleIdby_complete",
@@ -21824,7 +21838,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "warranty",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_warranty_cycles_by_cycleIdby_evaluate_miss",
@@ -21838,7 +21852,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "warranty",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_warranty_cycles_by_cycleIdby_send_notice",
@@ -21852,7 +21866,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "warranty",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_webhooks_booking_by_channelCodeby",
@@ -21866,7 +21880,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "webhooks",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_whatsapp_media_upload",
@@ -22062,7 +22076,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "orthodontics",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_by_paramby_by_patientIdby_ceph_analysis",
@@ -22160,7 +22174,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "aestheticOrthoPerioRoutes",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_by_paramby_patients_by_patientIdby_export_lab_plan",
@@ -22174,7 +22188,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "aestheticOrthoPerioRoutes",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "post_by_paramby_release",
@@ -22230,7 +22244,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "agent",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_communications_consents_by_patientIdby",
@@ -22314,7 +22328,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "imaging",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_imaging_chunks_by_uploadIdby_part",
@@ -22412,7 +22426,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "integrations",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_integrations_medflex_doctor_mappings",
@@ -22538,7 +22552,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "licensing",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_marketing_patient_field_requirements",
@@ -22580,7 +22594,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "migration",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_network_franchise_links",
@@ -22594,7 +22608,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_network_pricelist_overrides_by_clinicIdby",
@@ -22608,7 +22622,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "network",
 		"hasParams": true,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_outpatient_verify_by_idby_status",
@@ -22804,7 +22818,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "security",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_settings_catalog_by_serviceIdby",
@@ -22860,7 +22874,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "settings",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_settings_doctor_preferences",
@@ -22902,7 +22916,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "settings",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_settings_preferences",
@@ -23056,7 +23070,7 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "supply",
 		"hasParams": false,
 		"hasQuery": false,
-		"hasBody": true
+		"hasBody": false
 	},
 	{
 		"operationId": "put_api_tasks_by_idby",

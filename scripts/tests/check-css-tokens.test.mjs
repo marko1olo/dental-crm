@@ -16,13 +16,10 @@
  * репозитория. Тест гоняет рабочий код, а не его пересказ, и не зависит от
  * того, что соседние агенты правят в apps/web прямо сейчас.
  *
- * ПОЧЕМУ ФИКСТУРА ЛЕЖИТ В node_modules/.cache, А НЕ В %TEMP%. Проверка
- * подключает пакет typescript, а Node ищет пакеты, поднимаясь по каталогам от
- * файла, который их подключает. Копия в системном каталоге для временных
- * файлов не нашла бы typescript и падала бы с ERR_MODULE_NOT_FOUND. Каталог
- * внутри репозитория до node_modules доходит; он же исключён из git первой
- * строкой .gitignore и удаляется в finally. Из этого же следует требование к
- * самой проверке: запускать её надо в дереве с установленными зависимостями.
+ * ФИКСТУРНОЕ ДЕРЕВО: os.tmpdir() + junction на node_modules репо — общий канон
+ * в helpers/guardFixtureTree.mjs (находка S10/F-05): tmpdir всегда доступен на
+ * запись, а junction даёт скопированному гард-скрипту разрешение пакета typescript.
+ * Дерево удаляется в finally.
  *
  * Запуск:  node --test scripts/tests/check-css-tokens.test.mjs
  */
@@ -32,7 +29,6 @@ import { spawnSync } from "node:child_process";
 import {
 	copyFileSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -40,10 +36,10 @@ import {
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { createGuardFixtureTree } from "./helpers/guardFixtureTree.mjs";
 
 const scriptsDirectory = join(dirname(fileURLToPath(import.meta.url)), "..");
 const guardPath = join(scriptsDirectory, "check-css-tokens.mjs");
-const fixtureParent = join(scriptsDirectory, "..", "node_modules", ".cache");
 
 /**
  * Раскладывает дерево-фикстуру, запускает в нём проверку и возвращает её код
@@ -51,8 +47,7 @@ const fixtureParent = join(scriptsDirectory, "..", "node_modules", ".cache");
  * — в stderr). Дерево удаляется всегда, даже если утверждение упало.
  */
 function runGuardOn(files, modifier = null) {
-	mkdirSync(fixtureParent, { recursive: true });
-	const root = mkdtempSync(join(fixtureParent, "dente-css-token-guard-"));
+	const root = createGuardFixtureTree("dente-css-token-guard-");
 	try {
 		const guardCopy = join(root, "scripts", "check-css-tokens.mjs");
 		mkdirSync(dirname(guardCopy), { recursive: true });

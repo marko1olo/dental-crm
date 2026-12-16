@@ -33,25 +33,23 @@ import { spawnSync } from "node:child_process";
 import {
 	copyFileSync,
 	mkdirSync,
-	mkdtempSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { createGuardFixtureTree } from "./helpers/guardFixtureTree.mjs";
 
 const scriptsDirectory = join(dirname(fileURLToPath(import.meta.url)), "..");
 const guardPath = join(scriptsDirectory, "check-declared-guards.mjs");
-const fixtureParent = join(scriptsDirectory, "..", "node_modules", ".cache");
 
 /**
  * Раскладывает дерево-фикстуру под apps/api/src, запускает в нём проверку и
  * возвращает код возврата со склеенным выводом. Дерево удаляется всегда.
  */
 function runGuardOn(files, extraArgs = []) {
-	mkdirSync(fixtureParent, { recursive: true });
-	const root = mkdtempSync(join(fixtureParent, "dente-declared-guards-"));
+	const root = createGuardFixtureTree("dente-declared-guards-");
 	try {
 		const guardCopy = join(root, "scripts", "check-declared-guards.mjs");
 		mkdirSync(dirname(guardCopy), { recursive: true });

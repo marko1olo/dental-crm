@@ -82,7 +82,14 @@ export function calculateProgressiveNdflTax(
 	// Расщепление для отчётности: часть выплаты в базовой ступени 13% и часть
 	// выше её. Часть ниже границы базовой ступени считается по ставке 13%.
 	const baseLimitKop = Number(BASE_TIER?.maxIncomeKopecks ?? 240_000_000n);
-	const portionInBase = Math.max(0, Math.min(grossPayoutKop, baseLimitKop - prevGross));
+	// Остаток базовой ступени именован явно: когда накопленный доход года уже
+	// перевалил порог, остаток отрицательный и в 13%-ной базе нет ни копейки —
+	// это отчётное расщепление, а не скрытие отрицательного остатка Math.max-заглушкой.
+	const baseTierRemainingKop = baseLimitKop - prevGross;
+	const portionInBase =
+		baseTierRemainingKop <= 0
+			? 0
+			: Math.min(grossPayoutKop, baseTierRemainingKop);
 	const ndfl13TaxKop =
 		portionInBase > 0 ? wholeRubleNdflKop(portionInBase, 13) : 0;
 	const ndfl15TaxKop = Math.max(0, ndflTaxKop - ndfl13TaxKop);

@@ -26,7 +26,9 @@ const seedCatalogBaselineSchema = z
 /**
  * registerServiceCatalogRoutes — Прозрачный фасад обратной совместимости для /api/settings/catalog.
  * Делегирует в канонические обработчики прейскуранта /api/pricelist (Мандаты 8e, 8n, 8aa).
- * Ролевой барьер: requireCatalogMutationAccess (свободный доступ для врача у кресла без 403 Forbidden).
+ * Ролевой барьер: ролевой контроль прейскуранта живёт в `defineTenantMutation`
+ * через `CATALOG_WRITE_PERMISSION` (anyOf clinical.write / settings.write / finance.write) —
+ * свободный доступ для врача у кресла без 403 Forbidden (Мандаты 8e, 8n).
  */
 const CATALOG_WRITE_PERMISSION = {
 	anyOf: ["clinical.write", "settings.write", "finance.write"],
