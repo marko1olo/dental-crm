@@ -22,10 +22,18 @@ export function assertSecurityConfiguration(): void {
 	authTokenSecret();
 
 	const isProduction = !namedDevelopmentModeActive();
+	// 2026-12-16 (S60 P2-3): список доведён до ПОЛНОГО реестра флагов послаблений
+	// (scripts/lib/api-route-census.mjs, developmentEscapeFlagNames + обнаруженные
+	// в исходниках). Раньше здесь отсутствовали DENTE_SCHEDULE_ALLOW_UNGUARDED_
+	// MUTATIONS и DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE: ошибочный деплой
+	// с такими флагами не падал на старте, а молча отключал охрану
+	// schedule/telegram-контуров в production.
 	const unsafeFlags = [
 		"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
 		"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
 		"DENTE_SETTINGS_ALLOW_UNGUARDED_MUTATIONS",
+		"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
+		"DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE",
 		"DENTE_DEV_ALLOW_HEADER_ORG",
 		"DENTE_ALLOW_DEMO_LOGIN",
 		"DENTE_ALLOW_DEMO_FIXTURES",
