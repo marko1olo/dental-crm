@@ -12,12 +12,12 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1649,
-	"uniquePaths": 1426,
+	"totalOperations": 1657,
+	"uniquePaths": 1432,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
-		"tenant_query": 494,
-		"tenant_mutation": 596,
+		"tenant_query": 496,
+		"tenant_mutation": 602,
 		"stream_route": 305,
 		"public_route": 221,
 		"webhook_route": 30,
@@ -9199,6 +9199,34 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_treatment_plans",
+		"method": "GET",
+		"path": "/api/treatment-plans",
+		"factoryKind": "tenant_query",
+		"permission": "clinical.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_treatment_plans_by_idby",
+		"method": "GET",
+		"path": "/api/treatment-plans/{id}",
+		"factoryKind": "tenant_query",
+		"permission": "clinical.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_v1_doctors",
 		"method": "GET",
 		"path": "/api/v1/doctors",
@@ -10622,6 +10650,48 @@ export const DENTE_API_OPERATIONS = [
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "telephony",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "patch_api_treatment_plans_by_idby",
+		"method": "PATCH",
+		"path": "/api/treatment-plans/{id}",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "patch_api_treatment_plans_by_idby_stages_by_stageIdby",
+		"method": "PATCH",
+		"path": "/api/treatment-plans/{id}/stages/{stageId}",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "patch_api_treatment_plans_by_idby_status",
+		"method": "PATCH",
+		"path": "/api/treatment-plans/{id}/status",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
@@ -20287,20 +20357,6 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
-		"operationId": "post_api_sync_push",
-		"method": "POST",
-		"path": "/api/sync/push",
-		"factoryKind": "tenant_mutation",
-		"permission": "dynamic",
-		"idempotency": "domain_managed",
-		"deprecated": false,
-		"duplicateOf": null,
-		"tag": "sync",
-		"hasParams": false,
-		"hasQuery": false,
-		"hasBody": false
-	},
-	{
 		"operationId": "post_api_sync_reconcile",
 		"method": "POST",
 		"path": "/api/sync/reconcile",
@@ -21183,6 +21239,62 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_treatment_plans",
+		"method": "POST",
+		"path": "/api/treatment-plans",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_treatment_plans_by_idby_approve",
+		"method": "POST",
+		"path": "/api/treatment-plans/{id}/approve",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_treatment_plans_by_idby_create_budget_link",
+		"method": "POST",
+		"path": "/api/treatment-plans/{id}/create-budget-link",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_treatment_plans_by_idby_sign_pep",
+		"method": "POST",
+		"path": "/api/treatment-plans/{id}/sign-pep",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "post_api_v1_finance_acquiring_reconcile",
 		"method": "POST",
 		"path": "/api/v1/finance/acquiring/reconcile",
@@ -21449,20 +21561,6 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
-		"operationId": "post_api_v1_treatment_plans_by_idby_create_budget_link",
-		"method": "POST",
-		"path": "/api/v1/treatment-plans/{id}/create-budget-link",
-		"factoryKind": "tenant_mutation",
-		"permission": "dynamic",
-		"idempotency": "optional_header",
-		"deprecated": false,
-		"duplicateOf": null,
-		"tag": "treatment-plans",
-		"hasParams": true,
-		"hasQuery": false,
-		"hasBody": false
-	},
-	{
 		"operationId": "post_api_v1_treatment_plans_by_idby_create_dropout_recall",
 		"method": "POST",
 		"path": "/api/v1/treatment-plans/{id}/create-dropout-recall",
@@ -21475,6 +21573,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": true
+	},
+	{
+		"operationId": "post_api_v1_treatment_plans_by_idby_transition_stage",
+		"method": "POST",
+		"path": "/api/v1/treatment-plans/{id}/transition-stage",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "treatment-plans",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_v1_treatment_plans_dropout_prevention_run",
