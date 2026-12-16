@@ -12,15 +12,15 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1651,
-	"uniquePaths": 1429,
+	"totalOperations": 1652,
+	"uniquePaths": 1430,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
 		"tenant_query": 493,
 		"tenant_mutation": 599,
-		"stream_route": 305,
+		"stream_route": 307,
 		"public_route": 221,
-		"webhook_route": 30,
+		"webhook_route": 29,
 		"websocket_upgrade": 3,
 		"raw_http": 0
 	}
@@ -7603,6 +7603,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_sbp_status_by_idby",
+		"method": "GET",
+		"path": "/api/sbp/status/{id}",
+		"factoryKind": "stream_route",
+		"permission": "finance.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "sbp",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_schedule_caldav_feed_by_tokenby",
 		"method": "GET",
 		"path": "/api/schedule/caldav/feed/{token}",
@@ -11668,20 +11682,6 @@ export const DENTE_API_OPERATIONS = [
 		"path": "/api/billing/fiscal-queue/retry-all",
 		"factoryKind": "stream_route",
 		"permission": "finance.write",
-		"idempotency": null,
-		"deprecated": false,
-		"duplicateOf": null,
-		"tag": "billing",
-		"hasParams": false,
-		"hasQuery": false,
-		"hasBody": false
-	},
-	{
-		"operationId": "post_api_billing_sbp_webhook",
-		"method": "POST",
-		"path": "/api/billing/sbp/webhook",
-		"factoryKind": "webhook_route",
-		"permission": null,
 		"idempotency": null,
 		"deprecated": false,
 		"duplicateOf": null,
@@ -19428,6 +19428,20 @@ export const DENTE_API_OPERATIONS = [
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "sberbank",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_sbp_generate_qr",
+		"method": "POST",
+		"path": "/api/sbp/generate-qr",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "sbp",
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
