@@ -15,6 +15,7 @@ import {
 } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { ALL_TIME_FROM_ISO, analyticsPeriodLabel, todayIso } from "./periodMapping";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import type { DoctorPayrollStudioModalProps } from "../payroll/DoctorPayrollStudioModal";
@@ -115,7 +116,7 @@ const asstPayrollResponseSchema = z.object({
 	rows: z.array(assistantPayrollItemSchema).optional(),
 });
 
-const PERIOD_KEYS = ["day", "week", "month", "quarter", "year"] as const;
+const PERIOD_KEYS = ["day", "week", "month", "quarter", "year", "custom"] as const;
 
 const IDENT_MODEL_OPTIONS: ReadonlyArray<{ value: IdentSalaryModel; label: string; testId: string }> = [
 	{ value: "gross_before_discount", label: "От прайса", testId: "payroll-report-ident-gross_before_discount" },
@@ -141,6 +142,10 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 	onPrint,
 }) => {
 	const [activePeriod, setActivePeriod] = useState<string>(period);
+	// R30 MC-7: внешний селектор ведёт внутренний период (сегменты синхронны)
+	useEffect(() => {
+		setActivePeriod(period);
+	}, [period]);
 	const [roleTab, setRoleTab] = useState<"doctors" | "assistants">("doctors");
 	const [identSalaryModel, setIdentSalaryModel] = useState<IdentSalaryModel>("net_proportional_discount");
 	const [cashAdvancePolicy, setCashAdvancePolicy] = useState<CashAdvanceAllocationPolicy>("proportional");
@@ -170,8 +175,13 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 			fetchAbortRef.current = controller;
 			setLoading(true);
 			try {
+				// R30 MC-7: legacy periodQuerySchema не знает custom — «Всё время» уходит честным from/to
+				const periodParams: Record<string, string> =
+					p === "custom"
+						? { from: ALL_TIME_FROM_ISO, to: todayIso() }
+						: { period: p };
 				const docQuery = new URLSearchParams({
-					period: p,
+					...periodParams,
 					identSalaryModel: salaryModel,
 					cashAdvancePolicy: advancePolicy,
 				});
@@ -180,7 +190,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						headers: denteClinicalReadHeaders(),
 						signal: controller.signal,
 					}),
-					fetch(`/api/reports/assistant-payroll?period=${encodeURIComponent(p)}`, {
+					fetch(`/api/reports/assistant-payroll?${new URLSearchParams(periodParams).toString()}`, {
 						headers: denteClinicalReadHeaders(),
 						signal: controller.signal,
 					}),
@@ -357,7 +367,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 					<DenteSegmented
 						options={PERIOD_KEYS.map((p) => ({
 							value: p,
-							label: PERIOD_LABELS[p] ?? p,
+							label: PERIOD_LABELS[p] ?? analyticsPeriodLabel(p),
 							testId: `payroll-period-${p}`,
 						}))}
 						value={activePeriod}
