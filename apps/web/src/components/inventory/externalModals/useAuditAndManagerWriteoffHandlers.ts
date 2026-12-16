@@ -85,12 +85,13 @@ export function useAuditAndManagerWriteoffHandlers(
 			} else {
 				showToast("Инвентаризация утверждена: расхождений по остаткам не выявлено", "info");
 			}
+			// Закрываем модалку только при успехе: при ошибке черновик инвентаризации не теряется (мандат 8d/8zq).
+			onClose();
 		} catch (err) {
 			clientLogger.error("[useAuditAndManagerWriteoffHandlers] Inventory audit failed", err, { module: "Inventory" });
 			const message = err instanceof Error ? err.message : "Не удалось провести списание/оприходование по инвентаризации";
 			showToast(message, "error");
 		} finally {
-			onClose();
 			fetchItems();
 		}
 	};
@@ -130,11 +131,12 @@ export function useAuditAndManagerWriteoffHandlers(
 				throw new Error(errMsg);
 			}
 			showToast(`Списание материалов успешно проведено (${writeoffLines?.length ?? 0} поз.)`, "success");
+			// Закрываем модалку только при успехе: при ошибке список позиций остаётся у руководителя (мандат 8d/8zq).
+			onClose();
 		} catch (e) {
 			clientLogger.error("[useAuditAndManagerWriteoffHandlers] Manager writeoff failed", e, { module: "Inventory" });
 			showToast(e instanceof Error ? e.message : "Не удалось провести списание материалов на сервере", "error");
 		} finally {
-			onClose();
 			fetchItems();
 		}
 	};
