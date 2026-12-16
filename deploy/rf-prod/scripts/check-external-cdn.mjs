@@ -44,9 +44,21 @@ function escapeRegex(value) {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Matches protocol-relative or full URLs targeting any forbidden CDN host
+// S77/D10: forbidden hosts sorted longest-first so alternation reports the
+// MOST specific host (cdnjs.cloudflare.com, not cloudflare.com) even though
+// both are listed.
+const FORBIDDEN_CDN_HOSTS_BY_LENGTH = [...FORBIDDEN_EXTERNAL_CDN_HOSTS].sort(
+	(a, b) => b.length - a.length,
+);
+
+// Matches protocol-relative or full URLs targeting a forbidden CDN host.
+// S77/D10 exact-host matching: the host must be a full domain — subdomain
+// labels are allowed via (?:[a-z0-9-]+\.)*?, but a host MERGED into a longer
+// name (mygithub.com, notunpkg.com) must NOT match, and a trailing dot keeps
+// github.com.evil.io-style look-alikes flagged. Host capture group (match[1])
+// is the canonical forbidden host for reporting.
 const FORBIDDEN_CDN_URL_RE = new RegExp(
-	`(?:https?:)?\\/\\/[a-z0-9.-]*(?:${FORBIDDEN_EXTERNAL_CDN_HOSTS.map(escapeRegex).join("|")})(?:[^"'\\s<>)]*)`,
+	`(?:https?:)?\\/\\/(?:[a-z0-9-]+\\.)*?(${FORBIDDEN_CDN_HOSTS_BY_LENGTH.map(escapeRegex).join("|")})(?=$|[\\/:?"']|\.[a-z]|[),;}]|\\s)`,
 	"gi",
 );
 
@@ -114,8 +126,7 @@ export function scanHtmlOrAssetContent(content, filePath = "<inline>") {
 				continue;
 			}
 			const rawHit = match[0].trim();
-			const matchedHost =
-				FORBIDDEN_EXTERNAL_CDN_HOSTS.find((host) => rawHit.toLowerCase().includes(host)) ?? rawHit;
+			const matchedHost = match[1] ?? rawHit;
 			const snippetStart = Math.max(0, match.index - 40);
 			const snippetEnd = Math.min(lineText.length, match.index + rawHit.length + 40);
 			violations.push({
