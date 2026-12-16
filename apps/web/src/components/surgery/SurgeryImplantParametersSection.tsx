@@ -10,7 +10,7 @@ import { DenteButton } from "../ui/DenteButton";
 import { DenteCheckbox } from "../ui/DenteCheckbox";
 import { DenteInput } from "../ui/DenteInput";
 import {
-	SURGERY_IMPLANT_SYSTEMS,
+	getSurgeryImplantSystems,
 	findImplantSystemById,
 	type SurgeryCapType,
 } from "./surgeryCatalogData";
@@ -137,7 +137,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				</div>
 			)}
 			<div className="flex items-center gap-1.5 flex-wrap">
-				{SURGERY_IMPLANT_SYSTEMS.map((sys) => (
+				{getSurgeryImplantSystems().map((sys) => (
 					<DenteButton
 						key={sys.id}
 						variant="secondary"

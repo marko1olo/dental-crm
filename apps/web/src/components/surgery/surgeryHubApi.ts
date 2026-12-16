@@ -11,7 +11,7 @@ import {
 } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
-	SURGERY_IMPLANT_SYSTEMS,
+	getSurgeryImplantSystems,
 	generateSystemSurgeryLot,
 	type MischBoneDensity,
 	type SurgeryScenarioConfig,
@@ -312,7 +312,7 @@ export async function fetchPatientImplantContext(
 	let resolvedBrandName: string | undefined;
 	if (typeof matched.implantBrand === "string" && matched.implantBrand.trim()) {
 		const brandStr = matched.implantBrand.trim().toLowerCase();
-		const sys = SURGERY_IMPLANT_SYSTEMS.find(
+		const sys = getSurgeryImplantSystems().find(
 			(s) => s.id.toLowerCase() === brandStr || s.brandName.toLowerCase() === brandStr,
 		);
 		resolvedBrandName = sys?.brandName;

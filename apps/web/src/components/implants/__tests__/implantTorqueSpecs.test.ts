@@ -3,8 +3,10 @@ import { describe, it } from "node:test";
 import {
 	FAST_IMPLANT_SYSTEM_PRESETS,
 	parseStockDimensions,
-	DEFAULT_CANONICAL_IMPLANT_STOCK,
+	DEMO_CANONICAL_IMPLANT_STOCK,
+	getDefaultCanonicalImplantStock,
 } from "../implantQuickPresets";
+import { isDemoShowcaseMode, setRuntimeDemoMode } from "../../../lib/demoMode";
 import { IMPLANT_TORQUE_SPECS, getTorqueSpecsByBrand } from "../implantCatalogData";
 
 describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
@@ -52,19 +54,37 @@ describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
 		assert.deepEqual(empty, {});
 	});
 
-	it("20. DEFAULT_CANONICAL_IMPLANT_STOCK contains standard sizes across major implant brands", () => {
-		assert.ok(DEFAULT_CANONICAL_IMPLANT_STOCK.length >= 8);
-		const brands = DEFAULT_CANONICAL_IMPLANT_STOCK.map((item) => parseStockDimensions(item.name).brand);
-		assert.ok(brands.includes("Osstem"));
-		assert.ok(brands.includes("Dentium"));
-		assert.ok(brands.includes("Straumann"));
-		assert.ok(brands.includes("Nobel Biocare"));
+	it("20. Mandate 8bi: fabricated implant stock is quarantined behind isDemoShowcaseMode", () => {
+		// Production mode (!isDemoShowcaseMode()): honest empty list — zero fabricated lots/barcodes/prices
+		setRuntimeDemoMode(false);
+		try {
+			assert.equal(isDemoShowcaseMode(), false);
+			assert.deepEqual(getDefaultCanonicalImplantStock(), []);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 
-		for (const item of DEFAULT_CANONICAL_IMPLANT_STOCK) {
-			assert.ok(item.lotNumber);
-			assert.ok(item.expirationDate);
-			assert.ok(item.sku);
-			assert.ok(Number(item.unitCostRub) > 0);
+		// Demo Showcase Mode (isDemoShowcaseMode() === true): showcase stock with standard sizes across major brands
+		setRuntimeDemoMode(true);
+		try {
+			assert.equal(isDemoShowcaseMode(), true);
+			const stock = getDefaultCanonicalImplantStock();
+			assert.ok(stock === DEMO_CANONICAL_IMPLANT_STOCK);
+			assert.ok(stock.length >= 8);
+			const brands = stock.map((item) => parseStockDimensions(item.name).brand);
+			assert.ok(brands.includes("Osstem"));
+			assert.ok(brands.includes("Dentium"));
+			assert.ok(brands.includes("Straumann"));
+			assert.ok(brands.includes("Nobel Biocare"));
+
+			for (const item of stock) {
+				assert.ok(item.lotNumber);
+				assert.ok(item.expirationDate);
+				assert.ok(item.sku);
+				assert.ok(Number(item.unitCostRub) > 0);
+			}
+		} finally {
+			setRuntimeDemoMode(null);
 		}
 	});
 

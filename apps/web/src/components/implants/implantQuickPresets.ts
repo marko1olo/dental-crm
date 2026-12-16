@@ -14,6 +14,7 @@ import {
 import type { ImplantStageType } from "./implantBrandTypes";
 import { CANONICAL_IMPLANT_SYSTEMS } from "./implantCatalogData";
 import { buildWarrantyPortalUrl } from "../../lib/publicPortalRoute";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 
 export type MischDensity = MischBoneDensity;
 export type ImplantCapType = ImplantCapKind;
@@ -240,8 +241,8 @@ export function createDefaultPassportRecord(params: {
 	const dateIso = new Date().toISOString();
 	const osteointegrationExpectedDate = computeOsteointegrationDate(dateIso, tooth);
 
-	// Поиск реальной складской партии из канонического реестра склада (inventory_items / stock_batches)
-	const matchedStockItem = DEFAULT_CANONICAL_IMPLANT_STOCK.find((item) => {
+	// Поиск складской партии (мандат 8bi: демо-витрина только за isDemoShowcaseMode(), в бою — данные из API)
+	const firstStockMatch = getDefaultCanonicalImplantStock().find((item) => {
 		if (params.inventoryItemId && item.id === params.inventoryItemId) return true;
 		const dims = parseStockDimensions(item.name);
 		const brandMatch =
@@ -251,7 +252,9 @@ export function createDefaultPassportRecord(params: {
 		if (params.diameterMm && dims.diameterMm && Math.abs(dims.diameterMm - params.diameterMm) > 0.05) return false;
 		if (params.lengthMm && dims.lengthMm && Math.abs(dims.lengthMm - params.lengthMm) > 0.05) return false;
 		return true;
-	}) ?? DEFAULT_CANONICAL_IMPLANT_STOCK.find((item) => item.name.toLowerCase().includes(preset.brand.toLowerCase()));
+	});
+	const matchedStockFallback = getDefaultCanonicalImplantStock().find((item) => item.name.toLowerCase().includes(preset.brand.toLowerCase()));
+	const matchedStockItem = firstStockMatch ?? matchedStockFallback;
 
 	// Извлечение реального артикула, лота и серийного номера из складской номенклатуры
 	const stockLot = matchedStockItem?.lotNumber
@@ -267,7 +270,7 @@ export function createDefaultPassportRecord(params: {
 	const resolvedLotNumber = params.lotNumber?.trim() || stockLot || "«________»";
 	const resolvedSerialNumber = params.serialNumber?.trim() || stockSerial || "«________»";
 	const resolvedArticle = params.catalogArticle || matchedStockItem?.sku || article;
-	const resolvedExpiration = params.expirationDate || matchedStockItem?.expirationDate || "2028-11-30";
+	const resolvedExpiration = params.expirationDate || matchedStockItem?.expirationDate || (isDemoShowcaseMode() ? "2028-11-30" : "");
 	const resolvedInventoryId = params.inventoryItemId || matchedStockItem?.id;
 
 	const operationPriceKopecks =
@@ -358,7 +361,12 @@ export function parseStockDimensions(name: string): {
 	return result;
 }
 
-export const DEFAULT_CANONICAL_CONSUMABLES: ImplantConsumablesStock = {
+/**
+ * Демо-витрина расходных материалов (мандат 8bi): вшитые лотки/цены/сроки годности —
+ * ТОЛЬКО за демо-гейтом isDemoShowcaseMode(). В боевом режиме — пустой честный список.
+ * Доступ только через getDefaultCanonicalConsumables().
+ */
+export const DEMO_CANONICAL_CONSUMABLES: ImplantConsumablesStock = {
 	grafts: [
 		{ id: "inv-bio-oss-05", name: "Костнопластический материал (ксенографт 0.5 г)", unitCostRub: "8200.00", lotNumber: "BO-8921", expirationDate: "2028-06-30", stockQuantity: "8.000" },
 		{ id: "inv-bio-oss-10", name: "Костнопластический материал (ксенографт 1.0 г)", unitCostRub: "14500.00", lotNumber: "BO-9012", expirationDate: "2028-10-31", stockQuantity: "4.000" },
@@ -373,7 +381,12 @@ export const DEFAULT_CANONICAL_CONSUMABLES: ImplantConsumablesStock = {
 	],
 };
 
-export const DEFAULT_CANONICAL_IMPLANT_STOCK: readonly ImplantWarehouseStockItem[] = [
+/**
+ * Демо-витрина складского запаса имплантов (мандат 8bi): fabricated лоты, GS1-штрихкоды,
+ * сроки годности и unitCostRub — ТОЛЬКО за демо-гейтом isDemoShowcaseMode().
+ * Доступ только через getDefaultCanonicalImplantStock().
+ */
+export const DEMO_CANONICAL_IMPLANT_STOCK: readonly ImplantWarehouseStockItem[] = [
 	{
 		id: "inv-oss-3510",
 		name: "Имплантат Osstem TS III SA Ø3.5x10мм",
@@ -501,6 +514,23 @@ export const DEFAULT_CANONICAL_IMPLANT_STOCK: readonly ImplantWarehouseStockItem
 		expirationDate: "2029-03-31",
 	},
 ];
+
+/**
+ * Демо-гейт (мандат 8bi): складской запас имплантов.
+ * Боевой режим — пустой список, честное пустое состояние UI; данные склада приходят из API.
+ */
+export function getDefaultCanonicalImplantStock(): readonly ImplantWarehouseStockItem[] {
+	return isDemoShowcaseMode() ? DEMO_CANONICAL_IMPLANT_STOCK : [];
+}
+
+/**
+ * Демо-гейт (мандат 8bi): расходные материалы (графты/мембраны/шовный материал).
+ * Боевой режим — пустые списки, честное пустое состояние UI.
+ */
+export function getDefaultCanonicalConsumables(): ImplantConsumablesStock {
+	if (isDemoShowcaseMode()) return DEMO_CANONICAL_CONSUMABLES;
+	return { grafts: [], membranes: [], sutures: [] };
+}
 
 export interface ImplantSurgeryQuickTemplate {
 	readonly id: string;

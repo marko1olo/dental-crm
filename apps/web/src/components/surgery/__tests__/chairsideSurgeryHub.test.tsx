@@ -9,12 +9,13 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import {
 	SURGERY_SCENARIOS,
-	SURGERY_IMPLANT_SYSTEMS,
-	SURGERY_DEFAULT_BATCHES,
+	getSurgeryImplantSystems,
+	getSurgeryDefaultBatches,
 	evaluateSurgerySoftOverdraft,
 	computeOsteointegrationExpectedDate,
 	getImplantSystemById,
 } from "../surgeryCatalogData";
+import { isDemoShowcaseMode, setRuntimeDemoMode } from "../../../lib/demoMode";
 import {
 	fetchPatientImplantContext,
 	fetchSurgeryDoctors,
@@ -44,7 +45,7 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 	});
 
 	it("2. implant systems catalog includes Osstem, Straumann, Nobel Biocare, Dentium and Ankylos with valid torque specs", () => {
-		assert.ok(SURGERY_IMPLANT_SYSTEMS.length >= 5);
+		assert.ok(getSurgeryImplantSystems().length >= 5);
 		const osstem = getImplantSystemById("osstem");
 		assert.equal(osstem.brandName, "Osstem");
 		assert.equal(osstem.defaultTorqueNcm, 35);
@@ -170,10 +171,29 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 	});
 
 	it("10. Full parity of implant systems and scenario codes for backend SSOT", () => {
-		for (const sys of SURGERY_IMPLANT_SYSTEMS) {
+		// Mandate 8bi: in production, fabricated lots/serials/expirations are honest empty strings
+		setRuntimeDemoMode(false);
+		try {
+			assert.equal(isDemoShowcaseMode(), false);
+			assert.deepEqual(getSurgeryDefaultBatches(), [], "Production mode must expose zero fabricated warehouse batches");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		for (const sys of getSurgeryImplantSystems()) {
 			assert.ok(!sys.id.includes(" "), `System ID must be normalized without spaces: ${sys.id}`);
 			assert.ok(sys.defaultTorqueNcm >= 25 && sys.defaultTorqueNcm <= 45, `Torque ${sys.defaultTorqueNcm} must be in safe range for ${sys.brandName}`);
-			assert.ok(sys.defaultLotNumber.length > 0, `Lot number must be populated for ${sys.brandName}`);
+		}
+
+		// Demo Showcase Mode: fabricated showcase lots are populated behind the demo gate
+		setRuntimeDemoMode(true);
+		try {
+			assert.equal(isDemoShowcaseMode(), true);
+			for (const sys of getSurgeryImplantSystems()) {
+				assert.ok(sys.defaultLotNumber.length > 0, `Lot number must be populated in demo mode for ${sys.brandName}`);
+			}
+		} finally {
+			setRuntimeDemoMode(null);
 		}
 
 		for (const [key, sc] of Object.entries(SURGERY_SCENARIOS)) {

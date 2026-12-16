@@ -8,7 +8,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	SURGERY_SCENARIOS,
-	SURGERY_IMPLANT_SYSTEMS,
 	SURGERY_ANESTHETICS,
 	evaluateSurgerySoftOverdraft,
 	buildStandardExtractionProtocolText,
