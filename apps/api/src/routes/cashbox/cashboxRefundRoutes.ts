@@ -158,7 +158,7 @@ export async function handleCashRefund(
 	if (result.kind === "invalid_cashbox_for_method") {
 		return reply.code(400).send({
 			error: "InvalidCashBoxForRefundMethod",
-			message: `Безналичный возврат (${result.method}) не может списываться из физического наличного ящика кассы.`,
+			message: `Возврат (${result.method}) несовместим с типом выбранного ящика: наличные списываются только с наличной кассы, безналичные — только с безналичного ящика.`,
 		});
 	}
 
