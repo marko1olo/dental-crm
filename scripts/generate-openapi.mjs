@@ -165,7 +165,7 @@ function zodAstToJsonSchema(node, moduleAstIndex, absFile, sharedExports, depth 
 			const imp = localInfo.imports.get(expr.text);
 			if (imp) {
 				if (imp.from === "@dental/shared" && sharedExports && imp.importedName in sharedExports) {
-					const resolved = zodRuntimeToJsonSchema(sharedExports[imp.importedName], depth + 1);
+					const resolved = zodRuntimeToJsonSchema(sharedExports[imp.importedName], depth + 1, imp.importedName);
 					cache.set(cacheKey, resolved);
 					return resolved;
 				}
@@ -411,8 +411,13 @@ function zodAstToJsonSchema(node, moduleAstIndex, absFile, sharedExports, depth 
 	}
 }
 
-function zodRuntimeToJsonSchema(zodSchema, depth = 0) {
+export const zodRuntimeDegradations = [];
+
+export function zodRuntimeToJsonSchema(zodSchema, depth = 0, label = "?") {
 	if (!zodSchema || typeof zodSchema !== "object" || !("_def" in zodSchema) || depth > 12) {
+		zodRuntimeDegradations.push(
+			`${label}: guard miss (${!zodSchema ? "falsy" : typeof zodSchema !== "object" ? "non-object" : "_def" in zodSchema ? "depth>12" : "no _def"}), depth=${depth}`,
+		);
 		return {};
 	}
 	const def = zodSchema._def;
@@ -434,22 +439,22 @@ function zodRuntimeToJsonSchema(zodSchema, depth = 0) {
 			return { const: def.value };
 		case "ZodOptional":
 		case "ZodDefault": {
-			const inner = zodRuntimeToJsonSchema(def.innerType, depth + 1);
+			const inner = zodRuntimeToJsonSchema(def.innerType, depth + 1, label);
 			return { ...inner, "x-optional": true };
 		}
 		case "ZodNullable": {
-			const inner = zodRuntimeToJsonSchema(def.innerType, depth + 1);
+			const inner = zodRuntimeToJsonSchema(def.innerType, depth + 1, label);
 			if (typeof inner.type === "string") {
 				return { ...inner, type: [inner.type, "null"] };
 			}
 			return { anyOf: [inner, { type: "null" }] };
 		}
 		case "ZodEffects":
-			return zodRuntimeToJsonSchema(def.schema, depth + 1);
+			return zodRuntimeToJsonSchema(def.schema, depth + 1, label);
 		case "ZodArray":
-			return { type: "array", items: zodRuntimeToJsonSchema(def.type, depth + 1) };
+			return { type: "array", items: zodRuntimeToJsonSchema(def.type, depth + 1, label) };
 		case "ZodRecord":
-			return { type: "object", additionalProperties: zodRuntimeToJsonSchema(def.valueType, depth + 1) };
+			return { type: "object", additionalProperties: zodRuntimeToJsonSchema(def.valueType, depth + 1, label) };
 		case "ZodUnion":
 		case "ZodDiscriminatedUnion": {
 			const opts = Array.isArray(def.options)
@@ -457,7 +462,7 @@ function zodRuntimeToJsonSchema(zodSchema, depth = 0) {
 				: def.options instanceof Map
 					? Array.from(def.options.values())
 					: [];
-			return { anyOf: opts.map((o) => zodRuntimeToJsonSchema(o, depth + 1)) };
+			return { anyOf: opts.map((o) => zodRuntimeToJsonSchema(o, depth + 1, label)) };
 		}
 		case "ZodObject": {
 			const shapeFn = typeof def.shape === "function" ? def.shape : null;
@@ -465,7 +470,7 @@ function zodRuntimeToJsonSchema(zodSchema, depth = 0) {
 			const properties = {};
 			const required = [];
 			for (const [k, fieldSchema] of Object.entries(shapeObj)) {
-				const converted = zodRuntimeToJsonSchema(fieldSchema, depth + 1);
+				const converted = zodRuntimeToJsonSchema(fieldSchema, depth + 1, `${label}.${k}`);
 				const isOpt = Boolean(converted["x-optional"]);
 				const clean = { ...converted };
 				delete clean["x-optional"];
@@ -479,13 +484,48 @@ function zodRuntimeToJsonSchema(zodSchema, depth = 0) {
 				...(def.unknownKeys === "strict" ? { additionalProperties: false } : {}),
 			};
 		}
-		default:
+		// Free-form schemas: an empty schema in OpenAPI 3.1 means "any value".
+		case "ZodAny":
+		case "ZodUnknown":
 			return {};
+		case "ZodTuple": {
+			const items = Array.isArray(def.items) ? def.items.map((o) => zodRuntimeToJsonSchema(o, depth + 1, label)) : [];
+			return {
+				type: "array",
+				...(items.length > 0 ? { prefixItems: items } : {}),
+				...(def.rest ? { items: zodRuntimeToJsonSchema(def.rest, depth + 1, label) } : {}),
+			};
+		}
+		case "ZodBigInt":
+			return { type: "integer" };
+		case "ZodNativeEnum": {
+			const values = def.values instanceof Map ? Array.from(def.values.values()) : Object.values(def.values ?? {});
+			return { type: "string", enum: values.filter((v) => typeof v !== "object") };
+		}
+		case "ZodSet":
+			return { type: "array", items: zodRuntimeToJsonSchema(def.valueType, depth + 1, label), uniqueItems: true };
+		case "ZodMap":
+			return { type: "object", additionalProperties: zodRuntimeToJsonSchema(def.valueType, depth + 1, label) };
+		case "ZodIntersection":
+			return {
+				allOf: [zodRuntimeToJsonSchema(def.left, depth + 1, label), zodRuntimeToJsonSchema(def.right, depth + 1, label)],
+			};
+		case "ZodLazy":
+			return typeof def.getter === "function" ? zodRuntimeToJsonSchema(def.getter(), depth + 1, label) : {};
+		case "ZodReadonly":
+		case "ZodBranded":
+			return zodRuntimeToJsonSchema(def.innerType, depth + 1, label);
+		default: {
+			zodRuntimeDegradations.push(`${label}: unhandled typeName=${typeName ?? "<none>"}`);
+			return {};
+		}
 	}
 }
 
-function cleanInternalSchemaFlags(schema) {
-	if (!schema || typeof schema !== "object") return {};
+export function cleanInternalSchemaFlags(schema) {
+	// Primitives (type names, enum values, required entries) must pass through
+	// unchanged — only x-optional flags are stripped from objects.
+	if (schema === null || typeof schema !== "object") return schema;
 	if (Array.isArray(schema)) return schema.map(cleanInternalSchemaFlags);
 	const out = {};
 	for (const [k, v] of Object.entries(schema)) {
@@ -1273,12 +1313,21 @@ export function createGeneratedApiClient(config: DenteApiClientConfig | DenteApi
 
 export async function generateOpenApiArtifacts() {
 	let sharedExports = null;
-	if (existsSync(SHARED_DIST_ENTRY)) {
-		try {
-			sharedExports = await import(pathToFileURL(SHARED_DIST_ENTRY).href);
-		} catch (err) {
-			process.stderr.write(`[generate-openapi] Notice: could not load @dental/shared dist for runtime Zod reflection: ${String(err)}\n`);
-		}
+	// Determinism guard: the runtime Zod reflection reads @dental/shared/dist.
+	// Generating without it silently degrades every shared-import schema, so the
+	// artifacts would depend on local build state. CI builds shared first — demand it.
+	if (!existsSync(SHARED_DIST_ENTRY)) {
+		process.stderr.write(
+			`[generate-openapi] FATAL: packages/shared/dist/index.js is missing.\n` +
+				`Build @dental/shared first (npm run build -w @dental/shared) — without it the runtime Zod reflection degrades every shared schema silently.\n`,
+		);
+		process.exit(1);
+	}
+	try {
+		sharedExports = await import(pathToFileURL(SHARED_DIST_ENTRY).href);
+	} catch (err) {
+		process.stderr.write(`[generate-openapi] FATAL: could not load @dental/shared dist for runtime Zod reflection: ${String(err)}\n`);
+		process.exit(1);
 	}
 
 	const routeFiles = collectTsFiles(ROUTES_ROOT_DIR);
@@ -1560,6 +1609,22 @@ async function main() {
 	const startMs = Date.now();
 	const result = await generateOpenApiArtifacts();
 	const elapsedSec = ((Date.now() - startMs) / 1000).toFixed(2);
+
+	if (zodRuntimeDegradations.length > 0) {
+		const byReason = new Map();
+		for (const d of zodRuntimeDegradations) {
+			const key = d.split(": ").slice(1).join(": ");
+			byReason.set(key, (byReason.get(key) ?? 0) + 1);
+		}
+		process.stderr.write(`[generate-openapi] FATAL: ${zodRuntimeDegradations.length} Zod schemas degraded to an empty schema (fail-loud):\n`);
+		for (const [reason, count] of [...byReason.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20)) {
+			process.stderr.write(`  ${count}x ${reason}\n`);
+		}
+		for (const d of zodRuntimeDegradations.slice(0, 15)) {
+			process.stderr.write(`  sample: ${d}\n`);
+		}
+		process.exit(1);
+	}
 
 	if (result.validationWarnings.length > 0) {
 		process.stderr.write(`OpenAPI 3.1 validation failed with ${result.validationWarnings.length} warnings:\n`);
