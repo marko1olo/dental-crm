@@ -109,7 +109,7 @@ export const FAILURE_MANIFESTOS = {
 			"2. Замени вымышленного пациента на честный Empty State: 'null' или 'undefined'.",
 			"3. Если данные не загружены — рендери аккуратный скелетон или информационную плашку «Пациент не выбран».",
 			"4. Любые демонстрационные данные для скриншотов изолируй строго за гардом: if (isDemoShowcaseMode()) { ... }.",
-			"5. Запусти: npm run check:mock-defaults — подтверди чистоту.",
+			"5. Запусти: node scripts/check-staged-safety.mjs — подтверди чистоту (правило Zero-Mock-Defaults).",
 		],
 	},
 
