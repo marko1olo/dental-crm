@@ -7,7 +7,7 @@ import { ShiftViewMetricsHeader } from "./ShiftViewMetricsHeader";
 import type { ShiftFinancialMode, ShiftRecommendedAction } from "./shiftViewTypes";
 
 export interface ShiftDesktopViewWrapProps {
-	dashboard?: Dashboard;
+	dashboard?: Dashboard | undefined;
 	activeDoctorFullName: string;
 	cabinetName: string;
 	isShiftOpen: boolean;
@@ -21,10 +21,10 @@ export interface ShiftDesktopViewWrapProps {
 	chairRentalRentExpenseRub: number;
 	setChairRentalActTrigger: React.Dispatch<React.SetStateAction<number>>;
 	chairRentalActTrigger: number;
-	visibleRecommendedActions?: readonly RecommendedAction[];
+	visibleRecommendedActions?: readonly RecommendedAction[] | undefined;
 	recommendedActionPriorityLabels?: Record<string, string> | undefined;
-	setSelectedPatientId?: (id: string | null) => void;
-	setError?: (err: unknown) => void;
+	setSelectedPatientId?: ((id: string | null) => void) | undefined;
+	setError?: ((err: string | null) => void) | undefined;
 	setIsQueueBoardModalOpen: (open: boolean) => void;
 	setIsShiftCloseModalOpen: (open: boolean) => void;
 	setChairRentalNetIncomeRub: (val: number) => void;

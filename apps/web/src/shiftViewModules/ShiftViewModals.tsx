@@ -7,7 +7,7 @@ import { QueueBoardModal } from "./QueueBoardModal";
 import type { ShiftCloseSummary } from "./shiftViewTypes";
 
 export interface ShiftViewModalsProps {
-	dashboard?: Dashboard;
+	dashboard?: Dashboard | undefined;
 	todayIso: string;
 	activeDoctorFullName: string;
 	shiftStats: DoctorShiftStats;
