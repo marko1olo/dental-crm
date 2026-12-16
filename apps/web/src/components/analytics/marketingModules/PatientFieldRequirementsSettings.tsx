@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { RotateCcw, Save, Settings } from "lucide-react";
-import { generateUuidV7 } from "@dental/shared";
 import {
 	DEFAULT_PATIENT_FIELD_REQUIREMENTS,
 	loadPatientFieldRequirements,
 	type PatientFieldRequirements,
-	savePatientFieldRequirements,
+	persistPatientFieldRequirementsServerFirst,
 } from "../../patients/patientFieldRequirementsConfig";
 import { showToast } from "../../GlobalToast";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
@@ -57,55 +56,40 @@ export function PatientFieldRequirementsSettings() {
 	};
 
 	const handleSave = async () => {
-		savePatientFieldRequirements(requirements);
-		setIsSaved(true);
 		try {
-			const res = await fetch("/api/marketing/patient-field-requirements", {
-				method: "PUT",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					...denteClinicalMutationHeaders(),
-				},
-				body: JSON.stringify(requirements),
-			});
-			if (!res.ok) {
-				throw new Error(`Server returned status ${res.status}`);
-			}
+			// R34 FR-6: сервер — источник правды. localStorage пишется ТОЛЬКО после
+			// подтверждения сервером; при ошибке — честный error-toast, без «сохранилось локально».
+			const persisted = await persistPatientFieldRequirementsServerFirst(
+				requirements,
+				denteClinicalMutationHeaders(),
+			);
+			setRequirements(persisted);
+			setIsSaved(true);
 			showToast("Настройки обязательности полей сохранены на сервере", "success");
 		} catch (err) {
-			clientLogger.warn("Saved patient field requirements to local cache only", err, {
+			clientLogger.warn("Failed to save patient field requirements on server", err, {
 				module: "PatientFieldRequirementsSettings",
 			});
-			showToast("Настройки сохранены локально (сервер недоступен)", "info");
+			showToast("Не удалось сохранить настройки на сервере. Проверьте связь и повторите.", "error");
 		}
 		setTimeout(() => setIsSaved(false), 2500);
 	};
 
 	const handleReset = async () => {
 		const resetReq = { ...DEFAULT_PATIENT_FIELD_REQUIREMENTS };
-		setRequirements(resetReq);
-		savePatientFieldRequirements(resetReq);
-		setIsSaved(true);
 		try {
-			const res = await fetch("/api/marketing/patient-field-requirements", {
-				method: "PUT",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					...denteClinicalMutationHeaders(),
-				},
-				body: JSON.stringify(resetReq),
-			});
-			if (!res.ok) {
-				throw new Error(`Server returned status ${res.status}`);
-			}
+			const persisted = await persistPatientFieldRequirementsServerFirst(
+				resetReq,
+				denteClinicalMutationHeaders(),
+			);
+			setRequirements(persisted);
+			setIsSaved(true);
 			showToast("Настройки сброшены по умолчанию", "success");
 		} catch (err) {
 			clientLogger.warn("Failed to reset patient field requirements on server", err, {
 				module: "PatientFieldRequirementsSettings",
 			});
-			showToast("Настройки сброшены локально (сервер недоступен)", "warning");
+			showToast("Не удалось сбросить настройки на сервере. Проверьте связь и повторите.", "error");
 		}
 		setTimeout(() => setIsSaved(false), 2500);
 	};

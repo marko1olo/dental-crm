@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { usePatientStore } from "../../../store/patientStore";
-import { loadPatientFieldRequirements, type PatientFieldRequirements } from "../patientFieldRequirementsConfig";
+import {
+	fetchPatientFieldRequirementsFromServer,
+	loadPatientFieldRequirements,
+	type PatientFieldRequirements,
+} from "../patientFieldRequirementsConfig";
 import { DEFAULT_ADVERTISING_SOURCE } from "./constants";
 import type { UsePatientCreationFormOptions } from "./types";
 import { useShallow } from "zustand/react/shallow";
@@ -36,8 +40,20 @@ export function usePatientCreationState({
 		return customRequirements ?? loadPatientFieldRequirements();
 	});
 
+	// R34 FR-5: источник правды для формы — СЕРВЕР (GET /api/marketing/patient-field-requirements),
+	// а не localStorage этого устройства. localStorage остаётся только зеркалом/офлайн-fallback:
+	// правки с другого устройства применяются при каждом открытии формы без ручной перезаписи кэша.
+	// Серверный ответ парсится схемой целиком (5 полей, включая requireIdentityDocument) —
+	// заодно закрыт R34 FR-7 (раньше ручной merge по 4 ключам терял пятое).
 	useEffect(() => {
-		if (isOpen) setFieldRequirements(customRequirements ?? loadPatientFieldRequirements());
+		if (!isOpen || customRequirements) return undefined;
+		let isMounted = true;
+		void fetchPatientFieldRequirementsFromServer().then((serverRequirements) => {
+			if (isMounted) setFieldRequirements(serverRequirements);
+		});
+		return () => {
+			isMounted = false;
+		};
 	}, [isOpen, customRequirements]);
 
 	const [advertisingSource, setAdvertisingSource] = useState<string>(
