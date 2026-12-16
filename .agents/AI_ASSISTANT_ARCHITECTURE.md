@@ -74,9 +74,9 @@
 - **`packages/shared/src/ai/clinicalTriageEngine.ts`**: 7-ступенчатый движок триажа (`evaluateClinicalTriage`) и фильтр вывода (`sanitizeClinicalAiOutput`).
 - **`packages/shared/src/ai/dentalStylesAndPhonetics.ts`**: 3 стиля общения врача (`STYLE_PROMPTS`), реакция на критику снимков, фонетический маппинг брендов (`PHONETIC_BRAND_MAP`) и черный список токсичных препаратов (`WITHDRAWN_DRUGS_AND_PRACTICES`).
 - **`packages/shared/src/ai/clinicalCognitiveCore.ts`**: 21 закон Мастер-матрицы клинического мышления, расчет анестезии и протоколы ESE/СтАР.
-- **`apps/web/src/lib/aiOrchestrator.ts`**: Маршрутизатор намерений (`detectIntent`). Проверяет локальные парсеры: `smartBookingParser.ts`, `smartPatientParser.ts`, `smartVisitParser.ts`, `smartPriceParser.ts`.
+- **Локальные парсеры намерений** (`apps/web/src/lib/`; прежний `aiOrchestrator.ts` удалён): проверяют `smartBookingParser.ts`, `smartPatientParser.ts`, `smartVisitParser.ts`, `smartPriceParser.ts`.
 - **`apps/api/src/ai/dictationParser/index.ts`**: Канонический бэкендовый детерминированный разбор диктовок и речи у кресла.
-- **`apps/api/src/services/agent/geminiMultiKeyPoolFailover.ts`**: Ротационный пул API-ключей Google Gemini с автоматическим обходом лимитов (`429 RateLimit`) и падением в резервные провайдеры.
+- **`apps/api/src/ai/router/keyPoolManager.ts`**: Ротационный пул API-ключей Google Gemini с автоматическим обходом лимитов (`429 RateLimit`) и падением в резервные провайдеры.
 
 ---
 
@@ -118,7 +118,7 @@
 | **Рабочая станция** | `importClinicDataFileTool` | Импорт прейскурантов, номенклатуры или остатков склада из CSV/XLSX/JSON | **State Mutation (Требует подтверждения)** |
 
 ### Двухфазное подтверждение (`Two-Phase Execution Guard`):
-Фронтенд-клиент `apps/web/src/services/ai/copilotActionRunner.ts` перехватывает вызовы со статусом `destructive: true`. В интерфейсе появляется нативная плашка подтверждения:
+Фронтенд Copilot (`apps/web/src/components/copilot/`, `copilotStore.ts`; прежнего `copilotActionRunner.ts` нет) перехватывает вызовы со статусом `destructive: true`. В интерфейсе появляется нативная плашка подтверждения:
 ```tsx
 // Карточка подтверждения в чате ассистента
 <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-card)] p-3">

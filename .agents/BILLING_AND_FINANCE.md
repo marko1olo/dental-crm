@@ -397,7 +397,7 @@ export function classifyTaxDeduction804n(code804n: string): "1" | "2" {
    - Полная ликвидация вычислений с плавающей точкой в балансах, начислениях, списаниях и номиналах сертификатов.
    - В `bonusBalanceService.ts`, `bonusRedemptionService.ts`, `familyWalletTypes.ts`, `familyPriceGuard.ts`, `familySpendAuthorization.ts` все суммы переведены на `*Kopecks` / `*Kop` (целые числа).
 4. **DEF-LOYALTY-04 [ЗАКРЫТО] (Ликвидация уязвимости `|| orgId` в сертификатах)**:
-   - В `apps/api/src/routes/loyaltyCertificates.ts` устранен опасный fallback `|| orgId` при погашении сертификатов, исключающий утечку и погашение сертификатов чужих организаций и филиалов.
+   - В `apps/api/src/routes/loyaltyModules/loyaltyCertificateRoutes.ts` устранен опасный fallback `|| orgId` при погашении сертификатов, исключающий утечку и погашение сертификатов чужих организаций и филиалов.
 5. DEF-LOYALTY-05 [ЗАКРЫТО] (Идемпотентность транзакций и Zero-Leak честный Empty State, Мандаты 8zp, 8zq, 8k):
    - Все POST-запросы начисления и списания снабжены заголовком `"Idempotency-Key": crypto.randomUUID()`.
    - В `LoyaltyStudioModal.tsx` удален синтетический мок-пациент по умолчанию `pat-demo-01`. При открытии без контекста пациента отображается честный Empty State с выбором пациента.
@@ -495,7 +495,7 @@ export function classifyTaxDeduction804n(code804n: string): "1" | "2" {
    - В `apps/web/src/components/billing/usePatientInstallmentsApi.ts` метод `payTranche` генерирует и передаёт обязательный заголовок `Idempotency-Key` (UUIDv7) и выбрасывает исключение с понятным текстом при `!res.ok`.
    - В `apps/web/src/components/billing/installments/usePatientInstallmentsState.ts` обновление локального стейта, печать квитанции и успешный тост вызываются исключительно после подтверждённого сервером ответа `res.ok === true`.
 2. DEF-2 [SEV-1] (Защита от Double-Spend и идемпотентность подарочных сертификатов 54-ФЗ):
-   - В `apps/api/src/routes/loyaltyCertificates.ts`, `certificateIssuance.ts` и `certificateRedemption.ts` внедрено извлечение `Idempotency-Key` (RFC 9562 UUIDv7) и проверка существующих платежей по `clientMutationId`.
+   - В `apps/api/src/routes/loyaltyModules/loyaltyCertificateRoutes.ts`, `certificateIssuance.ts` и `certificateRedemption.ts` внедрено извлечение `Idempotency-Key` (RFC 9562 UUIDv7) и проверка существующих платежей по `clientMutationId`.
    - При повторных сетевых вызовах возврат состояния происходит дедуплицированно без двойного списания баланса сертификата и без повторного начисления оплат.
 3. DEF-3 [SEV-1] (Ликвидация уязвимости бесконечного начисления бонусов за один чек — Replay Bonus Exploit):
    - В `apps/api/src/routes/loyaltyModules/loyaltyReferralRoutes.ts` (`POST /api/loyalty/referrals/credit`) добавлена проверка дубликата начисления по `relatedPaymentId = paymentId` и `type = "accrual_referral"`.
@@ -667,7 +667,7 @@ export function classifyTaxDeduction804n(code804n: string): "1" | "2" {
 
 ## 🧹 17. ROT-015 (Wave 9) и `§3.3 DEAD_INTERNAL`: вывод `*Rub` колонок БД и зачистка мёртвых роутов
 
-- **ROT-015 1B (DDL миграция `apps/api/drizzle/0308_rot015_echelon1_drop_rub.sql`)**: физически удалены 17 legacy `*Rub` колонок, полностью дублировавших `*Kopecks BIGINT`:
+- **ROT-015 1B (DDL миграция `apps/api/drizzle/_archive/0308_rot015_echelon1_drop_rub.sql`)**: физически удалены 17 legacy `*Rub` колонок, полностью дублировавших `*Kopecks BIGINT`:
   - `uis_sms_chat_quotas.cost_rub` (1 колонка -> `cost_kopecks` в `uisSmsChatQuotasQuery.ts`);
   - `migration_reconciliations.{source,loaded,quarantined}_money_total_rub` (3 колонки -> `*Kopecks` в `reconcile.ts`, `migrationStatusRoutes.ts`, `migrationProgressHandlers.ts`);
   - `doctor_payroll_statements` (все 12 `*Rub` колонок: `gross_revenue_rub`, `lab_cost_rub`, `materials_cost_rub`, `net_base_revenue_rub`, `calculated_piecework_rub`, `fixed_salary_rub`, `service_salary_price_rub`, `bonuses_total_rub`, `penalties_total_rub`, `total_accrued_rub`, `ndfl_13_rub`, `net_payout_rub` + снос сиротского PG view `staff_payroll_settlements`, расчёты и запросы переведены на `*Kopecks`);
