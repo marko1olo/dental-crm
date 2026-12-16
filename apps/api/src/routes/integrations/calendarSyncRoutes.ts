@@ -39,6 +39,9 @@ import {
 const CALENDAR_AUTH_OPTIONS = {
 	requireStaffToken: true,
 	allowAdminSecretBypass: true,
+	// n8n-нода Dente шлёт Bearer dnt_live_... на push/pull: доступ по скоупу
+	// ключа (schedule:write), а не по персональной роли.
+	allowOpenApiKey: true,
 } as const;
 
 const doctorQuerySchema = z
@@ -92,7 +95,12 @@ function resolveTargetDoctorId(
 			principalRole === "owner" ||
 			principalRole === "admin" ||
 			principalRole === "administrator" ||
-			principalRole === "head_doctor";
+			principalRole === "head_doctor" ||
+			// Scoped-ключ Open API (dnt_live_) не имеет персональной сессии:
+			// его допуск на календари клиники уже проверен по скоупу
+			// schedule:write на периметре, API-ключ управляет календарями
+			// организации программно (n8n).
+			principalRole === "api_key";
 		if (!isPrivileged) {
 			return {
 				ok: false,

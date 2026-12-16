@@ -146,8 +146,13 @@ export const OPEN_API_SCOPES = [
 	"schedule:read",
 	"schedule:write",
 	"finance:read",
+	// Право на легальные исходящие платёжные ссылки (эквайринг) через Open API.
+	// Отдельно от finance:read: читать выручку и создавать ссылки на оплату —
+	// разные операции с разной ценой ошибки.
+	"finance:write",
 	"analytics:read",
 	"emr:read",
+	// Управление подписками вебхуков Open Platform (маршруты /api/platform/webhooks*).
 	"webhooks:manage",
 ] as const;
 
