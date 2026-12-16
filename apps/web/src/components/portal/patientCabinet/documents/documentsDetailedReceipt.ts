@@ -1,4 +1,4 @@
-import { generateQrCodeSvg } from "@dental/shared";
+import { escapeHtml, generateQrCodeSvg, rublesToKopecks } from "@dental/shared";
 import type { PatientPersonalCabinetData, PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
 import { resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
@@ -17,9 +17,13 @@ export function generateDetailedReceiptHtml(
 	const receiptNum = invoice.fiscalReceiptNumber || `ФД-${invoice.invoiceNumber}`;
 	const formattedDate = formatRussianDateIso(invoice.paidAtIso?.slice(0, 10) || invoice.issueDateIso);
 	const receiptDigits = receiptNum.replace(/\D/g, "") || invoice.id.replace(/\D/g, "") || "1";
+	// Канон 8bm (ROT-030, S44 P1-6): реквизит s= фискального QR строится из целых
+	// копеек точной целочисленной печатью — без float toFixed(2).
+	const totalKop = rublesToKopecks(Number(invoice.totalAmountRub) || 0);
+	const totalRubExact = `${Math.floor(totalKop / 100)}.${String(totalKop % 100).padStart(2, "0")}`;
 	const qrParams = [
 		`t=${(invoice.paidAtIso || invoice.issueDateIso).replace(/[-:]/g, "").slice(0, 15)}`,
-		`s=${Number(invoice.totalAmountRub).toFixed(2)}`,
+		`s=${totalRubExact}`,
 		...(fnNumber ? [`fn=${fnNumber}`] : []),
 		`i=${receiptDigits}`,
 		"n=1",
@@ -38,8 +42,8 @@ export function generateDetailedReceiptHtml(
       <tr>
         <td style="padding: 6px 8px; border-bottom: 1px dashed #cbd5e1; text-align: center;">${idx + 1}</td>
         <td style="padding: 6px 8px; border-bottom: 1px dashed #cbd5e1;">
-          <div style="font-weight: 700; color: #0f172a;">${item.titleRu}</div>
-          <div style="font-size: 11px; color: #64748b;">Код услуги: ${item.code}${item.toothFdi ? ` • Зуб №${item.toothFdi}` : ""}</div>
+          <div style="font-weight: 700; color: #0f172a;">${escapeHtml(item.titleRu)}</div>
+          <div style="font-size: 11px; color: #64748b;">Код услуги: ${escapeHtml(String(item.code))}${item.toothFdi ? ` • Зуб №${escapeHtml(String(item.toothFdi))}` : ""}</div>
         </td>
         <td style="padding: 6px 8px; border-bottom: 1px dashed #cbd5e1; text-align: center;">${item.quantity}</td>
         <td style="padding: 6px 8px; border-bottom: 1px dashed #cbd5e1; text-align: right;">${formatRubles(item.priceRub)}</td>
@@ -64,16 +68,16 @@ th { background: #f1f5f9; padding: 8px; text-align: left; font-weight: 700; bord
 <body>
 <div class="receipt-container">
   <div class="header">
-    <h2 style="margin:0 0 4px 0; font-size:16px; font-weight:800; text-transform:uppercase;">${clinicName}</h2>
-    ${headerRequisites ? `<p style="margin:2px 0; font-size:12px; color:#64748b;">${headerRequisites}</p>` : ""}
+    <h2 style="margin:0 0 4px 0; font-size:16px; font-weight:800; text-transform:uppercase;">${escapeHtml(clinicName)}</h2>
+    ${headerRequisites ? `<p style="margin:2px 0; font-size:12px; color:#64748b;">${escapeHtml(headerRequisites)}</p>` : ""}
     <div style="margin-top: 8px; font-size: 14px; font-weight: 800; color: #0d9488;">КАССОВЫЙ ЧЕК / ПРИХОД</div>
   </div>
   <div class="meta-grid">
-    <div><span>Счет / Чек №: </span><strong>${receiptNum}</strong></div>
-    <div><span>Дата расчета: </span><strong>${formattedDate}</strong></div>
-    <div><span>Пациент: </span><strong>${data.fullName}</strong></div>
-    <div><span>Медкарта №: </span><strong>${data.cardNumber}</strong></div>
-    <div><span>Кассир / Врач: </span><strong>${data.curatingDoctor}</strong></div>
+    <div><span>Счет / Чек №: </span><strong>${escapeHtml(receiptNum)}</strong></div>
+    <div><span>Дата расчета: </span><strong>${escapeHtml(formattedDate)}</strong></div>
+    <div><span>Пациент: </span><strong>${escapeHtml(data.fullName)}</strong></div>
+    <div><span>Медкарта №: </span><strong>${escapeHtml(String(data.cardNumber))}</strong></div>
+    <div><span>Кассир / Врач: </span><strong>${escapeHtml(data.curatingDoctor)}</strong></div>
     <div><span>Способ оплаты: </span><strong>${invoice.paymentMethod === "sbp" ? "СБП (Безналичные)" : "Банковская карта"}</strong></div>
   </div>
   <table>
@@ -86,7 +90,7 @@ th { background: #f1f5f9; padding: 8px; text-align: left; font-weight: 700; bord
   </div>
   <div class="footer">
     <div>
-      ${kktZn || fnNumber ? `<div>${[kktZn ? `ЗН ККТ: ${kktZn}` : "", fnNumber ? `ФН: ${fnNumber}` : ""].filter(Boolean).join(" • ")}</div>` : ""}
+      ${kktZn || fnNumber ? `<div>${[kktZn ? `ЗН ККТ: ${escapeHtml(kktZn)}` : "", fnNumber ? `ФН: ${escapeHtml(fnNumber)}` : ""].filter(Boolean).join(" • ")}</div>` : ""}
       <div>ФД: ${receiptDigits}</div>
       <div>Сайт ФНС: nalog.gov.ru</div>
     </div>
