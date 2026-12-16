@@ -13,6 +13,13 @@ function readObjectField(source: unknown, key: string): object | null {
 	return val && typeof val === "object" ? val : null;
 }
 
+// D2: печатные реквизиты не имеют права молча превращать неизвестный пол
+// (null/"other"/мусор) в "male". Известный пол проходит насквозь, остальное
+// остаётся null — таблица паспорта покажет "—".
+function readKnownGender(value: unknown): "male" | "female" | "other" | null {
+	return value === "male" || value === "female" || value === "other" ? value : null;
+}
+
 export function buildA4TodayRu(): string {
 	const d = new Date();
 	const day = String(d.getDate()).padStart(2, "0");
@@ -103,7 +110,7 @@ export function buildA4PatientRequisites(
 		return {
 			fullName: patient.fullName || "________________________________________",
 			birthDate: patient.birthDate ?? "«___» _________ _____ г.",
-			gender: patient.gender === "female" ? "female" : "male",
+			gender: readKnownGender(patient.gender),
 			phone: patient.phone ?? "+7 (___) ___-__-__",
 			passportSeries: patient.passportSeries ?? "____",
 			passportNumber: patient.passportNumber ?? "______",
@@ -160,14 +167,16 @@ export function buildA4PatientRequisites(
 
 	const cardNum = getPString("medicalCardNumber") || getPString("cardNumber") || "МК-________";
 	const rawBirthDate = getPString("birthDate");
-	const rawGender = getPString("gender");
+	const rawGender =
+		readKnownGender(getPString("gender")) ??
+		readKnownGender(readStringField(admin, "gender"));
 
 	return {
 		fullName: getPString("fullName") || "________________________________________",
 		birthDate: rawBirthDate
 			? (isNaN(new Date(rawBirthDate).getTime()) ? rawBirthDate : new Date(rawBirthDate).toLocaleDateString("ru-RU"))
 			: "«___» _________ _____ г.",
-		gender: rawGender === "female" ? "female" : "male",
+		gender: rawGender,
 		phone: getPString("phone") || "+7 (___) ___-__-__",
 		passportSeries,
 		passportNumber,
