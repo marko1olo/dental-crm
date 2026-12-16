@@ -1,5 +1,6 @@
 import type React from "react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface BookingSmsCodeInputProps {
 	readonly patientPhone: string;
@@ -25,13 +26,14 @@ export const BookingSmsCodeInput: React.FC<BookingSmsCodeInputProps> = ({
 			</div>
 
 			<div className="dbw-sms-code-input-row">
-				<input
+				<DenteInput
 					type="text"
 					maxLength={6}
 					placeholder="••••"
 					value={enteredSmsCode}
 					onChange={(e) => onCodeChange(e.target.value)}
 					className="dbw-sms-code-input min-h-[44px]"
+					containerClassName="flex-1 min-w-0"
 					aria-label="Код из СМС"
 				/>
 

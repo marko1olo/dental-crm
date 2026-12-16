@@ -1,5 +1,6 @@
 import { MessageSquare, Phone, User } from "lucide-react";
 import type React from "react";
+import { DenteInput, DenteTextarea } from "../ui";
 
 export interface BookingContactsFormFieldsProps {
 	readonly patientName: string;
@@ -26,7 +27,7 @@ export const BookingContactsFormFields: React.FC<BookingContactsFormFieldsProps>
 				<label htmlFor="patient-name-input" className="dbw-label">
 					<User size={16} /> Ваше имя *
 				</label>
-				<input
+				<DenteInput
 					id="patient-name-input"
 					data-testid="patient-name-input"
 					type="text"
@@ -37,6 +38,7 @@ export const BookingContactsFormFields: React.FC<BookingContactsFormFieldsProps>
 						clearSubmitError();
 					}}
 					className="dbw-input min-h-[44px]"
+					containerClassName="min-w-0"
 					required
 				/>
 			</div>
@@ -45,7 +47,7 @@ export const BookingContactsFormFields: React.FC<BookingContactsFormFieldsProps>
 				<label htmlFor="patient-phone-input" className="dbw-label">
 					<Phone size={16} /> Номер мобильного телефона *
 				</label>
-				<input
+				<DenteInput
 					id="patient-phone-input"
 					data-testid="patient-phone-input"
 					type="tel"
@@ -53,6 +55,7 @@ export const BookingContactsFormFields: React.FC<BookingContactsFormFieldsProps>
 					value={patientPhone}
 					onChange={onPhoneChange}
 					className="dbw-input font-mono min-h-[44px]"
+					containerClassName="min-w-0"
 					required
 				/>
 			</div>
@@ -61,13 +64,14 @@ export const BookingContactsFormFields: React.FC<BookingContactsFormFieldsProps>
 				<label htmlFor="patient-comment-input" className="dbw-label">
 					<MessageSquare size={16} /> Пожелания / Что вас беспокоит?
 				</label>
-				<textarea
+				<DenteTextarea
 					id="patient-comment-input"
 					placeholder="Опишите цель визита (например: консультация, острая боль)"
 					value={patientComment}
 					onChange={(e) => onCommentChange(e.target.value)}
 					rows={2}
 					className="dbw-textarea"
+					containerClassName="min-w-0"
 				/>
 			</div>
 		</div>
