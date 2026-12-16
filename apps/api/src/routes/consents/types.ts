@@ -47,7 +47,10 @@ export const saveConsentBodySchema = z
 			"paper_scanned",
 		]).default("paper_signed"),
 		signatureSvg: z.string().optional(),
-		integrityHash: z.string().optional(),
+		integrityHash: z
+			.string()
+			.regex(/^[0-9a-f]{64}$/i, "integrityHash должен быть SHA-256 в hex-формате (64 символа)")
+			.optional(),
 		payload: z.record(z.unknown()).optional(),
 		notes: z.string().optional(),
 	})
@@ -80,7 +83,10 @@ export const publicSignConsentSchema = z
 	.object({
 		token: z.string().min(1),
 		signatureSvg: z.string().optional(),
-		integrityHash: z.string().optional(),
+		integrityHash: z
+			.string()
+			.regex(/^[0-9a-f]{64}$/i, "integrityHash должен быть SHA-256 в hex-формате (64 символа)")
+			.optional(),
 		signatureType: z
 			.enum([
 				"digital_canvas",
