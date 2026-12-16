@@ -237,7 +237,7 @@ Source checks verified again on 2026-05-25 (re-verified 2026-09-04):
 - all structured payload forms listed above are issue-ready only with complete payload and are blocked when payload is missing.
 
 
-`npm run smoke:document-payload-ui-source` checks that the browser document factory imports the shared payload, issue attestation and audit-facts types, validates structured document kinds before posting, sends `payload` to the document API, mounts only the selected structured payload editor instead of keeping inactive legal/tax/patient/payment/workflow editors as hidden DOM, forces explicit refund/correction source-payment selection, keeps saved payment selections clinic-scoped, keeps reusable issue signature/staff defaults and outpatient 025/u local draft keys clinic-scoped with migration fallback, normalizes issue signature mode instead of raw DOM casting, and exposes source links, issue passport plus archived HTML/PDF actions.
+`npm run smoke:document-payloads` checks that the browser document factory imports the shared payload, issue attestation and audit-facts types, validates structured document kinds before posting, sends `payload` to the document API, mounts only the selected structured payload editor instead of keeping inactive legal/tax/patient/payment/workflow editors as hidden DOM, forces explicit refund/correction source-payment selection, keeps saved payment selections clinic-scoped, keeps reusable issue signature/staff defaults and outpatient 025/u local draft keys clinic-scoped with migration fallback, normalizes issue signature mode instead of raw DOM casting, and exposes source links, issue passport plus archived HTML/PDF actions.
 
 `npm run smoke:document-legal-confirmations` checks that required legal statements are explicit UI confirmations, that the document issue button opens the review confirmation block instead of directly calling the issue endpoint, that issue requires identity/document-opened/recipient-signature/clinic-signature checkboxes, and that shared payload schemas still require literal `true` confirmations where the form legally depends on operator confirmation.
 
@@ -248,7 +248,7 @@ Source checks verified again on 2026-05-25 (re-verified 2026-09-04):
 
 `npm run smoke:visit-workflow-forms-lifecycle` checks the same route lifecycle for visit/workflow forms: informed consent, procedure-specific consent packet, anesthesia consent/log, prescription/medication order, lab work order, X-ray/CBCT referral, visit-attendance certificate, warranty memo, medical-intervention refusal, and refund/correction request. It verifies visit-required blocking for consent forms, missing structured payload rejection, signature-attestation requirement before issue, audit-facts source/archive readiness, archived immutable HTML, stable download filenames, hidden storage paths, and no re-render from mutated patient data after issue.
 
-`npm run smoke:telegram-control-ui-source` also checks that the PostgreSQL schema has `tax_payer_inn` and `payload_json`, preventing the current structured document forms from becoming file-mode-only behavior.
+`npm run smoke:telegram-bot` also checks that the PostgreSQL schema has `tax_payer_inn` and `payload_json`, preventing the current structured document forms from becoming file-mode-only behavior.
 
 Telegram-originated document tasks store a stable `workflowCode`, so the Communications quick actions can open the correct tax, medical-record, consent or patient-form workflow without depending on mutable Russian task titles. Legacy title matching is kept only for old prototype tasks already present in local state.
 
@@ -273,7 +273,7 @@ The same smoke now rejects tax certificate issue when an included fiscal payment
 
 - Issued HTML preview opens `/api/documents/:id/html` directly instead of fetching the HTML into a browser-owned `blob:` URL. The server response keeps the API `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and restrictive HTML CSP headers in force for the preview.
 - If the browser blocks the popup, the UI leaves visible fallback guidance and immediately invokes the existing authenticated `html?download=1` archive download path. When the current clinic session relies on a custom clinical-secret header, the UI also uses the authenticated download fallback instead of opening a new tab that cannot carry that header. Operators still have the row-level `Скачать HTML` action when mobile Safari, clinic PCs, or desktop shells reject the automatic fallback.
-- `npm run smoke:document-html-preview-source` guards the source path against `fetch -> blob -> window.open(blob:)` regressions and checks the server HTML header hook.
+- `npm run smoke:document-html-issue-guards` guards the source path against `fetch -> blob -> window.open(blob:)` regressions and checks the server HTML header hook.
 
 ---
 

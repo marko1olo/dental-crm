@@ -69,7 +69,7 @@ Existing dental systems (IDENT, DentalPRO, iStom, InfoClinica) already cover bas
    - Касса не требует ИНН у физлиц, поддерживает комбинированную оплату (нал + безнал + аванс) в 1 клик.
    - Списание пустых карпул анестетиков медсестрой в 1 клик без комиссии из 3 человек; мягкий овердрафт склада с предупреждением вместо срыва приёма.
 7. Smart Imports Engine:
-   - Нативный автоматический импорт баз данных из IDENT, DentalPRO и Инфоклиники (`apps/api/src/routes/smartImports.ts`).
+   - Нативный автоматический импорт баз данных из IDENT, DentalPRO и Инфоклиники (`apps/api/src/routes/imports.ts`).
 
 ---
 
