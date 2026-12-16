@@ -73,7 +73,12 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 
 			let relatedPatientId: string | null = null;
 
-			// Поиск существующего пациента по номеру телефона в клинике
+
+			// Безопасность привязки (досье S05-D6): молчаливый линк по последним
+			// 10 цифрам телефона — это перечисление чужих медкарт и захват доступа
+			// (canViewRecords/кошелёк) без согласия владельца. Присоединение
+			// СУЩЕСТВУЮЩЕЙ карты — только через администратора клиники; здесь
+			// создаётся исключительно новая карта нового члена семьи.
 			if (body.phone?.trim()) {
 				const digits = body.phone.replace(/\D/g, "");
 				if (digits.length >= 10) {
@@ -84,18 +89,23 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 						.where(
 							and(
 								eq(patients.organizationId, auth.organizationId),
-								sql`regexp_replace(${patients.phone}, '\\D', '', 'g') LIKE ${`%${suffix}`}`,
+								sql`regexp_replace(${patients.phone}, '\D', '', 'g') LIKE ${`%${suffix}`}`,
 							),
 						)
 						.limit(1);
 
-					if (existing) {
-						relatedPatientId = existing.id;
+					if (existing && existing.id !== auth.patientId) {
+						reply.status(409);
+						return {
+							error: "LinkVerificationRequired",
+							message:
+								"Медкарта с этим номером уже существует. Присоединение существующей карты к семье выполняется через администратора клиники.",
+						};
 					}
 				}
 			}
 
-			// Если пациента нет — создаем новую карту пациента в клинике
+			// Если пациента нет — создаём новую карту пациента в клинике
 			if (!relatedPatientId) {
 				const newId = randomUUID();
 				await tx.insert(patients).values({

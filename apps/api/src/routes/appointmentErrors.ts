@@ -1,7 +1,7 @@
 import { and, eq, gte, lte } from "drizzle-orm";
 import type { FastifyReply } from "fastify";
 import { areIntervalsOverlapping, clinicScheduleDefaultsSchema } from "@dental/shared";
-import { db } from "../db/client.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import { appointments, clinics, organizations } from "../db/schema.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
 import { createApiLogger } from "../observability/logger.js";
@@ -296,25 +296,32 @@ export async function readClinicWorkdayWindow(
 	orgId: string,
 ): Promise<ClinicWorkdayWindow> {
 	try {
-		const [orgRow] = await db
-			.select({ clinicSchedule: organizations.clinicSchedule })
-			.from(organizations)
-			.where(eq(organizations.id, orgId))
-			.limit(1);
-		const [clinicRow] = await db
-			.select({ timezone: clinics.timezone })
-			.from(clinics)
-			.where(eq(clinics.organizationId, orgId))
-			.limit(1);
+		// Канон tenant-доступа (мандат 8bo): под FORCE RLS чтение вне
+		// withTenantReadCtx молча возвращает [] — окно рабочего дня и таймзона
+		// клиники обязаны читаться в RLS-контексте организации.
+		const [orgRow, clinicRow] = await withTenantReadCtx(orgId, async (tx) =>
+			Promise.all([
+				tx
+					.select({ clinicSchedule: organizations.clinicSchedule })
+					.from(organizations)
+					.where(eq(organizations.id, orgId))
+					.limit(1),
+				tx
+					.select({ timezone: clinics.timezone })
+					.from(clinics)
+					.where(eq(clinics.organizationId, orgId))
+					.limit(1),
+			]),
+		);
 
 		const parsed = clinicScheduleDefaultsSchema.safeParse(
-			orgRow?.clinicSchedule ?? {},
+			orgRow?.[0]?.clinicSchedule ?? {},
 		);
 		const startHour = clockToHour(parsed.success ? parsed.data.workdayStart : undefined);
 		const endHour = clockToHour(parsed.success ? parsed.data.workdayEnd : undefined);
 		const timeZone =
-			typeof clinicRow?.timezone === "string" && clinicRow.timezone.trim()
-				? clinicRow.timezone.trim()
+			typeof clinicRow?.[0]?.timezone === "string" && clinicRow?.[0]?.timezone.trim()
+				? clinicRow[0].timezone.trim()
 				: FALLBACK_CLINIC_TIMEZONE;
 		return {
 			startHour: startHour ?? FALLBACK_WORKDAY_WINDOW.startHour,
@@ -409,23 +416,28 @@ export async function findSuggestedAvailableSlots(
 		const dayStart = new Date(reqStart.getTime() - 36 * 60 * 60 * 1000);
 		const dayEnd = new Date(reqEnd.getTime() + 36 * 60 * 60 * 1000);
 
-		const dayAppointments = await db
-			.select({
-				id: appointments.id,
-				doctorUserId: appointments.doctorUserId,
-				chairId: appointments.chairId,
-				startsAt: appointments.startsAt,
-				endsAt: appointments.endsAt,
-				status: appointments.status,
-			})
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, orgId),
-					gte(appointments.startsAt, dayStart),
-					lte(appointments.startsAt, dayEnd),
+		// Чтение расписания дня — только в RLS-контексте организации: иначе
+		// под FORCE RLS запрос молча пуст, а без политики — риск чужих записей.
+		const dayAppointments = await withTenantReadCtx(orgId, async (tx) =>
+			tx
+				.select({
+					id: appointments.id,
+					doctorUserId: appointments.doctorUserId,
+					chairId: appointments.chairId,
+					startsAt: appointments.startsAt,
+					endsAt: appointments.endsAt,
+					status: appointments.status,
+				})
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, orgId),
+						gte(appointments.startsAt, dayStart),
+						lte(appointments.startsAt, dayEnd),
+					),
 				),
-			);
+		);
+
 
 		const activeAppts = dayAppointments.filter(
 			(a) => a.status !== "cancelled" && a.status !== "no_show",

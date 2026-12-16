@@ -9,7 +9,7 @@ import {
 	userInvitations,
 	users,
 } from "../../db/schema.js";
-import { ADMIN_ROLES } from "../../security/identity.js";
+import { ADMIN_ROLES, verifyActiveStaffSession } from "../../security/identity.js";
 import {
 	signTokenWithKeyRing,
 	verifyTokenWithKeyRing,
@@ -63,6 +63,28 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 			 * правды — ровно та болезнь, которую этот продукт уже проходил.
 			 * Сравнение в нижнем регистре, как у соседей.
 			 */
+			// Мандат 45 / досье S62-D1 (P1): подписанный токен — не сессия.
+			// Отозванный/вышедший staff-токен не имеет права создавать приглашения:
+			// обязательна проверка активной сессии staff_sessions, как на всех
+			// канонических маршрутах (passwordRoutes, sessionRoutes).
+			if (
+				staffPayload &&
+				typeof staffPayload.userId === "string"
+			) {
+				const sessionOk = await verifyActiveStaffSession(
+					request,
+					reply,
+					typeof staffPayload.organizationId === "string"
+						? staffPayload.organizationId
+						: null,
+					staffPayload.userId,
+					typeof staffPayload.sessionId === "string" ? staffPayload.sessionId : null,
+				);
+				if (!sessionOk) return;
+			} else {
+				staffPayload = null;
+			}
+
 			const invitingRole = String(staffPayload?.role ?? "").toLowerCase();
 			if (
 				!staffPayload?.organizationId ||

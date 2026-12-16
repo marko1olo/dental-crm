@@ -11,6 +11,7 @@ import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import {
+	clinicSettingsV2,
 	implantCatalogItems,
 	implantIsqMeasurements,
 	patientImplantInstallations,
@@ -349,6 +350,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						0,
 					);
 					const toothProtocol = toothEval.protocol;
+					const toothStabilityStatus = toothEval.status;
 					const toothDecisionRationale = toothEval.decisionRationale;
 					const toothImmediateLoadingFeasible =
 						(toothIsqMean !== null ? toothIsqMean >= 70 : false) &&
@@ -500,16 +502,44 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						isqDistopalatal: currentItemInput.baselineIsqDistopalatal ?? null,
 						isqMean: String(toothIsqMean),
 						isqAnisotropyDelta: toothIsqDelta ?? 0,
-						stabilityStatus: "primary_mechanical_high",
+						stabilityStatus: toothStabilityStatus,
 						recommendedLoadingDecision: toothDecisionRationale,
 						isBiologicalDipDetected: false,
 					});
 				}
 
 				// Сквозная регистрация в гарантийном реестре клиники при установке имплантата (ACID-транзакция, Мандаты 8bo, 8e)
+				// Гарантия/срок службы — из настроек клиники (clinicSettingsV2,
+				// ключ "implantology.warranty", scope org), а НЕ хардкод 120/240 (досье S07-D2).
+				const [warrantySettingRow] = await tx
+					.select({ valueJson: clinicSettingsV2.valueJson })
+					.from(clinicSettingsV2)
+					.where(
+						and(
+							eq(clinicSettingsV2.organizationId, orgId),
+							eq(clinicSettingsV2.scopeType, "org"),
+							eq(clinicSettingsV2.scopeId, orgId),
+							eq(clinicSettingsV2.settingKey, "implantology.warranty"),
+						),
+					)
+					.limit(1);
+				const warrantySetting = (warrantySettingRow?.valueJson ?? {}) as {
+					warrantyMonths?: unknown;
+					serviceLifeMonths?: unknown;
+				};
+				const rawWarrantyMonths = Number(warrantySetting.warrantyMonths);
+				const warrantyMonthsValue =
+					Number.isFinite(rawWarrantyMonths) && rawWarrantyMonths > 0
+						? Math.round(rawWarrantyMonths)
+						: 120;
+				const rawServiceLifeMonths = Number(warrantySetting.serviceLifeMonths);
+				const serviceLifeMonthsValue =
+					Number.isFinite(rawServiceLifeMonths) && rawServiceLifeMonths > 0
+						? Math.round(rawServiceLifeMonths)
+						: 240;
 				const canonicalPassportId = `IMP-PASSPORT-${installation.toothNumberFdi}-${installation.id.slice(0, 8).toUpperCase()}`;
 				const expDate = new Date(installation.installedAt.getTime());
-				expDate.setFullYear(expDate.getFullYear() + 10);
+				expDate.setMonth(expDate.getMonth() + warrantyMonthsValue);
 				const recallDate = new Date(installation.installedAt.getTime() + 180 * 24 * 60 * 60 * 1000);
 				const integritySha256 = createHash("sha256")
 					.update(
@@ -529,7 +559,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					{
 						toothNumber: String(installation.toothNumberFdi),
 						clinicalWorkTitle: `Дентальный имплантат ${installation.implantBrand} Ø${installation.implantDiameterMm}×${installation.implantLengthMm} мм`,
-						materialName: "Медицинский титан Grade 4 / Roxolid",
+						materialName: `Медицинский титан (${installation.implantBrand})`,
 						manufacturer: installation.implantBrand,
 						vitaShade: "—",
 						lotNumber: installation.lotNumber || "б/н",
@@ -546,8 +576,8 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						certificateNumber: canonicalPassportId,
 						status: "active",
 						itemsJson: implantItemsPayload,
-						warrantyMonths: 120,
-						serviceLifeMonths: 240,
+						warrantyMonths: warrantyMonthsValue,
+						serviceLifeMonths: serviceLifeMonthsValue,
 						issuedAt: installation.installedAt,
 						expiresAt: expDate,
 						nextRecallDate: recallDate,
@@ -595,16 +625,10 @@ export function registerInstallationRoute(app: FastifyInstance) {
 			}
 
 			// Трансляция протокола SOAP в медицинскую карту приёма EMR (Мандат 8wy)
+			// Досье S07-D6: без явного visitId протокол операции НЕ дописывается
+			// к произвольному «последнему визиту» (может быть чужим/закрытым/давним
+			// приёмом) — SOAP остаётся только в протоколе установки.
 			let targetVisitId = effectiveInput.visitId ?? null;
-			if (!targetVisitId) {
-				const [lastVisit] = await tx
-					.select({ id: visits.id, objectiveStatus: visits.objectiveStatus })
-					.from(visits)
-					.where(and(eq(visits.patientId, targetPatientId), eq(visits.organizationId, orgId)))
-					.orderBy(desc(visits.createdAt))
-					.limit(1);
-				if (lastVisit) targetVisitId = lastVisit.id;
-			}
 
 			if (targetVisitId) {
 				const [visit] = await tx

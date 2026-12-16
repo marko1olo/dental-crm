@@ -471,14 +471,18 @@ export async function registerWhatsappWebhookRoutes(
 								}
 							}
 
-							// Resolve patient by phone number
+							// Досье S53-D2 (P1): мутации приёмов (confirm/cancel/recall) —
+							// только при ТОЧНОМ совпадении полного нормализованного номера
+							// WhatsApp-отправителя с телефоном медкарты организации.
+							// Суффикс-поиск LIKE '%NNN' допускает коллизии чужих номеров —
+							// по нему можно мутировать приёмы других пациентов.
 							const cleanDigits = fromId.replace(/\D/g, "");
-							const suffix = cleanDigits.slice(-9);
 
 							let patientRecord:
 								| { id: string; fullName: string; phone: string | null }
 								| null = null;
-							if (suffix.length >= 7) {
+							let mutationVerified = false;
+							if (cleanDigits.length >= 10) {
 								const [foundPatient] = await tx
 									.select({
 										id: patients.id,
@@ -489,12 +493,13 @@ export async function registerWhatsappWebhookRoutes(
 									.where(
 										and(
 											eq(patients.organizationId, inboundOrganizationId),
-											sql`REPLACE(REPLACE(REPLACE(COALESCE(${patients.phone}, ''), '-', ''), ' ', ''), '+', '') LIKE '%' || ${suffix}`,
+											sql`REPLACE(REPLACE(REPLACE(COALESCE(${patients.phone}, ''), '-', ''), ' ', ''), '+', '') = ${cleanDigits}`,
 										),
 									)
 									.limit(1);
 								if (foundPatient) {
 									patientRecord = foundPatient;
+									mutationVerified = true;
 								}
 							}
 
@@ -507,6 +512,7 @@ export async function registerWhatsappWebhookRoutes(
 							);
 
 							if (
+								mutationVerified &&
 								patientRecord &&
 								(action.type === "confirm_appointment" ||
 									action.type === "cancel_appointment" ||

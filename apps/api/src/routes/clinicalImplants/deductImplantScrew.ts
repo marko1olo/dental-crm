@@ -8,6 +8,7 @@ import { inventoryItems, inventoryTransactions } from "../../db/schema.js";
 import { fefoStockService } from "../../services/inventory/fefoStockService.js";
 import type { DbExecutor } from "../../services/treatmentConsumables/types.js";
 import { CANONICAL_IMPLANT_WAREHOUSE_SEEDS } from "./implantWarehouseSeeds.js";
+import { isDemoShowcaseMode } from "../../security/bypass.js";
 
 type InstallationInput = ResolvedImplantInstallationInput;
 
@@ -116,6 +117,18 @@ export async function deductImplantScrew(
 	}
 
 	if (!invItem) {
+		// Мандат S07-D1: в проде НЕЛЬЗЯ фабриковать складскую карточку из
+		// seed-данных — выдуманные цена/LOT/срок годности попадают в списание,
+		// счёт, гарантийный паспорт и SHA-256 integrity меддокумента.
+		// Разрешено только в замкнутом демо-контуре (DENTE_DEMO_SHOWCASE).
+		if (!isDemoShowcaseMode()) {
+			throw Object.assign(
+				new Error(
+					"IMPLANT_NOT_IN_STOCK: номенклатурная карточка имплантата не найдена в складе клиники. Списание и медицинские документы не создаются без реальной позиции склада (прослеживаемость МИД).",
+				),
+				{ statusCode: 422 },
+			);
+		}
 		const exactBrandSeed =
 			CANONICAL_IMPLANT_WAREHOUSE_SEEDS.find((s) => {
 				const brandMatch = matchesImplantBrand(s.name, input.implantBrand);
