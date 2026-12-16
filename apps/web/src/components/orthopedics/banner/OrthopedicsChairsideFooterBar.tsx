@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2, ShieldCheck, RotateCcw, Send, ExternalLink, FileText } from "lucide-react";
 import type { OrthopedicsChairsideFooterBarProps } from "./orthopedicsBannerTypes.js";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DenteInput } from "../../ui/DenteInput.js";
 
 export function OrthopedicsChairsideFooterBar({
 	overrideActive,
@@ -36,8 +37,9 @@ export function OrthopedicsChairsideFooterBar({
 					{overrideActive ? "Оверрайд врача: АКТИВЕН" : "Клинический оверрайд (Аванс < 50%)"}
 				</DenteButton>
 				{overrideActive && (
-					<input
+					<DenteInput
 						type="text"
+						containerClassName="flex-1 min-w-0"
 						value={overrideReason}
 						onChange={(e) => onChangeOverrideReason(e.target.value)}
 						placeholder="Причина оверрайда"

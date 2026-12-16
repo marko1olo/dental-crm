@@ -1,6 +1,8 @@
 import React from "react";
 import { Sliders, Activity, Compass } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
+import { DenteInput } from "../../ui/DenteInput.js";
 
 export type ArticulatorType = "bio_art" | "kavo_protar" | "average_anatomical";
 export type GuidanceType = "canine_guidance" | "group_function" | "mutually_protected" | "balanced_articulation";
@@ -139,16 +141,15 @@ export function ZtlOcclusionDrawer({
 					})}
 				</div>
 
-				<label className="flex items-center gap-2 px-2.5 py-1 min-h-[44px] sm:h-9 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)] cursor-pointer select-none" data-testid="facebow-checkbox-label">
-					<input
-						type="checkbox"
+				<div data-testid="facebow-checkbox-label">
+					<DenteCheckbox
 						checked={currentFacebow}
 						onChange={(e) => handleFacebowChange(e.target.checked)}
-						className="rounded border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)] w-4 h-4 cursor-pointer"
+						className="px-2.5 py-1 min-h-[44px] sm:h-9 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)]"
+						label={`Лицевая дуга (суставной путь ${currentSagittal}° / Беннетт ${currentBennett}°)`}
 						data-testid="facebow-checkbox"
 					/>
-					<span>{`Лицевая дуга (суставной путь ${currentSagittal}° / Беннетт ${currentBennett}°)`}</span>
-				</label>
+				</div>
 			</div>
 
 			{/* Окклюзионная схема ведения (Клыковое / Групповая / Защищенная) */}
@@ -190,28 +191,32 @@ export function ZtlOcclusionDrawer({
 				<div className="flex items-center gap-4">
 					<div className="flex items-center gap-1.5 text-xs text-[var(--ink)]">
 						<span className="text-[var(--ink-muted)] text-[11px]">Сагиттальный путь:</span>
-						<input
-							type="number"
-							min={10}
-							max={60}
-							value={currentSagittal}
-							onChange={(e) => handleSagittalChange(Number.parseInt(e.target.value, 10) || 33)}
-							className="w-14 h-7 text-center rounded-md border border-[var(--line)] bg-[var(--paper)] font-mono text-xs font-semibold text-[var(--ink)] focus:border-[var(--primary)] focus:outline-none"
-							data-testid="sagittal-angle-input"
-						/>
+						<div className="w-14 shrink-0">
+							<DenteInput
+								type="number"
+								min={10}
+								max={60}
+								value={currentSagittal}
+								onChange={(e) => handleSagittalChange(Number.parseInt(e.target.value, 10) || 33)}
+								className="h-7 text-center rounded-md border border-[var(--line)] bg-[var(--paper)] font-mono text-xs font-semibold text-[var(--ink)] focus:border-[var(--primary)] focus:outline-none"
+								data-testid="sagittal-angle-input"
+							/>
+						</div>
 						<span className="text-[11px] font-mono text-[var(--ink-muted)]">°</span>
 					</div>
 					<div className="flex items-center gap-1.5 text-xs text-[var(--ink)]">
 						<span className="text-[var(--ink-muted)] text-[11px]">Угол Беннетта:</span>
-						<input
-							type="number"
-							min={0}
-							max={30}
-							value={currentBennett}
-							onChange={(e) => handleBennettChange(Number.parseInt(e.target.value, 10) || 15)}
-							className="w-14 h-7 text-center rounded-md border border-[var(--line)] bg-[var(--paper)] font-mono text-xs font-semibold text-[var(--ink)] focus:border-[var(--primary)] focus:outline-none"
-							data-testid="bennett-angle-input"
-						/>
+						<div className="w-14 shrink-0">
+							<DenteInput
+								type="number"
+								min={0}
+								max={30}
+								value={currentBennett}
+								onChange={(e) => handleBennettChange(Number.parseInt(e.target.value, 10) || 15)}
+								className="h-7 text-center rounded-md border border-[var(--line)] bg-[var(--paper)] font-mono text-xs font-semibold text-[var(--ink)] focus:border-[var(--primary)] focus:outline-none"
+								data-testid="bennett-angle-input"
+							/>
+						</div>
 						<span className="text-[11px] font-mono text-[var(--ink-muted)]">°</span>
 					</div>
 				</div>

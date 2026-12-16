@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Sliders } from "lucide-react";
 import { FIXATION_TYPE_PRESETS } from "../orthopedicCatalogData.js";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
 
 export interface CementBrandPreset {
 	readonly id: string;
@@ -150,16 +151,15 @@ export function ZtlFixationSelector({
 			)}
 
 			<div className="pt-1.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
-				<label className="flex items-center gap-2 px-2.5 py-1 min-h-[34px] rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)] cursor-pointer select-none" data-testid="antagonists-checkbox-label">
-					<input
-						type="checkbox"
+				<div data-testid="antagonists-checkbox-label">
+					<DenteCheckbox
 						checked={hasAntagonists}
 						onChange={(e) => onToggleAntagonists(e.target.checked)}
-						className="rounded border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)] w-4 h-4 cursor-pointer"
+						className="px-2.5 py-1 min-h-[34px] rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)]"
+						label="Слепок/скан антагонистов (окклюзионный регистрат в прикусе)"
 						data-testid="antagonists-checkbox"
 					/>
-					<span>Слепок/скан антагонистов (окклюзионный регистрат в прикусе)</span>
-				</label>
+				</div>
 				<span className="text-[11px] text-[var(--ink-muted)] font-mono">
 					{hasAntagonists ? "Антагонисты переданы в ЗТЛ" : "Без антагонистов (одиночная вкладка)"}
 				</span>

@@ -3,6 +3,8 @@ import { Camera, X, Box } from "lucide-react";
 import { DentalCrown } from "../../icons/DentalIcons.js";
 import type { OrthopedicsChairsideTopBarProps } from "./orthopedicsBannerTypes.js";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DenteInput } from "../../ui/DenteInput.js";
+import { DenteSelect } from "../../ui/DenteSelect.js";
 
 export function OrthopedicsChairsideTopBar({
 	selectId,
@@ -36,16 +38,18 @@ export function OrthopedicsChairsideTopBar({
 					<label htmlFor={`${selectId}-teeth`} className="text-xs font-semibold text-[var(--ink)]">
 						Зуб(ы):
 					</label>
-					<input
-						id={`${selectId}-teeth`}
-						type="text"
-						value={activeTeethInput}
-						onChange={(e) => onChangeActiveTeethInput(e.target.value)}
-						placeholder="16, 21"
-						aria-label="Номера зубов FDI"
-						className="min-h-[44px] sm:h-9 w-20 px-2.5 text-xs font-mono font-bold rounded-lg border border-[var(--line)] bg-[var(--paper-subtle)] text-[var(--ink)] focus:outline-hidden focus:ring-1 focus:ring-[var(--primary)]"
-						data-testid="ortho-teeth-input"
-					/>
+					<div className="w-20 shrink-0">
+						<DenteInput
+							id={`${selectId}-teeth`}
+							type="text"
+							value={activeTeethInput}
+							onChange={(e) => onChangeActiveTeethInput(e.target.value)}
+							placeholder="16, 21"
+							aria-label="Номера зубов FDI"
+							className="min-h-[44px] sm:h-9 px-2.5 text-xs font-mono font-bold rounded-lg border border-[var(--line)] bg-[var(--paper-subtle)] text-[var(--ink)] focus:outline-hidden focus:ring-1 focus:ring-[var(--primary)]"
+							data-testid="ortho-teeth-input"
+						/>
+					</div>
 				</div>
 
 				<div
@@ -127,19 +131,21 @@ export function OrthopedicsChairsideTopBar({
 					</DenteButton>
 				)}
 
-				<select
-					value={selectedMaterial}
-					onChange={(e) => onChangeSelectedMaterial(e.target.value)}
-					aria-label="Материал конструкции"
-					className="min-h-[44px] sm:h-9 px-2.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper-subtle)] text-[var(--ink)] focus:outline-hidden focus:ring-1 focus:ring-[var(--primary)]"
-				>
-					<option value="ZrO2 Multi-Layer">ZrO2 Multi-Layer (диоксид циркония)</option>
-					<option value="Прессованная стеклокерамика">Прессованная стеклокерамика</option>
-					<option value="Металлокерамика Co-Cr">Металлокерамика Co-Cr</option>
-					<option value="PMMA CAD/CAM">PMMA CAD/CAM</option>
-					<option value="Термопластический протез">Термопластический протез</option>
-					<option value="Временная провизорная коронка">Временная провизорная коронка</option>
-				</select>
+				<div className="shrink-0">
+					<DenteSelect
+						value={selectedMaterial}
+						onChange={(next) => onChangeSelectedMaterial(next)}
+						ariaLabel="Материал конструкции"
+						options={[
+							{ value: "ZrO2 Multi-Layer", label: "ZrO2 Multi-Layer (диоксид циркония)" },
+							{ value: "Прессованная стеклокерамика", label: "Прессованная стеклокерамика" },
+							{ value: "Металлокерамика Co-Cr", label: "Металлокерамика Co-Cr" },
+							{ value: "PMMA CAD/CAM", label: "PMMA CAD/CAM" },
+							{ value: "Термопластический протез", label: "Термопластический протез" },
+							{ value: "Временная провизорная коронка", label: "Временная провизорная коронка" },
+						]}
+					/>
+				</div>
 			</div>
 		</div>
 	);
