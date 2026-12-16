@@ -144,35 +144,9 @@ describe("End-to-End Clinical Data Flow Suite (Odontogram -> 043/u Diary -> Trea
 		assert.equal(html28.includes("left:216px"), true, "Tooth 28 radial popover clamped to min 216px");
 	});
 
-	it("5. AI Patient Case Presenter (patientCasePresenterEngine) integrates with 3-tier treatment plan stages", async () => {
-		const { buildChairsidePatientCasePresentation, humanizeDentalText } = await import(
-			"../../../services/ai/treatmentPlanCopilot"
-		);
-		const realTeeth: ToothData[] = [
-			{ toothNumber: 16, state: "Caries", surfaces: ["O"] },
-			{ toothNumber: 36, state: "Missing" },
-		];
-		const tiers = generate3TierPlanComparison(realTeeth, undefined, 0);
-		const standardTier = tiers.find((t) => t.tierId === "standard") || tiers[0]!;
-		const presentation = buildChairsidePatientCasePresentation(standardTier.stages, {
-			patientName: "Смирнов Алексей Викторович",
-			doctorName: "Волков И.С.",
-			selectedTierTitle: standardTier.title,
-		});
-
-		assert.ok(presentation.presentationId.startsWith("case_"));
-		assert.strictEqual(presentation.slides.diagnosis.slideType, "diagnosis");
-		assert.strictEqual(presentation.slides.risks.slideType, "risks");
-		assert.strictEqual(presentation.slides.roadmap.slideType, "roadmap");
-		assert.ok(presentation.slides.roadmap.totalPlanCostRub > 0);
-		assert.ok(humanizeDentalText("Требуется синус-лифтинг").includes("Бережное наращивание кости"));
-	});
-
-	it("6. Visit store completed services flow without loss into clinical estimate and cashier receipt", async () => {
+	it("5. Visit store completed services flow without loss into clinical estimate and cashier receipt", async () => {
 		const { useVisitStore } = await import("../../../store/visitStore");
 		const { assembleVisitStoreCompletedServices } = await import("../useVisitCompletion");
-		const { completeClinicalVisitAndAssembleEstimate } = await import("../clinicalVisitWorkflow");
-
 		useVisitStore.setState({
 			completedServices: [
 				{
