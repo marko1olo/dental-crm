@@ -1,6 +1,6 @@
 import type React from "react";
 import { Clock, FileCode2, PackageCheck, Printer, ShieldCheck, Trash2 } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteDateInput, DenteInput } from "../../ui";
 import { showToast } from "../../GlobalToast";
 
 export interface MdlpFooterActionsProps {
@@ -50,22 +50,24 @@ export const MdlpFooterActions: React.FC<MdlpFooterActionsProps> = ({
 			<div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0 w-full sm:w-auto">
 				<div className="flex items-center gap-1.5 flex-1 sm:flex-none min-w-0">
 					<span className="text-xs text-[var(--muted)] whitespace-nowrap">Документ:</span>
-					<input
+					<DenteInput
 						type="text"
 						value={docNum}
 						onChange={(e) => onChangeDocNum(e.target.value)}
-						className="h-8 px-2 text-xs font-mono rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] w-full sm:w-40 focus:border-[var(--primary)] outline-none min-w-0"
+						containerClassName="w-full max-w-40 min-w-0"
+						className="font-mono text-xs"
 						placeholder="№ документа"
 						data-testid="mdlp-doc-num-input"
 					/>
 				</div>
 				<div className="flex items-center gap-1.5 flex-1 sm:flex-none min-w-0">
 					<span className="text-xs text-[var(--muted)] whitespace-nowrap">от</span>
-					<input
-						type="date"
+					<DenteDateInput
+						mode="date"
 						value={docDate}
-						onChange={(e) => onChangeDocDate(e.target.value)}
-						className="h-8 px-1.5 text-xs font-mono rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] w-full sm:w-32 focus:border-[var(--primary)] outline-none min-w-0"
+						onChange={(value) => onChangeDocDate(value)}
+						containerClassName="w-full max-w-32 min-w-0"
+						className="font-mono text-xs"
 						data-testid="mdlp-doc-date-input"
 					/>
 				</div>

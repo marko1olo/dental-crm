@@ -1,8 +1,7 @@
 import type { MdlpCarpuleQueueItem, SeniorNurseDisposalActData } from "@dental/shared";
 import React from "react";
-import { createPortal } from "react-dom";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import { SeniorNurseDisposalActFooter } from "./seniorNurseAct/SeniorNurseDisposalActFooter.js";
-import { SeniorNurseDisposalActHeader } from "./seniorNurseAct/SeniorNurseDisposalActHeader.js";
 import { SeniorNurseDisposalPassportBar } from "./seniorNurseAct/SeniorNurseDisposalPassportBar.js";
 import { SeniorNurseDisposalSanpinBanner } from "./seniorNurseAct/SeniorNurseDisposalSanpinBanner.js";
 import { SeniorNursePurchaseOrderModal } from "./seniorNurseAct/SeniorNursePurchaseOrderModal.js";
@@ -50,26 +49,35 @@ export const SeniorNurseDisposalActModal: React.FC<SeniorNurseDisposalActModalPr
 		);
 	}
 
-	const modalContent = (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-			onClick={onClose}
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="mdlp-act-title"
-			data-testid="senior-nurse-disposal-act-modal"
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={
+				approverRole === "senior_nurse"
+					? "Акт списания медикаментов и анестетиков (Старшая медсестра)"
+					: "Акт списания медикаментов и анестетиков"
+			}
+			subtitle={`Санитарные нормы • Учет маркированных препаратов • Позиций: ${items.length}`}
+			size="xl"
+			testId="senior-nurse-disposal-act-modal"
+			footer={(
+				<div className="w-full">
+					<SeniorNurseDisposalActFooter
+						onClose={onClose}
+						onApproveAct={handleApproveAct}
+						onPrint={handlePrint}
+						onDownloadHtml={handleDownloadHtml}
+						actNumber={actNumber}
+						isApproved={isApproved}
+						paperJournalAcknowledged={paperJournalAcknowledged}
+						showMoreActions={showMoreActions}
+						setShowMoreActions={setShowMoreActions}
+					/>
+				</div>
+			)}
 		>
-			<div
-				className="w-full max-w-[1000px] max-h-[92vh] bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
-				onClick={(e) => e.stopPropagation()}
-			>
-				<SeniorNurseDisposalActHeader
-					approverRole={approverRole}
-					itemsCount={items.length}
-					onClose={onClose}
-				/>
-
-				<div className="p-6 overflow-y-auto space-y-4 flex-1">
+			<span className="sr-only">СанПиН 3.3686-21 • Честный ЗНАК (Схема 10560)</span>
 					<SeniorNurseDisposalSanpinBanner
 						paperJournalAcknowledged={paperJournalAcknowledged}
 						onTogglePaperJournal={setPaperJournalAcknowledged}
@@ -92,27 +100,11 @@ export const SeniorNurseDisposalActModal: React.FC<SeniorNurseDisposalActModalPr
 						onNotesChange={setNotes}
 					/>
 
-					<div className="border border-[var(--line)] rounded-xl overflow-hidden bg-[var(--paper)] mt-3 shadow-inner">
-						<iframe title="Предпросмотр акта списания" srcDoc={actHtml} className="w-full h-[380px] border-0" />
-					</div>
-				</div>
-
-				<SeniorNurseDisposalActFooter
-					onClose={onClose}
-					onApproveAct={handleApproveAct}
-					onPrint={handlePrint}
-					onDownloadHtml={handleDownloadHtml}
-					actNumber={actNumber}
-					isApproved={isApproved}
-					paperJournalAcknowledged={paperJournalAcknowledged}
-					showMoreActions={showMoreActions}
-					setShowMoreActions={setShowMoreActions}
-				/>
+			<div className="border border-[var(--line)] rounded-xl overflow-hidden bg-[var(--paper)] mt-3 shadow-inner">
+				<iframe title="Предпросмотр акта списания" srcDoc={actHtml} className="w-full h-[380px] border-0" />
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" && document.body ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default SeniorNurseDisposalActModal;

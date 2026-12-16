@@ -1,6 +1,6 @@
 import type React from "react";
 import { Scan } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface MdlpScannerInputProps {
 	readonly scannerInputId: string;
@@ -23,17 +23,18 @@ export const MdlpScannerInput: React.FC<MdlpScannerInputProps> = ({
 				<label htmlFor={scannerInputId} className="sr-only">
 					Поле 2D-сканера Честный ЗНАК DataMatrix
 				</label>
-				<input
+				<DenteInput
 					id={scannerInputId}
 					ref={inputRef}
 					type="text"
 					value={barcodeInput}
 					onChange={(e) => onChangeBarcodeInput(e.target.value)}
 					placeholder="Код DataMatrix (сканер / Ctrl+V)"
+					containerClassName="flex-1 min-w-0"
 					className="mdlp-scanner-input"
 					data-testid="mdlp-scanner-input"
 					autoComplete="off"
-					spellCheck="false"
+					spellCheck={false}
 				/>
 				<DenteButton
 					type="submit"

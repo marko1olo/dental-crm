@@ -1,6 +1,6 @@
-import { Check, Copy, Printer, ShoppingCart, X } from "lucide-react";
+import { Check, Copy, Printer } from "lucide-react";
 import React, { useState } from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, ResponsiveModalSurface } from "../../ui";
 import { formatSupplierPurchaseOrderTextRu, type SupplierPurchaseOrderView } from "../../inventory/inventoryMath.js";
 import { SeniorNursePoTable } from "./SeniorNursePoTable.js";
 
@@ -16,8 +16,6 @@ export const SeniorNursePurchaseOrderModal: React.FC<SeniorNursePurchaseOrderMod
 	purchaseOrder: po,
 }) => {
 	const [copiedPo, setCopiedPo] = useState(false);
-
-	if (!isOpen) return null;
 
 	const handleCopyPoText = () => {
 		const text = formatSupplierPurchaseOrderTextRu(po);
@@ -35,41 +33,15 @@ export const SeniorNursePurchaseOrderModal: React.FC<SeniorNursePurchaseOrderMod
 	};
 
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-			onClick={onClose}
-			role="dialog"
-			aria-modal="true"
-			data-testid="senior-nurse-po-modal"
-		>
-			<div
-				className="w-full max-w-[800px] bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
-				onClick={(e) => e.stopPropagation()}
-			>
-				<header className="h-14 px-6 border-b border-[var(--line)] flex items-center justify-between shrink-0">
-					<div className="flex items-center gap-3 min-w-0">
-						<ShoppingCart size={20} className="text-[var(--primary)] shrink-0" />
-						<div className="min-w-0">
-							<div className="font-semibold text-sm truncate">Заказ поставщику {po.orderNumber}</div>
-							<div className="text-xs text-[var(--muted)] truncate">
-								Автоматическое пополнение неснижаемого остатка (СанПиН 3.3686-21)
-							</div>
-						</div>
-					</div>
-					<DenteButton
-						variant="ghost"
-						size="md"
-						onClick={onClose}
-						aria-label="Назад к акту списания"
-						leftIcon={<X className="w-4 h-4" />}
-					/>
-				</header>
-
-				<div className="p-6 overflow-y-auto max-h-[70vh]">
-					<SeniorNursePoTable po={po} />
-				</div>
-
-				<footer className="h-16 px-6 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-between gap-3 shrink-0">
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={`Заказ поставщику ${po.orderNumber}`}
+			subtitle="Автоматическое пополнение неснижаемого остатка (СанПиН 3.3686-21)"
+			size="lg"
+			testId="senior-nurse-po-modal"
+			footer={(
+				<div className="flex w-full items-center justify-between gap-3">
 					<div className="flex gap-2">
 						<DenteButton
 							variant="secondary"
@@ -96,9 +68,11 @@ export const SeniorNursePurchaseOrderModal: React.FC<SeniorNursePurchaseOrderMod
 					>
 						Готово
 					</DenteButton>
-				</footer>
-			</div>
-		</div>
+				</div>
+			)}
+		>
+			<SeniorNursePoTable po={po} />
+		</ResponsiveModalSurface>
 	);
 };
 

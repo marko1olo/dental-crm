@@ -1,5 +1,6 @@
 import { CheckCircle2 } from "lucide-react";
 import React from "react";
+import { DenteDateInput, DenteInput, DenteSelect } from "../../ui";
 
 export interface SeniorNurseDisposalPassportBarProps {
 	readonly isApproved: boolean;
@@ -47,30 +48,30 @@ export const SeniorNurseDisposalPassportBar: React.FC<SeniorNurseDisposalPasspor
 					<label htmlFor="act-approver-role" className="text-xs font-semibold text-[var(--muted)] block mb-1">
 						Кто утверждает списание
 					</label>
-					<select
+					<DenteSelect
 						id="act-approver-role"
+						options={[
+							{ value: "doctor", label: "Врач-стоматолог (дежурный)" },
+							{ value: "senior_nurse", label: "Старшая медсестра" },
+							{ value: "administrator", label: "Администратор клиники" },
+							{ value: "authorized_staff", label: "Уполномоченный сотрудник" },
+						]}
 						value={approverRole}
-						onChange={(e) => onApproverRoleChange(e.target.value as typeof approverRole)}
-						className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] outline-none focus:border-[var(--primary)]"
-					>
-						<option value="doctor">Врач-стоматолог (дежурный)</option>
-						<option value="senior_nurse">Старшая медсестра</option>
-						<option value="administrator">Администратор клиники</option>
-						<option value="authorized_staff">Уполномоченный сотрудник</option>
-					</select>
+						onChange={(value) => onApproverRoleChange(value as typeof approverRole)}
+					/>
 				</div>
 
 				<div>
 					<label htmlFor="act-approver-name" className="text-xs font-semibold text-[var(--muted)] block mb-1">
 						ФИО утверждающего лица
 					</label>
-					<input
+					<DenteInput
 						id="act-approver-name"
 						type="text"
 						value={approverName}
 						onChange={(e) => onApproverNameChange(e.target.value)}
 						placeholder="ФИО сотрудника..."
-						className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+						className="font-semibold"
 					/>
 				</div>
 
@@ -78,12 +79,12 @@ export const SeniorNurseDisposalPassportBar: React.FC<SeniorNurseDisposalPasspor
 					<label htmlFor="act-number-input" className="text-xs font-semibold text-[var(--muted)] block mb-1">
 						Номер акта
 					</label>
-					<input
+					<DenteInput
 						id="act-number-input"
 						type="text"
 						value={actNumber}
 						onChange={(e) => onActNumberChange(e.target.value)}
-						className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-mono font-bold text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+						className="font-mono font-bold"
 					/>
 				</div>
 
@@ -91,12 +92,11 @@ export const SeniorNurseDisposalPassportBar: React.FC<SeniorNurseDisposalPasspor
 					<label htmlFor="act-date-input" className="text-xs font-semibold text-[var(--muted)] block mb-1">
 						Дата акта
 					</label>
-					<input
+					<DenteDateInput
+						mode="date"
 						id="act-date-input"
-						type="date"
 						value={actDate}
-						onChange={(e) => onActDateChange(e.target.value)}
-						className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+						onChange={(value) => onActDateChange(value)}
 					/>
 				</div>
 
@@ -104,13 +104,12 @@ export const SeniorNurseDisposalPassportBar: React.FC<SeniorNurseDisposalPasspor
 					<label htmlFor="act-notes-input" className="text-xs font-semibold text-[var(--muted)] block mb-1">
 						Примечание
 					</label>
-					<input
+					<DenteInput
 						id="act-notes-input"
 						type="text"
 						placeholder="Плановое списание карпул..."
 						value={notes}
 						onChange={(e) => onNotesChange(e.target.value)}
-						className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] outline-none focus:border-[var(--primary)]"
 					/>
 				</div>
 			</div>

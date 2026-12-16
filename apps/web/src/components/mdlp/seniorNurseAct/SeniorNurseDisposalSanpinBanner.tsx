@@ -1,6 +1,6 @@
 import { CheckCircle2, ShoppingCart } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox } from "../../ui";
 
 export interface SeniorNurseDisposalSanpinBannerProps {
 	readonly paperJournalAcknowledged: boolean;
@@ -43,18 +43,13 @@ export const SeniorNurseDisposalSanpinBanner: React.FC<SeniorNurseDisposalSanpin
 			</div>
 
 			<div className="flex items-center gap-2">
-				<label
-					className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)] bg-[var(--paper)] border border-[var(--line)] rounded-lg px-2.5 py-1.5 cursor-pointer select-none"
+				<DenteCheckbox
+					label="Бумажный журнал учтён"
+					checked={paperJournalAcknowledged}
+					onChange={(e) => onTogglePaperJournal(e.target.checked)}
 					title="Отметьте, если учёт карпул ведётся в физическом бумажном журнале отделения"
-				>
-					<input
-						type="checkbox"
-						checked={paperJournalAcknowledged}
-						onChange={(e) => onTogglePaperJournal(e.target.checked)}
-						className="rounded border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)] h-4 w-4"
-					/>
-					<span>Бумажный журнал учтён</span>
-				</label>
+					className="bg-[var(--paper)] border border-[var(--line)] rounded-lg px-2.5 py-1.5"
+				/>
 
 				{hasPurchaseOrder && (
 					<DenteButton
