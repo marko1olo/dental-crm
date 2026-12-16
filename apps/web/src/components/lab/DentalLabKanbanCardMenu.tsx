@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Calendar, CheckCircle2, RotateCcw } from "lucide-react";
 import type { CanonicalKanbanStageId } from "./DentalLabKanbanCard";
 import type { DentalLabWorkflowOrder } from "./dentalLabWorkflowEngine";
@@ -10,6 +11,8 @@ export interface DentalLabKanbanCardMenuProps {
 	readonly order: DentalLabWorkflowOrder;
 	readonly columnId: CanonicalKanbanStageId;
 	readonly onCloseMenu: () => void;
+	/** Якорь-триггер для позиционирования портала мандата 8d. */
+	readonly anchorRef?: React.RefObject<HTMLElement | null>;
 	readonly onInspectOrder: (order: DentalLabWorkflowOrder) => void;
 	readonly onPrintBlank: (order: DentalLabWorkflowOrder) => void;
 	readonly onAttachBitePhoto: (order: DentalLabWorkflowOrder) => void;
@@ -30,6 +33,7 @@ export const DentalLabKanbanCardMenu: React.FC<
 	order,
 	columnId,
 	onCloseMenu,
+	anchorRef,
 	onInspectOrder,
 	onPrintBlank,
 	onAttachBitePhoto,
@@ -44,9 +48,26 @@ export const DentalLabKanbanCardMenu: React.FC<
 		triggerLabOrderReschedule(order, onRescheduleAppointment);
 	};
 
-	return (
+	const menuRef = useRef<HTMLDivElement>(null);
+	const [menuPos, setMenuPos] = useState<{ top: number; right: number }>({ top: 0, right: 8 });
+	useLayoutEffect(() => {
+		if (!anchorRef) return;
+		const rect = anchorRef.current?.getBoundingClientRect();
+		if (rect) {
+			setMenuPos({
+				top: Math.round(rect.top - 4),
+				right: Math.max(8, Math.round(window.innerWidth - rect.right)),
+			});
+		}
+	}, [anchorRef]);
+
+	if (typeof document === "undefined" || !document.body) return null;
+
+	return createPortal(
 		<div
-			className="absolute right-0 bottom-[calc(100%+4px)] bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] rounded-lg shadow-xl p-1 z-50 min-w-[210px] flex flex-col gap-0.5"
+			ref={menuRef}
+			style={{ top: `${menuPos.top}px`, right: `${menuPos.right}px`, transform: "translateY(-100%)" }}
+			className="fixed bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] rounded-lg shadow-xl p-1 z-[140] min-w-[210px] flex flex-col gap-0.5"
 			role="menu"
 			tabIndex={-1}
 			onClick={(e) => e.stopPropagation()}
@@ -105,6 +126,7 @@ export const DentalLabKanbanCardMenu: React.FC<
 				title="Отправить наряд в ЗТЛ на повторную переделку по гарантии (0 ₽)"
 				textColor="var(--bad-fg, #e11d48)"
 			/>
-		</div>
+		</div>,
+		document.body,
 	);
 };

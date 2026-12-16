@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import {
 	AlertTriangle,
 	Building2,
@@ -203,6 +203,7 @@ export function KanbanCardActions({
 	onTechnicianComment, onRepeatFitting, onRequestWarrantyRework,
 	onRescheduleAppointment, onPartialDelivery,
 }: KanbanCardActionsProps) {
+	const menuAnchorRef = useRef<HTMLDivElement | null>(null);
 	let advanceLabel = "Далее";
 	let advanceTitle = "Передвинуть на следующий статус";
 	let AdvanceIcon = ChevronRight;
@@ -261,7 +262,7 @@ export function KanbanCardActions({
 				{advanceLabel}
 			</DenteButton>
 
-			<div className="relative shrink-0">
+			<div className="relative shrink-0" ref={menuAnchorRef}>
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -276,7 +277,7 @@ export function KanbanCardActions({
 				/>
 				{isMenuOpen && (
 					<DentalLabKanbanCardMenu
-						order={order} columnId={columnId} onCloseMenu={onCloseMenu}
+						order={order} columnId={columnId} onCloseMenu={onCloseMenu} anchorRef={menuAnchorRef}
 						onInspectOrder={onInspectOrder} onPrintBlank={onPrintBlank}
 						onAttachBitePhoto={onAttachBitePhoto} onTechnicianComment={onTechnicianComment}
 						onRepeatFitting={onRepeatFitting} onRequestWarrantyRework={onRequestWarrantyRework}

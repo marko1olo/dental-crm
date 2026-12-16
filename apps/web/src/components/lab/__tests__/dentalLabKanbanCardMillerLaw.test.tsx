@@ -68,7 +68,7 @@ describe("Wave 239 — Kanban Card Miller's Law", () => {
 
 		await clickNode(menuBtn);
 
-		const printA4Btn = findNodeByTestId(container, `ztl-card-print-a4-${sampleOrder.id}`);
+		const printA4Btn = findNodeByTestId(doc.body, `ztl-card-print-a4-${sampleOrder.id}`);
 		assert.notEqual(printA4Btn, null);
 		assert.equal(printA4Btn?.tagName, "BUTTON");
 
