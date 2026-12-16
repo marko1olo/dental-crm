@@ -122,8 +122,12 @@ export function updateAppointment(
 		entityType: "appointment",
 		entityId: appointment.id,
 		action: "appointment_updated",
+		// Причина обновления (в т.ч. причина back-перехода статуса) обязана
+		// попадать в журнал аудита и в демо-режиме — иначе аудит врёт молчанием.
 		reason:
-			"Запись обновлена из расписания: время, пациент, врач, ассистент, кресло или статус.",
+			typeof input.reason === "string" && input.reason.trim().length > 0
+				? input.reason
+				: "Запись обновлена из расписания: время, пациент, врач, ассистент, кресло или статус.",
 	});
 	return appointment;
 }
