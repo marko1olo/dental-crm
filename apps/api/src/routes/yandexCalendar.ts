@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { safeLogError } from "../observability/logger.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -286,7 +287,7 @@ async function handleIcalFeedRequest(
 			)
 			.send(ics);
 	} catch (error: unknown) {
-		request.log.error(error, "Failed to export iCal schedule feed");
+		request.log.error({ err: safeLogError(error) }, "Failed to export iCal schedule feed");
 		return reply.status(500).send({
 			error: "InternalServerError",
 			message: "Ошибка при формировании iCal-расписания.",
@@ -318,7 +319,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 					connected: false,
 				};
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при получении параметров авторизации Яндекс.Календаря.",
@@ -428,7 +429,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 
 				return syncs;
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при получении статусов синхронизации Яндекс.Календаря.",
@@ -508,7 +509,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 
 				return { success: true, message: "Синхронизация с Яндекс.Календарем успешно запущена." };
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при синхронизации с Яндекс.Календарем.",

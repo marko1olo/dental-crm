@@ -268,7 +268,9 @@ export function invalidateCache(
 	for (const [key] of etagMemoryCache.entries()) {
 		const parts = key.split("::");
 		const entryTenant = parts[0];
-		const entryPath = parts.slice(3).join("::");
+		// Нормализуем путь без query: cacheKey строится от полного request.url,
+		// поэтому у одного справочника живут варианты с разными query — сносим все.
+		const entryPath = parts.slice(3).join("::").split("?")[0] ?? "";
 
 		if (tenantId && entryTenant !== tenantId) {
 			continue;
@@ -447,7 +449,11 @@ const cacheHeadersPluginAsync: FastifyPluginAsync<
 			}
 			const urlPath = request.url.split("?")[0] || "";
 
-			// Если мутация затрагивает шаблоны или справочники — сбрасываем кэш этого ресурса
+			// Если мутация затрагивает шаблоны или справочники — сбрасываем кэш этого ресурса.
+			// Список синхронизирован с DEFAULT_STATIC_CATALOG_PATTERNS: каждый кэшируемый
+			// справочник (вкл. pharmacology, sanpin, system/dictionaries, icd10,
+			// analytics/lost-patients-filters) обязан здесь инвалидироваться — иначе мутация
+			// не сносит etagMemoryCache и fast-path отвечает устаревшим 304 до часа (TTL).
 			if (
 				urlPath.includes("/templates") ||
 				urlPath.includes("/classifiers") ||
@@ -461,7 +467,14 @@ const cacheHeadersPluginAsync: FastifyPluginAsync<
 				urlPath.includes("/settings/staff") ||
 				urlPath.includes("/settings/clinic") ||
 				urlPath.includes("/clinical/rules") ||
-				urlPath.includes("/clinical/phase-completions")
+				urlPath.includes("/clinical/phase-completions") ||
+				urlPath.includes("/pharmacology") ||
+				urlPath.includes("/sanpin") ||
+				urlPath.includes("/system/dictionaries") ||
+				urlPath.includes("/icd10") ||
+				urlPath.includes("/icd-10") ||
+				urlPath.includes("/mkb") ||
+				urlPath.includes("/analytics/lost-patients-filters")
 			) {
 				const prefix = urlPath.replace(/\/[0-9a-f-]+$/i, "");
 				invalidateCache(prefix, tenantId);

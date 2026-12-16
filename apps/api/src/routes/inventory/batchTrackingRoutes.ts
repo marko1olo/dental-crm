@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
+import { safeLogError } from "../../observability/logger.js";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
@@ -221,7 +222,7 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 			});
 		} catch (error) {
 			if ("log" in request && request.log && typeof request.log === "object" && "error" in request.log && typeof request.log.error === "function") {
-				request.log.error(error, "Failed to receive batch");
+				request.log.error({ err: safeLogError(error) }, "Failed to receive batch");
 			}
 			const msg =
 				error instanceof Error

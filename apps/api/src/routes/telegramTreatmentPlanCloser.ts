@@ -203,11 +203,12 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 
 			const runtimeRes = await resolveTelegramRuntimeContextWithDb(organizationId);
 			const orgToken = runtimeRes.ok ? runtimeRes.context.botToken : null;
-			const resolvedBotToken =
-				orgToken ||
-				process.env.TELEGRAM_BOT_TOKEN ||
-				process.env.DENTE_TELEGRAM_BOT_TOKEN ||
-				"";
+			// БЫЛО: фолбэк на глобальный env-токен (TELEGRAM_BOT_TOKEN /
+			// DENTE_TELEGRAM_BOT_TOKEN) — без своего бота клиника отправляла
+			// пациентам сообщения от ЧУЖОГО бота (чужой бренд, общий контур,
+			// возможная кросс-тенантная переписка в одном боте). Стало: секрет
+			// только из конфигурации организации; нет — явный отказ 503.
+			const resolvedBotToken = orgToken ?? "";
 
 			if (!resolvedBotToken) {
 				return reply.code(503).send({

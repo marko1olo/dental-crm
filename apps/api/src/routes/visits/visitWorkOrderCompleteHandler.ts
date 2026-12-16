@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { safeLogError } from "../../observability/logger.js";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { VerifiedPrincipal } from "../../core/routeFactories.js";
@@ -102,9 +103,7 @@ export async function handleCompleteVisitWorkOrder(
 			reply.code(error.statusCode);
 			return { error: error.code, message: error.message };
 		}
-		request.log.error(
-			error,
-			"Непредвиденная ошибка завершения наряда приёма и списания материалов",
+		request.log.error({ err: safeLogError(error) }, "Непредвиденная ошибка завершения наряда приёма и списания материалов",
 		);
 		reply.code(500);
 		return {

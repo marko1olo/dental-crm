@@ -5,6 +5,7 @@ import {
 	createClinicalRuleSchema,
 	updateClinicalRuleSchema,
 } from "@dental/shared";
+import { safeLogError } from "../../observability/logger.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
@@ -71,7 +72,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 					}),
 				);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при расчете клинических правил.",
@@ -89,7 +90,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 			try {
 				return await getClinicalRules(orgId, tx);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				reply.code(500);
 				return {
 					error: "InternalServerError",
@@ -131,7 +132,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 				const created = await createClinicalRuleInDb(orgId, input, tx);
 				return reply.send(clinicalRuleSchema.parse(created));
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при создании клинического правила.",
@@ -189,7 +190,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 				const updated = await updateClinicalRuleInDb(orgId, input, tx);
 				return reply.send(clinicalRuleSchema.parse(updated));
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при обновлении клинического правила.",
@@ -242,7 +243,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 				}
 				return reply.code(200).send({ id: ruleId, deleted: true });
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при удалении клинического правила.",

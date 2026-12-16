@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { safeLogError } from "../../../observability/logger.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
@@ -452,7 +453,7 @@ export const handleAcceptanceWaybillRequest = async (
 
 		return reply.status(201).send(result);
 	} catch (error) {
-		request.log.error(error, "Failed to accept waybill");
+		request.log.error({ err: safeLogError(error) }, "Failed to accept waybill");
 		const msg =
 			error instanceof Error
 				? error.message

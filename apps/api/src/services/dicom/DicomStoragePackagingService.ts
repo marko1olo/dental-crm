@@ -3,6 +3,7 @@
  * генерации ярлыков прямого запуска DENTE и манифестов.
  */
 
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
@@ -83,7 +84,12 @@ export class DicomStoragePackagingService {
 			if (!fs.existsSync(dirPath)) {
 				fs.mkdirSync(dirPath, { recursive: true });
 			}
-			const testFile = path.join(dirPath, `.write_test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.tmp`);
+			// randomUUID вместо Math.random: предсказуемое имя временного файла
+			// легче подделать/столкнуть; UUIDv7 — принятый в репо паттерн.
+			const testFile = path.join(
+				dirPath,
+				`.write_test_${Date.now()}_${randomUUID()}.tmp`,
+			);
 			fs.writeFileSync(testFile, "test", "utf8");
 			fs.unlinkSync(testFile);
 			return true;

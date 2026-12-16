@@ -5,6 +5,7 @@
  * used by ClinicLaunchWizard onboarding and Clinic legal profile settings.
  */
 
+import { safeLogError } from "../../observability/logger.js";
 import { clinicPublicLookupRequestSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
@@ -47,7 +48,7 @@ export function registerClinicPublicLookupRoutes(app: FastifyInstance): void {
 				try {
 					return await buildClinicPublicLookup(body);
 				} catch (error) {
-					request.log.error(error);
+					request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 					return reply.code(500).send({ error: "Internal Server Error" });
 				}
 			},

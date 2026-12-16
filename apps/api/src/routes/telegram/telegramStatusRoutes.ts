@@ -472,14 +472,19 @@ export function registerTelegramStatusRoutes(
 		path: "/api/telegram/status/:organizationId",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const parsedParams = z.object({ organizationId: z.string() }).passthrough().safeParse(request.params);
+			const parsedParams = z.object({ organizationId: z.string().uuid() }).passthrough().safeParse(request.params);
 			const reqParams = parsedParams.success ? parsedParams.data : { organizationId: "" };
 			const identity = getRequestIdentity(request);
-			if (
-				identity.verified &&
-				identity.organizationId &&
-				reqParams.organizationId !== identity.organizationId
-			) {
+			// Обязательная аутентификация ДО резолва organizationId из пути (S62 D2):
+			// иначе вызывающий, прошедший контроль по admin-secret/demo без
+			// verified-identity, зондировал статус ботов произвольных организаций.
+			if (!identity.verified || !identity.organizationId) {
+				return reply.code(401).send({
+					error: "TelegramStatusUnauthorized",
+					message: "Статус Telegram конкретной организации доступен только аутентифицированному персоналу.",
+				});
+			}
+			if (reqParams.organizationId !== identity.organizationId) {
 				return reply.code(403).send({
 					error: "TelegramCrossTenantDenied",
 					message: "Запрещён доступ к статусу Telegram другой организации.",
@@ -509,16 +514,19 @@ export function registerTelegramStatusRoutes(
 		path: "/api/telegram/status/:organizationId/:botConfigId",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const parsedParams = z.object({ organizationId: z.string(), botConfigId: z.string() }).passthrough().safeParse(request.params);
+			const parsedParams = z.object({ organizationId: z.string().uuid(), botConfigId: z.string() }).passthrough().safeParse(request.params);
 			const reqParams = parsedParams.success
 				? parsedParams.data
 				: { organizationId: "", botConfigId: "" };
 			const identity = getRequestIdentity(request);
-			if (
-				identity.verified &&
-				identity.organizationId &&
-				reqParams.organizationId !== identity.organizationId
-			) {
+			// Та же аутентификация до резолва orgId из пути (S62 D2).
+			if (!identity.verified || !identity.organizationId) {
+				return reply.code(401).send({
+					error: "TelegramStatusUnauthorized",
+					message: "Статус Telegram конкретной организации доступен только аутентифицированному персоналу.",
+				});
+			}
+			if (reqParams.organizationId !== identity.organizationId) {
 				return reply.code(403).send({
 					error: "TelegramCrossTenantDenied",
 					message: "Запрещён доступ к статусу Telegram другой организации.",

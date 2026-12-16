@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { safeLogError } from "../../observability/logger.js";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
@@ -90,7 +91,7 @@ async function handleGetPatientAttachments(ctx: {
 			})),
 		});
 	} catch (error: unknown) {
-		request.log.error(error);
+		request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 		return reply.status(500).send({
 			error: "InternalServerError",
 			message: "Ошибка при получении списка вложений пациента.",
@@ -269,7 +270,7 @@ async function handlePostPatientAttachments(ctx: {
 			},
 		});
 	} catch (error: unknown) {
-		request.log.error(error);
+		request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 		return reply.status(500).send({
 			error: "InternalServerError",
 			message: "Ошибка при сохранении вложения карточки пациента.",

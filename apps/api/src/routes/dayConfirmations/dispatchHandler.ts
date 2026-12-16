@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { safeLogError } from "../../observability/logger.js";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import {
@@ -400,7 +401,7 @@ export function registerDayConfirmationDispatchRoutes(
 					message: `Пакетная обработка напоминаний завершена: новых в очереди ${dispatched}, ранее создано ${alreadyQueued}, пропущено тихих часов ${skippedQuietHours}, без контакта ${skippedNoContact}.`,
 				});
 			} catch (err: unknown) {
-				request.log.error(err, "Ошибка пакетной отправки напоминаний на завтра");
+				request.log.error({ err: safeLogError(err) }, "Ошибка пакетной отправки напоминаний на завтра");
 				const message =
 					err instanceof Error
 						? err.message

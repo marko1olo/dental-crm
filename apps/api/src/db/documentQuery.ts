@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
 	documentPayloadSchema,
@@ -67,18 +68,28 @@ export function writeStampedDocumentSnapshot(
 	};
 }
 
-export function readIssuedDocumentSnapshot(
+export async function readIssuedDocumentSnapshot(
 	document: Pick<
 		import("@dental/shared").GeneratedDocument,
 		"id" | "status" | "issuedSnapshotSha256" | "storagePath"
 	>,
-): string | null {
+): Promise<string | null> {
 	if (document.status !== "issued" && document.status !== "voided") return null;
 	if (!document.issuedSnapshotSha256) return null;
 	const snapshotPath =
 		document.storagePath || documentSnapshotPath(document.id);
-	if (!existsSync(snapshotPath)) return null;
-	const html = readFileSync(snapshotPath, "utf8");
+	// Асинхронное чтение (fs/promises): снапшот HTML-документа читается в
+	// request-path, и блокирующий readFileSync здесь стопорил весь event loop
+	// API на время дискового I/O. Контракт прежний: null, если файла нет или
+	// не сошёлся sha256. Снапшот — сгенерированный HTML одного документа
+	// (десятки–сотни КБ), целиком нужен для рендера PDF/штампа: стриминг
+	// не даёт выгоды, читаем одним readFile.
+	let html: string;
+	try {
+		html = await readFile(snapshotPath, "utf8");
+	} catch {
+		return null;
+	}
 	const actualHash = createHash("sha256").update(html, "utf8").digest("hex");
 	if (actualHash !== document.issuedSnapshotSha256) return null;
 	return html;

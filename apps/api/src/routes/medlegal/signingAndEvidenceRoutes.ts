@@ -182,7 +182,7 @@ export async function registerSigningAndEvidenceRoutes(
 					tx,
 				);
 				if (!patient) return { kind: "not_found" as const };
-				const issuedHtml = readIssuedDocumentSnapshot(doc);
+				const issuedHtml = await readIssuedDocumentSnapshot(doc);
 				const context = issuedHtml
 					? null
 					: await resolveDocumentRenderContext(organizationId, doc.patientId);

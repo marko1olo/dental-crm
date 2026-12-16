@@ -337,7 +337,7 @@ describe("getPersistentStateMeta", () => {
 		fs.rmSync(tempDir, { recursive: true, force: true });
 	});
 
-	test("returns default meta when files do not exist and persistence is enabled", () => {
+	test("returns default meta when files do not exist and persistence is enabled", async () => {
 		const stateFile = path.join(tempDir, "state.json");
 		const backupDir = path.join(tempDir, "backups");
 
@@ -346,7 +346,7 @@ describe("getPersistentStateMeta", () => {
 		process.env.DENTAL_STATE_BACKUP_DIR = backupDir;
 		process.env.DENTAL_STATE_BACKUPS = "10";
 
-		const meta = getPersistentStateMeta();
+		const meta = await getPersistentStateMeta();
 
 		assert.strictEqual(meta.enabled, true);
 		assert.strictEqual(meta.filePath, stateFile);
@@ -359,7 +359,7 @@ describe("getPersistentStateMeta", () => {
 		assert.strictEqual(meta.maxBackupCount, 10);
 	});
 
-	test("returns correctly populated meta when valid state and backups exist", () => {
+	test("returns correctly populated meta when valid state and backups exist", async () => {
 		const stateFile = path.join(tempDir, "state.json");
 		const backupDir = path.join(tempDir, "backups");
 
@@ -383,7 +383,7 @@ describe("getPersistentStateMeta", () => {
 		// Save again to trigger rotation
 		savePersistentState(buildTestMutableState());
 
-		const meta = getPersistentStateMeta();
+		const meta = await getPersistentStateMeta();
 
 		assert.strictEqual(meta.enabled, true);
 		assert.strictEqual(meta.filePath, stateFile);
@@ -398,7 +398,7 @@ describe("getPersistentStateMeta", () => {
 		assert.strictEqual(meta.maxBackupCount, 10);
 	});
 
-	test("returns disabled meta when persistence is disabled", () => {
+	test("returns disabled meta when persistence is disabled", async () => {
 		const stateFile = path.join(tempDir, "state.json");
 		const backupDir = path.join(tempDir, "backups");
 
@@ -407,7 +407,7 @@ describe("getPersistentStateMeta", () => {
 		process.env.DENTAL_STATE_BACKUP_DIR = backupDir;
 		process.env.DENTAL_STATE_BACKUPS = "10";
 
-		const meta = getPersistentStateMeta();
+		const meta = await getPersistentStateMeta();
 
 		assert.strictEqual(meta.enabled, false);
 		assert.strictEqual(meta.filePath, stateFile);

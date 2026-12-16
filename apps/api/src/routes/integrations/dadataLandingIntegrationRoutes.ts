@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { safeLogError } from "../../observability/logger.js";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 
@@ -55,7 +56,7 @@ export async function registerDadataLandingIntegrationRoutes(app: FastifyInstanc
 				const rows = await getDadataGeocodedAddressesFromDb(organizationId, tx);
 				return reply.status(200).send(rows);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при геокодировании адресов через DaData.",
@@ -80,7 +81,7 @@ export async function registerDadataLandingIntegrationRoutes(app: FastifyInstanc
 				const rows = await getLandingFieldMappingsFromDb(organizationId, tx);
 				return reply.status(200).send(rows);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при получении маппинга полей лендингов.",
@@ -107,7 +108,7 @@ export async function registerDadataLandingIntegrationRoutes(app: FastifyInstanc
 				const rows = await getDadataGeocodedAddressesFromDb(organizationId, tx);
 				return reply.status(200).send(rows);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при геокодировании адресов пациентов.",
