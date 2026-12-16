@@ -358,12 +358,9 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 			crossSectionCanvasRef: mockCanvasRef,
 		});
 
+		// Zero-PHI (мандат 22/152-ФЗ): срез КЛКТ с ФИО больше НЕ пишется в plaintext localStorage —
+		// вложение доставляется в ЭМК живым событием treatment-plan:attachment-added.
 		const attachKey = `dente_patient_treatment_plan_attachments_${patientId}`;
-		const raw = localStorage.getItem(attachKey);
-		assert.notEqual(raw, null, "Вложения плана лечения должны сохраняться в localStorage");
-		const parsed = JSON.parse(raw ?? "[]") as Array<{ toothNumber?: number; sliceUrl?: string }>;
-		assert.equal(parsed.length, 1);
-		assert.equal(parsed[0]?.toothNumber, 36);
-		assert.equal(parsed[0]?.sliceUrl, mockSliceUrl);
+		assert.equal(localStorage.getItem(attachKey), null, "PHI-срезы запрещено хранить в plaintext localStorage");
 	});
 });

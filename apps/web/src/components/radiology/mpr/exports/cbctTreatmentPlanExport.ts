@@ -104,6 +104,8 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 		name: item.name,
 		category: item.category,
 		priceRub: item.priceRub,
+		// Канон копеек (мандат 43): canonical цена дублируется в *Kopecks из копеечного источника движка.
+		priceKopecks: item.priceKopecks,
 		unitPriceRub: item.priceRub,
 		discountRub: 0,
 		quantity: 1,
@@ -120,25 +122,18 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 		}
 
 		if (sliceDataUrl) {
-			try {
-				const planAttachment = {
-					id: `plan-cbct-slice-${targetTooth}-${Date.now()}`,
-					patientId,
-					toothNumber: targetTooth,
-					title: `КЛКТ срез для хирургического этапа (зуб #${targetTooth})`,
-					sliceUrl: sliceDataUrl,
-					capturedAt: new Date().toISOString(),
-					implantInfo: `${currentImplantSpec.brandName} Ø${currentImplantSpec.diameterMm}x${currentImplantSpec.lengthMm}`,
-				};
-				const attachKey = `dente_patient_treatment_plan_attachments_${patientId}`;
-				const existingAttachRaw = window.localStorage.getItem(attachKey);
-				const existingAttaches = existingAttachRaw ? JSON.parse(existingAttachRaw) : [];
-				existingAttaches.push(planAttachment);
-				window.localStorage.setItem(attachKey, JSON.stringify(existingAttaches));
-				emitClinicEvent("treatment-plan:attachment-added", planAttachment);
-			} catch (err) {
-				clientLogger.warn("[cbctTreatmentPlanExport] Failed to save plan slice attachment", err);
-			}
+			// Zero-PHI (мандат 22/152-ФЗ): срез КЛКТ с ФИО не пишется в plaintext localStorage —
+			// вложение уходит в живую ЭМК через событие; постоянное хранение — сервер, не браузер.
+			const planAttachment = {
+				id: `plan-cbct-slice-${targetTooth}-${Date.now()}`,
+				patientId,
+				toothNumber: targetTooth,
+				title: `КЛКТ срез для хирургического этапа (зуб #${targetTooth})`,
+				sliceUrl: sliceDataUrl,
+				capturedAt: new Date().toISOString(),
+				implantInfo: `${currentImplantSpec.brandName} Ø${currentImplantSpec.diameterMm}x${currentImplantSpec.lengthMm}`,
+			};
+			emitClinicEvent("treatment-plan:attachment-added", planAttachment);
 		}
 	}
 
@@ -222,40 +217,30 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 	const effectivePatientId = patientId || "cbct-patient";
 	const sliceDataUrl = captureSliceFromDOMOrRef(crossSectionCanvasRef);
 
-	if (sliceDataUrl && typeof window !== "undefined") {
-		try {
-			const emrAttachment = {
-				id: `emr-cbct-slice-${targetTooth}-${Date.now()}`,
-				patientId: effectivePatientId,
-				patientName: patientDisplayName,
-				title: `КЛКТ срез (300 DPI) — планирование имплантата #${targetTooth} (${currentImplantSpec.brandName} Ø${currentImplantSpec.diameterMm}x${currentImplantSpec.lengthMm})`,
-				kind: "cbct",
-				toothCode: String(targetTooth),
-				teethFdi: [String(targetTooth)],
-				previewUrl: sliceDataUrl,
-				viewerUrl: sliceDataUrl,
-				capturedAt: new Date().toISOString(),
-				effectiveDoseMicrosv: 15,
-				status: "available",
-				notes: `Плотность Misch ${displayBoneClass} (${Math.round(displayMeanHU ?? huSamplingResult.overallMeanHU)} HU), зазор до канала: ${displayNerveClearanceMm ?? "—"} мм`,
-			};
+	if (sliceDataUrl) {
+		// Zero-PHI (мандат 22/152-ФЗ): срез КЛКТ с ФИО не пишется в plaintext localStorage
+		// (dente_patient_emr_attachments_*/dente_imaging_studies были write-only копиями без
+		// единого ридера) — вложение уходит в живую ЭМК через события, постоянное хранение — сервер.
+		const emrAttachment = {
+			id: `emr-cbct-slice-${targetTooth}-${Date.now()}`,
+			patientId: effectivePatientId,
+			patientName: patientDisplayName,
+			title: `КЛКТ срез (300 DPI) — планирование имплантата #${targetTooth} (${currentImplantSpec.brandName} Ø${currentImplantSpec.diameterMm}x${currentImplantSpec.lengthMm})`,
+			kind: "cbct",
+			toothCode: String(targetTooth),
+			teethFdi: [String(targetTooth)],
+			previewUrl: sliceDataUrl,
+			viewerUrl: sliceDataUrl,
+			capturedAt: new Date().toISOString(),
+			// Честная доза (мандат 8bi): только реально записанная дозиметрия исследования,
+			// без выдуманного числа; потребители честно обрабатывают отсутствие.
+			...(study && typeof study.effectiveDoseMicrosv === "number" ? { effectiveDoseMicrosv: study.effectiveDoseMicrosv } : {}),
+			status: "available",
+			notes: `Плотность Misch ${displayBoneClass} (${Math.round(displayMeanHU ?? huSamplingResult.overallMeanHU)} HU), зазор до канала: ${displayNerveClearanceMm ?? "—"} мм`,
+		};
 
-			const storageKey = `dente_patient_emr_attachments_${effectivePatientId}`;
-			const existingRaw = window.localStorage.getItem(storageKey);
-			const existing = existingRaw ? JSON.parse(existingRaw) : [];
-			existing.push(emrAttachment);
-			window.localStorage.setItem(storageKey, JSON.stringify(existing));
-
-			const studiesRaw = window.localStorage.getItem("dente_imaging_studies");
-			const existingStudies = studiesRaw ? JSON.parse(studiesRaw) : [];
-			existingStudies.push(emrAttachment);
-			window.localStorage.setItem("dente_imaging_studies", JSON.stringify(existingStudies));
-
-			emitClinicEvent("radiology:add-imaging-study", emrAttachment);
-			emitClinicEvent("emk:attachment", emrAttachment);
-		} catch (err) {
-			clientLogger.warn("[cbctTreatmentPlanExport] Failed to save EMR slice attachment", err);
-		}
+		emitClinicEvent("radiology:add-imaging-study", emrAttachment);
+		emitClinicEvent("emk:attachment", emrAttachment);
 	}
 
 	exportImplantToVisitDiary(

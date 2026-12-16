@@ -59,6 +59,8 @@ export interface EndoClinicalExportParams {
 	readonly canals?: readonly TracedCanalPath[] | undefined;
 	readonly sliceDataUrl?: string | null | undefined;
 	readonly customStageStamp?: "COMPLETED" | "TEMP_CAOH2" | "DRAFT" | undefined;
+	/** Реальная дозиметрия исследования (мкЗв); отсутствие — честное отсутствие, не выдуманное число (мандат 8bi). */
+	readonly effectiveDoseMicrosv?: number | undefined;
 }
 
 export interface EndoTreatmentPlanSuite {
@@ -573,7 +575,7 @@ export function exportEndoToDiary(
 				previewUrl: params.sliceDataUrl,
 				viewerUrl: params.sliceDataUrl,
 				capturedAt: new Date().toISOString(),
-				effectiveDoseMicrosv: 15,
+				...(typeof params.effectiveDoseMicrosv === "number" ? { effectiveDoseMicrosv: params.effectiveDoseMicrosv } : {}),
 				status: "available",
 				notes: `Кюттлер WL: ${params.clinicalData.canals.map((c) => `${c.name} ${c.physiologicalLengthMm.toFixed(1)}мм`).join(", ")}; Шнейдер: ${params.clinicalData.canals.map((c) => `${c.name} ${c.schneiderAngleDeg.toFixed(0)}°`).join(", ")}`,
 			};

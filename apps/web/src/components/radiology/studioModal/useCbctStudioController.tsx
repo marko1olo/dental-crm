@@ -588,6 +588,8 @@ export function useCbctStudioController({
 				report,
 				canals,
 				sliceDataUrl,
+				// Реальная дозиметрия исследования вместо выдуманного числа (мандат 8bi).
+				...(study && typeof study.effectiveDoseMicrosv === "number" ? { effectiveDoseMicrosv: study.effectiveDoseMicrosv } : {}),
 			});
 			if (effectiveApplyToDiary) effectiveApplyToDiary(`${exported.statusLocalis}\n\n${exported.treatmentDescription}`);
 			showToast(`Эндодонтический протокол 3D КЛКТ (зуб #${toothFdi}) перенесен в медицинскую карту`, "success");
