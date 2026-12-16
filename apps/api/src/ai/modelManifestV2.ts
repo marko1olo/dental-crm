@@ -14,6 +14,7 @@ import {
 	type ModelUnavailableReason,
 } from "@dental/shared";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
+import { explicitProductionModeActive } from "../security/bypass.js";
 import {
 	AiPrivacyBlockedError,
 	isRfOrLocalAiTarget,
@@ -191,6 +192,15 @@ export function verifyModelManifestV2Signature(
 	rawCandidate?: unknown,
 ): boolean {
 	if (!publicKeyPem) {
+		// FIND-S28-02: fail-closed in production — an unsigned manifest must never be
+		// trusted when the verification key is absent; dev/test opt-out requires an
+		// explicitly named development mode plus the allow flag.
+		if (
+			explicitProductionModeActive() &&
+			process.env.DENTE_ALLOW_UNSIGNED_MODEL_MANIFEST !== "1"
+		) {
+			return false;
+		}
 		return true;
 	}
 	if (!manifest.ed25519SignatureBase64) {
