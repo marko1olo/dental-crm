@@ -259,7 +259,11 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 				),
 			fetch(`/api/patients/${encodeURIComponent(patientId)}/communication-timelines`, { headers, signal: controller.signal })
 				.then(async (timelineRes) => {
-					if (!timelineRes.ok) return null;
+					if (!timelineRes.ok) {
+						// Честная ошибка вместо молча пустой истории звонков (мандат 8bi) —
+						// попадает в существующий контур loadError с сообщением и повтором.
+						throw new Error(`Не удалось загрузить историю звонков (HTTP ${timelineRes.status})`);
+					}
 					return await parseJsonResponse<Record<string, unknown>>(
 						timelineRes,
 						isPlainObject,

@@ -4,6 +4,8 @@
  */
 
 import React from "react";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { showToast } from "../../GlobalToast";
 import type { AiUndoLedgerItemSummary } from "@dental/shared";
 import type {
   ActiveDiff,
@@ -132,7 +134,11 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
                 citation: "Клинический протокол СтАР",
               }]);
             }
-            void hydrateSession(tId);
+            void hydrateSession(tId).catch((err) => {
+              // Честная ошибка вместо молча пустой истории диалога (мандат 8bi).
+              clientLogger.warn("[CopilotStudioTabContent] Не удалось загрузить историю диалога", err);
+              showToast("Не удалось загрузить историю диалога — попробуйте ещё раз", "error");
+            });
           }
           setHistoryOpen(false);
           setActiveTab("dialog");

@@ -5,6 +5,7 @@
 
 import { useEffect } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { showToast } from "../../GlobalToast";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { detectRuntimeEnvironment, type CopilotRuntimeEnvironment } from "../../../store/copilotStore";
@@ -56,9 +57,15 @@ export function useCopilotStudioLifecycle(params: {
     if (saved && saved.length > 0) {
       setAndTrackMessages(parseChatMsgs(saved as Array<Record<string, unknown>>));
     } else if (threadKey && threadKey !== "default-thread") {
-      void hydrateSession(threadKey).then((ok) => {
-        if (!ok && !isDemoShowcaseMode()) setAndTrackMessages([]);
-      });
+      void hydrateSession(threadKey)
+        .then((ok) => {
+          if (!ok && !isDemoShowcaseMode()) setAndTrackMessages([]);
+        })
+        .catch((err) => {
+          // Честная ошибка вместо молча пустой истории диалога (мандат 8bi).
+          clientLogger.warn("[useCopilotStudioLifecycle] Не удалось загрузить историю диалога", err);
+          showToast("Не удалось загрузить историю диалога — попробуйте открыть её ещё раз", "error");
+        });
     } else if (isDemoShowcaseMode()) {
       setAndTrackMessages(SHOWCASE_INITIAL_MESSAGES as CopilotChatMessage[]);
     }

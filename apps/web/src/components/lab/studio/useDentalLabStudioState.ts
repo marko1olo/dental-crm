@@ -443,7 +443,12 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 					headers: denteClinicalReadHeaders(),
 					signal: abortController.signal,
 				});
-				if (!res.ok) return;
+				if (!res.ok) {
+					// Честный лог вместо молча пропущенной загрузки нарядов ЗТЛ (мандат 8bi).
+					clientLogger.warn("[DentalLabStudioModal] Не удалось загрузить наряды ЗТЛ с сервера", { status: res.status }, { module: "DentalLab" });
+					showToast("Не удалось загрузить наряды зуботехнической лаборатории", "error");
+					return;
+				}
 				const data = await res.json();
 				const payload = data?.data ?? data;
 				const list: unknown[] = Array.isArray(payload) ? payload : (Array.isArray(data?.orders) ? data.orders : []);

@@ -58,7 +58,17 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				const res = await fetch(`/api/patients/${encodeURIComponent(targetPatientId)}/hygiene-indices/latest`, {
 					headers: getDenteAuthHeaders(),
 				});
-				if (!res.ok) return;
+				if (!res.ok) {
+					// 404 — у пациента ещё нет сохранённых индексов; остальные статусы — честный лог (мандат 8d/8zr).
+					if (res.status !== 404) {
+						clientLogger.warn(
+							"[HygieneStudioModal] Не удалось загрузить предыдущий OHI-S",
+							{ status: res.status },
+							{ module: "Hygiene" },
+						);
+					}
+					return;
+				}
 				const json = await res.json();
 				if (!isCancelled && json?.latest?.ohi_s != null) {
 					setDynamicPreviousOhiS(json.latest);

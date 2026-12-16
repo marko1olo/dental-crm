@@ -44,7 +44,12 @@ export function useFunnelSpendState({
 				const res = await fetch(attributionEndpoint, {
 					...(headers ? { headers } : {}),
 				});
-				if (!res.ok) return;
+				if (!res.ok) {
+					// Честная ошибка вместо молча нулевых расходов на маркетинг (мандат 8bi).
+					logger.warn("[useFunnelSpendState] Не удалось загрузить расходы на маркетинг", { status: res.status });
+					showToast("Не удалось загрузить расходы на маркетинг — показаны базовые значения", "error");
+					return;
+				}
 				const raw: unknown = await res.json();
 				const unwrapped = unwrapApiEnvelope(raw);
 				if (cancelled || !isPlainRecord(unwrapped)) return;

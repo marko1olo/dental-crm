@@ -182,7 +182,12 @@ export async function hydrateCopilotThreadMessages(sId: string): Promise<Copilot
       credentials: "include",
       headers: denteClinicalReadHeaders(),
     });
-    if (!res.ok) return null;
+    if (res.status === 404) return null; // новой сессии ещё нет на сервере — это не ошибка
+    if (!res.ok) {
+      // Честная ошибка вместо молча пустой истории диалога (мандат 8bi).
+      clientLogger.error("[copilotStudioHelpers] Failed to hydrate thread messages", { status: res.status });
+      throw new Error(`Не удалось загрузить историю диалога (HTTP ${res.status})`);
+    }
     const rawJson: unknown = await res.json();
     const unwrapped =
       rawJson && typeof rawJson === "object" && "data" in rawJson

@@ -36,7 +36,11 @@ export function DentalLabPriceMatrixModal({
 		async function loadPresets() {
 			try {
 				const res = await fetch("/api/clinical/dental-lab/presets", { headers: denteClinicalReadHeaders() });
-				if (!res.ok) return;
+				if (!res.ok) {
+					// Пресеты подменяются каноническим справочником — сбой фиксируем честным логом (мандат 8d/8zr).
+					clientLogger.warn("[DentalLabPriceMatrixModal] Не удалось загрузить пресеты ЗТЛ с сервера", { status: res.status }, { module: "DentalLab" });
+					return;
+				}
 				const rawPayload: unknown = await res.json();
 				const unwrapped = unwrapApiEnvelope(rawPayload);
 				const dataRec = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawPayload) ? rawPayload : null;

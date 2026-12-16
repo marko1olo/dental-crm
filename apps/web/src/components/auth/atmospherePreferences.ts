@@ -249,7 +249,11 @@ export async function warmAtmosphereAssetCache(url: string): Promise<void> {
 		const existing = await cache.match(url);
 		if (existing) return;
 		const res = await fetchAtmosphereAssetResponseApi(url);
-		if (!res.ok) return;
+		if (!res.ok) {
+			// Фон-кэш вторичен: сбой прогрева фиксируем честным логом (мандат 8d/8zr).
+			logger.warn("[AtmospherePreferences] Не удалось прогреть кэш фона", { status: res.status });
+			return;
+		}
 		await cache.put(url, res);
 		const keys = await cache.keys();
 		const assetKeys = keys.filter((k) => !k.url.endsWith("manifest.json"));

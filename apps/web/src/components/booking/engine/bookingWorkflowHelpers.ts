@@ -38,7 +38,11 @@ export async function fetchDefaultClinicOrgId(
 		`${apiBaseUrl}/default-clinic?allowDefault=1`,
 		signal ? { signal } : {},
 	);
-	if (!res.ok) return null;
+	if (!res.ok) {
+		// Публичный портал без тостов: честный лог вместо молча пустого выбора клиники (мандат 8d/8zr).
+		clientLogger.warn("[useBookingAvailability] Failed to resolve default clinic", { status: res.status });
+		return null;
+	}
 	let raw: unknown = null;
 	try {
 		raw = await res.json();
