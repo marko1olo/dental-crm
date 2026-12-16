@@ -1,4 +1,6 @@
 # Doctor Payout & Earnings Wallet Specification (Mandates 8b, 8e, 8n)
+> ℹ️ **Актуализация путей (2026-12-16):** Часть тестов и модулей ниже переименована или удалена. Сейчас: UI — `apps/web/src/components/payroll/` (`DoctorPayrollStudioModal.tsx`, `exports/*`), движок и его тест — `packages/shared/src/tests/doctorPayrollEngine.test.ts`, API-тест — `apps/api/src/tests/routes/doctorPayroll.test.ts`.
+
 
 ## 1. Executive Summary & Clinical Sovereignty
 The Doctor Payout & Earnings Wallet subsystem provides transparent, real-time calculation of piece-rate compensation for dental practitioners (solo chair renters, self-employed/NPD, and salaried specialists). It replaces opaque payroll sheets and Soviet Goskomstat nomenclature with an intuitive, Apple Wallet-grade clinical interface.

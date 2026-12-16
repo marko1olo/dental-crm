@@ -1,4 +1,6 @@
 # CTI Telephony & Omnichannel Messaging Architecture (DENTE CRM)
+> ℹ️ **Актуализация путей (2026-12-16):** Пути `routes/telephony.ts`, `components/messaging/*` и `components/omnichannel_chat/*` ниже — историческая раскладка. Сейчас: API — `apps/api/src/routes/telephony/index.ts`; UI — `apps/web/src/components/telephony/` и `apps/web/src/components/chat/` (`OmnichannelOperatorDesk.tsx`, `operatorDesk/*`).
+
 
 ## 1. Архитектурная цель и клинические инварианты
 

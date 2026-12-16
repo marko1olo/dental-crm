@@ -1,4 +1,6 @@
 # Спецификация пакетного списания расходных материалов и склада (SSOT)
+> ℹ️ **Актуализация путей (2026-12-16):** Пути `components/inventory/batchWriteoff/*` и `WarehouseBatchWriteoffModal.tsx` ниже — историческая раскладка. Сейчас: `apps/web/src/components/inventory/ConsumablesBatchWriteoffModal.tsx`, `inventory/writeoff/*` (`BatchWriteoffConsumablesTable`, `BatchWriteoffFooterActions`, `BatchWriteoffShiftStats`, `useConsumablesBatchWriteoff.ts`); API — `POST /api/inventory/{organizationId}/batch-writeoff`.
+
 
 > Статус: Принято в прод (Production Ready)  
 > Мандаты: Мандат 8e (Автономия врача), Мандат 8n (Суверенитет соло-врача и малой клиники), Мандат 8b ($\le 120$ строк CSS), Мандат 8x & 8ap (Живой клинический язык без канцелярита и законов в коде)  

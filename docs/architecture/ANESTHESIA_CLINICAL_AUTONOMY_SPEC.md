@@ -1,4 +1,6 @@
 # Клиническая спецификация: Автономия врача-стоматолога в модуле местного обезболивания (DENTE QuickBar)
+> ℹ️ **Актуализация путей (2026-12-16):** Пути `anesthesiaQuickBar/*` и `engine/*` ниже — историческая раскладка. Сейчас: `apps/web/src/components/anesthesia/` (`AnesthesiaQuickBar.tsx`, `ChairsideAnesthesiaQuickBar.tsx`, `quickBar/*`, `anesthesiaEngine.ts`, `anesthesiaCatalog*.ts`).
+
 
 > 🏛️ КОНСТИТУЦИОННЫЕ ОСНОВАНИЯ (THE HAMMER & AGENTS.md):
 > - Мандат 8e (Автономия врача и персонала): Кнопки подтверждения («Применить», «Зафиксировать», «Печать») НИКОГДА не блокируются (`disabled = false`). Софт для врача, а не врач для софта.
