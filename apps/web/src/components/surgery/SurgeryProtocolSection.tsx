@@ -6,6 +6,8 @@
 import React, { useState } from "react";
 import { Check, Search, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteSelect } from "../ui/DenteSelect";
 import type {
 	MischBoneDensity,
 	SurgeryCapType,
@@ -186,17 +188,15 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 								<UserRound className="w-3.5 h-3.5 shrink-0" />
 								<span>Пациент: {isPatientBound ? patientName : "выберите из картотеки"}</span>
 							</label>
-							<div className="relative">
-								<Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-								<input
-									type="text"
-									value={patientSearchQuery}
-									onChange={(e) => onChangePatientSearchQuery(e.target.value)}
-									placeholder="Поиск пациента по ФИО..."
-									className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 pl-9 pr-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-									data-testid="surgery-patient-search-input"
-								/>
-							</div>
+							<DenteInput
+								type="text"
+								value={patientSearchQuery}
+								onChange={(e) => onChangePatientSearchQuery(e.target.value)}
+								placeholder="Поиск пациента по ФИО..."
+								className="bg-[var(--paper)]"
+								leftIcon={<Search className="h-4 w-4 text-[var(--ink-muted)]" />}
+								data-testid="surgery-patient-search-input"
+							/>
 							<div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
 								{isLoadingPatients ? (
 									<span className="text-xs text-[var(--ink-muted)]">Загрузка пациентов...</span>
@@ -301,53 +301,53 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 				<div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs" data-testid="implant-protocol-phases">
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1">
 						<label htmlFor="surgery-phase-anesthesia" className="text-xs font-medium text-[var(--ink-muted)]">1. Анестезия</label>
-						<input
+						<DenteInput
 							id="surgery-phase-anesthesia"
 							type="text"
 							value={anesthesiaProtocol}
 							onChange={(e) => onChangeAnesthesiaProtocol?.(e.target.value)}
 							placeholder="Не указана"
-							className="w-full h-7 px-2 text-xs font-medium rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
+							className="rounded-md font-medium text-xs"
 							data-testid="input-surgery-anesthesia"
 						/>
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1">
 						<label htmlFor="surgery-phase-incision" className="text-xs font-medium text-[var(--ink-muted)]">2. Разрез</label>
-						<input
+						<DenteInput
 							id="surgery-phase-incision"
 							type="text"
 							value={incisionProtocol}
 							onChange={(e) => onChangeIncisionProtocol?.(e.target.value)}
 							placeholder="Не указан"
-							className="w-full h-7 px-2 text-xs font-medium rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
+							className="rounded-md font-medium text-xs"
 							data-testid="input-surgery-incision"
 						/>
 					</div>
 					<div className="col-span-2 sm:col-span-1 p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1.5">
 						<label htmlFor="surgery-phase-bed" className="text-xs font-medium text-[var(--ink-muted)]">3. Костное ложе</label>
 						<div className="grid grid-cols-1 gap-1.5">
-							<input
+							<DenteInput
 								id="surgery-phase-bed"
 								type="text"
 								value={boneBedProtocol}
 								onChange={(e) => onChangeBoneBedProtocol?.(e.target.value)}
 								placeholder="Препарирование ложа..."
-								className="w-full h-8 sm:h-7 px-2 text-xs font-medium rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
+								className="rounded-md font-medium text-xs"
 								data-testid="input-surgery-bone-bed"
 							/>
-							<select
+							<DenteSelect
 								value={boneDensity}
-								onChange={(e) => onSelectBoneDensity?.(toBoneDensityOrEmpty(e.target.value))}
-								aria-label="Плотность кости"
-								data-testid="select-surgery-bone-density"
-								className="w-full h-8 sm:h-7 px-1.5 text-xs sm:text-[11px] rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
-							>
-								<option value="">Плотность не выбрана</option>
-								<option value="D1">Кость D1</option>
-								<option value="D2">Кость D2</option>
-								<option value="D3">Кость D3</option>
-								<option value="D4">Кость D4</option>
-							</select>
+								onChange={(next) => onSelectBoneDensity?.(toBoneDensityOrEmpty(next))}
+								ariaLabel="Плотность кости"
+								testId="select-surgery-bone-density"
+								options={[
+									{ value: "", label: "Плотность не выбрана" },
+									{ value: "D1", label: "Кость D1" },
+									{ value: "D2", label: "Кость D2" },
+									{ value: "D3", label: "Кость D3" },
+									{ value: "D4", label: "Кость D4" },
+								]}
+							/>
 						</div>
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between gap-1">

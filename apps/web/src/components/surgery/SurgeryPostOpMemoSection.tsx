@@ -6,6 +6,7 @@
 import React from "react";
 import { Copy, MessageSquare, Printer, Send, Share2 } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteTextarea } from "../ui/DenteTextarea";
 
 export interface SurgeryPostOpMemoSectionProps {
 	readonly memoText: string;
@@ -84,10 +85,11 @@ export const SurgeryPostOpMemoSection: React.FC<SurgeryPostOpMemoSectionProps> =
 					</DenteButton>
 				</div>
 			</div>
-			<textarea
+			<DenteTextarea
 				readOnly
 				value={memoText}
-				className="surgery-postop-memo-text w-full h-72 sm:h-80 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-mono leading-relaxed resize-none focus:outline-none"
+				className="surgery-postop-memo-text h-72 bg-[var(--paper)] font-mono text-xs sm:h-80"
+				style={{ resize: "none" }}
 				data-testid="surgery-memo-textarea"
 			/>
 		</div>

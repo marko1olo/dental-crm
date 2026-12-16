@@ -7,6 +7,8 @@
 import React from "react";
 import { Compass, Wrench } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteCheckbox } from "../ui/DenteCheckbox";
+import { DenteInput } from "../ui/DenteInput";
 import {
 	SURGERY_IMPLANT_SYSTEMS,
 	findImplantSystemById,
@@ -240,22 +242,24 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								{val}
 							</DenteButton>
 						))}
-						<input
-							type="number"
-							min={30}
-							max={90}
-							value={isqValue > 0 ? isqValue : ""}
-							placeholder="74"
-							onChange={(e) => {
-								const num = Number(e.target.value);
-								if (!Number.isNaN(num) && num >= 30 && num <= 90) {
-									onSelectIsq?.(num);
-								}
-							}}
-							className="w-14 min-h-[44px] sm:min-h-[36px] sm:h-9 px-1 text-xs font-mono font-bold text-center rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
-							data-testid="input-isq-value"
-							aria-label="Значение ISQ (30-90)"
-						/>
+						<div className="w-14 shrink-0">
+							<DenteInput
+								type="number"
+								min={30}
+								max={90}
+								value={isqValue > 0 ? isqValue : ""}
+								placeholder="74"
+								onChange={(e) => {
+									const num = Number(e.target.value);
+									if (!Number.isNaN(num) && num >= 30 && num <= 90) {
+										onSelectIsq?.(num);
+									}
+								}}
+								className="bg-[var(--paper)] px-1 text-center font-mono font-bold text-xs"
+								data-testid="input-isq-value"
+								aria-label="Значение ISQ (30-90)"
+							/>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -296,16 +300,12 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 						<Compass size={14} className="text-[var(--primary)]" />
 						<span>Навигационная хирургия (хирургический шаблон):</span>
 					</div>
-					<label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--ink)]">
-						<input
-							type="checkbox"
-							checked={Boolean(isGuidedSurgery)}
-							onChange={(e) => onToggleGuidedSurgery?.(e.target.checked)}
-							className="rounded accent-[var(--primary)] cursor-pointer w-4 h-4"
-							data-testid="checkbox-guided-surgery"
-						/>
-						<span>По шаблону</span>
-					</label>
+					<DenteCheckbox
+						checked={Boolean(isGuidedSurgery)}
+						onChange={(e) => onToggleGuidedSurgery?.(e.target.checked)}
+						data-testid="checkbox-guided-surgery"
+						label="По шаблону"
+					/>
 				</div>
 				{Boolean(isGuidedSurgery) && (
 					<div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1">
@@ -353,12 +353,12 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 						</div>
 						<div className="flex flex-col gap-1">
 							<span className="text-[11px] font-semibold text-[var(--muted)]">ID шаблона / CAD-файла:</span>
-							<input
+							<DenteInput
 								type="text"
 								value={surgicalGuideTemplateId || ""}
 								onChange={(e) => onChangeSurgicalGuideTemplateId?.(e.target.value)}
 								placeholder="SG-2026-T46"
-								className="w-full min-h-[36px] h-9 px-2 text-xs font-mono rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
+								className="rounded-xl bg-[var(--paper)] font-mono text-xs"
 								data-testid="input-surgical-guide-template-id"
 							/>
 						</div>
@@ -374,13 +374,13 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				<div className="p-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
 					<label htmlFor="implant-lot-input" className="block text-[11px] text-[var(--muted)]">Партия (LOT)</label>
 					{onChangeLotNumber ? (
-						<input
+						<DenteInput
 							id="implant-lot-input"
 							type="text"
 							value={lotNumber}
 							onChange={(e) => onChangeLotNumber(e.target.value)}
 							placeholder="LOT-..."
-							className="w-full h-7 px-1.5 mt-0.5 text-xs font-mono font-bold rounded border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
+							className="mt-0.5 rounded font-mono font-bold text-xs"
 							data-testid="input-implant-lot"
 						/>
 					) : (
@@ -390,13 +390,13 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				<div className="p-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
 					<label htmlFor="implant-serial-input" className="block text-[11px] text-[var(--muted)]">Серийный номер (SN)</label>
 					{onChangeSerialNumber ? (
-						<input
+						<DenteInput
 							id="implant-serial-input"
 							type="text"
 							value={serialNumber}
 							onChange={(e) => onChangeSerialNumber(e.target.value)}
 							placeholder="SN-..."
-							className="w-full h-7 px-1.5 mt-0.5 text-xs font-mono font-bold rounded border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
+							className="mt-0.5 rounded font-mono font-bold text-xs"
 							data-testid="input-implant-serial"
 						/>
 					) : (

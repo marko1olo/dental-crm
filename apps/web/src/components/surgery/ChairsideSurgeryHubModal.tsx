@@ -8,6 +8,7 @@ import React, { useId } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteTextarea } from "../ui/DenteTextarea";
 import type { SurgeryScenarioType } from "./surgeryCatalogData";
 import { SurgeryPostOpMemoSection } from "./SurgeryPostOpMemoSection";
 import { ImplantPassportCard } from "../implants/ImplantPassportCard";
@@ -175,10 +176,11 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 							<div className="text-xs font-semibold text-[var(--ink-muted)]">
 								Автоматический протокол приёма для внесения в медицинскую карту:
 							</div>
-							<textarea
+							<DenteTextarea
 								readOnly
 								value={state.diaryText}
-								className="w-full h-72 sm:h-80 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-mono leading-relaxed resize-none focus:outline-none"
+								className="h-72 font-mono text-xs sm:h-80"
+								style={{ resize: "none" }}
 								data-testid="surgery-soap-textarea"
 							/>
 						</div>
