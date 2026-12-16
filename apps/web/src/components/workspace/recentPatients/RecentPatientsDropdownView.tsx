@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, ChevronRight, Clock, Zap } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { LastActivePatientData, RecentPatientItem } from "./recentPatientStorage";
 
 export interface RecentPatientsDropdownViewProps {
@@ -58,17 +59,20 @@ export function RecentPatientsDropdownView({
 				</div>
 				{activeLastPatient && (
 					<div style={{ padding: "8px 10px", borderBottom: "1px solid var(--line)", background: "var(--teal-surface, rgba(13, 148, 136, 0.08))" }}>
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="lg"
+							fullWidth
+							leftIcon={<Zap size={14} />}
 							data-testid="recent-patient-1click-restore"
 							onClick={() => onOpenPatient(activeLastPatient.patientId, activeLastPatient.patientName, activeLastPatient.phone)}
-							style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", minHeight: "44px", padding: "0 10px", borderRadius: "8px", border: "1px solid var(--teal, #0d9488)", background: "var(--teal, #0d9488)", color: "#ffffff", fontSize: "12px", fontWeight: 700, cursor: "pointer", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}
+							style={{ minHeight: "44px", fontSize: "12px", fontWeight: 700 }}
 						>
-							<Zap size={14} style={{ flexShrink: 0 }} />
 							<span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
 								Восстановить: {activeLastPatient.patientName}
 							</span>
-						</button>
+						</DenteButton>
 					</div>
 				)}
 				{loading ? (
@@ -79,24 +83,30 @@ export function RecentPatientsDropdownView({
 					<div style={{ padding: "16px", textAlign: "center", fontSize: "12px", color: "var(--muted)" }}>Здесь появятся карточки, которые вы открывали</div>
 				) : (
 					patients.map((pat) => (
-						<button
+						<DenteButton
 							key={pat.id}
 							type="button"
+							variant="ghost"
+							size="md"
+							multiline
+							fullWidth
 							data-testid={`recent-patient-item-${pat.patientId || pat.id}`}
 							onClick={() => onOpenPatient(pat.patientId || pat.id, pat.patientName, pat.phone)}
-							style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", minHeight: "44px", padding: "8px 10px", borderRadius: "8px", border: "none", background: "transparent", textAlign: "left", cursor: "pointer" }}
+							style={{ minHeight: "44px", padding: "8px 10px", borderRadius: "8px", textAlign: "left" }}
 						>
-							<div style={{ minWidth: 0 }}>
-								<div style={{ fontSize: "12px", fontWeight: 600, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pat.patientName}</div>
-								<div style={{ fontSize: "11px", color: "var(--muted)" }}>{pat.phone}</div>
+							<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+								<div style={{ minWidth: 0 }}>
+									<div style={{ fontSize: "12px", fontWeight: 600, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pat.patientName}</div>
+									<div style={{ fontSize: "11px", color: "var(--muted)" }}>{pat.phone}</div>
+								</div>
+								<div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0, marginLeft: "8px" }}>
+									<span style={{ fontSize: "10px", color: "var(--muted)", background: "var(--paper-soft)", padding: "2px 6px", borderRadius: "4px" }}>
+										{new Date(pat.lastViewedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+									</span>
+									<ChevronRight size={14} style={{ color: "var(--muted)" }} />
+								</div>
 							</div>
-							<div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0, marginLeft: "8px" }}>
-								<span style={{ fontSize: "10px", color: "var(--muted)", background: "var(--paper-soft)", padding: "2px 6px", borderRadius: "4px" }}>
-									{new Date(pat.lastViewedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-								</span>
-								<ChevronRight size={14} style={{ color: "var(--muted)" }} />
-							</div>
-						</button>
+						</DenteButton>
 					))
 				)}
 			</div>

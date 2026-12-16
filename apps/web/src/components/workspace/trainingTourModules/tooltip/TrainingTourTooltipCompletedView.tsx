@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, ChevronRight } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 import type { QuestProgressState, QuestTrack, QuestTrackId } from "../trainingTourTypes";
 import { CLINICAL_QUEST_TRACKS } from "../questCatalogTracks";
 
@@ -47,32 +48,38 @@ export function TrainingTourTooltipCompletedView({
 				))}
 			</div>
 			<div className="pt-2 flex items-center justify-between gap-2 border-t border-[var(--line,#e2e8f0)]">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={() => onResetTrack(activeTrack.id)}
-					className="min-h-[44px] px-3 rounded-md border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] text-xs font-medium cursor-pointer shadow-2xs inline-flex items-center justify-center"
+					style={{ minHeight: "44px" }}
 				>
-					Пройти заново
-				</button>
+					<span>Пройти заново</span>
+				</DenteButton>
 				{nextTrack ? (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
+						rightIcon={<ChevronRight size={14} aria-hidden="true" />}
 						onClick={() => onTrackChange(nextTrack.id)}
-						className="min-h-[44px] px-3.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer shadow-2xs"
+						style={{ minHeight: "44px" }}
 						data-testid="coach-mark-next-track-btn"
 					>
 						<span>К треку: {nextTrack.shortTitle}</span>
-						<ChevronRight size={14} aria-hidden="true" />
-					</button>
+					</DenteButton>
 				) : (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
 						onClick={onClose}
-						className="min-h-[44px] px-3.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer shadow-2xs"
+						style={{ minHeight: "44px" }}
 						data-testid="coach-mark-complete-all-btn"
 					>
 						<span>Завершить обучение</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

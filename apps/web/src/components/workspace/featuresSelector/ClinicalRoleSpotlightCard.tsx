@@ -1,6 +1,7 @@
 import React from "react";
-import { CheckCircle2, Loader2, XCircle, Zap } from "lucide-react";
+import { CheckCircle2, XCircle, Zap } from "lucide-react";
 import type { DoctorSpecialtyKey } from "../../../store/doctorPreferencesStore";
+import { DenteButton } from "../../ui/DenteButton";
 import type { ClinicalRolePreset } from "../workspaceRolePresetTypes";
 
 export interface ClinicalRoleSpotlightCardProps {
@@ -55,25 +56,19 @@ export function ClinicalRoleSpotlightCard({
 					</p>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="lg"
+					loading={applyingPreset}
+					leftIcon={<Zap size={16} />}
 					data-testid="apply-clinical-role-preset-btn"
 					onClick={() => onApplyPreset(activePreset)}
-					disabled={applyingPreset}
-					className="primary-button flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs shrink-0 self-start sm:self-center transition-all cursor-pointer shadow-xs hover:shadow-sm"
-					style={{
-						minHeight: "44px",
-						background: "var(--teal, #0d9488)",
-						color: "#ffffff",
-					}}
+					className="shrink-0 self-start sm:self-center"
+					style={{ minHeight: "44px" }}
 				>
-					{applyingPreset ? (
-						<Loader2 size={16} className="animate-spin" />
-					) : (
-						<Zap size={16} />
-					)}
-					<span>Применить профиль: {activePreset.shortTitle}</span>
-				</button>
+					<span className="text-xs font-bold">Применить профиль: {activePreset.shortTitle}</span>
+				</DenteButton>
 			</div>
 
 			{presetFeedback && (

@@ -71,7 +71,6 @@ export function FeatureToggleCard({
 				<ToggleSwitch
 					checked={isOn}
 					onChange={onToggle}
-					color={def.color}
 					ariaLabel={`Переключить модуль ${def.label}`}
 				/>
 			</div>

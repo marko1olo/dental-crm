@@ -1,5 +1,6 @@
 import React from "react";
 import { Clock, Zap } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { LastActivePatientData, RecentPatientItem } from "./recentPatientStorage";
 
 export interface RecentPatientsGridViewProps {
@@ -36,15 +37,18 @@ export function RecentPatientsGridView({
 							<div style={{ fontSize: "14px", fontWeight: 700, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{activeLastPatient.patientName}</div>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
+						leftIcon={<Zap size={14} />}
 						data-testid="recent-patient-1click-restore-btn"
 						onClick={() => onOpenPatient(activeLastPatient.patientId, activeLastPatient.patientName, activeLastPatient.phone)}
-						className="primary-button"
-						style={{ minHeight: "44px", padding: "0 18px", fontSize: "12px", fontWeight: 700, whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer" }}
+						className="shrink-0"
+						style={{ minHeight: "44px", padding: "0 18px", fontSize: "12px", fontWeight: 700, whiteSpace: "nowrap" }}
 					>
-						⚡ Восстановить карту
-					</button>
+						<span style={{ fontSize: "12px", fontWeight: 700 }}>Восстановить карту</span>
+					</DenteButton>
 				</div>
 			)}
 			{loading ? (
@@ -61,15 +65,16 @@ export function RecentPatientsGridView({
 								<div style={{ fontSize: "13px", fontWeight: 700, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pat.patientName}</div>
 								<div style={{ fontSize: "12px", color: "var(--muted)" }}>{pat.phone}</div>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="md"
 								data-testid={`recent-patient-grid-btn-${pat.patientId || pat.id}`}
 								onClick={() => onOpenPatient(pat.patientId || pat.id, pat.patientName, pat.phone)}
-								className="primary-button"
-								style={{ minHeight: "44px", minWidth: "76px", padding: "0 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
+								style={{ minHeight: "44px", minWidth: "76px", padding: "0 14px", fontSize: "12px", fontWeight: 600 }}
 							>
-								Открыть
-							</button>
+								<span style={{ fontSize: "12px", fontWeight: 600 }}>Открыть</span>
+							</DenteButton>
 						</div>
 					))}
 				</div>

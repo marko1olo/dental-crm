@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, X } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 import type { QuestProgressState, QuestTrack, QuestTrackId } from "../trainingTourTypes";
 import { CLINICAL_QUEST_TRACKS } from "../questCatalogTracks";
 
@@ -24,32 +25,33 @@ export function TrainingTourTooltipHeader({
 						const isActive = t.id === progress.activeTrackId;
 						const isDone = progress.tracksProgress[t.id]?.completed;
 						return (
-							<button
+							<DenteButton
 								key={t.id}
 								type="button"
+								variant={isActive ? "primary" : "secondary"}
+								size="sm"
+								leftIcon={isDone ? <CheckCircle2 size={10} className="text-emerald-400" /> : undefined}
 								onClick={() => onTrackChange(t.id)}
-								className={`px-2 py-1 rounded-md text-[10px] font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 ${
-									isActive
-										? "bg-[var(--teal,#0d9488)] text-white shadow-2xs"
-										: "bg-[var(--paper,#ffffff)] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)]"
-								}`}
+								className="shrink-0"
+								style={{ fontSize: "10px", fontWeight: 600 }}
 							>
-								{isDone && <CheckCircle2 size={10} className="text-emerald-400" />}
-								<span>{t.shortTitle}</span>
-							</button>
+								<span style={{ fontSize: "10px", fontWeight: 600 }}>{t.shortTitle}</span>
+							</DenteButton>
 						);
 					})}
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
+					leftIcon={<X size={16} aria-hidden="true" />}
 					onClick={onClose}
-					className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper,#ffffff)] transition-colors cursor-pointer shrink-0"
+					className="shrink-0"
+					style={{ minHeight: "44px", minWidth: "44px" }}
 					aria-label="Закрыть обучение"
 					title="Закрыть (Esc)"
-				>
-					<X size={16} aria-hidden="true" />
-				</button>
+				/>
 			</div>
 
 			<div className="w-full bg-[var(--line,#e2e8f0)] h-1">

@@ -1,5 +1,6 @@
 import React from "react";
 import { Award, Crosshair, Zap } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 import type { QuestStep, QuestTrack } from "../trainingTourTypes";
 
 export interface TrainingTourTooltipStepBodyProps {
@@ -51,15 +52,23 @@ export function TrainingTourTooltipStepBody({
 
 				<div className="flex items-center justify-between gap-2 text-[10px] text-[var(--muted,#64748b)] pt-0.5">
 					<span className="font-medium truncate">{currentStep.shortcutBadge}</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onFocusTarget}
-						className="min-h-[44px] px-2 text-[var(--teal,#0d9488)] hover:underline font-semibold shrink-0 cursor-pointer inline-flex items-center gap-1"
+						className="shrink-0 px-2"
+						style={{ minHeight: "44px" }}
 						title="Показать элемент на экране"
 					>
-						<Crosshair size={12} />
-						<span>{currentStep.actionLabel}</span>
-					</button>
+						<span
+							className="inline-flex items-center gap-1 font-semibold hover:underline"
+							style={{ color: "var(--teal,#0d9488)" }}
+						>
+							<Crosshair size={12} />
+							<span>{currentStep.actionLabel}</span>
+						</span>
+					</DenteButton>
 				</div>
 			</div>
 		</>
