@@ -23,7 +23,8 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 		patientId = "",
 		patientName = "",
 		patientPhone = "",
-		clinicName = "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+		// Мандат W69/8bi: юрлицо клиники приходит только из настроек филиала; выдуманная заглушка запрещена.
+		clinicName = "",
 		clinicInn = "",
 		planId,
 	} = props;

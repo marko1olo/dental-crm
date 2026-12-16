@@ -290,7 +290,9 @@ export function generateBankInstallmentDeepLink(
 	}
 
 	const providerConfig = BANK_INSTALLMENT_PROVIDERS[params.providerId];
-	const formattedSmsText = `Стоматология ДЕНТЕ: Вам доступна беспроцентная рассрочка на ${providerConfig.shortLabel} на этап «${params.stageTitle}» на сумму ${amount.toLocaleString("ru-RU")} ₽. Оформить онлайн: ${deepLinkUrl}`;
+	// Мандат W69: имя клиники в SMS пациенту — только реальное юрлицо из настроек филиала; без данных — без подписи.
+	const clinicLabel = params.clinicName?.trim() || "";
+	const formattedSmsText = `${clinicLabel ? `${clinicLabel}: ` : ""}Вам доступна беспроцентная рассрочка на ${providerConfig.shortLabel} на этап «${params.stageTitle}» на сумму ${amount.toLocaleString("ru-RU")} ₽. Оформить онлайн: ${deepLinkUrl}`;
 
 	return {
 		deepLinkUrl,

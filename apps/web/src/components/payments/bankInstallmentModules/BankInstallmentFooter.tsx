@@ -1,4 +1,4 @@
-import { formatKopecksRu, type Kopecks } from "@dental/shared";
+import { type Kopecks } from "@dental/shared";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import React from "react";
 import { DenteButton } from "../../ui/DenteButton";
@@ -11,8 +11,8 @@ export interface BankInstallmentFooterProps {
 }
 
 export const BankInstallmentFooter: React.FC<BankInstallmentFooterProps> = ({
+	// stageAmountKopecks остаётся в пропсах для совместимости вызовов; текст больше не заявляет зачисление денег.
 	isApprovedState,
-	stageAmountKopecks,
 	onClose,
 	onApprove,
 }) => {
@@ -27,8 +27,8 @@ export const BankInstallmentFooter: React.FC<BankInstallmentFooterProps> = ({
 					<div>
 						<h4 className="font-bold text-sm">Рассрочка одобрена банком!</h4>
 						<p className="text-[11px] mt-0.5">
-							Средства в размере {formatKopecksRu(stageAmountKopecks)} зачислены
-							на эскроу-депозит пациента. Наряд в ЗТЛ разблокирован.
+							Договор рассрочки зарегистрирован в системе. Зачисление средств на эскроу-депозит
+							и разблокировка наряда в ЗТЛ отразятся здесь после фактического подтверждения от банка.
 						</p>
 					</div>
 				</div>
