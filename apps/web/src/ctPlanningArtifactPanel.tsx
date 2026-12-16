@@ -2,6 +2,7 @@ import type {
 	CtPlanningArtifactCommand,
 	CtPlanningArtifactCommandState,
 } from "./ctPlanningArtifactCommands";
+import { DenteButton } from "./components/ui";
 
 type CtPlanningArtifactPanelProps = {
 	commands: CtPlanningArtifactCommandState[];
@@ -47,13 +48,18 @@ export function CtPlanningArtifactPanel({
 						<strong>{item.command.title}</strong>
 						<p>{item.command.detail}</p>
 						<small>{item.blocker ?? item.command.result}</small>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onCreateArtifact?.(item.command)}
 							aria-label={`${item.actionLabel}: ${item.command.title}`}
+							style={{ background: "rgba(119, 215, 199, 0.14)", borderColor: "rgba(119, 215, 199, 0.32)" }}
 						>
-							{item.actionLabel}
-						</button>
+							<span style={{ color: "#eafffa", fontSize: "12px", fontWeight: 950, textTransform: "none" }}>
+								{item.actionLabel}
+							</span>
+						</DenteButton>
 					</article>
 				))}
 			</div>

@@ -8,6 +8,7 @@ import {
 	type CtPlanningQuickAction,
 	ctPlanningTools,
 } from "./ctPlanningCatalog";
+import { DenteButton } from "./components/ui";
 
 export type CtPlanningPlanBoardPanelProps = {
 	canPlan: boolean;
@@ -95,8 +96,10 @@ export function CtPlanningPlanBoardPanel({
 							))}
 						</div>
 						{activeActionNextArtifact ? (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								disabled={
 									activeActionNextArtifact.status === "blocked" ||
 									!onCreateArtifact
@@ -106,9 +109,18 @@ export function CtPlanningPlanBoardPanel({
 								}
 								aria-label={`${activeActionNextArtifact.actionLabel}: ${activeActionNextArtifact.command.title}`}
 							>
-								{activeActionNextArtifact.actionLabel}:{" "}
-								{activeActionNextArtifact.command.title}
-							</button>
+								<span
+									style={{
+										color: "#eafffa",
+										fontSize: "12px",
+										fontWeight: 800,
+										textTransform: "none",
+									}}
+								>
+									{activeActionNextArtifact.actionLabel}:{" "}
+									{activeActionNextArtifact.command.title}
+								</span>
+							</DenteButton>
 						) : null}
 					</div>
 				) : null}

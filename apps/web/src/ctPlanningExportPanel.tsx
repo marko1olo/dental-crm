@@ -8,6 +8,7 @@ import {
 	buildCtPlanningReport,
 	type CtPlanningReport,
 } from "./ctPlanningReport";
+import { DenteButton } from "./components/ui";
 
 type CtPlanningExportPanelProps = {
 	packet: CtPlanningExportPacket;
@@ -207,17 +208,31 @@ export function CtPlanningExportPanel({
 					className="ct-planning-export-actions"
 					aria-label="Действия с отчетом КТ-плана"
 				>
-					<button
+					<DenteButton
 						className="text-button"
 						type="button"
+						variant="ghost"
+						size="sm"
+						style={{
+							background: "var(--paper-soft)",
+							borderColor: "var(--line-subtle, var(--line))",
+						}}
 						onClick={() => printCtPlanningReport(report)}
 						aria-label="Печать текстового отчета КТ-плана"
 					>
-						Печать отчета
-					</button>
-					<button
+						<span style={{ color: "var(--teal-dark, var(--teal))", fontSize: "13px", fontWeight: 500, textTransform: "none" }}>
+							Печать отчета
+						</span>
+					</DenteButton>
+					<DenteButton
 						className="text-button"
 						type="button"
+						variant="ghost"
+						size="sm"
+						style={{
+							background: "var(--paper-soft)",
+							borderColor: "var(--line-subtle, var(--line))",
+						}}
 						onClick={() =>
 							downloadCtPlanningReport(
 								report.text,
@@ -227,11 +242,19 @@ export function CtPlanningExportPanel({
 						}
 						aria-label="Скачать текстовый отчет КТ-плана"
 					>
-						Скачать текст
-					</button>
-					<button
+						<span style={{ color: "var(--teal-dark, var(--teal))", fontSize: "13px", fontWeight: 500, textTransform: "none" }}>
+							Скачать текст
+						</span>
+					</DenteButton>
+					<DenteButton
 						className="text-button"
 						type="button"
+						variant="ghost"
+						size="sm"
+						style={{
+							background: "var(--paper-soft)",
+							borderColor: "var(--line-subtle, var(--line))",
+						}}
 						onClick={() =>
 							downloadCtPlanningReport(
 								JSON.stringify(report.sidecar, null, 2),
@@ -241,8 +264,10 @@ export function CtPlanningExportPanel({
 						}
 						aria-label="Скачать JSON-сводку КТ-плана"
 					>
-						Скачать JSON
-					</button>
+						<span style={{ color: "var(--teal-dark, var(--teal))", fontSize: "13px", fontWeight: 500, textTransform: "none" }}>
+							Скачать JSON
+						</span>
+					</DenteButton>
 				</div>
 			</article>
 			<article

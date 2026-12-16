@@ -11,6 +11,7 @@ import { denteClinicalMutationHeaders } from "./lib/denteRequestHeaders";
 import { clientLogger } from "./services/logging/clientLogger";
 import { showToast } from "./components/GlobalToast";
 import type { CtPlanningTaskCard, CtPlanningTaskSnapshot } from "./ctPlanningState";
+import { DenteButton } from "./components/ui";
 
 export type CtPlanningTaskBoardPanelProps = {
 	planningSnapshot: CtPlanningTaskSnapshot;
@@ -136,56 +137,52 @@ export function CtPlanningTaskBoardPanel({
 				<div className="flex items-center gap-2 shrink-0">
 					{/* Status Filters */}
 					<div className="inline-flex rounded-md p-0.5 bg-[var(--paper-soft)] border border-[var(--line)]">
-						<button
+						<DenteButton
 							type="button"
+							variant={filterStatus === "all" ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => setFilterStatus("all")}
-							className={`h-6 px-2 text-[11px] font-medium rounded transition-colors ${
-								filterStatus === "all"
-									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
-									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							}`}
+							className={filterStatus === "all" ? "border-transparent font-semibold shadow-xs" : ""}
 							data-testid="ct-planning-filter-all"
 						>
 							Все ({rawCards.length})
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant={filterStatus === "active" ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => setFilterStatus("active")}
-							className={`h-6 px-2 text-[11px] font-medium rounded transition-colors ${
-								filterStatus === "active"
-									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
-									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							}`}
+							className={filterStatus === "active" ? "border-transparent font-semibold shadow-xs" : ""}
 							data-testid="ct-planning-filter-active"
 						>
 							В работе
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant={filterStatus === "completed" ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => setFilterStatus("completed")}
-							className={`h-6 px-2 text-[11px] font-medium rounded transition-colors ${
-								filterStatus === "completed"
-									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
-									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							}`}
+							className={filterStatus === "completed" ? "border-transparent font-semibold shadow-xs" : ""}
 							data-testid="ct-planning-filter-completed"
 						>
 							Выполнено
-						</button>
+						</DenteButton>
 					</div>
 
 					{/* 1-Click Mandate 8k/8s Action: Transfer to CRM Tasks */}
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleCreateCtPlanningTask}
 						data-testid="ct-planning-create-crm-task-btn"
-						className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors shrink-0 cursor-pointer"
+						className="shrink-0 bg-emerald-600 font-medium text-white shadow-xs hover:bg-emerald-700"
 						title="Создать срочную задачу в клинике (+1 день)"
+						leftIcon={<ListPlus className="h-3.5 w-3.5" />}
 					>
-						<ListPlus className="w-3.5 h-3.5" />
 						<span className="hidden sm:inline">Задача «Снимок КТ / планирование»</span>
 						<span className="sm:hidden">В задачи</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -256,20 +253,22 @@ export function CtPlanningTaskBoardPanel({
 
 								{/* Direct 1-click action: Max 1 button per card (Mandate 8d & 8e) */}
 								<div className="mt-2 pt-1 border-t border-[var(--line)] flex items-center justify-end">
-									<button
+									<DenteButton
 										type="button"
+										variant={isDone ? "ghost" : "secondary"}
+										size="sm"
 										onClick={() => handleCompleteCard(task.id)}
-										className={`h-6 px-2 text-[11px] font-medium rounded transition-colors inline-flex items-center gap-1 cursor-pointer ${
+										className={
 											isDone
-												? "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-												: "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)] hover:opacity-90"
-										}`}
+												? ""
+												: "border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--primary)] hover:opacity-90"
+										}
 										title={isDone ? "Вернуть в работу" : "Завершить задачу"}
 										data-testid={`ct-task-toggle-${task.id}`}
+										leftIcon={<Check className="h-3 w-3" />}
 									>
-										<Check className="w-3 h-3" />
-										<span>{isDone ? "Вернуть" : "Завершить"}</span>
-									</button>
+										{isDone ? "Вернуть" : "Завершить"}
+									</DenteButton>
 								</div>
 							</article>
 						);
