@@ -220,6 +220,17 @@ export class Dente implements DenteNodeType {
 				},
 			},
 			{
+				displayName: "ID врача (UUID, для календаря)",
+				name: "doctorUserId",
+				type: "string",
+				default: "",
+				description:
+					"Врач, чей CalDAV-календарь синхронизировать. Обязателен для calendarPush/calendarPull: API-ключ не привязан к личной сессии сотрудника.",
+				displayOptions: {
+					show: { operation: ["calendarPush", "calendarPull"] },
+				},
+			},
+			{
 				displayName: "ID подписки вебхука (UUID)",
 				name: "subscriptionId",
 				type: "string",
@@ -320,22 +331,24 @@ export class Dente implements DenteNodeType {
 					break;
 				}
 				case "calendarPush": {
+					const doctorUserId = readStrParam(this, "doctorUserId", i);
 					data = await callDenteOpenApi({
 						baseUrl,
 						apiKey,
 						method: "POST",
 						path: "/api/integrations/calendar-sync/push",
-						body: {},
+						body: doctorUserId ? { doctorUserId } : {},
 					});
 					break;
 				}
 				case "calendarPull": {
+					const doctorUserId = readStrParam(this, "doctorUserId", i);
 					data = await callDenteOpenApi({
 						baseUrl,
 						apiKey,
 						method: "POST",
 						path: "/api/integrations/calendar-sync/pull",
-						body: {},
+						body: doctorUserId ? { doctorUserId } : {},
 					});
 					break;
 				}
