@@ -369,6 +369,16 @@ export const doctorPayrollStatements = pgTable(
 		netPayoutKopecks: bigint("net_payout_kopecks", { mode: "bigint" })
 			.notNull()
 			.default(0n),
+		// C3/S13-1: отложенное удержание по ст. 137 ТК РФ и остаток отрицательного
+		// сальдо, переносимый на следующий период. Персистируются при закрытии
+		// ведомости: следующий период читает перенос долга отсюда, а не из модуля
+		// net_payout_kopecks (иначе уже удержанное вычитается дважды).
+		laborCode137DeferredKopecks: bigint("labor_code_137_deferred_kop", { mode: "bigint" })
+			.notNull()
+			.default(0n),
+		negativeCarryOverKopecks: bigint("negative_carry_over_kop", { mode: "bigint" })
+			.notNull()
+			.default(0n),
 		isFinalized: boolean("is_finalized").notNull().default(false),
 		rkoNumber: text("rko_number"),
 		paidAt: timestamp("paid_at", { withTimezone: true }),

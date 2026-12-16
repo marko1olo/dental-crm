@@ -393,6 +393,10 @@ export async function closeSettlementHandler(
 			totalAccruedKopecks: totalAccruedKop,
 			ndfl13Kopecks: ndflKop,
 			netPayoutKopecks: payoutKop,
+			// C3/S13-1: персистируем отложенный остаток долга ст. 137 ТК РФ,
+			// чтобы следующий период читал его вместо модуля signedNetBalance.
+			laborCode137DeferredKopecks: payrollResult.laborCode137DeferredKop ?? 0,
+			negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
 			rkoNumber: body.rkoNumber,
 			markPaid: payoutKop > 0 ? effectiveMarkPaid : false,
 		}, tx);

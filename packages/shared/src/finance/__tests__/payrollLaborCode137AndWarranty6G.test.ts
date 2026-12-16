@@ -112,4 +112,62 @@ describe("Payroll 6G — Labor Code RF Art. 137/138 20% deduction cap & dismisse
 		assert.equal(result.totalMaterialDeductionsKop, 0);
 		assert.equal(result.grossPayoutBeforeTaxKop, 450_000);
 	});
+
+	it("chains a 137-deferred debt from period A into period B deductions from the persisted negativeCarryOverKop, not the signed net balance (S13-1)", () => {
+		const baseInput = {
+			doctorId: "doc-chain-1",
+			doctorName: "Цепочкин Ц.Ц.",
+			specialtyId: "therapist",
+			periodStartIso: "2026-11-01",
+			periodEndIso: "2026-11-30",
+			taxRegime: "employee",
+			customBasePercentage: 30,
+			services: [
+				{
+					id: "srv-chain",
+					dateIso: "2026-11-10",
+					patientName: "Востряков В.В.",
+					medicalCardNumber: "043-300",
+					serviceNameRu: "Лечение кариеса",
+					category: "therapy",
+					grossRevenueKop: 500_000,
+					labCostKop: 0,
+					materialCostKop: 0,
+					doctorId: "doc-chain-1",
+				},
+			],
+		} as const;
+
+		// Период A: начисление 150_000, НДФЛ 19_500, netAfterTax 130_500,
+		// cap 20% = 26_100. Долг 200_000: удержано 26_100, отложено 173_900.
+		// signedNetBalanceA = 130_500 - 200_000 = -69_500 — это НЕ остаток долга.
+		const periodA = calculateDoctorPeriodPayroll({
+			...baseInput,
+			priorDebtCarryOverKop: 200_000,
+		});
+		assert.equal(periodA.laborCode137CapApplied, true);
+		assert.equal(periodA.priorDebtDeductedKop, 26_100);
+		assert.equal(periodA.laborCode137DeferredKop, 173_900);
+		assert.equal(periodA.negativeCarryOverKop, 173_900);
+		assert.equal(periodA.signedNetBalanceKop, -69_500);
+		// Хвост: следующий период обязан получить ровно то, что период A
+		// персистировал как negativeCarryOverKop (173_900), а не модуль
+		// signedNetBalance (-69_500) — иначе уже удержанное в A вычитается дважды.
+		const periodB = calculateDoctorPeriodPayroll({
+			...baseInput,
+			priorDebtCarryOverKop: periodA.negativeCarryOverKop,
+		});
+		assert.equal(periodB.priorDebtDeductedKop, 26_100);
+		assert.equal(periodB.laborCode137DeferredKop, 147_800);
+		assert.equal(periodB.negativeCarryOverKop, 147_800);
+		// Сходимость: суммарно удержанное за два периода не превышает исходный долг,
+		// и остаток долга монотонно убывает (храповик вниз).
+		assert.ok(
+			periodA.priorDebtDeductedKop + periodB.priorDebtDeductedKop <= 200_000,
+		);
+		assert.ok(
+			periodB.negativeCarryOverKop < periodA.negativeCarryOverKop,
+			"remaining deferred debt must strictly decrease period over period",
+		);
+	});
 });
