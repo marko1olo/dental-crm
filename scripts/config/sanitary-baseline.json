@@ -6,8 +6,8 @@
     "z-any": 0,
     "double-cast": 0,
     "as-never": 0,
-    "record-cast": 76,
-    "type-assertion": 2256,
+    "record-cast": 74,
+    "type-assertion": 2226,
     "non-null-assertion": 0,
     "ts-suppression": 0,
     "linter-suppression": 0,
@@ -31,11 +31,11 @@
     "test-swallowed-assertion": 0,
     "test-self-mock": 0,
     "test-early-return-guard": 659,
-    "test-unsafe-double-cast": 971
+    "test-unsafe-double-cast": 969
   },
   "floors": {
-    "prodFiles": 12357,
-    "testFiles": 2813,
-    "tests": 21209
+    "prodFiles": 12361,
+    "testFiles": 2816,
+    "tests": 21227
   }
 }

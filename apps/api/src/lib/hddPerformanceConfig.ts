@@ -10,7 +10,9 @@
  */
 
 import pino from "pino";
+import type { LoggerOptions as PinoLoggerOptions } from "pino";
 import type { FastifyLoggerOptions } from "fastify";
+import { sanitizeString } from "@dental/shared";
 import { isAutomatedRun } from "../env/requiredEnv.js";
 
 /** Константы оптимизации для медленных HDD и ПК начального уровня */
@@ -211,6 +213,7 @@ export type HddFastifyLoggerConfig = FastifyLoggerOptions & {
 		paths: string[];
 		censor?: string;
 	};
+	hooks?: NonNullable<PinoLoggerOptions["hooks"]>;
 };
 
 export function getHddFastifyLoggerConfig(): HddFastifyLoggerConfig {
@@ -227,6 +230,27 @@ export function getHddFastifyLoggerConfig(): HddFastifyLoggerConfig {
 				'res.headers["set-cookie"]',
 			],
 			censor: "[скрыто]",
+		},
+		// S16-F02 (152-ФЗ): собственный error-лог Fastify (`{err,req,res}, err.message`)
+		// идёт мимо плагинных санитайзеров. Санитизируем err-объект сериализатором
+		// и строковые аргументы (msg/интерполяции) — pino-хуком.
+		serializers: {
+			err: (err) => {
+				const errRecord = {
+					type: err.name || "Error",
+					message: sanitizeString(err.message),
+					stack: err.stack ? sanitizeString(err.stack) : "",
+				};
+				return errRecord;
+			},
+		},
+		hooks: {
+			logMethod: function piiScrubLogMethod(inputArgs, method) {
+				const scrubbed = inputArgs.map((arg) =>
+					typeof arg === "string" ? sanitizeString(arg) : arg,
+				);
+				method.apply(this, scrubbed as Parameters<typeof method>);
+			},
 		},
 	};
 

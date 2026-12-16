@@ -13,6 +13,10 @@ const SENSITIVE_KEY_PATTERNS: readonly RegExp[] = [
 	/auth(orization)?|cookie|session/i,
 	/card(_?num(ber)?|_?pan)?|cvv|cvc|pan|bank_?account|iban|account_?num(ber)?/i,
 	/passport|snils|oms|polis/i,
+	// S16-F02: ПДн пациента — контакты, ФИО, дата рождения
+	/phone|telephone|mobile|msisdn/i,
+	/fio|full[_\-]?name/i,
+	/birth[_\-]?date|date[_\-]?of[_\-]?birth|\bdob\b|birthday/i,
 	/certificate|signature|sig[_\-]?value|ecp|eds|salt|argon2|bcrypt/i,
 	/diagnosis|diagnoses|mkb10|icd10|clinical[_\-]?notes?|anamnesis|complaints/i,
 	/tooth[_\-]?formula|odontogram|treatment[_\-]?plan|emr[_\-]?records?/i,
@@ -28,6 +32,10 @@ const BASIC_AUTH_PATTERN = /Basic\s+([A-Za-z0-9+/=]+)/gi;
 const CARD_NUMBER_PATTERN = /\b(?:\d{4}[ -]?){3}\d{4}\b/g;
 const SNILS_PATTERN = /\b\d{3}[-\s]?\d{3}[-\s]?\d{3}[-\s]?\d{2}\b/g;
 const PASSPORT_PATTERN = /\b\d{2}\s*\d{2}\s*\d{6}\b/g;
+// S16-F02: телефоны РФ (+7/8, группы 3-3-2-2) и E.164 (международные, 9–15 цифр).
+// Границы (?<!\d)/(?!\d) не дают маске съесть часть СНИЛС/паспорта/карты.
+const RF_PHONE_PATTERN = /(?<!\d)(?:\+7|8)[\s\-()]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}(?!\d)/g;
+const E164_PHONE_PATTERN = /(?<!\d)\+\d{9,15}(?!\d)/g;
 const SENSITIVE_URL_PARAM_PATTERN = /([?&](?:token|password|pass|secret|api[_\-]?key|auth[_\-]?token|session|sessionId|bearer|pin|snils|passport|dente_session_secret|diagnosis|diagnoses|mkb10|icd10|tooth|teeth|toothNumber|tooth_number|anamnesis|complaints|treatment_?plan)=)[^&#\s]+/gi;
 
 /**
@@ -83,10 +91,15 @@ export function sanitizeString(value: string): string {
 		return "[ПАСПОРТ_СКРЫТ]";
 	});
 
-	// 7. Mask Sensitive URL query parameters
+	// 7. Mask phones (RF +7/8 formats and international E.164) — after card/SNILS/passport
+	// masks so the phone match boundaries cannot clip their digits.
+	result = result.replace(RF_PHONE_PATTERN, "[ТЕЛЕФОН_СКРЫТ]");
+	result = result.replace(E164_PHONE_PATTERN, "[ТЕЛЕФОН_СКРЫТ]");
+
+	// 8. Mask Sensitive URL query parameters
 	result = result.replace(SENSITIVE_URL_PARAM_PATTERN, "$1[СКРЫТО]");
 
-	// 8. Mask ICD-10 / MKB-10 medical diagnoses in freeform strings and error messages
+	// 9. Mask ICD-10 / MKB-10 medical diagnoses in freeform strings and error messages
 	result = result.replace(/\b[A-Z]\d{2}(?:\.\d{1,2})?\b/g, (match) => {
 		if (/^[A-TV-Z]\d{2}(?:\.\d{1,2})?$/.test(match)) {
 			return "[МКБ_СКРЫТ]";
@@ -94,7 +107,7 @@ export function sanitizeString(value: string): string {
 		return match;
 	});
 
-	// 9. Mask Tooth references in clinical text (e.g. "зуб 46", "зуба 36", "tooth 46", "tooth #11")
+	// 10. Mask Tooth references in clinical text (e.g. "зуб 46", "зуба 36", "tooth 46", "tooth #11")
 	result = result.replace(/(?:зуб[а-я]*|tooth)\s*#?\s*([1-4][1-8]|[5-8][1-5]|\d{1,2})/gi, "[ЗУБ_СКРЫТ]");
 
 	return result;
