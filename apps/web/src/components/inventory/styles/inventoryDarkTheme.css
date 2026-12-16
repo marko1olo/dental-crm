@@ -24,21 +24,21 @@
 [data-theme="dark"] .warehouse-qty-stepper,
 [data-theme="dark"] .warehouse-inventory-search-box,
 [data-theme="dark"] .warehouse-meta-input {
-	background: #1e293b;
-	border-color: #334155;
-	color: #f8fafc;
+	background: var(--paper-strong, #0f172a);
+	border-color: var(--line, #334155);
+	color: var(--ink, #f8fafc);
 }
 [data-theme="dark"] .warehouse-qty-stepper-btn {
-	background: #0f172a;
-	border-color: #334155;
-	color: #f8fafc;
+	background: var(--paper, #0f172a);
+	border-color: var(--line, #334155);
+	color: var(--ink, #f8fafc);
 }
 [data-theme="dark"] .warehouse-inventory-tabs {
-	background: #1e293b;
+	background: var(--paper-strong, #0f172a);
 }
 [data-theme="dark"] .warehouse-inventory-tab-btn.active {
-	background: #334155;
-	color: #ffffff;
+	background: var(--line, #334155);
+	color: var(--ink, #ffffff);
 }
 [data-theme="dark"] .fefo-badge.fresh {
 	background: rgba(16, 185, 129, 0.15);
