@@ -86431,7 +86431,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:101",
+        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:90",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -86486,7 +86486,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:139",
+        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:128",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -86585,7 +86585,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:365",
+        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:354",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       }
@@ -86640,7 +86640,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:274",
+        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:263",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -86877,355 +86877,6 @@
         "x-dente-source": "apps/api/src/routes/inventory/consumables/visitWriteOffHandlers.ts:84",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
-      }
-    },
-    "/api/treatment-consumables/{organizationId}/links": {
-      "get": {
-        "operationId": "get_api_treatment_consumables_by_organizationIdby_links",
-        "tags": [
-          "treatment-consumables"
-        ],
-        "summary": "GET /api/treatment-consumables/{organizationId}/links",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "staffTokenHeader": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful operation response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or request contract error"
-          },
-          "401": {
-            "description": "Authentication required or session revoked"
-          },
-          "403": {
-            "description": "Insufficient RBAC permission or tenant mismatch"
-          }
-        },
-        "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:391",
-        "x-dente-mounted": true,
-        "x-dente-permission": "inventory.read"
-      },
-      "post": {
-        "operationId": "post_api_treatment_consumables_by_organizationIdby_links",
-        "tags": [
-          "treatment-consumables"
-        ],
-        "summary": "POST /api/treatment-consumables/{organizationId}/links",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "staffTokenHeader": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful operation response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or request contract error"
-          },
-          "401": {
-            "description": "Authentication required or session revoked"
-          },
-          "403": {
-            "description": "Insufficient RBAC permission or tenant mismatch"
-          },
-          "409": {
-            "description": "Idempotency conflict or closed accounting period"
-          }
-        },
-        "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:452",
-        "x-dente-mounted": true,
-        "x-dente-permission": "inventory.write"
-      }
-    },
-    "/api/treatment-consumables/{organizationId}/links/{linkId}": {
-      "get": {
-        "operationId": "get_api_treatment_consumables_by_organizationIdby_links_by_linkIdby",
-        "tags": [
-          "treatment-consumables"
-        ],
-        "summary": "GET /api/treatment-consumables/{organizationId}/links/{linkId}",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "linkId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "staffTokenHeader": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful operation response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or request contract error"
-          },
-          "401": {
-            "description": "Authentication required or session revoked"
-          },
-          "403": {
-            "description": "Insufficient RBAC permission or tenant mismatch"
-          }
-        },
-        "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:422",
-        "x-dente-mounted": true,
-        "x-dente-permission": "inventory.read"
-      },
-      "put": {
-        "operationId": "put_api_treatment_consumables_by_organizationIdby_links_by_linkIdby",
-        "tags": [
-          "treatment-consumables"
-        ],
-        "summary": "PUT /api/treatment-consumables/{organizationId}/links/{linkId}",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "linkId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "staffTokenHeader": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful operation response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or request contract error"
-          },
-          "401": {
-            "description": "Authentication required or session revoked"
-          },
-          "403": {
-            "description": "Insufficient RBAC permission or tenant mismatch"
-          },
-          "409": {
-            "description": "Idempotency conflict or closed accounting period"
-          }
-        },
-        "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:496",
-        "x-dente-mounted": true,
-        "x-dente-permission": "inventory.write"
-      },
-      "delete": {
-        "operationId": "delete_api_treatment_consumables_by_organizationIdby_links_by_linkIdby",
-        "tags": [
-          "treatment-consumables"
-        ],
-        "summary": "DELETE /api/treatment-consumables/{organizationId}/links/{linkId}",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "linkId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "staffTokenHeader": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful operation response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or request contract error"
-          },
-          "401": {
-            "description": "Authentication required or session revoked"
-          },
-          "403": {
-            "description": "Insufficient RBAC permission or tenant mismatch"
-          },
-          "409": {
-            "description": "Idempotency conflict or closed accounting period"
-          }
-        },
-        "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:540",
-        "x-dente-mounted": true,
-        "x-dente-permission": "inventory.write"
-      }
-    },
-    "/api/treatment-consumables/{organizationId}/options": {
-      "get": {
-        "operationId": "get_api_treatment_consumables_by_organizationIdby_options",
-        "tags": [
-          "treatment-consumables"
-        ],
-        "summary": "GET /api/treatment-consumables/{organizationId}/options",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "staffTokenHeader": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful operation response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or request contract error"
-          },
-          "401": {
-            "description": "Authentication required or session revoked"
-          },
-          "403": {
-            "description": "Insufficient RBAC permission or tenant mismatch"
-          }
-        },
-        "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:608",
-        "x-dente-mounted": true,
-        "x-dente-permission": "inventory.read"
       }
     },
     "/api/treatment-consumables/{organizationId}/quick-writeoff-carpules": {
@@ -87478,7 +87129,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:575",
+        "x-dente-source": "apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts:383",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       }
@@ -96586,12 +96237,12 @@
   },
   "x-dente-api-audit": {
     "scannedRouteFiles": 1193,
-    "totalOperations": 1657,
-    "uniquePaths": 1432,
+    "totalOperations": 1651,
+    "uniquePaths": 1429,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 496,
-      "tenant_mutation": 602,
+      "tenant_query": 493,
+      "tenant_mutation": 599,
       "stream_route": 305,
       "public_route": 221,
       "webhook_route": 30,
