@@ -8,6 +8,7 @@
     "packages/*"
   ],
   "scripts": {
+    "prepare": "node scripts/install-git-hooks.mjs || echo \"[prepare] hook auto-install skipped (non-fatal; run: node scripts/install-git-hooks.mjs)\"",
     "dev": "npm run build -w @dental/shared && concurrently -n api,web -c blue,green \"npm run dev -w @dental/api\" \"npm run dev -w @dental/web\"",
     "clean:memory": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/cleanup_memory.ps1",
     "clean:orphans": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/kill_orphans.ps1",

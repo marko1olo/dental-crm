@@ -176,7 +176,6 @@ scripts/*_debug.json
 scripts/*_parsed.json
 scripts/*_declarations.json
 scripts/*_exports.json
-scripts/file_limits_whitelist.json
 scripts/module_items_debug.json
 scripts/stmts_parsed.json
 scripts/apphelpers_declarations.json

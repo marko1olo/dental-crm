@@ -191,6 +191,13 @@ Services in `docker-compose.yml`: `postgres` (internal `5432`), `api` (`npm run 
 
 ## Verification & Quality Checks
 
+### Pre-commit "Iron Gate" (auto-installed)
+
+The pre-commit hook lives at [`scripts/hooks/pre-commit`](scripts/hooks/pre-commit) and is **installed automatically**: the root npm `prepare` script runs `scripts/install-git-hooks.mjs` on `npm install`, setting `core.hooksPath = scripts/hooks` (idempotent, cross-platform; an existing custom `core.hooksPath` is left untouched with a printed notice). Every commit then runs gitleaks + `check:encoding` / `check:diff` / `check:stub-overrides` / `check:fetch-response` / `check:dynamic-imports` and blocks on any failure.
+
+- **gitleaks is fail-closed**: without the binary in `PATH` the commit is blocked, not silently skipped (this repo has had a real token-leak incident). Install it from <https://github.com/gitleaks/gitleaks#installing>. A deliberate, loud one-commit opt-out exists: `DENTE_SKIP_GITLEAKS=1 git commit ...`.
+- Manual install / re-check: `node scripts/install-git-hooks.mjs`, then `git config core.hooksPath` must print `scripts/hooks`.
+
 ```bash
 npm run typecheck -w @dental/shared  # Shared domain TypeScript check (0 errors)
 npm run typecheck -w @dental/api     # Backend Fastify + Drizzle TypeScript check (0 errors)

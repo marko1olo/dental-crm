@@ -77,9 +77,22 @@ if command -v gitleaks >/dev/null 2>&1; then
 	PASSED="$PASSED gitleaks"
 	echo "      gitleaks: OK"
 else
-	# Пропуск, а не молчание. Если политика ужесточится — здесь ставится exit 1.
-	SKIPPED="$SKIPPED gitleaks(бинарь-не-найден-в-PATH)"
-	echo "      SKIPPED: gitleaks не найден в PATH — СЕКРЕТЫ НЕ ПРОВЕРЕНЫ."
+	# Fail-closed (2026-12-16): previously a missing binary landed here and the
+	# commit proceeded green — the only secrets check in this hook was optional
+	# by accident. This repo has had a real token-leak incident (local-secrets/
+	# ai.env and groq.env once tracked), so a commit that skips the secrets scan
+	# is not a pass. Install the binary: see README "Verification & Quality
+	# Checks". DENTE_SKIP_GITLEAKS=1 opts out explicitly, per-commit, loudly.
+	if [ "${DENTE_SKIP_GITLEAKS:-0}" = "1" ]; then
+		SKIPPED="$SKIPPED gitleaks(явно-отключён-DENTE_SKIP_GITLEAKS=1)"
+		echo "      SKIPPED: gitleaks отключён явно (DENTE_SKIP_GITLEAKS=1) — СЕКРЕТЫ НЕ ПРОВЕРЕНЫ."
+	else
+		echo "      BLOCKED: gitleaks не найден в PATH — секреты останутся непроверенными."
+		echo "      Установите gitleaks (https://github.com/gitleaks/gitleaks#installing) и повторите коммит."
+		echo "      Разовый обход с ответственностью на себе: DENTE_SKIP_GITLEAKS=1 git commit ..."
+		echo "=========================================="
+		exit 1
+	fi
 fi
 echo ""
 
