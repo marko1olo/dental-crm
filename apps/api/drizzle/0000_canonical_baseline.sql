@@ -10354,7 +10354,8 @@ ALTER TABLE "clinic_hardware_devices" FORCE ROW LEVEL SECURITY;--> statement-bre
 DROP POLICY IF EXISTS "tenant_isolation" ON "clinic_hardware_devices";--> statement-breakpoint
 
 CREATE POLICY "tenant_isolation" ON "clinic_hardware_devices" 
-  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
+  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid))
+  WITH CHECK ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
 
 ALTER TABLE "clinic_settings_v2" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 
@@ -11322,7 +11323,8 @@ ALTER TABLE "medflex_doctor_mappings" FORCE ROW LEVEL SECURITY;--> statement-bre
 DROP POLICY IF EXISTS "tenant_isolation" ON "medflex_doctor_mappings";--> statement-breakpoint
 
 CREATE POLICY "tenant_isolation" ON "medflex_doctor_mappings" 
-  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
+  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid))
+  WITH CHECK ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
 
 ALTER TABLE "medflex_integrations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 
@@ -11331,7 +11333,8 @@ ALTER TABLE "medflex_integrations" FORCE ROW LEVEL SECURITY;--> statement-breakp
 DROP POLICY IF EXISTS "tenant_isolation" ON "medflex_integrations";--> statement-breakpoint
 
 CREATE POLICY "tenant_isolation" ON "medflex_integrations" 
-  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
+  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid))
+  WITH CHECK ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
 
 ALTER TABLE "medflex_webhook_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 
@@ -11340,7 +11343,8 @@ ALTER TABLE "medflex_webhook_logs" FORCE ROW LEVEL SECURITY;--> statement-breakp
 DROP POLICY IF EXISTS "tenant_isolation" ON "medflex_webhook_logs";--> statement-breakpoint
 
 CREATE POLICY "tenant_isolation" ON "medflex_webhook_logs" 
-  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
+  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid))
+  WITH CHECK ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
 
 ALTER TABLE "medical_waste_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 
@@ -11469,7 +11473,8 @@ ALTER TABLE "outpatient_verifications" FORCE ROW LEVEL SECURITY;--> statement-br
 DROP POLICY IF EXISTS "tenant_isolation" ON "outpatient_verifications";--> statement-breakpoint
 
 CREATE POLICY "tenant_isolation" ON "outpatient_verifications" 
-  USING ((current_setting('app.current_tenant'::text, true) = (organization_id)::text));--> statement-breakpoint
+  USING ((current_setting('app.current_tenant'::text, true) = (organization_id)::text))
+  WITH CHECK ((current_setting('app.current_tenant'::text, true) = (organization_id)::text));--> statement-breakpoint
 
 ALTER TABLE "patient_anamnesis" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 
@@ -11492,7 +11497,8 @@ ALTER TABLE "patient_archive_reasons" FORCE ROW LEVEL SECURITY;--> statement-bre
 DROP POLICY IF EXISTS "tenant_isolation" ON "patient_archive_reasons";--> statement-breakpoint
 
 CREATE POLICY "tenant_isolation" ON "patient_archive_reasons" 
-  USING ((current_setting('app.current_tenant'::text, true) = (organization_id)::text));--> statement-breakpoint
+  USING ((current_setting('app.current_tenant'::text, true) = (organization_id)::text))
+  WITH CHECK ((current_setting('app.current_tenant'::text, true) = (organization_id)::text));--> statement-breakpoint
 
 ALTER TABLE "patient_archive_reasons_and_blacklists" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 
@@ -11911,7 +11917,8 @@ ALTER TABLE "radiology_ai_findings" FORCE ROW LEVEL SECURITY;--> statement-break
 DROP POLICY IF EXISTS "tenant_isolation" ON "radiology_ai_findings";--> statement-breakpoint
 
 CREATE POLICY "tenant_isolation" ON "radiology_ai_findings" 
-  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
+  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid))
+  WITH CHECK ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
 
 ALTER TABLE "radiology_ai_reports" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 
@@ -11920,7 +11927,8 @@ ALTER TABLE "radiology_ai_reports" FORCE ROW LEVEL SECURITY;--> statement-breakp
 DROP POLICY IF EXISTS "tenant_isolation" ON "radiology_ai_reports";--> statement-breakpoint
 
 CREATE POLICY "tenant_isolation" ON "radiology_ai_reports" 
-  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
+  USING ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid))
+  WITH CHECK ((organization_id = (COALESCE(NULLIF(current_setting('app.current_organization_id'::text, true), ''::text), NULLIF(current_setting('app.current_tenant'::text, true), ''::text)))::uuid));--> statement-breakpoint
 
 ALTER TABLE "rebooking_conversion_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 
