@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import {
+	extractWallTimePartsInTimeZone,
 	formatDateKeyInTimeZone,
-	formatInClinicTz,
 	kopecksToNumericString,
 	kopecksToRubles,
 	resolveValidIanaTimeZone,
@@ -114,10 +114,16 @@ export async function assertBudgetNotExpiredInTx(
 	const validDay = formatDateKeyInTimeZone(budget.validUntil, tz);
 	const todayDay = formatDateKeyInTimeZone(now, tz);
 	if (todayDay > validDay) {
-		throw new BudgetExpiredError(
-			formatInClinicTz(budget.validUntil, tz, "DD.MM.YYYY"),
-			formatInClinicTz(now, tz, "DD.MM.YYYY HH:mm"),
-		);
+		// Человекочитаемые даты в сообщении отказа — в поясе клиники.
+		const validWall = extractWallTimePartsInTimeZone(budget.validUntil, tz);
+		const attemptWall = extractWallTimePartsInTimeZone(now, tz);
+		const validLabel = validWall
+			? validWall.dateKey.split("-").reverse().join(".")
+			: budget.validUntil.toISOString();
+		const attemptLabel = attemptWall
+			? `${attemptWall.dateKey.split("-").reverse().join(".")} ${attemptWall.hm}`
+			: now.toISOString();
+		throw new BudgetExpiredError(validLabel, attemptLabel);
 	}
 }
 
