@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { DenteButton } from "./components/ui/index.js";
 import { recordBootCrashAndCheckRollback } from "./lib/otaCrashGuard";
 
 /**
@@ -172,13 +173,14 @@ export class BootErrorBoundary extends Component<
 					<h1>DENTE</h1>
 					<p>{copy.lead}</p>
 					<p>{bootErrorDetail(this.props.audience, this.state.error)}</p>
-					<button
+					<DenteButton
+						variant="primary"
+						size="md"
 						type="button"
-						className="inline-flex items-center justify-center min-h-9 h-9 px-3.5 rounded-lg text-sm font-medium max-md:min-h-[44px] max-md:h-11 max-md:px-4 bg-[var(--primary)] text-white"
 						onClick={() => requestBootRefresh(this.props.audience)}
 					>
 						{copy.actionLabel}
-					</button>
+					</DenteButton>
 				</main>
 			);
 		}

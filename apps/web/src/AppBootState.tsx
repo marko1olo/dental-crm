@@ -1,5 +1,6 @@
 import React, { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Radio, RefreshCw, ShieldCheck, Stethoscope } from "lucide-react";
+import { DenteButton, DenteInput } from "./components/ui/index.js";
 import {
 	getCachedClinicDashboard,
 	setOfflineAutonomyMode,
@@ -127,28 +128,16 @@ export function AppLoadingState({
 
 			{/* Обычная кнопка повтора, если задана и таймер медленного ответа ещё не сработал */}
 			{onAction && !isSlowResponse ? (
-				<button
-					className="secondary-button boot-retry-button"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="boot-retry-button mt-2"
 					type="button"
 					onClick={onAction}
-					style={{
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "6px",
-						marginTop: "8px",
-						minHeight: "36px",
-						padding: "6px 14px",
-						borderRadius: "8px",
-						fontSize: "13px",
-						fontWeight: 600,
-						background: "var(--paper-soft)",
-						border: "1px solid var(--line)",
-						color: "var(--ink)",
-						cursor: "pointer",
-					}}
+					leftIcon={<RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<RefreshCw aria-hidden="true" size={15} /> {actionLabel ?? "Повторить"}
-				</button>
+					{actionLabel ?? "Повторить"}
+				</DenteButton>
 			) : null}
 
 			{/* Защита от белого экрана и зависаний: предложение автономного режима через 2.5 сек */}
@@ -207,56 +196,31 @@ export function AppLoadingState({
 							marginTop: "4px",
 						}}
 					>
-						<button
-							className="primary-button boot-offline-action-button"
+						<DenteButton
+							variant="primary"
+							size="md"
+							className="boot-offline-action-button"
 							type="button"
 							onClick={handleSwitchToOffline}
-							style={{
-								display: "inline-flex",
-								alignItems: "center",
-								gap: "6px",
-								minHeight: "36px",
-								padding: "8px 16px",
-								borderRadius: "8px",
-								fontSize: "13px",
-								fontWeight: 700,
-								background: "var(--teal, #0d9488)",
-								color: "#ffffff",
-								border: "none",
-								cursor: "pointer",
-								boxShadow: "0 1px 3px rgba(0, 0, 0, 0.2)",
-							}}
+							leftIcon={<Radio className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<Radio size={15} aria-hidden="true" />
-							<span>
-								{hasCachedData
-									? "Открыть кэшированные данные"
-									: "Перейти в автономный режим"}
-							</span>
-						</button>
+							{hasCachedData
+								? "Открыть кэшированные данные"
+								: "Перейти в автономный режим"}
+						</DenteButton>
 						{onAction ? (
-							<button
-								className="secondary-button boot-retry-button"
+							<DenteButton
+								variant="secondary"
+								size="md"
+								className="boot-retry-button"
 								type="button"
 								onClick={onAction}
-								style={{
-									display: "inline-flex",
-									alignItems: "center",
-									gap: "6px",
-									minHeight: "36px",
-									padding: "8px 14px",
-									borderRadius: "8px",
-									fontSize: "13px",
-									fontWeight: 600,
-									background: "var(--paper)",
-									border: "1px solid var(--line)",
-									color: "var(--ink)",
-									cursor: "pointer",
-								}}
+								leftIcon={
+									<RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+								}
 							>
-								<RefreshCw aria-hidden="true" size={14} />
-								<span>{actionLabel ?? "Повторить"}</span>
-							</button>
+								{actionLabel ?? "Повторить"}
+							</DenteButton>
 						) : null}
 					</div>
 				</div>
@@ -305,7 +269,7 @@ export function AppUnlockState({
 							"Сервер защищает медицинские данные. Введите секрет администратора для этой сессии."}
 					</p>
 				</div>
-				<input
+				<DenteInput
 					type="password"
 					autoComplete="current-password"
 					value={adminSecretDraft}
@@ -324,13 +288,14 @@ export function AppUnlockState({
 						Введите секрет доступа, который выдал администратор клиники.
 					</p>
 				) : null}
-				<button
-					className="primary-button"
+				<DenteButton
+					variant="primary"
+					size="md"
 					type="submit"
-					disabled={!secretReady}
+					leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<ShieldCheck aria-hidden="true" /> Открыть смену
-				</button>
+					Открыть смену
+				</DenteButton>
 				<small>
 					Секрет хранится только в памяти вкладки и сбрасывается после
 					перезагрузки.

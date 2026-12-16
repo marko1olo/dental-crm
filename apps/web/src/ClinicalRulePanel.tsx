@@ -21,6 +21,7 @@ import {
 } from "@dental/shared";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DenteButton } from "./components/ui/index.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { isPlainRecord } from "./lib/apiResponseHandler";
 import { clientLogger } from "./services/logging/clientLogger";
@@ -317,16 +318,17 @@ export function ClinicalRulePanel({
 			}}
 			data-testid="clinical-rule-live-controls"
 		>
-			<button
+			<DenteButton
+				variant="secondary"
+				size="md"
 				type="button"
-				className="secondary-button"
 				disabled={evaluating}
 				onClick={() => void runLiveEvaluate(false)}
 				aria-label="Пересчитать клинические правила по текущему плану лечения"
+				leftIcon={<RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<RefreshCw aria-hidden="true" size={16} />
 				{evaluating ? "Считаем…" : "Пересчитать по плану"}
-			</button>
+			</DenteButton>
 			{planContext && !planContext.serviceIds.length ? (
 				<span className="ops-note">В плане пока нет услуг для проверки.</span>
 			) : null}

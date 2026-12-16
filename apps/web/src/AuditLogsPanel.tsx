@@ -3,7 +3,13 @@ import { FileText, RefreshCw } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { showToast } from "./components/GlobalToast";
-import { DenteBadge, DenteButton, DenteVirtualList } from "./components/ui/index.js";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteInput,
+	DenteSelect,
+	DenteVirtualList,
+} from "./components/ui/index.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import {
 	extractErrorMessageFromPayload,
@@ -347,41 +353,24 @@ export const AuditLogsPanel: React.FC = () => {
 
 			<div className="mb-3">
 				<div className="grid grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2.5 items-end">
-					<label
-						className="flex flex-col gap-1 text-xs font-medium text-[var(--ink-muted)] min-w-0"
-						htmlFor="audit-logs-entity-type"
-					>
-						<span>Раздел</span>
-						<select
-							id="audit-logs-entity-type"
-							className="h-9 w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 text-sm text-[var(--ink)]"
-							value={entityType}
-							onChange={(event) => setEntityType(event.target.value)}
-							data-testid="audit-logs-entity-type"
-							disabled={loading}
-						>
-							{AUDIT_ENTITY_FILTER_OPTIONS.map((opt) => (
-								<option key={opt.value || "all"} value={opt.value}>
-									{opt.label}
-								</option>
-							))}
-						</select>
-					</label>
-					<label
-						className="flex flex-col gap-1 text-xs font-medium text-[var(--ink-muted)] min-w-0"
-						htmlFor="audit-logs-search"
-					>
-						<span>Поиск</span>
-						<input
-							id="audit-logs-search"
-							className="h-9 w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/70"
-							type="text"
-							value={searchQuery}
-							onChange={(event) => setSearchQuery(event.target.value)}
-							placeholder="ФИО или событие"
-							data-testid="audit-logs-search"
-						/>
-					</label>
+					<DenteSelect
+						id="audit-logs-entity-type"
+						testId="audit-logs-entity-type"
+						label="Раздел"
+						options={AUDIT_ENTITY_FILTER_OPTIONS}
+						value={entityType}
+						onChange={setEntityType}
+						disabled={loading}
+					/>
+					<DenteInput
+						id="audit-logs-search"
+						label="Поиск"
+						type="text"
+						value={searchQuery}
+						onChange={(event) => setSearchQuery(event.target.value)}
+						placeholder="ФИО или событие"
+						data-testid="audit-logs-search"
+					/>
 					<div className="col-span-2 lg:col-span-1 flex items-center min-w-0">
 						<DenteButton
 							variant="primary"

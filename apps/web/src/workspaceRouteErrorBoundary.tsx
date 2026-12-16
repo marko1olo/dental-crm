@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type PropsWithChildren } from "react";
+import { DenteButton } from "./components/ui/index.js";
 import { logger } from "./utils/logger";
 import type { AppView } from "./workspaceShell";
 
@@ -197,20 +198,22 @@ export class WorkspaceRouteErrorBoundary extends Component<
 						</small>
 					) : null}
 					<div className="flex flex-wrap gap-2">
-						<button
-							className="secondary-button inline-flex items-center justify-center min-h-9 max-md:min-h-[44px] max-md:h-11"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
 							onClick={this.retryWorkspaceRoute}
 						>
 							Повторить открытие
-						</button>
-						<button
-							className="secondary-button inline-flex items-center justify-center min-h-9 max-md:min-h-[44px] max-md:h-11"
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
 							onClick={requestDenteStaleWorkspaceRefresh}
 						>
 							Обновить рабочее место
-						</button>
+						</DenteButton>
 					</div>
 				</section>
 			);

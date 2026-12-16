@@ -20,6 +20,11 @@ import { useCallback, useState } from "react";
 import { Check } from "lucide-react";
 import { operatorReadableErrorDetail } from "./AppHelpers";
 import { showToast } from "./components/GlobalToast";
+import {
+	DenteButton,
+	DenteSelect,
+	DenteTextarea,
+} from "./components/ui/index.js";
 import { clientLogger } from "./utils/logger";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { actionFailureToast, requestFailureCause } from "./lib/panelStateText";
@@ -344,56 +349,50 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 				</p>
 			) : (
 				<>
-					<label className="block text-xs text-muted mb-1.5">
-						Текст диктовки / транскрипт
-						<textarea
+					<div className="mb-1.5">
+						<DenteTextarea
+							label="Текст диктовки / транскрипт"
 							data-testid="visit-note-draft-transcript"
 							value={transcript}
 							onChange={(e) => setTranscript(e.target.value)}
 							rows={4}
 							placeholder="Со слов: боль на холод в 16, глубокий кариес, анестезия, пломба…"
-							className="mt-1 w-full bg-paper border border-line rounded-xl p-3 text-sm text-ink focus:ring-1 focus:ring-teal-500/50 outline-none resize-y min-h-[96px]"
+							className="min-h-[96px]"
 						/>
-					</label>
+					</div>
 					<div className="flex flex-col sm:flex-row gap-2 sm:items-end mt-2">
-						<label className="text-xs text-muted flex-1">
-							Специальность
-							<select
-								data-testid="visit-note-draft-specialty"
-								value={specialty}
-								onChange={(e) => {
-									const val = e.target.value;
-									if (isSpecialty(val)) setSpecialty(val);
-								}}
-								className="mt-1 w-full bg-paper border border-line rounded-xl px-3 py-2 text-sm text-ink outline-none focus:ring-1 focus:ring-teal-500/50 min-h-[44px]"
-							>
-								{SPECIALTIES.map((s) => (
-									<option key={s.value} value={s.value}>
-										{s.label}
-									</option>
-								))}
-							</select>
-						</label>
+						<DenteSelect
+							className="flex-1"
+							label="Специальность"
+							testId="visit-note-draft-specialty"
+							options={SPECIALTIES}
+							value={specialty}
+							onChange={(val) => {
+								if (isSpecialty(val)) setSpecialty(val);
+							}}
+						/>
 						<div className="flex items-center gap-2 shrink-0">
-							<button
+							<DenteButton
+								variant="secondary"
+								size="lg"
 								type="button"
 								data-testid="btn-draft-somatic-norm-one-click"
 								onClick={applySomaticNormQuick}
-								className="px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] min-h-[44px] inline-flex items-center justify-center gap-1.5 transition-all active:scale-98 cursor-pointer"
 								title="Зафиксировать статус «Соматически здоров / норма»"
+								leftIcon={<Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
 							>
-								<Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-								<span>Норма</span>
-							</button>
-							<button
+								Норма
+							</DenteButton>
+							<DenteButton
+								variant="primary"
+								size="lg"
 								type="button"
 								data-testid="visit-note-draft-run"
-								disabled={busy}
+								loading={busy}
 								onClick={() => void runDraft()}
-								className="px-4 py-2 text-sm font-medium rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white disabled:opacity-50 min-h-[44px] inline-flex items-center justify-center cursor-pointer transition-all active:scale-98 shadow-xs"
 							>
 								{busy ? "Собираю черновик…" : "Собрать черновик"}
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				</>
@@ -445,14 +444,15 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 						</ul>
 					)}
 					<div className="flex flex-wrap gap-2 pt-1">
-						<button
+						<DenteButton
+							variant="secondary"
+							size="lg"
 							type="button"
 							data-testid="visit-note-draft-apply"
 							onClick={applyDraft}
-							className="px-4 py-2 text-sm font-medium rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] min-h-[44px] inline-flex items-center justify-center cursor-pointer"
 						>
 							{onApply ? "Вставить в заметку приёма" : "Скопировать"}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}
