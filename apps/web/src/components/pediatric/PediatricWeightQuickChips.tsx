@@ -1,6 +1,7 @@
 import React, { useCallback } from "react";
 import { Scale } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface PediatricWeightQuickChipsProps {
 	readonly weightKg: number;
@@ -68,14 +69,15 @@ export const PediatricWeightQuickChips: React.FC<PediatricWeightQuickChipsProps>
 					);
 				})}
 				<div className="flex items-center gap-1 ml-1">
-					<input
+					<DenteInput
 						id="pediatric-weight-input"
 						type="number"
 						min={5}
 						max={100}
 						value={weightKg}
 						onChange={handleInputChange}
-						className="min-h-[44px] sm:min-h-[32px] sm:h-8 w-16 px-2 text-xs font-mono font-medium text-center rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-hidden focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)]"
+						containerClassName="max-w-16 w-full shrink-0"
+						className="px-2 text-xs font-mono font-medium text-center"
 						title="Точный вес ребенка в кг"
 						data-testid="pediatric-weight-input"
 					/>

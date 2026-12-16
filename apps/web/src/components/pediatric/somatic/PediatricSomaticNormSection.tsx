@@ -1,6 +1,7 @@
 import React from "react";
 import { ShieldCheck, Heart } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 import type { PediatricSomaticStatus } from "./pediatricSomaticTypes";
 import { DEFAULT_PEDIATRIC_SOMATIC_NORM } from "./pediatricSomaticTypes";
 
@@ -55,24 +56,22 @@ export const PediatricSomaticNormSection: React.FC<PediatricSomaticNormSectionPr
 						<label htmlFor="somatic-allergies-input" className="block text-[10px] font-medium text-[var(--ink-muted)] mb-0.5">
 							Аллергологический анамнез:
 						</label>
-						<input
+						<DenteInput
 							id="somatic-allergies-input"
 							type="text"
 							value={somaticStatus.allergiesRu}
 							onChange={(e) => setSomaticStatus((prev) => ({ ...prev, allergiesRu: e.target.value, isNormal: false }))}
-							className="w-full min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] outline-none"
 						/>
 					</div>
 					<div>
 						<label htmlFor="somatic-chronic-input" className="block text-[10px] font-medium text-[var(--ink-muted)] mb-0.5">
 							Хронические соматические заболевания:
 						</label>
-						<input
+						<DenteInput
 							id="somatic-chronic-input"
 							type="text"
 							value={somaticStatus.chronicDiseasesRu}
 							onChange={(e) => setSomaticStatus((prev) => ({ ...prev, chronicDiseasesRu: e.target.value, isNormal: false }))}
-							className="w-full min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] outline-none"
 						/>
 					</div>
 				</div>

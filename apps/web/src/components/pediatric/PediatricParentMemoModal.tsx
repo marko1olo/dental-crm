@@ -1,7 +1,5 @@
 import React, { useState, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { X } from "lucide-react";
-import { DenteButton } from "../ui/DenteButton";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import { showToast } from "../GlobalToast";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -173,24 +171,18 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 		if (onApplyFrankl) onApplyFrankl(frankl);
 	}, [effectiveClinicName, effectiveClinicPhone, doctorName, frankl, memoText, onApplyFrankl, patientName, persistParentMemo]);
 
-	if (!isOpen) return null;
-
-	const content = (
-		<div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-			<div className="relative w-full max-w-2xl rounded-3xl border border-[var(--line)] bg-[var(--paper)] p-5 sm:p-6 shadow-2xl flex flex-col max-h-[92dvh] overflow-y-auto">
-				<div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--line)]">
-					<h3 className="text-base sm:text-lg font-semibold text-[var(--ink)]">Памятка родителям после приёма</h3>
-					<DenteButton
-						variant="ghost"
-						size="md"
-						onClick={onClose}
-						className="min-h-[44px] min-w-[44px] h-11 w-11 rounded-full p-0"
-						aria-label="Закрыть"
-					>
-						<X className="h-5 w-5" />
-					</DenteButton>
-				</div>
-				<PediatricParentMemoForm
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Памятка родителям после приёма"
+			size="lg"
+			closeOnBackdrop={false}
+			footer={
+				<PediatricParentMemoFooter onCopy={handleCopy} onWhatsApp={handleWhatsApp} onTelegram={handleTelegram} onPrint={handlePrint} />
+			}
+		>
+			<PediatricParentMemoForm
 					frankl={frankl}
 					setFrankl={setFrankl}
 					hasAnesthesia={hasAnesthesia}
@@ -213,13 +205,9 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 					setHasSpaceMaintainer={setHasSpaceMaintainer}
 					customNotes={customNotes}
 					setCustomNotes={setCustomNotes}
-				/>
-				<PediatricParentMemoFooter onCopy={handleCopy} onWhatsApp={handleWhatsApp} onTelegram={handleTelegram} onPrint={handlePrint} />
-			</div>
-		</div>
+			/>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 };
 
 export default PediatricParentMemoModal;

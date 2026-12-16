@@ -1,5 +1,7 @@
 import React from "react";
 import type { FranklRating } from "@dental/shared";
+import { DenteCheckbox } from "../../ui/DenteCheckbox";
+import { DenteTextarea } from "../../ui/DenteTextarea";
 import { PediatricParentMemoFranklSelect } from "./PediatricParentMemoFranklSelect";
 
 interface PediatricParentMemoFormProps {
@@ -56,78 +58,54 @@ export const PediatricParentMemoForm: React.FC<PediatricParentMemoFormProps> = (
 			<PediatricParentMemoFranklSelect frankl={frankl} setFrankl={setFrankl} />
 
 			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2">
-				<label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={hasAnesthesia}
-						onChange={(e) => setHasAnesthesia(e.target.checked)}
-						className="rounded accent-[var(--primary)] w-4 h-4"
-						data-testid="memo-checkbox-anesthesia"
-					/>
-					<span>Проводилась местная анестезия (памятка по защите онемевшей губы)</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={hasPulpotomy}
-						onChange={(e) => setHasPulpotomy(e.target.checked)}
-						className="rounded accent-[var(--primary)] w-4 h-4"
-						data-testid="memo-checkbox-pulpotomy"
-					/>
-					<span>Пульпотомия / Лечение пульпита (зуб {pulpotomyTooth})</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={hasFissureSealing}
-						onChange={(e) => setHasFissureSealing(e.target.checked)}
-						className="rounded accent-[var(--primary)] w-4 h-4"
-						data-testid="memo-checkbox-fissure"
-					/>
-					<span>Герметизация фиссур ({fissureTeeth})</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={hasSilvering}
-						onChange={(e) => setHasSilvering(e.target.checked)}
-						className="rounded accent-[var(--primary)] w-4 h-4"
-						data-testid="memo-checkbox-silvering"
-					/>
-					<span>Серебрение / Фторирование ({silveringTeeth})</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={hasTrauma}
-						onChange={(e) => setHasTrauma?.(e.target.checked)}
-						className="rounded accent-[var(--primary)] w-4 h-4"
-						data-testid="memo-checkbox-trauma"
-					/>
-					<span>Острая травма зубов IADT (щадящая диета 14 дней, гигиена, календарь явок)</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={hasSpaceMaintainer}
-						onChange={(e) => setHasSpaceMaintainer?.(e.target.checked)}
-						className="rounded accent-[var(--primary)] w-4 h-4"
-						data-testid="memo-checkbox-space-maintainer"
-					/>
-					<span>Удерживатель места / кольцо-петля (запрет липких сладостей, контроль фиксации)</span>
-				</label>
+				<DenteCheckbox
+					label="Проводилась местная анестезия (памятка по защите онемевшей губы)"
+					checked={hasAnesthesia}
+					onChange={(e) => setHasAnesthesia(e.target.checked)}
+					data-testid="memo-checkbox-anesthesia"
+				/>
+				<DenteCheckbox
+					label={`Пульпотомия / Лечение пульпита (зуб ${pulpotomyTooth})`}
+					checked={hasPulpotomy}
+					onChange={(e) => setHasPulpotomy(e.target.checked)}
+					data-testid="memo-checkbox-pulpotomy"
+				/>
+				<DenteCheckbox
+					label={`Герметизация фиссур (${fissureTeeth})`}
+					checked={hasFissureSealing}
+					onChange={(e) => setHasFissureSealing(e.target.checked)}
+					data-testid="memo-checkbox-fissure"
+				/>
+				<DenteCheckbox
+					label={`Серебрение / Фторирование (${silveringTeeth})`}
+					checked={hasSilvering}
+					onChange={(e) => setHasSilvering(e.target.checked)}
+					data-testid="memo-checkbox-silvering"
+				/>
+				<DenteCheckbox
+					label="Острая травма зубов IADT (щадящая диета 14 дней, гигиена, календарь явок)"
+					checked={hasTrauma}
+					onChange={(e) => setHasTrauma?.(e.target.checked)}
+					data-testid="memo-checkbox-trauma"
+				/>
+				<DenteCheckbox
+					label="Удерживатель места / кольцо-петля (запрет липких сладостей, контроль фиксации)"
+					checked={hasSpaceMaintainer}
+					onChange={(e) => setHasSpaceMaintainer?.(e.target.checked)}
+					data-testid="memo-checkbox-space-maintainer"
+				/>
 			</div>
 
 			<div>
 				<label htmlFor="memo-custom-notes" className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">
 					Дополнительные врачебные рекомендации:
 				</label>
-				<textarea
+				<DenteTextarea
 					id="memo-custom-notes"
 					rows={2}
 					value={customNotes}
 					onChange={(e) => setCustomNotes(e.target.value)}
-					className="w-full p-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] focus:outline-hidden resize-none"
+					style={{ resize: "none" }}
 					placeholder="Индивидуальные назначения врача (диета, гигиена, запись на осмотр)..."
 				/>
 			</div>

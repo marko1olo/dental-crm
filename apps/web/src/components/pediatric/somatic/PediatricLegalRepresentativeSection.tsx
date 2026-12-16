@@ -1,6 +1,8 @@
 import React from "react";
 import { UserCheck } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteCheckbox } from "../../ui/DenteCheckbox";
+import { DenteInput } from "../../ui/DenteInput";
 import type { LegalRepresentativeData, LegalRepresentativeRole } from "./pediatricSomaticTypes";
 
 interface PediatricLegalRepresentativeSectionProps {
@@ -61,35 +63,30 @@ export const PediatricLegalRepresentativeSection: React.FC<PediatricLegalReprese
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-				<input
+				<DenteInput
 					type="text"
 					value={representative.fullName}
 					onChange={(e) => setRepresentative((prev) => ({ ...prev, fullName: e.target.value }))}
 					placeholder="ФИО родителя (необязательно)"
-					className="min-h-[44px] sm:min-h-[32px] sm:h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] focus:outline-hidden"
 					data-testid="input-pediatric-rep-name"
 				/>
-				<input
+				<DenteInput
 					type="tel"
 					value={representative.phone}
 					onChange={(e) => setRepresentative((prev) => ({ ...prev, phone: e.target.value }))}
 					placeholder="+7 (___) ___-__-__"
-					className="min-h-[44px] sm:min-h-[32px] sm:h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] focus:outline-hidden font-mono"
+					className="font-mono"
 					data-testid="input-pediatric-rep-phone"
 				/>
 			</div>
 
 			<div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line)]">
-				<label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--ink)] min-h-[44px] sm:min-h-0">
-					<input
-						type="checkbox"
-						checked={representative.consentSigned}
-						onChange={(e) => setRepresentative((prev) => ({ ...prev, consentSigned: e.target.checked }))}
-						className="rounded accent-[var(--primary)] w-4 h-4"
-						data-testid="checkbox-pediatric-consent-signed"
-					/>
-					<span>Согласие на приём оформлено</span>
-				</label>
+				<DenteCheckbox
+					label="Согласие на приём оформлено"
+					checked={representative.consentSigned}
+					onChange={(e) => setRepresentative((prev) => ({ ...prev, consentSigned: e.target.checked }))}
+					data-testid="checkbox-pediatric-consent-signed"
+				/>
 				{isMinor15Plus && (
 					<span className="text-[10px] font-medium text-[var(--primary)]">
 						Пациент старше 15 лет (вправе подписать согласие лично)
