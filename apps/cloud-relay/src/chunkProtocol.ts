@@ -7,6 +7,7 @@ import { createHash, type KeyObject } from "node:crypto";
 import path from "node:path";
 import type { WebSocket } from "ws";
 import { z } from "zod";
+import { RELAY_ROUTE_ALLOWLIST } from "./relayRouteAllowlist.js";
 import {
 	ED25519_SIGNATURE_BYTES,
 	signBytesEd25519,
@@ -376,57 +377,11 @@ export async function streamPayloadsAsBinaryFrames(
 	return { totalBytes, sha256 };
 }
 
-export const ALLOWED_RELAY_ROUTES: readonly { readonly path: string; readonly exact?: boolean }[] = [
-	{ path: "/health", exact: true },
-	{ path: "/api/health", exact: true },
-	{ path: "/api/clinical/dental-lab/presets", exact: true },
-	{ path: "/api/photo-bridge", exact: false },
-	{ path: "/api/portal/lab-order", exact: false },
-	{ path: "/api/lab/portal", exact: false },
-	{ path: "/api/lab-exchange/partner", exact: false },
-	{ path: "/api/portal/scans", exact: false },
-	{ path: "/api/portal/direct-storage", exact: false },
-	{ path: "/api/portal/appointments", exact: false },
-	{ path: "/api/portal/documents", exact: false },
-	{ path: "/api/portal/payments", exact: false },
-	{ path: "/api/portal/profile", exact: false },
-	{ path: "/api/portal/family", exact: false },
-	{ path: "/api/portal/tax-certificates", exact: false },
-	{ path: "/api/portal/push", exact: false },
-	{ path: "/api/portal/push-subscriptions", exact: true },
-	{ path: "/api/portal/get-app", exact: false },
-	{ path: "/api/portal/ortho/checkins", exact: false },
-	{ path: "/api/public/booking", exact: false },
-	{ path: "/api/public-booking", exact: false },
-	{ path: "/api/public/implant-passport", exact: false },
-	{ path: "/api/public/consents", exact: false },
-	{ path: "/api/public/portal", exact: false },
-	{ path: "/api/public/budget", exact: false },
-	{ path: "/api/public/budgets", exact: false },
-	{ path: "/api/warranty", exact: false },
-	{ path: "/api/installments", exact: false },
-	{ path: "/api/p", exact: false },
-	{ path: "/api/whatsapp/webhook", exact: false },
-	{ path: "/api/telegram/webhook", exact: false },
-	{ path: "/api/max/webhook", exact: false },
-	{ path: "/api/vk/webhook", exact: false },
-	{ path: "/api/sbp/webhook", exact: false },
-	{ path: "/api/integrations/prodoctorov", exact: false },
-	{ path: "/api/integrations/sberhealth", exact: false },
-	{ path: "/api/integrations/napopravku", exact: false },
-	{ path: "/api/integrations/yandex-maps", exact: false },
-	{ path: "/api/demo", exact: false },
-	{ path: "/api/checkout", exact: false },
-	{ path: "/api/partner", exact: false },
-	{ path: "/api/v1/webhooks", exact: false },
-	{ path: "/api/webhooks/booking", exact: false },
-	{ path: "/api/webhooks/telegram", exact: false },
-	{ path: "/api/webhooks/max", exact: false },
-	{ path: "/api/webhooks/vk", exact: false },
-	{ path: "/api/webhooks/whatsapp", exact: false },
-	{ path: "/api/webhooks/sbp", exact: false },
-	{ path: "/api/webhooks/sber", exact: false },
-];
+/**
+ * B6 / S4-1: canonical SSOT moved to ./relayRouteAllowlist.ts — this is a
+ * compatibility alias. Do not edit the list here.
+ */
+export const ALLOWED_RELAY_ROUTES = RELAY_ROUTE_ALLOWLIST;
 
 export const RESTRICTED_STAFF_TUNNEL_PREFIXES: readonly string[] = [
 	"/api/system",
