@@ -2,6 +2,7 @@ import {
 	checkPatientBookingBlockDetails,
 	isPatientBookingBlocked,
 } from "../patientArchiveReasonsAndBlacklistsQuery.js";
+import type { TenantDb } from "../client.js";
 
 export function useInMemory() {
 	return process.env.DENTAL_STATE_PERSISTENCE === "off";
@@ -45,10 +46,18 @@ export async function assertPatientNotBlocked(
 	patientId: string,
 	patientStatus?: string | null,
 	isEmergencyOverride = false,
-	tx?: Parameters<typeof checkPatientBookingBlockDetails>[2],
+	tx?: TenantDb,
 ): Promise<void> {
 	if (isEmergencyOverride) {
 		return;
+	}
+
+	// S57/Q7: проверка блокировки без tx под FORCE RLS вернула бы тихий []
+	// и «пациент разрешён» — только громкий отказ.
+	if (!tx) {
+		throw new Error(
+			"assertPatientNotBlocked требует активную транзакцию арендатора (tx).",
+		);
 	}
 
 	if (patientStatus === "archived") {

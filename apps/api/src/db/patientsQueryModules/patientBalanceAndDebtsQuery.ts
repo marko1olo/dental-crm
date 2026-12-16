@@ -10,7 +10,7 @@ import {
 	rublesFromKopecks,
 	type TreatmentChargeRow,
 } from "../../money/patientDebt.js";
-import { db, type TenantDb } from "../client.js";
+import type { TenantDb } from "../client.js";
 import * as schema from "../schema.js";
 
 const logger = createApiLogger("patientBalanceAndDebtsQuery");
@@ -72,7 +72,14 @@ export async function patientAccountBalancesRub(
 ): Promise<Map<string, number | null>> {
 	const balances = new Map<string, number | null>();
 	if (patientIds.length === 0) return balances;
-	const client = tx ?? db;
+	// S57/Q7: `?? db` убран — чтение денег мимо tx под FORCE RLS вернуло бы
+	// тихий ноль сальдо. Все вызывающие передают executor/tx.
+	if (!tx) {
+		throw new Error(
+			"patientAccountBalancesRub требует активную транзакцию арендатора (tx) — чтение мимо неё под FORCE RLS вернуло бы пустое сальдо.",
+		);
+	}
+	const client = tx;
 
 	/*
 	 * Оптимизация выборки сальдо: запрашиваем начисления и платежи

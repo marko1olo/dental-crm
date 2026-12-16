@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { isPlainRecord, toPlainRecord } from "../lib/safeHttpJson.js";
-import { db, type TenantDb } from "./client.js";
+import type { TenantDb } from "./client.js";
 import { withSavepoint } from "./rls.js";
 import { doctorPreferences } from "./schema.js";
 
@@ -36,9 +36,16 @@ function mapDoctorPreferencesRow(
 export async function getDoctorPreferencesFromDb(
 	organizationId: string,
 	doctorId?: string | null,
-	client?: TenantDb,
+	client?: TenantDb | undefined,
 ): Promise<DoctorPreferencesRecord | null> {
-	const conn = client ?? db;
+	// S57/Q7: fallback на глобальный db убран — запрос мимо tx под FORCE RLS
+	// вернул бы тихий []. Все вызывающие передают tx (проверено grep, 2026-12-16).
+	if (!client) {
+		throw new Error(
+			"getDoctorPreferencesFromDb требует активную транзакцию арендатора (client/tx) — чтение мимо неё под FORCE RLS вернуло бы пустой список.",
+		);
+	}
+	const conn = client;
 	if (doctorId) {
 		const [specific] = await conn
 			.select()
@@ -86,9 +93,14 @@ export async function saveDoctorPreferencesInDb(
 	doctorId: string | null | undefined,
 	preferences: Record<string, unknown>,
 	specialty = "therapist",
-	client?: TenantDb,
+	client?: TenantDb | undefined,
 ): Promise<DoctorPreferencesRecord> {
-	const conn = client ?? db;
+	if (!client) {
+		throw new Error(
+			"saveDoctorPreferencesInDb требует активную транзакцию арендатора (client/tx) — мутация мимо неё под FORCE RLS недопустима.",
+		);
+	}
+	const conn = client;
 	const cleanDoctorId =
 		doctorId && doctorId.trim().length > 0 ? doctorId.trim() : null;
 	const now = new Date();

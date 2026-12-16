@@ -4,8 +4,7 @@ import {
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { db } from "./client.js";
-import type { TenantDb } from "./rls.js";
+import type { TenantDb } from "./client.js";
 import { clinics, uisSmsChatQuotas } from "./schema.js";
 
 const DEFAULT_QUOTA_TIMEZONE = "Europe/Samara";
@@ -29,7 +28,7 @@ async function resolveClinicQuotaDateKey(
 
 export async function getDailySmsQuota(
 	organizationId: string,
-	tx: TenantDb = db,
+	tx: TenantDb,
 	now: Date = new Date(),
 ) {
 	const today = await resolveClinicQuotaDateKey(tx, organizationId, now);
@@ -120,7 +119,7 @@ export async function ensureAndLockDailySmsQuota(
 
 export async function incrementDailySmsQuota(
 	organizationId: string,
-	tx: TenantDb = db,
+	tx: TenantDb,
 	smsCostKopecks = 0,
 	now: Date = new Date(),
 ) {

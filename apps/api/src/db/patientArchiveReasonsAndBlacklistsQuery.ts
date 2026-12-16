@@ -1,6 +1,5 @@
 import { and, eq, ne } from "drizzle-orm";
-import { db } from "./client.js";
-import { withTenantWriteCtx, type TenantDb } from "./rls.js";
+import type { TenantDb } from "./client.js";
 import { patientArchiveReasonsAndBlacklists, patients } from "./schema.js";
 import {
 	nameFuzzySimilarity,
@@ -45,9 +44,16 @@ export async function findBlacklistNamesakesInDb(
 export async function getPatientArchiveReasonsAndBlacklistsFromDb(
 	orgId: string,
 	_patientId?: string,
-	txOrDb?: TenantDb,
+	tx?: TenantDb,
 ) {
-	return (txOrDb ?? db)
+	// S57/Q7: без явного tx — громкий отказ, а не тихий запрос мимо
+	// app.current_tenant под FORCE RLS.
+	if (!tx) {
+		throw new Error(
+			"getPatientArchiveReasonsAndBlacklistsFromDb требует активную транзакцию арендатора (tx) — чтение мимо неё под FORCE RLS вернуло бы пустой список.",
+		);
+	}
+	return tx
 		.select()
 		.from(patientArchiveReasonsAndBlacklists)
 		.where(eq(patientArchiveReasonsAndBlacklists.organizationId, orgId));
@@ -85,12 +91,15 @@ export async function getPatientArchiveReasonsAndBlacklistsFromDb(
 export async function isPatientBookingBlocked(
 	orgId: string,
 	patientId: string,
-	tx?: TenantDb | typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0] | undefined,
+	tx: TenantDb,
 ): Promise<boolean> {
 	if (inMemoryBlacklist.has(`${orgId}:${patientId}`)) {
 		return true;
 	}
-	const executor = tx ?? db;
+	// S57/Q7: `?? db` убран — глобальный пул мимо SET LOCAL app.current_tenant
+	// под FORCE RLS дал бы тихий [] и «пациент разрешён». Все вызывающие
+	// (appointmentsUpdateQuery.ts:131, bookingMutationService.ts:320) передают tx.
+	const executor = tx;
 	try {
 		let fullName = "";
 		const [patientRow] = await executor
@@ -157,7 +166,7 @@ export async function isPatientBookingBlocked(
 export async function checkPatientBookingBlockDetails(
 	orgId: string,
 	patientId: string,
-	tx?: TenantDb | typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0] | undefined,
+	tx: TenantDb,
 ): Promise<{ isBlocked: boolean; reason?: string; legalBasis?: string }> {
 	if (inMemoryBlacklist.has(`${orgId}:${patientId}`)) {
 		return {
@@ -166,7 +175,7 @@ export async function checkPatientBookingBlockDetails(
 			legalBasis: "Федеральный закон от 21.11.2011 № 323-ФЗ",
 		};
 	}
-	const executor = tx ?? db;
+	const executor = tx;
 	try {
 		let fullName = "";
 		const [patientRow] = await executor
@@ -255,48 +264,48 @@ export async function setPatientArchiveStatusInDb(
 	patientId: string,
 	isBlacklisted: boolean,
 	patientName?: string,
-	txOrDb?: TenantDb,
+	tx?: TenantDb,
 ) {
-	const execute = async (tx: TenantDb) => {
-		if (isBlacklisted) {
-			await tx.insert(patientArchiveReasonsAndBlacklists).values({
-				organizationId: orgId,
-				patientId: patientId,
-				patientName: patientName || "Пациент",
-				archiveReason: "Внесен в черный список администратором",
-				isBookingBlocked: true,
-				isBlacklisted: true,
-				warningBadge: "⛔ ЧЕРНЫЙ СПИСОК (Запрет записи)",
-			});
-			inMemoryBlacklist.add(`${orgId}:${patientId}`);
-		} else {
-			// S57/Q3: снятие запрета — СТРОГО по patient_id. Раньше здесь стоял
-			// OR patient_name = ФИО: у двух однофамильцев (модуль сам ловит их
-			// fuzzy-порогом 0.85) снятие блокировки одного молча разблокировало
-			// второго — а чёрный список это защита персонала. Удаление по имени
-			// допускается только через явное подтверждение из UI с ревью списка
-			// тёзок: findBlacklistNamesakesInDb + адресная передача их id.
-			await tx
-				.delete(patientArchiveReasonsAndBlacklists)
-				.where(
-					and(
-						eq(patientArchiveReasonsAndBlacklists.organizationId, orgId),
-						eq(patientArchiveReasonsAndBlacklists.patientId, patientId),
-					),
-				);
-			await tx
-				.update(patients)
-				.set({ status: "active", updatedAt: new Date() })
-				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)));
-			inMemoryBlacklist.delete(`${orgId}:${patientId}`);
-		}
-	};
-
-	if (txOrDb) {
-		await execute(txOrDb);
-	} else {
-		await withTenantWriteCtx(orgId, async (ctxTx) => {
-			await execute(ctxTx);
+	// S57/Q7: без явного tx мутация не выполняется мимо контекста арендатора
+	// (раньше стоял fallback withTenantWriteCtx(orgId) — латентный обход
+	// транзакции вызывающего). Единственный живой вызов —
+	// administrativeRoutes.ts:308, всегда внутри tx.
+	if (!tx) {
+		throw new Error(
+			"setPatientArchiveStatusInDb требует активную транзакцию арендатора (tx) — мутация мимо tx под FORCE RLS недопустима.",
+		);
+	}
+	const txImpl = tx;
+	if (isBlacklisted) {
+		await txImpl.insert(patientArchiveReasonsAndBlacklists).values({
+			organizationId: orgId,
+			patientId: patientId,
+			patientName: patientName || "Пациент",
+			archiveReason: "Внесен в черный список администратором",
+			isBookingBlocked: true,
+			isBlacklisted: true,
+			warningBadge: "⛔ ЧЕРНЫЙ СПИСОК (Запрет записи)",
 		});
+		inMemoryBlacklist.add(`${orgId}:${patientId}`);
+	} else {
+		// S57/Q3: снятие запрета — СТРОГО по patient_id. Раньше здесь стоял
+		// OR patient_name = ФИО: у двух однофамильцев (модуль сам ловит их
+		// fuzzy-порогом 0.85) снятие блокировки одного молча разблокировало
+		// второго — а чёрный список это защита персонала. Удаление по имени
+		// допускается только через явное подтверждение из UI с ревью списка
+		// тёзок: findBlacklistNamesakesInDb + адресная передача их id.
+		await txImpl
+			.delete(patientArchiveReasonsAndBlacklists)
+			.where(
+				and(
+					eq(patientArchiveReasonsAndBlacklists.organizationId, orgId),
+					eq(patientArchiveReasonsAndBlacklists.patientId, patientId),
+				),
+			);
+		await txImpl
+			.update(patients)
+			.set({ status: "active", updatedAt: new Date() })
+			.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)));
+		inMemoryBlacklist.delete(`${orgId}:${patientId}`);
 	}
 }
