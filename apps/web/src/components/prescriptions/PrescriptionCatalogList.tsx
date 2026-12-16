@@ -7,6 +7,7 @@ import { AlertTriangle, Award, CheckCircle2, Plus, Search, X } from "lucide-reac
 import React from "react";
 import { getDrugAllergyConflictType } from "./prescriptionAllergyChecker";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface PrescriptionCatalogListItemProps {
 	readonly drug: {
@@ -129,7 +130,7 @@ export const PrescriptionCatalogList: React.FC<
 
 			<div className="dente-search-wrap w-full">
 				<Search className="dente-search-icon" />
-				<input
+				<DenteInput
 					type="text"
 					placeholder="Поиск по МНН, торговому названию или латыни..."
 					value={searchQuery}

@@ -7,6 +7,8 @@
 import React, { useState, useMemo } from "react";
 import { Search, Sparkles, Trash2, Plus, Check } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteSelect } from "../ui/DenteSelect";
 import {
 	CANONICAL_DENTAL_DRUGS,
 	CLINICAL_FAST_SETS,
@@ -100,29 +102,29 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 
 			{/* Search & Group Filter */}
 			<div className="p-3 border-b border-[var(--line)] bg-[var(--paper)] flex flex-wrap items-center gap-2 shrink-0">
-				<div className="relative flex-1 min-w-[180px]">
-					<Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
-					<input
-						type="text"
-						value={searchQuery}
-						onChange={(e) => setSearchQuery(e.target.value)}
-						placeholder="Поиск по названию или действию..."
-						style={{ paddingLeft: "36px" }}
-						className="w-full pr-3 py-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+				<DenteInput
+					type="text"
+					value={searchQuery}
+					onChange={(e) => setSearchQuery(e.target.value)}
+					placeholder="Поиск по названию или действию..."
+					containerClassName="min-w-[180px] flex-1"
+					className="rounded-xl text-xs"
+					leftIcon={<Search className="h-4 w-4 text-[var(--muted)]" />}
+				/>
+				<div className="shrink-0">
+					<DenteSelect
+						value={activeCategory}
+						onChange={(next) => setActiveCategory(next)}
+						options={[
+							{ value: "all", label: "Все группы" },
+							{ value: "antibiotic", label: "Антибиотики" },
+							{ value: "nsaid", label: "Обезболивающие (НПВС)" },
+							{ value: "antiseptic", label: "Антисептики" },
+							{ value: "mucosa", label: "Слизистая и десны" },
+							{ value: "antihistamine", label: "Противоотечные" },
+						]}
 					/>
 				</div>
-				<select
-					value={activeCategory}
-					onChange={(e) => setActiveCategory(e.target.value)}
-					className="px-2.5 py-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] focus:outline-none"
-				>
-					<option value="all">Все группы</option>
-					<option value="antibiotic">Антибиотики</option>
-					<option value="nsaid">Обезболивающие (НПВС)</option>
-					<option value="antiseptic">Антисептики</option>
-					<option value="mucosa">Слизистая и десны</option>
-					<option value="antihistamine">Противоотечные</option>
-				</select>
 			</div>
 
 			{/* Selected Drugs & Pharmacopeia Catalog */}

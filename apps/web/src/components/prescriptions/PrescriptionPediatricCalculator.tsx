@@ -5,6 +5,7 @@
 
 import { Sparkles } from "lucide-react";
 import React from "react";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface PrescriptionPediatricCalculatorProps {
 	readonly patientWeightKg?: number | undefined;
@@ -42,19 +43,21 @@ export const PrescriptionPediatricCalculator: React.FC<
 					>
 						Вес ребенка:
 					</label>
-					<input
-						id="pediatric-weight-input"
-						type="number"
-						min="5"
-						max="60"
-						step="1"
-						value={weight}
-						onChange={(e) => {
-							const val = Number.parseFloat(e.target.value);
-							onPatientWeightKgChange?.(Number.isNaN(val) ? undefined : val);
-						}}
-						className="w-20 px-2 py-1 text-xs rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] font-medium text-center"
-					/>
+					<div className="w-20 shrink-0">
+						<DenteInput
+							id="pediatric-weight-input"
+							type="number"
+							min="5"
+							max="60"
+							step="1"
+							value={weight}
+							onChange={(e) => {
+								const val = Number.parseFloat(e.target.value);
+								onPatientWeightKgChange?.(Number.isNaN(val) ? undefined : val);
+							}}
+							className="px-2 text-center font-medium text-xs"
+						/>
+					</div>
 					<span className="font-medium text-[var(--ink)]">кг</span>
 				</div>
 				<div className="text-xs text-[var(--ink-muted)]">

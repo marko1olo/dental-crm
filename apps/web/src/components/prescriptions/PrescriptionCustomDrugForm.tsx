@@ -5,6 +5,7 @@
 
 import React from "react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface PrescriptionCustomDrugFormProps {
 	readonly isAddingCustom: boolean;
@@ -40,35 +41,39 @@ export const PrescriptionCustomDrugForm: React.FC<
 			<div className="text-xs font-bold text-[var(--ink)]">
 				Добавление нестандартного препарата:
 			</div>
-			<input
+			<DenteInput
 				type="text"
 				placeholder="Торговое название (напр. Нимесил)..."
 				value={customTradeName}
 				onChange={(e) => onCustomTradeNameChange(e.target.value)}
-				className="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+				className="bg-[var(--paper)] text-xs"
 			/>
-			<input
+			<DenteInput
 				type="text"
 				placeholder="Латинская пропись (Rp.: Nimesulidi 100 mg)..."
 				value={customLatinRp}
 				onChange={(e) => onCustomLatinRpChange(e.target.value)}
-				className="w-full px-3 py-1.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+				className="bg-[var(--paper)] text-xs"
 			/>
 			<div className="flex gap-2">
-				<input
-					type="text"
-					placeholder="Отпуск (D.t.d. N 10)..."
-					value={customDispense}
-					onChange={(e) => onCustomDispenseChange(e.target.value)}
-					className="w-1/2 px-3 py-1.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
-				/>
-				<input
-					type="text"
-					placeholder="Сигнатура (S. Внутрь по 1 пак. 2 р/д)..."
-					value={customSigna}
-					onChange={(e) => onCustomSignaChange(e.target.value)}
-					className="w-1/2 px-3 py-1.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
-				/>
+				<div className="w-1/2">
+					<DenteInput
+						type="text"
+						placeholder="Отпуск (D.t.d. N 10)..."
+						value={customDispense}
+						onChange={(e) => onCustomDispenseChange(e.target.value)}
+						className="bg-[var(--paper)] text-xs"
+					/>
+				</div>
+				<div className="w-1/2">
+					<DenteInput
+						type="text"
+						placeholder="Сигнатура (S. Внутрь по 1 пак. 2 р/д)..."
+						value={customSigna}
+						onChange={(e) => onCustomSignaChange(e.target.value)}
+						className="bg-[var(--paper)] text-xs"
+					/>
+				</div>
 			</div>
 			<DenteButton
 				type="button"

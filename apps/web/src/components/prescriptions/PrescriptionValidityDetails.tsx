@@ -6,6 +6,8 @@
 import React from "react";
 import type { PrescriptionFormType } from "./prescriptionPreviewTypes";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteCheckbox } from "../ui/DenteCheckbox";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface PrescriptionChronicOptionsProps {
 	readonly isChronicSpecialCare: boolean;
@@ -24,22 +26,22 @@ export const PrescriptionChronicOptions: React.FC<
 }) => {
 	return (
 		<div className="p-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 flex flex-col gap-1.5">
-			<label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-amber-800 dark:text-amber-200">
-				<input
-					type="checkbox"
-					checked={isChronicSpecialCare}
-					onChange={onToggleChronicSpecialCare}
-					className="rounded text-[var(--primary)] focus:ring-[var(--primary)]"
-				/>
-				Спец. отметка «По специальному назначению» (хронические заболевания)
-			</label>
+			<DenteCheckbox
+				checked={isChronicSpecialCare}
+				onChange={onToggleChronicSpecialCare}
+				label={
+					<span className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+						Спец. отметка «По специальному назначению» (хронические заболевания)
+					</span>
+				}
+			/>
 			{isChronicSpecialCare && (
-				<input
+				<DenteInput
 					type="text"
 					placeholder="Периодичность отпуска (напр. ежемесячно / 1 раз в 15 дней)..."
 					value={chronicPeriodicity}
 					onChange={(e) => onChronicPeriodicityChange(e.target.value)}
-					className="w-full px-2.5 py-1 text-xs rounded-lg bg-[var(--paper)] border border-amber-500/30 text-[var(--ink)]"
+					className="border-amber-500/30 bg-[var(--paper)] text-xs"
 				/>
 			)}
 		</div>
@@ -95,12 +97,12 @@ export const PrescriptionValidityDetails: React.FC<PrescriptionValidityDetailsPr
 					>
 						Серия и номер бланка:
 					</label>
-					<input
+					<DenteInput
 						id="prescription-series-input"
 						type="text"
 						value={customSeriesNumber}
 						onChange={(e) => onCustomSeriesNumberChange(e.target.value)}
-						className="w-full px-3 py-1.5 text-xs rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-mono"
+						className="rounded-xl font-mono text-xs"
 					/>
 				</div>
 				<div>
@@ -148,13 +150,13 @@ export const PrescriptionValidityDetails: React.FC<PrescriptionValidityDetailsPr
 					>
 						Адрес проживания пациента (рецепт строгого учета):
 					</label>
-					<input
+					<DenteInput
 						id="prescription-address-input"
 						type="text"
 						placeholder="Город, улица, дом, кв..."
 						value={patientAddress}
 						onChange={(e) => onPatientAddressChange(e.target.value)}
-						className="w-full px-3 py-1.5 text-xs rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)]"
+						className="rounded-xl text-xs"
 					/>
 				</div>
 			)}

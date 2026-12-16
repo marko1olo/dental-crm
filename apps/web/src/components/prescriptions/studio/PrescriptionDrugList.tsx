@@ -8,6 +8,8 @@
 import React from "react";
 import { Check, X } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
+import { DenteSelect } from "../../ui/DenteSelect";
 import {
 	DENTAL_PRESCRIPTION_CATEGORIES,
 	type DentalOutpatientDrug,
@@ -110,27 +112,31 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 								{showAllDrugs ? "Свернуть" : `Весь справочник (${filteredDrugs.length})`}
 							</DenteButton>
 						)}
-						<input
-							type="text"
-							placeholder="Поиск препарата..."
-							value={searchQuery}
-							onChange={(e) => onSearchChange(e.target.value)}
-							className="px-2.5 py-1 text-xs rounded-lg border border-[var(--rx-line)] bg-[var(--rx-paper)] text-[var(--rx-ink)] outline-none focus:border-[var(--rx-primary)] w-44 sm:w-52 max-sm:min-h-[44px] font-normal"
-						/>
+						<div className="w-44 shrink-0 sm:w-52">
+							<DenteInput
+								type="text"
+								placeholder="Поиск препарата..."
+								value={searchQuery}
+								onChange={(e) => onSearchChange(e.target.value)}
+								className="border-[var(--rx-line)] bg-[var(--rx-paper)] font-normal text-xs text-[var(--rx-ink)] focus:border-[var(--rx-primary)]"
+							/>
+						</div>
 					</div>
 				</div>
 				<div className="sm:hidden mb-2">
-					<select
-						aria-label="Клиническая группа препаратов"
+					<DenteSelect
+						ariaLabel="Клиническая группа препаратов"
 						value={activeCategory}
-						onChange={(e) => onSelectCategory(e.target.value)}
-						className="w-full min-h-[44px] px-3 py-1.5 text-xs font-semibold rounded-xl border border-[var(--rx-line)] bg-[var(--rx-paper)] text-[var(--rx-ink)]"
-					>
-						<option value="all">Все препараты</option>
-						{DENTAL_PRESCRIPTION_CATEGORIES.map((cat) => (
-							<option key={cat.key} value={cat.key}>{cat.labelRu}</option>
-						))}
-					</select>
+						onChange={(next) => onSelectCategory(next)}
+						className="font-semibold"
+						options={[
+							{ value: "all", label: "Все препараты" },
+							...DENTAL_PRESCRIPTION_CATEGORIES.map((cat) => ({
+								value: cat.key,
+								label: cat.labelRu,
+							})),
+						]}
+					/>
 				</div>
 				<div className="hidden sm:flex rx-category-row">
 					<DenteButton

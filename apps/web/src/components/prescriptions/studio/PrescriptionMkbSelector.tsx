@@ -9,6 +9,7 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { Search, ChevronDown, Check, X, Stethoscope } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 import {
 	DENTAL_ICD10_FULL_CATALOG,
 	findDentalIcd10,
@@ -154,7 +155,7 @@ export const PrescriptionMkbSelector: React.FC<PrescriptionMkbSelectorProps> = (
 						{/* Search Bar */}
 						<div className="p-2 border-b border-[var(--line)] flex items-center gap-2 bg-[var(--paper-soft)]">
 							<Search className="w-4 h-4 text-[var(--rx-ink-muted)] shrink-0" />
-							<input
+							<DenteInput
 								ref={inputRef}
 								type="text"
 								value={searchQuery}
@@ -168,7 +169,15 @@ export const PrescriptionMkbSelector: React.FC<PrescriptionMkbSelectorProps> = (
 									}
 								}}
 								placeholder="Поиск по коду (K04.02, K05.21) или названию..."
-								className="w-full bg-transparent text-xs text-[var(--rx-ink)] placeholder-[var(--rx-ink-muted)] outline-none min-h-[36px]"
+								containerClassName="flex-1"
+								className="text-xs text-[var(--rx-ink)] placeholder:text-[var(--rx-ink-muted)]"
+								style={{
+									background: "transparent",
+									border: "none",
+									boxShadow: "none",
+									height: "auto",
+									minHeight: "36px",
+								}}
 								data-testid="prescription-icd-search-input"
 							/>
 							{searchQuery && (
