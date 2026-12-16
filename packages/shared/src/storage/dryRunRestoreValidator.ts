@@ -11,7 +11,6 @@
  */
 
 import {
-	DEFAULT_DENTE_BACKUP_PASSPHRASE,
 	type DenteBackupHeader,
 	type DenteBackupItemsCount,
 	type DenteBackupPayload,
@@ -34,7 +33,13 @@ export function executeDryRunRestoreCheck(
 	const startTime = performance ? performance.now() : Date.now();
 	const warnings: string[] = [];
 	const errors: string[] = [];
-	const passphrase = options?.passphrase || DEFAULT_DENTE_BACKUP_PASSPHRASE;
+	// [S49 P1-1] Fail-closed: dry-run расшифровки без явной пассфразы запрещён.
+	const passphrase = options?.passphrase;
+	if (!passphrase) {
+		throw new Error(
+			"Парольная фраза обязательна для dry-run проверки бэкапа PHI (.dente): передайте passphrase.",
+		);
+	}
 
 	const defaultStats: DenteBackupItemsCount = {
 		mutations: 0,

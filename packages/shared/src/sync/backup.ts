@@ -25,7 +25,12 @@ export const DENTE_BACKUP_MAGIC_V1 = "DENTE_ENCRYPTED_BACKUP_V1";
 export const DENTE_BACKUP_MAGIC_V2 = "DENTE_ENCRYPTED_BACKUP_V2";
 export const DENTE_BACKUP_MAGIC = DENTE_BACKUP_MAGIC_V2;
 export const DENTE_BACKUP_VERSION = 2;
-export const DEFAULT_DENTE_BACKUP_PASSPHRASE = "DENTE_LOCAL_OFFLINE_PROTECTED_KEY_2026";
+// [S49 P1-1][152-ФЗ] Публичная константа DEFAULT_DENTE_BACKUP_PASSPHRASE удалена:
+// «шифрование» PHI захардкоженной в исходнике фразой — псевдошифрование.
+// Парольная фраза обязательна и приходит только от пользователя/env-секрета.
+// Миграция: бэкапы, созданные до этого коммита, зашифрованы старой публичной
+// фразой из исходника — при их восстановлении введите её вручную в поле
+// пассфразы (она была общедоступной и не является секретом).
 export const DENTE_PBKDF2_DEFAULT_ITERATIONS = 100_000;
 
 export interface DenteBackupItemsCount {
@@ -375,7 +380,13 @@ export function createEncryptedDenteBackup<
 	},
 ): string {
 	const now = new Date();
-	const passphrase = options?.passphrase || DEFAULT_DENTE_BACKUP_PASSPHRASE;
+	// [S49 P1-1] Fail-closed: экспорт PHI без пассфразы пользователя запрещён.
+	const passphrase = options?.passphrase;
+	if (!passphrase) {
+		throw new Error(
+			"Парольная фраза обязательна для создания зашифрованного бэкапа PHI (.dente): задайте passphrase в опциях экспорта. Дефолтные/публичные фразы запрещены (152-ФЗ).",
+		);
+	}
 	const appVersion = options?.appVersion || "0.1.0";
 	const encryptionAlgorithm = options?.encryptionAlgorithm || "AES-GCM-256";
 
@@ -560,11 +571,17 @@ export function restoreEncryptedDenteBackup<
 	TPY = unknown,
 >(
 	rawBackupText: string,
-	passphrase = DEFAULT_DENTE_BACKUP_PASSPHRASE,
+	passphrase: string,
 ): {
 	header: DenteBackupHeader;
 	payload: DenteBackupPayload<TM, TD, TC, TS, TP, TO, TPR, TI, TPY>;
 } {
+	// [S49 P1-1] Fail-closed: расшифровка без явно переданной пассфразы запрещена.
+	if (!passphrase) {
+		throw new Error(
+			"Парольная фраза обязательна для расшифровки бэкапа PHI (.dente): передайте passphrase, которой зашифрован экспорт.",
+		);
+	}
 	const validation = validateDenteBackupContainer(rawBackupText);
 	if (!validation.valid || !validation.header) {
 		throw new Error(validation.error || "Ошибка валидации контейнера бэкапа");
