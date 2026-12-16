@@ -11,6 +11,8 @@
 
 Этот документ представляет собой исчерпывающий архитектурный реестр всех HTTP и WebSocket маршрутов сервера Fastify (`apps/api/src/server.ts`), входящих параметров, Zod-валидации, ролевого доступа (RBAC) и связанных таблиц PostgreSQL Drizzle ORM.
 
+> ⚠️ **Статус документа (сверка `2026-12-16`):** каталог ведётся вручную и отстаёт от кода: в нём ~640 уникальных путей, а в `apps/api/openapi.generated.json` — `1 423`; около `160` путей из таблиц ниже в OpenAPI отсутствуют (переименованы или удалены), колонка «файл:строка» — снимок и местами устарела. **Источник истины по URL, методам и схемам — `apps/api/openapi.generated.json`** (`npm run openapi:generate`) и `npm run check:route-callers`; этот файл — архитектурная карта по доменам, а не полный реестр.
+
 > Статус аудита: **ИСПРАВЛЕН 2026-12-15** (глубокий архитектурный аудит, пересчёт по OpenAPI). Прежняя строка «2026-09-04, 771 эндпоинт» **устарела и отозвана**: фактический инвентарь — **1422 paths / 1654 ops** в `apps/api/openapi.generated.json`, фабричных вызовов роутов 1723 (Query 512, Mutation 633, Stream 316, Public 222, Webhook 40). Доменная таблица ниже (сумма 771) — историческая, **не пересчитана по доменам, не использовать как актуальную** до регенерации каталога. Мёртвых роутов (`KNOWN_DEAD_ROUTES`) — 494 + 17 новых (`check:route-callers` Exit 1 от 2026-12-15).
 > Закон об отсутствии моков: Все маршруты подключены к реальным обработчикам и таблицам базы данных.
 
@@ -33,12 +35,12 @@
 
 ## 🌟 Фокусный аудит свежих и критических роутов (The Hammer Deep Audit)
 
-### 1. Склад материалов и списание расходников (`apps/api/src/routes/warehouse/index.ts`)
+### 1. Склад материалов и списание расходников (`apps/api/src/routes/inventory/index.ts`, префикс `/api/inventory`)
 В соответствии с Конституцией (Раздел VII, п. 4, Мандаты 8e, 8n, 8v) и требованиями СанПиН 3.3686-21:
 * `POST /api/warehouse/:organizationId/quick-carpule-disposal` — 1-клик списание препаратов и отходов Класса Б врачом или администратором (Мандат 8v: 90% пользователей — Врач и Администратор, обеспечивающие процессы в фоне) единолично без созыва комиссий. Поддерживает фоновый режим `executeSeniorNurseDisposalActInBackground`, генерирует официальный акт утилизации медотходов (`АКТ-КП-ГГГГММДД-XXX`), обновляет остаток в `inventoryItems` и регистрирует транзакцию в `inventoryTransactions`.
 * `POST /api/warehouse/:organizationId/soft-overdraft-deduct` — Мягкий овердрафт склада. При задержке оприходования накладной поставщика склад фиксирует отрицательный остаток партии, выдаёт мягкое предупреждение, но НЕ блокирует проведение операции и спасение зуба врачом (200 OK).
 
-### 2. Стерилизация, журналы ПСО и автоклавы (`apps/api/src/routes/sterilization.ts`, `sanpin.ts`)
+### 2. Стерилизация, журналы ПСО и автоклавы (`apps/api/src/routes/sanpin/sterilizationRoutes.ts`, префикс `/api/sanpin/sterilization`)
 В соответствии с Мандатом 8v (тихий бэк-офис без отвлечения врача у кресла):
 * `POST /api/registers/autofill-shift` — Автозаполнение санитарных журналов смены нормой СанПиН в 1 клик (генерация регламентных бланков для проверок надзорных органов без интерактивной рутины).
 * `POST /api/sterilization/pso/quick-norm` — Фиксация контроля качества ПСО в 1 клик (реакция отрицательная, норма СанПиН).
@@ -56,7 +58,7 @@
 * `POST /api/invoices/generate-from-plan` — Выставление счёта по этапу плана в 1 клик.
 * `GET /api/public/estimates/:token` — Публичная смета для пациента на мобильном устройстве в виде компактного Segmented Control вместо скролла на 2500px.
 
-### 5. Быстрый визиограф и DICOMweb (`apps/api/src/routes/xray.ts`, `dicomweb.ts`)
+### 5. Быстрый визиограф и DICOMweb (`apps/api/src/routes/dicomweb.ts`, `routes/imaging/`; отдельных маршрутов `/api/xray/*` в текущем коде нет)
 * `POST /api/xray/upload` & `GET /api/xray/studies/:id` — Открытие снимка визиографа < 50 мс в полном 16-битном разрешении датчика без ожидания нейросетей.
 * `POST /api/integrations/diagnocat/upload` — Запуск ИИ Diagnocat строго по отдельной кнопке врача. Запрещена перезапись зубной формулы роботом без подтверждения врача.
 
@@ -833,12 +835,6 @@
 | `POST` | `/api/imaging/ai-analysis` | [aiAnalysisRoutes.ts:81](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/imaging/aiAnalysisRoutes.ts#L81) | Clinical Read Secret | `imagingAiAnalysisBodySchema` | 200, 400, 503 | — |
 | `GET` | `/api/integrations/diagnocat/reports/:patientId` | [diagnocat.ts:37](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/integrations/diagnocat.ts#L37) | Verified Tenant Org | — | 403 | `patients, diagnocatReports` |
 | `POST` | `/api/integrations/diagnocat/webhook` | [diagnocat.ts:11](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/integrations/diagnocat.ts#L11) | Public / OTP / Webhook | — | 400, 403 | `patients` |
-| `POST` | `/api/xray/scans` | [xray.ts:357](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/xray.ts#L357) | Clinical Mutation Secret | `createXrayScanSchema` | 201, 400, 500 | — |
-| `GET` | `/api/xray/scans` | [xray.ts:513](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/xray.ts#L513) | Clinical Read Secret | `querySchema` | 400, 403 | `xrayScans` |
-| `GET` | `/api/xray/scans/:id` | [xray.ts:574](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/xray.ts#L574) | Clinical Read Secret | — | 403, 404 | `xrayScans` |
-| `PUT` | `/api/xray/scans/:id` | [xray.ts:648](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/xray.ts#L648) | Clinical Mutation Secret | `updateXrayScanSchema` | 400, 403 | — |
-| `DELETE` | `/api/xray/scans/:id` | [xray.ts:736](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/xray.ts#L736) | Clinical Mutation Secret | — | 204, 403, 404 | — |
-| `POST` | `/api/xray/scans/:id/analyze` | [xray.ts:426](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/xray.ts#L426) | Clinical Read Secret | — | 400, 404, 409 | `xrayScans` |
 
 ---
 
@@ -964,16 +960,16 @@
 | `GET` | `/api/registers/temperature-humidity/logs` | [sanpin.ts:1950](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin.ts#L1950) | Staff or Admin | — | 200 | `temperatureHumidityLogs` |
 | `POST` | `/api/registers/temperature-humidity/logs` | [sanpin.ts:1998](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin.ts#L1998) | Staff or Admin | `createTemperatureHumidityLogDtoSchema` | 400, 404 | `temperatureHumidityEquipments` |
 | `POST` | `/api/registers/temperature-humidity/shift-autopilot` | [sanpin.ts:2269](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin.ts#L2269) | Staff or Admin | — | 200 | `temperatureHumidityEquipments` |
-| `POST` | `/api/sterilization/chair-readiness` | [sanpin.ts:2368](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin.ts#L2368) | Staff or Admin | — | 200 | — |
-| `POST` | `/api/sterilization/daily-tests` | [sterilization.ts:561](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts#L561) | Staff or Admin | `createAutoclaveDailyTestSchema` | 201, 400 | — |
-| `GET` | `/api/sterilization/daily-tests` | [sterilization.ts:610](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts#L610) | Staff or Admin | `bodySchema` | 400 | `autoclaveDailyTests` |
-| `POST` | `/api/sterilization/generate-barcode` | [sterilization.ts:649](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts#L649) | Staff or Admin | `bodySchema` | 400 | — |
-| `POST` | `/api/sterilization/link` | [sterilization.ts:249](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts#L249) | Clinical Mutation Secret | `Inline Zod safeParse` | 400 | `sterilizationLogs` |
-| `GET` | `/api/sterilization/logs` | [sterilization.ts:118](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts#L118) | Staff or Admin | `scanSchema` | 200 | `sterilizationLogs` |
-| `POST` | `/api/sterilization/pso-tests` | [sterilization.ts:410](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts#L410) | Staff or Admin | `createPsoCleaningLogSchema` | 201, 400 | — |
-| `GET` | `/api/sterilization/pso-tests` | [sterilization.ts:519](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts#L519) | Staff or Admin | `createAutoclaveDailyTestSchema` | 400 | `preSterilizationCleaningLogs` |
-| `POST` | `/api/sterilization/pso/quick-norm` | [sterilization.ts:464](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts#L464) | Staff or Admin | — | 201 | — |
-| `POST` | `/api/sterilization/scan` | [sterilization.ts:163](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts#L163) | Staff or Admin | `scanSchema` | 400 | `users` |
+| `POST` | `/api/sanpin/sterilization/chair-readiness` | [sanpin.ts:2368](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin.ts#L2368) | Staff or Admin | — | 200 | — |
+| `POST` | `/api/sanpin/sterilization/daily-tests` | [sterilizationRoutes.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts) | Staff or Admin | `createAutoclaveDailyTestSchema` | 201, 400 | — |
+| `GET` | `/api/sanpin/sterilization/daily-tests` | [sterilizationRoutes.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts) | Staff or Admin | `bodySchema` | 400 | `autoclaveDailyTests` |
+| `POST` | `/api/sanpin/sterilization/generate-barcode` | [sterilizationRoutes.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts) | Staff or Admin | `bodySchema` | 400 | — |
+| `POST` | `/api/sanpin/sterilization/link` | [sterilizationRoutes.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts) | Clinical Mutation Secret | `Inline Zod safeParse` | 400 | `sterilizationLogs` |
+| `GET` | `/api/sanpin/sterilization/logs` | [sterilizationRoutes.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts) | Staff or Admin | `scanSchema` | 200 | `sterilizationLogs` |
+| `POST` | `/api/sanpin/sterilization/pso-tests` | [sterilizationRoutes.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts) | Staff or Admin | `createPsoCleaningLogSchema` | 201, 400 | — |
+| `GET` | `/api/sanpin/sterilization/pso-tests` | [sterilizationRoutes.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts) | Staff or Admin | `createAutoclaveDailyTestSchema` | 400 | `preSterilizationCleaningLogs` |
+| `POST` | `/api/sanpin/sterilization/pso/quick-norm` | [sterilizationRoutes.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts) | Staff or Admin | — | 201 | — |
+| `POST` | `/api/sanpin/sterilization/scan` | [sterilizationRoutes.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin/sterilizationRoutes.ts) | Staff or Admin | `scanSchema` | 400 | `users` |
 | `GET` | `/api/treatment-consumables/:organizationId/alerts` | [treatmentConsumables.ts:518](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/treatmentConsumables.ts#L518) | Staff or Admin | `alertsQuerySchema` | 403 | — |
 | `POST` | `/api/treatment-consumables/:organizationId/deduct/tooth-treatment` | [treatmentConsumables.ts:392](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/treatmentConsumables.ts#L392) | Staff or Admin | `toothTreatmentStockDeductionRequestSchema` | 400, 403 | — |
 | `GET` | `/api/treatment-consumables/:organizationId/links` | [treatmentConsumables.ts:45](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/treatmentConsumables.ts#L45) | Staff or Admin | `listLinksQuerySchema` | 403, 404 | — |
