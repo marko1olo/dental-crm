@@ -571,7 +571,9 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					paidAt: paidDate,
 					clientMutationId: randomUUID(),
 				});
-				// Closed negative prior period statement -> must carry over 120 000 kop debt
+				// Closed negative prior period statement -> must carry over 120 000 kop debt.
+				// C3/S13-1: перенос долга теперь персистируется в negative_carry_over_kop
+				// при закрытии ведомости — следующий период читает его, а не модуль net_payout_kopecks.
 				await tx.insert(doctorPayrollStatements).values({
 					organizationId: orgId,
 					doctorId: docId,
@@ -581,6 +583,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					totalAccruedKopecks: 300000n,
 					ndfl13Kopecks: 0n,
 					netPayoutKopecks: -120000n,
+					negativeCarryOverKopecks: 120000n,
 					isFinalized: true,
 				});
 				// Inventory: receipt (incoming purchase, must be ignored by 1C writeoffs) + storno + usage (storno must cancel matching usage regardless of order)

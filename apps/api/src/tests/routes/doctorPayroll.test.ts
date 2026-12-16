@@ -32,12 +32,15 @@ import {
 	appointments,
 	cashBoxes,
 	cashOperations,
+	clinics,
 	doctorCommissions,
 	doctorPayrollStatements,
 	inventoryItems,
 	inventoryTransactions,
 	labOrders,
 	organizations,
+	patientAbonements,
+	patientAbonementUsages,
 	patientInvoices,
 	patients,
 	payments,
@@ -1028,7 +1031,9 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					paidAt: new Date("2026-07-05T12:00:00Z"),
 					fiscalReceiptNumber: "ЧЕК-АВАНС-НОЛЬ-ВИЗИТ",
 				});
-				// Закрытая ведомость за июль с отрицательным сальдо (-200 000 коп)
+				// Закрытая ведомость за июль с отрицательным сальдо (-200 000 коп).
+				// S13-1: остаток долга теперь персистируется в negative_carry_over_kop —
+				// следующий период читает перенос долга из неё, а не из модуля netPayoutKopecks.
 				await tx.insert(doctorPayrollStatements).values({
 					organizationId: orgId,
 					doctorId,
@@ -1038,6 +1043,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					labCostKopecks: 200000n,
 					netBaseRevenueKopecks: 0n,
 					netPayoutKopecks: -200000n,
+					negativeCarryOverKopecks: 200000n,
 					isFinalized: true,
 				});
 				// Возврат в августе (когда новых записей у врача вообще нет: appts.length === 0!), visitId = null!
@@ -1094,5 +1100,304 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 		const bounds = resolvePeriodDateBoundsInTimeZone("2026-11-27", "2026-11-27", "Asia/Vladivostok");
 		assert.ok(moment.getTime() >= bounds.fromDate.getTime(), "08:30 local Vladivostok must fall inside 2026-11-27 bounds");
 		assert.ok(moment.getTime() <= bounds.toDate.getTime(), "08:30 local Vladivostok must fall inside 2026-11-27 bounds");
+	});
+
+	it("10. Persists laborCode137DeferredKop / negativeCarryOverKop on statement close and reads the carry-over from it next period (S13-1)", async () => {
+		const orgId = fixtureUuid("doctorPayrollTest", 90);
+		const doctorId = fixtureUuid("doctorPayrollTest", 91);
+		const patientId = fixtureUuid("doctorPayrollTest", 92);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({ id: orgId, name: "Клиника Переноса Долга" });
+				await tx.insert(users).values({
+					id: doctorId,
+					organizationId: orgId,
+					email: `doc-carry-${Date.now()}@dente.ru`,
+					passwordHash: "hash",
+					fullName: "Врач С Отложенным Долгом",
+					role: "doctor",
+					specialties: ["therapy"],
+					isActive: true,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Пациент Периода А",
+				});
+			});
+
+			// Период A: закрытие с cap 137 — удержано 26_100, отложено 173_900.
+			// signedNetBalance = -69_500 уходит в net_payout_kopecks, но настоящий
+			// остаток долга — именно negative_carry_over_kop = 173_900.
+			await closeSettlementPeriodInDb({
+				organizationId: orgId,
+				doctorId,
+				periodKey: "2026-11",
+				fromDate: new Date("2026-11-01T00:00:00Z"),
+				toDate: new Date("2026-11-30T23:59:59Z"),
+				payoutModel: "percentage",
+				grossRevenueKopecks: 500000,
+				labCostKopecks: 0,
+				materialsCostKopecks: 0,
+				netBaseRevenueKopecks: 500000,
+				categoryPercent: 30,
+				totalAccruedKopecks: 150000,
+				penaltiesTotalKopecks: 26100,
+				ndfl13Kopecks: 19500,
+				netPayoutKopecks: -69500,
+				laborCode137DeferredKopecks: 173900,
+				negativeCarryOverKopecks: 173900,
+				markPaid: false,
+			});
+
+			const closed = await withFixtureTenant(orgId, async (tx) => {
+				return tx
+					.select()
+					.from(doctorPayrollStatements)
+					.where(eq(doctorPayrollStatements.organizationId, orgId));
+			});
+			assert.equal(closed.length, 1);
+			assert.equal(closed[0]?.laborCode137DeferredKopecks, 173900n, "137-deferred must be persisted at statement close");
+			assert.equal(closed[0]?.negativeCarryOverKopecks, 173900n, "negative carry-over must be persisted at statement close");
+
+			// Период B: перенос долга читается из персистированного negative_carry_over_kop,
+			// а не из модуля отрицательного net_payout_kopecks (-69_500).
+			const nextDataset = await fetchDoctorPayrollDataset({
+				orgId,
+				resolvedDocId: doctorId,
+				fromStr: "2026-12-01",
+				toStr: "2026-12-31",
+				fromDate: new Date("2026-12-01T00:00:00Z"),
+				toDate: new Date("2026-12-31T23:59:59Z"),
+			});
+			assert.equal(nextDataset.priorDebtCarryOverKop, 173900, "next period must carry the persisted negativeCarryOverKop, not |netPayoutKopecks|");
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("11. Includes orphan visits (appointment_id IS NULL) anchored via treatment plan / payment document / abonement usage (S13-2)", async () => {
+		const orgId = fixtureUuid("doctorPayrollTest", 93);
+		const doctorId = fixtureUuid("doctorPayrollTest", 94);
+		const patientId = fixtureUuid("doctorPayrollTest", 95);
+		const planId = fixtureUuid("doctorPayrollTest", 96);
+		const clinicId = fixtureUuid("doctorPayrollTest", 97);
+		const orphanVisitId = fixtureUuid("doctorPayrollTest", 98);
+		const orphanTreatId = fixtureUuid("doctorPayrollTest", 99);
+		const invoiceId = fixtureUuid("doctorPayrollTest", 100);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({ id: orgId, name: "Клиника Сиротских Визитов" });
+				await tx.insert(users).values({
+					id: doctorId,
+					organizationId: orgId,
+					email: `doc-orphan-${Date.now()}@dente.ru`,
+					passwordHash: "hash",
+					fullName: "Врач Без Назначения",
+					role: "doctor",
+					specialties: ["therapy"],
+					isActive: true,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Пациент Сироты",
+				});
+				await tx.insert(clinics).values({ id: clinicId, organizationId: orgId, name: "Филиал 1" });
+				await tx.insert(treatmentPlans).values({
+					id: planId,
+					organizationId: orgId,
+					patientId,
+					doctorId,
+					name: "План сироты",
+					title: "План сироты",
+					status: "Approved",
+				});
+				// Визит БЕЗ appointment_id (ссылка на приём потеряна — onDelete: set null)
+				await tx.insert(visits).values({
+					id: orphanVisitId,
+					organizationId: orgId,
+					appointmentId: null,
+					patientId,
+					status: "signed",
+					createdAt: new Date("2026-11-10T09:00:00Z"),
+				});
+				await tx.insert(treatmentItems).values({
+					id: orphanTreatId,
+					organizationId: orgId,
+					patientId,
+					visitId: orphanVisitId,
+					treatmentPlanId: planId,
+					title: "Пломба по сиротскому визиту",
+					priceKopecks: 800000n,
+					unitPriceKopecks: 800000n,
+					quantity: "1",
+				});
+				await tx.insert(patientInvoices).values({
+					id: invoiceId,
+					organizationId: orgId,
+					patientId,
+					visitId: orphanVisitId,
+					treatmentPlanId: planId,
+					totalPriceKopecks: 800000n,
+					status: "paid",
+				});
+				// Оплата через documentId -> patient_invoices.visit_id, приёма нет
+				await tx.insert(payments).values({
+					id: fixtureUuid("doctorPayrollTest", 101),
+					organizationId: orgId,
+					patientId,
+					visitId: null,
+					documentId: invoiceId,
+					amountKopecks: 800000n,
+					status: "paid",
+					paidAt: new Date("2026-11-10T10:00:00Z"),
+					fiscalReceiptNumber: "ЧЕК-СИРОТА",
+				});
+			});
+
+			const dataset = await fetchDoctorPayrollDataset({
+				orgId,
+				resolvedDocId: doctorId,
+				fromStr: "2026-11-01",
+				toStr: "2026-11-30",
+				fromDate: new Date("2026-11-01T00:00:00Z"),
+				toDate: new Date("2026-11-30T23:59:59Z"),
+			});
+
+			const orphanService = dataset.completedServices.find((cs) => cs.id === orphanTreatId);
+			assert.ok(orphanService, "orphan visit's treatment item must appear in completedServices");
+			assert.equal(orphanService.grossRevenueKop, 800000);
+			assert.equal(orphanService.isPaid, true, "orphan visit's payment via documentId must be attributed to the visit");
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("12. Dedupes abonement redemption against treatment items of the same visit — visit revenue counted once (S13-3)", async () => {
+		const orgId = fixtureUuid("doctorPayrollTest", 102);
+		const doctorId = fixtureUuid("doctorPayrollTest", 103);
+		const patientId = fixtureUuid("doctorPayrollTest", 104);
+		const planId = fixtureUuid("doctorPayrollTest", 105);
+		const clinicId = fixtureUuid("doctorPayrollTest", 106);
+		const apptId = fixtureUuid("doctorPayrollTest", 107);
+		const visitId = fixtureUuid("doctorPayrollTest", 108);
+		const treatId = fixtureUuid("doctorPayrollTest", 109);
+		const abonementId = fixtureUuid("doctorPayrollTest", 110);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({ id: orgId, name: "Клиника Абонементного Дедупа" });
+				await tx.insert(users).values({
+					id: doctorId,
+					organizationId: orgId,
+					email: `doc-abonement-${Date.now()}@dente.ru`,
+					passwordHash: "hash",
+					fullName: "Врач По Абонементам",
+					role: "doctor",
+					specialties: ["therapy"],
+					isActive: true,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Пациент По Пакету",
+				});
+				await tx.insert(clinics).values({ id: clinicId, organizationId: orgId, name: "Филиал 1" });
+				await tx.insert(treatmentPlans).values({
+					id: planId,
+					organizationId: orgId,
+					patientId,
+					doctorId,
+					name: "План пакета",
+					title: "План пакета",
+					status: "Approved",
+				});
+				await tx.insert(appointments).values({
+					id: apptId,
+					organizationId: orgId,
+					patientId,
+					doctorUserId: doctorId,
+					treatmentPlanId: planId,
+					startsAt: new Date("2026-11-15T10:00:00Z"),
+					endsAt: new Date("2026-11-15T11:00:00Z"),
+					status: "completed",
+				});
+				await tx.insert(visits).values({
+					id: visitId,
+					organizationId: orgId,
+					appointmentId: apptId,
+					patientId,
+					status: "signed",
+				});
+				await tx.insert(treatmentItems).values({
+					id: treatId,
+					organizationId: orgId,
+					patientId,
+					visitId,
+					treatmentPlanId: planId,
+					title: "Гигиена по пакету",
+					priceKopecks: 1500000n,
+					unitPriceKopecks: 1500000n,
+					quantity: "1",
+				});
+				await tx.insert(patientAbonements).values({
+					id: abonementId,
+					organizationId: orgId,
+					sellingClinicId: clinicId,
+					sellingLegalInn: "0000000000",
+					patientId,
+					title: "Абонемент гигиены",
+					totalUnits: 4,
+					remainingUnits: 3,
+					purchasePriceKopecks: 6000000n,
+					unitAllocatedKopecks: 1500000n,
+					lastUnitAllocatedKopecks: 1500000n,
+					listPricePerUnitKopecks: 1500000n,
+				});
+				// Списание пакета за ТОТ ЖЕ визит — выручка визита уже в treatment_item
+				await tx.insert(patientAbonementUsages).values({
+					id: fixtureUuid("doctorPayrollTest", 111),
+					organizationId: orgId,
+					abonementId,
+					patientId,
+					redeemingClinicId: clinicId,
+					sellingLegalInn: "0000000000",
+					redeemingLegalInn: "0000000000",
+					visitId,
+					appointmentId: apptId,
+					doctorUserId: doctorId,
+					allocatedRevenueKopecks: 1500000n,
+					listPriceSnapshotKopecks: 1500000n,
+					redeemedAt: new Date("2026-11-15T10:30:00Z"),
+				});
+			});
+
+			const dataset = await fetchDoctorPayrollDataset({
+				orgId,
+				resolvedDocId: doctorId,
+				fromStr: "2026-11-01",
+				toStr: "2026-11-30",
+				fromDate: new Date("2026-11-01T00:00:00Z"),
+				toDate: new Date("2026-11-30T23:59:59Z"),
+			});
+
+			const visitServices = dataset.completedServices.filter(
+				(cs) => cs.id === treatId || cs.id.startsWith("abonement_usage:"),
+			);
+			assert.equal(visitServices.length, 1, "visit revenue must be counted exactly once — no abonement row on top of the treatment item");
+			const totalVisitGrossKop = visitServices.reduce((sum, cs) => sum + cs.grossRevenueKop, 0);
+			assert.equal(totalVisitGrossKop, 1500000);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
 	});
 });

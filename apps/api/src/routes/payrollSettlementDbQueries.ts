@@ -41,6 +41,9 @@ export interface SettlementPeriodCloseParams {
 	readonly totalAccruedKopecks?: number | undefined;
 	readonly ndfl13Kopecks?: number | undefined;
 	readonly netPayoutKopecks?: number | undefined;
+	// C3/S13-1: персистируются при закрытии ведомости (ст. 137 ТК РФ), см. negative_carry_over_kop.
+	readonly laborCode137DeferredKopecks?: number | undefined;
+	readonly negativeCarryOverKopecks?: number | undefined;
 	readonly grossRevenueRub?: number | undefined;
 	readonly labCostRub?: number | undefined;
 	readonly materialsCostRub?: number | undefined;
@@ -191,6 +194,12 @@ export async function closeSettlementPeriodInDb(
 		const payoutKop = params.netPayoutKopecks !== undefined
 			? toBigIntKopecks(params.netPayoutKopecks)
 			: totalAccruedKop - ndflKop - penaltiesKop;
+		const laborCode137DeferredKop = params.laborCode137DeferredKopecks !== undefined
+			? toBigIntKopecks(params.laborCode137DeferredKopecks)
+			: 0n;
+		const negativeCarryOverKop = params.negativeCarryOverKopecks !== undefined
+			? toBigIntKopecks(params.negativeCarryOverKopecks)
+			: 0n;
 
 		if (existingRows.length > 0 && existingRows[0]) {
 			statementId = existingRows[0].id;
@@ -250,6 +259,8 @@ export async function closeSettlementPeriodInDb(
 					totalAccruedKopecks: totalAccruedKop,
 					ndfl13Kopecks: ndflKop,
 					netPayoutKopecks: payoutKop,
+					laborCode137DeferredKopecks: laborCode137DeferredKop,
+					negativeCarryOverKopecks: negativeCarryOverKop,
 					isFinalized: true,
 					rkoNumber: rkoNumber,
 					paidAt: params.markPaid && payoutKop > 0n ? now : null,
