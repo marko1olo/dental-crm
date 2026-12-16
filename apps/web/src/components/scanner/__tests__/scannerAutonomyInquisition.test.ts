@@ -69,7 +69,7 @@ describe("Red Team Inquisitor: Clinical Imaging, Scanner & Visiograph Autonomy (
 			}),
 		);
 		assert.ok(html.includes("USB Document Camera"));
-		assert.ok(html.includes("Webcam HD"));
+		assert.ok(html.includes('aria-haspopup="listbox"'), "Camera selector is a DenteSelect listbox trigger");
 		assert.ok(html.includes(DOCUMENT_PRESETS.passport_rf.shortTitle));
 		assert.strictEqual(html.includes('disabled=""'), false);
 	});

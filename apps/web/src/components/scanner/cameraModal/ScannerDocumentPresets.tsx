@@ -9,6 +9,7 @@ import React from "react";
 import { Camera, ClipboardList, CreditCard, FileSpreadsheet, FileText, Paperclip, Shield } from "lucide-react";
 import { DOCUMENT_PRESETS_LIST, type DocumentPresetIcon, type DocumentType } from "../documentScannerEngine";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 export interface ScannerDocumentPresetsProps {
 	readonly selectedDocType: DocumentType;
@@ -61,19 +62,17 @@ export const ScannerDocumentPresets: React.FC<ScannerDocumentPresetsProps> = ({
 			{availableCameras.length > 1 && (
 				<div className="flex items-center gap-1.5 pl-2 border-l border-[var(--line)] shrink-0">
 					<Camera size={14} className="text-[var(--muted)]" />
-					<select
-						value={selectedCameraId}
-						onChange={(e) => onSelectCameraId(e.target.value)}
-						className="min-h-[36px] rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1 text-xs text-[var(--ink)] cursor-pointer"
-						title="Выбор камеры оборудования"
-						aria-label="Выбор камеры оборудования"
-					>
-						{availableCameras.map((cam, idx) => (
-							<option key={cam.deviceId || idx} value={cam.deviceId}>
-								{cam.label || `Камера ${idx + 1}`}
-							</option>
-						))}
-					</select>
+					<div className="shrink-0">
+						<DenteSelect
+							value={selectedCameraId}
+							onChange={(next) => onSelectCameraId(next)}
+							ariaLabel="Выбор камеры оборудования"
+							options={availableCameras.map((cam, idx) => ({
+								value: cam.deviceId,
+								label: cam.label || `Камера ${idx + 1}`,
+							}))}
+						/>
+					</div>
 				</div>
 			)}
 		</div>

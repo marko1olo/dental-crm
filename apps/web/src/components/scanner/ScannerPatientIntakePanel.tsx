@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import type { useScannerCockpit } from "./useScannerCockpit";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteDateInput } from "../ui/DenteDateInput";
 
 export interface ScannerPatientIntakePanelProps {
 	cockpit: ReturnType<typeof useScannerCockpit>;
@@ -153,7 +155,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 						<div className="flex flex-col gap-2">
 							<div className="scanner-search-wrapper">
 								<Search size={16} className="scanner-search-icon" />
-								<input
+								<DenteInput
 									type="text"
 									value={searchQuery}
 									onChange={(e) => setSearchQuery(e.target.value)}
@@ -245,7 +247,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 
 					<div className="scanner-form-field">
 						<label className="scanner-form-label">ФИО пациента *</label>
-						<input
+						<DenteInput
 							type="text"
 							value={newPatientForm.fullName}
 							onChange={(e) =>
@@ -259,7 +261,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 					<div className="grid grid-cols-2 gap-2">
 						<div className="scanner-form-field">
 							<label className="scanner-form-label">Телефон</label>
-							<input
+							<DenteInput
 								type="tel"
 								value={newPatientForm.phone}
 								onChange={(e) =>
@@ -271,11 +273,11 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 						</div>
 						<div className="scanner-form-field">
 							<label className="scanner-form-label">Дата рождения</label>
-							<input
-								type="date"
+							<DenteDateInput
+								mode="date"
 								value={newPatientForm.birthDate}
-								onChange={(e) =>
-									setNewPatientForm((prev) => ({ ...prev, birthDate: e.target.value }))
+								onChange={(next) =>
+									setNewPatientForm((prev) => ({ ...prev, birthDate: next }))
 								}
 								className="scanner-form-input"
 							/>
@@ -286,29 +288,33 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 						<div className="scanner-form-field">
 							<label className="scanner-form-label">Паспорт (серия и номер)</label>
 							<div className="flex gap-1.5">
-								<input
-									type="text"
-									value={newPatientForm.passportSeries}
-									onChange={(e) =>
-										setNewPatientForm((prev) => ({ ...prev, passportSeries: e.target.value }))
-									}
-									placeholder="45 14"
-									className="scanner-form-input w-20"
-								/>
-								<input
-									type="text"
-									value={newPatientForm.passportNumber}
-									onChange={(e) =>
-										setNewPatientForm((prev) => ({ ...prev, passportNumber: e.target.value }))
-									}
-									placeholder="123456"
-									className="scanner-form-input flex-1"
-								/>
+								<div className="w-20 shrink-0">
+									<DenteInput
+										type="text"
+										value={newPatientForm.passportSeries}
+										onChange={(e) =>
+											setNewPatientForm((prev) => ({ ...prev, passportSeries: e.target.value }))
+										}
+										placeholder="45 14"
+										className="scanner-form-input"
+									/>
+								</div>
+								<div className="min-w-0 flex-1">
+									<DenteInput
+										type="text"
+										value={newPatientForm.passportNumber}
+										onChange={(e) =>
+											setNewPatientForm((prev) => ({ ...prev, passportNumber: e.target.value }))
+										}
+										placeholder="123456"
+										className="scanner-form-input"
+									/>
+								</div>
 							</div>
 						</div>
 						<div className="scanner-form-field">
 							<label className="scanner-form-label">Код подразделения</label>
-							<input
+							<DenteInput
 								type="text"
 								value={newPatientForm.passportIssuerCode}
 								onChange={(e) =>
@@ -326,7 +332,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 					<div className="grid grid-cols-2 gap-2">
 						<div className="scanner-form-field">
 							<label className="scanner-form-label">СНИЛС</label>
-							<input
+							<DenteInput
 								type="text"
 								value={newPatientForm.snils}
 								onChange={(e) =>
@@ -338,7 +344,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 						</div>
 						<div className="scanner-form-field">
 							<label className="scanner-form-label">Полис ОМС</label>
-							<input
+							<DenteInput
 								type="text"
 								value={newPatientForm.omsPolicy}
 								onChange={(e) =>
