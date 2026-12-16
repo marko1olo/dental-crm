@@ -30,6 +30,20 @@
 	--palette-graphite-200: #b9c9c4;
 	--palette-graphite-300: #9eb3ad;
 
+	/* ── Secondary Palette Primitives (a11y contrast mode, amber status strips) ── */
+	--palette-amber-200: #fde68a;
+	--palette-amber-400: #fbbf24;
+	--palette-amber-500: #f59e0b;
+	--palette-amber-700: #b45309;
+	--palette-amber-800: #92400e;
+	--palette-zinc-100: #f4f4f5;
+	--palette-zinc-200: #e4e4e7;
+	--palette-zinc-800: #27272a;
+	--palette-zinc-900: #18181b;
+	--palette-zinc-950: #0a0a0a;
+	--palette-lime-400: #a3e635;
+	--palette-lime-600: #65a30d;
+
 	/* ── Semantic Z-Index Hierarchy (Strictly 20..200) ────────────────────── */
 	--z-sticky: 20;
 	--z-topbar: 30;
