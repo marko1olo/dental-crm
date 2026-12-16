@@ -6,6 +6,9 @@ import {
 	defineTenantQuery,
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
+import { attachApiContainerToFastify, getApiContainerForFastify } from "../../di/createApiContainer.js";
+import type { DenteApiContainer } from "../../di/types.js";
+import { explicitProductionModeActive } from "../../security/bypass.js";
 import type { BotChannel } from "../../services/bots/types.js";
 import {
 	exportZipHandler,
@@ -92,7 +95,19 @@ function parseBotChannel(raw: unknown): BotChannel {
 	return "telegram";
 }
 
-export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promise<void> {
+export interface OmnichannelBotRoutesOptions {
+	readonly container?: DenteApiContainer | undefined;
+	readonly allowTestIncomingSimulation?: boolean | undefined;
+}
+
+export async function registerOmnichannelBotRoutes(
+	app: FastifyInstance,
+	options?: OmnichannelBotRoutesOptions,
+): Promise<void> {
+	if (options?.container) {
+		attachApiContainerToFastify(app, options.container);
+	}
+	const container = options?.container ?? getApiContainerForFastify(app);
 	/**
 	 * GET /api/bots/configs
 	 * Получение настроек всех ботов клиники (токены отдаются в замаскированном виде).
@@ -409,7 +424,11 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 			const isDemoMode =
 				request.headers["x-demo-mode"] === "true" ||
 				process.env.DENTE_DEMO_MODE === "true";
-			if (process.env.NODE_ENV === "production" && !isDemoMode) {
+			const simulationAllowed =
+				options?.allowTestIncomingSimulation ??
+				container?.policies.allowOmnichannelTestSimulation ??
+				(!explicitProductionModeActive() || isDemoMode);
+			if (!simulationAllowed) {
 				return reply.status(403).send({
 					error: "Forbidden",
 					message: "Симуляция входящих сообщений запрещена в боевом режиме.",

@@ -1,6 +1,8 @@
 import { generateSbpDynamicQrSchema, SbpNotConfiguredError } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
+import type { SystemClock } from "../../../di/types.js";
 import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { organizations, patientInvoices, sberbankTransactions } from "../../../db/schema.js";
@@ -19,10 +21,17 @@ import { verifyPayloadBodySchema } from "../types.js";
  * Генерация полезной нагрузки НСПК СБП (B2C Dynamic QR) с вычислением CRC16
  * и получением векторного SVG-изображения для отображения на кассе/в счёте.
  */
+export interface SbpQrRouteDeps {
+	readonly allowUnconfiguredFallback?: boolean | undefined;
+	readonly clock?: SystemClock | undefined;
+}
+
 export async function handleGenerateQr(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	deps?: SbpQrRouteDeps,
 ): Promise<void> {
+	const container = getApiContainerForRequest(request);
 	const orgId = await requireResolvedOrganizationId(
 		request,
 		reply,
@@ -144,7 +153,13 @@ export async function handleGenerateQr(
 
 	let result;
 	try {
-		result = await generateSbpDynamicQrAsyncService(parsed.data, preflight.providerConfig);
+		result = await generateSbpDynamicQrAsyncService(parsed.data, {
+			...preflight.providerConfig,
+			allowUnconfiguredFallback:
+				deps?.allowUnconfiguredFallback ??
+				container?.policies.allowUnconfiguredSbpQrFallback,
+			clock: deps?.clock ?? container?.clock,
+		});
 	} catch (err: unknown) {
 		if (err instanceof SbpNotConfiguredError) {
 			return reply.code(501).send({

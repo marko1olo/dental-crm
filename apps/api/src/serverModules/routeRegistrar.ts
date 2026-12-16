@@ -1,4 +1,6 @@
 import type { FastifyInstance } from "fastify";
+import { attachApiContainerToFastify, createApiContainer } from "../di/createApiContainer.js";
+import type { DenteApiContainer } from "../di/types.js";
 import { registerAgentRoutes } from "../routes/agentRoutes.js";
 import { registerAiModelsSyncRoutes } from "../routes/aiModelsSyncRoutes.js";
 import { registerAccountingPeriodsRoutes } from "../routes/accountingPeriodsRoutes.js";
@@ -148,7 +150,12 @@ import { registerAestheticOrthoPerioRoutes } from "../routes/aestheticOrthoPerio
  * Регистрация всех доменных групп маршрутов Dente API.
  * Порядок регистрации со 100% точностью повторяет канонический порядок (Zero Logic Mutation).
  */
-export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
+export async function registerAllRoutes(
+	app: FastifyInstance,
+	container: DenteApiContainer = createApiContainer({ logger: app.log }),
+): Promise<void> {
+	attachApiContainerToFastify(app, container);
+
 	await registerHealthRoutes(app);
 	await registerLanNetworkRoutes(app);
 	await registerHardwareRoutes(app);
@@ -158,7 +165,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerBillingRoutes(app);
 	await registerCommerceMlRoutes(app);
 	await registerEnterpriseData1cRoutes(app);
-	await registerSberbankRoutes(app);
+	await app.register(registerSberbankRoutes, { container });
 	await registerAcquiringRoutes(app);
 	await registerSberPosWebhookRoutes(app);
 	await registerClinicalRoutes(app);
@@ -194,9 +201,9 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerAnesthesiaRoutes(app);
 	await registerClinicalImplantRoutes(app);
 	await registerSurgeryRoutes(app);
-	await registerSbpQrRoutes(app);
+	registerSbpQrRoutes(app, { container });
 	await registerPaymentSagaRoutes(app);
-	await registerFiscalReceiptRoutes(app);
+	await app.register(registerFiscalReceiptRoutes, { container });
 	await registerPharmacologyRoutes(app);
 	await registerPrescriptionRoutes(app);
 	await registerMdlpRoutes(app);
@@ -209,7 +216,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerFamilyFinanceRoutes(app);
 	await registerInsuranceRoutes(app);
 	await registerInvoiceRoutes(app);
-	await registerLabRoutes(app);
+	await app.register(registerLabRoutes, { container });
 	await registerLeadsRoutes(app);
 	/* registerMaxRoutes и registerWhatsappRoutes навешивают внутри себя
      app.addHook("preHandler", ...) с проверкой requireNonDoctorAccess. При
@@ -240,7 +247,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerMarketingRoutes(app);
 	await registerPricelistRoutes(app);
 	await registerScheduleRoutes(app);
-	await registerSettingsRoutes(app);
+	await app.register(registerSettingsRoutes, { container });
 	await registerSettingsV2Routes(app);
 	registerBootstrapRoutes(app);
 	registerCatalogsRoutes(app);
@@ -258,9 +265,9 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	// Живые обновления. Раньше плагин не регистрировался вовсе, поэтому
 	// /api/ws/schedule отвечал 404, а все wsBroker.broadcast* были пустышками.
 	await registerWebsocketRoutes(app);
-	await registerTelegramRoutes(app);
+	await app.register(registerTelegramRoutes, { container });
 	await registerTelegramReferralLoyaltyRoutes(app);
-	await registerOmnichannelBotRoutes(app);
+	await app.register(registerOmnichannelBotRoutes, { container });
 	await registerVisitRoutes(app);
 	await registerDicomwebRoutes(app);
 	await registerDiagnocatIntegrationRoutes(app);
@@ -285,7 +292,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await app.register(treatmentConsumablesRoutes, {
 		prefix: "/api/treatment-consumables",
 	});
-	await app.register(portalRoutes, { prefix: "/api/portal" });
+	await app.register(portalRoutes, { prefix: "/api/portal", container });
 	await app.register(publicBudgetRoutes);
 	await app.register(treatmentPlanRoutes);
 	await app.register(clinicalBundlesRoutes);
@@ -301,7 +308,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await app.register(registerPublicBookingLegacyDoctorsRoutes, {
 		prefix: "/api/public-booking",
 	});
-	await app.register(telephonyRoutes, { prefix: "/api/telephony" });
+	await app.register(telephonyRoutes, { prefix: "/api/telephony", container });
 
 	// Сообщения пациентам: справочник шаблонов, очередь отправки, согласия,
 	// настройки рассылки и состояние шлюзов.

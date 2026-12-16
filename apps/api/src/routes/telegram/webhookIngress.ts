@@ -6,6 +6,8 @@ import {
 } from "@dental/shared";
 import { defineWebhookRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
+import { getApiContainerForFastify, getApiContainerForRequest } from "../../di/createApiContainer.js";
+import type { DenteApiContainer, SystemClock } from "../../di/types.js";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { safeLogError } from "../../observability/logger.js";
 import {
@@ -112,11 +114,27 @@ const webhookParamsSchema = z.object({
 	botTokenHash: z.string().optional(),
 });
 
+export interface TelegramWebhookRouteOptions extends TelegramDbSyncOptions {
+	readonly container?: DenteApiContainer | undefined;
+	readonly allowMissingWebhookSecret?: boolean | undefined;
+	readonly clock?: SystemClock | undefined;
+}
+
 export async function handleWebhook(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	routeOptions?: TelegramDbSyncOptions,
+	routeOptions?: TelegramWebhookRouteOptions,
 ) {
+	const container = routeOptions?.container ?? getApiContainerForRequest(request);
+	const effectiveSyncOptions: TelegramDbSyncOptions = {
+		inMemoryFallback:
+			routeOptions?.inMemoryFallback ?? container?.policies.allowTelegramInMemoryFallback,
+	};
+	const allowMissingWebhookSecret =
+		routeOptions?.allowMissingWebhookSecret ??
+		container?.policies.allowMissingTelegramWebhookSecret ??
+		namedDevelopmentModeActive();
+	const activeClock = routeOptions?.clock ?? container?.clock;
 	const parsedParams = webhookParamsSchema.safeParse(request.params ?? {});
 	const routeParams = parsedParams.success ? parsedParams.data : {};
 	let targetOrgId = routeParams.organizationId ?? null;
@@ -178,7 +196,7 @@ export async function handleWebhook(
 	// ВЕРНУТЬ «КАК БЫЛО» — значит снова принимать анонимные update у заказчика.
 	// Правильный способ поднять webhook в бою — задать DENTE_TELEGRAM_WEBHOOK_SECRET
 	// и тот же секрет отдать Telegram при setWebhook.
-	if (!expectedSecret && !namedDevelopmentModeActive()) {
+	if (!expectedSecret && !allowMissingWebhookSecret) {
 		return reply.code(503).send({
 			ok: false,
 			error: "TelegramWebhookSecretRequired",
@@ -208,7 +226,7 @@ export async function handleWebhook(
 				message: "Превышен лимит запросов к боту клиники (Flood Protection).",
 			});
 		}
-		supervisorBot.lastActiveAt = new Date();
+		supervisorBot.lastActiveAt = activeClock ? activeClock.now() : new Date();
 		supervisorBot.slidingRps.record();
 	}
 
@@ -553,10 +571,10 @@ export async function handleWebhook(
 	let domainState: DomainState;
 	try {
 		domainState = await withTenantReadCtx(runtime.organizationId, async () =>
-			hydrateTelegramDomainState(request, runtime.organizationId, routeOptions),
+			hydrateTelegramDomainState(request, runtime.organizationId, effectiveSyncOptions),
 		);
 	} catch (err) {
-		if (isDbConnectionError(err) && isTelegramInMemoryMode(routeOptions?.inMemoryFallback)) {
+		if (isDbConnectionError(err) && isTelegramInMemoryMode(effectiveSyncOptions.inMemoryFallback)) {
 			request.log.warn(
 				{ err, organizationId: runtime.organizationId },
 				"[Telegram Webhook] DB unavailable in in-memory mode; falling back to inMemoryDomainState",
@@ -578,8 +596,13 @@ const telegramPollingDispatchResponseSchema = z.object({
 
 export async function registerTelegramWebhookRoutes(
 	app: FastifyInstance,
-	routeOptions?: TelegramDbSyncOptions,
+	routeOptions?: TelegramWebhookRouteOptions,
 ) {
+	const resolvedRouteOptions: TelegramWebhookRouteOptions | undefined = routeOptions?.container
+		? routeOptions
+		: getApiContainerForFastify(app)
+			? { ...routeOptions, container: getApiContainerForFastify(app) }
+			: routeOptions;
 	telegramMultiTenantSupervisor.setDefaultPollingHandler(async ({
 		organizationId,
 		botConfigId,
@@ -631,7 +654,7 @@ export async function registerTelegramWebhookRoutes(
 				}
 				return true;
 			},
-			handler: ({ request, reply }) => handleWebhook(request, reply, routeOptions),
+			handler: ({ request, reply }) => handleWebhook(request, reply, resolvedRouteOptions),
 		});
 	};
 	registerWebhookPost("/api/telegram/webhook");

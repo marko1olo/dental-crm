@@ -4,7 +4,10 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
-import { namedDevelopmentModeActive } from "../../security/bypass.js";
+import {
+	namedDevelopmentModeActive,
+	unguardedBypassAllowed,
+} from "../../security/bypass.js";
 import { serializeBigIntsForFastifyPayload } from "../../lib/moneyBigint.js";
 import type { treatmentPlanItemsNew, treatmentPlans } from "../../db/schema.js";
 import {
@@ -72,6 +75,14 @@ export function readPortalOtpPolicy(): PortalOtpPolicy {
  */
 export function developerLogFallbackAllowed(): boolean {
 	return namedDevelopmentModeActive();
+}
+
+/**
+ * Разрешено ли отключение rate-limit для OTP портала пациента.
+ * Работает только при явном режиме разработки (development/test) и флаге DENTE_PORTAL_OTP_BYPASS_RATE_LIMIT=1.
+ */
+export function portalOtpRateLimitBypassAllowed(): boolean {
+	return unguardedBypassAllowed("DENTE_PORTAL_OTP_BYPASS_RATE_LIMIT");
 }
 
 /**

@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
+import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
@@ -77,11 +78,20 @@ export async function patchLabOrderHandler(
 	const body = parsed.data;
 	const targetStatus = resolveTargetLabStatus(body);
 
+	const container = getApiContainerForRequest(request);
+	const securityDeps = container
+		? {
+				allowEphemeralSecret: container.policies.allowEphemeralLabPortalSecret,
+				ephemeralSecretCache: container.state.labPortalEphemeralSecret,
+				clock: container.clock,
+			}
+		: undefined;
+
 	try {
 		const result = ctx?.tx
-			? await executeLabOrderPatchTx(ctx.tx, orgId, id, body, targetStatus)
+			? await executeLabOrderPatchTx(ctx.tx, orgId, id, body, targetStatus, securityDeps)
 			: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(async (tx) =>
-					executeLabOrderPatchTx(tx, orgId, id, body, targetStatus),
+					executeLabOrderPatchTx(tx, orgId, id, body, targetStatus, securityDeps),
 				);
 
 		if (result.kind === "not_found") {

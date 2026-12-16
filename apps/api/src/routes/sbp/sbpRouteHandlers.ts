@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { definePublicRoute, defineStreamRoute, defineWebhookRoute } from "../../core/routeFactories.js";
+import { attachApiContainerToFastify } from "../../di/createApiContainer.js";
+import type { DenteApiContainer } from "../../di/types.js";
 import { handleGenerateQr, handleVerifyPayload } from "./handlers/sbpQrRouteHandlers.js";
 import { handleRefundSbpQr } from "./handlers/sbpRefundRouteHandler.js";
 import { handleGetSbpStatus } from "./handlers/sbpStatusRouteHandler.js";
@@ -28,10 +30,20 @@ const sbpAuthOptions = {
 	allowAdminSecretBypass: true,
 } as const;
 
+export interface RegisterSbpRoutesOptions {
+	readonly container?: DenteApiContainer | undefined;
+}
+
 /**
  * Registers all SBP routes on Fastify instance.
  */
-export function registerSbpRoutes(app: FastifyInstance): void {
+export function registerSbpRoutes(
+	app: FastifyInstance,
+	options?: RegisterSbpRoutesOptions,
+): void {
+	if (options?.container) {
+		attachApiContainerToFastify(app, options.container);
+	}
 	const sbpQrSchema = {
 		description:
 			"SBP dynamic QR generation with mandatory RFC 9562 Idempotency-Key and organizationId isolation",

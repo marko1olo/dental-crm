@@ -5,6 +5,9 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../db/client.js";
+import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
+import type { KktTransportPort } from "../../../di/types.js";
+import { isLocalhostKktAllowedByEnv } from "../../../security/bypass.js";
 import {
 	requireClinicalMutationContext,
 	requireClinicalReadContext,
@@ -23,14 +26,24 @@ import {
 	kktDeviceTestConnectionSchema,
 } from "./types.js";
 
+export interface FiscalQueueHandlersDeps {
+	readonly kktPrinter?: KktTransportPort | undefined;
+	readonly allowLoopbackKkt?: boolean | undefined;
+}
+
 export async function handleKktDeviceStatus(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	deps?: FiscalQueueHandlersDeps,
 ): Promise<void> {
 	const ctx = await requireClinicalReadContext(request, reply, "kkt device status");
 	if (!ctx) return;
 
-	const status = await LanKktDriverService.checkDeviceStatus();
+	const printer =
+		deps?.kktPrinter ??
+		getApiContainerForRequest(request)?.infra.kktPrinter ??
+		LanKktDriverService;
+	const status = await printer.checkDeviceStatus();
 	return reply.status(200).send({
 		success: true,
 		status,
@@ -41,7 +54,11 @@ const FORBIDDEN_SSRF_PORTS = new Set([
 	22, 23, 25, 53, 80, 110, 143, 389, 443, 445, 3306, 5432, 5672, 6379, 8080, 9000, 9200, 27017,
 ]);
 
-function isSafeKktHostAndPort(rawHost: string, port: number): { safe: boolean; reason?: string } {
+function isSafeKktHostAndPort(
+	rawHost: string,
+	port: number,
+	allowLoopbackKkt?: boolean,
+): { safe: boolean; reason?: string } {
 	const host = rawHost.trim().toLowerCase();
 	if (!host || host.length > 255) {
 		return { safe: false, reason: "Некорректный адрес хоста ККТ." };
@@ -67,7 +84,8 @@ function isSafeKktHostAndPort(rawHost: string, port: number): { safe: boolean; r
 		/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host) ||
 		/^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(host) ||
 		host.endsWith(".local");
-	if (isLoopback && process.env.NODE_ENV === "production" && process.env.ALLOW_LOCALHOST_KKT !== "1") {
+	const loopbackAllowed = allowLoopbackKkt ?? isLocalhostKktAllowedByEnv();
+	if (isLoopback && !loopbackAllowed) {
 		return { safe: false, reason: "Loopback-адрес ККТ запрещён в production без ALLOW_LOCALHOST_KKT=1." };
 	}
 	if (!isLoopback && !isPrivateLan) {
@@ -79,6 +97,7 @@ function isSafeKktHostAndPort(rawHost: string, port: number): { safe: boolean; r
 export async function handleKktTestConnection(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	deps?: FiscalQueueHandlersDeps,
 ): Promise<void> {
 	const ctx = await requireClinicalMutationContext(request, reply, "kkt test connection");
 	if (!ctx) return;
@@ -91,8 +110,10 @@ export async function handleKktTestConnection(
 		});
 	}
 
+	const container = getApiContainerForRequest(request);
+	const allowLoopback = deps?.allowLoopbackKkt ?? container?.policies.allowLoopbackKkt;
 	const { host, port, timeoutMs } = parsed.data;
-	const hostCheck = isSafeKktHostAndPort(host, port);
+	const hostCheck = isSafeKktHostAndPort(host, port, allowLoopback);
 	if (!hostCheck.safe) {
 		return reply.status(400).send({
 			error: "InvalidKktTarget",
@@ -100,7 +121,8 @@ export async function handleKktTestConnection(
 		});
 	}
 
-	const result = await LanKktDriverService.pingSocket(host, port, timeoutMs);
+	const printer = deps?.kktPrinter ?? container?.infra.kktPrinter ?? LanKktDriverService;
+	const result = await printer.pingSocket(host, port, timeoutMs);
 
 	return reply.status(200).send({
 		success: result.reachable,

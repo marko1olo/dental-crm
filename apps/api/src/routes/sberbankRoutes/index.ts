@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { attachApiContainerToFastify } from "../../di/createApiContainer.js";
 import { registerSberbankPaymentRoutes } from "./sberbankPaymentHandlers.js";
 import type { RegisterSberbankPayRouteOptions } from "./sberbankPayRoute.js";
 import { registerSberbankWebhookRoutes } from "./sberbankWebhookHandlers.js";
@@ -11,6 +12,9 @@ export async function registerSberbankRoutes(
 	app: FastifyInstance,
 	options?: RegisterSberbankPayRouteOptions,
 ): Promise<void> {
+	if (options?.container) {
+		attachApiContainerToFastify(app, options.container);
+	}
 	await registerSberbankPaymentRoutes(app, options);
 	await registerSberbankWebhookRoutes(app);
 }

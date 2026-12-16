@@ -1,6 +1,10 @@
 import type { FastifyInstance } from "fastify";
+import { attachApiContainerToFastify } from "../../di/createApiContainer.js";
 import { requireTelegramControlPlaneAccess } from "./telegramRuntimeContext.js";
-import { registerTelegramWebhookRoutes } from "./webhookIngress.js";
+import {
+	registerTelegramWebhookRoutes,
+	type TelegramWebhookRouteOptions,
+} from "./webhookIngress.js";
 import { registerTelegramStatusRoutes } from "./telegramStatusRoutes.js";
 import {
 	registerTelegramSettingsRoutes,
@@ -34,12 +38,20 @@ export {
 	startDenteTelegramOutboxDueWorker,
 } from "./telegramOutboxWorker.js";
 
-export async function registerTelegramRoutes(app: FastifyInstance) {
+export type RegisterTelegramRoutesOptions = TelegramWebhookRouteOptions;
+
+export async function registerTelegramRoutes(
+	app: FastifyInstance,
+	options?: RegisterTelegramRoutesOptions,
+) {
+	if (options?.container) {
+		attachApiContainerToFastify(app, options.container);
+	}
 	const telegramControlPlaneRouteOptions = {
 		preHandler: requireTelegramControlPlaneAccess,
 	};
 
-	await registerTelegramWebhookRoutes(app);
+	await registerTelegramWebhookRoutes(app, options);
 	registerTelegramStatusRoutes(app, telegramControlPlaneRouteOptions);
 	registerTelegramSettingsRoutes(app, telegramControlPlaneRouteOptions);
 	registerTelegramOutboxRoutes(app, telegramControlPlaneRouteOptions);

@@ -3,6 +3,8 @@ import { isValidUuid, kopecksToRubles, parseKopecks, rublesToKopecks, sumKopecks
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
+import { getApiContainerForFastify } from "../../di/createApiContainer.js";
+import type { DenteApiContainer } from "../../di/types.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	fiscalReceiptQueue,
@@ -38,7 +40,11 @@ import {
 	type PaymentStatusQuery,
 } from "./types.js";
 
-export async function registerPortalPaymentsRoutes(server: FastifyInstance): Promise<void> {
+export async function registerPortalPaymentsRoutes(
+	server: FastifyInstance,
+	options?: { readonly container?: DenteApiContainer | undefined },
+): Promise<void> {
+	const container = options?.container ?? getApiContainerForFastify(server);
 	// 11. Create Dynamic SBP QR Code for Stage/Invoice Payment (Protected)
 	definePublicRoute(server, {
 		method: "POST",
@@ -305,6 +311,9 @@ export async function registerPortalPaymentsRoutes(server: FastifyInstance): Pro
 
 			const returnUrl = resolveSberReturnUrl(
 				typeof request.headers.origin === "string" ? request.headers.origin : undefined,
+				container
+					? { allowLocalhostFallback: container.policies.allowSberLocalhostReturnUrl }
+					: undefined,
 			);
 			if (!returnUrl) {
 				return reply.status(500).send({

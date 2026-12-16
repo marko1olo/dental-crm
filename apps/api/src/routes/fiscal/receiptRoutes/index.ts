@@ -22,6 +22,8 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
+import { attachApiContainerToFastify, getApiContainerForFastify } from "../../../di/createApiContainer.js";
+import type { DenteApiContainer, KktTransportPort } from "../../../di/types.js";
 import { validateCrptMarkingCodes } from "../../../services/kkt/crptMarkingService.js";
 import { handleFiscalValidate } from "./receiptDraftHandlers.js";
 import { handleFiscalReceipt } from "./receiptFiscalizeHandlers.js";
@@ -77,10 +79,25 @@ const fiscalTelemetrySchema = {
 	},
 } as const;
 
+export interface RegisterFiscalReceiptRoutesOptions {
+	readonly container?: DenteApiContainer | undefined;
+	readonly kktPrinter?: KktTransportPort | undefined;
+	readonly allowLoopbackKkt?: boolean | undefined;
+	readonly [key: string]: unknown;
+}
+
 export async function registerFiscalReceiptRoutes(
 	app: FastifyInstance,
-	_opts?: Record<string, unknown>,
+	opts?: RegisterFiscalReceiptRoutesOptions,
 ): Promise<void> {
+	if (opts?.container) {
+		attachApiContainerToFastify(app, opts.container);
+	}
+	const container = opts?.container ?? getApiContainerForFastify(app);
+	const queueDeps = {
+		kktPrinter: opts?.kktPrinter ?? container?.infra.kktPrinter,
+		allowLoopbackKkt: opts?.allowLoopbackKkt ?? container?.policies.allowLoopbackKkt,
+	};
 	// SBP status query & manual confirmation
 	defineStreamRoute(app, {
 		method: "GET",
@@ -114,7 +131,7 @@ export async function registerFiscalReceiptRoutes(
 		path: "/api/fiscal/devices/status",
 		permission: "finance.read",
 		authOptions: fiscalAuthOptions,
-		handler: async ({ request, reply }) => handleKktDeviceStatus(request, reply),
+		handler: async ({ request, reply }) => handleKktDeviceStatus(request, reply, queueDeps),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -122,7 +139,7 @@ export async function registerFiscalReceiptRoutes(
 		permission: "finance.write",
 		authOptions: fiscalAuthOptions,
 		schema: fiscalTelemetrySchema,
-		handler: async ({ request, reply }) => handleKktTestConnection(request, reply),
+		handler: async ({ request, reply }) => handleKktTestConnection(request, reply, queueDeps),
 	});
 
 	// Fiscal receipt generation & print

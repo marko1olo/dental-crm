@@ -1,4 +1,6 @@
 import type { FastifyInstance } from "fastify";
+import { attachApiContainerToFastify } from "../../di/createApiContainer.js";
+import type { DenteApiContainer } from "../../di/types.js";
 import { registerBackupRoutes } from "./backupRoutes.js";
 import { registerBranchesRoutes } from "./branchesRoutes.js";
 import { registerBrandingRoutes } from "./brandingRoutes.js";
@@ -24,9 +26,17 @@ export {
 	staffWorkingHoursRejection,
 } from "./helpers.js";
 
+export interface RegisterSettingsRoutesOptions {
+	readonly container?: DenteApiContainer | undefined;
+}
+
 export async function registerSettingsRoutes(
 	app: FastifyInstance,
+	options?: RegisterSettingsRoutesOptions,
 ): Promise<void> {
+	if (options?.container) {
+		attachApiContainerToFastify(app, options.container);
+	}
 	registerClinicProfileRoutes(app);
 	registerUiPreferencesRoutes(app);
 	registerStaffSettingsRoutes(app);

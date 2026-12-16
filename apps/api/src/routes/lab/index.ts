@@ -1,4 +1,6 @@
 import type { FastifyInstance } from "fastify";
+import { attachApiContainerToFastify } from "../../di/createApiContainer.js";
+import type { DenteApiContainer } from "../../di/types.js";
 import { registerOrdersCrudRoutes } from "./ordersCrudRoutes.js";
 import { registerOrderStatusPatchRoutes } from "./orderStatusPatchRoutes.js";
 import { registerOrderItemsRoutes } from "./orderItemsRoutes.js";
@@ -7,7 +9,17 @@ import { registerTechnicianPortalRoutes } from "./technicianPortalRoutes.js";
 import { registerLabScansUploadRoutes } from "./scansUploadRoutes.js";
 import { registerCashLabPaymentRoutes } from "./paymentModules/labOrderPaymentRoutes.js";
 
-export async function registerLabRoutes(app: FastifyInstance) {
+export interface RegisterLabRoutesOptions {
+	readonly container?: DenteApiContainer | undefined;
+}
+
+export async function registerLabRoutes(
+	app: FastifyInstance,
+	options?: RegisterLabRoutesOptions,
+) {
+	if (options?.container) {
+		attachApiContainerToFastify(app, options.container);
+	}
 	await registerOrdersCrudRoutes(app);
 	await registerOrderStatusPatchRoutes(app);
 	await registerOrderItemsRoutes(app);

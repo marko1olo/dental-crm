@@ -1,7 +1,10 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
+import { getApiContainerForRequest } from "../../di/createApiContainer.js";
+import type { DomainEventBus, SystemClock } from "../../di/types.js";
 import { communicationEvents, crmLeads, patients } from "../../db/schema.js";
+import { explicitProductionModeActive } from "../../security/bypass.js";
 import {
 	authenticatePbxWebhook,
 	normalizePhoneNumber,
@@ -15,10 +18,24 @@ import {
 	telephonySmsWebhookPayloadSchema,
 } from "./types.js";
 
+export interface TelephonySmsHandlerDeps {
+	readonly requireTimestamp?: boolean | undefined;
+	readonly clock?: SystemClock | undefined;
+	readonly eventBus?: Pick<DomainEventBus, "broadcastToOrganization"> | undefined;
+}
+
 export async function telephonySmsWebhookHandler(
 	request: FastifyRequest<{ Params: { organizationId?: string } }>,
 	reply: FastifyReply,
+	deps?: TelephonySmsHandlerDeps,
 ) {
+	const container = getApiContainerForRequest(request);
+	const clock = deps?.clock ?? container?.clock;
+	const eventBus = deps?.eventBus ?? container?.infra.eventBus ?? wsBroker;
+	const requireTimestamp =
+		deps?.requireTimestamp ??
+		container?.policies.requireTelephonySmsTimestamp ??
+		explicitProductionModeActive();
 	const rawPayload = request.body;
 	if (!rawPayload || typeof rawPayload !== "object" || Array.isArray(rawPayload)) {
 		return reply.status(400).send({ error: "InvalidPayload", message: "Request body must be a JSON object" });
@@ -42,7 +59,7 @@ export async function telephonySmsWebhookHandler(
 	const isAuthenticated = await authenticatePbxWebhook(request, reply, resolvedOrgId, data as TelephonyWebhookPayload);
 	if (!isAuthenticated) return reply;
 
-	if (process.env.NODE_ENV === "production" && data.timestamp == null) {
+	if (requireTimestamp && data.timestamp == null) {
 		return reply.status(400).send({ error: "MissingTimestamp", message: "Webhook timestamp is required in production" });
 	}
 
@@ -52,7 +69,8 @@ export async function telephonySmsWebhookHandler(
 			return reply.status(400).send({ error: "InvalidTimestamp", message: "Malformed webhook timestamp" });
 		}
 		const msgTsSec = numTs > 1e11 ? Math.floor(numTs / 1000) : numTs;
-		if (Math.abs(Math.floor(Date.now() / 1000) - msgTsSec) > 300) {
+		const nowSec = Math.floor((clock?.nowMs() ?? Date.now()) / 1000);
+		if (Math.abs(nowSec - msgTsSec) > 300) {
 			return reply.status(400).send({ error: "Timestamp drift window exceeded (>300s)" });
 		}
 	}
@@ -117,7 +135,7 @@ export async function telephonySmsWebhookHandler(
 					await tx
 						.update(crmLeads)
 						.set({
-							lastContactedAt: new Date(),
+							lastContactedAt: clock?.now() ?? new Date(),
 							notes: `Входящее SMS: ${messageText}`,
 						})
 						.where(
@@ -134,7 +152,7 @@ export async function telephonySmsWebhookHandler(
 						name: `SMS Лид ${callerPhone.e164}`,
 						source: "sms",
 						status: "new",
-						lastContactedAt: new Date(),
+						lastContactedAt: clock?.now() ?? new Date(),
 						notes: `Входящее SMS: ${messageText}`,
 					});
 				}
@@ -153,7 +171,7 @@ export async function telephonySmsWebhookHandler(
 			});
 
 			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(orgId, {
+				eventBus.broadcastToOrganization(orgId, {
 					type: "INBOX_NEW_MESSAGE",
 					payload: {
 						channel: "sms",

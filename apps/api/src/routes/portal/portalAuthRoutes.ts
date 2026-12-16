@@ -4,6 +4,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { getApiContainerForFastify } from "../../di/createApiContainer.js";
+import type { DenteApiContainer, PortalAuthCacheStore, SystemClock } from "../../di/types.js";
 import { revokePushSubscriptionsForPatient } from "../../services/whitelabel/webPushService.js";
 import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -16,6 +18,7 @@ import {
 } from "../../utils/cryptoHelper.js";
 import { normalizePatientAdministrativeProfile } from "../../utils/patientAdministrativeProfile.js";
 import {
+	defaultPortalAuthCacheStore,
 	dispatchPortalOtpSms,
 	findPatientsByPhone,
 	findPendingRegistrationOtp,
@@ -24,18 +27,13 @@ import {
 	hashPortalToken,
 	isIssuanceThrottled,
 	markPortalOtpDeliveryStatus,
-	otpIpRequestCounts,
-	otpPhoneRequestCounts,
-	pendingRegistrationOtpStore,
 	persistRevokedToken,
-	portalRevokedBeforeByPatient,
-	revokedPortalTokenHashes,
-	revokedPortalTokens,
 	setPendingRegistrationOtpAttemptOrConsumed,
 } from "./portalAuthStore.js";
 import {
 	developerLogFallbackAllowed,
 	generateNumericCode,
+	portalOtpRateLimitBypassAllowed,
 	readPortalOtpPolicy,
 	renderOtpMessage,
 } from "./portalUtils.js";
@@ -66,7 +64,34 @@ function getPortalOtpRateLimitKey(req: FastifyRequest, prefix: string): string {
 	return `${prefix}|${ip}|${phoneSuffix}`;
 }
 
-export async function registerPortalAuthRoutes(server: FastifyInstance): Promise<void> {
+export interface PortalAuthRoutesOptions {
+	readonly container?: DenteApiContainer | undefined;
+	readonly cacheStore?: PortalAuthCacheStore | undefined;
+	readonly clock?: SystemClock | undefined;
+	readonly allowDeveloperLogFallback?: boolean | undefined;
+	readonly allowOtpBypassRateLimit?: boolean | undefined;
+}
+
+export async function registerPortalAuthRoutes(
+	server: FastifyInstance,
+	options?: PortalAuthRoutesOptions,
+): Promise<void> {
+	const container = options?.container ?? getApiContainerForFastify(server);
+	const cacheStore =
+		options?.cacheStore ??
+		container?.state.portalAuthCaches ??
+		defaultPortalAuthCacheStore;
+	const clock = options?.clock ?? container?.clock;
+	const nowDate = () => (clock ? clock.now() : new Date());
+	const nowEpochMs = () => (clock ? clock.nowMs() : Date.now());
+	const allowDevLog =
+		options?.allowDeveloperLogFallback ??
+		container?.policies.allowPortalDeveloperLogFallback ??
+		developerLogFallbackAllowed();
+	const allowBypassRateLimit =
+		options?.allowOtpBypassRateLimit ??
+		container?.policies.allowPortalOtpBypassRateLimit ??
+		portalOtpRateLimitBypassAllowed();
 	// 1. Send OTP (защищен составным лимитером по связке IP + phone_number)
 	definePublicRoute(server, {
 		method: "POST",
@@ -96,8 +121,8 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 			}
 
 			const smsConfigured = readSmsCredentialsFromEnv() !== null;
-			// Ветка разработки: только при явном NODE_ENV=development/test, код выводится в журнал
-			const developerLogFallback = !smsConfigured && developerLogFallbackAllowed();
+			// Ветка разработки: только при явно разрешённом DI/development-режиме код выводится в журнал
+			const developerLogFallback = !smsConfigured && allowDevLog;
 
 			// Нейтральный ответ, одинаковый для существующего и несуществующего пациента (152-ФЗ)
 			const neutralAccepted = {
@@ -113,30 +138,28 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 			};
 
 			// Защита от брутфорса и флуд-атак на оператора связи (IP и Phone Rate Limiting)
+			const forwardedHeader = request.headers["x-forwarded-for"];
 			const rawIp =
-				(request.headers["x-forwarded-for"] as string) ||
+				(Array.isArray(forwardedHeader) ? forwardedHeader[0] : forwardedHeader) ||
 				request.ip ||
 				request.socket?.remoteAddress ||
 				"127.0.0.1";
-			const clientIp =
-				typeof rawIp === "string" ? rawIp.split(",")[0]?.trim() || "127.0.0.1" : "127.0.0.1";
+			const clientIp = rawIp.split(",")[0]?.trim() || "127.0.0.1";
 
-			const rateLimitBypassed =
-				process.env.DENTE_PORTAL_OTP_BYPASS_RATE_LIMIT === "1" &&
-				process.env.NODE_ENV !== "production";
+			const rateLimitBypassed = allowBypassRateLimit;
 
 			if (!rateLimitBypassed) {
-				const nowMs = Date.now();
-				const hasExplicitForwardedIp = Boolean(request.headers["x-forwarded-for"]);
+				const nowMs = nowEpochMs();
+				const hasExplicitForwardedIp = Boolean(forwardedHeader);
 				const isDevLoopback =
-					developerLogFallbackAllowed() &&
+					allowDevLog &&
 					!hasExplicitForwardedIp &&
 					(clientIp === "127.0.0.1" || clientIp === "::1" || clientIp === "unknown");
 
 				const effectiveMaxIp = isDevLoopback ? 100 : OTP_MAX_REQUESTS_PER_IP;
 				const effectiveMaxPhone = isDevLoopback ? 100 : OTP_MAX_REQUESTS_PER_PHONE;
 
-				const ipEntry = otpIpRequestCounts.get(clientIp);
+				const ipEntry = cacheStore.otpIpRequestCounts.get(clientIp);
 				if (ipEntry && nowMs <= ipEntry.resetAt && ipEntry.count >= effectiveMaxIp) {
 					reply.status(429);
 					return {
@@ -146,20 +169,20 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 					};
 				}
 				if (!ipEntry || nowMs > ipEntry.resetAt) {
-					otpIpRequestCounts.set(clientIp, { count: 1, resetAt: nowMs + OTP_RATE_LIMIT_WINDOW_MS });
+					cacheStore.otpIpRequestCounts.set(clientIp, { count: 1, resetAt: nowMs + OTP_RATE_LIMIT_WINDOW_MS });
 				} else {
 					ipEntry.count++;
 				}
 
 				const digits = rawPhone.replace(/\D/g, "");
 				const phoneSuffix = digits.length >= 10 ? digits.slice(-10) : digits;
-				const phoneEntry = otpPhoneRequestCounts.get(phoneSuffix);
+				const phoneEntry = cacheStore.otpPhoneRequestCounts.get(phoneSuffix);
 				if (phoneEntry && nowMs <= phoneEntry.resetAt && phoneEntry.count >= effectiveMaxPhone) {
 					reply.status(202);
 					return neutralAccepted;
 				}
 				if (!phoneEntry || nowMs > phoneEntry.resetAt) {
-					otpPhoneRequestCounts.set(phoneSuffix, { count: 1, resetAt: nowMs + OTP_RATE_LIMIT_WINDOW_MS });
+					cacheStore.otpPhoneRequestCounts.set(phoneSuffix, { count: 1, resetAt: nowMs + OTP_RATE_LIMIT_WINDOW_MS });
 				} else {
 					phoneEntry.count++;
 				}
@@ -209,8 +232,8 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 				const phoneDigits = rawPhone.replace(/\D/g, "");
 				const phoneSuffix = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
 				const pendingKey = getPendingRegistrationOtpKey(phoneSuffix, effectiveOrgId);
-				const existingPending = pendingRegistrationOtpStore.get(pendingKey);
-				const now = new Date();
+				const existingPending = cacheStore.pendingRegistrationOtp.get(pendingKey);
+				const now = nowDate();
 
 				if (
 					existingPending &&
@@ -243,7 +266,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 				);
 				const regOtpId = insertedRegOtp?.id;
 
-				pendingRegistrationOtpStore.set(pendingKey, {
+				cacheStore.pendingRegistrationOtp.set(pendingKey, {
 					phoneSuffix,
 					rawPhone,
 					codeHash: regCodeHash,
@@ -272,7 +295,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 				});
 
 				if (!delivery.ok) {
-					pendingRegistrationOtpStore.delete(pendingKey);
+					cacheStore.pendingRegistrationOtp.delete(pendingKey);
 					request.log.error(
 						{ rawPhone, errorClass: delivery.errorClass },
 						"Код регистрации нового пациента в личный кабинет не отправлен: шлюз отказал",
@@ -289,7 +312,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 				return neutralAccepted;
 			}
 
-			const now = new Date();
+			const now = nowDate();
 
 			const throttledBeforeHashing = await withTenantReadCtx(
 				patient.organizationId,
@@ -374,7 +397,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 			if (developerLogFallback) {
 				request.log.warn(
 					{ portalOtpDeveloperCode: code, patientId: patient.id },
-					"РЕЖИМ РАЗРАБОТКИ: SMS-шлюз не настроен, одноразовый код входа в личный кабинет выведен в журнал сервера и никому не отправлен. При NODE_ENV=production эта ветка недостижима.",
+					"РЕЖИМ РАЗРАБОТКИ: SMS-шлюз не настроен, одноразовый код входа в личный кабинет выведен в журнал сервера и никому не отправлен.",
 				);
 				await markPortalOtpDeliveryStatus(patient.organizationId, issuedId, "sent");
 				reply.status(202);
@@ -450,16 +473,16 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 			if (!patient) {
 				const phoneDigits = rawPhone.replace(/\D/g, "");
 				const phoneSuffix = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
-				const now = new Date();
+				const now = nowDate();
 
-				const pendingReg = await findPendingRegistrationOtp(phoneSuffix, targetOrgId, now);
+				const pendingReg = await findPendingRegistrationOtp(phoneSuffix, targetOrgId, now, cacheStore);
 				const pendingKey = getPendingRegistrationOtpKey(
 					phoneSuffix,
 					pendingReg?.organizationId ?? targetOrgId,
 				);
 
 				if (!pendingReg || pendingReg.expiresAt.getTime() < now.getTime()) {
-					pendingRegistrationOtpStore.delete(pendingKey);
+					cacheStore.pendingRegistrationOtp.delete(pendingKey);
 					reply.status(401);
 					return invalidOtp;
 				}
@@ -468,7 +491,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 					if ("id" in pendingReg) {
 						await setPendingRegistrationOtpAttemptOrConsumed(pendingReg.organizationId, pendingReg.id, { consumedAt: now });
 					}
-					pendingRegistrationOtpStore.delete(pendingKey);
+					cacheStore.pendingRegistrationOtp.delete(pendingKey);
 					reply.status(401);
 					return invalidOtp;
 				}
@@ -488,7 +511,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 				if ("id" in pendingReg) {
 					await setPendingRegistrationOtpAttemptOrConsumed(pendingReg.organizationId, pendingReg.id, { consumedAt: now });
 				}
-				pendingRegistrationOtpStore.delete(pendingKey);
+				cacheStore.pendingRegistrationOtp.delete(pendingKey);
 
 				const existingPatients = await findPatientsByPhone(rawPhone, pendingReg.organizationId);
 				const matchedExisting =
@@ -546,7 +569,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 				return { success: true, token, patientId: newPatient.id, isNewPatient: true };
 			}
 
-			const now = new Date();
+			const now = nowDate();
 
 			const candidate = await withTenantWriteCtx(
 				patient.organizationId,
@@ -661,8 +684,8 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 			}
 
 			if (
-				revokedPortalTokens.has(token) ||
-				revokedPortalTokenHashes.has(hashPortalToken(token))
+				cacheStore.revokedTokens.has(token) ||
+				cacheStore.revokedTokenHashes.has(hashPortalToken(token))
 			) {
 				reply.status(401);
 				return { error: "SessionRevoked", message: "Сессия уже завершена." };
@@ -681,18 +704,21 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 
 			const patientId = payload.sub;
 			const organizationId = payload.organizationId;
-			const nowSeconds = Math.floor(Date.now() / 1000);
-			const nowIso = new Date().toISOString();
+			const nowMs = nowEpochMs();
+			const nowSeconds = Math.floor(nowMs / 1000);
+			const nowDateObj = new Date(nowMs);
+			const nowIso = nowDateObj.toISOString();
 
 			await withTenantWriteCtx(organizationId, async (tx) => {
 				await persistRevokedToken(
 					token,
 					patientId,
 					organizationId,
-					new Date(Date.now() + 30 * 24 * 3600 * 1000),
+					new Date(nowMs + 30 * 24 * 3600 * 1000),
 					tx,
+					cacheStore,
 				);
-				portalRevokedBeforeByPatient.set(patientId, nowSeconds);
+				cacheStore.revokedBeforeByPatient.set(patientId, nowSeconds);
 
 				const [patientRow] = await tx
 					.select({ administrativeProfile: patients.administrativeProfile })
@@ -709,7 +735,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 								...currentProfile,
 								portalSessionRevokedAt: nowIso,
 							},
-							updatedAt: new Date(),
+							updatedAt: nowDateObj,
 						})
 						.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)));
 

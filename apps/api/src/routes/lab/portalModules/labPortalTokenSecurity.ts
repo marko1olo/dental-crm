@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { z } from "zod";
+import type { EphemeralSecretSlot, SystemClock } from "../../../di/types.js";
+import { explicitProductionModeActive } from "../../../security/bypass.js";
 import { signToken, verifyToken } from "../../../utils/cryptoHelper.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 
@@ -13,40 +15,63 @@ const labTokenPayloadExpSchema = z
 	})
 	.passthrough();
 
-let ephemeralLabPortalSecret: string | null = null;
+let moduleEphemeralLabPortalSecret: string | null = null;
+
+export interface LabPortalTokenSecurityDeps {
+	readonly secret?: string | undefined;
+	readonly allowEphemeralSecret?: boolean | undefined;
+	readonly ephemeralSecretCache?: EphemeralSecretSlot | undefined;
+	readonly clock?: SystemClock | undefined;
+}
 
 /**
  * Возвращает криптографический секрет для гостевого портала техника ЗТЛ.
  * В production отсутствие секрета вызывает FatalConfigError.
- * В dev/test генерируется надежный динамический ключ на время жизни процесса.
+ * В dev/test генерируется надежный динамический ключ (изолированно в DI-контейнере при наличии).
  */
-export function getLabPortalSecret(): string {
-	const configured = process.env.LAB_PORTAL_SECRET || process.env.JWT_SECRET || process.env.AUTH_SECRET;
+export function getLabPortalSecret(deps?: LabPortalTokenSecurityDeps): string {
+	const configured =
+		deps?.secret?.trim() ||
+		process.env.LAB_PORTAL_SECRET ||
+		process.env.JWT_SECRET ||
+		process.env.AUTH_SECRET;
 	if (configured) {
 		return configured;
 	}
-	if (process.env.NODE_ENV === "production") {
+	const allowEphemeral = deps?.allowEphemeralSecret ?? !explicitProductionModeActive();
+	if (!allowEphemeral) {
 		throw new Error(
 			"FATAL_SECURITY_ERROR: LAB_PORTAL_SECRET, JWT_SECRET, or AUTH_SECRET must be explicitly configured in production environment!",
 		);
 	}
-	if (!ephemeralLabPortalSecret) {
-		ephemeralLabPortalSecret = crypto.randomBytes(32).toString("hex");
+	if (deps?.ephemeralSecretCache) {
+		const cached = deps.ephemeralSecretCache.get();
+		if (cached) return cached;
+		const generated = crypto.randomBytes(32).toString("hex");
+		deps.ephemeralSecretCache.set(generated);
+		return generated;
 	}
-	return ephemeralLabPortalSecret;
+	if (!moduleEphemeralLabPortalSecret) {
+		moduleEphemeralLabPortalSecret = crypto.randomBytes(32).toString("hex");
+	}
+	return moduleEphemeralLabPortalSecret;
 }
 
 /**
  * Генерирует криптографический защищенный токен гостевого портала техника
  * с валидацией целостности HMAC-SHA256 и сроком жизни (TTL 90 дней).
  */
-export function generateLabGuestPortalToken(orderId: string, orgId: string): string {
+export function generateLabGuestPortalToken(
+	orderId: string,
+	orgId: string,
+	deps?: LabPortalTokenSecurityDeps,
+): string {
 	const payload = {
 		orderId,
 		orgId,
 		purpose: "ztl_technician_guest_access",
 	};
-	return signToken(payload, getLabPortalSecret(), LAB_TOKEN_TTL_SECONDS);
+	return signToken(payload, getLabPortalSecret(deps), LAB_TOKEN_TTL_SECONDS);
 }
 
 export interface LabTokenValidationResult {
@@ -63,14 +88,17 @@ export interface LabTokenValidationResult {
 export function validateLabGuestPortalToken(
 	token: string,
 	orderCreatedAt?: Date | string | null,
+	deps?: LabPortalTokenSecurityDeps,
 ): LabTokenValidationResult {
 	if (!token || typeof token !== "string") {
 		return { valid: false, reason: "MissingToken" };
 	}
 
+	const nowMs = deps?.clock?.nowMs() ?? Date.now();
+
 	// Токены с HMAC-SHA256 подписью разделены точкой base64url(payload).base64url(sig)
 	if (token.includes(".")) {
-		const verified = verifyToken(token, getLabPortalSecret());
+		const verified = verifyToken(token, getLabPortalSecret(deps));
 		if (!verified) {
 			// Проверим, не истек ли TTL
 			try {
@@ -78,7 +106,7 @@ export function validateLabGuestPortalToken(
 				if (parts.length === 2 && parts[0]) {
 					const rawDecoded: unknown = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
 					const decoded = labTokenPayloadExpSchema.safeParse(rawDecoded);
-					if (decoded.success && typeof decoded.data.exp === "number" && decoded.data.exp < Math.floor(Date.now() / 1000)) {
+					if (decoded.success && typeof decoded.data.exp === "number" && decoded.data.exp < Math.floor(nowMs / 1000)) {
 						return { valid: false, expired: true, reason: "TokenExpired" };
 					}
 				}
@@ -97,7 +125,7 @@ export function validateLabGuestPortalToken(
 	if (orderCreatedAt) {
 		const createdTime = new Date(orderCreatedAt).getTime();
 		if (!Number.isNaN(createdTime)) {
-			const ageMs = Date.now() - createdTime;
+			const ageMs = nowMs - createdTime;
 			const maxAgeMs = LAB_TOKEN_TTL_SECONDS * 1000;
 			if (ageMs > maxAgeMs) {
 				return { valid: false, expired: true, reason: "OrderExpired" };

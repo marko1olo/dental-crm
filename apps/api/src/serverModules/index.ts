@@ -1,4 +1,11 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import {
+	attachApiContainerToFastify,
+	createApiContainer,
+	getApiContainerForFastify,
+	isDenteApiContainer,
+} from "../di/index.js";
+import type { CreateApiContainerOverrides, DenteApiContainer } from "../di/index.js";
 import { loadAdditionalServerEnv } from "../env/loadServerEnv.js";
 import {
 	applyHddPerformanceDefaults,
@@ -79,15 +86,24 @@ export async function createDenteApiApp(
 		},
 	});
 
+	const container: DenteApiContainer = isDenteApiContainer(options.container)
+		? options.container
+		: createApiContainer({
+				...options.container,
+				logger: options.container?.logger ?? app.log,
+			});
+	attachApiContainerToFastify(app, container);
+
 	bindServerLogger(app.log);
 	app.addHook("onClose", async () => {
+		await container.dispose();
 		bindServerLogger(null);
 	});
 
 	await registerCorsAndSecurity(app);
 	await registerCorePlugins(app);
 	registerLifecycleHooks(app);
-	await registerAllRoutes(app);
+	await registerAllRoutes(app, container);
 	await setupBackgroundWorkers(app, options);
 
 	return app;
@@ -322,4 +338,10 @@ export {
 	type LanTlsServerConfig,
 	type LanTlsServerHandle,
 } from "./lanTlsListener.js";
+export {
+	createApiContainer,
+	getApiContainerForFastify,
+	type CreateApiContainerOverrides,
+	type DenteApiContainer,
+};
 export type * from "./types.js";

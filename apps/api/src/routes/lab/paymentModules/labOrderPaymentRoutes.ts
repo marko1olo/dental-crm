@@ -4,17 +4,14 @@ import { LAB_READ_AUTH } from "../ordersCrudRoutes.js";
 import { labOrderMarkInstalledHandler } from "./labOrderMarkInstalledHandler.js";
 import { labOrderPayHandler } from "./labOrderPayHandler.js";
 
-const registeredLabPaymentApps = new WeakSet<FastifyInstance>();
-
 const LAB_PAYMENT_PERMISSION = {
 	anyOf: ["finance.write", "clinical.write"],
 } as const;
 
 export async function registerLabPaymentRoutes(app: FastifyInstance) {
-	if (registeredLabPaymentApps.has(app)) {
+	if (app.hasRoute({ method: "POST", url: "/api/lab/orders/:id/pay" })) {
 		return;
 	}
-	registeredLabPaymentApps.add(app);
 
 	const paySchema = {
 		headers: {

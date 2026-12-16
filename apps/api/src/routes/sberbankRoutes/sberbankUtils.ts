@@ -9,6 +9,7 @@ import {
 	treatmentItems,
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { explicitProductionModeActive } from "../../security/bypass.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import {
 	reconcileInvoiceBalanceInDb,
@@ -46,8 +47,17 @@ export function mapSberbankOrderStatus(code: number | undefined): string {
 	return "pending";
 }
 
-export function resolveSberReturnUrl(originHeader: string | undefined): string | null {
+export interface ResolveSberReturnUrlOptions {
+	readonly allowLocalhostFallback?: boolean | undefined;
+	readonly configuredBaseUrl?: string | undefined;
+}
+
+export function resolveSberReturnUrl(
+	originHeader: string | undefined,
+	options?: ResolveSberReturnUrlOptions,
+): string | null {
 	const configuredBase =
+		options?.configuredBaseUrl?.trim() ||
 		process.env.APP_URL?.trim() ||
 		process.env.PUBLIC_WEB_URL?.trim() ||
 		process.env.FRONTEND_URL?.trim();
@@ -58,7 +68,9 @@ export function resolveSberReturnUrl(originHeader: string | undefined): string |
 	if (configuredBase && /^https?:\/\/[^/\s]+/i.test(configuredBase)) {
 		return `${configuredBase.replace(/\/+$/, "")}/cabinet`;
 	}
-	if (process.env.NODE_ENV === "production") {
+	const allowLocalhostFallback =
+		options?.allowLocalhostFallback ?? !explicitProductionModeActive();
+	if (!allowLocalhostFallback) {
 		return null;
 	}
 	return "http://localhost:3000/cabinet";

@@ -1,4 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
+import type { DenteApiContainer, VerifyStaffSessionFn } from "../../../di/types.js";
 import { clinicalAdminSecret } from "../../../security/authSecret.js";
 import { unguardedBypassAllowed } from "../../../security/bypass.js";
 import { resolveSingleOrganizationId } from "../../../security/publicTokenResolver.js";
@@ -16,36 +18,10 @@ export function configuredSettingsAdminSecret(): string | null {
 }
 
 /**
- * Послабление для разработки на всех 23 обработчиках настроек клиники, каждый
- * из которых начинается с `await requireSettingsAccess(request, reply)`
- * (пересчитано 2026-08-06; цифра гниёт — пересчитывай, прежде чем ссылаться):
- * работает ТОЛЬКО при явно названном режиме разработки и ТОЛЬКО при явно
- * выставленном флаге.
- *
- * ПОЧЕМУ ЗДЕСЬ ОБЩИЙ ПРЕДИКАТ, А НЕ ПРЕЖНЕЕ `NODE_ENV !== "production"`.
- * Прежнее условие истинно, когда NODE_ENV НЕ ЗАДАН ВОВСЕ, а незаданный NODE_ENV —
- * типовое состояние настоящего сервера: `apps/api/package.json` объявляет
- * `"start": "node dist/server.js"` и режим не задаёт. Значит у заказчика,
- * поднявшего сервер этой командой, «мы не в production» было ИСТИНОЙ, и от
- * правки прайс-листа, состава сотрудников, их полномочий и учётных данных без
- * секрета администратора защищало только то, что второй флаг где-то не
- * выставлен. Замерено на этом дереве до правки: пустой NODE_ENV +
- * DENTE_SETTINGS_ALLOW_UNGUARDED_MUTATIONS=1 → охрана снята, маршрут доходил до
- * разбора тела (400 по существу вместо 503).
- *
- * `accessGuard.ts` разбирает эту инверсию подробно и НАЗЫВАЕТ ЭТОТ ФАЙЛ как одну
- * из четырёх копий, которую должен переписать владелец. Пятой копии условия
- * безопасности здесь не будет: одно условие в одном месте — единственный способ
- * не оставить следующую инверсию незамеченной.
- *
- * Смысл послабления не изменился: `development`/`test` плюс
- * `DENTE_SETTINGS_ALLOW_UNGUARDED_MUTATIONS=1`. Закрылся ровно один случай —
- * пустой или незнакомый NODE_ENV («staging», «prod», опечатка) больше не
- * считается разработкой.
- *
- * ВЕРНУТЬ «КАК БЫЛО» — значит снова открыть настройки клиники на боевом
- * сервере. Если нужно работать без секрета локально, задайте
- * NODE_ENV=development, а не возвращайте отрицание.
+ * Послабление для разработки на обработчиках настроек клиники:
+ * работает ТОЛЬКО при явно названном режиме разработки (`development` / `test`)
+ * и явно выставленном флаге `DENTE_SETTINGS_ALLOW_UNGUARDED_MUTATIONS=1`.
+ * При передаче DenteApiContainer берётся напрямую из `container.policies.allowUnguardedSettingsMutations`.
  */
 export function settingsUnguardedMutationsAllowed(): boolean {
 	return unguardedBypassAllowed("DENTE_SETTINGS_ALLOW_UNGUARDED_MUTATIONS");
@@ -64,7 +40,15 @@ export function settingsUnguardedMutationsAllowed(): boolean {
  */
 export interface SettingsAccessOptions {
 	/** Запрещает доступ по голому clinicToken без личного staffToken (если не передан админ-секрет). */
-	requireStaffSessionForVerifiedClinic?: boolean;
+	requireStaffSessionForVerifiedClinic?: boolean | undefined;
+	/** Явный DI-контейнер для изоляции зависимостей и политик. */
+	container?: DenteApiContainer | undefined;
+	/** Явное переопределение политики unguarded-мутаций (DI без чтения env). */
+	allowUnguardedMutations?: boolean | undefined;
+	/** Явная функция проверки активной сессии сотрудника (DI). */
+	verifyStaffSession?: VerifyStaffSessionFn | undefined;
+	/** Явный флаг отключения персистентности (DI). */
+	statePersistenceOff?: boolean | undefined;
 }
 
 function hasValidSettingsAdminSecret(request: FastifyRequest): boolean {
@@ -94,11 +78,25 @@ export async function requireSettingsAccess(
 	reply: FastifyReply,
 	options?: SettingsAccessOptions,
 ): Promise<string | null> {
+	const container = options?.container ?? getApiContainerForRequest(request);
+	const allowUnguarded =
+		options?.allowUnguardedMutations ??
+		container?.policies.allowUnguardedSettingsMutations ??
+		settingsUnguardedMutationsAllowed();
+	const checkStaffSession =
+		options?.verifyStaffSession ??
+		container?.security.verifyActiveStaffSession ??
+		verifyActiveStaffSession;
+	const statePersistenceOff =
+		options?.statePersistenceOff ??
+		container?.policies.statePersistenceOff ??
+		process.env.DENTAL_STATE_PERSISTENCE === "off";
+
 	// Авторизация сотрудника / кабинета клиники по подписанному токену сессии
 	const identity = getRequestIdentity(request);
 	if (identity.organizationId && identity.verified) {
 		if (identity.userId) {
-			const sessionOk = await verifyActiveStaffSession(
+			const sessionOk = await checkStaffSession(
 				request,
 				reply,
 				identity.organizationId,
@@ -111,7 +109,7 @@ export async function requireSettingsAccess(
 		if (
 			options?.requireStaffSessionForVerifiedClinic &&
 			!hasValidSettingsAdminSecret(request) &&
-			!settingsUnguardedMutationsAllowed()
+			!allowUnguarded
 		) {
 			reply.code(401).send({
 				error: "StaffAuthRequired",
@@ -144,7 +142,7 @@ export async function requireSettingsAccess(
 	}
 
 	if (!hasAdminSecretAccess) {
-		if (settingsUnguardedMutationsAllowed()) {
+		if (allowUnguarded) {
 			hasAdminSecretAccess = true;
 		} else if (!adminSecret) {
 			reply.code(503).send({
@@ -167,7 +165,7 @@ export async function requireSettingsAccess(
 	const tokenOrganizationId = identity.organizationId;
 	if (tokenOrganizationId) return tokenOrganizationId;
 
-	if (process.env.DENTAL_STATE_PERSISTENCE === "off") {
+	if (statePersistenceOff) {
 		return "00000000-0000-0000-0000-000000000001";
 	}
 

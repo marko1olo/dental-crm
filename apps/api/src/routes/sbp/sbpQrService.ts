@@ -4,9 +4,10 @@ import {
 	SbpQrEngine,
 } from "@dental/shared";
 import { z } from "zod";
+import type { SystemClock } from "../../di/types.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
-import { isDemoShowcaseMode } from "../../security/bypass.js";
+import { explicitProductionModeActive, isDemoShowcaseMode } from "../../security/bypass.js";
 import { createTelegramQrSvg } from "../../telegramQr.js";
 import type {
 	GenerateQrResponse,
@@ -29,6 +30,8 @@ export interface SbpProviderGatewayConfig {
 	readonly merchantId?: string | undefined;
 	readonly bankMemberId?: string | undefined;
 	readonly hasClinicMerchantConfig?: boolean | undefined;
+	readonly allowUnconfiguredFallback?: boolean | undefined;
+	readonly clock?: SystemClock | undefined;
 }
 
 function renderSvgSafely(payloadUrl: string, operationId: string): string | null {
@@ -104,7 +107,7 @@ export async function generateSbpDynamicQrAsyncService(
 			currency: input.currency,
 			qrSvg: renderSvgSafely(providerPayloadUrl, qrcId),
 			ttlSeconds: input.ttlSeconds,
-			expiresAt: new Date(Date.now() + input.ttlSeconds * 1000).toISOString(),
+			expiresAt: new Date((providerConfig.clock?.nowMs() ?? Date.now()) + input.ttlSeconds * 1000).toISOString(),
 		};
 	}
 
@@ -114,18 +117,22 @@ export async function generateSbpDynamicQrAsyncService(
 			process.env.SBP_MERCHANT_ID?.trim() ||
 			cleanBankMemberId,
 	);
-	if (process.env.NODE_ENV === "production" && !isDemoShowcaseMode() && !hasConfiguredClinicSbp) {
+	const allowUnconfiguredFallback =
+		providerConfig.allowUnconfiguredFallback ??
+		(!explicitProductionModeActive() || isDemoShowcaseMode());
+	if (!allowUnconfiguredFallback && !hasConfiguredClinicSbp) {
 		throw new SbpNotConfiguredError(
 			"Платёжный шлюз СБП не настроен для клиники. Добавьте учётные данные эквайринга СБП в Vault.",
 		);
 	}
 
-	return generateSbpDynamicQrService(input);
+	return generateSbpDynamicQrService(input, providerConfig.clock);
 }
 
 /** Generates dynamic SBP QR code and vector SVG */
 export function generateSbpDynamicQrService(
 	input: GenerateSbpDynamicQrInput,
+	clock?: SystemClock,
 ): GenerateQrResponse {
 	const { payloadUrl, cleanOperationId, crc16 } =
 		SbpQrEngine.buildNspkDynamicPayload({
@@ -147,7 +154,7 @@ export function generateSbpDynamicQrService(
 		currency: input.currency,
 		qrSvg,
 		ttlSeconds: input.ttlSeconds,
-		expiresAt: new Date(Date.now() + input.ttlSeconds * 1000).toISOString(),
+		expiresAt: new Date((clock?.nowMs() ?? Date.now()) + input.ttlSeconds * 1000).toISOString(),
 	};
 }
 

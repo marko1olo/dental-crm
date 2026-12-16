@@ -5,6 +5,20 @@
 const namedDevelopmentModes = new Set(["development", "test"]);
 
 /**
+ * Явно включённый production-режим (`NODE_ENV === "production"`).
+ */
+export function explicitProductionModeActive(): boolean {
+	return process.env.NODE_ENV?.trim().toLowerCase() === "production";
+}
+
+/**
+ * Разрешены ли loopback-адреса ККТ по переменным окружения.
+ */
+export function isLocalhostKktAllowedByEnv(): boolean {
+	return !explicitProductionModeActive() || process.env.ALLOW_LOCALHOST_KKT === "1";
+}
+
+/**
  * namedDevelopmentModeActive — включён ли ЯВНО НАЗВАННЫЙ режим разработки.
  *
  * ПОЧЕМУ БЕЛЫЙ СПИСОК, А НЕ `NODE_ENV !== "production"`.

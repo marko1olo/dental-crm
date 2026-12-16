@@ -5,6 +5,8 @@ import {
 	defineTenantQuery,
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
+import { attachApiContainerToFastify } from "../../di/createApiContainer.js";
+import type { DenteApiContainer } from "../../di/types.js";
 import { telephonyOutboxService } from "../../services/telephonyOutboxService.js";
 import { telephonyRecordingStreamRoutes } from "./telephonyRecordingStreamHandler.js";
 import { telephonySipRoutes } from "./telephonySipRoutes.js";
@@ -15,7 +17,10 @@ import { telephonyCallUpdateHandler } from "./telephonyCallUpdateHandler.js";
 import { telephonyTranscriptSaveHandler } from "./telephonyTranscriptHandler.js";
 import { telephonyMissedCallsHandler } from "./telephonyMissedCallsHandler.js";
 import { telephonyOutboundHandler } from "./telephonyOutboundHandler.js";
-import { telephonySmsHandler } from "./telephonySmsHandler.js";
+import {
+	telephonySmsHandler,
+	type TelephonySmsHandlerDeps,
+} from "./telephonySmsHandler.js";
 import { telephonyWebhookHandler, type TelephonyWebhookHandlerDeps } from "./telephonyWebhookHandler.js";
 import { rfVpbxRoutes, type RfVpbxRoutesOptions } from "./rfVpbxRoutes.js";
 
@@ -45,6 +50,8 @@ export { telephonyOutboxService } from "../../services/telephonyOutboxService.js
 
 export interface TelephonyRoutesOptions extends TelephonyWebhookHandlerDeps {
 	rfVpbxDeps?: RfVpbxRoutesOptions | undefined;
+	container?: DenteApiContainer | undefined;
+	smsDeps?: TelephonySmsHandlerDeps | undefined;
 }
 
 const TELEPHONY_AUTH = {
@@ -53,6 +60,18 @@ const TELEPHONY_AUTH = {
 };
 
 export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async (server, options) => {
+	if (options.container) {
+		attachApiContainerToFastify(server, options.container);
+	}
+	const smsDeps: TelephonySmsHandlerDeps | undefined =
+		options.smsDeps ??
+		(options.container
+			? {
+					requireTimestamp: options.container.policies.requireTelephonySmsTimestamp,
+					clock: options.container.clock,
+					eventBus: options.container.infra.eventBus,
+				}
+			: undefined);
 	const webhookDeps: TelephonyWebhookHandlerDeps = {
 		validateRecordingUrl: options.validateRecordingUrl,
 	};
@@ -107,6 +126,7 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 			telephonySmsHandler(
 				request as Parameters<typeof telephonySmsHandler>[0],
 				reply,
+				smsDeps,
 			),
 	});
 	defineWebhookRoute(server, {
@@ -116,6 +136,7 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 			telephonySmsHandler(
 				request as Parameters<typeof telephonySmsHandler>[0],
 				reply,
+				smsDeps,
 			),
 	});
 

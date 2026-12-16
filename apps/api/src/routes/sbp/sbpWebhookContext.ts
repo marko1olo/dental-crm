@@ -3,13 +3,19 @@ import { and, eq, or } from "drizzle-orm";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { patientInvoices, patients, payments, sberbankTransactions } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { explicitProductionModeActive } from "../../security/bypass.js";
 import { resolveSbpWebhookOrganizationId } from "../../security/publicTokenResolver.js";
 import type { SbpWebhookTargetContext } from "./types.js";
+
+export interface LocateSbpWebhookOptions {
+	readonly allowPayloadFallback?: boolean | undefined;
+}
 
 /** Locates transaction or payment context with strict tenant ownership verification */
 export async function locateSbpWebhookContext(
 	operationId: string,
 	payload: Record<string, unknown>,
+	options?: LocateSbpWebhookOptions,
 ): Promise<SbpWebhookTargetContext | null> {
 	const resolvedOrg = await resolveSbpWebhookOrganizationId(String(operationId));
 	if (resolvedOrg.status === "ambiguous") {
@@ -105,7 +111,9 @@ export async function locateSbpWebhookContext(
 	}
 
 	// 3. Payload fallback is forbidden in production without an initiated transaction/payment record
-	if (process.env.NODE_ENV === "production") {
+	const allowPayloadFallback =
+		options?.allowPayloadFallback ?? !explicitProductionModeActive();
+	if (!allowPayloadFallback) {
 		return null;
 	}
 

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
+import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
@@ -85,10 +86,19 @@ export async function createLabOrderHandler(
 	const data = parsed.data;
 	const currentUserId = identity.userId ?? request.user?.id ?? null;
 
+	const container = getApiContainerForRequest(request);
+	const securityDeps = container
+		? {
+				allowEphemeralSecret: container.policies.allowEphemeralLabPortalSecret,
+				ephemeralSecretCache: container.state.labPortalEphemeralSecret,
+				clock: container.clock,
+			}
+		: undefined;
+
 	const result = ctx?.tx
-		? await insertLabOrderInDb(ctx.tx, orgId, data, currentUserId)
+		? await insertLabOrderInDb(ctx.tx, orgId, data, currentUserId, securityDeps)
 		: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(async (tx) =>
-				insertLabOrderInDb(tx, orgId, data, currentUserId),
+				insertLabOrderInDb(tx, orgId, data, currentUserId, securityDeps),
 			);
 
 	if (result.kind === "patient_not_found") {

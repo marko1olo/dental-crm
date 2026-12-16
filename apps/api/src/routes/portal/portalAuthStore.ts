@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, gt, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { getApiContainerForRequest } from "../../di/createApiContainer.js";
+import type { PortalAuthCacheStore, PortalRateLimitEntry } from "../../di/types.js";
 import {
 	loadActiveRevokedPortalTokenHashes,
 	resolveSingleOrganizationId,
@@ -26,20 +28,109 @@ const logger = createApiLogger("portalAuthStore");
 
 const PORTAL_REVOCATION_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PORTAL_REVOCATION_MAX_ENTRIES = 10_000;
+const PORTAL_RATE_LIMIT_PRUNE_THRESHOLD = 128;
+const MAX_PORTAL_RATE_LIMIT_ENTRIES = 10_000;
+
+export interface PendingRegistrationOtpEntry {
+	phoneSuffix: string;
+	rawPhone: string;
+	codeHash: string;
+	organizationId: string;
+	expiresAt: Date;
+	attemptCount: number;
+}
+
+function pruneExpiredMapEntries(map: Map<string, PortalRateLimitEntry>, now: number): void {
+	for (const [key, entry] of map.entries()) {
+		if (entry.resetAt <= now) {
+			map.delete(key);
+		}
+	}
+}
+
+class BoundedPortalRateLimitMap extends Map<string, PortalRateLimitEntry> {
+	private isPruning = false;
+
+	override get(key: string): PortalRateLimitEntry | undefined {
+		if (!this.isPruning && this.size >= PORTAL_RATE_LIMIT_PRUNE_THRESHOLD) {
+			this.isPruning = true;
+			try {
+				pruneExpiredMapEntries(this, Date.now());
+			} finally {
+				this.isPruning = false;
+			}
+		}
+		return super.get(key);
+	}
+
+	override set(key: string, value: PortalRateLimitEntry): this {
+		if (!this.isPruning) {
+			this.isPruning = true;
+			try {
+				if (this.size >= PORTAL_RATE_LIMIT_PRUNE_THRESHOLD) {
+					pruneExpiredMapEntries(this, Date.now());
+				}
+				while (this.size >= MAX_PORTAL_RATE_LIMIT_ENTRIES && !this.has(key)) {
+					const oldestKey = this.keys().next().value;
+					if (oldestKey === undefined) break;
+					this.delete(oldestKey);
+				}
+			} finally {
+				this.isPruning = false;
+			}
+		}
+		return super.set(key, value);
+	}
+}
+
+/**
+ * Создаёт изолированный набор ограниченных in-memory кэшей авторизации портала.
+ * Используется DI-контейнером для полной изоляции экземпляров приложения и тестов.
+ */
+export function createPortalAuthCacheStore(): PortalAuthCacheStore {
+	const revokedTokens = new BoundedStringSet(
+		PORTAL_REVOCATION_MAX_ENTRIES,
+		PORTAL_REVOCATION_CACHE_TTL_MS,
+	);
+	const revokedTokenHashes = new BoundedStringSet(
+		PORTAL_REVOCATION_MAX_ENTRIES,
+		PORTAL_REVOCATION_CACHE_TTL_MS,
+	);
+	const revokedBeforeByPatient = new BoundedTtlMap<string, number>({
+		maxEntries: PORTAL_REVOCATION_MAX_ENTRIES,
+		ttlMs: PORTAL_REVOCATION_CACHE_TTL_MS,
+	});
+	const pendingRegistrationOtp = new BoundedTtlMap<string, PendingRegistrationOtpEntry>({
+		maxEntries: 10_000,
+		ttlMs: 30 * 60 * 1000,
+	});
+	const otpIpRequestCounts = new BoundedPortalRateLimitMap();
+	const otpPhoneRequestCounts = new BoundedPortalRateLimitMap();
+
+	return {
+		revokedTokens,
+		revokedTokenHashes,
+		revokedBeforeByPatient,
+		pendingRegistrationOtp,
+		otpIpRequestCounts,
+		otpPhoneRequestCounts,
+		clear(): void {
+			revokedTokens.clear();
+			revokedTokenHashes.clear();
+			revokedBeforeByPatient.clear();
+			pendingRegistrationOtp.clear();
+			otpIpRequestCounts.clear();
+			otpPhoneRequestCounts.clear();
+		},
+	};
+}
+
+export const defaultPortalAuthCacheStore: PortalAuthCacheStore = createPortalAuthCacheStore();
 
 // Bounded in-memory revocation cache for synchronous token checks, backed by PostgreSQL portal_revoked_tokens
-export const revokedPortalTokens = new BoundedStringSet(
-	PORTAL_REVOCATION_MAX_ENTRIES,
-	PORTAL_REVOCATION_CACHE_TTL_MS,
-);
-export const revokedPortalTokenHashes = new BoundedStringSet(
-	PORTAL_REVOCATION_MAX_ENTRIES,
-	PORTAL_REVOCATION_CACHE_TTL_MS,
-);
-export const portalRevokedBeforeByPatient = new BoundedTtlMap<string, number>({
-	maxEntries: PORTAL_REVOCATION_MAX_ENTRIES,
-	ttlMs: PORTAL_REVOCATION_CACHE_TTL_MS,
-});
+export const revokedPortalTokens = defaultPortalAuthCacheStore.revokedTokens;
+export const revokedPortalTokenHashes = defaultPortalAuthCacheStore.revokedTokenHashes;
+export const portalRevokedBeforeByPatient = defaultPortalAuthCacheStore.revokedBeforeByPatient;
 
 export function hashPortalToken(token: string): string {
 	return createHash("sha256").update(token).digest("hex");
@@ -54,10 +145,11 @@ export async function persistRevokedToken(
 	organizationId: string,
 	expiresAt: Date,
 	executor?: TenantDb,
+	cacheStore: PortalAuthCacheStore = defaultPortalAuthCacheStore,
 ): Promise<void> {
 	const tokenHash = hashPortalToken(token);
-	revokedPortalTokens.add(token);
-	revokedPortalTokenHashes.add(tokenHash);
+	cacheStore.revokedTokens.add(token);
+	cacheStore.revokedTokenHashes.add(tokenHash);
 	if (process.env.DENTAL_STATE_PERSISTENCE === "off") {
 		return;
 	}
@@ -93,9 +185,10 @@ export async function isPortalTokenRevokedInDb(
 	token: string,
 	organizationId: string,
 	executor?: TenantDb,
+	cacheStore: PortalAuthCacheStore = defaultPortalAuthCacheStore,
 ): Promise<boolean> {
 	const tokenHash = hashPortalToken(token);
-	if (revokedPortalTokens.has(token) || revokedPortalTokenHashes.has(tokenHash)) {
+	if (cacheStore.revokedTokens.has(token) || cacheStore.revokedTokenHashes.has(tokenHash)) {
 		return true;
 	}
 	if (process.env.DENTAL_STATE_PERSISTENCE === "off") {
@@ -118,7 +211,7 @@ export async function isPortalTokenRevokedInDb(
 	};
 	const found = executor ? await runCheck(executor) : await withTenantReadCtx(organizationId, runCheck);
 	if (found) {
-		revokedPortalTokenHashes.add(tokenHash);
+		cacheStore.revokedTokenHashes.add(tokenHash);
 	}
 	return found;
 }
@@ -126,7 +219,9 @@ export async function isPortalTokenRevokedInDb(
 /**
  * Загружает активные (неистёкшие) SHA-256 хэши отозванных токенов портала из PostgreSQL при старте сервера
  */
-export async function hydrateRevokedPortalTokensFromDb(): Promise<number> {
+export async function hydrateRevokedPortalTokensFromDb(
+	cacheStore: PortalAuthCacheStore = defaultPortalAuthCacheStore,
+): Promise<number> {
 	if (process.env.DENTAL_STATE_PERSISTENCE === "off") {
 		return 0;
 	}
@@ -136,25 +231,12 @@ export async function hydrateRevokedPortalTokensFromDb(): Promise<number> {
 		now,
 	);
 	for (const hash of hashes) {
-		revokedPortalTokenHashes.add(hash);
+		cacheStore.revokedTokenHashes.add(hash);
 	}
 	return hashes.length;
 }
 
-// In-memory store for pending registration OTP codes (kept for backwards-compatibility in tests)
-export interface PendingRegistrationOtpEntry {
-	phoneSuffix: string;
-	rawPhone: string;
-	codeHash: string;
-	organizationId: string;
-	expiresAt: Date;
-	attemptCount: number;
-}
-
-export const pendingRegistrationOtpStore = new BoundedTtlMap<string, PendingRegistrationOtpEntry>({
-	maxEntries: 10_000,
-	ttlMs: 30 * 60 * 1000,
-});
+export const pendingRegistrationOtpStore = defaultPortalAuthCacheStore.pendingRegistrationOtp;
 
 export function getPendingRegistrationOtpKey(
 	phoneSuffix: string,
@@ -164,80 +246,32 @@ export function getPendingRegistrationOtpKey(
 }
 
 export function resetPortalRevokedTokensForTesting(): void {
-	revokedPortalTokens.clear();
-	revokedPortalTokenHashes.clear();
-	portalRevokedBeforeByPatient.clear();
-	pendingRegistrationOtpStore.clear();
-}
-
-interface PortalRateLimitWindow {
-	count: number;
-	resetAt: number;
-}
-
-const PORTAL_RATE_LIMIT_PRUNE_THRESHOLD = 128;
-const MAX_PORTAL_RATE_LIMIT_ENTRIES = 10_000;
-
-function pruneExpiredMapEntries(map: Map<string, PortalRateLimitWindow>, now: number): void {
-	for (const [key, entry] of map.entries()) {
-		if (entry.resetAt <= now) {
-			map.delete(key);
-		}
-	}
-}
-
-class BoundedPortalRateLimitMap extends Map<string, PortalRateLimitWindow> {
-	private isPruning = false;
-
-	override get(key: string): PortalRateLimitWindow | undefined {
-		if (!this.isPruning && this.size >= PORTAL_RATE_LIMIT_PRUNE_THRESHOLD) {
-			this.isPruning = true;
-			try {
-				pruneExpiredPortalRateLimits();
-			} finally {
-				this.isPruning = false;
-			}
-		}
-		return super.get(key);
-	}
-
-	override set(key: string, value: PortalRateLimitWindow): this {
-		if (!this.isPruning) {
-			this.isPruning = true;
-			try {
-				if (this.size >= PORTAL_RATE_LIMIT_PRUNE_THRESHOLD) {
-					pruneExpiredPortalRateLimits();
-				}
-				while (this.size >= MAX_PORTAL_RATE_LIMIT_ENTRIES && !this.has(key)) {
-					const oldestKey = this.keys().next().value;
-					if (oldestKey === undefined) break;
-					this.delete(oldestKey);
-				}
-			} finally {
-				this.isPruning = false;
-			}
-		}
-		return super.set(key, value);
-	}
+	defaultPortalAuthCacheStore.revokedTokens.clear();
+	defaultPortalAuthCacheStore.revokedTokenHashes.clear();
+	defaultPortalAuthCacheStore.revokedBeforeByPatient.clear();
+	defaultPortalAuthCacheStore.pendingRegistrationOtp.clear();
 }
 
 // Rate limiting & flood protection stores for OTP requests (10-minute window)
-export const otpIpRequestCounts: Map<string, { count: number; resetAt: number }> =
-	new BoundedPortalRateLimitMap();
-export const otpPhoneRequestCounts: Map<string, { count: number; resetAt: number }> =
-	new BoundedPortalRateLimitMap();
+export const otpIpRequestCounts: Map<string, PortalRateLimitEntry> =
+	defaultPortalAuthCacheStore.otpIpRequestCounts;
+export const otpPhoneRequestCounts: Map<string, PortalRateLimitEntry> =
+	defaultPortalAuthCacheStore.otpPhoneRequestCounts;
 
 /**
  * Удаляет просроченные записи счётчиков OTP rate-limit для защиты памяти от утечки.
  */
-export function pruneExpiredPortalRateLimits(now = Date.now()): void {
-	pruneExpiredMapEntries(otpIpRequestCounts, now);
-	pruneExpiredMapEntries(otpPhoneRequestCounts, now);
+export function pruneExpiredPortalRateLimits(
+	now = Date.now(),
+	cacheStore: PortalAuthCacheStore = defaultPortalAuthCacheStore,
+): void {
+	pruneExpiredMapEntries(cacheStore.otpIpRequestCounts, now);
+	pruneExpiredMapEntries(cacheStore.otpPhoneRequestCounts, now);
 }
 
 export function resetPortalOtpRateLimitsForTesting(): void {
-	otpIpRequestCounts.clear();
-	otpPhoneRequestCounts.clear();
+	defaultPortalAuthCacheStore.otpIpRequestCounts.clear();
+	defaultPortalAuthCacheStore.otpPhoneRequestCounts.clear();
 }
 
 /**
@@ -247,9 +281,10 @@ export function resetPortalOtpRateLimitsForTesting(): void {
 export async function extractPortalPatientFromRawToken(
 	token: string,
 	executor?: TenantDb,
+	cacheStore: PortalAuthCacheStore = defaultPortalAuthCacheStore,
 ): Promise<AuthenticatedPortalPatient | null> {
 	if (!token) return null;
-	if (revokedPortalTokens.has(token) || revokedPortalTokenHashes.has(hashPortalToken(token))) {
+	if (cacheStore.revokedTokens.has(token) || cacheStore.revokedTokenHashes.has(hashPortalToken(token))) {
 		return null;
 	}
 	const payload = verifyToken(token, authTokenSecret());
@@ -261,11 +296,11 @@ export async function extractPortalPatientFromRawToken(
 	) {
 		return null;
 	}
-	const revokedBefore = portalRevokedBeforeByPatient.get(payload.sub);
+	const revokedBefore = cacheStore.revokedBeforeByPatient.get(payload.sub);
 	if (revokedBefore && typeof payload.iat === "number" && payload.iat <= revokedBefore) {
 		return null;
 	}
-	if (await isPortalTokenRevokedInDb(token, payload.organizationId, executor)) {
+	if (await isPortalTokenRevokedInDb(token, payload.organizationId, executor, cacheStore)) {
 		return null;
 	}
 	return { patientId: payload.sub, organizationId: payload.organizationId };
@@ -274,11 +309,16 @@ export async function extractPortalPatientFromRawToken(
 export async function extractPortalPatient(
 	request: FastifyRequest,
 	executor?: TenantDb,
+	cacheStore?: PortalAuthCacheStore,
 ): Promise<AuthenticatedPortalPatient | null> {
 	const authHeader = request.headers.authorization;
 	if (!authHeader?.startsWith("Bearer ")) return null;
 	const token = authHeader.slice("Bearer ".length).trim();
-	return extractPortalPatientFromRawToken(token, executor);
+	const resolvedCacheStore =
+		cacheStore ??
+		getApiContainerForRequest(request)?.state.portalAuthCaches ??
+		defaultPortalAuthCacheStore;
+	return extractPortalPatientFromRawToken(token, executor, resolvedCacheStore);
 }
 
 export interface FoundPatientByPhone {
@@ -340,14 +380,23 @@ export async function findPatientsByPhone(
 			.limit(10);
 
 		return rows.map((r) => {
-			const adminProfile = (r.administrativeProfile as Record<string, unknown> | null) || {};
+			const adminProfile =
+				typeof r.administrativeProfile === "object" &&
+				r.administrativeProfile !== null &&
+				!Array.isArray(r.administrativeProfile)
+					? r.administrativeProfile
+					: null;
 			return {
 				id: r.id,
 				organizationId: r.organizationId,
 				fullName: r.fullName,
 				phone: r.phone,
 				birthDate: r.birthDate ?? undefined,
-				isFamilyHead: Boolean(adminProfile.isFamilyHead),
+				isFamilyHead: Boolean(
+					adminProfile && "isFamilyHead" in adminProfile
+						? Reflect.get(adminProfile, "isFamilyHead")
+						: false,
+				),
 			};
 		});
 	};
@@ -435,6 +484,7 @@ export async function findPendingRegistrationOtp(
 	phoneSuffix: string,
 	targetOrgId: string | undefined,
 	now: Date,
+	cacheStore: PortalAuthCacheStore = defaultPortalAuthCacheStore,
 ) {
 	const strictOrgId = await resolveStrictPortalOrganizationId(targetOrgId);
 	if (!strictOrgId) {
@@ -467,7 +517,7 @@ export async function findPendingRegistrationOtp(
 			id: dbPendingReg.id,
 		};
 	}
-	return pendingRegistrationOtpStore.get(
+	return cacheStore.pendingRegistrationOtp.get(
 		getPendingRegistrationOtpKey(phoneSuffix, strictOrgId),
 	);
 }

@@ -1,5 +1,8 @@
 import crypto from "node:crypto";
-import { generateLabGuestPortalToken } from "../portalModules/labPortalTokenSecurity.js";
+import {
+	generateLabGuestPortalToken,
+	type LabPortalTokenSecurityDeps,
+} from "../portalModules/labPortalTokenSecurity.js";
 import {
 	normalizeVitaShade,
 	VALID_FDI_TOOTH_NUMBERS,
@@ -28,6 +31,7 @@ export async function insertLabOrderInDb(
 	orgId: string,
 	data: CreateLabOrderInput,
 	currentUserId?: string | null,
+	securityDeps?: LabPortalTokenSecurityDeps,
 ): Promise<
 	| { kind: "patient_not_found"; order?: never }
 	| { kind: "doctor_not_found"; order?: never }
@@ -210,7 +214,7 @@ export async function insertLabOrderInDb(
 	}
 
 	const generatedOrderId = crypto.randomUUID();
-	const secureToken = generateLabGuestPortalToken(generatedOrderId, orgId);
+	const secureToken = generateLabGuestPortalToken(generatedOrderId, orgId, securityDeps);
 
 	const rawColor = data.colorVita || data.shadeCode || null;
 	const normalizedColor = rawColor ? normalizeVitaShade(rawColor) : "A2";

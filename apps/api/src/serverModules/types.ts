@@ -1,3 +1,5 @@
+import type { CreateApiContainerOverrides, DenteApiContainer } from "../di/types.js";
+
 /**
  * Опция маршрута, снимающая автоматическую обёртку обработчика в withTenantCtx.
  *
@@ -28,13 +30,15 @@ declare module "fastify" {
 }
 
 export interface CreateDenteApiAppOptions {
-	startTelegramWorker?: boolean;
-	startCommunicationWorker?: boolean;
+	startTelegramWorker?: boolean | undefined;
+	startCommunicationWorker?: boolean | undefined;
 	/** Фоновое выполнение переноса чужой базы. Тесты выключают, чтобы не гонять очередь. */
-	startMigrationWorker?: boolean;
-	startDaemonScheduler?: boolean;
+	startMigrationWorker?: boolean | undefined;
+	startDaemonScheduler?: boolean | undefined;
 	/** Фоновая очередь отправки подписанных СЭМД в РЭМД ЕГИСЗ Минздрава РФ. */
-	startEgiszWorker?: boolean;
+	startEgiszWorker?: boolean | undefined;
+	/** Явный DI-контейнер или overrides для изоляции зависимостей и политик. */
+	container?: DenteApiContainer | CreateApiContainerOverrides | undefined;
 }
 
 export type HttpErrorLike = {

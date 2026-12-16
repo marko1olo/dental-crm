@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import { getApiContainerForFastify } from "../../di/createApiContainer.js";
+import type { DenteApiContainer } from "../../di/types.js";
 import {
 	generatedDocuments,
 	patientInvoices,
@@ -30,12 +32,14 @@ export interface SberbankPayGatewayClient {
 
 export interface RegisterSberbankPayRouteOptions {
 	createClient?: (() => SberbankPayGatewayClient) | undefined;
+	container?: DenteApiContainer | undefined;
 }
 
 export async function registerSberbankPayRoute(
 	app: FastifyInstance,
 	options?: RegisterSberbankPayRouteOptions,
 ): Promise<void> {
+	const container = options?.container ?? getApiContainerForFastify(app);
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/sberbank/pay",
@@ -78,6 +82,9 @@ export async function registerSberbankPayRoute(
 
 			const returnUrl = resolveSberReturnUrl(
 				typeof request.headers.origin === "string" ? request.headers.origin : undefined,
+				container
+					? { allowLocalhostFallback: container.policies.allowSberLocalhostReturnUrl }
+					: undefined,
 			);
 			if (!returnUrl) {
 				request.log.error("Sberbank payment returnUrl (APP_URL / Origin) is not configured");

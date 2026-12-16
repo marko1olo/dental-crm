@@ -9,8 +9,14 @@ export {
 	setupProxyAndTunnels,
 	resolveLanTlsServerConfig,
 	startLanTlsServer,
+	createApiContainer,
+	getApiContainerForFastify,
 } from "./serverModules/index.js";
 export type * from "./serverModules/types.js";
+export type {
+	CreateApiContainerOverrides,
+	DenteApiContainer,
+} from "./serverModules/index.js";
 
 if (
 	process.argv[1] &&

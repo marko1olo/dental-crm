@@ -1,0 +1,26 @@
+export {
+	attachApiContainerToFastify,
+	createApiContainer,
+	createSystemClock,
+	getApiContainerForFastify,
+	getApiContainerForRequest,
+	isDenteApiContainer,
+} from "./createApiContainer.js";
+export type {
+	AddressSuggestPort,
+	AddressSuggestResponse,
+	AuditServicePort,
+	CreateApiContainerOverrides,
+	DenteApiContainer,
+	DenteApiRuntimePolicies,
+	DomainEventBus,
+	EphemeralSecretSlot,
+	KktTransportPort,
+	MediaStorageDriver,
+	OutboxDispatcherPort,
+	PortalAuthCacheStore,
+	PortalRateLimitEntry,
+	SealedAiGatewayPort,
+	SystemClock,
+	VerifyStaffSessionFn,
+} from "./types.js";

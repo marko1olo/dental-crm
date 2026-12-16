@@ -5,7 +5,10 @@ import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { labItems, labOrderEvents, labOrders } from "../../../db/schema.js";
 import { isPermittedLabStatusTransition } from "../ordersCrudModules/labOrderStatusTransitions.js";
-import { generateLabGuestPortalToken } from "../portalModules/labPortalTokenSecurity.js";
+import {
+	generateLabGuestPortalToken,
+	type LabPortalTokenSecurityDeps,
+} from "../portalModules/labPortalTokenSecurity.js";
 import { mapStageOrStatusToMilestone } from "../types.js";
 import type { LabOrderPatchBody } from "./labOrderPatchSchema.js";
 
@@ -28,6 +31,7 @@ export async function executeLabOrderPatchTx(
 	id: string,
 	body: LabOrderPatchBody,
 	targetStatus: LabOrderStatus | undefined,
+	securityDeps?: LabPortalTokenSecurityDeps,
 ): Promise<PatchDbResult> {
 	const [currentOrder] = await tx
 		.select()
@@ -64,7 +68,7 @@ export async function executeLabOrderPatchTx(
 		// Для ЗТЛ: при браке лаборатории — 0 ₽, при гарантии клиники — стандартная себестоимость ЗТЛ
 		const satelliteLabCostKopecks = liabilityType === "lab_defect" ? 0n : (currentOrder.labCostKopecks ?? 0n);
 		const satelliteOrderNumber = currentOrder.orderNumber ? `${currentOrder.orderNumber}-РЕМ` : "ЗТЛ-РЕМ";
-		const satelliteToken = generateLabGuestPortalToken(satelliteOrderId, orgId);
+		const satelliteToken = generateLabGuestPortalToken(satelliteOrderId, orgId, securityDeps);
 
 		const effectiveDueDate = body.dueDate !== undefined ? body.dueDate : body.deliveryDate;
 		let parsedDueDate: Date | null = null;

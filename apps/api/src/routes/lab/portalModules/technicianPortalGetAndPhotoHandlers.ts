@@ -3,13 +3,32 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
 import { withTenantWriteCtx } from "../../../db/rls.js";
+import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import { getLabOrderByToken } from "../../../db/labQuery.js";
 import { labOrders } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import {
+	type LabPortalTokenSecurityDeps,
 	sanitizeClinicalNotesForTechnician,
 	validateLabGuestPortalToken,
 } from "./labPortalTokenSecurity.js";
+
+function readSingleHeader(request: FastifyRequest, key: string): string | undefined {
+	const value = request.headers?.[key];
+	if (typeof value === "string") return value;
+	if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+	return undefined;
+}
+
+function resolveLabSecurityDeps(request: FastifyRequest): LabPortalTokenSecurityDeps | undefined {
+	const container = getApiContainerForRequest(request);
+	if (!container) return undefined;
+	return {
+		allowEphemeralSecret: container.policies.allowEphemeralLabPortalSecret,
+		ephemeralSecretCache: container.state.labPortalEphemeralSecret,
+		clock: container.clock,
+	};
+}
 
 function formatPatientInitials(fullName?: string | null, fallbackId?: string): string {
 	if (!fullName || !fullName.trim()) {
@@ -51,7 +70,11 @@ export async function handleGetPortalOrder(
 			});
 		}
 
-		const tokenCheck = validateLabGuestPortalToken(token, order.createdAt);
+		const tokenCheck = validateLabGuestPortalToken(
+			token,
+			order.createdAt,
+			resolveLabSecurityDeps(request),
+		);
 		if (!tokenCheck.valid) {
 			return reply.code(tokenCheck.expired ? 403 : 401).send({
 				error: tokenCheck.expired ? "TokenExpired" : "InvalidToken",
@@ -102,9 +125,9 @@ export async function handlePostPortalOrderPhoto(
 	const token = readPortalToken(request);
 
 	const rawIdempotencyKey =
-		(request.headers?.["idempotency-key"] as string | undefined) ??
-		(request.headers?.["x-idempotency-key"] as string | undefined) ??
-		(request.headers?.["Idempotency-Key"] as string | undefined);
+		readSingleHeader(request, "idempotency-key") ??
+		readSingleHeader(request, "x-idempotency-key") ??
+		readSingleHeader(request, "Idempotency-Key");
 
 	let idempotencyKey = rawIdempotencyKey?.trim();
 	if (!idempotencyKey) {
@@ -143,7 +166,11 @@ export async function handlePostPortalOrderPhoto(
 			});
 		}
 
-		const tokenCheck = validateLabGuestPortalToken(token, order.createdAt);
+		const tokenCheck = validateLabGuestPortalToken(
+			token,
+			order.createdAt,
+			resolveLabSecurityDeps(request),
+		);
 		if (!tokenCheck.valid) {
 			return reply.code(tokenCheck.expired ? 403 : 401).send({
 				error: tokenCheck.expired ? "TokenExpired" : "InvalidToken",
@@ -165,7 +192,8 @@ export async function handlePostPortalOrderPhoto(
 				);
 		});
 
-		wsBroker.broadcastToOrganization(order.organizationId, {
+		const eventBus = getApiContainerForRequest(request)?.infra.eventBus ?? wsBroker;
+		eventBus.broadcastToOrganization(order.organizationId, {
 			type: "LAB_ORDER_UPDATED",
 			payload: {
 				patientId: order.patientId,

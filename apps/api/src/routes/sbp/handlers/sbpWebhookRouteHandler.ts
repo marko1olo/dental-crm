@@ -1,5 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import { verifyAndResolveAcquiringWebhook } from "../../sberbankRoutes/acquiringWebhookSecurity.js";
+import type { LocateSbpWebhookOptions } from "../sbpWebhookContext.js";
 import {
 	locateSbpWebhookContext,
 	processSbpWebhookTransaction,
@@ -13,7 +15,9 @@ import {
 export async function handleSbpWebhook(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	options?: LocateSbpWebhookOptions,
 ): Promise<void> {
+	const container = getApiContainerForRequest(request);
 	const verified = await verifyAndResolveAcquiringWebhook(
 		request,
 		reply,
@@ -22,7 +26,10 @@ export async function handleSbpWebhook(
 	if (!verified.ok) return;
 	const { orderId: operationId, payload } = verified;
 
-	const targetContext = await locateSbpWebhookContext(operationId, payload);
+	const targetContext = await locateSbpWebhookContext(operationId, payload, {
+		allowPayloadFallback:
+			options?.allowPayloadFallback ?? container?.policies.allowSbpPayloadFallback,
+	});
 
 	if (!targetContext || !targetContext.organizationId) {
 		return reply.status(404).send({
