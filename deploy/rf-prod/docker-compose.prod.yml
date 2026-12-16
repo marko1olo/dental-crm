@@ -17,7 +17,13 @@ services:
   # CADDY EDGE REVERSE PROXY (AUTO TLS RU DNS-01, STRICT CSP, SSE flush_interval -1)
   # ----------------------------------------------------------------------------
   caddy:
-    image: caddy:2.9-alpine
+    # S61/D6: stock caddy:2.9-alpine lacks the dns.providers.selectel/timeweb
+    # modules required by the wildcard DNS-01 issuer in the Caddyfile. Build the
+    # custom edge image with both RU DNS modules baked in.
+    build:
+      context: ./caddy
+      dockerfile: Dockerfile
+    image: ${DENTE_CADDY_IMAGE:-dente-caddy-dns:rf-prod}
     container_name: dente-rf-caddy
     restart: unless-stopped
     read_only: true
