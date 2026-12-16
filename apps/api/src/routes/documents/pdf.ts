@@ -1,4 +1,8 @@
-import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
+import {
+	formatDateKeyInTimeZone,
+	resolveValidIanaTimeZone,
+	type LegalSignatureClass,
+} from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -47,22 +51,28 @@ const documentPdfQuerySchema = z
 	})
 	.strict();
 
-function resolveLegalSignatureClass(
+export function resolveLegalSignatureClass(
 	value: string | null | undefined,
-):
-	| "pep_63fz_sms"
-	| "pep_63fz_portal"
-	| "ukep_63fz_crypto"
-	| "handwritten_paper_scan" {
-	if (
-		value === "pep_63fz_sms" ||
-		value === "pep_63fz_portal" ||
-		value === "ukep_63fz_crypto" ||
-		value === "handwritten_paper_scan"
-	) {
-		return value;
+): LegalSignatureClass {
+	switch (value) {
+		case "pep_63fz_sms":
+		case "pep_63fz_portal":
+		case "pep_esia_10fz":
+		case "ukep_63fz_crypto":
+		case "une_63fz_crypto":
+		case "handwritten_paper_scan":
+		case "touch_vector_advisory":
+			return value;
+		default:
+			// Юридический атрибут документа: неизвестное/повреждённое значение —
+			// громкий 422, а не молчаливая подмена «SMS-подписью» на печатной форме.
+			throw new MedLegalDomainError(
+				422,
+				"unknown_legal_signature_class",
+				`Неизвестный класс юридической подписи документа «${value ?? "—"}»: печатная форма с печатью не выдаётся.`,
+				{ legalSignatureClass: value ?? null },
+			);
 	}
-	return "pep_63fz_sms";
 }
 
 export function buildPdfContentDispositionHeader(
