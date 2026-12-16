@@ -195,6 +195,24 @@ jobs:
       - name: check:env-contract
         run: npm run check:env-contract
 
+      # МАШИННЫЕ ГЕЙТЫ КАНОНА (S61/D4). check:backend-rot (AST-допрос бэкенда:
+      # TX/RLS/auth/таймзоны, 25 правил), check:doors (страж единых точек входа
+      # и защиты мутаций) и audit:dice (Монте-Карло аудит по абзацам кода) были
+      # написаны и мерились локально, но не вызывались НИ ОДНИМ workflow —
+      # класс «маршрут объявлен, но не подключён» из ci.yml применялся к самим
+      # гейтам. Подключены БЛОКИРУЮЩИМИ: локальный замер 2026-12-16 на main —
+      # все три EXIT=0 (rot: 4037 файлов / 9с; doors: EXIT 0; dice: 200 сэмплов
+      # / 0 дефектов / ~35с). Если гейт красный — чинить дефект, а не снимать
+      # шаг: храповик, а не тишина.
+      - name: check:backend-rot
+        run: npm run check:backend-rot
+
+      - name: check:doors
+        run: npm run check:doors
+
+      - name: audit:dice
+        run: npm run audit:dice
+
       # МЁРТВЫЙ ЛИТЕРАЛ ПОВЕРХ ЖИВОГО МОДУЛЯ. `useAppLogic` собирает возвращаемый
       # объект из раскрытий доменных модулей (`...imagingQueries` и ещё 23),
       # а ниже перечисляет отдельные свойства. В литерале объекта JavaScript
