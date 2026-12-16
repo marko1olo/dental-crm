@@ -1,5 +1,6 @@
 import type { NetworkState } from "./utils/networkConnectivity";
 import { NetworkStatusIndicator } from "./components/sync/NetworkStatusIndicator";
+import { DenteButton } from "./components/ui/index.js";
 
 export interface WorkspaceContinuityStripProps {
 	browserContinuityCritical: boolean;
@@ -116,20 +117,40 @@ export function WorkspaceContinuityStrip({
 			{/* Right: Compact sync trigger */}
 			<div className="workspace-continuity-actions">
 				{pendingMutationCount > 0 && onClearMutations ? (
-					<button
-						className="workspace-continuity-btn workspace-continuity-btn--clear"
+					<DenteButton
+						className="workspace-continuity-btn workspace-continuity-btn--clear font-semibold"
 						type="button"
+						variant="ghost"
+						size="sm"
+						style={{
+							background: "rgba(245, 158, 11, 0.15)",
+							borderColor: "rgba(245, 158, 11, 0.4)",
+							color: "#78350f",
+							height: "22px",
+							minHeight: "22px",
+							padding: "0 8px",
+						}}
 						onClick={onClearMutations}
 						title="Очистить очередь офлайн-мутаций"
 						data-testid="btn-clear-mutations"
 					>
 						Очистить очередь
-					</button>
+					</DenteButton>
 				) : null}
 				{pendingMutationCount > 0 && onSyncMutations ? (
-					<button
-						className="workspace-continuity-btn"
+					<DenteButton
+						className="workspace-continuity-btn font-semibold"
 						type="button"
+						variant="ghost"
+						size="sm"
+						style={{
+							background: "rgba(245, 158, 11, 0.15)",
+							borderColor: "rgba(245, 158, 11, 0.4)",
+							color: "#78350f",
+							height: "22px",
+							minHeight: "22px",
+							padding: "0 8px",
+						}}
 						onClick={onSyncMutations}
 						disabled={isSyncingMutations}
 						title={
@@ -149,12 +170,22 @@ export function WorkspaceContinuityStrip({
 							: !effectiveOnline
 								? "Синхронизировать принудительно"
 								: "Синхронизировать"}
-					</button>
+					</DenteButton>
 				) : null}
 				{pendingVisitSaveCount ? (
-					<button
-						className="workspace-continuity-btn"
+					<DenteButton
+						className="workspace-continuity-btn font-semibold"
 						type="button"
+						variant="ghost"
+						size="sm"
+						style={{
+							background: "rgba(245, 158, 11, 0.15)",
+							borderColor: "rgba(245, 158, 11, 0.4)",
+							color: "#78350f",
+							height: "22px",
+							minHeight: "22px",
+							padding: "0 8px",
+						}}
 						onClick={onFlushVisit}
 						disabled={isPendingVisitSyncing}
 						title={
@@ -170,7 +201,7 @@ export function WorkspaceContinuityStrip({
 						}
 					>
 						{isPendingVisitSyncing ? "Отправляю..." : "Отправить приемы"}
-					</button>
+					</DenteButton>
 				) : null}
 				<NetworkStatusIndicator compact />
 			</div>

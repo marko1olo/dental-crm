@@ -10,6 +10,7 @@ import {
 	serverParsesDictation,
 } from "./lib/panelStateText";
 import { logger } from "./utils/logger";
+import { DenteButton } from "./components/ui/index.js";
 
 /**
  * SmartParsePreview.tsx — Компонент предпросмотра результатов голосового ввода
@@ -423,13 +424,14 @@ export function SmartParsePreview({
 							<CheckCircle2 className="w-4 h-4 text-emerald-500" />
 							Результат распознавания
 						</h4>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={onClose}
-							className="text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
-						>
-							<X className="w-4 h-4" />
-						</button>
+							className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							leftIcon={<X className="h-4 w-4" />}
+						/>
 					</div>
 
 					<div className="p-4">
@@ -443,36 +445,43 @@ export function SmartParsePreview({
 					</div>
 
 					<div className="bg-[var(--paper-soft)] p-3 border-t border-[var(--line)] flex gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
+							clinicalAutonomy={false}
 							onClick={() =>
 								internalData && onApply(internalData)
 							}
 							disabled={isAiLoading || !internalData}
-							className="flex-1 bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium text-sm py-2 px-3 rounded-lg transition-colors flex justify-center items-center gap-1.5 shadow-sm"
+							className="flex-1 shadow-sm"
+							leftIcon={<Check className="h-4 w-4" />}
 						>
-							<Check className="w-4 h-4" />
 							Применить
-						</button>
+						</DenteButton>
 						{serverParsesDictation(type) && (
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="md"
 								onClick={handleAiParse}
 								disabled={isAiLoading}
-								className="flex-1 bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-sm py-2 px-3 rounded-lg transition-colors flex justify-center items-center gap-1.5 border border-[var(--line)]"
+								className="flex-1"
+								leftIcon={<Zap className="h-4 w-4" />}
 							>
-								<Zap className="w-4 h-4" />
 								ИИ-Анализ
-							</button>
+							</DenteButton>
 						)}
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={onManual}
 							disabled={isAiLoading}
-							className="flex-1 bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] disabled:opacity-40 text-[var(--ink)] font-medium text-sm py-2 px-3 rounded-lg transition-colors"
+							className="flex-1"
 						>
 							Вручную
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 	);

@@ -2,6 +2,7 @@ import type { Dashboard } from "@dental/shared";
 import { ChevronDown, ChevronUp, ClipboardList } from "lucide-react";
 import React, { useState } from "react";
 import { FinanceTaxDeductionCard } from "./components/finance/FinanceTaxDeductionCard";
+import { DenteButton } from "./components/ui/index.js";
 
 type TreatmentPlanScenario = Dashboard["treatmentPlanScenarios"][number];
 type ServiceCatalogItem = Dashboard["serviceCatalog"][number];
@@ -195,23 +196,21 @@ export function FinancePlanningOverview({
 								{(scenarios ?? []).length}
 							</span>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							className="secondary-button button-sm"
 							style={{ display: "flex", alignItems: "center", gap: "4px" }}
 							onClick={() => setShowScenarios(!showScenarios)}
+							rightIcon={
+								showScenarios ? <ChevronUp size={16} /> : <ChevronDown size={16} />
+							}
 						>
-							{showScenarios ? (
-								<>
-									Скрыть <ChevronUp size={16} />
-								</>
-							) : (
-								<>
-									Показать {(scenarios ?? []).length} варианта{" "}
-									<ChevronDown size={16} />
-								</>
-							)}
-						</button>
+							{showScenarios
+								? "Скрыть"
+								: `Показать ${(scenarios ?? []).length} варианта`}
+						</DenteButton>
 					</div>
 					{showScenarios && (
 						<div className="plan-scenario-grid">
@@ -299,9 +298,9 @@ export function ServiceCatalogStrip({
 							: "Каталог услуг пока не заполнен. Настроить прейскурант может руководитель клиники в разделе «Настройки»."}
 					</p>
 					{canManagePrices && (
-						<button className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg" type="button" onClick={onGoToPrices}>
+						<DenteButton variant="secondary" size="md" className="secondary-button" type="button" onClick={onGoToPrices}>
 							Открыть прайс
-						</button>
+						</DenteButton>
 					)}
 				</article>
 			)}
