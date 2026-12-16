@@ -1,4 +1,7 @@
 import React from "react";
+import { hasPermission } from "@dental/shared";
+import { buildClinicHashUrl } from "./router/routeResolver";
+import { viewFromHash } from "./utils/routeUtils";
 import { useDoctorShiftData } from "./components/shift";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { useIsMobile } from "./hooks/useIsMobile";
@@ -20,22 +23,25 @@ export type { ShiftViewProps, CockpitPatient, CockpitPatientInsight, PatientCock
 
 export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 	const logicContext = useAppLogicContext();
-	const props = { ...logicContext, ...rawProps } as ReturnType<typeof useAppLogicContext> & ShiftViewProps;
+	// S47/8be: слепой каст слияния снесён. rawProps — переопределения поверх
+	// контекста; компонент читает только поля, которые он реально потребляет.
+	const props: ShiftViewProps = { ...logicContext, ...rawProps };
 	const { visibleRecommendedActions, recommendedActionPriorityLabels, staffRoleLabels, dashboard, activeQueueRole, setError, mostLoadedResource, setSelectedPatientId, forceMobile } = props;
 	const detectedMobile = useIsMobile(768);
 	const isMobile = forceMobile ?? detectedMobile;
 	const userRole = props.selectedWorkspaceRole || "doctor";
 	const userRoleStr: string = String(userRole);
 	const clinicMode = dashboard?.clinicSettings?.profile?.mode;
+	// S47/8bo: RBAC через канонический hasPermission (матрица @dental/shared,
+	// право finance.cashier_operations) — образец VisitBillingActionsFooter.
+	// Захардкоженный список строк ролей снесён: новая роль больше не теряет
+	// доступ молча.
 	const isSoloMode = clinicMode === "solo_doctor";
 	const canUseCashier =
 		isSoloMode ||
-		userRoleStr === "solo_doctor" ||
-		userRoleStr === "administrator" ||
-		userRoleStr === "senior_admin" ||
-		userRoleStr === "registrar" ||
-		userRoleStr === "cashier" ||
-		userRoleStr === "accountant";
+		hasPermission(userRoleStr, "finance.cashier_operations", "full", {
+			isSoloDoctor: isSoloMode || userRoleStr === "solo_doctor",
+		});
 	const filteredRecommendedActions = Array.isArray(visibleRecommendedActions)
 		? visibleRecommendedActions.filter((action) => {
 				const haystack = `${action.id} ${action.title} ${action.detail} ${action.section} ${action.source} ${action.actionLabel}`.toLowerCase();
@@ -93,8 +99,10 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 			isQueueBoardModalOpen={c.isQueueBoardModalOpen}
 			onCloseQueueBoardModal={() => {
 				c.setIsQueueBoardModalOpen(false);
-				if (typeof window !== "undefined" && (window.location.hash.toLowerCase() === "#queue" || window.location.hash.toLowerCase() === "#/queue")) {
-					window.location.hash = "shift";
+				// S47/8aq: возврат на смену через канонический URL-кодек —
+				// без ручного присваивания location.hash мимо routeResolver.
+				if (typeof window !== "undefined" && viewFromHash(window.location.hash) === "shift" && (window.location.hash.toLowerCase() === "#queue" || window.location.hash.toLowerCase() === "#/queue")) {
+					window.location.hash = buildClinicHashUrl({ view: "shift" });
 				}
 			}}
 			todayAppointments={shiftData.todayAppointments}
@@ -116,10 +124,18 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 				shiftStats={shiftData.shiftStats}
 				mobileAppointments={[...shiftData.mobileAppointments]}
 				onSelectAppointment={(appId) => { props.onSelectAppointment?.(appId); }}
-				onOpenPatientEmk={(patientId) => { setSelectedPatientId?.(patientId); window.location.hash = "emk"; }}
+				onOpenPatientEmk={(patientId) => {
+					setSelectedPatientId?.(patientId);
+					// S47/8aq: единый URL-кодек сохраняет patientId в deep-link.
+					window.location.hash = buildClinicHashUrl({ view: "visit", entityId: patientId });
+				}}
 				onOpenCashCheckout={(patientId) => {
 					setSelectedPatientId?.(patientId);
-					window.location.hash = canUseCashier ? "invoices" : "visit";
+					// S47/8aq: касса/приём через канонический кодек с patientId.
+					window.location.hash = buildClinicHashUrl({
+						view: canUseCashier ? "finance" : "visit",
+						entityId: patientId,
+					});
 				}}
 				modalsNode={modalsNode}
 				userRole={userRole}
