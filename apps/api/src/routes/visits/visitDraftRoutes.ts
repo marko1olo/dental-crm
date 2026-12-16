@@ -81,18 +81,6 @@ export function registerVisitDraftRoutes(app: FastifyInstance) {
 		handler: async ({ tx, principal, organizationId, request, reply }) =>
 			handleCompleteVisit(principal, organizationId, tx, request, reply),
 	});
-	// Retained temporarily alongside /api/visits/:visitId/complete because apps/web
-	// (visitCompletionPipeline.ts) still calls both URLs sequentially.
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/v1/visits/:visitId/complete",
-		permission: "clinical.write",
-		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
-		idempotency: "optional_header",
-		schema: visitMutationRouteSchema,
-		handler: async ({ tx, principal, organizationId, request, reply }) =>
-			handleCompleteVisit(principal, organizationId, tx, request, reply),
-	});
 
 	registerVisitHygieneRoutes(app);
 	registerVisitPerioRoutes(app);
