@@ -33,9 +33,17 @@ const billingPaymentMutationSchema = {
 	},
 };
 
-const BILLING_AUTH_OPTIONS = {
+// Read endpoints may accept clinic tokens without a staff session.
+const BILLING_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
+} as const;
+
+// Money mutations (finance.write) must never pass through the admin-secret header
+// bypass: an audit record for a real money movement needs a real staff identity
+// (getRequestIdentity returns null on the bypass), so mutations keep the bypass off.
+const BILLING_MUTATION_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
 } as const;
 
 const billingInvoiceParamsSchema = z
@@ -49,7 +57,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		method: "GET",
 		path: "/api/billing/payments",
 		permission: "finance.read",
-		authOptions: BILLING_AUTH_OPTIONS,
+		authOptions: BILLING_READ_AUTH_OPTIONS,
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleGetBillingPayments(request, reply, { organizationId, tx }),
 	});
@@ -57,7 +65,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		method: "GET",
 		path: "/api/payments",
 		permission: "finance.read",
-		authOptions: BILLING_AUTH_OPTIONS,
+		authOptions: BILLING_READ_AUTH_OPTIONS,
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleGetBillingPayments(request, reply, { organizationId, tx }),
 	});
@@ -65,7 +73,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		method: "GET",
 		path: "/api/billing/invoices",
 		permission: "finance.read",
-		authOptions: BILLING_AUTH_OPTIONS,
+		authOptions: BILLING_READ_AUTH_OPTIONS,
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleGetBillingInvoices(request, reply, { organizationId, tx }),
 	});
@@ -79,7 +87,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 			method: "POST",
 			path,
 			permission: "finance.write",
-			authOptions: BILLING_AUTH_OPTIONS,
+			authOptions: BILLING_MUTATION_AUTH_OPTIONS,
 			idempotency: "domain_managed",
 			bodySchema: createPaymentSchema,
 			validationErrorCode: "BillingValidationError",
@@ -95,7 +103,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 			method: "POST",
 			path,
 			permission: "finance.write",
-			authOptions: BILLING_AUTH_OPTIONS,
+			authOptions: BILLING_MUTATION_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			paramsSchema: billingInvoiceParamsSchema,
 			validationErrorCode: "BillingValidationError",
@@ -109,7 +117,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		method: "GET",
 		path: "/api/billing/fiscal-queue/pending",
 		permission: "finance.read",
-		authOptions: BILLING_AUTH_OPTIONS,
+		authOptions: BILLING_READ_AUTH_OPTIONS,
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleFiscalQueueList(request, reply, { organizationId, tx }),
 	});
@@ -117,7 +125,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		method: "POST",
 		path: "/api/billing/fiscal-queue/:id/retry",
 		permission: "finance.write",
-		authOptions: BILLING_AUTH_OPTIONS,
+		authOptions: BILLING_MUTATION_AUTH_OPTIONS,
 		schema: billingPaymentMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalQueueRetry(request, reply),
 	});
@@ -125,7 +133,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		method: "POST",
 		path: "/api/billing/fiscal-queue/retry-all",
 		permission: "finance.write",
-		authOptions: BILLING_AUTH_OPTIONS,
+		authOptions: BILLING_MUTATION_AUTH_OPTIONS,
 		schema: billingPaymentMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalQueueRetryAll(request, reply),
 	});
