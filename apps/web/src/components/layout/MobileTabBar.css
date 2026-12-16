@@ -242,21 +242,21 @@
 	[data-theme="night"] .mobile-tab-item.active,
 	[data-theme="ocean"] .mobile-tab-item.active,
 	[data-theme="cyber_xray"] .mobile-tab-item.active {
-		color: var(--primary-text, var(--teal-text, #2dd4bf)) !important;
+		color: var(--primary-text, var(--teal-text, #0d9488)) !important;
 	}
 
 	[data-theme="dark"] .mobile-tab-item.active .mobile-tab-label,
 	[data-theme="night"] .mobile-tab-item.active .mobile-tab-label,
 	[data-theme="ocean"] .mobile-tab-item.active .mobile-tab-label,
 	[data-theme="cyber_xray"] .mobile-tab-item.active .mobile-tab-label {
-		color: var(--primary-text, var(--teal-text, #2dd4bf)) !important;
+		color: var(--primary-text, var(--teal-text, #0d9488)) !important;
 	}
 
 	[data-theme="dark"] .mobile-tab-item.active .mobile-tab-icon,
 	[data-theme="night"] .mobile-tab-item.active .mobile-tab-icon,
 	[data-theme="ocean"] .mobile-tab-item.active .mobile-tab-icon,
 	[data-theme="cyber_xray"] .mobile-tab-item.active .mobile-tab-icon {
-		stroke: var(--primary-text, var(--teal-text, #2dd4bf)) !important;
+		stroke: var(--primary-text, var(--teal-text, #0d9488)) !important;
 	}
 }
 

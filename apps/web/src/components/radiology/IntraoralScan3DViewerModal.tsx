@@ -201,7 +201,7 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 											fontSize: "11px",
 											padding: "2px 8px",
 											background: "rgba(13, 148, 136, 0.15)",
-											color: "#2dd4bf",
+											color: "var(--teal, #0d9488)",
 											borderRadius: "4px",
 											border: "1px solid rgba(13, 148, 136, 0.3)",
 											fontWeight: 600,

@@ -22,7 +22,7 @@ export function MobilePatientHeroInfo({
 	return (
 		<div className="flex items-start gap-3 min-w-0">
 			<div
-				className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[var(--teal,#0d9488)] to-cyan-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs ring-2 ring-[var(--teal,#0d9488)]/20"
+				className="w-11 h-11 rounded-2xl bg-[var(--primary)] text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs ring-2 ring-[var(--primary)]/20"
 				aria-hidden="true"
 			>
 				{initials}
@@ -48,7 +48,7 @@ export function MobilePatientHeroInfo({
 						</span>
 					) : upcomingAppointment && upcomingAppointment.startsAt ? (
 						<span
-							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold bg-[var(--teal-soft,#f0fdfa)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border border-[var(--teal,#0d9488)]/25"
+							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold bg-[var(--teal-soft,#f0fdfa)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/25"
 							data-testid="mobile-patient-upcoming-visit-badge"
 						>
 							<Clock size={11} className="shrink-0" />
@@ -58,7 +58,7 @@ export function MobilePatientHeroInfo({
 						</span>
 					) : upcomingAppointment ? (
 						<span
-							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold bg-[var(--teal-soft,#f0fdfa)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border border-[var(--teal,#0d9488)]/25"
+							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold bg-[var(--teal-soft,#f0fdfa)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/25"
 							data-testid="mobile-patient-upcoming-visit-badge"
 						>
 							<Clock size={11} className="shrink-0" />
