@@ -1,7 +1,7 @@
 import React from "react";
 import { CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
 import { money } from "../../../AppHelpers";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox, DenteInput } from "../../ui";
 
 export interface DoctorShiftCloseReconciliationCardProps {
 	readonly cashRub: number;
@@ -68,14 +68,14 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 						)}
 					</div>
 					<div className="flex items-center gap-1.5 mt-1">
-						<input
+						<DenteInput
 							id="counted-cash-input"
 							type="number"
 							min="0"
 							step="100"
 							value={countedCashRub}
 							onChange={(e) => onSetCountedCashRub(Number(e.target.value) || 0)}
-							className="w-full px-2 py-1 text-sm font-bold bg-[var(--paper,#ffffff)] border border-[var(--line,#cbd5e1)] rounded-md text-[var(--ink,#0f172a)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+							className="font-bold"
 							aria-label="Фактическая наличность в кассе"
 						/>
 						<span className="text-xs font-bold text-[var(--muted,#64748b)]">₽</span>
@@ -133,24 +133,16 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 			)}
 
 			<div className="pt-2 border-t border-[var(--line,#e2e8f0)] flex flex-wrap gap-4 text-xs">
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[var(--ink,#0f172a)] font-medium">
-					<input
-						type="checkbox"
-						checked={printZReport}
-						onChange={(e) => onSetPrintZReport(e.target.checked)}
-						className="rounded border-[var(--line,#cbd5e1)] text-[var(--primary)] focus:ring-[var(--primary)] w-4 h-4"
-					/>
-					<span>Снять Z-отчёт с закрытием смены</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[var(--ink,#0f172a)] font-medium">
-					<input
-						type="checkbox"
-						checked={printShiftSummary}
-						onChange={(e) => onSetPrintShiftSummary(e.target.checked)}
-						className="rounded border-[var(--line,#cbd5e1)] text-[var(--primary)] focus:ring-[var(--primary)] w-4 h-4"
-					/>
-					<span>Сформировать сводку смены врача</span>
-				</label>
+				<DenteCheckbox
+					label="Снять Z-отчёт с закрытием смены"
+					checked={printZReport}
+					onCheckedChange={onSetPrintZReport}
+				/>
+				<DenteCheckbox
+					label="Сформировать сводку смены врача"
+					checked={printShiftSummary}
+					onCheckedChange={onSetPrintShiftSummary}
+				/>
 			</div>
 		</div>
 	);

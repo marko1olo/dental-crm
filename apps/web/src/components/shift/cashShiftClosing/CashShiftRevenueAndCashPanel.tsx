@@ -9,7 +9,7 @@ import {
 	QrCode,
 	Wallet,
 } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSwitch } from "../../ui";
 import type { AcquiringReconciliationReport } from "../acquiringReconciliation.js";
 
 export interface CashShiftRevenueAndCashPanelProps {
@@ -147,18 +147,15 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 			</div>
 
 			<div className="flex items-center gap-3">
-				<div className="flex-1">
-					<label className="block text-xs text-[var(--ink-muted)] mb-1">
-						Фактическая наличность в кассе (₽)
-					</label>
-					<input
-						type="number"
-						min={0}
-						value={countedCashRub || ""}
-						onChange={(e) => onCountedCashChange(Number(e.target.value) || 0)}
-						className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-base md:text-sm font-mono font-medium tracking-tight tabular-nums text-[var(--ink)]"
-					/>
-				</div>
+				<DenteInput
+					containerClassName="flex-1 min-w-0"
+					label="Фактическая наличность в кассе (₽)"
+					type="number"
+					min={0}
+					value={countedCashRub || ""}
+					onChange={(e) => onCountedCashChange(Number(e.target.value) || 0)}
+					className="font-mono font-medium tabular-nums tracking-tight"
+				/>
 
 				<div className="pt-5 shrink-0">
 					{isCashMatched ? (
@@ -269,12 +266,13 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 			{encashmentOption === "retain_change" && (
 				<div className="flex items-center gap-2 pt-1">
 					<span className="text-xs text-[var(--ink-muted)] shrink-0">Сумма размена:</span>
-					<input
+					<DenteInput
 						type="number"
 						min={0}
 						value={changeFundRetainRub || ""}
 						onChange={(e) => onChangeFundRetainChange(Number(e.target.value) || 0)}
-						className="h-9 max-md:h-11 w-28 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-mono font-medium tracking-tight tabular-nums text-[var(--ink)]"
+						containerClassName="w-28 shrink-0"
+						className="font-mono font-medium tabular-nums tracking-tight"
 					/>
 					<span className="text-xs text-[var(--ink)]">₽</span>
 				</div>
@@ -287,15 +285,11 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 				<Printer className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 				Печать бумажного Z-отчёта на кассовом аппарате
 			</span>
-			<label className="relative inline-flex items-center cursor-pointer min-h-[44px] md:min-h-[36px]">
-				<input
-					type="checkbox"
-					checked={printZReport}
-					onChange={(e) => onPrintZReportChange(e.target.checked)}
-					className="sr-only peer"
-				/>
-				<div className="w-10 h-5 bg-[var(--line)] peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[var(--paper)] after:content-[''] after:absolute after:top-[12px] md:after:top-[8px] after:left-[2px] after:bg-[var(--paper)] after:border-[var(--line)] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--primary)]" />
-			</label>
+			<DenteSwitch
+				checked={printZReport}
+				onCheckedChange={onPrintZReportChange}
+				ariaLabel="Печать бумажного Z-отчёта на кассовом аппарате"
+			/>
 		</div>
 	</>
 );

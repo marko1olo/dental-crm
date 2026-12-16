@@ -11,12 +11,11 @@
  * - Integer Kopeck Math: Strict rubToKopecks/kopecksToRub without floating-point errors.
  */
 
-import React, { useState, useEffect, useId, useMemo, useRef } from "react";
-import { createPortal } from "react-dom";
-import { AlertTriangle, ShieldCheck, X, RefreshCw } from "lucide-react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { DenteButton, DenteSegmented } from "../ui";
+import { DenteButton, DenteSegmented, ResponsiveModalSurface } from "../ui";
 import {
 	reconcileAcquiringWithKkt,
 	type AcquiringTerminalTransaction,
@@ -75,7 +74,6 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 	onShiftClosed,
 }) => {
 	const cashierFullName = cashierFullNameProp || cashierName || "Администратор / Кассир";
-	const titleId = useId();
 
 	const [autoFetchedData, setAutoFetchedData] = useState<CashShiftAutoFetchedData | null>(null);
 	const needsAutoFetch = incomeCashRubProp === undefined;
@@ -193,15 +191,6 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 	}, [expectedCashInDrawer, initialChangeFundRub, isOpen]);
 
 	useEffect(() => {
-		if (!isOpen) return;
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape" && !isSubmitting) onClose();
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, onClose, isSubmitting]);
-
-	useEffect(() => {
 		if (!closedSuccessData || !isOpen) return;
 		const timer = setTimeout(() => {
 			onClose();
@@ -259,44 +248,55 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 		}
 	};
 
-	const modalNode = (
-		<div
-			className="fixed inset-0 z-[100] flex flex-col justify-end md:items-center md:justify-center bg-black/60 backdrop-blur-xs p-0 md:p-4 animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby={titleId}
-			data-testid="cash-shift-closing-modal"
-		>
-			<div className="w-full max-w-full md:max-w-xl lg:max-w-2xl rounded-t-[24px] md:rounded-2xl bg-[var(--paper,#ffffff)] border-t md:border border-[var(--line)] text-[var(--ink)] shadow-2xl overflow-hidden overflow-x-clip flex flex-col max-h-[92dvh] md:max-h-[90vh]">
-				{/* Apple HIG Drag Handle for Mobile */}
-				<div className="md:hidden flex justify-center pt-2.5 pb-1" aria-hidden="true">
-					<div className="w-9 h-1.5 rounded-full bg-[var(--line)]" />
-				</div>
+	const handleSurfaceClose = () => {
+		if (!isSubmitting) onClose();
+	};
 
-				{/* Header */}
-				<div className="min-h-14 py-2.5 px-6 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
-					<div className="min-w-0">
-						<h2 id={titleId} className="text-base font-semibold text-[var(--ink)] tracking-tight leading-snug">
-							Закрытие смены и Z-отчёт
-						</h2>
-						<p className="text-xs text-[var(--ink-muted)] leading-snug break-words">
-							{`Смена №${shiftNumber} • ${cashierFullName} • ${clinicLegalName}`}
-						</p>
-					</div>
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleSurfaceClose}
+			title="Закрытие смены и Z-отчёт"
+			subtitle={`Смена №${shiftNumber} • ${cashierFullName} • ${clinicLegalName}`}
+			size="lg"
+			testId="cash-shift-closing-modal"
+			footer={
+				<div className="flex w-full items-center justify-end gap-2 sm:gap-3">
 					<DenteButton
 						type="button"
-						variant="ghost"
-						size="sm"
+						variant="secondary"
 						onClick={onClose}
-						className="!px-2 max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
-						aria-label="Закрыть окно"
+						aria-busy={isSubmitting}
+						className="max-md:min-h-[44px]"
 					>
-						<X className="w-4 h-4 shrink-0" />
+						Отмена
+					</DenteButton>
+
+					<DenteButton
+						type="button"
+						variant="primary"
+						loading={isSubmitting}
+						onClick={handleExecuteCloseShift}
+						aria-busy={isSubmitting}
+						data-testid="btn-confirm-close-shift-z-report"
+						className="flex-1 sm:flex-initial max-md:min-h-[44px]"
+					>
+						{isSubmitting ? (
+							<>
+								<span className="hidden sm:inline">Закрытие смены и печать Z-отчёта...</span>
+								<span className="sm:hidden">Закрытие смены...</span>
+							</>
+						) : (
+							<>
+								<span className="hidden sm:inline">Закрыть смену и напечатать Z-отчёт</span>
+								<span className="sm:hidden">Закрыть смену и Z-отчёт</span>
+							</>
+						)}
 					</DenteButton>
 				</div>
-
-				{/* Body Content */}
-				<div className="p-4 md:p-6 pb-4 md:pb-6 flex-1 min-h-0 overflow-y-auto space-y-2.5 md:space-y-4 max-w-full">
+			}
+		>
+			<div className="space-y-2.5 md:space-y-4">
 					<DenteSegmented<"summary" | "terminal_marking">
 						value={closingSectionTab}
 						onChange={setClosingSectionTab}
@@ -382,51 +382,9 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 							<span>Смена №{shiftNumber} успешно закрыта! Z-отчёт сформирован.</span>
 						</div>
 					)}
-				</div>
-
-				{/* Footer with exactly 1 Primary CTA */}
-				<div
-					className="min-h-16 px-4 sm:px-6 py-2.5 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-end gap-2 sm:gap-3 shrink-0"
-					style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}
-				>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						onClick={onClose}
-						aria-busy={isSubmitting}
-						className="max-md:min-h-[44px]"
-					>
-						Отмена
-					</DenteButton>
-
-					<DenteButton
-						type="button"
-						variant="primary"
-						loading={isSubmitting}
-						onClick={handleExecuteCloseShift}
-						aria-busy={isSubmitting}
-						data-testid="btn-confirm-close-shift-z-report"
-						className="flex-1 sm:flex-initial max-md:min-h-[44px]"
-					>
-						{isSubmitting ? (
-							<>
-								<RefreshCw className="w-4 h-4 shrink-0 animate-spin" />
-								<span className="hidden sm:inline">Закрытие смены и печать Z-отчёта...</span>
-								<span className="sm:hidden">Закрытие смены...</span>
-							</>
-						) : (
-							<>
-								<span className="hidden sm:inline">Закрыть смену и напечатать Z-отчёт</span>
-								<span className="sm:hidden">Закрыть смену и Z-отчёт</span>
-							</>
-						)}
-					</DenteButton>
-				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(modalNode, document.body) : modalNode;
 };
 
 export default CashShiftClosingModal;

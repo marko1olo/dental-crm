@@ -19,7 +19,6 @@ import {
 	Layers,
 	FileText,
 	Plus,
-	X,
 } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -31,6 +30,7 @@ import {
 	DenteMoney,
 	DenteSegmented,
 	DenteVirtualTable,
+	ResponsiveModalSurface,
 } from "../ui";
 
 export interface CashShiftItem {
@@ -373,34 +373,29 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 
 			{/* Thermal Z/X Report Print Slip Modal */}
 			{activeShiftForPrint && (
-				<div
-					className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-					data-testid="shift-print-preview-modal"
-					role="dialog"
-					aria-modal="true"
+				<ResponsiveModalSurface
+					open={true}
+					onClose={() => setActiveShiftForPrint(null)}
+					title={
+						activeShiftForPrint.type === "Z"
+							? "Фискальный Z-отчёт"
+							: "Промежуточный X-отчёт"
+					}
+					size="sm"
+					testId="shift-print-preview-modal"
+					footer={
+						<DenteButton
+							type="button"
+							variant="primary"
+							onClick={() => window.print()}
+							data-testid="btn-execute-shift-print"
+							leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							Печать
+						</DenteButton>
+					}
 				>
-					<div className="w-full max-w-md bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-2xl overflow-hidden overflow-x-clip flex flex-col max-h-[90vh]">
-						{/* Header */}
-						<div className="h-14 px-6 flex items-center justify-between border-b border-[var(--line)] shrink-0">
-							<div className="flex items-center gap-2">
-								<FileText className="w-4 h-4 shrink-0 text-[var(--primary-text,var(--accent-text))]" aria-hidden="true" />
-								<span className="text-base font-semibold text-[var(--ink)]">
-									{activeShiftForPrint.type === "Z" ? "Фискальный Z-отчёт" : "Промежуточный X-отчёт"}
-								</span>
-							</div>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => setActiveShiftForPrint(null)}
-								aria-label="Закрыть"
-							>
-								<X className="w-4 h-4 shrink-0" aria-hidden="true" />
-							</DenteButton>
-						</div>
-
-						{/* Thermal Slip Body */}
-						<div className="p-6 overflow-y-auto space-y-4">
+					<div className="space-y-4">
 							<div
 								id="printable-shift-z-report"
 								className="p-4 rounded-xl bg-white text-slate-900 border border-dashed border-slate-300 font-mono text-xs space-y-2 select-text shadow-xs"
@@ -471,22 +466,8 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 									</span>
 								</div>
 							</div>
-						</div>
-
-						{/* Actions */}
-						<div className="h-16 px-6 flex items-center justify-end gap-3 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 shrink-0">
-							<DenteButton
-								type="button"
-								variant="primary"
-								onClick={() => window.print()}
-								data-testid="btn-execute-shift-print"
-								leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
-							>
-								<span>Печать</span>
-							</DenteButton>
-						</div>
 					</div>
-				</div>
+				</ResponsiveModalSurface>
 			)}
 		</div>
 	);

@@ -1,7 +1,7 @@
 import React from "react";
 import { Printer, X } from "lucide-react";
 import { money } from "../../../AppHelpers";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteRadioGroup } from "../../ui";
 
 export type CashOutMode = "full" | "keep_float" | "z_only";
 
@@ -54,25 +54,18 @@ export const MobileShiftCashOutSheet: React.FC<MobileShiftCashOutSheetProps> = (
 						<strong style={{ fontSize: "17px", fontWeight: 800, color: "var(--ink)" }}>{money(cashInDrawerRub)}</strong>
 					</div>
 
-					<div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-						<span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink)" }}>Сценарий закрытия смены:</span>
-						{scenarioOptions.map((opt) => (
-							<label
-								key={opt.mode}
-								style={{
-									display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", borderRadius: "10px",
-									background: cashOutMode === opt.mode ? "var(--teal-surface)" : "var(--paper)",
-									border: `1px solid ${cashOutMode === opt.mode ? "var(--primary)" : "var(--line)"}`, cursor: "pointer",
-								}}
-							>
-								<input type="radio" name="cashOutMode" checked={cashOutMode === opt.mode} onChange={() => setCashOutMode(opt.mode)} />
-								<div style={{ minWidth: 0 }}>
-									<strong style={{ display: "block", fontSize: "13.5px", color: "var(--ink)" }}>{opt.title}</strong>
-									<span style={{ fontSize: "11.5px", color: "var(--muted)" }}>{opt.desc(cashInDrawerRub)}</span>
-								</div>
-							</label>
-						))}
-					</div>
+					<DenteRadioGroup
+						variant="card"
+						name="cashOutMode"
+						label="Сценарий закрытия смены:"
+						value={cashOutMode}
+						onChange={setCashOutMode}
+						options={scenarioOptions.map((opt) => ({
+							value: opt.mode,
+							label: opt.title,
+							description: opt.desc(cashInDrawerRub),
+						}))}
+					/>
 
 					<div style={{ fontSize: "12px", color: "var(--muted)", padding: "8px 10px", borderRadius: "8px", background: "var(--paper-soft)", border: "1px solid var(--line-subtle)" }}>
 						Сверка эквайринга: Терминал {money(cardSumRub)} · СБП {money(sbpSumRub)}. Суммы сверены и готовы к закрытию.

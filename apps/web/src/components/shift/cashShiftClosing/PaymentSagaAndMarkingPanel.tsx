@@ -17,7 +17,7 @@ import {
 	ShieldCheck,
 	XCircle,
 } from "lucide-react";
-import { DenteButton, DenteInput, DenteSelect } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../../ui";
 import {
 	confirmPaymentSagaTerminalRequest,
 	fetchPatientsForShiftSaga,
@@ -471,12 +471,13 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 						</div>
 
 						<div className="flex flex-wrap items-center gap-2">
-							<textarea
+							<DenteTextarea
 								rows={1}
 								value={markingInput}
 								onChange={(e) => setMarkingInput(e.target.value)}
 								placeholder="Отсканируйте код маркировки (по одному в строке)"
-								className="flex-1 min-w-[180px] min-h-[44px] md:min-h-[36px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-mono text-[var(--ink)]"
+								containerClassName="flex-1 min-w-[180px]"
+								className="min-h-[44px] md:min-h-[36px] font-mono text-xs"
 								aria-label="Коды маркировки для проверки"
 							/>
 							<DenteButton

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteInput } from "../../ui";
 import type { DoctorShiftCompensationModel } from "./doctorShiftCloseTypes";
 
 export interface DoctorShiftCompensationInputsProps {
@@ -19,14 +20,15 @@ const Row: React.FC<{ label: string; value: number; onChange: (v: number) => voi
 	<div className="p-2.5 rounded-lg bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] flex items-center justify-between">
 		<span className="text-[var(--muted,#64748b)]">{label}</span>
 		<div className="flex items-center gap-1">
-			<input
+			<DenteInput
 				type="number"
 				min={min}
 				max={max}
 				step={step}
 				value={value}
 				onChange={(e) => onChange(Number(e.target.value) || 0)}
-				className={`${width} px-1.5 py-0.5 text-right font-bold bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#cbd5e1)] rounded text-xs`}
+				containerClassName={`${width} shrink-0`}
+				className="text-right font-bold"
 				aria-label={ariaLabel}
 			/>
 			<span className="text-[var(--muted,#64748b)]">{unit}</span>

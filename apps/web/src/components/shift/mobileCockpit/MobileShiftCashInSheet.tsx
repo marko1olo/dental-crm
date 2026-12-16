@@ -1,7 +1,7 @@
 import React from "react";
 import { Check, X } from "lucide-react";
 import { money } from "../../../AppHelpers";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 export interface MobileShiftCashInSheetProps {
 	readonly isOpen: boolean;
@@ -70,35 +70,36 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 						</div>
 					</div>
 
-					<div>
-						<label htmlFor="custom-cash-in-input" style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink)", display: "block", marginBottom: "6px" }}>
-							Сумма внесения в рублях:
-						</label>
-						<input
-							id="custom-cash-in-input"
-							type="number"
-							min="0"
-							step="100"
-							value={cashInAmount}
-							onChange={(e) => setCashInAmount(Number(e.target.value) || 0)}
-							className="w-full h-12 px-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-lg font-bold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-teal-500"
-						/>
-					</div>
+					<DenteInput
+						id="custom-cash-in-input"
+						label="Сумма внесения в рублях:"
+						type="number"
+						min="0"
+						step="100"
+						value={cashInAmount}
+						onChange={(e) => setCashInAmount(Number(e.target.value) || 0)}
+						className="font-bold"
+					/>
 
-					<div>
-						<span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink)", display: "block", marginBottom: "6px" }}>
-							Основание внесения:
-						</span>
-						<select
-							value={cashInReason}
-							onChange={(e) => setCashInReason(e.target.value)}
-							className="w-full h-11 px-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-sm text-[var(--ink)] focus:outline-none"
-						>
-							<option value="Разменная монета на начало смены">Разменная монета на начало смены</option>
-							<option value="Пополнение кассового ящика">Пополнение кассового ящика</option>
-							<option value="Возврат подотчетных сумм">Возврат подотчетных сумм</option>
-						</select>
-					</div>
+					<DenteSelect
+						label="Основание внесения:"
+						value={cashInReason}
+						onChange={setCashInReason}
+						options={[
+							{
+								value: "Разменная монета на начало смены",
+								label: "Разменная монета на начало смены",
+							},
+							{
+								value: "Пополнение кассового ящика",
+								label: "Пополнение кассового ящика",
+							},
+							{
+								value: "Возврат подотчетных сумм",
+								label: "Возврат подотчетных сумм",
+							},
+						]}
+					/>
 				</div>
 
 				<div className="mobile-shift-sheet-footer">

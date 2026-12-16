@@ -17,7 +17,7 @@ import {
 	RefreshCw,
 } from "lucide-react";
 import { kopecksToRub } from "@dental/shared";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox, DenteInput } from "../../ui";
 import { formatKopecksToRub } from "../shiftCatalogData";
 
 export interface ShiftDrawerActionsProps {
@@ -73,18 +73,15 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 				</div>
 
 				<div className="flex items-center gap-3">
-					<div className="flex-1">
-						<label className="block text-[11px] text-[var(--muted)] mb-1">
-							Фактическая наличность в кассе (₽)
-						</label>
-						<input
-							type="number"
-							min={0}
-							value={countedCashRub || ""}
-							onChange={(e) => setCountedCashRub(Number(e.target.value) || 0)}
-							className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-sm font-bold text-[var(--ink)]"
-						/>
-					</div>
+					<DenteInput
+						containerClassName="flex-1 min-w-0"
+						label="Фактическая наличность в кассе (₽)"
+						type="number"
+						min={0}
+						value={countedCashRub || ""}
+						onChange={(e) => setCountedCashRub(Number(e.target.value) || 0)}
+						className="font-bold"
+					/>
 
 					<div className="pt-5 shrink-0">
 						{isCashMatched ? (
@@ -173,12 +170,13 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 						<span className="text-xs text-[var(--muted)] shrink-0">
 							Сумма размена:
 						</span>
-						<input
+						<DenteInput
 							type="number"
 							min={0}
 							value={retainedChangeRub || ""}
 							onChange={(e) => setRetainedChangeRub(Number(e.target.value) || 0)}
-							className="min-h-[36px] w-28 px-2 py-1 rounded-lg border border-[var(--line)] text-xs font-bold"
+							containerClassName="w-28 shrink-0"
+							className="font-bold"
 						/>
 						<span className="text-xs text-[var(--ink)]">₽</span>
 					</div>
@@ -210,15 +208,11 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 						</DenteButton>
 					</div>
 
-					<label className="flex items-center gap-2 text-xs font-medium text-[var(--ink)] cursor-pointer select-none">
-						<input
-							type="checkbox"
-							checked={printZReport}
-							onChange={(e) => setPrintZReport(e.target.checked)}
-							className="w-4 h-4 accent-[var(--primary)] cursor-pointer rounded"
-						/>
-						<span>Печать бумажного Z-отчёта</span>
-					</label>
+					<DenteCheckbox
+						label="Печать бумажного Z-отчёта"
+						checked={printZReport}
+						onCheckedChange={setPrintZReport}
+					/>
 				</div>
 			</div>
 		</div>
