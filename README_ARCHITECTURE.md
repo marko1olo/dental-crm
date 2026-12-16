@@ -29,7 +29,7 @@ The platform is a full-stack dental practice and imaging system built with **Rea
 
 - **[`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)** — execution order, monotonic DDL queue (`0347+` next above `0346` in `main`), active pipeline, SSOT owners, acceptance rules.
 - **[`08_RELEASE_MASTERPLAN_42_WAVES.md`](.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md)** — 67 release waves across 14 engineering volumes (`08A..08P`) with per-echelon tracking.
-- **[`07_HYDROGEN_READY_TASK_CARDS.md`](.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)** — self-contained task cards `H-1..H-62`.
+- **[`07_HYDROGEN_READY_TASK_CARDS.md`](.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)** — self-contained task cards `H-1..H-68`.
 - **[`05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md`](.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md)** — backend route topology & client wiring audit.
 - **[`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md)** — active claims, live quality-ratchet metrics, and shipped verification log.
 
