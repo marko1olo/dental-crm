@@ -9,6 +9,7 @@ import { ArrowLeft, ArrowRight, Sparkles, Zap } from "lucide-react";
 import { getCachedActiveStaffUser } from "../../../lib/offlineStorage";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { DENTE_STAFF_TOKEN_KEY, safeLocalStorageGetItem } from "../../../lib/safeLocalStorage";
+import { resetLocalOnboardingMirrorOnServerCompletion } from "../../../utils/AuthOnboardingHelpers";
 import { useAppStore } from "../../../store/appStore";
 import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -383,6 +384,11 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			const payload = buildCompletePayload(overrideScale);
 			const result = await completeMutation.mutateAsync(payload);
 			setFlag("onboardingCompleted", true);
+			// F33/ON-4: серверный факт зафиксирован — синхронно сбрасываем
+			// локальные кэш-зеркала, не дожидаясь refetch-а bootstrap-а.
+			resetLocalOnboardingMirrorOnServerCompletion(
+				useAppStore.getState().dashboard?.clinicSettings?.profile?.organizationId ?? null,
+			);
 			setFlag("workspacePreset", result.mode);
 			setFlag("hasMultipleChairs", result.chairsCount > 1);
 			setFlag("hasAssistants", result.mode !== "solo_doctor");

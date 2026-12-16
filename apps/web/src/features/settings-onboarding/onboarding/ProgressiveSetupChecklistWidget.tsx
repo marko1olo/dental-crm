@@ -69,7 +69,14 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 	const completedCount = checklist.items.filter((item) => item.completed).length;
 	const totalCount = checklist.items.length;
 
-	if (!forceVisible && completedCount >= totalCount && checklist.onboardingCompleted) {
+	if (
+		!forceVisible &&
+		(checklist.onboardingCompleted || completedCount >= totalCount)
+	) {
+		// F33/ON-5: серверный факт onboardingCompleted — единственный источник
+		// «запуск завершён»; виджет — проекция факта. Локальный флаг больше не
+		// обязателен: при незакрытом серверном флаге виджет закрывается, как
+		// только факт говорит «всё» (все шаги сделаны).
 		return null;
 	}
 

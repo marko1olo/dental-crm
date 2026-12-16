@@ -1,3 +1,12 @@
+import {
+	loadOnboardingDismissalState,
+	saveOnboardingDismissed,
+} from "../../../../utils/AuthOnboardingHelpers";
+import { hydrateStoresFromBootstrap } from "../../../../lib/query/useClinicBootstrapQuery";
+import {
+	loadUiPreferences,
+	saveUiPreferences,
+} from "../../../../utils/preferencesUtils";
 /**
  * clinicLaunchWizardAndRoleTours.test.tsx
  * DENTE Dental CRM — 6G comprehensive verification for Wave S2-B:
@@ -14,7 +23,12 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { rublesToKopecks, type OnboardingV2ChecklistResponse } from "@dental/shared";
+import {
+	bootstrapResponseSchema,
+	rublesToKopecks,
+	type BootstrapResponse,
+	type OnboardingV2ChecklistResponse,
+} from "@dental/shared";
 import {
 	ClinicLaunchStep1Profile,
 	ClinicLaunchStep2Services,
@@ -444,5 +458,198 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 		} finally {
 			globalThis.fetch = originalFetch;
 		}
+	});
+
+	/**
+	 * ON-4/ON-5 regression harness (F33). Server is the single source of
+	 * "onboarding completed"; local keys (UiPreferences + org-scoped dismissal)
+	 * are a cache mirror that must reset when the server reports completed.
+	 */
+	function buildBootstrapResponse(completed: boolean): BootstrapResponse {
+		return bootstrapResponseSchema.parse({
+			ok: true,
+			organization: {
+				id: "11111111-1111-4111-8111-111111111111",
+				name: "Клиника ДентЛайн",
+				legalName: "ООО ДентЛайн",
+				inn: null,
+				clinicMode: "solo_doctor",
+				onboardingCompleted: completed,
+				timezone: "Europe/Samara",
+				activeClinicId: null,
+				activeClinicName: "Клиника ДентЛайн",
+			},
+			branding: {
+				clinicDisplayName: "Клиника ДентЛайн",
+				portalAccentHex: null,
+				brandLogoUrl: null,
+			},
+			capabilities: {
+				isSoloDoctor: true,
+				multiChair: false,
+				multiBranch: false,
+				hasAssistants: false,
+				hasCurators: false,
+				hasPayroll: false,
+				hasPnl: true,
+				requireInnForWalkin: false,
+				egiszEnabled: false,
+				onlineBookingEnabled: false,
+				telephonyEnabled: false,
+				familyWalletEnabled: false,
+			},
+			staff: {
+				userId: null,
+				fullName: null,
+				role: null,
+				permissions: [],
+				authorityFlags: {
+					canSignMedicalRecords: true,
+					canManageMoney: true,
+					canManageImports: true,
+				},
+			},
+			onboarding: {
+				completed,
+				myProgressStatus: null,
+				trainingSandboxActive: false,
+			},
+			workstation: null,
+			catalogVersions: {
+				icd10Catalog: "v1",
+				consentTemplates: "v1",
+				warrantyPresets: "v1",
+				clinicalBundles: "v1",
+			},
+			serverTimeIso: new Date().toISOString(),
+		});
+	}
+
+	const MIRROR_ORG_ID = "11111111-1111-4111-8111-111111111111";
+
+	/**
+	 * Node has no window/localStorage; the safe-storage facade resolves
+	 * window.localStorage when present. A minimal in-memory stub lets the
+	 * REAL production write/read paths (saveOnboardingDismissed,
+	 * saveUiPreferences, loadOnboardingDismissalState, loadUiPreferences)
+	 * run unmocked — the mirror assertions below exercise actual code.
+	 */
+	const memoryStore = new Map<string, string>();
+	const localStorageStub: Storage = {
+		get length() {
+			return memoryStore.size;
+		},
+		clear: () => memoryStore.clear(),
+		getItem: (k: string) => (memoryStore.has(k) ? (memoryStore.get(k) as string) : null),
+		key: (i: number) => (Array.from(memoryStore.keys())[i] ?? null),
+		removeItem: (k: string) => void memoryStore.delete(k),
+		setItem: (k: string, v: string) => void memoryStore.set(k, String(v)),
+	};
+	const globalScope = globalThis as unknown as {
+		window?: Record<string, unknown>;
+		localStorage?: Storage;
+	};
+	globalScope.window = globalScope.window ?? {};
+	globalScope.window.localStorage = localStorageStub;
+	globalScope.localStorage = localStorageStub;
+
+	function seedLocalOnboardingMirrorNotDismissed(): void {
+		saveOnboardingDismissed(false, new Date().toISOString(), false, MIRROR_ORG_ID);
+		const prefs = loadUiPreferences();
+		saveUiPreferences({
+			...prefs,
+			onboardingDismissed: false,
+			onboardingDismissedAt: null,
+			onboardingDraftMode: false,
+		});
+	}
+
+	it("8. ON-5: checklist widget hides when ALL items completed even if server flag is not yet set (no eternal widget)", () => {
+		const allDoneUnflagged: OnboardingV2ChecklistResponse = {
+			clinicId: "11111111-1111-4111-8111-111111111111",
+			onboardingCompleted: false,
+			clinicMode: "solo_doctor",
+			completionPercent: 100,
+			items: [
+				{ key: "profile", title: "Профиль клиники", completed: true, href: "/settings/clinic", required: true },
+				{ key: "pricelist", title: "Стартовый прейскурант", completed: true, href: "/settings/pricelist", required: true },
+			],
+		};
+		const html = renderWithQuery(
+			React.createElement(ProgressiveSetupChecklistWidget, {
+				role: "owner",
+				variant: "settings",
+				initialChecklist: allDoneUnflagged,
+			}),
+		);
+		assert.equal(
+			html,
+			"",
+			"Widget must hide when every checklist item is completed, even without onboardingCompleted flag",
+		);
+	});
+
+	it("9. ON-5: checklist widget hides whenever server reports onboardingCompleted=true, even with incomplete items", () => {
+		const flaggedIncomplete: OnboardingV2ChecklistResponse = {
+			clinicId: "11111111-1111-4111-8111-111111111111",
+			onboardingCompleted: true,
+			clinicMode: "solo_doctor",
+			completionPercent: 50,
+			items: [
+				{ key: "profile", title: "Профиль клиники", completed: true, href: "/settings/clinic", required: true },
+				{ key: "pricelist", title: "Стартовый прейскурант", completed: false, href: "/settings/pricelist", required: true },
+			],
+		};
+		const html = renderWithQuery(
+			React.createElement(ProgressiveSetupChecklistWidget, {
+				role: "owner",
+				variant: "settings",
+				initialChecklist: flaggedIncomplete,
+			}),
+		);
+		assert.equal(
+			html,
+			"",
+			"Server flag onboardingCompleted=true is the single source of completion and must hide the widget",
+		);
+	});
+
+	it("10. ON-4 device B: bootstrap hydrate with onboarding.completed=true resets the local mirror keys", () => {
+		seedLocalOnboardingMirrorNotDismissed();
+		assert.equal(loadOnboardingDismissalState(MIRROR_ORG_ID)?.dismissed, false);
+
+		hydrateStoresFromBootstrap(buildBootstrapResponse(true));
+
+		assert.equal(
+			loadOnboardingDismissalState(MIRROR_ORG_ID)?.dismissed,
+			true,
+			"Org-scoped dismissal mirror must reset to dismissed when server reports completed",
+		);
+		const prefs = loadUiPreferences();
+		assert.equal(prefs.onboardingDismissed, true, "UiPreferences mirror must reset to dismissed");
+		assert.equal(prefs.onboardingDraftMode, false, "Draft mode must reset when server reports completed");
+		assert.ok(
+			typeof prefs.onboardingDismissedAt === "string" && prefs.onboardingDismissedAt.length > 0,
+			"DismissedAt mirror must be stamped",
+		);
+	});
+
+	it("11. ON-4: bootstrap hydrate with onboarding.completed=false leaves local mirrors untouched; mirror reset is idempotent", () => {
+		seedLocalOnboardingMirrorNotDismissed();
+
+		hydrateStoresFromBootstrap(buildBootstrapResponse(false));
+
+		assert.equal(
+			loadOnboardingDismissalState(MIRROR_ORG_ID)?.dismissed,
+			false,
+			"A not-completed bootstrap must not dismiss local onboarding state",
+		);
+		assert.equal(loadUiPreferences().onboardingDismissed, false);
+
+		// Idempotency: repeated completion hydrate keeps the same stable mirror outcome.
+		hydrateStoresFromBootstrap(buildBootstrapResponse(true));
+		hydrateStoresFromBootstrap(buildBootstrapResponse(true));
+		assert.equal(loadOnboardingDismissalState(MIRROR_ORG_ID)?.dismissed, true);
+		assert.equal(loadUiPreferences().onboardingDismissed, true);
 	});
 });
