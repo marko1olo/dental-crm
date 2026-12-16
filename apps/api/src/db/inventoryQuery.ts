@@ -27,6 +27,11 @@ import {
 	stockBatches,
 } from "./schema/inventory.js";
 
+// S57/Q8: защитные лимиты складских чтений. Журнал движений и партии на
+// складе с историей растут без предела; keyset-курсор рядом (keysetPagination).
+export const DEFAULT_INVENTORY_READ_LIMIT = 2000;
+export const MAX_INVENTORY_READ_LIMIT = 5000;
+
 export interface GoodsReceiptInvoiceItemInput {
 	inventoryItemId?: string | null | undefined;
 	name?: string | null | undefined;
@@ -229,7 +234,10 @@ export const inventoryQuery = {
 				.$dynamic();
 
 			if (options.limit && options.limit > 0) {
-				query = query.limit(options.limit);
+				query = query.limit(Math.min(options.limit, MAX_INVENTORY_READ_LIMIT));
+			} else {
+				// S57/Q8: защитный лимит — партии на складе с историей растут без предела.
+				query = query.limit(DEFAULT_INVENTORY_READ_LIMIT);
 			}
 
 			return query;
@@ -244,6 +252,7 @@ export const inventoryQuery = {
 		organizationId: string,
 		daysAhead = 30,
 		executor?: DbTransaction,
+		limit?: number | undefined,
 	) {
 		const now = new Date();
 		const targetDate = new Date(now.getTime() + daysAhead * 24 * 60 * 60 * 1000);
@@ -276,7 +285,12 @@ export const inventoryQuery = {
 						lte(stockBatches.expirationDate, targetIso),
 					),
 				)
-				.orderBy(asc(stockBatches.expirationDate));
+				.orderBy(asc(stockBatches.expirationDate))
+				.limit(
+					limit && limit > 0
+						? Math.min(limit, MAX_INVENTORY_READ_LIMIT)
+						: DEFAULT_INVENTORY_READ_LIMIT,
+				);
 		};
 		return executor ? run(executor) : withTenantReadCtx(organizationId, run);
 	},
@@ -592,7 +606,10 @@ export const inventoryQuery = {
 				.$dynamic();
 
 			if (options.limit && options.limit > 0) {
-				query = query.limit(options.limit);
+				query = query.limit(Math.min(options.limit, MAX_INVENTORY_READ_LIMIT));
+			} else {
+				// S57/Q8: защитный лимит — журнал партий растёт без предела.
+				query = query.limit(DEFAULT_INVENTORY_READ_LIMIT);
 			}
 
 			return query;
