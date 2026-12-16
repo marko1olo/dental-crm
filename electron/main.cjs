@@ -6,6 +6,11 @@
  */
 
 const path = require("node:path");
+const {
+	getAllowedStudyRoots,
+	isPathAllowed,
+	parseProtocolViewerParams,
+} = require("./src/pathGuard.cjs");
 const { configureDesktopLogFile, createDesktopLogger } = require("./src/desktopLogger.cjs");
 const {
 	exportOneTimeRecoveryKey,
@@ -132,19 +137,42 @@ const getWindowState = () => lifecycle.getWindowState(mainWindow);
 const setupDicomFolderWatch = (folderPath, callbackId) => setupDicomWatchCore(folderPath, callbackId, getMainWindow);
 const setupAutoHardwareWatchers = (win) => setupAutoWatchersCore(win, getMainWindow);
 
-function handleProtocolUrl(urlStr) {
-	if (!urlStr || typeof urlStr !== "string") return;
+/**
+ * E4a / S9-2: protocol URLs come from the OS and are attacker-controllable.
+ * Only whitelisted params are parsed (exe/exePath never — the viewer exe must
+ * come from the KNOWN_CT_VIEWER_CANDIDATES whitelist inside ctViewerBridge),
+ * and studyPath must resolve inside an allowed study root before launch.
+ */
+function handleProtocolUrl(urlStr, { launcher, allowedRoots } = {}) {
+	if (!urlStr || typeof urlStr !== "string") return { accepted: false, reason: "invalid_url" };
 	try {
-		if (!urlStr.startsWith("dental-dicom://") && !urlStr.startsWith("dente-ct://")) return;
-		const search = new URL(urlStr).searchParams;
-		const viewerId = search.get("viewer") || search.get("viewerId") || undefined;
-		const exePath = search.get("exe") || search.get("exePath") || undefined;
-		const studyPath = search.get("path") || search.get("studyPath") || undefined;
-		if (studyPath || viewerId || exePath) {
-			void launchExternalCtViewer({ viewerId, exePath, studyPath, getLoopbackBaseUrl, getMainWindow });
+		const parsed = parseProtocolViewerParams(urlStr);
+		if (!parsed.ok) {
+			logger.warn("Rejected protocol URL", { reason: parsed.reason });
+			return { accepted: false, reason: parsed.reason };
 		}
+		const { viewerId, studyPath } = parsed.params;
+		if (!studyPath && !viewerId) {
+			return { accepted: false, reason: "no_viewer_params" };
+		}
+		let validatedStudyPath;
+		if (studyPath) {
+			const roots = Array.isArray(allowedRoots) && allowedRoots.length
+				? allowedRoots
+				: getAllowedStudyRoots(getUserDataDir());
+			const verdict = isPathAllowed(studyPath, roots);
+			if (!verdict.allowed) {
+				logger.warn("Rejected protocol study path outside allowed roots", { reason: verdict.reason });
+				return { accepted: false, reason: verdict.reason };
+			}
+			validatedStudyPath = verdict.resolvedPath;
+		}
+		const launch = launcher || launchExternalCtViewer;
+		void launch({ viewerId, studyPath: validatedStudyPath, getLoopbackBaseUrl, getMainWindow });
+		return { accepted: true };
 	} catch (err) {
 		logger.warn("Error handling protocol URL", { error: err instanceof Error ? err.message : String(err) });
+		return { accepted: false, reason: "handler_error" };
 	}
 }
 
