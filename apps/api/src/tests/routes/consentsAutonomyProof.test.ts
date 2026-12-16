@@ -139,7 +139,9 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 		const token = signToken({ organizationId: ORG_ID, userId: DOCTOR_ID, role: "doctor" }, authTokenSecret());
 
 		const testSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120"><path d="M 10 20 L 50 60" stroke="#0f172a"/></svg>';
-		const testHash = "DENTE-SSOT-TEST-HASH-12345678";
+		// Формат валиден (64-hex), но значение клиентское — сервер обязан его проигнорировать
+		// и записать собственный SHA-256 канонического текста (DEF-R20-P0-2).
+		const clientTamperedHash = "a1b2c3d4".repeat(8);
 
 		const postRes = await app.inject({
 			method: "POST",
@@ -153,7 +155,7 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 				title: "Информированное добровольное согласие на терапевтическое лечение",
 				verificationMethod: "tablet_stylus",
 				signatureSvg: testSvg,
-				integrityHash: testHash,
+				integrityHash: clientTamperedHash,
 				notes: "Подписано пациентом на планшете стилусом",
 			}),
 		});
@@ -163,7 +165,16 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 		assert.ok(postBody.id, "Must return patient consent ID");
 		assert.ok(postBody.documentId, "Must create and link generated document ID");
 		assert.strictEqual(postBody.signatureSvg, testSvg, "Must return preserved signatureSvg");
-		assert.strictEqual(postBody.integrityHash, testHash, "Must return preserved integrityHash");
+		assert.match(
+			postBody.integrityHash,
+			/^[0-9a-f]{64}$/,
+			"integrityHash must be server-computed 64-hex SHA-256",
+		);
+		assert.notStrictEqual(
+			postBody.integrityHash,
+			clientTamperedHash,
+			"DEF-R20-P0-2: client-supplied integrityHash must be ignored in favor of server hash",
+		);
 
 		// Проверяем получение через GET с обогащенным JOIN из generatedDocuments
 		const getRes = await app.inject({
@@ -180,7 +191,11 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 		const found = getBody.consents.find((c: any) => c.kind === "informed_consent");
 		assert.ok(found, "Must find saved consent");
 		assert.strictEqual(found.signatureSvg, testSvg, "GET must return signatureSvg from joined generatedDocuments");
-		assert.strictEqual(found.integrityHash, testHash, "GET must return integrityHash from joined generatedDocuments");
+		assert.strictEqual(
+			found.integrityHash,
+			postBody.integrityHash,
+			"GET must return the server-computed integrityHash from joined generatedDocuments",
+		);
 	});
 
 	it("5. POST /api/patients/:patientId/consents accepts consentType and signatureType from studio", async () => {
@@ -342,7 +357,7 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 				title: "Согласие на КЛКТ и рентгенографию",
 				isSigned: true,
 				signatureSvg: updatedSvg,
-				integrityHash: "HASH-UPDATED-ZERO-DUPLICATE",
+				integrityHash: "f00ff00f".repeat(8),
 				verificationMethod: "tablet_stylus",
 			}),
 		});
@@ -352,7 +367,16 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 		// documentId должен совпадать с исходным документом (ноль задвоения!)
 		assert.strictEqual(secondDoc.documentId, docId, "Must update existing document without creating duplicate");
 		assert.strictEqual(secondDoc.signatureSvg, updatedSvg, "Must update signature in existing document");
-		assert.strictEqual(secondDoc.integrityHash, "HASH-UPDATED-ZERO-DUPLICATE");
+		assert.match(
+			secondDoc.integrityHash,
+			/^[0-9a-f]{64}$/,
+			"DEF-R20-P0-2: stored hash must be the server-computed 64-hex SHA-256",
+		);
+		assert.notStrictEqual(
+			secondDoc.integrityHash,
+			"f00ff00f".repeat(8),
+			"Client-supplied hash must not be persisted verbatim",
+		);
 	});
 
 	it("8. Rejects XSS signatureSvg payloads (400) and non-existent/foreign documentId (404)", async () => {
