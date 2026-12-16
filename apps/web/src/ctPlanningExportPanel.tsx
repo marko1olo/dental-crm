@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { escapeHtml } from "@dental/shared";
 import { DentePrintEngine } from "./components/print/DentePrintEngine";
 import type { CtPlanningExportPacket } from "./ctPlanningExport";
 import { CtPlanningExportScenarioPanel } from "./ctPlanningExportScenarioPanel";
@@ -144,14 +145,7 @@ function downloadCtPlanningReport(
 	URL.revokeObjectURL(url);
 }
 
-function escapeHtml(value: string) {
-	return value
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
-}
+
 
 function printCtPlanningReport(report: CtPlanningReport) {
 	const result = DentePrintEngine.printHtml(

@@ -63,30 +63,25 @@ const TREATMENT_PLAN_WRITE_AUTH = {
 
 export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 	// 0a. GET /api/treatment-plans/:id — Получение плана лечения по ID со связями
-	const getIdPaths = [
-		"/api/treatment-plans/:id",
-		"/api/treatment-plan/:id",
-		"/api/v1/treatment-plans/:id",
-		"/api/v1/treatment-plan/:id",
-	];
+	// F9: единственный канонический путь — множественное /api/treatment-plans.
+	// Сингулярные и /v1-алиасы снесены (0 живых потребителей, проверено rg по web/android/packages).
 	if (!checkHasRoute(server, "GET", "/api/treatment-plans/:id")) {
-		for (const path of getIdPaths) {
-			defineTenantQuery(server, {
-				path,
-				permission: "clinical.read",
-				authOptions: TREATMENT_PLAN_READ_AUTH,
-				query: async ({ req, reply, organizationId, tx }) =>
-					handleGetTreatmentPlanById(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
-			});
-		}
+		defineTenantQuery(server, {
+			path: "/api/treatment-plans/:id",
+			permission: "clinical.read",
+			authOptions: TREATMENT_PLAN_READ_AUTH,
+			query: async ({ req, reply, organizationId, tx }) =>
+				handleGetTreatmentPlanById(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+		});
 	}
 
 	// 0b. GET /api/patients/:patientId/treatment-plans — Список планов конкретного пациента
 	const getPatientPlansPaths = [
 		"/api/patients/:patientId/treatment-plans",
 		"/api/treatment-plans/patient/:patientId",
-		"/api/v1/treatment-plans/patient/:patientId",
 	];
+	// Примечание F9: оба пути живые — nested канон, flat используется как
+	// документированный alt-fallback в patientsApi.ts:761. /v1-алиас снесён (0 потребителей).
 	if (!checkHasRoute(server, "GET", "/api/patients/:patientId/treatment-plans")) {
 		for (const path of getPatientPlansPaths) {
 			defineTenantQuery(server, {
@@ -113,15 +108,13 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 	}
 
 	// 0. GET /api/treatment-plans — Список планов лечения клиники
-	for (const path of ["/api/treatment-plans", "/api/v1/treatment-plans"]) {
-		defineTenantQuery(server, {
-			path,
-			permission: "clinical.read",
-			authOptions: TREATMENT_PLAN_READ_AUTH,
-			query: async ({ req, reply, organizationId, tx }) =>
-				handleListTreatmentPlans(req, reply, organizationId, tx),
-		});
-	}
+	defineTenantQuery(server, {
+		path: "/api/treatment-plans",
+		permission: "clinical.read",
+		authOptions: TREATMENT_PLAN_READ_AUTH,
+		query: async ({ req, reply, organizationId, tx }) =>
+			handleListTreatmentPlans(req, reply, organizationId, tx),
+	});
 
 	// 1. GET /api/v1/treatment-plans/pipeline — 5-колоночная оперативная воронка координатора
 	defineTenantQuery(server, {
@@ -145,10 +138,12 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		},
 	});
 
-	// 2. POST /api/v1/treatment-plans/:id/create-budget-link — создание ссылки на подписание сметы
+	// 2. POST /api/treatment-plans/:id/create-budget-link — создание ссылки на подписание сметы
+	// F9: канон — plural; раньше регистрировался только /v1-путь, а живой клиент
+	// QuickClinicalInsertBar звал plural (404-ловушка). Оба потребителя сведены на канон.
 	defineTenantMutation(server, {
 		method: "POST",
-		path: "/api/v1/treatment-plans/:id/create-budget-link",
+		path: "/api/treatment-plans/:id/create-budget-link",
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
@@ -157,118 +152,83 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 	});
 
 	// 3. POST /api/treatment-plans — Создание плана лечения с этапами и процедурами
-	for (const path of [
-		"/api/treatment-plans",
-		"/api/v1/treatment-plans",
-		"/api/treatment-plan",
-		"/api/v1/treatment-plan",
-	]) {
-		defineTenantMutation(server, {
-			method: "POST",
-			path,
-			permission: TREATMENT_PLAN_WRITE_PERMISSION,
-			authOptions: TREATMENT_PLAN_WRITE_AUTH,
-			idempotency: "optional_header",
-			execute: async ({ req, reply, organizationId, tx }) =>
-				handleCreateTreatmentPlan(req, reply, organizationId, tx),
-		});
-	}
+	// F9: /v1 и сингулярные алиасы снесены — 0 живых потребителей.
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/api/treatment-plans",
+		permission: TREATMENT_PLAN_WRITE_PERMISSION,
+		authOptions: TREATMENT_PLAN_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ req, reply, organizationId, tx }) =>
+			handleCreateTreatmentPlan(req, reply, organizationId, tx),
+	});
 
-	// 4. PATCH /api/treatment-plans/:id/stages/:stageId — Обновление этапа плана лечения
-	for (const path of [
-		"/api/treatment-plans/:id/stages/:stageId",
-		"/api/v1/treatment-plans/:id/stages/:stageId",
-	]) {
-		defineTenantMutation(server, {
-			method: "PATCH",
-			path,
-			permission: TREATMENT_PLAN_WRITE_PERMISSION,
-			authOptions: TREATMENT_PLAN_WRITE_AUTH,
-			idempotency: "optional_header",
-			execute: async ({ req, reply, organizationId, tx }) =>
-				handleUpdateTreatmentPlanStage(req as FastifyRequest<{ Params: { id: string; stageId: string } }>, reply, organizationId, tx),
-		});
-	}
+	// 4. PATCH /api/treatment-plans/:id/stages/:stageId — Обновление этапа плана лечения (канон без /v1-алиаса)
+	defineTenantMutation(server, {
+		method: "PATCH",
+		path: "/api/treatment-plans/:id/stages/:stageId",
+		permission: TREATMENT_PLAN_WRITE_PERMISSION,
+		authOptions: TREATMENT_PLAN_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ req, reply, organizationId, tx }) =>
+			handleUpdateTreatmentPlanStage(req as FastifyRequest<{ Params: { id: string; stageId: string } }>, reply, organizationId, tx),
+	});
 
 	// 5. POST /api/treatment-plans/:id/sign-pep — Подписание плана через ПЭП (СМС / QR-код)
-	for (const path of [
-		"/api/treatment-plans/:id/sign-pep",
-		"/api/v1/treatment-plans/:id/sign-pep",
-	]) {
-		defineTenantMutation(server, {
-			method: "POST",
-			path,
-			permission: TREATMENT_PLAN_WRITE_PERMISSION,
-			authOptions: TREATMENT_PLAN_WRITE_AUTH,
-			idempotency: "optional_header",
-			execute: async ({ req, reply, organizationId, tx }) =>
-				handleSignTreatmentPlanPep(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
-		});
-	}
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/api/treatment-plans/:id/sign-pep",
+		permission: TREATMENT_PLAN_WRITE_PERMISSION,
+		authOptions: TREATMENT_PLAN_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ req, reply, organizationId, tx }) =>
+			handleSignTreatmentPlanPep(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+	});
 
 	// 6. PATCH /api/treatment-plans/:id — Обновление плана лечения
-	for (const path of [
-		"/api/treatment-plans/:id",
-		"/api/v1/treatment-plans/:id",
-	]) {
-		defineTenantMutation(server, {
-			method: "PATCH",
-			path,
-			permission: TREATMENT_PLAN_WRITE_PERMISSION,
-			authOptions: TREATMENT_PLAN_WRITE_AUTH,
-			idempotency: "optional_header",
-			execute: async ({ req, reply, organizationId, tx }) =>
-				handleUpdateTreatmentPlan(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
-		});
-	}
+	defineTenantMutation(server, {
+		method: "PATCH",
+		path: "/api/treatment-plans/:id",
+		permission: TREATMENT_PLAN_WRITE_PERMISSION,
+		authOptions: TREATMENT_PLAN_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ req, reply, organizationId, tx }) =>
+			handleUpdateTreatmentPlan(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+	});
 
 	// 6b. PATCH /api/treatment-plans/:id/status — Обновление статуса плана лечения
-	for (const path of [
-		"/api/treatment-plans/:id/status",
-		"/api/v1/treatment-plans/:id/status",
-	]) {
-		defineTenantMutation(server, {
-			method: "PATCH",
-			path,
-			permission: TREATMENT_PLAN_WRITE_PERMISSION,
-			authOptions: TREATMENT_PLAN_WRITE_AUTH,
-			idempotency: "optional_header",
-			execute: async ({ req, reply, organizationId, tx }) =>
-				handleUpdateTreatmentPlanStatus(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
-		});
-	}
+	defineTenantMutation(server, {
+		method: "PATCH",
+		path: "/api/treatment-plans/:id/status",
+		permission: TREATMENT_PLAN_WRITE_PERMISSION,
+		authOptions: TREATMENT_PLAN_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ req, reply, organizationId, tx }) =>
+			handleUpdateTreatmentPlanStatus(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+	});
 
 	// 7. POST /api/treatment-plans/:id/approve — Утверждение плана лечения
-	for (const path of [
-		"/api/treatment-plans/:id/approve",
-		"/api/v1/treatment-plans/:id/approve",
-	]) {
-		defineTenantMutation(server, {
-			method: "POST",
-			path,
-			permission: TREATMENT_PLAN_WRITE_PERMISSION,
-			authOptions: TREATMENT_PLAN_WRITE_AUTH,
-			idempotency: "optional_header",
-			execute: async ({ req, reply, organizationId, tx }) =>
-				handleApproveTreatmentPlan(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
-		});
-	}
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/api/treatment-plans/:id/approve",
+		permission: TREATMENT_PLAN_WRITE_PERMISSION,
+		authOptions: TREATMENT_PLAN_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ req, reply, organizationId, tx }) =>
+			handleApproveTreatmentPlan(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+	});
 
 	// 8. POST /api/v1/treatment-plans/:id/transition-stage — Перемещение плана между этапами воронки
-	for (const path of [
-		"/api/treatment-plans/:id/transition-stage",
-		"/api/v1/treatment-plans/:id/transition-stage",
-	]) {
-		defineTenantMutation(server, {
-			method: "POST",
-			path,
-			permission: TREATMENT_PLAN_WRITE_PERMISSION,
-			authOptions: TREATMENT_PLAN_WRITE_AUTH,
-			idempotency: "optional_header",
-			execute: async ({ req, reply, organizationId, tx }) =>
-				handleStageTransition(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
-		});
-	}
+	// Канон воронки координатора — /api/v1 (useTreatmentPipelineState). Единственный путь.
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/api/v1/treatment-plans/:id/transition-stage",
+		permission: TREATMENT_PLAN_WRITE_PERMISSION,
+		authOptions: TREATMENT_PLAN_WRITE_AUTH,
+		idempotency: "optional_header",
+		execute: async ({ req, reply, organizationId, tx }) =>
+			handleStageTransition(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+	});
 
 	// 9. POST /api/v1/treatment-plans/dropout-prevention/run — Пакетная генерация задач куратора по анти-отвалу (14–21д)
 	defineTenantMutation(server, {

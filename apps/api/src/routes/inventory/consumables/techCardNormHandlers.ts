@@ -19,13 +19,6 @@ const orgUuidParamsSchema = z
 	})
 	.strict();
 
-const orgLinkUuidParamsSchema = z
-	.object({
-		organizationId: z.string().uuid(),
-		linkId: z.string().uuid(),
-	})
-	.strict();
-
 const orgServiceUuidParamsSchema = z
 	.object({
 		organizationId: z.string().uuid(),
@@ -52,10 +45,6 @@ import {
 	TreatmentConsumablesServiceError,
 } from "../../../services/treatmentConsumablesService.js";
 import {
-	consumableLinkCreateSchema,
-	consumableLinkUpdateSchema,
-	linkOptionsQuerySchema,
-	listLinksQuerySchema,
 	treatmentConsumableLinkCreateSchema,
 } from "./types.js";
 
@@ -387,190 +376,9 @@ export async function registerTechCardNormHandlers(
 		},
 	});
 
-	// GET /:organizationId/links — List all consumable links
-	defineTenantQuery(server, {
-		path: "/:organizationId/links",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const parsedParams = orgUuidParamsSchema.safeParse(request.params ?? {});
-			if (!parsedParams.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID организации" });
-			}
-			const { organizationId } = parsedParams.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const parsedQuery = listLinksQuerySchema.safeParse(request.query ?? {});
-			if (!parsedQuery.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: parsedQuery.error.errors[0]?.message ?? "Неверные параметры запроса",
-				});
-			}
-
-			return TreatmentConsumablesService.listLinks(
-				tx,
-				organizationId,
-				parsedQuery.data,
-			);
-		},
-	});
-
-	// GET /:organizationId/links/:linkId — Get a single consumable link
-	defineTenantQuery(server, {
-		path: "/:organizationId/links/:linkId",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const parsedParams = orgLinkUuidParamsSchema.safeParse(request.params ?? {});
-			if (!parsedParams.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID параметра" });
-			}
-			const { organizationId, linkId } = parsedParams.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const link = await TreatmentConsumablesService.getLink(
-				tx,
-				organizationId,
-				linkId,
-			);
-			if (!link) {
-				return reply.status(404).send({
-					error: "LinkNotFound",
-					message: "Связь расходного материала не найдена",
-				});
-			}
-			return link;
-		},
-	});
-
-	// POST /:organizationId/links — Create a new consumable link
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/:organizationId/links",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const parsedParams = orgUuidParamsSchema.safeParse(request.params ?? {});
-			if (!parsedParams.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID организации" });
-			}
-			const { organizationId } = parsedParams.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const parsedBody = consumableLinkCreateSchema.safeParse(request.body);
-			if (!parsedBody.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: parsedBody.error.errors[0]?.message ?? "Неверные параметры запроса",
-				});
-			}
-
-			try {
-				const link = await TreatmentConsumablesService.createLink(
-					tx,
-					organizationId,
-					parsedBody.data,
-				);
-				return reply.status(201).send(link);
-			} catch (err) {
-				if (err instanceof TreatmentConsumablesServiceError) {
-					return reply.status(err.statusCode).send({
-						error: err.code,
-						message: err.message,
-					});
-				}
-				throw err;
-			}
-		},
-	});
-
-	// PUT /:organizationId/links/:linkId — Update a consumable link
-	defineTenantMutation(server, {
-		method: "PUT",
-		path: "/:organizationId/links/:linkId",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const parsedParams = orgLinkUuidParamsSchema.safeParse(request.params ?? {});
-			if (!parsedParams.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID параметра" });
-			}
-			const { organizationId, linkId } = parsedParams.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const parsedBody = consumableLinkUpdateSchema.safeParse(request.body);
-			if (!parsedBody.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: parsedBody.error.errors[0]?.message ?? "Неверные параметры запроса",
-				});
-			}
-
-			try {
-				return await TreatmentConsumablesService.updateLink(
-					tx,
-					organizationId,
-					linkId,
-					parsedBody.data,
-				);
-			} catch (err) {
-				if (err instanceof TreatmentConsumablesServiceError) {
-					return reply.status(err.statusCode).send({
-						error: err.code,
-						message: err.message,
-					});
-				}
-				throw err;
-			}
-		},
-	});
-
-	// DELETE /:organizationId/links/:linkId — Delete a consumable link
-	defineTenantMutation(server, {
-		method: "DELETE",
-		path: "/:organizationId/links/:linkId",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const parsedParams = orgLinkUuidParamsSchema.safeParse(request.params ?? {});
-			if (!parsedParams.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID параметра" });
-			}
-			const { organizationId, linkId } = parsedParams.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			try {
-				return await TreatmentConsumablesService.deleteLink(
-					tx,
-					organizationId,
-					linkId,
-				);
-			} catch (err) {
-				if (err instanceof TreatmentConsumablesServiceError) {
-					return reply.status(err.statusCode).send({
-						error: err.code,
-						message: err.message,
-					});
-				}
-				throw err;
-			}
-		},
-	});
-
+	// F9 (S66 D-1): routes /links, /links/:linkId (GET/POST/PUT/DELETE) и /options снесены —
+	// полный CRUD без единого клиента (Потемкинская деревня). Сервисный слой
+ 	// TreatmentConsumablesService сохранён для будущей привязки UI.
 	// GET /:organizationId/service/:serviceId — Get full BOM recipe for service
 	defineTenantQuery(server, {
 		path: "/:organizationId/service/:serviceId",
@@ -604,34 +412,4 @@ export async function registerTechCardNormHandlers(
 		},
 	});
 
-	// GET /:organizationId/options — Get picker options for linking
-	defineTenantQuery(server, {
-		path: "/:organizationId/options",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const parsedParams = orgUuidParamsSchema.safeParse(request.params ?? {});
-			if (!parsedParams.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID организации" });
-			}
-			const { organizationId } = parsedParams.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const parsedQuery = linkOptionsQuerySchema.safeParse(request.query ?? {});
-			if (!parsedQuery.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: parsedQuery.error.errors[0]?.message ?? "Неверные параметры запроса",
-				});
-			}
-			return TreatmentConsumablesService.getLinkOptions(
-				tx,
-				organizationId,
-				parsedQuery.data.q,
-				parsedQuery.data.limit,
-			);
-		},
-	});
 }

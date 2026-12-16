@@ -103,39 +103,6 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 	});
 
 	/**
-	 * Альтернативный алиас для push синхронизации (/api/sync/push).
-	 */
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sync/push",
-		permission: SYNC_WRITE_PERMISSION,
-		authOptions: SYNC_AUTH_OPTIONS,
-		idempotency: "domain_managed",
-		bodyLimit: 16 * 1024 * 1024,
-		handler: async ({ tx, principal, organizationId, request, reply }) => {
-			const parsed = syncPushBatchRequestSchema.safeParse(request.body);
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "SyncBatchValidationError",
-					message:
-						"Пакет синхронизации не прошел проверку: проверьте структуру очередей, idempotencyKey и payloadHash.",
-					issues: parsed.error.issues,
-				});
-			}
-
-			const result = await SyncGatewayService.processPushBatch(
-				organizationId,
-				parsed.data,
-				principal?.userId || undefined,
-				{ logger: request.log, tx },
-			);
-
-			reply.header(SERVER_TIME_HEADER, String(Date.now()));
-			return reply.code(200).send(result);
-		},
-	});
-
-	/**
 	 * Детерминированный 3-Way Merge + TempIdChainCoordinator реконсилятор (W21 / MINE-39).
 	 * Использует реальный PgOfflineReconcilerStore поверх tenant-транзакции PG18 (FORCE RLS).
 	 */

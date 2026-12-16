@@ -1,4 +1,4 @@
-import { formatKopecksRu } from "@dental/shared";
+import { escapeHtml, formatKopecksRu } from "@dental/shared";
 import type {
 	GeneratedLnaDoc,
 	OrthoHandoverAct,
@@ -270,13 +270,6 @@ export function computeCountdownHoursLabel(
 	};
 }
 
-function escapeHtml(raw: string): string {
-	return raw
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;");
-}
 
 export function buildVkkAuditPrintHtml(audit: VkkQualityAuditRecord): string {
 	const findings = audit.findingsJson.map((item) => {

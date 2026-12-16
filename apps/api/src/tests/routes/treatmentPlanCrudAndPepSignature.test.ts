@@ -375,7 +375,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		assert.equal(dbInvoice?.treatmentPlanId, planId);
 	});
 
-	test("7. PATCH /api/v1/treatment-plans/:id/status updates status directly", async () => {
+	test("7. PATCH /api/treatment-plans/:id/status updates status directly", async () => {
 		if (!databaseReady) return;
 
 		const createRes = await app.inject({
@@ -392,7 +392,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 
 		const patchStatusRes = await app.inject({
 			method: "PATCH",
-			url: `/api/v1/treatment-plans/${planId}/status`,
+			url: `/api/treatment-plans/${planId}/status`,
 			headers: testHeaders,
 			payload: {
 				status: "Approved",
