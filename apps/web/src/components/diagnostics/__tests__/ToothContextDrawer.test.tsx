@@ -33,7 +33,7 @@ describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 		assert.ok(html.includes("dente-tooth-drawer-container"), "Drawer container should render");
 		assert.ok(html.includes("FDI"), "FDI badge should be present");
 		assert.ok(html.includes("16"), "Tooth number 16 should be displayed");
-		assert.ok(html.includes("MOD &amp; Каналы") || html.includes("MOD & Каналы"), "MOD tab should be present");
+		assert.ok(html.includes("Поверхности MOD и каналы") || html.includes("MOD и каналы"), "MOD tab should be present");
 		assert.ok(html.includes("2. Анестезия"), "Anesthesia quick tab should be present");
 		assert.ok(!html.includes("Крафт СанПиН"), "SanPiN Kraft quick tab must NOT be present (Mandate 8v, 8k)");
 		assert.ok(html.includes("3. Снимок RVG"), "RVG quick tab should be present");

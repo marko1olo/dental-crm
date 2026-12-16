@@ -298,7 +298,7 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     assert.ok(html.includes("tooth-context-drawer"));
     assert.ok(html.includes("FDI"));
     assert.ok(html.includes("16"));
-    assert.ok(html.includes("Поверхности MOD &amp; Каналы"));
+    assert.ok(html.includes("Поверхности MOD и каналы") || html.includes("Поверхности MOD &amp; каналы"));
   });
 
   it("8. 7 Deadly Sins check: zero cartoon emojis in ChairsideCopilotHUD", () => {

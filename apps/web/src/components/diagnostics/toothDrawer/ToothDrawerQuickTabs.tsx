@@ -37,7 +37,7 @@ export const ToothDrawerQuickTabs: React.FC<ToothDrawerQuickTabsProps> = ({
 				className={`dente-quick-tab-btn ${activeSection === "surfaces_endo" ? "active" : ""}`}
 				leftIcon={<ToothMolar size={14} />}
 			>
-				{isPediatricTooth ? "2. MOD & Поверхности" : "1. MOD & Каналы"}
+				{isPediatricTooth ? "2. MOD и поверхности" : "1. MOD и каналы"}
 			</DenteButton>
 
 			<DenteButton
