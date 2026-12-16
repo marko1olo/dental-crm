@@ -2,6 +2,7 @@ import { AlertCircle, Check, Sparkles, UserCheck, UserPlus } from "lucide-react"
 import React from "react";
 import type { IncomingCallPayload } from "../../../../store/telephonyStore";
 import { DenteButton } from "../../../ui/DenteButton";
+import { DenteInput } from "../../../ui/DenteInput";
 import type { CallAttribution } from "../../telephonyAttribution";
 
 export interface TelephonyDrawerLeadAndPatientCreateProps {
@@ -72,12 +73,11 @@ export function TelephonyDrawerLeadAndPatientCreate({
 					<span>Быстрое создание нового пациента</span>
 				</div>
 				<div className="space-y-1.5">
-					<input
+					<DenteInput
 						type="text"
 						value={newPatientNameInput}
 						onChange={(e) => onNewPatientNameChange(e.target.value)}
 						placeholder="ФИО пациента (по умолчанию: Пациент + телефон)"
-						className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-xs font-medium text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
 						data-testid="drawer-new-patient-name-input"
 						data-legacy-testid="popup-drawer-new-patient-name-input"
 					/>

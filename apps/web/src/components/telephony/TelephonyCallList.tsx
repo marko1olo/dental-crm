@@ -29,6 +29,7 @@ import {
 import { TelephonyCallLogEmpty } from "./drawerModules/TelephonyCallLogEmpty";
 import { TelephonyCallLogItem } from "./drawerModules/TelephonyCallLogItem";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 import type { TelephonyCallLogFilter } from "./drawerModules/telephonyDrawerTypes";
 
 export interface TelephonyCallListProps {
@@ -60,18 +61,14 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 		>
 			{/* Search & Filters */}
 			<div className="p-3 border-b border-[var(--line)] bg-[var(--paper-strong)] space-y-2 shrink-0">
-				<div className="relative flex items-center">
-					<Search className="absolute left-3 w-4 h-4 text-[var(--ink-muted)] pointer-events-none" />
-					<input
-						type="text"
-						value={searchQuery}
-						onChange={(e) => onSearchChange(e.target.value)}
-						placeholder="Поиск по номеру или ФИО..."
-						data-testid="telephony-search-input"
-						style={{ paddingLeft: "2.35rem" }}
-						className="w-full pr-3 h-9 max-md:min-h-[44px] max-md:h-11 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-hidden focus:ring-1 focus:ring-[var(--primary)] transition-all"
-					/>
-				</div>
+				<DenteInput
+					type="text"
+					value={searchQuery}
+					onChange={(e) => onSearchChange(e.target.value)}
+					placeholder="Поиск по номеру или ФИО..."
+					data-testid="telephony-search-input"
+					leftIcon={<Search className="w-4 h-4 shrink-0" />}
+				/>
 
 				<div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
 					{TELEPHONY_FILTER_TABS.map((tab) => (

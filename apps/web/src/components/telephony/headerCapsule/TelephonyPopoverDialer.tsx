@@ -2,6 +2,7 @@ import React from "react";
 import { Delete, PhoneCall } from "lucide-react";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 import { DIALPAD_KEYS } from "../telephonyCatalogData";
 
 export interface TelephonyPopoverDialerProps {
@@ -37,13 +38,14 @@ export function TelephonyPopoverDialer({
 	return (
 		<form onSubmit={handleSubmit} className="flex flex-col gap-2">
 			<div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
-				<input
+				<DenteInput
 					ref={dialInputRef}
 					type="tel"
 					value={dialNumber}
 					onChange={(e) => onDialNumberChange(e.target.value)}
 					placeholder="+7 (___) ___-__-__"
-					className="flex-1 bg-transparent px-2.5 py-1.5 text-sm font-mono font-bold text-[var(--ink)] placeholder:text-[var(--ink-muted)] outline-hidden min-h-[48px] sm:min-h-[36px]"
+					containerClassName="flex-1 min-w-0"
+					className="bg-transparent border-transparent font-mono font-bold shadow-none min-h-[48px] max-md:min-h-[48px] sm:min-h-[36px]"
 					aria-label="Номер телефона для набора"
 				/>
 				{dialNumber && (
