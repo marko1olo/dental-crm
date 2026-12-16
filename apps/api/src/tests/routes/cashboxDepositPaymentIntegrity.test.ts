@@ -751,3 +751,259 @@ describe("S12-02: Deposit self-funding guard & advance topup clamp", () => {
 		}
 	});
 });
+
+describe("C2b: Family topup guard ignores the payment's own credit (S12-02 mirror)", () => {
+	it("(а) blocks family topup + family spend in one payment with 0 prior balance: the payment's own credit is not counted", async () => {
+		const orgId = fixtureUuid("c2bFamSelfFund", 1);
+		const patientId = fixtureUuid("c2bFamSelfFund", 2);
+		const familyId = fixtureUuid("c2bFamSelfFund", 3);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Семейного Само-Финансирования Тест",
+				});
+				await tx.insert(familyGroups).values({
+					id: familyId,
+					organizationId: orgId,
+					name: "Семья Аносовых",
+					balance: "0.00",
+					headPatientId: patientId,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Аносов Всеволод Кириллович",
+					phone: "+79001230011",
+					familyGroupId: familyId,
+				});
+			});
+
+			// Семейный топап и списание с семейного кошелька в одном платеже при нуле
+			// на балансе: платёж не имеет права пройти семейный гард своим же
+			// только что созданным кредитом (зеркало персонального S12-02)
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				familyGroupId: familyId,
+				depositAmountKopecks: 100000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-c2b-a-${Date.now()}`,
+			});
+
+			assert.equal(
+				outcome.statusCode,
+				402,
+				`Must return HTTP 402 InsufficientFamilyBalance, got: ${JSON.stringify(outcome)}`,
+			);
+			if (outcome.statusCode === 402) {
+				assert.equal(outcome.body.error, "InsufficientFamilyBalance");
+			}
+
+			// Кредит отклонённого платежа не должен был попасть на семейный баланс
+			const [fg] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
+			assert.equal(
+				BigInt(fg?.balanceKopecks ?? 0n),
+				0n,
+				"Family balance must stay 0 after the rejected self-funded payment",
+			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(б) with nonzero prior balance: a spend larger than the real available balance is rejected even though the payment tops up the wallet", async () => {
+		const orgId = fixtureUuid("c2bFamGuard", 1);
+		const patientId = fixtureUuid("c2bFamGuard", 2);
+		const familyId = fixtureUuid("c2bFamGuard", 3);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Семейного Гарда Тест",
+				});
+				await tx.insert(familyGroups).values({
+					id: familyId,
+					organizationId: orgId,
+					name: "Семья Беловых",
+					balance: "400.00",
+					headPatientId: patientId,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Белова Дарья Максимовна",
+					phone: "+79001230012",
+					familyGroupId: familyId,
+				});
+			});
+
+			// Реально доступно 400.00 ₽; платёж топапит кошелёк на 1000.00 ₽ и сразу
+			// тратит 600.00 ₽ — без исключения собственного кредита гард увидел бы
+			// 1400.00 ₽ и пропустил бы списание сверх реального баланса
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				familyGroupId: familyId,
+				depositAmountKopecks: 60000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-c2b-b-${Date.now()}`,
+			});
+
+			assert.equal(
+				outcome.statusCode,
+				402,
+				`Must return HTTP 402 InsufficientFamilyBalance, got: ${JSON.stringify(outcome)}`,
+			);
+			if (outcome.statusCode === 402) {
+				assert.equal(outcome.body.error, "InsufficientFamilyBalance");
+				assert.ok(
+					outcome.body.message.includes("Доступно: 400.00 ₽"),
+					`Available must be reported without the payment's own credit, got: ${outcome.body.message}`,
+				);
+			}
+
+			const [fg] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
+			assert.equal(
+				fg?.balance,
+				"400",
+				"Family balance must be unchanged after the rejected payment",
+			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(в) balance invariant: credited − spent equals the family balance change for a legitimate topup + spend", async () => {
+		const orgId = fixtureUuid("c2bFamInvariant", 1);
+		const patientId = fixtureUuid("c2bFamInvariant", 2);
+		const familyId = fixtureUuid("c2bFamInvariant", 3);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Семейного Инварианта Тест",
+				});
+				await tx.insert(familyGroups).values({
+					id: familyId,
+					organizationId: orgId,
+					name: "Семья Гавриловых",
+					balance: "300.00",
+					headPatientId: patientId,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Гаврилов Тимур Артурович",
+					phone: "+79001230013",
+					familyGroupId: familyId,
+				});
+			});
+
+			// Легитимная комбинация: топап 1000.00 ₽, из них 300.00 ₽ — трата с семейного.
+			// Кредитируется только остаток (700.00 ₽), затем списывается 300.00 ₽.
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				familyGroupId: familyId,
+				depositAmountKopecks: 30000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-c2b-v-${Date.now()}`,
+			});
+
+			assert.equal(
+				outcome.statusCode,
+				200,
+				`Legitimate combination with sufficient prior balance must pass, got: ${JSON.stringify(outcome)}`,
+			);
+
+			const [fg] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
+			const prevBal = 30000n;
+			const credited = 70000n; // clamped: total 100000 − spend 30000
+			const spent = 30000n;
+			const finalBal = BigInt(fg?.balanceKopecks ?? 0n);
+			assert.equal(
+				finalBal,
+				prevBal + credited - spent,
+				`Invariant credited − spent must equal the balance change: balance ${finalBal}, expected ${prevBal + credited - spent}`,
+			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(г) regression: plain family topup without a spend credits the full total", async () => {
+		const orgId = fixtureUuid("c2bFamFullTopup", 1);
+		const patientId = fixtureUuid("c2bFamFullTopup", 2);
+		const familyId = fixtureUuid("c2bFamFullTopup", 3);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Полного Семейного Пополнения Тест",
+				});
+				await tx.insert(familyGroups).values({
+					id: familyId,
+					organizationId: orgId,
+					name: "Семья Дмитриевых",
+					balance: "0.00",
+					headPatientId: patientId,
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Дмитриев Артём Сергеевич",
+					phone: "+79001230014",
+					familyGroupId: familyId,
+				});
+			});
+
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				familyGroupId: familyId,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-c2b-g-${Date.now()}`,
+			});
+
+			assert.equal(
+				outcome.statusCode,
+				200,
+				`Plain family topup must succeed, got: ${JSON.stringify(outcome)}`,
+			);
+
+			const [fg] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
+			assert.equal(
+				BigInt(fg?.balanceKopecks ?? 0n),
+				100000n,
+				"Full payment total must be credited when there is no family spend component",
+			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+});
