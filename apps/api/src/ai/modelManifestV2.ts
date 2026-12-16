@@ -191,7 +191,9 @@ export function verifyModelManifestV2Signature(
 	rawCandidate?: unknown,
 ): boolean {
 	if (!publicKeyPem) {
-		return true;
+		// Fail closed (F27/MP-6): without a configured public key there is no way to
+		// prove authenticity — the signature must NOT be treated as verified.
+		return false;
 	}
 	if (!manifest.ed25519SignatureBase64) {
 		return false;
@@ -210,9 +212,9 @@ export function verifyModelManifestV2Signature(
 		}
 		const payloadBytes = Buffer.from(canonicalManifestPayload({ ...manifest }), "utf8");
 		return verify(null, payloadBytes, pubKey, sigBytes);
-	} catch (err: unknown) {
+	} catch {
 		// Fail closed on malformed keys/signatures
-		return Boolean(err && false);
+		return false;
 	}
 }
 

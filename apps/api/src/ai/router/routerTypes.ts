@@ -107,6 +107,10 @@ export interface AgentRouterChatParams {
 	provider?: string | undefined;
 	knownPiiNames?: readonly (string | null | undefined)[] | undefined;
 	routingTier?: string | undefined;
+	/** F27/RL-3: actual manifest slot for availability telemetry (defaults to "clinical_reasoning" only for legacy callers). */
+	manifestSlot?: ModelRouteSlotKind | undefined;
+	/** F27/MP-1: when true, server-managed calls must go through the Sealed Relay with an active-manifest model; direct provider endpoints are refused. */
+	enforceSealedRelay?: boolean | undefined;
 	costBucket?: RecordAiUsageInput["costBucket"];
 	/** Pre-authorized outbound guard (avoids duplicate PG TX / quota reservation when caller manages guard lifecycle). */
 	preparedGuard?: PreparedAiOutboundGuard | undefined;
@@ -169,6 +173,7 @@ import type {
 	PreparedAiOutboundGuard,
 	RecordAiUsageInput,
 } from "../privacy/aiQuotaService.js";
+import type { ModelRouteSlotKind } from "@dental/shared";
 
 export interface AgentRouterOutboundGuardInput {
 	readonly organizationId?: string | null | undefined;
