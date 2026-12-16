@@ -75,7 +75,7 @@ test("Dente Local Backup (.dente) & Integrity Suite", async (t) => {
 			drafts: [],
 			clinicalCache: [],
 		};
-		const backupString = createEncryptedDenteBackup(payload);
+		const backupString = createEncryptedDenteBackup(payload, { passphrase: "test-container-pass" });
 
 		const result = validateDenteBackupContainer(backupString);
 		assert.equal(result.valid, true);

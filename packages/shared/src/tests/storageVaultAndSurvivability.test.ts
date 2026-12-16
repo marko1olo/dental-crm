@@ -13,7 +13,6 @@ import {
 	computeTableSha256,
 	computeRootStorageSha256,
 	createEncryptedDenteBackup,
-	DEFAULT_DENTE_BACKUP_PASSPHRASE,
 } from "../index.js";
 
 test("Storage Vault and Offline Survivability Engine", async (t) => {

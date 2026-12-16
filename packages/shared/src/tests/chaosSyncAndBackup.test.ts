@@ -205,7 +205,7 @@ describe("CHAOS AUDIT 2: Encrypted Local Backups (.dente) Chaos & Integrity Defe
 			assert.ok(res.error, "Must provide descriptive error message");
 
 			assert.throws(() => {
-				restoreEncryptedDenteBackup(corrupted);
+				restoreEncryptedDenteBackup(corrupted, "chaos-test-passphrase");
 			});
 		}
 	});
@@ -216,7 +216,7 @@ describe("CHAOS AUDIT 2: Encrypted Local Backups (.dente) Chaos & Integrity Defe
 			drafts: [],
 			clinicalCache: [],
 		};
-		const backupString = createEncryptedDenteBackup(validPayload);
+		const backupString = createEncryptedDenteBackup(validPayload, { passphrase: "chaos-corruption-pass" });
 		const container = JSON.parse(backupString);
 
 		// Test A: Ciphertext with illegal base64 characters
@@ -234,7 +234,7 @@ describe("CHAOS AUDIT 2: Encrypted Local Backups (.dente) Chaos & Integrity Defe
 
 		// Test B: Attempt restore on corrupted base64
 		assert.throws(
-			() => restoreEncryptedDenteBackup(JSON.stringify(corruptedCiphertextContainer)),
+			() => restoreEncryptedDenteBackup(JSON.stringify(corruptedCiphertextContainer), "chaos-corruption-pass"),
 			/Base64|валидации/i,
 		);
 	});
@@ -245,7 +245,7 @@ describe("CHAOS AUDIT 2: Encrypted Local Backups (.dente) Chaos & Integrity Defe
 			drafts: [{ key: "draft1" }],
 			clinicalCache: [],
 		};
-		const backupString = createEncryptedDenteBackup(validPayload);
+		const backupString = createEncryptedDenteBackup(validPayload, { passphrase: "chaos-tamper-pass" });
 		const container = JSON.parse(backupString);
 
 		// Flip 1 character in ciphertext
@@ -264,7 +264,7 @@ describe("CHAOS AUDIT 2: Encrypted Local Backups (.dente) Chaos & Integrity Defe
 		assert.ok(res.error?.includes("Криптографическая подпись"));
 
 		assert.throws(() => {
-			restoreEncryptedDenteBackup(JSON.stringify(tamperedContainer));
+			restoreEncryptedDenteBackup(JSON.stringify(tamperedContainer), "chaos-tamper-pass");
 		}, /подпись|валидации/i);
 	});
 
@@ -289,7 +289,7 @@ describe("CHAOS AUDIT 2: Encrypted Local Backups (.dente) Chaos & Integrity Defe
 		for (const wrongPass of wrongPassphrases) {
 			assert.throws(
 				() => restoreEncryptedDenteBackup(backupString, wrongPass),
-				/Неверный пароль расшифровки/i,
+				/Неверный пароль расшифровки|Парольная фраза обязательна/i,
 				`Must reject wrong passphrase: ${wrongPass}`,
 			);
 		}
@@ -438,8 +438,8 @@ describe("CHAOS AUDIT 2: Encrypted Local Backups (.dente) Chaos & Integrity Defe
 			clinicalCache: [],
 		};
 
-		const backupString = createEncryptedDenteBackup(emptyPayload);
-		const restored = restoreEncryptedDenteBackup(backupString);
+		const backupString = createEncryptedDenteBackup(emptyPayload, { passphrase: "chaos-empty-pass" });
+		const restored = restoreEncryptedDenteBackup(backupString, "chaos-empty-pass");
 
 		assert.equal(restored.payload.mutations.length, 0);
 		assert.equal(restored.payload.drafts.length, 0);
