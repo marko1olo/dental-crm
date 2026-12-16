@@ -18,7 +18,7 @@ import {
 	type OpgToothUpdateDto,
 } from "../../services/odontogramApiClient";
 import { showToast } from "../GlobalToast";
-import { DenteButton, ResponsiveModalSurface } from "../ui";
+import { DenteButton, DenteSelect, ResponsiveModalSurface } from "../ui";
 import { TOOTH_STATE_LABELS, type ToothData, type ToothState } from "./ToothChart";
 import type { OpgToothSlot } from "./OdontogramViewModals";
 
@@ -363,34 +363,35 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 					</div>
 
 					<div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-						<select
+						<DenteSelect
+							className="flex-1 min-w-0"
+							ariaLabel="Выбор снимка из карты пациента"
+							testId="smart-opg-study-select"
+							disabled={isLoadingStudies}
 							value={selectedStudyId}
-							onChange={(e) => {
-								setSelectedStudyId(e.target.value);
+							onChange={(val) => {
+								setSelectedStudyId(val);
 								setUploadedBase64(null);
 								setUploadedPreviewName(null);
 							}}
-							aria-label="Выбор снимка из карты пациента"
-							disabled={isLoadingStudies}
-							data-testid="smart-opg-study-select"
-							className="flex-1 min-w-0 h-10 max-md:min-h-[44px] px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
-						>
-							{studies.length === 0 ? (
-								<option value="">
-									{isLoadingStudies
-										? "Загрузка снимков..."
-										: patientId
-											? "Нет сохранённых ОПТГ"
-											: "Загрузите ОПТГ с диска"}
-								</option>
-							) : (
-								studies.map((s) => (
-									<option key={s.id} value={s.id}>
-										{s.title || `ОПТГ от ${(s.capturedAt ?? s.createdAt ?? "").slice(0, 10) || "даты приёма"}`}
-									</option>
-								))
-							)}
-						</select>
+							placeholder={
+								isLoadingStudies
+									? "Загрузка снимков..."
+									: patientId
+										? "Нет сохранённых ОПТГ"
+										: "Загрузите ОПТГ с диска"
+							}
+							options={
+								studies.length === 0
+									? []
+									: studies.map((s) => ({
+											value: s.id,
+											label:
+												s.title ||
+												`ОПТГ от ${(s.capturedAt ?? s.createdAt ?? "").slice(0, 10) || "даты приёма"}`,
+										}))
+							}
+						/>
 
 						<DenteButton
 							type="button"
@@ -408,16 +409,18 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 					{uploadedPreviewName && (
 						<div className="text-xs text-[var(--ink-muted)] flex items-center justify-between gap-2 pt-1">
 							<span className="truncate">Выбран файл: <strong className="text-[var(--ink)]">{uploadedPreviewName}</strong></span>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => {
 									setUploadedBase64(null);
 									setUploadedPreviewName(null);
 								}}
-								className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
+								className="shrink-0"
 							>
 								Очистить
-							</button>
+							</DenteButton>
 						</div>
 					)}
 				</section>
@@ -457,20 +460,22 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 						</div>
 						{candidates.length > 0 && (
 							<div className="flex items-center gap-2">
-								<button
+								<DenteButton
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={handleSelectNonConflicting}
-									className="text-xs font-medium text-[var(--primary)] hover:underline cursor-pointer max-md:min-h-[44px] px-1"
 								>
 									Без конфликтов
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={handleClearAll}
-									className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer max-md:min-h-[44px] px-1"
 								>
 									Снять все
-								</button>
+								</DenteButton>
 							</div>
 						)}
 					</div>
@@ -491,18 +496,18 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 								const curLabel = TOOTH_STATE_LABELS[c.currentState] ?? c.currentState;
 								const propLabel = TOOTH_STATE_LABELS[c.proposedState] ?? c.proposedState;
 								return (
-									<button
+									<DenteButton
 										key={c.fdi}
 										type="button"
+										variant="secondary"
+										size="md"
+										multiline
 										onClick={() => handleToggleCandidate(c.fdi)}
 										data-testid={`smart-opg-candidate-${c.fdi}`}
 										aria-pressed={c.checked}
-										className={`w-full text-left flex items-start gap-3 p-3 rounded-xl border transition-colors cursor-pointer min-h-[48px] ${
-											c.checked
-												? "bg-[var(--primary)]/8 border-[var(--primary)]/40"
-												: "bg-[var(--paper)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
-										}`}
+										className="w-full min-h-[48px] p-3 rounded-xl"
 									>
+										<span className="flex items-start gap-3 w-full">
 										<span className="mt-0.5 text-[var(--primary)] shrink-0">
 											{c.checked ? (
 												<CheckSquare className="w-4 h-4" />
@@ -546,7 +551,8 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 												</div>
 											)}
 										</div>
-									</button>
+										</span>
+									</DenteButton>
 								);
 							})}
 						</div>

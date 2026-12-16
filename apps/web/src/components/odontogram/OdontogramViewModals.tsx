@@ -12,8 +12,7 @@ import {
 	removeConcurrentLayer,
 	type ToothConcurrentLayer,
 } from "@dental/shared";
-import { X } from "lucide-react";
-import { DenteButton } from "../ui";
+import { ResponsiveModalSurface } from "../ui";
 import type { ToothData, ToothState } from "./ToothChart";
 import { EndodonticStudioModal } from "../endo/EndodonticStudioModal";
 import { SmartOpgDraftModal } from "./SmartOpgDraftModal";
@@ -299,40 +298,24 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 
 			{/* Tier 2 Orthopedics Chairside Panel (VITA shades, preparation margins, ZTL orders) */}
 			{orthoDrawerTooth !== null && orthoDrawerTooth !== undefined && (
-				<div
-					className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
-					role="dialog"
-					aria-modal="true"
-					aria-labelledby="ortho-chairside-title"
+				<ResponsiveModalSurface
+					open={true}
+					onClose={() => onCloseOrthoDrawer?.()}
+					title={`Ортопедический протокол и наряд в ЗТЛ (Зуб ${orthoDrawerTooth})`}
+					size="xl"
+					testId="ortho-chairside-modal"
 				>
-					<div className="bg-[var(--paper-strong)] border border-[var(--glass-border)] text-[var(--ink)] w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl p-4 sm:p-6 shadow-2xl space-y-4">
-						<div className="flex items-center justify-between border-b border-[var(--glass-border)] pb-3">
-							<h3 id="ortho-chairside-title" className="text-base font-bold text-[var(--ink)] m-0">
-								Ортопедический протокол и наряд в ЗТЛ (Зуб {orthoDrawerTooth})
-							</h3>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={onCloseOrthoDrawer}
-								className="!px-2 shrink-0"
-								aria-label="Закрыть панель ортопедии"
-							>
-								<X className="w-4 h-4 shrink-0" />
-							</DenteButton>
-						</div>
-						<React.Suspense fallback={<div className="p-8 text-center text-xs text-[var(--ink-muted)]">Загрузка ортопедической панели...</div>}>
-							<OrthopedicsChairsidePanel
-								key={`ortho-${patientId ?? "anon"}-${orthoDrawerTooth}`}
-								patientId={patientId}
-								activeToothFdi={orthoDrawerTooth}
-								onToothSelect={(tooth) => {
-									showToast(`Выбран зуб ${tooth} для ортопедии`, "info");
-								}}
-							/>
-						</React.Suspense>
-					</div>
-				</div>
+					<React.Suspense fallback={<div className="p-8 text-center text-xs text-[var(--ink-muted)]">Загрузка ортопедической панели...</div>}>
+						<OrthopedicsChairsidePanel
+							key={`ortho-${patientId ?? "anon"}-${orthoDrawerTooth}`}
+							patientId={patientId}
+							activeToothFdi={orthoDrawerTooth}
+							onToothSelect={(tooth) => {
+								showToast(`Выбран зуб ${tooth} для ортопедии`, "info");
+							}}
+						/>
+					</React.Suspense>
+				</ResponsiveModalSurface>
 			)}
 			{/* Tier 2 Smart OPG Panoramic Draft Modal */}
 			{isSmartOpgOpen && (

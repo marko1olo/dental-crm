@@ -1,6 +1,5 @@
 import React from "react";
-import { createPortal } from "react-dom";
-import { DenteButton } from "../ui";
+import { DenteButton, ResponsiveModalSurface } from "../ui";
 import { PediatricParentMemoModal } from "../pediatric";
 import { PediatricResorptionTab } from "./PediatricResorptionTab";
 import {
@@ -44,25 +43,46 @@ export const PediatricMixedDentitionModal: React.FC<PediatricMixedDentitionModal
 		);
 	}
 
-	const modalContent = (
-		<div
-			className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/60 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto overscroll-contain"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="pediatric-modal-title"
-			data-testid="pediatric-studio-modal"
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Детский и сменный прикус: сроки смены и Cariogram"
+			subtitle="Физиологическая резорбция корней (0–100%), эксфолиация и оценка кариесогенного риска по Douglas Bratthall (ВОЗ)"
+			size="studio"
+			testId="pediatric-studio-modal"
+			footer={
+				<div className="flex w-full items-center justify-between gap-3 text-xs sm:text-sm">
+					<div className="text-xs sm:text-sm font-medium text-[var(--odontogram-ink-muted,var(--ink-muted))]">
+						DENTE Dental CRM • Детский и сменный прикус
+					</div>
+					<div className="flex items-center gap-3">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							onClick={onClose}
+							className="px-5"
+						>
+							Отмена
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="primary"
+							onClick={onClose}
+							className="px-7 shadow-md shadow-[var(--primary)]/20"
+						>
+							Готово
+						</DenteButton>
+					</div>
+				</div>
+			}
 		>
-			<div
-				className="relative flex flex-col w-full max-w-5xl max-h-[calc(100dvh-32px)] bg-[var(--odontogram-paper,var(--paper))] text-[var(--odontogram-ink,var(--ink))] rounded-2xl sm:rounded-3xl border border-[var(--odontogram-border,var(--line))] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 my-auto"
-				onClick={(e) => e.stopPropagation()}
-			>
+			<div className="space-y-6">
 				<PediatricModalHeader
 					activeTab={logic.activeTab}
 					onTabChange={logic.setActiveTab}
-					onClose={onClose}
 				/>
-
-				<div className="flex-[1_1_auto] min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-6 md:p-8 pb-28 sm:pb-8 space-y-6 touch-pan-y">
+				<div className="space-y-6">
 					<PediatricQuickProtocols
 						onApplyPrimaryNorm={logic.handleApplyPrimaryNorm}
 						onApplyFirstMolarNorm={logic.handleApplyFirstMolarNorm}
@@ -114,38 +134,7 @@ export const PediatricMixedDentitionModal: React.FC<PediatricMixedDentitionModal
 						/>
 					)}
 				</div>
-
-				<div className="flex items-center justify-between p-4 sm:px-8 border-t border-[var(--odontogram-border-subtle,var(--line))] bg-[var(--odontogram-surface,var(--paper-soft))] text-xs sm:text-sm">
-					<div className="text-xs sm:text-sm font-medium text-[var(--odontogram-ink-muted,var(--ink-muted))]">
-						DENTE Dental CRM • Детский и сменный прикус
-					</div>
-
-					<div className="flex items-center gap-3">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							onClick={onClose}
-							className="min-h-[44px] sm:min-h-[36px] px-5"
-						>
-							Отмена
-						</DenteButton>
-
-						<DenteButton
-							type="button"
-							variant="primary"
-							onClick={onClose}
-							className="min-h-[44px] sm:min-h-[36px] px-7 shadow-md shadow-[var(--primary)]/20"
-						>
-							Готово
-						</DenteButton>
-					</div>
-				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	if (typeof document !== "undefined") {
-		return createPortal(modalContent, document.body);
-	}
-	return modalContent;
 };

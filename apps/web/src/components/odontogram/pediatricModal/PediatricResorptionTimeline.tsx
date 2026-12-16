@@ -10,7 +10,13 @@ import {
 	type EruptionTimelineAnalysis,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
-import { DenteBadge, DenteButton, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteSlider,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../ui";
 import { PEDIATRIC_AGE_PRESETS } from "./types";
 import { PediatricArchVisualizer } from "./PediatricArchVisualizer";
 
@@ -138,15 +144,14 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 
 				{/* Range Slider (Expanded from 3.0 to 13.5 years) */}
 				<div className="space-y-2 pt-2">
-					<input
-						type="range"
-						min="3.0"
-						max="13.5"
-						step="0.1"
+					<DenteSlider
+						min={3.0}
+						max={13.5}
+						step={0.1}
 						value={selectedAge}
-						onChange={(e) => onSelectAge(Number.parseFloat(e.target.value))}
-						className="pediatric-age-slider w-full h-3 bg-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] rounded-lg appearance-none cursor-pointer accent-[var(--primary,#0d9488)] touch-none select-none"
-						aria-label="Возраст ребенка для расчета смены прикуса"
+						onChange={onSelectAge}
+						showValueBadge={false}
+						ariaLabel="Возраст ребенка для расчета смены прикуса"
 					/>
 					<div className="flex justify-between text-[11px] sm:text-xs md:text-sm text-[var(--odontogram-ink-muted,var(--muted,#64748b))] font-mono font-bold select-none">
 						<span>3.0<span className="hidden sm:inline font-normal"> (Временный)</span></span>

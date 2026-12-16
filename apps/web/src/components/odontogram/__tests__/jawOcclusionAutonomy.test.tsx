@@ -75,6 +75,8 @@ interface MockDocument {
 	createComment: () => { nodeType: number; parentNode: null; ownerDocument: null };
 	addEventListener: () => void;
 	removeEventListener: () => void;
+	querySelector?: () => null;
+	querySelectorAll?: () => MockDomNode[];
 	activeElement: MockDomNode | null;
 	createElement: (tagName?: string) => MockDomNode;
 	createElementNS: (_ns: string, tag: string) => MockDomNode;
@@ -163,6 +165,8 @@ function setupMockDom() {
 		createComment: () => ({ nodeType: 8, parentNode: null, ownerDocument: null }),
 		addEventListener: () => {},
 		removeEventListener: () => {},
+		querySelector: () => null,
+		querySelectorAll: () => [],
 		activeElement: null,
 		createElement: stubNode,
 		createElementNS: (_ns: string, _tag: string) => stubNode(),
@@ -262,6 +266,11 @@ function setupMockDom() {
 				}
 				return false;
 			},
+			// ResponsiveModalSurface (SSOT-модалка) опрашивает дерево при фокусе —
+			// мок обязан отвечать пусто, а не падать на отсутствующих методах.
+			querySelector: () => null,
+			querySelectorAll: () => [],
+			closest: () => null,
 		};
 
 		Object.defineProperty(el, "textContent", {
@@ -357,6 +366,11 @@ function setupMockDom() {
 		getComputedStyle: getComputedStyleMock,
 		requestAnimationFrame: rafMock,
 		cancelAnimationFrame: cafMock,
+		setTimeout: (cb: () => void, ms?: number) => globalThis.setTimeout(cb, ms),
+		clearTimeout: (id: ReturnType<typeof setTimeout>) => globalThis.clearTimeout(id),
+		setInterval: (cb: () => void, ms?: number) => globalThis.setInterval(cb, ms),
+		clearInterval: (id: ReturnType<typeof setInterval>) =>
+			globalThis.clearInterval(id),
 	};
 	doc.defaultView = win;
 

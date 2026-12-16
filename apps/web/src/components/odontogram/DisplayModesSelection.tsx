@@ -1,6 +1,6 @@
 import { SlidersHorizontal, Trash2 } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteCheckbox } from "../ui";
 
 export interface DisplayModesSelectionProps {
 	readonly isFastExtractMode: boolean;
@@ -53,15 +53,18 @@ export const DisplayModesSelection: React.FC<DisplayModesSelectionProps> = ({
 			</DenteButton>
 
 			{onToggleMultiSelect && (
-				<label
-					className={`flex items-center justify-between min-h-[36px] max-md:min-h-[44px] cursor-pointer select-none px-2.5 py-1.5 rounded-lg border transition-colors ${
+				<div
+					className={`flex items-center justify-between min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 rounded-lg border transition-colors ${
 						isMultiSelectMode
 							? "bg-[var(--teal-soft,rgba(13,148,136,0.12))] border-[var(--teal,#0d9488)]"
 							: "bg-[var(--paper,#ffffff)] border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)]"
 					}`}
 					data-testid="label-odontogram-multiselect"
 				>
-					<span className="flex items-center gap-2.5 min-w-0">
+					<label
+						htmlFor="odontogram-multiselect-checkbox"
+						className="flex items-center gap-2.5 min-w-0 cursor-pointer select-none"
+					>
 						<SlidersHorizontal
 							size={16}
 							className="text-[var(--teal,#0d9488)] shrink-0"
@@ -74,15 +77,15 @@ export const DisplayModesSelection: React.FC<DisplayModesSelectionProps> = ({
 								Выбор нескольких зубов кликом
 							</span>
 						</div>
-					</span>
-					<input
-						type="checkbox"
+					</label>
+					<DenteCheckbox
+						id="odontogram-multiselect-checkbox"
 						checked={isMultiSelectMode ?? false}
-						onChange={(e) => onToggleMultiSelect(e.target.checked)}
-						className="accent-[var(--teal,#0d9488)] rounded cursor-pointer shrink-0 ml-2 w-4 h-4"
+						onCheckedChange={onToggleMultiSelect}
+						containerClassName="shrink-0 ml-2"
 						data-testid="checkbox-odontogram-multiselect"
 					/>
-				</label>
+				</div>
 			)}
 		</>
 	);

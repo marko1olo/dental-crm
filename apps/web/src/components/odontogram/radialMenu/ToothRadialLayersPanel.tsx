@@ -6,6 +6,7 @@ import {
 	type ToothConcurrentLayer,
 } from "@dental/shared";
 import { Layers, Plus, X } from "lucide-react";
+import { DenteButton, DenteSegmented } from "../../ui";
 import { TOOTH_STATE_LABELS, type ToothState } from "../ToothChart";
 
 export interface ToothRadialLayersPanelProps {
@@ -50,7 +51,6 @@ export const ToothRadialLayersPanel: React.FC<ToothRadialLayersPanelProps> = ({
 	onRemoveLayer,
 	onAddSupernumerary,
 	onToggleDualPair,
-	isMobile = false,
 }) => {
 	const successorFdi = PRIMARY_TO_PERMANENT_SUCCESSOR_MAP[toothNumber];
 	const canAddSupernumerary = !isSupernumeraryToothNumber(toothNumber);
@@ -65,44 +65,24 @@ export const ToothRadialLayersPanel: React.FC<ToothRadialLayersPanelProps> = ({
 					<Layers className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 					<span>Слои зуба</span>
 				</span>
-				<div
-					role="tablist"
-					aria-label="Режим наложения диагноза"
-					className="inline-flex items-center p-0.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]"
-				>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={layerMode === "stack"}
-						data-testid="radial-layer-mode-stack"
-						onClick={() => onLayerModeChange("stack")}
-						className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-							isMobile ? "min-h-[36px]" : "min-h-[24px]"
-						} ${
-							layerMode === "stack"
-								? "bg-[var(--primary)] text-white shadow-2xs"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-					>
-						Добавить слой
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={layerMode === "replace"}
-						data-testid="radial-layer-mode-replace"
-						onClick={() => onLayerModeChange("replace")}
-						className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-							isMobile ? "min-h-[36px]" : "min-h-[24px]"
-						} ${
-							layerMode === "replace"
-								? "bg-[var(--primary)] text-white shadow-2xs"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-					>
-						Заменить
-					</button>
-				</div>
+				<DenteSegmented
+					size="sm"
+					ariaLabel="Режим наложения диагноза"
+					value={layerMode}
+					onChange={onLayerModeChange}
+					options={[
+						{
+							value: "stack",
+							label: "Добавить слой",
+							testId: "radial-layer-mode-stack",
+						},
+						{
+							value: "replace",
+							label: "Заменить",
+							testId: "radial-layer-mode-replace",
+						},
+					]}
+				/>
 			</div>
 
 			{concurrentLayers.length > 0 && (
@@ -128,17 +108,15 @@ export const ToothRadialLayersPanel: React.FC<ToothRadialLayersPanelProps> = ({
 								)}
 								<span>{label}{surfText}</span>
 								{onRemoveLayer && (
-									<button
+									<DenteButton
 										type="button"
+										variant="destructive-ghost"
+										size="sm"
 										onClick={() => onRemoveLayer(toothNumber, layer.id)}
 										aria-label={`Удалить слой ${label}`}
 										data-testid={`radial-remove-layer-${layer.id}`}
-										className={`!bg-transparent !border-0 !p-0 inline-flex items-center justify-center rounded-md text-[var(--ink-muted)] hover:!text-rose-500 hover:!bg-rose-500/10 cursor-pointer transition-colors ${
-											isMobile ? "w-7 h-7" : "w-5 h-5"
-										}`}
-									>
-										<X className="w-3 h-3" />
-									</button>
+										leftIcon={<X className="w-4 h-4 shrink-0" />}
+									/>
 								)}
 							</span>
 						);
@@ -149,30 +127,32 @@ export const ToothRadialLayersPanel: React.FC<ToothRadialLayersPanelProps> = ({
 			{(successorFdi !== undefined || canAddSupernumerary) && (onToggleDualPair || onAddSupernumerary) && (
 				<div className="flex items-center gap-1.5 flex-wrap pt-0.5">
 					{successorFdi !== undefined && onToggleDualPair && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onToggleDualPair(toothNumber, successorFdi)}
 							data-testid={`radial-add-dual-pair-${toothNumber}`}
-							className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[11px] font-medium text-[var(--ink)] hover:border-[var(--primary)] cursor-pointer transition-colors ${
-								isMobile ? "min-h-[38px]" : "min-h-[26px]"
-							}`}
+							leftIcon={
+								<Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							}
 						>
-							<Plus className="w-3 h-3 text-[var(--primary)] shrink-0" />
-							<span>Постоянный в пару ({toothNumber}+{successorFdi})</span>
-						</button>
+							Постоянный в пару ({toothNumber}+{successorFdi})
+						</DenteButton>
 					)}
 					{canAddSupernumerary && onAddSupernumerary && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onAddSupernumerary(toothNumber, "mesial")}
 							data-testid={`radial-add-supernumerary-${toothNumber}`}
-							className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[11px] font-medium text-[var(--ink)] hover:border-[var(--primary)] cursor-pointer transition-colors ${
-								isMobile ? "min-h-[38px]" : "min-h-[26px]"
-							}`}
+							leftIcon={
+								<Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							}
 						>
-							<Plus className="w-3 h-3 text-[var(--primary)] shrink-0" />
-							<span>Сверхкомплектный зуб</span>
-						</button>
+							Сверхкомплектный зуб
+						</DenteButton>
 					)}
 				</div>
 			)}
