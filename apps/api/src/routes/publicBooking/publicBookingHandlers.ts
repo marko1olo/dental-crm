@@ -15,6 +15,7 @@ import {
 	users,
 } from "../../db/schema.js";
 import { normalizePhoneDigits } from "./slotAvailabilityEngine.js";
+import { matchWaitlistPatientPhone } from "./bookingModules/waitlistPatientMatcher.js";
 import {
 	defaultClinicQuerySchema,
 	doctorSlotParamsSchema,
@@ -623,13 +624,9 @@ export const registerPublicBookingRoutes = async (
 					)
 					.limit(10);
 
-				const existing =
-					phoneCandidates.find((c) => {
-						const cDigits = normalizePhoneDigits(c.phone ?? "");
-						return last10 && cDigits.length >= 10
-							? cDigits.slice(-10) === last10
-							: c.phone === rawPhone || c.phone === normalizedPhone;
-					}) ?? phoneCandidates[0];
+				// S16-F7: строгое сопоставление — без фолбэка на первый попавшийся
+				// кандидат; при отсутствии строгого совпадения создаём новую карточку.
+				const existing = matchWaitlistPatientPhone(phoneCandidates, rawPhone, normalizedPhone, phoneDigits);
 
 				if (existing) {
 					patientId = existing.id;

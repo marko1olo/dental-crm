@@ -1,8 +1,10 @@
 /**
- * @file syncAdministrativeHandlers.ts
+ * @file syncAdminRoutes.ts
  * @description Administrative HTTP endpoints for Sync Gateway & Task Queue in DENTE CRM.
  * Covers queue health inspection, dead-letter queue (DLQ) audits, deterministic replay triggers,
  * CRDT entity vector version audits, and stale task crash recovery.
+ * S16-F2: класс переименован из SyncAdministrativeHandlers в SyncAdminRoutes —
+ * тёзка-класс офлайн-мутаций перенесён в services/sync/syncGateway/syncAdminMutationHandlers/.
  */
 
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -50,7 +52,7 @@ const recoverStaleSchema = z
 	})
 	.strict();
 
-export class SyncAdministrativeHandlers {
+export class SyncAdminRoutes {
 	/**
 	 * GET /api/sync/admin/queue/stats
 	 * Returns comprehensive sync queue telemetry, memory buffer counts, and persistent job status.
