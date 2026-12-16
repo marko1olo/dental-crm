@@ -10,6 +10,7 @@
 >   - [`04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md) — Стратегия `PILOT-0 → Horizon v3 ROI → Horizon v4 (2027–2028)`
 >   - [`GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md) — Живой реестр **`47` системных мин (`MINE-01..47`)**
 >   - [`_archive/README_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/README_ARCHIVE.md) — `16` завершённых исторических чертежей (`v1/v2`)
+> - **Живой срез `2026-12-16` (F2-R17):** склад-овердрафт-гейт закрыт (`[F2-R17-N1N2-K2]`, ветка `task/f2-n-1-n-2-r17-wrBChgFI`, коммит `6c5e7dcc`, PR #817): ручной минус без явного флага = 409 (ДО: `200/stock −5` → ПОСЛЕ: `409/stock 5`), инвентаризация в минус атомарно отклоняется (K-2), клинический Мандат 8n не тронут (`200/−2` ДО и ПОСЛЕ). Известный хвост среза: `check:backend-rot` на `origin/main` = 2 пре-экзистящих срабатывания домена «деньги» (`verify-migration-engine.ts:35`, `progressiveNdflCalculator.ts:85`) — вне стоп-зон F2.
 
 ---
 
