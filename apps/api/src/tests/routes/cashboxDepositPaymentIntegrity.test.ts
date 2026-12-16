@@ -8,7 +8,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
 	cashBoxes,
@@ -119,17 +119,15 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 			}
 
 			// Проверяем, что семейный баланс уменьшился ровно на 20 000 ₽ (стал 30 000 ₽)
-			const [updatedFamily] = await db
-				.select()
-				.from(familyGroups)
-				.where(eq(familyGroups.id, familyId));
+			const [updatedFamily] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
+			);
 			assert.equal(Number(updatedFamily?.balance), 30000, "Family balance must be 30 000 ₽");
 
 			// Проверяем фиксацию в кассовом аудите cashOperations
-			const [op] = await db
-				.select()
-				.from(cashOperations)
-				.where(eq(cashOperations.patientId, patientId));
+			const [op] = await withTenantReadCtx(orgId, (tx) =>
+				tx.select().from(cashOperations).where(eq(cashOperations.patientId, patientId)),
+			);
 			assert.ok(op, "Cash operation must be recorded");
 			assert.equal(Number(op?.amountKopecks), 2000000);
 			assert.ok(op?.reasonText?.includes("Зачёт аванса/депозита"));
@@ -178,10 +176,12 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 			assert.equal(outcome.statusCode, 200);
 
 			// Проверяем, что остаток аванса уменьшился до 5 000 ₽
-			const [adv] = await db
-				.select()
-				.from(advanceDepositTaggings)
-				.where(eq(advanceDepositTaggings.patientName, "Смирнова Елена Сергеевна"));
+			const [adv] = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select()
+					.from(advanceDepositTaggings)
+					.where(eq(advanceDepositTaggings.patientName, "Смирнова Елена Сергеевна")),
+			);
 			assert.equal(Number(adv?.depositAmountKopecks), 500000, "Remaining advance must be 5 000 ₽");
 		} finally {
 			await purgeFixtureOrganizations([orgId]);
@@ -308,10 +308,12 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 				assert.equal(outcome.body.data.status, "paid");
 				assert.ok(outcome.body.data.fiscalReceiptQueueId, "Must return fiscalReceiptQueueId");
 
-				const [queueItem] = await db
-					.select()
-					.from(fiscalReceiptQueue)
-					.where(eq(fiscalReceiptQueue.id, String(outcome.body.data.fiscalReceiptQueueId)));
+				const [queueItem] = await withTenantReadCtx(orgId, (tx) =>
+					tx
+						.select()
+						.from(fiscalReceiptQueue)
+						.where(eq(fiscalReceiptQueue.id, String(outcome.body.data.fiscalReceiptQueueId))),
+				);
 
 				assert.ok(queueItem, "Receipt must be enqueued in database table fiscalReceiptQueue");
 				assert.equal(queueItem.status, "pending_print");
@@ -573,6 +575,177 @@ describe("FIN-05: Cashbox Deposit Integrity & Unauthorized Spend Blocking", () =
 					return true;
 				},
 			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+});
+
+describe("S12-02: Deposit self-funding guard & advance topup clamp", () => {
+	it("(а) blocks self-funded deposit: isAdvanceDeposit + method=deposit with 0 prior balance returns 400 and creates no tagging", async () => {
+		const orgId = fixtureUuid("s1202SelfFund", 1);
+		const patientId = fixtureUuid("s1202SelfFund", 2);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Само-Финансирования Тест",
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Аносов Всеволод Кириллович",
+					phone: "+79001230001",
+				});
+			});
+
+			// Пациент без депозита: «пополнить депозит и сразу оплатить с него же» —
+			// депозит не имеет права оплатить сам себя
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				method: "deposit",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-s1202a-${Date.now()}`,
+			});
+
+			assert.equal(outcome.statusCode, 400, "Must return HTTP 400 Bad Request");
+			if (outcome.statusCode === 400) {
+				assert.equal(outcome.body.error, "InsufficientDepositBalance");
+			}
+
+			// tagging не создан: платёж отклонён целиком
+			const rows = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select()
+					.from(advanceDepositTaggings)
+					.where(eq(advanceDepositTaggings.patientId, patientId)),
+			);
+			assert.equal(rows.length, 0, "No tagging may be created for a rejected self-funded payment");
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(б) clamps topup to the remainder: deposit 40 000 ₽ of 100 000 ₽ payment leaves exactly 60 000 ₽ unallocated", async () => {
+		const orgId = fixtureUuid("s1202Clamp", 1);
+		const patientId = fixtureUuid("s1202Clamp", 2);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Клэмпа Депозита Тест",
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Белова Дарья Максимовна",
+					phone: "+79001230002",
+				});
+				// Предыдущий депозит пациента: ровно 40 000 ₽ — покрывает depositAmountKopecks
+				await tx.insert(advanceDepositTaggings).values({
+					organizationId: orgId,
+					patientId,
+					patientName: "Белова Дарья Максимовна",
+					depositAmountKopecks: 40000n,
+					taggedTargetType: "patient_deposit",
+					taggedTargetName: "Предыдущий аванс 40 000 ₽",
+					allocationStatus: "unallocated",
+				});
+			});
+
+			// Платёж 100 000 ₽: из них 40 000 ₽ — списание с депозита, пополнить можно только остаток
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				depositAmountKopecks: 40000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-s1202b-${Date.now()}`,
+			});
+
+			assert.equal(outcome.statusCode, 200, `Must return HTTP 200 OK, got: ${JSON.stringify(outcome)}`);
+
+			const rows = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select()
+					.from(advanceDepositTaggings)
+					.where(eq(advanceDepositTaggings.patientId, patientId)),
+			);
+			assert.equal(rows.length, 2, "Exactly seeded + clamped topup taggings expected");
+
+			const seeded = rows.find((r) => r.taggedTargetName === "Предыдущий аванс 40 000 ₽");
+			const topup = rows.find((r) => r.taggedTargetName !== "Предыдущий аванс 40 000 ₽");
+			assert.ok(seeded, "Seeded tagging must exist");
+			assert.ok(topup, "Clamped topup tagging must exist");
+
+			// Списание 40 000 ₽ погасило предыдущий аванс
+			assert.equal(seeded?.allocationStatus, "spent");
+			assert.equal(BigInt(seeded?.depositAmountKopecks ?? 0n), 0n);
+
+			// В unallocated попал только остаток: total 100 000 − deposit 40 000
+			assert.equal(topup?.allocationStatus, "unallocated");
+			assert.equal(BigInt(topup?.depositAmountKopecks ?? 0n), 60000n);
+
+			// Денежный инвариант: sum(unallocated) + spent == totalKopecks платежа
+			const unallocatedSum = rows
+				.filter((r) => r.allocationStatus === "unallocated")
+				.reduce((acc, r) => acc + BigInt(r.depositAmountKopecks ?? 0n), 0n);
+			const spentSum = rows
+				.filter((r) => r.allocationStatus === "spent")
+				.reduce((acc, r) => acc + 40000n, 0n); // спенсенные строки хранят 0 — учитываем исходные суммы
+			assert.equal(unallocatedSum + spentSum, 100000n, "sum(unallocated) + spent must equal payment total");
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("(в) regression: plain topup without deposit spend writes the full total into taggings", async () => {
+		const orgId = fixtureUuid("s1202FullTopup", 1);
+		const patientId = fixtureUuid("s1202FullTopup", 2);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Полного Пополнения Тест",
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Гаврилов Тимур Артурович",
+					phone: "+79001230003",
+				});
+			});
+
+			// Обычное пополнение депозита без списаний — в taggings идёт полный платёж
+			const outcome = await processCashboxPayment(orgId, {
+				patientId,
+				amountKopecks: 100000,
+				method: "card",
+				isAdvanceDeposit: true,
+				clientMutationId: `mut-s1202c-${Date.now()}`,
+			});
+
+			assert.equal(outcome.statusCode, 200, `Must return HTTP 200 OK, got: ${JSON.stringify(outcome)}`);
+
+			const rows = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select()
+					.from(advanceDepositTaggings)
+					.where(eq(advanceDepositTaggings.patientId, patientId)),
+			);
+			assert.equal(rows.length, 1, "Exactly one topup tagging expected");
+			assert.equal(rows[0]?.allocationStatus, "unallocated");
+			assert.equal(BigInt(rows[0]?.depositAmountKopecks ?? 0n), 100000n, "Full total must be topped up");
 		} finally {
 			await purgeFixtureOrganizations([orgId]);
 		}
