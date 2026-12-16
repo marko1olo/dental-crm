@@ -1,6 +1,7 @@
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { logger } from "../utils/logger";
+import { DenteButton } from "./ui/DenteButton";
 
 /**
  * ГРАНИЦА ОШИБОК ВОКРУГ ТЯЖЁЛЫХ БЛОКОВ НАСТРОЕК. Смонтирована в SettingsView.tsx
@@ -164,14 +165,15 @@ export class ErrorBoundary extends Component<Props, State> {
 							{presentation.diagnostics}
 						</pre>
 					) : null}
-					<button
-						type="button"
+					<DenteButton
+						variant="destructive-ghost"
+						size="lg"
+						className="rounded-full transition-transform hover:scale-105 active:scale-95"
 						onClick={this.handleReset}
-						className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-red-500/10 text-red-600 hover:bg-red-500/20 hover:scale-105 active:scale-95 transition-all duration-200"
+						leftIcon={<RefreshCw className="w-4 h-4" />}
 					>
-						<RefreshCw className="w-4 h-4" />
 						Повторить загрузку
-					</button>
+					</DenteButton>
 				</div>
 			);
 		}

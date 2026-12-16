@@ -50,6 +50,8 @@ import { getVisibleRailViews, viewsHiddenByFeatureFlags } from "../workspaceShel
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { useUnifiedDictation } from "../hooks/useUnifiedDictation";
 import { searchPatientsQuick } from "./patients/patientSearchFuzzy";
+import { DenteButton } from "./ui/DenteButton";
+import { DenteInput } from "./ui/DenteInput";
 import { WorkspaceActionsSlot } from "./workspaceActions/WorkspaceActions";
 import { workspaceActionsLabels } from "./workspaceActions/workspaceActionsLabels";
 import { useShallow } from "zustand/react/shallow";
@@ -696,19 +698,20 @@ export function Omnibar() {
           больше нет. Состояние читается с самой кнопки — `aria-expanded`
           подсвечивает её, пока окно открыто. */}
 			<WorkspaceActionsSlot slot="search">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					className="dnt-actions__control"
 					onClick={() => {
 						if (typeof window !== "undefined") {
 							emitClinicEvent("ui:open-command-hud");
 						}
 					}}
 					aria-expanded={isOmnibarOpen}
-					className="dnt-actions__control"
 					title={workspaceActionsLabels.search.title}
 					data-tour="reception-search"
+					leftIcon={<Search className="dnt-actions__control-icon" aria-hidden="true" />}
 				>
-					<Search className="dnt-actions__control-icon" aria-hidden="true" />
 					<span className="dnt-actions__control-text">
 						<span className="dnt-actions__control-label">
 							{workspaceActionsLabels.search.label}
@@ -717,7 +720,7 @@ export function Omnibar() {
 							{workspaceActionsLabels.search.hint}
 						</span>
 					</span>
-				</button>
+				</DenteButton>
 			</WorkspaceActionsSlot>
 			{typeof document !== "undefined" &&
 				isOmnibarOpen &&
@@ -741,9 +744,10 @@ export function Omnibar() {
 								{/* Header/Input with clean Omnibar search styling and Voice Dictation */}
 								<div className="omnibar-search-wrap omnibar-header rounded-t-2xl overflow-hidden border-b border-[var(--line)] relative flex items-center">
 									<Search className="w-[18px] h-[18px] absolute left-4 pointer-events-none omnibar-icon-search text-[var(--muted)] shrink-0" aria-hidden="true" />
-									<input
+									<DenteInput
 										ref={inputRef}
 										type="text"
+										containerClassName="min-w-0 flex-1"
 										className="omnibar-search-input omnibar-input w-full h-14 min-h-[56px] max-h-[56px] pl-11 sm:pl-12 pr-28 bg-transparent border-0 outline-none shadow-none ring-0 focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none focus-visible:shadow-none rounded-none text-sm sm:text-base text-[var(--ink)] placeholder:text-[var(--muted)]"
 										placeholder={isRecording ? "Слушаю вас..." : "Поиск разделов и действий..."}
 										value={query}
@@ -755,8 +759,9 @@ export function Omnibar() {
 										}}
 									/>
 									<div className="absolute right-2 sm:right-3 flex items-center gap-1.5 z-10">
-										<button
-											type="button"
+										<DenteButton
+											variant={isRecording ? "destructive-ghost" : "secondary"}
+											size="sm"
 											onClick={async () => {
 												try {
 													await toggleDictation();
@@ -764,11 +769,7 @@ export function Omnibar() {
 													clientLogger.warn("[Omnibar] Dictation toggle error:", err);
 												}
 											}}
-											className={`w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
-												isRecording
-													? "bg-rose-500/15 border-rose-500/40 text-rose-600 animate-pulse"
-													: "border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
-											}`}
+											className={`w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg transition-all ${isRecording ? "animate-pulse" : ""}`}
 											title={isRecording ? "Остановить запись" : "Голосовой поиск (Диктовка)"}
 											aria-label={isRecording ? "Остановить запись" : "Голосовой поиск"}
 											data-testid="omnibar-voice-dictation-btn"
@@ -776,25 +777,26 @@ export function Omnibar() {
 											{isRecording ? (
 												<span className="relative flex items-center justify-center">
 													<span className="absolute w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-													<MicOff className="w-4 h-4 text-rose-600 relative" />
+													<MicOff className="w-4 h-4 relative" />
 												</span>
 											) : (
 												<Mic className="w-4 h-4" />
 											)}
-										</button>
-										<button
-											type="button"
+										</DenteButton>
+										<DenteButton
+											variant="ghost"
+											size="sm"
 											onClick={() => {
 												if (isRecording) {
 													void stopDictation();
 												}
 												setOmnibarOpen(false);
 											}}
-											className="w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] border-0 bg-transparent flex items-center justify-center hover:bg-[var(--paper-soft)] rounded-xl sm:rounded-lg transition-colors text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+											className="w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg"
 											aria-label="Закрыть омнибар"
 										>
 											<X className="w-5 h-5" />
-										</button>
+										</DenteButton>
 									</div>
 								</div>
 

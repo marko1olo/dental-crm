@@ -18,6 +18,7 @@ import {
 	DenteButton,
 	DenteCard,
 	DenteEmptyState,
+	DenteInput,
 	DenteMoney,
 	DenteVirtualTable,
 	type DenteVirtualColumn,
@@ -417,7 +418,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 				{/* Поле поиска по партии/материалу */}
 				<div className="dente-search-wrap min-w-[200px] max-w-xs shrink-0">
 					<Search size={13} className="dente-search-icon" />
-					<input
+					<DenteInput
 						type="text"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}

@@ -19,6 +19,7 @@ import {
 	readVisitTransmission,
 	resolveEgiszPanelState,
 } from "./integrations/egiszAvailability";
+import { DenteButton } from "./ui/DenteButton";
 
 /**
  * ПАНЕЛЬ СОСТОЯНИЯ ОТЧЁТНОСТИ В ЕГИСЗ.
@@ -238,36 +239,36 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 				<div className="flex flex-col items-stretch gap-1.5 sm:items-end sm:shrink-0">
 					<div className="flex flex-wrap gap-2 sm:justify-end">
 						{state.canRetryLoad && (
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
+								clinicalAutonomy={false}
 								onClick={() => void load()}
 								disabled={isLoading || isSending}
-								className="inline-flex items-center justify-center gap-2 text-xs h-9 px-3 rounded-lg font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] transition-colors"
+								leftIcon={<RefreshCcw size={14} className="text-current shrink-0" aria-hidden="true" />}
 							>
-								<RefreshCcw size={14} className="text-current shrink-0" aria-hidden="true" />
 								Проверить снова
-							</button>
+							</DenteButton>
 						)}
-						<button
-							type="button"
+						<DenteButton
+							variant={state.kind === "failed" ? "secondary" : "primary"}
+							size="md"
+							clinicalAutonomy={false}
 							onClick={handleSend}
 							disabled={!state.canTransmit || isSending || isLoading}
 							aria-disabled={!state.canTransmit || isSending || isLoading}
-							className={`inline-flex items-center justify-center gap-2 text-xs h-9 px-4 rounded-lg font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
-								state.kind === "failed"
-									? "bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)]"
-									: "bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"
-							}`}
+							rightIcon={
+								state.kind === "accepted" ? (
+									<CheckCircle2 size={16} className="text-current shrink-0" aria-hidden="true" />
+								) : undefined
+							}
 						>
 							{isSending
 								? "Отправляем…"
 								: state.kind === "failed"
 									? "Отправить заново"
 									: "Отправить в ЕГИСЗ"}
-							{state.kind === "accepted" && (
-								<CheckCircle2 size={16} className="text-current shrink-0" aria-hidden="true" />
-							)}
-						</button>
+						</DenteButton>
 					</div>
 					{state.transmitBlockedReason && (
 						<p className="m-0 text-xs text-[var(--ink-muted)] break-words sm:text-right sm:max-w-[16rem]">

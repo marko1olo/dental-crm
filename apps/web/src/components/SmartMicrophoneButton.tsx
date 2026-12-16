@@ -2,6 +2,7 @@ import { Loader2, Mic } from "lucide-react";
 import React, { useState } from "react";
 import { DictationHints } from "../DictationHints";
 import { useShortDictation } from "../hooks/useShortDictation";
+import { DenteButton } from "./ui/DenteButton";
 
 export type ContextType =
 	| "schedule"
@@ -96,7 +97,9 @@ export function SmartMicrophoneButton({
 				...placement,
 			}}
 		>
-			<button
+			<DenteButton
+				variant="ghost"
+				size="md"
 				type="button"
 				title={title}
 				aria-label={title}
@@ -157,7 +160,7 @@ export function SmartMicrophoneButton({
 						style={{ flexShrink: 0 }}
 					/>
 				)}
-			</button>
+			</DenteButton>
 
 			{/* Live Interim Floating Badge */}
 			{isRecording && interimText && showInterimBadge && (

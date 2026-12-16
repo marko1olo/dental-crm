@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { type PanelSubject, panelStateText } from "../lib/panelStateText";
+import { DenteButton } from "./ui/DenteButton";
 
 /**
  * Панель не смогла прочитать свои данные.
@@ -57,13 +58,15 @@ export const PanelLoadFailure: React.FC<{
 				подпись — есть кнопка, нет подписи — нет и кнопки.
 			*/}
 			{text.retryLabel && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					className="shrink-0 self-start sm:self-auto"
 					onClick={onRetry}
-					className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-amber-300 dark:border-amber-800 bg-[var(--paper)] text-amber-900 dark:text-amber-100 font-semibold cursor-pointer hover:bg-[var(--paper-hover,var(--paper-soft))] dark:hover:bg-amber-900/60 transition-colors text-xs self-start sm:self-auto"
+					leftIcon={<RefreshCw size={13} aria-hidden="true" />}
 				>
-					<RefreshCw size={13} aria-hidden="true" /> {text.retryLabel}
-				</button>
+					{text.retryLabel}
+				</DenteButton>
 			)}
 		</div>
 	);
