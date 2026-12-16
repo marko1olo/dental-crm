@@ -16,7 +16,7 @@
 
 import { generateFnsFormKnd1151156BarcodeSvg, generateCode128Svg } from "./barcodeGenerator.js";
 import { generateQrCodeDataUri, generateQrCodeSvg, type QrSvgOptions } from "./qrGenerator.js";
-import { rubToKopecks, kopecksToRub } from "./kopecksArithmetic.js";
+import { rublesToKopecks, kopecksToRubles } from "./kopecksArithmetic.js";
 import { formatKopecksToRub } from "../money.js";
 import { escapeXml } from "../cda/c14n.js";
 import {
@@ -43,8 +43,8 @@ export {
 	generateFnsFormKnd1151156BarcodeSvg,
 	generateQrCodeDataUri,
 	generateQrCodeSvg,
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 	type QrSvgOptions,
 };
 

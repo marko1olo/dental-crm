@@ -17,7 +17,7 @@
 import React, { useState, useEffect, useId, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, CheckCircle2, FileText, Layers, RefreshCw, ShieldCheck, X } from "lucide-react";
-import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { showToast } from "../GlobalToast";
@@ -136,10 +136,10 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 	const [journalFilter, setJournalFilter] = useState<"all" | "open" | "closed">("all");
 
 	// Closing form local state
-	const [countedCashRub, setCountedCashRub] = useState<number>(() => kopecksToRub(resolvedDefaultShift.countedCashKopecks));
+	const [countedCashRub, setCountedCashRub] = useState<number>(() => kopecksToRubles(resolvedDefaultShift.countedCashKopecks));
 	const [isTerminalReconciled, setIsTerminalReconciled] = useState<boolean>(true);
 	const [encashmentOption, setEncashmentOption] = useState<"full" | "retain_change">("retain_change");
-	const [retainedChangeRub, setRetainedChangeRub] = useState<number>(() => kopecksToRub(resolvedDefaultShift.retainedChangeFundKopecks));
+	const [retainedChangeRub, setRetainedChangeRub] = useState<number>(() => kopecksToRubles(resolvedDefaultShift.retainedChangeFundKopecks));
 	const [printZReport, setPrintZReport] = useState<boolean>(true);
 
 	// Execution state
@@ -156,8 +156,8 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 		}
 		setActiveTab(initialTab);
 		setCurrentShift(resolvedDefaultShift);
-		setCountedCashRub(kopecksToRub(resolvedDefaultShift.countedCashKopecks));
-		setRetainedChangeRub(kopecksToRub(resolvedDefaultShift.retainedChangeFundKopecks));
+		setCountedCashRub(kopecksToRubles(resolvedDefaultShift.countedCashKopecks));
+		setRetainedChangeRub(kopecksToRubles(resolvedDefaultShift.retainedChangeFundKopecks));
 		setErrorMessage(null);
 		setSuccessNotice(null);
 
@@ -193,16 +193,16 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 					) as ApiReconciliationSnapshot | null;
 
 					if (snap && snap.hasOpenShift) {
-						const startKop = rubToKopecks(Number(snap.startingBalanceRub || 0));
-						const cashKop = rubToKopecks(Number(snap.incomeCashRub || 0));
-						const cardKop = rubToKopecks(Number(snap.incomeElectronicRub || 0));
-						const sbpKop = rubToKopecks(Number(snap.incomeSbpRub || 0));
-						const depKop = rubToKopecks(Number(snap.advanceOffsetRub || 0));
+						const startKop = rublesToKopecks(Number(snap.startingBalanceRub || 0));
+						const cashKop = rublesToKopecks(Number(snap.incomeCashRub || 0));
+						const cardKop = rublesToKopecks(Number(snap.incomeElectronicRub || 0));
+						const sbpKop = rublesToKopecks(Number(snap.incomeSbpRub || 0));
+						const depKop = rublesToKopecks(Number(snap.advanceOffsetRub || 0));
 						const expectedKop = snap.expectedCashInDrawerRub != null
-							? rubToKopecks(Number(snap.expectedCashInDrawerRub))
+							? rublesToKopecks(Number(snap.expectedCashInDrawerRub))
 							: startKop + cashKop;
 						const totalKop = snap.netRevenueRub != null
-							? rubToKopecks(Number(snap.netRevenueRub))
+							? rublesToKopecks(Number(snap.netRevenueRub))
 							: cashKop + cardKop + sbpKop + depKop;
 
 						const hydrated: CashShiftRecord = {
@@ -226,8 +226,8 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 							encashmentKopecks: Math.max(0, expectedKop - startKop),
 						};
 						setCurrentShift(hydrated);
-						setCountedCashRub(kopecksToRub(expectedKop));
-						setRetainedChangeRub(kopecksToRub(startKop));
+						setCountedCashRub(kopecksToRubles(expectedKop));
+						setRetainedChangeRub(kopecksToRubles(startKop));
 					} else if (snap && snap.hasOpenShift === false) {
 						setCurrentShift({ ...createEmptyLiveShift(), status: "closed" });
 						setCountedCashRub(0);
@@ -257,13 +257,13 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 					if (Array.isArray(rows)) {
 						setShiftsJournal(
 							rows.map((r) => {
-								const startKop = r.startBalanceKopecks ?? rubToKopecks(Number(r.startBalanceRub || 0));
-								const cashKop = rubToKopecks(Number(r.incomeCashRub || 0));
-								const cardKop = rubToKopecks(Number(r.incomeElectronicRub || 0));
-								const sbpKop = rubToKopecks(Number(r.incomeSbpRub || 0));
-								const depKop = rubToKopecks(Number(r.advanceOffsetRub || 0));
+								const startKop = r.startBalanceKopecks ?? rublesToKopecks(Number(r.startBalanceRub || 0));
+								const cashKop = rublesToKopecks(Number(r.incomeCashRub || 0));
+								const cardKop = rublesToKopecks(Number(r.incomeElectronicRub || 0));
+								const sbpKop = rublesToKopecks(Number(r.incomeSbpRub || 0));
+								const depKop = rublesToKopecks(Number(r.advanceOffsetRub || 0));
 								const totalKop = r.incomeTotalKopecks ?? (cashKop + cardKop + sbpKop + depKop);
-								const closingKop = r.closingBalanceRub != null ? rubToKopecks(Number(r.closingBalanceRub)) : startKop + cashKop;
+								const closingKop = r.closingBalanceRub != null ? rublesToKopecks(Number(r.closingBalanceRub)) : startKop + cashKop;
 								return {
 									...createEmptyLiveShift(),
 									id: r.id,
@@ -319,11 +319,11 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 		[currentShift.initialChangeFundKopecks, currentShift.revenue.cashKopecks],
 	);
 
-	const countedCashKop = rubToKopecks(countedCashRub);
+	const countedCashKop = rublesToKopecks(countedCashRub);
 	const cashDiscrepancyKop = countedCashKop - expectedCashInDrawerKop;
 	const isCashMatched = Math.abs(cashDiscrepancyKop) === 0;
 	const encashmentKop = useMemo(
-		() => calculateEncashmentKopecks(countedCashKop, encashmentOption, rubToKopecks(retainedChangeRub)),
+		() => calculateEncashmentKopecks(countedCashKop, encashmentOption, rublesToKopecks(retainedChangeRub)),
 		[countedCashKop, encashmentOption, retainedChangeRub],
 	);
 
@@ -346,7 +346,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 			isBalanced: isCashMatched,
 			isTerminalReconciled,
 			encashmentKopecks: encashmentKop,
-			retainedChangeFundKopecks: rubToKopecks(retainedChangeRub),
+			retainedChangeFundKopecks: rublesToKopecks(retainedChangeRub),
 			zReportNumber: `Z-${currentShift.shiftNumber}`,
 			ofdStatus: "pending",
 		};
@@ -356,8 +356,8 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 			const payload = {
 				shiftNumber: currentShift.shiftNumber,
 				cashierFullName: currentShift.cashierFullName,
-				countedCashRub: kopecksToRub(countedCashKop),
-				differenceRub: kopecksToRub(cashDiscrepancyKop),
+				countedCashRub: kopecksToRubles(countedCashKop),
+				differenceRub: kopecksToRubles(cashDiscrepancyKop),
 				isBalanced: isCashMatched,
 				force: true,
 				closedAt: closedAtIso,

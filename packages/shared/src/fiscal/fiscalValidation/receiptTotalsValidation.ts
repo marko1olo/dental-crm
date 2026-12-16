@@ -14,7 +14,7 @@ import {
 import { computePayloadHash, parseIdempotencyKey } from "../../sync/hashing.js";
 import {
 	rublesToKopecks,
-	kopecksToRub,
+	kopecksToRubles,
 	kopecksToNumericString,
 } from "../../money.js";
 import { fiscalReceiptItemSchema } from "./itemValidation.js";
@@ -396,7 +396,7 @@ export function calculateCashChange(
 		return {
 			cashRequiredRub,
 			receivedCashRub,
-			changeRub: kopecksToRub(changeKop),
+			changeRub: kopecksToRubles(changeKop),
 			changeKopecks: changeKop,
 			isShortage: false,
 			shortageRub: 0,
@@ -411,7 +411,7 @@ export function calculateCashChange(
 		changeRub: 0,
 		changeKopecks: 0,
 		isShortage: true,
-		shortageRub: kopecksToRub(shortageKop),
+		shortageRub: kopecksToRubles(shortageKop),
 		shortageKopecks: shortageKop,
 	};
 }

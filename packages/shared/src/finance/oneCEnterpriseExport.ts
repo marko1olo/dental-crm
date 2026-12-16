@@ -15,7 +15,7 @@
 
 import { z } from "zod";
 import { escapeXml } from "../cda/c14n.js";
-import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 import { validateRussianInn, validateRussianKpp } from "./taxDeduction.js";
 
 export const oneCDocumentTypeSchema = z.enum([
@@ -133,9 +133,9 @@ function renderOneCItemXml(item: OneCLineItem): string {
 		typeof item.discountPercent === "number" && Number.isFinite(item.discountPercent)
 			? Math.min(100, Math.max(0, Math.round(item.discountPercent)))
 			: 0;
-	const priceRub = kopecksToRub(item.priceKopecks).toFixed(2);
-	const totalRub = kopecksToRub(item.totalKopecks).toFixed(2);
-	const vatRub = kopecksToRub(item.vatAmountKopecks ?? 0).toFixed(2);
+	const priceRub = kopecksToRubles(item.priceKopecks).toFixed(2);
+	const totalRub = kopecksToRubles(item.totalKopecks).toFixed(2);
+	const vatRub = kopecksToRubles(item.vatAmountKopecks ?? 0).toFixed(2);
 	const unitCode = item.unitCode || "796";
 	const unitName = item.unitName || "шт";
 	const vatRate = item.vatRate || "Без НДС";
@@ -167,7 +167,7 @@ function renderOneCItemXml(item: OneCLineItem): string {
  * Formats a single 1C Document XML block.
  */
 function renderOneCDocumentXml(doc: OneCDocumentParams, clinic: OneCPartyInfo): string {
-	const totalRub = kopecksToRub(doc.totalKopecks).toFixed(2);
+	const totalRub = kopecksToRubles(doc.totalKopecks).toFixed(2);
 	const operation = doc.operationName || resolveOneCOperationName(doc.docType);
 
 	const itemsXml = doc.items.map(renderOneCItemXml).join("\n");

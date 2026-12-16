@@ -8,7 +8,7 @@ import {
 	EXPENSE_CATEGORY_LABELS_RU,
 	type ExpenseCategory,
 	type ExpensePaymentMethod,
-	rubToKopecks,
+	rublesToKopecks,
 } from "@dental/shared";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { createExpense } from "../../lib/expensesApi";
@@ -125,7 +125,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 		try {
 			setIsSubmitting(true);
 			const headers = auth.denteClinicalMutationHeaders();
-			const amountKopecks = rubToKopecks(amountNum);
+			const amountKopecks = rublesToKopecks(amountNum);
 
 			await createExpense(headers, {
 				category,

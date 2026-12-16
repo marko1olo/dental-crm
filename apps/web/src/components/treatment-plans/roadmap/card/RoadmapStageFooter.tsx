@@ -1,7 +1,7 @@
 import React from "react";
 import { CalendarPlus, CheckCircle2, Receipt } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
-import { formatKopecksToRubExact } from "../roadmapPriceHelpers.js";
+import { formatKopecksPlainGroupedRu } from "../roadmapPriceHelpers.js";
 import type { RoadmapStageData } from "../types.js";
 import { DenteButton } from "../../../ui/DenteButton";
 
@@ -27,7 +27,7 @@ export const RoadmapStageFooter: React.FC<FooterProps> = ({
 		<div className="roadmap-stage-footer">
 			<div>
 				<div className="roadmap-stage-total-label">Стоимость этапа</div>
-				<div className="roadmap-stage-total-sum">{formatKopecksToRubExact(totalKopecks)} ₽</div>
+				<div className="roadmap-stage-total-sum">{formatKopecksPlainGroupedRu(totalKopecks)} ₽</div>
 				{stage.status === "completed" && (
 					<div
 						className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-0.5"

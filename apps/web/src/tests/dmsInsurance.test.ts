@@ -15,8 +15,8 @@ import {
 	generateBilateralAcceptanceActHtml,
 	generateDmsPreAuthRequest,
 	generateDmsStatutoryRegistry,
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 	verifyServiceForDms,
 	type DmsGuaranteeLetterRecord,
 	getNomenclature804nByCode,
@@ -103,16 +103,16 @@ describe("DMS Insurance Catalog & Presets (РФ ДМС-2026)", () => {
 });
 
 describe("DMS Currency & Kopeck Math Engine", () => {
-	it("rubToKopecks и kopecksToRub переводят рубли в копейки без дрейфа", () => {
-		assert.equal(rubToKopecks(0), 0);
-		assert.equal(rubToKopecks(1250.5), 125050);
-		assert.equal(rubToKopecks(99.99), 9999);
-		assert.equal(rubToKopecks(100.004), 10000);
-		assert.equal(rubToKopecks(100.006), 10001);
+	it("rublesToKopecks и kopecksToRubles переводят рубли в копейки без дрейфа", () => {
+		assert.equal(rublesToKopecks(0), 0);
+		assert.equal(rublesToKopecks(1250.5), 125050);
+		assert.equal(rublesToKopecks(99.99), 9999);
+		assert.equal(rublesToKopecks(100.004), 10000);
+		assert.equal(rublesToKopecks(100.006), 10001);
 
-		assert.equal(kopecksToRub(0), 0);
-		assert.equal(kopecksToRub(125050), 1250.5);
-		assert.equal(kopecksToRub(9999), 99.99);
+		assert.equal(kopecksToRubles(0), 0);
+		assert.equal(kopecksToRubles(125050), 1250.5);
+		assert.equal(kopecksToRubles(9999), 99.99);
 	});
 
 	it("formatKopecks возвращает корректно отформатированную строку рублей", () => {

@@ -21,9 +21,9 @@ import {
 	calculateFamilyDepositDebit,
 	calculateFamilyDepositRefund,
 	calculateFamilyDepositWithdrawalRefund,
-	kopecksToRub,
+	kopecksToRubles,
 	parseKopecks,
-	rubToKopecks,
+	rublesToKopecks,
 	rublesToKopecks,
 	sumKopecks,
 	type Kopecks,
@@ -37,8 +37,8 @@ describe("Red Team Inquisitor: Family Wallets, Advance Deposits & Internal 0% In
 			const monthsCount = 6;
 
 			// Remaining amount to be financed via tranches
-			const remainingKop = rubToKopecks(totalAmountRub) - rubToKopecks(downPaymentRub);
-			const expectedRemainingRub = kopecksToRub(remainingKop);
+			const remainingKop = rublesToKopecks(totalAmountRub) - rublesToKopecks(downPaymentRub);
+			const expectedRemainingRub = kopecksToRubles(remainingKop);
 			assert.equal(expectedRemainingRub, 45000, "Remaining ruble amount must be 45 000 ₽");
 
 			// Generate tranche schedule
@@ -56,10 +56,10 @@ describe("Red Team Inquisitor: Family Wallets, Advance Deposits & Internal 0% In
 
 			for (let i = 0; i < schedule.length; i++) {
 				const tranche = schedule[i]!;
-				const trancheRub = kopecksToRub(tranche.amountKopecks);
+				const trancheRub = kopecksToRubles(tranche.amountKopecks);
 
-				paidAmountRub = kopecksToRub(rubToKopecks(paidAmountRub) + rubToKopecks(trancheRub));
-				remainingAmountRub = Math.max(0, kopecksToRub(rubToKopecks(remainingAmountRub) - rubToKopecks(trancheRub)));
+				paidAmountRub = kopecksToRubles(rublesToKopecks(paidAmountRub) + rublesToKopecks(trancheRub));
+				remainingAmountRub = Math.max(0, kopecksToRubles(rublesToKopecks(remainingAmountRub) - rublesToKopecks(trancheRub)));
 
 				if (remainingAmountRub <= 0) {
 					status = "completed";
@@ -83,7 +83,7 @@ describe("Red Team Inquisitor: Family Wallets, Advance Deposits & Internal 0% In
 			const downPaymentRub = 12345.50;
 			const monthsCount = 6;
 
-			const remainingKop = rubToKopecks(totalAmountRub) - rubToKopecks(downPaymentRub);
+			const remainingKop = rublesToKopecks(totalAmountRub) - rublesToKopecks(downPaymentRub);
 			// 6255577 - 1234550 = 5021027 kopecks (50 210.27 ₽)
 			assert.equal(remainingKop, 5021027);
 
@@ -252,20 +252,20 @@ describe("Red Team Inquisitor: Family Wallets, Advance Deposits & Internal 0% In
 	describe("4. Multi-Tender Split Payment Math (Family Wallet + Card/Cash)", () => {
 		it("4.1 Splits invoice 50 000 ₽ between family wallet 18 500.75 ₽ and card 31 499.25 ₽", () => {
 			const invoiceTotalRub = 50000;
-			const invoiceTotalKop = rubToKopecks(invoiceTotalRub);
+			const invoiceTotalKop = rublesToKopecks(invoiceTotalRub);
 
 			const walletAvailableRub = 18500.75;
-			const walletSpendKop = rubToKopecks(walletAvailableRub);
+			const walletSpendKop = rublesToKopecks(walletAvailableRub);
 
 			const remainingDueKop = invoiceTotalKop - walletSpendKop;
-			const cardPaymentRub = kopecksToRub(remainingDueKop);
+			const cardPaymentRub = kopecksToRubles(remainingDueKop);
 
 			assert.equal(cardPaymentRub, 31499.25);
 			assert.equal(walletSpendKop + remainingDueKop, invoiceTotalKop);
 
 			// Sum of tenders matches invoice 100.00% without rounding drift
-			const tender1Kop = rubToKopecks(walletAvailableRub);
-			const tender2Kop = rubToKopecks(cardPaymentRub);
+			const tender1Kop = rublesToKopecks(walletAvailableRub);
+			const tender2Kop = rublesToKopecks(cardPaymentRub);
 			assert.equal(sumKopecks([tender1Kop, tender2Kop]), 5000000);
 		});
 	});

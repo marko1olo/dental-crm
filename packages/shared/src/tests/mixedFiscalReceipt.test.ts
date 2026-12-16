@@ -12,9 +12,9 @@ import {
 	calculateVatKopecks,
 	CLINIC_GIFT_CERTIFICATE_NOMINALS,
 	isRetailCommodityItem,
-	kopecksToRub,
+	kopecksToRubles,
 	RECEPTION_RETAIL_CATALOG,
-	rubToKopecks,
+	rublesToKopecks,
 } from "../index.js";
 
 describe("54-FZ Mixed Fiscal Receipts & Retail Showcase Suite", () => {
@@ -76,7 +76,7 @@ describe("54-FZ Mixed Fiscal Receipts & Retail Showcase Suite", () => {
 		// Formula: Math.round(120000 * 20 / 120) = 20 000 kop = 200.00 ₽.
 		const vat1200 = calculateVatKopecks(120000, "vat_20");
 		assert.equal(vat1200, 20000);
-		assert.equal(kopecksToRub(vat1200), 200);
+		assert.equal(kopecksToRubles(vat1200), 200);
 
 		// 1150 ₽ Marvis paste: gross = 115 000 kop.
 		// Formula: Math.round(115000 * 20 / 120) = 19 167 kop = 191.67 ₽.
@@ -234,7 +234,7 @@ describe("54-FZ Mixed Fiscal Receipts & Retail Showcase Suite", () => {
 		];
 
 		const totalExpectedKop =
-			rubToKopecks(3333.33) + rubToKopecks(1234.56) + rubToKopecks(987.65);
+			rublesToKopecks(3333.33) + rublesToKopecks(1234.56) + rublesToKopecks(987.65);
 
 		const result = calculateMixedFiscalReceipt({ items });
 		assert.equal(result.totals.totalKopecks, totalExpectedKop);

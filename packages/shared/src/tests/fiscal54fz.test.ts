@@ -20,10 +20,10 @@ import {
 	computeFpd54Fz,
 	isValidGs1Checksum,
 	kopecksToNumericString,
-	kopecksToRub,
+	kopecksToRubles,
 	parseAndValidate54FzFtsQrString,
 	parseChestnyZnakDataMatrix,
-	rubToKopecks,
+	rublesToKopecks,
 	generateFiscalPeriodStatementHtml,
 	exportFiscalPeriodStatementToCsv,
 	calculateFiscalPeriodStatementTotals,
@@ -88,12 +88,12 @@ describe("Shared Fiscal 54-FZ & FFD 1.2 Suite", () => {
 	});
 
 	it("1.2 Kopeck exact arithmetic and string format conversions", () => {
-		assert.equal(rubToKopecks(1500.5), 150050);
-		assert.equal(rubToKopecks(0.01), 1);
-		assert.equal(rubToKopecks(4500), 450000);
+		assert.equal(rublesToKopecks(1500.5), 150050);
+		assert.equal(rublesToKopecks(0.01), 1);
+		assert.equal(rublesToKopecks(4500), 450000);
 
-		assert.equal(kopecksToRub(150050), 1500.5);
-		assert.equal(kopecksToRub(1), 0.01);
+		assert.equal(kopecksToRubles(150050), 1500.5);
+		assert.equal(kopecksToRubles(1), 0.01);
 		assert.equal(kopecksToNumericString(150050), "1500.50");
 		assert.equal(kopecksToNumericString(450000), "4500.00");
 	});

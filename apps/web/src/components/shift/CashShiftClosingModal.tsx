@@ -8,12 +8,12 @@
  * - Mandate 8am: Exactly ONE Primary CTA button in var(--teal) per visible context.
  * - Mandate 8x & 8ap: Clean clinical and cashier language without Soviet law codes.
  * - Apple HIG: Native Mobile Bottom Sheet, touch targets >= 44x44px, safe-area protection.
- * - Integer Kopeck Math: Strict rubToKopecks/kopecksToRub without floating-point errors.
+ * - Integer Kopeck Math: Strict rublesToKopecks/kopecksToRubles without floating-point errors.
  */
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
-import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { DenteButton, DenteSegmented, ResponsiveModalSurface } from "../ui";
 import {
@@ -121,13 +121,13 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 		insuranceTotalRubProp ?? autoFetchedData?.insuranceTotalRub ?? 0,
 	);
 
-	const computedNetRevenueRub = kopecksToRub(
-		rubToKopecks(totalCashRevenue) +
-			rubToKopecks(totalCardRevenue) +
-			rubToKopecks(totalSbpRevenue) +
-			rubToKopecks(totalAdvanceOffset) +
-			rubToKopecks(totalInsuranceRub) -
-			rubToKopecks(totalReturnRub),
+	const computedNetRevenueRub = kopecksToRubles(
+		rublesToKopecks(totalCashRevenue) +
+			rublesToKopecks(totalCardRevenue) +
+			rublesToKopecks(totalSbpRevenue) +
+			rublesToKopecks(totalAdvanceOffset) +
+			rublesToKopecks(totalInsuranceRub) -
+			rublesToKopecks(totalReturnRub),
 	);
 	const netRevenueRub =
 		netRevenueRubProp ?? autoFetchedData?.netRevenueRub ?? computedNetRevenueRub;
@@ -136,10 +136,10 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 			? cashInDrawerRub
 			: Math.max(
 					0,
-					kopecksToRub(
-						rubToKopecks(initialChangeFundRub) +
-							rubToKopecks(totalCashRevenue) -
-							rubToKopecks(totalReturnRub),
+					kopecksToRubles(
+						rublesToKopecks(initialChangeFundRub) +
+							rublesToKopecks(totalCashRevenue) -
+							rublesToKopecks(totalReturnRub),
 					),
 				);
 
@@ -200,8 +200,8 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 
 	if (!isOpen) return null;
 
-	const diffKop = rubToKopecks(countedCashRub) - rubToKopecks(expectedCashInDrawer);
-	const discrepancyRub = kopecksToRub(diffKop);
+	const diffKop = rublesToKopecks(countedCashRub) - rublesToKopecks(expectedCashInDrawer);
+	const discrepancyRub = kopecksToRubles(diffKop);
 	const isCashMatched = diffKop === 0;
 
 	const handleExecuteCloseShift = async () => {
@@ -211,9 +211,9 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 
 		const encashmentKop =
 			encashmentOption === "full"
-				? rubToKopecks(countedCashRub)
-				: Math.max(0, rubToKopecks(countedCashRub) - rubToKopecks(changeFundRetainRub));
-		const encashmentAmountRub = kopecksToRub(encashmentKop);
+				? rublesToKopecks(countedCashRub)
+				: Math.max(0, rublesToKopecks(countedCashRub) - rublesToKopecks(changeFundRetainRub));
+		const encashmentAmountRub = kopecksToRubles(encashmentKop);
 		const idempotencyKey = generateUuidV7();
 
 		try {

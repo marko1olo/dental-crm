@@ -1,4 +1,4 @@
-import { kopecksToRub } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
 import type { RoadmapStageData, RoadmapStageKind, TreatmentPlanStage } from "./types.js";
 import { CANONICAL_ROADMAP_META, normalizeRoadmapStageKind } from "./roadmapPriceHelpers.js";
 import { accumulateRoadmapStageBuckets } from "./roadmapStageBuckets.js";
@@ -82,11 +82,11 @@ export function buildCanonicalRoadmapStages(
 			status,
 			teethFdiList: Array.from(stageTeethMap[kind]),
 			procedures: procs,
-			totalRub: kopecksToRub(totalKop),
+			totalRub: kopecksToRubles(totalKop),
 			totalKopecks: totalKop,
-			completedRub: kopecksToRub(effectiveCompletedKop),
+			completedRub: kopecksToRubles(effectiveCompletedKop),
 			completedKopecks: effectiveCompletedKop,
-			remainingRub: kopecksToRub(remainingKop),
+			remainingRub: kopecksToRubles(remainingKop),
 			remainingKopecks: remainingKop,
 			estimatedVisitsCount: estimatedVisits,
 			isFullyPaid: status === "completed",

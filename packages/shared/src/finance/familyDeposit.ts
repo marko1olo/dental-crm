@@ -9,7 +9,7 @@
  * 5. Full 54-FZ FFD 1.2 Tag 1215 (advance offset / зачет аванса) audit trail.
  */
 
-import { kopecksToNumericString, kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 import { generateFamilyDepositTransactionId } from "../utils/idGenerators.js";
 
 export type FamilyRelationship = "self" | "spouse" | "child" | "parent" | "relative";
@@ -134,7 +134,7 @@ export function createFamilyDepositAccount(params: {
 		params.initialDepositKopecks !== undefined
 			? Math.max(0, Math.round(params.initialDepositKopecks))
 			: params.initialDepositRub !== undefined
-				? Math.max(0, rubToKopecks(params.initialDepositRub))
+				? Math.max(0, rublesToKopecks(params.initialDepositRub))
 				: 0;
 
 	const nowIso = new Date().toISOString();
@@ -145,7 +145,7 @@ export function createFamilyDepositAccount(params: {
 		relationship: m.relationship,
 		isSpendingAuthorized: m.isSpendingAuthorized ?? true,
 		individualLimitKopecks:
-			m.individualLimitRub !== undefined ? rubToKopecks(m.individualLimitRub) : undefined,
+			m.individualLimitRub !== undefined ? rublesToKopecks(m.individualLimitRub) : undefined,
 		individualSpentKopecks: 0,
 	}));
 
@@ -188,7 +188,7 @@ export function calculateFamilyDepositCredit(
 		input.amountKopecks !== undefined
 			? Math.max(0, Math.round(input.amountKopecks))
 			: input.amountRub !== undefined
-				? Math.max(0, rubToKopecks(input.amountRub))
+				? Math.max(0, rublesToKopecks(input.amountRub))
 				: 0;
 
 	if (creditKop <= 0) {
@@ -210,7 +210,7 @@ export function calculateFamilyDepositCredit(
 		patientFullName: input.payerFullName,
 		payerPatientId: input.payerPatientId,
 		amountKopecks: creditKop,
-		amountRub: kopecksToRub(creditKop),
+		amountRub: kopecksToRubles(creditKop),
 		balanceBeforeKopecks,
 		balanceAfterKopecks: newBalanceKopecks,
 		timestampIso: nowIso,
@@ -228,9 +228,9 @@ export function calculateFamilyDepositCredit(
 		updatedAccount,
 		transaction,
 		creditedKopecks: creditKop,
-		creditedRub: kopecksToRub(creditKop),
+		creditedRub: kopecksToRubles(creditKop),
 		newBalanceKopecks,
-		newBalanceRub: kopecksToRub(newBalanceKopecks),
+		newBalanceRub: kopecksToRubles(newBalanceKopecks),
 	};
 }
 
@@ -245,7 +245,7 @@ export function calculateFamilyDepositDebit(
 		input.amountKopecks !== undefined
 			? Math.max(0, Math.round(input.amountKopecks))
 			: input.amountRub !== undefined
-				? Math.max(0, rubToKopecks(input.amountRub))
+				? Math.max(0, rublesToKopecks(input.amountRub))
 				: 0;
 
 	if (requestedKop <= 0) {
@@ -257,7 +257,7 @@ export function calculateFamilyDepositDebit(
 			remainingInvoiceDueKopecks: 0,
 			remainingInvoiceDueRub: 0,
 			newBalanceKopecks: input.account.balanceKopecks,
-			newBalanceRub: kopecksToRub(input.account.balanceKopecks),
+			newBalanceRub: kopecksToRubles(input.account.balanceKopecks),
 			errorMessageRu: "Сумма списания должна быть больше 0.",
 		};
 	}
@@ -270,9 +270,9 @@ export function calculateFamilyDepositDebit(
 			debitedKopecks: 0,
 			debitedRub: 0,
 			remainingInvoiceDueKopecks: requestedKop,
-			remainingInvoiceDueRub: kopecksToRub(requestedKop),
+			remainingInvoiceDueRub: kopecksToRubles(requestedKop),
 			newBalanceKopecks: input.account.balanceKopecks,
-			newBalanceRub: kopecksToRub(input.account.balanceKopecks),
+			newBalanceRub: kopecksToRubles(input.account.balanceKopecks),
 			errorMessageRu: `Пациент ID ${input.patientId} не зарегистрирован в семейной группе «${input.account.familyName}».`,
 		};
 	}
@@ -284,9 +284,9 @@ export function calculateFamilyDepositDebit(
 			debitedKopecks: 0,
 			debitedRub: 0,
 			remainingInvoiceDueKopecks: requestedKop,
-			remainingInvoiceDueRub: kopecksToRub(requestedKop),
+			remainingInvoiceDueRub: kopecksToRubles(requestedKop),
 			newBalanceKopecks: input.account.balanceKopecks,
-			newBalanceRub: kopecksToRub(input.account.balanceKopecks),
+			newBalanceRub: kopecksToRubles(input.account.balanceKopecks),
 			errorMessageRu: `Списание средств для ${member.fullName} запрещено главой семьи.`,
 		};
 	}
@@ -305,9 +305,9 @@ export function calculateFamilyDepositDebit(
 			debitedKopecks: 0,
 			debitedRub: 0,
 			remainingInvoiceDueKopecks: requestedKop,
-			remainingInvoiceDueRub: kopecksToRub(requestedKop),
+			remainingInvoiceDueRub: kopecksToRubles(requestedKop),
 			newBalanceKopecks: input.account.balanceKopecks,
-			newBalanceRub: kopecksToRub(input.account.balanceKopecks),
+			newBalanceRub: kopecksToRubles(input.account.balanceKopecks),
 			errorMessageRu:
 				input.account.balanceKopecks <= 0
 					? "Недостаточно средств на семейном депозите (баланс: 0 ₽)."
@@ -331,7 +331,7 @@ export function calculateFamilyDepositDebit(
 		patientFullName: member.fullName,
 		payerPatientId: input.account.sponsorPatientId,
 		amountKopecks: debitedKopecks,
-		amountRub: kopecksToRub(debitedKopecks),
+		amountRub: kopecksToRubles(debitedKopecks),
 		balanceBeforeKopecks,
 		balanceAfterKopecks: newBalanceKopecks,
 		invoiceId: input.invoiceId,
@@ -359,11 +359,11 @@ export function calculateFamilyDepositDebit(
 		updatedAccount,
 		transaction,
 		debitedKopecks,
-		debitedRub: kopecksToRub(debitedKopecks),
+		debitedRub: kopecksToRubles(debitedKopecks),
 		remainingInvoiceDueKopecks,
-		remainingInvoiceDueRub: kopecksToRub(remainingInvoiceDueKopecks),
+		remainingInvoiceDueRub: kopecksToRubles(remainingInvoiceDueKopecks),
 		newBalanceKopecks,
-		newBalanceRub: kopecksToRub(newBalanceKopecks),
+		newBalanceRub: kopecksToRubles(newBalanceKopecks),
 	};
 }
 
@@ -401,7 +401,7 @@ export function calculateFamilyDepositRefund(params: {
 		patientFullName,
 		payerPatientId: params.account.sponsorPatientId,
 		amountKopecks: refundKop,
-		amountRub: kopecksToRub(refundKop),
+		amountRub: kopecksToRubles(refundKop),
 		balanceBeforeKopecks,
 		balanceAfterKopecks: newBalanceKopecks,
 		invoiceId: params.invoiceId,
@@ -447,7 +447,7 @@ export function calculateFamilyDepositWithdrawalRefund(params: {
 	}
 	if (params.account.balanceKopecks < refundKop) {
 		throw new Error(
-			`Недостаточно средств на семейном балансе для возврата. Доступно: ${kopecksToRub(params.account.balanceKopecks)} ₽, требуется: ${kopecksToRub(refundKop)} ₽`,
+			`Недостаточно средств на семейном балансе для возврата. Доступно: ${kopecksToRubles(params.account.balanceKopecks)} ₽, требуется: ${kopecksToRubles(refundKop)} ₽`,
 		);
 	}
 
@@ -468,7 +468,7 @@ export function calculateFamilyDepositWithdrawalRefund(params: {
 		patientFullName,
 		payerPatientId: params.account.sponsorPatientId,
 		amountKopecks: refundKop,
-		amountRub: kopecksToRub(refundKop),
+		amountRub: kopecksToRubles(refundKop),
 		balanceBeforeKopecks,
 		balanceAfterKopecks: newBalanceKopecks,
 		timestampIso: nowIso,

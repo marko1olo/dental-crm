@@ -7,7 +7,7 @@ import {
 	decodeTimestampIdCursor,
 } from "./keysetPagination.js";
 import {
-	kopecksToRub,
+	kopecksToRubles,
 	multiplyKopecksFractional,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -529,7 +529,7 @@ export const inventoryQuery = {
 			supplierName: supplierName ?? null,
 			totalItems: createdBatches.length,
 			totalQuantity: Number(totalQuantity.toFixed(3)),
-			totalCostRub: kopecksToRub(totalCostKopecks),
+			totalCostRub: kopecksToRubles(totalCostKopecks),
 			batches: createdBatches,
 		};
 	},

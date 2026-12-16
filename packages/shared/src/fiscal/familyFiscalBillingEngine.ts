@@ -7,8 +7,8 @@
 import { calculatePercentDiscountKopecks, toExactKopecks } from "../money.js";
 import {
 	kopecksToNumericString,
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 } from "./kopecksArithmetic.js";
 import {
 	type SbpDynamicQrResult,
@@ -184,8 +184,8 @@ export function compileFamilyBillingDraft(
 	>();
 
 	for (const item of items) {
-		const unitPriceKop = Math.max(0, rubToKopecks(item.priceRub || 0));
-		const discountKop = item.discountRub ? Math.max(0, rubToKopecks(item.discountRub)) : 0;
+		const unitPriceKop = Math.max(0, rublesToKopecks(item.priceRub || 0));
+		const discountKop = item.discountRub ? Math.max(0, rublesToKopecks(item.discountRub)) : 0;
 		const effectivePriceKop = Math.max(0, unitPriceKop - discountKop);
 		const qty = Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 1;
 		const lineTotalKop = Math.round(effectivePriceKop * qty);
@@ -227,11 +227,11 @@ export function compileFamilyBillingDraft(
 			relationship: m.relationship,
 			relationshipRu: FAMILY_RELATIONSHIP_RU[m.relationship] || "Член семьи",
 			itemsCount: m.itemsCount,
-			totalRub: kopecksToRub(m.totalKopecks),
+			totalRub: kopecksToRubles(m.totalKopecks),
 			totalKopecks: m.totalKopecks,
-			code01Rub: kopecksToRub(m.code01Kopecks),
+			code01Rub: kopecksToRubles(m.code01Kopecks),
 			code01Kopecks: m.code01Kopecks,
-			code02Rub: kopecksToRub(m.code02Kopecks),
+			code02Rub: kopecksToRubles(m.code02Kopecks),
 			code02Kopecks: m.code02Kopecks,
 		}),
 	);
@@ -247,9 +247,9 @@ export function compileFamilyBillingDraft(
 			// Code 01 max statutory limit is 150 000 ₽ per year (19 500 ₽ refund)
 			// Code 02 is unlimited expensive treatment
 			const code01EligibleRub = Math.min(150000, code01Rub);
-			const eligibleKopecks = rubToKopecks(code01EligibleRub) + rubToKopecks(code02Rub);
+			const eligibleKopecks = rublesToKopecks(code01EligibleRub) + rublesToKopecks(code02Rub);
 			const estimatedRefund13Kopecks = calculatePercentDiscountKopecks(toExactKopecks(eligibleKopecks), 13);
-			const estimatedRefund13Rub = kopecksToRub(estimatedRefund13Kopecks);
+			const estimatedRefund13Rub = kopecksToRubles(estimatedRefund13Kopecks);
 
 			return {
 				certificateNumber: `СПР-${currentYear}/${idx + 101}`,
@@ -268,7 +268,7 @@ export function compileFamilyBillingDraft(
 	);
 
 	// Multi-tender split calculation (Family wallet deposit Tag 1215 + Dynamic SBP QR Tag 1081)
-	const totalAmountRub = kopecksToRub(totalAmountKopecks);
+	const totalAmountRub = kopecksToRubles(totalAmountKopecks);
 	const availableWalletRub = Math.max(0, draft.availableFamilyWalletRub || 0);
 
 	const splitResult = calculateSbpMultiTenderSplit({
@@ -285,9 +285,9 @@ export function compileFamilyBillingDraft(
 		totalAmountRub,
 		totalAmountKopecks,
 		totalAmountFormattedRu: `${kopecksToNumericString(totalAmountKopecks)} ₽`,
-		code01TotalRub: kopecksToRub(code01TotalKopecks),
+		code01TotalRub: kopecksToRubles(code01TotalKopecks),
 		code01TotalKopecks,
-		code02TotalRub: kopecksToRub(code02TotalKopecks),
+		code02TotalRub: kopecksToRubles(code02TotalKopecks),
 		code02TotalKopecks,
 		membersSummary,
 		membersCount: membersSummary.length,

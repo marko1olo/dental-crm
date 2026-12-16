@@ -26,9 +26,9 @@ import {
 	handleTreatmentRecord,
 	handleUpdateToothStatus,
 	isValidFdiToothNumber,
-	kopecksToRub,
+	kopecksToRubles,
 	parseCsvRows,
-	rubToKopecks,
+	rublesToKopecks,
 } from "../index.js";
 
 const TEST_ORG_ID = "11111111-1111-1111-1111-111111111111";
@@ -110,13 +110,13 @@ describe("CRM Database AI Tools — dbTypes & Валидация", () => {
 		assert.strictEqual(isValidFdiToothNumber(99), false);
 	});
 
-	test("rubToKopecks и kopecksToRub: математически точная конвертация копеек (Мандат 8n)", () => {
-		assert.strictEqual(rubToKopecks(100), 10000n);
-		assert.strictEqual(rubToKopecks(4500.5), 450050n);
-		assert.strictEqual(rubToKopecks(0), 0n);
+	test("rublesToKopecks и kopecksToRubles: математически точная конвертация копеек (Мандат 8n)", () => {
+		assert.strictEqual(rublesToKopecks(100), 10000n);
+		assert.strictEqual(rublesToKopecks(4500.5), 450050n);
+		assert.strictEqual(rublesToKopecks(0), 0n);
 
-		assert.strictEqual(kopecksToRub(10000n), 100);
-		assert.strictEqual(kopecksToRub(450050n), 4500.5);
+		assert.strictEqual(kopecksToRubles(10000n), 100);
+		assert.strictEqual(kopecksToRubles(450050n), 4500.5);
 	});
 });
 

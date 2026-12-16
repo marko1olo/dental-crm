@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { patientAdministrativeProfileSchema, rubToKopecks, type Patient } from "@dental/shared";
+import { patientAdministrativeProfileSchema, rublesToKopecks, type Patient } from "@dental/shared";
 import { matchesPatientSearch } from "../utils/patientSearchUtils";
 import { CRITICAL_ALLERGEN_PATTERNS } from "../hooks/appLogic/appLogicModules/useAppEmergencyHandlers";
 import { viewFromHash } from "../utils/routeUtils";
@@ -14,7 +14,7 @@ describe("Patient Logic & App Modules Decomposition Tests", () => {
 			phone: "+7 (999) 111-22-33",
 			gender: "male",
 			balanceRub: -4500,
-			balanceKopecks: rubToKopecks(-4500),
+			balanceKopecks: rublesToKopecks(-4500),
 			createdAt: "2026-01-01T10:00:00Z",
 			updatedAt: "2026-01-01T10:00:00Z",
 			notes: "Аллергия на пенициллин и новокаин",
@@ -30,7 +30,7 @@ describe("Patient Logic & App Modules Decomposition Tests", () => {
 			gender: "female",
 			cardNumber: "КАРТА-1024",
 			balanceRub: 12000,
-			balanceKopecks: rubToKopecks(12000),
+			balanceKopecks: rublesToKopecks(12000),
 			createdAt: "2026-02-01T10:00:00Z",
 			updatedAt: "2026-02-01T10:00:00Z",
 			notes: "Непереносимость латекса",
@@ -90,7 +90,7 @@ describe("Patient Logic & App Modules Decomposition Tests", () => {
 			const debtor = debtors[0];
 			assert.ok(debtor);
 			assert.equal(debtor.fullName, "Иванов Иван Иванович");
-			assert.equal(debtor.balanceKopecks, rubToKopecks(-4500));
+			assert.equal(debtor.balanceKopecks, rublesToKopecks(-4500));
 			assert.equal(matchesPatientSearch(debtor, "Иванов"), true);
 		});
 	});

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { calculatePlanTaxDeductionBreakdown } from "@dental/shared";
-import { formatKopecksToRubExact, TreatmentPlanRoadmap } from "../roadmap";
+import { formatKopecksPlainGroupedRu, TreatmentPlanRoadmap } from "../roadmap";
 
 describe("TreatmentPlanRoadmap — Tax Deduction & Mobile Styling", () => {
 	it("6. Calculates 13% Tax Deduction correctly for mixed Code 01 and Code 02 services", () => {
@@ -19,9 +19,9 @@ describe("TreatmentPlanRoadmap — Tax Deduction & Mobile Styling", () => {
 		assert.equal(breakdown.code02TotalKopecks, 5000000);
 		assert.equal(breakdown.code02Refund13Kopecks, 650000);
 		assert.equal(breakdown.grandTotalRefund13Kopecks, 780000);
-		assert.equal(formatKopecksToRubExact(breakdown.grandTotalRefund13Kopecks).replace(/\s/g, " "), "7 800,00");
+		assert.equal(formatKopecksPlainGroupedRu(breakdown.grandTotalRefund13Kopecks).replace(/\s/g, " "), "7 800,00");
 		assert.equal(breakdown.netPriceWithRefundKopecks, 5220000);
-		assert.equal(formatKopecksToRubExact(breakdown.netPriceWithRefundKopecks).replace(/\s/g, " "), "52 200,00");
+		assert.equal(formatKopecksPlainGroupedRu(breakdown.netPriceWithRefundKopecks).replace(/\s/g, " "), "52 200,00");
 	});
 
 	it("7. Renders TreatmentPlanRoadmap with canonical stage controls, tax banner, and touch classes", () => {

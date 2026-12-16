@@ -6,7 +6,7 @@
  */
 
 import { basisPointsFromPercent, formatDiscountPercent, kopecksToRubles, percentageOfKopecks } from "@dental/shared";
-import { rubToKopecks, kopecksToRub } from "./cashRegisterCatalogData.js";
+import { rublesToKopecks, kopecksToRubles } from "./cashRegisterCatalogData.js";
 
 export * from "./stageAdvanceCalculator.js";
 export * from "./fiscalReceiptPayloadBuilder.js";
@@ -110,21 +110,21 @@ export function reconcileShiftCounters(params: {
 	readonly cashExpenseRub: number;
 	readonly actualCashRub?: number | undefined;
 }): CashboxReconciliationResult {
-	const initKop = Number(rubToKopecks(Math.max(0, params.initialCashRub || 0)));
-	const incomeKop = Number(rubToKopecks(Math.max(0, params.cashIncomeRub || 0)));
-	const expenseKop = Number(rubToKopecks(Math.max(0, params.cashExpenseRub || 0)));
+	const initKop = Number(rublesToKopecks(Math.max(0, params.initialCashRub || 0)));
+	const incomeKop = Number(rublesToKopecks(Math.max(0, params.cashIncomeRub || 0)));
+	const expenseKop = Number(rublesToKopecks(Math.max(0, params.cashExpenseRub || 0)));
 
 	const expectedKop = Math.max(0, initKop + incomeKop - expenseKop);
-	const expectedCashRub = kopecksToRub(expectedKop);
+	const expectedCashRub = kopecksToRubles(expectedKop);
 
 	const actualProvided = typeof params.actualCashRub === "number" && !Number.isNaN(params.actualCashRub);
 	const actualKop = actualProvided && params.actualCashRub !== undefined
-		? Number(rubToKopecks(Math.max(0, params.actualCashRub)))
+		? Number(rublesToKopecks(Math.max(0, params.actualCashRub)))
 		: expectedKop;
-	const actualCashRub = kopecksToRub(actualKop);
+	const actualCashRub = kopecksToRubles(actualKop);
 
 	const discrepancyKop = actualKop - expectedKop;
-	const discrepancyRub = kopecksToRub(Math.abs(discrepancyKop));
+	const discrepancyRub = kopecksToRubles(Math.abs(discrepancyKop));
 	const isBalanced = discrepancyKop === 0;
 
 	let statusRu: "Сбалансировано" | "Излишек" | "Недостача" = "Сбалансировано";
@@ -170,7 +170,7 @@ export function calculateShiftTotals(
 	let expKop = 0;
 
 	for (const op of operations) {
-		const kop = Number(rubToKopecks(op.amountRub || 0));
+		const kop = Number(rublesToKopecks(op.amountRub || 0));
 		if (op.operationType === "income") {
 			if (op.method === "card") {
 				cardIncKop += kop;
@@ -187,29 +187,29 @@ export function calculateShiftTotals(
 	const totalIncomeKop = cashIncKop + cardIncKop + sbpIncKop;
 
 	return {
-		totalIncomeRub: kopecksToRub(totalIncomeKop),
-		totalExpenseRub: kopecksToRub(expKop),
-		cashIncomeRub: kopecksToRub(cashIncKop),
-		cardIncomeRub: kopecksToRub(cardIncKop),
-		sbpIncomeRub: kopecksToRub(sbpIncKop),
+		totalIncomeRub: kopecksToRubles(totalIncomeKop),
+		totalExpenseRub: kopecksToRubles(expKop),
+		cashIncomeRub: kopecksToRubles(cashIncKop),
+		cardIncomeRub: kopecksToRubles(cardIncKop),
+		sbpIncomeRub: kopecksToRubles(sbpIncKop),
 	};
 }
 
 export function calculateCashChange(totalDueRub: number, receivedCashRub: number): CashChangeResult {
 	const safeDueRub = Number.isFinite(totalDueRub) ? Math.max(0, totalDueRub) : 0;
 	const safeRecRub = Number.isFinite(receivedCashRub) ? Math.max(0, receivedCashRub) : 0;
-	const dueKop = Number(rubToKopecks(safeDueRub));
-	const recKop = Number(rubToKopecks(safeRecRub));
+	const dueKop = Number(rublesToKopecks(safeDueRub));
+	const recKop = Number(rublesToKopecks(safeRecRub));
 	const isExact = recKop === dueKop;
 	const isShortage = recKop < dueKop;
 	const changeKop = isShortage ? 0 : recKop - dueKop;
 	const shortageKop = isShortage ? dueKop - recKop : 0;
 	return {
-		totalDueRub: kopecksToRub(dueKop),
-		receivedCashRub: kopecksToRub(recKop),
-		changeRub: kopecksToRub(changeKop),
+		totalDueRub: kopecksToRubles(dueKop),
+		receivedCashRub: kopecksToRubles(recKop),
+		changeRub: kopecksToRubles(changeKop),
 		changeKopecks: changeKop,
-		shortageRub: kopecksToRub(shortageKop),
+		shortageRub: kopecksToRubles(shortageKop),
 		shortageKopecks: shortageKop,
 		isExact,
 		isExactWithoutChange: isExact,
@@ -291,14 +291,14 @@ export function calculatePaymentDiscount(
 		discountPercent?: number | undefined;
 	} = {},
 ): PaymentDiscountCalculation {
-	const rawKop = Number(rubToKopecks(rawTotalDueRub));
+	const rawKop = Number(rublesToKopecks(rawTotalDueRub));
 	if (options.isWarranty100) {
 		return { rawTotalDueRub, discountRub: rawTotalDueRub, discountKopecks: rawKop, totalDueRub: 0, totalDueKopecks: 0, effectiveDiscountPercent: 100, discountPercent: 100, isWarranty100: true };
 	}
 	let cappedDiscountKop = 0;
 	let effPercent = 0;
 	if (options.customDiscountRub !== undefined && options.customDiscountRub > 0) {
-		const customKop = Number(rubToKopecks(options.customDiscountRub));
+		const customKop = Number(rublesToKopecks(options.customDiscountRub));
 		cappedDiscountKop = Math.min(rawKop, customKop);
 		effPercent = Math.round(Number(formatDiscountPercent(rawKop, cappedDiscountKop)));
 	} else if (options.discountPercent !== undefined && options.discountPercent > 0) {
@@ -310,9 +310,9 @@ export function calculatePaymentDiscount(
 	const dueKop = Math.max(0, rawKop - cappedDiscountKop);
 	return {
 		rawTotalDueRub,
-		discountRub: kopecksToRub(cappedDiscountKop),
+		discountRub: kopecksToRubles(cappedDiscountKop),
 		discountKopecks: cappedDiscountKop,
-		totalDueRub: kopecksToRub(dueKop),
+		totalDueRub: kopecksToRubles(dueKop),
 		totalDueKopecks: dueKop,
 		effectiveDiscountPercent: effPercent,
 		discountPercent: effPercent,
@@ -338,7 +338,7 @@ export function process100PercentDiscountCheckout(params: {
 		discountPercent: params.discountPercent,
 	});
 
-	const grossKop = Number(rubToKopecks(calc.rawTotalDueRub));
+	const grossKop = Number(rublesToKopecks(calc.rawTotalDueRub));
 	const discountKop = calc.discountKopecks;
 	const netKop = calc.totalDueKopecks;
 	const isZeroDue = netKop === 0;
@@ -349,8 +349,8 @@ export function process100PercentDiscountCheckout(params: {
 			: "Гарантийный прием / 100% скидка";
 		return {
 			isZeroDue: true,
-			totalGrossRub: kopecksToRub(grossKop),
-			totalDiscountRub: kopecksToRub(discountKop),
+			totalGrossRub: kopecksToRubles(grossKop),
+			totalDiscountRub: kopecksToRubles(discountKop),
 			totalNetRub: 0,
 			totalNetKop: 0,
 			status: "completed",
@@ -364,13 +364,13 @@ export function process100PercentDiscountCheckout(params: {
 
 	return {
 		isZeroDue: false,
-		totalGrossRub: kopecksToRub(grossKop),
-		totalDiscountRub: kopecksToRub(discountKop),
-		totalNetRub: kopecksToRub(netKop),
+		totalGrossRub: kopecksToRubles(grossKop),
+		totalDiscountRub: kopecksToRubles(discountKop),
+		totalNetRub: kopecksToRubles(netKop),
 		totalNetKop: netKop,
 		status: "ready_for_payment",
 		paymentStatus: "Ожидает оплаты",
-		statusBannerText: `К оплате: ${kopecksToRub(netKop)} ₽`,
+		statusBannerText: `К оплате: ${kopecksToRubles(netKop)} ₽`,
 		bypassKktZeroReceipt: false,
 		fiscalSign: "",
 		receiptDocNumber: 0,

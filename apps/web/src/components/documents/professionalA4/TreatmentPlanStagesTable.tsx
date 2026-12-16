@@ -1,5 +1,5 @@
 import React from "react";
-import { formatRubles } from "@dental/shared";
+import { formatCurrency } from "@dental/shared";
 import type { A4DocumentTreatmentPlanData } from "@dental/shared";
 
 export function TreatmentPlanStagesTable({
@@ -50,7 +50,7 @@ export function TreatmentPlanStagesTable({
 											{srv.timing || st.stageTiming || "по плану"}
 										</td>
 										<td className="dente-print-money" style={{ textAlign: "right", fontWeight: "bold", fontVariantNumeric: "tabular-nums" }}>
-											{formatRubles(srv.priceRub)}
+											{formatCurrency(srv.priceRub)}
 										</td>
 									</tr>
 								);
@@ -62,7 +62,7 @@ export function TreatmentPlanStagesTable({
 									Итого по этапу:
 								</td>
 								<td className="dente-print-money" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-									{formatRubles(st.stageTotalRub)}
+									{formatCurrency(st.stageTotalRub)}
 								</td>
 							</tr>
 						</tfoot>

@@ -64,7 +64,7 @@ import {
 	mergeVectorClocks,
 	parseMdlpDataMatrix,
 	roundHalfEven,
-	rubToKopecks,
+	rublesToKopecks,
 	setGlobalClockSkew,
 	validateLanP2PMessage,
 } from "@dental/shared";

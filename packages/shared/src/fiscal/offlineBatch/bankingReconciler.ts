@@ -7,7 +7,7 @@
  * 3. Detailed discrepancy detection and unmatched transaction reporting.
  */
 
-import { kopecksToRub, rubToKopecks } from "../kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "../kopecksArithmetic.js";
 import type {
 	BankingReconciliationSummary,
 	BankRegistryTransaction,
@@ -32,19 +32,19 @@ export function reconcileWithBankingRegistry(
 			bankSbpKopecks: 0,
 			bankSbpRub: 0,
 			fiscalElectronicKopecks: fiscalElectronicKop,
-			fiscalElectronicRub: kopecksToRub(fiscalElectronicKop),
+			fiscalElectronicRub: kopecksToRubles(fiscalElectronicKop),
 			fiscalCardKopecks: fiscalCardKop,
-			fiscalCardRub: kopecksToRub(fiscalCardKop),
+			fiscalCardRub: kopecksToRubles(fiscalCardKop),
 			fiscalSbpKopecks: fiscalSbpKop,
-			fiscalSbpRub: kopecksToRub(fiscalSbpKop),
+			fiscalSbpRub: kopecksToRubles(fiscalSbpKop),
 			discrepancyKopecks: -fiscalElectronicKop,
-			discrepancyRub: -kopecksToRub(fiscalElectronicKop),
+			discrepancyRub: -kopecksToRubles(fiscalElectronicKop),
 			isMatched: fiscalElectronicKop === 0,
 			status: fiscalElectronicKop === 0 ? "reconciled_exact" : "discrepancy_detected",
 			summaryText:
 				fiscalElectronicKop === 0
 					? "Сверка без расхождений: 0.00 ₽ (Безналичных операций не зафиксировано)"
-					: `Реестр банка не предоставлен. Фискализировано по безналичному расчету (Тег 1081): ${kopecksToRub(fiscalElectronicKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽`,
+					: `Реестр банка не предоставлен. Фискализировано по безналичному расчету (Тег 1081): ${kopecksToRubles(fiscalElectronicKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽`,
 			unmatchedBankTransactions: [],
 			unmatchedFiscalReceipts: fiscalReceipts.filter((r) => r.electronicTotalKopecks > 0),
 		};
@@ -54,7 +54,7 @@ export function reconcileWithBankingRegistry(
 	let bankSbpKop = 0;
 
 	for (const t of bankRegistry) {
-		const kop = t.amountKopecks !== undefined ? t.amountKopecks : rubToKopecks(t.amountRub);
+		const kop = t.amountKopecks !== undefined ? t.amountKopecks : rublesToKopecks(t.amountRub);
 		if (t.type === "card") {
 			bankCardKop += kop;
 		} else if (t.type === "sbp") {
@@ -85,29 +85,29 @@ export function reconcileWithBankingRegistry(
 
 	let summaryText: string;
 	if (isMatched) {
-		summaryText = `Сверка без расхождений: 0.00 ₽ (100% совпадение с банковским реестром на сумму ${kopecksToRub(bankTotalKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽)`;
+		summaryText = `Сверка без расхождений: 0.00 ₽ (100% совпадение с банковским реестром на сумму ${kopecksToRubles(bankTotalKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽)`;
 	} else {
-		const diffRub = kopecksToRub(discrepancyKop);
+		const diffRub = kopecksToRubles(discrepancyKop);
 		const sign = diffRub > 0 ? "+" : "";
-		summaryText = `Обнаружено расхождение: ${sign}${diffRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽ (В реестре банка: ${kopecksToRub(bankTotalKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽, по фискальным чекам: ${kopecksToRub(fiscalElectronicKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽)`;
+		summaryText = `Обнаружено расхождение: ${sign}${diffRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽ (В реестре банка: ${kopecksToRubles(bankTotalKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽, по фискальным чекам: ${kopecksToRubles(fiscalElectronicKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽)`;
 	}
 
 	return {
 		bankTransactionsCount: bankRegistry.length,
 		bankTotalKopecks: bankTotalKop,
-		bankTotalRub: kopecksToRub(bankTotalKop),
+		bankTotalRub: kopecksToRubles(bankTotalKop),
 		bankCardKopecks: bankCardKop,
-		bankCardRub: kopecksToRub(bankCardKop),
+		bankCardRub: kopecksToRubles(bankCardKop),
 		bankSbpKopecks: bankSbpKop,
-		bankSbpRub: kopecksToRub(bankSbpKop),
+		bankSbpRub: kopecksToRubles(bankSbpKop),
 		fiscalElectronicKopecks: fiscalElectronicKop,
-		fiscalElectronicRub: kopecksToRub(fiscalElectronicKop),
+		fiscalElectronicRub: kopecksToRubles(fiscalElectronicKop),
 		fiscalCardKopecks: fiscalCardKop,
-		fiscalCardRub: kopecksToRub(fiscalCardKop),
+		fiscalCardRub: kopecksToRubles(fiscalCardKop),
 		fiscalSbpKopecks: fiscalSbpKop,
-		fiscalSbpRub: kopecksToRub(fiscalSbpKop),
+		fiscalSbpRub: kopecksToRubles(fiscalSbpKop),
 		discrepancyKopecks: discrepancyKop,
-		discrepancyRub: kopecksToRub(discrepancyKop),
+		discrepancyRub: kopecksToRubles(discrepancyKop),
 		isMatched,
 		status,
 		summaryText,

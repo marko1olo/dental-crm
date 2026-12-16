@@ -13,7 +13,7 @@
 
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { kopecksToRub } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
 import {
 	defineStreamRoute,
 	defineTenantQuery,
@@ -107,7 +107,7 @@ async function buildShiftReconciliationPayload(tx: TenantDb, orgId: string) {
 		shiftNumber: primaryShift.shiftNumber,
 		openedAt: primaryShift.openedAt,
 		cashierId: primaryShift.openedByUserId,
-		startingBalanceRub: kopecksToRub(Number(primaryShift.startBalanceKopecks ?? 0)),
+		startingBalanceRub: kopecksToRubles(Number(primaryShift.startBalanceKopecks ?? 0)),
 		startingBalanceKopecks: Number(primaryShift.startBalanceKopecks ?? 0),
 		expectedCashInDrawerRub: totals.expectedCashInDrawerRub,
 		incomeCashRub: totals.incomeCashRub,
@@ -187,11 +187,11 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 			openedAt: dbSnapshot.openedAt ?? now,
 			printedAt: now.toISOString(),
 			cashierFullName,
-			totalCashInDrawerRub: kopecksToRub(dbSnapshot.totalCashKop),
+			totalCashInDrawerRub: kopecksToRubles(dbSnapshot.totalCashKop),
 			totalCashInDrawerKopecks: dbSnapshot.totalCashKop,
-			totalIncomeRub: kopecksToRub(dbSnapshot.totalIncomeKop),
+			totalIncomeRub: kopecksToRubles(dbSnapshot.totalIncomeKop),
 			totalIncomeKopecks: dbSnapshot.totalIncomeKop,
-			totalExpenseRub: kopecksToRub(dbSnapshot.totalExpenseKop),
+			totalExpenseRub: kopecksToRubles(dbSnapshot.totalExpenseKop),
 			totalExpenseKopecks: dbSnapshot.totalExpenseKop,
 			openShiftsCount: dbSnapshot.openShiftsCount,
 			boxesCount: dbSnapshot.boxesCount,

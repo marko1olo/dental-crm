@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
-import { kopecksToRub } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import {
@@ -424,7 +424,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 
 		// Verify close-shift parity: expected cash in drawer = startBalance + 5000 - 1500
 		const expectedCashRub =
-			kopecksToRub(Number(openMainShift.startBalanceKopecks)) + 5000 - 1500;
+			kopecksToRubles(Number(openMainShift.startBalanceKopecks)) + 5000 - 1500;
 		const closeRes = await app.inject({
 			method: "POST",
 			url: "/api/cashbox/shift/close",
@@ -551,7 +551,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 		assert.equal(Number(shiftAfterDelete.expenseTotalKopecks), 0);
 
 		// Close shifts with countedCashRub matching mainBox startBalance; cashless shift must not mismatch!
-		const expectedCashRub = kopecksToRub(Number(shiftAfterDelete.startBalanceKopecks));
+		const expectedCashRub = kopecksToRubles(Number(shiftAfterDelete.startBalanceKopecks));
 		const closeRes = await app.inject({
 			method: "POST",
 			url: "/api/cashbox/shift/close",

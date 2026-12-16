@@ -7,9 +7,9 @@
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import {
-	kopecksToRub,
 	kopecksToRubles,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 } from "@dental/shared";
 import {
 	cashBoxes,

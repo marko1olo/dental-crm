@@ -1,5 +1,5 @@
 import React from "react";
-import { formatRubles } from "@dental/shared";
+import { formatCurrency } from "@dental/shared";
 import type { A4DocumentActData } from "@dental/shared";
 
 export function ActServicesTable({
@@ -41,13 +41,13 @@ export function ActServicesTable({
 							<td style={{ textAlign: "center" }}>{s.toothOrArea || "—"}</td>
 							<td style={{ textAlign: "center" }}>{s.quantity}</td>
 							<td style={{ textAlign: "right" }}>
-								{formatRubles(s.unitPriceRub)}
+								{formatCurrency(s.unitPriceRub)}
 							</td>
 							<td style={{ textAlign: "right" }}>
-								{s.discountRub ? formatRubles(s.discountRub) : "—"}
+								{s.discountRub ? formatCurrency(s.discountRub) : "—"}
 							</td>
 							<td style={{ textAlign: "right", fontWeight: "bold" }}>
-								{formatRubles(s.totalRub)}
+								{formatCurrency(s.totalRub)}
 							</td>
 						</tr>
 					);
@@ -59,7 +59,7 @@ export function ActServicesTable({
 						ИТОГО К ОПЛАТЕ:
 					</td>
 					<td style={{ textAlign: "right", fontSize: "9.5pt" }}>
-						{formatRubles(actData.totalAmountRub)}
+						{formatCurrency(actData.totalAmountRub)}
 					</td>
 				</tr>
 			</tfoot>

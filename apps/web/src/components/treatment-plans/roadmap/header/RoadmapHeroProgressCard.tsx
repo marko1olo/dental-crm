@@ -1,6 +1,6 @@
 import React from "react";
 import { Percent } from "lucide-react";
-import { formatKopecksToRubExact } from "../roadmapPriceHelpers.js";
+import { formatKopecksPlainGroupedRu } from "../roadmapPriceHelpers.js";
 
 export interface RoadmapHeroProgressCardProps {
 	readonly planTitle: string;
@@ -54,21 +54,21 @@ export const RoadmapHeroProgressCard: React.FC<RoadmapHeroProgressCardProps> = (
 				<div className="roadmap-metric-card">
 					<div className="roadmap-metric-label">Общая стоимость плана</div>
 					<div className="roadmap-metric-value" data-testid="metric-total-cost">
-						{formatKopecksToRubExact(grandTotalKopecks)} ₽
+						{formatKopecksPlainGroupedRu(grandTotalKopecks)} ₽
 					</div>
 				</div>
 
 				<div className="roadmap-metric-card">
 					<div className="roadmap-metric-label">Оплачено и выполнено</div>
 					<div className="roadmap-metric-value text-emerald-400" data-testid="metric-completed-cost">
-						{formatKopecksToRubExact(completedTotalKopecks)} ₽
+						{formatKopecksPlainGroupedRu(completedTotalKopecks)} ₽
 					</div>
 				</div>
 
 				<div className="roadmap-metric-card">
 					<div className="roadmap-metric-label">Остаток к оплате</div>
 					<div className="roadmap-metric-value text-amber-400" data-testid="metric-remaining-cost">
-						{formatKopecksToRubExact(remainingTotalKopecks)} ₽
+						{formatKopecksPlainGroupedRu(remainingTotalKopecks)} ₽
 					</div>
 				</div>
 			</div>

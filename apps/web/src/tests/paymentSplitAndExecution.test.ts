@@ -13,8 +13,8 @@ import {
 	autoAlignSplitRemainder,
 	calculate5050Split,
 	isSplitBalanced,
-	rubToKopecks,
-	kopecksToRub,
+	rublesToKopecks,
+	kopecksToRubles,
 } from "@dental/shared";
 import { validate54FzBuyerInn } from "../components/finance/cashboxInnValidation.js";
 import {
@@ -44,8 +44,8 @@ describe("Payment Split Math & Kopeck Parity (Mandate 8i)", () => {
 		expect(split.electronicRub + split.cashRub).toBe(totalRub);
 
 		// Kopeck validation
-		const totalKop = rubToKopecks(totalRub);
-		const splitKop = rubToKopecks(split.electronicRub) + rubToKopecks(split.cashRub);
+		const totalKop = rublesToKopecks(totalRub);
+		const splitKop = rublesToKopecks(split.electronicRub) + rublesToKopecks(split.cashRub);
 		expect(splitKop).toBe(totalKop);
 	});
 
@@ -57,8 +57,8 @@ describe("Payment Split Math & Kopeck Parity (Mandate 8i)", () => {
 		expect(split.electronicRub).toBe(50.01);
 		expect(split.cashRub).toBe(50.00);
 
-		const totalKop = rubToKopecks(totalRub);
-		const splitKop = rubToKopecks(split.electronicRub) + rubToKopecks(split.cashRub);
+		const totalKop = rublesToKopecks(totalRub);
+		const splitKop = rublesToKopecks(split.electronicRub) + rublesToKopecks(split.cashRub);
 		expect(splitKop).toBe(totalKop);
 		expect(totalKop).toBe(10001);
 	});

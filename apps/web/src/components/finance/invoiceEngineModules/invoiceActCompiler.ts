@@ -1,4 +1,4 @@
-import { amountToWordsRu, kopecksToNumericString, kopecksToRub, rubToKopecks } from "@dental/shared";
+import { amountToWordsRu, kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import type { CompletedWorksActParams, CompiledActAndWarrantySummary, WarrantyObligationTerm } from "./invoiceTypes";
 import { resolveServiceWarranty } from "./invoiceWarrantyRules";
 
@@ -9,7 +9,7 @@ import { resolveServiceWarranty } from "./invoiceWarrantyRules";
 export function numberToWordsRu(amountRub: number, amountKopecks?: number): string {
 	const kop = amountKopecks !== undefined
 		? Math.abs(amountKopecks)
-		: rubToKopecks(Math.abs(amountRub));
+		: rublesToKopecks(Math.abs(amountRub));
 	return amountToWordsRu(kop);
 }
 
@@ -32,12 +32,12 @@ export function compileCompletedWorksAct(params: CompletedWorksActParams): Compi
 	});
 
 	for (const item of validItems) {
-		const unitPriceKop = rubToKopecks(item.priceRub);
+		const unitPriceKop = rublesToKopecks(item.priceRub);
 		const lineGrossKop = unitPriceKop * item.quantity;
 		const isWarranty = !!item.isWarranty;
 		const lineDiscKop = isWarranty
 			? lineGrossKop
-			: (item.discountRub ? rubToKopecks(item.discountRub) : 0);
+			: (item.discountRub ? rublesToKopecks(item.discountRub) : 0);
 
 		totalGrossKopecks += lineGrossKop;
 		totalDiscountKopecks += lineDiscKop;
@@ -85,17 +85,17 @@ export function compileCompletedWorksAct(params: CompletedWorksActParams): Compi
 		contractNumber: params.contractNumber,
 		items: validItems,
 		totalGrossKopecks,
-		totalGrossRub: kopecksToRub(totalGrossKopecks),
+		totalGrossRub: kopecksToRubles(totalGrossKopecks),
 		totalDiscountKopecks,
-		totalDiscountRub: kopecksToRub(totalDiscountKopecks),
+		totalDiscountRub: kopecksToRubles(totalDiscountKopecks),
 		totalNetKopecks,
-		totalNetRub: kopecksToRub(totalNetKopecks),
+		totalNetRub: kopecksToRubles(totalNetKopecks),
 		totalNetRubFormatted: kopecksToNumericString(totalNetKopecks),
 		totalInWords: amountToWordsRu(totalNetKopecks),
 		warrantyTerms,
 		hasWarrantyRework: warrantyItemsCount > 0,
 		warrantyItemsCount,
-		totalWarrantyPriceRub: kopecksToRub(totalWarrantyKopecks),
+		totalWarrantyPriceRub: kopecksToRubles(totalWarrantyKopecks),
 		warrantySourceAppointmentId,
 	};
 }

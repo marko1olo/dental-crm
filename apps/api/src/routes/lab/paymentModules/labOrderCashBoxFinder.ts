@@ -1,4 +1,4 @@
-import { rubToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { cashBoxes } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes, type DbExecutor } from "../../../db/seeds/seed_cash_and_reasons.js";
@@ -14,13 +14,13 @@ export function resolveAmountToPayKopecks(
 	},
 ): number {
 	if (input.amountKopecks !== undefined) return Number(input.amountKopecks);
-	if (input.amountRub !== undefined) return rubToKopecks(input.amountRub);
+	if (input.amountRub !== undefined) return rublesToKopecks(input.amountRub);
 	// Себестоимость работы техника ЗТЛ в копейках (Мандаты 8bm, 8e, 8n) — розница пациента priceKopecks/priceRub неприкосновенна!
 	if (order.labCostKopecks != null && Number(order.labCostKopecks) > 0) {
 		return Number(order.labCostKopecks);
 	}
 	if (order.labCostRub !== null && order.labCostRub !== undefined && Number(order.labCostRub) > 0) {
-		return rubToKopecks(order.labCostRub);
+		return rublesToKopecks(order.labCostRub);
 	}
 	return 0;
 }

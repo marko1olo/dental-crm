@@ -5,7 +5,7 @@ import {
 	calculateExecutiveFunnel,
 	calculateExecutiveKpisSummary,
 	calculateKopecksSharePercent,
-	calculateMarginPercentFromKopecks,
+	calculateKopecksSharePercent,
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -417,7 +417,7 @@ export async function queryExecutiveKpiAndFunnel(
 			cashOtherOpexExpensesKopecks;
 
 		const netProfitKopecks = Math.round(totalRevenueKopecks - totalCogsKopecks - totalOpexKopecks);
-		const netMarginPercent = calculateMarginPercentFromKopecks(
+		const netMarginPercent = calculateKopecksSharePercent(
 			netProfitKopecks,
 			totalRevenueKopecks,
 			1,

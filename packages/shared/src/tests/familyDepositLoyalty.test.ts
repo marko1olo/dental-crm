@@ -30,8 +30,8 @@ import {
 } from "../finance/index.js";
 
 import {
-	rubToKopecks,
-	kopecksToRub,
+	rublesToKopecks,
+	kopecksToRubles,
 	distributeDiscountProportionally,
 } from "../fiscal/kopecksArithmetic.js";
 

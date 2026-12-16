@@ -4,7 +4,7 @@
  * Precision financial calculations, shift number generation, and Mandate 8e/8n Solo Doctor resolution.
  */
 
-import { kopecksToRub, rubToKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { asc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { users } from "../../db/schema.js";
@@ -59,14 +59,14 @@ export function formatZReportNumber(
  * Safe kopeck-precise money addition.
  */
 export function calculateBalanceAdd(balanceBeforeRub: number, amountRub: number): number {
-	return kopecksToRub(rubToKopecks(balanceBeforeRub) + rubToKopecks(amountRub));
+	return kopecksToRubles(rublesToKopecks(balanceBeforeRub) + rublesToKopecks(amountRub));
 }
 
 /**
  * Safe kopeck-precise money subtraction.
  */
 export function calculateBalanceSubtract(balanceBeforeRub: number, amountRub: number): number {
-	return kopecksToRub(rubToKopecks(balanceBeforeRub) - rubToKopecks(amountRub));
+	return kopecksToRubles(rublesToKopecks(balanceBeforeRub) - rublesToKopecks(amountRub));
 }
 
 /**

@@ -18,7 +18,7 @@ import { CashReceiptPrintModal } from "../CashReceiptPrintModal.js";
 import { InvoiceCardItem } from "../../billing/InvoiceCardItem.js";
 import { PatientInstallmentsModal } from "../../billing/PatientInstallmentsModal.js";
 import type { BillingInvoice } from "../../billing/invoiceTypes.js";
-import { rubToKopecks, type Kopecks } from "@dental/shared";
+import { rublesToKopecks, type Kopecks } from "@dental/shared";
 
 describe("Cashier & 54-FZ Fiscal Inquisition: Zero-Mocks & Mandate 8e Compliance", () => {
 	it("1. Mandate 8e: 0 ₽ Warranty invoice generates internal warranty act without physical KKT receipt", () => {
@@ -103,7 +103,7 @@ describe("Cashier & 54-FZ Fiscal Inquisition: Zero-Mocks & Mandate 8e Compliance
 	});
 
 	it("3. Split payment allocation calculates exact integer kopecks across cash, card, and advance deposit", () => {
-		const totalKopecks = rubToKopecks(10000); // 10 000 ₽ = 1 000 000 kopecks
+		const totalKopecks = rublesToKopecks(10000); // 10 000 ₽ = 1 000 000 kopecks
 		const allocation = calculateSplitPaymentAllocation(totalKopecks, {
 			cashRub: 2000,
 			receivedCashRub: 2500,

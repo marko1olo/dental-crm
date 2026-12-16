@@ -11,7 +11,7 @@
  * 4. Human-first terminology: zero dev-slang / raw tag leakage into user interfaces.
  */
 
-import { kopecksToNumericString, kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 import { type Kopecks, assertIntegerKopecks, toExactKopecks, kopecksAdd } from "../money.js";
 import { kopecksToRubStrict, rubToKopecksStrict } from "./billingMath.js";
 import { calculateItemDmsSplit } from "../insurance/dmsFranchiseEngine.js";
@@ -170,7 +170,7 @@ function resolveKopecks(kop?: number, rub?: number): Kopecks {
 		if (typeof rub !== "number" || !Number.isFinite(rub) || Number.isNaN(rub)) {
 			throw new SplitPaymentValidationError("InvalidTenderAmount", `Некорректная сумма в рублях: ${rub}`);
 		}
-		return rubToKopecks(rub);
+		return rublesToKopecks(rub);
 	}
 	return toExactKopecks(0);
 }
@@ -215,7 +215,7 @@ export function validateAndBalanceSplitPayment(params: {
 			nameRu: SPLIT_TENDER_LABELS_RU.cash,
 			ffd12Tag: 1031,
 			amountKopecks: cashKop,
-			amountRub: kopecksToRub(cashKop),
+			amountRub: kopecksToRubles(cashKop),
 			amountRubString: kopecksToNumericString(cashKop),
 		});
 	}
@@ -226,7 +226,7 @@ export function validateAndBalanceSplitPayment(params: {
 			nameRu: SPLIT_TENDER_LABELS_RU.card,
 			ffd12Tag: 1081,
 			amountKopecks: cardKop,
-			amountRub: kopecksToRub(cardKop),
+			amountRub: kopecksToRubles(cardKop),
 			amountRubString: kopecksToNumericString(cardKop),
 			metadata: params.tenders.cardTransactionId
 				? { transactionId: params.tenders.cardTransactionId }
@@ -240,7 +240,7 @@ export function validateAndBalanceSplitPayment(params: {
 			nameRu: SPLIT_TENDER_LABELS_RU.sbp,
 			ffd12Tag: 1081,
 			amountKopecks: sbpKop,
-			amountRub: kopecksToRub(sbpKop),
+			amountRub: kopecksToRubles(sbpKop),
 			amountRubString: kopecksToNumericString(sbpKop),
 			metadata: params.tenders.sbpPaymentId
 				? { paymentId: params.tenders.sbpPaymentId }
@@ -254,7 +254,7 @@ export function validateAndBalanceSplitPayment(params: {
 			nameRu: SPLIT_TENDER_LABELS_RU.advance_deposit,
 			ffd12Tag: 1215,
 			amountKopecks: advanceKop,
-			amountRub: kopecksToRub(advanceKop),
+			amountRub: kopecksToRubles(advanceKop),
 			amountRubString: kopecksToNumericString(advanceKop),
 		});
 	}
@@ -265,7 +265,7 @@ export function validateAndBalanceSplitPayment(params: {
 			nameRu: SPLIT_TENDER_LABELS_RU.family_deposit,
 			ffd12Tag: 1215,
 			amountKopecks: familyKop,
-			amountRub: kopecksToRub(familyKop),
+			amountRub: kopecksToRubles(familyKop),
 			amountRubString: kopecksToNumericString(familyKop),
 			metadata: {
 				familyGroupId: params.tenders.familyGroupId,
@@ -281,7 +281,7 @@ export function validateAndBalanceSplitPayment(params: {
 			nameRu: SPLIT_TENDER_LABELS_RU.credit,
 			ffd12Tag: 1216,
 			amountKopecks: creditKop,
-			amountRub: kopecksToRub(creditKop),
+			amountRub: kopecksToRubles(creditKop),
 			amountRubString: kopecksToNumericString(creditKop),
 		});
 	}
@@ -292,7 +292,7 @@ export function validateAndBalanceSplitPayment(params: {
 			nameRu: SPLIT_TENDER_LABELS_RU.certificate_or_bonus,
 			ffd12Tag: 1217,
 			amountKopecks: certKop,
-			amountRub: kopecksToRub(certKop),
+			amountRub: kopecksToRubles(certKop),
 			amountRubString: kopecksToNumericString(certKop),
 			metadata: params.tenders.certificateNumber
 				? { certificateNumber: params.tenders.certificateNumber }
@@ -306,7 +306,7 @@ export function validateAndBalanceSplitPayment(params: {
 			nameRu: SPLIT_TENDER_LABELS_RU.dms_insurance,
 			ffd12Tag: 1217,
 			amountKopecks: dmsKop,
-			amountRub: kopecksToRub(dmsKop),
+			amountRub: kopecksToRubles(dmsKop),
 			amountRubString: kopecksToNumericString(dmsKop),
 			metadata: params.tenders.dmsPolicyNumber
 				? { dmsPolicyNumber: params.tenders.dmsPolicyNumber }
@@ -332,11 +332,11 @@ export function validateAndBalanceSplitPayment(params: {
 	if (!isBalanced) {
 		if (discrepancyKopecks < 0) {
 			const missingKop = Math.abs(discrepancyKopecks);
-			errorMessage = `Недостаточно средств для закрытия счета: не хватает ${kopecksToRub(missingKop)} ₽ (${missingKop} коп.). ` +
-				`Сумма оплат: ${kopecksToRub(totalTendersKopecks)} ₽, сумма счета: ${kopecksToRub(actKopecks)} ₽.`;
+			errorMessage = `Недостаточно средств для закрытия счета: не хватает ${kopecksToRubles(missingKop)} ₽ (${missingKop} коп.). ` +
+				`Сумма оплат: ${kopecksToRubles(totalTendersKopecks)} ₽, сумма счета: ${kopecksToRubles(actKopecks)} ₽.`;
 		} else {
-			errorMessage = `Сумма способов оплат превышает сумму счета на ${kopecksToRub(discrepancyKopecks)} ₽ (${discrepancyKopecks} коп.). ` +
-				`Сумма оплат: ${kopecksToRub(totalTendersKopecks)} ₽, сумма счета: ${kopecksToRub(actKopecks)} ₽.`;
+			errorMessage = `Сумма способов оплат превышает сумму счета на ${kopecksToRubles(discrepancyKopecks)} ₽ (${discrepancyKopecks} коп.). ` +
+				`Сумма оплат: ${kopecksToRubles(totalTendersKopecks)} ₽, сумма счета: ${kopecksToRubles(actKopecks)} ₽.`;
 		}
 
 		if (params.throwOnMismatch) {
@@ -350,22 +350,22 @@ export function validateAndBalanceSplitPayment(params: {
 
 	const ffd12Tags: Ffd12PaymentTagsSummary = {
 		tag1031_cashKopecks: tag1031Kop,
-		tag1031_cashRub: kopecksToRub(tag1031Kop),
+		tag1031_cashRub: kopecksToRubles(tag1031Kop),
 		tag1031_cashRubString: kopecksToNumericString(tag1031Kop),
 		tag1081_electronicKopecks: tag1081Kop,
-		tag1081_electronicRub: kopecksToRub(tag1081Kop),
+		tag1081_electronicRub: kopecksToRubles(tag1081Kop),
 		tag1081_electronicRubString: kopecksToNumericString(tag1081Kop),
 		tag1215_advanceOffsetKopecks: tag1215Kop,
-		tag1215_advanceOffsetRub: kopecksToRub(tag1215Kop),
+		tag1215_advanceOffsetRub: kopecksToRubles(tag1215Kop),
 		tag1215_advanceOffsetRubString: kopecksToNumericString(tag1215Kop),
 		tag1216_creditKopecks: tag1216Kop,
-		tag1216_creditRub: kopecksToRub(tag1216Kop),
+		tag1216_creditRub: kopecksToRubles(tag1216Kop),
 		tag1216_creditRubString: kopecksToNumericString(tag1216Kop),
 		tag1217_counterProvisionKopecks: tag1217Kop,
-		tag1217_counterProvisionRub: kopecksToRub(tag1217Kop),
+		tag1217_counterProvisionRub: kopecksToRubles(tag1217Kop),
 		tag1217_counterProvisionRubString: kopecksToNumericString(tag1217Kop),
 		totalKopecks: totalTendersKopecks,
-		totalRub: kopecksToRub(totalTendersKopecks),
+		totalRub: kopecksToRubles(totalTendersKopecks),
 		totalRubString: kopecksToNumericString(totalTendersKopecks),
 	};
 
@@ -373,13 +373,13 @@ export function validateAndBalanceSplitPayment(params: {
 		isBalanced,
 		status,
 		actTotalKopecks: actKopecks,
-		actTotalRub: kopecksToRub(actKopecks),
+		actTotalRub: kopecksToRubles(actKopecks),
 		actTotalRubString: kopecksToNumericString(actKopecks),
 		totalTendersKopecks,
-		totalTendersRub: kopecksToRub(totalTendersKopecks),
+		totalTendersRub: kopecksToRubles(totalTendersKopecks),
 		totalTendersRubString: kopecksToNumericString(totalTendersKopecks),
 		discrepancyKopecks,
-		discrepancyRub: kopecksToRub(discrepancyKopecks),
+		discrepancyRub: kopecksToRubles(discrepancyKopecks),
 		tenders: normalizedTenders,
 		ffd12Tags,
 		errorMessage,
@@ -423,8 +423,8 @@ export function allocateSplitPaymentAcrossItems(
 	}
 
 	const itemTotals = items.map((it) => {
-		const unitKop = it.priceKopecks !== undefined ? it.priceKopecks : rubToKopecks(it.priceRub);
-		const discKop = it.discountRub !== undefined ? rubToKopecks(it.discountRub) : 0;
+		const unitKop = it.priceKopecks !== undefined ? it.priceKopecks : rublesToKopecks(it.priceRub);
+		const discKop = it.discountRub !== undefined ? rublesToKopecks(it.discountRub) : 0;
 		const netUnitKop = Math.max(0, unitKop - discKop);
 		return {
 			item: it,
@@ -605,7 +605,7 @@ export function allocateSplitPaymentAcrossItems(
 			itemId: entry.item.id,
 			itemName: entry.item.name,
 			itemTotalKopecks: toExactKopecks(entry.totalKopecks),
-			itemTotalRub: kopecksToRub(entry.totalKopecks),
+			itemTotalRub: kopecksToRubles(entry.totalKopecks),
 			cashKopecks: toExactKopecks(row.cash),
 			cardKopecks: toExactKopecks(row.card),
 			sbpKopecks: toExactKopecks(row.sbp),
@@ -764,8 +764,8 @@ export interface AutoAlignRemainderResult {
  * and ensure total allocated strictly equals total due down to integer kopecks.
  */
 export function autoAlignSplitRemainder(input: AutoAlignRemainderInput): AutoAlignRemainderResult {
-	const totalKop = rubToKopecks(input.totalDueRub);
-	const allocatedKop = rubToKopecks(input.totalAllocatedRub);
+	const totalKop = rublesToKopecks(input.totalDueRub);
+	const allocatedKop = rublesToKopecks(input.totalAllocatedRub);
 	const diffKop = totalKop - allocatedKop;
 
 	let cardRub = input.splitCardRub;
@@ -780,26 +780,26 @@ export function autoAlignSplitRemainder(input: AutoAlignRemainderInput): AutoAli
 
 	if (diffKop > 0) {
 		if (cardRub > 0 || (cashRub === 0 && depositRub === 0 && sbpRub === 0)) {
-			cardRub = kopecksToRub(rubToKopecks(cardRub) + diffKop);
+			cardRub = kopecksToRubles(rublesToKopecks(cardRub) + diffKop);
 		} else if (cashRub > 0) {
-			cashRub = kopecksToRub(rubToKopecks(cashRub) + diffKop);
+			cashRub = kopecksToRubles(rublesToKopecks(cashRub) + diffKop);
 		} else {
-			cardRub = kopecksToRub(diffKop);
+			cardRub = kopecksToRubles(diffKop);
 		}
 	} else {
 		const excessKop = -diffKop;
-		const cardKop = rubToKopecks(cardRub);
-		const cashKop = rubToKopecks(cashRub);
+		const cardKop = rublesToKopecks(cardRub);
+		const cashKop = rublesToKopecks(cashRub);
 		if (cardKop >= excessKop) {
-			cardRub = kopecksToRub(cardKop - excessKop);
+			cardRub = kopecksToRubles(cardKop - excessKop);
 		} else if (cashKop >= excessKop) {
-			cashRub = kopecksToRub(cashKop - excessKop);
+			cashRub = kopecksToRubles(cashKop - excessKop);
 		} else if (cardKop > 0) {
 			cardRub = 0;
 			const remExcess = excessKop - cardKop;
-			cashRub = Math.max(0, kopecksToRub(cashKop - remExcess));
+			cashRub = Math.max(0, kopecksToRubles(cashKop - remExcess));
 		} else {
-			cashRub = Math.max(0, kopecksToRub(cashKop - excessKop));
+			cashRub = Math.max(0, kopecksToRubles(cashKop - excessKop));
 		}
 	}
 
@@ -810,12 +810,12 @@ export function autoAlignSplitRemainder(input: AutoAlignRemainderInput): AutoAli
  * Splits total bill 50/50 between cash and electronic payment without kopeck loss.
  */
 export function calculate5050Split(totalDueRub: number): { cashRub: number; electronicRub: number } {
-	const totalKop = rubToKopecks(totalDueRub);
+	const totalKop = rublesToKopecks(totalDueRub);
 	const halfKop = Math.floor(totalKop / 2);
 	const restKop = totalKop - halfKop;
 	return {
-		cashRub: kopecksToRub(halfKop),
-		electronicRub: kopecksToRub(restKop),
+		cashRub: kopecksToRubles(halfKop),
+		electronicRub: kopecksToRubles(restKop),
 	};
 }
 
@@ -826,8 +826,8 @@ export function isSplitBalanced(
 	totalDueRub: number,
 	allocatedTendersRub: readonly number[],
 ): boolean {
-	const totalKop = rubToKopecks(totalDueRub);
-	const allocatedKop = allocatedTendersRub.reduce((acc, rub) => acc + rubToKopecks(rub || 0), 0);
+	const totalKop = rublesToKopecks(totalDueRub);
+	const allocatedKop = allocatedTendersRub.reduce((acc, rub) => acc + rublesToKopecks(rub || 0), 0);
 	return totalKop === allocatedKop;
 }
 
@@ -871,9 +871,9 @@ export function calculateDmsSplitBill(input: DmsSplitBillInput): DmsSplitBillRes
 
 	return {
 		dmsCoveredKopecks: dmsCoveredKop,
-		dmsCoveredRub: kopecksToRub(dmsCoveredKop),
+		dmsCoveredRub: kopecksToRubles(dmsCoveredKop),
 		patientCoPayKopecks: patientCoPayKop,
-		patientCoPayRub: kopecksToRub(patientCoPayKop),
+		patientCoPayRub: kopecksToRubles(patientCoPayKop),
 		isFullyCovered: patientCoPayKop === 0 && totalKop > 0,
 		franchiseAppliedKopecks: franchiseKop,
 	};

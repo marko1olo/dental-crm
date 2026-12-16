@@ -15,7 +15,7 @@ import {
 	type CashChangeResult,
 	CASHBOX_TENDER_PRESETS,
 	CASH_STUDIO_QUICK_BILLS,
-	rubToKopecks,
+	rublesToKopecks,
 } from "../../cashRegisterCatalogData.js";
 import { SbpDynamicQrCard } from "../../../billing/SbpDynamicQrCard.js";
 
@@ -302,7 +302,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									variant="secondary"
 									size="md"
 									data-testid={`btn-cash-${nom}`}
-									onClick={() => setCashReceivedKopecks(rubToKopecks(nom))}
+									onClick={() => setCashReceivedKopecks(rublesToKopecks(nom))}
 									className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold font-mono tabular-nums"
 								>
 									+{nom} ₽
@@ -324,7 +324,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 							type="number"
 							data-testid="input-cash-received"
 							value={cashReceivedDisplay}
-							onChange={(e) => setCashReceivedKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+							onChange={(e) => setCashReceivedKopecks(rublesToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 							containerClassName="!w-36"
 							className="font-mono tabular-nums text-base font-bold"
 							placeholder="Внесено"

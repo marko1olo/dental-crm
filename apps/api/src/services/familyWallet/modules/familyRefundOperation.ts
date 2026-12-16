@@ -1,4 +1,4 @@
-import { kopecksToNumericString, kopecksToRub, parseKopecks } from "@dental/shared";
+import { kopecksToNumericString, kopecksToRubles, parseKopecks } from "@dental/shared";
 import { Decimal } from "decimal.js";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../../core/safeJson.js";
@@ -83,9 +83,9 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 			return {
 				success: true,
 				payment: existingPayment,
-				previousBalanceRub: kopecksToRub(curBal),
-				newBalanceRub: kopecksToRub(curBal),
-				refundedRub: kopecksToRub(existingKopecks),
+				previousBalanceRub: kopecksToRubles(curBal),
+				newBalanceRub: kopecksToRubles(curBal),
+				refundedRub: kopecksToRubles(existingKopecks),
 				previousBalanceKopecks: curBal,
 				newBalanceKopecks: curBal,
 				refundedKopecks: existingKopecks,
@@ -99,7 +99,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 				: BigInt(family.balance ? parseKopecks(family.balance) : 0);
 		const currentBalanceKop = toSafeKopecksNumber(currentBalanceKopBig);
 		if (currentBalanceKopBig < BigInt(refundKopecks)) {
-			throw new FamilyWalletError(`Недостаточно средств на семейном балансе для возврата. Доступно: ${kopecksToRub(currentBalanceKop)} ₽, требуется вернуть: ${kopecksToRub(refundKopecks)} ₽`, 400, "INSUFFICIENT_FUNDS");
+			throw new FamilyWalletError(`Недостаточно средств на семейном балансе для возврата. Доступно: ${kopecksToRubles(currentBalanceKop)} ₽, требуется вернуть: ${kopecksToRubles(refundKopecks)} ₽`, 400, "INSUFFICIENT_FUNDS");
 		}
 
 		const newBalanceKopBig = currentBalanceKopBig - BigInt(refundKopecks);
@@ -157,7 +157,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 			const boxBalKop = Number(targetBox.balanceKopecks ?? 0);
 			if (boxBalKop < refundKopecks) {
 				throw new FamilyWalletError(
-					`В кассе недостаточно наличных средств для возврата (в кассе: ${kopecksToRub(boxBalKop)} ₽, требуется: ${kopecksToRub(refundKopecks)} ₽)`,
+					`В кассе недостаточно наличных средств для возврата (в кассе: ${kopecksToRubles(boxBalKop)} ₽, требуется: ${kopecksToRubles(refundKopecks)} ₽)`,
 					400,
 					"INSUFFICIENT_CASHBOX_BALANCE",
 				);
@@ -290,9 +290,9 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 		return {
 			success: true,
 			payment,
-			previousBalanceRub: kopecksToRub(currentBalanceKop),
-			newBalanceRub: kopecksToRub(newBalanceKop),
-			refundedRub: kopecksToRub(refundKopecks),
+			previousBalanceRub: kopecksToRubles(currentBalanceKop),
+			newBalanceRub: kopecksToRubles(newBalanceKop),
+			refundedRub: kopecksToRubles(refundKopecks),
 			previousBalanceKopecks: currentBalanceKop,
 			newBalanceKopecks: newBalanceKop,
 			refundedKopecks: refundKopecks,

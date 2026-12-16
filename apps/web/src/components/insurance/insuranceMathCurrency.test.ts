@@ -8,20 +8,20 @@ import { describe, it } from "node:test";
 import {
 	calculateDmsGuaranteeSplit,
 	formatRubKopecks,
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 } from "@dental/shared";
 
 describe("insuranceMath — Копеечная финансовая арифметика ДМС", () => {
-	it("rubToKopecks и kopecksToRub должны переводить рубли в копейки без двоичных погрешностей", () => {
-		assert.equal(rubToKopecks(0), 0);
-		assert.equal(rubToKopecks(1250.5), 125050);
-		assert.equal(rubToKopecks(99.99), 9999);
-		assert.equal(rubToKopecks(100.005), 10001);
+	it("rublesToKopecks и kopecksToRubles должны переводить рубли в копейки без двоичных погрешностей", () => {
+		assert.equal(rublesToKopecks(0), 0);
+		assert.equal(rublesToKopecks(1250.5), 125050);
+		assert.equal(rublesToKopecks(99.99), 9999);
+		assert.equal(rublesToKopecks(100.005), 10001);
 
-		assert.equal(kopecksToRub(0), 0);
-		assert.equal(kopecksToRub(125050), 1250.5);
-		assert.equal(kopecksToRub(9999), 99.99);
+		assert.equal(kopecksToRubles(0), 0);
+		assert.equal(kopecksToRubles(125050), 1250.5);
+		assert.equal(kopecksToRubles(9999), 99.99);
 	});
 
 	it("formatRubKopecks должен форматировать денежные суммы с двумя знаками после запятой", () => {

@@ -13,9 +13,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	createPaymentSchema,
-	kopecksToRub,
+	kopecksToRubles,
 	normalizeTenderType,
-	rubToKopecks,
+	rublesToKopecks,
 	validateTenderParity,
 } from "@dental/shared";
 import {
@@ -142,8 +142,8 @@ describe("RED TEAM INQUISITION: Cashier, Shift & Multi-Tender Pipeline", () => {
 
 	it("7. verifies cash math consistency (kopecks to rubles and back)", () => {
 		const rub = 1234.56;
-		const kop = rubToKopecks(rub);
+		const kop = rublesToKopecks(rub);
 		assert.equal(kop, 123456);
-		assert.equal(kopecksToRub(kop), 1234.56);
+		assert.equal(kopecksToRubles(kop), 1234.56);
 	});
 });

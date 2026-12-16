@@ -6,8 +6,8 @@
  */
 
 import {
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 	distributeDiscountProportionally,
 } from "../fiscal/kopecksArithmetic.js";
 import { percentageOfKopecks, toExactKopecks, basisPointsFromPercent } from "../money.js";
@@ -184,7 +184,7 @@ export function calculateLoyaltyAccrual(input: LoyaltyAccrualInput): LoyaltyAccr
 	const cashbackPercent = input.customCashbackPercent ?? tier.cashbackPercent;
 
 	const accruedPointsKop = percentageOfKopecks(toExactKopecks(eligibleBaseKop), basisPointsFromPercent(cashbackPercent));
-	const accruedPointsRub = Math.round(kopecksToRub(accruedPointsKop));
+	const accruedPointsRub = Math.round(kopecksToRubles(accruedPointsKop));
 
 	return {
 		grossInvoiceKop: input.grossInvoiceKop,
@@ -226,18 +226,18 @@ export function calculateLoyaltyRedemption54Fz(
 	const maxCoveragePercent = input.customMaxCoveragePercent ?? tier.maxInvoiceCoveragePercent;
 
 	const maxAllowedKop = percentageOfKopecks(toExactKopecks(eligibleBaseKop), basisPointsFromPercent(maxCoveragePercent));
-	const maxAllowedPointsRub = Math.floor(kopecksToRub(maxAllowedKop));
+	const maxAllowedPointsRub = Math.floor(kopecksToRubles(maxAllowedKop));
 
-	const rawAvailablePointsKop = rubToKopecks(input.availablePointsBalanceRub);
+	const rawAvailablePointsKop = rublesToKopecks(input.availablePointsBalanceRub);
 	const redeemablePointsKop = rawAvailablePointsKop > 0 ? rawAvailablePointsKop : 0;
-	const requestedPointsKop = Math.max(0, rubToKopecks(input.requestedPointsRub));
+	const requestedPointsKop = Math.max(0, rublesToKopecks(input.requestedPointsRub));
 
 	const actualRedeemedPointsKop = Math.min(
 		redeemablePointsKop,
 		requestedPointsKop,
 		maxAllowedKop,
 	);
-	const actualRedeemedPointsRub = kopecksToRub(actualRedeemedPointsKop);
+	const actualRedeemedPointsRub = kopecksToRubles(actualRedeemedPointsKop);
 
 	// Distribute redemption discount proportionally across eligible items
 	const eligibleItems = input.items.filter((it) => !it.isExcludedFromLoyalty);
@@ -292,9 +292,9 @@ export function calculateLoyaltyRedemption54Fz(
 		maxAllowedPointsRub,
 		actualRedeemedPointsRub,
 		actualRedeemedPointsKop,
-		remainingPointsBalanceRub: kopecksToRub(remainingPointsKop),
+		remainingPointsBalanceRub: kopecksToRubles(remainingPointsKop),
 		netPayableKop,
-		netPayableRub: kopecksToRub(netPayableKop),
+		netPayableRub: kopecksToRubles(netPayableKop),
 		lineItemsDiscounts,
 		fiscal54FzSplit: {
 			tag1031CashKop: 0,

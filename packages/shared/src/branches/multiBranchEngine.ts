@@ -16,7 +16,7 @@
 
 import { z } from "zod";
 import { type Kopecks, formatKopecksRu } from "../money.js";
-import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 
 // ─── 1. BRANCH CONFIGURATION & PROFILES ────────────────────────────────────────
 
@@ -450,24 +450,24 @@ export function calculateBranchPnL(input: BranchPnLInput): BranchPnLResult {
 		periodEnd: input.periodEnd,
 
 		grossRevenueKopecks,
-		grossRevenueRub: kopecksToRub(grossRevenueKopecks),
+		grossRevenueRub: kopecksToRubles(grossRevenueKopecks),
 		treatmentsRevenueKopecks: treatmentsRev,
-		treatmentsRevenueRub: kopecksToRub(treatmentsRev),
+		treatmentsRevenueRub: kopecksToRubles(treatmentsRev),
 		retailSalesRevenueKopecks: retailRev,
 		insuranceDmsRevenueKopecks: dmsRev,
 
 		totalDirectCostsKopecks,
-		totalDirectCostsRub: kopecksToRub(totalDirectCostsKopecks),
+		totalDirectCostsRub: kopecksToRubles(totalDirectCostsKopecks),
 		materialsCogsKopecks: materialsCogs,
 		labWorksCogsKopecks: labCogs,
 		doctorSalariesKopecks: docSalaries,
 
 		grossProfitKopecks,
-		grossProfitRub: kopecksToRub(grossProfitKopecks),
+		grossProfitRub: kopecksToRubles(grossProfitKopecks),
 		grossMarginPercent,
 
 		totalOperatingExpensesKopecks,
-		totalOperatingExpensesRub: kopecksToRub(totalOperatingExpensesKopecks),
+		totalOperatingExpensesRub: kopecksToRubles(totalOperatingExpensesKopecks),
 		rentKopecks: rent,
 		fixedSalariesKopecks: fixedSalaries,
 		utilitiesKopecks: utilities,
@@ -477,9 +477,9 @@ export function calculateBranchPnL(input: BranchPnLInput): BranchPnLResult {
 		administrativeOtherKopecks: adminOther,
 
 		operatingProfitEbitdaKopecks: ebitdaKopecks,
-		operatingProfitEbitdaRub: kopecksToRub(ebitdaKopecks),
+		operatingProfitEbitdaRub: kopecksToRubles(ebitdaKopecks),
 		netProfitKopecks,
-		netProfitRub: kopecksToRub(netProfitKopecks),
+		netProfitRub: kopecksToRubles(netProfitKopecks),
 		netProfitMarginPercent,
 		isProfitable: netProfitKopecks >= 0,
 	};
@@ -574,18 +574,18 @@ export function calculateConsolidatedNetworkPnL(params: {
 		branchesPnL,
 
 		networkGrossRevenueKopecks,
-		networkGrossRevenueRub: kopecksToRub(networkGrossRevenueKopecks),
+		networkGrossRevenueRub: kopecksToRubles(networkGrossRevenueKopecks),
 		networkDirectCostsKopecks,
-		networkDirectCostsRub: kopecksToRub(networkDirectCostsKopecks),
+		networkDirectCostsRub: kopecksToRubles(networkDirectCostsKopecks),
 		networkGrossProfitKopecks,
-		networkGrossProfitRub: kopecksToRub(networkGrossProfitKopecks),
+		networkGrossProfitRub: kopecksToRubles(networkGrossProfitKopecks),
 		networkGrossMarginPercent,
 		networkOperatingExpensesKopecks,
-		networkOperatingExpensesRub: kopecksToRub(networkOperatingExpensesKopecks),
+		networkOperatingExpensesRub: kopecksToRubles(networkOperatingExpensesKopecks),
 		networkEbitdaKopecks,
-		networkEbitdaRub: kopecksToRub(networkEbitdaKopecks),
+		networkEbitdaRub: kopecksToRubles(networkEbitdaKopecks),
 		networkNetProfitKopecks,
-		networkNetProfitRub: kopecksToRub(networkNetProfitKopecks),
+		networkNetProfitRub: kopecksToRubles(networkNetProfitKopecks),
 		networkNetProfitMarginPercent,
 		isNetworkProfitable: networkNetProfitKopecks >= 0,
 

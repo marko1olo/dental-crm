@@ -3,7 +3,7 @@
  * Canonical implementation consolidated in shift domain.
  */
 
-import { kopecksToNumericString, kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 
 export function formatRubles(rub: number): string {
 	return kopecksToNumericString(rublesToKopecks(rub));
@@ -114,7 +114,7 @@ export function reconcileAcquiringWithKkt(
 				kktRecord: match,
 				terminalAmountRub: t.amountRub,
 				kktAmountRub: match.electronicAmountRub,
-				diffRub: kopecksToRub(diffKop),
+				diffRub: kopecksToRubles(diffKop),
 				diffKopecks: diffKop,
 				explanationRu: isAmountSame
 					? "Сумма по терминалу и кассовый чек совпадают копейка в копейку"
@@ -204,14 +204,14 @@ export function reconcileAcquiringWithKkt(
 
 	const summaryTitleRu = isExactMatch
 		? "Сверка сошлась на 100% (Расхождений 0.00 ₽ — точно в копейку)"
-		: `Обнаружены расхождения: терминал ${formatRubles(kopecksToRub(totalTerminalKop))} ₽ vs касса ${formatRubles(kopecksToRub(totalKktKop))} ₽ (разница ${formatRubles(kopecksToRub(Math.abs(totalDiffKop)))} ₽)`;
+		: `Обнаружены расхождения: терминал ${formatRubles(kopecksToRubles(totalTerminalKop))} ₽ vs касса ${formatRubles(kopecksToRubles(totalKktKop))} ₽ (разница ${formatRubles(kopecksToRubles(Math.abs(totalDiffKop)))} ₽)`;
 
 	return {
-		totalTerminalRub: kopecksToRub(totalTerminalKop),
+		totalTerminalRub: kopecksToRubles(totalTerminalKop),
 		totalTerminalKopecks: totalTerminalKop,
-		totalKktRub: kopecksToRub(totalKktKop),
+		totalKktRub: kopecksToRubles(totalKktKop),
 		totalKktKopecks: totalKktKop,
-		totalDiffRub: kopecksToRub(totalDiffKop),
+		totalDiffRub: kopecksToRubles(totalDiffKop),
 		totalDiffKopecks: totalDiffKop,
 		isExactMatch,
 		matchedCount,

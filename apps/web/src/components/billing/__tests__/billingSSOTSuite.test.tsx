@@ -19,14 +19,14 @@ import { renderToString } from "react-dom/server";
 import {
 	rublesToKopecks,
 	kopecksToRubles,
-	formatRubles,
+	formatCurrency,
 	formatKopecksRu,
 	splitKopecks,
 	FFD12_TAG_1199_VAT_CODES,
 } from "@dental/shared";
 import {
-	rubToKopecks,
-	kopecksToRub,
+	rublesToKopecks,
+	kopecksToRubles,
 	formatKopecksToRubles,
 	calculateExactCashChange,
 	CASHBOX_TENDER_PRESETS,
@@ -47,11 +47,11 @@ describe("Red Team Billing SSOT: Integer Kopeck Arithmetic & Zero Float Drift", 
 		assert.equal(rublesToKopecks(99999.99), 9999999);
 
 		// BigInt helper in cashRegisterCatalogData guards invalid values
-		assert.equal(rubToKopecks(0.01), 1n);
-		assert.equal(rubToKopecks(4500), 450000n);
-		assert.equal(rubToKopecks(-100), 0n);
-		assert.equal(rubToKopecks(Number.NaN), 0n);
-		assert.equal(rubToKopecks(Number.POSITIVE_INFINITY), 0n);
+		assert.equal(rublesToKopecks(0.01), 1n);
+		assert.equal(rublesToKopecks(4500), 450000n);
+		assert.equal(rublesToKopecks(-100), 0n);
+		assert.equal(rublesToKopecks(Number.NaN), 0n);
+		assert.equal(rublesToKopecks(Number.POSITIVE_INFINITY), 0n);
 	});
 
 	it("converts kopecks to rubles accurately", () => {
@@ -59,17 +59,17 @@ describe("Red Team Billing SSOT: Integer Kopeck Arithmetic & Zero Float Drift", 
 		assert.equal(kopecksToRubles(450000), 4500.0);
 		assert.equal(kopecksToRubles(750050), 7500.5);
 		assert.equal(kopecksToRubles(0), 0);
-		assert.equal(kopecksToRub(100n), 1.0);
+		assert.equal(kopecksToRubles(100n), 1.0);
 	});
 
 	it("formats rubles and kopecks into clean Russian currency strings", () => {
-		const str1 = formatRubles(4500);
+		const str1 = formatCurrency(4500);
 		assert.ok(str1.includes("4") && str1.includes("500") && str1.includes("₽"), `Expected "4 500 ₽", got ${str1}`);
 
 		const str2 = formatKopecksRu(750000);
 		assert.ok(str2.includes("7") && str2.includes("500") && str2.includes("₽"), `Expected "7 500 ₽", got ${str2}`);
 
-		const str3 = formatRubles(1234.5);
+		const str3 = formatCurrency(1234.5);
 		assert.ok(str3.includes("1") && str3.includes("234,5") && str3.includes("₽"), `Expected fractional formatting, got ${str3}`);
 
 		const str4 = formatKopecksToRubles(750000);

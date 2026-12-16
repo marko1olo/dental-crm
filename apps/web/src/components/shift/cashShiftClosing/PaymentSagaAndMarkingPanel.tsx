@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
 	formatKopecksRu,
 	generateUuidV7,
-	rubToKopecks,
+	rublesToKopecks,
 	type CrptMarkingValidationResponse,
 	type PaymentExecutionSagaDto,
 	type PaymentSagaChannel,
@@ -137,7 +137,7 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 			return;
 		}
 		const parsedRub = Number(amountRub.replace(",", "."));
-		const amountKopecks = rubToKopecks(Number.isFinite(parsedRub) ? parsedRub : 0);
+		const amountKopecks = rublesToKopecks(Number.isFinite(parsedRub) ? parsedRub : 0);
 		if (amountKopecks <= 0) {
 			setSagaError("Укажите положительную сумму операции.");
 			return;

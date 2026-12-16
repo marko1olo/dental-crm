@@ -15,9 +15,9 @@ import {
 	CanonicalTenderType,
 	DEMO_SHOWCASE_ORG_ID,
 	isDemoOrganizationId,
-	kopecksToRub,
+	kopecksToRubles,
 	normalizeTenderType,
-	rubToKopecks,
+	rublesToKopecks,
 	validateTenderParity,
 } from "@dental/shared";
 import {
@@ -105,9 +105,9 @@ describe("Cashbox Shift & Fiscal Ledger Engine (SSOT & 54-FZ)", () => {
 	it("5. verifies exact kopeck arithmetic and production fiscal metadata generation", () => {
 		// Strict kopeck conversion without floating-point drift
 		const rub = 15450.55;
-		const kopecks = rubToKopecks(rub);
+		const kopecks = rublesToKopecks(rub);
 		assert.equal(kopecks, 1545055);
-		assert.equal(kopecksToRub(kopecks), 15450.55);
+		assert.equal(kopecksToRubles(kopecks), 15450.55);
 
 		// Non-demo production organization fiscal calculation
 		const prodOrgId = "org-prod-clinica-dent-2026";

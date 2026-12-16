@@ -13,7 +13,7 @@
  */
 
 import { z } from "zod";
-import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 
 export type ClinicalSpecialtyDepartment =
 	| "therapy"
@@ -249,7 +249,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 
 	for (const p of input.payments) {
 		const amtRub = Math.max(0, p.amountRub);
-		const amtKop = rubToKopecks(amtRub);
+		const amtKop = rublesToKopecks(amtRub);
 		grossRevenueKop += amtKop;
 
 		// Направление: если не указано или некорректно — относим в неразмеченные (unassigned)
@@ -270,7 +270,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 		boxSumsKop[bId].count += 1;
 	}
 
-	const grossRevenueRub = kopecksToRub(grossRevenueKop);
+	const grossRevenueRub = kopecksToRubles(grossRevenueKop);
 
 	// 2. Агрегация расходов по 12 каноническим статьям кассового учёта (в копейках)
 	const STATUTORY_NAMES: Record<number, { name: string; isLocked: boolean; costNature: "direct_cogs" | "opex" | "taxes" }> = {
@@ -297,7 +297,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 
 	for (const e of input.expenses) {
 		const amtRub = Math.max(0, e.amountRub);
-		const amtKop = rubToKopecks(amtRub);
+		const amtKop = rublesToKopecks(amtRub);
 		const normalizedId = e.reasonId === 100 ? 12 : e.reasonId;
 		if (normalizedId in expenseSumsKop) {
 			expenseSumsKop[normalizedId] = (expenseSumsKop[normalizedId] || 0) + amtKop;
@@ -311,7 +311,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	let adminStaffPayrollKop = 0;
 
 	if (input.doctorPieceRatePayrollRub !== undefined && input.doctorPieceRatePayrollRub >= 0) {
-		const inputDoctorPieceRateKop = rubToKopecks(input.doctorPieceRatePayrollRub);
+		const inputDoctorPieceRateKop = rublesToKopecks(input.doctorPieceRatePayrollRub);
 		if (inputDoctorPieceRateKop > currentSalaryKop) {
 			const diffKop = inputDoctorPieceRateKop - currentSalaryKop;
 			expenseSumsKop[1] = inputDoctorPieceRateKop;
@@ -324,12 +324,12 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 		}
 	}
 
-	const totalExpensesRub = kopecksToRub(totalExpensesKop);
+	const totalExpensesRub = kopecksToRubles(totalExpensesKop);
 
 	const statutoryExpenses: StatutoryExpenseRow[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((id) => {
 		const meta = STATUTORY_NAMES[id] || { name: `Статья ${id}`, isLocked: false, costNature: "opex" as const };
 		const amtKop = expenseSumsKop[id] || 0;
-		const amtRub = kopecksToRub(amtKop);
+		const amtRub = kopecksToRubles(amtKop);
 		const costNature = id === 1 && adminStaffPayrollKop > 0 && directDoctorPieceRateKop === 0
 			? ("opex" as const)
 			: meta.costNature;
@@ -348,13 +348,13 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	const directMaterialsCostKop = (expenseSumsKop[4] || 0) + (expenseSumsKop[5] || 0);
 	const totalCogsKop = directLabCostKop + directMaterialsCostKop + directDoctorPieceRateKop;
 
-	const directLabCostRub = kopecksToRub(directLabCostKop);
-	const directMaterialsCostRub = kopecksToRub(directMaterialsCostKop);
-	const directDoctorPieceRateRub = kopecksToRub(directDoctorPieceRateKop);
-	const totalCogsRub = kopecksToRub(totalCogsKop);
+	const directLabCostRub = kopecksToRubles(directLabCostKop);
+	const directMaterialsCostRub = kopecksToRubles(directMaterialsCostKop);
+	const directDoctorPieceRateRub = kopecksToRubles(directDoctorPieceRateKop);
+	const totalCogsRub = kopecksToRubles(totalCogsKop);
 
 	const grossProfitKop = grossRevenueKop - totalCogsKop;
-	const grossProfitRub = kopecksToRub(grossProfitKop);
+	const grossProfitRub = kopecksToRubles(grossProfitKop);
 	const grossMarginPct = grossRevenueKop > 0
 		? Number(((grossProfitKop / grossRevenueKop) * 100).toFixed(1))
 		: 0;
@@ -362,21 +362,21 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	// Маржинальность направлений (Specialty Margins)
 	const departmentRevenue: DepartmentRevenueItem[] = CLINICAL_SPECIALTY_DEPARTMENTS.map((dept) => {
 		const info = deptSumsKop[dept];
-		const sumRub = kopecksToRub(info.sumKop);
+		const sumRub = kopecksToRubles(info.sumKop);
 
 		// Расчет прямых затрат направления
 		let deptDirectCostsKop = 0;
 		const explicitDeptCost = input.departmentDirectCosts?.[dept];
 		if (explicitDeptCost !== undefined) {
-			deptDirectCostsKop = rubToKopecks(explicitDeptCost);
+			deptDirectCostsKop = rublesToKopecks(explicitDeptCost);
 		} else if (grossRevenueKop > 0 && totalCogsKop > 0) {
 			// Пропорциональное распределение COGS по выручке через точный BigInt
 			deptDirectCostsKop = proportionalShareKopecks(info.sumKop, grossRevenueKop, totalCogsKop);
 		}
 
-		const deptDirectCostsRub = kopecksToRub(deptDirectCostsKop);
+		const deptDirectCostsRub = kopecksToRubles(deptDirectCostsKop);
 		const deptMarginKop = info.sumKop - deptDirectCostsKop;
-		const deptMarginRub = kopecksToRub(deptMarginKop);
+		const deptMarginRub = kopecksToRubles(deptMarginKop);
 		const deptMarginPct = info.sumKop > 0
 			? Number(((deptMarginKop / info.sumKop) * 100).toFixed(1))
 			: 0;
@@ -395,7 +395,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	});
 
 	const cashBoxRevenue: CashBoxRevenueItem[] = Object.entries(boxSumsKop).map(([bId, b]) => {
-		const sumRub = kopecksToRub(b.sumKop);
+		const sumRub = kopecksToRubles(b.sumKop);
 		return {
 			boxId: bId,
 			boxName: b.name,
@@ -410,21 +410,21 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	const opexReasons = [3, 6, 7, 8, 9, 10, 12];
 	const baseOpexKop = opexReasons.reduce((acc, rId) => acc + (expenseSumsKop[rId] || 0), 0);
 	const totalOpexKop = baseOpexKop + adminStaffPayrollKop;
-	const totalOpexRub = kopecksToRub(totalOpexKop);
-	const adminStaffPayrollRub = kopecksToRub(adminStaffPayrollKop);
+	const totalOpexRub = kopecksToRubles(totalOpexKop);
+	const adminStaffPayrollRub = kopecksToRubles(adminStaffPayrollKop);
 
 	// 5. EBITDA и Чистая прибыль в копейках
 	const ebitdaKop = grossProfitKop - totalOpexKop;
-	const ebitdaRub = kopecksToRub(ebitdaKop);
+	const ebitdaRub = kopecksToRubles(ebitdaKop);
 	const ebitdaMarginPct = grossRevenueKop > 0
 		? Number(((ebitdaKop / grossRevenueKop) * 100).toFixed(1))
 		: 0;
 
 	const taxesKop = expenseSumsKop[2] || 0;
-	const taxesRub = kopecksToRub(taxesKop);
+	const taxesRub = kopecksToRubles(taxesKop);
 
 	const netProfitKop = ebitdaKop - taxesKop;
-	const netProfitRub = kopecksToRub(netProfitKop);
+	const netProfitRub = kopecksToRubles(netProfitKop);
 	const netMarginPct = grossRevenueKop > 0
 		? Number(((netProfitKop / grossRevenueKop) * 100).toFixed(1))
 		: 0;
@@ -441,22 +441,22 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	if (contributionMarginRatio > 0 && fixedCostsKop > 0) {
 		breakEvenRevenueKop = Math.round(fixedCostsKop / contributionMarginRatio);
 	}
-	const breakEvenRevenueRub = kopecksToRub(breakEvenRevenueKop);
+	const breakEvenRevenueRub = kopecksToRubles(breakEvenRevenueKop);
 
 	const totalPaymentsCount = input.payments.length;
 	const avgVisitBillKop = totalPaymentsCount > 0 ? Math.round(grossRevenueKop / totalPaymentsCount) : 0;
 	const breakEvenVisitsCount = avgVisitBillKop > 0 ? Math.ceil(breakEvenRevenueKop / avgVisitBillKop) : 0;
 
 	const marginOfSafetyKop = Math.max(0, grossRevenueKop - breakEvenRevenueKop);
-	const marginOfSafetyRub = kopecksToRub(marginOfSafetyKop);
+	const marginOfSafetyRub = kopecksToRubles(marginOfSafetyKop);
 	const marginOfSafetyPct = grossRevenueKop > 0
 		? Number(((marginOfSafetyKop / grossRevenueKop) * 100).toFixed(1))
 		: 0;
 
 	const breakEven: BreakEvenAnalysis = {
-		fixedCostsRub: kopecksToRub(fixedCostsKop),
-		variableCostsRub: kopecksToRub(variableCostsKop),
-		contributionMarginRub: kopecksToRub(contributionMarginKop),
+		fixedCostsRub: kopecksToRubles(fixedCostsKop),
+		variableCostsRub: kopecksToRubles(variableCostsKop),
+		contributionMarginRub: kopecksToRubles(contributionMarginKop),
 		contributionMarginRatio: Number(contributionMarginRatio.toFixed(3)),
 		breakEvenRevenueRub,
 		breakEvenVisitsCount,

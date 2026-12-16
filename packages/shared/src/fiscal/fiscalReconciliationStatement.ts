@@ -3,7 +3,7 @@
  * Compliant with 54-FZ, Order of FTS Russia No. ED-7-20/662@ (FFD 1.2), and 1C:Enterprise Accounting exports.
  */
 
-import { kopecksToNumericString, kopecksToRub, rubToKopecks } from "./kopecksArithmetic.js";
+import { kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "./kopecksArithmetic.js";
 import { percentageOfKopecks, toExactKopecks } from "../money.js";
 import { escapeHtml } from "../utils/strings.js";
 
@@ -154,11 +154,11 @@ export function calculateFiscalPeriodStatementTotals(
 
 	for (const s of shifts) {
 		totalReceiptsCount += s.receiptsCount || 0;
-		const sCash = s.cashIncomeKopecks !== undefined ? s.cashIncomeKopecks : rubToKopecks(s.cashIncomeRub || 0);
-		const sCard = s.cardIncomeKopecks !== undefined ? s.cardIncomeKopecks : rubToKopecks(s.cardIncomeRub || 0);
-		const sSbp = s.sbpIncomeKopecks !== undefined ? s.sbpIncomeKopecks : rubToKopecks(s.sbpIncomeRub || 0);
-		const sAdvance = s.advanceOffsetIncomeKopecks !== undefined ? s.advanceOffsetIncomeKopecks : rubToKopecks(s.advanceOffsetIncomeRub || 0);
-		const sReturns = s.returnsTotalKopecks !== undefined ? s.returnsTotalKopecks : rubToKopecks(s.returnsTotalRub || 0);
+		const sCash = s.cashIncomeKopecks !== undefined ? s.cashIncomeKopecks : rublesToKopecks(s.cashIncomeRub || 0);
+		const sCard = s.cardIncomeKopecks !== undefined ? s.cardIncomeKopecks : rublesToKopecks(s.cardIncomeRub || 0);
+		const sSbp = s.sbpIncomeKopecks !== undefined ? s.sbpIncomeKopecks : rublesToKopecks(s.sbpIncomeRub || 0);
+		const sAdvance = s.advanceOffsetIncomeKopecks !== undefined ? s.advanceOffsetIncomeKopecks : rublesToKopecks(s.advanceOffsetIncomeRub || 0);
+		const sReturns = s.returnsTotalKopecks !== undefined ? s.returnsTotalKopecks : rublesToKopecks(s.returnsTotalRub || 0);
 
 		totalCashKop += sCash;
 		totalCardKop += sCard;
@@ -178,41 +178,41 @@ export function calculateFiscalPeriodStatementTotals(
 		shiftsCount: shifts.length,
 		totalReceiptsCount,
 		totalCashIncomeKopecks: totalCashKop,
-		totalCashIncomeRub: kopecksToRub(totalCashKop),
+		totalCashIncomeRub: kopecksToRubles(totalCashKop),
 		totalCardIncomeKopecks: totalCardKop,
-		totalCardIncomeRub: kopecksToRub(totalCardKop),
+		totalCardIncomeRub: kopecksToRubles(totalCardKop),
 		totalSbpIncomeKopecks: totalSbpKop,
-		totalSbpIncomeRub: kopecksToRub(totalSbpKop),
+		totalSbpIncomeRub: kopecksToRubles(totalSbpKop),
 		totalElectronicKopecks,
-		totalElectronicRub: kopecksToRub(totalElectronicKopecks),
+		totalElectronicRub: kopecksToRubles(totalElectronicKopecks),
 		totalAdvanceOffsetKopecks: totalAdvanceKop,
-		totalAdvanceOffsetRub: kopecksToRub(totalAdvanceKop),
+		totalAdvanceOffsetRub: kopecksToRubles(totalAdvanceKop),
 		totalReturnsKopecks: totalReturnsKop,
-		totalReturnsRub: kopecksToRub(totalReturnsKop),
+		totalReturnsRub: kopecksToRubles(totalReturnsKop),
 		totalRevenueKopecks: totalRevenueKop,
-		totalRevenueRub: kopecksToRub(totalRevenueKop),
+		totalRevenueRub: kopecksToRubles(totalRevenueKop),
 	};
 
 	// Bank Reconciliation calculation
 	const bankStatementKop = bankStatementTotalRub !== undefined
-		? rubToKopecks(bankStatementTotalRub)
+		? rublesToKopecks(bankStatementTotalRub)
 		: totalElectronicKopecks;
 	const bankFeeKop = bankAcquiringFeeRub !== undefined
-		? rubToKopecks(bankAcquiringFeeRub)
+		? rublesToKopecks(bankAcquiringFeeRub)
 		: percentageOfKopecks(toExactKopecks(bankStatementKop), 150); // default standard 1.5% acquiring fee (150 bp)
 	const netBankDepositKop = Math.max(0, bankStatementKop - bankFeeKop);
 	const discrepancyKop = totalElectronicKopecks - bankStatementKop;
 
 	const bankReconciliation: BankReconciliationSummary = {
-		totalCardAndSbpKktRub: kopecksToRub(totalElectronicKopecks),
+		totalCardAndSbpKktRub: kopecksToRubles(totalElectronicKopecks),
 		totalCardAndSbpKktKopecks: totalElectronicKopecks,
-		totalBankStatementRub: kopecksToRub(bankStatementKop),
+		totalBankStatementRub: kopecksToRubles(bankStatementKop),
 		totalBankStatementKopecks: bankStatementKop,
-		bankAcquiringFeeRub: kopecksToRub(bankFeeKop),
+		bankAcquiringFeeRub: kopecksToRubles(bankFeeKop),
 		bankAcquiringFeeKopecks: bankFeeKop,
-		netBankDepositRub: kopecksToRub(netBankDepositKop),
+		netBankDepositRub: kopecksToRubles(netBankDepositKop),
 		netBankDepositKopecks: netBankDepositKop,
-		discrepancyRub: kopecksToRub(discrepancyKop),
+		discrepancyRub: kopecksToRubles(discrepancyKop),
 		discrepancyKopecks: discrepancyKop,
 		status: discrepancyKop === 0 ? "reconciled" : "discrepancy_detected",
 		discrepancyReasonRu: discrepancyKop === 0
@@ -614,12 +614,12 @@ export function exportFiscalPeriodStatementToCsv(data: FiscalPeriodStatementData
 			s.date || "",
 			s.shiftNumber,
 			`"${cashier.replace(/"/g, '""')}"`,
-			kopecksToNumericString(s.cashIncomeKopecks !== undefined ? s.cashIncomeKopecks : rubToKopecks(s.cashIncomeRub)),
-			kopecksToNumericString(s.cardIncomeKopecks !== undefined ? s.cardIncomeKopecks : rubToKopecks(s.cardIncomeRub)),
-			kopecksToNumericString(s.sbpIncomeKopecks !== undefined ? s.sbpIncomeKopecks : rubToKopecks(s.sbpIncomeRub)),
-			kopecksToNumericString(s.advanceOffsetIncomeKopecks !== undefined ? s.advanceOffsetIncomeKopecks : rubToKopecks(s.advanceOffsetIncomeRub)),
-			kopecksToNumericString(s.returnsTotalKopecks !== undefined ? s.returnsTotalKopecks : rubToKopecks(s.returnsTotalRub)),
-			kopecksToNumericString(s.shiftRevenueTotalKopecks !== undefined ? s.shiftRevenueTotalKopecks : rubToKopecks(s.shiftRevenueTotalRub)),
+			kopecksToNumericString(s.cashIncomeKopecks !== undefined ? s.cashIncomeKopecks : rublesToKopecks(s.cashIncomeRub)),
+			kopecksToNumericString(s.cardIncomeKopecks !== undefined ? s.cardIncomeKopecks : rublesToKopecks(s.cardIncomeRub)),
+			kopecksToNumericString(s.sbpIncomeKopecks !== undefined ? s.sbpIncomeKopecks : rublesToKopecks(s.sbpIncomeRub)),
+			kopecksToNumericString(s.advanceOffsetIncomeKopecks !== undefined ? s.advanceOffsetIncomeKopecks : rublesToKopecks(s.advanceOffsetIncomeRub)),
+			kopecksToNumericString(s.returnsTotalKopecks !== undefined ? s.returnsTotalKopecks : rublesToKopecks(s.returnsTotalRub)),
+			kopecksToNumericString(s.shiftRevenueTotalKopecks !== undefined ? s.shiftRevenueTotalKopecks : rublesToKopecks(s.shiftRevenueTotalRub)),
 		].join(";"));
 	});
 

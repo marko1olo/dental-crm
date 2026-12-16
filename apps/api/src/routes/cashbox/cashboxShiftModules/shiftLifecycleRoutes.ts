@@ -9,7 +9,7 @@
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { kopecksToRubles as kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles as kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import {
 	defineStreamRoute,
 	defineTenantQuery,
@@ -277,17 +277,17 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 					openedAt: shift.openedAt,
 					closedAt: shift.closedAt,
 					cashierName: cashier?.fullName || "Кассир клиники",
-					startBalanceRub: kopecksToRub(startBalanceKopecks),
+					startBalanceRub: kopecksToRubles(startBalanceKopecks),
 					startBalanceKopecks,
 					closingBalanceRub:
-						closingBalanceKopecks != null ? kopecksToRub(closingBalanceKopecks) : null,
+						closingBalanceKopecks != null ? kopecksToRubles(closingBalanceKopecks) : null,
 					closingBalanceKopecks,
-					incomeTotalRub: kopecksToRub(incomeTotalKopecks),
+					incomeTotalRub: kopecksToRubles(incomeTotalKopecks),
 					incomeTotalKopecks,
-					expenseTotalRub: kopecksToRub(expenseTotalKopecks),
+					expenseTotalRub: kopecksToRubles(expenseTotalKopecks),
 					expenseTotalKopecks,
 					incomeCashRub: Number(
-						zData.incomeCashRub ?? (shift.status === "open" ? kopecksToRub(incomeTotalKopecks) : 0),
+						zData.incomeCashRub ?? (shift.status === "open" ? kopecksToRubles(incomeTotalKopecks) : 0),
 					),
 					incomeElectronicRub: Number(zData.incomeElectronicRub ?? 0),
 					incomeSbpRub: Number(zData.incomeSbpRub ?? 0),

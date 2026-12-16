@@ -1,8 +1,8 @@
-import { formatCurrencyRu, formatKopecksRu, formatKopecksToRubles, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { formatRublesExactRu, formatKopecksRu, formatKopecksToRubles, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 export { formatKopecksToRubles, kopecksToRubles, rublesToKopecks };
 
 export function formatRubCurrency(rublesOrKopecks: number, isKopecks = false): string {
-	return isKopecks ? formatKopecksRu(Math.round(rublesOrKopecks)) : formatCurrencyRu(rublesOrKopecks);
+	return isKopecks ? formatKopecksRu(Math.round(rublesOrKopecks)) : formatRublesExactRu(rublesOrKopecks);
 }
 
 export { formatKopecksToRubles as formatKopecksToRublesPlain } from "@dental/shared";

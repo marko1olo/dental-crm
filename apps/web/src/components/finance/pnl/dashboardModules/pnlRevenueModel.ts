@@ -1,6 +1,6 @@
 import {
 	calculateKopecksSharePercent,
-	calculateMarginPercentFromKopecks,
+	calculateKopecksSharePercent,
 	rublesToKopecks,
 	type CashBoxKind,
 	type ManagerialPnlReport,
@@ -181,7 +181,7 @@ export function buildPnlDepartmentKopecksRows(
 					revenueKopecks: nextRevenue,
 					sharePct: calculateKopecksSharePercent(nextRevenue, grossRevenueKopecks),
 					marginKopecks: nextMargin,
-					marginPct: calculateMarginPercentFromKopecks(nextMargin, nextRevenue),
+					marginPct: calculateKopecksSharePercent(nextMargin, nextRevenue),
 				};
 			}
 		} else {

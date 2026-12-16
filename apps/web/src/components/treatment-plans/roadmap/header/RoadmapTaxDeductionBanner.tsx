@@ -1,7 +1,7 @@
 import React from "react";
 import { Coins, FileBadge } from "lucide-react";
 import type { calculatePlanTaxDeductionBreakdown } from "@dental/shared";
-import { formatKopecksToRubExact } from "../roadmapPriceHelpers.js";
+import { formatKopecksPlainGroupedRu } from "../roadmapPriceHelpers.js";
 import { DenteButton } from "../../../ui/DenteButton";
 
 export interface RoadmapTaxDeductionBannerProps {
@@ -23,7 +23,7 @@ export const RoadmapTaxDeductionBanner: React.FC<RoadmapTaxDeductionBannerProps>
 					<div className="text-sm font-bold text-[var(--ink)] flex items-center gap-2 flex-wrap">
 						<span>Налоговый вычет 13% (Возврат от ФНС России)</span>
 						<span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold">
-							+{formatKopecksToRubExact(taxBreakdown.grandTotalRefund13Kopecks)} ₽
+							+{formatKopecksPlainGroupedRu(taxBreakdown.grandTotalRefund13Kopecks)} ₽
 						</span>
 					</div>
 					<div className="text-xs text-[var(--muted,var(--ink-muted))] mt-1 leading-relaxed">
@@ -40,7 +40,7 @@ export const RoadmapTaxDeductionBanner: React.FC<RoadmapTaxDeductionBannerProps>
 						<div className="mt-0.5 text-[var(--ink)]">
 							Итоговая стоимость с учетом возврата:{" "}
 							<strong className="text-emerald-600 dark:text-emerald-400 font-bold">
-								{formatKopecksToRubExact(taxBreakdown.netPriceWithRefundKopecks)} ₽
+								{formatKopecksPlainGroupedRu(taxBreakdown.netPriceWithRefundKopecks)} ₽
 							</strong>
 						</div>
 					</div>

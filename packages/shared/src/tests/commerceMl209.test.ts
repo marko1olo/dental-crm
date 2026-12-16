@@ -43,7 +43,7 @@ import {
 	validatePackageIntegrity,
 } from "../finance/commerceMl209.js";
 import { createRealisticShiftExportPackage } from "./fixtures/commerceMlFixtures.js";
-import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 
 describe("CommerceML 2.09 & 1C Statutory Integration Engine", () => {
 	const samplePackage = createRealisticShiftExportPackage(

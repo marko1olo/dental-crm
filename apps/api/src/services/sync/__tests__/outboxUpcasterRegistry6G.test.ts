@@ -87,7 +87,7 @@ test("BE-01 legacy v1 odontogram and payment payloads upcast cleanly (MOD string
 		assert.deepEqual(odontoResult.payload.surfaces, ["M", "O", "D"]);
 	}
 
-	// Payment v1 -> v2 converts float rubles (1250.5, 19.99) to exact integer kopecks via rubToKopecks
+	// Payment v1 -> v2 converts float rubles (1250.5, 19.99) to exact integer kopecks via rublesToKopecks
 	const legacyPayment = {
 		patientId: "pat-202",
 		amountRub: 1250.5,

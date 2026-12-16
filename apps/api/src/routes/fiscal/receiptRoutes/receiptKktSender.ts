@@ -11,7 +11,7 @@
 import {
 	buildFiscalReceiptPayloadSignature,
 	kopecksToNumericString,
-	kopecksToRub,
+	kopecksToRubles,
 	verifyFiscalCompositeIdempotencyKey,
 	type CreateFiscalReceiptPayloadOutput as CreateFiscalReceiptPayload,
 } from "@dental/shared";
@@ -225,7 +225,7 @@ export async function finalizeKktPrintAndBuffer(
 	let insertedPaymentNow = false;
 	if (data.clientMutationId && data.patientId) {
 		const totalKop = data.totalKopecks || 0;
-		const amountRub = kopecksToRub(totalKop);
+		const amountRub = kopecksToRubles(totalKop);
 		const [existing] = await tx
 			.select({ id: payments.id })
 			.from(payments)

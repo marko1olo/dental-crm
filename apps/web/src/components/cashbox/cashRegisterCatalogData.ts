@@ -8,7 +8,7 @@
 import {
 	rublesToKopecks,
 	kopecksToRubles,
-	formatRubles,
+	formatCurrency,
 	formatKopecksToRub,
 } from "@dental/shared";
 
@@ -127,7 +127,7 @@ export function kopecksToRub(kopecks: bigint | number): number {
 /** Canonical integer kopeck helpers re-exported from @dental/shared SSOT (Mandates 8b, 8bf, 8bm) */
 export {
 	formatKopecksToRub as formatKopecksToRubles,
-	formatRubles,
+	formatCurrency,
 	formatKopecksToRub,
 	rublesToKopecks,
 	kopecksToRubles,

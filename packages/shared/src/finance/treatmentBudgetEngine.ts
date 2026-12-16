@@ -16,7 +16,7 @@
 import { z } from "zod";
 import { escapeXml } from "../cda/c14n.js";
 import { amountToWordsRu } from "./taxDeduction.js";
-import { kopecksToRub } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToRubles } from "../fiscal/kopecksArithmetic.js";
 import { calculatePercentDiscountKopecks } from "../money.js";
 
 // ─── 1. ZOD SCHEMAS & DOMAIN TYPES ──────────────────────────────────────────
@@ -535,7 +535,7 @@ export interface GenerateEstimateA4Options {
 }
 
 function formatRubKopecks(kopecks: number): string {
-	return kopecksToRub(kopecks).toLocaleString("ru-RU", {
+	return kopecksToRubles(kopecks).toLocaleString("ru-RU", {
 		minimumFractionDigits: 2,
 		maximumFractionDigits: 2,
 	});

@@ -11,7 +11,6 @@
  */
 
 import {
-	formatCurrencyRu as formatCurrencyRuShared,
 	formatDateRu as formatDateRuShared,
 	formatDateTimeRu as formatDateTimeRuShared,
 	formatIsoDate as formatIsoDateShared,
@@ -96,7 +95,7 @@ export function formatRubles(
  * Форматирует сумму в рублях с копейками строго в стандарте валюты: 1 500,00 ₽.
  * Используется в финансовых актах, реестрах страховых и фискальных чеках.
  */
-export const formatCurrencyRu = formatCurrencyRuShared;
+
 
 /**
  * Форматирует сумму из целочисленных копеек в рубли: 150050 -> "1 500,50 ₽" (SSOT @dental/shared)
@@ -126,8 +125,6 @@ export function kopecksToRubles(kopecks: number): number {
 	return kopecksToRublesShared(kopecks);
 }
 
-export const rubToKopecks = rublesToKopecks;
-export const kopecksToRub = kopecksToRubles;
 
 // ============================================================================
 // 2. DATE & TIME FORMATTING (ГОСТ И КЛИНИЧЕСКИЙ РУССКИЙ ФОРМАТ)

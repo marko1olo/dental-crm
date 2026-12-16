@@ -1,5 +1,5 @@
 import { roundToKopecks } from "../completedServicesPlan";
-import { calculatePercentDiscountKopecks, kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { calculatePercentDiscountKopecks, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { isDemoShowcaseMode, isDemoPatientId } from "../../../lib/demoMode.js";
 import type {
 	ClinicalVisitCompletionInput,
@@ -20,9 +20,9 @@ export function assembleClinicalVisitEstimate(
 	const discountPercent = Math.min(100, Math.max(0, input.discountPercent ?? 0));
 	const totalGrossKop = rublesToKopecks(totalGross);
 	const totalDiscountKop = calculatePercentDiscountKopecks(totalGrossKop, discountPercent);
-	const totalDiscount = kopecksToRub(totalDiscountKop);
+	const totalDiscount = kopecksToRubles(totalDiscountKop);
 	const totalNetKop = Math.max(0, totalGrossKop - totalDiscountKop);
-	const totalNet = kopecksToRub(totalNetKop);
+	const totalNet = kopecksToRubles(totalNetKop);
 
 	const itemsWithDiscount = allItems.map((item) => {
 		const itemGrossRub = item.totalRub ?? item.priceRub * item.quantity;
@@ -31,11 +31,11 @@ export function assembleClinicalVisitEstimate(
 			discountPercent > 0
 				? calculatePercentDiscountKopecks(itemGrossKop, discountPercent)
 				: rublesToKopecks(item.discountRub ?? 0);
-		const itemDiscountRub = kopecksToRub(itemDiscountKop);
+		const itemDiscountRub = kopecksToRubles(itemDiscountKop);
 		return {
 			...item,
 			discountRub: itemDiscountRub,
-			totalRub: Math.max(0, kopecksToRub(itemGrossKop - itemDiscountKop)),
+			totalRub: Math.max(0, kopecksToRubles(itemGrossKop - itemDiscountKop)),
 		};
 	});
 

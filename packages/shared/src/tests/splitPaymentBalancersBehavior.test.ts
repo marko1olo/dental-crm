@@ -19,7 +19,7 @@ import {
 	type SplitTenderKind,
 	validateAndBalanceSplitPayment,
 } from "../billing/splitPayment.js";
-import { rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 
 type KopeckKey =
 	| "cashKopecks"
@@ -208,8 +208,8 @@ describe("autoAlignSplitRemainder: closes a rounding gap on the right tender, in
 
 	it("1 kopeck short with card in use: the kopeck goes to card", () => {
 		const r = align({ total: 1000, allocated: 999.99, card: 500, cash: 499.99 });
-		assert.equal(rubToKopecks(r.nextCardRub), 50001);
-		assert.equal(rubToKopecks(r.nextCashRub), 49999);
+		assert.equal(rublesToKopecks(r.nextCardRub), 50001);
+		assert.equal(rublesToKopecks(r.nextCashRub), 49999);
 	});
 
 	it("short, no card, cash is the only other tender: the gap is ADDED to cash", () => {

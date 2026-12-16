@@ -1,4 +1,4 @@
-import { kopecksToRub, parseKopecks } from "@dental/shared";
+import { kopecksToRubles, parseKopecks } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { familyGroups, payments } from "../../../db/schema.js";
@@ -82,9 +82,9 @@ export class FamilyWalletService {
 		return {
 			success: true,
 			payment,
-			previousBalanceRub: kopecksToRub(prevBalKop),
-			newBalanceRub: kopecksToRub(newBalKop),
-			creditedRub: kopecksToRub(creditedKop),
+			previousBalanceRub: kopecksToRubles(prevBalKop),
+			newBalanceRub: kopecksToRubles(newBalKop),
+			creditedRub: kopecksToRubles(creditedKop),
 			previousBalanceKopecks: prevBalKop,
 			newBalanceKopecks: newBalKop,
 			creditedKopecks: creditedKop,
@@ -158,9 +158,9 @@ export class FamilyWalletService {
 		return {
 			success: true,
 			payment,
-			previousBalanceRub: kopecksToRub(prevBalKop),
-			newBalanceRub: kopecksToRub(newBalKop),
-			debitedRub: kopecksToRub(debitKop),
+			previousBalanceRub: kopecksToRubles(prevBalKop),
+			newBalanceRub: kopecksToRubles(newBalKop),
+			debitedRub: kopecksToRubles(debitKop),
 			previousBalanceKopecks: prevBalKop,
 			newBalanceKopecks: newBalKop,
 			debitedKopecks: debitKop,

@@ -4,7 +4,7 @@
  * нормализованные реляционные поля БД (визиты, неявки no_show_count, чистые оплаты totalPaidKopecks).
  */
 
-import { kopecksToRub } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
 import { isNegativeAllergyStatement } from "../../utils/somaticNorm";
 import {
 	getSentimentDescriptor,
@@ -74,8 +74,8 @@ export function computePatientSentiment(
 		typeof patient?.totalSpentRub === "number" ? patient.totalSpentRub :
 		typeof patient?.ltvRub === "number" ? patient.ltvRub :
 		typeof patient?.totalPaidRub === "number" ? patient.totalPaidRub :
-		typeof patient?.totalPaidKopecks === "number" ? kopecksToRub(patient.totalPaidKopecks) :
-		typeof patient?.total_paid_kopecks === "number" ? kopecksToRub(patient.total_paid_kopecks) : 0
+		typeof patient?.totalPaidKopecks === "number" ? kopecksToRubles(patient.totalPaidKopecks) :
+		typeof patient?.total_paid_kopecks === "number" ? kopecksToRubles(patient.total_paid_kopecks) : 0
 	);
 	const tier = String(patient?.loyaltyTier || patient?.administrativeProfile?.loyaltyTier || patient?.tier || "").toLowerCase();
 

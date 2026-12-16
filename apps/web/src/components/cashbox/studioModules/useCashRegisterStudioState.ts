@@ -16,7 +16,7 @@ import {
 	KKT_UNCONFIGURED_LABEL,
 	resolveOfdDisplayName,
 	toKopecksBigInt,
-	rubToKopecks,
+	rublesToKopecks,
 	calculateExactCashChangeKopecks,
 	generateFiscalTapeText,
 } from "../cashRegisterCatalogData.js";
@@ -233,9 +233,9 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 			if (copayKop > 0n && dmsKop > 0n) {
 				setMethod("split");
 				if (patientCashRub !== undefined && patientCardRub !== undefined && (patientCashRub > 0 || patientCardRub > 0)) {
-					const patCashKop = rubToKopecks(patientCashRub);
+					const patCashKop = rublesToKopecks(patientCashRub);
 					setSplitCashKopecks(patCashKop);
-					setSplitCardKopecks(rubToKopecks(patientCardRub));
+					setSplitCardKopecks(rublesToKopecks(patientCardRub));
 					setCashReceivedKopecks(patCashKop);
 				} else if (patientMethod === "cash") {
 					setSplitCashKopecks(copayKop);

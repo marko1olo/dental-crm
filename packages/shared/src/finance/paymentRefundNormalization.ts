@@ -11,7 +11,7 @@
  * (Mandates 8bm, 8bo, 8e)
  */
 
-import { kopecksToNumericString, kopecksToRub, parseKopecks } from "../money.js";
+import { kopecksToNumericString, kopecksToRubles, parseKopecks } from "../money.js";
 
 export type PaymentRefundAccountingMode = "flow" | "ledger";
 
@@ -294,7 +294,7 @@ export function buildCanonicalRefundPaymentAmounts(
 	return {
 		status: "refunded",
 		amountKopecks: negativeKop,
-		amountRub: kopecksToRub(negativeKop),
+		amountRub: kopecksToRubles(negativeKop),
 		amountRubString: kopecksToNumericString(negativeKop),
 	};
 }

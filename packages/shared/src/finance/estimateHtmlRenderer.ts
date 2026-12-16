@@ -4,7 +4,7 @@
  */
 
 import { escapeXml } from "../cda/c14n.js";
-import { kopecksToRub } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToRubles } from "../fiscal/kopecksArithmetic.js";
 import { amountToWordsRu } from "./taxDeduction.js";
 
 export interface EstimateStageItem {
@@ -60,7 +60,7 @@ export interface EstimateRenderData {
  * Formats money with thousands separators.
  */
 function formatRub(kopecks: number): string {
-	const rub = kopecksToRub(kopecks);
+	const rub = kopecksToRubles(kopecks);
 	return rub.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 

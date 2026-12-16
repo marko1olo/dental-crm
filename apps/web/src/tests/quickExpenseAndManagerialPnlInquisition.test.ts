@@ -13,8 +13,8 @@ import { describe, it } from "node:test";
 import {
 	EXPENSE_CATEGORY_LABELS_RU,
 	calculateManagerialPnl,
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 	type ExpenseCategory,
 	type CalculateManagerialPnlInput,
 } from "@dental/shared";
@@ -37,10 +37,10 @@ describe("Red Team Inquisition: Quick Expense & Managerial P&L Invariants", () =
 		];
 
 		for (const test of rublesTests) {
-			const kopecks = rubToKopecks(test.rub);
+			const kopecks = rublesToKopecks(test.rub);
 			assert.equal(Number.isInteger(kopecks), true, `Kopecks must be integer: ${kopecks}`);
 			assert.equal(kopecks, test.expectedKopecks);
-			const backToRub = kopecksToRub(kopecks);
+			const backToRub = kopecksToRubles(kopecks);
 			assert.equal(backToRub, test.rub);
 		}
 	});

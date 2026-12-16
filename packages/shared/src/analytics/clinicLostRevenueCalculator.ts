@@ -11,7 +11,7 @@
  */
 
 import { z } from "zod";
-import { rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 
 export const clinicLostRevenueInputSchema = z.object({
 	/** Количество первичных консультаций в месяц */
@@ -190,10 +190,10 @@ export function calculateClinicLostRevenue(
 			emptySlotsRecovered: slotsRecovered,
 			recallsRecovered: recallsRecovered,
 			totalMonthlyRecovered,
-			totalMonthlyRecoveredKopecks: rubToKopecks(totalMonthlyRecovered),
+			totalMonthlyRecoveredKopecks: rublesToKopecks(totalMonthlyRecovered),
 			totalAnnualRecovered,
 			netMonthlyGain,
-			netMonthlyGainKopecks: rubToKopecks(netMonthlyGain),
+			netMonthlyGainKopecks: rublesToKopecks(netMonthlyGain),
 			roiPercentage,
 			paybackPeriodDays,
 			returnOnEveryRuble,
@@ -231,7 +231,7 @@ export function calculateClinicLostRevenue(
 			missedRecallsRub: monthlyMissedRecallsRub,
 			missedRecallsCount: monthlyLostRecallsCount,
 			totalMonthlyLossRub,
-			totalMonthlyLossKopecks: rubToKopecks(totalMonthlyLossRub),
+			totalMonthlyLossKopecks: rublesToKopecks(totalMonthlyLossRub),
 		},
 		annualLossRub,
 		scenarios: {

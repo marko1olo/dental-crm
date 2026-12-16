@@ -22,7 +22,7 @@ import {
 	ffd12PaymentSubjectSchema,
 	ffd12VatRateSchema,
 } from "./ffd12Types.js";
-import { kopecksToRub, rubToKopecks } from "./kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "./kopecksArithmetic.js";
 
 // ─── 1. CANONICAL PAYMENT TENDER ENUM & SCHEMAS ──────────────────────────────
 
@@ -442,7 +442,7 @@ export type CanonicalSplitCalculationResult = CanonicalSplitResult;
 
 function resolveKop(kop?: number, rub?: number): number {
 	if (kop !== undefined) return Math.max(0, Math.round(kop));
-	if (rub !== undefined) return Math.max(0, rubToKopecks(rub));
+	if (rub !== undefined) return Math.max(0, rublesToKopecks(rub));
 	return 0;
 }
 
@@ -524,36 +524,36 @@ export function calculateCanonicalSplit(
 			nameRu: CANONICAL_TENDER_LABELS_RU[kind],
 			ffd12Tag: CANONICAL_TENDER_FFD12_TAGS[kind],
 			amountKopecks,
-			amountRub: kopecksToRub(amountKopecks),
+			amountRub: kopecksToRubles(amountKopecks),
 		}));
 
 		const advanceOffsetKopecks = tag1215_advanceOffsetKopecks + certificateKopecks;
 
 	return {
-		cashKopecks, cashRub: kopecksToRub(cashKopecks),
-		cardKopecks, cardRub: kopecksToRub(cardKopecks),
-		sbpKopecks, sbpRub: kopecksToRub(sbpKopecks),
-		depositKopecks, depositRub: kopecksToRub(depositKopecks),
-		familyWalletKopecks, familyWalletRub: kopecksToRub(familyWalletKopecks),
-		insuranceKopecks, insuranceRub: kopecksToRub(insuranceKopecks),
-		creditKopecks, creditRub: kopecksToRub(creditKopecks),
-		certificateKopecks, certificateRub: kopecksToRub(certificateKopecks),
-		tag1031_cashKopecks, tag1031_cashRub: kopecksToRub(tag1031_cashKopecks),
-		tag1081_electronicKopecks, tag1081_electronicRub: kopecksToRub(tag1081_electronicKopecks),
-		tag1215_advanceOffsetKopecks, tag1215_advanceOffsetRub: kopecksToRub(tag1215_advanceOffsetKopecks),
-		tag1216_creditKopecks, tag1216_creditRub: kopecksToRub(tag1216_creditKopecks),
-		tag1217_counterProvisionKopecks, tag1217_counterProvisionRub: kopecksToRub(tag1217_counterProvisionKopecks),
-		patientPaidKopecks, patientPaidRub: kopecksToRub(patientPaidKopecks),
-		patientCoPayKopecks, patientCoPayRub: kopecksToRub(patientCoPayKopecks),
-		totalAllocatedKopecks, totalAllocatedRub: kopecksToRub(totalAllocatedKopecks),
+		cashKopecks, cashRub: kopecksToRubles(cashKopecks),
+		cardKopecks, cardRub: kopecksToRubles(cardKopecks),
+		sbpKopecks, sbpRub: kopecksToRubles(sbpKopecks),
+		depositKopecks, depositRub: kopecksToRubles(depositKopecks),
+		familyWalletKopecks, familyWalletRub: kopecksToRubles(familyWalletKopecks),
+		insuranceKopecks, insuranceRub: kopecksToRubles(insuranceKopecks),
+		creditKopecks, creditRub: kopecksToRubles(creditKopecks),
+		certificateKopecks, certificateRub: kopecksToRubles(certificateKopecks),
+		tag1031_cashKopecks, tag1031_cashRub: kopecksToRubles(tag1031_cashKopecks),
+		tag1081_electronicKopecks, tag1081_electronicRub: kopecksToRubles(tag1081_electronicKopecks),
+		tag1215_advanceOffsetKopecks, tag1215_advanceOffsetRub: kopecksToRubles(tag1215_advanceOffsetKopecks),
+		tag1216_creditKopecks, tag1216_creditRub: kopecksToRubles(tag1216_creditKopecks),
+		tag1217_counterProvisionKopecks, tag1217_counterProvisionRub: kopecksToRubles(tag1217_counterProvisionKopecks),
+		patientPaidKopecks, patientPaidRub: kopecksToRubles(patientPaidKopecks),
+		patientCoPayKopecks, patientCoPayRub: kopecksToRubles(patientCoPayKopecks),
+		totalAllocatedKopecks, totalAllocatedRub: kopecksToRubles(totalAllocatedKopecks),
 		allocatedKopecks: totalAllocatedKopecks,
-		totalDueKopecks: safeTotalDueKop, totalDueRub: kopecksToRub(safeTotalDueKop),
-		totalKopecks: safeTotalDueKop, totalRub: kopecksToRub(safeTotalDueKop),
-		advanceOffsetKopecks, advanceOffsetRub: kopecksToRub(advanceOffsetKopecks),
-		remainingKopecks, remainingRub: kopecksToRub(remainingKopecks),
-		receivedCashKopecks, receivedCashRub: kopecksToRub(receivedCashKopecks),
-		changeKopecks, changeRub: kopecksToRub(changeKopecks),
-		isCashShortage, cashShortageKopecks, cashShortageRub: kopecksToRub(cashShortageKopecks),
+		totalDueKopecks: safeTotalDueKop, totalDueRub: kopecksToRubles(safeTotalDueKop),
+		totalKopecks: safeTotalDueKop, totalRub: kopecksToRubles(safeTotalDueKop),
+		advanceOffsetKopecks, advanceOffsetRub: kopecksToRubles(advanceOffsetKopecks),
+		remainingKopecks, remainingRub: kopecksToRubles(remainingKopecks),
+		receivedCashKopecks, receivedCashRub: kopecksToRubles(receivedCashKopecks),
+		changeKopecks, changeRub: kopecksToRubles(changeKopecks),
+		isCashShortage, cashShortageKopecks, cashShortageRub: kopecksToRubles(cashShortageKopecks),
 		isBalanced, isFullyAllocated, isOverallocated,
 		activeTenders,
 	};
@@ -591,7 +591,7 @@ export function calculateDenominationsTotalKopecks(d: CashDenominationsInput): n
 	const c5 = (d.c5 || 0) * 500;
 	const c2 = (d.c2 || 0) * 200;
 	const c1 = (d.c1 || 0) * 100;
-	const coins = Math.max(0, rubToKopecks(d.coinsFractionalRub || 0));
+	const coins = Math.max(0, rublesToKopecks(d.coinsFractionalRub || 0));
 
 	return Math.round(b5000 + b2000 + b1000 + b500 + b200 + b100 + b50 + c10 + c5 + c2 + c1 + coins);
 }
@@ -600,7 +600,7 @@ export function calculateDenominationsTotalKopecks(d: CashDenominationsInput): n
  * Calculates cash drawer denominations total in rubles with exact 2-decimal precision.
  */
 export function calculateDenominationsTotalRub(d: CashDenominationsInput): number {
-	return kopecksToRub(calculateDenominationsTotalKopecks(d));
+	return kopecksToRubles(calculateDenominationsTotalKopecks(d));
 }
 
 export {

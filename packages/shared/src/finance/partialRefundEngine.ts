@@ -16,7 +16,7 @@ import {
 	FFD12_TAG_1214_METHOD_CODES,
 	FFD12_TAG_2108_MEASURE_CODES,
 } from "../fiscal/ffd12Types.js";
-import { kopecksToNumericString, kopecksToRub } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToNumericString, kopecksToRubles } from "../fiscal/kopecksArithmetic.js";
 import { type CanonicalTenderType, normalizeTenderType } from "../fiscal/tenderTypes.js";
 import { basisPointsFromPercent, percentageOfKopecks, toExactKopecks } from "../money.js";
 import { generatePartialRefundOperationNumber } from "../utils/idGenerators.js";
@@ -301,10 +301,10 @@ export function calculatePartialRefund(
 			toothNumber: originalItem.toothNumber,
 			quantityRefunded: req.quantityToRefund,
 			unitPriceKop: originalItem.unitPriceKop,
-			unitPriceRub: kopecksToRub(originalItem.unitPriceKop),
+			unitPriceRub: kopecksToRubles(originalItem.unitPriceKop),
 			refundedGrossKop: itemRefundKop,
 			refundedNetKop: itemRefundKop,
-			refundedNetRub: kopecksToRub(itemRefundKop),
+			refundedNetRub: kopecksToRubles(itemRefundKop),
 			tag1030_subjectName: tag1030,
 			tag1212_subject: FFD12_TAG_1212_SUBJECT_CODES.service,
 			tag1214_method: FFD12_TAG_1214_METHOD_CODES.full_payment,
@@ -315,7 +315,7 @@ export function calculatePartialRefund(
 			commissionPct: docPct,
 			materialCostDeductionKop: materialAdjKop,
 			doctorClawbackKop: clawbackKop,
-			doctorClawbackRub: kopecksToRub(clawbackKop),
+			doctorClawbackRub: kopecksToRubles(clawbackKop),
 		});
 	}
 
@@ -331,7 +331,7 @@ export function calculatePartialRefund(
 	let cashKopecks = 0;
 	let electronicKopecks = 0;
 	let advanceOffsetKopecks = 0;
-	const totalRefundRub = kopecksToRub(totalRefundKop);
+	const totalRefundRub = kopecksToRubles(totalRefundKop);
 
 	if (normalizedTender === "cash") {
 		cashRub = totalRefundRub;
@@ -356,11 +356,11 @@ export function calculatePartialRefund(
 			doctorName: d.doctorName,
 			commissionPct: d.commissionPct,
 			totalRefundedServiceKop: d.refundedGrossKop,
-			totalRefundedServiceRub: kopecksToRub(d.refundedGrossKop),
+			totalRefundedServiceRub: kopecksToRubles(d.refundedGrossKop),
 			materialAdjustmentKop: d.materialAdjustmentKop,
 			clawbackKop: d.clawbackKop,
-			clawbackRub: kopecksToRub(d.clawbackKop),
-			clawbackRubFormatted: `${kopecksToRub(d.clawbackKop).toLocaleString("ru-RU")} ₽`,
+			clawbackRub: kopecksToRubles(d.clawbackKop),
+			clawbackRubFormatted: `${kopecksToRubles(d.clawbackKop).toLocaleString("ru-RU")} ₽`,
 		})
 	);
 
@@ -379,12 +379,12 @@ export function calculatePartialRefund(
 		reasonDetailsRu: input.customReasonDetailsRu || REFUND_REASON_LABELS[input.reasonCategory],
 		paymentMethod: input.paymentMethod,
 		totalOriginalInvoiceKop: totalOriginalKop,
-		totalOriginalInvoiceRub: kopecksToRub(totalOriginalKop),
+		totalOriginalInvoiceRub: kopecksToRubles(totalOriginalKop),
 		totalRefundKop,
 		totalRefundRub,
 		totalRefundRubFormatted: `${totalRefundRub.toLocaleString("ru-RU")} ₽`,
 		totalRemainingInvoiceKop,
-		totalRemainingInvoiceRub: kopecksToRub(totalRemainingInvoiceKop),
+		totalRemainingInvoiceRub: kopecksToRubles(totalRemainingInvoiceKop),
 		isFullRefund,
 		refundedItems: refundedPositions,
 		remainingActiveItemsCount: remainingActiveCount,
@@ -398,7 +398,7 @@ export function calculatePartialRefund(
 		},
 		doctorClawbacks: doctorClawbackList,
 		totalDoctorClawbackKop,
-		totalDoctorClawbackRub: kopecksToRub(totalDoctorClawbackKop),
+		totalDoctorClawbackRub: kopecksToRubles(totalDoctorClawbackKop),
 		fiscal54FzPayload: {
 			tag1054_operationType: FFD12_TAG_1054_OPERATION_CODES.income_return, // 2 = Возврат прихода
 			operationLabelRu: "Возврат прихода",

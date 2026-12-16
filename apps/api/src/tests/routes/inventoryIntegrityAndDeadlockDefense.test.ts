@@ -8,7 +8,7 @@ import {
 	calculateWriteOffCostKopecks,
 	compareFefoBatches,
 	kopecksToRubString,
-	rubToKopecks,
+	rublesToKopecks,
 } from "../../routes/inventory/consumables/consumableFefoAllocator.js";
 import {
 	handleCreateInventoryItem,
@@ -114,7 +114,7 @@ describe("Warehouse & Inventory Integrity & Deadlock Defense Suite (Live 6G SUT)
 		assert.equal(alloc.slices[1]?.batchId, "b-late");
 		assert.equal(alloc.slices[1]?.quantityDeducted, 1);
 
-		assert.equal(rubToKopecks(1250.5), 125050);
+		assert.equal(rublesToKopecks(1250.5), 125050);
 		assert.equal(rublesToKopecks(0.01), 1);
 		assert.equal(kopecksToRubles(125050), 1250.5);
 		assert.equal(kopecksToRubString(125050), "1250.50");

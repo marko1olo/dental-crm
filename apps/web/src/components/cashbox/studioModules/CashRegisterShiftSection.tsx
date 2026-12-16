@@ -15,7 +15,7 @@ import {
 	KKT_UNCONFIGURED_LABEL,
 	formatKopecksToRub,
 	kopecksToRubles,
-	rubToKopecks,
+	rublesToKopecks,
 } from "../cashRegisterCatalogData.js";
 
 export interface CashRegisterShiftSectionProps {
@@ -51,7 +51,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	setCountedCashInput,
 	clinicId,
 }) => {
-	const parsedCountedKopecks = rubToKopecks(Number(countedCashInput) || 0);
+	const parsedCountedKopecks = rublesToKopecks(Number(countedCashInput) || 0);
 	const drawerDiffKopecks = parsedCountedKopecks - initialCashDrawerKopecks;
 	const absDrawerDiffKopecks = drawerDiffKopecks < 0n ? -drawerDiffKopecks : drawerDiffKopecks;
 

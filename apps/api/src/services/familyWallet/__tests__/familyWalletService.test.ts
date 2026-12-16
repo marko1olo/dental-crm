@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { eq, and } from "drizzle-orm";
 import {
 	kopecksToNumericString,
-	kopecksToRub,
+	kopecksToRubles,
 	parseKopecks,
-	rubToKopecks,
+	rublesToKopecks,
 	createFamilyDepositAccount,
 	calculateFamilyDepositCredit,
 	calculateFamilyDepositDebit,
@@ -156,7 +156,7 @@ describe("Domain 3: Family Wallet ACID Engine & FNS Tax Deduction (КНД 115115
 		assert.equal(currentAccount.totalDepositedKopecks, 10000000);
 		assert.equal(currentAccount.totalSpentKopecks, 7700000);
 		assert.equal(currentAccount.balanceKopecks, 2300000);
-		assert.equal(kopecksToRub(currentAccount.balanceKopecks), 23000);
+		assert.equal(kopecksToRubles(currentAccount.balanceKopecks), 23000);
 	});
 
 	it("1.2 ACID Invariants: Insufficient funds rejected without state mutation", () => {

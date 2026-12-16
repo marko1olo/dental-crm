@@ -1,4 +1,4 @@
-import { kopecksToRub, parseKopecks } from "@dental/shared";
+import { kopecksToRubles, parseKopecks } from "@dental/shared";
 import { Decimal } from "decimal.js";
 import { and, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
@@ -54,7 +54,7 @@ export async function verifyServicePriceIntegrity(params: {
 	// Блокируется только попытка превысить стоимость услуги в каталоге клиники.
 	if (debitKopecks > verifiedAmountKopecks) {
 		throw new FamilyWalletError(
-			`Попытка превышения стоимости услуги «${serviceItem.title}»: в каталоге клиники с учетом скидки ${kopecksToRub(verifiedAmountKopecks)} ₽, запрошено к списанию ${kopecksToRub(debitKopecks)} ₽`,
+			`Попытка превышения стоимости услуги «${serviceItem.title}»: в каталоге клиники с учетом скидки ${kopecksToRubles(verifiedAmountKopecks)} ₽, запрошено к списанию ${kopecksToRubles(debitKopecks)} ₽`,
 			400,
 			"PRICE_SPOOFING_DETECTED",
 		);

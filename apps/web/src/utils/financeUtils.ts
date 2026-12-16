@@ -7,7 +7,6 @@ export {
 	moneyUnknownLabel,
 	formatRubles,
 	formatCurrency,
-	formatCurrencyRu,
 	formatKopecksRu,
 	formatKopecksToRubles,
 	formatRublesExactRu,

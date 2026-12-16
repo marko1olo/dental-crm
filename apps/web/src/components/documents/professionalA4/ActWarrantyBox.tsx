@@ -1,5 +1,5 @@
 import React from "react";
-import { formatAmountInWordsRu, formatRubles } from "@dental/shared";
+import { formatAmountInWordsRu, formatCurrency } from "@dental/shared";
 import type { A4DocumentActData } from "@dental/shared";
 
 export function ActWarrantyBox({
@@ -20,7 +20,7 @@ export function ActWarrantyBox({
 		>
 			<div>
 				<strong>Всего оказано услуг на сумму:</strong>{" "}
-				<strong>{formatRubles(actData.totalAmountRub)} руб.</strong> (
+				<strong>{formatCurrency(actData.totalAmountRub)} руб.</strong> (
 				{formatAmountInWordsRu(actData.totalAmountRub)})
 			</div>
 			{actData.fiscalReceiptNumber ? (

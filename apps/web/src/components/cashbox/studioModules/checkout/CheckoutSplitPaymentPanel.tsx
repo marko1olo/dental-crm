@@ -12,7 +12,7 @@ import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
 import {
 	type CashChangeResult,
-	rubToKopecks,
+	rublesToKopecks,
 } from "../../cashRegisterCatalogData.js";
 
 export interface CheckoutSplitPaymentPanelProps {
@@ -192,7 +192,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						type="number"
 						data-testid="split-input-card"
 						value={splitCardDisplay}
-						onChange={(e) => setSplitCardKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						onChange={(e) => setSplitCardKopecks(rublesToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 						placeholder="0 ₽"
 						aria-label="Сумма оплаты картой"
 						className="font-mono tabular-nums text-sm font-bold"
@@ -219,7 +219,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						data-testid="split-input-cash"
 						value={splitCashDisplay}
 						onChange={(e) => {
-							const nextKop = rubToKopecks(Math.max(0, Number(e.target.value) || 0));
+							const nextKop = rublesToKopecks(Math.max(0, Number(e.target.value) || 0));
 							setSplitCashKopecks(nextKop);
 							setSplitCashReceivedKopecks(nextKop);
 						}}
@@ -248,7 +248,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						type="number"
 						data-testid="split-input-sbp"
 						value={splitSbpDisplay}
-						onChange={(e) => setSplitSbpKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						onChange={(e) => setSplitSbpKopecks(rublesToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 						placeholder="0 ₽"
 						aria-label="Сумма оплаты по СБП"
 						className="font-mono tabular-nums text-sm font-bold"
@@ -278,7 +278,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						type="number"
 						data-testid="split-input-deposit"
 						value={splitDepositDisplay}
-						onChange={(e) => setSplitDepositKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						onChange={(e) => setSplitDepositKopecks(rublesToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 						placeholder="0 ₽"
 						aria-label="Сумма списания с депозита"
 						className="font-mono tabular-nums text-sm font-bold"
@@ -317,7 +317,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							type="number"
 							data-testid="split-input-certificate"
 							value={splitCertDisplay}
-							onChange={(e) => setSplitCertificateKopecks?.(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+							onChange={(e) => setSplitCertificateKopecks?.(rublesToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 							placeholder="0 ₽"
 							aria-label="Сумма оплаты сертификатом"
 							className="font-mono tabular-nums text-sm font-bold"
@@ -337,7 +337,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							data-testid="btn-split-balance-bonus"
 							onClick={() => {
 								if (patientBonusPoints > 0) {
-									const maxBonusKop = rubToKopecks(patientBonusPoints);
+									const maxBonusKop = rublesToKopecks(patientBonusPoints);
 									const targetKop = splitBonusKopecks + splitDiffKopecks;
 									const capped = maxBonusKop < targetKop ? maxBonusKop : targetKop;
 									setSplitBonusKopecks?.(capped > 0n ? capped : 0n);
@@ -354,7 +354,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						type="number"
 						data-testid="split-input-bonus"
 						value={splitBonusDisplay}
-						onChange={(e) => setSplitBonusKopecks?.(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						onChange={(e) => setSplitBonusKopecks?.(rublesToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 						placeholder="0 ₽"
 						aria-label="Сумма списания бонусами"
 						className="font-mono tabular-nums text-sm font-bold"
@@ -369,7 +369,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						type="number"
 						data-testid="split-input-cash-received"
 						value={kopecksToRubles(Number(splitCashReceivedKopecks))}
-						onChange={(e) => setSplitCashReceivedKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						onChange={(e) => setSplitCashReceivedKopecks(rublesToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 						containerClassName="!w-28"
 						aria-label="Внесено наличными при сплите"
 						className="font-mono tabular-nums text-xs font-bold"

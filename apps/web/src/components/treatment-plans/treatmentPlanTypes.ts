@@ -8,7 +8,7 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 	formatKopecksToRub,
-	formatRubles,
+	formatCurrency,
 	type Kopecks,
 } from "@dental/shared";
 import type {
@@ -96,11 +96,9 @@ export const treatmentPlanSchema = z.object({
 
 export type TreatmentPlan = z.infer<typeof treatmentPlanSchema>;
 
-export { kopecksToRubles, rublesToKopecks, formatKopecksToRub, formatRubles };
+export { kopecksToRubles, rublesToKopecks, formatKopecksToRub, formatCurrency };
 
 // Канонические алиасы для обратной совместимости (Мандат 8bm)
-export const kopecksToRub = kopecksToRubles;
-export const rubToKopecks = rublesToKopecks;
 
 export function romanizeStageNumber(num: number): string {
 	const romanMap: Record<number, string> = {

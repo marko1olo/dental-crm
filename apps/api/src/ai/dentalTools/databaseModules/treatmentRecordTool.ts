@@ -10,7 +10,7 @@ import {
 	recordAiActionUndoEntry,
 } from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
-import { rubToKopecks, kopecksToRub, withToolTenantDb } from "./dbTypes.js";
+import { rublesToKopecks, kopecksToRubles, withToolTenantDb } from "./dbTypes.js";
 
 export const treatmentRecordSchema = z.object({
 	patientId: z.string().uuid("Некорректный UUID пациента").describe("ID пациента"),
@@ -40,9 +40,9 @@ export interface TreatmentRecordResult {
 export async function handleTreatmentRecord(args: TreatmentRecordInput, context: DentalToolContext): Promise<TreatmentRecordResult> {
 	const orgId = context.organizationId;
 	const qty = args.quantity ?? 1;
-	const unitKopecks = rubToKopecks(args.priceRub);
+	const unitKopecks = rublesToKopecks(args.priceRub);
 	const kopecks = unitKopecks * BigInt(qty);
-	const totalPrice = kopecksToRub(kopecks);
+	const totalPrice = kopecksToRubles(kopecks);
 
 	// 2-Phase Confirmation Guard (Мандат 8e)
 	if (args.confirmed === false || (context.requireConfirmation && args.confirmed !== true)) {

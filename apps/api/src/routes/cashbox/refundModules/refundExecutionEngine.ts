@@ -9,7 +9,7 @@ import {
 	buildCanonicalRefundPaymentAmounts,
 	classifyPaymentFlowRecord,
 	kopecksToNumericString,
-	kopecksToRub,
+	kopecksToRubles,
 	normalizePaymentMethod,
 	rublesToKopecks,
 } from "@dental/shared";

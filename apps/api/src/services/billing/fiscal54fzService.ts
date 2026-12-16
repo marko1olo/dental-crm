@@ -69,11 +69,11 @@ export type {
 };
 
 export class Fiscal54FzService {
-	public static rubToKopecks(rub: number | Decimal): number {
+	public static rublesToKopecks(rub: number | Decimal): number {
 		return rubToKopecksDecimal(rub);
 	}
 
-	public static kopecksToRub(kopecks: number): number {
+	public static kopecksToRubles(kopecks: number): number {
 		return kopecksToRubDecimal(kopecks);
 	}
 

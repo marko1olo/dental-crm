@@ -1,5 +1,5 @@
 import React from "react";
-import { formatRubles } from "@dental/shared";
+import { formatCurrency } from "@dental/shared";
 import type { A4DocumentContractData } from "@dental/shared";
 
 export function ContractServicesTable({
@@ -41,10 +41,10 @@ export function ContractServicesTable({
 								<td style={{ textAlign: "center" }}>{s.toothOrArea || "—"}</td>
 								<td style={{ textAlign: "center" }}>{s.quantity}</td>
 								<td style={{ textAlign: "right" }}>
-									{formatRubles(s.unitPriceRub)}
+									{formatCurrency(s.unitPriceRub)}
 								</td>
 								<td style={{ textAlign: "right", fontWeight: "bold" }}>
-									{formatRubles(s.totalRub)}
+									{formatCurrency(s.totalRub)}
 								</td>
 							</tr>
 						);
@@ -60,10 +60,10 @@ export function ContractServicesTable({
 						<td style={{ textAlign: "center" }}>—</td>
 						<td style={{ textAlign: "center" }}>1</td>
 						<td style={{ textAlign: "right" }}>
-							{formatRubles(contractData.estimatedTotalRub)}
+							{formatCurrency(contractData.estimatedTotalRub)}
 						</td>
 						<td style={{ textAlign: "right", fontWeight: "bold" }}>
-							{formatRubles(contractData.estimatedTotalRub)}
+							{formatCurrency(contractData.estimatedTotalRub)}
 						</td>
 					</tr>
 				)}
@@ -74,7 +74,7 @@ export function ContractServicesTable({
 						ИТОГО К ОПЛАТЕ ПО СМЕТЕ:
 					</td>
 					<td style={{ textAlign: "right" }}>
-						{formatRubles(contractData.estimatedTotalRub)}
+						{formatCurrency(contractData.estimatedTotalRub)}
 					</td>
 				</tr>
 			</tfoot>

@@ -13,8 +13,8 @@
  */
 
 import {
-	rubToKopecks,
-	kopecksToRub,
+	rublesToKopecks,
+	kopecksToRubles,
 	type FiscalReceiptJobItem,
 	type FiscalReceiptJobPayload,
 	type UniversalPrintResultContract,
@@ -105,10 +105,10 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 		const priceRub = typeof itemObj.priceRub === "number" ? Math.max(0, itemObj.priceRub) : 0;
 		const itemAmountRub = typeof itemObj.amountRub === "number"
 			? Math.max(0, itemObj.amountRub)
-			: kopecksToRub(rubToKopecks(priceRub * quantity));
+			: kopecksToRubles(rublesToKopecks(priceRub * quantity));
 
-		const priceKopecks = rubToKopecks(priceRub);
-		const amountKopecks = rubToKopecks(itemAmountRub);
+		const priceKopecks = rublesToKopecks(priceRub);
+		const amountKopecks = rublesToKopecks(itemAmountRub);
 		calculatedTotalKopecks += amountKopecks;
 
 		const vatRate = (itemObj.vatRate as FiscalReceiptLineItem["vatRate"]) || "vat_none";
@@ -138,9 +138,9 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 
 		normalizedItems.push({
 			name: name.slice(0, 128),
-			priceRub: kopecksToRub(priceKopecks),
+			priceRub: kopecksToRubles(priceKopecks),
 			quantity,
-			amountRub: kopecksToRub(amountKopecks),
+			amountRub: kopecksToRubles(amountKopecks),
 			vatRate,
 			paymentMethod,
 			paymentSubject,
@@ -152,21 +152,21 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 	// 4. Total arithmetic parity (Exact Kopeck Integrity — Zero Tolerance for Discrepancies)
 	const totalRub = typeof raw.totalRub === "number"
 		? Math.max(0, raw.totalRub)
-		: kopecksToRub(calculatedTotalKopecks);
-	const totalKopecks = rubToKopecks(totalRub);
+		: kopecksToRubles(calculatedTotalKopecks);
+	const totalKopecks = rublesToKopecks(totalRub);
 
 	if (totalKopecks !== calculatedTotalKopecks) {
 		return {
 			isValid: false,
-			error: `Сумма чека (${totalRub.toFixed(2)} ₽) расходится с суммой позиций (${kopecksToRub(calculatedTotalKopecks).toFixed(2)} ₽)`,
+			error: `Сумма чека (${totalRub.toFixed(2)} ₽) расходится с суммой позиций (${kopecksToRubles(calculatedTotalKopecks).toFixed(2)} ₽)`,
 		};
 	}
 
 	// 5. Tenders reconciliation (FFD 1.2 Tags 1031, 1081, 1215): sum of tenders must exactly match total
-	const cashKop = typeof raw.cashRub === "number" ? rubToKopecks(raw.cashRub) : 0;
-	const electronicKop = typeof raw.electronicRub === "number" ? rubToKopecks(raw.electronicRub) : 0;
-	const sbpKop = typeof raw.sbpRub === "number" ? rubToKopecks(raw.sbpRub) : 0;
-	const prepaidKop = typeof raw.prepaidRub === "number" ? rubToKopecks(raw.prepaidRub) : 0;
+	const cashKop = typeof raw.cashRub === "number" ? rublesToKopecks(raw.cashRub) : 0;
+	const electronicKop = typeof raw.electronicRub === "number" ? rublesToKopecks(raw.electronicRub) : 0;
+	const sbpKop = typeof raw.sbpRub === "number" ? rublesToKopecks(raw.sbpRub) : 0;
+	const prepaidKop = typeof raw.prepaidRub === "number" ? rublesToKopecks(raw.prepaidRub) : 0;
 	const hasAnyTender = raw.cashRub !== undefined || raw.electronicRub !== undefined || raw.sbpRub !== undefined || raw.prepaidRub !== undefined;
 
 	if (hasAnyTender && totalKopecks > 0) {
@@ -174,7 +174,7 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 		if (totalTenderKopecks !== totalKopecks) {
 			return {
 				isValid: false,
-				error: `Сумма оплат (${kopecksToRub(totalTenderKopecks).toFixed(2)} ₽) не равна итогу чека (${kopecksToRub(totalKopecks).toFixed(2)} ₽)`,
+				error: `Сумма оплат (${kopecksToRubles(totalTenderKopecks).toFixed(2)} ₽) не равна итогу чека (${kopecksToRubles(totalKopecks).toFixed(2)} ₽)`,
 			};
 		}
 	}
@@ -189,7 +189,7 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 		cashierFullName,
 		cashierInn: typeof raw.cashierInn === "string" ? raw.cashierInn.trim() : undefined,
 		items: normalizedItems,
-		totalRub: kopecksToRub(totalKopecks),
+		totalRub: kopecksToRubles(totalKopecks),
 		cashRub: typeof raw.cashRub === "number" ? Math.max(0, raw.cashRub) : undefined,
 		electronicRub: typeof raw.electronicRub === "number" ? Math.max(0, raw.electronicRub) : undefined,
 		sbpRub: typeof raw.sbpRub === "number" ? Math.max(0, raw.sbpRub) : undefined,

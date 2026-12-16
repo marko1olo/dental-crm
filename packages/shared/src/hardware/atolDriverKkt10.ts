@@ -20,7 +20,7 @@ import {
 	type Ffd12TaxationSystem,
 	type Ffd12VatRate,
 } from "../fiscal/ffd12Types.js";
-import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 import { generateSecureAlphanumericId } from "../utils/idGenerators.js";
 
 export interface Atol10ItemRequest {

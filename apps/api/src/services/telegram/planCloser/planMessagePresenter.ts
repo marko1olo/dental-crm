@@ -1,7 +1,7 @@
 import {
-	kopecksToRub,
 	kopecksToRubles,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 	splitKopecks,
 } from "@dental/shared";
 import { BANK_PROVIDERS } from "./constants.js";
@@ -60,11 +60,11 @@ export function calculateInstallmentOptionFromKopecks(
 	const financedKopecks = Math.max(0, safeTotalKopecks - safeDownKopecks);
 
 	const partsKop = splitKopecks(financedKopecks, months);
-	const partsRub = partsKop.map((k) => kopecksToRub(k));
+	const partsRub = partsKop.map((k) => kopecksToRubles(k));
 
 	const monthlyPaymentRub = partsRub[0] ?? 0;
 	const monthlyPaymentRu = `${formatRub(monthlyPaymentRub)} ₽/мес`;
-	const ndflRefundRub = kopecksToRub(Math.round(safeTotalKopecks * 0.13));
+	const ndflRefundRub = kopecksToRubles(Math.round(safeTotalKopecks * 0.13));
 
 	const providerMeta = BANK_PROVIDERS[bankProvider] ?? BANK_PROVIDERS.tinkoff;
 
@@ -91,9 +91,9 @@ export function calculateInstallmentOption(
 	bankProvider: BankProviderKey = "tinkoff",
 ): BankInstallmentOption {
 	return calculateInstallmentOptionFromKopecks(
-		rubToKopecks(Math.max(0, totalAmountRub)),
+		rublesToKopecks(Math.max(0, totalAmountRub)),
 		months,
-		rubToKopecks(Math.max(0, downPaymentRub)),
+		rublesToKopecks(Math.max(0, downPaymentRub)),
 		bankProvider,
 	);
 }
@@ -119,7 +119,7 @@ export function calculateAllInstallmentOptions(
  * понятные пациенту без зубоврачебного жаргона.
  */
 export function buildDefaultStages(totalAmountRub: number): TreatmentPlanStageInfo[] {
-	const totalKopecks = rubToKopecks(Math.max(0, totalAmountRub));
+	const totalKopecks = rublesToKopecks(Math.max(0, totalAmountRub));
 	if (totalKopecks <= 0) {
 		return [
 			{
@@ -203,7 +203,7 @@ export function parseTeethNumbers(
 export function getPlanCloserRootScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
 	const teethList = plan.teeth.length > 0 ? plan.teeth.join(", ") : null;
 	const doctorDisplayName = plan.doctorName || "Ваш лечащий врач";
-	const totalKopecks = plan.totalPriceKopecks ?? rubToKopecks(plan.totalPriceRub);
+	const totalKopecks = plan.totalPriceKopecks ?? rublesToKopecks(plan.totalPriceRub);
 	const totalFormatted = formatRub(kopecksToRubles(totalKopecks));
 	const isSolo = Boolean(plan.isSoloDoctor);
 
@@ -243,7 +243,7 @@ export function getPlanCloserRootScreen(plan: PendingTreatmentPlanSummary): Clos
  */
 export function getPlanStagesScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
 	const teethList = plan.teeth.length > 0 ? plan.teeth.join(", ") : null;
-	const totalKopecks = plan.totalPriceKopecks ?? rubToKopecks(plan.totalPriceRub);
+	const totalKopecks = plan.totalPriceKopecks ?? rublesToKopecks(plan.totalPriceRub);
 	const totalFormatted = formatRub(kopecksToRubles(totalKopecks));
 	const isSolo = Boolean(plan.isSoloDoctor);
 
@@ -288,11 +288,11 @@ export function getInstallmentCalcScreen(
 	downPaymentRub = 0,
 	bankProvider: BankProviderKey = "tinkoff",
 ): CloserScreenResult {
-	const totalKopecks = plan.totalPriceKopecks ?? rubToKopecks(plan.totalPriceRub);
+	const totalKopecks = plan.totalPriceKopecks ?? rublesToKopecks(plan.totalPriceRub);
 	const option = calculateInstallmentOptionFromKopecks(
 		totalKopecks,
 		selectedMonths,
-		rubToKopecks(downPaymentRub),
+		rublesToKopecks(downPaymentRub),
 		bankProvider,
 	);
 	const totalFormatted = formatRub(kopecksToRubles(totalKopecks));
@@ -348,10 +348,10 @@ export function getInstallmentSubmittedScreen(
 	months: number,
 	_leadId: string,
 ): CloserScreenResult {
-	const totalKopecks = plan.totalPriceKopecks ?? rubToKopecks(plan.totalPriceRub);
+	const totalKopecks = plan.totalPriceKopecks ?? rublesToKopecks(plan.totalPriceRub);
 	const totalFormatted = formatRub(kopecksToRubles(totalKopecks));
 	const parts = splitKopecks(totalKopecks, Math.max(1, months));
-	const monthlyAmount = formatRub(kopecksToRub(parts[0] ?? 0));
+	const monthlyAmount = formatRub(kopecksToRubles(parts[0] ?? 0));
 	const clinicLabel = plan.clinicName?.trim() || "клиники";
 	const isSolo = Boolean(plan.isSoloDoctor);
 
@@ -423,13 +423,13 @@ export function getObjectionFearScreen(plan: PendingTreatmentPlanSummary): Close
  * Экран 7: Отработка возражения «Дорого / не рассчитывал на такую сумму».
  */
 export function getObjectionCostScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
-	const totalKopecks = plan.totalPriceKopecks ?? rubToKopecks(plan.totalPriceRub);
+	const totalKopecks = plan.totalPriceKopecks ?? rublesToKopecks(plan.totalPriceRub);
 	const firstStage = plan.stages[0];
 	const stage1Kopecks =
 		firstStage?.priceKopecks ??
-		(firstStage ? rubToKopecks(firstStage.priceRub) : Math.round(totalKopecks * 0.1));
+		(firstStage ? rublesToKopecks(firstStage.priceRub) : Math.round(totalKopecks * 0.1));
 	const stage1 = formatRub(kopecksToRubles(stage1Kopecks));
-	const ndflAmount = formatRub(kopecksToRub(Math.round(totalKopecks * 0.13)));
+	const ndflAmount = formatRub(kopecksToRubles(Math.round(totalKopecks * 0.13)));
 	const inst24Formatted = plan.installments[24]?.monthlyPaymentFormatted ?? "0 ₽/мес";
 	const inst12Formatted = plan.installments[12]?.monthlyPaymentFormatted ?? "0 ₽/мес";
 	const isSolo = Boolean(plan.isSoloDoctor);

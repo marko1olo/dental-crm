@@ -10,8 +10,8 @@ export {
 	treatmentPlanSchema,
 	type TreatmentPlan,
 	type PlanPriceCatalogItem,
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 	formatRubles,
 	isPlanPriceImmutable,
 } from "./treatmentPlanTypes";

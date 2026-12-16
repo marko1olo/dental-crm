@@ -5,7 +5,7 @@ import {
 	type ServicePricelistItem,
 	SPECIALTY_LABELS,
 } from "../servicePricelistPresets";
-import { formatRubles } from "@dental/shared";
+import { formatCurrency } from "@dental/shared";
 import { calculateTierPrice } from "./tierPricing";
 
 function renderCategoryRows(
@@ -30,7 +30,7 @@ function renderCategoryRows(
 						<div class="statutory-title">${statutoryTitle}</div>
 					</td>
 					<td class="col-spec">${SPECIALTY_LABELS[item.specialty] ?? item.specialty}</td>
-					<td class="col-price">${formatRubles(price)}</td>
+					<td class="col-price">${formatCurrency(price)}</td>
 				</tr>
 			`;
 		})

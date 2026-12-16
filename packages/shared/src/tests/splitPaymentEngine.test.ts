@@ -13,7 +13,7 @@ import {
 	SplitPaymentValidationError,
 	validateAndBalanceSplitPayment,
 } from "../billing/splitPayment.js";
-import { rubToKopecks, kopecksToRub } from "../fiscal/kopecksArithmetic.js";
+import { rublesToKopecks, kopecksToRubles } from "../fiscal/kopecksArithmetic.js";
 
 describe("Wave 23: Domain 1 — Split Payment Engine (Святость денег и ACID)", () => {
 	it("1. Statutory Wave 23 scenario: 15,000 ₽ Act = 5,000 ₽ Cash + 7,000 ₽ Card + 3,000 ₽ Family Deposit (Tag 1215)", () => {
@@ -328,7 +328,7 @@ describe("Wave 23: Domain 1 — Split Payment Engine (Святость дене�
 	it("11. calculate5050Split splits odd amount without losing a single kopeck", () => {
 		const split = calculate5050Split(15000.33);
 		assert.equal(split.cashRub + split.electronicRub, 15000.33);
-		assert.equal(rubToKopecks(split.cashRub) + rubToKopecks(split.electronicRub), 1500033);
+		assert.equal(rublesToKopecks(split.cashRub) + rublesToKopecks(split.electronicRub), 1500033);
 	});
 
 	it("12. autoAlignSplitRemainder eliminates rounding gaps to exact kopecks", () => {
@@ -501,7 +501,7 @@ describe("Wave 23: Domain 1 — Split Payment Engine (Святость дене�
 					name: `Позиция ${p + 1}`,
 					quantity: qty,
 					priceKopecks: priceKop,
-					priceRub: kopecksToRub(priceKop),
+					priceRub: kopecksToRubles(priceKop),
 				});
 			}
 

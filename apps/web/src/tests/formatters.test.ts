@@ -5,7 +5,7 @@ import {
 	formatBirthDate,
 	formatCurrency,
 	formatCurrencyNumeric,
-	formatCurrencyRu,
+	formatRublesExactRu,
 	formatDateRu,
 	formatDurationTimer,
 	formatIcsDate,
@@ -86,9 +86,9 @@ describe("formatters.ts — Canonical SSOT Formatting Engine", () => {
 			assert.equal(formatRubles(undefined, "Бесплатно"), "Бесплатно");
 		});
 
-		it("formatCurrencyRu форматирует стандартную валютную строку с 2 знаками", () => {
-			assert.ok(plain(formatCurrencyRu(1500)).includes("1 500,00"));
-			assert.ok(plain(formatCurrencyRu(1500)).includes("₽"));
+		it("formatRublesExactRu форматирует стандартную валютную строку с 2 знаками", () => {
+			assert.ok(plain(formatRublesExactRu(1500)).includes("1 500,00"));
+			assert.ok(plain(formatRublesExactRu(1500)).includes("₽"));
 		});
 
 		it("formatKopecksRu форматирует копейки в человекочитаемые рубли", () => {

@@ -43,8 +43,8 @@ if (!process.env.VITEST) {
 }
 
 import {
-	rubToKopecks,
-	kopecksToRub,
+	rublesToKopecks,
+	kopecksToRubles,
 	formatKopecksToRubles,
 	formatRubles,
 	CASHBOX_TENDER_PRESETS,
@@ -81,10 +81,10 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 			cardRub: 3333.33,
 			sbpRub: 3333.34,
 		};
-		const totalKop = rubToKopecks(totalDueRub);
-		const sumSplitKop = rubToKopecks(split.cashRub) + rubToKopecks(split.cardRub) + rubToKopecks(split.sbpRub);
+		const totalKop = rublesToKopecks(totalDueRub);
+		const sumSplitKop = rublesToKopecks(split.cashRub) + rublesToKopecks(split.cardRub) + rublesToKopecks(split.sbpRub);
 		assert.equal(sumSplitKop, totalKop, "Sum of split tenders in kopecks must exactly equal totalDueKopecks");
-		assert.equal(kopecksToRub(sumSplitKop), totalDueRub, "Converted sum must equal original total in rubles");
+		assert.equal(kopecksToRubles(sumSplitKop), totalDueRub, "Converted sum must equal original total in rubles");
 	});
 
 	// ТЕСТ 2: Канонический фасад cashbox/index.ts экспортирует CashRegisterStudioModal SSOT
@@ -127,20 +127,20 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 		const price2Rub = 0.2;
 		assert.notEqual(price1Rub + price2Rub, 0.3, "Float arithmetic drifts in raw JS");
 
-		const kopecks1 = rubToKopecks(price1Rub);
-		const kopecks2 = rubToKopecks(price2Rub);
+		const kopecks1 = rublesToKopecks(price1Rub);
+		const kopecks2 = rublesToKopecks(price2Rub);
 		const totalKopecks = kopecks1 + kopecks2;
 
 		assert.equal(totalKopecks, 30n, "Integer kopecks must sum precisely to 30 kop");
-		assert.equal(kopecksToRub(totalKopecks), 0.3, "Converted rubles must be exactly 0.30 ₽");
+		assert.equal(kopecksToRubles(totalKopecks), 0.3, "Converted rubles must be exactly 0.30 ₽");
 	});
 
 	// ТЕСТ 5: Преобразование и округление копеек
-	it("5. rubToKopecks and kopecksToRub handle fractional and boundary amounts cleanly", () => {
-		assert.equal(rubToKopecks(12500.5), 1250050n);
-		assert.equal(rubToKopecks(0), 0n);
-		assert.equal(kopecksToRub(1250050n), 12500.5);
-		assert.equal(kopecksToRub(BigInt(500000)), 5000);
+	it("5. rublesToKopecks and kopecksToRubles handle fractional and boundary amounts cleanly", () => {
+		assert.equal(rublesToKopecks(12500.5), 1250050n);
+		assert.equal(rublesToKopecks(0), 0n);
+		assert.equal(kopecksToRubles(1250050n), 12500.5);
+		assert.equal(kopecksToRubles(BigInt(500000)), 5000);
 	});
 
 	// ТЕСТ 6: Форматирование денежных сумм formatKopecksToRubles

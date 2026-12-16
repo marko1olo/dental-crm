@@ -7,7 +7,7 @@
  * Инвариант: отсутствие вызовов toISOString (календарные даты передаются на сервер как есть).
  */
 
-import { escapeCsvCell, formatRubles } from "@dental/shared";
+import { escapeCsvCell, formatCurrency } from "@dental/shared";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 
 export interface DoctorPayrollItem {
@@ -74,7 +74,7 @@ export interface AssistantPayrollItem {
 }
 
 export function formatRub(rub: number): string {
-	return formatRubles(rub);
+	return formatCurrency(rub);
 }
 
 export const PERIOD_LABELS: Record<string, string> = {

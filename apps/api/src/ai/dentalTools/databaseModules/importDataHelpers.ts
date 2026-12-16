@@ -4,7 +4,7 @@
  */
 
 import { patients, serviceCatalogItems } from "../../../db/schema.js";
-import { rubToKopecks, type ToolDbClient } from "./dbTypes.js";
+import { rublesToKopecks, type ToolDbClient } from "./dbTypes.js";
 
 type DbClient = ToolDbClient;
 
@@ -27,7 +27,7 @@ export async function importPricelistRows(activeDb: DbClient, orgId: string, rec
 		const title = String(row.title ?? row.наименование ?? row.название ?? row.услуга ?? row.процедура ?? "").trim();
 		const rawPrice = String(row.price ?? row.цена ?? row.стоимость ?? row.price_rub ?? row.руб ?? "0").replace(/[^\d.,]/g, "").replace(",", ".");
 		const priceNum = Number.parseFloat(rawPrice) || 0;
-		const priceKopecks = rubToKopecks(priceNum);
+		const priceKopecks = rublesToKopecks(priceNum);
 		const categoryStr = String(row.category ?? row.категория ?? row.раздел ?? "therapy").toLowerCase();
 
 		let validCategory: "therapy" | "surgery" | "prosthetics" | "orthodontics" | "hygiene" | "consultation" | "other" = "therapy";

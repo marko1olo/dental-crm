@@ -2,7 +2,7 @@
  * monospacedFiscalTapeTemplate.ts — Formatted Monospaced Receipt Tape (58mm / 80mm).
  * Mandate 8b: <= 120 lines. Zero Soviet bureaucracy.
  */
-import { kopecksToNumericString, rubToKopecks } from "@dental/shared";
+import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import {
 	type CashShiftReconciliationResult,
 	type ClinicFiscalDetails,
@@ -41,7 +41,7 @@ export function generateMonospacedTapeText(params: FiscalTapeParams): string {
 	}
 
 	function fmt(val: number): string {
-		return `${kopecksToNumericString(rubToKopecks(val))} ₽`;
+		return `${kopecksToNumericString(rublesToKopecks(val))} ₽`;
 	}
 
 	const title = reportType === "z_report" ? "ОТЧЕТ О ЗАКРЫТИИ СМЕНЫ (Z)" : "ПРОМЕЖУТОЧНЫЙ ОТЧЕТ (X)";

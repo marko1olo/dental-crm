@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { kopecksMul, rubToKopecks, toExactKopecks } from "@dental/shared";
+import { kopecksMul, rublesToKopecks, toExactKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
 import {
 	generateFiscalReceipt54Fz,
@@ -30,7 +30,7 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 			const isWarranty =
 				invoice.status === "warranty_100" || (invoice.totalAmountRub ?? 0) === 0;
 			const zeroKop = toExactKopecks(0);
-			const invoiceTotalKop = rubToKopecks(invoice.totalAmountRub || 0);
+			const invoiceTotalKop = rublesToKopecks(invoice.totalAmountRub || 0);
 
 			const invoiceItems: readonly Order804nFiscalReceiptItem[] =
 				invoice.items && invoice.items.length > 0
@@ -38,8 +38,8 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 							const priceRub = Number(it.priceRub) || 0;
 							const qty = Number(it.quantity) || 1;
 							const totalRub = priceRub * qty;
-							const priceKop = rubToKopecks(priceRub);
-							const totalKop = rubToKopecks(totalRub);
+							const priceKop = rublesToKopecks(priceRub);
+							const totalKop = rublesToKopecks(totalRub);
 
 							return {
 								id: it.id || `inv-item-${idx}`,

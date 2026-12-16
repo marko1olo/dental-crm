@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-	rubToKopecks,
-	kopecksToRub,
+	rublesToKopecks,
+	kopecksToRubles,
 	roundHalfEven,
 	distributeDiscountProportionally,
 	calculateMultiTenderAllocation,
@@ -390,8 +390,8 @@ describe("CHAOS AUDIT & DEFENSE: Financial Core, Split Payments & 54-FZ / SBP QR
 		let computedCode02Kop = 0;
 
 		for (const it of items) {
-			const unitKop = Math.max(0, rubToKopecks(it.priceRub));
-			const discKop = it.discountRub ? Math.max(0, rubToKopecks(it.discountRub)) : 0;
+			const unitKop = Math.max(0, rublesToKopecks(it.priceRub));
+			const discKop = it.discountRub ? Math.max(0, rublesToKopecks(it.discountRub)) : 0;
 			const effKop = Math.max(0, unitKop - discKop);
 			const lineKop = Math.round(effKop * it.quantity);
 			computedTotalKop += lineKop;

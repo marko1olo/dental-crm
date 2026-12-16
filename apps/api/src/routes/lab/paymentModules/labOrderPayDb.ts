@@ -1,4 +1,4 @@
-import { kopecksToRub, rubToKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { cashBoxes, cashExpenseReasons, cashOperations, labOrders } from "../../../db/schema.js";

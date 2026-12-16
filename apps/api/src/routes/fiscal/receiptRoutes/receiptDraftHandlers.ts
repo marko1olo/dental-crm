@@ -8,7 +8,7 @@ import {
 	type CreateFiscalReceiptPayloadOutput as CreateFiscalReceiptPayload,
 	basisPointsFromPercent,
 	createFiscalReceiptPayloadSchema,
-	kopecksToRub,
+	kopecksToRubles,
 	multiplyKopecks,
 	multiplyKopecksFractional,
 	parseKopecks,
@@ -113,7 +113,7 @@ export async function verifyAndEnforceCatalogPrices(
 				statusCode: 400,
 				response: {
 					error: "FiscalPriceSpoofingError",
-					message: `Обнаружена попытка необоснованного завышения цены услуги «${catalogItem.title}»: в каталоге ${kopecksToRub(catalogUnitPriceKop)} ₽/ед., передано ${item.amountKopecks} коп.`,
+					message: `Обнаружена попытка необоснованного завышения цены услуги «${catalogItem.title}»: в каталоге ${kopecksToRubles(catalogUnitPriceKop)} ₽/ед., передано ${item.amountKopecks} коп.`,
 					details: {
 						serviceId: sId,
 						serviceTitle: catalogItem.title,

@@ -1,5 +1,5 @@
 import React from "react";
-import { formatAmountInWordsRu, formatRubles } from "@dental/shared";
+import { formatAmountInWordsRu, formatCurrency } from "@dental/shared";
 import type { A4DocumentContractData } from "@dental/shared";
 import type { A4ClinicRequisites } from "./a4ClinicPatientDefaults";
 
@@ -87,7 +87,7 @@ export function ContractSheetPage1({
 				<p className="a4-p">
 					3.1. Предварительная ориентировочная стоимость услуг составляет:{" "}
 					<strong>
-						{formatRubles(contractData.estimatedTotalRub)} руб. (
+						{formatCurrency(contractData.estimatedTotalRub)} руб. (
 						{formatAmountInWordsRu(contractData.estimatedTotalRub)})
 					</strong>{" "}
 					в соответствии со сметой (раздел 4 настоящего Договора).

@@ -14,7 +14,7 @@ import {
 	createFiscalReceiptPayloadSchema,
 	fiscalRefundPayloadSchema,
 	kopecksToNumericString,
-	kopecksToRub,
+	kopecksToRubles,
 	parseKopecks,
 	verifyFiscalCompositeIdempotencyKey,
 } from "@dental/shared";

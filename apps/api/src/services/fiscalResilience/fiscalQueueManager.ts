@@ -16,7 +16,7 @@ import {
 	ffd12VatRateSchema,
 	type Ffd12TaxationSystem,
 	type Ffd12VatRate,
-	kopecksToRub,
+	kopecksToRubles,
 	rublesToKopecks,
 	taxDeductionCategorySchema,
 	type TaxDeductionCategory,
@@ -101,7 +101,7 @@ export class FiscalQueueManager {
 			typeof amountKopecks === "number" && Number.isFinite(amountKopecks)
 				? Math.round(amountKopecks)
 				: rublesToKopecks(amountRub ?? 0);
-		const resolvedAmountRub = kopecksToRub(totalKopecks);
+		const resolvedAmountRub = kopecksToRubles(totalKopecks);
 		const autoRetryToken = randomUUID();
 
 		const { payment, queueItem } = await withTenantWriteCtx(organizationId, async (tx) => {

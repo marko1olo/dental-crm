@@ -12,7 +12,7 @@ import {
 	expensePeriodicitySchema,
 	type ExpenseCategory,
 	type ExpenseRecord,
-	kopecksToRub,
+	kopecksToRubles,
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -446,7 +446,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				const effectiveRevenueKop = requestedRevenueKop > 0 ? requestedRevenueKop : monthRevenueKop;
 				const summary = calculateMonthlyExpensesSummary(filtered);
 				const profit = calculateNetProfitAndMargin(
-					kopecksToRub(effectiveRevenueKop),
+					kopecksToRubles(effectiveRevenueKop),
 					summary.totalExpensesRub,
 				);
 
@@ -634,7 +634,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 						entityId: id,
 						action: "delete_expense",
 						actorUserId,
-						reason: `Сторно расходной операции на сумму ${kopecksToRub(refundKop).toFixed(2)} руб. (${op.reasonText || "без описания"})${stornoOp ? ` [storno:${stornoOp.id}]` : ""}`,
+						reason: `Сторно расходной операции на сумму ${kopecksToRubles(refundKop).toFixed(2)} руб. (${op.reasonText || "без описания"})${stornoOp ? ` [storno:${stornoOp.id}]` : ""}`,
 					},
 					tx,
 				);

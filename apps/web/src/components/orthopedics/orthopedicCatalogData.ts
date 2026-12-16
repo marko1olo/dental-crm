@@ -6,7 +6,7 @@
  */
 
 import {
-	calculateMarginPercentFromKopecks,
+	calculateKopecksSharePercent,
 	DENTAL_LAB_CONSTRUCTIONS,
 	multiplyKopecks,
 	toExactKopecks,
@@ -319,7 +319,7 @@ export function calculateOrthopedicEconomics(presetId: string, count: number = 1
 		? grossPriceKopecks - totalCostsKopecks
 		: 0n;
 
-	const marginPercent = calculateMarginPercentFromKopecks(
+	const marginPercent = calculateKopecksSharePercent(
 		netMarginKopecks,
 		grossPriceKopecks,
 		0,

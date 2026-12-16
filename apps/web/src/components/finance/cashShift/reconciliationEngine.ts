@@ -2,7 +2,7 @@
  * reconciliationEngine.ts — Cash Shift Balances & Reconciliation Engine.
  * Mandate 8b: <= 120 lines. Integer kopeck math. Zero float errors.
  */
-import { type Kopecks, kopecksToRub, rubToKopecks } from "@dental/shared";
+import { type Kopecks, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import {
 	type CashDenominations,
 	type CashDiscrepancyReason,
@@ -24,12 +24,12 @@ export function calculateDenominationsTotalKopecks(d: CashDenominations): Kopeck
 	const c5 = (d.c5 || 0) * 500;
 	const c2 = (d.c2 || 0) * 200;
 	const c1 = (d.c1 || 0) * 100;
-	const coins = Math.max(0, rubToKopecks(d.coinsFractionalRub || 0));
+	const coins = Math.max(0, rublesToKopecks(d.coinsFractionalRub || 0));
 	return b5000 + b2000 + b1000 + b500 + b200 + b100 + b50 + c10 + c5 + c2 + c1 + coins;
 }
 
 export function calculateDenominationsTotalRub(d: CashDenominations): number {
-	return kopecksToRub(calculateDenominationsTotalKopecks(d));
+	return kopecksToRubles(calculateDenominationsTotalKopecks(d));
 }
 
 export interface CalculateCashShiftBalancesParams {
@@ -48,13 +48,13 @@ export interface CalculateCashShiftBalancesParams {
 }
 
 export function calculateCashShiftBalances(p: CalculateCashShiftBalancesParams): CashShiftReconciliationResult {
-	const initialKop = Math.max(0, rubToKopecks(p.initialChangeFundRub || 0));
+	const initialKop = Math.max(0, rublesToKopecks(p.initialChangeFundRub || 0));
 	let [cashInKop, cardInKop, sbpInKop, advInKop] = [0, 0, 0, 0];
 	let [cashRetKop, cardRetKop, sbpRetKop, advRetKop] = [0, 0, 0, 0];
 	let [manualInKop, manualOutKop, receiptsCount, returnsCount] = [0, 0, 0, 0];
 
 	for (const op of p.operations) {
-		const kop = op.amountKopecks !== undefined ? op.amountKopecks : rubToKopecks(op.amountRub);
+		const kop = op.amountKopecks !== undefined ? op.amountKopecks : rublesToKopecks(op.amountRub);
 		if (op.type === "patient_payment") {
 			receiptsCount++;
 			if (op.tenderType === "card") cardInKop = cardInKop + kop;
@@ -79,13 +79,13 @@ export function calculateCashShiftBalances(p: CalculateCashShiftBalancesParams):
 	const calcCashInDrawerKop = Math.max(0, totalInflowKop - totalOutflowKop);
 
 	const countedKop: Kopecks = p.denominations ? calculateDenominationsTotalKopecks(p.denominations)
-		: p.countedCashRub !== undefined ? Math.max(0, rubToKopecks(p.countedCashRub))
+		: p.countedCashRub !== undefined ? Math.max(0, rublesToKopecks(p.countedCashRub))
 		: calcCashInDrawerKop;
 
 	const diffKop = countedKop - calcCashInDrawerKop;
 	const status: "balanced" | "surplus" | "shortage" = diffKop > 0 ? "surplus" : diffKop < 0 ? "shortage" : "balanced";
 	const resolvedReason: CashDiscrepancyReason = status === "balanced" ? "exact_match" : (p.discrepancyReason || "other");
-	const retainedKop = Math.min(countedKop, Math.max(0, rubToKopecks(p.retainedChangeFundRub || 0)));
+	const retainedKop = Math.min(countedKop, Math.max(0, rublesToKopecks(p.retainedChangeFundRub || 0)));
 	const encashmentKop = Math.max(0, countedKop - retainedKop);
 
 	const closedAtIso = p.closedAtIso || new Date().toISOString();
@@ -97,17 +97,17 @@ export function calculateCashShiftBalances(p: CalculateCashShiftBalancesParams):
 	const hoursRemainingUntil24h = Math.round(Math.max(0, 86400000 - durationMs) / 360000) / 10;
 
 	const tenders: CashShiftTendersBreakdown = {
-		cashIncomeRub: kopecksToRub(cashInKop), cashIncomeKopecks: cashInKop,
-		cardIncomeRub: kopecksToRub(cardInKop), cardIncomeKopecks: cardInKop,
-		sbpIncomeRub: kopecksToRub(sbpInKop), sbpIncomeKopecks: sbpInKop,
-		advanceOffsetIncomeRub: kopecksToRub(advInKop), advanceOffsetIncomeKopecks: advInKop,
-		totalGrossIncomeRub: kopecksToRub(totalGrossKop), totalGrossIncomeKopecks: totalGrossKop,
-		cashReturnRub: kopecksToRub(cashRetKop), cashReturnKopecks: cashRetKop,
-		cardReturnRub: kopecksToRub(cardRetKop), cardReturnKopecks: cardRetKop,
-		sbpReturnRub: kopecksToRub(sbpRetKop), sbpReturnKopecks: sbpRetKop,
-		advanceOffsetReturnRub: kopecksToRub(advRetKop), advanceOffsetReturnKopecks: advRetKop,
-		totalReturnsRub: kopecksToRub(totalRetKop), totalReturnsKopecks: totalRetKop,
-		netRevenueRub: kopecksToRub(netRevKop), netRevenueKopecks: netRevKop,
+		cashIncomeRub: kopecksToRubles(cashInKop), cashIncomeKopecks: cashInKop,
+		cardIncomeRub: kopecksToRubles(cardInKop), cardIncomeKopecks: cardInKop,
+		sbpIncomeRub: kopecksToRubles(sbpInKop), sbpIncomeKopecks: sbpInKop,
+		advanceOffsetIncomeRub: kopecksToRubles(advInKop), advanceOffsetIncomeKopecks: advInKop,
+		totalGrossIncomeRub: kopecksToRubles(totalGrossKop), totalGrossIncomeKopecks: totalGrossKop,
+		cashReturnRub: kopecksToRubles(cashRetKop), cashReturnKopecks: cashRetKop,
+		cardReturnRub: kopecksToRubles(cardRetKop), cardReturnKopecks: cardRetKop,
+		sbpReturnRub: kopecksToRubles(sbpRetKop), sbpReturnKopecks: sbpRetKop,
+		advanceOffsetReturnRub: kopecksToRubles(advRetKop), advanceOffsetReturnKopecks: advRetKop,
+		totalReturnsRub: kopecksToRubles(totalRetKop), totalReturnsKopecks: totalRetKop,
+		netRevenueRub: kopecksToRubles(netRevKop), netRevenueKopecks: netRevKop,
 	};
 
 	let ftsWarningMessage: string | undefined;
@@ -120,17 +120,17 @@ export function calculateCashShiftBalances(p: CalculateCashShiftBalancesParams):
 	return {
 		shiftNumber: p.shiftNumber, openedAtIso: p.openedAtIso, closedAtIso,
 		cashierFullName: p.cashierFullName, cashierInn: p.cashierInn,
-		initialChangeFundRub: kopecksToRub(initialKop), initialChangeFundKopecks: initialKop,
-		totalCashInflowRub: kopecksToRub(totalInflowKop), totalCashInflowKopecks: totalInflowKop,
-		totalCashOutflowRub: kopecksToRub(totalOutflowKop), totalCashOutflowKopecks: totalOutflowKop,
-		calculatedCashInDrawerRub: kopecksToRub(calcCashInDrawerKop), calculatedCashInDrawerKopecks: calcCashInDrawerKop,
-		countedCashInDrawerRub: kopecksToRub(countedKop), countedCashInDrawerKopecks: countedKop,
-		differenceRub: kopecksToRub(diffKop), differenceKopecks: diffKop,
+		initialChangeFundRub: kopecksToRubles(initialKop), initialChangeFundKopecks: initialKop,
+		totalCashInflowRub: kopecksToRubles(totalInflowKop), totalCashInflowKopecks: totalInflowKop,
+		totalCashOutflowRub: kopecksToRubles(totalOutflowKop), totalCashOutflowKopecks: totalOutflowKop,
+		calculatedCashInDrawerRub: kopecksToRubles(calcCashInDrawerKop), calculatedCashInDrawerKopecks: calcCashInDrawerKop,
+		countedCashInDrawerRub: kopecksToRubles(countedKop), countedCashInDrawerKopecks: countedKop,
+		differenceRub: kopecksToRubles(diffKop), differenceKopecks: diffKop,
 		status, discrepancyReason: resolvedReason,
 		discrepancyReasonLabel: CASH_DISCREPANCY_REASON_LABELS[resolvedReason] || "Расхождение",
 		cashierExplanation: p.cashierExplanation, isExplanationRequired: status !== "balanced",
-		retainedNextShiftChangeFundRub: kopecksToRub(retainedKop), retainedNextShiftChangeFundKopecks: retainedKop,
-		encashmentAmountRub: kopecksToRub(encashmentKop), encashmentAmountKopecks: encashmentKop,
+		retainedNextShiftChangeFundRub: kopecksToRubles(retainedKop), retainedNextShiftChangeFundKopecks: retainedKop,
+		encashmentAmountRub: kopecksToRubles(encashmentKop), encashmentAmountKopecks: encashmentKop,
 		tenders, totalOperationsCount: p.operations.length, receiptsCount, returnsCount,
 		isShiftDurationExceeded24h, isShiftDurationWarning20h,
 		shiftDurationHours: Math.round(durationMs / 360000) / 10, shiftDurationFormatted, hoursRemainingUntil24h,

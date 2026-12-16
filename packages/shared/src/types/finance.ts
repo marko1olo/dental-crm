@@ -58,8 +58,8 @@ export type {
 
 // ─── 4. KOPECKS ARITHMETIC ──────────────────────────────────────────────────
 export {
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 } from "../fiscal/kopecksArithmetic.js";
 
 export { formatKopecksRu, parseKopecks } from "../money.js";

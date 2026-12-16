@@ -8,7 +8,7 @@
  * 4. Automatic reconciliation between Banking Registry (Acquiring/SBP) and Fiscal Z-Reports.
  */
 
-import { kopecksToNumericString, kopecksToRub, rubToKopecks } from "../kopecksArithmetic.js";
+import { kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "../kopecksArithmetic.js";
 import { computePayloadHash } from "../../sync/hashing.js";
 import { generateFiscalBatchId } from "../../utils/idGenerators.js";
 import type {
@@ -37,17 +37,17 @@ export function computeItemSignature(item: OfflineQueueFiscalItem): string {
 		operationType: item.operationType,
 		items: item.items.map((it) => ({
 			name: it.name.trim(),
-			priceKopecks: rubToKopecks(it.priceRub),
+			priceKopecks: rublesToKopecks(it.priceRub),
 			quantity: it.quantity ?? 1,
-			discountKopecks: it.discountRub ? rubToKopecks(it.discountRub) : 0,
+			discountKopecks: it.discountRub ? rublesToKopecks(it.discountRub) : 0,
 		})),
 		tenders: {
-			cashKopecks: item.tenders.cashRub ? rubToKopecks(item.tenders.cashRub) : 0,
-			cardKopecks: item.tenders.cardRub ? rubToKopecks(item.tenders.cardRub) : 0,
-			sbpKopecks: item.tenders.sbpRub ? rubToKopecks(item.tenders.sbpRub) : 0,
-			advanceKopecks: item.tenders.advanceOffsetRub ? rubToKopecks(item.tenders.advanceOffsetRub) : 0,
-			creditKopecks: item.tenders.creditPostpaymentRub ? rubToKopecks(item.tenders.creditPostpaymentRub) : 0,
-			certificateKopecks: item.tenders.certificateRub ? rubToKopecks(item.tenders.certificateRub) : 0,
+			cashKopecks: item.tenders.cashRub ? rublesToKopecks(item.tenders.cashRub) : 0,
+			cardKopecks: item.tenders.cardRub ? rublesToKopecks(item.tenders.cardRub) : 0,
+			sbpKopecks: item.tenders.sbpRub ? rublesToKopecks(item.tenders.sbpRub) : 0,
+			advanceKopecks: item.tenders.advanceOffsetRub ? rublesToKopecks(item.tenders.advanceOffsetRub) : 0,
+			creditKopecks: item.tenders.creditPostpaymentRub ? rublesToKopecks(item.tenders.creditPostpaymentRub) : 0,
+			certificateKopecks: item.tenders.certificateRub ? rublesToKopecks(item.tenders.certificateRub) : 0,
 		},
 	};
 	return computePayloadHash(canonicalPayload);
@@ -224,20 +224,20 @@ export function processOfflineFiscalBatch(
 			let itemLinesGrossKop = 0;
 			let itemLinesDiscountKop = 0;
 			for (const it of item.items) {
-				const priceKop = rubToKopecks(it.priceRub);
+				const priceKop = rublesToKopecks(it.priceRub);
 				const qty = it.quantity ?? 1;
-				const discKop = it.discountRub ? rubToKopecks(it.discountRub) : 0;
+				const discKop = it.discountRub ? rublesToKopecks(it.discountRub) : 0;
 				itemLinesGrossKop += priceKop * qty;
 				itemLinesDiscountKop += discKop;
 			}
 			const totalNetKop = Math.max(0, itemLinesGrossKop - itemLinesDiscountKop);
 
-			const cashKop = item.tenders.cashRub ? rubToKopecks(item.tenders.cashRub) : 0;
-			const cardKop = item.tenders.cardRub ? rubToKopecks(item.tenders.cardRub) : 0;
-			const sbpKop = item.tenders.sbpRub ? rubToKopecks(item.tenders.sbpRub) : 0;
-			const advanceKop = item.tenders.advanceOffsetRub ? rubToKopecks(item.tenders.advanceOffsetRub) : 0;
-			const creditKop = item.tenders.creditPostpaymentRub ? rubToKopecks(item.tenders.creditPostpaymentRub) : 0;
-			const certKop = item.tenders.certificateRub ? rubToKopecks(item.tenders.certificateRub) : 0;
+			const cashKop = item.tenders.cashRub ? rublesToKopecks(item.tenders.cashRub) : 0;
+			const cardKop = item.tenders.cardRub ? rublesToKopecks(item.tenders.cardRub) : 0;
+			const sbpKop = item.tenders.sbpRub ? rublesToKopecks(item.tenders.sbpRub) : 0;
+			const advanceKop = item.tenders.advanceOffsetRub ? rublesToKopecks(item.tenders.advanceOffsetRub) : 0;
+			const creditKop = item.tenders.creditPostpaymentRub ? rublesToKopecks(item.tenders.creditPostpaymentRub) : 0;
+			const certKop = item.tenders.certificateRub ? rublesToKopecks(item.tenders.certificateRub) : 0;
 			const electronicTotalKop = cardKop + sbpKop;
 
 			const totalReceiptKop = cashKop + electronicTotalKop + advanceKop + creditKop + certKop > 0
@@ -267,21 +267,21 @@ export function processOfflineFiscalBatch(
 				receiptNumberInShift,
 				issuedAtIso: item.timestampIso,
 				operationType: item.operationType,
-				totalRub: kopecksToRub(totalReceiptKop),
+				totalRub: kopecksToRubles(totalReceiptKop),
 				totalKopecks: totalReceiptKop,
-				cashRub: kopecksToRub(cashKop),
+				cashRub: kopecksToRubles(cashKop),
 				cashKopecks: cashKop,
-				cardRub: kopecksToRub(cardKop),
+				cardRub: kopecksToRubles(cardKop),
 				cardKopecks: cardKop,
-				sbpRub: kopecksToRub(sbpKop),
+				sbpRub: kopecksToRubles(sbpKop),
 				sbpKopecks: sbpKop,
-				electronicTotalRub: kopecksToRub(electronicTotalKop),
+				electronicTotalRub: kopecksToRubles(electronicTotalKop),
 				electronicTotalKopecks: electronicTotalKop,
-				advanceOffsetRub: kopecksToRub(advanceKop),
+				advanceOffsetRub: kopecksToRubles(advanceKop),
 				advanceOffsetKopecks: advanceKop,
-				creditPostpaymentRub: kopecksToRub(creditKop),
+				creditPostpaymentRub: kopecksToRubles(creditKop),
 				creditPostpaymentKopecks: creditKop,
-				certificateRub: kopecksToRub(certKop),
+				certificateRub: kopecksToRubles(certKop),
 				certificateKopecks: certKop,
 				fnsQrString,
 				idempotencyKey: item.idempotencyKey ?? `${item.id}#${signature}`,
@@ -353,17 +353,17 @@ export function processOfflineFiscalBatch(
 		duplicateCount: skippedDuplicates.length,
 		failedCount: failedRecords.length,
 		totalGrossKopecks: totalGrossKop,
-		totalGrossRub: kopecksToRub(totalGrossKop),
+		totalGrossRub: kopecksToRubles(totalGrossKop),
 		totalNetKopecks: totalNetKop,
-		totalNetRub: kopecksToRub(totalNetKop),
+		totalNetRub: kopecksToRubles(totalNetKop),
 		totalCashKopecks: totalCashKop,
-		totalCashRub: kopecksToRub(totalCashKop),
+		totalCashRub: kopecksToRubles(totalCashKop),
 		totalElectronicKopecks: totalElectronicKop,
-		totalElectronicRub: kopecksToRub(totalElectronicKop),
+		totalElectronicRub: kopecksToRubles(totalElectronicKop),
 		totalAdvanceOffsetKopecks: totalAdvanceOffsetKop,
-		totalAdvanceOffsetRub: kopecksToRub(totalAdvanceOffsetKop),
+		totalAdvanceOffsetRub: kopecksToRubles(totalAdvanceOffsetKop),
 		totalCertificateKopecks: totalCertKop,
-		totalCertificateRub: kopecksToRub(totalCertKop),
+		totalCertificateRub: kopecksToRubles(totalCertKop),
 		shifts: batchShifts,
 		processedReceipts: allProcessedReceipts,
 		skippedDuplicates,

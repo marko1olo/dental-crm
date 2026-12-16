@@ -3,7 +3,7 @@ import http from "node:http";
 import { afterEach, describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { rubToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared";
 import { triggerWorkstationSelfHeal } from "../../../../hooks/useHardwareSettings.js";
 import { WorkstationPassportAndSelfHealCard } from "../WorkstationPassportAndSelfHealCard.js";
 import {
@@ -466,7 +466,7 @@ describe("Wave H2-Delta -> H6 Hardware, Photo QR, Payment Saga & Autoclave UI (6
 					clientMutationId: "88888888-8888-4888-8888-888888888888",
 					operationKind: "sale",
 					paymentChannel: "pos_sb_pilot",
-					amountKopecks: rubToKopecks(2450),
+					amountKopecks: rublesToKopecks(2450),
 					state,
 					providerOrderId: null,
 					qrcId: null,
@@ -556,7 +556,7 @@ describe("Wave H2-Delta -> H6 Hardware, Photo QR, Payment Saga & Autoclave UI (6
 					clientMutationId: "88888888-8888-4888-8888-888888888888",
 					operationKind: "sale",
 					paymentChannel: "pos_sb_pilot",
-					amountKopecks: rubToKopecks(2450),
+					amountKopecks: rublesToKopecks(2450),
 					purpose: "Тест саги",
 				});
 				assert.equal(initRes.saga.state, "TERMINAL_PENDING");

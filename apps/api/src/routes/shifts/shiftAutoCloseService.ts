@@ -8,7 +8,7 @@
  */
 
 import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
-import { kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -186,7 +186,7 @@ export async function checkAndAutoCloseExpiredShifts(
 			shift,
 			box,
 			{
-				countedCashRub: box?.type === "main" ? undefined : kopecksToRub(closingBalKop),
+				countedCashRub: box?.type === "main" ? undefined : kopecksToRubles(closingBalKop),
 			},
 			shift.openedByUserId,
 			now,

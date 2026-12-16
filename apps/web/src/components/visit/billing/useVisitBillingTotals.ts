@@ -5,7 +5,7 @@
  */
 
 import { useMemo } from "react";
-import { calculatePercentDiscountKopecks, kopecksToRub, rubToKopecks } from "@dental/shared";
+import { calculatePercentDiscountKopecks, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import type { VisitBillingServiceItem, VisitBillingTotals } from "../visitBillingTypes.js";
 
 export function useVisitBillingTotals(
@@ -18,7 +18,7 @@ export function useVisitBillingTotals(
 		let totalItemDiscountKop = 0;
 
 		for (const item of services) {
-			const itemGrossKop = rubToKopecks(item.unitPriceRub) * item.quantity;
+			const itemGrossKop = rublesToKopecks(item.unitPriceRub) * item.quantity;
 			totalGrossKop += itemGrossKop;
 
 			if (item.isWarranty || (item.discountPercent !== undefined && item.discountPercent >= 100)) {
@@ -27,7 +27,7 @@ export function useVisitBillingTotals(
 				const discKop = calculatePercentDiscountKopecks(itemGrossKop, item.discountPercent);
 				totalItemDiscountKop += Math.min(itemGrossKop, discKop);
 			} else if (item.discountRub !== undefined && item.discountRub > 0) {
-				totalItemDiscountKop += Math.min(itemGrossKop, rubToKopecks(item.discountRub));
+				totalItemDiscountKop += Math.min(itemGrossKop, rublesToKopecks(item.discountRub));
 			}
 		}
 
@@ -43,9 +43,9 @@ export function useVisitBillingTotals(
 			netKop = Math.max(0, netKop - additionalDiscKop);
 		}
 
-		const rawTotalRub = kopecksToRub(totalGrossKop);
-		const discountRub = kopecksToRub(finalDiscountKop);
-		const totalDueRub = kopecksToRub(netKop);
+		const rawTotalRub = kopecksToRubles(totalGrossKop);
+		const discountRub = kopecksToRubles(finalDiscountKop);
+		const totalDueRub = kopecksToRubles(netKop);
 		const effectiveDiscountPercent =
 			totalGrossKop > 0 ? Number(((finalDiscountKop / totalGrossKop) * 100).toFixed(1)) : 0;
 

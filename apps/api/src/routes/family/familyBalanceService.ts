@@ -1,4 +1,4 @@
-import { kopecksToNumericString, kopecksToRub, parseKopecks } from "@dental/shared";
+import { kopecksToNumericString, kopecksToRubles, parseKopecks } from "@dental/shared";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -132,7 +132,7 @@ export async function getFamilyHistoryRecords(
 				id: p.id,
 				date: p.createdAt ? p.createdAt.toISOString() : new Date().toISOString(),
 				operationType,
-				amountRub: kopecksToRub(amountKop),
+				amountRub: kopecksToRubles(amountKop),
 				amountKopecks: amountKop,
 				payerPatientId: isTopup ? p.patientId : family.headPatientId || p.patientId,
 				payerName: isTopup ? patientName : headName,

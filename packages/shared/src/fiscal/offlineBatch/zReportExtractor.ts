@@ -7,7 +7,7 @@
  */
 
 import type { Ffd12OperationType } from "../ffd12Types.js";
-import { kopecksToRub } from "../kopecksArithmetic.js";
+import { kopecksToRubles } from "../kopecksArithmetic.js";
 import { computePayloadHash } from "../../sync/hashing.js";
 import type {
 	FiscalShiftZReportData,
@@ -179,32 +179,32 @@ export function compileShiftZReport(
 		totalReceiptsCount: receipts.length,
 		incomeCount,
 		incomeTotalKopecks: incomeTotalKop,
-		incomeTotalRub: kopecksToRub(incomeTotalKop),
+		incomeTotalRub: kopecksToRubles(incomeTotalKop),
 		incomeCashKopecks: incomeCashKop,
-		incomeCashRub: kopecksToRub(incomeCashKop),
+		incomeCashRub: kopecksToRubles(incomeCashKop),
 		incomeElectronicKopecks: incomeElectronicKop,
-		incomeElectronicRub: kopecksToRub(incomeElectronicKop),
+		incomeElectronicRub: kopecksToRubles(incomeElectronicKop),
 		incomeCardKopecks: incomeCardKop,
-		incomeCardRub: kopecksToRub(incomeCardKop),
+		incomeCardRub: kopecksToRubles(incomeCardKop),
 		incomeSbpKopecks: incomeSbpKop,
-		incomeSbpRub: kopecksToRub(incomeSbpKop),
+		incomeSbpRub: kopecksToRubles(incomeSbpKop),
 		incomeAdvanceOffsetKopecks: incomeAdvanceKop,
-		incomeAdvanceOffsetRub: kopecksToRub(incomeAdvanceKop),
+		incomeAdvanceOffsetRub: kopecksToRubles(incomeAdvanceKop),
 
 		incomeReturnCount: returnCount,
 		incomeReturnTotalKopecks: returnTotalKop,
-		incomeReturnTotalRub: kopecksToRub(returnTotalKop),
+		incomeReturnTotalRub: kopecksToRubles(returnTotalKop),
 		incomeReturnCashKopecks: returnCashKop,
-		incomeReturnCashRub: kopecksToRub(returnCashKop),
+		incomeReturnCashRub: kopecksToRubles(returnCashKop),
 		incomeReturnElectronicKopecks: returnElectronicKop,
-		incomeReturnElectronicRub: kopecksToRub(returnElectronicKop),
+		incomeReturnElectronicRub: kopecksToRubles(returnElectronicKop),
 		incomeReturnAdvanceOffsetKopecks: returnAdvanceKop,
-		incomeReturnAdvanceOffsetRub: kopecksToRub(returnAdvanceKop),
+		incomeReturnAdvanceOffsetRub: kopecksToRubles(returnAdvanceKop),
 
 		netRevenueKopecks: netRevenueKop,
-		netRevenueRub: kopecksToRub(netRevenueKop),
+		netRevenueRub: kopecksToRubles(netRevenueKop),
 		cashInDrawerKopecks: cashInDrawerKop,
-		cashInDrawerRub: kopecksToRub(cashInDrawerKop),
+		cashInDrawerRub: kopecksToRubles(cashInDrawerKop),
 		isBalanced: incomeTotalKop - returnTotalKop === netRevenueKop,
 		zReportDocNumber: docNumber,
 		zReportFiscalSign: zReportSign,

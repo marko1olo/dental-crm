@@ -1,7 +1,7 @@
 import React from "react";
 import { Check } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
-import { formatKopecksToRubExact } from "../roadmapPriceHelpers.js";
+import { formatKopecksPlainGroupedRu } from "../roadmapPriceHelpers.js";
 import type { RoadmapStageData } from "../types.js";
 
 interface TableProps {
@@ -42,7 +42,7 @@ export const RoadmapStageProceduresTable: React.FC<TableProps> = ({ stage }) => 
 							</div>
 
 							<div className="roadmap-proc-price">
-								{formatKopecksToRubExact(lineKopecks)} ₽
+								{formatKopecksPlainGroupedRu(lineKopecks)} ₽
 							</div>
 						</div>
 					);

@@ -18,7 +18,7 @@ import {
 	isValidFdiToothNumber,
 	patientAdministrativeProfileBaseSchema,
 	resolveEnvelopeSchemaVersion,
-	rubToKopecks,
+	rublesToKopecks,
 } from "@dental/shared";
 import { sanitizeZodIssuesToFieldErrors, type ApiFieldIssue } from "@dental/shared/errors";
 import { z } from "zod";
@@ -681,7 +681,7 @@ function upcastPaymentV1ToV2(payload: Readonly<Record<string, unknown>>): Record
 		} else {
 			const legacyRub = toFiniteNumber(next.amountRub ?? next.totalRub);
 			if (legacyRub !== null) {
-				next.amountKopecks = rubToKopecks(legacyRub);
+				next.amountKopecks = rublesToKopecks(legacyRub);
 			}
 		}
 	}
@@ -771,7 +771,7 @@ function upcastPatientInvoiceV1ToV2(
 				next.totalAmountRub ?? next.totalRub ?? next.amountRub,
 			);
 			if (legacyRub !== null) {
-				next.totalPriceKopecks = rubToKopecks(legacyRub);
+				next.totalPriceKopecks = rublesToKopecks(legacyRub);
 			}
 		}
 	}
@@ -818,7 +818,7 @@ function upcastTreatmentItemV1ToV2(
 	if (next.priceKopecks === undefined) {
 		const legacyRub = toFiniteNumber(next.priceRub);
 		if (legacyRub !== null) {
-			next.priceKopecks = rubToKopecks(legacyRub);
+			next.priceKopecks = rublesToKopecks(legacyRub);
 		}
 	}
 	delete next.priceRub;
@@ -826,7 +826,7 @@ function upcastTreatmentItemV1ToV2(
 	if (next.unitPriceKopecks === undefined) {
 		const legacyUnitRub = toFiniteNumber(next.unitPriceRub);
 		if (legacyUnitRub !== null) {
-			next.unitPriceKopecks = rubToKopecks(legacyUnitRub);
+			next.unitPriceKopecks = rublesToKopecks(legacyUnitRub);
 		}
 	}
 	delete next.unitPriceRub;
@@ -834,7 +834,7 @@ function upcastTreatmentItemV1ToV2(
 	if (next.discountKopecks === undefined) {
 		const legacyDiscRub = toFiniteNumber(next.discountRub);
 		if (legacyDiscRub !== null) {
-			next.discountKopecks = rubToKopecks(legacyDiscRub);
+			next.discountKopecks = rublesToKopecks(legacyDiscRub);
 		}
 	}
 	delete next.discountRub;

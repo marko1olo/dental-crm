@@ -10,7 +10,7 @@
  */
 
 import { escapeXml } from "../cda/c14n.js";
-import { kopecksToRub } from "./kopecksArithmetic.js";
+import { kopecksToRubles } from "./kopecksArithmetic.js";
 import {
 	calculateTaxDeductionSummary,
 	extractTaxYearFromDate,
@@ -216,15 +216,15 @@ export function generateFamilyTaxDeductionBatch(
 	return {
 		batch,
 		summaries,
-		grandTotalRub: kopecksToRub(grandTotalKop),
+		grandTotalRub: kopecksToRubles(grandTotalKop),
 		grandTotalKopecks: grandTotalKop,
-		grandTotalCode01Rub: kopecksToRub(grandTotalCode01Kop),
+		grandTotalCode01Rub: kopecksToRubles(grandTotalCode01Kop),
 		grandTotalCode01Kopecks: grandTotalCode01Kop,
-		grandTotalCode02Rub: kopecksToRub(grandTotalCode02Kop),
+		grandTotalCode02Rub: kopecksToRubles(grandTotalCode02Kop),
 		grandTotalCode02Kopecks: grandTotalCode02Kop,
-		grandTotalRefund13Rub: kopecksToRub(grandTotalRefund13Kop),
+		grandTotalRefund13Rub: kopecksToRubles(grandTotalRefund13Kop),
 		grandTotalRefund13Kopecks: grandTotalRefund13Kop,
-		grandTotalRefund15Rub: kopecksToRub(grandTotalRefund15Kop),
+		grandTotalRefund15Rub: kopecksToRubles(grandTotalRefund15Kop),
 		grandTotalRefund15Kopecks: grandTotalRefund15Kop,
 		certificatesCount: certificates.length,
 		totalPaymentsCount,

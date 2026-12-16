@@ -24,8 +24,8 @@ import {
 import {
 	calculateVatKopecks,
 	kopecksToNumericString,
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 } from "./kopecksArithmetic.js";
 import { isNonMedicalGood } from "../documents/ndflXmlGenerator.js";
 
@@ -319,7 +319,7 @@ export interface GiftCertificateRedemptionResult {
 export function calculateGiftCertificateRedemption(
 	params: GiftCertificateRedemptionParams,
 ): GiftCertificateRedemptionResult {
-	const nominalKopecks = Math.max(0, rubToKopecks(params.nominalRub));
+	const nominalKopecks = Math.max(0, rublesToKopecks(params.nominalRub));
 	const billTotal = Math.max(0, Math.round(params.billTotalKopecks));
 	const alreadyOffset = Math.max(0, Math.round(params.alreadyOffsetKopecks || 0));
 	const unallocatedBillKopecks = Math.max(0, billTotal - alreadyOffset);
@@ -332,13 +332,13 @@ export function calculateGiftCertificateRedemption(
 	return {
 		certificateNumber: params.certificateNumber?.trim() || `CERT-${params.nominalRub}`,
 		nominalKopecks,
-		nominalRub: kopecksToRub(nominalKopecks),
+		nominalRub: kopecksToRubles(nominalKopecks),
 		appliedKopecks,
-		appliedRub: kopecksToRub(appliedKopecks),
+		appliedRub: kopecksToRubles(appliedKopecks),
 		remainingBalanceKopecks,
-		remainingBalanceRub: kopecksToRub(remainingBalanceKopecks),
+		remainingBalanceRub: kopecksToRubles(remainingBalanceKopecks),
 		remainingDueKopecks,
-		remainingDueRub: kopecksToRub(remainingDueKopecks),
+		remainingDueRub: kopecksToRubles(remainingDueKopecks),
 		tag1215AdvanceKopecks: appliedKopecks,
 	};
 }
@@ -504,8 +504,8 @@ export function calculateMixedFiscalReceipt(params: {
 
 	for (const rawItem of params.items) {
 		const qty = Math.max(1, rawItem.quantity || 1);
-		const unitPriceKop = rubToKopecks(rawItem.priceRub);
-		const discountKop = rawItem.discountRub ? rubToKopecks(rawItem.discountRub) : 0;
+		const unitPriceKop = rublesToKopecks(rawItem.priceRub);
+		const discountKop = rawItem.discountRub ? rublesToKopecks(rawItem.discountRub) : 0;
 		const grossKop = unitPriceKop * qty;
 		const netKop = Math.max(0, grossKop - discountKop);
 
@@ -581,20 +581,20 @@ export function calculateMixedFiscalReceipt(params: {
 			code804n: rawItem.code804n || undefined,
 			toothNumber: rawItem.toothNumber,
 			quantity: qty,
-			unitPriceRub: kopecksToRub(unitPriceKop),
+			unitPriceRub: kopecksToRubles(unitPriceKop),
 			unitPriceKopecks: unitPriceKop,
-			discountRub: kopecksToRub(discountKop),
+			discountRub: kopecksToRubles(discountKop),
 			discountKopecks: discountKop,
 			grossKopecks: grossKop,
-			grossRub: kopecksToRub(grossKop),
+			grossRub: kopecksToRubles(grossKop),
 			amountKopecks: netKop,
-			amountRub: kopecksToRub(netKop),
+			amountRub: kopecksToRubles(netKop),
 			tag1212_paymentSubject: tag1212,
 			paymentSubject,
 			tag1199_vatRate: tag1199,
 			vatRate,
 			vatKopecks: itemVatKopecks,
-			vatRub: kopecksToRub(itemVatKopecks),
+			vatRub: kopecksToRubles(itemVatKopecks),
 			isRetail: isRetail && !isCertificate,
 			isMarkedItem: Boolean(rawItem.markingCode),
 			markingCode: rawItem.markingCode || undefined,
@@ -608,15 +608,15 @@ export function calculateMixedFiscalReceipt(params: {
 
 	const totals: MixedFiscalReceiptTotals = {
 		totalKopecks,
-		totalRub: kopecksToRub(totalKopecks),
+		totalRub: kopecksToRubles(totalKopecks),
 		medicalServicesKopecks,
-		medicalServicesRub: kopecksToRub(medicalServicesKopecks),
+		medicalServicesRub: kopecksToRubles(medicalServicesKopecks),
 		retailGoodsKopecks,
-		retailGoodsRub: kopecksToRub(retailGoodsKopecks),
+		retailGoodsRub: kopecksToRubles(retailGoodsKopecks),
 		vat20Kopecks,
-		vat20Rub: kopecksToRub(vat20Kopecks),
+		vat20Rub: kopecksToRubles(vat20Kopecks),
 		vatNoneKopecks,
-		vatNoneRub: kopecksToRub(vatNoneKopecks),
+		vatNoneRub: kopecksToRubles(vatNoneKopecks),
 		hasMixedItems: hasMixed,
 		hasMedicalServices: hasMedical,
 		hasRetailGoods: hasRetail,
@@ -627,12 +627,12 @@ export function calculateMixedFiscalReceipt(params: {
 
 	// ── Расчет способов оплаты (Tenders) ───────────────────────────────────────
 	const tendersInput = params.tenders || {};
-	const cashKop = tendersInput.cashRub !== undefined ? rubToKopecks(tendersInput.cashRub) : 0;
-	const cardKop = tendersInput.cardRub !== undefined ? rubToKopecks(tendersInput.cardRub) : 0;
-	const sbpKop = tendersInput.sbpRub !== undefined ? rubToKopecks(tendersInput.sbpRub) : 0;
-	const depositKop = tendersInput.depositRub !== undefined ? rubToKopecks(tendersInput.depositRub) : 0;
-	const familyKop = tendersInput.familyWalletRub !== undefined ? rubToKopecks(tendersInput.familyWalletRub) : 0;
-	const certKop = tendersInput.certificateRub !== undefined ? rubToKopecks(tendersInput.certificateRub) : 0;
+	const cashKop = tendersInput.cashRub !== undefined ? rublesToKopecks(tendersInput.cashRub) : 0;
+	const cardKop = tendersInput.cardRub !== undefined ? rublesToKopecks(tendersInput.cardRub) : 0;
+	const sbpKop = tendersInput.sbpRub !== undefined ? rublesToKopecks(tendersInput.sbpRub) : 0;
+	const depositKop = tendersInput.depositRub !== undefined ? rublesToKopecks(tendersInput.depositRub) : 0;
+	const familyKop = tendersInput.familyWalletRub !== undefined ? rublesToKopecks(tendersInput.familyWalletRub) : 0;
+	const certKop = tendersInput.certificateRub !== undefined ? rublesToKopecks(tendersInput.certificateRub) : 0;
 
 	// Списание подарочного сертификата и депозита — 54-ФЗ Тег 1215 (Зачет аванса)
 	const tag1215AdvanceKop = depositKop + familyKop + certKop;
@@ -644,35 +644,35 @@ export function calculateMixedFiscalReceipt(params: {
 
 	const receivedCashKop =
 		tendersInput.receivedCashRub !== undefined
-			? rubToKopecks(tendersInput.receivedCashRub)
+			? rublesToKopecks(tendersInput.receivedCashRub)
 			: cashKop;
 	const changeKop = Math.max(0, receivedCashKop - cashKop);
 
 	const tenders: MixedReceiptTendersResult = {
 		cashKopecks: cashKop,
-		cashRub: kopecksToRub(cashKop),
+		cashRub: kopecksToRubles(cashKop),
 		receivedCashKopecks: receivedCashKop,
-		receivedCashRub: kopecksToRub(receivedCashKop),
+		receivedCashRub: kopecksToRubles(receivedCashKop),
 		changeKopecks: changeKop,
-		changeRub: kopecksToRub(changeKop),
+		changeRub: kopecksToRubles(changeKop),
 		cardKopecks: cardKop,
-		cardRub: kopecksToRub(cardKop),
+		cardRub: kopecksToRubles(cardKop),
 		sbpKopecks: sbpKop,
-		sbpRub: kopecksToRub(sbpKop),
+		sbpRub: kopecksToRubles(sbpKop),
 		totalElectronicKopecks: tag1081ElectronicKop,
-		totalElectronicRub: kopecksToRub(tag1081ElectronicKop),
+		totalElectronicRub: kopecksToRubles(tag1081ElectronicKop),
 		depositKopecks: depositKop,
-		depositRub: kopecksToRub(depositKop),
+		depositRub: kopecksToRubles(depositKop),
 		familyWalletKopecks: familyKop,
-		familyWalletRub: kopecksToRub(familyKop),
+		familyWalletRub: kopecksToRubles(familyKop),
 		certificateKopecks: certKop,
-		certificateRub: kopecksToRub(certKop),
+		certificateRub: kopecksToRubles(certKop),
 		tag1215AdvanceOffsetKopecks: tag1215AdvanceKop,
-		tag1215AdvanceOffsetRub: kopecksToRub(tag1215AdvanceKop),
+		tag1215AdvanceOffsetRub: kopecksToRubles(tag1215AdvanceKop),
 		totalAllocatedKopecks: totalAllocatedKop,
-		totalAllocatedRub: kopecksToRub(totalAllocatedKop),
+		totalAllocatedRub: kopecksToRubles(totalAllocatedKop),
 		remainingKopecks: remainingKop,
-		remainingRub: kopecksToRub(remainingKop),
+		remainingRub: kopecksToRubles(remainingKop),
 		isFullyAllocated: remainingKop === 0 && totalKopecks > 0,
 		isOverallocated: remainingKop < 0,
 	};

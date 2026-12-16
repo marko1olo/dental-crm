@@ -18,8 +18,8 @@ import { describe, it } from "node:test";
 import {
 	generateDynamicSbpQrPayload,
 	calculateCrc16Ccitt,
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 } from "@dental/shared";
 import {
 	validate54FzBuyerInn,
@@ -97,7 +97,7 @@ describe("FINANCIAL INQUISITION: Total Transactional & 54-FZ Cashbox Audit", () 
 			const combo = createDepositAndCardComboTenders(TOTAL_BILL_RUB, depositRub);
 			assert.equal(combo.depositRub, 5000);
 			assert.equal(combo.cardRub, 9500.5);
-			assert.equal(rubToKopecks(combo.depositRub) + rubToKopecks(combo.cardRub), TOTAL_BILL_KOP);
+			assert.equal(rublesToKopecks(combo.depositRub) + rublesToKopecks(combo.cardRub), TOTAL_BILL_KOP);
 
 			// When deposit exceeds total bill, patient owes 0 card
 			const bigDepositRub = 20000;
@@ -111,7 +111,7 @@ describe("FINANCIAL INQUISITION: Total Transactional & 54-FZ Cashbox Audit", () 
 			const certCombo = createCertificateAndCardComboTenders(TOTAL_BILL_RUB, certRub);
 			assert.equal(certCombo.certificateRub, 3000);
 			assert.equal(certCombo.cardRub, 11500.5);
-			assert.equal(rubToKopecks(certCombo.certificateRub!) + rubToKopecks(certCombo.cardRub), TOTAL_BILL_KOP);
+			assert.equal(rublesToKopecks(certCombo.certificateRub!) + rublesToKopecks(certCombo.cardRub), TOTAL_BILL_KOP);
 		});
 	});
 
@@ -166,10 +166,10 @@ describe("FINANCIAL INQUISITION: Total Transactional & 54-FZ Cashbox Audit", () 
 
 			assert.equal(res.advanceDeductedRub, 3000);
 			assert.equal(res.isPennyExact, true);
-			const expectedRemainderKop = rubToKopecks(totalRub) - 300000; // 700101 kop
+			const expectedRemainderKop = rublesToKopecks(totalRub) - 300000; // 700101 kop
 			assert.equal(res.remainderToPayKop, expectedRemainderKop);
 			assert.equal(res.cardKop + res.cashKop, expectedRemainderKop);
-			assert.equal(res.cardKop + res.cashKop + res.advanceDeductedKop, rubToKopecks(totalRub));
+			assert.equal(res.cardKop + res.cashKop + res.advanceDeductedKop, rublesToKopecks(totalRub));
 		});
 
 		it("allocates remainder to target tender with autoDistribute/allocateRemainderToTender", () => {

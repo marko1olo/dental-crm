@@ -1,6 +1,6 @@
 import {
 	formatKopecksRu,
-	formatRubles,
+	formatCurrency,
 	kopecksDiv,
 	kopecksMul,
 	kopecksToRubles,
@@ -12,7 +12,7 @@ import type { PriceRoundingMode } from "./types";
 
 export {
 	formatKopecksRu,
-	formatRubles,
+	formatCurrency,
 	kopecksToRubles,
 	rublesToKopecks,
 };

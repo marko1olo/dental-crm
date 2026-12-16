@@ -20,7 +20,7 @@ import {
 	calculateCanonicalSplit,
 	type CanonicalSplitCalculationResult,
 } from "./tenderTypes.js";
-import { kopecksToRub, rubToKopecks } from "./kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "./kopecksArithmetic.js";
 
 // Re-export decomposed fiscalValidation submodules
 export * from "./fiscalValidation/index.js";
@@ -101,17 +101,17 @@ export function validateTenderParity(input: ValidateTenderParityInput): Validate
 
 	if (isOverallocated) {
 		warningsRu.push(
-			`Сумма способов оплаты превышает чек на ${kopecksToRub(diffKop)} ₽ (${diffKop} коп.).`,
+			`Сумма способов оплаты превышает чек на ${kopecksToRubles(diffKop)} ₽ (${diffKop} коп.).`,
 		);
 	} else if (remainingKop > 0) {
 		warningsRu.push(
-			`Осталось распределить ${kopecksToRub(remainingKop)} ₽ (${remainingKop} коп.).`,
+			`Осталось распределить ${kopecksToRubles(remainingKop)} ₽ (${remainingKop} коп.).`,
 		);
 	}
 
 	if (isCashShortage) {
 		warningsRu.push(
-			`Получено наличными меньше положенного: не хватает ${kopecksToRub(cashShortageKop)} ₽.`,
+			`Получено наличными меньше положенного: не хватает ${kopecksToRubles(cashShortageKop)} ₽.`,
 		);
 	}
 

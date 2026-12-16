@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { invoiceItems, patientInvoices, treatmentItems } from "../../../db/schema.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
-import { kopecksToRub, rubToKopecks, type ToolDbClient, withToolTenantDb } from "./dbTypes.js";
+import { kopecksToRubles, rublesToKopecks, type ToolDbClient, withToolTenantDb } from "./dbTypes.js";
 
 export const createInvoiceDraftSchema = z
 	.object({
@@ -67,7 +67,7 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			? BigInt(item.priceKopecks)
 			: item.unitKopecks !== undefined
 			? BigInt(item.unitKopecks)
-			: rubToKopecks(item.priceRub ?? 0);
+			: rublesToKopecks(item.priceRub ?? 0);
 		const lineKopecks = item.lineKopecks !== undefined
 			? BigInt(item.lineKopecks)
 			: unitKopecks * qty;
@@ -84,12 +84,12 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 
 	const discountKopecks = args.discountKopecks !== undefined && args.discountKopecks > 0
 		? BigInt(args.discountKopecks)
-		: rubToKopecks(args.discountRub ?? 0);
+		: rublesToKopecks(args.discountRub ?? 0);
 	const totalKopecks = subtotalKopecks > discountKopecks ? subtotalKopecks - discountKopecks : 0n;
 
-	const subtotalRub = kopecksToRub(subtotalKopecks);
-	const discountRub = kopecksToRub(discountKopecks);
-	const totalAmountRub = kopecksToRub(totalKopecks);
+	const subtotalRub = kopecksToRubles(subtotalKopecks);
+	const discountRub = kopecksToRubles(discountKopecks);
+	const totalAmountRub = kopecksToRubles(totalKopecks);
 
 	// 2-Phase Confirmation Guard (Мандат 8e)
 	if (args.confirmed === false || (context.requireConfirmation && args.confirmed !== true)) {

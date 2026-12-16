@@ -13,7 +13,7 @@
 
 import { z } from "zod";
 import { calculateChairHourCost } from "../finance/clinicExpensesEngine.js";
-import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 import { basisPointsFromPercent, calculatePercentDiscountKopecks } from "../money.js";
 
 // ─── 1. ВХОДНЫЕ ПАРАМЕТРЫ КЛИНИКИ И ПРОЦЕДУРЫ ─────────────────────────────────
@@ -142,16 +142,16 @@ export function calculateChairHourlyCost(input: ClinicOverheadInput): ChairHourl
 		operatingHoursPerDay: input.workingHoursPerDay,
 		targetOccupancyRate: input.chairUtilizationRate,
 		monthlyExpenses: {
-			generalOverheadKopecks: rubToKopecks(totalMonthlyFixedOverheadRub),
+			generalOverheadKopecks: rublesToKopecks(totalMonthlyFixedOverheadRub),
 			directOperatoryKopecks: 0,
 		},
 	});
 
 	const totalAvailableChairHoursPerMonth = canonicalResult.totalAvailableChairHours;
 	const actualOccupiedChairHoursPerMonth = Math.round(canonicalResult.effectiveOccupiedChairHours);
-	const hourlyCostNominalRub = Math.round(kopecksToRub(canonicalResult.costPerAvailableChairHourKopecks));
-	const hourlyCostRealOccupiedRub = Math.round(kopecksToRub(canonicalResult.costPerOccupiedChairHourKopecks));
-	const minuteCostRealOccupiedRub = kopecksToRub(canonicalResult.costPerOccupiedMinuteKopecks);
+	const hourlyCostNominalRub = Math.round(kopecksToRubles(canonicalResult.costPerAvailableChairHourKopecks));
+	const hourlyCostRealOccupiedRub = Math.round(kopecksToRubles(canonicalResult.costPerOccupiedChairHourKopecks));
+	const minuteCostRealOccupiedRub = kopecksToRubles(canonicalResult.costPerOccupiedMinuteKopecks);
 
 	return {
 		totalMonthlyFixedOverheadRub,
@@ -177,9 +177,9 @@ export function calculateProcedureEconomics(
 	const chairCost = calculateChairHourlyCost(overheadInput);
 
 	const discountPercent = basisPointsFromPercent(procInput.discountRate);
-	const patientPriceKopecks = rubToKopecks(procInput.patientPriceRub);
+	const patientPriceKopecks = rublesToKopecks(procInput.patientPriceRub);
 	const discountAmountKopecks = calculatePercentDiscountKopecks(patientPriceKopecks, discountPercent);
-	const discountAmountRub = Math.round(kopecksToRub(discountAmountKopecks));
+	const discountAmountRub = Math.round(kopecksToRubles(discountAmountKopecks));
 	const actualPatientPriceRub = procInput.patientPriceRub - discountAmountRub;
 
 	// Фиксированные накладные расходы кресла за длительность процедуры

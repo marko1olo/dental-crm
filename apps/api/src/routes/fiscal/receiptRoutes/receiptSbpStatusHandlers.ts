@@ -2,7 +2,7 @@
  * receiptSbpStatusHandlers.ts — SBP Dynamic QR Status & Manual Confirmation Handler.
  */
 
-import { kopecksToRub, parseKopecks } from "@dental/shared";
+import { kopecksToRubles, parseKopecks } from "@dental/shared";
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
@@ -501,7 +501,7 @@ export async function handleSbpStatus(
 			paymentId: resolvedPaymentId,
 			fiscalReceiptId: resolvedFiscalReceiptId,
 			amountKopecks,
-			amountRub: amountKopecks !== null ? kopecksToRub(amountKopecks) : null,
+			amountRub: amountKopecks !== null ? kopecksToRubles(amountKopecks) : null,
 			paidAt: paidAtIso,
 			method: "sbp_qr",
 		};

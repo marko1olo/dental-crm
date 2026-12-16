@@ -11,9 +11,9 @@
 import {
 	type CanonicalTenderType,
 	isDemoOrganizationId,
-	kopecksToRub,
+	kopecksToRubles,
 	normalizeTenderType,
-	rubToKopecks,
+	rublesToKopecks,
 	validateTenderParity,
 } from "@dental/shared";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
@@ -372,18 +372,18 @@ export async function calculateShiftTenderTotals(
 		returnKop = opsReturnCashKop;
 	}
 
-	const incomeCashRub = kopecksToRub(cashKop);
-	const incomeElectronicRub = kopecksToRub(cardKop);
-	const incomeSbpRub = kopecksToRub(sbpKop);
-	const advanceOffsetRub = kopecksToRub(advanceKop);
-	const advanceDepositsRub = kopecksToRub(advanceDepositTotalKop);
-	const insuranceTotalRub = kopecksToRub(insuranceKop);
-	const returnTotalRub = kopecksToRub(returnKop);
-	const operationalExpenseRub = kopecksToRub(opsOperationalExpenseKop);
-	const totalIntroductionsRub = kopecksToRub(totalIntroductionsKop);
-	const totalWithdrawalsRub = kopecksToRub(totalWithdrawalsKop);
+	const incomeCashRub = kopecksToRubles(cashKop);
+	const incomeElectronicRub = kopecksToRubles(cardKop);
+	const incomeSbpRub = kopecksToRubles(sbpKop);
+	const advanceOffsetRub = kopecksToRubles(advanceKop);
+	const advanceDepositsRub = kopecksToRubles(advanceDepositTotalKop);
+	const insuranceTotalRub = kopecksToRubles(insuranceKop);
+	const returnTotalRub = kopecksToRubles(returnKop);
+	const operationalExpenseRub = kopecksToRubles(opsOperationalExpenseKop);
+	const totalIntroductionsRub = kopecksToRubles(totalIntroductionsKop);
+	const totalWithdrawalsRub = kopecksToRubles(totalWithdrawalsKop);
 
-	const netRevenueRub = kopecksToRub(
+	const netRevenueRub = kopecksToRubles(
 		cashKop + cardKop + sbpKop + advanceKop + insuranceKop - returnKop,
 	);
 
@@ -397,7 +397,7 @@ export async function calculateShiftTenderTotals(
 		totalWithdrawalsKop -
 		opsOperationalExpenseKop -
 		returnKop;
-	const expectedCashInDrawerRub = kopecksToRub(expectedCashKop);
+	const expectedCashInDrawerRub = kopecksToRubles(expectedCashKop);
 
 	return {
 		incomeCashRub,
@@ -412,7 +412,7 @@ export async function calculateShiftTenderTotals(
 		expectedCashInDrawerRub:
 			targetBox?.type === "main"
 				? expectedCashInDrawerRub
-				: kopecksToRub(Number(targetBox?.balanceKopecks ?? 0)),
+				: kopecksToRubles(Number(targetBox?.balanceKopecks ?? 0)),
 		totalIntroductionsRub,
 		totalWithdrawalsRub,
 	};
@@ -512,7 +512,7 @@ export async function reconcileSingleShift(
 
 	const isPhysicalCashBox = targetBox?.type === "main" || targetBox?.type === "extra";
 	const boxBalanceKop = Number(targetBox?.balanceKopecks ?? 0);
-	const boxBalanceRubSafe = kopecksToRub(boxBalanceKop);
+	const boxBalanceRubSafe = kopecksToRubles(boxBalanceKop);
 	const expectedCash = isPhysicalCashBox
 		? targetBox?.type === "main"
 			? calculatedTotals.expectedCashInDrawerRub
@@ -525,8 +525,8 @@ export async function reconcileSingleShift(
 			? input.countedCashRub
 			: expectedCash;
 
-	const diffKop = rubToKopecks(countedCashRub) - rubToKopecks(expectedCash);
-	const differenceRub = kopecksToRub(diffKop);
+	const diffKop = rublesToKopecks(countedCashRub) - rublesToKopecks(expectedCash);
+	const differenceRub = kopecksToRubles(diffKop);
 	const isBalanced = Math.abs(diffKop) === 0;
 
 	let discrepancyType: "balanced" | "excess" | "shortage" = "balanced";
@@ -545,15 +545,15 @@ export async function reconcileSingleShift(
 	const netRevenueRub = input.netRevenueRub ?? calculatedTotals.netRevenueRub;
 
 	// Gross inflow equals netRevenue + returns; validateTenderParity sums gross positive tenders
-	const grossDueKopecks = Math.max(0, rubToKopecks(netRevenueRub) + rubToKopecks(returnTotalRub));
+	const grossDueKopecks = Math.max(0, rublesToKopecks(netRevenueRub) + rublesToKopecks(returnTotalRub));
 	const parityCheck = validateTenderParity({
 		totalDueKopecks: grossDueKopecks,
-		cashKopecks: rubToKopecks(incomeCashRub),
-		cardKopecks: rubToKopecks(incomeElectronicRub),
-		sbpKopecks: rubToKopecks(incomeSbpRub),
-		depositKopecks: rubToKopecks(advanceOffsetRub),
-		insuranceKopecks: rubToKopecks(insuranceTotalRub),
-		receivedCashKopecks: rubToKopecks(countedCashRub),
+		cashKopecks: rublesToKopecks(incomeCashRub),
+		cardKopecks: rublesToKopecks(incomeElectronicRub),
+		sbpKopecks: rublesToKopecks(incomeSbpRub),
+		depositKopecks: rublesToKopecks(advanceOffsetRub),
+		insuranceKopecks: rublesToKopecks(insuranceTotalRub),
+		receivedCashKopecks: rublesToKopecks(countedCashRub),
 	});
 
 	const fiscalMeta = generateShiftFiscalMetadata({
@@ -573,23 +573,23 @@ export async function reconcileSingleShift(
 
 	const finalBalanceRub = boxBalanceRubSafe;
 
-	const combinedExpenseRub = kopecksToRub(
-		rubToKopecks(returnTotalRub) + rubToKopecks(calculatedTotals.operationalExpenseRub),
+	const combinedExpenseRub = kopecksToRubles(
+		rublesToKopecks(returnTotalRub) + rublesToKopecks(calculatedTotals.operationalExpenseRub),
 	);
 
 	const zReportData = buildZReportDataPayload({
 		now,
 		cashierFullName: input.cashierFullName ?? null,
-		startingBalanceRub: kopecksToRub(Number(shift.startBalanceKopecks ?? 0)),
+		startingBalanceRub: kopecksToRubles(Number(shift.startBalanceKopecks ?? 0)),
 		finalBalanceRub,
 		incomeTotalRub:
 			netRevenueRub + returnTotalRub > 0
-				? kopecksToRub(rubToKopecks(netRevenueRub) + rubToKopecks(returnTotalRub))
-				: kopecksToRub(Number(shift.incomeTotalKopecks ?? 0)),
+				? kopecksToRubles(rublesToKopecks(netRevenueRub) + rublesToKopecks(returnTotalRub))
+				: kopecksToRubles(Number(shift.incomeTotalKopecks ?? 0)),
 		expenseTotalRub:
 			combinedExpenseRub > 0
 				? combinedExpenseRub
-				: kopecksToRub(Number(shift.expenseTotalKopecks ?? 0)),
+				: kopecksToRubles(Number(shift.expenseTotalKopecks ?? 0)),
 		countedCashRub,
 		incomeCashRub,
 		incomeElectronicRub,

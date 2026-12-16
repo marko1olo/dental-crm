@@ -7,7 +7,7 @@
  */
 
 import { z } from "zod";
-import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 
 export const expenseCategorySchema = z.enum([
 	"rent",             // Аренда помещений
@@ -118,23 +118,23 @@ export function calculateMonthlyExpensesSummary(
 	}
 
 	const categoryTotalsRub: Record<ExpenseCategory, number> = {
-		rent: kopecksToRub(categoryTotalsKopecks.rent),
-		salaries: kopecksToRub(categoryTotalsKopecks.salaries),
-		lab_costs: kopecksToRub(categoryTotalsKopecks.lab_costs),
-		supplies: kopecksToRub(categoryTotalsKopecks.supplies),
-		utilities: kopecksToRub(categoryTotalsKopecks.utilities),
-		taxes_fees: kopecksToRub(categoryTotalsKopecks.taxes_fees),
-		marketing: kopecksToRub(categoryTotalsKopecks.marketing),
-		equipment_lease: kopecksToRub(categoryTotalsKopecks.equipment_lease),
-		insurance: kopecksToRub(categoryTotalsKopecks.insurance),
-		maintenance: kopecksToRub(categoryTotalsKopecks.maintenance),
-		license_software: kopecksToRub(categoryTotalsKopecks.license_software),
-		other: kopecksToRub(categoryTotalsKopecks.other),
+		rent: kopecksToRubles(categoryTotalsKopecks.rent),
+		salaries: kopecksToRubles(categoryTotalsKopecks.salaries),
+		lab_costs: kopecksToRubles(categoryTotalsKopecks.lab_costs),
+		supplies: kopecksToRubles(categoryTotalsKopecks.supplies),
+		utilities: kopecksToRubles(categoryTotalsKopecks.utilities),
+		taxes_fees: kopecksToRubles(categoryTotalsKopecks.taxes_fees),
+		marketing: kopecksToRubles(categoryTotalsKopecks.marketing),
+		equipment_lease: kopecksToRubles(categoryTotalsKopecks.equipment_lease),
+		insurance: kopecksToRubles(categoryTotalsKopecks.insurance),
+		maintenance: kopecksToRubles(categoryTotalsKopecks.maintenance),
+		license_software: kopecksToRubles(categoryTotalsKopecks.license_software),
+		other: kopecksToRubles(categoryTotalsKopecks.other),
 	};
 
 	return {
 		totalExpensesKopecks: totalKopecks,
-		totalExpensesRub: kopecksToRub(totalKopecks),
+		totalExpensesRub: kopecksToRubles(totalKopecks),
 		categoryTotalsKopecks,
 		categoryTotalsRub,
 		expenseCount: expenses.length,
@@ -149,10 +149,10 @@ export function calculateNetProfitAndMargin(
 	revenueRub: number,
 	expensesRub: number,
 ): NetProfitSummary {
-	const revKopecks = rubToKopecks(revenueRub);
-	const expKopecks = rubToKopecks(expensesRub);
+	const revKopecks = rublesToKopecks(revenueRub);
+	const expKopecks = rublesToKopecks(expensesRub);
 	const netProfitKopecks = revKopecks - expKopecks;
-	const netProfitRub = kopecksToRub(netProfitKopecks);
+	const netProfitRub = kopecksToRubles(netProfitKopecks);
 	const profitMarginPercent = revKopecks > 0
 		? Math.round((netProfitKopecks / revKopecks) * 10000) / 100
 		: 0;

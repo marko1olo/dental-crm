@@ -1,5 +1,5 @@
 import type { Payment } from "@dental/shared";
-import { kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
 import { db, type TenantDb } from "../client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
@@ -52,7 +52,7 @@ export async function findPaymentByClientMutationIdInDb(
 	if (!payment) return null;
 	const isSplitMatch = matchedPayments.length > 1 || (payment.clientMutationId?.includes(":") ?? false);
 	const totalAmountKop = matchedPayments.reduce((acc, p) => acc + Number(p.amountKopecks ?? 0), 0);
-	const totalAmountRub = kopecksToRub(totalAmountKop);
+	const totalAmountRub = kopecksToRubles(totalAmountKop);
 	return {
 		id: payment.id,
 		organizationId: payment.organizationId,
@@ -194,7 +194,7 @@ export async function getDocumentForBilling(
 				visitId: inv.visitId,
 				kind: "payment_invoice",
 				status: inv.status === "paid" ? "settled" : "issued",
-				totalAmountRub: kopecksToRub(Number(inv.totalPriceKopecks ?? 0)),
+				totalAmountRub: kopecksToRubles(Number(inv.totalPriceKopecks ?? 0)),
 			};
 			return invoiceDoc;
 		}
@@ -226,7 +226,7 @@ export async function getPaymentsByPatientIdInDb(
 				patientId: p.patientId,
 				visitId: p.visitId,
 				documentId: p.documentId,
-				amountRub: kopecksToRub(Number(p.amountKopecks ?? 0)),
+				amountRub: kopecksToRubles(Number(p.amountKopecks ?? 0)),
 				method: p.method,
 				clientMutationId: p.clientMutationId,
 				fiscalReceiptNumber: p.fiscalReceiptNumber,

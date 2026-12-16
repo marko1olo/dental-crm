@@ -1,5 +1,5 @@
 import React from "react";
-import { formatAmountInWordsRu, formatRubles } from "@dental/shared";
+import { formatAmountInWordsRu, formatCurrency } from "@dental/shared";
 import type { A4DocumentTreatmentPlanData } from "@dental/shared";
 import { TreatmentPlanSignGrid } from "./TreatmentPlanSignGrid";
 import type { A4ClinicRequisites } from "./a4ClinicPatientDefaults";
@@ -40,14 +40,14 @@ export function TreatmentPlanSheetPage2({
 					>
 						<div>ВСЕГО ПО ПЛАНУ ЛЕЧЕНИЯ:</div>
 						<div className="dente-print-money">
-							{formatRubles(treatmentPlanData.totalCostWithDiscountRub)} руб.
+							{formatCurrency(treatmentPlanData.totalCostWithDiscountRub)} руб.
 						</div>
 					</div>
 					{treatmentPlanData.discountRub ? (
 						<div style={{ fontSize: "8pt", color: "#444444" }}>
 							(Сумма без скидки:{" "}
-							{formatRubles(treatmentPlanData.totalCostWithoutDiscountRub)}{" "}
-							руб., скидка: {formatRubles(treatmentPlanData.discountRub)} руб.)
+							{formatCurrency(treatmentPlanData.totalCostWithoutDiscountRub)}{" "}
+							руб., скидка: {formatCurrency(treatmentPlanData.discountRub)} руб.)
 						</div>
 					) : null}
 					<div style={{ marginTop: "2px" }}>

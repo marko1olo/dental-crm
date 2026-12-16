@@ -18,8 +18,8 @@ import {
 	calculateMultiTenderAllocation,
 	calculateAdvanceDepositOffset,
 	roundHalfEven,
-	kopecksToRub,
-	rubToKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
 } from "@dental/shared";
 
 describe("CHALLENGER 2: BANKER'S ROUNDING & HAMILTON SPLIT EXTREME STRESS (100,000 ITEMS)", () => {

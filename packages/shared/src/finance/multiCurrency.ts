@@ -3,7 +3,7 @@
  * Compacted per Mandates 8s, 8i, 8k (Russian outpatient 100% 54-FZ Ruble settlement).
  */
 
-import { kopecksToNumericString, kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "../fiscal/kopecksArithmetic.js";
 import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 
 export type SupportedCurrency = "RUB" | "USD" | "EUR" | "KZT" | "BYN" | "CNY" | "AED" | "GEL" | "AMD" | "UZS";
@@ -122,12 +122,12 @@ export function convertRubToForeignCurrency(input: CurrencyConversionInput): Cur
 	const rubKop = Math.max(0, Math.round(input.amountRubKopecks));
 	const meta = CBR_CURRENCIES[input.targetCurrency] ?? CBR_CURRENCIES.RUB;
 	if (meta.code === "RUB") {
-		const f = formatCurrencyAmount(kopecksToRub(rubKop), "RUB");
-		return { sourceRubKopecks: rubKop, sourceRubFormatted: f, targetCurrency: "RUB", targetSymbol: "₽", nominal: 1, officialCbrRateRub: 1, effectiveRateRub: 1, bankSpreadPercent: 0, targetAmountMinor: rubKop, targetAmountDecimal: kopecksToRub(rubKop), targetFormatted: f };
+		const f = formatCurrencyAmount(kopecksToRubles(rubKop), "RUB");
+		return { sourceRubKopecks: rubKop, sourceRubFormatted: f, targetCurrency: "RUB", targetSymbol: "₽", nominal: 1, officialCbrRateRub: 1, effectiveRateRub: 1, bankSpreadPercent: 0, targetAmountMinor: rubKop, targetAmountDecimal: kopecksToRubles(rubKop), targetFormatted: f };
 	}
 	const spread = Math.max(0, input.bankSpreadPercent ?? 0);
 	const effRate = (input.customRateRub ?? meta.cbrRateRub) * (1 + spread / 100);
-	const targetMinor = Math.round((kopecksToRub(rubKop) / (effRate / meta.nominal)) * meta.minorUnitRatio);
+	const targetMinor = Math.round((kopecksToRubles(rubKop) / (effRate / meta.nominal)) * meta.minorUnitRatio);
 	const targetDec = targetMinor / meta.minorUnitRatio;
 	return {
 		sourceRubKopecks: rubKop, sourceRubFormatted: `${kopecksToNumericString(rubKop)} ₽`,
@@ -141,10 +141,10 @@ export function convertRubToForeignCurrency(input: CurrencyConversionInput): Cur
 export function convertForeignCurrencyToRub(params: { foreignAmountMinor: number; currency: SupportedCurrency; customRateRub?: number; bankSpreadPercent?: number }): { rubKopecks: number; rubDecimal: number; formattedRub: string } {
 	const meta = CBR_CURRENCIES[params.currency] ?? CBR_CURRENCIES.RUB;
 	const minor = Math.max(0, Math.round(params.foreignAmountMinor));
-	if (meta.code === "RUB") return { rubKopecks: minor, rubDecimal: kopecksToRub(minor), formattedRub: `${kopecksToNumericString(minor)} ₽` };
+	if (meta.code === "RUB") return { rubKopecks: minor, rubDecimal: kopecksToRubles(minor), formattedRub: `${kopecksToNumericString(minor)} ₽` };
 	const effRate = (params.customRateRub ?? meta.cbrRateRub) * (1 - Math.max(0, params.bankSpreadPercent ?? 0) / 100);
-	const rubKop = rubToKopecks((minor / meta.minorUnitRatio) * (effRate / meta.nominal));
-	const rubDec = kopecksToRub(rubKop);
+	const rubKop = rublesToKopecks((minor / meta.minorUnitRatio) * (effRate / meta.nominal));
+	const rubDec = kopecksToRubles(rubKop);
 	return { rubKopecks: rubKop, rubDecimal: rubDec, formattedRub: formatCurrencyAmount(rubDec, "RUB", false) };
 }
 
@@ -152,14 +152,14 @@ export function calculateMedicalTourismQuote(input: MedicalTourismQuoteInput): M
 	const now = new Date();
 	const validUntil = new Date(now.getTime() + (input.validDays ?? 14) * 86400000);
 	let grossKop = 0;
-	for (const it of input.items) grossKop += rubToKopecks(it.priceRub || 0) * (it.quantity || 1);
-	const discountKop = input.discountRub ? rubToKopecks(input.discountRub) : 0;
+	for (const it of input.items) grossKop += rublesToKopecks(it.priceRub || 0) * (it.quantity || 1);
+	const discountKop = input.discountRub ? rublesToKopecks(input.discountRub) : 0;
 	const netKop = Math.max(0, grossKop - discountKop);
 	const netConv = convertRubToForeignCurrency({ amountRubKopecks: netKop, targetCurrency: input.targetCurrency, bankSpreadPercent: input.bankSpreadPercent });
 	const items = input.items.map((item) => {
-		const lineKop = rubToKopecks(item.priceRub || 0) * (item.quantity || 1);
+		const lineKop = rublesToKopecks(item.priceRub || 0) * (item.quantity || 1);
 		const conv = convertRubToForeignCurrency({ amountRubKopecks: lineKop, targetCurrency: input.targetCurrency, bankSpreadPercent: input.bankSpreadPercent });
-		return { serviceNameRu: item.serviceNameRu, serviceNameEn: item.serviceNameEn, quantity: item.quantity || 1, priceRub: item.priceRub, totalRub: kopecksToRub(lineKop), totalForeignDecimal: conv.targetAmountDecimal, totalForeignFormatted: conv.targetFormatted };
+		return { serviceNameRu: item.serviceNameRu, serviceNameEn: item.serviceNameEn, quantity: item.quantity || 1, priceRub: item.priceRub, totalRub: kopecksToRubles(lineKop), totalForeignDecimal: conv.targetAmountDecimal, totalForeignFormatted: conv.targetFormatted };
 	});
 	const seq = input.quoteSequenceNumber ?? getNextMedicalTourismQuoteSequence();
 	const quoteNumber = input.quoteNumberOverride || `MED-TOUR-${now.getFullYear()}-${String(seq).padStart(4, "0")}`;
@@ -167,7 +167,7 @@ export function calculateMedicalTourismQuote(input: MedicalTourismQuoteInput): M
 		quoteNumber,
 		patientFullName: input.patientFullName, dateIso: formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE), validUntilIso: formatDateIsoInTimeZone(validUntil, DEFAULT_CLINIC_TIMEZONE),
 		targetCurrency: input.targetCurrency, targetSymbol: netConv.targetSymbol, officialCbrRate: netConv.officialCbrRateRub, effectiveRate: netConv.effectiveRateRub,
-		totalGrossRub: kopecksToRub(grossKop), totalGrossRubKopecks: grossKop, discountRub: kopecksToRub(discountKop), totalNetRub: kopecksToRub(netKop), totalNetRubKopecks: netKop,
+		totalGrossRub: kopecksToRubles(grossKop), totalGrossRubKopecks: grossKop, discountRub: kopecksToRubles(discountKop), totalNetRub: kopecksToRubles(netKop), totalNetRubKopecks: netKop,
 		totalNetForeignDecimal: netConv.targetAmountDecimal, totalNetForeignFormatted: netConv.targetFormatted, items,
 		recommendedPaymentChannelsRu: ["Банковская карта МИР / UnionPay (оплата на терминале клиники)", "Оплата через СБП (Система быстрых платежей / QR-код)", "Прямой банковский перевод по реквизитам клиники (RUB/CNY)", "Наличный расчет в кассе клиники (RUB)"],
 		recommendedPaymentChannelsEn: ["UnionPay / Mir International Bank Cards (POS Terminal at clinic)", "Fast Payment System (SBP Dynamic QR Code)", "Direct Bank Wire Transfer (RUB / CNY invoice)", "Cash settlement in clinic cashier desk (RUB)"],

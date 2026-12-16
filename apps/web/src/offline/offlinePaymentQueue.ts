@@ -11,7 +11,7 @@
  * Provides resilient, optimistic queueing of cash, card, and mixed payments when network is down.
  */
 
-import { generateUuidV7, kopecksToRub } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles } from "@dental/shared";
 import {
 	CLINICAL_CACHE_STORE_NAME,
 	resolveActiveOfflineOrgScope,
@@ -143,7 +143,7 @@ export async function enqueueOfflinePayment(
 	const id = generateOfflinePaymentId();
 	const idempotencyKey = generatePaymentIdempotencyKey(input.patientId, input.totalKopecks);
 	const createdAt = new Date().toISOString();
-	const totalRub = kopecksToRub(input.totalKopecks);
+	const totalRub = kopecksToRubles(input.totalKopecks);
 
 	let fiscalStatus: FiscalBufferStatus = "not_required";
 	let fiscalQueueId: string | undefined;
@@ -155,7 +155,7 @@ export async function enqueueOfflinePayment(
 				payload: {
 					items: input.items.map((it) => ({
 						name: it.name,
-						priceRub: kopecksToRub(it.priceKopecks),
+						priceRub: kopecksToRubles(it.priceKopecks),
 						quantity: it.quantity,
 					})),
 					totalRub,

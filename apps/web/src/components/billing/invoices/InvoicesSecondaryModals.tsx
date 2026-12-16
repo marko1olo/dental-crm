@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import { rubToKopecks, kopecksToRubles } from "@dental/shared";
+import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
 import { CashReceiptPrintModal } from "../../finance/CashReceiptPrintModal";
 import { RefundServiceModal } from "../../finance/refunds/RefundServiceModal.js";
@@ -67,7 +67,7 @@ export const InvoicesSecondaryModals: React.FC<InvoicesSecondaryModalsProps> = (
 				<BankInstallmentQrModal
 					isOpen={Boolean(bankInstallmentInvoice)} onClose={() => setBankInstallmentInvoice(null)}
 					stageTitle={`Оплата по счету ${bankInstallmentInvoice.number}`}
-					stageAmountKopecks={rubToKopecks(bankInstallmentInvoice.totalAmountRub)}
+					stageAmountKopecks={rublesToKopecks(bankInstallmentInvoice.totalAmountRub)}
 					patientId={bankInstallmentInvoice.patientId} patientName={bankInstallmentInvoice.patientName}
 					patientPhone={bankInstallmentInvoice.patientPhone || ""} clinicName={clinicLegalName}
 					onInstallmentApproved={(appr) => {

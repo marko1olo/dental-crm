@@ -16,7 +16,7 @@ import {
 	Printer,
 	RefreshCw,
 } from "lucide-react";
-import { kopecksToRub } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
 import { DenteButton, DenteCheckbox, DenteInput } from "../../ui";
 import { formatKopecksToRub } from "../shiftCatalogData";
 
@@ -93,8 +93,8 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 							<span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-semibold">
 								<AlertTriangle className="w-4 h-4 text-amber-600" />
 								{cashDiscrepancyKop > 0
-									? `+${kopecksToRub(cashDiscrepancyKop)}`
-									: kopecksToRub(cashDiscrepancyKop)}{" "}
+									? `+${kopecksToRubles(cashDiscrepancyKop)}`
+									: kopecksToRubles(cashDiscrepancyKop)}{" "}
 								₽
 							</span>
 						)}

@@ -6,7 +6,7 @@
  */
 
 import {
-	kopecksToRub,
+	kopecksToRubles,
 	kopecksToRubles,
 	normalizePaymentMethod,
 } from "@dental/shared";
@@ -61,7 +61,7 @@ export async function processFiscalQueueStage(
 				? totalKopecks - patientCoPayKopecks
 				: 0n
 			: totalKopecks;
-	const effectiveAmountRub = kopecksToRub(Number(effectiveTotalKopecks));
+	const effectiveAmountRub = kopecksToRubles(Number(effectiveTotalKopecks));
 
 	let enqueuedReceiptId: string | null = null;
 
@@ -107,15 +107,15 @@ export async function processFiscalQueueStage(
 					amountRub: Number(effectiveAmountRub),
 					amountKopecks: totalKopNum,
 					cashKopecks: resolvedCashKop,
-					cashRub: kopecksToRub(resolvedCashKop),
+					cashRub: kopecksToRubles(resolvedCashKop),
 					cardKopecks: resolvedCardKop,
 					sbpKopecks: resolvedSbpKop,
 					electronicKopecks: resolvedElecKop,
-					electronicRub: kopecksToRub(resolvedElecKop),
+					electronicRub: kopecksToRubles(resolvedElecKop),
 					advanceOffsetKopecks: Number(totalAdvanceOffsetKop),
-					advanceOffsetRub: kopecksToRub(Number(totalAdvanceOffsetKop)),
+					advanceOffsetRub: kopecksToRubles(Number(totalAdvanceOffsetKop)),
 					bonusOffsetKopecks: Number(requiredBonusKopecks),
-					bonusOffsetRub: kopecksToRub(Number(requiredBonusKopecks)),
+					bonusOffsetRub: kopecksToRubles(Number(requiredBonusKopecks)),
 					clientMutationId: effectiveMutationId,
 					method: normalizePaymentMethod(body.method),
 					isAdvanceDeposit: body.isAdvanceDeposit ?? false,
@@ -177,7 +177,7 @@ export async function processFiscalQueueStage(
 				amountKopecks: Number(effectiveTotalKopecks),
 				amountRub: effectiveAmountRub,
 				patientCoPayKopecks: patientCoPayKopecks && patientCoPayKopecks > 0n ? Number(patientCoPayKopecks) : undefined,
-				patientCoPayRub: patientCoPayKopecks && patientCoPayKopecks > 0n ? kopecksToRub(Number(patientCoPayKopecks)) : undefined,
+				patientCoPayRub: patientCoPayKopecks && patientCoPayKopecks > 0n ? kopecksToRubles(Number(patientCoPayKopecks)) : undefined,
 				bonusAmountKopecks: Number(requiredBonusKopecks),
 				certificateAmountKopecks: Number(requiredCertificateKopecks),
 				dmsAmountKopecks: Number(requiredDmsKopecks),
