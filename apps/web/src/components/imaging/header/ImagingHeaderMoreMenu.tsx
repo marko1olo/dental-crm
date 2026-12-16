@@ -2,7 +2,8 @@
  * ImagingHeaderMoreMenu.tsx — Выпадающее меню дополнительных клинических модулей (Мандат 8b <= 120 строк).
  */
 
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Camera, Columns2, Download, ExternalLink, FileText, Layers, Scan, Sparkles } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 
@@ -20,26 +21,44 @@ interface Props {
 	onCaptureCamera?: (() => void) | undefined;
 	isBrowserImagingFolderPicking?: boolean | undefined;
 	isCapturingCameraPhoto?: boolean | undefined;
+	/** Якорь-триггер («Ещё») для позиционирования портала мандата 8d. */
+	anchorRef?: React.RefObject<HTMLElement | null>;
 }
 
 export const ImagingHeaderMoreMenu: React.FC<Props> = ({
 	isOpen, onClose, onOpenRvgCapture, onOpenCtSelector, onOpenPopoutStudio,
 	onOpenPanoramic, onOpenRadiologyModule, onOpenComparison, onOpenExport,
-	onPickFolder, onCaptureCamera, isBrowserImagingFolderPicking, isCapturingCameraPhoto,
+	onPickFolder, onCaptureCamera, isBrowserImagingFolderPicking, isCapturingCameraPhoto, anchorRef,
 }) => {
+	const menuRef = useRef<HTMLDivElement>(null);
+	const [menuPos, setMenuPos] = useState<{ top: number; right: number }>({ top: 0, right: 8 });
+
+	useLayoutEffect(() => {
+		if (!isOpen) return;
+		const anchor = anchorRef?.current ?? menuRef.current;
+		const rect = anchor?.getBoundingClientRect();
+		if (rect) {
+			setMenuPos({
+				top: Math.round(rect.bottom + 6),
+				right: Math.max(8, Math.round(window.innerWidth - rect.right)),
+			});
+		}
+	}, [isOpen, anchorRef]);
+
 	const act = (fn?: () => void) => {
 		onClose();
 		fn?.();
 	};
 
-	return (
+	if (!isOpen || typeof document === "undefined" || !document.body) return null;
+
+	return createPortal(
 		<div
-			className={
-				isOpen
-					? "absolute right-0 top-full mt-1.5 w-64 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xl p-1.5 z-50 flex flex-col gap-0.5 animate-in fade-in slide-in-from-top-1 duration-150"
-					: "hidden"
-			}
+			ref={menuRef}
+			style={{ top: `${menuPos.top}px`, right: `${menuPos.right}px` }}
+			className="fixed w-64 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xl p-1.5 z-[140] flex flex-col gap-0.5 animate-in fade-in slide-in-from-top-1 duration-150"
 			role="menu"
+			data-imaging-more-menu="true"
 			aria-label="Дополнительные модули снимков"
 		>
 			{onCaptureCamera && (
@@ -130,6 +149,7 @@ export const ImagingHeaderMoreMenu: React.FC<Props> = ({
 					</div>
 				</DenteButton>
 			)}
-		</div>
+		</div>,
+		document.body,
 	);
 };

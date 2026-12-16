@@ -88,7 +88,7 @@ export const ImagingHeaderActions: React.FC<Props> = (props) => {
 				>
 					Ещё
 				</DenteButton>
-				<ImagingHeaderMoreMenu isOpen={isMoreMenuOpen} onClose={() => setIsMoreMenuOpen(false)} {...props} />
+				<ImagingHeaderMoreMenu isOpen={isMoreMenuOpen} onClose={() => setIsMoreMenuOpen(false)} {...props} anchorRef={moreMenuRef} />
 			</div>
 		</div>
 	);

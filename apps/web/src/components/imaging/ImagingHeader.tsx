@@ -50,6 +50,7 @@ export function ImagingHeader(props: ImagingHeaderProps) {
 	useEffect(() => {
 		if (!isMoreMenuOpen) return;
 		const handleOutsideClick = (e: MouseEvent) => {
+			if (e.target instanceof Node && e.target instanceof Element && e.target.closest("[data-imaging-more-menu]")) return;
 			if (moreMenuRef.current && e.target instanceof Node && !moreMenuRef.current.contains(e.target)) {
 				setIsMoreMenuOpen(false);
 			}
