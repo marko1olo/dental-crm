@@ -136,7 +136,7 @@ export function drawDentalArchControlPointManipulators(
 			ctx.fillStyle = isDragging
 				? "rgba(13, 148, 136, 0.42)"
 				: isHovered || isSelected
-					? "rgba(45, 212, 191, 0.28)"
+					? "rgba(13, 148, 136, 0.28)"
 					: "rgba(9, 9, 11, 0.65)";
 			ctx.strokeStyle = isDragging ? "#06b6d4" : "#0d9488";
 			ctx.lineWidth = isDragging || isHovered ? 2.2 : 1.75;
@@ -145,7 +145,7 @@ export function drawDentalArchControlPointManipulators(
 			ctx.fill();
 			ctx.stroke();
 
-			ctx.fillStyle = invertColors ? "#0d9488" : "#2dd4bf";
+			ctx.fillStyle = "#0d9488";
 			ctx.beginPath();
 			ctx.arc(screen.x, screen.y, 4.2, 0, Math.PI * 2);
 			ctx.fill();
@@ -177,17 +177,17 @@ export function drawDentalArchControlPointManipulators(
 		} else if (isHovered) {
 			ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
 			ctx.beginPath(); ctx.arc(screen.x, screen.y, 14, 0, Math.PI * 2); ctx.fill();
-			ctx.fillStyle = "rgba(45, 212, 191, 0.22)"; ctx.strokeStyle = "rgba(45, 212, 191, 0.95)"; ctx.lineWidth = 1.5;
+			ctx.fillStyle = "rgba(13, 148, 136, 0.22)"; ctx.strokeStyle = "rgba(13, 148, 136, 0.95)"; ctx.lineWidth = 1.5;
 			ctx.beginPath(); ctx.arc(screen.x, screen.y, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-			ctx.fillStyle = "#2dd4bf"; ctx.strokeStyle = "#09090b"; ctx.lineWidth = 1.0;
+			ctx.fillStyle = "#0d9488"; ctx.strokeStyle = "#09090b"; ctx.lineWidth = 1.0;
 			ctx.beginPath(); ctx.arc(screen.x, screen.y, 3.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 			ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(screen.x, screen.y, 1.2, 0, Math.PI * 2); ctx.fill();
 		} else if (isSelected) {
-			ctx.fillStyle = "rgba(45, 212, 191, 0.25)"; ctx.strokeStyle = "#2dd4bf"; ctx.lineWidth = 1.5;
+			ctx.fillStyle = "rgba(13, 148, 136, 0.25)"; ctx.strokeStyle = "#0d9488"; ctx.lineWidth = 1.5;
 			ctx.beginPath(); ctx.arc(screen.x, screen.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 			ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(screen.x, screen.y, 3.0, 0, Math.PI * 2); ctx.fill();
 		} else {
-			ctx.fillStyle = invertColors ? "#0d9488" : "#2dd4bf";
+			ctx.fillStyle = "#0d9488";
 			ctx.strokeStyle = invertColors ? "#ffffff" : "#09090b"; ctx.lineWidth = 1.0;
 			ctx.beginPath(); ctx.arc(screen.x, screen.y, 3.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 		}
