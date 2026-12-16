@@ -20,11 +20,11 @@ import { rublesToKopecks } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
-import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { DenteButton, DenteCard, DenteMoney, DenteSegmented, DenteSelect } from "../ui";
 import { DenteVirtualTable } from "../ui/DenteVirtualTable";
+import { ANALYTICS_PERIOD_OPTIONS, PAYMENT_METHOD_LABELS } from "./analyticsCatalogData";
 import {
 	DenteAreaChart,
 	DenteBarChart,
@@ -135,13 +135,14 @@ const financialSummarySchema = z.object({
 });
 
 function resolveKopecks(kopecks?: number, rubFallback?: number): number {
-	if (typeof kopecks === "number" && !Number.isNaN(kopecks) && kopecks !== 0) {
+	// [S31 P3-1] Ноль — валидное значение (касса не работала): фоллбэк на рубли старого контракта только при отсутствии копеек
+	if (typeof kopecks === "number" && !Number.isNaN(kopecks)) {
 		return Math.round(kopecks);
 	}
 	if (typeof rubFallback === "number" && !Number.isNaN(rubFallback)) {
 		return rublesToKopecks(rubFallback);
 	}
-	return Math.round(kopecks ?? 0);
+	return 0;
 }
 
 export const createEmptySummary = (): FinancialSummaryData => ({
@@ -150,39 +151,14 @@ export const createEmptySummary = (): FinancialSummaryData => ({
 	totalInvoicedKopecks: 0,
 	averageCheckKopecks: 0,
 	paymentBreakdown: {
-		cash: { method: "cash", label: "Наличные (Касса)", amountKopecks: 0, percent: 0, count: 0 },
-		card: { method: "card", label: "Банковские карты", amountKopecks: 0, percent: 0, count: 0 },
-		sbp: { method: "sbp", label: "Оплата по QR (СБП)", amountKopecks: 0, percent: 0, count: 0 },
-		deposit: { method: "deposit", label: "Авансы и депозиты", amountKopecks: 0, percent: 0, count: 0 },
+		cash: { method: "cash", label: PAYMENT_METHOD_LABELS.cash, amountKopecks: 0, percent: 0, count: 0 },
+		card: { method: "card", label: PAYMENT_METHOD_LABELS.card, amountKopecks: 0, percent: 0, count: 0 },
+		sbp: { method: "sbp", label: PAYMENT_METHOD_LABELS.sbp, amountKopecks: 0, percent: 0, count: 0 },
+		deposit: { method: "deposit", label: PAYMENT_METHOD_LABELS.deposit, amountKopecks: 0, percent: 0, count: 0 },
 	},
 	timeseries: [],
 	isEmpty: true,
 });
-
-function buildDemoFinancialSummary(): FinancialSummaryData {
-	return {
-		totalRevenueKopecks: 124_500_000,
-		cashInflowKopecks: 112_000_000,
-		depositRealizedKopecks: 12_500_000,
-		invoicesCount: 84,
-		totalInvoicedKopecks: 132_000_000,
-		averageCheckKopecks: 1_482_143,
-		paymentBreakdown: {
-			cash: { method: "cash", label: "Наличные (Касса)", amountKopecks: 26_145_000, percent: 21, count: 22 },
-			card: { method: "card", label: "Банковские карты", amountKopecks: 57_270_000, percent: 46, count: 38 },
-			sbp: { method: "sbp", label: "Оплата по QR (СБП)", amountKopecks: 28_585_000, percent: 23, count: 16 },
-			deposit: { method: "deposit", label: "Авансы и депозиты", amountKopecks: 12_500_000, percent: 10, count: 8 },
-		},
-		granularity: "week",
-		timeseries: [
-			{ bucketKey: "w1", label: "Нед. 1", revenueKopecks: 26_400_000, previousPeriodKopecks: 23_100_000, paymentsCount: 18 },
-			{ bucketKey: "w2", label: "Нед. 2", revenueKopecks: 31_200_000, previousPeriodKopecks: 27_800_000, paymentsCount: 21 },
-			{ bucketKey: "w3", label: "Нед. 3", revenueKopecks: 29_900_000, previousPeriodKopecks: 28_500_000, paymentsCount: 20 },
-			{ bucketKey: "w4", label: "Нед. 4", revenueKopecks: 37_000_000, previousPeriodKopecks: 31_600_000, paymentsCount: 25 },
-		],
-		isEmpty: false,
-	};
-}
 
 export interface ExecutiveFinancialChartModel {
 	readonly chartRows: readonly ChartDataRow[];
@@ -262,28 +238,28 @@ export function buildExecutiveFinancialChartModel(
 	const paymentSegments: ProportionSegment[] = [
 		{
 			key: "cash",
-			label: "Наличные (Касса)",
+			label: PAYMENT_METHOD_LABELS.cash,
 			amountKopecks: resolveKopecks(pb?.cash.amountKopecks, pb?.cash.amountRub),
 			count: pb?.cash.count ?? 0,
 			colorVar: "var(--chart-series-1)",
 		},
 		{
 			key: "card",
-			label: "Банковские карты",
+			label: PAYMENT_METHOD_LABELS.card,
 			amountKopecks: resolveKopecks(pb?.card.amountKopecks, pb?.card.amountRub),
 			count: pb?.card.count ?? 0,
 			colorVar: "var(--chart-series-2)",
 		},
 		{
 			key: "sbp",
-			label: "Оплата по QR (СБП)",
+			label: PAYMENT_METHOD_LABELS.sbp,
 			amountKopecks: resolveKopecks(pb?.sbp.amountKopecks, pb?.sbp.amountRub),
 			count: pb?.sbp.count ?? 0,
 			colorVar: "var(--chart-series-3)",
 		},
 		{
 			key: "deposit",
-			label: "Авансы и депозиты",
+			label: PAYMENT_METHOD_LABELS.deposit,
 			amountKopecks: resolveKopecks(pb?.deposit.amountKopecks, pb?.deposit.amountRub),
 			count: pb?.deposit.count ?? 0,
 			colorVar: "var(--chart-series-4)",
@@ -303,21 +279,21 @@ export function buildExecutiveFinancialChartModel(
 	};
 }
 
-const PERIOD_LABELS: Readonly<Record<string, string>> = {
-	day: "Сегодня",
-	week: "Неделя",
-	month: "Месяц",
-	quarter: "Квартал",
-	year: "Год",
-};
+// [S31 P2-3] Периоды пульта руководителя — подмножество единого SSOT-словаря ANALYTICS_PERIOD_OPTIONS (без дублей лейблов)
+const EXECUTIVE_PERIOD_KEYS = ["day", "week", "month", "quarter", "year"] as const;
 
-const PERIOD_OPTIONS = [
-	{ value: "day", label: "Сегодня" },
-	{ value: "week", label: "Неделя" },
-	{ value: "month", label: "Месяц" },
-	{ value: "quarter", label: "Квартал" },
-	{ value: "year", label: "Год" },
-] as const;
+const PERIOD_LABELS: Readonly<Record<string, string>> = Object.freeze(
+	Object.fromEntries(
+		ANALYTICS_PERIOD_OPTIONS
+			.filter((p) => (EXECUTIVE_PERIOD_KEYS as readonly string[]).includes(p.key))
+			.map((p) => [p.key, p.label]),
+	),
+);
+
+const PERIOD_OPTIONS = EXECUTIVE_PERIOD_KEYS.map((key) => ({
+	value: key,
+	label: PERIOD_LABELS[key] ?? key,
+}));
 
 const CHART_LEGEND = [
 	{ key: "revenueKopecks", label: "Текущий период", colorVar: "var(--chart-series-1)" },
@@ -384,21 +360,18 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				{ status: res.status, period: p },
 				{ module: "ExecutiveFinancialSummary" },
 			);
-			if (!isDemoShowcaseMode()) {
-				showToast("Не удалось загрузить финансовую сводку", "warning");
-			}
+			showToast("Не удалось загрузить финансовую сводку", "warning");
 		} catch (err: unknown) {
 			clientLogger.warn(
 				"Failed to fetch summary, fallback to empty state",
 				err,
 				{ module: "ExecutiveFinancialSummary" },
 			);
-			if (!isDemoShowcaseMode()) {
-				showToast("Не удалось загрузить финансовую сводку", "warning");
-			}
+			showToast("Не удалось загрузить финансовую сводку", "warning");
 		}
 
-		setSummary(isDemoShowcaseMode() ? buildDemoFinancialSummary() : createEmptySummary());
+		// [S31 P1-4] Честный пустой пульт в любом режиме — никаких выдуманных 1,245 млн ₽ при сбое API
+		setSummary(createEmptySummary());
 		setLoading(false);
 	}, []);
 

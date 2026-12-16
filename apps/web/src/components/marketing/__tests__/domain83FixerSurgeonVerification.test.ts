@@ -217,9 +217,15 @@ describe("Domain 83 Fixer Surgeon Master Verification", () => {
 	});
 
 	it("5. [Mandate 8bf: SSOT Facade Parity] proves active promos and recalls exports are cleanly consolidated", () => {
-		// Marketing promos
+		// Marketing promos [S31 P1-2]: архив с выдуманными деньгами снесён — каталог только из живых честных шаблонов
 		assert.ok(DEFAULT_ACTIVE_PROMOS.length >= 4);
-		assert.ok(DEFAULT_MARKETING_PROMOS.length >= 6);
+		assert.equal(DEFAULT_MARKETING_PROMOS.length, DEFAULT_ACTIVE_PROMOS.length);
+		assert.ok(
+			DEFAULT_MARKETING_PROMOS.every(
+				(p) => p.stats.revenueRub === 0 && p.stats.romiPercent === 0 && p.stats.budgetSpentRub === 0,
+			),
+			"Пресеты промо не должны нести выдуманных финансовых цифр",
+		);
 		const promoCodes = DEFAULT_ACTIVE_PROMOS.map((p) => p.promoCode);
 		assert.ok(promoCodes.includes("HYGIENE3500"));
 		assert.ok(promoCodes.includes("CHECKUP19"));

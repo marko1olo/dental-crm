@@ -1,4 +1,4 @@
-import { rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks, formatKopecksCompactSpacedRu } from "@dental/shared";
 
 export type PipelineStage =
 	| "requires_budget"
@@ -139,6 +139,7 @@ export function resolvePipelineCardDiscountKopecks(card: Pick<PipelineCard, "dis
 	return rublesToKopecks(Number(card.discountRub) || 0);
 }
 
+// [S31 P3-2] Канонический денежный форматтер @dental/shared вместо локального дубля (вход — рубли старого контракта пайплайна)
 export function formatRub(val: number): string {
-	return `${Math.round(val).toLocaleString("ru-RU")} ₽`;
+	return formatKopecksCompactSpacedRu(rublesToKopecks(Number.isFinite(val) ? val : 0));
 }

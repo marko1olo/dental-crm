@@ -56,8 +56,3 @@ export function calculateCapacityYieldKopecks(
 	const hours = availableMinutes / 60;
 	return Math.round(revenueKopecks / hours);
 }
-
-export {
-	formatKopecksSpacedRu as formatKopecksToRub,
-	formatKopecksPerHourRu as formatKopecksPerHour,
-} from "@dental/shared";

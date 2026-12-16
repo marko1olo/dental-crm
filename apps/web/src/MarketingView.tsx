@@ -25,7 +25,7 @@ export interface MarketingViewProps {
 }
 
 export function MarketingView({
-	clinicName = "Стоматология ДЕНТЕ Премиум",
+	clinicName,
 	clinicPhone: _clinicPhone,
 	initialTab = "promos",
 }: MarketingViewProps) {

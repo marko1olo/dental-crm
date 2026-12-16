@@ -88,7 +88,7 @@ export function BusinessOperationsViewRouter({
 			<WorkspaceRouteErrorBoundary view="marketing" label="Маркетинг/SEO" panelClassName="panel marketing-panel" panelId="marketing">
 				<Suspense fallback={<AppLoadingState message="Загрузка маркетинга..." />}>
 					<MarketingView
-						clinicName={dashboard?.clinicName || "Стоматология ДЕНТЕ Премиум"}
+						clinicName={dashboard?.clinicName || ""}
 						clinicPhone={typeof clinicProfileDraft?.phone === "string" ? clinicProfileDraft.phone : ""}
 					/>
 				</Suspense>
