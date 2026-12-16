@@ -1,0 +1,15 @@
+{
+	"$comment": "Храповик noImplicitAny (TS7006). Запрет роста: scripts/implicit-any-ratchet.mjs. Обновлять только после гашения волны — счётчик может только уменьшаться.",
+	"measuredAt": "2026-12-16",
+	"scopes": {
+		"apps/api (prod)": 0,
+		"apps/api (tests)": 11,
+		"apps/web (prod)": 8,
+		"apps/web (tests)": 26,
+		"packages/shared": 0,
+		"apps/cloud-relay": 0,
+		"apps/control-plane": 0,
+		"packages/n8n-nodes-dente": 0,
+		"services/cloud-relay": 0
+	}
+}
