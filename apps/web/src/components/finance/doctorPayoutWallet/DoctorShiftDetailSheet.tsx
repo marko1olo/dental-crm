@@ -159,13 +159,8 @@ export function DoctorShiftDetailSheet({
 						);
 					})}
 				</div>
-
-				<div className="doctor-wallet-sheet-footer">
-					<DenteButton variant="primary" size="lg" fullWidth onClick={onClose} clinicalAutonomy>
-						Закрыть детализацию
-					</DenteButton>
-				</div>
 			</div>
+
 		</div>
 	);
 }
