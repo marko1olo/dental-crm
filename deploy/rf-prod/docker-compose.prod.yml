@@ -51,6 +51,11 @@ services:
       - RELAY_UPSTREAM=${RELAY_UPSTREAM:?RELAY_UPSTREAM is required}
       - UPDATES_S3_UPSTREAM=${UPDATES_S3_UPSTREAM:?UPDATES_S3_UPSTREAM is required}
       - STATUS_UPSTREAM=${STATUS_UPSTREAM:-uptime-kuma:3001}
+      # S77/D6: the LAN wildcard (*.lan.dentecrm.ru) TLS chain is DNS-01 only —
+      # an empty/missing DNS provider token fails the ACME order at renewal
+      # time, not at deploy time. Fail closed here and validate in preflight.
+      - RU_DNS_PROVIDER=${RU_DNS_PROVIDER:-selectel}
+      - RU_DNS_API_TOKEN=${RU_DNS_API_TOKEN:?RU_DNS_API_TOKEN is required for LAN wildcard DNS-01}
     depends_on:
       dente-api-1:
         condition: service_healthy
@@ -268,7 +273,14 @@ services:
       - AWS_S3_FORCE_PATH_STYLE=true
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
+      # S77/D1: WALG_LIBSODIUM_KEY_HEX is a 64-char HEX key (validated by
+      # preflight-env-check.mjs). wal-g only applies the hex encoding when
+      # WALG_LIBSODIUM_KEY_TRANSFORM=hex is set — without it the hex string is
+      # treated as raw key material (truncated/zero-padded to 32 bytes) and
+      # backup-push/backup-fetch fail with a libsodium key length error AFTER
+      # preflight is green. Generate with: openssl rand -hex 32
       - WALG_LIBSODIUM_KEY=${WALG_LIBSODIUM_KEY_HEX:?WALG_LIBSODIUM_KEY_HEX is required}
+      - WALG_LIBSODIUM_KEY_TRANSFORM=hex
       - WALG_COMPRESSION_METHOD=zstd
     command:
       - postgres
@@ -332,10 +344,17 @@ services:
       - dente-tenant-db-net
 
   # ----------------------------------------------------------------------------
-  # WAL-G 3-2-1 CONTINUOUS ARCHIVER & NIGHTLY ENCRYPTED S3 BACKUP SIDECAR
+  # WAL-G 3-2-1 CONTINUOUS ARCHIVER, NIGHTLY ENCRYPTED S3 BACKUP & WEEKLY
+  # RESTORE DRILL SIDECAR
   # ----------------------------------------------------------------------------
   wal-g:
-    image: ${DENTE_WALG_IMAGE:-ghcr.io/wal-g/wal-g:v3.0.5-pg18}
+    # S77/D2: the weekly restore drill (restore-drill-smoke.sh) boots an
+    # isolated PG18 from backup-fetch, so the sidecar needs PG18 server
+    # binaries AND wal-g in one image. The pg18-walg image (built by the
+    # pg18-tenant service above) ships both: postgres:18-bookworm + wal-g
+    # v3.0.5. Override with DENTE_WALG_IMAGE only if that image also contains
+    # PG18 server binaries at /usr/lib/postgresql/18/bin.
+    image: ${DENTE_WALG_IMAGE:-dente-pg18-walg:rf-prod}
     container_name: dente-rf-wal-g
     restart: unless-stopped
     read_only: true
@@ -361,25 +380,35 @@ services:
       - AWS_S3_FORCE_PATH_STYLE=true
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
+      # S77/D1: same hex canon as pg18-tenant — wal-g must decode the key with
+      # WALG_LIBSODIUM_KEY_TRANSFORM=hex on BOTH the encrypt (backup-push/
+      # wal-push) and decrypt (backup-fetch/restore drill) sides.
       - WALG_LIBSODIUM_KEY=${WALG_LIBSODIUM_KEY_HEX:?WALG_LIBSODIUM_KEY_HEX is required}
+      - WALG_LIBSODIUM_KEY_TRANSFORM=hex
       - WALG_COMPRESSION_METHOD=zstd
       - WALG_DELTA_MAX_STEPS=6
       - TELEGRAM_ALERT_BOT_TOKEN=${TELEGRAM_ALERT_BOT_TOKEN:-}
       - TELEGRAM_ALERT_CHAT_ID=${TELEGRAM_ALERT_CHAT_ID:-}
+      # S77/D2+D3: persistent state + Prometheus textfile metrics. Markers
+      # (last full backup, last restore drill) survive container restarts so
+      # the weekly drill schedule and the dente_walg_* metrics are honest.
+      - WALG_METRICS_DIR=/var/lib/dente-metrics
     entrypoint: ["/bin/sh", "-c", "while true; do /opt/dente-backup/walg-cron.sh --daemon-tick; sleep 60; done"]
     volumes:
       - ./backup:/opt/dente-backup:ro
       - pg18_tenant_data:/var/lib/postgresql/data:ro
       - pg18_wal_archive:/var/lib/postgresql/wal-archive
+      - walg_metrics:/var/lib/dente-metrics
     depends_on:
       pg18-tenant:
         condition: service_healthy
     healthcheck:
-      # S61/D2: the old check was only `test -f heartbeat` — the file is written
-      # on EVERY outcome, including "failed", so the sidecar stayed healthy
-      # through failed backups. The check now requires: (1) last heartbeat says
-      # "ok", (2) the heartbeat is fresh (<= 600s; daemon-tick writes every 60s).
-      test: ["CMD-SHELL", "test -f /tmp/walg-heartbeat.json && grep -q '\"status\":\"ok\"' /tmp/walg-heartbeat.json && [ $$(( $$(date -u +%s) - $$(grep -o '\"timestampEpoch\":[0-9]*' /tmp/walg-heartbeat.json | cut -d: -f2) )) -lt 600 ]"]
+      # S61/D2 + S77/D8: fail the sidecar only on a FAILED backup or a stale
+      # heartbeat. "warn" (e.g. retention pruning failed after a successful
+      # nightly backup) must NOT flip the container unhealthy — the old check
+      # grepped for status "ok" and punished every warning as a dead backup.
+      # Freshness <= 600s (daemon-tick writes every 60s).
+      test: ["CMD-SHELL", "test -f /tmp/walg-heartbeat.json && ! grep -q '\"status\":\"failed\"' /tmp/walg-heartbeat.json && [ $$(( $$(date -u +%s) - $$(grep -o '\"timestampEpoch\":[0-9]*' /tmp/walg-heartbeat.json | cut -d: -f2) )) -lt 600 ]"]
       interval: 60s
       timeout: 5s
       retries: 3
@@ -388,12 +417,67 @@ services:
       - dente-tenant-db-net
       - dente-backup-egress-net
 
+  # ----------------------------------------------------------------------------
+  # S77/D3: METRICS EXPORTERS ON NODE 1 — make the alerts in monitoring/
+  # alerts.yml point at metrics that actually exist.
+  #   - node-exporter: host/node_* metrics + textfile collector serving the
+  #     dente_walg_* metrics written by the wal-g sidecar (walg_metrics vol).
+  #   - postgres-exporter: pg_stat_* metrics for the tenant PHI DB.
+  # Metrics ports bind to METRICS_BIND_HOST — set it to the private LAN/VPC IP
+  # reachable by the Node 3 monitoring stack (default loopback = scrape only
+  # via SSH tunnel; NEVER expose on a public interface).
+  # ----------------------------------------------------------------------------
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: dente-rf-node-exporter
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pid: host
+    mem_limit: 128m
+    cpus: "0.2"
+    command:
+      - --path.rootfs=/host
+      - --collector.textfile.directory=/var/lib/dente-metrics
+    ports:
+      - "${METRICS_BIND_HOST:-127.0.0.1}:9100:9100"
+    volumes:
+      - /:/host:ro,rslave
+      - walg_metrics:/var/lib/dente-metrics:ro
+    networks:
+      - dente-tenant-app-net
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: dente-rf-postgres-exporter
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.2"
+    environment:
+      - DATA_SOURCE_NAME=postgresql://${PG_TENANT_USER:?PG_TENANT_USER is required}:${PG_TENANT_PASSWORD:?PG_TENANT_PASSWORD is required}@pg18-tenant:5432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
+    ports:
+      - "${METRICS_BIND_HOST:-127.0.0.1}:9187:9187"
+    depends_on:
+      pg18-tenant:
+        condition: service_healthy
+    networks:
+      - dente-tenant-db-net
+
 volumes:
   caddy_data:
   caddy_config:
   pg18_tenant_data:
   pg18_wal_archive:
   valkey_data:
+  walg_metrics:
 
 networks:
   # Public HTTPS ingress strictly for Caddy

@@ -3,6 +3,23 @@
 # ==============================================================================
 # Node 3 Monitoring Stack (2 vCPU / 4 GB RAM, ~1 800 RUB/mo)
 # Routing: Zero-PHI Telegram alerts (tokens, phones, patient names REDACTED in Loki/Alertmanager)
+#
+# S77/D3 — METRIC SOURCES (do not add rules for metrics nobody exports):
+#   REAL on Node 1 (deploy/rf-prod/docker-compose.prod.yml):
+#     - node_*, dente_walg_*  -> node-exporter v1.8.2 (textfile collector reads
+#       the walg_metrics volume written by the wal-g sidecar: dente-walg.prom)
+#     - pg_stat_*             -> postgres-exporter v0.15.0 (scrapes pg18-tenant)
+#   Exporters expose both metrics ports on ${METRICS_BIND_HOST} (default
+#   loopback — point Node 3's scrape config at that private IP).
+#   DISABLED (paper alerts — no exporter exists in the cluster yet; re-enable
+#   only together with the component that exports the metric):
+#     - DenteApiHttp5xxRateHigh: the API exposes /api/system/metrics (system
+#       gauges only); it does NOT emit http_requests_total. Needs a request
+#       metrics instrumentor in apps/api or an HTTP-logs exporter.
+#     - DenteTlsCertificateExpiringSoon: needs blackbox_exporter probing
+#       https://app.dentecrm.ru (Node 3 stack).
+#     - DenteControlPlaneRelayDown: cloud-relay binds 127.0.0.1 on Node 2 and
+#       has no Prometheus endpoint; needs Node 2 exporter or Node 3 blackbox.
 # ==============================================================================
 
 groups:
@@ -80,37 +97,43 @@ groups:
           contour: tenant-phi
         annotations:
           summary: "Weekly automated PG18 Restore Drill has not passed in > 8 days"
-          description: "Execute deploy/rf-prod/backup/restore-drill-smoke.sh to certify 3-2-1 recoverability."
+          description: "The wal-g sidecar daemon-tick schedules restore-drill-smoke.sh weekly (WALG_RESTORE_DRILL_INTERVAL_DAYS). Stale metric = drill failing or never ran: inspect sidecar logs and S3 credentials."
 
   - name: dente-rf-prod-api-and-tls
     interval: 30s
     rules:
-      - alert: DenteApiHttp5xxRateHigh
-        expr: (sum(rate(http_requests_total{job="dente-api",status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total{job="dente-api"}[5m])), 1)) > 0.01
-        for: 3m
-        labels:
-          severity: critical
-          contour: tenant-phi
-        annotations:
-          summary: "dente-api HTTP 5xx error rate exceeded 1% over 5m"
-          description: "Inspect dente-api-1 and dente-api-2 structured logs and PG18 slow queries."
+      # S77/D3: DISABLED — paper alert. The API does not emit
+      # http_requests_total (see the metric-sources header at the top of this
+      # file). Re-enable together with request-metrics instrumentation.
+      # - alert: DenteApiHttp5xxRateHigh
+      #   expr: (sum(rate(http_requests_total{job="dente-api",status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total{job="dente-api"}[5m])), 1)) > 0.01
+      #   for: 3m
+      #   labels:
+      #     severity: critical
+      #     contour: tenant-phi
+      #   annotations:
+      #     summary: "dente-api HTTP 5xx error rate exceeded 1% over 5m"
+      #     description: "Inspect dente-api-1 and dente-api-2 structured logs and PG18 slow queries."
 
-      - alert: DenteTlsCertificateExpiringSoon
-        expr: (probe_ssl_earliest_cert_expiry - time()) < 1209600
-        for: 15m
-        labels:
-          severity: critical
-          contour: edge-tls
-        annotations:
-          summary: "TLS certificate for {{ $labels.instance }} expires in < 14 days"
-          description: "Check Caddy ACME Let's Encrypt / ZeroSSL issuer and RU DNS-01 credentials."
+      # S77/D3: DISABLED — needs blackbox_exporter (Node 3 stack, absent).
+      # - alert: DenteTlsCertificateExpiringSoon
+      #   expr: (probe_ssl_earliest_cert_expiry - time()) < 1209600
+      #   for: 15m
+      #   labels:
+      #     severity: critical
+      #     contour: edge-tls
+      #   annotations:
+      #     summary: "TLS certificate for {{ $labels.instance }} expires in < 14 days"
+      #     description: "Check Caddy ACME Let's Encrypt / ZeroSSL issuer and RU DNS-01 credentials."
 
-      - alert: DenteControlPlaneRelayDown
-        expr: up{job="cloud-relay"} == 0
-        for: 1m
-        labels:
-          severity: critical
-          contour: control-plane-zero-phi
-        annotations:
-          summary: "Zero-PHI cloud-relay is unreachable"
-          description: "Sealed AI Gateway and CGNAT clinic tunnels are degraded; local clinic LAN nodes continue offline."
+      # S77/D3: DISABLED — cloud-relay (Node 2) has no Prometheus endpoint.
+      # - alert: DenteControlPlaneRelayDown
+      #   expr: up{job="cloud-relay"} == 0
+      #   for: 1m
+      #   labels:
+      #     severity: critical
+      #     contour: control-plane-zero-phi
+      #   annotations:
+      #     summary: "Zero-PHI cloud-relay is unreachable"
+      #     description: "Sealed AI Gateway and CGNAT clinic tunnels are degraded; local clinic LAN nodes continue offline."
+

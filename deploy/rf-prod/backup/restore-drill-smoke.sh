@@ -17,6 +17,10 @@ DRILL_DB="${PG_TENANT_DB:-dente_tenant_med}"
 DRILL_USER="${PG_TENANT_USER:-dente_med_app}"
 DRILL_WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/dente-pg18-restore-drill.XXXXXX")
 PG_BIN_DIR="${PG_BIN_DIR:-/usr/lib/postgresql/18/bin}"
+# S77/D2: a PASS on an empty `patients` table is a half-empty restore, not a
+# certification. Default threshold 1 (production always has patients); set to
+# 0 explicitly to waive the gate for a pristine-backup environment.
+DRILL_MIN_PATIENT_COUNT="${DRILL_MIN_PATIENT_COUNT:-1}"
 START_EPOCH=$(date -u +%s)
 
 cleanup() {
@@ -42,6 +46,14 @@ notify_telegram() {
 
 if [ -z "${WALG_S3_PREFIX:-}" ]; then
 	echo "FATAL: WALG_S3_PREFIX is required for restore drill" >&2
+	exit 1
+fi
+
+# S77/D2 fail-closed: the drill boots an isolated PG18 from backup-fetch —
+# without server binaries it cannot run at all, and a drill that cannot run
+# must not be reported as skipped-silently by the caller.
+if [ ! -x "${PG_BIN_DIR}/pg_ctl" ] || [ ! -x "${PG_BIN_DIR}/psql" ]; then
+	echo "FATAL: PG18 server binaries not found at ${PG_BIN_DIR} (pg_ctl/psql). The wal-g sidecar image must ship postgresql-18 server binaries — see the wal-g sidecar image note in docker-compose.prod.yml." >&2
 	exit 1
 fi
 
@@ -81,6 +93,13 @@ RTO_SECONDS=$((END_EPOCH - START_EPOCH))
 
 if [ "${CHECKSUMS}" != "on" ]; then
 	notify_telegram "CRITICAL" "PG18 Restore Drill FAILED: data_checksums=${CHECKSUMS} (expected on)"
+	exit 1
+fi
+
+# S77/D2: honest pass gate — count is now a threshold, not a printout.
+if [ "${PATIENT_COUNT}" -lt "${DRILL_MIN_PATIENT_COUNT}" ] 2>/dev/null; then
+	echo "[restore-drill] FAIL: patients_count=${PATIENT_COUNT} is below DRILL_MIN_PATIENT_COUNT=${DRILL_MIN_PATIENT_COUNT} — restored dataset looks half-empty (FORCE RLS without tenant context also surfaces here)"
+	notify_telegram "CRITICAL" "PG18 Restore Drill FAILED: patients_count=${PATIENT_COUNT} < required ${DRILL_MIN_PATIENT_COUNT} (restore is half-empty or RLS hid the rows)"
 	exit 1
 fi
 
