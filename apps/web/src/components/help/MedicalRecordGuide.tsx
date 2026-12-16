@@ -21,7 +21,6 @@ import {
 	HelpCircle,
 	Mic,
 	MousePointer,
-	Printer,
 	ShieldCheck,
 	Sparkles,
 	Zap,
@@ -33,7 +32,6 @@ import { DenteButton } from "../ui/DenteButton";
 export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => {
 	const [isNormaActive, setIsNormaActive] = useState(false);
 	const [isDictating, setIsDictating] = useState(false);
-	const [isPrintedDemo, setIsPrintedDemo] = useState(false);
 
 	const handleLaunchTour = () => {
 		if (onLaunchTour) {
@@ -132,18 +130,11 @@ export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour 
 						</div>
 
 						<div className="flex items-center gap-1.5">
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								onClick={() => {
-									setIsPrintedDemo(true);
-									setTimeout(() => setIsPrintedDemo(false), 3000);
-								}}
-								leftIcon={<Printer className="w-3.5 h-3.5" />}
-								title="Печать карты пациента (F12)"
-							>
-								Печать карты (F12)
-							</DenteButton>
+							{/* Честный UI (мандат 8bi): реальная печать — F12 в боевой медкарте, без фейковой имитации отправки */}
+							<span className="text-[10px] text-[var(--muted)] flex items-center gap-1">
+								<kbd className="px-1.5 py-0.5 bg-[var(--paper)] rounded border border-[var(--line)] font-mono font-bold text-teal-600 dark:text-teal-400">F12</kbd>
+								— печать карты в приёме
+							</span>
 						</div>
 					</div>
 
@@ -203,13 +194,6 @@ export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour 
 						</div>
 					</div>
 
-					{/* Printed Feedback Notice */}
-					{isPrintedDemo && (
-						<div className="p-2 bg-teal-500/15 border-t border-teal-500/30 flex items-center gap-2 text-[11px] text-teal-800 dark:text-teal-200">
-							<Printer size={13} className="text-teal-600 dark:text-teal-400 shrink-0" />
-							<span>Медицинская карта приёма сформирована и отправлена на печать со штампом «Подписано врачом»!</span>
-						</div>
-					)}
 				</div>
 			</div>
 

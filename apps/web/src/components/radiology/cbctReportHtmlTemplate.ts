@@ -31,6 +31,24 @@ export function escapeHtml(text: string): string {
 		.replace(/'/g, "&#039;");
 }
 
+/**
+ * Санитизация SVG-логотипа клиники перед вставкой в печатный HTML.
+ * Логотип — административный вектор из настроек клиники, но это инжект-поверхность
+ * печатного бланка, открываемого в браузере (script внутри SVG исполняется).
+ * Экранирование здесь сломало бы отрисовку вектора, поэтому — белый список:
+ * вырезаем script, event-handler-атрибуты, javascript:/data:-ссылки и foreignObject.
+ */
+export function sanitizeClinicLogoSvg(svg: string): string {
+	return svg
+		.replace(/<script[\s\S]*?<\/script\s*>/gi, "")
+		.replace(/<script\b[^>]*\/?>/gi, "")
+		.replace(/\son[a-z]+\s*=\s*"[^"]*"/gi, "")
+		.replace(/\son[a-z]+\s*=\s*'[^']*'/gi, "")
+		.replace(/\son[a-z]+\s*=\s*[^\s>]+/gi, "")
+		.replace(/(?:xlink:)?href\s*=\s*("|')(?:javascript|data)[^"']*\1/gi, "")
+		.replace(/<foreignObject[\s\S]*?<\/foreignObject\s*>/gi, "");
+}
+
 export function renderStructuredDiary043(text: string): string {
 	const lines = text.split("\n");
 	const output: string[] = [];
@@ -96,7 +114,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
 			: patient.windowWidth != null && patient.windowLevel != null
 				? `W:${patient.windowWidth} L:${patient.windowLevel} HU`
 				: "W:4400 L:1300 HU";
-	const clinicLogo = patient.clinicLogoSvg || options.clinicLogoSvg || DEFAULT_CLINIC_VECTOR_LOGO_SVG;
+	const clinicLogo = sanitizeClinicLogoSvg(patient.clinicLogoSvg || options.clinicLogoSvg || DEFAULT_CLINIC_VECTOR_LOGO_SVG);
 
 	const axialImg = snapshots.axial?.dataUrl;
 	const coronalImg = snapshots.coronal?.dataUrl;
