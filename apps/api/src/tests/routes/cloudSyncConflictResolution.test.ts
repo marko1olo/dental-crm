@@ -413,7 +413,7 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/sync/push",
+			url: "/api/sync/gateway",
 			headers: clinicHeaders,
 			payload: batch,
 		});
