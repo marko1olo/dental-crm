@@ -121,7 +121,8 @@ function parseFiscalTapeOperation(rawItem: unknown): FiscalTapeOperationItem | n
 
 export async function fetchClinicFiscalMeta(): Promise<{ kktRegNumber: string; ofdName: string } | null> {
 	const res = await fetch("/api/settings/clinic/fiscal", { headers: denteClinicalReadHeaders() });
-	if (!res.ok) return null;
+	// Честная ошибка вместо маскировки сбоя API под «ККТ не настроена» (мандат 8bi/8zr).
+	if (!res.ok) throw new Error(`Не удалось получить настройки ККТ (HTTP ${res.status})`);
 	const raw = await parseJsonUnknownLogged(res, "fetchClinicFiscalMeta");
 	const unwrapped = unwrapApiEnvelope(raw);
 	const fiscal = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
@@ -139,7 +140,8 @@ export async function fetchClinicFiscalMeta(): Promise<{ kktRegNumber: string; o
 
 export async function fetchCashRecentOperations(): Promise<FiscalTapeOperationItem[]> {
 	const res = await fetch("/api/cash/operation-list", { headers: denteClinicalReadHeaders() });
-	if (!res.ok) return [];
+	// Честная ошибка вместо тихой пустой ленты кассы (мандат 8bi/8zr).
+	if (!res.ok) throw new Error(`Не удалось загрузить ленту операций кассы (HTTP ${res.status})`);
 	const raw = await parseJsonUnknownLogged(res, "fetchCashRecentOperations");
 	const unwrapped = unwrapApiEnvelope(raw);
 	if (!Array.isArray(unwrapped)) return [];

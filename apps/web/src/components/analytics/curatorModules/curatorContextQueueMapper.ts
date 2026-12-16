@@ -6,6 +6,13 @@ import {
 } from "@dental/shared";
 import { normalizeToCuratorFunnelStage } from "../../treatment-plans/curatorStageMapping";
 
+// Веса клиентской эвристики приоритизации очереди куратора (не серверное значение).
+const QUEUE_PRIORITY_BASE_SCORE = 50;
+const QUEUE_PRIORITY_STAGNATION_DAYS = 4;
+const QUEUE_PRIORITY_STAGNATION_BONUS = 20;
+const QUEUE_PRIORITY_HIGH_VALUE_RUB = 150_000;
+const QUEUE_PRIORITY_HIGH_VALUE_BONUS = 15;
+
 export interface ContextTreatmentPlan {
 	readonly id: string;
 	readonly patientId?: string | null;
@@ -97,7 +104,7 @@ export function mapDashboardContextToQueue(
 
 		return {
 			patientId: plan.patientId || patient?.id || "00000000-0000-0000-0000-000000000000",
-			patientFullName: patient?.fullName || "Пациент клиники",
+			patientFullName: patient?.fullName || "Не указано",
 			patientPhone: patient?.phone || null,
 			patientEmail: patient?.email || null,
 			treatmentPlanId: plan.id,
@@ -116,8 +123,13 @@ export function mapDashboardContextToQueue(
 			stageUpdatedAt: new Date().toISOString(),
 			daysInStage: days,
 			doctorId: plan.doctorId || null,
-			doctorFullName: plan.doctorId ? staffMap.get(plan.doctorId) : "Врач-куратор",
-			priorityScore: Math.min(100, Math.max(10, 50 + (days > 4 ? 20 : 0) + (priceRub > 150_000 ? 15 : 0))),
+			doctorFullName: plan.doctorId ? staffMap.get(plan.doctorId) : "Не указано",
+			// Эвристика приоритизации очереди куратора (клиентская, НЕ серверное значение): базовый вес 50,
+			// +20 за стагнацию этапа (>4 дней), +15 за крупный чек (>150 000 ₽), ограничение 10..100.
+			priorityScore: Math.min(
+				100,
+				Math.max(10, QUEUE_PRIORITY_BASE_SCORE + (days > QUEUE_PRIORITY_STAGNATION_DAYS ? QUEUE_PRIORITY_STAGNATION_BONUS : 0) + (priceRub > QUEUE_PRIORITY_HIGH_VALUE_RUB ? QUEUE_PRIORITY_HIGH_VALUE_BONUS : 0)),
+			),
 			attentionFlags,
 			notes: adminProf?.curatorNotes || null,
 		};

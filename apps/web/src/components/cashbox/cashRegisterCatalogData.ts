@@ -337,7 +337,7 @@ export function generateFiscalTapeText(params: {
 
 	const tapeLines: string[] = [
 		div,
-		`        ${params.clinicLegalName?.trim() || "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"}`,
+		`        ${params.clinicLegalName?.trim() || "Реквизиты клиники не указаны"}`,
 		"        КАССОВЫЙ ЧЕК / СМЕННЫЙ ОТЧЕТ",
 		div,
 		pad("ККТ Рег. №:", effectiveKkt),

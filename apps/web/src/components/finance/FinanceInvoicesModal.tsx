@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { InvoicesView } from "../billing/InvoicesView.js";
 import { ResponsiveModalSurface } from "../ui";
+import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 
 export interface FinanceInvoicesModalProps {
 	isOpen: boolean;
@@ -15,7 +16,11 @@ export function FinanceInvoicesModal({
 	patientId,
 	patientName,
 }: FinanceInvoicesModalProps) {
+	// Хук до раннего возврата (бан условных хуков, 8bh).
+	const appLogic = useOptionalAppLogicContext();
 	if (!isOpen) return null;
+	// Мандат 8bi: на счетах/актах печатается реальное ФИО врача из активной сессии, а не «Врач-стоматолог» с потолка.
+	const activeDoctorFullName = appLogic?.activeDoctor?.fullName?.trim() || "Не указано";
 
 	return (
 		<ResponsiveModalSurface
@@ -34,7 +39,7 @@ export function FinanceInvoicesModal({
 				}
 			>
 				<InvoicesView
-					currentDoctorName="Врач-стоматолог"
+					currentDoctorName={activeDoctorFullName}
 					{...(patientId ? { patientId } : {})}
 					{...(patientName ? { patientName } : {})}
 				/>

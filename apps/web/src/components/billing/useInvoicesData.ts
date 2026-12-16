@@ -103,7 +103,7 @@ export function useInvoicesData({
 	initialInvoices,
 	patientId,
 	patientName,
-	currentDoctorName = "Врач-стоматолог",
+	currentDoctorName = "Не указано",
 	memoryGuard,
 }: UseInvoicesDataParams) {
 	const [invoices, setInvoices] = useState<BillingInvoice[]>(() => {
