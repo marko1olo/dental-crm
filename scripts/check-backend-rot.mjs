@@ -134,7 +134,11 @@ function main() {
 	const isStrict = args.includes("--strict") || args.includes("--migration-strict");
 	const isRatchetMode = args.includes("--ratchet");
 	const writeBaseline = args.includes("--write-baseline");
-	const noTighten = args.includes("--no-tighten");
+	// 2026-12-16 (S60 P2-4): tighten только по явному --tighten (внутри --ratchet).
+	// Раньше любого «--ratchet без --no-tighten» писал baseline на диск; теперь
+	// verify только читает, запись разрешена только флагом.
+	const wantsTighten = args.includes("--ratchet") && !args.includes("--no-tighten") && args.includes("--tighten");
+	const noTighten = args.includes("--no-tighten") || !wantsTighten;
 	const listIdx = args.indexOf("--list");
 	const listRule = listIdx >= 0 ? args[listIdx + 1] : null;
 
