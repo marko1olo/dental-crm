@@ -7,7 +7,7 @@
 import React from "react";
 import { Check, CreditCard } from "lucide-react";
 import { formatKopecksRu } from "@dental/shared";
-import { DenteButton, DenteSegmented, DenteSelect } from "../../ui";
+import { DenteButton, DenteInput, DenteSegmented, DenteSelect } from "../../ui";
 import type { InstallmentPlan } from "../installmentsEngine.js";
 
 interface InstallmentsQuickPaySubViewProps {
@@ -65,15 +65,14 @@ export const InstallmentsQuickPaySubView: React.FC<InstallmentsQuickPaySubViewPr
 					options={itemOptions}
 				/>
 
-				<div className="flex flex-col gap-1.5">
-					<label className="text-xs font-medium leading-4 text-[var(--ink-2)]">Сумма к оплате (₽)</label>
-					<input
-						type="number"
-						value={customPayAmountRub}
-						onChange={(e) => setCustomPayAmountRub(e.target.value)}
-						className="w-full h-9 px-3 text-xs font-mono font-bold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
-					/>
-				</div>
+				<DenteInput
+					label="Сумма к оплате (₽)"
+					type="number"
+					value={customPayAmountRub}
+					onChange={(e) => setCustomPayAmountRub(e.target.value)}
+					className="font-mono font-bold text-xs"
+					containerClassName="min-w-0"
+				/>
 
 				<div className="flex flex-col gap-1.5">
 					<span className="text-xs font-medium leading-4 text-[var(--ink-2)]">Способ оплаты</span>

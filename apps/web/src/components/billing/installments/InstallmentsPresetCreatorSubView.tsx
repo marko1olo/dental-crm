@@ -14,7 +14,7 @@ import {
 	splitKopecks,
 	toExactKopecks,
 } from "@dental/shared";
-import { DenteButton, DenteMoney, DenteSelect } from "../../ui";
+import { DenteButton, DenteInput, DenteMoney, DenteSelect } from "../../ui";
 import { TREATMENT_INSTALLMENT_PRESETS, type TreatmentPresetType } from "../installmentsEngine.js";
 
 interface InstallmentsPresetCreatorSubViewProps {
@@ -106,15 +106,14 @@ export const InstallmentsPresetCreatorSubView: React.FC<InstallmentsPresetCreato
 					options={[...PRESET_OPTIONS]}
 				/>
 
-				<div className="flex flex-col gap-1.5">
-					<label className="text-xs font-medium leading-4 text-[var(--ink-2)]">Сумма договора (₽)</label>
-					<input
-						type="number"
-						value={newTotalRubles}
-						onChange={(e) => setNewTotalRubles(Number(e.target.value))}
-						className="w-full h-9 px-3 text-xs font-mono font-bold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] outline-none"
-					/>
-				</div>
+				<DenteInput
+					label="Сумма договора (₽)"
+					type="number"
+					value={newTotalRubles}
+					onChange={(e) => setNewTotalRubles(Number(e.target.value))}
+					className="font-mono font-bold text-xs"
+					containerClassName="min-w-0"
+				/>
 
 				<DenteSelect
 					label="1-й взнос (%)"

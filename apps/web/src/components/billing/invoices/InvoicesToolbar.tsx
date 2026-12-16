@@ -6,7 +6,7 @@
 
 import React from "react";
 import { Clock, FileCheck2, MoreHorizontal, Plus, Printer, Receipt, Search, ShieldCheck, Wallet, X } from "lucide-react";
-import { DenteButton, DentePopover, DenteSegmented } from "../../ui";
+import { DenteButton, DenteInput, DentePopover, DenteSegmented } from "../../ui";
 import type { BillingInvoice, InvoiceFilterTab } from "../invoiceTypes.js";
 
 interface InvoicesToolbarProps {
@@ -211,8 +211,9 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 
 				<div className="dente-search-wrap w-full sm:w-64 shrink-0">
 					<Search size={14} className="dente-search-icon" />
-					<input
+					<DenteInput
 						type="text"
+						containerClassName="min-w-0"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
 						placeholder="Поиск по пациенту или № счета..."

@@ -5,9 +5,9 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { Plus, Receipt, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { showToast } from "../GlobalToast.js";
-import { DenteButton } from "../ui";
+import { DenteButton, ResponsiveModalSurface } from "../ui";
 import { QuickCreateFormFields } from "./invoices/QuickCreateFormFields.js";
 import { QuickCreatePresets } from "./invoices/QuickCreatePresets.js";
 
@@ -42,8 +42,6 @@ export const QuickCreateInvoiceModal: React.FC<QuickCreateInvoiceModalProps> = (
 		if (patientName) setNewPatientName(patientName);
 	}, [patientName]);
 
-	if (!isOpen) return null;
-
 	const handleSelectPreset = (serviceName: string, priceRub: number, isWarranty: boolean) => {
 		setNewServiceName(serviceName);
 		setNewServicePriceRub(priceRub);
@@ -69,29 +67,14 @@ export const QuickCreateInvoiceModal: React.FC<QuickCreateInvoiceModalProps> = (
 	};
 
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="create-invoice-title"
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Создать счет"
+			size="md"
+			closeOnBackdrop={false}
 		>
-			<div className="w-full max-w-lg rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] shadow-2xl overflow-hidden flex flex-col">
-				<div className="p-4 border-b border-[var(--line)] flex items-center justify-between bg-[var(--paper-soft)]">
-					<h3 id="create-invoice-title" className="text-base font-bold flex items-center gap-2 m-0">
-						<Receipt size={18} className="text-[var(--primary)]" />
-						<span>Создать счет</span>
-					</h3>
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						className="w-9 px-0 border border-[var(--line)]"
-						aria-label="Закрыть окно создания счета"
-						leftIcon={<X className="w-4 h-4" />}
-					/>
-				</div>
-
-				<form onSubmit={handleSubmit} className="p-4 space-y-4">
+			<form onSubmit={handleSubmit} className="space-y-4">
 					<QuickCreatePresets catalogServices={catalogServices} onSelectPreset={handleSelectPreset} />
 					<QuickCreateFormFields
 						newPatientName={newPatientName}
@@ -118,9 +101,8 @@ export const QuickCreateInvoiceModal: React.FC<QuickCreateInvoiceModalProps> = (
 							Создать счет
 						</DenteButton>
 					</div>
-				</form>
-			</div>
-		</div>
+			</form>
+		</ResponsiveModalSurface>
 	);
 };
 
