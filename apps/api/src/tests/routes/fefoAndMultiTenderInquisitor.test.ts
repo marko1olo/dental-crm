@@ -364,22 +364,32 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 			assert.equal(Number(item!.stockQuantity), 0);
 		});
 
-		// Mandate 8n (Soft Negative Stock): A 6th deduction on exhausted stock must succeed with overdraft status
+		// R17 N-1 (овердрафт-гейт): флаг allowOverdraft больше не декоративный.
+		// Прямой вызов сервиса с allowOverdraft: false на исчерпанном остатке
+		// ОБЯЗАН отклониться (InsufficientStockError), остаток не трогается.
+		// Мандат 8n (не блокировать приём) защищён на клинических маршрутах:
+		// routes/writeOff-модули передают allowOverdraft: true осознанно.
 		await withFixtureTenant(orgId, async (tx) => {
-			const r6 = await fefoStockService.deductFefo(tx, {
-				organizationId: orgId,
-				inventoryItemId: raceItemId,
-				requiredQty: 1,
-				allowOverdraft: false,
-			});
-			assert.equal(r6.deductedQty, 1, "Must deduct requested quantity");
-			assert.equal(r6.isOverdraft, true, "Exhausted stock deduction must record overdraft");
-			assert.equal(r6.deficitQty, 1, "Deficit must be exactly 1 unit");
+			await assert.rejects(
+				() =>
+					fefoStockService.deductFefo(tx, {
+						organizationId: orgId,
+						inventoryItemId: raceItemId,
+						requiredQty: 1,
+						allowOverdraft: false,
+					}),
+				(err: unknown) => {
+					assert.ok(err instanceof Error);
+					assert.match(err.message, /Недостаточно материалов/);
+					return true;
+				},
+				"Deducting from exhausted stock without explicit overdraft must be rejected (R17 N-1 gate)",
+			);
 		});
 
 		await withFixtureTenant(orgId, async (tx) => {
 			const [item] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, raceItemId));
-			assert.equal(Number(item!.stockQuantity), -1, "Exhausted stock must decrement to -1 without blocking care");
+			assert.equal(Number(item!.stockQuantity), 0, "Отклонённый овердрафт не меняет остаток");
 		});
 	});
 

@@ -9,6 +9,7 @@ import {
 	type SupplierPurchaseOrder,
 } from "@dental/shared";
 import type { InventoryTransactionInsert } from "./auditLogging.js";
+import { InsufficientStockError } from "../../treatmentConsumables/types.js";
 
 export function resolveDeficitAndOverdraft(params: {
 	readonly inv: {
@@ -80,6 +81,17 @@ export function resolveDeficitAndOverdraft(params: {
 
 		if (trueDeficit > 0) {
 			deficitQty = trueDeficit;
+			// Гейт овердрафта: без явного allowOverdraft дефицит не «проваливается»
+			// в минус молча — операция отклоняется (InsufficientStockError).
+			// Клинические пути передают allowOverdraft: true осознанно (Мандат 8n).
+			if (!allowOverdraft) {
+				throw new InsufficientStockError({
+					inventoryItemId: inv.id,
+					inventoryItemName: inv.name,
+					availableStock: Math.max(0, Number((currentStock - alreadyDeducted).toFixed(4))),
+					requiredStock: requiredQty,
+				});
+			}
 			// Мандат 8n & Soft Negative Stock: жесткий отказ ликвидирован,
 			// операция завершается успешно с мягким овердрафтом (код 200 OK)
 			// и неблокирующим статусом «Требуется пополнение».

@@ -28,7 +28,9 @@ export async function deductFefo(
 		warehouseId,
 		visitId,
 		userId,
-		allowOverdraft = true,
+		// Овердрафт не является дефолтом: клинические пути передают true осознанно
+		// (Мандат 8n), складские ручные пути получают отказ (InsufficientStockError).
+		allowOverdraft = false,
 		notes,
 		transactionType = "treatment_consumable",
 		metadata,

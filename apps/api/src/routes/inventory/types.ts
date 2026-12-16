@@ -62,7 +62,7 @@ export const inventoryStockBodySchema = z
 				message:
 					"Количество для склада не разобрано: его нужно указать числом, например 10 для прихода или 10 для списания. Исправьте количество и повторите.",
 			}),
-		allowOverdraft: z.boolean().default(true).optional(),
+		allowOverdraft: z.boolean().default(false).optional(),
 		reason: z.string().optional(),
 		isClinicalOperation: z.boolean().optional(),
 		visitId: z.string().uuid().optional(),
@@ -155,6 +155,8 @@ export const inventoryDeductItemSchema = z
 			.positive({ message: "Количество для списания должно быть больше 0" }),
 		unitCostRub: z.union([z.number(), z.string()]).optional(),
 		unitCostKopecks: z.number().int().optional(),
+		// Клинический путь /deduct (Мандат 8n): дефицит не блокирует приём,
+		// мягкий овердрафт легитимен. Гейт действуют на ручных путях ledger.
 		allowOverdraft: z.boolean().default(true).optional(),
 		reason: z.string().optional(),
 		notes: z.string().optional(),
@@ -178,6 +180,7 @@ export const inventoryDeductBatchBodySchema = z.union([
 			cabinetId: z.string().optional(),
 			doctorName: z.string().optional(),
 			nurseName: z.string().optional(),
+			// Клинический путь /deduct (Мандат 8n) — мягкий овердрафт легитимен.
 			allowOverdraft: z.boolean().default(true).optional(),
 		})
 		.strict(),

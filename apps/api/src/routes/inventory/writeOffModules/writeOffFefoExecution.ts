@@ -26,7 +26,7 @@ export async function executeFefoBatchDeduction(
 	tx: DatabaseTransaction,
 	params: FefoBatchDeductionParams,
 ): Promise<Array<FefoDeductionResult>> {
-	const { organizationId, items, commonReason, visitId, allowOverdraftDefault = true, effectiveUserId } = params;
+	const { organizationId, items, commonReason, visitId, effectiveUserId } = params;
 	const results: Array<FefoDeductionResult> = [];
 
 	// Детерминированная сортировка перед FOR UPDATE локами исключает взаимные блокировки PostgreSQL (40P01)
@@ -84,7 +84,10 @@ export async function executeFefoBatchDeduction(
 			organizationId,
 			inventoryItemId: itemId,
 			requiredQty: item.quantity,
-			allowOverdraft: item.allowOverdraft ?? allowOverdraftDefault,
+			// Мандат 8n (Zero Dead-Ends): клиническое списание у кресла никогда
+			// не блокируется дефицитом — мягкий овердрафт здесь контракт, а не
+			// опция; флаг в теле запроса декоративен и гейтом не является.
+			allowOverdraft: true,
 			notes: item.reason || item.notes || commonReason || "Списание со склада у кресла (FEFO)",
 			userId: effectiveUserId,
 			visitId: visitId || null,
