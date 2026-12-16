@@ -69,7 +69,17 @@ export async function processDepositAndFamilyStage(
 			ctx.topupPrevBalKop = fg.balanceKopecks != null && (Number(fg.balanceKopecks) !== 0 || !fg.balance || parseKopecks(fg.balance) === 0)
 				? BigInt(fg.balanceKopecks)
 				: BigInt(parseKopecks(fg.balance ?? 0));
-			ctx.topupNewBalKop = ctx.topupPrevBalKop + totalKopecks;
+			// [C2b] Клэмп (зеркало персонального S12-02, образец — advanceDebitOp.ts):
+			// если этим же платежом часть суммы уходит на списание с семейного баланса
+			// (requiredDepositKopecks), кредитуется только остаток — иначе семейный
+			// кошелёк оплатил бы сам себя собственным только что созданным кредитом.
+			const selfFamilySpendKop =
+				requiredDepositKopecks > 0n && patientRow ? requiredDepositKopecks : 0n;
+			const topupCreditKop =
+				totalKopecks > selfFamilySpendKop
+					? totalKopecks - selfFamilySpendKop
+					: 0n;
+			ctx.topupNewBalKop = ctx.topupPrevBalKop + topupCreditKop;
 			const newBalanceStr = kopecksToNumericString(Number(ctx.topupNewBalKop));
 
 			await tx
@@ -265,6 +275,13 @@ export async function processDepositAndFamilyStage(
 				: BigInt(parseKopecks(lockedFamilyGroup.balance ?? 0)))
 			: 0n;
 		ctx.familyBalanceKop = familyBalanceKop;
+		// [C2b] Гард считает доступный семейный баланс БЕЗ кредита текущего платежа:
+		// баланс строки уже включает записанный выше топап этого же платежа, а он ещё
+		// не «деньги семьи», пока не списана его платежная часть
+		const guardAvailableKop =
+			lockedFamilyGroup && ctx.lockedTopupFamilyGroup?.id === lockedFamilyGroup.id
+				? ctx.topupPrevBalKop
+				: familyBalanceKop;
 
 		// Изоляция балансов (ROT-002): семейный депозит и личный аванс строго изолированы
 		if (lockedFamilyGroup) {
@@ -281,7 +298,7 @@ export async function processDepositAndFamilyStage(
 					family: {
 						...lockedFamilyGroup,
 						headPatientId: effectiveOwnerId,
-						balanceKopecks: familyBalanceKop,
+						balanceKopecks: guardAvailableKop,
 					},
 					patientId: resolvedPatientId,
 					debitKopecks: Number(requiredDepositKopecks),
@@ -292,7 +309,7 @@ export async function processDepositAndFamilyStage(
 						return {
 							failure: {
 								kind: "insufficient_deposit",
-								availableRub: kopecksToNumericString(Number(familyBalanceKop)),
+								availableRub: kopecksToNumericString(Number(guardAvailableKop)),
 								requiredRub: kopecksToNumericString(Number(requiredDepositKopecks)),
 								isFamilyWallet: true,
 							},
@@ -308,8 +325,8 @@ export async function processDepositAndFamilyStage(
 				throw err;
 			}
 
-			if (familyBalanceKop < requiredDepositKopecks) {
-				const availableRub = kopecksToNumericString(Number(familyBalanceKop));
+			if (guardAvailableKop < requiredDepositKopecks) {
+				const availableRub = kopecksToNumericString(Number(guardAvailableKop));
 				const requiredRub = kopecksToNumericString(Number(requiredDepositKopecks));
 				return {
 					failure: {

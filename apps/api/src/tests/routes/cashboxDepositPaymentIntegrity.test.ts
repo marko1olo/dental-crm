@@ -877,8 +877,8 @@ describe("C2b: Family topup guard ignores the payment's own credit (S12-02 mirro
 				tx.select().from(familyGroups).where(eq(familyGroups.id, familyId)),
 			);
 			assert.equal(
-				BigInt(fg?.balanceKopecks ?? 0n),
-				40000n,
+				fg?.balance,
+				"400",
 				"Family balance must be unchanged after the rejected payment",
 			);
 		} finally {
