@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import {
 	ALLOWED_RELAY_ROUTES,
-	CONTROL_PLANE_DDL_SQL,
 	createCloudRelayServer,
 	evaluateRelayRouteAccess,
 	generateEd25519KeyPair,
+	getControlPlaneDdlSql,
 	isRouteAllowedForRelay,
 	signBytesEd25519,
 	verifyEd25519SaasLicense,
@@ -76,6 +76,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 	});
 
 	it("keeps Zero-PHI control-plane DDL isolated and processes partner 20% + Trade-In + 152-FZ DPA + Ed25519 license", async () => {
+		const CONTROL_PLANE_DDL_SQL = getControlPlaneDdlSql();
 		assert.ok(CONTROL_PLANE_DDL_SQL.includes("website_checkout_orders"));
 		assert.ok(CONTROL_PLANE_DDL_SQL.includes("b2b_clinic_referrals"));
 		assert.ok(CONTROL_PLANE_DDL_SQL.includes("legal_dpa_acceptances"));
