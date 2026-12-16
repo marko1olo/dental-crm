@@ -32,6 +32,8 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 		resetModelManifestV2Cache();
 		const manifestKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			silentLogs: true,
 			aiGateway: {
 				manifest: {
@@ -104,6 +106,8 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 
 			// Anti-rollback: freshly signed seq=4 MUST be rejected after seq=5 is active
 			const serverOlder = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 				silentLogs: true,
 				aiGateway: {
 					manifest: {
@@ -137,6 +141,8 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 		const skewedClientNowMs = realNowMs - 7_200_000; // CMOS battery dead: -2 hours
 
 		const server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			silentLogs: true,
 			aiGateway: {
 				nowFn: () => realNowMs,
@@ -229,6 +235,8 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 		const globalAlerts: Array<{ dayKey: string; totalMicroUsd: number; capMicroUsd: number }> = [];
 
 		const server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -398,6 +406,8 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 
 		let callCount = 0;
 		const server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			silentLogs: true,
 			onLog: (_entry, serialized) => {
 				capturedLogLines.push(serialized);

@@ -68,7 +68,12 @@ export interface CloudRelayServerConfig {
 	readonly saasLicenseKeyId?: string | undefined;
 	readonly controlPlaneDatabaseUrl?: string | undefined;
 	readonly controlPlaneRepository?: ControlPlaneRepository | undefined;
-	readonly controlPlaneRequireDatabase?: boolean | undefined;
+	/**
+	 * Explicit opt-in to the InMemory billing repository. Absent (default), the
+	 * relay is fail-closed: without CONTROL_PLANE_DATABASE_URL startup throws
+	 * instead of silently serving money/license state from process RAM (S09-2).
+	 */
+	readonly controlPlaneAllowInMemory?: boolean | undefined;
 	readonly trustedProxyCidrs?: readonly string[] | undefined;
 	readonly controlPlaneRateLimitPerMinute?: number | undefined;
 	readonly aiGateway?: AiGatewayRouterConfig | undefined;
@@ -207,7 +212,7 @@ export class CloudRelayServer {
 		this.saasBilling = new ControlPlaneSaasBillingService({
 			repository: config.controlPlaneRepository,
 			connectionString: config.controlPlaneDatabaseUrl,
-			isProduction: config.controlPlaneRequireDatabase,
+			isProduction: !config.controlPlaneAllowInMemory,
 			silentLogs: config.silentLogs,
 			logger: this.logger,
 			defaultLicenseKeyId: config.saasLicenseKeyId,
@@ -1097,9 +1102,10 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 		saasLicensePrivateKeyPem: process.env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM || undefined,
 		saasLicenseKeyId: process.env.DENTE_SAAS_LICENSE_KEY_ID || undefined,
 		controlPlaneDatabaseUrl: process.env.CONTROL_PLANE_DATABASE_URL || undefined,
-		controlPlaneRequireDatabase:
-			process.env.CONTROL_PLANE_REQUIRE_DB === "true" ||
-			process.env.NODE_ENV === "production",
+		// S09-2: fail-closed by default — money/license state never degrades to
+		// process RAM silently. RAM mode exists only via the explicit opt-in flag
+		// for local development; NODE_ENV sniffing is removed (rot-class ban).
+		controlPlaneAllowInMemory: process.env.CONTROL_PLANE_ALLOW_IN_MEMORY === "true",
 		trustedProxyCidrs: parseTrustedProxyCidrsFromEnv(process.env),
 		controlPlaneRateLimitPerMinute: Number(process.env.CONTROL_PLANE_RATE_LIMIT_PER_MIN || 30),
 	};
