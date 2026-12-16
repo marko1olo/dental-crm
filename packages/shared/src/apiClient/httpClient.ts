@@ -8,6 +8,7 @@
  */
 
 import { generateUuidV7 } from "../sync/hashing.js";
+import { parseStructuredApiError } from "../errors/structuredApiError.js";
 
 export type HttpMethod = "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -89,15 +90,24 @@ export function buildPathWithParams(
 	params?: Readonly<Record<string, string | number | boolean>>,
 ): string {
 	const normalizedTemplate = pathTemplate.replace(/\{([^}]+)\}/g, ":$1");
-	if (!params) {
-		return normalizedTemplate;
-	}
-	return normalizedTemplate.replace(/:([A-Za-z0-9_]+)\??/g, (full, key: string) => {
-		const rawVal = params[key];
-		if (rawVal === undefined) {
-			return full;
+	const effectiveParams = params ?? {};
+	return normalizedTemplate.replace(/:([A-Za-z0-9_]+)(\??)/g, (full, key: string, optionalMark: string) => {
+		const rawVal = effectiveParams[key];
+		if (rawVal !== undefined) {
+			return encodeURIComponent(String(rawVal));
 		}
-		return encodeURIComponent(String(rawVal));
+		if (optionalMark === "?") {
+			// Optional path parameter without value — drop the segment instead of leaking ":key?".
+			return "";
+		}
+		// Honest failure: a missing required path parameter is a caller contract bug,
+		// never a silent request to a literal ":key" route (8zq/8bi — zero silent failures).
+		throw new DenteApiError(
+			`Missing required path parameter ":${key}" for request path "${pathTemplate}"`,
+			0,
+			"ContractValidationError",
+			{ pathTemplate, missingParameter: key },
+		);
 	});
 }
 
@@ -127,6 +137,13 @@ function extractErrorDetails(
 	status: number,
 ): { readonly code: string; readonly message: string; readonly details: unknown } {
 	if (isPlainRecord(payload)) {
+		// Canonical structured error envelope first (SSOT: errors/structuredApiError.ts):
+		// `{ ok: false, error: { code, params?, retryable?, recoveryAction?, message } }`.
+		// Keep code/retryable/recoveryAction/params — UI needs them for honest retry actions.
+		const structured = parseStructuredApiError(payload);
+		if (structured) {
+			return { code: structured.code, message: structured.message, details: payload };
+		}
 		const code =
 			typeof payload.error === "string" && payload.error.trim()
 				? payload.error.trim()
