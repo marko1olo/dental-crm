@@ -200,7 +200,7 @@ export function renderForm043_1uHtml(payload: OrthodonticCardRenderPayload): str
   <table class="data-table">
     <tr>
       <td style="width:25%;"><strong>Клинический диагноз:</strong></td>
-      <td colspan="3"><strong>${escapeHtml(plan.diagnosis || payload.orthodonticDiagnosis || "K07.2 Аномалии соотношения зубных дуг")}</strong></td>
+      <td colspan="3"><strong>${escapeHtml(plan.diagnosis || payload.orthodonticDiagnosis || "Диагноз не указан — уточняется врачом")}</strong></td>
     </tr>
     <tr>
       <td><strong>Лечебная аппаратура:</strong></td>

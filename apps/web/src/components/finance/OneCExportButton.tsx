@@ -1,11 +1,8 @@
 import React, { useState } from 'react';
 import { FileCode2, Check } from 'lucide-react';
-import {
-  generateOneCEnterpriseXml,
-  type OneCDocumentType,
-  type OneCExportParams,
-  rublesToKopecks,
-} from '@dental/shared';
+import { type OneCDocumentType } from '@dental/shared';
+import { readApiErrorMessage } from '../../lib/apiResponseHandler';
+import { denteClinicalReadHeaders } from '../../lib/denteRequestHeaders';
 import { showToast } from '../GlobalToast';
 import { DenteButton } from '../ui';
 
@@ -59,18 +56,18 @@ function triggerXmlDownload(xmlContent: string, filename: string) {
 export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
   actNumber,
   documentDate,
-  docType = 'act',
-  patientName = 'Пациент',
-  patientId = '00000000-0000-0000-0000-000000000001',
-  patientPhone = '',
-  patientAddress = '',
-  doctorName = 'Врач стоматолог',
-  clinicName = 'ООО «ДЕНТЕ СТОМАТОЛОГИЯ»',
-  clinicInn = '',
-  clinicKpp = '770101001',
+  docType,
+  patientName,
+  patientId,
+  patientPhone,
+  patientAddress,
+  doctorName,
+  clinicName,
+  clinicInn,
+  clinicKpp,
   items,
   totalRub,
-  contractNumber = 'Д-2026/01',
+  contractNumber,
   contractDate,
   className = '',
   label = 'Экспорт в 1С (XML)',
@@ -80,7 +77,11 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
   const [isExported, setIsExported] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const handleExport = (e: React.MouseEvent) => {
+  // Единственный SSOT-контур — серверный экспорт CommerceML из PostgreSQL:
+  // реквизиты клиники, номенклатура и суммы собираются на сервере из боевых
+  // данных. Клиентская генерация XML с подставными реквизитами снесена
+  // (Потемкинская деревня недопустима в бухгалтерском документе).
+  const handleExport = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (e.shiftKey) {
       setIsModalOpen(true);
@@ -95,78 +96,30 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
     try {
       const todayIso = new Date().toISOString().slice(0, 10);
       const effectiveDate = documentDate || todayIso;
-      const exportId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `exp-${Date.now()}`;
-
-      const exportParams: OneCExportParams = {
-        exportId,
-        generatedAt: new Date().toISOString(),
-        clinic: {
-          id: 'clinic-dente',
-          name: clinicName,
-          fullName: clinicName,
-          inn: clinicInn,
-          kpp: clinicKpp,
-          isLegalEntity: true,
-          phone: '',
-          address: 'г. Москва, ул. Стоматологическая, д. 10',
-        },
-        documents: [
-          {
-            id: `doc-${actNumber}`,
-            number: actNumber,
-            documentDate: effectiveDate,
-            documentTime: '12:00:00',
-            docType,
-            operationName: docType === 'act' ? 'Реализация медицинских услуг' : 'Заказ покупателя',
-            patient: {
-              id: patientId,
-              name: patientName,
-              fullName: patientName,
-              phone: patientPhone || null,
-              address: patientAddress || null,
-              isLegalEntity: false,
-            },
-            items: items.map((it, idx) => {
-              const qty = it.quantity && it.quantity > 0 ? it.quantity : 1;
-              const unitPriceKop = rublesToKopecks(it.priceRub);
-              const discKop = rublesToKopecks(it.discountRub || 0);
-              const grossKop = unitPriceKop * qty;
-              const discountPercent = grossKop > 0 && discKop > 0
-                ? Math.min(100, Math.max(0, Math.round((discKop / grossKop) * 100)))
-                : 0;
-              const totalKop = Math.max(0, grossKop - discKop);
-              return {
-                id: it.id || `item-${idx + 1}`,
-                code804n: it.code804n || null,
-                name: it.name,
-                toothNumber: it.toothNumber ? Number(it.toothNumber) : null,
-                quantity: qty,
-                priceKopecks: unitPriceKop,
-                discountPercent,
-                totalKopecks: totalKop,
-                vatRate: 'Без НДС',
-                vatAmountKopecks: 0,
-              };
-            }),
-            totalKopecks: rublesToKopecks(totalRub),
-            contractNumber: contractNumber || null,
-            contractDate: contractDate || null,
-            attendingDoctorName: doctorName,
-            comment: `Выгрузка из CRM DENTE: ${actNumber}`,
-          },
-        ],
-      };
-
-      const xml = generateOneCEnterpriseXml(exportParams);
+      const url = `/api/v1/integrations/1c/commerceml/export?startDateIso=${encodeURIComponent(effectiveDate)}&endDateIso=${encodeURIComponent(effectiveDate)}&format=xml`;
+      const res = await fetch(url, {
+        headers: denteClinicalReadHeaders(),
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        const msg = await readApiErrorMessage(res, `Сервер не сформировал выгрузку 1С (HTTP ${res.status})`);
+        showToast(msg, 'error');
+        return;
+      }
+      const xml = await res.text();
+      if (!xml || !xml.trim()) {
+        showToast('Сервер вернул пустой файл выгрузки 1С за выбранную дату', 'error');
+        return;
+      }
       const filename = `1C_Export_${actNumber.replace(/[^a-zA-Z0-9_-]/g, '_')}_${effectiveDate}.xml`;
       triggerXmlDownload(xml, filename);
 
       setIsExported(true);
-      showToast(`Файл выгрузки 1С:Предприятие (${filename}) успешно сформирован и скачан!`, 'success', 5000);
+      showToast(`Файл выгрузки 1С:Предприятие (${filename}) сформирован на сервере и скачан`, 'success', 5000);
       setTimeout(() => setIsExported(false), 4000);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Неизвестная ошибка';
-      showToast(`Ошибка формирования XML для 1С: ${msg}`, 'error');
+      showToast(`Ошибка выгрузки в 1С: ${msg}`, 'error');
     } finally {
       setIsExporting(false);
     }

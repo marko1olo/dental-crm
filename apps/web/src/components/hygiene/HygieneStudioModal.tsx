@@ -167,11 +167,13 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 						}),
 					});
 					if (!res.ok) {
+						// Канон: при ошибке сервера модалка НЕ закрывается — введённые индексы
+						// сохраняются, врач повторяет попытку. Честная ошибка вместо полуправды.
 						clientLogger.warn("Failed to persist hygiene indices on server", { status: res.status, statusText: res.statusText }, { module: "HygieneStudioModal" });
-						showToast("Индексы гигиены зафиксированы в карте приёма (ошибка сохранения на сервере: " + res.status + ")", "error", 4000);
-					} else {
-						commitIdempotencyKeyRef.current = null;
+						showToast("Не удалось сохранить индексы гигиены на сервере (HTTP " + res.status + "). Модалка оставлена открытой — повторите сохранение.", "error", 5000);
+						return;
 					}
+					commitIdempotencyKeyRef.current = null;
 				} catch (netErr) {
 					clientLogger.warn("Network/offline persistence fallback", netErr, { module: "HygieneStudioModal" });
 					showToast("Индексы гигиены зафиксированы в локальной карте приёма", "info", 3000);

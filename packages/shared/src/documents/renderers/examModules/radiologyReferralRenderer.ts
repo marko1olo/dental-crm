@@ -40,8 +40,10 @@ export function renderRadiologyReferralHtml(payload: RadiologyReferralRenderPayl
 	const cardNum = payload.medicalCardNumber || payload.patient?.medicalCardNumber || "—";
 	const doctorName = payload.doctorFullName || "Врач-стоматолог";
 	const doctorSpecialty = payload.doctorSpecialty || "Врач-стоматолог";
-	const icdCode = payload.diagnosisIcd10Code || "K02.1";
-	const diagnosisText = payload.diagnosisDetailed || icdCode;
+	const icdCode = payload.diagnosisIcd10Code || "";
+	// Диагноз в печатном направлении — только от врача: без кода печатаем честный
+	// плейсхолдер, а не выдуманный «кариес».
+	const diagnosisText = payload.diagnosisDetailed || (icdCode ? icdCode : "Диагноз не указан — уточняется врачом");
 	const studyType = payload.studyType || "cbct_jaw_8x8";
 	const studyGoal = payload.studyGoal || "endodontics";
 	const targetTeeth = payload.targetTeethFdi || "";

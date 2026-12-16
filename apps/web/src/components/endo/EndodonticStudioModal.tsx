@@ -61,6 +61,9 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 
 	// Кэш черновиков каналов по номерам зубов (Мандаты 8zq, 8bn: исключение затирания замеров при смене зуба)
 	const draftsByTooth = React.useRef<Map<number, EndoCanalData[]>>(new Map());
+	// Мутации визита/склада применяются ровно один раз за открытие модалки:
+	// при ошибке серверного сохранения врач повторяет коммит без дублей услуг и списаний.
+	const visitMutationsAppliedRef = React.useRef(false);
 	const prevToothRef = React.useRef<number>(props.toothNumber || 16);
 
 	const [canals, setCanals] = useState<EndoCanalData[]>(() => {
@@ -367,61 +370,8 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 			apexLocator: dynamicApexLocator, stageStamp, updatedAt: new Date().toISOString(),
 		};
 
-		try {
-			// Протокол эндодонтического лечения направляется в treatment (SOAP-дневник) и treatmentPlan без засорения objectiveStatus
-			useVisitStore.getState().setVisitNoteForm((prev) => {
-				const existingTreatment = prev.treatment?.trim() || "";
-				const updatedTreatment = existingTreatment ? `${existingTreatment}\n\n${generatedProtocolText}` : generatedProtocolText;
-				const existingPlan = prev.treatmentPlan?.trim() || "";
-				const updatedPlan = existingPlan ? `${existingPlan}\n\n${generatedProtocolText}` : generatedProtocolText;
-				return {
-					...prev,
-					treatment: updatedTreatment,
-					treatmentPlan: updatedPlan,
-				};
-			});
-		} catch (err) {
-			clientLogger.warn("Не удалось обновить дневник визита", err, { module: "EndodonticStudioModal" });
-		}
-
-		try {
-			if (costEstimate.services.length > 0) {
-				const store = useVisitStore.getState();
-				for (const s of costEstimate.services) {
-					store.addCompletedService({
-						code: s.code,
-						title: s.title,
-						price: kopecksToRubles(s.priceKopecks),
-						toothNumber: activeTooth,
-						toothCode: String(activeTooth),
-					});
-				}
-				store.applyServicesToToothState({
-					toothNumber: activeTooth,
-					services: costEstimate.services.map((s) => ({
-						code: s.code,
-						name: s.title,
-						price: kopecksToRubles(s.priceKopecks),
-						toothNumber: activeTooth,
-					})),
-				});
-
-				if (typeof window !== "undefined") {
-					emitClinicEvent("billing:add-services-to-invoice", {
-							toothNumber: activeTooth, teethNumbers: [activeTooth],
-							services: costEstimate.services.map((s) => ({
-								code: s.code, code804n: s.code, name: s.title, nameRu: s.title,
-								price: kopecksToRubles(s.priceKopecks), priceRub: kopecksToRubles(s.priceKopecks),
-								amountKopecks: Number(s.priceKopecks), quantity: s.quantity || 1, toothNumber: activeTooth, category: "Эндодонтия",
-							})),
-						});
-				}
-			}
-		} catch (err) {
-			clientLogger.warn("Ошибка применения услуг эндодонтии к визиту/счету", err, { module: "EndodonticStudioModal" });
-		}
-
 		// Сквозная связка протокола каналов со списанием расходных материалов на складе по мягкому овердрафту (Soft Negative Stock, Мандат 8aa)
+		// Пересчитывается локально на каждый коммит, но списание на сервер — только при первом применении мутаций визита.
 		const materialsEstimate = calculateEndoBillingAndMaterialsEstimate({
 			toothNumber: activeTooth,
 			canals: sanitized,
@@ -430,53 +380,115 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 			sealer: sanitized[0]?.sealer,
 		});
 
-		try {
-			if (typeof window !== "undefined" && materialsEstimate.materials.length > 0) {
-				emitClinicEvent("warehouse:material-deducted", {
+		const origin = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null"
+			? window.location.origin
+			: "";
+
+		// Все мутации визита/склада — строго один раз: при ошибке серверного
+		// сохранения врач повторяет коммит без дублей услуг и списаний.
+		if (!visitMutationsAppliedRef.current) {
+			visitMutationsAppliedRef.current = true;
+
+			try {
+				if (typeof window !== "undefined" && materialsEstimate.materials.length > 0) {
+					emitClinicEvent("warehouse:material-deducted", {
 						toothNumber: activeTooth,
 						stageStamp,
 						materials: materialsEstimate.materials,
 						allowSoftOverdraft: true,
 						reason: `Обтурация каналов зуба #${activeTooth} (Мандат 8aa Soft Negative Stock)`,
 					});
-				emitClinicEvent("inventory:writeoff-batch", {
+					emitClinicEvent("inventory:writeoff-batch", {
 						toothNumber: activeTooth,
 						stageStamp,
 						materials: materialsEstimate.materials,
 						allowSoftOverdraft: true,
 						reason: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
 					});
+				}
+			} catch (err) {
+				clientLogger.warn("Ошибка отправки складского события списания", err, { module: "EndodonticStudioModal" });
 			}
-		} catch (err) {
-			clientLogger.warn("Ошибка отправки складского события списания", err, { module: "EndodonticStudioModal" });
-		}
 
-		const origin = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null"
-			? window.location.origin
-			: "";
+			// SOAP-дневник и план лечения
+			try {
+				useVisitStore.getState().setVisitNoteForm((prev) => {
+					const existingTreatment = prev.treatment?.trim() || "";
+					const updatedTreatment = existingTreatment ? `${existingTreatment}\n\n${generatedProtocolText}` : generatedProtocolText;
+					const existingPlan = prev.treatmentPlan?.trim() || "";
+					const updatedPlan = existingPlan ? `${existingPlan}\n\n${generatedProtocolText}` : generatedProtocolText;
+					return {
+						...prev,
+						treatment: updatedTreatment,
+						treatmentPlan: updatedPlan,
+					};
+				});
+			} catch (err) {
+				clientLogger.warn("Не удалось обновить дневник визита", err, { module: "EndodonticStudioModal" });
+			}
 
-		if (origin && materialsEstimate.materials.length > 0) {
-			const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : undefined;
-			void deductEndoInventoryMaterialsApi(
-				{
-					materials: materialsEstimate.materials.map((m) => ({
-						inventoryItemId: m.itemId,
-						id: m.itemId,
-						itemId: m.itemId,
-						name: m.itemName,
-						itemName: m.itemName,
-						quantity: m.quantity,
-						unitCostRub: m.costPriceKopecks ? kopecksToRubles(m.costPriceKopecks) : 0,
-					})),
-					allowOverdraft: true,
-					reason: `Автоматическое списание эндодонтических материалов для зуба #${activeTooth} (Soft Negative Stock)`,
-					notes: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
-				},
-				{ baseUrl: origin, idempotencyKey },
-			).catch((err: unknown) => {
-				clientLogger.error("Ошибка фонового списания материалов", err, { module: "EndodonticStudioModal" });
-				showToast("Склад: задержка фонового списания материалов (Soft Overdraft сохранён)", "warning", 3000);
-			});
+			// Услуги в визит/счёт
+			try {
+				if (costEstimate.services.length > 0) {
+					const store = useVisitStore.getState();
+					for (const s of costEstimate.services) {
+						store.addCompletedService({
+							code: s.code,
+							title: s.title,
+							price: kopecksToRubles(s.priceKopecks),
+							toothNumber: activeTooth,
+							toothCode: String(activeTooth),
+						});
+					}
+					store.applyServicesToToothState({
+						toothNumber: activeTooth,
+						services: costEstimate.services.map((s) => ({
+							code: s.code,
+							name: s.title,
+							price: kopecksToRubles(s.priceKopecks),
+							toothNumber: activeTooth,
+						})),
+					});
+
+					if (typeof window !== "undefined") {
+						emitClinicEvent("billing:add-services-to-invoice", {
+							toothNumber: activeTooth, teethNumbers: [activeTooth],
+							services: costEstimate.services.map((s) => ({
+								code: s.code, code804n: s.code, name: s.title, nameRu: s.title,
+								price: kopecksToRubles(s.priceKopecks), priceRub: kopecksToRubles(s.priceKopecks),
+								amountKopecks: Number(s.priceKopecks), quantity: s.quantity || 1, toothNumber: activeTooth, category: "Эндодонтия",
+							})),
+						});
+					}
+				}
+			} catch (err) {
+				clientLogger.warn("Ошибка применения услуг эндодонтии к визиту/счету", err, { module: "EndodonticStudioModal" });
+			}
+
+			// Фоновое API-списание материалов — внутри того же одноразового гварда:
+			if (origin && materialsEstimate.materials.length > 0) {
+				const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : undefined;
+				void deductEndoInventoryMaterialsApi(
+					{
+						materials: materialsEstimate.materials.map((m) => ({
+							inventoryItemId: m.itemId,
+							id: m.itemId,
+							itemId: m.itemId,
+							name: m.itemName,
+							itemName: m.itemName,
+							quantity: m.quantity,
+							unitCostRub: m.costPriceKopecks ? kopecksToRubles(m.costPriceKopecks) : 0,
+						})),
+						allowOverdraft: true,
+						reason: `Автоматическое списание эндодонтических материалов для зуба #${activeTooth} (Soft Negative Stock)`,
+						notes: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
+					},
+					{ baseUrl: origin, idempotencyKey },
+				).catch((err: unknown) => {
+					clientLogger.error("Ошибка фонового списания материалов", err, { module: "EndodonticStudioModal" });
+					showToast("Склад: задержка фонового списания материалов (Soft Overdraft сохранён)", "warning", 3000);
+				});
+			}
 		}
 
 		let apiSaveFailed = false;
@@ -517,14 +529,18 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 				}
 			}
 		}
+		if (apiSaveFailed) {
+			// Канон: при 4xx/5xx модалка НЕ закрывается и черновики НЕ сбрасываются —
+			// врач правит данные и повторяет сохранение; тост с ошибкой уже показан.
+			setIsSaving(false);
+			return;
+		}
 		if (props.onInsertToProtocol) props.onInsertToProtocol(generatedProtocolText, sanitized);
 		if (props.onSave) props.onSave(sanitized, generatedProtocolText);
 
 		draftsByTooth.current.clear();
 		setIsSaving(false);
-		if (!apiSaveFailed) {
-			showToast(`Протокол каналов зуба #${activeTooth} успешно зафиксирован!`, "success", 2500);
-		}
+		showToast(`Протокол каналов зуба #${activeTooth} успешно зафиксирован!`, "success", 2500);
 		handleClose();
 	}, [canals, activeTooth, stageStamp, irrigation, rotarySystem, radiologyControl, generatedProtocolText, costEstimate, props, handleClose]);
 

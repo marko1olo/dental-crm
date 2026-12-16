@@ -5,7 +5,7 @@
  * UUIDv7 `Idempotency-Key`, explicit `res.ok` checks, `unwrapApiEnvelope`, and Zod `safeParse`.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, rublesToKopecks } from "@dental/shared";
 import { z } from "zod";
 import {
 	parseJsonEnvelope,
@@ -191,9 +191,58 @@ export async function fetchW18FiscalJobs(
 	return data.jobs;
 }
 
+/** Исходная позиция счёта (GET /api/invoices/:id) для восстановления номенклатуры чека. */
+export const w18InvoiceOriginalItemSchema = z.object({
+	id: z.string(),
+	name: z.string().min(1),
+	serviceCode: z.string().nullable().optional(),
+	code: z.string().nullable().optional(),
+	quantity: z.number().optional(),
+	unitPriceRub: z.number().optional(),
+	totalAmountRub: z.number().optional(),
+});
+export type W18InvoiceOriginalItem = z.infer<typeof w18InvoiceOriginalItemSchema>;
+
+/**
+ * Загружает исходные позиции счёта из PG18 (GET /api/invoices/:id).
+ * Возвращает [] если счёт не указан; ошибка сети/схемы пробрасывается вызывающему —
+ * молча чеканить обобщённый чек запрещено (54-ФЗ).
+ */
+async function fetchInvoiceOriginalItems(invoiceId: string): Promise<readonly W18InvoiceOriginalItem[]> {
+	const itemsResponseSchema = z.object({
+		items: z.array(w18InvoiceOriginalItemSchema).optional(),
+	});
+	const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}`, {
+		headers: denteClinicalReadHeaders(),
+		cache: "no-store",
+	});
+	const invoice = await parseJsonEnvelope(
+		res,
+		itemsResponseSchema,
+		"Не удалось загрузить исходные позиции счёта для фискального чека",
+	);
+	return invoice.items ?? [];
+}
+
 export async function retryW18FiscalJob(params: {
 	readonly job: W18UiFiscalJob;
 }): Promise<W18UiFiscalJob> {
+	// 54-ФЗ: повторный фискальный чек обязан идти от ИСХОДНОЙ номенклатуры позиций
+	// счёта из PG18 — агрегирование в обобщённую «Медицинскую услугу» запрещено
+	// (чек с фиктивным наименованием вводит в заблуждение и пациента, и ФНС).
+	// Если исходные позиции недоступны — fail loudly, чек не бьётся.
+	if (!params.job.invoiceId) {
+		throw new Error(
+			"Фискальная задача не привязана к счёту: исходная номенклатура недоступна. Повторная печать чека обобщённой услугой запрещена (54-ФЗ).",
+		);
+	}
+	const originalItems = await fetchInvoiceOriginalItems(params.job.invoiceId);
+	if (originalItems.length === 0) {
+		throw new Error(
+			"Исходные позиции счёта недоступны или пусты — повторный фискальный чек не сформирован. Чеканка обобщённой услугой запрещена (54-ФЗ).",
+		);
+	}
+
 	const resultSchema = z.object({ job: w18UiFiscalJobSchema });
 	const data = await fetchParsedJson(
 		"/api/v1/finance/fiscal-saga/execute",
@@ -206,7 +255,7 @@ export async function retryW18FiscalJob(params: {
 			body: JSON.stringify({
 				clinicId: params.job.clinicId,
 				...(params.job.paymentId ? { paymentId: params.job.paymentId } : {}),
-				...(params.job.invoiceId ? { invoiceId: params.job.invoiceId } : {}),
+				invoiceId: params.job.invoiceId,
 				idempotencyKey: params.job.idempotencyKey,
 				operationType: params.job.operationType,
 				autoRotateShift: true,
@@ -217,18 +266,16 @@ export async function retryW18FiscalJob(params: {
 					advanceKopecks: 0,
 					creditKopecks: 0,
 				},
-				items: [
-					{
-						lineId: params.job.id,
-						name: "Медицинская услуга",
-						fiscalCategory: "medical_service",
-						unitPriceKopecks: Number(params.job.receiptTotalKopecks) || 0,
-						quantity: 1,
-						lineDiscountKopecks: 0,
-						allowCheckDiscount: true,
-						isMedicalTaxDeductible: true,
-					},
-				],
+				items: originalItems.map((item, idx) => ({
+					lineId: item.id || `line-${idx + 1}`,
+					name: item.name,
+					fiscalCategory: "medical_service",
+					unitPriceKopecks: rublesToKopecks(item.totalAmountRub ?? item.unitPriceRub ?? 0),
+					quantity: item.quantity && item.quantity > 0 ? Math.round(item.quantity) : 1,
+					lineDiscountKopecks: 0,
+					allowCheckDiscount: true,
+					isMedicalTaxDeductible: true,
+				})),
 			}),
 		},
 		resultSchema,

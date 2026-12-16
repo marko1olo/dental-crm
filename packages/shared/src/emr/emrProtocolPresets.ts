@@ -220,44 +220,38 @@ export function getClinicalProtocolTemplate(icd10Code: string, specialty?: Clini
 		};
 	}
 
-	// Дефолтный fallback на кариес дентина K02.1
-	const defaultK021 = STATUTORY_EMR_PROTOCOL_CATALOG["K02.1"];
-	if (defaultK021) {
-		return defaultK021;
-	}
-
-	// Экстренный пуленепробиваемый fallback
+	// ДИАГНОЗ ТОЛЬКО ОТ ВРАЧА: пустой/неизвестный код МКБ-10 НЕ заменяется шаблоном
+	// «кариес дентина K02.1» — подстановка диагноза, который врач не ставил, в ЭМК и
+	// печатные формы запрещена (fabrication). Возвращаем нейтральный каркас без
+	// клинических утверждений; врач заполняет всё вручную.
 	return {
-		icd10Code: "K02.1",
-		icd10Title: "Кариес дентина (Caries of dentine)",
-		clinicalDiagnosis: "Кариес дентина (средний кариес)",
-		specialty: "therapy",
-		defaultSubjectiveComplaints: "Жалобы на кратковременные боли от холодного и сладкого.",
-		defaultAnamnesisMorbi: "Полость обнаружена 1 месяц назад.",
-		defaultObjectiveStatus: "Кариозная полость в пределах средних слоев дентина.",
+		icd10Code: normalizedCode,
+		icd10Title: normalizedCode ? `Диагноз ${normalizedCode} (уточняется врачом)` : "Диагноз не указан",
+		clinicalDiagnosis: normalizedCode ? `Диагноз ${normalizedCode} — уточняется врачом` : "Диагноз не указан — уточняется врачом",
+		specialty: specialty ?? "therapy",
+		defaultSubjectiveComplaints: "",
+		defaultAnamnesisMorbi: "",
+		defaultObjectiveStatus: "",
 		defaultPercussion: "negative",
-		defaultThermalTest: "transient_pain",
+		defaultThermalTest: "indifferent",
 		defaultProbing: "along_enamel_dentin_border",
 		defaultEodMicroamperes: 5,
-		defaultProcedureProtocol: "Препарирование, медикаментозная обработка, адгезивный протокол, пломбирование композитом светового отверждения, шлифовка, полировка.",
+		defaultProcedureProtocol: "",
+		defaultMaterials: [],
+		// Анестезия не назначается по умолчанию — стоп-зона (АЛЕРГИИ/АНЕСТЕЗИЯ):
+		// препарат выбирает врач по показаниям, дефолт «септанест» недопустим.
 		anesthesiaDefault: {
 			drug: "septanest_1_100000",
-			doseCarpules: 1,
-			doseMl: 1.7,
+			doseCarpules: 0,
+			doseMl: 0,
 			technique: "infiltration",
 		},
-		defaultMaterials: ["Septanest 1:100000 1.7ml", "Адгезив", "Композит"],
-		defaultRecommendations: "Контрольный осмотр через 6 месяцев.",
-		requiresRubberDam: true,
+		defaultRecommendations: "",
+		requiresRubberDam: false,
 		requiresApexLocatorRvg: false,
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н",
-		order804nServices: [
-			{
-				code: "A16.07.002.001",
-				nameRu: "Наложение пломбы из фотополимерного материала при лечении кариозных полостей",
-				isMandatory: true,
-			},
-			{ code: "A16.07.031", nameRu: "Препарирование твердых тканей зуба при лечении кариеса", isMandatory: true },
-		],
+		// Услуги 804н не назначаются по умолчанию: без диагноза врача не существует
+		// «дефолтной услуги» — список наполняется выбранным диагнозом/шаблоном.
+		order804nServices: [],
 	};
 }

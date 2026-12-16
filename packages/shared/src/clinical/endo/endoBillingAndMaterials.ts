@@ -433,8 +433,13 @@ export function calculateEndoTreatmentCostKopecks(params: {
 	}> = [];
 
 	for (const s of estimate.services804n) {
+		// Биллинг эндодонтии: без кода 804н из сметы позиция не включается в расчёт
+		// материалов/услуг — подстановка «A16.07.030» с потолка запрещена.
+		if (!s.code804n) {
+			throw new Error(`Позиция сметы «${s.title}» без кода 804н — заполните номенклатуру услуги.`);
+		}
 		services.push({
-			code: s.code804n || "A16.07.030",
+			code: s.code804n,
 			title: s.title,
 			priceKopecks: BigInt(s.totalPriceKopecks),
 			quantity: s.quantity,

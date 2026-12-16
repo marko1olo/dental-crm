@@ -24,6 +24,7 @@ import {
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
 import { getClinicAuthHeaders } from "../network/lanQrModal/lanConnectionHelpers";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { DenteButton } from "../ui/DenteButton";
 
@@ -61,17 +62,20 @@ export const LanMeshGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 				fetch("/api/network/mesh/auto-join/status", { headers, cache: "no-store" }),
 			]);
 			if (meshRes.ok) {
-				const rawMesh = (await meshRes.json()) as { data?: { ok?: boolean; peers?: LiveMeshPeer[] }; ok?: boolean; peers?: LiveMeshPeer[] };
-				const meshData = rawMesh?.data ?? rawMesh;
-				setPeers(Array.isArray(meshData.peers) ? meshData.peers : []);
+				// Канон: никакого res.json() as T — envelope разворачивается через
+				// unwrapApiEnvelope, форма данных проверяется guard-ом isPlainRecord.
+				const rawMesh: unknown = await meshRes.json();
+				const meshData = isPlainRecord(unwrapApiEnvelope(rawMesh)) ? (unwrapApiEnvelope(rawMesh) as Record<string, unknown>) : {};
+				const peers = meshData.peers;
+				setPeers(Array.isArray(peers) ? (peers.filter(isPlainRecord) as unknown as LiveMeshPeer[]) : []);
 			} else if (meshRes.status === 401) {
 				setPeers([]);
 			}
 			if (joinRes.ok) {
-				const rawJoin = (await joinRes.json()) as { data?: { ok?: boolean; status?: LiveAutoJoinStatus }; ok?: boolean; status?: LiveAutoJoinStatus };
-				const joinData = rawJoin?.data ?? rawJoin;
-				if (joinData.ok && joinData.status) {
-					setAutoJoin(joinData.status);
+				const rawJoin: unknown = await joinRes.json();
+				const joinData = isPlainRecord(unwrapApiEnvelope(rawJoin)) ? (unwrapApiEnvelope(rawJoin) as Record<string, unknown>) : {};
+				if (joinData.ok === true && isPlainRecord(joinData.status)) {
+					setAutoJoin(joinData.status as unknown as LiveAutoJoinStatus);
 				}
 			}
 			if (!meshRes.ok && !joinRes.ok && meshRes.status !== 401) {

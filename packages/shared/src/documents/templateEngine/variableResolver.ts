@@ -507,18 +507,16 @@ export function buildTemplateVariablesMap(
 	map["Акт.Дата"] = formatDateDdMmYyyy(fin.actDate || curDate);
 
 	// ─── ЗУБОТЕХНИЧЕСКАЯ ЛАБОРАТОРИЯ (ЗТЛ) ───
+	// Никаких подставных организаций и данных с потолка: поле пустое, пока не
+	// заполнено реальными данными из бланка/наряд-заказа (шаблоны с {!Токен}
+	// скрывают пустой блок целиком).
 	const lab = ctx.dentalLab ?? {};
-	map["Лаборатория.Название"] =
-		lab.name || "Зуботехническая лаборатория ЗТЛ-Партнер";
-	map["ЗубнойТехник.ФИО"] =
-		lab.technicianFullName || "___________________________";
-	map["ЗаказНаряд.Цвет"] = lab.colorVita || "A2 / Bleach";
-	map["ЗаказНаряд.StlСсылка"] =
-		lab.stlUrl || "STL-скан челюстей передан в CAD-систему лаборатории";
-	map["ЗаказНаряд.ДатаПримерки"] =
-		formatDateDdMmYyyy(lab.fittingDate) || "По согласованию";
-	map["ЗаказНаряд.Комментарий"] =
-		lab.comments || "Окклюзионные контакты и анатомический микрорельеф";
+	map["Лаборатория.Название"] = lab.name || "";
+	map["ЗубнойТехник.ФИО"] = lab.technicianFullName || "";
+	map["ЗаказНаряд.Цвет"] = lab.colorVita || "";
+	map["ЗаказНаряд.StlСсылка"] = lab.stlUrl || "";
+	map["ЗаказНаряд.ДатаПримерки"] = formatDateDdMmYyyy(lab.fittingDate) || "";
+	map["ЗаказНаряд.Комментарий"] = lab.comments || "";
 	map["ЗаказНаряд.Таблица"] = ctx.dentalWorkOrderTableHtml || "";
 
 	// ─── СПРАВКА ФНС И НАЛОГОПЛАТЕЛЬЩИК ───

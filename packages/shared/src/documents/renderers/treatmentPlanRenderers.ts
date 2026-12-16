@@ -110,8 +110,10 @@ export function renderForm003vuHtml(payload: MedicalCardExtract003vuPayload | Fo
 	const periodStart = p.treatmentPeriodStartDate || p.treatmentPeriod?.slice(0, 10) || "—";
 	const periodEnd = p.treatmentPeriodEndDate || p.treatmentPeriod?.slice(-10) || issueDate;
 
-	const primaryDiagCode = p.primaryDiagnosisIcd10 || "K02.1";
-	const primaryDiagText = p.primaryDiagnosisText || p.clinicalDiagnosisDetailed || p.diagnosis || "Кариес дентина";
+	// Диагноз плана лечения — только от врача: пустое поле остаётся честно пустым
+	// плейсхолдером, подстановка «кариеса» с потолка запрещена (мед-документ).
+	const primaryDiagCode = p.primaryDiagnosisIcd10 || "";
+	const primaryDiagText = p.primaryDiagnosisText || p.clinicalDiagnosisDetailed || p.diagnosis || "Диагноз не указан — уточняется врачом";
 	const concomitantDiagCode = p.concomitantDiagnosisIcd10 || "";
 	const concomitantDiagText = p.concomitantDiagnosisText || "";
 

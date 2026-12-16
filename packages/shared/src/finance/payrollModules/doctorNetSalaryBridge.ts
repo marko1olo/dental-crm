@@ -118,7 +118,7 @@ function renderVisitsSectionHtml(visits: readonly DoctorPayslipVisitItem[] = [])
 			<td>${new Date(v.visitDate).toLocaleDateString("ru-RU")}</td>
 			<td><strong>${v.patientName}</strong> (${v.medicalCardNumber})</td>
 			<td>${v.toothCode ? `Зуб ${v.toothCode}: ` : ""}${v.serviceTitle}</td>
-			<td style="font-family: monospace; text-align: center;">${v.order804nCode || "A16.07.002"}</td>
+			<td style="font-family: monospace; text-align: center;">${v.order804nCode || "—"}</td>
 			<td style="font-family: monospace; text-align: right;">${formatMoney(v.priceRub)}</td>
 			<td style="font-family: monospace; text-align: right; font-weight: bold; color: #047857;">${formatMoney(v.accruedRub)}</td>
 		</tr>

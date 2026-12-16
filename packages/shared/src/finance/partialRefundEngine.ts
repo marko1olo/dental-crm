@@ -261,7 +261,14 @@ export function calculatePartialRefund(
 		totalRefundKop += itemRefundKop;
 
 		// Minzdrav 804n code & tag 1030
-		const code804n = originalItem.code804n || "A16.07.002";
+		// Фискальный чек возврата (54-ФЗ): код 804н только из исходной позиции.
+		// Подстановка «A16.07.002» с потолка запрещена — иначе чек врёт о номенклатуре.
+		if (!originalItem.code804n) {
+			throw new Error(
+				`Позиция «${originalItem.name}» без кода 804н: невозможно сформировать фискальный чек возврата. Заполните номенклатуру услуги.`,
+			);
+		}
+		const code804n = originalItem.code804n;
 		const toothPrefix = originalItem.toothNumber ? `Зуб ${originalItem.toothNumber}: ` : "";
 		const tag1030 = `${toothPrefix}${originalItem.name} [${code804n}]`;
 

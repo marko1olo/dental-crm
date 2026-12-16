@@ -212,8 +212,8 @@ export function enrichDiaryFrom804nServices(
 		}
 	}
 
-	// 4. МКБ-10: выставляем основной код, если не был указан
-	const icd10 = existingDiary?.assessmentIcd10Code || primaryDef?.primaryIcd10 || "K02.1";
+	// 4. МКБ-10: код только от врача — пустое поле честно пустое, подстановка диагноза с потолка запрещена (мед-документ)
+	const icd10 = existingDiary?.assessmentIcd10Code || primaryDef?.primaryIcd10 || "";
 	const diagText = existingDiary?.assessmentDiagnosisText || getClinicalProtocolTemplate(icd10).clinicalDiagnosis;
 
 	// 5. Материалы: объединяем с дедупликацией

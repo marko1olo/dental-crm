@@ -306,9 +306,13 @@ export function analyzeTabularPricelist({
 			// Check if code matches 804n syntax (e.g. A16.07.002 or B01.065.001)
 			if (code && /^[ABАВ]\d{2}\.\d{2}\.\d{3}/i.test(code)) {
 				resolved804n = code.toUpperCase().replace(/^А/, "A").replace(/^В/, "B");
+			} else if (STATUTORY_CATEGORY_CODES_MAP[category]) {
+				// Категориальный код из statutory-каталога — легитимный источник
+				resolved804n = STATUTORY_CATEGORY_CODES_MAP[category];
 			} else {
-				// Statutory category default
-				resolved804n = STATUTORY_CATEGORY_CODES_MAP[category] || "A16.07.002";
+				// Без кода — позиция остаётся без номенклатуры: подстановка
+				// «A16.07.002» с потолка запрещена (номенклатура 804н — в PG18).
+				resolved804n = "";
 			}
 		}
 

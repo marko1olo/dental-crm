@@ -106,7 +106,14 @@ export function generateRadiologyReferralPayloadFromSoap(options: {
 	readonly studyGoal?: RadiologyReferralGoal;
 	readonly customReferralNumber?: string;
 }): RadiologyReferralPayload {
-	const icd = (options.diagnosisIcd10 || "K04.0").toUpperCase().trim();
+	// Медицинский документ не имеет права содержать диагноз, который врач не ставил:
+	// пустой диагноз валидируется гвардом, а не подставкой из каталога.
+	const icd = (options.diagnosisIcd10 || "").toUpperCase().trim();
+	if (!icd) {
+		throw new Error(
+			"Диагноз по МКБ-10 не указан. Направление на рентгенологическое исследование нельзя оформить без диагноза, поставленного врачом.",
+		);
+	}
 	const teeth = (options.diagnosisTooth || "").trim();
 	const randomSuffix = globalThis.crypto.randomUUID().slice(0, 6).toUpperCase();
 	const referralNum =

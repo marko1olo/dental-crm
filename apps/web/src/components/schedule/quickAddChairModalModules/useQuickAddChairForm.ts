@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { showToast } from "../../GlobalToast";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { duplicateChairData, submitChairData } from "./quickAddChairApi";
 import type {
 	ChairArchetypePreset,
@@ -89,8 +90,15 @@ export function useQuickAddChairForm(props: QuickAddChairModalProps) {
 			await submitChairData({ isEditMode, finalName, payload, initialData, onUpdateChair, onAddChair, onClose });
 			setChairName("");
 			setRoomNumber("");
-		} catch {
-			onClose();
+		} catch (err) {
+			// Канон: при ошибке сохранения модалка НЕ закрывается и введённые данные
+			// НЕ стираются — врач видит честную ошибку и повторяет сохранение.
+			clientLogger.warn("Ошибка сохранения кресла", err, { module: "useQuickAddChairForm" });
+			showToast(
+				`Не удалось сохранить кресло: ${err instanceof Error ? err.message : "проверьте соединение и повторите"}`,
+				"error",
+				5000,
+			);
 		} finally {
 			setIsSubmitting(false);
 		}
