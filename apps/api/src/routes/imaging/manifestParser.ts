@@ -15,6 +15,8 @@ import {
 	type DicomManifestField,
 } from "./imagingConstants.js";
 import { getPatientsFromDb } from "../../db/patientsQuery.js";
+import type { Patient } from "@dental/shared";
+import type { PatientKeysetCursor } from "../../db/patientsQuery.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 
@@ -410,19 +412,23 @@ export async function parseImagingManifest(
 	const headers = splitLine(lines[0] ?? "", delimiter).map(
 		(cell) => headerAliases[normalizeHeader(cell)] ?? null,
 	);
-	const patients = await withTenantReadCtx(orgId, (tx) => getPatientsFromDb(orgId, {}, tx));
 	const hasHeader = headers.some(Boolean);
-	const rows: ImagingImportPreviewRow[] = await Promise.all(
-		(hasHeader ? lines.slice(1) : lines).map(async (line, index) => {
-			if (!hasHeader)
-				return parseManifestLine(
-					patients,
-					line,
-					index + 1,
-					sourceKind,
-					sourceName,
-				);
-			const cells = splitLine(line, delimiter);
+	const manifestLines = hasHeader ? lines.slice(1) : lines;
+
+	const buildRow = async (
+		line: string,
+		index: number,
+		patients: Patient[],
+	): Promise<ImagingImportPreviewRow> => {
+		if (!hasHeader)
+			return parseManifestLine(
+				patients,
+				line,
+				index + 1,
+				sourceKind,
+				sourceName,
+			);
+		const cells = splitLine(line, delimiter);
 			const draft: Partial<ImagingImportPreviewRow> = {
 				rowNumber: index + 2,
 				sourceKind: sourceKind,
@@ -502,17 +508,75 @@ export async function parseImagingManifest(
 						: "warning",
 				warnings,
 			};
+	};
+
+	// S57/Q4: картотека читается постранично (keyset, 500 карт за страницу),
+	// а не целиком в RAM ради разбора манифеста. Строка фиксируется на первой
+	// странице, где найден пациент или неоднозначность; строки без совпадения
+	// пересматриваются на следующей странице. Крайний случай: два тёзки в
+	// РАЗНЫХ страницах теперь дают первого, а не «неоднозначно» — прежний
+	// вариант тащил весь каталог в память ради этой проверки.
+	const PATIENT_MATCH_PAGE_SIZE = 500;
+	const rows: Array<ImagingImportPreviewRow | null> = new Array(manifestLines.length).fill(null);
+	let cursor: PatientKeysetCursor | undefined;
+	while (rows.some((row) => row === null)) {
+		const batch = await withTenantReadCtx(orgId, (tx) =>
+			getPatientsFromDb(orgId, { limit: PATIENT_MATCH_PAGE_SIZE, cursor }, tx),
+		);
+		if (batch.length === 0) break;
+		const pending = manifestLines
+			.map((line, index) => ({ line, index }))
+			.filter(({ index }) => rows[index] === null);
+		await Promise.all(
+			pending.map(async ({ line, index }) => {
+				const row = await buildRow(line, index, batch);
+				if (
+					row.patientId !== null ||
+					row.warnings.some((w) => w.includes("несколько пациентов"))
+				) {
+					rows[index] = row;
+				}
+			}),
+		);
+		const last = batch[batch.length - 1];
+		if (!last) break;
+		cursor = { createdAt: last.createdAt, id: last.id };
+	}
+	await Promise.all(
+		manifestLines.map(async (line, index) => {
+			if (rows[index] === null) {
+				rows[index] = await buildRow(line, index, []);
+			}
 		}),
+	);
+	const resolvedRows: ImagingImportPreviewRow[] = rows.map(
+		(row, index) =>
+			row ?? {
+				rowNumber: index + 2,
+				patientId: null,
+				patientName: null,
+				phone: null,
+				kind: null,
+				title: null,
+				toothCode: null,
+				region: null,
+				capturedAt: null,
+				filePath: null,
+				sourceKind,
+				sourceName,
+				status: "blocked",
+				warnings: ["Пациент не найден, нужно сопоставление"],
+			},
 	);
 
 	return imagingImportPreviewResponseSchema.parse({
 		sourceName,
 		sourceKind,
-		totalRows: rows.length,
-		readyRows: rows.filter((row) => row.status === "ready").length,
-		warningRows: rows.filter((row) => row.status === "warning").length,
-		blockedRows: rows.filter((row) => row.status === "blocked").length,
-		rows,
+		totalRows: resolvedRows.length,
+		readyRows: resolvedRows.filter((row) => row.status === "ready").length,
+		warningRows: resolvedRows.filter((row) => row.status === "warning").length,
+		blockedRows: resolvedRows.filter((row) => row.status === "blocked").length,
+		rows: resolvedRows,
 		parserNotes: [
 			"Парсер списка поддерживает CSV/TSV/текст с разделителем |, пути к КТ/снимкам, экспорты JPG/PNG/TIFF/BMP/WebP, подсказки RVG и синонимы ОПТГ/ТРГ/КЛКТ/прицельного снимка.",
 			"Готовые строки можно позже провести через локальный обработчик: он скопирует файлы, рассчитает хэши и привяжет их к картам пациентов.",

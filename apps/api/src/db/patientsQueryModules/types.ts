@@ -17,6 +17,15 @@ export interface GetPatientsOptions {
 	cursor?: PatientKeysetCursor | undefined;
 	updatedAtCursor?: PatientUpdatedAtCursor | undefined;
 	sortBy?: "createdAt" | "updatedAt" | undefined;
+	/**
+	 * S57/Q4: явный отказ от защитного лимита чтения картотеки.
+	 * Только для потоков, которым нужен ПОЛНЫЙ список (экспорт картотеки,
+	 * сверка дублей по всей организации) — каждый такой вызов виден в коде.
+	 * По умолчанию (undefined/false) getPatientsFromDb отдаёт не больше
+	 * DEFAULT_PATIENTS_READ_LIMIT строк; всё остальное — keyset-пагинация
+	 * через `cursor`.
+	 */
+	unbounded?: boolean | undefined;
 }
 
 export interface PatientConsentRecordInput {

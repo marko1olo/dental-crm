@@ -144,7 +144,12 @@ export async function registerExportRoutes(app: FastifyInstance) {
 					}
 
 					if (format === "pdf") {
-						const dbPatients = await runReadTx((tx) => getPatientsFromDb(orgId, {}, tx));
+						// S57/Q4: экспорт картотеки — единственный легальный полный
+						// список; без unbounded защитный лимит молча выкинул бы
+						// пациентов из медицинского экспорта.
+						const dbPatients = await runReadTx((tx) =>
+							getPatientsFromDb(orgId, { unbounded: true }, tx),
+						);
 						const sanitizedPatients = stripDiagnosisPayload(dbPatients, { strict: true });
 						const watermarkText = buildExportPdfWatermarkText({
 							actorFullName: armor.actorFullName,
@@ -267,8 +272,9 @@ export async function registerExportRoutes(app: FastifyInstance) {
 						return reply.send(csvStream);
 					}
 
+					// S57/Q4: экспорт картотеки — явный полный список (см. PDF-ветку выше).
 					const dbPatients = await runReadTx((tx) =>
-						getPatientsFromDb(orgId, {}, tx),
+						getPatientsFromDb(orgId, { unbounded: true }, tx),
 					);
 					const sanitizedPatients = stripDiagnosisPayload(dbPatients, { strict: true });
 					const data = sanitizedPatients.map((p) => ({

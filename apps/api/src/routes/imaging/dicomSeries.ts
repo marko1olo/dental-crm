@@ -1,5 +1,6 @@
-import type { DicomSeriesViewer } from "@dental/shared";
+import type { DicomSeriesViewer, Patient } from "@dental/shared";
 import { getPatientsFromDb } from "../../db/patientsQuery.js";
+import type { PatientKeysetCursor } from "../../db/patientsQuery.js";
 import {
 	dicomSeriesPreviewResponseSchema,
 	normalizeDate
@@ -398,19 +399,23 @@ export async function parseDicomSeriesManifest(
 	const headers = splitLine(lines[0] ?? "", delimiter).map(
 		(cell) => dicomHeaderAliases[normalizeHeader(cell)] ?? null,
 	);
-	const patients = await getPatientsFromDb(orgId);
 	const hasHeader = headers.some(Boolean);
-	const rows: DicomSeriesPreviewRow[] = await Promise.all(
-		(hasHeader ? lines.slice(1) : lines).map(async (line, index) => {
-			if (!hasHeader)
-				return await parseDicomManifestLine(
-					patients,
-					line,
-					index + 1,
-					input.sourceKind,
-					input.sourceName,
-				);
-			const cells = splitLine(line, delimiter);
+	const manifestLines = hasHeader ? lines.slice(1) : lines;
+
+	const buildRow = async (
+		line: string,
+		index: number,
+		patients: Patient[],
+	): Promise<DicomSeriesPreviewRow> => {
+		if (!hasHeader)
+			return await parseDicomManifestLine(
+				patients,
+				line,
+				index + 1,
+				input.sourceKind,
+				input.sourceName,
+			);
+		const cells = splitLine(line, delimiter);
 			const draft: Partial<DicomSeriesPreviewRow> = {
 				rowNumber: index + 2,
 				sourceKind: input.sourceKind,
@@ -544,19 +549,84 @@ export async function parseDicomSeriesManifest(
 						: "warning",
 				warnings,
 			};
+	};
+
+	// S57/Q4: картотека читается постранично (keyset, 500 карт за страницу),
+	// а не целиком в RAM ради разбора CSV-манифеста. Строка фиксируется на
+	// первой странице, где найден пациент или неоднозначность; строки без
+	// совпадения пересматриваются на следующей странице. Крайний случай:
+	// два тёзки в РАЗНЫХ страницах теперь дают первого, а не «неоднозначно»
+	// — прежний вариант тащил весь каталог в память ради этой проверки.
+	const PATIENT_MATCH_PAGE_SIZE = 500;
+	const rows: Array<DicomSeriesPreviewRow | null> = new Array(manifestLines.length).fill(null);
+	let cursor: PatientKeysetCursor | undefined;
+	while (rows.some((row) => row === null)) {
+		const batch = await getPatientsFromDb(orgId, { limit: PATIENT_MATCH_PAGE_SIZE, cursor });
+		if (batch.length === 0) break;
+		const pending = manifestLines
+			.map((line, index) => ({ line, index }))
+			.filter(({ index }) => rows[index] === null);
+		await Promise.all(
+			pending.map(async ({ line, index }) => {
+				const row = await buildRow(line, index, batch);
+				if (
+					row.patientId !== null ||
+					row.warnings.some((w) => w.includes("несколько пациентов"))
+				) {
+					rows[index] = row;
+				}
+			}),
+		);
+		const last = batch[batch.length - 1];
+		if (!last) break;
+		cursor = { createdAt: last.createdAt, id: last.id };
+	}
+	await Promise.all(
+		manifestLines.map(async (line, index) => {
+			if (rows[index] === null) {
+				rows[index] = await buildRow(line, index, []);
+			}
 		}),
 	);
-	const series = buildDicomSeriesGroups(rows);
+	const resolvedRows: DicomSeriesPreviewRow[] = rows.map(
+		(row, index) =>
+			row ?? {
+				rowNumber: index + 2,
+				patientId: null,
+				patientName: null,
+				phone: null,
+				kind: null,
+				modality: null,
+				studyInstanceUid: null,
+				seriesInstanceUid: null,
+				sopInstanceUid: null,
+				studyDescription: null,
+				seriesDescription: null,
+				instanceNumber: null,
+				imageRows: null,
+				imageColumns: null,
+				bitsAllocated: null,
+				samplesPerPixel: null,
+				estimatedPixelBytes: null,
+				capturedAt: null,
+				filePath: null,
+				sourceKind: input.sourceKind,
+				sourceName: input.sourceName,
+				status: "blocked",
+				warnings: ["Пациент не найден, нужно сопоставление"],
+			},
+	);
+	const series = buildDicomSeriesGroups(resolvedRows);
 
 	return dicomSeriesPreviewResponseSchema.parse({
 		sourceName: input.sourceName,
 		sourceKind: input.sourceKind,
-		totalRows: rows.length,
+		totalRows: resolvedRows.length,
 		totalSeries: series.length,
 		readySeries: series.filter((row) => row.status === "ready").length,
 		warningSeries: series.filter((row) => row.status === "warning").length,
 		blockedSeries: series.filter((row) => row.status === "blocked").length,
-		rows,
+		rows: resolvedRows,
 		series,
 		parserNotes: [
 			...archiveExpansion.notes,

@@ -242,6 +242,10 @@ export async function getPatientByIdFromDb(
 	});
 }
 
+// S57/Q4: защитный лимит чтения картотеки одним запросом. Полное чтение —
+// только явный options.unbounded: true (экспорт картотеки) или keyset-пагинация.
+export const DEFAULT_PATIENTS_READ_LIMIT = 1000;
+
 const PATIENT_SEARCH_TEXT_EXPR = sql`(
 	coalesce(${schema.patients.fullName}, '') || ' ' ||
 	coalesce(${schema.patients.phone}, '') || ' ' ||
@@ -361,6 +365,8 @@ export async function getPatientsFromDb(
 		}
 		if (options.limit !== undefined && options.limit > 0) {
 			list = list.slice(0, options.limit);
+		} else if (!options.unbounded) {
+			list = list.slice(0, DEFAULT_PATIENTS_READ_LIMIT);
 		}
 		return list;
 	}
@@ -457,6 +463,13 @@ export async function getPatientsFromDb(
 			}
 			if (options.limit !== undefined && options.limit > 0) {
 				ptsQuery = ptsQuery.limit(options.limit);
+			} else if (!options.unbounded) {
+				// S57/Q4: защитный лимит. Раньше вызов без options.limit тащил
+				// всю картотеку в RAM (два полных скана денег через
+				// patientAccountBalancesRub). Полное чтение — только явный
+				// options.unbounded: true (экспорт картотеки) или keyset-пагинация
+				// через cursor (см. dicomSeries.ts).
+				ptsQuery = ptsQuery.limit(DEFAULT_PATIENTS_READ_LIMIT);
 			}
 
 			const pts = await ptsQuery;
