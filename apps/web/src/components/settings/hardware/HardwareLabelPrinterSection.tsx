@@ -14,21 +14,37 @@ export function HardwareLabelPrinterSection() {
 	const [labelSize, setLabelSize] = useState("58x40");
 	const [isPrinting, setIsPrinting] = useState(false);
 
-	const [autoclaveName, setAutoclaveName] = useState("Euronda E9 (Автоклав №1)");
+	/* F-09: дефолты без «данных с потолка» — ни фейкового автоклава, ни выдуманного
+	 * цикла и ответственного. Всё заполняется живыми данными из журнала ЦСО. */
+	const [autoclaveName, setAutoclaveName] = useState("");
 	const [sterilizationMode, setSterilizationMode] = useState("134°C / 2.1 bar / 5 мин (Универсальный)");
-	const [cycleNumber, setCycleNumber] = useState("142");
-	const [responsibleStaff, setResponsibleStaff] = useState("Смирнова В. П. (Медсестра ЦСО)");
+	const [cycleNumber, setCycleNumber] = useState("");
+	const [responsibleStaff, setResponsibleStaff] = useState("");
 	const [packageType, setPackageType] = useState<PackageType>("combined_heat_seal");
 
-	const [patientName, setPatientName] = useState("Иванов Иван Иванович");
-	const [tubeVolume, setTubeVolume] = useState("PRP Гепарин 9.0 мл");
-	const [clinicRoom, setClinicRoom] = useState("Кабинет №1 (Хирургия / Имплантация)");
+	const [patientName, setPatientName] = useState("");
+	const [tubeVolume, setTubeVolume] = useState("");
+	const [clinicRoom, setClinicRoom] = useState("");
 
 	const validityDays = getValidityDays(packageType);
 	const now = new Date();
 	const expirationDate = new Date(now.getTime() + validityDays * 24 * 3600 * 1000);
 
 	const handlePrintLabel = async () => {
+		/* Этикетка стерильности — юридический след (СанПиН): печатать её без
+		 * реального цикла и ответственного запрещено. */
+		if (activePreset === "kraft_sanpin") {
+			if (!autoclaveName.trim() || !cycleNumber.trim() || !responsibleStaff.trim()) {
+				showToast(
+					"Заполните стерилизатор, номер цикла из журнала автоклавирования и ответственного — этикетка без них не печатается",
+					"warning",
+				);
+				return;
+			}
+		} else if (!patientName.trim()) {
+			showToast("Укажите пациента, из карточки которого берётся пробирка", "warning");
+			return;
+		}
 		setIsPrinting(true);
 		try {
 			const printer = new HardwarePrinter();

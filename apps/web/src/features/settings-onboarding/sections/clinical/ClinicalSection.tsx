@@ -5,7 +5,7 @@ import { DoctorClinicalPreferencesSection } from "../../../../components/setting
 import { SettingsProtocolsTab } from "../../../../components/settings/SettingsProtocolsTab";
 import { SettingsRulesTab } from "../../../../components/settings/SettingsRulesTab";
 import { DoctorAssistantsCard } from "../../../../components/settings/doctor/DoctorAssistantsCard";
-import { SettingsPricesTabContent } from "../../../../views/settingsView/tabRenderers/SettingsPricesTabContent.js";
+import { SettingsPricesTabContent } from "../../../../views/settingsView/SettingsPricesTabContent.js";
 import type { SettingsViewLogicBag } from "../../../../views/settingsView/types.js";
 import { ClinicalAutonomySection } from "./ClinicalAutonomySection";
 

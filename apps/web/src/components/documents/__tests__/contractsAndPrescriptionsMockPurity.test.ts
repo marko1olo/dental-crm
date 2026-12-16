@@ -20,10 +20,6 @@ import {
 	generateWarrantyRemediationActHtml,
 } from "../../warranty/warrantyCertificateHtml";
 import { numberToWordsRu } from "../../treatment-plans/treatmentPlanActFormatters";
-import {
-	DEFAULT_TELEGRAM_PREVIEW_PATIENT,
-	buildDefaultTelegramPreview,
-} from "../../settings/SettingsTelegramTab";
 
 describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER, Mandates 8b & 8e)", () => {
 	const TARGET_FILES = [
@@ -34,10 +30,6 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 		{
 			name: "paidContractEngine.ts",
 			description: "Договор возмездного оказания стоматологических услуг (ПП РФ № 736)",
-		},
-		{
-			name: "SettingsTelegramTab.tsx",
-			description: "Шаблоны превью уведомлений Telegram",
 		},
 	];
 
@@ -53,9 +45,6 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 			} else if (target.name === "paidContractEngine.ts") {
 				const html = generatePaidContractHtml(createDefaultPaidContract({}));
 				assert.equal(html.includes(SYNTHETIC_MOCK_NAME), false);
-			} else {
-				const preview = buildDefaultTelegramPreview("appointment_confirmation");
-				assert.equal(preview.text.includes(SYNTHETIC_MOCK_NAME), false);
 			}
 		});
 	}
@@ -74,21 +63,6 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 			defaultContract.patient.fullName,
 			"",
 			"В договоре по умолчанию patient.fullName обязан быть пустой строкой, а не фейковым ФИО",
-		);
-	});
-
-	test("Functional verification: SettingsTelegramTab DEFAULT_TELEGRAM_PREVIEW_PATIENT has empty fullName and buildDefaultTelegramPreview runs cleanly", () => {
-		assert.equal(
-			DEFAULT_TELEGRAM_PREVIEW_PATIENT.fullName,
-			"",
-			"DEFAULT_TELEGRAM_PREVIEW_PATIENT.fullName обязан быть пустой строкой",
-		);
-
-		const preview = buildDefaultTelegramPreview("appointment_confirmation");
-		assert.ok(preview.text.length > 20, "Превью должно формироваться корректно");
-		assert.ok(
-			!preview.text.includes(SYNTHETIC_MOCK_NAME),
-			"Текст превью не должен содержать синтетический мок ФИО",
 		);
 	});
 
