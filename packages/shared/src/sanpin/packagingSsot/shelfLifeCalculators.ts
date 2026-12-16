@@ -5,6 +5,7 @@
  */
 
 import { getSanpinPackagingMaterial, type SanpinPackagingMaterialId } from "./packagingMaterials.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../../time/clinicTime.js";
 
 export type PackageSterilityStatus = "valid" | "expiring_soon" | "expired" | "immediate_use";
 
@@ -69,8 +70,8 @@ export function calculatePackageExpiryDate(
 	return {
 		packDateIso: packDate.toISOString(),
 		expiryDateIso: expDate.toISOString(),
-		packDateFormatted: packDate.toISOString().slice(0, 10),
-		expiryDateFormatted: expDate.toISOString().slice(0, 10),
+		packDateFormatted: formatDateIsoInTimeZone(packDate, DEFAULT_CLINIC_TIMEZONE),
+		expiryDateFormatted: formatDateIsoInTimeZone(expDate, DEFAULT_CLINIC_TIMEZONE),
 		shelfLifeDays,
 		daysRemaining,
 		status,

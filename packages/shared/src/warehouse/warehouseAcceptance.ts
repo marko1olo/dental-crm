@@ -11,6 +11,7 @@
 
 import { z } from "zod";
 import { calculatePercentDiscountKopecks, kopecksToRubles, rublesToKopecks, toExactKopecks } from "../money.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../time/clinicTime.js";
 
 // ─── 1. ZOD SCHEMAS & TYPES ───────────────────────────────────────────────────
 
@@ -114,8 +115,8 @@ export function calculateDaysUntilExpiration(
 	const refDateStr = typeof referenceDateIso === "string"
 		? referenceDateIso
 		: referenceDateIso instanceof Date
-			? referenceDateIso.toISOString().slice(0, 10)
-			: new Date().toISOString().slice(0, 10);
+			? formatDateIsoInTimeZone(referenceDateIso, DEFAULT_CLINIC_TIMEZONE)
+			: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const target = new Date(`${expirationDateIso.slice(0, 10)}T00:00:00Z`).getTime();
 	const ref = new Date(`${refDateStr.slice(0, 10)}T00:00:00Z`).getTime();
 	if (Number.isNaN(target) || Number.isNaN(ref)) return 0;

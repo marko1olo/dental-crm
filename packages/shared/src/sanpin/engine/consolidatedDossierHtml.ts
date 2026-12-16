@@ -800,14 +800,14 @@ export function generateRegulatorySanpinInspectionHtml(data: {
 		? data.psoRecords
 		: [
 			{
-				id: "pso-def-1", date: new Date().toISOString().slice(0, 10),
+				id: "pso-def-1", date: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 				instrumentName: "Стоматологический инструментарий терапевтического приема (зеркала, зонды, пинцеты)",
 				batchItemCount: 120, testedSampleCount: 5, isAzopyramNegative: true,
 				isPhenolphthaleinNegative: true, isBatchApproved: true, detergentBrand: "Биолот 0.5% + Аламинол 1%",
 				operatorFullName: clinicInfo.headNurse || "Сотрудник ЦСО", notes: "Азопирамовая проба отрицательна",
 			},
 			{
-				id: "pso-def-2", date: new Date().toISOString().slice(0, 10),
+				id: "pso-def-2", date: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 				instrumentName: "Стоматологические боры твердосплавные и алмазные, наконечники турбинные",
 				batchItemCount: 95, testedSampleCount: 4, isAzopyramNegative: true,
 				isPhenolphthaleinNegative: true, isBatchApproved: true, detergentBrand: "Биолот 0.5%",
@@ -892,3 +892,4 @@ table.form-table th { background-color: #f8fafc; font-weight: bold; text-align: 
 }
 
 export { DEFAULT_CLINIC_LEGAL as DEFAULT_CLINIC_LEGAL_INFO } from "./sanpinNorms.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";

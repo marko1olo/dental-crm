@@ -3,6 +3,7 @@ import {
 	DEFAULT_CLINIC_LICENSE_DATE,
 	DEFAULT_CLINIC_LICENSE_NUMBER,
 } from "./constants.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /**
  * Схема типов информированного добровольного согласия.
@@ -52,7 +53,7 @@ export const informedConsent1051nPayloadSchema = z.object({
 	aftercareRequirements: z.array(z.string().trim()).min(1),
 	confirmedVoluntary: z.boolean().default(true),
 	questionsAnswered: z.boolean().default(true),
-	consentDate: z.string().trim().min(10).max(32).default(() => new Date().toISOString().slice(0, 10)),
+	consentDate: z.string().trim().min(10).max(32).default(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)),
 	isClosed: z.boolean().optional(),
 	isDraft: z.boolean().optional(),
 	isSigned: z.boolean().optional(),

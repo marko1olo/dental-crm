@@ -369,6 +369,22 @@ export function formatInClinicTz(
 }
 
 /**
+ * Formats a UTC instant as a clinic-calendar date `YYYY-MM-DD` in `ianaTz`
+ * (defaults to the SSOT {@link DEFAULT_CLINIC_TIMEZONE}).
+ *
+ * SSOT replacement for the legacy UTC slice of `toISOString()` (first 10 chars):
+ * that slice reports the previous calendar day for night admissions after
+ * 21:00 UTC (e.g. `2026-01-01T22:00:00Z` is `2026-01-02` in Moscow), while
+ * this helper returns the clinic's wall-clock calendar day, DST-safe.
+ */
+export function formatDateIsoInTimeZone(
+	instant: Date | string | number,
+	ianaTz: string = DEFAULT_CLINIC_TIMEZONE,
+): string {
+	return formatInClinicTz(instant, ianaTz, "YYYY-MM-DD");
+}
+
+/**
  * Checks whether `now` falls inside clinic quiet hours `[startHour, endHour)` in `ianaTz`.
  * Default window: 21:00 .. 09:00 local clinic time (protects patients in Siberia/Far East
  * from receiving SMS/WhatsApp/Telegram notifications at 02:00 AM when Moscow server is daytime).

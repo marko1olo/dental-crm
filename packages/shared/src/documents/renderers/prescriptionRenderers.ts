@@ -18,6 +18,7 @@ import type {
 	Form148_1u04lPayload,
 	UkepDigitalSignaturePayload,
 } from "./types.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /** Интерфейс лекарственной позиции в печатном бланке рецепта */
 export interface PrescriptionItemPrintLike {
@@ -119,7 +120,7 @@ export function renderForm107_1uHtml(payload: Form107_1uPayload | Record<string,
 	const rawMedLic = readStr(payload, "medicalLicenseNumber");
 	const medLic = rawMedLic ? `Лицензия: № ${escapeHtml(rawMedLic)}` : "";
 	const recNum = readStr(payload, "prescriptionSeriesNumber", "—");
-	const recDate = readStr(payload, "prescriptionDate", new Date().toISOString().slice(0, 10));
+	const recDate = readStr(payload, "prescriptionDate", getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE));
 	const patientName = readPatientField(payload, "patientFullName", "fullName", "—");
 	const patientBirth = readPatientField(payload, "patientBirthDate", "birthDate", "—");
 	const rawAge = readProp(payload, "patientAgeYears");
@@ -287,7 +288,7 @@ export function renderForm148_1u88Html(payload: Form148_1u88Payload | Record<str
 	const rawMedLic = readStr(payload, "medicalLicenseNumber");
 	const medLic = rawMedLic ? `Лицензия: № ${escapeHtml(rawMedLic)}` : "";
 	const recNum = readStr(payload, "prescriptionSeriesNumber", "—");
-	const recDate = readStr(payload, "prescriptionDate", new Date().toISOString().slice(0, 10));
+	const recDate = readStr(payload, "prescriptionDate", getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE));
 	const patientName = readPatientField(payload, "patientFullName", "fullName", "—");
 	const patientBirth = readPatientField(payload, "patientBirthDate", "birthDate", "—");
 	const patientAddress = readPatientField(payload, "patientAddress", "address", "—");
@@ -436,7 +437,7 @@ export function renderForm148_1u04lHtml(payload: Form148_1u04lPayload | Record<s
 	const clinicOgrn = readOrgField(payload, "clinicOgrn", "ogrn", "—");
 	const clinicInn = readOrgField(payload, "clinicInn", "inn", "—");
 	const recNum = readStr(payload, "prescriptionSeriesNumber", "—");
-	const recDate = readStr(payload, "prescriptionDate", new Date().toISOString().slice(0, 10));
+	const recDate = readStr(payload, "prescriptionDate", getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE));
 	const patientName = readPatientField(payload, "patientFullName", "fullName", "—");
 	const patientBirth = readPatientField(payload, "patientBirthDate", "birthDate", "—");
 	const cardNum = readPatientField(payload, "medicalCardNumber", "medicalCardNumber", "—");

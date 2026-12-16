@@ -9,6 +9,7 @@ import {
 	recallStatusSchema,
 	type RecallStatus,
 } from "../communications/recallCascade.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 
 /**
  * Насколько давно человек был в клинике (интервал планового профосмотра / гигиены).
@@ -191,7 +192,7 @@ export function filterDueRecalls(
 	targetDate: Date = new Date(),
 	overdueOnly = false,
 ): RecallItem[] {
-	const targetIso = targetDate.toISOString().slice(0, 10);
+	const targetIso = formatDateIsoInTimeZone(targetDate, DEFAULT_CLINIC_TIMEZONE);
 	const activeStatuses = new Set<RecallStatus>(["pending", "contacted_no_answer", "snoozed"]);
 
 	return recalls.filter((item) => {

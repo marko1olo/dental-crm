@@ -1,6 +1,7 @@
 import type { Kopecks } from "../../money.js";
 import { rublesToKopecks } from "../../money.js";
 import type { DmsGuaranteeLetter, DmsGuaranteeLetterStatus, DmsInsuranceCompanyId } from "./guaranteeTypes.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 export interface ParsedGuaranteeLetterDraft {
 	letterNumber?: string;
@@ -77,7 +78,7 @@ export function parseGuaranteeLetterText(rawText: string): ParsedGuaranteeLetter
 export function createGuaranteeLetterFromDraft(
 	draft: ParsedGuaranteeLetterDraft & { id: string; patientBirthDate?: string; defaultFranchisePercent?: number },
 ): DmsGuaranteeLetter {
-	const nowIso = new Date().toISOString().slice(0, 10);
+	const nowIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const limit = draft.limitKopecks ?? 0;
 	return {
 		id: draft.id,

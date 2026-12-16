@@ -11,6 +11,7 @@ import type {
 	InformedConsent1051nPayload,
 	InformedConsentType,
 } from "./types.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /**
  * Генератор пресета ИДС по Приказу Минздрава РФ № 1051н для конкретной процедуры.
@@ -103,6 +104,6 @@ export function generateStatutoryConsent1051nPayload(params: {
 		aftercareRequirements: [...aftercare],
 		confirmedVoluntary: true,
 		questionsAnswered: true,
-		consentDate: new Date().toISOString().slice(0, 10),
+		consentDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 	};
 }

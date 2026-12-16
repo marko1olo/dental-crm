@@ -15,12 +15,13 @@ import {
 	generateShiftWasteRecords,
 } from "./secondaryLogsShiftGenerator.js";
 import type { SanpinShiftAutopilotBundle, SanpinShiftAutopilotOptions } from "./types.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../../time/clinicTime.js";
 
 export function generateSanpinShiftAutopilotBundle(
 	options: SanpinShiftAutopilotOptions = {},
 ): SanpinShiftAutopilotBundle {
 	const now = new Date();
-	const date = options.date || now.toISOString().slice(0, 10);
+	const date = options.date || formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE);
 	const operatorFullName = options.operatorFullName || "Медсестра ЦСО";
 	const operatorPosition = options.operatorPosition || "Медицинская сестра ЦСО";
 	const headNurseFullName = options.headNurseFullName || "Главная медсестра";

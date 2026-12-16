@@ -1,4 +1,5 @@
 import { escapeHtml, CLINICAL_DOCUMENT_PRINT_STYLES } from "../sharedStyles.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../../time/clinicTime.js";
 
 export interface OrthodonticCardRenderPayload {
 	readonly organization?: { readonly fullName?: string | null; readonly address?: string | null; readonly ogrn?: string | null; readonly inn?: string | null } | undefined;
@@ -91,7 +92,7 @@ export function renderForm043_1uHtml(payload: OrthodonticCardRenderPayload): str
 	const clinicOgrn = payload.organization?.ogrn || payload.clinicOgrn || "—";
 	const clinicInn = payload.organization?.inn || payload.clinicInn || "—";
 	const cardNum = payload.patient?.medicalCardNumber || payload.medicalCardNumber || "—";
-	const cardOpened = payload.cardOpenedDate || payload.patient?.cardOpenedAt || new Date().toISOString().slice(0, 10);
+	const cardOpened = payload.cardOpenedDate || payload.patient?.cardOpenedAt || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const patientName = payload.patient?.fullName || payload.patientFullName || "—";
 	const patientBirth = payload.patient?.birthDate || payload.patientBirthDate || "—";
 	const patientSex = (payload.patient?.gender || payload.patientSex || "female") === "male" ? "Мужской" : "Женский";

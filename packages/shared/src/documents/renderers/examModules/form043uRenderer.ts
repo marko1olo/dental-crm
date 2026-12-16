@@ -4,6 +4,7 @@ import {
 	type ClinicalToothRowInput,
 	type DentalFormulaRecordInput,
 } from "../../dentalFormulaRenderer.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../../time/clinicTime.js";
 
 interface SoapDiaryLike {
 	readonly entryDate?: string | null | undefined;
@@ -128,7 +129,7 @@ export function renderForm043uHtml(payload: Form043uRenderPayload): string {
 	const clinicOgrn = payload.organization?.ogrn || payload.clinicOgrn || "—";
 	const clinicInn = payload.organization?.inn || payload.clinicInn || "—";
 	const cardNum = payload.patient?.medicalCardNumber || payload.medicalCardNumber || "—";
-	const cardOpened = payload.patient?.cardOpenedAt || payload.cardOpenedDate || new Date().toISOString().slice(0, 10);
+	const cardOpened = payload.patient?.cardOpenedAt || payload.cardOpenedDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const patientName = payload.patient?.fullName || payload.patientFullName || "—";
 	const patientBirth = payload.patient?.birthDate || payload.patientBirthDate || "—";
 	const patientSex = (payload.patient?.gender || payload.patientSex || "male") === "male" ? "Мужской" : "Женский";

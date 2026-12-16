@@ -12,6 +12,7 @@
 import type { Vec3, ImplantPlanningReportInput } from "./types.js";
 import { normalize3 } from "./mathVectors.js";
 import { getMischBoneClinicalGuidance, type BoneClass } from "../boneQualityEngine.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 function f1(val: number): string { return Number.isFinite(val) ? val.toFixed(1) : "Н/Д"; }
 function f2(val: number): string { return Number.isFinite(val) ? val.toFixed(2) : "Н/Д"; }
@@ -35,7 +36,7 @@ export function formatImplantPlanningReportA4(input: ImplantPlanningReportInput)
 	const medRecord = input.medicalRecordNumber ?? "б/н";
 	const doctorName = input.doctorName ?? "Врач-стоматолог хирург-имплантолог";
 	const clinicName = input.clinicName ?? "Стоматологический Центр DENTE";
-	const studyDate = input.studyDate ?? new Date().toISOString().slice(0, 10);
+	const studyDate = input.studyDate ?? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const toothNumber = input.toothNumber ?? input.placement.toothNumber ?? 36;
 	const implantModel = input.implantModel ?? input.placement.implantModel ?? "Dente BioImplant Ti Grade 4";
 

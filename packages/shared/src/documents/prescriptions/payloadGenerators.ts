@@ -10,6 +10,7 @@ import {
 	DENTAL_PRESCRIPTION_DRUG_CATALOG,
 	CONTROLLED_DRUG_PRESETS,
 } from "./drugCatalog.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /** ═══════════════════════════════════════════════════════════════════════════
  * ГЕНЕРАТОРЫ PAYLOAD ДЛЯ БЛАНКОВ
@@ -94,7 +95,7 @@ export function generatePrescriptionPayloadFromSoap(options: {
 		clinicInn: options.clinic.inn || null,
 		medicalLicenseNumber: options.clinic.medicalLicenseNumber || null,
 		prescriptionSeriesNumber: seriesNum,
-		prescriptionDate: new Date().toISOString().slice(0, 10),
+		prescriptionDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 		patientFullName: options.patient.fullName,
 		patientBirthDate: options.patient.birthDate,
 		medicalCardNumber: options.patient.medicalCardNumber,
@@ -169,7 +170,7 @@ export function generateForm148_1u88Payload(options: {
 		clinicInn: options.clinic.inn || null,
 		medicalLicenseNumber: options.clinic.medicalLicenseNumber || null,
 		prescriptionSeriesNumber: seriesNum,
-		prescriptionDate: new Date().toISOString().slice(0, 10),
+		prescriptionDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 		patientFullName: options.patient.fullName,
 		patientBirthDate: options.patient.birthDate,
 		patientAddress: options.patient.address,

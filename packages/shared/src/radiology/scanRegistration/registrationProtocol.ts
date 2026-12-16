@@ -12,6 +12,7 @@ import type {
 	RegistrationProtocolInput,
 	ScanRegistrationProtocolInput,
 } from "./types.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
 
 /**
  * Formats an official A4 medical protocol of optical scan registration and
@@ -24,7 +25,7 @@ export function formatScanRegistrationA4Protocol(
 	const clinic = input.clinicName?.trim() || "СТОМАТОЛОГИЧЕСКАЯ КЛИНИКА";
 	const patient = input.patientName?.trim() || "Не указан";
 	const doctor = input.doctorName?.trim() || "Врач-стоматолог";
-	const date = input.dateStr?.trim() || new Date().toISOString().slice(0, 10);
+	const date = input.dateStr?.trim() || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const toothStr = input.toothNumber ? `Зуб FDI ${input.toothNumber}` : "Не указан";
 	const landmarks = input.landmarkCount ?? 3;
 
@@ -170,7 +171,7 @@ export function formatRegistrationA4Protocol(
 		"",
 		`Пациент: ${pName}`,
 		`Лечащий врач: ${dName}`,
-		`Дата формирования: ${new Date().toISOString().slice(0, 10)}`,
+		`Дата формирования: ${getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)}`,
 		"Стандарт протокола: Форма 043/у / Предоперационное 3D-планирование",
 		"",
 		"--------------------------------------------------------------------------------",
