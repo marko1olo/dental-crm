@@ -493,6 +493,13 @@ export class CloudRelayServer {
 		if (legacyRes.success) {
 			const pending = this.registry.pendingStreams.get(legacyRes.data.id);
 			if (!pending || pending.completed) return;
+			if (pending.clinicId !== conn.clinicId) {
+				this.logger.warn(
+					{ clinicId: conn.clinicId, streamId: legacyRes.data.id },
+					"Rejected cross-tenant legacy HTTP_RESPONSE (streamId belongs to another clinic)",
+				);
+				return;
+			}
 			const hdrs = legacyRes.data.headers ?? { "content-type": "application/json" };
 			pending.headerReceived = true;
 			if (legacyRes.data.body) {
