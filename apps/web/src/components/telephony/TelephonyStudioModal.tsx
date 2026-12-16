@@ -28,6 +28,7 @@ import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 if (typeof document !== "undefined") {
 	import("./styles/telephonyStudio.css");
 }
@@ -111,13 +112,14 @@ export const TelephonySoftphoneDialpad: React.FC<TelephonySoftphoneDialpadProps>
 			<div className="flex items-center justify-between mb-2 px-1">
 				<span className="text-xs font-semibold text-[var(--ink-muted)]">Быстрый набор</span>
 				<div className="flex items-center gap-2">
-					<input
+					<DenteInput
 						type="text"
 						readOnly
 						value={dialedNumber ? formatPhoneRu(dialedNumber) : ""}
 						placeholder="Номер абонента..."
 						data-testid="telephony-dialed-display"
-						className="text-right font-mono text-sm sm:text-base font-semibold bg-transparent text-[var(--ink)] outline-hidden w-44"
+						containerClassName="w-44 shrink-0"
+						className="text-right font-mono font-semibold bg-transparent border-transparent shadow-none"
 					/>
 					{dialedNumber && (
 						<DenteButton variant="ghost" size="sm" type="button" onClick={onBackspace} aria-label="Стереть" leftIcon={<Delete className="w-4 h-4" />} className="h-7 w-7 min-w-0 min-h-0 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]" />
@@ -218,13 +220,12 @@ export const TelephonyCallHistoryList: React.FC<TelephonyCallHistoryListProps> =
 			)}
 			<div className="space-y-1.5 pt-1">
 				<label className="text-xs font-semibold text-[var(--ink-muted)]">Заметка к звонку:</label>
-				<input
+				<DenteInput
 					type="text"
 					value={callNote}
 					onChange={(e) => onCallNoteChange(e.target.value)}
 					placeholder="Зафиксировать итог переговоров..."
 					data-testid="telephony-call-note-input"
-					className="w-full px-3 py-2 text-xs bg-[var(--paper-secondary,#f1f5f9)] border border-[var(--line)] rounded-lg text-[var(--ink)] placeholder-[var(--ink-muted)] outline-hidden focus:border-[var(--primary)] transition-colors"
 				/>
 				<div className="flex flex-wrap gap-1.5 pt-1">
 					{QUICK_NOTE_PRESETS.map((preset) => (
