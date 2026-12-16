@@ -43,13 +43,13 @@ import {
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-// Доменные модули пакетов shared и web
+// Доменные модули пакетов shared
 import {
 	CANONICAL_SOMATIC_HEALTHY_NORM_TEXT,
 	evaluateSomaticSafety,
+	generateMedicalRecordPrintHtml,
+	type MedicalRecordData,
 } from "@dental/shared";
-import { generateMedicalRecordPrintHtml } from "../../../../../apps/web/src/components/emr/clinicalDiaryMath.js";
-import type { MedicalRecordData } from "../../../../../apps/web/src/components/emr/types/recordDataTypes.js";
 
 describe("Клинический жизненный цикл ЭМК, формулы FDI, черновиков и ПЭП", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
