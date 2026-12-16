@@ -53,7 +53,6 @@ const creditReferralSchema = z
 		referrerPatientId: z.string().uuid(),
 		refereePatientId: z.string().uuid().optional(),
 		paymentId: z.string().uuid({ message: "Требуется реальный идентификатор подтвержденного платежа" }),
-		rewardRub: z.number().positive().default(1000),
 	})
 	.strict();
 
@@ -67,8 +66,7 @@ const attributeReferralBodySchema = z
 const rewardFirstVisitBodySchema = z
 	.object({
 		refereePatientId: z.string().uuid(),
-		paymentId: z.string().uuid().optional(),
-		paidAmountRub: z.number().positive().optional(),
+		paymentId: z.string().uuid({ message: "Требуется реальный идентификатор платежа — порог минимального чека по самодекларации недопустим" }),
 	})
 	.strict();
 
@@ -314,7 +312,30 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const { referrerPatientId, refereePatientId, paymentId, rewardRub } = parsed.data;
+			const { referrerPatientId, refereePatientId, paymentId } = parsed.data;
+
+			// [S52-P1] Размер бонуса читается ТОЛЬКО из активной кампании в БД —
+			// клиентский rewardRub из тела запроса больше не принимается
+			// (иначе клиент контролирует сумму начисления).
+
+			const [campaign] = await tx
+				.select()
+				.from(referralCampaigns)
+				.where(
+					and(
+						eq(referralCampaigns.organizationId, orgId),
+						eq(referralCampaigns.isActive, true),
+					),
+				)
+				.orderBy(asc(referralCampaigns.id))
+				.limit(1)
+				.for("update");
+			if (!campaign) {
+				return reply.status(404).send({
+					message: "Активная реферальная кампания не найдена — начисление бонуса невозможно.",
+				});
+			}
+			const rewardRub = Number(campaign.referrerTier1Points);
 
 			// [LOY-07] Verify payment reality in database
 			const [verifiedPayment] = await tx
@@ -398,10 +419,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				.for("update");
 
 			if (refRecord) {
-				const qualifyingKop =
-					verifiedPayment.amountKopecks != null
-						? verifiedPayment.amountKopecks
-						: BigInt(rublesToKopecks(rewardRub));
+				const qualifyingKop = verifiedPayment.amountKopecks;
 				await tx
 					.update(patientReferrals)
 					.set({
@@ -499,7 +517,9 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 
 				if (!refRecord) {
 					const code = generateReferralCode(patient.fullName);
-					const token = Buffer.from(`${patientId}-${Date.now()}`).toString("base64url");
+					// [S52-P2] Токен — криптостойкая случайность, не выводимая из
+					// patientId/timestamp (прежний base64 был предсказуем).
+					const token = crypto.randomBytes(32).toString("base64url");
 					[refRecord] = await tx
 						.insert(patientReferralCodes)
 						.values({
@@ -672,7 +692,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const { refereePatientId, paymentId, paidAmountRub } = parsed.data;
+			const { refereePatientId, paymentId } = parsed.data;
 
 			const [referral] = await tx
 				.select()
@@ -694,40 +714,39 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				});
 			}
 
-			let verifiedAmountKop: number;
-			if (paymentId) {
-				const [verifiedPayment] = await tx
-					.select()
-					.from(payments)
-					.where(
-						and(
-							eq(payments.id, paymentId),
-							eq(payments.organizationId, orgId),
-							eq(payments.patientId, refereePatientId),
-						),
-					)
-					.limit(1);
-
-				if (!verifiedPayment) {
-					return reply.status(404).send({
-						message: "Платеж не найден или принадлежит другому пациенту",
-					});
-				}
-
-				if (verifiedPayment.status !== "paid") {
-					return reply.status(400).send({
-						message: `Начисление бонуса отклонено: платеж находится в статусе '${verifiedPayment.status}', а не 'paid'`,
-					});
-				}
-
-				verifiedAmountKop = Number(verifiedPayment.amountKopecks ?? 0);
-			} else if (typeof paidAmountRub === "number" && paidAmountRub > 0) {
-				verifiedAmountKop = rublesToKopecks(paidAmountRub);
-			} else {
+			// [S52-P1-2] Порог минимального чека и Tier1/Tier2 бонусы — только по
+			// верифицированному в БД платежу. Self-декларация paidAmountRub без
+			// paymentId убрана: она позволяла начислять бонусы без реальной оплаты.
+			if (!paymentId) {
 				return reply.status(400).send({
-					message: "Необходимо указать paymentId либо paidAmountRub",
+					message: "Требуется paymentId реального платежа — бонус без подтверждённой оплаты не начисляется.",
 				});
 			}
+			const [verifiedPayment] = await tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.id, paymentId),
+						eq(payments.organizationId, orgId),
+						eq(payments.patientId, refereePatientId),
+					),
+				)
+				.limit(1);
+
+			if (!verifiedPayment) {
+				return reply.status(404).send({
+					message: "Платеж не найден или принадлежит другому пациенту",
+				});
+			}
+
+			if (verifiedPayment.status !== "paid") {
+				return reply.status(400).send({
+					message: `Начисление бонуса отклонено: платеж находится в статусе '${verifiedPayment.status}', а не 'paid'`,
+				});
+			}
+
+			const verifiedAmountKop = Number(verifiedPayment.amountKopecks ?? 0);
 
 			const [activeCampaign] = await tx
 				.select({
