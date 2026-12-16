@@ -130,6 +130,17 @@ jobs:
       - name: check:encoding
         run: npm run check:encoding
 
+      # ДОГОВОР «КОД <-> СПЕКА + SDK». Спека apps/api/openapi.generated.json и
+      # сгенерированный клиент packages/shared/src/apiClient/generatedClient.ts
+      # едут ПАРОЙ и обязаны соответствовать маршрутам в коде. Гейт перегенерирует
+      # оба артефакта и сверяет с закоммиченными: добавил маршрут, а спеку
+      # забыл — сборка красная. Требует собранного @dental/shared (генератор
+      # читает runtime Zod-схемы из packages/shared/dist/index.js): без него
+      # гейт тоже упадёт, но ЧУЖИМ сообщением — «artifacts are out of date»,
+      # маскируя настоящую причину, поэтому шаг сборки стоит выше в этой джобе.
+      - name: check:openapi
+        run: npm run check:openapi
+
       - name: check:dynamic-imports
         run: npm run check:dynamic-imports
 
