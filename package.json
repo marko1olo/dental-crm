@@ -25,7 +25,7 @@
     "audit:dice": "node --max-old-space-size=2048 scripts/dice-audit.mjs",
     "test:dice": "node --max-old-space-size=2048 --test-timeout=10000 --test scripts/tests/dice-audit.test.mjs",
     "typecheck": "node --max-old-space-size=2048 scripts/guarded-typecheck.mjs",
-    "typecheck:raw": "npm run build -w @dental/shared && npm run typecheck -w @dental/shared && npm run typecheck:tests -w @dental/shared && npm run typecheck -w @dental/api && npm run typecheck:tests -w @dental/api && npm run typecheck -w @dental/web",
+    "typecheck:raw": "npm run build -w @dental/shared && npm run typecheck -w @dental/shared && npm run typecheck:tests -w @dental/shared && npm run typecheck -w @dental/api && npm run typecheck:tests -w @dental/api && npm run typecheck -w @dental/web && npm run build -w @dental/control-plane && npm run typecheck -w @dental/control-plane && npm run typecheck -w @dental/cloud-relay",
     "typecheck:tests": "npm run typecheck:tests -w @dental/api",
     "chains": "npm run smoke:chains",
     "smoke:chains": "node --max-old-space-size=2048 scripts/run-chain-proofs.mjs",

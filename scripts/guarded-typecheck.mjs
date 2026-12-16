@@ -14,6 +14,12 @@ const STEPS = [
 	{ name: "@dental/api (typecheck)", cmd: "npm", args: ["run", "typecheck", "-w", "@dental/api"] },
 	{ name: "@dental/api (tests typecheck)", cmd: "npm", args: ["run", "typecheck:tests", "-w", "@dental/api"] },
 	{ name: "@dental/web (typecheck)", cmd: "npm", args: ["run", "typecheck", "-w", "@dental/web"] },
+	// F14: контрольная сборка control-plane ДО cloud-relay — без dist/ у
+	// cloud-relay падают 6× TS2307 (фантомный «тип-долг» из досье R1),
+	// хотя реального долга типов там нет.
+	{ name: "@dental/control-plane (build)", cmd: "npm", args: ["run", "build", "-w", "@dental/control-plane"] },
+	{ name: "@dental/control-plane (typecheck)", cmd: "npm", args: ["run", "typecheck", "-w", "@dental/control-plane"] },
+	{ name: "@dental/cloud-relay (typecheck)", cmd: "npm", args: ["run", "typecheck", "-w", "@dental/cloud-relay"] },
 ];
 
 console.log("🛡️ [GUARDED TYPECHECK] Запуск сквозной проверки типов во всех пакетах монорепозитория...\n");
