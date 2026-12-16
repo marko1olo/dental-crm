@@ -48,21 +48,7 @@ export function collectWorkflowEstimateItems(input: ClinicalVisitCompletionInput
 		...additional,
 	];
 
-	const isAborted =
-		input.completionMode === "aborted" ||
-		input.completionMode === "rescheduled" ||
-		input.completionMode === "emergency_interrupted";
-
-	if (allItems.length === 0 && !isAborted) {
-		allItems.push({
-			id: `est-cons-${Date.now()}`,
-			code: "B01.065.001",
-			name: "Прием (осмотр, консультация) врача-стоматолога первичный",
-			quantity: 1,
-			priceRub: 1500,
-			totalRub: 1500,
-			category: "therapy",
-		});
-	}
+	// Мандат 8bi: если из дневника ничего не извлеклось — честная пустая смета.
+	// Синтетическая «консультация 1 500 ₽» с потолка запрещена: врач получает услугу, которую не оказывал.
 	return allItems;
 }

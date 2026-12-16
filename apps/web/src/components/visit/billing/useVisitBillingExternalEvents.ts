@@ -92,7 +92,11 @@ export function useVisitBillingExternalEvents({
 					}
 				});
 			}
-			const totalSum = newItems.reduce((acc, it) => acc + it.unitPriceRub * it.quantity, 0);
+			// Мандат 8bi: сумма в тосте — с учётом скидок/гарантии, как в расчёте визита (visitBillingTypes), а не голый прайс.
+			const totalSum = newItems.reduce((acc, it) => {
+				const netUnitRub = it.isWarranty ? 0 : Math.max(0, it.unitPriceRub - (it.discountRub || 0));
+				return acc + netUnitRub * (it.quantity || 1);
+			}, 0);
 			showToast(`Услуги (${newItems.length}) на сумму ${totalSum.toLocaleString("ru-RU")} ₽ добавлены в счёт`, "success", 3000);
 		};
 

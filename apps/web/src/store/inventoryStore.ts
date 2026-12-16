@@ -273,7 +273,7 @@ export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 					syncErr,
 					{ module: "Inventory" },
 				);
-				showToast("Списание сохранено локально; сетевая синхронизация повторится позже", "warning");
+				showToast("Списание сохранено локально; автоматический повтор не настроен — синхронизируйте вручную", "warning");
 			}
 		}
 

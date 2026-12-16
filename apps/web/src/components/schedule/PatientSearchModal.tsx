@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { generateUuidV7, type Patient } from "@dental/shared";
+import { type Patient } from "@dental/shared";
 import { parseSearchQueryForQuickPatient, searchPatientsQuick } from "./patientSearchEngine";
 import { showToast } from "../GlobalToast";
 import { ResponsiveModalSurface } from "../ui";
@@ -59,46 +59,38 @@ export function PatientSearchModal({
 		setTimeout(() => quickNameRef.current?.focus(), 50);
 	};
 
-	const handleQuickSubmit = (e?: React.FormEvent) => {
+	const handleQuickSubmit = async (e?: React.FormEvent) => {
 		if (e) e.preventDefault();
 		const trimmedName = quickFullName.trim() || rawQuery.trim() || "Новый пациент";
 		const trimmedPhone = quickPhone.trim() || null;
-		const now = new Date().toISOString();
-		const generatedId = generateUuidV7();
-		const newPatient: Patient = {
-			id: generatedId,
-			organizationId: patients[0]?.organizationId ?? "",
-			status: "active",
-			fullName: trimmedName,
-			phone: trimmedPhone,
-			birthDate: null,
-			gender: null,
-			email: null,
-			notes: null,
-			administrativeProfile: null,
-			balanceRub: 0,
-			balanceKopecks: 0,
-			createdAt: now,
-			updatedAt: now,
-		};
 
-		// Background asynchronous persistence to Fastify PostgreSQL
-		void quickCreateSchedulePatient({
-			fullName: trimmedName,
-			phone: trimmedPhone,
-		}).catch((err) => {
-			clientLogger.warn("Background patient creation failed, using local UUIDv7", err, { module: "PatientSearchModal" });
+		// Мандаты 8bi/8bo: бронь возможна только по реальной записи из PostgreSQL. Никаких фантомных
+		// пациентов с клиентским UUIDv7 и organizationId с потолка — при сбое сервера честная ошибка.
+		let serverPatient: Patient | null = null;
+		try {
+			const result = await quickCreateSchedulePatient({
+				fullName: trimmedName,
+				phone: trimmedPhone,
+			});
+			serverPatient = result.patient ?? null;
+		} catch (err: unknown) {
+			clientLogger.warn("[PatientSearchModal] Создание пациента не удалось", err, { module: "PatientSearchModal" });
 			notify(
 				err instanceof Error
-					? `Пациент создан локально: ${err.message}`
-					: "Сетевая ошибка сохранения пациента на сервере — создана локальная карточка",
-				"warning",
-				4000,
+					? `Пациент не создан: ${err.message}. Повторите после восстановления связи.`
+					: "Сетевая ошибка сохранения пациента — бронь не выполнена. Повторите попытку.",
+				"error",
+				5000,
 			);
-		});
+			return;
+		}
+		if (!serverPatient) {
+			notify("Сервер не вернул данные пациента — бронь не выполнена. Повторите попытку.", "error", 5000);
+			return;
+		}
 
-		if (onSelectPatientForBooking) onSelectPatientForBooking(newPatient);
-		else if (onQuickBookNewPatient) onQuickBookNewPatient(newPatient);
+		if (onSelectPatientForBooking) onSelectPatientForBooking(serverPatient);
+		else if (onQuickBookNewPatient) onQuickBookNewPatient(serverPatient);
 		onQuickCreatePatient?.({ fullName: trimmedName, phone: trimmedPhone || "" });
 		onClose();
 	};

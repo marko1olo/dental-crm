@@ -61,18 +61,19 @@ export function useVisitServiceItemActions({
 
 	const handleAddService = useCallback(() => {
 		if (readOnly) return;
+		// Мандат 8bi: новая строка — честный пустой черновик для ввода врачом, а не услуга 1 500 ₽ с потолка.
 		const newItem: VisitBillingServiceItem = {
 			id: `serv-${Date.now()}`,
-			code804n: "A16.07.002",
-			title: "Стоматологический приём и лечение",
+			code804n: "",
+			title: "",
 			quantity: 1,
-			unitPriceRub: 1500,
+			unitPriceRub: 0,
 			discountPercent: 0,
 			discountRub: 0,
 			isWarranty: false,
 		};
 		updateServices([...services, newItem]);
-		showToast("Услуга добавлена в расчёт визита", "info", 1500);
+		showToast("Строка добавлена — укажите услугу и цену из прейскуранта", "info", 2500);
 	}, [readOnly, services, updateServices]);
 
 	const handleRemoveService = useCallback((serviceId: string) => {
