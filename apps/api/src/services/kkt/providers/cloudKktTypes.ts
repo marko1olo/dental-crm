@@ -737,7 +737,7 @@ export function fromFfd12ReceiptPayloadToCloudInput(params: {
 		...(params.companyEmail ? { companyEmail: params.companyEmail } : {}),
 		paymentAddress: params.paymentAddress ?? receipt.tag1009_paymentAddress,
 		paymentPlace: receipt.tag1187_paymentPlace,
-		cashierName: receipt.tag1021_cashierName,
+		cashierName: receipt.tag1021_cashierName ?? undefined,
 		cashierInn: receipt.tag1203_cashierInn ?? undefined,
 		customerContact: receipt.tag1008_customerContact || params.companyEmail || "receipt@clinic.local",
 		customerName: receipt.tag1227_customerName ?? undefined,

@@ -86,7 +86,7 @@ export interface BuildMixedPaymentFiscalParams {
 	readonly visitId?: string | null | undefined;
 	readonly patientId: string;
 	readonly clientMutationId?: string | undefined;
-	readonly cashierFullName: string;
+	readonly cashierFullName: string | null | undefined;
 	readonly customerContact?: string | undefined;
 	readonly customerName?: string | undefined;
 	readonly totalKopecks: number;
@@ -431,7 +431,7 @@ export interface BuildMixedRefundFiscalParams {
 	readonly refundedItemIds?: readonly string[] | undefined;
 	readonly patientId: string;
 	readonly patientName: string;
-	readonly cashierFullName: string;
+	readonly cashierFullName: string | null | undefined;
 	readonly totalRefundKopecks: number;
 	readonly cashKopecks: number;
 	readonly cardKopecks: number;

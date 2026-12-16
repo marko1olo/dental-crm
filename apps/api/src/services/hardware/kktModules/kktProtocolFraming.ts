@@ -271,7 +271,7 @@ export function formatAtolJsonTask(receipt: Ffd12ReceiptPayload): Record<string,
 			: {}),
 		taxationType: ATOL_TAXATION_BY_TAG_1055[receipt.tag1055_taxationSystem] ?? "usnIncome",
 		operator: {
-			name: receipt.tag1021_cashierName,
+			name: receipt.tag1021_cashierName ?? undefined,
 			vatin: receipt.tag1203_cashierInn || undefined,
 		},
 		clientInfo: {

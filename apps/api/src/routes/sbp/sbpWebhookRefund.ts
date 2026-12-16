@@ -101,7 +101,7 @@ export async function handleSbpWebhookRefund(params: {
 					clientMutationId: `${lockedPayment.clientMutationId ?? lockedPayment.id}:return`,
 					operationType: "income_return",
 					taxationSystem: taxation.taxationSystem,
-					cashierFullName: "Кассир-администратор",
+					cashierFullName: null,
 					customerContact: resolvedContact,
 					sbpKopecks: refundKopecks,
 					totalKopecks: refundKopecks,

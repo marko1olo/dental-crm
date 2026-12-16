@@ -60,7 +60,7 @@ export interface Ffd12ReceiptPayload {
 	tag1057_agentSign?: number | null | undefined;
 	tag1009_paymentAddress?: string | undefined;
 	tag1187_paymentPlace?: string | undefined;
-	tag1021_cashierName: string;
+	tag1021_cashierName: string | null;
 	tag1203_cashierInn?: string | null | undefined;
 	tag1008_customerContact: string;
 	tag1227_customerName?: string | null | undefined;
@@ -174,7 +174,11 @@ export function buildOrderedFfd12TlvTags(
 	const entries: Ffd12OrderedTlvEntry[] = [
 		{ tag: 1054, value: receipt.tag1054_operationType },
 		{ tag: 1055, value: receipt.tag1055_taxationSystem },
-		{ tag: 1021, value: receipt.tag1021_cashierName },
+		// Tag 1021 is emitted only when a real cashier is known — no fabricated names
+		// on an official fiscal document.
+		...(receipt.tag1021_cashierName
+			? [{ tag: 1021, value: receipt.tag1021_cashierName }]
+			: []),
 		// Tag 10531 MUST appear strictly BEFORE Tag 701
 		{ tag: 10531, value: receipt.tag1020_totalRub },
 		{ tag: 1020, value: receipt.tag1020_totalRub },
@@ -466,7 +470,10 @@ export class FiscalReceiptFactory {
 			tag1054_operationType: this.resolveTag1054(input.operationType),
 			tag1055_taxationSystem: this.resolveTag1055(input.taxationSystem),
 			tag1057_agentSign: this.resolveTag1057(input.agentSign),
-			tag1021_cashierName: typeof input.cashierFullName === "string" ? input.cashierFullName : "Кассир-администратор",
+			tag1021_cashierName:
+				typeof input.cashierFullName === "string" && input.cashierFullName.trim().length > 0
+					? input.cashierFullName.trim()
+					: null,
 			tag1203_cashierInn: typeof input.cashierInn === "string" ? input.cashierInn : null,
 			tag1008_customerContact: typeof input.customerContact === "string" ? input.customerContact : "",
 			tag1227_customerName: typeof input.customerName === "string" ? input.customerName : null,

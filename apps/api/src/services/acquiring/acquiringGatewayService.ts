@@ -1229,7 +1229,7 @@ export async function refundAcquiringPaymentService(
 					clientMutationId: refundClientMutationId,
 					operationType: "income_return",
 					taxationSystem: toFfd12TaxationSystem(preflight.taxSystem),
-					cashierFullName: "Кассир-администратор",
+					cashierFullName: null,
 					customerContact: "",
 					electronicCardKopecks:
 						paymentMethod === "card" ? refundKopNum : 0,
@@ -1711,7 +1711,7 @@ export async function processAcquiringWebhookService(
 						clientMutationId: refundMutationId,
 						operationType: "income_return",
 						taxationSystem: "usn_income",
-						cashierFullName: "Кассир-администратор",
+						cashierFullName: null,
 						customerContact: "",
 						electronicCardKopecks:
 							paymentMethod === "card" ? refundKopNum : 0,
@@ -1882,7 +1882,7 @@ export async function processAcquiringWebhookService(
 							visitId: lockedTx.visitId ?? null,
 							patientId: lockedTx.patientId,
 							clientMutationId: paymentMutationId,
-							cashierFullName: "Кассир-администратор",
+							cashierFullName: null,
 							totalKopecks: expectedKopNum,
 							cashKopecks: 0,
 							cardKopecks: paymentMethod === "card" ? expectedKopNum : 0,

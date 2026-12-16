@@ -62,9 +62,9 @@ export const createFiscalReceiptObjectSchema = z
 		cashierFullName: z
 			.string()
 			.trim()
-			.min(1, "ФИО кассира обязательно")
 			.max(120, "ФИО кассира не может превышать 120 символов")
-			.default("Кассир-администратор"),
+			.optional()
+			.nullable(),
 		cashierInn: z
 			.preprocess(
 				(val) => (typeof val === "string" && val.trim() === "" ? null : val),
