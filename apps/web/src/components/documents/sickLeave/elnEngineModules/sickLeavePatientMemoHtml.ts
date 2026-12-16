@@ -55,8 +55,8 @@ export function generateSickLeavePatientMemoHtml(
   <div class="memo-container">
     <div class="memo-header">
       <div>
-        <div class="org-title">${escapeXml(form.organizationName || "Стоматологическая клиника ДЕНТЕ")}</div>
-        <div class="org-sub">ОГРН: ${escapeXml(form.organizationOgrn || "—")} | Лицензия: ${escapeXml(form.medicalLicenceNumber || "—")}</div>
+        <div class="org-title">${escapeXml(form.organizationName || "Наименование клиники не заполнено в настройках")}</div>
+        <div class="org-sub">ОГРН: ${escapeXml(form.organizationOgrn || "не заполнено в настройках")} | Лицензия: ${escapeXml(form.medicalLicenceNumber || "не заполнено в настройках")}</div>
       </div>
       <div class="eln-badge">№ ${escapeXml(form.elnNumber)}</div>
     </div>

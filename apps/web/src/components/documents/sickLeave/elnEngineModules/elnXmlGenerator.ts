@@ -7,13 +7,8 @@ import {
 	INCAPACITY_REASON_CODES,
 	SICK_LEAVE_CLOSING_CODES,
 } from "../sickLeaveElnPresets.js";
-import { isDemoShowcaseMode } from "../../../../utils/demoModeEngine.js";
 import type { SickLeavePatientData, SickLeaveFormState } from "./types.js";
 import {
-	DEFAULT_CLINIC_OGRN,
-	DEFAULT_CLINIC_NAME,
-	DEFAULT_CLINIC_ADDRESS,
-	DEFAULT_CLINIC_LICENCE,
 	calculateDaysBetween,
 } from "./dentalIcd10DurationNorms.js";
 
@@ -49,10 +44,10 @@ export function generateElnXmlPayload(
     <eln:DiagnosisDescription>${escapeXml(form.diagnosisText)}</eln:DiagnosisDescription>
   </eln:Header>
   <eln:MedicalOrganization>
-    <eln:Ogrn>${escapeXml(form.organizationOgrn || (isDemoShowcaseMode() ? DEFAULT_CLINIC_OGRN : ""))}</eln:Ogrn>
-    <eln:Name>${escapeXml(form.organizationName || (isDemoShowcaseMode() ? DEFAULT_CLINIC_NAME : ""))}</eln:Name>
-    <eln:Address>${escapeXml(form.organizationAddress || (isDemoShowcaseMode() ? DEFAULT_CLINIC_ADDRESS : ""))}</eln:Address>
-    <eln:LicenceNumber>${escapeXml(form.medicalLicenceNumber || (isDemoShowcaseMode() ? DEFAULT_CLINIC_LICENCE : ""))}</eln:LicenceNumber>
+    <eln:Ogrn>${escapeXml(form.organizationOgrn)}</eln:Ogrn>
+    <eln:Name>${escapeXml(form.organizationName)}</eln:Name>
+    <eln:Address>${escapeXml(form.organizationAddress)}</eln:Address>
+    <eln:LicenceNumber>${escapeXml(form.medicalLicenceNumber)}</eln:LicenceNumber>
   </eln:MedicalOrganization>
   <eln:Patient>
     <eln:Fio>${escapeXml(patient.patientFio)}</eln:Fio>
@@ -80,8 +75,8 @@ export function generateElnJsonPayload(form: SickLeaveFormState, patient: SickLe
 		issueDate: form.issueDate,
 		isDuplicate: form.isDuplicate,
 		medicalOrganization: {
-			name: form.organizationName || (isDemoShowcaseMode() ? DEFAULT_CLINIC_NAME : ""),
-			ogrn: form.organizationOgrn || (isDemoShowcaseMode() ? DEFAULT_CLINIC_OGRN : ""),
+			name: form.organizationName,
+			ogrn: form.organizationOgrn,
 		},
 		patient: {
 			fio: patient.patientFio,
