@@ -11,7 +11,9 @@ import { Check, Edit2, Layers, Package } from "lucide-react";
 import {
 	DenteBadge,
 	DenteButton,
+	DenteCheckbox,
 	DenteEmptyState,
+	DenteInput,
 	DenteMoney,
 	DenteVirtualTable,
 	type DenteVirtualColumn,
@@ -91,12 +93,10 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 					header: onToggleSelectAll ? (allVisibleSelected ? "✓ Все" : "Выбор") : "Выбор",
 					widthClass: "w-[56px]",
 					render: (item: PricelistStudioItem) => (
-						<input
-							type="checkbox"
+						<DenteCheckbox
 							aria-label={`Выбрать услугу ${item.title}`}
 							checked={Boolean(selectedIds?.has(item.id))}
 							onChange={() => onToggleSelectItem(item.id)}
-							className="w-4 h-4 accent-[var(--primary)] cursor-pointer"
 						/>
 					),
 				});
@@ -166,9 +166,10 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 					const isEditingPrice = editingPriceId === item.id;
 					if (isEditingPrice) {
 						return (
-							<input
+							<DenteInput
 								type="text"
 								autoFocus
+								containerClassName="min-w-0"
 								className="pricelist-price-input"
 								value={inlinePriceInput}
 								onChange={(e) => onInlinePriceInputChange(e.target.value)}
@@ -305,9 +306,10 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 						<div className="pricelist-mobile-card-actions flex flex-wrap items-center justify-between gap-1.5 pt-1.5 sm:pt-2 border-t border-[var(--line)]">
 							<div className="flex flex-wrap items-center gap-1.5 min-w-0">
 								{isEditingPrice ? (
-									<input
+									<DenteInput
 										type="text"
 										autoFocus
+										containerClassName="min-w-0"
 										className="pricelist-price-input"
 										value={inlinePriceInput}
 										onChange={(e) => onInlinePriceInputChange(e.target.value)}

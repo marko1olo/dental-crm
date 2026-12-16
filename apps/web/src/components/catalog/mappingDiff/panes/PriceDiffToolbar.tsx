@@ -12,7 +12,7 @@ import {
 	X,
 } from "lucide-react";
 import React from "react";
-import { DenteButton, DenteSegmented } from "../../../ui";
+import { DenteButton, DenteInput, DenteSegmented } from "../../../ui";
 import type { ExtendedDiffFilter } from "./usePriceDiffPanesState";
 
 export interface PanesToolbarStats {
@@ -101,9 +101,10 @@ export const PriceDiffToolbar: React.FC<PriceDiffPanesToolbarProps> = ({
 			<div className="pricelist-diff-toolbar-right">
 				<div className="dente-search-wrap pricelist-diff-search-box">
 					<Search size={14} className="dente-search-icon pricelist-diff-search-icon" />
-					<input
+					<DenteInput
 						id={searchInputId}
 						type="text"
+						containerClassName="min-w-0"
 						className="dente-search-input pricelist-diff-search-input"
 						placeholder="Поиск по услугам..."
 						value={searchTerm}

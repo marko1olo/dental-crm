@@ -23,7 +23,7 @@ import {
 	kopecksToRublesExact,
 } from "./pricelistCatalogData";
 import { PriceItemEditModal } from "../settings/pricesTab/PriceItemEditModal";
-import { DenteButton, DenteMoney, DenteSelect } from "../ui";
+import { DenteButton, DenteInput, DenteMoney, DenteSelect } from "../ui";
 import { NetworkPricelistOverridesPanel } from "../../features/network-hq/NetworkPricelistOverridesPanel";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
 import { BulkPriceAdjusterSheet } from "./pricelist/BulkPriceAdjusterSheet";
@@ -206,8 +206,9 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 				<div className="pricelist-studio-toolbar">
 					<div className="pricelist-search-wrapper">
 						<Search size={16} className="pricelist-search-icon" />
-						<input
+						<DenteInput
 							type="text"
+							containerClassName="min-w-0"
 							className="pricelist-search-input"
 							placeholder="Поиск по названию, коду или процедуре..."
 							value={searchQuery}

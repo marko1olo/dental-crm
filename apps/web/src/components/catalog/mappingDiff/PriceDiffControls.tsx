@@ -5,7 +5,7 @@
 
 import { AlertTriangle, Check, CheckCheck, Search, Sparkles, X } from "lucide-react";
 import React from "react";
-import { DenteButton, DenteSegmented } from "../../ui";
+import { DenteButton, DenteInput, DenteSegmented } from "../../ui";
 import type {
 	PriceDiffStats,
 	PriceDiffSummaryBarProps,
@@ -144,9 +144,10 @@ export const PriceDiffSearchActions: React.FC<{
 					size={14}
 					className="dente-search-icon pricelist-diff-search-icon"
 				/>
-				<input
+				<DenteInput
 					id={searchInputId}
 					type="text"
+					containerClassName="min-w-0"
 					className="dente-search-input pricelist-diff-search-input"
 					placeholder="Поиск..."
 					value={searchTerm}

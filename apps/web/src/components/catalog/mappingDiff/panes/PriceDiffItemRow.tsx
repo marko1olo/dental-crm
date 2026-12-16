@@ -5,7 +5,7 @@
 
 import { Check, Link2, Plus, X } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../../ui";
 import type {
 	ExistingCatalogReference,
 	IngestedMappingItem,
@@ -116,9 +116,10 @@ export const PriceDiffRowPriceCol: React.FC<{
 		<div className="pricelist-diff-price-col">
 			{isEditingPrice ? (
 				<div className="pricelist-diff-inline-input-box">
-					<input
+					<DenteInput
 						type="text"
 						inputMode="numeric"
+						containerClassName="min-w-0"
 						className="pricelist-diff-price-input"
 						autoFocus
 						value={editingPriceBuffer}
@@ -258,21 +259,18 @@ export const PriceDiffRowLinkDrawer: React.FC<{
 	return (
 		<div className="pricelist-diff-link-drawer">
 			{existingCatalog.length > 0 ? (
-				<select
-					className="pricelist-diff-link-select"
-					defaultValue={item.matchedExistingServiceId ?? ""}
-					onChange={(e) => {
-						if (e.target.value) onLinkExisting(e.target.value);
+				<DenteSelect
+					className="flex-1 min-w-0"
+					placeholder="Выберите существующую услугу клиники..."
+					options={existingCatalog.map((catItem) => ({
+						value: catItem.id,
+						label: `${catItem.code ? `[${catItem.code}] ` : ""}${catItem.title} (${formatPrice(catItem.basePriceRub ?? 0)})`,
+					}))}
+					value={item.matchedExistingServiceId ?? ""}
+					onChange={(value) => {
+						if (value) onLinkExisting(value);
 					}}
-				>
-					<option value="">Выберите существующую услугу клиники...</option>
-					{existingCatalog.map((catItem) => (
-						<option key={catItem.id} value={catItem.id}>
-							{catItem.code ? `[${catItem.code}] ` : ""}
-							{catItem.title} ({formatPrice(catItem.basePriceRub ?? 0)})
-						</option>
-					))}
-				</select>
+				/>
 			) : (
 				<div style={{ fontSize: "0.75rem", color: "var(--muted)", flex: 1 }}>
 					В каталоге клиники пока нет сохранённых услуг. Будет создана как новая.
