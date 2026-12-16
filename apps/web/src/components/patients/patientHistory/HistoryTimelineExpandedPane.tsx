@@ -35,7 +35,7 @@ export const HistoryTimelineExpandedPane: React.FC<HistoryTimelineExpandedPanePr
 				<div className="clinical-actions-btn-group">
 					{onOpenDetailDrawer && (
 						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onOpenDetailDrawer(visit)} className="clinical-btn-print" data-testid={`btn-detail-drawer-${visit.id}`} title="Открыть подробный протокол в боковой панели" leftIcon={<PanelRight className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}>
-							<span>Шторка протокола</span>
+							<span>Подробный протокол</span>
 						</DenteButton>
 					)}
 					<DenteButton type="button" variant="secondary" size="sm" onClick={() => handleExtract?.(visit)} className="clinical-btn-print" data-testid={`btn-extract-record-${visit.id}`} title="Сформировать медицинскую выписку из карты" leftIcon={<Printer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}>

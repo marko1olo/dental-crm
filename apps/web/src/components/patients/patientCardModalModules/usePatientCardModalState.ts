@@ -25,7 +25,7 @@ export function usePatientCardModalState(props: PatientCardModalProps) {
 	const storePatient = useAppStore((s) =>
 		targetId ? s.dashboard?.patients?.find((p) => p.id === targetId) : undefined,
 	);
-	const isDemo = isDemoShowcaseMode() || (typeof process !== "undefined" && process.env?.NODE_ENV === "test");
+	const isDemo = isDemoShowcaseMode();
 	const demoMatch = (isDemo && targetId) ? DEMO_PATIENT_CATALOG.find((p) => p.id === targetId) : null;
 	const fallbackDemoPatient = demoMatch ? {
 		id: demoMatch.id,
@@ -86,7 +86,8 @@ export function usePatientCardModalState(props: PatientCardModalProps) {
 		return onClinicEvent("patient:balance-changed", (detail) => {
 			if (!detail || typeof detail !== "object") return;
 			const detailPatientId = "patientId" in detail && typeof detail.patientId === "string" ? detail.patientId : undefined;
-			if (!detailPatientId || detailPatientId === patientData.id) {
+			// P2-5: строгий матч — broadcast-ивент без patientId больше не обновляет чужую карточку.
+			if (detailPatientId === patientData.id) {
 				const rawKop = "newBalanceKopecks" in detail ? detail.newBalanceKopecks : undefined;
 				const rawRub = "newBalanceRub" in detail ? detail.newBalanceRub : undefined;
 				const nextKopecks =
