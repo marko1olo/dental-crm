@@ -67769,74 +67769,6 @@
         "x-dente-permission": "dynamic"
       }
     },
-    "/api/public-booking/doctors": {
-      "get": {
-        "operationId": "get_api_public_booking_doctors_2",
-        "tags": [
-          "public-booking"
-        ],
-        "summary": "GET /api/public-booking/doctors",
-        "deprecated": true,
-        "responses": {
-          "200": {
-            "description": "Successful operation response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or request contract error"
-          }
-        },
-        "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBooking/publicBookingHandlers.ts:93",
-        "x-dente-mounted": true,
-        "x-dente-duplicate-of": "/api/public/booking/doctors"
-      }
-    },
-    "/api/public-booking/{organizationId}/doctors": {
-      "get": {
-        "operationId": "get_api_public_booking_by_organizationIdby_doctors_2",
-        "tags": [
-          "public-booking"
-        ],
-        "summary": "GET /api/public-booking/{organizationId}/doctors",
-        "deprecated": true,
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful operation response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or request contract error"
-          }
-        },
-        "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/publicBooking/publicBookingHandlers.ts:112",
-        "x-dente-mounted": true,
-        "x-dente-duplicate-of": "/api/public/booking/{organizationId}/doctors"
-      }
-    },
     "/api/public/ambient-music/manifest.json": {
       "get": {
         "operationId": "get_api_public_ambient_music_manifest_json",
@@ -92641,73 +92573,6 @@
         "x-dente-permission": "dynamic"
       }
     },
-    "/api/v1/visits/{visitId}/complete": {
-      "post": {
-        "operationId": "post_api_v1_visits_by_visitIdby_complete",
-        "tags": [
-          "visits"
-        ],
-        "summary": "POST /api/v1/visits/{visitId}/complete",
-        "deprecated": true,
-        "parameters": [
-          {
-            "name": "visitId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "staffTokenHeader": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful operation response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or request contract error"
-          },
-          "401": {
-            "description": "Authentication required or session revoked"
-          },
-          "403": {
-            "description": "Insufficient RBAC permission or tenant mismatch"
-          },
-          "409": {
-            "description": "Idempotency conflict or closed accounting period"
-          }
-        },
-        "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/visits/visitDraftRoutes.ts:86",
-        "x-dente-mounted": true,
-        "x-dente-permission": "clinical.write",
-        "x-dente-duplicate-of": "/api/visits/{visitId}/complete"
-      }
-    },
     "/api/visits/quality-control": {
       "get": {
         "operationId": "get_api_visits_quality_control",
@@ -98595,44 +98460,19 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1194,
-    "totalOperations": 1652,
-    "uniquePaths": 1430,
-    "duplicateCount": 3,
+    "scannedRouteFiles": 1193,
+    "totalOperations": 1649,
+    "uniquePaths": 1427,
+    "duplicateCount": 0,
     "factoryBreakdown": {
       "tenant_query": 493,
-      "tenant_mutation": 599,
+      "tenant_mutation": 598,
       "stream_route": 307,
-      "public_route": 221,
+      "public_route": 219,
       "webhook_route": 29,
       "websocket_upgrade": 3,
       "raw_http": 0
     },
-    "duplicates": [
-      {
-        "method": "POST",
-        "legacyPath": "/api/v1/visits/{visitId}/complete",
-        "canonicalPath": "/api/visits/{visitId}/complete",
-        "kind": "api_v1_duplicate",
-        "file": "apps/api/src/routes/visits/visitDraftRoutes.ts",
-        "line": 86
-      },
-      {
-        "method": "GET",
-        "legacyPath": "/api/public-booking/doctors",
-        "canonicalPath": "/api/public/booking/doctors",
-        "kind": "prefix_alias_duplicate",
-        "file": "apps/api/src/routes/publicBooking/publicBookingHandlers.ts",
-        "line": 93
-      },
-      {
-        "method": "GET",
-        "legacyPath": "/api/public-booking/{organizationId}/doctors",
-        "canonicalPath": "/api/public/booking/{organizationId}/doctors",
-        "kind": "prefix_alias_duplicate",
-        "file": "apps/api/src/routes/publicBooking/publicBookingHandlers.ts",
-        "line": 112
-      }
-    ]
+    "duplicates": []
   }
 }

@@ -1314,7 +1314,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/supply/suppliers",
 	"POST /api/sync/admin/recover-stale",
 	"POST /api/sync/admin/replay",
-	"POST /api/sync/push",
 	"POST /api/sync/reconcile",
 	"POST /api/telegram/account/confirm-qr",
 	"POST /api/telegram/account/disconnect",
