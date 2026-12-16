@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { duplicateChairData, submitChairData } from "./quickAddChairApi";
 import type {
@@ -89,8 +90,11 @@ export function useQuickAddChairForm(props: QuickAddChairModalProps) {
 			await submitChairData({ isEditMode, finalName, payload, initialData, onUpdateChair, onAddChair, onClose });
 			setChairName("");
 			setRoomNumber("");
-		} catch {
-			onClose();
+		} catch (err) {
+			// Модалку не закрываем при ошибке: черновик кресла остаётся у врача (мандат 8d/8zq),
+			// причина показывается честным тостом (мандат 8d/8zr).
+			clientLogger.error("[useQuickAddChairForm] Ошибка сохранения кресла", err, { module: "Schedule" });
+			showToast(err instanceof Error ? err.message : "Ошибка сети при сохранении кресла", "error", 4000);
 		} finally {
 			setIsSubmitting(false);
 		}
