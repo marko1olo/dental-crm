@@ -3,7 +3,7 @@
 > **Статус документа:** Мастер-чертёж аудио-подсистемы клиники (`MA-1..MA-3`).
 > **Идея Создателя (`07.12.2026`):** Встроить приятную фоновую музыку для ресепшена, зоны ожидания (ТВ холла) и кабинетов — на базе **юридически чистой Royalty-Free / Google Lyria (AI) коллекции** + удобного импорта/подготовки локальных MP3 Создателя и клиник, с бесшовным управлением по зонам и без раздувания `.apk` и памяти слабых ПК (`4 ГБ ОЗУ / HDD`).
 > **Связанные SSOT-документы:**
-> - [00_MASTER_EXECUTION_ORDER.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — линейный слот DDL **`0346 AMBIENT-MUSIC-01`** (строго поверх `0345 INTL-01`, все таблицы `FORCE RLS`);
+> - [00_MASTER_EXECUTION_ORDER.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — линейный слот DDL **`0374 AMBIENT-MUSIC-01`** (`MA-3`, вместе с `H-19`; `0346` занят `H-54` ✅, все таблицы `FORCE RLS`);
 > - [GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md) — нейтральные названия и адаптация под требования публичного исполнения разных стран (`РАО/ВОИС` в РФ, `GEMA/PRS/ASCAP` в ЕС/США);
 > - [DENTAL_HARDWARE_IMAGING_BRIDGES_AND_ZERO_IT_DEPLOYMENT_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/DENTAL_HARDWARE_IMAGING_BRIDGES_AND_ZERO_IT_DEPLOYMENT_BLUEPRINT.md) — `workstation_profiles` (`lounge_display`, `second_monitor`) и `0`-IT локальное развёртывание.
 
@@ -104,10 +104,10 @@
 
 ---
 
-## §5. Схема PostgreSQL 18 (`DDL 0346 AMBIENT-MUSIC-01`, `FORCE RLS`) и Настройки
+## §5. Схема PostgreSQL 18 (`DDL 0374 AMBIENT-MUSIC-01`, ранее `0346`; `FORCE RLS`) и Настройки
 
 ```sql
--- Слот 0346_ambient_music_and_zones.sql (поверх 0345 INTL-01)
+-- Слот 0374_ambient_music_and_zones.sql (ранее 0346, занят H-54; см. 00_MASTER §1.2)
 CREATE TABLE IF NOT EXISTS ambient_music_playlists (
   id UUID PRIMARY KEY DEFAULT uuidv7(),
   organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -188,9 +188,9 @@ CREATE TABLE IF NOT EXISTS workstation_audio_zone_configs (
 
 | Этап | Скоуп | Что делаем | Машинный DoD |
 |---|---|---|---|
-| **`MA-1` (`🟡 CORE DONE`, без `DDL 0346` / upload)** | `drizzle 0346`, `ambientMusicRoutes.ts`, `ambientMusicLibraryService.ts`, `scripts/ingest-ambient-music.mjs`, `packages/shared/src/audio/` | **Сделано в `Horizon-MA`:** встроен в `routeRegistrar.ts`, `GET /api/public/ambient-music/manifest.json` (`ETag/304`), `GET /api/ambient-music/library`, `GET /api/ambient-music/stream/:trackId` (`HTTP 206 Byte-Range`, `createReadStream`, path-traversal block), CLI-конвейер `-18 LUFS` `ffmpeg` + `ambientMusicContracts.ts`. **Остаток на `MA-3`:** `DDL 0346` (`FORCE RLS`), `POST /tracks` (custom MP3 + magic bytes), `POST /zone-command` (`wsBroker`). | `3/3 ambientMusicRoutes` + `ingest-ambient-music` PASS; финал `DDL 0346` — на проверке волны `MA-3`. |
+| **`MA-1` (`🟡 CORE DONE`, без `DDL 0374` / upload)** | `drizzle 0374`, `ambientMusicRoutes.ts`, `ambientMusicLibraryService.ts`, `scripts/ingest-ambient-music.mjs`, `packages/shared/src/audio/` | **Сделано в `Horizon-MA`:** встроен в `routeRegistrar.ts`, `GET /api/public/ambient-music/manifest.json` (`ETag/304`), `GET /api/ambient-music/library`, `GET /api/ambient-music/stream/:trackId` (`HTTP 206 Byte-Range`, `createReadStream`, path-traversal block), CLI-конвейер `-18 LUFS` `ffmpeg` + `ambientMusicContracts.ts`. **Остаток на `MA-3`:** `DDL 0346` (`FORCE RLS`), `POST /tracks` (custom MP3 + magic bytes), `POST /zone-command` (`wsBroker`). | `3/3 ambientMusicRoutes` + `ingest-ambient-music` PASS; финал `DDL 0346` — на проверке волны `MA-3`. |
 | **`MA-2` (`🟡 ENGINE DONE`, без `useUnifiedDictation`)** | `apps/web/src/services/audio/`, `useUnifiedDictation`, `WaitingLoungeSignage.tsx`, `loungeChimeAudio.ts` | **Сделано в `Horizon-MA`:** двухдековый Web Audio движок (`AmbientAudioEngine` с 3с crossfade, `Autoplay awaiting_user_gesture`, `.low-spec-mode` RAM guard, ночной стоп по `clinicTimezone`), `ambientAudioDuckingBus`, встройка `playCallingChime` в `loungeChimeAudio.ts`. **Остаток на `MA-3`:** прямое подключение `setMicMuteLock` внутри `useUnifiedDictation` и `WaitingLoungeSignage.tsx`. | `10/10` (`ambientAudioEngine6G` + `waitingLoungeSignageModules`) PASS. |
-| **`MA-3` (`⏳ OPEN`: `DDL 0346` + Upload MP3 + `useUnifiedDictation` + Settings/TopBar/Lounge UI)** | `drizzle 0346`, `routes/ambientMusicRoutes.ts`, `Settings -> Hardware/Audio`, `TopBar/Sidebar` мини-пульт, `WaitingLoungeSignage`, `useUnifiedDictation` | Добить `DDL 0346` (`FORCE RLS`), загрузку MP3 с прогрессом и списком треков, `zone-command` по WS, связку с `useUnifiedDictation` (`Mic-Lock`), Popover/BottomSheet пульт в `AppShell` и живое обновление `WaitingLoungeSignage`. | `check:migration-drift = 0`, PG18 + Playwright **4-State PNG (`1440x900` & `390x844` Light/Dark)** + Double Blind Critic `ACCEPT` + `check:{ui-purity,buttons,css-tokens,react-hooks}` = `PASS` + `0` роста размера `.apk`. |
+| **`MA-3` (`⏳ OPEN`: `DDL 0374` + Upload MP3 + `useUnifiedDictation` + Settings/TopBar/Lounge UI)** | `drizzle 0374`, `routes/ambientMusicRoutes.ts`, `Settings -> Hardware/Audio`, `TopBar/Sidebar` мини-пульт, `WaitingLoungeSignage`, `useUnifiedDictation` | Добить `DDL 0346` (`FORCE RLS`), загрузку MP3 с прогрессом и списком треков, `zone-command` по WS, связку с `useUnifiedDictation` (`Mic-Lock`), Popover/BottomSheet пульт в `AppShell` и живое обновление `WaitingLoungeSignage`. | `check:migration-drift = 0`, PG18 + Playwright **4-State PNG (`1440x900` & `390x844` Light/Dark)** + Double Blind Critic `ACCEPT` + `check:{ui-purity,buttons,css-tokens,react-hooks}` = `PASS` + `0` роста размера `.apk`. |
 
 ---
 

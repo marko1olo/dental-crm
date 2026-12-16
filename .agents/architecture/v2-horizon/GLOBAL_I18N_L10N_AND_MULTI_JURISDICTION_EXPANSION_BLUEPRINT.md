@@ -4,7 +4,7 @@
 > **Цель:** Гарантировать, что **все новые модули закладываются без мёртвой привязки ядра к РФ/RUB/кириллице**, а сам продукт можно поэтапно вывести на рынки **СНГ (`KZ, UZ, BY, AM, AZ, KG, GE`), Европы (`EU/UK/TR`), Ближнего Востока (`UAE/SA/IL`) и Северной Америки/APAC (`US/CA/AU`)** — силами небольшой команды и **без переписывания 240+ таблиц PostgreSQL 18 и ядра React/Fastify с нуля**.
 > **Главное конкурентное преимущество на Западе и в СНГ:** 90% западных и СНГ облачных CRM умирают при плохом интернете и держат клинику в заложниках облачной подписки (`Vendor Lock-In`). DENTE сохраняет свой главный ров: **Local-First Electron `.exe` (4 ГБ ОЗУ / HDD) + автономная работа у кресла + честная гибридная синхронизация + 3D DICOM/MPR + AI-диктовка без тормозов**.
 > **Связанные SSOT-документы:**
-> - [00_MASTER_EXECUTION_ORDER.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — диспетчер волн и линейный реестр DDL (резервный слот данного чертежа — **`0345` `INTL-01`** поверх `0344 HYB-05`);
+> - [00_MASTER_EXECUTION_ORDER.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — диспетчер волн и линейный реестр DDL (исторический резерв `0345 INTL-01` ОТМЕНЁН: `0345` занят `W21+HYB-05` ✅, база `INTL` = `0343` ✅, `I3–I5` без собственного слота);
 > - [05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md) — **ЖИВОЙ АУДИТ `2026-12-09` (`I18N-01..12`):** `6 077/8 266` (`74%`) файлов Web с кириллицей (`7` с `t()`), `1 973/2 554` (`77%`) файлов API с русскими строками, `4-Locale Context`, клиническая бомба `Universal #14 vs FDI #14` в голосе, `i18n_json` прайса/протоколов, 7 ловушек RTL (`LTR Island` + `Noto Sans Arabic`), `ICU Collation` + `search_folded_text`, `DST`, `Code-Switching STT`, `GDPR` vs 10-лет мед-архив;
 > - [PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md) — Cell-шардирование и гео-разнесение `cell_shards` по странам хранения ПДн;
 > - [`_archive/FINANCE_FISCAL_HYBRID_SYNC_AND_UPGRADE_SAFETY_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/FINANCE_FISCAL_HYBRID_SYNC_AND_UPGRADE_SAFETY_BLUEPRINT.md) — `FiscalAdapter` и `PaymentFiscalSaga` (`✅ DONE`);
@@ -123,7 +123,7 @@
 
 ---
 
-## §3. Расширение схемы БД и контрактов (`DDL 0345 INTL-01`, `FORCE RLS`)
+## §3. Расширение схемы БД и контрактов (историческое `0345 INTL-01` → фактически база `0343` ✅, новые таблицы `I3–I5` — слот по §1.2 `00_MASTER`; `FORCE RLS`)
 
 Минимальное, неинвазивное расширение поверх существующих `organizations`, `clinics`, `patients` и `v3b4` (`0321`):
 
