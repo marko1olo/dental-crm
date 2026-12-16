@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import type { BoneDensityProfileStats } from "../rvgViewerEngine.js";
 
 export interface DicomBoneDensitySvgChartProps {
@@ -6,6 +6,8 @@ export interface DicomBoneDensitySvgChartProps {
 }
 
 export const DicomBoneDensitySvgChart: React.FC<DicomBoneDensitySvgChartProps> = ({ stats }) => {
+	// Мандат 8ar: useId до раннего return — уникальный префикс SVG id против коллизий url(#id).
+	const svgUid = useId().replace(/:/g, "");
 	if (stats.samples.length <= 1) return null;
 
 	const polygonPoints = `0,145 ${stats.samples
@@ -30,16 +32,16 @@ export const DicomBoneDensitySvgChart: React.FC<DicomBoneDensitySvgChartProps> =
 		<div
 			style={{
 				height: "140px",
-				backgroundColor: "#020617",
+				backgroundColor: "var(--paper-strong)",
 				borderRadius: "8px",
-				border: "1px solid #1e293b",
+				border: "1px solid var(--line)",
 				padding: "6px",
 				position: "relative",
 			}}
 		>
 			<svg width="100%" height="100%" viewBox="0 0 500 150" preserveAspectRatio="none">
 				<defs>
-					<linearGradient id="huGradient" x1="0" y1="0" x2="0" y2="1">
+					<linearGradient id={`${svgUid}-huGradient`} x1="0" y1="0" x2="0" y2="1">
 						<stop offset="0%" stopColor="#38bdf8" stopOpacity="0.6" />
 						<stop offset="100%" stopColor="#0d9488" stopOpacity="0.05" />
 					</linearGradient>
@@ -53,7 +55,7 @@ export const DicomBoneDensitySvgChart: React.FC<DicomBoneDensitySvgChartProps> =
 				<line x1="0" y1="125" x2="500" y2="125" stroke="#ef4444" strokeDasharray="3 3" strokeOpacity="0.4" />
 				<text x="4" y="122" fill="#fca5a5" fontSize="9" fontWeight="bold">D4 (&lt;350 HU)</text>
 
-				<polygon points={polygonPoints} fill="url(#huGradient)" />
+				<polygon points={polygonPoints} fill={`url(#${svgUid}-huGradient)`} />
 				<polyline points={polylinePoints} fill="none" stroke="#38bdf8" strokeWidth="2.5" />
 			</svg>
 		</div>
