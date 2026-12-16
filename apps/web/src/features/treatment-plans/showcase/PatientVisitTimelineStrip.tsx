@@ -1,6 +1,7 @@
 import React from "react";
 import { CalendarDays, Clock } from "lucide-react";
 import { DenteBadge } from "../../../components/ui/DenteBadge";
+import { DenteButton } from "../../../components/ui/DenteButton";
 import { DenteMoney } from "../../../components/ui/DenteMoney";
 import type { PatientShowcaseTimelineVisit } from "./types";
 
@@ -54,8 +55,12 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 					const isSelected = selectedStageId === visit.stageId || matchesTooth;
 
 					return (
-						<button
+						<DenteButton
 							key={visit.stageId}
+							variant="ghost"
+							size="md"
+							multiline
+							fullWidth
 							type="button"
 							onClick={() =>
 								onSelectStage(selectedStageId === visit.stageId ? null : visit.stageId)
@@ -112,7 +117,7 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 									/>
 								)}
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
