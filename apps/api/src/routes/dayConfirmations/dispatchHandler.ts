@@ -1,17 +1,29 @@
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import {
+	DEFAULT_MESSAGE_TEMPLATES,
+	interpolateTemplateText,
+} from "@dental/shared";
+import { decideQuietHours } from "../../services/communications/deliveryPolicy.js";
 import { safeLogError } from "../../observability/logger.js";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import {
 	appointments,
+	chairs,
 	clinics,
-	communicationOutbox,
 	communicationTemplates,
 	denteTelegramChatLinks,
 	patients,
+	users,
 } from "../../db/schema.js";
+import { addressableName } from "../../services/communications/appointmentReminders.js";
+import {
+	enqueueMessage,
+	resolveCommunicationSettings,
+} from "../../services/communications/dispatcher.js";
 import { issueAppointmentActionLinks } from "../../services/communications/appointmentActionLinks.js";
 import { renderTemplate } from "../../services/communications/templateEngine/templateRenderer.js";
+import { doctorRoleLabel } from "../../services/communications/templateEngine/templateContextResolver.js";
 import { decryptTelegramChatId } from "../../utils/telegramChatRef.js";
 import {
 	batchDispatchSchema,
@@ -47,17 +59,14 @@ export function registerDayConfirmationDispatchRoutes(
 		}) => {
 			const parsed = body;
 			try {
-				const clinicList = await tx
-					.select({
-						id: clinics.id,
-						timezone: clinics.timezone,
-						address: clinics.address,
-						name: clinics.name,
-					})
-					.from(clinics)
-					.where(eq(clinics.organizationId, organizationId));
-				const clinic = clinicList[0];
-				const timeZone = clinic?.timezone?.trim() || "Europe/Moscow";
+				/*
+				 * Тихие часы и часовой пояс — из канонических настроек коммуникаций
+				 * (P1-2): resolveCommunicationSettings сам ставит контекст, читает
+				 * пояс клиники и настройки тихих часов, выставленные администратором.
+				 * Хардкод «Europe/Moscow» и «21:00–08:00» отсюда удалён.
+				 */
+				const settings = await resolveCommunicationSettings(organizationId, tx);
+				const timeZone = settings.timezone;
 
 				const date =
 					parsed.date ??
@@ -70,13 +79,12 @@ export function registerDayConfirmationDispatchRoutes(
 					});
 				}
 
-				const nowInTz = new Intl.DateTimeFormat("en-US", {
-					timeZone,
-					hour: "numeric",
-					hour12: false,
-				}).format(new Date());
-				const currentHour = Number.parseInt(nowInTz, 10);
-				const isQuietHours = currentHour >= 21 || currentHour < 8;
+				const quietDecision = decideQuietHours(
+					new Date(),
+					"service",
+					settings,
+				);
+				const isQuietHours = quietDecision.action !== "send";
 
 				const apptConditions = [
 					eq(appointments.organizationId, organizationId),
@@ -97,35 +105,104 @@ export function registerDayConfirmationDispatchRoutes(
 				const patientIds = targetAppointments
 					.map((a) => a.patientId)
 					.filter((id): id is string => typeof id === "string");
+				const doctorIds = [
+					...new Set(
+						targetAppointments
+							.map((a) => a.doctorUserId)
+							.filter((id): id is string => typeof id === "string"),
+					),
+				];
+				const chairIds = [
+					...new Set(
+						targetAppointments
+							.map((a) => a.chairId)
+							.filter((id): id is string => typeof id === "string"),
+					),
+				];
+
+				const clinicList = await tx
+					.select({
+						id: clinics.id,
+						timezone: clinics.timezone,
+						address: clinics.address,
+						name: clinics.name,
+						phone: clinics.phone,
+					})
+					.from(clinics)
+					.where(eq(clinics.organizationId, organizationId))
+					// Выбор клиники обязан быть определённым, а не зависеть от
+					// порядка выдачи строк (сиблинг P3-4 в appointmentReminders).
+					.orderBy(asc(clinics.createdAt));
+				const clinic = clinicList[0];
 
 				const patientMap = new Map<string, typeof patients.$inferSelect>();
 				const telegramChatMap = new Map<string, string>();
-				if (patientIds.length > 0) {
-					const [foundPatients, foundTgLinks] = await Promise.all([
-						tx
-							.select()
-							.from(patients)
-							.where(
-								and(
-									eq(patients.organizationId, organizationId),
-									inArray(patients.id, patientIds),
-								),
-							),
-						tx
-							.select({
-								subjectId: denteTelegramChatLinks.subjectId,
-								chatTransportRef: denteTelegramChatLinks.chatTransportRef,
-							})
-							.from(denteTelegramChatLinks)
-							.where(
-								and(
-									eq(denteTelegramChatLinks.organizationId, organizationId),
-									eq(denteTelegramChatLinks.subjectType, "patient"),
-									eq(denteTelegramChatLinks.status, "active"),
-									inArray(denteTelegramChatLinks.subjectId, patientIds),
-								),
-							),
-					]);
+				const doctorByUser = new Map<
+					string,
+					{ id: string; fullName: string; role: string }
+				>();
+				const chairById = new Map<string, { id: string; name: string }>();
+				if (
+					patientIds.length > 0 ||
+					doctorIds.length > 0 ||
+					chairIds.length > 0
+				) {
+					const [foundPatients, foundTgLinks, foundDoctors, foundChairs] =
+						await Promise.all([
+							patientIds.length > 0
+								? tx
+									.select()
+									.from(patients)
+									.where(
+										and(
+											eq(patients.organizationId, organizationId),
+											inArray(patients.id, patientIds),
+										),
+									)
+								: Promise.resolve([]),
+							patientIds.length > 0
+								? tx
+									.select({
+										subjectId: denteTelegramChatLinks.subjectId,
+										chatTransportRef: denteTelegramChatLinks.chatTransportRef,
+									})
+									.from(denteTelegramChatLinks)
+									.where(
+										and(
+											eq(denteTelegramChatLinks.organizationId, organizationId),
+											eq(denteTelegramChatLinks.subjectType, "patient"),
+											eq(denteTelegramChatLinks.status, "active"),
+											inArray(denteTelegramChatLinks.subjectId, patientIds),
+										),
+									)
+								: Promise.resolve([]),
+							doctorIds.length > 0
+								? tx
+									.select({
+										id: users.id,
+										fullName: users.fullName,
+										role: users.role,
+									})
+									.from(users)
+									.where(
+										and(
+											eq(users.organizationId, organizationId),
+											inArray(users.id, doctorIds),
+										),
+									)
+								: Promise.resolve([]),
+							chairIds.length > 0
+								? tx
+									.select({ id: chairs.id, name: chairs.name })
+									.from(chairs)
+									.where(
+										and(
+											eq(chairs.organizationId, organizationId),
+											inArray(chairs.id, chairIds),
+										),
+									)
+								: Promise.resolve([]),
+						]);
 					for (const p of foundPatients) patientMap.set(p.id, p);
 					for (const l of foundTgLinks) {
 						if (l.chatTransportRef) {
@@ -139,10 +216,13 @@ export function registerDayConfirmationDispatchRoutes(
 							if (raw) telegramChatMap.set(l.subjectId, raw);
 						}
 					}
+					for (const d of foundDoctors) doctorByUser.set(d.id, d);
+					for (const c of foundChairs) chairById.set(c.id, c);
 				}
 
 				let skippedQuietHours = 0;
 				let skippedNoContact = 0;
+				let skippedNoTemplate = 0;
 				const prefilteredResults: Array<{
 					appointmentId: string;
 					patientName: string;
@@ -151,6 +231,7 @@ export function registerDayConfirmationDispatchRoutes(
 						| "dispatched"
 						| "skipped_quiet_hours"
 						| "skipped_no_contact"
+						| "error"
 						| "already_queued";
 					reason: string;
 					details: string;
@@ -169,13 +250,20 @@ export function registerDayConfirmationDispatchRoutes(
 					activeTemplates.map((t) => [`${t.channel}:${t.intent}`, t]),
 				);
 
-				const outboxInserts: Array<typeof communicationOutbox.$inferInsert> = [];
-				const outboxCandidates: Array<{
-					appointmentId: string;
-					patientName: string;
-					channel: string;
-					dedupeKey: string;
-				}> = [];
+				/*
+				 * Фолбэк-текст (P2-5) — сеянный шаблон из справочника
+				 * DEFAULT_MESSAGE_TEMPLATES по каналу, а не строка, вшитая в роут:
+				 * редактирование шаблонов администратором обязано влиять и на фолбэк.
+				 */
+				const seedTemplateForChannel = (
+					channel: "telegram" | "whatsapp" | "sms",
+				) =>
+					DEFAULT_MESSAGE_TEMPLATES.find(
+						(seed) =>
+							seed.channel === channel &&
+							(seed.intent === "appointment_reminder_24h" ||
+								seed.intent === "appointment_confirmation"),
+					);
 
 				for (const appt of targetAppointments) {
 					const pat = appt.patientId ? patientMap.get(appt.patientId) : null;
@@ -202,7 +290,9 @@ export function registerDayConfirmationDispatchRoutes(
 					if (isQuietHours && !parsed.allowQuietHoursOverride) {
 						skippedQuietHours++;
 						const reasonText =
-							"Тихий час (21:00–08:00). Отправка отложена до утра, чтобы не беспокоить пациента.";
+							quietDecision.action === "suppress"
+								? quietDecision.reason
+								: "Тихий час по настройкам клиники. Отправка отложена, чтобы не беспокоить пациента.";
 						prefilteredResults.push({
 							appointmentId: appt.id,
 							patientName: patName,
@@ -256,11 +346,16 @@ export function registerDayConfirmationDispatchRoutes(
 
 					const dedupeKey = `reminder:appointment:${appt.id}:batch`;
 
-					const timeStr = appt.startsAt.toLocaleTimeString("ru-RU", {
+					const appointmentDateHuman = new Intl.DateTimeFormat("ru-RU", {
+						timeZone,
+						day: "numeric",
+						month: "long",
+					}).format(appt.startsAt);
+					const appointmentTime = new Intl.DateTimeFormat("ru-RU", {
 						timeZone,
 						hour: "2-digit",
 						minute: "2-digit",
-					});
+					}).format(appt.startsAt);
 
 					const actionLinks = await issueAppointmentActionLinks(
 						{
@@ -273,15 +368,56 @@ export function registerDayConfirmationDispatchRoutes(
 						tx,
 					);
 
+					const doctor = appt.doctorUserId
+						? doctorByUser.get(appt.doctorUserId)
+						: undefined;
+					const chair = appt.chairId ? chairById.get(appt.chairId) : undefined;
+					const addressable = addressableName(patName);
+					const clinicName = clinic?.name ?? "Клиника";
+					const nameParts = patName.trim().split(/\s+/).filter(Boolean);
+
+					// Оба словаря макросов (P1-1): канонический справочник
+					// @dental/shared и краткий словарь templateEngine.
 					const values: Record<string, string> = {
-						patient: patName,
-						clinic: clinic?.name ?? "Клиника",
-						date,
-						time: timeStr,
-						confirmLink: actionLinks?.confirmLink ?? "",
-						cancelLink: actionLinks?.cancelLink ?? "",
-						rescheduleLink: actionLinks?.rescheduleLink ?? "",
+						patient_name: addressable,
+						patient_first_name: nameParts[1] ?? nameParts[0] ?? patName,
+						patientFullName: patName,
+						clinic_name: clinicName,
+						appointment_date: appointmentDateHuman,
+						appointment_time: appointmentTime,
+						patient: addressable,
+						clinic: clinicName,
+						date: appointmentDateHuman,
+						time: appointmentTime,
 					};
+					if (clinic?.phone) {
+						values.clinicPhone = clinic.phone;
+						values.clinic_phone = clinic.phone;
+					}
+					if (clinic?.address) {
+						values.clinicAddress = clinic.address;
+						values.clinic_address = clinic.address;
+					}
+					if (doctor?.fullName) {
+						const doctorName = doctor.fullName.trim();
+						values.doctor = doctorName;
+						values.doctor_name = doctorName;
+						if (doctor.role) values.doctor_role = doctorRoleLabel(doctor.role);
+					}
+					if (chair?.name) {
+						values.cabinet = chair.name;
+						values.chair = chair.name;
+						values.chair_number = chair.name;
+					}
+					if (actionLinks) {
+						values.confirmLink = actionLinks.confirmLink;
+						values.cancelLink = actionLinks.cancelLink;
+						if (actionLinks.rescheduleLink) {
+							values.rescheduleLink = actionLinks.rescheduleLink;
+						}
+						// {portal_link} в сеянных шаблонах — ссылка подтверждения визита.
+						values.portal_link = actionLinks.confirmLink;
+					}
 
 					const template =
 						templateByChannel.get(
@@ -290,102 +426,113 @@ export function registerDayConfirmationDispatchRoutes(
 						templateByChannel.get(`${preferredChannel}:appointment_reminder`);
 
 					let bodyText = "";
+					let renderProblem: string | null = null;
 					if (template?.body) {
-						const rendered = renderTemplate(template.body, values);
+						const rendered = renderTemplate(template.body, values, {
+							allowPhi: true,
+						});
 						if (rendered.ok) {
 							bodyText = rendered.text;
+						} else {
+							renderProblem = rendered.problems.join(" ");
 						}
 					}
 
 					if (!bodyText) {
-						const linkSuffix = actionLinks?.confirmLink
-							? `\n\nПодтвердить запись: ${actionLinks.confirmLink}\nОтменить: ${actionLinks.cancelLink}`
-							: "";
-						bodyText = `Здравствуйте, ${patName}! Напоминаем о вашей записи в клинику на завтра (${date}) в ${timeStr}.${linkSuffix}\nЖдём вас!`;
+						const seed = seedTemplateForChannel(preferredChannel);
+						if (seed) {
+							const fallback = interpolateTemplateText(
+								seed.templateText,
+								values,
+							);
+							if (fallback.missingMacros.length === 0) {
+								bodyText = fallback.text;
+								renderProblem = null;
+							} else {
+								renderProblem =
+									renderProblem ??
+									`В сеянном шаблоне не заполнены макросы: ${fallback.missingMacros.map((m) => `{${m}}`).join(", ")}`;
+							}
+						}
 					}
 
-					outboxInserts.push({
-						organizationId,
-						clinicId: clinic?.id ?? null,
-						patientId: pat?.id ?? null,
-						channel:
-							preferredChannel === "telegram"
-								? "telegram"
-								: preferredChannel === "sms"
-									? "sms"
-									: "whatsapp",
-						intent: "appointment_confirmation",
-						scope: "service",
-						recipientAddress,
-						subject: "Напоминание о приёме на завтра",
-						body: bodyText,
-						status: "queued",
-						dedupeKey,
-						scheduledAt: new Date(),
-						nextAttemptAt: new Date(),
-					});
+					if (!bodyText) {
+						/*
+						 * Ни шаблон клиники, ни сеянный шаблон не отрисовались —
+						 * честный пропуск вместо текста, вшитого в код (P2-5).
+						 */
+						skippedNoTemplate++;
+						const reasonText =
+							renderProblem ??
+							"Нет активного шаблона напоминания для канала.";
+						prefilteredResults.push({
+							appointmentId: appt.id,
+							patientName: patName,
+							channel: preferredChannel,
+							status: "error",
+							reason: reasonText,
+							details: reasonText,
+						});
+						continue;
+					}
 
-					outboxCandidates.push({
+					/*
+					 * Постановка в очередь только через канонический гейт
+					 * enqueueMessage (P1-3): проверка врачебной тайны, лимиты канала,
+					 * немашинные каналы и семантика дублей — как у всех сообщений.
+					 */
+					const enqueueResult = await enqueueMessage(
+						{
+							organizationId,
+							clinicId: clinic?.id ?? null,
+							patientId: pat?.id ?? null,
+							templateId: template?.id ?? null,
+							channel: preferredChannel,
+							intent: "appointment_confirmation",
+							scope: "service",
+							recipientAddress,
+							subject: "Напоминание о приёме на завтра",
+							body: bodyText,
+							dedupeKey,
+							scheduledAt: new Date(),
+						},
+						tx,
+					);
+
+					if (!enqueueResult.ok) {
+						skippedNoTemplate++;
+						prefilteredResults.push({
+							appointmentId: appt.id,
+							patientName: patName,
+							channel: preferredChannel,
+							status: "error",
+							reason: enqueueResult.reason,
+							details: enqueueResult.reason,
+						});
+						continue;
+					}
+
+					prefilteredResults.push({
 						appointmentId: appt.id,
 						patientName: patName,
 						channel: preferredChannel,
-						dedupeKey,
+						status: enqueueResult.duplicate ? "already_queued" : "dispatched",
+						reason: enqueueResult.duplicate
+							? "Напоминание уже сформировано и находится в очереди"
+							: "Успешно поставлено в очередь рассылки",
+						details: enqueueResult.duplicate
+							? "Напоминание уже сформировано и находится в очереди"
+							: "Успешно поставлено в очередь рассылки",
 					});
-				}
-
-				let insertedDedupeKeys = new Set<string>();
-				if (outboxInserts.length > 0) {
-					const insertedRows = await tx
-						.insert(communicationOutbox)
-						.values(outboxInserts)
-						.onConflictDoNothing({
-							target: [
-								communicationOutbox.organizationId,
-								communicationOutbox.dedupeKey,
-							],
-						})
-						.returning({
-							id: communicationOutbox.id,
-							dedupeKey: communicationOutbox.dedupeKey,
-						});
-					insertedDedupeKeys = new Set(insertedRows.map((r) => r.dedupeKey));
 				}
 
 				let dispatched = 0;
 				let alreadyQueued = 0;
-				const queueResults: Array<{
-					appointmentId: string;
-					patientName: string;
-					channel: string;
-					status: "dispatched" | "already_queued";
-					reason: string;
-					details: string;
-				}> = outboxCandidates.map((c) => {
-					if (insertedDedupeKeys.has(c.dedupeKey)) {
-						dispatched++;
-						const reasonText = "Успешно поставлено в очередь рассылки";
-						return {
-							appointmentId: c.appointmentId,
-							patientName: c.patientName,
-							channel: c.channel,
-							status: "dispatched" as const,
-							reason: reasonText,
-							details: reasonText,
-						};
-					}
-					alreadyQueued++;
-					const reasonText = "Напоминание уже сформировано и находится в очереди";
-					return {
-						appointmentId: c.appointmentId,
-						patientName: c.patientName,
-						channel: c.channel,
-						status: "already_queued" as const,
-						reason: reasonText,
-						details: reasonText,
-					};
-				});
-
-				const results = [...prefilteredResults, ...queueResults];
+				for (const r of prefilteredResults) {
+					if (r.status === "dispatched") dispatched += 1;
+					else if (r.status === "already_queued") alreadyQueued += 1;
+				}
+				const results = prefilteredResults;
 
 				return reply.send({
 					success: true,
@@ -396,9 +543,10 @@ export function registerDayConfirmationDispatchRoutes(
 					alreadyQueued,
 					skippedQuietHours,
 					skippedNoContact,
+					skippedNoTemplate,
 					isQuietHours,
 					results,
-					message: `Пакетная обработка напоминаний завершена: новых в очереди ${dispatched}, ранее создано ${alreadyQueued}, пропущено тихих часов ${skippedQuietHours}, без контакта ${skippedNoContact}.`,
+					message: `Пакетная обработка напоминаний завершена: новых в очереди ${dispatched}, ранее создано ${alreadyQueued}, пропущено тихих часов ${skippedQuietHours}, без контакта ${skippedNoContact}, без шаблона ${skippedNoTemplate}.`,
 				});
 			} catch (err: unknown) {
 				request.log.error({ err: safeLogError(err) }, "Ошибка пакетной отправки напоминаний на завтра");
