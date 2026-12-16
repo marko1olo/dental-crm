@@ -284,6 +284,12 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 						amountKopecks: 150000,
 						currency: "RUB",
 						ttlSeconds: 600,
+						// F14: GenerateSbpDynamicQrInput = z.infer (дефолты схемы стали
+						// обязательными). Значения = дефолты схемы, поведение теста не меняется.
+						bankMemberId: "100000000111",
+						merchantName: "DENTE CLINIC",
+						merchantCity: "MOSCOW",
+						mcc: "8021",
 					},
 					{ allowUnconfiguredFallback: false, clock: fixedClock },
 				),
@@ -297,6 +303,10 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 				amountKopecks: 150000,
 				currency: "RUB",
 				ttlSeconds: 600,
+				bankMemberId: "100000000111",
+				merchantName: "DENTE CLINIC",
+				merchantCity: "MOSCOW",
+				mcc: "8021",
 			},
 			{ allowUnconfiguredFallback: true, clock: fixedClock },
 		);

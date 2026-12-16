@@ -6,6 +6,7 @@ import type {
 	ShiftHeroAppointment,
 	ShiftHeroPatient,
 	ShiftRecommendedAction,
+	ShiftViewSetError,
 	ShiftViewStats,
 	ShiftVisitAppointment,
 	ShiftVisitDoctor,
@@ -40,7 +41,7 @@ export interface ShiftDesktopCockpitGridProps {
 	visibleRecommendedActions?: readonly RecommendedAction[] | undefined;
 	recommendedActionPriorityLabels?: Record<string, string> | undefined;
 	setSelectedPatientId?: ((id: string | null) => void) | undefined;
-	setError?: ((err: unknown) => void) | undefined;
+	setError?: ShiftViewSetError | undefined;
 	setIsQueueBoardModalOpen: (open: boolean) => void;
 	setIsShiftCloseModalOpen: (open: boolean) => void;
 	setChairRentalNetIncomeRub: (val: number) => void;
