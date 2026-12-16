@@ -86,7 +86,7 @@ export function validateMedicalRecordCompleteness(data: MedicalRecordData): Medi
 	check(Boolean(data.epicrisis?.treatmentOutcome), "treatmentOutcome", "Результат лечения / исход", "epicrisis", "warning");
 	check(Boolean(data.epicrisis?.dispensaryGroup), "dispensaryGroup", "Группа контрольного наблюдения", "epicrisis", "warning");
 
-	const score = Math.max(10, Math.round((passedChecks / Math.max(1, totalChecks)) * 100));
+	const score = Math.round((passedChecks / Math.max(1, totalChecks)) * 100);
 
 	// По Мандату 8e автономия врача гарантирована: карта всегда сохраняема (isComplete: true),
 	// сохранение никогда не блокируется из-за незаполненных второстепенных полей.
