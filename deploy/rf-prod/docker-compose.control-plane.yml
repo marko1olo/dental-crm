@@ -14,6 +14,10 @@
 services:
   # ----------------------------------------------------------------------------
   # POSTGRESQL 18 CONTROL PLANE DB (ZERO-PHI ONLY, data-checksums, scram-sha-256)
+  # S77/D9 DR note: this DB (licenses/tariffs/manifests) is backed up by
+  # backup/control-plane-pg-dump.sh — nightly host cron on Node 2 (pg_dump ->
+  # gzip -> AES-256, local retention + off-node rsync hook). No wal-g on this
+  # node by design (Zero-PHI logical dumps, no S3 PHI-scope coupling).
   # ----------------------------------------------------------------------------
   pg18-control-plane:
     image: postgres:18-bookworm
@@ -123,6 +127,12 @@ services:
 
   # ----------------------------------------------------------------------------
   # COREDNS AUTHORITATIVE ZONE FOR *.lan.dentecrm.ru (PLEX-DIRECT LAN TLS)
+  # S77/D4: previously started with the STOCK Corefile (forward-everything),
+  # so the zone was never served and the Caddyfile "local Plex-Direct DNS
+  # A-record" contract had no server. Config is now mounted read-only from
+  # ../coredns/ (Corefile + operator-managed db.lan.dentecrm.ru zone file).
+  # A malformed zone makes CoreDNS exit at startup — fail closed, restart loop
+  # visible in `docker ps`.
   # ----------------------------------------------------------------------------
   coredns-lan:
     image: coredns/coredns:1.12.0
@@ -137,12 +147,17 @@ services:
       - no-new-privileges:true
     mem_limit: 128m
     cpus: "0.5"
+    command: ["-conf", "/etc/coredns/Corefile"]
     ports:
       - "${LAN_DNS_BIND_HOST:-127.0.0.1}:5353:53/udp"
       - "${LAN_DNS_BIND_HOST:-127.0.0.1}:5353:53/tcp"
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m
+    volumes:
+      - ./coredns:/etc/coredns:ro
     healthcheck:
+      # Version check proves the binary runs; a bad Corefile/zone kills the
+      # process at startup, so restart policy + `docker ps` is the real gate.
       test: ["CMD", "/coredns", "-version"]
       interval: 30s
       timeout: 5s

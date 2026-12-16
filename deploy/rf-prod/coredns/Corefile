@@ -1,0 +1,38 @@
+# ==============================================================================
+# DENTE RF-PROD — COREDNS AUTHORITATIVE ZONE FOR *.lan.dentecrm.ru (MINE-09)
+# ==============================================================================
+# S77/D4: the coredns-lan container previously started with the stock default
+# Corefile (forward everything upstream), so the *.lan.dentecrm.ru zone was
+# never served — the "Resolve clinic LAN node via local Plex-Direct DNS
+# A-record" contract in ../Caddyfile had no server behind it.
+#
+# Loaded via docker-compose.control-plane.yml:
+#   coredns-lan.command: ["-conf", "/etc/coredns/Corefile"]
+#   volume: ../coredns:/etc/coredns:ro
+#
+# Zone records: ../coredns/db.lan.dentecrm.ru (operator-managed A-records for
+# clinic LAN nodes). The container is READ-ONLY — edit the zone file on the
+# host, then `docker compose -f docker-compose.control-plane.yml restart
+# coredns-lan`. A malformed zone file makes CoreDNS EXIT AT STARTUP (fail
+# closed, restart loop visible in `docker ps`).
+#
+# Clinic LAN clients resolve node-XX.lan.dentecrm.ru against this server
+# (host port LAN_DNS_BIND_HOST:5353 -> container 53).
+# ==============================================================================
+
+# Authoritative Plex-Direct zone — answered from the local zone file only.
+lan.dentecrm.ru:53 {
+	file /etc/coredns/db.lan.dentecrm.ru lan.dentecrm.ru
+	cache 30
+	errors
+	log
+	health :8181
+}
+
+# Everything else (dentecrm.ru public, RU S3, OS updates on Node 2 itself)
+# forwards to the container's upstream resolvers (docker's /etc/resolv.conf).
+.:53 {
+	forward . /etc/resolv.conf
+	cache 30
+	errors
+}
