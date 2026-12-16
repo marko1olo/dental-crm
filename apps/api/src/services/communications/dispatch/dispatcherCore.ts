@@ -8,7 +8,11 @@ import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
-import { communicationOutbox, communicationTasks } from "../../../db/schema.js";
+import {
+	auditEvents,
+	communicationOutbox,
+	communicationTasks,
+} from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { resolveEffectiveSettings } from "../../settings/clinicSettingsEngine.js";
@@ -204,6 +208,39 @@ async function insertOutboxEntry(
 			};
 }
 
+/**
+ * Отказ в постановке маркетингового сообщения без согласия — событие для
+ * журнала аудита, а не только для ответа отправителю: по записи видно, кому,
+ * по какому каналу и почему не ушло. Падение журнала не должно ломать
+ * отказ: решение о запрете уже принято, запись — следствие.
+ */
+async function recordConsentRefusal(
+	input: EnqueueMessageInput,
+	reason: string,
+	tx?: TenantDb,
+): Promise<void> {
+	const persist = async (targetTx: TenantDb) =>
+		targetTx.insert(auditEvents).values({
+			organizationId: input.organizationId,
+			entityType: "communication_outbox",
+			entityId: input.patientId ?? "unknown",
+			action: "MARKETING_ENQUEUE_BLOCKED",
+			reason: `152-ФЗ / ФЗ-38 ст. 18: ${reason} Канал: ${input.channel}, интент: ${input.intent}.`,
+		});
+	try {
+		if (tx) {
+			await persist(tx);
+			return;
+		}
+		await withTenantWriteCtx(input.organizationId, persist);
+	} catch (err: unknown) {
+		logger.error(
+			{ err: safeLogError(err), organizationId: input.organizationId },
+			"[enqueueMessage] Failed to persist marketing consent refusal",
+		);
+	}
+}
+
 export async function enqueueMessage(
 	input: EnqueueMessageInput,
 	tx?: TenantDb,
@@ -226,6 +263,33 @@ export async function enqueueMessage(
 			ok: false,
 			reason: `Отправка медицинских сведений, диагнозов или формулы зубов по открытым каналам связи запрещена (152-ФЗ / 323-ФЗ ст. 13): ${secrecy.reasons.join("; ")}`,
 		};
+	}
+
+	/*
+	 * СОГЛАСИЕ ПРОВЕРЯЕТСЯ И НА ПОСТАНОВКЕ (152-ФЗ / ФЗ-38 ст. 18), а не только
+	 * при отправке: маркетинговое сообщение без согласия получателя не должно
+	 * даже попадать в очередь — иначе отказ живёт только внутри диспетчера, а
+	 * отправитель считает, что всё ушло. Служебная проверка при отправке
+	 * остаётся: за время ожидания в очереди пациент мог отказаться.
+	 */
+	const effectiveScope: CommunicationConsentScope = input.scope ?? "service";
+	if (effectiveScope === "marketing" && input.patientId) {
+		const consentsByPatient = await loadConsents(
+			input.organizationId,
+			[input.patientId],
+		);
+		const consent = decideConsent(
+			consentsByPatient.get(input.patientId) ?? [],
+			input.channel,
+			"marketing",
+		);
+		if (!consent.allowed) {
+			const reason =
+				consent.reason ??
+				"Нет согласия на рекламные сообщения по этому каналу.";
+			await recordConsentRefusal(input, reason, tx);
+			return { ok: false, reason };
+		}
 	}
 
 	// Длина проверяется на входе, а не при отправке: узнать о том, что SMS
