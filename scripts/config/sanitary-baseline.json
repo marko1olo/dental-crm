@@ -7,7 +7,7 @@
     "double-cast": 0,
     "as-never": 0,
     "record-cast": 74,
-    "type-assertion": 2226,
+    "type-assertion": 2225,
     "non-null-assertion": 0,
     "ts-suppression": 0,
     "linter-suppression": 0,
