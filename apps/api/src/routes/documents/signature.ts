@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -324,7 +325,7 @@ export async function register(app: FastifyInstance) {
 			});
 
 			const {
-				signatureSvg,
+				signatureSvg: rawSignatureSvg,
 				mode,
 				signedAt,
 				recipientFullName,
@@ -337,6 +338,12 @@ export async function register(app: FastifyInstance) {
 				signingChannelOrigin,
 				auditContext,
 			} = parseResult.data;
+
+			const sanitizedSignatureSvg = sanitizeConsentSignatureSvg(rawSignatureSvg);
+			if (!sanitizedSignatureSvg.ok) {
+				return reply.code(400).send(apiError(sanitizedSignatureSvg.message));
+			}
+			const signatureSvg = sanitizedSignatureSvg.value;
 
 			const trimmedPepCode = pepCode?.trim() || "";
 			const requiresSmsOtp = mode === "pep_sms" || trimmedPepCode.length > 0;

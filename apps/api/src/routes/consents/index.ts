@@ -36,6 +36,7 @@ import {
 	sendPublicConsentOtpSchema,
 	shareConsentLinkSchema,
 } from "./types.js";
+import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 
 const consentPatientParamsSchema = z
 	.object({
@@ -49,71 +50,6 @@ const consentShareInfoQuerySchema = z
 	})
 	.strict();
 
-const DANGEROUS_SVG_PATTERNS: RegExp[] = [
-	/<\s*script\b/i,
-	/<\s*foreignObject\b/i,
-	/<\s*iframe\b/i,
-	/<\s*object\b/i,
-	/<\s*embed\b/i,
-	/<\s*animate\b/i,
-	/<\s*set\b/i,
-	/\bon[a-z]+\s*=/i,
-	/javascript\s*:/i,
-	/vbscript\s*:/i,
-	/data\s*:\s*text\/html/i,
-	/(?:xlink:)?href\s*=\s*["']\s*(?:https?:|\/\/|data\s*:\s*image\/svg\+xml)/i,
-];
-
-const RASTER_DATA_URI_PREFIX = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\r\n\s]+)$/i;
-
-function sanitizeConsentSignatureSvg(
-	rawSvg?: string | null,
-): { ok: true; value: string | undefined } | { ok: false; message: string } {
-	if (!rawSvg) {
-		return { ok: true, value: undefined };
-	}
-	const trimmed = rawSvg.trim();
-	if (!trimmed) {
-		return { ok: true, value: undefined };
-	}
-	for (const pattern of DANGEROUS_SVG_PATTERNS) {
-		if (pattern.test(trimmed)) {
-			return {
-				ok: false,
-				message: "Недопустимое содержимое SVG-подписи (обнаружены небезопасные теги или скрипты).",
-			};
-		}
-	}
-	if (trimmed.startsWith("data:image/")) {
-		const match = RASTER_DATA_URI_PREFIX.exec(trimmed);
-		if (!match) {
-			return {
-				ok: false,
-				message: "Недопустимый формат data:image подписи (разрешены только PNG/JPEG/WEBP/GIF base64).",
-			};
-		}
-		const subtype = (match[1] ?? "png").toLowerCase();
-		const base64Body = (match[2] ?? "").replace(/\s+/g, "");
-		if (!base64Body) {
-			return {
-				ok: false,
-				message: "Пустое изображение подписи.",
-			};
-		}
-		const safeDataUri = `data:image/${subtype};base64,${base64Body}`;
-		return {
-			ok: true,
-			value: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 155" width="360" height="155"><image href="${safeDataUri}" width="360" height="155"/></svg>`,
-		};
-	}
-	if (!/^<svg\b[^>]*>[\s\S]*<\/svg>$/i.test(trimmed)) {
-		return {
-			ok: false,
-			message: "Некорректная структура SVG-подписи.",
-		};
-	}
-	return { ok: true, value: trimmed };
-}
 
 const SAFE_HOST_REGEX = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
 
