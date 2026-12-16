@@ -33,6 +33,7 @@ import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
+import { DenteSlider } from "../ui/DenteSlider";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 
 export interface Dsd2StudioModalProps {
@@ -664,14 +665,14 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 					{comparisonMode === "split" ? (
 						<div className="flex items-center gap-3 px-1">
 							<span className="text-xs text-[var(--ink-muted)] shrink-0">До / После</span>
-							<input
-								type="range"
+							<DenteSlider
+								className="flex-1"
+								showValueBadge={false}
 								min={10}
 								max={95}
 								value={splitSliderPct}
-								onChange={(e) => setSplitSliderPct(Number(e.target.value))}
-								aria-label="Сравнение До и После"
-								className="w-full accent-[var(--primary)]"
+								onChange={setSplitSliderPct}
+								ariaLabel="Сравнение До и После"
 							/>
 						</div>
 					) : null}
@@ -822,31 +823,25 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 									))}
 								</div>
 
-								<label className="block text-xs text-[var(--ink-muted)]">
-									Наклон линии улыбки ({interpupillaryDeg.toFixed(1)}°)
-									<input
-										type="range"
-										min={-12}
-										max={12}
-										step={0.5}
-										value={interpupillaryDeg}
-										onChange={(e) => setInterpupillaryDeg(Number(e.target.value))}
-										className="w-full accent-[var(--primary)] mt-1"
-									/>
-								</label>
+								<DenteSlider
+									label="Наклон линии улыбки"
+									formatValue={(value) => `${value.toFixed(1)}°`}
+									min={-12}
+									max={12}
+									step={0.5}
+									value={interpupillaryDeg}
+									onChange={setInterpupillaryDeg}
+								/>
 
-								<label className="block text-xs text-[var(--ink-muted)]">
-									Тень верхней губы ({Math.round(innerLipShadow * 100)}%)
-									<input
-										type="range"
-										min={0}
-										max={0.6}
-										step={0.02}
-										value={innerLipShadow}
-										onChange={(e) => setInnerLipShadow(Number(e.target.value))}
-										className="w-full accent-[var(--primary)] mt-1"
-									/>
-								</label>
+								<DenteSlider
+									label="Тень верхней губы"
+									formatValue={(value) => `${Math.round(value * 100)}%`}
+									min={0}
+									max={0.6}
+									step={0.02}
+									value={innerLipShadow}
+									onChange={setInnerLipShadow}
+								/>
 
 								<div className="flex flex-wrap gap-2">
 									<DenteButton
