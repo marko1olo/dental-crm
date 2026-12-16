@@ -79,7 +79,17 @@ export async function handleSterilizationLink({
 		});
 	}
 
-	const evaluation = evaluateSterilizationLogForLinking(log);
+	const evaluation = evaluateSterilizationLogForLinking(log, new Date(), {
+		isEmergencyAdmission: linkParsed.data.isEmergencyAdmission === true,
+	});
+	// S-2 (досье R17): брак, карантин или просрочка без экстренных показаний
+	// жёстко блокируют привязку лотка к визиту.
+	if (!evaluation.allowed) {
+		return reply.code(409).send({
+			error: evaluation.errorCode ?? "SterilizationLinkBlocked",
+			message: evaluation.errorMessage ?? "Привязка лотка заблокирована.",
+		});
+	}
 	const isEmergencyAdmission = evaluation.isExpired;
 	const emergencyAdmissionNote = evaluation.emergencyLogNote || "";
 
