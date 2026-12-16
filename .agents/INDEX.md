@@ -70,11 +70,11 @@
 17. **[AI_ASSISTANT_ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md)** — Архитектура и инструментальный харнесс ИИ-ассистента: 3-уровневый контур, Dental Tool Arsenal (29 инструментов), Chairside Sentinel, речевой стенографист FDI, копайлот планов лечения, анализ снимков RVG/CBCT, телеметрия PostgreSQL 18.
 18. **[AI_ASSISTANT_CHAIRSIDE_SENTINEL.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md)** — Стенографист приёма, грамматика зубной формулы FDI (11–48 / 51–85), акустическая очистка шума турбины/слюноотсоса, синтез SOAP дневников приёма (ЭМК) и страж Chairside Sentinel.
 19. **[AI_ASSISTANT_DESKTOP_MCP.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_DESKTOP_MCP.md)** — Архитектура десктопного харнесса (.EXE / Windows), файловый движок клиники, фоновые задачи (schedule/manage_task), управление софтом томографов (Romexis, EzDent, Sidexis, 3Shape), оптический захват экрана визиографа и аппаратный MCP-мост (Атол, Штрих-М, Честный Знак, TWAIN).
-20. **[DATABASE.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)** — Drizzle ORM PostgreSQL 18.4 (`.data/pg18`, порт 5432), пул соединений, RLS `withTenantReadCtx`/`withTenantWriteCtx`, 79 файлов схем, **195 таблиц `pgTable`**, 292 DDL-миграции (`2026-11-27`) + 195-table DR `DENTETB2`.
+20. **[DATABASE.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)** — Drizzle ORM PostgreSQL 18.4 (`.data/pg18`, порт 5432), пул соединений, RLS `withTenantReadCtx`/`withTenantWriteCtx`, 105 файлов схем, **323 таблицы `pgTable`**, 332 DDL-миграции (30 top-level; вершина `0347`, замер 2026-12-16) + DR `DENTETB2`.
 20a. **[GLOBAL_ARCHITECTURAL_REMEDIATION_PLAN.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/GLOBAL_ARCHITECTURAL_REMEDIATION_PLAN.md)** — Генеральный План Карбона + актуальный `Live Execution Tracker` (`✅ DONE` / `🔒 IN PROGRESS` / `⏳ OPEN` по волнам 0–7).
 20. **[DATABASE_SETUP.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE_SETUP.md)** — Развёртывание PostgreSQL, обход ошибки `0040`, PL/pgSQL полифилл `uuidv7()`.
 21. **[COMMANDS_AND_TESTS.md](file:///C:/Clinic_MVP/dental-crm/.agents/COMMANDS_AND_TESTS.md)** — Справочник команд сборки, 5-этапный typecheck, проверка кодировок UTF-8 и E2E smoke-тесты.
-22. **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Исчерпывающий каталог всех 771 роутов Fastify (14 доменов, параметры, Zod-валидация, RBAC, коды ответов).
+22. **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Исчерпывающий каталог роутов Fastify (`1429` paths / `1651` ops по OpenAPI, замер 2026-12-16; 14 доменов, параметры, Zod-валидация, RBAC, коды ответов).
 23. **[UI_STANDARDS.md](file:///C:/Clinic_MVP/dental-crm/.agents/UI_STANDARDS.md)** — Стандарты 3-уровневой компоновки (Tier 1 Hot Path / Tier 2 Warm Context / Tier 3 Cold Backoffice), macOS/iOS HIG, правила God Context `useAppLogic.tsx`.
 24. **[FRONTEND_VIEWS_MAP.md](file:///C:/Clinic_MVP/dental-crm/.agents/FRONTEND_VIEWS_MAP.md)** — Полная карта всех 14 экранов, контекстных шторок (Drawers) и модальных окон клиентского приложения.
 25. **[NETWORK_TOPOLOGY.md](file:///C:/Clinic_MVP/dental-crm/.agents/NETWORK_TOPOLOGY.md)** — Сетевая топология клиники, маршрутизация WireGuard/AmneziaWG, карта IP-адресов, порты WinRM/SMB, регламент удаленного доступа.
@@ -146,7 +146,7 @@
 55. **[README_ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/README_ARCHITECTURE.md)** — Обзорная архитектура репозитория.
 56. **[ARCHITECTURE.md (Root)](file:///C:/Clinic_MVP/dental-crm/ARCHITECTURE.md)** — Корневая архитектурная спецификация.
 57. **[BACKLOG.md (Root)](file:///C:/Clinic_MVP/dental-crm/BACKLOG.md)** — Корневой бэклог задач.
-58. **[CLINICAL_USER_MANUAL.md (Root)](file:///C:/Clinic_MVP/dental-crm/CLINICAL_USER_MANUAL.md)** — Корневое клиническое руководство.
+58. **[CLINICAL_USER_MANUAL.md](file:///C:/Clinic_MVP/dental-crm/docs/CLINICAL_USER_MANUAL.md)** — Клиническое руководство пользователя (каноническая копия в `docs/`; корневой форк снесён 2026-12-16 по 2FP).
 59. **[SECURITY.md](file:///C:/Clinic_MVP/dental-crm/SECURITY.md)** — Политика безопасности и модели угроз.
 60. **[CONTRIBUTING.md](file:///C:/Clinic_MVP/dental-crm/CONTRIBUTING.md)** — Руководство контрибьютора и архитектурные инварианты.
 61. **[CODE_OF_CONDUCT.md](file:///C:/Clinic_MVP/dental-crm/CODE_OF_CONDUCT.md)** — Кодекс профессионального поведения и этики разработки.
