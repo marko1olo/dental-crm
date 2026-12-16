@@ -325,16 +325,16 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 						{/* Действия десктопной шапки */}
 						<div className="emr-studio-actions">
 							{activeTab === "overview" && (
-								<div className="emr-studio-zoom-toolbar inline-flex items-center gap-1 border border-[var(--glass-border,#cbd5e1)] rounded-md px-1 py-0.5 bg-[var(--paper,#f8fafc)] h-8">
-									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.max(0.5, Number((v - 0.1).toFixed(1))))} disabled={zoomScale <= 0.5} title="Уменьшить масштаб" className="h-7 min-h-0 px-1">
+								<div className="emr-studio-zoom-toolbar inline-flex items-center gap-1 border border-[var(--glass-border,#cbd5e1)] rounded-md px-1 py-0.5 bg-[var(--paper,#f8fafc)] h-8 max-md:h-12">
+									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.max(0.5, Number((v - 0.1).toFixed(1))))} disabled={zoomScale <= 0.5} title="Уменьшить масштаб" className="h-7 min-h-0 px-1 max-md:h-11 max-md:min-h-[44px] max-md:w-11">
 										<ZoomOut className="w-3.5 h-3.5" />
 									</DenteButton>
 									<span className="text-[11px] font-bold min-w-9 text-center select-none">{Math.round(zoomScale * 100)}%</span>
-									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.min(1.5, Number((v + 0.1).toFixed(1))))} disabled={zoomScale >= 1.5} title="Увеличить масштаб" className="h-7 min-h-0 px-1">
+									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.min(1.5, Number((v + 0.1).toFixed(1))))} disabled={zoomScale >= 1.5} title="Увеличить масштаб" className="h-7 min-h-0 px-1 max-md:h-11 max-md:min-h-[44px] max-md:w-11">
 										<ZoomIn className="w-3.5 h-3.5" />
 									</DenteButton>
 									{zoomScale !== 1.0 && (
-										<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale(1.0)} title="Сбросить масштаб" className="h-7 min-h-0 px-1 text-[var(--muted,#64748b)]">
+										<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale(1.0)} title="Сбросить масштаб" className="h-7 min-h-0 px-1 max-md:h-11 max-md:min-h-[44px] max-md:w-11 text-[var(--muted,#64748b)]">
 											<RotateCcw className="w-3 h-3" />
 										</DenteButton>
 									)}

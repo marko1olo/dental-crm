@@ -76,7 +76,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 					aria-label={`Название канала ${c.canalName}`}
 					onChange={(e) => onUpdateCanal(c.id, "canalName", e.target.value)}
 					containerClassName="w-16"
-					className="h-7 min-h-[28px] !px-2 text-xs font-bold"
+					className="h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] !px-2 text-xs font-bold"
 				/>
 			),
 		},
@@ -106,7 +106,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 						size="sm"
 						onClick={() => onAdjustLength(c.id, -0.5)}
 						aria-label="Уменьшить длину на 0.5 мм"
-						className="sm:!h-6 sm:!w-6 !min-w-[24px] !px-0 font-bold shrink-0"
+						className="sm:!h-6 sm:!w-6 !min-w-[24px] !px-0 font-bold shrink-0 max-md:!h-11 max-md:!min-w-[44px] max-md:!min-h-[44px]"
 					>
 						-
 					</DenteButton>
@@ -120,14 +120,14 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 						aria-label={`Рабочая длина канала ${c.canalName} (мм)`}
 						onChange={(e) => onUpdateCanalLength(c.id, e.target.value)}
 						containerClassName="!w-[52px] shrink-0"
-						className="h-7 min-h-[28px] !px-1 text-xs text-center font-mono font-bold bg-[var(--paper)] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+						className="h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] !px-1 text-xs text-center font-mono font-bold bg-[var(--paper)] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 					/>
 					<DenteButton
 						variant="secondary"
 						size="sm"
 						onClick={() => onAdjustLength(c.id, 0.5)}
 						aria-label="Увеличить длину на 0.5 мм"
-						className="sm:!h-6 sm:!w-6 !min-w-[24px] !px-0 font-bold shrink-0"
+						className="sm:!h-6 sm:!w-6 !min-w-[24px] !px-0 font-bold shrink-0 max-md:!h-11 max-md:!min-w-[44px] max-md:!min-h-[44px]"
 					>
 						+
 					</DenteButton>
