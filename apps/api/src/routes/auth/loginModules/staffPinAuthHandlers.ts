@@ -7,8 +7,9 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { resetRateLimit } from "../../../security/rateLimit.js";
-import { verifyToken } from "../../../utils/cryptoHelper.js";
-import { authFailureDelay, demoLoginAllowed, parseAuthPayload, TOKEN_SECRET } from "../tokenHelpers.js";
+import { verifyActiveStaffSession } from "../../../security/identity.js";
+import { verifyTokenWithKeyRing } from "../../../security/keyRing.js";
+import { authFailureDelay, demoLoginAllowed, parseAuthPayload } from "../tokenHelpers.js";
 import {
 	getStaffPinRateLimitKey,
 	recordStaffPinFailure,
@@ -140,15 +141,37 @@ export async function handleStaffSwitchRole(
 		if (demoResult) return reply.send(demoResult);
 	}
 
-	const staffPayload = verifyToken(staffToken, TOKEN_SECRET());
-	if (!staffPayload || staffPayload.organizationId !== orgId) {
+	const staffPayload = verifyTokenWithKeyRing(staffToken);
+	if (
+		!staffPayload ||
+		staffPayload.organizationId !== orgId ||
+		typeof staffPayload.userId !== "string"
+	) {
 		return reply.code(401).send({
 			error: "InvalidSession",
 			message: "Сессия сотрудника недействительна.",
 		});
 	}
 
-	const activeUserId = targetUserId || (staffPayload.userId as string);
+	// R25 SESSIONS №3: проверяем живую сессию звонящего (staff_sessions +
+	// users.currentSessionId), а не только подпись токена. Прежде отозванный,
+	// но всё ещё подписанный токен проходил switch-role и выпускал свежую
+	// 8-часовую сессию — воскрешение сессии мимо revoke-all/logout.
+	const tokenSessionId =
+		typeof staffPayload.sessionId === "string" ? staffPayload.sessionId : null;
+	const callerSessionActive = await verifyActiveStaffSession(
+		request,
+		reply,
+		orgId,
+		staffPayload.userId,
+		tokenSessionId,
+	);
+	if (!callerSessionActive) {
+		return;
+	}
+
+	const callerUserId = staffPayload.userId;
+	const activeUserId = targetUserId || callerUserId;
 	const dbUser = await findStaffUserById(orgId, activeUserId, request.log);
 	if (!dbUser) {
 		return reply.code(404).send({
@@ -157,7 +180,6 @@ export async function handleStaffSwitchRole(
 		});
 	}
 
-	const callerUserId = typeof staffPayload.userId === "string" ? staffPayload.userId : null;
 	const validation = await validateRoleSwitchPin({
 		orgId,
 		dbUser,
