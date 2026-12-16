@@ -33,6 +33,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
+import { safeLogError } from "../../observability/logger.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { TreatmentConsumablesService, type UnifiedStockDeductionResult } from "../../services/treatmentConsumablesService.js";
 
@@ -546,11 +547,22 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 			};
 
 			onTenantTxCommit(() => {
+				// F26: аудит не должен ронять API — catch+лог (не тихий проглот: ошибка видна в логах).
 				void auditMedicalAccessFromRequest(request, {
 					organizationId: orgId,
 					patientId: targetPatientId,
 					action: "RECORD_SURGICAL_OPERATION_PROTOCOL",
 					diagnosis: norm?.title || effectiveNormId,
+				}).catch((err: unknown) => {
+					request.log.error(
+						{
+							err: safeLogError(err),
+							correlationId: request.correlationId,
+							organizationId: orgId,
+							patientId: targetPatientId,
+						},
+						"[F26] Failed to write medical access audit after surgical protocol (process stays alive)",
+					);
 				});
 				wsBroker.broadcastToOrganization(orgId, {
 					type: "UPDATE_SURGICAL_PROTOCOL",

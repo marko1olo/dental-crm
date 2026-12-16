@@ -19,6 +19,7 @@ import { labOrders } from "../../db/schema/clinical/clinicalRulesModules/clinica
 import { getRequestIdentity } from "../../security/identity.js";
 import { invalidateAppointmentReminders } from "../../services/communications/appointmentReminders.js";
 import { enqueuePushSlotDelta } from "../../services/bookingHub/slotLeaseAndBookingService.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 import { scheduleOnAppointmentSlotFreedInTx } from "../../services/revenue/gapFiller/onAppointmentSlotFreed.js";
 import { reverseAbonementUsageOnVisitCancel } from "../../services/loyalty/abonementService.js";
 import { syncRecallOnAppointmentCreated } from "../../services/patients/recallSyncService.js";
@@ -267,6 +268,7 @@ export const createAppointmentHandler = async (
 						stageId: created.stageId ?? undefined,
 					},
 				});
+				// F26: дельта расписания — фоновая задача: catch+лог+метрика вместо потенциального крэша API.
 				void enqueuePushSlotDelta(orgId, {
 					appointmentId: created.id,
 					doctorUserId: created.doctorUserId ?? null,
@@ -274,7 +276,13 @@ export const createAppointmentHandler = async (
 					startsAt: created.startsAt,
 					endsAt: created.endsAt,
 					event: "booked",
-				});
+				}).catch(
+					logAndCountRejection(
+						request.log,
+						"Push slot delta enqueue failed after appointment create",
+						{ organizationId: orgId, appointmentId: created.id },
+					),
+				);
 			});
 
 			schedulePostCommitRecallSync(request, orgId, {
@@ -515,6 +523,7 @@ export const updateAppointmentHandler = async (
 						input.status === "cancelled" || input.status === "no_show"
 							? "cancelled"
 							: "rescheduled";
+					// F26: дельта расписания — фоновая задача: catch+лог+метрика.
 					void enqueuePushSlotDelta(orgId, {
 						appointmentId,
 						doctorUserId: updatedAppt.doctorUserId ?? null,
@@ -522,7 +531,13 @@ export const updateAppointmentHandler = async (
 						startsAt: updatedAppt.startsAt,
 						endsAt: updatedAppt.endsAt,
 						event: deltaEvent,
-					});
+					}).catch(
+						logAndCountRejection(
+							request.log,
+							"Push slot delta enqueue failed after appointment update",
+							{ organizationId: orgId, appointmentId },
+						),
+					);
 				}
 			});
 

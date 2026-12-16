@@ -15,6 +15,8 @@ import type { FastifyBaseLogger } from "fastify";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { assertAccountingPeriodOpen } from "../../services/finance/accountingPeriodsService.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import {
 	acquireLockAndResolvePatient,
@@ -33,6 +35,9 @@ import {
 } from "./paymentStages/index.js";
 
 export type { CashboxPaymentOutcome } from "./paymentStages/index.js";
+
+/** F26: fallback-логгер для плавающих промисов, когда Fastify logger не передан. */
+const processorFallbackLogger = createApiLogger("cashboxPaymentProcessor");
 
 class CashboxStageRollbackError extends Error {
 	constructor(public readonly outcome: CashboxPaymentOutcome) {
@@ -94,10 +99,17 @@ export async function processCashboxPayment(
 					if (ctx.effectiveVisitId) {
 						const visitIdForMargin = ctx.effectiveVisitId;
 						onTenantTxCommit(() => {
+							// F26: пересчёт маржинальности — фоновая задача: catch+лог+метрика.
 							void enqueueVisitUnitMarginRecompute(
 								orgId,
 								visitIdForMargin,
 								"cashbox_warranty_settled",
+							).catch(
+								logAndCountRejection(
+								logger ?? processorFallbackLogger,
+									"Visit unit margin recompute enqueue failed after warranty settle",
+									{ organizationId: orgId, visitId: visitIdForMargin },
+								),
 							);
 						});
 					}
@@ -173,10 +185,17 @@ export async function processCashboxPayment(
 				if (ctx.effectiveVisitId) {
 					const visitIdForMargin = ctx.effectiveVisitId;
 					onTenantTxCommit(() => {
+						// F26: пересчёт маржинальности — фоновая задача: catch+лог+метрика.
 						void enqueueVisitUnitMarginRecompute(
 							orgId,
 							visitIdForMargin,
 							`cashbox_payment:${ctx.newPayment?.id ?? ctx.effectiveMutationId}`,
+						).catch(
+							logAndCountRejection(
+								logger ?? processorFallbackLogger,
+								"Visit unit margin recompute enqueue failed after payment",
+								{ organizationId: orgId, visitId: visitIdForMargin },
+							),
 						);
 					});
 				}

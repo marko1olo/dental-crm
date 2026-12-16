@@ -20,6 +20,7 @@ import {
 	updateOsseointegrationCheckpointInTx,
 } from "../../services/implantsOrtho/index.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 
 const patientIdParamsSchema = z
 	.object({
@@ -72,10 +73,17 @@ export async function registerImplantPassportRoutes(
 			const visitIdForMargin = result.postCommitUnitMarginVisitId;
 			if (visitIdForMargin) {
 				onTenantTxCommit(() => {
+					// F26: пересчёт маржинальности — фоновая задача: catch+лог+метрика.
 					void enqueueVisitUnitMarginRecompute(
 						organizationId,
 						visitIdForMargin,
 						`implant_passport:${result.passport.id}`,
+					).catch(
+						logAndCountRejection(
+							request.log,
+							"Visit unit margin recompute enqueue failed after implant passport",
+							{ organizationId, visitId: visitIdForMargin },
+						),
 					);
 				});
 			}

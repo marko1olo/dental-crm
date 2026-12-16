@@ -13,6 +13,19 @@ import {
 	VectorClockEngine,
 } from "@dental/shared";
 import { getPrimaryLanIp } from "../lanDiscoveryService.js";
+import { createApiLogger } from "../../observability/logger.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
+
+/** F26: изолированный логгер для плавающих mesh-промисов. */
+const meshVoidLogger = createApiLogger("lanMeshOrchestrator");
+/** F26: единый catch-хвост для плавающих mesh-промисов: лог + метрика, процесс живёт. */
+function catchMeshVoid(context: Record<string, unknown>) {
+	return logAndCountRejection(
+		meshVoidLogger,
+		"LAN mesh background promise failed",
+		context,
+	);
+}
 import type {
 	LanMeshIncomingHandshakeResult,
 	LanMeshLeaseHealthResult,
@@ -172,10 +185,15 @@ export class LanMeshService {
 		}, 5000);
 
 		this.timers.flushTimer = startUnrefInterval(() => {
-			void this.flushOfflineMutationQueue();
+			// F26: бросок очереди мутаций не должен ронять API — catch+лог (см. R24 P2).
+			void this.flushOfflineMutationQueue().catch(
+				catchMeshVoid({ op: "flushOfflineMutationQueue", nodeId: this.nodeId }),
+			);
 		}, 4000);
 
-		void this.probeSubnetHttp();
+		void this.probeSubnetHttp().catch(
+			catchMeshVoid({ op: "probeSubnetHttp", nodeId: this.nodeId }),
+		);
 
 		this.logger?.info?.(
 			`[LanMeshService] Started LAN Mesh Node '${this.nodeId}' (Role: ${this.role}, Clinic: ${this.clinicId}, API: ${this.apiPort}, UDP: ${this.udpPort})`,
@@ -198,7 +216,9 @@ export class LanMeshService {
 			leaseSecret: this.leaseSecret,
 			topologyManager: this.topologyManager,
 			onNewPeerDiscovered: (ip, port) => {
-				void this.performHandshakeWithPeer(ip, port);
+				void this.performHandshakeWithPeer(ip, port).catch(
+					catchMeshVoid({ op: "performHandshakeWithPeer", nodeId: this.nodeId, ip, port }),
+				);
 			},
 		});
 	}
@@ -263,7 +283,9 @@ export class LanMeshService {
 			apiPort: this.apiPort,
 			targetPorts,
 			onDiscovered: (ip, port) => {
-				void this.performHandshakeWithPeer(ip, port);
+				void this.performHandshakeWithPeer(ip, port).catch(
+					catchMeshVoid({ op: "performHandshakeWithPeer", nodeId: this.nodeId, ip, port }),
+				);
 			},
 		});
 	}

@@ -20,6 +20,7 @@ import {
 	supplierSkuMappings,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 import {
 	buildReceiptTransaction,
 	flushInventoryTransactions,
@@ -777,10 +778,17 @@ export async function commitEdoUpd(
 	if (queuedVisits.length > 0) {
 		onTenantTxCommit(() => {
 			for (const visitId of queuedVisits) {
+				// F26: пересчёт маржинальности — фоновая задача: catch+лог+метрика.
 				void enqueueVisitUnitMarginRecompute(
 					organizationId,
 					visitId,
 					`upd_commit:${input.edoUpdNumber}`,
+				).catch(
+					logAndCountRejection(
+						logger,
+						"Visit unit margin recompute enqueue failed after UPD commit",
+						{ organizationId, visitId },
+					),
 				);
 			}
 		});

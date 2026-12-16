@@ -9,6 +9,7 @@
 import { runExpensiveMaterialsInventoryAudit } from "./inventoryDeductionRunner.js";
 import { runSanpinSterilizationAudit } from "./sanpinCycleRunner.js";
 import { sanpinLogger, setSanpinDaemonLogger } from "./logger.js";
+import { incrementUnhandledRejectionCount } from "../../../observability/unhandledRejectionMetrics.js";
 import { backgroundTaskGovernor } from "../../../lib/backgroundTaskGovernor.js";
 import {
 	persistSanpinDigests,
@@ -194,7 +195,16 @@ export class SanpinDaemonScheduler {
 
 		const interval = this.config.intervalMs ?? this.defaultIntervalMs;
 		const timer = setInterval(() => {
-			void this.tick();
+			// F26: исключение из tick() проходит сквозь семафор и триггер-транзит —
+			// единственный catch глубоко в triggerNow держал цепочку. Теперь финальный catch здесь:
+			// лог+метрика вместо потенциального unhandledRejection (см. R24 P3).
+			void this.tick().catch((err: unknown) => {
+				sanpinLogger.error(
+					"[F26] SanPin daemon tick failed (process stays alive)",
+					err,
+				);
+				incrementUnhandledRejectionCount();
+			});
 		}, interval);
 		timer.unref();
 		this.timer = timer;

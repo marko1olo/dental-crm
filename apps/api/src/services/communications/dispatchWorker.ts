@@ -15,6 +15,8 @@ import { and, asc, eq, inArray, lte } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import { communicationTasks } from "../../db/schema.js";
+import { createApiLogger } from "../../observability/logger.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 import { processInboundEvents } from "../messengerIngestion.js";
 import { purgeExpiredActionCodes } from "./appointmentActionLinks.js";
 import {
@@ -34,6 +36,9 @@ import {
 	isAutopilotMasterEnabled,
 	isGlobalAutopilotKillSwitchActive,
 } from "./dispatcher.js";
+
+/** F26: логгер для плавающего tick-промиса dispatch-воркера. */
+const dispatchWorkerLogger = createApiLogger("dispatchWorker");
 
 const VALID_CHANNELS: readonly CommunicationChannelCode[] = [
 	"phone",
@@ -387,7 +392,10 @@ export function startCommunicationDispatchWorker(
 	const schedule = (delayMs: number) => {
 		if (stopped) return;
 		timer = setTimeout(() => {
-			void tick();
+			// F26: тик воркера — фоновый промис: catch+лог+метрика вместо потенциального крэша API.
+			void tick().catch(
+				logAndCountRejection(dispatchWorkerLogger, "Dispatch worker tick failed"),
+			);
 		}, delayMs);
 		// Тик не должен удерживать процесс при завершении работы.
 		timer.unref?.();

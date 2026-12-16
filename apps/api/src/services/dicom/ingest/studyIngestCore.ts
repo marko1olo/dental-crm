@@ -45,6 +45,11 @@ import type {
 	PatientBindingResult,
 } from "./types.js";
 import { assertRequiredDicomUids } from "../dicomIngestMetadataParser.js";
+import { createApiLogger } from "../../../observability/logger.js";
+import { logAndCountRejection } from "../../../observability/detachedPromise.js";
+
+/** F26: логгер для плавающих preview-промисов DICOM-ингеста. */
+const dicomPreviewVoidLogger = createApiLogger("dicomPreviewVoid");
 
 export class DicomStudyIngestService {
 	private async resolvePatientBindingForIngest(
@@ -279,6 +284,7 @@ export class DicomStudyIngestService {
 			},
 		});
 
+		// F26: генерация превью — фоновая задача: catch+лог+метрика.
 		void enqueuePreviewGenerationTask(async () => {
 			const buf = await fs.readFile(fullFilePath);
 			await generateStudyWebpPreviewsOffTx({
@@ -289,7 +295,13 @@ export class DicomStudyIngestService {
 				sopInstanceUid: metadata.sopInstanceUid,
 				sourceBuffer: buf,
 			});
-		});
+		}).catch(
+			logAndCountRejection(
+				dicomPreviewVoidLogger,
+				"DICOM preview generation failed",
+				{ organizationId, studyId, instanceId },
+			),
+		);
 
 		return {
 			studyId,
@@ -581,6 +593,7 @@ export class DicomStudyIngestService {
 
 		const centralBuf = buffers[Math.floor(buffers.length / 2)] ?? buffers[0];
 		if (centralBuf) {
+			// F26: генерация превью — фоновая задача: catch+лог+метрика.
 			void enqueuePreviewGenerationTask(async () => {
 				await generateStudyWebpPreviewsOffTx({
 					organizationId,
@@ -589,7 +602,13 @@ export class DicomStudyIngestService {
 					sopInstanceUid: `${baseMeta.seriesInstanceUid}-center`,
 					sourceBuffer: centralBuf,
 				});
-			});
+			}).catch(
+				logAndCountRejection(
+					dicomPreviewVoidLogger,
+					"DICOM central-frame preview generation failed",
+					{ organizationId, studyId },
+				),
+			);
 		}
 
 		return {

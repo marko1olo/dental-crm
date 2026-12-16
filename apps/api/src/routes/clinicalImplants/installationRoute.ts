@@ -20,6 +20,7 @@ import {
 	warrantyCertificates,
 } from "../../db/schema.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { deductConsumables } from "./deductConsumables.js";
 import { deductImplantScrew } from "./deductImplantScrew.js";
@@ -666,10 +667,17 @@ export function registerInstallationRoute(app: FastifyInstance) {
 
 			onTenantTxCommit(() => {
 				if (targetVisitId) {
+					// F26: пересчёт маржинальности — фоновая задача: catch+лог+метрика.
 					void enqueueVisitUnitMarginRecompute(
 						orgId,
 						targetVisitId,
 						`implant_installed:${firstInstallationRecord?.id ?? ""}`,
+					).catch(
+						logAndCountRejection(
+							request.log,
+							"Visit unit margin recompute enqueue failed after implant installation",
+							{ organizationId: orgId, visitId: targetVisitId },
+						),
 					);
 				}
 				wsBroker.broadcastToOrganization(orgId, {

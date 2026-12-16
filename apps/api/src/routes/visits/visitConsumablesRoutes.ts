@@ -33,6 +33,7 @@ import {
 } from "../../db/schema.js";
 import { TreatmentConsumablesService } from "../../services/treatmentConsumablesService.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { executeFefoBatchDeduction } from "../inventory/writeOffModules/writeOffFefoExecution.js";
 
@@ -329,10 +330,17 @@ async function handlePostVisitConsumables(
 			}
 
 		onTenantTxCommit(() => {
+			// F26: пересчёт маржинальности — фоновая задача: catch+лог+метрика.
 			void enqueueVisitUnitMarginRecompute(
 				orgId,
 				targetVisitId,
 				"visit_consumables_deducted",
+			).catch(
+				logAndCountRejection(
+					request.log,
+					"Visit unit margin recompute enqueue failed after consumables deduction",
+					{ organizationId: orgId, visitId: targetVisitId },
+				),
 			);
 			wsBroker.broadcastToOrganization(orgId, {
 				type: "INVENTORY_STOCK_CHANGED",

@@ -6,6 +6,7 @@ import {
 	collectMemoryMetricsProbe,
 } from "./watchdogProbes.js";
 import { collectQueueMetricsFromDb } from "./watchdogQueueAndRamRepo.js";
+import { getUnhandledRejectionCount } from "../../../observability/unhandledRejectionMetrics.js";
 
 export async function getSystemMetricsSnapshot(
 	options: GetSystemMetricsOptions = {},
@@ -52,6 +53,7 @@ export async function getSystemMetricsSnapshot(
 		memory,
 		database,
 		queues,
+		unhandledRejections: getUnhandledRejectionCount(),
 		disk,
 	};
 }

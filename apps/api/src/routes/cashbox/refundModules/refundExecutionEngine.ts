@@ -36,6 +36,7 @@ import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_rea
 import { createApiLogger } from "../../../observability/logger.js";
 import { buildAndPersistMixedRefundFiscalPayloadInTx } from "../../../services/fiscal/invoiceMixedFiscalBuilder.js";
 import { enqueueVisitUnitMarginRecompute } from "../../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { logAndCountRejection } from "../../../observability/detachedPromise.js";
 import { onPaymentRefundedForTaxInTx } from "../../../services/medlegal/taxDeductionBatchService.js";
 import { syncRefundToAttributionInTx } from "../../../services/revenue/attribution/revenueAttributionEngine.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
@@ -804,10 +805,17 @@ export async function executeCashRefundTransaction(
 		const refundVisitId = effectivePayment?.visitId ?? linkedInvoice?.visitId ?? null;
 		if (refundVisitId) {
 			onTenantTxCommit(() => {
+				// F26: пересчёт маржинальности — фоновая задача: catch+лог+метрика.
 				void enqueueVisitUnitMarginRecompute(
 					orgId,
 					refundVisitId,
 					`cashbox_refund:${refundPaymentId ?? effectiveMutationId}`,
+				).catch(
+					logAndCountRejection(
+						refundLogger,
+						"Visit unit margin recompute enqueue failed after refund",
+						{ organizationId: orgId, visitId: refundVisitId },
+					),
 				);
 			});
 		}

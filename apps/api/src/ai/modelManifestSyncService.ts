@@ -17,6 +17,7 @@ import type {
 	ModelManifestSyncSource,
 } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { logAndCountRejection } from "../observability/detachedPromise.js";
 import { resolveClinicAiPrivacyPolicy, type AiPrivacyMode } from "./privacy/aiPrivacyFirewall.js";
 import { validateSsrfSafeAiBaseUrl } from "./router/modelAdapters.js";
 import {
@@ -649,13 +650,19 @@ export async function initializeModelManifestSync(
 	});
 	if (options.autoStart && !syncState.autoSyncTimer) {
 		const timer = setInterval(() => {
-			void syncModelManifestNow({ trigger: "ttl_expired" });
+			// F26: авто-синк манифеста — фоновая задача: catch+лог+метрика.
+			void syncModelManifestNow({ trigger: "ttl_expired" }).catch(
+				logAndCountRejection(logger, "Model manifest TTL sync failed"),
+			);
 		}, MODEL_MANIFEST_TTL_MS);
 		timer.unref();
 		syncState.autoSyncTimer = timer;
 	}
 	if (options.autoStart || options.manifestEndpointUrl || options.fetchFn) {
-		void syncModelManifestNow({ ...options, trigger: "startup" });
+		// F26: стартовая синхронизация манифеста — тоже плавающий промис: catch+лог+метрика.
+		void syncModelManifestNow({ ...options, trigger: "startup" }).catch(
+			logAndCountRejection(logger, "Model manifest startup sync failed"),
+		);
 	}
 }
 

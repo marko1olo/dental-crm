@@ -11,6 +11,11 @@
 
 import pg from "pg";
 import { pool, requireDatabaseUrl } from "./client.js";
+import { createApiLogger } from "../observability/logger.js";
+import { logAndCountRejection } from "../observability/detachedPromise.js";
+
+/** F26: логгер для плавающего probe-промиса watchdog'а пула. */
+const poolWatchdogLogger = createApiLogger("poolWatchdog");
 
 export type PoolHealthStatus =
 	| "healthy"
@@ -152,7 +157,13 @@ class ConnectionPoolWatchdog {
 		if (this.timer) return;
 
 		const timer = setInterval(() => {
-			void this.runProbe();
+			// F26: probe-промис не должен рождать unhandledRejection — catch+лог+метрика.
+			void this.runProbe().catch(
+				logAndCountRejection(
+					poolWatchdogLogger,
+					"Pool watchdog probe failed",
+				),
+			);
 		}, this.intervalMs);
 
 		// Unref so background watchdog does not prevent test runners or graceful exit

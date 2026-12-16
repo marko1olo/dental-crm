@@ -4,7 +4,8 @@ import {
 	DEFAULT_MESH_HTTP_PORTS,
 	type LanMeshHandshakePayload,
 } from "@dental/shared";
-import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { createApiLogger } from "../../observability/logger.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 import {
 	browseMdnsDenteServers,
 	getLanDiscoveryUdpSocket,
@@ -115,8 +116,30 @@ export function broadcastMeshUdpPacket(params: {
 	packetLabel: string;
 }): void {
 	if (params.state.usingSharedUdpSocket) {
-		void sendLanDiscoveryUdpPacket(params.packetBuffer, params.udpPort, "239.255.255.250");
-		void sendLanDiscoveryUdpPacket(params.packetBuffer, params.udpPort, "255.255.255.255", true);
+		// F26: discovery-биконы не должны создавать unhandledRejection — catch+лог+метрика.
+		void sendLanDiscoveryUdpPacket(
+			params.packetBuffer,
+			params.udpPort,
+			"239.255.255.250",
+		).catch(
+			logAndCountRejection(
+				meshLogger,
+				"LAN mesh discovery beacon failed",
+				{ target: "239.255.255.250", udpPort: params.udpPort },
+			),
+		);
+		void sendLanDiscoveryUdpPacket(
+			params.packetBuffer,
+			params.udpPort,
+			"255.255.255.255",
+			true,
+		).catch(
+			logAndCountRejection(
+				meshLogger,
+				"LAN mesh discovery broadcast failed",
+				{ target: "255.255.255.255", udpPort: params.udpPort },
+			),
+		);
 		return;
 	}
 	if (!params.state.udpSocket) return;

@@ -11,6 +11,7 @@ import { wsBroker } from "../../services/websocketBroker.js";
 import { TelegramPostOpCarePipeline } from "../../services/telegram/TelegramPostOpCarePipeline.js";
 import { syncRecallOnVisitCompleted } from "../../services/patients/recallSyncService.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 import { executeAutoBomWriteoff } from "../../services/treatmentConsumables/autoBomWriteoffService.js";
 
 export interface VisitCompletionPayload {
@@ -121,7 +122,14 @@ export async function executeVisitCompletionSideEffects({
 			}
 
 			onTenantTxCommit(() => {
-				void enqueueVisitUnitMarginRecompute(orgId, visit.id, "visit_completed");
+				// F26: пересчёт маржинальности — фоновая задача: catch+лог+метрика вместо крэша API.
+				void enqueueVisitUnitMarginRecompute(orgId, visit.id, "visit_completed").catch(
+					logAndCountRejection(
+						log,
+						"Visit unit margin recompute enqueue failed after visit completion",
+						{ organizationId: orgId, visitId: visit.id },
+					),
+				);
 				void runDetachedInTenantCtx(orgId, async () => {
 					await syncRecallOnVisitCompleted(orgId, visit.id);
 				}).catch((err) => {

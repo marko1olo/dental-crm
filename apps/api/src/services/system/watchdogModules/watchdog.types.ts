@@ -139,6 +139,8 @@ export interface SystemMetrics {
 	memory: MemoryMetrics;
 	database: DatabasePoolMetrics;
 	queues: QueueMetrics;
+	/** Счётчик unhandled rejections с старта процесса (R24 P0, F26). */
+	unhandledRejections: number;
 	disk?: DiskMetrics | undefined;
 }
 

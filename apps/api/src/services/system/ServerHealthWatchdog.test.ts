@@ -281,6 +281,7 @@ describe("ServerHealthWatchdog — Prometheus Formatting Tests", () => {
 				status: "healthy",
 				lastError: null,
 			},
+			unhandledRejections: 0,
 		};
 
 		const promText = ServerHealthWatchdog.toPrometheusMetrics(sampleMetrics);
@@ -300,6 +301,7 @@ describe("ServerHealthWatchdog — Prometheus Formatting Tests", () => {
 		assert.ok(promText.includes("pg_ping_response_time_ms 2"));
 		assert.ok(promText.includes('dente_queue_jobs_total{status="pending"} 2'));
 		assert.ok(promText.includes('dente_queue_jobs_total{status="dead_letter"} 0'));
+		assert.ok(promText.includes("dente_unhandled_rejections_total 0"));
 		assert.ok(
 			promText.includes(
 				'dente_queue_jobs{queue="default",status="pending"} 2',

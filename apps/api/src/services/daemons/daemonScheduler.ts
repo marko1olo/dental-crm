@@ -14,6 +14,7 @@ import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import { backgroundTaskGovernor } from "../../lib/backgroundTaskGovernor.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 import { isGlobalAutopilotKillSwitchActive } from "../communications/dispatcher.js";
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
 import { registerRevenueTaskHandlers } from "./revenueTaskHandlers.js";
@@ -289,7 +290,13 @@ export class DaemonScheduler {
 			const msg = err instanceof Error ? err.message : String(err);
 			this.log(`Initial check error: ${msg}`);
 		});
-		void runAuditPartitionLifecycleSafe({ quartersAhead: 6 });
+		// F26: lifecycle партиций аудита — фоновая задача: catch+лог+метрика.
+		void runAuditPartitionLifecycleSafe({ quartersAhead: 6 }).catch(
+			logAndCountRejection(
+				defaultDaemonLogger,
+				"Audit partition lifecycle run failed",
+			),
+		);
 	}
 
 	public stop(): void {

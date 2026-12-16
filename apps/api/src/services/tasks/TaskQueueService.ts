@@ -34,6 +34,23 @@ import {
 } from "../../db/schema.js";
 import { backgroundTaskGovernor } from "../../lib/backgroundTaskGovernor.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { dbTelemetryStorage, runWithDbTelemetry, type DbTelemetryStore } from "../../observability/dbTelemetry.js";
+
+/**
+ * Извлекает correlation ID, записанный enqueue'ом в payload джоба (ключ `_correlationId`).
+ * Чистая функция — доступна для DB-free unit-тестов (F26).
+ */
+export function readCorrelationIdFromJobPayload(
+	payload: unknown,
+): string | null {
+	if (typeof payload === "object" && payload !== null && "_correlationId" in payload) {
+		const raw: unknown = Reflect.get(payload as object, "_correlationId");
+		if (typeof raw === "string" && raw.trim().length > 0) {
+			return raw.trim();
+		}
+	}
+	return null;
+}
 
 function runScopedTaskTx<T>(
 	organizationId: string | null | undefined,
@@ -64,10 +81,21 @@ export interface EnqueueJobParams {
 	scheduledFor?: Date | undefined;
 	maxRetries?: number | undefined;
 	idempotencyKey?: string | undefined;
+	/**
+	 * Корреляционный ID HTTP-запроса, поставившего задачу (R24 P1, F26).
+	 * Если не передан — enqueue подтягивает его из ALS-контекста dbTelemetry.
+	 * Прокидывается в payload джоба и в TaskHandlerContext.handler'а.
+	 */
+	correlationId?: string | undefined;
 }
 
 export interface TaskHandlerContext {
 	job: SystemBackgroundJob;
+	/**
+	 * Корреляционный ID исходного HTTP-запроса (R24 P1, F26) — восстанавливается
+	 * из payload джоба, чтобы задача исполнялась в исходном trace-контексте.
+	 */
+	correlationId?: string | undefined;
 	logger?: {
 		info: (msg: string, ...args: unknown[]) => void;
 		warn: (msg: string, ...args: unknown[]) => void;
@@ -180,6 +208,10 @@ export class TaskQueueService {
 		params: EnqueueJobParams,
 	): Promise<SystemBackgroundJob & { isDuplicate?: boolean }> {
 		const trimmedIdempotencyKey = params.idempotencyKey?.trim() || null;
+		// R24 P1 (F26): correlation ID тянется из явного параметра или из ALS-контекста запроса.
+		// Без него задача "пациент нажал кнопку → задача упала ночью" не связывается в один trace.
+		const correlationId =
+			params.correlationId?.trim() || dbTelemetryStorage.getStore()?.requestId || null;
 
 		return runScopedTaskTx(params.organizationId, "write", async (tx) => {
 			if (trimmedIdempotencyKey) {
@@ -206,6 +238,8 @@ export class TaskQueueService {
 			const payloadWithKey = {
 				...(params.payload ?? {}),
 				...(trimmedIdempotencyKey ? { idempotencyKey: trimmedIdempotencyKey } : {}),
+				// Резервируем служебный ключ: воркер восстанавливает trace-контекст (F26).
+				...(correlationId ? { _correlationId: correlationId } : {}),
 			};
 
 			const inserted = await tx
@@ -674,10 +708,22 @@ export class TaskQueueService {
 			logger?.info?.(
 				`[TaskQueue] Executing ${job.taskName} (jobId: ${job.id}, queue: ${job.queueName}, attempt: ${job.retryCount}/${job.maxRetries})`,
 			);
-			await handler({
-				job,
-				...(logger !== undefined ? { logger } : {}),
-			});
+			// R24 P1 (F26): восстанавливаем correlation ID исходного HTTP-запроса из payload
+			// и исполняем хендлер внутри ALS-контекста dbTelemetry — логи и телеметрия БД
+			// задачи связаны с исходным запросом ("пациент нажал кнопку → задача упала ночью").
+			const jobCorrelationId = readCorrelationIdFromJobPayload(job.payload);
+			const handlerTelemetryStore: DbTelemetryStore = {
+				requestId: jobCorrelationId,
+				getOrganizationId: () => job.organizationId ?? null,
+				incrementQueryCount: () => {},
+			};
+			await runWithDbTelemetry(handlerTelemetryStore, async () =>
+				handler({
+					job,
+					...(jobCorrelationId !== null ? { correlationId: jobCorrelationId } : {}),
+					...(logger !== undefined ? { logger } : {}),
+				}),
+			);
 			await TaskQueueService.completeJob(
 				job.id,
 				undefined,

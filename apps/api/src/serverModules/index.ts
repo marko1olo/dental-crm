@@ -50,6 +50,12 @@ import {
 } from "./lifecycleHooks.js";
 import { registerAllRoutes } from "./routeRegistrar.js";
 import { apiLogger, bindServerLogger, safeLogError } from "../observability/index.js";
+import { incrementUnhandledRejectionCount } from "../observability/unhandledRejectionMetrics.js";
+import { getDbTelemetryStore } from "../observability/dbTelemetry.js";
+import {
+	installUnhandledRejectionPolicy,
+	type UnhandledRejectionPolicyHandle,
+} from "../observability/unhandledRejectionPolicy.js";
 import {
 	resolveLanTlsServerConfig,
 	startLanTlsServer,
@@ -151,34 +157,29 @@ export async function startDenteApiServer(
 		app.log.fatal(err, "Uncaught Exception detected. Shutting down...");
 		void emergencyDrainAndExit();
 	});
-	process.on("unhandledRejection", (reason, promise) => {
-		const reasonCodeRaw =
-			typeof reason === "object" && reason !== null && "code" in reason
-				? Reflect.get(reason, "code")
-				: undefined;
-		const reasonMsgRaw =
-			typeof reason === "object" && reason !== null && "message" in reason
-				? Reflect.get(reason, "message")
-				: undefined;
-		const reasonCode = typeof reasonCodeRaw === "string" ? reasonCodeRaw : undefined;
-		const reasonMsg =
-			typeof reasonMsgRaw === "string" ? reasonMsgRaw : String(reason ?? "");
-		if (
-			reasonCode === "ERR_HTTP_HEADERS_SENT" ||
-			reasonMsg.includes("Cannot set headers after they are sent")
-		) {
-			app.log.error(
-				{ reason, promise },
-				"ERR_HTTP_HEADERS_SENT caught in unhandledRejection; suppressing crash to keep server live",
-			);
-			return;
-		}
-		app.log.fatal(
-			{ reason, promise },
-			"Unhandled Rejection detected. Shutting down...",
-		);
-		void emergencyDrainAndExit();
-	});
+	// R24 P0 (F26): рантайм-unhandledRejection больше НЕ кладёт процесс —
+	// лог с полным стеком + correlation ID + метрика dente_unhandled_rejections_total.
+	// Init-фаза (до app.listen/ready) остаётся fail-fast; ERR_HTTP_HEADERS_SENT сохраняет
+	// прежнее легальное подавление; uncaughtException остаётся fatal.
+	const unhandledRejectionPolicyRef: UnhandledRejectionPolicyHandle =
+		installUnhandledRejectionPolicy({
+			logger: {
+				error: (obj, msg) => app.log.error(obj, msg),
+				// fatal из политики = только лог; сам выход — строго через fatalExit ниже,
+				// единственный путь (аварийный drain): без двойного exit и без обрыва flushа логов.
+				fatal: (obj, msg) => app.log.fatal(obj, msg),
+			},
+			getCorrelationId: () => getDbTelemetryStore()?.requestId ?? null,
+			incrementMetric: incrementUnhandledRejectionCount,
+			runtimeRejectionBudget: Number(process.env.DENTE_REJECTION_STORM_BUDGET ?? 20),
+			// Аварийный рубильник: DENTE_UNHANDLED_REJECTION_FATAL=1 возвращает старое
+			// fatal-на-любой-rejection поведение (по умолчанию выключен).
+			fatalOnRuntime: process.env.DENTE_UNHANDLED_REJECTION_FATAL === "1",
+			// Единственный путь выхода из fail-fast: аварийный drain (flush логов, закрытие пула, exit 1).
+			fatalExit: () => {
+				void emergencyDrainAndExit();
+			},
+		});
 
 	const host = process.env.API_HOST ?? "0.0.0.0";
 	const port = Number(process.env.API_PORT ?? 4100);
@@ -211,6 +212,10 @@ export async function startDenteApiServer(
 				);
 			}
 		}
+
+		// R24 P0 (F26): сервер начал принимать трафик — rejection'ы дальше рантаймовые,
+		// process остаётся жив (лог + метрика), fail-fast больше не срабатывает на каждый промис.
+		unhandledRejectionPolicyRef?.markRuntimePhase();
 
 		let taskQueueWorker: WorkerHandle | null = null;
 		let telephonySttWorker: WorkerHandle | null = null;

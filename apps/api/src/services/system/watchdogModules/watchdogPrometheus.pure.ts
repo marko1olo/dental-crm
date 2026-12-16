@@ -84,6 +84,10 @@ export function formatPrometheusExposition(metrics: SystemMetrics): string {
 
 	lines.push(
 		"",
+		"# HELP dente_unhandled_rejections_total Unhandled promise rejections caught since process start (process stays alive, failures are logged)",
+		"# TYPE dente_unhandled_rejections_total counter",
+		`dente_unhandled_rejections_total ${metrics.unhandledRejections}`,
+		"",
 		"# HELP dente_queue_status Background queue health status (0=healthy, 1=warning, 2=critical)",
 		"# TYPE dente_queue_status gauge",
 		`dente_queue_status ${statusToGaugeNum(metrics.queues.status)}`,

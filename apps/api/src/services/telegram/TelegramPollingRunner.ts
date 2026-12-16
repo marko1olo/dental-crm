@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { parseResponseJsonSafe } from "../../lib/safeHttpJson.js";
+import { createApiLogger } from "../../observability/logger.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
+
+/** F26: логгер для плавающего pollLoop-промиса. */
+const pollingRunnerLogger = createApiLogger("TelegramPollingRunner");
 
 const telegramGetUpdatesResponseSchema = z.object({
 	ok: z.boolean(),
@@ -38,7 +43,15 @@ export class TelegramPollingRunner {
 		this.config.onLog?.(
 			`[TelegramPollingRunner] Запуск Long Polling для организации ${this.config.organizationId}...`,
 		);
-		void this.pollLoop();
+		// F26: pollLoop имеет двойной try/catch внутри, но теперь финальный catch снаружи:
+		// лог+метрика вместо потенциального unhandledRejection.
+		void this.pollLoop().catch(
+			logAndCountRejection(
+				pollingRunnerLogger,
+				"Telegram polling loop crashed",
+				{ organizationId: this.config.organizationId },
+			),
+		);
 	}
 
 	public stop(): void {

@@ -4,7 +4,8 @@ import type { WebSocket } from "ws";
 import { z } from "zod";
 import { pool } from "../db/client.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
-import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { createApiLogger } from "../observability/logger.js";
+import { logAndCountRejection } from "../observability/detachedPromise.js";
 import {
 	evaluateClinicalAccess,
 	stripDiagnosisPayload,
@@ -297,7 +298,13 @@ export class WebsocketBrokerInstance {
 		this.pgReconnectTimer = setTimeout(() => {
 			this.pgReconnectTimer = null;
 			if (this.pgBridgeWanted) {
-				void this.startPgBridge(this.pgConnectionString);
+				// F26: ре-энтранс соединения PG LISTEN — не должен рождать unhandledRejection.
+				void this.startPgBridge(this.pgConnectionString).catch(
+					logAndCountRejection(
+						logger,
+						"PG bridge reconnect failed (next reconnect scheduled)",
+					),
+				);
 			}
 		}, 1500);
 		this.pgReconnectTimer.unref();
@@ -875,7 +882,10 @@ export class WebsocketBrokerInstance {
 
 	public clear(): void {
 		this.stopHeartbeat();
-		void this.stopPgBridge();
+		// F26: stopPgBridge при закрытии — не должен рождать unhandledRejection.
+		void this.stopPgBridge().catch(
+			logAndCountRejection(logger, "PG bridge stop failed during clear"),
+		);
 		for (const client of this.clients.keys()) {
 			try {
 				client.ws.terminate();

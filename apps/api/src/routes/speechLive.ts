@@ -48,6 +48,7 @@ import { authTokenSecret } from "../security/authSecret.js";
 import { getRequestIdentity, resolveIdentityFromTokens } from "../security/identity.js";
 import { signToken, verifyToken } from "../utils/cryptoHelper.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { logAndCountRejection } from "../observability/detachedPromise.js";
 
 const speechLiveLog = createApiLogger("speechLive");
 
@@ -385,9 +386,20 @@ export async function registerSpeechLiveRoutes(
 						audioSeconds,
 						costBucket: "voice_stt",
 						reservationId: guard.quota.reservationId,
-					});
+					}).catch(
+						logAndCountRejection(
+							speechLiveLog,
+							"AI usage record failed after speech bridge close",
+							{ organizationId: guard.organizationId },
+						),
+					);
 				} else {
-					void guard.releaseReservation();
+					void guard.releaseReservation().catch(
+						logAndCountRejection(
+							speechLiveLog,
+							"AI quota reservation release failed after speech bridge close",
+						),
+					);
 				}
 			};
 

@@ -15,6 +15,7 @@ import { organizations } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { logAndCountRejection } from "../../observability/detachedPromise.js";
 import { isDbConnectionError } from "./referralLoyalty/webAppValidator.js";
 
 function parseWarningTriggerStatus(val: unknown): WarningTriggerStatus | null {
@@ -294,7 +295,14 @@ export class TelegramBotBillingService {
 
 	private static schedulePersistBillingRecord(organizationId: string): void {
 		if (!this.isPersistableOrgId(organizationId)) return;
-		void this.persistBillingRecord(organizationId);
+		// F26: persist записи биллинга — фоновая задача: catch+лог+метрика.
+		void this.persistBillingRecord(organizationId).catch(
+			logAndCountRejection(
+				logger,
+				"Telegram billing record persist failed",
+				{ organizationId },
+			),
+		);
 	}
 
 	/**
