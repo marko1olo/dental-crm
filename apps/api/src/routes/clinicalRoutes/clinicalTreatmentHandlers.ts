@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { safeLogError } from "../../observability/logger.js";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery, type TenantMutationContext } from "../../core/routeFactories.js";
 import { ClinicalTaskOwnershipError } from "../../db/clinicalTasksQuery.js";
@@ -148,7 +149,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 				const tasks = await new ClinicalRouter().listTasks(orgId, patientId, tx);
 				return reply.code(200).send(tasks);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при получении клинических задач.",
@@ -213,7 +214,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 			}
 			return reply.code(200).send(updated);
 		} catch (error: unknown) {
-			request.log.error(error);
+			request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 			return reply.status(500).send({
 				error: "InternalServerError",
 				message: "Ошибка обновления статуса клинической задачи.",
@@ -258,7 +259,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 				);
 				return getCustomCrmTaskTypesFromDb(orgId, tx);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				reply.code(500);
 				return {
 					error: "InternalServerError",

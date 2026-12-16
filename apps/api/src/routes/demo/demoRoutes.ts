@@ -131,12 +131,6 @@ const ROLE_METADATA_MAP = {
 export function isDemoOperationAllowed(request?: FastifyRequest): boolean {
 	if (unguardedBypassAllowed("DENTE_ALLOW_DEMO_LOGIN")) return true;
 	if (namedDevelopmentModeActive()) return true;
-	if (
-		process.env.DENTE_ALLOW_DEMO_LOGIN === "true" ||
-		process.env.DENTE_DEMO_SHOWCASE_ENABLED === "true"
-	) {
-		return true;
-	}
 
 	if (request && isDemoShowcaseMode()) {
 		const clinicToken = request.headers["x-dente-clinic-token"];

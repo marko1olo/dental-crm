@@ -349,6 +349,17 @@ async function printThermalLabel({
 	return { ...res, widthMm, heightMm, copies };
 }
 
+// why: printer form params come from the renderer; unescaped interpolation lets
+// markup in a title/receipt text break or spoof the spooled document.
+function escapeHtml(text) {
+	return String(text)
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+
 async function printDocumentSilent({
 	htmlContent,
 	pdfBase64,
@@ -361,7 +372,7 @@ async function printDocumentSilent({
 	margins = { marginType: "printableArea" },
 } = {}) {
 	const orientationStyle = landscape ? "size: A4 landscape;" : `size: ${pageSize} portrait;`;
-	const titleText = title || "Документ DENTE";
+	const titleText = escapeHtml(title || "Документ DENTE");
 	const contentHtml =
 		htmlContent ||
 		(pdfBase64
@@ -527,7 +538,7 @@ async function printEscPosReceipt({
 				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">",
 				`<style>@page{size:${widthMm}mm auto;margin:0;}`,
 				"body{font-family:monospace;font-size:11px;padding:3mm;white-space:pre-wrap;}</style>",
-				`</head><body>${text}</body></html>`,
+				`</head><body>${escapeHtml(text)}</body></html>`,
 			].join("")
 		: undefined;
 
@@ -545,6 +556,7 @@ module.exports = {
 	parseUsbVidPid,
 	getWindowsSerialPorts,
 	getSystemPrinters,
+	escapeHtml,
 	printRawSpoolerBytes,
 	printThermalLabel,
 	printDocumentSilent,

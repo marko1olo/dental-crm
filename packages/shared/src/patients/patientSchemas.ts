@@ -97,7 +97,7 @@ export const patientAdministrativeProfileBaseSchema = z.object({
 	dmsPolicyNumber: z.string().trim().max(120).nullable().optional(),
 	dmsGuaranteeLetterNumber: z.string().trim().max(120).nullable().optional(),
 	dmsCoverageLimitKopecks: z.number().int().nonnegative().nullable().optional(),
-	dmsCoverageLimitRub: z.number().nonnegative().nullable().optional(),
+	// dmsCoverageLimitRub снесён (ROT-030, S54): канон — только целые копейки.
 	snils: z.string().trim().max(40).nullable().default(null),
 	legalRepresentativeFullName: z
 		.string()

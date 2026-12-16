@@ -8,10 +8,11 @@ import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import { showToast } from "../../GlobalToast";
 import {
 	type CtImplantBridgeParams,
-	DEFAULT_IMPLANT_PRICES_RUB,
 	STORAGE_PREFIX,
 	getImplantBrandTitle,
 } from "./implantBridgeTypes";
+import { FALLBACK_IMPLANT_GENERIC_RUB, FALLBACK_IMPLANT_PRICES_RUB } from "../radiologyPriceFallback";
+import { resolveRadiologyPrice } from "../radiologyPriceSource";
 import { updateOdontogramToothToPlannedImplant } from "./implantDiarySoapBuilder";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -22,7 +23,14 @@ import { clientLogger } from "../../../services/logging/clientLogger";
  */
 export function buildImplantTreatmentPlanItem(params: CtImplantBridgeParams): TreatmentPlanItem {
 	const brandTitle = getImplantBrandTitle(params.implantSpec.brand);
-	const priceRub = params.customPriceRub ?? DEFAULT_IMPLANT_PRICES_RUB[params.implantSpec.brand] ?? 25000;
+	// FALLBACK_UNTIL_PRICEBOOK: цена имплантации — из прайс-листа PG18 по A16.07.054.001,
+	// брендовый фолбэк — в radiologyPriceFallback.ts.
+	const priceRub =
+		params.customPriceRub ??
+		resolveRadiologyPrice(
+			"A16.07.054.001",
+			FALLBACK_IMPLANT_PRICES_RUB[params.implantSpec.brand] ?? FALLBACK_IMPLANT_GENERIC_RUB,
+		).priceRub;
 	const diameterStr = params.implantSpec.diameterMm.toFixed(1);
 	const lengthStr = params.implantSpec.lengthMm.toFixed(1);
 

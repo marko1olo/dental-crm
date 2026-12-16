@@ -600,6 +600,22 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
 	const diagnoses = Array.from(
 		new Set(diaries.map((d) => d.diagnosisIcd10).filter(Boolean)),
 	).join(", ");
+	// Рекомендации — только реальный текст приёма из дневников (досье S05-D5):
+	// никаких выдуманных «гигиена + ирригатор + осмотр через 6 месяцев».
+	const recommendations = diaries
+		.map((d) => d.content)
+		.filter((c): c is string => Boolean(c && c.trim()))
+		.slice(0, 5)
+		.join("; ");
+	// Врач — только реальный автор записи из дневников.
+	const authorIds = Array.from(new Set(diaries.map((d) => d.authorId).filter(Boolean)));
+	const authorRows = authorIds.length
+		? await tx
+				.select({ id: users.id, fullName: users.fullName })
+				.from(users)
+				.where(inArray(users.id, authorIds as string[]))
+		: [];
+	const doctorName = authorRows[0]?.fullName as string | undefined;
 	const clinicalInterventions = diaries
 		.map((d) => d.treatmentDescription || d.content)
 		.filter(Boolean)
@@ -611,10 +627,8 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
 	const safeBirthDate = escapeHtml(patient.birthDate || "Не указана");
 	const safePhone = escapeHtml(patient.phone);
 	const safeCardNum = escapeHtml(patient.id.slice(0, 6).toUpperCase());
-	const safeDiagnoses = escapeHtml(diagnoses || "Санация полости рта");
-	const safeInterventions = escapeHtml(
-		clinicalInterventions || "Санация полости рта, лечение согласно клиническому протоколу.",
-	);
+	const safeDiagnoses = escapeHtml(diagnoses);
+	const safeInterventions = escapeHtml(clinicalInterventions);
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -652,11 +666,11 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
   <div class="data-row"><div class="data-label">Проведенные вмешательства:</div><div class="data-val">${safeInterventions}</div></div>
 
   <div class="section-title">3. Рекомендации и контрольный осмотр</div>
-  <div class="data-row"><div class="data-label">Назначения:</div><div class="data-val">Индивидуальная гигиена полости рта, ирригатор, профилактический осмотр через 6 месяцев.</div></div>
+  <div class="data-row"><div class="data-label">Назначения:</div><div class="data-val">${escapeHtml(recommendations || "Не указаны")}</div></div>
 
   <div class="stamp-box">
-    <div><strong>Лечащий врач:</strong> ___________________ / Лечащий врач-стоматолог /</div>
-    <div><strong>М.П. Клиники</strong> • Подписано УКЭП</div>
+    <div><strong>Лечащий врач:</strong> ${escapeHtml(doctorName || "Не указан")}</div>
+    <div><strong>М.П. Клиники</strong> — выписка сформирована из электронной медицинской карты (не является документом, подписанным УКЭП)</div>
   </div>
 </body>
 </html>`;

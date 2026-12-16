@@ -166,8 +166,8 @@ describe("EzDent-i Window #4: Consultation Split & 8 Dental Disciplines (Screens
 			const inactiveRightHtml = renderToStaticMarkup(
 				React.createElement(ConsultationViewportPane, { ...basePaneProps, slot: "right", isActive: false }),
 			);
-			assert.equal(activeLeftHtml.includes("3px solid #00C853"), true);
-			assert.equal(inactiveRightHtml.includes("1px solid #1e293b"), true);
+			assert.equal(activeLeftHtml.includes("3px solid var(--teal, #0d9488)"), true);
+			assert.equal(inactiveRightHtml.includes("1px solid var(--line, #1e293b)"), true);
 		});
 
 		it("formats Form 043/u consultation protocol statement with doctor autonomy", () => {

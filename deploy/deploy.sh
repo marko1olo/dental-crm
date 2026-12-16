@@ -244,7 +244,9 @@ echo ""
 echo -e "${BOLD}Для подключения локального сервера клиники:${NC}"
 echo "В файле apps/api/.env локального сервера клиники добавьте:"
 echo "  CLOUD_RELAY_URL=wss://relay.${DOMAIN}/ws/clinic"
-echo "  RELAY_SECRET=${RELAY_SECRET}"
+# S61/D5: секрет релэя не печатается ни в терминал, ни в shell-историю —
+# значение берётся из secrets.env/.env локального сервера клиники.
+echo "  RELAY_SECRET=<значение RELAY_SECRET из secrets.env — намеренно не выводится в терминал>"
 echo ""
 echo -e "${BOLD}Полезные команды обслуживания:${NC}"
 echo "  ./deploy.sh status   - Просмотр статуса контейнеров"

@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { safeLogError } from "../../observability/logger.js";
 import { z } from "zod";
 import { definePublicRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
@@ -105,7 +106,7 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 				const rows = await getRecentPatientHistoryFromDb(organizationId, userId, tx);
 				return reply.status(200).send(rows);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при получении недавних пациентов.",
@@ -160,7 +161,7 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 				}
 				return reply.status(200).send({ recorded: true });
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Внутренняя ошибка сервера при записи открытия карточки пациента.",
@@ -197,7 +198,7 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 				);
 				return getLostPatientsFiltersFromDb(organizationId, tx);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				reply.code(500);
 				return {
 					error: "InternalServerError",

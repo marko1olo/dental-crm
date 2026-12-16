@@ -38,11 +38,13 @@ import {
 } from "../dicomPatientAutoBinder.js";
 import type {
 	DicomIngestMetadata,
+	DicomIngestMetadataWithRequiredUids,
 	IngestBatchResult,
 	IngestDicomOptions,
 	IngestDicomResult,
 	PatientBindingResult,
 } from "./types.js";
+import { assertRequiredDicomUids } from "../dicomIngestMetadataParser.js";
 
 export class DicomStudyIngestService {
 	private async resolvePatientBindingForIngest(
@@ -89,7 +91,7 @@ export class DicomStudyIngestService {
 
 	private async persistSingleSliceMetadataAndDb(params: {
 		organizationId: string;
-		metadata: DicomIngestMetadata;
+		metadata: DicomIngestMetadataWithRequiredUids;
 		fullFilePath: string;
 		relativeStoragePath: string;
 		fileSizeBytes: number;
@@ -324,6 +326,8 @@ export class DicomStudyIngestService {
 		}
 
 		const metadata = parseDicomIngestBuffer(buffer);
+		// Мандат 8bi: громкий отказ вместо синтетики «generated.*» при отсутствующих DICOM UID
+		assertRequiredDicomUids(metadata);
 		const tenantDir = getPacsTenantStorageDir(organizationId);
 		const safeStudyUid = sanitizeDicomUidForPath(metadata.studyInstanceUid);
 		const safeSeriesUid = sanitizeDicomUidForPath(metadata.seriesInstanceUid);
@@ -384,6 +388,8 @@ export class DicomStudyIngestService {
 		}
 
 		const baseMeta = firstItem.metadata;
+		// Мандат 8bi: громкий отказ вместо синтетики «generated.*» при отсутствующих DICOM UID
+		assertRequiredDicomUids(baseMeta);
 		const studyKind = mapModalityKindToStudyKind(baseMeta.modalityKind);
 		const tenantDir = getPacsTenantStorageDir(organizationId);
 		const safeStudyUid = sanitizeDicomUidForPath(baseMeta.studyInstanceUid);
@@ -626,7 +632,7 @@ export class DicomStudyIngestService {
 	private async parseHeaderMetadataFromFile(filePath: string): Promise<{
 		filePath: string;
 		fileSizeBytes: number;
-		metadata: ReturnType<typeof parseDicomIngestBuffer>;
+		metadata: DicomIngestMetadataWithRequiredUids;
 	} | null> {
 		const DICOM_HEADER_PREFIX_BYTES = 64 * 1024;
 		const st = await fs.stat(filePath);
@@ -637,11 +643,10 @@ export class DicomStudyIngestService {
 
 		try {
 			const meta = parseDicomIngestBuffer(prefix, { untilTag: "x7fe00010" });
-			if (
-				!meta.sopInstanceUid.startsWith("generated.sop.") &&
-				!meta.studyInstanceUid.startsWith("generated.study.")
-			) {
-				return { filePath, fileSizeBytes: st.size, metadata: meta };
+			// Мандат 8bi: срез принимается только с реальными DICOM UID (никакой синтетики «generated.*»)
+			if (meta.sopInstanceUid && meta.studyInstanceUid && meta.seriesInstanceUid) {
+				// Приведение обосновано: все три UID проверены условием выше (рантайм-гарантия)
+				return { filePath, fileSizeBytes: st.size, metadata: meta as DicomIngestMetadataWithRequiredUids };
 			}
 		} catch (prefixErr) {
 			dicomIngestLogger.warn(
@@ -652,7 +657,16 @@ export class DicomStudyIngestService {
 
 		const extendedPrefix = await readFilePrefixAsync(filePath, 512 * 1024);
 		const metadata = parseDicomIngestBuffer(extendedPrefix);
-		return { filePath, fileSizeBytes: st.size, metadata };
+		if (!metadata.sopInstanceUid || !metadata.studyInstanceUid || !metadata.seriesInstanceUid) {
+			// Честный отказ: файл без StudyInstanceUID/SOPInstanceUID не получает выдуманной идентичности,
+			// пропускается и уходит в ручную привязку (список пропущенных возвращается в результате батча)
+			dicomIngestLogger.warn(
+				`[studyIngestCore] DICOM-файл без StudyInstanceUID/SOPInstanceUID пропущен (требуется ручная привязка): ${filePath}`,
+			);
+			return null;
+		}
+		// Приведение обосновано: отсутствие UID отсечено проверкой выше (рантайм-гарантия)
+		return { filePath, fileSizeBytes: st.size, metadata: metadata as DicomIngestMetadataWithRequiredUids };
 	}
 
 	/**
@@ -699,7 +713,7 @@ export class DicomStudyIngestService {
 		const INDEX_CHUNK_SIZE = 8;
 		const uniqueSliceFiles = new Map<
 			string,
-			{ filePath: string; fileSizeBytes: number; metadata: ReturnType<typeof parseDicomIngestBuffer> }
+			{ filePath: string; fileSizeBytes: number; metadata: DicomIngestMetadataWithRequiredUids }
 		>();
 		let totalSlicesReceived = 0;
 
@@ -730,6 +744,8 @@ export class DicomStudyIngestService {
 		}
 
 		const baseMeta = firstItem.metadata;
+		// Мандат 8bi: громкий отказ вместо синтетики «generated.*» при отсутствующих DICOM UID
+		assertRequiredDicomUids(baseMeta);
 		const studyKind = mapModalityKindToStudyKind(baseMeta.modalityKind);
 		const tenantDir = getPacsTenantStorageDir(organizationId);
 		const safeStudyUid = sanitizeDicomUidForPath(baseMeta.studyInstanceUid);

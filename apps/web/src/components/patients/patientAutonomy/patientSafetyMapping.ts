@@ -1,4 +1,3 @@
-import { kopecksToRubles } from "@dental/shared";
 import {
 	DEFAULT_SOMATIC_HEALTHY_NORM,
 	type PatientClinicalSafetyProfile,
@@ -14,7 +13,6 @@ export interface RawPatientAdministrativeProfile {
 	dmsInsuranceCompany?: string | null | undefined;
 	dmsPolicyNumber?: string | null | undefined;
 	dmsGuaranteeLetterNumber?: string | null | undefined;
-	dmsCoverageLimitRub?: number | string | null | undefined;
 	dmsCoverageLimitKopecks?: number | null | undefined;
 	registrationAddress?: string | null | undefined;
 	residentialAddress?: string | null | undefined;
@@ -43,7 +41,6 @@ export interface RawPatientInput {
 	dmsInsuranceCompany?: string | null | undefined;
 	dmsPolicyNumber?: string | null | undefined;
 	dmsGuaranteeLetterNumber?: string | null | undefined;
-	dmsCoverageLimitRub?: number | string | null | undefined;
 	dmsCoverageLimitKopecks?: number | null | undefined;
 	registrationAddress?: string | null | undefined;
 	residentialAddress?: string | null | undefined;
@@ -95,7 +92,6 @@ export function mapPatientToGeneralInfo(raw: RawPatientInput | null | undefined)
 		dmsInsuranceCompany: raw.dmsInsuranceCompany ?? admin.dmsInsuranceCompany ?? "",
 		dmsPolicyNumber: raw.dmsPolicyNumber ?? admin.dmsPolicyNumber ?? "",
 		dmsGuaranteeLetterNumber: raw.dmsGuaranteeLetterNumber ?? admin.dmsGuaranteeLetterNumber ?? "",
-		dmsCoverageLimitRub: raw.dmsCoverageLimitRub ?? admin.dmsCoverageLimitRub ?? (admin.dmsCoverageLimitKopecks ? kopecksToRubles(admin.dmsCoverageLimitKopecks) : undefined),
 		dmsCoverageLimitKopecks: raw.dmsCoverageLimitKopecks ?? admin.dmsCoverageLimitKopecks ?? undefined,
 		registrationAddress: raw.registrationAddress ?? admin.registrationAddress ?? "",
 		residentialAddress: raw.residentialAddress ?? admin.residentialAddress ?? "",

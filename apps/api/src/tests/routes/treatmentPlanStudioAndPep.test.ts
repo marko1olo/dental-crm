@@ -541,7 +541,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		// 2. Переводим в статус Active
 		const patchActiveRes = await app.inject({
 			method: "PATCH",
-			url: `/api/v1/treatment-plans/${planId}/status`,
+			url: `/api/treatment-plans/${planId}/status`,
 			headers: testHeaders,
 			payload: {
 				status: "Active",
@@ -553,7 +553,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		// 3. Переводим в Approved с выбором тарифа optimum
 		const patchApproveRes = await app.inject({
 			method: "PATCH",
-			url: `/api/v1/treatment-plans/${planId}/status`,
+			url: `/api/treatment-plans/${planId}/status`,
 			headers: testHeaders,
 			payload: {
 				status: "Approved",
@@ -583,7 +583,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		// 5. Проверяем валидацию некорректного статуса (400 Bad Request)
 		const invalidStatusRes = await app.inject({
 			method: "PATCH",
-			url: `/api/v1/treatment-plans/${planId}/status`,
+			url: `/api/treatment-plans/${planId}/status`,
 			headers: testHeaders,
 			payload: {
 				status: "CompletelyInvalidStatus",

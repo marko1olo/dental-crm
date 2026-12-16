@@ -65,7 +65,6 @@ export function emptyPatientAdministrativeProfileDraft(): PatientAdministrativeP
 		dmsPolicyNumber: "",
 		dmsGuaranteeLetterNumber: "",
 		dmsCoverageLimitKopecks: null,
-		dmsCoverageLimitRub: null,
 		utmSource: "",
 		utmMedium: "",
 		utmCampaign: "",
@@ -187,11 +186,11 @@ export type ClinicalMaterialPreferencesDraft = {
 };
 
 export const defaultClinicalMaterialPreferences: ClinicalMaterialPreferencesDraft = {
-	defaultImplantSystemId: "implant_osstem_tsiii",
-	defaultBoneMaterialId: "bone_bio_oss_spongiosa",
+	defaultImplantSystemId: "implant_osstem",
+	defaultBoneMaterialId: "bone_bio_oss",
 	defaultEndoFileId: "endo_protaper_gold",
-	defaultEndoSealerId: "sealer_ah_plus",
+	defaultEndoSealerId: "endo_sealer_ah_plus",
 	defaultBracketSystemId: "damon_q2",
-	defaultProsthoImpressionId: "silicone_elite_hd_plus",
-	defaultProsthoCementId: "cement_relyx_u200",
+	defaultProsthoImpressionId: "prostho_asilicone_elite_hd",
+	defaultProsthoCementId: "prostho_cement_relyx_u200",
 };

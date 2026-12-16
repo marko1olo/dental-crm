@@ -153,7 +153,11 @@ function writeRuntimeConfig(runtimeConfigPath, patch) {
 		const current = readRuntimeConfig(runtimeConfigPath);
 		const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
 		fs.mkdirSync(path.dirname(runtimeConfigPath), { recursive: true });
-		fs.writeFileSync(runtimeConfigPath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+		// why: tmp+rename makes the persist atomic — a crash mid-write must not leave
+		// a truncated runtime.json whose silent {} read would reset loopbackPort/engine.
+		const tmpPath = `${runtimeConfigPath}.tmp-${process.pid}-${Date.now()}`;
+		fs.writeFileSync(tmpPath, `${JSON.stringify(next, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+		fs.renameSync(tmpPath, runtimeConfigPath);
 		return next;
 	} catch (err) {
 		logger.warn("Failed to persist runtime.json", {

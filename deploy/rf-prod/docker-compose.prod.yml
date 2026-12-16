@@ -17,7 +17,13 @@ services:
   # CADDY EDGE REVERSE PROXY (AUTO TLS RU DNS-01, STRICT CSP, SSE flush_interval -1)
   # ----------------------------------------------------------------------------
   caddy:
-    image: caddy:2.9-alpine
+    # S61/D6: stock caddy:2.9-alpine lacks the dns.providers.selectel/timeweb
+    # modules required by the wildcard DNS-01 issuer in the Caddyfile. Build the
+    # custom edge image with both RU DNS modules baked in.
+    build:
+      context: ./caddy
+      dockerfile: Dockerfile
+    image: ${DENTE_CADDY_IMAGE:-dente-caddy-dns:rf-prod}
     container_name: dente-rf-caddy
     restart: unless-stopped
     read_only: true
@@ -216,7 +222,14 @@ services:
   # POSTGRESQL 18 TENANT MED DB (152-FZ PHI, FORCE RLS, io_uring, data-checksums)
   # ----------------------------------------------------------------------------
   pg18-tenant:
-    image: postgres:18-bookworm
+    # S61/D1: archive_command runs wal-g INSIDE this container, so the wal-g
+    # binary must live in the image — stock postgres:18-bookworm does not ship
+    # it and every archive call failed (unbounded pg_wal, ENOSPC panic risk,
+    # holed PITR). Custom build bakes pinned wal-g v3.0.5 (checksum-verified).
+    build:
+      context: ./postgres
+      dockerfile: Dockerfile.pg18-walg
+    image: ${DENTE_PG_IMAGE:-dente-pg18-walg:rf-prod}
     container_name: dente-rf-pg18-tenant
     restart: unless-stopped
     read_only: true
@@ -245,6 +258,18 @@ services:
       - POSTGRES_PASSWORD=${PG_TENANT_PASSWORD:?PG_TENANT_PASSWORD is required}
       - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
       - POSTGRES_INITDB_ARGS=--data-checksums --auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8
+      # S61/D1: archive_command (via /opt/dente/bin/dente-wal-push.sh) runs wal-g
+      # inside THIS container, so it needs the same S3/encryption credentials as
+      # the backup sidecar. All values are required — fail fast, no silent
+      # archiving that only pretends to work.
+      - WALG_S3_PREFIX=${WALG_S3_PREFIX:?WALG_S3_PREFIX is required}
+      - AWS_ENDPOINT=${AWS_ENDPOINT:?AWS_ENDPOINT is required}
+      - AWS_REGION=${AWS_REGION:-ru-1}
+      - AWS_S3_FORCE_PATH_STYLE=true
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
+      - WALG_LIBSODIUM_KEY=${WALG_LIBSODIUM_KEY_HEX:?WALG_LIBSODIUM_KEY_HEX is required}
+      - WALG_COMPRESSION_METHOD=zstd
     command:
       - postgres
       - -c
@@ -254,7 +279,12 @@ services:
       - pg18_tenant_data:/var/lib/postgresql/data
       - pg18_wal_archive:/var/lib/postgresql/wal-archive
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${PG_TENANT_USER:?PG_TENANT_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med}"]
+      # S61/D2 companion: pg_isready alone is green even when WAL archiving is
+      # stalled. The archive wrapper stamps /tmp/walg-last-successful-push (on
+      # tmpfs) on every successful wal-push; fail the check when that marker is
+      # staler than 900s (archive_timeout=60s, so a stalled archiver trips long
+      # before this). An ABSENT marker = idle DB, no segment archived yet = pass.
+      test: ["CMD-SHELL", "pg_isready -U ${PG_TENANT_USER:?PG_TENANT_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med} && { [ ! -f /tmp/walg-last-successful-push ] || [ $$$(date -u +%s) - $$(cat /tmp/walg-last-successful-push) -lt 900 ]; }"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -345,7 +375,11 @@ services:
       pg18-tenant:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "test -f /tmp/walg-heartbeat.json"]
+      # S61/D2: the old check was only `test -f heartbeat` — the file is written
+      # on EVERY outcome, including "failed", so the sidecar stayed healthy
+      # through failed backups. The check now requires: (1) last heartbeat says
+      # "ok", (2) the heartbeat is fresh (<= 600s; daemon-tick writes every 60s).
+      test: ["CMD-SHELL", "test -f /tmp/walg-heartbeat.json && grep -q '\"status\":\"ok\"' /tmp/walg-heartbeat.json && [ $$(( $$(date -u +%s) - $$(grep -o '\"timestampEpoch\":[0-9]*' /tmp/walg-heartbeat.json | cut -d: -f2) )) -lt 600 ]"]
       interval: 60s
       timeout: 5s
       retries: 3

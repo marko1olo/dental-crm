@@ -97,7 +97,7 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 						{boneAssessment.mischClass} · {boneHU} HU
 					</span>
 				</div>
-				<div className="flex flex-col gap-1 text-xs text-[var(--muted,#94a3b8)] bg-[var(--paper-strong,#0f172a)] p-2 rounded-lg border border-[var(--line,#1e293b)]">
+				<div className="flex flex-col gap-1 text-xs text-[var(--muted,#94a3b8)] bg-[var(--paper-strong,#0f172a)] p-2 rounded-lg border border-[var(--line,#334155)]">
 					<div className="flex items-center justify-between">
 						<span className="font-medium text-[var(--ink,#e2e8f0)]">{boneAssessment.classNameRu}</span>
 					</div>

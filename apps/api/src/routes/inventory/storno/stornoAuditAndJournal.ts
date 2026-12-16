@@ -3,6 +3,7 @@
  * Фиксация дефицита ТМЦ при приеме пациента без блокировки лечения и резолв материалов услуг.
  */
 
+import { safeLogError } from "../../../observability/logger.js";
 import { and, eq, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { DEFAULT_804N_CONSUMABLE_LINKS } from "@dental/shared";
@@ -369,7 +370,7 @@ export async function handleOverdraftAlertRequest(
 			message: `Зафиксирован мягкий овердрафт: ${recordedCount} поз. (клинический прием не прерывается)`,
 		});
 	} catch (error) {
-		request.log.error(error, "Failed to record inventory overdraft alert");
+		request.log.error({ err: safeLogError(error) }, "Failed to record inventory overdraft alert");
 		return reply.status(500).send({
 			error: "OverdraftAlertFailed",
 			message: "Ошибка фиксации овердрафта в журнале склада",

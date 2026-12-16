@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { safeLogError } from "../../observability/logger.js";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
@@ -122,7 +123,7 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 					})),
 				});
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при чтении снимков и вложений приёма.",
@@ -290,7 +291,7 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 					},
 				});
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при прикреплении снимка к приёму.",

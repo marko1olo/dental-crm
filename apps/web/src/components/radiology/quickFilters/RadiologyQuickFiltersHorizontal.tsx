@@ -13,7 +13,7 @@ export interface RadiologyQuickFiltersHorizontalProps {
 }
 
 const FILTER_ITEMS = [
-	{ key: "sharpness" as const, label: "Резкость", testId: "sharpness", active: "bg-[#0d9488]/30 border-[#14b8a6] text-[#2dd4bf]", accent: "accent-[#00C853]" },
+	{ key: "sharpness" as const, label: "Резкость", testId: "sharpness", active: "bg-[var(--teal,#0d9488)] border-[var(--teal,#0d9488)] text-white", accent: "accent-[var(--teal,#0d9488)]" },
 	{ key: "maxSharpness" as const, label: "Макс. резкость", testId: "max-sharpness", active: "bg-[#00C853]/25 border-[#00C853] text-[#00C853]", accent: "accent-[#00C853]" },
 	{ key: "invert" as const, label: "Инверсия", testId: "invert", active: "bg-[#e11d48]/30 border-[#f43f5e] text-[#fb7185]", accent: "accent-[#e11d48]" },
 	{ key: "pseudoRelief" as const, label: "Псевдо-рельеф", testId: "emboss", active: "bg-[#d97706]/30 border-[#f59e0b] text-[#fbbf24]", accent: "accent-[#d97706]" },
@@ -25,7 +25,7 @@ export function RadiologyQuickFiltersHorizontal({
 	return (
 		<div
 			data-testid="radiology-quick-filters-panel"
-			className={`radiology-quick-filters-horizontal flex items-center gap-2 px-2.5 py-1 bg-[#0b1320] border border-[#1e293b] rounded-lg text-xs select-none h-9 min-h-[34px] max-h-[36px] overflow-x-auto whitespace-nowrap ${className}`}
+			className={`radiology-quick-filters-horizontal flex items-center gap-2 px-2.5 py-1 bg-[var(--paper,#0f172a)] border border-[var(--line,#1e293b)] rounded-lg text-xs select-none h-9 min-h-[34px] max-h-[36px] overflow-x-auto whitespace-nowrap ${className}`}
 		>
 			<span className="text-[10px] font-semibold text-slate-400 flex items-center gap-1 shrink-0">
 				<Sliders size={12} className="text-[#00C853]" />
@@ -59,8 +59,8 @@ export function RadiologyQuickFiltersHorizontal({
 				}}
 				className={`px-2 py-0.5 h-7 min-h-0 rounded text-[11px] font-semibold border gap-1 shrink-0 ${
 					isAnyActive
-						? "bg-[#1e293b] hover:bg-[#334155] border-[#475569] text-slate-200"
-						: "bg-[#0f172a] border-[#1e293b] text-slate-500 opacity-60 hover:bg-[#0f172a]"
+						? "bg-[var(--paper-soft,#1e293b)] hover:bg-[var(--paper-strong,#0f172a)] border-[var(--line,#475569)] text-[var(--ink,#c9d1d9)]"
+						: "bg-[var(--paper,#0f172a)] border-[var(--line,#1e293b)] text-[var(--muted,#94a3b8)] opacity-60"
 				}`}
 				data-testid="quick-filter-reset"
 				title="Сбросить фильтры (0)"

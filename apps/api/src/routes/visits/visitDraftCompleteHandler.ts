@@ -1,4 +1,5 @@
 import { generateUuidV7, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
+import { safeLogError } from "../../observability/logger.js";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -198,7 +199,7 @@ export async function handleCompleteVisit(
 			...(doctorTodayTotalKopecks !== undefined ? { doctorTodayTotalKopecks } : {}),
 		};
 	} catch (error) {
-		request.log.error(error, "Ошибка в обработчике завершения приёма /complete");
+		request.log.error({ err: safeLogError(error) }, "Ошибка в обработчике завершения приёма /complete");
 		return sendVisitDraftMutationError(error, reply, "accept");
 	}
 }

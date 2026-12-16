@@ -13,6 +13,7 @@ import pino from "pino";
 import type { LoggerOptions as PinoLoggerOptions } from "pino";
 import type { FastifyLoggerOptions } from "fastify";
 import { sanitizeString } from "@dental/shared";
+import { namedDevelopmentModeActive } from "../security/bypass.js";
 import { isAutomatedRun } from "../env/requiredEnv.js";
 
 /** Константы оптимизации для медленных HDD и ПК начального уровня */
@@ -217,9 +218,12 @@ export type HddFastifyLoggerConfig = FastifyLoggerOptions & {
 };
 
 export function getHddFastifyLoggerConfig(): HddFastifyLoggerConfig {
-	const isProd = process.env.NODE_ENV === "production";
+	// Канон bypass.ts: именованный режим разработки → debug, всё остальное
+	// (вкл. production и пустое/незнакомое NODE_ENV) → info. БЫЛО: сырой
+	// `NODE_ENV === "production"` — гейт молчал при пустом NODE_ENV на бою.
+	const isDev = namedDevelopmentModeActive();
 	const config: HddFastifyLoggerConfig = {
-		level: isProd ? "info" : "debug",
+		level: isDev ? "debug" : "info",
 		redact: {
 			paths: [
 				"req.headers.authorization",

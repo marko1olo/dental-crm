@@ -3,6 +3,7 @@ import {
 	visitDraftAutosaveRequestSchema,
 	visitDraftAutosaveResponseSchema,
 } from "@dental/shared";
+import { safeLogError } from "../../observability/logger.js";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/rls.js";
@@ -135,7 +136,7 @@ export async function handleGetVisitDraft(
 			serverDraft: lookup.serverDraft,
 		});
 	} catch (error) {
-		request.log.error(error, "Ошибка получения черновика приёма");
+		request.log.error({ err: safeLogError(error) }, "Ошибка получения черновика приёма");
 		reply.code(500);
 		return {
 			error: "InternalServerError",

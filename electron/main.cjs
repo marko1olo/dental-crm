@@ -212,9 +212,16 @@ async function createWindow() {
 			preload: path.join(__dirname, "preload.cjs"),
 			contextIsolation: true,
 			nodeIntegration: false,
-			sandbox: false,
+			sandbox: true,
 		},
 	});
+
+	// why: the window loads web content reachable with hostile query parameters;
+	// deny renderer-initiated navigation and window.open — the app shell owns the URL.
+	mainWindow.webContents.on("will-navigate", (event) => {
+		event.preventDefault();
+	});
+	mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
 	const configuredClinicServerUrl = resolveConfiguredClinicServerUrl();
 	const baseWebUrl = process.env.DENTE_WEB_URL || loopback.url;

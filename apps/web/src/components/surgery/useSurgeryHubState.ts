@@ -10,7 +10,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { usePatientStore } from "../../store/patientStore";
 import { useAppStore } from "../../store/appStore";
 import {
-	SURGERY_SCENARIOS, SURGERY_IMPLANT_SYSTEMS, SURGERY_DEFAULT_BATCHES,
+	SURGERY_SCENARIOS, getSurgeryDefaultBatches,
 	SURGERY_GRAFT_CATALOG, SURGERY_MEMBRANE_CATALOG, SURGERY_SUTURE_CATALOG,
 	findImplantSystemById, calculateSurgeryFinancials, buildSurgicalPostOpMemoText, generateSystemSurgeryLot,
 	type SurgeryScenarioType, type SurgeryCapType, type MischBoneDensity,
@@ -260,8 +260,8 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 			if (brandOnly) return brandOnly;
 		}
 		return (
-			SURGERY_DEFAULT_BATCHES.find((b) => (b.brand.toLowerCase() === brandLower || brandLower.includes(b.brand.toLowerCase())) && b.diameterMm === diameterMm && b.lengthMm === lengthMm)
-			|| SURGERY_DEFAULT_BATCHES.find((b) => b.brand.toLowerCase() === brandLower || brandLower.includes(b.brand.toLowerCase()))
+			getSurgeryDefaultBatches().find((b) => (b.brand.toLowerCase() === brandLower || brandLower.includes(b.brand.toLowerCase())) && b.diameterMm === diameterMm && b.lengthMm === lengthMm)
+			|| getSurgeryDefaultBatches().find((b) => b.brand.toLowerCase() === brandLower || brandLower.includes(b.brand.toLowerCase()))
 			|| null
 		);
 	}, [stockImplants, selectedBrand, diameterMm, lengthMm]);

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { safeLogError } from "../observability/logger.js";
 import { z } from "zod";
 import { and, eq, gt, or } from "drizzle-orm";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
@@ -40,7 +41,7 @@ export async function registerChatRoutes(app: FastifyInstance) {
 			try {
 				return await getDailySmsQuota(organizationId, tx);
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при получении квоты SMS.",
@@ -252,7 +253,7 @@ export async function registerChatRoutes(app: FastifyInstance) {
 					};
 			}
 		} catch (error: unknown) {
-			request.log.error(error);
+			request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 			return reply.status(500).send({
 				error: "InternalServerError",
 				message: "Ошибка при отправке SMS пациенту.",

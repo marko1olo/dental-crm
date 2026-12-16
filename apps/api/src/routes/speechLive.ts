@@ -152,20 +152,13 @@ function resolveInitialWsSession(request: FastifyRequest): VerifiedWsSession | n
 		};
 	}
 
+	// Канон websocket.ts:20-22 — токены/билеты НЕ передаются в query-string:
+	// строка запроса попадает в журналы доступа, историю браузера и Referer.
+	// Извлечение билета из ?ticket= удалено: билет принимается только через
+	// sec-websocket-protocol (extractProtocolTicket) или query-параметр
+	// соединения, который не логируется как путь (readSpeechLiveQueryParams).
 	const query = readSpeechLiveQueryParams(request.query);
-	let urlTicket: string | null = null;
-	if (typeof request.url === "string" && request.url.includes("ticket=")) {
-		try {
-			urlTicket = new URL(request.url, "http://127.0.0.1").searchParams.get("ticket");
-		} catch (err: unknown) {
-			request.log.warn(
-				{ err: safeLogError(err) },
-				"Malformed request URL while parsing speech WS ticket",
-			);
-			urlTicket = null;
-		}
-	}
-	const ticketCandidate = query.ticket || urlTicket || extractProtocolTicket(request);
+	const ticketCandidate = query.ticket || extractProtocolTicket(request);
 	return verifySpeechWsTicket(ticketCandidate);
 }
 

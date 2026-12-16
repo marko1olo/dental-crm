@@ -3,14 +3,8 @@
  * Print CSS and escaping for blank contract & consent forms (Mandate 8b <= 120 lines)
  */
 
-export function escapeHtml(str: string): string {
-	return String(str ?? "")
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#039;");
-}
+// Канонический эскейпер — @dental/shared (F9: дубль снесён).
+export { escapeHtml } from "@dental/shared";
 
 export function getBlankPrintStyles(): string {
 	return `@page { size: A4 portrait; margin: 10mm 12mm; }

@@ -1,7 +1,12 @@
 services:
   # Database
   postgres:
-    image: postgres:16-alpine
+    # PG18 — канон проекта (мандаты 8z/8bg): prod (deploy/rf-prod/*.prod.yml —
+    # postgres:18-bookworm), CI (.github/workflows/ci.yml — postgres:18) и
+    # docs/DEPLOYMENT_GUIDE.md (postgres:18-alpine) стоят на 18-м; dev-стенд
+    # отставал на 16-м. Данные в volume после смены мажора требуют ручного
+    # pg_dump/pg_restore — прод-миграцию подтверждает L1.
+    image: postgres:18-alpine
     container_name: dental-crm-postgres
     restart: unless-stopped
     environment:

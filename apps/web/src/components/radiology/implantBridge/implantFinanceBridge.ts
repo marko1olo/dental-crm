@@ -16,9 +16,20 @@ import {
 	type AddCbctSurgicalToFinanceParams,
 	type SurgicalFinanceExportResult,
 	STATUTORY_CBCT_804N,
-	DEFAULT_IMPLANT_PRICES_RUB,
 	getImplantBrandTitle,
 } from "./implantBridgeTypes";
+import {
+	FALLBACK_BONE_GRAFT_RUB,
+	FALLBACK_BONE_GRAFT_SMALL_RUB,
+	FALLBACK_CBCT_RUB,
+	FALLBACK_GBR_RUB,
+	FALLBACK_HEALING_ABUTMENT_STAGE_RUB,
+	FALLBACK_IMPLANT_GENERIC_RUB,
+	FALLBACK_IMPLANT_PRICES_RUB,
+	FALLBACK_SINUS_LIFT_CLOSED_RUB,
+	FALLBACK_SINUS_LIFT_OPEN_RUB,
+} from "../radiologyPriceFallback";
+import { resolveRadiologyPrice, rubPriceToKopecks } from "../radiologyPriceSource";
 import { savePersistedCustomPlanItem } from "./implantPlanBuilder";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -205,31 +216,35 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 	const toothCode = String(params.toothFdi);
 	const toothSuffix = ` (область зуба #${toothCode})`;
 
-	const implantPrice = DEFAULT_IMPLANT_PRICES_RUB[params.implantSpec.brand] ?? 26000;
-	const cbctPrice = STATUTORY_CBCT_804N.basePriceRub;
-	const abutmentPrice = 5500;
+	// FALLBACK_UNTIL_PRICEBOOK: цена имплантации — из прайс-листа PG18 по A16.07.054.001,
+	// брендовый фолбэк — в radiologyPriceFallback.ts.
+	const implantPrice = resolveRadiologyPrice(
+		"A16.07.054.001",
+		FALLBACK_IMPLANT_PRICES_RUB[params.implantSpec.brand] ?? FALLBACK_IMPLANT_GENERIC_RUB,
+	).priceRub;
+	const cbctPrice = resolveRadiologyPrice(STATUTORY_CBCT_804N.code804n, FALLBACK_CBCT_RUB).priceRub;
+	const abutmentPrice = resolveRadiologyPrice("A16.07.054.002", FALLBACK_HEALING_ABUTMENT_STAGE_RUB).priceRub;
 
-	const services: Array<{
-		code: string;
-		title: string;
-		priceRub: number;
-		priceKopecks: number;
-		amountKopecks: bigint;
-	}> = [
-		{
-			code: STATUTORY_CBCT_804N.code804n,
-			title: `${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix}`,
-			priceRub: cbctPrice,
-			priceKopecks: rublesToKopecks(cbctPrice),
-			amountKopecks: BigInt(rublesToKopecks(cbctPrice)),
-		},
-		{
-			code: "A16.07.054.001",
-			title: `Внутрикостная дентальная имплантация: ${brandTitle} (Ø${diamStr} × ${lenStr} мм)${toothSuffix}`,
-			priceRub: implantPrice,
-			priceKopecks: rublesToKopecks(implantPrice),
-			amountKopecks: BigInt(rublesToKopecks(implantPrice)),
-		},
+	// ROT-030: копейки всегда выводятся из итоговой цены через money.ts, без float-умножений.
+	const financeService = (code: string, title: string, priceRub: number) => ({
+		code,
+		title,
+		priceRub,
+		priceKopecks: rubPriceToKopecks(priceRub),
+		amountKopecks: BigInt(rubPriceToKopecks(priceRub)),
+	});
+
+	const services: ReturnType<typeof financeService>[] = [
+		financeService(
+			STATUTORY_CBCT_804N.code804n,
+			`${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix}`,
+			cbctPrice,
+		),
+		financeService(
+			"A16.07.054.001",
+			`Внутрикостная дентальная имплантация: ${brandTitle} (Ø${diamStr} × ${lenStr} мм)${toothSuffix}`,
+			implantPrice,
+		),
 	];
 
 	const isMaxillaSinus = params.toothFdi >= 14 && params.toothFdi <= 27;
@@ -238,55 +253,47 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 
 	if (isMaxillaSinus && h !== null && h < 5.0) {
 		services.push(
-			{
-				code: "A16.07.041.001",
-				title: `Открытый синус-лифтинг с латеральным костным окном${toothSuffix}`,
-				priceRub: 32000,
-				priceKopecks: rublesToKopecks(32000),
-				amountKopecks: BigInt(rublesToKopecks(32000)),
-			},
-			{
-				code: "A16.07.041",
-				title: `Костная пластика: остеопластический ксенографт (1.0 г)${toothSuffix}`,
-				priceRub: 18000,
-				priceKopecks: rublesToKopecks(18000),
-				amountKopecks: BigInt(rublesToKopecks(18000)),
-			},
+			financeService(
+				"A16.07.041.001",
+				`Открытый синус-лифтинг с латеральным костным окном${toothSuffix}`,
+				resolveRadiologyPrice("A16.07.041.001", FALLBACK_SINUS_LIFT_OPEN_RUB).priceRub,
+			),
+			financeService(
+				"A16.07.041",
+				`Костная пластика: остеопластический ксенографт (1.0 г)${toothSuffix}`,
+				resolveRadiologyPrice("A16.07.041", FALLBACK_BONE_GRAFT_RUB).priceRub,
+			),
 		);
 	} else if (isMaxillaSinus && h !== null && h < 10.0) {
 		services.push(
-			{
-				code: "A16.07.041.002",
-				title: `Закрытый транскрестальный синус-лифтинг${toothSuffix}`,
-				priceRub: 18000,
-				priceKopecks: rublesToKopecks(18000),
-				amountKopecks: BigInt(rublesToKopecks(18000)),
-			},
-			{
-				code: "A16.07.041",
-				title: `Костная пластика: остеопластический ксенографт (0.5 см³)${toothSuffix}`,
-				priceRub: 15000,
-				priceKopecks: rublesToKopecks(15000),
-				amountKopecks: BigInt(rublesToKopecks(15000)),
-			},
+			financeService(
+				"A16.07.041.002",
+				`Закрытый транскрестальный синус-лифтинг${toothSuffix}`,
+				resolveRadiologyPrice("A16.07.041.002", FALLBACK_SINUS_LIFT_CLOSED_RUB).priceRub,
+			),
+			financeService(
+				"A16.07.041",
+				`Костная пластика: остеопластический ксенографт (0.5 см³)${toothSuffix}`,
+				resolveRadiologyPrice("A16.07.041", FALLBACK_BONE_GRAFT_SMALL_RUB).priceRub,
+			),
 		);
 	} else if (w !== null && w < 5.5) {
-		services.push({
-			code: "A16.07.041",
-			title: `Направленная костная регенерация (НКР) альвеолярного гребня ксенографтом${toothSuffix}`,
-			priceRub: 16000,
-			priceKopecks: rublesToKopecks(16000),
-			amountKopecks: BigInt(rublesToKopecks(16000)),
-		});
+		services.push(
+			financeService(
+				"A16.07.041",
+				`Направленная костная регенерация (НКР) альвеолярного гребня ксенографтом${toothSuffix}`,
+				resolveRadiologyPrice("A16.07.041", FALLBACK_GBR_RUB).priceRub,
+			),
+		);
 	}
 
-	services.push({
-		code: "A16.07.054.002",
-		title: `Установка титанового формирователя десны Healing Abutment${toothSuffix}`,
-		priceRub: abutmentPrice,
-		priceKopecks: rublesToKopecks(abutmentPrice),
-		amountKopecks: BigInt(rublesToKopecks(abutmentPrice)),
-	});
+	services.push(
+		financeService(
+			"A16.07.054.002",
+			`Установка титанового формирователя десны Healing Abutment${toothSuffix}`,
+			abutmentPrice,
+		),
+	);
 
 	const totalRub = services.reduce((acc, s) => acc + s.priceRub, 0);
 	const totalKopecks = BigInt(services.reduce((acc, s) => acc + s.priceKopecks, 0));

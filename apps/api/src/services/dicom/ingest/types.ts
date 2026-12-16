@@ -4,6 +4,7 @@
 
 import type {
 	DicomIngestMetadata,
+	DicomIngestMetadataWithRequiredUids,
 	IngestModalityKind,
 } from "../dicomIngestMetadataParser.js";
 import type {
@@ -13,6 +14,7 @@ import type {
 
 export type {
 	DicomIngestMetadata,
+	DicomIngestMetadataWithRequiredUids,
 	IngestModalityKind,
 	PatientBindingResult,
 	PatientResolutionInput,

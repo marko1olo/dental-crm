@@ -10,6 +10,7 @@
  *     `preHandler` / `onSend` / `onError` against `BoundedTtlMap` and `idempotency_keys`.
  */
 
+import { createHash } from "node:crypto";
 import { computePayloadHash } from "@dental/shared";
 import type {
 	FastifyInstance,
@@ -239,11 +240,16 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 				bodyObj !== null &&
 				"pipe" in bodyObj &&
 				typeof bodyObj.pipe === "function";
+			// Buffer-тело хешируем ПО ФАКТИЧЕСКИМ БАЙТАМ. БЫЛО: hash(длина + content-type)
+			// — два разных файла одного размера на одном route+tenant+key давали
+			// одинаковый payloadHash, и второй запрос получал replay ОТВЕТА ПЕРВОГО
+			// (exactly-once молча возвращал чужой результат). Буфер уже в памяти —
+			// хеширование байтов не нарушает Zero-Buffer. Для стримов перечитать тело
+			// нельзя — hash по длине остаётся осознанным компромиссом.
 			const payloadHash = Buffer.isBuffer(bodyObj)
-				? computePayloadHash({
-						__binaryBytes: bodyObj.byteLength,
+				? `${computePayloadHash({
 						contentType: request.headers["content-type"] ?? "",
-					})
+					})}:bin:${createHash("sha256").update(bodyObj).digest("hex")}`
 				: isStreamPayload
 					? computePayloadHash({
 							__streamUpload: true,

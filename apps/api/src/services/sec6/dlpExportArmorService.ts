@@ -10,6 +10,7 @@ import {
 	type CreateExportApprovalRequest,
 	type CreateExportApprovalResponse,
 	type DlpExportScope,
+	escapeHtml,
 } from "@dental/shared";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
@@ -44,15 +45,6 @@ const telegramOtpChallenges = new BoundedTtlMap<
 
 function sha256Hex(raw: string | Buffer): string {
 	return crypto.createHash("sha256").update(raw).digest("hex");
-}
-
-function escapeHtml(value: string): string {
-	return value
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
 }
 
 function toPdfHexUtf16Be(text: string): string {

@@ -9,11 +9,54 @@ import {
 	type ExpenseCategory,
 	type ExpensePaymentMethod,
 	type ExpenseRecord,
+	expenseRecordSchema,
 	type MonthlyExpensesSummary,
 	type NetProfitSummary,
 	generateUuidV7,
 } from "@dental/shared";
+import { z } from "zod";
 import { handleApiResponse } from "./apiResponseHandler.js";
+
+// Contract validators: financial API responses are never trusted unchecked (8be/8bi).
+const monthlyExpensesSummarySchema = z
+	.object({
+		totalExpensesKopecks: z.number(),
+		totalExpensesRub: z.number(),
+		categoryTotalsKopecks: z.record(z.string(), z.number()),
+		categoryTotalsRub: z.record(z.string(), z.number()),
+		expenseCount: z.number(),
+	})
+	.passthrough();
+
+const netProfitSummarySchema = z
+	.object({
+		revenueRub: z.number(),
+		expensesRub: z.number(),
+		netProfitRub: z.number(),
+		profitMarginPercent: z.number(),
+		isProfitable: z.boolean(),
+	})
+	.passthrough();
+
+const createExpenseResponseSchema = z
+	.object({ success: z.boolean(), data: expenseRecordSchema })
+	.passthrough();
+
+const fetchExpensesResponseSchema = z
+	.object({ data: z.array(expenseRecordSchema), total: z.number() })
+	.passthrough();
+
+const expensesSummaryResponseSchema = z
+	.object({
+		data: z
+			.object({ summary: monthlyExpensesSummarySchema, profit: netProfitSummarySchema })
+			.passthrough(),
+	})
+	.passthrough();
+
+const deleteExpenseResponseSchema = z
+	.object({ success: z.boolean(), id: z.string() })
+	.passthrough();
 
 export interface CreateExpensePayload {
 	category: ExpenseCategory;
@@ -57,7 +100,7 @@ export async function createExpense(
 		},
 		body: JSON.stringify(payload),
 	});
-	return handleApiResponse<{ success: boolean; data: ExpenseRecord }>(res, "Ошибка сохранения расхода");
+	return handleApiResponse(res, "Ошибка сохранения расхода", createExpenseResponseSchema);
 }
 
 export async function fetchExpenses(
@@ -71,7 +114,7 @@ export async function fetchExpenses(
 
 	const url = `/api/expenses${query.toString() ? `?${query.toString()}` : ""}`;
 	const res = await fetch(url, { method: "GET", headers });
-	return handleApiResponse<{ data: ExpenseRecord[]; total: number }>(res, "Ошибка загрузки расходов");
+	return handleApiResponse(res, "Ошибка загрузки расходов", fetchExpensesResponseSchema);
 }
 
 export async function fetchExpensesSummary(
@@ -84,7 +127,7 @@ export async function fetchExpensesSummary(
 
 	const url = `/api/expenses/summary${query.toString() ? `?${query.toString()}` : ""}`;
 	const res = await fetch(url, { method: "GET", headers });
-	return handleApiResponse<{ data: ExpensesSummaryResponse }>(res, "Ошибка загрузки сводки расходов");
+	return handleApiResponse(res, "Ошибка загрузки сводки расходов", expensesSummaryResponseSchema);
 }
 
 export async function deleteExpense(
@@ -99,5 +142,5 @@ export async function deleteExpense(
 			...headers,
 		},
 	});
-	return handleApiResponse<{ success: boolean; id: string }>(res, "Ошибка удаления расхода");
+	return handleApiResponse(res, "Ошибка удаления расхода", deleteExpenseResponseSchema);
 }

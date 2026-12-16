@@ -278,7 +278,7 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 
 				return reply.status(200).send({ success: true });
 			} catch (err) {
-				request.log.error(err);
+				request.log.error({ err: safeLogError(err) }, "Raw DB error sanitized");
 				return reply
 					.status(500)
 					.send({ error: "InternalServerError", message: SAVE_FAILED_MESSAGE });
@@ -338,7 +338,7 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 
 				return reply.send({ success: true, planning: planning ?? null });
 			} catch (err) {
-				request.log.error(err);
+				request.log.error({ err: safeLogError(err) }, "Raw DB error sanitized");
 				return reply
 					.status(500)
 					.send({ error: "InternalServerError", message: LOAD_FAILED_MESSAGE });

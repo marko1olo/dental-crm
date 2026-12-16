@@ -226,7 +226,7 @@ export async function createPlanBudgetPublicLinkApi(
 	planId: string,
 	options?: ClinicalRequestOptions,
 ): Promise<string | null> {
-	const res = await fetch(resolveApiUrl(`/api/v1/treatment-plans/${encodeURIComponent(planId)}/create-budget-link`), {
+	const res = await fetch(resolveApiUrl(`/api/treatment-plans/${encodeURIComponent(planId)}/create-budget-link`), {
 		method: "POST",
 		credentials: options?.credentials ?? "include",
 		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),

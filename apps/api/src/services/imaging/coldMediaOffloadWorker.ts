@@ -9,7 +9,7 @@
  * - Exponential backoff (`attempts`, `next_retry_at`) on transient `503` / network failures.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import http from "node:http";
@@ -459,9 +459,11 @@ async function streamDownloadAndVerifySha256(params: {
 		params.targetRelativePath,
 	);
 	await fs.mkdir(path.dirname(finalAbsPath), { recursive: true });
+	// randomUUID вместо Math.random: предсказуемый суффикс временного файла
+	// упрощает коллизии/подмену, UUIDv7 — принятый в репо паттерн.
 	const tempAbsPath = path.join(
 		tenantDir,
-		`.hydrate_${Date.now()}_${Math.random().toString(16).slice(2)}.tmp`,
+		`.hydrate_${Date.now()}_${randomUUID()}.tmp`,
 	);
 
 	const hash = createHash("sha256");

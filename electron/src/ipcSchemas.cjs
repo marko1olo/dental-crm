@@ -6,6 +6,13 @@
  * SQL-adjacent strings are validated strictly).
  */
 const { z } = require("zod");
+const { isLoopbackOrPrivateUrl } = require("./lanBeaconDesktopBridge.cjs");
+
+/** SQL Server / LocalDB instance for sqlcmd -S: LocalDB name, host\instance or host,port — no option flags. */
+const sqlServerInstance = z
+	.string()
+	.max(253)
+	.regex(/^(\(localdb\)\\[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+(?:\\[A-Za-z0-9_.-]+)?(?:,\d+)?)$/, "unsupported serverInstance shape");
 
 /** Any primitive or plain structure — used where the bridge itself JSON-round-trips the value. */
 const looseObject = z.object({}).passthrough();
@@ -289,7 +296,7 @@ const ipcSchemas = {
 	"dente:migration-restore-bak-localdb": z
 		.object({
 			bakPath: safePath,
-			serverInstance: z.string().max(253).optional(),
+			serverInstance: sqlServerInstance.optional(),
 			timeoutMs: z.number().int().nonnegative().optional(),
 		})
 		.optional(),
@@ -307,8 +314,16 @@ const ipcSchemas = {
 			host: z.string().max(253).optional(),
 			port: z.number().int().min(1).max(65535).optional(),
 			database: z.string().max(256).optional(),
-		})
-		.passthrough(),
+			ingestUrl: z
+				.string()
+				.max(2048)
+				.refine((value) => isLoopbackOrPrivateUrl(value), {
+					message: "ingestUrl допускает только loopback или приватные хосты.",
+				})
+				.optional(),
+			authToken: z.string().max(4096).optional(),
+			ingestTimeoutMs: z.number().int().positive().max(120_000).optional(),
+		}),
 	"dente:migration-scan-imaging-root": z
 		.object({
 			rootDir: safePath,

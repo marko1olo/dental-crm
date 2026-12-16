@@ -1,5 +1,6 @@
 import {
 	clinicLocaleCodeSchema,
+	patientAdministrativeProfileBaseSchema,
 	type PatientAdministrativeProfile,
 } from "@dental/shared";
 
@@ -34,6 +35,20 @@ function normalizeOptionalWeekdays(value: unknown): number[] {
 function nullableTrimmed(value: string | null | undefined): string | null {
 	const trimmed = value?.trim();
 	return trimmed ? trimmed : null;
+}
+
+/**
+ * Рантайм-валидация curatorPlanStages по Zod-схеме контракта (8be): форма
+ * элементов stages не выводится из `typeof === "object"` — чужой JSON уходит
+ * в JSONB как есть при слепом касте. Невалидная форма → null, а не garbage.
+ */
+function normalizeCuratorPlanStages(
+	value: PatientAdministrativeProfile["curatorPlanStages"] | undefined,
+): PatientAdministrativeProfile["curatorPlanStages"] {
+	if (value === undefined || value === null) return null;
+	const checked = patientAdministrativeProfileBaseSchema.shape.curatorPlanStages
+		.safeParse(value);
+	return checked.success ? checked.data : null;
 }
 
 export function normalizePatientAdministrativeProfile(
@@ -91,10 +106,8 @@ export function normalizePatientAdministrativeProfile(
 			typeof input?.dmsCoverageLimitKopecks === "number"
 				? input.dmsCoverageLimitKopecks
 				: null,
-		dmsCoverageLimitRub:
-			typeof input?.dmsCoverageLimitRub === "number"
-				? input.dmsCoverageLimitRub
-				: null,
+		// dmsCoverageLimitRub снесён (ROT-030, S54): float-рублёвый двойник рядом с
+		// каноничным dmsCoverageLimitKopecks расползался в JSONB без конверсии/сверки.
 		snils: nullableTrimmed(input?.snils),
 		legalRepresentativeFullName: nullableTrimmed(
 			input?.legalRepresentativeFullName,
@@ -133,10 +146,7 @@ export function normalizePatientAdministrativeProfile(
 		curatorNotes: nullableTrimmed(input?.curatorNotes),
 		curatorNextContactDate: nullableTrimmed(input?.curatorNextContactDate),
 		curatorStageUpdatedAt: nullableTrimmed(input?.curatorStageUpdatedAt),
-		curatorPlanStages:
-			typeof input?.curatorPlanStages === "object" && input?.curatorPlanStages !== null
-				? (input.curatorPlanStages as PatientAdministrativeProfile["curatorPlanStages"])
-				: null,
+		curatorPlanStages: normalizeCuratorPlanStages(input?.curatorPlanStages),
 		isAnonymous: Boolean(input?.isAnonymous),
 		anonymousCode: nullableTrimmed(input?.anonymousCode),
 		gender: input?.gender ?? null,

@@ -587,40 +587,60 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 			}
 
 			// В) Пакетная синхронизация буфера аудита действий персонала (152-ФЗ)
+			// Гигиена источника: клиентские события НЕ доверенные — staff-only,
+			// строгая валидация полей и явная метка источника, чтобы фейковые
+			// записи не засоряли аудит-трейл медкарт и были отличимы в нём от
+			// серверно порождённых.
 			if (messageType === "CLIENT_AUDIT_BATCH") {
-				if (currentOrganizationId && Array.isArray(payload.events)) {
-					for (const evt of payload.events) {
-						if (isPlainRecord(evt)) {
-							const metadata = isPlainRecord(evt.details)
-								? evt.details
-								: isPlainRecord(evt.metadata)
-									? evt.metadata
-									: {};
-							void recordMedicalRecordAccessAudit({
-								organizationId: currentOrganizationId,
-								patientId:
-									typeof evt.patientId === "string" ? evt.patientId : null,
-								actorUserId: currentIdentity?.userId ?? null,
-								actorLogin: currentIdentity?.fullName ?? null,
-								actorRole: currentIdentity?.role ?? (isPatientSocket ? "patient" : null),
-								action:
-									typeof evt.actionType === "string"
-										? evt.actionType
-										: typeof evt.action === "string"
-											? evt.action
-											: "CLIENT_ACTION",
-								eventType:
-									typeof evt.entityType === "string"
-										? evt.entityType
-										: "STAFF_ACTIVITY",
-								metadata,
-							}).catch((err) => {
-								request.log.warn(
-									{ err },
-									"Failed to persist client audit batch event over websocket",
-								);
-							});
-						}
+				const clientEvents =
+					currentOrganizationId && !isPatientSocket && Array.isArray(payload.events)
+						? payload.events.filter(isPlainRecord)
+						: [];
+				if (currentOrganizationId && clientEvents.length > 0) {
+					for (const evt of clientEvents) {
+						const rawPatientId =
+							typeof evt.patientId === "string" ? evt.patientId : "";
+						// UUID-формат обязателен: произвольные строки в patientId
+						// создают мусорные записи в трейле.
+						const isUuid =
+							/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+								rawPatientId,
+							);
+						if (!isUuid) continue;
+						const clientMetadata = isPlainRecord(evt.details)
+							? evt.details
+							: isPlainRecord(evt.metadata)
+								? evt.metadata
+								: {};
+						const metadata = {
+							...clientMetadata,
+							// Явная метка источника: событие сообщено клиентом, а не
+							// зафиксировано сервером самостоятельно.
+							auditSource: "client-reported",
+						};
+						void recordMedicalRecordAccessAudit({
+							organizationId: currentOrganizationId,
+							patientId: rawPatientId,
+							actorUserId: currentIdentity?.userId ?? null,
+							actorLogin: currentIdentity?.fullName ?? null,
+							actorRole: currentIdentity?.role ?? null,
+							action:
+								typeof evt.actionType === "string"
+									? evt.actionType
+									: typeof evt.action === "string"
+										? evt.action
+										: "CLIENT_ACTION",
+							eventType:
+								typeof evt.entityType === "string"
+									? evt.entityType
+									: "STAFF_ACTIVITY",
+							metadata,
+						}).catch((err) => {
+							request.log.warn(
+								{ err },
+								"Failed to persist client audit batch event over websocket",
+							);
+						});
 					}
 
 					if (socket.readyState === 1) {
@@ -629,7 +649,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 								JSON.stringify({
 									type: "CLIENT_AUDIT_BATCH_ACK",
 									payload: {
-										count: payload.events.length,
+										count: clientEvents.length,
 										status: "accepted",
 										syncedAt: new Date().toISOString(),
 									},

@@ -108,7 +108,7 @@ export async function processWarrantyStage(
 			paidAt: new Date(),
 			fiscalReceiptNumber: null,
 			fiscalReceiptIssuedAt: null,
-			payerFullName: body.payerFullName || body.cashierFullName || "Кассир",
+			payerFullName: body.payerFullName || null,
 			payerInn: body.payerInn || body.buyerInn || null,
 			payerBirthDate: body.payerBirthDate || null,
 			payerIdentityDocument: body.payerIdentityDocument || null,

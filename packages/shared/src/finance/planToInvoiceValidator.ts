@@ -20,6 +20,7 @@
  */
 
 import { z } from "zod";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 import {
 	type Kopecks,
 	multiplyKopecks,
@@ -280,11 +281,24 @@ export function find804nAnalogues(
 // 3. CORE VALIDATION ENGINE
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Разница в календарных днях (по датам `YYYY-MM-DD`) в часовом поясе клиники.
+ *
+ * Канон дат проекта — clinicTimezone (`time/clinicTime.ts`, W16/MINE-03), тот же,
+ * что в priceLockEngine.calendarDaysElapsed: `Math.floor((end - start) / 86400000)`
+ * считает по UTC-полуночи и даёт «вчерашний» день для клиник восточнее UTC.
+ * Здесь сравниваются календарные даты в часовом поясе клиники, DST-безопасно.
+ */
 export function calculateDaysDifference(startDateIso: string, endDateIso: string): number {
-	const start = new Date(startDateIso).getTime();
-	const end = new Date(endDateIso).getTime();
-	if (isNaN(start) || isNaN(end)) return 0;
-	return Math.max(0, Math.floor((end - start) / (1000 * 60 * 60 * 24)));
+	if (!startDateIso || !endDateIso) return 0;
+	const startMs = new Date(startDateIso).getTime();
+	const endMs = new Date(endDateIso).getTime();
+	if (Number.isNaN(startMs) || Number.isNaN(endMs)) return 0;
+	const startYmd = formatDateIsoInTimeZone(startMs, DEFAULT_CLINIC_TIMEZONE);
+	const endYmd = formatDateIsoInTimeZone(endMs, DEFAULT_CLINIC_TIMEZONE);
+	const startUtcMs = Date.parse(`${startYmd}T00:00:00Z`);
+	const endUtcMs = Date.parse(`${endYmd}T00:00:00Z`);
+	return Math.max(0, Math.round((endUtcMs - startUtcMs) / (1000 * 60 * 60 * 24)));
 }
 
 /**

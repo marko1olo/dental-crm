@@ -5,6 +5,7 @@ import type {
 	MigrationReconciliationReport,
 } from "@dental/shared";
 import {
+	escapeHtml,
 	formatKopecksRu,
 	kopecksToNumericString,
 	migrationEntityKindTitles,
@@ -27,14 +28,6 @@ export function rublesFromKopecks(kopecks: number | bigint): number {
 		return Number(`${neg ? "-" : ""}${whole}.${frac}`);
 	}
 	return Number(kopecksToNumericString(toExactKopecks(Math.round(kopecks))));
-}
-
-function escapeHtml(value: string): string {
-	return value
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;");
 }
 
 export function formatBigIntKopecksRu(kopecksRaw: string): string {

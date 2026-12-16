@@ -14,6 +14,8 @@ import { Check, Eye, HardDrive, X, Zap, CreditCard } from "lucide-react";
 import { useVisiographHotFolder } from "../../hooks/useVisiographHotFolder";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { DenteButton } from "../ui";
+import { FALLBACK_RVG_RUB } from "./radiologyPriceFallback";
+import { resolveRadiologyPrice } from "./radiologyPriceSource";
 
 export interface VisiographHotFolderToastProps {
 	readonly className?: string;
@@ -53,14 +55,17 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 		if (onOpenedViewer) onOpenedViewer();
 	};
 
-	// 1-Клик добавление снимка в кассовый чек
+	// 1-Клик добавление снимка в кассовый чек.
+	// FALLBACK_UNTIL_PRICEBOOK: цена снимка — из прайс-листа PG18 по A06.07.007,
+	// фолбэк 450 ₽ — в radiologyPriceFallback.ts. Копейки — через money.ts (ROT-030).
+	const rvgPrice = resolveRadiologyPrice("A06.07.007", FALLBACK_RVG_RUB);
 	const handleAddToInvoice = () => {
 		setIsBilled(true);
 		if (typeof window !== "undefined") {
 			emitClinicEvent("cashbox:add-service", {
 						title: `Прицельный снимок визиографа (зуб ${targetTooth})`,
-						amountRub: 450,
-						amountKopecks: 45000,
+						amountRub: rvgPrice.priceRub,
+						amountKopecks: rvgPrice.priceKopecks,
 						tooth: targetTooth,
 						modality: "rvg",
 					});

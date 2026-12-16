@@ -87,7 +87,7 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 	return (
 		<div
 			data-testid="consultation-top-toolbar"
-			className="flex items-center justify-between px-3 py-1 bg-[#070b14] border-b border-[#1e293b] text-xs h-9 min-h-[34px] max-h-[36px] shrink-0 select-none"
+			className="flex items-center justify-between px-3 py-1 bg-[var(--paper,#0f172a)] border-b border-[var(--line,#1e293b)] text-xs h-9 min-h-[34px] max-h-[36px] shrink-0 select-none"
 		>
 			{/* Left: Brand Badge, Mode Switcher, Telemetry & Active Viewport Switcher */}
 			<div className="flex items-center gap-2">

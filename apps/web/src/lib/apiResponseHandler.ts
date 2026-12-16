@@ -513,16 +513,15 @@ export function isDashboardPayload(value: unknown): value is Dashboard {
 	return true;
 }
 
+/**
+ * Validates and parses a successful JSON response against an explicit contract validator.
+ * There is deliberately NO validator-less path: an unchecked `res.json() as Promise<T>`
+ * blind cast on I/O is banned (8be/8bi) — every caller must supply a Zod schema or type guard.
+ */
 export async function handleApiResponse<T>(
 	res: Response,
-	fallbackMessage = "Ошибка выполнения запроса",
-	validator?: JsonValidator<T>,
+	fallbackMessage: string,
+	validator: JsonValidator<T>,
 ): Promise<T> {
-	if (validator) {
-		return parseJsonEnvelope(res, validator, fallbackMessage);
-	}
-	if (!res.ok) {
-		throw await buildHttpResponseError(res, fallbackMessage);
-	}
-	return res.json() as Promise<T>;
+	return parseJsonResponse(res, validator, fallbackMessage, { unwrapEnvelope: false });
 }

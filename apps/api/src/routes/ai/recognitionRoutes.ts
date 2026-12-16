@@ -3,6 +3,7 @@
  * @description Fastify routes for AI radiographic & clinical recognition jobs.
  */
 
+import { safeLogError } from "../../observability/logger.js";
 import {
 	aiRecognitionJobResponseSchema,
 	aiRecognitionJobSchema,
@@ -62,7 +63,7 @@ export async function registerRecognitionRoutes(app: FastifyInstance): Promise<v
 					.array(aiRecognitionJobSchema)
 					.parse(await listAiRecognitionJobsFromDb(orgId));
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при получении списка задач распознавания ИИ.",
@@ -138,7 +139,7 @@ export async function registerRecognitionRoutes(app: FastifyInstance): Promise<v
 					.code(201)
 					.send(aiRecognitionJobResponseSchema.parse({ job }));
 			} catch (error: unknown) {
-				request.log.error(error);
+				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при создании задачи распознавания снимка.",

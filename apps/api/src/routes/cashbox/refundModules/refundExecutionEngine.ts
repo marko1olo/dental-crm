@@ -513,7 +513,7 @@ export async function executeCashRefundTransaction(
 						operationType: "income_return",
 						...(refundedItemIds && refundedItemIds.length > 0 ? { refundedItemIds: [...refundedItemIds] } : {}),
 					},
-					payerFullName: resolvedCashierName,
+					payerFullName: effectivePayment?.payerFullName ?? null,
 					note: (() => {
 						const baseNote =
 							reasonText ||
@@ -601,6 +601,9 @@ export async function executeCashRefundTransaction(
 			const origKop = origFlow.absKopecks;
 			if (origKop > 0n) {
 				const refTag = `[ref:${effectivePayment.id}]`;
+				// Relational link first (parentPaymentId is written on every refund row);
+				// the note tag stays only as a legacy fallback for refunds created before
+				// the column was populated — the note is free text and users can edit it.
 				const linkedRefundRows = await tx
 					.select({
 						amountKopecks: payments.amountKopecks,
@@ -609,7 +612,10 @@ export async function executeCashRefundTransaction(
 					.where(
 						and(
 							eq(payments.organizationId, orgId),
-							sql`${payments.note} like ${`%${refTag}%`}`,
+							or(
+								eq(payments.parentPaymentId, effectivePayment.id),
+								sql`${payments.note} like ${`%${refTag}%`}`,
+							),
 						),
 					);
 				let cumulativeRefundKop = 0n;

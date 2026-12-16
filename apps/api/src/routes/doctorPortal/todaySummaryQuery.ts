@@ -18,6 +18,10 @@ import {
 	isNotSandboxTreatmentPlanSql,
 } from "../../services/finance/trainingSandboxIsolation.js";
 import { fetchDoctorPayrollDataset } from "../doctorPayrollDbQueries.js";
+import {
+	resolveClinicTimeZone,
+	resolvePeriodDateBoundsInTimeZone,
+} from "../payrollModules/payrollTypesAndQueries.js";
 
 const PLANNED_APPOINTMENT_STATUSES = new Set([
 	"planned",
@@ -70,8 +74,15 @@ export async function computeDoctorTodayEarningsInTx(
 ): Promise<ComputeDoctorTodayEarningsResult> {
 	const { tx, organizationId, doctorId, dateIso, visitIdForDelta } = params;
 	const dayStr = dateIso.slice(0, 10);
-	const fromDate = new Date(`${dayStr}T00:00:00.000Z`);
-	const toDate = new Date(`${dayStr}T23:59:59.999Z`);
+	// Канон дат (мандат 8bm/досье S05-D1): «сегодня» — календарный день в
+	// таймзоне клиники, а не UTC-полуночье. Границы суток строятся по оффсету
+	// зоны, иначе приёмы утра/вечера съезжают в соседний день.
+	const clinicTimeZone = await resolveClinicTimeZone(tx, organizationId);
+	const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(
+		dayStr,
+		dayStr,
+		clinicTimeZone,
+	);
 	const defaultPercent = DEFAULT_CATEGORY_COMMISSION_PERCENT.therapy ?? 25;
 
 	const [commRecords, pricelistRows, dataset, todayAppointments] =

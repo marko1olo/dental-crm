@@ -297,7 +297,7 @@ export async function register(app: FastifyInstance) {
 				// Off-TX disk snapshot read (Mandate 8bo: zero sync file I/O inside PG TX)
 				let stampedHtmlToWrite: string | null = null;
 				if (doc.status === "issued" && doc.issuedSnapshotSha256) {
-					const snapshotHtml = readIssuedDocumentSnapshot(doc);
+					const snapshotHtml = await readIssuedDocumentSnapshot(doc);
 					if (snapshotHtml) {
 						const validFrom =
 							parsedBody.data.validFrom ??

@@ -67,7 +67,7 @@ export const ConsultationViewportPane: React.FC<ConsultationViewportPaneProps> =
 				borderRadius: "8px",
 				overflow: "hidden",
 				backgroundColor: "#070b14",
-				border: isActive ? "3px solid #00C853" : "1px solid #1e293b",
+				border: isActive ? "3px solid var(--teal, #0d9488)" : "1px solid var(--line, #1e293b)",
 				boxShadow: isActive ? "0 0 16px rgba(0, 200, 83, 0.4)" : "none",
 			}}
 			className={`viewport-${slot} flex flex-col transition-all duration-150`}

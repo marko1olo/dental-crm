@@ -223,7 +223,7 @@ export async function register(app: FastifyInstance) {
 				document.signatureAttestation &&
 				documentHasIssuedArchiveMetadata(document)
 			) {
-				const issuedSnapshot = readIssuedDocumentSnapshot(document);
+				const issuedSnapshot = await readIssuedDocumentSnapshot(document);
 				if (issuedSnapshot) {
 					try {
 						const frozen = await freezeDocumentPdfOffTx({
@@ -451,7 +451,7 @@ export async function register(app: FastifyInstance) {
 				if (!documentHasIssuedArchiveMetadata(document)) {
 					return reply.code(409).send(apiError(issuedArchiveIntegrityError));
 				}
-				const issuedSnapshot = readIssuedDocumentSnapshot(document);
+				const issuedSnapshot = await readIssuedDocumentSnapshot(document);
 				if (!issuedSnapshot) {
 					return reply
 						.code(409)

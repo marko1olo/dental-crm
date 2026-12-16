@@ -266,8 +266,8 @@ export async function inspectZipForDicom(
 		return {
 			isDicomArchive: true,
 			studyInstanceUid,
-			seriesInstanceUid: metadata?.seriesInstanceUid,
-			sopInstanceUid: metadata?.sopInstanceUid,
+			seriesInstanceUid: metadata?.seriesInstanceUid ?? undefined,
+			sopInstanceUid: metadata?.sopInstanceUid ?? undefined,
 			patientName: metadata?.patientFullName ?? null,
 			patientId: metadata?.patientChartNumber ?? null,
 			patientBirthDate: metadata?.patientBirthDate ?? null,

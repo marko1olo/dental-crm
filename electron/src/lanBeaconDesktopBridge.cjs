@@ -42,6 +42,29 @@ const VIRTUAL_ADAPTER_PATTERNS = [
 	/utun/i,
 ];
 
+/**
+ * Allowlist for PHI-bearing upload targets (migration NDJSON ingest):
+ * only loopback or RFC 1918 private IPv4 hosts — a compromised renderer must not
+ * be able to point patient-data streams at an arbitrary external host.
+ */
+function isLoopbackOrPrivateUrl(rawUrl) {
+	if (typeof rawUrl !== "string" || rawUrl.length === 0 || rawUrl.length > 2048) return false;
+	let url;
+	try {
+		url = new URL(rawUrl);
+	} catch {
+		return false;
+	}
+	if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+	if (url.username || url.password) return false;
+	const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+	if (host === "localhost" || host.endsWith(".localhost")) return true;
+	if (host === "::1" || host === "::") return true;
+	if (/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+	if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return isPrivateIpv4(host);
+	return false;
+}
+
 function isPrivateIpv4(ip) {
 	if (!ip || typeof ip !== "string") return false;
 	const parts = ip.split(".").map((seg) => Number.parseInt(seg, 10));
@@ -285,6 +308,7 @@ module.exports = {
 	CANONICAL_LAN_MDNS_HOST,
 	CANONICAL_LAN_DNS_SUFFIX,
 	isPrivateIpv4,
+	isLoopbackOrPrivateUrl,
 	getLocalPhysicalLanAddresses,
 	resolveConfiguredClinicServerUrl,
 	probeClinicDiscoveryEndpoint,

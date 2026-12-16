@@ -22,7 +22,7 @@ const {
 	detectHardwareVendorFromPath,
 } = require("./dentalHardwareCatalog.cjs");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
-const { isPrivateIpv4 } = require("./lanBeaconDesktopBridge.cjs");
+const { isLoopbackOrPrivateUrl, isPrivateIpv4 } = require("./lanBeaconDesktopBridge.cjs");
 const {
 	clampBatchSize,
 	probeGenericSqlViaAdapter,
@@ -37,6 +37,9 @@ const MAX_DISCOVERY_TIMEOUT_MS = 8000;
 const DEFAULT_DISCOVERY_TIMEOUT_MS = 7500;
 const TCP_PROBE_TIMEOUT_MS = 250;
 const ODATA_PROBE_TIMEOUT_MS = 800;
+
+/** sqlcmd -S allowlist: `(localdb)\Name`, `HOST\INSTANCE` or `host,port`. Mirrors ipcSchemas sqlServerInstance. */
+const SQL_SERVER_INSTANCE_RE = /^(\(localdb\)\\[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+(?:\\[A-Za-z0-9_.-]+)?(?:,\d+)?)$/;
 
 const DEFAULT_DISCOVERY_PORTS = [1433, 3050, 5432, 3306, 80, 443, 8080];
 
@@ -448,6 +451,11 @@ async function restoreBakLocalDb(params = {}, deps = {}) {
 	}
 
 	const serverInstance = String(params.serverInstance || "(localdb)\\MSSQLLocalDB").trim();
+	// why: -S reaches sqlcmd verbatim; without a shape allowlist the renderer could
+	// point the restore at an arbitrary remote host:port.
+	if (!SQL_SERVER_INSTANCE_RE.test(serverInstance)) {
+		return { ok: false, error: "Недопустимый формат serverInstance.", cleanedUp: true };
+	}
 	const tempDbName = `dente_mig_tmp_${crypto.randomBytes(6).toString("hex")}`;
 	const tempWorkDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "dente-bak-localdb-"));
 	const execFn = deps.execFileFn || execFileAsync;
@@ -593,6 +601,11 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 	if (!outputDir) {
 		return { ok: false, error: "Не указан каталог outputDir для выгрузки NDJSON.", files: [] };
 	}
+	// why: the renderer supplies ingestUrl; without this guard a compromised renderer
+	// can stream the full patient-data NDJSON dump (with auth token) to an external host.
+	if (params.ingestUrl && !isLoopbackOrPrivateUrl(String(params.ingestUrl))) {
+		return { ok: false, error: "ingestUrl допускает только loopback или приватные хосты.", files: [] };
+	}
 	await fs.promises.mkdir(outputDir, { recursive: true });
 
 	const batchSize = clampBatchSize(params.batchSize);
@@ -606,8 +619,11 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 			tempFdbDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "dente-fbk-"));
 			const tempFdbPath = path.join(tempFdbDir, "restored_ro.fdb");
 			const gbakBin = params.gbakPath || "gbak";
-			const gbakArgs = ["-c", "-user", params.user || "SYSDBA", "-password", params.password || "masterkey", params.fbkPath, tempFdbPath];
-			await execFn(gbakBin, gbakArgs, { timeout: 60_000, windowsHide: true });
+			// why: Firebird reads ISC_PASSWORD from the environment, keeping the
+			// credential out of argv where any local user could see it via ps/Process Explorer.
+			const gbakEnv = params.password ? { ...process.env, ISC_PASSWORD: params.password } : { ...process.env };
+			const gbakArgs = ["-c", "-user", params.user || "SYSDBA", params.fbkPath, tempFdbPath];
+			await execFn(gbakBin, gbakArgs, { timeout: 60_000, windowsHide: true, env: gbakEnv });
 			effectiveParams = { ...effectiveParams, filePath: tempFdbPath };
 		}
 

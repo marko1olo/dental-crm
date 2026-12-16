@@ -77,7 +77,7 @@ describe("apiResponseHandler ValidationError & fieldErrors bridge", () => {
 
 		let caught: unknown = null;
 		try {
-			await handleApiResponse(res, "Ошибка проверки");
+			await handleApiResponse(res, "Ошибка проверки", z.object({}).passthrough());
 		} catch (err: unknown) {
 			caught = err;
 		}

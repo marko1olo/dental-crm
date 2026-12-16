@@ -7,6 +7,12 @@ import type { PgTable } from "drizzle-orm/pg-core";
 
 const logger = createApiLogger("domainStateHydration");
 
+/**
+ * Потолок строк одного среза гидратации (без LIMIT запрос читал всю таблицу
+ * арендатора в память). Превышение фиксируется в отчёте, не молчит.
+ */
+const HYDRATION_SLICE_LIMIT = 5000;
+
 export function iso(value: Date | string | null | undefined): string | null {
 	if (!value) return null;
 	if (value instanceof Date)
@@ -146,18 +152,33 @@ export async function selectByOrganization(
 	externalTx?: TenantDb,
 ): Promise<unknown[]> {
 	try {
-		if (externalTx) {
-			return await externalTx
-				.select()
-				.from(table)
-				.where(eq(table.organizationId, organizationId));
+		// LIMIT 5000 на срез: без него билд дашборда тянет ВСЮ таблицу арендатора
+		// в RAM (15 таблиц на каждый билд). Потолок высокий — рабочие клиники
+		// до него не доходят; при упоре в лимит пишем предупреждение в отчёт
+		// гидратации, чтобы усечение не было тихим.
+		const rows = externalTx
+			? await externalTx
+					.select()
+					.from(table)
+					.where(eq(table.organizationId, organizationId))
+					.limit(HYDRATION_SLICE_LIMIT)
+			: await withTenantReadCtx(organizationId, async (tx) =>
+					tx
+						.select()
+						.from(table)
+						.where(eq(table.organizationId, organizationId))
+						.limit(HYDRATION_SLICE_LIMIT),
+			);
+		if (rows.length === HYDRATION_SLICE_LIMIT) {
+			report.warnings.push(
+				`${label}: срез прочитан до потолка ${HYDRATION_SLICE_LIMIT} строк — часть данных могла не попасть в состояние.`,
+			);
+			logger.warn(
+				{ slice: label, organizationId, limit: HYDRATION_SLICE_LIMIT },
+				"Срез гидратации упёрся в LIMIT — усечение не тихое",
+			);
 		}
-		return await withTenantReadCtx(organizationId, async (tx) =>
-			tx
-				.select()
-				.from(table)
-				.where(eq(table.organizationId, organizationId)),
-		);
+		return rows;
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		report.unavailable.push({ slice: label, message });

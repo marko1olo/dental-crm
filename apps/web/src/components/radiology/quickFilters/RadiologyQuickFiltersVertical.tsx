@@ -24,9 +24,9 @@ export function RadiologyQuickFiltersVertical({
 	return (
 		<div
 			data-testid="radiology-quick-filters-panel"
-			className={`radiology-quick-filters-vertical flex flex-col gap-2 p-2.5 bg-[#0b1320] border border-[#1e293b] rounded-lg text-xs select-none w-56 ${className}`}
+			className={`radiology-quick-filters-vertical flex flex-col gap-2 p-2.5 bg-[var(--paper,#0f172a)] border border-[var(--line,#1e293b)] rounded-lg text-xs select-none w-56 ${className}`}
 		>
-			<div className="flex items-center justify-between pb-1.5 border-b border-[#1e293b]">
+			<div className="flex items-center justify-between pb-1.5 border-b border-[var(--line,#1e293b)]">
 				<span className="font-bold text-slate-200 text-[11px] flex items-center gap-1.5">
 					<Sliders size={13} className="text-[#00C853]" />
 					Управление окнами
@@ -96,7 +96,7 @@ export function RadiologyQuickFiltersVertical({
 				onClick={onReset}
 				disabled={disabled || !isAnyActive}
 				className={`mt-2 w-full font-semibold text-xs border gap-1.5 ${
-					isAnyActive ? "bg-[#1e293b] hover:bg-[#334155] border-[#475569] text-slate-200" : "bg-[#0f172a] border-[#1e293b] text-slate-500"
+					isAnyActive ? "bg-[var(--paper-soft,#1e293b)] hover:bg-[var(--paper-strong,#0f172a)] border-[var(--line,#475569)] text-[var(--ink,#c9d1d9)]" : "bg-[var(--paper,#0f172a)] border-[var(--line,#1e293b)] text-[var(--muted,#94a3b8)]"
 				}`}
 				data-testid="quick-filter-reset"
 				leftIcon={<RotateCcw size={12} className="shrink-0" />}

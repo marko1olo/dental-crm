@@ -13,7 +13,8 @@ import {
 	evaluateWarehouseOverdraft,
 } from "@dental/shared";
 import { CANONICAL_IMPLANT_SYSTEMS } from "../implants/implantCatalogData";
-import { DEFAULT_CANONICAL_IMPLANT_STOCK } from "../implants/implantQuickPresets";
+import { getDefaultCanonicalImplantStock } from "../implants/implantQuickPresets";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
 	quickDeductSurgicalMaterials,
 	type QuickDeductSurgicalMaterialsParams,
@@ -140,18 +141,26 @@ export const ANKYLOS_SURGERY_SPEC: SurgeryImplantSystemSpec = {
 	patientPriceKopecks: 5500000n,
 };
 
-export const SURGERY_IMPLANT_SYSTEMS: readonly SurgeryImplantSystemSpec[] = [
-	...Object.values(CANONICAL_IMPLANT_SYSTEMS).map((sys) => {
+/**
+ * Мандат 8bi: спецификации систем с демо-гейтом на fabricated лоты/штрихкоды/сроки.
+ * Функция (не константа): демо-гейт isDemoShowcaseMode() вычисляется на момент вызова.
+ * В боевом режиме lotNumber/serialNumber/expirationDate — пустые честные значения.
+ */
+export function getSurgeryImplantSystems(): readonly SurgeryImplantSystemSpec[] {
+	return [
+		...Object.values(CANONICAL_IMPLANT_SYSTEMS).map((sys) => {
 		const id = sys.id;
 		const brandName = sys.brandName;
 
-		const stockItem = DEFAULT_CANONICAL_IMPLANT_STOCK.find((item) =>
+		// Мандат 8bi: fabricated лоты/штрихкоды/сроки — только в демо-витрине; в бою — пустые честные значения
+		const isDemo = isDemoShowcaseMode();
+		const stockItem = getDefaultCanonicalImplantStock().find((item) =>
 			item.name.toLowerCase().includes(brandName.toLowerCase()) ||
 			item.id.toLowerCase().includes(id.toLowerCase()),
 		);
-		const lotNumber = stockItem?.lotNumber || `LOT-${id.slice(0, 3).toUpperCase()}-2024`;
-		const serialNumber = stockItem?.barcode ? stockItem.barcode.slice(-9) : `SN-${id.slice(0, 3).toUpperCase()}-01`;
-		const expirationDate = stockItem?.expirationDate || "2029-12-31";
+		const lotNumber = stockItem?.lotNumber || (isDemo ? `LOT-${id.slice(0, 3).toUpperCase()}-2024` : "");
+		const serialNumber = stockItem?.barcode ? stockItem.barcode.slice(-9) : (isDemo ? `SN-${id.slice(0, 3).toUpperCase()}-01` : "");
+		const expirationDate = stockItem?.expirationDate || (isDemo ? "2029-12-31" : "");
 		const unitCostRub = kopecksToRubles(sys.implantCostKopecks);
 
 		return {
@@ -178,35 +187,42 @@ export const SURGERY_IMPLANT_SYSTEMS: readonly SurgeryImplantSystemSpec[] = [
 			patientPriceKopecks: sys.patientPriceKopecks,
 		};
 	}),
-	...(Object.values(CANONICAL_IMPLANT_SYSTEMS).some((sys) => sys.id === "ankylos") ? [] : [ANKYLOS_SURGERY_SPEC]),
-];
+		...(Object.values(CANONICAL_IMPLANT_SYSTEMS).some((sys) => sys.id === "ankylos") ? [] : [ANKYLOS_SURGERY_SPEC]),
+	];
+}
 
-export const SURGERY_DEFAULT_BATCHES: readonly SurgeryWarehouseBatchItem[] = DEFAULT_CANONICAL_IMPLANT_STOCK.map((item) => {
-	const match = item.name.match(/Ø(\d+(?:\.\d+)?)[xх](\d+(?:\.\d+)?)мм/i);
-	const diameterMm = match?.[1] ? parseFloat(match[1]) : 4.0;
-	const lengthMm = match?.[2] ? parseFloat(match[2]) : 10.0;
-	let brand = "Корейская конусная система 11° SLA";
-	let model = "SLA";
-	if (item.name.includes("Straumann")) { brand = "Премиальная конусная система активного типа"; model = "Active SLA"; }
-	else if (item.name.includes("Nobel")) { brand = "Кортикальная система с микрорезьбой"; model = "Parallel CC"; }
-	else if (item.name.includes("Dentium")) { brand = "Система с конусным переключением платформ"; model = "Conical SLA"; }
-	else if (item.name.includes("Ankylos")) { brand = "Конусная система с субкрестальной посадкой 5.7°"; model = "TissueCare"; }
-	else if (item.name.includes("Astra")) { brand = "Коническая система с микрорезьбой шейки (EV)"; model = "EV"; }
-	else if (item.name.includes("AnyRidge")) { brand = "Система с самонарезающей резьбой"; model = "AnyRidge"; }
+/**
+ * Мандат 8bi: дефолтные складские партии имплантов — демо-витрина за isDemoShowcaseMode().
+ * В боевом режиме — пустой список и честное пустое состояние UI (данные приходят из API склада).
+ */
+export function getSurgeryDefaultBatches(): readonly SurgeryWarehouseBatchItem[] {
+	return getDefaultCanonicalImplantStock().map((item) => {
+		const match = item.name.match(/Ø(\d+(?:\.\d+)?)[xх](\d+(?:\.\d+)?)мм/i);
+		const diameterMm = match?.[1] ? parseFloat(match[1]) : 4.0;
+		const lengthMm = match?.[2] ? parseFloat(match[2]) : 10.0;
+		let brand = "Корейская конусная система 11° SLA";
+		let model = "SLA";
+		if (item.name.includes("Straumann")) { brand = "Премиальная конусная система активного типа"; model = "Active SLA"; }
+		else if (item.name.includes("Nobel")) { brand = "Кортикальная система с микрорезьбой"; model = "Parallel CC"; }
+		else if (item.name.includes("Dentium")) { brand = "Система с конусным переключением платформ"; model = "Conical SLA"; }
+		else if (item.name.includes("Ankylos")) { brand = "Конусная система с субкрестальной посадкой 5.7°"; model = "TissueCare"; }
+		else if (item.name.includes("Astra")) { brand = "Коническая система с микрорезьбой шейки (EV)"; model = "EV"; }
+		else if (item.name.includes("AnyRidge")) { brand = "Система с самонарезающей резьбой"; model = "AnyRidge"; }
 
-	return {
-		id: item.id,
-		brand,
-		model,
-		sku: item.sku || "IMP-SKU",
-		lotNumber: item.lotNumber || "24LOT-01",
-		serialNumber: item.barcode ? item.barcode.slice(-9) : "SN-00100",
-		diameterMm,
-		lengthMm,
-		availableQuantity: Math.round(parseFloat(item.stockQuantity || "5")),
-		expirationDate: item.expirationDate || "2029-12-31",
-	};
-});
+		return {
+			id: item.id,
+			brand,
+			model,
+			sku: item.sku || "IMP-SKU",
+			lotNumber: item.lotNumber || "24LOT-01",
+			serialNumber: item.barcode ? item.barcode.slice(-9) : "SN-00100",
+			diameterMm,
+			lengthMm,
+			availableQuantity: Math.round(parseFloat(item.stockQuantity || "5")),
+			expirationDate: item.expirationDate || "2029-12-31",
+		};
+	});
+}
 export const SURGERY_GRAFT_CATALOG = [
 	{ id: "graft-xeno-05", name: "Ксеногенный гранулят 0.5 см³", unitPriceRub: 8500 },
 	{ id: "graft-xeno-10", name: "Ксеногенный гранулят 1.0 см³", unitPriceRub: 14200 },
@@ -300,7 +316,7 @@ const FALLBACK_IMPLANT_SYSTEM: SurgeryImplantSystemSpec = {
 export function findImplantSystemById(id: string): SurgeryImplantSystemSpec | null {
 	const target = id.toLowerCase().trim();
 	if (!target) return null;
-	const found = SURGERY_IMPLANT_SYSTEMS.find(
+	const found = getSurgeryImplantSystems().find(
 		(s) =>
 			s.id.toLowerCase() === target ||
 			s.brandName.toLowerCase() === target ||
@@ -318,7 +334,7 @@ export function findImplantSystemById(id: string): SurgeryImplantSystemSpec | nu
 }
 
 export function getImplantSystemById(id: string): SurgeryImplantSystemSpec {
-	return findImplantSystemById(id) ?? SURGERY_IMPLANT_SYSTEMS[0] ?? FALLBACK_IMPLANT_SYSTEM;
+	return findImplantSystemById(id) ?? getSurgeryImplantSystems()[0] ?? FALLBACK_IMPLANT_SYSTEM;
 }
 
 export function computeOsteointegrationExpectedDate(dateIso = new Date().toISOString(), toothFdi = 46): string {

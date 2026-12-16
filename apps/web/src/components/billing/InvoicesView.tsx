@@ -6,7 +6,7 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, rublesToKopecks } from "@dental/shared";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { useMemoryLeakGuard } from "../../hooks/useMemoryLeakGuard.js";
 import { useAppStore } from "../../store/appStore.js";
@@ -132,12 +132,15 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 				}),
 				body: JSON.stringify({
 					patientId,
-					totalAmountRub: finalAmount,
+					// Канон 8bm (ROT-030, S41 D-01): через границу I/O деньги уходят только
+					// целыми копейками — сервер (createInvoiceHandler) отдаёт им приоритет
+					// перед float-рублёвым фолбэком.
+					totalAmountKopecks: rublesToKopecks(finalAmount),
 					status: "issued",
 					items: [
 						{
 							title: p.serviceName || "Стоматологический прием",
-							priceRub: finalAmount,
+							priceKopecks: rublesToKopecks(finalAmount),
 							quantity: 1,
 						},
 					],
