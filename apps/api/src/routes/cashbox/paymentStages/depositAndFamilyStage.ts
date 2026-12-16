@@ -46,6 +46,10 @@ export async function processDepositAndFamilyStage(
 		patientName,
 	} = ctx;
 
+	// [S12-02] id unallocated-tagging, созданного этим же платежом выше: гард обязан
+	// считать доступный аванс БЕЗ него, иначе депозит оплачивает сам себя
+	let selfTopupTaggingId: string | null = null;
+
 	// 1. Пополнение депозита при isAdvanceDeposit === true
 	if (body.isAdvanceDeposit === true) {
 		if (body.familyGroupId) {
@@ -88,15 +92,28 @@ export async function processDepositAndFamilyStage(
 				});
 			});
 		} else if (resolvedPatientId) {
-			await tx.insert(advanceDepositTaggings).values({
-				organizationId: orgId,
-				patientId: resolvedPatientId,
-				patientName: patientRow?.fullName || patientName,
-				depositAmountKopecks: BigInt(totalKopecks),
-				taggedTargetType: "patient_deposit",
-				taggedTargetName: body.note?.trim() || "Внесение авансового депозита",
-				allocationStatus: "unallocated",
-			});
+			// [S12-02] Клэмп (образец — advanceDebitOp.ts): если этим же платежом часть
+			// суммы уходит на списание с депозита (requiredDepositKopecks), в unallocated
+			// пополнение попадает только остаток — иначе депозит оплатил бы сам себя.
+			const topupKopecks =
+				totalKopecks > requiredDepositKopecks
+					? totalKopecks - requiredDepositKopecks
+					: 0n;
+			if (topupKopecks > 0n) {
+				const [insertedTagging] = await tx
+					.insert(advanceDepositTaggings)
+					.values({
+						organizationId: orgId,
+						patientId: resolvedPatientId,
+						patientName: patientRow?.fullName || patientName,
+						depositAmountKopecks: topupKopecks,
+						taggedTargetType: "patient_deposit",
+						taggedTargetName: body.note?.trim() || "Внесение авансового депозита",
+						allocationStatus: "unallocated",
+					})
+					.returning({ id: advanceDepositTaggings.id });
+				selfTopupTaggingId = insertedTagging?.id ?? null;
+			}
 		}
 	}
 
@@ -124,7 +141,7 @@ export async function processDepositAndFamilyStage(
 			explicitFamilySplit;
 
 		// Сначала проверяем личные размеченные авансы пациента (P0-2: личный депозит не перехватывается семейным пулом)
-		const preloadAdvanceRows = isExplicitFamilyTarget
+		const lockedAdvanceRows = isExplicitFamilyTarget
 			? []
 			: await tx
 					.select()
@@ -147,6 +164,12 @@ export async function processDepositAndFamilyStage(
 					)
 					.orderBy(asc(advanceDepositTaggings.id))
 					.for("update");
+
+		// [S12-02] Гард считает available без только что созданного unallocated-tagging:
+		// он ещё не «деньги пациента», пока не списана его депозитная часть платежа
+		const preloadAdvanceRows = selfTopupTaggingId
+			? lockedAdvanceRows.filter((adv) => adv.id !== selfTopupTaggingId)
+			: lockedAdvanceRows;
 
 		let preloadAdvanceTotalKop = 0n;
 		for (const adv of preloadAdvanceRows) {
