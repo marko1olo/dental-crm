@@ -20,7 +20,7 @@
 ## База данных и миграции
 
 - Схемы описаны в `src/db/schema/` (**105** файлов, **323** таблицы Drizzle / **324** таблицы PG18, **5 081** колонка, **49** enum).
-- Активные SQL-миграции находятся в `drizzle/` (**29** актуальных `.sql`-файлов от `0000_canonical_baseline.sql` до `0346_restrict_remaining_clinical_finance_fk.sql`, плюс `meta/` и `_archive/`). Подробности — в [drizzle/README.md](drizzle/README.md).
+- Активные SQL-миграции находятся в `drizzle/` (**30** актуальных `.sql`-файлов от `0000_canonical_baseline.sql` до `0347_payroll_statement_carry_over_columns.sql`, плюс `meta/` и `_archive/`; вершину очереди проверяйте `ls drizzle/*.sql | sort | tail -1`). Подробности — в [drizzle/README.md](drizzle/README.md).
 - Денежные суммы и расчёты ведутся в целых копейках (`BIGINT`) через единые хелперы из `@dental/shared`.
 
 ---
@@ -48,7 +48,7 @@ npm run build -w @dental/api
 npm run db:migrate
 
 # Проверка типов и тесты пакета
-npm run typecheck:api
+npm run typecheck -w @dental/api
 npm run test -w @dental/api
 ```
 
