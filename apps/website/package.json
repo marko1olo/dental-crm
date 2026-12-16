@@ -11,5 +11,5 @@
 		"test": "node --max-old-space-size=1024 --test-timeout=10000 --import tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\""
 	},
 	"description": "DENTE Dental CRM — Public Product Website & Self-Service GTM Funnel (Horizon G2)",
-	"license": "MIT"
+	"license": "SEE LICENSE IN LICENSE.md"
 }
