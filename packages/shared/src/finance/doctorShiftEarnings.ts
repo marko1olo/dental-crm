@@ -32,7 +32,11 @@ import {
 	type DoctorShiftAppointment,
 	type DoctorShiftServiceItem,
 } from "../doctor-portal/doctorShiftEngine.js";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../time/clinicTime.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+} from "../time/clinicTime.js";
 
 export interface ChairsidePatientEarningsItem {
 	readonly appointmentId: string;
@@ -92,7 +96,12 @@ export interface CalculateChairsideShiftEarningsInput {
 	readonly appointments: readonly DoctorShiftAppointment[];
 	readonly doctorId?: string | undefined;
 	readonly doctorName?: string | undefined;
+	/** Канонический ключ дня смены YYYY-MM-DD (или полный ISO-момент — берётся его клиник-день). */
 	readonly shiftDateIso?: string | undefined;
+	/** IANA-таймзона клиники: дни смены и приёмов извлекаются в ней, а не из UTC-компонент ISO. */
+	readonly timeZone?: string | undefined;
+	/** Точка отсчёта «сегодня» для дефолта смены (инжектится тестами). */
+	readonly now?: Date | undefined;
 	readonly defaultCommissionPercent?: number | undefined;
 	readonly categoryRates?: Record<string, number> | undefined;
 }
@@ -104,9 +113,11 @@ export function calculateChairsideShiftEarnings(
 	input: CalculateChairsideShiftEarningsInput,
 ): ChairsideShiftEarningsSummary {
 	const zeroKop = toExactKopecks(0);
+	// День смены — в клиник-таймзоне (C4/S17-02): полный ISO-момент даёт свой локальный день,
+	// а без shiftDateIso «сегодня» берётся в timeZone клиники (по умолчанию — Moscow SSOT, S17-03).
 	const shiftDate = input.shiftDateIso
-		? (input.shiftDateIso.split("T")[0] ?? input.shiftDateIso.slice(0, 10))
-		: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+		? formatDateIsoInTimeZone(input.shiftDateIso, input.timeZone)
+		: formatDateIsoInTimeZone(input.now ?? new Date(), input.timeZone ?? DEFAULT_CLINIC_TIMEZONE);
 	const defaultCommission = input.defaultCommissionPercent ?? 25;
 
 	const targetDocId = input.doctorId?.trim();
@@ -116,7 +127,9 @@ export function calculateChairsideShiftEarnings(
 		if (targetDocId && apt.doctorId && apt.doctorId !== targetDocId) {
 			return false;
 		}
-		const aptDate = (apt.startsAtIso || "").split("T")[0];
+		const aptDate = apt.startsAtIso
+			? formatDateIsoInTimeZone(apt.startsAtIso, input.timeZone)
+			: "";
 		if (aptDate && aptDate !== shiftDate) {
 			return false;
 		}

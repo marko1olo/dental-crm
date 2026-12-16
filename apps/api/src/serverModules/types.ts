@@ -1,5 +1,3 @@
-import type { RateLimitRule } from "../security/rateLimit.js";
-
 /**
  * Опция маршрута, снимающая автоматическую обёртку обработчика в withTenantCtx.
  *
@@ -26,11 +24,6 @@ declare module "fastify" {
 		 * базе завершены до первого байта тела.
 		 */
 		tenantTxSelfManaged?: boolean;
-		/**
-		 * Персональное правило ограничения частоты для маршрута; false отключает
-		 * ограничение. Читается в security/rateLimit.ts (resolveRule).
-		 */
-		rateLimit?: RateLimitRule | false;
 	}
 }
 

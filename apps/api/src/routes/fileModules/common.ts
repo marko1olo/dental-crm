@@ -2,13 +2,6 @@ import path from "node:path";
 
 export const UPLOADS_DIR = path.resolve(process.cwd(), "uploads");
 
-export type MultipartFilePayload = {
-	filename: string;
-	mimetype: string;
-	file: NodeJS.ReadableStream;
-	fields?: Record<string, { value?: string }>;
-};
-
 export function sanitizeUploadFilename(rawName: string): string {
 	const base = path.basename(rawName || "file");
 	const cleaned = base
@@ -120,10 +113,4 @@ export function validateUploadMagicBytes(
 		isPdf ||
 		isDicom
 	);
-}
-
-declare module "fastify" {
-	interface FastifyRequest {
-		file?: () => Promise<MultipartFilePayload | undefined>;
-	}
 }

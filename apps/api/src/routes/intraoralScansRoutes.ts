@@ -317,7 +317,14 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 							inputFiles.push({ name: partName, buffer: fileBuffer });
 						}
 
-						const fields = part.fields;
+						// Только типизация: @fastify/multipart 10 расширил MultipartFields
+						// до Record<string, Multipart | Multipart[]>, но контракт сканера
+						// допускает только текстовые части (MultipartValue); .value
+						// читается как unknown и проверяется zod-схемами ниже.
+						const fields = part.fields as unknown as Record<
+							string,
+							{ value?: unknown } | undefined
+						>;
 						if (fields?.patientId?.value) {
 							const parsedP = uuidHeaderSchema.safeParse(fields.patientId.value);
 							if (!parsedP.success) {

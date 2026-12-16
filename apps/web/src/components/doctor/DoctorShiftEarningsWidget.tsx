@@ -11,6 +11,7 @@ import {
 	type DoctorShiftAppointment,
 } from "@dental/shared";
 import { useClinicCapabilities } from "../../hooks/useClinicCapabilities";
+import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { DenteButton, DentePopover } from "../ui";
 import { ShiftHudMetricsGrid } from "./shiftWidget/ShiftHudMetricsGrid.js";
 import { ShiftHudPatientsAccordion } from "./shiftWidget/ShiftHudPatientsAccordion.js";
@@ -33,13 +34,16 @@ export const DoctorShiftEarningsWidget: React.FC<
 > = ({
 	doctorId = "",
 	doctorName = "Врач",
-	shiftDateIso = todayDateKeyInTimeZone(),
+	shiftDateIso,
 	commissionPercent = 0,
 	appointments,
 	compact = false,
 	onPrintPayslip,
 }) => {
 	const { isSoloDoctor } = useClinicCapabilities();
+	const appLogic = useOptionalAppLogicContext();
+	const clinicTimezone = appLogic?.dashboard?.clinicSettings?.profile?.timezone;
+	const effectiveShiftDateIso = shiftDateIso ?? todayDateKeyInTimeZone(clinicTimezone);
 	const [isOpen, setIsOpen] = useState<boolean>(false);
 	const [showPatientDetails, setShowPatientDetails] = useState<boolean>(false);
 
@@ -49,14 +53,16 @@ export const DoctorShiftEarningsWidget: React.FC<
 			appointments: effectiveAppointments,
 			doctorId,
 			doctorName,
-			shiftDateIso,
+			shiftDateIso: effectiveShiftDateIso,
+			timeZone: clinicTimezone,
 			defaultCommissionPercent: isSoloDoctor ? 0 : commissionPercent,
 		});
 	}, [
 		effectiveAppointments,
 		doctorId,
 		doctorName,
-		shiftDateIso,
+		effectiveShiftDateIso,
+		clinicTimezone,
 		commissionPercent,
 		isSoloDoctor,
 	]);

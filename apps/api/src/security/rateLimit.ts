@@ -1,18 +1,16 @@
 import fastifyRateLimit from "@fastify/rate-limit";
+import type { RateLimitOptions } from "@fastify/rate-limit";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
-export interface RateLimitRule {
-	max: number;
-	timeWindow: number | string;
-	hook?: "onRequest" | "preParsing" | "preValidation" | "preHandler";
-	keyGenerator?: (request: FastifyRequest) => string | Promise<string>;
-}
-
-declare module "fastify" {
-	interface FastifyContextConfig {
-		rateLimit?: RateLimitRule | false | undefined;
-	}
-}
+/**
+ * Персональное правило ограничения частоты для маршрута — подмножество
+ * RateLimitOptions плагина @fastify/rate-limit с обязательным числовым max.
+ * Само свойство FastifyContextConfig.rateLimit декларирует плагин
+ * (@fastify/rate-limit/types: `rateLimit?: RateLimitOptions | false`), поэтому
+ * локальная augmentation не нужна: с версии 11 плагина дублирующее объявление
+ * свойства ломает merging (TS2717/TS2375).
+ */
+export type RateLimitRule = Omit<RateLimitOptions, "max"> & { max: number };
 
 function extractNormalizedPhoneSuffix(req: FastifyRequest): string {
 	const rawBody: unknown = req.body;
@@ -90,7 +88,7 @@ function matchDefaultRule(url: string): RateLimitRule | null {
 function resolveRule(request: FastifyRequest): RateLimitRule | null {
 	const routeConfig = request.routeOptions?.config?.rateLimit;
 	if (routeConfig === false) return null;
-	if (routeConfig && typeof routeConfig.max === "number") return routeConfig;
+	if (routeConfig && typeof routeConfig.max === "number") return routeConfig as RateLimitRule;
 
 	const url = request.routeOptions?.url ?? request.url.split("?")[0] ?? "";
 	return matchDefaultRule(url);
