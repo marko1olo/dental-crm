@@ -4,7 +4,7 @@
 > **Связанные документы:**
 > - [`HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md) (`§1`, `§2`, `§6`, `§6.1` `HYB-GAP-1..6`)
 > - [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)
-> - [`08F_LOW_LEVEL_TECH_CONTRACTS_AND_HARDWARE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08F_LOW_LEVEL_TECH_CONTRACTS_AND_HARDWARE.md)
+> - [`08F_DEEP_TECHNICAL_CONTRACTS_PG18_PGBOUNCER_ZUSTAND_AND_HARDWARE_SPECS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08F_DEEP_TECHNICAL_CONTRACTS_PG18_PGBOUNCER_ZUSTAND_AND_HARDWARE_SPECS.md)
 > - [`MOBILE_DESIGN_APPLE_HIG.md`](file:///C:/Clinic_MVP/dental-crm/.agents/MOBILE_DESIGN_APPLE_HIG.md)
 
 ---
