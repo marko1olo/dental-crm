@@ -18,7 +18,7 @@ import {
 	signBodySchema,
 	verifyBodySchema,
 } from "../services/budget/budgetSchemas.js";
-import { completeBudgetSigning } from "../services/budget/budgetSigningService.js";
+import { completeBudgetSigning, BudgetExpiredError } from "../services/budget/budgetSigningService.js";
 import { loadPublicBudgetShowcaseData } from "../services/budget/publicBudgetShowcaseService.js";
 import { loadPublicBudgetTiersSummary } from "../services/budget/budgetTiersSummary.js";
 import {
@@ -611,15 +611,30 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			const rawUserAgent = request.headers["user-agent"];
 			const userAgent = typeof rawUserAgent === "string" ? rawUserAgent : "unknown";
 
-			const signingResult = await completeBudgetSigning({
-				budget,
-				parsedSignData: parsed.data,
-				clientIp,
-				clientIpHash,
-				userAgent,
-				log: request.log,
-				idempotencyKey,
-			});
+			let signingResult;
+			try {
+				signingResult = await completeBudgetSigning({
+					budget,
+					parsedSignData: parsed.data,
+					clientIp,
+					clientIpHash,
+					userAgent,
+					log: request.log,
+					idempotencyKey,
+				});
+			} catch (err: unknown) {
+				// Серверное бизнес-правило: протухшая смета не подписывается.
+				// Честный отказ с датой истечения, а не тихое принятие.
+				if (err instanceof BudgetExpiredError) {
+					return reply.code(410).send({
+						error: "BudgetExpired",
+						message: err.message,
+						validUntil: err.validUntilLabel,
+						attemptedAt: err.attemptedAtLabel,
+					});
+				}
+				throw err;
+			}
 
 			if (signingResult.replayed) {
 				reply.header("idempotency-replayed", "true");

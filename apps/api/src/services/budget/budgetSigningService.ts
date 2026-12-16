@@ -1,7 +1,16 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
-import { kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	formatDateKeyInTimeZone,
+	formatInClinicTz,
+	kopecksToNumericString,
+	kopecksToRubles,
+	resolveValidIanaTimeZone,
+	rublesToKopecks,
+} from "@dental/shared";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
+import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	auditEvents,
@@ -27,6 +36,18 @@ import { buildDerived3TierSummary } from "./budgetTiersSummary.js";
 
 const budgetLogger = createApiLogger("budgetSigningService");
 
+/**
+ * Нормализация имени подписанта для мягкой сверки с ФИО: регистр, ё/е,
+ * пробелы и дефисы не должны давать ложного несовпадения.
+ */
+function normalizeSignerName(name: string): string {
+	return name
+		.trim()
+		.toLowerCase()
+		.replace(/ё/g, "е")
+		.replace(/[\s\u00A0-]+/g, " ");
+}
+
 export interface CompleteBudgetSigningInput {
 	budget: typeof portalBudgetTokens.$inferSelect;
 	parsedSignData: SignBody;
@@ -44,6 +65,62 @@ export interface CompleteBudgetSigningResult {
 	replayed?: boolean | undefined;
 }
 
+/**
+ * Уровень доверия дистанционной подписи сметы. Downstream (гарантия, споры,
+ * претензии) обязан различать подпись верифицированного пациента и клик по
+ * ссылке без какой-либо проверки личности: «анонимное согласие» — НЕ простая
+ * электронная подпись (ПЭП) и не может ею называться.
+ */
+export type BudgetSignatureTrustLevel = "verified" | "anonymous_consent";
+
+export class BudgetExpiredError extends Error {
+	readonly code = "BudgetExpired";
+	readonly validUntilLabel: string;
+	readonly attemptedAtLabel: string;
+
+	constructor(validUntilLabel: string, attemptedAtLabel: string) {
+		super(
+			`Срок действия сметы истёк ${validUntilLabel}. Подписание недоступно — запросите у клиники актуальную смету. (попытка подписания: ${attemptedAtLabel})`,
+		);
+		this.name = "BudgetExpiredError";
+		this.validUntilLabel = validUntilLabel;
+		this.attemptedAtLabel = attemptedAtLabel;
+	}
+}
+
+/**
+ * Гейт срока годности сметы — СЕРВЕРНОЕ бизнес-правило, не клиентское.
+ *
+ * Сравнение идёт по КАЛЕНДАРНОМУ ДНЮ в поясе клиники (единственный источник
+ * пояса — clinicTimeZone; fallback — дефолт колонки clinics.timezone), а не по
+ * сырым UTC-мгновениям: смета, выпущенная до полуночи, легитимно подписывается
+ * в последний день срока независимо от пояса сервера. Подпись принимается,
+ * если день подписи ≤ день validUntil; позже — честный отказ с датой истечения:
+ * «задним числом узаконить» смету, которую пациент мог уже не видеть актуальной,
+ * нельзя.
+ */
+export async function assertBudgetNotExpiredInTx(
+	budget: {
+		readonly organizationId: string;
+		readonly validUntil?: Date | null | undefined;
+	},
+	now: Date,
+	executor?: TenantDb,
+): Promise<void> {
+	if (!budget.validUntil) return;
+	const tz = resolveValidIanaTimeZone(
+		await clinicTimeZone(budget.organizationId, executor),
+	);
+	const validDay = formatDateKeyInTimeZone(budget.validUntil, tz);
+	const todayDay = formatDateKeyInTimeZone(now, tz);
+	if (todayDay > validDay) {
+		throw new BudgetExpiredError(
+			formatInClinicTz(budget.validUntil, tz, "DD.MM.YYYY"),
+			formatInClinicTz(now, tz, "DD.MM.YYYY HH:mm"),
+		);
+	}
+}
+
 export async function completeBudgetSigning({
 	budget,
 	parsedSignData,
@@ -55,6 +132,21 @@ export async function completeBudgetSigning({
 }: CompleteBudgetSigningInput): Promise<CompleteBudgetSigningResult> {
 	const signedAt = new Date();
 	const signer = (parsedSignData.signerName || budget.patientFirstName || "Пациент").trim();
+
+	// Уровень доверия подписи: клик по ссылке без верификации личности —
+	// «анонимное согласие», а не ПЭП. Downstream (гарантия, споры) обязан
+	// различать подпись на устройстве пациента и клик по ссылке.
+	const trustLevel: BudgetSignatureTrustLevel =
+		budget.authMethod === "none" ? "anonymous_consent" : "verified";
+
+	// Мягкая сверка signerName с ФИО пациента при известном пациенте: анонимный
+	// флоу легитимен и НЕ блокируется, но несовпадение свободного текста клиента
+	// с ФИО фиксируется в подписи — улика для downstream-разбирательств.
+	const signerNameMismatch =
+		trustLevel === "anonymous_consent" &&
+		parsedSignData.signerName != null &&
+		normalizeSignerName(parsedSignData.signerName) !==
+			normalizeSignerName(budget.patientFirstName ?? "");
 
 	const primaryNetKopecks = Number(budget.netTotalKopecks ?? 0);
 	const docData = JSON.stringify({
@@ -79,6 +171,12 @@ export async function completeBudgetSigning({
 		userAgent,
 		signedAtIso: signedAt.toISOString(),
 		documentHash,
+		// Честная маркировка уровня доверия в результирующем документе:
+		// «анонимное согласие» — НЕ ПЭП (63-ФЗ), верифицированные пути — verified.
+		trustLevel,
+		legalSignatureClass:
+			trustLevel === "anonymous_consent" ? "anonymous_click_consent" : "pep_63fz_portal",
+		...(signerNameMismatch ? { signerNameMismatch: true } : {}),
 		...(idempotencyKey ? { idempotencyKey } : {}),
 	};
 
@@ -112,6 +210,11 @@ export async function completeBudgetSigning({
 				replayed: true,
 			};
 		}
+
+		// Гейт срока годности — серверное бизнес-правило, решённое внутри
+		// FOR UPDATE-транзакции ДО любой записи статуса. Протухшая смета не
+		// подписывается: отказ с датой истечения, а не тихое принятие.
+		await assertBudgetNotExpiredInTx(lockedBudget ?? budget, signedAt, tx);
 
 		// 1. Фиксация подписи в portal_budget_tokens
 		await tx
@@ -270,7 +373,7 @@ export async function completeBudgetSigning({
 					entityType: "treatment_plan",
 					entityId: targetPlan.id,
 					action: "BUDGET_SIGNED_REMOTE",
-					reason: `Дистанционное согласование сметы пациентом ${signer}${normalizedSelectedTier ? ` (тариф: ${normalizedSelectedTier})` : ""} (IP hash: ${clientIpHash.slice(0, 8)}...)`,
+					reason: `Дистанционное согласование сметы пациентом ${signer}${normalizedSelectedTier ? ` (тариф: ${normalizedSelectedTier})` : ""} (IP hash: ${clientIpHash.slice(0, 8)}...)${trustLevel === "anonymous_consent" ? " — анонимное согласие (клик по ссылке, без верификации личности; НЕ ПЭП)" : ""}`,
 				});
 			} else {
 				log.warn({ planId: budget.planId }, "План лечения для утверждения не найден в организации");
@@ -282,7 +385,7 @@ export async function completeBudgetSigning({
 				entityType: "treatment_plan",
 				entityId: budget.token,
 				action: "BUDGET_SIGNED_REMOTE",
-				reason: `Дистанционное согласование сметы пациентом ${signer} (IP hash: ${clientIpHash.slice(0, 8)}...)`,
+				reason: `Дистанционное согласование сметы пациентом ${signer} (IP hash: ${clientIpHash.slice(0, 8)}...)${trustLevel === "anonymous_consent" ? " — анонимное согласие (клик по ссылке, без верификации личности; НЕ ПЭП)" : ""}`,
 			});
 		}
 
