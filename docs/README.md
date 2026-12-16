@@ -37,10 +37,11 @@
 ## Веб-витрина и участие в проекте
 
 - **GitHub Pages витрина:** [`docs/index.html`](index.html)
+- **Архив закрытых отчётов и хэндоффов:** [`docs/archive/README.md`](archive/README.md)
 - **Участие в разработке:** [`CONTRIBUTING.md`](../CONTRIBUTING.md)
 - **Доступность (Accessibility):** [`ACCESSIBILITY.md`](../ACCESSIBILITY.md)
 - **Политика безопасности:** [`SECURITY.md`](../SECURITY.md)
-- **Лицензирование:** [`LICENSE.md`](../LICENSE.md) — Source-Available Commercial License. Известное расхождение: поле `license` в корневом `package.json` и `electron/package.json` = `MIT`, в `apps/web/package.json` = `ISC`; источник истины — `LICENSE.md` (выравнивание метаданных требует решения владельца).
+- **Лицензирование:** [`LICENSE.md`](../LICENSE.md) — Source-Available Commercial License.  Поле `license` в `package.json` (корень, `apps/web`, `apps/website`, `electron`) указывает на `LICENSE.md`; `packages/n8n-nodes-dente` сохраняет `MIT` для реестра community-нод n8n.
 
 ---
 
@@ -58,6 +59,6 @@
 - [Одонтограмма Wheeler 2.5D](../.agents/ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md)
 - [Очередь исполнения и DDL-арбитраж](../.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)
 - [Мастер-план релиза: 67 волн, тома `08A..08P`](../.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md)
-- [Карточки задач `H-1..H-62`](../.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)
+- [Карточки задач `H-1..H-68`](../.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md)
 - [Живой реестр долга и активных замков](../SYSTEMIC_ROT_RATCHET.md)
 - [Дорожная карта интернационализации и мультирегиональности (i18n/l10n)](../.agents/architecture/v2-horizon/GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md)
