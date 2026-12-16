@@ -37,15 +37,15 @@ export function isLocalhostKktAllowedByEnv(): boolean {
  * опечатка в имени) больше не разрешает ничего — он просто не режим разработки.
  * Ошибка в имени режима теперь закрывает доступ, а не открывает его.
  *
- * ЭКСПОРТИРУЕТСЯ НАМЕРЕННО. Тот же перевёрнутый предикат скопирован ещё в четыре
- * места, и каждое даёт обход секрета администратора:
- *   apps/api/src/routes/imaging.ts   — dicomWebSettingsUnguardedAllowed
- *   apps/api/src/routes/schedule.ts  — scheduleUnguardedMutationsAllowed
- *   apps/api/src/routes/settings.ts  — settingsUnguardedMutationsAllowed
- *   apps/api/src/routes/telegram.ts  — isExplicitlyUnguardedControlPlaneAllowed
- * Их должен переписать владелец соответствующих файлов — на этот предикат, а не на
- * пятую копию. Пять копий условия безопасности — это то, как следующая инверсия
- * проникает незамеченной: правку внесут в одну, а остальные останутся открытыми.
+ * ИСТОРИЯ (VERIFIED IN HEAD 119710a8): раньше тот же перевёрнутый предикат был
+ * скопирован ещё в четырёх местах — routes/imaging.ts, routes/schedule.ts,
+ * routes/settings.ts, routes/telegram.ts. Все четыре копии снесены: их имена
+ * живут как тонкие обёртки (imagingHelpers.ts, scheduleAuthGuard.ts,
+ * settingsGuards.ts, telegramControlPlaneGuard.ts), но каждая делегирует
+ * каноническому unguardedBypassAllowed ниже. Пять копий условия безопасности —
+ * это то, как следующая инверсия проникает незамеченной: правку внесут в одну,
+ * а остальные останутся открытыми. Новые потребители обязаны импортировать
+ * отсюда, а не переписывать предикат заново.
  */
 export function namedDevelopmentModeActive(): boolean {
 	const mode = process.env.NODE_ENV?.trim().toLowerCase();
