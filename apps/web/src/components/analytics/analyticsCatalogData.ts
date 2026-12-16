@@ -37,6 +37,7 @@ function readStrProp(obj: Record<string, unknown>, key: string): string | undefi
 	const v = obj[key];
 	return typeof v === "string" && v.length > 0 ? v : undefined;
 }
+import { analyticsPeriodLabel } from "./periodMapping";
 
 export type AnalyticsPeriod = "day" | "yesterday" | "week" | "month" | "quarter" | "year" | "custom";
 
@@ -204,8 +205,7 @@ export function generatePatientRecallWhatsAppMessage(
  * Честное пустое состояние аналитики (Zero Operations / Empty State) без псевдонаучных чисел.
  */
 export function createEmptyAnalyticsState(period: AnalyticsPeriod = "month"): ClinicAnalyticsSSOT {
-	const periodLabel =
-		ANALYTICS_PERIOD_OPTIONS.find((p) => p.key === period)?.label ?? "Текущий период";
+	const periodLabel = analyticsPeriodLabel(period);
 
 	const methods: PaymentMethodItem[] = [
 		{ id: "card", label: "Банковские карты", amountKopecks: 0, percent: 0, formatted: "0 ₽" },
@@ -335,7 +335,7 @@ export async function fetchClinicAnalyticsSSOT(
 		];
 
 		const occPercent = Number(kpis.chairOccupancyRatePercent ?? 0);
-		const periodLabel = ANALYTICS_PERIOD_OPTIONS.find((p) => p.key === period)?.label ?? "Текущий период";
+		const periodLabel = analyticsPeriodLabel(period);
 
 		const rawDocs = Array.isArray(payload.topDoctors)
 			? payload.topDoctors.filter(isPlainRecord)

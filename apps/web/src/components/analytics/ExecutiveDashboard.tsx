@@ -11,7 +11,7 @@
  * Полное соответствие Apple HIG, отсутствие слоёного пирога, единый дизайн-код.
  */
 
-import React, { lazy, Suspense, useCallback, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
 	Armchair,
 	Building2,
@@ -34,6 +34,7 @@ import { RebookingConversionPanel } from "./RebookingConversionPanel";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
+import { ALL_TIME_FROM_ISO, todayIso as todayCalendarIso } from "./periodMapping";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
@@ -276,6 +277,11 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 	const [currentPeriod, setCurrentPeriod] = useState<string>(period);
 	const [isPnlModalOpen, setIsPnlModalOpen] = useState(false);
 
+	// R30 MC-7: внешний селектор должен вести внутренний период (сегменты синхронны)
+	useEffect(() => {
+		setCurrentPeriod(period);
+	}, [period]);
+
 	const handlePeriodSelect = useCallback(
 		(p: string) => {
 			setCurrentPeriod(p);
@@ -289,14 +295,19 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 	}, []);
 
 	const loadExecutiveExportBundle = useCallback(async () => {
+		// R30 MC-7: legacy periodQuerySchema не знает custom — «Всё время» уходит честным from/to
+		const periodQuery =
+			currentPeriod === "custom"
+				? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayCalendarIso())}`
+				: `period=${encodeURIComponent(currentPeriod)}`;
 		const [sumRes, recRes, svcRes] = await Promise.all([
-			fetch(`/api/reports/summary?period=${encodeURIComponent(currentPeriod)}`, {
+			fetch(`/api/reports/summary?${periodQuery}`, {
 				headers: denteClinicalReadHeaders(),
 			}),
 			fetch("/api/reports/receivables", {
 				headers: denteClinicalReadHeaders(),
 			}),
-			fetch(`/api/reports/services?period=${encodeURIComponent(currentPeriod)}`, {
+			fetch(`/api/reports/services?${periodQuery}`, {
 				headers: denteClinicalReadHeaders(),
 			}),
 		]);
@@ -486,6 +497,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 							{ value: "month", label: "Месяц" },
 							{ value: "quarter", label: "Квартал" },
 							{ value: "year", label: "Год" },
+							{ value: "custom", label: "Всё время" },
 						]}
 					/>
 				</div>
@@ -503,6 +515,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 									{ value: "month", label: "Месяц" },
 									{ value: "quarter", label: "Квартал" },
 									{ value: "year", label: "Год" },
+									{ value: "custom", label: "Всё время" },
 								]}
 							/>
 						</div>

@@ -19,6 +19,10 @@ import {
 	verifyBodySchema,
 } from "../services/budget/budgetSchemas.js";
 import { completeBudgetSigning } from "../services/budget/budgetSigningService.js";
+import {
+	evaluateBudgetLinkLifecycle,
+	LEGACY_BUDGET_LINK_TTL_MS,
+} from "../services/budget/budgetLinkLifecycle.js";
 import { loadPublicBudgetShowcaseData } from "../services/budget/publicBudgetShowcaseService.js";
 import { loadPublicBudgetTiersSummary } from "../services/budget/budgetTiersSummary.js";
 import {
@@ -29,6 +33,44 @@ import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { wsBroker } from "../services/websocketBroker.js";
 
 export { maskPhone };
+
+// F41 (R21 P2): TTL легаси-ссылок — окно даётся с момента первого использования
+// (значение и решение — в budgetLinkLifecycle.ts).
+type BudgetRow = typeof portalBudgetTokens.$inferSelect;
+
+/**
+ * Мягкая деградация легаси-токена: при первом использовании бессрочной ссылке (validUntil = NULL)
+ * назначается срок от текущего момента. Однократная запись; статус сметы не меняется.
+ */
+async function applyLegacyBudgetLinkTtl(budget: BudgetRow): Promise<BudgetRow> {
+	if (budget.validUntil !== null) return budget;
+	const grantedUntil = new Date(Date.now() + LEGACY_BUDGET_LINK_TTL_MS);
+	await withTenantWriteCtx(budget.organizationId, async (tx) =>
+		tx
+			.update(portalBudgetTokens)
+			.set({ validUntil: grantedUntil, updatedAt: new Date() })
+			.where(
+				and(
+					eq(portalBudgetTokens.token, budget.token),
+					eq(portalBudgetTokens.organizationId, budget.organizationId),
+					isNull(portalBudgetTokens.validUntil),
+				),
+			),
+	);
+	return { ...budget, validUntil: grantedUntil };
+}
+
+/** Единый гейт срока жизни ссылки для всех публичных budget-хендлеров. Возвращает reply-ответ или null. */
+function budgetLinkLifecycleGuard(budget: BudgetRow, reply: FastifyReply, now: number): { statusCode: 410 } | null {
+	if (evaluateBudgetLinkLifecycle(budget, now).expired) {
+		reply.code(410).send({
+			error: "BudgetLinkExpired",
+			message: "Срок действия ссылки на смету истёк. Запросите новую ссылку у клиники.",
+		});
+		return { statusCode: 410 };
+	}
+	return null;
+}
 
 function extractCookieValue(cookieHeader: string | undefined, cookieName: string): string | undefined {
 	if (!cookieHeader) return undefined;
@@ -80,8 +122,12 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				});
 			}
 
-			// Проверка активного таймаута блокировки (15 минут)
+			// F41 (R21 P2): мягкая деградация легаси-ссылки (первое использование назначает TTL) + гейт срока
+			const lifecycleBudget = await applyLegacyBudgetLinkTtl(budget);
 			const now = Date.now();
+			if (budgetLinkLifecycleGuard(lifecycleBudget, reply, now)) return;
+
+			// Проверка активного таймаута блокировки (15 минут)
 			const isLocked =
 				budget.isLocked && budget.lockedUntil && budget.lockedUntil.getTime() > now;
 
@@ -124,6 +170,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 					failedAttempts: budget.failedAttempts,
 					isLocked,
 					lockedUntil: isLocked && budget.lockedUntil ? budget.lockedUntil.toISOString() : null,
+					linkExpiresAt: lifecycleBudget.validUntil ? lifecycleBudget.validUntil.toISOString() : null,
 				});
 			}
 
@@ -263,6 +310,10 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			});
 		}
 
+		// F41 (R21 P2): гейт срока жизни ссылки (легаси-NULL получает TTL при первом использовании)
+		const viewLifecycleBudget = await applyLegacyBudgetLinkTtl(budget);
+		if (budgetLinkLifecycleGuard(viewLifecycleBudget, reply, Date.now())) return;
+
 		const viewedAt = budget.viewedAt ?? new Date();
 		const nextStatus = budget.status === "sent" ? "viewed" : budget.status;
 		if (!budget.viewedAt) {
@@ -379,6 +430,10 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				message: "Смета уже успешно согласована и подписана.",
 			});
 		}
+
+		// F41 (R21 P2): гейт срока жизни ссылки (легаси-NULL получает TTL при первом использовании)
+		const verifyLifecycleBudget = await applyLegacyBudgetLinkTtl(budget);
+		if (budgetLinkLifecycleGuard(verifyLifecycleBudget, reply, Date.now())) return;
 
 		const clientIp = request.ip || request.socket?.remoteAddress || "127.0.0.1";
 		const clientIpHash = hashIp(clientIp);
@@ -579,6 +634,10 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 					message: "Смета не найдена.",
 				});
 			}
+
+			// F41 (R21 P2): гейт срока жизни ссылки (легаси-NULL получает TTL при первом использовании)
+			const signLifecycleBudget = await applyLegacyBudgetLinkTtl(budget);
+			if (budgetLinkLifecycleGuard(signLifecycleBudget, reply, Date.now())) return;
 
 			// Проверка сессии при требовании верификации
 			if (budget.authMethod !== "none") {

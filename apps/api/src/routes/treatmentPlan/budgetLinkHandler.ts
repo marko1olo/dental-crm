@@ -1,7 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
-import { auditEvents, treatmentPlans } from "../../db/schema.js";
+import { auditEvents, portalBudgetTokens, treatmentPlans } from "../../db/schema.js";
 import { PortalBudgetService } from "../../services/portalBudgetService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { isValidUuid } from "@dental/shared";
@@ -36,6 +36,21 @@ export async function handleCreateBudgetLink(
 		if (!plan) {
 			return null;
 		}
+
+		// F41 (R21 P2): регенерация по запросу гасит прежние активные ссылки плана —
+		// старая ссылка деактивируется (410), выпускается новая со сроком (TTL из сервиса).
+		// Уже подписанные сметы не трогаем — подпись юридически значима.
+		await executor
+			.update(portalBudgetTokens)
+			.set({ status: "revoked", validUntil: new Date(), updatedAt: new Date() })
+			.where(
+				and(
+					eq(portalBudgetTokens.planId, plan.id),
+					eq(portalBudgetTokens.organizationId, organizationId),
+					ne(portalBudgetTokens.status, "revoked"),
+					isNull(portalBudgetTokens.signedAt),
+				),
+			);
 
 		const gen = await PortalBudgetService.generateBudgetPortalToken({
 			planId: plan.id,

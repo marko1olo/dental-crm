@@ -291,7 +291,10 @@ export async function insertLabOrderInDb(
 	const now = new Date();
 	const yy = String(now.getFullYear()).slice(-2);
 	const mm = String(now.getMonth() + 1).padStart(2, "0");
-	const shortId = secureToken.replace(/-/g, "").slice(0, 4).toUpperCase();
+	// F41 (R21 P1): короткий суффикс номера наряда теперь CSPRNG (32 бита), а не производная
+	// от secureToken/orgId — иначе фолбэк-поиск гарантийного паспорта по `ЛАБ-YYMM-XXXX`
+	// перебирается (16 бит = 65536 комбинаций на месяц).
+	const shortId = crypto.randomBytes(4).toString("hex");
 	const effectiveOrderNumber = data.orderNumber && data.orderNumber.trim()
 		? data.orderNumber.trim()
 		: `ЛАБ-${yy}${mm}-${shortId}`;

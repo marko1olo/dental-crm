@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { pool } from "../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
@@ -10,6 +10,7 @@ import {
 	appointments,
 	branchStockTransferItems,
 	branchStockTransfers,
+	inventoryTransactions,
 	cashBoxes,
 	cashOperations,
 	chairs,
@@ -804,6 +805,41 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 			assert.equal(targetBatch?.expirationDate, "2027-01-15");
 			assert.equal(targetBatch?.purchasePricePerUnitKopecks, 1200000n);
 			assert.equal(Number(targetBatch?.remainingQty), 2);
+
+			// Списание недостачи: дельта 1 по LOT-LATE (0 из 1) должна быть
+			// зафиксирована проводкой transfer_shortage с ссылкой на трансфер
+			// и reason — а не «испариться» без документа.
+			const shortageTxRows = await tx
+				.select()
+				.from(inventoryTransactions)
+				.where(
+					and(
+						eq(inventoryTransactions.organizationId, ORG_ID),
+						eq(inventoryTransactions.transactionType, "transfer_shortage"),
+					),
+				);
+			assert.equal(shortageTxRows.length, 1);
+			const shortageTx = shortageTxRows[0];
+			assert.equal(shortageTx.inventoryItemId, INV_ITEM_ID);
+			assert.equal(shortageTx.batchId, BATCH_LATE_ID);
+			assert.equal(Number(shortageTx.qty), 1);
+			assert.equal(Number(shortageTx.quantityChanged), -1);
+			assert.equal(shortageTx.warehouseId, WH_A_ID);
+			const shortageMeta = shortageTx.metadata as {
+				transferId: string;
+				transferItemId: string;
+				discrepancyReason: string | null;
+			};
+			assert.equal(shortageMeta.transferId, draft.id);
+			assert.equal(shortageMeta.transferItemId, lateLine.id);
+			assert.equal(shortageMeta.discrepancyReason, "Коробка повреждена в пути");
+
+			// Полная приёмка (LOT-EARLY: 2 из 2) НЕ должна порождать
+			// лишних shortage-проводок: одна — только по LOT-LATE.
+			const shortageForEarly = shortageTxRows.filter(
+				(t) => t.metadata !== null && (t.metadata as { transferItemId?: string }).transferItemId === earlyLine.id,
+			);
+			assert.equal(shortageForEarly.length, 0);
 
 			const [sourceEarly] = await tx
 				.select()

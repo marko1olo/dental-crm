@@ -32,6 +32,12 @@ export function useClinicAnalyticsSSOT(
 	const [error, setError] = useState<string | null>(null);
 	const [retryToken, setRetryToken] = useState(0);
 
+	// R30 MC-7: внутренний период должен следовать за внешним селектором —
+	// useState(initialPeriod) синхронизирует только первичное значение
+	useEffect(() => {
+		setPeriod(initialPeriod);
+	}, [initialPeriod]);
+
 	const retry = useCallback(() => setRetryToken((t) => t + 1), []);
 
 	useEffect(() => {

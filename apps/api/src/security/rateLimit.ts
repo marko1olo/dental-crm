@@ -66,6 +66,21 @@ const DEFAULT_RULES: Array<{ test: RegExp; rule: RateLimitRule }> = [
 				`portal-verify-otp|${req.ip ?? "unknown"}|${extractNormalizedPhoneSuffix(req)}`,
 		},
 	},
+	// F41 (R21 P1): перебор гарантийных сертификатов — строгий лимит на поиск по номеру.
+	// ДО: 30/мин на catch-all ^/api/public/ (слабые фолбэк-номера вскрывались ~за сутки).
+	{
+		test: /^\/api\/public\/warranty\//,
+		rule: { max: 5, timeWindow: "1 minute" },
+	},
+	// F41 (R21 P2): /api/v1/public/budgets/* ранее не матчил ^/api/public/ и работал на фолбэке 600/мин.
+	{
+		test: /^\/api\/v1\/public\/budgets\//,
+		rule: { max: 10, timeWindow: "1 minute" },
+	},
+	{
+		test: /^\/api\/portal\/budget\//,
+		rule: { max: 10, timeWindow: "1 minute" },
+	},
 	{ test: /^\/api\/public\//, rule: { max: 30, timeWindow: "1 minute" } },
 	{ test: /^\/api\/portal\//, rule: { max: 30, timeWindow: "1 minute" } },
 	{
@@ -83,6 +98,11 @@ function matchDefaultRule(url: string): RateLimitRule | null {
 		if (entry.test.test(url)) return entry.rule;
 	}
 	return null;
+}
+
+/** F41 (R21): чистая точка для храповик-тестов — какое правило лимита применится к URL. */
+export function resolveRateLimitRuleForUrl(url: string): RateLimitRule | null {
+	return matchDefaultRule(url);
 }
 
 function resolveRule(request: FastifyRequest): RateLimitRule | null {

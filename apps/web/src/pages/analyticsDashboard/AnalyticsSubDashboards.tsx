@@ -10,6 +10,7 @@ import { emitClinicEvent, navigateToStudio } from "../../lib/clinicEventBus";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import type { AnalyticsSubDashboardsProps } from "./types";
+import { mapDateRangeToExecutivePeriod, mapPeriodToDateRange } from "../../components/analytics/periodMapping";
 
 const ManagerialPnlDashboardModal = lazy(() =>
 	import("../../components/finance/pnl/ManagerialPnlDashboardModal").then((module) => ({
@@ -31,27 +32,12 @@ export function AnalyticsSubDashboards({
 				<ExecutiveDashboard
 					hideHeaderToolbar={false}
 					initialTab={analyticsSection === "operational" ? "chairs" : (analyticsSection === "reports" ? "financial" : undefined)}
-					period={
-						dateRange === "today"
-							? "day"
-							: dateRange === "yesterday"
-								? "yesterday"
-								: dateRange === "week"
-									? "week"
-									: dateRange === "quarter"
-										? "quarter"
-										: dateRange === "year"
-											? "year"
-											: "month"
-					}
+					period={mapDateRangeToExecutivePeriod(dateRange)}
 					onPeriodChange={(p) => {
-						if (p === "day") setDateRange("today");
-						else if (p === "yesterday") setDateRange("yesterday");
-						else if (p === "week") setDateRange("week");
-						else if (p === "month") setDateRange("month");
-						else if (p === "quarter") setDateRange("quarter");
-						else if (p === "year") setDateRange("year");
+						// R30 MC-7: обратный маппинг знает custom → «Всё время», сегменты синхронны
+						setDateRange(mapPeriodToDateRange(p));
 					}}
+
 					onNavigateToSection={(s) => {
 						if (s === "financial_analytics") {
 							setIsFinancialAnalyticsOpen(true);

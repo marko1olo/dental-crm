@@ -73,7 +73,15 @@ export type WarrantyCertificateItem = z.infer<typeof warrantyCertificateItemSche
 export const createCertificateBodySchema = z.object({
 	patientId: z.string().uuid("Некорректный ID пациента"),
 	visitId: z.string().uuid().optional().nullable(),
-	certificateNumber: z.string().trim().min(3).max(64),
+	// F41 (R21): валидация номера ДО записи в БД — строго ограниченный алфавит
+	// (буквы/цифры/дефис/точка/слэш/№/скобки/#/пробел), иначе произвольная строка
+	// клиента попадает в warrantyCertificates и public_route_index.
+	certificateNumber: z
+		.string()
+		.trim()
+		.min(3)
+		.max(64)
+		.regex(/^[\p{L}\p{N}][\p{L}\p{N} \-./№()#]*$/u, "Недопустимые символы в номере сертификата"),
 	status: z.enum(["active", "conditional", "voided"]).default("active"),
 	items: z.array(warrantyCertificateItemSchema).min(1, "Требуется хотя бы одна позиция в паспорте"),
 	warrantyMonths: z.number().int().positive("Срок гарантии должен быть положительным"),
