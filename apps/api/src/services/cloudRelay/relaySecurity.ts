@@ -6,30 +6,15 @@ import { type CloudRelayConfig, RELAY_CHUNK_SIZE_BYTES } from "./relayTypes.js";
 
 const fallbackLogger = createApiLogger("cloudRelayClient");
 
-/** Allowed tunnel route prefixes (protects clinic LAN from SSRF & path traversal). */
-export const ALLOWED_TUNNEL_ROUTES: readonly { readonly path: string; readonly exact?: boolean }[] = [
-	{ path: "/health", exact: true },
-	{ path: "/api/health", exact: true },
-	{ path: "/api/clinical/dental-lab/presets", exact: true },
-	{ path: "/api/portal/lab-order", exact: false },
-	{ path: "/api/lab/portal", exact: false },
-	{ path: "/api/portal/scans", exact: false },
-	{ path: "/api/portal/direct-storage", exact: false },
-	{ path: "/api/portal/appointments", exact: false },
-	{ path: "/api/portal/documents", exact: false },
-	{ path: "/api/portal/payments", exact: false },
-	{ path: "/api/portal/profile", exact: false },
-	{ path: "/api/portal/family", exact: false },
-	{ path: "/api/portal/tax-certificates", exact: false },
-	{ path: "/api/public/booking", exact: false },
-	{ path: "/api/public-booking", exact: false },
-	{ path: "/api/whatsapp/webhook", exact: false },
-	{ path: "/api/telegram/webhook", exact: false },
-	{ path: "/api/sbp/webhook", exact: false },
-	{ path: "/api/integrations/prodoctorov", exact: false },
-	{ path: "/api/v1/webhooks", exact: false },
-];
+import { RELAY_ROUTE_ALLOWLIST } from "./relayRouteAllowlist.js";
 
+/**
+ * Allowed tunnel route prefixes (protects clinic LAN from SSRF & path traversal).
+ * B6 / S4-1: edge-side mirror of the canonical relay route SSOT
+ * (apps/cloud-relay/src/relayRouteAllowlist.ts). Drift is a CI failure —
+ * see apps/cloud-relay/tests/relayAllowlistSsotAndFailClosed.test.ts.
+ */
+export const ALLOWED_TUNNEL_ROUTES = RELAY_ROUTE_ALLOWLIST;
 export const ALLOWED_TUNNEL_ROUTE_PREFIXES = ALLOWED_TUNNEL_ROUTES.map((r) => r.path);
 
 export function isRouteAllowedForTunnel(urlPath: string): boolean {

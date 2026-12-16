@@ -361,7 +361,19 @@ export class CloudRelayServer {
 		const nonceHeader = req.headers["x-dente-ed25519-nonce"];
 		const keyIdHeader = req.headers["x-dente-ed25519-key-id"];
 
-		if (clinicPubPem && typeof sigHeader === "string") {
+		// B6 / S4-2 fail-closed: when a public key is configured for the clinic, the
+		// Ed25519 handshake is MANDATORY. A check that cannot run (missing headers)
+		// must reject the channel, never let it through on the bearer token alone.
+		if (clinicPubPem) {
+			if (typeof sigHeader !== "string") {
+				this.logger.warn(
+					{ clinicId },
+					"Rejected edge upgrade: clinic key configured but Ed25519 handshake headers missing",
+				);
+				socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+				socket.destroy();
+				return;
+			}
 			const verifyRes = verifyHandshakeProof({
 				clinicId,
 				keyId: typeof keyIdHeader === "string" ? keyIdHeader : "default",
@@ -377,7 +389,7 @@ export class CloudRelayServer {
 				socket.destroy();
 				return;
 			}
-		} else if (this.config.requireEd25519Signatures && !clinicPubPem && !this.config.authToken) {
+		} else if (this.config.requireEd25519Signatures) {
 			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
 			socket.destroy();
 			return;
