@@ -245,7 +245,7 @@ export async function executeSaveOrSignDiaryTx(params: {
 			const errCode = resolvedPost.code === "PepDoctorForbidden" ? "PepDoctorForbidden" : ["PinInvalid", "PinNotSet", "PinRequired", "UserRequired"].includes(resolvedPost.code) ? "PinRejected" : "NotFound";
 			throw new DiarySigningError(errCode, resolvedPost.message);
 		}
-		const signing = await runDiarySigningCeremony(tx, { diaryId, organizationId: orgId, userId, pkcs7Signature: resolvedPost.stored });
+		const signing = await runDiarySigningCeremony(tx, { diaryId, organizationId: orgId, userId, pkcs7Signature: resolvedPost.stored, confirmIcd10Default: data.confirmIcd10Default === true });
 		return { diaryId, signing, draftHash: null };
 	};
 

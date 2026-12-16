@@ -465,3 +465,13 @@
 - **`H-66`** (бывш. `07B H-48`): OPFS + SQLite-WASM Локальный Индекс FTS5 на `50 000+` пациентов и `10 000+` услуг.
 - **`H-67`** (бывш. `07B H-51`): Electron Демоны `Warm LAN Standby` & `Branch Cache Node` + `syncWatermarkMaintenanceService` TTL-очистка `sync_change_log`.
 - **`H-68`** (бывш. `07B H-52`): Multi-Platform Network Chaos & Reconnect E2E Suite (Desktop Chrome + Mobile `390px` + Android WebView).
+
+---
+
+## ✅ ОБОЙМА XX — R26-F16: Честное Подписание EMR-Дневников (Z01.2-Молчанка Снята, Полнота SOAP Обязательна, `0` DDL, ветка `task/f16-emr-z01-2-soap-r26-d3-d2-BPkKEwel`)
+
+### Карточка `R26-F16` · ✅ DONE · Подделка Меддокумента Ликвидирована: Пустой Диагноз Больше Не Подменяется Молча На Z01.2 В Подписанном Документе + SOAP-Полнота При Подписании
+- **БЫЛО (досье R26, D3/D2):** `Icd10ClinicalValidator.validate("")` возвращал `isValid:true, normalizedCode:"Z01.2"` («Мандат 8e») → `diarySigningCeremonyRunner` писал Z01.2 в заблокированный дневник с хешем; ни API, ни UI не сообщали. S/O/P не проверялись вовсе.
+- **СТАЛО (паттерн «честный отказ vs молчаливая подстановка», общий с F17/ЕГИСЗ):** (1) пустой код МКБ → `isValid:false, errorCode:"Icd10Required"`; (2) подстановка Z01.2 возможна ТОЛЬКО по явному флагу врача `confirmIcd10Default` в теле запроса (`POST /api/diaries` и `POST /api/diaries/:id/lock`), каждая подстановка фиксируется записью в `visit_diary_revisions` с явным `revisionReason`; (3) новая проверка `validateDiarySoapCompleteness` ДО хеширования: пустые жалобы/анамнез/status localis/описание лечения → `DiarySigningError("SoapIncomplete")` → HTTP 422; (4) существующие подписанные документы не тронуты (проверка до `computeDiaryHash`, без миграций и backfill); результат подписания несёт `icd10DefaultApplied` для UI-сообщения.
+- **Замеры ДО/ПОСЛЕ:** ДО — подпись пустого дневника давала `isLocked:true, diagnosisIcd10:"Z01.2", diaryHash≠null` молча; ПОСЛЕ — пустой дневник → 422 `SoapIncomplete` (0 записей), пустой МКБ без флага → 422 `Icd10Required`, с флагом → подписан с Z01.2 + строка ревизии с причиной. Легитимный профилактический осмотр со заполненным S/O/P и явным `Z01.2` подписывается как раньше. API-тесты: 42/42 PASS (в т.ч. 3 новых регрессионных), `api tsc = 0`, 0 `any`/`@ts-ignore`, 0 DDL.
+- **Не решено (осознанно):** «осмотр здорового» без заполненных S/O/P теперь обязан заполнить разделы (тип визита «профилактический осмотр» как альтернативный гейт не вводился — без DDL невозможно; кандидаты ROT-хвост).
