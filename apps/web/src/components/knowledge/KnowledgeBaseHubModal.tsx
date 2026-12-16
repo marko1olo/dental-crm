@@ -27,9 +27,11 @@ import {
 	Search,
 	Sparkles,
 	Wrench,
-	X,
 	Zap,
 } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import {
 	CLINICAL_GUIDES,
 	ClinicalGuideRenderer,
@@ -74,19 +76,6 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 		}
 	}, [isOpen, initialTab]);
 
-	useEffect(() => {
-		if (!isOpen) return;
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				e.preventDefault();
-				e.stopPropagation();
-				onClose();
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, onClose]);
-
 	const filteredGuides = useMemo(() => {
 		let list = searchQuery.trim() ? searchClinicalGuides(searchQuery) : CLINICAL_GUIDES;
 		if (selectedCategory !== "all") {
@@ -113,8 +102,6 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 		}
 		return null;
 	}, [activeTab]);
-
-	if (!isOpen) return null;
 
 	const handlePrint = () => {
 		if (typeof window !== "undefined") {
@@ -173,82 +160,64 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 	};
 
 	return (
-		<div
-			className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 backdrop-blur-xs p-2 sm:p-4 md:p-6 animate-in fade-in duration-200"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="knowledge-hub-title"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) {
-					onClose();
-				}
-			}}
-		>
-			<div
-				className="w-full max-w-6xl h-full max-h-[92vh] bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] rounded-xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
-				onClick={(e) => e.stopPropagation()}
-			>
-				{/* Top Modal Bar */}
-				<div className="px-4 sm:px-5 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-3 shrink-0">
-					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="p-2 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 shrink-0">
-							<BookOpen size={18} />
-						</div>
-						<div className="min-w-0">
-							<h1 id="knowledge-hub-title" className="text-sm sm:text-base font-bold tracking-tight truncate">
-								<span className="sm:hidden">База знаний</span>
-								<span className="hidden sm:inline">Обучение и База знаний DENTE</span>
-							</h1>
-							<p className="text-xs text-[var(--muted)] hidden sm:block truncate">
-								Практическое руководство по всем 12 модулям стоматологической CRM без канцелярита
-							</p>
-						</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Обучение и База знаний DENTE"
+			mobileTitle="База знаний"
+			subtitle="Практическое руководство по всем 12 модулям стоматологической CRM без канцелярита"
+			size="studio"
+			testId="knowledge-base-hub-modal"
+			headerActions={(
+				<>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						leftIcon={<Gamepad2 className="w-4 h-4 shrink-0" />}
+						onClick={() => handleLaunchTour(getTourTrackForGuide(activeTab))}
+						title="Запустить интерактивный обучающий квест с подсветкой кнопок"
+					>
+						<span className="hidden md:inline">Интерактивный тренажёр</span>
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						leftIcon={<Keyboard size={15} className="text-teal-500" />}
+						onClick={handleOpenShortcutsOverlay}
+						title="Шпаргалка горячих клавиш (?)"
+					>
+						<span className="hidden sm:inline">Клавиши</span>
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						leftIcon={<Printer size={16} />}
+						onClick={handlePrint}
+						title="Печать текущего руководства"
+						aria-label="Печать руководства"
+					/>
+				</>
+			)}
+			footer={(
+				<div className="flex w-full items-center justify-between text-[11px] text-[var(--muted)]">
+					<div className="flex items-center gap-3">
+						<span>Система клинического обучения DENTE</span>
+						<span>•</span>
+						<span className="text-[var(--primary)] font-medium">Справочный центр клиники</span>
 					</div>
-
-					<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-						<button
-							type="button"
-							onClick={() => handleLaunchTour(getTourTrackForGuide(activeTab))}
-							className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg bg-[var(--primary)] text-white text-sm font-medium hover:bg-[var(--primary-hover)] shadow-sm transition-colors cursor-pointer shrink-0 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0"
-							title="Запустить интерактивный обучающий квест с подсветкой кнопок"
-						>
-							<Gamepad2 className="w-4 h-4 shrink-0" />
-							<span className="hidden md:inline">Интерактивный тренажёр</span>
-						</button>
-
-						<button
-							type="button"
-							onClick={handleOpenShortcutsOverlay}
-							className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-xs font-medium text-[var(--ink)] hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-0"
-							title="Шпаргалка горячих клавиш (?)"
-						>
-							<Keyboard size={15} className="text-teal-500" />
-							<span className="hidden sm:inline">Клавиши</span>
-						</button>
-
-						<button
-							type="button"
-							onClick={handlePrint}
-							className="appearance-none bg-transparent min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-[var(--ink-muted,var(--muted))] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] transition-colors cursor-pointer"
-							title="Печать текущего руководства"
-							aria-label="Печать руководства"
-						>
-							<Printer size={16} />
-						</button>
-
-						<button
-							type="button"
-							onClick={onClose}
-							className="appearance-none bg-transparent min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-[var(--ink-muted,var(--muted))] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] transition-colors cursor-pointer"
-							aria-label="Закрыть окно базы знаний"
-						>
-							<X size={18} />
-						</button>
+					<div className="flex items-center gap-2">
+						<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[11px] font-mono">
+							Esc
+						</kbd>
+						<span>закрыть</span>
 					</div>
 				</div>
-
-				{/* 2-Pane Main Layout with Mobile Switch */}
-				<div className="flex-1 flex overflow-hidden min-h-0">
+			)}
+		>
+			<div className="flex h-full min-h-0 overflow-hidden">
 					{/* Left Sidebar: Navigation & Guide List */}
 					<aside
 						className={`${
@@ -257,57 +226,46 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					>
 						{/* Search Bar */}
 						<div className="p-3 border-b border-[var(--line)] space-y-2 shrink-0 bg-[var(--paper)]">
-							<div className="relative">
-								<Search
-									size={14}
-									className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-								/>
-								<input
-									ref={searchInputRef}
-									type="text"
-									value={searchQuery}
-									onChange={(e) => setSearchQuery(e.target.value)}
-									placeholder="Поиск по темам, кнопкам и клавишам..."
-									className="w-full !pl-9 pr-8 py-2 text-xs bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg text-[var(--ink)] placeholder-[var(--muted)] focus:outline-hidden focus:ring-1 focus:ring-[var(--primary)] min-h-[44px] sm:min-h-[34px]"
-								/>
-								{searchQuery && (
-									<button
-										type="button"
-										onClick={() => setSearchQuery("")}
-										className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-										aria-label="Очистить поиск"
-									>
-										<X size={12} />
-									</button>
-								)}
-							</div>
+							<DenteInput
+								ref={searchInputRef}
+								type="text"
+								value={searchQuery}
+								onChange={(e) => setSearchQuery(e.target.value)}
+								placeholder="Поиск по темам, кнопкам и клавишам..."
+								leftIcon={<Search size={14} />}
+								onClear={() => setSearchQuery("")}
+							/>
 
 							{/* Category Filters */}
 							<div className="flex flex-wrap items-center gap-1.5 text-xs">
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setSelectedCategory("all")}
-									className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 min-h-[44px] sm:min-h-[28px] flex items-center justify-center ${
+									className={`shrink-0 ${
 										selectedCategory === "all"
-											? "bg-teal-500/15 text-teal-700 dark:text-teal-300 font-semibold border border-teal-500/30"
-											: "text-[var(--muted)] hover:text-[var(--ink)] bg-[var(--paper-soft)] border border-[var(--line)]"
+											? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30 font-semibold"
+											: "text-[var(--muted)] hover:text-[var(--ink)]"
 									}`}
 								>
-									{`Все (${CLINICAL_GUIDES.length})`}
-								</button>
+									<span>{`Все (${CLINICAL_GUIDES.length})`}</span>
+								</DenteButton>
 								{GUIDE_CATEGORIES.map((cat) => (
-									<button
+									<DenteButton
 										key={cat.id}
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => setSelectedCategory(cat.id)}
-										className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 min-h-[44px] sm:min-h-[28px] flex items-center justify-center ${
+										className={`shrink-0 ${
 											selectedCategory === cat.id
-												? "bg-teal-500/15 text-teal-700 dark:text-teal-300 font-semibold border border-teal-500/30"
-												: "text-[var(--muted)] hover:text-[var(--ink)] bg-[var(--paper-soft)] border border-[var(--line)]"
+												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30 font-semibold"
+												: "text-[var(--muted)] hover:text-[var(--ink)]"
 										}`}
 									>
-										{cat.label}
-									</button>
+										<span>{cat.label}</span>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -327,30 +285,32 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 										const Icon = getGuideIcon(guide.id);
 
 										return (
-											<button
+											<DenteButton
 												key={guide.id}
 												type="button"
+												variant={isActive ? "secondary" : "ghost"}
+												size="md"
+												multiline
+												fullWidth
 												onClick={() => {
 													setActiveTab(guide.id);
 													setMobileView("detail");
 												}}
-												className={`w-full text-left p-2 rounded-lg border transition-all cursor-pointer flex items-start gap-2.5 min-h-[48px] ${
-													isActive
-														? "bg-[var(--paper)] border-teal-500 shadow-2xs"
-														: "bg-transparent border-transparent hover:bg-[var(--paper)]/60 hover:border-[var(--line)]"
-												}`}
+												className="justify-start p-2 min-h-[48px]"
+												style={isActive ? { borderColor: "#14b8a6" } : undefined}
 											>
-												<div
-													className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-														isActive
-															? "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30"
-															: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
-													}`}
-												>
-													<Icon size={16} />
-												</div>
+												<div className="flex w-full items-start gap-2.5 text-left">
+													<div
+														className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+															isActive
+																? "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30"
+																: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
+														}`}
+													>
+														<Icon size={16} />
+													</div>
 
-												<div className="min-w-0 flex-1">
+													<div className="min-w-0 flex-1">
 													<div className="flex items-center justify-between gap-1 mb-0.5">
 														<span
 															className={`text-xs font-semibold truncate ${
@@ -374,19 +334,23 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 															))}
 														</div>
 													)}
+													</div>
 												</div>
-											</button>
+											</DenteButton>
 										);
 									})}
 									<div className="pt-2 mt-1 border-t border-[var(--line)]">
-										<button
+										<DenteButton
 											type="button"
+											variant="secondary"
+											size="md"
+											fullWidth
+											leftIcon={<Gamepad2 size={15} />}
 											onClick={() => handleLaunchTour("solo_doctor")}
-											className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/30 text-[var(--primary)] text-xs font-semibold hover:bg-[var(--primary)]/15 transition-colors cursor-pointer min-h-[44px] sm:min-h-[36px]"
+											className="bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30 font-semibold hover:bg-[var(--primary)]/15"
 										>
-											<Gamepad2 size={15} />
 											<span>Интерактивный тур врача</span>
-										</button>
+										</DenteButton>
 									</div>
 								</>
 							)}
@@ -401,14 +365,16 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					>
 						{/* Mobile Back Button Bar */}
 						<div className="sm:hidden px-4 py-2 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
+								leftIcon={<ArrowLeft size={14} />}
 								onClick={() => setMobileView("list")}
-								className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-600 dark:text-teal-400 py-1.5 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] min-h-[44px]"
+								className="text-teal-600 dark:text-teal-400 font-semibold"
 							>
-								<ArrowLeft size={14} />
 								<span>Все разделы руководства</span>
-							</button>
+							</DenteButton>
 						</div>
 
 						{/* Guide Content Header */}
@@ -436,14 +402,16 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 										</p>
 									</div>
 
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="md"
+										leftIcon={<Gamepad2 className="w-4 h-4 shrink-0" />}
 										onClick={() => handleLaunchTour(getTourTrackForGuide(activeTab))}
-										className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] text-sm font-medium transition-colors cursor-pointer shrink-0 self-start sm:self-auto min-h-[44px] sm:min-h-[36px]"
+										className="shrink-0 self-start sm:self-auto"
 									>
-										<Gamepad2 className="w-4 h-4 shrink-0" />
 										<span>Тренажёр по разделу</span>
-									</button>
+									</DenteButton>
 								</div>
 							</div>
 						)}
@@ -456,37 +424,28 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							{nextGuide && (
 								<div className="mt-8 pt-4 border-t border-[var(--line)] flex items-center justify-between">
 									<span className="text-xs text-[var(--muted)]">Следующая тема:</span>
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => setActiveTab(nextGuide.id)}
-										className="inline-flex items-center gap-2 text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer min-h-[44px] sm:min-h-[32px]"
+										className="hover:underline"
 									>
-										<span>{nextGuide.title}</span>
-										<ArrowRight size={14} />
-									</button>
+										<span
+											className="inline-flex items-center gap-2 text-xs font-semibold"
+											style={{ color: "var(--primary)" }}
+										>
+											<span>{nextGuide.title}</span>
+											<ArrowRight size={14} />
+										</span>
+									</DenteButton>
 								</div>
 							)}
 						</div>
 
-						{/* Modal Bottom Status Bar */}
-						<div className="px-4 sm:px-5 py-2.5 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between text-[11px] text-[var(--muted)] shrink-0">
-							<div className="flex items-center gap-3">
-								<span>Система клинического обучения DENTE</span>
-								<span>•</span>
-								<span className="text-[var(--primary)] font-medium">Справочный центр клиники</span>
-							</div>
-
-							<div className="flex items-center gap-2">
-								<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[11px] font-mono">
-									Esc
-								</kbd>
-								<span>закрыть</span>
-							</div>
-						</div>
 					</main>
-				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 });
 
