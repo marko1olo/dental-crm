@@ -62,9 +62,7 @@ export async function processSbpWebhookTransaction(params: {
 					message: "Сумма операции СБП должна быть положительным целым числом в копейках",
 				},
 			};
-		}
-
-		if (
+		}		if (
 			incomingAmountKopecks !== null &&
 			targetContext.amountKopecks !== null &&
 			incomingAmountKopecks !== targetContext.amountKopecks
@@ -72,20 +70,30 @@ export async function processSbpWebhookTransaction(params: {
 			if (logWarn) {
 				logWarn({ operationId, expected: targetContext.amountKopecks, received: incomingAmountKopecks }, "[SbpWebhook] Amount mismatch detected");
 			}
+			// P2-1 (S03): never overwrite the registered amount and never settle a
+			// contradicting webhook. Log + dispute status for operator review.
+			if (lockedSberTx) {
+				await tx
+					.update(sberbankTransactions)
+					.set({ status: "dispute", updatedAt: new Date() })
+					.where(eq(sberbankTransactions.id, lockedSberTx.id));
+			}
 			return {
 				statusCode: 400,
-				body: { error: "AmountMismatch", message: "Сумма в уведомлении СБП не совпадает с суммой зарегистрированной операции." },
+				body: { error: "AmountMismatch", message: "Сумма в уведомлении СБП не совпадает с суммой зарегистрированной операции. Операция помечена как dispute." },
 			};
 		}
 
 		const operation = String(payload.operation ?? "").toLowerCase();
-		const rawStatus = String(payload.status ?? payload.operation ?? "PAID").toLowerCase();
+		// P1-1 (S03): no default-to-success. An HMAC-valid webhook without a
+		// recognizable status must never be treated as a PAID settlement.
+		const rawStatus = String(payload.status ?? payload.operation ?? "").toLowerCase();
 
 		if (operation === "refunded" || operation === "refund" || rawStatus === "refunded" || rawStatus === "refund") {
 			return await handleSbpWebhookRefund({ tx, orgId, lockedSberTx, lockedPayment });
 		}
 
-		const isSuccess = ["deposited", "paid", "success", "accepted", "2", "0"].includes(rawStatus) || ["deposited", "paid"].includes(operation);
+		const isSuccess = ["deposited", "paid", "success", "accepted", "2"].includes(rawStatus) || ["deposited", "paid"].includes(operation);
 		if (isSuccess) {
 			return await handleSbpWebhookSuccess({
 				tx,
@@ -99,6 +107,13 @@ export async function processSbpWebhookTransaction(params: {
 				lockedPayment,
 			});
 		}
+
+		// Unknown/truncated webhook payload: fail honestly (never a fake success).
+		if (logWarn) {
+			logWarn({ operationId, rawStatus, operation }, "[SbpWebhook] Unrecognized webhook status; treating as non-success");
+		}
+
+
 
 		const currentTxStatus = lockedSberTx?.status?.toLowerCase();
 		if (

@@ -80,6 +80,18 @@ export interface PartialRefundCalculationInput {
 	readonly defaultDoctorCommissionPct?: number | undefined;
 	readonly reasonCategory: RefundReasonCategory;
 	readonly customReasonDetailsRu?: string | undefined;
+	/**
+	 * S55 P2: ставка НДС для чека возврата резолвится вызывающей стороной из
+	 * налогового профиля организации. Без override двигатель сохраняет
+	 * медицинскую льготу «без НДС» (пп. 2 п. 2 ст. 149 НК РФ) явно.
+	 */
+	readonly vatOverride?:
+		| {
+				readonly rateCode: number;
+				readonly labelRu: string;
+				readonly vatKop: number;
+		  }
+		| undefined;
 }
 
 export interface RefundedPositionDetail {
@@ -308,7 +320,7 @@ export function calculatePartialRefund(
 			tag1030_subjectName: tag1030,
 			tag1212_subject: FFD12_TAG_1212_SUBJECT_CODES.service,
 			tag1214_method: FFD12_TAG_1214_METHOD_CODES.full_payment,
-			tag1199_vat: FFD12_TAG_1199_VAT_CODES.vat_none, // Без НДС (пп. 2 п. 2 ст. 149 НК РФ)
+			tag1199_vat: input.vatOverride ? input.vatOverride.rateCode : FFD12_TAG_1199_VAT_CODES.vat_none, // S55 P2: ставка из профиля, иначе медицинская льгота
 			tag2108_measure: FFD12_TAG_2108_MEASURE_CODES.piece,
 			doctorUserId: originalItem.doctorUserId,
 			doctorName: docName,
@@ -389,10 +401,10 @@ export function calculatePartialRefund(
 		refundedItems: refundedPositions,
 		remainingActiveItemsCount: remainingActiveCount,
 		vatSummary: {
-			vatRateCode: FFD12_TAG_1199_VAT_CODES.vat_none,
-			vatRateLabelRu: "Без НДС (пп. 2 п. 2 ст. 149 НК РФ)",
-			vatKop: 0,
-			vatRub: 0,
+			vatRateCode: input.vatOverride ? input.vatOverride.rateCode : FFD12_TAG_1199_VAT_CODES.vat_none,
+			vatRateLabelRu: input.vatOverride ? input.vatOverride.labelRu : "Без НДС (пп. 2 п. 2 ст. 149 НК РФ)",
+			vatKop: input.vatOverride ? input.vatOverride.vatKop : 0,
+			vatRub: input.vatOverride ? kopecksToRub(input.vatOverride.vatKop) : 0,
 			baseKop: totalRefundKop,
 			baseRub: totalRefundRub,
 		},

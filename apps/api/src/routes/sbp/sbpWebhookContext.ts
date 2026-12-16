@@ -90,6 +90,10 @@ export async function locateSbpWebhookContext(
 								.limit(1);
 							resolvedInvoiceId = invRow?.id ?? null;
 						}
+
+						// P2-1 (S03): a payment with NULL amount has no expected sum yet —
+						// surface null (not 0) so the amount-mismatch gate accepts the
+						// first honest settlement instead of rejecting every webhook.
 						return {
 							source: "payments" as const,
 							organizationId: existingPayment.organizationId,
@@ -97,7 +101,11 @@ export async function locateSbpWebhookContext(
 							visitId: existingPayment.visitId,
 							documentId: existingPayment.documentId,
 							invoiceId: resolvedInvoiceId,
-							amountKopecks: Number(existingPayment.amountKopecks ?? 0),
+							amountKopecks:
+								existingPayment.amountKopecks !== null &&
+								existingPayment.amountKopecks !== undefined
+									? Number(existingPayment.amountKopecks)
+									: null,
 							existingPayment,
 						};
 					}

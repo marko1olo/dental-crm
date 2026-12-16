@@ -131,12 +131,14 @@ describe("Clinic Internal 0% Installments Engine (StomX patient/installments-lis
 		assert.equal(plan.schedule[0]!.paidKopecks, 0);
 		const initialRemaining = plan.remainingDebtKopecks;
 
-		// Pay item 0 (downpayment)
+		// Pay item 0 (downpayment) — with real KKT receipt attributes (S55 P1:
+		// synthetic FPD/FN are banned; the engine accepts only real KKT data).
 		const { updatedPlan, receipt } = recordInstallmentPayment({
 			plan,
 			paymentItemId: plan.schedule[0]!.id,
 			paymentMethod: "card",
 			paidAtIso: "2026-09-01T11:00:00.000Z",
+			realKktReceipt: { fnSerial: "9999078900012345", fiscalDocumentNumber: 12345, fiscalSign: "4242424242" },
 		});
 
 		assert.equal(updatedPlan.schedule[0]!.status, "paid");
@@ -150,6 +152,20 @@ describe("Clinic Internal 0% Installments Engine (StomX patient/installments-lis
 		assert.equal(receipt.paymentMethodRu, "Банковская карта");
 		assert.equal(receipt.calculationTypeTag1214, 2, "Tag 1214 = 2 (advance/installment)");
 		assert.ok(receipt.qrPayload.includes("&s="), "Contains QR payload string for FNS");
+		assert.ok(receipt.qrPayload.includes("fn=9999078900012345"), "QR carries the REAL KKT FN serial");
+
+		// S55 P1: without real KKT receipt attributes the engine must fail
+		// honestly — no synthetic FPD/FN, no plan mutation.
+		assert.throws(
+			() =>
+				recordInstallmentPayment({
+					plan,
+					paymentItemId: plan.schedule[1]!.id,
+					paymentMethod: "card",
+					paidAtIso: "2026-09-01T12:00:00.000Z",
+				}),
+			/FISCAL_RECEIPT_NOT_ISSUED/,
+		);
 	});
 
 	it("4. Automated WhatsApp & SMS payment reminder message generation", () => {

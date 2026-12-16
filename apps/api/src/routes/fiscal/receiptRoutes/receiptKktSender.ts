@@ -54,14 +54,22 @@ export function generateFnQrCodeString(params: {
 	readonly fiscalDocumentNumber: string | number;
 	readonly fiscalSign: string;
 	readonly operationType?: number | string | undefined;
+	/** Клиника/ККТ в РФ: FNS QR t= обязателен в локальном времени (Europe/Moscow), не в UTC сервера. */
+	readonly timeZone?: string | undefined;
 }): string {
 	const dt = new Date(params.issuedAt);
-	const year = dt.getFullYear();
-	const month = String(dt.getMonth() + 1).padStart(2, "0");
-	const day = String(dt.getDate()).padStart(2, "0");
-	const hours = String(dt.getHours()).padStart(2, "0");
-	const minutes = String(dt.getMinutes()).padStart(2, "0");
-	const timeStr = `${year}${month}${day}T${hours}${minutes}`;
+	const parts = new Intl.DateTimeFormat("en-GB", {
+		timeZone: params.timeZone ?? "Europe/Moscow",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		hour12: false,
+	}).formatToParts(dt);
+	const part = (type: Intl.DateTimeFormatPartTypes): string =>
+		parts.find((p) => p.type === type)?.value ?? "00";
+	const timeStr = `${part("year")}${part("month")}${part("day")}T${part("hour") === "24" ? "00" : part("hour")}${part("minute")}`;
 
 	const sumStr = kopecksToNumericString(params.totalKopecks);
 	const nType = params.operationType ? String(params.operationType) : "1";

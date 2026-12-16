@@ -38,6 +38,7 @@ import { reconcileInvoiceBalanceInDb } from "../../../payments/sberWebhook/payme
 import type { ApplyCashBoxRefundParams, DbClientOrTransaction, PrintResultMetadata } from "../types.js";
 import { resolvePatientCustomerContact } from "./receiptCorrectionValidation.js";
 import { isTrainingSandboxRecordInTx } from "../../../../services/finance/trainingSandboxIsolation.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../../sberbankRoutes/fiscalTaxation.js";
 
 function resolveSafeBoxBalanceKop(box: {
 	balanceKopecks: number | bigint | null | undefined;
@@ -436,6 +437,9 @@ export async function handleFiscalRefund(
 			}
 		}
 
+		// S04 P1-1: taxation from the clinic tax profile — never a hardcoded usn_income.
+		const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId);
+
 		const isSbpOriginal = originalPaymentMethod === "online";
 		const refundReceiptParsed = createFiscalReceiptPayloadSchema.safeParse({
 			clientMutationId: data.clientMutationId,
@@ -450,7 +454,7 @@ export async function handleFiscalRefund(
 			prepaidKopecks: data.refundPrepaidKopecks,
 			creditKopecks: 0,
 			totalKopecks: data.totalRefundKopecks,
-			taxationSystem: "usn_income",
+			taxationSystem: taxation.taxationSystem,
 			taxDeductionSummaryCode: "code_1_standard",
 			isCorrection: false,
 		});

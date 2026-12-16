@@ -12,6 +12,10 @@ import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderP
 import { explicitProductionModeActive } from "../../security/bypass.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import {
+	resolveAcquiringFiscalTaxationInTx,
+	resolvePatientFiscalContactInTx,
+} from "./fiscalTaxation.js";
+import {
 	reconcileInvoiceBalanceInDb,
 	revertTreatmentItemsOnFullRefundTx,
 } from "../billingRoutes/invoiceBalanceReconciler.js";
@@ -248,6 +252,7 @@ export async function enqueueSberbankFiscalReceiptInTx(
 		invoiceId: string | null;
 		amountKopecks: bigint | number;
 		operationType: "income" | "income_return";
+		customerContact?: string | null | undefined;
 	},
 ): Promise<void> {
 	const totalKopecks = Number(params.amountKopecks);
@@ -255,16 +260,23 @@ export async function enqueueSberbankFiscalReceiptInTx(
 	const clientMutationId = isReturn
 		? `sberbank:${params.orderId}:return`
 		: `sberbank:${params.orderId}`;
+	// S04 P1-1: taxation resolved from the clinic tax profile — never hardcoded.
+	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, params.organizationId);
+	// S03 якорь 2: honest payer contact — real patient phone/email or null, no invented data.
+	const customerContact =
+		(typeof params.customerContact === "string" && params.customerContact.trim().length > 0
+			? params.customerContact.trim()
+			: null) ?? (await resolvePatientFiscalContactInTx(tx, params.organizationId, params.patientId));
 	const ffdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId: params.patientId,
 		visitId: params.visitId || undefined,
 		documentId: params.documentId || undefined,
 		invoiceId: params.invoiceId || undefined,
 		clientMutationId,
-		customerContact: "cardholder@clinic.ru",
+		customerContact,
 		cashierFullName: "Кассир-администратор",
 		operationType: params.operationType,
-		taxationSystem: "usn_income",
+		taxationSystem: taxation.taxationSystem,
 		electronicCardKopecks: totalKopecks,
 		totalKopecks,
 		items: [
@@ -277,7 +289,7 @@ export async function enqueueSberbankFiscalReceiptInTx(
 				amountKopecks: totalKopecks,
 				subject: "service",
 				method: "full_payment",
-				vatRate: "vat_none",
+				vatRate: taxation.vatRate,
 				measure: "piece",
 			},
 		],

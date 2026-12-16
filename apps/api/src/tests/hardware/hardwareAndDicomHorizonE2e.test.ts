@@ -688,7 +688,7 @@ describe("Horizon H1-H2 Hardware, KKT, DICOM SCP/Off-TX, SBP & Sberbank Vault", 
 			SberPosTransportUnconfiguredError,
 		);
 
-		// Production guard on /api/billing/sbp/generate-qr without SBP gateway returns 501
+		// Production guard on /api/sbp/generate-qr without SBP gateway returns 501
 		const prevNodeEnv = process.env.NODE_ENV;
 		const prevDemo = process.env.DENTE_DEMO_SHOWCASE;
 		try {
@@ -696,7 +696,7 @@ describe("Horizon H1-H2 Hardware, KKT, DICOM SCP/Off-TX, SBP & Sberbank Vault", 
 			delete process.env.DENTE_DEMO_SHOWCASE;
 			const sbpRes = await app.inject({
 				method: "POST",
-				url: "/api/billing/sbp/generate-qr",
+				url: "/api/sbp/generate-qr",
 				headers: {
 					...ownerHeaders,
 					"idempotency-key": crypto.randomUUID(),

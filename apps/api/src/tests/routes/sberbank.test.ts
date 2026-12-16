@@ -153,7 +153,7 @@ describe("Sberbank Acquiring Routes", () => {
 			method: "POST",
 			url: "/api/sberbank/pay",
 			headers: { "idempotency-key": randomUUID() },
-			payload: { amount: 1500 },
+			payload: { amountKopecks: 150000 },
 		});
 		assert.equal(response.statusCode, 400, response.body);
 	});
@@ -170,7 +170,7 @@ describe("Sberbank Acquiring Routes", () => {
 				"x-dente-staff-token": staffToken,
 				"idempotency-key": randomUUID(),
 			},
-			payload: { patientId: PATIENT_ID, amount: 1500 },
+			payload: { patientId: PATIENT_ID, amountKopecks: 150000 },
 		});
 		assert.equal(response.statusCode, 501, response.body);
 		assert.equal(response.json().error, "PaymentGatewayNotConfigured");
@@ -205,7 +205,7 @@ describe("Sberbank Acquiring Routes", () => {
 			payload: {
 				patientId: PATIENT_ID,
 				invoiceId: fixtureUuid(TEST_NS, 999),
-				amount: 1500,
+				amountKopecks: 150000,
 			},
 		});
 		assert.equal(response.statusCode, 404, response.body);

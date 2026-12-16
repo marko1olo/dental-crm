@@ -104,6 +104,25 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 				return reply.status(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
 			}
 			const orgId = organizationId;
+
+			// P2-4 (S03): this POST mutates the ledger and enqueues fiscal
+			// receipts — require the canonical UUID Idempotency-Key like the
+			// pay/refund routes of the same domain.
+			const rawIdemKey =
+				(typeof request.headers["idempotency-key"] === "string"
+					? request.headers["idempotency-key"]
+					: undefined) ||
+				(typeof request.headers["x-idempotency-key"] === "string"
+					? request.headers["x-idempotency-key"]
+					: undefined);
+			const idemKey = rawIdemKey?.trim();
+			if (!idemKey || !isValidUuid(idemKey)) {
+				return reply.status(400).send({
+					error: "IdempotencyKeyRequired",
+					message: "Заголовок Idempotency-Key (корректный UUID) обязателен для мутации статуса заказа.",
+				});
+			}
+			reply.header("Idempotency-Key", idemKey);
 			const paramsParsed = sberbankStatusParamsSchema.safeParse(request.params);
 			if (!paramsParsed.success) {
 				return reply.status(400).send({

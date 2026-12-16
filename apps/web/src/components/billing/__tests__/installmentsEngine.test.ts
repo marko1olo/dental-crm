@@ -46,12 +46,26 @@ describe("Web Billing: Clinic Internal 0% Installments Engine & UI Modal", () =>
 			paymentItemId: plan.schedule[0]!.id,
 			paymentMethod: "sbp",
 			paidAtIso: "2026-09-01T10:15:00.000Z",
+			realKktReceipt: { fnSerial: "9999078900012345", fiscalDocumentNumber: 54321, fiscalSign: "2424242424" },
 		});
 
 		assert.equal(updatedPlan.schedule[0]!.status, "paid");
 		assert.equal(updatedPlan.schedule[0]!.paidKopecks, 18000000); // 40% of 450k = 180k
 		assert.equal(receipt.paymentMethodRu, "СБП (0%)");
 		assert.ok(receipt.receiptNumber.startsWith("ФД-"));
+		assert.ok(receipt.qrPayload.includes("fn=9999078900012345"), "QR carries the REAL KKT FN serial (S55 P1)");
+
+		// S55 P1: without real KKT receipt attributes — honest failure, no synthetic fiscal data.
+		assert.throws(
+			() =>
+				recordInstallmentPayment({
+					plan,
+					paymentItemId: plan.schedule[1]!.id,
+					paymentMethod: "sbp",
+					paidAtIso: "2026-09-01T10:30:00.000Z",
+				}),
+			/FISCAL_RECEIPT_NOT_ISSUED/,
+		);
 	});
 
 	it("3. Automated WhatsApp payment reminder message text", () => {

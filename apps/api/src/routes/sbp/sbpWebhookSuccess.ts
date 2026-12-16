@@ -156,12 +156,37 @@ export async function handleSbpWebhookSuccess(params: {
 		null;
 	let settledPayment: typeof payments.$inferSelect | undefined;
 	if (lockedPayment) {
+		// P2-1 (S03): never overwrite an existing amount with a different webhook
+		// figure. Fill only an empty (NULL) amount; on contradiction — log, flag
+		// dispute on the bank transaction and refuse the settlement.
+		const existingAmount = lockedPayment.amountKopecks;
+		if (
+			existingAmount !== null &&
+			existingAmount !== undefined &&
+			Number(existingAmount) !== targetAmountKopecks
+		) {
+			if (lockedSberTx) {
+				await tx
+					.update(sberbankTransactions)
+					.set({ status: "dispute", updatedAt: new Date() })
+					.where(eq(sberbankTransactions.id, lockedSberTx.id));
+			}
+			return {
+				statusCode: 400,
+				body: {
+					error: "AmountMismatch",
+					message: "Сумма вебхука СБП не совпадает с суммой существующего платежа. Платёж помечен как dispute, перезапись суммы запрещена.",
+				},
+			};
+		}
 		const [updatedPayment] = await tx
 			.update(payments)
 			.set({
 				status: "paid",
 				paidAt: new Date(),
-				amountKopecks: BigInt(targetAmountKopecks),
+				...(existingAmount === null || existingAmount === undefined
+					? { amountKopecks: BigInt(targetAmountKopecks) }
+					: {}),
 				updatedAt: new Date(),
 			})
 			.where(

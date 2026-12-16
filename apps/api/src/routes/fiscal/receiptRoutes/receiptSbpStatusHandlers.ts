@@ -25,6 +25,7 @@ import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempoten
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { isTrainingSandboxRecordInTx } from "../../../services/finance/trainingSandboxIsolation.js";
 import { applyAcquiringCashboxLedgerInTx } from "../../cashbox/cashlessAcquiringLedger.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { reconcileInvoiceBalanceInDb } from "../../payments/sberWebhook/paymentStateTransition.js";
 import { sbpStatusInputSchema } from "./types.js";
 
@@ -154,10 +155,12 @@ async function settleManualSbpPaymentInTx(params: {
 	const itemName = invoiceId
 		? `Оплата медицинских услуг по СБП (счёт ${invoiceId.slice(0, 8)})`
 		: "Оплата медицинских услуг по СБП";
+	// S04 P1-1: taxation from the clinic tax profile — never a hardcoded usn_income/vat_none.
+	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId);
 	const sbpFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId,
 		operationType: "income",
-		taxationSystem: "usn_income",
+		taxationSystem: taxation.taxationSystem,
 		cashierFullName: "Кассир-администратор",
 		customerContact,
 		totalKopecks: amountKopecks,
@@ -173,7 +176,7 @@ async function settleManualSbpPaymentInTx(params: {
 				amountKopecks,
 				subject: "service",
 				method: "full_payment",
-				vatRate: "vat_none",
+				vatRate: taxation.vatRate,
 				measure: "piece",
 			},
 		],
