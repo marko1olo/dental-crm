@@ -28,23 +28,23 @@ import { DEFAULT_DOCTOR_PREFERENCES } from "../store/doctorPreferencesStore";
 describe("Web Integration: Clinical Market Materials & Consumables (90% CIS/RF Market)", () => {
 	it("1. defaultClinicalMaterialPreferences содержит золотые стандарты рынка РФ", () => {
 		assert.ok(defaultClinicalMaterialPreferences, "Должен существовать объект предпочтений");
-		assert.equal(defaultClinicalMaterialPreferences.defaultImplantSystemId, "implant_osstem_tsiii");
-		assert.equal(defaultClinicalMaterialPreferences.defaultBoneMaterialId, "bone_bio_oss_spongiosa");
+		assert.equal(defaultClinicalMaterialPreferences.defaultImplantSystemId, "implant_osstem");
+		assert.equal(defaultClinicalMaterialPreferences.defaultBoneMaterialId, "bone_bio_oss");
 		assert.equal(defaultClinicalMaterialPreferences.defaultEndoFileId, "endo_protaper_gold");
-		assert.equal(defaultClinicalMaterialPreferences.defaultEndoSealerId, "sealer_ah_plus");
+		assert.equal(defaultClinicalMaterialPreferences.defaultEndoSealerId, "endo_sealer_ah_plus");
 		assert.equal(defaultClinicalMaterialPreferences.defaultBracketSystemId, "damon_q2");
-		assert.equal(defaultClinicalMaterialPreferences.defaultProsthoImpressionId, "silicone_elite_hd_plus");
-		assert.equal(defaultClinicalMaterialPreferences.defaultProsthoCementId, "cement_relyx_u200");
+		assert.equal(defaultClinicalMaterialPreferences.defaultProsthoImpressionId, "prostho_asilicone_elite_hd");
+		assert.equal(defaultClinicalMaterialPreferences.defaultProsthoCementId, "prostho_cement_relyx_u200");
 	});
 
 	it("2. DEFAULT_DOCTOR_PREFERENCES поддерживает избранные материалы специалистов", () => {
-		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteImplantSystem, "implant_osstem_tsiii");
-		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteBoneMaterial, "bone_bio_oss_spongiosa");
+		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteImplantSystem, "implant_osstem");
+		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteBoneMaterial, "bone_bio_oss");
 		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteEndoFile, "endo_protaper_gold");
-		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteEndoSealer, "sealer_ah_plus");
+		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteEndoSealer, "endo_sealer_ah_plus");
 		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteBracketSystem, "damon_q2");
-		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteProsthoImpression, "silicone_elite_hd_plus");
-		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteProsthoCement, "cement_relyx_u200");
+		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteProsthoImpression, "prostho_asilicone_elite_hd");
+		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteProsthoCement, "prostho_cement_relyx_u200");
 	});
 
 	it("3. Поиск и фильтрация ортодонтических материалов охватывает 90% рынка", () => {
