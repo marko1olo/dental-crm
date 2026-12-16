@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, Plus, SlidersHorizontal } from "lucide-react";
 import React, { useState } from "react";
 import { VITA_SHADES } from "../../warrantyPresets.js";
-import { DenteButton, DenteInput, DenteTextarea } from "../../../ui";
+import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../../../ui";
 
 export interface WarrantyItemFormInputsProps {
 	selectedTeeth: string[];
@@ -63,10 +63,12 @@ export const WarrantyItemFormInputs: React.FC<WarrantyItemFormInputsProps> = ({
 							/>
 						</div>
 						<div className="warranty-form-group">
-							<label className="warranty-label">Оттенок по шкале VITA</label>
-							<select className="warranty-select h-9 max-md:h-11" value={currentShade} onChange={(e) => onShadeChange(e.target.value)}>
-								{VITA_SHADES.map((s) => <option key={s} value={s}>{s}</option>)}
-							</select>
+							<DenteSelect
+								label="Оттенок по шкале VITA"
+								value={currentShade}
+								onChange={(value) => onShadeChange(value)}
+								options={VITA_SHADES.map((s) => ({ value: s, label: s }))}
+							/>
 						</div>
 						<div className="warranty-form-group">
 							<DenteInput

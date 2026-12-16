@@ -6,7 +6,7 @@ import {
 	type WarrantyDefectType,
 	type WarrantyRemediationMaterialItem,
 } from "../../warrantyPresets.js";
-import { DenteButton, DenteInput } from "../../../ui";
+import { DenteButton, DenteInput, DenteTextarea } from "../../../ui";
 
 export interface WarrantyRemediationFormProps {
 	items: WarrantyItem[];
@@ -90,11 +90,11 @@ export const WarrantyRemediationForm: React.FC<WarrantyRemediationFormProps> = (
 			<div className="warranty-form-row">
 				<div className="warranty-form-group">
 					<label className="warranty-label">Клиническая картина дефекта:</label>
-					<textarea className="warranty-textarea" rows={2} value={customRemediationFinding} onChange={(e) => onFindingChange(e.target.value)} placeholder="Описание выявленного дефекта..." />
+					<DenteTextarea className="warranty-textarea" containerClassName="min-w-0" rows={2} value={customRemediationFinding} onChange={(e) => onFindingChange(e.target.value)} placeholder="Описание выявленного дефекта..." />
 				</div>
 				<div className="warranty-form-group">
 					<label className="warranty-label">Протокол гарантийного устранения:</label>
-					<textarea className="warranty-textarea" rows={2} value={customRemediationAction} onChange={(e) => onActionChange(e.target.value)} placeholder="Выполненные лечебные действия..." />
+					<DenteTextarea className="warranty-textarea" containerClassName="min-w-0" rows={2} value={customRemediationAction} onChange={(e) => onActionChange(e.target.value)} placeholder="Выполненные лечебные действия..." />
 				</div>
 			</div>
 

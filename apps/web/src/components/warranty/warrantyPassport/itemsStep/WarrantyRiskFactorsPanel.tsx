@@ -1,7 +1,7 @@
 import { Activity, ChevronDown, ChevronUp } from "lucide-react";
 import React, { useState } from "react";
 import { formatShortDate, type WarrantyCalculationResult, type WarrantyRiskFactors } from "../../warrantyEngine.js";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteSelect, DenteSlider } from "../../../ui";
 
 export interface WarrantyRiskFactorsPanelProps {
 	riskFactors: WarrantyRiskFactors;
@@ -103,23 +103,19 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 					<div className="warranty-risk-factors-grid">
 						{/* 1. OHI-S Индекс гигиены */}
 						<div className="warranty-slider-wrap">
-							<div className="flex justify-between text-xs">
-								<span className="warranty-label">Индекс гигиены OHI-S:</span>
-								<strong className="text-[var(--primary)]">{riskFactors.hygieneScore.toFixed(1)}</strong>
-							</div>
-							<input
-								type="range"
-								min="0.0"
-								max="3.0"
-								step="0.1"
+							<DenteSlider
+								label="Индекс гигиены OHI-S:"
+								min={0}
+								max={3}
+								step={0.1}
 								value={riskFactors.hygieneScore}
-								onChange={(e) =>
+								formatValue={(v) => v.toFixed(1)}
+								onChange={(value) =>
 									onRiskFactorsChange((prev) => ({
 										...prev,
-										hygieneScore: Number.parseFloat(e.target.value),
+										hygieneScore: value,
 									}))
 								}
-								className="w-full accent-[var(--primary)]"
 							/>
 							<div className="warranty-slider-labels">
 								<span>0.0 (Отл.)</span>
@@ -186,58 +182,58 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 						{/* 3. Курение, Диабет, Пародонтит */}
 						<div className="flex flex-col gap-2">
 							<div className="warranty-form-group">
-								<label className="warranty-label">Статус курения табака</label>
-								<select
-									className="warranty-select"
+								<DenteSelect
+									label="Статус курения табака"
 									value={riskFactors.smoking}
-									onChange={(e) =>
+									onChange={(value) =>
 										onRiskFactorsChange((prev) => ({
 											...prev,
-											smoking: parseSmoking(e.target.value),
+											smoking: parseSmoking(value),
 										}))
 									}
-								>
-									<option value="none">Не курит (0 сигарет)</option>
-									<option value="light">Умеренно (до 10 сиг./сутки)</option>
-									<option value="heavy">Интенсивно (&gt; 10 сиг./сутки)</option>
-								</select>
+									options={[
+										{ value: "none", label: "Не курит (0 сигарет)" },
+										{ value: "light", label: "Умеренно (до 10 сиг./сутки)" },
+										{ value: "heavy", label: "Интенсивно (> 10 сиг./сутки)" },
+									]}
+								/>
 							</div>
 
 							<div className="warranty-form-group">
-								<label className="warranty-label">Сахарный диабет</label>
-								<select
-									className="warranty-select"
+								<DenteSelect
+									label="Сахарный диабет"
 									value={riskFactors.diabetes}
-									onChange={(e) =>
+									onChange={(value) =>
 										onRiskFactorsChange((prev) => ({
 											...prev,
-											diabetes: parseDiabetes(e.target.value),
+											diabetes: parseDiabetes(value),
 										}))
 									}
-								>
-									<option value="none">Отсутствует</option>
-									<option value="compensated">Компенсированный (HbA1c &lt; 7%)</option>
-									<option value="decompensated">Декомпенсированный (HbA1c &ge; 7%)</option>
-								</select>
+									options={[
+										{ value: "none", label: "Отсутствует" },
+										{ value: "compensated", label: "Компенсированный (HbA1c < 7%)" },
+										{ value: "decompensated", label: "Декомпенсированный (HbA1c ≥ 7%)" },
+									]}
+								/>
 							</div>
 
 							<div className="warranty-form-group">
-								<label className="warranty-label">Заболевания пародонта</label>
-								<select
-									className="warranty-select"
+								<DenteSelect
+									label="Заболевания пародонта"
 									value={riskFactors.periodontitis}
-									onChange={(e) =>
+									onChange={(value) =>
 										onRiskFactorsChange((prev) => ({
 											...prev,
-											periodontitis: parsePeriodontitis(e.target.value),
+											periodontitis: parsePeriodontitis(value),
 										}))
 									}
-								>
-									<option value="none">Пародонт здоров (интактен)</option>
-									<option value="mild">Пародонтит легкой степени</option>
-									<option value="moderate">Пародонтит средней степени</option>
-									<option value="severe">Тяжелый генерализованный</option>
-								</select>
+									options={[
+										{ value: "none", label: "Пародонт здоров (интактен)" },
+										{ value: "mild", label: "Пародонтит легкой степени" },
+										{ value: "moderate", label: "Пародонтит средней степени" },
+										{ value: "severe", label: "Тяжелый генерализованный" },
+									]}
+								/>
 							</div>
 						</div>
 					</div>
