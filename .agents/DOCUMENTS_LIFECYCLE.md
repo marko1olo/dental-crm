@@ -124,7 +124,7 @@ graph LR
 
 ## 🖨️ 4. Серверный конвейер печати и конвертации HTML-to-PDF
 
-Серверный генератор (`apps/api/src/services/pdfGenerator.ts`) использует Chromium-совместимый движок браузера в безголовом (headless) режиме:
+Серверный генератор (`apps/api/src/routes/documents/sharedDocUtils/archiveAndPdfRenderer.ts`) использует Chromium-совместимый движок браузера в безголовом (headless) режиме:
 
 ### ⚙️ Этапы выполнения:
 1. **Сбор контекста (`resolveDocumentRenderContext`):** Загрузка реквизитов организации, лицензии клиники, паспортных данных пациента, истории визита и расчетных сумм.

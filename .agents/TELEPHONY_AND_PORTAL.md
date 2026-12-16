@@ -19,7 +19,7 @@
 
 Интеграционный шлюз DENTE поддерживает облачные АТС (Mango Office, Zadarma, UIS / CoMagic, Яндекс Телефония) в реальном времени связывая входящие вызовы с картотекой пациентов и софтфоном.
 
-### 1.1. Вебхук входящего звонка (`apps/api/src/routes/telephony.ts`):
+### 1.1. Вебхук входящего звонка (`apps/api/src/routes/telephony/index.ts`):
 * Маршрут: `POST /api/telephony/:organizationId/webhook`
 * Контракт полезной нагрузки:
   ```typescript

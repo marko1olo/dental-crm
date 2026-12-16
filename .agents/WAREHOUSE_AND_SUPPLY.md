@@ -66,7 +66,7 @@
    * Отправляет запрос на `POST /api/warehouse/:organizationId/quick-carpule-disposal` (поддерживается `backgroundMode: true` без всплытия лишних модалок).
    * Сохраняет акт утилизации без необходимости созыва комиссий.
 
-### 2.2. Backend маршрут (`apps/api/src/routes/warehouse/index.ts`):
+### 2.2. Backend маршрут (`apps/api/src/routes/inventory/writeOffModules/writeOffSoftOverdraft.ts`):
 * Маршрут: `POST /api/warehouse/:organizationId/quick-carpule-disposal`
 * Полезная нагрузка:
   ```typescript
@@ -122,7 +122,7 @@
 Автоматическое списание медикаментов и расходных материалов при оказании услуг из Номенклатуры 804н.
 
 ### 4.1. Связка «Услуга 804н -> Состав расходников»:
-* При завершении приема по протоколу Карта приёма система обращается к техкарте выполненных услуг (`apps/api/src/routes/treatmentConsumables.ts`):
+* При завершении приема по протоколу Карта приёма система обращается к техкарте выполненных услуг (`apps/api/src/routes/inventory/consumables/index.ts`):
    А16.07.002 Наложение пломбы*: композит светового отверждения (0.2 г), бондинг (1 капля), травильный гель (0.1 мл), матрица секционная (1 шт.), клин фиксирующий (1 шт.), ватные валики (4 шт.), перчатки смотровые (1 пара).
    А16.07.030 Инструментальная и медикаментозная обработка корневого канала*: файл никель-титановый ротационный (износ 0.25 цикла), раствор гипохлорита натрия 3% (10 мл), раствор ЭДТА 17% (2 мл), эндодонтический шприц (1 шт.), бумажные штифты (3 шт.).
 * Списание проводится в фоновом режиме без задержки закрытия приёма.
@@ -155,8 +155,8 @@
 | :--- | :--- | :--- |
 | **Пакетное списание расходников смены и кресла в 1 клик (SSOT)** | [`ConsumablesBatchWriteoffModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/ConsumablesBatchWriteoffModal.tsx) | `POST /api/inventory/:orgId/shift-batch-deduct` (`useConsumablesBatchWriteoff`, Soft Negative Stock) |
 | **Списание препаратов и медотходов (Врач / Админ)** | [`ConsumablesBatchWriteoffModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/ConsumablesBatchWriteoffModal.tsx) | `POST /api/warehouse/:orgId/quick-carpule-disposal` (`executeSeniorNurseDisposalActInBackground`, `ClinicalWriteoffQuickStrip`) |
-| **Складской API & Овердрафт** | [`warehouse/index.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/warehouse/index.ts) | `POST /api/warehouse/:orgId/soft-overdraft-deduct` |
-| **Списание по техкартам (BOM)** | [`treatmentConsumables.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/treatmentConsumables.ts) | `POST /api/treatment-consumables/:visitId/deduct` |
+| **Складской API & Овердрафт** | [`writeOffSoftOverdraft.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/inventory/writeOffModules/writeOffSoftOverdraft.ts) | `POST /api/warehouse/:orgId/soft-overdraft-deduct` |
+| **Списание по техкартам (BOM)** | [`consumables/index.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/inventory/consumables/index.ts) | `POST /api/treatment-consumables/:visitId/deduct` |
 | **Складской каталог и остатки** | [`inventory.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/inventory.ts) | `GET /api/inventory/items` |
 | **Журналы СанПиН 257/у и ПСО 366/у в 1 клик** | [`SanpinRegisters.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/SanpinRegisters.tsx) | `POST /api/registers/autofill-shift`, `POST /api/sterilization/pso/quick-norm` |
 | **Интеграция МДЛП Честный Знак** | [`mdlp.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/mdlp.ts) | `parseChestnyZnakDataMatrix()` |
@@ -456,7 +456,7 @@
   * Из `packages/shared/src/inventory/materialsAutoDeductionSsot.ts` вычищены псевдо-клинические рецепты ватных валиков, салфеток, перчаток и слюноотсосов. Сохранены строго реальные клинические материалы (анестетики, композиты, кость, мембраны, NiTi файлы, адгезивы, шовный материал).
 * **УЛИКА 6: Физический снос файла-клона `warehouse/materialsAutoDeductionSsot.ts` (`git rm`)**:
   * Удален дубликат размером 31 КБ: `git rm packages/shared/src/warehouse/materialsAutoDeductionSsot.ts`.
-  * В `packages/shared/src/warehouse/index.ts` и `packages/shared/src/inventory/index.ts` настроен единый канонический экспорт из `packages/shared/src/inventory/materialsAutoDeductionSsot.js`.
+  * В `packages/shared/src/warehouse/index.ts` и `packages/shared/src/inventory/index.ts` настроен единый канонический экспорт из `packages/shared/src/inventory/materialsAutoDeductionSsot.ts`.
 * Машинные гейты и двойной счётчик:
   * `npm run typecheck -w @dental/shared`: 0 ошибок (Exit Code 0).
   * `npm run typecheck -w @dental/api`: 0 ошибок (Exit Code 0).

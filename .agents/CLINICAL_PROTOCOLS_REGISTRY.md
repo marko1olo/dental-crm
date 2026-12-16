@@ -44,7 +44,7 @@
 
 ## 📦 2. Каталог готовых комплексных пакетов «под ключ» (CLINICAL_BUNDLES)
 
-Врач у кресла освобожден от поштучного выбора 15 позиций из каталога. Пакеты «под ключ» (`apps/web/src/components/treatment-plans/treatmentPlanBundlesEngine.ts`) объединяют все сопутствующие манипуляции с автоматическим сокрытием вспомогательных микро-расходников от пациента (`hideInPatientPresentation: true`):
+Врач у кресла освобожден от поштучного выбора 15 позиций из каталога. Пакеты «под ключ» (`apps/web/src/components/treatment-plans/bundlesEngine/bundleRegistry.ts`) объединяют все сопутствующие манипуляции с автоматическим сокрытием вспомогательных микро-расходников от пациента (`hideInPatientPresentation: true`):
 
 ### 1. Пакет «Лечение кариеса под ключ» (7 500 ₽ / 750 000 коп.)
 * Категория: Терапия (`stage_1_therapy`).
@@ -119,7 +119,7 @@
 
 ## 💉 4. Анестезиологический протокол и расчет безопасности
 
-Анестезиологический модуль (`apps/web/src/components/anesthesia/anesthesiaTechniqueMath.ts`, `CARPULE_ANESTHESIA_PRESETS`):
+Анестезиологический модуль (`apps/web/src/components/anesthesia/anesthesiaEngine.ts`, `CARPULE_ANESTHESIA_PRESETS`):
 
 ### Препараты и максимально допустимые дозы (МДД):
 

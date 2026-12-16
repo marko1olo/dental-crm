@@ -94,7 +94,7 @@ Fastify manages several asynchronous background workers initialized during start
 *   **Communication Dispatch Worker (`apps/api/src/services/communications/dispatchWorker.ts`):** Manages outbound SMS, WhatsApp, and Telegram reminder queues with rate-limiting and gateway fallback.
 *   **Daemon Scheduler (`apps/api/src/services/daemons/index.ts`):** Periodically runs system health maintenance, stale lock clearing, and background telemetry.
 *   **LAN Discovery Service (`apps/api/src/services/lanDiscoveryService.ts`):** Broadcasts and discovers local clinic nodes for zero-config offline workstation mesh networking.
-*   **Server Watchdog (`apps/api/src/watchdog.ts`):** Monitors heap memory, event loop latency, and zombie connections.
+*   **Server Watchdog (`apps/api/src/services/system/ServerHealthWatchdog.ts`):** Monitors heap memory, event loop latency, and zombie connections.
 
 ### 🔌 Proxy & SSH Tunnel Gating (`apps/api/src/server.ts`)
 To handle secure connections to external AI APIs (like speech-to-text models), the server sets up connection routing:

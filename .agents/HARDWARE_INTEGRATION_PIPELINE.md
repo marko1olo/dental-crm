@@ -46,12 +46,12 @@ flowchart LR
    - Поместить туда извлеченные:
      - `AssbinTool.exe` (конвертер закрытого формата `.ro`)
      - `MeshSimplify.exe` (децимация сеток)
-   - Создать кроссплатформенный TypeScript-модуль `apps/api/src/services/meshProcessingService.ts`:
+   - Создать кроссплатформенный TypeScript-модуль `apps/api/src/services/scanner/scannerLodGenerator.ts` (канон в коде; `meshProcessingService.ts` не существует):
      - Метод `convertRoToPly(inputPath: string): Promise<string>`
      - Метод `decimateMesh(inputPly: string, targetFaces: number = 50000): Promise<string>`
 
 2. Fastify Роут приёма сканирований:
-   - Путь: `apps/api/src/routes/clinicalScans.ts`
+   - Путь: `apps/api/src/routes/intraoralScansRoutes.ts` (`clinicalScans.ts` не существует)
    - Эндпоинт: `POST /api/clinical/scans/ingest`
    - Логика обработчика:
      1. Принимает multipart ZIP-файл или папку кейса.
@@ -59,7 +59,7 @@ flowchart LR
      3. Находит файлы верхней и нижней челюсти (`implant_upper.ply`, `implant_lower.ply`) и прикуса (`implant_buccal_1.stl`).
      4. Если файлы в формате `.ro` $\to$ запускает `AssbinTool.exe`.
      5. Запускает `MeshSimplify.exe`: создает легковесные копии `preview_upper.ply` (2–3 МБ) и `preview_lower.ply`.
-     6. Сохраняет оригиналы и превью в локальное хранилище/S3 (`apps/api/src/services/storageService.ts`).
+     6. Сохраняет оригиналы и превью в локальное хранилище/S3 (`apps/api/src/services/imaging/localPacsStorageService.ts`).
      7. Делает транзакционную запись в БД:
         - Создаёт сессию сканирования `intraoral_scan_sessions`.
         - Проставляет в зубную карту пациента активные зубы с кодами подготовки и материалами `intraoral_tooth_plans`.
@@ -76,7 +76,7 @@ flowchart LR
 ### ЭТАП 3: ФРОНТЕНД — 3D ВЬЮЕР И ИНТЕГРАЦИЯ В ОРТОПЕДИЮ (`apps/web`)
 
 1. Компонент 3D-просмотрщика челюстей на Three.js:
-   - Путь: `apps/web/src/components/imaging/DentalJaw3DViewer.tsx`
+   - Путь: `apps/web/src/components/imaging/dental3d/` (`DentalJaw3DViewer.tsx` не существует)
    - Технологии: `@react-three/fiber` или чистый Three.js + `OrbitControls` + `PLYLoader`.
    - Ключевые требования:
      - Вершинные цвета (Vertex Colors): `vertexColors: true` в материале `MeshStandardMaterial` для фотореалистичного цвета десны и эмали.
@@ -119,7 +119,7 @@ flowchart LR
    - `packages/shared/src/hardware/intraoralScannerClassifier.ts` (классификатор файлов и группировщик сессий).
    - `packages/shared/src/geometry/dentalMeshMath.ts` (CAD $\leftrightarrow$ WebGL координаты, воксельный расчет окклюзии в микронах, ICP выравнивание).
    - Покрытие тестами: `packages/shared/src/hardware/__tests__/intraoralScannerEngine.test.ts` (40/40 тестов зелёные, `tsc` Exit Code 0).
-2. Шаг 2: Создать сервис обработки 3D-файлов `apps/api/src/services/meshProcessingService.ts` с вызовом `MeshSimplify.exe`.
-3. Шаг 3: Реализовать Fastify роут `apps/api/src/routes/clinicalScans.ts`.
+2. Шаг 2: Создать сервис обработки 3D-файлов `apps/api/src/services/scanner/scannerLodGenerator.ts` с вызовом `MeshSimplify.exe`.
+3. Шаг 3: Реализовать Fastify роут `apps/api/src/routes/intraoralScansRoutes.ts`.
 4. Шаг 4: Создать компонент `DentalJaw3DViewer.tsx` в `apps/web/src/components/imaging/`.
 5. Шаг 5: Прогнать сквозной тест на реальном клиническом сэмпле `sample_3d_patient\11111111`.

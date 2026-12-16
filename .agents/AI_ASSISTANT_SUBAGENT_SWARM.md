@@ -47,7 +47,7 @@
 - Диспетчеризация инструментов: `apps/api/src/ai/harness/toolDispatcher.ts`
 - Сессии и память диалога: `apps/api/src/ai/harness/sessionLifecycle.ts`
 - Fastify API эндпоинты: `apps/api/src/routes/agentRoutes.ts`
-- UI шторки Копайлота: `apps/web/src/components/copilot/CopilotDrawer.tsx`
+- UI шторки Копайлота: `apps/web/src/components/copilot/DentaAssistantDrawer.tsx`
 - Стейт Копайлота (Zustand): `apps/web/src/store/copilotStore.ts`
 
 ---

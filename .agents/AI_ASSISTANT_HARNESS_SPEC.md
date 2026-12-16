@@ -181,7 +181,7 @@ stateDiagram-v2
 | Тестовый набор | Файл теста | Проверяемый аспект |
 |---|---|---|
 | **Интеграция ReAct харнесса** | `apps/api/src/ai/agentHarness.test.ts` (11 тестов) | ReAct цикл, стриминг CoT, AbortSignal, maxIterations, 2-phase guard, `manage_task_plan`, автокомпактификация, псевдонимы ПК, stuck-детектор |
-| **Компактификатор контекста и токенайзер** | `packages/shared/src/ai/tokenCompactor.test.ts` (23 теста) | Мультискриптовый подсчет токенов (кириллица ~1.5 токена/слово), атомарность tool-call пар, sliding window, summary |
+| **Компактификатор контекста и токенайзер** | `packages/shared/src/ai/contextCompactor.ts` (23 теста) | Мультискриптовый подсчет токенов (кириллица ~1.5 токена/слово), атомарность tool-call пар, sliding window, summary |
 | **Трекер плана задач (TaskPlanTracker)** | `packages/shared/src/ai/taskPlanTracker.test.ts` (10 тестов) | Граф зависимостей `blockedBy`, обнаружение циклов, `getNextActionableItems`, `isPlanComplete`, `formatPlanSummary` |
 | **Десктопные системные инструменты** | `apps/api/src/ai/desktopSystemTools.test.ts` (22 теста) | Файлы, процессы, фоновые задачи, таймеры, MCP-кассы, безопасность путей |
 | **Клинические инструменты CRM** | `apps/api/src/ai/dentalTools.test.ts` (22 теста) | Анестезия, соматика, медицинская карта, клинические рекомендации, FDI одонтограмма, касса |
