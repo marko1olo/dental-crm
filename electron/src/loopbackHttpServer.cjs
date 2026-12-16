@@ -126,16 +126,29 @@ function serveStaticAsset(req, res, webDistDir) {
 	}
 
 	const isAssetPath = decoded.startsWith("/assets/");
-	if (!fs.existsSync(targetFile) || fs.statSync(targetFile).isDirectory()) {
+	// why: single stat in try/catch — the previous existsSync + statSync pair raced
+	// between calls and could throw inside the request handler (unanswered 500).
+	let targetStat = null;
+	try {
+		targetStat = fs.statSync(targetFile);
+	} catch {
+		targetStat = null;
+	}
+	if (!targetStat || targetStat.isDirectory()) {
 		if (isAssetPath) {
 			res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
 			res.end("Asset not found");
 			return;
 		}
 		targetFile = path.join(resolvedRoot, "index.html");
+		try {
+			targetStat = fs.statSync(targetFile);
+		} catch {
+			targetStat = null;
+		}
 	}
 
-	if (!fs.existsSync(targetFile)) {
+	if (!targetStat) {
 		res.writeHead(503, { "Content-Type": "text/html; charset=utf-8" });
 		res.end("<h1>DENTE Desktop: Web bundle not built</h1><p>Run npm run build -w @dental/web</p>");
 		return;
