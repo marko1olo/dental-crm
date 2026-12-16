@@ -44,12 +44,12 @@
 
 ## Architecture at a Glance
 
-Verified directly against repository gates (`2026-12-14`, `main` @ `5f1efba0e4`):
+Verified directly against repository gates (`2026-12-14` audit; DB и OpenAPI-срезы первых двух строк перемерены `2026-12-16` — актуальные счётчики живут в `.agents/DATABASE.md` и `apps/api/openapi.generated.json`, хэши коммитов как «гарантия свежести» не публикуем):
 
 | Layer | Verified Scale on `main` | Key Guarantees |
 | :--- | :--- | :--- |
-| **PostgreSQL 18 & Drizzle ORM** | **`323`** Drizzle / **`324`** PG18 tables, **`5 081`** columns, **`49`** enums (`105` schema files), **`29`** active SQL migrations (`0000`..`0346`) | `check:migration-drift = 0`, `FORCE ROW LEVEL SECURITY`, `RESTRICT` FK on finance/clinical tables (`DDL 0341`, `0346`), native `DATE`/`TIMESTAMPTZ` (`DDL 0342`), Batch A+B `136` `bigint({ mode: "bigint" })` columns (`H-53`) |
-| **Fastify 5 API & OpenAPI 3.1** | **`1 661`** API operations across **`1 423`** unique paths (`1 182` route files, `3 503` TS files) | `check:backend-rot = 0` (`3 899` files, 24 AST rules), `check:doors = 0`, `check:route-factories = 0`, `openapi:generate -- --check = 0` |
+| **PostgreSQL 18 & Drizzle ORM** | **`323`** Drizzle / **`324`** PG18 tables, **`5 081`** columns, **`49`** enums (`105` schema files), **`30`** active SQL migrations (`0000`..`0347`) | `check:migration-drift = 0`, `FORCE ROW LEVEL SECURITY`, `RESTRICT` FK on finance/clinical tables (`DDL 0341`, `0346`), native `DATE`/`TIMESTAMPTZ` (`DDL 0342`), Batch A+B `136` `bigint({ mode: "bigint" })` columns (`H-53`) |
+| **Fastify 5 API & OpenAPI 3.1** | **`1 651`** API operations across **`1 429`** unique paths (`1 215` route files, `3 503` TS files) | `check:backend-rot = 0` (`3 899` files, 24 AST rules), `check:doors = 0`, `check:route-factories = 0`, `openapi:generate -- --check = 0` |
 | **React 19 Web & PWA** | **`10 008`** TypeScript / TSX modules, shared `@dental/shared` domain contracts (`1 486` TS files) | Desktop HIG (`h-9`) + Mobile HIG (`<=768px`, `>=44×44px` touch targets, `0px` horizontal overflow), Zustand v5 + React Query v5 |
 | **Imaging, Sync & DR** | Cornerstone3D + Three.js + DICOM WebWorkers + `DENTETB2` encrypted archive | Low-spec 4 GB / Intel UHD darkroom mode, zero-copy MPR/OPG slicing, 2-pass FK-DAG backup/restore, 12 sync upcasters |
 
@@ -174,7 +174,7 @@ Services in `docker-compose.yml`: `postgres` (internal `5432`), `api` (`npm run 
 | Directory | Package / Purpose | Details |
 | :--- | :--- | :--- |
 | [`apps/web`](apps/web/README.md) | `@dental/web` | React 19 + Vite 6 + Tailwind v4 + Zustand 5 + Cornerstone3D SPA (`10 008` files) |
-| [`apps/api`](apps/api/README.md) | `@dental/api` | Fastify 5 + Drizzle ORM 0.45 (`323` Drizzle / `324` PG18 tables, `105` schema files, `29` SQL migrations `0000..0346`) |
+| [`apps/api`](apps/api/README.md) | `@dental/api` | Fastify 5 + Drizzle ORM 0.45 (`323` Drizzle / `324` PG18 tables, `105` schema files, `30` SQL migrations `0000..0347`) |
 | [`apps/website`](apps/website/README.md) | `@dental/website` | Public product landing & SSG site |
 | [`apps/cloud-relay`](apps/cloud-relay/README.md) | `@dental/cloud-relay` | WebSocket relay tunnel connecting on-prem clinic servers with cloud portals |
 | [`packages/shared`](packages/shared/README.md) | `@dental/shared` | Shared Zod contracts, `BIGINT` money math (`money.ts`), FDI/perio/treatment/CBCT engines, generated OpenAPI 3.1 client |
@@ -205,7 +205,7 @@ npm run check:ratchet -- --no-tighten # Monotonic quality ratchet (casts, `!`, e
 npm run audit:dice -- --strict       # Randomized architectural audit (200/200 sample)
 ```
 
-> **Typecheck note:** `@dental/shared` and `@dental/api` build cleanly at `0` TypeScript errors on `main` (`5f1efba0e4`). Repo-wide `npm run typecheck:raw` and `tsconfig.tests.json` alignment are closing alongside active `H-53` Batch C+D (`bigint` test fixtures) and the remaining web UI Kit 2.0 waves (`W12B2`, `W12C`, `H-49P2`). See [`GEMINI.md`](GEMINI.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full 15-gate Definition of Done.
+> **Typecheck note:** `@dental/shared` and `@dental/api` build cleanly at `0` TypeScript errors on `main` — проверяется командой `npm run typecheck -w @dental/api` (зафиксированный хэш коммита не публикуем: он протухает каждый мерж). Repo-wide `npm run typecheck:raw` and `tsconfig.tests.json` alignment are closing alongside active `H-53` Batch C+D (`bigint` test fixtures) and the remaining web UI Kit 2.0 waves (`W12B2`, `W12C`, `H-49P2`). See [`GEMINI.md`](GEMINI.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full 15-gate Definition of Done.
 
 ---
 
