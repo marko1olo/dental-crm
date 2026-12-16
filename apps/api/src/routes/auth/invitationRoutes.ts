@@ -104,6 +104,21 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 				});
 			}
 
+			/*
+			 * S14-1: ЭСКАЛАЦИЯ ДО ВЛАДЕЛЬЦА. Роль `owner` проходит схему выше, поэтому
+			 * администратор клиники приглашал владельца, а /invites/accept переносил
+			 * роль в users.role без повторной проверки: приглашённый получал полный
+			 * доступ — P&L, настройки безопасности, роли. Назначить владельца может
+			 * только владелец; проверка на сервере, до записи в базу.
+			 */
+			if (parsedRole.data === "owner" && invitingRole !== "owner") {
+				return reply.code(403).send({
+					error: "Forbidden",
+					message:
+						"Назначать владельца клиники может только владелец. Попросите владельца выполнить приглашение.",
+				});
+			}
+
 			const tokenUuid = crypto.randomUUID();
 			const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 

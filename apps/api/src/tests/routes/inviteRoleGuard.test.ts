@@ -130,4 +130,48 @@ describe("приглашение сотрудника: роль проверяе
 			"врач смог выдать приглашение — административное действие открыто всем",
 		);
 	});
+
+	/*
+	 * S14-1: ЭСКАЛАЦИЯ ДО ВЛАДЕЛЬЦА. Роль `owner` проходит схему
+	 * staffRoleSchema.exclude(["admin"]), поэтому администратор клиники
+	 * приглашал владельца, а accept переносил роль в users.role без проверки.
+	 * Приглашённый получал полный доступ: P&L, настройки безопасности, роли.
+	 *
+	 * Матрица по 18 ролям приглашающего: назначить владельца может только
+	 * владелец. Проверка до записи в базу — тест остаётся безбазовым.
+	 */
+	test("администратор не может пригласить с ролью owner (S14-1)", async () => {
+		const response = await createInvite("owner", "administrator");
+		assert.equal(
+			response.statusCode,
+			403,
+			`администратор создал приглашение владельца (код ${response.statusCode}) — эскалация до владельца открыта`,
+		);
+	});
+
+	test("легаси-админ не может пригласить с ролью owner (S14-1)", async () => {
+		const response = await createInvite("owner", "admin");
+		assert.equal(
+			response.statusCode,
+			403,
+			"легаси-админ создал приглашение владельца — эскалация до владельца открыта",
+		);
+	});
+
+	test("управляющий не может пригласить с ролью owner (S14-1)", async () => {
+		const response = await createInvite("owner", "manager");
+		assert.equal(
+			response.statusCode,
+			403,
+			"manager создал приглашение владельца — эскалация до владельца открыта",
+		);
+	});
+
+	test("владелец может пригласить с ролью owner (S14-1)", async () => {
+		const response = await createInvite("owner", "owner");
+		assert.ok(
+			response.statusCode !== 403 && response.statusCode !== 400,
+			`владельцу отказано в приглашении владельца (код ${response.statusCode})`,
+		);
+	});
 });
