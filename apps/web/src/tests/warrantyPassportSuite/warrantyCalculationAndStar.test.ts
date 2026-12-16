@@ -37,6 +37,7 @@ import {
 	type WarrantyCategory,
 	WARRANTY_PRESETS,
 } from "../../components/warranty/warrantyPresets.js";
+import { renderCertificateItemsRows } from "../../components/warranty/warrantyCertificateSections.js";
 
 test("Statutory Dental Warranty Regulations (Закон РФ № 2300-1 & Положение СтАР): Presets integrity", () => {
 	const presets = getAllWarrantyPresets();
@@ -405,8 +406,14 @@ test("Mandate 8e & 8k: 1-Click Auto-population from Completed Treatment Stages",
 
 	assert.equal(secondItem.toothNumber, "4.6");
 	assert.equal(secondItem.category, "implant_fixture");
-	assert.equal(secondItem.materialName.length > 0, true);
 	assert.equal(secondItem.baseWarrantyMonths >= 12, true);
+
+	// P1-1 (честные печатные документы): незаполненные данные стадии НЕ заменяются вымыслом —
+	// в паспорт попадает пустая строка, а форма/печать показывают «не указано»
+	assert.equal(secondItem.materialName, "");
+	assert.equal(secondItem.manufacturer, "");
+	assert.equal(secondItem.country, "");
+	assert.equal(secondItem.vitaShade, undefined);
 
 	const preset = getWarrantyPreset(firstItem.category);
 	assert.equal(preset.category, "ceramic_crown_veneer");
@@ -425,4 +432,49 @@ test("Mandate 8e & 8k: 1-Click Auto-population from Completed Treatment Stages",
 		issueDate: "2026-06-01",
 	});
 	assert.equal(terms.adjustedWarrantyMonths, preset.baseWarrantyMonths);
+});
+
+test("P1-1: маппинг этапов не выдумывает производителя, страну и оттенок из подстрок названия услуги", () => {
+	const items = mapCompletedStagesToWarrantyItems([
+		{ id: "s-fake-1", toothNumber: "1.6", serviceTitle: "Керамическая коронка E.max" },
+		{ id: "s-fake-2", toothNumber: "3.6", serviceTitle: "Установка дентального имплантата Straumann" },
+	]);
+	const emax = items[0];
+	const straumann = items[1];
+	assert.ok(emax);
+	assert.ok(straumann);
+
+	// Раньше печатный паспорт подставлял бренды/страны «с потолка» из подстроки названия услуги
+	assert.equal(emax.manufacturer, "");
+	assert.equal(emax.country, "");
+	assert.equal(emax.vitaShade, undefined);
+	assert.equal(emax.materialName, "");
+
+	assert.equal(straumann.manufacturer, "");
+	assert.equal(straumann.country, "");
+	assert.equal(straumann.vitaShade, undefined);
+});
+
+test("P1-1: печатный паспорт показывает «не указано» вместо пустых производителя/страны/материала", () => {
+	const item = mapCompletedStagesToWarrantyItems([
+		{ id: "s-empty", toothNumber: "1.6", serviceTitle: "Керамическая коронка" },
+	])[0];
+	assert.ok(item);
+	const terms = calculateWarrantyTerms({
+		category: item.category,
+		riskFactors: {
+			hygieneScore: 0.5,
+			bruxism: false,
+			nightGuardPrescribed: false,
+			nightGuardUsed: false,
+			smoking: "none",
+			diabetes: "none",
+			malocclusion: false,
+			periodontitis: "none",
+		},
+		issueDate: "2026-06-01",
+	});
+	const html = renderCertificateItemsRows([item], terms, "2026-06-01");
+	assert.ok(!html.includes("Производитель"), "Паспорт не должен печатать вымышленного производителя");
+	assert.ok(html.includes("не указано"), "Пустые данные должны печататься как «не указано»");
 });

@@ -6,7 +6,6 @@
 
 import { generateUuidV7, type WarrantyItem } from "../warrantyEngine.js";
 import {
-	DENTAL_MATERIALS_CATALOG,
 	getWarrantyPreset,
 	type WarrantyCategory,
 } from "../warrantyPresets.js";
@@ -67,35 +66,18 @@ export const mapCompletedStagesToWarrantyItems = (stages: CompletedTreatmentStag
 	return stages.map((st) => {
 		const cat = st.category || detectCategoryFromServiceTitle(st.serviceTitle);
 		const preset = getWarrantyPreset(cat);
-		const mat = DENTAL_MATERIALS_CATALOG.find((m) => m.category === cat);
 		const rawTooth = st.toothNumber ? String(st.toothNumber).trim() : "";
 		const tooth =
 			rawTooth.length === 2 && !rawTooth.includes(".")
 				? `${rawTooth[0]}.${rawTooth[1]}`
 				: rawTooth || "—";
 
-		let matName = st.materialName || mat?.name || preset.recommendedMaterials[0] || "Стоматологический материал";
-		let manufacturer = st.manufacturer || mat?.manufacturer || preset.popularManufacturers[0] || "Производитель";
-		let country = mat?.country || "Германия";
-		let warrantyMonths = preset.baseWarrantyMonths;
-
-		const lower = st.serviceTitle.toLowerCase();
-		if (lower.includes("e.max") || lower.includes("emax")) {
-			if (!st.materialName) matName = "IPS e.max Press (дисиликат лития)";
-			if (!st.manufacturer) manufacturer = "Ivoclar Vivadent";
-			country = "Лихтенштейн";
-			warrantyMonths = 24;
-		} else if (lower.includes("циркон") || lower.includes("zircon")) {
-			if (!st.materialName) matName = "Katana Zirconia HTML/UTML";
-			if (!st.manufacturer) manufacturer = "Kuraray Noritake";
-			country = "Япония";
-			warrantyMonths = 36;
-		} else if (lower.includes("straumann")) {
-			if (!st.materialName) matName = "Straumann BLX / BLT SLActive Roxolid";
-			if (!st.manufacturer) manufacturer = "Straumann";
-			country = "Швейцария";
-			warrantyMonths = 24;
-		}
+		// P1-1: печатный паспорт гарантии — правовой документ. Пишем только фактические
+		// данные этапа лечения; незаполненные поля остаются пустыми («не указано» в печати),
+		// врач дозаполняет их в форме паспорта. Никакой клинической фактуры из подстрок.
+		const matName = st.materialName || "";
+		const manufacturer = st.manufacturer || "";
+		const country = "";
 
 		return {
 			id: generateUuidV7(),
@@ -105,10 +87,10 @@ export const mapCompletedStagesToWarrantyItems = (stages: CompletedTreatmentStag
 			materialName: matName,
 			manufacturer,
 			country,
-			vitaShade: "A2",
+			vitaShade: undefined,
 			serviceCode804n: st.serviceCode804n || preset.serviceCode804n,
 			labOrderNumber: st.labOrderNumber,
-			baseWarrantyMonths: warrantyMonths,
+			baseWarrantyMonths: preset.baseWarrantyMonths,
 			baseServiceLifeMonths: preset.baseServiceLifeMonths,
 		};
 	});

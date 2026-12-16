@@ -40,8 +40,17 @@ export function renderCertificateItemsRows(items: WarrantyItem[], calculation: W
           <div class="work-cat">${preset.shortTitle} • Код услуги: <code>${serviceCode}</code></div>
         </td>
         <td class="col-material">
-          <div class="mat-name">${item.materialName}</div>
-          <div class="mat-meta">${item.manufacturer} (${item.country})${item.vitaShade ? ` • Оттенок VITA: ${item.vitaShade}` : ""}${item.labOrderNumber ? ` • Наряд ЗТЛ: <code>${item.labOrderNumber}</code>` : ""}</div>
+          <div class="mat-name">${item.materialName || "не указано"}</div>
+          <div class="mat-meta">${[
+						item.manufacturer && item.country
+							? `${item.manufacturer} (${item.country})`
+							: item.manufacturer || item.country || "",
+						item.vitaShade ? ` • Оттенок VITA: ${item.vitaShade}` : "",
+						item.labOrderNumber ? ` • Наряд ЗТЛ: <code>${item.labOrderNumber}</code>` : "",
+					]
+						.filter(Boolean)
+						.join("")
+						.trim() || "не указано"}</div>
           ${item.lotNumber ? `<div class="mat-lot">LOT / UDI: <code>${item.lotNumber}</code></div>` : ""}
         </td>
         <td class="col-warranty">

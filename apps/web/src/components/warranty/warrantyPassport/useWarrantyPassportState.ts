@@ -84,9 +84,9 @@ function parseHistoricalCertificateItems(rawItems: unknown): WarrantyItem[] {
 				? rec.materialName
 				: typeof rec.material === "string"
 					? rec.material
-					: "Конструкционный материал";
-		const manufacturer = typeof rec.manufacturer === "string" ? rec.manufacturer : "Производитель клиники";
-		const country = typeof rec.country === "string" ? rec.country : "РФ / Импорт";
+					: "";
+		const manufacturer = typeof rec.manufacturer === "string" ? rec.manufacturer : "";
+		const country = typeof rec.country === "string" ? rec.country : "";
 		const category = toWarrantyCategory(rec.category);
 		const vitaShade =
 			typeof rec.vitaShade === "string"
