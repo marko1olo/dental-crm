@@ -136,6 +136,11 @@ export function parseUniqueDicomSlices(buffers: Buffer[]): Map<string, ParsedSli
 	for (const buf of buffers) {
 		try {
 			const meta = parseDicomIngestBuffer(buf);
+			// Мандат 8bi: срез без SOPInstanceUID не участвует в дедупликации и не получает синтетического ключа
+			if (!meta.sopInstanceUid) {
+				dicomIngestLogger.warn("Пропуск DICOM-буфера без SOPInstanceUID (требуется ручная привязка)");
+				continue;
+			}
 			if (!uniqueInstancesMap.has(meta.sopInstanceUid)) {
 				uniqueInstancesMap.set(meta.sopInstanceUid, { buffer: buf, metadata: meta });
 			}
@@ -270,7 +275,7 @@ export async function recordSanpinRadiationDose(
 
 			// Защита от дубликатов по studyInstanceUid в примечании
 			const isAlreadyLogged = currentEntries.some((e) =>
-				typeof e.notes === "string" && e.notes.includes(metadata.studyInstanceUid),
+				typeof e.notes === "string" && metadata.studyInstanceUid != null && e.notes.includes(metadata.studyInstanceUid),
 			);
 
 			if (!isAlreadyLogged) {

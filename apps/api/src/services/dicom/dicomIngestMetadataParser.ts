@@ -13,6 +13,32 @@ const logger = createApiLogger("dicomIngestMetadataParser");
 
 export type IngestModalityKind = "intraoral" | "panoramic" | "ct" | "cephalometric" | "secondary_capture" | "other";
 
+/**
+ * Метаданные с гарантированно присутствующими DICOM UID (после assertRequiredDicomUids).
+ */
+export type DicomIngestMetadataWithRequiredUids = DicomIngestMetadata & {
+	studyInstanceUid: string;
+	seriesInstanceUid: string;
+	sopInstanceUid: string;
+};
+
+/**
+ * Мандат 8bi (Анти-Враньё I/O): громкий отказ ингеста при отсутствующих DICOM UID.
+ * Синтетические «generated.*» UID запрещены: они не конформны формату DICOM (рвут сверку
+ * с PACS/КДЦ/ЕГИСЗ) и дублируют исследование на ретраях. Файл без UID уходит в ручную привязку.
+ */
+export function assertRequiredDicomUids(metadata: DicomIngestMetadata): asserts metadata is DicomIngestMetadataWithRequiredUids {
+	const missing: string[] = [];
+	if (!metadata.studyInstanceUid) missing.push("StudyInstanceUID (0020,000D)");
+	if (!metadata.seriesInstanceUid) missing.push("SeriesInstanceUID (0020,000E)");
+	if (!metadata.sopInstanceUid) missing.push("SOPInstanceUID (0008,0018)");
+	if (missing.length > 0) {
+		throw new Error(
+			`DICOM-файл отклонён: отсутствуют обязательные идентификаторы (${missing.join(", ")}). Синтетические UID запрещены (мандат 8bi) — файл требует ручной привязки или ремонта.`,
+		);
+	}
+}
+
 export interface DicomIngestMetadata {
 	// Идентификация пациента
 	patientFullName: string | null;
@@ -23,9 +49,9 @@ export interface DicomIngestMetadata {
 	// Исследование и серия
 	studyDate: string | null; // ISO YYYY-MM-DD
 	studyTime: string | null; // HH:mm:ss
-	studyInstanceUid: string;
-	seriesInstanceUid: string;
-	sopInstanceUid: string;
+	studyInstanceUid: string | null;
+	seriesInstanceUid: string | null;
+	sopInstanceUid: string | null;
 	sopClassUid: string | null;
 	studyDescription: string | null;
 	seriesDescription: string | null;
@@ -253,9 +279,12 @@ export function parseDicomIngestBuffer(
 		studyTime = `${rawStudyTime.slice(0, 2)}:${rawStudyTime.slice(2, 4)}:${rawStudyTime.slice(4, 6)}`;
 	}
 
-	const studyInstanceUid = getString("x0020000d") || `generated.study.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
-	const seriesInstanceUid = getString("x0020000e") || `generated.series.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
-	const sopInstanceUid = getString("x00080018") || `generated.sop.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+	// Мандат 8bi (Анти-Враньё I/O): отсутствие DICOM UID — честный null, никакой синтетики «generated.*».
+	// Синтетический не-конформный UID дублирует исследование на ретраях и рвёт сверку с PACS/КДЦ/ЕГИСЗ;
+	 // файл без UID обязан отказать ингест (или уйти в ручную привязку), а не получить выдуманную идентичность.
+	const studyInstanceUid = getString("x0020000d");
+	const seriesInstanceUid = getString("x0020000e");
+	const sopInstanceUid = getString("x00080018");
 	const sopClassUid = getString("x00080016");
 
 	const studyDescription = getString("x00081030");

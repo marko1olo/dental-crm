@@ -16,6 +16,7 @@ import {
 } from "./ingest/metadataParser.js";
 import type {
 	DicomIngestMetadata,
+	DicomIngestMetadataWithRequiredUids,
 	ImagingSourceKindValue,
 	ImagingStudyKindValue,
 } from "./ingest/types.js";
@@ -52,7 +53,7 @@ export interface EnsureStudyRecordParams {
 	storagePath: string;
 	initialSliceCount: number;
 	initialFileSizeBytes: number;
-	metadata: DicomIngestMetadata;
+	metadata: DicomIngestMetadataWithRequiredUids;
 	patientBinding: PatientBindingResult;
 }
 
@@ -381,7 +382,7 @@ export async function ensureStudyRecord(
 export async function ensureSeriesRecord(
 	organizationId: string,
 	studyId: string,
-	metadata: DicomIngestMetadata,
+	metadata: DicomIngestMetadataWithRequiredUids,
 	executor: TenantDb,
 ): Promise<string> {
 	const [existingSeries] = await executor
