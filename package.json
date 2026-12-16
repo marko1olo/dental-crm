@@ -181,7 +181,7 @@
     "url": "https://github.com/marko1olo/dental-crm"
   },
   "author": "Adolf Petushkov <adolf@petushkov.dev>",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE.md",
   "engines": {
     "node": ">=22.0.0",
     "npm": ">=10.0.0"
