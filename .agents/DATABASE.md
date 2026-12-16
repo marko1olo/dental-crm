@@ -272,7 +272,7 @@ npm run db:reset-seed               # npx tsx apps/api/src/scripts/migrateStateT
 17. **`aiTelemetry.ts`** (1 table): `aiPromptLogs`.
 18. **`system.ts`** (12 tables): `auditEvents`, `systemSettings`, `backgroundJobs`, `featureFlags`, `branchOffices`, `backupLedger`, etc.
 19. **`periodontogram.ts`** (3 tables): `periodontogram_snapshots`, `periodontogram_teeth`, `periodontogram_sites` (ADR 0013, реляционная пародонтограмма).
-20. **`treatmentConsumables.ts`** (2 tables): `treatment_consumables`, `treatment_consumable_logs` (автосписание расходников по 804н).
+20. **`treatmentConsumables.ts`** (2 tables): `treatment_consumables`, `treatment_consumable_deductions` (автосписание расходников по 804н).
 21. **`doctorPreferences.ts`**: Настройки и клинические пресеты врачей.
 22. **`staffChat.ts`**: Внутренний корпоративный чат персонала и оповещения.
 23. **`idempotency.ts`**: Журнал ключей идемпотентности финансовых и клинических транзакций (UUIDv7).

@@ -641,7 +641,7 @@ export function classifyTaxDeduction804n(code804n: string): "1" | "2" {
 3. **DEF-21-03 [SEV-2] (Физический снос легаси-клона `referrals.ts` через `git rm` и ликвидация float-арифметики, Мандаты 8bf, 8bm)**:
    - Файл-дубликат `apps/api/src/routes/referrals.ts` физически удален через `git rm`.
    - Маршруты `GET /api/referrals/my-code/:patientId`, `POST /api/referrals/attribute`, `POST /api/referrals/reward-first-visit` перенесены в канонический модуль `loyaltyReferralRoutes.ts`.
-   - Ликвидированы `.toFixed(2)` и прямой обход транзакционного FIFO-журнала: вознаграждения начисляются через канонический `executeBonusAccrual` в целочисленных копейках с созданием бухгалтерской проводки в `patient_bonus_ledger`.
+   - Ликвидированы `.toFixed(2)` и прямой обход транзакционного FIFO-журнала: вознаграждения начисляются через канонический `executeBonusAccrual` в целочисленных копейках с созданием бухгалтерской проводки в `bonus_transactions`.
 4. **DEF-21-04 [SEV-2] (Синхронизация баланса касс при продаже сертификатов и семейных возвратах, Мандат 8bm)**:
    - В `apps/api/src/routes/loyaltyModules/certificateIssuance.ts` при продаже подарочного сертификата в кассе атомарно обновляются обе колонки: `balanceRub = kopecksToNumericString(newBalanceKop)` и `balanceKopecks = newBalanceKop`.
    - В `apps/api/src/services/familyWallet/modules/familyRefundOperation.ts` обновляются обе колонки кассы `balanceRub` и `balanceKopecks`, устраняя прогрессирующий рассинхрон копеечных остатков.
