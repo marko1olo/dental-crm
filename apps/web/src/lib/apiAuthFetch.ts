@@ -10,7 +10,7 @@
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import type {} from "../native/mobile/types";
 import { parseJsonEnvelope, type JsonValidator } from "./apiResponseHandler";
-import { onClinicEvent } from "./clinicEventBus";
+import { onClinicEvent, emitClinicEvent } from "./clinicEventBus";
 import { isDemoRuntimeContext } from "./denteRequestHeaders";
 import { createCombinedAbortSignal } from "./query/combinedAbortSignal";
 import { resilientFetch } from "./resilience/apiClientResilience";
@@ -19,6 +19,7 @@ import {
 	DENTE_STAFF_TOKEN_KEY,
 	readDenteClinicToken,
 	readDenteStaffToken,
+	resetInMemoryAuthTokens,
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
@@ -404,6 +405,37 @@ function ensureStableMutationIdempotencyKey(
 
 let capturedNativeFetch: typeof fetch | null = null;
 
+/**
+ * S10: 401 при подставленном токене = протухшая/отозванная сессия.
+ * Однократно вычищаем протухшие креды (localStorage + in-memory кэш) и
+ * поднимаем событие auth:changed — UI показывает re-login. Повторная попытка
+ * не выполняется: токены уже удалены, поэтому автоматическая петля невозможна.
+ * Refresh-эндпоинта в контуре нет (single JWT), так что единственный честный
+ * путь после 401 — re-login.
+ */
+function purgeStaleAuthCredentialsOn401(
+	attachedStaffToken: string | null,
+	attachedClinicToken: string | null,
+): void {
+	let purged = false;
+	if (attachedStaffToken) {
+		safeLocalStorageRemoveItem(STAFF_TOKEN_STORAGE_KEY);
+		purged = true;
+	}
+	if (attachedClinicToken) {
+		safeLocalStorageRemoveItem(CLINIC_TOKEN_STORAGE_KEY);
+		purged = true;
+	}
+	if (!purged) return;
+	resetInMemoryAuthTokens();
+	cachedStaffToken = null;
+	cachedClinicToken = null;
+	emitClinicEvent("auth:changed", undefined);
+	clientLogger.warn(
+		"[apiAuthFetch] 401 с подставленным токеном — сессия очищена, требуется повторный вход",
+	);
+}
+
 async function executeApiAuthFetch(
 	originalFetch: typeof fetch,
 	input: RequestInfo | URL,
@@ -484,12 +516,17 @@ async function executeApiAuthFetch(
 			headers,
 			signal,
 		};
-		return await resilientFetch(rewritten.nextInput, requestInit, {
+		const response = await resilientFetch(rewritten.nextInput, requestInit, {
 			fetchFn: originalFetch,
 			...(mutationIdempotencyKey !== undefined
 				? { idempotencyKey: mutationIdempotencyKey }
 				: {}),
 		});
+		// S10: 401 при живой сессии — чистим протухшие креды однократно (без петли).
+		if (response.status === 401 && !useDemoFallback) {
+			purgeStaleAuthCredentialsOn401(staffToken, clinicToken);
+		}
+		return response;
 	} finally {
 		cleanup();
 	}

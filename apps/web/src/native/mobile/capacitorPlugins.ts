@@ -97,6 +97,31 @@ export async function loadCapacitorPreferences() {
 	}
 }
 
+export interface DenteSecureStoragePluginApi {
+	set(options: { key: string; value: string }): Promise<void>;
+	get(options: { key: string }): Promise<{ value: string | null }>;
+	remove(options: { key: string }): Promise<void>;
+}
+
+/**
+ * Нативный плагин DenteSecureStorage (SecureStoragePlugin.java): хранилище
+ * auth-токенов на EncryptedSharedPreferences (AES-256-GCM, ключ в Android
+ * Keystore). Регистрируется в MainActivity; доступен только на native-платформе.
+ */
+export async function loadDenteSecureStorage() {
+	try {
+		const mod = await import("@capacitor/core");
+		const { registerPlugin } = mod;
+		if (typeof registerPlugin !== "function") {
+			return null;
+		}
+		return registerPlugin<DenteSecureStoragePluginApi>("DenteSecureStorage");
+	} catch (err: unknown) {
+		logger.debug("[CapacitorPlugins] DenteSecureStorage unavailable:", err);
+		return null;
+	}
+}
+
 export async function loadCapacitorFilesystem() {
 	try {
 		const mod = await import("@capacitor/filesystem");
