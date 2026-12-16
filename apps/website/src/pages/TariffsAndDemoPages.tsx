@@ -2,6 +2,7 @@ import React from "react";
 import { ArrowRight, Check, Handshake, Lock, Play, Server, ShieldCheck, Sparkles } from "../components/Icons";
 import { CHANGELOG_ENTRIES } from "../data/siteCatalog";
 import { TARIFF_PLANS } from "../data/tariffsConfig";
+import { DEMO_SANDBOX_URL } from "../lib/siteConfig";
 import { IslandSlot } from "../layouts/BaseLayout";
 import { SelfServiceCheckoutIsland } from "../islands/SelfServiceCheckoutIsland";
 import { formatWebsiteRubles } from "../lib/money";
@@ -65,7 +66,7 @@ export const TariffsPage: React.FC = () => (
 						</ul>
 					</div>
 					<a
-						href="#checkout"
+						href={`#checkout?tariff=${plan.code}`}
 						className={plan.highlighted ? "dente-btn-primary w-full" : "dente-btn-secondary w-full"}
 					>
 						{plan.ctaLabel}
@@ -93,7 +94,7 @@ export const DemoPage: React.FC = () => {
 			title: "Я врач (1–3 кресла)",
 			desc: "Открывается 2.5D зубная формула, голосовой дневник приёма, 3-тарифная смета и быстрая печать без командного шума.",
 			preset: "implant",
-			href: "https://demo.dentecrm.ru/?role=solo_doctor&preset=implant",
+			href: `${DEMO_SANDBOX_URL}/?role=solo_doctor&preset=implant`,
 			primary: true,
 		},
 		{
@@ -101,7 +102,7 @@ export const DemoPage: React.FC = () => {
 			title: "Я владелец или главврач",
 			desc: "Открываются отчёты по марже кресла, возврат зависших планов, расчёт зарплаты врачей и журнал защиты базы.",
 			preset: "ortho",
-			href: "https://demo.dentecrm.ru/?role=owner&preset=ortho",
+			href: `${DEMO_SANDBOX_URL}/?role=owner&preset=ortho`,
 			primary: false,
 		},
 		{
@@ -109,10 +110,25 @@ export const DemoPage: React.FC = () => {
 			title: "Я администратор ресепшена",
 			desc: "Открывается расписание кресел, лист ожидания, приём смешанной оплаты и выдача справки 13% для ФНС за 5 секунд.",
 			preset: "therapy",
-			href: "https://demo.dentecrm.ru/?role=admin&preset=therapy",
+			href: `${DEMO_SANDBOX_URL}/?role=admin&preset=therapy`,
 			primary: false,
 		},
 	] as const;
+
+	// Ссылки вида /demo?role=owner не теряют роль: при заходе с ролью пользователь
+	// сразу проваливается в песочницу в обещанной роли (preset подбирается по карте).
+	const demoForwardScript = `(function () {
+	try {
+		var params = new URLSearchParams(window.location.search);
+		var role = params.get("role");
+		var presets = { solo_doctor: "implant", owner: "ortho", admin: "therapy" };
+		if (!role || !(role in presets)) return;
+		var preset = params.get("preset") || presets[role];
+		window.location.replace(${JSON.stringify(DEMO_SANDBOX_URL)} + "/?role=" + encodeURIComponent(role) + "&preset=" + encodeURIComponent(preset));
+	} catch (err) {
+		console.warn("[DENTE Website] Demo role forward failed:", err);
+	}
+})();`;
 
 	return (
 		<div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-8">
@@ -125,6 +141,8 @@ export const DemoPage: React.FC = () => {
 					Внутри уже загружены 30 вымышленных карт пациентов, расписание на сегодня, снимки, планы лечения и касса. Реальные SMS и чеки не отправляются — можно смело проверять любые действия.
 				</p>
 			</div>
+
+			<script dangerouslySetInnerHTML={{ __html: demoForwardScript }} />
 
 			<div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 				{roles.map((r) => (

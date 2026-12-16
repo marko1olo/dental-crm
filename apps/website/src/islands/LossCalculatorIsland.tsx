@@ -1,6 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { ArrowRight, Calculator, TrendingUp } from "../components/Icons";
-import { calculateClinicLoss } from "../data/lossCalculator";
+import {
+	AVG_CHECK_RUBLES_MAX,
+	AVG_CHECK_RUBLES_MIN,
+	CHAIRS_COUNT_MAX,
+	CHAIRS_COUNT_MIN,
+	PRIMARY_PATIENTS_MAX,
+	PRIMARY_PATIENTS_MIN,
+	calculateClinicLoss,
+} from "../data/lossCalculator";
 import { formatWebsiteRubles } from "../lib/money";
 
 export interface LossCalculatorIslandProps {
@@ -75,8 +83,8 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 						</div>
 						<input
 							type="range"
-							min={3000}
-							max={50000}
+							min={AVG_CHECK_RUBLES_MIN}
+							max={AVG_CHECK_RUBLES_MAX}
 							step={500}
 							value={avgCheckRubles}
 							onChange={(e) => setAvgCheckRubles(Number(e.target.value))}
@@ -84,8 +92,8 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 							className="w-full accent-[#0d9488] cursor-pointer h-6"
 						/>
 						<div className="flex justify-between text-xs text-[var(--ink-muted)]">
-							<span>3 000 ₽</span>
-							<span>50 000 ₽</span>
+							<span>{formatWebsiteRubles(AVG_CHECK_RUBLES_MIN * 100)}</span>
+							<span>{formatWebsiteRubles(AVG_CHECK_RUBLES_MAX * 100)}</span>
 						</div>
 					</label>
 

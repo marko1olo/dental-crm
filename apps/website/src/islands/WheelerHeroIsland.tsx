@@ -118,20 +118,18 @@ export const WheelerHeroIsland: React.FC<WheelerHeroIslandProps> = ({
 	};
 
 	const handleToothClick = (toothNumber: number) => {
-		setSelectedTeeth((prev) => {
-			const exists = prev.includes(toothNumber);
-			if (exists) {
-				const filtered = prev.filter((n) => n !== toothNumber);
-				if (filtered.length === 0 && scenario !== "norma") {
-					setScenario("norma");
-				}
-				return filtered;
-			}
-			if (scenario === "norma") {
-				setScenario(toothNumber === 36 ? "implant_36" : "three_tier");
-			}
-			return [...prev, toothNumber];
-		});
+		// Оба стора вычисляются из текущего состояния в обработчике —
+		// апдейтеры остаются чистыми (контракт React StrictMode).
+		const exists = selectedTeeth.includes(toothNumber);
+		const nextTeeth = exists
+			? selectedTeeth.filter((n) => n !== toothNumber)
+			: [...selectedTeeth, toothNumber];
+		setSelectedTeeth(nextTeeth);
+		if (nextTeeth.length === 0) {
+			setScenario("norma");
+		} else if (scenario === "norma") {
+			setScenario(toothNumber === 36 ? "implant_36" : "three_tier");
+		}
 	};
 
 	const totals = useMemo(

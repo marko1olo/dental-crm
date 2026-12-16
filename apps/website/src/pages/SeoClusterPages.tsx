@@ -187,6 +187,10 @@ export const CaseStudyView: React.FC<{ readonly item: CaseStudyDef }> = ({ item 
 			«{item.quote}»
 		</blockquote>
 
+		<p className="text-xs text-[var(--ink-muted)]">
+			Кейс описывает расчётный гипотетический сценарий на типовой клинике (вымышленное название, город и цифры), а не отчёт реального заказчика: это модельная оценка экономики при типовых утечках, без публикации персональных данных.
+		</p>
+
 		<div>
 			<a href="/demo?role=owner" className="dente-btn-primary">
 				<span>Проверить программу в живом демо</span>
