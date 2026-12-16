@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import type { EgiszAuditLogItem } from "./egiszWidgetTypes";
 
 export interface EgiszAuditLogDrawerProps {
@@ -124,25 +125,15 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 							Журнал выгрузки в РЭМД ЕГИСЗ
 						</h3>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
+						className="min-w-[44px] min-h-[44px] shrink-0"
 						onClick={onClose}
-						style={{
-							minWidth: 44,
-							minHeight: 44,
-							display: "inline-flex",
-							alignItems: "center",
-							justifyContent: "center",
-							background: "transparent",
-							border: "none",
-							cursor: "pointer",
-							color: "var(--muted)",
-							borderRadius: 8,
-						}}
 						aria-label="Закрыть журнал"
-					>
-						<X size={20} />
-					</button>
+						leftIcon={<X className="w-4 h-4 shrink-0" />}
+					/>
 				</div>
 
 				{/* Список квитанций */}
@@ -234,31 +225,18 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 									)}
 
 									{isError && (
-										<button
+										<DenteButton
 											type="button"
+											variant="secondary"
+											size="sm"
+											className="mt-1.5 self-start"
 											onClick={() => {
 												showToast("Повторная отправка пакета СЭМД в ЕГИСЗ инициирована", "info");
 											}}
-											style={{
-												marginTop: 6,
-												alignSelf: "flex-start",
-												height: 28,
-												padding: "0 10px",
-												borderRadius: 6,
-												border: "1px solid var(--line)",
-												background: "var(--paper)",
-												fontSize: 11,
-												fontWeight: 600,
-												color: "var(--ink)",
-												cursor: "pointer",
-												display: "inline-flex",
-												alignItems: "center",
-												gap: 4,
-											}}
+											leftIcon={<RefreshCcw className="w-4 h-4 shrink-0" />}
 										>
-											<RefreshCcw size={11} />
 											Повторить отправку
-										</button>
+										</DenteButton>
 									)}
 								</div>
 							);
@@ -275,23 +253,14 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 						justifyContent: "flex-end",
 					}}
 				>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onClose}
-						style={{
-							height: 34,
-							padding: "0 16px",
-							borderRadius: 8,
-							border: "1px solid var(--line)",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							fontSize: 12,
-							fontWeight: 600,
-							cursor: "pointer",
-						}}
 					>
 						Закрыть
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

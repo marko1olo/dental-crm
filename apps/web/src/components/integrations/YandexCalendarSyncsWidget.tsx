@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { auth } from "../../AppConstants";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
+import { DenteButton, DenteSegmented } from "../ui";
 
 /**
  * ДВУСТОРОННЯЯ СИНХРОНИЗАЦИЯ РАСПИСАНИЯ ВРАЧЕЙ С ЯНДЕКС КАЛЕНДАРЁМ.
@@ -399,55 +400,54 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 			<div className="mt-3.5 pt-3 border-t border-[var(--line,#e2e8f0)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
 				<div className="flex items-center gap-2 flex-wrap">
 					{/* Переключатель часового пояса */}
-					<div className="inline-flex rounded-lg border border-[var(--line,#e2e8f0)] p-0.5 bg-[var(--paper-soft,#f8fafc)]">
-						<button
-							type="button"
-							onClick={() => setSyncTimezone("MSK")}
-							className={`h-7 px-2.5 rounded-md font-medium text-xs transition-all cursor-pointer ${
-								syncTimezone === "MSK"
-									? "bg-[var(--primary)] text-white shadow-xs"
-									: "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
-							}`}
-							title="Синхронизировать по московскому времени (UTC+3)"
-						>
-							<Clock size={12} className="inline mr-1 -mt-0.5" />
-							МСК (UTC+3)
-						</button>
-						<button
-							type="button"
-							onClick={() => setSyncTimezone("local")}
-							className={`h-7 px-2.5 rounded-md font-medium text-xs transition-all cursor-pointer ${
-								syncTimezone === "local"
-									? "bg-[var(--primary)] text-white shadow-xs"
-									: "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
-							}`}
-							title="Синхронизировать по локальному времени устройства"
-						>
-							<Globe size={12} className="inline mr-1 -mt-0.5" />
-							Локальное
-						</button>
-					</div>
+					<DenteSegmented<"MSK" | "local">
+						size="sm"
+						ariaLabel="Часовой пояс синхронизации"
+						value={syncTimezone}
+						onChange={setSyncTimezone}
+						options={[
+							{
+								value: "MSK",
+								label: "МСК (UTC+3)",
+								icon: <Clock className="w-4 h-4 shrink-0" />,
+							},
+							{
+								value: "local",
+								label: "Локальное",
+								icon: <Globe className="w-4 h-4 shrink-0" />,
+							},
+						]}
+					/>
 
 					{/* Тумблер защиты от наложений визитов */}
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
+						aria-pressed={collisionGuardEnabled}
 						onClick={() => setCollisionGuardEnabled((prev) => !prev)}
-						className={`h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+						className={
 							collisionGuardEnabled
 								? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-								: "bg-[var(--paper-soft,#f1f5f9)] text-[var(--muted,#64748b)] border-[var(--line,#e2e8f0)]"
-						}`}
+								: ""
+						}
 						title="Исключение перекрывающихся слотов расписания перед выгрузкой"
+						leftIcon={
+							<ShieldCheck
+								className={`w-4 h-4 shrink-0 ${collisionGuardEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--muted,#64748b)]"}`}
+							/>
+						}
 					>
-						<ShieldCheck size={14} className={collisionGuardEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--muted,#64748b)]"} />
-						<span>{collisionGuardEnabled ? "Без наложений визитов" : "Без фильтра наложений"}</span>
-					</button>
+						{collisionGuardEnabled ? "Без наложений визитов" : "Без фильтра наложений"}
+					</DenteButton>
 				</div>
 
 				<div className="flex items-center gap-2">
 					{copy.canRetry && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => {
 								if (isLoading) {
 									showToast("Обновление статуса уже выполняется…", "info");
@@ -456,22 +456,29 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 								void load();
 							}}
 							aria-busy={isLoading}
-							className="h-8 px-3 rounded-lg font-semibold text-xs cursor-pointer bg-[var(--paper-soft,#f1f5f9)] hover:bg-[var(--paper-subtle,#e2e8f0)] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] inline-flex items-center gap-1.5 transition-colors"
+							leftIcon={
+								<RefreshCcw
+									className={`w-4 h-4 shrink-0 ${isLoading ? "animate-spin" : ""}`}
+									aria-hidden="true"
+								/>
+							}
 						>
-							<RefreshCcw size={13} className={isLoading ? "animate-spin" : ""} aria-hidden="true" />
 							Проверить
-						</button>
+						</DenteButton>
 					)}
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
+						loading={isBackgroundSyncing}
 						onClick={() => void handleTriggerManualSync()}
-						aria-busy={isBackgroundSyncing}
-						className="h-8 px-3 rounded-lg font-semibold text-xs cursor-pointer bg-[var(--primary)] hover:opacity-90 active:scale-95 text-white inline-flex items-center gap-1.5 shadow-xs transition-all"
+						leftIcon={
+							<RefreshCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+						}
 					>
-						<RefreshCcw size={13} className={isBackgroundSyncing ? "animate-spin" : ""} aria-hidden="true" />
-						<span>{isBackgroundSyncing ? "Синхронизация…" : "Синхронизировать"}</span>
-					</button>
+						{isBackgroundSyncing ? "Синхронизация…" : "Синхронизировать"}
+					</DenteButton>
 				</div>
 			</div>
 

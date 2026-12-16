@@ -2,6 +2,7 @@ import { AlertTriangle, FileText, History, Info, RefreshCcw, ShieldCheck, Shield
 import React, { useCallback, useEffect, useState } from "react";
 import { auth } from "../../../AppConstants";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { classifyFailedHttpStatus, type EgiszEndpointOutcome, resolveEgiszCatalogState } from "../egiszAvailability";
 import { EgiszAuditLogDrawer } from "./EgiszAuditLogDrawer";
 import { EgiszRolePermissionsTable } from "./EgiszRolePermissionsTable";
@@ -99,18 +100,21 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 				</div>
 				<div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
 					<EgiszSyncStatusBadge statusKind={state.kind === "ready" ? "ready" : "not_configured"} />
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsAuditDrawerOpen(true)}
-						style={{ height: 32, padding: "0 10px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--paper-soft)", color: "var(--ink)", fontSize: 11, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5 }}
 						title="Открыть журнал аудита и квитанций ЕГИСЗ"
+						leftIcon={<History className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<History size={13} aria-hidden="true" />
 						Журнал выгрузки
-					</button>
+					</DenteButton>
 					{state.canRetryLoad && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => {
 								if (isLoading) {
 									showToast("Проверка прав доступа уже выполняется…", "info");
@@ -119,11 +123,15 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 								void load();
 							}}
 							aria-busy={isLoading}
-							style={{ height: 32, padding: "0 10px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--paper-soft)", color: "var(--ink)", fontSize: 11, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5 }}
+							leftIcon={
+								<RefreshCcw
+									className={`w-4 h-4 shrink-0 ${isLoading ? "animate-spin" : ""}`}
+									aria-hidden="true"
+								/>
+							}
 						>
-							<RefreshCcw size={12} className={isLoading ? "animate-spin" : ""} aria-hidden="true" />
 							Проверить
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

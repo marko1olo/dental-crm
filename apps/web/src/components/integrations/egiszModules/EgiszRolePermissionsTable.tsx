@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import { cleanBlankLabel, type EgiszPermissionItem } from "./egiszWidgetTypes";
 
 export interface EgiszRolePermissionsTableProps {
@@ -77,29 +78,17 @@ export const EgiszRolePermissionsTable: React.FC<EgiszRolePermissionsTableProps>
 									flexWrap: "wrap",
 								}}
 							>
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() =>
 										onTogglePermission(item, {
 											patientOptOutRespect: !item.patientOptOutRespect,
 										})
 									}
 									aria-busy={isBusy}
-									style={{
-										height: 26,
-										padding: "0 8px",
-										borderRadius: 6,
-										border: "1px solid var(--line)",
-										background: "var(--paper-soft)",
-										color: "var(--ink)",
-										fontSize: 11,
-										fontWeight: 500,
-										cursor: "pointer",
-										display: "inline-flex",
-										alignItems: "center",
-										gap: 4,
-										transition: "border-color 0.15s ease",
-									}}
+									aria-pressed={item.patientOptOutRespect}
 									title="Переключить учёт отказа пациента (323-ФЗ)"
 								>
 									<span>Отказ пациента:</span>
@@ -108,7 +97,7 @@ export const EgiszRolePermissionsTable: React.FC<EgiszRolePermissionsTableProps>
 											? "учитывается"
 											: "не учитывается"}
 									</strong>
-								</button>
+								</DenteButton>
 								{item.requiredStaffRole && (
 									<span
 										style={{
@@ -130,37 +119,27 @@ export const EgiszRolePermissionsTable: React.FC<EgiszRolePermissionsTableProps>
 							</div>
 						</div>
 						<div style={{ flexShrink: 0 }}>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() =>
 									onTogglePermission(item, {
 										isExportAllowed: !item.isExportAllowed,
 									})
 								}
 								aria-busy={isBusy}
-								style={{
-									height: 32,
-									padding: "0 12px",
-									borderRadius: 8,
-									fontSize: 11,
-									fontWeight: 600,
-									cursor: "pointer",
-									display: "inline-flex",
-									alignItems: "center",
-									border: item.isExportAllowed
-										? "1px solid var(--teal, #0d9488)"
-										: "1px solid var(--line)",
-									background: "var(--paper-soft)",
-									color: item.isExportAllowed
-										? "var(--teal, #0d9488)"
-										: "var(--muted)",
-									transition: "all 0.15s ease",
-								}}
+								aria-pressed={item.isExportAllowed}
+								className={
+									item.isExportAllowed
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+										: "text-[var(--ink-muted)]"
+								}
 							>
 								{item.isExportAllowed
 									? "Выгрузка разрешена"
 									: "Выгрузка отключена"}
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				);
