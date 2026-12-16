@@ -1,6 +1,7 @@
 import React from "react";
 import { X } from "lucide-react";
 import { DentalChairUnit } from "../../icons/DentalIcons";
+import { DenteButton } from "../../ui";
 
 interface QuickAddChairHeaderProps {
 	isEditMode: boolean;
@@ -26,16 +27,17 @@ export function QuickAddChairHeader({ isEditMode, onClose }: QuickAddChairHeader
 					</p>
 				</div>
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="md"
 				onClick={onClose}
-				className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper,#ffffff)] border border-transparent hover:border-[var(--line,#e2e8f0)] transition-all cursor-pointer shrink-0"
+				className="rounded-xl text-[var(--muted,#64748b)] hover:border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:text-[var(--ink,#0f172a)]"
 				aria-label="Закрыть окно"
 				data-testid="quick-add-chair-close-btn"
 				style={{ minHeight: "44px", minWidth: "44px" }}
-			>
-				<X className="w-5 h-5" aria-hidden="true" />
-			</button>
+				leftIcon={<X className="h-5 w-5" aria-hidden="true" />}
+			/>
 		</div>
 	);
 }

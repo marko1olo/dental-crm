@@ -2,6 +2,7 @@ import { Check, Flame, Sparkles } from "lucide-react";
 import React from "react";
 import { APPOINTMENT_TYPE_PRESETS } from "./quickServicePresets";
 import type { QuickBookingAppointmentType } from "./types";
+import { DenteButton } from "../../ui";
 
 export function QuickAppointmentTypeSelector({
   appointmentType,
@@ -35,33 +36,35 @@ export function QuickAppointmentTypeSelector({
           const isSelected = appointmentType === preset.type;
           const isEm = preset.isEmergency;
           return (
-            <button
+            <DenteButton
               key={preset.type}
               type="button"
+              variant={isSelected ? (isEm ? "destructive" : "secondary") : "ghost"}
+              size="sm"
+              fullWidth
               onClick={() => handleSelectAppointmentType(preset.type)}
-              className={`min-h-[44px] h-11 sm:min-h-[30px] sm:h-[30px] py-1 px-2 rounded-lg text-center flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none active:scale-[0.99] border-0 text-xs sm:text-[13px] ${
+              className={`select-none active:scale-[0.99] ${
                 isSelected
                   ? isEm
-                    ? "bg-rose-500/18 text-rose-700 dark:text-rose-200 shadow-xs font-semibold"
-                    : "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
+                    ? "font-semibold text-rose-700 dark:text-rose-200"
+                    : "border-transparent font-semibold text-[var(--ink)] shadow-xs"
                   : isEm
-                    ? "bg-transparent text-rose-700 dark:text-rose-200 hover:bg-rose-500/10 font-medium"
-                    : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] font-medium"
+                    ? "text-rose-700 hover:bg-rose-500/10 dark:text-rose-200"
+                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
               }`}
               data-testid={`quick-booking-type-${preset.type}`}
               aria-pressed={isSelected}
               title={preset.description}
+              leftIcon={
+                isEm ? (
+                  <Flame size={14} className="shrink-0 text-rose-600 dark:text-rose-300" />
+                ) : isSelected ? (
+                  <Check size={14} className="shrink-0 stroke-[2.5] text-[var(--primary)]" />
+                ) : undefined
+              }
             >
-              {isEm ? (
-                <Flame
-                  size={14}
-                  className="text-rose-600 dark:text-rose-300 shrink-0"
-                />
-              ) : isSelected ? (
-                <Check size={14} className="stroke-[2.5] text-[var(--primary)] shrink-0" />
-              ) : null}
-              <span className="whitespace-nowrap">{preset.label}</span>
-            </button>
+              {preset.label}
+            </DenteButton>
           );
         })}
       </div>

@@ -1,5 +1,6 @@
 import { Calendar, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface DoctorCalendarSyncHeaderProps {
 	onClose: () => void;
@@ -26,14 +27,16 @@ export function DoctorCalendarSyncHeader({
 					</p>
 				</div>
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="md"
 				onClick={onClose}
-				className="w-11 h-11 rounded-xl flex items-center justify-center text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper,#ffffff)] border border-transparent hover:border-[var(--line,#e2e8f0)] transition-all cursor-pointer"
+				className="rounded-xl text-[var(--muted,#64748b)] hover:border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:text-[var(--ink,#0f172a)]"
+				style={{ width: "44px", height: "44px", minWidth: "44px", minHeight: "44px" }}
 				aria-label="Закрыть окно"
-			>
-				<X className="w-5 h-5" />
-			</button>
+				leftIcon={<X className="h-5 w-5" />}
+			/>
 		</div>
 	);
 }

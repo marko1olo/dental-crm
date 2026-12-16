@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MoreVertical } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { AppointmentCardContextMenuProps } from "./types";
 import { SuggestionsMenuSection } from "./SuggestionsMenuSection";
 import { CommunicationMenuSection } from "./CommunicationMenuSection";
@@ -39,8 +40,10 @@ export function AppointmentCardContextMenu(props: AppointmentCardContextMenuProp
 
 	return (
 		<div className="relative inline-flex items-center shrink-0" ref={cardMenuRef}>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				className="icon-button appointment-context-menu-btn"
 				data-testid="appointment-context-menu-btn"
 				onClick={(e) => {
@@ -50,9 +53,8 @@ export function AppointmentCardContextMenu(props: AppointmentCardContextMenuProp
 				title="Все действия с записью (напоминания, опоздание, повтор, буфер, редактор)"
 				aria-label="Меню действий записи"
 				aria-expanded={isCardMenuOpen}
-			>
-				<MoreVertical size={14} className="text-[var(--teal)]" />
-			</button>
+				leftIcon={<MoreVertical size={14} className="text-[var(--teal)]" />}
+			/>
 
 			{isCardMenuOpen && (
 				<div

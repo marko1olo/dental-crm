@@ -3,6 +3,7 @@ import { CalendarCheck, CheckCircle2, PhoneCall, UserCheck, UserX } from "lucide
 import type { Appointment } from "@dental/shared";
 import { isAppointmentInChair } from "../appointmentCardHelpers";
 import { showRollbackToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 interface Props {
 	appointment: Appointment;
@@ -48,19 +49,26 @@ export const GridAppointmentStatusSubmenu: React.FC<Props> = ({
 			</div>
 			{items.map((item) => {
 				const Icon = item.icon;
+				const activeVariant =
+					item.status === "no_show"
+						? "destructive"
+						: item.status === "completed"
+							? "secondary"
+							: "primary";
 				return (
-					<button
+					<DenteButton
 						key={item.status}
 						type="button"
+						variant={item.active ? activeVariant : "ghost"}
+						size="sm"
+						fullWidth
 						title={item.title}
 						onClick={() => handleStatus(item.status, item.title)}
-						className={`w-full text-left min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-lg flex items-center gap-2 font-medium transition-colors cursor-pointer ${
-							item.active ? item.activeClass : item.inactiveClass
-						}`}
+						className={`justify-start text-left ${item.active ? "font-bold" : item.inactiveClass}`}
+						leftIcon={<Icon size={14} />}
 					>
-						<Icon size={14} />
-						<span>{item.title}</span>
-					</button>
+						{item.title}
+					</DenteButton>
 				);
 			})}
 		</div>

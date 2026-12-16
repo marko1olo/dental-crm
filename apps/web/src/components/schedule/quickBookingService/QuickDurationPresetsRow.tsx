@@ -1,5 +1,6 @@
 import React from "react";
 import { DURATION_PRESETS } from "./quickServicePresets";
+import { DenteButton } from "../../ui";
 
 export function QuickDurationPresetsRow({
   durationMinutes,
@@ -42,22 +43,25 @@ export function QuickDurationPresetsRow({
                   ? preset.hint
                   : "";
             return (
-              <button
+              <DenteButton
                 key={preset.minutes}
                 type="button"
+                variant={isSelected ? "secondary" : "ghost"}
+                size="sm"
+                fullWidth
                 onClick={() => handleSelectDuration(preset.minutes)}
-                className={`w-full min-w-0 min-h-[44px] h-11 sm:min-h-[28px] sm:h-7 px-1 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center cursor-pointer select-none active:scale-95 border-0 ${
+                className={`min-w-0 px-1 font-semibold select-none active:scale-95 ${
                   isSelected
-                    ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-semibold"
-                    : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60"
+                    ? "border-transparent text-[var(--ink)] shadow-xs"
+                    : "hover:bg-[var(--paper)]/60 hover:text-[var(--ink)]"
                 }`}
                 data-testid={`duration-preset-${preset.minutes}`}
                 data-active={isSelected}
                 aria-pressed={isSelected}
                 title={`${preset.minutes} мин${displayHint ? ` (${displayHint})` : ""}`}
               >
-                <span className="font-semibold whitespace-nowrap">{preset.minutes} мин</span>
-              </button>
+                {preset.minutes} мин
+              </DenteButton>
             );
           })}
         </div>

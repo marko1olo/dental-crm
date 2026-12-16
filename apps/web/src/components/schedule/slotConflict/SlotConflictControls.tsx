@@ -2,6 +2,7 @@ import React from "react";
 import { AlertTriangle, Clock, ArrowRight, ShieldAlert } from "lucide-react";
 import type { AlternativeChairOption } from "./slotConflictMath";
 import { SlotConflictSuggestedSlots } from "./SlotConflictSuggestedSlots";
+import { DenteButton } from "../../ui";
 
 export interface SlotConflictControlsProps {
 	readonly conflictMessage?: string | null | undefined;
@@ -70,17 +71,19 @@ export const SlotConflictControls: React.FC<SlotConflictControlsProps> = ({
 				</label>
 				<div className="flex flex-wrap gap-1.5 pt-0.5">
 					{shiftMinutesList.map((mins) => (
-						<button
+						<DenteButton
 							key={mins}
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid={`shift-minutes-${mins}`}
 							onClick={() => { onShiftMinutes(mins); onClose(); }}
-							className="secondary-button min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-xs flex items-center justify-center gap-1 transition-all cursor-pointer shadow-xs touch-manipulation select-none active:scale-[0.98]"
+							className="secondary-button select-none touch-manipulation active:scale-[0.98]"
 							title={`Сдвинуть запись на +${mins} минут`}
 							aria-label={`Сдвинуть время на ${mins} минут`}
 						>
-							<span>+{mins} мин</span>
-						</button>
+							+{mins} мин
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -94,18 +97,20 @@ export const SlotConflictControls: React.FC<SlotConflictControlsProps> = ({
 				</label>
 				<div className="flex flex-wrap gap-1.5 pt-0.5">
 					{alternativeChairs.map((chair) => (
-						<button
+						<DenteButton
 							key={chair.id}
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="move-to-chair-btn"
 							data-chair-id={chair.id}
 							onClick={() => { onMoveToChair(chair.id); onClose(); }}
-							className="secondary-button min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs touch-manipulation select-none active:scale-[0.98]"
+							className="secondary-button select-none touch-manipulation active:scale-[0.98]"
 							title={`Перенести приём на ${chair.name}`}
 							aria-label={`Перенести приём на кресло ${chair.name}`}
 						>
-							<span>{`Перенести на ${chair.name}`}</span>
-						</button>
+							{`Перенести на ${chair.name}`}
+						</DenteButton>
 					))}
 				</div>
 			</div>

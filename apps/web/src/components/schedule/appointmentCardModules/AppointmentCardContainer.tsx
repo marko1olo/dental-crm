@@ -292,18 +292,21 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 					{/* Колонка 2: Клиническая (ФИО + возраст + алерты / повод + зуб) */}
 					<div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
 						<div className="flex items-center gap-2 min-w-0 flex-wrap">
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="md"
 								onClick={(e) => {
 									e.stopPropagation();
 									openAppointmentEditor(appointment);
 								}}
 								onDoubleClick={handleCardDoubleClick}
-								className="text-left text-[14px] font-semibold text-[var(--ink)] hover:text-[var(--primary)] truncate transition-colors cursor-pointer bg-transparent border-0 p-0 min-h-[28px] inline-flex items-center"
+								className="h-auto min-h-[28px] min-w-0 max-w-full justify-start border-0 bg-transparent p-0 text-left font-semibold text-[var(--ink)] shadow-none hover:bg-transparent hover:text-[var(--primary)]"
+								style={{ padding: 0 }}
 								title={`Открыть запись: ${appointmentPatientName}`}
 							>
 								{cleanPatientName}
-							</button>
+							</DenteButton>
 							{patientAge && (
 								<span className="text-[12px] text-[var(--muted)] shrink-0 tabular-nums">
 									{patientAge}

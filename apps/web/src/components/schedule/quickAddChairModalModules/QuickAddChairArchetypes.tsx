@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { CHAIR_ARCHETYPE_PRESETS } from "./chairPresets";
 import type { ChairArchetypePreset } from "./types";
+import { DenteButton } from "../../ui";
 
 interface QuickAddChairArchetypesProps {
 	selectedArchetypeId: string | null;
@@ -31,15 +32,18 @@ export function QuickAddChairArchetypes({
 						selectedArchetypeId === arch.id ||
 						selectedSpecialty === arch.specialty;
 					return (
-						<button
+						<DenteButton
 							key={arch.id}
 							type="button"
+							variant="secondary"
+							size="sm"
+							multiline
 							data-testid={`quick-add-chair-archetype-${arch.id}`}
 							onClick={() => onSelectArchetype(arch)}
-							className={`min-h-[44px] p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+							className={`min-h-[44px] rounded-xl text-left ${
 								isSelected
 									? "border-[var(--teal,#0d9488)] bg-[var(--teal-soft,#f0fdfa)] shadow-xs"
-									: "border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f8fafc)]"
+									: "hover:bg-[var(--paper-soft,#f8fafc)]"
 							}`}
 							role="radio"
 							aria-checked={isSelected}
@@ -61,7 +65,7 @@ export function QuickAddChairArchetypes({
 							<span className="text-[10px] text-[var(--muted,#64748b)] mt-1">
 								{arch.description}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -11,6 +11,7 @@ import React from "react";
 import type { Dashboard, ResourceLoad } from "@dental/shared";
 import { Users, UserCheck, AlertCircle, CalendarRange } from "lucide-react";
 import { DentalChairUnit } from "../icons/DentalIcons";
+import { DenteButton } from "../ui";
 
 export interface ScheduleShiftWarning {
 	id: string;
@@ -67,28 +68,32 @@ export const ScheduleShiftAnalytics: React.FC<ScheduleShiftAnalyticsProps> = ({
 				</div>
 				<div className="flex items-center gap-2">
 					{onOpenDoctorShiftDrawer && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onOpenDoctorShiftDrawer}
-							className="h-7 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+							className="font-semibold hover:border-[var(--primary)]"
 							data-testid="shift-analytics-doctor-drawer-btn"
 							title="Назначить смену врача"
+							leftIcon={<Users size={13} className="text-[var(--primary)]" />}
 						>
-							<Users size={13} className="text-[var(--primary)]" />
-							<span>График смен</span>
-						</button>
+							График смен
+						</DenteButton>
 					)}
 					{onOpenChairDateRangeModal && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onOpenChairDateRangeModal}
-							className="h-7 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+							className="font-semibold hover:border-[var(--primary)]"
 							data-testid="shift-analytics-chair-range-btn"
 							title="Назначить график кресел на период"
+							leftIcon={<CalendarRange size={13} className="text-[var(--primary)]" />}
 						>
-							<CalendarRange size={13} className="text-[var(--primary)]" />
-							<span>Период кресел</span>
-						</button>
+							Период кресел
+						</DenteButton>
 					)}
 				</div>
 			</div>

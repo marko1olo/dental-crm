@@ -5,6 +5,7 @@
 import React from "react";
 import { Check, Palette } from "lucide-react";
 import { DOCTOR_COLOR_PRESETS } from "./quickDoctorTypes";
+import { DenteButton } from "../../ui";
 
 interface QuickDoctorColorPickerProps {
 	selectedColor: string;
@@ -30,17 +31,22 @@ export function QuickDoctorColorPicker({ selectedColor, onSelectColor }: QuickDo
 				{DOCTOR_COLOR_PRESETS.map((preset) => {
 					const isSelected = selectedColor.toLowerCase() === preset.hex.toLowerCase();
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant="ghost"
+							size="md"
 							onClick={() => onSelectColor(preset.hex)}
-							className={`min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center transition-all cursor-pointer border relative select-none ${
+							className={`relative rounded-xl select-none ${
 								isSelected
-									? "border-[var(--ink,#0f172a)] ring-2 ring-[var(--teal,#0d9488)] scale-110 shadow-sm"
-									: "border-black/10 hover:scale-105"
+									? "scale-110 shadow-sm ring-2 ring-[var(--teal,#0d9488)]"
+									: "hover:scale-105"
 							}`}
 							style={{
+								width: "44px",
+								height: "44px",
 								backgroundColor: preset.hex,
+								borderColor: isSelected ? "var(--ink,#0f172a)" : "rgba(0,0,0,0.1)",
 								minHeight: "44px",
 								minWidth: "44px",
 							}}
@@ -49,10 +55,10 @@ export function QuickDoctorColorPicker({ selectedColor, onSelectColor }: QuickDo
 							role="radio"
 							aria-checked={isSelected}
 						>
-							{isSelected && (
-								<Check className="w-5 h-5 text-white drop-shadow-md" aria-hidden="true" />
-							)}
-						</button>
+							{isSelected ? (
+								<Check className="h-5 w-5 text-white drop-shadow-md" aria-hidden="true" />
+							) : undefined}
+						</DenteButton>
 					);
 				})}
 			</div>

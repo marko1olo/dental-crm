@@ -6,6 +6,7 @@ import { SlotConflictModal } from "../SlotConflictModal";
 import { QuickPresetChipsBar } from "./QuickPresetChipsBar";
 import { QuickStatusSelector } from "./QuickStatusSelector";
 import type { QuickBookingServiceSectionProps } from "./types";
+import { DenteButton } from "../../ui";
 
 export type QuickNotesAndConflictSectionProps = Pick<
   QuickBookingServiceSectionProps,
@@ -93,18 +94,20 @@ export function QuickNotesAndConflictSection({
           </label>
           <div className="flex flex-wrap gap-1.5">
             {APPOINTMENT_REFUSAL_REASONS_CATALOG.map((refuse) => (
-              <button
+              <DenteButton
                 key={refuse.id}
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   const tag = `[Отмена: ${refuse.nameRu}]`;
                   const clean = comment.replace(/\[Отмена:[^\]]*\]/g, "").trim();
                   setComment(clean ? `${tag} ${clean}` : tag);
                 }}
-                className="min-h-[36px] px-2.5 py-1 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all cursor-pointer"
+                className="active:scale-95"
               >
                 {refuse.nameRu}
-              </button>
+              </DenteButton>
             ))}
           </div>
         </div>

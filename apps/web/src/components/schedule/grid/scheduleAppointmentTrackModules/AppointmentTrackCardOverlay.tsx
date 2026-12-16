@@ -11,6 +11,7 @@ import {
   calcMaintenanceDuration,
   getMaintenanceReasonLabel,
 } from "./appointmentTrackUtils";
+import { DenteButton } from "../../../ui";
 
 export function ChairMaintenanceCard({
   mBlock,
@@ -44,19 +45,20 @@ export function ChairMaintenanceCard({
             {mReasonLabel} ({mDuration} мин)
           </span>
         </div>
-        <button
+        <DenteButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={(e) => {
             e.stopPropagation();
             onRemove(mBlock.id);
           }}
-          className="h-7 w-7 rounded-md flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)] cursor-pointer shrink-0 transition-colors"
+          className="rounded-md hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
           title="Удалить резерв времени"
           aria-label="Удалить резерв времени"
           data-testid={`btn-remove-reservation-${chairId}`}
-        >
-          <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        </button>
+          leftIcon={<X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+        />
       </div>
     );
   }
@@ -76,19 +78,20 @@ export function ChairMaintenanceCard({
           {mReasonLabel} ({mDuration} мин)
         </span>
       </div>
-      <button
+      <DenteButton
         type="button"
+        variant="ghost"
+        size="sm"
         onClick={(e) => {
           e.stopPropagation();
           onRemove(mBlock.id);
         }}
-        className="p-1 rounded-lg hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 cursor-pointer shrink-0 pointer-events-auto"
+        className="pointer-events-auto rounded-lg text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
         title="Удалить технический перерыв"
         aria-label="Удалить технический перерыв"
         data-testid={`btn-remove-maintenance-${chairId}`}
-      >
-        <X size={13} />
-      </button>
+        leftIcon={<X size={13} />}
+      />
     </div>
   );
 }

@@ -41,6 +41,7 @@ import {
 } from "./doctorWeeklyScheduleGenerator";
 import { getMondayOfWeekIso, applyCellShiftPreset } from "./rosterDateUtils";
 import { useDoctorShiftRosterOperations } from "./useDoctorShiftRosterOperations";
+import { DenteButton } from "../../ui";
 
 export { DoctorRosterToolbar } from "./DoctorRosterToolbar";
 export { DoctorRosterMatrix } from "./DoctorRosterMatrix";
@@ -259,24 +260,28 @@ export function DoctorShiftRosterModal(props: DoctorShiftRosterModalProps) {
 						Баланс рабочего времени: 33 ч/нед (врачи) • График сменности
 					</div>
 					<div style={{ display: "flex", gap: "0.75rem" }}>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							className="roster-btn roster-btn-secondary"
 							onClick={onClose}
 							style={{ minHeight: "44px" }}
 						>
 							Закрыть
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							data-testid="roster-apply-close-btn"
 							className="roster-btn roster-btn-primary"
 							onClick={() => handleSaveAll(true)}
 							style={{ minHeight: "44px" }}
+							leftIcon={<Check size={16} />}
 						>
-							<Check size={16} />
-							<span>Применить и закрыть</span>
-						</button>
+							Применить и закрыть
+						</DenteButton>
 					</div>
 				</div>
 			</div>

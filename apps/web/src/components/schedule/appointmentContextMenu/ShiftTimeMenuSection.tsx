@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export function ShiftTimeMenuSection({
 	isQuickStatusUpdating,
@@ -16,19 +17,21 @@ export function ShiftTimeMenuSection({
 			</div>
 			<div className="grid grid-cols-3 gap-1 px-1 py-0.5">
 				{[15, 30, 45].map((m) => (
-					<button
+					<DenteButton
 						key={m}
 						type="button"
+						variant="secondary"
+						size="sm"
 						disabled={isQuickStatusUpdating}
 						onClick={() => {
 							onClose();
 							void handleShiftAppointmentTime(m);
 						}}
-						className="h-7 min-h-[28px] sm:h-7 sm:min-h-[28px] touch:min-h-[44px] px-1.5 py-1 rounded-md border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-hover,var(--paper-soft,#f8fafc))] text-[var(--ink,#0f172a)] text-xs font-bold transition-all cursor-pointer disabled:opacity-40 flex items-center justify-center whitespace-nowrap"
+						className="px-1.5 font-bold disabled:opacity-40"
 						title={`Сдвинуть на +${m} минут`}
 					>
 						+{m}м
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</>

@@ -2,6 +2,7 @@ import type { Appointment } from "@dental/shared";
 import { Check } from "lucide-react";
 import React from "react";
 import type { QuickActionDef } from "./quickActionConfig";
+import { DenteButton } from "../../ui";
 
 export interface QuickActionStatusButtonsProps {
 	actions: QuickActionDef[];
@@ -46,10 +47,18 @@ export function QuickActionStatusButtons({
 						activeVisitLockedAppointmentStatuses?.has(action.targetStatus),
 					);
 
+				const activeVariant =
+					action.targetStatus === "completed"
+						? "secondary"
+						: action.targetStatus === "no_show" || action.targetStatus === "cancelled"
+							? "destructive"
+							: "primary";
 				return (
-					<button
+					<DenteButton
 						key={action.key}
 						type="button"
+						variant={isCurrent ? activeVariant : "secondary"}
+						size="sm"
 						disabled={false}
 						aria-busy={disabled || undefined}
 						aria-disabled={isLocked || undefined}
@@ -58,10 +67,10 @@ export function QuickActionStatusButtons({
 							if (disabled || isLocked) return;
 							onActionClick(action.targetStatus, action.noteAppend);
 						}}
-						className={`quick-action-pill min-h-[44px] min-w-[44px] px-2.5 py-1 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer select-none active:scale-95 aria-busy:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed focus:ring-2 focus:ring-[var(--teal)] focus:outline-none ${
+						className={`quick-action-pill min-h-[44px] min-w-[44px] rounded-xl select-none duration-150 active:scale-95 aria-busy:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[var(--teal)] ${
 							isCurrent
-								? action.activeClass
-								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--teal,var(--brand-primary))] hover:text-[var(--teal,var(--brand-primary))] hover:bg-[var(--paper-soft)]"
+								? "shadow-2xs font-bold"
+								: "hover:border-[var(--teal,var(--brand-primary))] hover:bg-[var(--paper-soft)] hover:text-[var(--teal,var(--brand-primary))]"
 						}`}
 						title={
 							isLocked
@@ -70,20 +79,15 @@ export function QuickActionStatusButtons({
 						}
 						aria-label={action.title}
 						aria-pressed={isCurrent}
+						leftIcon={action.icon}
+						rightIcon={
+							isCurrent ? (
+								<Check size={12} className="ml-0.5 shrink-0 text-current opacity-90" />
+							) : undefined
+						}
 					>
-						{action.icon}
-						{showLabels && (
-							<span className="break-words leading-none text-center">
-								{compact ? action.shortLabel : action.label}
-							</span>
-						)}
-						{isCurrent && (
-							<Check
-								size={12}
-								className="shrink-0 text-current ml-0.5 opacity-90"
-							/>
-						)}
-					</button>
+						{showLabels ? (compact ? action.shortLabel : action.label) : undefined}
+					</DenteButton>
 				);
 			})}
 		</div>

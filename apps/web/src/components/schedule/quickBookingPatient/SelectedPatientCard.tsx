@@ -3,6 +3,7 @@ import { AlertCircle, AlertTriangle, Check, CreditCard, ShieldCheck, Sparkles } 
 import React, { useMemo } from "react";
 import type { PatientReliabilityAssessment } from "../patientReliabilityScore";
 import { getPatientAllergyAlert } from "../appointmentCard/patientAlerts";
+import { DenteButton } from "../../ui";
 
 export interface SelectedPatientCardProps {
   selectedPatient: Patient;
@@ -52,16 +53,17 @@ export function SelectedPatientCard({
             </div>
           </div>
         </div>
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={onClearPatient}
           data-testid="select-appointment-patient"
-          className="min-h-[44px] sm:min-h-[32px] sm:h-8 px-2.5 inline-flex items-center justify-center text-xs font-medium text-[var(--ink)] bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           title="Выбрать другого пациента"
           aria-label="Сменить пациента"
         >
           Сменить
-        </button>
+        </DenteButton>
       </div>
 
       {patientReliability && (

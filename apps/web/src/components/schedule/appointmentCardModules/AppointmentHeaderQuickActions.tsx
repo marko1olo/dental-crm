@@ -3,6 +3,7 @@ import React from "react";
 import { GridAppointmentMenu } from "../GridAppointmentMenu";
 import { GridAppointmentQuickActions } from "../GridAppointmentQuickActions";
 import type { AppointmentQuickActionsMenuProps } from "./appointmentCardTypes";
+import { DenteButton } from "../../ui";
 
 export const AppointmentHeaderQuickActions: React.FC<
 	AppointmentQuickActionsMenuProps
@@ -43,20 +44,20 @@ export const AppointmentHeaderQuickActions: React.FC<
 
 			{/* Actions menu trigger */}
 			<div className="relative shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						onToggleMenu(a.id);
 					}}
-					className="appointment-action-more w-7 h-7 p-0 rounded-md border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer select-none shrink-0 touch-manipulation"
-					style={{ width: "28px", height: "28px", minWidth: "28px", minHeight: "28px" }}
+					className="appointment-action-more select-none touch-manipulation text-[var(--muted)] hover:text-[var(--ink)]"
 					title="Все действия визита"
 					aria-label="Дополнительные действия визита"
 					aria-expanded={isMenuOpen}
-				>
-					<MoreVertical size={13} />
-				</button>
+					leftIcon={<MoreVertical size={13} />}
+				/>
 				<GridAppointmentMenu
 					appointment={a}
 					pName={pName}

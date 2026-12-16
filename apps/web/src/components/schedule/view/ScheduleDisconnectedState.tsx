@@ -1,6 +1,7 @@
 import React from "react";
 import { RefreshCw, WifiOff } from "lucide-react";
 import { EmptyState } from "../../EmptyState";
+import { DenteButton } from "../../ui";
 
 export interface ScheduleDisconnectedStateProps {
   onRetry: () => void;
@@ -25,15 +26,17 @@ export function ScheduleDisconnectedState({ onRetry }: ScheduleDisconnectedState
           title="Нет связи с сервером"
           description="Не удалось подключиться к серверу клиники. Расписание приемов временно недоступно. Проверьте подключение к сети и повторите попытку."
           action={
-            <button
+            <DenteButton
               type="button"
+              variant="primary"
+              size="lg"
               onClick={onRetry}
-              className="primary-button flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-xl text-sm font-bold shadow-md cursor-pointer transition-all active:scale-95"
+              className="px-6 font-bold shadow-md active:scale-95"
               data-testid="btn-retry-schedule-connection"
+              leftIcon={<RefreshCw className="h-4 w-4" />}
             >
-              <RefreshCw className="w-4 h-4" />
-              <span>Повторить подключение</span>
-            </button>
+              Повторить подключение
+            </DenteButton>
           }
         />
       </div>

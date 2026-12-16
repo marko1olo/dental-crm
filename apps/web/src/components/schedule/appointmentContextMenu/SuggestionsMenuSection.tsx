@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle } from "lucide-react";
 import type { ScheduleSuggestion } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export function SuggestionsMenuSection({
 	suggestions,
@@ -17,16 +18,19 @@ export function SuggestionsMenuSection({
 				Рекомендации
 			</div>
 			{suggestions.map((suggestion) => (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
+					fullWidth
 					key={suggestion.id}
-					className="w-full text-left px-2.5 py-1.5 h-8 min-h-[32px] sm:h-8 sm:min-h-[32px] touch:min-h-[44px] rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-hover,var(--paper-soft))] transition-colors flex items-center gap-2 cursor-pointer"
+					className="justify-start text-left text-[var(--ink)] hover:bg-[var(--paper-hover,var(--paper-soft))]"
 					role="menuitem"
+					leftIcon={<AlertTriangle size={14} className="text-[var(--warn-fg,var(--amber))] shrink-0" />}
 					onClick={() => onSelect(suggestion.section)}
 				>
-					<AlertTriangle size={14} className="text-[var(--warn-fg,var(--amber))] shrink-0" />
-					<span className="truncate">{suggestion.title}</span>
-				</button>
+					{suggestion.title}
+				</DenteButton>
 			))}
 		</>
 	);

@@ -2,6 +2,7 @@ import React from "react";
 import { Zap } from "lucide-react";
 import type { Appointment } from "@dental/shared";
 import { WaitlistMatchesBlock } from "../waitlist/WaitlistMatchesBlock";
+import { DenteButton } from "../../ui";
 
 export interface AppointmentCardWaitlistRecoveryProps {
 	appointment: Appointment;
@@ -38,17 +39,19 @@ export function AppointmentCardWaitlistRecovery({
 					<Zap className="w-3.5 h-3.5 text-[var(--teal)]" />
 					<span>Окно свободно</span>
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						onOpenSmartRecovery();
 					}}
-					className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30 hover:bg-[var(--primary)] hover:text-white transition-all cursor-pointer inline-flex items-center gap-1"
+					className="border-[var(--primary)]/30 bg-[var(--primary-soft)] font-semibold text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
 					data-testid="smart-slot-recovery-open-btn"
 				>
-					<span>Умный подбор</span>
-				</button>
+					Умный подбор
+				</DenteButton>
 			</div>
 			<WaitlistMatchesBlock appointmentId={appointment.id} compact />
 		</div>

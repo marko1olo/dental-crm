@@ -4,6 +4,7 @@
 
 import React from "react";
 import { UserCheck } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { ScheduleChairDoctorPopoverProps } from "./chairDoctorPopoverTypes";
 
 interface DoctorPopoverDoctorListProps {
@@ -29,9 +30,12 @@ export function DoctorPopoverDoctorList({
 			{doctors.map((doc) => {
 				const isCurrent = assignment?.doctorId === doc.id;
 				return (
-					<button
+					<DenteButton
 						key={doc.id}
 						type="button"
+						variant="secondary"
+						size="sm"
+						fullWidth
 						onClick={() => {
 							handleConfirmAssignDoctor(
 								chair.id,
@@ -43,22 +47,21 @@ export function DoctorPopoverDoctorList({
 							);
 							onClose();
 						}}
-						className={`min-h-[44px] w-full px-2.5 py-1.5 rounded-xl border flex items-center justify-between text-xs font-semibold cursor-pointer transition-all ${
+						className={`min-h-[44px] justify-between rounded-xl font-semibold ${
 							isCurrent
-								? "bg-[var(--teal-soft,var(--paper-soft))] border-[var(--teal)] text-[var(--teal)] shadow-xs"
-								: "bg-[var(--paper)] hover:bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink)]"
+								? "border-[var(--teal)] bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal)] shadow-xs"
+								: "hover:bg-[var(--paper-soft)]"
 						}`}
 						style={{ minHeight: "44px" }}
 						data-testid={`chair-doctor-option-${chair.id}-${doc.id}`}
+						rightIcon={
+							isCurrent ? (
+								<UserCheck size={14} className="ml-1 shrink-0 text-[var(--teal)]" />
+							) : undefined
+						}
 					>
-						<span className="truncate">{doc.fullName}</span>
-						{isCurrent && (
-							<UserCheck
-								size={14}
-								className="text-[var(--teal)] shrink-0 ml-1"
-							/>
-						)}
-					</button>
+						{doc.fullName}
+					</DenteButton>
 				);
 			})}
 		</div>

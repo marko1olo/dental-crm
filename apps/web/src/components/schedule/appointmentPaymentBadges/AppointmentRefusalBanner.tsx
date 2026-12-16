@@ -1,6 +1,7 @@
 import type { Appointment } from "@dental/shared";
 import { APPOINTMENT_REFUSAL_REASONS_CATALOG } from "@dental/shared";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export function AppointmentRefusalBanner({
 	appointment,
@@ -57,11 +58,13 @@ export function AppointmentRefusalBanner({
 						Причина отказа:
 					</span>
 					{APPOINTMENT_REFUSAL_REASONS_CATALOG.slice(0, 4).map((refuse) => (
-						<button
+						<DenteButton
 							key={refuse.code}
 							type="button"
+							variant="secondary"
+							size="sm"
 							disabled={isQuickStatusUpdating || appointmentHasOpenVisit}
-							className="px-2 py-1 min-h-[28px] rounded-lg text-[11px] font-medium bg-[var(--paper)] hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[var(--line)] text-[var(--ink)] hover:border-rose-300 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+							className="active:scale-95 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50"
 							data-testid={`appointment-card-refusal-chip-${refuse.code}`}
 							onClick={(e) => {
 								e.stopPropagation();
@@ -74,7 +77,7 @@ export function AppointmentRefusalBanner({
 							}}
 						>
 							{refuse.nameRu}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			)}

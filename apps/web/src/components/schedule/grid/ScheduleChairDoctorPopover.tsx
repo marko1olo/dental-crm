@@ -5,6 +5,7 @@ import { DoctorPopoverDoctorList } from "./chairDoctorPopover/DoctorPopoverDocto
 import { DoctorPopoverDailyShifts } from "./chairDoctorPopover/DoctorPopoverDailyShifts";
 import { DoctorPopoverExtendedShifts } from "./chairDoctorPopover/DoctorPopoverExtendedShifts";
 import { DoctorPopoverActions } from "./chairDoctorPopover/DoctorPopoverActions";
+import { DenteButton } from "../../ui";
 
 export type { ScheduleChairDoctorPopoverProps };
 
@@ -44,15 +45,16 @@ export function ScheduleChairDoctorPopover({
 				<span className="text-xs font-bold text-[var(--ink)]">
 					Врач на кресле «{chair.name}»
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="p-1 rounded-lg hover:bg-[var(--paper-soft)] text-[var(--muted)] cursor-pointer flex items-center justify-center"
+					className="text-[var(--muted)]"
 					style={{ minHeight: "44px", minWidth: "44px" }}
 					aria-label="Закрыть"
-				>
-					<X size={16} />
-				</button>
+					leftIcon={<X size={16} />}
+				/>
 			</div>
 
 			<DoctorPopoverDoctorList

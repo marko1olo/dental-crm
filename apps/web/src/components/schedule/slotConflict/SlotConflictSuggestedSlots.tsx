@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface SlotConflictSuggestedSlotsProps {
 	readonly suggestedSlots: readonly (string | { timeDisplay?: string; label?: string; startsAt?: string; endsAt?: string })[];
@@ -24,20 +25,22 @@ export const SlotConflictSuggestedSlots: React.FC<SlotConflictSuggestedSlotsProp
 					const slotValue = typeof rawSlot === "string" ? rawSlot : rawSlot?.timeDisplay || (rawSlot?.startsAt ? new Date(rawSlot.startsAt).toISOString().slice(11, 16) : "") || rawSlot?.label || "";
 					const key = typeof rawSlot === "string" ? rawSlot : rawSlot?.startsAt || rawSlot?.timeDisplay || `slot-${idx}`;
 					return (
-						<button
+						<DenteButton
 							key={key}
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-slot-btn="true"
 							data-testid="suggested-slot-btn"
 							data-autofocus={idx === 0 ? "true" : undefined}
 							onClick={() => { onSelectSlot(slotValue); onClose(); }}
-							className="secondary-button min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs group touch-manipulation select-none active:scale-[0.98]"
+							className="group secondary-button select-none touch-manipulation active:scale-[0.98]"
 							title={`Записать на ${slotLabel}`}
 							aria-label={`Выбрать альтернативное время ${slotLabel}`}
+							leftIcon={<Calendar className="h-3.5 w-3.5 opacity-70 group-hover:opacity-100" />}
 						>
-							<Calendar className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100" />
-							<span>{slotLabel}</span>
-						</button>
+							{slotLabel}
+						</DenteButton>
 					);
 				})}
 			</div>

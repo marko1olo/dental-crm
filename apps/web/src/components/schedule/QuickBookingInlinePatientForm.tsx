@@ -4,6 +4,7 @@ import React from "react";
 import type { PotentialDuplicateItem } from "./patientSearchEngine";
 import { InlinePatientDuplicatesAlert } from "./quickBookingPatient/InlinePatientDuplicatesAlert";
 import { InlinePatientFormInputs } from "./quickBookingPatient/InlinePatientFormInputs";
+import { DenteButton } from "../ui";
 
 export interface QuickBookingInlinePatientFormProps {
   dashboard?: Dashboard | null | undefined;
@@ -58,15 +59,17 @@ export function QuickBookingInlinePatientForm(props: QuickBookingInlinePatientFo
           <UserPlus size={14} />
           <span>Создание нового пациента</span>
         </h4>
-        <button
+        <DenteButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => setShowInlineNewPatient(false)}
-          className="text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] min-h-[44px] px-3 py-2 rounded-lg hover:bg-[var(--paper)] transition-colors cursor-pointer flex items-center justify-center"
+          className="font-semibold text-[var(--muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
           data-testid="quick-booking-inline-cancel-btn"
           data-legacy-testid="appointment-quick-patient-cancel-btn"
         >
           Отмена
-        </button>
+        </DenteButton>
       </div>
 
       <InlinePatientDuplicatesAlert

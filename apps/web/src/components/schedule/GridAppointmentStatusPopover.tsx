@@ -4,6 +4,7 @@ import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { showToast } from "../GlobalToast";
 import { GridAppointmentStatusPopoverItems } from "./GridAppointmentStatusPopoverItems";
+import { DenteButton } from "../ui";
 
 export interface GridAppointmentStatusPopoverProps {
 	appointmentId: string;
@@ -63,19 +64,20 @@ export function GridAppointmentStatusPopover({
 				onClose={onClose}
 				onQuickStatusChange={onQuickStatusChange}
 			/>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
+				fullWidth
 				onClick={handlePayClick}
-				className="w-full text-left min-h-[34px] px-2 py-1 rounded-lg flex items-center gap-2 font-medium transition-colors cursor-pointer border-t border-[var(--line)] pt-1.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+				className="mt-1 justify-start text-left border-t pt-1.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+				style={{ borderTopColor: "var(--line)" }}
 				data-testid={`quick-status-picker-pay-${appointmentId}`}
 				title="Перейти к приёму оплаты на кассе"
+				leftIcon={<CreditCard size={13} className="text-[var(--teal)] shrink-0" />}
 			>
-				<CreditCard
-					size={13}
-					className="text-[var(--teal)] shrink-0"
-				/>
-				<span>Оплата на кассе</span>
-			</button>
+				Оплата на кассе
+			</DenteButton>
 		</div>
 	);
 }

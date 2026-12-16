@@ -2,6 +2,7 @@ import type { Patient } from "@dental/shared";
 import { AlertTriangle, Check, Phone } from "lucide-react";
 import React from "react";
 import type { PotentialDuplicateItem } from "../patientSearchEngine";
+import { DenteButton } from "../../ui";
 
 export interface InlinePatientDuplicatesAlertProps {
   potentialDuplicates: PotentialDuplicateItem[];
@@ -80,15 +81,17 @@ export function InlinePatientDuplicatesAlert({
                   {p.birthDate && <span>д.р. {p.birthDate}</span>}
                 </div>
               </div>
-              <button
+              <DenteButton
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => selectPatient(p)}
-                className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                className="min-h-[44px] border-transparent bg-amber-500 font-bold text-white hover:bg-amber-600"
                 data-testid={`select-duplicate-patient-${p.id}`}
+                leftIcon={<Check size={13} className="stroke-[2.5]" />}
               >
-                <Check size={13} className="stroke-[2.5]" />
-                <span>Выбрать этого</span>
-              </button>
+                Выбрать этого
+              </DenteButton>
             </div>
           );
         })}

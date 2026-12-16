@@ -8,6 +8,7 @@ import {
   ChairMaintenanceCard,
   TrackAppointmentCard,
 } from "./AppointmentTrackCardOverlay";
+import { DenteButton } from "../../../ui";
 
 export interface ScheduleChairSlotItem {
   id: string;
@@ -317,8 +318,10 @@ export function AppointmentTimeSlotCell({
         }}
         onDrop={(e) => onSlotDrop(e, chair, hour)}
       >
-        <button
+        <DenteButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() =>
             props.onSlotClick({
               dateKey: props.dateKey,
@@ -333,18 +336,19 @@ export function AppointmentTimeSlotCell({
               durationMinutes: 30,
             })
           }
-          className="schedule-slot-hatched schedule-slot--off-duty w-full h-full min-h-[36px] rounded-xl border border-dashed border-[var(--line)] flex items-center justify-center gap-1.5 px-3 cursor-pointer transition-colors"
+          className="schedule-slot-hatched schedule-slot--off-duty h-full min-h-[36px] w-full rounded-xl border border-dashed px-3"
+          style={{ borderColor: "var(--line)", height: "100%", width: "100%" }}
           title={`Вне смены врача (${hour}–${endRangeStr}, ${chair.name}). Нажмите для ручной записи`}
           aria-label={`Вне графика врача ${hour}–${endRangeStr}, кресло ${chair.name}`}
           data-testid={`btn-slot-${chair.id}-${hour.replace(":", "")}`}
+          leftIcon={<Clock size={12} className="shrink-0 text-[var(--muted)] opacity-60" />}
         >
-          <Clock size={12} className="opacity-60 shrink-0 text-[var(--muted)]" />
-          <span className="text-[11px] font-medium text-[var(--muted)]">
+          <span className="font-medium text-[var(--muted)]">
             {offDutySpan >= slotsList.length - 1
               ? "Нет смены"
               : `Вне смены · ${hour}–${endRangeStr}`}
           </span>
-        </button>
+        </DenteButton>
       </div>
     );
   }
@@ -378,8 +382,10 @@ export function AppointmentTimeSlotCell({
         </div>
       )}
       {isEmergencyBuffer ? (
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() =>
             props.onSlotClick({
               dateKey: props.dateKey,
@@ -391,22 +397,24 @@ export function AppointmentTimeSlotCell({
               reason: "Острая боль (Срочный резерв)",
             })
           }
-          className="w-full h-full min-h-[30px] sm:min-h-[32px] rounded-lg border border-dashed border-amber-500/70 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 flex items-center justify-center gap-1.5 px-2 cursor-pointer transition-all shadow-2xs"
+          className="h-full min-h-[30px] w-full border-dashed border-amber-500/70 bg-amber-500/10 px-2 text-amber-900 shadow-2xs dark:text-amber-200 sm:min-h-[32px] hover:bg-amber-500/20"
+          style={{ height: "100%", width: "100%" }}
           title={`Экстренный резерв (срочно): ${hour} (${chair.name}). Буфер 30 мин для пациентов с острой болью`}
           aria-label={`Экстренный резерв на ${hour}, кресло ${chair.name}. Буфер 30 минут для пациентов с острой болью`}
           data-testid="schedule-emergency-buffer-slot"
+          leftIcon={
+            <Zap size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          }
         >
-          <Zap
-            size={13}
-            className="text-amber-600 dark:text-amber-400 shrink-0"
-          />
-          <span className="text-[11px] font-bold whitespace-nowrap shrink-0">
+          <span className="shrink-0 font-bold whitespace-nowrap">
             Острая боль • Резерв ({hour})
           </span>
-        </button>
+        </DenteButton>
       ) : isOffDuty ? (
-        <button
+        <DenteButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() =>
             props.onSlotClick({
               dateKey: props.dateKey,
@@ -421,19 +429,20 @@ export function AppointmentTimeSlotCell({
               durationMinutes: 30,
             })
           }
-          className="schedule-slot-hatched schedule-slot--off-duty w-full h-full min-h-[30px] sm:min-h-[32px] rounded-lg border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/40 hover:bg-[var(--paper-soft)] flex items-center justify-center gap-1 px-2 cursor-pointer transition-colors"
+          className="schedule-slot-hatched schedule-slot--off-duty h-full min-h-[30px] w-full border-dashed bg-[var(--paper-soft)]/40 px-2 hover:bg-[var(--paper-soft)] sm:min-h-[32px]"
+          style={{ borderColor: "var(--line)", height: "100%", width: "100%" }}
           title={`Вне графика смены врача на ${hour} (${chair.name}). Нажмите для записи`}
           aria-label={`Вне графика врача на ${hour}, кресло ${chair.name}`}
           data-testid={`btn-slot-${chair.id}-${hour.replace(":", "")}`}
+          leftIcon={<Clock size={11} className="shrink-0 opacity-50" />}
         >
-          <Clock size={11} className="opacity-50 shrink-0" />
-          <span className="text-[10px] text-[var(--muted)]">
-            Вне смены ({hour})
-          </span>
-        </button>
+          <span className="text-[var(--muted)]">Вне смены ({hour})</span>
+        </DenteButton>
       ) : (
-        <button
+        <DenteButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() =>
             props.onSlotClick({
               dateKey: props.dateKey,
@@ -444,20 +453,23 @@ export function AppointmentTimeSlotCell({
               durationMinutes: 30,
             })
           }
-          className="schedule-empty-slot-btn group w-full h-full min-h-0 rounded-md bg-transparent flex items-center justify-center gap-1 px-2 cursor-pointer transition-colors"
+          className="schedule-empty-slot-btn group h-full min-h-0 w-full rounded-md bg-transparent px-2 hover:bg-transparent"
+          style={{ height: "100%", minHeight: 0, width: "100%" }}
           title={`Записать на ${hour} (${chair.name})`}
           aria-label={`Свободно на ${hour}, кресло ${chair.name}. Нажмите для быстрой записи`}
           data-testid={`btn-slot-${chair.id}-${hour.replace(":", "")}`}
           data-tour="schedule-slot"
+          leftIcon={
+            <Plus
+              size={12}
+              className="shrink-0 text-[var(--primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
+          }
         >
-          <Plus
-            size={12}
-            className="text-[var(--primary)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0"
-          />
-          <span className="text-[11px] font-semibold whitespace-nowrap shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-[var(--primary)] transition-opacity">
+          <span className="shrink-0 font-semibold whitespace-nowrap text-[var(--primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
             + {hour} · Записать
           </span>
-        </button>
+        </DenteButton>
       )}
     </div>
   );

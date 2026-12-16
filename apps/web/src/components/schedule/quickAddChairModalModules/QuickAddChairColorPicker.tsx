@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { CHAIR_COLOR_PRESETS } from "./chairPresets";
+import { DenteButton } from "../../ui";
 
 interface QuickAddChairColorPickerProps {
 	selectedColor: string;
@@ -27,16 +28,20 @@ export function QuickAddChairColorPicker({
 					const isSelected =
 						selectedColor.toLowerCase() === preset.hex.toLowerCase();
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant="ghost"
+							size="md"
 							onClick={() => onSelectColor(preset.hex)}
-							className={`min-h-[44px] min-w-[44px] h-11 w-11 rounded-xl border flex items-center justify-center transition-all cursor-pointer relative ${
+							className={`relative rounded-xl ${
 								isSelected
 									? "scale-110 shadow-md ring-2 ring-[var(--teal,#0d9488)] ring-offset-1"
 									: "hover:scale-105"
 							}`}
 							style={{
+								width: "44px",
+								height: "44px",
 								minHeight: "44px",
 								minWidth: "44px",
 								backgroundColor: preset.hex,
@@ -47,10 +52,10 @@ export function QuickAddChairColorPicker({
 							role="radio"
 							aria-checked={isSelected}
 						>
-							{isSelected && (
-								<Check className="w-4 h-4 text-white drop-shadow-sm" />
-							)}
-						</button>
+							{isSelected ? (
+								<Check className="h-4 w-4 text-white drop-shadow-sm" />
+							) : undefined}
+						</DenteButton>
 					);
 				})}
 			</div>

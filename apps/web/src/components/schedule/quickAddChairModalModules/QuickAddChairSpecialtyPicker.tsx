@@ -1,4 +1,5 @@
 import { CHAIR_SPECIALTY_PRESETS } from "./chairPresets";
+import { DenteButton } from "../../ui";
 
 interface QuickAddChairSpecialtyPickerProps {
 	selectedSpecialty: string;
@@ -19,20 +20,23 @@ export function QuickAddChairSpecialtyPicker({
 			</label>
 			<div id="chair-specialty-presets" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 				{CHAIR_SPECIALTY_PRESETS.map((spec) => (
-					<button
+					<DenteButton
 						key={spec.id}
 						type="button"
+						variant="secondary"
+						size="sm"
+						multiline
 						data-testid={`quick-add-chair-spec-${spec.id}`}
 						onClick={() => setSelectedSpecialty(spec.id)}
 						style={{ minHeight: "44px" }}
-						className={`min-h-[44px] p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+						className={`min-h-[44px] justify-start rounded-xl text-left ${
 							selectedSpecialty === spec.id
 								? "border-[var(--teal,#0d9488)] bg-[var(--teal-soft,#f0fdfa)] shadow-xs"
-								: "border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f8fafc)]"
+								: "hover:bg-[var(--paper-soft,#f8fafc)]"
 						}`}
 					>
 						<span className="text-xs font-semibold text-[var(--ink,#0f172a)]">{spec.label}</span>
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

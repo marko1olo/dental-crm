@@ -4,6 +4,7 @@ import { formatMinutesForHumans } from "../scheduleDayGrouping";
 import { TimelineAppointmentRow } from "./TimelineAppointmentRow";
 import { TimelineGapRow } from "./TimelineGapRow";
 import type { TimelineDayGroupProps } from "./TimelineTypes";
+import { DenteButton } from "../../ui";
 
 export const TimelineDayGroup = React.memo(function TimelineDayGroup(props: TimelineDayGroupProps) {
 	const { group, rowLimit, onRowLimitIncrease, onRowLimitShowAll, onEmptySlotClick, dashboard, toDateTimeLocalValue } = props;
@@ -75,12 +76,12 @@ export const TimelineDayGroup = React.memo(function TimelineDayGroup(props: Time
 				<div className="schedule-day-more my-2 p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-between text-xs text-[var(--muted)]">
 					<span>Показано {visibleRows.length} из {allRows.length} записей и окон</span>
 					<div className="flex items-center gap-2">
-						<button type="button" className="secondary-button min-h-[32px] px-2.5 text-xs font-semibold rounded-lg cursor-pointer" onClick={onRowLimitIncrease}>
+						<DenteButton type="button" variant="secondary" size="sm" className="secondary-button font-semibold" onClick={onRowLimitIncrease}>
 							Загрузить ещё 30
-						</button>
-						<button type="button" className="secondary-button min-h-[32px] px-2.5 text-xs font-semibold rounded-lg cursor-pointer" onClick={onRowLimitShowAll}>
+						</DenteButton>
+						<DenteButton type="button" variant="secondary" size="sm" className="secondary-button font-semibold" onClick={onRowLimitShowAll}>
 							Все ({allRows.length})
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}

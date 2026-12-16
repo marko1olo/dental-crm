@@ -7,6 +7,7 @@ import {
 	getAppointmentElapsedMinutes,
 } from "../appointmentCardHelpers";
 import { GridAppointmentStatusPopover } from "../GridAppointmentStatusPopover";
+import { DenteButton } from "../../ui";
 
 function getStatusDotColorClass(status: string): string {
 	const s = String(status || "").toLowerCase();
@@ -58,25 +59,31 @@ export const AppointmentStatusMarker: React.FC<AppointmentStatusMarkerProps> = (
 
 			{/* Uniform Status Pill across every card duration and status */}
 			<div className="relative shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						if (onQuickStatusChange) {
 							onToggleStatusPicker(a.id);
 						}
 					}}
-					className="h-7 min-h-[28px] max-h-[28px] text-[11px] font-medium px-2 rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:border-[var(--primary)]/50 shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer touch-manipulation"
+					className="bg-[var(--paper-soft)] text-[var(--ink)] touch-manipulation hover:border-[var(--primary)]/50"
 					title={`Статус: ${normalizedLabel}${timerTooltipSuffix}. Нажмите для смены`}
 					aria-label={`Сменить статус визита, текущий: ${normalizedLabel}`}
 					data-testid={`appointment-card-status-badge-${a.id}`}
+					leftIcon={
+						<span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColorClass}`} aria-hidden="true" />
+					}
+					rightIcon={
+						onQuickStatusChange ? (
+							<ChevronDown size={11} className="shrink-0 opacity-65" aria-hidden="true" />
+						) : undefined
+					}
 				>
-					<span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColorClass}`} aria-hidden="true" />
-					<span className="whitespace-nowrap">{normalizedLabel}</span>
-					{onQuickStatusChange && (
-						<ChevronDown size={11} className="shrink-0 opacity-65" aria-hidden="true" />
-					)}
-				</button>
+					{normalizedLabel}
+				</DenteButton>
 
 				{/* Status Picker Popover */}
 				{onQuickStatusChange && (
