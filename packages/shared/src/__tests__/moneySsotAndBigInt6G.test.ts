@@ -31,7 +31,7 @@ import {
 	formatKopecksSpacedRu,
 	formatKopecksToRub,
 	formatKopecksToRubAndKop,
-	formatKopecksToRubExact,
+	formatKopecksToRubles,
 	formatKopecksToRubles,
 	formatKopecksToRublesDisplay,
 	formatKopecksWholeRubRu,
@@ -56,7 +56,7 @@ describe("H-63 / MINE-45: Pure BigInt Money Formatting SSOT (Zero float / 100, Z
 		const hugeNegative = -9_500_000_000_000_001n;
 
 		assert.equal(formatKopecksToRubles(unsafeOdd), "90071992547409.93");
-		assert.equal(formatKopecksToRubExact(unsafeOdd), "90071992547409.93");
+		assert.equal(formatKopecksToRubles(unsafeOdd), "90071992547409.93");
 		assert.equal(kopecksToNumericString(unsafeOdd), "90071992547409.93");
 		assert.equal(formatKopecksPlainCommaRu(unsafeOdd), "90071992547409,93");
 

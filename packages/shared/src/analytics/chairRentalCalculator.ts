@@ -14,7 +14,6 @@
 import { z } from "zod";
 import {
 	calculatePercentDiscountKopecks,
-	kopecksToRub,
 	kopecksToRubles,
 } from "../money.js";
 
@@ -168,19 +167,19 @@ export function calculateChairRentalEconomics(params: ChairRentalParams): ChairR
 	return {
 		model: params.model,
 		rentExpenseKopecks,
-		rentExpenseRub: kopecksToRub(rentExpenseKopecks),
+		rentExpenseRub: kopecksToRubles(rentExpenseKopecks),
 		grossRevenueKopecks: grossKopecks,
-		grossRevenueRub: kopecksToRub(grossKopecks),
+		grossRevenueRub: kopecksToRubles(grossKopecks),
 		labExpensesKopecks: labKopecks,
-		labExpensesRub: kopecksToRub(labKopecks),
+		labExpensesRub: kopecksToRubles(labKopecks),
 		consumablesKopecks,
-		consumablesRub: kopecksToRub(consumablesKopecks),
+		consumablesRub: kopecksToRubles(consumablesKopecks),
 		sterilizationExpensesKopecks: sterilizationKopecks,
-		sterilizationExpensesRub: kopecksToRub(sterilizationKopecks),
+		sterilizationExpensesRub: kopecksToRubles(sterilizationKopecks),
 		totalExpensesKopecks,
-		totalExpensesRub: kopecksToRub(totalExpensesKopecks),
+		totalExpensesRub: kopecksToRubles(totalExpensesKopecks),
 		netProfitKopecks,
-		netProfitRub: kopecksToRub(netProfitKopecks),
+		netProfitRub: kopecksToRubles(netProfitKopecks),
 		profitMarginPercent,
 		effectiveHourlyIncomeRub,
 	};

@@ -58,7 +58,7 @@ export * from "./demo/index.js";
 export type { Kopecks } from "./money.js";
 export {
 	kopecksToRubles,
-	formatRubles,
+	rublesToKopecks,
 	formatKopecksToRubles,
 	formatKopecksToRub,
 	kopecksToNumericString,
@@ -70,7 +70,6 @@ export {
 	kopecksMul,
 	kopecksDiv,
 } from "./money.js";
-export { kopecksToRub, rubToKopecks } from "./fiscal/kopecksArithmetic.js";
 export * from "./money.js";
 export * from "./moneyWordsRu.js";
 export * from "./fiscal/index.js";

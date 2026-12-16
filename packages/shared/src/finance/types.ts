@@ -24,15 +24,9 @@ export {
 	splitKopecks,
 	formatKopecksRu,
 	formatKopecksToRubles,
-	formatKopecksToRubExact,
 	formatRublesExactRu,
 	formatCurrency,
-	formatRubles,
 	allocateGlobalDiscountCents,
 } from "../money.js";
 
-export {
-	rubToKopecks,
-	kopecksToRub,
-	roundHalfEven,
-} from "../fiscal/kopecksArithmetic.js";
+export { roundHalfEven } from "../fiscal/kopecksArithmetic.js";

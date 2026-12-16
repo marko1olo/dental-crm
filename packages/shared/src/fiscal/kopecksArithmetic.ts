@@ -34,13 +34,6 @@ export {
 };
 
 /**
- * Canonical re-exports mapping legacy names directly to @dental/shared/src/money.ts SSOT.
- * Eliminates duplicate math logic per Mandate 8s and 8bm.
- */
-export const rubToKopecks = rublesToKopecks;
-export const kopecksToRub = kopecksToRubles;
-
-/**
  * Banker's Rounding (Round Half to Even) to eliminate cumulative rounding bias.
  * Standard round-to-even algorithm per IEEE-754 and statutory financial arithmetic.
  */
@@ -99,15 +92,15 @@ export function calculateMultiTenderAllocation(
 	totalReceiptKopecks: number,
 	splits: MultiTenderSplitInput,
 ): MultiTenderSplitAllocation {
-	const cashKopecks = splits.cashRub !== undefined ? Math.max(0, rubToKopecks(splits.cashRub)) : toExactKopecks(0);
-	const cardKopecks = splits.cardRub !== undefined ? Math.max(0, rubToKopecks(splits.cardRub)) : toExactKopecks(0);
-	const sbpKopecks = splits.sbpRub !== undefined ? Math.max(0, rubToKopecks(splits.sbpRub)) : toExactKopecks(0);
+	const cashKopecks = splits.cashRub !== undefined ? Math.max(0, rublesToKopecks(splits.cashRub)) : toExactKopecks(0);
+	const cardKopecks = splits.cardRub !== undefined ? Math.max(0, rublesToKopecks(splits.cardRub)) : toExactKopecks(0);
+	const sbpKopecks = splits.sbpRub !== undefined ? Math.max(0, rublesToKopecks(splits.sbpRub)) : toExactKopecks(0);
 	const advanceOffsetKopecks =
-		splits.advanceOffsetRub !== undefined ? Math.max(0, rubToKopecks(splits.advanceOffsetRub)) : toExactKopecks(0);
+		splits.advanceOffsetRub !== undefined ? Math.max(0, rublesToKopecks(splits.advanceOffsetRub)) : toExactKopecks(0);
 	const creditPostpaymentKopecks =
-		splits.creditPostpaymentRub !== undefined ? Math.max(0, rubToKopecks(splits.creditPostpaymentRub)) : toExactKopecks(0);
+		splits.creditPostpaymentRub !== undefined ? Math.max(0, rublesToKopecks(splits.creditPostpaymentRub)) : toExactKopecks(0);
 	const certificateKopecks =
-		splits.certificateRub !== undefined ? Math.max(0, rubToKopecks(splits.certificateRub)) : toExactKopecks(0);
+		splits.certificateRub !== undefined ? Math.max(0, rublesToKopecks(splits.certificateRub)) : toExactKopecks(0);
 
 	// In 54-FZ FFD 1.2: Tag 1081 combines Card + SBP/QR electronic tenders
 	const totalElectronicKopecks = kopecksAdd(cardKopecks, sbpKopecks);
@@ -126,21 +119,21 @@ export function calculateMultiTenderAllocation(
 
 	return {
 		cashKopecks,
-		cashRub: kopecksToRub(cashKopecks),
+		cashRub: kopecksToRubles(cashKopecks),
 		cardKopecks,
-		cardRub: kopecksToRub(cardKopecks),
+		cardRub: kopecksToRubles(cardKopecks),
 		sbpKopecks,
-		sbpRub: kopecksToRub(sbpKopecks),
+		sbpRub: kopecksToRubles(sbpKopecks),
 		advanceOffsetKopecks: totalAdvanceOffsetKopecks,
-		advanceOffsetRub: kopecksToRub(totalAdvanceOffsetKopecks),
+		advanceOffsetRub: kopecksToRubles(totalAdvanceOffsetKopecks),
 		creditPostpaymentKopecks,
-		creditPostpaymentRub: kopecksToRub(creditPostpaymentKopecks),
+		creditPostpaymentRub: kopecksToRubles(creditPostpaymentKopecks),
 		certificateKopecks,
-		certificateRub: kopecksToRub(certificateKopecks),
+		certificateRub: kopecksToRubles(certificateKopecks),
 		totalElectronicKopecks,
-		totalElectronicRub: kopecksToRub(totalElectronicKopecks),
+		totalElectronicRub: kopecksToRubles(totalElectronicKopecks),
 		totalPaymentsKopecks: allocatedKopecks,
-		totalPaymentsRub: kopecksToRub(allocatedKopecks),
+		totalPaymentsRub: kopecksToRubles(allocatedKopecks),
 		allocatedKopecks,
 		remainingKopecks,
 		isFullyAllocated: allocatedKopecks === totalReceiptKopecks,
@@ -170,8 +163,8 @@ export function calculateAdvanceDepositOffset(params: {
 	return {
 		advanceOffsetKopecks,
 		remainingDueKopecks,
-		advanceOffsetRub: kopecksToRub(advanceOffsetKopecks),
-		remainingDueRub: kopecksToRub(remainingDueKopecks),
+		advanceOffsetRub: kopecksToRubles(advanceOffsetKopecks),
+		remainingDueRub: kopecksToRubles(remainingDueKopecks),
 		isFullyCoveredByDeposit: remainingDueKopecks === 0,
 	};
 }
@@ -351,12 +344,12 @@ export function calculateProportionalMultiTenderRefund(
 			refundAdvanceOffsetKopecks: advKop,
 			refundElectronicKopecks: totalElectronicKop,
 			totalRefundKopecks: totalKop,
-			refundCashRub: kopecksToRub(cashKop),
-			refundCardRub: kopecksToRub(cardKop),
-			refundSbpRub: kopecksToRub(sbpKop),
-			refundAdvanceOffsetRub: kopecksToRub(advKop),
-			refundElectronicRub: kopecksToRub(totalElectronicKop),
-			totalRefundRub: kopecksToRub(totalKop),
+			refundCashRub: kopecksToRubles(cashKop),
+			refundCardRub: kopecksToRubles(cardKop),
+			refundSbpRub: kopecksToRubles(sbpKop),
+			refundAdvanceOffsetRub: kopecksToRubles(advKop),
+			refundElectronicRub: kopecksToRubles(totalElectronicKop),
+			totalRefundRub: kopecksToRubles(totalKop),
 			isFullRefund: true,
 			isPartialRefund: false,
 		};
@@ -403,12 +396,12 @@ export function calculateProportionalMultiTenderRefund(
 		refundAdvanceOffsetKopecks,
 		refundElectronicKopecks,
 		totalRefundKopecks,
-		refundCashRub: kopecksToRub(refundCashKopecks),
-		refundCardRub: kopecksToRub(refundCardKopecks),
-		refundSbpRub: kopecksToRub(refundSbpKopecks),
-		refundAdvanceOffsetRub: kopecksToRub(refundAdvanceOffsetKopecks),
-		refundElectronicRub: kopecksToRub(refundElectronicKopecks),
-		totalRefundRub: kopecksToRub(totalRefundKopecks),
+		refundCashRub: kopecksToRubles(refundCashKopecks),
+		refundCardRub: kopecksToRubles(refundCardKopecks),
+		refundSbpRub: kopecksToRubles(refundSbpKopecks),
+		refundAdvanceOffsetRub: kopecksToRubles(refundAdvanceOffsetKopecks),
+		refundElectronicRub: kopecksToRubles(refundElectronicKopecks),
+		totalRefundRub: kopecksToRubles(totalRefundKopecks),
 		isFullRefund: totalRefundKopecks === totalOriginalPaid,
 		isPartialRefund: totalRefundKopecks > 0 && totalRefundKopecks < totalOriginalPaid,
 	};

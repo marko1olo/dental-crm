@@ -7,7 +7,7 @@
  * Holds:
  * 1. Zod schemas for ruble values with exact kopeck precision (moneyRubSchema, positiveMoneyRubSchema, nonNegativeMoneyRubSchema).
  * 2. Exact integer kopeck arithmetic without IEEE-754 floating-point drift (parseKopecks, rublesToKopecks, sumKopecks, multiplyKopecks, splitKopecks, etc.).
- * 3. Exact formatting helpers (formatKopecksRu, formatKopecksToRubles, formatKopecksToRubExact, moneyRub).
+ * 3. Exact formatting helpers (formatKopecksRu, formatKopecksToRubles).
  * 4. Exact global discount allocation (allocateGlobalDiscountCents).
  */
 
@@ -93,8 +93,6 @@ export function formatKopecksToRubles(kopecks: number | bigint): string {
 	const { negative, wholeStr, fracStr } = splitBigIntKopecks(val);
 	return `${negative ? "-" : ""}${wholeStr}.${fracStr}`;
 }
-
-export const formatKopecksToRubExact = formatKopecksToRubles;
 
 /** Копейки. Ровно целое число (брендированный тип компилятора DENTE); отрицательное значение — долг. */
 declare const KopecksBrand: unique symbol;
@@ -264,9 +262,6 @@ export function rublesToKopecks(rubles: number): Kopecks {
 	return toExactKopecks(Math.round(rubles * KOPECKS_IN_RUBLE));
 }
 
-/** Алиас rublesToKopecks для обратной совместимости и быстрого импорта */
-export const rubToKopecks = rublesToKopecks;
-
 /**
  * Преобразование целочисленных копеек в число рублей с плавающей точкой (округление до 2 знаков).
  */
@@ -275,9 +270,6 @@ export function kopecksToRubles(kopecks: number | bigint): number {
 	if (typeof num !== "number" || !Number.isFinite(num) || Number.isNaN(num)) return 0;
 	return Math.round(num) / KOPECKS_IN_RUBLE;
 }
-
-/** Алиас kopecksToRubles для обратной совместимости и быстрого импорта */
-export const kopecksToRub = kopecksToRubles;
 
 /**
  * Копейки → строка для записи в колонку numeric(12, 2).
@@ -438,8 +430,6 @@ export function calculateKopecksSharePercent(
 	return scaledUnits === 0 ? 0 : scaledUnits / scale;
 }
 
-export const calculateMarginPercentFromKopecks = calculateKopecksSharePercent;
-
 /**
  * Делит сумму на `parts` частей так, что их сумма РАВНА исходной.
  *
@@ -486,9 +476,6 @@ export function formatKopecksRu(kopecks: Kopecks | bigint): string {
 	const sign = negative ? RU_MONEY_MINUS : "";
 	return `${sign}${grouped},${fracStr}${RU_MONEY_NBSP}₽`;
 }
-
-/** Алиас для обратной совместимости */
-export const moneyRub = formatKopecksRu;
 
 /** Небросающий вариант formatKopecksRu: для NaN/Infinity/null возвращает "0,00\u00A0₽". */
 export function formatKopecksRuSafe(kopecks: number | bigint | null | undefined): string {
@@ -669,9 +656,6 @@ export function formatRublesExactRu(rubles: number | string | null | undefined):
 	return formatKopecksRu(kopecks);
 }
 
-/** Алиас для соответствия банковским и фискальным реестрам */
-export const formatCurrencyRu = formatRublesExactRu;
-
 /**
  * Сумма для показа человеку в интерфейсе (Мандат 8b):
  * Круглые суммы отображаются без лишних копеек ("1 500 ₽"), суммы с копейками — с 2 знаками ("1 500,50 ₽").
@@ -701,9 +685,6 @@ export function formatCurrency(
 	}
 	return formatKopecksRu(kopecks);
 }
-
-export const formatRubles = formatCurrency;
-
 
 export function assertWholeKopecks(value: unknown): asserts value is Kopecks | bigint {
 	if (typeof value === "bigint") return;
@@ -914,17 +895,6 @@ export function getCisCurrencyConfig(code: CisCurrencyCode): CisCurrencyConfig {
 	return CIS_CURRENCY_CONFIGS[code];
 }
 
-function groupDigitsWithNbsp(digits: string): string {
-	let result = "";
-	for (let i = 0; i < digits.length; i++) {
-		if (i > 0 && (digits.length - i) % 3 === 0) {
-			result += RU_MONEY_NBSP;
-		}
-		result += digits[i] ?? "";
-	}
-	return result;
-}
-
 export interface FormatMinorUnitsOptions {
 	displayFractionDigits?: 0 | 2;
 	showSymbol?: boolean;
@@ -978,7 +948,7 @@ export function formatMinorUnits(
 	}
 
 	const sign = isNegative ? RU_MONEY_MINUS : "";
-	const groupedWhole = groupDigitsWithNbsp(wholePart.toString());
+	const groupedWhole = groupDigitsWithSeparator(wholePart.toString(), RU_MONEY_NBSP);
 	const formattedNumber = `${sign}${groupedWhole}${fractionStr}`;
 	if (!showSymbol) {
 		return formattedNumber;

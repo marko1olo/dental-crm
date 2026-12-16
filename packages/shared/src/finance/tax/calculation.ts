@@ -18,11 +18,9 @@ import type {
 import { resolveTaxDeductionCategoryShared } from "./classification.js";
 import {
 	calculatePercentDiscountKopecks,
-	kopecksToRub,
 	kopecksToRubles,
 	parseKopecks,
 	rublesToKopecks,
-	rubToKopecks,
 	percentageOfKopecks,
 	safeParseKopecks,
 	toExactKopecks,
@@ -158,7 +156,7 @@ export function normalizePaymentsForTaxCertificate(
 				result.push({
 					...item,
 					amountKopecks: netKop,
-					amountRub: kopecksToRub(netKop),
+					amountRub: kopecksToRubles(netKop),
 				});
 			} else {
 				if (remainingRefund01 >= itemKop) {
@@ -170,7 +168,7 @@ export function normalizePaymentsForTaxCertificate(
 				result.push({
 					...item,
 					amountKopecks: netKop,
-					amountRub: kopecksToRub(netKop),
+					amountRub: kopecksToRubles(netKop),
 				});
 			}
 		}
@@ -249,16 +247,16 @@ export function calculateTaxDeductionSummary(
 		.map(([taxYear, data]) => {
 			const netCode01Kop = Math.max(0, data.code01PosKop - data.code01RefKop);
 			const netCode02Kop = Math.max(0, data.code02PosKop - data.code02RefKop);
-			const code01Rub = kopecksToRub(netCode01Kop);
-			const code02Rub = kopecksToRub(netCode02Kop);
+			const code01Rub = kopecksToRubles(netCode01Kop);
+			const code02Rub = kopecksToRubles(netCode02Kop);
 			const totalKopecks = netCode01Kop + netCode02Kop;
-			const totalRub = kopecksToRub(totalKopecks);
+			const totalRub = kopecksToRubles(totalKopecks);
 
 			// Лимит социального вычета: 150 000 ₽ с 2024 года, 120 000 ₽ до 2024 года
 			const statutoryLimitRub = taxYear >= 2024 ? ANNUAL_TAX_DEDUCTION_LIMIT_RUB_2024 : ANNUAL_TAX_DEDUCTION_LIMIT_RUB_PRE2024;
 			const statutoryLimitKopecks = rublesToKopecks(statutoryLimitRub);
 			const code01EligibleKopecks = Math.min(netCode01Kop, statutoryLimitKopecks);
-			const code01EligibleRub = kopecksToRub(code01EligibleKopecks);
+			const code01EligibleRub = kopecksToRubles(code01EligibleKopecks);
 
 			// Расчетный возврат 13% и 15% в целых копейках (по Коду 01 с лимитом, по Коду 02 без ограничений)
 			const refund13EstimateKopecks =
@@ -267,8 +265,8 @@ export function calculateTaxDeductionSummary(
 			const refund15EstimateKopecks =
 				calculatePercentDiscountKopecks(code01EligibleKopecks, 15) +
 				calculatePercentDiscountKopecks(netCode02Kop, 15);
-			const refund13EstimateRub = kopecksToRub(refund13EstimateKopecks);
-			const refund15EstimateRub = kopecksToRub(refund15EstimateKopecks);
+			const refund13EstimateRub = kopecksToRubles(refund13EstimateKopecks);
+			const refund15EstimateRub = kopecksToRubles(refund15EstimateKopecks);
 
 			return {
 				taxYear,
@@ -308,15 +306,15 @@ export function calculateTaxDeductionSummary(
 
 	return {
 		yearsSummary,
-		grandTotalCode01Rub: kopecksToRub(grandTotalCode01Kopecks),
+		grandTotalCode01Rub: kopecksToRubles(grandTotalCode01Kopecks),
 		grandTotalCode01Kopecks,
-		grandTotalCode02Rub: kopecksToRub(grandTotalCode02Kopecks),
+		grandTotalCode02Rub: kopecksToRubles(grandTotalCode02Kopecks),
 		grandTotalCode02Kopecks,
-		grandTotalRub: kopecksToRub(grandTotalKopecks),
+		grandTotalRub: kopecksToRubles(grandTotalKopecks),
 		grandTotalKopecks,
-		grandTotalRefund13Rub: kopecksToRub(grandTotalRefund13Kopecks),
+		grandTotalRefund13Rub: kopecksToRubles(grandTotalRefund13Kopecks),
 		grandTotalRefund13Kopecks,
-		grandTotalRefund15Rub: kopecksToRub(grandTotalRefund15Kopecks),
+		grandTotalRefund15Rub: kopecksToRubles(grandTotalRefund15Kopecks),
 		grandTotalRefund15Kopecks,
 		totalReceiptsCount,
 		totalAmountInWordsRu: amountToWordsRu(grandTotalKopecks),
@@ -432,11 +430,11 @@ export function calculatePlanTaxDeductionBreakdown(
 			typeof item.priceKopecks === "number" && Number.isFinite(item.priceKopecks)
 				? Math.max(0, Math.round(item.priceKopecks))
 				: typeof item.priceRub === "number" && Number.isFinite(item.priceRub)
-					? Math.max(0, rubToKopecks(item.priceRub))
+					? Math.max(0, rublesToKopecks(item.priceRub))
 					: 0;
 
 		const lineTotalKopecks = unitKopecks * qty;
-		const lineTotalRub = kopecksToRub(lineTotalKopecks);
+		const lineTotalRub = kopecksToRubles(lineTotalKopecks);
 
 		if (isExp) {
 			code02TotalKopecks += lineTotalKopecks;
@@ -456,7 +454,7 @@ export function calculatePlanTaxDeductionBreakdown(
 			totalKopecks: lineTotalKopecks,
 			eligibleRub: lineTotalRub,
 			eligibleKopecks: lineTotalKopecks,
-			refund13Rub: kopecksToRub(itemRefund13Kopecks),
+			refund13Rub: kopecksToRubles(itemRefund13Kopecks),
 			refund13Kopecks: itemRefund13Kopecks,
 		};
 	});
@@ -474,27 +472,27 @@ export function calculatePlanTaxDeductionBreakdown(
 	const netPriceWithRefundKopecks = Math.max(0, grandTotalKopecks - grandTotalRefund13Kopecks);
 
 	return {
-		code01TotalRub: kopecksToRub(code01TotalKopecks),
+		code01TotalRub: kopecksToRubles(code01TotalKopecks),
 		code01TotalKopecks,
-		code01EligibleRub: kopecksToRub(code01EligibleKopecks),
+		code01EligibleRub: kopecksToRubles(code01EligibleKopecks),
 		code01EligibleKopecks,
-		code01Refund13Rub: kopecksToRub(code01Refund13Kopecks),
+		code01Refund13Rub: kopecksToRubles(code01Refund13Kopecks),
 		code01Refund13Kopecks,
 		code01StatutoryLimitRub: statutoryLimitRub,
 		isCode01Capped,
 
-		code02TotalRub: kopecksToRub(code02TotalKopecks),
+		code02TotalRub: kopecksToRubles(code02TotalKopecks),
 		code02TotalKopecks,
-		code02EligibleRub: kopecksToRub(code02EligibleKopecks),
+		code02EligibleRub: kopecksToRubles(code02EligibleKopecks),
 		code02EligibleKopecks,
-		code02Refund13Rub: kopecksToRub(code02Refund13Kopecks),
+		code02Refund13Rub: kopecksToRubles(code02Refund13Kopecks),
 		code02Refund13Kopecks,
 
-		grandTotalRub: kopecksToRub(grandTotalKopecks),
+		grandTotalRub: kopecksToRubles(grandTotalKopecks),
 		grandTotalKopecks,
-		grandTotalRefund13Rub: kopecksToRub(grandTotalRefund13Kopecks),
+		grandTotalRefund13Rub: kopecksToRubles(grandTotalRefund13Kopecks),
 		grandTotalRefund13Kopecks,
-		netPriceWithRefundRub: kopecksToRub(netPriceWithRefundKopecks),
+		netPriceWithRefundRub: kopecksToRubles(netPriceWithRefundKopecks),
 		netPriceWithRefundKopecks,
 
 		items: mappedItems,
@@ -513,7 +511,7 @@ export function calculateStaged304030Schedule(
 		0,
 		isKopecksInput
 			? Math.round(totalRubOrKopecks || 0)
-			: rubToKopecks(totalRubOrKopecks || 0),
+			: rublesToKopecks(totalRubOrKopecks || 0),
 	);
 
 	if (totalKopecks === 0) {
@@ -538,13 +536,13 @@ export function calculateStaged304030Schedule(
 
 	return {
 		totalKopecks,
-		totalRub: kopecksToRub(totalKopecks),
+		totalRub: kopecksToRubles(totalKopecks),
 		stage1AdvanceTherapyKopecks: stage1Kopecks,
-		stage1AdvanceTherapyRub: kopecksToRub(stage1Kopecks),
+		stage1AdvanceTherapyRub: kopecksToRubles(stage1Kopecks),
 		stage2SurgeryImplantKopecks: stage2Kopecks,
-		stage2SurgeryImplantRub: kopecksToRub(stage2Kopecks),
+		stage2SurgeryImplantRub: kopecksToRubles(stage2Kopecks),
 		stage3OrthopedicsKopecks: stage3Kopecks,
-		stage3OrthopedicsRub: kopecksToRub(stage3Kopecks),
+		stage3OrthopedicsRub: kopecksToRubles(stage3Kopecks),
 		isBalanced: stage1Kopecks + stage2Kopecks + stage3Kopecks === totalKopecks,
 		partsKopecks: [stage1Kopecks, stage2Kopecks, stage3Kopecks],
 	};
