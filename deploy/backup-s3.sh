@@ -39,12 +39,19 @@ if docker compose -f docker-compose.prod.yml ps redis | grep -q "Up"; then
     echo "[Backup] Triggering Redis BGSAVE..."
     docker compose -f docker-compose.prod.yml exec -T redis redis-cli -a "${REDIS_PASSWORD}" BGSAVE || true
     sleep 3
-    docker compose -f docker-compose.prod.yml cp redis:/data/dump.rdb "${BACKUP_DIR}/dump.rdb" 2>/dev/null || true
+    # F-07: copy failure used to be swallowed (2>/dev/null || true) — the backup
+    # reported success with NO redis dump inside. Fail loudly instead.
+    docker compose -f docker-compose.prod.yml cp redis:/data/dump.rdb "${BACKUP_DIR}/dump.rdb"
 fi
 
 # 2. Copy pending JSON queue files
-if [ -d "services/booking-server/data" ]; then
-    cp -r services/booking-server/data "${BACKUP_DIR}/queue_data"
+# F-07: queue JSON lives in the named volume booking_data (mounted at /app/data),
+# NOT in the host dir services/booking-server/data (which stays empty forever).
+# Snapshot the volume; if it is missing there is nothing to back up — say so.
+if docker volume inspect deploy_booking_data &>/dev/null; then
+    docker run --rm -v deploy_booking_data:/data:ro -v "${BACKUP_DIR}:/backup" alpine sh -c 'mkdir -p /backup/queue_data && cp -a /data/. /backup/queue_data/'
+else
+    echo "WARNING: volume deploy_booking_data not found — booking queue NOT backed up"
 fi
 
 # 3. Copy Caddy data (certificates)

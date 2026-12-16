@@ -48,8 +48,14 @@ services:
     environment:
       - TZ=${TZ:-Europe/Moscow}
       - ACME_EMAIL=${ACME_EMAIL:?ACME_EMAIL is required}
+      # Caddyfile `{$VAR}` reads the caddy PROCESS env — every placeholder used
+      # in the Caddyfile must be passed through here, or DNS-01 wildcard issuance
+      # silently runs with an empty token (MINE-09 LAN TLS never comes up).
+      - RU_DNS_PROVIDER=${RU_DNS_PROVIDER:-selectel}
+      - RU_DNS_API_TOKEN=${RU_DNS_API_TOKEN:?RU_DNS_API_TOKEN is required}
       - RELAY_UPSTREAM=${RELAY_UPSTREAM:?RELAY_UPSTREAM is required}
       - UPDATES_S3_UPSTREAM=${UPDATES_S3_UPSTREAM:?UPDATES_S3_UPSTREAM is required}
+      - UPDATES_S3_HOST=${UPDATES_S3_HOST:-dente-releases-public.s3.ru-1.storage.selcloud.ru}
       - STATUS_UPSTREAM=${STATUS_UPSTREAM:-uptime-kuma:3001}
     depends_on:
       dente-api-1:
@@ -284,7 +290,7 @@ services:
       # tmpfs) on every successful wal-push; fail the check when that marker is
       # staler than 900s (archive_timeout=60s, so a stalled archiver trips long
       # before this). An ABSENT marker = idle DB, no segment archived yet = pass.
-      test: ["CMD-SHELL", "pg_isready -U ${PG_TENANT_USER:?PG_TENANT_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med} && { [ ! -f /tmp/walg-last-successful-push ] || [ $$$(date -u +%s) - $$(cat /tmp/walg-last-successful-push) -lt 900 ]; }"]
+      test: ["CMD-SHELL", "pg_isready -U ${PG_TENANT_USER:?PG_TENANT_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med} && { [ ! -f /tmp/walg-last-successful-push ] || [ $(( $(date -u +%s) - $(cat /tmp/walg-last-successful-push) )) -lt 900 ]; }"]
       interval: 10s
       timeout: 5s
       retries: 5

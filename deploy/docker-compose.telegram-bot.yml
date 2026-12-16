@@ -4,21 +4,28 @@ services:
   telegram-bot-api:
     build:
       context: ..
-      dockerfile: deploy/Dockerfile.api
+      # F-11: deploy/Dockerfile.api does not exist anywhere in the repo — build
+      # the canonical API image (the bot is served by the same Fastify server,
+      # see deploy/telegram-bot.service ExecStart on apps/api dist/server.js).
+      dockerfile: apps/api/Dockerfile
     container_name: dente-telegram-bot-service
     restart: always
     environment:
       - NODE_ENV=production
       - PORT=4000
       - HOST=0.0.0.0
-      - DATABASE_URL=${DATABASE_URL:-postgresql://dental:dental@postgres:5432/dental_crm}
+      # F-11: a default credential is forbidden (Constitution) — require the
+      # operator to set the real connection string.
+      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required}
       - DENTE_TELEGRAM_BOT_TOKEN=${DENTE_TELEGRAM_BOT_TOKEN}
       - DENTE_TELEGRAM_WEBHOOK_SECRET=${DENTE_TELEGRAM_WEBHOOK_SECRET}
       - DENTE_TELEGRAM_CALLBACK_SECRET=${DENTE_TELEGRAM_CALLBACK_SECRET}
       - DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY=${DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY}
       - DENTE_TELEGRAM_BOT_MODE=clinic_owned_bot
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:4000/api/telegram/health || exit 1"]
+      # node:22-alpine ships wget, not curl — same as every other healthcheck
+      # in this domain (F-11).
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/api/telegram/health >/dev/null 2>&1 || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3
