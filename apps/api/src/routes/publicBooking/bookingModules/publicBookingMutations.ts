@@ -448,7 +448,11 @@ export async function handleBookAppointment(
 					patientPhone,
 					patientId: ("appointment" in bookingResult && bookingResult.appointment?.patientId) || ("patientId" in bookingResult ? bookingResult.patientId : undefined),
 					source: effectiveSource,
-					receiptStatus: isConfirmed || Boolean("appointment" in bookingResult && bookingResult.appointment) ? "CONFIRMED" : "PRELIMINARY",
+					// Честный статус из факта (F19/R29): предбронь ≠ подтверждение. Раньше здесь
+					// стояло `isConfirmed || Boolean(appointment)` — любой созданный слот помечал
+					// лид CONFIRMED, воронка считала предбронь «консультацией записанной», и админ
+					// не перезванивал. consult_booked ставится только при SMS/Telegram-подтверждении.
+					receiptStatus: isConfirmed ? "CONFIRMED" : "PRELIMINARY",
 					comment: comment
 						? `Приём врача: ${comment}${isConfirmed ? "" : " [Предварительная / Требует звонка]"}`
 						: isConfirmed
