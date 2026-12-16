@@ -236,7 +236,8 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 										scanTypeLabel: modalityLabel || "Радиовизиография 2D",
 										dateStr: studyDateIso,
 										doctorName: "Лечащий врач",
-										radiationDoseMsv: effectiveDoseMicrosv !== null ? effectiveDoseMicrosv / 1000 : 0.002,
+										// Мандат 8bi: если сервер не вернул дозу — честное пустое состояние, не выдуманное число.
+									radiationDoseMsv: effectiveDoseMicrosv !== null ? effectiveDoseMicrosv / 1000 : null,
 										doctorNotes: diagnosticConclusion || "Заключение врача не добавлено",
 										diagnosisBadge: toothFdi.length ? `Зуб ${toothFdi.join(", ")}` : "Диагностика",
 										downloadUrl: `/api/portal/scans/${encodeURIComponent(id)}/download`,

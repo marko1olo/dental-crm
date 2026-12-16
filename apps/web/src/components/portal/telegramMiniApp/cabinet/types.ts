@@ -32,7 +32,8 @@ export interface PatientImagingScan {
 	readonly scanTypeLabel: string;
 	readonly dateStr: string;
 	readonly doctorName: string;
-	readonly radiationDoseMsv: number;
+	/** Эффективная доза в мЗв. `null` — сервер не вернул дозу (честное пустое состояние, мандат 8bi). */
+	readonly radiationDoseMsv: number | null;
 	readonly doctorNotes: string;
 	readonly targetTooth?: number | undefined;
 	readonly diagnosisBadge: string;

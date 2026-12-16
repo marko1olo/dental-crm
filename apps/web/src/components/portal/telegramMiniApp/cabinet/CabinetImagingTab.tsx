@@ -223,10 +223,9 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 						<div className="flex flex-wrap items-center gap-1.5 min-w-0">
 							<span className="tg-viewer-badge whitespace-nowrap shrink-0">{activeScan.scanTypeLabel}</span>
 							<span className="text-[11px] text-[var(--ink-muted)] whitespace-nowrap shrink-0">
-								Доза: {activeScan.radiationDoseMsv} мЗв
+								{activeScan.radiationDoseMsv !== null ? `Доза: ${activeScan.radiationDoseMsv} мЗв` : "Доза не указана"}
 							</span>
 						</div>
-
 						<div className="flex items-center gap-1 shrink-0 ml-auto">
 							<DenteButton
 								variant={isInverted ? "primary" : "secondary"}

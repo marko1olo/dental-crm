@@ -33,14 +33,17 @@ export function OrthopedicPassportA4Modal({ isOpen, onClose, passport }: Orthope
 
 	const issueDate = data.issueDate || new Date().toLocaleDateString("ru-RU", { year: "numeric", month: "long", day: "numeric" });
 	const passportNumber = data.passportNumber || (data.orderNumber ? `ГП-${data.orderNumber}` : `ГП-${Date.now().toString().slice(-6)}`);
-	const clinicName = data.clinicName || "Стоматологическая клиника «DENTE»";
-	const labName = data.labName || "Цифровая зуботехническая лаборатория «DenteLab Precision»";
+	// Мандаты 8bi/W69: печатный юридический документ показывает только данные из карточки изделия.
+	// Нет данных — честная пометка «Не указано», никаких выдуманных реквизитов/ЛОТ/ГОСТ.
+	const notSpecifiedRu = "Не указано";
+	const clinicName = data.clinicName?.trim() || notSpecifiedRu;
+	const labName = data.labName?.trim() || notSpecifiedRu;
 	const patientName = data.patientName || "Пациент";
 	const doctorName = data.doctorName || "Лечащий врач-ортопед";
-	const technicianName = data.technicianName || "Зубной техник CAD/CAM";
-	const warrantyLabelRu = data.warrantyLabelRu || (data.warrantyMonths ? `${data.warrantyMonths} мес.` : "60 месяцев (5 лет)");
-	const batchLot = data.batchLotNumber || `LOT-2026-${passportNumber.replace(/\D/g, "").slice(-4) || "8841"}`;
-	const standards = data.standardsCompliance || "ГОСТ ISO 6872:2015 / ГОСТ 31572 / CE 0123 / СанПиН 2.1.3678-20";
+	const technicianName = data.technicianName?.trim() || notSpecifiedRu;
+	const warrantyLabelRu = data.warrantyLabelRu || (data.warrantyMonths ? `${data.warrantyMonths} мес.` : notSpecifiedRu);
+	const batchLot = data.batchLotNumber?.trim() || notSpecifiedRu;
+	const standards = data.standardsCompliance?.trim() || notSpecifiedRu;
 	const careNotes = data.careNotes && data.careNotes.length > 0 ? data.careNotes : DEFAULT_CARE_NOTES;
 
 	const handlePrint = () => { if (typeof window !== "undefined") window.print(); };
