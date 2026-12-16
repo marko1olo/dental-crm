@@ -12,7 +12,7 @@ describe("Sterilization Tray Auto-Provision & Doctor Autonomy (Mandates 8e, 8n)"
 	const testOrgId = "11111111-1111-4111-a111-111111111111";
 	const testDoctorId = "22222222-2222-4222-a222-222222222222";
 
-	it("auto-provisions valid Class B autoclave log for unregistered kraft tray (no 400 barrier)", () => {
+	it("S-1: auto-registers unknown scanned tray in quarantine — never passed, no fabricated cycle parameters", () => {
 		const baseDate = new Date("2026-09-06T12:00:00.000Z");
 		const values = buildAutoProvisionSterilizationLogValues({
 			organizationId: testOrgId,
@@ -23,22 +23,33 @@ describe("Sterilization Tray Auto-Provision & Doctor Autonomy (Mandates 8e, 8n)"
 
 		assert.equal(values.organizationId, testOrgId);
 		assert.equal(values.barcode, "TRAY-THERAPY-STD");
-		assert.equal(values.autoclaveId, "primary");
-		assert.equal(values.deviceName, "Автоклав 1 (Класс B)");
-		assert.equal(values.cycleMode, "B");
-		assert.equal(values.temperatureCelsius, "134.0");
-		assert.equal(values.pressureBar, "2.10");
-		assert.equal(values.packagingType, "kraft_self_adhesive");
-		assert.equal(values.indicatorType, "class5_integrating");
-		assert.equal(values.status, "passed");
-		assert.equal(values.passedIndicator, true);
+		// Никогда не «passed»: цикл стерилизации не подтверждён.
+		assert.equal(values.status, "quarantined");
+		assert.equal(values.passedIndicator, false);
 		assert.equal(values.operatorId, testDoctorId);
+		// Параметры цикла не выдумываются: температура, давление, срок годности — пусты.
+		assert.equal(values.temperatureCelsius, null);
+		assert.equal(values.pressureBar, null);
+		assert.equal(values.expiresAt, null);
+		assert.equal(values.indicatorType, null);
+		assert.equal(values.cycleMode, null);
+	});
 
-		// Shelf life must be +30 days per SanPiN 3.3686-21 for self-adhesive kraft bags
-		const diffDays = Math.round(
-			(values.expiresAt.getTime() - baseDate.getTime()) / (1000 * 60 * 60 * 24),
-		);
-		assert.equal(diffDays, 30);
+	it("S-1 -> S-2: evaluation of an auto-provisioned quarantine tray blocks linking", () => {
+		const values = buildAutoProvisionSterilizationLogValues({
+			organizationId: testOrgId,
+			barcode: "GARBAGE-SCAN-000",
+			operatorId: null,
+		});
+		const evaluation = evaluateSterilizationLogForLinking({
+			status: values.status,
+			passedIndicator: values.passedIndicator,
+			expiresAt: values.expiresAt ?? null,
+		});
+
+		assert.equal(evaluation.allowed, false);
+		assert.equal(evaluation.errorCode, "FailedSterilizationBarcode");
+		assert.match(evaluation.errorMessage ?? "", /карантин|не подтвержд/i);
 	});
 
 	it("evaluates fresh valid tray as allowed without emergency notes", () => {
@@ -57,7 +68,7 @@ describe("Sterilization Tray Auto-Provision & Doctor Autonomy (Mandates 8e, 8n)"
 		assert.equal(evaluation.emergencyLogNote, undefined);
 	});
 
-	it("gives soft clinical admission under doctor responsibility for expired tray instead of blocking 400", () => {
+	it("S-3: gives soft emergency admission for an expired tray only when the visit is declared emergency", () => {
 		const now = new Date("2026-09-06T12:00:00.000Z");
 		const evaluation = evaluateSterilizationLogForLinking(
 			{
@@ -67,6 +78,7 @@ describe("Sterilization Tray Auto-Provision & Doctor Autonomy (Mandates 8e, 8n)"
 				expiresAt: new Date("2026-09-05T12:00:00.000Z"),
 			},
 			now,
+			{ isEmergencyAdmission: true },
 		);
 
 		assert.equal(evaluation.allowed, true);
@@ -76,6 +88,24 @@ describe("Sterilization Tray Auto-Provision & Doctor Autonomy (Mandates 8e, 8n)"
 			evaluation.emergencyLogNote,
 			/Мягкий допуск по экстренным показаниям/,
 		);
+	});
+
+	it("S-3: blocks an expired tray on a planned visit (no emergency admission declared)", () => {
+		const now = new Date("2026-09-06T12:00:00.000Z");
+		const expired = {
+			status: "passed",
+			passedIndicator: true,
+			expiresAt: new Date("2026-09-05T12:00:00.000Z"),
+		};
+
+		for (const options of [{}, { isEmergencyAdmission: false }] as const) {
+			const evaluation = evaluateSterilizationLogForLinking(expired, now, options);
+			assert.equal(evaluation.allowed, false);
+			assert.equal(evaluation.isExpired, true);
+			assert.equal(evaluation.errorCode, "ExpiredSterilizationBarcode");
+			assert.match(evaluation.errorMessage ?? "", /Срок годности лотка истёк/);
+			assert.equal(evaluation.emergencyLogNote, undefined);
+		}
 	});
 
 	it("strictly blocks unsterilized or failed sterilization (sanitary safety)", () => {
