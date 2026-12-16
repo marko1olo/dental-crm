@@ -261,14 +261,9 @@ export function localWallTimeToUtc(
 	return new Date(corrected);
 }
 
-export function normalizePhoneDigits(phone: string): string {
-	const digits = String(phone ?? "").replace(/\D/g, "");
-	const national =
-		digits.startsWith("8") && digits.length === 11
-			? `7${digits.slice(1)}`
-			: digits;
-	return national.length > 10 ? national.slice(-10) : national;
-}
+// F-04 SSOT: единая семантика нормализации телефона (8→7, последние 10 цифр)
+// живёт в @dental/shared; локальные дубли удалены.
+export { getNationalPhoneDigits as normalizePhoneDigits } from "@dental/shared";
 
 export interface ChairOccupiedInterval {
 	chairId: string;
