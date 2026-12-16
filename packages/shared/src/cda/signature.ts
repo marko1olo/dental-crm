@@ -17,7 +17,10 @@ import {
 /**
  * Validates detached CMS PKCS#7 / CAdES-BES signature structure against GOST R 34.10-2012.
  */
-export function validateCdaDetachedSignature(sig: DetachedSignature): {
+export function validateCdaDetachedSignature(
+	sig: DetachedSignature,
+	expectedCdaSha256Hex: string,
+): {
 	valid: boolean;
 	error?: string | undefined;
 	details?: {
@@ -39,7 +42,15 @@ export function validateCdaDetachedSignature(sig: DetachedSignature): {
 		};
 	}
 
-	const cmsResult = validateGostCmsPkcs7Signature(sig.signatureBase64);
+	// [S68-01 P0] Fail-closed: подпись УКЭП обязана быть привязана к хэшу CDA-документа.
+	// expectedCdaSha256Hex — обязательный эталонный хэш канонического CDA (без него — отказ).
+	const cmsResult = validateGostCmsPkcs7Signature(
+		sig.signatureBase64,
+		expectedCdaSha256Hex,
+		{
+			requireCryptographicVerification: true,
+		},
+	);
 	if (!cmsResult.valid) {
 		return {
 			valid: false,
@@ -101,7 +112,14 @@ export function buildEgiszRemdPackage(params: {
 	clinicOgrn?: string | undefined;
 }): EgiszRemdPackage {
 	// Валидация криптографических контейнеров CMS (PKCS#7)
-	const doctorValidation = validateCdaDetachedSignature(params.doctorSignature);
+	const canonicalXml = canonicalizeCdaXml(params.rawXml);
+	// [S68-01 P0] Привязка подписей к хэшу канонического CDA (fail-closed).
+	const expectedCdaSha256 = computeCdaSha256Hex(canonicalXml);
+
+	const doctorValidation = validateCdaDetachedSignature(
+		params.doctorSignature,
+		expectedCdaSha256,
+	);
 	if (!doctorValidation.valid) {
 		throw new Error(
 			`Невалидная отсоединенная подпись врача: ${doctorValidation.error}`,
@@ -109,15 +127,16 @@ export function buildEgiszRemdPackage(params: {
 	}
 
 	if (params.moSignature) {
-		const moValidation = validateCdaDetachedSignature(params.moSignature);
+		const moValidation = validateCdaDetachedSignature(
+			params.moSignature,
+			expectedCdaSha256,
+		);
 		if (!moValidation.valid) {
 			throw new Error(
 				`Невалидная отсоединенная подпись медицинской организации: ${moValidation.error}`,
 			);
 		}
 	}
-
-	const canonicalXml = canonicalizeCdaXml(params.rawXml);
 
 	const pkg: EgiszRemdPackage = {
 		documentId: params.documentId,
