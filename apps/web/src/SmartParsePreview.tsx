@@ -1,6 +1,9 @@
 import { AlertTriangle, Check, CheckCircle2, X, Zap } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { generateUuidV7 } from "@dental/shared";
+import { z } from "zod";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
+import { unwrapApiEnvelope } from "./lib/apiResponseHandler";
 import {
 	type DictationContext,
 	dictationComplexHint,
@@ -24,28 +27,28 @@ import { DenteButton } from "./components/ui/index.js";
  * 5. Кнопка «Применить» не блокируется из-за опциональных полей (Мандат 8e).
  */
 export type SmartParsedPayload = {
-	isAiTask?: boolean;
-	prompt?: string;
-	serviceName?: string;
-	price?: number | null;
-	category?: string;
-	patientId?: string;
-	patientName?: string;
-	doctorUserId?: string;
-	startsAt?: string;
-	timeStr?: string;
-	dateStr?: string;
-	reason?: string;
-	service?: string;
-	comment?: string;
-	note?: string;
-	fullName?: string;
-	phone?: string;
-	birthDate?: string;
-	notes?: string;
-	action?: string;
-	toothUpdates?: Array<{ code?: string; state?: string }>;
-	emkUpdates?: Record<string, unknown>;
+	isAiTask?: boolean | undefined;
+	prompt?: string | undefined;
+	serviceName?: string | undefined;
+	price?: number | null | undefined;
+	category?: string | undefined;
+	patientId?: string | undefined;
+	patientName?: string | undefined;
+	doctorUserId?: string | undefined;
+	startsAt?: string | undefined;
+	timeStr?: string | undefined;
+	dateStr?: string | undefined;
+	reason?: string | undefined;
+	service?: string | undefined;
+	comment?: string | undefined;
+	note?: string | undefined;
+	fullName?: string | undefined;
+	phone?: string | undefined;
+	birthDate?: string | undefined;
+	notes?: string | undefined;
+	action?: string | undefined;
+	toothUpdates?: Array<{ code?: string | undefined; state?: string | undefined }> | undefined;
+	emkUpdates?: Record<string, unknown> | undefined;
 	[key: string]: unknown;
 };
 
@@ -57,6 +60,63 @@ export interface SmartParsePreviewProps {
 	onApply: (data: SmartParsedPayload) => void;
 	onManual: () => void;
 	onClose: () => void;
+}
+
+/**
+ * Zod-контракт ответа /api/ai/parse-dictation (Мандат 8be: 0 слепых кастов
+ * на I/O). Непроверенный payload из сети раньше летел прямо в клинический
+ * предпросмотр «Применить» — битый/зловредный ответ подставлял произвольный
+ * текст под «Зубы/Диагноз». Схема повторяет SmartParsedPayload; лишние поля
+ * пропускаются (passthrough), неизвестная структура — провал валидации и
+ * честная ошибка разбора вместо выдуманных данных.
+ */
+const smartParsedPayloadSchema = z
+	.object({
+		isAiTask: z.boolean().optional(),
+		prompt: z.string().optional(),
+		serviceName: z.string().optional(),
+		price: z.number().nullable().optional(),
+		category: z.string().optional(),
+		patientId: z.string().optional(),
+		patientName: z.string().optional(),
+		doctorUserId: z.string().optional(),
+		startsAt: z.string().optional(),
+		timeStr: z.string().optional(),
+		dateStr: z.string().optional(),
+		reason: z.string().optional(),
+		service: z.string().optional(),
+		comment: z.string().optional(),
+		note: z.string().optional(),
+		fullName: z.string().optional(),
+		phone: z.string().optional(),
+		birthDate: z.string().optional(),
+		notes: z.string().optional(),
+		action: z.string().optional(),
+		toothUpdates: z
+			.array(
+				z
+					.object({
+						code: z.string().optional(),
+						state: z.string().optional(),
+					})
+					.passthrough(),
+			)
+			.optional(),
+		emkUpdates: z.record(z.unknown()).optional(),
+	})
+	.passthrough();
+
+function parseSmartParsedPayload(raw: unknown): SmartParsedPayload | null {
+	const candidate = unwrapApiEnvelope(raw);
+	const fromEnvelope = smartParsedPayloadSchema.safeParse(candidate);
+	if (fromEnvelope.success) {
+		return fromEnvelope.data;
+	}
+	const fromRaw = smartParsedPayloadSchema.safeParse(raw);
+	if (fromRaw.success) {
+		return fromRaw.data;
+	}
+	return null;
 }
 
 export function SmartParsePreview({
@@ -90,8 +150,11 @@ export function SmartParsePreview({
 		try {
 			const response = await fetch("/api/ai/parse-dictation", {
 				method: "POST",
-				headers: auth.denteClinicalReadHeaders({
+				// POST-мутация (пишет imagingAnnotations при volume-контексте):
+				// мутационные заголовки + UUIDv7 Idempotency-Key (Мандаты 8bo/8zp).
+				headers: auth.denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
 				}),
 				body: JSON.stringify({ text: rawText, type }),
 			});
@@ -102,7 +165,16 @@ export function SmartParsePreview({
 				setAiError(dictationFailureText(response.status));
 				return;
 			}
-			const data = await response.json();
+			const raw: unknown = await response.json();
+			const data = parseSmartParsedPayload(raw);
+			if (!data) {
+				logger.error(
+					"[SmartParsePreview] /api/ai/parse-dictation вернул ответ вне контракта SmartParsedPayload",
+					raw,
+				);
+				setAiError(dictationFailureText(null));
+				return;
+			}
 			setInternalData(data);
 		} catch (err: unknown) {
 			logger.error("[SmartParsePreview] /api/ai/parse-dictation", err);
@@ -333,7 +405,7 @@ export function SmartParsePreview({
 						<span className="text-slate-500 dark:text-slate-400 block mb-1">Зубы:</span>
 						<div className="flex flex-wrap gap-1">
 							{data.toothUpdates.map(
-								(t: { code?: string; state?: string }, toothIndex: number) => (
+								(t, toothIndex: number) => (
 									<span
 										key={
 											t.code
