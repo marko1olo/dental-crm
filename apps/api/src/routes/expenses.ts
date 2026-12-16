@@ -12,6 +12,7 @@ import {
 	expensePeriodicitySchema,
 	type ExpenseCategory,
 	type ExpenseRecord,
+	kopecksToNumericString,
 	kopecksToRub,
 	kopecksToRubles,
 	rublesToKopecks,
@@ -296,6 +297,17 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				const balanceBeforeKopBig = BigInt(targetBox.balanceKopecks ?? 0n);
 				const expenseKopBig = BigInt(expenseKop);
 				const balanceAfterKopBig = balanceBeforeKopBig - expenseKopBig;
+
+				// LG-1 insufficient-funds guard: физический наличный ящик не уходит в минус.
+				// Проверка внутри той же транзакции после SELECT ... FOR UPDATE кассы —
+				// паттерн refundExecutionEngine.ts (isCashless-минус, LG-2, здесь не трогаем).
+				if (!targetBox.isCashless && balanceBeforeKopBig < expenseKopBig) {
+					reply.status(400);
+					return {
+						error: "InsufficientFunds",
+						message: `Недостаточно средств в кассе для списания расхода. Доступно: ${kopecksToNumericString(balanceBeforeKopBig)} ₽, запрошено: ${kopecksToNumericString(expenseKopBig)} ₽.`,
+					};
+				}
 
 				const [activeShift] = await tx
 					.select()
