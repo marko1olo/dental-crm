@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
+import { and, eq, sql } from "drizzle-orm";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { mdlpItems, mdlpOutboxTable } from "../../db/schema.js";
 import { mdlpDisposalService, mdlpQueueService } from "./index.js";
 
 describe("MdlpDisposalService & MdlpQueueService Tests", () => {
@@ -67,6 +70,19 @@ describe("MdlpDisposalService & MdlpQueueService Tests", () => {
 	test("mdlpDisposalService writes off medication under Schema 10560", async () => {
 		const raw =
 			"010404671900001221UBIS00000001\x1d17280531\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234";
+		// Тест идемпотентен на постоянной базе: guard повторного выбытия (F3, M-2)
+		// честно блокирует SGTIN, уже выведенный прошлым прогоном, — свои строки
+		// mdlp_items/mdlp_outbox тест убирает ДО выбытия, а не обходит guard.
+		// Outbox-строка ссылается на organizations (FK), поэтому тенант сеется явно.
+		await withTenantWriteCtx(testOrgId, async (tx) => {
+			await tx.execute(sql`INSERT INTO organizations (id, name) VALUES (${testOrgId}::uuid, 'MDLP Disposal Test Org') ON CONFLICT (id) DO NOTHING`);
+			await tx
+				.delete(mdlpOutboxTable)
+				.where(and(eq(mdlpOutboxTable.organizationId, testOrgId), eq(mdlpOutboxTable.documentType, "552")));
+			await tx
+				.delete(mdlpItems)
+				.where(and(eq(mdlpItems.organizationId, testOrgId), eq(mdlpItems.sgtin, "04046719000012UBIS00000001")));
+		});
 		const disposeRes = await mdlpDisposalService.disposeSingle(testOrgId, {
 			rawBarcode: raw,
 			costRub: 420,
