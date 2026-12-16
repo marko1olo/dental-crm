@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { isPlainRecord } from "./lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "./observability/logger.js";
@@ -243,14 +244,19 @@ function compactPersistenceWarnings(
 	);
 }
 
-function readPersistedPayload(filePath: string): {
+// Zero-Buffer канон: чтение файлов состояния в request-path (integrity report
+// из systemRoutes) — только через fs/promises. Синхронные readFileSync остались
+// только в savePersistentState/loadPersistentState — они исполняются в
+// bootstrap-пути и в отложенном таймер-флаше (flushPersistentStateNow), не в
+// цикле обработки запросов.
+async function readPersistedPayload(filePath: string): Promise<{
 	payload: Partial<PersistedDentalState> | null;
 	error: PersistedPayloadReadError | null;
-} {
-	if (!fs.existsSync(filePath))
-		return { payload: null, error: "state_file_missing" };
+}> {
 	try {
-		const rawParsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
+		const rawParsed: unknown = JSON.parse(
+			await fsPromises.readFile(filePath, "utf8"),
+		);
 		if (!isPartialPersistedState(rawParsed)) {
 			return { payload: null, error: "state_file_unreadable" };
 		}
@@ -259,6 +265,9 @@ function readPersistedPayload(filePath: string): {
 			error: null,
 		};
 	} catch (err) {
+		if ((err as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+			return { payload: null, error: "state_file_missing" };
+		}
 		logger.warn(
 			{ err: safeLogError(err), filePath },
 			"Failed to read persisted state payload",
@@ -352,11 +361,11 @@ export function savePersistentState(state: DentalMutableState): void {
 	}
 }
 
-export function getPersistentStateMeta() {
+export async function getPersistentStateMeta() {
 	const stateFilePath = getStateFilePath();
 	const backupDirectoryPath = getBackupDirectoryPath();
 	const maxBackupCount = getMaxBackupCount();
-	const persisted = readPersistedState();
+	const persisted = (await readPersistedPayload(stateFilePath)).payload;
 	const backups = listBackupFiles();
 
 	return {
@@ -379,13 +388,13 @@ export function getPersistentStateMeta() {
 
 export async function getPersistentStateIntegrityReport(limit = 8) {
 	const stateFilePath = getStateFilePath();
-	const meta = getPersistentStateMeta();
-	const { payload, error } = readPersistedPayload(stateFilePath);
+	const meta = await getPersistentStateMeta();
+	const { payload, error } = await readPersistedPayload(stateFilePath);
 	const checksumOk = checksumVerified(payload);
 	const backupsList = listBackupFiles().slice(0, Math.max(0, limit));
 	const backups = await Promise.all(
 		backupsList.map(async (backup) => {
-			const backupPayload = readPersistedPayload(backup.filePath);
+			const backupPayload = await readPersistedPayload(backup.filePath);
 			return {
 				fileName: fileNameOf(backup.filePath),
 				savedAt: backup.savedAt,
@@ -439,7 +448,7 @@ export async function getPersistentStateIntegrityReport(limit = 8) {
 
 export async function buildPersistentStateExport() {
 	const stateFilePath = getStateFilePath();
-	const { payload, error } = readPersistedPayload(stateFilePath);
+	const { payload, error } = await readPersistedPayload(stateFilePath);
 	return {
 		exportedAt: new Date().toISOString(),
 		exportKind: "dental-crm-prototype-state",

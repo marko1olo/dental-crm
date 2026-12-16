@@ -1,4 +1,6 @@
 import type { UiPreferences } from "@dental/shared";
+import { explicitProductionModeActive } from "../../security/bypass.js";
+
 import type {
 	UpdateChairProfileInput,
 	UpdateStaffMemberProfileInput,
@@ -7,7 +9,8 @@ import type {
 export type { UpdateChairProfileInput, UpdateStaffMemberProfileInput };
 
 export function useInMemory(): boolean {
-	return process.env.DENTAL_STATE_PERSISTENCE === "off";
+	// Fail-closed в production — как в patientsQueryModules/patientSearchCore.ts.
+	return !explicitProductionModeActive() && process.env.DENTAL_STATE_PERSISTENCE === "off";
 }
 
 export type UiPreferencesSaveOutcome = {

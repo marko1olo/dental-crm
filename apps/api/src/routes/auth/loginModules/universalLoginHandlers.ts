@@ -1,6 +1,7 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx } from "../../../db/rls.js";
+import { safeLogError } from "../../../observability/logger.js";
 import { organizations, users } from "../../../db/schema.js";
 import { signTokenWithKeyRing } from "../../../security/keyRing.js";
 import { resetRateLimit } from "../../../security/rateLimit.js";
@@ -394,8 +395,12 @@ export async function handleUniversalLogin(
 
 	resetRateLimit(request);
 
-	// Арендатор здесь уже известен
-	const [userOrg] = await withTenantReadCtx(
+	// Арендатор здесь уже известен. БЫЛО: .catch(() => []) — ошибка чтения
+	// организации молча превращалась в фолбэк clinicName «Клиника» и терялась
+	// диагностика БД. Стало: ошибка логируется (sanitized), clinicName честно
+	// null в токене вместо выдуманного названия; сам логин не срывается —
+	// чтение name — некритичный обогатитель, но не по-тихому.
+	const userOrg = await withTenantReadCtx(
 		user.organizationId as string,
 		async (tx) =>
 			tx
@@ -403,7 +408,15 @@ export async function handleUniversalLogin(
 				.from(organizations)
 				.where(eq(organizations.id, user.organizationId))
 				.limit(1),
-	).catch(() => [] as Array<{ name: string }>);
+	)
+		.then((rows) => rows[0] ?? null)
+		.catch((err: unknown) => {
+			request.log.error(
+				{ err: safeLogError(err), organizationId: user.organizationId },
+				"Не удалось прочитать название организации при логине",
+			);
+			return null;
+		});
 
 	let staffToken: string;
 	try {
@@ -421,7 +434,7 @@ export async function handleUniversalLogin(
 	const { token: clinicToken } = signTokenWithKeyRing(
 		{
 			organizationId: user.organizationId,
-			clinicName: userOrg?.name ?? "Клиника",
+			clinicName: userOrg?.name ?? null,
 		},
 		60 * 60 * 24 * 7,
 	);

@@ -26,9 +26,14 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { patientAccountBalancesRub } from "./patientBalanceAndDebtsQuery.js";
 import type { GetPatientsOptions } from "./types.js";
+import { explicitProductionModeActive } from "../../security/bypass.js";
 
 export function useInMemory(): boolean {
-	return process.env.DENTAL_STATE_PERSISTENCE === "off";
+	// Fail-closed: fixture-режим (sampleData с фиктивными пациентами) не
+	// активируется в production — при ошибочно заданной переменной на бою
+	// чтение пациентов должно упасть на БД, а не молча отдавать fixture.
+	// In-memory допустим только вне явно названного production.
+	return !explicitProductionModeActive() && process.env.DENTAL_STATE_PERSISTENCE === "off";
 }
 
 function hasDirectDbMocks(): boolean {
