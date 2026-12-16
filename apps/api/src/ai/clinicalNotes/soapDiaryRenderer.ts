@@ -5,17 +5,16 @@
  * Formats clinical diary entries without Soviet bureaucracy jargon.
  */
 
-export type DentalSpecialty =
-	| "therapy"
-	| "orthopedics"
-	| "surgery"
-	| "periodontics"
-	| "pediatric"
-	| "endodontics"
-	| "implantology"
-	| "diagnosis"
-	| "administrative"
-	| "general";
+import type { DentalClinicalDomain } from "@dental/shared";
+
+/**
+ * Клинический домен специализации — выведен из единого канона shared
+ * (S18-3). Раньше здесь был hand-written union из 10 значений, расходившийся
+ * с person-role каноном и с union-ом каталога МКБ-10; дословно совпадал
+ * только "pediatric". Канон теперь один, расхождение — ошибка компиляции
+ * (охрана: apps/api/src/tests/dentalSpecialtyUnionContract.test.ts).
+ */
+export type DentalSpecialty = DentalClinicalDomain;
 
 // ─── TYPES & INTERFACES ───────────────────────────────────────────────────
 
@@ -69,6 +68,7 @@ export function renderForm043Diary(soap: Omit<SoapNoteStructure, "form043Text">)
 		therapy: "Терапевтическая стоматология",
 		orthopedics: "Ортопедическая стоматология",
 		surgery: "Хирургическая стоматология",
+		orthodontics: "Ортодонтия",
 		periodontics: "Пародонтология",
 		pediatric: "Детская стоматология",
 		endodontics: "Эндодонтия",
