@@ -37,6 +37,7 @@
     "check:model-licenses": "node --max-old-space-size=2048 scripts/check-model-licenses.mjs",
     "check:med-device-redlines": "node --max-old-space-size=2048 scripts/check-med-device-redlines.mjs",
     "check:migration-drift": "node --max-old-space-size=2048 scripts/check-migration-drift.mjs",
+    "db:check-date-sentinels": "node scripts/check-date-sentinels.mjs",
     "check:react-hooks": "node --max-old-space-size=2048 scripts/check-react-hooks.mjs",
     "check:css-tokens": "node --max-old-space-size=2048 scripts/check-css-tokens.mjs",
     "check:buttons": "node --max-old-space-size=2048 scripts/check-button-styles.mjs",

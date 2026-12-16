@@ -107,6 +107,42 @@ export function readMigrationFiles(
 	return readMigrationsFromDir(migrationsDir);
 }
 
+// S57/M4: деструктивная DDL обязана быть видимой в выводе мигратора.
+// Прецедент 0316: DROP TABLE ... CASCADE по 30 таблицам без backup-дампа,
+// включая кассовый леджер (cash_ledger). Свежая база создаёт их в baseline
+// 0000, затем 0316 удаляет — это их задокументированный lifetime (см.
+// drizzle/README.md). На обновляемой базе 0316 безвозвратно удаляет строки.
+const DESTRUCTIVE_TABLE_DROP = /DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?"?([a-zA-Z0-9_]+)"?/gi;
+
+export function listDroppedTables(sql: string): string[] {
+	const seen = new Set<string>();
+	for (const match of sql.matchAll(DESTRUCTIVE_TABLE_DROP)) {
+		const table = match[1];
+		if (table) seen.add(table);
+	}
+	return [...seen];
+}
+
+function warnAboutDestructiveMigrations(pending: readonly MigrationFile[]): void {
+	const destructive = pending
+		.map((m) => ({ name: m.name, tables: listDroppedTables(m.sql) }))
+		.filter((d) => d.tables.length > 0);
+	if (destructive.length === 0) return;
+	process.stderr.write(
+		`[migrate] ВНИМАНИЕ, ДЕСТРУКТИВНАЯ DDL: ${destructive.length} из ${pending.length} новых миграций удаляют таблицы (DROP TABLE ... CASCADE):\n`,
+	);
+	for (const d of destructive) {
+		process.stderr.write(
+			`[migrate]   ${d.name}: ${d.tables.join(", ")}\n`,
+		);
+	}
+	process.stderr.write(
+		"[migrate]   Данные удаляются БЕЗВОЗВРАТНО: down-путей в реестре нет, backup-таблиц миграции не создают.\n" +
+		"[migrate]   Обязательный ритуал релиза (drizzle/README.md): перед db:migrate снять backup-дамп базы (WAL-G / pg_dump).\n" +
+		"[migrate]   Если среди удаляемых таблиц есть живые данные (напр. cash_ledger, cash_shifts) — СТОП: сверься с Runbook 06_* до продолжения.\n",
+	);
+}
+
 function readArchiveCatchUpFiles(
 	migrationsDir: string,
 	minExclusive: number,
@@ -380,6 +416,7 @@ export async function runMigrations(
 		const pending = migrations.filter((m) => !ledger.has(m.name));
 
 		assertMigrationsAreApplicable(pending);
+		warnAboutDestructiveMigrations(pending);
 
 		for (const migration of migrations) {
 			if (freshlyApplied.has(migration.name)) {
