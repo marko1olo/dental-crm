@@ -230,7 +230,13 @@ export async function updatePatientCoreRecord(
 	const candidate = unwrapApiEnvelope(raw);
 	const parsed = patientSchema.safeParse(candidate);
 	if (parsed.success) return parsed.data;
-	return null;
+	clientLogger.warn("[patientsApi] Ответ сохранения данных пациента не соответствует схеме", undefined, {
+		module: "PatientsApi",
+	});
+	throw new HttpResponseError(
+		"Ошибка сохранения данных пациента: некорректный ответ сервера",
+		res.status,
+	);
 }
 
 export async function updatePatientAdministrativeProfileRecord(
@@ -254,7 +260,13 @@ export async function updatePatientAdministrativeProfileRecord(
 	const candidate = unwrapApiEnvelope(raw);
 	const parsed = patientSchema.safeParse(candidate);
 	if (parsed.success) return parsed.data;
-	return null;
+	clientLogger.warn("[patientsApi] Ответ сохранения административного профиля не соответствует схеме", undefined, {
+		module: "PatientsApi",
+	});
+	throw new HttpResponseError(
+		"Ошибка сохранения административного профиля: некорректный ответ сервера",
+		res.status,
+	);
 }
 
 // ============================================================================
@@ -394,7 +406,12 @@ export async function fetchPatientToothStatesRawApi(
 		headers: buildPatientsReadHeaders(options?.headers),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
-	if (!res.ok) return null;
+	if (!res.ok) {
+		// 404 — honest "no data yet"; any other failure must not masquerade as an empty formula (8bi).
+		if (res.status === 404) return null;
+		const errorMessage = await readApiErrorMessage(res, "Не удалось загрузить состояния зубов");
+		throw new HttpResponseError(errorMessage, res.status);
+	}
 	const raw: unknown = await res.json();
 	const unwrapped = unwrapApiEnvelope(raw);
 	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;

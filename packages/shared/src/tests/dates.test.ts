@@ -70,9 +70,10 @@ describe("canonical datetime formatters and minute parsers", () => {
 		assert.strictEqual(formatDateRu(""), "—");
 	});
 
-	test("formatDateTimeRu converts dates to Russian DD.MM.YYYY HH:mm", () => {
-		const d = new Date(2026, 4, 24, 14, 30);
-		assert.strictEqual(formatDateTimeRu(d), "24.05.2026 14:30");
+	test("formatDateTimeRu converts dates to Russian DD.MM.YYYY HH:mm in clinic timezone", () => {
+		// Explicit-offset instant: renders the clinic-timezone (Europe/Moscow) wall clock,
+		// not machine-local getHours() — canonical MINE-03 behavior.
+		assert.strictEqual(formatDateTimeRu("2026-05-24T14:30:00+03:00"), "24.05.2026 14:30");
 		assert.strictEqual(formatDateTimeRu(null), "—");
 	});
 });

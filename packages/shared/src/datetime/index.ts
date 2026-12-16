@@ -4,6 +4,11 @@
  */
 
 import { z } from "zod";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	formatInClinicTz,
+} from "../time/clinicTime.js";
 
 export const clockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export type ClockTime = z.infer<typeof clockTimeSchema>;
@@ -109,10 +114,12 @@ export function normalizeDateOnlyString(value: string): string | null {
 	return null;
 }
 
+/**
+ * Today's YYYY-MM-DD in the canonical clinic timezone (SSOT: time/clinicTime.ts).
+ * Never slices raw UTC — clinic calendar day is DST-safe and independent of machine TZ.
+ */
 export function todayIsoDateOnly(): string {
-	const now = new Date();
-	const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-	return local.toISOString().slice(0, 10);
+	return formatDateIsoInTimeZone(new Date(), DEFAULT_CLINIC_TIMEZONE);
 }
 
 export function isPastOrTodayDateOnlyString(value: string): boolean {
@@ -166,8 +173,7 @@ export function formatIsoDate(date: Date | string | number = new Date()): string
 	}
 	const d = date instanceof Date ? date : new Date(date);
 	if (Number.isNaN(d.getTime())) return todayIsoDateOnly();
-	const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
-	return local.toISOString().slice(0, 10);
+	return formatDateIsoInTimeZone(d, DEFAULT_CLINIC_TIMEZONE);
 }
 
 /**
@@ -182,9 +188,9 @@ export function formatDateRu(
 	if (typeof value === "string") {
 		const trimmed = value.trim();
 		if (!trimmed) return "—";
-		// Fast path for ISO date YYYY-MM-DD
-		if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
-			const [y, m, d] = trimmed.slice(0, 10).split("-");
+		// Pure ISO calendar date YYYY-MM-DD (no time component — no TZ ambiguity)
+		if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+			const [y, m, d] = trimmed.split("-");
 			if (y && m && d) return `${d}.${m}.${y}`;
 		}
 		// Already in RU format DD.MM.YYYY
@@ -196,10 +202,8 @@ export function formatDateRu(
 	const d = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(d.getTime())) return "—";
 
-	const day = String(d.getDate()).padStart(2, "0");
-	const month = String(d.getMonth() + 1).padStart(2, "0");
-	const year = d.getFullYear();
-	return `${day}.${month}.${year}`;
+	// Full timestamps render in the canonical clinic wall clock (never machine-local/UTC slice).
+	return formatInClinicTz(d, DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY");
 }
 
 /**
@@ -213,12 +217,8 @@ export function formatDateTimeRu(
 	const d = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(d.getTime())) return "—";
 
-	const day = String(d.getDate()).padStart(2, "0");
-	const month = String(d.getMonth() + 1).padStart(2, "0");
-	const year = d.getFullYear();
-	const hours = String(d.getHours()).padStart(2, "0");
-	const minutes = String(d.getMinutes()).padStart(2, "0");
-	return `${day}.${month}.${year} ${hours}:${minutes}`;
+	// Wall clock in canonical clinic timezone — never machine-local getHours().
+	return formatInClinicTz(d, DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY HH:mm");
 }
 
 /**
@@ -487,7 +487,12 @@ export function formatTimeInTimeZone(
 			minute: "2-digit",
 			...(tz ? { timeZone: tz } : {}),
 		}).format(d);
-	} catch {
+	} catch (err: unknown) {
+		console.warn(
+			"[datetime] Failed to format time in timeZone, falling back to local parts:",
+			tz,
+			err instanceof Error ? err.message : String(err),
+		);
 		return new Intl.DateTimeFormat(locale, {
 			hour: "2-digit",
 			minute: "2-digit",
