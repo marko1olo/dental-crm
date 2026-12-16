@@ -808,15 +808,21 @@ export interface ResolvedEndpoint {
 
 /**
  * Builds endpoint URL and HTTP headers tailored for the target model provider.
+ * `honorExplicitBaseUrl` (F27/MP-2): when the routing decision explicitly supplied
+ * a base URL (Sealed Relay, BYOK endpoint), it must win even for gemini-* models —
+ * the previous behavior silently redirected gemini traffic to the direct Google
+ * endpoint, bypassing the Sealed Relay and manifest endpoint enforcement.
  */
 export function resolveRequestEndpoint(
 	targetModel: string,
 	defaultBaseUrl: string,
 	key: string,
 	stream: boolean,
+	honorExplicitBaseUrl = false,
 ): ResolvedEndpoint {
 	const isGemini = isGeminiModel(targetModel);
-	const baseUrl = isGemini ? getGeminiBaseUrl() : defaultBaseUrl;
+	const baseUrl =
+		honorExplicitBaseUrl || !isGemini ? defaultBaseUrl : getGeminiBaseUrl();
 	const accept = stream ? "text/event-stream" : "application/json";
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json",

@@ -36,7 +36,9 @@ function inferProviderForCascadeModel(
 	slotProvider?: string | undefined,
 ): { readonly provider: string; readonly baseUrl?: string | undefined } {
 	if (isGroqModel(candidate)) {
-		return { provider: "groq", baseUrl: "https://api.groq.com/openai/v1" };
+		// F27/MP-3: no direct third-party endpoint — provider is kept for key-pool
+		// resolution, but the endpoint base URL is decided by the manifest/relay layer.
+		return { provider: "groq" };
 	}
 	const lower = candidate.toLowerCase();
 	if (lower.startsWith("gpt-")) {
@@ -96,6 +98,22 @@ export type ClinicalTaskTier =
 	| "clinical_reasoning"
 	| "clinical_vision"
 	| "custom_byok";
+
+/**
+ * F27/MP-1: every server-managed (non-BYOK, non-RF) chat decision is routed
+ * through the Sealed Relay declared by the active ModelManifestV2 — never to
+ * a direct provider endpoint (agentrouter.org / Google / Groq).
+ */
+function resolveManifestRelayBaseUrl(manifest: ReturnType<typeof getActiveModelManifestV2>): string {
+	const configured = process.env.DENTE_AI_GATEWAY_URL?.trim();
+	const relay = configured || manifest.sealedRelayBaseUrl?.trim();
+	if (!relay) {
+		throw new Error(
+			"AI_RELAY_ENFORCED: no Sealed Relay base URL configured (DENTE_AI_GATEWAY_URL / manifest.sealedRelayBaseUrl); direct model calls are refused (F27/MP-1).",
+		);
+	}
+	return relay.replace(/\/+$/, "");
+}
 
 export interface ClinicalRoutingDecision {
 	model: string;
@@ -306,7 +324,8 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			model: selected.model,
 			tier: "clinical_vision",
 			provider: selected.provider,
-			baseUrl: selected.baseUrl,
+			// F27/MP-1: relay-enforced endpoint for server-managed chat.
+			baseUrl: resolveManifestRelayBaseUrl(activeManifest),
 			rationale: selected.isFallback
 				? `Автопереключение на резервную модель ${selected.model}`
 				: "Мультимодальный анализ рентгенологических данных и фотопротокола",
@@ -331,7 +350,8 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			model: selected.model,
 			tier: "clinical_reasoning",
 			provider: selected.provider,
-			baseUrl: selected.baseUrl,
+			// F27/MP-1: relay-enforced endpoint for server-managed chat.
+			baseUrl: resolveManifestRelayBaseUrl(activeManifest),
 			rationale: selected.isFallback
 				? `Автопереключение на резервную модель ${selected.model}`
 				: "Глубокое клиническое мышление, хирургические протоколы и расчёты",
@@ -352,7 +372,8 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		model: selected.model,
 		tier: "chairside_fast",
 		provider: selected.provider,
-		baseUrl: selected.baseUrl,
+		// F27/MP-1: relay-enforced endpoint for server-managed chat.
+		baseUrl: resolveManifestRelayBaseUrl(activeManifest),
 		rationale: selected.isFallback
 			? `Автопереключение на резервную модель ${selected.model}`
 			: "Быстрый отклик у кресла",

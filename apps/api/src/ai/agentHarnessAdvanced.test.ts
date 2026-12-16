@@ -415,11 +415,11 @@ test("7. runAgentHarness: Fallback to deterministic ReAct cycle when API keys ar
 		onEvent: (e) => { events.push(e); },
 	});
 
-	assert.ok(result.text.length > 0, "Must return clinical verdict");
-	assert.ok(result.iterations >= 1, "Must execute iterations in deterministic ReAct cycle");
-	assert.ok(result.toolCalls.length >= 1, "Must execute tools in fallback ReAct cycle");
-	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("СУВЕРЕННЫЙ EBM КЛИНИЧЕСКИЙ ДВИЖОК")));
-	assert.ok(events.some((e) => e.type === "confirmation_required"), "Must emit confirmation_required under confirm_all");
+	assert.ok(result.text.length > 0, "Must return honest unavailability report");
+	assert.ok(result.iterations >= 1, "Must execute iterations in deterministic fallback");
+	assert.strictEqual(result.toolCalls.length, 0, "F27/RL-4: fallback must execute NO clinical tools");
+	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ")));
+	assert.ok(!events.some((e) => e.type === "confirmation_required"), "F27/RL-4: no clinical action, hence no confirmation prompt");
 	assert.ok(events.some((e) => e.type === "done"));
 });
 
@@ -442,9 +442,10 @@ test("7b. runAgentHarness: Fallbacks when AgentRouter throws 'exhausted all keys
 		onEvent: (e) => { events.push(e); },
 	});
 
-	assert.ok(result.text.length > 0, "Must return clinical verdict via fallback");
+	assert.ok(result.text.length > 0, "Must return honest unavailability report via fallback");
 	assert.ok(result.iterations >= 1);
-	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("СУВЕРЕННЫЙ EBM КЛИНИЧЕСКИЙ ДВИЖОК")));
+	assert.ok(result.toolCalls.length === 0, "F27/RL-4: no clinical tool execution on LLM unavailability");
+	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ")));
 });
 
 test("7c. runAgentHarness: Fallbacks when AgentRouter throws AgentRouterModelOverloadedError HTTP 402", async () => {
@@ -465,8 +466,9 @@ test("7c. runAgentHarness: Fallbacks when AgentRouter throws AgentRouterModelOve
 		onEvent: (e) => { events.push(e); },
 	});
 
-	assert.ok(result.text.length > 0, "Must return clinical verdict via fallback");
-	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("СУВЕРЕННЫЙ EBM КЛИНИЧЕСКИЙ ДВИЖОК")));
+	assert.ok(result.text.length > 0, "Must return honest unavailability report via fallback");
+	assert.ok(result.toolCalls.length === 0, "F27/RL-4: no clinical tool execution on 402 overload");
+	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ")));
 });
 
 test("8. buildAgentSystemPrompt: Injects custom doctor instructions, clinical memory and specialization", () => {
@@ -594,7 +596,7 @@ test("10. buildAgentSystemPrompt: Injects trustLevel directives (autonomous, bal
 	assert.ok(balancedPrompt.includes("Сбалансированный режим"));
 });
 
-test("13. runDeterministicClinicalFallback executes real tooth tool and registers pending action on confirm_all", async () => {
+test("13. runDeterministicClinicalFallback: NO tooth tool execution (F27/RL-4) — regex-parsed prompt must not trigger clinical actions", async () => {
 	const events: AgentHarnessEvent[] = [];
 	const recordedToolCalls: Array<{ tool: string; args: Record<string, unknown>; result: unknown }> = [];
 	const params: AgentHarnessParams = {
@@ -613,15 +615,13 @@ test("13. runDeterministicClinicalFallback executes real tooth tool and register
 		undefined,
 		false,
 	);
-	assert.ok(res.text.includes("СУВЕРЕННЫЙ EBM КЛИНИЧЕСКИЙ ДВИЖОК"));
-	assert.strictEqual(res.toolCalls.length, 1);
-	assert.strictEqual(res.toolCalls[0]?.tool, "update_tooth_status");
-	assert.strictEqual((res.toolCalls[0]?.args as { toothNumber: number })?.toothNumber, 16);
-	assert.strictEqual((res.toolCalls[0]?.args as { state: string })?.state, "caries");
-	assert.ok(events.some((e) => e.type === "confirmation_required"));
+	assert.ok(res.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ"));
+	assert.ok(res.text.includes("НЕ выполнял клинических действий"));
+	assert.strictEqual(res.toolCalls.length, 0, "F27/RL-4: no clinical tool calls from the fallback");
+	assert.ok(!events.some((e) => e.type === "confirmation_required"), "F27/RL-4: no clinical action, hence no confirmation prompt");
 });
 
-test("14. runDeterministicClinicalFallback: when service is not found in catalog, matchedService is null and returns [ПРЕЙСКУРАНТ НЕ НАЙДЕН] without random .limit(1)", async () => {
+test("14. runDeterministicClinicalFallback: no invoice creation from fallback (F27/RL-4) — honest report only", async () => {
 	const events: AgentHarnessEvent[] = [];
 	const recordedToolCalls: Array<{ tool: string; args: Record<string, unknown>; result: unknown }> = [];
 	const params: AgentHarnessParams = {
@@ -643,11 +643,11 @@ test("14. runDeterministicClinicalFallback: when service is not found in catalog
 		undefined,
 		false,
 	);
-	assert.ok(res.text.includes("[ПРЕЙСКУРАНТ НЕ НАЙДЕН]"), "Must include [ПРЕЙСКУРАНТ НЕ НАЙДЕН] notice");
+	assert.ok(res.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ"), "Must include honest unavailability report");
 	assert.strictEqual(
 		res.toolCalls.some((t) => t.tool === "create_invoice_draft"),
 		false,
-		"Must NOT create invoice draft for random service when no service matches",
+		"F27/RL-4: must NOT create invoice draft from the LLM-less fallback",
 	);
 });
 
