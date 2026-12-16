@@ -4,9 +4,9 @@ import { DenteButton } from "../../ui";
 
 const baseBtnStyle = (active: boolean): React.CSSProperties => ({
 	minWidth: "46px", minHeight: "46px", width: "46px", height: "46px",
-	backgroundColor: active ? "rgba(19, 78, 74, 0.95)" : "rgba(255, 255, 255, 0.05)",
-	color: active ? "#2dd4bf" : "#94a3b8",
-	border: active ? "1px solid rgba(45, 212, 191, 0.6)" : "1px solid rgba(255, 255, 255, 0.12)",
+	backgroundColor: active ? "rgba(13, 148, 136, 0.18)" : "rgba(255, 255, 255, 0.05)",
+	color: active ? "var(--teal, #0d9488)" : "var(--muted, #94a3b8)",
+	border: active ? "1px solid var(--teal, #0d9488)" : "1px solid rgba(255, 255, 255, 0.12)",
 });
 
 export function MobileToolPanButton({ active, onSelect }: { active: boolean; onSelect: () => void }) {

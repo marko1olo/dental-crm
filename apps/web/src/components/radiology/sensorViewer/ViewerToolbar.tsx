@@ -306,7 +306,7 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						onClick={() => setIsProtocolsOpen((prev) => !prev)}
 						className="px-2.5 text-xs font-medium gap-1.5"
 						data-testid="btn-sensor-protocols"
-						leftIcon={<FileText size={12} className="text-[#2dd4bf] shrink-0" />}
+						leftIcon={<FileText size={12} className="text-[var(--teal,#0d9488)] shrink-0" />}
 						rightIcon={<ChevronDown size={11} className="shrink-0" />}
 					>
 						<span>Протоколы</span>
