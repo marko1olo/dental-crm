@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx } from "../../../db/rls.js";
@@ -22,12 +21,43 @@ import {
 import { loginBodySchema } from "./loginValidationSchemas.js";
 
 /**
+ * Точка внедрения выпуска staff-сессии. По умолчанию — боевой `issueStaffSession`;
+ * секьюрити-тесты подставляют mock-сбой, чтобы доказать fail-closed поведение.
+ */
+export interface UniversalLoginDeps {
+	issueStaffSession: typeof issueStaffSession;
+}
+
+export const defaultUniversalLoginDeps: UniversalLoginDeps = {
+	issueStaffSession,
+};
+
+/**
+ * FAIL-CLOSED (S15-01): сбой выпуска staff-сессии — клиническая ошибка с retry-путём.
+ * Никакого токена: ни подписанного-без-строки-в-staff_sessions (токен-сирота живёт 7 дней),
+ * ни cookie. Раньше здесь был молчаливый фолбэк `signTokenWithKeyRing` с fallbackSessionId.
+ */
+function replySessionIssueFailure(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	sessErr: unknown,
+): FastifyReply {
+	request.log.error({ sessErr }, "[STAFF_SESSION_ISSUE_FAILED]");
+	return reply.code(503).send({
+		error: "SessionUnavailable",
+		message:
+			"Не удалось выпустить сессию сотрудника. Повторите попытку позже; токен не выдан.",
+	});
+}
+
+/**
  * POST /api/auth/login
  * SaaS User Login: email / phone / clinic ID or login code.
  */
 export async function handleUniversalLogin(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	deps: UniversalLoginDeps = defaultUniversalLoginDeps,
 ): Promise<void> {
 	const parsed = loginBodySchema.safeParse(request.body ?? {});
 	if (!parsed.success) {
@@ -250,42 +280,32 @@ export async function handleUniversalLogin(
 		);
 		const ownerUser = ownerLookup.row ?? null;
 
+		// FAIL-CLOSED (S15-01): нет активного пользователя-владельца — сессию выпустить некому.
+		// Раньше здесь выдавался токен с userId == organizationId и ролью owner — фантомный
+		// пользователь, которого нет в users/staff_sessions. Теперь клиническая ошибка с retry-путём.
+		if (!ownerUser) {
+			request.log.error(
+				{ organizationId: matchedOrg.id },
+				"[STAFF_SESSION_ISSUE_FAILED] Активный пользователь-владелец не найден",
+			);
+			return reply.code(503).send({
+				error: "SessionUnavailable",
+				message:
+					"Вход недоступен: у клиники нет активного пользователя-владельца. Обратитесь в поддержку.",
+			});
+		}
+
 		let staffToken: string;
-		const fallbackSessionId = crypto.randomUUID();
-		if (ownerUser) {
-			try {
-				const issued = await issueStaffSession({
-					organizationId: matchedOrg.id,
-					user: ownerUser,
-					ttlSeconds: 60 * 60 * 24 * 7,
-					sessionId: fallbackSessionId,
-					request,
-				});
-				staffToken = issued.staffToken;
-			} catch (sessErr) {
-				request.log.warn({ sessErr }, "[STAFF_SESSION_UPDATE_WARN]");
-				staffToken = signTokenWithKeyRing(
-					{
-						userId: ownerUser.id,
-						fullName: ownerUser.fullName,
-						role: ownerUser.role,
-						organizationId: matchedOrg.id,
-						sessionId: fallbackSessionId,
-					},
-					60 * 60 * 24 * 7,
-				).token;
-			}
-		} else {
-			staffToken = signTokenWithKeyRing(
-				{
-					userId: matchedOrg.id,
-					fullName: matchedOrg.name,
-					role: "owner",
-					organizationId: matchedOrg.id,
-					sessionId: fallbackSessionId,
-				},
-				60 * 60 * 24 * 7,
-			).token;
+		try {
+			const issued = await deps.issueStaffSession({
+				organizationId: matchedOrg.id,
+				user: ownerUser,
+				ttlSeconds: 60 * 60 * 24 * 7,
+				request,
+			});
+			staffToken = issued.staffToken;
+		} catch (sessErr) {
+			return replySessionIssueFailure(request, reply, sessErr);
 		}
 
 		const { token: clinicToken } = signTokenWithKeyRing(
@@ -387,7 +407,7 @@ export async function handleUniversalLogin(
 
 	let staffToken: string;
 	try {
-		const issued = await issueStaffSession({
+		const issued = await deps.issueStaffSession({
 			organizationId: user.organizationId as string,
 			user,
 			ttlSeconds: 60 * 60 * 24 * 7,
@@ -395,17 +415,7 @@ export async function handleUniversalLogin(
 		});
 		staffToken = issued.staffToken;
 	} catch (sessErr) {
-		request.log.warn({ sessErr }, "[STAFF_SESSION_UPDATE_WARN]");
-		staffToken = signTokenWithKeyRing(
-			{
-				userId: user.id,
-				fullName: user.fullName,
-				role: user.role,
-				organizationId: user.organizationId,
-				sessionId: crypto.randomUUID(),
-			},
-			60 * 60 * 24 * 7,
-		).token;
+		return replySessionIssueFailure(request, reply, sessErr);
 	}
 
 	const { token: clinicToken } = signTokenWithKeyRing(
