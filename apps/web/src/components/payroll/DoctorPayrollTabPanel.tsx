@@ -149,7 +149,14 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	);
 
 	const handlePayAdvance = async () => {
-		const advanceIncrement = 5000;
+		// Мандаты 8bi/8n: сумма аванса — только то, что ввёл пользователь в поле «Аванс», без констант с потолка.
+		const advanceAmountRub = Math.round(advanceRub);
+		if (!(advanceAmountRub > 0)) {
+			setFeedbackMsg("Укажите сумму аванса в поле рядом — без неё касса не проводит операцию.");
+			setTimeout(() => setFeedbackMsg(null), 4000);
+			return;
+		}
+		const advanceIncrement = advanceAmountRub;
 		setFeedbackMsg("Оформление аванса в кассе клиники...");
 		if (!isDemo) {
 			try {
@@ -173,13 +180,13 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 				});
 				if (!res.ok) throw new Error("Касса отклонила операцию");
 				setAdvanceRub((v) => v + advanceIncrement);
-				setFeedbackMsg("Аванс +5 000 ₽ выдан врачу по РКО");
+				setFeedbackMsg(`Аванс ${advanceIncrement.toLocaleString("ru-RU")} ₽ выдан врачу по РКО`);
 			} catch (err: unknown) {
 				setFeedbackMsg(`Ошибка: ${err instanceof Error ? err.message : "Касса отклонила операцию"}. Аванс не выдан.`);
 			}
 		} else {
 			setAdvanceRub((v) => v + advanceIncrement);
-			setFeedbackMsg("Аванс +5 000 ₽ начислен врачу (демо-режим)");
+			setFeedbackMsg(`Аванс ${advanceIncrement.toLocaleString("ru-RU")} ₽ начислен врачу (демо-режим)`);
 		}
 		setTimeout(() => setFeedbackMsg(null), 4000);
 	};

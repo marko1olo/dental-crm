@@ -45,6 +45,7 @@ export function useDoctorPayrollTabData({
 	const brandingClinicName = useDocumentBrandingStore((s) => s.clinicName);
 	const effectiveClinicName = clinicName || brandingClinicName || "Стоматологическая клиника";
 	const [apiDoctors, setApiDoctors] = useState<readonly PayrollDoctorOption[]>([]);
+	const [doctorsFetchError, setDoctorsFetchError] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (doctorsList && doctorsList.length > 0) return;
@@ -57,6 +58,8 @@ export function useDoctorPayrollTabData({
 					clientLogger.warn("[useDoctorPayrollTabData] Failed to load doctors HTTP status", { status: res.status }, { module: "Payroll" });
 					return null;
 				}
+				// Мандат 8bi/8k: сбой сети — честная ошибка с повтором, а не фальшивый Empty State «Врачи не зарегистрированы».
+				if (!cancelled) setDoctorsFetchError(`Не удалось загрузить список врачей (HTTP ${res.status})`);
 				return res.json();
 			})
 			.then((raw) => {
@@ -80,6 +83,7 @@ export function useDoctorPayrollTabData({
 			})
 			.catch((err) => {
 				clientLogger.error("[useDoctorPayrollTabData] Failed to load doctors", err, { module: "Payroll" });
+				if (!cancelled) setDoctorsFetchError("Сетевая ошибка загрузки списка врачей — повторите попытку");
 			});
 		return () => {
 			cancelled = true;
@@ -184,7 +188,7 @@ export function useDoctorPayrollTabData({
 		activeDoctor,
 		effectiveServices,
 		isLoading,
-		fetchError,
+		fetchError: fetchError ?? doctorsFetchError,
 		retryFetch,
 		calculationResult,
 		handleExportCsv,

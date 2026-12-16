@@ -581,7 +581,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 					</DenteCard>
 
 					<DenteCard padding="sm">
-						<div className="text-xs text-[var(--ink-muted)] mb-1">НДФЛ 13%</div>
+						<div className="text-xs text-[var(--ink-muted)] mb-1">НДФЛ</div>
 						<div className="text-xl font-bold text-[var(--ink-muted)]">
 							{loading ? (
 								"..."
