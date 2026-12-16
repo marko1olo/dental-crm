@@ -5,6 +5,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { DenteButton, DenteCard, DenteEmptyState, DenteMoney, DenteSegmented } from "../components/ui";
 import { showToast } from "../components/GlobalToast";
 import { denteClinicalMutationHeaders } from "../lib/denteRequestHeaders";
+import { unlockStaffByPinApi } from "../services/authApi";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageGetItem, safeLocalStorageSetItem } from "../lib/safeLocalStorage";
 import { pushModalBackHandler, triggerHaptic } from "../native/mobileBridge";
 import { logger } from "../utils/logger";
@@ -36,10 +37,6 @@ type HandoffTab = "plan" | "consent";
 type OverlayMode = "patient" | "unlock_pin";
 
 const PIN_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
-
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null;
-}
 
 export async function verifyStaffExitPin(
 	pinCode: string,
@@ -73,42 +70,23 @@ export async function verifyStaffExitPin(
 	}
 
 	try {
-		const response = await fetch("/api/auth/staff/unlock", {
-			method: "POST",
-			headers: {
-				...denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"x-dente-clinic-token": clinicToken,
-					"Idempotency-Key": generateUuidV7(),
-				}),
-			},
-			body: JSON.stringify({
-				...(options.doctorId ? { userId: options.doctorId } : {}),
-				pinCode,
-			}),
+		// Канонический фасад (authApi) — второй «свой» fetch здесь был дублем:
+		// своё тело, свой разбор отказа, своё место забыть заголовок охраны.
+		const unlockRes = await unlockStaffByPinApi({
+			userId: options.doctorId ?? undefined,
+			pinCode,
 		});
 
-		const rawText = await response.text();
-		let parsed: unknown = null;
-		if (rawText) {
-			try {
-				parsed = JSON.parse(rawText);
-			} catch (parseErr) {
-				logger.warn("[TabletHandoff] Non-JSON PIN unlock response:", parseErr);
-			}
-		}
-
-		if (response.ok) {
-			if (isObjectRecord(parsed) && typeof parsed.staffToken === "string" && parsed.staffToken.trim()) {
-				safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, parsed.staffToken.trim());
+		if (unlockRes.ok) {
+			if (unlockRes.staffToken) {
+				safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, unlockRes.staffToken);
 			}
 			return { ok: true };
 		}
 
-		const serverMessage =
-			isObjectRecord(parsed) && typeof parsed.message === "string" && /[А-Яа-яЁё]/.test(parsed.message)
-				? parsed.message.trim()
-				: "Неверный PIN-код сотрудника";
+		const serverMessage = /[А-Яа-яЁё]/.test(unlockRes.message)
+			? unlockRes.message
+			: "Неверный PIN-код сотрудника";
 		return { ok: false, message: serverMessage };
 	} catch (err: unknown) {
 		logger.warn("[TabletHandoff] PIN unlock network error:", err);
