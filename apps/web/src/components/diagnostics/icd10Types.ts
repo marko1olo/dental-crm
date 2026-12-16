@@ -6,14 +6,25 @@
  * рекомендациям Стоматологической Ассоциации России (СтАР).
  */
 
-export type DentalSpecialty =
-	| "therapy" // Терапевтическая стоматология
-	| "surgery" // Хирургическая стоматология и имплантология
-	| "orthodontics" // Ортодонтия
-	| "periodontics" // Пародонтология
-	| "orthopedics" // Ортопедическая стоматология
-	| "pediatric" // Детская стоматология
-	| "general"; // Общая стоматология
+import type { DentalClinicalDomain } from "@dental/shared";
+
+/**
+ * Специализации каталога МКБ-10 — подмножество единого клинического канона
+ * shared (S18-3). satisfies-привязка делает расхождение с каноном ошибкой
+ * компиляции: литерал, отсутствующий в DentalClinicalDomain, здесь не
+ * скомпилируется, а удаление литерала из канона уронит сборку каталога.
+ */
+const icd10DentalSpecialtyLiterals = [
+	"therapy", // Терапевтическая стоматология
+	"surgery", // Хирургическая стоматология и имплантология
+	"orthodontics", // Ортодонтия
+	"periodontics", // Пародонтология
+	"orthopedics", // Ортопедическая стоматология
+	"pediatric", // Детская стоматология
+	"general", // Общая стоматология
+] as const satisfies readonly DentalClinicalDomain[];
+
+export type DentalSpecialty = (typeof icd10DentalSpecialtyLiterals)[number];
 
 export type ClinicalSeverity =
 	| "critical" // Острая боль, гнойный процесс, флегмона, абсцесс (неотложная помощь)

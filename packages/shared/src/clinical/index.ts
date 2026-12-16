@@ -4,6 +4,7 @@
  */
 
 export * from "./clinicalDdiDrugSafetyEngine.js";
+export * from "./dentalSpecialtyDomains.js";
 export * from "./visitWorkOrder.js";
 export * from "./endo/index.js";
 export * from "./endoProtocolEngine.js";
