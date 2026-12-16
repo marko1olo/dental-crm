@@ -74,7 +74,6 @@ export function registerSecretsVaultRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["system.secrets.read", "settings.read"] },
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		querySchema: listSecretsQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
@@ -92,7 +91,6 @@ export function registerSecretsVaultRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["system.secrets.write", "settings.write"] },
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: upsertSecretBodySchema,
@@ -136,7 +134,6 @@ export function registerSecretsVaultRoutes(app: FastifyInstance): void {
 		permission: "system.secrets.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: rotateSecretsBodySchema,
@@ -157,7 +154,6 @@ export function registerSecretsVaultRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["system.secrets.write", "settings.write"] },
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "exempt_idempotent_put_or_delete",
 		paramsSchema: secretIdParamsSchema,
