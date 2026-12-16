@@ -7,7 +7,6 @@ import { definePublicRoute } from "../../core/routeFactories.js";
 import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import {
 	imagingStudies,
-	patientImplantInstallations,
 	serviceCatalogItems,
 	toothStates,
 	treatmentItems,
@@ -208,7 +207,8 @@ async function loadPortalOdontogramSummary(
 	organizationId: string,
 	patientId: string,
 ) {
-	const [stateRows, planItemRows, studyRows, scanRows, certRows, implantRows] = await Promise.all([
+	const [stateRows, planItemRows, studyRows, scanRows, certRows] = await Promise.all([
+
 		tx
 			.select({
 				toothNumber: toothStates.toothNumber,
@@ -266,36 +266,23 @@ async function loadPortalOdontogramSummary(
 				expiresAt: warrantyCertificates.expiresAt,
 			})
 			.from(warrantyCertificates)
-			.where(
-				and(
-					eq(warrantyCertificates.organizationId, organizationId),
-					eq(warrantyCertificates.patientId, patientId),
-				),
+		.where(
+			and(
+				eq(warrantyCertificates.organizationId, organizationId),
+				eq(warrantyCertificates.patientId, patientId),
 			),
-		tx
-			.select({
-				toothNumberFdi: patientImplantInstallations.toothNumberFdi,
-				installedAt: patientImplantInstallations.installedAt,
-			})
-			.from(patientImplantInstallations)
-			.where(
-				and(
-					eq(patientImplantInstallations.organizationId, organizationId),
-					eq(patientImplantInstallations.patientId, patientId),
-					eq(patientImplantInstallations.isArchived, false),
-				),
-			),
+		),
 	]);
 
 	const stateMap = new Map<number, (typeof stateRows)[number]>();
 	for (const row of stateRows) {
 		stateMap.set(row.toothNumber, row);
 	}
-
 	const plannedCountByTooth = new Map<number, number>();
 	for (const item of planItemRows) {
 		if (item.toothNumber !== null && item.planStatus !== "Completed") {
 			plannedCountByTooth.set(
+
 				item.toothNumber,
 				(plannedCountByTooth.get(item.toothNumber) ?? 0) + 1,
 			);
@@ -320,17 +307,12 @@ async function loadPortalOdontogramSummary(
 			}
 		}
 	}
-	for (const imp of implantRows) {
-		const exp = new Date(imp.installedAt.getTime());
-		exp.setFullYear(exp.getFullYear() + 10);
-		if (exp.getTime() >= nowMs) {
-			const expIso = exp.toISOString();
-			const existing = warrantyByTooth.get(imp.toothNumberFdi);
-			if (!existing || expIso > existing) {
-				warrantyByTooth.set(imp.toothNumberFdi, expIso);
-			}
-		}
-	}
+	// Гарантии пациента — ТОЛЬКО реальные записи warrantyCertificates (PG18).
+	// Синтетический «паспорт имплантата» (+10 лет от даты установки, досье
+	// S05-D4) удалён: юридически значимое обещание гарантии не генерируется
+	// с потолка; паспорт имплантата пишется установочным роутом в
+	// warrantyCertificates и попадает сюда как certRows.
+
 
 	const allToothNumbers = new Set<number>(ADULT_PERMANENT_FDI);
 	for (const row of stateRows) {
@@ -467,8 +449,8 @@ export async function registerPortalOdontogramRoutes(
 					performedRows,
 					planRows,
 					certRows,
-					implantRows,
 					studyRows,
+
 					scanRows,
 				] = await Promise.all([
 					tx
@@ -571,7 +553,6 @@ export async function registerPortalOdontogramRoutes(
 							and(
 								eq(warrantyCertificates.organizationId, auth.organizationId),
 								eq(warrantyCertificates.patientId, auth.patientId),
-								sql`jsonb_typeof(${warrantyCertificates.itemsJson}) = 'array'`,
 								sql`EXISTS (
 									SELECT 1 FROM jsonb_array_elements(${warrantyCertificates.itemsJson}) AS elem
 									WHERE COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') = ${toothStr}
@@ -582,24 +563,6 @@ export async function registerPortalOdontogramRoutes(
 						)
 						.orderBy(desc(warrantyCertificates.issuedAt))
 						.limit(50),
-					tx
-						.select({
-							id: patientImplantInstallations.id,
-							toothNumberFdi: patientImplantInstallations.toothNumberFdi,
-							implantBrand: patientImplantInstallations.implantBrand,
-							installedAt: patientImplantInstallations.installedAt,
-						})
-						.from(patientImplantInstallations)
-						.where(
-							and(
-								eq(patientImplantInstallations.organizationId, auth.organizationId),
-								eq(patientImplantInstallations.patientId, auth.patientId),
-								eq(patientImplantInstallations.toothNumberFdi, toothNumber),
-								eq(patientImplantInstallations.isArchived, false),
-							),
-						)
-						.orderBy(desc(patientImplantInstallations.installedAt))
-						.limit(20),
 					tx
 						.select({
 							id: imagingStudies.id,
@@ -731,22 +694,9 @@ export async function registerPortalOdontogramRoutes(
 								: null,
 						});
 					}
-					for (const imp of implantRows) {
-						const exp = new Date(imp.installedAt.getTime());
-						exp.setFullYear(exp.getFullYear() + 10);
-						const isExpired = exp.getTime() < nowMs;
-						warranties.push({
-							certificateNumber: `IMP-PASSPORT-${imp.toothNumberFdi}-${imp.id.slice(0, 8).toUpperCase()}`,
-							status: isExpired ? "expired" : "active",
-							statusRu: isExpired
-								? "Срок гарантии завершён"
-								: "Действует (паспорт имплантата)",
-							warrantyMonths: 120,
-							issuedAtIso: imp.installedAt.toISOString(),
-							expiresAtIso: exp.toISOString(),
-							nextRecallDateIso: null,
-						});
-					}
+					// Гарантии — только реальные warrantyCertificates (досье S05-D4):
+					// синтетический паспорт имплантата с +10 годами удалён.
+
 				}
 
 				const scans: Array<{

@@ -241,15 +241,10 @@ async function handleIcalFeedRequest(
 		});
 
 		const items: IcalAppointmentItem[] = rows.map((r) => {
-			// Extract card number from patient notes or use ID slice if notes contain card
-			let cardNumber: string | null = null;
-			if (r.patientNotes && typeof r.patientNotes === "string") {
-				const match = r.patientNotes.match(/(?:карта|№)\s*[:№]?\s*([a-zA-Z0-9\-_/]+)/i);
-				if (match && match[1]) {
-					cardNumber = match[1];
-				}
-			}
-
+			// Досье S53-D1 (P1): это ПУБЛИЧНЫЙ iCal-фид по подписной ссылке —
+			// PHI запрещён. Номер карты пациента и другие PHI вырезаны;
+			// диагноз/причина санитизируются в generateDoctorIcsFeed
+			// (sanitizeClinicalReasonForCalendar), ФИО анонимизируется флагом.
 			return {
 				id: r.id,
 				startsAt: r.startsAt,
@@ -258,7 +253,7 @@ async function handleIcalFeedRequest(
 				reason: r.reason,
 				chairName: r.chairName,
 				patientFullName: r.patientFullName,
-				patientCardNumber: cardNumber,
+				patientCardNumber: null,
 				isEmergency: false,
 				sequence: 0,
 			};
@@ -271,7 +266,7 @@ async function handleIcalFeedRequest(
 			alarmMinutesBefore: 15,
 			includeAlarms: true,
 			anonymizePatient: true,
-			includeCardNumber: true,
+			includeCardNumber: false,
 		});
 
 		return reply

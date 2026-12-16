@@ -59,13 +59,30 @@ export async function telephonyWebhookHandler(
 		return reply.status(400).send({ error: "Missing 'from' phone number", message: "Missing or unparseable caller phone number" });
 	}
 
-	const resolvedOrgId = await resolveWebhookOrgId(request.params.organizationId, targetPhone);
-	if (!resolvedOrgId) {
+	// Досье S62-D5 (P3): сначала АУТЕНТИФИКАЦИЯ, потом доверие параметру пути.
+	// Тенант резолвим только по DID (номеру клиники) — параметр :organizationId
+	// из пути до проверки секрета провайдера не доверяется и не влияет на
+	// выбор тенанта; после аутентификации расхождение с DID-тенантом отклоняется.
+	const phoneResolvedOrgId = await resolveWebhookOrgId(undefined, targetPhone);
+	if (!phoneResolvedOrgId) {
 		return reply.status(404).send({ error: "OrganizationNotFound", message: "Could not identify tenant organization for this call webhook" });
 	}
 
-	const isAuthenticated = await authenticatePbxWebhook(request, reply, resolvedOrgId, data);
+	const isAuthenticated = await authenticatePbxWebhook(request, reply, phoneResolvedOrgId, data);
 	if (!isAuthenticated) return reply;
+
+	const resolvedOrgId = phoneResolvedOrgId;
+	const pathOrgId = request.params.organizationId;
+	if (
+		pathOrgId &&
+		pathOrgId !== resolvedOrgId
+	) {
+		request.log.warn(
+			{ pathOrgId, resolvedOrgId },
+			"[Telephony] Webhook path organizationId does not match authenticated tenant",
+		);
+		return reply.status(403).send({ error: "TenantMismatch", message: "Webhook tenant mismatch" });
+	}
 
 	// Instant contact name lookup for Megafon (`cmd=contact`) / Sipuni (`cmd=contact`)
 	if (data.cmd?.trim().toLowerCase() === "contact") {

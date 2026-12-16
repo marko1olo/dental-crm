@@ -1,14 +1,14 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import {
 	denteTelegramBotConfigs,
 	organizations,
 	patients,
-	portalOtpCodes,
 } from "../../db/schema.js";
 import { safeLogError, createApiLogger } from "../../observability/logger.js";
 
@@ -16,7 +16,7 @@ const portalTelegramAuthLog = createApiLogger("portalTelegramAuthRoutes");
 import { authTokenSecret } from "../../security/authSecret.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
 import { bookingVerificationEngine } from "../publicBooking/smsVerificationAndSpamGate.js";
-import { signToken, verifyCredential } from "../../utils/cryptoHelper.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 import { normalizePatientAdministrativeProfile } from "../../utils/patientAdministrativeProfile.js";
 import { findUniquePatientByPhone } from "./portalAuthStore.js";
 import { PORTAL_TOKEN_KIND, PORTAL_TOKEN_TTL_SECONDS } from "./types.js";
@@ -118,6 +118,41 @@ const telegramAuthBodySchema = z
 		verificationCode: z.string().max(10).optional(),
 	})
 	.strict();
+
+/**
+ * Rate limit попыток проверки OTP при привязке Telegram к медкарте
+ * (досье S05-D3): 6-значный код без лимита подбирается перебором через
+ * публичный эндпоинт. Канон — BoundedTtlMap (мандат 8bg).
+ */
+const OTP_VERIFY_WINDOW_MS = 10 * 60 * 1000;
+const OTP_VERIFY_MAX_ATTEMPTS = 5;
+const telegramOtpVerifyAttempts = new BoundedTtlMap<
+	string,
+	{ count: number; resetAt: number }
+>({
+	maxEntries: 10_000,
+	ttlMs: OTP_VERIFY_WINDOW_MS,
+	touchOnGet: false,
+});
+
+function telegramOtpVerifyThrottleKey(orgId: string, phone: string, telegramId: string): string {
+	return `${orgId}:${telegramId}:${phone.replace(/\D/g, "").slice(-10)}`;
+}
+
+function consumeTelegramOtpVerifyAttempt(key: string): { allowed: boolean; remaining: number } {
+	const now = Date.now();
+	const entry = telegramOtpVerifyAttempts.get(key);
+	if (!entry || now > entry.resetAt) {
+		telegramOtpVerifyAttempts.set(key, { count: 1, resetAt: now + OTP_VERIFY_WINDOW_MS });
+		return { allowed: true, remaining: OTP_VERIFY_MAX_ATTEMPTS - 1 };
+	}
+	if (entry.count >= OTP_VERIFY_MAX_ATTEMPTS) {
+		return { allowed: false, remaining: 0 };
+	}
+	entry.count += 1;
+	telegramOtpVerifyAttempts.set(key, entry);
+	return { allowed: true, remaining: OTP_VERIFY_MAX_ATTEMPTS - entry.count };
+}
 
 export async function registerPortalTelegramAuthRoutes(server: FastifyInstance): Promise<void> {
 	// Telegram Mini-App Direct Auth (/api/portal/auth/telegram-webapp)
@@ -235,64 +270,48 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 								};
 							}
 
-							let isOtpValid = false;
-							const now = new Date();
-							const targetPatientId = foundPatient.id;
-
-							try {
-								await withSavepoint(tx, async (spTx) => {
-									const activeOtps = await spTx
-										.select({
-											id: portalOtpCodes.id,
-											codeHash: portalOtpCodes.codeHash,
-										})
-										.from(portalOtpCodes)
-										.where(
-											and(
-												eq(portalOtpCodes.organizationId, orgId),
-												eq(portalOtpCodes.patientId, targetPatientId),
-												eq(portalOtpCodes.deliveryStatus, "sent"),
-												isNull(portalOtpCodes.consumedAt),
-												gte(portalOtpCodes.expiresAt, now),
-											),
-										)
-										.orderBy(desc(portalOtpCodes.createdAt))
-										.limit(1);
-
-									if (activeOtps.length > 0 && activeOtps[0]) {
-										const candidate = activeOtps[0];
-										if (await verifyCredential(verificationCode, candidate.codeHash)) {
-											isOtpValid = true;
-											await spTx
-												.update(portalOtpCodes)
-												.set({ consumedAt: now })
-												.where(eq(portalOtpCodes.id, candidate.id));
-										}
-									}
-								});
-							} catch (otpErr) {
+							// Канон OTP-проверки (досье S05-D3): единый движок
+							// bookingVerificationEngine — attemptCount, consumedAt,
+							// TTL и блокировка подбора в PG18 (portal_otp_codes),
+							// плюс BoundedTtlMap-лимит попыток на (org, telegram, phone).
+							const throttleKey = telegramOtpVerifyThrottleKey(
+								orgId,
+								phone,
+								callerTelegramId ?? "unknown",
+							);
+							const attempt = consumeTelegramOtpVerifyAttempt(throttleKey);
+							if (!attempt.allowed) {
 								request.log.warn(
-									{ err: safeLogError(otpErr), orgId, patientId: targetPatientId },
-									"[portalTelegramAuth] DB portal OTP verification failed inside savepoint, falling back to in-memory check",
+									{ orgId, patientId: foundPatient.id },
+									"[portalTelegramAuth] Telegram binding OTP verify rate limit exceeded",
 								);
+								reply.status(429);
+								return {
+									error: "TooManyAttempts",
+									message:
+										"Превышено число попыток ввода кода. Повторите попытку позже.",
+								};
 							}
 
-							if (!isOtpValid) {
-								const otpCheck = bookingVerificationEngine.verifyPhoneOtp(
-									phone,
-									verificationCode,
-									orgId,
+							const otpCheck = await bookingVerificationEngine.verifyPhoneOtpAsync(
+								phone,
+								verificationCode,
+								orgId,
+							);
+							if (!otpCheck.valid) {
+								request.log.warn(
+									{
+										orgId,
+										patientId: foundPatient.id,
+										remainingAttempts: attempt.remaining,
+									},
+									"[portalTelegramAuth] Telegram binding OTP verification failed",
 								);
-								if (otpCheck.valid) {
-									isOtpValid = true;
-								}
-							}
-
-							if (!isOtpValid) {
 								reply.status(403);
 								return {
 									error: "VerificationFailed",
-									message: "Неверный или истёкший проверочный SMS-код.",
+									message:
+										otpCheck.error ?? "Неверный или истёкший проверочный SMS-код.",
 								};
 							}
 

@@ -8,6 +8,7 @@ import { inventoryItems } from "../../db/schema.js";
 import type { DbExecutor } from "../../services/treatmentConsumables/types.js";
 import { fefoStockService } from "../../services/inventory/fefoStockService.js";
 import { CANONICAL_BIOMATERIAL_SEEDS } from "./implantBiomaterialSeeds.js";
+import { isDemoShowcaseMode } from "../../security/bypass.js";
 
 type InstallationInput = ResolvedImplantInstallationInput;
 
@@ -81,6 +82,17 @@ async function deductSingleConsumable(
 	}
 
 	if (!item) {
+		// Мандат S07-D1 (досье S07): в проде НЕЛЬЗЯ фабриковать карточку
+		// расходника из seed-данных — выдуманная цена/LOT/срок попадают в
+		// списание и счёт. Только замкнутый демо-контур (DENTE_DEMO_SHOWCASE).
+		if (!isDemoShowcaseMode()) {
+			throw Object.assign(
+				new Error(
+					`MATERIAL_NOT_IN_STOCK: номенклатурная карточка материала «${params.materialName}» не найдена в складе клиники. Списание не создаётся без реальной позиции склада.`,
+				),
+				{ statusCode: 422 },
+			);
+		}
 		// Автосоздание номенклатурной карточки в организации (Мандаты 8e, 8n, 8v)
 		const matchedSeed = CANONICAL_BIOMATERIAL_SEEDS.find((s) => {
 			const lowerSeed = s.name.toLowerCase();
