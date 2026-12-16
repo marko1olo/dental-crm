@@ -41,9 +41,10 @@
 
 ## ОБОЙМА I — Гигиена Репозитория, OpenAPI и Прожиг Долга
 
-### Карточка `H-1` · OpenAPI 3.1 SDK Sync & CI Contract Lock (`W01`) — 🟡 PARTIAL (регресс дрифта в dirty worktree, прогнать после посадки API-волн)
+### Карточка `H-1` · OpenAPI 3.1 SDK Sync & CI Contract Lock (`W01`) — ✅ DONE (F13 P0-гейт, `40411599`, `check:openapi` EXIT 1 → EXIT 0)
 - **Том-опора:** [`08A` (`W01`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
 - **Статус:** на `2026-12-14` `npm run openapi:generate -- --check` возвращает `EXIT 1`; требуется регенерация после посадки `W18`.
+- **Итог (`16.12.2026`, F13):** корень дрифта — баг генератора: `cleanInternalSchemaFlags` превращал скаляры схем в `{}` (`2603` деградированных `"type": {}` узлов, `254` пустых enum в requestBody), из-за чего `check:openapi` не мог сойтись с честной генерацией. Фикс в `scripts/generate-openapi.mjs` (скаляры проходят насквозь, срезаются только `x-optional`-флаги; `zodRuntimeToJsonSchema` добит недостающими Zod-типами; fail-loud вместо тихой деградации) + регенерация артефактов: `totalOperations 1651→1652`, `uniquePaths 1429→1430`, `stream 305→307`, `webhook 30→29`; SDK получил `GET /api/sbp/status/{id}` + `POST /api/sbp/generate-qr`, фантомный `POST /api/billing/sbp/webhook` удалён из spec; деградированные узлы `2603→0`, пустые enum `254→0`; `7/7` новых тестов `scripts/tests/generate-openapi.test.mjs` PASS; `check:openapi` EXIT 0.
 
 ### Карточка `H-2` · ✅ DONE (`W02`, `cc8801f3`) · Санация `scripts/` (`1 954 → 338 → 201`, Потолок `<= 205` Защищённого Ядра)
 - **Том-опора:** [`08A` (`W02`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
