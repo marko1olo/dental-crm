@@ -202,7 +202,7 @@ export const fiscalRefundPayloadSchema = z
 		refundPrepaidKopecks: z.number().int().min(0).default(0),
 		totalRefundKopecks: z.number().int().positive("Сумма возврата должна быть больше нуля"),
 		reason: z.string().trim().min(1, "Причина возврата обязательна").max(256),
-		cashierFullName: z.string().trim().min(1).max(120).default("Кассир-администратор"),
+		cashierFullName: z.string().trim().max(120).optional().nullable(),
 		items: z.array(fiscalReceiptItemSchema).min(1, "Укажите возвращаемые позиции"),
 	})
 	.strict()
