@@ -4,6 +4,7 @@ import {
 	applyBatchPriceMarkup,
 	calculateServiceProfitability,
 	calculateTierPrice,
+	roundPrice,
 } from "../pricelist/servicePricelistEngine";
 import type { ServicePricelistItem } from "../pricelist/servicePricelistPresets";
 
@@ -97,6 +98,22 @@ describe("Service Pricelist Engine: Tiers & Profitability Tests", () => {
 				applyToTiers: ["standard"],
 			});
 			assert.equal(updated[0]?.basePriceRub, 0);
+		});
+	});
+
+	describe("Kopeck-exact tier rounding (ROT-030)", () => {
+		it("keeps odd kopecks on standard tier", () => {
+			assert.equal(calculateTierPrice(4500.25, "standard"), 4500.25);
+		});
+
+		// 100.005-класс: вход с долей копейки сначала приводится каноном к целым
+		// копейкам, затем округляется к шагу цены. Старый float-путь
+		// (Math.round(price/step)*step по рублям и base*1.2/*0.9) на этих
+		// значениях давал иное: 24.995→0, 27.775 promo→0, 20.834 vip→50.
+		it("rounds sub-kopeck boundary prices through whole kopecks, not float rubles", () => {
+			assert.equal(roundPrice(24.995, "round_50"), 50);
+			assert.equal(calculateTierPrice(27.775, "promo"), 50);
+			assert.equal(calculateTierPrice(20.834, "vip"), 0);
 		});
 	});
 });

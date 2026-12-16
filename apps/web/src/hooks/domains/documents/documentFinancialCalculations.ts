@@ -1,7 +1,11 @@
 import {
+	kopecksDiv,
 	kopecksMul,
+	kopecksSub,
 	kopecksToRubles,
 	rublesToKopecks,
+	sumKopecks,
+	type Kopecks,
 	type Dashboard,
 	type GeneratedDocument,
 	type Patient,
@@ -55,6 +59,20 @@ export function createDocumentFinancialCalculations({
 		return normalizeRubAmountInput(withoutCurrency) ?? 0;
 	}
 
+	/** Рубли *Rub-полей → целые копейки; неконечные значения — 0 (rublesToKopecks бросает). */
+	function kopecksFromRubAmount(value: number): Kopecks {
+		return rublesToKopecks(Number.isFinite(value) ? value : 0);
+	}
+
+	/** Сумма оплат за визит в целых копейках; обратно в рубли — только на границе результата. */
+	function paidPaymentsKopecksTotal(): Kopecks {
+		return sumKopecks(
+			activePaidPaymentsForVisit().map((payment) =>
+				kopecksFromRubAmount(payment.amountRub),
+			),
+		);
+	}
+
 	function _paidContractTotalRubValue(): number {
 		const manual = manualRubAmount(documentState.paidContractTotalRub);
 		return manual > 0 ? manual : treatmentAcceptancePlannedTotalRub();
@@ -63,10 +81,7 @@ export function createDocumentFinancialCalculations({
 	function completedActPaidRubValue(): number {
 		const manual = manualRubAmount(documentState.completedActPaidRub);
 		if (manual > 0) return manual;
-		return activePaidPaymentsForVisit().reduce(
-			(total, payment) => total + payment.amountRub,
-			0,
-		);
+		return kopecksToRubles(paidPaymentsKopecksTotal());
 	}
 
 	function _completedActFiscalReceiptLines(): string[] {
@@ -91,12 +106,15 @@ export function createDocumentFinancialCalculations({
 				);
 				// ROT-030: строка считается в целых копейках; totalRub в payload — только совместимый вывод.
 				const safeRub = (value: number): number => (Number.isFinite(value) ? value : 0);
+				const grossKopecks = kopecksMul(
+					rublesToKopecks(safeRub(item.unitPriceRub)),
+					safeRub(item.quantity),
+				);
+				const discountKopecks = rublesToKopecks(safeRub(item.discountRub));
 				const totalRub = kopecksToRubles(
-					Math.max(
-						0,
-						kopecksMul(rublesToKopecks(safeRub(item.unitPriceRub)), safeRub(item.quantity)) -
-							rublesToKopecks(safeRub(item.discountRub)),
-					),
+					grossKopecks > discountKopecks
+						? kopecksSub(grossKopecks, discountKopecks)
+						: rublesToKopecks(0),
 				);
 				return {
 					serviceName: service?.title ?? item.serviceId,
@@ -130,12 +148,14 @@ export function createDocumentFinancialCalculations({
 	}
 
 	function paymentInvoiceTotalRubValue(): number {
-		return (
-			plannedServiceLinesForFinancialPayload().reduce(
-				(total, line) => total + line.totalRub,
-				0,
-			) || treatmentAcceptancePlannedTotalRub()
+		const linesTotalRub = kopecksToRubles(
+			sumKopecks(
+				plannedServiceLinesForFinancialPayload().map((line) =>
+					kopecksFromRubAmount(line.totalRub),
+				),
+			),
 		);
+		return linesTotalRub || treatmentAcceptancePlannedTotalRub();
 	}
 
 	function _treatmentEstimateTotalRubValue(): number {
@@ -209,16 +229,18 @@ export function createDocumentFinancialCalculations({
 	function installmentSchedulePrepaidRubValue(): number {
 		const manual = manualRubAmount(documentState.installmentSchedulePrepaidRub);
 		if (manual > 0) return manual;
-		return activePaidPaymentsForVisit().reduce(
-			(total, payment) => total + payment.amountRub,
-			0,
-		);
+		return kopecksToRubles(paidPaymentsKopecksTotal());
 	}
 
 	function installmentScheduleRemainingRubValue(): number {
-		return Math.max(
-			0,
-			installmentScheduleTotalRubValue() - installmentSchedulePrepaidRubValue(),
+		const totalKopecks = kopecksFromRubAmount(installmentScheduleTotalRubValue());
+		const prepaidKopecks = kopecksFromRubAmount(
+			installmentSchedulePrepaidRubValue(),
+		);
+		return kopecksToRubles(
+			totalKopecks > prepaidKopecks
+				? kopecksSub(totalKopecks, prepaidKopecks)
+				: rublesToKopecks(0),
 		);
 	}
 
@@ -248,23 +270,26 @@ export function createDocumentFinancialCalculations({
 		});
 		if (rows.some((row) => row.amountRub > 0))
 			return rows.filter((row) => row.amountRub > 0);
-		const remaining = installmentScheduleRemainingRubValue();
-		if (remaining <= 0) return [];
-		const firstPart = Math.ceil(remaining / 2);
-		const secondPart = remaining - firstPart;
+		const remainingKopecks = kopecksFromRubAmount(
+			installmentScheduleRemainingRubValue(),
+		);
+		if (remainingKopecks <= 0) return [];
+		// Сплит в копейках: первая часть — половина с округлением вверх до копейки (kopecksDiv).
+		const firstPartKopecks = kopecksDiv(remainingKopecks, 2);
+		const secondPartKopecks = kopecksSub(remainingKopecks, firstPartKopecks);
 		return [
 			{
 				label: "Первый платеж",
 				dueDate: dateInputValuePlusDays(7),
-				amountRub: firstPart,
+				amountRub: kopecksToRubles(firstPartKopecks),
 				status: "planned" as const,
 			},
-			...(secondPart > 0
+			...(secondPartKopecks > 0
 				? [
 						{
 							label: "Финальный платеж",
 							dueDate: dateInputValuePlusDays(21),
-							amountRub: secondPart,
+							amountRub: kopecksToRubles(secondPartKopecks),
 							status: "planned" as const,
 						},
 					]
