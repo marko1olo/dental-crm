@@ -39,7 +39,7 @@ export function PaidContractRequiredFieldsPanel({
 				</strong>
 				<span className="text-[11px] text-[var(--muted,#64748b)]">Печать не блокируется (пустые поля заполняются вручную)</span>
 			</div>
-			<ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-secondary,#334155)] text-[11px]">
+			<ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-secondary)] text-[11px]">
 				{missing.slice(0, 5).map((entry) => (
 					<li key={entry.field}>
 						<span className="font-medium">{entry.label}</span> — {entry.hint}

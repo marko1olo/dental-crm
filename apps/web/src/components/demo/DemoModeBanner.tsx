@@ -173,7 +173,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 					padding: "0 12px",
 					background: "var(--paper-soft, #f8fafc)",
 					borderBottom: "1px solid var(--line, #e2e8f0)",
-					color: "var(--ink, #1e293b)",
+					color: "var(--ink)",
 					fontSize: "12px",
 					fontWeight: 500,
 					lineHeight: "1.4",

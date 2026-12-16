@@ -84,7 +84,7 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 			)}
 
 			{isPing && (
-				<div className="mt-2.5 pt-2 border-t border-[var(--line,#e2e8f0)]/60 dark:border-[var(--line,#334155)]/60 flex items-center justify-between flex-wrap gap-2">
+				<div className="mt-2.5 pt-2 border-t border-[var(--line,#e2e8f0)]/60 dark:border-[var(--line)]/60 flex items-center justify-between flex-wrap gap-2">
 					{Array.isArray(m.intercomAcks) && m.intercomAcks.length > 0 ? (
 						<div className="flex items-center gap-1.5 flex-wrap">
 							{m.intercomAcks.map((ack, idx) => (

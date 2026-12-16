@@ -22,7 +22,7 @@ export function WhatsAppPatientSummaryStrip({
 	financialSummary,
 }: WhatsAppPatientSummaryStripProps) {
 	return (
-		<div className="px-4 py-2 bg-[var(--paper-soft,rgba(15,23,42,0.6))] border-b border-[var(--line,#334155)] flex flex-wrap items-center justify-between gap-2 text-xs">
+		<div className="px-4 py-2 bg-[var(--paper-soft,rgba(15,23,42,0.6))] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs">
 			<div className="flex items-center gap-3 flex-wrap">
 				{upcomingAppointment ? (
 					<div className="inline-flex items-center gap-1.5 font-semibold text-teal-700 dark:text-teal-300">
