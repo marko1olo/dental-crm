@@ -31,8 +31,9 @@
  * -----------------------------------
  * As of migration 0157, all RLS policies are fail-closed: queries to tenant-scoped
  * tables without withTenantCtx return 0 rows. There is no permissive fallback.
- * The ONLY way to bypass tenant isolation is withSuperuserBypass, which currently
- * allows reads (writes will be blocked by WITH CHECK in migration 0159). Routes
+ * The ONLY way to bypass tenant isolation is withSuperuserBypass. Since migration
+ * 0159, WITH CHECK blocks writes outside the tenant context; reads through the
+ * bypass remain non-RLS by design (infrastructure-only readers). Routes
  * must use withTenantCtx; application-level `where(eq(...))` guards alone are
  * insufficient — they will produce silent empty result sets for covered tables.
  */
