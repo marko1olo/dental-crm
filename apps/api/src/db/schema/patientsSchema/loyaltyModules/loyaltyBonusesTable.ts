@@ -2,6 +2,7 @@ import { type InferInsertModel, type InferSelectModel, sql } from "drizzle-orm";
 import {
 	bigint,
 	boolean,
+	check,
 	index,
 	integer,
 	numeric,
@@ -60,6 +61,26 @@ export const patientBonusBalances = pgTable(
 		orgPatientIdx: uniqueIndex("patient_bonus_balances_org_patient_idx").on(
 			t.organizationId,
 			t.patientId,
+		),
+		activePointsNonnegCheck: check(
+			"chk_patient_bonus_balances_active_points_nonneg",
+			sql`${t.activePoints} >= 0`,
+		),
+		pendingPointsNonnegCheck: check(
+			"chk_patient_bonus_balances_pending_points_nonneg",
+			sql`${t.pendingPoints} >= 0`,
+		),
+		lifetimeEarnedPointsNonnegCheck: check(
+			"chk_patient_bonus_balances_lifetime_earned_points_nonneg",
+			sql`${t.lifetimeEarnedPoints} >= 0`,
+		),
+		lifetimeSpentPointsNonnegCheck: check(
+			"chk_patient_bonus_balances_lifetime_spent_points_nonneg",
+			sql`${t.lifetimeSpentPoints} >= 0`,
+		),
+		lifetimeExpiredPointsNonnegCheck: check(
+			"chk_patient_bonus_balances_lifetime_expired_points_nonneg",
+			sql`${t.lifetimeExpiredPoints} >= 0`,
 		),
 	}),
 );
