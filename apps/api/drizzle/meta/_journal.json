@@ -645,6 +645,13 @@
       "when": 1797907000000,
       "tag": "0347_payroll_statement_carry_over_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797907001000,
+      "tag": "0348_force_rls_tenant_gap_tables",
+      "breakpoints": true
     }
   ]
 }
