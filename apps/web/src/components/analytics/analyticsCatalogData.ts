@@ -90,7 +90,8 @@ export interface DoctorPerformanceSSOT {
 	readonly chairHours: number;
 	readonly averageCheckKopecks: number;
 	readonly averageCheckFormatted: string;
-	readonly rebookingPercent: number;
+	/** Доля повторных визитов врача (факт повторной записи по appointments). */
+	readonly rebookingRecordPercent: number;
 }
 
 export interface PatientRecallCohort {
@@ -115,8 +116,9 @@ export interface ClinicAnalyticsSSOT {
 	readonly occupiedMinutes: number;
 	readonly availableMinutes: number;
 	readonly totalChairsCount: number;
-	readonly rebookingRatePercent: number;
-	readonly rebookingStatus: "critical" | "warning" | "healthy";
+	/** Повторные пациенты по платежам (доля плативших повторно), НЕ «повторная запись». */
+	readonly repeatPatientsPercent: number;
+	readonly repeatPatientsStatus: "critical" | "warning" | "healthy";
 	readonly totalVisitsCount: number;
 	readonly completedVisitsCount: number;
 	readonly noShowVisitsCount: number;
@@ -170,9 +172,10 @@ export function getOccupancyStatus(percent: number): "low" | "optimal" | "high" 
 }
 
 /**
- * Расчет статуса повторной явки (Recall): здоровый уровень стоматологии >= 70%.
+ * Расчет статуса повторных пациентов по платежам (Recall): здоровый уровень стоматологии >= 70%.
+ * Это метрика «повторные пациенты», а не «повторная запись» (R30 MC-2).
  */
-export function getRebookingStatus(percent: number): "critical" | "warning" | "healthy" {
+export function getRepeatPatientsStatus(percent: number): "critical" | "warning" | "healthy" {
 	if (percent < 50) return "critical";
 	if (percent < 70) return "warning";
 	return "healthy";
@@ -226,8 +229,8 @@ export function createEmptyAnalyticsState(period: AnalyticsPeriod = "month"): Cl
 		occupiedMinutes: 0,
 		availableMinutes: 0,
 		totalChairsCount: 0,
-		rebookingRatePercent: 0,
-		rebookingStatus: "critical",
+		repeatPatientsPercent: 0,
+		repeatPatientsStatus: "critical",
 		totalVisitsCount: 0,
 		completedVisitsCount: 0,
 		noShowVisitsCount: 0,
@@ -380,7 +383,7 @@ export async function fetchClinicAnalyticsSSOT(
 				chairHours,
 				averageCheckKopecks: avgKop,
 				averageCheckFormatted: formatKopecksCompactSpacedRu(avgKop),
-				rebookingPercent: readNumProp(d, "rebookingPercent") ?? 0,
+				rebookingRecordPercent: readNumProp(d, "rebookingRecordPercent") ?? 0,
 			};
 		});
 
@@ -439,8 +442,8 @@ export async function fetchClinicAnalyticsSSOT(
 			occupiedMinutes: Number(kpis.totalOccupiedMinutes ?? 0),
 			availableMinutes: Number(kpis.totalAvailableMinutes ?? 0),
 			totalChairsCount: Math.max(1, Number(kpis.totalChairsCount ?? 1)),
-			rebookingRatePercent: repeatPct,
-			rebookingStatus: getRebookingStatus(repeatPct),
+			repeatPatientsPercent: repeatPct,
+			repeatPatientsStatus: getRepeatPatientsStatus(repeatPct),
 			totalVisitsCount: totalVisits,
 			completedVisitsCount: completedVisits,
 			noShowVisitsCount: noShows,
@@ -495,7 +498,7 @@ export function exportAnalyticsToCsv(data: ClinicAnalyticsSSOT, clinicName?: str
 		row(["Выручка кассы (₽):", kopecksToRubles(data.revenueKopecks)]),
 		row(["Средний чек (₽):", kopecksToRubles(data.averageCheckKopecks)]),
 		row(["Загрузка кресел (%):", data.chairOccupancyPercent]),
-		row(["Повторная явка пациентов (%):", data.rebookingRatePercent]),
+		row(["Повторные пациенты (%):", data.repeatPatientsPercent]),
 		row(["Всего визитов:", data.totalVisitsCount]),
 		row(["Завершенных приёмов:", data.completedVisitsCount]),
 		row(["Неявок (No-Show):", data.noShowVisitsCount]),
@@ -524,7 +527,7 @@ export function exportAnalyticsToCsv(data: ClinicAnalyticsSSOT, clinicName?: str
 				d.visitsCount,
 				d.chairHours,
 				kopecksToRubles(d.averageCheckKopecks),
-				d.rebookingPercent,
+				d.rebookingRecordPercent,
 			]),
 		),
 	];

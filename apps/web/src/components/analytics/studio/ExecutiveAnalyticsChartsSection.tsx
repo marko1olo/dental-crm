@@ -132,7 +132,7 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 									<div className="flex items-center gap-3">
 										<span>{doc.visitsCount} визитов ({doc.chairHours}ч)</span>
 										<span className="font-medium text-[var(--primary)]">
-											Повторная явка {doc.rebookingPercent}%
+											Повторная запись {doc.rebookingRecordPercent}%
 										</span>
 									</div>
 								</div>
