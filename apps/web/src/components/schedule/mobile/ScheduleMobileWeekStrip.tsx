@@ -22,7 +22,7 @@ export const ScheduleMobileWeekStrip: React.FC<ScheduleMobileWeekStripProps> = (
       {weekDays.map((day) => (
         <DenteButton
           key={day.dateIso}
-          variant={day.isSelected ? "primary" : "ghost"}
+          variant={day.isSelected ? "secondary" : "ghost"}
           size="sm"
           multiline
           aria-pressed={day.isSelected}

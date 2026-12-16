@@ -461,13 +461,13 @@ export function AppointmentTimeSlotCell({
           data-tour="schedule-slot"
           leftIcon={
             <Plus
-              size={12}
+              size={14}
               className="shrink-0 text-[var(--primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
             />
           }
         >
-          <span className="shrink-0 font-semibold whitespace-nowrap text-[var(--primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-            + {hour} · Записать
+          <span className="shrink-0 text-[13px] font-bold whitespace-nowrap text-[var(--primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            {hour} · Записать
           </span>
         </DenteButton>
       )}

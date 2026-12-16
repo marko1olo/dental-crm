@@ -273,7 +273,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 
 					{/* Procedure / Reason */}
 					{displayMobileReason && (
-						<div className="schedule-mobile-card-row text-[12px] text-[var(--muted)] font-normal truncate min-w-0">
+						<div className="schedule-mobile-card-row schedule-mobile-procedure-text min-w-0">
 							{displayMobileReason}
 						</div>
 					)}

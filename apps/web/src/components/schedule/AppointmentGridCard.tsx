@@ -449,11 +449,11 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 								onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
 								leftSlot={
 									<div
-										className="appointment-card-row-procedure flex items-center gap-1 min-w-0 flex-1 overflow-hidden text-[12px] text-[var(--muted)]"
+										className="appointment-card-row-procedure flex flex-wrap items-center gap-1 min-w-0 flex-1 overflow-hidden text-[12px] text-[var(--muted)]"
 										data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
 									>
 										{procedureLabel && (
-											<span className="font-normal text-[var(--ink-soft,var(--muted))] truncate min-w-0" title={procedureLabel}>
+											<span className="font-normal text-[var(--ink-soft,var(--muted))] break-words min-w-0" title={procedureLabel}>
 												{procedureLabel}
 											</span>
 										)}
@@ -477,7 +477,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 										)}
 										{docObj && (
 											<span
-												className="text-[11.5px] text-[var(--muted)] truncate min-w-0 shrink"
+												className="text-[11.5px] text-[var(--muted)] whitespace-nowrap shrink-0"
 												title={`Врач: ${docObj.fullName}`}
 											>
 												{(procedureLabel || compactTeethBadge || Boolean(a.treatmentPlanId)) ? "· " : ""}

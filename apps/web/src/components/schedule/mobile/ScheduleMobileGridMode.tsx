@@ -207,7 +207,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 													)}
 												</div>
 												{reasonText ? (
-													<div className="schedule-mobile-card-row text-[12px] text-[var(--muted)] leading-snug truncate min-w-0">
+													<div className="schedule-mobile-card-row schedule-mobile-procedure-text min-w-0">
 														{reasonText}
 													</div>
 												) : null}
