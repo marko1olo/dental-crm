@@ -29,7 +29,9 @@ export function mapVisitUiStateToToothDataState(
 		case "pulpitis":
 			return "Pulpitis";
 		case "planned":
-			return "Caries";
+			// Штамп «план имплантации» — не кариес: при закрытии визита в tooth_states
+			// уходит Planned_Implant, а не сфабрикованный диагноз (S33 P1-1).
+			return "Planned_Implant";
 		case "watch":
 		case "idle":
 		default:
