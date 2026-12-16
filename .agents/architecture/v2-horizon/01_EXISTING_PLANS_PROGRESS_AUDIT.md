@@ -26,7 +26,7 @@
 | **`openapi:generate --check`** | 🔴 FAIL | 🔴 FAIL | **🟡 Пересобрать после посадки `H-61` + `H-4` (`H-1`)** | `H-61` добавил `/api/network/lan-ca.{crt,mobileconfig}`; перегенерация после коммита `H-4`. |
 | **Вес `docs/proofs/` и `scripts/`** | `1.76 ГБ` / `1 713` | `1.79 ГБ` / `1 954` | **✅ `scripts/ = 201/205` (`H-2` `3a094ae26b`) / 🔴 `docs/proofs/` ~1.82 ГБ** | `scripts/` зачищен (`-1 753` файла!); вынос `docs/proofs/` в S3 + `.gitignore` (`H-52`/`H-3`) ждёт финала `W12C`. |
 | **Токсичные `.onnx` (`AGPL-3.0`) на диске** | `0` | `0` | **✅ `0` (`check:model-licenses = EXIT 0`)** | Удержано чисто. |
-| **SSOT денег (`8bf`/`8bm`)** | — | не проверено | **🔴 `MINE-45`: `21` файл-клон `formatKopecks*` + float `/ 100` в `money.ts:55-59`** | Консолидация и AST-бан → новая карточка **`H-63`**. |
+| **SSOT денег (`8bf`/`8bm`)** | — | не проверено | **✅ `MINE-45` закрыт (`b588315fba`); было: `21` файл-клон `formatKopecks*` + float `/ 100` в `money.ts:55-59`** | Консолидация и AST-бан → новая карточка **`H-63`**. |
 
 ---
 
@@ -35,7 +35,7 @@
 ### 2.1. Закрытые и Перепроверенные в `HEAD` (`341e5b6d8b`) Контуры (Anti-Paper-Done)
 | Контур | Волны / DDL | Честный статус (`15.12`) | Ключевые коммиты / доказательства | Реальный остаток / вскрытые мины |
 |---|---|---|---|---|
-| **Core Backend & DB PG18** | `W15–W20`, `MINE-36/37/42` (`0341..0346`) | **✅ CORE DONE / 🔴 P0 `MINE-46`** | `342ae9b425` (`H-53`), `bb4a54e09a` (`H-54`), `da193a2d02` (`MINE-37/42`), `6f4148b65e` (`W18`) | **`MINE-46` P0:** добавить глобальный `preSerialization` BigInt-хук в Fastify (устраняет HTTP `500` на `/api/portal/me` & `/treatment-plans`) + починить 4 exposed API-теста (`H-64`). |
+| **Core Backend & DB PG18** | `W15–W20`, `MINE-36/37/42` (`0341..0346`) | **✅ CORE DONE (`MINE-46` закрыт `85d22be040`)** | `342ae9b425` (`H-53`), `bb4a54e09a` (`H-54`), `da193a2d02` (`MINE-37/42`), `6f4148b65e` (`W18`) | **`MINE-46` P0:** добавить глобальный `preSerialization` BigInt-хук в Fastify (устраняет HTTP `500` на `/api/portal/me` & `/treatment-plans`) + починить 4 exposed API-теста (`H-64`). |
 | **Omni-Offline & LAN HTTPS** | `W21`, `HYB-01..05`, `H-61`, `H-62` (`0345`) | **✅ CORE DONE / 🟡 `H-59` + `H-60`** | `bb4a54e09a` (`W21/0345`), `acfec3fdcf` (`H-62`), `fb47388487` (`H-61`), `aab11ed8ac` | `H-59` (`installer/windows/**`) готов на диске (остался 1 фикс `test-source-grep` в `powershell-scripts.test.ts` до Commit #31); `H-60` (Pre-Login UI) на паузе `429`; `H-65..H-68` (бывш. `07B H-47..52`) открыты. |
 | **Backend Monoliths (`W23`)** | `H-17` (`W23-A..F`) | **🟡 PARTIAL (`W23-A..F ✅`, `G/H` пауза)** | `f5a3cb83cf`, `6c2aa58974`, `ab3037a2c6`, `4d693f2a7d`, `857cb52720` | `15` топ-монолитов распилены с `6G`-тестами; `W23-G` (`52909d7b`) и `W23-H` (`20bdd9eb`) на паузе `429`. |
 | **UI Kit 2.0 & Odontogram 3.0** | `W07R..W12B2/D`, `W57A–C`, `H-42`, `H-49 P1+P2`, `H-33` | **🟡 92% DONE** | `65b691fb2b`, `d7ec64b3c7`, `4096f2455c`, `719f262904`, `fdcc208840`, `a1ad8ae33c`, `f36c07a14b` | Остаток: `W12C` (`6bf1d34a` пауза `429`), `H-49 P3` (встраивание в ЛК/карту после `W12C`), `H-12` (`W13+W14`), `8` упавших `radiology/__tests__/*` (`H-64`). |
