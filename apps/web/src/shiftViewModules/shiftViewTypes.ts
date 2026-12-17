@@ -106,21 +106,27 @@ export interface ShiftCloseSummary {
 export type ShiftRecommendedAction = RecommendedAction;
 
 export type ShiftViewProps = {
-	activePatientHasCallablePhone?: boolean;
-	activePatientCallablePhone?: string | null;
-	visibleRecommendedActions?: readonly unknown[];
-	recommendedActionPriorityLabels?: Record<string, string>;
-	staffRoleLabels?: Record<string, string>;
-	dashboard?: Dashboard;
-	forceMobile?: boolean;
+	// S07/8bl: индексная сигнатура `[key: string]: unknown` снесена — она
+	// маскировала несуществующие пропсы и ломала присваиваемость контекста
+	// при exactOptionalPropertyTypes (web-tsc 5 ошибок TS2375/2379/2412 в HEAD).
+	activePatientHasCallablePhone?: boolean | undefined;
+	activePatientCallablePhone?: string | null | undefined;
+	visibleRecommendedActions?:
+		| readonly RecommendedAction[]
+		| undefined;
+	recommendedActionPriorityLabels?: Record<string, string> | undefined;
+	staffRoleLabels?: Record<string, string> | undefined;
+	dashboard?: Dashboard | undefined;
+	forceMobile?: boolean | undefined;
 	activeQueueRole?: unknown;
-	setError?: (err: unknown) => void;
+	setError?: ((err: string | null) => void) | undefined;
 	mostLoadedResource?: unknown;
-	setSelectedPatientId?: (id: string | null) => void;
-	onSelectAppointment?: (appointmentId: string) => void;
-	onUpdateAppointmentStatus?: (appointmentId: string, status: string) => void;
-	selectedWorkspaceRole?: StaffRole | string;
-	[key: string]: unknown;
+	setSelectedPatientId?: ((id: string | null) => void) | undefined;
+	onSelectAppointment?: ((appointmentId: string) => void) | undefined;
+	onUpdateAppointmentStatus?:
+		| ((appointmentId: string, status: string) => void)
+		| undefined;
+	selectedWorkspaceRole?: StaffRole | string | undefined;
 };
 
 export type CockpitPatient = Dashboard["patients"][number];

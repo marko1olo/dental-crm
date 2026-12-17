@@ -25,7 +25,35 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 	const logicContext = useAppLogicContext();
 	// S47/8be: слепой каст слияния снесён. rawProps — переопределения поверх
 	// контекста; компонент читает только поля, которые он реально потребляет.
-	const props: ShiftViewProps = { ...logicContext, ...rawProps };
+	// S07/P0-1: явный pick полей ShiftViewProps из контекста вместо spread —
+	// разлив лишних 1800+ полей с неопциональными | undefined-типами ломал
+	// exactOptionalPropertyTypes (TS2375/2379/2412 на :28/:67/:79/:116/:161).
+	const props: ShiftViewProps = {
+		...(rawProps ?? {}),
+		activePatientHasCallablePhone: logicContext.activePatientHasCallablePhone,
+		activePatientCallablePhone: logicContext.activePatientCallablePhone,
+		visibleRecommendedActions: logicContext.visibleRecommendedActions,
+		// S07/P0-1: bag контекста собирается как Record<string, unknown> —
+		// честный guard вместо каста: метки приоритетов обязаны быть словарём строк.
+		recommendedActionPriorityLabels:
+			typeof logicContext.recommendedActionPriorityLabels === "object" &&
+			logicContext.recommendedActionPriorityLabels !== null &&
+			!Array.isArray(logicContext.recommendedActionPriorityLabels)
+				? Object.fromEntries(
+						Object.entries(logicContext.recommendedActionPriorityLabels).flatMap(
+							([key, value]) =>
+								typeof value === "string" ? [[key, value] as const] : [],
+						),
+					)
+				: undefined,
+		staffRoleLabels: logicContext.staffRoleLabels,
+		dashboard: logicContext.dashboard ?? undefined,
+		activeQueueRole: logicContext.activeQueueRole,
+		setError: logicContext.setError,
+		mostLoadedResource: logicContext.mostLoadedResource,
+		setSelectedPatientId: logicContext.setSelectedPatientId,
+		selectedWorkspaceRole: logicContext.selectedWorkspaceRole,
+	};
 	const { visibleRecommendedActions, recommendedActionPriorityLabels, staffRoleLabels, dashboard, activeQueueRole, setError, mostLoadedResource, setSelectedPatientId, forceMobile } = props;
 	const detectedMobile = useIsMobile(768);
 	const isMobile = forceMobile ?? detectedMobile;
