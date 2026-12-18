@@ -5,6 +5,8 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { auditEvents } from "../../db/schema.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { MessageTemplateEngine } from "../../services/communications/MessageTemplateEngine.js";
 import { renderTemplate } from "../../services/communications/templateEngine/templateRenderer.js";
 import {
@@ -158,6 +160,25 @@ export async function registerOutboxAndCampaignRoutes(app: FastifyInstance) {
 			if (!result.ok) {
 				validationError(reply, [result.reason]);
 				return;
+			}
+			/*
+			 * Выбор правового основания (scope) отправителем — явный параметр,
+			 * и он оставляет след в журнале аудита: по записи видно, кто, кому
+			 * и с каким основанием ставил сообщение. Сбой журнала отправку не
+			 * ломает — сообщение уже поставлено в очередь.
+			 */
+			try {
+				await withTenantWriteCtx(organizationId, (tx) =>
+					tx.insert(auditEvents).values({
+						organizationId,
+						entityType: "communication_outbox",
+						entityId: result.outboxId,
+						action: "OUTBOX_SCOPE_DECLARED",
+						reason: `Отправитель объявил scope «${input.scope}» (интент ${input.intent}, канал ${input.channel}, пациент ${input.patientId ?? "не указан"}).`,
+					}),
+				);
+			} catch {
+				// Журнал недоступен — отправка важнее записи о ней.
 			}
 			reply.code(result.duplicate ? 200 : 201);
 			return {

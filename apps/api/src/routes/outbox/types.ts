@@ -72,7 +72,13 @@ export const enqueueSchema = z.object({
 	patientId: z.string().uuid().nullable().optional(),
 	channel: deliverableChannelSchema,
 	intent: intentSchema.default("general"),
-	scope: scopeSchema.default("service"),
+	/*
+	 * Дефолт — самый ограничительный (152-ФЗ / ФЗ-38 ст. 18): отправитель,
+	 * не объявивший правовое основание, получает маркетинговый режим, где без
+	 * согласия пациента постановка будет отвергнута. Служебное основание —
+	 * всегда явный выбор отправителя, и он записывается в журнал аудита.
+	 */
+	scope: scopeSchema.default("marketing"),
 	templateId: z.string().uuid().nullable().optional(),
 	/** Значения переменных, если отправка идёт по шаблону. */
 	values: z.record(z.union([z.string(), z.number()])).default({}),
