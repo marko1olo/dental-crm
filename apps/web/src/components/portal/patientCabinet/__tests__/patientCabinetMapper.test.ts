@@ -139,4 +139,43 @@ describe("patientCabinetMapper (6G Runtime Boundary Validation)", () => {
 		assert.equal(result.prescriptions, undefined);
 		assert.deepEqual(result.invoices, []);
 	});
+
+	it("копейки: *Kopecks приоритетнее *Rub, progress по копейкам без округления до рубля", () => {
+		const result = mapServerPortalMeToCabinetData({
+			patient: {},
+			plans: [
+				{
+					id: "plan-kop",
+					totalPriceKopecks: 12000050,
+					paidCostRub: 60000.25,
+					status: "in_progress",
+					stages: [{ id: "st-kop", costKopecks: 3000025, status: "planned" }],
+				},
+			],
+			invoices: [
+				{
+					id: "inv-kop",
+					status: "partially_paid",
+					totalPriceKopecks: "1500050",
+					paidAmountKopecks: 500025,
+					items: [{ id: "it-kop", qty: 3, priceKopecks: 100010, totalRub: 3000.3 }],
+				},
+			],
+			documents: [
+				{ id: "doc-kop", kind: "contract", title: "Договор", status: "issued", totalAmountKopecks: 5000050 },
+			],
+		});
+
+		assert.equal(result.treatmentPlans[0]?.totalCostRub, 120000.5);
+		assert.equal(result.treatmentPlans[0]?.paidCostRub, 60000.25);
+		assert.equal(result.treatmentPlans[0]?.remainingDueRub, 60000.25);
+		assert.equal(result.treatmentPlans[0]?.progressPercent, 50);
+		assert.equal(result.treatmentPlans[0]?.stages[0]?.costRub, 30000.25);
+		assert.equal(result.invoices[0]?.totalAmountRub, 15000.5);
+		assert.equal(result.invoices[0]?.paidAmountRub, 5000.25);
+		assert.equal(result.invoices[0]?.remainingAmountRub, 10000.25);
+		assert.equal(result.invoices[0]?.items[0]?.priceRub, 1000.1);
+		assert.equal(result.invoices[0]?.items[0]?.totalRub, 3000.3);
+		assert.equal(result.documents?.[0]?.totalAmountRub, 50000.5);
+	});
 });
