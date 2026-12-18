@@ -2,6 +2,7 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { Menu, Moon, Sun, X } from "../components/Icons";
 import { NAV_LINKS } from "../data/siteCatalog";
+import { SITE_URL } from "../lib/siteConfig";
 
 export interface BaseLayoutProps {
 	readonly title: string;
@@ -89,7 +90,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 	jsonLd,
 	children,
 }) => {
-	const canonicalUrl = `https://dentecrm.ru${canonicalPath === "/" ? "" : canonicalPath}`;
+	const canonicalUrl = `${SITE_URL}${canonicalPath === "/" ? "" : canonicalPath}`;
 
 	return (
 		<html lang="ru" data-theme="light">
@@ -99,9 +100,16 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 				<title>{title}</title>
 				<meta name="description" content={description} />
 				<link rel="canonical" href={canonicalUrl} />
+				<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 				<meta property="og:title" content={title} />
 				<meta property="og:description" content={description} />
 				<meta property="og:type" content="website" />
+				<meta property="og:url" content={canonicalUrl} />
+				<meta property="og:image" content={`${SITE_URL}/og-cover.jpg`} />
+				<meta name="twitter:card" content="summary_large_image" />
+				<meta name="twitter:title" content={title} />
+				<meta name="twitter:description" content={description} />
+				<meta name="twitter:image" content={`${SITE_URL}/og-cover.jpg`} />
 				<link rel="stylesheet" href={cssHref} />
 				{jsonLd && (
 					<script

@@ -114,12 +114,30 @@ export const TARIFF_PLANS: readonly TariffPlanDef[] = [
 ] as const;
 
 export const COMPETITOR_TCO_DEFAULTS = {
+	dentalProBaseMinMonthlyKopecks: rublesToKopecks(8_892),
 	dentalProBaseMonthlyKopecks: rublesToKopecks(13_180),
 	dentalProOnboardingOnceKopecks: rublesToKopecks(40_000),
 	dentalProAiImagingMonthlyKopecks: rublesToKopecks(17_000),
 	dentalProAiCallsMonthlyKopecks: rublesToKopecks(10_900),
+	competitorWhiteLabelAppMinMonthlyKopecks: rublesToKopecks(5_000),
 	competitorWhiteLabelAppMonthlyKopecks: rublesToKopecks(10_000),
+	competitorWhiteLabelAppMaxMonthlyKopecks: rublesToKopecks(15_000),
 } as const;
+
+/** Диапазон цен конкурента единой строкой («8 892 – 13 180 ₽»), чтобы не плодить литералы. */
+export function formatCompetitorPriceRange(minKopecks: Kopecks, maxKopecks: Kopecks): string {
+	return `${formatWebsiteRubles(minKopecks)} – ${formatWebsiteRubles(maxKopecks)}`;
+}
+
+/** Подпись кнопки периода: скидка за 12 месяцев считается из сетки, а не прибита гвоздями. */
+export function getBillingPeriodLabel(plan: TariffPlanDef, months: BillingPeriodMonths): string {
+	if (months === 1) return "1 мес";
+	if (months === 6) return "6 мес (-10%)";
+	const monthly = Number(plan.monthlyPriceKopecks);
+	const annual = Number(plan.annualMonthlyPriceKopecks);
+	const discountPercent = monthly > 0 ? Math.floor(((monthly - annual) / monthly) * 100) : 0;
+	return `12 мес (-${discountPercent}%)`;
+}
 
 export interface TariffQuoteResult {
 	readonly tariffCode: TariffCode;
@@ -131,7 +149,6 @@ export interface TariffQuoteResult {
 	readonly totalBeforeDiscountKopecks: Kopecks;
 	readonly periodDiscountKopecks: Kopecks;
 	readonly totalPayableKopecks: Kopecks;
-	readonly trialBonusDiscountApplied: boolean;
 	readonly formattedMonthly: string;
 	readonly formattedTotal: string;
 }
@@ -153,7 +170,6 @@ export function calculateTariffQuote(params: {
 	readonly tariffCode: TariffCode;
 	readonly chairsCount: number;
 	readonly periodMonths: BillingPeriodMonths;
-	readonly applyTrialQuickPayDiscount?: boolean | undefined;
 }): TariffQuoteResult {
 	const plan = getTariffPlan(params.tariffCode);
 	const clampedChairs = Math.max(1, Math.min(200, Math.round(params.chairsCount)));
@@ -170,7 +186,6 @@ export function calculateTariffQuote(params: {
 			totalBeforeDiscountKopecks: zero,
 			periodDiscountKopecks: zero,
 			totalPayableKopecks: zero,
-			trialBonusDiscountApplied: false,
 			formattedMonthly: formatWebsiteRubles(zero),
 			formattedTotal: formatWebsiteRubles(zero),
 		};
@@ -193,14 +208,6 @@ export function calculateTariffQuote(params: {
 		rawTotal = kopecksSub(rawTotal, tenPct);
 	}
 
-	let trialBonusDiscountApplied = false;
-	if (params.applyTrialQuickPayDiscount && params.periodMonths === 12) {
-		// HELLO30-style self-serve nudge: extra 10% on top of annual when paying during 7-day trial
-		const bonus = percentageOfKopecks(rawTotal, basisPointsFromPercent(10));
-		rawTotal = kopecksSub(rawTotal, bonus);
-		trialBonusDiscountApplied = true;
-	}
-
 	const periodDiscount = toExactKopecks(Math.max(0, totalBeforeDiscount - rawTotal));
 	const finalMonthly = kopecksMul(rawTotal, 1 / params.periodMonths);
 
@@ -214,7 +221,6 @@ export function calculateTariffQuote(params: {
 		totalBeforeDiscountKopecks: totalBeforeDiscount,
 		periodDiscountKopecks: periodDiscount,
 		totalPayableKopecks: rawTotal,
-		trialBonusDiscountApplied,
 		formattedMonthly: formatWebsiteRubles(finalMonthly),
 		formattedTotal: formatWebsiteRubles(rawTotal),
 	};
