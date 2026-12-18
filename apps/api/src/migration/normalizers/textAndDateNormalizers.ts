@@ -475,9 +475,6 @@ function clinicLocalToUtc(value: NormalizedDateTime, timeZone: string): Date {
 	}
 }
 
-/** Часовой пояс по умолчанию, если у клиники он не задан. */
-const _DEFAULT_CLINIC_TIME_ZONE = "Europe/Moscow";
-
 /**
  * Строковое представление даты со временем для хранения в стейджинге.
  *

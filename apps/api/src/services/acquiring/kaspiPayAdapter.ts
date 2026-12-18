@@ -163,12 +163,20 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 		);
 		const amountKztDecimal = formatKopecksDecimalString(input.amountKopecks);
 
+		// Kaspi Pay принимает только KZT: чужая валюта — конфигурационная ошибка
+		// клиники, а не тихий passthrough (иначе RUB-домен ушёл бы в KZ-шлюз).
+		if (input.currencyCode !== "KZT") {
+			throw new AcquiringConfigError(
+				"kaspi",
+				`Kaspi Pay принимает только KZT, получено: ${input.currencyCode}.`,
+			);
+		}
 		const payload: Record<string, unknown> = {
 			merchantId: this.config.merchantId.trim(),
 			externalOrderId: input.orderNumber,
 			amountTiyn,
 			amountKzt: amountKztDecimal,
-			currency: input.currencyCode === "KZT" ? "KZT" : input.currencyCode,
+			currency: "KZT",
 			description: input.description.slice(0, 140),
 			returnUrl: input.returnUrl,
 			metadata: {
