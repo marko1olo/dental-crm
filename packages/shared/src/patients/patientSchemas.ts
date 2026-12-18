@@ -346,6 +346,13 @@ export const createPatientSchema = z.object({
 		.optional(),
 	snils: z.string().trim().max(32).nullable().optional(),
 	allowDuplicate: z.boolean().optional(),
+	/**
+	 * Флаг экстренного/первичного приёма (МАНДАТ 8e/8n). Только для серверной
+	 * enforce обязательных полей: экстренный интейк не блокируется тумблерами
+	 * (зеркалит клиентское исключение в evaluatePatientFieldRequirements).
+	 * Zod-only: в БД не пишется, drizzle-миграция не требуется.
+	 */
+	isEmergencyOrPrimary: z.boolean().optional(),
 }).strict();
 
 export type CreatePatientInput = z.infer<typeof createPatientSchema>;

@@ -2,7 +2,9 @@ import {
 	createPatientSchema,
 	patientSchema,
 	updatePatientSchema,
+	evaluatePatientFieldRequirements,
 } from "@dental/shared";
+import { fetchPatientFieldRequirementsFromDb } from "../marketingModules/marketingCampaignCrudHandlers.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "drizzle-orm";
 import {
@@ -408,6 +410,44 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			return reply.code(400).send({
 				error: "PatientValidationError",
 				message: patientCreateValidationMessage,
+			});
+		}
+
+		// R34 FR-1: серверное применение настроек обязательности полей пациента.
+		// Тумблеры админа (requireSnils/requireBirthDate/...) теперь применяются
+		// при СОЗДАНИИ карточки: незаполненное обязательное поле = 422 с перечнем.
+		// Обновление (PUT/PATCH) сознательно не enforce'ится: у легитимных старых
+		// записей обязательного поля может не быть — редактирование не должно
+		// требовать его дозаполнения (иначе DDoS по существующей картотеке).
+		// Исключения зеркалят клиентскую валидацию (SSOT — evaluatePatientFieldRequirements):
+		// анонимные карты и экстренный приём (МАНДАТ 8e/8n) не блокируются.
+		const adminProfile = input.administrativeProfile ?? null;
+		const requirementsEvaluation = evaluatePatientFieldRequirements(
+			{
+				fullName: input.fullName,
+				phone: input.phone,
+				advertisingSource:
+					typeof adminProfile?.advertisingSource === "string"
+						? adminProfile.advertisingSource
+						: (typeof adminProfile?.leadSource === "string" ? adminProfile.leadSource : null),
+				snils: input.snils ?? adminProfile?.snils ?? null,
+				birthDate: input.birthDate ?? null,
+				identityDocument: adminProfile?.identityDocument ?? null,
+				isAnonymous: input.isAnonymous || adminProfile?.isAnonymous === true,
+				isEmergencyOrPrimary: input.isEmergencyOrPrimary === true,
+			},
+			await fetchPatientFieldRequirementsFromDb(orgId),
+		);
+		if (!requirementsEvaluation.satisfied) {
+			const labels = requirementsEvaluation.violations.map((v) => `«${v.label}»`);
+			return reply.code(422).send({
+				error: "PatientFieldRequirementsViolation",
+				message: `Не заполнены обязательные поля карточки пациента: ${labels.join(", ")}. Заполните их или измените настройки обязательности полей.`,
+				missingRequired: requirementsEvaluation.violations.map((v) => ({
+					field: v.requirementKey,
+					label: v.label,
+					message: v.message,
+				})),
 			});
 		}
 
