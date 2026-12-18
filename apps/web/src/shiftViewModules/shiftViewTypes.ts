@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from "react";
 import type { Dashboard, RecommendedAction, StaffRole } from "@dental/shared";
 import type {
 	ShiftVisitAppointment,
@@ -108,13 +109,13 @@ export type ShiftRecommendedAction = RecommendedAction;
 export type ShiftViewProps = {
 	activePatientHasCallablePhone?: boolean;
 	activePatientCallablePhone?: string | null;
-	visibleRecommendedActions?: readonly unknown[];
+	visibleRecommendedActions?: readonly RecommendedAction[];
 	recommendedActionPriorityLabels?: Record<string, string>;
 	staffRoleLabels?: Record<string, string>;
-	dashboard?: Dashboard;
+	dashboard?: Dashboard | null | undefined;
 	forceMobile?: boolean;
 	activeQueueRole?: unknown;
-	setError?: (err: unknown) => void;
+	setError?: Dispatch<SetStateAction<string | null>> | undefined;
 	mostLoadedResource?: unknown;
 	setSelectedPatientId?: (id: string | null) => void;
 	onSelectAppointment?: (appointmentId: string) => void;

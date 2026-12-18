@@ -22,7 +22,7 @@ export const DEFAULT_MAX_SHIFT_DURATION_MS = DEFAULT_MAX_SHIFT_DURATION_HOURS * 
 export const SHIFT_START_TIME_KEY = "dente_doctor_shift_start_time";
 
 export interface UseShiftViewControllerOptions {
-	dashboard?: Dashboard;
+	dashboard?: Dashboard | undefined;
 	inChairAppointment: unknown;
 	staffById: Map<string, unknown>;
 	shiftStats: ShiftViewStats;
