@@ -26,7 +26,11 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 	// S47/8be: слепой каст слияния снесён. rawProps — переопределения поверх
 	// контекста; компонент читает только поля, которые он реально потребляет.
 	const props: ShiftViewProps = { ...logicContext, ...rawProps };
-	const { visibleRecommendedActions, recommendedActionPriorityLabels, staffRoleLabels, dashboard, activeQueueRole, setError, mostLoadedResource, setSelectedPatientId, forceMobile } = props;
+	const { visibleRecommendedActions, recommendedActionPriorityLabels, staffRoleLabels, activeQueueRole, setError, mostLoadedResource, setSelectedPatientId, forceMobile } = props;
+	// S47/F14: стор держит Dashboard | null; ниже — хуки и пропсы с
+	// Dashboard | undefined. Нормализация null → undefined без смены поведения:
+	// оба значения falsy и согласованы во всех downstream-проверках.
+	const dashboard = props.dashboard ?? undefined;
 	const detectedMobile = useIsMobile(768);
 	const isMobile = forceMobile ?? detectedMobile;
 	const userRole = props.selectedWorkspaceRole || "doctor";

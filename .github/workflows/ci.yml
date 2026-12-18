@@ -113,17 +113,19 @@ jobs:
       - name: Сборка @dental/shared
         run: npm run build -w @dental/shared
 
-      # 6 стадий. Признак полного прогона — 6 вхождений '> @dental'; если
+      # 9 стадий. Признак полного прогона — 9 вхождений '> @dental'; если
       # цепочка порвётся на середине, npm вернёт ненулевой код, но точное число
       # стадий печатается в лог, чтобы усечённый прогон был виден глазами.
-      - name: typecheck (6 стадий)
+      # F14: +3 стадии (control-plane build+typecheck, cloud-relay typecheck) —
+      # без гейта эти пакеты копили фантомный долг из-за невыполненного build.
+      - name: typecheck (9 стадий)
         run: |
           set -o pipefail
           npm run typecheck 2>&1 | tee /tmp/typecheck.log
           stages=$(grep -c '^> @dental' /tmp/typecheck.log || true)
-          echo "стадий пройдено: ${stages} (ожидается 6)"
-          if [ "${stages}" -lt 6 ]; then
-            echo "::error::typecheck прошёл ${stages} стадий из 6 — цепочка порвалась"
+          echo "стадий пройдено: ${stages} (ожидается 9)"
+          if [ "${stages}" -lt 9 ]; then
+            echo "::error::typecheck прошёл ${stages} стадий из 9 — цепочка порвалась"
             exit 1
           fi
 

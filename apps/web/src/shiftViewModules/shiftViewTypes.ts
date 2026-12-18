@@ -105,21 +105,29 @@ export interface ShiftCloseSummary {
 
 export type ShiftRecommendedAction = RecommendedAction;
 
+// S47/F14: канонический тип setError — это state-setter контекста
+// (Dispatch<SetStateAction<string | null>>). Ложная декларация
+// (err: unknown) => void была несовместима по контравариантности:
+// реальный сеттер не принимает unknown.
+export type ShiftViewSetError = (val: string | null | ((prev: string | null) => string | null)) => void;
+
 export type ShiftViewProps = {
-	activePatientHasCallablePhone?: boolean;
-	activePatientCallablePhone?: string | null;
-	visibleRecommendedActions?: readonly unknown[];
-	recommendedActionPriorityLabels?: Record<string, string>;
-	staffRoleLabels?: Record<string, string>;
-	dashboard?: Dashboard;
-	forceMobile?: boolean;
+	// S47/F14: exactOptionalPropertyTypes — опциональные пропсы допускают
+	// явный undefined из спредов контекста (канон паттерна ShiftViewStats).
+	activePatientHasCallablePhone?: boolean | undefined;
+	activePatientCallablePhone?: string | null | undefined;
+	visibleRecommendedActions?: readonly RecommendedAction[] | undefined;
+	recommendedActionPriorityLabels?: Record<string, string> | undefined;
+	staffRoleLabels?: Record<string, string> | undefined;
+	dashboard?: Dashboard | null | undefined;
+	forceMobile?: boolean | undefined;
 	activeQueueRole?: unknown;
-	setError?: (err: unknown) => void;
+	setError?: ShiftViewSetError | undefined;
 	mostLoadedResource?: unknown;
-	setSelectedPatientId?: (id: string | null) => void;
-	onSelectAppointment?: (appointmentId: string) => void;
-	onUpdateAppointmentStatus?: (appointmentId: string, status: string) => void;
-	selectedWorkspaceRole?: StaffRole | string;
+	setSelectedPatientId?: ((id: string | null) => void) | undefined;
+	onSelectAppointment?: ((appointmentId: string) => void) | undefined;
+	onUpdateAppointmentStatus?: ((appointmentId: string, status: string) => void) | undefined;
+	selectedWorkspaceRole?: StaffRole | string | undefined;
 	[key: string]: unknown;
 };
 
