@@ -9,6 +9,17 @@ import {
 	visits,
 } from "../../../db/schema.js";
 
+/**
+ * Человекочитаемая специализация врача для макроса {doctor_role}.
+ * Одна точка правки для всех потребителей словаря шаблонов.
+ */
+export function doctorRoleLabel(role: string): string {
+	if (role === "doctor") return "Врач-стоматолог";
+	if (role === "hygienist") return "Гигиенист";
+	if (role === "surgeon") return "Хирург-имплантолог";
+	return role;
+}
+
 async function resolveContextVariablesWithTx(
 	tx: TenantDb,
 	organizationId: string,
@@ -88,16 +99,7 @@ async function resolveContextVariablesWithTx(
 					)
 					.limit(1);
 				if (doc?.fullName) ctx.doctor_name = doc.fullName;
-				if (doc?.role) {
-					ctx.doctor_role =
-						doc.role === "doctor"
-							? "Врач-стоматолог"
-							: doc.role === "hygienist"
-								? "Гигиенист"
-								: doc.role === "surgeon"
-									? "Хирург-имплантолог"
-									: doc.role;
-				}
+				if (doc?.role) ctx.doctor_role = doctorRoleLabel(doc.role);
 			}
 			if (appointment.chairId) {
 				const [chair] = await tx

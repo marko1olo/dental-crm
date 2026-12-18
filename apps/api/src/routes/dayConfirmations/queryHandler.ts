@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { appointmentActionCodes } from "../../db/communicationsSchema.js";
 import { withSavepoint } from "../../db/rls.js";
+import { FALLBACK_COMMUNICATION_TIMEZONE } from "../../services/communications/dispatch/types.js";
 import {
 	appointments,
 	clinics,
@@ -43,7 +44,10 @@ export function registerDayConfirmationQueryRoute(app: FastifyInstance): void {
 				.from(clinics)
 				.where(eq(clinics.organizationId, organizationId))
 				.limit(1);
-			const timeZone = clinic?.timezone ?? "Europe/Moscow";
+			// Фолбэк часового пояса — только канонический
+			// FALLBACK_COMMUNICATION_TIMEZONE (P1-2), а не чужой «Europe/Moscow».
+			const timeZone =
+				clinic?.timezone?.trim() || FALLBACK_COMMUNICATION_TIMEZONE;
 
 			const date =
 				parsed.data.date ??

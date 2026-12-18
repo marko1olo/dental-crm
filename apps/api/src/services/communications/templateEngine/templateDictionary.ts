@@ -1,3 +1,6 @@
+import { MACRO_KEY_ALIASES } from "./macroAliases.js";
+
+
 export type TemplateVariableDefinition = {
 	/** Имя внутри фигурных скобок: `{patient}`. */
 	readonly key: string;
@@ -15,6 +18,13 @@ export type TemplateVariableDefinition = {
 export const communicationTemplateVariables: readonly TemplateVariableDefinition[] =
 	[
 		{ key: "patient", label: "Имя пациента", example: "Марина Петровна", phi: false },
+		{ key: "patient_name", label: "Имя пациента", example: "Марина Петровна", phi: false },
+		{
+			key: "patient_first_name",
+			label: "Имя пациента (только имя)",
+			example: "Марина",
+			phi: false,
+		},
 		{
 			key: "patientFullName",
 			label: "Пациент полностью",
@@ -22,15 +32,24 @@ export const communicationTemplateVariables: readonly TemplateVariableDefinition
 			phi: false,
 		},
 		{ key: "clinic", label: "Название клиники", example: "Клиника на Ленина", phi: false },
+		{ key: "clinic_name", label: "Название клиники", example: "Клиника на Ленина", phi: false },
 		{ key: "clinicPhone", label: "Телефон клиники", example: "+7 495 000-00-00", phi: false },
+		{ key: "clinic_phone", label: "Телефон клиники", example: "+7 495 000-00-00", phi: false },
 		{ key: "clinicAddress", label: "Адрес клиники", example: "Москва, ул. Ленина, 1", phi: false },
+		{ key: "clinic_address", label: "Адрес клиники", example: "Москва, ул. Ленина, 1", phi: false },
 		{ key: "date", label: "Дата приёма", example: "12 августа", phi: false },
+		{ key: "appointment_date", label: "Дата приёма", example: "12 августа", phi: false },
 		{ key: "time", label: "Время приёма", example: "14:30", phi: false },
+		{ key: "appointment_time", label: "Время приёма", example: "14:30", phi: false },
 		{ key: "weekday", label: "День недели", example: "вторник", phi: false },
 		{ key: "doctor", label: "Врач", example: "Иванов И. И.", phi: false },
+		{ key: "doctor_name", label: "Врач", example: "Иванов И. И.", phi: false },
+		{ key: "doctor_role", label: "Специализация врача", example: "Стоматолог-терапевт", phi: false },
 		{ key: "amount", label: "Сумма", example: "12 400 ₽", phi: false },
+		{ key: "total_amount_rub", label: "Сумма", example: "12 400 ₽", phi: false },
 		{ key: "balance", label: "Остаток по счёту", example: "3 200 ₽", phi: false },
 		{ key: "link", label: "Ссылка", example: "https://clinic.example/portal", phi: false },
+		{ key: "portal_link", label: "Личный кабинет / Подтверждение визита", example: "https://clinic.example/c/ab12", phi: false },
 		{
 			key: "confirmLink",
 			label: "Ссылка подтверждения приёма",
@@ -51,6 +70,7 @@ export const communicationTemplateVariables: readonly TemplateVariableDefinition
 		},
 		{ key: "cabinet", label: "Кабинет / номер кресла", example: "Кабинет 1", phi: false },
 		{ key: "chair", label: "Кресло / кабинет", example: "Кресло 1", phi: false },
+		{ key: "chair_number", label: "Кабинет / Кресло", example: "Кабинет 1", phi: false },
 		{ key: "reviewLink", label: "Ссылка на отзыв", example: "https://clinic.example/review", phi: false },
 		{ key: "procedure", label: "Процедура", example: "лечение кариеса", phi: true },
 		{ key: "tooth", label: "Зуб", example: "2.6", phi: true },
@@ -120,8 +140,18 @@ export function validateTemplateBody(
 	options: ValidateTemplateBodyOptions = {},
 ): TemplateValidationResult {
 	const variables = extractTemplateVariables(body);
+	// Переменная известна, если она есть в справочнике или её каноническая
+	// форма (по единому справочнику алиасов) есть в справочнике: иначе сеянные
+	// шаблоны с {patient_name} отбраковывались как «неизвестные».
+	const canonicalKeyOf = (key: string): string | undefined =>
+		MACRO_KEY_ALIASES[key.toLowerCase()];
+	const isKnownVariable = (key: string): boolean => {
+		if (templateVariableByKey.has(key)) return true;
+		const canonical = canonicalKeyOf(key);
+		return canonical !== undefined && templateVariableByKey.has(canonical);
+	};
 	const unknownVariables = variables.filter(
-		(key) => !templateVariableByKey.has(key),
+		(key) => !isKnownVariable(key),
 	);
 	const phiVariables = variables.filter(
 		(key) => templateVariableByKey.get(key)?.phi === true,

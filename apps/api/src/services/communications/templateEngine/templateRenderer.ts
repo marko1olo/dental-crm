@@ -114,12 +114,34 @@ export function renderTemplateSync(
 	const missingVariables: string[] = [];
 	const usedVariables: string[] = [];
 
+	// Единый справочник алиасов: значение, переданное под коротким ключом
+	// ({patient}, {date}), доступно и под канонической формой ({patient_name},
+	// {appointment_date}) — иначе сеянные шаблоны не рендерились синхронно.
+	const canonicalValues: Record<
+		string,
+		string | number | null | undefined
+	> = { ...values };
+	for (const [key, value] of Object.entries(values)) {
+		if (typeof value !== "string" && typeof value !== "number") continue;
+		const canonical = MACRO_KEY_ALIASES[key.toLowerCase()];
+		if (canonical && canonicalValues[canonical] === undefined) {
+			canonicalValues[canonical] = value;
+		}
+	}
+
 	const rendered = body.replace(PLACEHOLDER_PATTERN, (match, key?: string) => {
 		if (match === "{{") return "{";
 		if (match === "}}") return "}";
 		if (!key) return match;
 
-		const value = values[key];
+		const direct = canonicalValues[key];
+		const canonical = MACRO_KEY_ALIASES[key.toLowerCase()];
+		const value =
+			direct !== undefined
+				? direct
+				: canonical !== undefined
+					? canonicalValues[canonical]
+					: undefined;
 		if ((typeof value !== "string" && typeof value !== "number") || isEmptyValue(value)) {
 			if (options.allowEmptyValues === true) {
 				return templateVariableByKey.get(key)?.example ?? `{${key}}`;
