@@ -10,7 +10,7 @@ import {
 import { showToast } from "../../GlobalToast";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSwitch } from "../../ui";
 
 export function PatientFieldRequirementsSettings() {
 	const [requirements, setRequirements] = useState<PatientFieldRequirements>(() => loadPatientFieldRequirements());
@@ -185,16 +185,13 @@ export function PatientFieldRequirementsSettings() {
 							</div>
 							<p className="text-xs text-[var(--ink-muted)] m-0">{f.desc}</p>
 						</div>
-						<label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-							<input
-								type="checkbox"
-								checked={Boolean(requirements[f.key])}
-								onChange={() => handleToggle(f.key)}
-								className="sr-only peer"
-								data-testid={`toggle-${f.key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`}
-							/>
-							<div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--primary)]" />
-						</label>
+						<DenteSwitch
+							checked={Boolean(requirements[f.key])}
+							onCheckedChange={() => handleToggle(f.key)}
+							ariaLabel={f.label}
+							testId={`toggle-${f.key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`}
+							className="shrink-0 mt-1"
+						/>
 					</div>
 				))}
 			</div>

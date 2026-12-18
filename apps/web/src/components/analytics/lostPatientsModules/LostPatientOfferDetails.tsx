@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteTextarea } from "../../ui/DenteTextarea";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import type { PersonalizedOfferResult } from "../analyticsWidgetData.js";
 import type { LostPatientRow } from "./lostPatientTypes";
@@ -42,7 +43,7 @@ export function LostPatientOfferDetails({
 				>
 					Текст сообщения (по согласию пациента):
 				</label>
-				<textarea
+				<DenteTextarea
 					id="offer-message-textarea"
 					rows={4}
 					readOnly

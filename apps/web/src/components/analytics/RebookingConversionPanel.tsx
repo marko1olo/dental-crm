@@ -31,6 +31,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteCheckbox,
 	DenteEmptyState,
 	DenteSegmented,
 	DenteVirtualTable,
@@ -264,18 +265,12 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				/>
 
 				<div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-					<label
+					<DenteCheckbox
+						label="Соло-практика"
+						checked={isSoloDoctor}
+						onChange={(e) => setIsSoloDoctor(e.target.checked)}
 						className="inline-flex items-center gap-2 px-2.5 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] cursor-pointer select-none"
-						title="В соло-режиме (1–2 кресла) 100% повторных записей атрибутируются врачу"
-					>
-						<input
-							type="checkbox"
-							checked={isSoloDoctor}
-							onChange={(e) => setIsSoloDoctor(e.target.checked)}
-							className="rounded border-[var(--line)] text-[var(--primary)] focus:ring-0 cursor-pointer"
-						/>
-						<span className="font-medium">Соло-практика</span>
-					</label>
+					/>
 
 					<DenteButton
 						variant="secondary"
