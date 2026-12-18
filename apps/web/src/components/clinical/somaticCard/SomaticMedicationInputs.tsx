@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 import type { PatientClinicalSafetyProfile } from "../../patients/safetyMath";
+import { DenteInput } from "../../ui";
 
 export interface SomaticMedicationInputsProps {
 	readonly profile: PatientClinicalSafetyProfile;
@@ -27,7 +28,7 @@ export const SomaticMedicationInputs: React.FC<SomaticMedicationInputsProps> = (
 					>
 						Препарат антикоагулянта и МНО (INR):
 					</label>
-					<input
+					<DenteInput
 						id={anticoagulantInputId}
 						type="text"
 						value={profile.anticoagulantName || ""}
@@ -35,7 +36,7 @@ export const SomaticMedicationInputs: React.FC<SomaticMedicationInputsProps> = (
 							setProfile((prev) => ({ ...prev, anticoagulantName: e.target.value }))
 						}
 						placeholder="Варфарин (МНО 2.1), Ксарелто 20 мг..."
-						className="min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 px-3 sm:px-2.5 text-sm sm:text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+						containerClassName="min-w-0"
 					/>
 				</div>
 			)}
@@ -47,7 +48,7 @@ export const SomaticMedicationInputs: React.FC<SomaticMedicationInputsProps> = (
 					>
 						Препарат бисфосфонатов (MRONJ):
 					</label>
-					<input
+					<DenteInput
 						id={bisphosphonateInputId}
 						type="text"
 						value={profile.bisphosphonateName || ""}
@@ -55,7 +56,7 @@ export const SomaticMedicationInputs: React.FC<SomaticMedicationInputsProps> = (
 							setProfile((prev) => ({ ...prev, bisphosphonateName: e.target.value }))
 						}
 						placeholder="Акласта 5 мг, Пролиа, Фосамакс..."
-						className="min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 px-3 sm:px-2.5 text-sm sm:text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+						containerClassName="min-w-0"
 					/>
 				</div>
 			)}
