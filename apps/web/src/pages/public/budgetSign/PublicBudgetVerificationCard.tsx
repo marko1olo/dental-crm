@@ -1,6 +1,7 @@
 import React from "react";
 import { Lock, AlertTriangle } from "lucide-react";
 import { DenteButton } from "../../../components/ui/DenteButton";
+import { DenteInput } from "../../../components/ui/DenteInput";
 import { useClinicBranding } from "../../../providers/ClinicBrandingProvider";
 import type { PublicBudgetPayload } from "./types";
 
@@ -71,7 +72,7 @@ export const PublicBudgetVerificationCard: React.FC<PublicBudgetVerificationCard
 						<label htmlFor="budget-verify-code" className="sr-only">
 							Код подтверждения (4 цифры)
 						</label>
-						<input
+						<DenteInput
 							id="budget-verify-code"
 							type="tel"
 							inputMode="numeric"
@@ -79,7 +80,7 @@ export const PublicBudgetVerificationCard: React.FC<PublicBudgetVerificationCard
 							value={codeInput}
 							onChange={(e) => onCodeInputChange(e.target.value.replace(/\D/g, "").slice(0, 4))}
 							placeholder="••••"
-							className="w-full text-center text-2xl tracking-[0.6em] font-mono font-bold py-3.5 px-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary,var(--primary))]"
+							className="w-full h-14 min-h-[56px] text-center text-2xl tracking-[0.6em] font-mono font-bold py-3.5 px-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary,var(--primary))]"
 						/>
 					</div>
 

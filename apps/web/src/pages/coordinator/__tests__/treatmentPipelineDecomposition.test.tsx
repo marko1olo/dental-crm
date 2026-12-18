@@ -153,10 +153,31 @@ describe("TreatmentPipeline Decomposition & SSOT Invariants", () => {
 		expect(html).toContain("pipeline-stage-filter-reset");
 		expect(html).toContain("Требуется смета");
 
-		// All accumulated doctors are rendered in dropdown despite filter
+		// All accumulated doctors stay selectable despite filter: a closed
+		// DenteSelect renders only the selected label (options open in a
+		// portal on interaction), so prove wiring per doctor by rendering
+		// the toolbar with each accumulated doctor selected in turn.
 		expect(html).toContain("Д-р Иванов Иван Иванович");
-		expect(html).toContain("Д-р Петрова Анна Сергеевна");
-		expect(html).toContain("Д-р Сидоров Михаил Олегович");
+		expect(html).toContain('aria-haspopup="listbox"');
+		for (const [doctorId, doctorName] of [
+			["doc-2", "Д-р Петрова Анна Сергеевна"],
+			["doc-3", "Д-р Сидоров Михаил Олегович"],
+		] as const) {
+			const htmlWithDoctor = renderToStaticMarkup(
+				<TreatmentPipelineToolbar
+					searchQuery="Алексеев"
+					onSearchQueryChange={() => {}}
+					selectedStage="requires_budget"
+					onResetStageFilter={() => {}}
+					selectedDoctorId={doctorId}
+					onDoctorIdChange={() => {}}
+					accumulatedDoctors={mockDoctors}
+					dropoutMessage="Тестовый алерт"
+					onDismissDropoutMessage={() => {}}
+				/>,
+			);
+			expect(htmlWithDoctor).toContain(doctorName);
+		}
 
 		// Alert banner
 		expect(html).toContain("pipeline-dropout-alert-banner");

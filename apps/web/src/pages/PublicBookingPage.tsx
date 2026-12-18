@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { PublicBookingWidget } from "../components/booking/PublicBookingWidget";
 import { DenteButton } from "../components/ui/DenteButton";
+import { DenteInput } from "../components/ui/DenteInput";
 import { DenteSegmented } from "../components/ui/DenteSegmented";
 import { PatientCabinetModal } from "../components/portal/patientCabinet/PatientCabinetModal";
 import { DEMO_PATIENT_CABINET } from "../components/portal/patientCabinet/patientCabinetPresets";
@@ -554,10 +555,10 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 										Номер телефона
 									</label>
 									<div className="relative">
-										<Phone className="absolute left-3.5 top-3.5 w-4 h-4 text-[var(--ink-muted)]" />
-										<input
+										<DenteInput
 											ref={phoneInputRef}
 											type="tel"
+											leftIcon={<Phone className="w-4 h-4" aria-hidden="true" />}
 											value={loginPhone}
 											onChange={(e) => setLoginPhone(e.target.value)}
 											placeholder="+7 (999) 000-00-00"
