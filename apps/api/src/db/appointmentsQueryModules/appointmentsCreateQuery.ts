@@ -492,6 +492,13 @@ export async function createAppointmentInDb(
 		}
 
 		const parsedStatus = appointmentStatusSchema.safeParse(created.status);
+		// S16-F8: невалидный статус из БД — явная ошибка, а не тихий «planned»:
+		// маскирование рассинхрона схемы здесь же теряло реальные статусы записей.
+		if (!parsedStatus.success) {
+			throw new Error(
+				`Не удалось распознать статус созданной записи на приём: ${String(created.status)}`,
+			);
+		}
 		const result: Appointment = {
 			id: created.id,
 			organizationId: created.organizationId,
@@ -499,7 +506,7 @@ export async function createAppointmentInDb(
 			doctorUserId: created.doctorUserId,
 			assistantUserId: created.assistantUserId,
 			chairId: created.chairId,
-			status: parsedStatus.success ? parsedStatus.data : "planned",
+			status: parsedStatus.data,
 			startsAt: created.startsAt.toISOString(),
 			endsAt: created.endsAt.toISOString(),
 			reason: created.reason,
