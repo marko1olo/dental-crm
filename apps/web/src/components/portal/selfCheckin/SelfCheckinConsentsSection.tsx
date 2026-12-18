@@ -9,6 +9,7 @@
  * - Vector touch signature preview
  */
 
+import { sanitizeSignatureSvg } from "@dental/shared";
 import React, { memo } from "react";
 import { ArrowRight, Check, CheckCircle2, FileSignature, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
@@ -165,7 +166,7 @@ export const SelfCheckinConsentsSection: React.FC<SelfCheckinConsentsSectionProp
 							<div
 								className="selfcheckin-signed-preview"
 								dangerouslySetInnerHTML={{
-									__html: currentConsent.signatureSvg,
+									__html: sanitizeSignatureSvg(currentConsent.signatureSvg),
 								}}
 							/>
 						)}

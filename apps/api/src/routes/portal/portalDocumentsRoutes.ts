@@ -27,6 +27,7 @@ import {
 	signConsentBodySchema,
 } from "./types.js";
 import { isValidUuid } from "@dental/shared";
+import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 
 function readObjectProp(source: unknown, key: string): Record<string, unknown> | undefined {
 	if (!source || typeof source !== "object") return undefined;
@@ -235,7 +236,16 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 			}
 		}
 
-		const signatureSvg = parsedBody.data.signatureSvg?.trim() ?? "";
+		const rawSignatureSvg = parsedBody.data.signatureSvg?.trim() ?? "";
+		const sanitizedSignatureSvg = sanitizeConsentSignatureSvg(rawSignatureSvg || undefined);
+		if (!sanitizedSignatureSvg.ok) {
+			reply.status(400);
+			return {
+				error: "InvalidSignatureSvg",
+				message: sanitizedSignatureSvg.message,
+			};
+		}
+		const signatureSvg = sanitizedSignatureSvg.value ?? "";
 
 		if (signatureMethod === "touch_screen" && !signatureSvg) {
 			reply.status(400);
