@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertTriangle, Search } from "lucide-react";
-import { DenteButton, DenteSegmented, DenteSelect } from "../../ui";
+import { DenteButton, DenteInput, DenteSegmented, DenteSelect } from "../../ui";
 
 export type CuratorSortBy = "priority" | "sum_desc" | "days_in_stage_desc" | "assigned_at_desc";
 
@@ -42,9 +42,9 @@ export const CuratorQueueFiltersBar: React.FC<CuratorQueueFiltersBarProps> = ({
 	return (
 		<div className="curator-queue-toolbar">
 			<div className="curator-search-input-wrapper">
-				<Search className="w-4 h-4 curator-search-icon" />
-				<input
+				<DenteInput
 					type="text"
+					leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
 					placeholder="Поиск по ФИО или телефону…"
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}

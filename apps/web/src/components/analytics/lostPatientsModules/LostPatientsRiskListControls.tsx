@@ -1,6 +1,6 @@
 import React from "react";
 import { Search, X } from "lucide-react";
-import { DenteButton, DenteSelect } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 interface RiskListControlsProps {
 	readonly searchQuery: string;
@@ -36,9 +36,9 @@ export function LostPatientsRiskListControls({
 	return (
 		<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 mb-3">
 			<div className="dente-search-wrap flex-1">
-				<Search size={14} className="dente-search-icon" />
-				<input
+				<DenteInput
 					type="text"
+					leftIcon={<Search size={14} aria-hidden="true" />}
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
 					placeholder="Поиск по ФИО или номеру телефона..."
