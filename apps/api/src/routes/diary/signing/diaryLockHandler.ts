@@ -111,6 +111,7 @@ export async function handleDiaryLockPost({
 			organizationId: orgId,
 			userId,
 			pkcs7Signature: resolvedLock.stored,
+			confirmIcd10Default: parsedLockBody.data.confirmIcd10Default === true,
 		});
 		return reply.code(200).send({
 			success: true,

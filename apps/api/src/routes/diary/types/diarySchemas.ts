@@ -16,6 +16,12 @@ export const diaryUpsertSchema = z
 		status: z.enum(["draft", "signed"]).optional(),
 		instrumentTrayBarcode: z.string().max(200).optional(),
 		pkcs7Signature: z.string().optional(),
+		/**
+		 * Явное подтверждение врача на автоподстановку Z01.2 при пустом диагнозе МКБ-10
+		 * при подписании (ДЕФЕКТ R26-D3). Без флага — честный отказ Icd10Required;
+		 * с флагом — подстановка фиксируется записью в ревизию дневника.
+		 */
+		confirmIcd10Default: z.boolean().optional(),
 		idempotencyKey: z.string().max(128).optional(),
 		clientMutationId: z.string().max(128).optional(),
 	})
@@ -23,6 +29,8 @@ export const diaryUpsertSchema = z
 
 export const diaryLockBodySchema = z.object({
 	pkcs7Signature: z.unknown().optional(),
+	/** Явное подтверждение врача на автоподстановку Z01.2 при пустом диагнозе (ДЕФЕКТ R26-D3). */
+	confirmIcd10Default: z.boolean().optional(),
 }).strict();
 
 export const diaryReviseBodySchema = z

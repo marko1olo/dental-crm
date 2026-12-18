@@ -15,6 +15,7 @@ import {
 	isDeductibleQuantity,
 	redactLegacyPinSignature,
 	resolveSignatureForStorage,
+	validateDiarySoapCompleteness,
 } from "./DiarySigningCeremonyService.js";
 
 describe("DiarySigningCeremonyService — Unit & Domain Logic", () => {
@@ -170,11 +171,12 @@ describe("DiarySigningCeremonyService — Unit & Domain Logic", () => {
 			assert.deepEqual(healthyRes.parsedTeeth, []);
 		}
 
-		// Автоподстановка безопасного клинического дефолта Z01.2 при отсутствии диагноза (Мандат 8e: Автономия врача)
+		// БЫЛО (R26-D3): пустой код молча считался валидным Z01.2. СТАЛО: честный отказ Icd10Required —
+		// подстановка Z01.2 возможна только по явному флагу confirmIcd10Default в церемонии подписания.
 		const emptyDiagnosisRes = DiarySigningCeremonyService.validateClinicalProtocol("");
-		assert.equal(emptyDiagnosisRes.isValid, true);
-		if (emptyDiagnosisRes.isValid) {
-			assert.equal(emptyDiagnosisRes.normalizedCode, "Z01.2");
+		assert.equal(emptyDiagnosisRes.isValid, false);
+		if (!emptyDiagnosisRes.isValid) {
+			assert.equal(emptyDiagnosisRes.errorCode, "Icd10Required");
 		}
 
 		// Валидация протокола для общего осмотра (Z00.0) и скрининга (Z13.84)
@@ -320,6 +322,54 @@ describe("DiarySigningCeremonyService — Unit & Domain Logic", () => {
 			ok: true,
 			stored: "MIIBogYJKoZIhvcNAQcCoIIBkzCCAY8CAQEx",
 		});
+	});
+});
+
+describe("validateDiarySoapCompleteness — полнота SOAP при подписании (R26-D2 P1)", () => {
+	const full = {
+		complaint: "Острая боль при накусывании",
+		anamnesis: "Боль 3 дня, ночью усилилась",
+		statusLocalis: "Зуб 36: глубокая кариозная полость, перкуссия болезненна",
+		treatmentDescription: "План: лечение пульпита 36, реставрация",
+	};
+
+	it("полный SOAP проходит без ошибки", () => {
+		assert.doesNotThrow(() => validateDiarySoapCompleteness(full));
+	});
+
+	it("пустой дневник (все разделы null) отклоняется с SoapIncomplete — ДО исправления подписывался с Z01.2", () => {
+		assert.throws(
+			() => validateDiarySoapCompleteness({
+				complaint: null, anamnesis: null, statusLocalis: null, treatmentDescription: null,
+			}),
+			(err: unknown) => {
+				assert.ok(err instanceof DiarySigningError);
+				assert.equal((err as DiarySigningError).code, "SoapIncomplete");
+				assert.match((err as DiarySigningError).message, /жалобы \(Subjective\)/);
+				assert.match((err as DiarySigningError).message, /status localis \(Objective\)/);
+				assert.match((err as DiarySigningError).message, /описание лечения \(Plan\)/);
+				return true;
+			},
+		);
+	});
+
+	it("пробельные значения приравнены к пустым и перечисляются все незаполненные разделы", () => {
+		assert.throws(
+			() => validateDiarySoapCompleteness({
+				complaint: "   ",
+				anamnesis: "Боль 3 дня",
+				statusLocalis: "Зуб 36: кариес",
+				treatmentDescription: "",
+			}),
+			(err: unknown) => {
+				assert.ok(err instanceof DiarySigningError);
+				assert.equal((err as DiarySigningError).code, "SoapIncomplete");
+				assert.match((err as DiarySigningError).message, /жалобы \(Subjective\)/);
+				assert.match((err as DiarySigningError).message, /описание лечения \(Plan\)/);
+				assert.doesNotMatch((err as DiarySigningError).message, /анамнез/);
+				return true;
+			},
+		);
 	});
 });
 
