@@ -7,6 +7,8 @@ import {
 	RotateCcw,
 } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
+import { DenteCheckbox } from "../../components/ui/DenteCheckbox";
+import { DenteInput } from "../../components/ui/DenteInput";
 
 export interface PublicBudgetSignaturePadProps {
 	defaultSignerName?: string | undefined;
@@ -248,11 +250,9 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 
 			{/* Signer full name input */}
 			<div className="space-y-1">
-				<label htmlFor="signerNameInput" className="text-xs text-slate-600 dark:text-slate-400 block">
-					ФИО подписывающего лица:
-				</label>
-				<input
+				<DenteInput
 					id="signerNameInput"
+					label="ФИО подписывающего лица:"
 					type="text"
 					value={signerName}
 					onChange={(e) => setSignerName(e.target.value)}
@@ -262,17 +262,11 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 			</div>
 
 			{/* Consent checkbox */}
-			<label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
-				<input
-					type="checkbox"
-					checked={agreedToTerms}
-					onChange={(e) => setAgreedToTerms(e.target.checked)}
-					className="mt-0.5 rounded border-[var(--line)] text-[var(--primary)] focus:ring-0 bg-[var(--paper)]"
-				/>
-				<span>
-					{agreementText}
-				</span>
-			</label>
+			<DenteCheckbox
+				checked={agreedToTerms}
+				onChange={(e) => setAgreedToTerms(e.target.checked)}
+				label={agreementText}
+			/>
 
 			{effectiveError && (
 				<div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-600 dark:text-rose-300 flex items-start gap-2">

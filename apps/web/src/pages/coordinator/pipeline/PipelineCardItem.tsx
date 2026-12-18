@@ -14,6 +14,7 @@ import {
 import * as React from "react";
 import { useState } from "react";
 import { DenteButton } from "../../../components/ui/DenteButton";
+import { DenteSelect } from "../../../components/ui/DenteSelect";
 import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
@@ -252,19 +253,20 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 
 					{/* Stage Transition Dropdown */}
 					{onTransitionStage && (
-						<select
-							value={stageKey}
-							onClick={(e) => e.stopPropagation()}
-							onChange={(e) => handleStageSelect(e.target.value as PipelineStage)}
-							className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-sm rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium outline-none focus:border-[var(--primary)] transition cursor-pointer"
-							title="Переместить план на другой этап"
-						>
-							<option value="requires_budget">1. Требуется смета</option>
-							<option value="awaiting_decision">2. Ожидает решения</option>
-							<option value="no_appointment">3. Без записи</option>
-							<option value="in_progress_abandoned">4. Брошенные (&gt;30д)</option>
-							<option value="completed">5. Завершенные</option>
-						</select>
+						<div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+							<DenteSelect
+								value={stageKey}
+								onChange={(next) => handleStageSelect(next as PipelineStage)}
+								ariaLabel="Переместить план на другой этап"
+								options={[
+									{ value: "requires_budget", label: "1. Требуется смета" },
+									{ value: "awaiting_decision", label: "2. Ожидает решения" },
+									{ value: "no_appointment", label: "3. Без записи" },
+									{ value: "in_progress_abandoned", label: "4. Брошенные (>30д)" },
+									{ value: "completed", label: "5. Завершенные" },
+								]}
+							/>
+						</div>
 					)}
 
 					<DenteButton
