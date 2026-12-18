@@ -307,30 +307,20 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					ownScheduleUnaffected: true,
 				});
 			}
-
-			// 152-ФЗ / 323-ФЗ ст. 13: Аудит доступа к медицинской карте
-			const authenticatedRole =
+			// 152-ФЗ / 323-ФЗ ст. 13: Аудит доступа к медицинской карте.
+			// Роль и право подписи берутся ИСКЛЮЧИТЕЛЬНО из проверенного токена
+			// (principal). Клиентские заголовки x-user-role / x-staff-role /
+			// x-clinical-role / x-can-sign-medical-records недоверенные: любой клиент
+			// с admin-токеном мог заявить ими «подписывать медкарты могу» и получить
+			// врачебную тайну (S17-P2-3, red-team ATTACK 3).
+			const staffRole =
 				principal?.authMode === "staff_token" ? principal.role : null;
-			const isSuperAdmin =
-				authenticatedRole === "super_admin" ||
-				authenticatedRole === "system" ||
-				authenticatedRole === "owner" ||
-				authenticatedRole === "admin";
-			const headerUserRole = readHeaderString(req.headers, "x-user-role");
-			const headerStaffRole = readHeaderString(req.headers, "x-staff-role");
-			const headerClinicalRole = readHeaderString(req.headers, "x-clinical-role");
-			const staffRole = (isSuperAdmin ? (headerUserRole ?? headerStaffRole) : null) ?? authenticatedRole;
 
 			if (staffRole) {
 				const evalAccess = evaluateClinicalAccess(staffRole, {
-					clinicalRole:
-						principal?.clinicalRole ??
-						(isSuperAdmin ? headerClinicalRole : null),
-					canSignMedicalRecords:
-						principal?.canSignMedicalRecords ??
-						(isSuperAdmin && req.headers["x-can-sign-medical-records"] === "true"),
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
 				});
-
 				if (evalAccess.hasClinicalAccess) {
 					afterRead(async () => {
 						await auditMedicalAccessFromRequest(req, {
@@ -354,12 +344,8 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			if (patient.status === "archived") {
 				const evalAccess = staffRole
 					? evaluateClinicalAccess(staffRole, {
-							clinicalRole:
-								principal?.clinicalRole ??
-								(isSuperAdmin ? headerClinicalRole : null),
-							canSignMedicalRecords:
-								principal?.canSignMedicalRecords ??
-								(isSuperAdmin && req.headers["x-can-sign-medical-records"] === "true"),
+							clinicalRole: principal?.clinicalRole ?? null,
+							canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
 						})
 					: { hasClinicalAccess: false, reason: "Анонимный запрос без роли медработника" };
 
