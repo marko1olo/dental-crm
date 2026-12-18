@@ -49,6 +49,8 @@ export interface ExecutiveTopDoctorItem {
 	readonly visitsCount: number;
 	readonly chairHours?: number;
 	readonly attendancePercent: number;
+	/** Доля завершённых приёмов врача за период, где пациент уже имел ранее завершённый приём у этого же врача (факт повторного визита по appointments). */
+	readonly rebookingRecordPercent: number;
 	readonly averageCheckKopecks: number;
 	readonly averageCheckFormatted: string;
 	readonly rank: number;

@@ -14,7 +14,7 @@ import {
 	fetchClinicAnalyticsSSOT,
 	formatKopecksToRubles,
 	getOccupancyStatus,
-	getRebookingStatus,
+	getRepeatPatientsStatus,
 } from "../analyticsCatalogData.js";
 import { ExecutiveAnalyticsStudioModal } from "../ExecutiveAnalyticsStudioModal.js";
 import * as AnalyticsBarrel from "../index.js";
@@ -38,13 +38,13 @@ test("1.2. getOccupancyStatus строго соблюдает стоматоло
 	assert.equal(getOccupancyStatus(100), "high");
 });
 
-test("1.3. getRebookingStatus соблюдает целевой уровень повторной явки (Recall >= 70%)", () => {
-	assert.equal(getRebookingStatus(40), "critical");
-	assert.equal(getRebookingStatus(49), "critical");
-	assert.equal(getRebookingStatus(50), "warning");
-	assert.equal(getRebookingStatus(69), "warning");
-	assert.equal(getRebookingStatus(70), "healthy");
-	assert.equal(getRebookingStatus(85), "healthy");
+test("1.3. getRepeatPatientsStatus соблюдает целевой уровень повторных пациентов (Recall >= 70%)", () => {
+	assert.equal(getRepeatPatientsStatus(40), "critical");
+	assert.equal(getRepeatPatientsStatus(49), "critical");
+	assert.equal(getRepeatPatientsStatus(50), "warning");
+	assert.equal(getRepeatPatientsStatus(69), "warning");
+	assert.equal(getRepeatPatientsStatus(70), "healthy");
+	assert.equal(getRepeatPatientsStatus(85), "healthy");
 });
 
 test("1.4. createEmptyAnalyticsState возвращает честные нули без синтетических фальсификаций", () => {
@@ -84,6 +84,87 @@ test("1.5. [ANL-01] fetchClinicAnalyticsSSOT: ошибка сети выбрас
 	} finally {
 		setRuntimeDemoMode(null);
 		globalThis.fetch = originalFetch;
+	}
+});
+
+test("1.7. [R30 MC-2] fetchClinicAnalyticsSSOT читает rebookingRecordPercent врача и CSV несёт честный %", async () => {
+	const origFetch = globalThis.fetch;
+	globalThis.fetch = (async () =>
+		new Response(
+			JSON.stringify({
+				success: true,
+				data: {
+					isEmpty: false,
+					kpis: {
+						totalRevenueKopecks: 300000,
+						totalCompletedVisits: 3,
+						totalPatientsCount: 10,
+						repeatPatientsCount: 7,
+					},
+					topDoctors: [
+						// Сервер отдаёт rebookingRecordPercent и НЕ отдаёт старый rebookingPercent:
+						// до фикса фронт читал несуществующее поле и колонка была всегда 0.
+						{
+							id: "doc-1",
+							name: "Д-р Иванов",
+							specialty: "Терапевт",
+							revenueKopecks: 100000,
+							revenueFormatted: "1 000 ₽",
+							visitsCount: 3,
+							chairHours: 1.5,
+							averageCheckKopecks: 33333,
+							averageCheckFormatted: "333 ₽",
+							rebookingRecordPercent: 67,
+						},
+					],
+					topProcedures: [],
+				},
+			}),
+			{ status: 200, headers: { "Content-Type": "application/json" } },
+		)) as typeof fetch;
+
+	try {
+		const res = await fetchClinicAnalyticsSSOT("month");
+		assert.equal(res.doctors.length, 1);
+		assert.equal(res.doctors[0].rebookingRecordPercent, 67, "Doctor rebooking record must be 67%, not the legacy always-0");
+
+		// Одна метрика — один ярлык: поле повторных пациентов больше не носит имя «rebooking»
+		assert.equal(res.repeatPatientsPercent, 70);
+		assert.ok(!("rebookingRatePercent" in res), "Repeat-patients metric must not wear the rebooking label");
+
+		// CSV: колонка «Повторная запись (%)» несёт честный 67, а не вечный 0
+		const prevBlob = globalThis.Blob;
+		const prevUrl = globalThis.URL;
+		const prevWindow = (globalThis as { window?: unknown }).window;
+		const prevDocument = (globalThis as { document?: unknown }).document;
+		let csvContent = "";
+		class MockBlob {
+			constructor(parts: BlobPart[]) {
+				csvContent = parts.map((p) => String(p)).join("");
+			}
+		}
+		(globalThis as { Blob: unknown }).Blob = MockBlob;
+		(globalThis as { URL: unknown }).URL = {
+			createObjectURL: () => "blob:test",
+			revokeObjectURL: () => {},
+		};
+		(globalThis as { window?: unknown }).window = globalThis;
+		(globalThis as { document?: unknown }).document = {
+			createElement: () => ({ setAttribute: () => {}, click: () => {} }),
+			body: { appendChild: () => {}, removeChild: () => {} },
+		};
+		try {
+			exportAnalyticsToCsv(res);
+			assert.ok(csvContent.includes("Повторная запись (%)"), "CSV must keep the rebooking-record doctor column");
+			assert.ok(csvContent.includes(",67"), "CSV doctor row must carry the honest 67% (was always 0 before fix)");
+		} finally {
+			globalThis.Blob = prevBlob;
+			globalThis.URL = prevUrl;
+			(globalThis as { window?: unknown }).window = prevWindow;
+			(globalThis as { document?: unknown }).document = prevDocument;
+		}
+	} finally {
+		globalThis.fetch = origFetch;
 	}
 });
 

@@ -4,6 +4,7 @@ import {
 	type ExecutiveTopDoctorItem,
 	type ExecutiveTopProcedureItem,
 	calculateDepartmentBreakdown,
+	calculateDoctorRebookingRecordPercent,
 	formatKopecksRu,
 	kopecksToRubles,
 } from "@dental/shared";
@@ -293,6 +294,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			appointmentsCount: sql<number>`count(distinct ${appointments.id})::int`.as("appointments_count"),
 			completedCount: sql<number>`coalesce(sum(case when ${appointments.status} in ('completed', 'arrived', 'in_treatment') then 1 else 0 end), 0)::int`.as("completed_count"),
 			occupiedMinutes: sql<number>`coalesce(sum(case when ${appointments.status} not in ('cancelled', 'no_show') then extract(epoch from (${appointments.endsAt} - ${appointments.startsAt})) / 60 else 0 end), 0)::int`.as("occupied_minutes"),
+			repeatVisitsCount: sql<number>`coalesce(sum(case when ${appointments.status} in ('completed', 'arrived', 'in_treatment') and exists (select 1 from ${appointments} prior where prior.organization_id = ${appointments.organizationId} and prior.doctor_user_id = ${appointments.doctorUserId} and prior.patient_id = ${appointments.patientId} and prior.id <> ${appointments.id} and prior.is_training_sandbox = ${appointments.isTrainingSandbox} and prior.status in ('completed', 'arrived', 'in_treatment') and prior.starts_at < ${appointments.startsAt}) then 1 else 0 end), 0)::int`.as("repeat_visits_count"),
 		})
 		.from(appointments)
 		.where(
@@ -316,6 +318,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			appointmentsCount: sql<number>`coalesce(${doctorAppointmentsSubquery.appointmentsCount}, 0)::int`,
 			completedCount: sql<number>`coalesce(${doctorAppointmentsSubquery.completedCount}, 0)::int`,
 			occupiedMinutes: sql<number>`coalesce(${doctorAppointmentsSubquery.occupiedMinutes}, 0)::int`,
+			repeatVisitsCount: sql<number>`coalesce(${doctorAppointmentsSubquery.repeatVisitsCount}, 0)::int`,
 		})
 		.from(users)
 		.leftJoin(doctorRevenueSubquery, eq(users.id, doctorRevenueSubquery.doctorUserId))
@@ -339,6 +342,8 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			const visitsCount = Number(d.completedCount || d.appointmentsCount || 0);
 			const totalAppts = Number(d.appointmentsCount || 0);
 			const attendance = totalAppts > 0 ? Math.round((visitsCount / totalAppts) * 100) : 100;
+			const repeatVisits = Number(d.repeatVisitsCount || 0);
+			const rebookingRecordPercent = calculateDoctorRebookingRecordPercent(repeatVisits, visitsCount);
 			const avgCheckKop = visitsCount > 0 ? Math.round(revKop / visitsCount) : 0;
 			const chairHours = Math.round((Number(d.occupiedMinutes || 0) / 60) * 10) / 10;
 			const name = d.fullName || "Врач клиники";
@@ -362,6 +367,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				visitsCount,
 				chairHours,
 				attendancePercent: attendance,
+				rebookingRecordPercent,
 				averageCheckKopecks: avgCheckKop,
 				averageCheckFormatted: formatKopecksRu(avgCheckKop),
 				rank: idx + 1,

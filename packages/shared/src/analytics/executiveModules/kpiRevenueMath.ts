@@ -54,3 +54,14 @@ export function calculateRevenueAndChecks(params: CalculateExecutiveKpisParams):
 		visits, averageCheckKopecks, primaryAvgCheckKopecks, repeatAvgCheckKopecks,
 	};
 }
+
+/**
+ * Честная семантика «Повторной записи» врача (R30 MC-2): доля завершённых приёмов
+ * врача за период, где пациент уже имел ранее завершённый приём у этого же врача
+ * (факт повторного визита по appointments), от общего числа визитов врача.
+ */
+export function calculateDoctorRebookingRecordPercent(repeatVisitsCount: number, visitsCount: number): number {
+	if (visitsCount <= 0) return 0;
+	return Math.max(0, Math.min(100, Math.round((repeatVisitsCount / visitsCount) * 100)));
+}
+

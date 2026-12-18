@@ -28,10 +28,10 @@ export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps>
 				? "Высокая"
 				: "Резерв";
 
-	const rebookingBadgeClass =
-		data.rebookingStatus === "healthy"
+	const repeatPatientsBadgeClass =
+		data.repeatPatientsStatus === "healthy"
 			? "studio-badge-norm-optimal"
-			: data.rebookingStatus === "warning"
+			: data.repeatPatientsStatus === "warning"
 				? "studio-badge-norm-reserve"
 				: "studio-badge-norm-overload";
 
@@ -97,10 +97,10 @@ export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps>
 						<span className="text-xs font-semibold text-[var(--ink-muted)]">
 							Средний чек и явка
 						</span>
-						<span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${rebookingBadgeClass}`}>
-							{data.rebookingStatus === "healthy"
-								? `✓ Возврат ${data.rebookingRatePercent}%`
-								: `Возврат ${data.rebookingRatePercent}%`}
+						<span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${repeatPatientsBadgeClass}`}>
+							{data.repeatPatientsStatus === "healthy"
+								? `✓ Повторные пациенты ${data.repeatPatientsPercent}%`
+								: `Повторные пациенты ${data.repeatPatientsPercent}%`}
 						</span>
 					</div>
 					<div className="studio-kpi-value mb-2">
