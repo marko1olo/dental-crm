@@ -1,3 +1,5 @@
+import { kopecksMul, kopecksSub, kopecksToRubles, rublesToKopecks, toExactKopecks } from "@dental/shared";
+import type { Kopecks } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type {
@@ -44,6 +46,40 @@ function getStrArray(val: unknown): string[] {
 	return val.filter((item): item is string => typeof item === "string");
 }
 
+/** Копеечное поле *Kopecks (number | numeric-string | bigint после сериализации); 0 при отсутствии/невалидности. */
+function kopecksFromField(value: unknown): Kopecks {
+	if (typeof value === "bigint") {
+		return value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER)
+			? toExactKopecks(value)
+			: toExactKopecks(0);
+	}
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		if (!/^-?\d+$/.test(trimmed)) return toExactKopecks(0);
+		const parsed = Number(trimmed);
+		return Number.isSafeInteger(parsed) ? toExactKopecks(parsed) : toExactKopecks(0);
+	}
+	return typeof value === "number" && Number.isSafeInteger(value) ? toExactKopecks(value) : toExactKopecks(0);
+}
+
+/** Рублёвое поле *Rub (number | numeric-string); 0 при отсутствии/невалидности. */
+function kopecksFromRublesField(value: unknown): Kopecks {
+	const num = typeof value === "string" ? Number(value.trim()) : value;
+	return typeof num === "number" && Number.isFinite(num) ? rublesToKopecks(num) : toExactKopecks(0);
+}
+
+/** Первое ненулевое копеечное значение из цепочки: *Kopecks приоритетнее *Rub. */
+function firstKopecks(...candidates: readonly Kopecks[]): Kopecks {
+	for (const candidate of candidates) {
+		if (candidate !== 0) return candidate;
+	}
+	return toExactKopecks(0);
+}
+
+function remainingKopecks(total: Kopecks, paid: Kopecks): Kopecks {
+	return total > paid ? kopecksSub(total, paid) : toExactKopecks(0);
+}
+
 function parseDateSafe(raw: unknown): Date {
 	if (typeof raw === "string" || typeof raw === "number" || raw instanceof Date) {
 		return new Date(raw);
@@ -76,7 +112,7 @@ function parseTreatmentPlanStages(raw: unknown): TreatmentPlanStage[] {
 	for (const [idx, item] of raw.entries()) {
 		if (!isPlainRecord(item)) continue;
 		const orderRaw = Reflect.get(item, "orderIndex");
-		const costRaw = Reflect.get(item, "costRub");
+		const costKop = firstKopecks(kopecksFromField(Reflect.get(item, "costKopecks")), kopecksFromRublesField(Reflect.get(item, "costRub")));
 		const estVisitsRaw = Reflect.get(item, "estimatedVisitsCount");
 		result.push({
 			id: getStr(item, "id") || `stage-${idx}`,
@@ -84,7 +120,7 @@ function parseTreatmentPlanStages(raw: unknown): TreatmentPlanStage[] {
 			titleRu: getStr(item, "titleRu", "title") || "Этап лечения",
 			categoryRu: parseStageCategory(Reflect.get(item, "categoryRu")),
 			teethFdi: getStrArray(Reflect.get(item, "teethFdi")),
-			costRub: typeof costRaw === "number" ? costRaw : Number(costRaw || 0),
+			costRub: kopecksToRubles(costKop),
 			status: parseStageStatus(Reflect.get(item, "status")),
 			procedures: getStrArray(Reflect.get(item, "procedures")),
 			targetDateRu: getStr(item, "targetDateRu"),
@@ -343,9 +379,16 @@ export function mapServerPortalMeToCabinetData(
 	// Map invoices
 	const mappedInvoices: PatientInvoiceItem[] = invoices.map((inv, index) => {
 		const isPaid = inv.status === "paid";
-		const totalRub = Number(inv.totalAmountRub || inv.totalRub || 0);
-		const paidRub = isPaid ? totalRub : Number(inv.paidAmountRub || 0);
-		const remainingRub = Math.max(0, totalRub - paidRub);
+		const totalKop = firstKopecks(
+			kopecksFromField(inv.totalPriceKopecks),
+			kopecksFromField(inv.totalAmountKopecks),
+			kopecksFromRublesField(inv.totalAmountRub),
+			kopecksFromRublesField(inv.totalRub),
+		);
+		const paidKop = isPaid
+			? totalKop
+			: firstKopecks(kopecksFromField(inv.paidAmountKopecks), kopecksFromRublesField(inv.paidAmountRub));
+		const remainingKop = remainingKopecks(totalKop, paidKop);
 		const cDate = parseDateSafe(Reflect.get(inv, "createdAt"));
 		const dateIso = !Number.isNaN(cDate.getTime()) ? cDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
 		const rawMethod = typeof inv.paymentMethod === "string" ? inv.paymentMethod : "";
@@ -365,26 +408,32 @@ export function mapServerPortalMeToCabinetData(
 			dateIso,
 			issueDateIso: getStr(inv, "dateIso", "issueDateIso") || new Date().toISOString(),
 			titleRu: invTitle || "Стоматологические услуги",
-			totalAmountRub: totalRub,
-			paidAmountRub: paidRub,
-			remainingAmountRub: remainingRub,
+			totalAmountRub: kopecksToRubles(totalKop),
+			paidAmountRub: kopecksToRubles(paidKop),
+			remainingAmountRub: kopecksToRubles(remainingKop),
 			status: isPaid ? "paid" : inv.status === "partially_paid" ? "partially_paid" : "unpaid",
 			paymentMethod,
 			paidAtIso: rawPaidAt ? parseDateSafe(rawPaidAt).toISOString() : undefined,
 			fiscalReceiptNumber: getStr(inv, "fiscalReceiptNumber") || (isPaid ? `ФД-${invId.slice(-6).toUpperCase()}` : undefined),
 			fiscalReceiptUrl: getStr(inv, "fiscalReceiptUrl"),
 			items: Array.isArray(rawItems) && rawItems.length > 0
-				? rawItems.filter(isPlainRecord).map((it, itIdx) => ({
-						id: getStr(it, "id") || `item-${itIdx}`,
-						code: getStr(it, "code") || "A16.07.001",
-						titleRu: getStr(it, "titleRu", "name") || "Лечение зуба",
-						quantity: Number(it.quantity || it.qty || 1),
-						qty: Number(it.qty || it.quantity || 1),
-						priceRub: Number(it.priceRub || it.price || 0),
-						totalRub: Number(it.totalRub || Number(it.priceRub || it.price || 0) * Number(it.qty || it.quantity || 1)),
-						toothNumber: it.toothNumber ? String(it.toothNumber) : undefined,
-						categoryGroup: getStr(it, "categoryGroup") || "caries",
-					}))
+				? rawItems.filter(isPlainRecord).map((it, itIdx) => {
+						const qtyRaw = Number(it.qty ?? it.quantity ?? 1);
+						const qty = Number.isFinite(qtyRaw) && qtyRaw > 0 ? qtyRaw : 1;
+						const unitKop = firstKopecks(kopecksFromField(it.priceKopecks), kopecksFromRublesField(it.priceRub ?? it.price));
+						const lineKop = firstKopecks(kopecksFromField(it.totalKopecks), kopecksFromRublesField(it.totalRub), kopecksMul(unitKop, qty));
+						return {
+							id: getStr(it, "id") || `item-${itIdx}`,
+							code: getStr(it, "code") || "A16.07.001",
+							titleRu: getStr(it, "titleRu", "name") || "Лечение зуба",
+							quantity: qty,
+							qty,
+							priceRub: kopecksToRubles(unitKop),
+							totalRub: kopecksToRubles(lineKop),
+							toothNumber: it.toothNumber ? String(it.toothNumber) : undefined,
+							categoryGroup: getStr(it, "categoryGroup") || "caries",
+						};
+					})
 				: [
 						{
 							id: `item-${invId}`,
@@ -392,8 +441,8 @@ export function mapServerPortalMeToCabinetData(
 							titleRu: invTitle || "Стоматологическое лечение",
 							quantity: 1,
 							qty: 1,
-							priceRub: totalRub,
-							totalRub: totalRub,
+							priceRub: kopecksToRubles(totalKop),
+							totalRub: kopecksToRubles(totalKop),
 							categoryGroup: "caries",
 						},
 					],
@@ -402,10 +451,21 @@ export function mapServerPortalMeToCabinetData(
 
 	// Map treatment plans
 	const mappedPlans: PatientTreatmentPlan[] = plans.map((pl, index) => {
-		const totalCost = Number(pl.totalAmountRub || pl.totalCostRub || 0);
-		const paidCost = Number(pl.paidAmountRub || pl.paidCostRub || 0);
-		const remaining = Math.max(0, totalCost - paidCost);
-		const progress = totalCost > 0 ? Math.min(100, Math.round((paidCost / totalCost) * 100)) : 0;
+		const totalKop = firstKopecks(
+			kopecksFromField(pl.totalPriceKopecks),
+			kopecksFromField(pl.totalAmountKopecks),
+			kopecksFromRublesField(pl.totalAmountRub),
+			kopecksFromRublesField(pl.totalCostRub),
+			kopecksFromRublesField(pl.totalPrice),
+		);
+		const paidKop = firstKopecks(
+			kopecksFromField(pl.paidAmountKopecks),
+			kopecksFromField(pl.paidCostKopecks),
+			kopecksFromRublesField(pl.paidAmountRub),
+			kopecksFromRublesField(pl.paidCostRub),
+		);
+		const remainingKop = remainingKopecks(totalKop, paidKop);
+		const progress = totalKop > 0 ? Math.min(100, Math.round((Number(paidKop) / Number(totalKop)) * 100)) : 0;
 		const plDate = parseDateSafe(Reflect.get(pl, "createdAt"));
 
 		return {
@@ -414,9 +474,9 @@ export function mapServerPortalMeToCabinetData(
 			titleRu: getStr(pl, "title", "titleRu") || "План комплексного лечения",
 			curatingDoctor: getStr(pl, "curatingDoctor") || getStr(adminProfile, "curatorFullName") || "Лечащий врач",
 			createdAtIso: !Number.isNaN(plDate.getTime()) ? plDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
-			totalCostRub: totalCost,
-			paidCostRub: paidCost,
-			remainingDueRub: remaining,
+			totalCostRub: kopecksToRubles(totalKop),
+			paidCostRub: kopecksToRubles(paidKop),
+			remainingDueRub: kopecksToRubles(remainingKop),
 			progressPercent: progress,
 			status: pl.status === "completed" ? "completed" : pl.status === "on_hold" ? "on_hold" : "in_progress",
 			stages: parseTreatmentPlanStages(Reflect.get(pl, "stages")),
@@ -456,9 +516,11 @@ export function mapServerPortalMeToCabinetData(
 			status: getStr(doc, "status") || "issued",
 			dateIso,
 			totalAmountRub:
-				doc.totalAmountRub !== undefined && doc.totalAmountRub !== null
-					? Number(doc.totalAmountRub)
-					: undefined,
+				doc.totalAmountKopecks !== undefined && doc.totalAmountKopecks !== null
+					? kopecksToRubles(kopecksFromField(doc.totalAmountKopecks))
+					: doc.totalAmountRub !== undefined && doc.totalAmountRub !== null
+						? kopecksToRubles(kopecksFromRublesField(doc.totalAmountRub))
+						: undefined,
 			visitId: getStr(doc, "visitId"),
 			documentNumber: getStr(doc, "documentNumber", "number"),
 			sha256: getStr(doc, "issuedSnapshotSha256"),
