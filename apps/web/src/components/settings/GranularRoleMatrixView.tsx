@@ -8,6 +8,7 @@ import { RoleSelectorSegmentedBar } from "./roleMatrix/RoleSelectorSegmentedBar"
 import { RoleSummaryHeroCard } from "./roleMatrix/RoleSummaryHeroCard";
 import { CATEGORY_METAS } from "./roleMatrix/roleMatrixCategories";
 import {
+	ALL_MATRIX_ROLES,
 	RBAC_PRESET_DEFINITIONS,
 	SUPER_PERMISSIONS_MAP,
 } from "./roleMatrix/roleMatrixConstants";
@@ -16,7 +17,7 @@ import { useRoleMatrixState } from "./roleMatrix/useRoleMatrixState";
 import { IndividualOverridesCard } from "../../features/settings-onboarding/sections/team/IndividualOverridesCard";
 
 export {
-	ALL_TWELVE_ROLES,
+	ALL_MATRIX_ROLES,
 	CANONICAL_ROLE_PROFILES,
 	RBAC_PRESET_DEFINITIONS,
 	ROLE_DISPLAY_NAMES,
@@ -52,7 +53,7 @@ export const GranularRoleMatrixView: React.FC<GranularRoleMatrixViewProps> = ({
 							Матрица прав доступа
 						</h2>
 						<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold border border-[var(--line)]">
-							12 ролей клиники
+							{`Ролей в матрице: ${ALL_MATRIX_ROLES.length}`}
 						</span>
 					</div>
 					<p className="text-xs text-[var(--ink-muted)] m-0">

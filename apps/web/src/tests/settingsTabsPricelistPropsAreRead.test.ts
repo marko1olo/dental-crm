@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DentalPricelistAnalysisResponse } from "@dental/shared";
-import { SettingsPricesTabContent } from "../views/settingsView/tabRenderers/SettingsPricesTabContent.js";
+import { SettingsPricesTabContent } from "../views/settingsView/SettingsPricesTabContent.js";
 import { AppLogicProvider } from "../contexts/AppLogicContext.js";
 
 describe("вкладки настроек отрисовывают переданные пропсы анализа прайса", () => {

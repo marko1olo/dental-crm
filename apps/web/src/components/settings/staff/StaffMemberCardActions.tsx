@@ -1,6 +1,6 @@
 import { KeyRound, MoreVertical, Phone, ShieldCheck, UserPlus } from "lucide-react";
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { StaffProfileExtended } from "@dental/shared";
 import { DenteButton } from "../../ui";
 
@@ -16,6 +16,30 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 	onStartEdit,
 }) => {
 	const [menuOpen, setMenuOpen] = useState(false);
+	const menuRef = useRef<HTMLDivElement | null>(null);
+
+	/* F-12: меню доступов закрывается кликом вне и Escape, а не только действием. */
+	useEffect(() => {
+		if (!menuOpen) return;
+		const handlePointerDown = (event: PointerEvent) => {
+			if (
+				menuRef.current &&
+				event.target instanceof Node &&
+				!menuRef.current.contains(event.target)
+			) {
+				setMenuOpen(false);
+			}
+		};
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setMenuOpen(false);
+		};
+		document.addEventListener("pointerdown", handlePointerDown);
+		document.addEventListener("keydown", handleKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", handlePointerDown);
+			document.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [menuOpen]);
 
 	const handleEdit = (mode: "phone" | "pin" | "password", initial = "") => {
 		setMenuOpen(false);
@@ -44,7 +68,7 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 			>
 				<span>Телефон</span>
 			</DenteButton>
-			<div className="relative">
+			<div className="relative" ref={menuRef}>
 				<DenteButton
 					type="button"
 					variant="ghost"

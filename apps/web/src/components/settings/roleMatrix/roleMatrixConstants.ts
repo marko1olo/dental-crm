@@ -14,7 +14,7 @@ import type {
 	SuperPermissionInfo,
 } from "./roleMatrixTypes";
 
-export const ALL_TWELVE_ROLES: readonly MatrixRoleId[] = [
+export const ALL_MATRIX_ROLES: readonly MatrixRoleId[] = [
 	"owner",
 	"head_doctor",
 	"doctor",
@@ -27,6 +27,7 @@ export const ALL_TWELVE_ROLES: readonly MatrixRoleId[] = [
 	"call_center_operator",
 	"marketer",
 	"dental_technician",
+	"lab_technician",
 	"system_admin",
 ];
 
@@ -42,8 +43,8 @@ export const ROLE_DISPLAY_NAMES: Record<MatrixRoleId, string> = {
 	curator: "Куратор лечения",
 	call_center_operator: "Оператор колл-центра",
 	marketer: "Маркетолог",
-	dental_technician: "Зубной техник (ЗТЛ)",
-	lab_technician: "Зубной техник (ЗТЛ)",
+	dental_technician: "Зубной техник",
+	lab_technician: "Техник зуботехнической лаборатории",
 	system_admin: "Системный администратор",
 };
 
@@ -53,6 +54,7 @@ export const CLINICAL_ROLES: readonly MatrixRoleId[] = [
 	"head_doctor",
 	"senior_nurse",
 	"dental_technician",
+	"lab_technician",
 ];
 
 export const ADMINISTRATIVE_ROLES: readonly MatrixRoleId[] = [
@@ -260,7 +262,7 @@ export function getDefaultRolePermissions(role: MatrixRoleId): RolePermissionsMa
 	return { ...(EXTENDED_DEFAULT_MATRICES[role] ?? {}) };
 }
 
-export function buildAllTwelveRolesDefaultMatrix(): Record<MatrixRoleId, RolePermissionsMap> {
+export function buildAllMatrixRolesDefaultMatrix(): Record<MatrixRoleId, RolePermissionsMap> {
 	return {
 		owner: getDefaultRolePermissions("owner"),
 		head_doctor: getDefaultRolePermissions("head_doctor"),
@@ -282,7 +284,7 @@ export function buildAllTwelveRolesDefaultMatrix(): Record<MatrixRoleId, RolePer
 export function buildPresetOverrides(
 	presetId: RbacPresetId,
 ): Record<MatrixRoleId, RolePermissionsMap> {
-	const base = buildAllTwelveRolesDefaultMatrix();
+	const base = buildAllMatrixRolesDefaultMatrix();
 	if (presetId === "clinic_standard") {
 		return base;
 	}

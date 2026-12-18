@@ -47,7 +47,7 @@ const STAFF_TAB_FILES = [
 ];
 const SETTINGS_RENDERERS = [
 	join(webSrcRoot, "views", "settingsView", "index.tsx"),
-	join(webSrcRoot, "views", "settingsView", "tabRenderers", "SettingsAdminTabContent.tsx"),
+	join(webSrcRoot, "features", "settings-onboarding", "sections", "team", "TeamAndRbacSection.tsx"),
 ];
 
 /** Отказ печатает причину, а не содержимое файла. */
@@ -79,7 +79,7 @@ test("вкладка «Сотрудники» вообще смонтирова�
 	expectSource(
 		SETTINGS_RENDERERS.map((file) => readFileSync(file, "utf8")).join("\n"),
 		/SettingsStaffTab/,
-		"SettingsAdminTabContent больше не отрисовывает SettingsStaffTab — правки телефона до людей не доходят",
+		"Живой контур настроек (TeamAndRbacSection) больше не отрисовывает SettingsStaffTab — правки телефона до людей не доходят",
 	);
 });
 

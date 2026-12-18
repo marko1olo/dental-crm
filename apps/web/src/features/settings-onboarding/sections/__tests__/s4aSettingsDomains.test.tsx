@@ -5,7 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppLogicProvider } from "../../../../contexts/AppLogicContext";
 import {
-	ALL_TWELVE_ROLES,
+	ALL_MATRIX_ROLES,
 	GranularRoleMatrixView,
 	RBAC_PRESET_DEFINITIONS,
 	buildPresetOverrides,
@@ -28,16 +28,21 @@ import { SettingsSectionContent } from "../../shell/SettingsSectionContent";
 const NOOP = () => {};
 
 describe("Horizon S4-A Behavioral Suite (Domains 1-5 & Toxicity Purge)", () => {
-	it("1. GranularRoleMatrixView renders all 13 roles (12 clinical/admin + system_admin), 3 presets, and individual overrides without teal-soft/bg-white", () => {
-		assert.equal(ALL_TWELVE_ROLES.length, 13);
+	it("1. GranularRoleMatrixView renders all 14 matrix roles (12 granular + lab_technician + system_admin), 3 presets, and individual overrides without teal-soft/bg-white", () => {
+		assert.equal(ALL_MATRIX_ROLES.length, 14);
+		assert.ok(
+			ALL_MATRIX_ROLES.includes("lab_technician"),
+			"Роль lab_technician обязана быть достижима в селекторе матрицы (F-01)",
+		);
 		assert.equal(RBAC_PRESET_DEFINITIONS.length, 3);
 
 		const html = renderToStaticMarkup(
 			React.createElement(GranularRoleMatrixView, { initialRole: "doctor" }),
 		);
-		assert.ok(html.includes('data-testid="all-12-roles-panel"'));
+		assert.ok(html.includes('data-testid="all-roles-panel"'));
 		assert.ok(html.includes('data-testid="role-matrix-tab-marketer"'));
 		assert.ok(html.includes('data-testid="role-matrix-tab-dental_technician"'));
+		assert.ok(html.includes('data-testid="role-matrix-tab-lab_technician"'));
 		assert.ok(html.includes('data-testid="role-matrix-tab-system_admin"'));
 		assert.ok(html.includes('data-testid="rbac-preset-doctor_autonomy"'));
 		assert.ok(html.includes('data-testid="rbac-preset-clinic_standard"'));
@@ -217,7 +222,13 @@ describe("Horizon S4-A Behavioral Suite (Domains 1-5 & Toxicity Purge)", () => {
 		const batchCall = capturedRequests.find((r) => r.url === "/api/settings/v2/batch");
 		assert.ok(batchCall, "applyScalePresetStores must call PUT /api/settings/v2/batch");
 		assert.equal(batchCall.method, "PUT");
-		assert.ok(batchCall.body.includes("clinical.warehouse.allow_soft_negative_stock"));
+		/* F-08: выбор пресета не вправе молча включать отрицательные остатки склада —
+		 * ключ обязан прийти с сервера только через явное согласие пользователя. */
+		assert.equal(
+			batchCall.body.includes("clinical.warehouse.allow_soft_negative_stock"),
+			false,
+			"Пресет масштаба не должен молча включать allow_soft_negative_stock=true",
+		);
 
 		assert.equal(
 			"DoctorAnesthesiaToxicityCalculator" in doctorSettingsExports,

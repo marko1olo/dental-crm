@@ -12,6 +12,8 @@ import {
 	Clock,
 	Copy,
 	ExternalLink,
+	Eye,
+	EyeOff,
 	Globe,
 	Key,
 	RefreshCw,
@@ -79,6 +81,9 @@ export const MedflexSettingsTab: React.FC = () => {
 	const [isLoading, setIsLoading] = useState(true);
 	const [isSaving, setIsSaving] = useState(false);
 	const [copiedField, setCopiedField] = useState<string | null>(null);
+	/* Секрет вебхуков маскируется по умолчанию — как и токен интеграции (F-10):
+	 * открытый текст в DOM читается с экрана и из DevTools. */
+	const [webhookSecretVisible, setWebhookSecretVisible] = useState(false);
 
 	const origin = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:5173";
 	const pricelistUrl = settings.clinicExternalId
@@ -324,7 +329,7 @@ export const MedflexSettingsTab: React.FC = () => {
 						<div className="flex flex-col sm:flex-row gap-2">
 							<div className="flex-1 min-w-0">
 								<DenteInput
-									type="text"
+									type={webhookSecretVisible ? "text" : "password"}
 									aria-label="Секрет проверки подписи вебхуков"
 									value={settings.webhookSecret}
 									onChange={(e) => setSettings((prev) => ({ ...prev, webhookSecret: e.target.value }))}
@@ -332,6 +337,19 @@ export const MedflexSettingsTab: React.FC = () => {
 									className="font-mono"
 								/>
 							</div>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								onClick={() => setWebhookSecretVisible((prev) => !prev)}
+								aria-label={webhookSecretVisible ? "Скрыть секрет" : "Показать секрет"}
+								leftIcon={
+									webhookSecretVisible
+										? <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										: <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+								}
+							>
+								<span>{webhookSecretVisible ? "Скрыть" : "Показать"}</span>
+							</DenteButton>
 							<DenteButton
 								type="button"
 								variant="secondary"

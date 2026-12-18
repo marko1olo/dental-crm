@@ -48,11 +48,6 @@ export interface SettingsViewProps {
 	[key: string]: unknown;
 }
 
-export interface SettingsClinicGeneralTabProps {
-	props: Record<string, unknown>;
-	settingsTab?: string;
-}
-
 export interface SettingsViewLogicBag {
 	activeSettingsTabButtonRef?: React.RefObject<HTMLButtonElement | null> | undefined;
 	reopenOnboarding?: (() => void) | undefined;
