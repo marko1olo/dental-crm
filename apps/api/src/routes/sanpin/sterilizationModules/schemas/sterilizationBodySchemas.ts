@@ -27,6 +27,9 @@ export const linkSchema = z
 	.object({
 		visitId: z.string().uuid("Некорректный ID визита."),
 		barcode: z.string().trim().optional().nullable().default(""),
+		// S-3: признак экстренного приёма — явное подтверждение врача;
+		// без него просроченный лоток блокирует привязку.
+		isEmergencyAdmission: z.boolean().optional().default(false),
 	})
 	.strict();
 

@@ -397,6 +397,9 @@ export async function runAgentHarness(
 	}> = [];
 
 	let iteration = 0;
+	// F27/RL-2: tracks the model used in the previous ReAct iteration so that any
+	// 429-driven cascade switch is reported to the doctor instead of staying silent.
+	let previousRoutingModel: string | null = null;
 	let finalResponseText = "";
 	const seenConfirmationCalls = new Set<string>();
 
@@ -448,6 +451,26 @@ export async function runAgentHarness(
 				byokBaseUrl: params.byokBaseUrl,
 			});
 
+			// F27/RL-2 (429 honesty): between ReAct iterations the cascade may select a
+			// different model after a 429. The switch is never silent — the doctor sees an
+			// explicit notice naming the unavailable model and the reserve model now used.
+			if (
+				iteration > 1 &&
+				previousRoutingModel !== null &&
+				routing.model !== previousRoutingModel
+			) {
+				const switchNotice = `Модель ${previousRoutingModel} временно недоступна (лимит провайдера). Автопереключение на резервную модель ${routing.model}.`;
+				emitHarnessEvent?.({ type: "reasoning", text: switchNotice });
+				if (interactionMode === "chat") {
+					emitHarnessEvent?.({ type: "token", text: switchNotice });
+				}
+				logger.warn(
+					{ previousModel: previousRoutingModel, newModel: routing.model },
+					"Model switched between ReAct iterations after provider rate limit — reported to the doctor",
+				);
+			}
+			previousRoutingModel = routing.model;
+
 			const turnTools =
 				interactionMode === "chat"
 					? undefined
@@ -473,6 +496,14 @@ export async function runAgentHarness(
 				provider: routing.provider,
 				apiKey: routing.apiKey,
 				baseUrl: routing.baseUrl,
+				// F27/MP-1: server-managed copilot chat enters AI exclusively via the
+				// Sealed Relay with an active-manifest model; direct endpoints are refused.
+				...(routing.tier !== "custom_byok"
+					? {
+							enforceSealedRelay: true as const,
+							manifestSlot: routing.tier,
+						}
+					: {}),
 				isByok: routing.tier === "custom_byok",
 				organizationId: effectiveToolContext.organizationId,
 				userId: effectiveToolContext.doctorId,

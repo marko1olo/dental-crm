@@ -1,32 +1,21 @@
-import { createHash } from "node:crypto";
-import { type GeneratedDocument, type Patient, patientAdministrativeProfileSchema } from "@dental/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { definePublicRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations, patients } from "../../db/schema.js";
-import {
-	anesthesiaConsentLog,
-	informedConsent,
-	marketingCommunicationsConsent,
-	medicalInterventionRefusal,
-	personalDataConsent,
-	personalDataDisseminationConsent,
-	photoVideoConsent,
-	procedureSpecificConsentPacket,
-} from "../../documents/templates/consentModules/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { resolvePatientTenantById } from "../../security/publicTokenResolver.js";
 import { verifyToken } from "../../utils/cryptoHelper.js";
 import { issuePepSmsOtpInTx, normalizeOtpPhone, verifyPepOtpInTx } from "../documents/pepOtpCore.js";
 import {
+	ConsentDocumentAlreadySignedError,
 	ConsentDocumentNotFoundError,
 	fetchPatientConsentsList,
-	mapConsentKindToDocumentKind,
 	PatientNotFoundError,
 	recordPatientConsentEntry,
 } from "./queries.js";
+import { computeCanonicalConsentHash, isConsentHashFormat } from "./hash.js";
 import { generateConsentShareLink } from "./shareLink.js";
 import {
 	consentKindSchema,
@@ -209,11 +198,27 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
+			// DEF-R20-P0-2: integrityHash — исключительная прерогатива сервера.
+			// Клиентский hash (синтетика key_patientId_time_paper) игнорируется:
+			// сервер считает SHA-256 канонического текста согласия сам.
+			const effectiveKind = parsed.data.consentType || parsed.data.kind || "informed_consent";
+			const serverHash = await computeCanonicalConsentHash({
+				organizationId: orgId,
+				patientId,
+				consentKind: effectiveKind,
+				consentTitle: parsed.data.title,
+				visitId: parsed.data.visitId ?? null,
+				executor: tx,
+			});
+
 			const result = await recordPatientConsentEntry(
 				orgId,
 				patientId,
 				{
 					...parsed.data,
+					// Клиентский integrityHash намеренно перезаписывается серверным
+					// (формат входного поля валидируется схемой, значение не доверенное)
+					integrityHash: serverHash,
 					signatureSvg: safeSvg.value,
 				},
 				tx,
@@ -519,132 +524,26 @@ export async function register(app: FastifyInstance) {
 				}
 			}
 
-			// DEF-DOM-Q-01 / 63-ФЗ: Фиксация SHA-256 хеша целостности реального нормативного текста согласия
-			const rawHash = parsed.data.integrityHash?.trim();
-			const isValidHash = rawHash && /^[0-9a-f]{64}$/i.test(rawHash);
-			let effectiveHash: string;
-			if (isValidHash) {
-				effectiveHash = rawHash.toLowerCase();
-			} else {
-				const resolvedOrgId = orgId;
-				const [patientRow, orgRow] = await withTenantReadCtx(resolvedOrgId, async (tx) => {
-					const [p] = await tx
-						.select({
-							fullName: patients.fullName,
-							birthDate: patients.birthDate,
-							phone: patients.phone,
-							email: patients.email,
-						})
-						.from(patients)
-						.where(and(eq(patients.id, patientId), eq(patients.organizationId, resolvedOrgId)))
-						.limit(1);
-					const [o] = await tx
-						.select({ name: organizations.name })
-						.from(organizations)
-						.where(eq(organizations.id, resolvedOrgId))
-						.limit(1);
-					return [p ?? null, o ?? null] as const;
-				});
-
-				const syntheticPatient: Patient = {
-					id: patientId,
-					organizationId: resolvedOrgId,
-					fullName: patientRow?.fullName || "Пациент клиники",
-					phone: patientRow?.phone || "",
-					email: patientRow?.email ?? null,
-					birthDate: patientRow?.birthDate ?? null,
-					gender: null,
-					notes: null,
-					weightKg: null,
-					isAnonymous: false,
-					anonymousCode: null,
-					administrativeProfile: patientAdministrativeProfileSchema.parse({}),
-					balanceRub: 0,
-					balanceKopecks: 0,
-					status: "active",
-					createdAt: "1970-01-01T00:00:00.000Z",
-					updatedAt: "1970-01-01T00:00:00.000Z",
-				};
-
-				const syntheticDoc: GeneratedDocument = {
-					id: patientId,
-					organizationId: resolvedOrgId,
+			// DEF-R20-P0-2: клиентский integrityHash больше не выигрывает. Формат
+			// валидируется схемой (64-hex), но значение не доверенное и в БД не
+			// попадает: единственный источник истины — серверный SHA-256
+			// канонического текста согласия. Расхождение фиксируется в журнале.
+			const clientHash = parsed.data.integrityHash;
+			const effectiveHash = await withTenantReadCtx(orgId, (tx) =>
+				computeCanonicalConsentHash({
+					organizationId: orgId,
 					patientId,
+					consentKind,
+					consentTitle,
 					visitId: visitId ?? null,
-					kind: mapConsentKindToDocumentKind(consentKind),
-					status: "draft",
-					title: consentTitle,
-					totalAmountRub: null,
-					issuedAt: null,
-					payload: {
-						personalDataProcessingConsent: {
-							operatorLegalName: orgRow?.name || "Стоматологическая клиника",
-							operatorInn: "",
-							operatorAddress: "",
-							processingPurposes: [
-								"оказание стоматологической помощи и ведение медицинской карты",
-							],
-							personalDataCategories: ["ФИО, контакты, медицинские сведения"],
-							processingActions: ["сбор, систематизация, хранение, использование"],
-							thirdPartyTransferRules:
-								"Передача третьим лицам только в случаях, предусмотренных законодательством РФ или отдельным согласием пациента.",
-							crossBorderTransferAllowed: false,
-							automatedDecisionMakingAllowed: false,
-							retentionPeriod: "в сроки хранения медицинской документации по закону",
-							revocationChannel: "письменное заявление в клинику",
-							consentGivenAt: "при подписании",
-							patientConfirmedVoluntaryConsent: true,
-							medicalDataProcessingAcknowledged: true,
-						},
-					},
-				};
-
-				let canonicalConsentBodyHtml: string;
-				switch (consentKind) {
-					case "marketing_communications_consent":
-						canonicalConsentBodyHtml = marketingCommunicationsConsent(syntheticDoc, syntheticPatient);
-						break;
-					case "personal_data_dissemination_consent":
-						canonicalConsentBodyHtml = personalDataDisseminationConsent(syntheticDoc, syntheticPatient);
-						break;
-					case "personal_data_processing_consent":
-						canonicalConsentBodyHtml = personalDataConsent(syntheticDoc, syntheticPatient);
-						break;
-					case "photo_video_consent":
-						canonicalConsentBodyHtml = photoVideoConsent(syntheticDoc);
-						break;
-					case "anesthesia_consent_log":
-					case "sedation":
-						canonicalConsentBodyHtml = anesthesiaConsentLog(syntheticDoc);
-						break;
-					case "medical_intervention_refusal":
-						canonicalConsentBodyHtml = medicalInterventionRefusal(syntheticDoc);
-						break;
-					case "procedure_specific_consent_packet":
-					case "implantology":
-					case "orthodontics":
-					case "pediatric":
-					case "radiation_xray":
-						canonicalConsentBodyHtml = procedureSpecificConsentPacket(syntheticDoc);
-						break;
-					default:
-						canonicalConsentBodyHtml = informedConsent(syntheticDoc);
-						break;
-				}
-
-				effectiveHash = createHash("sha256")
-					.update(
-						JSON.stringify({
-							orgId: resolvedOrgId,
-							patientId,
-							kind: consentKind,
-							title: consentTitle,
-							clinicName: orgRow?.name || "Стоматологическая клиника",
-							patientName: syntheticPatient.fullName,
-							statutoryBodyHtml: canonicalConsentBodyHtml,
-						}),
-					)
-					.digest("hex");
+					executor: tx,
+				}),
+			);
+			if (clientHash && isConsentHashFormat(clientHash) && clientHash.toLowerCase() !== effectiveHash) {
+				request.log.warn(
+					{ patientId, consentKind },
+					"[consents] Клиентский integrityHash не совпал с серверным хешем канонического текста — записан серверный",
+				);
 			}
 
 			const baseNote =
@@ -688,6 +587,12 @@ export async function register(app: FastifyInstance) {
 				if (error instanceof ConsentDocumentNotFoundError) {
 					return reply.code(404).send({
 						error: "DocumentNotFound",
+						message: error.message,
+					});
+				}
+				if (error instanceof ConsentDocumentAlreadySignedError) {
+					return reply.code(409).send({
+						error: "DocumentAlreadySigned",
 						message: error.message,
 					});
 				}

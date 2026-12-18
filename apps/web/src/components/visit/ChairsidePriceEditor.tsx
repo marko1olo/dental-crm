@@ -31,7 +31,7 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 					size="sm"
 					onClick={() => onQuantityChange(item.id, -1)}
 					title="Уменьшить количество"
-					className="w-7 h-7 px-0 rounded-none"
+					className="w-7 h-7 px-0 rounded-none max-md:w-11 max-md:h-11"
 					data-testid={`btn-qty-minus-${item.id}`}
 				>
 					<Minus className="w-3 h-3 shrink-0" />
@@ -45,7 +45,7 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 					size="sm"
 					onClick={() => onQuantityChange(item.id, 1)}
 					title="Увеличить количество"
-					className="w-7 h-7 px-0 rounded-none"
+					className="w-7 h-7 px-0 rounded-none max-md:w-11 max-md:h-11"
 					data-testid={`btn-qty-plus-${item.id}`}
 				>
 					<Plus className="w-3 h-3 shrink-0" />
@@ -60,7 +60,7 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 					size="sm"
 					onClick={() => onStepPrice(item.id, -500)}
 					title={item.unitPriceRub <= 0 ? "Минимальная цена 0 ₽" : "Снизить цену на 500 ₽"}
-					className="h-7 px-1.5 sm:px-2 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 font-bold font-mono shrink-0"
+					className="h-7 px-1.5 sm:px-2 max-md:h-11 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 font-bold font-mono shrink-0"
 					data-testid={`btn-step-minus-500-${item.id}`}
 				>
 					-500 ₽
@@ -74,7 +74,7 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 						value={item.unitPriceRub}
 						onChange={(e) => onPriceChange(item.id, Number(e.target.value) || 0)}
 						containerClassName="!w-16 sm:!w-20"
-						className="!h-7 !px-1 sm:!px-2 text-xs font-bold font-mono text-right bg-transparent border-0"
+						className="!h-7 max-md:!h-11 !px-1 sm:!px-2 text-xs font-bold font-mono text-right bg-transparent border-0"
 						data-testid={`input-unit-price-${item.id}`}
 						title="Прямое редактирование цены услуги"
 					/>
@@ -87,7 +87,7 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 					size="sm"
 					onClick={() => onStepPrice(item.id, 500)}
 					title="Увеличить цену на 500 ₽"
-					className="h-7 px-1.5 sm:px-2 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-bold font-mono shrink-0"
+					className="h-7 px-1.5 sm:px-2 max-md:h-11 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-bold font-mono shrink-0"
 					data-testid={`btn-step-plus-500-${item.id}`}
 				>
 					+500 ₽

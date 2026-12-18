@@ -682,6 +682,29 @@ export async function receiveStockTransferInTx(
 			.returning();
 
 		if (updatedLine) finalLines.push(updatedLine);
+
+		// Недостача (discrepancy) — документальное списание дельты.
+		const shortageQty = dispatched - qtyReceived;
+		if (shortageQty > 0.0001) {
+			await tx.insert(inventoryTransactions).values({
+				organizationId: params.organizationId,
+				itemId: line.inventoryItemId,
+				inventoryItemId: line.inventoryItemId,
+				batchId: line.sourceBatchId,
+				warehouseId: transfer.fromWarehouseId,
+				transactionType: "transfer_shortage",
+				qty: formatQty3(shortageQty),
+				quantityChanged: `-${formatQty3(shortageQty)}`,
+				unitCostKopecks: BigInt(unitCostKop),
+				userId: params.actorUserId,
+				metadata: {
+					transferId: transfer.id,
+					transferItemId: line.id,
+					discrepancyReason: reqItem?.discrepancyReason ?? null,
+				},
+				notes: `Недостача при приёмке перемещения ${transfer.id}`,
+			});
+		}
 	}
 
 	for (const [invId, addQty] of itemAdditions.entries()) {

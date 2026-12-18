@@ -20,6 +20,7 @@ import type {
 	GenerateBudgetPortalTokenOptions,
 	PortalBudgetItem,
 } from "../portalBudget/types.js";
+import { BUDGET_LINK_DEFAULT_TTL_MS } from "./budgetLinkLifecycle.js";
 import { wsBroker } from "../websocketBroker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type { SignBody } from "./budgetSchemas.js";
@@ -312,6 +313,9 @@ export async function completeBudgetSigning({
 	return txOutcome;
 }
 
+// F41 (R21 P2): реэкспорт для обратной совместимости — константа живёт в чистом модуле.
+export { BUDGET_LINK_DEFAULT_TTL_MS } from "./budgetLinkLifecycle.js";
+
 /**
  * Генерация безопасного токена сметы для дистанционного согласования пациентом
  */
@@ -319,6 +323,11 @@ export async function generateBudgetPortalToken(
 	options: GenerateBudgetPortalTokenOptions,
 ): Promise<{ token: string; shareUrl: string; expiresAt: string | null }> {
 	const token = options.customToken || `pbt_${randomUUID().replace(/-/g, "")}`;
+
+	// F41 (R21 P2): ссылка без срока больше не создаётся — дефолтный TTL 14 дней.
+	const resolvedValidUntil = options.validUntil
+		? new Date(options.validUntil)
+		: new Date(Date.now() + BUDGET_LINK_DEFAULT_TTL_MS);
 
 	let clinicName = options.clinicName;
 	let clinicPhone = options.clinicPhone;
@@ -540,7 +549,7 @@ export async function generateBudgetPortalToken(
 				failedAttempts: 0,
 				totalFailures: 0,
 				isLocked: false,
-				validUntil: options.validUntil ? new Date(options.validUntil) : null,
+				validUntil: resolvedValidUntil,
 			})
 			.onConflictDoUpdate({
 				target: portalBudgetTokens.token,
@@ -550,6 +559,7 @@ export async function generateBudgetPortalToken(
 					totalPriceKopecks: BigInt(rublesToKopecks(computedTotal)),
 					discountKopecks: BigInt(rublesToKopecks(computedDiscount)),
 					netTotalKopecks: BigInt(netTotalKop),
+					validUntil: resolvedValidUntil,
 					updatedAt: new Date(),
 				},
 			});

@@ -27,10 +27,15 @@ import {
 	assertNoTimeReservationOverlap,
 } from "./scheduleReservationLockHelpers.js";
 import { markOverlappingOffersFilledExternallyInTx } from "../../services/revenue/gapFiller/gapFillerWaveService.js";
+import { InvalidAppointmentStatusError } from "../../routes/appointments/appointmentStatusTransitions.js";
 
 function parseAppointmentStatus(raw: string): AppointmentStatus {
+	// Досье R16, P0: неизвестный статус раньше молча превращался в "planned"
+	// и маскировал порчу данных. Теперь — честная ошибка, которую маршрут
+	// отдаёт как 400 (InvalidAppointmentStatusError).
 	const parsed = appointmentStatusSchema.safeParse(raw);
-	return parsed.success ? parsed.data : "planned";
+	if (!parsed.success) throw new InvalidAppointmentStatusError(raw);
+	return parsed.data;
 }
 
 export async function updateAppointmentInDb(

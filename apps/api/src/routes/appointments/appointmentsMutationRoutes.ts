@@ -60,6 +60,11 @@ import {
 	dispatchPatientArrivedIntercom,
 	registerAppointmentStatusRoutes,
 } from "./appointmentsStatusRoutes.js";
+import {
+	AppointmentStatusTransitionError,
+	InvalidAppointmentStatusError,
+	assertAppointmentStatusTransition,
+} from "./appointmentStatusTransitions.js";
 import type {
 	AppointmentIdParams,
 	AppointmentOptionalIdParams,
@@ -367,6 +372,14 @@ export const updateAppointmentHandler = async (
 		| { kind: "validation_error" }
 		| { kind: "not_found" }
 		| { kind: "lab_conflict"; dueIso: string | undefined; dueRu: string | undefined; orderId: string }
+		| { kind: "invalid_status"; rawStatus: string }
+		| {
+				kind: "invalid_transition";
+				from: string;
+				to: string;
+				reasonRequired: boolean;
+				message: string;
+		  }
 		| { kind: "updated"; updatedAppt: Awaited<ReturnType<typeof updateAppointmentInDb>> }
 		| { kind: "rejected"; rejection: Awaited<ReturnType<typeof appointmentRejectionResponse>> };
 
@@ -389,6 +402,34 @@ export const updateAppointmentHandler = async (
 			return { kind: "not_found" as const };
 		}
 		const previousStatus = existingAppt.status;
+
+		// Матрица переходов (досье R16, P0): без неё PATCH принимал любой
+		// переход (completed → planned, cancelled → in_treatment) молча, а
+		// неизвестный статус записи коэрсировался в "planned". Back-переход
+		// разрешён только с явным reason — его же записывает аудит ниже.
+		if (input.status && input.status !== previousStatus) {
+			try {
+				assertAppointmentStatusTransition(
+					previousStatus,
+					input.status,
+					input.reason ?? null,
+				);
+			} catch (transitionErr) {
+				if (transitionErr instanceof InvalidAppointmentStatusError) {
+					return { kind: "invalid_status" as const, rawStatus: previousStatus };
+				}
+				if (transitionErr instanceof AppointmentStatusTransitionError) {
+					return {
+						kind: "invalid_transition" as const,
+						from: transitionErr.from,
+						to: transitionErr.to,
+						reasonRequired: transitionErr.reasonRequired,
+						message: transitionErr.message,
+					};
+				}
+				throw transitionErr;
+			}
+		}
 
 		if (input.startsAt) {
 			const effectivePatientId = input.patientId ?? existingAppt.patientId;
@@ -542,6 +583,10 @@ export const updateAppointmentHandler = async (
 
 			return { kind: "updated" as const, updatedAppt };
 		} catch (error) {
+			if (error instanceof InvalidAppointmentStatusError) {
+				// Порченая строка с не-enum статусом: честный 400, а не молчание.
+				return { kind: "invalid_status" as const, rawStatus: error.rawStatus };
+			}
 			const conflictContext =
 				input && orgId ? buildConflictContext(orgId, input) : undefined;
 			return {
@@ -565,6 +610,22 @@ export const updateAppointmentHandler = async (
 		return reply.code(404).send({
 			code: "AppointmentNotFound",
 			message: "Запись расписания не найдена.",
+		});
+	}
+	if (txOutcome.kind === "invalid_status") {
+		// Честный 4xx вместо молчаливого "planned" (досье R16, P0).
+		return reply.code(400).send({
+			code: "AppointmentStatusUnknown",
+			message: `Неизвестный статус приёма: «${txOutcome.rawStatus}» не входит в перечень статусов расписания. Приём не изменён.`,
+		});
+	}
+	if (txOutcome.kind === "invalid_transition") {
+		return reply.code(409).send({
+			code: "AppointmentStatusTransitionForbidden",
+			message: txOutcome.message,
+			fromStatus: txOutcome.from,
+			toStatus: txOutcome.to,
+			...(txOutcome.reasonRequired ? { reasonRequired: true } : {}),
 		});
 	}
 	if (txOutcome.kind === "lab_conflict") {

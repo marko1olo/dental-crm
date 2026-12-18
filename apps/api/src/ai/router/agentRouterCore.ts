@@ -33,7 +33,7 @@ import {
 	parseResponseJsonSafe,
 	readResponseTextSafe,
 } from "../../lib/safeHttpJson.js";
-import { recordModelCallOutcome } from "../modelManifestV2.js";
+import { recordModelCallOutcome, getActiveModelManifestV2 } from "../modelManifestV2.js";
 import {
 	isCircuitBreakerOpenError,
 	outboundCircuitBreakerRegistry,
@@ -68,6 +68,8 @@ function sanitizeMessagesWithPrivacy(
 	session: AiPrivacySession,
 ): AgentRouterChatParams["messages"] {
 	if (!session.enabled) return messages;
+	// F27 scope note: multimodal (array-content) PHI masking is a SEPARATE package —
+	// deliberately NOT duplicated here. String-content sanitization unchanged.
 	return messages.map((msg) =>
 		typeof msg.content === "string"
 			? { ...msg, content: session.sanitizeText(msg.content) }
@@ -191,6 +193,39 @@ export class AgentRouterClient {
 		return this.customFetchFn ?? globalThis.fetch;
 	}
 
+	/**
+	 * F27/MP-1: enforced Sealed Relay endpoint resolution for server-managed traffic.
+	 * Verifies the target model is present in the active ModelManifestV2 (manifest check)
+	 * and returns the manifest/env-configured Sealed Relay base URL. Throws (fail-closed)
+	 * on direct-model bypass attempts or missing relay configuration.
+	 */
+	private resolveEnforcedSealedRelayBaseUrl(targetModel: string): string {
+		const manifest = getActiveModelManifestV2();
+		const manifestModels = new Set(
+			Object.values(manifest.slots).flatMap((slot) => slot?.models ?? []),
+		);
+		if (!manifestModels.has(targetModel)) {
+			throw new Error(
+				`AI_RELAY_ENFORCED: model '${targetModel}' is not present in the active ModelManifestV2; direct model calls bypassing the Sealed Relay are refused (F27/MP-1).`,
+			);
+		}
+		const relayBaseUrl = (
+			process.env.DENTE_AI_GATEWAY_URL?.trim() ||
+			manifest.sealedRelayBaseUrl?.trim() ||
+			""
+		).replace(/\/+$/, "");
+		if (!relayBaseUrl) {
+			throw new Error(
+				"AI_RELAY_ENFORCED: no Sealed Relay base URL configured (DENTE_AI_GATEWAY_URL / manifest.sealedRelayBaseUrl); direct model calls are refused (F27/MP-1).",
+			);
+		}
+		logger.debug(
+			{ targetModel, relayBaseUrl },
+			"[aiAgentRouterCore] Sealed Relay enforced for server-managed chat call",
+		);
+		return relayBaseUrl;
+	}
+
 	getKeys(): readonly string[] {
 		return this.keyPool.getKeys();
 	}
@@ -233,13 +268,19 @@ export class AgentRouterClient {
 			);
 		}
 
-		const effectiveBaseUrl = params.baseUrl || this.baseUrl;
+		let effectiveBaseUrl = params.baseUrl || this.baseUrl;
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
 			params.baseUrl,
 		);
 		const isAuthOptionalLocal = rfProviderKind === "ollama";
+		// F27/MP-1: server-managed copilot traffic must enter AI exclusively through
+		// the Sealed Relay with an active-manifest model. Direct provider endpoints
+		// (agentrouter.org, Google, Groq) are refused for this path.
+		if (params.enforceSealedRelay && !params.isByok && !params.apiKey) {
+			effectiveBaseUrl = this.resolveEnforcedSealedRelayBaseUrl(targetModel);
+		}
 		const effectiveKeys = params.apiKey
 			? [params.apiKey]
 			: isAuthOptionalLocal
@@ -388,6 +429,9 @@ export class AgentRouterClient {
 					effectiveBaseUrl,
 					key,
 					false,
+					// F27/MP-2: an explicit routing baseUrl (Sealed Relay or BYOK) must win even for gemini-*.
+					Boolean(params.baseUrl) ||
+						(params.enforceSealedRelay === true && !params.isByok && !params.apiKey),
 				);
 				const response = await outboundCircuitBreakerRegistry.execute(
 					resolveLlmCircuitKey(endpoint.url),
@@ -458,7 +502,7 @@ export class AgentRouterClient {
 						});
 					}
 					recordModelCallOutcome({
-						slot: "clinical_reasoning",
+						slot: params.manifestSlot ?? "clinical_reasoning",
 						modelId: data.model || targetModel,
 						provider: guard.provider,
 						ok: true,
@@ -477,7 +521,7 @@ export class AgentRouterClient {
 				});
 				const lowerErr = errorText.toLowerCase();
 				recordModelCallOutcome({
-					slot: "clinical_reasoning",
+					slot: params.manifestSlot ?? "clinical_reasoning",
 					modelId: targetModel,
 					provider: guard.provider,
 					ok: false,
@@ -510,6 +554,13 @@ export class AgentRouterClient {
 					if (!params.apiKey) {
 						this.keyPool.noteKeyFailure(key, RATE_LIMIT_COOLDOWN_MS, `HTTP 429`);
 					}
+					// F27/RL-1 (429 honesty): the rate-limit event is reported explicitly in the
+					// log; the model is never silently substituted for the caller — any cascade
+					// fallback is surfaced to the doctor by the harness as a visible notice.
+					logger.warn(
+						{ targetModel, maskedKey: maskApiKey(key), status: 429, detail: errorText.slice(0, 120) },
+						"HTTP 429 rate limit on model call — reported honestly; no silent model substitution",
+					);
 					errors.push(
 						`Key ${maskApiKey(key)}: 429 Rate Limit (${errorText.slice(0, 100)})`,
 					);
@@ -627,13 +678,17 @@ export class AgentRouterClient {
 			throw err;
 		}
 
-		const effectiveBaseUrl = params.baseUrl || this.baseUrl;
+		let effectiveBaseUrl = params.baseUrl || this.baseUrl;
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
 			params.baseUrl,
 		);
 		const isAuthOptionalLocal = rfProviderKind === "ollama";
+		// F27/MP-1: same Sealed Relay enforcement as the non-streaming path.
+		if (params.enforceSealedRelay && !params.isByok && !params.apiKey) {
+			effectiveBaseUrl = this.resolveEnforcedSealedRelayBaseUrl(targetModel);
+		}
 		const effectiveKeys = params.apiKey
 			? [params.apiKey]
 			: isAuthOptionalLocal
@@ -835,6 +890,9 @@ export class AgentRouterClient {
 					effectiveBaseUrl,
 					key,
 					true,
+					// F27/MP-2: an explicit routing baseUrl (Sealed Relay or BYOK) must win even for gemini-*.
+					Boolean(params.baseUrl) ||
+						(params.enforceSealedRelay === true && !params.isByok && !params.apiKey),
 				);
 				const response = await outboundCircuitBreakerRegistry.execute(
 					resolveLlmCircuitKey(endpoint.url),
@@ -871,7 +929,7 @@ export class AgentRouterClient {
 					});
 					const lowerErr = errorText.toLowerCase();
 					recordModelCallOutcome({
-						slot: "clinical_reasoning",
+						slot: params.manifestSlot ?? "clinical_reasoning",
 						modelId: targetModel,
 						provider: guard.provider,
 						ok: false,
@@ -906,11 +964,19 @@ export class AgentRouterClient {
 						if (!params.apiKey) {
 							this.keyPool.noteKeyFailure(key, RATE_LIMIT_COOLDOWN_MS, `HTTP 429`);
 						}
+						// F27/RL-1 (429 honesty): the rate-limit event is reported explicitly in the
+						// log; the model is never silently substituted for the caller — any cascade
+						// fallback is surfaced to the doctor by the harness as a visible notice.
+						logger.warn(
+							{ targetModel, maskedKey: maskApiKey(key), status: 429, detail: errorText.slice(0, 120) },
+							"HTTP 429 rate limit on model call — reported honestly; no silent model substitution",
+						);
 						errors.push(
 							`Key ${maskApiKey(key)}: 429 Rate Limit (${errorText.slice(0, 100)})`,
 						);
 						continue;
 					}
+
 
 					if (status === 401 || status === 403) {
 						if (!params.apiKey) {
@@ -1028,7 +1094,7 @@ export class AgentRouterClient {
 					});
 				}
 				recordModelCallOutcome({
-					slot: "clinical_reasoning",
+						slot: params.manifestSlot ?? "clinical_reasoning",
 					modelId: fullResponse.model || targetModel,
 					provider: guard.provider,
 					ok: true,

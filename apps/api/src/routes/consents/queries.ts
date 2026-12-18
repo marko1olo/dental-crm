@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { generatedDocuments, patientConsents, patients } from "../../db/schema.js";
@@ -17,6 +17,16 @@ export class ConsentDocumentNotFoundError extends Error {
 	constructor(message = "Документ согласия не найден или не принадлежит пациенту") {
 		super(message);
 		this.name = "ConsentDocumentNotFoundError";
+	}
+}
+
+export class ConsentDocumentAlreadySignedError extends Error {
+	public readonly statusCode = 409;
+	constructor(
+		message = "Документ уже подписан. Повторное подписание или перезапись подписи запрещены.",
+	) {
+		super(message);
+		this.name = "ConsentDocumentAlreadySignedError";
 	}
 }
 
@@ -190,6 +200,39 @@ export async function recordPatientConsentEntry(
 			}
 		} else {
 			// Если documentId уже передан, обновляем подпись и хеш целостности строго у этого пациента (BOLA-guard)
+			// Тройной замок от перезаписи подписи (как в routes/documents/signature.ts):
+			//   1) предпроверка «уже подписан» → 409;
+			//   2) SELECT … FOR UPDATE — блокировка строки на время транзакции;
+			//   3) UPDATE c isNull(signatureSvg)/isNull(cryptoSignaturePkcs7) в WHERE —
+			//      гонка двух параллельных подписей закрывается на уровне SQL.
+			const targetDocId = effectiveDocId;
+
+			// Предпроверка (1): документ, уже несущий подпись, перезаписи не подлежит
+			const precheckRows = await executor
+				.select({
+					id: generatedDocuments.id,
+					signatureSvg: generatedDocuments.signatureSvg,
+					cryptoSignaturePkcs7: generatedDocuments.cryptoSignaturePkcs7,
+				})
+				.from(generatedDocuments)
+				.where(
+					and(
+						eq(generatedDocuments.id, targetDocId),
+						eq(generatedDocuments.organizationId, orgId),
+						eq(generatedDocuments.patientId, patientId),
+					),
+				)
+				.for("update")
+				.limit(1);
+
+			const precheckDoc = precheckRows[0];
+			if (!precheckDoc) {
+				throw new ConsentDocumentNotFoundError();
+			}
+			if (precheckDoc.signatureSvg || precheckDoc.cryptoSignaturePkcs7) {
+				throw new ConsentDocumentAlreadySignedError();
+			}
+
 			const [updatedDoc] = await executor
 				.update(generatedDocuments)
 				.set({
@@ -213,14 +256,17 @@ export async function recordPatientConsentEntry(
 				})
 				.where(
 					and(
-						eq(generatedDocuments.id, effectiveDocId),
+						eq(generatedDocuments.id, targetDocId),
 						eq(generatedDocuments.organizationId, orgId),
 						eq(generatedDocuments.patientId, patientId),
+						// Финальный замок (3): UPDATE не трогает уже подписанный документ
+						isNull(generatedDocuments.signatureSvg),
+						isNull(generatedDocuments.cryptoSignaturePkcs7),
 					),
 				)
 				.returning({ id: generatedDocuments.id });
 			if (!updatedDoc) {
-				throw new ConsentDocumentNotFoundError();
+				throw new ConsentDocumentAlreadySignedError();
 			}
 		}
 

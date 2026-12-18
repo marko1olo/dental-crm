@@ -20,6 +20,7 @@ import { rublesToKopecks } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { ALL_TIME_FROM_ISO, todayIso } from "./periodMapping";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -366,7 +367,12 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	const fetchSummary = useCallback(async (p: string) => {
 		setLoading(true);
 		try {
-			const res = await fetch(`/api/v1/manager/reports/financial?period=${encodeURIComponent(p)}`, {
+			// R30 MC-7: «Всё время» (custom) — честный диапазон from/to вместо тихого месяца
+			const periodQuery =
+				p === "custom"
+					? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayIso())}`
+					: `period=${encodeURIComponent(p)}`;
+			const res = await fetch(`/api/v1/manager/reports/financial?${periodQuery}`, {
 				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {

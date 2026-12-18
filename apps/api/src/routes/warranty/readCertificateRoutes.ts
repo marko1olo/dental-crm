@@ -318,6 +318,14 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 					message: "Укажите номер гарантийного сертификата",
 				});
 			}
+			// F41 (R21): публичный вход ограничен тем же пределом, что и запись (64) —
+			// гигантские строки не доходят до запросов к БД.
+			if (certNum.length > 64) {
+				return reply.code(400).send({
+					error: "InvalidCertificateNumber",
+					message: "Номер гарантийного сертификата слишком длинный.",
+				});
+			}
 
 			const cert = await resolvePublicCertificate(certNum);
 
@@ -368,6 +376,14 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 				return reply.code(400).send({
 					error: "MissingCertificateNumber",
 					message: "Укажите номер гарантийного сертификата",
+				});
+			}
+			// F41 (R21): публичный вход ограничен тем же пределом, что и запись (64) —
+			// гигантские строки не доходят до запросов к БД.
+			if (certNum.length > 64) {
+				return reply.code(400).send({
+					error: "InvalidCertificateNumber",
+					message: "Номер гарантийного сертификата слишком длинный.",
 				});
 			}
 

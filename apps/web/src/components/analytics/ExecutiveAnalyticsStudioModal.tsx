@@ -21,6 +21,7 @@ import {
 	exportAnalyticsToCsv,
 	fetchClinicAnalyticsSSOT,
 } from "./analyticsCatalogData";
+import { allTimeCustomRange } from "./periodMapping";
 import {
 	ExecutiveAnalyticsChartsSection,
 	ExecutiveAnalyticsKpiGrid,
@@ -60,7 +61,8 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 		setIsLoading(true);
 		setHasError(false);
 
-		fetchClinicAnalyticsSSOT(period, controller.signal)
+		// R30 MC-7: при custom («Всё время») передаём честный диапазон from/to
+		fetchClinicAnalyticsSSOT(period, controller.signal, period === "custom" ? allTimeCustomRange() : undefined)
 			.then((res) => {
 				if (isMounted) {
 					setData(res);
@@ -105,7 +107,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	const refreshData = () => {
 		setIsLoading(true);
 		setHasError(false);
-		fetchClinicAnalyticsSSOT(period)
+		fetchClinicAnalyticsSSOT(period, undefined, period === "custom" ? allTimeCustomRange() : undefined)
 			.then((res) => {
 				setData(res);
 				setIsLoading(false);

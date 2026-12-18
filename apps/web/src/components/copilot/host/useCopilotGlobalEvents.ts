@@ -6,38 +6,13 @@ import type { CopilotUiMessage, PendingConfirmation } from '../copilotTypes';
 import type { SpecialtyCategoryKey } from '../../visit/clinicalCatalog/clinicalProtocolsCatalog';
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 import {
-	isEditableEventTarget,
-	normalizeEventKey,
+	hotkeyScopeRegistry,
+	type HotkeyBindingDescriptor,
 } from "../../../lib/hotkeys/HotkeyScopeRegistry";
 
-function matchesConfiguredHotkey(e: KeyboardEvent, rawCombo: string): boolean {
-  const combo = rawCombo.trim().toLowerCase();
-  if (!combo) return false;
-  const parts = combo.split("+").map((p) => p.trim()).filter(Boolean);
-  const keyPart = parts[parts.length - 1];
-  if (!keyPart) return false;
-  const needsCtrl = parts.includes("ctrl") || parts.includes("control");
-  const needsShift = parts.includes("shift");
-  const needsAlt = parts.includes("alt");
-  const needsMeta = parts.includes("meta") || parts.includes("cmd");
-  if (e.ctrlKey !== needsCtrl || e.shiftKey !== needsShift || e.altKey !== needsAlt || e.metaKey !== needsMeta) {
-    return false;
-  }
-  const logicalKey = normalizeEventKey(e);
-  const normalizedKey = (e.key || "").toLowerCase();
-  const normalizedCode = (e.code || "").toLowerCase();
-  const isMatch =
-    logicalKey === keyPart ||
-    normalizedKey === keyPart ||
-    (keyPart === "space" && (normalizedKey === " " || normalizedCode === "space"));
-  if (!isMatch) return false;
-
-  const isTypingTarget = isEditableEventTarget(e.target);
-  const isFunctionKey = /^f([1-9]|1[0-2])$/.test(keyPart);
-  if (isTypingTarget && !needsCtrl && !needsAlt && !needsMeta && !isFunctionKey) {
-    return false;
-  }
-  return true;
+function isFunctionKeyCombo(rawCombo: string): boolean {
+  const keyPart = rawCombo.trim().toLowerCase().split("+").pop() ?? "";
+  return /^f([1-9]|1[0-2])$/.test(keyPart);
 }
 
 export interface DenteCopilotGlobalBridge {
@@ -94,6 +69,9 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
   const optsRef = useRef(opts);
   optsRef.current = opts;
 
+  // Диктовка читается реактивно: смена хоткея в настройках перерегистрирует биндинг в реестре
+  const dictationHotkey = useCopilotStore((s) => s.settings.globalDictationHotkey) || "F9";
+
   useEffect(() => {
     const checkAndTrigger = () => {
       const search = window.location?.search ?? '';
@@ -148,23 +126,6 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
         optsRef.current.onOpenCatalog(customEvent.detail.tooth, customEvent.detail.category);
       } else {
         optsRef.current.onOpenCatalog();
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const logicalKey = normalizeEventKey(e);
-      if ((e.ctrlKey && e.shiftKey && logicalKey === "c") || (e.altKey && logicalKey === "c")) {
-        e.preventDefault();
-        optsRef.current.toggleHud();
-        return;
-      }
-      const dictationHotkey = useCopilotStore.getState().settings.globalDictationHotkey || "F9";
-      if (matchesConfiguredHotkey(e, dictationHotkey)) {
-        e.preventDefault();
-        if (optsRef.current.toggleVoiceModal) {
-          optsRef.current.toggleVoiceModal();
-        } else {
-          optsRef.current.openVoiceModal();
-        }
       }
     };
 
@@ -240,7 +201,6 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
           : undefined;
       optsRef.current.onOpenCatalog?.(undefined, cat);
     });
-    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
       window.removeEventListener('hashchange', checkAndTrigger);
@@ -257,8 +217,61 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
       unsubClinicEv_9();
       unsubClinicEv_10();
       unsubClinicEv_catalog();
-      window.removeEventListener('keydown', handleKeyDown);
       delete window.__denteCopilot;
     };
   }, []);
+
+  useEffect(() => {
+    // Копилот-хоткеи через единый HotkeyScopeRegistry (SSOT) вместо сырого window-listener:
+    // F9-диктовка больше не спорит с картой врача (F9 = Касса), срабатывание
+    // уважает активный слой (modal/omnibar), а F-клавиши не ловятся в полях ввода.
+    const bindings: HotkeyBindingDescriptor[] = [
+      {
+        id: "copilot-toggle-hud-ctrl-shift-c",
+        combo: "ctrl+shift+c",
+        scope: "global",
+        allowInInputs: true,
+        title: "Копилот: HUD",
+        description: "Открыть/закрыть HUD копилота",
+        category: "global",
+        handler: () => {
+          optsRef.current.toggleHud();
+          return true;
+        },
+      },
+      {
+        id: "copilot-toggle-hud-alt-c",
+        combo: "alt+c",
+        scope: "global",
+        allowInInputs: true,
+        title: "Копилот: HUD",
+        description: "Открыть/закрыть HUD копилота",
+        category: "global",
+        handler: () => {
+          optsRef.current.toggleHud();
+          return true;
+        },
+      },
+      {
+        id: "copilot-dictation",
+        combo: dictationHotkey,
+        scope: "global",
+        // F-клавиши в полях ввода не перехватываем (иначе ломаем ввод текста);
+        // модификаторные комбинации в полях разрешены — прежнее поведение.
+        allowInInputs: !isFunctionKeyCombo(dictationHotkey),
+        title: "Копилот: диктовка",
+        description: "Открыть/закрыть модалку голосовой диктовки",
+        category: "global",
+        handler: () => {
+          if (optsRef.current.toggleVoiceModal) {
+            optsRef.current.toggleVoiceModal();
+          } else {
+            optsRef.current.openVoiceModal();
+          }
+          return true;
+        },
+      },
+    ];
+    return hotkeyScopeRegistry.registerMany(bindings);
+  }, [dictationHotkey]);
 }

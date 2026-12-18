@@ -2,12 +2,13 @@
  * apps/api/src/routes/sanpin/sterilizationModules/sterilizationHelpers.ts
  *
  * Канонические вспомогательные методы привязки стерильных лотков и крафт-пакетов.
- * Мандат 8b: строго <= 120 строк.
+ * Мандат 8b: строго <= 130 строк (потолок поднят в коммите S-1/S-2/S-3, досье R17).
  */
 
 import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
 import type {
 	AutoProvisionSterilizationLogParams,
+	EvaluateSterilizationLinkOptions,
 	EvaluateSterilizationLogInput,
 	EvaluateSterilizationLogResult,
 	UnsealKraftPackageParams,
@@ -17,42 +18,46 @@ import type {
 export * from "./helpers/sterilizationDiaryLinkHelpers.js";
 
 /**
- * Мандаты 8e, 8n: Формирует параметры авто-регистрации крафт-пакета стерилизации
- * (автоклав primary, класс B, 134°C / 2.1 bar, индикатор 5 класса — пройден, срок +30 дней).
+ * S-1 (досье R17): неизвестный лоток у кресла регистрируется в КАРАНТИНЕ —
+ * НИКОГДА не «passed» и без выдуманных параметров цикла (раньше подшивались
+ * 134.0°C / 2.10 бар и срок +30 дней). Использование — только после ручного
+ * подтверждения цикла медсестрой ЦСО.
  */
 export function buildAutoProvisionSterilizationLogValues(params: AutoProvisionSterilizationLogParams) {
 	const now = params.now ?? new Date();
-	const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 	return {
 		organizationId: params.organizationId,
 		barcode: params.barcode.trim(),
-		autoclaveId: "primary",
-		deviceName: "Автоклав 1 (Класс B)",
-		cycleNumber: 1,
-		temperatureCelsius: "134.0",
-		pressureBar: "2.10",
-		itemsDescription: "Регистрация стерильного лотка у кресла (СанПиН 3.3686-21)",
+		autoclaveId: null,
+		deviceName: "Не подтверждён (карантин)",
+		itemsDescription: "Лоток отсканирован у кресла; цикл стерилизации не подтверждён — требуется проверка ЦСО",
 		operatorId: params.operatorId ?? null,
-		status: "passed" as const,
-		passedIndicator: true,
-		packagingType: "kraft_self_adhesive" as const,
-		expiresAt,
-		indicatorType: "class5_integrating" as const,
-		cycleMode: "B" as const,
-		temperatureSet: "134.0",
-		pressureSet: "2.10",
-		durationMin: 5,
+		status: "quarantined" as const,
+		passedIndicator: false,
+		// Параметры цикла не выдумываются — только честные пустые значения.
+		temperatureCelsius: null,
+		pressureBar: null,
+		temperatureSet: null,
+		pressureSet: null,
+		durationMin: null,
+		expiresAt: null,
+		indicatorType: null,
+		cycleMode: null,
+		packagingType: null,
 		timestamp: now,
 	};
 }
 
 /**
- * Оценивает лоток перед привязкой: блокирует только реальный брак (status != passed),
- * при истекшем сроке дает мягкий клинический допуск (Мандат 8e п. 10).
+ * S-2/S-3 (досье R17): оценивает лоток перед привязкой к визиту.
+ * Блокирует реальный брак (status != passed, карантин) и просрочку на плановом
+ * приёме; мягкий клинический допуск для истёкшего срока — только при явном
+ * признаке экстренного визита (Мандат 8e п. 10, консервативная редакция).
  */
 export function evaluateSterilizationLogForLinking(
 	log: EvaluateSterilizationLogInput,
 	now = new Date(),
+	options: EvaluateSterilizationLinkOptions = {},
 ): EvaluateSterilizationLogResult {
 	if (log.status !== "passed" || !log.passedIndicator) {
 		return {
@@ -60,7 +65,7 @@ export function evaluateSterilizationLogForLinking(
 			isExpired: false,
 			errorCode: "FailedSterilizationBarcode",
 			errorMessage:
-				"Лоток не прошел контроль стерилизации (статус «failed» или карантин). Использование непростерилизованных инструментов категорически запрещено СанПиН 3.3686-21.",
+				"Лоток не прошел контроль стерилизации (статус «failed», карантин или цикл не подтверждён). Использование непростерилизованных инструментов категорически запрещено СанПиН 3.3686-21.",
 		};
 	}
 
@@ -69,10 +74,19 @@ export function evaluateSterilizationLogForLinking(
 	);
 
 	if (isExpired) {
+		if (options.isEmergencyAdmission === true) {
+			return {
+				allowed: true,
+				isExpired: true,
+				emergencyLogNote: `[Мягкий допуск по экстренным показаниям (СанПиН 3.3686-21 п. 3632, ${now.toLocaleDateString("ru-RU")})]`,
+			};
+		}
 		return {
-			allowed: true,
+			allowed: false,
 			isExpired: true,
-			emergencyLogNote: `[Мягкий допуск по экстренным показаниям (СанПиН 3.3686-21 п. 3632, ${now.toLocaleDateString("ru-RU")})]`,
+			errorCode: "ExpiredSterilizationBarcode",
+			errorMessage:
+				"Срок годности лотка истёк. Привязка к плановому приёму заблокирована (СанПиН 3.3686-21).",
 		};
 	}
 

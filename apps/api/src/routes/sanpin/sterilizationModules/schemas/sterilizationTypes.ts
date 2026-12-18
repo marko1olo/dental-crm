@@ -31,6 +31,14 @@ export interface EvaluateSterilizationLogInput {
 	itemsDescription?: string | null;
 }
 
+/**
+ * S-3 (досье R17): признак экстренного приёма, подтверждённый врачом в запросе
+ * на привязку лотка. Без него истёкший срок годности жёстко блокирует привязку.
+ */
+export interface EvaluateSterilizationLinkOptions {
+	isEmergencyAdmission?: boolean;
+}
+
 export interface EvaluateSterilizationLogResult {
 	allowed: boolean;
 	isExpired: boolean;

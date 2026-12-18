@@ -1,0 +1,118 @@
+/**
+ * apps/web/src/components/analytics/__tests__/periodMappingR30Mc7.test.tsx
+ *
+ * Храповик R30 MC-7 (P0): селектор «Всё время» молча показывал текущий месяц.
+ * ДО фикса: у "all" не было ветки в маппингах — запрос уходил period=month;
+ * обратный маппинг не знал custom — сегменты ExecutiveDashboard рассинхронизировались.
+ * ПОСЛЕ: "all" → период "custom" + from=1970-01-01/to=<сегодня>, обратный маппинг
+ * возвращает "all".
+ */
+
+import assert from "node:assert/strict";
+import { afterEach, describe, test } from "node:test";
+import {
+	ALL_TIME_FROM_ISO,
+	allTimeCustomRange,
+	mapDateRangeToAnalyticsPeriod,
+	mapDateRangeToExecutivePeriod,
+	mapPeriodToDateRange,
+	todayIso,
+} from "../periodMapping";
+import { createEmptyAnalyticsState, fetchClinicAnalyticsSSOT } from "../analyticsCatalogData";
+
+describe("R30 MC-7: период «Всё время»", () => {
+	afterEach(() => {
+		globalThis.fetch = originalFetch;
+	});
+
+	const originalFetch = globalThis.fetch;
+
+	test("1. Прямой маппинг: all → custom, остальные значения честны", () => {
+		assert.equal(mapDateRangeToAnalyticsPeriod("all"), "custom");
+		assert.equal(mapDateRangeToAnalyticsPeriod("today"), "day");
+		assert.equal(mapDateRangeToAnalyticsPeriod("week"), "week");
+		assert.equal(mapDateRangeToAnalyticsPeriod("month"), "month");
+		assert.equal(mapDateRangeToAnalyticsPeriod("quarter"), "quarter");
+		assert.equal(mapDateRangeToAnalyticsPeriod("year"), "year");
+		assert.equal(mapDateRangeToAnalyticsPeriod("yesterday"), "yesterday");
+		// неизвестное значение не должно молча притворяться месяцем валидной опцией шапки
+		assert.equal(mapDateRangeToAnalyticsPeriod("nonsense"), "month");
+	});
+
+	test("2. Обратный маппинг: custom → all — сегменты ExecutiveDashboard синхронны", () => {
+		assert.equal(mapPeriodToDateRange("custom"), "all");
+		assert.equal(mapPeriodToDateRange("day"), "today");
+		assert.equal(mapPeriodToDateRange("yesterday"), "yesterday");
+		assert.equal(mapPeriodToDateRange("week"), "week");
+		assert.equal(mapPeriodToDateRange("month"), "month");
+		assert.equal(mapPeriodToDateRange("quarter"), "quarter");
+		assert.equal(mapPeriodToDateRange("year"), "year");
+	});
+
+	test("3. ExecutivePeriod-маппинг принимает все значения канонической схемы", () => {
+		for (const range of ["today", "yesterday", "week", "month", "quarter", "year", "all"]) {
+			assert.equal(mapDateRangeToExecutivePeriod(range), mapDateRangeToAnalyticsPeriod(range));
+		}
+	});
+
+	test("4. Диапазон «Всё время»: from = 1970-01-01, to = сегодня (локальная дата YYYY-MM-DD)", () => {
+		const range = allTimeCustomRange();
+		assert.equal(range.from, "1970-01-01");
+		assert.equal(range.to, todayIso());
+		assert.match(range.to, /^\d{4}-\d{2}-\d{2}$/);
+		assert.equal(ALL_TIME_FROM_ISO, "1970-01-01");
+	});
+
+	test("5. fetchClinicAnalyticsSSOT уходит в API с period=custom&from&to для «Всё время»", async () => {
+		let capturedUrl = "";
+		globalThis.fetch = ((input: RequestInfo | URL) => {
+			capturedUrl = String(input);
+			return Promise.reject(new Error("stop-after-capture"));
+		}) as typeof fetch;
+
+		await assert.rejects(
+			() => fetchClinicAnalyticsSSOT("custom", undefined, allTimeCustomRange()),
+			{ message: "stop-after-capture" },
+		);
+		assert.match(capturedUrl, /period=custom/);
+		assert.match(capturedUrl, /from=1970-01-01/);
+		assert.match(capturedUrl, new RegExp(`to=${todayIso()}`));
+	});
+
+	test("6. Обычные периоды уходят как раньше: period=month без from/to", async () => {
+		let capturedUrl = "";
+		globalThis.fetch = ((input: RequestInfo | URL) => {
+			capturedUrl = String(input);
+			return Promise.reject(new Error("stop-after-capture"));
+		}) as typeof fetch;
+
+		await assert.rejects(() => fetchClinicAnalyticsSSOT("month"), { message: "stop-after-capture" });
+		assert.match(capturedUrl, /period=month/);
+		assert.ok(!capturedUrl.includes("from="), "Обычный период не должен нести from/to");
+	});
+
+	test("7. Границы: месяц (первое число) не тащит from/to — TZ-разрешение бэкенда не тронуто", () => {
+		// первое число месяца: «Месяц» уходит периодом month — границы строит бэкенд
+		// по TZ клиники (resolveExecutiveDateRange, R30-ПРОВЕРЕНО ЧИСТО) — не дублируем и не сталкиваемся:
+		// клиентские from/to передаются только в режиме custom.
+		assert.equal(mapDateRangeToAnalyticsPeriod("month"), "month");
+		assert.equal(mapDateRangeToAnalyticsPeriod("today"), "day"); // «сегодня» — тоже календарный день бэкенда
+	});
+
+	test("8. «Всё время» — ограниченный диапазон [1970-01-01, сегодня], а не бесконечный скан", () => {
+		// Оба конца всегда присутствуют в URL: скан ограничен справа концом сегодняшнего дня (zonedDayEnd бэкенда),
+		// слева — фиксированной эпохой; это закрытый диапазон по индексированному timestamp, не безлимитная выборка.
+		const range = allTimeCustomRange();
+		assert.ok(new Date(`${range.to}T23:59:59`) > new Date(`${range.from}T00:00:00`));
+		assert.ok(Date.now() - new Date(`${range.to}T00:00:00`).getTime() < 24 * 60 * 60 * 1000);
+	});
+
+	test("9. Одна семантика на всю цепочку: селектор → состояние → CSV-лейбл говорят «Всё время»", () => {
+		// Период живёт в одном месте: mapDateRangeToAnalyticsPeriod задаёт запрос,
+		// та же константа period="custom" попадает в состояние, лейбл — один и тот же
+		// в пустом состоянии и в живом ответе (обе ветки аналитики зовут analyticsPeriodLabel).
+		const empty = createEmptyAnalyticsState(mapDateRangeToAnalyticsPeriod("all"));
+		assert.equal(empty.period, "custom");
+		assert.equal(empty.periodLabel, "Всё время");
+	});
+});
