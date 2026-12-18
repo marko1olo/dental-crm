@@ -9,6 +9,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteCheckbox,
 	DenteInput,
 	DenteSelect,
 	type DenteSelectOption,
@@ -168,15 +169,12 @@ export function CrossOrgEmrConsentsCard({
 							onChange={(e) => setRoyaltyPct(e.target.value)}
 						/>
 						<div className="flex items-center justify-between gap-2">
-							<label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer select-none min-h-[36px] max-md:min-h-[44px]">
-								<input
-									type="checkbox"
-									checked={allowEmrWithConsent}
-									onChange={(e) => setAllowEmrWithConsent(e.target.checked)}
-									className="rounded border-[var(--line)]"
-								/>
-								<span>Обмен медкартами</span>
-							</label>
+							<DenteCheckbox
+								label="Обмен медкартами"
+								checked={allowEmrWithConsent}
+								onChange={(e) => setAllowEmrWithConsent(e.target.checked)}
+								className="min-h-[36px]"
+							/>
 							<DenteButton
 								type="submit"
 								variant="secondary"

@@ -12,6 +12,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteCheckbox,
 	DenteEmptyState,
 	DenteInput,
 	DenteMoney,
@@ -435,15 +436,12 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 
 									{isReceivingThis && (
 										<div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-											<label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer select-none min-h-[36px]">
-												<input
-													type="checkbox"
-													checked={createClearingCharge}
-													onChange={(e) => setCreateClearingCharge(e.target.checked)}
-													className="rounded border-[var(--line)]"
-												/>
-												<span>Начислить стоимость партии в межфилиальный клиринг</span>
-											</label>
+											<DenteCheckbox
+												label="Начислить стоимость партии в межфилиальный клиринг"
+												checked={createClearingCharge}
+												onChange={(e) => setCreateClearingCharge(e.target.checked)}
+												className="min-h-[36px]"
+											/>
 
 											<div className="flex items-center gap-2">
 												<DenteButton
