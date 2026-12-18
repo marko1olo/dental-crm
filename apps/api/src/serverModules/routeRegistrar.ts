@@ -91,7 +91,6 @@ import { registerPublicAppointmentActionRoutes } from "../routes/publicAppointme
 import { registerPublicGapOfferRoutes } from "../routes/publicGapOfferRoutes.js";
 import { registerRevenueAutopilotRoutes } from "../routes/revenueAutopilotRoutes.js";
 import { registerPublicBookingRoutes } from "../routes/publicBooking/index.js";
-import { registerPublicBookingLegacyDoctorsRoutes } from "../routes/publicBookingLegacyDoctors.js";
 import { registerReportRoutes } from "../routes/reports.js";
 import { registerManagerReportsRoutes } from "../routes/managerReportsRoutes.js";
 import { registerSberbankRoutes } from "../routes/sberbankRoutes/index.js";
@@ -305,9 +304,6 @@ export async function registerAllRoutes(
 	await registerPatientRelationshipsRoutes(app);
 	await app.register(registerPublicBookingRoutes, {
 		prefix: "/api/public/booking",
-	});
-	await app.register(registerPublicBookingLegacyDoctorsRoutes, {
-		prefix: "/api/public-booking",
 	});
 	await app.register(telephonyRoutes, { prefix: "/api/telephony", container });
 

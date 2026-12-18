@@ -8,12 +8,6 @@ import {
 	type RecallItem,
 } from "../recalls/index.js";
 import {
-	canTransitionStaffTaskStatus,
-	filterStaffTasks,
-	isStaffTaskOverdue,
-	type LegacyStaffTaskItem as StaffTaskItem,
-} from "../staff/staffTasksEngine.js";
-import {
 	recallBandSchema,
 	recallCandidateSchema,
 	recallReportSchema,
@@ -120,60 +114,7 @@ describe("Dentalpin Mining: Recalls & Preventive Checkup Engine", () => {
 	});
 });
 
-describe("Dentalpin Mining: Staff Tasks & Clinic Delegation Engine", () => {
-	test("validates staff task state transitions", () => {
-		assert.strictEqual(canTransitionStaffTaskStatus("pending", "in_progress"), true);
-		assert.strictEqual(canTransitionStaffTaskStatus("in_progress", "completed"), true);
-		assert.strictEqual(canTransitionStaffTaskStatus("completed", "pending"), true); // Reopening
-		assert.strictEqual(canTransitionStaffTaskStatus("completed", "in_progress"), false);
-	});
-
-	test("identifies overdue tasks and filters by role & priority", () => {
-		const tasks: StaffTaskItem[] = [
-			{
-				organizationId: "11111111-1111-1111-1111-111111111111",
-				title: "Заказать карпулы Ультракаина",
-				assignedRole: "nurse",
-				priority: "urgent",
-				status: "pending",
-				dueDate: "2026-08-20",
-			},
-			{
-				organizationId: "11111111-1111-1111-1111-111111111111",
-				title: "Перезвонить пациенту по поводу плана лечения",
-				assignedRole: "administrator",
-				priority: "normal",
-				status: "pending",
-				dueDate: "2026-08-30",
-			},
-			{
-				organizationId: "11111111-1111-1111-1111-111111111111",
-				title: "Подготовить слепки для лаборатории",
-				assignedRole: "nurse",
-				priority: "normal",
-				status: "completed",
-				dueDate: "2026-08-15",
-			},
-		];
-
-		const now = new Date("2026-08-27T10:00:00Z");
-
-		assert.strictEqual(isStaffTaskOverdue(tasks[0]!, now), true);
-		assert.strictEqual(isStaffTaskOverdue(tasks[1]!, now), false);
-		assert.strictEqual(isStaffTaskOverdue(tasks[2]!, now), false); // Completed -> not overdue
-
-		const nurseTasks = filterStaffTasks(tasks, { role: "nurse" }, now);
-		assert.strictEqual(nurseTasks.length, 2);
-
-		const urgentTasks = filterStaffTasks(tasks, { priority: "urgent" }, now);
-		assert.strictEqual(urgentTasks.length, 1);
-		assert.strictEqual(urgentTasks[0]?.title, "Заказать карпулы Ультракаина");
-
-		const overdueNurseTasks = filterStaffTasks(tasks, { role: "nurse", overdueOnly: true }, now);
-		assert.strictEqual(overdueNurseTasks.length, 1);
-		assert.strictEqual(overdueNurseTasks[0]?.title, "Заказать карпулы Ультракаина");
-	});
-
+describe("Dentalpin Mining: Canonical Recall Report Schemas", () => {
 	test("validates canonical recallBandSchema, recallCandidateSchema, and recallReportSchema", () => {
 		// Valid bands
 		assert.strictEqual(recallBandSchema.parse("due"), "due");

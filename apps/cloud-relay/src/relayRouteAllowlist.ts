@@ -40,7 +40,6 @@ export const RELAY_ROUTE_ALLOWLIST: readonly RelayRouteAllowlistEntry[] = [] = [
 	{ path: "/api/portal/get-app", exact: false },
 	{ path: "/api/portal/ortho/checkins", exact: false },
 	{ path: "/api/public/booking", exact: false },
-	{ path: "/api/public-booking", exact: false },
 	{ path: "/api/public/implant-passport", exact: false },
 	{ path: "/api/public/consents", exact: false },
 	{ path: "/api/public/portal", exact: false },

@@ -218,8 +218,6 @@ export type MedicalRecordExtractPayload = z.infer<
 	typeof medicalRecordExtractPayloadSchema
 >;
 
-export type OutpatientMedicalCard025uPayload = DentalMedicalCard043uPayload;
-
 export const structuredAnamnesisSchema = z.object({
 	narrative: z.string().trim().max(4000).nullable().optional(),
 	allergyStatus: z.string().trim().max(500).nullable().optional(),

@@ -32,10 +32,6 @@ export function useBookingDoctorsQuery(effectiveOrgId: string | null, apiBaseUrl
 				`${apiBaseUrl}/${effectiveOrgId}/doctors`,
 				`${apiBaseUrl}/doctors`,
 			];
-			if (apiBaseUrl.includes("public/booking")) {
-				urls.push(`/api/public-booking/${effectiveOrgId}/doctors`);
-				urls.push(`/api/public-booking/doctors`);
-			}
 
 			for (const url of urls) {
 				if (isCancelled) return null;
