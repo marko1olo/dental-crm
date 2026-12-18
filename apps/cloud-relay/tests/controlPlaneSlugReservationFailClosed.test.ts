@@ -42,6 +42,8 @@ describe("B5 S5-P1 — control-plane slug reservation is fail-closed on missing 
 	it("rejects a body-supplied key with 403 when no config key is set (fail-closed)", async () => {
 		const attackerKeys = generateEd25519KeyPair();
 		server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			// Intentionally no clinicPublicKeys for TENANT_ID: attack scenario.
 			silentLogs: true,
 		});
@@ -81,6 +83,8 @@ describe("B5 S5-P1 — control-plane slug reservation is fail-closed on missing 
 	it("accepts a valid config-key signature with 201 (regression)", async () => {
 		const clinicKeys = generateEd25519KeyPair();
 		server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			clinicPublicKeys: { [TENANT_ID]: clinicKeys.publicKeyPem },
 			silentLogs: true,
 		});

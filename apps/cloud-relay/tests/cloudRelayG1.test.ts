@@ -31,6 +31,8 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 
 	before(async () => {
 		server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			host: "127.0.0.1",
 			port: 0,
 			silentLogs: true,
@@ -226,6 +228,8 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 	it("enforces anti-spoof TRUST_PROXY_CIDRS rate-limit: ignores forged X-Forwarded-For without trust, isolates clinics behind Caddy", async () => {
 		// Server A: NO trusted proxies -> forged X-Forwarded-For MUST NOT bypass rate limit
 		const untrustedServer = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			host: "127.0.0.1",
 			port: 0,
 			silentLogs: true,
@@ -271,6 +275,8 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 		// Server B: Trusts Caddy on 127.0.0.1/32 -> distinct clinics get separate rate-limit buckets,
 		// and prepending a fake left IP in X-Forwarded-For CANNOT bypass the right-most untrusted client bucket!
 		const trustedServer = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			host: "127.0.0.1",
 			port: 0,
 			silentLogs: true,

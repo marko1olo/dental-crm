@@ -85,6 +85,8 @@ describe("B6 / S4 — relay allowlist SSOT & fail-closed channel auth", () => {
 		headers: Record<string, string>;
 	}): Promise<{ status: number; opened: boolean }> {
 		server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			authToken: config.authToken,
 			clinicPublicKeys: config.clinicPublicKeys,
 			silentLogs: true,
