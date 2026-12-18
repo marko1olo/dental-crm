@@ -1,7 +1,7 @@
 import { FileText, RotateCcw, Save } from "lucide-react";
 import React, { useId } from "react";
 import type { PatientClinicalSafetyProfile } from "../../patients/safetyMath";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 
 export interface SomaticNotesAndActionsProps {
 	readonly isCompact?: boolean;
@@ -31,7 +31,7 @@ export const SomaticNotesAndActions: React.FC<SomaticNotesAndActionsProps> = ({
 				>
 					Клиническое примечание врача к соматическому анамнезу:
 				</label>
-				<textarea
+				<DenteTextarea
 					id={customNotesId}
 					rows={isCompact ? 2 : 3}
 					value={profile.customChronicNotes || ""}
@@ -39,7 +39,7 @@ export const SomaticNotesAndActions: React.FC<SomaticNotesAndActionsProps> = ({
 						setProfile((prev) => ({ ...prev, customChronicNotes: e.target.value }))
 					}
 					placeholder="Особые отметки врача по общесоматическому состоянию или переносимости препаратов..."
-					className="w-full p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all resize-y"
+					containerClassName="min-w-0"
 					data-testid="somatic-notes-textarea"
 				/>
 			</div>
