@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { DentalCrown } from "../components/icons/DentalIcons";
 import { DenteButton } from "../components/ui/DenteButton";
+import { DenteInput } from "../components/ui/DenteInput";
 import { isPlainRecord } from "../lib/apiResponseHandler";
 import { clientLogger } from "../services/logging/clientLogger";
 
@@ -188,11 +189,9 @@ export function PublicWarrantyVerificationPage({
 			<section className="w-full max-w-2xl mb-6">
 				<form onSubmit={handleSubmitSearch} className="flex items-center gap-2">
 					<div className="flex-1 min-h-[48px] px-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex items-center gap-2.5 focus-within:ring-2 focus-within:ring-[var(--primary)]">
-						<Search
-							size={18}
-							className="text-[var(--ink-muted)] shrink-0 pointer-events-none"
-						/>
-						<input
+						<DenteInput
+							leftIcon={<Search size={18} className="text-[var(--ink-muted)] shrink-0 pointer-events-none" aria-hidden="true" />}
+							containerClassName="min-w-0 flex-1"
 							type="text"
 							value={inputCert}
 							onChange={(e) => setInputCert(e.target.value)}

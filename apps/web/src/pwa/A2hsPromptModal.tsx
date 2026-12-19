@@ -17,6 +17,7 @@ import {
 	X,
 	Zap,
 } from "lucide-react";
+import { DenteButton } from "../components/ui";
 import { useA2hsPrompt } from "./useA2hsPrompt";
 import "./pwaModal.css";
 
@@ -71,15 +72,16 @@ export const A2hsPromptModal: React.FC<A2hsPromptModalProps> = ({
 							</div>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="a2hs-close-btn"
 						onClick={handleClose}
 						aria-label="Закрыть"
 						data-testid="a2hs-close-btn"
-					>
-						<X className="w-5 h-5" />
-					</button>
+						leftIcon={<X className="w-5 h-5" aria-hidden="true" />}
+					/>
 				</div>
 
 				{/* Perks List */}
@@ -149,27 +151,31 @@ export const A2hsPromptModal: React.FC<A2hsPromptModalProps> = ({
 					</div>
 				) : (
 					<div className="a2hs-actions">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							className="a2hs-install-btn"
 							onClick={installApp}
 							data-testid="a2hs-install-btn"
+							leftIcon={<Download className="w-4 h-4" aria-hidden="true" />}
 						>
-							<Download className="w-4 h-4" />
 							Установить DENTE на экран
-						</button>
+						</DenteButton>
 					</div>
 				)}
 
 				<div className="mt-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
 						className="a2hs-dismiss-btn"
 						onClick={() => dismissForCooldown(7)}
 						data-testid="a2hs-dismiss-btn"
 					>
 						Не сейчас
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>
