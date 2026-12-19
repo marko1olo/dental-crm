@@ -9,6 +9,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { DenteButton } from "../ui";
 import "./workspaceActions.css";
 import { workspaceActionsLabels } from "./workspaceActionsLabels.js";
 import {
@@ -288,17 +289,19 @@ function WorkspaceActionsNavSheet(): React.ReactElement {
 
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				className={`dnt-actions__trigger${expanded ? " dnt-actions__trigger--open" : ""}`}
 				aria-expanded={expanded}
 				aria-controls={sheetId}
 				title={expanded ? trigger.titleOpen : trigger.titleClosed}
 				onClick={() => setExpanded((previous) => !previous)}
+				leftIcon={<Mic aria-hidden="true" />}
 			>
-				<Mic aria-hidden="true" />
-				<span>{trigger.label}</span>
-			</button>
+				{trigger.label}
+			</DenteButton>
 			<section
 				className="dnt-actions__sheet"
 				id={sheetId}
@@ -309,15 +312,16 @@ function WorkspaceActionsNavSheet(): React.ReactElement {
 					<h2 className="dnt-actions__sheet-title">
 						{workspaceActionsLabels.panel.heading}
 					</h2>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="dnt-actions__sheet-close"
 						onClick={close}
 						aria-label={workspaceActionsLabels.panel.close}
 						title={workspaceActionsLabels.panel.close}
-					>
-						<X aria-hidden="true" />
-					</button>
+						leftIcon={<X aria-hidden="true" />}
+					/>
 				</div>
 				{/* Хост переезжает СЮДА: слоты те же элементы, что и в топбаре,
 				    поэтому порталы жильцов не пересоздаются и диктовка не рвётся.
