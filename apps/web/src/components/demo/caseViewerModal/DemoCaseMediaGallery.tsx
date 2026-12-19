@@ -16,7 +16,7 @@ import {
 	ZoomIn,
 } from "lucide-react";
 import type { DemoCaseMediaItem } from "./types.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSlider } from "../../ui";
 
 export interface DemoCaseMediaGalleryProps {
 	readonly media: DemoCaseMediaItem[];
@@ -272,17 +272,14 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 							<span style={{ fontSize: "11px", color: "var(--muted, #64748b)" }}>
 								До (0%)
 							</span>
-							<input
-								type="range"
-								min="5"
-								max="95"
+							<DenteSlider
+								min={5}
+								max={95}
 								value={splitPercent}
-								onChange={(e) => setSplitPercent(Number(e.target.value))}
-								style={{
-									flex: 1,
-									accentColor: "var(--brand-accent, #6366f1)",
-									cursor: "pointer",
-								}}
+								onChange={setSplitPercent}
+								showValueBadge={false}
+								ariaLabel="Разделение До и После"
+								className="flex-1"
 							/>
 							<span style={{ fontSize: "11px", color: "var(--muted, #64748b)" }}>
 								После (100%)
@@ -456,17 +453,12 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 							</div>
 						</div>
 
-						<input
-							type="range"
-							min="1"
+						<DenteSlider
+							min={1}
 							max={activeItem.totalSlices || 64}
 							value={currentSlice}
-							onChange={(e) => setCurrentSlice(Number(e.target.value))}
-							style={{
-								width: "100%",
-								accentColor: "var(--teal, #0d9488)",
-								cursor: "pointer",
-							}}
+							onChange={setCurrentSlice}
+							ariaLabel="Срез КТ"
 						/>
 					</div>
 				)}
