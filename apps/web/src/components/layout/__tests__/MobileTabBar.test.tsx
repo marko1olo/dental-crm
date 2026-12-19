@@ -48,6 +48,10 @@ describe("MobileTabBar Behavioral & Apple HIG Suite", () => {
 		);
 
 		assert.equal(html.includes('aria-current="page"'), false);
-		assert.equal(html.includes('class="mobile-tab-item active" aria-expanded="false" aria-label="Все разделы"'), true);
+		// DenteButton renders its own attribute order/classes — assert the
+		// three semantic signs independently instead of one exact string.
+		assert.equal(html.includes("mobile-tab-item active"), true);
+		assert.equal(html.includes('aria-expanded="false"'), true);
+		assert.equal(html.includes('aria-label="Все разделы"'), true);
 	});
 });
