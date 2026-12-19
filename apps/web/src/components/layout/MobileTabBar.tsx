@@ -23,6 +23,7 @@ import {
 	X,
 } from "lucide-react";
 import { triggerHaptic } from "../../native/mobileBridge";
+import { DenteButton } from "../ui";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { useClinicalDialogsStore } from "../../store/useClinicalDialogsStore";
@@ -292,14 +293,15 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 				{/* Sheet Header */}
 				<div className="ios-bottom-sheet-header">
 					<h2 className="ios-bottom-sheet-title">Все разделы</h2>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="ios-bottom-sheet-close-btn"
 						onClick={closeMoreDrawer}
 						aria-label="Закрыть шторку"
-					>
-						<X size={18} aria-hidden="true" />
-					</button>
+						leftIcon={<X size={18} aria-hidden="true" />}
+					/>
 				</div>
 
 				{/* Sheet Content: Apple Grouped Lists */}
@@ -320,9 +322,11 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 										const isActive = currentView === item.id;
 										const ItemIcon = item.icon;
 										return (
-											<button
+											<DenteButton
 												key={item.id}
 												type="button"
+												variant="ghost"
+												multiline
 												className={`ios-grouped-row ${
 													isActive ? "active" : ""
 												}`}
@@ -331,6 +335,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 													onViewIntent?.(item.id, "hover")
 												}
 											>
+												<div className="flex w-full items-center justify-between">
 												<div className="ios-row-left">
 													<div
 														className="ios-row-icon-badge"
@@ -355,7 +360,8 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 													className="ios-row-chevron"
 													aria-hidden="true"
 												/>
-											</button>
+												</div>
+											</DenteButton>
 										);
 									})}
 								</div>
@@ -402,18 +408,22 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 				})}
 
 				{/* Таб "⋯ Ещё" */}
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					multiline
 					className={`mobile-tab-item ${isMoreTabActive ? "active" : ""}`}
 					aria-expanded={isMoreOpen}
 					aria-label="Все разделы"
 					onClick={handleMoreClick}
 				>
-					<div className="mobile-tab-icon-wrap">
-						<MoreHorizontal className="mobile-tab-icon" aria-hidden="true" />
+					<div className="flex w-full flex-col items-center">
+						<div className="mobile-tab-icon-wrap">
+							<MoreHorizontal className="mobile-tab-icon" aria-hidden="true" />
+						</div>
+						<span className="mobile-tab-label">Ещё</span>
 					</div>
-					<span className="mobile-tab-label">Ещё</span>
-				</button>
+				</DenteButton>
 			</nav>
 
 			{/* NATIVE APPLE IOS BOTTOM SHEET DRAWER */}
