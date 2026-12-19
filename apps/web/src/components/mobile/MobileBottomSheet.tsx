@@ -12,6 +12,7 @@ import React, { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { triggerHaptic } from "../../native/mobileBridge";
+import { DenteButton } from "../ui";
 import "./mobileHigPrimitives.css";
 
 export interface MobileBottomSheetProps {
@@ -128,8 +129,10 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
               </p>
             )}
           </div>
-          <button
+          <DenteButton
             type="button"
+            variant="ghost"
+            size="sm"
             className="mobile-bottom-sheet-close"
             onClick={() => {
               triggerHaptic("light");
@@ -137,9 +140,8 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             }}
             aria-label="Закрыть"
             data-testid={`${testId}-close-btn`}
-          >
-            <X size={20} />
-          </button>
+            leftIcon={<X size={20} aria-hidden="true" />}
+          />
         </div>
 
         {/* Scrollable Body */}

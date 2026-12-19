@@ -9,6 +9,7 @@
 
 import React from "react";
 import { triggerHaptic } from "../../native/mobileBridge";
+import { DenteButton } from "../ui";
 import "./mobileHigPrimitives.css";
 
 export interface MobileSegmentOption<T extends string = string> {
@@ -50,29 +51,33 @@ export function MobileSegmentedControl<T extends string = string>({
       {options.map((option) => {
         const isActive = option.id === activeId;
         return (
-          <button
+          <DenteButton
             key={option.id}
             type="button"
+            variant="ghost"
+            multiline
             role="tab"
             aria-selected={isActive}
             className={`mobile-segmented-button ${isActive ? "is-active" : ""}`}
             onClick={() => handleSelect(option.id)}
             data-testid={`${testId}-opt-${option.id}`}
           >
-            {option.icon}
-            <span>{option.label}</span>
-            {option.badge !== undefined && (
-              <span
-                className={`ml-1 text-[11px] px-1.5 py-0.5 rounded-full ${
-                  isActive
-                    ? "bg-[var(--teal,#0d9488)] text-white"
-                    : "bg-[var(--line,#e2e8f0)] text-[var(--muted,#64748b)]"
-                }`}
-              >
-                {option.badge}
-              </span>
-            )}
-          </button>
+            <span className="flex items-center gap-1">
+              {option.icon}
+              <span>{option.label}</span>
+              {option.badge !== undefined && (
+                <span
+                  className={`ml-1 text-[11px] px-1.5 py-0.5 rounded-full ${
+                    isActive
+                      ? "bg-[var(--teal,#0d9488)] text-white"
+                      : "bg-[var(--line,#e2e8f0)] text-[var(--muted,#64748b)]"
+                  }`}
+                >
+                  {option.badge}
+                </span>
+              )}
+            </span>
+          </DenteButton>
         );
       })}
     </div>
