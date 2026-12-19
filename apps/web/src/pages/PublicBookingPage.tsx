@@ -597,14 +597,15 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 										Одноразовый SMS/Telegram-код
 									</label>
 									<div className="relative">
-										<KeyRound className="absolute left-3.5 top-3.5 w-4 h-4 text-[var(--ink-muted)]" />
-										<input
+										<DenteInput
+											leftIcon={<KeyRound className="w-4 h-4" aria-hidden="true" />}
 											type="text"
 											maxLength={6}
 											value={otpCode}
 											onChange={(e) => setOtpCode(e.target.value)}
 											placeholder="000000"
 											className="w-full pl-10 pr-4 py-3 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl text-base tracking-widest font-mono font-bold text-center text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] outline-none"
+											containerClassName="min-w-0"
 										/>
 									</div>
 								</div>
