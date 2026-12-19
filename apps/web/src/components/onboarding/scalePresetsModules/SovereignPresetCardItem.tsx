@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, CheckCircle2, Clock } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { SovereignPresetDefinition } from "./scalePresetsTypesAndConstants";
 
 export interface SovereignPresetCardItemProps {
@@ -21,8 +22,10 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 	const subtitleParts = preset.subtitle.split(" • ").filter(Boolean);
 
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="ghost"
+			multiline
 			className={`w-full min-h-[44px] p-3.5 sm:p-4 overflow-hidden sovereign-preset-box text-left rounded-2xl border flex flex-col items-stretch justify-between cursor-pointer transition-colors ${
 				isSelected
 					? "border-[var(--primary)] bg-[var(--paper-card)] shadow-[0_2px_6px_rgba(0,0,0,0.08)]"
@@ -32,6 +35,7 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 			disabled={isApplying}
 			data-testid={`preset-card-${preset.id}`}
 		>
+			<div className="flex w-full flex-col">
 			<div className="w-full">
 				<div className="flex items-center justify-between gap-2 mb-2">
 					<div
@@ -112,7 +116,8 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 					)}
 				</span>
 			</div>
-		</button>
+			</div>
+		</DenteButton>
 	);
 });
 
