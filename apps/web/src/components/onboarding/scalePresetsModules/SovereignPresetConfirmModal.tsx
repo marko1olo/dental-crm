@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { showToast } from "../../GlobalToast";
-import { ResponsiveModalSurface } from "../../ui";
+import { DenteCheckbox, ResponsiveModalSurface } from "../../ui";
 import type {
 	SovereignPresetDefinition,
 	SovereignPresetId,
@@ -127,21 +127,16 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 										кресла будут переведены в архив (история визитов сохранится).
 									</div>
 								</div>
-								<label className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-[var(--ink)] min-h-[44px]">
-									<input
-										type="checkbox"
-										checked={resetExtraChairsConfirmed}
-										onChange={(e) => {
-											setResetExtraChairsConfirmed(e.target.checked);
-											if (e.target.checked) setConfirmWarning(false);
-										}}
-										className="h-4 w-4 rounded border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)] shrink-0"
-										data-testid="checkbox-confirm-reset-chairs"
-									/>
-									<span>
-										Подтверждаю архивацию дополнительных кресел при переключении
-									</span>
-								</label>
+								<DenteCheckbox
+									label="Подтверждаю архивацию дополнительных кресел при переключении"
+									checked={resetExtraChairsConfirmed}
+									onChange={(e) => {
+										setResetExtraChairsConfirmed(e.target.checked);
+										if (e.target.checked) setConfirmWarning(false);
+									}}
+									className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-[var(--ink)] min-h-[44px]"
+									data-testid="checkbox-confirm-reset-chairs"
+								/>
 							</div>
 						)}
 					</div>
