@@ -3,18 +3,19 @@
 @media (max-width: 640px) {
 	.auth-modal {
 		max-width: calc(100% - 24px);
-		padding: 20px 16px;
-		margin: 12px auto;
+		max-height: calc(100dvh - 20px);
+		padding: 16px 16px;
+		margin: 10px auto;
 		border-radius: 20px;
 	}
 
 	.auth-modal--demo-tour {
 		max-width: calc(100% - 24px) !important;
-		padding: 20px 16px;
+		padding: 16px 16px;
 	}
 
 	.auth-segmented-nav {
-		margin-bottom: 16px;
+		margin-bottom: 10px;
 	}
 
 	.auth-segmented-nav .dente-segmented-bar {
@@ -37,8 +38,8 @@
 	}
 
 	.auth-telemetry-bar {
-		margin-bottom: 12px;
-		padding-bottom: 8px;
+		margin-bottom: 8px;
+		padding-bottom: 6px;
 		font-size: 11px;
 	}
 
@@ -52,14 +53,14 @@
 	}
 
 	.auth-logo-box {
-		width: 52px;
-		height: 52px;
-		border-radius: 16px;
-		margin-bottom: 10px;
+		width: 44px;
+		height: 44px;
+		border-radius: 14px;
+		margin-bottom: 6px;
 	}
 
 	.auth-logo-title {
-		font-size: 22px;
+		font-size: 20px;
 	}
 
 	.auth-logo-subtitle {
@@ -67,7 +68,7 @@
 	}
 
 	.auth-header-center {
-		margin-bottom: 16px;
+		margin-bottom: 10px;
 	}
 
 	.auth-scale-selector {
@@ -111,7 +112,9 @@
 		font-size: 12.5px;
 	}
 
-	.auth-footer-hints {
-		margin-top: 14px;
+	.auth-footer-hints,
+	.auth-footer-hints--border {
+		margin-top: 10px;
+		padding-top: 10px;
 	}
 }

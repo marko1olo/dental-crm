@@ -75,16 +75,16 @@ export const MultiCrossSectionCard: React.FC<MultiCrossSectionCardProps> = ({
 					className="w-full h-full max-w-full max-h-full object-contain pointer-events-none"
 					data-testid={`cbct-multi-cross-canvas-${indexInGrid}`}
 				/>
-				<span className="absolute bottom-1 left-1 text-[9px] font-mono font-bold text-white bg-black/65 px-1 py-0.5 rounded leading-none pointer-events-none select-none">
+				<span className="absolute bottom-1 left-1 text-[11px] font-mono font-bold text-white bg-black/65 px-1 py-0.5 rounded leading-none pointer-events-none select-none">
 					B
 				</span>
-				<span className="absolute bottom-1 right-1 text-[9px] font-mono font-bold text-white bg-black/65 px-1 py-0.5 rounded leading-none pointer-events-none select-none">
+				<span className="absolute bottom-1 right-1 text-[11px] font-mono font-bold text-white bg-black/65 px-1 py-0.5 rounded leading-none pointer-events-none select-none">
 					L
 				</span>
 			</div>
 
 			<div
-				className={`h-5 px-1.5 flex items-center justify-between text-[10px] font-mono shrink-0 border-t ${
+				className={`h-5 px-1.5 flex items-center justify-between text-[11px] font-mono shrink-0 border-t ${
 					isCenter
 						? "bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-bold"
 						: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)]"

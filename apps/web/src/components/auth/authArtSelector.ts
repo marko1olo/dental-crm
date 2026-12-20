@@ -197,22 +197,29 @@ export function selectAuthArt(
 		if (lightPool.length >= 2) {
 			const slotMatches = lightPool.filter((item) => item.slot === slot);
 			eligibleItems = slotMatches.length >= 2 ? slotMatches : lightPool;
+		} else if (lightPool.length === 1) {
+			eligibleItems = lightPool;
 		} else {
 			const slotMatches = pool.filter((item) => item.slot === slot && !isDarkDominant(item.dominantColor));
 			eligibleItems = slotMatches.length >= 2 ? slotMatches : pool;
 		}
 	} else {
-		const slotMatches = pool.filter((item) => item.slot === slot);
-		const darkPreferred = slotMatches.filter((item) => computeItemLuminance(item) <= 0.48);
-		eligibleItems = darkPreferred.length >= 2 ? darkPreferred : slotMatches;
+		const darkPool = pool.filter((item) => computeItemLuminance(item) <= 0.45);
+		const effectiveDarkPool = darkPool.length > 0 ? darkPool : pool;
+		const slotMatches = effectiveDarkPool.filter((item) => item.slot === slot);
+		eligibleItems = slotMatches.length >= 2 ? slotMatches : effectiveDarkPool;
 	}
 
-	// Expand to full pack pool if the slot has < 2 entries so every theme/pack never stays blank
-	if (eligibleItems.length < 2) {
+	// Keep theme polarity strict when >= 1 polarity-matched item exists unless rotating away from the only item
+	if (eligibleItems.length === 0 || (eligibleItems.length < 2 && options.excludeAvif)) {
 		const themeFiltered = isLight
 			? pool.filter((item) => computeItemLuminance(item) >= 0.35 && !isDarkDominant(item.dominantColor))
 			: pool.filter((item) => computeItemLuminance(item) <= 0.55);
-		eligibleItems = themeFiltered.length >= 2 ? themeFiltered : pool;
+		if (options.excludeAvif && themeFiltered.length < 2) {
+			eligibleItems = pool;
+		} else {
+			eligibleItems = themeFiltered.length >= 1 ? themeFiltered : pool;
+		}
 	}
 
 	if (eligibleItems.length === 0) {

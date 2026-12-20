@@ -213,6 +213,83 @@ test("runDomXrayProbeInPage + evaluateDomXrayReport detect card overflow, text c
 			squeezedReport.blockers.some((b) => b.code === "WORK_SURFACE_SQUEEZED_BY_SIDEBARS"),
 			"Expected WORK_SURFACE_SQUEEZED_BY_SIDEBARS when twin sidebars squeeze schedule grid below 52%",
 		);
+
+		// Boot splash trap check: [data-testid="app-boot-splash"] / "Подготовка рабочего места…" must fail X-Ray
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div data-testid="app-boot-splash" style="display:flex;align-items:center;justify-content:center;height:100vh;">
+					<div>Подготовка рабочего места…</div>
+				</div>
+			</body>
+			</html>
+		`);
+		const splashMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(splashMetrics.splashScreenDetected, true, "Expected app-boot-splash to trigger splashScreenDetected");
+		const splashReport = evaluateDomXrayReport(splashMetrics, { state: "pc_light" });
+		assert.equal(splashReport.passed, false);
+		assert.ok(
+			splashReport.blockers.some((b) => b.code === "SPLASH_SCREEN_CAPTURED"),
+			"Expected SPLASH_SCREEN_CAPTURED blocker when app-boot-splash is visible",
+		);
+
+		// Blank/all-black CBCT canvas detector check
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#090d11;color:#f1f5f9;font-family:sans-serif;">
+				<div data-testid="cbct-studio-modal" style="width:100vw;height:100vh;padding:24px;">
+					<canvas id="blank-coronal" width="240" height="240" style="width:240px;height:240px;background:#000;"></canvas>
+				</div>
+				<script>
+					const c = document.getElementById("blank-coronal");
+					const ctx = c.getContext("2d");
+					ctx.fillStyle = "#000000";
+					ctx.fillRect(0, 0, 240, 240);
+				</script>
+			</body>
+			</html>
+		`);
+		const blankCbctMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "dark" });
+		assert.equal(blankCbctMetrics.cbctBlankCanvasesCount, 1, "Expected blank black CBCT canvas to be flagged");
+		const blankCbctReport = evaluateDomXrayReport(blankCbctMetrics, { state: "pc_dark" });
+		assert.equal(blankCbctReport.passed, false);
+		assert.ok(
+			blankCbctReport.blockers.some((b) => b.code === "CBCT_BLANK_CANVAS_DETECTED"),
+			"Expected CBCT_BLANK_CANVAS_DETECTED blocker on empty black canvas",
+		);
+
+		// Scroll-container + opaque sticky header check: scrolled-under text MUST NOT cause false TEXT_OVERLAP
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div role="dialog" aria-modal="true" data-dente-modal-surface="true" style="width:420px;height:220px;display:flex;flex-direction:column;border:1px solid #cbd5e1;">
+					<div id="scroller" style="flex:1;overflow-y:auto;position:relative;height:220px;">
+						<div style="position:sticky;top:0;height:48px;background:#ffffff;z-index:10;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid #e2e8f0;">
+							<span style="font-size:15px;font-weight:600;">Шапка модалки</span>
+						</div>
+						<div style="padding:0 16px;">
+							<div style="height:40px;line-height:40px;font-size:14px;">Первая строка ушла под шапку</div>
+							<div style="height:40px;line-height:40px;font-size:14px;">Вторая строка видима</div>
+							<div style="height:40px;line-height:40px;font-size:14px;">Третья строка видима</div>
+							<div style="height:260px;padding-top:16px;font-size:14px;">Длинное тело для скролла</div>
+						</div>
+					</div>
+				</div>
+				<script>
+					document.getElementById("scroller").scrollTop = 44;
+				</script>
+			</body>
+			</html>
+		`);
+		const stickyScrollMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			stickyScrollMetrics.textCollisionsCount,
+			0,
+			`Scrolled-under text beneath opaque sticky header must NOT trigger false TEXT_OVERLAP, got: ${JSON.stringify(stickyScrollMetrics.textCollisions)}`,
+		);
 	} finally {
 		await browser.close();
 	}

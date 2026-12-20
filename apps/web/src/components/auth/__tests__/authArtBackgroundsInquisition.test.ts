@@ -5,7 +5,7 @@
  * Verifies:
  * 1. Asset Integrity: 100% parity between starter & rich manifests and physical AVIF files on disk
  * 2. Manifest Schema: pack, slot, LQIP data URIs, dominantColor, meanLuminance, focalPoint (15..85%)
- * 3. Starter Diet: 24..36 curated scenes <= 600 KB in apps/web/public/auth-art/
+ * 3. Starter Diet: 8..16 curated high-res scenes (width >= 1280, avifQuality >= 40) <= 600 KB in apps/web/public/auth-art/
  * 4. Smart Selector: theme luminance + hue harmony across all 10 themes, saveData, deterministic seed
  * 5. Real Component Rendering: DoctorPrivacyShield, AuthArtBackground, WaitingLoungeSignage without dev jargon
  */
@@ -157,10 +157,14 @@ function verifyManifestAgainstDisk(baseUrl: URL, manifestUrl: URL, label: string
 }
 
 describe("RED TEAM INQUISITION: VisualAtmosphereEngine v2 & Asset Integrity", () => {
-	it("1. Starter pack (apps/web/public/auth-art) has 24-36 scenes <= 600 KB with 100% disk parity", () => {
+	it("1. Starter pack (apps/web/public/auth-art) has 8-16 crisp high-res scenes <= 600 KB with 100% disk parity", () => {
 		const starter = verifyManifestAgainstDisk(starterBaseUrl, starterManifestUrl, "Starter");
-		assert.ok(starter.length >= 24 && starter.length <= 36, `Expected 24-36 starter scenes, got ${starter.length}`);
+		assert.ok(starter.length >= 8 && starter.length <= 16, `Expected 8-16 crisp starter scenes, got ${starter.length}`);
 		assert.equal(starter.every(isAuthArtItem), true, "Every starter entry must pass isAuthArtItem()");
+		for (const item of starter) {
+			assert.ok((item.width ?? 0) >= 1280, `Starter scene ${item.avif} width must be >= 1280, got ${item.width}`);
+			assert.ok((item.avifQuality ?? 0) >= 40, `Starter scene ${item.avif} quality must be >= 40, got ${item.avifQuality}`);
+		}
 
 		const samplePicked = selectAuthArt(starter, { pack: "all", theme: "light", seed: 7 });
 		assert.ok(samplePicked, "selectAuthArt must pick a valid starter scene");
@@ -195,6 +199,7 @@ describe("RED TEAM INQUISITION: VisualAtmosphereEngine v2 & Asset Integrity", ()
 
 	it("3. Theme luminance & hue harmony: light themes pick luminous art, dark themes pick deep art", () => {
 		const rich = loadManifest(richManifestUrl);
+		const starter = loadManifest(starterManifestUrl);
 
 		for (const lightTheme of ["light", "warm_sand", "sakura", "calm_teal"]) {
 			const picked = selectAuthArt(rich, { pack: "all", theme: lightTheme, seed: 42 });
@@ -208,8 +213,31 @@ describe("RED TEAM INQUISITION: VisualAtmosphereEngine v2 & Asset Integrity", ()
 			const picked = selectAuthArt(rich, { pack: "all", theme: darkTheme, seed: 42 });
 			assert.ok(picked, `Must pick art for ${darkTheme}`);
 			const lum = computeItemLuminance(picked);
-			assert.ok(lum <= 0.55, `Dark theme ${darkTheme} picked overly bright art (lum=${lum})`);
+			assert.ok(lum <= 0.45, `Dark theme ${darkTheme} picked overly bright art (lum=${lum})`);
+			const starterPicked = selectAuthArt(starter, { pack: "all", theme: darkTheme, slot: "night", seed: 42 });
+			assert.ok(starterPicked, `Must pick starter night art for ${darkTheme}`);
+			assert.ok(computeItemLuminance(starterPicked) <= 0.45, `Starter night dark theme ${darkTheme} picked overly bright art`);
 			assert.equal(isThemeLight(darkTheme), false);
+		}
+
+		// Starter pack must never pick wrong-polarity or null art across any pack x slot x theme even before 349-rich loads
+		for (const pack of ["all", "nature", "abstract", "dental-epic"] as const) {
+			for (const slot of ["morning", "day", "evening", "night"] as const) {
+				for (const seed of [0, 1, 2, 7]) {
+					const lightStarter = selectAuthArt(starter, { pack, slot, theme: "light", seed });
+					assert.ok(lightStarter, `Starter ${pack}/${slot}/light must not be null`);
+					assert.ok(
+						computeItemLuminance(lightStarter) >= 0.45,
+						`Starter ${pack}/${slot}/light picked dark art ${lightStarter.avif} (lum=${computeItemLuminance(lightStarter)})`,
+					);
+					const darkStarter = selectAuthArt(starter, { pack, slot, theme: "dark", seed });
+					assert.ok(darkStarter, `Starter ${pack}/${slot}/dark must not be null`);
+					assert.ok(
+						computeItemLuminance(darkStarter) <= 0.45,
+						`Starter ${pack}/${slot}/dark picked bright art ${darkStarter.avif} (lum=${computeItemLuminance(darkStarter)})`,
+					);
+				}
+			}
 		}
 
 		// SaveData / missing pack / empty manifest boundaries
@@ -277,5 +305,6 @@ describe("RED TEAM INQUISITION: VisualAtmosphereEngine v2 & Asset Integrity", ()
 			}),
 		);
 		assert.ok(bgHtml.includes('data-surface-variant="boot_splash"'));
+		assert.equal(bgHtml.includes("blur("), false, "AuthArtBackground must not apply CSS blur filters over art");
 	});
 });

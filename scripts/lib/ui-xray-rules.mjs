@@ -77,6 +77,8 @@ export const XRAY_REMEDIATION_HINTS = {
 		"Главная рабочая область (сетка расписания/таблица) зажата боковыми панелями до <52% ширины рабочего полотна! Главный контент обязан занимать >=65% ширины ПК: сделай второстепенные боковые сводки сворачиваемыми/компактными.",
 	HEADER_STACK_OVERFLOW:
 		"Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом.",
+	CBCT_BLANK_CANVAS_DETECTED:
+		"В 3D-студии КЛКТ один или несколько активных вьюпортов (<canvas>) полностью чёрные/пустые вместо отрисованных срезов или 3D-костей! Жди data-volume-ready='true' и проверь рендер всех слоёв.",
 };
 
 export function evaluateDomXrayReport(domMetrics, context = {}) {
@@ -96,8 +98,15 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 		blockers.push({ code, message, hint: XRAY_REMEDIATION_HINTS[hintKey] || "" });
 	};
 
-	if (domMetrics.splashScreenDetected) {
+	if ((domMetrics.splashScreenDetected)) {
 		addBlocker("SPLASH_SCREEN_CAPTURED", `[${stateLabel}] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса!`);
+	}
+	if ((domMetrics.cbctBlankCanvasesCount ?? 0) > 0) {
+		const samples = (domMetrics.cbctBlankCanvases || [])
+			.slice(0, 3)
+			.map((c) => `${c.selector} (${c.width}x${c.height}, nonBlack=${c.nonBlackRatio})`)
+			.join(", ");
+		addBlocker("CBCT_BLANK_CANVAS_DETECTED", `[${stateLabel}] Чёрный/пустой канвас КЛКТ (${domMetrics.cbctBlankCanvasesCount} шт.): ${samples}.`);
 	}
 
 	if ((domMetrics.horizontalOverflowPx ?? 0) > 2) {

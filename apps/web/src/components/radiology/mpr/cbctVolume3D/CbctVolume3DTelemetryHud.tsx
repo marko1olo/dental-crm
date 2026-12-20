@@ -38,7 +38,7 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 	const activePresetSpec = getVolume3DPreset(activePreset);
 
 	return (
-		<div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 text-[9px] font-mono text-white/80 pointer-events-none z-20 select-none overflow-hidden whitespace-nowrap drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+		<div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 text-[11px] font-mono text-white/80 pointer-events-none z-20 select-none overflow-hidden whitespace-nowrap drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
 			<div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
 				<span className="flex items-center gap-1 text-white font-semibold whitespace-nowrap shrink-0">
 					<Compass className="w-2.5 h-2.5 text-[var(--primary)] shrink-0" />
@@ -53,7 +53,7 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 							Область [{Math.round(volume.dimensions.width * volume.spacingMm.x)} × {Math.round(volume.dimensions.depth * volume.spacingMm.z)} мм]
 						</span>
 						<span
-							className={`${isMaximized ? "hidden md:inline" : "hidden"} text-white/70 font-mono text-[8.5px] whitespace-nowrap shrink-0`}
+							className={`${isMaximized ? "hidden md:inline" : "hidden"} text-white/70 font-mono text-[11px] whitespace-nowrap shrink-0`}
 							data-testid="cbct-3d-axis-telemetry"
 						>
 							[{crosshairMm ? `${crosshairMm.x.toFixed(1)}, ${crosshairMm.y.toFixed(1)}, ${crosshairMm.z.toFixed(1)}` : "0.0, 0.0, 0.0"}]
@@ -63,12 +63,12 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 			</div>
 
 			<div className="flex items-center gap-2 shrink-0">
-				<span className="hidden md:inline text-white/70 text-[8.5px] whitespace-nowrap shrink-0">
+				<span className="hidden md:inline text-white/70 text-[11px] whitespace-nowrap shrink-0">
 					{Math.round(yaw)}°/{Math.round(pitch)}°
 				</span>
 				{hasActiveClipping && (
 					<span
-						className="text-amber-300 font-semibold font-mono flex items-center gap-0.5 text-[8.5px] whitespace-nowrap shrink-0"
+						className="text-amber-300 font-semibold font-mono flex items-center gap-0.5 text-[11px] whitespace-nowrap shrink-0"
 						title="Активно 3D отсечение объема черепа"
 						data-testid="cbct-hud-clipping-indicator"
 					>
@@ -78,7 +78,7 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 				)}
 				{effectiveHibernated && (
 					<span
-						className="font-mono text-white/80 flex items-center gap-0.5 text-[8.5px] whitespace-nowrap shrink-0"
+						className="font-mono text-white/80 flex items-center gap-0.5 text-[11px] whitespace-nowrap shrink-0"
 						data-testid="cbct-hud-hibernation-status"
 						title="Вкладка свёрнута: рендерер находится в спящем режиме"
 					>
@@ -87,18 +87,18 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 					</span>
 				)}
 				<span
-					className="font-mono text-white/85 text-[8.5px] whitespace-nowrap shrink-0"
+					className="font-mono text-white/85 text-[11px] whitespace-nowrap shrink-0"
 					data-testid="cbct-hud-gpu-status"
 				>
 					{isGpuActive ? "3D-режим" : "2D-превью"}
 				</span>
 				<span
-					className={`${isMaximized ? "hidden sm:inline" : "hidden"} font-mono text-white/85 text-[8.5px] whitespace-nowrap shrink-0`}
+					className={`${isMaximized ? "hidden sm:inline" : "hidden"} font-mono text-white/85 text-[11px] whitespace-nowrap shrink-0`}
 					data-testid="cbct-hud-mar-status"
 				>
 					{isMarActive ? "Фильтр металла" : "Без фильтра"}
 				</span>
-				<span className={`${isMaximized ? "hidden xl:inline" : "hidden"} text-white/70 font-mono text-[8.5px] whitespace-nowrap shrink-0`}>
+				<span className={`${isMaximized ? "hidden xl:inline" : "hidden"} text-white/70 font-mono text-[11px] whitespace-nowrap shrink-0`}>
 					{activePresetSpec.huMin}..{activePresetSpec.huMax} HU
 				</span>
 			</div>

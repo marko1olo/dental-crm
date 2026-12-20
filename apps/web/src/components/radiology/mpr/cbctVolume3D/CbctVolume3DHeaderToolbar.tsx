@@ -118,7 +118,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							}`}
 						/>}
 					>
-						<span className="text-[11px] font-semibold font-mono text-[var(--ink)] leading-normal py-0.5 whitespace-nowrap">
+						<span className="text-[11px] font-semibold text-[var(--ink)] leading-normal py-0.5 whitespace-nowrap">
 							{activePresetSpec.shortLabel}
 						</span>
 					</DenteButton>
@@ -138,7 +138,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 										size="sm"
 										onClick={() => onSelectPreset(p.id)}
 										title={`${p.label}: ${p.description} (${p.huMin}..${p.huMax} HU)`}
-										className={`w-full h-auto px-2 py-1 rounded-md text-[10px] font-medium text-left justify-between ${
+										className={`w-full h-auto px-2 py-1 rounded-md text-[11px] font-medium text-left justify-between ${
 											isSelected
 												? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/40"
 												: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
@@ -146,7 +146,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 										data-testid={`cbct-preset-chip-${p.id}`}
 									>
 										<span>{p.label}</span>
-										<span className="font-mono text-[9px] text-[var(--ink-muted)]">
+										<span className="font-mono text-[11px] text-[var(--ink-muted)]">
 											{p.huMin} HU
 										</span>
 									</DenteButton>
@@ -333,7 +333,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 											/>
 											<span>{p.label}</span>
 										</span>
-										<span className="font-mono text-[9px] text-[var(--ink-muted)]">
+										<span className="font-mono text-[11px] text-[var(--ink-muted)]">
 											{p.yaw}°
 										</span>
 									</DenteButton>
@@ -406,9 +406,9 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							/>}
 						>
 							<span
-								className={`text-[9px] font-bold font-mono px-1 py-0.2 rounded leading-none transition-colors ${
+								className={`text-[11px] font-bold font-mono px-1.5 py-0.5 rounded leading-none transition-colors ${
 									implantCountMode === "quad"
-										? "bg-[var(--primary)] text-white"
+										? "bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/40"
 										: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
 								}`}
 							>

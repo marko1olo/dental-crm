@@ -34,6 +34,71 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		return rect.width > 2 && rect.height > 2 && rect.bottom > 0 && rect.right > 0 && rect.top < vh && rect.left < vw;
 	};
 
+	const isClipScrollOverflow = (val) => val === "auto" || val === "scroll" || val === "hidden" || val === "clip";
+
+	/**
+	 * Intersects `rect` with the viewport and every ancestor that clips/scrolls overflow,
+	 * plus any opaque sticky/fixed sibling header overlapping the top of a scroll container.
+	 * Returns null when the element/range is completely scrolled out of view.
+	 */
+	const getVisibleClippedRect = (el, baseRect) => {
+		if (!baseRect || baseRect.width <= 0 || baseRect.height <= 0) return null;
+		let left = Math.max(0, baseRect.left);
+		let top = Math.max(0, baseRect.top);
+		let right = Math.min(vw, baseRect.right);
+		let bottom = Math.min(vh, baseRect.bottom);
+		if (right <= left || bottom <= top) return null;
+
+		const elIsFixed = window.getComputedStyle(el).position === "fixed";
+		if (elIsFixed) {
+			return { left, top, right, bottom, width: right - left, height: bottom - top };
+		}
+
+		let cur = el.parentElement;
+		while (cur && cur !== document.body && cur !== document.documentElement) {
+			const st = window.getComputedStyle(cur);
+			const clipX = isClipScrollOverflow(st.overflowX);
+			const clipY = isClipScrollOverflow(st.overflowY);
+			if (clipX || clipY) {
+				const cr = cur.getBoundingClientRect();
+				if (clipX) {
+					left = Math.max(left, cr.left);
+					right = Math.min(right, cr.right);
+				}
+				if (clipY) {
+					top = Math.max(top, cr.top);
+					bottom = Math.min(bottom, cr.bottom);
+				}
+				if (right <= left || bottom <= top) return null;
+			}
+			// Sticky opaque header directly inside a scroll container occludes scrolled-under children
+			if (isClipScrollOverflow(st.overflowY) && cur.scrollTop > 0) {
+				const elStyle = window.getComputedStyle(el);
+				const elIsStickyHeader = elStyle.position === "sticky" || Boolean(el.closest("[style*='position: sticky'], .sticky"));
+				if (!elIsStickyHeader) {
+					for (const ch of cur.children) {
+						if (ch === el || ch.contains(el)) continue;
+						const cst = window.getComputedStyle(ch);
+						if (cst.position !== "sticky") continue;
+						const cbg = cst.backgroundColor;
+						const bgMatch = cbg && cbg.match(/rgba?\(\d+,\s*\d+,\s*\d+(?:,\s*([\d.]+))?\)/);
+						const alpha = bgMatch ? (bgMatch[1] !== undefined ? parseFloat(bgMatch[1]) : 1) : 0;
+						if (alpha < 0.85) continue;
+						const hr = ch.getBoundingClientRect();
+						if (hr.height >= 24 && hr.bottom > top && hr.top <= top + 8) {
+							top = Math.max(top, hr.bottom);
+							if (bottom <= top) return null;
+						}
+					}
+				}
+			}
+			if (st.position === "fixed") break;
+			cur = cur.parentElement;
+		}
+		if (right <= left || bottom <= top) return null;
+		return { left, top, right, bottom, width: right - left, height: bottom - top };
+	};
+
 	const getEffectiveZIndex = (el) => {
 		let cur = el;
 		let maxZ = 0;
@@ -140,10 +205,10 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const bodyText = activeAriaModal ? activeModalText : (document.body ? document.body.innerText : "");
 
 	// 0. Splash / boot screen check (true splash blocking workspace, not hidden fallback text)
-	const bootEl = document.querySelector(".boot-state");
+	const bootEl = document.querySelector('.boot-state, [data-testid="app-boot-splash"]');
 	const bootVisible = bootEl ? isVisibleInActiveSurface(bootEl) : false;
 	const hasMountedWorkspace = Boolean(document.querySelector("main, .workspace, [role='dialog'], .studio-modal, .auth-hub-card"));
-	const splashMatch = bodyText.match(/Загрузка системы\.\.\.|Загружаем рабочее место|Загрузка рабочего места|Инициализация DENTE/i);
+	const splashMatch = bodyText.match(/Загрузка системы\.\.\.|Загружаем рабочее место|Загрузка рабочего места|Загрузка рабочего экрана|Подготовка рабочего места|Инициализация DENTE/i);
 	const splashScreenDetected = Boolean(bootVisible || (splashMatch && (!hasMountedWorkspace || bodyText.trim().length < 220)));
 
 	// 1. Top Chrome / Header vertical budget
@@ -269,7 +334,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			// Detect Primary CTA (solid accent teal fill)
 			const directBg = parseRgba(style.backgroundColor);
 			const isOpaqueBg = directBg && directBg.a >= 0.7;
-			const isPrimaryClass = cls.includes("dente-btn-primary") || cls.includes("primary-button") || /\bbg-\[var\(--primary\)\]/.test(cls);
+			const isPrimaryClass = cls.includes("dente-btn-primary") || cls.includes("primary-button") || /\bbg-\[var\(--primary\)\](?!\/)/.test(cls);
 			const isSolidTeal = isOpaqueBg && directBg.g > 110 && directBg.b > 100 && directBg.r < 70;
 			const inTableRow = Boolean(el.closest("tbody tr, [role='row']"));
 			const inModal = Boolean(el.closest("[role='dialog'], .modal, .modal-card, .studio-modal"));
@@ -716,6 +781,8 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			range.selectNodeContents(textNode);
 			const rRect = range.getBoundingClientRect();
 			if (!rRect || rRect.width < 4 || rRect.height < 6 || rRect.bottom <= 0 || rRect.top >= vh) continue;
+			const visRect = getVisibleClippedRect(parentEl, rRect);
+			if (!visRect || visRect.width < 4 || visRect.height < 4) continue;
 			const pStyle = window.getComputedStyle(parentEl);
 			if (pStyle.position === "fixed") continue;
 			const isEllipsisTruncated = pStyle.overflowX === "hidden" && pStyle.textOverflow === "ellipsis";
@@ -729,7 +796,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 					overlapPx: `${Math.round(rRect.right - hostCard.rect.right)}px`,
 				});
 			}
-			leafTextBoxes.push({ text: raw.slice(0, 40), el: parentEl, rect: rRect });
+			leafTextBoxes.push({ text: raw.slice(0, 40), el: parentEl, rect: visRect });
 		} catch {
 			// Ignore collapsed/detached Range nodes in live DOM probe
 		}
@@ -941,6 +1008,87 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
+	// Detect blank/all-black CBCT canvases when CBCT Studio has an active volume mounted
+	const cbctBlankCanvases = [];
+	const cbctModal = document.querySelector('[data-testid="cbct-studio-modal"]');
+	if (cbctModal && isVisibleInActiveSurface(cbctModal) && !cbctModal.querySelector('[data-testid="cbct-empty-volume-dropzone"]')) {
+		const canvases = Array.from(cbctModal.querySelectorAll("canvas")).filter((c) => {
+			if (!isVisibleInActiveSurface(c)) return false;
+			const r = c.getBoundingClientRect();
+			return r.width > 80 && r.height > 80 && c.width > 80 && c.height > 80;
+		});
+		if (canvases.length > 0) {
+			let paintedCount = 0;
+			const blankEntries = [];
+			for (const canvas of canvases) {
+				let nonBlack = 0;
+				let sampled = 0;
+				try {
+					const ctx2d = canvas.getContext("2d");
+					if (ctx2d) {
+						const sw = Math.min(canvas.width, 160);
+						const sh = Math.min(canvas.height, 160);
+						const stepX = Math.max(1, Math.floor(canvas.width / sw));
+						const stepY = Math.max(1, Math.floor(canvas.height / sh));
+						const data = ctx2d.getImageData(0, 0, canvas.width, canvas.height).data;
+						for (let y = 0; y < canvas.height; y += stepY) {
+							for (let x = 0; x < canvas.width; x += stepX) {
+								const off = (y * canvas.width + x) * 4;
+								const alpha = data[off + 3] ?? 0;
+								const lum = Math.max(data[off] ?? 0, data[off + 1] ?? 0, data[off + 2] ?? 0);
+								if (alpha > 16 && lum > 16) nonBlack++;
+								sampled++;
+							}
+						}
+					} else {
+						const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+						if (gl) {
+							const px = new Uint8Array(4);
+							for (let fy = 0.2; fy <= 0.81; fy += 0.15) {
+								for (let fx = 0.2; fx <= 0.81; fx += 0.15) {
+									gl.readPixels(Math.floor(canvas.width * fx), Math.floor(canvas.height * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+									const maxC = Math.max(px[0] ?? 0, px[1] ?? 0, px[2] ?? 0);
+									if ((px[3] ?? 0) > 16 && maxC > 16) nonBlack++;
+									sampled++;
+								}
+							}
+						}
+					}
+				} catch {
+					// Tainted or unreadable canvas is skipped
+					continue;
+				}
+				const ratio = sampled > 0 ? nonBlack / sampled : 0;
+				if (ratio >= 0.005) {
+					paintedCount++;
+				} else if (sampled > 0) {
+					blankEntries.push({
+						canvas,
+						info: {
+							selector: shortSelector(canvas),
+							width: canvas.width,
+							height: canvas.height,
+							nonBlackRatio: Number(ratio.toFixed(4)),
+						},
+					});
+				}
+			}
+			const blankSet = new Set(blankEntries.map((entry) => entry.canvas));
+			for (const entry of blankEntries) {
+				if (paintedCount > 0) {
+					const br = entry.canvas.getBoundingClientRect();
+					const hasPaintedSiblingInSameBox = canvases.some((other) => {
+						if (other === entry.canvas || blankSet.has(other)) return false;
+						const or = other.getBoundingClientRect();
+						return Math.abs(or.left - br.left) < 4 && Math.abs(or.top - br.top) < 4 && Math.abs(or.width - br.width) < 4;
+					});
+					if (hasPaintedSiblingInSameBox) continue;
+				}
+				cbctBlankCanvases.push(entry.info);
+			}
+		}
+	}
+
 	return {
 		viewport: { width: vw, height: vh, isMobile },
 		theme,
@@ -1013,5 +1161,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		overlappingControls,
 		fabOverlapsCount: fabOverlaps.length,
 		fabOverlaps,
+		cbctBlankCanvasesCount: cbctBlankCanvases.length,
+		cbctBlankCanvases,
 	};
 }

@@ -196,8 +196,12 @@ export async function applyAppTheme(page, theme) {
 
 			document.body.classList.toggle("dark", isDark);
 			document.body.classList.toggle("light", !isDark);
-		} catch (_) {}
-	}, { targetTheme: theme }).catch(() => {});
+		} catch (_) {
+			/* ignore storage error in headless */
+		}
+	}, { targetTheme: theme }).catch((err) => {
+		console.warn(`[visualProofEngine] applyAppTheme warning: ${err?.message ?? err}`);
+	});
 }
 
 /**
@@ -214,8 +218,12 @@ export async function stabilizeDOM(page) {
 			if (document.fonts && document.fonts.ready) {
 				await document.fonts.ready;
 			}
-		} catch (_) {}
-	}).catch(() => {});
+		} catch (_) {
+			/* ignore font load error */
+		}
+	}).catch((err) => {
+		console.warn(`[visualProofEngine] document.fonts.ready warning: ${err?.message ?? err}`);
+	});
 
 	// Kill all CSS animations and transitions for crisp, determinism
 	await page.addStyleTag({
@@ -240,7 +248,9 @@ export async function stabilizeDOM(page) {
 				pointer-events: none !important;
 			}
 		`,
-	}).catch(() => {});
+	}).catch((err) => {
+		console.warn(`[visualProofEngine] addStyleTag warning: ${err?.message ?? err}`);
+	});
 
 	// Wait for any pending animation frames
 	await page.evaluate(() => {
@@ -249,7 +259,9 @@ export async function stabilizeDOM(page) {
 				requestAnimationFrame(resolve);
 			});
 		});
-	}).catch(() => {});
+	}).catch((err) => {
+		console.warn(`[visualProofEngine] requestAnimationFrame warning: ${err?.message ?? err}`);
+	});
 }
 
 /**
@@ -276,22 +288,37 @@ export async function navigateToLiveRoute(page, targetUrl, options = {}) {
 			const refreshButton = await page.$('button:has-text("Обновить рабочее место")');
 			if (refreshButton) {
 				console.log(`[visualProofEngine] Error boundary refresh button detected, clicking (attempt ${attempt})...`);
-				await refreshButton.click().catch(() => {});
+				await refreshButton.click();
 			}
 
-			// Wait for .boot-state loader to detach if present
-			await page.waitForSelector(".boot-state", { state: "detached", timeout: 10000 }).catch(() => {});
+			// Wait for boot splash loaders (.boot-state and [data-testid="app-boot-splash"]) to detach
+			await page.waitForSelector('.boot-state, [data-testid="app-boot-splash"]', { state: "detached", timeout: 15000 });
 
 			// Wait for real content to mount in root (handles both AppNavigationShell and standalone launchers)
 			await page.waitForFunction(() => {
 				const root = document.getElementById("root");
-				return root && root.children.length > 0 && !root.querySelector(".boot-state");
-			}, { timeout: 20000 });
+				return Boolean(root && root.children.length > 0 && !root.querySelector('.boot-state, [data-testid="app-boot-splash"]'));
+			}, undefined, { timeout: 25000 });
 
-			// If domain-specific selector provided, wait for its presence
+			// If domain-specific selector provided, require its presence (never silently swallow missing screen!)
 			if (readySelector) {
 				const loc = page.locator(readySelector);
-				await loc.first().waitFor({ state: "attached", timeout: 10000 }).catch(() => {});
+				await loc.first().waitFor({ state: "visible", timeout: 25000 });
+			}
+
+			// If CBCT Studio mounted in demo/volume mode, wait until FULL 312-slice 3D volume stabilizes and canvases paint
+			if (readySelector?.includes("cbct-studio-modal")) {
+				await page.waitForFunction(() => {
+					const modal = document.querySelector('[data-testid="cbct-studio-modal"]');
+					if (!modal) return false;
+					if (modal.querySelector('[data-testid="cbct-empty-volume-dropzone"]')) return false;
+					if (modal.getAttribute("data-volume-ready") !== "true") return false;
+					const visibleSizedCanvases = Array.from(modal.querySelectorAll("canvas")).filter((c) => {
+						const r = c.getBoundingClientRect();
+						return r.width > 80 && r.height > 80 && c.width > 80 && c.height > 80;
+					});
+					return visibleSizedCanvases.length >= 1;
+				}, undefined, { timeout: 90000 });
 			}
 
 			succeeded = true;
@@ -376,6 +403,13 @@ export async function capture4StateProof(config) {
 
 			// Apply explicit theme on document element
 			await applyAppTheme(page, state.theme);
+			await page.waitForFunction(() => {
+				const imgs = Array.from(document.querySelectorAll(".auth-art-background img"));
+				if (imgs.length === 0) return true;
+				return imgs.every((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0);
+			}, undefined, { timeout: 6000 }).catch((err) => {
+				console.warn(`[visualProofEngine] auth-art image wait warning (${state.name}): ${err?.message ?? err}`);
+			});
 			await stabilizeDOM(page);
 
 			// Run custom prep action if specified

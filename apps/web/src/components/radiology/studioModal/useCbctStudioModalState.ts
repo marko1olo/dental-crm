@@ -92,9 +92,13 @@ export function useCbctStudioModalState({
 	patientName,
 	patientId,
 }: UseCbctStudioModalStateProps) {
-	const [studioMode, setStudioMode] = useState<StudioMode>(initialStudioMode ?? "diagnostic");
+	const resolvedInitialMode: StudioMode = initialStudioMode ?? "diagnostic";
+	const [studioMode, setStudioMode] = useState<StudioMode>(resolvedInitialMode);
 	const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
-		initialSidebarOpen ?? (typeof window !== "undefined" ? window.innerWidth >= 768 : false),
+		initialSidebarOpen ??
+			(typeof window !== "undefined" &&
+				window.innerWidth >= 768 &&
+				(resolvedInitialMode === "implant" || resolvedInitialMode === "endo")),
 	);
 	const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 	const [activeCaliper, setActiveCaliper] = useState<AlveolarRidgeCaliperMeasurement | null>(initialCaliper ?? null);

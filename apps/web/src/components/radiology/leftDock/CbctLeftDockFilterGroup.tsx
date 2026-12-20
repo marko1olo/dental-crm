@@ -36,16 +36,16 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 			: (colorMap ?? "grayscale");
 	const colormapBadge =
 		activeColorMapMode === "bone_density"
-			? "МИШ"
+			? "Миш"
 			: activeColorMapMode === "endo"
-				? "ЭНД"
+				? "Эндо"
 				: activeColorMapMode === "inverted"
-					? "ИНВ"
+					? "Инв."
 					: "Цвет";
 	const sharpenActive = sharpenAmount > 0.05;
-	const sharpenLabel = sharpenAmount >= 0.75 ? "Резк.2" : sharpenActive ? "Резк.+" : "Резк.";
+	const sharpenLabel = sharpenAmount >= 0.75 ? "Контур 2" : sharpenActive ? "Контур+" : "Контур";
 	const sharpenActiveCls = sharpenActive
-		? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/60 shadow-xs"
+		? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong)]"
 		: "";
 
 	return (
@@ -63,7 +63,7 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<Palette className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[8.5px] font-medium leading-none">{colormapBadge}</span>
+						<span className="text-[10.5px] font-medium leading-none">{colormapBadge}</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>
@@ -81,7 +81,7 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<Layers className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[9px] leading-none font-medium">Слой</span>
+						<span className="text-[10.5px] leading-none font-medium">Слой</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>
@@ -100,7 +100,7 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 					>
 						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 							<SunMoon className="w-3.5 h-3.5 shrink-0" />
-							<span className="text-[8.5px] leading-none font-medium whitespace-nowrap">Негатив</span>
+							<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Негатив</span>
 						</span>
 					</DenteButton>
 				</DockTooltip>
@@ -113,13 +113,13 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 					size="sm"
 					multiline
 					onClick={onCycleSharpen}
-					className={`relative ${getToolBtnClass(sharpenActive)} ${sharpenActiveCls}`}
+					className={`relative ${getToolBtnClass(false)} ${sharpenActiveCls}`}
 					title="Чёткость контуров"
 					data-testid="cbct-tool-sharpen"
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
-						<Contrast className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[8px] font-medium leading-none whitespace-nowrap">{sharpenLabel}</span>
+						<Contrast className={`w-3.5 h-3.5 shrink-0 ${sharpenActive ? "text-[var(--primary)]" : ""}`} />
+						<span className="text-[10.5px] font-medium leading-none whitespace-nowrap">{sharpenLabel}</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>

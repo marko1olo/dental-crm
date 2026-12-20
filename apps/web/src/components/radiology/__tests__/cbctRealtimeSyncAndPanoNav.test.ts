@@ -31,6 +31,8 @@ import {
 	hitTestDentalArchControlPoint,
 	drawDentalArchControlPointManipulators,
 	reconstructPanoramicView,
+	calculateArchTangentsAndNormals,
+	computeCrossSectionAffineBasis,
 	type DentalArchCurve,
 	type CrossSectionSliceData,
 } from "../dentalCurveEngine";
@@ -201,6 +203,51 @@ describe("Wave 27 Domain 1 — Real-Time Cross-Referencing & Panorama Navigation
 			);
 
 			assert.ok(syncRes.crossSectionIdx >= 0, "Must calculate valid cross-section index when panned");
+		});
+
+		it("projects panoramic pointer Z accurately with non-zero planeZMm, anisotropic voxel spacing, and directional normal polarity", () => {
+			const centeredCurve = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 12.0, -14.5);
+			const centerSync = mapPanoPointerToCrosshairAndSlice(
+				{ x: 400, y: 150 },
+				{ width: 800, height: 300 },
+				centeredCurve,
+				crossSections,
+				currentCrosshair,
+				DEFAULT_VIEWPORT_TRANSFORM,
+				76.0,
+				-14.5,
+			);
+			assert.ok(
+				Math.abs(centerSync.worldMm.z - (-14.5)) < 0.05,
+				`Expected mid-canvas click Z near -14.5mm, got ${centerSync.worldMm.z}`,
+			);
+
+			const anisoVol: CbctVoxelVolume = {
+				...createEmptyCbctVolume(160, 160, 80, 0.25),
+				spacingMm: { x: 0.2, y: 0.2, z: 0.5 },
+				physicalSizeMm: { x: 32, y: 32, z: 40 },
+				originMm: { x: -16, y: -16, z: -20 },
+			};
+			const vf = calculateArchTangentsAndNormals(centeredCurve.splinePointsMm);
+			const anteriorNode = vf[Math.floor(vf.length / 2)];
+			assert.ok(anteriorNode, "Anterior spline node required");
+			assert.ok(anteriorNode.tangent.x > 0.5, "Spline must traverse patient right->left (+X) at midline");
+			assert.ok(anteriorNode.normal.y > 0.5, "Lingual normal at midline must point +Y");
+
+			const forwardBasis = computeCrossSectionAffineBasis(anisoVol, { x: 0, y: -20, z: -10 }, anteriorNode.normal, {
+				widthMm: 24,
+				heightMm: 32,
+				pixelSpacingMm: 0.25,
+			});
+			const flippedBasis = computeCrossSectionAffineBasis(
+				anisoVol,
+				{ x: 0, y: -20, z: -10 },
+				{ x: -anteriorNode.normal.x, y: -anteriorNode.normal.y },
+				{ widthMm: 24, heightMm: 32, pixelSpacingMm: 0.25 },
+			);
+			// Anisotropic spacing verification: Z axis stepVoxVz scales by spZ (0.5), X/Y by spX/Y (0.2)
+			assert.ok(Math.abs(forwardBasis.stepVoxVz - (-0.25 / 0.5)) < 1e-6);
+			assert.notDeepEqual(forwardBasis.world00, flippedBasis.world00, "Flipping normal must mirror buccal/lingual origin");
 		});
 	});
 

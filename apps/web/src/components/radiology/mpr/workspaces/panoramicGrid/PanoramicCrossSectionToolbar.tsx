@@ -34,7 +34,7 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 			</div>
 
 			<div className="flex flex-wrap sm:flex-nowrap items-center gap-1 sm:gap-1.5 min-w-0">
-				<div className="flex items-center shrink-0 bg-[var(--paper-soft)] rounded border border-[var(--line)] p-0.5 text-[10px]" role="group" aria-label="Шаг срезов">
+				<div className="flex items-center shrink-0 bg-[var(--paper-soft)] rounded border border-[var(--line)] p-0.5 text-[11px]" role="group" aria-label="Шаг срезов">
 					<span className="text-[var(--ink-muted)] px-1 font-semibold hidden sm:inline">Шаг:</span>
 					{STEP_OPTIONS.map((opt) => {
 						const isCur = Math.abs(activeStep - opt.step) < 0.2;
@@ -44,7 +44,7 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 								variant="ghost"
 								size="sm"
 								onClick={() => onStepChange(opt.step)}
-								className={`md:h-6 md:min-h-[24px] md:px-1.5 md:text-[10px] max-md:min-h-[44px] max-md:h-11 max-md:px-2 max-md:text-xs rounded font-mono font-medium ${
+								className={`md:h-7 md:min-h-[28px] md:px-1.5 md:text-[11px] max-md:min-h-[44px] max-md:h-11 max-md:px-2 max-md:text-xs rounded font-mono font-medium ${
 									isCur ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 font-semibold shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 								}`}
 								title={`Шаг нарезки ${opt.label}`}
@@ -56,7 +56,7 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 					})}
 				</div>
 
-				<div className="flex items-center shrink-0 bg-[var(--paper-soft)] rounded border border-[var(--line)] p-0.5 text-[10px]" role="group" aria-label="Количество срезов">
+				<div className="flex items-center shrink-0 bg-[var(--paper-soft)] rounded border border-[var(--line)] p-0.5 text-[11px]" role="group" aria-label="Количество срезов">
 					<span className="text-[var(--ink-muted)] px-1 font-semibold hidden md:inline">Срезов:</span>
 					{COUNT_OPTIONS.map((cnt) => {
 						const isCur = sliceCount === cnt;
@@ -66,7 +66,7 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 								variant="ghost"
 								size="sm"
 								onClick={() => onSliceCountChange(cnt)}
-								className={`md:h-6 md:min-h-[24px] md:px-1.5 md:text-[10px] max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 max-md:text-xs rounded font-mono font-medium ${
+								className={`md:h-7 md:min-h-[28px] md:min-w-[28px] md:px-2 md:text-[11px] max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 max-md:text-xs rounded font-mono font-medium ${
 									isCur ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 font-semibold shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 								}`}
 								title={`${cnt} срезов`}

@@ -101,8 +101,8 @@ export const DenteSlider: React.FC<DenteSliderProps> = ({
 						}
 					}}
 					style={{
-						background: `linear-gradient(to right, var(--primary) 0%, var(--primary) ${fillPct.toFixed(1)}%, var(--line-strong) ${fillPct.toFixed(1)}%, var(--line-strong) 100%)`,
-					}}
+						"--dente-slider-pct": `${fillPct.toFixed(1)}%`,
+					} as React.CSSProperties}
 					className="dente-slider-input"
 				/>
 			</div>

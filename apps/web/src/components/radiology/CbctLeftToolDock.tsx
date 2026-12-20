@@ -65,7 +65,7 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 
 	return (
 		<aside
-			className={`hidden md:flex w-[56px] bg-[#0b100e] border-r border-[#1f2926] flex-col items-center select-none flex-shrink-0 z-20 relative ${className}`}
+			className={`hidden md:flex w-[76px] bg-[#0b100e] border-r border-[#1f2926] flex-col items-center select-none flex-shrink-0 z-20 relative ${className}`}
 			data-testid="cbct-left-tool-dock"
 		>
 			<div className="w-full flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center py-1 gap-0.5">

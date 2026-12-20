@@ -57,6 +57,7 @@ export function usePanoramicViewportHandlers(
 	const toolProps: PanoramicToolContext = { ...params, getPanoPointerMm };
 	const crosshairProps: PanoramicCrosshairSyncProps = {
 		archCurve: params.archCurve,
+		panoramicData: params.panoramicData,
 		crossSections: params.crossSections,
 		crosshairMm: params.crosshairMm,
 		transforms: params.transforms,

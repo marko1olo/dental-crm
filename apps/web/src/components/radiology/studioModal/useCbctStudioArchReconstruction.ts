@@ -2,7 +2,7 @@
  * useCbctStudioArchReconstruction.ts — авто-поиск дуги, переключение челюсти (ВЧ/НЧ) и фоновая реконструкция ОПТГ / кросс-секций.
  */
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
 	autoDetectDentalArch,
 	estimateVolumeOcclusalPlaneTilt,
@@ -28,13 +28,14 @@ export function useCbctStudioArchReconstruction({
 	state,
 	onSelectStudioMode,
 }: UseCbctStudioArchReconstructionProps) {
+	const autoFocusedArchKeyRef = useRef<string>("");
 	const handleAutoDetectArch = useCallback(() => {
 		if (!state.volume) {
 			showToast("Для авто-поиска дуги требуется активный 3D объем КТ", "error");
 			return;
 		}
 		try {
-			const detected = autoDetectDentalArch(state.volume, state.jawType, 12.0, 10.0);
+			const detected = autoDetectDentalArch(state.volume, state.jawType, 12.0, 2.0);
 			state.setArchCurve(detected);
 			if (state.studioMode !== "panoramic") onSelectStudioMode("panoramic");
 			state.setShowDentalArch(true);
@@ -59,7 +60,7 @@ export function useCbctStudioArchReconstruction({
 			return;
 		}
 		try {
-			const detected = autoDetectDentalArch(state.volume, newJaw, 12.0, 10.0);
+			const detected = autoDetectDentalArch(state.volume, newJaw, 12.0, 2.0);
 			state.setArchCurve(detected);
 			if (state.studioMode === "panoramic") state.setShowDentalArch(true);
 			const occlusalZMm = detected.planeZMm ?? findOcclusalZPlane(state.volume, newJaw);
@@ -144,6 +145,20 @@ export function useCbctStudioArchReconstruction({
 		});
 		state.setPanoramicData(panoRes);
 
+		const defaultToothFdi = state.jawType === "maxilla" ? "16" : "46";
+		const archFocusKey = `${state.volume.id}:${state.jawType}`;
+		const applyCrossSectionsWithFocus = (crossSlices: typeof state.crossSections) => {
+			state.setCrossSections(crossSlices);
+			if (crossSlices.length === 0) return;
+			if (autoFocusedArchKeyRef.current !== archFocusKey) {
+				autoFocusedArchKeyRef.current = archFocusKey;
+				const molarIdx = crossSlices.findIndex((s) => String(s.nearestToothFdi) === defaultToothFdi);
+				state.setActiveCrossSectionIdx(molarIdx >= 0 ? molarIdx : Math.floor(crossSlices.length * 0.25));
+			} else if (state.activeCrossSectionIdx >= crossSlices.length) {
+				state.setActiveCrossSectionIdx(Math.floor(crossSlices.length * 0.25));
+			}
+		};
+
 		const bridge = getSharedCbctWorkerBridge();
 		bridge
 			.requestCrossSectionSeries({
@@ -165,7 +180,7 @@ export function useCbctStudioArchReconstruction({
 			})
 			.then((crossSlices) => {
 				if (!isCancelled && crossSlices.length > 0) {
-					state.setCrossSections(crossSlices);
+					applyCrossSectionsWithFocus(crossSlices);
 				}
 			})
 			.catch(() => {
@@ -181,7 +196,7 @@ export function useCbctStudioArchReconstruction({
 						slabThicknessMm: state.slabThicknessMm ?? 1.0,
 						invert: state.invertColors,
 					});
-					state.setCrossSections(crossSlices);
+					applyCrossSectionsWithFocus(crossSlices);
 				}
 			});
 

@@ -19,8 +19,10 @@
 @media (max-width: 640px) {
 	.auth-modal {
 		max-width: 100%;
-		padding: 24px 20px;
-		margin: 12px;
+		max-height: calc(100dvh - 44px);
+		overflow-y: auto;
+		padding: 20px 18px;
+		margin: 16px;
 		border-radius: 18px;
 	}
 }

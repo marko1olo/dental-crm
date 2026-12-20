@@ -180,6 +180,8 @@ export const CbctMprImplantStudioModal: React.FC<
 			data-dente-modal-surface="true"
 			data-fullscreen-backdrop="true"
 			data-testid="cbct-studio-modal"
+			data-volume-ready={state.volume && !state.volume.isProgressivePreview ? "true" : "false"}
+			data-loaded-slices={state.loadedSliceCount}
 			data-radiology-darkroom="true"
 			data-theme="dark"
 			style={{ colorScheme: "dark" }}
@@ -313,6 +315,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						volume={state.volume}
 						dicomLoadingStatus={ctrl.dicomLoader.dicomLoadingStatus}
 						dicomProgress={ctrl.dicomLoader.dicomProgress}
+						onAbortDicomLoad={ctrl.dicomLoader.abortLoad}
 						maximizedViewport={state.maximizedViewport}
 						viewLayout={state.viewLayout}
 						studioMode={studioMode}

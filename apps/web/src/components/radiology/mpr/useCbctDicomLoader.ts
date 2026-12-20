@@ -73,6 +73,19 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 		return nextCtrl.signal;
 	}, []);
 
+	const abortLoad = useCallback(() => {
+		activeLoadIdRef.current += 1;
+		if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) {
+			abortControllerRef.current.abort("aborted_by_user");
+		}
+		unregisterAbortRef.current?.();
+		unregisterAbortRef.current = null;
+		abortControllerRef.current = null;
+		setDicomLoadingStatus(null);
+		setDicomProgress(0);
+		setVolume((prev) => (prev?.isProgressivePreview ? { ...prev, isProgressivePreview: false } : prev));
+	}, [setVolume]);
+
 	useEffect(() => {
 		return () => {
 			if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) {
@@ -85,7 +98,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 	}, []);
 
 	const alignArchAndCrosshair = useCallback((vol: CbctVoxelVolume) => {
-		const arch = autoDetectDentalArch(vol, jawType, 12.0, 10.0);
+		const arch = autoDetectDentalArch(vol, jawType, 12.0, 2.0);
 		setArchCurve(arch);
 		const occlusalZMm = findOcclusalZPlane(vol, jawType);
 		let archCenterX = 0;
@@ -442,11 +455,20 @@ interface DemoCbctManifest {
 				setDicomProgress(10);
 
 				// If quick progressive mode requested via URL, stabilize immediately on central slice (Z=156)
+				if (totalSlices <= 3) {
+					const compactVol: CbctVoxelVolume = { ...previewVol, isProgressivePreview: false };
+					setVolume(compactVol);
+					alignArchAndCrosshair(compactVol);
+					setLoadedSliceCount(totalSlices);
+					setDicomLoadingStatus(null);
+					setDicomProgress(100);
+					return;
+				}
+
+				// If quick preview mode requested explicitly via URL, keep axial slice instant while allowing OPG reconstruction
 				if (
 					typeof window !== "undefined" &&
-					(window.location.search.includes("fast=true") ||
-						window.location.search.includes("quick=true") ||
-						window.location.search.includes("preview=true") ||
+					(window.location.search.includes("preview=true") ||
 						window.location.search.includes("progressive=true"))
 				) {
 					alignArchAndCrosshair(previewVol);
@@ -458,45 +480,36 @@ interface DemoCbctManifest {
 
 				await new Promise<void>((r) => setTimeout(r, 0));
 
-				// 3. BACKGROUND CHUNKED STREAMING (batches of 10 with Transferable worker messages)
+				// 3. SLIDING-WINDOW CONCURRENT STREAMING (HTTP/1.1 Chromium max 6 sockets/origin + 2 prefetch = 8)
 				const otherIndices: number[] = [];
 				for (let i = 0; i < totalSlices; i++) {
 					if (i !== midIdx) otherIndices.push(i);
 				}
 
 				const workerBridge = getSharedCbctWorkerBridge();
-				const BATCH_SIZE = 10;
+				const CONCURRENCY = 8;
+				const DECODE_CHUNK_SIZE = 16;
 				let loadedSlices = 1;
 				let globalMinHU = centerStats.minHU;
 				let globalMaxHU = centerStats.maxHU;
+				let nextQueueCursor = 0;
+				let lastProgressUiMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+				const pendingDecodeQueue: Array<{ idx: number; ab: ArrayBuffer; header: ReturnType<typeof parseDicomSliceHeader> }> = [];
+				let decodeInFlight: Promise<void> = Promise.resolve();
 
-				for (let b = 0; b < otherIndices.length; b += BATCH_SIZE) {
-					if (currentLoadId !== activeLoadIdRef.current) return;
-					const chunkIndices = otherIndices.slice(b, b + BATCH_SIZE);
+				const flushDecodeBatch = async (forceAll: boolean) => {
+					if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
+					if (!forceAll && pendingDecodeQueue.length < DECODE_CHUNK_SIZE) return;
+					const batch = pendingDecodeQueue.splice(0, forceAll ? pendingDecodeQueue.length : DECODE_CHUNK_SIZE);
+					if (batch.length === 0) return;
 
-					const chunkBufs = await Promise.all(
-						chunkIndices.map(async (idx) => {
-							const name = manifest.slices[idx];
-							if (!name) {
-								throw new Error(`Отсутствует имя среза #${idx} в манифесте КЛКТ`);
-							}
-							const u = name.startsWith("/") || name.startsWith("http") ? name : `/radiology/demo_cbct/${name}`;
-							const res = await fetch(u, { signal });
-							if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке ${name}`);
-							const ab = await res.arrayBuffer();
-							return { idx, ab, header: parseDicomSliceHeader(ab) };
-						}),
-					);
-
-					if (currentLoadId !== activeLoadIdRef.current) return;
-
-					const validChunkBufs = chunkBufs.filter(
+					const validBatch = batch.filter(
 						(item) =>
 							item.header.cols === width &&
 							item.header.rows === height &&
 							!isLocalizerOrScoutSlice(item.header),
 					);
-					const tasks: DecodeDicomSliceTask[] = validChunkBufs.map((item) => ({
+					const tasks: DecodeDicomSliceTask[] = validBatch.map((item) => ({
 						sliceIndex: item.idx,
 						buffer: item.ab,
 						pixelDataByteOffset: item.header.pixelDataByteOffset,
@@ -510,7 +523,6 @@ interface DemoCbctManifest {
 						flipY: false,
 					}));
 
-					// Decode slices in worker (with clean CPU fallback if a browser worker terminates)
 					let decodedBatch;
 					try {
 						decodedBatch = await workerBridge.decodeDicomSlices(tasks, false);
@@ -520,8 +532,10 @@ interface DemoCbctManifest {
 						});
 						decodedBatch = syncDecodeDicomSlices(tasks);
 					}
+					if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
+
 					const headerByIdx = new Map<number, ReturnType<typeof parseDicomSliceHeader>>();
-					for (const item of validChunkBufs) {
+					for (const item of validBatch) {
 						headerByIdx.set(item.idx, item.header);
 					}
 					for (const res of decodedBatch) {
@@ -538,18 +552,56 @@ interface DemoCbctManifest {
 						if (res.minHU < globalMinHU) globalMinHU = res.minHU;
 						if (res.maxHU > globalMaxHU) globalMaxHU = res.maxHU;
 					}
+				};
 
-					loadedSlices += chunkIndices.length;
-					setLoadedSliceCount(loadedSlices);
-					const pct = 10 + Math.round((loadedSlices / totalSlices) * 88);
-					setDicomProgress(pct);
-					setDicomLoadingStatus(`Загрузка срезов КТ (${loadedSlices}/${totalSlices})...`);
+				const scheduleDecodeIfNeeded = (forceAll = false) => {
+					if (pendingDecodeQueue.length >= DECODE_CHUNK_SIZE || (forceAll && pendingDecodeQueue.length > 0)) {
+						decodeInFlight = decodeInFlight.then(() => flushDecodeBatch(forceAll));
+					}
+					return decodeInFlight;
+				};
 
-					// Mandatory yield to browser event loop to eliminate UI freeze
-					await new Promise<void>((r) => setTimeout(r, 16));
-				}
+				const streamWorker = async () => {
+					while (true) {
+						if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
+						const pos = nextQueueCursor++;
+						if (pos >= otherIndices.length) return;
+						const idx = otherIndices[pos];
+						if (idx === undefined) return;
+						const name = manifest.slices[idx];
+						if (!name) {
+							throw new Error(`Отсутствует имя среза #${idx} в манифесте КЛКТ`);
+						}
+						const u = name.startsWith("/") || name.startsWith("http") ? name : `/radiology/demo_cbct/${name}`;
+						const res = await fetch(u, { signal });
+						if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке ${name}`);
+						const ab = await res.arrayBuffer();
+						if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
 
-				if (currentLoadId !== activeLoadIdRef.current) return;
+						pendingDecodeQueue.push({ idx, ab, header: parseDicomSliceHeader(ab) });
+						loadedSlices += 1;
+
+						const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+						if (nowMs - lastProgressUiMs >= 140 || loadedSlices >= totalSlices) {
+							lastProgressUiMs = nowMs;
+							const pct = 10 + Math.round((loadedSlices / totalSlices) * 88);
+							setLoadedSliceCount(loadedSlices);
+							setDicomProgress(pct);
+							setDicomLoadingStatus(`Дозагрузка объёма (${loadedSlices}/${totalSlices})...`);
+						}
+
+						if (pendingDecodeQueue.length >= DECODE_CHUNK_SIZE * 2) {
+							await scheduleDecodeIfNeeded(false);
+						} else {
+							void scheduleDecodeIfNeeded(false);
+						}
+					}
+				};
+
+				await Promise.all(Array.from({ length: Math.min(CONCURRENCY, otherIndices.length) }, () => streamWorker()));
+				await scheduleDecodeIfNeeded(true);
+
+				if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
 
 				// 4. FINAL VOLUME STABILIZATION: Sort slices Caudal->Cranial (inferior->superior)
 				// strictly matching realDicomSliceOrganizer so Coronal/Sagittal/3D Skull never invert Z.
@@ -627,15 +679,9 @@ interface DemoCbctManifest {
 					Reflect.set(window, "__cbctDemoVolume", finalVol);
 				}
 
-				const arch = alignArchAndCrosshair(finalVol);
+				alignArchAndCrosshair(finalVol);
 				setDicomLoadingStatus(null);
 				setDicomProgress(100);
-
-				const { x: sx, y: sy, z: sz } = finalVol.spacingMm;
-				showToast(
-					`Загружена 3D КЛКТ (${demoPatientName}): ${totalSlices} срезов (${width}x${height}), воксель ${sx.toFixed(2)}x${sy.toFixed(2)}x${sz.toFixed(2)} мм, дуга ОПТГ ${arch.totalArcLengthMm.toFixed(1)} мм`,
-					"success",
-				);
 				return;
 			}
 
@@ -653,9 +699,11 @@ interface DemoCbctManifest {
 			const file = new File([blob], "kavo_op300_cbct_slice.dcm", { type: "application/dicom" });
 			await handleDicomFilesChange([file]);
 		} catch (err: unknown) {
-			if (demoLoadId !== activeLoadIdRef.current) return;
 			setDicomLoadingStatus(null);
 			setDicomProgress(0);
+			setVolume((prev) => (prev?.isProgressivePreview ? { ...prev, isProgressivePreview: false } : prev));
+			if (signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
+			if (demoLoadId !== activeLoadIdRef.current) return;
 			const msg = err instanceof Error ? err.message : "Ошибка загрузки демо КТ";
 			showToast(msg, "error");
 		}
@@ -748,5 +796,6 @@ interface DemoCbctManifest {
 		handleSelectDicomZip,
 		handleDropFiles,
 		handleLoadDemoVolume,
+		abortLoad,
 	};
 }

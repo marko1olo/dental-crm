@@ -70,7 +70,10 @@ export const AuxDisplayPopoutRouter: React.FC<{ readonly aux: AuxDisplayMode }> 
 		{aux.kind === "cbct" ? (
 			<CbctStandaloneStudioView
 				initialStudioMode={resolveCbctMode(aux.route.mode)}
+				studyId={aux.route.studyId}
 				patientId={aux.route.patientId}
+				patientName={aux.route.patientName}
+				autoLoadDemo={aux.route.isDemo}
 			/>
 		) : aux.kind === "ceph" ? (
 			<CephalometricAnalysisModal

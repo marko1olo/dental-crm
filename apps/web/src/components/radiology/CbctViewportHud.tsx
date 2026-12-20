@@ -59,17 +59,17 @@ export const CbctViewportHud: React.FC<CbctViewportHudProps> = ({
 				<div className="flex items-center gap-1.5 text-xs font-medium whitespace-nowrap min-w-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
 					<span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: labels.planeColor }} />
 					<span className="text-zinc-200 font-semibold text-[11px]">{labels.planeNameRu}</span>
-					{coordText && <span className="font-mono text-zinc-400 text-[10px] whitespace-nowrap">({coordText})</span>}
+					{coordText && <span className="font-mono text-zinc-400 text-[11px] whitespace-nowrap">({coordText})</span>}
 					{sliceIndex !== undefined && totalSlices !== undefined && (
-						<span className="font-mono text-zinc-400 text-[10px] whitespace-nowrap pl-0.5">{sliceIndex + 1}/{totalSlices}</span>
+						<span className="font-mono text-zinc-400 text-[11px] whitespace-nowrap pl-0.5">{sliceIndex + 1}/{totalSlices}</span>
 					)}
 					{zoomFactor !== undefined && Math.abs(zoomFactor - 1.0) > 0.01 && (
-						<span className="text-cyan-400 text-[10px] font-mono font-semibold pl-0.5" title={`Масштаб зума: ${(zoomFactor * 100).toFixed(0)}%`}>
+						<span className="text-cyan-400 text-[11px] font-mono font-semibold pl-0.5" title={`Масштаб зума: ${(zoomFactor * 100).toFixed(0)}%`}>
 							{zoomFactor.toFixed(1)}x
 						</span>
 					)}
 					{viewportType !== "panoramic" && slabMode !== "single" && slabThicknessMm > 1 && (
-						<span className="text-[10px] font-mono font-semibold pl-0.5" style={{ color: labels.planeColor }}>MIP {slabThicknessMm} мм</span>
+						<span className="text-[11px] font-mono font-semibold pl-0.5" style={{ color: labels.planeColor }}>MIP {slabThicknessMm} мм</span>
 					)}
 				</div>
 			</div>
@@ -90,14 +90,14 @@ export const CbctViewportHud: React.FC<CbctViewportHudProps> = ({
 			{/* 4. BOTTOM-RIGHT 3D ORIENTATION COMPASS & TELEMETRY */}
 			<div className="absolute bottom-2 right-2 pointer-events-none z-20 flex items-end gap-1.5 select-none">
 				{sliceIndex !== undefined && totalSlices !== undefined && (
-					<div className="flex flex-col items-end gap-0 text-[9px] font-mono leading-tight text-zinc-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] pointer-events-none" data-testid={`cbct-bottom-telemetry-${viewportType}`}>
+					<div className="flex flex-col items-end gap-0 text-[10.5px] font-mono leading-tight text-zinc-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] pointer-events-none" data-testid={`cbct-bottom-telemetry-${viewportType}`}>
 						<div className="flex items-center gap-1 opacity-80">
 							<span className="text-zinc-500">TH</span>
 							<span className="text-zinc-300 font-bold">{slabThicknessMm !== undefined ? slabThicknessMm.toFixed(1) : "0.0"}mm</span>
 							<span className="text-zinc-500 ml-0.5">INT</span>
 							<span className="text-zinc-300 font-bold">{(pixelSpacingMm ?? 0.5).toFixed(1)}mm</span>
 						</div>
-						<div className="text-zinc-500 text-[8.5px] opacity-75">{sliceIndex + 1} / {totalSlices}</div>
+						<div className="text-zinc-500 text-[10.5px] opacity-75">{sliceIndex + 1} / {totalSlices}</div>
 					</div>
 				)}
 				<OrientationCube3D viewportType={viewportType} size={isMaximized ? 32 : 22} />

@@ -72,9 +72,9 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 
 	return (
 		<>
-			{/* Bottom compact status bar: desktop only (24px clean, single ? Hotkeys trigger) */}
+			{/* Bottom compact status bar: desktop only (32px clean, single ? Hotkeys trigger) */}
 			<footer
-				className="hidden md:flex h-6 px-2.5 bg-[var(--paper-soft)] border-t border-[var(--line)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[10px] text-[var(--ink-muted)] select-none w-full min-w-0 max-w-full leading-none"
+				className="hidden md:flex h-8 min-h-[32px] px-2.5 bg-[var(--paper-soft)] border-t border-[var(--line)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[11px] text-[var(--ink-muted)] select-none w-full min-w-0 max-w-full leading-none"
 				data-testid="cbct-hotkeys-status-bar"
 			>
 				{/* Left: Active Viewport Indicator */}
@@ -93,8 +93,8 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={onTogglePanel}
-							style={{ paddingInline: 6 }}
-							className="hidden xl:inline-flex h-5 min-h-0 rounded bg-[var(--paper)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[10px] text-[var(--ink-muted)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
+							style={{ paddingInline: 8 }}
+							className="hidden xl:inline-flex [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] rounded bg-[var(--paper)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
 							title="Скрыть или показать правую панель планирования (P)"
 							data-testid="cbct-status-bar-panel-btn"
 						>
@@ -107,12 +107,12 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						size="sm"
 						onClick={onToggleHelp}
 						style={{ paddingInline: 8 }}
-						className="h-5 min-h-0 rounded bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] text-[10px] font-medium gap-1 whitespace-nowrap shrink-0"
+						className="[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] rounded bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] text-[11px] font-medium gap-1 whitespace-nowrap shrink-0"
 						title="Показать справку горячих клавиш (? / F1)"
 						data-testid="cbct-status-bar-help-btn"
 						leftIcon={<HelpCircle className="w-3 h-3 text-[var(--primary)] shrink-0" />}
 					>
-						<span>Хоткеи</span>
+						<span>Справка</span>
 					</DenteButton>
 				</div>
 			</footer>

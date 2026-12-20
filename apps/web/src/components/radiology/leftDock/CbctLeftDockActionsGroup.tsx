@@ -32,13 +32,13 @@ export const CbctLeftDockActionsGroup: React.FC<CbctLeftDockActionsGroupProps> =
 						size="sm"
 						multiline
 						onClick={onToggleDentalArch}
-						className={getToolBtnClass(Boolean(showDentalArch))}
+						className={getToolBtnClass(false)}
 						title="Зубная дуга"
 						data-testid="cbct-tool-arch"
 					>
 						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
-							<Spline className="w-3.5 h-3.5 shrink-0" />
-							<span className="text-[8.5px] leading-none font-medium whitespace-nowrap">Дуга</span>
+							<Spline className={`w-3.5 h-3.5 shrink-0 ${showDentalArch ? "text-[var(--primary)]" : ""}`} />
+							<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Дуга</span>
 						</span>
 					</DenteButton>
 				</DockTooltip>
@@ -58,7 +58,7 @@ export const CbctLeftDockActionsGroup: React.FC<CbctLeftDockActionsGroupProps> =
 					>
 						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 							<FolderOpen className="w-3.5 h-3.5 shrink-0" />
-							<span className="text-[8px] leading-none font-medium whitespace-nowrap">DICOM</span>
+							<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Файлы</span>
 						</span>
 					</DenteButton>
 				</DockTooltip>
@@ -78,7 +78,7 @@ export const CbctLeftDockActionsGroup: React.FC<CbctLeftDockActionsGroupProps> =
 					>
 						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 							<Settings className="w-3.5 h-3.5 shrink-0" />
-							<span className="text-[8px] leading-none font-medium whitespace-nowrap">Настр.</span>
+							<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Опции</span>
 						</span>
 					</DenteButton>
 				</DockTooltip>
@@ -98,7 +98,7 @@ export const CbctLeftDockActionsGroup: React.FC<CbctLeftDockActionsGroupProps> =
 					>
 						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 							<RotateCcw className="w-3.5 h-3.5 shrink-0" />
-							<span className="text-[8.5px] leading-none font-medium whitespace-nowrap">Сброс</span>
+							<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Сброс</span>
 						</span>
 					</DenteButton>
 				</DockTooltip>

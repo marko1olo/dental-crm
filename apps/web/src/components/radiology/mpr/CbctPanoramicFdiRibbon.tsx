@@ -13,6 +13,8 @@ export interface CbctPanoramicFdiRibbonProps {
 	readonly activeToothFdi?: string | number | undefined;
 	readonly onSelectTooth: (toothFdi: number | string) => void;
 	readonly onSwitchJaw?: ((jaw: "mandible" | "maxilla") => void) | undefined;
+	readonly jawType?: "mandible" | "maxilla" | undefined;
+	readonly hideJawSwitcher?: boolean | undefined;
 	readonly onClose?: (() => void) | undefined;
 	readonly archCurve?: DentalArchCurve | undefined;
 	readonly className?: string | undefined;
@@ -28,13 +30,15 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 	activeToothFdi,
 	onSelectTooth,
 	onSwitchJaw,
+	jawType,
+	hideJawSwitcher = false,
 	onClose,
 	archCurve,
 	className = "",
 }) => {
-	// Auto-select jaw based on archCurve or fallback to mandible (dominant in implantology)
+	// Auto-select jaw based on prop, archCurve or fallback to mandible (dominant in implantology)
 	const [activeJaw, setActiveJaw] = useState<"mandible" | "maxilla">(() => {
-		return archCurve?.jawType === "maxilla" ? "maxilla" : "mandible";
+		return jawType ?? (archCurve?.jawType === "maxilla" ? "maxilla" : "mandible");
 	});
 
 	const activeFdiStr = useMemo(() => {
@@ -53,7 +57,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 
 	// Effective jaw view
 	const effectiveJaw =
-		isCurrentToothMaxillary ? "maxilla" : isCurrentToothMandibular ? "mandible" : activeJaw;
+		jawType ?? (isCurrentToothMaxillary ? "maxilla" : isCurrentToothMandibular ? "mandible" : activeJaw);
 
 	const rightTeeth = effectiveJaw === "maxilla" ? MAXILLARY_TEETH_RIGHT : MANDIBULAR_TEETH_RIGHT;
 	const leftTeeth = effectiveJaw === "maxilla" ? MAXILLARY_TEETH_LEFT : MANDIBULAR_TEETH_LEFT;
@@ -70,62 +74,66 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 
 	return (
 		<div
-			className={`flex max-md:flex-col max-md:items-stretch md:items-center md:justify-between gap-1.5 px-2 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] select-none z-20 text-xs ${className}`}
+			className={`flex max-md:flex-col max-md:items-stretch md:items-center md:justify-between gap-1.5 px-1.5 py-0.5 select-none z-20 text-xs ${
+				hideJawSwitcher ? "bg-transparent border-0" : "bg-[var(--paper-strong)] border-b border-[var(--line)]"
+			} ${className}`}
 			data-testid="cbct-panoramic-fdi-ribbon"
 			role="toolbar"
-			aria-label="Навигационная лента зубов FDI"
+			aria-label="Навигационная лента зубов"
 		>
-			{/* Left: Jaw Selector Tabs [Н/Ч | В/Ч] */}
-			<div className="flex items-center justify-between gap-1 shrink-0">
-				<span className="text-[10px] font-bold text-[var(--ink-muted)] mr-1 hidden sm:inline-block">
-					FDI:
-				</span>
-				<div className="inline-flex rounded-md p-0.5 bg-[var(--paper-soft)] border border-[var(--line)]">
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => {
-							setActiveJaw("mandible");
-							onSwitchJaw?.("mandible");
-						}}
-						style={{ paddingInline: 6 }}
-						className={`h-6 min-h-0 max-md:min-h-[32px] max-md:h-8 py-0.5 rounded text-[10px] font-bold border ${
-							effectiveJaw === "mandible"
-								? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
-								: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-						data-testid="cbct-fdi-tab-mandible"
-						title="Нижняя челюсть (48..38)"
-					>
-						Н/Ч
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => {
-							setActiveJaw("maxilla");
-							onSwitchJaw?.("maxilla");
-						}}
-						style={{ paddingInline: 6 }}
-						className={`h-6 min-h-0 max-md:min-h-[32px] max-md:h-8 py-0.5 rounded text-[10px] font-bold border ${
-							effectiveJaw === "maxilla"
-								? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
-								: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-						data-testid="cbct-fdi-tab-maxilla"
-						title="Верхняя челюсть (18..28)"
-					>
-						В/Ч
-					</DenteButton>
-				</div>
-				{activeFdiStr && (
-					<span className="md:hidden px-1.5 py-0.5 rounded bg-[var(--primary)]/15 border border-[var(--primary)]/40 text-[var(--primary)] font-mono text-[10px] font-bold">
-						Зуб #{activeFdiStr}
+			{/* Left: Jaw Selector Tabs [Н/Ч | В/Ч] only when host strip does not already show jaw switcher */}
+			{!hideJawSwitcher && (
+				<div className="flex items-center justify-between gap-1 shrink-0">
+					<span className="text-[11px] font-bold text-[var(--ink-muted)] mr-1 hidden sm:inline-block">
+						Зубы:
 					</span>
-				)}
-			</div>
+					<div className="inline-flex rounded-md p-0.5 bg-[var(--paper-soft)] border border-[var(--line)]">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								setActiveJaw("mandible");
+								onSwitchJaw?.("mandible");
+							}}
+							style={{ paddingInline: 6 }}
+							className={`h-7 min-h-[28px] max-md:min-h-[32px] max-md:h-8 py-0.5 rounded text-[11px] font-bold border ${
+								effectiveJaw === "mandible"
+									? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
+									: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							}`}
+							data-testid="cbct-fdi-tab-mandible"
+							title="Нижняя челюсть (48..38)"
+						>
+							Н/Ч
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								setActiveJaw("maxilla");
+								onSwitchJaw?.("maxilla");
+							}}
+							style={{ paddingInline: 6 }}
+							className={`h-7 min-h-[28px] max-md:min-h-[32px] max-md:h-8 py-0.5 rounded text-[11px] font-bold border ${
+								effectiveJaw === "maxilla"
+									? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
+									: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							}`}
+							data-testid="cbct-fdi-tab-maxilla"
+							title="Верхняя челюсть (18..28)"
+						>
+							В/Ч
+						</DenteButton>
+					</div>
+					{activeFdiStr && (
+						<span className="md:hidden px-1.5 py-0.5 rounded bg-[var(--primary)]/15 border border-[var(--primary)]/40 text-[var(--primary)] font-mono text-[11px] font-bold">
+							Зуб #{activeFdiStr}
+						</span>
+					)}
+				</div>
+			)}
 
 			{/* Center: Anatomical FDI Teeth Buttons Ribbon */}
 			<div
@@ -146,7 +154,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 									handleToothClick(tooth);
 								}}
 								style={{ paddingInline: 2 }}
-								className={`min-w-[24px] sm:min-w-[28px] h-7 min-h-[28px] max-md:min-h-[34px] max-md:h-8 rounded text-[10px] sm:text-[11px] font-mono font-bold relative shadow-none border ${
+								className={`min-w-[28px] h-7 min-h-[28px] max-md:min-h-[34px] max-md:h-8 rounded text-[11px] font-mono font-bold relative shadow-none border ${
 									isSelected
 										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] shadow-xs z-10"
 										: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--primary)]/50"
@@ -180,7 +188,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 									handleToothClick(tooth);
 								}}
 								style={{ paddingInline: 2 }}
-								className={`min-w-[24px] sm:min-w-[28px] h-7 min-h-[28px] max-md:min-h-[34px] max-md:h-8 rounded text-[10px] sm:text-[11px] font-mono font-bold relative shadow-none border ${
+								className={`min-w-[28px] h-7 min-h-[28px] max-md:min-h-[34px] max-md:h-8 rounded text-[11px] font-mono font-bold relative shadow-none border ${
 									isSelected
 										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] shadow-xs z-10"
 										: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--primary)]/50"
@@ -201,7 +209,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 			<div className="hidden sm:flex items-center gap-1.5 shrink-0 pl-1.5 border-l border-[var(--line)]">
 				{activeFdiStr && (
 					<span
-						className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 border border-[var(--primary)]/40 text-[var(--primary)] font-mono text-[10px] font-bold"
+						className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 border border-[var(--primary)]/40 text-[var(--primary)] font-mono text-[11px] font-bold"
 						data-testid="cbct-fdi-active-badge"
 					>
 						#{activeFdiStr}
@@ -216,7 +224,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 							e.stopPropagation();
 							onClose();
 						}}
-						className="w-6 h-6 min-w-[24px] min-h-[24px] px-0 rounded text-[var(--text-muted)] hover:text-[var(--text)]"
+						className="w-7 h-7 min-w-[28px] min-h-[28px] px-0 rounded text-[var(--text-muted)] hover:text-[var(--text)]"
 						title="Скрыть зубную формулу FDI"
 						aria-label="Закрыть ленту зубов"
 						data-testid="cbct-fdi-close-btn"

@@ -36,6 +36,7 @@ export interface CbctMprViewportsGridProps {
 	readonly volume: CbctVoxelVolume | null;
 	readonly dicomLoadingStatus: string | null;
 	readonly dicomProgress: number;
+	readonly onAbortDicomLoad?: (() => void) | undefined;
 	readonly maximizedViewport: CbctViewportType | null;
 	readonly viewLayout: ViewLayoutMode;
 	readonly studioMode?: StudioMode | undefined;

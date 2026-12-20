@@ -128,6 +128,9 @@ export function AuthArtBackground({
 	const [themeState, setThemeState] = useState(resolveInitialThemeState);
 	const [isLowSpec] = useState(isAtmosphereLowSpecActive);
 	const previousArtRef = useRef<AuthArtItem | null>(null);
+	const selectedArtRef = useRef<AuthArtItem | null>(null);
+	const selectionKeyRef = useRef<string>("");
+	const prevIsLightRef = useRef<boolean>(themeState.isLight);
 
 	const isLight = themeState.isLight;
 
@@ -245,9 +248,11 @@ export function AuthArtBackground({
 	useEffect(() => {
 		if (!effectiveSettings.enabled || manifest.length === 0) {
 			previousArtRef.current = null;
+			selectedArtRef.current = null;
+			selectionKeyRef.current = "";
 			setPreviousArt(null);
 			setSelectedArt(null);
-			return;
+			return undefined;
 		}
 
 		const isReducedMotion =
@@ -258,6 +263,21 @@ export function AuthArtBackground({
 			? getCurrentTimeSlot(isLight ? "light" : "dark")
 			: "day";
 
+		const selectionKey = `${effectiveSettings.pack}|${String(effectiveSettings.dynamicByTimeOfDay)}|${themeState.themeId}|${rotationStep}|${currentSlot}`;
+		const themePolarityChanged = prevIsLightRef.current !== isLight;
+		prevIsLightRef.current = isLight;
+
+		// Session lock: once starter manifest picked a crisp image for this exact slot/theme/rotation,
+		// do NOT abruptly swap to a different image when the 349-item rich manifest finishes loading.
+		if (
+			!themePolarityChanged &&
+			selectedArtRef.current &&
+			selectionKeyRef.current === selectionKey &&
+			(effectiveSettings.pack === "all" || selectedArtRef.current.pack === effectiveSettings.pack)
+		) {
+			return undefined;
+		}
+
 		const picked = selectAuthArt(manifest, {
 			pack: effectiveSettings.pack,
 			slot: currentSlot,
@@ -265,14 +285,83 @@ export function AuthArtBackground({
 			reducedMotion: isReducedMotion,
 			theme: themeState.themeId,
 			seed: SESSION_SEED + rotationStep,
-			excludeAvif: rotationStep > 0 ? previousArtRef.current?.avif : undefined,
+			excludeAvif: rotationStep > 0 ? selectedArtRef.current?.avif : undefined,
 		});
 
-		if (picked && previousArtRef.current && picked.avif !== previousArtRef.current.avif) {
-			setPreviousArt(previousArtRef.current);
+		selectionKeyRef.current = selectionKey;
+		if (!picked) {
+			previousArtRef.current = null;
+			selectedArtRef.current = null;
+			setPreviousArt(null);
+			setSelectedArt(null);
+			return undefined;
 		}
-		previousArtRef.current = picked;
-		setSelectedArt(picked);
+
+		if (themePolarityChanged) {
+			// Drop opposite-polarity background immediately so bright light art never flashes into dark mode
+			setPreviousArt(null);
+			previousArtRef.current = null;
+		}
+
+		// Pre-decode candidate image in memory before swapping so there is 0ms blank flash between scenes
+		const canPreDecode = typeof Image !== "undefined" && selectedArtRef.current !== null && !themePolarityChanged;
+		if (!canPreDecode || selectedArtRef.current?.avif === picked.avif) {
+			if (selectedArtRef.current && selectedArtRef.current.avif !== picked.avif && !themePolarityChanged) {
+				previousArtRef.current = selectedArtRef.current;
+				setPreviousArt(selectedArtRef.current);
+			}
+			selectedArtRef.current = picked;
+			setSelectedArt(picked);
+			setImgError(false);
+			setLoaded(true);
+			return undefined;
+		}
+
+		let cancelled = false;
+		let committed = false;
+		const nextUrl = resolveArtAssetUrl(picked, true);
+		const preloader = new Image();
+		preloader.decoding = "sync";
+
+		let timeoutId: number | null = null;
+		const commitPicked = () => {
+			if (cancelled || committed) return;
+			committed = true;
+			if (timeoutId !== null && typeof window !== "undefined") {
+				window.clearTimeout(timeoutId);
+				timeoutId = null;
+			}
+			if (selectedArtRef.current && selectedArtRef.current.avif !== picked.avif) {
+				previousArtRef.current = selectedArtRef.current;
+				setPreviousArt(selectedArtRef.current);
+			}
+			selectedArtRef.current = picked;
+			setSelectedArt(picked);
+			setImgError(false);
+			setLoaded(true);
+		};
+
+		const IMAGE_DECODE_GUARD_TIMEOUT_MS = 2000;
+		if (typeof window !== "undefined") {
+			timeoutId = window.setTimeout(commitPicked, IMAGE_DECODE_GUARD_TIMEOUT_MS);
+		}
+		preloader.onload = commitPicked;
+		preloader.onerror = commitPicked;
+		preloader.src = nextUrl;
+
+		if (typeof preloader.decode === "function") {
+			void preloader.decode().then(commitPicked, commitPicked);
+		}
+
+		return () => {
+			cancelled = true;
+			if (timeoutId !== null && typeof window !== "undefined") {
+				window.clearTimeout(timeoutId);
+			}
+			preloader.onload = null;
+			preloader.onerror = null;
+			preloader.src = "";
+		};
 	}, [
 		effectiveSettings.enabled,
 		effectiveSettings.pack,
@@ -282,11 +371,6 @@ export function AuthArtBackground({
 		rotationStep,
 		themeState.themeId,
 	]);
-
-	useEffect(() => {
-		setLoaded(false);
-		setImgError(false);
-	}, [selectedArt?.avif, selectedArt?.sourceBase]);
 
 	const intensityDelta =
 		effectiveSettings.intensity === "subtle"
@@ -324,7 +408,7 @@ export function AuthArtBackground({
 	const activeFallbackUrl = selectedArt ? resolveArtAssetUrl(selectedArt, false) : "";
 
 	const handleImageError = () => {
-		if (selectedArt?.sourceBase === "/api/public/atmosphere" && starterFallbackList.length > 0) {
+		if (selectedArt?.sourceBase?.startsWith("/api/public/atmosphere") && starterFallbackList.length > 0) {
 			const fallback = selectAuthArt(starterFallbackList, {
 				pack: effectiveSettings.pack,
 				theme: themeState.themeId,
@@ -351,33 +435,10 @@ export function AuthArtBackground({
 				background: isLight
 					? "radial-gradient(circle at 50% 35%, var(--teal-soft, #f0fdfa) 0%, var(--surface-muted, #e6fffa) 50%, var(--paper, #ccfbf1) 100%)"
 					: "radial-gradient(circle at 50% 35%, var(--paper-soft, #101c24) 0%, var(--paper, #0a1117) 55%, var(--surface, #05080b) 100%)",
-				transition: "background 0.3s ease-in-out",
 				pointerEvents: "none",
 			}}
 		>
-			{/* Instant zero-CLS LQIP blur-up placeholder */}
-			{selectedArt?.lqip ? (
-				<img
-					src={selectedArt.lqip}
-					alt=""
-					aria-hidden="true"
-					style={{
-						position: "absolute",
-						inset: 0,
-						width: "100%",
-						height: "100%",
-						objectFit: "cover",
-						objectPosition: activeObjectPosition,
-						filter: isLowSpec ? "none" : "blur(18px)",
-						transform: isLowSpec ? "none" : "scale(1.08)",
-						opacity: loaded && !imgError ? 0 : 1,
-						transition: "opacity 0.6s ease-out",
-						display: "block",
-					}}
-				/>
-			) : null}
-
-			{/* Previous frame kept underneath during ambient crossfade */}
+			{/* Previous frame kept underneath during instant crisp scene transition */}
 			{previousArt && previousArt.avif !== selectedArt?.avif && !loaded ? (
 				<img
 					src={resolveArtAssetUrl(previousArt, true)}
@@ -418,7 +479,8 @@ export function AuthArtBackground({
 						src={activeFallbackUrl}
 						alt=""
 						loading="eager"
-						decoding="async"
+						decoding="sync"
+						fetchPriority="high"
 						onLoad={() => {
 							setLoaded(true);
 							if (activeAvifUrl) {
@@ -431,23 +493,22 @@ export function AuthArtBackground({
 							height: "100%",
 							objectFit: "cover",
 							objectPosition: activeObjectPosition,
-							opacity: loaded && !imgError ? 1 : 0,
-							transition: "opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1)",
+							opacity: imgError ? 0 : 1,
 							display: "block",
 						}}
 					/>
 				</picture>
 			)}
 
-			{/* Adaptive scrim layer ensuring WCAG >= 4.5:1 across all 10 DENTE themes */}
+			{/* Lightened adaptive scrim preserving crisp art vibrancy while cards guard local text contrast */}
 			<div
 				className="auth-art-scrim"
 				style={{
 					position: "absolute",
 					inset: 0,
 					background: isLight
-						? `linear-gradient(180deg, rgba(248, 250, 252, ${Math.min(0.68, effectiveScrimAlpha * 0.55)}) 0%, rgba(240, 253, 250, ${Math.min(0.82, effectiveScrimAlpha * 0.85)}) 100%)`
-						: `linear-gradient(180deg, rgba(9, 14, 19, ${Math.min(0.86, effectiveScrimAlpha * 0.75)}) 0%, rgba(5, 9, 13, ${Math.min(0.94, effectiveScrimAlpha * 0.95)}) 100%)`,
+						? `linear-gradient(180deg, rgba(248, 250, 252, ${Math.min(0.28, effectiveScrimAlpha * 0.35)}) 0%, rgba(240, 253, 250, ${Math.min(0.42, effectiveScrimAlpha * 0.52)}) 100%)`
+						: `linear-gradient(180deg, rgba(9, 14, 19, ${Math.min(0.36, effectiveScrimAlpha * 0.42)}) 0%, rgba(5, 9, 13, ${Math.min(0.52, effectiveScrimAlpha * 0.58)}) 100%)`,
 				}}
 			/>
 		</div>

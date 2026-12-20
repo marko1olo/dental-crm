@@ -121,7 +121,7 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 			assert.ok(html.includes("min-w-[32px]"), "Dock buttons must enforce min-w-[32px]");
 			assert.ok(html.includes("min-h-[32px]"), "Dock buttons must enforce min-h-[32px]");
 			assert.ok(html.includes("Цвет"), "Grayscale colormap displays Цвет");
-			assert.ok(html.includes("Резк."), "Sharpen off displays honest Резк.");
+			assert.ok(html.includes("Контур"), "Sharpen off displays honest Контур");
 			assert.equal(html.includes("25%"), false, "Must not display confusing 25% badge");
 		});
 

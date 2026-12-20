@@ -31,7 +31,7 @@ export const CbctLeftDockMeasureGroup: React.FC<CbctLeftDockMeasureGroupProps> =
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<Ruler className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[8.5px] leading-none font-medium whitespace-nowrap">Линейка</span>
+						<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Линейка</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>
@@ -48,7 +48,7 @@ export const CbctLeftDockMeasureGroup: React.FC<CbctLeftDockMeasureGroupProps> =
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<TriangleRight className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[9px] leading-none font-medium">Угол</span>
+						<span className="text-[10.5px] leading-none font-medium">Угол</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>
@@ -65,7 +65,7 @@ export const CbctLeftDockMeasureGroup: React.FC<CbctLeftDockMeasureGroupProps> =
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<NerveCanal className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[9px] leading-none font-medium">Нерв</span>
+						<span className="text-[10.5px] leading-none font-medium">Нерв</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>
@@ -82,7 +82,7 @@ export const CbctLeftDockMeasureGroup: React.FC<CbctLeftDockMeasureGroupProps> =
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<Crosshair className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[9px] leading-none font-mono font-semibold">HU</span>
+						<span className="text-[10.5px] leading-none font-mono font-medium">HU</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>

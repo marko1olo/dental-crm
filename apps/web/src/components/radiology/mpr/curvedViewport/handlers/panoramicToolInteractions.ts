@@ -109,6 +109,8 @@ export function handlePanoramicToolMouseDown(
 			crossSections,
 			crosshairMm,
 			transforms.panoramic,
+			panoramicData?.heightMm,
+			panoramicData?.centerZMm ?? archCurve.planeZMm,
 		);
 		const pointMm = syncRes.worldMm;
 

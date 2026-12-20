@@ -134,11 +134,35 @@
 		-webkit-appearance: none;
 		appearance: none;
 		width: 100%;
-		height: 6px;
+		height: 16px;
 		border-radius: 9999px;
 		outline: none;
 		cursor: pointer;
-		background: var(--line-strong);
+		background: transparent;
+	}
+
+	.dente-slider-input::-webkit-slider-runnable-track {
+		height: 6px;
+		border-radius: 9999px;
+		background: linear-gradient(
+			to right,
+			var(--primary) 0%,
+			var(--primary) var(--dente-slider-pct, 0%),
+			var(--line-strong) var(--dente-slider-pct, 0%),
+			var(--line-strong) 100%
+		);
+	}
+
+	.dente-slider-input::-moz-range-track {
+		height: 6px;
+		border-radius: 9999px;
+		background: linear-gradient(
+			to right,
+			var(--primary) 0%,
+			var(--primary) var(--dente-slider-pct, 0%),
+			var(--line-strong) var(--dente-slider-pct, 0%),
+			var(--line-strong) 100%
+		);
 	}
 
 	.dente-slider-input::-webkit-slider-thumb {
@@ -146,6 +170,7 @@
 		appearance: none;
 		width: 16px;
 		height: 16px;
+		margin-top: -5px;
 		border-radius: 9999px;
 		background: var(--primary);
 		border: 2px solid var(--paper);
@@ -209,13 +234,39 @@
 
 		.dente-slider-input {
 			min-height: 44px;
-			padding: 19px 0;
-			background-clip: content-box;
+			height: 44px;
+			padding: 0;
+			background: transparent;
+		}
+
+		.dente-slider-input::-webkit-slider-runnable-track {
+			height: 6px;
+			border-radius: 9999px;
+			background: linear-gradient(
+				to right,
+				var(--primary) 0%,
+				var(--primary) var(--dente-slider-pct, 0%),
+				var(--line-strong) var(--dente-slider-pct, 0%),
+				var(--line-strong) 100%
+			);
+		}
+
+		.dente-slider-input::-moz-range-track {
+			height: 6px;
+			border-radius: 9999px;
+			background: linear-gradient(
+				to right,
+				var(--primary) 0%,
+				var(--primary) var(--dente-slider-pct, 0%),
+				var(--line-strong) var(--dente-slider-pct, 0%),
+				var(--line-strong) 100%
+			);
 		}
 
 		.dente-slider-input::-webkit-slider-thumb {
 			width: 24px;
 			height: 24px;
+			margin-top: -9px;
 		}
 
 		.dente-slider-input::-moz-range-thumb {
@@ -226,13 +277,39 @@
 
 	html.mobile-touch-shell .dente-slider-input {
 		min-height: 44px;
-		padding: 19px 0;
-		background-clip: content-box;
+		height: 44px;
+		padding: 0;
+		background: transparent;
+	}
+
+	html.mobile-touch-shell .dente-slider-input::-webkit-slider-runnable-track {
+		height: 6px;
+		border-radius: 9999px;
+		background: linear-gradient(
+			to right,
+			var(--primary) 0%,
+			var(--primary) var(--dente-slider-pct, 0%),
+			var(--line-strong) var(--dente-slider-pct, 0%),
+			var(--line-strong) 100%
+		);
+	}
+
+	html.mobile-touch-shell .dente-slider-input::-moz-range-track {
+		height: 6px;
+		border-radius: 9999px;
+		background: linear-gradient(
+			to right,
+			var(--primary) 0%,
+			var(--primary) var(--dente-slider-pct, 0%),
+			var(--line-strong) var(--dente-slider-pct, 0%),
+			var(--line-strong) 100%
+		);
 	}
 
 	html.mobile-touch-shell .dente-slider-input::-webkit-slider-thumb {
 		width: 24px;
 		height: 24px;
+		margin-top: -9px;
 	}
 
 	html.mobile-touch-shell .dente-slider-input::-moz-range-thumb {

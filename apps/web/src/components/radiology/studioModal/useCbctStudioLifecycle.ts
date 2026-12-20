@@ -106,7 +106,7 @@ export function useCbctStudioLifecycle({
 				state.setPatientDisplayName("3D КЛКТ исследование");
 			}
 			try {
-				const detected = autoDetectDentalArch(vol, state.jawType, 12.0, 10.0);
+				const detected = autoDetectDentalArch(vol, state.jawType, 12.0, 2.0);
 				state.setArchCurve(detected);
 				if (state.studioMode === "panoramic") state.setShowDentalArch(true);
 				const occlusalZMm = detected.planeZMm ?? findOcclusalZPlane(vol, state.jawType);

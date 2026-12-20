@@ -10,6 +10,7 @@ import { getCanvasPointerPos } from "../../../cbctMprMath";
 import type {
 	CrossSectionSliceData,
 	DentalArchCurve,
+	PanoramicReconstructionResult,
 } from "../../../dentalCurveEngine";
 import { mapPanoPointerToCrosshairAndSlice } from "../../../dentalCurveEngine";
 import type { PendingPanoSync } from "../types";
@@ -51,6 +52,7 @@ export function computeAnatomicalCtFocusFrame(
 
 export interface PanoramicCrosshairSyncProps {
 	readonly archCurve: DentalArchCurve;
+	readonly panoramicData?: PanoramicReconstructionResult | null | undefined;
 	readonly crossSections: readonly CrossSectionSliceData[];
 	readonly crosshairMm: Point3D;
 	readonly transforms: {
@@ -76,6 +78,7 @@ export function handlePanoramicCrosshairMouseDown(
 		crossSections,
 		panoCanvasRef,
 		archCurve,
+		panoramicData,
 		crosshairMm,
 		transforms,
 		setActiveCrossSectionIdx,
@@ -96,6 +99,8 @@ export function handlePanoramicCrosshairMouseDown(
 		crossSections,
 		crosshairMm,
 		transforms.panoramic,
+		panoramicData?.heightMm,
+		panoramicData?.centerZMm ?? archCurve.planeZMm,
 	);
 
 	setActiveCrossSectionIdx(syncRes.crossSectionIdx);
@@ -115,6 +120,7 @@ export function handlePanoramicCrosshairMouseMove(
 		crossSections,
 		panoCanvasRef,
 		archCurve,
+		panoramicData,
 		crosshairMm,
 		transforms,
 		setActiveCrossSectionIdx,
@@ -135,6 +141,8 @@ export function handlePanoramicCrosshairMouseMove(
 		crossSections,
 		crosshairMm,
 		transforms.panoramic,
+		panoramicData?.heightMm,
+		panoramicData?.centerZMm ?? archCurve.planeZMm,
 	);
 
 	pendingPanoSyncRef.current = syncRes;

@@ -193,7 +193,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 				variant="ghost"
 				size="sm"
 				onClick={() => setIsSidebarOpen(true)}
-				className="hidden md:flex w-6 min-w-[24px] h-auto px-0 rounded-none bg-[var(--paper-strong)] border-l border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] z-20"
+				className="hidden md:flex w-7 min-w-[28px] h-auto px-0 rounded-none bg-[var(--paper-strong)] border-l border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] z-20"
 				title="Открыть боковую панель"
 			>
 				<ChevronRight className="w-4 h-4 rotate-180" />

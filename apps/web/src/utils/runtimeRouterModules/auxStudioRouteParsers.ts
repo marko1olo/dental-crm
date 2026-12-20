@@ -53,7 +53,9 @@ export function parseCbctStudioRoute(
 		searchParams.get("view") === "cbct-studio" ||
 		searchParams.get("view") === "cbct" ||
 		searchParams.get("cbct") === "studio" ||
-		searchParams.get("cbct") === "standalone";
+		searchParams.get("cbct") === "standalone" ||
+		searchParams.get("cbct") === "demo" ||
+		searchParams.get("cbct") === "1";
 
 	const isHashMatch =
 		hashClean === "cbct-studio" ||

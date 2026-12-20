@@ -146,7 +146,8 @@ export function mapPanoPointerToCrosshairAndSlice(
 	crossSections: readonly CrossSectionSliceData[],
 	currentCrosshairMm: Point3D,
 	transform?: { readonly panX?: number | undefined; readonly panY?: number | undefined; readonly zoom?: number | undefined } | undefined,
-	heightMm = 38.0,
+	heightMm = 74.0,
+	centerZMm?: number | undefined,
 ): PanoClickSyncResult {
 	if (crossSections.length === 0) {
 		return {
@@ -192,9 +193,18 @@ export function mapPanoPointerToCrosshairAndSlice(
 		};
 	}
 
-	// 2. Map vertical Y position to Z physical millimeter coordinate
-	const zTopMm = heightMm / 2.0;
-	const zStepMm = heightMm / panoH;
+	// 2. Map vertical Y position to Z physical millimeter coordinate (aligned with reconstructPanoramicView)
+	const resolvedCenterZMm =
+		typeof centerZMm === "number" && Number.isFinite(centerZMm)
+			? centerZMm
+			: typeof archCurve.planeZMm === "number" && Number.isFinite(archCurve.planeZMm)
+				? archCurve.planeZMm
+				: typeof archCurve.centerZMm === "number" && Number.isFinite(archCurve.centerZMm)
+					? archCurve.centerZMm
+					: 0.0;
+	const resolvedHeightMm = Number.isFinite(heightMm) && heightMm > 0 ? heightMm : 74.0;
+	const zTopMm = resolvedCenterZMm + resolvedHeightMm / 2.0;
+	const zStepMm = resolvedHeightMm / panoH;
 	const sampledZMm = Number((zTopMm - clampedPanoY * zStepMm).toFixed(2));
 
 	// Check if click was in top header badge zone (y <= 24px in untransformed space)

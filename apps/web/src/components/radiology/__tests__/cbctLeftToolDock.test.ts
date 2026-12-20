@@ -40,7 +40,7 @@ describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 			assert.equal(crosshairHtml.includes("Угломер (A)"), true);
 			assert.equal(crosshairHtml.includes("Трассировка нерва (N)"), true);
 			assert.equal(crosshairHtml.includes("Плотность кости HU (P)"), true);
-			assert.equal(crosshairHtml.includes("Настр."), true);
+			assert.equal(crosshairHtml.includes("Опции"), true);
 			assert.equal(crosshairHtml.includes("Сброс"), true);
 			assert.equal(crosshairHtml.includes("bg-[var(--primary)]/15"), true);
 

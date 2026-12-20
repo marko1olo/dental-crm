@@ -182,12 +182,16 @@ export function useCbctStudioController({
 	const handleSelectStudioMode = useCallback((mode: StudioMode) => {
 		const prevMode = state.studioMode;
 		state.setStudioMode(mode);
+		const isDesktop = typeof window === "undefined" || window.innerWidth >= 768;
 		if (mode === "panoramic") {
 			state.setShowDentalArch(true);
+			state.setIsSidebarOpen(false);
 			state.setMobileActiveTab("panoramic");
 		} else if (mode === "implant") {
+			if (isDesktop) state.setIsSidebarOpen(true);
 			state.setMobileActiveTab("planner");
 		} else if (mode === "endo") {
+			if (isDesktop) state.setIsSidebarOpen(true);
 			state.setMobileActiveTab("endo");
 			const endoPreset = CLINICAL_RADIOLOGY_PRESETS.find((pr) => pr.id === "endo");
 			if (endoPreset) {
@@ -198,10 +202,12 @@ export function useCbctStudioController({
 			state.setSharpenAmount(0.75);
 			focusEndoToothRoi();
 		} else if (mode === "volume3d") {
+			state.setIsSidebarOpen(false);
 			state.setMaximizedViewport(null);
 			state.setMobileActiveTab("volume3d");
 		} else if (mode === "diagnostic") {
 			state.setShowDentalArch(false);
+			state.setIsSidebarOpen(false);
 			state.setMobileActiveTab("axial");
 			if (prevMode === "endo") {
 				state.setTransforms(getDefaultViewportTransforms());
@@ -656,7 +662,7 @@ export function useCbctStudioController({
 		return (
 			<>
 				<div
-					className="absolute bottom-1.5 right-1.5 z-20 pointer-events-none px-1.5 py-0.5 rounded bg-black/70 border border-white/15 text-[10px] font-mono text-zinc-200 flex items-center gap-1.5 tabular-nums"
+					className="absolute bottom-1.5 right-1.5 z-20 pointer-events-none px-1.5 py-0.5 rounded bg-black/70 border border-white/15 text-[11px] font-mono text-zinc-200 flex items-center gap-1.5 tabular-nums"
 					data-testid="cbct-active-wl-hud"
 				>
 					<span className="text-sky-300 font-semibold">{presetLabel}</span>

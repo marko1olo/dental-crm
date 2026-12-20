@@ -19,7 +19,7 @@ export function UserLoginFooter({
 					variant="ghost"
 					size="sm"
 					onClick={onSwitchToRegister}
-					className="auth-link-btn !px-2 !text-xs whitespace-nowrap max-md:w-full max-md:min-h-[44px] max-md:h-11 max-md:!text-sm"
+					className="auth-link-btn !px-2.5 !text-xs whitespace-nowrap max-md:min-h-[44px] max-md:h-11 max-md:!text-[13px]"
 				>
 					Регистрация клиники
 				</DenteButton>
@@ -27,7 +27,7 @@ export function UserLoginFooter({
 					variant="ghost"
 					size="sm"
 					onClick={onSwitchToDemoTour}
-					className="auth-link-btn !px-2 !text-xs whitespace-nowrap max-md:w-full max-md:min-h-[44px] max-md:h-11 max-md:!text-sm"
+					className="auth-link-btn !px-2.5 !text-xs whitespace-nowrap max-md:min-h-[44px] max-md:h-11 max-md:!text-[13px]"
 				>
 					Выбрать демо-роль
 				</DenteButton>
@@ -36,7 +36,7 @@ export function UserLoginFooter({
 						variant="ghost"
 						size="sm"
 						onClick={onSwitchToClinicMode}
-						className="auth-link-btn !px-2 !text-xs whitespace-nowrap max-md:w-full max-md:min-h-[44px] max-md:h-11 max-md:!text-sm"
+						className="auth-link-btn !px-2.5 !text-xs whitespace-nowrap max-md:min-h-[44px] max-md:h-11 max-md:!text-[13px]"
 					>
 						Режим клиники
 					</DenteButton>

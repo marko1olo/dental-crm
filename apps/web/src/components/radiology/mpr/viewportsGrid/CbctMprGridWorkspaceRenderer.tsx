@@ -112,6 +112,13 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 						className="absolute inset-0 w-full h-full object-contain z-10 touch-none"
 					/>
 					{props.renderViewportOverlays(type as CbctViewportType)}
+					{(type === "coronal" || type === "sagittal") && volume?.isProgressivePreview && (
+						<div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 z-10">
+							<div className="rounded-lg border border-white/15 bg-black/75 px-3 py-1.5 text-center text-xs text-slate-200">
+								Дозагружаем объём ({Math.max(0, Math.min(100, Math.round(props.dicomProgress || 0)))}%)…
+							</div>
+						</div>
+					)}
 					{type === "panoramic" && volume && (!archCurve || volume.isProgressivePreview) && (
 						<div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 z-10">
 							<div className="rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-center text-xs text-slate-200 max-w-xs">

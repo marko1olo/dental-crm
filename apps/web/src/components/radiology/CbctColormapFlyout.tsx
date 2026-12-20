@@ -259,7 +259,7 @@ export const DockTooltip: React.FC<DockTooltipProps> = ({
 	const tooltipContent = (
 		<div
 			role="tooltip"
-			className={`pointer-events-none absolute left-full ml-2 ${bottomClass} opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 z-50 bg-zinc-900 text-[var(--ink,#f4f4f5)] text-xs px-2.5 py-1.5 rounded-md border border-[var(--line,#27272a)] shadow-xl whitespace-nowrap flex items-center gap-2`}
+			className={`pointer-events-none hidden group-hover:flex group-focus-visible:flex absolute left-full ml-2 ${bottomClass} z-50 bg-zinc-900 text-[var(--ink,#f4f4f5)] text-xs px-2.5 py-1.5 rounded-md border border-[var(--line,#27272a)] shadow-xl whitespace-nowrap items-center gap-2`}
 		>
 			<span className={`font-semibold ${titleColor}`}>{heading}</span>
 			{subtitle && <span className="text-[var(--muted,#a1a1aa)] text-[11px]">{subtitle}</span>}
@@ -285,7 +285,7 @@ export const getToolBtnClass = (
 	isActive: boolean,
 	activeStyle = "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/60 shadow-xs",
 ) =>
-	`w-12 min-w-[32px] min-h-[32px] px-0.5 py-0.5 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-md max-md:rounded-lg flex flex-col items-center justify-center gap-0.5 whitespace-nowrap transition-all duration-150 ${
+	`w-[70px] min-w-[32px] min-h-[32px] px-1 py-1 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-md max-md:rounded-lg flex flex-col items-center justify-center gap-0.5 whitespace-nowrap transition-all duration-150 ${
 		isActive
 			? activeStyle
 			: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)]/50"

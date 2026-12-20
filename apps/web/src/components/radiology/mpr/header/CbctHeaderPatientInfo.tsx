@@ -19,12 +19,16 @@ export const CbctHeaderPatientInfo: React.FC<CbctHeaderPatientInfoProps> = ({
 }) => {
 	const dims = volume?.dimensions;
 	const spacing = volume?.spacingMm;
-	const metaStr = dims && spacing
-		? `${dims.width}×${dims.height}×${dims.depth} · ${spacing.z.toFixed(2)} мм`
-		: `${loadedSliceCount} срезов`;
-	const mobileMetaStr = dims
-		? `${dims.width}×${dims.height}×${dims.depth}`
-		: `${loadedSliceCount} ср.`;
+	const metaStr = volume?.isProgressivePreview
+		? `Загрузка ${loadedSliceCount} / ${dims?.depth ?? 312} ср.`
+		: dims && spacing
+			? `${dims.width}×${dims.height}×${dims.depth} · ${spacing.z.toFixed(2)} мм`
+			: `${loadedSliceCount} срезов`;
+	const mobileMetaStr = volume?.isProgressivePreview
+		? `${loadedSliceCount}/${dims?.depth ?? 312} ср.`
+		: dims
+			? `${dims.width}×${dims.height}×${dims.depth}`
+			: `${loadedSliceCount} ср.`;
 
 	return (
 		<div className="flex items-center gap-2 min-w-0 shrink-0">
@@ -33,7 +37,7 @@ export const CbctHeaderPatientInfo: React.FC<CbctHeaderPatientInfoProps> = ({
 			</div>
 			<div className="sm:hidden flex flex-col justify-center min-w-0 leading-tight">
 				<span className="text-xs font-semibold text-[var(--ink)] whitespace-nowrap">3D КЛКТ</span>
-				<span className="text-[10px] text-[var(--ink-muted)] whitespace-nowrap">{mobileMetaStr}</span>
+				<span className="text-[11px] text-[var(--ink-muted)] whitespace-nowrap">{mobileMetaStr}</span>
 			</div>
 			<div className="hidden sm:flex flex-col justify-center min-w-0 leading-tight">
 				<h2 className="m-0 text-sm font-semibold leading-tight text-[var(--ink)] truncate max-w-[200px] lg:max-w-none lg:whitespace-nowrap">
