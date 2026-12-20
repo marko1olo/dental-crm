@@ -51,9 +51,12 @@ export const MobilePatientHeaderCard: React.FC<MobilePatientHeaderCardProps> = (
 		return fullName.split(" ").map((n) => n[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "П";
 	}, [fullName]);
 
+	const clinicTimezone =
+		dashboard?.clinicSettings?.profile?.timezone ??
+		appLogic?.clinicProfileDraft?.timezone;
 	const phone = patient.phone || "";
 	const cleanPhone = phone.replace(/\D/g, "");
-	const birthDateStr = formatPatientBirthAndAge(patient.birthDate);
+	const birthDateStr = formatPatientBirthAndAge(patient.birthDate, clinicTimezone);
 	const balanceRub = Number(patient.balanceRub ?? 0);
 
 	const isCurrentlyInVisit = dashboard?.activeVisit?.patientId === patient.id;

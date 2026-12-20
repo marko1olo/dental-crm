@@ -108,11 +108,14 @@ export interface PatientCardModalProps {
 	readonly initialIsChild?: boolean | undefined;
 }
 
-export function toCanonicalPatient(patientData: Partial<PatientGeneralInfo>): Patient {
+export function toCanonicalPatient(
+	patientData: Partial<PatientGeneralInfo> & { readonly organizationId?: string | undefined },
+): Patient {
 	const now = new Date().toISOString();
+	const rawOrgId = Reflect.get(patientData, "organizationId");
 	return {
-		id: patientData.id || "00000000-0000-0000-0000-000000000000",
-		organizationId: "00000000-0000-0000-0000-000000000000",
+		id: patientData.id ?? "",
+		organizationId: typeof rawOrgId === "string" ? rawOrgId : "",
 		status: "active",
 		fullName: patientData.fullName || "",
 		phone: patientData.phone ?? null,
@@ -168,6 +171,7 @@ export async function createPatientCanonicalApiFallback(
 	};
 	const patient: Patient = toCanonicalPatient({
 		id: readPatientStr("id"),
+		organizationId: readPatientStr("organizationId"),
 		fullName: readPatientStr("fullName"),
 		phone: readPatientStr("phone"),
 		birthDate: readPatientStr("birthDate"),

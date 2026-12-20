@@ -5,6 +5,9 @@
 
 import type { Dashboard, Patient } from "@dental/shared";
 import type { PatientCoreDraft } from "../../../AppConstants";
+import { formatPatientBirthAndAge } from "../headerModules/patientHeaderTypes";
+
+export { formatPatientBirthAndAge };
 
 export type MobilePatientTab =
 	| "card"
@@ -28,38 +31,6 @@ export interface MobilePatientProfileWorkspaceProps {
 	patientCoreDirty?: boolean | undefined;
 	patientCoreSaveState?: ("idle" | "saving" | "saved" | "error") | undefined;
 	className?: string | undefined;
-}
-
-export function formatPatientBirthAndAge(birthDateIso?: string | null): string {
-	if (!birthDateIso) return "";
-	const date = new Date(birthDateIso);
-	if (Number.isNaN(date.getTime())) return "";
-
-	const today = new Date();
-	let age = today.getFullYear() - date.getFullYear();
-	const m = today.getMonth() - date.getMonth();
-	if (m < 0 || (m === 0 && today.getDate() < date.getDate())) {
-		age--;
-	}
-
-	const dateStr = date.toLocaleDateString("ru-RU", {
-		day: "numeric",
-		month: "long",
-		year: "numeric",
-	});
-
-	let ageWord = "лет";
-	const lastDigit = age % 10;
-	const lastTwoDigits = age % 100;
-	if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
-		ageWord = "лет";
-	} else if (lastDigit === 1) {
-		ageWord = "год";
-	} else if (lastDigit >= 2 && lastDigit <= 4) {
-		ageWord = "года";
-	}
-
-	return `${age} ${ageWord} • ${dateStr}`;
 }
 
 // Canonical Test Anchors Registry (preserves test selector parity in Layer 0):

@@ -3,6 +3,7 @@
  * Layer 3: State, Selectors & Callbacks
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type { Appointment, Dashboard, Patient } from "@dental/shared";
 import { useCallback, useMemo, useState } from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
@@ -68,9 +69,11 @@ export function useMobilePatientProfile({
 			return;
 		}
 		const now = new Date();
+		const tzRaw = dashboard?.clinicSettings?.profile?.timezone;
+		const tz = typeof tzRaw === "string" && isValidIanaTimeZone(tzRaw.trim()) ? tzRaw.trim() : DEFAULT_CLINIC_TIMEZONE;
 		const pad = (n: number) => String(n).padStart(2, "0");
-		const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-		const currentHour = now.getHours();
+		const todayIso = getClinicTodayYmd(tz, now);
+		const currentHour = getClinicWallClockParts(now, tz).hour;
 		const startHour = Math.min(Math.max(currentHour + 1, 9), 20);
 		const endHour = Math.min(startHour + 1, 21);
 

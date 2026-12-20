@@ -15,6 +15,16 @@ export interface TimelineDropdownFiltersProps {
 	onSelectModalityFilter: (modality: string) => void;
 }
 
+export const TIMELINE_MODALITY_FILTER_OPTIONS = [
+	{ value: "all", label: "Все режимы" },
+	{ value: "io", label: "IO-сенсор (RVG)" },
+	{ value: "opg", label: "Панорама (ОПТГ)" },
+	{ value: "cbct", label: "КТ 3D (КЛКТ)" },
+	{ value: "ceph", label: "Цефалостат (ТРГ)" },
+	{ value: "camera", label: "IO-камера (Видео)" },
+	{ value: "other", label: "Другое (TWAIN/Фото)" },
+] as const;
+
 export const TimelineDropdownFilters: React.FC<TimelineDropdownFiltersProps> = ({
 	selectedDateFilter,
 	onSelectDateFilter,
@@ -75,15 +85,7 @@ export const TimelineDropdownFilters: React.FC<TimelineDropdownFiltersProps> = (
 					className="min-w-[150px]"
 					testId="timeline-modality-filter"
 					ariaLabel="Фильтр по режиму снимка"
-					options={[
-						{ value: "all", label: "Все режимы" },
-						{ value: "io", label: "IO-сенсор (RVG)" },
-						{ value: "opg", label: "Панорама (ОПТГ)" },
-						{ value: "cbct", label: "КТ 3D (КЛКТ)" },
-						{ value: "ceph", label: "Цефалостат (ТРГ)" },
-						{ value: "camera", label: "IO-камера (Видео)" },
-						{ value: "other", label: "Другое (TWAIN/Фото)" },
-					]}
+					options={TIMELINE_MODALITY_FILTER_OPTIONS}
 				/>
 			</div>
 		</>

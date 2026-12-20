@@ -41,6 +41,37 @@ export interface UsePatientHistoryParams {
 	onAddToTreatmentPlan?: ((visit: ClinicalVisitItem) => void) | undefined;
 }
 
+export interface PatientHistoryFetchResult {
+	readonly visits: ClinicalVisitItem[];
+	readonly recordsError: string | null;
+}
+
+export async function fetchPatientHistoryState(
+	patientId: string,
+): Promise<PatientHistoryFetchResult> {
+	const cleanId = patientId.trim();
+	if (!cleanId) {
+		return { visits: [], recordsError: null };
+	}
+	try {
+		const rawJson = await fetchPatientClinicalRecordsApi(cleanId);
+		const rawVisits = Reflect.get(rawJson, "visits");
+		const rawDiaries = Reflect.get(rawJson, "diaries");
+		const visits = Array.isArray(rawVisits) ? rawVisits.filter(isApiVisitRow) : [];
+		const diaries = Array.isArray(rawDiaries) ? rawDiaries.filter(isApiDiaryRow) : [];
+		return {
+			visits: mapApiRecordsToClinicalVisits(visits, diaries),
+			recordsError: null,
+		};
+	} catch (e) {
+		clientLogger.warn("[usePatientHistory] Failed to fetch patient records from DB:", e);
+		return {
+			visits: [],
+			recordsError: "Не удалось загрузить историю визитов",
+		};
+	}
+}
+
 export function usePatientHistory({
 	patientId,
 	initialVisits,
@@ -77,26 +108,11 @@ export function usePatientHistory({
 		setRecordsError(null);
 
 		async function fetchRecords() {
-			try {
-				const rawJson = await fetchPatientClinicalRecordsApi(cleanId);
-				if (!isMounted) return;
-
-				const rawVisits = Reflect.get(rawJson, "visits");
-				const rawDiaries = Reflect.get(rawJson, "diaries");
-				const visits = Array.isArray(rawVisits) ? rawVisits.filter(isApiVisitRow) : [];
-				const diaries = Array.isArray(rawDiaries) ? rawDiaries.filter(isApiDiaryRow) : [];
-
-				const mapped = mapApiRecordsToClinicalVisits(visits, diaries);
-				setServerVisits(mapped);
-			} catch (e) {
-				clientLogger.warn("[usePatientHistory] Failed to fetch patient records from DB:", e);
-				if (!isMounted) return;
-				setServerVisits([]);
-				// Пользователю — стабильное клиническое сообщение; исходная ошибка — в clientLogger.
-				setRecordsError("Не удалось загрузить историю визитов");
-			} finally {
-				if (isMounted) setIsLoadingRecords(false);
-			}
+			const res = await fetchPatientHistoryState(cleanId);
+			if (!isMounted) return;
+			setServerVisits(res.visits);
+			setRecordsError(res.recordsError);
+			setIsLoadingRecords(false);
 		}
 
 		void fetchRecords();

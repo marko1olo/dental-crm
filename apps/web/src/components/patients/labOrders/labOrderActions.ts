@@ -6,6 +6,7 @@ import {
 	patchLabOrderStatusApi,
 } from "../../../services/patientsApi";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { type Canonical5LabStatus, buildLabAppointmentDraft } from "../../lab/labMath";
 import type { LabOrder } from "../LabOrdersPanel";
 
@@ -79,10 +80,16 @@ export function scheduleLabAppointment(
 	showToast(`Визит запланирован на дату готовности: ${new Date(draft.targetDateIso).toLocaleDateString("ru-RU")}`, "success");
 }
 
-export function copyLabOrderPortalLink(token: string) {
+export async function copyLabOrderPortalLink(token: string): Promise<boolean> {
 	const url = `${window.location.origin}/#/portal/lab-order/${token}`;
-	navigator.clipboard.writeText(url);
-	showToast("Ссылка для зуботехника скопирована в буфер обмена", "success");
+	const ok = await copyToClinicClipboard(url);
+	showToast(
+		ok
+			? "Ссылка для зуботехника скопирована в буфер обмена"
+			: "Не удалось скопировать ссылку — выделите и скопируйте вручную",
+		ok ? "success" : "warning",
+	);
+	return ok;
 }
 
 export async function deleteLabOrder(id: string, onDone: () => void) {

@@ -6,8 +6,14 @@
  * Соответствует Приказу ФНС России от 08.11.2023 № ЕА-7-11/824@ и ст. 219 НК РФ.
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { AlertCircle, Download, FileText, Loader2, Printer, RefreshCw, Users } from "lucide-react";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { money } from "../../../../AppHelpers";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { fetchFamilyTaxCertificatesApi } from "../../../../services/patientsApi";
@@ -42,11 +48,21 @@ export interface FamilyWalletTaxSectionProps {
 	readonly patientId: string;
 }
 
-const AVAILABLE_TAX_YEARS = [
-	new Date().getFullYear(),
-	new Date().getFullYear() - 1,
-	new Date().getFullYear() - 2,
-];
+function resolveTaxTimeZone(clinicTimezone?: string | null): string {
+	const trimmed = clinicTimezone?.trim();
+	return trimmed && isValidIanaTimeZone(trimmed)
+		? trimmed
+		: DEFAULT_CLINIC_TIMEZONE;
+}
+
+export function getAvailableTaxYearsInClinicTz(
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): readonly [number, number, number] {
+	const resolvedTz = resolveTaxTimeZone(clinicTimezone);
+	const currentYear = getClinicWallClockParts(referenceDate, resolvedTz).year;
+	return [currentYear, currentYear - 1, currentYear - 2];
+}
 
 function downloadXmlPayload(xmlContent: string, fileName: string) {
 	try {
@@ -67,9 +83,11 @@ function downloadXmlPayload(xmlContent: string, fileName: string) {
 
 function printTaxCertificateHtml(
 	cert: FamilyTaxCertificateItem,
-	clinicProfile?: { signatoryName?: string | null | undefined } | null | undefined,
+	clinicProfile?: { signatoryName?: string | null | undefined; timezone?: string | null | undefined } | null | undefined,
 ) {
 	try {
+		const resolvedTz = resolveTaxTimeZone(clinicProfile?.timezone);
+		const issueDateRu = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
 		const signatoryName = cert.signatoryName ?? clinicProfile?.signatoryName ?? "Главный врач";
 		const html = `<!DOCTYPE html>
 <html lang="ru">
@@ -131,7 +149,7 @@ function printTaxCertificateHtml(
 
 	<div class="signatures">
 		<div>Главный врач / Ответственное лицо: ____________ / ${signatoryName} /</div>
-		<div>Дата выдачи: ${new Date().toLocaleDateString("ru-RU")}</div>
+		<div>Дата выдачи: ${issueDateRu}</div>
 	</div>
 
 	<script>window.onload = function() { window.print(); };</script>
@@ -150,7 +168,15 @@ function printTaxCertificateHtml(
 export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 	React.memo(function FamilyWalletTaxSection({ familyData }) {
 		const clinicProfile = useAppStore((s) => s.clinicProfileDraft);
-		const [selectedYear, setSelectedYear] = useState<number>(AVAILABLE_TAX_YEARS[0] ?? new Date().getFullYear());
+		const dashboardTimezone = useAppStore(
+			(s) => s.dashboard?.clinicSettings?.profile?.timezone,
+		);
+		const effectiveTimezone = clinicProfile?.timezone ?? dashboardTimezone;
+		const availableTaxYears = useMemo(
+			() => getAvailableTaxYearsInClinicTz(effectiveTimezone),
+			[effectiveTimezone],
+		);
+		const [selectedYear, setSelectedYear] = useState<number>(availableTaxYears[0]);
 		const [loading, setLoading] = useState(false);
 		const [error, setError] = useState<string | null>(null);
 		const [certificates, setCertificates] = useState<readonly FamilyTaxCertificateItem[]>([]);
@@ -207,7 +233,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 						<span className="text-xs font-semibold text-[var(--muted)] mr-1">
 							Год:
 						</span>
-						{AVAILABLE_TAX_YEARS.map((yr) => (
+						{availableTaxYears.map((yr) => (
 							<DenteButton
 								key={yr}
 								type="button"
@@ -379,7 +405,12 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 												variant="secondary"
 												size="sm"
 												data-testid={`btn-print-tax-${cert.patientId}`}
-												onClick={() => printTaxCertificateHtml(cert, clinicProfile)}
+												onClick={() =>
+													printTaxCertificateHtml(cert, {
+														...clinicProfile,
+														timezone: effectiveTimezone,
+													})
+												}
 												className="font-semibold"
 												title="Печать справки об оплате медицинских услуг"
 												leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}

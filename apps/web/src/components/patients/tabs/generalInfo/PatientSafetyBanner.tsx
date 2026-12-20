@@ -97,6 +97,31 @@ export const PatientSafetyBannerFull: React.FC<PatientSafetyBannerFullProps> = (
 	);
 };
 
+export function applyPatientSomaticHealthyNorm({
+	disabled = false,
+	onApplySomaticNorm,
+	onUpdateSafetyProfile,
+}: {
+	disabled?: boolean | undefined;
+	onApplySomaticNorm?: (() => void) | undefined;
+	onUpdateSafetyProfile?: ((profile: PatientClinicalSafetyProfile) => void) | undefined;
+}): boolean {
+	if (disabled) return false;
+	if (onApplySomaticNorm) {
+		onApplySomaticNorm();
+		return true;
+	}
+	if (onUpdateSafetyProfile) {
+		onUpdateSafetyProfile({
+			...DEFAULT_SOMATIC_HEALTHY_NORM,
+			customChronicNotes:
+				"Соматически здоров. Аллергоанамнез не отягощен. Инфекционные заболевания отрицает. Физиологическая норма.",
+		});
+		return true;
+	}
+	return false;
+}
+
 export const PatientSafetyBanner: React.FC<PatientSafetyBannerProps> = React.memo(
 	function PatientSafetyBanner({
 		currentProfile,
@@ -114,16 +139,11 @@ export const PatientSafetyBanner: React.FC<PatientSafetyBannerProps> = React.mem
 
 		// 1-Click physiological norm CTA: data-testid="btn-somatic-healthy-norm"
 		const handleApplyNormAction = () => {
-			if (disabled) return;
-			if (onApplySomaticNorm) {
-				onApplySomaticNorm();
-			} else if (onUpdateSafetyProfile) {
-				onUpdateSafetyProfile({
-					...DEFAULT_SOMATIC_HEALTHY_NORM,
-					customChronicNotes:
-						"Соматически здоров. Аллергоанамнез не отягощен. Инфекционные заболевания отрицает. Физиологическая норма.",
-				});
-			}
+			applyPatientSomaticHealthyNorm({
+				disabled,
+				onApplySomaticNorm,
+				onUpdateSafetyProfile,
+			});
 		};
 
 		if (mode === "full") {

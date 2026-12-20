@@ -1,6 +1,11 @@
+import {
+	extractWallTimePartsInTimeZone,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useScheduleStore } from "../../../store/scheduleStore";
+import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
 import { showToast } from "../../GlobalToast";
 import type { PatientHeaderQuickActionsProps } from "./patientHeaderTypes";
 
@@ -17,14 +22,26 @@ export function usePatientQuickActions({
 
 	const handleBookAppointment = () => {
 		if (!resolvedPatient?.id) return;
-		const now = new Date();
+		const appState = useAppStore.getState();
+		const clinicTimezone = resolveValidIanaTimeZone(
+			appState.clinicProfileDraft?.timezone ??
+				appState.dashboard?.clinicSettings?.profile?.timezone,
+			"Europe/Moscow",
+		);
+		const wallParts = extractWallTimePartsInTimeZone(new Date(), clinicTimezone);
 		const pad = (n: number) => String(n).padStart(2, "0");
-		const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-		const currentHour = now.getHours();
+		const todayIso = wallParts?.dateKey ?? "2026-01-01";
+		const currentHour = wallParts?.hours ?? 9;
 		const startHour = Math.min(Math.max(currentHour + 1, 9), 20);
 		const endHour = Math.min(startHour + 1, 21);
-		const startsAt = `${todayIso}T${pad(startHour)}:00:00.000Z`;
-		const endsAt = `${todayIso}T${pad(endHour)}:00:00.000Z`;
+		const startsAt = fromDateTimeLocalValue(
+			`${todayIso}T${pad(startHour)}:00`,
+			clinicTimezone,
+		);
+		const endsAt = fromDateTimeLocalValue(
+			`${todayIso}T${pad(endHour)}:00`,
+			clinicTimezone,
+		);
 
 		useScheduleStore.getState().setNewAppointmentDraft({
 			patientId: resolvedPatient.id,

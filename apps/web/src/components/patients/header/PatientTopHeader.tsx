@@ -3,6 +3,7 @@ import type { PatientCoreDraft } from "../../../AppConstants";
 import { PatientTopHeaderIdentity } from "./PatientTopHeaderIdentity";
 import { PatientTopHeaderActions } from "./PatientTopHeaderActions";
 import type { Patient } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore";
 import { formatPatientBirthAndAge, type PatientHeaderRecord } from "../headerModules/patientHeaderTypes";
 
 export interface PatientTopHeaderProps {
@@ -34,6 +35,10 @@ export function PatientTopHeader({
 	onExecuteSomaticNorm,
 	savePillNode,
 }: PatientTopHeaderProps) {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+
 	const allergyText = useMemo(() => {
 		if (!selectedPatient) return null;
 		const anamnesisAllergies = "anamnesis" in selectedPatient && selectedPatient.anamnesis ? selectedPatient.anamnesis.allergies : undefined;
@@ -57,6 +62,7 @@ export function PatientTopHeader({
 	const birthDateIso = "birthDateIso" in selectedPatient ? selectedPatient.birthDateIso : undefined;
 	const birthDateStr = formatPatientBirthAndAge(
 		patientCoreDraft?.birthDate || selectedPatient.birthDate || birthDateIso,
+		clinicTimezone,
 	);
 	const phone = patientCoreDraft?.phone || selectedPatient.phone || "";
 	const cNum = "cardNumber" in selectedPatient ? selectedPatient.cardNumber : undefined;

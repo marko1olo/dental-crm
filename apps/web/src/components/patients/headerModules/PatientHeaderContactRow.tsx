@@ -4,6 +4,7 @@ import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { showToast } from "../../GlobalToast";
 import { initiateOutboundCall } from "../../telephony/initiateOutboundCall";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { PatientSentimentBadge } from "../PatientSentimentBadge";
 import type { PatientHeaderRecord } from "./patientHeaderTypes";
 
@@ -22,11 +23,14 @@ export const PatientHeaderContactRow: React.FC<PatientHeaderContactRowProps> = (
 }) => {
 	const formattedPhone = phone ? formatPhoneNumber(phone) : "";
 
-	const handleCopyPhone = () => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(formattedPhone || phone);
-			showToast("Телефон скопирован в буфер", "success");
-		}
+	const handleCopyPhone = async () => {
+		const ok = await copyToClinicClipboard(formattedPhone || phone);
+		showToast(
+			ok
+				? "Телефон скопирован в буфер"
+				: "Не удалось скопировать телефон — выделите и скопируйте вручную",
+			ok ? "success" : "warning",
+		);
 	};
 
 	return (

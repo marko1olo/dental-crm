@@ -4,6 +4,7 @@
  */
 
 import type { Patient } from "@dental/shared";
+import { formatBirthDate } from "../../../utils/formatters";
 
 export interface PatientHeaderAppointment {
 	startsAt?: string | null | undefined;
@@ -64,34 +65,17 @@ export interface PatientHeaderQuickActionsProps {
 	nextAppointment?: PatientHeaderAppointment | null | undefined;
 }
 
-export function formatPatientBirthAndAge(birthDateIso?: string | null): string {
+export function formatPatientBirthAndAge(
+	birthDateIso?: string | null,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
+): string {
 	if (!birthDateIso) return "";
-	const date = new Date(birthDateIso);
-	if (Number.isNaN(date.getTime())) return "";
-
-	const today = new Date();
-	let age = today.getFullYear() - date.getFullYear();
-	const m = today.getMonth() - date.getMonth();
-	if (m < 0 || (m === 0 && today.getDate() < date.getDate())) {
-		age--;
-	}
-
-	const dateStr = date.toLocaleDateString("ru-RU", {
-		day: "numeric",
-		month: "long",
-		year: "numeric",
-	});
-
-	let ageWord = "лет";
-	const lastDigit = age % 10;
-	const lastTwoDigits = age % 100;
-	if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
-		ageWord = "лет";
-	} else if (lastDigit === 1) {
-		ageWord = "год";
-	} else if (lastDigit >= 2 && lastDigit <= 4) {
-		ageWord = "года";
-	}
-
-	return `${dateStr} (${age} ${ageWord})`;
+	const formatted = formatBirthDate(
+		birthDateIso,
+		true,
+		clinicTimezone,
+		referenceDate,
+	);
+	return formatted === "—" ? "" : formatted;
 }

@@ -3,6 +3,7 @@ import React, { useCallback } from "react";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 export interface MobilePatientCommGridProps {
 	readonly phone: string;
@@ -11,15 +12,18 @@ export interface MobilePatientCommGridProps {
 }
 
 export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePatientCommGridProps) {
-	const handleCopyPhone = useCallback(() => {
+	const handleCopyPhone = useCallback(async () => {
 		if (!phone) {
 			showToast("Телефон не указан", "info");
 			return;
 		}
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(phone);
-			showToast(`Телефон скопирован: ${phone}`, "success");
-		}
+		const ok = await copyToClinicClipboard(phone);
+		showToast(
+			ok
+				? `Телефон скопирован: ${phone}`
+				: "Не удалось скопировать телефон — выделите и скопируйте вручную",
+			ok ? "success" : "warning",
+		);
 	}, [phone]);
 
 	const handleOpenWhatsapp = useCallback(() => {

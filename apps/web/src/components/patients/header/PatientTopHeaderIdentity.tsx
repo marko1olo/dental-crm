@@ -3,6 +3,7 @@ import { Copy, ShieldAlert } from "lucide-react";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 export interface PatientTopHeaderIdentityProps {
 	readonly fullName: string;
@@ -25,11 +26,14 @@ export function PatientTopHeaderIdentity({
 }: PatientTopHeaderIdentityProps) {
 	const formattedPhone = phone ? formatPhoneNumber(phone) : "";
 
-	const handleCopyPhone = () => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(formattedPhone || phone);
-			showToast("Телефон скопирован в буфер", "success");
-		}
+	const handleCopyPhone = async () => {
+		const ok = await copyToClinicClipboard(formattedPhone || phone);
+		showToast(
+			ok
+				? "Телефон скопирован в буфер"
+				: "Не удалось скопировать телефон — выделите и скопируйте вручную",
+			ok ? "success" : "warning",
+		);
 	};
 
 	return (

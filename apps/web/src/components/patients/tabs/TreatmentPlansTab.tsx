@@ -50,7 +50,9 @@ import { TreatmentPlansDoctorDiscountModal } from "./treatmentPlans/TreatmentPla
 import { TreatmentPlansSavedListSelector } from "./treatmentPlans/TreatmentPlansSavedListSelector";
 import { useTreatmentPlansHydration } from "./treatmentPlans/useTreatmentPlansHydration";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 // Re-export constants and types for complete backward compatibility
 export {
@@ -215,14 +217,19 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 			return kopecksToRubles(afterDiscountKopecks);
 		}, [activeSynthVariant, discountedTotalRub, doctorDiscountPercent]);
 
-		const handleCopyTierSummary = useCallback(() => {
+		const handleCopyTierSummary = useCallback(async () => {
 			if (!activeTierData) return;
 			const clinicLine = clinicDisplayName ? `\n${clinicDisplayName}` : "";
 			const text = `План лечения: «${displayPlanTitle}»\nСтоимость: ${displayTotalRub.toLocaleString("ru-RU")} ₽\nГарантия: ${activeTierData.warrantyYears} года${clinicLine}`;
-			if (navigator.clipboard) {
-				navigator.clipboard.writeText(text);
+			const ok = await copyToClinicClipboard(text);
+			if (ok) {
 				setCopiedFeedback(true);
 				setTimeout(() => setCopiedFeedback(false), 2000);
+			} else {
+				showToast(
+					"Не удалось скопировать расчёт — выделите и скопируйте вручную",
+					"warning",
+				);
 			}
 		}, [activeTierData, displayPlanTitle, displayTotalRub, clinicDisplayName]);
 
