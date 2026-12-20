@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { clockTimeToMinutes, minutesToClockTime } from "@dental/shared";
 
 /**
@@ -75,11 +76,12 @@ export function calculateShiftDurationHours(
  * Get ISO week number and year from a date string (YYYY-MM-DD)
  */
 export function getIsoWeekKey(dateIso: string): string {
-	if (!dateIso || !dateIso.includes("-")) return "2026-W01";
+	const fallbackWall = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
+	if (!dateIso || !dateIso.includes("-")) return `${fallbackWall.year}-W01`;
 	const parts = dateIso.split("-").map((p) => Number.parseInt(p, 10));
-	const y = parts[0] || 2026;
-	const m = parts[1] || 1;
-	const d = parts[2] || 1;
+	const y = parts[0] || fallbackWall.year;
+	const m = parts[1] || fallbackWall.month;
+	const d = parts[2] || fallbackWall.day;
 
 	const date = new Date(Date.UTC(y, m - 1, d));
 	const dayNum = date.getUTCDay() || 7;

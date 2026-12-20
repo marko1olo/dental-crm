@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Appointment } from "@dental/shared";
+import { shiftCalendarDay, type Appointment } from "@dental/shared";
 import type { WeekDayItem } from "./scheduleMobileAgendaTypes";
 import { RUSSIAN_DAY_NAMES } from "./scheduleMobileAgendaTypes";
 
@@ -19,18 +19,19 @@ export function useMobileWeekDays({
   timezone,
 }: UseMobileWeekDaysParams): WeekDayItem[] {
   return useMemo(() => {
-    const parts = effectiveDateKey.split("-").map(Number);
-    const targetDate = new Date(parts[0] ?? 2026, (parts[1] ?? 1) - 1, parts[2] ?? 1);
-    const distanceToMonday = (targetDate.getDay() + 6) % 7;
-    const monday = new Date(targetDate);
-    monday.setDate(targetDate.getDate() - distanceToMonday);
+    const safeBaseKey = /^\d{4}-\d{2}-\d{2}/.test(effectiveDateKey)
+      ? effectiveDateKey.slice(0, 10)
+      : todayKey;
+    const baseAnchor = new Date(`${safeBaseKey}T12:00:00.000Z`);
+    const distanceToMonday = (baseAnchor.getUTCDay() + 6) % 7;
+    const mondayKey = shiftCalendarDay(safeBaseKey, -distanceToMonday);
 
     const days: WeekDayItem[] = [];
     for (let i = 0; i < 7; i++) {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const dayLabel = RUSSIAN_DAY_NAMES[d.getDay()] ?? "Пн";
+      const iso = shiftCalendarDay(mondayKey, i);
+      const dayAnchor = new Date(`${iso}T12:00:00.000Z`);
+      const dayLabel = RUSSIAN_DAY_NAMES[dayAnchor.getUTCDay()] ?? "Пн";
+      const dayNumber = Number(iso.slice(8, 10)) || dayAnchor.getUTCDate();
       const dayAppointments = appointments.filter((a) => {
         if (!a.startsAt) return false;
         return toDateTimeLocalValue(a.startsAt, timezone).startsWith(iso);
@@ -39,7 +40,7 @@ export function useMobileWeekDays({
       days.push({
         dateIso: iso,
         dayLabel,
-        dayNumber: d.getDate(),
+        dayNumber,
         isToday: iso === todayKey,
         isSelected: iso === effectiveDateKey,
         hasAppointments: dayAppointments.length > 0,

@@ -3,6 +3,7 @@
  * Compliance: DENTE Architecture, Mandates 8e, 8k, 8n
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
@@ -83,10 +84,11 @@ export function applyDoctorChairWeeklyTemplate(
 		return currentShifts;
 	}
 
+	const fallbackWall = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
 	const parts = (weekStartDateIso || "").split("-").map(Number);
-	const startYear = parts[0] || 2026;
-	const startMonth = parts[1] || 8;
-	const startDay = parts[2] || 24;
+	const startYear = parts[0] || fallbackWall.year;
+	const startMonth = parts[1] || fallbackWall.month;
+	const startDay = parts[2] || fallbackWall.day;
 
 	// Resolve cabinet
 	let targetCabId = cabinetId;

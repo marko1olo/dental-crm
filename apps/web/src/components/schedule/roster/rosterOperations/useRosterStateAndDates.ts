@@ -2,6 +2,7 @@
  * useRosterStateAndDates.ts — Week calculation and base state for Doctor Shift Roster.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { useEffect, useMemo, useState } from "react";
 import type { CabinetDefinition, StaffMember } from "../doctorShiftRosterPresets";
 import { CLINIC_CABINETS_CATALOG, DEFAULT_CLINIC_STAFF } from "../doctorShiftRosterPresets";
@@ -51,10 +52,11 @@ export function useRosterStateAndDates(params: UseDoctorShiftRosterOperationsPar
 
 	const weekDays = useMemo(() => {
 		const days: Array<{ dateIso: string; dayName: string; dayNumber: string; isWeekend: boolean }> = [];
+		const fallbackWall = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
 		const parts = weekStartDateIso.split("-").map(Number);
-		const startYear = parts[0] || 2026;
-		const startMonth = parts[1] || 8;
-		const startDay = parts[2] || 24;
+		const startYear = parts[0] || fallbackWall.year;
+		const startMonth = parts[1] || fallbackWall.month;
+		const startDay = parts[2] || fallbackWall.day;
 		const dayNamesRu = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"] as const;
 
 		for (let i = 0; i < 7; i++) {

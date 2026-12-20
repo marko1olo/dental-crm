@@ -4,8 +4,8 @@ import {
 	fetchDoctorCalendarFeedUrl,
 	rotateDoctorCalendarFeedToken,
 } from "../../../services/scheduleApi";
-import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import type { CalendarFeedData } from "./DoctorCalendarSyncLinks";
 
 export function useDoctorCalendarSync(
@@ -55,19 +55,18 @@ export function useDoctorCalendarSync(
 	}, [isOpen, selectedDoctorId, fetchFeedUrl]);
 
 	const handleCopy = async (text: string, key: "feed" | "webcal") => {
-		try {
-			await navigator.clipboard.writeText(text);
-			setCopiedKey(key);
-			showToast("Ссылка скопирована в буфер обмена", "success");
-			if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-			copyTimerRef.current = setTimeout(() => {
-				setCopiedKey(null);
-				copyTimerRef.current = null;
-			}, 2500);
-		} catch (err: unknown) {
-			clientLogger.warn("[useDoctorCalendarSync] Clipboard write failed", err);
-			showToast("Ошибка копирования в буфер обмена", "error");
+		const ok = await copyToClinicClipboard(text);
+		if (!ok) {
+			showToast("Не удалось скопировать ссылку — выделите и скопируйте вручную", "warning");
+			return;
 		}
+		setCopiedKey(key);
+		showToast("Ссылка скопирована в буфер обмена", "success");
+		if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+		copyTimerRef.current = setTimeout(() => {
+			setCopiedKey(null);
+			copyTimerRef.current = null;
+		}, 2500);
 	};
 
 	const handleRotateToken = async () => {

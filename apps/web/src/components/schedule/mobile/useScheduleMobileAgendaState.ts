@@ -1,3 +1,4 @@
+import { getClinicWallClockParts, isValidIanaTimeZone, DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { useMemo, useState, useCallback } from "react";
 import {
   type Appointment,
@@ -47,8 +48,10 @@ export function useScheduleMobileAgendaState(props: ScheduleMobileAgendaViewProp
 
   const monthHeaderTitle = useMemo(() => {
     const parts = effectiveDateKey.split("-").map(Number);
-    return `${RUSSIAN_MONTHS[(parts[1] ?? 1) - 1] ?? ""} ${parts[0] ?? 2026}`;
-  }, [effectiveDateKey]);
+    const effectiveTz = isValidIanaTimeZone(timezone) ? timezone : DEFAULT_CLINIC_TIMEZONE;
+    const fallbackYear = getClinicWallClockParts(new Date(), effectiveTz).year;
+    return `${RUSSIAN_MONTHS[(parts[1] ?? 1) - 1] ?? ""} ${parts[0] ?? fallbackYear}`;
+  }, [effectiveDateKey, timezone]);
 
   const handleShiftWeek = useCallback((deltaDays: number) => {
     onDateChange(shiftCalendarDay(effectiveDateKey, deltaDays));

@@ -1,4 +1,6 @@
+import { generateUuidV7 } from "@dental/shared";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import {
 	deleteScheduleClipboardItem,
 	fetchScheduleClipboardItems,
@@ -6,7 +8,23 @@ import {
 } from "../../../services/scheduleApi";
 import { logger } from "../../../utils/logger";
 import type { ClipboardItem } from "./clipboardTypes";
-import { clipboardWriteHeaders, loadFailureText } from "./clipboardUtils";
+
+function clipboardWriteHeaders(): Record<string, string> {
+	return denteClinicalMutationHeaders({
+		"Content-Type": "application/json",
+		"Idempotency-Key": generateUuidV7(),
+	});
+}
+
+function loadFailureText(status: number, serverMessage: string | null): string {
+	if (serverMessage && /[а-яё]/i.test(serverMessage)) return serverMessage;
+	if (status === 401 || status === 403) {
+		return "Нет прав смотреть буфер расписания: доступ закрыт или истёк вход в программу.";
+	}
+	if (status === 404) return "Раздел буфера расписания не отвечает.";
+	if (status >= 500) return "Сбой на сервере клиники: список буфера не собран.";
+	return `Программа не смогла получить буфер расписания (ответ ${status}).`;
+}
 
 export async function fetchClipboardItems(
 	headers: Record<string, string>,

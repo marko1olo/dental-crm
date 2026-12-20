@@ -2,6 +2,7 @@ import React from "react";
 import { MessageSquare, Phone } from "lucide-react";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { generateAppointmentWhatsAppMessage } from "../generateAppointmentWhatsAppMessage";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import type { AppointmentCardContextMenuProps } from "./types";
@@ -45,7 +46,7 @@ export function CommunicationMenuSection({
 				fullWidth
 				className="justify-start text-[var(--ink)]"
 				role="menuitem"
-				onClick={() => {
+				onClick={async () => {
 					onClose();
 					const text = generateAppointmentWhatsAppMessage({
 						patientName: appointmentPatientName,
@@ -59,9 +60,14 @@ export function CommunicationMenuSection({
 					});
 					if (appointmentPatient?.phone) {
 						openWhatsAppChat(appointmentPatient.phone, text);
-					} else if (typeof navigator !== "undefined" && navigator.clipboard) {
-						void navigator.clipboard.writeText(text);
-						showToast(`Текст напоминания для ${appointmentPatientName} скопирован в буфер`, "success");
+					} else {
+						const ok = await copyToClinicClipboard(text);
+						showToast(
+							ok
+								? `Текст напоминания для ${appointmentPatientName} скопирован в буфер`
+								: "Не удалось скопировать — выделите и скопируйте вручную",
+							ok ? "success" : "warning",
+						);
 					}
 				}}
 				leftIcon={<MessageSquare />}

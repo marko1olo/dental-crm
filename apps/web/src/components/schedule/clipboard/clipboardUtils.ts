@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { generateUuidV7 } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
@@ -31,13 +32,13 @@ export function formatDuration(minutes: number): string {
 	return rest > 0 ? `${hours} ч ${rest} мин` : `${hours} ч`;
 }
 
-/** datetime-local value in local wall clock for the control. */
-export function defaultPasteLocalValue(): string {
-	const d = new Date();
-	d.setMinutes(0, 0, 0);
-	d.setHours(d.getHours() + 1);
+/** datetime-local value in clinic wall clock for the control. */
+export function defaultPasteLocalValue(clinicTimezone?: string): string {
+	const candidate = clinicTimezone?.trim();
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const p = getClinicWallClockParts(new Date(Date.now() + 3_600_000), tz);
 	const pad = (n: number) => String(n).padStart(2, "0");
-	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+	return `${String(p.year).padStart(4, "0")}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:00`;
 }
 
 /** Convert datetime-local string to ISO with timezone offset. */

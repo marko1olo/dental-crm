@@ -1,5 +1,8 @@
-import React, { useMemo } from "react";
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { CalendarClock } from "lucide-react";
+import React, { useMemo } from "react";
+import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { minutesLabel } from "../../../utils/dateTimeUtils";
 import {
 	DenteButton,
 	DenteEmptyState,
@@ -7,7 +10,18 @@ import {
 	type DenteVirtualColumn,
 } from "../../ui";
 import type { ClipboardItem } from "./clipboardTypes";
-import { formatCopiedAt, formatDuration } from "./clipboardUtils";
+
+function formatCopiedAt(iso: string, timeZone: string): string {
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return iso;
+	return parsed.toLocaleString("ru-RU", {
+		timeZone,
+		day: "numeric",
+		month: "long",
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+}
 
 interface ScheduleClipboardTableProps {
 	items: ClipboardItem[];
@@ -22,6 +36,11 @@ export const ScheduleClipboardTable: React.FC<ScheduleClipboardTableProps> = ({
 	onPasteItem,
 	onClearItem,
 }) => {
+	const appLogic = useOptionalAppLogicContext();
+	const clinicTimezone = resolveValidIanaTimeZone(
+		appLogic?.dashboard?.clinicSettings?.profile?.timezone,
+		"Europe/Moscow",
+	);
 	const columns = useMemo<readonly DenteVirtualColumn<ClipboardItem>[]>(
 		() => [
 			{
@@ -46,12 +65,22 @@ export const ScheduleClipboardTable: React.FC<ScheduleClipboardTableProps> = ({
 			{
 				key: "duration",
 				header: "Длительность",
-				render: (item) => <span className="tabular-nums">{formatDuration(item.durationMinutes)}</span>,
+				render: (item) => (
+					<span className="tabular-nums">
+						{Number.isFinite(item.durationMinutes) && item.durationMinutes > 0
+							? minutesLabel(item.durationMinutes)
+							: ""}
+					</span>
+				),
 			},
 			{
 				key: "copiedAt",
 				header: "Скопировано",
-				render: (item) => <span className="text-xs text-[var(--ink-muted)]">{formatCopiedAt(item.copiedAt)}</span>,
+				render: (item) => (
+					<span className="text-xs text-[var(--ink-muted)]">
+						{formatCopiedAt(item.copiedAt, clinicTimezone)}
+					</span>
+				),
 			},
 			{
 				key: "actions",
@@ -85,7 +114,7 @@ export const ScheduleClipboardTable: React.FC<ScheduleClipboardTableProps> = ({
 				},
 			},
 		],
-		[busyId, onClearItem, onPasteItem],
+		[busyId, clinicTimezone, onClearItem, onPasteItem],
 	);
 
 	return (
@@ -109,13 +138,15 @@ export const ScheduleClipboardTable: React.FC<ScheduleClipboardTableProps> = ({
 						<div className="flex items-start justify-between gap-2">
 							<div className="font-semibold text-sm text-[var(--ink)]">{item.patientName}</div>
 							<span className="text-xs text-[var(--ink-muted)] shrink-0">
-								{formatDuration(item.durationMinutes)}
+								{Number.isFinite(item.durationMinutes) && item.durationMinutes > 0
+									? minutesLabel(item.durationMinutes)
+									: ""}
 							</span>
 						</div>
 						<div className="text-xs text-[var(--ink-muted)] space-y-0.5">
 							<div>Врач: {item.doctorName}</div>
 							<div>Повод: {item.serviceTitle}</div>
-							<div>Скопировано: {formatCopiedAt(item.copiedAt)}</div>
+							<div>Скопировано: {formatCopiedAt(item.copiedAt, clinicTimezone)}</div>
 						</div>
 						<div className="flex flex-wrap gap-2 pt-1.5 border-t border-[var(--line)]">
 							<DenteButton

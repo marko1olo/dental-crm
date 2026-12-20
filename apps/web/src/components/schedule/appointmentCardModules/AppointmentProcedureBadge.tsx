@@ -74,8 +74,8 @@ function readPlanProp(obj: unknown, key: string): unknown {
 }
 
 const DEFAULT_PREVIEW_APPOINTMENT: Appointment = {
-	id: "preview-appt-00000000-0000-0000-0000-000000000000",
-	organizationId: "00000000-0000-0000-0000-000000000000",
+	id: "preview-appt",
+	organizationId: "",
 	patientId: null,
 	doctorUserId: null,
 	chairId: null,

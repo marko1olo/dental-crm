@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import {
   checkAppointmentResourceCollision,
   isCitoAppointment,
@@ -132,11 +133,11 @@ export function useAppointmentDurationAndShift(
       }
 
       const messageText = `Здравствуйте, ${pName}! Ваш прием в клинике перенесен на ${formattedNewStart}. Ждем Вас!`;
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(messageText).catch((err: unknown) => {
-          clientLogger.warn("[useAppointmentDurationAndShift] Clipboard write failed", err);
-        });
-      }
+      void copyToClinicClipboard(messageText).then((ok) => {
+        if (!ok) {
+          clientLogger.warn("[useAppointmentDurationAndShift] Clipboard write failed");
+        }
+      });
 
       if (typeof onAppointmentMove === "function") {
         void Promise.resolve(onAppointmentMove(appt.id, { startsAt: newStartIso, endsAt: newEndIso, allowOverbooking: true })).then((result) => {

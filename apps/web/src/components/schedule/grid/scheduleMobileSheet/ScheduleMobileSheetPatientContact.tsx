@@ -3,6 +3,7 @@ import React from "react";
 import { openWhatsAppChat } from "../../../../store/telephonyStore";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton } from "../../../ui";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 
 export interface ScheduleMobileSheetPatientContactProps {
 	phone?: string | null | undefined;
@@ -17,11 +18,14 @@ export const ScheduleMobileSheetPatientContact: React.FC<
 		if (phone) openWhatsAppChat(phone, getReminderText());
 	};
 
-	const handleCopySms = () => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(getReminderText());
-			showToast("Текст напоминания скопирован", "success");
-		}
+	const handleCopySms = async () => {
+		const ok = await copyToClinicClipboard(getReminderText());
+		showToast(
+			ok
+				? "Текст напоминания скопирован"
+				: "Не удалось скопировать — выделите и скопируйте вручную",
+			ok ? "success" : "warning",
+		);
 	};
 
 	return (

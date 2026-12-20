@@ -21,6 +21,7 @@
  * четыре часа, и приём в 01:30 попал бы во вчера.
  */
 
+import { shiftCalendarDay } from "@dental/shared";
 import { readOptionalStringProp } from "../../utils/typeGuards";
 
 /** Приём в том виде, в каком этот модуль его читает. Полный тип не нужен. */
@@ -101,7 +102,6 @@ export type ScheduleDayGroup<T extends DayGroupingAppointment = DayGroupingAppoi
 export type DayGroupingDay<T extends DayGroupingAppointment = DayGroupingAppointment> = ScheduleDayGroup<T>;
 
 const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
 
 const ruDay = new Intl.DateTimeFormat("ru-RU", {
 	weekday: "long",
@@ -119,11 +119,9 @@ export function formatDayTitle(dateKey: string): string {
 	return ruDay.format(new Date(parsed));
 }
 
-/** «2026-07-28» + 1 -> «2026-07-29». Полдень UTC, чтобы шаг не спотыкался о сутки. */
+/** «2026-07-28» + 1 -> «2026-07-29». Календарный сдвиг через @dental/shared SSOT. */
 export function shiftDayKey(dateKey: string, deltaDays: number): string {
-	const parsed = Date.parse(`${dateKey}T12:00:00Z`);
-	if (Number.isNaN(parsed)) return dateKey;
-	return new Date(parsed + deltaDays * DAY_MS).toISOString().slice(0, 10);
+	return shiftCalendarDay(dateKey, deltaDays);
 }
 
 /** «45 мин», «1 ч», «1 ч 15 мин» — без «мин.» с точкой и без «h». */

@@ -5,6 +5,12 @@
  */
 
 import {
+	formatDateKeyInTimeZone,
+	resolveValidIanaTimeZone,
+	shiftCalendarDay,
+	todayDateKeyInTimeZone,
+} from "@dental/shared";
+import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
 	DEFAULT_CLINIC_STAFF,
@@ -18,43 +24,27 @@ import type { DoctorShift } from "./doctorShiftRosterEngine";
 /**
  * Dynamic Monday calculation without hardcoded historical dates (Mandates 8e, 8n)
  */
-export function getMondayOfWeekIso(dateIso?: string): string {
-	let targetDate: Date;
-	if (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso)) {
-		const parts = dateIso.split("-").map(Number);
-		const y = parts[0] ?? 2026;
-		const m = parts[1] ?? 1;
-		const d = parts[2] ?? 1;
-		targetDate = new Date(Date.UTC(y, m - 1, d));
+export function getMondayOfWeekIso(
+	dateIso?: string,
+	timeZone?: string | null,
+): string {
+	const resolvedTz = resolveValidIanaTimeZone(timeZone, "Europe/Moscow");
+	let safeKey: string;
+	if (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso.trim())) {
+		safeKey = dateIso.trim();
 	} else if (dateIso) {
 		const parsed = new Date(dateIso);
-		if (Number.isNaN(parsed.getTime())) {
-			const now = new Date();
-			targetDate = new Date(
-				Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
-			);
-		} else {
-			targetDate = new Date(
-				Date.UTC(
-					parsed.getUTCFullYear(),
-					parsed.getUTCMonth(),
-					parsed.getUTCDate(),
-				),
-			);
-		}
+		safeKey = Number.isNaN(parsed.getTime())
+			? todayDateKeyInTimeZone(resolvedTz)
+			: formatDateKeyInTimeZone(parsed, resolvedTz);
 	} else {
-		const now = new Date();
-		targetDate = new Date(
-			Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
-		);
+		safeKey = todayDateKeyInTimeZone(resolvedTz);
 	}
 
-	const day = targetDate.getUTCDay(); // 0=Sun, 1=Mon, ..., 6=Sat
-	const diff = targetDate.getUTCDate() - day + (day === 0 ? -6 : 1);
-	const monday = new Date(
-		Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), diff),
-	);
-	return monday.toISOString().slice(0, 10);
+	const anchor = new Date(`${safeKey}T12:00:00.000Z`);
+	const day = anchor.getUTCDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+	const delta = day === 0 ? -6 : 1 - day;
+	return shiftCalendarDay(safeKey, delta);
 }
 
 /**

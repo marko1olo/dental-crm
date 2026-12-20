@@ -22,6 +22,50 @@ import {
   ScheduleSlotConflictError,
 } from "../../services/scheduleApi";
 
+export interface QuickBookingMutationRequestParams {
+  readonly isEditing: boolean;
+  readonly setSlotConflict?: ((conflict: { message: string; suggestedSlots: string[] } | null) => void) | undefined;
+  readonly setSubmitError: (msg: string | null) => void;
+  readonly execute: () => ReturnType<typeof createScheduleAppointment>;
+}
+
+export async function executeQuickBookingMutationRequest({
+  isEditing,
+  setSlotConflict,
+  setSubmitError,
+  execute,
+}: QuickBookingMutationRequestParams): Promise<
+  | { readonly ok: true; readonly result: Awaited<ReturnType<typeof createScheduleAppointment>> }
+  | { readonly ok: false; readonly errorMessage: string }
+> {
+  try {
+    const result = await execute();
+    return { ok: true, result };
+  } catch (apiErr) {
+    if (apiErr instanceof ScheduleSlotConflictError) {
+      if (typeof setSlotConflict === "function") {
+        setSlotConflict({
+          message: apiErr.message,
+          suggestedSlots: [...apiErr.suggestedSlots],
+        });
+      }
+      setSubmitError(apiErr.message);
+      showToast(apiErr.message, "warning", 6000);
+      return { ok: false, errorMessage: apiErr.message };
+    }
+    if (apiErr instanceof HttpResponseError) {
+      const defaultMsg = isEditing
+        ? "Ошибка обновления записи на сервере"
+        : "Ошибка создания записи на сервере";
+      const displayMsg = apiErr.message || defaultMsg;
+      showToast(actionFailureToast(displayMsg, apiErr.status), "warning");
+      setSubmitError(displayMsg);
+      return { ok: false, errorMessage: displayMsg };
+    }
+    throw apiErr;
+  }
+}
+
 export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
   const {
     patientSearch, appointmentType, startsAtLocal, durationMinutes, collision,
@@ -82,39 +126,23 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
 
       const rawKey = Reflect.get(payload, "idempotencyKey");
       const mutationKey = typeof rawKey === "string" && rawKey.length > 0 ? rawKey : generateUuidV7();
-      let mutationResult;
-      try {
-        mutationResult =
+      const outcome = await executeQuickBookingMutationRequest({
+        isEditing,
+        setSlotConflict,
+        setSubmitError,
+        execute: () =>
           isEditing && editingAppointmentId
-            ? await patchAppointment(editingAppointmentId, payload, {
+            ? patchAppointment(editingAppointmentId, payload, {
                 idempotencyKey: mutationKey,
               })
-            : await createScheduleAppointment(payload, {
+            : createScheduleAppointment(payload, {
                 idempotencyKey: mutationKey,
-              });
-      } catch (apiErr) {
-        if (apiErr instanceof ScheduleSlotConflictError) {
-          if (typeof setSlotConflict === "function") {
-            setSlotConflict({
-              message: apiErr.message,
-              suggestedSlots: [...apiErr.suggestedSlots],
-            });
-          }
-          setSubmitError(apiErr.message);
-          showToast(apiErr.message, "warning", 6000);
-          return;
-        }
-        if (apiErr instanceof HttpResponseError) {
-          const defaultMsg = isEditing
-            ? "Ошибка обновления записи на сервере"
-            : "Ошибка создания записи на сервере";
-          const displayMsg = apiErr.message || defaultMsg;
-          showToast(actionFailureToast(displayMsg, apiErr.status), "warning");
-          setSubmitError(displayMsg);
-          return;
-        }
-        throw apiErr;
+              }),
+      });
+      if (!outcome.ok) {
+        return;
       }
+      const mutationResult = outcome.result;
 
       const resultAppointment = mutationResult.appointment;
       const resultDashboard = mutationResult.dashboard;

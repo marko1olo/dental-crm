@@ -16,7 +16,13 @@
  *    - 0 блокирующих модалок, мгновенное создание с 5-секундным Rollback Toast (Gmail Undo Stack).
  */
 
-import type { Appointment } from "@dental/shared";
+import {
+  extractWallTimePartsInTimeZone,
+  formatDateKeyInTimeZone,
+  resolveValidIanaTimeZone,
+  shiftCalendarDay,
+  type Appointment,
+} from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import {
   createNextStageScheduleAppointment,
@@ -53,13 +59,13 @@ export {
 };
 
 /**
- * Форматирует дату YYYY-MM-DD
+ * Форматирует дату YYYY-MM-DD (в clinicTimezone или локальном поясе без raw UTC-сдвига)
  */
-export function formatDateIso(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+export function formatDateIso(d: Date, timeZone?: string | null): string {
+  return formatDateKeyInTimeZone(
+    d,
+    timeZone ? resolveValidIanaTimeZone(timeZone, "Europe/Moscow") : undefined,
+  );
 }
 
 /**
@@ -110,6 +116,7 @@ export function findSmartNextStageSlot(options: {
   doctorUserId?: string | null | undefined;
   patientId?: string | null | undefined;
   customIntervalDays?: number | undefined;
+  timezone?: string | null | undefined;
 }): SmartNextStageSlotResult {
   const {
     baseDate,
@@ -120,20 +127,31 @@ export function findSmartNextStageSlot(options: {
     doctorUserId,
     patientId,
     customIntervalDays,
+    timezone,
   } = options;
 
+  const resolvedTz = timezone
+    ? resolveValidIanaTimeZone(timezone, "Europe/Moscow")
+    : undefined;
   const originDate = typeof baseDate === "string" ? new Date(baseDate) : new Date(baseDate.getTime());
+  const originParts = extractWallTimePartsInTimeZone(
+    originDate,
+    resolvedTz ?? "UTC",
+  );
+  const originDateKey =
+    originParts?.dateKey ??
+    formatDateKeyInTimeZone(originDate, resolvedTz ?? "UTC");
   const intervalDays = customIntervalDays ?? protocol.defaultIntervalDays;
 
   // Исходное предпочтительное время (например время текущего приёма)
   let initialTime = preferredTime;
   if (!initialTime) {
-    if (typeof baseDate === "string" && baseDate.includes("T")) {
+    if (typeof baseDate === "string" && baseDate.includes("T") && !resolvedTz) {
       initialTime = baseDate.slice(11, 16);
+    } else if (originParts) {
+      initialTime = originParts.hm;
     } else {
-      const h = String(originDate.getHours()).padStart(2, "0");
-      const m = String(originDate.getMinutes()).padStart(2, "0");
-      initialTime = `${h}:${m}`;
+      initialTime = "10:00";
     }
   }
 
@@ -156,13 +174,12 @@ export function findSmartNextStageSlot(options: {
       continue;
     }
 
-    const targetDateObj = new Date(originDate.getTime() + candidateDays * 24 * 60 * 60 * 1000);
+    const dateKey = shiftCalendarDay(originDateKey, candidateDays);
     // Пропускаем воскресенье (день недели 0)
-    if (targetDateObj.getDay() === 0) {
+    const dayOfWeek = new Date(`${dateKey}T12:00:00.000Z`).getUTCDay();
+    if (dayOfWeek === 0) {
       continue;
     }
-
-    const dateKey = formatDateIso(targetDateObj);
 
     // Фильтруем записи только на целевую дату для индекса
     const dayAppointments = existingAppointments.filter((a) => {
@@ -225,8 +242,7 @@ export function findSmartNextStageSlot(options: {
   }
 
   // Fallback: если всё плотно забито, возвращаем точную целевую дату с предпочтительным временем
-  const fallbackDateObj = new Date(originDate.getTime() + intervalDays * 24 * 60 * 60 * 1000);
-  const fallbackDateKey = formatDateIso(fallbackDateObj);
+  const fallbackDateKey = shiftCalendarDay(originDateKey, intervalDays);
   const startMin = quantizedInitialMinutes;
   const endMin = startMin + duration;
   const startStr = formatMinutesToTime(startMin);

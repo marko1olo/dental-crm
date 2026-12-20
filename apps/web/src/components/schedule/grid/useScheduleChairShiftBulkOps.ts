@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { useCallback } from "react";
 import { dentalSpecialtySchema, type Dashboard } from "@dental/shared";
 import { specialtyLabels } from "../../../workspaceUiLabels";
@@ -178,10 +179,11 @@ export function useScheduleChairShiftBulkOps({
         ],
       };
 
+      const fallbackWall = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
       const year =
-        Number.parseInt(dateKey ? dateKey.slice(0, 4) : "2026", 10) || 2026;
+        Number.parseInt(dateKey ? dateKey.slice(0, 4) : "", 10) || fallbackWall.year;
       const month =
-        Number.parseInt(dateKey ? dateKey.slice(5, 7) : "9", 10) || 9;
+        Number.parseInt(dateKey ? dateKey.slice(5, 7) : "", 10) || fallbackWall.month;
       const daysInMonth = new Date(year, month, 0).getDate();
 
       if (typeof window !== "undefined") {

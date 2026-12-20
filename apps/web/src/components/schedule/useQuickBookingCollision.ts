@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   type Dashboard,
+  formatDateKeyInTimeZone,
   getPatientActiveLabStatus,
   type MinimalLabOrderForSchedule,
+  resolveValidIanaTimeZone,
 } from "@dental/shared";
 import type { QuickBookingAppointmentType } from "./patientReliabilityScore";
 import { checkAppointmentResourceCollision } from "../../utils/scheduleCollisionUtils";
@@ -185,8 +187,16 @@ export function useQuickBookingCollision({
       ) {
         const dueMs = Date.parse(activeLabStatus.dueDateIso);
         if (Number.isFinite(dueMs) && startMs < dueMs) {
-          const dueDateObj = new Date(dueMs);
-          const dueDayMonthRu = `${String(dueDateObj.getDate()).padStart(2, "0")}.${String(dueDateObj.getMonth() + 1).padStart(2, "0")}.${dueDateObj.getFullYear()}`;
+          const clinicTimezone = resolveValidIanaTimeZone(
+            dashboard?.clinicSettings?.profile?.timezone,
+            "Europe/Moscow",
+          );
+          const dueYmd = /^\d{4}-\d{2}-\d{2}$/.test(activeLabStatus.dueDateIso.trim())
+            ? activeLabStatus.dueDateIso.trim()
+            : formatDateKeyInTimeZone(dueMs, clinicTimezone);
+          const [dueY = "", dueM = "", dueD = ""] = dueYmd.split("-");
+          const dueDayMonthRu =
+            dueY && dueM && dueD ? `${dueD}.${dueM}.${dueY}` : dueYmd;
           const orderNum = activeLabStatus.orderNumber || (activeLabStatus.orderId ? `ЗТЛ-${activeLabStatus.orderId.slice(0, 6).toUpperCase()}` : "ЗТЛ");
           const workTypeStr = activeLabStatus.workTypeRu ? ` (${activeLabStatus.workTypeRu})` : "";
           labCollision = {
@@ -223,6 +233,7 @@ export function useQuickBookingCollision({
     dashboard?.clinicSettings?.chairs,
     dashboard?.patients,
     dashboard?.labOrders,
+    dashboard?.clinicSettings?.profile?.timezone,
     fetchedPatientLabOrders,
   ]);
 

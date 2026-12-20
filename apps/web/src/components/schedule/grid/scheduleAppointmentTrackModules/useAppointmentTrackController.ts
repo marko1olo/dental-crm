@@ -17,6 +17,94 @@ import type {
 } from "./types";
 import { calcBaseSlotHeightPx, isMorningSlot } from "./appointmentTrackUtils";
 
+export interface PendingAppointmentSwap {
+  readonly source: Appointment;
+  readonly target: Appointment;
+  readonly conflictWarning: string | null;
+}
+
+export function resolveOccupiedSlotSwapPreview({
+  sourceAppt,
+  targetStartIso,
+  targetEndIso,
+  targetChairId,
+  appointments,
+  timezone,
+  toDateTimeLocalValue,
+}: {
+  readonly sourceAppt: Appointment;
+  readonly targetStartIso: string;
+  readonly targetEndIso: string;
+  readonly targetChairId: string | null;
+  readonly appointments: readonly Appointment[] | undefined;
+  readonly timezone: string;
+  readonly toDateTimeLocalValue: (iso: string, tz: string) => string;
+}): PendingAppointmentSwap | null {
+  const targetStartMs = Date.parse(targetStartIso);
+  const targetEndMs = Date.parse(targetEndIso);
+  const swapTarget = (appointments ?? []).find((other) => {
+    if (other.id === sourceAppt.id) return false;
+    if (other.status === "cancelled" || other.status === "no_show") return false;
+    if ((other.chairId ?? null) !== targetChairId) return false;
+    const oStart = Date.parse(other.startsAt);
+    const oEnd = Date.parse(other.endsAt);
+    return Number.isFinite(oStart) && Number.isFinite(oEnd) && oStart < targetEndMs && oEnd > targetStartMs;
+  });
+  if (!swapTarget) return null;
+  const sameDayWarning =
+    (sourceAppt.status === "arrived" || swapTarget.status === "arrived") &&
+    toDateTimeLocalValue(sourceAppt.startsAt, timezone).slice(0, 10) !==
+      toDateTimeLocalValue(swapTarget.startsAt, timezone).slice(0, 10)
+      ? "Один из пациентов уже в холле (прибыл) — перенос на другой день нежелателен."
+      : null;
+  return {
+    source: sourceAppt,
+    target: swapTarget,
+    conflictWarning: sameDayWarning,
+  };
+}
+
+export async function executeConfirmedAppointmentSwap({
+  pendingSwap,
+  onAppointmentMove,
+  patients,
+  patientName,
+}: {
+  readonly pendingSwap: PendingAppointmentSwap;
+  readonly onAppointmentMove: NonNullable<ScheduleAppointmentTrackProps["onAppointmentMove"]>;
+  readonly patients?: Parameters<ScheduleAppointmentTrackProps["patientName"]>[0] | undefined;
+  readonly patientName?: ScheduleAppointmentTrackProps["patientName"] | undefined;
+}): Promise<boolean> {
+  const { source, target } = pendingSwap;
+  const okSource = await Promise.resolve(
+    onAppointmentMove(source.id, {
+      startsAt: target.startsAt,
+      endsAt: target.endsAt,
+      chairId: target.chairId,
+      doctorUserId: target.doctorUserId,
+      allowOverbooking: true,
+    }),
+  );
+  if (okSource === false) return false;
+  const okTarget = await Promise.resolve(
+    onAppointmentMove(target.id, {
+      startsAt: source.startsAt,
+      endsAt: source.endsAt,
+      chairId: source.chairId,
+      doctorUserId: source.doctorUserId,
+      allowOverbooking: true,
+    }),
+  );
+  if (okTarget !== false) {
+    const patientList = patients ?? [];
+    const sName = patientName ? patientName(patientList, source.patientId) : "Пациент 1";
+    const tName = patientName ? patientName(patientList, target.patientId) : "Пациент 2";
+    showToast(`Приёмы «${sName}» и «${tName}» поменяны местами`, "success", 4000);
+    return true;
+  }
+  return false;
+}
+
 export function useAppointmentTrackController(
   props: ScheduleAppointmentTrackProps,
 ): AppointmentTrackController {
@@ -43,11 +131,7 @@ export function useAppointmentTrackController(
   const effectiveDensityMode = propDensityMode ?? storedDensityMode;
   const baseSlotHeightPx = calcBaseSlotHeightPx(gridStep);
   const inFlightDropRef = useRef(false);
-  const [pendingSwap, setPendingSwap] = useState<{
-    source: Appointment;
-    target: Appointment;
-    conflictWarning: string | null;
-  } | null>(null);
+  const [pendingSwap, setPendingSwap] = useState<PendingAppointmentSwap | null>(null);
   const [isSwapSubmitting, setIsSwapSubmitting] = useState(false);
 
   const confirmPendingSwap = async () => {
@@ -55,32 +139,15 @@ export function useAppointmentTrackController(
       setPendingSwap(null);
       return;
     }
-    const { source, target } = pendingSwap;
     setIsSwapSubmitting(true);
     try {
-      const okSource = await Promise.resolve(
-        onAppointmentMove(source.id, {
-          startsAt: target.startsAt,
-          endsAt: target.endsAt,
-          chairId: target.chairId,
-          doctorUserId: target.doctorUserId,
-          allowOverbooking: true,
-        }),
-      );
-      if (okSource === false) return;
-      const okTarget = await Promise.resolve(
-        onAppointmentMove(target.id, {
-          startsAt: source.startsAt,
-          endsAt: source.endsAt,
-          chairId: source.chairId,
-          doctorUserId: source.doctorUserId,
-          allowOverbooking: true,
-        }),
-      );
-      if (okTarget !== false) {
-        const sName = patientName ? patientName(dashboard?.patients ?? [], source.patientId) : "Пациент 1";
-        const tName = patientName ? patientName(dashboard?.patients ?? [], target.patientId) : "Пациент 2";
-        showToast(`Приёмы «${sName}» и «${tName}» поменяны местами`, "success", 4000);
+      const ok = await executeConfirmedAppointmentSwap({
+        pendingSwap,
+        onAppointmentMove,
+        patients: dashboard?.patients,
+        patientName,
+      });
+      if (ok) {
         setPendingSwap(null);
       }
     } finally {
@@ -117,30 +184,20 @@ export function useAppointmentTrackController(
         const isSourceCito = isCitoAppointment(sourceAppt);
 
         // W62: Drop directly onto another appointment triggers Swap preview ("Было -> Станет")
-        const targetStartMs = Date.parse(targetStartIso);
-        const targetEndMs = Date.parse(targetEndIso);
-        const swapTarget = (appointments ?? []).find((other) => {
-          if (other.id === sourceAppt.id) return false;
-          if (other.status === "cancelled" || other.status === "no_show") return false;
-          if ((other.chairId ?? null) !== targetChairId) return false;
-          const oStart = Date.parse(other.startsAt);
-          const oEnd = Date.parse(other.endsAt);
-          return Number.isFinite(oStart) && Number.isFinite(oEnd) && oStart < targetEndMs && oEnd > targetStartMs;
-        });
-
-        if (swapTarget && typeof onAppointmentMove === "function") {
-          const sameDayWarning =
-            (sourceAppt.status === "arrived" || swapTarget.status === "arrived") &&
-            toDateTimeLocalValue(sourceAppt.startsAt, timezone).slice(0, 10) !==
-              toDateTimeLocalValue(swapTarget.startsAt, timezone).slice(0, 10)
-              ? "Один из пациентов уже в холле (прибыл) — перенос на другой день нежелателен."
-              : null;
-          setPendingSwap({
-            source: sourceAppt,
-            target: swapTarget,
-            conflictWarning: sameDayWarning,
+        if (typeof onAppointmentMove === "function") {
+          const preview = resolveOccupiedSlotSwapPreview({
+            sourceAppt,
+            targetStartIso,
+            targetEndIso,
+            targetChairId,
+            appointments,
+            timezone,
+            toDateTimeLocalValue,
           });
-          return;
+          if (preview) {
+            setPendingSwap(preview);
+            return;
+          }
         }
 
         const collisionCheck = checkAppointmentResourceCollision(

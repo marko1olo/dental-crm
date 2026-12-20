@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import {
 	type AppointmentMessageType,
 	generateAppointmentWhatsAppMessage,
@@ -34,7 +35,7 @@ export function useQuickActionCommunication({
 	onWhatsAppConfirm,
 }: UseQuickActionCommunicationParams) {
 	const handleSendWhatsApp = useCallback(
-		(
+		async (
 			messageType: AppointmentMessageType = "reminder_24h",
 			shiftedMinutes?: number,
 		) => {
@@ -53,14 +54,13 @@ export function useQuickActionCommunication({
 				shiftedMinutes,
 			});
 			if (!patientPhone) {
+				const ok = await copyToClinicClipboard(text);
 				showToast(
-					"Укажите номер телефона пациента в карточке приёма для отправки в WhatsApp",
+					ok
+						? "Укажите телефон пациента в карточке; текст сообщения скопирован в буфер обмена"
+						: "Укажите телефон пациента в карточке (скопировать текст не удалось — выделите вручную)",
 					"warning",
 				);
-				if (typeof navigator !== "undefined" && navigator.clipboard) {
-					void navigator.clipboard.writeText(text);
-					showToast("Текст сообщения скопирован в буфер обмена", "info");
-				}
 				return;
 			}
 			openWhatsAppChat(patientPhone, text);
@@ -82,7 +82,7 @@ export function useQuickActionCommunication({
 	);
 
 	const handleCopySmsReminder = useCallback(
-		(messageType: AppointmentMessageType = "reminder_24h") => {
+		async (messageType: AppointmentMessageType = "reminder_24h") => {
 			if (!startsAt) return;
 			const text = generateAppointmentWhatsAppMessage({
 				patientName,
@@ -96,13 +96,13 @@ export function useQuickActionCommunication({
 				cabinetName: cabinetName ?? null,
 				messageType,
 			});
-			if (typeof navigator !== "undefined" && navigator.clipboard) {
-				void navigator.clipboard.writeText(text);
-				showToast(
-					`Текст напоминания для ${patientName} скопирован в буфер обмена`,
-					"success",
-				);
-			}
+			const ok = await copyToClinicClipboard(text);
+			showToast(
+				ok
+					? `Текст напоминания для ${patientName} скопирован в буфер обмена`
+					: "Не удалось скопировать — выделите и скопируйте вручную",
+				ok ? "success" : "warning",
+			);
 		},
 		[
 			startsAt,

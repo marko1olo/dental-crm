@@ -3,16 +3,18 @@
  * Compliance: DENTE Architecture, Mandates 8e, 8k, 8n
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import type { DoctorShift } from "./doctorShiftRosterEngine";
 
 /**
  * Add days to YYYY-MM-DD date string using UTC arithmetic (timezone-safe)
  */
 export function addDaysToDateIso(dateIso: string, daysToAdd: number): string {
+	const fallbackWall = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
 	const parts = (dateIso || "").split("-").map(Number);
-	const y = parts[0] || 2026;
-	const m = parts[1] || 8;
-	const d = parts[2] || 24;
+	const y = parts[0] || fallbackWall.year;
+	const m = parts[1] || fallbackWall.month;
+	const d = parts[2] || fallbackWall.day;
 	const target = new Date(Date.UTC(y, m - 1, d + daysToAdd));
 	return target.toISOString().substring(0, 10);
 }

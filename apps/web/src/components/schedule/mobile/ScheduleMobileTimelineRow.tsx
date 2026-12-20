@@ -153,7 +153,11 @@ export const ScheduleMobileTimelineRow: React.FC<
 		[labOrdersRaw],
 	);
 	const matchedLabOrder = findLabOrderO1(labLookup, appt.id, undefined, appt.patientId);
-	const labStatusInfo = resolveAppointmentLabStatus(appt, matchedLabOrder);
+	const labStatusInfo = resolveAppointmentLabStatus(
+		appt,
+		matchedLabOrder,
+		effectiveDateKey || new Date(),
+	);
 	const slaAlertsQuery = useLabSlaAlertsQuery(24, Boolean(appt.patientId));
 	const matchedSlaAlert = React.useMemo(() => {
 		const alerts = slaAlertsQuery.data?.alerts;

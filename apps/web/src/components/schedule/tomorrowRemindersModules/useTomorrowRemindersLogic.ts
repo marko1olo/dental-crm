@@ -2,6 +2,7 @@ import type { Dashboard } from "@dental/shared";
 import { useCallback, useMemo, useState } from "react";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import {
 	compileTomorrowReminders,
 	formatAllRemindersClipboardBuffer,
@@ -54,18 +55,25 @@ export function useTomorrowRemindersLogic(
 		);
 	}, [summary.reminders, searchQuery, selectedChannelFilter]);
 
-	const handleCopyAll = useCallback(() => {
+	const handleCopyAll = useCallback(async () => {
 		const buffer = formatAllRemindersClipboardBuffer(summary);
-		navigator.clipboard?.writeText(buffer);
+		const ok = await copyToClinicClipboard(buffer);
 		showToast(
-			`Скопировано ${summary.totalAppointmentsCount} напоминаний в буфер обмена`,
-			"success",
+			ok
+				? `Скопировано ${summary.totalAppointmentsCount} напоминаний в буфер обмена`
+				: "Не удалось скопировать — выделите и скопируйте вручную",
+			ok ? "success" : "warning",
 		);
 	}, [summary]);
 
-	const handleCopySingle = useCallback((reminder: TomorrowReminderItem) => {
-		navigator.clipboard?.writeText(reminder.reminderText);
-		showToast(`Текст для «${reminder.patientName}» скопирован`, "success");
+	const handleCopySingle = useCallback(async (reminder: TomorrowReminderItem) => {
+		const ok = await copyToClinicClipboard(reminder.reminderText);
+		showToast(
+			ok
+				? `Текст для «${reminder.patientName}» скопирован`
+				: "Не удалось скопировать — выделите и скопируйте вручную",
+			ok ? "success" : "warning",
+		);
 	}, []);
 
 	const handleSendWhatsApp = useCallback((reminder: TomorrowReminderItem) => {

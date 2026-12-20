@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useState, useEffect, useCallback } from "react";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { motionSafeScrollIntoView } from "../../../motionPreference";
@@ -104,17 +105,16 @@ export function useScheduleShortcuts({
       chairs[0] ||
       null;
 
-    const now = new Date();
-    const mins = now.getMinutes();
-    const roundedMins = Math.ceil(mins / 5) * 5;
-    now.setMinutes(roundedMins, 0, 0);
-    const hoursStr = String(now.getHours()).padStart(2, "0");
-    const minsStr = String(now.getMinutes()).padStart(2, "0");
+    const profile = dashboard?.clinicSettings?.profile;
+    const clinicTz = isPlainRecord(profile) && typeof profile.timezone === "string" ? profile.timezone : undefined;
+    const effectiveTz = clinicTz?.trim() && isValidIanaTimeZone(clinicTz.trim()) ? clinicTz.trim() : DEFAULT_CLINIC_TIMEZONE;
+    const roundedNow = new Date(Math.ceil(Date.now() / 300_000) * 300_000);
+    const wall = getClinicWallClockParts(roundedNow, effectiveTz);
+    const hoursStr = String(wall.hour).padStart(2, "0");
+    const minsStr = String(wall.minute).padStart(2, "0");
     const urgentTimeStr = `${hoursStr}:${minsStr}`;
 
     const targetDate = scheduleDateFilter || clinicToday || todayScheduleDate();
-    const profile = dashboard?.clinicSettings?.profile;
-    const clinicTz = isPlainRecord(profile) && typeof profile.timezone === "string" ? profile.timezone : undefined;
 
     emitClinicEvent("schedule:open-cito-intake", {
       dateKey: targetDate,

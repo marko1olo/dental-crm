@@ -1,6 +1,10 @@
-import type { Dashboard } from "@dental/shared";
-import { logger } from "../../utils/logger";
+import {
+  type Dashboard,
+  formatDateKeyInTimeZone,
+  resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import type { QuickBookingSlotInfo } from "./QuickBookingDrawerTypes";
 
 export interface FormatConfirmationTextParams {
@@ -12,6 +16,7 @@ export interface FormatConfirmationTextParams {
   clinicName: string;
   clinicAddress: string;
   clinicPhone?: string;
+  clinicTimezone?: string | null | undefined;
 }
 
 export interface QuickBookingConfirmationPatientSearch {
@@ -57,6 +62,7 @@ export function formatBookingConfirmationText({
   clinicName,
   clinicAddress,
   clinicPhone,
+  clinicTimezone,
 }: FormatConfirmationTextParams): string {
   let formattedDate = "";
   let formattedTime = "";
@@ -69,12 +75,12 @@ export function formatBookingConfirmationText({
     if (tPart) formattedTime = tPart.slice(0, 5);
   }
   if (!formattedDate) {
-    try {
-      formattedDate = new Date().toLocaleDateString("ru-RU");
-    } catch (err) {
-      logger.warn("[quickBookingConfirmationText] Date formatting fallback", err);
-      formattedDate = "01.01.2026";
-    }
+    const fallbackYmd = formatDateKeyInTimeZone(
+      new Date(),
+      resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"),
+    );
+    const [fy = "", fm = "", fd = ""] = fallbackYmd.split("-");
+    formattedDate = fy && fm && fd ? `${fd}.${fm}.${fy}` : fallbackYmd;
   }
   if (!formattedTime) formattedTime = "10:00";
 
@@ -90,15 +96,17 @@ export function formatBookingConfirmationText({
   ].join("\n");
 }
 
-export async function copyBookingConfirmationToClipboard(text: string) {
-  try {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-    }
-  } catch (err) {
-    logger.warn("Clipboard writeText failed or not permitted", err);
-  }
-  showToast("Детали записи скопированы в буфер обмена для отправки пациенту", "success");
+export async function copyBookingConfirmationToClipboard(
+  text: string,
+): Promise<boolean> {
+  const ok = await copyToClinicClipboard(text);
+  showToast(
+    ok
+      ? "Детали записи скопированы в буфер обмена для отправки пациенту"
+      : "Не удалось скопировать — выделите и скопируйте вручную",
+    ok ? "success" : "warning",
+  );
+  return ok;
 }
 
 export async function executeCopyConfirmationFlow(params: ExecuteCopyConfirmationFlowParams) {
@@ -132,6 +140,7 @@ export async function executeCopyConfirmationFlow(params: ExecuteCopyConfirmatio
     clinicName: dashboard?.clinicSettings?.profile?.clinicName || dashboard?.clinicSettings?.profile?.legalName || "ДЕНТЕ",
     clinicAddress: dashboard?.clinicSettings?.profile?.address || "г. Москва",
     clinicPhone: dashboard?.clinicSettings?.profile?.phone || "",
+    clinicTimezone: dashboard?.clinicSettings?.profile?.timezone,
   });
   await copyBookingConfirmationToClipboard(text);
 }

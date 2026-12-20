@@ -1,6 +1,12 @@
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import React, { useState, useMemo, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
+import {
+  formatDateKeyInTimeZone,
+  resolveValidIanaTimeZone,
+  todayDateKeyInTimeZone,
+  type Appointment,
+} from "@dental/shared";
 import { DenteButton } from "../../ui";
 
 export interface ScheduleMiniMonthCalendarProps {
@@ -27,16 +33,18 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
   timezone,
   showClinicLoad = true,
 }) => {
+  const resolvedTz = resolveValidIanaTimeZone(timezone, "Europe/Moscow");
   const [initialYear, initialMonth] = useMemo(() => {
-    if (selectedDate && selectedDate.includes("-")) {
-      const parts = selectedDate.split("-").map(Number);
+    if (selectedDate && /^\d{4}-\d{2}-\d{2}/.test(selectedDate)) {
+      const parts = selectedDate.slice(0, 10).split("-").map(Number);
       if (parts[0] && parts[1]) {
         return [parts[0], parts[1] - 1];
       }
     }
-    const d = new Date();
-    return [d.getFullYear(), d.getMonth()];
-  }, [selectedDate]);
+    const todayParts = todayDateKeyInTimeZone(resolvedTz).split("-").map(Number);
+    const fallbackWall = getClinicWallClockParts(new Date(), resolvedTz);
+    return [todayParts[0] ?? fallbackWall.year, (todayParts[1] ?? fallbackWall.month) - 1];
+  }, [selectedDate, resolvedTz]);
 
   const [viewYear, setViewYear] = useState(() => initialYear);
   const [viewMonth, setViewMonth] = useState(() => initialMonth);
@@ -52,14 +60,14 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
     for (const a of appointments) {
       if (!a.startsAt || a.status === "cancelled" || a.status === "no_show") continue;
       const dayIso = toDateTimeLocalValue
-        ? toDateTimeLocalValue(a.startsAt, timezone).slice(0, 10)
-        : a.startsAt.slice(0, 10);
+        ? toDateTimeLocalValue(a.startsAt, resolvedTz).slice(0, 10)
+        : formatDateKeyInTimeZone(a.startsAt, resolvedTz);
       if (dayIso) {
         counts.set(dayIso, (counts.get(dayIso) ?? 0) + 1);
       }
     }
     return counts;
-  }, [appointments, toDateTimeLocalValue, timezone]);
+  }, [appointments, toDateTimeLocalValue, resolvedTz]);
 
   const handlePrevMonth = () => {
     if (viewMonth === 0) {
@@ -81,13 +89,13 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
 
   // Build calendar matrix (42 cells: 6 rows of 7 days)
   const calendarCells = useMemo(() => {
-    const firstDayOfMonth = new Date(viewYear, viewMonth, 1);
+    const firstDayOfMonth = new Date(Date.UTC(viewYear, viewMonth, 1));
     // Russian week: Monday=0, Sunday=6
-    let startDayOfWeek = firstDayOfMonth.getDay() - 1;
+    let startDayOfWeek = firstDayOfMonth.getUTCDay() - 1;
     if (startDayOfWeek === -1) startDayOfWeek = 6;
 
-    const daysInCurrentMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
+    const daysInCurrentMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
+    const daysInPrevMonth = new Date(Date.UTC(viewYear, viewMonth, 0)).getUTCDate();
 
     const cells: {
       dateIso: string;
@@ -107,7 +115,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
       return "high";
     };
 
-    const todayIso = todayDateKeyInTimeZone(timezone);
+    const todayIso = todayDateKeyInTimeZone(resolvedTz);
 
     // 1. Previous month trailing days
     for (let i = startDayOfWeek - 1; i >= 0; i--) {
@@ -170,7 +178,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
     }
 
     return cells;
-  }, [viewYear, viewMonth, selectedDate, clinicLoadMap]);
+  }, [viewYear, viewMonth, selectedDate, clinicLoadMap, resolvedTz]);
 
   return (
     <div

@@ -1,5 +1,10 @@
 import type { Appointment, MinimalLabOrderForSchedule } from "@dental/shared";
-import { evaluateAppointmentLabStatus, getVitaShadeHex } from "@dental/shared";
+import {
+  evaluateAppointmentLabStatus,
+  formatDateKeyInTimeZone,
+  getVitaShadeHex,
+  resolveValidIanaTimeZone,
+} from "@dental/shared";
 import {
   AlertTriangle,
   Calendar,
@@ -147,6 +152,10 @@ export function AppointmentModalLabSection({
   onClose,
 }: AppointmentModalLabSectionProps) {
   const { hasDentalLab } = useWorkspaceProfile();
+  const clinicTimezone = useAppStore(
+    (s) => s.dashboard?.clinicSettings?.profile?.timezone,
+  );
+  const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
   if (hasDentalLab === false && !isDemoShowcaseMode()) {
     return null;
   }
@@ -240,26 +249,27 @@ export function AppointmentModalLabSection({
         const dueDateIso = item.dueDateIso;
         const hasDue = Boolean(dueDateIso);
         const dueDateObj = dueDateIso ? new Date(dueDateIso) : null;
+        const dueYmd = dueDateIso
+          ? /^\d{4}-\d{2}-\d{2}$/.test(dueDateIso.trim())
+            ? dueDateIso.trim()
+            : formatDateKeyInTimeZone(dueDateIso, resolvedTz)
+          : "";
+        const [dueYear = "", dueMonth = "", dueDay = ""] = dueYmd.split("-");
         const isBeforeLab =
           dueDateObj &&
           startsAtLocal &&
           new Date(startsAtLocal).getTime() < dueDateObj.getTime();
-        const dueDayMonthRu = dueDateObj
-          ? `${String(dueDateObj.getDate()).padStart(2, "0")}.${String(dueDateObj.getMonth() + 1).padStart(2, "0")}`
-          : "";
+        const dueDayMonthRu = dueMonth && dueDay ? `${dueDay}.${dueMonth}` : "";
         const hexColor = item.colorVita ? getVitaShadeHex(item.colorVita) : null;
 
         const handleSyncDate = () => {
-          if (dueDateObj && setStartsAtLocal && setEndsAtLocal) {
-            const year = dueDateObj.getFullYear();
-            const month = String(dueDateObj.getMonth() + 1).padStart(2, "0");
-            const day = String(dueDateObj.getDate()).padStart(2, "0");
+          if (dueYear && dueMonth && dueDay && setStartsAtLocal && setEndsAtLocal) {
             const timePart = startsAtLocal ? startsAtLocal.slice(11, 16) : "10:00";
-            setStartsAtLocal(`${year}-${month}-${day}T${timePart}`);
+            setStartsAtLocal(`${dueYear}-${dueMonth}-${dueDay}T${timePart}`);
             const [hh, mm] = timePart.split(":").map(Number);
             const endHh = String(Math.min(23, (hh || 10) + 1)).padStart(2, "0");
             setEndsAtLocal(
-              `${year}-${month}-${day}T${endHh}:${String(mm || 0).padStart(2, "0")}`,
+              `${dueYear}-${dueMonth}-${dueDay}T${endHh}:${String(mm || 0).padStart(2, "0")}`,
             );
           }
         };

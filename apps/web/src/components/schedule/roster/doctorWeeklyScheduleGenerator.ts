@@ -15,6 +15,7 @@
  * - Mandate 8n (Solo Doctor & Small Clinic Sovereignty): Resilient fallbacks for 1-chair clinics.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
@@ -114,10 +115,11 @@ export function generateWeeklyScheduleForStaffAndCabinets(
 		return null;
 	}
 
+	const fallbackWall = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
 	const parts = (startDateIso || "").split("-").map(Number);
-	const startYear = parts[0] || 2026;
-	const startMonth = parts[1] || 8;
-	const startDay = parts[2] || 24;
+	const startYear = parts[0] || fallbackWall.year;
+	const startMonth = parts[1] || fallbackWall.month;
+	const startDay = parts[2] || fallbackWall.day;
 
 	const shifts: DoctorShift[] = [];
 

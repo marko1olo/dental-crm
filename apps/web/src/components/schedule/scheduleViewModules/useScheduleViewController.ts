@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { z } from "zod";
-import type { Appointment, Dashboard } from "@dental/shared";
+import {
+  resolveValidIanaTimeZone,
+  todayDateKeyInTimeZone,
+  type Appointment,
+  type Dashboard,
+} from "@dental/shared";
 import {
   appointmentScheduleDraftFromAppointment as canonicalAppointmentScheduleDraftFromAppointment,
   appointmentScheduleMissingFields,
@@ -177,10 +182,13 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
     scheduleStore.setScheduleChairFilterId,
   ]);
 
+  const clinicTimezone = resolveValidIanaTimeZone(
+    effectiveDashboard?.clinicSettings?.profile?.timezone,
+    "Europe/Moscow",
+  );
   const todayScheduleDate = useCallback(() => {
-    const localNow = new Date();
-    return `${localNow.getFullYear()}-${String(localNow.getMonth() + 1).padStart(2, "0")}-${String(localNow.getDate()).padStart(2, "0")}`;
-  }, []);
+    return todayDateKeyInTimeZone(clinicTimezone);
+  }, [clinicTimezone]);
 
   const clinicToday = todayScheduleDate();
   const effectiveSortedAppointments = raw.sortedAppointments ?? logicContext?.sortedAppointments ?? [];

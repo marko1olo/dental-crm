@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import {
   extractWallTimePartsInTimeZone,
+  formatDateKeyInTimeZone,
   resolveValidIanaTimeZone,
 } from "@dental/shared";
 
@@ -27,11 +28,11 @@ export function getCurrentTimeInfo(
   nowInput?: Date,
 ) {
   const now = nowInput ?? new Date();
-  const tz = resolveValidIanaTimeZone(timezone);
+  const tz = resolveValidIanaTimeZone(timezone, "Europe/Moscow");
   const wall = extractWallTimePartsInTimeZone(now, tz);
-  const todayStr = wall?.dateKey ?? now.toISOString().slice(0, 10);
-  const nowHours = wall?.hours ?? now.getUTCHours();
-  const nowMinutes = wall?.minutes ?? now.getUTCMinutes();
+  const todayStr = wall?.dateKey ?? formatDateKeyInTimeZone(now, tz);
+  const nowHours = wall?.hours ?? 0;
+  const nowMinutes = wall?.minutes ?? 0;
 
   const isToday = !dateKey || dateKey === "today" || dateKey === todayStr;
   const currentTotalMinutes = nowHours * 60 + nowMinutes;

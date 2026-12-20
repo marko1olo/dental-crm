@@ -1,5 +1,11 @@
+import {
+	extractWallTimePartsInTimeZone,
+	resolveValidIanaTimeZone,
+	shiftCalendarDay,
+} from "@dental/shared";
 import { useCallback, useEffect, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
 import { showToast } from "../../GlobalToast";
 import {
 	deleteClipboardItem,
@@ -7,16 +13,30 @@ import {
 	pasteClipboardItem,
 } from "./clipboardApi";
 import type { ClipboardItem } from "./clipboardTypes";
-import { defaultPasteLocalValue, localValueToIso } from "./clipboardUtils";
+
+function defaultPasteLocalValue(clinicTimezone: string): string {
+	const parts = extractWallTimePartsInTimeZone(new Date(), clinicTimezone);
+	if (!parts) return "";
+	const nextHour = parts.hours + 1;
+	const dateKey = nextHour >= 24 ? shiftCalendarDay(parts.dateKey, 1) : parts.dateKey;
+	const normalizedHour = String(nextHour % 24).padStart(2, "0");
+	return `${dateKey}T${normalizedHour}:00`;
+}
 
 export function useScheduleClipboard(onPasted?: (dashboard: unknown) => void) {
 	const appLogic = useOptionalAppLogicContext();
 	const auth = appLogic?.auth;
+	const clinicTimezone = resolveValidIanaTimeZone(
+		appLogic?.dashboard?.clinicSettings?.profile?.timezone,
+		"Europe/Moscow",
+	);
 
 	const [items, setItems] = useState<ClipboardItem[]>([]);
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);
-	const [pasteStartsAt, setPasteStartsAt] = useState(defaultPasteLocalValue);
+	const [pasteStartsAt, setPasteStartsAt] = useState(() =>
+		defaultPasteLocalValue(clinicTimezone),
+	);
 	const [busyId, setBusyId] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
@@ -58,11 +78,15 @@ export function useScheduleClipboard(onPasted?: (dashboard: unknown) => void) {
 	};
 
 	const pasteItem = async (item: ClipboardItem) => {
-		const startsAtIso = localValueToIso(pasteStartsAt);
-		if (!startsAtIso) {
+		const resolvedIso = pasteStartsAt.trim()
+			? fromDateTimeLocalValue(pasteStartsAt, clinicTimezone)
+			: "";
+		const startsAtMs = resolvedIso ? Date.parse(resolvedIso) : Number.NaN;
+		if (!resolvedIso || Number.isNaN(startsAtMs)) {
 			showToast("Укажите дату и время начала приёма для вставки.", "error");
 			return;
 		}
+		const startsAtIso = new Date(startsAtMs).toISOString();
 		if (busyId) return;
 		setBusyId(item.id);
 		try {

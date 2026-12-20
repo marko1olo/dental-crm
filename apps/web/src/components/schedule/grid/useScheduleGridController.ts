@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useMemo } from "react";
 import type { Dashboard } from "@dental/shared";
 import { generateTimeSlots } from "./gridSlotMath";
@@ -86,7 +87,9 @@ export function useScheduleGridController(props: ScheduleGridProps) {
   const now = new Date();
   const todayKey = toDateTimeLocalValue(now.toISOString(), timezone).slice(0, 10);
   const isToday = dateKey === todayKey;
-  const currentHour = Number.parseInt(toDateTimeLocalValue(now.toISOString(), timezone).slice(11, 13), 10) || now.getHours();
+  const parsedHour = Number.parseInt(toDateTimeLocalValue(now.toISOString(), timezone).slice(11, 13), 10);
+  const effectiveTz = isValidIanaTimeZone(timezone) ? timezone : DEFAULT_CLINIC_TIMEZONE;
+  const currentHour = Number.isFinite(parsedHour) ? parsedHour : getClinicWallClockParts(now, effectiveTz).hour;
 
   return {
     duty,

@@ -1,6 +1,12 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import type { Dashboard } from "@dental/shared";
-import { findDoctorFreeSlots, type TimeOfDayFilter } from "@dental/shared";
+import {
+  type Dashboard,
+  findDoctorFreeSlots,
+  resolveValidIanaTimeZone,
+  shiftCalendarDay,
+  todayDateKeyInTimeZone,
+  type TimeOfDayFilter,
+} from "@dental/shared";
 import { deriveClinicWorkingHours } from "../freeSlotsModules";
 import {
   formatScheduleDayRangeLabel,
@@ -16,11 +22,6 @@ export interface UseDoctorFreeSlotsParams {
   initialChairId?: string | null | undefined;
   initialChairName?: string | null | undefined;
   drilldownNonce?: number | undefined;
-}
-
-function getLocalTodayIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 export function useDoctorFreeSlotsController({
@@ -42,13 +43,17 @@ export function useDoctorFreeSlotsController({
     return (dashboard?.clinicSettings?.chairs ?? []).filter((c) => c.active !== false);
   }, [dashboard?.clinicSettings?.chairs]);
 
+  const clinicTimezone = resolveValidIanaTimeZone(
+    dashboard?.clinicSettings?.profile?.timezone,
+    "Europe/Moscow",
+  );
   const validInitialDate = isValidIsoDateKey(initialDate) ? initialDate.trim() : null;
   const resolvedInitialChair = resolveFreeSlotsInitialChairId(
     clinicChairs,
     initialChairId,
     initialChairName,
   );
-  const todayIso = getLocalTodayIso();
+  const todayIso = todayDateKeyInTimeZone(clinicTimezone);
 
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>(initialDoctorId || "");
   const [selectedChairId, setSelectedChairId] = useState<string>(resolvedInitialChair);
@@ -92,7 +97,9 @@ export function useDoctorFreeSlotsController({
       setCustomStartDateIso(trimmedDate);
       setHorizonDays(1);
       setStartDateOffsetDays(0);
-      setActiveRangeLabel(formatScheduleDayRangeLabel(trimmedDate, getLocalTodayIso()));
+      setActiveRangeLabel(
+        formatScheduleDayRangeLabel(trimmedDate, todayDateKeyInTimeZone(clinicTimezone)),
+      );
     } else if (nonceChanged) {
       setCustomStartDateIso(null);
       setHorizonDays(7);
@@ -107,18 +114,15 @@ export function useDoctorFreeSlotsController({
     initialChairId,
     initialChairName,
     clinicChairs,
+    clinicTimezone,
   ]);
 
   const activeStartDateIso = useMemo(() => {
     if (customStartDateIso && isValidIsoDateKey(customStartDateIso)) {
       return customStartDateIso;
     }
-    const now = new Date();
-    if (startDateOffsetDays > 0) {
-      now.setDate(now.getDate() + startDateOffsetDays);
-    }
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  }, [customStartDateIso, startDateOffsetDays]);
+    return shiftCalendarDay(todayIso, Math.max(0, startDateOffsetDays));
+  }, [customStartDateIso, todayIso, startDateOffsetDays]);
 
   const workingWindow = useMemo(
     () => deriveClinicWorkingHours(dashboard, selectedDoctorId || undefined),
@@ -140,6 +144,7 @@ export function useDoctorFreeSlotsController({
       workingDays: workingWindow.workingDays,
       perDayWorkingHours: workingWindow.perDayWorkingHours,
       stepMinutes: durationMinutes <= 30 ? 15 : 30,
+      timezone: clinicTimezone,
     });
   }, [
     selectedDoctorId,
@@ -151,6 +156,7 @@ export function useDoctorFreeSlotsController({
     dashboard?.appointments,
     dashboard?.clinicSettings?.chairs,
     workingWindow,
+    clinicTimezone,
   ]);
 
   const totalSlotsCount = useMemo(() => {

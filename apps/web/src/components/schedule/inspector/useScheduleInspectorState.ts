@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Appointment, Dashboard, Patient, StaffMember } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { usePatientStore } from "../../../store/patientStore";
 import { useAppStore } from "../../../store/appStore";
 import {
@@ -81,9 +82,17 @@ export function useScheduleInspectorState(
     }
   };
 
-  const handleCopyPhone = () => {
+  const handleCopyPhone = async () => {
     if (!pPhone) return;
-    navigator.clipboard.writeText(pPhone);
+    const ok = await copyToClinicClipboard(pPhone);
+    if (!ok) {
+      showToast(
+        "Не удалось скопировать телефон — выделите и скопируйте вручную",
+        "warning",
+        3000,
+      );
+      return;
+    }
     setIsCopiedPhone(true);
     showToast(`Телефон ${pPhone} скопирован`, "success", 2000);
     setTimeout(() => setIsCopiedPhone(false), 2000);

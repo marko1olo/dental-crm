@@ -5,6 +5,7 @@ import { generateAppointmentWhatsAppMessage } from "../generateAppointmentWhatsA
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import { showRollbackToast, showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 interface Props {
 	appointment: Appointment;
@@ -42,7 +43,7 @@ export const GridAppointmentCommunicationSubmenu: React.FC<Props> = ({
 		onCloseMenu();
 	};
 
-	const handleCopySms = () => {
+	const handleCopySms = async () => {
 		const text = generateAppointmentWhatsAppMessage({
 			patientName: pName,
 			doctorName: docObj?.fullName,
@@ -53,10 +54,13 @@ export const GridAppointmentCommunicationSubmenu: React.FC<Props> = ({
 			clinicPhone: dashboard.clinicSettings?.profile?.phone,
 			treatmentReason: a.reason,
 		});
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(text);
-			showToast(`Текст напоминания для ${pName} скопирован в буфер`, "success");
-		}
+		const ok = await copyToClinicClipboard(text);
+		showToast(
+			ok
+				? `Текст напоминания для ${pName} скопирован в буфер`
+				: "Не удалось скопировать — выделите и скопируйте вручную",
+			ok ? "success" : "warning",
+		);
 		onCloseMenu();
 	};
 

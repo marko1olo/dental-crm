@@ -9,6 +9,7 @@ import type { Appointment, StaffMember, Chair } from "@dental/shared";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
   fetchAppointmentWaitlistMatchesRaw,
@@ -350,19 +351,17 @@ export function WaitlistMatchesBlock({
                       <ClipboardList size={14} />
                     )
                   }
-                  onClick={() => {
-                    if (!navigator.clipboard) return;
-                    void navigator.clipboard
-                      .writeText(offerText)
-                      .then(() => {
-                        setCopiedId(candidate.id);
-                        showToast("Текст предложения скопирован", "success");
-                      })
-                      .catch((err: unknown) => {
-                        clientLogger.warn("Waitlist offer copy failed", err, {
-                          module: "WaitlistMatchesBlock",
-                        });
-                      });
+                  onClick={async () => {
+                    const ok = await copyToClinicClipboard(offerText);
+                    if (ok) {
+                      setCopiedId(candidate.id);
+                      showToast("Текст предложения скопирован", "success");
+                    } else {
+                      showToast(
+                        "Не удалось скопировать — выделите и скопируйте вручную",
+                        "warning",
+                      );
+                    }
                   }}
                   onBlur={() => setCopiedId((prev) => (prev === candidate.id ? null : prev))}
                 />

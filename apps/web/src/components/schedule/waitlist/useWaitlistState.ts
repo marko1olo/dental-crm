@@ -13,6 +13,8 @@ import {
 import type { TargetSlotInfo, WaitlistCandidateItem, WaitlistUrgency } from "./waitlistTypes";
 import { filterWaitlistCandidates, generateWaitlistOfferMessage } from "./waitlistTypes";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 function isWaitlistCandidateItem(value: unknown): value is WaitlistCandidateItem {
   return isPlainRecord(value) && typeof value.id === "string";
@@ -209,7 +211,7 @@ export function useWaitlistState(options: UseWaitlistOptions) {
 
   // Копирование вежливого сообщения в буфер
   const handleCopyOfferMessage = useCallback(
-    (candidate: WaitlistCandidateItem) => {
+    async (candidate: WaitlistCandidateItem) => {
       const clinicName =
         readWaitlistClinicName(dashboard) ||
         "Стоматология DENTE";
@@ -220,10 +222,16 @@ export function useWaitlistState(options: UseWaitlistOptions) {
         clinicName,
       });
 
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(message);
+      const ok = await copyToClinicClipboard(message);
+      if (ok) {
         setCopiedId(candidate.id);
+        showToast("Текст предложения скопирован", "success");
         setTimeout(() => setCopiedId(null), 2500);
+      } else {
+        showToast(
+          "Не удалось скопировать — выделите и скопируйте вручную",
+          "warning",
+        );
       }
     },
     [targetSlot, dashboard],
