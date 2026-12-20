@@ -19,7 +19,7 @@ This document details the database architecture, migration mechanism, and table 
 * 🗺️ **[INDEX.md](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md)** — Central Documentation Index.
 * 📚 **[docs/README.md](file:///C:/Clinic_MVP/dental-crm/docs/README.md)** — Documentation Knowledge Hub & Specifications Gateway.
 * 🏗️ **[ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md)** — Monorepo layout, Fastify API structure, Vite Frontend, and Real-time WebSocket architecture.
-* 🛣️ **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Comprehensive Fastify API Routes Catalog (771 endpoints, 14 domains, Zod validation, RBAC, DB tables).
+* 🛣️ **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Comprehensive Fastify API Routes Catalog (`1472` `/api` routes, `1416` OpenAPI paths / `1634` ops, Zod validation, RBAC, DB tables).
 * 💳 **[BILLING_AND_FINANCE.md](file:///C:/Clinic_MVP/dental-crm/.agents/BILLING_AND_FINANCE.md)** — 54-FZ fiscal receipts, cashboxes, family shared balances, and payment idempotency.
 * ⚕️ **[CLINICAL_RULES.md](file:///C:/Clinic_MVP/dental-crm/.agents/CLINICAL_RULES.md)** — Clinical rules engine, triggers matching, prerequisite checks, and warning/blocking actions.
 * 📞 **[TELEPHONY_AND_PORTAL.md](file:///C:/Clinic_MVP/dental-crm/.agents/TELEPHONY_AND_PORTAL.md)** — Mango/Zadarma/UIS Telephony webhooks, WebSocket broadcasts, Patient Portal OTP auth, and PWA setup.
@@ -28,7 +28,9 @@ This document details the database architecture, migration mechanism, and table 
 
 ---
 
-> **Актуальный срез БД (замерен 2026-12-15, глубокий аудит, `check:migration-drift` Exit 0):** **323 таблицы** `pgTable`, **105** файлов схемы в `apps/api/src/db/schema/**/*.ts`, **5081 колонка, 49 enum**, **331 SQL** в `apps/api/drizzle/` (29 top-level + 302 в `_archive/`), последняя миграция **`0346`** (`0347` свободен). Предыдущий замер 2026-11-27 (195 табл./292 SQL) устарел и заменён этим. Транзакции RLS разделены на `withTenantReadCtx` (`READ ONLY`) и `withTenantWriteCtx` (`READ WRITE`) + фаза-1 strict DB trap (`48a091d668`); DR-бэкап `DENTETB2` (`schemaBackupRegistry.ts`) — динамический реестр с fail-fast на неклассифицированных таблицах, тенантных таблиц в реестре 310 (аудит 2026-12-15); вне FORCE RLS 8 таблиц: 7 глобальных каталогов без `organization_id` + осознанно non-RLS `public_route_index` (миграция `0316`); без `session_replication_role` в проде (аудит: 0 вызовов вне тестов/комментариев).
+<!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 schema_files=105 pg_tables=324 pg_enums=49 columns=5091 ddl_top_sql=31 ddl_archive_sql=302 ddl_total_sql=333 ddl_parsed_tables=325 ddl_max=0348 -->
+
+> **Актуальный срез БД (замерен `2026-12-20`, `npm run check:migration-drift` Exit 0):** **324 таблицы** `pgTable`, **105** файлов схемы в `apps/api/src/db/schema/**/*.ts`, **5091 колонка, 49 enum**, **333 SQL** в `apps/api/drizzle/` (`31` top-level + `302` в `_archive/`, `325` распарсенных DDL-таблиц включая `18` партиций, `0` drift), последняя миграция **`0348`** (`0348_money_check_violations.sql`, следующий свободный слот **`0349`**). Предыдущие замеры (`2026-11-27`: 195 табл./292 SQL; `2026-12-15`: 323 табл./331 SQL/`0346`) устарели и заменены этим. Транзакции RLS разделены на `withTenantReadCtx` (`READ ONLY`) и `withTenantWriteCtx` (`READ WRITE`) + strict DB trap (`DENTE_STRICT_TENANT_DB_TRAP=1`); DR-бэкап `DENTETB2` (`schemaBackupRegistry.ts`) — динамический реестр с fail-fast на неклассифицированных таблицах, тенантных таблиц в реестре 310; вне FORCE RLS 8 таблиц: 7 глобальных каталогов без `organization_id` + осознанно non-RLS `public_route_index` (миграция `0316`); без `session_replication_role` в проде (`0` вызовов вне тестов/комментариев).
 >
 > *(Историческая справка `2026-08-06` ниже сохранена для контекста эволюции PGlite -> PostgreSQL 18.4; актуальные счётчики и транзакционный слой приведены в абзаце выше.)*
 
@@ -196,7 +198,7 @@ npm run db:migrate -- --strict      # treat a changed checksum on an applied mig
     journal as proof a migration exists. The runner ignores the journal entirely — it globs
     `apps/api/drizzle/*.sql` and sorts on the leading ordinal. The `.sql` file on disk is the source of
     truth.
-*   Current state, measured 2026-12-15: **331 `.sql` files in `apps/api/drizzle` recursively (29 top-level + 302 in `_archive/`)**, **323 Drizzle tables, 49 enums, 5081 columns**, verified via `npm run check:migration-drift` Exit 0 / 0 drift (2026-11-24 замер «276/216/3011» заменён).
+*   Current state, measured `2026-12-20`: **333 `.sql` files in `apps/api/drizzle` recursively (`31` top-level + `302` in `_archive/`, head `0348_money_check_violations.sql`)**, **324 Drizzle `pgTable` definitions, 49 enums, 5091 columns** (`325` parsed DDL tables incl. `18` partitions), verified via `npm run check:migration-drift` Exit 0 / 0 drift.
 *   The SQL splitter is the thing that used to break a clean rollout. `statementsOf()` in
     `apps/api/src/scripts/migrate.ts` once cut files on bare `;`, ignoring comments and dollar quoting,
     which detonated on any migration containing a `DO $$ … $$` block or a semicolon inside a comment.
@@ -206,7 +208,7 @@ npm run db:migrate -- --strict      # treat a changed checksum on an applied mig
     marker; only the `--no-transaction` path goes through the general splitter.
 *   **A migration is complete only as `.sql` + ledger entry + proof against the database**
     (`.agents/AGENTS.md` §8b). Run `db:migrate:check` before `db:migrate`, and quote both.
-*   Ledger state 2026-11-24: `_dente_migrations` tracks all 276 migrations applied to the live PostgreSQL 18 `dental_crm` database. Parity confirmed 100% synchronized via `npm run check:migration-drift`.
+*   Ledger state `2026-12-20`: `_dente_migrations` tracks the canonical baseline (`0000`) plus incremental migrations up to **`0348`** (`31` top-level `.sql` files in `apps/api/drizzle/`, `302` archived). Bilateral schema/DDL parity confirmed 100% synchronized via `npm run check:migration-drift` (Exit 0, `0` drift).
 
 ### Seeding / reset
 ```bash
@@ -246,11 +248,11 @@ npm run db:reset-seed               # npx tsx apps/api/src/scripts/migrateStateT
 
 ## 📋 Core Table Registry & Modular Domain Schema (`apps/api/src/db/schema/`)
 
-> Re-measured 2026-12-15 via `npm run check:migration-drift` (Exit 0) + `rg 'pgTable\('`:  
+> Re-measured `2026-12-20` via `npm run check:migration-drift` (Exit 0) + AST/regex count of `pgTable(`:
 > `apps/api/src/db/schema.ts` is a proxy re-exporting `apps/api/src/db/schema/index.ts`.
-> The schema lives in 105 source files in `apps/api/src/db/schema/`, declaring **323 `pgTable`** definitions, 49 enums, and 5081 columns, fully synchronized with the 324 DDL tables in `apps/api/drizzle/` (331 `.sql` files incl. `_archive/`, last `0346`) without drift. (2026-11-24 замер «216/3011/276» заменён.)
+> The schema lives in **105** source files in `apps/api/src/db/schema/`, declaring **324 `pgTable`** definitions, **49** enums, and **5091** columns, fully synchronized with the **325** parsed DDL tables (incl. 18 partitions) in `apps/api/drizzle/` (**333** `.sql` files: `31` top-level + `302` in `_archive/`, last **`0348`**) without drift.
 >
-> For the complete HTTP endpoint mapping to these tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** (1422 paths / 1654 ops по OpenAPI, замер 2026-12-15; доменная таблица каталога историческая).
+> For the complete HTTP endpoint mapping to these tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** (`1472` `/api` routes via `check:route-callers`, `1416` OpenAPI paths / `1634` ops, verified via `npm run check:openapi`).
 
 ### 🧩 Domain Schema Modules (`apps/api/src/db/schema/*.ts`)
 1. **`auth.ts`** (6 tables): `organizations`, `clinics`, `users`, `userInvitations`, `portalOtpCodes`, `clinicWorkflows`.
@@ -429,5 +431,5 @@ that ships without them is a tenant leak, and 0160 is the receipt for what that 
    * Приоритет кассовых счетов клиники: строгое сопоставление эквайрингового безналичного счета (`type: "cashless"`) перед страховыми счетами ДМС (`type: "dms"`), исключая ошибочное зачисление оплат картой на счета страховых компаний.
    * Error Hardening RFC 7807: несуществующий инвойс возвращает структурированный JSON `404 Not Found` (`InvoiceNotFound`) с нулевой утечкой стектрейсов и внутренних путей файловой системы хоста.
 6. Infra RLS & AEAD Backup Hardening (`infraP1SecurityAndRlsProof.test.ts`, `autoBackupVaultRunner.test.mjs`):
-   * `workspaceProfileHandlers` и `omnichannelBots/triageModules/triageConversationsQuery.ts` переведены с прямых неконтекстных вызовов `db.select()` на `withTenantReadCtx`/`withTenantWriteCtx` (верифицировано под `DENTE_STRICT_TENANT_DB_TRAP=1` против `FORCE ROW LEVEL SECURITY`).
+   * `workspaceProfileHandlers` и `omnichannelBots/triageModules/triageConversationsQuery.ts` переведены с прямых неконтекстных вызовов `db.select()` на `withTenantReadCtx`/`withTenantWriteCtx` (проверено под `DENTE_STRICT_TENANT_DB_TRAP=1` против `FORCE ROW LEVEL SECURITY`).
    * Кластерный `pgDumpClusterBackup.ts` и десктопный `autoBackupVaultRunner.cjs` используют AEAD `aes-256-gcm` с 12-байтным IV и 16-байтным `AuthTag` (с fail-closed отказом при отсутствии `CLINIC_ENCRYPTION_KEY`).

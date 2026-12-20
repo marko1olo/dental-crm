@@ -60,15 +60,20 @@
 
 | Ситуация | Инструмент | Запрещено вместо него |
 |---|---|---|
-| `>=2` независимых команд (гейты, `git`, тесты) | `run_checks` (`outputMode: "compact"`, `<=45 с`) | серия `run_command` по одной |
-| `>=2` поисков (текст/regex/glob/fuzzy/read-only `git`) | `batch_search` (сначала `files_with_matches` / `count`) | `Get-ChildItem -Recurse \| Select-String` вслепую |
-| Разведка файла `>300` строк или `>=3` незнакомых файлов | `quick_outline` → `read_slices` → полный `read_file` редактируемого | чтение «по 50 строк» |
-| `>=2` правок в одном или нескольких файлах | `apply_edits` (`bestEffort: true` при `>=3` файлах, `verify` `<=45 с`) | цепочка одиночных правок |
+| `>=2` независимых команд (гейты, `git`, тесты; до `12`, `concurrency: 1..8`) | `run_checks` (`outputMode: "compact"` по умолчанию, `"full"` только для exit-0 warning; `failFast: true`, **failure-first overflow**, `CI=1`, `<=45 с` / общий `150 с`; сброс: `set "CI=" && <cmd>` / `$env:CI=''` / `CI= <cmd>`) | серия `run_command` по одной или 1 команда в `run_checks` |
+| `>=2` поисков (до `20`: текст/regex/`symbol`/`related`/glob/fuzzy/read-only `git`) | `batch_search` (сначала `files_with_matches` / `count`; `enclosing: true` вместо высокого `contextLines <=20`; `multiline`, `sortBy:"mtime"`, автоскип lockfiles/`*.min.*`/`*.map`, `.gitignore`/`.ignore`/`.rgignore`, `<=8.8 KB`) | `Get-ChildItem -Recurse \| Select-String` вслепую |
+| Разведка файла `>300` строк или `>=3` незнакомых файлов | `quick_outline` (`mode: "skeleton"` для сигнатур, `5–8` файлов, макс. `40`; **общий outline-кэш**) → `read_slices` (`symbols: ["path::sym,Cls.m"]`, `<=120`L) → полный `read_file` редактируемого | чтение «по 50 строк» или `read_slices >150`L |
+| `>=2` правок (до `50` файлов) или правка + `verify` | `apply_edits` (без `startLine`/`endLine` на уникальных блоках — авто-дрейф `<=50`L; `bestEffort: true` при `>=3` файлах + диагностика табов `→`; `diff: true` `+-2`L, `dryRun`, `verify <=45 с` с line-1 `[VERIFY ...]`; граница `cwd`, stale-snapshot guard, UTF-8 only) | цепочка одиночных правок или запись в Plan Mode |
 | Перед удалением «сироты» / созданием «нового» модуля (2FP) | `codebase-memory` `search_graph` (`max_degree: 0` — сироты; `name_pattern` — клоны) + `batch_search` | создание дубля без поиска |
 | Правка экспорта, сигнатуры, `packages/shared` | `codebase-memory` `trace_path` (`direction: "inbound"`, `depth: 2`) | правка «на авось» |
 | Дифф `>=5` файлов перед коммитом | `codebase-memory` `detect_changes` (+ `get_architecture` при смене слоя) | коммит без анализа радиуса |
 
-Ограничения: не запускать два `batch_search`/`run_command` параллельно в одном ходе; `search_code`, `get_file_outline`, `get_code_snippet` из `codebase-memory` запрещены (для текста и одного файла — `agy-fast`/`read_file`); HTTP-вызовы (`fetch`) граф не видит — их ищут через `batch_search`. Индекс обновлять при устаревании: `index_repository` (`mode: "fast"`, `async: true`).
+Ограничения и детали:
+- Не запускать два `batch_search`/`run_command` параллельно в одном ходе; `search_code`, `get_file_outline`, `get_code_snippet` из `codebase-memory` запрещены (для текста и одного файла — `agy-fast`/`read_file`); HTTP-вызовы (`fetch`) граф не видит — их ищут через `batch_search`. Индекс обновлять при устаревании: `index_repository` (`mode: "fast"`, `async: true`).
+- **Переполнение `8,800 B` (Spill-файлы):** полный необрезанный вывод `run_checks`/`apply_edits(verify)`/`batch_search` автоматически сохраняется в `C:\Users\Admin\.gemini\cache\agy-fast\spills\` (`2 MiB`/файл, FIFO `20`, строка `Full output saved:` в конце) — **читай его через `read_file`**, не перезапускай команду! При `ENOENT` сам предлагает ближайшие пути.
+- **Read-only `git` в `batch_search`:** `status`, `diff`, `log`, `show`, `branch`, `rev-parse`, `ls-files`, `ls-tree`, `blame`, `shortlog`, `describe`, `tag --list`, `remote -v`, `grep`, `rev-list`, `cat-file`. Движок: `AGY_FAST_SEARCH_ENGINE=auto|rg|node`, BOM UTF-16 на чтение в `quick_outline`/`read_slices`.
+- **Границы `apply_edits`:** по умолчанию блокирует запись вне `cwd` (вкл. `../`, symlink-побеги, `.git/`; отключается `AGY_FAST_ALLOW_OUTSIDE_CWD=1`), отвергает не-UTF-8 и самоперекрывающиеся цели, сохраняет CRLF/BOM/права; при порче вложенных аргументов хостом — fallback на `edit_file`/`write_file`. Не пишет inline diff-карточки `edit_file` (Git diff работает).
+- **Медиа и лимит правил:** при контексте `>=150k` — бан `read_file(*.png)` (осмотр только через лёгкого текстового критика). В Antigravity файлы правил обрезаются свыше **`24,000 B`** (`doctor --json` проверяет).
 
 ### MCP (основная сессия L1)
 
@@ -85,20 +90,32 @@ codebase-memory → detect_changes { project }        # радиус влиян�
 ### CLI (воркеры без MCP, скрипты)
 
 ```powershell
-# agy-fast: пакет гейтов одной командой (по умолчанию --compact)
-node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli check "npm run check:encoding" "npm run check:diff" "npm run check:migration-drift" --timeout 45
+# agy-fast: пакет гейтов одной командой (по умолчанию --compact; --fail-fast обрывает на первом сбое)
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli check --compact --fail-fast "npm run check:encoding" "npm run check:diff" "npm run check:migration-drift" --timeout 45
 
-# agy-fast: поиск, outline, пакет правок из JSON-файла
-node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli search --text "routeFactories" --path apps/api/src/core --output-mode files_with_matches
-node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli outline apps/api/src/core/routeFactories.ts
-node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli edit --best-effort --from-file <scratch>/edits.json
+# agy-fast: поиск (symbol/related/enclosing), skeleton-outline, срез символа/диапазона (позиционно!)
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli search --text "routeFactories" --path apps/api/src/core --enclosing --output-mode files_with_matches
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli search --symbol "defineTenantMutation" --related "apps/api/src/core/routeFactories.ts" --git "status --short"
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli outline --skeleton apps/api/src/core/routeFactories.ts
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli slice apps/api/src/core/routeFactories.ts::defineTenantMutation,runReadTx
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli slice apps/api/src/core/routeFactories.ts:1-80
+
+# agy-fast: inline edit, пакет правок из файла и безопасный --json-b64 для PowerShell 5.1
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli edit --path apps/web/src/a.ts --old "v1" --new "v2" --diff
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli edit --best-effort --diff --from-file <scratch>/edits.json
+$b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"commands":["npm run check:encoding","npm run check:diff"],"outputMode":"compact","failFast":true}'))
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs" --cli check --json-b64 $b64
+
+# Диагностика плагина и генератор краткого брифа для роя
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/scripts/install.mjs" doctor --json
+node "C:/Users/Admin/.gemini/config/plugins/agy-fast/scripts/install.mjs" swarm-brief
 
 # codebase-memory: граф из shell (JSON-аргументы — как у MCP-инструмента)
 codebase-memory-mcp cli --quiet search_graph '{"project":"C-Clinic_MVP-dental-crm","name_pattern":"defineTenantMutation","limit":3}'
 codebase-memory-mcp cli --quiet trace_path  '{"project":"C-Clinic_MVP-dental-crm","function_name":"formatKopecksToRub","direction":"inbound","depth":1}'
 ```
 
-> В PowerShell 5.1 внутренние кавычки JSON экранируются как `\"`; при сложных аргументах кладите JSON в файл в `scratch/` и передавайте `--from-file` (agy-fast).
+> В PowerShell 5.1 используйте `--json-b64 <base64>` (универсально безопасно для кавычек и кириллицы) либо кладите JSON в `scratch/` и передавайте `--from-file` (для `agy-fast`). Позиционные срезы в `--cli slice` — `path:start-end` или `path::sym1,sym2` (не `--lineRanges`; код выхода считается до обрезки вывода). В `--cli search` модификаторы ДО запроса действуют только на него, ПОСЛЕ — на все; один `--path` на скоуп; алиасы `--query`/`-q`, `--paths`.
 
 ---
 

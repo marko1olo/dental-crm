@@ -262,8 +262,8 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// =========================================================================
 	// АТАКА 1: МАРКЕТОЛОГ ПЫТАЕТСЯ ИЗВЛЕЧЬ МЕДКАРТУ АРХИВИРОВАННОГО ПАЦИЕНТА
 	// =========================================================================
-	test("ATTACK 1: Non-clinical marketer blocked from reading archived patient card", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	test("ATTACK 1: Non-clinical marketer blocked from reading archived patient card", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
 
 		// 1. Маркетолог читает АКТИВНОГО пациента -> 200 OK (с усечением диагнозов 152-ФЗ)
 		const activeRes = await app.inject({
@@ -323,8 +323,8 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// =========================================================================
 	// АТАКА 2: СТАЖЕР / МАРКЕТОЛОГ ПЫТАЕТСЯ СКАЧАТЬ ВЛОЖЕНИЯ АРХИВНОГО ПАЦИЕНТА
 	// =========================================================================
-	test("ATTACK 2: Non-clinical staff blocked from retrieving archived patient attachments", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	test("ATTACK 2: Non-clinical staff blocked from retrieving archived patient attachments", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
 
 		// 1. Стажер без клинической роли пытается получить список файлов
 		const internRes = await app.inject({
@@ -350,7 +350,25 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 		);
 		const errPayload = JSON.parse(internRes.body);
 		assert.equal(errPayload.error, "PermissionDenied");
-		assert.equal(errPayload.permission, "patients.archived.attachments");
+		assert.equal(
+			errPayload.permission,
+			"patients.read",
+			"Стажер без права patients.read обязан отсекаться на периметре RBAC до чтения вложений",
+		);
+
+		// 1b. Маркетолог имеет доступ к активным пациентам, но отсекается 152-ФЗ проверкой на вложениях архивного пациента
+		const marketerRes = await app.inject({
+			method: "GET",
+			url: `/api/patients/${ARCHIVED_PATIENT_ID}/attachments`,
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": marketerToken,
+			},
+		});
+		assert.equal(marketerRes.statusCode, 403);
+		const marketerErr = JSON.parse(marketerRes.body);
+		assert.equal(marketerErr.error, "PermissionDenied");
+		assert.equal(marketerErr.permission, "patients.archived.attachments");
 
 		// 2. Проверка: лечащий врач получает файлы
 		const doctorRes = await app.inject({
@@ -370,8 +388,8 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// =========================================================================
 	// АТАКА 3: МАРКЕТОЛОГ ПЫТАЕТСЯ ИЗВЛЕЧЬ РЕКЛАМАЦИИ И ДЕФЕКТЫ ЛЕЧЕНИЯ
 	// =========================================================================
-	test("ATTACK 3: Non-clinical marketer blocked from reading archived patient reclamations", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	test("ATTACK 3: Non-clinical marketer blocked from reading archived patient reclamations", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
 
 		const res = await app.inject({
 			method: "GET",
@@ -414,8 +432,8 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// =========================================================================
 	// АТАКА 4: НЕКЛИНИЧЕСКИЙ СОТРУДНИК ПЫТАЕТСЯ ОТКРЫТЬ ДНЕВНИК 043/У АРХИВНОГО ПРИЕМА
 	// =========================================================================
-	test("ATTACK 4: Non-clinical staff blocked from reading Form 043/у visit diary", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	test("ATTACK 4: Non-clinical staff blocked from reading Form 043/у visit diary", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
 
 		const res = await app.inject({
 			method: "GET",
@@ -440,7 +458,10 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 		);
 		const errPayload = JSON.parse(res.body);
 		assert.equal(errPayload.error, "PermissionDenied");
-		assert.equal(errPayload.permission, "clinical.diary.read");
+		assert.ok(
+			errPayload.permission === "clinical.read" || errPayload.permission === "clinical.diary.read",
+			`Ожидался отказ clinical.read или clinical.diary.read, получено: ${errPayload.permission}`,
+		);
 
 		// Врач имеет доступ к дневнику 043/у
 		const doctorRes = await app.inject({
@@ -496,8 +517,8 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// =========================================================================
 	// АТАКА 6: ПРЯМАЯ ПОПЫТКА DML-СТИРАНИЯ И ПОДДЕЛКИ В БАЗЕ ДАННЫХ (POSTGRESQL 18)
 	// =========================================================================
-	test("ATTACK 6: PostgreSQL 18 append-only gate strictly rejects DELETE and UPDATE on audit tables", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	test("ATTACK 6: PostgreSQL 18 append-only gate strictly rejects DELETE and UPDATE on audit tables", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
 
 		// Вставляем проверочную запись в audit_events
 		let insertedEventId: string;

@@ -31,10 +31,35 @@ const repoRoot = resolve(__dirname, "..");
 
 const ALLOWED_EXTS = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".md"]);
 const SKIP_DIRS = new Set(["node_modules", "dist", ".vite", ".git", "__tests__", "tests", "scratch", "_archive"]);
-const SKIP_FILE_RE = /\.(?:test|spec)\.[jt]sx?$/i;
+const SKIP_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/i;
 const DOC_ALLOW_BAD_EXAMPLES_RE = /(?:dente-editorial-copy|AI_ASSISTANT_RULES|PROMT_DOLBEZHKI|SYSTEMIC_ROT_RATCHET|COMMANDS_AND_TESTS|MANDATE\.md|dente_doc_radar\.md|check-copy-slop)/i;
 const LEGAL_CONTRACT_FILE_RE = /(?:ContractSheet|contractLegalClauses|contractTextGenerator|contractSheet|ActWarrantyBox|PersonalDataSheet|TaxCertificate|ConsentSheet)/i;
-const SYSTEM_PROMPT_META_FILE_RE = /(?:systemPromptBuilder|toolDispatcher)\.ts$/i;
+const SYSTEM_PROMPT_META_FILE_RE = /(?:systemPromptBuilder|toolDispatcher|clinicalCognitiveCore)\.ts$/i;
+const AI_EVAL_META_FILE_RE = /\/ai\/eval\//i;
+const API_ROUTE_FILE_RE = /^apps\/api\/src\/routes\//i;
+
+const HIDDEN_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF]/g;
+const MIXED_SCRIPT_WORD_RE = /(?:[А-Яа-яЁё][A-Za-z]|[A-Za-z][А-Яа-яЁё])/;
+const CYRILLIC_LOOKALIKE_RE = /[aeopcxymkhbtAEOPCXMKHBT]/;
+
+function normalizeHiddenChars(text) {
+	return text.replace(HIDDEN_CHARS_RE, "");
+}
+
+function hasScriptHomoglyphBypass(text) {
+	const words = text.split(/[\s.,;:!?()[\]{}«»"'/—–-]+/);
+	for (const w of words) {
+		if (w.length < 3 || !MIXED_SCRIPT_WORD_RE.test(w)) continue;
+		// Allow math/clinical variable subscripts like Kср, Iотд (1 uppercase Latin var + 1-3 lowercase Cyrillic chars)
+		if (/^[A-Z][а-яё]{1,3}$/.test(w)) continue;
+		const cyrCount = (w.match(/[А-Яа-яЁё]/g) || []).length;
+		const latMatches = w.match(/[A-Za-z]/g) || [];
+		if (cyrCount >= 2 && latMatches.length >= 1 && latMatches.every((ch) => CYRILLIC_LOOKALIKE_RE.test(ch))) {
+			return true;
+		}
+	}
+	return false;
+}
 
 export const COPY_RULES = [
 	{
@@ -58,8 +83,9 @@ export const COPY_RULES = [
 	{
 		id: "hostile_patient_tone",
 		severity: "error",
-		re: /(?:уважаемый\s+(?:клиент|пациент|пользователь)!|вы\s+не\s+явились\s+на\s+назначенный\s+при[её]м|вы\s+допустили\s+ошибку\s+при\s+заполнении|просроченная\s+задолженность,\s*просим\s+срочно)/i,
-		fix: "Говори спокойно и уважительно на равных, без угроз, упрёков и надменного тона.",
+		// Use (?![а-яё]) because JS \b does not treat Cyrillic letters as word chars!
+		re: /(?:уважаемый\s+(?:клиент|пациент|пользователь)(?![а-яё])|вы\s+не\s+явились\s+на\s+назначенный\s+при[её]м|вы\s+допустили\s+ошибку\s+при\s+заполнении|просроченная\s+задолженность,\s*просим\s+срочно)/i,
+		fix: "Говори спокойно и уважительно на равных, без угроз, упрёков, штампа «Уважаемый пациент» и надменного тона.",
 	},
 	{
 		id: "raw_tech_error_leak",
@@ -75,7 +101,7 @@ export const COPY_RULES = [
 		allowAscii: true,
 		// Case-sensitive for ReAct/BiDi/SOAP/LLM/RAG/UUID so "React Query" and identifiers never false-positive!
 		// Bare "API" is intentionally NOT matched so Meta Cloud API / Telegram HTTP API setup screens stay clean.
-		re: /(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])ПСО(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+клик(?![а-яё]))/,
+		re: /(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])ПСО(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+(?:клик|тап)(?![а-яё]))/,
 		fix: "Убери шифр/дев-жаргон из видимого UI («Кассовый чек», «Дневник приёма», «Предстерилизационная очистка», «Ассистент», «Диктовка готова»).",
 	},
 	{
@@ -124,8 +150,50 @@ export const COPY_RULES = [
 		id: "empty_superlative_or_cliche",
 		severity: "warn",
 		// Note: "под ключ" intentionally ALLOWED in dental pricing bundles ("Имплантат под ключ" = honest all-inclusive price)
-		re: /(?:динамично\s+развивающ(?:аяся|ейся)|высококвалифицированн(?:ые|ых)\s+специалист|индивидуальный\s+подход\s+к\s+каждому|уникальн(?:ое|ый|ые)\s+(?:предложение|решение|оборудование)|передов(?:ое|ым|ых)\s+оборудовани|команда\s+профессионалов|широкий\s+спектр)/i,
-		fix: "Замени пустую оценку конкретным фактом, числом, материалом или сценарием.",
+		re: /(?:динамично\s+развивающ(?:аяся|ейся)|высококвалифицированн(?:ые|ых)\s+специалист|индивидуальный\s+подход(?:\s+к\s+каждому)?|уникальн(?:ое|ый|ые)\s+(?:предложение|решение|оборудование)|передов(?:ое|ым|ых)\s+оборудовани|команда\s+профессионалов|широкий\s+спектр|высококачественн[а-яё]+|максимально\s+эффективн[а-яё]+|целиком\s+и\s+полностью|сплошь\s+и\s+рядом|на\s+любой\s+вкус|верой\s+и\s+правдой|успешно\s+(?:сохран|выполн|отправл|загруж|обновл|создан|удал[её]н|заверш[её]н)[а-яё]*)/i,
+		fix: "Замени пустую оценку или «успешно» конкретным фактом, числом, материалом или результатом («Сохранили карту»).",
+	},
+	{
+		id: "dishonest_medical_promise",
+		severity: "error",
+		scope: "ui",
+		// Exclude legitimate 100% warranty *discount* accounting labels ("100% Гарантия врача" = 0 ₽ rework discount, "по 100% гарантии (0 ₽)")
+		re: /(?:абсолютно\s+безболезнен[а-яё]*|100\s*%\s*гаранти[яию](?!\s*(?:врача|\/|\s*\(0\s*₽\)))|гарантируем\s+100\s*%|полностью\s+безопасн[а-яё]+\s+для\s+всех|без\s+противопоказаний)/i,
+		fix: "По медэтике и закону о рекламе нельзя обещать 100% гарантию или абсолютную безболезненность — опиши метод и реальные ощущения.",
+	},
+	{
+		id: "smarty_jargon",
+		severity: "warn",
+		// Note: legal medical term "информированное согласие" (ИДС) is excluded via negative lookahead
+		re: /(?<![а-яё])(?:верифициров[а-яё]+|иницииров[а-яё]+|инновационн[а-яё]+|функционир(?:ует|уют|овать|ование)|пролонгир[а-яё]+|минимизир[а-яё]+|редуцир[а-яё]+|ликвидир[а-яё]+|модифицир[а-яё]+|делегир[а-яё]+|генерир(?:ует|овать)|информирова(?:ть|л[аи]?|ни[еяю]|в)(?![а-яё])|детализированн[а-яё]+|перманентн[а-яё]+|демонстрир[а-яё]+|сигнализир[а-яё]+|фигурир[а-яё]+|эскалаци[яиюе]|нивелиров[а-яё]+)(?![а-яё])/i,
+		fix: "Замени заумное слово простым русским («проверить», «начать», «новый», «работать», «продлить», «снизить», «удалить», «изменить», «создать», «сообщить», «подробный»).",
+	},
+	{
+		id: "filler_intro",
+		severity: "warn",
+		re: /(?<![а-яё])(?:честно\s+говоря|по\s+правде\s+сказать|если\s+честно|признаться,|мягко\s+говоря|грубо\s+говоря|собственно\s+говоря|строго\s+говоря|проще\s+говоря|другими\s+словами|иначе\s+говоря|к\s+слову,|между\s+прочим|как\s+говорится|как\s+водится|по\s+определению|без\s+сомнения|несомненно|бесспорно|разумеется|само\s+собой|ясное\s+дело|к\s+сожалению|к\s+несчастью|к\s+огорчению|по\s+сути,|в\s+сущности|в\s+принципе|на\s+самом\s+деле|так\s+вот|что\s+называется)(?![а-яё])/i,
+		fix: "Удали вводную конструкцию-паразит или фальшивую оговорку («честно говоря», «к сожалению», «в принципе») — говори сразу по делу.",
+	},
+	{
+		id: "reason_before_essence",
+		severity: "warn",
+		scope: "ui",
+		re: /^\s*(?:на\s+основании\s+|в\s+соответствии\s+с\s+|в\s+целях\s+|с\s+целью\s+|в\s+связи\s+с\s+)/i,
+		fix: "По «Пиши, сокращай» начинай с сути («Осмотр перенесли» / «Нужно согласие»), а причину или норму ставь в конец предложения.",
+	},
+	{
+		id: "vague_error_or_dead_end",
+		severity: "warn",
+		scope: "ui",
+		re: /(?:^что-то\s+пошло\s+не\s+так[.!]*$|^произошла\s+ошибка[.!]*$|^неизвестная\s+ошибка[.!]*$|^ошибка\s+сервера[.!]*$|(?<![а-яё])попробуйте\s+позже(?![а-яё])|^обратитесь\s+к\s+администратору[.!]*$)/i,
+		fix: "Пиши по «деятельной заботе»: что не вышло, сохранились ли данные и какое конкретное действие сделать (или добавь кнопку «Повторить»).",
+	},
+	{
+		id: "script_homoglyph_bypass",
+		severity: "error",
+		allowAscii: true,
+		re: /(?!)/,
+		fix: "Обнаружена подмена кириллических букв латинскими двойниками (a/e/o/p/c/x/...) — верни чистую кириллицу.",
 	},
 ];
 
@@ -139,13 +207,16 @@ const VISIBLE_ATTRS = new Set([
 const VISIBLE_PROP_KEYS = new Set([
 	"title", "subtitle", "label", "description", "helperText", "error",
 	"errorMessage", "successMessage", "message", "emptyText", "emptyDescription",
-	"confirmLabel", "actionLabel", "cancelLabel", "placeholder", "tooltip",
-	"hint", "caption", "warning", "fallbackMessage", "patientFriendlyExplanation",
-	"text", "body", "heading",
+	"emptyTitle", "emptySubtitle", "confirmLabel", "actionLabel", "cancelLabel",
+	"ctaLabel", "buttonLabel", "placeholder", "tooltip", "hint", "caption",
+	"warning", "fallbackMessage", "patientFriendlyExplanation", "toastMessage",
+	"notificationText", "advice", "recommendation", "text", "body", "heading",
+	"titleRu", "subtitleRu", "labelRu", "descriptionRu", "summaryRu", "messageRu",
+	"warningRu", "errorRu", "headingRu", "remediationHintRu", "shortLabelRu",
 ]);
 
-const USER_CALL_RE = /(?:toast|showToast|notify|alert|confirm|setError|setMessage|reply\.send)/i;
-const USER_CONST_NAME_RE = /(?:TITLE|LABEL|MESSAGE|MSG|ERROR_TEXT|EMPTY_TEXT|SUBTITLE|PLACEHOLDER|TOOLTIP|HINT|WARNING|CTA|CAPTION)$/i;
+const USER_CALL_RE = /(?:toast|showToast|showError|showWarning|showInfo|notify|alert|confirm|setError|setErrorMsg|setMessage|setStatusMsg|setNoticeMessage|setActionError|setBanner|setWarning|setHint|setSagaError|setMarkingError|reply(?:\.[a-z]+\([^)]*\))?\.send)/i;
+const USER_CONST_NAME_RE = /(?:TITLE|LABEL|MESSAGE|MSG|ERROR_TEXT|EMPTY_TEXT|SUBTITLE|PLACEHOLDER|TOOLTIP|HINT|WARNING|CTA|CAPTION|RU|TEXT|PROMPT|COPY|NOTICE|BANNER|DESC|DESCRIPTION)$/i;
 const LOGGER_CALL_RE = /(?:console\.(?:log|warn|error|info|debug)|logger\.|clientLogger\.|request\.log\.|fastify\.log\.)/i;
 const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error)/i;
 
@@ -188,6 +259,9 @@ export function scanUiAst(relPath, content) {
 	const isScriptTool = /^scripts\//.test(norm);
 	const isLegal = LEGAL_CONTRACT_FILE_RE.test(norm);
 	const isMetaPrompt = SYSTEM_PROMPT_META_FILE_RE.test(norm);
+	const isApiRoute = API_ROUTE_FILE_RE.test(norm);
+	const isSharedSchemaOrStorage = /^packages\/shared\/src\/(?:clinical|storage)\//.test(norm);
+	if (AI_EVAL_META_FILE_RE.test(norm)) return [];
 	const isJsx = norm.endsWith(".tsx") || norm.endsWith(".jsx");
 	const kind = norm.endsWith(".jsx")
 		? ts.ScriptKind.JSX
@@ -202,9 +276,25 @@ export function scanUiAst(relPath, content) {
 	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
 
 	const checkText = (text, pos, allowExactShort = false) => {
-		const clean = text.replace(/\s+/g, " ").trim();
+		const rawClean = text.replace(/\s+/g, " ").trim();
+		const clean = normalizeHiddenChars(rawClean);
 		if (clean.length < 2) return;
 		if (!allowExactShort && clean.length < 4) return;
+		if (hasScriptHomoglyphBypass(clean)) {
+			const line = lineOf(pos);
+			const key = `${norm}:${line}:script_homoglyph_bypass`;
+			if (!seen.has(key)) {
+				seen.add(key);
+				findings.push({
+					file: norm,
+					line,
+					rule: "script_homoglyph_bypass",
+					severity: "error",
+					snippet: clean.slice(0, 140),
+					fix: "Обнаружена подмена кириллических букв латинскими двойниками — верни чистую кириллицу.",
+				});
+			}
+		}
 		if (!/[А-Яа-яЁё]/.test(clean) && !RAW_TECH_RE.test(clean)) return;
 		for (const rule of COPY_RULES) {
 			if (!/[А-Яа-яЁё]/.test(clean) && !rule.allowAscii && rule.id !== "raw_tech_error_leak") continue;
@@ -212,7 +302,10 @@ export function scanUiAst(relPath, content) {
 			if (isLegal && (rule.id === "bureaucratic_chancery" || rule.id === "demon_word_and_filler" || rule.id === "passive_bureaucracy" || rule.id === "verbal_noun_chain")) {
 				continue;
 			}
-			if (isMetaPrompt && rule.id === "hostile_patient_tone") continue;
+			if (isMetaPrompt && (rule.id === "hostile_patient_tone" || rule.id === "ai_sycophancy")) continue;
+			// API routes and shared Zod/storage helpers legitimately mention UUID / indexeddb as technical keys; still enforce real UI leaks and Russian prose slop.
+			if ((isApiRoute || isSharedSchemaOrStorage) && rule.id === "extra_ui_jargon_or_code" && !/(?:1\s+(?:клик|тап)|SOAP|3-[Tt]ier|Celeron-Ready|modeFit|ПСО|043-1\/[уУ]|003\/[уУ])/.test(clean)) continue;
+			if (rule.id === "dishonest_medical_promise" && /\(0\s*₽\)/.test(clean)) continue;
 			if (rule.id === "weak_button_or_empty_state" && !allowExactShort) continue;
 			if (rule.re.test(clean)) {
 				const line = lineOf(pos);
@@ -255,7 +348,8 @@ export function scanUiAst(relPath, content) {
 				const isUserCall = ts.isCallExpression(p) && USER_CALL_RE.test(p.expression.getText());
 				const isVisProp = ts.isPropertyAssignment(p) && VISIBLE_PROP_KEYS.has(p.name.getText().replace(/['"]/g, ""));
 				const isJsxExpr = isJsx && ts.isJsxExpression(p);
-				if (isUserCall || isVisProp || isJsxExpr) {
+				const isJoinMessage = ts.isArrayLiteralExpression(p) && p.parent && ts.isPropertyAccessExpression(p.parent) && p.parent.name.text === "join";
+				if (isUserCall || isVisProp || isJsxExpr || isJoinMessage) {
 					const joined = [node.head.text, ...node.templateSpans.map((s) => ` … ${s.literal.text}`)].join("");
 					checkText(joined, node.getStart(), false);
 				}
@@ -273,6 +367,25 @@ export function scanUiAst(relPath, content) {
 				}
 			} else if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name) && USER_CONST_NAME_RE.test(p.name.text)) {
 				checkText(node.text, node.getStart(), true);
+			} else if (ts.isParameter(p) && p.initializer === node) {
+				// Catch default parameter strings like badgeText = "Кликните сюда"
+				checkText(node.text, node.getStart(), true);
+			} else if (ts.isBinaryExpression(p) && (p.operatorToken.kind === ts.SyntaxKind.BarBarToken || p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)) {
+				// Catch fallbacks like: const firstName = x || "Уважаемый пациент" or x ?? "Нет данных"
+				checkText(node.text, node.getStart(), true);
+			} else if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+				// Catch split string concatenation like "Провести" + " оплату"
+				let expr = p;
+				while (expr.parent && ts.isBinaryExpression(expr.parent) && expr.parent.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+					expr = expr.parent;
+				}
+				if (expr === p) {
+					const parts = collectExprStrings(expr).map((item) => item.text);
+					if (parts.length > 1) checkText(parts.join(""), expr.getStart(), false);
+				}
+			} else if (ts.isArrayLiteralExpression(p) && p.parent && ts.isPropertyAccessExpression(p.parent) && p.parent.name.text === "join") {
+				// Catch message arrays like [`Здравствуйте!`, `в 1 тап:`].join("\n")
+				checkText(node.text, node.getStart(), false);
 			} else if (isInsideLoggerOrNewError(node)) {
 				// skip console.* / logger / new Error developer messages
 			} else if (ts.isCallExpression(p)) {
@@ -385,6 +498,11 @@ function main() {
 		files = [
 			...collectFiles(join(repoRoot, "apps", "web", "src")),
 			...collectFiles(join(repoRoot, "apps", "api", "src", "ai")),
+			...collectFiles(join(repoRoot, "apps", "api", "src", "routes")),
+			...collectFiles(join(repoRoot, "apps", "api", "src", "services", "messaging")),
+			...collectFiles(join(repoRoot, "apps", "api", "src", "services", "telegram")),
+			...collectFiles(join(repoRoot, "apps", "api", "src", "documents", "templates")),
+			...collectFiles(join(repoRoot, "packages", "shared", "src")),
 		];
 	} else {
 		files = getGitFiles(["diff", "--name-only", "HEAD", "--diff-filter=ACMR"]);
@@ -411,7 +529,7 @@ function main() {
 		console.log(`  ... и ещё ${filtered.length - (listRule ? 120 : 40)} срабатываний. Используй --list <rule>.`);
 	}
 
-	if (isAll && !isStrict) return;
+	if (isAll && !isStrict && errors.length === 0) return;
 	if (errors.length > 0 || (isStrict && warns.length > 0)) {
 		process.exit(1);
 	}

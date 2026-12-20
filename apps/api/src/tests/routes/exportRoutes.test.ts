@@ -194,7 +194,7 @@ describe("DEF-EXP-02: /api/export/{patients,leads} CSV BOM, Formula Safety, bala
 				organizationId: ORG_BULK,
 				fullName: `Пациент Батч ${i + 1}`,
 				phone: `+7999000${String(i).padStart(4, "0")}`,
-				status: "active",
+				status: "active" as const,
 				createdAt: new Date(baseTs + i * 1000),
 			}));
 			await tx.insert(patients).values(bulkPatients);

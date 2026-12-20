@@ -4,6 +4,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { generateUuidV7 } from "@dental/shared";
 import pg from "pg";
@@ -248,8 +249,8 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 		}
 	});
 
-	test("Clean PG18 DB bootstrapped via runMigrations() matches live pg_catalog with ZERO lost objects + working partitions/hash-chain/DR", async (t) => {
-		if (!dbAvailable) return t.skip("PostgreSQL is unavailable");
+	test("Clean PG18 DB bootstrapped via runMigrations() matches live pg_catalog with ZERO lost objects + working partitions/hash-chain/DR", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 must be available for ROT-014 migration squash tests");
 
 		const files = readMigrationFiles();
 		assert.ok(files.length >= 1, "Expected at least 1 active SQL migration in apps/api/drizzle");
@@ -506,8 +507,8 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 		}
 	});
 
-	test("Upgrade simulation DB (with 0001..0314 or stale 0000 checksum in _dente_migrations) passes runMigrations() idempotently without re-running DDL", async (t) => {
-		if (!dbAvailable) return t.skip("PostgreSQL is unavailable");
+	test("Upgrade simulation DB (with 0001..0314 or stale 0000 checksum in _dente_migrations) passes runMigrations() idempotently without re-running DDL", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 must be available for ROT-014 migration squash tests");
 
 		const upgradeDbName = `dente_rot014_upgrade_${process.pid}_${Date.now()}`;
 		createdTempDbs.push(upgradeDbName);
@@ -546,7 +547,9 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 		const baselineOnlyDir = path.join(tempDir, "baseline-only-migrations");
 		await fsp.mkdir(baselineOnlyDir, { recursive: true });
 		const sourceBaselinePath = path.resolve(
-			process.cwd(),
+			path.dirname(fileURLToPath(import.meta.url)),
+			"..",
+			"..",
 			"drizzle",
 			CANONICAL_BASELINE_FILE,
 		);
@@ -617,8 +620,8 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 		}
 	});
 
-	test("DR Compatibility: squashed archive head (0000_canonical_baseline.sql) is rejected by outdated #0308 DB BEFORE BEGIN", async (t) => {
-		if (!dbAvailable) return t.skip("PostgreSQL is unavailable");
+	test("DR Compatibility: squashed archive head (0000_canonical_baseline.sql) is rejected by outdated #0308 DB BEFORE BEGIN", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 must be available for ROT-014 migration squash tests");
 
 		const oldDbName = `dente_rot014_old308_${process.pid}_${Date.now()}`;
 		createdTempDbs.push(oldDbName);

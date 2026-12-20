@@ -1,6 +1,8 @@
 # 🗺️ Frontend Views & UI Interaction Map (DENTE CRM)
 
 
+<!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 app_views=16 primary_views=15 broken_paths=0 -->
+
 > 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Портал Документации (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Канонический статус: Этот документ является исчерпывающим реестром всех представлений, экранов, шторок, модальных окон и студий веб-клиента DENTE (`apps/web/src/`). Он служит обязательной архитектурной картой для разработчиков и субагентов при разработке интерфейса, предотвращая дублирование компонентов, появление «слепых зон» и нарушение 3-уровневой структуры.
 >
@@ -20,7 +22,7 @@
 > 🎯 ДО БОЛЬШИХ СЕТЕВЫХ КЛИНИК НАМ ЕЩЁ РАСТИ И РАСТИ!
 > 
 > Наш главный пользователь прямо сейчас — соло-врач на аренде кресла (ИП, самозанятый) и небольшая клиника на 1–3 кресла.
-> 1. Все 14 представлений и шторки проектируются так, чтобы соло-врач мог моментально оформить визит, принять оплату по 54-ФЗ без ввода ИНН физлица, распечатать чистые бланки 043/у и списать анестетики в 1 клик без ассистента и лишнего штата.
+> 1. Все **16 представлений `AppView`** (`15 PrimaryWorkspaceView`) и шторки проектируются так, чтобы соло-врач мог моментально оформить визит, принять оплату по 54-ФЗ без ввода ИНН физлица, распечатать чистые бланки медкарты приёма и списать расходники без ассистента и лишнего штата.
 > 2. Сетевые модули (многофилиальный выбор, тяжелые корпоративные аудиты) закладываются по закону отсутствия тупиков (Zero Dead-Ends), но никогда не создают визуального шума для соло-врача.
 
 ---
@@ -40,17 +42,17 @@
 | `finance` | `#finance` | Касса 54-ФЗ и финансы | Кассир / Управляющий | [`views/financeView/index.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/views/financeView/index.tsx) |
 | `analytics` | `#analytics` | Аналитика и отчёты | Главврач / Владелец | [`pages/analyticsDashboard/AnalyticsDashboardView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/analyticsDashboard/AnalyticsDashboardView.tsx) |
 | `communications` | `#communications` | Омниканальный чат | Администратор / Колл-центр | [`CommunicationsView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/CommunicationsView.tsx) |
-| `inventory` | `#inventory` | Склад и СанПиН | Медсестра / Завхоз | [`components/InventoryView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/InventoryView.tsx) |
-| `scanner` | `#scanner` | Стерилизация (НЕ документ-сканер; ⚠️ хеш `#scanner` сейчас резолвится в imaging — открытый P1 S2-01 аудита 2026-12-15) | Медсестра ЦСО / Регистратор | [`ScannerView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ScannerView.tsx) (`routeUtils.ts:49` scanner = «Стерилизация») |
+| `inventory` | `#inventory` | Склад и СанПиН (`PrimaryWorkspaceView: warehouse`) | Медсестра / Завхоз | [`components/InventoryView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/InventoryView.tsx) |
+| `scanner` | `#scanner` | Стерилизация (журналы очистки, автоклава, отходов; `ROT-028` ✅ `warehouse/sterilization`) | Медсестра ЦСО / Регистратор | [`ScannerView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ScannerView.tsx) ([`routeUtils.ts:49`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/utils/routeUtils.ts#L49)) |
 | `leads` | `#leads` | Воронка обращений CRM | Маркетолог / Куратор | [`components/leads/LeadsKanbanView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/leads/LeadsKanbanView.tsx) |
 | `settings` | `#settings` | Настройки и справочники | Системный администратор | [`SettingsView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/SettingsView.tsx) |
-| `marketing` | `#marketing` | Маркетинг и лояльность (⚠️ хеш сейчас уходит в analytics/subTab marketing; MarketingView жив при currentView=marketing — P1 S2-01) | Маркетолог | [`MarketingView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/MarketingView.tsx) |
-| `pipeline` (`treatment_plans`) | `#treatment-plans` | Планы лечения и пайплайн (**добавлено 2026-12-15: отсутствовало в карте**) | Врач / Куратор | `routeResolver.ts:115-123,749-750` -> AppView pipeline; `BusinessOperationsViewRouter.tsx` |
-| `lab` | `#lab` | Зуботехническая лаборатория (**добавлено 2026-12-15: отсутствовало в карте**) | Врач-ортопед / ЗТЛ | `routeResolver.ts:138-146` -> AppView lab (`routeUtils.ts:23`) |
-| `pricelist` | `#pricelist` | Прейскурант услуг (**добавлено 2026-12-15: отсутствовало в карте**) | Администратор | `routeResolver.ts:204-208` -> Primary pricelist / settings prices |
-| *portal* | *(modal/pwa)* | Портал саморегистрации (⚠️ контур шире модалки: public_portal + aux_display) | Пациент | [`components/portal/selfCheckin/MobileSelfCheckinModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/MobileSelfCheckinModal.tsx) + `routeResolver.ts:664-744` (booking/consent_sign/patient_portal, aux cbct_direct/cbct_tuner/reception_board/patient_kiosk) |
+| `marketing` | `#marketing` | Маркетинг и лояльность (`ROT-028` ✅ `#marketing` → `MarketingView`, аналитика → `#analytics/marketing`) | Маркетолог | [`MarketingView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/MarketingView.tsx) |
+| `pipeline` (`treatment_plans`) | `#treatment-plans` | Планы лечения и воронка координатора (`AppView: pipeline`) | Врач / Куратор | [`pages/coordinator/TreatmentPipeline.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/coordinator/TreatmentPipeline.tsx) ([`ManagementViewRouter.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/appLayout/viewRouterModules/ManagementViewRouter.tsx)) |
+| `lab` | `#lab` | Зуботехническая лаборатория (`AppView: lab`) | Врач-ортопед / ЗТЛ | [`pages/LabOrdersPage.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/LabOrdersPage.tsx) ([`ManagementViewRouter.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/appLayout/viewRouterModules/ManagementViewRouter.tsx)) |
+| `pricelist` *(PrimaryWorkspaceView)* | `#pricelist` | Прейскурант услуг (`PrimaryWorkspaceView: pricelist` → раздел цен настроек / студия прайса) | Администратор | [`components/catalog/PricelistStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/catalog/PricelistStudioModal.tsx) + [`routeResolver.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/router/routeResolver.ts) |
+| *portal* | *(public_portal / aux_display)* | Портал саморегистрации, кабинет пациента и публичная запись | Пациент | [`components/portal/selfCheckin/MobileSelfCheckinModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/MobileSelfCheckinModal.tsx), [`components/portal/patientCabinet/PatientCabinetModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/patientCabinet/PatientCabinetModal.tsx), [`pages/PublicBookingPage.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/PublicBookingPage.tsx) |
 
-> **Сверка 2026-12-15 (глубокий аудит):** код — **15 PrimaryWorkspaceView** (`workspaceRoutes.ts:8-23`) + **16 AppView** (`routeUtils.ts:11-28`); прежняя таблица «14+portal» правила `FinanceView.tsx`/`pages/AnalyticsDashboardView.tsx` не существовали. `inventory` в карте = Primary `warehouse`. Полный аудит: `scratch/audit-2026-12-15/REPORT-FINAL.md` (S2-01/S2-02).
+> **Сверка `2026-12-20` (живой код + машинный гейт `docsDriftAndMasterCardsGate.test.ts`):** в коде ровно **16 `AppView`** ([`apps/web/src/utils/routeUtils.ts:11-30`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/utils/routeUtils.ts#L11-L30): `shift`, `schedule`, `patients`, `pipeline`, `imaging`, `visit`, `documents`, `finance`, `analytics`, `communications`, `inventory`, `lab`, `scanner`, `leads`, `settings`, `marketing`) и **15 `PrimaryWorkspaceView`** ([`packages/shared/src/navigation/workspaceRoutes.ts:8-23`](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/navigation/workspaceRoutes.ts#L8-L23)); маршрутизация разведена по 4 роутерам (`ClinicalViewRouter`, `AdministrativeViewRouter`, `ManagementViewRouter`, `BusinessOperationsViewRouter`); все `apps/web/src/**` пути в этом файле сверены через `fs.existsSync` (`0` битых ссылок).
 
 ---
 
@@ -68,7 +70,7 @@
   - macOS Hover HUD (150ms): Всплывающая карточка поверх слота без сдвига верстки (телефон, подтверждение звонка, задолженность, комментарий, аллергии).
   - QuickBookingDrawer ([`QuickBookingDrawer.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/schedule/QuickBookingDrawer.tsx)): Выкатная шторка быстрой записи на 420px. Ввод номера телефона, поиск пациента, выбор услуги за 2 клика.
   - DayConfirmationsPanel ([`DayConfirmationsPanel.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/schedule/DayConfirmationsPanel.tsx)): Выкатной список утреннего обзвона и подтверждений через WhatsApp/SMS.
-  - WaitlistDrawer ([`WaitlistDrawer.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/schedule/WaitlistDrawer.tsx)): Лист ожидания освободившихся окон.
+  - WaitlistDrawer ([`WaitlistDrawer.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/schedule/waitlist/WaitlistDrawer.tsx)): Лист ожидания освободившихся окон.
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
   - DoctorCalendarSyncModal ([`DoctorCalendarSyncModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/schedule/DoctorCalendarSyncModal.tsx)): Настройка синхронизации с внешними календарями Google/Яндекс по iCal/CalDAV.
   - SlotConflictModal ([`SlotConflictModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/schedule/SlotConflictModal.tsx)): Разрешение сложных коллизий при одновременном бронировании кресел.
@@ -93,12 +95,12 @@
   - Кнопка «Соматически здоров / Норма» (1 клик заполняет все стандартные поля нормы).
   - Красные флаги противопоказаний и лекарственных аллергий — всегда на виду в верхней панели.
 - 🟡 Tier 2 (Warm Context / 1 клик / Аккордеоны):
-  - VisitSoapTemplatesModal ([`VisitSoapTemplatesModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/visit/VisitSoapTemplatesModal.tsx)): Всплывающий выбор клинических шаблонов 043/у по МКБ-10.
-  - AnesthesiaAspirationJournalModal ([`AnesthesiaAspirationJournalModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/visit/anesthesia/AnesthesiaAspirationJournalModal.tsx)): Калькулятор безопасной дозы анестетика по весу пациента с фиксацией аспирационной пробы.
+  - ClinicalProtocolsCatalogModal ([`ClinicalProtocolsCatalogModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/visit/clinicalCatalog/ClinicalProtocolsCatalogModal.tsx)): Всплывающий выбор клинических протоколов и шаблонов приёма по МКБ-10.
+  - AnesthesiaStudioModal ([`AnesthesiaStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/anesthesia/AnesthesiaStudioModal.tsx), [`ChairsideAnesthesiaQuickBar.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/anesthesia/ChairsideAnesthesiaQuickBar.tsx)): Быстрая фиксация анестезии у кресла и журнал проведённой анестезии.
   - ClinicalRulePanel ([`ClinicalRulePanel.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ClinicalRulePanel.tsx)): Предупреждения движка клинических правил (несовместимость материалов, пропущенные обязательные снимки).
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
-  - EgiszRemdSigningModal ([`EgiszRemdSigningModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/egisz/EgiszRemdSigningModal.tsx)): Формирование медицинского документа CDA R3 и подписание личной УКЭП врача через плагин КриптоПро.
-  - PrescriptionPrintModal ([`PrescriptionPrintModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/prescriptions/PrescriptionPrintModal.tsx)): Генерация и печать рецептурных бланков 107-1/у и 148-1/у-88 с QR-кодами.
+  - EgiszRemdHubModal ([`EgiszRemdHubModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/egisz/EgiszRemdHubModal.tsx)): Формирование медицинского документа CDA R3 и подписание личной УКЭП врача через плагин КриптоПро.
+  - PrescriptionPrintModal ([`PrescriptionPrintModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/prescriptions/PrescriptionPrintModal.tsx)): Генерация и печать рецептурных бланков с QR-кодами.
 
 ### Защита от палок в колёса (Mandate 8e)
 - Никаких disabled кнопок: Кнопка «Завершить приём» активна всегда. Недопустимо блокировать завершение визита из-за незаполненной температуры или пульса.
@@ -114,18 +116,17 @@
 
 ### 3-Уровневая декомпозиция
 - 🟢 Tier 1 (Hot Path / 0 кликов):
-  - Доминантная интерактивная векторная формула ([`ToothChart.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/ToothChart.tsx), [`AnatomicalSvgOdontogram.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/AnatomicalSvgOdontogram.tsx)).
+  - Доминантная интерактивная векторная и 3D-гибрид формула ([`ToothChart.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/ToothChart.tsx), [`WheelerToothArch.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/WheelerToothArch.tsx)).
   - Компактный тулбар высотой 32–36px ([`OdontogramToolbar.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/OdontogramToolbar.tsx)) с палитрой быстрых состояний: Кариес, Пульпит, Пломба, Коронка, Удален, Имплант.
-  - Быстрая смена состояния зуба в 1 клик без модальных окон.
+  - Быстрая смена состояния зуба без модальных окон.
   - Живой расчет стоимости лечения в правом нижнем углу ([`OdontogramLiveInvoice.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/OdontogramLiveInvoice.tsx)).
 - 🟡 Tier 2 (Warm Context / 1 клик / Радиальное меню):
   - ToothRadialMenu ([`ToothRadialMenu.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/ToothRadialMenu.tsx)): Радиальное контекстное меню вокруг зуба с тач-таргетами $\ge 44\times 44\text{px}$ для работы в перчатках.
-  - EndoCanalMeasurementDrawer ([`EndoCanalMeasurementDrawer.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/EndoCanalMeasurementDrawer.tsx)): Выкатная шторка фиксации длины каналов по апекслокатору (МВ1, МВ2, ДВ, Н) и мастер-файлов.
   - ToothHistoryChronicle ([`ToothHistoryChronicle.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/ToothHistoryChronicle.tsx)): Хронологическая лента истории вмешательств по конкретному зубу.
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
   - PerioStudioModal ([`PerioStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/perio/PerioStudioModal.tsx)): Полноэкранная периодонтограмма (глубина карманов в 6 точках, кровоточивость BOP, подвижность, рецессия).
   - PediatricMixedDentitionModal ([`PediatricMixedDentitionModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/PediatricMixedDentitionModal.tsx)): Кабинет смешанного прикуса (молочные зубы, резорбция корней, кариограмма).
-  - EndoCanalLogModal ([`EndoCanalLogModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/EndoCanalLogModal.tsx)): Полный протокол эндодонтического лечения с рентген-контролем обтурации.
+  - EndodonticStudioModal ([`EndodonticStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/endo/EndodonticStudioModal.tsx)): Полная эндодонтическая студия (длины каналов по апекслокатору, мастер-файлы, протокол обтурации).
 
 ### Защита от палок в колёса (Mandate 8e)
 - Анатомическая точность: Пульпа физиологически красная (`#ef4444`), каналы резцов и клыков непрерывны до верхушки апекса.
@@ -133,24 +134,23 @@
 
 ---
 
-## 4. ПЛАНЫ ЛЕЧЕНИЯ И СМЕТЫ (`TreatmentPlanModule`)
+## 4. ПЛАНЫ ЛЕЧЕНИЯ И СМЕТЫ (`#treatment-plans` / `TreatmentPlanStudioModal`)
 
 ### Назначение и оператор
 Формирование комплексных планов лечения, сравнение альтернатив (Эконом / Оптимум / Премиум), презентация пациенту у кресла и подписание.
 
 ### 3-Уровневая декомпозиция
 - 🟢 Tier 1 (Hot Path / 0 кликов):
-  - Модуль планов лечения ([`TreatmentPlanModule.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/TreatmentPlanModule.tsx)).
-  - Поэтапная дорожная карта визитов ([`TreatmentPlanPhased4StageView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/TreatmentPlanPhased4StageView.tsx)).
-  - Итоговая сумма по этапам с расчетом 13% налогового вычета НДФЛ на лету.
+  - Воронка планов лечения координатора ([`TreatmentPipeline.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/coordinator/TreatmentPipeline.tsx)) и студия плана ([`TreatmentPlanStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/TreatmentPlanStudioModal.tsx)).
+  - Поэтапная дорожная карта визитов и тарифов ([`StudioTiersAndStagesTab.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/studioTabs/StudioTiersAndStagesTab.tsx)) с расчетом 13% налогового вычета НДФЛ на лету.
 - 🟡 Tier 2 (Warm Context / 1 клик / Сегментный контроль):
-  - **3-Tier Comparison** ([`TreatmentPlan3TierComparison.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/TreatmentPlan3TierComparison.tsx)): Нативный Segmented Control `[ Базовый | ★ Оптимальный | Премиум ]` вместо 2500px скролла на мобильных устройствах и планшетах.
-  - ClinicalBundlesPanel ([`ClinicalBundlesPanel.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/ClinicalBundlesPanel.tsx)): Пакетное добавление услуг по клиническим протоколам (например, «Имплантация под ключ»).
-  - CuratorPlanAssignmentModal ([`CuratorPlanAssignmentModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/CuratorPlanAssignmentModal.tsx)): Назначение ответственного куратора плана.
+  - Сравнение вариантов `[ Базовый | ★ Оптимальный | Премиум ]` внутри [`StudioTiersAndStagesTab.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/studioTabs/StudioTiersAndStagesTab.tsx) на нативном Segmented Control для мобильных и планшетов.
+  - StudioClinicalBundlesTab ([`StudioClinicalBundlesTab.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/studioTabs/StudioClinicalBundlesTab.tsx)): Пакетное добавление услуг по клиническим комплексам (например, «Имплантация под ключ»).
+  - StudioCuratorAssignmentTab ([`StudioCuratorAssignmentTab.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/studioTabs/StudioCuratorAssignmentTab.tsx)): Назначение ответственного куратора плана.
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
-  - TreatmentPlanPresenterModal ([`TreatmentPlanPresenterModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/TreatmentPlanPresenterModal.tsx)): Режим презентации плана на отдельном мониторе пациента (чистый вид без служебных себестоимостей и микро-расходников).
+  - Печатная форма A4 для презентации пациенту ([`TreatmentPlanSheet.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/documents/professionalA4/TreatmentPlanSheet.tsx)): чистый вид без служебных себестоимостей и микро-расходников.
   - TreatmentPlanSignatureModal ([`TreatmentPlanSignatureModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/TreatmentPlanSignatureModal.tsx)): Графическое подписание плана стилусом или на планшете с генерацией юридического договора.
-  - StagePaymentPlanModal ([`StagePaymentPlanModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/stagePayment/StagePaymentPlanModal.tsx)): График траншевых платежей и внутренней беспроцентной рассрочки клиники.
+  - StudioInstallmentTab ([`StudioInstallmentTab.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/studioTabs/StudioInstallmentTab.tsx)): График траншевых платежей и внутренней беспроцентной рассрочки клиники.
 
 ### Защита от палок в колёса (Mandate 8e)
 - План старше 30 дней не блокирует лечение: Истечение срока действия предварительной сметы не запрещает оказание услуг или создание нарядов зуботехнической лаборатории.
@@ -169,12 +169,12 @@
   - Вкладка обзора пациента ([`PatientOverviewTab.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/PatientOverviewTab.tsx)): ключевая информация, баланс, алерты, статус куратора.
   - Цветовой бейдж риска неявки ([`PatientNoShowRisk.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/PatientNoShowRisk.tsx)).
 - 🟡 Tier 2 (Warm Context / 1 клик / Виджеты):
-  - PatientFamilyCard ([`PatientFamilyCard.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/PatientFamilyCard.tsx)): Просмотр членов семьи и распределение средств семейного кошелька.
+  - PatientFamilyAndInsuranceWidget ([`PatientFamilyAndInsuranceWidget.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/PatientFamilyAndInsuranceWidget.tsx)): Просмотр членов семьи, полисов ДМС и распределение средств семейного кошелька.
   - PatientCommunicationTimelineWidget ([`PatientCommunicationTimelineWidget.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/PatientCommunicationTimelineWidget.tsx)): Единая хронологическая лента звонков, SMS, сообщений WhatsApp и посещений.
-  - PatientWhatsappSendPanel ([`PatientWhatsappSendPanel.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/PatientWhatsappSendPanel.tsx)): Быстрая отправка напоминания или плана в мессенджер в 1 клик.
+  - PatientWhatsappSendPanel ([`PatientWhatsappSendPanel.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/PatientWhatsappSendPanel.tsx)): Быстрая отправка напоминания или плана в мессенджер.
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
   - PatientCreationModal ([`PatientCreationModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/PatientCreationModal.tsx)): Форма первичной регистрации с автопроверкой дубликатов по номеру телефона и СНИЛС.
-  - PatientBranchTransferModal ([`PatientBranchTransferModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/transfer/PatientBranchTransferModal.tsx)): Перевод карты пациента между филиалами сети с миграцией истории и баланса.
+  - PatientCardModal ([`PatientCardModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/PatientCardModal.tsx)): Полная карточка пациента с историей визитов, балансом, документами и маршрутизацией между филиалами.
 
 ### Защита от палок в колёса (Mandate 8e)
 - Создание пациента без бюрократии: Достаточно ввести ФИО и телефон — паспортные данные и СНИЛС могут быть дополнены позже при подписании договора.
@@ -189,19 +189,19 @@
 
 ### 3-Уровневая декомпозиция
 - 🟢 Tier 1 (Hot Path / 0 кликов):
-  - Общий финансовый дашборд ([`FinanceView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/FinanceView.tsx)).
-  - Виджет статуса кассовой смены ([`CashShiftWidget.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/CashShiftWidget.tsx)): выручка за день, баланс наличности, статус фискального накопителя.
+  - Общий финансовый дашборд ([`views/financeView/index.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/views/financeView/index.tsx)).
+  - Секция статуса кассовой смены ([`CashRegisterShiftSection.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/cashbox/studioModules/CashRegisterShiftSection.tsx)): выручка за день, баланс наличности, статус фискального накопителя.
   - Мгновенная кнопка «Оплатить приём» с автоматическим переносом суммы из закрытого визита.
 - 🟡 Tier 2 (Warm Context / 1 клик / Кассовые шторки):
-  - FastCheckoutModal ([`FastCheckoutModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/payments/checkout/FastCheckoutModal.tsx)): Быстрый расчет пациента в 1 клик (комбинированная оплата: нал + карта + аванс).
-  - FamilyWalletModal ([`FamilyWalletModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/FamilyWalletModal.tsx)): Списание с семейного баланса с защитой от двойного списания (Idempotency Key).
-  - SberPosTerminalModal ([`SberPosTerminalModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/SberPosTerminalModal.tsx)): Интеграция с банковским терминалом Сбербанк (протокол TTK).
+  - CashRegisterStudioModal ([`CashRegisterStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/cashbox/CashRegisterStudioModal.tsx), [`CashRegisterCheckoutSection.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/cashbox/studioModules/CashRegisterCheckoutSection.tsx)): Единая кассовая студия (комбинированная оплата: нал + карта + СБП + аванс + эквайринг).
+  - FamilyWalletModal ([`FamilyWalletModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/patients/family/FamilyWalletModal.tsx)): Списание с семейного баланса с защитой от двойного списания (`Idempotency-Key`).
+  - BankInstallmentQrModal ([`BankInstallmentQrModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/payments/BankInstallmentQrModal.tsx)): Банковская рассрочка и QR-эквайринг.
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
-  - CashReceiptModal ([`CashReceiptModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/CashReceiptModal.tsx)): Ручное управление чеками, коррекция, возврат прихода, отправка электронного чека в ОФД по SMS/Email.
-  - ShiftCloseZReportModal ([`ShiftCloseZReportModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/fiscal/ShiftCloseZReportModal.tsx)): Закрытие кассовой смены с печатью Z-отчёта и сверкой итогов эквайринга.
-  - TaxDeductionCertificateModal ([`TaxDeductionCertificateModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/TaxDeductionCertificateModal.tsx)): Формирование официальной справки об оплате медицинских услуг для налогового вычета (форма ФНС КНД 1151156, код услуги 1 или 2).
-  - DoctorPayrollModal ([`DoctorPayrollModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/payroll/DoctorPayrollModal.tsx)): Расчёт сдельной зарплаты врачей за вычетом себестоимости материалов и лаборатории (форма Т-51 / Т-13).
-  - Billing1CExportModal ([`Billing1CExportModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/Billing1CExportModal.tsx)): Выгрузка проводок в 1С:Бухгалтерия через стандарт CommerceML 2.09.
+  - CashReceiptPrintModal ([`CashReceiptPrintModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/CashReceiptPrintModal.tsx)): Печать и просмотр кассовых чеков, коррекция, возврат прихода, отправка электронного чека в ОФД.
+  - CashShiftClosingModal ([`CashShiftClosingModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/shift/CashShiftClosingModal.tsx)): Закрытие кассовой смены с печатью Z-отчёта и сверкой итогов эквайринга (SSOT).
+  - FinanceTaxDeductionCard ([`FinanceTaxDeductionCard.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/FinanceTaxDeductionCard.tsx)): Формирование официальной справки об оплате медицинских услуг для налогового вычета (форма ФНС КНД 1151156, код услуги 1 или 2).
+  - DoctorPayrollStudioModal ([`DoctorPayrollStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/payroll/DoctorPayrollStudioModal.tsx)): Расчёт сдельной зарплаты врачей (IDENT-модель: `salary_price_kopecks`, 3 модели скидок, аренда кресла, перенос долга).
+  - Billing1CExportModal ([`Billing1CExportModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/Billing1CExportModal.tsx)): Выгрузка проводок в 1С:Бухгалтерия через стандарт CommerceML / EnterpriseData.
 
 ### Защита от палок в колёса (Mandate 8e)
 - Запрет требования ИНН с физлиц: По закону 54-ФЗ ИНН обязателен только юрлицам. Касса никогда не требует ИНН у обычных пациентов.
@@ -220,8 +220,8 @@
   - Таблица остатков по кабинетам с цветовой индикацией критического минимума (🔴 кончается).
   - Быстрое списание расходников по штрихкоду сканером.
 - 🟡 Tier 2 (Warm Context / 1 клик / Складские шторки):
-  - ProcedureMaterialDeductionModal ([`ProcedureMaterialDeductionModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/ProcedureMaterialDeductionModal.tsx)): Автоматическое списание материалов по техкарте выполненной услуги.
-  - NurseCarpuleDisposalModal ([`NurseCarpuleDisposalModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/warehouse/NurseCarpuleDisposalModal.tsx)): Экспресс-списание препаратов и медотходов в 1 клик.
+  - ConsumablesBatchWriteoffModal ([`ConsumablesBatchWriteoffModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/ConsumablesBatchWriteoffModal.tsx)): Пакетное списание материалов по техкарте выполненной услуги.
+  - SeniorNurseDisposalActModal ([`SeniorNurseDisposalActModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/mdlp/SeniorNurseDisposalActModal.tsx)): Пакетное списание препаратов и оформление акта утилизации медотходов.
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
   - WarehouseInventoryAuditModal ([`WarehouseInventoryAuditModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/WarehouseInventoryAuditModal.tsx)): Проведение инвентаризации с фиксацией излишков и недостач.
   - MaterialBomsSettingsPanel ([`MaterialBomsSettingsPanel.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/MaterialBomsSettingsPanel.tsx)): Конструктор технологических карт (Bill of Materials) на стоматологические услуги.
@@ -241,10 +241,10 @@
 - 🟢 Tier 1 (Hot Path / 0 кликов):
   - Дефолтный стерильный лоток по регламенту клиники (Мандат 8v: инструменты стерильны по умолчанию, 0 задержек на приёме).
 - 🟡 Tier 2 (Warm Context / 1 клик / Карточка цикла):
-  - AutoclaveCycleModal ([`AutoclaveCycleModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/autoclave/AutoclaveCycleModal.tsx)): Запуск цикла автоклавирования с выбором режима ($134^\circ\text{C}$ / $121^\circ\text{C}$) и фиксацией химических индикаторов.
+  - SterilizationBatchCycleModal ([`SterilizationBatchCycleModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/SterilizationBatchCycleModal.tsx)): Пакетный запуск цикла автоклавирования с выбором режима ($134^\circ\text{C}$ / $121^\circ\text{C}$) и фиксацией химических индикаторов.
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
-  - SterilizationStudioModal ([`SterilizationStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sterilization/SterilizationStudioModal.tsx), [`SterilizationJournalModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sterilization/SterilizationJournalModal.tsx)): Электронный журнал СанПиН 3.3686-21 с экспортом для Роспотребнадзора.
-  - KraftBarcodeLabelSheet ([`KraftBarcodeLabelSheet.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/autoclave/KraftBarcodeLabelSheet.tsx)): Пакетная печать самоклеящихся этикеток для партий стерилизации.
+  - SanPinSterilizationJournal ([`SanPinSterilizationJournal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/SanPinSterilizationJournal.tsx), [`RetroactiveSanpinBatchModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/RetroactiveSanpinBatchModal.tsx)): Электронный журнал автоклавирования и пакетное заполнение журналов смены.
+  - Модуль этикеток партий стерилизации ([`kraftBarcodeMath.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/sanpin/kraftBarcodeMath.ts)): Пакетная печать этикеток для партий стерилизации.
 
 ---
 
@@ -255,15 +255,15 @@
 
 ### 3-Уровневая декомпозиция
 - 🟢 Tier 1 (Hot Path / 0 кликов):
-  - Быстрая галерея снимков пациента ([`ImagingView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ImagingView.tsx), [`RadiologyStudyList.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/RadiologyStudyList.tsx)).
-  - Дропзона медицинских DICOM-файлов ([`MedicalRadiologyDropzone.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/MedicalRadiologyDropzone.tsx)).
+  - Быстрая галерея снимков пациента ([`ImagingView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ImagingView.tsx), [`RadiologyStudiesArchive.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/archive/RadiologyStudiesArchive.tsx)).
+  - Дропзона и менеджер импорта медицинских DICOM-файлов ([`DicomImportManagerModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/imaging/DicomImportManagerModal.tsx), [`DicomViewerModalDropzone.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/imaging/dicomViewerModal/DicomViewerModalDropzone.tsx)).
   - Панель фильтров RVG ([`RvgFiltersToolbar.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/RvgFiltersToolbar.tsx)): инверсия, резкость, контрастность, зум.
 - 🟡 Tier 2 (Warm Context / 1 клик / Экспресс-окна):
-  - DirectRvgCaptureModal ([`DirectRvgCaptureModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/DirectRvgCaptureModal.tsx)): Прямой захват кадра с USB-визиографа (TWAIN/DirectShow) за $< 50\text{ms}$.
+  - DirectRvgCaptureModal ([`DirectRvgCaptureModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/DirectRvgCaptureModal.tsx)): Прямой захват кадра с USB-визиографа (TWAIN/DirectShow).
   - HotFolderIntakeModal ([`HotFolderIntakeModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/HotFolderIntakeModal.tsx)): Автоматический захват входящих снимков из сетевой папки томографа.
 - 🔵 Tier 3 (Cold Backoffice / Специализированная 3D Студия):
   - CbctMprImplantStudioModal ([`CbctMprImplantStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/CbctMprImplantStudioModal.tsx)): Полноэкранная станция мультипланарной реконструкции (аксиальный, сагиттальный, корональный срезы, панорамный реформат, трассировка нижнечелюстного нерва, измерение плотности кости в единицах Хаунсфилда по Мишу).
-  - ImplantCrossSectionPlanner ([`ImplantCrossSectionPlanner.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/ImplantCrossSectionPlanner.tsx)): Виртуальное позиционирование имплантатов с проверкой зон безопасности (2мм до канала нерва).
+  - ImplantCrossSectionGrid ([`ImplantCrossSectionGrid.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/mpr/workspaces/implant/ImplantCrossSectionGrid.tsx)): Виртуальное позиционирование имплантатов с проверкой зон безопасности (2мм до канала нерва).
 
 ### Защита от палок в колёса (Mandate 8e)
 - Снимок визиографа открывается мгновенно (<50ms): Никаких задержек и подвисаний. ИИ-анализ запускается строго по отдельной кнопке по желанию врача.
@@ -282,9 +282,9 @@
   - 1-клик печать бланка.
 - 🟡 Tier 2 (Warm Context / 1 клик / Подписание):
   - Печать договора с нулевой суммой ([`TreatmentPlanContractPrint.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/TreatmentPlanContractPrint.tsx)).
-  - Акт выполненных работ по номенклатуре 804н ([`TreatmentPlanCompletedActPrint.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/TreatmentPlanCompletedActPrint.tsx)).
+  - Акт выполненных работ ([`TreatmentPlanCompletedActPrint.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/treatment-plans/completedActPrint/TreatmentPlanCompletedActPrint.tsx)).
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
-  - EgiszCdaExportModal ([`EgiszCdaExportModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/egisz/EgiszCdaExportModal.tsx)): Генерация валидного XML CDA R3 с валидацией схем Минздрава РФ.
+  - EgiszCertificatesHubModal ([`EgiszCertificatesHubModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/egisz/EgiszCertificatesHubModal.tsx)) и выписка из медкарты ([`MedicalRecordExtractDrawer.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/egisz/MedicalRecordExtractDrawer.tsx)): Генерация валидного XML CDA R3, управление УКЭП и выдача выписок.
   - AuditTrailHubModal ([`AuditTrailHubModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/security/AuditTrailHubModal.tsx)): Журнал криптографического аудита действий персонала (неизменяемый лог).
 
 ---
@@ -299,7 +299,7 @@
   - Навигация по вкладкам настроек ([`SettingsView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/SettingsView.tsx)): Клиника, Персонал, Прайс-лист, Доступ, Правила, Мессенджеры, Телефония, Импорт.
 - 🟡 Tier 2 (Warm Context / 1 клик / Модальные панели):
   - StaffProfileCard ([`StaffProfileCard.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/settings/StaffProfileCard.tsx)): Настройка карточки сотрудника, процента комиссии и расписания.
-  - ServicePricelistManagerModal ([`ServicePricelistManagerModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/catalog/pricelist/ServicePricelistManagerModal.tsx)): Редактирование позиций номенклатуры 804н.
+  - PricelistStudioModal ([`PricelistStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/catalog/PricelistStudioModal.tsx)): Редактирование позиций прейскуранта услуг клиники.
 - 🔵 Tier 3 (Cold Backoffice / Кабинетный режим):
   - AccessMatrixModal & GranularRoleMatrixView ([`GranularRoleMatrixView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/settings/GranularRoleMatrixView.tsx), [`roleMatrix/`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/settings/roleMatrix/)): Матрица прав доступа 4 канонических ролей (Врач, Администратор, Ассистент, Главврач), автономия врача (скидки 100%), декомпозиция фасада <= 80 строк (Мандат 8b).
   - MigrationWizard ([`MigrationWizard.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/settings/MigrationWizard.tsx)): Мастер импорта данных из IDENT, DentalPRO, iStom и 1С.
@@ -317,10 +317,10 @@
   - Планшетная стойка саморегистрации ([`MobileSelfCheckinModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/MobileSelfCheckinModal.tsx)): Ввод номера телефона, получение OTP-кода, подтверждение прибытия в клинику.
   - Соматическая анкета здоровья ([`SomaticQuestionnaireEngine.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/SomaticQuestionnaireEngine.ts)) с вопросами о противопоказаниях.
 - 🟡 Tier 2 (Warm Context / 1 клик / Графическая подпись):
-  - SignaturePadCanvas ([`SignaturePadCanvas.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/SignaturePadCanvas.tsx)): Подписание согласия на обработку персональных данных стилусом или пальцем на экране.
-  - UpcomingVisitCard ([`UpcomingVisitCard.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/UpcomingVisitCard.tsx)): Карточка предстоящего визита с адресом и схемой проезда.
+  - SelfCheckinSignatureCanvas ([`SelfCheckinSignatureCanvas.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/SelfCheckinSignatureCanvas.tsx)): Подписание согласия на обработку персональных данных стилусом или пальцем на экране.
+  - OverviewNextAppointmentCard ([`OverviewNextAppointmentCard.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/patientCabinet/tabs/overview/OverviewNextAppointmentCard.tsx)): Карточка предстоящего визита с адресом и схемой проезда.
 - 🔵 Tier 3 (Cold Backoffice / Кабинет пациента):
-  - PatientMobilePortalModal ([`PatientMobilePortalModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/PatientMobilePortalModal.tsx), [`PatientOnlineBookingModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/PatientOnlineBookingModal.tsx)): Просмотр зубной формулы, электронных чеков 54-ФЗ и заказ справки на налоговый вычет 13% в 1 клик.
+  - PatientCabinetModal ([`PatientCabinetModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/patientCabinet/PatientCabinetModal.tsx)) и PublicBookingPage ([`PublicBookingPage.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/PublicBookingPage.tsx)): Просмотр зубной формулы, электронных чеков, онлайн-запись и заказ справки на налоговый вычет 13%.
 
 ---
 
@@ -331,8 +331,8 @@
 
 ### Компоненты и шторки
 - LeadsKanbanView ([`LeadsKanbanView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/leads/LeadsKanbanView.tsx)): Канбан-доска лидов (Новый -> Квалифицирован -> Записан на консультацию -> Дошел -> План подписан).
-- PatientOmnichannelHubModal ([`PatientOmnichannelHubModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/messaging/PatientOmnichannelHubModal.tsx)): Диалоговое окно чата с пациентом с отправкой документов и смет.
-- SbpPaymentQrModal ([`SbpPaymentQrModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/messaging/SbpPaymentQrModal.tsx)): Генерация платежной ссылки СБП и отправка QR-кода в чат WhatsApp.
+- MessageDeliveryConsole ([`MessageDeliveryConsole.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/communications/MessageDeliveryConsole.tsx)) и MobileCommunicationsMessenger ([`MobileCommunicationsMessenger.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/communications/MobileCommunicationsMessenger.tsx)): Центр диалогов с пациентом, отправка документов и смет.
+- SbpDynamicQrCard ([`SbpDynamicQrCard.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/billing/SbpDynamicQrCard.tsx)) и SbpPaymentSheet ([`SbpPaymentSheet.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/patientCabinet/sheets/SbpPaymentSheet.tsx)): Генерация платёжной ссылки СБП и QR-кода для оплаты.
 
 ---
 
@@ -342,9 +342,9 @@
 Управленческий учёт, загрузка кресел, конверсия первичных консультаций, средний чек и P&L клиники. Оператор: главврач, управляющий, инвестор.
 
 ### Компоненты
-- AnalyticsDashboardView ([`pages/AnalyticsDashboardView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/AnalyticsDashboardView.tsx)): Главный дашборд KPI.
-- ManagerReportsPanel ([`components/reports/ManagerReportsPanel.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/reports/ManagerReportsPanel.tsx)): Отчёты по выручке, маржинальности услуг и выработке врачей.
-- ClinicalPnlHubModal ([`ClinicalPnlHubModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/pnl/ClinicalPnlHubModal.tsx)): Финансовый отчёт о прибылях и убытках (P&L) с детальным учётом себестоимости.
+- AnalyticsDashboardView ([`pages/analyticsDashboard/AnalyticsDashboardView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pages/analyticsDashboard/AnalyticsDashboardView.tsx)): Главный дашборд KPI.
+- ExecutiveAnalyticsStudioModal ([`ExecutiveAnalyticsStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/analytics/ExecutiveAnalyticsStudioModal.tsx)) и ChairOccupancyReport ([`ChairOccupancyReport.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/analytics/ChairOccupancyReport.tsx)): Отчёты по выручке, загрузке кресел, маржинальности услуг и выработке врачей.
+- ManagerialPnlDashboardModal ([`ManagerialPnlDashboardModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/pnl/ManagerialPnlDashboardModal.tsx)): Финансовый отчёт о прибылях и убытках (P&L) с детальным учётом себестоимости.
 
 ---
 

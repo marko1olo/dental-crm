@@ -585,7 +585,7 @@ function isSafeUtcDateAnchor(rawLines, codeNoComments, matchIndex, lineNum) {
 }
 
 const UTC_SLICE_RE =
-	/\.\s*(?:toISOString|toJSON)\s*\(\s*\)\s*\.\s*(?:(?:slice|substring|substr)\s*\(\s*0\s*,\s*(?:7|10)\s*\)|split\s*\(\s*["'`]T["'`]\s*\)\s*(?:\[\s*0\s*\]|\.\s*shift\s*\(\s*\)))/g;
+	/\.\s*(?:toISOString|toJSON)\s*\(\s*\)\s*\.\s*(?:(?:slice|substring|substr)\s*\(\s*0\s*,\s*(?:7|10)\s*\)|split\s*\(\s*["'`]T["'`]\s*(?:,\s*\d+\s*)?\)\s*(?:\[\s*0\s*\]|\.\s*(?:shift\s*\(\s*\)|at\s*\(\s*0\s*\))))/g;
 const INDIRECT_ISO_DECL_RE =
 	/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;\n]*\.\s*(?:toISOString|toJSON)\s*\(\s*\)/g;
 const DIRECT_LOCAL_HOURS_DAY_RE =
@@ -600,7 +600,7 @@ const HARDCODED_YEAR_ARRAY_RE =
 	/\[\s*(?:["']?202[0-9]["']?\s*,\s*){2,}["']?202[0-9]["']?\s*,?\s*\]/g;
 const YEAR_VALUE_TOKEN = `(?:["']202[4-9]["']|202[4-9](?![0-9.-]))`;
 const HARDCODED_YEAR_DEFAULT_RE = new RegExp(
-	`(?:\\b(?:taxYear|reportYear|fiscalYear|currentYear|selectedYear|activeYear|billingYear|calendarYear)\\s*(?::\\s*(?:number|string)\\s*)?(?<![=!<>])=(?!=)\\s*${YEAR_VALUE_TOKEN}|\\buseState\\s*(?:<[^>]+>)?\\s*\\(\\s*${YEAR_VALUE_TOKEN}\\s*\\)|(?:\\|\\||\\?\\?)\\s*${YEAR_VALUE_TOKEN})`,
+	`(?:\\b(?:taxYear|reportYear|fiscalYear|currentYear|selectedYear|activeYear|billingYear|calendarYear)\\s*(?::\\s*(?:number|string)\\s*)?(?<![=!<>])=(?!=)\\s*${YEAR_VALUE_TOKEN}|\\buseState\\s*(?:<[^>]+>)?\\s*\\(\\s*(?:\\(\\s*\\)\\s*=>\\s*)?${YEAR_VALUE_TOKEN}\\s*\\)|(?:\\|\\||\\?\\?)\\s*${YEAR_VALUE_TOKEN})`,
 	"g",
 );
 
@@ -669,13 +669,44 @@ function isGuardedByDemoMode(rawLines, lineStarts, lineNum, matchIndex) {
 	return false;
 }
 
-function isPlaceholderContext(rawLines, lineNum) {
+function isPlaceholderContext(rawLines, lineStarts, lineNum, matchIndex) {
 	const line = rawLines[lineNum - 1] ?? "";
-	if (/\bplaceholder\s*=\s*\{|\bplaceholder\s*(?:=|:)\s*["'`]/.test(line)) return true;
+	const lineStart = lineStarts[lineNum - 1] ?? 0;
+	const col = Math.max(0, matchIndex - lineStart);
+	// Check whether the match actually sits inside a `placeholder=...` attribute span on this line
+	// (so `<input placeholder="ИНН" defaultValue="7701234567" />` is NOT bypassed!).
+	const attrRe = /\bplaceholder\s*(?:=|:)\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`|\{([^}]*)\})/g;
+	for (let am = attrRe.exec(line); am !== null; am = attrRe.exec(line)) {
+		const attrStart = am.index;
+		const attrEnd = am.index + am[0].length;
+		if (col >= attrStart && col < attrEnd) {
+			return true;
+		}
+	}
 	const prev = rawLines.slice(Math.max(0, lineNum - 6), lineNum).join("\n");
 	if (/\b(?:const|function)\s+\w*[Pp]laceholder\w*\b/.test(prev)) return true;
 	if (/\bplaceholder\s*=\s*\{[^}]*$/.test(rawLines[lineNum - 2] ?? "")) return true;
 	return false;
+}
+
+/**
+ * Склеивает соседние строковые литералы, разбитые через `+` (в одну или несколько строк),
+ * чтобы блокировать обфускацию `"77012" + "34567"` / `"ул. " + "Тверская"` / `"00000000-..." + "..."`.
+ * Возвращает ТОЛЬКО склеенные цепочки из >=2 частей с координатами начала и конца в `codeNoComments`.
+ */
+function extractConcatenatedStringSpans(codeNoComments) {
+	const spans = [];
+	const pieceRe = /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\$])*`)(?:\s*\+\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\$])*`))+/g;
+	const singleRe = /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|`((?:\\.|[^`\\$])*)`/g;
+	for (let m = pieceRe.exec(codeNoComments); m !== null; m = pieceRe.exec(codeNoComments)) {
+		let value = "";
+		singleRe.lastIndex = 0;
+		for (let pm = singleRe.exec(m[0]); pm !== null; pm = singleRe.exec(m[0])) {
+			value += pm[1] ?? pm[2] ?? pm[3] ?? "";
+		}
+		spans.push({ start: m.index, end: m.index + m[0].length, value });
+	}
+	return spans;
 }
 
 function isAntiFakeValidatorBlocklist(rawLines, lineNum) {
@@ -702,7 +733,8 @@ const FAKE_ADDRESS_OR_PHONE_RE =
 const FAKE_PHONE_495_ZEROS_RE = /\+7\s*\(495\)\s*000-00-00/g;
 
 const PHANTOM_NIL_UUID_FALLBACK_RE =
-	/(?:\|\||\?\?)\s*["'`]00000000-0000-(?:0000|4000)-(?:0000|8000)-00000000000[01]["'`]/g;
+	/(?:\|\||\?\?)\s*\(?\s*["'`]00000000-0000-(?:0000|4000)-(?:0000|8000)-00000000000[01]["'`]/g;
+const NIL_UUID_VALUE_RE = /^00000000-0000-(?:0000|4000)-(?:0000|8000)-00000000000[01]$/;
 
 const RAW_NAVIGATOR_CLIPBOARD_RE =
 	/\bnavigator\s*\??\.\s*(?:clipboard|\[\s*["'`]clipboard["'`]\s*\])\s*\??\.\s*writeText\s*\(|\bnavigator\s*\[\s*["'`]clipboard["'`]\s*\]\s*\??\.\s*writeText\s*\(/g;
@@ -713,7 +745,7 @@ const RAW_EXEC_COMMAND_COPY_RE = /\bdocument\s*\??\.\s*execCommand\s*\(\s*["'`]c
 // Lossless superset prefilters: skip full lexical pass on files that cannot match any rule (~5-8x speedup on 4GB/HDD hosts).
 const CLINIC_TIME_PREFILTER_RE = /toISOString|toJSON|getFullYear|getMonth|getDate|202[0-9]/;
 const FAKE_REQ_PREFILTER_RE =
-	/7701(?:234567|234560|987654|01001)|7704123456|7728412345|123-456-789|ЛО-77-01-019842|7A4K-9M2N|0000000000|Тверская|Клиническая|Долгоруковская|Примерная|555[-\s]?35[-\s]?35|Арт-Дент\s+Лаб|\+7\s*\((?:495|999)\)|00000000-0000-|writeText|clipboard|execCommand/i;
+	/7701(?:234567|234560|987654|01001)|7704123456|7728412345|123-456-789|ЛО-77-01-019842|7A4K-9M2N|0000000000|Тверская|Клиническая|Долгоруковская|Примерная|555[-\s]?35[-\s]?35|Арт-Дент\s+Лаб|\+7\s*\((?:495|999)\)|00000000-0000-|writeText|clipboard|execCommand|["'`]\s*\+\s*["'`]/i;
 const ADVISORY_PREFILTER_RE = /getHours|getDay|setHours|toLocaleDateString|toLocaleTimeString|DateTimeFormat/;
 
 export function scanFileForHygiene(relPath, content, domains = { clinicTime: true, fakeRequisites: true, advisory: false }) {
@@ -773,7 +805,7 @@ export function scanFileForHygiene(relPath, content, domains = { clinicTime: tru
 			const ident = m[1];
 			const tail = codeNoComments.slice(m.index + m[0].length, m.index + m[0].length + 400);
 			const re = new RegExp(
-				`\\b${ident}\\s*\\.\\s*(?:(?:slice|substring|substr)\\s*\\(\\s*0\\s*,\\s*(?:7|10)\\s*\\)|split\\s*\\(\\s*["'\`]T["'\`]\\s*\\)\\s*(?:\\[\\s*0\\s*\\]|\\.\\s*shift\\s*\\(\\s*\\)))`,
+				`\\b${ident}\\s*\\.\\s*(?:(?:slice|substring|substr)\\s*\\(\\s*0\\s*,\\s*(?:7|10)\\s*\\)|split\\s*\\(\\s*["'\`]T["'\`]\\s*(?:,\\s*\\d+\\s*)?\\)\\s*(?:\\[\\s*0\\s*\\]|\\.\\s*(?:shift\\s*\\(\\s*\\)|at\\s*\\(\\s*0\\s*\\))))`,
 			);
 			const hm = re.exec(tail);
 			if (hm) {
@@ -841,6 +873,10 @@ export function scanFileForHygiene(relPath, content, domains = { clinicTime: tru
 	}
 
 	if (checkFakeReq) {
+		const concatSpans = /["'`]\s*\+\s*["'`]/.test(codeNoComments)
+			? extractConcatenatedStringSpans(codeNoComments)
+			: [];
+
 		// 1. fake_russian_inn_kpp_ogrn_snils
 		for (const span of quotedSpans) {
 			if (PDF_XREF_FREE_ENTRY_RE.test(span.value)) continue;
@@ -855,9 +891,40 @@ export function scanFileForHygiene(relPath, content, domains = { clinicTime: tru
 				const absIndex = span.start + m.index;
 				const line = indexToLine(lineStarts, absIndex);
 				if (isGuardedByDemoMode(rawLines, lineStarts, line, absIndex)) continue;
-				if (isPlaceholderContext(rawLines, line)) continue;
+				if (isPlaceholderContext(rawLines, lineStarts, line, absIndex)) continue;
 				if (isAntiFakeValidatorBlocklist(rawLines, line)) continue;
 				pushFinding("fake_russian_inn_kpp_ogrn_snils", absIndex, m[0]);
+			}
+		}
+
+		// 1b. Concatenated string obfuscation (`"77012" + "34567"`, `"ул. " + "Тверская"`, `|| "00000000-0000-" + "0000-..."`)
+		for (const cs of concatSpans) {
+			const line = indexToLine(lineStarts, cs.start);
+			if (isGuardedByDemoMode(rawLines, lineStarts, line, cs.start)) continue;
+			if (isPlaceholderContext(rawLines, lineStarts, line, cs.start)) continue;
+			if (isAntiFakeValidatorBlocklist(rawLines, line)) continue;
+			if (!PDF_XREF_FREE_ENTRY_RE.test(cs.value) && !VALIDATION_EXAMPLE_HINT_RE.test(cs.value)) {
+				FAKE_REQUISITE_IN_STRING_RE.lastIndex = 0;
+				const rm = FAKE_REQUISITE_IN_STRING_RE.exec(cs.value);
+				if (rm && !isSentinelEqualityComparison(codeNoComments, cs.start, cs.end - cs.start)) {
+					pushFinding("fake_russian_inn_kpp_ogrn_snils", cs.start, `concat:${rm[0]}`);
+				}
+			}
+			FAKE_ADDRESS_OR_PHONE_RE.lastIndex = 0;
+			const am = FAKE_ADDRESS_OR_PHONE_RE.exec(cs.value);
+			if (am) {
+				pushFinding("fake_clinic_address_or_phone", cs.start, `concat:${am[0]}`);
+			}
+			FAKE_PHONE_495_ZEROS_RE.lastIndex = 0;
+			const zm = FAKE_PHONE_495_ZEROS_RE.exec(cs.value);
+			if (zm) {
+				pushFinding("fake_phone_495_zeros", cs.start, `concat:${zm[0]}`);
+			}
+			if (NIL_UUID_VALUE_RE.test(cs.value)) {
+				const before = codeNoComments.slice(Math.max(0, cs.start - 16), cs.start);
+				if (/(?:\|\||\?\?)\s*\(?\s*$/.test(before)) {
+					pushFinding("phantom_nil_uuid_fallback", cs.start, `concat:${cs.value}`);
+				}
 			}
 		}
 
@@ -870,7 +937,7 @@ export function scanFileForHygiene(relPath, content, domains = { clinicTime: tru
 		) {
 			const line = indexToLine(lineStarts, m.index);
 			if (isGuardedByDemoMode(rawLines, lineStarts, line, m.index)) continue;
-			if (isPlaceholderContext(rawLines, line)) continue;
+			if (isPlaceholderContext(rawLines, lineStarts, line, m.index)) continue;
 			if (isAntiFakeValidatorBlocklist(rawLines, line)) continue;
 			pushFinding("fake_clinic_address_or_phone", m.index, m[0]);
 		}
@@ -884,7 +951,7 @@ export function scanFileForHygiene(relPath, content, domains = { clinicTime: tru
 		) {
 			const line = indexToLine(lineStarts, m.index);
 			if (isGuardedByDemoMode(rawLines, lineStarts, line, m.index)) continue;
-			if (isPlaceholderContext(rawLines, line)) continue;
+			if (isPlaceholderContext(rawLines, lineStarts, line, m.index)) continue;
 			if (isAntiFakeValidatorBlocklist(rawLines, line)) continue;
 			pushFinding("fake_phone_495_zeros", m.index, m[0]);
 		}
@@ -1363,6 +1430,48 @@ export function runSystemicHygieneSelfTest() {
 			file: "apps/web/src/components/x/Phone495Zero.tsx",
 			code: `const phone = params.clinicPhone || "+7 (495) 000-00-00";`,
 			rule: "fake_phone_495_zeros",
+		},
+		{
+			name: "UTC split('T').at(0) bypass",
+			file: "apps/api/src/routes/x/splitAtBad.ts",
+			code: `const d = new Date().toISOString().split("T").at(0);`,
+			rule: "utc_date_slice",
+		},
+		{
+			name: "UTC split('T', 1)[0] bypass",
+			file: "apps/api/src/routes/x/splitLimitBad.ts",
+			code: `const d = createdAt.toISOString().split("T", 1)[0];`,
+			rule: "utc_date_slice",
+		},
+		{
+			name: "useState lazy initializer hardcoded year",
+			file: "apps/web/src/components/x/LazyYearBad.tsx",
+			code: `const [yr] = useState<number>(() => 2026);`,
+			rule: "hardcoded_year_array_or_default",
+		},
+		{
+			name: "string concat obfuscated INN",
+			file: "apps/web/src/components/x/ConcatInn.tsx",
+			code: `const inn = "77012" + "34567";`,
+			rule: "fake_russian_inn_kpp_ogrn_snils",
+		},
+		{
+			name: "string concat obfuscated address",
+			file: "apps/web/src/components/x/ConcatAddr.tsx",
+			code: `const addr = "ул. " + "Тверская, д. 1";`,
+			rule: "fake_clinic_address_or_phone",
+		},
+		{
+			name: "string concat obfuscated NIL UUID fallback",
+			file: "apps/api/src/routes/x/concatNil.ts",
+			code: `const uid = req.userId ?? ("00000000-0000-" + "0000-0000-000000000000");`,
+			rule: "phantom_nil_uuid_fallback",
+		},
+		{
+			name: "same-line placeholder must NOT exempt defaultValue fake INN",
+			file: "apps/web/src/components/x/PlaceholderLeak.tsx",
+			code: `<input placeholder="ИНН" defaultValue="7701234567" />`,
+			rule: "fake_russian_inn_kpp_ogrn_snils",
 		},
 	];
 

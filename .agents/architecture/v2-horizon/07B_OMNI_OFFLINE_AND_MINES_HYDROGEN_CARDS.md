@@ -194,7 +194,7 @@
   - Инвентаризация всего `git status --porcelain` (на срезе `2026-12-20`: `363` пути — `265 M` + `98 ??`, включая `apps/web/src/**`, `apps/api/src/**`)
   - `docs/proofs/neon-ui-audit/` (`77` неотслеженных PNG) → загрузка/манифест через [`scripts/upload-proofs-s3.mjs`](../../../scripts/upload-proofs-s3.mjs) + [`docs/proofs/PROOFS_MANIFEST.json`](../../../docs/proofs/PROOFS_MANIFEST.json) (связка с `H-52`)
   - `sanitary-baseline.json` (проверить происхождение мутации `check:ratchet` без `--no-tighten` и зафиксировать честный baseline)
-  - `scripts/check-route-callers.mjs` (снять 2 уже закрытых маршрута `GET /api/bots/configs` и `POST /api/messengers/test-connection` из `KNOWN_DEAD_ROUTES` и синхронно снизить потолок)
+  - `scripts/check-route-callers.mjs` (проверено: `GET /api/bots/configs` и `POST /api/messengers/test-connection` уже отсутствуют в `KNOWN_DEAD_ROUTES`; контролировать отсутствие новых записей)
 - **Техконтракт:**
   1. Составить манифест владельца для каждого пути в worktree; запрещены `git add .` и массовый `git checkout -- .`.
   2. Разложить готовые и проверенные изменения логическими `--only` коммитами на `main` (ветвление запрещено, `8an`), прогоняя `npm run check:diff` и профильные тесты на каждом коммите.
@@ -211,7 +211,7 @@
 - **Точный скоуп файлов:**
   - `.agents/architecture/v2-horizon/07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md` (дополнение карточек `H-72..H-77`, 0 коллизий с `07`)
   - `.agents/DATABASE.md` (живой срез PG18 + машиночитаемый маркер `DOCS_DRIFT_METRICS`: `105` файлов схем, `324` `pgTable`, `49` enum, `5091` колонка, `333` SQL, вершина `0348`)
-  - `.agents/API_ROUTES_CATALOG.md` (живой срез + `DOCS_DRIFT_METRICS`: `1472` маршрутов `/api`, `1429` OpenAPI paths / `1651` ops, `1699` вызовов `routeFactories`)
+  - `.agents/API_ROUTES_CATALOG.md` (живой срез + `DOCS_DRIFT_METRICS`: `1472` маршрутов `/api`, `1416` OpenAPI paths / `1634` ops, `1696` вызовов `routeFactories` в `apps/api/src/routes`)
   - `.agents/FRONTEND_VIEWS_MAP.md` (все `16 AppView` из `apps/web/src/utils/routeUtils.ts:11-28`, `15 PrimaryWorkspaceView`, `0` битых путей `apps/web/src/**`)
   - `apps/api/src/tests/infra/docsDriftScanner.ts` + `apps/api/src/tests/infra/docsDriftAndMasterCardsGate.test.ts` (машинный гейт против дрейфа доков, `H-72..H-77` уникальности и относительных ссылок, DDL-вершины, `schema_files`, `pgTable`, `scripts/check-*.mjs`, `AppView`, существования путей `apps/web/src/**` + негативные фикстуры в `os.tmpdir()`; `0` новых файлов в `scripts/` до разбора бюджета `208/205`)
   - `scripts/hooks/commit-msg` *(на диске пока отсутствует — ожидает освобождения бюджета `scripts/` `208/205`)*: в пару к `scripts/hooks/pre-commit` / `scripts/pre-commit.mjs` требовать канонический ID (`W\d{2}`, `H-\d+`, `ROT-\d+`, `DF-BUG-\d+`), банить голое `Wave N`
@@ -229,7 +229,7 @@
 
 - **Приоритет:** P1 (выполняется параллельно с `W73 / H-74`; пресекает ручную доменную охоту на даты и фейковые реквизиты)
 - **Точный скоуп файлов:**
-  - `scripts/check-systemic-hygiene.mjs` (единый скрипт уже на диске; живой замер `--all --no-tighten` от `2026-12-20`: `utc_date_slice: 86/124`, `local_date_year_or_parts: 163/224`, `hardcoded_year_array_or_default: 26/27`, `fake_russian_inn_kpp_ogrn_snils: 33/49`, `fake_clinic_address_or_phone: 18/23`, `phantom_nil_uuid_fallback: 0`, `raw_navigator_clipboard: 0`; **текущий `check:scripts-budget` = `208/205`**, нужно вернуть `<= 205`) + unit-тест в `apps/api/src/tests/infra/w74SystemicHygieneGates.test.ts`
+  - `scripts/check-systemic-hygiene.mjs` (единый скрипт уже на диске; живой замер `--all --no-tighten`: `utc_date_slice: 78/124`, `indirect_utc_date_slice: 0`, `local_date_year_or_parts: 148/224`, `hardcoded_year_array_or_default: 2/27`, `fake_russian_inn_kpp_ogrn_snils: 28/49`, `fake_clinic_address_or_phone: 10/23`, `fake_phone_495_zeros: 0`, `phantom_nil_uuid_fallback: 0`, `raw_navigator_clipboard: 0`; **текущий `check:scripts-budget` = `210/205`**, нужно вернуть `<= 205`) + unit-тест в `apps/api/src/tests/infra/w74SystemicHygieneGates.test.ts`
   - `package.json` (скрипты `check:clinic-time`, `check:fake-requisites` → вызов единого `scripts/check-systemic-hygiene.mjs`, подключение в `check:ready`)
   - `packages/shared/src/time/clinicTime.ts` (канонический SSOT работы с датами/годом в `clinicTimezone` — убрать остаточные `new Date().getFullYear()` и `.toISOString().slice(0, 10)` по всему репо)
   - Единый `ClinicRequisitesDto` из `organizations` (сливается с `AddressDto` из `H-70` / `W69` в `packages/shared/src/addresses/`): убрать хардкодные ИНН/ОГРН/СНИЛС, адреса «Тверская»/«Долгоруковская» и телефоны `+7 (999)` из прод-кода `apps/api/src/**` и `apps/web/src/**` (строго изолировать в `isDemoShowcaseMode()` и тестах)
