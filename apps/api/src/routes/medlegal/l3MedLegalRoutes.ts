@@ -9,7 +9,10 @@ import {
 	evaluateWarrantyMissBodySchema,
 	formalResponseBodySchema,
 	issueEmkCopyRequestBodySchema,
+	medicalExtractIssueBodySchema,
+	publicReviewReplyBodySchema,
 	vkkInvitationBodySchema,
+	vkkProtocolGenerateBodySchema,
 } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -30,12 +33,15 @@ import {
 	gatherJudicialDossierSourceInTx,
 	getJudicialDossierByIdInTx,
 	issueFormalReclamationResponseInTx,
+	issueMedicalRecordExtractInTx,
+	issueVkkProtocolInTx,
 	listCertificateCyclesInTx,
 	listEmkCopyRequestsInTx,
 	listJudicialDossiersInTx,
 	listOrthodonticHandoverActsInTx,
 	loadEmkCopyExportSourceInTx,
 	MedLegalDomainError,
+	preparePublicReviewReplyInTx,
 	recordJudicialDossierExportInTx,
 	resolveJudicialDossierZipPath,
 	sendVkkInvitationInTx,
@@ -49,12 +55,6 @@ const idParamsSchema = z.object({ id: z.string().uuid() }).strict();
 const cycleIdParamsSchema = z.object({ cycleId: z.string().uuid() }).strict();
 const patientOptionalQuerySchema = z
 	.object({ patientId: z.string().uuid().optional() })
-	.strict();
-const patientReclamationParamsSchema = z
-	.object({
-		patientId: z.string().uuid(),
-		reclamationId: z.string().uuid(),
-	})
 	.strict();
 
 function handleMedLegalError(err: unknown, reply: FastifyReply): boolean {
@@ -205,24 +205,6 @@ export async function registerL3MedLegalRoutes(
 
 	defineTenantMutation(app, {
 		method: "POST",
-		path: "/api/patients/:patientId/reclamations/:reclamationId/vkk-invitation",
-		permission: "patients.write",
-		authOptions: { allowClinicTokenWithoutStaff: true },
-		idempotency: "optional_header",
-		paramsSchema: patientReclamationParamsSchema,
-		bodySchema: vkkInvitationBodySchema,
-		onHandlerError: handleMedLegalError,
-		handler: async ({ tx, organizationId, principal, params, body }) =>
-			sendVkkInvitationInTx(tx, {
-				organizationId,
-				reclamationId: params.reclamationId,
-				actorUserId: principal.userId ?? null,
-				body,
-			}),
-	});
-
-	defineTenantMutation(app, {
-		method: "POST",
 		path: "/api/medlegal/reclamations/:id/formal-response",
 		permission: "patients.write",
 		authOptions: { allowClinicTokenWithoutStaff: true },
@@ -241,17 +223,53 @@ export async function registerL3MedLegalRoutes(
 
 	defineTenantMutation(app, {
 		method: "POST",
-		path: "/api/patients/:patientId/reclamations/:reclamationId/formal-response",
+		path: "/api/medlegal/reclamations/:id/vkk-protocol",
 		permission: "patients.write",
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "optional_header",
-		paramsSchema: patientReclamationParamsSchema,
-		bodySchema: formalResponseBodySchema,
+		paramsSchema: idParamsSchema,
+		bodySchema: vkkProtocolGenerateBodySchema,
 		onHandlerError: handleMedLegalError,
 		handler: async ({ tx, organizationId, principal, params, body }) =>
-			issueFormalReclamationResponseInTx(tx, {
+			issueVkkProtocolInTx(tx, {
 				organizationId,
-				reclamationId: params.reclamationId,
+				reclamationId: params.id,
+				actorUserId: principal.userId ?? null,
+				body,
+			}),
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/medlegal/reclamations/:id/medical-extract",
+		permission: "patients.write",
+		authOptions: { allowClinicTokenWithoutStaff: true },
+		idempotency: "optional_header",
+		paramsSchema: idParamsSchema,
+		bodySchema: medicalExtractIssueBodySchema,
+		onHandlerError: handleMedLegalError,
+		handler: async ({ tx, organizationId, principal, params, body }) =>
+			issueMedicalRecordExtractInTx(tx, {
+				organizationId,
+				reclamationId: params.id,
+				actorUserId: principal.userId ?? null,
+				body,
+			}),
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/medlegal/reclamations/:id/public-review-reply",
+		permission: "patients.write",
+		authOptions: { allowClinicTokenWithoutStaff: true },
+		idempotency: "optional_header",
+		paramsSchema: idParamsSchema,
+		bodySchema: publicReviewReplyBodySchema,
+		onHandlerError: handleMedLegalError,
+		handler: async ({ tx, organizationId, principal, params, body }) =>
+			preparePublicReviewReplyInTx(tx, {
+				organizationId,
+				reclamationId: params.id,
 				actorUserId: principal.userId ?? null,
 				body,
 			}),

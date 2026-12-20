@@ -1,4 +1,9 @@
-import { generateUuidV7 } from "@dental/shared";
+import {
+	generateUuidV7,
+	type DisputeBasisCode,
+	type DisputeDomainId,
+	type PublicReviewPlatform,
+} from "@dental/shared";
 import { parseJsonEnvelope, readApiErrorMessage } from "../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
@@ -19,6 +24,7 @@ import {
 	judicialDossierBuildResponseSchema,
 	judicialDossiersListResponseSchema,
 	mdlpBatchRouteResponseSchema,
+	medicalExtractIssueResponseSchema,
 	orthoCoursesListResponseSchema,
 	orthoHandoverActCreateResponseSchema,
 	orthoHandoverActsListResponseSchema,
@@ -28,6 +34,7 @@ import {
 	pdnGenerateLnaResponseSchema,
 	pdnIncidentSingleResponseSchema,
 	pepAgreementResponseSchema,
+	publicReviewReplyResponseSchema,
 	reclamationActionResponseSchema,
 	signingPacketResponseSchema,
 	taxBatchPrepareResponseSchema,
@@ -36,6 +43,7 @@ import {
 	taxExportJsonResponseSchema,
 	vkkAuditSingleResponseSchema,
 	vkkAuditsListResponseSchema,
+	vkkProtocolGenerateResponseSchema,
 	warrantyClaimCreateResponseSchema,
 	warrantyClaimsListResponseSchema,
 	warrantyCycleMutationResponseSchema,
@@ -51,6 +59,7 @@ import {
 	type JudicialDossierBuildResponse,
 	type JudicialDossierRecord,
 	type MdlpBatchRouteResponse,
+	type MedicalExtractIssueResponse,
 	type OrthoCourseRow,
 	type OrthoHandoverAct,
 	type PatientPaymentSummary,
@@ -58,10 +67,12 @@ import {
 	type PdnDestructionActRecord,
 	type PdnIncidentRecord,
 	type PepAgreementRecord,
+	type PublicReviewReplyResponse,
 	type ReclamationActionResponse,
 	type SigningPacketResponse,
 	type TaxBatchPrepareResponse,
 	type TaxDeductionSubmissionRecord,
+	type VkkProtocolGenerateResponse,
 	type VkkQualityAuditRecord,
 	type WarrantyClaimRecord,
 	type WarrantyCyclesListResponse,
@@ -120,12 +131,14 @@ export async function fetchVisitEvidenceScore(
 	visitId: string,
 	signal?: AbortSignal | undefined,
 ): Promise<ClinicalEvidenceEvaluation> {
-	const url = `/api/medlegal/visits/${encodeURIComponent(visitId)}/evidence-score`;
-	const res = await fetch(url, {
-		method: "GET",
-		headers: denteClinicalReadHeaders(),
-		...(signal !== undefined ? { signal } : {}),
-	});
+	const res = await fetch(
+		`/api/medlegal/visits/${encodeURIComponent(visitId)}/evidence-score`,
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders(),
+			...(signal !== undefined ? { signal } : {}),
+		},
+	);
 	if (res.status === 404) {
 		throw new VisitNotReadyError(
 			await readApiErrorMessage(res, "Приём ещё не открыт для оценки полноты."),
@@ -426,7 +439,18 @@ export async function issueReclamationFormalResponse(
 		responseText: string;
 		refundApprovedKopecks?: number;
 		reworkOffered?: boolean;
+		reworkDoctorHandover?: boolean | undefined;
+		domainId?: DisputeDomainId | undefined;
+		disputeBasis?: DisputeBasisCode | undefined;
 		sendChannel?: "sms" | "email" | "portal" | "paper_print";
+		outcomeStatus?:
+			| "resolved"
+			| "denied_awaiting_reaction"
+			| "escalated_regulator"
+			| "escalated_court"
+			| undefined;
+		patientNoShowAct?: boolean | undefined;
+		rpoTrackingNumber?: string | undefined;
 	},
 ): Promise<ReclamationActionResponse> {
 	return fetchAndParse(
@@ -441,6 +465,97 @@ export async function issueReclamationFormalResponse(
 		},
 		reclamationActionResponseSchema,
 		"Не удалось оформить официальный ответ по претензии.",
+	);
+}
+
+export async function generateReclamationVkkProtocol(
+	reclamationId: string,
+	body: {
+		domainId?: DisputeDomainId | undefined;
+		disputeBasis?: DisputeBasisCode | undefined;
+		targetTeeth: string[];
+		claimedAmountKopecks?: number | undefined;
+		requestedEmkExtract?: boolean | undefined;
+		commissionMembers: Array<{
+			name: string;
+			roleInCommission: "chair" | "deputy" | "member" | "secretary";
+			doctorId?: string | null | undefined;
+		}>;
+		speakerDoctorId?: string | null | undefined;
+		speakerDoctorName?: string | undefined;
+		icd10Codes: string[];
+		rpoTrackingNumber?: string | undefined;
+		agendaNotes?: string | undefined;
+		patientNoShowAct?: boolean | undefined;
+		labFaultSuspected?: boolean | undefined;
+		requesterRole?: "patient" | "legal_representative" | undefined;
+		representativeDocumentRef?: string | undefined;
+		issueImmediately?: boolean | undefined;
+	},
+): Promise<VkkProtocolGenerateResponse> {
+	return fetchAndParse(
+		`/api/medlegal/reclamations/${encodeURIComponent(reclamationId)}/vkk-protocol`,
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			body: JSON.stringify(body),
+		},
+		vkkProtocolGenerateResponseSchema,
+		"Не удалось сформировать протокол врачебной комиссии.",
+	);
+}
+
+export async function issueReclamationMedicalExtract(
+	reclamationId: string,
+	body: {
+		includeImagingLinks?: boolean | undefined;
+		deliveryMethod?: "hand_receipt" | "registered_mail" | "portal" | undefined;
+		requesterRole?: "patient" | "legal_representative" | undefined;
+		recipientRepresentative?: string | undefined;
+		representativeDocumentRef?: string | undefined;
+		rpoTrackingNumber?: string | undefined;
+		scopeDescription?: string | undefined;
+	} = {},
+): Promise<MedicalExtractIssueResponse> {
+	return fetchAndParse(
+		`/api/medlegal/reclamations/${encodeURIComponent(reclamationId)}/medical-extract`,
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			body: JSON.stringify(body),
+		},
+		medicalExtractIssueResponseSchema,
+		"Не удалось сформировать выписку из медицинской карты.",
+	);
+}
+
+export async function prepareReclamationPublicReviewReply(
+	reclamationId: string,
+	body: {
+		platform?: PublicReviewPlatform | undefined;
+		draftText: string;
+		clinicContactChannel?: string | undefined;
+		rejectOnViolation?: boolean | undefined;
+	},
+): Promise<PublicReviewReplyResponse> {
+	return fetchAndParse(
+		`/api/medlegal/reclamations/${encodeURIComponent(reclamationId)}/public-review-reply`,
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			body: JSON.stringify(body),
+		},
+		publicReviewReplyResponseSchema,
+		"Не удалось проверить и сохранить ответ на публичный отзыв.",
 	);
 }
 
@@ -746,10 +861,11 @@ export async function issueTaxDeductionCorrection(
 	return parsed.correction;
 }
 
-export async function exportTaxSubmissionTksZip(
+async function requestTaxSubmissionTksExport(
 	submissionId: string,
-	options: { notifyPatient?: boolean } = {},
-): Promise<void> {
+	body: { responseFormat: "zip" | "json"; notifyPatient: boolean },
+	fallbackMessage: string,
+): Promise<Response> {
 	const res = await fetch(
 		`/api/medlegal/tax-deductions/${encodeURIComponent(submissionId)}/export-tks-zip`,
 		{
@@ -758,37 +874,46 @@ export async function exportTaxSubmissionTksZip(
 				"Content-Type": "application/json",
 				"Idempotency-Key": generateUuidV7(),
 			}),
-			body: JSON.stringify({
-				responseFormat: "zip",
-				notifyPatient: options.notifyPatient ?? false,
-			}),
+			body: JSON.stringify(body),
 		},
 	);
 	if (!res.ok) {
-		throw new Error(
-			await readApiErrorMessage(res, "Не удалось сформировать архив для отправки в налоговую."),
-		);
+		throw new Error(await readApiErrorMessage(res, fallbackMessage));
 	}
+	return res;
+}
+
+export async function exportTaxSubmissionTksZip(
+	submissionId: string,
+	options: { notifyPatient?: boolean } = {},
+): Promise<void> {
+	const res = await requestTaxSubmissionTksExport(
+		submissionId,
+		{
+			responseFormat: "zip",
+			notifyPatient: options.notifyPatient ?? false,
+		},
+		"Не удалось сформировать архив для отправки в налоговую.",
+	);
 	const blob = await res.blob();
 	triggerBrowserBlobDownload(blob, `tax-deduction-${submissionId.slice(0, 8)}.zip`);
 }
 
 export async function exportTaxSubmissionTksMetadata(submissionId: string) {
-	return fetchAndParse(
-		`/api/medlegal/tax-deductions/${encodeURIComponent(submissionId)}/export-tks-zip`,
+	const fallbackMessage = "Не удалось подтвердить выгрузку налоговой справки.";
+	const res = await requestTaxSubmissionTksExport(
+		submissionId,
 		{
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({
-				responseFormat: "json",
-				notifyPatient: false,
-			}),
+			responseFormat: "json",
+			notifyPatient: false,
 		},
-		taxExportJsonResponseSchema,
-		"Не удалось подтвердить выгрузку налоговой справки.",
+		fallbackMessage,
+	);
+	return parseJsonEnvelope(
+		res,
+		(raw): raw is ReturnType<typeof taxExportJsonResponseSchema.parse> =>
+			taxExportJsonResponseSchema.safeParse(raw).success,
+		fallbackMessage,
 	);
 }
 

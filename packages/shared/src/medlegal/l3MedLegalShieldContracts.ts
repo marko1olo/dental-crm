@@ -1,5 +1,13 @@
 import { z } from "zod";
 import { toExactKopecks } from "../money.js";
+import {
+	DISPUTE_BASIS_CODES,
+	DISPUTE_DOMAIN_IDS,
+} from "./disputeDomainProfiles.js";
+import {
+	normalizeFdiToothCode,
+	PUBLIC_REVIEW_PLATFORMS,
+} from "./reclamationMedLegalHelpers.js";
 
 export const EXTENDED_WARRANTY_STATUSES = [
 	"active",
@@ -109,6 +117,14 @@ export const vkkInvitationBodySchema = z
 	.strict();
 export type VkkInvitationBody = z.infer<typeof vkkInvitationBodySchema>;
 
+export const RECLAMATION_OUTCOME_STATUSES = [
+	"resolved",
+	"denied_awaiting_reaction",
+	"escalated_regulator",
+	"escalated_court",
+] as const;
+export type ReclamationOutcomeStatus = (typeof RECLAMATION_OUTCOME_STATUSES)[number];
+
 export const formalResponseBodySchema = z
 	.object({
 		decision: z.enum([
@@ -120,12 +136,126 @@ export const formalResponseBodySchema = z
 		responseText: z.string().trim().min(10).max(8000),
 		refundApprovedKopecks: z.number().int().min(0).default(0),
 		reworkOffered: z.boolean().default(false),
+		reworkDoctorHandover: z.boolean().default(false),
+		domainId: z.enum(DISPUTE_DOMAIN_IDS).optional(),
+		disputeBasis: z.enum(DISPUTE_BASIS_CODES).optional(),
 		sendChannel: z
 			.enum(["sms", "email", "portal", "paper_print"])
 			.default("paper_print"),
+		outcomeStatus: z.enum(RECLAMATION_OUTCOME_STATUSES).optional(),
+		patientNoShowAct: z.boolean().default(false),
+		rpoTrackingNumber: z.string().trim().max(64).optional(),
 	})
 	.strict();
 export type FormalResponseBody = z.infer<typeof formalResponseBodySchema>;
+
+export const reclamationIntakeUpdateSchema = z
+	.object({
+		domainId: z.enum(DISPUTE_DOMAIN_IDS).optional(),
+		disputeBasis: z.enum(DISPUTE_BASIS_CODES).optional(),
+		targetTeeth: z
+			.array(
+				z
+					.string()
+					.trim()
+					.min(2)
+					.max(4)
+					.refine((val) => normalizeFdiToothCode(val) !== null, {
+						message: "Укажите корректный номер зуба FDI (например, 16 или 1.6).",
+					}),
+			)
+			.max(32)
+			.optional(),
+		claimedAmountKopecks: z.number().int().min(0).optional(),
+		requestedEmkExtract: z.boolean().optional(),
+		outcomeStatus: z.enum(RECLAMATION_OUTCOME_STATUSES).optional(),
+		patientNoShowAct: z.boolean().optional(),
+		rpoTrackingNumber: z.string().trim().max(64).optional(),
+	})
+	.strict();
+export type ReclamationIntakeUpdate = z.infer<
+	typeof reclamationIntakeUpdateSchema
+>;
+
+export const VKK_COMMISSION_ROLES = [
+	"chair",
+	"deputy",
+	"member",
+	"secretary",
+] as const;
+export type VkkCommissionRole = (typeof VKK_COMMISSION_ROLES)[number];
+
+export const vkkCommissionMemberSchema = z
+	.object({
+		name: z.string().trim().min(2).max(200),
+		roleInCommission: z.enum(VKK_COMMISSION_ROLES),
+		doctorId: z.string().uuid().nullable().optional(),
+	})
+	.strict();
+export type VkkCommissionMemberInput = z.infer<typeof vkkCommissionMemberSchema>;
+
+export const vkkProtocolGenerateBodySchema = z
+	.object({
+		domainId: z.enum(DISPUTE_DOMAIN_IDS).default("therapy_endo"),
+		disputeBasis: z.enum(DISPUTE_BASIS_CODES).default("quality_claim"),
+		targetTeeth: z
+			.array(
+				z
+					.string()
+					.trim()
+					.min(2)
+					.max(4)
+					.refine((val) => normalizeFdiToothCode(val) !== null, {
+						message: "Укажите корректный номер зуба FDI (например, 16 или 1.6).",
+					}),
+			)
+			.max(32)
+			.default([]),
+		claimedAmountKopecks: z.number().int().min(0).optional(),
+		requestedEmkExtract: z.boolean().default(false),
+		commissionMembers: z.array(vkkCommissionMemberSchema).min(3).max(15),
+		speakerDoctorId: z.string().uuid().nullable().optional(),
+		speakerDoctorName: z.string().trim().min(2).max(200).optional(),
+		icd10Codes: z.array(z.string().trim().min(2).max(16)).max(20).default([]),
+		rpoTrackingNumber: z.string().trim().max(64).optional(),
+		agendaNotes: z.string().trim().max(2000).optional(),
+		patientNoShowAct: z.boolean().default(false),
+		labFaultSuspected: z.boolean().default(false),
+		requesterRole: z.enum(["patient", "legal_representative"]).default("patient"),
+		representativeDocumentRef: z.string().trim().max(240).optional(),
+		issueImmediately: z.boolean().default(true),
+	})
+	.strict();
+export type VkkProtocolGenerateBody = z.infer<
+	typeof vkkProtocolGenerateBodySchema
+>;
+
+export const medicalExtractIssueBodySchema = z
+	.object({
+		includeImagingLinks: z.boolean().default(true),
+		deliveryMethod: z
+			.enum(["hand_receipt", "registered_mail", "portal"])
+			.default("hand_receipt"),
+		requesterRole: z.enum(["patient", "legal_representative"]).default("patient"),
+		recipientRepresentative: z.string().trim().max(200).optional(),
+		representativeDocumentRef: z.string().trim().max(240).optional(),
+		rpoTrackingNumber: z.string().trim().max(64).optional(),
+		scopeDescription: z.string().trim().max(1000).optional(),
+	})
+	.strict();
+export type MedicalExtractIssueBody = z.infer<
+	typeof medicalExtractIssueBodySchema
+>;
+
+export const publicReviewReplyBodySchema = z
+	.object({
+		platform: z.enum(PUBLIC_REVIEW_PLATFORMS).default("prodoctorov"),
+		draftText: z.string().trim().min(10).max(4000),
+		clinicContactChannel: z.string().trim().max(200).optional(),
+		rejectOnViolation: z.boolean().default(false),
+	})
+	.strict();
+export type PublicReviewReplyBody = z.infer<typeof publicReviewReplyBodySchema>;
 
 export const ORTHO_HANDOVER_TYPES = [
 	"doctor_transfer",

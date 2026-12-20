@@ -208,6 +208,29 @@ export const warrantyClaimCreateResponseSchema = z.object({
 
 export type WarrantyClaimRecord = z.infer<typeof warrantyClaimSchema>;
 
+export const reclamationDeadlineWindowSchema = z.object({
+	deadlineAtIso: z.string(),
+	daysRemaining: z.number(),
+	isOverdue: z.boolean(),
+	isUrgent: z.boolean(),
+});
+
+export const reclamationTripleDeadlinesSchema = z.object({
+	receivedAtIso: z.string(),
+	zozpp10d: reclamationDeadlineWindowSchema.extend({
+		applicable: z.boolean().optional(),
+		formalResponseSentAtIso: z.string().nullable(),
+	}),
+	vkkRecommended: reclamationDeadlineWindowSchema.extend({
+		applicable: z.boolean().optional(),
+		scheduledAtIso: z.string().nullable(),
+	}),
+	emkExtract30d: reclamationDeadlineWindowSchema.extend({
+		requested: z.boolean(),
+		issuedAtIso: z.string().nullable(),
+	}),
+});
+
 export const reclamationActionResponseSchema = z.object({
 	reclamation: z.record(z.string(), z.unknown()),
 	document: z
@@ -219,9 +242,211 @@ export const reclamationActionResponseSchema = z.object({
 		.nullable()
 		.optional(),
 	zozppDeadlineAt: z.string().nullable().optional(),
+	outcomeStatus: z.string().optional(),
+	patientNoShowAct: z.boolean().optional(),
+	rpoTrackingNumber: z.string().nullable().optional(),
+	tripleDeadlines: reclamationTripleDeadlinesSchema.optional(),
 });
 
 export type ReclamationActionResponse = z.infer<typeof reclamationActionResponseSchema>;
+
+export const vkkProtocolGenerateResponseSchema = z.object({
+	mode: z.enum(["draft", "issued"]),
+	protocolNumber: z.number().nullable(),
+	document: z
+		.object({
+			id: z.string(),
+			title: z.string(),
+			kind: z.string(),
+		})
+		.nullable(),
+	reclamationId: z.string(),
+	patientId: z.string(),
+	domainId: z.string().optional(),
+	disputeBasis: z.string().optional(),
+	targetTeeth: z.array(z.string()),
+	icd10Codes: z.array(z.string()),
+	speakerDoctorId: z.string().nullable(),
+	speakerDoctorName: z.string(),
+	votingCommissionMembers: z.array(
+		z.object({
+			name: z.string(),
+			roleInCommission: z.enum(["chair", "deputy", "member", "secretary"]),
+			doctorId: z.string().nullable().optional(),
+		}),
+	),
+	votingQuorumCount: z.number(),
+	chronology: z.array(
+		z.object({
+			visitId: z.string(),
+			visitDateIso: z.string(),
+			status: z.string(),
+			matchesTargetTeeth: z.boolean(),
+			complaint: z.string().nullable(),
+			anamnesis: z.string().nullable(),
+			objectiveStatus: z.string().nullable(),
+			diagnosis: z.string().nullable(),
+			diagnosisIcd10: z.string().nullable(),
+			treatmentDescription: z.string().nullable(),
+			procedures: z.array(
+				z.object({
+					id: z.string(),
+					title: z.string(),
+					toothCode: z.string().nullable(),
+					priceKopecks: z.number(),
+					status: z.string(),
+				}),
+			),
+			imagingCount: z.number(),
+			photosCount: z.number(),
+		}),
+	),
+	financialComparison: z.object({
+		claimedAmountKopecks: z.number(),
+		billedForTargetTeethKopecks: z.number(),
+		paidForTargetTeethKopecks: z.number(),
+		otherTeethPaidKopecks: z.number().optional(),
+		dmsPaidKopecks: z.number().optional(),
+		patientDirectPaidKopecks: z.number().optional(),
+		totalPatientPaidKopecks: z.number(),
+		overclaimKopecks: z.number(),
+		hasOverclaim: z.boolean(),
+		cashRefundProhibitedForCashless: z.boolean().optional(),
+		byMethodKopecks: z
+			.object({
+				cashKopecks: z.number(),
+				cardKopecks: z.number(),
+				bankOrOnlineKopecks: z.number(),
+				dmsInsuranceKopecks: z.number(),
+				installmentKopecks: z.number(),
+				otherKopecks: z.number(),
+			})
+			.optional(),
+		warningsRu: z.array(z.string()).optional(),
+	}),
+	riskPreflight: z.object({
+		domainId: z.string().optional(),
+		disputeBasis: z.string().optional(),
+		recommendedStrategy: z.enum([
+			"defensible_position",
+			"settlement_or_rework",
+			"art32_incurred_settlement",
+			"extract_only_compliance",
+		]),
+		summaryRu: z.string(),
+		checkedRules: z.array(z.string()).optional(),
+		vulnerableDefects: z.array(
+			z.object({
+				code: z.string(),
+				severity: z.enum(["high", "medium"]),
+				titleRu: z.string(),
+				recommendationRu: z.string(),
+			}),
+		),
+		missingEvidenceGaps: z
+			.array(
+				z.object({
+					code: z.string(),
+					severity: z.enum(["high", "medium"]),
+					titleRu: z.string(),
+					recommendationRu: z.string(),
+				}),
+			)
+			.optional(),
+	}),
+	guidelines: z.array(
+		z.object({
+			id: z.string(),
+			rubricatorId: z.string(),
+			titleRu: z.string(),
+			approvedBy: z.string(),
+			approvedDateRu: z.string(),
+			qualityCriteriaRu: z.array(z.string()),
+		}),
+	),
+	citationsValid: z.boolean(),
+	citationWarnings: z.array(z.string()),
+	dlpMaskedCount: z.number(),
+	dlpMaskedCategories: z.array(z.string()),
+	scrubbedAiSummary: z.string(),
+	protocolText: z.string(),
+	tripleDeadlines: reclamationTripleDeadlinesSchema,
+});
+
+export type VkkProtocolGenerateResponse = z.infer<
+	typeof vkkProtocolGenerateResponseSchema
+>;
+
+export const medicalExtractIssueResponseSchema = z.object({
+	document: z.object({
+		id: z.string(),
+		title: z.string(),
+		kind: z.string(),
+	}),
+	extractSha256: z.string(),
+	totalSheetsCount: z.number(),
+	inventoryItems: z.array(
+		z.object({
+			title: z.string(),
+			sheetsCount: z.number(),
+		}),
+	),
+	visitsCount: z.number(),
+	imagingLinks: z.array(
+		z.object({
+			id: z.string(),
+			title: z.string(),
+			modality: z.string(),
+			toothCode: z.string().nullable(),
+			capturedAtIso: z.string(),
+			downloadPath: z.string(),
+		}),
+	),
+	deliveryMethod: z.enum(["hand_receipt", "registered_mail", "portal"]),
+	requesterRole: z.enum(["patient", "legal_representative"]).optional(),
+	recipientRepresentative: z.string().nullable(),
+	representativeDocumentRef: z.string().nullable().optional(),
+	rpoTrackingNumber: z.string().nullable(),
+	tripleDeadlines: reclamationTripleDeadlinesSchema,
+});
+
+export type MedicalExtractIssueResponse = z.infer<
+	typeof medicalExtractIssueResponseSchema
+>;
+
+export const publicReviewReplyViolationSchema = z.object({
+	category: z.enum([
+		"pii",
+		"visit_fact",
+		"tooth_reference",
+		"diagnosis",
+		"procedure",
+		"financial_amount",
+		"medical_card",
+	]),
+	descriptionRu: z.string(),
+	matchedText: z.string(),
+});
+
+export const publicReviewReplyResponseSchema = z.object({
+	document: z.object({
+		id: z.string(),
+		title: z.string(),
+		kind: z.string(),
+	}),
+	platform: z.enum(["prodoctorov", "yandex_maps", "2gis", "other"]),
+	isCompliant: z.boolean(),
+	piiMaskedCount: z.number(),
+	secrecyViolationCount: z.number(),
+	violations: z.array(publicReviewReplyViolationSchema),
+	maskedCategories: z.array(z.string()),
+	scrubbedText: z.string(),
+	safeTemplateText: z.string(),
+});
+
+export type PublicReviewReplyResponse = z.infer<
+	typeof publicReviewReplyResponseSchema
+>;
 
 export const orthoHandoverActSchema = z.object({
 	id: z.string(),

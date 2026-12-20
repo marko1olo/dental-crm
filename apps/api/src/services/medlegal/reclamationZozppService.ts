@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import {
+	computeReclamationDeadlines,
 	formatDateKeyInTimeZone,
+	scrubPublicReviewResponse,
 	type FormalResponseBody,
+	type PublicReviewReplyBody,
+	type ReclamationOutcomeStatus,
 	type VkkInvitationBody,
 } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
@@ -10,6 +14,7 @@ import type { TenantDb } from "../../db/rls.js";
 import {
 	generatedDocuments,
 	patientReclamations,
+	patients,
 } from "../../db/schema.js";
 import { enqueueMessage } from "../communications/dispatcher.js";
 import {
@@ -240,9 +245,19 @@ export async function issueFormalReclamationResponseInTx(
 			payloadJson: JSON.stringify({
 				reclamationId: reclamation.id,
 				decision: params.body.decision,
+				outcomeStatus:
+					params.body.outcomeStatus ??
+					(params.body.decision === "denied"
+						? "denied_awaiting_reaction"
+						: "resolved"),
+				domainId: params.body.domainId ?? null,
+				disputeBasis: params.body.disputeBasis ?? null,
 				responseText: params.body.responseText,
 				refundApprovedKopecks: params.body.refundApprovedKopecks,
 				reworkOffered: params.body.reworkOffered,
+				reworkDoctorHandover: Boolean(params.body.reworkDoctorHandover),
+				patientNoShowAct: Boolean(params.body.patientNoShowAct),
+				rpoTrackingNumber: params.body.rpoTrackingNumber ?? null,
 			}),
 		})
 		.returning();
@@ -270,7 +285,11 @@ export async function issueFormalReclamationResponseInTx(
 		);
 	}
 
-	const nextStatus = "resolved";
+	const nextStatus: ReclamationOutcomeStatus =
+		params.body.outcomeStatus ??
+		(params.body.decision === "denied"
+			? "denied_awaiting_reaction"
+			: "resolved");
 
 	const [updated] = await tx
 		.update(patientReclamations)
@@ -281,7 +300,7 @@ export async function issueFormalReclamationResponseInTx(
 			formalResponseDecision: params.body.decision,
 			refundApprovedKopecks: BigInt(params.body.refundApprovedKopecks),
 			zozppDeadlineAt: deadline,
-			resolvedAt: now,
+			resolvedAt: nextStatus === "resolved" ? now : null,
 			updatedAt: now,
 		})
 		.where(
@@ -298,15 +317,170 @@ export async function issueFormalReclamationResponseInTx(
 			entityType: "patient_reclamation",
 			entityId: reclamation.id,
 			action: "reclamation.formal_response_issued",
-			reason: `${params.body.decision}:${params.body.refundApprovedKopecks}`,
+			reason: `${params.body.decision}:${nextStatus}:${params.body.refundApprovedKopecks}${params.body.rpoTrackingNumber ? `:rpo:${params.body.rpoTrackingNumber}` : ""}`,
+			actorUserId: params.actorUserId ?? null,
+		},
+		tx,
+	);
+
+	if (params.body.patientNoShowAct) {
+		await recordAuditEventInDb(
+			params.organizationId,
+			{
+				entityType: "patient_reclamation",
+				entityId: reclamation.id,
+				action: "reclamation.patient_no_show_act_recorded",
+				reason: `doc:${doc.id}`,
+				actorUserId: params.actorUserId ?? null,
+			},
+			tx,
+		);
+	}
+
+	const tripleDeadlines = computeReclamationDeadlines({
+		receivedAt: reclamation.receivedAt ?? reclamation.createdAt,
+		vkkScheduledAt: reclamation.vkkScheduledAt,
+		formalResponseSentAt: now,
+	});
+
+	return {
+		reclamation: updated ?? reclamation,
+		document: doc,
+		zozppDeadlineAt: deadline.toISOString(),
+		outcomeStatus: nextStatus,
+		patientNoShowAct: Boolean(params.body.patientNoShowAct),
+		rpoTrackingNumber: params.body.rpoTrackingNumber ?? null,
+		tripleDeadlines,
+	};
+}
+
+/**
+ * Подготавливает и проверяет публичный ответ на отзыв (ПроДокторов / Яндекс Карты / 2ГИС)
+ * со строгим фильтром врачебной тайны (ст. 13 323-ФЗ) и персональных данных (152-ФЗ).
+ */
+export async function preparePublicReviewReplyInTx(
+	tx: TenantDb,
+	params: {
+		organizationId: string;
+		reclamationId: string;
+		actorUserId?: string | null | undefined;
+		body: PublicReviewReplyBody;
+	},
+) {
+	const [reclamation] = await tx
+		.select()
+		.from(patientReclamations)
+		.where(
+			and(
+				eq(patientReclamations.organizationId, params.organizationId),
+				eq(patientReclamations.id, params.reclamationId),
+			),
+		)
+		.orderBy(asc(patientReclamations.id))
+		.for("update")
+		.limit(1);
+
+	if (!reclamation) {
+		throw new MedLegalDomainError(
+			404,
+			"ReclamationNotFound",
+			"Претензия пациента не найдена.",
+		);
+	}
+
+	const [patient] = await tx
+		.select({
+			id: patients.id,
+			fullName: patients.fullName,
+			birthDate: patients.birthDate,
+		})
+		.from(patients)
+		.where(
+			and(
+				eq(patients.organizationId, params.organizationId),
+				eq(patients.id, reclamation.patientId),
+			),
+		)
+		.limit(1);
+
+	const scrubResult = scrubPublicReviewResponse(params.body.draftText, {
+		knownNames: patient ? [patient.fullName] : [],
+		patientBirthDate: patient?.birthDate ?? null,
+		platform: params.body.platform,
+		clinicContactChannel: params.body.clinicContactChannel,
+	});
+
+	if (params.body.rejectOnViolation && !scrubResult.isCompliant) {
+		throw new MedLegalDomainError(
+			422,
+			"PUBLIC_REVIEW_SECRECY_VIOLATION",
+			"Черновик публичного ответа содержит персональные данные или сведения, раскрывающие врачебную тайну.",
+			{
+				piiMaskedCount: scrubResult.piiMaskedCount,
+				secrecyViolationCount: scrubResult.secrecyViolationCount,
+				violations: scrubResult.violations,
+			},
+		);
+	}
+
+	const now = new Date();
+	const storedText = scrubResult.scrubbedText;
+	const [doc] = await tx
+		.insert(generatedDocuments)
+		.values({
+			organizationId: params.organizationId,
+			patientId: reclamation.patientId,
+			kind: "warranty_service_memo",
+			status: "issued",
+			title: "Безопасный публичный ответ на отзыв",
+			issuedAt: now,
+			issuedByUserId: params.actorUserId ?? null,
+			issuedSnapshotSha256: createHash("sha256")
+				.update(storedText, "utf8")
+				.digest("hex"),
+			payloadJson: JSON.stringify({
+				reclamationId: reclamation.id,
+				platform: params.body.platform,
+				isCompliant: scrubResult.isCompliant,
+				piiMaskedCount: scrubResult.piiMaskedCount,
+				secrecyViolationCount: scrubResult.secrecyViolationCount,
+				maskedCategories: scrubResult.maskedCategories,
+				scrubbedText: storedText,
+				safeTemplateText: scrubResult.safeTemplateText,
+			}),
+		})
+		.returning();
+
+	if (!doc) {
+		throw new MedLegalDomainError(
+			500,
+			"PublicReviewReplyDocFailed",
+			"Не удалось сохранить безопасный ответ на отзыв.",
+		);
+	}
+
+	await recordAuditEventInDb(
+		params.organizationId,
+		{
+			entityType: "patient_reclamation",
+			entityId: reclamation.id,
+			action: "reclamation.public_review_reply_prepared",
+			reason: `${params.body.platform}:compliant=${String(scrubResult.isCompliant)}:pii=${scrubResult.piiMaskedCount}:secrecy=${scrubResult.secrecyViolationCount}`,
 			actorUserId: params.actorUserId ?? null,
 		},
 		tx,
 	);
 
 	return {
-		reclamation: updated ?? reclamation,
+		reclamation,
 		document: doc,
-		zozppDeadlineAt: deadline.toISOString(),
+		platform: params.body.platform,
+		isCompliant: scrubResult.isCompliant,
+		piiMaskedCount: scrubResult.piiMaskedCount,
+		secrecyViolationCount: scrubResult.secrecyViolationCount,
+		violations: scrubResult.violations,
+		maskedCategories: scrubResult.maskedCategories,
+		scrubbedText: storedText,
+		safeTemplateText: scrubResult.safeTemplateText,
 	};
 }

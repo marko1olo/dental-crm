@@ -1248,8 +1248,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/ortho/courses/:param/terminate-zozpp/preview",
 	"POST /api/patients/:param/consents/share-link",
 	"POST /api/patients/:param/photos",
-	"POST /api/patients/:param/reclamations/:param/formal-response",
-	"POST /api/patients/:param/reclamations/:param/vkk-invitation",
 	"POST /api/patients/:param/reveal-phone",
 	"POST /api/patients/:param/unarchive",
 	"POST /api/patients/recall-candidates/invite",

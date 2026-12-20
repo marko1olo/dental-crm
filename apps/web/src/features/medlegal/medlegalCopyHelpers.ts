@@ -1,8 +1,17 @@
-import { escapeHtml, formatKopecksRu } from "@dental/shared";
+import {
+	escapeHtml,
+	formatFdiToothDisplay,
+	formatKopecksRu,
+	parseStrictNonNegativeRublesToKopecks,
+	type DisputeBasisCode,
+	type DisputeDomainId,
+} from "@dental/shared";
 import type {
 	GeneratedLnaDoc,
+	MedicalExtractIssueResponse,
 	OrthoHandoverAct,
 	PdnDestructionActRecord,
+	VkkProtocolGenerateResponse,
 	VkkQualityAuditRecord,
 } from "./medlegalSchemas";
 
@@ -270,7 +279,6 @@ export function computeCountdownHoursLabel(
 	};
 }
 
-
 export function buildVkkAuditPrintHtml(audit: VkkQualityAuditRecord): string {
 	const findings = audit.findingsJson.map((item) => {
 		const visitId = typeof item.visitId === "string" ? item.visitId : "";
@@ -359,6 +367,242 @@ export function buildOrthoHandoverPrintHtml(act: OrthoHandoverAct, patientName: 
 				<li>К возврату пациенту: ${escapeHtml(formatKopecksRu(act.refundDueToPatientKopecks))}</li>
 				<li>Доплата клинике: ${escapeHtml(formatKopecksRu(act.patientAdditionalDueKopecks))}</li>
 			</ul>
+		</article>
+	`;
+}
+
+function formatCommissionRoleRu(role: string): string {
+	switch (role) {
+		case "chair":
+			return "Председатель комиссии";
+		case "deputy":
+			return "Заместитель председателя";
+		case "secretary":
+			return "Секретарь комиссии";
+		default:
+			return "Член комиссии";
+	}
+}
+
+export function buildVkkProtocolPrintHtml(
+	protocol: VkkProtocolGenerateResponse,
+	patientName?: string,
+): string {
+	const teethLabel = protocol.targetTeeth.map(formatFdiToothDisplay).join(", ");
+	const membersHtml = protocol.votingCommissionMembers
+		.map(
+			(m) => `
+			<tr>
+				<td style="padding: 6px; border: 1px solid #d1d5db;">${escapeHtml(formatCommissionRoleRu(m.roleInCommission))}</td>
+				<td style="padding: 6px; border: 1px solid #d1d5db;">${escapeHtml(m.name)}</td>
+				<td style="padding: 6px; border: 1px solid #d1d5db; width: 150px;">_________________</td>
+			</tr>`,
+		)
+		.join("");
+
+	const visitsHtml = protocol.chronology
+		.map(
+			(v) => `
+			<li style="margin-bottom: 6px;">
+				<strong>${escapeHtml(formatRuDate(v.visitDateIso))}</strong>
+				${v.diagnosisIcd10 ? `(${escapeHtml(v.diagnosisIcd10)})` : ""} —
+				${escapeHtml(v.treatmentDescription ?? v.diagnosis ?? v.complaint ?? "Приём по карте")}
+			</li>`,
+		)
+		.join("");
+
+	const guidelinesHtml = protocol.guidelines
+		.map(
+			(g) =>
+				`<li>${escapeHtml(g.titleRu)} (${escapeHtml(g.rubricatorId)}, утв. ${escapeHtml(g.approvedDateRu)})</li>`,
+		)
+		.join("");
+
+	return `
+		<article style="font-family: 'Times New Roman', serif; color: #111827; padding: 14px;">
+			<h1 style="font-size: 18px; margin-bottom: 4px;">Протокол врачебной комиссии № ${protocol.protocolNumber ?? "черновик"}</h1>
+			<p style="font-size: 13px; color: #4b5563;">Дата: ${escapeHtml(formatRuDate(new Date().toISOString()))} · Пациент: <strong>${escapeHtml(patientName || "Пациент клиники")}</strong></p>
+			<p style="font-size: 13px;">Спорные зубы: <strong>${escapeHtml(teethLabel)}</strong> · Коды диагноза: ${escapeHtml(protocol.icd10Codes.join(", "))}</p>
+			<p style="font-size: 13px;">Лечащий врач-докладчик (без права голоса): <strong>${escapeHtml(protocol.speakerDoctorName)}</strong></p>
+			<h2 style="font-size: 15px; margin-top: 14px;">Хронология клинических посещений</h2>
+			${visitsHtml ? `<ul>${visitsHtml}</ul>` : "<p>Посещения в карте не зафиксированы.</p>"}
+			<h2 style="font-size: 15px; margin-top: 14px;">Сверка финансового требования</h2>
+			<ul>
+				<li>Заявлено пациентом: ${escapeHtml(formatKopecksRu(protocol.financialComparison.claimedAmountKopecks))}</li>
+				<li>Оплачено по спорным зубам: ${escapeHtml(formatKopecksRu(protocol.financialComparison.paidForTargetTeethKopecks))}</li>
+				<li>Превышение требования: ${escapeHtml(formatKopecksRu(protocol.financialComparison.overclaimKopecks))}</li>
+			</ul>
+			${guidelinesHtml ? `<h2 style="font-size: 15px; margin-top: 14px;">Применённые клинические рекомендации</h2><ul>${guidelinesHtml}</ul>` : ""}
+			<h2 style="font-size: 15px; margin-top: 14px;">Голосующий состав врачебной комиссии и подписи (кворум: ${protocol.votingQuorumCount})</h2>
+			<table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px;">
+				<thead>
+					<tr>
+						<th style="padding: 6px; border: 1px solid #d1d5db; text-align: left;">Роль в комиссии</th>
+						<th style="padding: 6px; border: 1px solid #d1d5db; text-align: left;">ФИО специалиста</th>
+						<th style="padding: 6px; border: 1px solid #d1d5db; text-align: left;">Подпись</th>
+					</tr>
+				</thead>
+				<tbody>${membersHtml}</tbody>
+			</table>
+			<p style="margin-top: 12px; font-size: 12px; color: #374151;">Докладчик (без права голоса): ${escapeHtml(protocol.speakerDoctorName)} — _________________</p>
+		</article>
+	`;
+}
+
+export function buildMedicalExtractPrintHtml(
+	extract: MedicalExtractIssueResponse,
+	patientName?: string,
+): string {
+	const inventoryHtml = extract.inventoryItems
+		.map(
+			(item) =>
+				`<li>${escapeHtml(item.title)} — листов: ${item.sheetsCount}</li>`,
+		)
+		.join("");
+	const imagingHtml = extract.imagingLinks
+		.map(
+			(img) =>
+				`<li>${escapeHtml(formatRuDate(img.capturedAtIso))} · ${escapeHtml(img.modality)} · ${escapeHtml(img.title)}${img.toothCode ? ` (зуб ${escapeHtml(img.toothCode)})` : ""}</li>`,
+		)
+		.join("");
+
+	return `
+		<article style="font-family: 'Times New Roman', serif; color: #111827; padding: 14px;">
+			<h1 style="font-size: 18px; margin-bottom: 4px;">Выписка из медицинской карты пациента</h1>
+			<p style="font-size: 13px; color: #4b5563;">Пациент: <strong>${escapeHtml(patientName || "Пациент клиники")}</strong> · Посещений в выписке: ${extract.visitsCount} · Всего листов: ${extract.totalSheetsCount}</p>
+			${extract.recipientRepresentative ? `<p style="font-size: 13px;">Получатель / представитель: ${escapeHtml(extract.recipientRepresentative)}</p>` : ""}
+			${extract.rpoTrackingNumber ? `<p style="font-size: 13px;">Почтовый трек-код: ${escapeHtml(extract.rpoTrackingNumber)}</p>` : ""}
+			<h2 style="font-size: 15px; margin-top: 14px;">Опись передаваемых материалов</h2>
+			<ul>${inventoryHtml}</ul>
+			${imagingHtml ? `<h2 style="font-size: 15px; margin-top: 14px;">Перечень лучевых исследований</h2><ul>${imagingHtml}</ul>` : ""}
+			<p style="margin-top: 14px; font-size: 12px; color: #4b5563;">Контрольная сумма: ${escapeHtml(extract.extractSha256.slice(0, 16))}</p>
+		</article>
+	`;
+}
+
+export type FormalResponseDecision =
+	| "satisfied"
+	| "partially_satisfied"
+	| "denied"
+	| "mediation_proposed";
+
+export type FormalResponseOutcomeStatus =
+	| "resolved"
+	| "denied_awaiting_reaction"
+	| "escalated_regulator"
+	| "escalated_court";
+
+export interface FormalResponseDraftInput {
+	readonly domainId: DisputeDomainId;
+	readonly disputeBasis: DisputeBasisCode;
+	readonly decision: FormalResponseDecision;
+	readonly outcomeStatus: FormalResponseOutcomeStatus;
+	readonly refundRub: string;
+	readonly responseText: string;
+	readonly reworkDoctorHandover: boolean;
+	readonly patientNoShowAct: boolean;
+	readonly rpoTrackingNumber: string;
+}
+
+export type FormalResponseValidationResult =
+	| {
+			readonly ok: true;
+			readonly payload: {
+				readonly decision: FormalResponseDecision;
+				readonly domainId: DisputeDomainId;
+				readonly disputeBasis: DisputeBasisCode;
+				readonly responseText: string;
+				readonly refundApprovedKopecks: number;
+				readonly reworkOffered: boolean;
+				readonly reworkDoctorHandover: boolean;
+				readonly sendChannel: "paper_print";
+				readonly outcomeStatus: FormalResponseOutcomeStatus;
+				readonly patientNoShowAct: boolean;
+				readonly rpoTrackingNumber?: string | undefined;
+			};
+	  }
+	| {
+			readonly ok: false;
+			readonly error: string;
+	  };
+
+export function validateFormalResponseSubmission(
+	draft: FormalResponseDraftInput,
+): FormalResponseValidationResult {
+	const responseText = draft.responseText.trim();
+	if (responseText.length < 10) {
+		return {
+			ok: false,
+			error: "Укажите мотивированный текст ответа (не менее 10 символов).",
+		};
+	}
+
+	const parsedRefundKopecks =
+		draft.domainId === "emk_extract_only"
+			? 0
+			: parseStrictNonNegativeRublesToKopecks(draft.refundRub);
+	if (parsedRefundKopecks === null) {
+		return {
+			ok: false,
+			error:
+				"Укажите корректную сумму возврата в рублях без букв и минуса (например, 15 000 или 1500.50).",
+		};
+	}
+
+	const rpo = draft.rpoTrackingNumber.trim();
+	const effectiveOutcome: FormalResponseOutcomeStatus =
+		draft.decision === "denied" ? draft.outcomeStatus : "resolved";
+
+	return {
+		ok: true,
+		payload: {
+			decision: draft.decision,
+			domainId: draft.domainId,
+			disputeBasis: draft.disputeBasis,
+			responseText,
+			refundApprovedKopecks: parsedRefundKopecks,
+			reworkOffered:
+				draft.decision === "satisfied" ||
+				draft.decision === "partially_satisfied" ||
+				draft.reworkDoctorHandover,
+			reworkDoctorHandover: draft.reworkDoctorHandover,
+			sendChannel: "paper_print",
+			outcomeStatus: effectiveOutcome,
+			patientNoShowAct: draft.patientNoShowAct,
+			...(rpo ? { rpoTrackingNumber: rpo } : {}),
+		},
+	};
+}
+
+export function buildFormalResponsePrintHtml(params: {
+	readonly patientName?: string | undefined;
+	readonly responseText: string;
+	readonly decision: FormalResponseDecision;
+	readonly refundApprovedKopecks: number;
+	readonly reworkDoctorHandover?: boolean | undefined;
+	readonly patientNoShowAct?: boolean | undefined;
+	readonly rpoTrackingNumber?: string | undefined;
+}): string {
+	const patientLabel = params.patientName?.trim() || "Пациент клиники";
+	const decisionLabels: Record<FormalResponseDecision, string> = {
+		satisfied: "Требования удовлетворены",
+		partially_satisfied: "Требования удовлетворены частично",
+		mediation_proposed: "Предложено мировое урегулирование",
+		denied: "В удовлетворении отказано",
+	};
+	const formattedRefund = formatKopecksRu(BigInt(Math.max(0, Math.round(params.refundApprovedKopecks))));
+	const rpo = params.rpoTrackingNumber?.trim() ?? "";
+
+	return `
+		<article style="font-family: 'Times New Roman', serif; color: #111827; padding: 14px;">
+			<h1 style="font-size: 18px; margin-bottom: 6px;">Ответ клиники на обращение пациента</h1>
+			<p style="font-size: 13px;"><strong>Пациент:</strong> ${escapeHtml(patientLabel)}</p>
+			<p style="font-size: 13px;"><strong>Решение:</strong> ${escapeHtml(decisionLabels[params.decision])}</p>
+			${params.refundApprovedKopecks > 0 ? `<p style="font-size: 13px;"><strong>Одобренный возврат:</strong> ${escapeHtml(formattedRefund)}</p>` : ""}
+			<p style="font-size: 13px; margin-top: 8px;">${escapeHtml(params.responseText.trim())}</p>
+			${params.reworkDoctorHandover ? "<p style=\"font-size: 13px;\">Пациенту предложено долечивание у другого специалиста клиники.</p>" : ""}
+			${params.patientNoShowAct ? "<p style=\"font-size: 13px;\">Зафиксирован акт неявки пациента на очный осмотр.</p>" : ""}
+			${rpo ? `<p style="font-size: 13px;">Почтовый трек-код: ${escapeHtml(rpo)}</p>` : ""}
 		</article>
 	`;
 }

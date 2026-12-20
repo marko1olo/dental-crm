@@ -1,0 +1,143 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844,
+    "isMobile": true
+  },
+  "theme": "light",
+  "splashScreenDetected": false,
+  "horizontalOverflowPx": 0,
+  "topChromeHeightPx": 0,
+  "topChromeElements": [],
+  "modalFooterClippedCount": 0,
+  "modalFooterClipped": [],
+  "crampedModalSectionsCount": 0,
+  "crampedModalSections": [],
+  "squeezedWorkSurfacesCount": 0,
+  "squeezedWorkSurfaces": [],
+  "primaryCtaCount": 1,
+  "modalPrimaryCtaCount": 1,
+  "workspacePrimaryCtaCount": 0,
+  "tableRowPrimaryButtonsCount": 0,
+  "tableRowPrimaryButtons": [],
+  "primaryCtas": [
+    {
+      "text": "Оформить протокол ВК",
+      "rect": {
+        "x": 110,
+        "y": 787,
+        "w": 237,
+        "h": 44
+      },
+      "selector": "button.dente-ui-btn.box-border.appearance-none",
+      "inTableRow": false,
+      "inModal": true
+    }
+  ],
+  "duplicatePrimaryLabelsCount": 0,
+  "duplicatePrimaryLabels": [],
+  "duplicateCloseButtonsCount": 0,
+  "viewportClippedControlsCount": 0,
+  "viewportClippedControls": [],
+  "containerOverflowControlsCount": 0,
+  "containerOverflowControls": [],
+  "textCollisionsCount": 4,
+  "textCollisions": [
+    {
+      "kind": "TEXT_OVERLAP",
+      "first": "Смирнова Анна Сергеевна",
+      "second": "Осталось 8 дн.",
+      "overlapPx": "60x7"
+    },
+    {
+      "kind": "TEXT_OVERLAP",
+      "first": "Смирнова Анна Сергеевна",
+      "second": "Пригласить на ВК",
+      "overlapPx": "48x14"
+    },
+    {
+      "kind": "TEXT_OVERLAP",
+      "first": "Тел: +7 (916) 234-56-78 • 12.04.1988",
+      "second": "Пригласить на ВК",
+      "overlapPx": "75x22"
+    },
+    {
+      "kind": "TEXT_OVERLAP",
+      "first": "15 000,00 ₽",
+      "second": "Собрать протокол ВК",
+      "overlapPx": "13x14"
+    }
+  ],
+  "distinctFontSizesCount": 4,
+  "typographyBloatCount": 0,
+  "typographyBloat": [],
+  "styleBloatCount": 0,
+  "styleBloat": [],
+  "iconButtonsMissingLabelCount": 0,
+  "iconButtonsMissingLabel": [],
+  "lowContrastControlsCount": 0,
+  "lowContrastControls": [],
+  "clippedTextsCount": 0,
+  "clippedTexts": [],
+  "undersizedTargetsCount": 0,
+  "undersizedTargets": [],
+  "allCapsViolationsCount": 0,
+  "allCapsViolations": [],
+  "inputIconOverlapsCount": 0,
+  "inputIconOverlaps": [],
+  "rawMachineLeaks": [],
+  "darkModeWhiteBlobsCount": 0,
+  "darkModeWhiteBlobs": [],
+  "blueDarkCardsCount": 0,
+  "blueDarkCards": [],
+  "washedOutDarkTabsCount": 0,
+  "washedOutDarkTabs": [],
+  "blankTopVoidPx": 0,
+  "disabledCriticalCtasCount": 0,
+  "disabledCriticalCtas": [],
+  "brokenImagesCount": 0,
+  "brokenImages": [],
+  "duplicateSvgIdsCount": 0,
+  "duplicateSvgIds": [],
+  "stackedModalsCount": 0,
+  "modalOccludedByNavCount": 0,
+  "modalOccludedByNav": [],
+  "toastCoveringControlsCount": 0,
+  "toastCoveringControls": [],
+  "duplicateCardCodesCount": 0,
+  "duplicateCardCodes": [],
+  "toolbarHeightMismatchesCount": 0,
+  "toolbarHeightMismatches": [],
+  "overlappingControlsCount": 5,
+  "overlappingControls": [
+    {
+      "first": "Ещё",
+      "second": "Собрать протокол ВК",
+      "overlapPx": "58x40"
+    },
+    {
+      "first": "Закрыть",
+      "second": "Собрать протокол ВК",
+      "overlapPx": "18x40"
+    },
+    {
+      "first": "Рекламации",
+      "second": "Выдать выписку",
+      "overlapPx": "149x44"
+    },
+    {
+      "first": "Рекламации",
+      "second": "Оформить ответ",
+      "overlapPx": "80x44"
+    },
+    {
+      "first": "Норма",
+      "second": "Оформить ответ",
+      "overlapPx": "61x44"
+    }
+  ],
+  "fabOverlapsCount": 0,
+  "fabOverlaps": [],
+  "cbctBlankCanvasesCount": 0,
+  "cbctBlankCanvases": []
+}

@@ -2,24 +2,42 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Patient } from "@dental/shared";
+import {
+	buildSafePublicReviewReplyDraft,
+	computeReclamationDeadlines,
+	parseStrictNonNegativeRublesToKopecks,
+	scrubMedLegalPiiForAi,
+	scrubPublicReviewResponse,
+	verifyClinicalGuidelineCitations,
+	type Patient,
+} from "@dental/shared";
 import {
 	createOrGetPepAgreement,
 	fetchDailyEvidenceDigest,
 	fetchVisitEvidenceScore,
+	generateReclamationVkkProtocol,
+	issueReclamationMedicalExtract,
 	preflightDmsRegistryLegal,
+	prepareReclamationPublicReviewReply,
 	prepareTaxDeductionBatch,
 	routeMdlpBatchDisposal,
 	VisitNotReadyError,
 } from "../medlegalApi";
 import {
+	buildFormalResponsePrintHtml,
+	buildMedicalExtractPrintHtml,
 	buildOrthoHandoverPrintHtml,
+	buildVkkProtocolPrintHtml,
 	computeZoZppTimer,
 	sanitizeClinicalEvidenceItemTitle,
+	validateFormalResponseSubmission,
 } from "../medlegalCopyHelpers";
 import { canAccessMedLegalShield } from "../medlegalSchemas";
 import { PatientMedLegalQuickPanel } from "../patient/PatientMedLegalQuickPanel";
 import { ReclamationMedLegalActions } from "../patient/ReclamationMedLegalActions";
+import { ReclamationMedicalExtractForm } from "../patient/ReclamationMedicalExtractForm";
+import { ReclamationResponseForm } from "../patient/ReclamationResponseForm";
+import { ReclamationVkkProtocolForm } from "../patient/ReclamationVkkProtocolForm";
 import { MedLegalShieldStudio } from "../studio/MedLegalShieldStudio";
 import { WarrantyClaimsPanel } from "../warranty/WarrantyClaimsPanel";
 import { WarrantyDualContourPanel } from "../warranty/WarrantyDualContourPanel";
@@ -138,6 +156,35 @@ describe("MedLegal L2-L6 UI & API 6G Behavioral Suite", () => {
 					reclamationId: "22222222-2222-4222-8222-222222222222",
 					patientName: SAMPLE_PATIENT.fullName,
 					createdAt: "2026-12-01T10:00:00.000Z",
+					requestedEmkExtract: true,
+					toothNumber: 16,
+					onMutated: () => {},
+				}),
+			),
+		);
+		renderedSnippets.push(
+			renderToStaticMarkup(
+				React.createElement(ReclamationVkkProtocolForm, {
+					reclamationId: "22222222-2222-4222-8222-222222222222",
+					patientName: SAMPLE_PATIENT.fullName,
+					domainId: "therapy_endo",
+					onDomainIdChange: () => {},
+					defaultToothNumber: 16,
+					defaultClaimedAmountKopecks: 3_217_000,
+					requestedEmkExtract: true,
+					onRequestedEmkExtractChange: () => {},
+					onClose: () => {},
+					onMutated: () => {},
+				}),
+			),
+		);
+		renderedSnippets.push(
+			renderToStaticMarkup(
+				React.createElement(ReclamationMedicalExtractForm, {
+					reclamationId: "22222222-2222-4222-8222-222222222222",
+					patientName: SAMPLE_PATIENT.fullName,
+					onIssued: () => {},
+					onClose: () => {},
 					onMutated: () => {},
 				}),
 			),
@@ -370,5 +417,291 @@ describe("MedLegal L2-L6 UI & API 6G Behavioral Suite", () => {
 		assert.equal(html.includes("<script>"), false);
 		assert.ok(html.includes("&lt;script&gt;"));
 		assert.ok(html.includes("20\u00a0000") || html.includes("20 000"));
+	});
+
+	it("5. W40 VKK protocol & 789n extract API clients, dual timer badges, DLP scrubber, KR whitelist & safe print HTML", async () => {
+		let capturedHeaders: Record<string, string> = {};
+		let capturedUrl = "";
+
+		globalThis.fetch = (async (input, init) => {
+			capturedUrl = String(input);
+			capturedHeaders = Object.fromEntries(new Headers(init?.headers).entries());
+			if (capturedUrl.includes("/vkk-protocol")) {
+				return new Response(
+					JSON.stringify({
+						mode: "issued",
+						protocolNumber: 4,
+						document: {
+							id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+							title: "Протокол врачебной комиссии № 4",
+							kind: "warranty_service_memo",
+						},
+						reclamationId: "22222222-2222-4222-8222-222222222222",
+						patientId: SAMPLE_PATIENT.id,
+						targetTeeth: ["16", "17"],
+						icd10Codes: ["K02.1"],
+						speakerDoctorId: null,
+						speakerDoctorName: "Андреев И.С.",
+						votingCommissionMembers: [
+							{ name: "Смирнова Н.В.", roleInCommission: "chair" },
+							{ name: "Кузнецов О.А.", roleInCommission: "member" },
+							{ name: "Соколова Е.И.", roleInCommission: "secretary" },
+						],
+						votingQuorumCount: 3,
+						chronology: [
+							{
+								visitId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+								visitDateIso: "2026-12-01T10:00:00.000Z",
+								status: "completed",
+								matchesTargetTeeth: true,
+								complaint: "Боль",
+								anamnesis: null,
+								objectiveStatus: null,
+								diagnosis: "Кариес",
+								diagnosisIcd10: "K02.1",
+								treatmentDescription: "Реставрация 1.6",
+								procedures: [],
+								imagingCount: 1,
+								photosCount: 0,
+							},
+						],
+						financialComparison: {
+							claimedAmountKopecks: 3_217_000,
+							billedForTargetTeethKopecks: 1_500_000,
+							paidForTargetTeethKopecks: 1_500_000,
+							totalPatientPaidKopecks: 3_217_000,
+							overclaimKopecks: 1_717_000,
+							hasOverclaim: true,
+						},
+						riskPreflight: {
+							recommendedStrategy: "settlement_or_rework",
+							summaryRu: "Рекомендуется рассмотреть мировое соглашение",
+							vulnerableDefects: [
+								{
+									code: "MISSING_INFORMED_CONSENT",
+									severity: "high",
+									titleRu: "Нет ИДС",
+									recommendationRu: "Проверить подпись",
+								},
+							],
+						},
+						guidelines: [
+							{
+								id: "kr-mz-caries-adult-1021_1",
+								rubricatorId: "1021_1",
+								titleRu: "Кариес зубов (взрослые)",
+								approvedBy: "Минздрав России / СтАР",
+								approvedDateRu: "22.01.2026",
+								qualityCriteriaRu: ["Сбор жалоб и анамнеза"],
+							},
+						],
+						citationsValid: true,
+						citationWarnings: [],
+						dlpMaskedCount: 2,
+						dlpMaskedCategories: ["fio", "passport"],
+						scrubbedAiSummary: "Обезличенный текст",
+						protocolText: "Протокол № 4",
+						tripleDeadlines: computeReclamationDeadlines({
+							receivedAt: "2026-12-01T10:00:00.000Z",
+							emkExtractRequested: true,
+						}),
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			return new Response(
+				JSON.stringify({
+					document: {
+						id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+						title: "Выписка из медицинской карты пациента",
+						kind: "medical_record_extract",
+					},
+					extractSha256: "a".repeat(64),
+					totalSheetsCount: 3,
+					inventoryItems: [{ title: "Хронология посещений", sheetsCount: 2 }],
+					visitsCount: 2,
+					imagingLinks: [],
+					deliveryMethod: "hand_receipt",
+					recipientRepresentative: null,
+					rpoTrackingNumber: null,
+					tripleDeadlines: computeReclamationDeadlines({
+						receivedAt: "2026-12-01T10:00:00.000Z",
+						emkExtractRequested: true,
+						emkExtractIssuedAt: "2026-12-05T10:00:00.000Z",
+					}),
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof fetch;
+
+		const vkkRes = await generateReclamationVkkProtocol(
+			"22222222-2222-4222-8222-222222222222",
+			{
+				targetTeeth: ["1.6", "1.7"],
+				claimedAmountKopecks: 3_217_000,
+				requestedEmkExtract: true,
+				speakerDoctorName: "Андреев И.С.",
+				icd10Codes: ["K02.1"],
+				commissionMembers: [
+					{ name: "Смирнова Н.В.", roleInCommission: "chair" },
+					{ name: "Кузнецов О.А.", roleInCommission: "member" },
+					{ name: "Соколова Е.И.", roleInCommission: "secretary" },
+				],
+			},
+		);
+		assert.equal(vkkRes.protocolNumber, 4);
+		assert.equal(vkkRes.financialComparison.overclaimKopecks, 1_717_000);
+		assert.ok(capturedUrl.endsWith("/api/medlegal/reclamations/22222222-2222-4222-8222-222222222222/vkk-protocol"));
+		assert.ok(typeof capturedHeaders["idempotency-key"] === "string");
+
+		const vkkHtml = buildVkkProtocolPrintHtml(vkkRes, "<script>xss</script>Анна");
+		assert.equal(vkkHtml.includes("<script>"), false);
+		assert.ok(vkkHtml.includes("&lt;script&gt;"));
+		assert.ok(vkkHtml.includes("Андреев И.С."));
+		assert.ok(vkkHtml.includes("кворум: 3"));
+
+		const extractRes = await issueReclamationMedicalExtract(
+			"22222222-2222-4222-8222-222222222222",
+			{ deliveryMethod: "hand_receipt", includeImagingLinks: true },
+		);
+		assert.equal(extractRes.totalSheetsCount, 3);
+		const extractHtml = buildMedicalExtractPrintHtml(extractRes, "Анна");
+		assert.ok(extractHtml.includes("Выписка из медицинской карты пациента"));
+
+		const actionsMarkup = renderToStaticMarkup(
+			React.createElement(ReclamationMedLegalActions, {
+				reclamationId: "22222222-2222-4222-8222-222222222222",
+				patientName: SAMPLE_PATIENT.fullName,
+				createdAt: "2026-12-01T10:00:00.000Z",
+				requestedEmkExtract: true,
+				onMutated: () => {},
+			}),
+		);
+		assert.ok(actionsMarkup.includes("10-дневный срок ответа"));
+		assert.ok(actionsMarkup.includes("Выписка карты (30 дн."));
+		assert.ok(actionsMarkup.includes("Собрать протокол ВК"));
+
+		const dlp = scrubMedLegalPiiForAi("Паспорт 4510 654321 счет 40817810000000000001");
+		assert.equal(dlp.scrubbedText.includes("4510 654321"), false);
+		assert.equal(dlp.scrubbedText.includes("40817810000000000001"), false);
+
+		const krCheck = verifyClinicalGuidelineCitations("КР ID 9999_1 от 22.01.2026", ["K02.1"]);
+		assert.equal(krCheck.valid, false);
+
+		const reviewScrub = scrubPublicReviewResponse(
+			"Уважаемая Ксения Игоревна, 03.12 вам лечили 1.6 и 1.7 (К02.1), сумма 32 170 ₽, карта №4082, звонили вам на 8 (916) 555-00-11 (пульпит).",
+			{ knownNames: [SAMPLE_PATIENT.fullName] },
+		);
+		assert.equal(reviewScrub.isCompliant, false);
+		assert.equal(reviewScrub.scrubbedText.includes("Ксения"), false);
+		assert.equal(reviewScrub.scrubbedText.includes("03.12"), false);
+		assert.equal(reviewScrub.scrubbedText.includes("1.6"), false);
+		assert.equal(reviewScrub.scrubbedText.includes("К02.1"), false);
+		assert.equal(reviewScrub.scrubbedText.includes("32 170"), false);
+		assert.equal(reviewScrub.scrubbedText.includes("4082"), false);
+		assert.equal(reviewScrub.scrubbedText.includes("555-00-11"), false);
+		assert.equal(reviewScrub.scrubbedText.includes("пульпит"), false);
+
+		const safeDraft = buildSafePublicReviewReplyDraft({ platform: "prodoctorov" });
+		assert.equal(scrubPublicReviewResponse(safeDraft).isCompliant, true);
+
+		globalThis.fetch = (async (input, init) => {
+			capturedUrl = String(input);
+			capturedHeaders = Object.fromEntries(new Headers(init?.headers).entries());
+			return new Response(
+				JSON.stringify({
+					document: {
+						id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+						title: "Безопасный публичный ответ на отзыв",
+						kind: "warranty_service_memo",
+					},
+					platform: "prodoctorov",
+					isCompliant: true,
+					piiMaskedCount: 0,
+					secrecyViolationCount: 0,
+					violations: [],
+					maskedCategories: [],
+					scrubbedText: safeDraft,
+					safeTemplateText: safeDraft,
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof fetch;
+
+		const reviewRes = await prepareReclamationPublicReviewReply(
+			"22222222-2222-4222-8222-222222222222",
+			{ platform: "prodoctorov", draftText: safeDraft },
+		);
+		assert.equal(reviewRes.isCompliant, true);
+		assert.ok(capturedUrl.endsWith("/api/medlegal/reclamations/22222222-2222-4222-8222-222222222222/public-review-reply"));
+		assert.ok(typeof capturedHeaders["idempotency-key"] === "string");
+	});
+
+	it("6. Rejects malformed/negative refund inputs cleanly (no silent 0 RUB fallback), formats formal response print HTML & renders isolated response form", () => {
+		assert.equal(parseStrictNonNegativeRublesToKopecks("15 000"), 1_500_000);
+		assert.equal(parseStrictNonNegativeRublesToKopecks("15\u00A0000,50"), 1_500_050);
+		assert.equal(parseStrictNonNegativeRublesToKopecks(""), 0);
+		assert.equal(parseStrictNonNegativeRublesToKopecks("-500"), null);
+		assert.equal(parseStrictNonNegativeRublesToKopecks("15000 руб"), null);
+		assert.equal(parseStrictNonNegativeRublesToKopecks("абв"), null);
+
+		const spacedValid = validateFormalResponseSubmission({
+			domainId: "therapy_endo",
+			disputeBasis: "quality_defect",
+			decision: "partially_satisfied",
+			outcomeStatus: "resolved",
+			refundRub: "15 000",
+			responseText: "Одобрен частичный возврат стоимости реставрации.",
+			reworkDoctorHandover: false,
+			patientNoShowAct: false,
+			rpoTrackingNumber: "",
+		});
+		assert.equal(spacedValid.ok, true);
+		if (spacedValid.ok) {
+			assert.equal(spacedValid.payload.refundApprovedKopecks, 1_500_000);
+		}
+
+		for (const badRefund of ["-500", "15000 руб", "абв", "10.999"]) {
+			const rejected = validateFormalResponseSubmission({
+				domainId: "therapy_endo",
+				disputeBasis: "quality_defect",
+				decision: "satisfied",
+				outcomeStatus: "resolved",
+				refundRub: badRefund,
+				responseText: "Одобрен возврат по претензии пациента.",
+				reworkDoctorHandover: false,
+				patientNoShowAct: false,
+				rpoTrackingNumber: "",
+			});
+			assert.equal(rejected.ok, false, `Expected '${badRefund}' to be rejected`);
+		}
+
+		const formalPrintHtml = buildFormalResponsePrintHtml({
+			patientName: "   ",
+			responseText: "Мотивированный ответ <script>bad()</script> направлен пациенту.",
+			decision: "partially_satisfied",
+			refundApprovedKopecks: 1_500_000,
+			reworkDoctorHandover: true,
+			patientNoShowAct: false,
+			rpoTrackingNumber: "10900100000001",
+		});
+		assert.ok(formalPrintHtml.includes("Пациент клиники"));
+		assert.ok(formalPrintHtml.includes("15\u00A0000,00\u00A0₽"));
+		assert.equal(formalPrintHtml.includes("<script>"), false);
+		assert.ok(formalPrintHtml.includes("&lt;script&gt;"));
+
+		const responseMarkup = renderToStaticMarkup(
+			React.createElement(ReclamationResponseForm, {
+				reclamationId: "22222222-2222-4222-8222-222222222222",
+				patientName: SAMPLE_PATIENT.fullName,
+				domainId: "therapy_endo",
+				onClose: () => {},
+				onMutated: () => {},
+			}),
+		);
+		assert.ok(responseMarkup.includes("Официальный ответ пациенту"));
+		assert.ok(responseMarkup.includes("Ответ на публичный отзыв"));
+		assert.ok(responseMarkup.includes("Зафиксировать ответ"));
+		assert.equal(/043\/у|54-ФЗ|804н|UUID|indexeddb|ReAct/i.test(responseMarkup), false);
 	});
 });
