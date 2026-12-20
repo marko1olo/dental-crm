@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -40,6 +40,11 @@ import {
 	type FiscalSagaTransport,
 } from "../../services/fiscal/paymentFiscalSagaService.js";
 import { ResourceLeaseArbitrator } from "../../services/fiscal/resourceGovernorService.js";
+import {
+	assertValidBranchLeaseSignature,
+	HybridBranchLeaseError,
+	verifyBranchLeaseSignature,
+} from "../../services/fiscal/hybridBranchLeaseService.js";
 import { resolveClinicTaxProfile } from "../../services/fiscal/taxProfileResolver.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -950,7 +955,120 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 		const winLease = Reflect.get(winJson, "lease");
 		assert.ok(winLease && typeof winLease === "object");
 		const leaseId = String(Reflect.get(winLease, "id"));
-		assert.ok(Reflect.get(winLease, "ed25519SignatureB64"));
+		const issuedSignatureB64 = String(Reflect.get(winLease, "ed25519SignatureB64") ?? "");
+		const issuedPayload = String(Reflect.get(winJson, "canonicalPayload") ?? "");
+		const issuedPublicKeyPem = String(Reflect.get(winJson, "signingPublicKeyPem") ?? "");
+		assert.ok(issuedSignatureB64.length > 0);
+		assert.ok(issuedPayload.length > 0);
+		assert.ok(issuedPublicKeyPem.includes("BEGIN PUBLIC KEY"));
+
+		// Real Ed25519 verification + negative tamper / foreign key / corrupted sig / expiry tests
+		assert.equal(
+			verifyBranchLeaseSignature({
+				canonicalPayload: issuedPayload,
+				signatureB64: issuedSignatureB64,
+				publicKeyPem: issuedPublicKeyPem,
+			}),
+			true,
+			"Valid Ed25519 lease signature must verify cleanly",
+		);
+		const verifiedEnvelope = assertValidBranchLeaseSignature({
+			canonicalPayload: issuedPayload,
+			signatureB64: issuedSignatureB64,
+			publicKeyPem: issuedPublicKeyPem,
+		});
+		assert.equal(verifiedEnvelope.leaseId, leaseId);
+
+		// 1) Tamper 1 byte in canonicalPayload
+		const tamperedPayload =
+			issuedPayload.slice(0, -2) +
+			(issuedPayload.at(-2) === "}" ? "]" : "}") +
+			issuedPayload.slice(-1);
+		assert.equal(
+			verifyBranchLeaseSignature({
+				canonicalPayload: tamperedPayload,
+				signatureB64: issuedSignatureB64,
+				publicKeyPem: issuedPublicKeyPem,
+			}),
+			false,
+		);
+		assert.throws(
+			() =>
+				assertValidBranchLeaseSignature({
+					canonicalPayload: tamperedPayload,
+					signatureB64: issuedSignatureB64,
+					publicKeyPem: issuedPublicKeyPem,
+				}),
+			(err: unknown) =>
+				err instanceof HybridBranchLeaseError &&
+				err.code === "LEASE_SIGNATURE_INVALID" &&
+				/Подпись оффлайн-аренды.*недействительна/i.test(err.message),
+		);
+
+		// 2) Foreign Ed25519 public key
+		const foreignKeyPem = generateKeyPairSync("ed25519")
+			.publicKey.export({ type: "spki", format: "pem" })
+			.toString();
+		assert.equal(
+			verifyBranchLeaseSignature({
+				canonicalPayload: issuedPayload,
+				signatureB64: issuedSignatureB64,
+				publicKeyPem: foreignKeyPem,
+			}),
+			false,
+		);
+		assert.throws(
+			() =>
+				assertValidBranchLeaseSignature({
+					canonicalPayload: issuedPayload,
+					signatureB64: issuedSignatureB64,
+					publicKeyPem: foreignKeyPem,
+				}),
+			(err: unknown) =>
+				err instanceof HybridBranchLeaseError &&
+				err.code === "LEASE_SIGNATURE_INVALID" &&
+				/чужой публичный ключ/i.test(err.message),
+		);
+
+		// 3) Corrupted Ed25519 signature bytes
+		const rawSigBytes = Buffer.from(issuedSignatureB64, "base64");
+		rawSigBytes[0] = (rawSigBytes[0] ?? 0) ^ 0xff;
+		const corruptedSigB64 = rawSigBytes.toString("base64");
+		assert.equal(
+			verifyBranchLeaseSignature({
+				canonicalPayload: issuedPayload,
+				signatureB64: corruptedSigB64,
+				publicKeyPem: issuedPublicKeyPem,
+			}),
+			false,
+		);
+		assert.throws(
+			() =>
+				assertValidBranchLeaseSignature({
+					canonicalPayload: issuedPayload,
+					signatureB64: "corrupted-short",
+					publicKeyPem: issuedPublicKeyPem,
+				}),
+			(err: unknown) =>
+				err instanceof HybridBranchLeaseError &&
+				err.code === "LEASE_SIGNATURE_INVALID",
+		);
+
+		// 4) Expired lease payload (valid signature, but expiresAtIso in the past vs `now`)
+		const pastDueNow = new Date(Date.parse(verifiedEnvelope.expiresAtIso) + 60_000);
+		assert.throws(
+			() =>
+				assertValidBranchLeaseSignature({
+					canonicalPayload: issuedPayload,
+					signatureB64: issuedSignatureB64,
+					publicKeyPem: issuedPublicKeyPem,
+					now: pastDueNow,
+				}),
+			(err: unknown) =>
+				err instanceof HybridBranchLeaseError &&
+				err.code === "LEASE_EXPIRED" &&
+				/Срок действия оффлайн-аренды филиала истёк/i.test(err.message),
+		);
 
 		// Cross-INN shield: CLINIC_A2 has INN 7702000002 while active reserve has INN 7701000001
 		const crossInnResp = await app.inject({

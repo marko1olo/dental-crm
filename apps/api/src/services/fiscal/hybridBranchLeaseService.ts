@@ -82,13 +82,23 @@ export function verifyBranchLeaseSignature(params: {
 	readonly signatureB64: string;
 	readonly publicKeyPem?: string | undefined;
 }): boolean {
+	if (!params.canonicalPayload || !params.signatureB64.trim()) {
+		return false;
+	}
+	const signatureBytes = Buffer.from(params.signatureB64, "base64");
+	if (signatureBytes.length !== 64) {
+		return false;
+	}
 	const pem = params.publicKeyPem ?? getLeaseSigningBundle().publicKeyPem;
 	const pubKey = createPublicKey(pem);
+	if (pubKey.asymmetricKeyType !== "ed25519") {
+		return false;
+	}
 	return verify(
 		null,
 		Buffer.from(params.canonicalPayload, "utf8"),
 		pubKey,
-		Buffer.from(params.signatureB64, "base64"),
+		signatureBytes,
 	);
 }
 
@@ -102,6 +112,116 @@ export class HybridBranchLeaseError extends Error {
 		this.code = code;
 		this.statusCode = statusCode;
 	}
+}
+
+export interface VerifiedBranchLeaseEnvelope {
+	readonly leaseId: string;
+	readonly organizationId: string;
+	readonly clinicId: string;
+	readonly expiresAtIso: string;
+}
+
+/**
+ * Полная криптографическая и временная проверка подписанного пакета
+ * оффлайн-аренды филиала (Ed25519 + структура JSON + срок действия).
+ * Бросает `HybridBranchLeaseError` с ясным русским диагнозом при подмене, чужом ключе или просрочке.
+ */
+export function assertValidBranchLeaseSignature(params: {
+	readonly canonicalPayload: string;
+	readonly signatureB64: string;
+	readonly publicKeyPem?: string | undefined;
+	readonly now?: Date | undefined;
+}): VerifiedBranchLeaseEnvelope {
+	if (!params.signatureB64.trim()) {
+		throw new HybridBranchLeaseError(
+			"LEASE_SIGNATURE_MISSING",
+			"Отсутствует цифровая подпись (Ed25519) оффлайн-аренды филиала.",
+			403,
+		);
+	}
+
+	const pem = params.publicKeyPem ?? getLeaseSigningBundle().publicKeyPem;
+	let keyType: string | undefined;
+	try {
+		keyType = createPublicKey(pem).asymmetricKeyType;
+	} catch (err) {
+		const detail = err instanceof Error ? err.message : String(err);
+		throw new HybridBranchLeaseError(
+			"LEASE_PUBLIC_KEY_INVALID",
+			`Публичный ключ Ed25519 оффлайн-аренды повреждён: ${detail}.`,
+			403,
+		);
+	}
+	if (keyType !== "ed25519") {
+		throw new HybridBranchLeaseError(
+			"LEASE_PUBLIC_KEY_INVALID",
+			"Публичный ключ оффлайн-аренды не является ключом алгоритма Ed25519.",
+			403,
+		);
+	}
+
+	if (!verifyBranchLeaseSignature(params)) {
+		throw new HybridBranchLeaseError(
+			"LEASE_SIGNATURE_INVALID",
+			"Подпись оффлайн-аренды филиала (Ed25519) недействительна: данные изменены, подпись повреждена или использован чужой публичный ключ.",
+			403,
+		);
+	}
+
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(params.canonicalPayload);
+	} catch (err) {
+		const detail = err instanceof Error ? err.message : String(err);
+		throw new HybridBranchLeaseError(
+			"LEASE_PAYLOAD_MALFORMED",
+			`Канонический payload оффлайн-аренды не является валидным JSON: ${detail}.`,
+			400,
+		);
+	}
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		throw new HybridBranchLeaseError(
+			"LEASE_PAYLOAD_MALFORMED",
+			"Канонический payload оффлайн-аренды должен быть JSON-объектом.",
+			400,
+		);
+	}
+
+	const leaseId = Reflect.get(parsed, "leaseId");
+	const organizationId = Reflect.get(parsed, "organizationId");
+	const clinicId = Reflect.get(parsed, "clinicId");
+	const expiresAtIso = Reflect.get(parsed, "expiresAtIso");
+	if (
+		typeof leaseId !== "string" ||
+		typeof organizationId !== "string" ||
+		typeof clinicId !== "string" ||
+		typeof expiresAtIso !== "string"
+	) {
+		throw new HybridBranchLeaseError(
+			"LEASE_PAYLOAD_MALFORMED",
+			"В payload оффлайн-аренды отсутствуют обязательные поля leaseId/organizationId/clinicId/expiresAtIso.",
+			400,
+		);
+	}
+
+	const expiresMs = Date.parse(expiresAtIso);
+	if (!Number.isFinite(expiresMs)) {
+		throw new HybridBranchLeaseError(
+			"LEASE_EXPIRY_INVALID",
+			`Некорректная дата истечения оффлайн-аренды expiresAtIso: ${expiresAtIso}.`,
+			400,
+		);
+	}
+	const nowMs = (params.now ?? new Date()).getTime();
+	if (expiresMs <= nowMs) {
+		throw new HybridBranchLeaseError(
+			"LEASE_EXPIRED",
+			`Срок действия оффлайн-аренды филиала истёк (${expiresAtIso}). Требуется онлайн-обновление аренды.`,
+			409,
+		);
+	}
+
+	return { leaseId, organizationId, clinicId, expiresAtIso };
 }
 
 /**
@@ -391,6 +511,13 @@ export async function refreshBranchOfflineLeaseInTx(
 		Buffer.from(canonicalPayload, "utf8"),
 		signingBundle.privateKey,
 	).toString("base64");
+
+	assertValidBranchLeaseSignature({
+		canonicalPayload,
+		signatureB64,
+		publicKeyPem: signingBundle.publicKeyPem,
+		now: issuedAt,
+	});
 
 	const updatedLeaseRows = await tx
 		.update(branchOfflineLeases)

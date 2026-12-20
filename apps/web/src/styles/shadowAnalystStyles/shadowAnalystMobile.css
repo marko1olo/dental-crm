@@ -5,11 +5,11 @@
 
 @media (max-width: 840px) {
 	.sa-toast {
-		top: max(12px, env(safe-area-inset-top, 12px)) !important;
-		bottom: auto !important;
-		left: 12px !important;
-		right: 12px !important;
-		max-width: calc(100% - 24px) !important;
+		top: max(12px, env(safe-area-inset-top, 12px));
+		bottom: auto;
+		left: 12px;
+		right: 12px;
+		max-width: calc(100% - 24px);
 	}
 }
 
@@ -27,12 +27,12 @@
 	body:has([aria-modal="true"]) .sa-toast,
 	body:has(.payment-modal-backdrop) .sa-toast,
 	body:has(.payment-modal) .sa-toast {
-		top: max(12px, env(safe-area-inset-top, 12px)) !important;
-		bottom: auto !important;
-		left: 12px !important;
-		right: 12px !important;
-		max-width: calc(100% - 24px) !important;
-		z-index: 99999 !important;
+		top: max(12px, env(safe-area-inset-top, 12px));
+		bottom: auto;
+		left: 12px;
+		right: 12px;
+		max-width: calc(100% - 24px);
+		z-index: var(--z-toast, 200);
 	}
 
 	.sa-icon-btn,
@@ -59,49 +59,34 @@
 
 @media (max-width: 640px) {
 	.sa-toast {
-		top: max(10px, env(safe-area-inset-top, 10px)) !important;
-		bottom: auto !important;
-		left: 1rem !important;
-		right: 1rem !important;
-		max-width: calc(100% - 2rem) !important;
-		max-height: none !important;
-		overflow: visible !important;
-		border-radius: 12px !important;
+		top: max(10px, env(safe-area-inset-top, 10px));
+		bottom: auto;
+		left: 1rem;
+		right: 1rem;
+		max-width: calc(100% - 2rem);
+		max-height: none;
+		overflow: visible;
+		border-radius: 12px;
 	}
 }
 
-@media (max-width: 768px) {
-	.sa-toast--modal-active,
-	body:has([role="dialog"]) .sa-toast,
-	body:has([aria-modal="true"]) .sa-toast,
-	body:has(.payment-modal-backdrop) .sa-toast,
-	body:has(.payment-modal) .sa-toast {
-		top: auto !important;
-		bottom: calc(136px + env(safe-area-inset-bottom, 0px)) !important;
-		left: 12px !important;
-		right: 12px !important;
-		max-width: calc(100% - 24px) !important;
-		max-height: none !important;
-		overflow: visible !important;
-		z-index: 99999 !important;
+/* Position toast centered at bottom when CBCT Studio / 3D viewer is active on desktop only (mobile keeps top safe area) */
+@media (min-width: 769px) {
+	body:has([id^="cbct-mpr-studio-modal"]) .sa-toast,
+	body:has([data-testid="cbct-mpr-studio-modal"]) .sa-toast,
+	body:has([data-testid="cbct-mpr-implant-studio-modal"]) .sa-toast,
+	body:has([data-testid="cbct-viewport-container-axial"]) .sa-toast,
+	body:has(.cbct-mpr-studio-modal) .sa-toast,
+	body:has(.cbct-mpr-implant-studio-modal) .sa-toast,
+	body:has(.cbct-viewport-container-axial) .sa-toast {
+		bottom: max(44px, env(safe-area-inset-bottom, 44px));
+		left: 50%;
+		right: auto;
+		top: auto;
+		transform: translateX(-50%);
+		max-width: 440px;
+		z-index: var(--z-toast, 200);
 	}
-}
-
-/* Position toast centered at bottom when CBCT Studio / 3D viewer is active */
-body:has([id^="cbct-mpr-studio-modal"]) .sa-toast,
-body:has([data-testid="cbct-mpr-studio-modal"]) .sa-toast,
-body:has([data-testid="cbct-mpr-implant-studio-modal"]) .sa-toast,
-body:has([data-testid="cbct-viewport-container-axial"]) .sa-toast,
-body:has(.cbct-mpr-studio-modal) .sa-toast,
-body:has(.cbct-mpr-implant-studio-modal) .sa-toast,
-body:has(.cbct-viewport-container-axial) .sa-toast {
-	bottom: max(44px, env(safe-area-inset-bottom, 44px)) !important;
-	left: 50% !important;
-	right: auto !important;
-	top: auto !important;
-	transform: translateX(-50%) !important;
-	max-width: 440px !important;
-	z-index: 99999 !important;
 }
 
 /* Position toast safely when modals or dialogs are active on desktop (never cover Primary CTA, secondary actions, or header [X]) */
@@ -111,15 +96,15 @@ body:has(.cbct-viewport-container-axial) .sa-toast {
 	body:has(.payment-modal-backdrop) .sa-toast,
 	body:has(.payment-modal) .sa-toast,
 	.sa-toast--modal-active {
-		top: auto !important;
-		bottom: 12px !important;
-		left: 50% !important;
-		right: auto !important;
-		transform: translateX(-50%) !important;
-		max-width: min(680px, calc(100vw - 32px)) !important;
-		padding: 6px 14px !important;
-		max-height: none !important;
-		overflow: visible !important;
-		z-index: 99999 !important;
+		top: auto;
+		bottom: 12px;
+		left: 50%;
+		right: auto;
+		transform: translateX(-50%);
+		max-width: min(680px, calc(100vw - 32px));
+		padding: 6px 14px;
+		max-height: none;
+		overflow: visible;
+		z-index: var(--z-toast, 200);
 	}
 }
