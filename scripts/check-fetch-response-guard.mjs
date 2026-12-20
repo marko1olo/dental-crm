@@ -46,7 +46,7 @@
  *     ИСКЛЮЧЕНИЙ ниже с обоснованием, а не отключайте гейт.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
@@ -57,11 +57,16 @@ const ts = require_("typescript");
 const ROOTS = ["apps/web/src", "apps/api/src"];
 
 export function loadFetchEnvelopeAllowlist(customPath = "scripts/config/fetch-envelope-allowlist.json") {
-	try {
-		const raw = readFileSync(customPath, "utf8");
-		return JSON.parse(raw);
-	} catch {
+	if (!existsSync(customPath)) {
 		return { legacy_backlog: [] };
+	}
+	const raw = readFileSync(customPath, "utf8");
+	try {
+		return JSON.parse(raw);
+	} catch (err) {
+		throw new Error(
+			`[check-fetch-response-guard] Повреждён allowlist ${customPath}: ${err instanceof Error ? err.message : String(err)}`,
+		);
 	}
 }
 
@@ -104,25 +109,7 @@ export function accessesDtoEnvelope(body) {
  * Список закрыт на пополнение без обоснования: каждая запись обязана объяснять,
  * ГДЕ проверяется ответ, если не на месте вызова.
  */
-const ALLOWED = new Map([
-	[
-		"apps/api/src/smsTransport.ts:539",
-		"Проверка баланса шлюза: тело разбирается через .catch(() => ({})), затем " +
-			"проверяется payload.status_code !== 100 и возвращается структурированный " +
-			"отказ с errorClass. HTTP-отказ деградирует в тот же путь.",
-	],
-	[
-		"apps/api/src/smsTransport.ts:571",
-		"То же для второго провайдера (smsc): форма ответа проверяется явно, " +
-			"недостающий баланс даёт ok:false с классом ошибки.",
-	],
-	[
-		"apps/web/src/components/schedule/quickDoctor/useQuickAddDoctorSubmit.ts:85",
-		"Error-path only: res.json() called only inside the !res.ok branch (line 84) to parse errJson?.message. " +
-			"The success path does not read the body — doctorData is built locally and onClose() is called. " +
-			"ReactQuery invalidation in the parent component handles UI refresh.",
-	],
-]);
+const ALLOWED = new Map([]);
 
 function collectFiles(dir, out) {
 	let entries;
@@ -232,6 +219,7 @@ function readsAnyGuardProperty(body) {
 export function runFetchResponseGuard() {
 	const findings = [];
 	const envelopeViolations = [];
+	const usedAllowed = new Set();
 	const envelopeAllowed = loadFetchEnvelopeAllowlist();
 	const envelopeAllowedSet = new Set(envelopeAllowed.legacy_backlog || []);
 
@@ -280,7 +268,9 @@ export function runFetchResponseGuard() {
 							: readsAnyGuardProperty(fn.body);
 						if (!checked) {
 							const key = `${file.replaceAll("\\", "/")}:${lineOf(node)}`;
-							if (!ALLOWED.has(key)) {
+							if (ALLOWED.has(key)) {
+								usedAllowed.add(key);
+							} else {
 								findings.push({
 									key,
 									responseName,
@@ -345,9 +335,16 @@ export function runFetchResponseGuard() {
 		return 1;
 	}
 
+	const staleAllowed = [...ALLOWED.keys()].filter((k) => !usedAllowed.has(k));
+	if (staleAllowed.length > 0) {
+		console.warn(
+			`[check-fetch-response-guard] ⚠ Найдены устаревшие записи ALLOWED (${staleAllowed.length}): ${staleAllowed.join(", ")} — удалите их, чтобы не оставлять мёртвые исключения.`,
+		);
+	}
+
 	console.log(
 		`Ответ fetch проверяется везде: разобрано ${files.length} файлов, ` +
-			`исключений в списке ${ALLOWED.size}, DTO-конверт Fastify проверен.`,
+			`исключений в списке ${ALLOWED.size} (используется ${usedAllowed.size}), DTO-конверт Fastify проверен.`,
 	);
 	return 0;
 }

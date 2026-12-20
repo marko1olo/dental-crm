@@ -1,0 +1,1138 @@
+{
+  "version": 1,
+  "description": "W74/H-75 Unified Systemic Hygiene Ratchet (clinicTime + fakeRequisites; growth per rule OR per file = EXIT 1).",
+  "updatedAt": "2026-12-20T20:36:07.347Z",
+  "clinicTime": {
+    "totals": {
+      "utc_date_slice": 124,
+      "local_date_year_or_parts": 224,
+      "hardcoded_year_array_or_default": 27
+    },
+    "files": {
+      "apps/api/src/ai/dictationParser/clinicalFieldsExtractor.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/db/inventoryQuery.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/documents/templates/taxTemplates.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/pricelist/analyzer/types.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/analytics/diagnocatRoutes.ts": {
+        "local_date_year_or_parts": 6
+      },
+      "apps/api/src/routes/analytics/doctorProfitabilityCalculator.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/appointments/appointmentsNextFreeSlotsRoutes.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/api/src/routes/cashbox/installmentModules/installmentContractsRoutes.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/family/familyGroupWriteRoutes.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/api/src/routes/family/familyWalletRoutes.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/insuranceRoutes/insuranceAnalyticsHandlers.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/routes/integrations/prodoctorov/prodoctorovSlotsSync.ts": {
+        "hardcoded_year_array_or_default": 2
+      },
+      "apps/api/src/routes/inventory/batchTrackingRoutes.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/inventory/stockLedgerRoutes.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/routes/inventory/storno/stornoBatchRestoration.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/inventory/supplierInvoices/invoiceStatusAndApproval.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/invoiceRoutes/handlers/createInvoiceHandler.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/invoiceRoutes/handlers/listInvoicesHandler.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/invoiceRoutes/handlers/pendingInvoicesHandler.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/lab/ordersCrudModules/labOrderInsertDb.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/routes/lab/paymentModules/labOrderMarkInstalledDb.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/lab/pipelineModules/warrantyPassportHandler.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/loyaltyModules/certificateIssuance.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/pediatric/pediatricDiplomaRoutes.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/routes/portal/kiosk/kioskPatientLookupHandlers.ts": {
+        "local_date_year_or_parts": 6
+      },
+      "apps/api/src/routes/portal/portalTaxCertRoutes.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/api/src/routes/reports/reportsShared.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/api/src/routes/sanpin/cleaningModules/cleaningAutopilotHandler.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/routes/sanpin/shiftAutofillModules/calculators/shiftAutofillDateUtils.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/routes/sanpin/sterilizationModules/handlers/createAutoclaveBatchCycleHandler.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/sanpin/sterilizationModules/handlers/getSterilizationLogsHandler.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/routes/sanpin/sterilizationModules/handlers/sterilizationShiftBatchHandler.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/sanpin/wasteModules/emergencyBiohazardHandlers.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/routes/warranty/readCertificateRoutes.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/services/aesthetic/perioTimelineAndRecallService.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/services/bots/BotSourceExporter.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/services/dicom/ingest/metadataParser.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/services/documents/ndflTaxService.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/services/finance/acquiringReconcileService.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/api/src/services/imports/dirtyDataFieldSanitizers.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/api/src/services/inventory/fefoModules/batchValidationAndLabeling.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/services/mdlp/MdlpDisposalService.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/services/messaging/whatsappInteractiveActions.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/services/radiology3d/surgicalGuideLabBridgeService.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/api/src/services/sec6/dlpExportArmorService.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/api/src/services/telegram/hosting/staffScheduleFormatter.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/services/telegram/referralLoyalty/familyAndChurnManager.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/api/src/services/telegram/TelegramBotBillingService.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/app/modalOrchestratorHelpers.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/appModules/AppNavigationShell.tsx": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/AuditLogsPanel.tsx": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/billing/W18FiscalArmorWorkspace.tsx": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/catalog/pricelist/usePricelistStudioState.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/chat/operatorDesk/useOmnichannelOperatorDesk.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/communications/campaignPanel/useCampaignPanel.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/consents/consentCatalogData.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/copilot/CopilotHistoryDrawer.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/doctor/pieceRateWallet/useDoctorWalletLogic.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/documents/professionalA4/a4ClinicPatientDefaults.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/documents/sickLeave/elnEngineModules/elnMod11Utils.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/egisz/useEgiszRemdState.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/finance/one-c/useOneCExportModalState.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/inventory/deductionModules/classBWasteIdentifiers.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/leads/columnFocusModal/useColumnFocusBatchActions.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/loyalty/loyaltyCatalogData.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/mdlp/mdlpApiClient.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/mdlp/mdlpModal/useMdlpModalState.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/mdlp/mdlpPresetsData.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/mdlp/seniorNurseAct/seniorNurseDisposalEngine.ts": {
+        "utc_date_slice": 2
+      },
+      "apps/web/src/components/mdlp/seniorNurseAct/useSeniorNurseDisposalActLogic.ts": {
+        "utc_date_slice": 2
+      },
+      "apps/web/src/components/orthopedics/chairside/orthopedicsChairsideTypes.ts": {
+        "utc_date_slice": 1,
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/patients/family/familyWalletModal/FamilyWalletTaxSection.tsx": {
+        "local_date_year_or_parts": 4
+      },
+      "apps/web/src/components/patients/header/patientHeaderTypes.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/patients/headerModules/patientHeaderTypes.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/patients/headerModules/usePatientQuickActions.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/patients/mobile/patientFormatters.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/patients/mobileProfile/types.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/patients/mobileProfile/useMobilePatientProfile.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/patients/patientAutonomy/patientNavigationAutonomy.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/patients/patientCardModalModules/usePatientCardModalState.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/patients/tabs/generalInfo/PatientDemographicsBasicCard.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/patients/tabs/generalInfo/usePatientRepresentativesLogic.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/patients/tabs/treatmentPlans/useTreatmentPlansHydration.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/patients/tabs/TreatmentPlansTab.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/payroll/doctorPayrollModalUtils.ts": {
+        "local_date_year_or_parts": 5
+      },
+      "apps/web/src/components/payroll/DoctorPayrollTabPanel.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/payroll/payrollCatalogData.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/photography/photoProtocolGridExport.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/documents/documentsConsentPrint.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/documents/documentsSnapshotPrint.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/documents/documentsTaxCertificate.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/portal/patientCabinet/modal/hooks/useCabinetCalculatedViews.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/modal/hooks/usePatientCabinetModalCore.ts": {
+        "utc_date_slice": 1,
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/patientCabinetAppointments.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/patientCabinetMapper.ts": {
+        "utc_date_slice": 9
+      },
+      "apps/web/src/components/portal/patientCabinet/patientCareInstructionsEngine.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/patientDentalPassport.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/patientMedicalCardExtractDocuments.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/patientPrescriptionDocuments.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/patientTreatmentPlanDocuments.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/presets/alexeyAppointments.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/presets/alexeyWarranties.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/tabs/AppointmentsTab.tsx": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/tabs/documents/DocumentsTaxWidget.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/tabs/family/familyConstants.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/portal/patientCabinet/tabs/InvoicesTab.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/portal/patientCabinet/tabs/TreatmentPlanTab.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/portal/patientPortalEngine.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/portal/selfCheckin/useMobileSelfCheckinState.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/portal/telegramMiniApp/cabinet/CabinetTaxSheet.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/portal/telegramMiniApp/cabinet/useTelegramPortalCabinet.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/prescriptions/prescriptionMemoFormatter.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/prescriptions/usePrescriptionFormMeta.ts": {
+        "utc_date_slice": 2,
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/prescriptions/usePrescriptionPrintActions.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/print/printLocaleHelper.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/radiology/doseSheet/radiationDoseEngine.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/radiology/doseSheet/radiationDoseHtmlExport.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/radiology/doseSheet/radiationDoseRecord.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/radiology/radiologyDicomExporter.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/radiology/radiologyReferral/useRadiologyReferralController.ts": {
+        "utc_date_slice": 1,
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/radiology/useRadiationSafetyRegistry.ts": {
+        "utc_date_slice": 2,
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/radiology/viewerMath/clinicalMeasurements.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/recalls/recallBookingHelper.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/autoclaveBatchPouchesPrint.ts": {
+        "utc_date_slice": 2
+      },
+      "apps/web/src/components/sanpin/autoclaveMonthlyJournalPrint.ts": {
+        "utc_date_slice": 1,
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/sanpin/bactericidal/bactericidalPrintHelper.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/bactericidal/bactericidalShiftActions.ts": {
+        "utc_date_slice": 2
+      },
+      "apps/web/src/components/sanpin/bactericidalShiftHelpers.ts": {
+        "utc_date_slice": 2
+      },
+      "apps/web/src/components/sanpin/cabinetReadiness/cabinetReadinessExportActions.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/disinfection/generalCleaningScheduleValidator.ts": {
+        "utc_date_slice": 3,
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/sanpin/disinfection/useGeneralCleaningForm.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/generalCleaningPrintHelpers.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/generalCleaningQuickActions.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/journalModules/useSanPinCyclesFetch.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/journalModules/useSanPinPrintExport.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/sanpin/kraft/kraftPackageEngine.ts": {
+        "utc_date_slice": 4
+      },
+      "apps/web/src/components/sanpin/kraft/kraftShelfLifeCalculators.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/kraftBarcodeMath.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/registers/useSanpinRegistersLogic.ts": {
+        "utc_date_slice": 1,
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/sanpin/retroactive/useRetroactiveBatchState.ts": {
+        "utc_date_slice": 2,
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/sanpin/retroactiveSanpin/retroactiveCycleGenerator.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/sanpinCatalogData.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/sanpin/sanpinConsolidatedFetcher.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/sanpin/sanpinConsolidatedMappers.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/shiftCloser/form257Compiler.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/shiftCloser/psoCompiler.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/shiftCloser/shiftAutoCloseEngine.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/sterilization/generators/dailyShiftGenerator.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/sanpin/sterilization/sterilizationDrawerPayload.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/sterilization/sterilizationPresetsModules/kraftSampleBarcodesData.ts": {
+        "utc_date_slice": 2,
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/sanpin/sterilization/sterilizationPresetsModules/kraftStandardTraysData.ts": {
+        "utc_date_slice": 2
+      },
+      "apps/web/src/components/sanpin/sterilizerEquipment/sterilizerEquipmentFormDefaults.ts": {
+        "utc_date_slice": 3
+      },
+      "apps/web/src/components/sanpin/sterilizerEquipment/useSterilizerCycleLogs.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/waste/wasteCsvExporter.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/waste/wastePrintActions.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sanpin/waste/wasteTransferActGenerator.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/scanner/cameraModal/useScannerModalState.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/scanner/hooks/patientAttachmentUploader.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/schedule/clipboard/clipboardUtils.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/schedule/grid/useScheduleChairShiftBulkOps.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/schedule/inspector/ScheduleMiniMonthCalendar.tsx": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/schedule/mobile/useScheduleMobileAgendaState.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/schedule/roster/doctorWeeklyScheduleGenerator.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/schedule/roster/printableRosterSchedule.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/schedule/roster/rosterChairWeeklyTemplates.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/schedule/roster/rosterDateRangeBinding.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/schedule/roster/rosterDefaultSchedule.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/schedule/roster/rosterEngine/rosterTimeMath.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/schedule/roster/rosterOperations/useRosterBulkOperations.ts": {
+        "utc_date_slice": 2,
+        "hardcoded_year_array_or_default": 2
+      },
+      "apps/web/src/components/schedule/roster/rosterOperations/useRosterStateAndDates.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/schedule/roster/rosterWeekCopyAndRotate.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "apps/web/src/components/shift/acquiringReconciliation.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/shift/cashSection/useDoctorShiftEarnings30d.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/surgery/surgeryCatalogData.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/sync/NetworkStatusIndicator.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/sync/OfflineSyncGuardModal.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/tasks/ClinicalTaskCreateDrawer.tsx": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/tasks/presets/clinicalTaskDeadlines.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/tasks/presets/clinicalTaskPresetsList.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/treatment-plans/studioTabs/StudioCuratorAssignmentTab.tsx": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/visit/emkTab/VisitEmkModals.tsx": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/visit/mobileChairside/ChairsideProtocolsSection.tsx": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/visit/specialtyFocusModules/specialtyFocusHelpers.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/components/visit/summaryModal/useVisitSummaryModalState.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/visit/summaryModal/VisitSummarySequentialFlow.tsx": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/visit/view/viewStateModules/useVisitProtocolSync.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/visit/VisitIntakeCockpit.tsx": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/visit/workflowModules/workflowEstimateAssembler.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/components/warranty/warrantyCalculation.ts": {
+        "utc_date_slice": 2
+      },
+      "apps/web/src/components/warranty/warrantyDateUtils.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/warranty/warrantyIdUtils.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/components/warranty/warrantyPassport/hooks/useWarrantyCertificateBuild.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/components/warranty/warrantyRemediation.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/constants/uiPreferencesConstants.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/documentValidators/clinicalFormValidators.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/lib/chairsideClipboardAndBarcode.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/lib/protocols/multiStageEndoEngine.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/lib/smartPatientParser.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "apps/web/src/store/copilotStore.ts": {
+        "utc_date_slice": 1
+      },
+      "apps/web/src/store/documentStore/slices/taxSlice.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "apps/web/src/store/useScheduleSurfaceStore.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "apps/web/src/workspaceShell.tsx": {
+        "utc_date_slice": 1
+      },
+      "packages/shared/src/cda/signature.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "packages/shared/src/clinical/clinicalPlaybooksEngine.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "packages/shared/src/clinical/implants/catalog.ts": {
+        "utc_date_slice": 1
+      },
+      "packages/shared/src/clinical/patientTimelineEngine.ts": {
+        "utc_date_slice": 1
+      },
+      "packages/shared/src/crypto/cadespluginFacade.ts": {
+        "utc_date_slice": 2
+      },
+      "packages/shared/src/dicom/dicomStoragePackaging.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "packages/shared/src/doctor-portal/shiftEngine/doctorShiftCore.ts": {
+        "utc_date_slice": 3
+      },
+      "packages/shared/src/doctor-portal/shiftEngine/shiftConflictDetector.ts": {
+        "utc_date_slice": 1
+      },
+      "packages/shared/src/doctor-portal/shiftEngine/shiftTimeMath.ts": {
+        "utc_date_slice": 2
+      },
+      "packages/shared/src/documents/fnsSchema1151156.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "packages/shared/src/documents/formsRadiologyReferral.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/documents/ndfl/fnsNdflXmlPresets.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "packages/shared/src/documents/ndfl/taxpayerValidator.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "packages/shared/src/documents/ndfl/xmlBuilderCore.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/documents/prescriptions/validityCalculator.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/documents/radiationDoseSheet.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "packages/shared/src/documents/renderers/examModules/radiationDoseSheetRenderer.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/documents/templateEngine/dateAndAgeHelpers.ts": {
+        "local_date_year_or_parts": 3,
+        "hardcoded_year_array_or_default": 3
+      },
+      "packages/shared/src/egisz/egiszRemdTransport.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/emr/emrOrder804nProtocols.ts": {
+        "utc_date_slice": 1
+      },
+      "packages/shared/src/emr/emrProtocolDiary.ts": {
+        "utc_date_slice": 1
+      },
+      "packages/shared/src/finance/multiCurrency.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/fiscal/familyFiscalBillingEngine.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/i18n/cisTaxValidators.ts": {
+        "hardcoded_year_array_or_default": 2
+      },
+      "packages/shared/src/insurance/catalogs/dmsBilateralActPrintable.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "packages/shared/src/insurance/catalogs/dmsRegistryExportOps.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/inventory/procedureBom/bomStockValidator.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/inventory/supplierRatingsEngine.ts": {
+        "utc_date_slice": 2
+      },
+      "packages/shared/src/mdlp/nurseDisposalAct.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/radiology/cbctAnnotationEngine.ts": {
+        "utc_date_slice": 1
+      },
+      "packages/shared/src/radiology/hotFolder/dicomHeaderParser.ts": {
+        "local_date_year_or_parts": 3
+      },
+      "packages/shared/src/radiology/volume3DPresetEngine.ts": {
+        "utc_date_slice": 1
+      },
+      "packages/shared/src/sanpin/engine/disinfectionJournals.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/sanpin/sterilizationPouchEngine.ts": {
+        "local_date_year_or_parts": 2
+      },
+      "packages/shared/src/schedule/collision/freeSlotDiscoveryEngine.ts": {
+        "hardcoded_year_array_or_default": 1
+      },
+      "packages/shared/src/schemas/smartImportAndIngestionSchemas.ts": {
+        "local_date_year_or_parts": 1
+      },
+      "packages/shared/src/utils/idGenerators.ts": {
+        "local_date_year_or_parts": 4
+      },
+      "packages/shared/src/warehouse/purchaseOrders/purchaseOrderCore.ts": {
+        "local_date_year_or_parts": 1
+      }
+    }
+  },
+  "fakeRequisites": {
+    "totals": {
+      "fake_russian_inn_kpp_ogrn_snils": 49,
+      "fake_clinic_address_or_phone": 23,
+      "phantom_nil_uuid_fallback": 7,
+      "raw_navigator_clipboard": 77
+    },
+    "files": {
+      "apps/api/src/routes/auth/loginModules/pin/staffPinVerification.ts": {
+        "fake_clinic_address_or_phone": 1
+      },
+      "apps/api/src/routes/fiscal/receiptRoutes/receiptFfdValidator.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/api/src/routes/fiscal/receiptRoutes/receiptFiscalizeHandlers.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/api/src/routes/fiscal/receiptRoutes/receiptKktSender.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/api/src/routes/lab/ordersCrudModules/labOrderSeedDb.ts": {
+        "fake_clinic_address_or_phone": 4
+      },
+      "apps/api/src/routes/revenueAutopilotRoutes.ts": {
+        "phantom_nil_uuid_fallback": 1
+      },
+      "apps/api/src/routes/telegram/canonicalStore/telegramOutboxMessages.ts": {
+        "phantom_nil_uuid_fallback": 1
+      },
+      "apps/api/src/services/cda/validator.ts": {
+        "phantom_nil_uuid_fallback": 1
+      },
+      "apps/api/src/services/edo/edoModules/upd503Xml.pure.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/api/src/services/egisz/OiisGatewayClient.ts": {
+        "phantom_nil_uuid_fallback": 1
+      },
+      "apps/api/src/services/finance/enterpriseData1cModules/enterpriseData1cPgRepo.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/api/src/services/hardware/kktModules/kktReceiptPrinter.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 2
+      },
+      "apps/api/src/services/insurance/dmsClaimsRegistryHelpers.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 2
+      },
+      "apps/api/src/services/kkt/cloudFiscalProviders.ts": {
+        "phantom_nil_uuid_fallback": 1
+      },
+      "apps/api/src/services/kkt/providers/cloudKktFactory.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/api/src/services/network/networkStockTransferService.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 2
+      },
+      "apps/api/src/services/supplyEdo/edoMatcherAndCommitService.ts": {
+        "phantom_nil_uuid_fallback": 1
+      },
+      "apps/web/src/components/analytics/ExecutiveAnalyticsStudioModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/anesthesia/AnesthesiaStudioModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/anesthesia/ChairsideAnesthesiaQuickBar.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/billing/installments/InstallmentsReminderSubView.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/billing/sbpQrEngine.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/clinical/somaticAlert/useSomaticSafetyState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/clinical/somaticCard/useSomaticCardState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/clinicalAiPersonalize/useClinicalAiPersonalize.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/diagnostics/diagnosticDrawer/useDiagnosticDrawerState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/diagnostics/icd10/selector/useIcd10SelectorState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/diagnostics/ToothPediatricContext.tsx": {
+        "raw_navigator_clipboard": 2
+      },
+      "apps/web/src/components/diagnostics/ToothRvgThumbnail.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/documents/clinicalPackage/helpers.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/documents/paidContract/contractDefaultParties.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 2
+      },
+      "apps/web/src/components/documents/primaryIntakePackage/helpers.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 2
+      },
+      "apps/web/src/components/documents/surgicalOperationProtocol/helpers.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/documents/surgicalPackagePrintEngine.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/documents/taxCertificateEngine.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/egisz/EgiszCertificatesHubModal.tsx": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/egisz/journalData/journalDataFixtures.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/egisz/remdXml/remdDefaultPresets.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 2,
+        "fake_clinic_address_or_phone": 1
+      },
+      "apps/web/src/components/egisz/sampleFnsTaxPreset.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 2,
+        "fake_clinic_address_or_phone": 1
+      },
+      "apps/web/src/components/emr/record/useRecordExports.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/endo/EndodonticStudioModal.tsx": {
+        "raw_navigator_clipboard": 2
+      },
+      "apps/web/src/components/finance/fiscalEngine/fiscalReceiptGenerator.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/finance/one-c/useOneCExportModalState.ts": {
+        "raw_navigator_clipboard": 2
+      },
+      "apps/web/src/components/imaging/dicomToolboxRibbonModules/dicomScreenCaptureHelper.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/imaging/dicomToolboxRibbonModules/useDicomToolboxRibbonController.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/implants/ImplantPassportCard.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/inventory/acceptanceWaybills/acceptanceCanonicalSuppliers.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1,
+        "fake_clinic_address_or_phone": 1
+      },
+      "apps/web/src/components/inventory/auditTab/useWarehouseInventoryState.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/inventory/viewModules/useInventoryViewAudit.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/lab/dentalLabCatalogData.ts": {
+        "fake_clinic_address_or_phone": 6
+      },
+      "apps/web/src/components/lab/DentalLabReadyInClinicModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/lab/LabPartnersAndTokensPanel.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/lab/mobile/MobileLabOrderCard.tsx": {
+        "fake_clinic_address_or_phone": 1
+      },
+      "apps/web/src/components/lab/ordersView/hooks/labOrderActionHelpers.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/leads/leadsFunnelAnalyticsModules/useFunnelExportActions.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/loyalty/useLoyaltyStudioState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/mdlp/mdlpModal/useMdlpXmlExport.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/mdlp/seniorNurseAct/SeniorNurseDisposalActMoreMenu.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/mdlp/seniorNurseAct/SeniorNursePurchaseOrderModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/network/lanQrModal/lanConnectionHelpers.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/odontogram/useOdontogramQuickActions.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/orthodontics/OrthodonticsStudioModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/orthopedics/protocols/orthopedicProtocolApplier.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/patients/header/PatientTopHeaderIdentity.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/patients/headerModules/PatientHeaderContactRow.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/patients/labOrders/labOrderActions.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/patients/mobileProfile/MobilePatientCommGrid.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/patients/tabs/TreatmentPlansTab.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/payments/bankInstallmentModules/useBankInstallmentLogic.ts": {
+        "raw_navigator_clipboard": 4
+      },
+      "apps/web/src/components/payroll/staffPayrollEngine.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/pediatric/PediatricBraveryDiplomaModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/pediatric/PediatricParentMemoModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/photography/ChairsidePhotoQrBridgeModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/photography/dsd/DsdMetricsSidebar.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/portal/telegramMiniApp/cabinet/useTelegramPortalCabinet.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 2
+      },
+      "apps/web/src/components/prescriptions/PrescriptionPrintSheet.tsx": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/prescriptions/PrescriptionStudioModal.tsx": {
+        "raw_navigator_clipboard": 2
+      },
+      "apps/web/src/components/prescriptions/usePrescriptionPrintActions.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/prescriptions/workspace/usePrescriptionWorkspaceState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/radiology/cephModal/cephConsultationPersistence.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/radiology/cephModal/useCephLandmarks.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/radiology/mpr/CbctEndoCanalHud.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/radiology/mpr/useCbctClipboardSnapshot.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/radiology/radiologyProtocols.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/radiology/RadiologyReferralModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/radiology/reportStudio/ReportDoctorSignatureStamp.tsx": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/radiology/sensorViewer/state/useSensorViewerExportProtocol.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/radiology/tuner/studio/useCbctTunerPlaygroundState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/recalls/useRecallHubActions.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/sanpin/retroactiveSanpin/retroactiveDossierHtml.ts": {
+        "fake_clinic_address_or_phone": 1
+      },
+      "apps/web/src/components/security/auditTrailHubModalModules/useAuditTrailHubModalController.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/shift/shiftCatalogData.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/components/surgery/useSurgeryHubState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/telephony/audioPlayer/useCallAudioPlayerState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/telephony/drawerModules/activeCallPanel/TelephonyDrawerIdentityHeader.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/telephony/drawerModules/TelephonyDrawerMoreMenu.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/telephony/drawerModules/useDrawerConfirmationActions.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/telephony/incomingCallPopupModules/useIncomingCallPopupController.ts": {
+        "raw_navigator_clipboard": 2
+      },
+      "apps/web/src/components/treatment-plans/signatureModal/useSignatureModalLogic.ts": {
+        "fake_clinic_address_or_phone": 1
+      },
+      "apps/web/src/components/visit/PatientMemoPrintModal.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/visit/surgery/barModules/useExtractionBarState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/visit/surgery/modules/useVisitSurgeryState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/visit/surgery/VisitSurgeryPerioBar.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/visit/surgery/VisitSurgeryProtocolTab.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/components/warranty/warrantyPassport/hooks/useWarrantyExportActions.ts": {
+        "raw_navigator_clipboard": 2
+      },
+      "apps/web/src/lib/hardwarePrinting/thermalReceiptPrinter.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/lib/kktFiscalPipeline.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/native/mobile/shareAndDeepLinkBridge.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/pages/coordinator/pipeline/useTreatmentPipelineState.ts": {
+        "raw_navigator_clipboard": 1
+      },
+      "apps/web/src/services/hardware/fiscalReceiptQueueManager.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/views/financeView/modalModules/FinanceModalsHost.tsx": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "apps/web/src/VisitNoteDraftPanel.tsx": {
+        "raw_navigator_clipboard": 1
+      },
+      "packages/shared/src/communications/messageTemplates.ts": {
+        "fake_clinic_address_or_phone": 1
+      },
+      "packages/shared/src/doctor-portal/shiftEngine/doctorShiftCore.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "packages/shared/src/doctor/cockpit/pepSigning.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "packages/shared/src/documents/formsContractAndConsents.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "packages/shared/src/documents/templateVariables/patientVariables.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "packages/shared/src/egisz/egiszCryptoProEngine.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "packages/shared/src/finance/commerceMl209/types.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 2
+      },
+      "packages/shared/src/finance/tax/validators.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1
+      },
+      "packages/shared/src/fiscal/fiscalReconciliationStatement.ts": {
+        "fake_russian_inn_kpp_ogrn_snils": 1,
+        "fake_clinic_address_or_phone": 1
+      },
+      "packages/shared/src/mdlp/nurseDisposalAct.ts": {
+        "fake_clinic_address_or_phone": 1
+      },
+      "packages/shared/src/onboarding/schemas.ts": {
+        "fake_clinic_address_or_phone": 1
+      },
+      "packages/shared/src/sanpin/engine/sanpinNorms.ts": {
+        "fake_clinic_address_or_phone": 1
+      },
+      "packages/shared/src/sanpin/retroactiveSanpinBatchEngine.ts": {
+        "phantom_nil_uuid_fallback": 1
+      },
+      "packages/shared/src/treatment-plans/engine/contracts/documentContracts.ts": {
+        "fake_clinic_address_or_phone": 1
+      }
+    }
+  }
+}

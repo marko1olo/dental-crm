@@ -451,25 +451,30 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_UNSAFE_CLIPBOARD",
-		regex: /\bnavigator\??\.clipboard\??\.writeText\s*\(/,
+		regex: /\bnavigator\s*\??\.\s*clipboard\s*\??\.\s*writeText\s*\(/,
 		onlyCode: true,
 		onlyExt: /\.[cm]?[jt]sx?$/,
 		skipIfLine: (line, ctx) => {
-			if (/\.catch\s*\(/.test(line)) return true;
 			if (ctx?.filePath?.endsWith("components/ui/CopyableValue.tsx")) return true;
+			// Do NOT allow bare empty `.catch(() => {})` as "safe" clipboard handling!
+			if (/\.catch\s*\(\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*\}|undefined|null|false|void\s+0))\s*\)/.test(line)) {
+				return false;
+			}
+			if (/\.catch\s*\(/.test(line)) return true;
 			if (ctx?.fileText && ctx?.lineNum) {
 				const lines = ctx.fileText.split("\n");
 				const windowAfter = lines.slice(Math.max(0, ctx.lineNum - 1), Math.min(lines.length, ctx.lineNum + 3)).join("\n");
-				if (/\.catch\s*\(|\.then\s*\([^,]+,/.test(windowAfter)) return true;
+				if (/\.catch\s*\((?!\s*(?:\([^)]*\)\s*=>\s*(?:\{\s*\}|undefined|null|false|void\s+0))\s*\))|\.then\s*\([^,]+,/.test(windowAfter)) return true;
 				const windowBefore = lines.slice(Math.max(0, ctx.lineNum - 8), Math.max(0, ctx.lineNum)).join("\n");
 				if (/\btry\s*\{/.test(windowBefore) && /\bawait\b/.test(line)) return true;
 			}
 			return false;
 		},
 		severity: "HIGH",
-		title: "Незащищённый `navigator.clipboard.writeText(...)` с риском фейк-успеха",
+		title: "Незащищённый `navigator.clipboard?.writeText(...)` с риском фейк-успеха",
 		message:
 			"ГДЕ ВРЕД: в HTTP LAN-клиниках, iframe и при отказе прав браузера `navigator.clipboard.writeText()` падает с `NotAllowedError` — а соседний `showToast('Скопировано', 'success')` врёт врачу (живой баг: HygieneStudioModal.tsx:208-210!).\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не глуши отказ пустым `.catch(() => {})` и не прячь за `?.`.\n" +
 			"       КАК ЧИНИТЬ: используй канонический helper `copyToClinicClipboard(text)` из `@/components/ui/CopyableValue` и показывай success-тост ТОЛЬКО когда `ok === true`.",
 		gateKey: "UI_COPY_AND_BUTTON_PURITY",
 	},
@@ -520,21 +525,22 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_FAKE_CLINIC_ADDRESS",
-		regex: /(?:ул\.\s*Тверская|Тверская(?:\s+ул\.?|,\s*д\.)|Кутузовский\s+проспект|Ленинградский\s+проспект|Проспект\s+Мира,\s*(?:д\.?\s*)?\d|Долгоруковская|80081234567890|ООО\s*[«"']?Ромашка)/i,
+		regex: /(?:ул\.\s*(?:Тверская|Клиническая)|Тверская(?:\s+ул\.?|,\s*д\.)|Кутузовский\s+проспект|Ленинградский\s+проспект|Проспект\s+Мира,\s*(?:д\.?\s*)?\d|Долгоруковская|80081234567890|ООО\s*[«"']?Ромашка|Арт-Дент\s+Лаб|\b7A4K-9M2N\b|ЛО-77-01-019842|\+7\s*\(495\)\s*(?:789-|123-45-67)|\+7\s*\(999\)\s*111-22-33|123-456-789\s+0[01]|(?<![0-9])(?:7701234567|7701234560|7701987654|770101001|7704123456|7728412345)(?![0-9]))/i,
 		onlyExt: /\.(?:ts|tsx|js|jsx|mjs)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
-			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/documents\/)/.test(fp)) return true;
-			if (/(?:demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
-			if (/isDemoShowcaseMode\s*\(/.test(line)) return true;
+			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/documents\/|^packages\/shared\/src\/)/.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.|sampleData\/)/.test(fp)) return true;
+			if (/isDemoShowcaseMode\s*\(\s*\)\s*\?/.test(line)) return true;
+			if (/placeholder\s*=|\(например,/i.test(line)) return true;
 			return false;
 		},
 		severity: "HIGH",
-		title: "Захардкоженный фейковый адрес или магический плейсхолдер в прод-коде",
+		title: "Захардкоженный фейковый адрес, телефон, ИНН/КПП/СНИЛС или лицензия в прод-коде",
 		message:
-			"ГДЕ ВРЕД: реальная стоматология получает чужой московский адрес («Тверская», «Кутузовский», «Долгоруковская») или мусорный номер `80081234567890` в договорах, ботах и шаблонах печати!\n" +
-			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь дефолт в `useState(\"Кутузовский...\")` или `placeholder=\"...\"` в прод-шаблонах.\n" +
-			"       КАК ЧИНИТЬ: бери реальные реквизиты клиники из профиля/БД (при отсутствии — пустая строка `\"\"` с понятным Empty State); демо-адреса допустимы только за `isDemoShowcaseMode()` или в `demoModeModules/`.",
+			"ГДЕ ВРЕД: реальная стоматология получает чужой московский адрес («Тверская», «Клиническая», «Долгоруковская»), телефон, ИНН/КПП (`7701*`), СНИЛС (`123-456-789 01`), лицензию `ЛО-77-01-019842` или код `7A4K-9M2N` в договорах, ботах, накладных и шаблонах печати!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь дефолт в `useState(...)` или `.default(...)` и не пиши `const isDemo = false`.\n" +
+			"       КАК ЧИНИТЬ: бери реальные реквизиты клиники из профиля/БД (при отсутствии — пустая строка `\"\"` с понятным Empty State); демо-значения допустимы только строго за `isDemoShowcaseMode()` или в `demoModeModules/`.",
 		gateKey: "MOCK_DEFAULTS",
 	},
 	{
@@ -551,15 +557,96 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_UTC_SLICE_DATE",
-		regex: /new\s+Date\s*\(\s*\)\s*\.toISOString\s*\(\s*\)\s*\.slice\s*\(\s*0\s*,\s*10\s*\)/,
+		regex: /\.\s*toISOString\s*\(\s*\)\s*\.\s*(?:(?:slice|substring|substr)\s*\(\s*0\s*,\s*(?:7|10)\s*\)|split\s*\(\s*["'`]T["'`]\s*\)\s*\[\s*0\s*\])/,
 		onlyCode: true,
 		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			if (/Date\.UTC\s*\(/.test(line)) return true;
+			if (ctx?.fileText && ctx?.lineNum) {
+				const lines = ctx.fileText.split("\n");
+				const before = lines.slice(Math.max(0, ctx.lineNum - 4), ctx.lineNum).join("\n");
+				if (/Date\.UTC\s*\(/.test(before) && !/new\s+Date\s*\(\s*\)/.test(before)) return true;
+			}
+			return false;
+		},
 		severity: "HIGH",
-		title: "UTC-дрейф даты через `new Date().toISOString().slice(0, 10)`",
+		title: "UTC-дрейф даты/месяца через `.toISOString().slice(0, 7|10)` / `substring` / `split('T')[0]`",
 		message:
-			"ГДЕ ВРЕД: в клинике в Новосибирске/Владивостоке/Москве после полуночи `.toISOString().slice(0, 10)` отдаёт ВЧЕРАШНЮЮ дату! Кассовый отчёт, запись и договор улетают не в ту смену.\n" +
-			"       КАК ЧИНИТЬ: передавай `clinicTimezone` и форматируй дату через `clinicTodayIso` / `Intl.DateTimeFormat('en-CA', { timeZone: clinicTimezone })` (см. `packages/shared`).",
+			"ГДЕ ВРЕД: в клинике в Новосибирске/Владивостоке/Москве после полуночи `.toISOString().slice(0, 10)` и `.split('T')[0]` отдают ВЧЕРАШНЮЮ дату (а `.slice(0, 7)` — ПРОШЛЫЙ месяц)! Кассовый отчёт, запись и договор улетают не в ту смену.\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не меняй `.slice(0, 10)` на `.substring(0, 10)`, `.substr(0, 10)` или `.split('T')[0]`.\n" +
+			"       КАК ЧИНИТЬ: используй `getClinicTodayYmd(clinicTimezone)` / `formatDateIsoInTimeZone(date, clinicTimezone)` из `@dental/shared/time/clinicTime`.",
 		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_DICOM_AUTO_DRAFT_PATIENT",
+		regex: /(?:\bautoCreateDraftIfNotFound\s*[:=]\s*true\b|\bautoCreateDraftIfNotFound\s*\?\?\s*true\b|\bautoBindPolicy\s*!==\s*["']unassigned)/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/api\/src\/services\/dicom\/)/.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Опасный авто-создатель пациентов-дублей в фоновом DICOM-инжесте (MANDATE §4 / W71)",
+		message:
+			"ГДЕ ВРЕД: фоновый инжест КТ/РГ (Watch Folder / C-STORE / Vatech / внешний носитель) при опечатке или транслитерации в ФИО молча плодит пациентов-дублей в `patients`, разрушая карты и историю лечения!\n" +
+			"       КАК ЧИНИТЬ: держи `autoCreateDraftIfNotFound: false`, сохраняй несматченные снимки в `imaging_studies` со статусом `bindingStatus = 'unassigned'`, `status = 'needs_review'`, `patientId = null`.",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_HARDCODED_YEAR",
+		regex: /(?:\[\s*(?:["']?202[0-9]["']?\s*,\s*){2,}["']?202[0-9]["']?\s*,?\s*\]|\b(?:taxYear|reportYear|fiscalYear|currentYear|selectedYear|activeYear|billingYear|calendarYear)\s*(?::\s*(?:number|string)\s*)?(?<![=!<>])=(?!=)\s*(?:["']202[4-9]["']|202[4-9](?![0-9.-]))|\buseState\s*(?:<[^>]+>)?\s*\(\s*(?:["']202[4-9]["']|202[4-9](?![0-9.-]))\s*\))/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|demoModeModules\/|\/demo\/|sampleData\/)/.test(fp)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Захардкоженный массив или дефолт года (`[2024, 2025, 2026]` / `taxYear = 2026`)",
+		message:
+			"ГДЕ ВРЕД: с 1 января следующего года налоговые вычеты, селекторы отчётов и графики тихо устаревают и ломают работу клиники!\n" +
+			"       КАК ЧИНИТЬ: вычисляй год и список лет динамически от `getClinicTodayYmd(clinicTimezone)` из `@dental/shared/time/clinicTime`.",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_PHANTOM_NIL_UUID",
+		regex: /(?:\|\||\?\?)\s*["'`]00000000-0000-(?:0000|4000)-(?:0000|8000)-00000000000[01]["'`]/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|demoModeModules\/|\/demo\/|sampleData\/)/.test(fp)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Фантомный фолбэк `||` / `??` на нулевой UUID (`00000000-0000-...`)",
+		message:
+			"ГДЕ ВРЕД: подмена пустого `organizationId`/`patientId`/`userId` на nil UUID ломает мультитенантность, FK-целостность и аудит клиники!\n" +
+			"       КАК ЧИНИТЬ: явный guard (`if (!id) throw ...` / `400`/`401` / `null` в nullable-поле). Нулевой UUID допустим только в sentinel-сравнениях (`=== NIL_UUID` / `!== NIL_UUID`).",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_RAW_HASHCHANGE",
+		regex: /\baddEventListener\s*\(\s*["'`]hashchange["'`]/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/^apps\/web\/src\/router\//.test(fp)) return true;
+			if (/(?:__tests__\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Сырой `addEventListener('hashchange')` мимо единой шины роутинга (W69 / S2-01)",
+		message:
+			"ГДЕ ВРЕД: дублирующиеся слушатели `hashchange` ломают Back/Forward, теряют `patientId`/`subTab` и создают утечки при unmount.\n" +
+			"       КАК ЧИНИТЬ: используй `subscribeClinicHashRoute` / `navigateClinicHash` из `apps/web/src/router/hashRouteBus.ts` и единый кодек `routeResolver.ts`.",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
 	},
 	{
 		rule: "ANTI_BLIND_LOCAL_CURRENT_YEAR",

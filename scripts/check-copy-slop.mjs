@@ -1,0 +1,422 @@
+#!/usr/bin/env node
+/**
+ * scripts/check-copy-slop.mjs
+ *
+ * AST-линтер русского UX-текста, инструкций, памяток и документов Dental CRM
+ * (дополняет `check-ui-purity.mjs`, не дублируя его правила).
+ *
+ * Проверяет реальные нарушения из `.agents/skills/dente-editorial-copy` в:
+ *   - JsxText, JSX-атрибутах (строки, `{...}`, тернарники)
+ *   - `toast`/`showToast`/`notify`/`alert`/`confirm`/`setError`/`reply.send` (вкл. template literals `${...}`)
+ *   - Пользовательских полях объектов (`label`, `title`, `message`, `errorMessage`, `patientFriendlyExplanation`, ...)
+ *   - Прозе Markdown-документов (исключая код-блоки, inline-код и строки примеров «плохо/было»)
+ *
+ * Режимы:
+ *   node scripts/check-copy-slop.mjs <file...>        # проверка указанных файлов (Exit 1 на error)
+ *   node scripts/check-copy-slop.mjs --staged         # проверка staged-файлов (для pre-commit)
+ *   node scripts/check-copy-slop.mjs --diff           # проверка изменённых файлов (git diff HEAD)
+ *   node scripts/check-copy-slop.mjs --all            # отчёт по apps/web/src + apps/api/src/ai (Exit 0 без --strict)
+ *   node scripts/check-copy-slop.mjs --all --strict   # строгий режим (Exit 1 на error и warn)
+ *   node scripts/check-copy-slop.mjs --list <rule>    # показать все попадания по конкретному правилу
+ */
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { extname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+
+const __dirname = resolve(fileURLToPath(import.meta.url), "..");
+const repoRoot = resolve(__dirname, "..");
+
+const ALLOWED_EXTS = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".md"]);
+const SKIP_DIRS = new Set(["node_modules", "dist", ".vite", ".git", "__tests__", "tests", "scratch", "_archive"]);
+const SKIP_FILE_RE = /\.(?:test|spec)\.[jt]sx?$/i;
+const DOC_ALLOW_BAD_EXAMPLES_RE = /(?:dente-editorial-copy|AI_ASSISTANT_RULES|PROMT_DOLBEZHKI|SYSTEMIC_ROT_RATCHET|COMMANDS_AND_TESTS|MANDATE\.md|dente_doc_radar\.md|check-copy-slop)/i;
+const LEGAL_CONTRACT_FILE_RE = /(?:ContractSheet|contractLegalClauses|contractTextGenerator|contractSheet|ActWarrantyBox|PersonalDataSheet|TaxCertificate|ConsentSheet)/i;
+const SYSTEM_PROMPT_META_FILE_RE = /(?:systemPromptBuilder|toolDispatcher)\.ts$/i;
+
+export const COPY_RULES = [
+	{
+		id: "ai_sycophancy",
+		severity: "error",
+		re: /(?:^|[\s«"(])(?:конечно!|рад\s+помочь|с\s+радостью\s+помогу|отличный\s+вопрос!|надеюсь,\s*это\s+помогло|всегда\s+к\s+вашим\s+услугам|я\s+всего\s+лишь\s+(?:ии|нейросеть))/i,
+		fix: "Убери заискивающую слизь — начинай сразу с факта, решения или действия.",
+	},
+	{
+		id: "bureaucratic_chancery",
+		severity: "error",
+		re: /(?:настоящим\s+уведомляем|в\s+связи\s+с\s+производственной\s+необходимостью|во\s+избежание\s+[а-яё]+|на\s+основании\s+вышеизложенного|в\s+рамках\s+провед[её]нной|в\s+установленном\s+порядке|подлежит\s+обязательному|необходимо\s+(?:осуществить|произвести)|запрещается\s+осуществлять|(?<![а-яё])осуществ(?:ить|ление|лять|ляется)\s+(?:запись|оплату|расч[её]т|списание|отправку|при[её]м|полоскание|уход|контроль|лечение)|(?<![а-яё])произв(?:ести|одство|одится|одить)\s+(?:оплату|запись|списание|возврат|расч[её]т|замену|проверку|удаление|отправку)|выполнить\s+операцию\s+(?:возврата|оплаты|записи)|(?:вы\s+(?:уверены|точно|действительно),\s*что\s+хотите|вы\s+(?:точно|действительно)\s+хотите|подтвердите\s+выполнение)|приносим\s+извинения\s+за\s+доставленн|(?:кликните|нажмите)\s+(?:здесь|сюда))/i,
+		fix: "Замени канцелярит и отглагольную связку на живой глагол («записать», «оплатить», «списать», «вернуть»); в подтверждении назови последствие прямо; вместо «кликните сюда» назови действие.",
+	},
+	{
+		id: "passive_bureaucracy",
+		severity: "error",
+		re: /(?<![а-яё])был[аои]?\s+(?:выполнен|произведен|осуществлен|отправлен|завершен|удален|обновлен|создан)[аоы]?/i,
+		fix: "Замени страдательный залог на действительный: «мы отправили / клиника обновила / врач завершил».",
+	},
+	{
+		id: "hostile_patient_tone",
+		severity: "error",
+		re: /(?:уважаемый\s+(?:клиент|пациент|пользователь)!|вы\s+не\s+явились\s+на\s+назначенный\s+при[её]м|вы\s+допустили\s+ошибку\s+при\s+заполнении|просроченная\s+задолженность,\s*просим\s+срочно)/i,
+		fix: "Говори спокойно и уважительно на равных, без угроз, упрёков и надменного тона.",
+	},
+	{
+		id: "raw_tech_error_leak",
+		severity: "error",
+		scope: "ui",
+		re: /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|validation\s+error:|idempotency\s+key\s+already\s+used|speech\s+api\s+error:\s*not-allowed|\[object\s+Object\]|\bECONNREFUSED\b|\bTypeError:|\bSyntaxError:|\bNaN\s*₽)/i,
+		fix: "Пиши ошибку по формуле: что не вышло + что с данными + что сделать дальше (+ кнопка «Повторить»).",
+	},
+	{
+		id: "extra_ui_jargon_or_code",
+		severity: "error",
+		scope: "ui",
+		allowAscii: true,
+		// Case-sensitive for ReAct/BiDi/SOAP/LLM/RAG/UUID so "React Query" and identifiers never false-positive!
+		// Bare "API" is intentionally NOT matched so Meta Cloud API / Telegram HTTP API setup screens stay clean.
+		re: /(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])ПСО(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+клик(?![а-яё]))/,
+		fix: "Убери шифр/дев-жаргон из видимого UI («Кассовый чек», «Дневник приёма», «Предстерилизационная очистка», «Ассистент», «Диктовка готова»).",
+	},
+	{
+		id: "ai_medical_diagnosis_claim",
+		severity: "error",
+		scope: "ui",
+		re: /(?:(?<![а-яё])(?:ии|нейросеть)\s+(?:поставил[ао]?|выявил[ао]?|диагностировал[ао]?)\s+(?:диагноз|кариес|пульпит|периодонтит|кист)|клиническое\s+заключение\s+ии)/i,
+		fix: "По красной линии медизделий (MINE-10) пиши нейтрально: «Наблюдение по снимку — требует оценки врача».",
+	},
+	{
+		id: "raw_english_ui_leak",
+		severity: "error",
+		scope: "ui",
+		allowAscii: true,
+		re: /^(?:Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error)[.!]*$/i,
+		fix: "Переведи сообщение на понятный русский: что случилось, что с данными и что делать дальше.",
+	},
+	{
+		id: "verbal_noun_chain",
+		severity: "warn",
+		re: /(?:(?<![а-яё])(?:провести|выполнить)\s+(?:осмотр|списание|запись|оплату|замену|проверку|удаление|отправку|расч[её]т)|(?<![а-яё])(?:осуществляется|производится|выполняется)\s+(?:расч[её]т|запись|оплата|списание|отправка|поиск|загрузка|выгрузка|проверка|обработка|автоматически)|принять\s+решение\s+о\s+|находиться\s+в\s+ожидании|оптимизация\s+процесса\s+|обеспечение\s+выполнения\s+|формирование\s+отч[её]та\s+движения)/i,
+		fix: "Замени отглагольную связку или пассив прямым глаголом («осмотреть», «списать», «записать», «считаем НДС», «переподключаемся»).",
+	},
+	{
+		id: "double_negation_toggle",
+		severity: "warn",
+		scope: "ui",
+		re: /(?:(?<![а-яё])не\s+(?:отправлять|показывать|разрешать|включать|списывать|сохранять)\s+[^.!?]{0,50}\s+без\s+)/i,
+		fix: "Переформулируй переключатель позитивно в настоящем времени — без двойного отрицания.",
+	},
+	{
+		id: "demon_word_and_filler",
+		severity: "warn",
+		// Skip "к данным клиники" / "по данным КЛКТ" / "персональных данных"
+		re: /(?:(?<![а-яё])(?:данн(?:ый|ая|ое|ого|ому|ой)|(?<!(?:к|по)\s)данным(?!\s+(?:клиники|КЛКТ|пациента|снимк|рентген|анализ|осмотр|отч[её]т|баз[ые]|таблиц)))\s+[а-яё]+|следует\s+отметить|важно\s+понимать|стоит\s+отметить|в\s+наши\s+дни|в\s+современном\s+мире|на\s+сегодняшний\s+день|в\s+настоящее\s+время|как\s+известно|мягко\s+говоря|честно\s+говоря|представляет\s+собой|служит\s+для|(?<![а-яё])(?:мониторит|эскалиру|нивелиру|имплементиру|коммунициру)[а-яё]*)/i,
+		fix: "Убери «данный/вводный мусор/паразиты времени/заумь» — скажи проще и точнее.",
+	},
+	{
+		id: "weak_button_or_empty_state",
+		severity: "warn",
+		scope: "ui",
+		re: /^(?:ок|окей|выполнить|применить\s+действие|нет\s+данных|данных\s+нет|ничего\s+не\s+найдено|список\s+пуст)[.!]*$/i,
+		fix: "Назови конкретное действие на кнопке («Записать пациента») или объясни пустой экран и дай кнопку действия.",
+	},
+	{
+		id: "empty_superlative_or_cliche",
+		severity: "warn",
+		// Note: "под ключ" intentionally ALLOWED in dental pricing bundles ("Имплантат под ключ" = honest all-inclusive price)
+		re: /(?:динамично\s+развивающ(?:аяся|ейся)|высококвалифицированн(?:ые|ых)\s+специалист|индивидуальный\s+подход\s+к\s+каждому|уникальн(?:ое|ый|ые)\s+(?:предложение|решение|оборудование)|передов(?:ое|ым|ых)\s+оборудовани|команда\s+профессионалов|широкий\s+спектр)/i,
+		fix: "Замени пустую оценку конкретным фактом, числом, материалом или сценарием.",
+	},
+];
+
+const VISIBLE_ATTRS = new Set([
+	"title", "aria-label", "placeholder", "label", "subtitle",
+	"description", "helperText", "error", "errorMessage", "message",
+	"emptyText", "emptyDescription", "confirmLabel", "actionLabel",
+	"cancelLabel", "tooltip", "hint", "caption", "warning", "fallbackMessage",
+]);
+
+const VISIBLE_PROP_KEYS = new Set([
+	"title", "subtitle", "label", "description", "helperText", "error",
+	"errorMessage", "successMessage", "message", "emptyText", "emptyDescription",
+	"confirmLabel", "actionLabel", "cancelLabel", "placeholder", "tooltip",
+	"hint", "caption", "warning", "fallbackMessage", "patientFriendlyExplanation",
+	"text", "body", "heading",
+]);
+
+const USER_CALL_RE = /(?:toast|showToast|notify|alert|confirm|setError|setMessage|reply\.send)/i;
+const USER_CONST_NAME_RE = /(?:TITLE|LABEL|MESSAGE|MSG|ERROR_TEXT|EMPTY_TEXT|SUBTITLE|PLACEHOLDER|TOOLTIP|HINT|WARNING|CTA|CAPTION)$/i;
+const LOGGER_CALL_RE = /(?:console\.(?:log|warn|error|info|debug)|logger\.|clientLogger\.|request\.log\.|fastify\.log\.)/i;
+const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error)/i;
+
+function isInsideLoggerOrNewError(node) {
+	let cur = node.parent;
+	let depth = 0;
+	while (cur && depth < 5) {
+		if (ts.isCallExpression(cur)) {
+			const callee = cur.expression.getText();
+			if (LOGGER_CALL_RE.test(callee)) return true;
+			if (USER_CALL_RE.test(callee)) return false;
+		}
+		if (ts.isNewExpression(cur) && /\bError$/.test(cur.expression.getText())) {
+			return true;
+		}
+		cur = cur.parent;
+		depth++;
+	}
+	return false;
+}
+
+function collectExprStrings(node, out = []) {
+	if (!node) return out;
+	if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+		out.push({ text: node.text, pos: node.getStart() });
+	} else if (ts.isTemplateExpression(node)) {
+		const joined = [node.head.text, ...node.templateSpans.map((s) => ` … ${s.literal.text}`)].join("");
+		out.push({ text: joined, pos: node.getStart() });
+	} else if (ts.isConditionalExpression(node)) {
+		collectExprStrings(node.whenTrue, out);
+		collectExprStrings(node.whenFalse, out);
+	} else if (ts.isBinaryExpression(node) || ts.isParenthesizedExpression(node)) {
+		ts.forEachChild(node, (c) => collectExprStrings(c, out));
+	}
+	return out;
+}
+
+export function scanUiAst(relPath, content) {
+	const norm = relPath.replace(/\\/g, "/");
+	const isScriptTool = /^scripts\//.test(norm);
+	const isLegal = LEGAL_CONTRACT_FILE_RE.test(norm);
+	const isMetaPrompt = SYSTEM_PROMPT_META_FILE_RE.test(norm);
+	const isJsx = norm.endsWith(".tsx") || norm.endsWith(".jsx");
+	const kind = norm.endsWith(".jsx")
+		? ts.ScriptKind.JSX
+		: norm.endsWith(".tsx")
+			? ts.ScriptKind.TSX
+			: norm.endsWith(".js") || norm.endsWith(".mjs")
+				? ts.ScriptKind.JS
+				: ts.ScriptKind.TS;
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
+	const findings = [];
+	const seen = new Set();
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const checkText = (text, pos, allowExactShort = false) => {
+		const clean = text.replace(/\s+/g, " ").trim();
+		if (clean.length < 2) return;
+		if (!allowExactShort && clean.length < 4) return;
+		if (!/[А-Яа-яЁё]/.test(clean) && !RAW_TECH_RE.test(clean)) return;
+		for (const rule of COPY_RULES) {
+			if (!/[А-Яа-яЁё]/.test(clean) && !rule.allowAscii && rule.id !== "raw_tech_error_leak") continue;
+			if (isScriptTool && rule.scope === "ui") continue;
+			if (isLegal && (rule.id === "bureaucratic_chancery" || rule.id === "demon_word_and_filler" || rule.id === "passive_bureaucracy" || rule.id === "verbal_noun_chain")) {
+				continue;
+			}
+			if (isMetaPrompt && rule.id === "hostile_patient_tone") continue;
+			if (rule.id === "weak_button_or_empty_state" && !allowExactShort) continue;
+			if (rule.re.test(clean)) {
+				const line = lineOf(pos);
+				const key = `${norm}:${line}:${rule.id}`;
+				if (seen.has(key)) continue;
+				seen.add(key);
+				findings.push({
+					file: norm,
+					line,
+					rule: rule.id,
+					severity: rule.severity,
+					snippet: clean.slice(0, 140),
+					fix: rule.fix,
+				});
+			}
+		}
+	};
+
+	function walk(node) {
+		if (isJsx && ts.isJsxText(node)) {
+			const parentTag = node.parent && ts.isJsxElement(node.parent)
+				? node.parent.openingElement.tagName.getText()
+				: "";
+			const exactShort = /^(?:button|a|span|p|div|h[1-6]|DenteButton|EmptyState)$/i.test(parentTag);
+			checkText(node.getText(), node.getStart(), exactShort);
+		} else if (isJsx && ts.isJsxAttribute(node) && node.initializer) {
+			const name = node.name?.getText?.() || "";
+			if (VISIBLE_ATTRS.has(name)) {
+				if (ts.isStringLiteral(node.initializer)) {
+					checkText(node.initializer.text, node.initializer.getStart(), true);
+				} else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
+					for (const item of collectExprStrings(node.initializer.expression)) {
+						checkText(item.text, item.pos, true);
+					}
+				}
+			}
+		} else if (ts.isTemplateExpression(node)) {
+			const p = node.parent;
+			if (p && !isInsideLoggerOrNewError(node)) {
+				const isUserCall = ts.isCallExpression(p) && USER_CALL_RE.test(p.expression.getText());
+				const isVisProp = ts.isPropertyAssignment(p) && VISIBLE_PROP_KEYS.has(p.name.getText().replace(/['"]/g, ""));
+				const isJsxExpr = isJsx && ts.isJsxExpression(p);
+				if (isUserCall || isVisProp || isJsxExpr) {
+					const joined = [node.head.text, ...node.templateSpans.map((s) => ` … ${s.literal.text}`)].join("");
+					checkText(joined, node.getStart(), false);
+				}
+			}
+		} else if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			const p = node.parent;
+			if (!p || ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) {
+				// skip
+			} else if (ts.isPropertyAssignment(p) && p.name === node) {
+				// skip object keys
+			} else if (ts.isPropertyAssignment(p)) {
+				const key = p.name.getText().replace(/['"]/g, "");
+				if (VISIBLE_PROP_KEYS.has(key) && !isInsideLoggerOrNewError(node)) {
+					checkText(node.text, node.getStart(), true);
+				}
+			} else if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name) && USER_CONST_NAME_RE.test(p.name.text)) {
+				checkText(node.text, node.getStart(), true);
+			} else if (isInsideLoggerOrNewError(node)) {
+				// skip console.* / logger / new Error developer messages
+			} else if (ts.isCallExpression(p)) {
+				if (USER_CALL_RE.test(p.expression.getText())) {
+					checkText(node.text, node.getStart(), true);
+				}
+			} else if (isJsx && (ts.isJsxExpression(p) || ts.isConditionalExpression(p) || ts.isReturnStatement(p))) {
+				checkText(node.text, node.getStart(), true);
+			}
+		}
+		ts.forEachChild(node, walk);
+	}
+	walk(sf);
+	return findings;
+}
+
+export function scanMarkdown(relPath, content) {
+	const norm = relPath.replace(/\\/g, "/");
+	if (DOC_ALLOW_BAD_EXAMPLES_RE.test(norm)) return [];
+	const findings = [];
+	const lines = content.split(/\r?\n/);
+	let inFence = false;
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
+		if (line.trimStart().startsWith("```")) {
+			inFence = !inFence;
+			continue;
+		}
+		if (inFence) continue;
+		const prose = line.replace(/`[^`]*`/g, "");
+		if (/(?:плохо|было|запрещен|не\s+пиши|пример\s+брака)/i.test(prose)) continue;
+		for (const rule of COPY_RULES) {
+			if (rule.scope === "ui") continue;
+			if (rule.re.test(prose)) {
+				findings.push({
+					file: norm,
+					line: i + 1,
+					rule: rule.id,
+					severity: rule.severity,
+					snippet: line.trim().slice(0, 140),
+					fix: rule.fix,
+				});
+			}
+		}
+	}
+	return findings;
+}
+
+function collectFiles(dir, out = []) {
+	if (!existsSync(dir)) return out;
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		if (entry.isDirectory()) {
+			if (!SKIP_DIRS.has(entry.name)) collectFiles(join(dir, entry.name), out);
+		} else if (entry.isFile()) {
+			const ext = extname(entry.name).toLowerCase();
+			if (ALLOWED_EXTS.has(ext) && !SKIP_FILE_RE.test(entry.name)) {
+				out.push(join(dir, entry.name));
+			}
+		}
+	}
+	return out;
+}
+
+function getGitFiles(args) {
+	try {
+		const out = execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" });
+		return out
+			.split(/\r?\n/)
+			.map((l) => l.trim())
+			.filter(Boolean)
+			.map((rel) => resolve(repoRoot, rel))
+			.filter((p) => existsSync(p) && ALLOWED_EXTS.has(extname(p).toLowerCase()) && !SKIP_FILE_RE.test(p));
+	} catch {
+		return [];
+	}
+}
+
+export function scanFiles(files) {
+	const findings = [];
+	for (const file of files) {
+		const rel = relative(repoRoot, file).replace(/\\/g, "/");
+		const content = readFileSync(file, "utf8");
+		if (rel.endsWith(".md")) {
+			findings.push(...scanMarkdown(rel, content));
+		} else {
+			findings.push(...scanUiAst(rel, content));
+		}
+	}
+	return findings;
+}
+
+function main() {
+	const args = process.argv.slice(2);
+	const isStrict = args.includes("--strict");
+	const isAll = args.includes("--all");
+	const isStaged = args.includes("--staged");
+	const isDiff = args.includes("--diff");
+	const listIdx = args.indexOf("--list");
+	const listRule = listIdx >= 0 ? args[listIdx + 1] : null;
+	const explicit = args.filter((a, i) => !a.startsWith("--") && (listIdx < 0 || i !== listIdx + 1));
+
+	let files = [];
+	if (explicit.length > 0) {
+		files = explicit.map((f) => resolve(process.cwd(), f)).filter((p) => existsSync(p));
+	} else if (isStaged) {
+		files = getGitFiles(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]);
+	} else if (isDiff) {
+		files = getGitFiles(["diff", "--name-only", "HEAD", "--diff-filter=ACMR"]);
+	} else if (isAll) {
+		files = [
+			...collectFiles(join(repoRoot, "apps", "web", "src")),
+			...collectFiles(join(repoRoot, "apps", "api", "src", "ai")),
+		];
+	} else {
+		files = getGitFiles(["diff", "--name-only", "HEAD", "--diff-filter=ACMR"]);
+	}
+
+	const findings = scanFiles(files);
+	const filtered = listRule ? findings.filter((f) => f.rule === listRule) : findings;
+	const errors = filtered.filter((f) => f.severity === "error");
+	const warns = filtered.filter((f) => f.severity === "warn");
+
+	const byRule = {};
+	for (const f of findings) byRule[f.rule] = (byRule[f.rule] || 0) + 1;
+
+	console.log(`DENTE COPY-SLOP LINT | scanned=${files.length} | errors=${errors.length} | warns=${warns.length}`);
+	if (Object.keys(byRule).length > 0 && !listRule) {
+		console.log("  breakdown:", Object.entries(byRule).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(", "));
+	}
+	for (const f of filtered.slice(0, listRule ? 120 : 40)) {
+		const badge = f.severity === "error" ? "❌" : "⚠️";
+		console.log(`  ${badge} ${f.file}:${f.line} [${f.rule}] ${f.snippet}`);
+		console.log(`     → ${f.fix}`);
+	}
+	if (filtered.length > (listRule ? 120 : 40)) {
+		console.log(`  ... и ещё ${filtered.length - (listRule ? 120 : 40)} срабатываний. Используй --list <rule>.`);
+	}
+
+	if (isAll && !isStrict) return;
+	if (errors.length > 0 || (isStrict && warns.length > 0)) {
+		process.exit(1);
+	}
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+	main();
+}

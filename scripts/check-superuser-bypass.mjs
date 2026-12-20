@@ -63,7 +63,11 @@ const B7B_ZERO_BYPASS_FILES = new Set([
 	"apps/api/src/routes/telephony/telephonyEngine.ts",
 	"apps/api/src/services/telephony/telephonySecurity.ts",
 	"apps/api/src/services/dicom/cstoreScp/scpServerEngine.ts",
+	"apps/api/src/services/communications/appointmentActionLinks.ts",
 ]);
+
+const SINGLE_DOOR_RESOLVER_FILE = "apps/api/src/security/publicTokenResolver.ts";
+const SINGLE_DOOR_ALLOWED_FUNCTION = "withCrossTenantInfra";
 
 function walkTsFiles(dir, out = []) {
 	if (!existsSync(dir)) return out;
@@ -85,34 +89,140 @@ function toRelPosix(absPath) {
 	return path.relative(REPO_ROOT, absPath).replace(/\\/g, "/");
 }
 
-function scanFileForSuperuserBypass(filePath) {
-	const rel = toRelPosix(filePath);
+function enclosingFunctionName(node) {
+	let current = node.parent;
+	while (current) {
+		if (ts.isFunctionDeclaration(current) && current.name) {
+			return current.name.text;
+		}
+		if (
+			(ts.isArrowFunction(current) || ts.isFunctionExpression(current)) &&
+			ts.isVariableDeclaration(current.parent) &&
+			ts.isIdentifier(current.parent.name)
+		) {
+			return current.parent.name.text;
+		}
+		current = current.parent;
+	}
+	return null;
+}
+
+function isUnsafeSuperuserBypassGucString(node) {
+	const raw = node.text;
+	if (!raw.includes("app.superuser_bypass")) return false;
+	if (ts.isImportDeclaration(node.parent)) return false;
+	// Allow structured diagnostic log metadata (`setting: "app.superuser_bypass"`)
+	if (ts.isPropertyAssignment(node.parent) && node.parent.initializer === node) {
+		const propName = ts.isIdentifier(node.parent.name) ? node.parent.name.text : "";
+		if (propName === "setting") return false;
+	}
+	// Allow read-only inspection via current_setting('app.superuser_bypass', ...)
+	if (/current_setting\s*\(\s*['"]app\.superuser_bypass['"]/i.test(raw) && !/set_config|\bset\s+(?:local\s+)?app\.superuser_bypass/i.test(raw)) {
+		return false;
+	}
+	// For set_config('app.superuser_bypass', <val>, ...): ONLY literal 'off' is allowed.
+	const setConfigMatches = [...raw.matchAll(/set_config\s*\(\s*['"]app\.superuser_bypass['"]\s*,\s*([^,)]+)/gi)];
+	if (setConfigMatches.length > 0) {
+		return setConfigMatches.some((m) => !/^['"]off['"]$/i.test(m[1].trim()));
+	}
+	// For SET [LOCAL] app.superuser_bypass = <val> / TO <val>: ONLY literal 'off'/off is allowed.
+	const setMatches = [...raw.matchAll(/\bset\s+(?:local\s+)?app\.superuser_bypass\s*(?:=|to)\s*([^\s;,]+)/gi)];
+	if (setMatches.length > 0) {
+		return setMatches.some((m) => !/^['"]?off['"]?$/i.test(m[1].trim()));
+	}
+	// Any other string mentioning app.superuser_bypass outside diagnostic metadata is suspicious.
+	return true;
+}
+
+/**
+ * AST-сканер, ловящий ВСЕ формы вызова/переэкспорта `withSuperuserBypass`:
+ *  - прямой вызов `withSuperuserBypass(...)`
+ *  - алиас импорта `import { withSuperuserBypass as bypass }` -> `bypass(...)`
+ *  - namespace-импорт `import * as rls` -> `rls.withSuperuserBypass(...)`
+ *  - динамическое свойство `rls["withSuperuserBypass"](...)`
+ *  - переэкспорт `export { withSuperuserBypass } from ...`
+ */
+export function scanSourceForSuperuserBypass(rel, content) {
 	if (EXCLUDED_FILES.has(rel)) return [];
-	const content = readFileSync(filePath, "utf8");
-	if (!content.includes("withSuperuserBypass")) return [];
+	if (!content.includes("withSuperuserBypass") && !content.includes("app.superuser_bypass")) {
+		return [];
+	}
 
 	const sf = ts.createSourceFile(
-		filePath,
+		rel,
 		content,
 		ts.ScriptTarget.Latest,
 		true,
 		ts.ScriptKind.TS,
 	);
+	const aliases = new Set(["withSuperuserBypass"]);
+	const namespaceAliases = new Set();
 	const hits = [];
+
+	const pushHit = (node, kind, extra = {}) => {
+		const { line, character } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+		hits.push({
+			file: rel,
+			line: line + 1,
+			column: character + 1,
+			kind,
+			fn: enclosingFunctionName(node),
+			...extra,
+		});
+	};
+
+	function collectImports(node) {
+		if (ts.isImportDeclaration(node) && node.importClause?.namedBindings) {
+			const bindings = node.importClause.namedBindings;
+			if (ts.isNamespaceImport(bindings)) {
+				const spec = ts.isStringLiteralLike(node.moduleSpecifier) ? node.moduleSpecifier.text : "";
+				if (/rls(?:\.js)?$/.test(spec)) {
+					namespaceAliases.add(bindings.name.text);
+				}
+			} else if (ts.isNamedImports(bindings)) {
+				for (const el of bindings.elements) {
+					const imported = el.propertyName?.text ?? el.name.text;
+					if (imported === "withSuperuserBypass") {
+						aliases.add(el.name.text);
+					}
+				}
+			}
+		} else if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
+			for (const el of node.exportClause.elements) {
+				const imported = el.propertyName?.text ?? el.name.text;
+				if (imported === "withSuperuserBypass") {
+					pushHit(el, "reexport");
+				}
+			}
+		}
+		ts.forEachChild(node, collectImports);
+	}
+
+	collectImports(sf);
 
 	function visit(node) {
 		if (ts.isCallExpression(node)) {
 			const expr = node.expression;
-			if (ts.isIdentifier(expr) && expr.text === "withSuperuserBypass") {
-				const { line, character } = sf.getLineAndCharacterOfPosition(
-					expr.getStart(sf),
-				);
-				hits.push({
-					file: rel,
-					line: line + 1,
-					column: character + 1,
-				});
+			if (ts.isIdentifier(expr) && aliases.has(expr.text)) {
+				pushHit(expr, expr.text === "withSuperuserBypass" ? "direct" : "alias");
+			} else if (
+				ts.isPropertyAccessExpression(expr) &&
+				expr.name.text === "withSuperuserBypass" &&
+				(!ts.isIdentifier(expr.expression) || namespaceAliases.size === 0 || namespaceAliases.has(expr.expression.text))
+			) {
+				pushHit(expr, "member");
+			} else if (
+				ts.isElementAccessExpression(expr) &&
+				ts.isStringLiteralLike(expr.argumentExpression) &&
+				expr.argumentExpression.text === "withSuperuserBypass"
+			) {
+				pushHit(expr, "computed_member");
 			}
+		} else if (
+			(ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+			isUnsafeSuperuserBypassGucString(node)
+		) {
+			pushHit(node, "raw_guc");
 		}
 		ts.forEachChild(node, visit);
 	}
@@ -121,12 +231,88 @@ function scanFileForSuperuserBypass(filePath) {
 	return hits;
 }
 
+function scanFileForSuperuserBypass(filePath) {
+	const rel = toRelPosix(filePath);
+	if (EXCLUDED_FILES.has(rel)) return [];
+	return scanSourceForSuperuserBypass(rel, readFileSync(filePath, "utf8"));
+}
+
+function runSelfTests() {
+	const cases = [
+		{
+			name: "catches direct call",
+			code: 'import { withSuperuserBypass } from "../db/rls.js"; export const f = () => withSuperuserBypass(async (tx) => tx);',
+			expectedMin: 1,
+		},
+		{
+			name: "catches aliased import call",
+			code: 'import { withSuperuserBypass as bypass } from "../db/rls.js"; export const f = () => bypass(async (tx) => tx);',
+			expectedMin: 1,
+		},
+		{
+			name: "catches namespace member call",
+			code: 'import * as rls from "../db/rls.js"; export const f = () => rls.withSuperuserBypass(async (tx) => tx);',
+			expectedMin: 1,
+		},
+		{
+			name: "catches computed member call",
+			code: 'import * as rls from "../db/rls.js"; export const f = () => rls["withSuperuserBypass"](async (tx) => tx);',
+			expectedMin: 1,
+		},
+		{
+			name: "catches re-export smuggling",
+			code: 'export { withSuperuserBypass } from "../db/rls.js";',
+			expectedMin: 1,
+		},
+		{
+			name: "catches raw app.superuser_bypass GUC enable string outside rls.ts",
+			code: 'export const q = "SET LOCAL app.superuser_bypass = \'on\'";',
+			expectedMin: 1,
+		},
+		{
+			name: "catches parameterized set_config app.superuser_bypass",
+			code: 'export const q = "SELECT set_config(\'app.superuser_bypass\', $1, true)";',
+			expectedMin: 1,
+		},
+		{
+			name: "allows explicit defensive set_config app.superuser_bypass off",
+			code: 'export const q = "SELECT set_config(\'app.superuser_bypass\', \'off\', true)";',
+			expectedMin: 0,
+			expectedExact: 0,
+		},
+		{
+			name: "allows read-only current_setting probe",
+			code: 'export const q = "SELECT current_setting(\'app.superuser_bypass\', true) AS flag";',
+			expectedMin: 0,
+			expectedExact: 0,
+		},
+		{
+			name: "ignores comments mentioning withSuperuserBypass",
+			code: '// Never call withSuperuserBypass() here!\n/* rls.withSuperuserBypass() */\nexport const ok = 1;',
+			expectedMin: 0,
+			expectedExact: 0,
+		},
+	];
+	for (const tc of cases) {
+		const res = scanSourceForSuperuserBypass("apps/api/src/routes/__selftest.ts", tc.code);
+		if (tc.expectedExact !== undefined) {
+			if (res.length !== tc.expectedExact) {
+				throw new Error(`self-test failed (${tc.name}): expected ${tc.expectedExact}, got ${res.length}`);
+			}
+		} else if (res.length < tc.expectedMin) {
+			throw new Error(`self-test failed (${tc.name}): expected >=${tc.expectedMin}, got ${res.length}`);
+		}
+	}
+}
+
 function main() {
 	const args = new Set(process.argv.slice(2));
 	const isReport = args.has("--report");
 	const isJson = args.has("--json");
 	const isList = args.has("--list");
 	const isStrict = args.has("--strict");
+
+	runSelfTests();
 
 	const files = walkTsFiles(API_SRC_DIR).sort();
 	const allHits = [];
@@ -141,21 +327,26 @@ function main() {
 	}
 
 	const b7bViolations = allHits.filter((h) => B7B_ZERO_BYPASS_FILES.has(h.file));
-	const actionLinksHits =
-		byFile["apps/api/src/services/communications/appointmentActionLinks.ts"] ?? [];
-	const actionLinksViolation = actionLinksHits.filter((line) => line < 230);
-	const resolverHits =
-		byFile["apps/api/src/security/publicTokenResolver.ts"] ?? [];
-	const outsideResolverHits = allHits.filter(
-		(h) => h.file !== "apps/api/src/security/publicTokenResolver.ts",
+	const resolverAllHits = allHits.filter((h) => h.file === SINGLE_DOOR_RESOLVER_FILE);
+	const resolverDisallowedHits = resolverAllHits.filter(
+		(h) => h.fn !== SINGLE_DOOR_ALLOWED_FUNCTION || h.kind !== "direct",
 	);
+	const resolverExists = existsSync(path.join(REPO_ROOT, SINGLE_DOOR_RESOLVER_FILE));
+	const outsideResolverHits = allHits.filter(
+		(h) => h.file !== SINGLE_DOOR_RESOLVER_FILE,
+	);
+	const rawGucViolations = allHits.filter((h) => h.kind === "raw_guc");
 
 	const summary = {
 		totalCalls: allHits.length,
 		uniqueFiles: Object.keys(byFile).length,
-		inPublicTokenResolver: resolverHits.length,
+		inPublicTokenResolver: resolverAllHits.length,
+		resolverDisallowed: resolverDisallowedHits.length,
+		resolverExists,
 		outsidePublicTokenResolver: outsideResolverHits.length,
-		b7bClearedViolations: b7bViolations.length + actionLinksViolation.length,
+		rawGucViolations: rawGucViolations.length,
+		b7bClearedViolations:
+			b7bViolations.length + resolverDisallowedHits.length + rawGucViolations.length,
 		byFile,
 	};
 
@@ -163,29 +354,38 @@ function main() {
 		console.log(JSON.stringify({ summary, hits: allHits }, null, 2));
 	} else {
 		console.log(
-			`[check-superuser-bypass] total=${summary.totalCalls} files=${summary.uniqueFiles} (inResolver=${summary.inPublicTokenResolver}, outsideResolver=${summary.outsidePublicTokenResolver}, b7bClearedViolations=${summary.b7bClearedViolations})`,
+			`[check-superuser-bypass] selfTest=OK total=${summary.totalCalls} files=${summary.uniqueFiles} (inResolver=${summary.inPublicTokenResolver}, resolverDisallowed=${summary.resolverDisallowed}, outsideResolver=${summary.outsidePublicTokenResolver}, rawGuc=${summary.rawGucViolations}, b7bClearedViolations=${summary.b7bClearedViolations})`,
 		);
 		if (isList) {
 			for (const hit of allHits) {
-				console.log(`  - ${hit.file}:${hit.line}`);
+				console.log(`  - ${hit.file}:${hit.line} [${hit.kind}${hit.fn ? ` in ${hit.fn}` : ""}]`);
 			}
-		} else if (b7bViolations.length > 0 || actionLinksViolation.length > 0) {
+		} else if (
+			b7bViolations.length > 0 ||
+			resolverDisallowedHits.length > 0 ||
+			rawGucViolations.length > 0
+		) {
 			for (const v of b7bViolations) {
-				console.error(`  [VIOLATION] ${v.file}:${v.line}`);
+				console.error(`  [VIOLATION:B7B] ${v.file}:${v.line} [${v.kind}]`);
 			}
-			for (const l of actionLinksViolation) {
+			for (const v of resolverDisallowedHits) {
 				console.error(
-					`  [VIOLATION] apps/api/src/services/communications/appointmentActionLinks.ts:${l}`,
+					`  [VIOLATION:RESOLVER_SCOPE] ${v.file}:${v.line} [${v.kind} in ${v.fn ?? "<top-level>"}] (разрешён только прямой вызов внутри ${SINGLE_DOOR_ALLOWED_FUNCTION})`,
 				);
+			}
+			for (const v of rawGucViolations) {
+				console.error(`  [VIOLATION:RAW_GUC] ${v.file}:${v.line} [${v.kind}]`);
 			}
 		}
 	}
 
 	if (isReport) return;
-	if (b7bViolations.length > 0 || actionLinksViolation.length > 0) {
+	if (!resolverExists || summary.b7bClearedViolations > 0) {
 		if (!isJson) {
 			printFailureManifesto("ROUTE_FACTORIES_AND_RLS", {
-				details: `Возврат withSuperuserBypass в зачищенный периметр B7B: нарушений ${b7bViolations.length + actionLinksViolation.length}.`,
+				details: !resolverExists
+					? `Исчез файл единой двери ${SINGLE_DOOR_RESOLVER_FILE}`
+					: `Нарушение периметра withSuperuserBypass/GUC: ${summary.b7bClearedViolations} (B7B=${b7bViolations.length}, resolverScope=${resolverDisallowedHits.length}, rawGuc=${rawGucViolations.length}).`,
 			});
 		}
 		process.exitCode = 1;
@@ -194,7 +394,7 @@ function main() {
 	if (isStrict && outsideResolverHits.length > 0) {
 		if (!isJson) {
 			printFailureManifesto("ROUTE_FACTORIES_AND_RLS", {
-				details: `--strict: найдено ${outsideResolverHits.length} вызовов withSuperuserBypass вне publicTokenResolver.ts.`,
+				details: `--strict: найдено ${outsideResolverHits.length} вызовов/переэкспортов withSuperuserBypass вне ${SINGLE_DOOR_RESOLVER_FILE}.`,
 			});
 		}
 		process.exitCode = 1;

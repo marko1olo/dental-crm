@@ -185,12 +185,7 @@ export function loadAllowlist(customPath = allowlistPath) {
 		const raw = fs.readFileSync(customPath, "utf8");
 		return JSON.parse(raw);
 	} catch (err) {
-		console.error(`[check-single-doors] Ошибка парсинга allowlist ${customPath}:`, err);
-		return {
-			ui_sacred_clones_allowlist: [],
-			ui_orphan_modals_legacy_backlog: [],
-			api_mutation_doors_legacy_backlog: [],
-		};
+		throw new Error(`[check-single-doors] Повреждён allowlist ${customPath}: ${err instanceof Error ? err.message : String(err)}`);
 	}
 }
 
@@ -276,11 +271,11 @@ export function checkUiClones(webFiles, allowlist) {
 			base.endsWith("Modal.tsx") ||
 			base.endsWith("StudioModal.tsx") ||
 			base.endsWith("Drawer.tsx") ||
-			/(?:Modal|StudioModal|Drawer)(?:V[2-9]|New|Copy|[2-9])\.tsx$/i.test(base);
+			/(?:Modal|StudioModal|Drawer)(?:V[2-9]|New|Copy|Alt|Legacy|Temp|Draft|Modern|Redesigned|Enhanced|[2-9])\.tsx$/i.test(base);
 		if (!isModalLike) continue;
 
-		// 1. Проверка на суффиксы клонирования: *V2, *New, *Copy, *2
-		if (/(?:V[2-9]|New|Copy|[2-9])\.tsx$/i.test(base)) {
+		// 1. Проверка на суффиксы клонирования: *V2, *New, *Copy, *Alt, *Legacy, *Temp, *Draft, *Modern, *Redesigned, *Enhanced, *2
+		if (/(?:V[2-9]|New|Copy|Alt|Legacy|Temp|Draft|Modern|Redesigned|Enhanced|[2-9])\.tsx$/i.test(base)) {
 			if (!allowedClones.has(relPath)) {
 				violations.push({
 					rule: "UI_CLONE_SUFFIX",
@@ -350,7 +345,9 @@ function resolveImportSpecifier(fromFile, specifier) {
 				if (fs.statSync(candidate).isFile()) {
 					return path.normalize(candidate);
 				}
-			} catch {}
+			} catch {
+				// candidate disappeared between existsSync and statSync — skip to next extension candidate
+			}
 		}
 	}
 	return null;
