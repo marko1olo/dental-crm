@@ -16,11 +16,10 @@ import {
 	simulateDemoAppointmentStatusChange,
 } from "../../../utils/demo/demoInteractiveSimulation.js";
 import { showToast } from "../../GlobalToast.js";
-import { DenteButton, DenteSegmented } from "../../ui";
+import { DenteButton, DenteSegmented, ResponsiveModalSurface } from "../../ui";
 
 import type { DemoCaseViewerModalProps } from "./types.js";
 import { DEMO_CLINICAL_CASES } from "./types.js";
-import { DemoCaseHeaderBar } from "./DemoCaseHeaderBar.js";
 import { DemoCaseMediaGallery } from "./DemoCaseMediaGallery.js";
 import { DemoCaseTreatmentTimeline } from "./DemoCaseTreatmentTimeline.js";
 import { DemoCaseFinancialSummary } from "./DemoCaseFinancialSummary.js";
@@ -97,32 +96,77 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 	};
 
 	return (
-		<div
-			className="demo-case-modal-overlay fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-slate-900/75 backdrop-blur-xs"
-			data-testid="demo-case-modal"
-			onClick={onClose}
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={`${currentCase.title} — ${currentCase.doctorName}`}
+			titleId="demo-case-title"
+			subtitle={profile.description || currentCase.summary}
+			size="xl"
+			mobilePresentation="fullscreen-sheet"
+			testId="demo-case-modal"
+			footer={
+				<DenteButton
+					type="button"
+					variant={statusUpdated ? "secondary" : "primary"}
+					onClick={handleSimulateStatusComplete}
+					leftIcon={<CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />}
+				>
+					{statusUpdated ? "Приём завершён ✓" : "Симулировать: Завершить приём"}
+				</DenteButton>
+			}
 		>
-			<div
-				className="demo-case-modal-card bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl w-full max-w-[880px] max-h-[95vh] overflow-hidden flex flex-col shadow-2xl text-[var(--ink)]"
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="demo-case-title"
-				onClick={(e) => e.stopPropagation()}
-			>
-				{/* 1. Модульная шапка кейса */}
-				<DemoCaseHeaderBar
-					activeRoleKey={activeRoleKey}
-					selectedCaseId={selectedCaseId}
-					currentCase={currentCase}
-					onSelectCase={setSelectedCaseId}
-					onSelectRole={onSelectRole}
-					onClose={onClose}
-					profileBadge={profile.badge}
-					profileDescription={profile.description}
-				/>
+			<div className="demo-case-modal-card space-y-4 text-[var(--ink)]">
+				{/* 1. Клинические метаданные и выбор кейса */}
+				<div className="space-y-2.5 pb-3 border-b border-[var(--line)]">
+					<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
+						<span className="px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--ink)] font-semibold border border-[var(--line)]">
+							{profile.badge || currentCase.categoryLabel}
+						</span>
+						<span>
+							<strong className="text-[var(--ink)]">Пациент:</strong> {currentCase.patientName} ({currentCase.patientAge} лет)
+						</span>
+						<span>
+							<strong className="text-[var(--ink)]">Диагноз:</strong> {currentCase.diagnosisText}{" "}
+							<span className="text-[var(--bad-fg)] font-semibold">
+								[{currentCase.diagnosisIcd10}]
+							</span>
+						</span>
+					</div>
+
+					<div className="flex items-center gap-2 overflow-x-auto py-0.5 scrollbar-none">
+						<span className="text-xs font-semibold text-[var(--muted)] shrink-0">
+							Кейсы:
+						</span>
+						{Object.values(DEMO_CLINICAL_CASES).map((c) => {
+							const isActive = c.id === selectedCaseId;
+							return (
+								<DenteButton
+									key={c.id}
+									type="button"
+									variant={isActive ? "secondary" : "ghost"}
+									size="sm"
+									onClick={() => {
+										setSelectedCaseId(c.id);
+										if (onSelectRole && c.roleKey) {
+											onSelectRole(c.roleKey);
+										}
+									}}
+									className={
+										isActive
+											? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--primary-text,var(--accent-text))] font-semibold"
+											: "border border-[var(--line)]"
+									}
+								>
+									{c.title.split("(")[0]?.trim() || c.title}
+								</DenteButton>
+							);
+						})}
+					</div>
+				</div>
 
 				{/* 2. Навигационные вкладки модалки */}
-				<div className="px-4 py-2 border-b border-[var(--line)] bg-[var(--paper)] overflow-x-auto scrollbar-none">
+				<div className="overflow-x-auto scrollbar-none">
 					<DenteSegmented
 						size="sm"
 						value={activeTab}
@@ -138,7 +182,7 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 				</div>
 
 				{/* 3. Рабочая область модалки */}
-				<div style={{ padding: "clamp(12px, 2.5vw, 20px)", overflowY: "auto", flex: 1, fontSize: "13px" }}>
+				<div className="text-[13px]">
 					{/* Вкладка 1: Таймлайн этапов и клинический протокол */}
 					{activeTab === "case" && (
 						<DemoCaseTreatmentTimeline
@@ -166,27 +210,12 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 
 					{/* Вкладка 4: Диплом за храбрость (Печатная форма) */}
 					{activeTab === "diploma" && (
-						<div
-							style={{
-								padding: "24px",
-								background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
-								border: "2px solid #f59e0b",
-								borderRadius: "12px",
-								textAlign: "center",
-								color: "#78350f",
-							}}
-						>
-							<Award size={48} style={{ color: "#d97706", margin: "0 auto 8px" }} />
-							<h2
-								style={{
-									margin: "0 0 6px",
-									fontSize: "20px",
-									fontWeight: 800,
-								}}
-							>
+						<div className="p-6 rounded-xl text-center border-2 border-[var(--warn-fg)] bg-[var(--warn-bg)] text-[var(--ink)]">
+							<Award size={48} className="text-[var(--warn-fg)] mx-auto mb-2" aria-hidden="true" />
+							<h2 className="m-0 mb-1.5 text-xl font-extrabold">
 								Диплом за храбрость
 							</h2>
-							<p style={{ margin: "0 0 14px", fontSize: "14px" }}>
+							<p className="m-0 mb-3.5 text-sm">
 								Награждается пациент:{" "}
 								<strong>
 									{profile.targetPatientId === "01a00000-0000-0000-0000-000000000001"
@@ -194,27 +223,12 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 										: profile.doctorName}
 								</strong>
 							</p>
-							<div
-								style={{
-									fontSize: "13px",
-									fontStyle: "italic",
-									maxWidth: "460px",
-									margin: "0 auto 16px",
-								}}
-							>
+							<div className="text-[13px] italic max-w-[460px] mx-auto mb-4">
 								«За выдающееся мужество, безупречное спокойствие в кресле стоматолога и
 								образцовую сияющую улыбку!»
 							</div>
 
-							<div
-								style={{
-									display: "flex",
-									justifyContent: "space-around",
-									fontSize: "12px",
-									borderTop: "1px dashed #d97706",
-									paddingTop: "12px",
-								}}
-							>
+							<div className="flex justify-around flex-wrap gap-2 text-xs border-t border-dashed border-[var(--warn-fg)] pt-3">
 								<div>Лечащий врач: {profile.doctorName}</div>
 								<div>Клиника DENTE</div>
 								<div>Дата: {new Date().toLocaleDateString("ru-RU")}</div>
@@ -232,20 +246,8 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 						</div>
 					)}
 				</div>
-
-				{/* 4. Подвал с интерактивными действиями (Zero Dead-Ends, Apple HIG Touch >= 44px) */}
-				<div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--paper)] flex items-center justify-end gap-3 flex-wrap">
-					<DenteButton
-						type="button"
-						variant={statusUpdated ? "secondary" : "primary"}
-						onClick={handleSimulateStatusComplete}
-						leftIcon={<CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />}
-					>
-						{statusUpdated ? "Приём завершён ✓" : "Симулировать: Завершить приём"}
-					</DenteButton>
-				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };
 

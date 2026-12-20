@@ -15,6 +15,7 @@ import {
 import {
 	clearModalBackStack,
 	getModalBackStackDepth,
+	handleHardwareBackAction,
 	initCapacitorHardwareBackStack,
 	pushModalBackHandler,
 } from "../native/mobile/modalBackStack";
@@ -34,6 +35,7 @@ import {
 } from "../components/portal/telegramMiniApp/telegramBotLink";
 import {
 	TabletPatientHandoffOverlay,
+	registerPinnedKioskBackHandler,
 	verifyStaffExitPin,
 } from "../appModules/TabletPatientHandoffOverlay";
 
@@ -357,9 +359,32 @@ describe("Wave F6: APK Diet, Capacitor v8 Hardware Back, BroadcastChannel, Teleg
 		);
 
 		assert.ok(html.includes('data-testid="tablet-patient-handoff-overlay"'));
+		assert.ok(html.includes('data-dente-modal-surface="true"'));
+		assert.equal(html.includes("data-fullscreen-backdrop"), false);
 		assert.ok(html.includes('data-testid="handoff-signature-canvas"'));
 		assert.ok(html.includes('data-testid="btn-handoff-request-unlock"'));
 		assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false);
+
+		// Kiosk back-stack lock: repeated Escape/Back must NEVER leak into underlying CRM modal
+		let underlyingClosed = 0;
+		let kioskBackCalls = 0;
+		const unregisterUnder = pushModalBackHandler("crm-modal", () => {
+			underlyingClosed++;
+			return true;
+		}, 15);
+		const unregisterKiosk = registerPinnedKioskBackHandler("tablet-patient-handoff-overlay", () => {
+			kioskBackCalls++;
+			return true;
+		}, 100);
+		assert.equal(handleHardwareBackAction(), true);
+		assert.equal(handleHardwareBackAction(), true);
+		assert.equal(handleHardwareBackAction(), true);
+		assert.equal(kioskBackCalls, 3, "Все 3 нажатия Back/Escape обязаны перехватываться киоском");
+		assert.equal(underlyingClosed, 0, "Киоск не должен пропускать повторные Escape в CRM врача");
+		unregisterKiosk();
+		assert.equal(handleHardwareBackAction(), true);
+		assert.equal(underlyingClosed, 1, "После выхода врача по PIN нижняя модалка снова обрабатывает Back");
+		unregisterUnder();
 
 		// PIN check rejects short PIN and refuses without token or verifier
 		const shortRes = await verifyStaffExitPin("12");

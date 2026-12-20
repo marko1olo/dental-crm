@@ -340,6 +340,14 @@
 	}
 
 	html.low-spec-mode .dente-modal-backdrop,
+	.low-spec-mode .dente-modal-backdrop,
+	html.low-spec-mode .dente-drawer-backdrop,
+	.low-spec-mode .dente-drawer-backdrop {
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+
+	html.low-spec-mode .dente-modal-backdrop,
 	html.low-spec-mode .dente-modal-surface,
 	html.low-spec-mode .dente-drawer-backdrop,
 	html.low-spec-mode .dente-drawer-panel,

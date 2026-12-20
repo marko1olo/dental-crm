@@ -4,7 +4,7 @@ import {
 	useHotkeyScope,
 	useRegisterHotkeys,
 } from "../lib/hotkeys/HotkeyScopeRegistry";
-import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../hooks/useOverlayEscapeStack";
+import { OVERLAY_PRIORITY } from "../hooks/useOverlayEscapeStack";
 import { matchSmartClinicQuery } from "../lib/search/smartClinicSearch";
 import {
 	Banknote,
@@ -35,8 +35,7 @@ import {
 	X,
 	Zap,
 } from "lucide-react";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Patient } from "@dental/shared";
 import { SETTINGS_SECTIONS, searchSettingsRegistry } from "@dental/shared/settings";
 import { applyLowSpecOverrideToDom } from "../hooks/useHardwareSettings";
@@ -52,6 +51,7 @@ import { useUnifiedDictation } from "../hooks/useUnifiedDictation";
 import { searchPatientsQuick } from "./patients/patientSearchFuzzy";
 import { DenteButton } from "./ui/DenteButton";
 import { DenteInput } from "./ui/DenteInput";
+import { ResponsiveModalSurface } from "./ui/ResponsiveModalSurface";
 import { WorkspaceActionsSlot } from "./workspaceActions/WorkspaceActions";
 import { workspaceActionsLabels } from "./workspaceActions/workspaceActionsLabels";
 import { useShallow } from "zustand/react/shallow";
@@ -599,12 +599,12 @@ export function Omnibar() {
 
 	useHotkeyScope("omnibar", isOmnibarOpen, "omnibar-palette");
 
-	useOverlayEscapeStack({
-		id: "global-omnibar",
-		isOpen: isOmnibarOpen,
-		priority: OVERLAY_PRIORITY.OMNIBAR,
-		onClose: () => setOmnibarOpen(false),
-	});
+	const handleCloseOmnibar = useCallback(() => {
+		if (isRecording) {
+			void stopDictation();
+		}
+		setOmnibarOpen(false);
+	}, [isRecording, stopDictation, setOmnibarOpen]);
 
 	useRegisterHotkeys(
 		[
@@ -722,174 +722,157 @@ export function Omnibar() {
 					</span>
 				</DenteButton>
 			</WorkspaceActionsSlot>
-			{typeof document !== "undefined" &&
-				isOmnibarOpen &&
-				createPortal(
-					<div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] px-4 pointer-events-auto">
-						{/* Backdrop */}
-						<div
-							className="dente-backdrop-enter absolute inset-0 bg-neutral-900/40 backdrop-blur-sm"
-							onClick={() => setOmnibarOpen(false)}
+			<ResponsiveModalSurface
+				open={isOmnibarOpen}
+				onClose={handleCloseOmnibar}
+				title="Быстрый поиск и команды"
+				size="lg"
+				placement="top"
+				hideHeader={true}
+				backHandlerId="global-omnibar"
+				escapePriority={OVERLAY_PRIORITY.OMNIBAR}
+				testId="omnibar-dialog"
+			>
+				<div className="flex flex-col min-h-0 flex-1 overflow-hidden">
+					{/* Header/Input with clean Omnibar search styling and Voice Dictation */}
+					<div className="omnibar-search-wrap omnibar-header overflow-hidden border-b border-[var(--line)] relative flex items-center shrink-0">
+						<Search className="w-[18px] h-[18px] absolute left-4 pointer-events-none omnibar-icon-search text-[var(--muted)] shrink-0" aria-hidden="true" />
+						<DenteInput
+							ref={inputRef}
+							type="text"
+							containerClassName="min-w-0 flex-1"
+							className="omnibar-search-input omnibar-input w-full h-14 min-h-[56px] max-h-[56px] pl-11 sm:pl-12 pr-28 bg-transparent border-0 outline-none shadow-none ring-0 focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none focus-visible:shadow-none rounded-none text-sm sm:text-base text-[var(--ink)] placeholder:text-[var(--muted)]"
+							placeholder={isRecording ? "Слушаю вас..." : "Поиск разделов и действий..."}
+							value={query}
+							id="omnibar-input"
+							data-tour="global-search-input"
+							onChange={(e) => {
+								setQuery(e.target.value);
+								setSelectedIndex(0);
+							}}
 						/>
+						<div className="absolute right-2 sm:right-3 flex items-center gap-1.5 z-10">
+							<DenteButton
+								variant={isRecording ? "destructive-ghost" : "secondary"}
+								size="sm"
+								onClick={async () => {
+									try {
+										await toggleDictation();
+									} catch (err) {
+										clientLogger.warn("[Omnibar] Dictation toggle error:", err);
+									}
+								}}
+								className={`w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg transition-all ${isRecording ? "animate-pulse" : ""}`}
+								title={isRecording ? "Остановить запись" : "Голосовой поиск (Диктовка)"}
+								aria-label={isRecording ? "Остановить запись" : "Голосовой поиск"}
+								data-testid="omnibar-voice-dictation-btn"
+							>
+								{isRecording ? (
+									<span className="relative flex items-center justify-center">
+										<span className="absolute w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+										<MicOff className="w-4 h-4 relative" />
+									</span>
+								) : (
+									<Mic className="w-4 h-4" />
+								)}
+							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								onClick={handleCloseOmnibar}
+								className="w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg"
+								aria-label="Закрыть омнибар"
+							>
+								<X className="w-5 h-5" />
+							</DenteButton>
+						</div>
+					</div>
 
-						{/* Omnibar Dialog */}
-						<div
-							role="dialog"
-							aria-modal="true"
-							aria-label="Быстрый поиск и команды"
-							data-testid="omnibar-dialog"
-							className="dente-dialog-enter relative w-full max-w-2xl bg-[var(--paper)] shadow-2xl rounded-2xl overflow-hidden border border-[var(--line)] flex flex-col text-[var(--ink)]"
-							style={{ maxHeight: "60vh" }}
-						>
-								{/* Header/Input with clean Omnibar search styling and Voice Dictation */}
-								<div className="omnibar-search-wrap omnibar-header rounded-t-2xl overflow-hidden border-b border-[var(--line)] relative flex items-center">
-									<Search className="w-[18px] h-[18px] absolute left-4 pointer-events-none omnibar-icon-search text-[var(--muted)] shrink-0" aria-hidden="true" />
-									<DenteInput
-										ref={inputRef}
-										type="text"
-										containerClassName="min-w-0 flex-1"
-										className="omnibar-search-input omnibar-input w-full h-14 min-h-[56px] max-h-[56px] pl-11 sm:pl-12 pr-28 bg-transparent border-0 outline-none shadow-none ring-0 focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none focus-visible:shadow-none rounded-none text-sm sm:text-base text-[var(--ink)] placeholder:text-[var(--muted)]"
-										placeholder={isRecording ? "Слушаю вас..." : "Поиск разделов и действий..."}
-										value={query}
-										id="omnibar-input"
-										data-tour="global-search-input"
-										onChange={(e) => {
-											setQuery(e.target.value);
-											setSelectedIndex(0);
-										}}
-									/>
-									<div className="absolute right-2 sm:right-3 flex items-center gap-1.5 z-10">
-										<DenteButton
-											variant={isRecording ? "destructive-ghost" : "secondary"}
-											size="sm"
-											onClick={async () => {
-												try {
-													await toggleDictation();
-												} catch (err) {
-													clientLogger.warn("[Omnibar] Dictation toggle error:", err);
-												}
-											}}
-											className={`w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg transition-all ${isRecording ? "animate-pulse" : ""}`}
-											title={isRecording ? "Остановить запись" : "Голосовой поиск (Диктовка)"}
-											aria-label={isRecording ? "Остановить запись" : "Голосовой поиск"}
-											data-testid="omnibar-voice-dictation-btn"
-										>
-											{isRecording ? (
-												<span className="relative flex items-center justify-center">
-													<span className="absolute w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-													<MicOff className="w-4 h-4 relative" />
-												</span>
-											) : (
-												<Mic className="w-4 h-4" />
-											)}
-										</DenteButton>
-										<DenteButton
-											variant="ghost"
-											size="sm"
-											onClick={() => {
-												if (isRecording) {
-													void stopDictation();
-												}
-												setOmnibarOpen(false);
-											}}
-											className="w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg"
-											aria-label="Закрыть омнибар"
-										>
-											<X className="w-5 h-5" />
-										</DenteButton>
-									</div>
-								</div>
-
-								{/* Results */}
-								<div
-									className="overflow-y-auto p-2"
-									style={{ maxHeight: "calc(60vh - 56px)" }}
-								>
-									{(filteredCommands ?? []).length === 0 ? (
-										<div className="p-8 text-center text-[var(--muted)]">
-											Ничего не найдено
-										</div>
-									) : (
-										<div className="flex flex-col gap-1">
-											{(filteredCommands ?? []).map((cmd, idx) => {
-												// Quick check if category changed to add a header
-												const showCategory =
-													idx === 0 ||
-													filteredCommands[idx - 1]?.category !== cmd?.category;
-												return (
-													<React.Fragment key={cmd.id}>
-														{showCategory && (
-															<div className="px-3 pt-3 pb-1 text-xs font-semibold text-[var(--muted)] tracking-wider">
-																{cmd.category}
-															</div>
-														)}
-														<DenteButton
-															variant="ghost"
-															size="md"
-															multiline
-															fullWidth
-															className={`justify-start text-left px-3 py-2.5 min-h-[44px] rounded-xl border-0 font-normal transition-colors ${
-																idx === selectedIndex
-																	? "bg-[var(--paper-soft)] text-[var(--ink)] ring-1 ring-[var(--primary)]/30"
-																	: "bg-transparent text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-															}`}
-															onClick={() => {
-																cmd.action();
-																setOmnibarOpen(false);
-															}}
-															onMouseEnter={() => setSelectedIndex(idx)}
-														>
-															<span className="flex items-center gap-3 w-full min-w-0">
-																<span
-																	className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${idx === selectedIndex ? "bg-[var(--primary)] text-white" : "bg-[var(--paper-soft)] text-[var(--muted)]"}`}
-																>
-																	{React.isValidElement<{ size?: number }>(cmd.icon)
-																		? React.cloneElement(cmd.icon, { size: 16 })
-																		: cmd.icon}
-																</span>
-																<span className="font-medium text-sm text-left truncate min-w-0 flex-1">{cmd.title}</span>
-
-																{idx === selectedIndex && (
-																	<span className="hidden sm:inline ml-auto text-xs text-[var(--primary)] font-medium shrink-0">
-																		↵ Выбрать
-																	</span>
-																)}
-															</span>
-														</DenteButton>
-													</React.Fragment>
-												);
-											})}
-										</div>
-									)}
-								</div>
-
-								{/* Footer (desktop keyboard hints only) */}
-								<div className="hidden sm:flex bg-[var(--paper-soft)] px-4 py-2 border-t border-[var(--line)] items-center justify-between text-xs text-[var(--muted)]">
-									<div className="flex items-center gap-4">
-										<span className="flex items-center gap-1">
-											<kbd className="font-sans px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-semibold text-[var(--ink)] shadow-sm">
-												↑
-											</kbd>
-											<kbd className="font-sans px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-semibold text-[var(--ink)] shadow-sm">
-												↓
-											</kbd>
-											<span>навигация</span>
-										</span>
-										<span className="flex items-center gap-1">
-											<kbd className="font-sans px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-semibold text-[var(--ink)] shadow-sm">
-												↵
-											</kbd>
-											<span>выбрать</span>
-										</span>
-									</div>
-									<div className="flex items-center gap-1">
-										<span>DENTE OS</span>
-									</div>
-								</div>
+					{/* Results */}
+					<div className="flex-1 min-h-0 overflow-y-auto p-2 overscroll-contain">
+						{(filteredCommands ?? []).length === 0 ? (
+							<div className="p-8 text-center text-[var(--muted)]">
+								Ничего не найдено
 							</div>
-						</div>,
-					document.body,
-				)}
+						) : (
+							<div className="flex flex-col gap-1">
+								{(filteredCommands ?? []).map((cmd, idx) => {
+									// Quick check if category changed to add a header
+									const showCategory =
+										idx === 0 ||
+										filteredCommands[idx - 1]?.category !== cmd?.category;
+									return (
+										<React.Fragment key={cmd.id}>
+											{showCategory && (
+												<div className="px-3 pt-3 pb-1 text-xs font-semibold text-[var(--muted)] tracking-wider">
+													{cmd.category}
+												</div>
+											)}
+											<DenteButton
+												variant="ghost"
+												size="md"
+												multiline
+												fullWidth
+												className={`justify-start text-left px-3 py-2.5 min-h-[44px] rounded-xl border-0 font-normal transition-colors ${
+													idx === selectedIndex
+														? "bg-[var(--paper-soft)] text-[var(--ink)] ring-1 ring-[var(--primary)]/30"
+														: "bg-transparent text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+												}`}
+												onClick={() => {
+													cmd.action();
+													handleCloseOmnibar();
+												}}
+												onMouseEnter={() => setSelectedIndex(idx)}
+											>
+												<span className="flex items-center gap-3 w-full min-w-0">
+													<span
+														className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${idx === selectedIndex ? "bg-[var(--primary)] text-white" : "bg-[var(--paper-soft)] text-[var(--muted)]"}`}
+													>
+														{React.isValidElement<{ size?: number }>(cmd.icon)
+															? React.cloneElement(cmd.icon, { size: 16 })
+															: cmd.icon}
+													</span>
+													<span className="font-medium text-sm text-left truncate min-w-0 flex-1">{cmd.title}</span>
+
+													{idx === selectedIndex && (
+														<span className="hidden sm:inline ml-auto text-xs text-[var(--primary)] font-medium shrink-0">
+															↵ Выбрать
+														</span>
+													)}
+												</span>
+											</DenteButton>
+										</React.Fragment>
+									);
+								})}
+							</div>
+						)}
+					</div>
+
+					{/* Footer (desktop keyboard hints only) */}
+					<div className="hidden sm:flex shrink-0 bg-[var(--paper-soft)] px-4 py-2 border-t border-[var(--line)] items-center justify-between text-xs text-[var(--muted)]">
+						<div className="flex items-center gap-4">
+							<span className="flex items-center gap-1">
+								<kbd className="font-sans px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-semibold text-[var(--ink)] shadow-sm">
+									↑
+								</kbd>
+								<kbd className="font-sans px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-semibold text-[var(--ink)] shadow-sm">
+									↓
+								</kbd>
+								<span>навигация</span>
+							</span>
+							<span className="flex items-center gap-1">
+								<kbd className="font-sans px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-semibold text-[var(--ink)] shadow-sm">
+									↵
+								</kbd>
+								<span>выбрать</span>
+							</span>
+						</div>
+						<div className="flex items-center gap-1">
+							<span>DENTE OS</span>
+						</div>
+					</div>
+				</div>
+			</ResponsiveModalSurface>
 		</>
 	);
 }

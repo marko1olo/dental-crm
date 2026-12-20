@@ -7,7 +7,7 @@ import { triggerHaptic } from "../../native/mobile";
 import { DenteButton } from "./DenteButton";
 import "./uiPrimitives.css";
 
-export type ResponsiveModalSize = "sm" | "md" | "lg" | "xl" | "studio";
+export type ResponsiveModalSize = "sm" | "md" | "lg" | "xl" | "studio" | "full";
 
 export interface ResponsiveModalPrimaryAction {
 	readonly label: string;
@@ -23,6 +23,10 @@ export interface ResponsiveModalSurfaceProps {
 	readonly mobileTitle?: string | undefined;
 	readonly subtitle?: string | undefined;
 	readonly size?: ResponsiveModalSize | undefined;
+	readonly placement?: "center" | "top" | undefined;
+	readonly hideHeader?: boolean | undefined;
+	readonly titleId?: string | undefined;
+	readonly escapePriority?: number | undefined;
 	readonly mobilePresentation?: "bottom-sheet" | "fullscreen-sheet" | undefined;
 	readonly headerActions?: React.ReactNode | undefined;
 	readonly footer?: React.ReactNode | undefined;
@@ -47,6 +51,7 @@ const SIZE_CLASSES: Readonly<Record<ResponsiveModalSize, string>> = {
 	lg: "max-w-[760px]",
 	xl: "max-w-[980px]",
 	studio: "max-w-[92vw]",
+	full: "w-full max-w-none h-[100dvh] max-h-[100dvh] rounded-none border-0 shadow-none",
 };
 
 /**
@@ -62,6 +67,10 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 	mobileTitle,
 	subtitle,
 	size = "md",
+	placement = "center",
+	hideHeader = false,
+	titleId: externalTitleId,
+	escapePriority = OVERLAY_PRIORITY.MODAL,
 	mobilePresentation = "bottom-sheet",
 	headerActions,
 	footer,
@@ -77,7 +86,8 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 	disablePortal = false,
 	children,
 }) => {
-	const titleId = useId();
+	const generatedTitleId = useId();
+	const titleId = externalTitleId || generatedTitleId;
 	const subtitleId = useId();
 	const autoBackId = useId();
 	const effectiveBackId = backHandlerId || `dente-modal-${autoBackId}`;
@@ -151,7 +161,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 	useOverlayEscapeStack({
 		id: effectiveBackId,
 		isOpen: open && !onRegisterBackHandler && !showDirtyConfirm,
-		priority: OVERLAY_PRIORITY.MODAL,
+		priority: escapePriority,
 		onClose: () => {
 			if (document.querySelector(".dente-popover-panel")) return false;
 			requestClose();
@@ -242,91 +252,115 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				if (closeOnBackdrop) requestClose();
 			}}
 			className={[
-				"dente-modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-[2px]",
-				"flex items-center justify-center p-4",
-				"max-md:items-end max-md:p-0",
+				"dente-modal-backdrop fixed inset-0",
+				size === "full"
+					? "bg-[var(--bg)] p-0 flex items-stretch justify-stretch z-[var(--z-modal-popover,150)]"
+					: placement === "top"
+						? "bg-black/50 backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4 max-md:items-start max-md:pt-3 max-md:px-2"
+						: "bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 max-md:items-end max-md:p-0",
 			].join(" ")}
 		>
 			<div
 				ref={surfaceRef}
 				role="dialog"
 				aria-modal="true"
-				aria-labelledby={titleId}
-				aria-describedby={subtitle ? subtitleId : undefined}
+				aria-labelledby={hideHeader ? undefined : titleId}
+				aria-label={hideHeader ? title : undefined}
+				aria-describedby={!hideHeader && subtitle ? subtitleId : undefined}
 				tabIndex={-1}
 				data-testid={testId}
 				data-dente-modal-surface="true"
 				onClick={(event) => event.stopPropagation()}
 				className={[
-					"dente-modal-surface box-border relative w-full flex flex-col overflow-hidden focus:outline-none",
-					"rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xl",
-					size === "studio" ? "max-h-[95dvh]" : "max-h-[88dvh]",
-					"max-md:w-full max-md:max-w-full max-md:rounded-t-[24px] max-md:rounded-b-none",
-					"max-md:pb-[env(safe-area-inset-bottom,0px)]",
-					mobilePresentation === "fullscreen-sheet"
-						? "max-md:h-[94dvh] max-md:max-h-[94dvh]"
-						: "max-md:max-h-[90dvh]",
+					"dente-modal-surface box-border relative w-full flex flex-col overflow-hidden focus:outline-none text-[var(--ink)]",
+					size === "full"
+						? "bg-[var(--bg)]"
+						: "rounded-2xl border border-[var(--line)] bg-[var(--paper)] shadow-2xl",
+					size === "full"
+						? ""
+						: size === "studio"
+							? "max-h-[95dvh]"
+							: placement === "top"
+								? "max-h-[76dvh]"
+								: "max-h-[88dvh]",
+					size === "full"
+						? ""
+						: placement === "top"
+							? "max-md:w-full max-md:max-w-full max-md:max-h-[72dvh] max-md:rounded-2xl"
+							: [
+									"max-md:w-full max-md:max-w-full max-md:rounded-t-[24px] max-md:rounded-b-none",
+									"max-md:pb-[env(safe-area-inset-bottom,0px)]",
+									mobilePresentation === "fullscreen-sheet"
+										? "max-md:h-[94dvh] max-md:max-h-[94dvh]"
+										: "max-md:max-h-[90dvh]",
+								].join(" "),
 					SIZE_CLASSES[size],
 				].join(" ")}
 			>
-				{/* Mobile swipe drag handle */}
-				<div
-					aria-hidden="true"
-					onTouchStart={handleTouchStart}
-					onTouchMove={handleTouchMove}
-					onTouchEnd={handleTouchEnd}
-					className="hidden max-md:flex justify-center pt-3 pb-1 shrink-0 touch-pan-y cursor-grab"
-				>
-					<div className="w-9 h-1.5 rounded-full bg-[var(--line-strong)] pointer-events-none" />
-				</div>
-
-				{/* Single-row modal header with strictly ONE [X] close button */}
-				<div className="min-h-14 py-2.5 px-6 border-b border-[var(--line-strong)] shrink-0 flex items-center justify-between gap-3 max-md:px-4">
-					<div className="min-w-0 flex-1 order-1">
-						<h2
-							id={titleId}
-							className="m-0 text-base max-md:text-[15px] font-semibold leading-snug text-[var(--ink)] break-words"
+				{!hideHeader ? (
+					<>
+						{/* Mobile swipe drag handle */}
+						<div
+							aria-hidden="true"
+							onTouchStart={handleTouchStart}
+							onTouchMove={handleTouchMove}
+							onTouchEnd={handleTouchEnd}
+							className="hidden max-md:flex justify-center pt-3 pb-1 shrink-0 touch-pan-y cursor-grab"
 						>
-							{mobileTitle ? (
-								<>
-									<span className="max-md:hidden">{title}</span>
-									<span className="hidden max-md:inline">{mobileTitle}</span>
-								</>
-							) : (
-								title
-							)}
-						</h2>
-						{subtitle ? (
-							<p
-								id={subtitleId}
-								className="m-0 text-xs leading-4 text-[var(--ink-muted)] break-words"
-							>
-								{subtitle}
-							</p>
-						) : null}
-					</div>
+							<div className="w-9 h-1.5 rounded-full bg-[var(--line-strong)] pointer-events-none" />
+						</div>
 
-					<div className="flex items-center gap-2 shrink-0 order-2">
-						{headerActions}
-						<button
-							type="button"
-							aria-label="Закрыть"
-							data-testid={`${testId}-close-btn`}
-							onClick={requestClose}
-							className="dente-ui-control appearance-none border-0 bg-transparent inline-flex items-center justify-center w-8 h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
-						>
-							<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-						</button>
-					</div>
-				</div>
+						{/* Single-row modal header with strictly ONE [X] close button */}
+						<div className="min-h-14 py-2.5 px-6 border-b border-[var(--line-strong)] shrink-0 flex items-center justify-between gap-3 max-md:px-4">
+							<div className="min-w-0 flex-1 order-1">
+								<h2
+									id={titleId}
+									className="m-0 text-base max-md:text-[15px] font-semibold leading-snug text-[var(--ink)] break-words"
+								>
+									{mobileTitle ? (
+										<>
+											<span className="max-md:hidden">{title}</span>
+											<span className="hidden max-md:inline">{mobileTitle}</span>
+										</>
+									) : (
+										title
+									)}
+								</h2>
+								{subtitle ? (
+									<p
+										id={subtitleId}
+										className="m-0 text-xs leading-4 text-[var(--ink-muted)] break-words"
+									>
+										{subtitle}
+									</p>
+								) : null}
+							</div>
+
+							<div className="flex items-center gap-2 shrink-0 order-2">
+								{headerActions}
+								<button
+									type="button"
+									aria-label="Закрыть"
+									data-testid={`${testId}-close-btn`}
+									onClick={requestClose}
+									className="dente-ui-control appearance-none border-0 bg-transparent inline-flex items-center justify-center w-8 h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+								>
+									<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+								</button>
+							</div>
+						</div>
+					</>
+				) : null}
 
 				{/* Scrollable modal body */}
 				<div
 					data-dente-modal-body="true"
 					className={
-						size === "studio"
-							? "px-4 py-2.5 overflow-y-auto space-y-2 flex-1 min-h-0 overscroll-contain max-md:px-3 max-md:py-2"
-							: "p-6 overflow-y-auto space-y-4 flex-1 min-h-0 overscroll-contain max-md:p-4"
+						hideHeader
+							? "flex flex-col flex-1 min-h-0 overflow-hidden"
+							: size === "studio"
+								? "px-4 py-2.5 overflow-y-auto space-y-2 flex-1 min-h-0 overscroll-contain max-md:px-3 max-md:py-2"
+								: "p-6 overflow-y-auto space-y-4 flex-1 min-h-0 overscroll-contain max-md:p-4"
 					}
 				>
 					{children}

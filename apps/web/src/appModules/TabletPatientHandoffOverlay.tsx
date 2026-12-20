@@ -1,8 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { CheckCircle2, Delete, Eraser, FileSignature, Lock, ShieldCheck, Tablet } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
-import { DenteButton, DenteCard, DenteCheckbox, DenteEmptyState, DenteMoney, DenteSegmented } from "../components/ui";
+import {
+	DenteButton,
+	DenteCard,
+	DenteCheckbox,
+	DenteEmptyState,
+	DenteMoney,
+	DenteSegmented,
+	ResponsiveModalSurface,
+} from "../components/ui";
 import { showToast } from "../components/GlobalToast";
 import { denteClinicalMutationHeaders } from "../lib/denteRequestHeaders";
 import { unlockStaffByPinApi } from "../services/authApi";
@@ -94,6 +101,31 @@ export async function verifyStaffExitPin(
 	}
 }
 
+export function registerPinnedKioskBackHandler(
+	id: string,
+	handler: () => boolean | void,
+	priority = 100,
+): () => void {
+	let active = true;
+	const guarded = (): boolean => {
+		const res = handler();
+		if (res === false) {
+			return false;
+		}
+		if (active) {
+			// Keep kiosk overlay pinned on top of modalBackStack so repeated Escape/Back
+			// presses never leak through to the doctor's CRM underneath.
+			pushModalBackHandler(id, guarded, priority);
+		}
+		return true;
+	};
+	const unregister = pushModalBackHandler(id, guarded, priority);
+	return () => {
+		active = false;
+		unregister();
+	};
+}
+
 export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayProps> = ({
 	isOpen,
 	onClose,
@@ -142,23 +174,21 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 		}
 	}, [isOpen, resetDraft]);
 
-	useEffect(() => {
-		if (!isOpen) return;
-		return pushModalBackHandler(
-			"tablet-patient-handoff-overlay",
-			() => {
-				if (mode === "unlock_pin") {
-					setMode("patient");
-					setPin("");
-					setPinError(null);
-					return true;
-				}
-				showToast("Для возврата в рабочее место нажмите «Вернуть врачу» и введите PIN", "info");
-				return true;
-			},
-			100,
-		);
-	}, [isOpen, mode]);
+	const handleBackRequest = useCallback(() => {
+		if (mode === "unlock_pin") {
+			setMode("patient");
+			setPin("");
+			setPinError(null);
+			return;
+		}
+		showToast("Для возврата в рабочее место нажмите «Вернуть врачу» и введите PIN", "info");
+	}, [mode]);
+
+	const registerHandoffBackHandler = useCallback(
+		(id: string, handler: () => boolean | void) =>
+			registerPinnedKioskBackHandler(id, handler, 100),
+		[],
+	);
 
 	const clearCanvas = useCallback(() => {
 		const canvas = canvasRef.current;
@@ -298,14 +328,19 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 
 	if (!isOpen) return null;
 
-	const content = (
-		<div
-			data-testid="tablet-patient-handoff-overlay"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Режим передачи планшета пациенту"
-			className="tablet-handoff-surface fixed inset-0 z-[150] flex flex-col bg-[var(--bg)] text-[var(--ink)] overflow-hidden"
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleBackRequest}
+			title="Режим передачи планшета пациенту"
+			size="full"
+			hideHeader={true}
+			closeOnBackdrop={false}
+			backHandlerId="tablet-patient-handoff-overlay"
+			onRegisterBackHandler={registerHandoffBackHandler}
+			testId="tablet-patient-handoff-overlay"
 		>
+			<div className="tablet-handoff-surface flex flex-col flex-1 min-h-0 bg-[var(--bg)] text-[var(--ink)] overflow-hidden">
 			<header className="h-16 px-4 sm:px-6 border-b border-[var(--line)] bg-[var(--paper)] flex items-center justify-between gap-3 shrink-0">
 				<div className="flex items-center gap-3 min-w-0">
 					<div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
@@ -581,8 +616,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 					</div>
 				</div>
 			)}
-		</div>
+			</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 };

@@ -120,7 +120,9 @@ describe("DemoCaseViewerModal Clinical Parity & Live Render (6G Live SUT)", () =
 			);
 
 			assert.ok(html.includes('id="demo-case-title"'), "Must preserve id demo-case-title");
-			assert.ok(html.includes('aria-label="Закрыть модальное окно"'), "Must preserve close aria-label");
+			assert.ok(html.includes('data-dente-modal-surface="true"'), "Must mount inside canonical ResponsiveModalSurface");
+			assert.ok(html.includes('data-testid="demo-case-modal-close-btn"'), "Must render canonical [X] close button");
+			assert.equal((html.match(/aria-label="Закрыть"/g) ?? []).length, 1, "Must render strictly ONE close button");
 			assert.ok(html.includes('data-testid="demo-case-modal"'), "Must contain data-testid demo-case-modal");
 			assert.ok(html.includes('data-testid="demo-tab-case"'), "Must contain data-testid demo-tab-case");
 			assert.ok(html.includes('data-testid="demo-tab-media"'), "Must contain data-testid demo-tab-media");
