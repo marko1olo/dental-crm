@@ -11,8 +11,10 @@ import {
 	dataUrlToBlob,
 	fetchImagingPreviewBlobApi,
 	fetchStudyMeasurementsApi,
+	listPatientScanSessionsApi,
 	saveStudyMeasurementsApi,
 	saveToothStatesBatchApi,
+	uploadIntraoralScanSessionApi,
 } from "../../../services/imagingApi.js";
 import {
 	buildPhotographyMutationHeaders,
@@ -291,4 +293,99 @@ test("5. Darkroom radiology viewers render dark shells without dev-jargon or dis
 	);
 	assert.ok(viewer3dHtml.includes('data-radiology-darkroom="true"'));
 	assert.equal(viewer3dHtml.includes('type="file"'), false);
+});
+
+test("6. listPatientScanSessionsApi & uploadIntraoralScanSessionApi call canonical /api/v1/scans routes strictly", async () => {
+	const prevFetch = globalThis.fetch;
+	const calls: Array<{ url: string; method: string; headers: Record<string, string> }> = [];
+	const patientId = "01950000-0000-7000-8000-000000000042";
+	const sessionId = "01950000-0000-7000-8000-000000000099";
+	let failNext = false;
+
+	await withMockedGlobals({ dente_staff_token: "staff-jwt-scan" }, async () => {
+		const stubFetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+			const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+			const hdrs: Record<string, string> = {};
+			if (init?.headers && typeof init.headers === "object" && !Array.isArray(init.headers) && !(init.headers instanceof Headers)) {
+				for (const [k, v] of Object.entries(init.headers)) {
+					if (typeof v === "string") hdrs[k] = v;
+				}
+			}
+			calls.push({ url, method: init?.method ?? "GET", headers: hdrs });
+			if (failNext) {
+				return new Response(JSON.stringify({ message: "Ошибка БД" }), {
+					status: 500,
+					headers: { "Content-Type": "application/json" },
+				});
+			}
+			if (url.includes("/sessions/patient/")) {
+				return new Response(
+					JSON.stringify({
+						success: true,
+						count: 1,
+						sessions: [
+							{
+								id: sessionId,
+								patientId,
+								vendor: "3shape_trios",
+								files: [{ fileName: "upper.ply", role: "upper" }],
+							},
+						],
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			if (url === "/api/v1/scans/session") {
+				return new Response(
+					JSON.stringify({
+						success: true,
+						session: {
+							id: sessionId,
+							patientId,
+							vendor: "medit",
+							files: [],
+						},
+					}),
+					{ status: 201, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			return new Response(JSON.stringify({ error: "NotFound" }), { status: 404 });
+		};
+		globalThis.fetch = Object.assign(stubFetch, { preconnect: prevFetch.preconnect });
+
+		try {
+			const sessions = await listPatientScanSessionsApi(patientId);
+			assert.equal(sessions.length, 1);
+			assert.equal(sessions[0]?.id, sessionId);
+			assert.equal(sessions[0]?.files[0]?.url, `/api/v1/scans/files/${sessionId}/upper.ply`);
+			assert.equal(calls[0]?.url, `/api/v1/scans/sessions/patient/${patientId}`);
+			assert.equal(calls[0]?.method, "GET");
+			assert.equal(calls[0]?.headers.Authorization, "Bearer staff-jwt-scan");
+
+			const uploadedJson = await uploadIntraoralScanSessionApi({
+				patientId,
+				vendor: "medit",
+				files: [{ name: "upper.stl", contentBase64: "AAAA" }],
+			});
+			assert.equal(uploadedJson.id, sessionId);
+			assert.equal(calls[1]?.url, "/api/v1/scans/session");
+			assert.equal(calls[1]?.method, "POST");
+			assert.equal(calls[1]?.headers.Authorization, "Bearer staff-jwt-scan");
+			assert.equal(calls[1]?.headers["Content-Type"], "application/json");
+			assert.match(calls[1]?.headers["Idempotency-Key"] ?? "", UUID_V7_RE);
+
+			const fd = new FormData();
+			fd.append("patientId", patientId);
+			const uploadedForm = await uploadIntraoralScanSessionApi(fd);
+			assert.equal(uploadedForm.id, sessionId);
+			assert.equal(calls[2]?.headers["Content-Type"], undefined);
+			assert.match(calls[2]?.headers["Idempotency-Key"] ?? "", UUID_V7_RE);
+
+			failNext = true;
+			await assert.rejects(() => listPatientScanSessionsApi(patientId), /Ошибка БД/);
+			await assert.rejects(() => uploadIntraoralScanSessionApi(fd), /Ошибка БД/);
+		} finally {
+			globalThis.fetch = prevFetch;
+		}
+	});
 });

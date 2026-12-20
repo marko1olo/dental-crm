@@ -81,7 +81,7 @@ export const orthodonticsPreset: BotPreset = {
 		location: {
 			id: "location",
 			title: "Контакты",
-			text: "Ортодонтический центр DENTE Align\nул. Тверская, 15\nГрафик: Пн-Сб 09:00 — 20:00\nТелефон: +7 (495) 123-45-67",
+			text: "Ортодонтический центр DENTE Align\nАдрес: [укажите адрес клиники в настройках]\nГрафик: Пн-Сб 09:00 — 20:00\nТелефон: [укажите телефон клиники]",
 			buttons: [[{ text: "« Назад в меню", action: "screen:root" }]],
 		},
 		appointment: {

@@ -199,6 +199,10 @@ export interface ScanSessionManifestResult {
 	}>;
 }
 
+function buildScanFileFallbackUrl(sessionId: string, fileName: string): string {
+	return `/api/v1/scans/files/${encodeURIComponent(sessionId)}/${encodeURIComponent(fileName)}`;
+}
+
 export async function fetchScanSessionManifestApi(
 	sessionId: string,
 	options?: ImagingRequestOptions,
@@ -224,7 +228,7 @@ export async function fetchScanSessionManifestApi(
 		if (!isPlainRecord(f)) continue;
 		const fileName = typeof f.fileName === "string" ? f.fileName : "";
 		const urlStr = typeof f.url === "string" ? f.url : "";
-		const url = urlStr || `/api/v1/scans/files/${encodeURIComponent(sessionId)}/${encodeURIComponent(fileName)}`;
+		const url = urlStr || buildScanFileFallbackUrl(sessionId, fileName);
 		const role = typeof f.role === "string" ? f.role.toLowerCase() : "";
 		files.push({ fileName, url, role });
 	}
@@ -232,6 +236,120 @@ export async function fetchScanSessionManifestApi(
 		...(occlusionMatrix && occlusionMatrix.length === 16 ? { occlusionMatrix } : {}),
 		files,
 	};
+}
+
+export interface IntraoralScanSessionSummary {
+	readonly id: string;
+	readonly patientId?: string | undefined;
+	readonly visitId?: string | null | undefined;
+	readonly labOrderId?: string | null | undefined;
+	readonly vendor?: string | undefined;
+	readonly scannerModel?: string | null | undefined;
+	readonly status?: string | undefined;
+	readonly capturedAt?: string | undefined;
+	readonly files: ReadonlyArray<{
+		readonly fileName: string;
+		readonly url: string;
+		readonly role: string;
+	}>;
+}
+
+export interface UploadIntraoralScanSessionPayload {
+	readonly patientId?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly labOrderId?: string | undefined;
+	readonly vendor?: string | undefined;
+	readonly scannerModel?: string | undefined;
+	readonly zipBase64?: string | undefined;
+	readonly files?: ReadonlyArray<{ readonly name: string; readonly contentBase64: string }> | undefined;
+	readonly preparationTeethFdi?: readonly number[] | undefined;
+	readonly implantTeethFdi?: readonly number[] | undefined;
+	readonly materialsPlanned?: Readonly<Record<string, string>> | undefined;
+	readonly vitaShade?: string | undefined;
+}
+
+function parseScanSessionSummaryRecord(raw: unknown): IntraoralScanSessionSummary | null {
+	if (!isPlainRecord(raw) || typeof raw.id !== "string") return null;
+	const rawFiles = Array.isArray(raw.files) ? raw.files : [];
+	const files: Array<{ fileName: string; url: string; role: string }> = [];
+	for (const f of rawFiles) {
+		if (!isPlainRecord(f)) continue;
+		const fileName = typeof f.fileName === "string" ? f.fileName : "";
+		const urlStr = typeof f.url === "string" ? f.url : "";
+		const url = urlStr || (fileName ? buildScanFileFallbackUrl(raw.id, fileName) : "");
+		const role = typeof f.role === "string" ? f.role.toLowerCase() : "";
+		files.push({ fileName, url, role });
+	}
+	return {
+		id: raw.id,
+		patientId: readOptionalStringProp(raw, "patientId"),
+		visitId: typeof raw.visitId === "string" || raw.visitId === null ? raw.visitId : undefined,
+		labOrderId: typeof raw.labOrderId === "string" || raw.labOrderId === null ? raw.labOrderId : undefined,
+		vendor: readOptionalStringProp(raw, "vendor"),
+		scannerModel: typeof raw.scannerModel === "string" || raw.scannerModel === null ? raw.scannerModel : undefined,
+		status: readOptionalStringProp(raw, "status"),
+		capturedAt: readOptionalStringProp(raw, "capturedAt"),
+		files,
+	};
+}
+
+export async function listPatientScanSessionsApi(
+	patientId: string,
+	options?: ImagingRequestOptions,
+): Promise<IntraoralScanSessionSummary[]> {
+	const res = await fetch(
+		`/api/v1/scans/sessions/patient/${encodeURIComponent(patientId)}`,
+		{
+			method: "GET",
+			headers: buildImagingReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readJsonPayloadStrict(
+		res,
+		"Не удалось загрузить список 3D-сканов пациента",
+	);
+	const payload = unwrapApiEnvelope(raw);
+	const record = isPlainRecord(payload) ? payload : isPlainRecord(raw) ? raw : null;
+	const rawSessions = record && Array.isArray(record.sessions) ? record.sessions : [];
+	const sessions: IntraoralScanSessionSummary[] = [];
+	for (const item of rawSessions) {
+		const parsed = parseScanSessionSummaryRecord(item);
+		if (parsed) sessions.push(parsed);
+	}
+	return sessions;
+}
+
+export async function uploadIntraoralScanSessionApi(
+	input: FormData | UploadIntraoralScanSessionPayload,
+	options?: ImagingRequestOptions,
+): Promise<IntraoralScanSessionSummary> {
+	const isFormData = typeof FormData !== "undefined" && input instanceof FormData;
+	const res = await fetch("/api/v1/scans/session", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(
+			options?.headers,
+			options?.idempotencyKey,
+			isFormData ? { contentType: null } : undefined,
+		),
+		body: isFormData ? input : JSON.stringify(input),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(
+		res,
+		"Не удалось загрузить сессию 3D-сканирования",
+	);
+	const payload = unwrapApiEnvelope(raw);
+	const record = isPlainRecord(payload) ? payload : isPlainRecord(raw) ? raw : null;
+	const candidate = record && isPlainRecord(record.session) ? record.session : record;
+	const parsed = parseScanSessionSummaryRecord(candidate);
+	if (!parsed) {
+		throw new HttpResponseError(
+			"Сервер вернул некорректный формат сессии 3D-сканирования",
+			502,
+		);
+	}
+	return parsed;
 }
 
 export async function fetchScanMeshBufferApi(

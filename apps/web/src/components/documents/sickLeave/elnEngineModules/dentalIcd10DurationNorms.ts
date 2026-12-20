@@ -11,7 +11,7 @@ export const SINGLE_DOCTOR_MAX_DAYS = 15;
 export const FELDSHER_MAX_DAYS = 10;
 export const DEFAULT_CLINIC_OGRN = '1187746123456';
 export const DEFAULT_CLINIC_NAME = 'ООО "ДЕНТЕ КЛИНИК"';
-export const DEFAULT_CLINIC_ADDRESS = '127006, г. Москва, ул. Тверская-Ямская, д. 18, стр. 1';
+export const DEFAULT_CLINIC_ADDRESS = "";
 export const DEFAULT_CLINIC_LICENCE = 'ЛО-77-01-020894 от 14.10.2021';
 
 /**

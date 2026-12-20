@@ -957,7 +957,7 @@ export const DEMO_SAMPLE_PATIENT: PatientRequisites = {
 	fullName: "Смирнов Алексей Петрович",
 	birthDate: "12.04.1988",
 	passport: "45 12 654321 выдан ОВД г. Москвы",
-	address: "г. Москва, ул. Тверская, д. 14, кв. 8",
+	address: "[Адрес регистрации не указан]",
 	phone: "+7 (916) 123-45-67",
 };
 

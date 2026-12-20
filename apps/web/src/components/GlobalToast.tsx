@@ -14,6 +14,7 @@ import {
 	useClinicalDialogsStore,
 } from "../store/useClinicalDialogsStore";
 import { useRealtimeSyncAndToastStore } from "../store/useRealtimeSyncAndToastStore";
+import { DenteButton } from "./ui/DenteButton";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -151,9 +152,8 @@ export function GlobalToast() {
 		: isModalOpen
 			? "sm:bottom-3 sm:left-1/2 sm:-translate-x-1/2 sm:top-auto sm:right-auto"
 			: "sm:bottom-[88px] sm:right-6 sm:top-auto";
-	const mobilePositionClass = isModalOpen
-		? "max-sm:bottom-[calc(132px+env(safe-area-inset-bottom,0px))] max-sm:top-auto max-sm:inset-x-3"
-		: "max-sm:top-[max(10px,env(safe-area-inset-top,10px))] max-sm:bottom-auto max-sm:inset-x-3";
+	const mobilePositionClass =
+		"max-sm:top-[max(12px,env(safe-area-inset-top,12px))] max-sm:bottom-auto max-sm:inset-x-3";
 
 	// Clean theme-token styles without heavy animation libraries (optimized for low-end Celeron/Core i3)
 	return (
@@ -202,51 +202,31 @@ export function GlobalToast() {
 
 			{/* Action / Undo Rollback Button (Gmail / Apple Style) */}
 			{toast.action && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleUndoClick}
-					className="toast-rollback-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 dark:text-teal-200 border border-teal-500/40 transition-colors shrink-0 cursor-pointer select-none active:scale-95"
-					style={{
-						minHeight: "32px",
-					}}
+					className="toast-rollback-btn shrink-0 bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 dark:text-teal-200 border-teal-500/40 font-semibold"
+					leftIcon={<Undo2 size={13} className="shrink-0 text-current" />}
 					data-testid="toast-undo-button"
 					aria-label={
 						toast.action.ariaLabel ||
 						`Отменить действие (${remainingSeconds} сек)`
 					}
 				>
-					<Undo2 size={13} className="shrink-0 text-teal-400" />
-					<span>
-						{toast.action.label} ({remainingSeconds}с)
-					</span>
-				</button>
+					{toast.action.label} ({remainingSeconds}с)
+				</DenteButton>
 			)}
 
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={() => dismissToast(toast.id)}
-				style={{
-					background: "transparent",
-					border: "none",
-					color: "var(--muted, #94a3b8)",
-					cursor: "pointer",
-					marginLeft: toast.action ? "2px" : "auto",
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					padding: "0 4px",
-					flexShrink: 0,
-					minHeight: "28px",
-					minWidth: "28px",
-				}}
+				className={`shrink-0 ${toast.action ? "ml-0.5" : "ml-auto"} text-[var(--muted)] hover:text-[var(--ink)]`}
+				leftIcon={<X size={16} className="shrink-0 text-current" />}
 				data-testid="toast-close-button"
 				aria-label="Закрыть"
-			>
-				<X
-					size={16}
-					className="text-[var(--muted)] hover:text-[var(--ink)] transition-colors shrink-0"
-				/>
-			</button>
+			/>
 		</div>
 	);
 }

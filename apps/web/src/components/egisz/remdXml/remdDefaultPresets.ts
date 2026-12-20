@@ -8,7 +8,7 @@ export const DEFAULT_EGISZ_CLINIC_PRESET = {
 	clinicOgrn: "1157746123457",
 	clinicInn: "7701234560",
 	clinicKpp: "770101001",
-	clinicAddress: "125009, г. Москва, ул. Тверская, д. 12, стр. 2",
+	clinicAddress: "",
 	clinicPhone: "+7 (495) 789-45-60",
 	clinicEmail: "info@dente-clinic.ru",
 	chiefDoctorName: "Смирнова Елена Викторовна",

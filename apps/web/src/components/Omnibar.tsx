@@ -823,9 +823,12 @@ export function Omnibar() {
 																{cmd.category}
 															</div>
 														)}
-														<button
-															type="button"
-															className={`w-full justify-start text-left flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl border-0 cursor-pointer transition-colors ${
+														<DenteButton
+															variant="ghost"
+															size="md"
+															multiline
+															fullWidth
+															className={`justify-start text-left px-3 py-2.5 min-h-[44px] rounded-xl border-0 font-normal transition-colors ${
 																idx === selectedIndex
 																	? "bg-[var(--paper-soft)] text-[var(--ink)] ring-1 ring-[var(--primary)]/30"
 																	: "bg-transparent text-[var(--ink)] hover:bg-[var(--paper-soft)]"
@@ -836,21 +839,23 @@ export function Omnibar() {
 															}}
 															onMouseEnter={() => setSelectedIndex(idx)}
 														>
-															<div
-																className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${idx === selectedIndex ? "bg-[var(--primary)] text-white" : "bg-[var(--paper-soft)] text-[var(--muted)]"}`}
-															>
-																{React.isValidElement<{ size?: number }>(cmd.icon)
-																	? React.cloneElement(cmd.icon, { size: 16 })
-																	: cmd.icon}
-															</div>
-															<span className="font-medium text-sm text-left truncate">{cmd.title}</span>
-
-															{idx === selectedIndex && (
-																<span className="hidden sm:inline ml-auto text-xs text-[var(--primary)] font-medium shrink-0">
-																	↵ Выбрать
+															<span className="flex items-center gap-3 w-full min-w-0">
+																<span
+																	className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${idx === selectedIndex ? "bg-[var(--primary)] text-white" : "bg-[var(--paper-soft)] text-[var(--muted)]"}`}
+																>
+																	{React.isValidElement<{ size?: number }>(cmd.icon)
+																		? React.cloneElement(cmd.icon, { size: 16 })
+																		: cmd.icon}
 																</span>
-															)}
-														</button>
+																<span className="font-medium text-sm text-left truncate min-w-0 flex-1">{cmd.title}</span>
+
+																{idx === selectedIndex && (
+																	<span className="hidden sm:inline ml-auto text-xs text-[var(--primary)] font-medium shrink-0">
+																		↵ Выбрать
+																	</span>
+																)}
+															</span>
+														</DenteButton>
 													</React.Fragment>
 												);
 											})}
