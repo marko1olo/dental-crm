@@ -28,13 +28,13 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 	const [mobileActiveTooth, setMobileActiveTooth] = useState<number>(CANONICAL_OHI_S_TEETH[0]?.toothNumber ?? 16);
 
 	return (
-		<div className="space-y-1.5 sm:space-y-2 p-2 sm:p-2.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl">
-			<div className="flex items-center justify-between flex-wrap gap-2">
-				<div className="flex items-center gap-2">
+		<div className="space-y-1 sm:space-y-2 p-1.5 sm:p-2.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl">
+			<div className="flex items-center justify-between flex-wrap gap-1.5">
+				<div className="flex items-center flex-wrap gap-1.5">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">
-						Индекс гигиены Грина-Вермиллиона (OHI-S)
+						Индекс OHI-S
 					</span>
-					<span className={`text-xs px-2.5 py-0.5 rounded-full border font-bold ${selectedOhiS.badgeClass}`}>
+					<span className={`text-xs px-2 py-0.5 rounded-full border font-bold ${selectedOhiS.badgeClass}`}>
 						{selectedOhiS.ratingText}
 					</span>
 					<span className="text-xs text-[var(--ink-muted)]">
@@ -48,14 +48,14 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 					size="sm"
 					data-testid="hygiene-btn-ideal-ohis-studio"
 					onClick={() => setOhisTeeth(createIdealOhiSTeethScores())}
-					className="h-auto px-2.5 py-1 text-xs font-bold rounded-lg border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+					className="max-md:min-h-[44px] px-2.5 py-1 text-xs font-bold rounded-lg border-[var(--ok-fg)]/30 bg-[var(--ok-bg)] text-[var(--ok-fg)] hover:opacity-90"
 				>
 					✓ Идеальная гигиена (все 0.0)
 				</DenteButton>
 			</div>
 
 			{/* Мобильный переключатель индексных зубов */}
-			<div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="tablist" aria-label="Индексные зубы OHI-S">
+			<div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="radiogroup" aria-label="Индексные зубы OHI-S">
 				{CANONICAL_OHI_S_TEETH.map((t) => {
 					const cur = ohisTeeth[t.toothNumber] ?? { debris: 0, calculus: 0 };
 					const isSelected = mobileActiveTooth === t.toothNumber;
@@ -65,8 +65,8 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 							type="button"
 							variant="ghost"
 							size="sm"
-							role="tab"
-							aria-selected={isSelected}
+							role="radio"
+							aria-checked={isSelected}
 							onClick={() => setMobileActiveTooth(t.toothNumber)}
 							className={`min-h-[44px] h-auto px-1 py-1 rounded-lg text-xs font-semibold justify-center [&>span]:w-full [&>span]:flex [&>span]:flex-col [&>span]:items-center [&>span]:leading-tight [&>span]:overflow-visible ${
 								isSelected
@@ -94,7 +94,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 							<div className="text-xs font-bold text-[var(--ink)]">{t.surfaceLabelRu}</div>
 
 							<div className="flex flex-col gap-1 text-left sm:text-center">
-								<div className="text-[11px] sm:text-[10px] text-[var(--ink-muted)] font-medium">
+								<div className="text-[11px] text-[var(--ink-muted)] font-medium">
 									Налет DI (0..3):
 								</div>
 								<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
@@ -108,7 +108,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 												const prevEntry = p[t.toothNumber] ?? { debris: 0, calculus: 0 };
 												return { ...p, [t.toothNumber]: { ...prevEntry, debris: val } };
 											})}
-											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+											className={`h-11 sm:h-7 min-h-[44px] sm:min-h-[28px] min-w-[28px] px-0 text-xs sm:text-[11px] font-bold rounded ${
 												current.debris === val ? "bg-[var(--primary-strong)] hover:bg-[var(--primary-strong)] text-white border-[var(--primary-strong)]" : "hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} налет ${val}`}
@@ -120,7 +120,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 							</div>
 
 							<div className="flex flex-col gap-1 text-left sm:text-center">
-								<div className="text-[11px] sm:text-[10px] text-[var(--ink-muted)] font-medium">
+								<div className="text-[11px] text-[var(--ink-muted)] font-medium">
 									Камень CI (0..3):
 								</div>
 								<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
@@ -134,7 +134,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 												const prevEntry = p[t.toothNumber] ?? { debris: 0, calculus: 0 };
 												return { ...p, [t.toothNumber]: { ...prevEntry, calculus: val } };
 											})}
-											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+											className={`h-11 sm:h-7 min-h-[44px] sm:min-h-[28px] min-w-[28px] px-0 text-xs sm:text-[11px] font-bold rounded ${
 												current.calculus === val ? "bg-[var(--warning,#f59e0b)] hover:bg-[var(--warning,#f59e0b)] text-white border-[var(--warning,#f59e0b)]" : "hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} камень ${val}`}
@@ -157,6 +157,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 						type="button"
 						variant="secondary"
 						size="sm"
+						multiline
 						data-testid={`hygiene-preset-${preset.id}`}
 						onClick={() => {
 							if (preset.id === "ideal") {
@@ -169,9 +170,16 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 								setOhisTeeth({ 16: { debris: 2, calculus: 1 }, 11: { debris: 2, calculus: 1 }, 26: { debris: 2, calculus: 2 }, 31: { debris: 2, calculus: 1 }, 36: { debris: 1, calculus: 1 }, 46: { debris: 2, calculus: 2 } });
 							}
 						}}
-						className="w-full sm:w-auto min-h-[44px] sm:min-h-[28px] h-auto px-2 py-1 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold text-[11px] shrink-0 whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:text-center [&>span]:leading-tight"
+						className="w-full sm:w-auto min-h-[44px] sm:min-h-[28px] h-auto px-2 py-1 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold text-xs sm:text-[11px] shrink-0 text-center leading-tight"
 					>
-						{preset.label}
+						<span className="hidden sm:inline">{preset.label}</span>
+						<span className="sm:hidden">
+							{preset.id === "poor"
+								? "Удовл. (1.8)"
+								: preset.id === "severe"
+									? "Плохая (3.2)"
+									: preset.label}
+						</span>
 					</DenteButton>
 				))}
 			</div>

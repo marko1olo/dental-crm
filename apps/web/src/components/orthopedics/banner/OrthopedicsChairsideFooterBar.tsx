@@ -21,14 +21,15 @@ export function OrthopedicsChairsideFooterBar({
 }: OrthopedicsChairsideFooterBarProps) {
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--line)]">
-			<div className="flex items-center gap-2 flex-wrap flex-1 min-w-[260px]">
+			<div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
 				<DenteButton
 					type="button"
 					variant="secondary"
 					size="md"
+					multiline
 					onClick={onToggleOverride}
 					leftIcon={<ShieldCheck size={15} />}
-					className={`min-h-[44px] sm:h-9 px-3.5 rounded-lg text-xs font-bold ${
+					className={`max-w-full min-h-[44px] sm:h-9 px-3.5 rounded-lg text-xs font-bold text-left ${
 						overrideActive ? "text-[var(--primary)] border-[var(--primary)]/50 bg-[var(--primary)]/10 shadow-xs" : ""
 					}`}
 					data-testid="doctor-clinical-override-toggle"

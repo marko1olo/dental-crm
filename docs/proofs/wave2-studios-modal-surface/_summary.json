@@ -1,0 +1,178 @@
+[
+  {
+    "stem": "037_perio_studio__pc_light_1440x900",
+    "bytes": 164767,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "042_hygiene_studio__pc_light_1440x900",
+    "bytes": 175715,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "063_doctor_payroll_studio__pc_light_1440x900",
+    "bytes": 150638,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "040_orthopedic_passport_a4__pc_light_1440x900",
+    "bytes": 219292,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "037_perio_studio__pc_dark_1440x900",
+    "bytes": 153251,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "042_hygiene_studio__pc_dark_1440x900",
+    "bytes": 127999,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "063_doctor_payroll_studio__pc_dark_1440x900",
+    "bytes": 82610,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "040_orthopedic_passport_a4__pc_dark_1440x900",
+    "bytes": 206916,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "037_perio_studio__mobile_light_390x844",
+    "bytes": 52954,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "042_hygiene_studio__mobile_light_390x844",
+    "bytes": 48148,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "063_doctor_payroll_studio__mobile_light_390x844",
+    "bytes": 42232,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "040_orthopedic_passport_a4__mobile_light_390x844",
+    "bytes": 43727,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "037_perio_studio__mobile_dark_390x844",
+    "bytes": 53206,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "042_hygiene_studio__mobile_dark_390x844",
+    "bytes": 48148,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "063_doctor_payroll_studio__mobile_dark_390x844",
+    "bytes": 41794,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  },
+  {
+    "stem": "040_orthopedic_passport_a4__mobile_dark_390x844",
+    "bytes": 44845,
+    "passed": true,
+    "blockers": [],
+    "warnings": 0,
+    "ovf": 0,
+    "clip": 0,
+    "coll": 0,
+    "footerClip": 0
+  }
+]

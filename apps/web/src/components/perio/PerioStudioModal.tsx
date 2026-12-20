@@ -7,10 +7,10 @@
  */
 
 import React, { useId } from "react";
-import { createPortal } from "react-dom";
-import { Check } from "lucide-react";
+import { Activity, Check, Info, Printer } from "lucide-react";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import { useVisitStore } from "../../store/visitStore";
 import { PerioPresetActions } from "./PerioPresetActions";
 import { PerioStudioHeader } from "./PerioStudioHeader";
@@ -84,31 +84,8 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 
 	if (!isOpen) return null;
 
-	const content = (
-		<div
-			id={modalId}
-			data-testid="interactive-periodontogram"
-			className={`interactive-periodontogram flex flex-col gap-2 select-none relative rounded-t-[24px] sm:rounded-2xl p-3 sm:p-3.5 bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xl w-full max-w-full overflow-x-clip ${
-				isModal ? "max-h-[92dvh] overflow-hidden pb-3" : "pb-20 sm:pb-3"
-			}`}
-		>
-			<div className="w-9 h-1 rounded-full bg-[var(--line)] mx-auto my-0.5 shrink-0 sm:hidden print:hidden" aria-hidden="true" />
-			{/* Шапка студии */}
-			<div className="shrink-0">
-			<PerioStudioHeader
-				psrFormula={psrSummary.psrFormula}
-				patientName={patientName}
-				summary={summary}
-				syncStatus={syncStatus}
-				isModal={isModal}
-				onPrintProtocol={handlePrintProtocol}
-				onToggleIndices={() => setShowIndicesPanel((prev) => !prev)}
-				onSave={handleSave}
-				onClose={onClose ? handleClose : undefined}
-			/>
-			</div>
-
-			<div className={isModal ? "flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5" : "space-y-2"}>
+	const bodySections = (
+		<>
 			<PerioIndicesPanel
 				isOpen={showIndicesPanel}
 				onClose={() => setShowIndicesPanel(false)}
@@ -202,78 +179,184 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 
 			{/* Печатный футер A4 с подписью врача */}
 			<PerioPrintFooter patientName={patientName} />
-			</div>
+		</>
+	);
 
-			{/* Единый нижний футер с Primary CTA (Desktop + Mobile Natural Thumb Zone) */}
-			<div className="perio-mobile-floating-bar shrink-0 pt-2.5 px-1 pb-safe bg-[var(--paper-strong)] border-t border-[var(--line)] flex items-center justify-end gap-2.5">
-				{onClose ? (
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						onClick={handleClose}
-						className="max-md:min-h-[44px] shrink-0 px-3.5 rounded-xl"
-					>
-						Отмена
-					</DenteButton>
-				) : null}
-				<div className="hidden sm:inline-flex shrink-0 perio-desktop-primary-cta">
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="md"
-						onClick={() => {
-							void Promise.resolve(handleSave()).then(() => bumpHealingRefresh());
-						}}
-						aria-busy={syncStatus === "saving"}
-						data-testid="perio-save-draft-btn"
-						leftIcon={<Check className="w-4 h-4 shrink-0" />}
-						className="h-9 px-4 rounded-xl text-sm font-semibold shadow-sm perio-primary-cta-btn"
-					>
-						{syncStatus === "saving" ? "Сохранение..." : "Сохранить пародонтограмму"}
-						<span className="sr-only">Сохранить периодонтограмму</span>
-					</DenteButton>
-				</div>
-				<div className="flex sm:hidden flex-1 min-w-0">
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="lg"
-						fullWidth
-						onClick={() => {
-							void Promise.resolve(handleSave()).then(() => bumpHealingRefresh());
-						}}
-						aria-busy={syncStatus === "saving"}
-						data-testid="perio-save-mobile-btn"
-						leftIcon={<Check className="w-4 h-4" />}
-						className="min-h-[44px] rounded-xl text-sm font-semibold shadow-sm active:scale-[0.99] perio-primary-cta-btn"
-					>
-						{syncStatus === "saving" ? "Сохранение..." : "Сохранить"}
-					</DenteButton>
-				</div>
+	const footerActions = (
+		<>
+			{onClose ? (
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					onClick={handleClose}
+					className="max-md:min-h-[44px] shrink-0 px-3.5 rounded-xl"
+				>
+					Отмена
+				</DenteButton>
+			) : null}
+			<div className="hidden sm:inline-flex shrink-0 perio-desktop-primary-cta">
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="md"
+					onClick={() => {
+						void Promise.resolve(handleSave()).then(() => bumpHealingRefresh());
+					}}
+					aria-busy={syncStatus === "saving"}
+					data-testid="perio-save-draft-btn"
+					leftIcon={<Check className="w-4 h-4 shrink-0" />}
+					className="h-9 px-4 rounded-xl text-sm font-semibold shadow-sm perio-primary-cta-btn"
+				>
+					{syncStatus === "saving" ? "Сохранение..." : "Сохранить пародонтограмму"}
+					<span className="sr-only">Сохранить периодонтограмму</span>
+				</DenteButton>
 			</div>
-		</div>
+			<div className="flex sm:hidden flex-1 min-w-0">
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="lg"
+					fullWidth
+					onClick={() => {
+						void Promise.resolve(handleSave()).then(() => bumpHealingRefresh());
+					}}
+					aria-busy={syncStatus === "saving"}
+					data-testid="perio-save-mobile-btn"
+					leftIcon={<Check className="w-4 h-4" />}
+					className="min-h-[44px] rounded-xl text-sm font-semibold shadow-sm active:scale-[0.99] perio-primary-cta-btn"
+				>
+					{syncStatus === "saving" ? "Сохранение..." : "Сохранить"}
+				</DenteButton>
+			</div>
+		</>
 	);
 
 	if (isModal) {
-		const modalOverlay = (
-			<div
-				className="dente-modal-backdrop fixed inset-0 z-[100] pointer-events-auto flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto perio-modal-overlay bg-black/50 backdrop-blur-[2px]"
-				data-testid="perio-chart-modal"
-				role="dialog"
-				aria-modal="true"
-				onClick={(e) => {
-					if (e.target === e.currentTarget) handleClose();
-				}}
-			>
-				<div className="w-full max-w-[1200px] my-0 sm:my-auto max-h-[92vh] overflow-hidden rounded-t-[24px] sm:rounded-2xl perio-modal-content shadow-2xl">
-					{content}
+		const modalHeaderActions = (
+			<div className="hidden md:flex items-center gap-1.5 shrink-0">
+				<div className="flex items-center gap-1.5 px-2.5 py-1 min-h-[36px] rounded-lg bg-[var(--paper-soft)] text-xs whitespace-nowrap shrink-0 perio-indices-badge">
+					<span className="text-[var(--muted)] font-medium">Кровоточивость:</span>
+					<span className="font-semibold tabular-nums text-[var(--ink)]">{summary.fmbsPercent}%</span>
+					<span className="text-[var(--line)]">·</span>
+					<span className="text-[var(--muted)] font-medium">Карманы:</span>
+					<span
+						className={`font-semibold tabular-nums ${
+							summary.deepPocketsCount > 0 ? "text-[var(--danger,#e11d48)]" : "text-[var(--ink)]"
+						}`}
+					>
+						{summary.deepPocketsCount}
+					</span>
 				</div>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					onClick={handlePrintProtocol}
+					data-testid="perio-print-protocol-btn"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+					className="h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--primary)] whitespace-nowrap"
+					title="Печать карты"
+				>
+					<span>Печать</span>
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					onClick={() => setShowIndicesPanel((prev) => !prev)}
+					data-testid="perio-calc-indices-btn"
+					leftIcon={<Info className="w-4 h-4 shrink-0" />}
+					className="h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--primary)] whitespace-nowrap"
+					title="Индексы"
+				>
+					<span>Индексы</span>
+				</DenteButton>
 			</div>
 		);
-		return typeof document !== "undefined" ? createPortal(modalOverlay, document.body) : modalOverlay;
+
+		return (
+			<ResponsiveModalSurface
+				open={isOpen}
+				onClose={handleClose}
+				title="Пародонтология и гигиена"
+				subtitle={`${patientName} · ${psrSummary.psrFormula}`}
+				size="studio"
+				mobilePresentation="fullscreen-sheet"
+				testId="perio-chart-modal"
+				headerActions={modalHeaderActions}
+				footer={
+					<div className="perio-mobile-floating-bar w-full flex items-center justify-end gap-2.5">
+						{footerActions}
+					</div>
+				}
+			>
+				<div
+					id={modalId}
+					data-testid="interactive-periodontogram"
+					className="interactive-periodontogram flex flex-col gap-1.5 sm:gap-2 select-none w-full max-w-full overflow-x-clip"
+				>
+					<div className="flex md:hidden items-center justify-between gap-1.5 pb-1 border-b border-[var(--line)] perio-toolbar-actions">
+						<div className="flex items-center gap-1 px-2 py-1 min-h-[36px] rounded-lg bg-[var(--paper-soft)] text-xs whitespace-nowrap min-w-0">
+							<Activity className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<span className="font-semibold tabular-nums text-[var(--ink)]">BOP {summary.fmbsPercent}%</span>
+							<span className="text-[var(--line)]">·</span>
+							<span className="font-semibold tabular-nums text-[var(--ink)]">Карм. {summary.deepPocketsCount}</span>
+						</div>
+						<div className="flex items-center gap-1.5 shrink-0">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={handlePrintProtocol}
+								leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+								className="min-h-[44px] px-2.5 rounded-xl text-xs font-semibold whitespace-nowrap"
+							>
+								<span>Печать</span>
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => setShowIndicesPanel((prev) => !prev)}
+								leftIcon={<Info className="w-4 h-4 shrink-0" />}
+								className="min-h-[44px] px-2.5 rounded-xl text-xs font-semibold whitespace-nowrap"
+							>
+								<span>Индексы</span>
+							</DenteButton>
+						</div>
+					</div>
+					<div className="pb-2 sm:pb-4 space-y-1.5 sm:space-y-2">{bodySections}</div>
+				</div>
+			</ResponsiveModalSurface>
+		);
 	}
-	return content;
+
+	return (
+		<div
+			id={modalId}
+			data-testid="interactive-periodontogram"
+			className="interactive-periodontogram flex flex-col gap-2 select-none relative rounded-2xl p-3 sm:p-3.5 bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xl w-full max-w-full overflow-x-clip pb-20 sm:pb-3"
+		>
+			<div className="shrink-0">
+				<PerioStudioHeader
+					psrFormula={psrSummary.psrFormula}
+					patientName={patientName}
+					summary={summary}
+					syncStatus={syncStatus}
+					isModal={false}
+					onPrintProtocol={handlePrintProtocol}
+					onToggleIndices={() => setShowIndicesPanel((prev) => !prev)}
+					onSave={handleSave}
+					onClose={onClose ? handleClose : undefined}
+				/>
+			</div>
+			<div className="space-y-2">{bodySections}</div>
+			<div className="perio-mobile-floating-bar shrink-0 pt-2.5 px-1 pb-safe bg-[var(--paper-strong)] border-t border-[var(--line)] flex items-center justify-end gap-2.5">
+				{footerActions}
+			</div>
+		</div>
+	);
 });
 
 PerioStudioModal.displayName = "PerioStudioModal";

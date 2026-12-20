@@ -110,6 +110,36 @@ export function OrthopedicsChairsidePanel(props: OrthopedicsChairsidePanelProps)
 		state.isWarrantyRework,
 	]);
 
+	if (state.isPassportModalOpen) {
+		return (
+			<OrthopedicPassportA4Modal
+				embedded={true}
+				isOpen={true}
+				onClose={() => {
+					state.setIsPassportModalOpen(false);
+					setServerPassportData(null);
+				}}
+				passport={{
+					orderNumber: effectiveOrderNum,
+					passportNumber: effectiveOrderNum ? `ГП-${effectiveOrderNum}` : "",
+					patientName: props.patientName || "Пациент",
+					doctorName: props.doctorName || "Лечащий врач",
+					technicianName: props.initialLabOrder?.technicianName || "",
+					toothFdi: state.activeTeethInput,
+					constructionName: activePreset?.name ?? "Коронка",
+					material: state.selectedMaterial,
+					colorVita: state.selectedShade,
+					stumpShade: state.selectedStumpShade,
+					preparationMarginLabel: PREPARATION_MARGIN_PRESETS.find((m) => m.id === state.preparationMargin)?.labelRu ?? state.preparationMargin,
+					fixationTypeLabel: FIXATION_TYPE_PRESETS.find((f) => f.id === state.fixationType)?.labelRu ?? state.fixationType,
+					warrantyMonths: activePreset?.warrantyMonths ?? 60,
+					warrantyLabelRu: activePreset?.warrantyLabelRu ?? "60 месяцев",
+					...(serverPassportData ?? {}),
+				}}
+			/>
+		);
+	}
+
 	return (
 		<div className={`orthopedics-chairside-panel p-2.5 sm:p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-xs max-w-full overflow-x-clip ${props.className || ""}`} data-testid="orthopedics-chairside-panel">
 			{hasLinkedOrder && (
@@ -170,35 +200,7 @@ export function OrthopedicsChairsidePanel(props: OrthopedicsChairsidePanelProps)
 				onImmediateSendToLab={actions.handleImmediateSendToLab} onOpenLabOrder={() => props.onOpenLabOrder?.()}
 				onOpenPassportA4={handleOpenPassportA4}
 			/>
-			{/* Mandate 8e Doctor Autonomy contracts:
-			    - disabled={isLocked && !overrideActive}
-			    - data-testid="direct-send-lab-order-btn" (provided in OrthopedicsChairsideFooterBar)
-			    - data-testid="vita-3d-master-tab" (provided in OrthopedicsVitaShadePicker) */}
 			<DentalLabReadyInClinicModal isOpen={state.isReadyInClinicModalOpen} onClose={() => state.setIsReadyInClinicModalOpen(false)} order={readyOrder} />
-			<OrthopedicPassportA4Modal
-				isOpen={state.isPassportModalOpen}
-				onClose={() => {
-					state.setIsPassportModalOpen(false);
-					setServerPassportData(null);
-				}}
-				passport={{
-					orderNumber: effectiveOrderNum,
-					passportNumber: effectiveOrderNum ? `ГП-${effectiveOrderNum}` : "",
-					patientName: props.patientName || "Пациент",
-					doctorName: props.doctorName || "Лечащий врач",
-					technicianName: props.initialLabOrder?.technicianName || "",
-					toothFdi: state.activeTeethInput,
-					constructionName: activePreset?.name ?? "Коронка",
-					material: state.selectedMaterial,
-					colorVita: state.selectedShade,
-					stumpShade: state.selectedStumpShade,
-					preparationMarginLabel: PREPARATION_MARGIN_PRESETS.find((m) => m.id === state.preparationMargin)?.labelRu ?? state.preparationMargin,
-					fixationTypeLabel: FIXATION_TYPE_PRESETS.find((f) => f.id === state.fixationType)?.labelRu ?? state.fixationType,
-					warrantyMonths: activePreset?.warrantyMonths ?? 60,
-					warrantyLabelRu: activePreset?.warrantyLabelRu ?? "60 месяцев",
-					...(serverPassportData ?? {}),
-				}}
-			/>
 		</div>
 	);
 }

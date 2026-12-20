@@ -74,4 +74,5 @@ export interface OrthopedicPassportA4ModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
 	readonly passport: OrthopedicPassportData | ProstheticWarrantyPassport;
+	readonly embedded?: boolean | undefined;
 }

@@ -95,7 +95,8 @@ describe("OrthopedicPassportA4Modal — Printable A4 Passport & Warranty (Mandat
 
 		assert.ok(html.includes('data-testid="passport-print-btn"'), "Must render print button");
 		assert.ok(html.includes('data-testid="passport-copy-btn"'), "Must render copy button");
-		assert.ok(html.includes('data-testid="passport-close-btn"'), "Must render close button");
+		assert.ok(html.includes('data-testid="orthopedic-passport-modal-close-btn"'), "Must render single canonical close button");
+		assert.ok(html.includes('data-dente-modal-surface="true"'), "Must render via ResponsiveModalSurface");
 	});
 
 	it("does not render when isOpen=false", () => {
@@ -121,5 +122,23 @@ describe("OrthopedicPassportA4Modal — Printable A4 Passport & Warranty (Mandat
 
 		const forbiddenEmojis = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 		assert.ok(!forbiddenEmojis.test(html), "Passport must not contain cartoon emojis");
+		assert.equal(html.includes("text-[10px]"), false, "Passport must not use <11px micro-fonts");
+	});
+
+	it("supports embedded flat-stack mode inside parent modal without Depth>1 matryoshka", () => {
+		const html = renderToString(
+			<OrthopedicPassportA4Modal
+				isOpen={true}
+				embedded={true}
+				onClose={() => {}}
+				passport={samplePassport}
+			/>,
+		);
+
+		assert.ok(html.includes('data-testid="orthopedic-passport-embedded"'), "Must render embedded passport container");
+		assert.ok(html.includes('data-testid="passport-back-btn"'), "Must render return button to chairside protocol");
+		assert.ok(html.includes('data-testid="passport-print-btn"'), "Must render single Primary CTA print button");
+		assert.equal(html.includes('role="dialog"'), false, "Embedded mode must not nest a second role=dialog");
+		assert.equal(html.includes("dente-modal-backdrop"), false, "Embedded mode must not render a second backdrop");
 	});
 });

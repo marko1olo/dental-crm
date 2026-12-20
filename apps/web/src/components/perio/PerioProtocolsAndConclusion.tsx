@@ -10,6 +10,7 @@ import type { PerioChartSummary, PerioToothRecord } from "@dental/shared";
 import { generateComprehensivePerioProtocolText, kopecksToRubles } from "@dental/shared";
 import { ChevronDown, ChevronUp, FileText } from "lucide-react";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { DenteButton } from "../ui/DenteButton";
 import {
 	PERIO_TREATMENT_PROTOCOLS,
@@ -46,13 +47,13 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 		if (onInsertToProtocol) {
 			onInsertToProtocol(text);
 			showToast("✓ Протокол осмотра скопирован в дневник приёма", "success");
-		} else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			void navigator.clipboard
-				.writeText(text)
-				.then(() => showToast("✓ Протокол осмотра скопирован в буфер обмена", "success"))
-				.catch(() => showToast("Не удалось скопировать в буфер обмена", "error"));
 		} else {
-			showToast("✓ Протокол осмотра сформирован", "info");
+			void copyToClinicClipboard(text).then((ok) => {
+				showToast(
+					ok ? "✓ Протокол осмотра скопирован в буфер обмена" : "Не удалось скопировать в буфер обмена",
+					ok ? "success" : "error",
+				);
+			});
 		}
 	};
 
@@ -114,7 +115,7 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 			</div>
 
 			{/* Клиническое заключение */}
-			<div className="px-3 py-2.5 rounded-xl bg-[var(--paper-soft)]/70 flex flex-wrap items-center justify-between gap-2 perio-conclusion-panel">
+			<div className="px-3 py-1.5 sm:py-2.5 rounded-xl bg-[var(--paper-soft)]/70 flex flex-wrap items-center justify-between gap-2 perio-conclusion-panel">
 				<div className="flex flex-wrap items-center gap-2 min-w-0">
 					<span className="text-xs font-semibold text-[var(--ink)]">Заключение:</span>
 					<span className="text-xs text-[var(--ink)]">

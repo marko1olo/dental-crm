@@ -186,10 +186,14 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	};
 
 	const handleSendMessenger = () => {
-		if (copyPayslipToClipboard(calcCompat, doctor, clinicName)) {
-			setFeedbackMsg("Расчетный листок скопирован для мессенджера");
+		void copyPayslipToClipboard(calcCompat, doctor, clinicName).then((ok) => {
+			setFeedbackMsg(
+				ok
+					? "Расчетный листок скопирован для мессенджера"
+					: "Не удалось скопировать расчетный листок в буфер",
+			);
 			setTimeout(() => setFeedbackMsg(null), 3500);
-		}
+		});
 	};
 
 	const handleExportExcel = () => {
@@ -361,7 +365,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 					</span>
 				</div>
 				<div className="payroll-studio-kpi-card">
-					<span className="payroll-studio-kpi-label">Чистая база (Net Base)</span>
+					<span className="payroll-studio-kpi-label">Чистая база</span>
 					<span className="payroll-studio-kpi-value">
 						<DenteMoney kopecks={summary.totalNetBaseKopecks} size="md" align="left" />
 					</span>

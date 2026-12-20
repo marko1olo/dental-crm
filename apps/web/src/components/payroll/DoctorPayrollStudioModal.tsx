@@ -1,9 +1,8 @@
 /**
  * DENTE Dental CRM — Canonical Doctor Payroll Studio Modal (Mandates 8b <= 430 lines, 8e, 8n, 8am #0d9488, 8wy).
  */
-import React, { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { Check, Coins, FileCheck, History, ListFilter, Users, X } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, FileCheck, History, ListFilter, Users, X } from "lucide-react";
 import {
 	kopecksToRubles,
 	type CashAdvanceAllocationPolicy,
@@ -39,7 +38,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { AssistantPayrollTable } from "../analytics/AssistantPayrollTable";
 import type { AssistantPayrollItem } from "../analytics/doctorPayrollExportUtils";
-import { DenteButton, DenteMoney, DenteSegmented } from "../ui";
+import { DenteButton, DenteMoney, DenteSelect, ResponsiveModalSurface } from "../ui";
 import { DoctorPayrollTabPanel } from "./DoctorPayrollTabPanel";
 import { PayrollClosedPeriodsTable } from "./PayrollClosedPeriodsTable";
 import { PayrollSummaryTable } from "./PayrollSummaryTable";
@@ -219,6 +218,26 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 	const [loadErrorMsg, setLoadErrorMsg] = useState<string | null>(null);
 	const [reloadNonce, setReloadNonce] = useState<number>(0);
 	const [isSaving, setIsSaving] = useState<boolean>(false);
+
+	const resetDraft = useCallback(() => {
+		setActiveTab("summary");
+		setSelectedDoctorId(initialDoctorId || (doctors[0]?.id ?? ""));
+		setPeriodPreset(initialPeriodPreset);
+		setActiveTabDoctorSummary(null);
+		setActiveTabAdvanceRub(0);
+		setActiveTabCustomPercent(null);
+		setIdentSalaryModel(initialIdentSalaryModel ?? "net_proportional_discount");
+		setCashAdvancePolicy(initialCashAdvancePolicy ?? "proportional");
+		setPayoutStatus("accrued");
+		setFeedbackMsg(null);
+		setLoadErrorMsg(null);
+		setIsSaving(false);
+	}, [initialDoctorId, doctors, initialPeriodPreset, initialIdentSalaryModel, initialCashAdvancePolicy]);
+
+	const handleCloseModal = useCallback(() => {
+		resetDraft();
+		onClose();
+	}, [resetDraft, onClose]);
 
 	const activeDoctorId = useMemo(
 		() =>
@@ -539,314 +558,352 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 		}
 	};
 
-	if (!isOpen) return null;
-
-	const modalContent = (
-		<div
-			className="payroll-studio-overlay fixed inset-0"
-			data-testid="doctor-payroll-studio-modal"
-			data-modal="doctor-payroll"
-			role="dialog"
-			aria-modal="true"
+	const payoutStatusHeaderAction = (
+		<DenteButton
+			variant="secondary"
+			size="sm"
+			onClick={() => setPayoutStatus((p) => (p === "paid_rko" ? "accrued" : "paid_rko"))}
+			clinicalAutonomy
+			className="h-7 min-h-[28px] px-2.5 rounded-full text-[11px]"
+			title="Нажмите для переключения статуса выплаты"
+			leftIcon={
+				payoutStatus === "paid_rko" ? (
+					<Check className="w-3 h-3 text-[var(--primary)]" />
+				) : (
+					<FileCheck className="w-3 h-3" />
+				)
+			}
 		>
-			<div className="payroll-studio-container">
-				<div className="payroll-studio-drag-handle">
-					<div className="payroll-studio-drag-pill" />
-				</div>
-				<div className="payroll-studio-header">
-					<div className="payroll-studio-header-title">
-						<div className="payroll-studio-icon-badge">
-							<Coins className="w-5 h-5" />
-						</div>
-						<div className="min-w-0">
-							<div className="flex items-center gap-2 flex-wrap">
-								<h2 className="text-sm sm:text-base font-bold text-[var(--ink)] m-0">
-									Ведомость начисления зарплаты
-								</h2>
-								<DenteButton
-									variant="secondary"
-									size="sm"
-									onClick={() => setPayoutStatus((p) => (p === "paid_rko" ? "accrued" : "paid_rko"))}
-									clinicalAutonomy
-									className="h-6 min-h-[24px] px-2.5 rounded-full text-[11px]"
-									title="Нажмите для переключения статуса выплаты"
-									leftIcon={
-										payoutStatus === "paid_rko" ? (
-											<Check className="w-3 h-3 text-[var(--primary)]" />
-										) : (
-											<FileCheck className="w-3 h-3" />
-										)
-									}
-								>
-									{payoutStatus === "paid_rko" ? "Выплачено (РКО)" : "Начислено"}
-								</DenteButton>
-							</div>
-							<div className="text-xs text-[var(--ink-muted)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-tight">
-								<span>{periodDates.labelRu}</span>
-								<span className="opacity-40">•</span>
-								<span>{clinicName}</span>
-							</div>
-						</div>
-					</div>
+			{payoutStatus === "paid_rko" ? "Выплачено (РКО)" : "Начислено"}
+		</DenteButton>
+	);
+
+	const payrollFooter = (
+		<div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+			<div className="text-xs text-[var(--ink-muted)] flex items-center justify-between sm:justify-start gap-2">
+				<span>Итого к выплате:</span>
+				<span className="text-base font-bold text-[var(--ink)]">
+					<DenteMoney
+						kopecks={activeTab === "summary" ? clinicTotals.payout : effectiveDoctorSummary.payoutKopecks}
+						size="md"
+						align="left"
+					/>
+				</span>
+			</div>
+			<div className="flex items-center justify-end gap-2.5 w-full sm:w-auto shrink-0">
+				<div className="hidden sm:inline-flex">
 					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						aria-label="Закрыть"
-						className="w-9 px-0"
-						leftIcon={<X className="w-4 h-4" />}
-					/>
+						variant="secondary"
+						size="md"
+						onClick={handleCloseModal}
+					>
+						Отмена
+					</DenteButton>
 				</div>
-
-				<div className="payroll-studio-tabs-bar">
-					<DenteSegmented
-						options={[
-							{
-								value: "summary",
-								label: "Сводная ведомость врачей",
-								shortLabel: "Сводная",
-								icon: <Users className="w-3.5 h-3.5" />,
-								testId: "payroll-tab-summary",
-							},
-							{
-								value: "details",
-								label: "Детализация по услугам и ЗТЛ",
-								shortLabel: "Услуги и ЗТЛ",
-								icon: <ListFilter className="w-3.5 h-3.5" />,
-								testId: "payroll-tab-details",
-							},
-							{
-								value: "closed_periods",
-								label: "Закрытые периоды и выплаты",
-								shortLabel: "Архив",
-								icon: <History className="w-3.5 h-3.5" />,
-								testId: "payroll-tab-closed-periods",
-							},
-						]}
-						value={activeTab}
-						onChange={setActiveTab}
-						size="sm"
-						ariaLabel="Разделы ведомости зарплаты"
-					/>
-
-					<DenteSegmented
-						options={[
-							{ value: "shift", label: "Смена" },
-							{ value: "current_month", label: "Месяц" },
-							{ value: "previous_month", label: "Прошлый" },
-						]}
-						value={periodPreset}
-						onChange={setPeriodPreset}
-						size="sm"
-						ariaLabel="Период ведомости"
-					/>
-				</div>
-
-				<div className="payroll-studio-body">
-					{loadErrorMsg && (
-						<div
-							className="p-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 bg-[var(--danger-soft)] border-[var(--danger)]/30 text-[var(--danger)]"
-							role="alert"
-						>
-							<div className="flex items-center gap-2">
-								<X className="w-4 h-4 shrink-0" />
-								<span>{loadErrorMsg}</span>
-							</div>
-							<DenteButton
-								variant="destructive"
-								size="sm"
-								onClick={() => setReloadNonce((n) => n + 1)}
-								clinicalAutonomy
-							>
-								Повторить
-							</DenteButton>
-						</div>
-					)}
-					{feedbackMsg && (
-						<div
-							className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
-								feedbackMsg.startsWith("Ошибка")
-									? "bg-[var(--danger-soft)] border-[var(--danger)]/30 text-[var(--danger)]"
-									: "bg-[var(--primary)]/15 border-[var(--primary)]/30 text-[var(--primary)]"
-							}`}
-							role="alert"
-						>
-							<div className="flex items-center gap-2">
-								{feedbackMsg.startsWith("Ошибка") ? (
-									<X className="w-4 h-4 shrink-0" />
-								) : (
-									<Check className="w-4 h-4 shrink-0" />
-								)}
-								<span>{feedbackMsg}</span>
-							</div>
-							{feedbackMsg.startsWith("Ошибка") && (
-								<DenteButton
-									variant="destructive"
-									size="sm"
-									onClick={() => void handleCommitPayout()}
-									clinicalAutonomy
-								>
-									Повторить
-								</DenteButton>
-							)}
-						</div>
-					)}
-
-					{activeTab === "summary" && (
-						<div className="flex flex-col gap-4">
-							<div className="payroll-studio-kpi-grid">
-								<div className="payroll-studio-kpi-card">
-									<span className="payroll-studio-kpi-label">Выручка клиники (касса)</span>
-									<span className="payroll-studio-kpi-value">
-										<DenteMoney kopecks={clinicTotals.gross} size="md" align="left" />
-									</span>
-								</div>
-								<div className="payroll-studio-kpi-card">
-									<span className="payroll-studio-kpi-label">Затраты на ЗТЛ</span>
-									<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
-										<span>−</span>
-										<DenteMoney kopecks={clinicTotals.lab} size="md" emphasize="debt" align="left" />
-									</span>
-								</div>
-								<div className="payroll-studio-kpi-card">
-									<span className="payroll-studio-kpi-label">Материалы</span>
-									<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
-										<span>−</span>
-										<DenteMoney kopecks={clinicTotals.materials} size="md" emphasize="debt" align="left" />
-									</span>
-								</div>
-								<div className="payroll-studio-kpi-card">
-									<span className="payroll-studio-kpi-label">Чистая база (Net Base)</span>
-									<span className="payroll-studio-kpi-value">
-										<DenteMoney kopecks={clinicTotals.netBase} size="md" align="left" />
-									</span>
-								</div>
-								<div className="payroll-studio-kpi-card">
-									<span className="payroll-studio-kpi-label">НДФЛ (13%)</span>
-									<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
-										<span>−</span>
-										<DenteMoney kopecks={clinicTotals.ndfl} size="md" emphasize="debt" align="left" />
-									</span>
-								</div>
-								<div className="payroll-studio-kpi-card bg-[var(--primary)]/10 border-[var(--primary)]/30">
-									<span className="payroll-studio-kpi-label text-[var(--primary)]">
-										Фонд выплат врачам
-									</span>
-									<span className="payroll-studio-kpi-value text-[var(--primary)]">
-										<DenteMoney
-											kopecks={clinicTotals.payout}
-											size="md"
-											emphasize="positive"
-											align="left"
-											className="text-[var(--primary)]"
-										/>
-									</span>
-								</div>
-							</div>
-
-							<PayrollSummaryTable
-								rows={allDoctorsSummaries}
-								hasOrders={effectiveOrders.length > 0}
-								onSelectDoctorDetails={(docId) => {
-									setSelectedDoctorId(docId);
-									setActiveTab("details");
-								}}
-							/>
-
-							{assistantRows.length > 0 && (
-								<div className="space-y-2 pt-2 border-t border-[var(--line)]">
-									<h3 className="text-xs font-semibold text-[var(--ink)]">
-										Ведомость ассистентов за период
-									</h3>
-									<AssistantPayrollTable assistantRows={assistantRows} loading={false} />
-								</div>
-							)}
-						</div>
-					)}
-
-					{activeTab === "details" &&
-						(selectedDoctor ? (
-							<DoctorPayrollTabPanel
-								key={selectedDoctor.id}
-								doctor={selectedDoctor}
-								doctors={doctors}
-								onSelectDoctor={(docId) => setSelectedDoctorId(docId)}
-								effectiveOrders={effectiveOrders}
-								periodDates={periodDates}
-								clinicName={clinicName}
-								isRkoPaid={payoutStatus === "paid_rko"}
-								apiSummary={(() => {
-									const summaryEntry = selectedDoctor ? apiDoctorSummaries[selectedDoctor.id] : undefined;
-									return selectedDoctor && summaryEntry
-										? buildFullDoctorSummary(summaryEntry, selectedDoctor, payoutStatus)
-										: undefined;
-								})()}
-								isDemo={isDemo}
-								rub={rub}
-								allDoctorsSummaries={allDoctorsSummaries}
-								identSalaryModel={identSalaryModel}
-								onChangeIdentSalaryModel={setIdentSalaryModel}
-								cashAdvancePolicy={cashAdvancePolicy}
-								onChangeCashAdvancePolicy={setCashAdvancePolicy}
-								onSummaryCalculated={(s, adv, pct) => {
-									setActiveTabDoctorSummary(s);
-									setActiveTabAdvanceRub(adv);
-									setActiveTabCustomPercent(pct);
-								}}
-							/>
-						) : (
-							<div className="text-xs text-[var(--ink-muted)] py-4 text-center">
-								Врачи не зарегистрированы
-							</div>
-						))}
-
-					{activeTab === "closed_periods" && (
-						<div className="flex flex-col gap-4">
-							<div className="text-xs font-bold text-[var(--ink-muted)]">
-								Архив закрытых расчетных периодов и кассовых чеков
-							</div>
-							<PayrollClosedPeriodsTable
-								periods={effectiveClosedPeriods}
-								onPrintPayslip={() => handlePrintPayslip()}
-							/>
-						</div>
-					)}
-				</div>
-
-				<div className="payroll-studio-footer">
-					<div className="text-xs text-[var(--ink-muted)] flex items-center justify-between sm:justify-start gap-2">
-						<span>Итого к выплате:</span>
-						<span className="text-base font-bold text-[var(--ink)]">
-							<DenteMoney
-								kopecks={activeTab === "summary" ? clinicTotals.payout : effectiveDoctorSummary.payoutKopecks}
-								size="md"
-								align="left"
-							/>
-						</span>
-					</div>
-					<div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
-						<DenteButton
-							variant="primary"
-							size="md"
-							onClick={() => void handleCommitPayout()}
-							clinicalAutonomy
-							className="w-full sm:w-auto"
-							data-testid="payroll-studio-primary-cta"
-							leftIcon={<Check className="w-4 h-4" />}
-						>
-							{isSaving
-								? "Фиксация..."
-								: activeTab === "summary"
-									? "Утвердить ведомости клиники"
-									: "Закрыть расчетный период"}
-						</DenteButton>
-					</div>
-				</div>
+				<DenteButton
+					variant="primary"
+					size="md"
+					onClick={() => void handleCommitPayout()}
+					clinicalAutonomy
+					className="w-full sm:w-auto"
+					data-testid="payroll-studio-primary-cta"
+					leftIcon={<Check className="w-4 h-4" />}
+				>
+					{isSaving
+						? "Фиксация..."
+						: activeTab === "summary"
+							? "Утвердить ведомости клиники"
+							: "Закрыть расчетный период"}
+				</DenteButton>
 			</div>
 		</div>
 	);
 
-	return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleCloseModal}
+			title="Ведомость начисления зарплаты"
+			mobileTitle="Ведомость ЗП"
+			subtitle={`${periodDates.labelRu} • ${clinicName}`}
+			size="studio"
+			mobilePresentation="fullscreen-sheet"
+			testId="doctor-payroll-studio-modal"
+			headerActions={payoutStatusHeaderAction}
+			footer={payrollFooter}
+		>
+			<div className="flex flex-col gap-3 sm:gap-4" data-modal="doctor-payroll">
+				<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-[var(--line)]">
+					<div
+						role="radiogroup"
+						aria-label="Разделы ведомости зарплаты"
+						className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] grid grid-cols-3 sm:inline-flex items-center gap-1 min-w-0"
+					>
+						{(
+							[
+								{
+									value: "summary",
+									label: "Сводная ведомость врачей",
+									shortLabel: "Сводная",
+									icon: <Users className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />,
+									testId: "payroll-tab-summary",
+								},
+								{
+									value: "details",
+									label: "Детализация по услугам и ЗТЛ",
+									shortLabel: "Услуги",
+									icon: <ListFilter className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />,
+									testId: "payroll-tab-details",
+								},
+								{
+									value: "closed_periods",
+									label: "Закрытые периоды и выплаты",
+									shortLabel: "Архив",
+									icon: <History className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />,
+									testId: "payroll-tab-closed-periods",
+								},
+							] as const
+						).map((tab) => {
+							const isActive = activeTab === tab.value;
+							return (
+								<DenteButton
+									key={tab.value}
+									type="button"
+									role="radio"
+									aria-checked={isActive}
+									data-testid={tab.testId}
+									variant={isActive ? "secondary" : "ghost"}
+									size="sm"
+									onClick={() => setActiveTab(tab.value)}
+									className={`justify-center max-md:px-1.5 max-md:text-xs ${
+										isActive ? "font-semibold text-[var(--ink)] shadow-xs" : ""
+									}`}
+								>
+									{tab.icon}
+									<span className="hidden sm:inline">{tab.label}</span>
+									<span className="sm:hidden">{tab.shortLabel}</span>
+								</DenteButton>
+							);
+						})}
+					</div>
+
+					<div
+						role="radiogroup"
+						aria-label="Период ведомости"
+						className="hidden sm:inline-flex items-center gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] shrink-0"
+					>
+						{(
+							[
+								{ value: "shift", label: "Смена" },
+								{ value: "current_month", label: "Месяц" },
+								{ value: "previous_month", label: "Прошлый" },
+							] as const
+						).map((preset) => {
+							const isActive = periodPreset === preset.value;
+							return (
+								<DenteButton
+									key={preset.value}
+									type="button"
+									role="radio"
+									aria-checked={isActive}
+									variant={isActive ? "secondary" : "ghost"}
+									size="sm"
+									onClick={() => setPeriodPreset(preset.value)}
+									className={isActive ? "font-semibold text-[var(--ink)] shadow-xs" : ""}
+								>
+									{preset.label}
+								</DenteButton>
+							);
+						})}
+					</div>
+					<div className="w-full sm:hidden">
+						<DenteSelect
+							options={[
+								{ value: "shift", label: "Период: Смена" },
+								{ value: "current_month", label: "Период: Текущий месяц" },
+								{ value: "previous_month", label: "Период: Прошлый месяц" },
+							]}
+							value={periodPreset}
+							onChange={(v) => {
+								if (v === "shift" || v === "current_month" || v === "previous_month") {
+									setPeriodPreset(v);
+								}
+							}}
+							ariaLabel="Период ведомости"
+						/>
+					</div>
+				</div>
+				{loadErrorMsg && (
+					<div
+						className="p-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 bg-[var(--danger-soft)] border-[var(--danger)]/30 text-[var(--danger)]"
+						role="alert"
+					>
+						<div className="flex items-center gap-2">
+							<X className="w-4 h-4 shrink-0" />
+							<span>{loadErrorMsg}</span>
+						</div>
+						<DenteButton
+							variant="destructive"
+							size="sm"
+							onClick={() => setReloadNonce((n) => n + 1)}
+							clinicalAutonomy
+						>
+							Повторить
+						</DenteButton>
+					</div>
+				)}
+				{feedbackMsg && (
+					<div
+						className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+							feedbackMsg.startsWith("Ошибка")
+								? "bg-[var(--danger-soft)] border-[var(--danger)]/30 text-[var(--danger)]"
+								: "bg-[var(--primary)]/15 border-[var(--primary)]/30 text-[var(--primary)]"
+						}`}
+						role="alert"
+					>
+						<div className="flex items-center gap-2">
+							{feedbackMsg.startsWith("Ошибка") ? (
+								<X className="w-4 h-4 shrink-0" />
+							) : (
+								<Check className="w-4 h-4 shrink-0" />
+							)}
+							<span>{feedbackMsg}</span>
+						</div>
+						{feedbackMsg.startsWith("Ошибка") && (
+							<DenteButton
+								variant="destructive"
+								size="sm"
+								onClick={() => void handleCommitPayout()}
+								clinicalAutonomy
+							>
+								Повторить
+							</DenteButton>
+						)}
+					</div>
+				)}
+
+				{activeTab === "summary" && (
+					<div className="flex flex-col gap-4">
+						<div className="payroll-studio-kpi-grid">
+							<div className="payroll-studio-kpi-card">
+								<span className="payroll-studio-kpi-label">Выручка клиники (касса)</span>
+								<span className="payroll-studio-kpi-value">
+									<DenteMoney kopecks={clinicTotals.gross} size="md" align="left" />
+								</span>
+							</div>
+							<div className="payroll-studio-kpi-card">
+								<span className="payroll-studio-kpi-label">Затраты на ЗТЛ</span>
+								<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
+									<span>−</span>
+									<DenteMoney kopecks={clinicTotals.lab} size="md" emphasize="debt" align="left" />
+								</span>
+							</div>
+							<div className="payroll-studio-kpi-card">
+								<span className="payroll-studio-kpi-label">Материалы</span>
+								<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
+									<span>−</span>
+									<DenteMoney kopecks={clinicTotals.materials} size="md" emphasize="debt" align="left" />
+								</span>
+							</div>
+							<div className="payroll-studio-kpi-card">
+								<span className="payroll-studio-kpi-label">Чистая база</span>
+								<span className="payroll-studio-kpi-value">
+									<DenteMoney kopecks={clinicTotals.netBase} size="md" align="left" />
+								</span>
+							</div>
+							<div className="payroll-studio-kpi-card">
+								<span className="payroll-studio-kpi-label">НДФЛ (13%)</span>
+								<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
+									<span>−</span>
+									<DenteMoney kopecks={clinicTotals.ndfl} size="md" emphasize="debt" align="left" />
+								</span>
+							</div>
+							<div className="payroll-studio-kpi-card bg-[var(--primary)]/10 border-[var(--primary)]/30">
+								<span className="payroll-studio-kpi-label text-[var(--primary)]">
+									Фонд выплат врачам
+								</span>
+								<span className="payroll-studio-kpi-value text-[var(--primary)]">
+									<DenteMoney
+										kopecks={clinicTotals.payout}
+										size="md"
+										emphasize="positive"
+										align="left"
+										className="text-[var(--primary)]"
+									/>
+								</span>
+							</div>
+						</div>
+
+						<PayrollSummaryTable
+							rows={allDoctorsSummaries}
+							hasOrders={effectiveOrders.length > 0}
+							onSelectDoctorDetails={(docId) => {
+								setSelectedDoctorId(docId);
+								setActiveTab("details");
+							}}
+						/>
+
+						{assistantRows.length > 0 && (
+							<div className="space-y-2 pt-2 border-t border-[var(--line)]">
+								<h3 className="text-xs font-semibold text-[var(--ink)]">
+									Ведомость ассистентов за период
+								</h3>
+								<AssistantPayrollTable assistantRows={assistantRows} loading={false} />
+							</div>
+						)}
+					</div>
+				)}
+
+				{activeTab === "details" &&
+					(selectedDoctor ? (
+						<DoctorPayrollTabPanel
+							key={selectedDoctor.id}
+							doctor={selectedDoctor}
+							doctors={doctors}
+							onSelectDoctor={(docId) => setSelectedDoctorId(docId)}
+							effectiveOrders={effectiveOrders}
+							periodDates={periodDates}
+							clinicName={clinicName}
+							isRkoPaid={payoutStatus === "paid_rko"}
+							apiSummary={(() => {
+								const summaryEntry = selectedDoctor ? apiDoctorSummaries[selectedDoctor.id] : undefined;
+								return selectedDoctor && summaryEntry
+									? buildFullDoctorSummary(summaryEntry, selectedDoctor, payoutStatus)
+									: undefined;
+							})()}
+							isDemo={isDemo}
+							rub={rub}
+							allDoctorsSummaries={allDoctorsSummaries}
+							identSalaryModel={identSalaryModel}
+							onChangeIdentSalaryModel={setIdentSalaryModel}
+							cashAdvancePolicy={cashAdvancePolicy}
+							onChangeCashAdvancePolicy={setCashAdvancePolicy}
+							onSummaryCalculated={(s, adv, pct) => {
+								setActiveTabDoctorSummary(s);
+								setActiveTabAdvanceRub(adv);
+								setActiveTabCustomPercent(pct);
+							}}
+						/>
+					) : (
+						<div className="text-xs text-[var(--ink-muted)] py-4 text-center">
+							Врачи не зарегистрированы
+						</div>
+					))}
+
+				{activeTab === "closed_periods" && (
+					<div className="flex flex-col gap-4">
+						<div className="text-xs font-bold text-[var(--ink-muted)]">
+							Архив закрытых расчетных периодов и кассовых чеков
+						</div>
+						<PayrollClosedPeriodsTable
+							periods={effectiveClosedPeriods}
+							onPrintPayslip={() => handlePrintPayslip()}
+						/>
+					</div>
+				)}
+			</div>
+		</ResponsiveModalSurface>
+	);
 };
 
 export default DoctorPayrollStudioModal;

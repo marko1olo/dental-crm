@@ -12,26 +12,26 @@
 }
 
 .perio-primary-cta-btn {
-	background-color: var(--primary) !important;
-	color: #ffffff !important;
+	background-color: var(--primary);
+	color: #ffffff;
 }
 
 .perio-primary-cta-btn:hover {
-	background-color: var(--primary-strong, var(--primary-hover)) !important;
+	background-color: var(--primary-strong, var(--primary-hover));
 }
 
 .perio-primary-cta-btn svg,
 .perio-primary-cta-btn span {
-	color: #ffffff !important;
+	color: #ffffff;
 }
 
 @media (max-width: 768px) {
 	.perio-desktop-primary-cta {
-		display: none !important;
+		display: none;
 	}
 
 	.perio-mobile-floating-bar {
-		display: flex !important;
+		display: flex;
 		padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
 	}
 
@@ -51,9 +51,9 @@
 }
 
 body:has([data-testid="perio-chart-modal"]) .copilot-trigger-btn {
-	opacity: 0 !important;
-	pointer-events: none !important;
-	visibility: hidden !important;
+	opacity: 0;
+	pointer-events: none;
+	visibility: hidden;
 }
 
 /* ==========================================================================

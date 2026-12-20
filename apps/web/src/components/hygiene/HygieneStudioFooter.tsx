@@ -24,7 +24,7 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 	isSubmitting,
 }) => {
 	return (
-		<div className="p-2.5 sm:p-4 border-t border-[var(--line)] bg-[var(--paper)] shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
+		<div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
 			<div className="flex items-center gap-2 order-2 sm:order-1 w-full sm:w-auto">
 				<DenteButton
 					type="button"
@@ -32,41 +32,48 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 					size="md"
 					data-testid="hygiene-print-memo-btn"
 					onClick={handlePrint}
-					className="flex-1 sm:flex-none px-3.5 rounded-lg text-xs bg-[var(--paper-soft)] hover:bg-[var(--paper)] min-h-[44px] shadow-xs"
+					className="flex-1 sm:flex-none px-3.5 rounded-lg text-xs min-h-[44px] sm:min-h-[36px] shadow-xs"
 				>
 					Печать памятки А4
 				</DenteButton>
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="md"
-					data-testid="hygiene-copy-memo-btn"
-					onClick={handleCopyMemo}
-					className="!hidden sm:!inline-flex px-3.5 rounded-lg text-xs bg-[var(--paper-soft)] hover:bg-[var(--paper)] min-h-[44px] shadow-xs"
-				>
-					Копировать текст
-				</DenteButton>
-				<DenteButton
-					type="button"
-					variant="ghost"
-					size="md"
-					onClick={onClose}
-					className="flex-1 sm:!hidden px-3.5 rounded-lg text-xs border border-[var(--line)] min-h-[44px]"
-				>
-					Отмена
-				</DenteButton>
+				<div className="hidden sm:inline-flex">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						data-testid="hygiene-copy-memo-btn"
+						onClick={handleCopyMemo}
+						className="px-3.5 rounded-lg text-xs min-h-[36px] shadow-xs"
+					>
+						Копировать текст
+					</DenteButton>
+				</div>
+				<div className="flex-1 sm:hidden">
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="md"
+						fullWidth
+						onClick={onClose}
+						className="px-3.5 rounded-xl text-xs border border-[var(--line)] min-h-[44px]"
+					>
+						Отмена
+					</DenteButton>
+				</div>
 			</div>
 
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 order-1 sm:order-2 w-full sm:w-auto">
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="md"
-					onClick={onClose}
-					className="!hidden sm:!inline-flex px-4 rounded-lg text-xs min-h-[44px] shadow-xs"
-				>
-					Отмена
-				</DenteButton>
+				<div className="hidden sm:inline-flex">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						onClick={onClose}
+						className="px-4 rounded-lg text-xs min-h-[36px] shadow-xs"
+					>
+						Отмена
+					</DenteButton>
+				</div>
 
 				{/* Primary CTA (Exactly ONE, color #0d9488, NEVER disabled, full width on mobile) */}
 				<DenteButton

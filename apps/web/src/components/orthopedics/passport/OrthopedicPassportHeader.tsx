@@ -43,7 +43,7 @@ export function OrthopedicPassportHeader({
 				<div className="text-left sm:text-right text-xs shrink-0 font-mono text-[var(--ink-muted)] border border-[var(--line)] rounded-lg p-2 bg-[var(--paper-soft)] flex flex-col justify-between">
 					<div>Дата выдачи: <strong className="text-[var(--ink)]">{issueDate}</strong></div>
 					<div>Статус: <strong className="text-[var(--primary)]">Постоянная фиксация</strong></div>
-					<div className="text-[10px] text-[var(--ink-muted)] mt-0.5">LOT: <strong className="font-mono text-[var(--ink)]">{batchLot}</strong></div>
+					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">LOT: <strong className="font-mono text-[var(--ink)]">{batchLot}</strong></div>
 				</div>
 				<div
 					className="w-[68px] h-[68px] p-1 bg-white dark:bg-white border border-[var(--line)] rounded-lg flex flex-col items-center justify-center shrink-0 shadow-2xs"

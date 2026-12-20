@@ -249,8 +249,17 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				"Must feature rounded-t-[24px] for mobile bottom sheet",
 			);
 			assert.ok(
-				html.includes("data-testid=\"hygiene-drag-handle\""),
-				"Must feature mobile drag handle",
+				html.includes('data-dente-modal-surface="true"'),
+				"Must render via canonical ResponsiveModalSurface",
+			);
+			assert.ok(
+				html.includes('data-testid="hygiene-studio-modal-close-btn"'),
+				"Must render single canonical close button",
+			);
+			assert.equal(
+				html.includes("animate-pulse"),
+				false,
+				"Must not include decorative animate-pulse noise",
 			);
 			assert.ok(
 				html.includes("w-9 h-1.5"),

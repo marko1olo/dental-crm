@@ -33,8 +33,11 @@ describe("DoctorPayroll & Timesheet — Anti-Matryoshka, Tokens & Live UI (6G SU
 
 			const dialogMatches = html.match(/role="dialog"/g) ?? [];
 			assert.equal(dialogMatches.length, 1, "Anti-matryoshka: exactly 1 dialog layer rendered");
-			const overlayMatches = html.match(/payroll-studio-overlay/g) ?? [];
-			assert.equal(overlayMatches.length, 1, "Must render exactly 1 payroll-studio-overlay");
+			const backdropMatches = html.match(/dente-modal-backdrop/g) ?? [];
+			assert.equal(backdropMatches.length, 1, "Must render exactly 1 dente-modal-backdrop");
+			const surfaceMatches = html.match(/data-dente-modal-surface="true"/g) ?? [];
+			assert.equal(surfaceMatches.length, 1, "Must render exactly 1 ResponsiveModalSurface");
+			assert.ok(html.includes('data-testid="doctor-payroll-studio-modal-close-btn"'), "Must render single canonical close button");
 			assert.equal(CARTOON_EMOJI_RE.test(html), false, "Rendered UI must contain zero cartoon emojis");
 			assert.ok(html.includes("bg-[var(--primary)]"));
 		} finally {

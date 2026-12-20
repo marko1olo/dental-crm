@@ -447,15 +447,7 @@ export function usePerioStudioState({
 		);
 	}, [initialTeeth]);
 
-	// Escape key dismissal for modal mode
-	useEffect(() => {
-		if (!isOpen || !isModal) return;
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") { e.stopPropagation(); handleClose(); }
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, isModal, handleClose]);
+	// Escape dismissal for modal mode is managed by ResponsiveModalSurface (useOverlayEscapeStack)
 
 	// Debounced Draft Autosave (Мандат 8e / DEF-PERIO-03) — сохранение с дебаунсом 600мс строго для гидратированного пациента
 	useEffect(() => {

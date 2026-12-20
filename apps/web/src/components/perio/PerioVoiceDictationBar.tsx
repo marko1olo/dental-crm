@@ -296,7 +296,7 @@ export const PerioVoiceDictationBar: React.FC<PerioVoiceDictationBarProps> = ({
 	return (
 		<section
 			data-testid="perio-voice-dictation-bar"
-			className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 space-y-2"
+			className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2.5 sm:p-3 space-y-1.5 sm:space-y-2"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">

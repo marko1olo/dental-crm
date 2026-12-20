@@ -141,19 +141,25 @@ describe("Канонический SSOT пародонтологии и эксп
 	it("7. Apple HIG: На смартфонах рендерится Bottom Sheet хэндл и плавающая нижняя плашка", () => {
 		const html = renderToString(<PerioStudioModal isModal={true} patientName="Тестовый Пациент" />);
 
-		assert.ok(html.includes("w-9 h-1 rounded-full bg-[var(--line)] mx-auto"), "Должен быть тактильный drag handle 36x5px");
+		assert.ok(html.includes('data-dente-modal-surface="true"'), "Модальный режим должен использовать ResponsiveModalSurface");
+		assert.ok(html.includes('data-testid="perio-chart-modal-close-btn"'), "Должна быть ровно одна кнопка закрытия [X] в шапке");
+		assert.ok(html.includes("w-9 h-1.5 rounded-full"), "Должен быть тактильный drag handle 36x6px");
 		assert.ok(html.includes("perio-mobile-floating-bar"), "Должна быть плавающая нижняя плашка Natural Thumb Zone");
 		assert.ok(html.includes("rounded-t-[24px]"), "Верхние углы шторки закруглены на 24px");
 		assert.ok(html.includes("min-h-[44px]"), "Сенсорная область кнопок >= 44px");
 	});
 
 	it("8. Канонические фасады делегируют в PerioStudioModal без регрессий", () => {
-		const chartHtml = renderToString(<PerioStudioModal patientName="Тест Фасада" />);
+		const chartHtml = renderToString(<PerioStudioModal isModal={false} onClose={() => {}} patientName="Тест Фасада" />);
 		assert.ok(chartHtml.includes("data-testid=\"interactive-periodontogram\""));
 		assert.ok(chartHtml.includes("Тест Фасада"));
+		assert.equal(chartHtml.includes("dente-modal-backdrop"), false, "Встроенный режим isModal=false не должен рисовать модальный бэкдроп");
+		assert.equal(chartHtml.includes("overflow-hidden"), false, "Встроенный режим isModal=false не должен обрезаться по высоте overflow-hidden");
+		assert.ok(chartHtml.includes("Свернуть перио-карту"), "Встроенный режим сохраняет кнопку сворачивания");
 
 		const workspaceHtml = renderToString(<PerioStudioModal isModal={true} patientName="Тест Воркспейса" />);
 		assert.ok(workspaceHtml.includes("data-testid=\"interactive-periodontogram\""));
+		assert.ok(workspaceHtml.includes('data-testid="perio-chart-modal"'));
 	});
 
 	it("9. Безупречная чистота: Ноль чужих брендов и ноль эмодзи", () => {

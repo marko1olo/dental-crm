@@ -7,6 +7,7 @@ import {
 	type PayrollServiceOrder,
 } from "./payrollCatalogData";
 import { DentePrintEngine } from "../print/DentePrintEngine";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import {
 	basisPointsFromPercent,
 	computeEffectiveDoctorBaseAfterRefund,
@@ -115,16 +116,12 @@ export function printDoctorPayslip(
 	});
 }
 
-export function copyPayslipToClipboard(
+export async function copyPayslipToClipboard(
 	calc: DoctorPayrollCalculation,
 	doctor: PayrollDoctorProfile,
 	clinicName: string
-): boolean {
-	if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-		navigator.clipboard.writeText(generateDoctorPayslipMessengerText(calc, doctor, clinicName));
-		return true;
-	}
-	return false;
+): Promise<boolean> {
+	return copyToClinicClipboard(generateDoctorPayslipMessengerText(calc, doctor, clinicName));
 }
 
 export function calculateOrderNetAndFee(
