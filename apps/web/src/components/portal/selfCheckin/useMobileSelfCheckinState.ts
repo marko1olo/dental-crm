@@ -11,8 +11,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { generateQrCodeSvg } from "@dental/shared/fiscal/qrGenerator";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { submitPortalSelfCheckinApi } from "../../../services/portalApi";
+import { useAppStore } from "../../../store/appStore";
 import {
 	type StatutoryConsentItem,
 	DEFAULT_CONSENTS,
@@ -202,8 +204,15 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		for (let i = 0; i < raw.length; i++) {
 			hash = (hash * 31 + raw.charCodeAt(i)) & 0x7fffffff;
 		}
+		const storeTz = useAppStore.getState();
+		const rawTz =
+			storeTz.clinicProfileDraft?.timezone ?? storeTz.dashboard?.clinicSettings?.profile?.timezone;
+		const clinicTz =
+			typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
+				? rawTz.trim()
+				: DEFAULT_CLINIC_TIMEZONE;
 		const suffix = ((hash % 9000) + 1000).toString();
-		return `CK-${new Date().getFullYear()}-${suffix}`;
+		return `CK-${getClinicWallClockParts(new Date(), clinicTz).year}-${suffix}`;
 	}, [effectivePatientName, effectiveAppointmentTime]);
 
 	const checkinQrPayload = useMemo(() => {

@@ -7,8 +7,10 @@
  * - Каталог клинических кейсов «До / После» (виниры, отбеливание, имплантация)
  */
 
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { PatientAppointment } from "./patientCabinetEngine.js";
+import { getPortalClinicTodayYmd, resolvePortalClinicTimeZone } from "./patientCabinetEngine.js";
 
 // ============================================================================
 // MOBILE APPOINTMENT UTILITIES (iCALENDAR .ICS & YANDEX MAPS ROUTING)
@@ -22,11 +24,14 @@ export function generateIcsCalendarFile(
 	clinicAddress = "",
 	clinicPhone = "",
 ): { fileName: string; icsContent: string } {
-	const dateParts = (appointment.dateIso || "2026-08-28").split("-");
+	const clinicTz = resolvePortalClinicTimeZone();
+	const fallbackTodayParts = getClinicWallClockParts(new Date(), clinicTz);
+	const todayIso = getPortalClinicTodayYmd(clinicTz);
+	const dateParts = (appointment.dateIso || todayIso).split("-");
 	const timeParts = (appointment.timeRu || "14:30").split(":");
-	const year = parseInt(dateParts[0] || "2026", 10);
-	const month = parseInt(dateParts[1] || "08", 10);
-	const day = parseInt(dateParts[2] || "28", 10);
+	const year = parseInt(dateParts[0] || String(fallbackTodayParts.year), 10);
+	const month = parseInt(dateParts[1] || String(fallbackTodayParts.month).padStart(2, "0"), 10);
+	const day = parseInt(dateParts[2] || String(fallbackTodayParts.day).padStart(2, "0"), 10);
 	const hour = parseInt(timeParts[0] || "14", 10);
 	const minute = parseInt(timeParts[1] || "30", 10);
 

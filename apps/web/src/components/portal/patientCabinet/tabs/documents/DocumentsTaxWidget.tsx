@@ -2,7 +2,11 @@ import React from "react";
 import { ReceiptText } from "lucide-react";
 import { DenteSegmented } from "../../../../ui/DenteSegmented";
 import type { PatientPersonalCabinetData, PatientTaxDeductionCalculation } from "../../patientCabinetEngine";
-import { generatePatientTaxCertificate1151156, openPrintWindow } from "../../patientCabinetEngine";
+import {
+	generatePatientTaxCertificate1151156,
+	getPortalClinicYear,
+	openPrintWindow,
+} from "../../patientCabinetEngine";
 import { DocumentsTaxSteps } from "./DocumentsTaxSteps";
 import { DocumentsTaxStatBoxes } from "./DocumentsTaxStatBoxes";
 
@@ -25,7 +29,7 @@ export const DocumentsTaxWidget: React.FC<DocumentsTaxWidgetProps> = ({
 	onDownloadTaxCertificateDirect,
 	onShowToast,
 }) => {
-	const currentYear = new Date().getFullYear();
+	const currentYear = getPortalClinicYear(data.clinicInfo?.timezone);
 	const availableTaxYears = [currentYear, currentYear - 1, currentYear - 2];
 
 	const handlePrint = () => {

@@ -64,8 +64,7 @@ export function generateSbpQrPayload(
 			})();
 	const qrSvg = generateQrCodeSvg(sbpNspkPayloadString, { size: 180 });
 
-	const expiresDate = new Date();
-	expiresDate.setHours(expiresDate.getHours() + 72);
+	const expiresDate = new Date(Date.now() + 72 * 3_600_000);
 
 	return {
 		qrId,

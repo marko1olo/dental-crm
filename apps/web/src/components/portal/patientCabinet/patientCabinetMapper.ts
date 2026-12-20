@@ -2,6 +2,11 @@ import { kopecksMul, kopecksSub, kopecksToRubles, rublesToKopecks, toExactKopeck
 import type { Kopecks } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	formatPortalCalendarDate,
+	getPortalClinicTodayYmd,
+	resolvePortalClinicTimeZone,
+} from "./engine/patientCabinetFormatters";
 import type {
 	ConsentSignatureAudit,
 	GeneratedDocumentSummary,
@@ -245,6 +250,8 @@ export function mapServerPortalMeToCabinetData(
 	const documents = Array.isArray(payload.documents) ? payload.documents : [];
 	const rawScans = Array.isArray(payload.scans) ? payload.scans : [];
 	const clinicInfo = payload.clinicInfo;
+	const clinicTimeZone = resolvePortalClinicTimeZone(clinicInfo?.timezone);
+	const todayYmd = getPortalClinicTodayYmd(clinicTimeZone);
 	const resolvedClinicName = clinicInfo?.legalName || clinicInfo?.nameRu || "Стоматологическая клиника";
 	const resolvedClinicAddress = clinicInfo?.address || "";
 
@@ -252,7 +259,7 @@ export function mapServerPortalMeToCabinetData(
 	const mappedScans: PatientDiagnosticScan[] = rawScans.map((s, index) => {
 		const capDate = parseDateSafe(Reflect.get(s, "capturedAt"));
 		const dateRu = !Number.isNaN(capDate.getTime())
-			? capDate.toLocaleDateString("ru-RU")
+			? capDate.toLocaleDateString("ru-RU", { timeZone: clinicTimeZone })
 			: "Недавно";
 		const rawMod = (getStr(s, "modality", "kind") || "rvg").toLowerCase();
 		const modality: "rvg" | "optg" | "cbct" | "trg" =
@@ -291,10 +298,10 @@ export function mapServerPortalMeToCabinetData(
 			const rawDate = Reflect.get(apt, "startsAt") || Reflect.get(apt, "date");
 			const aDate = parseDateSafe(rawDate);
 			const dateIso = !Number.isNaN(aDate.getTime())
-				? aDate.toISOString().slice(0, 10)
-				: new Date().toISOString().slice(0, 10);
+				? formatPortalCalendarDate(aDate, clinicTimeZone)
+				: todayYmd;
 			const timeRu = !Number.isNaN(aDate.getTime())
-				? aDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
+				? aDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: clinicTimeZone })
 				: "12:00";
 			const isPast = aDate < new Date();
 			const aptStatus = Reflect.get(apt, "status");
@@ -338,9 +345,11 @@ export function mapServerPortalMeToCabinetData(
 		appointments = visits.map((v, index) => {
 			const rawDate = Reflect.get(v, "visitDate") || Reflect.get(v, "createdAt");
 			const vDate = parseDateSafe(rawDate);
-			const dateIso = !Number.isNaN(vDate.getTime()) ? vDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+			const dateIso = !Number.isNaN(vDate.getTime())
+				? formatPortalCalendarDate(vDate, clinicTimeZone)
+				: todayYmd;
 			const timeRu = !Number.isNaN(vDate.getTime())
-				? vDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
+				? vDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: clinicTimeZone })
 				: "12:00";
 			const isPast = vDate < new Date();
 			const vStatus = getRawStr(v, "status");
@@ -390,7 +399,9 @@ export function mapServerPortalMeToCabinetData(
 			: firstKopecks(kopecksFromField(inv.paidAmountKopecks), kopecksFromRublesField(inv.paidAmountRub));
 		const remainingKop = remainingKopecks(totalKop, paidKop);
 		const cDate = parseDateSafe(Reflect.get(inv, "createdAt"));
-		const dateIso = !Number.isNaN(cDate.getTime()) ? cDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+		const dateIso = !Number.isNaN(cDate.getTime())
+			? formatPortalCalendarDate(cDate, clinicTimeZone)
+			: todayYmd;
 		const rawMethod = typeof inv.paymentMethod === "string" ? inv.paymentMethod : "";
 		const paymentMethod: PatientInvoiceItem["paymentMethod"] = isPaid
 			? rawMethod === "card_online" || rawMethod === "pos_terminal" || rawMethod === "cash"
@@ -473,7 +484,9 @@ export function mapServerPortalMeToCabinetData(
 			planNumber: getStr(pl, "planNumber") || `ПЛ-${String(pl.id || index).slice(0, 6).toUpperCase()}`,
 			titleRu: getStr(pl, "title", "titleRu") || "План комплексного лечения",
 			curatingDoctor: getStr(pl, "curatingDoctor") || getStr(adminProfile, "curatorFullName") || "Лечащий врач",
-			createdAtIso: !Number.isNaN(plDate.getTime()) ? plDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+			createdAtIso: !Number.isNaN(plDate.getTime())
+				? formatPortalCalendarDate(plDate, clinicTimeZone)
+				: todayYmd,
 			totalCostRub: kopecksToRubles(totalKop),
 			paidCostRub: kopecksToRubles(paidKop),
 			remainingDueRub: kopecksToRubles(remainingKop),
@@ -505,8 +518,8 @@ export function mapServerPortalMeToCabinetData(
 		const rawDate = Reflect.get(doc, "issuedAt") || Reflect.get(doc, "createdAt");
 		const dDate = parseDateSafe(rawDate);
 		const dateIso = !Number.isNaN(dDate.getTime())
-			? dDate.toISOString().slice(0, 10)
-			: new Date().toISOString().slice(0, 10);
+			? formatPortalCalendarDate(dDate, clinicTimeZone)
+			: todayYmd;
 		const id = getStr(doc, "id") || `doc-${index}`;
 
 		return {
@@ -540,7 +553,7 @@ export function mapServerPortalMeToCabinetData(
 				dosageRu: getStr(rx, "dosageRu", "dosage") || "",
 				instructionRu: getStr(rx, "instructionRu", "instructions") || "По назначению врача",
 				durationRu: getStr(rx, "durationRu", "duration") || "5–7 дней",
-				dateIso: getStr(rx, "dateIso") || new Date().toISOString().slice(0, 10),
+				dateIso: getStr(rx, "dateIso") || todayYmd,
 				doctorName:
 					getStr(rx, "doctorName") || getStr(adminProfile, "curatorFullName") || "Лечащий врач",
 				validityDays: rx.validityDays ? Number(rx.validityDays) : 60,
@@ -572,9 +585,9 @@ export function mapServerPortalMeToCabinetData(
 					instructionRu:
 						pmo.dosageAndAdministrationRu || "Принимать по назначению врача",
 					durationRu: pmo.treatmentDurationRu || "По схеме",
-					dateIso:
-						issuedAtStr?.slice(0, 10) ||
-						new Date().toISOString().slice(0, 10),
+					dateIso: issuedAtStr
+						? formatPortalCalendarDate(issuedAtStr, clinicTimeZone)
+						: todayYmd,
 					doctorName:
 						pmo.prescribingDoctorFullName ||
 						getStr(adminProfile, "curatorFullName") ||
@@ -605,7 +618,11 @@ export function mapServerPortalMeToCabinetData(
 		fullName: getStr(p, "fullName") || "Пациент клиники",
 		phone: getStr(p, "phone") || "",
 		email: getStr(p, "email"),
-		birthDate: p.birthDate ? String(p.birthDate).slice(0, 10) : undefined,
+		birthDate: p.birthDate
+			? p.birthDate instanceof Date
+				? formatPortalCalendarDate(p.birthDate, clinicTimeZone)
+				: String(p.birthDate).slice(0, 10)
+			: undefined,
 		inn: getStr(p, "inn") || getStr(adminProfile, "taxpayerInn"),
 		cardNumber: getStr(p, "cardNumber") || (p.id ? `КРТ-${String(p.id).slice(0, 6).toUpperCase()}` : "КРТ-001"),
 		curatingDoctor: getStr(adminProfile, "curatorFullName") || (appointments[0]?.doctorName) || "Лечащий врач",

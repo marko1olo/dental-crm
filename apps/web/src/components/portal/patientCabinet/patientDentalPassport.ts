@@ -8,11 +8,17 @@
  */
 
 import { calculatePercentDiscountKopecks, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import type {
 	PatientInvoiceItem,
 	PatientPersonalCabinetData,
 } from "./patientCabinetEngine.js";
-import { formatRussianDateIso } from "./patientCabinetEngine.js";
+import {
+	formatRussianDateIso,
+	getPortalClinicTodayYmd,
+	getPortalClinicYear,
+	resolvePortalClinicTimeZone,
+} from "./patientCabinetEngine.js";
 
 // ============================================================================
 // TAX DEDUCTION 13% (NDFL REFUND) & DENTAL PASSPORT ENGINES
@@ -51,8 +57,9 @@ export interface PatientTaxDeductionCalculation {
 export function calculatePatientTaxDeduction(
 	invoices: readonly PatientInvoiceItem[],
 	targetYear?: number | undefined,
+	clinicTimezone?: string | undefined,
 ): PatientTaxDeductionCalculation {
-	const currentYear = new Date().getFullYear();
+	const currentYear = getPortalClinicYear(clinicTimezone);
 	const year = targetYear || currentYear;
 
 	const paidInvoices = invoices.filter((inv) => {
@@ -230,14 +237,21 @@ export function generatePatientDentalPassport(
 	const entries: PatientDentalPassportEntry[] = [];
 	const seenTeeth = new Set<string>();
 
+	const clinicTz = resolvePortalClinicTimeZone(data.clinicInfo?.timezone);
+	const todayIso = getPortalClinicTodayYmd(clinicTz);
+
 	// 1. Проверяем гарантийные сертификаты
 	if (data.warranties && data.warranties.length > 0) {
 		for (const war of data.warranties) {
 			const dateStr = formatRussianDateIso(war.issueDateIso);
-			const expYear = new Date(war.expirationDateIso).getFullYear();
-			const expMonthName = new Date(war.expirationDateIso).toLocaleDateString("ru-RU", { month: "long" });
+			const expParts = getClinicWallClockParts(war.expirationDateIso, clinicTz);
+			const expYear = expParts.year;
+			const expMonthName = new Date(Date.UTC(expParts.year, expParts.month - 1, 15, 12, 0, 0)).toLocaleDateString("ru-RU", {
+				month: "long",
+				timeZone: clinicTz,
+			});
 			const validUntil = `${expMonthName} ${expYear} г.`;
-			const isWarrantyActive = war.status === "active" && new Date(war.expirationDateIso) > new Date();
+			const isWarrantyActive = war.status === "active" && war.expirationDateIso.slice(0, 10) >= todayIso;
 
 			for (const item of war.items) {
 				const teethList = item.toothFdi.split(",").map((t) => t.trim()).filter(Boolean);

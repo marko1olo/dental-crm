@@ -4,6 +4,7 @@ import {
 	calculateDentalHealthIndex,
 	calculatePatientTaxDeduction,
 	generatePatientDentalPassport,
+	getPortalClinicTodayYmd,
 	type DentalHealthIndexResult,
 	type PatientCabinetSummary,
 	type PatientDentalPassport,
@@ -98,11 +99,11 @@ export function useCabinetCalculatedViews(data: PatientPersonalCabinetData, sele
 				dateIso:
 					(typeof inv.dateIso === "string" && inv.dateIso) ||
 					(typeof inv.issueDateIso === "string" && inv.issueDateIso) ||
-					new Date().toISOString().slice(0, 10),
+					getPortalClinicTodayYmd(data.clinicInfo?.timezone),
 				amountRub: inv.totalAmountRub,
 				taxCode: resolveTaxDeductionCategoryShared(inv.titleRu),
 			}));
-	}, [data.invoices]);
+	}, [data.clinicInfo?.timezone, data.invoices]);
 
 	return { summary, healthIndex, dentalPassport, nextApptCountdown, taxDeduction, careMemo, taxDeductionPayments };
 }

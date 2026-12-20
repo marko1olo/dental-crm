@@ -1,3 +1,41 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+
+export function resolvePortalClinicTimeZone(clinicTimezone?: string | null): string {
+	const candidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
+
+export function getPortalClinicTodayYmd(
+	clinicTimezone?: string | null,
+	now: Date | string | number = new Date(),
+): string {
+	return getClinicTodayYmd(resolvePortalClinicTimeZone(clinicTimezone), now);
+}
+
+export function formatPortalCalendarDate(
+	instant: Date | string | number,
+	clinicTimezone?: string | null,
+): string {
+	if (typeof instant === "string") {
+		const trimmed = instant.trim();
+		if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+	}
+	return formatDateIsoInTimeZone(instant, resolvePortalClinicTimeZone(clinicTimezone));
+}
+
+export function getPortalClinicYear(
+	clinicTimezone?: string | null,
+	now: Date | string | number = new Date(),
+): number {
+	return getClinicWallClockParts(now, resolvePortalClinicTimeZone(clinicTimezone)).year;
+}
+
 export interface CheckupDaysCalculation {
 	readonly daysRemaining: number;
 	readonly isOverdue: boolean;

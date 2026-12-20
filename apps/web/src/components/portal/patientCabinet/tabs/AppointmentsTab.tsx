@@ -34,7 +34,7 @@ import type {
 	PatientAppointment,
 	PatientPersonalCabinetData,
 } from "../patientCabinetEngine";
-import { formatRussianDateIso, formatRubles } from "../patientCabinetEngine";
+import { formatRussianDateIso, formatRubles, getPortalClinicTodayYmd } from "../patientCabinetEngine";
 import { getAppointmentCalendarDates } from "./OverviewTab";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteInput } from "../../../ui/DenteInput";
@@ -100,7 +100,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 	}, [data.appointments, localCancelledIds]);
 
 	const { upcomingAppointments, pastAppointments } = useMemo(() => {
-		const today = new Date().toISOString().slice(0, 10);
+		const today = getPortalClinicTodayYmd(data.clinicInfo?.timezone);
 		const upcoming: PatientAppointment[] = [];
 		const past: PatientAppointment[] = [];
 
@@ -117,7 +117,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 		upcoming.sort((a, b) => a.dateIso.localeCompare(b.dateIso));
 		past.sort((a, b) => b.dateIso.localeCompare(a.dateIso));
 		return { upcomingAppointments: upcoming, pastAppointments: past };
-	}, [allAppointments]);
+	}, [allAppointments, data.clinicInfo?.timezone]);
 
 	const displayedAppointments = useMemo(() => {
 		if (filter === "upcoming") return upcomingAppointments;

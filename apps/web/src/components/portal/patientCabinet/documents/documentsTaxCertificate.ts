@@ -11,11 +11,12 @@ import {
 	fetchPortalTaxCertificateHtmlApi,
 } from "../../../../services/portalApi.js";
 import type { PatientPersonalCabinetData } from "../patientCabinetEngine.js";
+import { getPortalClinicYear } from "../engine/patientCabinetFormatters.js";
 import { downloadHtmlFile } from "./documentsDownloadUtils.js";
 
 export function generatePatientTaxCertificate1151156(
 	data: PatientPersonalCabinetData,
-	taxYear = new Date().getFullYear(),
+	taxYear = getPortalClinicYear(data.clinicInfo?.timezone),
 ): string {
 	const isDemo = isDemoShowcaseMode();
 	const nameParts = data.fullName.trim().split(/\s+/).filter(Boolean);
@@ -116,7 +117,7 @@ export function generatePatientTaxCertificate1151156(
 
 export async function downloadPatientTaxCertificate1151156(
 	data: PatientPersonalCabinetData,
-	taxYear = new Date().getFullYear(),
+	taxYear = getPortalClinicYear(data.clinicInfo?.timezone),
 	tokenOverride?: string | null,
 ): Promise<void> {
 	const sanitizedName = data.fullName.replace(/\s+/g, "_");

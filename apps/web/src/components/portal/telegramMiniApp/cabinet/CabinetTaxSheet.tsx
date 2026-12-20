@@ -8,6 +8,8 @@ import {
 	X,
 } from "lucide-react";
 import { generateQrCodeSvg } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../../store/appStore";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteInput } from "../../../ui/DenteInput";
 import { DenteRadioGroup } from "../../../ui/DenteRadioGroup";
@@ -48,6 +50,7 @@ export interface CabinetTaxSheetProps {
 	readonly clinicLicense?: string | undefined;
 	readonly certificateNumber?: string | undefined;
 	readonly issueDate?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly onDownloadTaxCert: () => void;
 	readonly onTriggerHaptic?: (style?: "light" | "medium" | "heavy") => void;
 }
@@ -79,16 +82,25 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 	clinicLicense,
 	certificateNumber,
 	issueDate,
+	clinicTimezone,
 	onDownloadTaxCert,
 	onTriggerHaptic,
 }) => {
+	const storeTz = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const rawTz = clinicTimezone ?? storeTz;
+	const clinicTz =
+		typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
+			? rawTz.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
 	const certNum = certificateNumber || `СПР-${taxYear}/${payerInn ? payerInn.slice(-4) : "001"}`;
-	const certDate = issueDate || new Date().toLocaleDateString("ru-RU");
+	const certDate = issueDate || new Date().toLocaleDateString("ru-RU", { timeZone: clinicTz });
 	const availableTaxYears = useMemo(() => {
-		const currentYear = new Date().getFullYear();
+		const currentYear = getClinicWallClockParts(new Date(), clinicTz).year;
 		const baseYears = [currentYear, currentYear - 1, currentYear - 2];
 		return baseYears.includes(taxYear) ? baseYears : [taxYear, ...baseYears];
-	}, [taxYear]);
+	}, [taxYear, clinicTz]);
 
 	const qrPayload = useMemo(() => {
 		const cleanClinicInn = clinicInn ? clinicInn.replace(/\D/g, "") : "";

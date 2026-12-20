@@ -178,4 +178,117 @@ describe("patientCabinetMapper (6G Runtime Boundary Validation)", () => {
 		assert.equal(result.invoices[0]?.items[0]?.totalRub, 3000.3);
 		assert.equal(result.documents?.[0]?.totalAmountRub, 50000.5);
 	});
+
+	it("maps midnight UTC timestamps and builds print/tax documents strictly in clinicTimezone", async (t) => {
+		const midnightUtcIso = "2026-12-31T21:30:00.000Z";
+		const { calculatePatientTaxDeduction } = await import("../patientDentalPassport.js");
+		const { generateConsentPrintHtml } = await import("../documents/documentsConsentPrint.js");
+		const { generateDocumentSnapshotHtml } = await import("../documents/documentsSnapshotPrint.js");
+
+		const mappedVladivostok = mapServerPortalMeToCabinetData({
+			patient: { id: "pat-tz-1", fullName: "Тестов Пётр Сергеевич" },
+			clinicInfo: { nameRu: "Клиника Восток", timezone: "Asia/Vladivostok" },
+			appointments: [{ id: "apt-ny", startsAt: midnightUtcIso, status: "scheduled" }],
+			invoices: [
+				{
+					id: "inv-ny",
+					createdAt: midnightUtcIso,
+					totalAmountKopecks: 150000,
+					paidAmountKopecks: 150000,
+					status: "paid",
+				},
+			],
+		});
+		assert.equal(mappedVladivostok.appointments[0]?.dateIso, "2027-01-01");
+		assert.equal(mappedVladivostok.invoices[0]?.dateIso, "2027-01-01");
+		assert.equal(mappedVladivostok.appointments[0]?.timeRu, "07:30");
+
+		const mappedUtc = mapServerPortalMeToCabinetData({
+			patient: { id: "pat-tz-2", fullName: "Тестов Пётр Сергеевич" },
+			clinicInfo: { nameRu: "Клиника UTC", timezone: "UTC" },
+			appointments: [{ id: "apt-ny", startsAt: midnightUtcIso, status: "scheduled" }],
+			invoices: [
+				{
+					id: "inv-ny",
+					createdAt: midnightUtcIso,
+					totalAmountKopecks: 150000,
+					paidAmountKopecks: 150000,
+					status: "paid",
+				},
+			],
+		});
+		assert.equal(mappedUtc.appointments[0]?.dateIso, "2026-12-31");
+		assert.equal(mappedUtc.invoices[0]?.dateIso, "2026-12-31");
+
+		t.mock.timers.enable({ apis: ["Date"], now: new Date(midnightUtcIso) });
+		try {
+			const invoicesForTax = [
+				{
+					id: "inv-2026",
+					invoiceNumber: "INV-2026",
+					issueDateIso: "2026-12-31",
+					titleRu: "Осмотр",
+					totalAmountRub: 2000,
+					paidAmountRub: 2000,
+					remainingAmountRub: 0,
+					status: "paid" as const,
+					items: [{ code: "B01.065.001", titleRu: "Осмотр", quantity: 1, priceRub: 2000, totalRub: 2000 }],
+				},
+				{
+					id: "inv-2027",
+					invoiceNumber: "INV-2027",
+					issueDateIso: "2027-01-01",
+					titleRu: "Гигиена",
+					totalAmountRub: 5000,
+					paidAmountRub: 5000,
+					remainingAmountRub: 0,
+					status: "paid" as const,
+					items: [{ code: "A16.07.051", titleRu: "Гигиена", quantity: 1, priceRub: 5000, totalRub: 5000 }],
+				},
+			];
+			const mskTax = calculatePatientTaxDeduction(invoicesForTax, undefined, "Europe/Moscow");
+			const nyTax = calculatePatientTaxDeduction(invoicesForTax, undefined, "America/New_York");
+			assert.equal(mskTax.taxYear, 2027);
+			assert.equal(mskTax.totalSpentRub, 5000);
+			assert.equal(nyTax.taxYear, 2026);
+			assert.equal(nyTax.totalSpentRub, 2000);
+
+			const consentSample = {
+				id: "cons-tz",
+				titleRu: "ИДС",
+				status: "pending" as const,
+				summaryTextRu: "Текст согласия",
+			};
+			const docSample = {
+				id: "doc-tz",
+				kind: "certificate" as const,
+				title: "Справка о санации",
+				status: "issued" as const,
+			};
+
+			const consentMskHtml = generateConsentPrintHtml(consentSample, {
+				...mappedVladivostok,
+				clinicInfo: { ...mappedVladivostok.clinicInfo, timezone: "Europe/Moscow" },
+			});
+			const consentNyHtml = generateConsentPrintHtml(consentSample, {
+				...mappedUtc,
+				clinicInfo: { ...mappedUtc.clinicInfo, timezone: "America/New_York" },
+			});
+			assert.ok(consentMskHtml.includes("1 января 2027"));
+			assert.ok(consentNyHtml.includes("31 декабря 2026"));
+
+			const snapMskHtml = generateDocumentSnapshotHtml(docSample, {
+				...mappedVladivostok,
+				clinicInfo: { ...mappedVladivostok.clinicInfo, timezone: "Europe/Moscow" },
+			});
+			const snapNyHtml = generateDocumentSnapshotHtml(docSample, {
+				...mappedUtc,
+				clinicInfo: { ...mappedUtc.clinicInfo, timezone: "America/New_York" },
+			});
+			assert.ok(snapMskHtml.includes("1 января 2027"));
+			assert.ok(snapNyHtml.includes("31 декабря 2026"));
+		} finally {
+			t.mock.timers.reset();
+		}
+	});
 });

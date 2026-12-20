@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import type { PatientWarrantyCard } from "../patientCabinetEngine";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
@@ -74,19 +75,23 @@ const DEMO_ALEXEY_WARRANTIES: readonly PatientWarrantyCard[] = [
 
 export const ALEXEY_WARRANTIES: readonly PatientWarrantyCard[] = DEMO_ALEXEY_WARRANTIES;
 
-export async function fetchPatientWarranties(patientId: string): Promise<PatientWarrantyCard[]> {
+export async function fetchPatientWarranties(
+	patientId: string,
+	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
+): Promise<PatientWarrantyCard[]> {
 	if (!patientId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patientId)) {
 		return [];
 	}
 	try {
 		const rawCertificates = await fetchPortalPatientWarrantiesApi(patientId);
+		const todayIso = getClinicTodayYmd(clinicTimezone);
 		return rawCertificates.map((c) => {
 			const issuedAt = Reflect.get(c, "issuedAt");
 			const expiresAt = Reflect.get(c, "expiresAt");
 			const nextRecallDate = Reflect.get(c, "nextRecallDate");
-			const issueDateIso = issuedAt ? String(issuedAt).slice(0, 10) : new Date().toISOString().slice(0, 10);
-			const expirationDateIso = expiresAt ? String(expiresAt).slice(0, 10) : issueDateIso;
-			const nextCheckupDueDateIso = nextRecallDate ? String(nextRecallDate).slice(0, 10) : issueDateIso;
+			const issueDateIso = issuedAt ? formatDateIsoInTimeZone(String(issuedAt), clinicTimezone) || todayIso : todayIso;
+			const expirationDateIso = expiresAt ? formatDateIsoInTimeZone(String(expiresAt), clinicTimezone) || issueDateIso : issueDateIso;
+			const nextCheckupDueDateIso = nextRecallDate ? formatDateIsoInTimeZone(String(nextRecallDate), clinicTimezone) || issueDateIso : issueDateIso;
 			const rawStatus = String(Reflect.get(c, "status") || "active");
 			const status: "active" | "at_risk" | "expired" =
 				rawStatus === "expired" || rawStatus === "voided"

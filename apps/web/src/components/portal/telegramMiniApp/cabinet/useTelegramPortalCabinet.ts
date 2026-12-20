@@ -4,9 +4,11 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { useAppStore } from "../../../../store/appStore";
 import {
 	confirmTelegramFamilyAppointmentApi,
 	createTelegramWebAppSessionApi,
@@ -82,6 +84,19 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 	const [activeTab, setActiveTab] = useState<TelegramCabinetTab>(initialTab);
 
 	// Семейный профиль
+	const [clinicTimezone, setClinicTimezone] = useState<string>(() => {
+		const storeState = useAppStore.getState();
+		const rawTz =
+			storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+		return typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
+			? rawTz.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
+	});
+	const [sessionLoadError, setSessionLoadError] = useState<string | null>(null);
+	const [sessionRetryNonce, setSessionRetryNonce] = useState<number>(0);
+	const retryLoadSession = useCallback(() => {
+		setSessionRetryNonce((n) => n + 1);
+	}, []);
 	const [activeFamilyMemberId, setActiveFamilyMemberId] = useState<string>("self");
 	const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>(() =>
 		isDemo ? DEMO_FAMILY_MEMBERS : [{ id: "self", name: "Пациент", relation: "self" }],
@@ -132,7 +147,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 
 	// Шторка заявления на налоговый вычет (13% НДФЛ)
 	const [isTaxSheetOpen, setIsTaxSheetOpen] = useState<boolean>(initialTaxSheetOpen);
-	const [taxYear, setTaxYear] = useState<number>(() => new Date().getFullYear());
+	const [taxYear, setTaxYear] = useState<number>(() => getClinicWallClockParts(new Date(), clinicTimezone).year);
 	const [payerType, setPayerType] = useState<"self" | "child" | "spouse">("self");
 	const [payerInn, setPayerInn] = useState<string>(() => (isDemo ? "772481928301" : ""));
 	const [payerFullName, setPayerFullName] = useState<string>(() =>
@@ -180,6 +195,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		if (!initData && !effectiveOrgId) return;
 
 		const fetchSession = async () => {
+			setSessionLoadError(null);
 			try {
 				const data = await createTelegramWebAppSessionApi({
 					initData: initData || undefined,
@@ -187,6 +203,15 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 					patientId: effectivePatientId || undefined,
 				});
 				if (!isMounted) return;
+				const serverClinicTz =
+					isPlainRecord(data.clinic) &&
+					typeof data.clinic.timezone === "string" &&
+					isValidIanaTimeZone(data.clinic.timezone.trim())
+						? data.clinic.timezone.trim()
+						: clinicTimezone;
+				if (serverClinicTz !== clinicTimezone) {
+					setClinicTimezone(serverClinicTz);
+				}
 
 				const sessionTok = typeof data.token === "string" ? data.token : null;
 				if (sessionTok) {
@@ -207,6 +232,13 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 						})
 						.catch((err) => {
 							clientLogger.warn("[useTelegramPortalCabinet] Ошибка загрузки профиля портала:", err);
+							if (isMounted) {
+								setSessionLoadError(
+									err instanceof Error && err.message
+										? err.message
+										: "Не удалось загрузить финансовые данные кабинета",
+								);
+							}
 						});
 
 					// Гидратация снимков пациента из /api/portal/imaging
@@ -294,16 +326,19 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 										day: "numeric",
 										month: "long",
 										year: "numeric",
+										timeZone: serverClinicTz,
 									})
 								: app.startTime
-									? String(app.startTime).split("T")[0] || ""
+									? formatDateIsoInTimeZone(String(app.startTime), serverClinicTz)
 									: "";
 						const timeStr =
 							dt && !Number.isNaN(dt.getTime())
-								? dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
-								: app.startTime
-									? String(app.startTime).split("T")[1]?.slice(0, 5) || "10:00"
-									: "10:00";
+								? dt.toLocaleTimeString("ru-RU", {
+										hour: "2-digit",
+										minute: "2-digit",
+										timeZone: serverClinicTz,
+									})
+								: "10:00";
 
 						combinedAppointments.push({
 							id: String(app.id),
@@ -329,13 +364,18 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 										day: "numeric",
 										month: "long",
 										year: "numeric",
+										timeZone: serverClinicTz,
 									})
 								: visit.startTime
-									? String(visit.startTime).split("T")[0] || ""
+									? formatDateIsoInTimeZone(String(visit.startTime), serverClinicTz)
 									: "";
 						const timeStr =
 							dt && !Number.isNaN(dt.getTime())
-								? dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
+								? dt.toLocaleTimeString("ru-RU", {
+										hour: "2-digit",
+										minute: "2-digit",
+										timeZone: serverClinicTz,
+									})
 								: "12:00";
 
 						combinedAppointments.push({
@@ -373,15 +413,21 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 				}
 			} catch (err) {
 				clientLogger.warn("[useTelegramPortalCabinet] Ошибка гидратации сессии WebApp:", err);
-				// В оффлайне или при ошибке сети сохраняются клинические дефолты (Zero Dead-Ends)
+				if (isMounted) {
+					setSessionLoadError(
+						err instanceof Error && err.message
+							? err.message
+							: "Не удалось загрузить данные кабинета",
+					);
+				}
 			}
 		};
 
-		fetchSession();
+		void fetchSession();
 		return () => {
 			isMounted = false;
 		};
-	}, [propOrganizationId, propPatientId, isDemo]);
+	}, [propOrganizationId, propPatientId, isDemo, sessionRetryNonce]);
 
 	// Подтверждение визита с честной авторизацией и откатом при ошибке сервера
 	const handleConfirmAppointment = useCallback(async (id: string) => {
@@ -632,7 +678,10 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		clinicLicense,
 		telegramBotUsername,
 		certificateNumber: `СПР-${taxYear}/${propPatientId ? propPatientId.slice(0, 6).toUpperCase() : (payerInn ? payerInn.slice(-4) : "001")}`,
-		issueDate: new Date().toLocaleDateString("ru-RU"),
+		issueDate: new Date().toLocaleDateString("ru-RU", { timeZone: clinicTimezone }),
+		clinicTimezone,
+		sessionLoadError,
+		retryLoadSession,
 		invoices,
 		setInvoices,
 		triggerHaptic,

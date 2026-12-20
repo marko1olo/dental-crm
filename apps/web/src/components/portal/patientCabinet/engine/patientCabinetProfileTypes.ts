@@ -21,6 +21,7 @@ export interface PatientPersonalCabinetData {
 	readonly passportIssuedDate?: string | undefined;
 	readonly passport?: string | undefined;
 	readonly clinicInfo?: {
+		readonly timezone?: string | undefined;
 		readonly nameRu?: string | undefined;
 		readonly legalName?: string | undefined;
 		readonly licenseNumber?: string | undefined;

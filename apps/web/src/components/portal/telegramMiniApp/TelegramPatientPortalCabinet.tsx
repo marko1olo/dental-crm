@@ -2,6 +2,8 @@
  * DENTE POCKET CLINIC — Кабинет пациента в Telegram WebApp (Фасад <= 120 строк).
  */
 import React, { memo } from "react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import "./telegramMiniApp.css";
 import {
 	CabinetBottomNav,
@@ -29,6 +31,28 @@ export const TelegramPatientPortalCabinet: React.FC<TelegramPatientPortalCabinet
 				onSelectFamilyMember={(id) => { c.setActiveFamilyMemberId(id); c.triggerHaptic("light"); }}
 				onOpenFinance={() => { c.setActiveTab("finance"); c.triggerHaptic("light"); }}
 			/>
+
+			{c.sessionLoadError && (
+				<div
+					className="mx-4 mt-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+					role="alert"
+					data-testid="tg-cabinet-session-error"
+				>
+					<div className="flex items-center gap-2 text-xs text-[var(--ink)] min-w-0">
+						<AlertTriangle className="w-4 h-4 text-[var(--danger)] shrink-0" />
+						<span className="truncate">{c.sessionLoadError}</span>
+					</div>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={c.retryLoadSession}
+						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
+						data-testid="tg-cabinet-retry-btn"
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			)}
 
 			<CabinetTabContent c={c} />
 
@@ -59,6 +83,7 @@ export const TelegramPatientPortalCabinet: React.FC<TelegramPatientPortalCabinet
 				clinicLicense={c.clinicLicense}
 				certificateNumber={c.certificateNumber}
 				issueDate={c.issueDate}
+				clinicTimezone={c.clinicTimezone}
 				onDownloadTaxCert={c.handleDownloadTaxCert}
 				onTriggerHaptic={c.triggerHaptic}
 			/>

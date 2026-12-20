@@ -9,7 +9,7 @@
  */
 
 import React, { useEffect, useRef } from "react";
-import { LogOut, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, LogOut, RefreshCw, X } from "lucide-react";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { createPortalCardOrderApi } from "../../../../services/portalApi.js";
 import { type PatientInvoiceItem } from "../patientCabinetEngine.js";
@@ -49,6 +49,8 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 		data,
 		setData,
 		isFetchingMe,
+		fetchMeError,
+		retryFetchMe,
 		activeTab,
 		setActiveTab,
 		availableDoctors,
@@ -225,7 +227,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 							)}
 							<span className="pc-badge-bonus whitespace-nowrap" data-testid="pc-header-bonus-badge">
 								<span>
-									{data.loyaltyBonusBalance.toLocaleString("ru-RU")}
+									{fetchMeError && !data.patientId ? "—" : data.loyaltyBonusBalance.toLocaleString("ru-RU")}
 									<span className="hidden sm:inline"> личных</span> бонусов
 								</span>
 							</span>
@@ -300,8 +302,52 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 								Загрузка персонального кабинета...
 							</p>
 						</div>
+					) : fetchMeError && !data.patientId ? (
+						<div
+							className="pc-error-state rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-6 my-4 text-center flex flex-col items-center gap-3"
+							role="alert"
+							data-testid="pc-cabinet-error"
+						>
+							<AlertTriangle className="w-7 h-7 text-[var(--danger)] shrink-0" />
+							<div className="space-y-1">
+								<p className="text-sm font-semibold text-[var(--ink)]">
+									Не удалось загрузить данные личного кабинета
+								</p>
+								<p className="text-xs text-[var(--muted)]">{fetchMeError}</p>
+							</div>
+							<DenteButton
+								variant="primary"
+								size="md"
+								onClick={retryFetchMe}
+								leftIcon={<RefreshCw className="w-4 h-4 shrink-0" />}
+								data-testid="pc-cabinet-retry-btn"
+							>
+								Повторить
+							</DenteButton>
+						</div>
 					) : (
 						<>
+							{fetchMeError && (
+								<div
+									className="mb-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-4 py-3 flex items-center justify-between gap-3 flex-wrap"
+									role="alert"
+									data-testid="pc-cabinet-refresh-error"
+								>
+									<div className="flex items-center gap-2 text-xs text-[var(--ink)]">
+										<AlertTriangle className="w-4 h-4 text-[var(--danger)] shrink-0" />
+										<span>Не удалось обновить данные кабинета: {fetchMeError}</span>
+									</div>
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										onClick={retryFetchMe}
+										leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
+										data-testid="pc-cabinet-retry-btn"
+									>
+										Повторить
+									</DenteButton>
+								</div>
+							)}
 							{activeTab === "overview" && (
 								<OverviewTab
 									data={data}

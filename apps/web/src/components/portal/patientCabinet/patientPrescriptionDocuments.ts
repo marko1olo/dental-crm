@@ -11,7 +11,7 @@ import type {
 	PatientPersonalCabinetData,
 	PatientPrescriptionItem,
 } from "./patientCabinetEngine.js";
-import { formatRussianDateIso } from "./patientCabinetEngine.js";
+import { formatRussianDateIso, getPortalClinicTodayYmd } from "./patientCabinetEngine.js";
 import { resolveClinicDocumentMeta } from "./documents/clinicRequisitesHelper.js";
 
 export function generatePrescription107PrintHtml(
@@ -25,7 +25,9 @@ export function generatePrescription107PrintHtml(
 	const clinicLicense = meta.clinicLicense;
 	const clinicAddress = meta.clinicAddress;
 	const clinicPhone = meta.clinicPhone;
-	const rxDate = formatRussianDateIso(rx.dateIso || new Date().toISOString().slice(0, 10));
+	const rxDate = formatRussianDateIso(
+		rx.dateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
+	);
 	const doctor = rx.doctorName || data.curatingDoctor || "Лечащий врач";
 	const validity = rx.validityDays ? `${rx.validityDays} дней` : "60 дней";
 	const patientBirth = data.birthDate ? formatRussianDateIso(data.birthDate) : "Не указана";

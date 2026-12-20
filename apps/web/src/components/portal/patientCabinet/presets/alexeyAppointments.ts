@@ -1,8 +1,9 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
 import type { PatientAppointment } from "../patientCabinetEngine";
 
-function relativeIsoDate(offsetDays: number): string {
-	return new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+function relativeIsoDate(offsetDays: number, clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE): string {
+	return getClinicTodayYmd(clinicTimezone, Date.now() + offsetDays * 86_400_000);
 }
 
 export const ALEXEY_APPOINTMENTS: readonly PatientAppointment[] = [

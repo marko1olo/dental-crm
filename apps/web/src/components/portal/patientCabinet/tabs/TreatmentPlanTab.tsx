@@ -13,6 +13,7 @@ import {
 	downloadPatientTaxCertificate1151156,
 	formatRubles,
 	generateTreatmentPlanEstimateHtml,
+	getPortalClinicYear,
 	signTreatmentPlanWithPep,
 } from "../patientCabinetEngine.js";
 import { openPrintWindow } from "../patientCabinetDocuments.js";
@@ -205,7 +206,10 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 						data-testid="pc-plan-tax-1click-btn"
 						leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
 						onClick={() => {
-							downloadPatientTaxCertificate1151156(data, new Date().getFullYear());
+							downloadPatientTaxCertificate1151156(
+								data,
+								getPortalClinicYear(data.clinicInfo?.timezone),
+							);
 							if (onShowToast) onShowToast("Справка для налогового вычета (13% НДФЛ) сформирована!");
 						}}
 					>

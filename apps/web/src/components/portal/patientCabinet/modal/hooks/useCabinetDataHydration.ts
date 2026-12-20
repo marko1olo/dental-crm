@@ -22,8 +22,14 @@ export function useCabinetDataHydration(initialData?: PatientPersonalCabinetData
 		return createEmptyPatientCabinetData();
 	});
 	const [isFetchingMe, setIsFetchingMe] = useState(Boolean(token));
+	const [fetchMeError, setFetchMeError] = useState<string | null>(null);
+	const [retryNonce, setRetryNonce] = useState(0);
 	const [availableDoctors, setAvailableDoctors] = useState<AvailableDoctorItem[]>([]);
 	const [cabinetToastMessage, setCabinetToastMessage] = useState<string | null>(null);
+
+	const retryFetchMe = useCallback(() => {
+		setRetryNonce((n) => n + 1);
+	}, []);
 
 	const { isOnline, queuedBookingsCount, isSyncing, flushNow } = useOfflinePatientSync();
 
@@ -36,9 +42,14 @@ export function useCabinetDataHydration(initialData?: PatientPersonalCabinetData
 	}, []);
 
 	useEffect(() => {
-		if (!token) return;
+		if (!token) {
+			setFetchMeError(null);
+			setIsFetchingMe(false);
+			return;
+		}
 		let isMounted = true;
 		setIsFetchingMe(true);
+		setFetchMeError(null);
 		const fetchMe = async () => {
 			try {
 				const consentsPromise = fetchPortalConsentsApi(token).catch((err) => {
@@ -63,6 +74,7 @@ export function useCabinetDataHydration(initialData?: PatientPersonalCabinetData
 					const rawClinicInfo = Reflect.get(json, "clinicInfo");
 					const parsedClinicInfo: PatientPersonalCabinetData["clinicInfo"] | undefined = isPlainRecord(rawClinicInfo)
 						? {
+								...(typeof rawClinicInfo.timezone === "string" ? { timezone: rawClinicInfo.timezone } : {}),
 								...(typeof rawClinicInfo.nameRu === "string" ? { nameRu: rawClinicInfo.nameRu } : {}),
 								...(typeof rawClinicInfo.legalName === "string" ? { legalName: rawClinicInfo.legalName } : {}),
 								...(typeof rawClinicInfo.phone === "string" ? { phone: rawClinicInfo.phone } : {}),
@@ -85,6 +97,7 @@ export function useCabinetDataHydration(initialData?: PatientPersonalCabinetData
 						serverConsents,
 					);
 					setData(mapped);
+					setFetchMeError(null);
 					if (Array.isArray(rawDoctors)) {
 						const doctorsList: AvailableDoctorItem[] = rawDoctors
 							.filter(isPlainRecord)
@@ -100,17 +113,24 @@ export function useCabinetDataHydration(initialData?: PatientPersonalCabinetData
 				}
 			} catch (err) {
 				clientLogger.error("[PatientCabinetModal] Failed to fetch /api/portal/me:", err);
-				if (isMounted) handleShowCabinetToast("Не удалось обновить данные личного кабинета");
+				const errorMessage =
+					err instanceof Error && err.message.trim()
+						? err.message
+						: "Не удалось загрузить данные личного кабинета";
+				if (isMounted) {
+					setFetchMeError(errorMessage);
+					handleShowCabinetToast("Не удалось обновить данные личного кабинета");
+				}
 			} finally {
 				if (isMounted) setIsFetchingMe(false);
 			}
 		};
 		void fetchMe();
 		return () => { isMounted = false; };
-	}, [token, handleShowCabinetToast]);
+	}, [token, retryNonce, handleShowCabinetToast]);
 
 	return {
-		data, setData, isFetchingMe, availableDoctors,
+		data, setData, isFetchingMe, fetchMeError, retryFetchMe, availableDoctors,
 		cabinetToastMessage, handleShowCabinetToast,
 		isOnline, queuedBookingsCount, isSyncing, flushNow,
 	};

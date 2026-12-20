@@ -44,6 +44,7 @@ import {
 	generateFnsReceiptCheckUrl,
 	generatePaymentInvoiceHtml,
 	generatePatientTaxCertificate1151156,
+	getPortalClinicYear,
 	openPrintWindow,
 } from "../patientCabinetEngine.js";
 import { groupServicesIntoFriendlyBlocks } from "../patientCareInstructionsEngine.js";
@@ -138,7 +139,12 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 						className="pc-btn-secondary pc-tax-knd-shortcut-btn"
 						leftIcon={<FileText className="w-3.5 h-3.5" />}
 						onClick={() => {
-							openPrintWindow(generatePatientTaxCertificate1151156(data, new Date().getFullYear()));
+							openPrintWindow(
+								generatePatientTaxCertificate1151156(
+									data,
+									getPortalClinicYear(data.clinicInfo?.timezone),
+								),
+							);
 							onShowToast(
 								"Официальная справка для налогового вычета (13% НДФЛ) готова к печати!",
 							);

@@ -6,7 +6,7 @@
  * и понятная детализация счетов (без сложной латыни и номенклатуры 804н).
  */
 
-import { generateQrCodeSvg } from "./patientCabinetEngine.js";
+import { generateQrCodeSvg, getPortalClinicTodayYmd } from "./patientCabinetEngine.js";
 import {
 	CARE_PRESETS_MAP,
 	CARIES_CARE_PRESET,
@@ -152,6 +152,7 @@ export function detectInterventionTypeFromProcedure(procedureName: string = ""):
 export interface GenerateCareMemoInput {
 	readonly memoId?: string | undefined;
 	readonly memoDateIso?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly interventionType?: CareInterventionType | undefined;
 	readonly patientName: string;
 	readonly patientPhone?: string | undefined;
@@ -200,7 +201,7 @@ export function sanitizeDoctorInfo(
 
 export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo {
 	const memoId = input.memoId || `memo-${Date.now().toString(36)}`;
-	const memoDateIso = input.memoDateIso || new Date().toISOString().slice(0, 10);
+	const memoDateIso = input.memoDateIso || getPortalClinicTodayYmd(input.clinicTimezone);
 	const toothFdi = input.toothFdi || "16";
 
 	// Определение типа вмешательства

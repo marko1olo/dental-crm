@@ -1,5 +1,9 @@
 import type { PatientPersonalCabinetData, GeneratedDocumentSummary } from "../patientCabinetEngine.js";
-import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
+import {
+	formatRussianDateIso,
+	formatRubles,
+	getPortalClinicTodayYmd,
+} from "../engine/patientCabinetFormatters.js";
 import { generateMedicalCardExtractHtml } from "../patientMedicalCardExtractDocuments.js";
 import { formatClinicRequisitesLine, resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
 
@@ -13,7 +17,9 @@ export function generateDocumentSnapshotHtml(
 	const meta = resolveClinicDocumentMeta(data);
 	const clinicName = meta.clinicName;
 	const requisitesLine = formatClinicRequisitesLine(meta);
-	const docDate = formatRussianDateIso(doc.dateIso || doc.issueDateIso || new Date().toISOString().slice(0, 10));
+	const docDate = formatRussianDateIso(
+		doc.dateIso || doc.issueDateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
+	);
 
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>${doc.title} — ${clinicName}</title>
 <style>

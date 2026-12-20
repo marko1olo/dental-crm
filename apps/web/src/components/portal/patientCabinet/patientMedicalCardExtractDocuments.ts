@@ -15,7 +15,7 @@ import type {
 	GeneratedDocumentSummary,
 	PatientPersonalCabinetData,
 } from "./patientCabinetEngine.js";
-import { formatRussianDateIso } from "./patientCabinetEngine.js";
+import { formatRussianDateIso, getPortalClinicTodayYmd } from "./patientCabinetEngine.js";
 import { resolveClinicDocumentMeta } from "./documents/clinicRequisitesHelper.js";
 
 /**
@@ -33,7 +33,9 @@ export function generateMedicalCardExtractHtml(
 	const clinicAddress = meta.clinicAddress;
 	const clinicPhone = meta.clinicPhone;
 
-	const docDate = formatRussianDateIso(doc.dateIso || new Date().toISOString().slice(0, 10));
+	const docDate = formatRussianDateIso(
+		doc.dateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
+	);
 	const docNum = doc.documentNumber || `ВЫП-МК/${data.cardNumber || data.patientId || "1"}`;
 	const patientBirth = data.birthDate ? formatRussianDateIso(data.birthDate) : "Не указана";
 	const sortedAppointments = [...data.appointments].sort((a, b) => a.dateIso.localeCompare(b.dateIso));

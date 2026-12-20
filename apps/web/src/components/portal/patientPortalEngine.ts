@@ -21,6 +21,7 @@ import {
 	formatPhoneNumber as canonicalFormatPhoneNumber,
 } from "../../utils/formatters";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 
 export interface PortalFinancialSummary {
 	totalInvoicedRub: number;
@@ -196,11 +197,14 @@ export function generateIcsCalendarEvent(
 export function generateFnsTaxCertificateData(
 	profile: PatientPortalProfile,
 	invoices: PortalInvoiceItem[],
-	year = 2026,
-	clinic?: { name?: string; inn?: string; kpp?: string },
+	year?: number | undefined,
+	clinic?: { name?: string; inn?: string; kpp?: string; timezone?: string },
 ): FnsTaxCertificateSummary {
+	const rawTz = clinic?.timezone?.trim();
+	const clinicTz = rawTz && isValidIanaTimeZone(rawTz) ? rawTz : DEFAULT_CLINIC_TIMEZONE;
+	const resolvedYear = year ?? getClinicWallClockParts(new Date(), clinicTz).year;
 	const paidThisYearKop = invoices
-		.filter((inv) => inv.status === "paid" && (inv.paidAtIso || inv.issueDateIso).startsWith(String(year)))
+		.filter((inv) => inv.status === "paid" && (inv.paidAtIso || inv.issueDateIso).startsWith(String(resolvedYear)))
 		.reduce((sum, inv) => sum + rublesToKopecks(inv.paidAmountRub || 0), 0);
 
 	const paidThisYear = kopecksToRubles(paidThisYearKop);
@@ -209,7 +213,7 @@ export function generateFnsTaxCertificateData(
 	const refund13Pct = Math.round(eligibleSum * 0.13);
 
 	return {
-		taxYear: year,
+		taxYear: resolvedYear,
 		patientFullName: profile.fullName,
 		patientBirthDate: profile.birthDate,
 		clinicName: clinic?.name || "ООО «Стоматологическая клиника ДЕНТЕ»",
@@ -218,8 +222,8 @@ export function generateFnsTaxCertificateData(
 		serviceCode: "1", // 1 - обычное лечение
 		totalPaidEligibleRub: paidThisYear,
 		maxDeductionRefundRub: refund13Pct,
-		documentNumber: `СПР-${year}/0891`,
-		issuedDateIso: new Date().toISOString().slice(0, 10),
+		documentNumber: `СПР-${resolvedYear}/0891`,
+		issuedDateIso: getClinicTodayYmd(clinicTz),
 	};
 }
 

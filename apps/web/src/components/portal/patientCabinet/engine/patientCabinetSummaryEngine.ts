@@ -1,7 +1,7 @@
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import type { PatientAppointment, PatientInvoiceItem } from "./patientCabinetTypes.js";
 import type { PatientCabinetSummary, PatientPersonalCabinetData } from "./patientCabinetProfileTypes.js";
-import { calculateCheckupDaysRemaining } from "./patientCabinetFormatters.js";
+import { calculateCheckupDaysRemaining, getPortalClinicTodayYmd } from "./patientCabinetFormatters.js";
 
 export function createEmptyPatientCabinetData(
 	patientId = "",
@@ -35,9 +35,9 @@ export function calculateCabinetSummary(data: PatientPersonalCabinetData): Patie
 	const totalUnpaidAmountRub = kopecksToRubles(totalUnpaidKop);
 	const totalPaidAmountRub = kopecksToRubles(totalPaidKop);
 
-	const nowIso = new Date().toISOString();
+	const todayIso = getPortalClinicTodayYmd(data.clinicInfo?.timezone);
 	const upcomingAppointments = data.appointments.filter(
-		(apt) => (apt.status === "scheduled" || apt.status === "confirmed") && apt.dateIso >= nowIso.slice(0, 10),
+		(apt) => (apt.status === "scheduled" || apt.status === "confirmed") && apt.dateIso >= todayIso,
 	);
 	const nextAppointment = upcomingAppointments.sort((a, b) => a.dateIso.localeCompare(b.dateIso))[0];
 

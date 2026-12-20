@@ -212,6 +212,71 @@ describe("Patient Mobile Portal & Online Booking Engine (Wave 18)", () => {
 			assert.ok(svg.includes("<rect"));
 			assert.ok(svg.includes("</svg>"));
 		});
+
+		it("resolves FNS tax certificate year and issue date in clinicTimezone across UTC midnight", async (t) => {
+			const { generateFnsTaxCertificateData } = await import("../patientPortalEngine.js");
+			t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-31T21:30:00.000Z") });
+			try {
+				const profile = {
+					patientId: "pat-fns-tz",
+					fullName: "Иванова Мария Петровна",
+					phone: "+7 (999) 111-22-33",
+					email: "maria@example.test",
+					birthDate: "1990-05-10",
+					cardNumber: "КРТ-101",
+					curatingDoctor: "Д-р Смирнова А.И.",
+					curatingDoctorSpecialty: "Терапевт",
+					depositBalanceRub: 0,
+					loyaltyBonusRub: 0,
+					loyaltyTier: "Базовый",
+					cashbackPercent: 3,
+				};
+				const invoices = [
+					{
+						id: "inv-2026",
+						invoiceNumber: "INV-2026",
+						issueDateIso: "2026-12-31",
+						dueDateIso: "2026-12-31",
+						titleRu: "Осмотр",
+						totalAmountRub: 2000,
+						paidAmountRub: 2000,
+						remainingAmountRub: 0,
+						status: "paid" as const,
+						paidAtIso: "2026-12-31",
+						items: [],
+					},
+					{
+						id: "inv-2027",
+						invoiceNumber: "INV-2027",
+						issueDateIso: "2027-01-01",
+						dueDateIso: "2027-01-01",
+						titleRu: "Терапия",
+						totalAmountRub: 6000,
+						paidAmountRub: 6000,
+						remainingAmountRub: 0,
+						status: "paid" as const,
+						paidAtIso: "2027-01-01",
+						items: [],
+					},
+				];
+				const mskCert = generateFnsTaxCertificateData(profile, invoices, undefined, {
+					name: "Клиника МСК",
+					timezone: "Europe/Moscow",
+				});
+				const nyCert = generateFnsTaxCertificateData(profile, invoices, undefined, {
+					name: "Clinic NY",
+					timezone: "America/New_York",
+				});
+				assert.strictEqual(mskCert.taxYear, 2027);
+				assert.strictEqual(mskCert.issuedDateIso, "2027-01-01");
+				assert.strictEqual(mskCert.totalPaidEligibleRub, 6000);
+				assert.strictEqual(nyCert.taxYear, 2026);
+				assert.strictEqual(nyCert.issuedDateIso, "2026-12-31");
+				assert.strictEqual(nyCert.totalPaidEligibleRub, 2000);
+			} finally {
+				t.mock.timers.reset();
+			}
+		});
 	});
 });
 

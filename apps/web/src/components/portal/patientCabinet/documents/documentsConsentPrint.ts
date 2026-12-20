@@ -1,5 +1,9 @@
 import type { PatientPersonalCabinetData, PatientStatutoryConsent } from "../patientCabinetEngine.js";
-import { formatRussianDateIso } from "../engine/patientCabinetFormatters.js";
+import {
+	formatRussianDateIso,
+	getPortalClinicTodayYmd,
+	resolvePortalClinicTimeZone,
+} from "../engine/patientCabinetFormatters.js";
 import { formatClinicRequisitesLine, resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
 
 export function generateConsentPrintHtml(
@@ -9,10 +13,11 @@ export function generateConsentPrintHtml(
 	const meta = resolveClinicDocumentMeta(data);
 	const clinicName = meta.clinicName;
 	const requisitesLine = formatClinicRequisitesLine(meta);
+	const clinicTz = resolvePortalClinicTimeZone(data.clinicInfo?.timezone);
 	const isSigned = consent.status === "signed";
 	const signedDate = consent.signedAtIso
 		? formatRussianDateIso(consent.signedAtIso.slice(0, 10))
-		: formatRussianDateIso(new Date().toISOString().slice(0, 10));
+		: formatRussianDateIso(getPortalClinicTodayYmd(clinicTz));
 
 	const paragraphs = (consent.fullTextContent || consent.summaryTextRu || "")
 		.split("\n\n")
@@ -29,7 +34,7 @@ export function generateConsentPrintHtml(
         <div><strong>Владелец подписи:</strong> ${data.fullName}</div>
         <div><strong>Телефон верификации:</strong> ${consent.signatureAudit.phone}</div>
         <div><strong>Способ подписания:</strong> SMS/OTP код подтверждения</div>
-        <div><strong>Дата и время:</strong> ${new Date(consent.signatureAudit.timestamp).toLocaleString("ru-RU")}</div>
+        <div><strong>Дата и время:</strong> ${new Date(consent.signatureAudit.timestamp).toLocaleString("ru-RU", { timeZone: clinicTz })}</div>
       </div>
       <div style="margin-top: 6px; padding-top: 4px; border-top: 1px dashed #5eead4; font-family: monospace; font-size: 9.5px; color: #0f766e; word-break: break-all;">
         <strong>Хеш целостности SHA-256:</strong> ${consent.signatureAudit.integrityHash}

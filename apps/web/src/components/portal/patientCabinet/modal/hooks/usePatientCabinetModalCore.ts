@@ -2,6 +2,8 @@ import { useCallback, useState } from "react";
 import {
 	downloadDetailedReceipt,
 	downloadPatientTaxCertificate1151156,
+	getPortalClinicTodayYmd,
+	getPortalClinicYear,
 	openPrintWindow,
 	type PatientAppointment,
 	type PatientInvoiceItem,
@@ -36,7 +38,9 @@ export function usePatientCabinetModal({
 	const [isBookingOpen, setIsBookingOpen] = useState(false);
 	const [isSelfCheckinOpen, setIsSelfCheckinOpen] = useState(false);
 	const [isTaxModalOpen, setIsTaxModalOpen] = useState(false);
-	const [selectedTaxYear, setSelectedTaxYear] = useState<number>(() => new Date().getFullYear());
+	const [selectedTaxYear, setSelectedTaxYear] = useState<number>(() =>
+		getPortalClinicYear(initialData?.clinicInfo?.timezone),
+	);
 	const [showClinicalPlanDetail, setShowClinicalPlanDetail] = useState(false);
 
 	const hydr = useCabinetDataHydration(initialData, token);
@@ -75,7 +79,7 @@ export function usePatientCabinetModal({
 		const stageInvoice: PatientInvoiceItem = {
 			id: `stage-inv-${stage.id}`,
 			invoiceNumber: `ЭТАП-${stage.orderIndex + 1}`,
-			issueDateIso: new Date().toISOString().slice(0, 10),
+			issueDateIso: getPortalClinicTodayYmd(hydr.data.clinicInfo?.timezone),
 			titleRu: stage.titleRu,
 			totalAmountRub: stage.costRub,
 			paidAmountRub: stage.status === "completed" ? stage.costRub : 0,
@@ -84,7 +88,7 @@ export function usePatientCabinetModal({
 			items: [{ id: `stage-item-${stage.id}`, code: "A16.07.001", titleRu: stage.titleRu, priceRub: stage.costRub, quantity: 1, qty: 1, totalRub: stage.costRub, categoryGroup: "caries" }],
 		};
 		sbp.handleStartSbpPayment(stageInvoice);
-	}, [sbp]);
+	}, [hydr.data.clinicInfo?.timezone, sbp]);
 
 	const handleSendCareMemoWhatsApp = useCallback(() => {
 		const link = buildWhatsAppLink(hydr.data.phone, views.careMemo.smsText);
@@ -92,7 +96,9 @@ export function usePatientCabinetModal({
 	}, [hydr.data.phone, views.careMemo.smsText]);
 
 	return {
-		data: hydr.data, setData: hydr.setData, isFetchingMe: hydr.isFetchingMe, activeTab, setActiveTab,
+		data: hydr.data, setData: hydr.setData, isFetchingMe: hydr.isFetchingMe,
+		fetchMeError: hydr.fetchMeError, retryFetchMe: hydr.retryFetchMe,
+		activeTab, setActiveTab,
 		availableDoctors: hydr.availableDoctors, isOnline: hydr.isOnline, queuedBookingsCount: hydr.queuedBookingsCount,
 		isSyncing: hydr.isSyncing, flushNow: hydr.flushNow, cabinetToastMessage: hydr.cabinetToastMessage,
 		handleShowCabinetToast: hydr.handleShowCabinetToast, isReceptionQrOpen, setIsReceptionQrOpen,

@@ -19,6 +19,8 @@ import { downloadHtmlFile } from "./patientCabinetDocuments.js";
 import {
 	formatRubles,
 	formatRussianDateIso,
+	getPortalClinicTodayYmd,
+	resolvePortalClinicTimeZone,
 } from "./patientCabinetEngine.js";
 import { resolveClinicDocumentMeta } from "./documents/clinicRequisitesHelper.js";
 
@@ -76,9 +78,10 @@ export function generateTreatmentPlanEstimateHtml(
 	].filter(Boolean);
 	const contactParts = [clinicAddress, clinicPhone ? `Тел: ${clinicPhone}` : ""].filter(Boolean);
 
+	const clinicTz = resolvePortalClinicTimeZone(data.clinicInfo?.timezone);
 	const createdDateRu = plan.createdAtIso
 		? formatRussianDateIso(plan.createdAtIso.slice(0, 10))
-		: formatRussianDateIso(new Date().toISOString().slice(0, 10));
+		: formatRussianDateIso(getPortalClinicTodayYmd(clinicTz));
 
 	const isApproved = !!plan.approvedByPatient;
 	const approvedDateRu = plan.approvedAtIso
@@ -127,7 +130,7 @@ export function generateTreatmentPlanEstimateHtml(
         <div><strong>Пациент:</strong> ${data.fullName}</div>
         <div><strong>Телефон верификации:</strong> ${plan.approvalAudit.phone}</div>
         <div><strong>Способ согласования:</strong> SMS/OTP код подтверждения (63-ФЗ)</div>
-        <div><strong>Дата и время согласования:</strong> ${new Date(plan.approvalAudit.timestamp).toLocaleString("ru-RU")}</div>
+        <div><strong>Дата и время согласования:</strong> ${new Date(plan.approvalAudit.timestamp).toLocaleString("ru-RU", { timeZone: clinicTz })}</div>
       </div>
       <div style="margin-top: 8px; padding-top: 6px; border-top: 1px dashed #5eead4; font-family: monospace; font-size: 10px; color: #0f766e; word-break: break-all;">
         <strong>Хеш целостности SHA-256:</strong> ${plan.approvalAudit.integrityHash}
