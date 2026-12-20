@@ -27,7 +27,15 @@ export function useLabOrdersFiltering(orders: DentalLabOrderData[]) {
 	const filteredOrders = useMemo(() => {
 		const matched = CANONICAL_STAGE_FILTERS.find((f) => f.id === statusFilter);
 		return orders.filter((o) => {
-			if (statusFilter !== "all" && matched) {
+			if (statusFilter === "overdue") {
+				if (!o.dueDate || o.status === "completed" || o.status === "cancelled") {
+					return false;
+				}
+				const due = new Date(o.dueDate).getTime();
+				if (Number.isNaN(due) || due >= Date.now()) {
+					return false;
+				}
+			} else if (statusFilter !== "all" && matched) {
 				const status = o.status || "";
 				const stage = o.stage || o.currentStage || "";
 				if (!matched.statuses.includes(status) && matched.id !== stage && !matched.statuses.includes(stage)) return false;

@@ -12,6 +12,7 @@ import {
 	DenteDropdownMenu,
 	DenteFileDropzone,
 	DenteFormField,
+	DenteHiddenFileInput,
 	DenteInlineConfirm,
 	DenteKeyValueRow,
 	DenteMaskedInput,
@@ -286,5 +287,49 @@ describe("UK-1 UI Toolkit Primitives & Cross-Stack Contracts (6G)", () => {
 		assert.ok(html.includes('type="file"'));
 		assert.ok(html.includes("scan.dcm"));
 		assert.ok(html.includes("Выбрать файл"));
+	});
+
+	it("DenteHiddenFileInput resets value on click before picker opens and preserves directory/aria attributes", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(DenteHiddenFileInput, {
+				accept: ".dcm",
+				directory: true,
+				multiple: true,
+				"aria-hidden": "true",
+				tabIndex: -1,
+				testId: "dicom-hidden-input",
+				onChange: () => {},
+			}),
+		);
+		assert.ok(html.includes('type="file"'));
+		assert.ok(html.includes('data-testid="dicom-hidden-input"'));
+		assert.ok(html.includes('aria-hidden="true"'));
+		assert.ok(html.includes('webkitdirectory=""'));
+
+		let forwardedClicks = 0;
+		const renderFn = (
+			DenteHiddenFileInput as unknown as {
+				render: (
+					p: React.ComponentProps<typeof DenteHiddenFileInput>,
+					r: React.ForwardedRef<HTMLInputElement>,
+				) => React.ReactElement<Record<string, unknown>>;
+			}
+		).render;
+		const element = renderFn(
+			{
+				accept: ".csv",
+				onClick: () => {
+					forwardedClicks += 1;
+				},
+				onChange: () => {},
+			},
+			null,
+		);
+		const mockTarget = { value: "C:\\fakepath\\same-file.csv" };
+		(element.props.onClick as (ev: { currentTarget: { value: string } }) => void)({
+			currentTarget: mockTarget,
+		});
+		assert.equal(mockTarget.value, "", "Повторный выбор того же файла обязан сбрасывать value до пикера");
+		assert.equal(forwardedClicks, 1);
 	});
 });

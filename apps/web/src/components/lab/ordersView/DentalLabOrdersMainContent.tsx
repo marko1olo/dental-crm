@@ -33,6 +33,8 @@ export function DentalLabOrdersMainContent({
 			{isOrdersCollectionMode && (
 				<LabOrdersFilterBar
 					metrics={metrics}
+					statusFilter={statusFilter}
+					onStatusFilterChange={setStatusFilter}
 					searchQuery={searchQuery}
 					onSearchChange={setSearchQuery}
 					doctorFilter={doctorFilter}

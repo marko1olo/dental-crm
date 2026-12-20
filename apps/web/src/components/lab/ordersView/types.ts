@@ -38,6 +38,8 @@ export interface DentalLabMetrics {
 
 export interface LabOrdersFilterBarProps {
 	readonly metrics: DentalLabMetrics;
+	readonly statusFilter?: string | undefined;
+	readonly onStatusFilterChange?: ((status: string) => void) | undefined;
 	readonly searchQuery: string;
 	readonly onSearchChange: (query: string) => void;
 	readonly doctorFilter: string;

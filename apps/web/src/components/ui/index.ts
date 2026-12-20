@@ -124,6 +124,11 @@ export {
 } from "./DenteFileDropzone";
 
 export {
+	DenteHiddenFileInput,
+	type DenteHiddenFileInputProps,
+} from "./DenteHiddenFileInput";
+
+export {
 	DenteFormField,
 	type DenteFormFieldProps,
 } from "./DenteFormField";
