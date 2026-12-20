@@ -1,31 +1,15 @@
 import type { FastifyInstance } from "fastify";
-import { z } from "zod";
 import { defineTenantMutation } from "../../core/routeFactories.js";
-import {
-	seedBaseline804nServicesInDb,
-} from "../../db/pricelistQuery.js";
 import {
 	handleCreateCatalogItem,
 	handleDeactivateCatalogItem,
 	handleUpdateCatalogItem,
 } from "../pricelist/handlersCatalogCrud.js";
-import {
-	serviceCatalogMutationRejection,
-} from "./helpers.js";
-import {
-	serviceCatalogCreateNotFoundMessage,
-	serviceCatalogCreateValidationMessage,
-} from "./types.js";
-
-const seedCatalogBaselineSchema = z
-	.object({
-		replace: z.boolean().optional(),
-	})
-	.strict();
 
 /**
  * registerServiceCatalogRoutes — Прозрачный фасад обратной совместимости для /api/settings/catalog.
  * Делегирует в канонические обработчики прейскуранта /api/pricelist (Мандаты 8e, 8n, 8aa).
+ * Наполнение базовыми услугами перенесено исключительно на канонический POST /api/pricelist/seed-standard-catalog.
  * Ролевой барьер: `CATALOG_WRITE_PERMISSION` + `CATALOG_WRITE_AUTH` через `defineTenantMutation` (свободный доступ для врача у кресла без 403 Forbidden).
  */
 const CATALOG_WRITE_PERMISSION = {
@@ -65,42 +49,5 @@ export function registerServiceCatalogRoutes(app: FastifyInstance): void {
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ organizationId, request, reply }) =>
 			handleDeactivateCatalogItem(request, reply, organizationId),
-	});
-
-	/**
-	 * Быстрое наполнение каталога базовыми услугами (30 услуг).
-	 * Доступно для соло-врача и клиник (Мандаты 8e, 8k, 8n).
-	 */
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/settings/catalog-seed-baseline",
-		permission: CATALOG_WRITE_PERMISSION,
-		authOptions: CATALOG_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: async ({ organizationId: orgId, request, reply }) => {
-			const parsedBody = seedCatalogBaselineSchema.safeParse(request.body ?? {});
-			if (!parsedBody.success) {
-				reply.code(400);
-				return {
-					error: "SettingsValidationError",
-					message: "Некорректные параметры наполнения каталога.",
-					details: parsedBody.error.errors,
-				};
-			}
-			const replace = Boolean(parsedBody.data.replace);
-			try {
-				const result = await seedBaseline804nServicesInDb(orgId, { replace });
-				reply.code(200);
-				return result;
-			} catch (error) {
-				return serviceCatalogMutationRejection(
-					reply,
-					error,
-					serviceCatalogCreateNotFoundMessage,
-					serviceCatalogCreateValidationMessage,
-					"ServiceCatalogSeedBaseline",
-				);
-			}
-		},
 	});
 }

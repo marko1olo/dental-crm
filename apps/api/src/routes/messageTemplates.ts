@@ -105,31 +105,6 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/settings/message-templates",
-		permission: readPermission,
-		authOptions: templateAuthOptions,
-		handler: async ({ organizationId, runWriteTx, request, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({ error: "Unauthorized" });
-			}
-			const orgId = organizationId;
-			const query = templateQuerySchema.safeParse(request.query ?? {});
-			if (!query.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Некорректные параметры фильтра шаблонов.",
-				});
-			}
-
-			const templates = await runWriteTx((tx) =>
-				getMessageTemplates(orgId, query.data, tx),
-			);
-			return reply.send(templates);
-		},
-	});
-
 	defineTenantQuery(app, {
 		path: "/api/v1/message-templates/:id",
 		permission: readPermission,
@@ -186,9 +161,6 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 				parsedInput.data,
 				tx,
 			);
-			if (request.url.startsWith("/api/settings/")) {
-				return reply.code(201).send(template);
-			}
 			return reply.code(201).send({ success: true, data: template });
 		} catch (error) {
 			if (error instanceof MessageTemplateSecrecyError) {
@@ -205,21 +177,6 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/v1/message-templates",
-		permission: writePermission,
-		authOptions: templateAuthOptions,
-		idempotency: "optional_header",
-		execute: async ({ tx, organizationId, idempotencyKey, request, reply }) =>
-			handleCreateTemplate({
-				tx,
-				organizationId,
-				idempotencyKey,
-				request,
-				reply,
-			}),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/settings/message-templates",
 		permission: writePermission,
 		authOptions: templateAuthOptions,
 		idempotency: "optional_header",
@@ -270,9 +227,6 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 				parsedInput.data,
 				tx,
 			);
-			if (request.url.startsWith("/api/settings/")) {
-				return reply.send(template);
-			}
 			return reply.send({ success: true, data: template });
 		} catch (error) {
 			if (error instanceof MessageTemplateSecrecyError) {
@@ -295,21 +249,6 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/v1/message-templates/:id",
-		permission: writePermission,
-		authOptions: templateAuthOptions,
-		idempotency: "optional_header",
-		execute: async ({ tx, organizationId, idempotencyKey, request, reply }) =>
-			handleUpdateTemplate({
-				tx,
-				organizationId,
-				idempotencyKey,
-				request,
-				reply,
-			}),
-	});
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/settings/message-templates/:id",
 		permission: writePermission,
 		authOptions: templateAuthOptions,
 		idempotency: "optional_header",
@@ -360,21 +299,6 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/v1/message-templates/:id",
-		permission: writePermission,
-		authOptions: templateAuthOptions,
-		idempotency: "optional_header",
-		execute: async ({ tx, organizationId, idempotencyKey, request, reply }) =>
-			handleDeleteTemplate({
-				tx,
-				organizationId,
-				idempotencyKey,
-				request,
-				reply,
-			}),
-	});
-	defineTenantMutation(app, {
-		method: "DELETE",
-		path: "/api/settings/message-templates/:id",
 		permission: writePermission,
 		authOptions: templateAuthOptions,
 		idempotency: "optional_header",

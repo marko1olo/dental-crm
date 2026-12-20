@@ -680,13 +680,13 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	});
 
 	// ─── 5. SERVICE CATALOG BASELINE SEEDING IDEMPOTENCY & STRICT VALIDATION ─────
-	it("5. catalog-seed-baseline requires valid UUID Idempotency-Key and seals body", async (t) => {
+	it("5. canonical seed-standard-catalog requires valid UUID Idempotency-Key and seals body", async (t) => {
 		if (!dbAvailable) return t.skip();
 
 		// 5a. Невалидный UUID в Idempotency-Key -> 400
 		const resInvalidIdem = await app.inject({
 			method: "POST",
-			url: "/api/settings/catalog-seed-baseline",
+			url: "/api/pricelist/seed-standard-catalog",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,
 				"idempotency-key": "not-valid",
@@ -700,7 +700,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 		// 5b. Посторонние поля в теле отвергаются .strict()
 		const resStrict = await app.inject({
 			method: "POST",
-			url: "/api/settings/catalog-seed-baseline",
+			url: "/api/pricelist/seed-standard-catalog",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,
 			},
@@ -715,7 +715,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 		const validKey = fixtureUuid("seedIdem", 501);
 		const resValid = await app.inject({
 			method: "POST",
-			url: "/api/settings/catalog-seed-baseline",
+			url: "/api/pricelist/seed-standard-catalog",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,
 				"idempotency-key": validKey,
