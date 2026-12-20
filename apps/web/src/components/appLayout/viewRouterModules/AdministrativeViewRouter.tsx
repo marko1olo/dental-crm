@@ -73,7 +73,7 @@ export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
 
 	if (currentView === "communications") {
 		return (
-			<WorkspaceRouteErrorBoundary view="communications" label={viewLabels.communications} panelClassName="panel communications-panel" panelId="communications">
+			<WorkspaceRouteErrorBoundary view="communications" label={viewLabels.communications} panelClassName="communications-panel border-0 bg-transparent p-0 shadow-none" panelId="communications">
 				<Suspense fallback={<AdministrativeViewSkeleton title="Обращения и звонки" />}>
 					<CommunicationsView />
 				</Suspense>

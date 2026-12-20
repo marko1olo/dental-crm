@@ -1,7 +1,7 @@
 import React from "react";
 import { PHASE_OPTIONS } from "../clinicalTasksPresets";
 import type { ClinicalPhaseCode, CustomTaskType } from "../clinicalTasksTypes";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 
 export interface ClinicalPhaseCompletionFormProps {
 	readonly notes: string;
@@ -20,11 +20,9 @@ export const ClinicalPhaseCompletionForm: React.FC<ClinicalPhaseCompletionFormPr
 }) => {
 	return (
 		<div className="ops-form flex flex-col gap-1.5 mb-4">
-			<label className="ops-label text-sm font-medium text-[var(--ink)] block" htmlFor="clinical-tasks-notes">
-				Комментарий к передаче (необязательно)
-			</label>
-			<textarea
+			<DenteTextarea
 				id="clinical-tasks-notes"
+				label="Комментарий к передаче (необязательно)"
 				className="ops-textarea w-full"
 				rows={2}
 				value={notes}

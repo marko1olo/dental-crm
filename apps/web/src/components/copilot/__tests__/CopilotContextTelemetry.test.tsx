@@ -124,7 +124,7 @@ describe("Mandate 8wy: Production vs Showcase Isolation", () => {
 		assert.equal(prodState.telemetry.activeTokens, 0, "В боевом режиме токены обязаны быть 0");
 	});
 
-	it("2. CopilotContextTelemetryBar в боевом режиме при пустом пациенте отображает «Пациент не выбран» и «0 / 128k токенов»", () => {
+	it("2. CopilotContextTelemetryBar в боевом режиме при пустом пациенте отображает «Пациент не выбран» и «0 / 128k»", () => {
 		useCopilotStore.getState().updateTelemetry({
 			patientName: "",
 			patientId: "",
@@ -137,7 +137,7 @@ describe("Mandate 8wy: Production vs Showcase Isolation", () => {
 		assert.ok(html.includes("Пациент не выбран"), "При пустом пациенте обязан выводиться честный текст 'Пациент не выбран'");
 		assert.ok(!html.includes("Иванов Иван Иванович"), "Фейковый Иванов не должен просачиваться в боевой прод");
 		assert.ok(!html.includes("copilot-telemetry-tooth-badge"), "При activeTooth=null бейдж зуба не должен рендериться");
-		assert.ok(html.includes("0 / 128k токенов"), "При 0 токенов обязан отображаться текст '0 / 128k токенов'");
+		assert.ok(html.includes("0 / 128k") && !/токенов/i.test(html), "При 0 контекста обязан отображаться чистый счётчик '0 / 128k' без жаргона 'токенов'");
 	});
 
 	it("3. В демо-режиме (isDemoShowcaseMode() === true) загружаются витринные данные", () => {

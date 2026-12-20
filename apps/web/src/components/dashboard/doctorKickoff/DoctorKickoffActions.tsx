@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar, CreditCard, Zap } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface DoctorKickoffActionsProps {
 	readonly appointmentsCount?: number | undefined;
@@ -21,46 +22,52 @@ export function DoctorKickoffActions({
 	return (
 		<div className="doctor-kickoff-actions">
 			{onToggleShift && (
-				<button
+				<DenteButton
 					type="button"
+					variant={isShiftOpen ? "secondary" : "primary"}
+					size="md"
+					clinicalAutonomy
 					onClick={onToggleShift}
-					className={`kickoff-action-btn ${isShiftOpen ? "btn-shift-active" : "btn-shift-open primary-button"}`}
+					className={`kickoff-action-btn max-md:min-h-[44px] ${isShiftOpen ? "btn-shift-active" : "btn-shift-open"}`}
 					title={
 						isShiftOpen
 							? "Рабочая смена врача активна (нажмите для завершения)"
 							: "Открыть смену врача"
 					}
-					style={{ minHeight: "44px" }}
+					leftIcon={<Zap size={15} aria-hidden="true" />}
 				>
-					<Zap size={15} aria-hidden="true" />
 					<span>{isShiftOpen ? "Смена открыта" : "Открыть смену"}</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{onOpenSchedule && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
+					clinicalAutonomy
 					onClick={onOpenSchedule}
-					className="kickoff-action-btn secondary-button"
+					className="kickoff-action-btn max-md:min-h-[44px]"
 					title="Перейти к расписанию на сегодня"
-					style={{ minHeight: "44px" }}
+					leftIcon={<Calendar size={15} aria-hidden="true" />}
 				>
-					<Calendar size={15} aria-hidden="true" />
 					<span>Расписание ({appointmentsCount})</span>
-				</button>
+				</DenteButton>
 			)}
 
 			{onOpenCheckout && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
+					clinicalAutonomy
 					onClick={onOpenCheckout}
-					className="kickoff-action-btn secondary-button"
+					className="kickoff-action-btn max-md:min-h-[44px]"
 					title="Перейти к кассе клиники"
-					style={{ minHeight: "44px" }}
+					leftIcon={<CreditCard size={15} aria-hidden="true" />}
 				>
-					<CreditCard size={15} aria-hidden="true" />
 					<span>{isCashReady ? "Касса готова" : "Касса"}</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

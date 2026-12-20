@@ -1,0 +1,21 @@
+{
+  "screen": "copilot_settings",
+  "viewport": "1440x900",
+  "theme": "light",
+  "passed": true,
+  "blockers": [],
+  "warnings": [],
+  "runtimeErrors": [],
+  "metricsSummary": {
+    "horizontalOverflowPx": 0,
+    "viewportClippedControlsCount": 0,
+    "overlappingControlsCount": 0,
+    "primaryCtasCount": 1,
+    "workspacePrimaryCtaCount": 0,
+    "modalPrimaryCtaCount": 1,
+    "undersizedTargetsCount": 0,
+    "modalFooterClippedCount": 0,
+    "crampedModalSectionsCount": 0,
+    "topChromeHeightPx": 176
+  }
+}

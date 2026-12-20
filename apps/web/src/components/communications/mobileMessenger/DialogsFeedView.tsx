@@ -1,6 +1,7 @@
 import React from "react";
 import { MessageSquare, Search } from "lucide-react";
-import { DenteButton, DenteInput } from "../../ui";
+import { openSettingsSection } from "../../settings/settingsDeepLink";
+import { DenteButton, DenteEmptyState, DenteInput } from "../../ui";
 import { DialogItemRow } from "./DialogItemRow";
 import type { ChannelFilter, MobilePatientDialogSummary } from "./types";
 
@@ -92,32 +93,32 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 						)}
 					</>
 				) : (
-					<div className="p-6 text-center text-[var(--muted)] bg-[var(--paper)] rounded-2xl border border-[var(--line)] my-4 space-y-2">
-						<MessageSquare size={36} className="mx-auto text-[var(--primary)]/70" strokeWidth={1.5} />
-						<div className="font-semibold text-[var(--ink)]">
-							{searchQuery || channelFilter !== "all" ? "Нет диалогов по фильтру" : "Диалогов пока нет"}
-						</div>
-						<div className="text-xs text-[var(--ink-muted)]">
-							{searchQuery
-								? "Попробуйте изменить поисковый запрос."
-								: channelFilter !== "all"
-									? "В выбранном канале пока нет сообщений."
-									: "Подключите Telegram или WhatsApp в настройках клиники, чтобы получать сообщения здесь."}
-						</div>
-						{!searchQuery && channelFilter === "all" && (
-							<div className="pt-1">
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									onClick={() => {
-										window.location.hash = "settings/telegram";
-									}}
-								>
-									Подключить каналы
-								</DenteButton>
-							</div>
-						)}
+					<div className="my-4">
+						<DenteEmptyState
+							icon={<MessageSquare className="w-8 h-8 text-[var(--primary)]" strokeWidth={1.5} />}
+							title={searchQuery || channelFilter !== "all" ? "Нет диалогов по фильтру" : "Диалогов пока нет"}
+							description={
+								searchQuery
+									? "Попробуйте изменить поисковый запрос."
+									: channelFilter !== "all"
+										? "В выбранном канале пока нет сообщений."
+										: "Подключите Telegram, WhatsApp или SMS в настройках клиники, чтобы получать обращения пациентов сюда."
+							}
+						>
+							{!searchQuery && channelFilter === "all" && (
+								<div className="pt-2">
+									<DenteButton
+										type="button"
+										variant="primary"
+										size="md"
+										className="min-h-[44px]"
+										onClick={() => openSettingsSection("integrations")}
+									>
+										Подключить канал связи
+									</DenteButton>
+								</div>
+							)}
+						</DenteEmptyState>
 					</div>
 				)}
 			</main>

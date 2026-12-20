@@ -1,6 +1,6 @@
 import React from "react";
 import { Calendar, Search } from "lucide-react";
-import { DenteButton, DenteSegmented } from "../../ui";
+import { DenteButton, DenteSegmented, DenteSelect } from "../../ui";
 import type { ActiveSection } from "./types";
 
 export interface MessengerHeaderBarProps {
@@ -14,6 +14,20 @@ export interface MessengerHeaderBarProps {
 	onGoToSchedule?: (() => void) | undefined;
 }
 
+const EXTRA_SECTIONS: ActiveSection[] = ["autopilot", "notifications", "staff_chat", "journal"];
+
+function isActiveSection(value: string): value is ActiveSection {
+	return (
+		value === "dialogs" ||
+		value === "tasks" ||
+		value === "autopilot" ||
+		value === "notifications" ||
+		value === "staff_chat" ||
+		value === "journal" ||
+		value === "bots"
+	);
+}
+
 export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 	activeSection,
 	setActiveSection,
@@ -24,14 +38,58 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 	setIsSearchOpen,
 	onGoToSchedule,
 }) => {
+	const primaryTabValue: ActiveSection = activeSection === "tasks" ? "tasks" : "dialogs";
+	const extraSelectValue = EXTRA_SECTIONS.includes(activeSection) ? activeSection : "";
+
 	return (
-		<div className="mobile-messenger-header">
-			<div className="mobile-messenger-header-top">
-				<div className="mobile-messenger-title-group">
-					<h1 className="mobile-messenger-title">Связь с пациентами</h1>
+		<div className="mobile-messenger-header !py-1.5 !px-2.5" aria-label="Навигация связи с пациентами">
+			<div className="flex items-center gap-1.5 w-full min-w-0">
+				<DenteSegmented<ActiveSection>
+					size="sm"
+					value={primaryTabValue}
+					onChange={setActiveSection}
+					ariaLabel="Разделы коммуникаций"
+					className="shrink-0 [&_[role=tab]]:shrink-0 [&_[role=tab]]:px-2.5 [&_[role=tab]]:min-h-[44px] [&_[role=tab]]:text-xs [&_[role=tab]]:gap-1"
+					options={[
+						{
+							value: "tasks",
+							label: "Задачи",
+							...(tasksCount > 0 ? { count: tasksCount } : {}),
+							testId: "tab-mobile-tasks",
+						},
+						{
+							value: "dialogs",
+							label: "Диалоги",
+							...(dialogsCount > 0 ? { count: dialogsCount } : {}),
+							testId: "tab-mobile-dialogs",
+						},
+					]}
+				/>
+
+				<div className="flex-1 min-w-0">
+					<DenteSelect
+						ariaLabel="Дополнительные разделы коммуникаций"
+						testId="mobile-communications-more-select"
+						placeholder="Ещё"
+						value={extraSelectValue}
+						onChange={(val) => {
+							if (isActiveSection(val)) {
+								setActiveSection(val);
+							}
+						}}
+						options={[
+							{ value: "autopilot", label: "Автопилот" },
+							{ value: "notifications", label: "Уведомления" },
+							{ value: "staff_chat", label: "Интерком" },
+							{
+								value: "journal",
+								label: eventsCount > 0 ? `Журнал (${eventsCount})` : "Журнал",
+							},
+						]}
+					/>
 				</div>
 
-				<div className="mobile-messenger-header-actions">
+				<div className="mobile-messenger-header-actions shrink-0">
 					{activeSection === "dialogs" && (
 						<DenteButton
 							type="button"
@@ -62,47 +120,6 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 					)}
 				</div>
 			</div>
-
-			{/* ─── Apple Segmented Bar ─── */}
-			<DenteSegmented<ActiveSection>
-				size="sm"
-				value={activeSection}
-				onChange={setActiveSection}
-				ariaLabel="Разделы коммуникаций"
-				className="w-full [&_[role=tablist]]:w-full [&_[role=tab]]:flex-1 [&_[role=tab]]:min-w-0 [&_[role=tab]]:px-1 [&_[role=tab]]:text-[11px] [&_[role=tab]]:gap-1"
-				options={[
-					{
-						value: "dialogs",
-						label: "Диалоги",
-						shortLabel: "Чаты",
-						...(dialogsCount > 0 ? { count: dialogsCount } : {}),
-						testId: "tab-mobile-dialogs",
-					},
-					{
-						value: "tasks",
-						label: "Задачи",
-						...(tasksCount > 0 ? { count: tasksCount } : {}),
-						testId: "tab-mobile-tasks",
-					},
-					{
-						value: "journal",
-						label: "Журнал",
-						...(eventsCount > 0 ? { count: eventsCount } : {}),
-						testId: "tab-mobile-journal",
-					},
-					{
-						value: "bots",
-						label: "Боты",
-						testId: "tab-mobile-bots",
-					},
-					{
-						value: "autopilot",
-						label: "Автопилот",
-						shortLabel: "Авто",
-						testId: "tab-mobile-autopilot",
-					},
-				]}
-			/>
 		</div>
 	);
 };

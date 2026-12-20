@@ -8,7 +8,7 @@ import {
 	SlidersHorizontal,
 	TimerReset,
 } from "lucide-react";
-import { DenteBadge, DenteButton } from "../../components/ui";
+import { DenteBadge, DenteButton, DenteSwitch } from "../../components/ui";
 import {
 	CIRCUIT_SETTING_KEYS,
 	type AutopilotCircuitKey,
@@ -147,30 +147,14 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 									</h3>
 								</div>
 
-								<label
-									className="dente-autopilot-switch-hit shrink-0 cursor-pointer"
-									title={enabled ? "Отключить контур" : "Включить контур"}
-								>
-									<input
-										type="checkbox"
-										role="switch"
-										aria-label={item.title}
-										checked={enabled}
-										disabled={isBusy}
-										onChange={() => onToggleCircuit(item.key, !enabled)}
-										data-testid={`engine-toggle-${item.key}`}
-										className="sr-only"
-									/>
-									<span
-										aria-hidden="true"
-										className={[
-											"dente-autopilot-switch-track",
-											enabled ? "dente-autopilot-switch-track--on" : "",
-										].join(" ")}
-									>
-										<span className="dente-autopilot-switch-thumb" />
-									</span>
-								</label>
+								<DenteSwitch
+									size="sm"
+									checked={enabled}
+									disabled={isBusy}
+									ariaLabel={item.title}
+									testId={`engine-toggle-${item.key}`}
+									onCheckedChange={(next) => onToggleCircuit(item.key, next)}
+								/>
 							</div>
 
 							<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">

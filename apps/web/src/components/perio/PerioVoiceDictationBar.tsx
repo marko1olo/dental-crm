@@ -18,6 +18,7 @@ import {
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface PerioVoiceDictationBarProps {
 	readonly teeth: readonly PerioToothRecord[];
@@ -356,13 +357,14 @@ export const PerioVoiceDictationBar: React.FC<PerioVoiceDictationBarProps> = ({
 			</div>
 
 			<form onSubmit={handleSubmitQuickText} className="flex items-center gap-2">
-				<input
+				<DenteInput
 					type="text"
 					value={quickInput}
 					onChange={(e) => setQuickInput(e.target.value)}
+					onClear={quickInput ? () => setQuickInput("") : undefined}
 					placeholder="Например: 3-2-4 кровит, дальше"
 					aria-label="Текстовый или голосовой ввод замеров пародонтограммы"
-					className="flex-1 min-w-0 h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/30"
+					containerClassName="flex-1 min-w-0"
 				/>
 				<DenteButton type="submit" variant="secondary" size="sm" className="max-md:min-h-[44px]">
 					Внести

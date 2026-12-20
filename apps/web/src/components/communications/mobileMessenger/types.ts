@@ -56,7 +56,7 @@ export interface MobileCommunicationsMessengerProps {
 	initialPatientId?: string | null | undefined;
 }
 
-export type ActiveSection = "dialogs" | "tasks" | "journal" | "bots" | "autopilot";
+export type ActiveSection = "dialogs" | "tasks" | "journal" | "bots" | "autopilot" | "notifications" | "staff_chat";
 export type ChannelFilter = "all" | "whatsapp" | "telegram" | "sms" | "max";
 export type ChatChannel = "whatsapp" | "telegram" | "sms" | "max";
 

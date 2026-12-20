@@ -1,5 +1,6 @@
 import React from "react";
 import { FileText } from "lucide-react";
+import { DenteEmptyState } from "../../ui";
 import { CommunicationEventRow } from "../CommunicationEventRow";
 import type { CommunicationEvent, MobileCommunicationsMessengerProps } from "./types";
 
@@ -49,10 +50,12 @@ export const MobileJournalSection: React.FC<MobileJournalSectionProps> = ({ even
 					))}
 				</div>
 			) : (
-				<div className="p-8 text-center text-[var(--muted)] bg-[var(--paper)] rounded-2xl border border-[var(--line)] my-4">
-					<FileText size={36} className="mx-auto mb-2 text-teal-600/60" />
-					<div className="font-semibold text-[var(--ink)]">Журнал связи пуст</div>
-					<div className="text-xs mt-1">Здесь фиксируется сквозная телеметрия доставки всех SMS и мессенджеров.</div>
+				<div className="my-4">
+					<DenteEmptyState
+						icon={<FileText className="w-8 h-8 text-[var(--primary)]" />}
+						title="Журнал связи пуст"
+						description="Здесь фиксируется история доставки всех сообщений и напоминаний пациентам."
+					/>
 				</div>
 			)}
 		</main>

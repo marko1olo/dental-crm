@@ -76,7 +76,7 @@
 }
 
 .communication-note-row input {
-	background: #fffdf9;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	min-height: 42px;
@@ -93,13 +93,15 @@
 
 .communication-layout {
 	display: grid;
+	align-items: stretch;
 	gap: 12px;
 	grid-template-columns: minmax(0, 1.18fr) minmax(320px, 0.82fr);
 }
 
 .communication-task-list,
 .template-list {
-	display: grid;
+	display: flex;
+	flex-direction: column;
 	gap: 9px;
 }
 
@@ -150,7 +152,7 @@
 }
 
 .communication-outcome-select select {
-	background: #fffdf9;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	color: var(--ink);
@@ -160,10 +162,10 @@
 }
 
 .communication-task-saving {
-	background: #eef8f5;
-	border: 1px solid rgba(18, 137, 121, 0.18);
+	background: var(--primary-soft);
+	border: 1px solid var(--line);
 	border-radius: 8px;
-	color: var(--teal-dark);
+	color: var(--primary);
 	font-size: 12px;
 	font-weight: 850;
 	padding: 8px 10px;
@@ -171,8 +173,8 @@
 
 .communication-empty-state {
 	align-items: center;
-	background: #f6fbf7;
-	border: 1px solid rgba(47, 115, 64, 0.22);
+	background: var(--success-soft, var(--paper-soft));
+	border: 1px solid var(--line);
 	border-left: 5px solid var(--green);
 	border-radius: 8px;
 	color: var(--green);
@@ -204,7 +206,7 @@
 
 .priority-urgent {
 	border-left-color: var(--rust);
-	background: #fff8f6;
+	background: var(--danger-soft, var(--paper));
 }
 
 .priority-high {
@@ -212,14 +214,18 @@
 }
 
 .communication-side {
-	display: grid;
+	display: flex;
+	flex-direction: column;
 	gap: 12px;
+	height: 100%;
 }
 
 .communication-side section {
-	display: grid;
+	display: flex;
+	flex-direction: column;
 	gap: 10px;
-	padding: 12px;
+	padding: 16px;
+	flex: 1;
 }
 
 .communication-side .panel-heading {

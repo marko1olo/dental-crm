@@ -42,12 +42,12 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 
 	return (
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-memory-tab">
-			<div className="p-3 rounded-xl border border-[var(--teal,#0d9488)]/30 bg-[var(--teal-soft,rgba(13,148,136,0.06))] flex items-start justify-between gap-2.5">
+			<div className="p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex items-start justify-between gap-2.5">
 				<div className="flex items-start gap-2.5">
-					<Brain size={18} className="text-[var(--teal,#0d9488)] shrink-0 mt-0.5" />
+					<Brain size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
 					<div>
 						<div className="font-bold text-[var(--ink)]">Персональные правила врача</div>
-						<p className="text-[11px] text-[var(--muted)] leading-relaxed">
+						<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mt-0.5">
 							Ассистент учитывает ваши клинические протоколы, используемые бонды и анестетики, формируя дневники по вашему стилю.
 						</p>
 					</div>

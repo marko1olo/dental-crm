@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { ArrowLeft } from "lucide-react";
 import {
 	CommunicationsActiveChatPane,
 	CommunicationsChannelFilterBar,
@@ -6,6 +7,7 @@ import {
 	useCommunicationsViewController,
 } from "./components/communications/communicationsViewModules";
 import type { CommunicationsViewProps } from "./components/communications/communicationsViewModules";
+import { DenteButton } from "./components/ui";
 import { emitClinicEvent } from "./lib/clinicEventBus";
 
 const OmnichannelOperatorDesk = lazy(() =>
@@ -26,14 +28,17 @@ export function CommunicationsView(
 			return (
 				<div className="w-full max-w-full overflow-x-clip h-[calc(100dvh-196px)] bg-[var(--paper)] p-1.5 box-border flex flex-col gap-1" data-testid="communications-view">
 					<div className="flex items-center justify-between pb-2 border-b border-[var(--line)] shrink-0 gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => ctrl.setActiveSection("tasks")}
-							className="inline-flex items-center justify-center min-h-[44px] h-11 px-4 rounded-xl text-sm font-semibold border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] transition-colors shrink-0"
+							className="max-md:min-h-[44px] max-md:h-11 shrink-0"
+							leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							← Очередь задач
-						</button>
-						<span className="text-sm font-semibold text-[var(--ink)]">Омниканальный чат</span>
+							Задачи
+						</DenteButton>
+						<span className="text-sm font-semibold text-[var(--ink)]">Диалоги</span>
 					</div>
 					<div className="flex-1 min-h-0 overflow-hidden">
 						<Suspense fallback={null}>
@@ -48,7 +53,7 @@ export function CommunicationsView(
 
 	return (
 		<div
-			className="panel communications-panel w-full max-w-full overflow-x-clip"
+			className="communications-panel w-full max-w-full overflow-x-clip border-0 bg-transparent shadow-none p-0"
 			id="communications"
 			data-testid="communications-view"
 		>

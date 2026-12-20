@@ -20,8 +20,11 @@ import { showToast } from "../GlobalToast";
 import { CopilotSettingsIntelligenceTab } from "./settings/CopilotSettingsIntelligenceTab";
 import { CopilotSettingsTrustTab } from "./settings/CopilotSettingsTrustTab";
 import { CopilotSettingsPersonaTab } from "./settings/CopilotSettingsPersonaTab";
-import { CopilotSettingsVoicePrivacyTab } from "./settings/CopilotSettingsVoicePrivacyTab";
-import { DenteButton, DenteInput, DenteSegmented, ResponsiveModalSurface } from "../ui/index.js";
+import { CopilotSettingsVoicePrivacyTab, type VoiceGatewayUiStatus } from "./settings/CopilotSettingsVoicePrivacyTab";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { DenteButton, DenteInput, DenteSegmented, DenteSelect, ResponsiveModalSurface } from "../ui/index.js";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 
 export interface CopilotSettingsModalProps {
@@ -60,6 +63,91 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 	const [autoMicOnAppointmentOpen, setAutoMic] = useState<boolean>(settings.autoMicOnAppointmentOpen ?? false);
 	const [globalDictationHotkey, setGlobalHotkey] = useState<string>(settings.globalDictationHotkey || "F9");
 	const [localDropzonePath, setLocalDropzonePath] = useState<string>(settings.localDropzonePath || "C:\\Radiology\\Export");
+	const [voiceGatewayStatus, setVoiceGatewayStatus] = useState<VoiceGatewayUiStatus | undefined>(undefined);
+
+	React.useEffect(() => {
+		if (!isOpen || typeof window === "undefined") return;
+		const controller = new AbortController();
+		setVoiceGatewayStatus("checking");
+		void fetch("/api/speech/gateway-health", {
+			method: "GET",
+			credentials: "include",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			signal: controller.signal,
+		})
+			.then(async (res) => {
+				if (controller.signal.aborted) return;
+				if (res.status === 429) {
+					setVoiceGatewayStatus("rate_limited");
+					return;
+				}
+				if (!res.ok) {
+					setVoiceGatewayStatus("unavailable");
+					return;
+				}
+				const raw: unknown = await res.json();
+				const payload = unwrapApiEnvelope(raw);
+				const rec = payload !== null && typeof payload === "object" ? payload : null;
+				const totalConfiguredKeys =
+					rec && "totalConfiguredKeys" in rec && typeof rec.totalConfiguredKeys === "number"
+						? rec.totalConfiguredKeys
+						: undefined;
+				const totalAvailableKeys =
+					rec && "totalAvailableKeys" in rec && typeof rec.totalAvailableKeys === "number"
+						? rec.totalAvailableKeys
+						: undefined;
+				const totalCoolingDownKeys =
+					rec && "totalCoolingDownKeys" in rec && typeof rec.totalCoolingDownKeys === "number"
+						? rec.totalCoolingDownKeys
+						: 0;
+				const serverTranscriptionEnabled =
+					rec && "serverTranscriptionEnabled" in rec && typeof rec.serverTranscriptionEnabled === "boolean"
+						? rec.serverTranscriptionEnabled
+						: undefined;
+				const geminiConfigured =
+					rec && "geminiConfigured" in rec ? rec.geminiConfigured : undefined;
+				const whisperAvailable =
+					rec && "whisperAvailable" in rec ? rec.whisperAvailable : undefined;
+				const configured =
+					rec && "configured" in rec ? rec.configured : undefined;
+				const okFlag =
+					rec && "ok" in rec ? rec.ok : undefined;
+				const healthy =
+					rec && "healthy" in rec ? rec.healthy : undefined;
+
+				if (typeof totalAvailableKeys === "number" && typeof totalConfiguredKeys === "number") {
+					if (totalConfiguredKeys === 0 && !serverTranscriptionEnabled) {
+						setVoiceGatewayStatus("unconfigured");
+					} else if (totalAvailableKeys === 0 && totalCoolingDownKeys > 0) {
+						setVoiceGatewayStatus("rate_limited");
+					} else if (totalAvailableKeys > 0) {
+						setVoiceGatewayStatus("ready");
+					} else {
+						setVoiceGatewayStatus("unconfigured");
+					}
+					return;
+				}
+
+				const hasCloudVoice =
+					geminiConfigured === true ||
+					whisperAvailable === true ||
+					configured === true ||
+					okFlag === true;
+				if (geminiConfigured === false && whisperAvailable !== true) {
+					setVoiceGatewayStatus("unconfigured");
+				} else if (healthy === false || !hasCloudVoice) {
+					setVoiceGatewayStatus("unavailable");
+				} else {
+					setVoiceGatewayStatus("ready");
+				}
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				clientLogger.info("[CopilotSettingsModal] Voice gateway health unavailable:", err);
+				setVoiceGatewayStatus("unavailable");
+			});
+		return () => controller.abort();
+	}, [isOpen]);
 
 	React.useEffect(() => {
 		if (!isOpen) return;
@@ -121,24 +209,44 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 	};
 
 	const tabControl = (
-		<DenteSegmented<SettingsTab>
-			value={activeTab}
-			onChange={setActiveTab}
-			fullWidth
-			mobileLayout="grid2"
-			ariaLabel="Разделы настроек ассистента"
-			options={[
-				{ value: "style", label: "Стиль и ответы", icon: <Sliders size={13} className="shrink-0" /> },
-				{ value: "voice", label: "Голос и микрофон", icon: <Mic size={13} className="shrink-0" /> },
-				{ value: "radiology", label: "Папка КЛКТ на ПК", icon: <HardDrive size={13} className="shrink-0" /> },
-			]}
-		/>
+		<>
+			<div className="hidden sm:block">
+				<DenteSegmented<SettingsTab>
+					value={activeTab}
+					onChange={setActiveTab}
+					fullWidth
+					ariaLabel="Разделы настроек ассистента"
+					options={[
+						{ value: "style", label: "Стиль и ответы", icon: <Sliders size={13} className="shrink-0" /> },
+						{ value: "voice", label: "Голос и микрофон", icon: <Mic size={13} className="shrink-0" /> },
+						{ value: "radiology", label: "Папка КЛКТ на ПК", icon: <HardDrive size={13} className="shrink-0" /> },
+					]}
+				/>
+			</div>
+			<div className="sm:hidden">
+				<DenteSelect
+					ariaLabel="Раздел настроек ассистента"
+					testId="copilot-settings-section-select"
+					value={activeTab}
+					onChange={(val) => {
+						if (val === "style" || val === "voice" || val === "radiology") {
+							setActiveTab(val);
+						}
+					}}
+					options={[
+						{ value: "style", label: "Стиль и ответы" },
+						{ value: "voice", label: "Голос и микрофон" },
+						{ value: "radiology", label: "Папка КЛКТ на ПК" },
+					]}
+				/>
+			</div>
+		</>
 	);
 
 	const tabBody = (
-		<div className="space-y-4 text-xs">
+		<div className="space-y-5 text-xs">
 			{activeTab === "style" && (
-				<>
+				<div className="space-y-5">
 					<CopilotSettingsPersonaTab
 						clinicalSpecialization={clinicalSpecialization}
 						setClinicalSpecialization={setSpecState}
@@ -147,21 +255,25 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 						customInstructions={customDoctorInstructions}
 						setCustomInstructions={setCustomDoctorInstructions}
 					/>
-					<CopilotSettingsIntelligenceTab
-						speedMode={speedMode}
-						setSpeedMode={setSpeedModeState}
-						showThinkingProcess={showThinkingProcess}
-						setShowThinkingProcess={setShowThinkingState}
-						showTypingAnimation={showTypingAnimation}
-						setShowTypingAnimation={setShowTypingAnimation}
-					/>
-					<CopilotSettingsTrustTab
-						trustLevel={trustLevel}
-						setTrustLevel={setTrustLevelState}
-						granularPermissions={granularPermissions}
-						setGranularPermissions={setGranularPermissions}
-					/>
-				</>
+					<div className="pt-4 border-t border-[var(--line)]">
+						<CopilotSettingsIntelligenceTab
+							speedMode={speedMode}
+							setSpeedMode={setSpeedModeState}
+							showThinkingProcess={showThinkingProcess}
+							setShowThinkingProcess={setShowThinkingState}
+							showTypingAnimation={showTypingAnimation}
+							setShowTypingAnimation={setShowTypingAnimation}
+						/>
+					</div>
+					<div className="pt-4 border-t border-[var(--line)]">
+						<CopilotSettingsTrustTab
+							trustLevel={trustLevel}
+							setTrustLevel={setTrustLevelState}
+							granularPermissions={granularPermissions}
+							setGranularPermissions={setGranularPermissions}
+						/>
+					</div>
+				</div>
 			)}
 			{activeTab === "voice" && (
 				<CopilotSettingsVoicePrivacyTab
@@ -177,6 +289,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 					setAutoMic={setAutoMic}
 					globalDictationHotkey={globalDictationHotkey}
 					setGlobalHotkey={setGlobalHotkey}
+					voiceGatewayStatus={voiceGatewayStatus}
 				/>
 			)}
 			{activeTab === "radiology" && (
@@ -201,13 +314,13 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 					/>
 					<div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-[var(--muted)]">
 						<span>Быстрые пути:</span>
-						<DenteButton variant="secondary" size="sm" onClick={() => setLocalDropzonePath("C:\\Radiology\\Export")}>
+						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\Radiology\\Export")}>
 							C:\Radiology\Export
 						</DenteButton>
-						<DenteButton variant="secondary" size="sm" onClick={() => setLocalDropzonePath("C:\\Planmeca\\Romexis\\Export")}>
+						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\Planmeca\\Romexis\\Export")}>
 							Romexis
 						</DenteButton>
-						<DenteButton variant="secondary" size="sm" onClick={() => setLocalDropzonePath("C:\\Vatech\\Ez3D\\Export")}>
+						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\Vatech\\Ez3D\\Export")}>
 							Ez3D
 						</DenteButton>
 					</div>
@@ -222,7 +335,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 				className="flex-1 min-h-0 w-full flex flex-col bg-[var(--paper)] text-[var(--ink)] overflow-hidden"
 				data-testid="copilot-settings-modal"
 			>
-				<header className="px-4 sm:px-5 py-2.5 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
+				<div className="px-4 sm:px-5 py-2 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
 					<div className="flex items-center gap-2 min-w-0">
 						<DenteButton
 							type="button"
@@ -230,26 +343,25 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 							size="md"
 							onClick={onClose}
 							aria-label="Назад к диалогу"
-							className="copilot-back-btn max-md:[&.dente-ui-btn]:min-h-[46px] max-md:[&.dente-ui-btn]:h-[46px] max-md:[&.dente-ui-btn]:px-4"
+							className="copilot-back-btn max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:px-3.5"
 							leftIcon={<ArrowLeft size={15} />}
 						>
 							Назад
 						</DenteButton>
 						<h3 className="text-sm font-bold text-[var(--ink)] truncate m-0">Настройки ассистента</h3>
 					</div>
-				</header>
-
-				<div className="px-3 sm:px-4 py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0">
-					{tabControl}
 				</div>
 
-				<div className="flex-1 overflow-y-auto p-3.5 sm:p-5">{tabBody}</div>
+				<div className="flex-1 overflow-y-auto p-3.5 pb-6 sm:p-5 space-y-4">
+					{tabControl}
+					{tabBody}
+				</div>
 
-				<footer className="px-5 py-3 max-md:pb-[calc(12px+env(safe-area-inset-bottom,0px))] border-t border-[var(--line)] bg-[var(--paper)] flex items-center justify-end gap-2 shrink-0">
-					<DenteButton type="button" variant="secondary" size="md" onClick={onClose}>
+				<footer className="px-5 py-3 max-md:pb-[calc(12px+env(safe-area-inset-bottom,0px))] border-t border-[var(--line)] bg-[var(--paper)] flex items-center justify-end gap-3 shrink-0">
+					<DenteButton type="button" variant="secondary" size="md" className="max-md:min-h-[44px]" onClick={onClose}>
 						Отмена
 					</DenteButton>
-					<DenteButton type="button" variant="primary" size="md" onClick={handleSave}>
+					<DenteButton type="button" variant="primary" size="md" className="max-md:min-h-[44px]" onClick={handleSave}>
 						Сохранить настройки
 					</DenteButton>
 				</footer>

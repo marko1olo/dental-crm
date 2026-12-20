@@ -1,5 +1,7 @@
 import React from "react";
 import { CheckCheck } from "lucide-react";
+import { openSettingsSection } from "../../settings/settingsDeepLink";
+import { DenteButton, DenteEmptyState } from "../../ui";
 import { CommunicationTaskCard } from "../CommunicationTaskCard";
 import { documentLabels as defaultDocumentLabels, staffRoleLabels as defaultStaffRoleLabels } from "../../../workspaceUiLabels";
 import type { CommunicationTask, MobileCommunicationsMessengerProps } from "./types";
@@ -82,14 +84,29 @@ export const MobileTasksSection: React.FC<MobileTasksSectionProps> = ({ tasks, p
 							documentLabels={documentLabels} formatDateTime={formatDateTime}
 							openCommunicationTaskDocumentWorkflow={openCommunicationTaskDocumentWorkflow || (() => {})}
 							staffRoleLabels={staffRoleLabels} appointments={dashboard?.appointments || []}
+							patients={dashboard?.patients || []}
 						/>
 					))}
 				</div>
 			) : (
-				<div className="p-8 text-center text-[var(--muted)] bg-[var(--paper)] rounded-2xl border border-[var(--line)] my-4">
-					<CheckCheck size={36} className="mx-auto mb-2 text-teal-600/60" />
-					<div className="font-semibold text-[var(--ink)]">Очередь задач пуста</div>
-					<div className="text-xs mt-1">Все подтверждения визитов и звонки успешно обработаны.</div>
+				<div className="my-4">
+					<DenteEmptyState
+						icon={<CheckCheck className="w-8 h-8 text-[var(--primary)]" />}
+						title="Очередь задач пуста"
+						description="Подключите каналы связи в настройках, чтобы здесь автоматически появлялись подтверждения визитов и обращения."
+					>
+						<div className="pt-2">
+							<DenteButton
+								type="button"
+								variant="primary"
+								size="md"
+								className="min-h-[44px]"
+								onClick={() => openSettingsSection("integrations")}
+							>
+								Подключить канал связи
+							</DenteButton>
+						</div>
+					</DenteEmptyState>
 				</div>
 			)}
 		</main>

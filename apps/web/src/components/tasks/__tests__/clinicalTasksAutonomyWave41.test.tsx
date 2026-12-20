@@ -69,7 +69,7 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 			);
 			const notesTag = html.match(/<textarea[^>]*id="clinical-tasks-notes"[^>]*>/)?.[0] ?? "";
 			assert.ok(notesTag.length > 0, "Notes textarea must be rendered");
-			assert.equal(/\bdisabled\b/i.test(notesTag), false, "Notes textarea must not be disabled");
+			assert.equal(/\sdisabled(?:\s*=|[\s>])/i.test(notesTag), false, "Notes textarea must not be disabled");
 
 			const presetTags = html.match(/<button[^>]*data-testid="preset-task-[^"]*"[^>]*>/g) ?? [];
 			assert.ok(presetTags.length >= 4, "Preset task buttons must be rendered");

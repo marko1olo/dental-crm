@@ -4,10 +4,18 @@
  * and custom clinical instructions with 1-click doctor presets (Mandate 8b <= 200 lines, Mandate 8e).
  */
 
-import React from "react";
-import { Sparkles, Stethoscope } from "lucide-react";
+import React, { useState } from "react";
+import { ChevronDown, Sparkles, Stethoscope } from "lucide-react";
 import type { ClinicalSpecialization, DiaryTemplate } from "../../../store/copilotStore";
 import { DenteButton, DenteSelect, DenteTextarea } from "../../ui/index.js";
+
+function isClinicalSpecialization(val: string): val is ClinicalSpecialization {
+	return val === "therapy" || val === "orthopedics" || val === "surgery" || val === "orthodontics" || val === "perio" || val === "pediatric";
+}
+
+function isDiaryTemplate(val: string): val is DiaryTemplate {
+	return val === "soap" || val === "treatment_diary" || val === "clinical_protocol" || val === "express";
+}
 
 export interface CopilotSettingsPersonaTabProps {
 	clinicalSpecialization: ClinicalSpecialization;
@@ -53,13 +61,15 @@ export function CopilotSettingsPersonaTab({
 	customInstructions,
 	setCustomInstructions,
 }: CopilotSettingsPersonaTabProps) {
+	const [showPresets, setShowPresets] = useState(false);
+
 	return (
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-persona-tab">
-			<div className="p-3 rounded-xl border border-[var(--teal,#0d9488)]/30 bg-[var(--teal-soft,rgba(13,148,136,0.06))] flex items-start gap-2.5">
-				<Stethoscope size={18} className="text-[var(--teal,#0d9488)] shrink-0 mt-0.5" />
+			<div className="p-3.5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] flex items-start gap-2.5">
+				<Stethoscope size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
 				<div>
 					<div className="font-bold text-[var(--ink)]">Клинический профиль и стиль врача</div>
-					<p className="text-[11px] text-[var(--muted)] leading-relaxed">
+					<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mt-0.5">
 						Ассистент адаптирует протоколы осмотра, язык дневников и формулировки под вашу специализацию и клинические привычки.
 					</p>
 				</div>
@@ -69,7 +79,9 @@ export function CopilotSettingsPersonaTab({
 				<DenteSelect
 					label="Специализация врача"
 					value={clinicalSpecialization}
-					onChange={(val) => setClinicalSpecialization(val as ClinicalSpecialization)}
+					onChange={(val) => {
+						if (isClinicalSpecialization(val)) setClinicalSpecialization(val);
+					}}
 					options={[
 						{ value: "therapy", label: "Терапевтическая стоматология" },
 						{ value: "orthopedics", label: "Ортопедическая стоматология" },
@@ -82,7 +94,9 @@ export function CopilotSettingsPersonaTab({
 				<DenteSelect
 					label="Формат дневника приёма"
 					value={String(diaryTemplate) === "form043" ? "clinical_protocol" : diaryTemplate}
-					onChange={(val) => setDiaryTemplate(val as DiaryTemplate)}
+					onChange={(val) => {
+						if (isDiaryTemplate(val)) setDiaryTemplate(val);
+					}}
 					options={[
 						{ value: "soap", label: "Дневник приёма (стандартный)" },
 						{ value: "treatment_diary", label: "Медицинская карта приёма" },
@@ -92,7 +106,7 @@ export function CopilotSettingsPersonaTab({
 				/>
 			</div>
 
-			<section className="space-y-2">
+			<section className="space-y-2.5">
 				<DenteTextarea
 					label="Индивидуальные рекомендации и стиль ведения записей"
 					value={customInstructions}
@@ -101,19 +115,33 @@ export function CopilotSettingsPersonaTab({
 					rows={3}
 				/>
 
-				<div className="space-y-1.5">
-					<span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1">
-						<Sparkles size={12} className="text-[var(--primary)]" />
-						<span>Готовые профили специализации:</span>
-					</span>
-					<div className="flex flex-wrap gap-1.5">
+				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						aria-expanded={showPresets}
+						onClick={() => setShowPresets((prev) => !prev)}
+						className="justify-between px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] max-md:min-h-[44px] [&>span.truncate]:flex-1 [&>span.truncate]:text-left"
+						leftIcon={<Sparkles size={13} className="text-[var(--primary)] shrink-0" />}
+						rightIcon={
+							<ChevronDown
+								size={15}
+								className={`text-[var(--muted)] transition-transform shrink-0 ${showPresets ? "rotate-180" : ""}`}
+							/>
+						}
+					>
+						{`Готовые профили специализации (${CLINICAL_PRESETS.length})`}
+					</DenteButton>
+					<div className={showPresets ? "flex flex-wrap gap-1.5 px-3 pb-3 pt-1.5 border-t border-[var(--line)]" : "hidden"}>
 						{CLINICAL_PRESETS.map((p) => (
 							<DenteButton
 								key={p.label}
 								variant="secondary"
 								size="sm"
 								onClick={() => setCustomInstructions(p.text)}
-								className="px-2.5 text-xs"
+								className="px-2.5 text-xs max-md:min-h-[44px]"
 							>
 								{p.label}
 							</DenteButton>

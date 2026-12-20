@@ -8,6 +8,7 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronUp, HelpCircle, Keyboard, Sparkles } from "lucide-react";
 import { CLINICAL_SHORTCUTS, type ShortcutCategory } from "../../lib/keyboardShortcuts";
+import { DenteButton } from "../ui";
 
 export interface GuidanceCheatSheetProps {
 	readonly category?: ShortcutCategory | undefined;
@@ -31,26 +32,36 @@ export const GuidanceCheatSheet: React.FC<GuidanceCheatSheetProps> = React.memo(
 		<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] overflow-hidden">
 			{/* Accordion Toggle Header */}
 			<div className="p-2.5 flex items-center justify-between gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setIsExpanded(!isExpanded)}
-					className="flex items-center gap-2 font-medium text-[var(--ink)] hover:text-teal-500 transition-colors text-left flex-1 cursor-pointer"
+					className="flex-1 justify-start text-left max-md:min-h-[44px] font-medium text-[var(--ink)] hover:text-[var(--primary)]"
 					aria-expanded={isExpanded}
+					leftIcon={<Keyboard size={14} className="text-[var(--primary)] shrink-0" />}
+					rightIcon={
+						isExpanded ? (
+							<ChevronUp size={14} className="text-[var(--muted)] shrink-0" />
+						) : (
+							<ChevronDown size={14} className="text-[var(--muted)] shrink-0" />
+						)
+					}
 				>
-					<Keyboard size={14} className="text-teal-500 shrink-0" />
 					<span>Быстрые клавиши рабочего места</span>
-					<span className="text-[10px] text-[var(--muted)]">({shortcuts.length})</span>
-					{isExpanded ? <ChevronUp size={14} className="text-[var(--muted)]" /> : <ChevronDown size={14} className="text-[var(--muted)]" />}
-				</button>
+					<span className="text-xs text-[var(--muted)]">({shortcuts.length})</span>
+				</DenteButton>
 
 				{onOpenFullModal && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onOpenFullModal}
-						className="px-2 py-0.5 rounded text-[10px] font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer shrink-0"
+						className="shrink-0 max-md:min-h-[44px]"
 					>
 						Все клавиши (?)
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
@@ -62,10 +73,10 @@ export const GuidanceCheatSheet: React.FC<GuidanceCheatSheetProps> = React.memo(
 							key={item.id}
 							className="p-1.5 rounded bg-[var(--paper)] border border-[var(--line)]/50 flex items-center justify-between gap-2"
 						>
-							<span className="text-[11px] text-[var(--muted)] truncate" title={item.title}>
+							<span className="text-xs text-[var(--muted)] truncate" title={item.title}>
 								{item.title}
 							</span>
-							<kbd className="px-1.5 py-0.2 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono text-[10px] font-bold text-[var(--ink)] shrink-0">
+							<kbd className="px-1.5 py-0.5 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono text-xs font-bold text-[var(--ink)] shrink-0">
 								{item.keyCombination}
 							</kbd>
 						</div>

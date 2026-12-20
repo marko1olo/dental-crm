@@ -6,7 +6,7 @@ import {
 	AUDIT_SEVERITY_OPTIONS,
 	AUDIT_STATUS_OPTIONS,
 } from './auditConstants';
-import { DenteButton, DenteInput } from '../../ui';
+import { DenteButton, DenteInput, DenteSelect } from '../../ui';
 
 export interface AuditTrailFilterToolbarProps {
 	readonly searchQuery: string;
@@ -47,50 +47,38 @@ export function AuditTrailFilterToolbar({
 				containerClassName="flex-1 min-w-[220px]"
 			/>
 
-			<select
+			<DenteSelect
+				ariaLabel="Тип события аудита"
 				value={selectedEventType}
-				onChange={(e) => {
-					const found = AUDIT_EVENT_TYPE_OPTIONS.find((opt) => opt.value === e.target.value);
+				onChange={(val) => {
+					const found = AUDIT_EVENT_TYPE_OPTIONS.find((opt) => opt.value === val);
 					if (found) onEventTypeChange(found.value);
 				}}
-				className="audit-filter-select h-9 max-md:h-11"
-			>
-				{AUDIT_EVENT_TYPE_OPTIONS.map((opt) => (
-					<option key={opt.value} value={opt.value}>
-						{opt.label}
-					</option>
-				))}
-			</select>
+				options={AUDIT_EVENT_TYPE_OPTIONS}
+				className="w-48 max-md:w-full shrink-0"
+			/>
 
-			<select
+			<DenteSelect
+				ariaLabel="Критичность события"
 				value={selectedSeverity}
-				onChange={(e) => {
-					const found = AUDIT_SEVERITY_OPTIONS.find((opt) => opt.value === e.target.value);
+				onChange={(val) => {
+					const found = AUDIT_SEVERITY_OPTIONS.find((opt) => opt.value === val);
 					if (found) onSeverityChange(found.value);
 				}}
-				className="audit-filter-select h-9 max-md:h-11"
-			>
-				{AUDIT_SEVERITY_OPTIONS.map((opt) => (
-					<option key={opt.value} value={opt.value}>
-						{opt.label}
-					</option>
-				))}
-			</select>
+				options={AUDIT_SEVERITY_OPTIONS}
+				className="w-40 max-md:w-full shrink-0"
+			/>
 
-			<select
+			<DenteSelect
+				ariaLabel="Статус события"
 				value={selectedStatus}
-				onChange={(e) => {
-					const found = AUDIT_STATUS_OPTIONS.find((opt) => opt.value === e.target.value);
+				onChange={(val) => {
+					const found = AUDIT_STATUS_OPTIONS.find((opt) => opt.value === val);
 					if (found) onStatusChange(found.value);
 				}}
-				className="audit-filter-select h-9 max-md:h-11"
-			>
-				{AUDIT_STATUS_OPTIONS.map((opt) => (
-					<option key={opt.value} value={opt.value}>
-						{opt.label}
-					</option>
-				))}
-			</select>
+				options={AUDIT_STATUS_OPTIONS}
+				className="w-36 max-md:w-full shrink-0"
+			/>
 
 			<DenteButton
 				variant={onlyAnomalies ? 'secondary' : 'ghost'}

@@ -65,21 +65,21 @@ export function useMobileMessengerLogic({
 	}, [selectedPatientId, dashboard?.appointments, dashboard?.clinicSettings?.staff, dashboard?.todayIso]);
 
 	const activeTreatmentPlan = useMemo(() => {
-		const insight = patientInsight as (typeof patientInsight & { treatmentPlanTitle?: string; treatmentPlanTotalRub?: string }) | null;
-		if (insight?.treatmentPlanTitle) {
-			return {
-				title: insight.treatmentPlanTitle,
-				totalRub: insight.treatmentPlanTotalRub || "0",
-			};
+		if (!patientInsight || typeof patientInsight !== "object") return null;
+		const rec: Record<string, unknown> = Object.assign({}, patientInsight);
+		const title = typeof rec.treatmentPlanTitle === "string" ? rec.treatmentPlanTitle : "";
+		const totalRub = typeof rec.treatmentPlanTotalRub === "string" ? rec.treatmentPlanTotalRub : "0";
+		if (title) {
+			return { title, totalRub };
 		}
 		return null;
 	}, [patientInsight]);
 
 	const quickTemplates = useMemo(() => {
 		return buildQuickTemplates({
-			clinicName: dashboard?.clinicSettings?.profile?.clinicName || "клинику DENTE",
-			clinicAddress: dashboard?.clinicSettings?.profile?.address || "г. Москва, ул. Арбат, 24",
-			clinicPhone: dashboard?.clinicSettings?.profile?.phone || "+7 (495) 123-45-67",
+			clinicName: dashboard?.clinicSettings?.profile?.clinicName || "нашу клинику",
+			clinicAddress: dashboard?.clinicSettings?.profile?.address || "",
+			clinicPhone: dashboard?.clinicSettings?.profile?.phone || "",
 			effectiveName: activePatient?.fullName || "Пациент",
 			upcomingAppointment,
 			financialSummary: { formattedDebt: financialSummary?.formattedDebt || "0 ₽" },

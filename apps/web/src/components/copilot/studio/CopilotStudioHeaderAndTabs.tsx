@@ -83,7 +83,9 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
         <div className="copilot-studio-drag-handle w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
       </div>
 
-      <header
+      <div
+        role="region"
+        aria-label="Заголовок кабинета ассистента"
         className={[
           "copilot-studio-header px-3 sm:px-6 py-2 sm:py-2.5 border-b border-[var(--line)]",
           "flex items-center justify-between gap-2 shrink-0",
@@ -109,10 +111,9 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
                 title="Ассистент готов"
               />
             </div>
-            <div className="copilot-studio-submeta flex items-center gap-1 text-xs text-[var(--muted)]">
-              <span className="text-[11px] text-[var(--muted)] font-medium whitespace-nowrap">
-                <span className="hidden sm:inline">Клинический ассистент врача</span>
-                <span className="sm:hidden">Ассистент</span>
+            <div className="copilot-studio-submeta hidden sm:flex items-center gap-1 text-xs text-[var(--muted)]">
+              <span className="text-xs text-[var(--muted)] font-medium whitespace-nowrap">
+                Клинический ассистент врача
               </span>
             </div>
           </div>
@@ -161,7 +162,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             leftIcon={<X size={16} />}
           />
         </div>
-      </header>
+      </div>
 
       {!hideNavigationTabs && (
         <>

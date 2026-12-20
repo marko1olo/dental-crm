@@ -64,7 +64,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 				"copilot-context-bar copilot-context-telemetry-bar w-full px-3 py-1.5",
 				"border-b border-[var(--line)] bg-[var(--paper-soft)]",
 				"text-xs text-[var(--ink)] flex flex-wrap items-center gap-x-2 gap-y-1 transition-colors",
-				compact ? "text-[11px] py-1.5" : "",
+				compact ? "text-xs py-1.5" : "",
 			].filter(Boolean).join(" ")}
 			data-testid="copilot-context-telemetry-bar"
 			data-patient-id={resolvedPatientId ?? undefined}
@@ -134,11 +134,11 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 					<span className="text-[var(--line)] shrink-0 select-none">•</span>
 					<div
 						className="flex items-center gap-2 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-xs shrink-0"
-						title={`Контекст: ${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")} токенов`}
+						title={`Объём диалога: ${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")}`}
 					>
 						<Cpu size={11} className="text-[var(--muted)] shrink-0" />
 						<span className="font-mono text-xs text-[var(--ink)]">
-							{activeTokens === 0 ? "0 / 128k токенов" : `${activeTokens.toLocaleString("ru-RU")} / ${maxTokens.toLocaleString("ru-RU")} (${tokenPercent}%)`}
+							{activeTokens === 0 ? "0 / 128k" : `${activeTokens.toLocaleString("ru-RU")} / ${maxTokens.toLocaleString("ru-RU")} (${tokenPercent}%)`}
 						</span>
 						<div className="w-12 h-1.5 rounded-full bg-[var(--line)] overflow-hidden flex shrink-0">
 							<div className="h-full rounded-full transition-all duration-300" style={{ width: `${tokenPercent}%`, backgroundColor: progressColor }} />

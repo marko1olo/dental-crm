@@ -97,8 +97,7 @@ export function useMobileChatThread(
 			clientLogger.debug("[useMobileChatThread] Inbox thread fallback:", err);
 		}
 
-		const events = (dashboard?.communicationEvents ??
-			[]) as RawCommunicationEvent[];
+		const events = dashboard?.communicationEvents ?? [];
 		const matching = events.filter((ev) => ev.patientId === pId);
 		if (matching.length > 0) {
 			setChatMessages(

@@ -4,8 +4,8 @@
  * and fine-grained agent tool auto-approve permissions (Mandate 8b <= 200 lines, Mandate 8e).
  */
 
-import React from "react";
-import { Lock, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
+import React, { useState } from "react";
+import { ChevronDown, Lock, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
 import type { AiTrustLevel, GranularAgentPermissions } from "../../../store/copilotStore";
 import { CopilotSettingsGranularPermissions } from "./CopilotSettingsGranularPermissions";
 import { DenteButton } from "../../ui/index.js";
@@ -59,6 +59,7 @@ export function CopilotSettingsTrustTab({
 	granularPermissions,
 	setGranularPermissions,
 }: CopilotSettingsTrustTabProps) {
+	const [showPermissions, setShowPermissions] = useState(false);
 	const normalizedActive = normalizeTrustLevel(trustLevel);
 
 	return (
@@ -106,10 +107,31 @@ export function CopilotSettingsTrustTab({
 				</div>
 			</section>
 
-			<CopilotSettingsGranularPermissions
-				granularPermissions={granularPermissions}
-				setGranularPermissions={setGranularPermissions}
-			/>
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					fullWidth
+					aria-expanded={showPermissions}
+					onClick={() => setShowPermissions((prev) => !prev)}
+					className="justify-between px-3.5 py-2.5 text-xs font-semibold text-[var(--ink)] hover:text-[var(--primary)] max-md:min-h-[44px] [&>span.truncate]:flex-1 [&>span.truncate]:text-left"
+					rightIcon={
+						<ChevronDown
+							size={15}
+							className={`text-[var(--muted)] transition-transform shrink-0 ${showPermissions ? "rotate-180" : ""}`}
+						/>
+					}
+				>
+					Точная настройка разрешений
+				</DenteButton>
+				<div className={showPermissions ? "px-3 pb-3 pt-1 border-t border-[var(--line)]" : "hidden"}>
+					<CopilotSettingsGranularPermissions
+						granularPermissions={granularPermissions}
+						setGranularPermissions={setGranularPermissions}
+					/>
+				</div>
+			</div>
 		</div>
 	);
 }

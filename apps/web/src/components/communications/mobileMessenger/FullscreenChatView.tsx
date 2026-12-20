@@ -13,6 +13,7 @@ export interface FullscreenChatViewProps {
 	onBack: () => void;
 	onTakeover: () => void;
 	onQuickBook?: (() => void) | undefined;
+	onOpenPatientCard?: (() => void) | undefined;
 	chatMessages: MobileChatMessageItem[];
 	messagesEndRef: React.RefObject<HTMLDivElement | null>;
 	quickTemplates: QuickTemplateItem[];
@@ -37,6 +38,7 @@ export const FullscreenChatView: React.FC<FullscreenChatViewProps> = ({
 	onBack,
 	onTakeover,
 	onQuickBook,
+	onOpenPatientCard,
 	chatMessages,
 	messagesEndRef,
 	quickTemplates,
@@ -65,6 +67,7 @@ export const FullscreenChatView: React.FC<FullscreenChatViewProps> = ({
 				onBack={onBack}
 				onTakeover={onTakeover}
 				onQuickBook={onQuickBook}
+				onOpenPatientCard={onOpenPatientCard}
 			/>
 
 			<MessageBubbleList

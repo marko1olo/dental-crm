@@ -17,6 +17,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteEmptyState,
+	DenteInput,
 	DenteMoney,
 	DenteSegmented,
 	DenteVirtualTable,
@@ -468,13 +469,23 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 						)}
 						<div className="flex items-center gap-1.5 ml-1">
 							<span className="text-[var(--ink-muted)]">Аванс:</span>
-							<input
-								type="number"
-								value={advanceRub || ""}
-								placeholder="0 ₽"
-								onChange={(e) => setAdvanceRub(Number(e.target.value) || 0)}
-								className="w-20 h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)]"
-							/>
+							<div className="w-24 shrink-0">
+								<DenteInput
+									type="number"
+									min={0}
+									step={500}
+									inputMode="decimal"
+									aria-label="Сумма аванса врачу в рублях"
+									value={advanceRub || ""}
+									placeholder="0 ₽"
+									onChange={(e) => {
+										const parsed = Number(e.target.value);
+										setAdvanceRub(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
+									}}
+									containerClassName="w-full"
+									className="md:!h-8 md:!min-h-[32px] font-mono tabular-nums text-xs"
+								/>
+							</div>
 							<DenteButton
 								variant="secondary"
 								size="sm"

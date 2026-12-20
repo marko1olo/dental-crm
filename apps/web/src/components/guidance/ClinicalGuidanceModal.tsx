@@ -205,20 +205,22 @@ export const ClinicalGuidanceModal: React.FC<ClinicalGuidanceModalProps> = React
 					{CATEGORY_OPTIONS.map((opt) => {
 						const isActive = activeCategory === opt.value;
 						return (
-							<button
+							<DenteButton
 								key={opt.value}
 								type="button"
+								variant={isActive ? "secondary" : "ghost"}
+								size="sm"
 								role="tab"
 								aria-selected={isActive}
 								onClick={() => setActiveCategory(opt.value)}
-								className={`min-h-[44px] px-3 rounded-lg border-0 text-xs font-medium transition-colors cursor-pointer ${
+								className={`min-h-[44px] px-3 rounded-lg border-0 text-xs font-medium ${
 									isActive
 										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
 										: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 							>
 								{opt.label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

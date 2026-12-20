@@ -1,4 +1,5 @@
 import React from "react";
+import { openSettingsSection } from "../../settings/settingsDeepLink";
 import { DenteButton } from "../../ui";
 
 export function DeliveryZeroChannelsAlert() {
@@ -18,10 +19,10 @@ export function DeliveryZeroChannelsAlert() {
 				variant="secondary"
 				size="sm"
 				onClick={() => {
-					window.location.hash = "settings/telegram";
+					openSettingsSection("integrations");
 				}}
 			>
-				Подключить Telegram или WhatsApp
+				Подключить канал связи
 			</DenteButton>
 		</div>
 	);

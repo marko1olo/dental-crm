@@ -28,11 +28,11 @@ export function CopilotSettingsGranularPermissions({
 	const perms = granularPermissions ?? DEFAULT_GRANULAR_PERMISSIONS;
 	return (
 		<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
-			<div className="font-bold text-[var(--ink)] flex items-center justify-between">
+			<div className="font-bold text-[var(--ink)] flex items-center justify-between gap-2">
 				<span>Разрешённые действия без подтверждения</span>
-				<span className="text-[10px] text-[var(--primary)] font-semibold">Быстрое применение</span>
+				<span className="text-xs text-[var(--primary)] font-semibold shrink-0">Быстрое применение</span>
 			</div>
-			<p className="text-[10px] text-[var(--muted)] m-0 leading-relaxed">
+			<p className="text-xs text-[var(--muted)] m-0 leading-relaxed">
 				Выберите, какие действия ассистент выполняет без всплывающих подтверждений:
 			</p>
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">

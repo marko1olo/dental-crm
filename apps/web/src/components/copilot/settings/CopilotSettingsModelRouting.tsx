@@ -25,8 +25,10 @@ export const MODERN_BYOK_MODELS: Array<{ id: string; provider: AiProvider; label
 export const SERVER_MANAGED_TIERS = [
 	{ id: "smart_flash", title: "Основной клинический профиль", badge: "Основной", note: "Глубокий клинический анализ, томография КЛКТ, дифдиагноз, хирургия, протоколы.", icon: Sparkles },
 	{ id: "chairside_lite", title: "Быстрый профиль у кресла", badge: "У кресла", note: "Мгновенный отклик у кресла врача для разметки зубной формулы и заметок.", icon: Zap },
-	{ id: "local_fallback", title: "Локальный клинический словарь", badge: "Офлайн 100%", note: "Автономная работа без интернета на базе клинических стандартов.", icon: HardDrive },
+	{ id: "local_fallback", title: "Локальный клинический словарь", badge: "Только просмотр", note: "Просмотр справочников при сбое связи без автоматических правок карты.", icon: HardDrive },
 ];
+
+export type ModelServiceStatus = "checking" | "ready" | "rate_limited" | "unavailable";
 
 export interface CopilotSettingsModelRoutingProps {
 	modelRoutingMode: ModelRoutingMode;
@@ -37,21 +39,42 @@ export interface CopilotSettingsModelRoutingProps {
 	setByokApiKey: (key: string) => void;
 	byokModel: string;
 	setByokModel: (m: string) => void;
+	serviceStatus?: ModelServiceStatus | undefined;
+	serviceStatusNote?: string | undefined;
+}
+
+function isAiProvider(val: string): val is AiProvider {
+	return val === "gemini" || val === "anthropic" || val === "openai" || val === "deepseek" || val === "groq" || val === "custom";
+}
+
+function parseValidateKeyResponse(rawJson: unknown): {
+	valid?: boolean;
+	error?: string;
+	message?: string;
+} {
+	if (!rawJson || typeof rawJson !== "object") return {};
+	const root = "data" in rawJson && rawJson.data && typeof rawJson.data === "object"
+		? rawJson.data
+		: rawJson;
+	const out: { valid?: boolean; error?: string; message?: string } = {};
+	if ("valid" in root && typeof root.valid === "boolean") out.valid = root.valid;
+	if ("error" in root && typeof root.error === "string") out.error = root.error;
+	if ("message" in root && typeof root.message === "string") out.message = root.message;
+	return out;
 }
 
 export function CopilotSettingsModelRouting({
-	modelRoutingMode, setModelRoutingMode, byokProvider, setByokProvider, byokApiKey, setByokApiKey, byokModel, setByokModel,
+	modelRoutingMode, setModelRoutingMode, byokProvider, setByokProvider, byokApiKey, setByokApiKey, byokModel, setByokModel, serviceStatus = "ready", serviceStatusNote,
 }: CopilotSettingsModelRoutingProps) {
 	const [showKey, setShowKey] = useState(false);
 	const [isTesting, setIsTesting] = useState(false);
 	const [testStatus, setTestStatus] = useState<"idle" | "success" | "error">("idle");
-	const [testLatency, setTestLatency] = useState<number | null>(null);
 	const [testError, setTestError] = useState<string | null>(null);
 
 	const handleTestConnection = async () => {
 		if (!byokApiKey.trim()) {
 			setTestStatus("error");
-			setTestError("Введите API-ключ");
+			setTestError("Введите персональный ключ доступа");
 			return;
 		}
 		setIsTesting(true);
@@ -75,26 +98,23 @@ export function CopilotSettingsModelRouting({
 			try {
 				rawJson = await res.json();
 			} catch (parseErr) {
-				clientLogger.warn("Ошибка разбора ответа проверки API-ключа", parseErr, {
+				clientLogger.warn("Ошибка разбора ответа проверки ключа доступа", parseErr, {
 					module: "CopilotSettingsModelRouting",
 				});
 				rawJson = { error: parseErr instanceof Error ? parseErr.message : "Ошибка ответа сервера" };
 			}
-			const unwrapped =
-				rawJson && typeof rawJson === "object" && "data" in rawJson
-					? (rawJson as { data?: unknown }).data
-					: rawJson;
-			const data = (
-				unwrapped && typeof unwrapped === "object"
-					? unwrapped
-					: {}
-			) as { valid?: boolean; latencyMs?: number; error?: string; message?: string };
+			const data = parseValidateKeyResponse(rawJson);
 			if (res.ok && data.valid) {
 				setTestStatus("success");
-				setTestLatency(typeof data.latencyMs === "number" ? data.latencyMs : 140);
+			} else if (res.status === 429) {
+				setTestStatus("error");
+				setTestError("Превышен лимит запросов — повторите позже");
+			} else if (res.status === 403 || res.status === 503) {
+				setTestStatus("error");
+				setTestError("Сервис временно недоступен или не настроен администратором");
 			} else {
 				setTestStatus("error");
-				setTestError(data.error || data.message || "Недействительный ключ");
+				setTestError(data.error || data.message || "Ключ не настроен или не прошёл проверку");
 			}
 		} catch (err) {
 			setTestStatus("error");
@@ -124,10 +144,44 @@ export function CopilotSettingsModelRouting({
 
 			{modelRoutingMode === "server_managed" ? (
 				<div className="space-y-2 pt-1" data-testid="copilot-server-cascade-info">
-					<div className="p-2.5 rounded-lg border border-[var(--primary)]/20 bg-[var(--primary-soft)] flex items-start gap-2.5">
-						<Server size={15} className="text-[var(--primary)] shrink-0 mt-0.5" />
+					<div
+						data-testid="copilot-model-service-status"
+						className={
+							serviceStatus === "rate_limited" || serviceStatus === "unavailable"
+								? "p-2.5 rounded-lg border border-[var(--warn)]/35 bg-[var(--warn-soft)] flex items-start gap-2.5"
+								: "p-2.5 rounded-lg border border-[var(--primary)]/20 bg-[var(--primary-soft)] flex items-start gap-2.5"
+						}
+					>
+						<Server
+							size={15}
+							className={
+								serviceStatus === "rate_limited" || serviceStatus === "unavailable"
+									? "text-[var(--warn)] shrink-0 mt-0.5"
+									: "text-[var(--primary)] shrink-0 mt-0.5"
+							}
+						/>
 						<div className="text-xs text-[var(--ink)] leading-relaxed">
-							<strong>Автоматический выбор профиля клиники активен.</strong> Система подбирает рабочий профиль и переходит на локальный справочник при сбое связи.
+							{serviceStatus === "rate_limited" ? (
+								<>
+									<strong>Превышен лимит запросов — повторите позже.</strong>{" "}
+									{serviceStatusNote || "Сервис временно перегружен. Автоматические правки карты на паузе до снятия ограничения."}
+								</>
+							) : serviceStatus === "unavailable" ? (
+								<>
+									<strong>Связь с облаком временно недоступна.</strong>{" "}
+									{serviceStatusNote || "Ключ не настроен администратором или сервер не отвечает. Повтор не подменяет профиль клиники автоматически."}
+								</>
+							) : serviceStatus === "checking" ? (
+								<>
+									<strong>Проверка подключения профиля клиники...</strong>{" "}
+									{serviceStatusNote || "Уточняем доступность сервиса у сервера."}
+								</>
+							) : (
+								<>
+									<strong>Автоматический выбор профиля клиники активен.</strong>{" "}
+									{serviceStatusNote || "Для выполнения клинических действий требуется активное подключение к серверу клиники."}
+								</>
+							)}
 						</div>
 					</div>
 					<div className="grid grid-cols-1 gap-1.5 pt-0.5">
@@ -154,7 +208,9 @@ export function CopilotSettingsModelRouting({
 						<DenteSelect
 							label="Провайдер клиники"
 							value={byokProvider}
-							onChange={(val) => setByokProvider(val as AiProvider)}
+							onChange={(val) => {
+								if (isAiProvider(val)) setByokProvider(val);
+							}}
 							options={[
 								{ value: "gemini", label: "Google Gemini" },
 								{ value: "anthropic", label: "Anthropic Claude" },
@@ -216,7 +272,7 @@ export function CopilotSettingsModelRouting({
 							{testStatus === "success" && (
 								<span className="text-xs font-semibold text-[var(--success)] flex items-center gap-1">
 									<Check size={12} />
-									<span>{`Активен (${testLatency} мс)`}</span>
+									<span>Активен (проверка пройдена)</span>
 								</span>
 							)}
 							{testStatus === "error" && (

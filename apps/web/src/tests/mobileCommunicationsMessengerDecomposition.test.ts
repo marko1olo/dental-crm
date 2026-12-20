@@ -107,13 +107,13 @@ describe("MobileCommunicationsMessenger safe monolith decomposition", () => {
 			"btn-mobile-messenger-search-toggle",
 			"tab-mobile-dialogs",
 			"tab-mobile-tasks",
-			"tab-mobile-journal",
-			"tab-mobile-bots",
+			"mobile-communications-more-select",
 		]) {
 			assert.ok(headerHtml.includes(`data-testid="${testId}"`), `Потерян testid: ${testId}`);
 		}
 		assert.ok(headerHtml.includes('aria-label="Поиск диалогов"'));
 		assert.ok(headerHtml.includes('aria-label="Разделы коммуникаций"'));
+		assert.equal(headerHtml.includes("Боты"), false);
 	});
 
 	it("рендерит MobileCommunicationsMessenger без падения при пустом dashboard", () => {

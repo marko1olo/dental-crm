@@ -23,6 +23,7 @@ import {
 	openWhatsAppChat,
 	useTelephonyStore,
 } from "../../store/telephonyStore";
+import { executeBookAppointmentFromChat } from "../communications/bookFromChatAutonomy";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 
@@ -76,12 +77,18 @@ export interface BuildNotificationsInput {
 	readonly patients?: readonly {
 		readonly id: string;
 		readonly fullName: string;
+		readonly phone?: string | null | undefined;
 		readonly balanceRub?: number | string | null | undefined;
 		readonly updatedAt?: string | undefined;
 	}[] | undefined;
 	readonly extraNotifications?: readonly PatientNotificationItem[] | undefined;
 	readonly readIds: ReadonlySet<string>;
 	readonly clearedAt?: number | undefined;
+}
+
+function normalizePhoneTail(raw: string | null | undefined): string {
+	const digits = String(raw || "").replace(/\D/g, "");
+	return digits.length >= 10 ? digits.slice(-10) : digits;
 }
 
 export function buildAndSortNotifications({
@@ -93,6 +100,13 @@ export function buildAndSortNotifications({
 	clearedAt = 0,
 }: BuildNotificationsInput): PatientNotificationItem[] {
 	const items: PatientNotificationItem[] = [];
+	const patientsByPhone = new Map<string, { id: string; fullName: string }>();
+	for (const p of patients ?? []) {
+		const tail = normalizePhoneTail(p.phone);
+		if (tail.length >= 7) {
+			patientsByPhone.set(tail, { id: p.id, fullName: p.fullName });
+		}
+	}
 
 	// 1. Звонки из callHistory (пропущенные вызовы и экстренная острая боль)
 	if (callHistory && callHistory.length > 0) {
@@ -102,15 +116,18 @@ export function buildAndSortNotifications({
 
 			if (c.status === "missed" || c.acutePain) {
 				const isCritical = Boolean(c.acutePain);
+				const matched = patientsByPhone.get(normalizePhoneTail(c.phone));
+				const resolvedName = c.patientName || matched?.fullName || "Пациент";
 				items.push({
 					id: `call-${c.id}`,
 					category: "call",
 					title: isCritical ? "Экстренный вызов (Острая боль)" : "Пропущенный вызов",
-					description: `Входящий звонок: ${c.phone}${c.patientName ? ` (${c.patientName})` : ""}`,
+					description: `Входящий звонок: ${c.phone}${resolvedName !== "Пациент" ? ` (${resolvedName})` : ""}`,
 					timestamp: c.timestamp || new Date().toISOString(),
 					isRead: readIds.has(`call-${c.id}`),
+					patientId: matched?.id ?? null,
 					phone: c.phone,
-					patientName: c.patientName || "Пациент",
+					patientName: resolvedName,
 					priority: isCritical ? "critical" : "urgent",
 					actionType: "call",
 				});
@@ -317,8 +334,35 @@ export function PatientNotificationCenter({
 		} else if (notif.patientId) {
 			setSelectedPatientId(notif.patientId);
 			setCurrentView("patients");
+			if (typeof window !== "undefined") {
+				window.location.hash = `patients?patientId=${encodeURIComponent(notif.patientId)}`;
+			}
 			showToast(`Открыта карта: ${notif.patientName}`, "info");
 		}
+	};
+
+	const handleQuickBookCall = (notif: PatientNotificationItem) => {
+		handleMarkRead(notif.id);
+		executeBookAppointmentFromChat(
+			{
+				id: notif.patientId ?? null,
+				fullName: notif.patientName || (notif.phone ? `Пациент ${notif.phone}` : "Пациент"),
+				phone: notif.phone || "",
+				reason: notif.title,
+			},
+			dashboard,
+		);
+	};
+
+	const handleOpenPatientFromNotif = (notif: PatientNotificationItem) => {
+		if (!notif.patientId) return;
+		handleMarkRead(notif.id);
+		setSelectedPatientId(notif.patientId);
+		setCurrentView("patients");
+		if (typeof window !== "undefined") {
+			window.location.hash = `patients?patientId=${encodeURIComponent(notif.patientId)}`;
+		}
+		showToast(`Открыта карта: ${notif.patientName || "Пациент"}`, "info");
 	};
 
 	return (
@@ -329,7 +373,7 @@ export function PatientNotificationCenter({
 			{/* Верхняя шапка центра уведомлений (<= 36px высота тулбара) */}
 			<div className="flex items-center justify-between px-3.5 py-2 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)]">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft,rgba(13,148,136,0.1))] border border-[var(--teal-surface,rgba(13,148,136,0.25))] flex items-center justify-center text-[var(--teal,#0d9488)] shrink-0">
+					<div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex items-center justify-center text-[var(--primary)] shrink-0">
 						<Bell size={15} aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
@@ -338,13 +382,13 @@ export function PatientNotificationCenter({
 								Центр уведомлений
 							</h3>
 							{unreadCount > 0 && (
-								<span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shrink-0">
+								<span className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-rose-500 text-white shrink-0">
 									{unreadCount}
 								</span>
 							)}
 						</div>
 						{!compactMode && (
-							<p className="text-[10px] text-[var(--muted,#64748b)] m-0 truncate">
+							<p className="text-xs text-[var(--muted,#64748b)] m-0 truncate">
 								Звонки, WhatsApp, отмены и подтверждения записей
 							</p>
 						)}
@@ -424,18 +468,18 @@ export function PatientNotificationCenter({
 				))}
 			</div>
 
-			{/* Защита от спам-коллизий (152-ФЗ / ст. 18 ФЗ-38): сервисный приоритет и лимит 24ч */}
+			{/* Защита от спам-коллизий: сервисный приоритет и лимит 24ч */}
 			<div
-				className="flex items-center justify-between px-3.5 py-1.5 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)] text-[11px] text-[var(--muted,#64748b)]"
+				className="flex items-center justify-between gap-2 px-3.5 py-1.5 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)] text-xs text-[var(--muted,#64748b)]"
 				data-testid="notification-spam-guard-banner"
 			>
 				<div className="flex items-center gap-1.5 min-w-0">
-					<ShieldCheck size={13} className="text-[var(--teal,#0d9488)] shrink-0" />
+					<ShieldCheck size={13} className="text-[var(--primary)] shrink-0" />
 					<span className="truncate">
-						<strong>Защита от спама (152-ФЗ):</strong> сервисные напоминания подавляют рекламу в радиусе 24ч
+						<strong>Защита от спама:</strong> сервисные напоминания подавляют рекламу в радиусе 24ч
 					</span>
 				</div>
-				<span className="text-[10px] font-semibold text-[var(--ok-fg,#10b981)] bg-[var(--ok-bg,rgba(16,185,129,0.1))] px-1.5 py-0.5 rounded shrink-0">
+				<span className="text-xs font-semibold text-[var(--ok-fg,#10b981)] bg-[var(--ok-bg,rgba(16,185,129,0.1))] px-1.5 py-0.5 rounded shrink-0">
 					Активна (24ч)
 				</span>
 			</div>
@@ -490,23 +534,23 @@ export function PatientNotificationCenter({
 											{item.title}
 										</span>
 										{item.priority === "critical" && (
-											<span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500 text-white">
+											<span className="px-1.5 py-0.5 rounded text-xs font-bold bg-rose-500 text-white">
 												Срочно
 											</span>
 										)}
 										{item.category === "appointment" && (
-											<span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)]">
+											<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)]">
 												Сервисное
 											</span>
 										)}
 										{!item.isRead && (
-											<span className="w-1.5 h-1.5 rounded-full bg-[var(--teal,#0d9488)] shrink-0" />
+											<span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] shrink-0" />
 										)}
 									</div>
 									<p className="text-xs text-[var(--ink,#0f172a)] leading-normal m-0 break-words">
 										{item.description}
 									</p>
-									<span className="text-[10px] font-mono text-[var(--muted,#64748b)] inline-block">
+									<span className="text-xs font-mono text-[var(--muted,#64748b)] inline-block">
 										{new Date(item.timestamp).toLocaleTimeString("ru-RU", {
 											hour: "2-digit",
 											minute: "2-digit",
@@ -518,17 +562,45 @@ export function PatientNotificationCenter({
 							{/* Кнопки действий (плотность 32–36px на десктопе) */}
 							<div className="flex items-center gap-1 shrink-0">
 								{item.actionType === "call" && (
-									<DenteButton
-										type="button"
-										variant="secondary"
-										size="sm"
-										onClick={() => handleNotificationAction(item)}
-										leftIcon={<Phone size={13} aria-hidden="true" />}
-										title="Набрать номер"
-										aria-label="Набрать номер"
-									>
-										<span className="hidden sm:inline">Звонок</span>
-									</DenteButton>
+									<>
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => handleNotificationAction(item)}
+											leftIcon={<Phone size={13} aria-hidden="true" />}
+											title="Набрать номер"
+											aria-label="Набрать номер"
+										>
+											<span className="hidden sm:inline">Звонок</span>
+										</DenteButton>
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => handleQuickBookCall(item)}
+											leftIcon={<CalendarCheck size={13} className="text-[var(--primary)]" aria-hidden="true" />}
+											title="Записать на приём"
+											aria-label="Записать на приём"
+											data-testid={`notif-book-call-${item.id}`}
+										>
+											<span className="hidden sm:inline">Записать</span>
+										</DenteButton>
+										{item.patientId && (
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => handleOpenPatientFromNotif(item)}
+												leftIcon={<UserCheck size={13} className="text-[var(--primary)]" aria-hidden="true" />}
+												title="Открыть карту пациента"
+												aria-label="Открыть карту пациента"
+												data-testid={`notif-patient-card-${item.id}`}
+											>
+												<span className="hidden sm:inline">Карта</span>
+											</DenteButton>
+										)}
+									</>
 								)}
 
 								{item.actionType === "whatsapp" && (

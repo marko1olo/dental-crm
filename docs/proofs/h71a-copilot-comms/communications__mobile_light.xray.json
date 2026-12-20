@@ -1,0 +1,21 @@
+{
+  "screen": "communications",
+  "viewport": "390x844",
+  "theme": "light",
+  "passed": true,
+  "blockers": [],
+  "warnings": [],
+  "runtimeErrors": [],
+  "metricsSummary": {
+    "horizontalOverflowPx": 0,
+    "viewportClippedControlsCount": 0,
+    "overlappingControlsCount": 0,
+    "primaryCtasCount": 1,
+    "workspacePrimaryCtaCount": 1,
+    "modalPrimaryCtaCount": 0,
+    "undersizedTargetsCount": 0,
+    "modalFooterClippedCount": 0,
+    "crampedModalSectionsCount": 0,
+    "topChromeHeightPx": 52
+  }
+}

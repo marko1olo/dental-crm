@@ -1,5 +1,4 @@
-import { EmptyState } from "../../EmptyState";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteEmptyState } from "../../ui";
 import { CommunicationEventRow } from "../CommunicationEventRow";
 import type { CommunicationEvent, CommunicationsJournalAsideProps } from "./types";
 
@@ -12,10 +11,10 @@ export function CommunicationsJournalAside({
 	formatDateTime,
 }: CommunicationsJournalAsideProps) {
 	return (
-		<aside className="communication-side">
+		<aside className="communication-side h-full flex flex-col">
 			<section
 				aria-label="Журнал связи"
-				className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4"
+				className="rounded-2xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 h-full flex flex-col"
 			>
 				<div className="panel-heading">
 					<h3>Журнал связи</h3>
@@ -37,14 +36,15 @@ export function CommunicationsJournalAside({
 						<div className="mt-0.5">{journal.hint}</div>
 					</div>
 				) : journal.phase === "empty" ? (
-					<EmptyState
-						title={journal.title}
-						description={journal.hint}
-						className="my-2 py-6"
-						style={{ border: "none", boxShadow: "none", background: "transparent" }}
-					/>
+					<div className="flex-1 flex items-center justify-center">
+						<DenteEmptyState
+							title={journal.title}
+							description={journal.hint}
+							className="w-full border-0 bg-transparent"
+						/>
+					</div>
 				) : (
-					<div className="template-list">
+					<div className="template-list flex-1">
 						{journalSlice.visibleItems?.map((event: CommunicationEvent) => (
 							<CommunicationEventRow
 								key={event.id} event={event} formatDateTime={formatDateTime}

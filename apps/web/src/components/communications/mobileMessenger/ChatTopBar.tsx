@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, CalendarCheck, Phone, Shield, UserCheck } from "lucide-react";
+import { ArrowLeft, CalendarCheck, Phone, Shield, User, UserCheck } from "lucide-react";
 import { formatPhoneDisplay, getAvatarColor, formatPatientInitials } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui";
 import type { ActivePatient, ChatChannel } from "./types";
@@ -11,6 +11,7 @@ export interface ChatTopBarProps {
 	onBack: () => void;
 	onTakeover: () => void;
 	onQuickBook?: (() => void) | undefined;
+	onOpenPatientCard?: (() => void) | undefined;
 }
 
 export const ChatTopBar: React.FC<ChatTopBarProps> = ({
@@ -20,6 +21,7 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 	onBack,
 	onTakeover,
 	onQuickBook,
+	onOpenPatientCard,
 }) => {
 	return (
 		<div className="mobile-chat-topbar">
@@ -71,6 +73,20 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 			</div>
 
 			<div className="mobile-chat-top-actions">
+				{onOpenPatientCard && (
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="mobile-touch-btn text-[var(--primary)]"
+						onClick={onOpenPatientCard}
+						aria-label="Открыть карту пациента"
+						title="Открыть карту пациента"
+						data-testid="btn-mobile-chat-patient-card"
+					>
+						<User className="w-4 h-4 shrink-0" />
+					</DenteButton>
+				)}
 				{onQuickBook && (
 					<DenteButton
 						type="button"

@@ -3,6 +3,7 @@ import { Send, ShieldAlert } from "lucide-react";
 import {
 	DenteBadge,
 	DenteButton,
+	DenteCheckbox,
 	DenteMoney,
 	DenteSegmented,
 	DenteTextarea,
@@ -106,15 +107,11 @@ export const NpsResolveModal: React.FC<NpsResolveModalProps> = ({
 						/>
 					</label>
 
-					<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer select-none">
-						<input
-							type="checkbox"
-							checked={acknowledgeOnly}
-							onChange={(e) => setAcknowledgeOnly(e.target.checked)}
-							className="w-4 h-4 accent-[var(--primary)]"
-						/>
-						<span>Пока только отметить принятие в работу (оставить тикет открытым)</span>
-					</label>
+					<DenteCheckbox
+						checked={acknowledgeOnly}
+						onCheckedChange={setAcknowledgeOnly}
+						label="Пока только отметить принятие в работу (оставить тикет открытым)"
+					/>
 				</div>
 			) : null}
 		</ResponsiveModalSurface>

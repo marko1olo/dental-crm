@@ -8,7 +8,9 @@
 import React from "react";
 import { Command, Mic, Radio, Shield, Volume2 } from "lucide-react";
 import type { SpeechEngine, WebSpeechSensitivity } from "../../../store/copilotStore";
-import { DenteButton, DenteCheckbox, DenteInput, DenteSelect } from "../../ui/index.js";
+import { DenteCheckbox, DenteInput, DenteSegmented, DenteSelect } from "../../ui/index.js";
+
+export type VoiceGatewayUiStatus = "checking" | "ready" | "rate_limited" | "unconfigured" | "unavailable";
 
 export interface CopilotSettingsVoicePrivacyTabProps {
 	speechEngine?: SpeechEngine;
@@ -25,6 +27,12 @@ export interface CopilotSettingsVoicePrivacyTabProps {
 	setGlobalHotkey?: (v: string) => void;
 	localDropzonePath?: string;
 	setLocalDropzonePath?: (v: string) => void;
+	voiceGatewayStatus?: VoiceGatewayUiStatus | undefined;
+	voiceGatewayDetail?: string | undefined;
+}
+
+function isWebSpeechSensitivity(val: string): val is WebSpeechSensitivity {
+	return val === "high" || val === "normal" || val === "low";
 }
 
 export function CopilotSettingsVoicePrivacyTab({
@@ -40,48 +48,80 @@ export function CopilotSettingsVoicePrivacyTab({
 	setAutoMic,
 	globalDictationHotkey = "F9",
 	setGlobalHotkey,
+	voiceGatewayStatus,
+	voiceGatewayDetail,
 }: CopilotSettingsVoicePrivacyTabProps) {
+	const isWarnStatus =
+		voiceGatewayStatus === "rate_limited" ||
+		voiceGatewayStatus === "unconfigured" ||
+		voiceGatewayStatus === "unavailable";
+
+	const voiceStatusText =
+		voiceGatewayStatus === "rate_limited"
+			? "Сервис временно недоступен — повторите позже"
+			: voiceGatewayStatus === "unconfigured"
+				? "Ключ не настроен администратором — доступен резервный режим устройства"
+				: voiceGatewayStatus === "unavailable"
+					? "Сервис диктовки временно недоступен — доступен резервный режим устройства"
+					: voiceGatewayStatus === "ready"
+						? "Облачная медицинская диктовка активна (резерв устройства на случай сбоя)"
+						: voiceGatewayStatus === "checking"
+							? "Проверяем доступность голосового сервиса клиники..."
+							: "Приоритет — облачная медицинская диктовка; встроенная на устройстве — крайний резерв.";
+
 	return (
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-voice-privacy-tab">
-			<div className="p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex items-start gap-2.5">
-				<Mic size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+			<div
+				data-testid="copilot-voice-gateway-status"
+				data-status={voiceGatewayStatus ?? "idle"}
+				className={
+					isWarnStatus
+						? "p-3 rounded-xl border border-[var(--warn)]/35 bg-[var(--warn-soft)] flex items-start gap-2.5"
+						: voiceGatewayStatus === "ready"
+							? "p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex items-start gap-2.5"
+							: "p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-start gap-2.5"
+				}
+			>
+				<Mic
+					size={18}
+					className={isWarnStatus ? "text-[var(--warn)] shrink-0 mt-0.5" : "text-[var(--primary)] shrink-0 mt-0.5"}
+				/>
 				<div>
 					<div className="font-bold text-[var(--ink)]">Голосовое управление и безопасность данных</div>
-					<p className="text-[11px] text-[var(--muted)] leading-relaxed">
-						Распознавание речи у кресла пациента, подавление шума кабинета и защита персональных данных.
+					<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mt-0.5">
+						{voiceGatewayDetail || voiceStatusText}
 					</p>
 				</div>
 			</div>
 
 			{setSpeechEngine && (
-				<section className="space-y-1.5">
+				<section className="space-y-2">
 					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<Radio size={14} className="text-[var(--primary)]" />
 						<span>Режим распознавания речи</span>
 					</span>
-					<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-						{[
-							{ id: "gemini_live" as SpeechEngine, label: "Потоковая диктовка", note: "Распознавание в реальном времени" },
-							{ id: "whisper" as SpeechEngine, label: "Медицинская диктовка", note: "Клинический словарь терминов" },
-							{ id: "web_speech" as SpeechEngine, label: "Встроенная диктовка", note: "Резервный режим устройства" },
-						].map((item) => (
-							<DenteButton
-								key={item.id}
-								type="button"
-								variant="secondary"
-								size="md"
-								onClick={() => setSpeechEngine(item.id)}
-								className={`h-auto py-2 px-2.5 justify-start text-left flex-col items-start ${
-									speechEngine === item.id
-										? "border-[var(--primary)] bg-[var(--paper)] text-[var(--ink)] font-bold"
-										: "bg-[var(--paper)]/50 text-[var(--muted)] hover:text-[var(--ink)]"
-								}`}
-								data-testid={`copilot-speech-engine-${item.id}`}
-							>
-								<div className="text-xs font-semibold">{item.label}</div>
-								<div className="text-xs font-normal text-[var(--muted)]">{item.note}</div>
-							</DenteButton>
-						))}
+					<DenteSegmented<SpeechEngine>
+						fullWidth
+						size="sm"
+						value={speechEngine}
+						onChange={setSpeechEngine}
+						ariaLabel="Режим распознавания речи"
+						options={[
+							{ value: "gemini_live", label: "Потоковая", testId: "copilot-speech-engine-gemini_live" },
+							{ value: "whisper", label: "Медицинская", testId: "copilot-speech-engine-whisper" },
+							{ value: "web_speech", label: "Встроенная", testId: "copilot-speech-engine-web_speech" },
+						]}
+					/>
+					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 space-y-1 text-xs text-[var(--muted)]">
+						<div className={speechEngine === "gemini_live" ? "font-semibold text-[var(--ink)]" : undefined}>
+							Потоковая диктовка — распознавание речи в реальном времени
+						</div>
+						<div className={speechEngine === "whisper" ? "font-semibold text-[var(--ink)]" : undefined}>
+							Медицинская диктовка — клинический словарь терминов
+						</div>
+						<div className={speechEngine === "web_speech" ? "font-semibold text-[var(--ink)]" : undefined}>
+							Встроенная диктовка — резервный режим устройства
+						</div>
 					</div>
 				</section>
 			)}
@@ -94,7 +134,9 @@ export function CopilotSettingsVoicePrivacyTab({
 				<DenteSelect
 					ariaLabel="Чувствительность распознавания речи"
 					value={webSpeechSensitivity}
-					onChange={(val) => setSpeechSensitivity(val as WebSpeechSensitivity)}
+					onChange={(val) => {
+						if (isWebSpeechSensitivity(val)) setSpeechSensitivity(val);
+					}}
 					options={[
 						{ value: "high", label: "Высокая (у изголовья кресла, тихая диктовка)" },
 						{ value: "normal", label: "Стандартная (сбалансированная фильтрация шума)" },
@@ -119,7 +161,7 @@ export function CopilotSettingsVoicePrivacyTab({
 							containerClassName="w-32 shrink-0"
 							className="font-mono text-xs"
 						/>
-						<span className="text-[11px] text-[var(--muted)]">
+						<span className="text-xs text-[var(--muted)]">
 							{`Нажатие ${globalDictationHotkey || "F9"} мгновенно включает микрофон`}
 						</span>
 					</div>

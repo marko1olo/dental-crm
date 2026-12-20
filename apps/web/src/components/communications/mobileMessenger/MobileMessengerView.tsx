@@ -1,5 +1,9 @@
 import React, { Suspense, lazy } from "react";
+import { useAppStore } from "../../../store/appStore";
+import { usePatientStore } from "../../../store/patientStore";
 import { OmnichannelOperatorDesk } from "../../chat/OmnichannelOperatorDesk";
+import { PatientNotificationCenter } from "../../notifications/PatientNotificationCenter";
+import { StaffMessengerPanel } from "../StaffMessengerPanel";
 import { DialogsFeedView } from "./DialogsFeedView";
 import { FullscreenChatView } from "./FullscreenChatView";
 import { MessengerHeaderBar } from "./MessengerHeaderBar";
@@ -55,10 +59,22 @@ export const MobileMessengerView: React.FC<MobileMessengerViewProps> = ({ props,
 			)}
 
 			{logic.activeSection === "autopilot" && (
-				<main className="p-2 pb-24" data-testid="mobile-autopilot-section">
+				<main className="p-2 pb-24 overflow-y-auto flex-1 min-h-0" data-testid="mobile-autopilot-section">
 					<Suspense fallback={null}>
 						<RevenueAutopilotView />
 					</Suspense>
+				</main>
+			)}
+
+			{logic.activeSection === "notifications" && (
+				<main className="p-2 pb-24 flex-1 min-h-0 flex flex-col" data-testid="mobile-notifications-section">
+					<PatientNotificationCenter />
+				</main>
+			)}
+
+			{logic.activeSection === "staff_chat" && (
+				<main className="p-2 pb-24 flex-1 min-h-0 flex flex-col" data-testid="mobile-staff-chat-section">
+					<StaffMessengerPanel />
 				</main>
 			)}
 
@@ -68,6 +84,19 @@ export const MobileMessengerView: React.FC<MobileMessengerViewProps> = ({ props,
 					isCurrentMobileIntercepted={logic.isCurrentMobileIntercepted}
 					onBack={() => logic.setSelectedPatientId(null)} onTakeover={logic.handleMobileTakeoverChat}
 					onQuickBook={logic.handleQuickBook}
+					onOpenPatientCard={
+						logic.activePatient.id && logic.activePatient.id !== "unknown"
+							? () => {
+									const pId = logic.activePatient?.id;
+									if (!pId) return;
+									usePatientStore.getState().setSelectedPatientId(pId);
+									useAppStore.getState().setCurrentView("patients");
+									if (typeof window !== "undefined") {
+										window.location.hash = `patients?patientId=${encodeURIComponent(pId)}`;
+									}
+								}
+							: undefined
+					}
 					chatMessages={logic.chatMessages} messagesEndRef={logic.messagesEndRef}
 					quickTemplates={logic.quickTemplates} onApplyTemplate={logic.handleApplyTemplate}
 					inputText={logic.inputText} setInputText={logic.setInputText}

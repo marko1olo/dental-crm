@@ -13,9 +13,11 @@ import {
 import { useLoyaltyStudioState } from "./useLoyaltyStudioState";
 import {
 	DenteButton,
+	DenteCheckbox,
 	DenteEmptyState,
 	DenteInput,
 	DenteSegmented,
+	DenteSelect,
 	DenteVirtualTable,
 	ResponsiveModalSurface,
 	type DenteVirtualColumn,
@@ -198,11 +200,10 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 									<span className="loyalty-toggle-title">Врачебная гарантия и скидка 100%</span>
 									<span className="loyalty-toggle-desc">Автономия врача: списание бонусов до 100% счета без блокировок</span>
 								</div>
-								<input
-									type="checkbox"
+								<DenteCheckbox
 									checked={state.isDoctorOverride}
-									onChange={(e) => state.setIsDoctorOverride(e.target.checked)}
-									className="w-5 h-5 cursor-pointer"
+									onCheckedChange={state.setIsDoctorOverride}
+									aria-label="Врачебная гарантия и скидка 100%"
 								/>
 							</div>
 						</div>
@@ -329,16 +330,18 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 												placeholder="ID или телефон родственника"
 												containerClassName="flex-1 min-w-[180px]"
 											/>
-											<select
-												className="h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
+											<DenteSelect
+												ariaLabel="Степень родства"
 												value={state.relativeRoleInput}
-												onChange={(e) => state.setRelativeRoleInput(e.target.value)}
-											>
-												<option value="Супруг / Супруга">Супруг / Супруга</option>
-												<option value="Ребенок">Ребенок</option>
-												<option value="Родитель">Родитель</option>
-												<option value="Член семьи">Член семьи</option>
-											</select>
+												onChange={state.setRelativeRoleInput}
+												className="w-44 max-md:w-full shrink-0"
+												options={[
+													{ value: "Супруг / Супруга", label: "Супруг / Супруга" },
+													{ value: "Ребенок", label: "Ребенок" },
+													{ value: "Родитель", label: "Родитель" },
+													{ value: "Член семьи", label: "Член семьи" },
+												]}
+											/>
 											<DenteButton variant="secondary" size="md" onClick={state.handleLinkRelative}>
 												Привязать
 											</DenteButton>

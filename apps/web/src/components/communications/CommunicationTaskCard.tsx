@@ -4,13 +4,16 @@ import {
 	type GeneratedDocument,
 	type StaffRole,
 } from "@dental/shared";
-import { FileText, MessageSquare } from "lucide-react";
+import { CalendarCheck, FileText, MessageSquare, User } from "lucide-react";
 import { useState } from "react";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
 import { updateAppointmentStatusFromTaskApi } from "../../services/communicationsApi";
 import { getErrorStatus } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useAppStore } from "../../store/appStore";
+import { usePatientStore } from "../../store/patientStore";
+import { executeBookAppointmentFromChat } from "./bookFromChatAutonomy";
 import {
 	CommunicationOutcomeSelector,
 	communicationTaskOutcomeLabels,
@@ -104,6 +107,7 @@ export interface CommunicationTaskCardProps {
 	staffRoleLabels: Record<StaffRole, string>;
 	task: CommunicationTask;
 	appointments: Dashboard["appointments"];
+	patients?: Dashboard["patients"] | undefined;
 }
 
 export function CommunicationTaskCard({
@@ -112,7 +116,7 @@ export function CommunicationTaskCard({
 	communicationSavingTaskId, communicationStatusLabels,
 	completionNoteDescriptionId, completeCommunicationTask,
 	documentKinds, documentLabels, formatDateTime,
-	openCommunicationTaskDocumentWorkflow, staffRoleLabels, task, appointments,
+	openCommunicationTaskDocumentWorkflow, staffRoleLabels, task, appointments, patients = [],
 }: CommunicationTaskCardProps) {
 	const [selectedOutcome, setSelectedOutcome] = useState<CommunicationTaskOutcome | "">("");
 	const isTaskSaving = communicationSavingTaskId === task.id;
@@ -121,6 +125,27 @@ export function CommunicationTaskCard({
 
 	const linkedAppointment = task.intent === "appointment_confirmation" && task.appointmentId
 		? (appointments?.find((a) => a.id === task.appointmentId) ?? null) : null;
+	const linkedPatient = task.patientId
+		? (patients.find((p) => p.id === task.patientId) ?? null)
+		: null;
+
+	const handleOpenPatientCard = () => {
+		if (!task.patientId) return;
+		usePatientStore.getState().setSelectedPatientId(task.patientId);
+		useAppStore.getState().setCurrentView("patients");
+		if (typeof window !== "undefined") {
+			window.location.hash = `patients?patientId=${encodeURIComponent(task.patientId)}`;
+		}
+	};
+
+	const handleBookFromTask = () => {
+		executeBookAppointmentFromChat({
+			id: task.patientId,
+			fullName: linkedPatient?.fullName || task.title,
+			phone: linkedPatient?.phone || "",
+			reason: task.title,
+		});
+	};
 
 	function handleCompleteTask() {
 		if (!selectedOutcome) {
@@ -161,22 +186,48 @@ export function CommunicationTaskCard({
 							disabled={communicationSaveInProgress}
 						/>
 					) : (
-						documentKinds?.slice(0, 1).map((kind) => {
-							const label = communicationDocumentTaskActionLabels[kind] ?? documentLabels[kind];
-							return (
+						<>
+							{(task.intent === "callback_requested" || task.intent === "lead_capture" || task.intent === "recall") && (
 								<DenteButton
 									variant="secondary"
 									size="sm"
 									type="button"
-									key={kind}
-									onClick={() => openCommunicationTaskDocumentWorkflow(task, kind)}
-									aria-label={`${label}: ${task.title}`}
-									leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
+									onClick={handleBookFromTask}
+									aria-label={`Записать на приём: ${task.title}`}
+									leftIcon={<CalendarCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 								>
-									<span>{label}</span>
+									<span>Записать</span>
 								</DenteButton>
-							);
-						})
+							)}
+							{documentKinds?.slice(0, 1).map((kind) => {
+								const label = communicationDocumentTaskActionLabels[kind] ?? documentLabels[kind];
+								return (
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										type="button"
+										key={kind}
+										onClick={() => openCommunicationTaskDocumentWorkflow(task, kind)}
+										aria-label={`${label}: ${task.title}`}
+										leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
+									>
+										<span>{label}</span>
+									</DenteButton>
+								);
+							})}
+						</>
+					)}
+					{task.patientId && (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							type="button"
+							onClick={handleOpenPatientCard}
+							aria-label={`Карта пациента: ${linkedPatient?.fullName || task.title}`}
+							leftIcon={<User className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>Карта</span>
+						</DenteButton>
 					)}
 					{isTaskSaving && (
 						<span className="communication-task-saving" id={savingStatusId} role="status" aria-live="polite">
