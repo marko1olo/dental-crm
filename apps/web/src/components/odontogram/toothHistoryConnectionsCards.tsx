@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { emitClinicEvent, navigateToStudio } from "../../lib/clinicEventBus";
+import { useImagingStore } from "../../store/imagingStore";
 import type {
 	ToothConnectionsResponse,
 	ToothTimelineLinks,
@@ -115,6 +116,14 @@ export function triggerWarrantyDeepLink(
 	});
 }
 
+export function triggerImagingToothDeepLink(toothNumber: number, studyId?: string): void {
+	useImagingStore.getState().setImagingToothFilter(String(toothNumber));
+	emitClinicEvent("workspace:navigate", {
+		view: "imaging",
+		...(studyId ? { entityId: studyId } : {}),
+	});
+}
+
 interface SummaryCardsProps {
 	readonly data: ToothConnectionsResponse;
 	readonly localVaultMediaCount: number;
@@ -179,16 +188,35 @@ export const ToothConnectionsSummaryCards: React.FC<SummaryCardsProps> = ({
 				</div>
 				<div className="flex items-center justify-end gap-2 pt-1">
 					{totalScans > 0 ? (
-						<DenteButton
-							variant="secondary"
-							size="sm"
-							data-testid="conn-card-scans-btn"
-							onClick={latestScan ? onOpenLatestScan : () => onSelectFilter("scans")}
-						>
-							Открыть
-						</DenteButton>
+						<>
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								data-testid="conn-card-scans-imaging-btn"
+								onClick={() =>
+									triggerImagingToothDeepLink(toothNumber, latestScan?.studyId)
+								}
+							>
+								В рентген
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								data-testid="conn-card-scans-btn"
+								onClick={latestScan ? onOpenLatestScan : () => onSelectFilter("scans")}
+							>
+								Открыть
+							</DenteButton>
+						</>
 					) : (
-						<span className="text-xs text-[var(--ink-muted)]">Нет файлов</span>
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							data-testid="conn-card-scans-imaging-btn"
+							onClick={() => triggerImagingToothDeepLink(toothNumber)}
+						>
+							К снимкам
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -270,16 +298,16 @@ export const ToothConnectionsSummaryCards: React.FC<SummaryCardsProps> = ({
 					<div className="flex items-center justify-between gap-2">
 						<span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
 							<FlaskConical className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-							<span>Наряд ЗТЛ</span>
+							<span>ЗТЛ</span>
 						</span>
 						<DenteBadge tone={latestLab ? "info" : "neutral"}>
 							{latestLab ? latestLab.statusRu : "Не заказан"}
 						</DenteBadge>
 					</div>
-					<div className="text-xs text-[var(--ink)] font-medium truncate">
+					<div className="text-xs text-[var(--ink)] font-medium">
 						{latestLab
 							? `${latestLab.orderNumber} · ${latestLab.workType}`
-							: "Лабораторных нарядов нет"}
+							: "Нет нарядов"}
 					</div>
 					{latestLab?.dueDateIso ? (
 						<div className="text-xs text-[var(--ink-muted)]">

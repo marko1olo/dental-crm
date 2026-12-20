@@ -73,8 +73,8 @@ export const FormulaStampBar: React.FC<FormulaStampBarProps> = React.memo(
 						</span>
 					)}
 					{lastSavedTime && (
-						<span className="text-[10px] text-[var(--muted)] flex items-center gap-1">
-							<CheckCircle2 className="w-3 h-3 text-emerald-500" />
+						<span className="text-xs text-[var(--muted)] flex items-center gap-1">
+							<CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
 							<span>Сохранено: {lastSavedTime}</span>
 						</span>
 					)}

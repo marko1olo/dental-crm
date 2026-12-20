@@ -1,9 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import React from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { panelStateText } from "../../lib/panelStateText";
 import { PanelLoadFailure } from "../PanelLoadFailure";
-import { DenteButton } from "../ui";
 import { OdontogramModuleMainView } from "./OdontogramModuleMainView";
 import { OdontogramModuleModalsBridge } from "./OdontogramModuleModalsBridge";
 import { TEETH_SUBJECT } from "./odontogramModuleConstants";
@@ -22,6 +20,7 @@ export interface OdontogramModuleProps {
 	patientId: string;
 	pediatricMode?: boolean | undefined;
 	dentitionMode?: "adult" | "pediatric" | "mixed" | undefined;
+	initialSelectedTooth?: number | undefined;
 }
 
 export const OdontogramModule = React.memo(
@@ -29,6 +28,7 @@ export const OdontogramModule = React.memo(
 		patientId,
 		pediatricMode,
 		dentitionMode: propDentitionMode,
+		initialSelectedTooth,
 	}: OdontogramModuleProps) => {
 		const logicCtx = useOptionalAppLogicContext();
 		const odontogramUseSurfaces = logicCtx?.odontogramUseSurfaces ?? false;
@@ -41,6 +41,7 @@ export const OdontogramModule = React.memo(
 			patientId,
 			pediatricMode,
 			propDentitionMode,
+			initialSelectedTooth,
 			activePatient,
 			activeDoctor,
 			onClearMenu: modals.clearMenu,
@@ -68,26 +69,10 @@ export const OdontogramModule = React.memo(
 			setMenuConfig: modals.setMenuConfig,
 			handleApplyToothState,
 		});
-		const containerRef = useRef<HTMLDivElement>(null);
-		const [isStandaloneModal, setIsStandaloneModal] = useState(false);
-
-		useEffect(() => {
-			if (!containerRef.current) return;
-			const inStandalone = Boolean(
-				containerRef.current.closest('[data-testid="odontogram-fullscreen-studio"]'),
-			);
-			const hasVisitCompleteBtn = Boolean(
-				document.querySelector('[data-testid="btn-complete-visit-header"]'),
-			);
-			setIsStandaloneModal(inStandalone && !hasVisitCompleteBtn);
-		}, []);
 
 		return (
 			<div className="flex flex-col gap-1.5 w-full text-[var(--odontogram-ink,#0f172a)]">
-				<div
-					className="w-full min-w-0 flex flex-col gap-1.5 relative"
-					ref={containerRef}
-				>
+				<div className="w-full min-w-0 flex flex-col gap-1.5 relative">
 					{syncFacade?.sync?.teethLoad?.phase === "loading" && (
 						<div role="status" aria-live="polite" className="sr-only">
 							{panelStateText(TEETH_SUBJECT, { phase: "loading" }).title}
@@ -119,30 +104,6 @@ export const OdontogramModule = React.memo(
 						auth={auth}
 						odontogramUseSurfaces={odontogramUseSurfaces}
 					/>
-
-					{isStandaloneModal && (
-						<div className="flex items-center justify-end gap-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] bg-[var(--paper)] border-t border-[var(--line)]">
-							<DenteButton
-								type="button"
-								variant="primary"
-								size="md"
-								data-testid="odontogram-modal-done-btn"
-								className="max-md:w-full max-md:min-h-[44px]"
-								leftIcon={<Check className="w-4 h-4 shrink-0" />}
-								onClick={() => {
-									if (typeof window !== "undefined") {
-										if (window.history.length > 1) {
-											window.history.back();
-										} else {
-											window.location.hash = "#visit";
-										}
-									}
-								}}
-							>
-								<span>Готово</span>
-							</DenteButton>
-						</div>
-					)}
 				</div>
 			</div>
 		);
@@ -150,7 +111,8 @@ export const OdontogramModule = React.memo(
 	(prev, next) =>
 		prev.patientId === next.patientId &&
 		prev.pediatricMode === next.pediatricMode &&
-		prev.dentitionMode === next.dentitionMode,
+		prev.dentitionMode === next.dentitionMode &&
+		prev.initialSelectedTooth === next.initialSelectedTooth,
 );
 
 OdontogramModule.displayName = "OdontogramModule";

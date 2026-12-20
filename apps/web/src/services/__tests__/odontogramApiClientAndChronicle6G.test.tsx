@@ -329,7 +329,8 @@ describe("odontogramApiClient & ToothHistoryChronicle 2.0 (6G)", () => {
 		);
 		assert.ok(cardsHtml.includes("Счета"));
 		assert.ok(cardsHtml.includes("Частично"));
-		assert.ok(cardsHtml.includes("Наряд ЗТЛ"));
+		assert.ok(cardsHtml.includes("ЗТЛ"));
+		assert.ok(cardsHtml.includes("Открыть наряд"));
 		assert.ok(cardsHtml.includes("ZTL-160"));
 		assert.ok(cardsHtml.includes("Гарантия"));
 		assert.ok(cardsHtml.includes("Сертификат"));

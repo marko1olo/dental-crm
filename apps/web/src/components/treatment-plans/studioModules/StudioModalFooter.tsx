@@ -26,9 +26,9 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 }) => {
 
 	return (
-		<footer className="tp-studio-footer w-full relative z-10 flex items-center justify-between flex-wrap gap-2 sm:gap-3 text-[var(--ink)]">
-			<div className="flex flex-col min-w-0">
-				<span className="text-[11px] font-semibold text-[var(--ink-muted)] block">Выбранный вариант:</span>
+		<footer className="tp-studio-footer w-full relative z-10 flex items-center justify-between flex-wrap gap-1.5 sm:gap-3 text-[var(--ink)]">
+			<div className="flex flex-row sm:flex-col items-baseline sm:items-start justify-between sm:justify-start gap-2 sm:gap-0 min-w-0 w-full sm:w-auto">
+				<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0">Выбранный вариант:</span>
 				<span className="text-sm sm:text-lg font-black text-[var(--ink)] truncate">«{sanitizedActiveTitle}» — {formatRubles(activeTierTotalRub)}</span>
 			</div>
 
@@ -51,13 +51,13 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 					variant="primary"
 					size="lg"
 					onClick={handleApprove}
-					className="tp-primary-cta-btn min-h-[52px] sm:min-h-[48px] flex-1 sm:flex-initial w-full sm:w-auto px-3 sm:px-8 whitespace-nowrap"
+					className="tp-primary-cta-btn min-h-[48px] flex-1 sm:flex-initial w-full sm:w-auto px-3 sm:px-8 whitespace-nowrap"
 					data-testid="approve-treatment-plan-btn"
 					leftIcon={<CheckCircle2 className="w-5 h-5 shrink-0" />}
 				>
 					<span>
 						{isCompactMobile
-							? `Утвердить · ${formatRubles(activeTierTotalRub)}`
+							? "Утвердить план"
 							: `Утвердить выбранный план («${sanitizedActiveTitle}»)`}
 					</span>
 				</DenteButton>

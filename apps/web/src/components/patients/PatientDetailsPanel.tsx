@@ -2,6 +2,7 @@ import React from "react";
 import { PatientTopHeader } from "./header/PatientTopHeader";
 import { PatientMobileBackHeader } from "./details/PatientMobileBackHeader";
 import { PatientPassportCollapsible } from "./details/PatientPassportCollapsible";
+import { PatientFirstScreenOdontogramCard } from "./details/PatientFirstScreenOdontogramCard";
 import { PatientOverviewTab } from "./PatientOverviewTab";
 import { PatientCardSavePill } from "./patientCardSavePill";
 import type { PatientDetailsPanelProps } from "./details/patientDetailsPanelTypes";
@@ -64,6 +65,14 @@ export function PatientDetailsPanel({
 				<div className="panel-heading p-4 bg-[var(--paper-strong)] rounded-2xl border border-[var(--line)]">
 					<h2 className="title text-base font-bold text-[var(--ink)]">Карточка пациента</h2>
 				</div>
+			)}
+
+			{selectedPatient && (
+				<PatientFirstScreenOdontogramCard
+					patientId={selectedPatient.id}
+					patientBirthDate={selectedPatient.birthDate}
+					onOpenPatientCardModal={onOpenPatientCardModal}
+				/>
 			)}
 
 			{selectedPatient && <PatientOverviewTab patientBalance={patientBalance} />}

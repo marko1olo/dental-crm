@@ -37,7 +37,7 @@ export const ToothRadialMenu: React.FC<ToothRadialMenuProps> = ({
 	const secondaryItems = useMemo(() => buildSecondaryRadialItems(), []);
 	const allItems = useMemo(() => [...primaryItems, ...secondaryItems], [primaryItems, secondaryItems]);
 
-	const { toothScanThumbnail, handleOpenRvg } = useToothScanThumbnail(toothNumber, selectedPatientId);
+	const { toothScanThumbnail, scanLoadError, retryLoadScan, handleOpenRvg } = useToothScanThumbnail(toothNumber, selectedPatientId);
 	const handleSelectStateWithHaptic = (state: ToothState, surfs?: readonly string[], subType?: string) => {
 		triggerHaptic("success");
 		const shouldStack = layerMode === "stack" && state !== "Healthy" && state !== "Missing";
@@ -77,7 +77,7 @@ export const ToothRadialMenu: React.FC<ToothRadialMenuProps> = ({
 					onSelectSurfaces={onSelectSurfaces} toggleSurface={(s) => setSelectedSurfaces((p) => p.includes(s) ? p.filter((x) => x !== s) : [...p, s])}
 					handleSelectStateWithHaptic={handleSelectStateWithHaptic} onSelectState={onSelectState} iropz={iropz}
 					onOpenTherapy={onOpenTherapy} onAddToInvoice={onAddToInvoice} onOpenEndo={onOpenEndo}
-					toothScanThumbnail={toothScanThumbnail} onOpenRvg={() => handleOpenRvg(onClose)} onClose={onClose}
+					toothScanThumbnail={toothScanThumbnail} scanLoadError={scanLoadError} onRetryLoadScan={retryLoadScan} onOpenRvg={() => handleOpenRvg(onClose)} onClose={onClose}
 				/>
 			) : (
 				<div
@@ -100,7 +100,7 @@ export const ToothRadialMenu: React.FC<ToothRadialMenuProps> = ({
 					<ToothRadialPrimaryGrid primaryItems={primaryItems} currentState={currentState} selectedSurfaces={selectedSurfaces} surfaces={surfaces} onSelectWithHaptic={handleSelectStateWithHaptic} selectedTeethCount={selectedTeethCount} />
 					<ToothRadialSecondaryAccordion secondaryItems={secondaryItems} currentState={currentState} selectedSurfaces={selectedSurfaces} surfaces={surfaces} onSelectWithHaptic={handleSelectStateWithHaptic} isOpen={isMoreStatusesOpen} setIsOpen={setIsMoreStatusesOpen} selectedTeethCount={selectedTeethCount} />
 					<ToothRadialResorptionBar isPrimary={isPrimary} iropz={iropz} currentState={currentState} onSelectState={onSelectState} onClose={onClose} />
-					<ToothRadialFooterActions toothNumber={toothNumber} currentState={currentState} toothScanThumbnail={toothScanThumbnail} onOpenRvg={() => handleOpenRvg(onClose)} onOpenTherapy={onOpenTherapy} onAddToInvoice={onAddToInvoice} onOpenEndo={onOpenEndo} onClose={onClose} />
+					<ToothRadialFooterActions toothNumber={toothNumber} currentState={currentState} toothScanThumbnail={toothScanThumbnail} scanLoadError={scanLoadError} onRetryLoadScan={retryLoadScan} onOpenRvg={() => handleOpenRvg(onClose)} onOpenTherapy={onOpenTherapy} onAddToInvoice={onAddToInvoice} onOpenEndo={onOpenEndo} onClose={onClose} />
 				</div>
 			)}
 		</div>

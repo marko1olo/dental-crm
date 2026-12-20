@@ -1,83 +1,250 @@
 /**
- * DENTE CRM — Patient Plan Anatomical Dental Formula
+ * DENTE CRM — Patient Plan Anatomical Dental Formula (H-49 Phase 3 SSOT)
  * (DOMAIN: PORTAL PATIENT CABINET - DENTAL FORMULA & HEALTH INDEX)
- * Compliant with Mandate 8b (<= 120 lines).
+ * Replaces custom SVG nodes with canonical <WheelerToothArch mode="patient_portal" renderMode="raster3d" />.
  */
 
-import React, { memo, useCallback, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { toCanonicalToothState, type OdontogramPerspective } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
+	fetchPortalOdontogramApi,
+	resolvePortalToken,
+	type PortalOdontogramSummaryResponse,
+	type PortalOdontogramToothSummaryDto,
+} from "../../../services/portalApi.js";
+import { WheelerToothArch } from "../../odontogram/WheelerToothArch";
+import type { ToothData } from "../../odontogram/ToothChart";
+import { DenteBadge } from "../../ui/DenteBadge";
+import { resolveToothAnatomicalVisual } from "../patientOdontogram/patientOdontogramTypes";
+import { PatientHealthIndexCard } from "../patientOdontogram/PatientHealthIndexCard";
+import { PatientStatusFilterBar } from "../patientOdontogram/PatientStatusFilterBar";
+import type { PatientDiagnosticScan } from "./engine/patientCabinetConsentAndDocTypes.js";
+import {
+	ALL_ADULT_FDI_TEETH,
+	HUMAN_TOOTH_NAMES,
 	type PatientToothInfo,
 	type PatientToothStatus,
 	calculateDentalHealthIndex,
+	fromCanonicalToothStateToPatientStatus,
 } from "./patientDentalFormulaEngine.js";
 import { PatientToothDetailBox } from "./PatientToothDetailBox.js";
-import { PatientHealthIndexCard } from "../patientOdontogram/PatientHealthIndexCard";
-import { PatientStatusFilterBar } from "../patientOdontogram/PatientStatusFilterBar";
-import { PatientPlanAnatomicalNode } from "./PatientPlanAnatomicalNode";
 
 export interface PatientPlanDentalFormulaProps {
 	readonly teeth: readonly PatientToothInfo[];
-	readonly onSelectTooth?: (tooth: PatientToothInfo) => void;
-	readonly showHealthIndex?: boolean;
+	readonly onSelectTooth?: ((tooth: PatientToothInfo) => void) | undefined;
+	readonly showHealthIndex?: boolean | undefined;
+	readonly scans?: readonly PatientDiagnosticScan[] | undefined;
+	readonly portalToken?: string | null | undefined;
+	readonly onOpenClinicalScans?: (() => void) | undefined;
 }
-
-const UR_FDI = ["18", "17", "16", "15", "14", "13", "12", "11"];
-const UL_FDI = ["21", "22", "23", "24", "25", "26", "27", "28"];
-const LR_FDI = ["48", "47", "46", "45", "44", "43", "42", "41"];
-const LL_FDI = ["31", "32", "33", "34", "35", "36", "37", "38"];
 
 export const PatientPlanDentalFormula: React.FC<PatientPlanDentalFormulaProps> = memo(({
 	teeth,
 	onSelectTooth,
 	showHealthIndex = true,
+	scans,
+	portalToken,
+	onOpenClinicalScans,
 }) => {
 	const [selectedFdi, setSelectedFdi] = useState<string | null>(null);
 	const [statusFilter, setStatusFilter] = useState<"all" | PatientToothStatus>("all");
+	const [perspective, setPerspective] = useState<OdontogramPerspective>("patient");
+	const [serverSummary, setServerSummary] = useState<PortalOdontogramSummaryResponse | null>(null);
 
-	const healthIndex = useMemo(() => calculateDentalHealthIndex(teeth), [teeth]);
-	const toothMap = useMemo(() => new Map(teeth.map((t) => [t.fdiCode, t])), [teeth]);
+	const effectiveToken = useMemo(() => resolvePortalToken(portalToken), [portalToken]);
+
+	useEffect(() => {
+		if (!effectiveToken || isDemoShowcaseMode()) {
+			setServerSummary(null);
+			return;
+		}
+		const controller = new AbortController();
+		void fetchPortalOdontogramApi(effectiveToken, controller.signal)
+			.then((res) => {
+				if (!controller.signal.aborted) {
+					setServerSummary(res);
+				}
+			})
+			.catch((err: unknown) => {
+				if (err instanceof DOMException && err.name === "AbortError") {
+					return;
+				}
+				clientLogger.warn("[PatientPlanDentalFormula] Failed to hydrate /api/portal/odontogram:", err);
+			});
+		return () => controller.abort();
+	}, [effectiveToken]);
+
+	const serverToothMetaMap = useMemo(() => {
+		const map = new Map<number, PortalOdontogramToothSummaryDto>();
+		if (serverSummary?.teeth) {
+			for (const t of serverSummary.teeth) {
+				map.set(t.toothNumber, t);
+			}
+		}
+		return map;
+	}, [serverSummary]);
+
+	const effectiveTeeth = useMemo<readonly PatientToothInfo[]>(() => {
+		if (!serverSummary || serverSummary.teeth.length === 0) {
+			return teeth;
+		}
+		const propMap = new Map(teeth.map((t) => [t.fdiCode, t]));
+		const merged: PatientToothInfo[] = [];
+		const seen = new Set<string>();
+
+		for (const item of serverSummary.teeth) {
+			const fdiCode = String(item.toothNumber);
+			seen.add(fdiCode);
+			const existing = propMap.get(fdiCode);
+			const canonical = toCanonicalToothState(item.status);
+			const mappedStatus = fromCanonicalToothStateToPatientStatus(canonical);
+			const statusLabel = item.isExternalWork
+				? `${item.statusLabelRu} (работа другого врача)`
+				: item.statusLabelRu;
+			merged.push({
+				fdiCode,
+				status: mappedStatus,
+				canonicalState: canonical,
+				humanNameRu: existing?.humanNameRu || HUMAN_TOOTH_NAMES[fdiCode] || `Зуб №${fdiCode}`,
+				clinicalStateRu: statusLabel,
+				...(existing?.procedureDescriptionRu ? { procedureDescriptionRu: existing.procedureDescriptionRu } : {}),
+				...(existing?.plannedStageTitleRu ? { plannedStageTitleRu: existing.plannedStageTitleRu } : {}),
+				warrantyActive: item.hasActiveWarranty && !item.isExternalWork,
+			});
+		}
+
+		for (const fdi of ALL_ADULT_FDI_TEETH) {
+			if (!seen.has(fdi)) {
+				const existing = propMap.get(fdi);
+				if (existing) merged.push(existing);
+			}
+		}
+
+		return merged;
+	}, [serverSummary, teeth]);
+
+	const healthIndex = useMemo(() => calculateDentalHealthIndex(effectiveTeeth), [effectiveTeeth]);
+	const toothMap = useMemo(() => new Map(effectiveTeeth.map((t) => [t.fdiCode, t])), [effectiveTeeth]);
 	const selectedTooth = selectedFdi ? toothMap.get(selectedFdi) ?? null : null;
 
-	const handleToothClick = useCallback((tooth: PatientToothInfo) => {
-		setSelectedFdi((prev) => (prev === tooth.fdiCode ? null : tooth.fdiCode));
-		onSelectTooth?.(tooth);
-	}, [onSelectTooth]);
+	const selectedToothNumbers = useMemo(() => {
+		if (!selectedFdi) return [];
+		const parsed = Number.parseInt(selectedFdi, 10);
+		return Number.isInteger(parsed) ? [parsed] : [];
+	}, [selectedFdi]);
 
-	const fallbackTooth = (fdi: string): PatientToothInfo => ({
-		fdiCode: fdi, status: "healthy", humanNameRu: `Зуб №${fdi}`, clinicalStateRu: "Здоров",
-	});
+	const dimmedToothNumbers = useMemo(() => {
+		if (statusFilter === "all") return [];
+		const dimmed: number[] = [];
+		for (const t of effectiveTeeth) {
+			if (t.status !== statusFilter) {
+				const num = Number.parseInt(t.fdiCode, 10);
+				if (Number.isInteger(num)) dimmed.push(num);
+			}
+		}
+		return dimmed;
+	}, [effectiveTeeth, statusFilter]);
 
-	const renderToothNode = (fdi: string, x: number, y: number, isTop: boolean) => (
-		<PatientPlanAnatomicalNode
-			key={fdi} fdi={fdi} x={x} y={y} isTop={isTop}
-			tooth={toothMap.get(fdi) || fallbackTooth(fdi)}
-			isSelected={selectedFdi === fdi}
-			isDimmed={statusFilter !== "all" && toothMap.get(fdi)?.status !== statusFilter}
-			onSelect={handleToothClick}
-		/>
+	const archTeethData = useMemo<readonly ToothData[]>(() => {
+		return effectiveTeeth.map((t) => {
+			const toothNumber = Number.parseInt(t.fdiCode, 10) || 11;
+			const visual = resolveToothAnatomicalVisual(t);
+			const meta = serverToothMetaMap.get(toothNumber);
+			return {
+				toothNumber,
+				state: visual.state,
+				...(visual.material !== undefined ? { material: visual.material } : {}),
+				...(meta?.isExternalWork ? { clinicalData: { isExternalWork: true } } : {}),
+			};
+		});
+	}, [effectiveTeeth, serverToothMetaMap]);
+
+	const hasPediatricTeeth = useMemo(
+		() => archTeethData.some((t) => t.toothNumber >= 51 && t.toothNumber <= 85),
+		[archTeethData],
 	);
 
+	const fallbackTooth = useCallback(
+		(fdi: string): PatientToothInfo => ({
+			fdiCode: fdi,
+			status: "healthy",
+			canonicalState: "Healthy",
+			humanNameRu: HUMAN_TOOTH_NAMES[fdi] || `Зуб №${fdi}`,
+			clinicalStateRu: "Здоров",
+		}),
+		[],
+	);
+
+	const handleWheelerToothClick = useCallback(
+		(_e: React.MouseEvent<HTMLElement> | number, toothNum?: number) => {
+			const resolvedNum = typeof _e === "number" ? _e : toothNum;
+			if (!resolvedNum) return;
+			const fdi = String(resolvedNum);
+			const info = toothMap.get(fdi) ?? fallbackTooth(fdi);
+			setSelectedFdi((prev) => (prev === fdi ? null : fdi));
+			onSelectTooth?.(info);
+		},
+		[toothMap, fallbackTooth, onSelectTooth],
+	);
+
+	const selectedMeta = selectedTooth
+		? serverToothMetaMap.get(Number.parseInt(selectedTooth.fdiCode, 10) || 0)
+		: undefined;
+
 	return (
-		<div className="pc-dental-formula-container" data-testid="patient-plan-dental-formula" style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%", boxSizing: "border-box" }}>
+		<div
+			className="pc-dental-formula-container flex flex-col gap-2 w-full box-border"
+			data-testid="patient-plan-dental-formula"
+		>
 			{showHealthIndex && <PatientHealthIndexCard healthIndex={healthIndex} />}
-			<PatientStatusFilterBar statusFilter={statusFilter} onStatusFilterChange={setStatusFilter} healthIndex={healthIndex} />
-			<div className="pc-svg-arch-wrapper" data-testid="pc-svg-arch-wrapper" style={{ backgroundColor: "var(--paper, var(--pc-bg))", border: "1px solid var(--line, var(--pc-border))", borderRadius: "12px", padding: "12px 8px", width: "100%", boxSizing: "border-box", overflow: "hidden" }}>
-				<div style={{ textAlign: "center", fontSize: "12px", fontWeight: 600, color: "var(--ink-muted, var(--pc-text-muted))", marginBottom: "6px" }}>
-					Верхняя челюсть (правая и левая стороны)
+			<div
+				className="pc-svg-arch-wrapper w-full rounded-xl border border-[var(--line,var(--pc-border))] bg-[var(--paper,var(--pc-bg))] p-2 sm:p-2.5 box-border"
+				data-testid="pc-svg-arch-wrapper"
+			>
+				<div className="flex flex-wrap items-center justify-between gap-2 mb-1 px-1">
+					<span className="hidden sm:inline text-xs font-medium text-[var(--ink-muted,var(--pc-text-muted))]">
+						{perspective === "patient"
+							? "Понятный ракурс (лицом к вам) — нажмите на зуб для истории"
+							: "Клинический ракурс (со стороны врача) — нажмите на зуб для истории"}
+					</span>
+					{serverSummary ? (
+						<DenteBadge tone={serverSummary.sanationSummary.isSanated ? "success" : "neutral"}>
+							{serverSummary.sanationSummary.statusLabelRu}
+						</DenteBadge>
+					) : null}
 				</div>
-				<svg viewBox="0 0 580 180" style={{ width: "100%", height: "auto", maxHeight: "180px", display: "block", margin: "0 auto", aspectRatio: "580 / 180" }} role="img" aria-label="Интерактивная зубная формула пациента">
-					<line x1="290" y1="10" x2="290" y2="170" stroke="var(--line, var(--pc-border))" strokeWidth="1.5" strokeDasharray="4 4" />
-					<line x1="10" y1="90" x2="570" y2="90" stroke="var(--line, var(--pc-border))" strokeWidth="1" />
-					{UR_FDI.map((fdi, i) => renderToothNode(fdi, 16 + i * 33, 14, true))}
-					{UL_FDI.map((fdi, i) => renderToothNode(fdi, 300 + i * 33, 14, true))}
-					{LR_FDI.map((fdi, i) => renderToothNode(fdi, 16 + i * 33, 98, false))}
-					{LL_FDI.map((fdi, i) => renderToothNode(fdi, 300 + i * 33, 98, false))}
-				</svg>
-				<div style={{ textAlign: "center", fontSize: "12px", fontWeight: 600, color: "var(--ink-muted, var(--pc-text-muted))", marginTop: "6px" }}>
-					Нижняя челюсть (правая и левая стороны)
-				</div>
+
+				<WheelerToothArch
+					teethData={archTeethData}
+					selectedTeeth={selectedToothNumbers}
+					dimmedTeeth={dimmedToothNumbers}
+					mode="patient_portal"
+					renderMode="raster3d"
+					perspective={perspective}
+					onPerspectiveChange={setPerspective}
+					dentitionMode={hasPediatricTeeth ? "mixed" : "adult"}
+					showHistoryChronicleOnSelect={false}
+					onToothClick={handleWheelerToothClick}
+				/>
 			</div>
-			{selectedTooth && <PatientToothDetailBox selectedTooth={selectedTooth} onClose={() => setSelectedFdi(null)} />}
+			<PatientStatusFilterBar
+				statusFilter={statusFilter}
+				onStatusFilterChange={setStatusFilter}
+				healthIndex={healthIndex}
+			/>
+
+			{selectedTooth && (
+				<PatientToothDetailBox
+					selectedTooth={selectedTooth}
+					summaryMeta={selectedMeta}
+					portalToken={effectiveToken}
+					scans={scans}
+					onOpenClinicalScans={onOpenClinicalScans}
+					onClose={() => setSelectedFdi(null)}
+				/>
+			)}
 		</div>
 	);
 });

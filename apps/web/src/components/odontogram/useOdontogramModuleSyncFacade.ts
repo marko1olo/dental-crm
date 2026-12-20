@@ -19,6 +19,7 @@ export interface UseOdontogramModuleSyncFacadeParams {
 	readonly patientId: string;
 	readonly pediatricMode?: boolean | undefined;
 	readonly propDentitionMode?: "adult" | "pediatric" | "mixed" | undefined;
+	readonly initialSelectedTooth?: number | undefined;
 	readonly activePatient?:
 		| (OdontogramPatientSafetyCandidate & OdontogramActivePatientContext)
 		| null
@@ -34,6 +35,7 @@ export function useOdontogramModuleSyncFacade({
 	patientId,
 	pediatricMode,
 	propDentitionMode,
+	initialSelectedTooth,
 	activePatient,
 	activeDoctor,
 	onClearMenu,
@@ -46,6 +48,7 @@ export function useOdontogramModuleSyncFacade({
 	const sync = useOdontogramSync({
 		patientId,
 		pediatricMode: safety.initialSmartMode === "pediatric",
+		initialSelectedTooth,
 		onClearMenu,
 	});
 

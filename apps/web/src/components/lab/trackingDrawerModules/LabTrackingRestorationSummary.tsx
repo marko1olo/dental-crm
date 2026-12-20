@@ -1,9 +1,75 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { formatKopecksToRub } from "@dental/shared";
 import { money } from "../../../AppHelpers";
+import { WheelerToothArch } from "../../odontogram/WheelerToothArch";
+import type { ToothData, ToothState } from "../../odontogram/ToothChart";
+import type { RestorativeMaterialKey } from "../../odontogram/anatomicalGeometriesTypes";
 import { DentalLabFinancialGate } from "../DentalLabFinancialGate";
 import type { FinancialGateCheckResult, DoctorClinicalOverride } from "../dentalLabFinancialGateEngine";
 import { formatLabOrderTeethOrJaw, type DentalLabOrderData } from "../labMath";
+
+function parseLabOrderTeethNumbers(order: DentalLabOrderData): number[] {
+	const result = new Set<number>();
+	const pushValid = (n: number) => {
+		if (Number.isInteger(n) && n >= 11 && n <= 85) {
+			result.add(n);
+		}
+	};
+	if (Array.isArray(order.selectedTeeth)) {
+		for (const n of order.selectedTeeth) pushValid(n);
+	}
+	if (Array.isArray(order.teeth)) {
+		for (const n of order.teeth) pushValid(n);
+	}
+	const rawStr = (order.toothFdi || "").trim();
+	if (rawStr) {
+		const rangeRegex = /(\d{2})\s*[-–—]\s*(\d{2})/g;
+		let match: RegExpExecArray | null = null;
+		while ((match = rangeRegex.exec(rawStr)) !== null) {
+			const start = Number.parseInt(match[1] ?? "", 10);
+			const end = Number.parseInt(match[2] ?? "", 10);
+			if (Number.isInteger(start) && Number.isInteger(end) && start <= end && end - start <= 16) {
+				for (let t = start; t <= end; t += 1) pushValid(t);
+			}
+		}
+		const singleMatches = rawStr.match(/\b\d{2}\b/g);
+		if (singleMatches) {
+			for (const token of singleMatches) {
+				pushValid(Number.parseInt(token, 10));
+			}
+		}
+	}
+	return [...result].sort((a, b) => a - b);
+}
+
+function resolveLabPreviewVisual(order: DentalLabOrderData): {
+	state: ToothState;
+	material: RestorativeMaterialKey;
+} {
+	const typeRaw = (order.constructionType || order.workType || "").toLowerCase();
+	const matRaw = (order.material || order.materialName || "").toLowerCase();
+	const material: RestorativeMaterialKey = matRaw.includes("золот") || matRaw.includes("gold")
+		? "gold"
+		: matRaw.includes("e-max") || matRaw.includes("emax") || matRaw.includes("керам")
+			? "ceramic_emax"
+			: matRaw.includes("метал") || matRaw.includes("кобальт") || matRaw.includes("pfm")
+				? "pfm_crown"
+				: "zirconia";
+
+	if (typeRaw.includes("мост") || typeRaw.includes("bridge")) {
+		return { state: "Bridge", material };
+	}
+	if (typeRaw.includes("имплант") || typeRaw.includes("implant")) {
+		return { state: "Implant", material: "titanium" };
+	}
+	if (typeRaw.includes("винир") || typeRaw.includes("veneer")) {
+		return { state: "Veneer", material };
+	}
+	if (typeRaw.includes("вклад") || typeRaw.includes("inlay") || typeRaw.includes("onlay")) {
+		return { state: "Inlay", material };
+	}
+	return { state: "Crown", material };
+}
 
 export interface LabTrackingRestorationSummaryProps {
 	order: DentalLabOrderData;
@@ -26,6 +92,25 @@ export function LabTrackingRestorationSummary({
 	onConfirmOverride,
 	onOpenInstallmentModal,
 }: LabTrackingRestorationSummaryProps): React.JSX.Element {
+	const orderTeeth = useMemo(() => parseLabOrderTeethNumbers(order), [order]);
+	const previewTeethData = useMemo<readonly ToothData[]>(() => {
+		if (orderTeeth.length === 0) return [];
+		const visual = resolveLabPreviewVisual(order);
+		return orderTeeth.map((toothNumber, index) => ({
+			toothNumber,
+			state: visual.state,
+			material: visual.material,
+			...(visual.state === "Bridge" && orderTeeth.length >= 3
+				? {
+						bridgeRole:
+							index === 0 || index === orderTeeth.length - 1
+								? ("pillar" as const)
+								: ("pontic" as const),
+					}
+				: {}),
+		}));
+	}, [order, orderTeeth]);
+
 	return (
 		<div className="space-y-4">
 			{/* Quick Restoration Summary Card */}
@@ -56,6 +141,26 @@ export function LabTrackingRestorationSummary({
 						<strong className="text-sm font-bold text-[var(--primary)] font-mono">{formatKopecksToRub(financialSplit.totalKopecks)}</strong>
 					</div>
 				</div>
+				{orderTeeth.length > 0 && (
+					<div
+						className="pt-2 border-t border-[var(--line)]"
+						data-testid="lab-tracking-odontogram-preview"
+					>
+						<div className="text-xs font-medium text-[var(--ink-muted)] mb-1">
+							Схема конструкции на зубной формуле
+						</div>
+						<WheelerToothArch
+							teethData={previewTeethData}
+							selectedTeeth={orderTeeth}
+							mode="compact_preview"
+							renderMode="raster3d"
+							zoom={0.46}
+							showHistoryChronicleOnSelect={false}
+							hideRenderModeSwitcher={true}
+							hidePerspectiveSwitcher={true}
+						/>
+					</div>
+				)}
 			</div>
 
 			{/* Doctor Clinical Autonomy / Financial Gate Banner */}

@@ -56,6 +56,7 @@ export type WorkspaceOverlayStudio =
 	| {
 			readonly kind: "odontogram_fullscreen";
 			readonly patientId?: string | undefined;
+			readonly toothFdi?: number | undefined;
 			readonly dentitionMode?: "adult" | "pediatric" | "mixed" | undefined;
 	  }
 	| { readonly kind: "perio"; readonly patientId?: string | undefined }

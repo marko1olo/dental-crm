@@ -21,6 +21,11 @@ import {
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
+import {
+	analyzeDicomImagePayloadApi,
+	analyzeImagingStudyApi,
+	fetchImagingStudiesApi,
+} from "./imagingApi";
 
 export const toothTimelineLinksSchema = z.object({
 	visitId: z.string().nullable().optional(),
@@ -264,7 +269,11 @@ export interface OdontogramMutationOptions {
 	readonly signal?: AbortSignal | undefined;
 }
 
-function buildPaginationSearch(limit?: number, offset?: number): string {
+function appendPaginationSearch(
+	path: string,
+	limit?: number,
+	offset?: number,
+): string {
 	const params = new URLSearchParams();
 	if (typeof limit === "number" && Number.isFinite(limit)) {
 		params.set("limit", String(Math.trunc(limit)));
@@ -273,7 +282,7 @@ function buildPaginationSearch(limit?: number, offset?: number): string {
 		params.set("offset", String(Math.trunc(offset)));
 	}
 	const qs = params.toString();
-	return qs ? `?${qs}` : "";
+	return qs ? `${path}?${qs}` : path;
 }
 
 /**
@@ -284,9 +293,9 @@ export async function fetchToothConnectionsApi(
 	toothNumber: number,
 	options?: OdontogramReadOptions,
 ): Promise<ToothConnectionsResponse> {
-	const qs = buildPaginationSearch(options?.limit, options?.offset);
+	const path = `/api/odontogram/tooth-connections/${encodeURIComponent(patientId)}/${encodeURIComponent(String(toothNumber))}`;
 	const url = resolveApiUrl(
-		`/api/odontogram/tooth-connections/${encodeURIComponent(patientId)}/${encodeURIComponent(String(toothNumber))}${qs}`,
+		appendPaginationSearch(path, options?.limit, options?.offset),
 	);
 	const res = await fetch(url, {
 		method: "GET",
@@ -309,9 +318,9 @@ export async function fetchToothHistoryTimelineApi(
 	toothNumber: number,
 	options?: OdontogramReadOptions,
 ): Promise<ToothHistoryPagedResponse> {
-	const qs = buildPaginationSearch(options?.limit, options?.offset);
+	const path = `/api/odontogram/tooth-history/${encodeURIComponent(patientId)}/${encodeURIComponent(String(toothNumber))}`;
 	const url = resolveApiUrl(
-		`/api/odontogram/tooth-history/${encodeURIComponent(patientId)}/${encodeURIComponent(String(toothNumber))}${qs}`,
+		appendPaginationSearch(path, options?.limit, options?.offset),
 	);
 	const res = await fetch(url, {
 		method: "GET",
@@ -409,21 +418,18 @@ export async function fetchPatientOpgStudiesApi(
 	patientId: string,
 	options?: OdontogramReadOptions,
 ): Promise<OpgStudySummary[]> {
-	const url = resolveApiUrl(
-		`/api/imaging/studies?patientId=${encodeURIComponent(patientId)}`,
+	const studies = await fetchImagingStudiesApi(
+		{ patientId },
+		options?.signal ? { signal: options.signal } : undefined,
 	);
-	const res = await fetch(url, {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		credentials: "same-origin",
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	const listSchema = z.array(opgStudySummarySchema);
-	return parseJsonResponse(
-		res,
-		listSchema,
-		"Не удалось загрузить снимки пациента",
-	);
+	const out: OpgStudySummary[] = [];
+	for (const s of studies) {
+		const parsed = opgStudySummarySchema.safeParse(s);
+		if (parsed.success) {
+			out.push(parsed.data);
+		}
+	}
+	return out;
 }
 
 /**
@@ -433,32 +439,17 @@ export async function analyzeOpgStudyDraftApi(
 	studyId: string,
 	options?: OdontogramMutationOptions,
 ): Promise<{ readonly summary: string; readonly toothUpdates: readonly OpgToothUpdateDto[] }> {
-	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
-	const url = resolveApiUrl(
-		`/api/imaging/studies/${encodeURIComponent(studyId)}/analyze`,
-	);
-	const res = await fetch(url, {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			Accept: "application/json",
-			"Idempotency-Key": idempotencyKey,
-		}),
-		credentials: "same-origin",
+	const analysisResult = await analyzeImagingStudyApi(studyId, {
 		...(options?.signal ? { signal: options.signal } : {}),
+		...(options?.idempotencyKey?.trim() ? { idempotencyKey: options.idempotencyKey.trim() } : {}),
 	});
-	const wrapperSchema = z.object({
-		ok: z.boolean().optional(),
-		analysisResult: opgAnalyzeResultSchema.optional(),
-	}).passthrough();
-	const parsed = await parseJsonResponse(
-		res,
-		wrapperSchema,
-		"Не удалось выполнить разбор снимка",
-	);
-	const result = parsed.analysisResult;
+	const parsed = opgAnalyzeResultSchema.safeParse(analysisResult);
+	if (!parsed.success) {
+		throw new HttpResponseError("Ответ разбора снимка не соответствует контракту", 502);
+	}
 	return {
-		summary: result?.summary ?? "",
-		toothUpdates: result?.toothUpdates ?? [],
+		summary: parsed.data.summary ?? "",
+		toothUpdates: parsed.data.toothUpdates ?? [],
 	};
 }
 
@@ -469,30 +460,12 @@ export async function analyzeOpgImageDraftApi(
 	imageBase64: string,
 	options?: OdontogramMutationOptions,
 ): Promise<{ readonly summary: string; readonly toothStates: Record<string, string> }> {
-	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
-	const url = resolveApiUrl("/api/imaging/ai-analysis");
-	const res = await fetch(url, {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			Accept: "application/json",
-			"Content-Type": "application/json",
-			"Idempotency-Key": idempotencyKey,
-		}),
-		credentials: "same-origin",
-		body: JSON.stringify({ imageBase64 }),
+	const parsed = await analyzeDicomImagePayloadApi(imageBase64, {
 		...(options?.signal ? { signal: options.signal } : {}),
+		...(options?.idempotencyKey?.trim() ? { idempotencyKey: options.idempotencyKey.trim() } : {}),
 	});
-	const schema = z.object({
-		report: z.string().optional(),
-		toothStates: z.record(z.string(), z.string()).optional(),
-	}).passthrough();
-	const parsed = await parseJsonResponse(
-		res,
-		schema,
-		"Не удалось разобрать загруженный снимок",
-	);
 	return {
-		summary: parsed.report ?? "",
-		toothStates: parsed.toothStates ?? {},
+		summary: parsed.report,
+		toothStates: parsed.toothStates,
 	};
 }

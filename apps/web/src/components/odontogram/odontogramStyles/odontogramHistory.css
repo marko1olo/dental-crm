@@ -16,6 +16,14 @@
 		overflow-x: clip;
 	}
 
+	[data-testid="patient-first-screen-odontogram-card"] .tooth-history-panel {
+		border: 0;
+		border-top: 1px solid var(--line);
+		border-radius: 0;
+		padding: 12px 0 0 0;
+		background: transparent;
+	}
+
 	.tooth-history-header {
 		display: flex;
 		flex-wrap: wrap;

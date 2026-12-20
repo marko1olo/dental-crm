@@ -8,9 +8,11 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { z } from "zod";
 import {
 	HttpResponseError,
 	isPlainRecord,
+	parseJsonResponse,
 	readApiErrorMessage,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
@@ -496,6 +498,20 @@ export async function downloadPortalScanBlobApi(
 	return res.blob();
 }
 
+export function fetchPortalScanPreviewBlobApi(
+	scanId: string,
+	mode: "view" | "download" = "view",
+	tokenOverride?: string | null | undefined,
+): Promise<Blob> {
+	const encodedId = encodeURIComponent(scanId);
+	return downloadPortalScanBlobApi(
+		mode === "download"
+			? `/api/portal/scans/${encodedId}/download`
+			: `/api/portal/scans/${encodedId}/view`,
+		tokenOverride,
+	);
+}
+
 export async function createTelegramWebAppSessionApi(payload: {
 	readonly initData?: string | undefined;
 	readonly organizationId?: string | undefined;
@@ -597,7 +613,7 @@ export async function fetchPublicBookingConfigApi(
 	orgId: string,
 ): Promise<Record<string, unknown> | null> {
 	const res = await fetch(
-		apiPath(`/api/public/booking/${encodeURIComponent(orgId)}/config`),
+		apiPath(`/api/public/booking/${encodeURIComponent(orgId)}/clinic-info`),
 		{
 			method: "GET",
 			headers: { Accept: "application/json" },
@@ -609,4 +625,130 @@ export async function fetchPublicBookingConfigApi(
 	const json: unknown = await res.json();
 	const unwrapped = unwrapApiEnvelope(json);
 	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(json) ? json : null;
+}
+
+export const portalOdontogramToothSummarySchema = z.object({
+	toothNumber: z.number(),
+	status: z.string(),
+	statusLabelRu: z.string(),
+	surfacesRu: z.array(z.string()),
+	hasActivePlanItem: z.boolean(),
+	plannedItemsCount: z.number(),
+	hasActiveWarranty: z.boolean(),
+	warrantyExpiresAtIso: z.string().nullable(),
+	scansCount: z.number(),
+	isExternalWork: z.boolean(),
+	updatedAtIso: z.string().nullable(),
+});
+
+export type PortalOdontogramToothSummaryDto = z.infer<typeof portalOdontogramToothSummarySchema>;
+
+export const portalOdontogramSummaryResponseSchema = z.object({
+	success: z.boolean(),
+	sanationSummary: z.object({
+		totalTeeth: z.number(),
+		presentTeethCount: z.number(),
+		healthyCount: z.number(),
+		treatedCount: z.number(),
+		needsTreatmentCount: z.number(),
+		missingCount: z.number(),
+		sanationPercent: z.number(),
+		isSanated: z.boolean(),
+		statusLabelRu: z.string(),
+	}),
+	teeth: z.array(portalOdontogramToothSummarySchema),
+});
+
+export type PortalOdontogramSummaryResponse = z.infer<typeof portalOdontogramSummaryResponseSchema>;
+
+export const portalOdontogramToothDetailSchema = z.object({
+	success: z.boolean(),
+	toothNumber: z.number(),
+	status: z.string(),
+	statusLabelRu: z.string(),
+	surfacesRu: z.array(z.string()),
+	isExternalWork: z.boolean(),
+	warrantyNoticeRu: z.string().nullable(),
+	updatedAtIso: z.string().nullable(),
+	performedWorks: z.array(
+		z.object({
+			id: z.string(),
+			title: z.string(),
+			statusRu: z.string(),
+			doctorName: z.string(),
+			performedAtIso: z.string().nullable().optional(),
+		}),
+	),
+	plannedStages: z.array(
+		z.object({
+			id: z.string(),
+			planName: z.string(),
+			serviceTitle: z.string(),
+			phase: z.number(),
+			quantity: z.number(),
+			statusRu: z.string(),
+			doctorName: z.string().nullable(),
+			createdAtIso: z.string(),
+		}),
+	),
+	warranties: z.array(
+		z.object({
+			certificateNumber: z.string(),
+			status: z.string(),
+			statusRu: z.string(),
+			warrantyMonths: z.number(),
+			issuedAtIso: z.string(),
+			expiresAtIso: z.string(),
+			nextRecallDateIso: z.string().nullable(),
+		}),
+	),
+	scans: z.array(
+		z.object({
+			id: z.string(),
+			title: z.string(),
+			modalityRu: z.string(),
+			capturedAtIso: z.string(),
+			viewUrl: z.string(),
+			downloadUrl: z.string(),
+			patientSummary: z.string().nullable(),
+		}),
+	),
+});
+
+export type PortalOdontogramToothDetailResponse = z.infer<typeof portalOdontogramToothDetailSchema>;
+
+export async function fetchPortalOdontogramApi(
+	tokenOverride?: string | null | undefined,
+	signal?: AbortSignal | undefined,
+): Promise<PortalOdontogramSummaryResponse> {
+	const res = await fetch(apiPath("/api/portal/odontogram"), {
+		method: "GET",
+		headers: buildPortalAuthHeaders(tokenOverride),
+		...(signal ? { signal } : {}),
+	});
+	return parseJsonResponse(
+		res,
+		portalOdontogramSummaryResponseSchema,
+		"Не удалось загрузить зубную карту пациента",
+	);
+}
+
+export async function fetchPortalOdontogramToothApi(
+	toothNumber: number,
+	tokenOverride?: string | null | undefined,
+	signal?: AbortSignal | undefined,
+): Promise<PortalOdontogramToothDetailResponse> {
+	const res = await fetch(
+		apiPath(`/api/portal/odontogram/tooth/${encodeURIComponent(String(toothNumber))}`),
+		{
+			method: "GET",
+			headers: buildPortalAuthHeaders(tokenOverride),
+			...(signal ? { signal } : {}),
+		},
+	);
+	return parseJsonResponse(
+		res,
+		portalOdontogramToothDetailSchema,
+		"Не удалось загрузить историю зуба в личном кабинете",
+	);
 }

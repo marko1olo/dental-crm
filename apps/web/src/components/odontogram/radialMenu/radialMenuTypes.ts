@@ -76,6 +76,8 @@ export interface ToothRadialMobileSheetProps {
 	readonly onAddToInvoice?: (() => void) | undefined;
 	readonly onOpenEndo?: (() => void) | undefined;
 	readonly toothScanThumbnail?: { id: string; url: string; title: string } | null | undefined;
+	readonly scanLoadError?: string | null | undefined;
+	readonly onRetryLoadScan?: (() => void) | undefined;
 	readonly onOpenRvg?: (() => void) | undefined;
 	readonly onClose: () => void;
 }

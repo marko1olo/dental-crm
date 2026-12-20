@@ -25,12 +25,12 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 	}) {
 		return (
 			<div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-[var(--glass-border)]">
-				<div className="flex items-center gap-2 flex-wrap">
+				<div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
 					<div className="w-8 h-8 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0">
 						<ToothMolar className="w-4 h-4" />
 					</div>
-					<div>
-						<div className="flex items-center gap-2">
+					<div className="min-w-0 flex-1 basis-[220px]">
+						<div className="flex items-center gap-2 flex-wrap">
 							<h3 className="text-sm font-black m-0 text-[var(--ink)]">Зубная формула пациента</h3>
 							{patientAge !== null && (
 								<span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-[var(--paper-soft)] border border-[var(--glass-border)] text-[var(--muted)]">
@@ -38,12 +38,12 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 								</span>
 							)}
 						</div>
-						<p className="text-[11px] text-[var(--muted)] m-0">
+						<p className="text-xs text-[var(--muted)] m-0 break-words">
 							Интерактивная одонтограмма FDI • Синхронизация с медицинской картой
 						</p>
 					</div>
 
-					<div className="flex items-center p-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle,var(--glass-border))] ml-1 sm:ml-2">
+					<div className="flex items-center flex-wrap max-w-full gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle,var(--glass-border))] sm:ml-2">
 						{(["adult", "mixed", "pediatric"] as const).map((mode) => (
 							<DenteButton
 								key={mode}

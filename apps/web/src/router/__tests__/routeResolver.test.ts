@@ -132,12 +132,21 @@ describe("routeResolver SSOT", () => {
 			assert.equal(cashbox.studio.amountKopecks, 450000);
 		}
 
-		const odontogram = resolveClinicRoute("", "#odontogram?patientId=123");
+		const odontogram = resolveClinicRoute("", "#odontogram?patientId=123&tooth=16");
 		assert.equal(odontogram.view, "visit");
 		assert.equal(odontogram.studio?.kind, "odontogram_fullscreen");
 		if (odontogram.studio?.kind === "odontogram_fullscreen") {
 			assert.equal(odontogram.studio.patientId, "123");
+			assert.equal(odontogram.studio.toothFdi, 16);
 		}
+
+		const odontogramBuilt = buildClinicHashUrl({
+			view: "visit",
+			studio: "odontogram_fullscreen",
+			entityId: "123",
+			toothFdi: 16,
+		});
+		assert.equal(odontogramBuilt, "#odontogram-fullscreen?view=visit&patientId=123&tooth=16");
 
 		const endo = resolveClinicRoute("?tooth=36", "#endo?patientId=pat-7");
 		assert.equal(endo.view, "visit");

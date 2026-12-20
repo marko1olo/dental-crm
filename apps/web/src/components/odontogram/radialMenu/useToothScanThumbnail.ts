@@ -2,19 +2,21 @@ import { useEffect, useState } from "react";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { useVisitStore } from "../../../store/visitStore";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { fetchPatientOpgStudiesApi } from "../../../services/odontogramApiClient";
 import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: string | null) {
 	const [toothScanThumbnail, setToothScanThumbnail] = useState<{ id: string; url: string; title: string } | null>(null);
+	const [scanLoadError, setScanLoadError] = useState<string | null>(null);
+	const [reloadTick, setReloadTick] = useState(0);
 
 	useEffect(() => {
 		let active = true;
 		const toothStr = String(toothNumber);
 
 		if (isDemoShowcaseMode() || isDemoPatientId(selectedPatientId)) {
+			setScanLoadError(null);
 			setToothScanThumbnail({
 				id: `demo-scan-${toothNumber}`,
 				url: `/demo/rvg/tooth_${toothNumber}.jpg`,
@@ -24,43 +26,33 @@ export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: s
 		}
 
 		if (!selectedPatientId) {
+			setScanLoadError(null);
 			setToothScanThumbnail(null);
 			return;
 		}
 
+		let abortController = new AbortController();
+
 		const fetchThumbnail = () => {
-			fetch(`/api/imaging/studies?patientId=${encodeURIComponent(selectedPatientId)}`, {
-				headers: denteClinicalReadHeaders(),
-			})
-				.then(async (res) => {
-					if (!res.ok) {
-						throw new Error(`HTTP ${res.status}`);
-					}
-					return (await res.json()) as unknown;
-				})
-				.then((json: unknown) => {
+			abortController.abort();
+			abortController = new AbortController();
+			setScanLoadError(null);
+			void fetchPatientOpgStudiesApi(selectedPatientId, { signal: abortController.signal })
+				.then((studies) => {
 					if (!active) return;
-					const unwrapped = unwrapApiEnvelope(json);
-					const rawList: unknown[] = Array.isArray(unwrapped)
-						? unwrapped
-						: isPlainRecord(unwrapped) && Array.isArray(unwrapped.data)
-							? unwrapped.data
-							: [];
-					const matched = rawList.find((s): s is Record<string, unknown> => {
-						if (!isPlainRecord(s)) return false;
+					const matched = studies.find((s) => {
 						const toothCode = readOptionalStringProp(s, "toothCode");
 						return (toothCode ?? "").trim() === toothStr;
 					});
-					const matchedId = matched ? readOptionalStringProp(matched, "id") : undefined;
 
-					if (matched && matchedId) {
+					if (matched?.id) {
 						const imageDataUri = readOptionalStringProp(matched, "imageDataUri");
 						const fileUrl = readOptionalStringProp(matched, "fileUrl");
 						const title = readOptionalStringProp(matched, "title");
 						const originalFilename = readOptionalStringProp(matched, "originalFilename");
 						setToothScanThumbnail({
-							id: matchedId,
-							url: imageDataUri || fileUrl || `/api/imaging/studies/${matchedId}/file`,
+							id: matched.id,
+							url: imageDataUri || fileUrl || `/api/imaging/studies/${matched.id}/file`,
 							title: title || originalFilename || `RVG Зуб #${toothNumber}`,
 						});
 					} else {
@@ -68,12 +60,18 @@ export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: s
 					}
 				})
 				.catch((err: unknown) => {
+					if (err instanceof DOMException && err.name === "AbortError") {
+						return;
+					}
 					clientLogger.warn("[useToothScanThumbnail] Failed to fetch RVG thumbnail", {
 						toothNumber,
 						patientId: selectedPatientId,
 						error: err instanceof Error ? err.message : String(err),
 					});
-					if (active) setToothScanThumbnail(null);
+					if (active) {
+						setToothScanThumbnail(null);
+						setScanLoadError("Снимок не загрузился — нажмите для повтора");
+					}
 				});
 		};
 
@@ -88,11 +86,16 @@ export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: s
 
 		return () => {
 			active = false;
+			abortController.abort();
 			unsubClinicEv_0();
 			unsubClinicEv_1();
 			unsubClinicEv_2();
 		};
-	}, [toothNumber, selectedPatientId]);
+	}, [toothNumber, selectedPatientId, reloadTick]);
+
+	const retryLoadScan = () => {
+		setReloadTick((t) => t + 1);
+	};
 
 	const handleOpenRvg = (onClose: () => void) => {
 		if (typeof window !== "undefined") {
@@ -116,5 +119,5 @@ export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: s
 		onClose();
 	};
 
-	return { toothScanThumbnail, handleOpenRvg };
+	return { toothScanThumbnail, scanLoadError, retryLoadScan, handleOpenRvg };
 }

@@ -14,6 +14,7 @@ import {
 	OdontogramGlobalSharedDefs,
 	OdontogramIdPrefixContext,
 	OdontogramSharedDefsContext,
+	PatientFriendlyBadgeContext,
 } from "./gate0/OdontogramSharedDefsContext";
 import {
 	preloadOdontogram3dSprites,
@@ -21,6 +22,7 @@ import {
 	type OdontogramRenderMode,
 } from "./gate0/hybrid3d";
 import { ToothHistoryChronicle } from "./ToothHistoryChronicle";
+import { DenteButton, DenteSegmented } from "../ui";
 import { History } from "lucide-react";
 
 export interface WheelerToothArchProps {
@@ -50,6 +52,7 @@ export interface WheelerToothArchProps {
 	readonly hideRenderModeSwitcher?: boolean | undefined;
 	readonly className?: string | undefined;
 	readonly showHistoryChronicleOnSelect?: boolean | undefined;
+	readonly dimmedTeeth?: readonly number[] | undefined;
 }
 
 export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
@@ -79,6 +82,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	hideRenderModeSwitcher = false,
 	className,
 	showHistoryChronicleOnSelect = true,
+	dimmedTeeth,
 }) => {
 	const [activeHistoryTooth, setActiveHistoryTooth] = useState<number | null>(null);
 	const [internalPerspective, setInternalPerspective] = useState<OdontogramPerspective>("doctor");
@@ -212,25 +216,116 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 			return;
 		}
 		const el = archScrollRef.current;
-		if (!el || didCenterMobileScrollRef.current) return;
+		if (!el) return;
 		const maxScroll = el.scrollWidth - el.clientWidth;
-		if (maxScroll > 8) {
+		if (maxScroll <= 8) return;
+
+		const primarySelected = selectedTeeth?.[0];
+		if (typeof primarySelected === "number") {
+			const targetEl = el.querySelector<HTMLElement>(`[data-tooth-number="${primarySelected}"]`);
+			if (targetEl) {
+				const elRect = el.getBoundingClientRect();
+				const targetRect = targetEl.getBoundingClientRect();
+				const centeredLeft =
+					targetRect.left - elRect.left + el.scrollLeft - elRect.width / 2 + targetRect.width / 2;
+				el.scrollLeft = Math.max(0, Math.min(maxScroll, Math.round(centeredLeft)));
+				didCenterMobileScrollRef.current = true;
+				return;
+			}
+		}
+
+		if (!didCenterMobileScrollRef.current) {
 			el.scrollLeft = Math.round(maxScroll * 0.5);
 			didCenterMobileScrollRef.current = true;
 		}
-	}, [isMobileViewport, effectiveRenderMode, q1.length]);
+	}, [isMobileViewport, effectiveRenderMode, q1.length, selectedTeeth]);
 
 	const upperArchTitle = useMemo(() => {
-		if (effectiveMode === "pediatric") return "Верхняя молочная челюсть (55–65)";
+		if (effectiveMode === "pediatric") {
+			return effectivePerspective === "patient"
+				? "Верхняя молочная челюсть (65–55)"
+				: "Верхняя молочная челюсть (55–65)";
+		}
 		if (effectiveMode === "mixed") return "Верхняя челюсть (сменный прикус)";
-		return "Верхняя челюсть (18–28)";
-	}, [effectiveMode]);
+		return effectivePerspective === "patient"
+			? "Верхняя челюсть (28–18)"
+			: "Верхняя челюсть (18–28)";
+	}, [effectiveMode, effectivePerspective]);
 
 	const lowerArchTitle = useMemo(() => {
-		if (effectiveMode === "pediatric") return "Нижняя молочная челюсть (85–75)";
+		if (effectiveMode === "pediatric") {
+			return effectivePerspective === "patient"
+				? "Нижняя молочная челюсть (75–85)"
+				: "Нижняя молочная челюсть (85–75)";
+		}
 		if (effectiveMode === "mixed") return "Нижняя челюсть (сменный прикус)";
-		return "Нижняя челюсть (48–38)";
-	}, [effectiveMode]);
+		return effectivePerspective === "patient"
+			? "Нижняя челюсть (38–48)"
+			: "Нижняя челюсть (48–38)";
+	}, [effectiveMode, effectivePerspective]);
+
+	const archMiddleControlsNode =
+		mode !== "compact_preview" && (!hidePerspectiveSwitcher || !hideRenderModeSwitcher) ? (
+			<>
+				{!hidePerspectiveSwitcher && (
+					<div data-testid="odontogram-perspective-switcher" className="shrink-0">
+						<DenteSegmented<OdontogramPerspective>
+							size="sm"
+							value={effectivePerspective}
+							onChange={handleSelectPerspective}
+							ariaLabel="Ракурс зубной формулы"
+							className="!p-0.5 shrink-0"
+							options={[
+								{ value: "doctor", label: "Врач", testId: "btn-perspective-doctor" },
+								{ value: "patient", label: "Пациент", testId: "btn-perspective-patient" },
+							]}
+						/>
+					</div>
+				)}
+				{!hideRenderModeSwitcher && (
+					<div
+						className="inline-flex items-center gap-1.5 shrink-0"
+						data-testid="odontogram-render-mode-controls"
+					>
+						<div data-testid="odontogram-render-mode-switcher" className="shrink-0">
+							<DenteSegmented<OdontogramRenderMode>
+								size="sm"
+								value={effectiveRenderMode}
+								onChange={handleSelectRenderMode}
+								ariaLabel="Стиль отображения зубов"
+								className="!p-0.5 shrink-0"
+								options={[
+									{ value: "raster3d", label: "3D-вид", testId: "btn-render-mode-raster3d" },
+									{ value: "vector25d", label: "Вектор", testId: "btn-render-mode-vector25d" },
+								]}
+							/>
+						</div>
+						<DenteButton
+							type="button"
+							variant={effectiveShowGingivalMargin ? "secondary" : "ghost"}
+							size="sm"
+							aria-pressed={effectiveShowGingivalMargin}
+							data-testid="btn-arch-gingival-toggle"
+							onClick={handleToggleGingivalMargin}
+							title="Показать или скрыть линию десны"
+							className={`!h-7 !min-h-[28px] !px-2.5 !text-[11px] max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !border !border-[var(--line)] ${
+								effectiveShowGingivalMargin
+									? "!bg-[var(--paper)] !text-[var(--ink)]"
+									: "!bg-[var(--paper-soft)] !text-[var(--ink-muted)] hover:!text-[var(--ink)]"
+							}`}
+						>
+							<span
+								className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+									effectiveShowGingivalMargin ? "bg-[var(--primary)]" : "bg-[var(--ink-muted)]/40"
+								}`}
+								aria-hidden="true"
+							/>
+							<span>Десна</span>
+						</DenteButton>
+					</div>
+				)}
+			</>
+		) : null;
 
 	return (
 		<div
@@ -272,13 +367,24 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 				</div>
 			)}
 
+			<PatientFriendlyBadgeContext.Provider value={mode === "patient_portal"}>
 			<OdontogramIdPrefixContext.Provider value={archPrefix}>
 				<OdontogramSharedDefsContext.Provider value={true}>
 					<OdontogramGlobalSharedDefs idPrefix={archPrefix} />
 					<div className="md:hidden w-full flex items-center justify-between px-2 py-0 mb-1 text-[11px] leading-[1.25] text-[var(--ink-muted)]">
 						<span>← Листайте зубную дугу →</span>
-						<span className="font-medium">18–28 / 48–38</span>
+						<span className="font-medium">
+							{effectivePerspective === "patient" ? "28–18 / 38–48" : "18–28 / 48–38"}
+						</span>
 					</div>
+					{isMobileViewport && archMiddleControlsNode && (
+						<div
+							className="w-full flex flex-wrap items-center justify-center gap-2 px-1 pb-1.5"
+							data-testid="mobile-arch-controls-bar"
+						>
+							{archMiddleControlsNode}
+						</div>
+					)}
 					<div className="relative w-full max-w-[1000px] mx-auto">
 						<div
 							ref={archScrollRef}
@@ -299,124 +405,33 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								dualPairs={dualPairs}
 								perspective={effectivePerspective}
 								mode={mode}
+								dimmedTeeth={dimmedTeeth}
 							/>
 
 							{/* Окклюзионная плоскость смыкания + компактный переключатель 3D / Вектор, ракурса и десны */}
-							<div className="relative z-20 w-full max-w-4xl max-md:sticky max-md:left-0 max-md:w-[min(calc(100vw-2rem),100%)] flex flex-wrap items-center justify-center gap-2 sm:gap-3 my-1 max-md:my-0 order-2" title="Окклюзионная плоскость смыкания">
-								<span className="hidden md:inline text-[11px] font-medium text-[var(--ink-muted)] select-none shrink-0" data-testid="arch-side-left-label">
-									{leftSideLabel}
-								</span>
-								<div className="flex-1 h-px bg-[var(--line)] opacity-80 min-w-[16px]" />
-								<span className="hidden sm:inline text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none shrink-0">
-									{mode === "patient_portal" ? "Ваша зубная карта" : "Окклюзионная линия"}
-								</span>
-								{!hidePerspectiveSwitcher && mode !== "compact_preview" && (
-									<div
-										role="tablist"
-										aria-label="Ракурс зубной формулы"
-										data-testid="odontogram-perspective-switcher"
-										className="dente-segmented-bar inline-flex items-center p-0.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] shrink-0"
-									>
-										<button
-											type="button"
-											role="tab"
-											aria-selected={effectivePerspective === "doctor"}
-											data-active={effectivePerspective === "doctor" ? "true" : "false"}
-											data-testid="btn-perspective-doctor"
-											onClick={() => handleSelectPerspective("doctor")}
-											className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
-												effectivePerspective === "doctor"
-													? "active"
-													: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-											}`}
-										>
-											Врач
-										</button>
-										<button
-											type="button"
-											role="tab"
-											aria-selected={effectivePerspective === "patient"}
-											data-active={effectivePerspective === "patient" ? "true" : "false"}
-											data-testid="btn-perspective-patient"
-											onClick={() => handleSelectPerspective("patient")}
-											className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
-												effectivePerspective === "patient"
-													? "active"
-													: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-											}`}
-										>
-											Пациент
-										</button>
-									</div>
+							<div
+								className="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-center gap-2 sm:gap-3 my-1 max-md:my-0.5 order-2"
+								style={{ order: 2 }}
+								title="Окклюзионная плоскость смыкания"
+							>
+								{isMobileViewport ? (
+									<div className="w-full h-px bg-[var(--line)] opacity-80" />
+								) : (
+									<>
+										<span className="hidden md:inline text-[11px] font-medium text-[var(--ink-muted)] select-none shrink-0" data-testid="arch-side-left-label">
+											{leftSideLabel}
+										</span>
+										<div className="hidden md:block flex-1 h-px bg-[var(--line)] opacity-80 min-w-[16px]" />
+										<span className="hidden sm:inline text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none shrink-0">
+											{mode === "patient_portal" ? "Ваша зубная карта" : "Окклюзионная линия"}
+										</span>
+										{archMiddleControlsNode}
+										<div className="hidden md:block flex-1 h-px bg-[var(--line)] opacity-80 min-w-[16px]" />
+										<span className="hidden md:inline text-[11px] font-medium text-[var(--ink-muted)] select-none shrink-0" data-testid="arch-side-right-label">
+											{rightSideLabel}
+										</span>
+									</>
 								)}
-								{!hideRenderModeSwitcher && mode !== "compact_preview" && (
-									<div
-										className="inline-flex items-center gap-1.5 shrink-0"
-										data-testid="odontogram-render-mode-controls"
-									>
-										<div
-											role="tablist"
-											aria-label="Стиль отображения зубов"
-											data-testid="odontogram-render-mode-switcher"
-											className="dente-segmented-bar inline-flex items-center p-0.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]"
-										>
-											<button
-												type="button"
-												role="tab"
-												aria-selected={effectiveRenderMode === "raster3d"}
-												data-active={effectiveRenderMode === "raster3d" ? "true" : "false"}
-												data-testid="btn-render-mode-raster3d"
-												onClick={() => handleSelectRenderMode("raster3d")}
-												className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
-													effectiveRenderMode === "raster3d"
-														? "active"
-														: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-												}`}
-											>
-												3D-вид
-											</button>
-											<button
-												type="button"
-												role="tab"
-												aria-selected={effectiveRenderMode === "vector25d"}
-												data-active={effectiveRenderMode === "vector25d" ? "true" : "false"}
-												data-testid="btn-render-mode-vector25d"
-												onClick={() => handleSelectRenderMode("vector25d")}
-												className={`dente-segmented-item h-6 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border border-transparent transition-colors cursor-pointer ${
-													effectiveRenderMode === "vector25d"
-														? "active"
-														: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-												}`}
-											>
-												Вектор
-											</button>
-										</div>
-										<button
-											type="button"
-											aria-pressed={effectiveShowGingivalMargin}
-											data-testid="btn-arch-gingival-toggle"
-											onClick={handleToggleGingivalMargin}
-											title="Показать или скрыть линию десны"
-											className={`inline-flex items-center gap-1.5 h-7 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
-												effectiveShowGingivalMargin
-													? "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)]"
-													: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
-											}`}
-										>
-											<span
-												className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-													effectiveShowGingivalMargin ? "bg-[var(--primary)]" : "bg-[var(--ink-muted)]/40"
-												}`}
-												aria-hidden="true"
-											/>
-											<span>Десна</span>
-										</button>
-									</div>
-								)}
-								<div className="flex-1 h-px bg-[var(--line)] opacity-80 min-w-[16px]" />
-								<span className="hidden md:inline text-[11px] font-medium text-[var(--ink-muted)] select-none shrink-0" data-testid="arch-side-right-label">
-									{rightSideLabel}
-								</span>
 							</div>
 
 							<AnatomicalGate0Row
@@ -434,12 +449,14 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								dualPairs={dualPairs}
 								perspective={effectivePerspective}
 								mode={mode}
+								dimmedTeeth={dimmedTeeth}
 							/>
 						</div>
 						<div className="md:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-px bg-[var(--line)]/70" aria-hidden="true" />
 					</div>
 				</OdontogramSharedDefsContext.Provider>
 			</OdontogramIdPrefixContext.Provider>
+			</PatientFriendlyBadgeContext.Provider>
 
 			{/* Контекстная шторка истории зуба при клике в режиме панорамы */}
 			{activeHistoryTooth !== null && patientId && (

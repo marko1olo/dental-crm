@@ -1,10 +1,10 @@
 /* Treatment Plan Hero Text & Financials */
 .pc-plan-hero-text {
 	flex: 1;
-	min-width: 240px;
+	min-width: min(240px, 100%);
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 5px;
 }
 
 .pc-plan-header-line {
@@ -65,7 +65,7 @@
 }
 
 .pc-fin-val.remaining {
-	color: var(--pc-warning);
+	color: var(--pc-warning-fg, #b45309);
 }
 
 .pc-plan-stages-badge {

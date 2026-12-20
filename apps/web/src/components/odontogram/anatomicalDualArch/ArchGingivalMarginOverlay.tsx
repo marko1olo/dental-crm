@@ -104,6 +104,7 @@ function useMeasuredArchLayout(
 		if (!rowEl) return;
 
 		const measure = () => {
+			if (typeof rowEl.getBoundingClientRect !== "function" || typeof rowEl.querySelectorAll !== "function") return;
 			const rowRect = rowEl.getBoundingClientRect();
 			if (rowRect.width <= 0) return;
 

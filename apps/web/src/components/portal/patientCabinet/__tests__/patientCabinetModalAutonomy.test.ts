@@ -262,7 +262,12 @@ describe("PatientCabinetModalAutonomy — Mandates 8e, 8d, 8s Modal & Tab Suite"
 		);
 
 		assert.ok(html.includes("patient-plan-dental-formula"), "Dental formula container is rendered");
-		assert.ok(html.includes('viewBox="0 0 580 180"'), "SVG arch has responsive viewBox preventing horizontal scroll");
+		assert.ok(
+			html.includes('data-testid="wheeler-tooth-arch"') &&
+				html.includes('data-testid="anatomical-arch-upper"') &&
+				html.includes('data-testid="anatomical-arch-lower"'),
+			"Canonical WheelerToothArch dual arch renders cleanly in PatientPlanDentalFormula",
+		);
 		assert.ok(html.includes('data-testid="pc-3tier-selector"'), "Renders 3-tier selector container");
 		assert.ok(html.includes('data-testid="btn-tier-basic"'), "Renders Basic tier button");
 		assert.ok(html.includes('data-testid="btn-tier-standard"'), "Renders Standard tier button");

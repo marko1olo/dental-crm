@@ -16,6 +16,7 @@ export interface ThreeTierQuickSynthesizerBarProps {
 	readonly onHighlightTooth?: ((toothNumber: number | null) => void) | undefined;
 	readonly onSynthesized: (result: Synthesize3TierPlanResponse) => void;
 	readonly hasResult?: boolean | undefined;
+	readonly defaultCollapsed?: boolean | undefined;
 	readonly primaryActionAllowed?: boolean | undefined;
 	readonly className?: string | undefined;
 }
@@ -31,11 +32,12 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 	onHighlightTooth,
 	onSynthesized,
 	hasResult = false,
+	defaultCollapsed = false,
 	primaryActionAllowed = false,
 	className = "",
 }) => {
 	const [summaryText, setSummaryText] = useState("");
-	const [isExpanded, setIsExpanded] = useState(true);
+	const [isExpanded, setIsExpanded] = useState(!defaultCollapsed);
 	const [isLoading, setIsLoading] = useState(false);
 	const [errorText, setErrorText] = useState<string | null>(null);
 	const abortRef = useRef<AbortController | null>(null);
@@ -112,7 +114,7 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 		}
 	}, [patientId, studyId, doctorId, summaryText, selectedTeeth, onSynthesized]);
 
-	if (hasResult && !isExpanded) {
+	if ((hasResult || defaultCollapsed) && !isExpanded) {
 		return (
 			<section
 				className={`rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/70 px-3 py-1.5 flex items-center justify-between gap-2 ${className}`}
@@ -123,10 +125,19 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 						<Sparkles className="w-3.5 h-3.5 shrink-0" />
 					</span>
 					<span className="text-xs font-medium text-[var(--ink-2)] leading-snug">
-						<span className="hidden sm:inline">
-							Варианты плана подобраны по прейскуранту ({summaryText.trim().split(/\s+/).slice(0, 5).join(" ")})
-						</span>
-						<span className="sm:hidden">Варианты подобраны</span>
+						{hasResult ? (
+							<>
+								<span className="hidden sm:inline">
+									Варианты плана подобраны по прейскуранту ({summaryText.trim().split(/\s+/).slice(0, 5).join(" ")})
+								</span>
+								<span className="sm:hidden">Варианты подобраны</span>
+							</>
+						) : (
+							<>
+								<span className="hidden sm:inline">Быстрый подбор 3 вариантов плана по прейскуранту</span>
+								<span className="sm:hidden">Подбор по прейскуранту</span>
+							</>
+						)}
 					</span>
 				</div>
 				<DenteButton
@@ -135,8 +146,8 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 					onClick={() => setIsExpanded(true)}
 					className="shrink-0 max-md:min-h-[44px]"
 				>
-					<span className="hidden sm:inline">Изменить запрос</span>
-					<span className="sm:hidden">Изменить</span>
+					<span className="hidden sm:inline">{hasResult ? "Изменить запрос" : "Подобрать"}</span>
+					<span className="sm:hidden">{hasResult ? "Изменить" : "Подобрать"}</span>
 				</DenteButton>
 			</section>
 		);

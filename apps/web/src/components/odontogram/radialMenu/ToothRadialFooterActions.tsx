@@ -10,6 +10,8 @@ export interface ToothRadialFooterActionsProps {
 	readonly toothNumber?: number | undefined;
 	readonly currentState?: string | undefined;
 	readonly toothScanThumbnail?: { id: string; url: string; title: string } | null | undefined;
+	readonly scanLoadError?: string | null | undefined;
+	readonly onRetryLoadScan?: (() => void) | undefined;
 	readonly onOpenRvg?: (() => void) | undefined;
 	readonly onOpenTherapy?: (() => void) | undefined;
 	readonly onAddToInvoice?: (() => void) | undefined;
@@ -22,6 +24,8 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 	toothNumber,
 	currentState,
 	toothScanThumbnail,
+	scanLoadError,
+	onRetryLoadScan,
 	onOpenRvg,
 	onOpenTherapy,
 	onAddToInvoice,
@@ -54,11 +58,29 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 			<DenteButton
 				type="button"
 				variant="secondary"
-				onClick={() => { onOpenRvg?.(); onClose(); }}
+				onClick={() => {
+					if (scanLoadError && onRetryLoadScan) {
+						onRetryLoadScan();
+						return;
+					}
+					onOpenRvg?.();
+					onClose();
+				}}
 				className={secondaryBtnCls}
-				title={toothScanThumbnail ? "Посмотреть снимок RVG" : "Захват снимка визиографа (RVG)"}
+				title={
+					scanLoadError
+						? scanLoadError
+						: toothScanThumbnail
+							? "Посмотреть снимок RVG"
+							: "Захват снимка визиографа (RVG)"
+				}
 			>
-				{toothScanThumbnail ? (
+				{scanLoadError ? (
+					<span className="flex items-center gap-1.5 font-semibold text-[var(--warn-fg,#b45309)]">
+						<Camera size={13} className="shrink-0" />
+						<span>Снимок · Повторить</span>
+					</span>
+				) : toothScanThumbnail ? (
 					<span className="flex items-center gap-1.5 font-bold">
 						<span className="w-2 h-2 rounded-full bg-[var(--teal,#0d9488)] animate-pulse" />
 						<span>Снимок RVG</span>

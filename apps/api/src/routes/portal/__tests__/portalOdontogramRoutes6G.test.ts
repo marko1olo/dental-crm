@@ -131,7 +131,15 @@ describe("Portal Odontogram API 152-FZ & Multi-Tenant Isolation (6G)", () => {
 					toothNumber: 36,
 					state: "Crown",
 					surfaces: ["O"],
+					notes: SENSITIVE_NOTE_TEXT,
 					clinicalData: { isExternalWork: true },
+				},
+				{
+					organizationId: ORG_A,
+					patientId: PATIENT_A,
+					toothNumber: 54,
+					state: "Filled",
+					surfaces: ["O"],
 				},
 				{
 					organizationId: ORG_A,
@@ -237,6 +245,19 @@ describe("Portal Odontogram API 152-FZ & Multi-Tenant Isolation (6G)", () => {
 					expiresAt: new Date("2027-08-01T10:00:00Z"),
 					integritySha256: "sha256-portal-36",
 				},
+				{
+					organizationId: ORG_A,
+					patientId: PATIENT_A,
+					visitId: VISIT_A,
+					certificateNumber: "PORTAL-GAR-54-PED",
+					status: "active",
+					itemsJson: [{ toothFdi: "54", serviceTitle: "Детская пломба" }],
+					warrantyMonths: 12,
+					serviceLifeMonths: 36,
+					issuedAt: new Date("2026-08-01T10:00:00Z"),
+					expiresAt: new Date("2027-08-01T10:00:00Z"),
+					integritySha256: "sha256-portal-54",
+				},
 			]);
 
 			await tx.insert(imagingStudies).values({
@@ -329,13 +350,20 @@ describe("Portal Odontogram API 152-FZ & Multi-Tenant Isolation (6G)", () => {
 		assert.equal(tooth16.hasActiveWarranty, true);
 		assert.equal(tooth16.scansCount, 1);
 
-		// Tooth 36 has isExternalWork: true -> must NOT show active clinic warranty
+		// Tooth 36 has isExternalWork: true via notes JSON -> must NOT show active clinic warranty & never leak notes
 		const tooth36 = body.teeth.find(
 			(t: { toothNumber: number }) => t.toothNumber === 36,
 		);
 		assert.ok(tooth36);
 		assert.equal(tooth36.isExternalWork, true);
 		assert.equal(tooth36.hasActiveWarranty, false);
+
+		// Pediatric tooth 54 warranty resolved cleanly
+		const tooth54 = body.teeth.find(
+			(t: { toothNumber: number }) => t.toothNumber === 54,
+		);
+		assert.ok(tooth54);
+		assert.equal(tooth54.hasActiveWarranty, true);
 
 		// Strict 152-FZ check: zero sensitive notes or tenant B leaks
 		const serialized = res.payload;
@@ -357,9 +385,10 @@ describe("Portal Odontogram API 152-FZ & Multi-Tenant Isolation (6G)", () => {
 		assert.equal(body.statusLabelRu, "Пролечен (пломба)");
 		assert.deepEqual(body.surfacesRu, ["Жевательная", "Медиальная"]);
 
-		// Performed works & doctor fullName
+		// Performed works, date & doctor fullName
 		assert.equal(body.performedWorks.length, 1);
 		assert.equal(body.performedWorks[0].doctorName, "Волков Дмитрий Олегович");
+		assert.ok(typeof body.performedWorks[0].performedAtIso === "string");
 		assert.ok(!body.performedWorks[0].title.includes("K02.1"), "ICD-10 code must be stripped");
 
 		// Planned stage must resolve service catalog title without leaking SERVICE_A UUID
@@ -386,10 +415,10 @@ describe("Portal Odontogram API 152-FZ & Multi-Tenant Isolation (6G)", () => {
 		assert.ok(!res.payload.includes("diary_revision"));
 	});
 
-	test("Multi-tenant BOLA isolation: Patient B never sees Patient A plans, scans, or warranties", async () => {
+	test("Multi-tenant BOLA isolation: Patient B and forged query params never expose Patient A data", async () => {
 		const resB = await app.inject({
 			method: "GET",
-			url: "/api/portal/odontogram/tooth/16",
+			url: `/api/portal/odontogram/tooth/16?patientId=${PATIENT_A}&organizationId=${ORG_A}`,
 			headers: { Authorization: `Bearer ${tokenB}` },
 		});
 		assert.equal(resB.statusCode, 200);
@@ -400,5 +429,49 @@ describe("Portal Odontogram API 152-FZ & Multi-Tenant Isolation (6G)", () => {
 		assert.equal(bodyB.warranties.length, 0);
 		assert.equal(bodyB.scans.length, 0);
 		assert.ok(!resB.payload.includes("PORTAL-GAR-16"));
+		assert.ok(!resB.payload.includes(SENSITIVE_NOTE_TEXT));
+	});
+
+	test("Empty patient chart returns 32 healthy teeth (no fake demo caries) and clean tooth details", async () => {
+		const PATIENT_EMPTY = fixtureUuid(FIXTURE, 99);
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx.insert(patients).values({
+				id: PATIENT_EMPTY,
+				organizationId: ORG_A,
+				fullName: "Новикова Анна (Пустая карта)",
+				phone: "+79112223399",
+			});
+		});
+		const tokenEmpty = signToken(
+			{ sub: PATIENT_EMPTY, organizationId: ORG_A, kind: "portal" },
+			requireAuthTokenSecret(),
+			3600,
+		);
+
+		const summaryRes = await app.inject({
+			method: "GET",
+			url: "/api/portal/odontogram",
+			headers: { Authorization: `Bearer ${tokenEmpty}` },
+		});
+		assert.equal(summaryRes.statusCode, 200);
+		const summaryBody = JSON.parse(summaryRes.payload);
+		assert.equal(summaryBody.sanationSummary.totalTeeth, 32);
+		assert.equal(summaryBody.sanationSummary.healthyCount, 32);
+		assert.equal(summaryBody.sanationSummary.needsTreatmentCount, 0);
+		assert.equal(summaryBody.sanationSummary.isSanated, true);
+		assert.equal(summaryBody.sanationSummary.sanationPercent, 100);
+
+		const toothRes = await app.inject({
+			method: "GET",
+			url: "/api/portal/odontogram/tooth/16",
+			headers: { Authorization: `Bearer ${tokenEmpty}` },
+		});
+		assert.equal(toothRes.statusCode, 200);
+		const toothBody = JSON.parse(toothRes.payload);
+		assert.equal(toothBody.statusLabelRu, "Здоров");
+		assert.equal(toothBody.performedWorks.length, 0);
+		assert.equal(toothBody.plannedStages.length, 0);
+		assert.equal(toothBody.warranties.length, 0);
+		assert.equal(toothBody.scans.length, 0);
 	});
 });

@@ -36,7 +36,7 @@ export function MobilePatientSafetyAlertsSection({
 	}, [onApplyNorm]);
 
 	return (
-		<div className="px-3.5 pt-2 flex flex-col gap-2" data-testid="mobile-safety-alerts-section">
+		<div className="px-3.5 pt-1.5 flex flex-col gap-1.5" data-testid="mobile-safety-alerts-section">
 			{allergyText ? (
 				<div
 					className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-[var(--ink)] flex items-start gap-2.5 shadow-2xs"
@@ -83,20 +83,21 @@ export function MobilePatientSafetyAlertsSection({
 
 			{!allergyText && somaticRiskFlags.length === 0 ? (
 				<div
-					className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--ink-muted)] flex items-center justify-between gap-2 shadow-2xs"
+					className="px-2.5 py-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--ink-muted)] flex items-center justify-between gap-2 shadow-2xs"
 					data-testid="mobile-healthy-norm-banner"
 				>
 					<div className="flex items-center gap-2">
 						<ShieldCheck size={16} className="text-[var(--success)] shrink-0" />
 						<span className="font-semibold text-[var(--ink)]">
-							Соматически здоров / физиологическая норма
+							Соматически здоров
 						</span>
 					</div>
 					<DenteButton
 						type="button"
 						variant="ghost"
+						size="sm"
 						onClick={onOpenCardTab || handleApplySomaticNorm}
-						className="min-h-[44px] px-2.5 py-1 text-xs font-semibold text-[var(--primary)] hover:underline"
+						className="!min-h-[44px] !h-11 px-2.5 py-1 !text-xs font-semibold !text-[var(--primary)] hover:underline shrink-0"
 					>
 						Изменить
 					</DenteButton>

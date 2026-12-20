@@ -7,9 +7,9 @@
  * - Нулевой dev-жаргон (8zg): только клинический язык («Черновик формулы по ОПТГ», «Возможен артефакт»).
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { isValidOdontogramToothNumber } from "@dental/shared";
-import { AlertTriangle, CheckSquare, FileImage, Sparkles, Square, Upload } from "lucide-react";
+import { AlertTriangle, CheckSquare, FileImage, Sparkles, Square } from "lucide-react";
 import {
 	analyzeOpgImageDraftApi,
 	analyzeOpgStudyDraftApi,
@@ -18,7 +18,7 @@ import {
 	type OpgToothUpdateDto,
 } from "../../services/odontogramApiClient";
 import { showToast } from "../GlobalToast";
-import { DenteButton, DenteSelect, ResponsiveModalSurface } from "../ui";
+import { DenteButton, DenteFileDropzone, DenteSelect, ResponsiveModalSurface } from "../ui";
 import { TOOTH_STATE_LABELS, type ToothData, type ToothState } from "./ToothChart";
 import type { OpgToothSlot } from "./OdontogramViewModals";
 
@@ -151,7 +151,6 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 	const [errorText, setErrorText] = useState<string | null>(null);
 	const [summaryText, setSummaryText] = useState<string>("");
 	const [candidates, setCandidates] = useState<readonly SmartOpgCandidate[]>([]);
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 
 	const resetDraft = useCallback(() => {
 		setSelectedStudyId("");
@@ -208,8 +207,8 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 		return () => controller.abort();
 	}, [isOpen, loadStudies, resetDraft]);
 
-	const handleSelectFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
+	const handleFilesSelected = useCallback((files: File[]) => {
+		const file = files[0];
 		if (!file) return;
 		setErrorText(null);
 		setUploadedPreviewName(file.name);
@@ -342,23 +341,13 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 							<FileImage className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>Источник панорамного снимка</span>
 						</div>
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={() => fileInputRef.current?.click()}
-							leftIcon={<Upload className="w-4 h-4 shrink-0" />}
-							data-testid="smart-opg-upload-btn"
-						>
-							Загрузить файл ОПТГ
-						</DenteButton>
-						<input
-							ref={fileInputRef}
-							type="file"
+						<DenteFileDropzone
+							compact
 							accept="image/*"
-							onChange={handleSelectFile}
-							className="sr-only"
-							data-testid="smart-opg-file-input"
+							selectLabel="Загрузить файл ОПТГ"
+							testId="smart-opg-upload-dropzone"
+							onFilesSelected={handleFilesSelected}
+							className="sm:w-auto"
 						/>
 					</div>
 

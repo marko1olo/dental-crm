@@ -38,6 +38,7 @@ export async function copyToClinicClipboard(text: string): Promise<boolean> {
 		textarea.style.pointerEvents = "none";
 		document.body.appendChild(textarea);
 		textarea.select();
+		textarea.setSelectionRange(0, text.length);
 		const ok = document.execCommand("copy");
 		document.body.removeChild(textarea);
 		return ok;
@@ -73,6 +74,10 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
 	}, []);
 
 	const textToCopy = copyText ?? value;
+	const keepSingleLineOnMobile = mono && value.length <= 24;
+	const valueWrapClass = keepSingleLineOnMobile
+		? "whitespace-nowrap"
+		: "max-md:whitespace-normal max-md:[overflow-wrap:anywhere] md:truncate";
 
 	const handleCopy = useCallback(
 		async (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -100,14 +105,14 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
 			{href ? (
 				<a
 					href={href}
-					className={`truncate hover:underline text-[var(--ink)] ${mono ? "font-mono tabular-nums" : ""}`}
+					className={`${valueWrapClass} hover:underline text-[var(--ink)] ${mono ? "font-mono tabular-nums" : ""}`}
 					title={label ? `${label}: ${value}` : value}
 				>
 					{value}
 				</a>
 			) : (
 				<span
-					className={`truncate select-all ${mono ? "font-mono tabular-nums" : ""}`}
+					className={`${valueWrapClass} select-all ${mono ? "font-mono tabular-nums" : ""}`}
 					title={label ? `${label}: ${value}` : value}
 				>
 					{value}
@@ -119,10 +124,10 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
 				onClick={handleCopy}
 				aria-label={copied ? "Скопировано" : `Скопировать ${label ?? value}`}
 				title={copied ? "Скопировано" : `Скопировать ${label ?? value}`}
-				className={`dente-ui-control inline-flex items-center gap-1 px-1.5 h-6 min-h-[24px] max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-md border text-xs transition-all cursor-pointer shrink-0 ${
+				className={`dente-ui-control inline-flex items-center justify-center gap-1 px-1.5 min-w-[28px] h-7 min-h-[28px] max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-2.5 rounded-md border text-xs transition-all cursor-pointer shrink-0 ${
 					copied
 						? "bg-[var(--success-soft)] border-[var(--success)]/40 text-[var(--ok-fg)]"
-						: "bg-transparent border-transparent text-[var(--ink-muted)] opacity-70 group-hover/copy:opacity-100 hover:bg-[var(--paper-soft)] hover:border-[var(--line)] hover:text-[var(--ink)]"
+						: "bg-transparent border-transparent text-[var(--ink-muted)] hover:bg-[var(--paper-soft)] hover:border-[var(--line)] hover:text-[var(--ink)]"
 				}`}
 			>
 				{copied ? (

@@ -17,7 +17,7 @@ import { createPortal } from "react-dom";
 import { z } from "zod";
 import { MousePointer, X, Check, ChevronDown, Search, Palette, Plus } from "lucide-react";
 import { findClinicalDefectByAlias, CLINICAL_TOOTH_DEFECTS } from "@dental/shared";
-import { DenteButton, DenteSegmented } from "../ui";
+import { DenteButton, DenteInput, DenteSegmented, DenteSelect } from "../ui";
 import { clinicQueryKeys, useClinicQuery } from "../../lib/query/index";
 import type { ToothState } from "./ToothChart";
 import { TOOTH_STATE_LABELS } from "./chart/toothChartTypes";
@@ -484,13 +484,12 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 
 	return (
 		<div
-			className={`odontogram-stamp-palette w-full flex flex-col gap-2 max-md:gap-1 px-2 py-1.5 max-md:py-1 rounded-2xl ${className.includes("border-0") ? "" : "border"} select-none md:pr-44 ${className}`.trim()}
+			className={`odontogram-stamp-palette w-full flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between gap-2 max-md:gap-1.5 px-2 py-1.5 max-md:py-1 rounded-2xl ${className.includes("border-0") ? "" : "border"} select-none md:pr-44 ${className}`.trim()}
 			role="toolbar"
 			aria-label="Панель клинических штампов патологий одонтограммы"
 			data-testid="odontogram-stamp-palette"
 		>
-			{/* Header row: Category tabs (when expanded or non-compact) + Catalog / Inspection Mode */}
-			<div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+			<div className="order-1 min-w-0 max-md:w-full">
 				{(!compact || showAllQuickStamps) ? (
 					<div className="flex flex-wrap items-center gap-2 min-w-0">
 						<span className="font-semibold text-xs text-[var(--ink-muted)] hidden sm:inline">
@@ -528,8 +527,9 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 						)}
 					</div>
 				)}
+			</div>
 
-				<div className="flex items-center gap-1.5 flex-wrap max-w-full min-w-0">
+			<div className="max-md:order-3 md:order-2 flex items-center gap-1.5 flex-wrap max-w-full min-w-0">
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -572,16 +572,15 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 									}}
 									className="z-[150] rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xl p-2.5 space-y-2"
 								>
-									<div className="relative flex items-center">
-										<Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3 pointer-events-none" />
-										<input
-											type="text"
-											value={catalogSearch}
-											onChange={(e) => setCatalogSearch(e.target.value)}
-											placeholder="Поиск патологии или аномалии..."
-											className="odontogram-catalog-popover__search-input w-full h-9 pl-9 pr-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none"
-										/>
-									</div>
+									<DenteInput
+										type="text"
+										value={catalogSearch}
+										onChange={(e) => setCatalogSearch(e.target.value)}
+										onClear={() => setCatalogSearch("")}
+										leftIcon={<Search className="w-3.5 h-3.5" />}
+										placeholder="Поиск патологии или аномалии..."
+										className="odontogram-catalog-popover__search-input"
+									/>
 									<div className="max-h-60 overflow-y-auto divide-y divide-[var(--line-subtle)]">
 										{filteredCatalogDefects.map((defect) => (
 											<DenteButton
@@ -667,13 +666,12 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 							<span className="whitespace-nowrap font-medium">Режим осмотра</span>
 						</DenteButton>
 					)}
-				</div>
 			</div>
 
 			{isPaletteOpen && (
 				<div
 					data-testid="odontogram-palette-settings"
-					className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-2.5 space-y-2.5"
+					className="max-md:order-4 md:order-3 md:w-full rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-2.5 space-y-2.5"
 				>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<span className="text-xs font-semibold text-[var(--ink)]">
@@ -693,7 +691,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 					</div>
 
 					<div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--line-subtle)]">
-						<input
+						<DenteInput
 							type="text"
 							value={newStampLabel}
 							onChange={(e) => {
@@ -703,9 +701,10 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 							placeholder="Своя отметка..."
 							maxLength={28}
 							data-testid="custom-stamp-label-input"
-							className="h-9 max-md:min-h-[44px] px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] min-w-[130px] flex-1"
+							containerClassName="min-w-[130px] flex-1"
+							className="!text-xs"
 						/>
-						<input
+						<DenteInput
 							type="color"
 							value={/^#[0-9a-fA-F]{6}$/.test(newStampHex) ? newStampHex : "#0F766E"}
 							onChange={(e) => {
@@ -714,9 +713,10 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 							}}
 							aria-label="Выбор цвета отметки"
 							data-testid="custom-stamp-color-picker"
-							className="h-9 w-10 max-md:min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--paper)] p-0.5 cursor-pointer shrink-0"
+							containerClassName="!w-11 shrink-0"
+							className="!px-0.5 !py-0.5 cursor-pointer"
 						/>
-						<input
+						<DenteInput
 							type="text"
 							value={newStampHex}
 							onChange={(e) => {
@@ -726,21 +726,20 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 							placeholder="#0F766E"
 							maxLength={7}
 							data-testid="custom-stamp-hex-input"
-							className="h-9 w-24 max-md:min-h-[44px] px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-mono text-[var(--ink)]"
+							containerClassName="!w-24 shrink-0"
+							className="!text-xs font-mono"
 						/>
-						<select
+						<DenteSelect
 							value={newStampState}
-							onChange={(e) => setNewStampState(e.target.value as ToothState)}
-							aria-label="Клинический статус отметки"
-							data-testid="custom-stamp-state-select"
-							className="h-9 max-md:min-h-[44px] px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)]"
-						>
-							{STAMP_OPTIONS.map((opt) => (
-								<option key={opt.state} value={opt.state}>
-									{opt.label}
-								</option>
-							))}
-						</select>
+							onChange={(val) => setNewStampState(val as ToothState)}
+							ariaLabel="Клинический статус отметки"
+							testId="custom-stamp-state-select"
+							className="min-w-[140px]"
+							options={STAMP_OPTIONS.map((opt) => ({
+								value: opt.state,
+								label: opt.label,
+							}))}
+						/>
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -768,7 +767,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 
 			{/* Neutral Secondary Stamps with 8px semantic dot — Zero Rainbow Confetti */}
 			<div
-				className="flex flex-wrap items-center gap-1.5"
+				className="max-md:order-2 md:order-4 md:w-full flex flex-wrap items-center gap-1.5"
 				role="group"
 				aria-label="Штампы патологий и состояний зубов"
 			>
@@ -838,15 +837,16 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 								<span className="whitespace-nowrap font-medium">{cs.label}</span>
 							</DenteButton>
 							{isPaletteOpen && (
-								<button
+								<DenteButton
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => handleRemoveCustomStamp(cs.id)}
 									aria-label={`Удалить отметку ${cs.label}`}
 									data-testid={`custom-stamp-remove-${cs.id}`}
-									className="!bg-transparent !border-0 !p-0 w-6 h-6 max-md:w-9 max-md:h-9 inline-flex items-center justify-center rounded-md text-[var(--ink-muted)] hover:!text-rose-500 cursor-pointer"
-								>
-									<X className="w-3 h-3" />
-								</button>
+									className="!p-0 !w-6 !h-6 !min-h-[24px] !min-w-[24px] max-md:!w-11 max-md:!h-11 max-md:!min-w-[44px] max-md:!min-h-[44px] text-[var(--ink-muted)] hover:!text-rose-500"
+									leftIcon={<X className="w-3 h-3" />}
+								/>
 							)}
 						</div>
 					);

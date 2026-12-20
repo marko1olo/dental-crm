@@ -1,8 +1,8 @@
-import React from "react";
+import React, { useContext } from "react";
 import { getStatusBadge, TOOTH_STATUS_MATRIX, type ToothStatusBadgeInfo } from "./ToothStatusBadgeMatrix";
 import type { Tooth46LayerFlags } from "./tooth46Types";
 import { resolveToothStatusBadge } from "./ToothStatusBadgeResolver";
-import { scopeOdontogramId, useOdontogramIdPrefix } from "./OdontogramSharedDefsContext";
+import { PatientFriendlyBadgeContext, scopeOdontogramId, useOdontogramIdPrefix } from "./OdontogramSharedDefsContext";
 
 export type { ToothStatusBadgeInfo };
 export { TOOTH_STATUS_MATRIX, getStatusBadge, resolveToothStatusBadge };
@@ -26,9 +26,10 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 	toothNumber,
 }) => {
 	const prefix = useOdontogramIdPrefix();
+	const isPatientFriendly = useContext(PatientFriendlyBadgeContext);
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
 	const badge = resolveToothStatusBadge(presetId, layers, toothNumber);
-	const textContent = (badge.code === "✓" && toothNumber) ? String(toothNumber) : badge.code;
+	const textContent = ((isPatientFriendly || badge.code === "✓") && toothNumber) ? String(toothNumber) : badge.code;
 	const isHealthy = badge.code === "✓";
 	const cy = cyProp ?? (r > 14 ? 194.5 : (r > 10 ? 176.0 : 160));
 	const len = textContent.length;

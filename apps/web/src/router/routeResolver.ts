@@ -370,6 +370,7 @@ function resolveStudioOverlay(
 			studio: {
 				kind: "odontogram_fullscreen",
 				patientId,
+				...(toothFdi !== undefined ? { toothFdi } : {}),
 				dentitionMode:
 					params.get("dentition") === "pediatric" || params.get("dentition") === "mixed"
 						? (params.get("dentition") as "pediatric" | "mixed")
@@ -782,6 +783,8 @@ export function buildClinicHashUrl(route: {
 	readonly view: PrimaryWorkspaceView;
 	readonly subTab?: string | undefined;
 	readonly entityId?: string | undefined;
+	readonly toothFdi?: number | undefined;
+	readonly dentitionMode?: "adult" | "pediatric" | "mixed" | undefined;
 	readonly studio?: WorkspaceOverlayStudio["kind"] | null | undefined;
 }): string {
 	const hashBase = route.studio ? `#${route.studio.replace(/_/g, "-")}` : `#${route.view.replace(/_/g, "-")}`;
@@ -789,6 +792,12 @@ export function buildClinicHashUrl(route: {
 	if (route.studio) params.set("view", route.view);
 	if (route.subTab) params.set("subTab", route.subTab);
 	if (route.entityId) params.set("patientId", route.entityId);
+	if (typeof route.toothFdi === "number" && Number.isFinite(route.toothFdi)) {
+		params.set("tooth", String(route.toothFdi));
+	}
+	if (route.dentitionMode && route.dentitionMode !== "adult") {
+		params.set("dentition", route.dentitionMode);
+	}
 	const qs = params.toString();
 	return qs ? `${hashBase}?${qs}` : hashBase;
 }

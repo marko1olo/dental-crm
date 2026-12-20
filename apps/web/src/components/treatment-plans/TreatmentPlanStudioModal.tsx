@@ -166,6 +166,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		synthesized3TierPlan,
 		highlightedTooth,
 		setHighlightedTooth,
+		studioTeethData,
 		handleApplySynthesizedPlan,
 		handleSelectSynthesizedVariant,
 	} = useStudioPlanLifecycle({
@@ -236,14 +237,15 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 				/>
 			}
 		>
-			<StudioDoctorDiscountBar
-				isDiscountBarOpen={isDiscountBarOpen}
-				doctorDiscountPercent={doctorDiscountPercent}
-				setDoctorDiscountPercent={setDoctorDiscountPercent}
-			/>
+			<div className="space-y-1">
+				<StudioDoctorDiscountBar
+					isDiscountBarOpen={isDiscountBarOpen}
+					doctorDiscountPercent={doctorDiscountPercent}
+					setDoctorDiscountPercent={setDoctorDiscountPercent}
+				/>
 
-			{/* 1.1. Вкладки студии */}
-			<div className="hidden md:block px-2 sm:px-4 py-1 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl shrink-0 overflow-x-clip">
+				{/* 1.1. Вкладки студии */}
+				<div className="hidden md:block shrink-0 overflow-x-clip">
 				<DenteSegmented<StudioTab>
 						size="sm"
 						value={activeTab}
@@ -309,9 +311,9 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 				</div>
 
 				{/* 2. ОСНОВНОЕ ТЕЛО СТУДИИ */}
-				<main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-2 sm:px-5 sm:py-2 space-y-2">
+				<main ref={mainRef} className="space-y-1.5 sm:space-y-2">
 					{/* Мобильный переключатель вкладок внутри прокручиваемого тела (не раздувает верхнюю шапку > 125px) */}
-					<div className="md:hidden pb-1">
+					<div className="md:hidden">
 						<div role="radiogroup" aria-label="Разделы плана лечения" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 							{(
 								[
@@ -410,10 +412,11 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 							patientPhone={patientPhone}
 							treatmentPlanId={currentPlanId ?? propPlanId ?? undefined}
 							selectedTeeth={
-								teeth
-									?.filter((t) => t.state && t.state !== "Healthy")
-									.map((t) => t.toothNumber) ?? []
+								studioTeethData
+									.filter((t) => t.state && t.state !== "Healthy")
+									.map((t) => t.toothNumber)
 							}
+							teethData={studioTeethData}
 							synthesized3TierPlan={synthesized3TierPlan}
 							highlightedTooth={highlightedTooth}
 							onHighlightTooth={setHighlightedTooth}
@@ -490,6 +493,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 						/>
 					)}
 				</main>
+			</div>
 		</ResponsiveModalSurface>
 	);
 

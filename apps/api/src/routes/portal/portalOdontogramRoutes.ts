@@ -13,6 +13,7 @@ import {
 	treatmentPlanItemsNew,
 	treatmentPlans,
 	users,
+	visits,
 	warrantyCertificates,
 	xrayScans,
 } from "../../db/schema.js";
@@ -28,6 +29,18 @@ const ADULT_PERMANENT_FDI: readonly number[] = [
 	21, 22, 23, 24, 25, 26, 27, 28,
 	48, 47, 46, 45, 44, 43, 42, 41,
 	31, 32, 33, 34, 35, 36, 37, 38,
+];
+
+const PEDIATRIC_FDI: readonly number[] = [
+	55, 54, 53, 52, 51,
+	61, 62, 63, 64, 65,
+	85, 84, 83, 82, 81,
+	71, 72, 73, 74, 75,
+];
+
+const ALL_WARRANTY_FDI: readonly number[] = [
+	...ADULT_PERMANENT_FDI,
+	...PEDIATRIC_FDI,
 ];
 
 const PORTAL_TOOTH_STATUS_LABELS_RU: Record<string, string> = {
@@ -188,7 +201,7 @@ function resolveWarrantyToothNumbers(itemsJson: unknown): number[] {
 		if (typeof rawVal === "number" && Number.isInteger(rawVal)) {
 			out.push(rawVal);
 		} else if (typeof rawVal === "string") {
-			for (const candidate of ADULT_PERMANENT_FDI) {
+			for (const candidate of ALL_WARRANTY_FDI) {
 				if (isToothReferenced(rawVal, candidate)) {
 					out.push(candidate);
 				}
@@ -198,9 +211,11 @@ function resolveWarrantyToothNumbers(itemsJson: unknown): number[] {
 	return out;
 }
 
-const portalToothParamsSchema = z.object({
-	toothNumber: z.coerce.number().int().pipe(fdiToothNumberSchema),
-});
+const portalToothParamsSchema = z
+	.object({
+		toothNumber: z.coerce.number().int().pipe(fdiToothNumberSchema),
+	})
+	.strict();
 
 async function loadPortalOdontogramSummary(
 	tx: TenantDb,
@@ -477,9 +492,12 @@ export async function registerPortalOdontogramRoutes(
 							status: treatmentItems.status,
 							toothCode: treatmentItems.toothCode,
 							doctorName: users.fullName,
+							visitSignedAt: visits.signedAt,
+							visitCreatedAt: visits.createdAt,
 						})
 						.from(treatmentItems)
 						.leftJoin(users, eq(users.id, treatmentItems.plannedDoctorUserId))
+						.leftJoin(visits, eq(visits.id, treatmentItems.visitId))
 						.where(
 							and(
 								eq(treatmentItems.organizationId, auth.organizationId),
@@ -611,12 +629,16 @@ export async function registerPortalOdontogramRoutes(
 
 				const performedWorks = performedRows
 					.filter((r) => isToothReferenced(r.toothCode, toothNumber))
-					.map((r) => ({
-						id: r.id,
-						title: sanitizeClinicalTextForPatient(r.title) ?? "Проведённое лечение",
-						statusRu: "Выполнено",
-						doctorName: r.doctorName?.trim() || "Врач клиники",
-					}));
+					.map((r) => {
+						const dt = r.visitSignedAt ?? r.visitCreatedAt ?? null;
+						return {
+							id: r.id,
+							title: sanitizeClinicalTextForPatient(r.title) ?? "Проведённое лечение",
+							statusRu: "Выполнено",
+							doctorName: r.doctorName?.trim() || "Врач клиники",
+							performedAtIso: dt instanceof Date ? dt.toISOString() : null,
+						};
+					});
 
 				const seenPlanItems = new Set<string>();
 				const plannedStages: Array<{

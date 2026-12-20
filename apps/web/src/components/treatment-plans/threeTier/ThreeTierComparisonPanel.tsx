@@ -121,7 +121,6 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 	const [highlightedFindingId, setHighlightedFindingId] = useState<string | null>(null);
 	const [expandedDetails, setExpandedDetails] = useState<boolean>(false);
 	const [copiedTierId, setCopiedTierId] = useState<TreatmentPlanTierId | null>(null);
-	const [isMobilePaymentExpanded, setIsMobilePaymentExpanded] = useState<boolean>(false);
 
 	const normalizedTiers = useMemo(
 		() => normalizeThreeTierComparisonInput({ data, tiers }),
@@ -209,7 +208,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 				key={`${testIdPrefix}-${variant.tierId}`}
 				data-testid={`${testIdPrefix}-${variant.tierId}`}
 				onClick={() => handleSelectOption(variant)}
-				className={`flex flex-col justify-between rounded-2xl border p-2.5 sm:p-3 transition-colors bg-[var(--paper)] cursor-pointer ${
+				className={`flex flex-col justify-between rounded-2xl border p-2 transition-colors bg-[var(--paper)] cursor-pointer ${
 					isSelected
 						? "border-[var(--primary)] ring-1 ring-[var(--primary)]/30"
 						: isHighlightMatch
@@ -234,7 +233,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 						)}
 					</div>
 
-					<div className="rounded-xl bg-[var(--paper-soft)] px-2.5 py-2 sm:p-3 space-y-0.5 sm:space-y-1">
+					<div className="rounded-xl bg-[var(--paper-soft)] px-2.5 py-1 space-y-0.5">
 						<div className="flex items-baseline justify-between gap-2">
 							<span className="text-xs text-[var(--ink-muted)]">
 								{paymentMode === "discount" ? "При оплате сразу (-5%)" : "Итого по смете"}
@@ -246,7 +245,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 										: variant.totalKopecks
 								}
 								size="md"
-								className="text-lg font-bold text-[var(--ink)]"
+								className="text-base sm:text-lg font-bold text-[var(--ink)]"
 							/>
 						</div>
 
@@ -287,7 +286,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 						</span>
 					</div>
 
-					<div className={`${variant.stages.length > 0 && !expandedDetails ? "hidden md:block" : "block"} space-y-1.5 border-t border-[var(--line)] pt-2`}>
+					<div className={`${variant.stages.length > 0 && !expandedDetails ? "hidden md:block" : "block"} space-y-0.5 border-t border-[var(--line)] pt-1`}>
 						{variant.stages.length === 0 ? (
 							<p className="text-xs text-[var(--ink-muted)] m-0">
 								В активном прейскуранте не найдены подходящие позиции для этого варианта.
@@ -305,7 +304,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 										return (
 											<div
 												key={stage.stageOrder}
-												className={`rounded-lg px-2 py-1 text-xs transition-colors ${
+												className={`rounded-lg px-2 py-0.5 text-xs transition-colors ${
 													stageMatchesHighlight
 														? "bg-[var(--teal-surface)] text-[var(--ink)] ring-1 ring-[var(--primary)]/40"
 														: "bg-[var(--paper-soft)]/50 text-[var(--ink-2)]"
@@ -323,7 +322,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 												</div>
 
 												{(expandedDetails || stageMatchesHighlight) && (
-													<ul className="mt-1 space-y-1 m-0 p-0 list-none border-t border-[var(--line)]/60 pt-1">
+													<ul className="mt-0.5 space-y-0.5 m-0 p-0 list-none border-t border-[var(--line)]/60 pt-0.5">
 														{stage.items.map((item) => {
 															const isItemHighlighted =
 																(highlightedTooth !== null &&
@@ -339,12 +338,13 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 																			: "text-[var(--ink-muted)]"
 																	}`}
 																>
-																	<div className="flex flex-col gap-0.5 min-w-0">
+																	<div className="flex flex-row flex-wrap items-baseline gap-1.5 min-w-0">
 																		<span className="leading-snug break-words text-[var(--ink-2)]">
 																			{item.title}
 																		</span>
-																		{item.toothNumber !== null && (
-																			<span className="text-[11px] leading-tight text-[var(--accent-text)] font-semibold">
+																		{item.toothNumber !== null &&
+																			!item.title.includes(String(item.toothNumber)) && (
+																			<span className="text-[11px] leading-tight text-[var(--accent-text)] font-semibold shrink-0">
 																				Зуб {item.toothNumber}
 																				{item.surfaces.length > 0
 																					? ` · ${item.surfaces.join("")}`
@@ -366,36 +366,12 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 										);
 									})}
 								</div>
-
-								<DenteButton
-									type="button"
-									variant="ghost"
-									size="sm"
-									onClick={(e) => {
-										e.stopPropagation();
-										setExpandedDetails((prev) => !prev);
-									}}
-									className="!hidden md:!inline-flex !px-1 !h-7 !min-h-[28px] text-[var(--accent-text)]"
-									leftIcon={
-										expandedDetails ? (
-											<ChevronUp className="w-3.5 h-3.5 shrink-0" />
-										) : (
-											<ChevronDown className="w-3.5 h-3.5 shrink-0" />
-										)
-									}
-								>
-									<span>
-										{expandedDetails
-											? "Скрыть состав этапов"
-											: `Подробнее (${variant.stages.length} эт.)`}
-									</span>
-								</DenteButton>
 							</>
 						)}
 					</div>
 				</div>
 
-				<div className="pt-1.5 mt-1.5 border-t border-[var(--line)] flex items-center gap-2">
+				<div className="pt-1 border-t border-[var(--line)] flex items-center gap-2">
 					{variant.stages.length > 0 && (
 						<DenteButton
 							type="button"
@@ -405,7 +381,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 								e.stopPropagation();
 								setExpandedDetails((prev) => !prev);
 							}}
-							className="md:!hidden shrink-0 max-md:min-h-[44px] text-[var(--accent-text)]"
+							className="shrink-0 max-md:min-h-[44px] text-[var(--accent-text)]"
 							leftIcon={
 								expandedDetails ? (
 									<ChevronUp className="w-4 h-4 shrink-0" />
@@ -434,7 +410,8 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 						data-testid={`select-tier-${variant.tierId}`}
 						leftIcon={isSelected ? <Check className="w-4 h-4 shrink-0" /> : undefined}
 					>
-						<span>{isSelected ? "Вариант выбран" : "Выбрать вариант"}</span>
+						<span className="sm:hidden">{isSelected ? "Выбран" : "Выбрать"}</span>
+						<span className="hidden sm:inline">{isSelected ? "Вариант выбран" : "Выбрать вариант"}</span>
 					</DenteButton>
 				</div>
 			</article>
@@ -447,7 +424,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 
 	return (
 		<section
-			className={`space-y-2 sm:space-y-3 ${className}`}
+			className={`space-y-1 ${className}`}
 			data-testid="treatment-3tier-comparison"
 		>
 			{planAgeDays > 30 && (
@@ -528,36 +505,9 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 					</div>
 				)}
 
-			{/* Компактный переключатель условий оплаты на мобильных (<768px) */}
-			<div className="md:hidden">
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="sm"
-					fullWidth
-					onClick={() => setIsMobilePaymentExpanded((prev) => !prev)}
-					className="!justify-between"
-					rightIcon={
-						isMobilePaymentExpanded ? (
-							<ChevronUp className="w-4 h-4 shrink-0" />
-						) : (
-							<ChevronDown className="w-4 h-4 shrink-0" />
-						)
-					}
-				>
-					<span className="truncate">
-						{paymentMode === "installment"
-							? `Оплата: Рассрочка ${installmentMonths} мес${showNdflBreakdown ? " · НДФЛ 13%" : ""}`
-							: paymentMode === "staged"
-								? `Оплата: Этапы 30/40/30${showNdflBreakdown ? " · НДФЛ 13%" : ""}`
-								: `Оплата: Скидка 5%${showNdflBreakdown ? " · НДФЛ 13%" : ""}`}
-					</span>
-				</DenteButton>
-			</div>
-
-			{/* Единый спокойный тулбар условий оплаты и вычета НДФЛ */}
+			{/* Единый спокойный тулбар условий оплаты и вычета НДФЛ (на мобильных оплата/рассрочка — во вкладке «Рассрочка») */}
 			<div
-				className={`${isMobilePaymentExpanded ? "flex" : "hidden md:flex"} flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--paper-soft)]/70 border border-[var(--line)]`}
+				className="hidden md:flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-[var(--paper-soft)]/70 border border-[var(--line)]"
 			>
 				<div className="flex flex-wrap items-center gap-2 min-w-0">
 					<DenteSegmented<PaymentDisplayMode>
@@ -701,9 +651,10 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 			</div>
 
 			{/* Мобильный Apple HIG Segmented Control: ровно 1 активная карточка */}
-			<div className="md:hidden space-y-2.5">
+			<div className="md:hidden space-y-1.5">
 				<div data-testid="treatment-3tier-segmented-control">
 					<DenteSegmented
+						size="sm"
 						options={mobileTierOptions}
 						value={activeOption?.tierId ?? "optimum"}
 						onChange={(nextId) => {

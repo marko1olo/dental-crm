@@ -338,6 +338,22 @@ export function createDefaultHealthyAdultTeeth(): PatientToothInfo[] {
 	}));
 }
 
+function formatTeethNounRu(count: number): string {
+	const abs = Math.abs(count) % 100;
+	const mod10 = abs % 10;
+	if (abs >= 11 && abs <= 19) return "зубов";
+	if (mod10 === 1) return "зуб";
+	if (mod10 >= 2 && mod10 <= 4) return "зуба";
+	return "зубов";
+}
+
+function formatNeedsAttentionPhrase(count: number): string {
+	const mod100 = Math.abs(count) % 100;
+	const mod10 = mod100 % 10;
+	const verb = mod10 === 1 && mod100 !== 11 ? "Требует" : "Требуют";
+	return `${verb} внимания ${count} ${formatTeethNounRu(count)}`;
+}
+
 /**
  * Calculates the patient's Dental Health & Sanitation Index.
  */
@@ -371,6 +387,11 @@ export function calculateDentalHealthIndex(
 		encouragingNoteRu = "Все процедуры проводятся бережно и безболезненно под контролем дентального микроскопа.";
 	}
 
+	const implantLabel =
+		missingOrImplantCount > 0
+			? ` • Импл./замещ.: ${missingOrImplantCount}`
+			: "";
+
 	return {
 		totalTeeth,
 		healthyCount,
@@ -378,7 +399,7 @@ export function calculateDentalHealthIndex(
 		needsTreatmentCount,
 		missingOrImplantCount,
 		sanitationPercent,
-		formattedIndexRu: `Индекс санации: ${sanitationPercent}% • Вылечено ${healthyCount} зубов • Требуют внимания ${needsTreatmentCount} зубов`,
+		formattedIndexRu: `Индекс санации: ${sanitationPercent}% • Вылечено ${healthyCount} ${formatTeethNounRu(healthyCount)}${implantLabel} • ${formatNeedsAttentionPhrase(needsTreatmentCount)}`,
 		badgeStatus,
 		statusLabelRu,
 		encouragingNoteRu,

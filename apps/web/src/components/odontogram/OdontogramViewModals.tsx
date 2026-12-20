@@ -218,7 +218,6 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 						onClose={onClosePlanWizard}
 						teeth={teethData}
 						patientId={patientId}
-						patientName={patientId ? `Пациент #${patientId}` : undefined}
 						onApprovePlan={(selectedTier) => {
 							showToast(
 								`План лечения «${selectedTier.title}» утвержден (${selectedTier.totalRub} ₽)`,
@@ -279,7 +278,6 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 						isOpen={isOrthoCephOpen}
 						onClose={onCloseOrthoCeph}
 						patientId={patientId}
-						patientName={patientId ? `Пациент #${patientId}` : undefined}
 					/>
 				</React.Suspense>
 			)}

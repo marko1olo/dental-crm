@@ -15,6 +15,7 @@ import {
 import type { ToothData } from "../ToothChart";
 import { AnatomicalTooth } from "../gate0/AnatomicalTooth";
 import { toothDataToGate0Flags } from "../gate0/gate0ToothAdapter";
+import { DenteButton } from "../../ui";
 import {
 	Raster3dToothLayer,
 	Vector25dParityOverlay,
@@ -38,6 +39,27 @@ export interface AnatomicalGate0CellProps {
 	readonly isPairedSelected?: boolean | undefined;
 	readonly perspective?: OdontogramPerspective | undefined;
 	readonly mode?: "clinical" | "interactive" | "history" | "patient_portal" | "compact_preview" | undefined;
+	readonly isDimmed?: boolean | undefined;
+}
+
+function getBaseDesktopToothWidthPx(toothNumber: number): number {
+	const pos = isSupernumeraryToothNumber(toothNumber)
+		? getSupernumeraryDefaultInfo(toothNumber).positionDigit
+		: toothNumber % 10;
+	const isUpper = isMaxillaryTooth(toothNumber);
+	if (pos === 1 || pos === 2) {
+		if (isUpper) {
+			return pos === 1 ? 42 : 38;
+		}
+		return 32;
+	}
+	if (pos === 3) {
+		return 40;
+	}
+	if (pos === 4 || pos === 5) {
+		return 46;
+	}
+	return 60;
 }
 
 function getWheelerToothWidthClass(toothNumber: number): string {
@@ -77,6 +99,7 @@ export function areAnatomicalGate0CellPropsEqual(
 	if (prev.isPairedSelected !== next.isPairedSelected) return false;
 	if (prev.perspective !== next.perspective) return false;
 	if (prev.mode !== next.mode) return false;
+	if (prev.isDimmed !== next.isDimmed) return false;
 	if (prev.onClick !== next.onClick) return false;
 
 	if (prev.pairedToothData !== next.pairedToothData) {
@@ -138,6 +161,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 	isPairedSelected = false,
 	perspective = "doctor",
 	mode,
+	isDimmed = false,
 }) => {
 	const flags = useMemo(
 		() => toothDataToGate0Flags(toothData ?? { toothNumber, state: "Healthy" }),
@@ -195,34 +219,61 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 
 	const pairedStateActive = Boolean(pairedToothData?.state && String(pairedToothData.state).toLowerCase() !== "healthy");
 	const dualPairButton = pairedToothNumber !== undefined ? (
-		<button
+		<DenteButton
 			type="button"
+			variant="secondary"
+			size="sm"
 			onClick={handlePairedClick}
 			data-testid={`dual-pair-tooth-${pairedToothNumber}`}
 			title={`Постоянный зачаток / зуб ${pairedToothNumber} (в паре с ${toothNumber})`}
-			className={`relative z-10 inline-flex items-center justify-center gap-1 min-h-[22px] max-md:min-h-[36px] px-1.5 py-0.5 rounded-md border text-[10px] font-semibold font-mono tabular-nums transition-colors cursor-pointer ${
+			className={`relative z-10 !inline-flex !items-center !justify-center !gap-1 !min-h-[22px] !h-[22px] max-md:!min-h-[36px] max-md:!h-9 !px-1.5 !py-0 !rounded-md !text-[10px] !font-semibold !font-mono tabular-nums ${
 				isPairedSelected
-					? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
+					? "!bg-[var(--teal-surface)] !text-[var(--accent-text,var(--primary))] !border-[var(--primary)] shadow-xs"
 					: pairedStateActive
-						? "bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/50 hover:border-[var(--primary)]"
-						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)] hover:text-[var(--ink)]"
+						? "!bg-[var(--paper)] !text-[var(--primary)] !border-[var(--primary)]/50 hover:!border-[var(--primary)]"
+						: "!bg-[var(--paper-soft)] !text-[var(--ink-muted)] !border-[var(--line)] hover:!text-[var(--ink)]"
 			}`}
 		>
 			<span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" aria-hidden="true" />
 			<span>{pairedToothNumber}</span>
-		</button>
+		</DenteButton>
 	) : null;
+
+	const compactPreviewCellStyle =
+		mode === "compact_preview" && !isCompactViewport && zoom < 0.4
+			? {
+					width: `${Math.max(
+						22,
+						Math.round(
+							getBaseDesktopToothWidthPx(toothNumber) *
+								Math.max(0.56, Math.min(1, zoom / 0.48)),
+						),
+					)}px`,
+				}
+			: undefined;
 
 	return (
 		<div
 			data-testid={`anatomical-tooth-cell-${toothNumber}`}
+			data-plan-tooth={mode === "patient_portal" ? `plan-tooth-${toothNumber}` : undefined}
 			data-tooth-number={toothNumber}
 			data-paired-tooth-number={pairedToothNumber ?? undefined}
 			data-supernumerary={isSupernumerary ? "true" : undefined}
 			data-render-mode={renderMode}
 			onClick={handleClick}
-			className={`group relative flex flex-col items-center justify-start px-0 py-0.5 rounded-lg transition-all duration-150 cursor-pointer select-none shrink-0 ${widthClass} ${
-				mode === "compact_preview" ? "min-h-[96px] sm:min-h-[128px]" : "min-h-[116px] sm:min-h-[164px]"
+			style={compactPreviewCellStyle}
+			className={`group relative flex flex-col items-center justify-start px-0 py-1 max-md:py-0.5 rounded-lg transition-all duration-150 cursor-pointer select-none shrink-0 ${
+				compactPreviewCellStyle ? "" : widthClass
+			} ${
+				mode === "compact_preview"
+					? zoom <= 0.28
+						? "min-h-[56px]"
+						: zoom <= 0.34
+							? "min-h-[68px]"
+							: "min-h-[92px] sm:min-h-[96px]"
+					: "min-h-[96px] sm:min-h-[164px]"
+			} ${
+				isDimmed ? "opacity-35" : ""
 			} ${
 				isSelected
 					? "ring-2 ring-[var(--primary)] bg-[var(--primary)]/10 shadow-sm"
@@ -250,7 +301,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 						zoom={zoom}
 						isFlipped={effectiveFlipped}
 						showGingivalMargin={showGingivalMargin}
-						badgeRadius={isCompactViewport ? 16.5 : 13.5}
+						badgeRadius={isCompactViewport ? 16.5 : mode === "compact_preview" && zoom <= 0.36 ? 15.5 : 13.5}
 						badgeCy={isUpper ? 16 : 176}
 						hasLeftBridgeNeighbor={hasLeftBridgeNeighbor}
 						hasRightBridgeNeighbor={hasRightBridgeNeighbor}
@@ -275,7 +326,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 								isDark={isDark}
 								zoom={zoom}
 								isFlipped={effectiveFlipped}
-								badgeRadius={isCompactViewport ? 17.5 : 13.5}
+								badgeRadius={isCompactViewport ? 17.5 : mode === "compact_preview" && zoom <= 0.36 ? 15.5 : 13.5}
 								badgeCy={isUpper ? 16 : 176}
 							/>
 						</div>

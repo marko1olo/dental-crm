@@ -27,6 +27,7 @@ export interface AnatomicalGate0RowProps {
 	readonly dualPairs?: ReadonlyMap<number, number> | undefined;
 	readonly perspective?: OdontogramPerspective | undefined;
 	readonly mode?: "clinical" | "interactive" | "history" | "patient_portal" | "compact_preview" | undefined;
+	readonly dimmedTeeth?: readonly number[] | undefined;
 }
 
 const EMPTY_MAP = new Map<number, ToothData>();
@@ -63,8 +64,10 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 	dualPairs,
 	perspective = "doctor",
 	mode,
+	dimmedTeeth = EMPTY_SELECTED,
 }) => {
 	const selectedSet = React.useMemo(() => new Set(selectedTeeth), [selectedTeeth]);
+	const dimmedSet = React.useMemo(() => new Set(dimmedTeeth), [dimmedTeeth]);
 	const archRowRef = React.useRef<HTMLDivElement | null>(null);
 	const [isCompactViewport, setIsCompactViewport] = React.useState<boolean>(() =>
 		typeof window !== "undefined" &&
@@ -114,6 +117,7 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 						isPairedSelected={pairedNum !== undefined ? selectedSet.has(pairedNum) : false}
 						perspective={perspective}
 						mode={mode}
+						isDimmed={dimmedSet.has(num)}
 						onClick={onToothClick}
 					/>
 				);
@@ -124,6 +128,7 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 	return (
 		<div
 			className={`flex flex-col items-start md:items-center w-full ${isUpper ? "order-1" : "order-3"}`}
+			style={{ order: isUpper ? 1 : 3 }}
 			data-testid={isUpper ? "anatomical-arch-upper" : "anatomical-arch-lower"}
 		>
 			{archTitle && isUpper && (
@@ -138,9 +143,7 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 						className="flex flex-col items-center justify-center mx-1 sm:mx-1.5 self-stretch select-none"
 						title="Сагиттальная линия (Facial Midline Guide)"
 					>
-						<div className="w-[2px] h-full min-h-[60px] md:min-h-[90px] bg-gradient-to-b from-transparent via-[var(--primary)]/50 to-transparent relative flex items-center justify-center">
-							<div className="w-2 h-2 rounded-full bg-[var(--primary)] shadow-xs" />
-						</div>
+						<div className="w-[1.5px] h-full min-h-[56px] md:min-h-[84px] bg-[var(--primary)]/30 rounded-full" />
 					</div>
 					{renderQuadrant(rightTeeth, isUpper ? "quadrant-2" : "quadrant-3")}
 					{useRowArchGingivalOverlay && (

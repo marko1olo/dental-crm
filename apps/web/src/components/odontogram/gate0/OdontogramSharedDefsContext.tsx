@@ -17,6 +17,8 @@ import { Tooth46RestorationShaders } from "./Tooth46RestorationShaders";
 
 export const OdontogramSharedDefsContext = createContext<boolean>(false);
 
+export const PatientFriendlyBadgeContext = createContext<boolean>(false);
+
 export function useOdontogramSharedDefs(): boolean {
 	return useContext(OdontogramSharedDefsContext);
 }

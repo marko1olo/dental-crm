@@ -23,23 +23,23 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 						#{item.toothNumber}
 					</span>
 				)}
-				<span className="text-[10px] font-mono text-[var(--muted,#64748b)] px-1.5 py-0.5 rounded bg-[var(--paper-soft,#f1f5f9)] dark:bg-[var(--paper-soft)] border border-[var(--line,#e2e8f0)] whitespace-nowrap">
+				<span className="text-[11px] font-mono text-[var(--muted,#64748b)] px-1.5 py-0.5 rounded bg-[var(--paper-soft,#f1f5f9)] dark:bg-[var(--paper-soft)] border border-[var(--line,#e2e8f0)] whitespace-nowrap">
 					{item.serviceCode || item.code804n}
 				</span>
-				<span className="text-[10px] text-[var(--muted,#64748b)] font-medium">
+				<span className="text-[11px] text-[var(--muted,#64748b)] font-medium">
 					{item.category}
 				</span>
 
 				{item.doctorName ? (
 					<span
-						className="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] whitespace-nowrap shadow-2xs"
+						className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] whitespace-nowrap shadow-2xs"
 						data-testid={`item-doctor-badge-${item.id}`}
 						title={`Назначенный специалист: ${item.doctorName}${item.doctorSpecialty ? ` (${item.doctorSpecialty})` : ""}`}
 					>
 						<UserCheck size={11} className="text-[var(--primary)] shrink-0" />
 						<span className="font-semibold">{item.doctorName}</span>
 						{item.doctorSpecialty && (
-							<span className="text-[9.5px] opacity-75 hidden sm:inline">
+							<span className="text-[11px] opacity-75 hidden sm:inline">
 								· {item.doctorSpecialty}
 							</span>
 						)}

@@ -8,9 +8,12 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import {
 	rublesToKopecks,
 	kopecksToRubles,
+	toCanonicalToothState,
 	type Synthesize3TierPlanResponse,
 	type TreatmentPlanTierVariant,
 } from "@dental/shared";
+import type { ToothData as OdontogramToothData } from "../../odontogram/ToothChart";
+import { fetchPatientToothStates } from "../../patients/formula/formulaSyncService";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
@@ -121,8 +124,37 @@ export function useStudioPlanLifecycle({
 	const [approvalErrorMessage, setApprovalErrorMessage] = useState<string | null>(null);
 	const [synthesized3TierPlan, setSynthesized3TierPlan] = useState<Synthesize3TierPlanResponse | null>(null);
 	const [highlightedTooth, setHighlightedTooth] = useState<number | null>(null);
+	const [hydratedPatientTeeth, setHydratedPatientTeeth] = useState<readonly OdontogramToothData[]>([]);
 	const [draftSavedNotice, setDraftSavedNotice] = useState<string | null>(null);
 	const [exportSuccessNotice, setExportSuccessNotice] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (!isOpen || !patientId || (teeth && teeth.length > 0)) {
+			return;
+		}
+		if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patientId)) {
+			return;
+		}
+		const ctrl = new AbortController();
+		void fetchPatientToothStates(patientId, ctrl.signal).then((serverTeeth) => {
+			if (!ctrl.signal.aborted && serverTeeth && serverTeeth.length > 0) {
+				setHydratedPatientTeeth(serverTeeth);
+			}
+		});
+		return () => ctrl.abort();
+	}, [isOpen, patientId, teeth]);
+
+	const studioTeethData = useMemo<readonly OdontogramToothData[]>(() => {
+		if (teeth && teeth.length > 0) {
+			return teeth.map((t) => ({
+				toothNumber: t.toothNumber,
+				state: toCanonicalToothState(t.state),
+				...(t.mobility !== undefined ? { mobility: t.mobility as 0 | 1 | 2 | 3 } : {}),
+				...(t.boneLossLevel !== undefined ? { boneLossLevel: t.boneLossLevel } : {}),
+			}));
+		}
+		return hydratedPatientTeeth;
+	}, [teeth, hydratedPatientTeeth]);
 
 	// Мандат 8bn / 8zq: Zero-Leak Draft Reset при размонтировании/закрытии модалки и сбросе
 	const resetDraft = useCallback(() => {
@@ -286,7 +318,14 @@ export function useStudioPlanLifecycle({
 								stageNumber: ph,
 								stageKind: ph === 1 ? "stage_1_therapy" : ph === 2 ? "stage_2_surgery" : "stage_3_orthopedics",
 								title,
-								subtitle: `Процедур в этапе: ${groupItems.length}`,
+								subtitle:
+									ph === 1
+										? "Терапия"
+										: ph === 2
+											? "Хирургия"
+											: ph === 3
+												? "Ортопедия"
+												: `Этап ${ph}`,
 								clinicalGoal: "Комплексная санация полости рта",
 								totalRub: sRub,
 								totalKopecks: rublesToKopecks(sRub),
@@ -880,6 +919,7 @@ export function useStudioPlanLifecycle({
 		synthesized3TierPlan,
 		highlightedTooth,
 		setHighlightedTooth,
+		studioTeethData,
 		handleApplySynthesizedPlan,
 		handleSelectSynthesizedVariant,
 	};

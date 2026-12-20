@@ -2,14 +2,14 @@
 .pc-plan-hero-grid {
 	display: flex;
 	align-items: center;
-	gap: 18px;
+	gap: 14px;
 	flex-wrap: wrap;
 }
 
 .pc-ring-diagram-wrapper {
 	position: relative;
-	width: 104px;
-	height: 104px;
+	width: 84px;
+	height: 84px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -38,7 +38,7 @@
 }
 
 .pc-ring-subtext {
-	font-size: 0.625rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	color: var(--pc-text-muted);
 	margin-top: 2px;

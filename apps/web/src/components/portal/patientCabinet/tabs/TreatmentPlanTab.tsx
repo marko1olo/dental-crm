@@ -162,8 +162,16 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 	);
 
 	return (
-		<div className="pc-tab-content-container" data-testid="pc-treatment-plan-tab">
+		<div className="pc-tab-content-container max-md:pb-24" data-testid="pc-treatment-plan-tab">
 			<TreatmentPlanHeroCard currentPlan={currentPlan} isPlanApproved={isPlanApproved} completedStages={completedStages} totalStages={currentPlan.stages.length} onApprovePlan={handleApprovePlan} onPrintEstimate={() => openPrintWindow(generateTreatmentPlanEstimateHtml(isPlanApproved ? { ...currentPlan, approvedByPatient: true } : currentPlan, data))} onOpenClinicalScans={onOpenClinicalScans} isClinicalScansOpen={isClinicalScansOpen} />
+			<div className="pc-formula-card" data-testid="pc-treatment-formula-section">
+				<PatientPlanDentalFormula
+					teeth={patientTeeth}
+					showHealthIndex={true}
+					scans={data.scans}
+					onOpenClinicalScans={onOpenClinicalScans}
+				/>
+			</div>
 			<div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
 				<div className="pc-all-inclusive-banner" data-testid="pc-all-inclusive-banner">
 					<div className="pc-ai-icon"><ShieldCheck size={20} /></div>
@@ -204,9 +212,6 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 						Скачать справку
 					</DenteButton>
 				</div>
-			</div>
-			<div className="pc-formula-card" data-testid="pc-treatment-formula-section">
-				<PatientPlanDentalFormula teeth={patientTeeth} showHealthIndex={true} />
 			</div>
 			{data.threeTierModel && <TreatmentPlanTierSelector threeTierModel={data.threeTierModel} selectedTier={selectedTier} onSelectTier={handleSelectTier} />}
 			<div className="pc-stages-container">

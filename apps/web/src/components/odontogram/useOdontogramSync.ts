@@ -37,6 +37,7 @@ import { emitClinicEvent } from "../../lib/clinicEventBus";
 export interface UseOdontogramSyncProps {
 	patientId: string;
 	pediatricMode?: boolean | undefined;
+	initialSelectedTooth?: number | undefined;
 	setAiPendingProposal?: React.Dispatch<
 		React.SetStateAction<{
 			source: "voice" | "vision" | "sensor";
@@ -63,6 +64,7 @@ function buildBaselineTeeth(patientId: string, pediatricMode?: boolean): ToothDa
 export function useOdontogramSync({
 	patientId,
 	pediatricMode,
+	initialSelectedTooth,
 	setAiPendingProposal,
 	onClearMenu,
 }: UseOdontogramSyncProps) {
@@ -88,7 +90,18 @@ export function useOdontogramSync({
 	const teethDataRef = useRef<ToothData[]>([]);
 	teethDataRef.current = teethData;
 
-	const [selectedTeeth, setSelectedTeeth] = useState<number[]>([]);
+	const [selectedTeeth, setSelectedTeeth] = useState<number[]>(() =>
+		typeof initialSelectedTooth === "number" && Number.isFinite(initialSelectedTooth)
+			? [initialSelectedTooth]
+			: [],
+	);
+	useEffect(() => {
+		if (typeof initialSelectedTooth === "number" && Number.isFinite(initialSelectedTooth)) {
+			setSelectedTeeth((prev) =>
+				prev.length === 1 && prev[0] === initialSelectedTooth ? prev : [initialSelectedTooth],
+			);
+		}
+	}, [initialSelectedTooth]);
 	const [activeSurfaces, setActiveSurfaces] = useState<string[]>([]);
 	const activeSurfacesRef = useRef(activeSurfaces);
 	activeSurfacesRef.current = activeSurfaces;
@@ -273,7 +286,12 @@ export function useOdontogramSync({
 			teethDataRef.current = defaultBaseline;
 		}
 		setTeethLoad({ phase: "loading" });
-		setSelectedTeeth((prev) => (prev.length > 0 ? [] : prev));
+		setSelectedTeeth((prev) => {
+			if (typeof initialSelectedTooth === "number" && Number.isFinite(initialSelectedTooth)) {
+				return !isSamePatient || prev.length === 0 ? [initialSelectedTooth] : prev;
+			}
+			return prev.length > 0 ? [] : prev;
+		});
 		setActiveSurfaces((prev) => (prev.length > 0 ? [] : prev));
 		onClearMenuRef.current?.();
 

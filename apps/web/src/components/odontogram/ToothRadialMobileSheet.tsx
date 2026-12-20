@@ -40,6 +40,8 @@ export const ToothRadialMobileSheet: React.FC<ToothRadialMobileSheetProps> = ({
 	onAddToInvoice,
 	onOpenEndo,
 	toothScanThumbnail,
+	scanLoadError,
+	onRetryLoadScan,
 	onOpenRvg,
 	onClose,
 }) => {
@@ -121,6 +123,8 @@ export const ToothRadialMobileSheet: React.FC<ToothRadialMobileSheetProps> = ({
 				toothNumber={toothNumber}
 				currentState={currentState}
 				toothScanThumbnail={toothScanThumbnail}
+				scanLoadError={scanLoadError}
+				onRetryLoadScan={onRetryLoadScan}
 				onOpenRvg={onOpenRvg}
 				onOpenTherapy={onOpenTherapy}
 				onAddToInvoice={onAddToInvoice}

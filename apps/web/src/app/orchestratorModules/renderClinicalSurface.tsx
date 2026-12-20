@@ -173,6 +173,7 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 					<OdontogramModule
 						patientId={resolvedPatientId}
 						dentitionMode={effectiveSurface.dentitionMode}
+						initialSelectedTooth={effectiveSurface.toothFdi}
 					/>
 				</ResponsiveModalSurface>
 			) : null;
@@ -306,7 +307,10 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 			);
 		case "clinical_bundles":
 			return (
-				<div className="fixed inset-0 z-[100] bg-[var(--paper)] text-[var(--ink)] overflow-y-auto">
+				<div
+					data-fullscreen-backdrop="true"
+					className="fixed inset-0 z-[100] bg-[var(--paper)] text-[var(--ink)] overflow-y-auto"
+				>
 					<StandaloneClinicalBundlesHost onClose={handleClose} />
 				</div>
 			);
