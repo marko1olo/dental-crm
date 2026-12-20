@@ -26,6 +26,7 @@ import {
 } from "./documentScannerEngine";
 import type { useScannerCockpit } from "./useScannerCockpit";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteHiddenFileInput } from "../ui/DenteHiddenFileInput";
 import { DenteSelect } from "../ui/DenteSelect";
 
 export interface ScannerDocumentStageProps {
@@ -239,9 +240,8 @@ export const ScannerDocumentStage: React.FC<ScannerDocumentStageProps> = ({ cock
 					)}
 
 					<canvas ref={canvasRef} className="hidden" />
-					<input
+					<DenteHiddenFileInput
 						ref={fileInputRef}
-						type="file"
 						accept="image/*,.pdf"
 						className="hidden"
 						onChange={handleFileInputChange}

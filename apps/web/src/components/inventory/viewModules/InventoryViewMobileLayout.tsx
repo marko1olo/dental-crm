@@ -31,6 +31,7 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 		showModal, setShowModal, editingItem, formData, setFormData, handleSaveItem, isSavingItem,
 		confirmDialog, setConfirmDialog, externalModalsProps, auditInitialDoc,
 		isShiftDeductionOpen, setIsShiftDeductionOpen, onOpenShiftDeduction,
+		locationScopeHeader, locationScopedEmptyState,
 	} = props;
 
 	const [isMobileWaybillOpen, setIsMobileWaybillOpen] = useState(false);
@@ -57,31 +58,36 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 
 	return (
 		<div className="w-full flex-1 min-h-0 flex flex-col overflow-y-auto bg-[var(--paper)] text-[var(--ink)]">
-			<MobileInventoryGroupedList
-				items={items} organizationId={organizationId} searchQuery={searchQuery}
-				onSearchChange={setSearchQuery} onClearSearch={() => setSearchQuery("")}
-				hideTitleText={false}
-				selectedCategory={toMobileInventoryCategory(selectedCategory)}
-				onSelectCategory={(cat: MobileInventoryCategoryType) => {
-					if (cat === "filling") {
-						setSelectedCategory("composite");
-					} else if (cat === "ppe" || cat === "impression") {
-						setSelectedCategory("disposables");
-					} else {
-						setSelectedCategory(cat);
-					}
-				}}
-				onQuickDeduct={(item, qty) => mobileQuickDeduct(organizationId, item.id, qty, getHeaders, fetchItems)}
-				onReceiveItem={(item, qty, lotNumber, expDate) => mobileReceiveItem(organizationId, item.id, qty, lotNumber, expDate, getHeaders, fetchItems)}
-				onSelectItem={(item) => openEditModal(item)} onEditItem={(item) => openEditModal(item)}
-				onOpenAddModal={openAddModal} onOpenInboundInvoice={() => setIsMobileWaybillOpen(true)}
-				onOpenWaybills={() => setIsMobileWaybillOpen(true)}
-				onOpenShiftDeduction={onOpenShiftDeduction || (() => setIsMobileBatchOpen(true))}
-				onOpenMdlpScanning={externalModalsProps?.onOpenMdlpScanning}
-				onQuickWriteoffCarpules={handleQuickWriteoffCarpules} isWritingOffCarpules={isWritingOffCarpules}
-				onRefresh={() => fetchItems()} money={money}
-				getHeaders={getHeaders}
-			/>
+			{locationScopeHeader}
+			{locationScopedEmptyState ? (
+				locationScopedEmptyState
+			) : (
+				<MobileInventoryGroupedList
+					items={items} organizationId={organizationId} searchQuery={searchQuery}
+					onSearchChange={setSearchQuery} onClearSearch={() => setSearchQuery("")}
+					hideTitleText={false}
+					selectedCategory={toMobileInventoryCategory(selectedCategory)}
+					onSelectCategory={(cat: MobileInventoryCategoryType) => {
+						if (cat === "filling") {
+							setSelectedCategory("composite");
+						} else if (cat === "ppe" || cat === "impression") {
+							setSelectedCategory("disposables");
+						} else {
+							setSelectedCategory(cat);
+						}
+					}}
+					onQuickDeduct={(item, qty) => mobileQuickDeduct(organizationId, item.id, qty, getHeaders, fetchItems)}
+					onReceiveItem={(item, qty, lotNumber, expDate) => mobileReceiveItem(organizationId, item.id, qty, lotNumber, expDate, getHeaders, fetchItems)}
+					onSelectItem={(item) => openEditModal(item)} onEditItem={(item) => openEditModal(item)}
+					onOpenAddModal={openAddModal} onOpenInboundInvoice={() => setIsMobileWaybillOpen(true)}
+					onOpenWaybills={() => setIsMobileWaybillOpen(true)}
+					onOpenShiftDeduction={onOpenShiftDeduction || (() => setIsMobileBatchOpen(true))}
+					onOpenMdlpScanning={externalModalsProps?.onOpenMdlpScanning}
+					onQuickWriteoffCarpules={handleQuickWriteoffCarpules} isWritingOffCarpules={isWritingOffCarpules}
+					onRefresh={() => fetchItems()} money={money}
+					getHeaders={getHeaders}
+				/>
+			)}
 
 			<InventoryItemFormModal
 				isOpen={showModal} onClose={() => setShowModal(false)}

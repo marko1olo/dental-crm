@@ -78,6 +78,8 @@ export interface InventoryViewMobileLayoutProps {
 	readonly isShiftDeductionOpen?: boolean | undefined;
 	readonly setIsShiftDeductionOpen?: ((open: boolean) => void) | undefined;
 	readonly onOpenShiftDeduction?: (() => void) | undefined;
+	readonly locationScopeHeader?: React.ReactNode | undefined;
+	readonly locationScopedEmptyState?: React.ReactNode | undefined;
 }
 
 export async function mobileQuickDeduct(

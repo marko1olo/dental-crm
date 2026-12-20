@@ -9,12 +9,13 @@
  * - Строго 0px в solo_doctor или при <= 1 филиале.
  */
 
-import React, { useMemo, useRef, useState } from "react";
-import { Building2, Calendar, RefreshCw } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Building2, RefreshCw } from "lucide-react";
 import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteDateInput,
 	DenteEmptyState,
 	DenteMoney,
 	DenteSkeleton,
@@ -51,62 +52,6 @@ export function formatRuDateLabel(isoDate: string): string {
 	return `${match[3]}.${match[2]}.${match[1]}`;
 }
 
-interface RuDatePickerFieldProps {
-	readonly label: string;
-	readonly value: string;
-	readonly onChange: (nextIso: string) => void;
-	readonly testId: string;
-}
-
-const RuDatePickerField: React.FC<RuDatePickerFieldProps> = ({
-	label,
-	value,
-	onChange,
-	testId,
-}) => {
-	const inputRef = useRef<HTMLInputElement | null>(null);
-	const displayDate = formatRuDateLabel(value);
-	return (
-		<div className="flex flex-col gap-1.5 min-w-0 w-36">
-			<span className="text-xs font-medium leading-4 text-[var(--ink-2)]">
-				{label}
-			</span>
-			<div
-				className="relative flex items-center justify-between gap-2 h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px] px-3 rounded-lg max-md:rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--primary)] transition-colors cursor-pointer"
-				onClick={() => {
-					const el = inputRef.current;
-					if (el && "showPicker" in el && typeof el.showPicker === "function") {
-						try {
-							el.showPicker();
-						} catch {
-							el.focus();
-						}
-					}
-				}}
-			>
-				<span
-					className="text-sm font-medium text-[var(--ink)] font-mono tabular-nums whitespace-nowrap select-none pointer-events-none"
-					data-testid={`${testId}-display`}
-				>
-					{displayDate}
-				</span>
-				<Calendar className="w-4 h-4 text-[var(--ink-muted)] shrink-0 pointer-events-none" aria-hidden="true" />
-				<input
-					ref={inputRef}
-					type="date"
-					aria-label={label}
-					data-testid={testId}
-					value={value}
-					onChange={(e) => {
-						if (e.target.value) onChange(e.target.value);
-					}}
-					className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-				/>
-			</div>
-		</div>
-	);
-};
-
 function formatBpsPercent(bps: number): string {
 	return (bps * 1e-2).toFixed(1);
 }
@@ -121,6 +66,7 @@ export const NetworkHqDashboardTab: React.FC = () => {
 		isMultiBranch,
 		canViewExecutiveHq,
 		activeClinicId,
+		activeBranch,
 		selectActiveClinic,
 	} = useActiveBranchContext();
 
@@ -267,17 +213,29 @@ export const NetworkHqDashboardTab: React.FC = () => {
 					</div>
 
 					<div className="flex flex-wrap items-end gap-2 shrink-0">
-						<RuDatePickerField
+						<DenteDateInput
+							mode="date"
 							label="С даты"
+							aria-label="С даты"
 							value={fromDate}
-							onChange={setFromDate}
-							testId="network-hq-date-from"
+							onChange={(next) => {
+								if (next) setFromDate(next);
+							}}
+							clinicTimezone={activeBranch?.timezone}
+							containerClassName="w-40 shrink-0"
+							data-testid="network-hq-date-from"
 						/>
-						<RuDatePickerField
+						<DenteDateInput
+							mode="date"
 							label="По дату"
+							aria-label="По дату"
 							value={toDate}
-							onChange={setToDate}
-							testId="network-hq-date-to"
+							onChange={(next) => {
+								if (next) setToDate(next);
+							}}
+							clinicTimezone={activeBranch?.timezone}
+							containerClassName="w-40 shrink-0"
+							data-testid="network-hq-date-to"
 						/>
 						{activeClinicId && (
 							<DenteButton

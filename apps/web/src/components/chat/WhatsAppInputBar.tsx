@@ -4,6 +4,7 @@ import { Paperclip, Send } from "lucide-react";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteTextarea } from "../ui/DenteTextarea";
+import { DenteHiddenFileInput } from "../ui/DenteHiddenFileInput";
 
 export interface WhatsAppInputBarProps {
 	inputText: string;
@@ -61,8 +62,7 @@ export function WhatsAppInputBar({
 		<div className="p-3 bg-[var(--paper)] border-t border-[var(--line)] flex flex-col gap-2">
 			<div className="flex items-end gap-2">
 				{/* Hidden file input */}
-				<input
-					type="file"
+				<DenteHiddenFileInput
 					ref={fileInputRef}
 					className="hidden"
 					aria-hidden="true"

@@ -7,7 +7,7 @@
 
 import React from "react";
 import { Download, Layers, Percent, Plus, Printer, Upload, X } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteHiddenFileInput } from "../../ui";
 
 export interface PricelistStudioHeaderProps {
 	readonly clinicName: string;
@@ -52,11 +52,9 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 				</div>
 			</div>
 			<div className="pricelist-header-actions">
-				<input
-					type="file"
+				<DenteHiddenFileInput
 					ref={fileInputRef}
 					accept=".csv,.txt"
-					style={{ display: "none" }}
 					onChange={onImportFileChange}
 				/>
 				<DenteButton

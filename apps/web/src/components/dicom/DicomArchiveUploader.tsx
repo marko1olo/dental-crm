@@ -17,6 +17,7 @@ import {
 import { useDicomArchiveUploader } from "./archiveUploader/useDicomArchiveUploader.js";
 import { DicomArchiveStatusHeader } from "./archiveUploader/DicomArchiveStatusHeader.js";
 import { DicomArchiveDropzoneButtons } from "./archiveUploader/DicomArchiveDropzoneButtons.js";
+import { DenteHiddenFileInput } from "../ui";
 
 export {
 	getDicomImageLoader,
@@ -69,8 +70,8 @@ export function DicomArchiveUploader({
 				color: "var(--ink, #0f172a)",
 			}}
 		>
-			<input ref={folderInputRef} id="dicom-folder-input" type="file" webkitdirectory="true" directory="true" multiple style={{ display: "none" }} onChange={onFileChange} />
-			<input ref={fileInputRef} id="dicom-file-input" type="file" accept=".zip,.dcm,.dicom,application/zip,application/x-zip-compressed" multiple style={{ display: "none" }} onChange={onFileChange} />
+			<DenteHiddenFileInput ref={folderInputRef} id="dicom-folder-input" directory multiple onChange={onFileChange} />
+			<DenteHiddenFileInput ref={fileInputRef} id="dicom-file-input" accept=".zip,.dcm,.dicom,application/zip,application/x-zip-compressed" multiple onChange={onFileChange} />
 
 			<DicomArchiveStatusHeader
 				status={status}

@@ -9,6 +9,7 @@ import React from "react";
 import { FileText, Folder } from "lucide-react";
 import type { DocumentPreset } from "../documentScannerEngine";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteHiddenFileInput } from "../../ui/DenteHiddenFileInput";
 
 export interface ScannerCameraViewportProps {
 	readonly videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -100,7 +101,7 @@ export const ScannerCameraViewport: React.FC<ScannerCameraViewportProps> = ({
 			)}
 
 			<canvas ref={canvasRef} className="hidden" />
-			<input ref={fileInputRef} type="file" accept="image/*,.pdf" capture="environment" className="hidden" onChange={onFileChange} />
+			<DenteHiddenFileInput ref={fileInputRef} accept="image/*,.pdf" capture="environment" className="hidden" onChange={onFileChange} />
 		</div>
 	);
 };

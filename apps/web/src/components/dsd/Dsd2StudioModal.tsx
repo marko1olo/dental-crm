@@ -35,6 +35,7 @@ import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
 import { DenteSlider } from "../ui/DenteSlider";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
+import { DenteHiddenFileInput } from "../ui/DenteHiddenFileInput";
 
 export interface Dsd2StudioModalProps {
 	readonly isOpen: boolean;
@@ -489,8 +490,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 						<label className="inline-flex items-center gap-1.5 h-8 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)] cursor-pointer hover:bg-[var(--paper-soft)]">
 							<Upload className="w-4 h-4 shrink-0" />
 							<span>Загрузить фото</span>
-							<input
-								type="file"
+							<DenteHiddenFileInput
 								accept="image/*"
 								onChange={handleUploadPhoto}
 								className="sr-only"

@@ -121,7 +121,11 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 			}
 
 			const items = await inventoryQuery.getInventoryItems(effectiveOrgId, tx);
-			return items.map(serializeInventoryItem);
+			return inventoryQuery.attachWarehouseLocationScopes(
+				effectiveOrgId,
+				items.map(serializeInventoryItem),
+				tx,
+			);
 		},
 	});
 
@@ -142,7 +146,13 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 			}
 
 			const items = await inventoryQuery.getInventoryItems(effectiveOrgId, tx);
-			return reply.send(items.map(serializeInventoryItem));
+			return reply.send(
+				await inventoryQuery.attachWarehouseLocationScopes(
+					effectiveOrgId,
+					items.map(serializeInventoryItem),
+					tx,
+				),
+			);
 		},
 	});
 
@@ -153,7 +163,13 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 		authOptions: INVENTORY_READ_AUTH,
 		handler: async ({ tx, organizationId: resolvedOrgId, reply }) => {
 			const items = await inventoryQuery.getInventoryItems(resolvedOrgId, tx);
-			return reply.send(items.map(serializeInventoryItem));
+			return reply.send(
+				await inventoryQuery.attachWarehouseLocationScopes(
+					resolvedOrgId,
+					items.map(serializeInventoryItem),
+					tx,
+				),
+			);
 		},
 	});
 
@@ -170,7 +186,11 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 			}
 
 			const items = await inventoryQuery.getInventoryItems(organizationId, tx);
-			return items.map(serializeInventoryItem);
+			return inventoryQuery.attachWarehouseLocationScopes(
+				organizationId,
+				items.map(serializeInventoryItem),
+				tx,
+			);
 		},
 	});
 
@@ -181,7 +201,11 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 		authOptions: INVENTORY_READ_AUTH,
 		handler: async ({ tx, organizationId: resolvedOrgId }) => {
 			const items = await inventoryQuery.getInventoryItems(resolvedOrgId, tx);
-			return items.map(serializeInventoryItem);
+			return inventoryQuery.attachWarehouseLocationScopes(
+				resolvedOrgId,
+				items.map(serializeInventoryItem),
+				tx,
+			);
 		},
 	});
 

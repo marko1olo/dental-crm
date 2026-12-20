@@ -1,6 +1,8 @@
-import { Package } from "lucide-react";
 import React, { useMemo, useState } from "react";
+import type { Chair } from "@dental/shared";
 import { useIsMobile } from "../hooks/useIsMobile.js";
+import { useClinicCapabilities } from "../hooks/useClinicCapabilities.js";
+import { useAppStore } from "../store/appStore.js";
 import { useInventoryLogic } from "./inventory/useInventoryLogic.js";
 import { InventoryTopToolbar } from "./inventory/InventoryTopToolbar.js";
 import { WarehousePackageWriteOffBar } from "./inventory/WarehousePackageWriteOffBar.js";
@@ -8,6 +10,11 @@ import {
 	useInventoryViewCategories, INVENTORY_CATEGORIES, type InventoryCategoryFilter,
 } from "./inventory/viewModules/useInventoryViewCategories.js";
 import { useInventoryViewAudit } from "./inventory/viewModules/useInventoryViewAudit.js";
+import {
+	InventoryLocationScopeBar,
+	InventoryScopedEmptyState,
+} from "./inventory/viewModules/InventoryLocationScopeBar.js";
+import { useInventoryLocationScope } from "./inventory/viewModules/useInventoryLocationScope.js";
 import { InventoryViewMobileLayout } from "./inventory/viewModules/InventoryViewMobileLayout.js";
 import { InventoryViewContentRouter } from "./inventory/viewModules/InventoryViewContentRouter.js";
 import { InventoryViewModalsContainer } from "./inventory/viewModules/InventoryViewModalsContainer.js";
@@ -57,7 +64,17 @@ export * from "./inventory/InventoryTopToolbar.js";
 export * from "./inventory/WarehouseWaybillsTab.js";
 export * from "./inventory/WarehouseInventoryTab.js";
 
-const InventoryViewInner: React.FC<{ organizationId: string }> = ({ organizationId }) => {
+export interface InventoryViewProps {
+	readonly organizationId: string;
+	readonly profileModeOverride?: string | null | undefined;
+	readonly chairsOverride?: readonly Chair[] | undefined;
+}
+
+const InventoryViewInner: React.FC<InventoryViewProps> = ({
+	organizationId,
+	profileModeOverride,
+	chairsOverride,
+}) => {
 	const inv = useInventoryLogic(organizationId);
 	const { items, isLoading, loadError, activeSubTab, setActiveSubTab, rulesList, searchQuery, setSearchQuery,
 		showModal, setShowModal, editingItem, formData, setFormData, confirmDialog, setConfirmDialog,
@@ -80,9 +97,56 @@ const InventoryViewInner: React.FC<{ organizationId: string }> = ({ organization
 	const [isOpsMenuOpen, setIsOpsMenuOpen] = useState(false);
 	const [stockViewMode, setStockViewMode] = useState<"standard" | "fefo">("standard");
 
+	const storeProfileMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
+	const storeChairs = useAppStore((s) => s.dashboard?.clinicSettings?.chairs);
+	const profileMode =
+		profileModeOverride ?? inv.dashboard?.clinicSettings?.profile?.mode ?? storeProfileMode;
+	const clinicChairs =
+		chairsOverride ?? inv.dashboard?.clinicSettings?.chairs ?? storeChairs ?? [];
+	const { isSoloDoctor } = useClinicCapabilities(profileMode);
+
+	const {
+		locationScope,
+		setLocationScope,
+		selectedChairId,
+		setSelectedChairId,
+		resetLocationScope,
+		activeChairs,
+		showLocationScope,
+		showChairSelector,
+		locationScopeCounts,
+		locationScopedItems,
+		mobileLocationScopedItems,
+	} = useInventoryLocationScope({
+		organizationId,
+		items: filteredItems,
+		allItems: items,
+		chairs: clinicChairs,
+		isSoloDoctor,
+	});
+
 	const { auditInitialDoc, handleApplyInventoryAudit } = useInventoryViewAudit(organizationId, items, getHeaders, fetchItems);
-	const { selectedCategory, setSelectedCategory, setDisplayLimit, categoryFilteredItems, inventorySlice } = useInventoryViewCategories(filteredItems, searchQuery, activeSubTab);
+	const { selectedCategory, setSelectedCategory, setDisplayLimit, categoryFilteredItems, inventorySlice } = useInventoryViewCategories(locationScopedItems, searchQuery, activeSubTab);
 	const isMobile = useIsMobile(768);
+	const showScopedEmptyState =
+		!isLoading &&
+		!loadError &&
+		activeSubTab === "inventory" &&
+		showLocationScope &&
+		locationScope !== "all" &&
+		locationScopedItems.length === 0 &&
+		filteredItems.length > 0;
+	const locationScopeBarElement = showLocationScope ? (
+		<InventoryLocationScopeBar
+			locationScope={locationScope}
+			onChangeLocationScope={setLocationScope}
+			counts={locationScopeCounts}
+			chairs={activeChairs}
+			selectedChairId={selectedChairId}
+			onChangeSelectedChairId={setSelectedChairId}
+			showChairSelector={showChairSelector}
+		/>
+	) : null;
 
 	const stockMap = useMemo(() => {
 		const map: Record<string, number> = {};
@@ -118,14 +182,28 @@ const InventoryViewInner: React.FC<{ organizationId: string }> = ({ organization
 		setIsDeductingMaterials: () => {},
 	};
 
-	if (isLoading && items.length === 0) {
-		return <div className="flex items-center justify-center h-full text-[var(--muted)] gap-3"><Package size={20} /><span>Загрузка склада...</span></div>;
-	}
 	if (isMobile && activeSubTab === "inventory") {
+		if (isLoading && items.length === 0) {
+			return (
+				<div className="flex items-center justify-center h-full text-[var(--muted)] gap-3">
+					<span>Загрузка склада...</span>
+				</div>
+			);
+		}
 		return (
 			<InventoryViewMobileLayout
-				items={items}
+				items={showLocationScope ? mobileLocationScopedItems : items}
 				organizationId={organizationId}
+				locationScopeHeader={locationScopeBarElement}
+				locationScopedEmptyState={
+					showScopedEmptyState ? (
+						<InventoryScopedEmptyState
+							locationScope={locationScope}
+							totalClinicItems={filteredItems.length}
+							onResetScope={resetLocationScope}
+						/>
+					) : undefined
+				}
 				searchQuery={searchQuery}
 				setSearchQuery={setSearchQuery}
 				selectedCategory={selectedCategory}
@@ -205,6 +283,8 @@ const InventoryViewInner: React.FC<{ organizationId: string }> = ({ organization
 				categoryOptions={INVENTORY_CATEGORIES}
 			/>
 
+			{activeSubTab === "inventory" && locationScopeBarElement}
+
 			{activeSubTab === "inventory" && isQuickPackagesOpen && (
 				<div className="p-2.5 bg-[var(--paper-soft)] border-b border-[var(--line)] shrink-0">
 					<WarehousePackageWriteOffBar warehouseItems={items} organizationId={organizationId} allowSoftOverdraft={true} onWriteOffComplete={() => fetchItems()} />
@@ -212,7 +292,14 @@ const InventoryViewInner: React.FC<{ organizationId: string }> = ({ organization
 			)}
 
 			<div className="p-2 flex-1 flex flex-col min-h-0 overflow-hidden w-full">
-				<InventoryViewContentRouter
+				{showScopedEmptyState ? (
+					<InventoryScopedEmptyState
+						locationScope={locationScope}
+						totalClinicItems={filteredItems.length}
+						onResetScope={resetLocationScope}
+					/>
+				) : (
+					<InventoryViewContentRouter
 					activeSubTab={activeSubTab}
 					stockViewMode={stockViewMode}
 					organizationId={organizationId}
@@ -239,6 +326,7 @@ const InventoryViewInner: React.FC<{ organizationId: string }> = ({ organization
 					setIsClinicalWriteoffOpen={() => setIsBatchWriteoffOpen(true)}
 					handleQuickWriteoffCarpules={handleQuickWriteoffCarpules}
 				/>
+				)}
 			</div>
 
 			<InventoryViewModalsContainer

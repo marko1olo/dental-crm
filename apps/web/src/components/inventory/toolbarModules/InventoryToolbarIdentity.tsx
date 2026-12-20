@@ -19,6 +19,8 @@ export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> =
 	activeSubTab, setActiveSubTab, stockViewMode, setStockViewMode, itemsCount, rulesCount,
 }) => {
 	const { isSoloDoctor, isMultiBranch } = useActiveBranchContext();
+	// Вкладка «Перемещения» относится только к межфилиальным трансферам сети HQ.
+	// Локальный разрез «Главный склад | У кресел | Весь запас» доступен в InventoryLocationScopeBar для любой клиники с >= 1 креслом.
 	const showTransfersTab = !isSoloDoctor && isMultiBranch;
 
 	const currentSegment: InventorySegmentKey =

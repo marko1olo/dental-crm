@@ -1,5 +1,14 @@
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 
+export type InventoryLocationScope = "main" | "chairside" | "both";
+
+export interface ChairsideWarehouseBreakdown {
+	readonly warehouseId: string;
+	readonly name: string;
+	readonly code: string | null;
+	readonly qty: number;
+}
+
 export interface InventoryItem {
 	id: string;
 	name: string;
@@ -16,6 +25,16 @@ export interface InventoryItem {
 	lotNumber?: string;
 	category?: string;
 	supplier?: string;
+	locationScope?: InventoryLocationScope;
+	mainStockQuantity?: number;
+	chairsideStockQuantity?: number;
+	chairId?: string;
+	cabinetId?: string;
+	locationId?: string;
+	warehouseId?: string;
+	warehouseName?: string;
+	warehouseCode?: string;
+	chairsideWarehouses?: readonly ChairsideWarehouseBreakdown[];
 }
 
 /** Календарный день значения даты по местному времени, в виде «ГГГГ-ММ-ДД». */
@@ -58,6 +77,47 @@ export function inventoryItemFromServer(raw: unknown): InventoryItem {
 	const category = asText(readProp("category"));
 	const supplier = asText(readProp("supplier"));
 	const unit = asText(readProp("unit") || readProp("unitOfMeasure"));
+	const rawLocationScope = asText(readProp("locationScope") ?? readProp("location_scope"));
+	const locationScope: InventoryLocationScope | undefined =
+		rawLocationScope === "main" || rawLocationScope === "chairside" || rawLocationScope === "both"
+			? rawLocationScope
+			: undefined;
+	const rawMainQty = readProp("mainStockQuantity") ?? readProp("main_stock_quantity");
+	const mainStockQuantity =
+		rawMainQty !== null && rawMainQty !== undefined && Number.isFinite(Number(rawMainQty))
+			? asNumber(rawMainQty)
+			: undefined;
+	const rawChairsideQty = readProp("chairsideStockQuantity") ?? readProp("chairside_stock_quantity");
+	const chairsideStockQuantity =
+		rawChairsideQty !== null && rawChairsideQty !== undefined && Number.isFinite(Number(rawChairsideQty))
+			? asNumber(rawChairsideQty)
+			: undefined;
+	const chairId = asText(readProp("chairId") ?? readProp("chair_id"));
+	const cabinetId = asText(readProp("cabinetId") ?? readProp("cabinet_id"));
+	const locationId = asText(readProp("locationId") ?? readProp("location_id"));
+	const warehouseId = asText(readProp("warehouseId") ?? readProp("warehouse_id"));
+	const warehouseName = asText(readProp("warehouseName") ?? readProp("warehouse_name"));
+	const warehouseCode = asText(readProp("warehouseCode") ?? readProp("warehouse_code"));
+	const rawChairsideWarehouses = readProp("chairsideWarehouses") ?? readProp("chairside_warehouses");
+	const chairsideWarehouses: ChairsideWarehouseBreakdown[] = [];
+	if (Array.isArray(rawChairsideWarehouses)) {
+		for (const entry of rawChairsideWarehouses) {
+			if (!entry || typeof entry !== "object") continue;
+			const rec = entry;
+			const whId = "warehouseId" in rec && typeof rec.warehouseId === "string" ? rec.warehouseId.trim() : "";
+			const whName = "name" in rec && typeof rec.name === "string" ? rec.name.trim() : "";
+			const whCodeRaw = "code" in rec && typeof rec.code === "string" ? rec.code.trim() : "";
+			const whQty = "qty" in rec ? asNumber(rec.qty) : 0;
+			if (whId) {
+				chairsideWarehouses.push({
+					warehouseId: whId,
+					name: whName || "Склад у кресел",
+					code: whCodeRaw || null,
+					qty: whQty,
+				});
+			}
+		}
+	}
 	const rawKopecks =
 		readProp("unitCostKopecks") ??
 		readProp("unit_cost_kopecks") ??
@@ -99,6 +159,16 @@ export function inventoryItemFromServer(raw: unknown): InventoryItem {
 		...(lotNumber ? { lotNumber } : {}),
 		...(category ? { category } : {}),
 		...(supplier ? { supplier } : {}),
+		...(locationScope ? { locationScope } : {}),
+		...(mainStockQuantity !== undefined ? { mainStockQuantity } : {}),
+		...(chairsideStockQuantity !== undefined ? { chairsideStockQuantity } : {}),
+		...(chairId ? { chairId } : {}),
+		...(cabinetId ? { cabinetId } : {}),
+		...(locationId ? { locationId } : {}),
+		...(warehouseId ? { warehouseId } : {}),
+		...(warehouseName ? { warehouseName } : {}),
+		...(warehouseCode ? { warehouseCode } : {}),
+		...(chairsideWarehouses.length > 0 ? { chairsideWarehouses } : {}),
 		/*
 		 * Срок годности приводим к «ГГГГ-ММ-ДД» по местному дню.
 		 *

@@ -25,7 +25,130 @@ import {
 	inventoryItems,
 	inventoryTransactions,
 	stockBatches,
+	warehouses,
 } from "./schema/inventory.js";
+
+export type InventoryLocationScope = "main" | "chairside" | "both";
+
+export interface ChairsideWarehouseBreakdown {
+	warehouseId: string;
+	name: string;
+	code: string | null;
+	qty: number;
+}
+
+export interface WarehouseLocationSummary {
+	locationScope: InventoryLocationScope;
+	mainStockQuantity: number;
+	chairsideStockQuantity: number;
+	chairsideWarehouses: ChairsideWarehouseBreakdown[];
+}
+
+export interface WarehouseLocationBatchRow {
+	inventoryItemId: string;
+	warehouseId: string | null;
+	warehouseName: string | null;
+	warehouseCode: string | null;
+	warehouseIsDefault: boolean | null;
+	totalRemaining: string | number | null;
+}
+
+export function summarizeWarehouseLocationRows(
+	rows: readonly WarehouseLocationBatchRow[],
+): Map<string, WarehouseLocationSummary> {
+	const resultMap = new Map<string, WarehouseLocationSummary>();
+	const accum = new Map<
+		string,
+		{
+			mainQty: number;
+			chairsideQty: number;
+			hasMainBatch: boolean;
+			hasChairsideBatch: boolean;
+			chairsideWarehouses: ChairsideWarehouseBreakdown[];
+		}
+	>();
+
+	for (const row of rows) {
+		const qty = Number(row.totalRemaining) || 0;
+		let entry = accum.get(row.inventoryItemId);
+		if (!entry) {
+			entry = {
+				mainQty: 0,
+				chairsideQty: 0,
+				hasMainBatch: false,
+				hasChairsideBatch: false,
+				chairsideWarehouses: [],
+			};
+			accum.set(row.inventoryItemId, entry);
+		}
+
+		if (!row.warehouseId || isMainWarehouseRow(row.warehouseIsDefault, row.warehouseCode)) {
+			entry.mainQty += qty;
+			if (qty !== 0) entry.hasMainBatch = true;
+		} else {
+			entry.chairsideQty += qty;
+			if (qty !== 0) {
+				entry.hasChairsideBatch = true;
+				entry.chairsideWarehouses.push({
+					warehouseId: row.warehouseId,
+					name: row.warehouseName ?? "Склад у кресел",
+					code: row.warehouseCode ?? null,
+					qty,
+				});
+			}
+		}
+	}
+
+	for (const [itemId, entry] of accum.entries()) {
+		const locationScope: WarehouseLocationSummary["locationScope"] =
+			entry.hasMainBatch && entry.hasChairsideBatch
+				? "both"
+				: entry.hasChairsideBatch
+					? "chairside"
+					: "main";
+		resultMap.set(itemId, {
+			locationScope,
+			mainStockQuantity: entry.mainQty,
+			chairsideStockQuantity: entry.chairsideQty,
+			chairsideWarehouses: entry.chairsideWarehouses,
+		});
+	}
+
+	return resultMap;
+}
+
+export function mergeWarehouseLocationScopes<
+	T extends {
+		id: string;
+		stockQuantity?: string | number | null | undefined;
+		currentQty?: string | number | null | undefined;
+	},
+>(
+	serializedItems: readonly T[],
+	summaries: ReadonlyMap<string, WarehouseLocationSummary>,
+): Array<T & WarehouseLocationSummary> {
+	return serializedItems.map((item) => {
+		const summary = summaries.get(item.id);
+		if (!summary) {
+			const fallbackQty = Number(item.stockQuantity ?? item.currentQty ?? 0) || 0;
+			return {
+				...item,
+				locationScope: "main" as const,
+				mainStockQuantity: fallbackQty,
+				chairsideStockQuantity: 0,
+				chairsideWarehouses: [],
+			};
+		}
+		return {
+			...item,
+			...summary,
+		};
+	});
+}
+
+function isMainWarehouseRow(isDefault: boolean | null, code: string | null): boolean {
+	return isDefault === true || (typeof code === "string" && code.trim().toUpperCase() === "MAIN");
+}
 
 export interface GoodsReceiptInvoiceItemInput {
 	inventoryItemId?: string | null | undefined;
@@ -598,5 +721,84 @@ export const inventoryQuery = {
 			return query;
 		};
 		return executor ? run(executor) : withTenantReadCtx(organizationId, run);
+	},
+
+	/**
+	 * Агрегирует активные остатки по типам складов (Главный склад vs У кресел)
+	 * одним батчевым SQL-запросом без N+1.
+	 */
+	async getWarehouseLocationSummariesByItemIds(
+		organizationId: string,
+		itemIds: readonly string[],
+		executor?: DbTransaction,
+	): Promise<Map<string, WarehouseLocationSummary>> {
+		const resultMap = new Map<string, WarehouseLocationSummary>();
+		if (!itemIds || itemIds.length === 0) return resultMap;
+
+		const uniqueIds = Array.from(
+			new Set(
+				itemIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+			),
+		);
+		if (uniqueIds.length === 0) return resultMap;
+
+		const run = async (exec: DbTransaction) =>
+			exec
+				.select({
+					inventoryItemId: stockBatches.inventoryItemId,
+					warehouseId: stockBatches.warehouseId,
+					warehouseName: warehouses.name,
+					warehouseCode: warehouses.code,
+					warehouseIsDefault: warehouses.isDefault,
+					totalRemaining: sql<string>`COALESCE(SUM(${stockBatches.remainingQty}::numeric), 0)`,
+				})
+				.from(stockBatches)
+				.leftJoin(
+					warehouses,
+					and(
+						eq(stockBatches.warehouseId, warehouses.id),
+						eq(warehouses.organizationId, organizationId),
+					),
+				)
+				.where(
+					and(
+						eq(stockBatches.organizationId, organizationId),
+						inArray(stockBatches.inventoryItemId, uniqueIds),
+						eq(stockBatches.status, "active"),
+					),
+				)
+				.groupBy(
+					stockBatches.inventoryItemId,
+					stockBatches.warehouseId,
+					warehouses.name,
+					warehouses.code,
+					warehouses.isDefault,
+				);
+
+		const rows = executor ? await run(executor) : await withTenantReadCtx(organizationId, run);
+		return summarizeWarehouseLocationRows(rows);
+	},
+
+	/**
+	 * Обогащает сериализованный список ТМЦ реальной разбивкой остатков по складам.
+	 */
+	async attachWarehouseLocationScopes<
+		T extends {
+			id: string;
+			stockQuantity?: string | number | null | undefined;
+			currentQty?: string | number | null | undefined;
+		},
+	>(
+		organizationId: string,
+		serializedItems: readonly T[],
+		executor?: DbTransaction,
+	): Promise<Array<T & WarehouseLocationSummary>> {
+		if (serializedItems.length === 0) return [];
+		const summaries = await this.getWarehouseLocationSummariesByItemIds(
+			organizationId,
+			serializedItems.map((item) => item.id),
+			executor,
+		);
+		return mergeWarehouseLocationScopes(serializedItems, summaries);
 	},
 };
