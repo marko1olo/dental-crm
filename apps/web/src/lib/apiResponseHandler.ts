@@ -525,3 +525,100 @@ export async function handleApiResponse<T>(
 ): Promise<T> {
 	return parseJsonResponse(res, validator, fallbackMessage, { unwrapEnvelope: false });
 }
+
+export interface ExportStreamResult {
+	readonly stream: ReadableStream<Uint8Array> | null;
+	readonly filename: string;
+	readonly contentType: string;
+	readonly dlpSha256?: string | undefined;
+	readonly response: Response;
+}
+
+/**
+ * Parses a download filename from a `Content-Disposition` header (supports RFC 5987 `filename*`).
+ */
+export function parseContentDispositionFilename(
+	headerValue: string | null,
+	fallbackFilename: string,
+): string {
+	if (!headerValue) return fallbackFilename;
+	const utf8Match = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;\s]+)/i.exec(headerValue);
+	if (utf8Match && utf8Match[1]) {
+		try {
+			const decoded = decodeURIComponent(utf8Match[1].replace(/^"|"$/g, "")).trim();
+			if (decoded.length > 0) return decoded;
+		} catch (err: unknown) {
+			clientLogger.debug(
+				"[apiResponseHandler] Не удалось декодировать UTF-8 имя файла из Content-Disposition",
+				err,
+				{ module: "Network" },
+			);
+		}
+	}
+	const quotedMatch = /filename\s*=\s*"([^"]+)"/i.exec(headerValue);
+	if (quotedMatch && quotedMatch[1]?.trim()) {
+		return quotedMatch[1].trim();
+	}
+	const bareMatch = /filename\s*=\s*([^;\s]+)/i.exec(headerValue);
+	if (bareMatch && bareMatch[1]?.trim()) {
+		return bareMatch[1].trim();
+	}
+	return fallbackFilename;
+}
+
+/**
+ * Builds a human-readable Russian `HttpResponseError` for streaming export endpoints,
+ * translating `413 ExportTooLarge`, `403`, and `5xx` without exposing raw status codes or SQL.
+ */
+export async function buildExportHttpError(
+	res: Response,
+	entityGenitiveRu: string,
+	fallbackMessage: string,
+): Promise<HttpResponseError> {
+	const payload = await readApiErrorPayload(res);
+	const structured = parseStructuredApiError(payload);
+	const errorCode =
+		structured?.code ??
+		(isPlainRecord(payload) && typeof payload.error === "string"
+			? payload.error
+			: undefined);
+	if (res.status === 413 || errorCode === "ExportTooLarge") {
+		const maxRowsRaw =
+			isPlainRecord(payload) ? Reflect.get(payload, "maxRows") : undefined;
+		const maxRows =
+			typeof maxRowsRaw === "number" && Number.isFinite(maxRowsRaw) && maxRowsRaw > 0
+				? Math.floor(maxRowsRaw)
+				: null;
+		const msg =
+			maxRows !== null
+				? `Выгрузка слишком большая (больше ${maxRows} записей). Выберите формат CSV или JSON либо сузьте фильтр и повторите попытку.`
+				: "Выгрузка слишком большая — сузьте период или фильтр и повторите попытку.";
+		return new HttpResponseError(msg, res.status, {
+			code: "ExportTooLarge",
+			retryable: false,
+		});
+	}
+	if (res.status === 403) {
+		const serverMsg =
+			isPlainRecord(payload) && typeof payload.message === "string" && payload.message.trim()
+				? payload.message.trim()
+				: `Недостаточно прав для выгрузки ${entityGenitiveRu}. Обратитесь к руководителю клиники.`;
+		return new HttpResponseError(serverMsg, res.status, {
+			...(errorCode !== undefined ? { code: errorCode } : {}),
+		});
+	}
+	if (res.status >= 500) {
+		return new HttpResponseError(
+			`Не удалось выгрузить ${entityGenitiveRu}. Данные в базе не изменились — повторите попытку позже.`,
+			res.status,
+			{
+				...(errorCode !== undefined ? { code: errorCode } : {}),
+				retryable: true,
+			},
+		);
+	}
+	const message = extractErrorMessageFromPayload(payload, fallbackMessage, res.status);
+	return new HttpResponseError(message, res.status, {
+		...(errorCode !== undefined ? { code: errorCode } : {}),
+	});
+}

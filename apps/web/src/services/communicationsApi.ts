@@ -15,6 +15,7 @@ import {
 	type StaffChatMessage,
 	type StaffMemberPresenceItem,
 } from "@dental/shared";
+import { z } from "zod";
 import {
 	HttpResponseError,
 	isPlainRecord,
@@ -445,4 +446,53 @@ export async function openStaffDirectChannelApi(
 	}
 	const parsed = await parseJsonEnvelope(res, isDirectChannelPayload, "Некорректный ответ создания чата");
 	return parsed.channel;
+}
+
+const botRuntimeMetricsSchema = z
+	.object({
+		totalMessages: z.number(),
+		successMessages: z.number(),
+		failedMessages: z.number(),
+		rateLimitedMessages: z.number(),
+		avgLatencyMs: z.number(),
+		lastLatencyMs: z.number(),
+	})
+	.passthrough();
+
+export const botRuntimeStatusSchema = z
+	.object({
+		botId: z.string(),
+		channel: z.enum(["telegram", "vk", "whatsapp", "max"]),
+		organizationId: z.string(),
+		isActive: z.boolean(),
+		status: z.enum(["inactive", "running", "stopped"]),
+		enabledPlugins: z.array(z.string()).optional(),
+		registeredAt: z.union([z.string(), z.number()]).nullable().optional(),
+		lastActiveAt: z.union([z.string(), z.number()]).nullable().optional(),
+		lastError: z.string().nullable().optional(),
+		metrics: botRuntimeMetricsSchema,
+		memoryEstimatedKb: z.number(),
+	})
+	.passthrough();
+
+export type BotRuntimeStatus = z.infer<typeof botRuntimeStatusSchema>;
+
+export async function fetchBotRuntimeStatus(
+	botId: string,
+	options?: CommunicationsRequestOptions,
+): Promise<BotRuntimeStatus> {
+	const res = await fetch(apiPath(`/api/bots/${encodeURIComponent(botId)}/status`), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const fallback =
+			res.status === 403
+				? "Нет доступа к статусу бота другой организации. Проверьте выбранную клинику."
+				: "Не удалось получить статус бота. Повторите попытку.";
+		const msg = await readApiErrorMessage(res, fallback);
+		throw new HttpResponseError(res.status === 403 ? fallback : msg, res.status);
+	}
+	return parseJsonEnvelope(res, botRuntimeStatusSchema, "Не удалось прочитать статус бота");
 }

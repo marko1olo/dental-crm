@@ -18,12 +18,16 @@ import {
 	type Patient,
 	type PatientFieldRequirements,
 } from "@dental/shared";
+import { z } from "zod";
 import {
+	buildExportHttpError,
 	HttpResponseError,
 	isPlainRecord,
+	parseContentDispositionFilename,
 	readApiErrorMessage,
 	readApiErrorPayload,
 	unwrapApiEnvelope,
+	type ExportStreamResult,
 } from "../lib/apiResponseHandler";
 import {
 	denteAdminSecretHeaderName,
@@ -625,6 +629,139 @@ export async function createFamilyGroupApi(
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	return readJsonPayloadStrict(res, "Ошибка создания семьи");
+}
+
+const familyGroupRecordSchema = z
+	.object({
+		id: z.string(),
+		name: z.string(),
+		headPatientId: z.string().nullable().optional(),
+		primaryPatientId: z.string().nullable().optional(),
+		balance: z.union([z.string(), z.number()]).optional(),
+		balanceKopecks: z.union([z.string(), z.number(), z.bigint()]).optional(),
+	})
+	.passthrough();
+
+export type FamilyGroupRecord = z.infer<typeof familyGroupRecordSchema>;
+
+const deleteFamilyGroupResponseSchema = z
+	.object({ success: z.literal(true) })
+	.passthrough();
+
+export interface UpdateFamilyGroupPayload {
+	readonly name?: string | undefined;
+	readonly headPatientId?: string | null | undefined;
+	readonly memberPatientIds?: readonly string[] | undefined;
+}
+
+export async function updateFamilyGroup(
+	id: string,
+	payload: UpdateFamilyGroupPayload,
+	options?: PatientsRequestOptions,
+): Promise<FamilyGroupRecord> {
+	const body: Record<string, unknown> = {};
+	if (payload.name !== undefined) body.name = payload.name.trim();
+	if (payload.headPatientId !== undefined) body.headPatientId = payload.headPatientId;
+	if (payload.memberPatientIds !== undefined) body.memberPatientIds = payload.memberPatientIds;
+
+	const res = await fetch(`/api/finance/family/${encodeURIComponent(id)}`, {
+		method: "PUT",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(body),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось обновить семейную группу");
+	const candidate = unwrapApiEnvelope(raw);
+	const parsed = familyGroupRecordSchema.safeParse(candidate);
+	if (parsed.success) return parsed.data;
+	if (candidate !== raw) {
+		const rawParsed = familyGroupRecordSchema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data;
+	}
+	clientLogger.warn("[patientsApi] Ответ обновления семейной группы не соответствует схеме", undefined, {
+		module: "PatientsApi",
+	});
+	throw new HttpResponseError(
+		"Не удалось обновить семейную группу: некорректный ответ сервера",
+		res.status,
+	);
+}
+
+export async function deleteFamilyGroup(
+	id: string,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly success: true }> {
+	const res = await fetch(`/api/finance/family/${encodeURIComponent(id)}`, {
+		method: "DELETE",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey, {
+			omitJsonContentType: true,
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось удалить семейную группу");
+	const candidate = unwrapApiEnvelope(raw);
+	const parsed = deleteFamilyGroupResponseSchema.safeParse(candidate);
+	if (parsed.success) return { success: true };
+	if (candidate !== raw) {
+		const rawParsed = deleteFamilyGroupResponseSchema.safeParse(raw);
+		if (rawParsed.success) return { success: true };
+	}
+	clientLogger.warn("[patientsApi] Ответ удаления семейной группы не соответствует схеме", undefined, {
+		module: "PatientsApi",
+	});
+	throw new HttpResponseError(
+		"Не удалось удалить семейную группу: некорректный ответ сервера",
+		res.status,
+	);
+}
+
+export interface PatientsExportOptions extends PatientsRequestOptions {
+	readonly approvalToken?: string | undefined;
+}
+
+export async function exportPatientsStream(
+	format: "csv" | "json" | "pdf" = "csv",
+	options?: PatientsExportOptions,
+): Promise<ExportStreamResult> {
+	const accept =
+		format === "pdf"
+			? "application/pdf"
+			: format === "csv"
+				? "text/csv"
+				: "application/json";
+	const extraHeaders: Record<string, string> = {
+		Accept: accept,
+		...headersInitToRecord(options?.headers),
+	};
+	if (options?.approvalToken?.trim()) {
+		extraHeaders["X-Dlp-Export-Approval"] = options.approvalToken.trim();
+	}
+	const query = `?format=${encodeURIComponent(format)}`;
+	const res = await fetch(`/api/export/patients${query}`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(extraHeaders),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildExportHttpError(
+			res,
+			"списка пациентов",
+			"Не удалось выгрузить список пациентов",
+		);
+	}
+	const contentType = res.headers.get("content-type") ?? accept;
+	const filename = parseContentDispositionFilename(
+		res.headers.get("content-disposition"),
+		`patients-export.${format}`,
+	);
+	const dlpSha256 = res.headers.get("x-dlp-export-sha256") ?? undefined;
+	return {
+		stream: res.body,
+		filename,
+		contentType,
+		...(dlpSha256 ? { dlpSha256 } : {}),
+		response: res,
+	};
 }
 
 export async function addFamilyMemberApi(

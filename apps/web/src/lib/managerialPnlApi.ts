@@ -4,7 +4,11 @@
 
 import type { ManagerialPnlReport } from "@dental/shared";
 import { z } from "zod";
-import { handleApiResponse } from "./apiResponseHandler.js";
+import { handleApiResponse, parseJsonEnvelope } from "./apiResponseHandler.js";
+import {
+	denteAdminSecretHeaderName,
+	denteClinicalReadHeaders,
+} from "./denteRequestHeaders.js";
 
 // Contract validators: report API responses are never trusted unchecked (8be/8bi).
 const departmentRevenueItemSchema = z
@@ -131,4 +135,78 @@ export async function fetchManagerialPnl(
 	const url = `/api/reports/pnl${query.toString() ? `?${query.toString()}` : ""}`;
 	const res = await fetch(url, { method: "GET", headers });
 	return handleApiResponse(res, "Ошибка загрузки P&L отчета", isPnlResponse);
+}
+
+const ledgerDiscrepancyCodeSchema = z.enum([
+	"CASHBOX_BALANCE_MISMATCH",
+	"INVOICE_ITEMS_TOTAL_MISMATCH",
+	"INVOICE_PAYMENT_SETTLEMENT_MISMATCH",
+	"PAYMENT_TO_CASH_OPERATION_MISMATCH",
+	"DEPOSIT_LEDGER_MISMATCH",
+	"NEGATIVE_DUPLICATE_OPERATION",
+	"FISCAL_QUEUE_AMOUNT_MISMATCH",
+	"CLOSED_SHIFT_MUTATED_AFTER_CLOSE",
+	"FK_INTEGRITY_MISMATCH",
+	"APPEND_ONLY_INVARIANT_MISMATCH",
+]);
+
+const ledgerDiscrepancySchema = z
+	.object({
+		code: ledgerDiscrepancyCodeSchema,
+		severity: z.enum(["critical", "warning"]),
+		entityType: z.string(),
+		entityId: z.string(),
+		expectedKopecks: z.number(),
+		actualKopecks: z.number(),
+		deltaKopecks: z.number(),
+		message: z.string(),
+		details: z.record(z.string(), z.unknown()).optional(),
+	})
+	.passthrough();
+
+export const ledgerIntegrityReportSchema = z
+	.object({
+		ok: z.boolean(),
+		organizationId: z.string(),
+		checkedAt: z.string(),
+		checksExecuted: z.array(z.string()),
+		discrepancies: z.array(ledgerDiscrepancySchema),
+	})
+	.passthrough();
+
+export type LedgerIntegrityReport = z.infer<typeof ledgerIntegrityReportSchema>;
+
+export interface FinanceIntegrityRequestOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+function stripAdminSecret(
+	headers: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+	if (!headers) return {};
+	const clean: Record<string, string> = {};
+	for (const [key, value] of Object.entries(headers)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		clean[key] = value;
+	}
+	return clean;
+}
+
+export async function fetchFinanceReconciliationIntegrity(
+	options?: FinanceIntegrityRequestOptions,
+): Promise<LedgerIntegrityReport> {
+	const res = await fetch("/api/finance/reconciliation/integrity", {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: "application/json",
+			...stripAdminSecret(options?.headers),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return parseJsonEnvelope(
+		res,
+		ledgerIntegrityReportSchema,
+		"Не удалось проверить целостность финансового учёта",
+	);
 }

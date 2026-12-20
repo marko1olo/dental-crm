@@ -14,13 +14,17 @@ import {
 } from "@dental/shared";
 import { z } from "zod";
 import {
+	buildExportHttpError,
 	HttpResponseError,
 	isPlainRecord,
+	parseContentDispositionFilename,
 	parseJsonEnvelope,
 	readApiErrorMessage,
 	unwrapApiEnvelope,
+	type ExportStreamResult,
 } from "../lib/apiResponseHandler";
 import {
+	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
@@ -450,4 +454,52 @@ export async function fetchMarketingCohortSegmentsApi(
 		marketingCohortSegmentsPayloadSchema,
 		"Ошибка чтения сегментов базы",
 	);
+}
+
+function stripForbiddenAdminHeader(
+	headers: Record<string, string> | undefined,
+): Record<string, string> {
+	if (!headers) return {};
+	const clean: Record<string, string> = {};
+	for (const [key, value] of Object.entries(headers)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		clean[key] = value;
+	}
+	return clean;
+}
+
+export async function exportLeadsStream(
+	format: "csv" | "json" = "csv",
+	options?: MarketingRequestOptions,
+): Promise<ExportStreamResult> {
+	const accept = format === "csv" ? "text/csv" : "application/json";
+	const query = `?format=${encodeURIComponent(format)}`;
+	const res = await fetch(apiPath(`/api/export/leads${query}`), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: accept,
+			...stripForbiddenAdminHeader(options?.extraHeaders),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildExportHttpError(
+			res,
+			"списка лидов",
+			"Не удалось выгрузить список лидов",
+		);
+	}
+	const contentType = res.headers.get("content-type") ?? accept;
+	const filename = parseContentDispositionFilename(
+		res.headers.get("content-disposition"),
+		`leads-export.${format}`,
+	);
+	const dlpSha256 = res.headers.get("x-dlp-export-sha256") ?? undefined;
+	return {
+		stream: res.body,
+		filename,
+		contentType,
+		...(dlpSha256 ? { dlpSha256 } : {}),
+		response: res,
+	};
 }
