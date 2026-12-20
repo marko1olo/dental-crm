@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { TOKEN_SECRET } from "../../routes/auth.js";
 import { registerAnesthesiaRoutes } from "../../routes/anesthesia.js";
 import { registerBillingRoutes } from "../../routes/billingRoutes/index.js";
+import { registerFiscalReceiptRoutes } from "../../routes/fiscal/fiscalReceiptRoutes.js";
 import { registerConsentRoutes } from "../../routes/consents/index.js";
 import { registerDocumentRoutes } from "../../routes/documents.js";
 import { registerFamilyFinanceRoutes } from "../../routes/finance_family.js";
@@ -39,6 +40,7 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 
 		await registerVisitRoutes(app);
 		await registerBillingRoutes(app);
+		await registerFiscalReceiptRoutes(app);
 		await registerScheduleRoutes(app);
 		await app.register(inventoryRoutes, { prefix: "/api/inventory" });
 		await registerStaffRoutes(app);
@@ -195,11 +197,11 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			assert.match(body.message, /Некорректный идентификатор счёта/);
 		});
 
-		test("POST /api/billing/fiscal-queue/not-a-uuid/retry returns 400 ValidationError (not 500)", async () => {
+		test("POST /api/fiscal/queue/not-a-uuid/retry returns 400 ValidationError (not 500)", async () => {
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/billing/fiscal-queue/not-a-uuid/retry",
-				headers: staffHeaders,
+				url: "/api/fiscal/queue/not-a-uuid/retry",
+				headers: { ...staffHeaders, "idempotency-key": "123e4567-e89b-12d3-a456-426614174099" },
 			});
 
 			assert.strictEqual(res.statusCode, 400);

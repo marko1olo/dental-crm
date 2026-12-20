@@ -513,58 +513,8 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 		},
 	});
 
-	// Получение защищенной ссылки на iCal фид текущего авторизованного врача
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/integrations/yandex-calendar/feed-url",
-		permission: "schedule.read",
-		authOptions: {
-			requireStaffToken: true,
-			allowUnverifiedHeaderRead: true,
-		},
-		handler: async ({ tx, principal, organizationId: orgId, reply }) => {
-			const staffId = principal.userId;
-			if (!staffId) {
-				return reply.code(401).send({
-					error: "StaffAuthRequired",
-					message: "Требуется вход сотрудника.",
-				});
-			}
-
-			const user = await tx
-				.select({
-					id: users.id,
-					fullName: users.fullName,
-					yandexCalendarToken: users.yandexCalendarToken,
-				})
-				.from(users)
-				.where(
-					and(
-						eq(users.id, staffId),
-						eq(users.organizationId, orgId),
-					),
-				)
-				.then((r) => r[0]);
-
-			const tokenMeta = extractDoctorTokenMeta(user?.yandexCalendarToken);
-			const version = tokenMeta.tokenVersion ?? 1;
-
-			const token = generateDoctorIcalToken({
-				doctorId: staffId,
-				organizationId: orgId,
-				tokenVersion: version,
-			});
-
-			return {
-				feedUrl: `/api/schedule/ical/doctor/${token}.ics`,
-				doctorId: staffId,
-				doctorName: user?.fullName || principal.fullName,
-				tokenVersion: version,
-			};
-		},
-	});
-
 	// Получение защищенной ссылки на iCal фид для конкретного врача (доступно врачу или владельцу)
+	// (2FP-дубль GET /api/integrations/yandex-calendar/feed-url удалён)
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/schedule/ical/doctor/:doctorId/feed-url",

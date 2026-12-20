@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	batchUpdateLeadStageSchema,
@@ -50,6 +50,8 @@ import {
 	patients,
 	visits,
 	periodontogramSnapshots,
+	periodontogramTeeth,
+	periodontogramSites,
 	toothStates,
 	toothStateHistory,
 	auditEvents,
@@ -120,6 +122,15 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, ORG_ID));
 			await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, ORG_ID));
+			const orgSnapRows = await tx
+				.select({ id: periodontogramSnapshots.id })
+				.from(periodontogramSnapshots)
+				.where(eq(periodontogramSnapshots.organizationId, ORG_ID));
+			const orgSnapIds = orgSnapRows.map((row) => row.id);
+			if (orgSnapIds.length > 0) {
+				await tx.delete(periodontogramSites).where(inArray(periodontogramSites.snapshotId, orgSnapIds));
+				await tx.delete(periodontogramTeeth).where(inArray(periodontogramTeeth.snapshotId, orgSnapIds));
+			}
 			await tx.delete(periodontogramSnapshots).where(eq(periodontogramSnapshots.organizationId, ORG_ID));
 			await tx.delete(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID));
 			await tx.delete(toothStates).where(eq(toothStates.organizationId, ORG_ID));
@@ -212,7 +223,16 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 				await withFixtureTenant(ORG_ID, async (tx) => {
 					await tx.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, ORG_ID));
 					await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, ORG_ID));
-					await tx.delete(periodontogramSnapshots).where(eq(periodontogramSnapshots.organizationId, ORG_ID));
+					const orgSnapRows = await tx
+				.select({ id: periodontogramSnapshots.id })
+				.from(periodontogramSnapshots)
+				.where(eq(periodontogramSnapshots.organizationId, ORG_ID));
+			const orgSnapIds = orgSnapRows.map((row) => row.id);
+			if (orgSnapIds.length > 0) {
+				await tx.delete(periodontogramSites).where(inArray(periodontogramSites.snapshotId, orgSnapIds));
+				await tx.delete(periodontogramTeeth).where(inArray(periodontogramTeeth.snapshotId, orgSnapIds));
+			}
+			await tx.delete(periodontogramSnapshots).where(eq(periodontogramSnapshots.organizationId, ORG_ID));
 					await tx.delete(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID));
 					await tx.delete(toothStates).where(eq(toothStates.organizationId, ORG_ID));
 					await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
@@ -504,7 +524,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 		});
 		assert.equal(resInvalidIdem.statusCode, 400);
 		const errBody = JSON.parse(resInvalidIdem.body);
-		assert.equal(errBody.error, "SettingsValidationError");
+		assert.equal(errBody.error, "InvalidIdempotencyKey");
 
 		// 2b. Валидный UUIDv7 в Idempotency-Key -> 200 и возврат заголовка Idempotency-Key
 		const validIdempotencyKey = fixtureUuid("idem", 101);
@@ -561,9 +581,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 			});
 			assert.equal(resInvalidIdem.statusCode, 400);
 			const errJson = JSON.parse(resInvalidIdem.body);
-			assert.ok(
-				errJson.error === "IdempotencyKeyRequired" || errJson.error === "ValidationError",
-			);
+			assert.equal(errJson.error, "InvalidIdempotencyKey");
 
 			// 3b. Валидное первичное сохранение с teethData и psr (проверка нормализации DEF-PERIO-02)
 			const perioPayload = {
@@ -731,12 +749,12 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	});
 
 	// ─── 6. WORKSPACE PROFILE ROUTES IDEMPOTENCY & STRICT VALIDATION ─────────────
-	it("6. workspace profile PATCH requires valid UUID Idempotency-Key and seals feature flags", async (t) => {
+	it("6. workspace profile POST requires valid UUID Idempotency-Key and seals feature flags", async (t) => {
 		if (!dbAvailable) return t.skip();
 
 		// 6a. Невалидный UUID в Idempotency-Key -> 400
 		const resInvalidIdem = await app.inject({
-			method: "PATCH",
+			method: "POST",
 			url: "/api/workspace/profile",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,
@@ -750,7 +768,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 
 		// 6b. Неизвестные флаги отвергаются .strict()
 		const resStrict = await app.inject({
-			method: "PATCH",
+			method: "POST",
 			url: "/api/workspace/profile",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,
@@ -762,10 +780,10 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 		});
 		assert.equal(resStrict.statusCode, 400);
 
-		// 6c. Валидный PATCH с Idempotency-Key
+		// 6c. Валидный POST с Idempotency-Key
 		const validKey = fixtureUuid("wsIdem", 601);
 		const resValid = await app.inject({
-			method: "PATCH",
+			method: "POST",
 			url: "/api/workspace/profile",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,

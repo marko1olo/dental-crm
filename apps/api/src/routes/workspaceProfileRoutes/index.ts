@@ -4,7 +4,6 @@
  * GET  /api/workspace/profile        — load feature flags for current org
  * GET  /api/workspace/chairs         — list clinic chairs
  * POST /api/workspace/profile        — save feature flags (individual toggles)
- * PATCH /api/workspace/profile       — patch feature flags (individual toggles)
  * POST /api/workspace/preset/:name   — apply a named preset + seed demo data
  *
  * Mandate 8s (Sovereign Scale):
@@ -62,19 +61,9 @@ export async function workspaceProfileRoutes(
 	});
 
 	// POST /api/workspace/profile — сохранить частичные признаки модулей
+	// (2FP-алиас PATCH /api/workspace/profile удалён)
 	defineTenantMutation(fastify, {
 		method: "POST",
-		path: "/api/workspace/profile",
-		permission: "settings.write",
-		authOptions: WORKSPACE_AUTH_OPTIONS,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) =>
-			executeWorkspaceProfileUpdateTx(tx, organizationId, request, reply),
-	});
-
-	// PATCH /api/workspace/profile — обновить признаки модулей (alias)
-	defineTenantMutation(fastify, {
-		method: "PATCH",
 		path: "/api/workspace/profile",
 		permission: "settings.write",
 		authOptions: WORKSPACE_AUTH_OPTIONS,

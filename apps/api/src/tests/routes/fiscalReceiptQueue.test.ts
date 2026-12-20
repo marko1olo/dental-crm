@@ -258,10 +258,10 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		assert.match(queueItem.lastError || "", /offline|timed out/i);
 	});
 
-	it("1.3 GET /api/billing/fiscal-queue/pending returns pending and offline buffer items", async () => {
+	it("1.3 GET /api/fiscal/queue returns pending and offline buffer items", async () => {
 		const response = await app.inject({
 			method: "GET",
-			url: "/api/billing/fiscal-queue/pending",
+			url: "/api/fiscal/queue",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
@@ -278,13 +278,13 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		assert.ok(offlineItem, "Should include the hardware_offline item");
 	});
 
-	it("1.4 POST /api/billing/fiscal-queue/:id/retry increments retryCount if hardware still offline", async () => {
+	it("1.4 POST /api/fiscal/queue/:id/retry increments retryCount if hardware still offline", async () => {
 		process.env.KKM_FORCE_OFFLINE = "1";
 
 		// Get pending offline item
 		const pendingRes = await app.inject({
 			method: "GET",
-			url: "/api/billing/fiscal-queue/pending",
+			url: "/api/fiscal/queue",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
@@ -297,10 +297,11 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 
 		const retryRes = await app.inject({
 			method: "POST",
-			url: `/api/billing/fiscal-queue/${offlineItem.id}/retry`,
+			url: `/api/fiscal/queue/${offlineItem.id}/retry`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
+				"idempotency-key": randomUUID(),
 			},
 		});
 
@@ -311,14 +312,14 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		assert.equal(retryJson.retryCount, offlineItem.retryCount + 1);
 	});
 
-	it("1.5 POST /api/billing/fiscal-queue/:id/retry successfully transitions to printed upon hardware recovery", async () => {
+	it("1.5 POST /api/fiscal/queue/:id/retry successfully transitions to printed upon hardware recovery", async () => {
 		// Hardware comes back online
 		delete process.env.KKM_FORCE_OFFLINE;
 		delete process.env.KKM_HARDWARE_TIMEOUT;
 
 		const pendingRes = await app.inject({
 			method: "GET",
-			url: "/api/billing/fiscal-queue/pending",
+			url: "/api/fiscal/queue",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
@@ -331,10 +332,11 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 
 		const retryRes = await app.inject({
 			method: "POST",
-			url: `/api/billing/fiscal-queue/${offlineItem.id}/retry`,
+			url: `/api/fiscal/queue/${offlineItem.id}/retry`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
+				"idempotency-key": randomUUID(),
 			},
 		});
 
@@ -347,10 +349,11 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		// Second retry on already printed item is idempotent
 		const repeatRetry = await app.inject({
 			method: "POST",
-			url: `/api/billing/fiscal-queue/${offlineItem.id}/retry`,
+			url: `/api/fiscal/queue/${offlineItem.id}/retry`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
+				"idempotency-key": randomUUID(),
 			},
 		});
 		assert.equal(repeatRetry.statusCode, 200);
@@ -391,7 +394,7 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		// Org B attempts to read pending queue: Org A's item must NOT be present
 		const orgBListRes = await app.inject({
 			method: "GET",
-			url: "/api/billing/fiscal-queue/pending",
+			url: "/api/fiscal/queue",
 			headers: {
 				"x-dente-clinic-token": clinicTokenB,
 				"x-dente-staff-token": staffTokenB,
@@ -405,25 +408,27 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		// Org B attempts to retry Org A's queue item: must return 404
 		const orgBRetryRes = await app.inject({
 			method: "POST",
-			url: `/api/billing/fiscal-queue/${orgAQueueId}/retry`,
+			url: `/api/fiscal/queue/${orgAQueueId}/retry`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenB,
 				"x-dente-staff-token": staffTokenB,
+				"idempotency-key": randomUUID(),
 			},
 		});
 		assert.equal(orgBRetryRes.statusCode, 404);
 		assert.equal(orgBRetryRes.json().error, "QueueItemNotFound");
 	});
 
-	it("1.7 POST /api/billing/fiscal-queue/retry-all flushes all pending items for the organization", async () => {
+	it("1.7 POST /api/fiscal/queue/retry-all flushes all pending items for the organization", async () => {
 		delete process.env.KKM_FORCE_OFFLINE;
 
 		const retryAllRes = await app.inject({
 			method: "POST",
-			url: "/api/billing/fiscal-queue/retry-all",
+			url: "/api/fiscal/queue/retry-all",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
+				"idempotency-key": randomUUID(),
 			},
 		});
 
@@ -436,7 +441,7 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		// Verify queue is now empty of pending items
 		const pendingRes = await app.inject({
 			method: "GET",
-			url: "/api/billing/fiscal-queue/pending",
+			url: "/api/fiscal/queue",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,

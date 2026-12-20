@@ -1,12 +1,7 @@
 import { createPaymentSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
-import {
-	handleFiscalQueueList,
-	handleFiscalQueueRetry,
-	handleFiscalQueueRetryAll,
-} from "../fiscal/receiptRoutes/index.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { handleGetBillingInvoices } from "./handlers/billingInvoicesHandler.js";
 import { handleGetBillingPayments } from "./handlers/billingPaymentsHandler.js";
 import { invoicePayHandler } from "./handlers/invoicePayWrapper.js";
@@ -14,9 +9,6 @@ import { handleCreatePayment } from "./handlers/paymentCreateHandler.js";
 
 export {
 	handleCreatePayment,
-	handleFiscalQueueList as handleGetFiscalQueuePending,
-	handleFiscalQueueRetry as handleRetryFiscalQueueItem,
-	handleFiscalQueueRetryAll as handleRetryAllFiscalQueue,
 	handleGetBillingPayments,
 	handleGetBillingInvoices,
 };
@@ -113,28 +105,5 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		});
 	}
 
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/billing/fiscal-queue/pending",
-		permission: "finance.read",
-		authOptions: BILLING_READ_AUTH_OPTIONS,
-		handler: async ({ organizationId, tx, request, reply }) =>
-			handleFiscalQueueList(request, reply, { organizationId, tx }),
-	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/billing/fiscal-queue/:id/retry",
-		permission: "finance.write",
-		authOptions: BILLING_MUTATION_AUTH_OPTIONS,
-		schema: billingPaymentMutationSchema,
-		handler: async ({ request, reply }) => handleFiscalQueueRetry(request, reply),
-	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/billing/fiscal-queue/retry-all",
-		permission: "finance.write",
-		authOptions: BILLING_MUTATION_AUTH_OPTIONS,
-		schema: billingPaymentMutationSchema,
-		handler: async ({ request, reply }) => handleFiscalQueueRetryAll(request, reply),
-	});
+	// 2FP-алиасы /api/billing/fiscal-queue/* удалены — каноническая очередь живёт в /api/fiscal/queue*.
 }
