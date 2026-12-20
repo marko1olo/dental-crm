@@ -285,7 +285,7 @@ describe('Russian Dental Emergency Protocols & Resuscitation Suite', () => {
 
 		it('generates ambulance dispatcher 103 / 112 cheat sheet', () => {
 			const cheatSheet = generateSmpDispatchCheatSheet(sampleIncident);
-			assert.ok(cheatSheet.includes('ДИСПЕТЧЕРА СКОРОЙ ПОМОЩИ'));
+			assert.ok(cheatSheet.toLowerCase().includes('диспетчера скорой помощи'));
 			assert.ok(cheatSheet.includes('г. Москва, ул. Арбат, д. 25, оф. 4'));
 			assert.ok(cheatSheet.includes('Сидоров Алексей Николаевич'));
 			assert.ok(cheatSheet.includes('Анафилактический шок'));

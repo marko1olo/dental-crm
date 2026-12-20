@@ -148,7 +148,8 @@ describe("🏛️ Documents SSOT Suite: Catalog Data, Legal Templates & Integer 
 		const text = generateTaxCertificateTemplate(ctx);
 		assert.ok(text.includes("СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ ДЛЯ НАЛОГОВОГО ВЫЧЕТА (13% НДФЛ)"));
 		assert.ok(text.includes("2026 год"));
-		assert.ok(text.includes("ИНН: 7701234567"));
+		assert.ok(text.includes(`ИНН: ${DEFAULT_CLINIC_REQUISITES.inn}`));
+		assert.equal(text.includes("7701234567"), false);
 		assert.ok(text.includes("45 000 ₽"));
 		assert.ok(text.includes("Код услуги 1 (обычное лечение): 45 000 ₽"));
 	});

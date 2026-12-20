@@ -71,7 +71,7 @@ describe('Wave 53: Interactive Print & Messenger Notice', () => {
 		assert.strictEqual((toast as unknown as { detail: { text: string } }).detail?.text, 'Извещение для родственников скопировано в буфер обмена');
 	});
 
-	it('uses clean fallback when clinicPhone prop is omitted', async () => {
+	it('uses clean fallback when clinicPhone and clinicAddress are omitted', async () => {
 		await act(async () => {
 			root?.render(<EmergencyRescueModal isOpen={true} onClose={() => {}} initialPatientName="Тестов Т. Т." />);
 		});
@@ -80,8 +80,17 @@ describe('Wave 53: Interactive Print & Messenger Notice', () => {
 		assert.ok(copyRelativeBtn);
 
 		await clickNode(copyRelativeBtn);
-		const copiedText = mockDom.getClipboardText();
-		assert.ok(!copiedText.includes('+7 (495) 123-45-67'));
-		assert.ok(copiedText.includes('Контактный телефон клиники для связи: не указан'));
+		const copiedNotice = mockDom.getClipboardText();
+		assert.ok(!copiedNotice.includes('+7 (495) 123-45-67'));
+		assert.ok(!copiedNotice.includes('ул. Клиническая'));
+		assert.ok(copiedNotice.includes('[укажите адрес клиники]'));
+		assert.ok(copiedNotice.includes('Контактный телефон клиники для связи: не указан'));
+
+		const copyCheatBtn = findNodeByTestId(container, 'emergency-copy-cheatsheet-btn');
+		assert.ok(copyCheatBtn);
+		await clickNode(copyCheatBtn);
+		const copiedCheatSheet = mockDom.getClipboardText();
+		assert.ok(!copiedCheatSheet.includes('ул. Клиническая'));
+		assert.ok(copiedCheatSheet.includes('[укажите адрес клиники]'));
 	});
 });

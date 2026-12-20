@@ -21,10 +21,10 @@ interface EmergencyBriefingGridProps {
 }
 
 export function EmergencyBriefingGrid({
-	clinicAddress = 'г. Москва, ул. Клиническая, д. 10',
+	clinicAddress = '',
 	cabinetNumber = '1',
 	accessDetails = '',
-	clinicPhone = 'Не указан',
+	clinicPhone = '',
 	doctorFullName = 'Врач-стоматолог',
 	patientFullName = 'Пациент',
 	patientAgeYears = 35,
@@ -32,16 +32,24 @@ export function EmergencyBriefingGrid({
 	patientWeightKg = 70,
 	activeScenario,
 }: EmergencyBriefingGridProps) {
+	const trimmedAddress = clinicAddress.trim();
+	const hasClinicAddress = trimmedAddress.length > 0;
+	const trimmedPhone = clinicPhone.trim();
+
 	return (
 		<div className="emergency-briefing-grid">
-			<div className="emergency-briefing-card address-card">
+			<div className={`emergency-briefing-card address-card${hasClinicAddress ? '' : ' address-missing'}`}>
 				<div className="emergency-briefing-label">
 					<MapPin size={16} />
 					<span>Точный адрес клиники</span>
 				</div>
-				<div className="emergency-briefing-value">
-					{clinicAddress || 'г. Москва, ул. Клиническая, д. 10'}
-				</div>
+				{hasClinicAddress ? (
+					<div className="emergency-briefing-value">{trimmedAddress}</div>
+				) : (
+					<div className="emergency-briefing-value alert-color" data-testid="emergency-missing-address-alert">
+						{"Адрес клиники не указан — укажите в Настройках или продиктуйте диспетчеру 112!"}
+					</div>
+				)}
 				<div className="emergency-briefing-sub">
 					Кабинет № {cabinetNumber || '1'}{accessDetails ? ` (${accessDetails})` : ''}
 				</div>
@@ -53,7 +61,7 @@ export function EmergencyBriefingGrid({
 					<span>Телефон клиники</span>
 				</div>
 				<div className="emergency-briefing-value">
-					{clinicPhone || 'Не указан'}
+					{trimmedPhone || 'Не указан'}
 				</div>
 				<div className="emergency-briefing-sub">
 					Врач: {doctorFullName || 'Врач-стоматолог'}

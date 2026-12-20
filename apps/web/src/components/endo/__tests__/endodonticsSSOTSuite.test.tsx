@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { kopecksToRubles } from "@dental/shared";
-import { EndodonticStudioModal } from "../EndodonticStudioModal";
+import { EndodonticStudioModal, generateEndoCardPrintHtml } from "../EndodonticStudioModal";
 import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
 import {
 	CANONICAL_ENDO_PROTOCOLS,
@@ -293,6 +293,29 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 			assert.equal(htmlA.includes("Пациент Б"), false);
 			assert.ok(htmlB.includes("26") && htmlB.includes("Пациент Б"));
 			assert.equal(htmlB.includes("Пациент А"), false);
+		});
+
+		it("generateEndoCardPrintHtml omits synthetic phone fallback when clinicPhone is empty and escapes HTML", () => {
+			const html = generateEndoCardPrintHtml({
+				clinicName: "",
+				clinicPhone: "",
+				patientName: "Пациент <Тест>",
+				doctorName: "Врач И.И.",
+				toothNumber: 16,
+				toothAnatomicalName: "Первый моляр верхней челюсти",
+				stageStamp: "COMPLETED",
+				canals: getDefaultCanalsForTooth(16),
+				irrigation: "NaOCl 3%",
+				rotarySystem: "ProTaper",
+				radiologyControl: "RVG",
+				protocolText: "Протокол",
+				totalRubles: 4500,
+			});
+			assert.equal(html.includes("+7 (495) 123-45-67"), false);
+			assert.equal(html.includes("Стоматологическая клиника DENTE"), false);
+			assert.equal(html.includes("• Тел:"), false);
+			assert.ok(html.includes("Стоматологическая клиника"));
+			assert.ok(html.includes("Пациент &lt;Тест&gt;"));
 		});
 	});
 });

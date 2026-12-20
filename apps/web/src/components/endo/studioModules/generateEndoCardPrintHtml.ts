@@ -1,4 +1,4 @@
-import type { EndoCanalData } from "@dental/shared";
+import { escapeHtml, type EndoCanalData } from "@dental/shared";
 
 /**
  * Генератор канонического печатного бланка эндодонтической карты А4 (Мандаты 8e, 8b/8zi).
@@ -20,6 +20,11 @@ export function generateEndoCardPrintHtml(params: {
 	totalRubles: number;
 }): string {
 	const dateStr = new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+	const clinicNameSafe = escapeHtml(params.clinicName.trim()) || "Стоматологическая клиника";
+	const clinicPhoneSafe = escapeHtml(params.clinicPhone.trim());
+	const clinicHeaderText = clinicPhoneSafe ? `${clinicNameSafe} • Тел: ${clinicPhoneSafe}` : clinicNameSafe;
+	const patientNameSafe = escapeHtml(params.patientName.trim()) || "Пациент";
+	const doctorNameSafe = escapeHtml(params.doctorName.trim()) || "Лечащий врач";
 	const stageLabel = params.stageStamp === "COMPLETED"
 		? "Постоянная обтурация каналов (завершено)"
 		: params.stageStamp === "TEMP_CAOH2"
@@ -42,7 +47,7 @@ export function generateEndoCardPrintHtml(params: {
 <html lang="ru">
 <head>
 	<meta charset="utf-8" />
-	<title>Эндодонтическая карта зуба #${params.toothNumber} — ${params.patientName}</title>
+	<title>Эндодонтическая карта зуба #${params.toothNumber} — ${patientNameSafe}</title>
 	<style>
 		@page { size: A4; margin: 15mm 15mm 15mm 15mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 11pt; color: #0f172a; margin: 0; padding: 0; line-height: 1.4; }
@@ -63,15 +68,15 @@ export function generateEndoCardPrintHtml(params: {
 </head>
 <body>
 	<div class="header">
-		<div class="clinic">${params.clinicName} • Тел: ${params.clinicPhone}</div>
+		<div class="clinic">${clinicHeaderText}</div>
 		<h1>Эндодонтическая карта лечения корневых каналов</h1>
-		<div style="font-weight: 600; color: var(--primary, #0d9488);">Зуб FDI: #${params.toothNumber} (${params.toothAnatomicalName})</div>
+		<div style="font-weight: 600; color: var(--primary, #0d9488);">Зуб FDI: #${params.toothNumber} (${escapeHtml(params.toothAnatomicalName)})</div>
 	</div>
 
 	<div class="meta-grid">
-		<div class="meta-item"><span class="meta-label">Пациент:</span><span class="meta-val">${params.patientName}</span></div>
+		<div class="meta-item"><span class="meta-label">Пациент:</span><span class="meta-val">${patientNameSafe}</span></div>
 		<div class="meta-item"><span class="meta-label">Дата процедуры:</span><span class="meta-val">${dateStr}</span></div>
-		<div class="meta-item"><span class="meta-label">Лечащий врач:</span><span class="meta-val">${params.doctorName}</span></div>
+		<div class="meta-item"><span class="meta-label">Лечащий врач:</span><span class="meta-val">${doctorNameSafe}</span></div>
 		<div class="meta-item"><span class="meta-label">Клинический этап:</span><span class="meta-val">${stageLabel}</span></div>
 		<div class="meta-item"><span class="meta-label">NiTi-система:</span><span class="meta-val">${params.rotarySystem}</span></div>
 		<div class="meta-item"><span class="meta-label">Ирригация:</span><span class="meta-val">${params.irrigation}</span></div>
@@ -104,11 +109,11 @@ export function generateEndoCardPrintHtml(params: {
 
 	<div class="signatures">
 		<div class="sig-block">
-			<div>Врач-стоматолог: ${params.doctorName}</div>
+			<div>Врач-стоматолог: ${doctorNameSafe}</div>
 			<div class="sig-line"></div>
 		</div>
 		<div class="sig-block">
-			<div>Пациент: ${params.patientName}</div>
+			<div>Пациент: ${patientNameSafe}</div>
 			<div class="sig-line"></div>
 		</div>
 	</div>

@@ -370,7 +370,8 @@
 	min-width: 0;
 }
 
-.emergency-briefing-card.status-card {
+.emergency-briefing-card.status-card,
+.emergency-briefing-card.address-missing {
 	border-color: var(--bad-fg);
 	background: var(--bad-bg);
 }
@@ -385,7 +386,8 @@
 	letter-spacing: 0.01em;
 }
 
-.emergency-briefing-card.status-card .emergency-briefing-label {
+.emergency-briefing-card.status-card .emergency-briefing-label,
+.emergency-briefing-card.address-missing .emergency-briefing-label {
 	color: var(--bad-fg);
 }
 

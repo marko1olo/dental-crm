@@ -13,6 +13,7 @@ import { Activity, Check, ChevronDown, Copy, FileText, Printer } from "lucide-re
 import { kopecksToRubles, type EndoCanalData, type EndoToothClinicalData } from "@dental/shared";
 import { getToothAnatomicalNameRu } from "../../lib/clinicalProtocols";
 import { showToast } from "../GlobalToast";
+import { useAppStore } from "../../store/appStore";
 import { useVisitStore } from "../../store/visitStore";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
@@ -79,6 +80,17 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 	const [isLoadingFromDb, setIsLoadingFromDb] = useState<boolean>(false);
 	const [copied, setCopied] = useState<boolean>(false);
 	const [showMobileActions, setShowMobileActions] = useState<boolean>(false);
+
+	const storeClinicProfile = useAppStore((s) => s.dashboard?.clinicSettings?.profile);
+	const clinicProfileDraft = useAppStore((s) => s.clinicProfileDraft);
+	const resolvedClinicName =
+		(props.clinicName ?? "").trim() ||
+		(storeClinicProfile?.clinicName ?? "").trim() ||
+		(clinicProfileDraft?.clinicName ?? "").trim();
+	const resolvedClinicPhone =
+		(props.clinicPhone ?? "").trim() ||
+		(storeClinicProfile?.phone ?? "").trim() ||
+		(clinicProfileDraft?.phone ?? "").trim();
 
 	const resetDraft = useCallback(() => {
 		draftsByTooth.current.clear();
@@ -329,19 +341,19 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 
 	const handleCopyPatientMemo = useCallback(() => {
 		const memo = formatEndoPatientMemo({
-			clinicName: props.clinicName || "Стоматологическая клиника DENTE", clinicPhone: props.clinicPhone || "+7 (495) 123-45-67",
+			clinicName: resolvedClinicName || "Стоматологическая клиника", clinicPhone: resolvedClinicPhone,
 			patientName: props.patientName || "Пациент", doctorName: props.doctorName || "Лечащий врач",
 			toothNumber: activeTooth, isPermanentObturation: stageStamp === "COMPLETED", isTemporaryCaOh2: stageStamp === "TEMP_CAOH2",
 		});
 		if (typeof navigator !== "undefined" && navigator.clipboard) {
 			navigator.clipboard.writeText(memo).then(() => showToast("Памятка для пациента скопирована", "success", 2000));
 		}
-	}, [props.clinicName, props.clinicPhone, props.patientName, props.doctorName, activeTooth, stageStamp]);
+	}, [resolvedClinicName, resolvedClinicPhone, props.patientName, props.doctorName, activeTooth, stageStamp]);
 
 	const handlePrintWorksheet = useCallback(() => {
 		const html = generateEndoCardPrintHtml({
-			clinicName: props.clinicName || "Стоматологическая клиника DENTE",
-			clinicPhone: props.clinicPhone || "+7 (495) 123-45-67",
+			clinicName: resolvedClinicName || "Стоматологическая клиника",
+			clinicPhone: resolvedClinicPhone,
 			patientName: props.patientName || "Пациент",
 			doctorName: props.doctorName || "Лечащий врач",
 			toothNumber: activeTooth,
@@ -355,7 +367,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 			totalRubles: costEstimate.totalRubles,
 		});
 		printHtmlViaIframe(html, "dente-endo-card-print-iframe");
-	}, [props.clinicName, props.clinicPhone, props.patientName, props.doctorName, activeTooth, toothAnatomicalName, stageStamp, canals, irrigation, rotarySystem, radiologyControl, generatedProtocolText, costEstimate.totalRubles]);
+	}, [resolvedClinicName, resolvedClinicPhone, props.patientName, props.doctorName, activeTooth, toothAnatomicalName, stageStamp, canals, irrigation, rotarySystem, radiologyControl, generatedProtocolText, costEstimate.totalRubles]);
 
 	const handleCommitProtocol = useCallback(async () => {
 		setIsSaving(true);

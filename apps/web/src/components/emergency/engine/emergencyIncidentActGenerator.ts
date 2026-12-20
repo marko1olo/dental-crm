@@ -29,9 +29,11 @@ export function generateEmergencyIncidentAct(input: EmergencyIncidentInput): str
 	actText += `(Вкладыш в медицинскую карту стоматологического пациента)\n`;
 	actText += `================================================================================\n\n`;
 
+	const clinicNameDisplay = (input.clinicName || '').trim() || 'Стоматологическая клиника';
+	const clinicAddressDisplay = (input.clinicAddress || '').trim() || '[укажите адрес клиники]';
 	actText += `1. ОБЩИЕ СВЕДЕНИЯ:\n`;
-	actText += `   - Медицинская организация: ${input.clinicName || 'Стоматологическая клиника'}\n`;
-	actText += `   - Адрес клиники: ${input.clinicAddress || 'г. Москва, ул. Клиническая, д. 10'}\n`;
+	actText += `   - Медицинская организация: ${clinicNameDisplay}\n`;
+	actText += `   - Адрес клиники: ${clinicAddressDisplay}\n`;
 	if (input.entranceNumber || input.floorNumber || input.intercomCode) {
 		const accessParts: string[] = [];
 		if (input.entranceNumber) accessParts.push(`подъезд/вход ${input.entranceNumber}`);

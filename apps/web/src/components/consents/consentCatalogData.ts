@@ -491,11 +491,13 @@ export interface DocumentLegalContext {
 
 export function extractCityFromAddress(address?: string | null): string {
 	if (!address || typeof address !== "string") return "";
-	const match = address.match(/(?:г\.|город)\s*([^,]+)/i);
+	const trimmed = address.trim();
+	if (!trimmed || trimmed.startsWith("[")) return "";
+	const match = trimmed.match(/(?:г\.|город)\s*([^,]+)/i);
 	if (match?.[1]) {
 		return `г. ${match[1].trim()}`;
 	}
-	const parts = address.split(",");
+	const parts = trimmed.split(",");
 	const first = parts[0]?.trim();
 	if (first && (first.startsWith("г.") || first.toLowerCase().includes("город") || first.toLowerCase().includes("москва") || first.toLowerCase().includes("петербург"))) {
 		return first;
@@ -504,11 +506,11 @@ export function extractCityFromAddress(address?: string | null): string {
 }
 
 export const DEFAULT_CLINIC_REQUISITES: ClinicRequisites = {
-	name: 'ООО "Стоматологическая клиника ДЕНТЕ"',
-	inn: "7701234567",
-	ogrn: "1237700456789",
-	address: "ул. Клиническая, д. 12, стр. 1",
-	phone: "+7 (495) 789-01-23",
+	name: 'Стоматологическая клиника',
+	inn: "[ИНН не указан в профиле]",
+	ogrn: "[ОГРН не указан в профиле]",
+	address: "[Адрес не указан в профиле]",
+	phone: "",
 	license: "[Лицензия не указана в профиле]",
 };
 
@@ -762,6 +764,7 @@ export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): strin
 
 	const split = calculateNdflDeductionSplitBigInt(splitLines, year);
 	const code01LimitRubStr = formatKopecksCompactSpacedRu(split.code1LimitKopecks);
+	const clinicPhoneDisplay = ctx.clinic.phone.trim() || "[Телефон не указан в профиле]";
 	const clinicLicense = ctx.clinic.license?.trim() || "[Лицензия не указана в профиле]";
 
 	return `СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ ДЛЯ НАЛОГОВОГО ВЫЧЕТА (13% НДФЛ)
@@ -772,7 +775,7 @@ export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): strin
 1. Сведения о медицинской организации:
 Наименование: ${ctx.clinic.name} | ИНН: ${ctx.clinic.inn} | ОГРН: ${ctx.clinic.ogrn}
 Лицензия на медицинскую деятельность: ${clinicLicense}
-Адрес местонахождения: ${ctx.clinic.address} · Телефон: ${ctx.clinic.phone}
+Адрес местонахождения: ${ctx.clinic.address} · Телефон: ${clinicPhoneDisplay}
 
 2. Сведения о налогоплательщике и пациенте:
 Пациент: ${ctx.patient.fullName || "________________________________________________"}, дата рождения: ${ctx.patient.birthDate || "«___» _________ _____ г."}

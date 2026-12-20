@@ -19,8 +19,8 @@ export function useEmergencyRescueLogic(props: EmergencyRescueModalProps) {
 		initialPatientAgeYears = 38,
 		initialPatientWeightKg = 75,
 		initialPatientGender = 'male',
-		clinicName = 'Стоматологическая клиника DENTE',
-		clinicAddress = 'г. Москва, ул. Клиническая, д. 10, стр. 2',
+		clinicName = '',
+		clinicAddress = '',
 		cabinetNumber = '1',
 		doctorFullName = 'Лечащий врач-стоматолог',
 		assistantFullName = 'Ассистент врача',
@@ -47,8 +47,8 @@ export function useEmergencyRescueLogic(props: EmergencyRescueModalProps) {
 	const lipidRescueData = useMemo(() => calculateLipidRescueDoses(patientWeightKg), [patientWeightKg]);
 
 	const incidentInput: EmergencyIncidentInput = useMemo(() => ({
-		clinicName: clinicName || 'Стоматологическая клиника DENTE',
-		clinicAddress: clinicAddress || 'г. Москва, ул. Клиническая, д. 10, стр. 2',
+		clinicName: (clinicName ?? '').trim(),
+		clinicAddress: (clinicAddress ?? '').trim(),
 		cabinetNumber: cabinetNumber || '1',
 		floorNumber: props.floorNumber,
 		entranceNumber: props.entranceNumber,

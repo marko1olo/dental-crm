@@ -55,7 +55,18 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника Паритета Конкурентов",
-			}).onConflictDoNothing();
+				inn: "1655009988",
+				ogrn: "1121690001234",
+				legalAddress: "г. Казань, ул. Профсоюзная, д. 15",
+			}).onConflictDoUpdate({
+				target: organizations.id,
+				set: {
+					name: "Клиника Паритета Конкурентов",
+					inn: "1655009988",
+					ogrn: "1121690001234",
+					legalAddress: "г. Казань, ул. Профсоюзная, д. 15",
+				},
+			});
 
 			await tx.insert(users).values({
 				id: DOCTOR_ID,
@@ -327,6 +338,12 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 			typeof json.supplementaryAgreement.html === "string" &&
 				json.supplementaryAgreement.html.includes("ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ"),
 		);
+		assert.ok(json.supplementaryAgreement.html.includes("Клиника Паритета Конкурентов"));
+		assert.ok(json.supplementaryAgreement.html.includes("1655009988"));
+		assert.ok(json.supplementaryAgreement.html.includes("1121690001234"));
+		assert.ok(json.supplementaryAgreement.html.includes("г. Казань, ул. Профсоюзная, д. 15"));
+		assert.equal(json.supplementaryAgreement.html.includes("Стоматологическая клиника DENTE"), false);
+		assert.equal(json.supplementaryAgreement.html.includes("Согласно реквизитам договора"), false);
 	});
 
 	test("4. EGISZ Blank Guard: enforces egiszBlankPermissions (isAllowed=false and patientOptOutRespect)", async (t) => {

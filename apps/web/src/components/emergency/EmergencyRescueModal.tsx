@@ -11,7 +11,8 @@ import { createPortal } from 'react-dom';
 import { Copy, Check, Printer } from 'lucide-react';
 import { DenteButton } from '../ui';
 import { showToast } from '../GlobalToast';
-import { clientLogger } from '../../services/logging/clientLogger';
+import { copyToClinicClipboard } from '../ui/CopyableValue';
+import { useAppStore } from '../../store/appStore';
 import { calculateAllEmergencyDosages } from './emergencyRescueEngine';
 import {
 	formatEmergencyRelativeNotice,
@@ -39,7 +40,34 @@ export type { EmergencyRelativeNoticeParams, EmergencyRescueModalProps };
 
 export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.ReactElement | null {
 	const { isOpen, onClose, onApplyToDiary, clinicName, clinicAddress, clinicPhone, cabinetNumber, doctorFullName, initialPatientName, initialPatientGender } = props;
-	const logic = useEmergencyRescueLogic(props);
+	const dashboardProfile = useAppStore((s) => s.dashboard?.clinicSettings?.profile);
+	const clinicProfileDraft = useAppStore((s) => s.clinicProfileDraft);
+	const activeDoctorName = useAppStore((s) => s.activeDoctorName);
+
+	const resolvedClinicName =
+		(clinicName ?? '').trim() ||
+		(dashboardProfile?.clinicName ?? '').trim() ||
+		(clinicProfileDraft?.clinicName ?? '').trim();
+	const resolvedClinicAddress =
+		(clinicAddress ?? '').trim() ||
+		(dashboardProfile?.address ?? '').trim() ||
+		(clinicProfileDraft?.address ?? '').trim();
+	const resolvedClinicPhone =
+		(clinicPhone ?? '').trim() ||
+		(dashboardProfile?.phone ?? '').trim() ||
+		(clinicProfileDraft?.phone ?? '').trim();
+	const resolvedDoctorFullName =
+		(doctorFullName ?? '').trim() ||
+		(activeDoctorName ?? '').trim() ||
+		'Лечащий врач-стоматолог';
+
+	const logic = useEmergencyRescueLogic({
+		...props,
+		clinicName: resolvedClinicName,
+		clinicAddress: resolvedClinicAddress,
+		clinicPhone: resolvedClinicPhone,
+		doctorFullName: resolvedDoctorFullName,
+	});
 	const { copyActTimeoutRef, copyCheatSheetTimeoutRef, copyRelativeTimeoutRef } = logic.timers;
 
 	useEffect(() => {
@@ -52,30 +80,25 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 
 	if (!isOpen) return null;
 
-	const copyTextToClipboard = async (
+	const copyTextWithFeedback = async (
 		text: string,
 		successMessage: string,
 		setCopied: (copied: boolean) => void,
 		timeoutRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>,
 	) => {
-		if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-			showToast("Буфер обмена недоступен в текущем браузере", "warning");
+		const copiedOk = await copyToClinicClipboard(text);
+		if (!copiedOk) {
+			showToast("Не удалось скопировать в буфер обмена — разрешите доступ к буферу", "warning");
 			return;
 		}
-		try {
-			await navigator.clipboard.writeText(text);
-			setCopied(true);
-			showToast(successMessage, "success");
-			if (timeoutRef.current) clearTimeout(timeoutRef.current);
-			timeoutRef.current = setTimeout(() => setCopied(false), 2500);
-		} catch (err: unknown) {
-			clientLogger.warn("[EmergencyRescueModal] Clipboard write failed", err, { module: "Emergency" });
-			showToast("Не удалось скопировать в буфер обмена — разрешите доступ к буферу", "warning");
-		}
+		setCopied(true);
+		showToast(successMessage, "success");
+		if (timeoutRef.current) clearTimeout(timeoutRef.current);
+		timeoutRef.current = setTimeout(() => setCopied(false), 2500);
 	};
 
 	const handleCopyCheatSheet = async () => {
-		await copyTextToClipboard(
+		await copyTextWithFeedback(
 			logic.generatedCheatSheetText,
 			"Шпаргалка для диспетчера 112 скопирована в буфер обмена",
 			logic.timers.setIsCopiedCheatSheet,
@@ -90,15 +113,15 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 
 	const handleCopyRelativeNotice = async () => {
 		const noticeText = formatEmergencyRelativeNotice({
-			clinicName: clinicName || 'Стоматологическая клиника DENTE',
-			clinicAddress: clinicAddress || 'г. Москва, ул. Клиническая, д. 10, стр. 2',
-			clinicPhone: clinicPhone || '',
+			clinicName: resolvedClinicName,
+			clinicAddress: resolvedClinicAddress,
+			clinicPhone: resolvedClinicPhone,
 			cabinetNumber: cabinetNumber || '1',
 			patientName: initialPatientName || 'Пациент',
 			scenarioTitleRu: logic.activeScenario.nameRu,
-			doctorFullName: doctorFullName || 'Лечащий врач-стоматолог'
+			doctorFullName: resolvedDoctorFullName
 		});
-		await copyTextToClipboard(
+		await copyTextWithFeedback(
 			noticeText,
 			"Извещение для родственников скопировано в буфер обмена",
 			logic.timers.setIsCopiedRelative,
@@ -107,7 +130,7 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 	};
 
 	const handleCopyAct = async () => {
-		await copyTextToClipboard(
+		await copyTextWithFeedback(
 			logic.generatedActText,
 			"Акт оказания экстренной помощи скопирован в буфер обмена",
 			logic.timers.setIsCopiedAct,
@@ -128,7 +151,7 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 				<div className="emergency-modal-body-unified">
 					<EmergencyScenariosStrip activeScenarioId={logic.activeScenarioId} setActiveScenarioId={logic.setActiveScenarioId} />
 					<div className={`emergency-tab-content emergency-cheatsheet-pane ${logic.activeTab === 'cheatsheet' ? '' : 'hidden'}`} style={{ display: logic.activeTab === 'cheatsheet' ? 'flex' : 'none' }}>
-						<EmergencyBriefingGrid clinicAddress={clinicAddress} cabinetNumber={cabinetNumber} clinicPhone={clinicPhone} doctorFullName={doctorFullName} patientFullName={initialPatientName} patientAgeYears={logic.patientAgeYears} patientWeightKg={logic.patientWeightKg} patientGender={initialPatientGender} activeScenario={logic.activeScenario} />
+						<EmergencyBriefingGrid clinicAddress={resolvedClinicAddress} cabinetNumber={cabinetNumber} clinicPhone={resolvedClinicPhone} doctorFullName={resolvedDoctorFullName} patientFullName={initialPatientName} patientAgeYears={logic.patientAgeYears} patientWeightKg={logic.patientWeightKg} patientGender={initialPatientGender} activeScenario={logic.activeScenario} />
 						<EmergencyDispatcherBox generatedCheatSheetText={logic.generatedCheatSheetText} isCopiedCheatSheet={logic.timers.isCopiedCheatSheet} onCopyCheatSheet={handleCopyCheatSheet} onPrintEmergencyAct={handlePrintEmergencyAct} isKitWrittenOff={logic.isKitWrittenOff} isWritingOffKit={logic.isWritingOffKit} onWriteoffAntishockKit={logic.handleWriteoffAntishockKit} onApplyToDiary={onApplyToDiary} onApplyToForm043={handleApplyToForm043} isCopiedAct={logic.timers.isCopiedAct} onCopyAct={handleCopyAct} isCopiedRelative={logic.timers.isCopiedRelative} onCopyRelativeNotice={handleCopyRelativeNotice} />
 					</div>
 					<div className={`emergency-tab-content emergency-kit-pane ${logic.activeTab === 'kit' ? '' : 'hidden'}`} style={{ display: logic.activeTab === 'kit' ? 'flex' : 'none' }}>

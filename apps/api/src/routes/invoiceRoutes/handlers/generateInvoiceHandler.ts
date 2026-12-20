@@ -9,9 +9,11 @@ import {
 	type PriceLockPolicyKind,
 	type SupplementaryAgreementDraft,
 } from "@dental/shared";
+import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalMutationContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
+import { clinics, organizations } from "../../../db/schema/auth.js";
 import { getServiceCatalogForOrganization } from "../../../db/pricelistQuery.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { getRequestIdentity } from "../../../security/identity.js";
@@ -46,10 +48,29 @@ export async function handleGenerateInvoiceFromPlan(request: FastifyRequest, rep
 		const catalogRows = await getServiceCatalogForOrganization(orgId);
 		const targetPlanId = data.planId || compliance.approvedPlanIds[0];
 		const targetData = await fetchTargetPlanAndFreezeToken({ db: tx, orgId, targetPlanId });
-		return { compliance, catalogRows, ...targetData };
+		const [org] = await tx
+			.select({
+				name: organizations.name,
+				legalAddress: organizations.legalAddress,
+				inn: organizations.inn,
+				ogrn: organizations.ogrn,
+			})
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
+		const [clinic] = await tx
+			.select({
+				name: clinics.name,
+				address: clinics.address,
+				legalInn: clinics.legalInn,
+			})
+			.from(clinics)
+			.where(eq(clinics.organizationId, orgId))
+			.limit(1);
+		return { compliance, catalogRows, ...targetData, org, clinic };
 	});
 	if (!preloaded) return;
-	const { compliance, catalogRows, targetPlan, freezeToken, targetPlanDbItems } = preloaded;
+	const { compliance, catalogRows, targetPlan, freezeToken, targetPlanDbItems, org, clinic } = preloaded;
 	const { patient, isAdminOverrideVerified, adminStaffName } = compliance;
 	const catalogLookup = mapCatalogRowsToLookup(catalogRows);
 
@@ -140,6 +161,12 @@ export async function handleGenerateInvoiceFromPlan(request: FastifyRequest, rep
 	const changedItems = validationReport.items.filter((item) => item.unitPriceDeltaKopecks !== 0);
 	let supplementaryAgreementHtml: string | null = null;
 	if (validationReport.supplementaryAgreementNeeded || changedItems.length > 0) {
+		const clinicLegalName = org?.name?.trim() || clinic?.name?.trim() || "Стоматологическая клиника";
+		const clinicBrandName = clinic?.name?.trim() || org?.name?.trim() || "Стоматологическая клиника";
+		const clinicAddress = org?.legalAddress?.trim() || clinic?.address?.trim() || "Адрес не указан в профиле";
+		const clinicInn = org?.inn?.trim() || clinic?.legalInn?.trim() || "—";
+		const clinicOgrn = org?.ogrn?.trim() || "—";
+
 		const agreementDraft: SupplementaryAgreementDraft = {
 			agreementNumber: `DS-${invoiceNumber}`,
 			agreementDateIso: new Date().toISOString(),
@@ -147,11 +174,11 @@ export async function handleGenerateInvoiceFromPlan(request: FastifyRequest, rep
 			contractDateIso: planCreatedAtIso,
 			planNumber: data.planNumber || targetPlan?.id || "PLAN-CUSTOM",
 			patientFullName: patient.fullName,
-			clinicBrandName: "DENTE",
-			clinicLegalName: "Стоматологическая клиника DENTE",
-			clinicAddress: "Согласно реквизитам договора",
-			clinicInn: "—",
-			clinicOgrn: "—",
+			clinicBrandName,
+			clinicLegalName,
+			clinicAddress,
+			clinicInn,
+			clinicOgrn,
 			doctorFullName: identity.fullName || "Лечащий врач",
 			modifiedItems: changedItems.map((item) => ({
 				toothNumber: item.toothNumber,
