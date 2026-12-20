@@ -11,5 +11,6 @@
 		"types": ["node"]
 	},
 	"include": ["src"],
-	"exclude": ["tests", "src/**/*.test.ts"]
+	"exclude": ["tests", "src/**/*.test.ts"],
+	"references": [{ "path": "../control-plane" }]
 }

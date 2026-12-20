@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
@@ -106,10 +106,11 @@ describe("cloud-relay runner layout: control-plane DDL (S5-P0)", () => {
 			"controlPlane",
 			"controlPlaneSchema.js",
 		);
+		const schemaUrl = pathToFileURL(schemaPath).href;
 		const script = `
 			// Module load is the crash-loop vector: it must succeed even when the
 			// DDL file is missing from the runner layout.
-			const { getControlPlaneDdlSql } = await import(${JSON.stringify(schemaPath)});
+			const { getControlPlaneDdlSql } = await import(${JSON.stringify(schemaUrl)});
 			try {
 				const ddl = getControlPlaneDdlSql();
 				console.log(JSON.stringify({ moduleLoaded: true, threw: false, ddlLength: ddl.length }));
@@ -142,9 +143,12 @@ describe("cloud-relay runner layout: control-plane DDL (S5-P0)", () => {
 	});
 
 	it("returns the full baseline DDL when drizzle/ ships in the runner layout", () => {
+		const schemaUrl = pathToFileURL(
+			path.join(withDrizzle, "app", "apps", "cloud-relay", "dist", "controlPlane", "controlPlaneSchema.js"),
+		).href;
 		const script = `
 			const { getControlPlaneDdlSql } = await import(
-				${JSON.stringify(path.join(withDrizzle, "app", "apps", "cloud-relay", "dist", "controlPlane", "controlPlaneSchema.js"))}
+				${JSON.stringify(schemaUrl)}
 			);
 			const ddl = getControlPlaneDdlSql();
 			console.log(JSON.stringify({

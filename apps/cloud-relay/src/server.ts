@@ -577,11 +577,20 @@ export class CloudRelayServer {
 				const canContinue = pending.bodyStream.write(frame.payload);
 				if (!canContinue) {
 					conn.ws.pause();
-					pending.bodyStream.once("drain", () => {
+					let resumed = false;
+					const resumeWs = (): void => {
+						if (resumed) return;
+						resumed = true;
+						pending.bodyStream.off("drain", resumeWs);
+						pending.bodyStream.off("close", resumeWs);
+						pending.bodyStream.off("finish", resumeWs);
 						if (conn.ws.readyState === conn.ws.OPEN) {
 							conn.ws.resume();
 						}
-					});
+					};
+					pending.bodyStream.once("drain", resumeWs);
+					pending.bodyStream.once("close", resumeWs);
+					pending.bodyStream.once("finish", resumeWs);
 				}
 			}
 			return;

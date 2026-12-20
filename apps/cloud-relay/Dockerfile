@@ -21,5 +21,9 @@ COPY --from=build /repo/apps/control-plane/dist ./apps/control-plane/dist
 # and is read lazily by the relay — ship it or the DDL read fails at first use.
 COPY --from=build /repo/apps/control-plane/drizzle ./apps/control-plane/drizzle
 USER node
+ENV CLOUD_RELAY_HOST=0.0.0.0
+ENV CLOUD_RELAY_PORT=4050
 EXPOSE 4050
+HEALTHCHECK --interval=10s --timeout=4s --retries=3 --start-period=10s \
+	CMD wget -qO- "http://127.0.0.1:${CLOUD_RELAY_PORT:-4050}/health" >/dev/null 2>&1 || exit 1
 CMD ["node", "apps/cloud-relay/dist/main.js"]

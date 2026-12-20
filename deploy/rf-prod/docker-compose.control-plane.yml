@@ -103,6 +103,7 @@ services:
     environment:
       - NODE_ENV=production
       - NODE_OPTIONS=--max-old-space-size=1024
+      - CLOUD_RELAY_HOST=0.0.0.0
       - CLOUD_RELAY_PORT=4000
       - TZ=${TZ:-Europe/Moscow}
       - CONTROL_PLANE_DATABASE_URL=postgresql://${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required}:${PG_CONTROL_PLANE_PASSWORD:?PG_CONTROL_PLANE_PASSWORD is required}@pg18-control-plane:5432/${PG_CONTROL_PLANE_DB:-dente_control_plane}?sslmode=prefer
