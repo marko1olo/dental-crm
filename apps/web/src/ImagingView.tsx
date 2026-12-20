@@ -4,9 +4,10 @@ import type { ImagingStudy } from "./components/imaging/types.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { MobileChairsideRadiologyViewer } from "./components/radiology/MobileChairsideRadiologyViewer.js";
 import { imagingKindLabels as defKindLabels, imagingKindOptions as defKindOptions, imagingSourceLabels as defSourceLabels } from "./imagingUiLabels";
-import { ImagingHiddenInputs, imagingStudyHasFile } from "./components/imaging";
+import { ImagingHiddenInputs } from "./components/imaging/ImagingHiddenInputs";
+import { imagingStudyHasFile } from "./components/imaging/types";
 import { VisionOverlayLayer } from "./components/imaging/VisionOverlayLayer";
-import { DenteButton } from "./components/ui";
+import { DenteButton } from "./components/ui/DenteButton";
 import { ImagingDesktopWorkspace, ImagingViewModals, useImagingViewController, useImagingViewState, useResolvedImagingStudies, type ImagingViewProps } from "./views/imagingViewModules";
 
 export * from "./views/imagingViewModules";

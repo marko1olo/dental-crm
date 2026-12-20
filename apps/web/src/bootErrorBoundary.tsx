@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { DenteButton } from "./components/ui/index.js";
+import { DenteButton } from "./components/ui/DenteButton";
 import { recordBootCrashAndCheckRollback } from "./lib/otaCrashGuard";
 
 /**

@@ -83,7 +83,20 @@ if (rootEl) {
 				<BootErrorBoundary audience="clinic">
 					<Suspense
 						fallback={
-							<div className="min-h-screen bg-[var(--paper)] text-[var(--ink-muted)] flex items-center justify-center text-sm font-medium">
+							<div
+								style={{
+									minHeight: "100vh",
+									width: "100%",
+									display: "flex",
+									alignItems: "center",
+									justifyContent: "center",
+									background: "var(--bg, var(--paper, #f7faf9))",
+									color: "var(--ink-muted, #52635e)",
+									fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+									fontSize: "14px",
+									fontWeight: 500,
+								}}
+							>
 								Загрузка рабочего места…
 							</div>
 						}

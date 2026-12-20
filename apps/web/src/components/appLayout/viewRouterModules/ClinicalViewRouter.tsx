@@ -29,9 +29,22 @@ const OrthodonticsStudioModal = lazyWithRetry(() =>
 
 function ClinicalViewSkeleton({ title }: { readonly title: string }) {
 	return (
-		<div className="p-4 flex flex-col gap-3 w-full" aria-busy="true" aria-label={title}>
-			<div className="h-10 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] animate-pulse" />
-			<div className="h-72 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] animate-pulse" />
+		<div
+			className="p-4 sm:p-6 w-full flex items-center justify-center min-h-[240px]"
+			aria-busy="true"
+			aria-label={title}
+			data-testid="clinical-view-skeleton"
+		>
+			<div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] max-w-sm w-full">
+				<span
+					className="w-4 h-4 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin shrink-0"
+					aria-hidden="true"
+				/>
+				<div className="min-w-0">
+					<div className="text-sm font-medium text-[var(--ink)]">{title}</div>
+					<div className="text-xs text-[var(--ink-muted)]">Загружаем раздел…</div>
+				</div>
+			</div>
 		</div>
 	);
 }

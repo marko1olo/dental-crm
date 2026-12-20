@@ -8,16 +8,38 @@ import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { routeOpenCbctPopout } from "../../../utils/runtimeRouter";
 import type { DiagnosticStudy } from "./types";
 
-import { ClinicalPhotoProtocolModal } from "../../photography/ClinicalPhotoProtocolModal";
-import { RadiologyReferralModal } from "../../radiology/RadiologyReferralModal";
-import { DirectRvgCaptureModal } from "../../radiology/DirectRvgCaptureModal";
-import { DicomViewerModal } from "../../imaging/DicomViewerModal";
-import { HotFolderIntakeModal } from "../../radiology/HotFolderIntakeModal";
-import { CephalometricAnalysisModal } from "../../radiology/CephalometricAnalysisModal";
-import { RadiologyReportStudioModal } from "../../radiology/RadiologyReportStudioModal";
-import { CtSelectorModal } from "../../radiology/CtSelectorModal";
-import { IntraoralScan3DViewerModal } from "../../radiology/IntraoralScan3DViewerModal";
-import { RadiologyConsultationSplit } from "../../radiology/RadiologyConsultationSplit";
+import { lazyWithRetry } from "../../../lib/lazyWithRetry";
+
+const ClinicalPhotoProtocolModal = lazyWithRetry(() =>
+	import("../../photography/ClinicalPhotoProtocolModal").then((m) => ({ default: m.ClinicalPhotoProtocolModal })),
+);
+const RadiologyReferralModal = lazyWithRetry(() =>
+	import("../../radiology/RadiologyReferralModal").then((m) => ({ default: m.RadiologyReferralModal })),
+);
+const DirectRvgCaptureModal = lazyWithRetry(() =>
+	import("../../radiology/DirectRvgCaptureModal").then((m) => ({ default: m.DirectRvgCaptureModal })),
+);
+const DicomViewerModal = lazyWithRetry(() =>
+	import("../../imaging/DicomViewerModal").then((m) => ({ default: m.DicomViewerModal })),
+);
+const HotFolderIntakeModal = lazyWithRetry(() =>
+	import("../../radiology/HotFolderIntakeModal").then((m) => ({ default: m.HotFolderIntakeModal })),
+);
+const CephalometricAnalysisModal = lazyWithRetry(() =>
+	import("../../radiology/CephalometricAnalysisModal").then((m) => ({ default: m.CephalometricAnalysisModal })),
+);
+const RadiologyReportStudioModal = lazyWithRetry(() =>
+	import("../../radiology/RadiologyReportStudioModal").then((m) => ({ default: m.RadiologyReportStudioModal })),
+);
+const CtSelectorModal = lazyWithRetry(() =>
+	import("../../radiology/CtSelectorModal").then((m) => ({ default: m.CtSelectorModal })),
+);
+const IntraoralScan3DViewerModal = lazyWithRetry(() =>
+	import("../../radiology/IntraoralScan3DViewerModal").then((m) => ({ default: m.IntraoralScan3DViewerModal })),
+);
+const RadiologyConsultationSplit = lazyWithRetry(() =>
+	import("../../radiology/RadiologyConsultationSplit").then((m) => ({ default: m.RadiologyConsultationSplit })),
+);
 import type { RadiologyFilmstripItem } from "../../radiology/filmstrip/filmstripTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -127,19 +149,21 @@ export function DiagnosticsModalsHost({
 	return (
 		<React.Suspense fallback={null}>
 			{/* Orthodontic Cephalometric Modal */}
-			<CephalometricAnalysisModal
-				isOpen={isCephModalOpen}
-				onClose={() => setIsCephModalOpen(false)}
-				patientId={visitPatientId ?? activePatient?.id}
-				patientName={visitPatientName ?? activePatient?.fullName}
-				onInsertToProtocol={(text) => {
-					if (onInsertToProtocol) {
-						onInsertToProtocol(text);
-					} else if (typeof ctx?.appendToTranscript === "function") {
-						ctx.appendToTranscript(`\n\n${text}`);
-					}
-				}}
-			/>
+			{isCephModalOpen && (
+				<CephalometricAnalysisModal
+					isOpen={isCephModalOpen}
+					onClose={() => setIsCephModalOpen(false)}
+					patientId={visitPatientId ?? activePatient?.id}
+					patientName={visitPatientName ?? activePatient?.fullName}
+					onInsertToProtocol={(text) => {
+						if (onInsertToProtocol) {
+							onInsertToProtocol(text);
+						} else if (typeof ctx?.appendToTranscript === "function") {
+							ctx.appendToTranscript(`\n\n${text}`);
+						}
+					}}
+				/>
+			)}
 
 			{/* Dental Radiology Referral Printable Modal */}
 			{isRadiologyModalOpen && (

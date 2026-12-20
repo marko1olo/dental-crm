@@ -7,9 +7,15 @@
  * и сплит-сравнения визиографических снимков (EzDent-i Dual View).
  */
 
-import React from "react";
-import { EndodonticStudioModal } from "../../../endo/EndodonticStudioModal";
-import { RadiologyConsultationSplit } from "../../../radiology/RadiologyConsultationSplit";
+import React, { Suspense } from "react";
+import { lazyWithRetry } from "../../../../lib/lazyWithRetry";
+
+const EndodonticStudioModal = lazyWithRetry(() =>
+	import("../../../endo/EndodonticStudioModal").then((m) => ({ default: m.EndodonticStudioModal })),
+);
+const RadiologyConsultationSplit = lazyWithRetry(() =>
+	import("../../../radiology/RadiologyConsultationSplit").then((m) => ({ default: m.RadiologyConsultationSplit })),
+);
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
 import { saveToothEndoProtocolApi } from "../../../../services/visitApi";
 import { showToast } from "../../../GlobalToast";
@@ -51,6 +57,7 @@ export const EndoAndImagingModals: React.FC<EndoAndImagingModalsProps> = ({
 		<>
 			{/* Endodontic Root Canal Log Modal */}
 			{effectiveActiveModal === "endo_canal" && endoModalToothNumber && (
+				<Suspense fallback={null}>
 				<EndodonticStudioModal
 					key={`${activePatient?.id || "visit"}-${endoModalToothNumber}`}
 					isOpen={isEndoModalOpen || effectiveActiveModal === "endo_canal"}
@@ -105,10 +112,12 @@ export const EndoAndImagingModals: React.FC<EndoAndImagingModalsProps> = ({
 						}
 					}}
 				/>
+				</Suspense>
 			)}
 
 			{/* Модальное окно сплит-сравнения визиографа (EzDent-i Dual View) */}
 			{isVisiographComparisonModalOpen && effectiveActiveModal === "visiograph_comparison" && (
+				<Suspense fallback={null}>
 				<RadiologyConsultationSplit
 					key={activePatient?.id || "visiograph_comparison"}
 					isOpen={Boolean(isVisiographComparisonModalOpen)}
@@ -126,6 +135,7 @@ export const EndoAndImagingModals: React.FC<EndoAndImagingModalsProps> = ({
 					patientAge={patientAge != null ? String(patientAge) : undefined}
 					onInsertProtocol={(note) => appendToEMKField("anamnesis", note)}
 				/>
+				</Suspense>
 			)}
 		</>
 	);

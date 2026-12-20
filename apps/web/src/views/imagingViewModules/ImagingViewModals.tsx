@@ -1,9 +1,12 @@
 import React, { Suspense } from "react";
 import { lazyWithRetry } from "../../lib/lazyWithRetry";
-import { CtSelectorModal } from "../../components/radiology/CtSelectorModal";
-import { DirectRvgCaptureModal } from "../../components/radiology/DirectRvgCaptureModal";
-import { ImagingAuxiliaryModals } from "../../components/imaging";
 import type { ImagingStudy } from "./imagingViewTypes";
+
+const ImagingAuxiliaryModals = lazyWithRetry(() =>
+	import("../../components/imaging/ImagingAuxiliaryModals").then((m) => ({
+		default: m.ImagingAuxiliaryModals,
+	})),
+);
 
 const readEntityId = (val: unknown): string | undefined =>
 	typeof val === "object" && val !== null && "id" in val && typeof val.id === "string"
@@ -13,6 +16,16 @@ const readEntityId = (val: unknown): string | undefined =>
 const CbctMprImplantStudioModal = lazyWithRetry(() =>
 	import("../../components/radiology/CbctMprImplantStudioModal.js").then((m) => ({
 		default: m.CbctMprImplantStudioModal,
+	})),
+);
+const DirectRvgCaptureModal = lazyWithRetry(() =>
+	import("../../components/radiology/DirectRvgCaptureModal.js").then((m) => ({
+		default: m.DirectRvgCaptureModal,
+	})),
+);
+const CtSelectorModal = lazyWithRetry(() =>
+	import("../../components/radiology/CtSelectorModal.js").then((m) => ({
+		default: m.CtSelectorModal,
 	})),
 );
 
@@ -58,29 +71,31 @@ export function ImagingViewModals(props: ImagingViewModalsProps) {
 	return (
 		<>
 			{isRvgCaptureOpen && (
-				<DirectRvgCaptureModal
-					key={activePatient?.id ?? "rvg-capture"}
-					isOpen={Boolean(isRvgCaptureOpen)}
-					onClose={() => setIsRvgCaptureOpen?.(false)}
-					patientId={activePatient?.id}
-					patientName={activePatient?.name ?? activePatient?.fullName}
-					patientCardNumber={activePatient?.cardNumber ?? activePatient?.medicalCardNumber}
-					initialToothFdi={rvgInitialTooth ?? undefined}
-					onSaveToEmr={(study) => {
-						const mapped: ImagingStudy = {
-							id: study.id,
-							...(study.patientId !== undefined ? { patientId: study.patientId } : {}),
-							kind: study.modality === "intraoral_rvg" ? "periapical" : "other",
-							title: study.anatomicalArea ? `Снимок RVG ${study.anatomicalArea}` : "Прицельный снимок RVG",
-							toothCode: study.teethFdi?.[0] ?? null,
-							previewUrl: study.imageUrl ?? null,
-							capturedAt: study.studyDate,
-							status: study.status,
-						};
-						onRvgSaveToEmr?.(mapped);
-						setIsRvgCaptureOpen?.(false);
-					}}
-				/>
+				<Suspense fallback={<div className="p-4 text-xs text-[var(--ink-muted)]">Загрузка модуля снимков...</div>}>
+					<DirectRvgCaptureModal
+						key={activePatient?.id ?? "rvg-capture"}
+						isOpen={Boolean(isRvgCaptureOpen)}
+						onClose={() => setIsRvgCaptureOpen?.(false)}
+						patientId={activePatient?.id}
+						patientName={activePatient?.name ?? activePatient?.fullName}
+						patientCardNumber={activePatient?.cardNumber ?? activePatient?.medicalCardNumber}
+						initialToothFdi={rvgInitialTooth ?? undefined}
+						onSaveToEmr={(study) => {
+							const mapped: ImagingStudy = {
+								id: study.id,
+								...(study.patientId !== undefined ? { patientId: study.patientId } : {}),
+								kind: study.modality === "intraoral_rvg" ? "periapical" : "other",
+								title: study.anatomicalArea ? `Снимок RVG ${study.anatomicalArea}` : "Прицельный снимок RVG",
+								toothCode: study.teethFdi?.[0] ?? null,
+								previewUrl: study.imageUrl ?? null,
+								capturedAt: study.studyDate,
+								status: study.status,
+							};
+							onRvgSaveToEmr?.(mapped);
+							setIsRvgCaptureOpen?.(false);
+						}}
+					/>
+				</Suspense>
 			)}
 
 			{isCbctStudioOpen && (
@@ -98,47 +113,53 @@ export function ImagingViewModals(props: ImagingViewModalsProps) {
 			)}
 
 			{isCtSelectorOpen && (
-				<CtSelectorModal
-					key={activePatient?.id ?? "ct-selector"}
-					isOpen={true}
-					onClose={() => setIsCtSelectorOpen(false)}
-					patientId={activePatient?.id}
-					patientName={activePatient?.name ?? activePatient?.fullName}
-					cardNumber={activePatient?.cardNumber ?? activePatient?.medicalCardNumber}
-					studies={activeImagingStudies}
-					onSelectStudy={(study) => {
-						const studyId = readEntityId(study);
-						if (studyId) setSelectedImagingStudyId?.(studyId);
-					}}
-					onOpenCbctStudio={(study, ids) => {
-						const studyId = readEntityId(study);
-						openPopoutStudio(studyId, ids);
-					}}
-					onImagesLoaded={(ids, meta) => {
-						const metaId = readEntityId(meta);
-						openPopoutStudio(metaId, ids);
-					}}
-				/>
+				<Suspense fallback={<div className="p-4 text-xs text-[var(--ink-muted)]">Загрузка архива КТ...</div>}>
+					<CtSelectorModal
+						key={activePatient?.id ?? "ct-selector"}
+						isOpen={true}
+						onClose={() => setIsCtSelectorOpen(false)}
+						patientId={activePatient?.id}
+						patientName={activePatient?.name ?? activePatient?.fullName}
+						cardNumber={activePatient?.cardNumber ?? activePatient?.medicalCardNumber}
+						studies={activeImagingStudies}
+						onSelectStudy={(study) => {
+							const studyId = readEntityId(study);
+							if (studyId) setSelectedImagingStudyId?.(studyId);
+						}}
+						onOpenCbctStudio={(study, ids) => {
+							const studyId = readEntityId(study);
+							openPopoutStudio(studyId, ids);
+						}}
+						onImagesLoaded={(ids, meta) => {
+							const metaId = readEntityId(meta);
+							openPopoutStudio(metaId, ids);
+						}}
+					/>
+				</Suspense>
 			)}
 
-			<ImagingAuxiliaryModals
-				isPanoramicWindowOpen={isPanoramicWindowOpen}
-				setIsPanoramicWindowOpen={setIsPanoramicWindowOpen}
-				isRadiologyModuleOpen={isRadiologyModuleOpen}
-				setIsRadiologyModuleOpen={setIsRadiologyModuleOpen}
-				isExportModalOpen={isExportModalOpen}
-				setIsExportModalOpen={setIsExportModalOpen}
-				isComparisonOpen={isComparisonOpen}
-				setIsComparisonOpen={setIsComparisonOpen}
-				activeImagingStudies={activeImagingStudies}
-				selectedImagingStudy={selectedImagingStudy}
-				activePatient={activePatient}
-				activeAppointment={activeAppointment}
-				authClinicName={authClinicName || undefined}
-				effectivePreviewUrl={effectivePreviewUrl || undefined}
-				selectedStudySummary={selectedStudySummary || undefined}
-				localImageIds={localImageIds}
-			/>
+			{(isPanoramicWindowOpen || isRadiologyModuleOpen || isExportModalOpen || isComparisonOpen) && (
+				<Suspense fallback={null}>
+					<ImagingAuxiliaryModals
+						isPanoramicWindowOpen={isPanoramicWindowOpen}
+						setIsPanoramicWindowOpen={setIsPanoramicWindowOpen}
+						isRadiologyModuleOpen={isRadiologyModuleOpen}
+						setIsRadiologyModuleOpen={setIsRadiologyModuleOpen}
+						isExportModalOpen={isExportModalOpen}
+						setIsExportModalOpen={setIsExportModalOpen}
+						isComparisonOpen={isComparisonOpen}
+						setIsComparisonOpen={setIsComparisonOpen}
+						activeImagingStudies={activeImagingStudies}
+						selectedImagingStudy={selectedImagingStudy}
+						activePatient={activePatient}
+						activeAppointment={activeAppointment}
+						authClinicName={authClinicName || undefined}
+						effectivePreviewUrl={effectivePreviewUrl || undefined}
+						selectedStudySummary={selectedStudySummary || undefined}
+						localImageIds={localImageIds}
+					/>
+				</Suspense>
+			)}
 		</>
 	);
 }

@@ -7,13 +7,26 @@ import React, { Suspense } from "react";
 import type { ImagingStudy as LocalImagingStudy } from "./types.js";
 import { convertImagingStudyToRadiologyStudy } from "../radiology/archive/radiologyStudyAdapter.js";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
-import { RadiologyModule } from "../radiology/RadiologyModule.js";
-import { ImagingExportModal } from "./ImagingExportModal.js";
-import { RadiologyConsultationSplit } from "../radiology/RadiologyConsultationSplit.js";
+
+const ImagingExportModal = lazyWithRetry(() =>
+	import("./ImagingExportModal.js").then((m) => ({
+		default: m.ImagingExportModal,
+	})),
+);
 
 const CbctMprImplantStudioModal = lazyWithRetry(() =>
 	import("../radiology/CbctMprImplantStudioModal.js").then((m) => ({
 		default: m.CbctMprImplantStudioModal,
+	})),
+);
+const RadiologyModule = lazyWithRetry(() =>
+	import("../radiology/RadiologyModule.js").then((m) => ({
+		default: m.RadiologyModule,
+	})),
+);
+const RadiologyConsultationSplit = lazyWithRetry(() =>
+	import("../radiology/RadiologyConsultationSplit.js").then((m) => ({
+		default: m.RadiologyConsultationSplit,
 	})),
 );
 
@@ -84,54 +97,64 @@ export function ImagingAuxiliaryModals({
 						className="w-full max-w-7xl h-dvh sm:h-[92vh] overflow-hidden rounded-none sm:rounded-2xl bg-[var(--paper)] border-0 sm:border border-[var(--line)] shadow-2xl flex flex-col"
 						onClick={(e) => e.stopPropagation()}
 					>
-						<RadiologyModule
-							key={activePatient?.id ?? "radiology-module"}
-							patient={activePatient ? {
-								id: activePatient.id ?? null,
-								fullName: activePatient.fullName || activePatient.name || null,
-								birthDate: activePatient.birthDate ?? null,
-								gender: activePatient.gender ?? null,
-								phone: activePatient.phone ?? null,
-								cardNumber: activePatient.cardNumber ?? null,
-								medicalCardNumber: activePatient.medicalCardNumber ?? null,
-							} : null}
-							doctorName={activeAppointment?.doctorName ?? null}
-							clinicName={authClinicName || "ООО «ДЕНТЕ»"}
-							onClose={() => setIsRadiologyModuleOpen(false)}
-						/>
+						<Suspense fallback={<div className="p-6 text-sm text-[var(--ink-muted)]">Открытие рентген-кабинета...</div>}>
+							<RadiologyModule
+								key={activePatient?.id ?? "radiology-module"}
+								patient={activePatient ? {
+									id: activePatient.id ?? null,
+									fullName: activePatient.fullName || activePatient.name || null,
+									birthDate: activePatient.birthDate ?? null,
+									gender: activePatient.gender ?? null,
+									phone: activePatient.phone ?? null,
+									cardNumber: activePatient.cardNumber ?? null,
+									medicalCardNumber: activePatient.medicalCardNumber ?? null,
+								} : null}
+								doctorName={activeAppointment?.doctorName ?? null}
+								clinicName={authClinicName || "ООО «ДЕНТЕ»"}
+								onClose={() => setIsRadiologyModuleOpen(false)}
+							/>
+						</Suspense>
 					</div>
 				</div>
 			)}
 
-			<ImagingExportModal
-				key={selectedImagingStudy?.id ?? activePatient?.id ?? "imaging-export"}
-				isOpen={isExportModalOpen}
-				onClose={() => setIsExportModalOpen(false)}
-				study={selectedImagingStudy}
-				patient={activePatient ? {
-					fullName: activePatient.fullName || activePatient.name || undefined,
-					name: activePatient.name || undefined,
-					birthDate: activePatient.birthDate || undefined,
-					medicalCardNumber: activePatient.medicalCardNumber || undefined,
-					cardNumber: activePatient.cardNumber || undefined,
-					phone: activePatient.phone || undefined,
-				} : undefined}
-				doctorName={activeAppointment?.doctorName ?? undefined}
-				clinicName={authClinicName}
-				previewUrl={effectivePreviewUrl}
-				reportSummary={selectedStudySummary ?? null}
-			/>
+			{isExportModalOpen && (
+				<Suspense fallback={null}>
+					<ImagingExportModal
+						key={selectedImagingStudy?.id ?? activePatient?.id ?? "imaging-export"}
+						isOpen={isExportModalOpen}
+						onClose={() => setIsExportModalOpen(false)}
+						study={selectedImagingStudy}
+						patient={activePatient ? {
+							fullName: activePatient.fullName || activePatient.name || undefined,
+							name: activePatient.name || undefined,
+							birthDate: activePatient.birthDate || undefined,
+							medicalCardNumber: activePatient.medicalCardNumber || undefined,
+							cardNumber: activePatient.cardNumber || undefined,
+							phone: activePatient.phone || undefined,
+						} : undefined}
+						doctorName={activeAppointment?.doctorName ?? undefined}
+						clinicName={authClinicName}
+						previewUrl={effectivePreviewUrl}
+						reportSummary={selectedStudySummary ?? null}
+					/>
+				</Suspense>
+			)}
 
-			<RadiologyConsultationSplit
-				key={selectedImagingStudy?.id ?? activePatient?.id ?? "consultation-split"}
-				isOpen={Boolean(isComparisonOpen)}
-				asModal={true}
-				onClose={() => setIsComparisonOpen?.(false)}
-				patientName={activePatient?.fullName || activePatient?.name || undefined}
-				patientCardNumber={activePatient?.cardNumber || activePatient?.medicalCardNumber || undefined}
-				currentStudy={selectedImagingStudy ? convertImagingStudyToRadiologyStudy(selectedImagingStudy) : undefined}
-				historyStudies={activeImagingStudies ? activeImagingStudies.map((s) => convertImagingStudyToRadiologyStudy(s)) : undefined}
-			/>
+			{isComparisonOpen && (
+				<Suspense fallback={<div className="p-4 text-xs text-[var(--ink-muted)]">Загрузка сравнения снимков...</div>}>
+					<RadiologyConsultationSplit
+						key={selectedImagingStudy?.id ?? activePatient?.id ?? "consultation-split"}
+						isOpen={true}
+						asModal={true}
+						onClose={() => setIsComparisonOpen?.(false)}
+						patientName={activePatient?.fullName || activePatient?.name || undefined}
+						patientCardNumber={activePatient?.cardNumber || activePatient?.medicalCardNumber || undefined}
+						currentStudy={selectedImagingStudy ? convertImagingStudyToRadiologyStudy(selectedImagingStudy) : undefined}
+						historyStudies={activeImagingStudies ? activeImagingStudies.map((s) => convertImagingStudyToRadiologyStudy(s)) : undefined}
+					/>
+				</Suspense>
+			)}
 		</>
 	);
 }
