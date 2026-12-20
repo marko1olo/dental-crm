@@ -82,7 +82,7 @@ export function buildCdaParticipantsXml(data: CdaExportData, ctx: CdaParticipant
 		<time value="${ctx.effectiveTime}"/>
 		<signatureCode code="S"/>
 		<assignedEntity>
-			<id root="${EGISZ_STANDARD_OIDS.SNILS}" extension="${escapeXml(normalizeSnils(data.doctorSnils || "00000000000"))}"/>
+			${data.doctorSnils ? `<id root="${EGISZ_STANDARD_OIDS.SNILS}" extension="${escapeXml(normalizeSnils(data.doctorSnils))}"/>` : `<id nullFlavor="NI"/>`}
 			<code code="15" codeSystem="${EGISZ_STANDARD_OIDS.MEDICAL_POSITIONS}" codeSystemName="Должности медработников" displayName="Главный врач"/>
 			<assignedPerson>
 				<name>

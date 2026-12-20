@@ -1,4 +1,5 @@
 import { generateUuidV7, type GeneralCleaningLog } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useMemo, useState } from "react";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
@@ -7,9 +8,12 @@ import { showToast } from "../GlobalToast.js";
 export function useGeneralCleaningScheduleState(
 	logs: readonly GeneralCleaningLog[],
 	onScheduleUpdated?: () => void,
+	clinicTimezone?: string | null,
 ) {
-	const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
-	const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth());
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const [selectedYear, setSelectedYear] = useState(() => Number.parseInt(getClinicTodayYmd(resolvedTz).slice(0, 4), 10));
+	const [selectedMonth, setSelectedMonth] = useState(() => Number.parseInt(getClinicTodayYmd(resolvedTz).slice(5, 7), 10) - 1);
 	const [isAutopilotLoading, setIsAutopilotLoading] = useState(false);
 	const [roomFilter, setRoomFilter] = useState<string>("all");
 

@@ -1,6 +1,11 @@
 /**
- * remdDefaultPresets.ts — Statutory Dental Presets for Clinic, Doctor & Patient
+ * remdDefaultPresets.ts — Demo/Test Dental Presets for Clinic, Doctor & Patient.
+ * Must only be used behind isDemoShowcaseMode() or in tests.
  */
+
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+
+const DEMO_YEAR = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE).slice(0, 4);
 
 export const DEFAULT_EGISZ_CLINIC_PRESET = {
 	clinicName: 'ООО "Стоматологический Центр ДЕНТЕ Премиум"',
@@ -26,7 +31,7 @@ export const DEFAULT_EGISZ_DOCTOR_PRESET = {
 
 export const SAMPLE_043U_PATIENT_PRESET = {
 	patientId: "PAT-043-8942",
-	cardNumber: "043-2026/184",
+	cardNumber: `043-${DEMO_YEAR}/184`,
 	patientFullName: "Соколова Анна Владимировна",
 	patientSnils: "112-233-445 95",
 	patientBirthDate: "1988-06-14",

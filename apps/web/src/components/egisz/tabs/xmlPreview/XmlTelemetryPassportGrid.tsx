@@ -40,23 +40,23 @@ export const XmlTelemetryPassportGrid: React.FC<XmlTelemetryPassportGridProps> =
 			>
 				<div style={{ padding: "0.6rem 0.75rem", borderRadius: "8px", background: "var(--paper)", border: "1px solid var(--line)" }}>
 					<span style={{ color: "var(--muted)", fontSize: "0.75rem", display: "block" }}>Пациент</span>
-					<strong style={{ color: "var(--ink)" }}>{patient?.patientFullName || "Смирнов Алексей Викторович"}</strong>
+					<strong style={{ color: "var(--ink)" }}>{patient?.patientFullName || "Пациент не указан"}</strong>
 					<span style={{ display: "block", color: "var(--muted)", fontSize: "0.75rem" }}>
 						СНИЛС: {patient?.patientSnils || "—"}
 					</span>
 				</div>
 				<div style={{ padding: "0.6rem 0.75rem", borderRadius: "8px", background: "var(--paper)", border: "1px solid var(--line)" }}>
 					<span style={{ color: "var(--muted)", fontSize: "0.75rem", display: "block" }}>Врач</span>
-					<strong style={{ color: "var(--ink)" }}>{doctor?.doctorFullName || "Иванов Сергей Владимирович"}</strong>
+					<strong style={{ color: "var(--ink)" }}>{doctor?.doctorFullName || "Врач не указан"}</strong>
 					<span style={{ display: "block", color: "var(--muted)", fontSize: "0.75rem" }}>
-						{doctor?.doctorPosition || "Врач-стоматолог-терапевт"}
+						{doctor?.doctorPosition || "—"}
 					</span>
 				</div>
 				<div style={{ padding: "0.6rem 0.75rem", borderRadius: "8px", background: "var(--paper)", border: "1px solid var(--line)" }}>
 					<span style={{ color: "var(--muted)", fontSize: "0.75rem", display: "block" }}>Медицинская организация</span>
-					<strong style={{ color: "var(--ink)" }}>{clinic?.clinicName || "ООО «ДЕНТЕ КЛИНИК»"}</strong>
+					<strong style={{ color: "var(--ink)" }}>{clinic?.clinicName || "Организация не указана"}</strong>
 					<span style={{ display: "block", color: "var(--muted)", fontSize: "0.75rem" }}>
-						ОГРН: {clinic?.clinicOgrn || "1157746123457"}
+						ОГРН: {clinic?.clinicOgrn || "—"}
 					</span>
 				</div>
 			</div>

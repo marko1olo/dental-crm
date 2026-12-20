@@ -310,7 +310,7 @@ export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown)
 	let doctorSignature: GostSignatureInfo | undefined = parseGostSignature(item.doctorSignature);
 	if (!doctorSignature && item.doctorSignaturePkcs7) {
 		doctorSignature = {
-			signatureBase64: String(item.doctorSignaturePkcs7), certificateSerialNumber: String(item.doctorCertSerial || "00E4A28B12345678"),
+			signatureBase64: String(item.doctorSignaturePkcs7), certificateSerialNumber: String(item.doctorCertSerial || ""),
 			certificateSubject: String(item.doctorCertSubject || doctorName), signedAt: String(item.doctorSignedAt || new Date().toISOString()),
 			algorithmOid: "1.2.643.7.1.1.1.1", digestAlgorithmOid: "1.2.643.7.1.1.2.2",
 		};
@@ -342,10 +342,10 @@ export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown)
 			specialty: String(rawDoctor.specialty || "Стоматология терапевтическая"),
 		},
 		clinic: {
-			name: String(rawClinic.name || clinicObj.clinicName || "Стоматологический Центр ДЕНТЕ"),
-			oid: String(rawClinic.oid || clinicObj.clinicOid || "1.2.643.5.1.13.13.12.2.77.10425"),
-			ogrn: String(rawClinic.ogrn || clinicObj.clinicOgrn || "1157746123457"),
-			inn: String(rawClinic.inn || clinicObj.clinicInn || "7701234560"),
+			name: String(rawClinic.name || clinicObj.clinicName || ""),
+			oid: String(rawClinic.oid || clinicObj.clinicOid || ""),
+			ogrn: String(rawClinic.ogrn || clinicObj.clinicOgrn || ""),
+			inn: String(rawClinic.inn || clinicObj.clinicInn || ""),
 		},
 		status, doctorSignature, moSignature, clinicSignature: moSignature,
 		cdaPayload: parseCdaPayload(item.cdaPayload),

@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { AlertCircle } from "lucide-react";
 import { showToast } from "../GlobalToast";
 import { DenteSelect } from "../ui";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { DentePrintEngine } from "../print/DentePrintEngine";
 import { generateEgiszXmlFilename, generateFnsTaxXmlFilename, validateXmlStructure } from "./egiszRemdEngine";
 import type { RemdDocumentRecord } from "./egiszJournalData";
@@ -125,7 +126,15 @@ export const EgiszRemdHubModal: React.FC<EgiszRemdHubModalProps> = ({
 					onBatchSendShift={ctrl.handleBatchSendShift} onSendToRegistry={ctrl.handleSendToRegistry}
 					onQueueDeferred={ctrl.handleQueueDeferred} onPrint={handlePrint} onDownloadXml={handleDownloadXml}
 					onValidateCdaXml={handleValidateCdaXml} onExportCurrentPackageZip={handleExportCurrentPackageZip}
-					onCopyXml={() => { navigator.clipboard.writeText(state.generatedXml); showToast("Канонический XML скопирован", "success"); }}
+					onCopyXml={() => {
+						void copyToClinicClipboard(state.generatedXml).then((ok) => {
+							if (ok) {
+								showToast("Канонический XML скопирован", "success");
+							} else {
+								showToast("Не удалось скопировать XML. Выделите текст вручную.", "error");
+							}
+						});
+					}}
 				/>
 				<EgiszRemdModalFooter
 					activeDocType={ctrl.activeDocType} isSending={ctrl.isSending} onPrint={handlePrint}

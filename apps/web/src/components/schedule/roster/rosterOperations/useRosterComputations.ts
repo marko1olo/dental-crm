@@ -3,6 +3,7 @@
  */
 
 import { useMemo } from "react";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { MEDICAL_STAFF_ROLES, RUSSIAN_PRODUCTION_CALENDAR_2026, type StaffMember } from "../doctorShiftRosterPresets";
 import { calculateStaffRosterStats, detectRosterConflicts, type DoctorShift } from "../doctorShiftRosterEngine";
 import type { T13RowData } from "../doctorMatrix/types";
@@ -23,13 +24,20 @@ interface UseRosterComputationsParams {
 		| undefined;
 	weekStartDateIso: string;
 	weekEndDateIso: string;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | number | undefined;
 }
 
 export function useRosterComputations({
-	shifts, staffList, appointments, weekStartDateIso, weekEndDateIso,
+	shifts, staffList, appointments, weekStartDateIso, weekEndDateIso, clinicTimezone, referenceDate,
 }: UseRosterComputationsParams) {
-	const selectedYear = Number.parseInt(weekStartDateIso.substring(0, 4), 10) || 2026;
-	const selectedMonth = Number.parseInt(weekStartDateIso.substring(5, 7), 10) || 8;
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const todayParts = getClinicTodayYmd(resolvedTz, referenceDate).split("-");
+	const fallbackYear = Number.parseInt(todayParts[0] ?? "", 10);
+	const fallbackMonth = Number.parseInt(todayParts[1] ?? "", 10);
+	const selectedYear = Number.parseInt(weekStartDateIso.substring(0, 4), 10) || fallbackYear;
+	const selectedMonth = Number.parseInt(weekStartDateIso.substring(5, 7), 10) || fallbackMonth;
 	const monthNormObj = RUSSIAN_PRODUCTION_CALENDAR_2026[selectedMonth];
 
 	const conflicts = useMemo(() => {

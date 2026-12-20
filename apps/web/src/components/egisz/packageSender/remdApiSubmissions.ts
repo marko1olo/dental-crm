@@ -30,11 +30,14 @@ export async function submitCdaPackageToRemd({
 	const cleanPatientSnils = (semdPayload.patient.patientSnils || "").replace(/\D/g, "");
 	const docUuidRaw = semdPayload.documentUuid?.replace(/^urn:uuid:/, "") || "";
 	const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(docUuidRaw);
-	const effectiveVisitId = isUuid
-		? docUuidRaw
-		: (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-			? crypto.randomUUID()
-			: "00000000-0000-4000-8000-000000000001");
+	let effectiveVisitId: string;
+	if (isUuid) {
+		effectiveVisitId = docUuidRaw;
+	} else if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+		effectiveVisitId = crypto.randomUUID();
+	} else {
+		throw new Error("Не указан идентификатор документа для отправки в ЕГИСЗ. Откройте документ из карты приёма и повторите попытку.");
+	}
 	const sigEntry = (sig: typeof doctorSig) => sig ? {
 		signatureBase64: sig.signatureBase64,
 		certificateSerialNumber: sig.certificateSerialNumber,

@@ -1,7 +1,24 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { Calendar, Sparkles } from "lucide-react";
 import type React from "react";
 import { DenteButton, DenteCard, DenteSelect } from "../ui/index.js";
 import { MONTH_NAMES_RU } from "./cleaningScheduleTypes";
+
+export function buildCleaningYearOptions(
+	clinicTimezone?: string | null,
+	selectedYear?: number,
+	now: Date | string | number = new Date(),
+): readonly number[] {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const currentYear = Number.parseInt(getClinicTodayYmd(resolvedTz, now).slice(0, 4), 10);
+	const years = [currentYear - 1, currentYear, currentYear + 1];
+	if (typeof selectedYear === "number" && Number.isInteger(selectedYear) && !years.includes(selectedYear)) {
+		years.push(selectedYear);
+		years.sort((a, b) => a - b);
+	}
+	return years;
+}
 
 export interface GeneralCleaningScheduleTopBarProps {
 	readonly selectedMonth: number;
@@ -12,12 +29,16 @@ export interface GeneralCleaningScheduleTopBarProps {
 	readonly setRoomFilter: (r: string) => void;
 	readonly isAutopilotLoading: boolean;
 	readonly onGenerateMonthlySchedule: () => void;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 export const GeneralCleaningScheduleTopBar: React.FC<GeneralCleaningScheduleTopBarProps> = ({
 	selectedMonth, setSelectedMonth, selectedYear, setSelectedYear,
 	roomFilter, setRoomFilter, isAutopilotLoading, onGenerateMonthlySchedule,
+	clinicTimezone, referenceDate,
 }) => {
+	const yearOptions = buildCleaningYearOptions(clinicTimezone, selectedYear, referenceDate);
 	return (
 		<DenteCard padding="sm" className="flex justify-between items-center flex-wrap gap-3 bg-[var(--paper-soft)]">
 			<div className="flex items-center gap-2.5 flex-wrap">
@@ -39,7 +60,7 @@ export const GeneralCleaningScheduleTopBar: React.FC<GeneralCleaningScheduleTopB
 					value={String(selectedYear)}
 					onChange={(val) => setSelectedYear(Number(val))}
 					className="w-28"
-					options={[2025, 2026, 2027].map((yr) => ({ value: String(yr), label: `${yr} г.` }))}
+					options={yearOptions.map((yr) => ({ value: String(yr), label: `${yr} г.` }))}
 				/>
 
 				<DenteSelect

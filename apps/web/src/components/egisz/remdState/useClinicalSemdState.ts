@@ -21,6 +21,22 @@ import {
 	runEgisz043uPreflight,
 } from "../egiszRemdEngine";
 
+const EMPTY_EGISZ_CLINIC: EgiszClinicInfo = {
+	clinicName: "",
+	clinicOid: "",
+	clinicOgrn: "",
+	clinicInn: "",
+	clinicAddress: "",
+	clinicPhone: "",
+};
+
+const EMPTY_EGISZ_DOCTOR: EgiszDoctorInfo = {
+	doctorFullName: "",
+	doctorSnils: "",
+	doctorPosition: "",
+	doctorPositionCode: "",
+};
+
 const EMPTY_EGISZ_PATIENT: EgiszPatientInfo = {
 	patientId: "",
 	cardNumber: "",
@@ -43,10 +59,12 @@ export function useClinicalSemdState(
 	initialVisitId?: string,
 ) {
 	const isDemo = isDemoShowcaseMode();
+	const defaultClinic: EgiszClinicInfo = isDemo ? DEFAULT_EGISZ_CLINIC_PRESET : EMPTY_EGISZ_CLINIC;
+	const defaultDoctor: EgiszDoctorInfo = isDemo ? DEFAULT_EGISZ_DOCTOR_PRESET : EMPTY_EGISZ_DOCTOR;
 	const defaultPatient: EgiszPatientInfo = isDemo ? SAMPLE_043U_PATIENT_PRESET : EMPTY_EGISZ_PATIENT;
 	const [semdDocCode, setSemdDocCode] = useState<EgiszDentalSemdCode>(resolveInitialSemdCode(effectivePayload?.docTypeCode));
-	const [clinic] = useState<EgiszClinicInfo>(effectivePayload?.clinic || DEFAULT_EGISZ_CLINIC_PRESET);
-	const [doctor, setDoctor] = useState<EgiszDoctorInfo>(effectivePayload?.doctor || DEFAULT_EGISZ_DOCTOR_PRESET);
+	const [clinic] = useState<EgiszClinicInfo>(effectivePayload?.clinic || defaultClinic);
+	const [doctor, setDoctor] = useState<EgiszDoctorInfo>(effectivePayload?.doctor || defaultDoctor);
 	const [patient, setPatient] = useState<EgiszPatientInfo>(effectivePayload?.patient || defaultPatient);
 
 	const [complaints, setComplaints] = useState<string>(effectivePayload?.complaints || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.complaints : ""));
@@ -76,7 +94,7 @@ export function useClinicalSemdState(
 		}
 		return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
 			? crypto.randomUUID()
-			: "00000000-0000-4000-8000-000000000001";
+			: "";
 	}, [effectivePayload]);
 
 	const semdPayload: EgiszDentalCdaPayload = useMemo(() => ({

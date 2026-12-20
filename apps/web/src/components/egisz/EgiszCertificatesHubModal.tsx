@@ -8,6 +8,7 @@ import { generateFnsTaxCertificatePrintHtml, generateMedicalRecordExtractPrintHt
 import { SAMPLE_FNS_TAX_1151156_PRESET } from "./sampleFnsTaxPreset";
 import type { FnsTaxPaymentItem } from "./cdaR2/fnsTaxTypes";
 import { formatKopecksRu } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { TaxDeductionCertificateModal } from "../documents/DocumentsStudioModal";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import { useAppStore } from "../../store/appStore";
@@ -23,12 +24,38 @@ function formatPaymentDateRu(raw: string | Date): string {
 	return parsed.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+export function resolveClinicCurrentYear(
+	clinicTimezone?: string | null,
+	now: Date | string | number = new Date(),
+): number {
+	const candidate = clinicTimezone?.trim();
+	const resolvedTz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	return Number.parseInt(getClinicTodayYmd(resolvedTz, now).slice(0, 4), 10);
+}
+
+export function buildTaxYearOptions(
+	clinicTimezone?: string | null,
+	selectedYear?: number,
+	now: Date | string | number = new Date(),
+	count = 4,
+): readonly number[] {
+	const currentYear = resolveClinicCurrentYear(clinicTimezone, now);
+	const years = Array.from({ length: count }, (_, idx) => currentYear - idx);
+	if (typeof selectedYear === "number" && Number.isInteger(selectedYear) && !years.includes(selectedYear)) {
+		years.push(selectedYear);
+		years.sort((a, b) => b - a);
+	}
+	return years;
+}
+
 export interface TaxDeductionCertificateDrawerProps {
 	readonly patientName: string;
 	readonly patientInn?: string | undefined;
 	readonly payments?: readonly FnsTaxPaymentItem[] | undefined;
 	readonly defaultYear?: number | undefined;
 	readonly selectedYear?: number | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 	readonly onSelectYear?: ((year: number) => void) | undefined;
 	readonly hideInlineActions?: boolean | undefined;
 	readonly onOpenFullForm?: (() => void) | undefined;
@@ -40,19 +67,22 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 	patientName,
 	patientInn = "",
 	payments,
-	defaultYear = 2026,
+	defaultYear,
 	selectedYear: controlledYear,
+	clinicTimezone,
+	referenceDate,
 	onSelectYear,
 	hideInlineActions = false,
 	onOpenFullForm,
 	onPrintCertificate,
 }) => {
-	const [internalYear, setInternalYear] = useState<number>(defaultYear);
+	const currentYear = resolveClinicCurrentYear(clinicTimezone, referenceDate);
+	const [internalYear, setInternalYear] = useState<number>(defaultYear ?? currentYear);
 	const selectedYear = controlledYear ?? internalYear;
 	const setSelectedYear = onSelectYear ?? setInternalYear;
 	const [relationshipCode, setRelationshipCode] = useState<string>("1");
 	const [isFullModalOpen, setIsFullModalOpen] = useState(false);
-	const years = [2026, 2025, 2024, 2023] as const;
+	const years = buildTaxYearOptions(clinicTimezone, selectedYear, referenceDate);
 
 	const effectivePayments = payments ?? (isDemoShowcaseMode() ? SAMPLE_FNS_TAX_1151156_PRESET.payments : []);
 	const totalKopecks = effectivePayments.reduce((sum, p) => sum + (p.amountKopecks || 0), 0);
@@ -177,6 +207,7 @@ export interface EgiszCertificatesHubModalProps {
 	readonly clinicName?: string | undefined;
 	readonly clinicInn?: string | undefined;
 	readonly clinicOgrn?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly signerName?: string | undefined;
 	readonly payments?: readonly FnsTaxPaymentItem[] | undefined;
 	readonly records?: readonly RemdDocumentRecord[] | undefined;
@@ -192,16 +223,24 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 	clinicName: directClinicName,
 	clinicInn: directClinicInn,
 	clinicOgrn: directClinicOgrn,
+	clinicTimezone: directClinicTimezone,
 	signerName: directSignerName,
 	payments,
 	records,
 	onRetryRecord,
 }) => {
-	const [activeSection, setActiveSection] = useState<EgiszHubSection>(initialSection);
-	const [selectedTaxYear, setSelectedTaxYear] = useState<number>(2026);
 	const clinicProfileDraft = useAppStore((s) => s.clinicProfileDraft);
 	const clinicSettings = useAppStore((s) => s.dashboard?.clinicSettings);
 	const activeDoctorName = useAppStore((s) => s.activeDoctorName);
+	const resolvedClinicTimezone =
+		directClinicTimezone?.trim() ||
+		readOptionalStringProp(clinicSettings, "timezone") ||
+		readOptionalStringProp(clinicSettings, "clinicTimezone") ||
+		DEFAULT_CLINIC_TIMEZONE;
+	const [activeSection, setActiveSection] = useState<EgiszHubSection>(initialSection);
+	const [selectedTaxYear, setSelectedTaxYear] = useState<number>(() =>
+		resolveClinicCurrentYear(resolvedClinicTimezone),
+	);
 	if (!isOpen) return null;
 
 	const isDemo = isDemoShowcaseMode();
@@ -363,6 +402,7 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 							patientInn={patientInn}
 							payments={effectivePayments}
 							selectedYear={selectedTaxYear}
+							clinicTimezone={resolvedClinicTimezone}
 							onSelectYear={setSelectedTaxYear}
 							hideInlineActions={true}
 							onOpenFullForm={handleOpenFullTaxForm}

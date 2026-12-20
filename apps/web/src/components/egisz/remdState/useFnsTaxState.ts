@@ -5,6 +5,7 @@
 
 import { useMemo, useState } from "react";
 import { parseRublesToKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import {
 	SAMPLE_FNS_TAX_1151156_PRESET,
@@ -25,10 +26,14 @@ export function useFnsTaxState(
 	doctor: EgiszDoctorInfo,
 	doctorSig?: GostSignatureInfo,
 	moSig?: GostSignatureInfo,
+	clinicTimezone?: string | null,
 ) {
 	const isDemo = isDemoShowcaseMode();
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const currentClinicYear = Number.parseInt(getClinicTodayYmd(resolvedTz).slice(0, 4), 10);
 	const [taxDocNumber, setTaxDocNumber] = useState<string>(initialFnsPayload?.documentNumber || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.documentNumber : ""));
-	const [taxYear, setTaxYear] = useState<number>(initialFnsPayload?.taxYear || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxYear : new Date().getFullYear()));
+	const [taxYear, setTaxYear] = useState<number>(initialFnsPayload?.taxYear || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxYear : currentClinicYear));
 	const [taxpayerName, setTaxpayerName] = useState<string>(initialFnsPayload?.taxpayer?.fullName || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxpayer.fullName : ""));
 	const [taxpayerInn, setTaxpayerInn] = useState<string>(initialFnsPayload?.taxpayer?.inn || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxpayer.inn || "" : ""));
 	const [taxpayerSnils, setTaxpayerSnils] = useState<string>(initialFnsPayload?.taxpayer?.snils || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxpayer.snils || "" : ""));
@@ -85,7 +90,7 @@ export function useFnsTaxState(
 			checks,
 		};
 	}, [fnsPayload]);
-	const handleAddTaxPayment = () => setTaxPayments((prev) => [...prev, { id: `PAY-${Date.now()}`, date: new Date().toISOString().slice(0, 10), serviceCode: "1", serviceDescription: "Терапевтический прием и лечение зуба", amountKopecks: 1000000 }]);
+	const handleAddTaxPayment = () => setTaxPayments((prev) => [...prev, { id: `PAY-${Date.now()}`, date: getClinicTodayYmd(resolvedTz), serviceCode: "1", serviceDescription: "Терапевтический прием и лечение зуба", amountKopecks: 1000000 }]);
 	const handleRemoveTaxPayment = (index: number) => setTaxPayments((prev) => prev.filter((_, i) => i !== index));
 	const handleUpdateTaxPaymentAmount = (index: number, rublesStr: string) => {
 		const kops = parseRublesToKopecks(rublesStr);

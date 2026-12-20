@@ -3,6 +3,7 @@
  */
 
 import React from "react";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { DenteInput } from "../../../ui";
 
 export interface FnsTaxMetaSectionProps {
@@ -12,6 +13,8 @@ export interface FnsTaxMetaSectionProps {
 	readonly onTaxYearChange: (val: number) => void;
 	readonly taxSignerName: string;
 	readonly onTaxSignerNameChange: (val: string) => void;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 export const FnsTaxMetaSection: React.FC<FnsTaxMetaSectionProps> = ({
@@ -21,7 +24,13 @@ export const FnsTaxMetaSection: React.FC<FnsTaxMetaSectionProps> = ({
 	onTaxYearChange,
 	taxSignerName,
 	onTaxSignerNameChange,
+	clinicTimezone,
+	referenceDate,
 }) => {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const fallbackYear = Number.parseInt(getClinicTodayYmd(resolvedTz, referenceDate).slice(0, 4), 10);
+
 	return (
 		<div className="egisz-fns-meta-grid">
 			<DenteInput
@@ -35,7 +44,7 @@ export const FnsTaxMetaSection: React.FC<FnsTaxMetaSectionProps> = ({
 				label="Налоговый период (год)"
 				type="number"
 				value={taxYear}
-				onChange={(e) => onTaxYearChange(Number(e.target.value) || 2026)}
+				onChange={(e) => onTaxYearChange(Number.parseInt(e.target.value, 10) || fallbackYear)}
 			/>
 
 			<DenteInput
