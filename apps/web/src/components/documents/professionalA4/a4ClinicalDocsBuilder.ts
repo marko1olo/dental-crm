@@ -3,6 +3,7 @@ import type {
 	A4DocumentMedicalCardData,
 	A4DocumentPersonalDataConsentData,
 } from "@dental/shared";
+import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import type {
 	buildA4ClinicRequisites,
 	buildA4PatientRequisites,
@@ -79,7 +80,7 @@ export function buildA4ConsentData(
 	customConsentData?: Partial<A4DocumentInformedConsentData>,
 ): A4DocumentInformedConsentData {
 	return {
-		consentNumber: `ИДС-${new Date().getFullYear()}/${(pt.cardNumber ?? "").replace(/\D/g, "") || "____"}`,
+		consentNumber: `ИДС-${getCurrentClinicTaxYear()}/${(pt.cardNumber ?? "").replace(/\D/g, "") || "____"}`,
 		consentDate: todayRu,
 		clinic: cl,
 		patient: pt,
@@ -103,7 +104,7 @@ export function buildA4PersonalDataConsent(
 	customPersonalDataConsent?: Partial<A4DocumentPersonalDataConsentData>,
 ): A4DocumentPersonalDataConsentData {
 	return {
-		consentNumber: `ПД-${new Date().getFullYear()}/${(pt.cardNumber ?? "").replace(/\D/g, "") || "____"}`,
+		consentNumber: `ПД-${getCurrentClinicTaxYear()}/${(pt.cardNumber ?? "").replace(/\D/g, "") || "____"}`,
 		consentDate: todayRu,
 		clinic: cl,
 		patient: pt,

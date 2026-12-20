@@ -1,4 +1,5 @@
 import type { A4DocumentContractData, GeneratedDocument } from "@dental/shared";
+import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import type {
 	buildA4ClinicRequisites,
 	buildA4PatientRequisites,
@@ -37,7 +38,7 @@ export function buildA4ContractData(
 		patient: pt,
 		contractNumber:
 			liveDocNum ||
-			`Д-${new Date().getFullYear()}/${(pt.cardNumber ?? "").replace(/\D/g, "") || "____"}`,
+			`Д-${getCurrentClinicTaxYear()}/${(pt.cardNumber ?? "").replace(/\D/g, "") || "____"}`,
 		contractDate: todayRu,
 		estimatedTotalRub:
 			customContractData?.estimatedTotalRub || liveAmount || 18500,

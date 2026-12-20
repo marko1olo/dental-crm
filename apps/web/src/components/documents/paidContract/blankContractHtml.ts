@@ -16,10 +16,11 @@ export function generateBlankContractFallbackHtml(
 	const clinicOgrn = options?.clinicOgrn?.trim() || "_____________";
 	const clinicKpp = options?.clinicKpp?.trim() || "_________";
 	const clinicPhone = options?.clinicPhone?.trim() || "________________________";
-	const clinicWebsite = options?.clinicWebsite?.trim() || "www.стоматология.рф";
-	const licNum = options?.medicalLicenseNumber?.trim() || "ЛО41-01137-77/00368421";
-	const licDate = options?.medicalLicenseDate?.trim() || "12.10.2021";
-	const licIssuer = options?.medicalLicenseIssuer?.trim() || "Департамент здравоохранения города Москвы";
+	const clinicWebsite = options?.clinicWebsite?.trim() || "";
+	const clinicCity = options?.clinicCity?.trim() || "г. ____________";
+	const licNum = options?.medicalLicenseNumber?.trim() || "________________________";
+	const licDate = options?.medicalLicenseDate?.trim() || "«___» _________ _____";
+	const licIssuer = options?.medicalLicenseIssuer?.trim() || "________________________________________________";
 
 	const customerName = patient?.fullName?.trim() || "________________________________________________";
 	const birthDate = patient?.birthDate?.trim() || "«_____» _________________ _______ г.";
@@ -52,7 +53,7 @@ export function generateBlankContractFallbackHtml(
 					Адрес: ${escapeHtml(clinicAddress)}<br />
 					ИНН: ${escapeHtml(clinicInn)} · КПП: ${escapeHtml(clinicKpp)} · ОГРН: ${escapeHtml(clinicOgrn)}<br />
 					Лицензия: № ${escapeHtml(licNum)} от ${escapeHtml(licDate)} г. (${escapeHtml(licIssuer)})<br />
-					Тел.: ${escapeHtml(clinicPhone)} · Сайт: ${escapeHtml(clinicWebsite)}
+					Тел.: ${escapeHtml(clinicPhone)}${clinicWebsite ? ` · Сайт: ${escapeHtml(clinicWebsite)}` : ""}
 				</div>
 			</td>
 			<td class="legal-badge-cell" style="width: 35%;">
@@ -66,7 +67,7 @@ export function generateBlankContractFallbackHtml(
 	<div class="subtitle">на оказание платных медицинских стоматологических услуг</div>
 
 	<div class="doc-header">
-		<div>г. Москва</div>
+		<div>${escapeHtml(clinicCity)}</div>
 		<div>${escapeHtml(contractDate)}</div>
 	</div>
 

@@ -302,6 +302,51 @@ describe("🏛️ Single-Shell Studio Mounting & Deep Links (Mandate 8aq)", () =
 		);
 		assert.ok(!html.includes("7701234567"), "В боевом режиме без реквизитов клиники не должно быть хардкода ИНН 7701234567");
 		assert.ok(html.includes(String(new Date().getFullYear())), "Документ обязан использовать текущий год");
+		assert.ok(html.includes('data-testid="missing-clinic-requisites-notice"'), "При пустых реквизитах клиники показывается честная подсказка");
+		assert.ok(html.includes('data-testid="btn-open-clinic-settings-from-docs"'), "Показывается кнопка перехода к настройкам реквизитов клиники");
+	});
+
+	it("3.4. DocumentsPackageSelector вычисляет 3 налоговых года динамически (включая 2027+) от часового пояса клиники", async () => {
+		const { DocumentsPackageSelector } = await import("../studio/DocumentsPackageSelector");
+		const { getSupportedTaxYears } = await import("../ndflXml/fnsNdflXmlPresets");
+		const vladivostokNy = new Date("2026-12-31T21:30:00.000Z");
+		const years = getSupportedTaxYears("Asia/Vladivostok", vladivostokNy);
+		assert.deepEqual(years, [2027, 2026, 2025, 2024]);
+
+		const selectorHtml = renderToString(
+			<DocumentsPackageSelector
+				activePackage="tax_certificate"
+				onSelectPackage={() => {}}
+				activeConsentSubKind="therapy"
+				onSelectConsentSubKind={() => {}}
+				taxYear={2027}
+				referenceNow={vladivostokNy}
+				clinicTimezone="Asia/Vladivostok"
+			/>,
+		);
+		assert.ok(selectorHtml.includes("2027 год"), "Селектор обязан отображать 2027 год с 1 января 2027");
+		assert.ok(selectorHtml.includes("2026 год"));
+		assert.ok(selectorHtml.includes("2025 год"));
+		assert.ok(!selectorHtml.includes("2024 год"), "Окно из 3 лет в 2027 году не включает 2024");
+	});
+
+	it("3.5. FastClinicalPrintEngine форматирует Date birthDate в часовом поясе клиники без сдвига дня (UTC+3)", async () => {
+		disableDemoShowcaseMode();
+		const { FastClinicalPrintEngine } = await import("../FastClinicalPrintEngine");
+		const midnightUtcDate = new Date("1990-05-15T22:00:00.000Z");
+		const html = renderToString(
+			<FastClinicalPrintEngine
+				isOpen={true}
+				onClose={() => {}}
+				initialDocType="medical_card"
+				patient={{
+					id: "pat-tz-birth",
+					fullName: "Орлов Дмитрий Иванович",
+					birthDate: midnightUtcDate,
+				}}
+			/>,
+		);
+		assert.ok(html.includes("16.05.1990"), "22:00 UTC соответствует 16.05.1990 по Europe/Moscow, без сдвига назад на -1 день");
 	});
 });
 

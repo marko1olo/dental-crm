@@ -9,6 +9,9 @@
 
 import React from "react";
 import type { Patient } from "@dental/shared";
+import { formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../store/appStore";
+import { resolveClinicTimeZone } from "./ndflXml/fnsNdflXmlPresets";
 import { DocumentsStudioModal } from "./DocumentsStudioModal";
 import type { ProfessionalA4DocumentTab } from "./types";
 
@@ -128,6 +131,10 @@ export const FastClinicalPrintEngine: React.FC<FastClinicalPrintEngineProps> = (
 }) => {
 	if (!isOpen) return null;
 
+	const clinicState = useAppStore.getState();
+	const resolvedClinicTz = resolveClinicTimeZone(
+		clinicState.clinicProfileDraft?.timezone ?? clinicState.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const mappedTab = mapDocTypeToA4Tab(initialDocType);
 	const diagCode = typeof visitData?.diagnosis === "object" && visitData?.diagnosis !== null
 		? visitData.diagnosis.code
@@ -162,7 +169,7 @@ export const FastClinicalPrintEngine: React.FC<FastClinicalPrintEngineProps> = (
 							...patient,
 							birthDate:
 								patient.birthDate instanceof Date
-									? patient.birthDate.toISOString().slice(0, 10)
+									? formatDateIsoInTimeZone(patient.birthDate, resolvedClinicTz)
 									: (patient.birthDate ?? undefined),
 						}
 					: undefined

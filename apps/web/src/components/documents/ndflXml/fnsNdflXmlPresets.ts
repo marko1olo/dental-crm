@@ -3,13 +3,39 @@
  * Russian Tax Identification Number (ИНН), SNILS, Passport & Deduction Presets
  */
 
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
+import { getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+
 export * from "./fnsInnValidators";
 export * from "./fnsSnilsValidators";
 export * from "./fnsKinshipPresets";
 
+/** Нормализует часовой пояс клиники до валидного IANA-идентификатора (SSOT DEFAULT_CLINIC_TIMEZONE). */
+export function resolveClinicTimeZone(timeZone?: string | null): string {
+	const trimmed = typeof timeZone === "string" ? timeZone.trim() : "";
+	return trimmed && isValidIanaTimeZone(trimmed) ? trimmed : DEFAULT_CLINIC_TIMEZONE;
+}
+
+/** Возвращает текущий налоговый год в часовом поясе клиники (SSOT clinicTime.ts). */
+export function getCurrentClinicTaxYear(
+	timeZone?: string | null,
+	now: Date | string | number = new Date(),
+): number {
+	return Number.parseInt(getClinicTodayYmd(resolveClinicTimeZone(timeZone), now).slice(0, 4), 10);
+}
+
+/** Поддерживаемые налоговые периоды (текущий год в таймзоне клиники и 3 предыдущих года). */
+export function getSupportedTaxYears(
+	timeZone?: string | null,
+	now: Date | string | number = new Date(),
+): readonly [number, number, number, number] {
+	const currentYear = getCurrentClinicTaxYear(timeZone, now);
+	return [currentYear, currentYear - 1, currentYear - 2, currentYear - 3] as const;
+}
+
 /** Поддерживаемые налоговые периоды (текущий и до 3 предыдущих лет). */
-export const SUPPORTED_TAX_YEARS = [2026, 2025, 2024, 2023] as const;
-export type SupportedTaxYear = (typeof SUPPORTED_TAX_YEARS)[number];
+export const SUPPORTED_TAX_YEARS: readonly [number, number, number, number] = getSupportedTaxYears();
+export type SupportedTaxYear = number;
 
 /** Лимиты социального налогового вычета по обычному лечению (Код 1). */
 export const NDFL_LIMITS = {
@@ -71,14 +97,14 @@ export const FNS_IDENTITY_DOC_TYPES = [
 ] as const;
 
 export const DEFAULT_FNS_CLINIC_PRESET = {
-	clinicName: "ООО Стоматологическая клиника «ДЕНТЕ»",
+	clinicName: "",
 	inn: "",
 	kpp: "",
 	ogrn: "",
-	taxOfficeCode: "7701",
-	licenseNumber: "ЛО-77-01-019842",
-	licenseDate: "2021-04-12",
-	directorName: "Смирнов Алексей Владимирович",
-	directorSnils: "123-456-789 01",
-	phone: "+7 (495) 789-20-20",
+	taxOfficeCode: "",
+	licenseNumber: "",
+	licenseDate: "",
+	directorName: "",
+	directorSnils: "",
+	phone: "",
 } as const;

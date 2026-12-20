@@ -27,6 +27,9 @@ import type {
 	PatientRequisites,
 } from "../../consents/consentCatalogData";
 import { generateUuidV7, kopecksToRubles, rublesToKopecks, type TaxDeductionRelationship } from "@dental/shared";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
+import { getCurrentClinicTaxYear, resolveClinicTimeZone } from "../ndflXml/fnsNdflXmlPresets";
 import { postDocumentMutation } from "../services/documentsApiClient";
 import { createClinicDocumentResult, DOCUMENTS_ENDPOINT } from "../../../services/documentsApi";
 
@@ -168,7 +171,13 @@ export async function executeDocumentIssueAndSign(
 	options: UseDocumentStudioSignAndIssueOptions,
 ): Promise<IssueAndSignResult> {
 	const now = new Date();
-	const nowStr = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+	const clinicState = useAppStore.getState();
+	const resolvedClinicTz = resolveClinicTimeZone(
+		clinicState.clinicProfileDraft?.timezone ?? clinicState.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const clinicTodayYmd = getClinicTodayYmd(resolvedClinicTz, now);
+	const clinicYear = getCurrentClinicTaxYear(resolvedClinicTz, now);
+	const nowStr = now.toLocaleTimeString("ru-RU", { timeZone: resolvedClinicTz, hour: "2-digit", minute: "2-digit" });
 	const nowIso = now.toISOString();
 	const isDigital = options.isSignPadOpen;
 	const signatureType = isDigital ? "digital_canvas" : "paper_scanned";
@@ -268,9 +277,9 @@ export async function executeDocumentIssueAndSign(
 		if (docKind === "paid_medical_services_contract") {
 			structuredPayload = {
 				paidMedicalServicesContract: {
-					contractNumber: `ДОГ-${new Date().getFullYear()}/${(options.patient.fullName.slice(0, 3) || "ПАЦ").toUpperCase()}`,
-					contractDate: nowIso.slice(0, 10),
-					serviceStart: nowIso.slice(0, 10),
+					contractNumber: `ДОГ-${clinicYear}/${(options.patient.fullName.slice(0, 3) || "ПАЦ").toUpperCase()}`,
+					contractDate: clinicTodayYmd,
+					serviceStart: clinicTodayYmd,
 					serviceEndOrCondition: "До полного оказания согласованного объема медицинских услуг",
 					customerFullName: effectivePayerName,
 					representativeFullName: null,
@@ -284,7 +293,7 @@ export async function executeDocumentIssueAndSign(
 					refusalAndRefundTerms: "Пациент вправе отказаться от исполнения договора при условии оплаты фактически понесенных расходов",
 					warrantyAndClaimsTerms: "Гарантийные обязательства исчисляются с момента завершения лечения по положению о гарантиях",
 					doctorFullName: effectiveDoctor,
-					signedAt: nowIso.slice(0, 10),
+					signedAt: clinicTodayYmd,
 					patientReceivedClinicInfo: true,
 					patientReceivedPriceAndServiceList: true,
 					patientUnderstandsPaidBasis: true,

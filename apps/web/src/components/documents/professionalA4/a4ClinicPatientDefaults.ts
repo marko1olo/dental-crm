@@ -80,7 +80,7 @@ export function buildA4ClinicRequisites(
 		licenseIssuer:
 			getString("medicalLicenseIssuer") || "________________________________________________",
 		phone: getString("phone") || "+7 (___) ___-__-__",
-		email: getString("email") || "info@clinic.ru",
+		email: getString("email") || "",
 		bankName: getString("bankName") || "________________________",
 		bik: getString("bik") || "_________",
 		checkingAccount: getString("checkingAccount") || "____________________",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	SickLeaveFormState,
 	SickLeavePatientData,
@@ -7,6 +7,7 @@ import {
 	generateEmrDiarySnippet
 } from "../sickLeaveElnEngine";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import { DentePrintEngine } from "../../../print/DentePrintEngine";
 
 interface UseSickLeaveActionsParams {
@@ -17,6 +18,8 @@ interface UseSickLeaveActionsParams {
 	onApplyToDiary?: ((diarySnippet: string, form: SickLeaveFormState) => void) | undefined;
 }
 
+const COPY_FEEDBACK_RESET_MS = 2000;
+
 export function useSickLeaveActions({
 	formState,
 	patientData,
@@ -26,18 +29,44 @@ export function useSickLeaveActions({
 }: UseSickLeaveActionsParams) {
 	const [isCopiedDiary, setIsCopiedDiary] = useState<boolean>(false);
 	const [isSfrSent, setIsSfrSent] = useState<boolean>(false);
+	const copyResetTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (copyResetTimerRef.current !== null) {
+				window.clearTimeout(copyResetTimerRef.current);
+				copyResetTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	const handleCopyDiarySnippet = () => {
 		const isDraft = !validation.isValid;
 		const snippet = generateEmrDiarySnippet(formState, patientData, isDraft);
-		navigator.clipboard.writeText(snippet);
-		setIsCopiedDiary(true);
-		setTimeout(() => setIsCopiedDiary(false), 2000);
-		if (isDraft) {
-			showToast("Черновик записи ЭЛН скопирован в буфер (требуется завершить оформление)", "info");
-		} else {
-			showToast("Запись ЭЛН скопирована в буфер обмена", "success");
-		}
+		void copyToClinicClipboard(snippet).then(
+			(ok) => {
+				if (!ok) {
+					showToast("Не удалось скопировать запись ЭЛН в буфер обмена", "error");
+					return;
+				}
+				setIsCopiedDiary(true);
+				if (copyResetTimerRef.current !== null) {
+					window.clearTimeout(copyResetTimerRef.current);
+				}
+				copyResetTimerRef.current = window.setTimeout(() => {
+					copyResetTimerRef.current = null;
+					setIsCopiedDiary(false);
+				}, COPY_FEEDBACK_RESET_MS);
+				if (isDraft) {
+					showToast("Черновик записи ЭЛН скопирован в буфер (требуется завершить оформление)", "info");
+				} else {
+					showToast("Запись ЭЛН скопирована в буфер обмена", "success");
+				}
+			},
+			() => {
+				showToast("Не удалось скопировать запись ЭЛН в буфер обмена", "error");
+			},
+		);
 	};
 
 	const handleApplyDiary = () => {

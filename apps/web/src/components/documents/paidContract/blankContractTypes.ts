@@ -31,6 +31,7 @@ export interface BlankContractOptions {
 	clinicKpp?: string | undefined;
 	clinicPhone?: string | undefined;
 	clinicWebsite?: string | undefined;
+	clinicCity?: string | undefined;
 	medicalLicenseNumber?: string | undefined;
 	medicalLicenseDate?: string | undefined;
 	medicalLicenseIssuer?: string | undefined;

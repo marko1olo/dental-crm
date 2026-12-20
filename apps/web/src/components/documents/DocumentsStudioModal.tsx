@@ -17,6 +17,8 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchPatientRecordById } from "./services/documentsApiClient";
 import { useAppStore } from "../../store/appStore";
+import { buildClinicHashUrl } from "../../router/routeResolver";
+import { getCurrentClinicTaxYear } from "./ndflXml/fnsNdflXmlPresets";
 import { readOptionalStringProp } from "../../utils/typeGuards";
 import { formatKopecksToRubles } from "../consents/consentCatalogData";
 import { resolvePatientPreferredLocale } from "../print/patientLocalePersistence.js";
@@ -131,11 +133,24 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		return PACKAGE_KEY_SET.has(initialTemplate) ? parseDocumentPackageKey(initialTemplate) : "intake";
 	}, [initialTemplate, initialDocId]);
 
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const defaultClinicTaxYear = getCurrentClinicTaxYear(clinicTimezone);
 	const [activePackage, setActivePackage] = useState<DocumentPackageKey>(resolvedInitialPackage);
 	const [activeConsentSubKind, setActiveConsentSubKind] = useState<ConsentSubKind>(
 		parseConsentSubKind(initialDocId),
 	);
-	const [taxYear, setTaxYear] = useState<number>(selectedYear || initialYear || new Date().getFullYear());
+	const [taxYear, setTaxYear] = useState<number>(selectedYear || initialYear || defaultClinicTaxYear);
+
+	const prevDefaultYearRef = useRef<number>(defaultClinicTaxYear);
+	useEffect(() => {
+		if (selectedYear || initialYear) return;
+		if (prevDefaultYearRef.current !== defaultClinicTaxYear) {
+			setTaxYear((prev) => (prev === prevDefaultYearRef.current ? defaultClinicTaxYear : prev));
+			prevDefaultYearRef.current = defaultClinicTaxYear;
+		}
+	}, [selectedYear, initialYear, defaultClinicTaxYear]);
 	const [allowPdnMessengerNotifications, setAllowPdnMessengerNotifications] = useState<boolean>(false);
 	const [isSignPadOpen, setIsSignPadOpen] = useState<boolean>(false);
 	const [hasSigned, setHasSigned] = useState<boolean>(false);
@@ -343,6 +358,21 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		allowPdnMessengerNotifications,
 	});
 
+	const handleOpenClinicSettings = useCallback(() => {
+		const store = useAppStore.getState();
+		store.setSettingsTab("clinic");
+		store.setCurrentView("settings");
+		if (typeof window !== "undefined") {
+			window.location.hash = buildClinicHashUrl({ view: "settings", subTab: "clinic" });
+		}
+		onClose();
+	}, [onClose]);
+
+	const hasMissingClinicRequisites =
+		!clinicRequisites.name.trim() ||
+		!clinicRequisites.inn.trim() ||
+		!clinicRequisites.license.trim();
+
 	if (!isOpen) return null;
 
 	const stampBadgeElement = (
@@ -425,6 +455,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 							onSelectConsentSubKind={setActiveConsentSubKind}
 							taxYear={taxYear}
 							onSelectTaxYear={setTaxYear}
+							clinicTimezone={clinicTimezone}
 							taxCode01Kopecks={taxCode01Kopecks}
 							taxCode02Kopecks={taxCode02Kopecks}
 							allowPdnMessengerNotifications={allowPdnMessengerNotifications}
@@ -444,6 +475,8 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 							onStopDrawing={stopDrawing}
 							clinicName={clinicRequisites.name}
 							clinicLicense={clinicRequisites.license}
+							hasMissingClinicRequisites={hasMissingClinicRequisites}
+							onOpenClinicSettings={handleOpenClinicSettings}
 							doctorFullName={effectiveDoctorName}
 							toastNotice={toastNotice}
 							toastType={toastType}

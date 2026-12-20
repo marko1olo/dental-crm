@@ -10,7 +10,7 @@ export function generateBlankConsentHtml(
 	patient?: BlankContractPatientInfo,
 	options?: BlankContractOptions,
 ): string {
-	const clinicTitle = options?.clinicName || "Стоматологическая клиника DENTE";
+	const clinicTitle = options?.clinicName?.trim() || "Стоматологическая клиника";
 	const patientName = patient?.fullName || "________________________________________________";
 	const birthDate = patient?.birthDate || "«___» _________ ______ г.";
 	const address = patient?.administrativeProfile?.registrationAddress || "________________________________________________________";

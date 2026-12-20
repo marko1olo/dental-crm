@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from "react";
 import type { GeneratedDocument } from "@dental/shared";
 import { ChevronRight, FileText } from "lucide-react";
+import { showToast } from "../../GlobalToast";
 import { EmptyState } from "../../EmptyState";
 import { getAllCatalogItems } from "../catalog/catalogItems";
-import { MOBILE_CATEGORIES } from "./mobileDocumentsConstants";
+import { MOBILE_CATEGORIES, isDemoShowcaseDocument } from "./mobileDocumentsConstants";
 import { MobileDocumentPreviewSheet } from "./MobileDocumentPreviewSheet";
 import type { MobileDocumentsHubProps } from "./mobileDocumentsTypes";
 import { useMobileDocumentsFilter } from "./useMobileDocumentsFilter";
@@ -206,11 +207,46 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 				document={previewDoc}
 				isOpen={Boolean(previewDoc)}
 				onClose={() => setPreviewDoc(null)}
-				onPrint={(doc) => { setPreviewDoc(null); void props.onDownloadPdf(doc.id); }}
-				onSharePdf={(doc) => { setPreviewDoc(null); void props.onDownloadPdf(doc.id); }}
-				onOpenHtml={(doc) => { setPreviewDoc(null); void props.onOpenHtml(doc.id); }}
-				onViewAuditFacts={(doc) => { setPreviewDoc(null); void props.onLoadAuditFacts?.(doc.id); }}
-				onVerifyAndIssue={(doc) => { setPreviewDoc(null); props.onRequestIssue?.(doc); }}
+				onPrint={(doc) => {
+					setPreviewDoc(null);
+					if (isDemoShowcaseDocument(doc)) {
+						showToast("Демо-образец: выберите реального пациента для печати PDF", "info");
+						return;
+					}
+					void props.onDownloadPdf(doc.id);
+				}}
+				onSharePdf={(doc) => {
+					setPreviewDoc(null);
+					if (isDemoShowcaseDocument(doc)) {
+						showToast("Демо-образец: выберите реального пациента для отправки PDF", "info");
+						return;
+					}
+					void props.onDownloadPdf(doc.id);
+				}}
+				onOpenHtml={(doc) => {
+					setPreviewDoc(null);
+					if (isDemoShowcaseDocument(doc)) {
+						showToast("Демо-образец: выберите реального пациента для просмотра бланка", "info");
+						return;
+					}
+					void props.onOpenHtml(doc.id);
+				}}
+				onViewAuditFacts={(doc) => {
+					setPreviewDoc(null);
+					if (isDemoShowcaseDocument(doc)) {
+						showToast("Паспорт выдачи доступен только для реальных документов клиники", "info");
+						return;
+					}
+					void props.onLoadAuditFacts?.(doc.id);
+				}}
+				onVerifyAndIssue={(doc) => {
+					setPreviewDoc(null);
+					if (isDemoShowcaseDocument(doc)) {
+						showToast("Демо-образец нельзя выдать в боевом реестре", "info");
+						return;
+					}
+					props.onRequestIssue?.(doc);
+				}}
 				documentLabels={props.documentLabels}
 				documentStatusLabels={props.documentStatusLabels}
 				money={props.money}

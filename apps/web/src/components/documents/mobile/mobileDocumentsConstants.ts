@@ -1,5 +1,18 @@
 import type { GeneratedDocument } from "@dental/shared";
+import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import type { MobileCategoryConfig } from "./mobileDocumentsTypes";
+
+export const DEMO_SHOWCASE_DOCUMENT_IDS = new Set<string>([
+	"00000000-0000-4000-8000-000000000001",
+	"00000000-0000-4000-8000-000000000002",
+	"00000000-0000-4000-8000-000000000003",
+	"00000000-0000-4000-8000-000000000004",
+	"00000000-0000-4000-8000-000000000005",
+]);
+
+export function isDemoShowcaseDocument(doc: Pick<GeneratedDocument, "id"> | null | undefined): boolean {
+	return Boolean(doc?.id && DEMO_SHOWCASE_DOCUMENT_IDS.has(doc.id));
+}
 
 export const DEMO_SHOWCASE_DOCUMENTS: GeneratedDocument[] = [
 	{
@@ -48,7 +61,7 @@ export const DEMO_SHOWCASE_DOCUMENTS: GeneratedDocument[] = [
 		status: "issued",
 		doctorSignedAt: "2026-03-20T14:15:00.000Z",
 		totalAmountRub: 57500,
-		taxYear: 2026,
+		taxYear: getCurrentClinicTaxYear(),
 	},
 	{
 		id: "00000000-0000-4000-8000-000000000005",

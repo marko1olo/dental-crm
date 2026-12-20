@@ -3,6 +3,7 @@ import { generateMedicalInterventionRefusal1051nHtml } from "@dental/shared";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { usePatientStore } from "../../../../store/patientStore";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { printHtmlViaWindowOrIframe } from "../../../consents/consentTemplates";
 import type { DocumentVisitHints } from "../documentFormTypes";
@@ -87,10 +88,19 @@ export function useRefusalFormState({
 			`Причина отказа: ${refusalPatientReason?.trim() || "Не указана"}`,
 			"Последствия: пациенту разъяснен риск прогрессирования процесса, одонтогенных осложнений и потери зуба.",
 		].join("\n");
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(summary).catch((err) => clientLogger.warn("[useRefusalFormState] Clipboard failed:", err));
-		}
-		showToast("Выжимка отказа скопирована в буфер обмена", "success", 3000);
+		void copyToClinicClipboard(summary).then(
+			(ok) => {
+				if (!ok) {
+					showToast("Не удалось скопировать выжимку отказа в буфер обмена", "error", 3000);
+					return;
+				}
+				showToast("Выжимка отказа скопирована в буфер обмена", "success", 3000);
+			},
+			(err) => {
+				clientLogger.warn("[useRefusalFormState] Clipboard failed:", err);
+				showToast("Не удалось скопировать выжимку отказа в буфер обмена", "error", 3000);
+			},
+		);
 	};
 
 	return {

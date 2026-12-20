@@ -3,6 +3,8 @@
  * Print actions for blank contracts and informed consents (Mandate 8b <= 120 lines, Mandate 8e)
  */
 
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { createClinicDocumentResult } from "../../../services/documentsApi";
 import { printHtmlViaWindowOrIframe } from "../../consents/consentTemplates";
@@ -30,7 +32,7 @@ export async function printBlankMedicalContract(
 
 	if (hasValidPatientUuid && patientId) {
 		try {
-			const todayIso = new Date().toISOString().slice(0, 10);
+			const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 			const contractNum = options?.contractNumber?.trim() || `БЛАНК-${Date.now().toString().slice(-6)}`;
 			const res = await createClinicDocumentResult({
 				patientId,

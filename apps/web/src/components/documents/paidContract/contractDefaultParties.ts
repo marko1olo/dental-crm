@@ -30,7 +30,7 @@ export function resolveDefaultClinic(p: CreateDefaultPaidContractParams): PaidCo
 		bik: p.clinicBik || (isDemo ? "044525225" : ""),
 		checkingAccount: p.clinicCheckingAccount || (isDemo ? "40702810938000012345" : ""),
 		correspondentAccount: p.clinicCorrAccount || (isDemo ? "30101810400000000225" : ""),
-		phone: p.clinicPhone || (isDemo ? "+7 (495) 777-22-11" : ""),
+		phone: p.clinicPhone || "",
 		email: isDemo ? "info@dente-clinic.ru" : "",
 		website: isDemo ? "https://dente-clinic.ru" : "",
 		directorTitle: p.directorTitle || (isDemo ? "Генеральный директор" : ""),
@@ -67,7 +67,7 @@ export function resolveDefaultPatient(p: CreateDefaultPaidContractParams, ps: { 
 		snils: p.patientSnils || (isDemo ? "123-456-789 00" : ""),
 		registrationAddress: p.patientAddress || (isDemo ? "г. Москва, ул. Арбат, д. 10" : ""),
 		actualAddress: p.patientAddress || (isDemo ? "г. Москва, ул. Арбат, д. 10" : ""),
-		phone: p.patientPhone || (isDemo ? "+7 (999) 111-22-33" : ""),
+		phone: p.patientPhone || "",
 		email: "",
 		cardNumber: p.cardNumber || (isDemo ? "К-2026-001" : ""),
 	};
@@ -86,7 +86,7 @@ export function resolveDefaultCustomer(p: CreateDefaultPaidContractParams, ps: {
 		passportIssuedDate: p.customer?.passportIssuedDate || "",
 		passportDepartmentCode: p.customer?.passportDepartmentCode || "",
 		registrationAddress: p.customer?.registrationAddress || (isDiff ? "" : (p.patientAddress || (isDemo ? "г. Москва, ул. Арбат, д. 10" : ""))),
-		phone: p.customer?.phone || (isDiff ? "" : (p.patientPhone || (isDemo ? "+7 (999) 111-22-33" : ""))),
+		phone: p.customer?.phone || (isDiff ? "" : (p.patientPhone || "")),
 	};
 }
 

@@ -30,7 +30,7 @@ export function ContractSheetPage1({
 				</div>
 
 				<div className="a4-meta-row">
-					<div>{cl.city || "г. Москва"}</div>
+					<div>{cl.city || "г. ____________"}</div>
 					<div>«{contractData.contractDate}» г.</div>
 				</div>
 

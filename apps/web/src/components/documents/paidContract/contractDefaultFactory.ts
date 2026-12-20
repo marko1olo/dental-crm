@@ -3,6 +3,8 @@
  * Default contract factory with clinic & patient requisites (Mandate 8b <= 120 lines)
  */
 
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
+import { getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { calculatePaidContractGrandTotalKopecks } from "./money";
 import { DEFAULT_LEGAL_CLAUSES } from "./contractLegalClauses";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
@@ -31,9 +33,13 @@ const DEFAULT_SERVICES: PaidContractServiceItem[] = [
 ];
 
 export function createDefaultPaidContract(params: CreateDefaultPaidContractParams): PaidContractData {
-	const today = params.contractDate || new Date().toISOString().slice(0, 10);
+	const trimmedTz = typeof params.clinicTimezone === "string" ? params.clinicTimezone.trim() : "";
+	const resolvedTz = trimmedTz && isValidIanaTimeZone(trimmedTz) ? trimmedTz : DEFAULT_CLINIC_TIMEZONE;
+	const clinicTodayYmd = getClinicTodayYmd(resolvedTz);
+	const today = params.contractDate || clinicTodayYmd;
 	const [year, month, day] = today.split("-");
 	const formattedDate = year && month && day ? `${day}.${month}.${year}` : today;
+	const fallbackYear = clinicTodayYmd.slice(0, 4);
 
 	const isDemo = isDemoShowcaseMode();
 	const passport = parsePassportSeriesNumber(params.patientPassport);
@@ -43,9 +49,9 @@ export function createDefaultPaidContract(params: CreateDefaultPaidContractParam
 		: calculatePaidContractGrandTotalKopecks(resolvedServices);
 
 	return {
-		contractNumber: params.contractNumber || `ДПМУ-${year || "2026"}-001`,
+		contractNumber: params.contractNumber || `ДПМУ-${year || fallbackYear}-001`,
 		contractDate: formattedDate,
-		city: params.city || "г. Москва",
+		city: params.city || (isDemo ? "г. Москва" : ""),
 		clinic: resolveDefaultClinic(params),
 		patient: resolveDefaultPatient(params, passport),
 		customer: resolveDefaultCustomer(params, passport),

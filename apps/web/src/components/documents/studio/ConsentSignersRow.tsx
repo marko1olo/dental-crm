@@ -7,6 +7,7 @@
 
 import React from "react";
 import { Building2, PenTool, User } from "lucide-react";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { DenteButton } from "../../ui/index.js";
 
 export interface ConsentSignersRowProps {
@@ -21,6 +22,8 @@ export interface ConsentSignersRowProps {
 	readonly onStopDrawing: () => void;
 	readonly clinicName: string;
 	readonly clinicLicense: string;
+	readonly hasMissingClinicRequisites?: boolean | undefined;
+	readonly onOpenClinicSettings?: (() => void) | undefined;
 	readonly doctorFullName: string;
 	readonly toastNotice?: string | null | undefined;
 	readonly toastType?: "success" | "error" | "info" | undefined;
@@ -38,6 +41,8 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 	onStopDrawing,
 	clinicName,
 	clinicLicense,
+	hasMissingClinicRequisites = false,
+	onOpenClinicSettings,
 	doctorFullName,
 	toastNotice,
 	toastType = "info",
@@ -116,9 +121,29 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 						<span>Врач: {doctorFullName || "не указан"}</span>
 					</span>
 				</div>
+				{!isDemoShowcaseMode() && hasMissingClinicRequisites && (
+					<div
+						data-testid="missing-clinic-requisites-notice"
+						className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]"
+					>
+						<span>Реквизиты клиники не заполнены — в печатной форме будут прочерки.</span>
+						{onOpenClinicSettings && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={onOpenClinicSettings}
+								data-testid="btn-open-clinic-settings-from-docs"
+								className="h-auto px-1.5 py-0.5 text-[11px] font-semibold text-[var(--primary)] hover:underline"
+							>
+								Заполнить реквизиты клиники
+							</DenteButton>
+						)}
+					</div>
+				)}
 				{toastNotice && (
 					<div
-						className={`text-xs p-2 rounded-lg font-medium animate-pulse border ${
+						className={`text-xs p-2 rounded-lg font-medium border ${
 							toastType === "error"
 								? "text-rose-700 bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900"
 								: toastType === "success"

@@ -1,11 +1,18 @@
 import { useState, useMemo } from "react";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../../store/appStore";
+import { resolveClinicTimeZone } from "../../ndflXml/fnsNdflXmlPresets";
 import type { SickLeaveFormState, IncapacityPeriod } from "../sickLeaveElnEngine";
 import { calculateSickLeaveDates, addDays, validateSickLeaveDuration } from "../sickLeaveElnEngine";
 import { createInitialSickLeaveState } from "./sickLeaveStateDefaults";
 import type { SickLeaveElnModalProps } from "./types";
 
 export function useSickLeaveFormState(props: SickLeaveElnModalProps) {
-	const todayStr: string = useMemo(() => new Date().toISOString().split('T')[0] ?? '2026-08-22', []);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const todayStr: string = useMemo(() => getClinicTodayYmd(resolvedClinicTz), [resolvedClinicTz]);
 	const defaults = useMemo(() => createInitialSickLeaveState(props, todayStr), [props, todayStr]);
 
 	const [patientData, setPatientData] = useState(defaults.initialPatient);

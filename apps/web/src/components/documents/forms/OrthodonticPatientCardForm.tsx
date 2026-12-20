@@ -1,5 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { RefreshCw, CheckCircle2 } from "lucide-react";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
+import { resolveClinicTimeZone } from "../ndflXml/fnsNdflXmlPresets";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import {
@@ -71,6 +74,10 @@ export function extractCephAngles(source: unknown): { sna?: number | undefined; 
 
 export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProps> = React.memo(
 	function OrthodonticPatientCardForm({ initialPayload, onChange, disabled, patient }) {
+		const clinicTimezone = useAppStore(
+			(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+		);
+		const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 		const [activeSection, setActiveSection] = useState<"indices" | "cephalometry" | "anthropometry" | "plan">("indices");
 
 		// Tooth crown width inputs (in mm)
@@ -189,7 +196,7 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 				clinicLicenseDate: initialPayload?.clinicLicenseDate ?? null,
 				clinicLicenseIssuer: initialPayload?.clinicLicenseIssuer ?? null,
 				medicalCardNumber: initialPayload?.medicalCardNumber ?? "ОРТО-01",
-				cardOpenedDate: initialPayload?.cardOpenedDate ?? new Date().toISOString().slice(0, 10),
+				cardOpenedDate: initialPayload?.cardOpenedDate ?? getClinicTodayYmd(resolvedClinicTz),
 				patientFullName: initialPayload?.patientFullName ?? "Пациент",
 				patientBirthDate: initialPayload?.patientBirthDate ?? "1995-01-01",
 				patientSex: initialPayload?.patientSex ?? "female",

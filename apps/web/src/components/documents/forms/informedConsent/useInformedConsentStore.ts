@@ -7,6 +7,7 @@ import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { informedConsentGuidanceReview } from "../../informedConsentGuiding";
 import { generateSingleConsentTemplatePrintHtml, printHtmlViaWindowOrIframe } from "../../../consents/consentTemplates";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import type { InformedConsentFormProps } from "../InformedConsentForm";
 import { useShallow } from "zustand/react/shallow";
@@ -101,12 +102,19 @@ export function useInformedConsentStore({
 			`Диагноз: ${docStore.informedConsentDiagnosisOrIndication?.trim() || activeVisitComplaint?.trim() || "По клиническим показаниям"}`,
 			"Памятка: после вмешательства возможно появление локальной чувствительности (1-3 дня). Строго соблюдайте рекомендации врача.",
 		];
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(lines.join("\n")).catch((err) => {
+		void copyToClinicClipboard(lines.join("\n")).then(
+			(ok) => {
+				if (!ok) {
+					showToast("Не удалось скопировать выжимку ИДС в буфер обмена", "error", 3000);
+					return;
+				}
+				showToast("Выжимка ИДС скопирована в буфер обмена", "success", 3000);
+			},
+			(err) => {
 				clientLogger.warn("[useInformedConsentStore] Clipboard failed:", err);
-			});
-		}
-		showToast("Выжимка ИДС скопирована в буфер обмена", "success", 3000);
+				showToast("Не удалось скопировать выжимку ИДС в буфер обмена", "error", 3000);
+			},
+		);
 	};
 
 	const handleFillNorm = () => {

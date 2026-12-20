@@ -182,7 +182,7 @@ export function buildSurgicalRequisitesContext(options: SurgicalPackagePrintOpti
 	const clinicInn = escapeHtml(clinic?.inn) || (isDemo ? "7701987654" : "«______________»");
 	const clinicOgrn = escapeHtml(clinic?.ogrn) || (isDemo ? "1217700123456" : "«________________»");
 	const clinicLicense = escapeHtml(clinic?.licenseNumber) || (isDemo ? "ЛО41-01137-77/00584930" : "«________________________________________»");
-	const clinicPhone = escapeHtml(clinic?.phone) || (isDemo ? "+7 (495) 123-45-67" : "");
+	const clinicPhone = escapeHtml(clinic?.phone) || "";
 
 	const ptName = escapeHtml(patient?.fullName) || "________________________________________";
 	const ptBirthDate = patient?.birthDate ? formatDateRu(patient.birthDate) : "«___» _________ _____ г.";

@@ -15,9 +15,10 @@ export function generateBlankConsentFallbackHtml(
 	const clinicInn = options?.clinicInn?.trim() || "____________";
 	const clinicOgrn = options?.clinicOgrn?.trim() || "_____________";
 	const clinicPhone = options?.clinicPhone?.trim() || "________________________";
-	const licenseNumber = options?.medicalLicenseNumber?.trim() || "ЛО41-01137-77/00368421";
-	const licenseDate = options?.medicalLicenseDate?.trim() || "12.10.2021";
-	const licenseIssuer = options?.medicalLicenseIssuer?.trim() || "Департамент здравоохранения города Москвы";
+	const clinicCity = options?.clinicCity?.trim() || "г. ____________";
+	const licenseNumber = options?.medicalLicenseNumber?.trim() || "________________________";
+	const licenseDate = options?.medicalLicenseDate?.trim() || "«___» _________ _____";
+	const licenseIssuer = options?.medicalLicenseIssuer?.trim() || "________________________________________________";
 
 	const customerName = patient?.fullName?.trim() || "________________________________________________";
 	const customerBirthDate = patient?.birthDate?.trim() || "«_____» _________________ _______ г.";
@@ -62,7 +63,7 @@ export function generateBlankConsentFallbackHtml(
 	<div class="subtitle">на медицинское вмешательство при оказании стоматологической помощи</div>
 
 	<div class="doc-header">
-		<div>г. Москва</div>
+		<div>${escapeHtml(clinicCity)}</div>
 		<div>${escapeHtml(consentDate)}</div>
 	</div>
 

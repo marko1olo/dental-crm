@@ -7,6 +7,7 @@
 
 import React from "react";
 import { DenteButton, DenteCheckbox } from "../../ui/index.js";
+import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import {
 	CANONICAL_CLINIC_PACKAGES,
 	formatKopecksToRubles,
@@ -19,8 +20,10 @@ export interface DocumentsPackageSelectorProps {
 	readonly onSelectPackage: (pkgKey: DocumentPackageKey) => void;
 	readonly activeConsentSubKind: ConsentSubKind;
 	readonly onSelectConsentSubKind: (subKind: ConsentSubKind) => void;
-	readonly taxYear?: number;
-	readonly onSelectTaxYear?: (year: number) => void;
+	readonly taxYear?: number | undefined;
+	readonly onSelectTaxYear?: ((year: number) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceNow?: Date | string | number | undefined;
 	readonly taxCode01Kopecks?: number | undefined;
 	readonly taxCode02Kopecks?: number | undefined;
 	readonly allowPdnMessengerNotifications?: boolean | undefined;
@@ -40,13 +43,22 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 	onSelectPackage,
 	activeConsentSubKind,
 	onSelectConsentSubKind,
-	taxYear = 2026,
+	taxYear,
 	onSelectTaxYear,
+	clinicTimezone,
+	referenceNow,
 	taxCode01Kopecks = 0,
 	taxCode02Kopecks = 0,
 	allowPdnMessengerNotifications = false,
 	onTogglePdnMessengerNotifications,
 }) => {
+	const currentClinicTaxYear = getCurrentClinicTaxYear(clinicTimezone, referenceNow);
+	const resolvedTaxYear = taxYear ?? currentClinicTaxYear;
+	const taxYearOptions: readonly [number, number, number] = [
+		currentClinicTaxYear - 2,
+		currentClinicTaxYear - 1,
+		currentClinicTaxYear,
+	];
 	const inactivePackageIds = CANONICAL_CLINIC_PACKAGES
 		.filter((pkg) => pkg.id !== activePackage)
 		.map((pkg) => pkg.id);
@@ -140,7 +152,7 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 							{pkg.id === "tax_certificate" && isActive && (
 								<div className="w-full">
 									<div className="dente-docs-subkind-chips" data-testid="tax-year-chips">
-										{[2024, 2025, 2026].map((yr) => (
+										{taxYearOptions.map((yr) => (
 											<DenteButton
 												key={yr}
 												type="button"
@@ -150,7 +162,7 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 													e.stopPropagation();
 													onSelectTaxYear?.(yr);
 												}}
-												className={`dente-subkind-chip h-auto ${taxYear === yr ? "is-active" : ""}`}
+												className={`dente-subkind-chip h-auto ${resolvedTaxYear === yr ? "is-active" : ""}`}
 												title={`Сформировать справку для налогового вычета за ${yr} год`}
 											>
 												{yr} год

@@ -7,7 +7,9 @@
 
 import { useMemo } from "react";
 import type { Patient } from "@dental/shared";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import { useAppSessionBridgeStore } from "../../../store/appSessionBridgeStore";
 import { useAppStore } from "../../../store/appStore";
 import { resolveTaxDeductionCategory, type TaxDeductionPaymentItem } from "../taxCertificateEngine";
@@ -132,6 +134,13 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	const storeClinicProfile = useAppStore((s) => s.clinicProfileDraft);
 	const storeDoctorName = useAppStore((s) => s.activeDoctorName);
 	const dashboardClinicSettings = useAppStore((s) => s.dashboard?.clinicSettings);
+	const clinicTimezoneRaw = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz =
+		typeof clinicTimezoneRaw === "string" && clinicTimezoneRaw.trim() && isValidIanaTimeZone(clinicTimezoneRaw.trim())
+			? clinicTimezoneRaw.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
 	const bridgedDoctorName = useAppSessionBridgeStore(
 		(s) => s.session?.sessionAuth?.activeStaffUser?.fullName,
 	);
@@ -189,8 +198,8 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	}, [patientContext, directPatient, directPatientName, directPatientBirthDate, directPatientInn, taxpayer, isDemo]);
 
 	const currentDate = useMemo(() => {
-		return new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
-	}, []);
+		return formatInClinicTz(new Date(), resolvedClinicTz, "DD.MM.YYYY");
+	}, [resolvedClinicTz]);
 
 	const effectiveDoctorName =
 		directDoctorFullName ||
@@ -353,7 +362,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		epicrisis: epicrisisRu !== undefined ? epicrisisRu : (isDemo ? "Кариозная полость санирована, анатомия восстановлена. Гарантия клиники: 12 месяцев." : ""),
 	}), [diagnosisRu, anamnesisRu, epicrisisRu, isDemo]);
 
-	const currentYear = new Date().getFullYear();
+	const currentYear = getCurrentClinicTaxYear(resolvedClinicTz);
 	const legalContext: DocumentLegalContext = useMemo(() => ({
 		clinic: clinicRequisites,
 		patient,

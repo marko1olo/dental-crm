@@ -1,9 +1,13 @@
 import { useMemo } from "react";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../../store/appStore";
 import { useDocumentStore } from "../../../../store/documentStore";
+import { getCurrentClinicTaxYear, resolveClinicTimeZone } from "../../ndflXml/fnsNdflXmlPresets";
 import { parseRublesToKopecks, createDefaultPaidContract, generatePaidContractNumber, generatePaidContractText, printPaidContract736 } from "../../paidContractEngine";
 import { type PaidContractRequiredFieldsReview, paidContractRequiredFieldsReview } from "../../paidContractRequiredFields";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import { useShallow } from "zustand/react/shallow";
 
 export function usePaidContractStore(props: {
@@ -21,6 +25,10 @@ export function usePaidContractStore(props: {
 	totalRubValue?: number | undefined;
 }) {
 	const store = useDocumentStore(useShallow((s) => s));
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 	const totalRubVal = props.totalRubValue ?? 0;
 
 	const effectiveTotalRub = useMemo(() => {
@@ -44,8 +52,8 @@ export function usePaidContractStore(props: {
 	}, { allowBlankForPrint: true }), [store, props, effectiveTotalRub]);
 
 	const handleFillStandardContract = () => {
-		const todayIso = new Date().toISOString().slice(0, 10);
-		if (!store.paidContractNumber.trim()) store.setPaidContractNumber(generatePaidContractNumber({ patientFullName: props.documentPatientFullName || null, year: new Date().getFullYear() }));
+		const todayIso = getClinicTodayYmd(resolvedClinicTz);
+		if (!store.paidContractNumber.trim()) store.setPaidContractNumber(generatePaidContractNumber({ patientFullName: props.documentPatientFullName || null, year: getCurrentClinicTaxYear(resolvedClinicTz) }));
 		if (!store.paidContractDate.trim()) store.setPaidContractDate(todayIso);
 		if (!store.paidContractServiceStart.trim()) store.setPaidContractServiceStart(todayIso);
 		if (!store.paidContractServiceEnd.trim()) store.setPaidContractServiceEnd("до полного исполнения сторонами обязательств");
@@ -67,6 +75,7 @@ export function usePaidContractStore(props: {
 	const buildContractData = () => {
 		const kopecks = parseRublesToKopecks(store.paidContractTotalRub) || (totalRubVal ? rublesToKopecks(totalRubVal) : 0);
 		const c = createDefaultPaidContract({
+			clinicTimezone: resolvedClinicTz,
 			contractNumber: store.paidContractNumber.trim() || undefined, contractDate: store.paidContractDate.trim() || undefined,
 			patientFullName: props.documentPatientFullName || undefined, patientPassport: props.documentPatientPassport || undefined,
 			patientBirthDate: props.documentPatientBirthDate || undefined, patientPhone: props.documentPatientPhone || undefined,
@@ -108,13 +117,13 @@ export function usePaidContractStore(props: {
 		store, review, effectiveTotalRub, handleFillStandardContract,
 		handlePrintFilledContract: () => { printPaidContract736(buildContractData()); showToast("Договор отправлен на печать", "success", 3000); },
 		handleCopyContractText: () => {
-			if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-				void navigator.clipboard.writeText(generatePaidContractText(buildContractData()))
-					.then(() => showToast("Текст скопирован в буфер", "success", 3000), () => showToast("Ошибка копирования", "error", 3000));
-			}
+			void copyToClinicClipboard(generatePaidContractText(buildContractData())).then(
+				(ok) => showToast(ok ? "Текст скопирован в буфер" : "Ошибка копирования", ok ? "success" : "error", 3000),
+				() => showToast("Ошибка копирования", "error", 3000),
+			);
 		},
 		handleGenerateNewNumber: () => {
-			const n = generatePaidContractNumber({ patientFullName: props.documentPatientFullName || null, year: new Date().getFullYear() });
+			const n = generatePaidContractNumber({ patientFullName: props.documentPatientFullName || null, year: getCurrentClinicTaxYear(resolvedClinicTz) });
 			store.setPaidContractNumber(n); showToast(`Сформирован номер: ${n}`, "info", 3000);
 		},
 		handleResetContractFields,

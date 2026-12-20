@@ -31,7 +31,7 @@ export function PersonalDataSheetHeader({
 			</div>
 
 			<div className="a4-meta-row">
-				<div>{cl.city || "г. Москва"}</div>
+				<div>{cl.city || "г. ____________"}</div>
 				<div>«{contractDate}» г.</div>
 			</div>
 

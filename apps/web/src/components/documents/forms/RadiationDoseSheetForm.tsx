@@ -1,5 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
+import { getCurrentClinicTaxYear, resolveClinicTimeZone } from "../ndflXml/fnsNdflXmlPresets";
 import { DenteButton } from "../../ui/index.js";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import {
@@ -29,6 +32,10 @@ function isExposureRecord(value: unknown): value is PatientRadiationExposureReco
 
 export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = React.memo(
 	function RadiationDoseSheetForm({ initialPayload, onChange, disabled }) {
+		const clinicTimezone = useAppStore(
+			(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+		);
+		const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 		const rawPayload = initialPayload;
 		const summaryAnnualDose = isPlainRecord(rawPayload) && isPlainRecord(rawPayload["summaryAnnualDose"])
 			? rawPayload["summaryAnnualDose"]
@@ -40,7 +47,7 @@ export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = Rea
 				: undefined;
 
 		const [currentYear, setCurrentYear] = useState<number>(
-			summaryYear ?? rawPayload?.reportingYear ?? new Date().getFullYear(),
+			summaryYear ?? rawPayload?.reportingYear ?? getCurrentClinicTaxYear(resolvedClinicTz),
 		);
 
 		const [records, setRecords] = useState<PatientRadiationExposureRecord[]>(() => {
@@ -56,7 +63,7 @@ export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = Rea
 			const assessment = calculateAnnualRadiationDose(newRecords, year);
 			onChange({
 				formNumber: "Лист дозовых нагрузок",
-				clinicLegalName: rawPayload?.clinicLegalName || "Стоматологическая клиника DENTE",
+				clinicLegalName: rawPayload?.clinicLegalName || "Стоматологическая клиника",
 				clinicAddress: rawPayload?.clinicAddress,
 				clinicOgrn: rawPayload?.clinicOgrn,
 				clinicLicenseNumber: rawPayload?.clinicLicenseNumber,
@@ -81,10 +88,10 @@ export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = Rea
 			const standardDose = DEFAULT_EFFECTIVE_DOSES_MSV[studyType] ?? 0.003;
 			const newEntry: PatientRadiationExposureRecord = {
 				id: generateUuidV7(),
-				studyDate: new Date().toISOString().slice(0, 10),
+				studyDate: getClinicTodayYmd(resolvedClinicTz),
 				studyType,
 				anatomicalArea: "Зона обследования",
-				apparatusModel: "Рентгеновский аппарат DENTE",
+				apparatusModel: "Рентгеновский аппарат",
 				tubeVoltageKv: 70,
 				tubeCurrentMa: 8,
 				exposureTimeSeconds: 0.1,

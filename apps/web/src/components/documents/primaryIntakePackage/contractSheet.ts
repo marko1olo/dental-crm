@@ -1,3 +1,4 @@
+import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import type { IntakeRequisitesContext } from "./types";
 
 export function renderContractSheet(ctx: IntakeRequisitesContext): string {
@@ -16,7 +17,7 @@ export function renderContractSheet(ctx: IntakeRequisitesContext): string {
             <strong>${clinicName}</strong><br>
             ИНН: ${clinicInn} · ОГРН: ${clinicOgrn} · Лицензия: № ${clinicLicense}<br>
             Адрес: ${clinicAddress}${clinicPhone ? ` · Тел: ${clinicPhone}` : ""}<br>
-            Сайт клиники: ${clinicWebsite} · Лицензирующий орган: Росздравнадзор (roszdravnadzor.gov.ru)
+            ${clinicWebsite ? `Сайт клиники: ${clinicWebsite} · ` : ""}Лицензирующий орган: Росздравнадзор (roszdravnadzor.gov.ru)
           </div>
           <div style="text-align: right;">
             <span class="statutory-badge">Официальный договор на оказание медицинских услуг</span><br>
@@ -24,7 +25,7 @@ export function renderContractSheet(ctx: IntakeRequisitesContext): string {
             ${clinicCity} · ${todayFormatted}
           </div>
         </div>
-        <h1>ДОГОВОР № ДЕНТЕ-${new Date().getFullYear()}-${patientCardNumber}</h1>
+        <h1>ДОГОВОР № ДЕНТЕ-${getCurrentClinicTaxYear()}-${patientCardNumber}</h1>
         <div class="sheet-subtitle">на оказание платных стоматологических медицинских услуг (ПП РФ от 11.05.2023 № 736)</div>
       </div>
 

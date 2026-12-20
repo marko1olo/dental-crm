@@ -3,6 +3,8 @@
  * Sequential contract numbering generator (Mandate 8b <= 120 lines)
  */
 
+import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
+
 let paidContractSequenceCounter = 0;
 
 export function generatePaidContractNumber(
@@ -22,7 +24,7 @@ export function generatePaidContractNumber(
 		typeof optionsOrYear === "number"
 			? { year: optionsOrYear, seqNumber: seqNumberParam }
 			: optionsOrYear || undefined;
-	const currentYear = options?.year ?? new Date().getFullYear();
+	const currentYear = options?.year ?? getCurrentClinicTaxYear();
 
 	let patientPart = "0001";
 	if (options?.patientId && options.patientId.trim()) {

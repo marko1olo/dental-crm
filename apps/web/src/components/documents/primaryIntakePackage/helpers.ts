@@ -15,7 +15,7 @@ export function buildIntakeRequisitesContext(options: PrimaryIntakePackagePrintO
 	const clinicKpp = escapeHtml(clinic?.kpp) || (isDemo ? "770101001" : "");
 	const clinicOgrn = escapeHtml(clinic?.ogrn) || (isDemo ? "1217700123456" : "«________________»");
 	const clinicLicense = escapeHtml(clinic?.licenseNumber) || (isDemo ? "ЛО41-01137-77/00584930" : "«________________________________________»");
-	const clinicPhone = escapeHtml(clinic?.phone) || (isDemo ? "+7 (495) 123-45-67" : "«____________________»");
+	const clinicPhone = escapeHtml(clinic?.phone) || (isDemo ? "" : "«____________________»");
 	const dirName = escapeHtml(clinic?.directorFullName);
 	const clinicDirector = dirName || (isDemo ? "Иванов И.И." : "");
 	const clinicDirectorDecoding = clinicDirector ? ` / ${clinicDirector} /` : "";

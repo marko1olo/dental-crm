@@ -48,10 +48,10 @@ export function ContractSheetPage3({
 						ОГРН: {cl.ogrn}, ИНН: {cl.inn}
 						{cl.kpp ? `, КПП: ${cl.kpp}` : ""}
 						<br />
-						Р/с: {cl.checkingAccount || "40702810938000123456"} в{" "}
-						{cl.bankName || 'ПАО "Сбербанк"'}
+						Р/с: {cl.checkingAccount || "____________________"} в{" "}
+						{cl.bankName || "________________________"}
 						<br />
-						БИК: {cl.bik || "044525225"}, Тел: {cl.phone}
+						БИК: {cl.bik || "_________"}, Тел: {cl.phone}
 						<br />
 						<br />
 						{cl.directorTitle || "Руководитель / Врач"}:

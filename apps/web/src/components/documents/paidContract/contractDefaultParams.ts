@@ -12,6 +12,7 @@ import type {
 export interface CreateDefaultPaidContractParams {
 	contractNumber?: string | undefined;
 	contractDate?: string | undefined;
+	clinicTimezone?: string | undefined;
 	city?: string | undefined;
 	patientFullName?: string | undefined;
 	patientBirthDate?: string | undefined;
