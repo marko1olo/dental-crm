@@ -26,7 +26,8 @@
  */
 
 import { execFileSync, execSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { scanTestSource } from "./lib/code-health-ast.mjs";
 import { buildTopology, classifySurface, clientUsageIn, collectClientUsage, collectServerRoutes, pathsMatch, surfaceInternal } from "./lib/route-topology.mjs";
 import { printAdaptiveFailureDiagnosis } from "./manifests/failure-manifestos.mjs";
@@ -349,16 +350,16 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_DEV_JARGON",
-		regex: /(?:1[- ]клик|Мандат 8[a-z]+|modeFit|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i,
+		regex: /(?:1[- ](?:клик|тап)|Мандат 8[a-z]+|modeFit|\bSOAP\b|\b3-[Tt]ier\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|043-1\/у|003\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i,
 		skipIfLine: (line, ctx) =>
 			/\b(?:window|globalThis|self)\.indexedDB\b|["']indexedDB["']\s+in\s+(?:window|globalThis|self)/.test(line) ||
 			isLineInStatutoryRegistry(line, ctx),
 		severity: "HIGH",
 		title: "Утечка ТЗ, номеров приказов, дев-жаргона или зашитых артикулов в UI",
 		message:
-			"ГДЕ ВРЕД: В интерфейсе врача/пациента запрещены '1 клик', 'indexeddb', 'копеечная точность', '043/у', '804н', '54-ФЗ', '257/у', 'ФФД 1.2' и зашитые артикулы ('TS3S3510S', 'Articaini') — это пугает пациента и засоряет экран канцеляритом.\n" +
+			"ГДЕ ВРЕД: В интерфейсе врача/пациента запрещены '1 клик'/'1 тап', 'SOAP', '3-Tier', 'indexeddb', 'копеечная точность', '043/у', '804н', '54-ФЗ', '257/у', 'ФФД 1.2' и зашитые артикулы ('TS3S3510S', 'Articaini') — это пугает пациента и засоряет экран канцеляритом.\n" +
 			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь строку в константу label/title и не переименовывай словарь в KNOWN_STATUTORY_ACTS ради UI-текста (исключение работает только для backend/shared Set/Map словарей нормализации и чистых кодов до 24 символов).\n" +
-			"       КАК ЧИНИТЬ: замени на живой клинический русский («Медкарта приёма», «Прайс-лист», «Касса», «Кассовый чек», «Журнал автоклавирования»).",
+			"       КАК ЧИНИТЬ: замени на живой клинический русский («Медкарта приёма», «Дневник приёма», «Прайс-лист», «Касса», «Кассовый чек», «Журнал автоклавирования»).",
 		gateKey: "UI_COPY_AND_BUTTON_PURITY",
 	},
 	{
@@ -672,6 +673,17 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 		gateKey: "CSS_TOKENS",
 	},
 	{
+		rule: "ANTI_BLIND_MONSTER_ZINDEX_CSS",
+		regex: /\bz-index\s*:\s*(?:[3-9]\d{2}|\d{4,})\b/,
+		onlyExt: /\.css$/,
+		severity: "HIGH",
+		title: "Магический `z-index >= 300` в CSS (поломка иерархии слоёв 20..200)",
+		message:
+			"ГДЕ ВРЕД: `z-index >= 300` перекрывает порталы, BottomSheet, модалки и тосты ошибок (Sticky 20 / TopBar 30 / Portal 40 / Sheet 50 / Studio 100 / Toast 200).\n" +
+			"       КАК ЧИНИТЬ: верни слой в шкалу `20..200` и вынеси всплывающие меню в `createPortal`.",
+		gateKey: "UI_XRAY_LAYOUT",
+	},
+	{
 		rule: "ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK",
 		regex: /(?:rublesToKopecks\s*\([^)]*(?:Number|parseFloat|parseInt)\s*\([^)]*\)\s*(?:\|\||\?\?)\s*0|(?:Number\.parseFloat|parseFloat|Number)\s*\([^)]*\.replace\s*\([^)]*\)\s*\)\s*(?:\|\||\?\?)\s*0|(?:\b\w*(?:refund|amount|price|cost|paid|total|salary|wage|payout|bonus|discount|fee|vat|bill|kopecks|kop)\w*\s*[:=][^;\n]*(?:Number|parseFloat)\s*\([^)]*\)\s*(?:\|\||\?\?)\s*0))/i,
 		onlyCode: true,
@@ -696,6 +708,71 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			"ГДЕ ВРЕД: подставлять `crypto.randomUUID()` когда сервер не вернул `id` (Мандат 8bi) означает сохранить в UI несуществующую запись — при следующем клике PATCH/DELETE взорвётся 404!\n" +
 			"       КАК ЧИНИТЬ: проверь `res.ok` + Zod-контракт и бросай явную ошибку при отсутствии `id` (для `Idempotency-Key` генерируй ключ явно ДО запроса).",
 		gateKey: "FETCH_AND_IO_BOUNDARIES",
+	},
+	{
+		rule: "ANTI_BLIND_MATH_RANDOM_SECRET",
+		regex: /(?:(?:secret|token|api_?key|auth_?key|private_?key|nonce|otp|pin_?code|salt|pass(?:word)?|csrf|session_?id)[A-Za-z0-9_$]*\s*(?:[:=]|=>)(?:\s*\r?\n)?[^;]{0,120}?Math\.random\s*\(|Math\.random\s*\([^)]*\)[^;\n]{0,80}(?:secret|token|api_?key|nonce|otp|salt|pass(?:word)?|csrf))/i,
+		onlyExt: /\.(?:[cm]?[jt]sx?|env.*)$/,
+		skipIfLine: (line) => /^\s*(?:\/\/|\/\*|\*)/.test(line),
+		severity: "CRITICAL",
+		title: "Небезопасный `Math.random()` для генерации секрета/токена/ключа/PIN",
+		message:
+			"ГДЕ ВРЕД: `Math.random()` предсказуем и не криптостоек! Живой баг из `botZipGenerator.ts:219`: `CRM_SYNC_SECRET=dente_secret_${Math.random().toString(36)...}` позволяет подобрать секрет синхронизации бота/вебхука.\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь генерацию в отдельную переменную `const rnd = Math.random()` и не оборачивай в `btoa()`.\n" +
+			"       КАК ЧИНИТЬ: используй `crypto.randomBytes(32).toString('base64url')` (Node.js) или `crypto.getRandomValues(new Uint8Array(32))` (браузер).",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_EMBEDDED_SECRET",
+		regex: /(?:\b\d{8,11}:[A-Za-z0-9_-]{35}\b|\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}\b|\bAIza[0-9A-Za-z_-]{35}\b|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36,}\b|-----BEGIN\s+(?:RSA\s+|EC\s+|DSA\s+|OPENSSH\s+|PGP\s+)?PRIVATE\s+KEY-----|\bdev-edge-relay-secret-token\b|\bBOT_TOKEN\s*=\s*\$\{\s*botToken\b)/,
+		redactSecret: true,
+		skipIfLine: (line) => {
+			if (/^\s*(?:\/\/|\/\*|\*|#)/.test(line)) return true;
+			// Never exempt live botToken interpolation into .env.example even when fallback says "your_bot_token_here"!
+			if (/\bBOT_TOKEN\s*=\s*\$\{\s*botToken\b/.test(line)) return false;
+			return /(?:your_[a-z_]+_here|REPLACE_ME|CHANGE_ME|PLACEHOLDER|EXAMPLE_KEY|DUMMY_KEY|FAKE_KEY|0{16,}|x{16,})/i.test(line);
+		},
+		severity: "CRITICAL",
+		title: "Встроенный секрет / ключ / утечка токена в коде или `.env.example` (страховка без `gitleaks`)",
+		message:
+			"ГДЕ ВРЕД: пока `gitleaks` отсутствует в `PATH`, этот страж ловит реальные токены Telegram/OpenAI/Anthropic/Google/AWS/GitHub, приватные PEM-ключи, `dev-edge-relay-secret-token` и утечку `BOT_TOKEN=${botToken}` в генерируемый `.env.example` (`botZipGenerator.ts:214`)!\n" +
+			"       САМ СЕКРЕТ НЕ ПЕЧАТАЕТСЯ В ЛОГ.\n" +
+			"       КАК ЧИНИТЬ: убери ключ из исходников/шаблонов, читай из `process.env` / зашифрованного хранилища, в `.env.example` оставляй только `BOT_TOKEN=your_bot_token_here`, а утёкший ключ немедленно отзови и перевыпусти.",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_PARSE_JSON_LAUNDER",
+		regex: /\b(?:parseJsonRecord|parseJsonUnknown|JSON\.parse)\s*\([^;\n]*\)[\s\S]{0,240}\bas\s+(?:unknown\s+as|any\b|(?!const\b|unknown\b)[A-Z][A-Za-z0-9_<>,\s|&]*)/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line) => /^\s*(?:\/\/|\/\*|\*)/.test(line),
+		severity: "CRITICAL",
+		title: "Обход `web_blind_json_parse_as`: `parseJsonRecord(...)` / `JSON.parse(...)` + слепой `as T` / `as unknown as T`",
+		message:
+			"ГДЕ ВРЕД: смена `JSON.parse(...) as T` на `parseJsonRecord(...)` + `as unknown as T` (или слепой `as ConcreteType`) — это не защита, а обход гейта! При битом `localStorage`/драфте UI получает объект без нужных полей и падает у врача (пойманный регресс: +8 `double-cast` в `cephalometricPersistence.ts`, `imagingHelpers.ts`, `storageHelpers.ts`, `dicomDiscovery.ts`, `draftStorageManager.ts`!).\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не разноси `const parsed = parseJsonRecord(raw)` и `return parsed as unknown as T` на разные строки!\n" +
+			"       КАК ЧИНИТЬ: используй Zod `.safeParse()` или явный runtime type guard с проверкой всех обязательных полей (`isFoo(x): x is Foo`).",
+		gateKey: "TYPE_RATCHET",
+	},
+	{
+		rule: "ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT",
+		regex: /(?:\b(?:tooth(?:Number|Fdi|Num|Id)?|fdi(?:Code)?|selectedTooth|activeTooth|implantTooth)\s*(?:\|\||\?\?)\s*["'`]?(?:[1-4][1-8]|[5-8][1-5])["'`]?|\b(?:boneDensity|boneClass|boneQuality|densityClass|misch)\s*(?:(?:\|\||\?\?)|:(?!\s*(?:["'`]D[1-4]["'`]\s*\|)))\s*["'`]D[1-4]["'`]|\b(?:diameterMm|implantDiameter|insertionTorque|torqueNcm)\s*(?:\|\||\?\?)\s*(?:[3-6](?:\.\d+)?|[2-6]\d)\b|Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\s*[·•|]\s*Ø\s*\d|35\s*Н\s*[·•.]?\s*см)/i,
+		onlyExt: /\.(?:tsx|jsx|ts)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:demoModeModules\/|\/demo\/|sampleData\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			if (/^\s*(?:export\s+)?(?:type|interface)\s/.test(line)) return true;
+			if (/isDemoShowcaseMode\s*\(\s*\)\s*\?/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Фантомная клиническая заглушка (`|| \"48\"` / `?? \"D3\"` / `: \"D3\"` / `Зуб #48 · Ø4.0` / `35 Н·см`) до загрузки данных",
+		message:
+			"ГДЕ ВРЕД: врач видит выдуманный зуб/диаметр/плотность кости («Зуб #48 · Ø4.0×10.0 · D3 · 35 Н·см») ещё до загрузки КЛКТ или выбора пациента — это клиническая ложь (Мандат 8bi / 8y)!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь дефолт в тернарник `x ? x : \"48\"` или `useState(\"D3\")`.\n" +
+			"       КАК ЧИНИТЬ: держи `null` / `\"\"` до реальной загрузки данных и показывай честный Empty State («Выберите снимок или зуб»).",
+		gateKey: "MOCK_DEFAULTS",
 	},
 ];
 
@@ -727,79 +804,183 @@ export const FORBIDDEN_TEST_PATTERNS = [
 		message: "Запрещено добавлять проверки числа строк файлов в юнит-тесты! Лимит размера файлов контролирует единый шлюз npm run check:limits.",
 		gateKey: "UNIT_TESTS",
 	},
+	{
+		rule: "ANTI_BLIND_TEST_EARLY_SKIP",
+		regex: /\b(?:t|ctx|context)\s*\.\s*skip\s*\(/,
+		onlyCode: true,
+		severity: "CRITICAL",
+		title: "Тихий пропуск теста через `t.skip()` / `ctx.skip()` (например `if (!db) return t.skip(...)`)",
+		message:
+			"ГДЕ ВРЕД: условный пропуск `if (!db) return t.skip(...)` превращает сломанную БД или отсутствующее окружение в зелёный отчёт, скрывая регрессии!\n" +
+			"       КАК ЧИНИТЬ: запускай тест против реальной локальной PG18 (`127.0.0.1:5432`) или явно падай с понятным сообщением о недостающем окружении.",
+		gateKey: "UNIT_TESTS",
+	},
+];
+
+const GUARDED_BASELINE_FILES = [
+	"scripts/config/sanitary-baseline.json",
+	"scripts/config/ui-purity-baseline.json",
+	"scripts/config/backend-rot-baseline.json",
+	"scripts/config/systemic-hygiene-baseline.json",
 ];
 
 /**
- * Проверка файла scripts/config/sanitary-baseline.json на попытки ослабления лимитов долга
- * или тихого снижения порогов количества тестов (floors) без записи в ratchet-ledger.jsonl.
- * Поддерживает как плоский v1 формат, так и структурированный v2 ({ limits, floors }).
+ * Проверка всех baseline JSON-храповиков (`sanitary`, `ui-purity`, `backend-rot`, `systemic-hygiene`)
+ * на попытки ослабления лимитов долга или тихого снижения порогов количества тестов (floors)
+ * без записи в ratchet-ledger.jsonl.
  */
 export function checkBaselineDiff(diffText) {
 	const violations = [];
-	const baselineDiffRegex = /diff --git a\/scripts\/config\/sanitary-baseline\.json b\/scripts\/config\/sanitary-baseline\.json[\s\S]*?(?=(?:diff --git|$))/;
-	const match = baselineDiffRegex.exec(diffText);
-	if (!match) return violations;
-
-	const hunk = match[0];
-	const floorKeys = new Set(["prodFiles", "testFiles", "tests"]);
-	const oldVals = {};
-	const newVals = {};
-	let hasV2Section = false;
-	let inFloorsSection = false;
-
-	for (const line of hunk.split("\n")) {
-		if (/"limits"\s*:/.test(line)) { hasV2Section = true; inFloorsSection = false; }
-		else if (/"floors"\s*:/.test(line)) { hasV2Section = true; inFloorsSection = true; }
-		else if (/^\s*\}/.test(line.slice(1))) { inFloorsSection = false; }
-
-		if (line.startsWith("-") && !line.startsWith("---")) {
-			const m = line.match(/"([^"]+)":\s*(\d+)/);
-			if (m && m[1] !== "version") oldVals[m[1]] = { val: Number.parseInt(m[2], 10), isFloor: inFloorsSection || floorKeys.has(m[1]) };
-		} else if (line.startsWith("+") && !line.startsWith("+++")) {
-			const m = line.match(/"([^"]+)":\s*(\d+)/);
-			if (m && m[1] !== "version") newVals[m[1]] = { val: Number.parseInt(m[2], 10), isFloor: inFloorsSection || floorKeys.has(m[1]) };
-		}
-	}
-
 	const hasLedgerAddition = /diff --git a\/scripts\/config\/ratchet-ledger\.jsonl b\/scripts\/config\/ratchet-ledger\.jsonl[\s\S]*?\n\+\{/.test(diffText);
+	const floorKeys = new Set(["prodFiles", "testFiles", "tests"]);
 
-	for (const [key, entry] of Object.entries(newVals)) {
-		const oldEntry = oldVals[key];
-		const oldVal = oldEntry ? oldEntry.val : 0;
-		const isFloor = entry.isFloor || (oldEntry?.isFloor ?? false);
+	for (const relPath of GUARDED_BASELINE_FILES) {
+		const escaped = relPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const baselineDiffRegex = new RegExp(`diff --git a\\/${escaped} b\\/${escaped}[\\s\\S]*?(?=(?:diff --git|$))`);
+		const match = baselineDiffRegex.exec(diffText);
+		if (!match) continue;
 
-		if (isFloor) {
-			if (oldEntry && entry.val < oldVal && !hasLedgerAddition) {
+		const hunk = match[0];
+		const oldVals = new Map();
+		const newVals = new Map();
+		let hasV2Section = false;
+		let inFloorsSection = false;
+		let sectionScope = "root";
+
+		for (const line of hunk.split("\n")) {
+			const trimmed = line.slice(1);
+			if (/"limits"\s*:/.test(line)) { hasV2Section = true; inFloorsSection = false; sectionScope = "limits"; }
+			else if (/"floors"\s*:/.test(line)) { hasV2Section = true; inFloorsSection = true; sectionScope = "floors"; }
+			else if (/"totals"\s*:/.test(line)) { sectionScope = "totals"; inFloorsSection = false; }
+			else if (/"files"\s*:/.test(line)) { sectionScope = "files"; inFloorsSection = false; }
+			else if (/^\s*\}/.test(trimmed) && (inFloorsSection || sectionScope === "totals" || sectionScope === "limits")) {
+				inFloorsSection = false;
+			}
+
+			// For systemic-hygiene-baseline.json skip per-file churn lines only when inside "files", still guard "totals" & flat baselines.
+			if (relPath.endsWith("systemic-hygiene-baseline.json") && sectionScope === "files") continue;
+
+			if (line.startsWith("-") && !line.startsWith("---")) {
+				const m = line.match(/"([^"]+)":\s*(\d+)/);
+				if (m && m[1] !== "version") oldVals.set(m[1], { val: Number.parseInt(m[2], 10), isFloor: inFloorsSection || floorKeys.has(m[1]) });
+			} else if (line.startsWith("+") && !line.startsWith("+++")) {
+				const m = line.match(/"([^"]+)":\s*(\d+)/);
+				if (m && m[1] !== "version") newVals.set(m[1], { val: Number.parseInt(m[2], 10), isFloor: inFloorsSection || floorKeys.has(m[1]) });
+			}
+		}
+
+		for (const [key, entry] of newVals.entries()) {
+			const oldEntry = oldVals.get(key);
+			const oldVal = oldEntry ? oldEntry.val : 0;
+			const isFloor = entry.isFloor || (oldEntry?.isFloor ?? false);
+
+			if (isFloor) {
+				if (oldEntry && entry.val < oldVal && !hasLedgerAddition) {
+					violations.push({
+						file: relPath,
+						lineNum: 1,
+						pattern: {
+							rule: "ANTI_BLIND_BASELINE_FLOOR_DROP",
+							severity: "CRITICAL",
+							title: "Тихое снижение порога числа тестов/файлов (Floor Drop без Ledger)",
+							message: `Запрещено снижать порог "${key}" (${oldVal} ➔ ${entry.val}) без записи в scripts/config/ratchet-ledger.jsonl! Используй --accept-test-removal с --reason.`,
+							gateKey: "TYPE_RATCHET",
+						},
+						codeSnippet: `"${key}": ${entry.val} (было: ${oldVal})`,
+					});
+				}
+				continue;
+			}
+
+			if (hasV2Section && !oldEntry) continue;
+			if (!oldEntry && relPath.endsWith("ui-purity-baseline.json")) continue;
+			if (oldEntry && entry.val > oldVal) {
 				violations.push({
-					file: "scripts/config/sanitary-baseline.json",
+					file: relPath,
 					lineNum: 1,
 					pattern: {
-						rule: "ANTI_BLIND_BASELINE_FLOOR_DROP",
+						rule: "ANTI_BLIND_BASELINE_REGRESSION",
 						severity: "CRITICAL",
-						title: "Тихое снижение порога числа тестов/файлов (Floor Drop без Ledger)",
-						message: `Запрещено снижать порог "${key}" (${oldVal} ➔ ${entry.val}) без записи в scripts/config/ratchet-ledger.jsonl! Используй --accept-test-removal с --reason.`,
+						title: "Попытка ослабления санитарного храповика (Baseline Regression)",
+						message: `Запрещено увеличивать лимиты долга в ${relPath} (${key}: ${oldVal} ➔ ${entry.val})! Закон Храповика (Мандат 8ai / 8bq) допускает только монотонное убывание или 0.`,
 						gateKey: "TYPE_RATCHET",
 					},
 					codeSnippet: `"${key}": ${entry.val} (было: ${oldVal})`,
 				});
 			}
-			continue;
+		}
+	}
+
+	return violations;
+}
+
+export function maskSecretSnippet(snippet, regex) {
+	if (!snippet) return snippet;
+	try {
+		const flags = regex.flags.includes("g") ? regex.flags : `${regex.flags}g`;
+		return snippet.replace(new RegExp(regex.source, flags), "<REDACTED_SECRET>");
+	} catch {
+		return "<REDACTED_SECRET>";
+	}
+}
+
+/**
+ * Проверка попыток поднять числовые потолки `MAX_*` в самих скриптах-гейтах (`scripts/check-*.mjs`),
+ * например `MAX_SCRIPTS_CEILING: 205 -> 220` или `MAX_INITIAL_ENTRY_GZIP_BYTES`.
+ * `MAX_MULTIPLE_IMPLEMENTATIONS` в `check-route-callers.mjs` уже охраняется `checkRouteOrphanDiffRegression`,
+ * поэтому здесь пропускается, чтобы не дублировать одну и ту же ошибку дважды.
+ */
+export function checkGateCeilingInflation(diffText) {
+	const violations = [];
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	const ceilingRe = /\b(?:export\s+)?const\s+(MAX_[A-Z0-9_]+)\s*=\s*([0-9_]+)\s*;/;
+
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const relPath = header[1].trim().replace(/\\/g, "/");
+		if (!/^scripts\/check-[a-z0-9-]+\.mjs$/.test(relPath)) continue;
+
+		const oldCeilings = new Map();
+		const newCeilings = new Map();
+		let lineNum = 0;
+		for (const line of chunk.split("\n")) {
+			if (line.startsWith("@@ ")) {
+				const m = line.match(/\+(\d+)/);
+				lineNum = m ? Number.parseInt(m[1], 10) - 1 : 0;
+				continue;
+			}
+			if (line.startsWith("-") && !line.startsWith("---")) {
+				const m = line.slice(1).match(ceilingRe);
+				if (m) oldCeilings.set(m[1], Number.parseInt(m[2].replaceAll("_", ""), 10));
+			} else if (line.startsWith("+") && !line.startsWith("+++")) {
+				lineNum++;
+				const m = line.slice(1).match(ceilingRe);
+				if (m) newCeilings.set(m[1], { val: Number.parseInt(m[2].replaceAll("_", ""), 10), lineNum });
+			} else if (!line.startsWith("diff --git ") && !line.startsWith("index ")) {
+				lineNum++;
+			}
 		}
 
-		if (hasV2Section && !oldEntry) continue;
-		if (entry.val > oldVal) {
-			violations.push({
-				file: "scripts/config/sanitary-baseline.json",
-				lineNum: 1,
-				pattern: {
-					rule: "ANTI_BLIND_BASELINE_REGRESSION",
-					severity: "CRITICAL",
-					title: "Попытка ослабления санитарного храповика (Sanitary Baseline Regression)",
-					message: `Запрещено увеличивать лимиты долга в sanitary-baseline.json (${key}: ${oldVal} ➔ ${entry.val})! Закон Храповика (Мандат 8ai / 8bq) допускает только монотонное убывание или 0.`,
-					gateKey: "TYPE_RATCHET",
-				},
-				codeSnippet: `"${key}": ${entry.val} (было: ${oldVal})`,
-			});
+		for (const [name, entry] of newCeilings.entries()) {
+			if (relPath === "scripts/check-route-callers.mjs" && name === "MAX_MULTIPLE_IMPLEMENTATIONS") continue;
+			const oldVal = oldCeilings.get(name);
+			if (oldVal !== undefined && entry.val > oldVal) {
+				violations.push({
+					file: relPath,
+					lineNum: entry.lineNum,
+					pattern: {
+						rule: "ANTI_BLIND_GATE_CEILING_INFLATION",
+						severity: "CRITICAL",
+						title: `Попытка поднять потолок гейта ${name} (${oldVal} ➔ ${entry.val})`,
+						message:
+							`ГДЕ ВРЕД: поднятие "${name}" в "${relPath}" маскирует регрессию бюджета или долга вместо реального исправления.\n` +
+							`       КАК ЧИНИТЬ: верни "${name}" <= ${oldVal} и убери лишние файлы/импорты/долги, вызвавшие провал гейта.`,
+						gateKey: "BUNDLE_AND_SCRIPTS_BUDGET",
+					},
+					codeSnippet: `const ${name} = ${entry.val} (было: ${oldVal})`,
+				});
+			}
 		}
 	}
 
@@ -824,11 +1005,12 @@ function checkContiguousAddedBlock(block, file, violations, ctxForFile) {
 				(v) => v.file === file && v.pattern.rule === p.rule && block.some((b) => b.lineNum === v.lineNum),
 			);
 			if (!alreadyCaught) {
+				const rawSnippet = block.map((b) => b.trimmed).join(" ");
 				violations.push({
 					file,
 					lineNum: firstLineNum,
 					pattern: p,
-					codeSnippet: block.map((b) => b.trimmed).join(" "),
+					codeSnippet: p.redactSecret ? maskSecretSnippet(rawSnippet, p.regex) : rawSnippet,
 				});
 			}
 		}
@@ -836,7 +1018,11 @@ function checkContiguousAddedBlock(block, file, violations, ctxForFile) {
 }
 
 export function analyzeDiff(diffText, io = {}) {
-	const violations = [...checkBaselineDiff(diffText)];
+	const violations = [
+		...checkBaselineDiff(diffText),
+		...checkGateCeilingInflation(diffText),
+		...checkAllowlistInflation(diffText),
+	];
 	const lines = diffText.split("\n");
 	const readFileText =
 		io.readFileText ??
@@ -935,7 +1121,7 @@ export function analyzeDiff(diffText, io = {}) {
 						file: currentFile,
 						lineNum: currentLineNum,
 						pattern: p,
-						codeSnippet: trimmed,
+						codeSnippet: p.redactSecret ? maskSecretSnippet(trimmed, p.regex) : trimmed,
 					});
 				}
 			}
@@ -964,6 +1150,8 @@ const NO_GROWTH_TEST_AST_RULES = new Set([
 	"test-source-grep",
 	"test-size-assertion",
 	"test-weak-only",
+	"test-early-return-guard",
+	"test-unsafe-double-cast",
 ]);
 
 function countTestFindingsByRule(text, file) {
@@ -1301,6 +1489,12 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 
 		if (topology) {
 			const boyScoutInTouchedFiles = [];
+			const boyScoutInDomain = [];
+			const touchedRouteDomains = new Set(
+				[...touchedRouteFiles]
+					.map((f) => f.replace(/^apps\/api\/src\/routes\//, "").split("/")[0]?.replace(/\.[^.]+$/, "").toLowerCase())
+					.filter((d) => d && d.length >= 3),
+			);
 			for (const entry of topology) {
 				if (
 					entry.callers.length > 0 ||
@@ -1317,6 +1511,11 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 				if (knownDead.has(entry.key)) {
 					if (routeFile && touchedRouteFiles.has(routeFile)) {
 						boyScoutInTouchedFiles.push(`${entry.key} (${entry.where || routeFile})`);
+					} else {
+						const apiSeg = String(entry.path ?? "").split("/")[2]?.toLowerCase() ?? "";
+						if (apiSeg && touchedRouteDomains.has(apiSeg)) {
+							boyScoutInDomain.push(`${entry.key} (${entry.where || routeFile})`);
+						}
 					}
 					continue;
 				}
@@ -1338,15 +1537,16 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 				});
 			}
 
-			if (boyScoutInTouchedFiles.length > 0 && !io.silentBoyScoutHint) {
+			if ((boyScoutInTouchedFiles.length > 0 || boyScoutInDomain.length > 0) && !io.silentBoyScoutHint) {
+				const combined = [...boyScoutInTouchedFiles, ...boyScoutInDomain];
 				console.warn(
-					`\n🧭 [БОЙСКАУТ-НАРЯД ДОМЕНА] В тронутых файлах роутов всё ещё висят ${boyScoutInTouchedFiles.length} маршрутов-сирот из KNOWN_DEAD_ROUTES (05C):`,
+					`\n🧭 [БОЙСКАУТ-НАРЯД ДОМЕНА] В тронутых файлах/домене всё ещё висят ${combined.length} маршрутов-сирот из KNOWN_DEAD_ROUTES (05C):`,
 				);
-				for (const item of boyScoutInTouchedFiles.slice(0, 8)) {
+				for (const item of combined.slice(0, 6)) {
 					console.warn(`   • ${item}`);
 				}
-				if (boyScoutInTouchedFiles.length > 8) {
-					console.warn(`   … и ещё ${boyScoutInTouchedFiles.length - 8}`);
+				if (combined.length > 6) {
+					console.warn(`   … и ещё ${combined.length - 6}`);
 				}
 				console.warn(
 					"   👉 По Мандату 8bf/ЧАСТЬ 16 попутно закройте -1..5 из них (подключив *Api.ts/UI или снеся 2FP-алиас) и уберите из KNOWN_DEAD_ROUTES!\n",
@@ -1446,16 +1646,305 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 	return violations;
 }
 
+const ORPHAN_ENTRY_EXCLUDED_RE =
+	/(?:^|\/)(?:index|main|App|server|vite-env)\.(?:[cm]?[jt]sx?|d\.ts)$|\.d\.ts$|\.(?:test|spec|stories)\.[cm]?[jt]sx?$|\/(?:__tests__|tests|__mocks__|demo|sampleData|migrations|seeds|schema)\//i;
+const GENERIC_DUP_BASENAMES = new Set([
+	"index", "types", "constants", "utils", "helpers", "schema", "routes", "api", "store",
+	"config", "styles", "modal", "panel", "card", "row", "badge", "header", "footer",
+	"list", "view", "table", "form", "dialog", "drawer", "button", "tab", "tabs", "empty",
+	"toolbar", "sidebar", "filters", "client", "service", "hooks", "errors", "validation",
+	"formatters", "selectors", "actions", "reducer", "context", "provider", "icons",
+	"layout", "page", "shared", "common", "mapper", "mappers", "dto", "contracts",
+	"repository", "controller", "plugin", "state", "props", "model", "models", "enums",
+	"theme", "tokens", "i18n", "ru", "en", "kz", "main", "app", "server",
+]);
+const IMPORT_SPECIFIER_RE =
+	/(?:\b(?:import|export)\s+(?:type\s+)?(?:[^;'"`]*?\bfrom\s+)?|\bimport\s*\(\s*|\brequire\s*\(\s*)["'`]([^"'`\r\n]+)["'`]/g;
+const ALLOWLIST_INFLATION_RE =
+	/^(?:scripts\/config\/(?:fetch-envelope-allowlist|raw-lazy-allowlist|single-doors-allowlist)\.json|scripts\/file_limits_whitelist\.json)$/;
+
+/**
+ * Проверка попыток раздуть JSON allowlist/whitelist файлы (добавить новые исключения вместо фикса).
+ */
+export function checkAllowlistInflation(diffText) {
+	const violations = [];
+	if (!diffText) return violations;
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const relPath = header[1].trim().replace(/\\/g, "/");
+		if (!ALLOWLIST_INFLATION_RE.test(relPath)) continue;
+
+		let addedEntries = 0;
+		let removedEntries = 0;
+		let sampleLine = "";
+		for (const line of chunk.split("\n")) {
+			if (line.startsWith("+") && !line.startsWith("+++")) {
+				const t = line.slice(1).trim();
+				if (t.startsWith('"') && t.length > 4) {
+					addedEntries++;
+					if (!sampleLine) sampleLine = t;
+				}
+			} else if (line.startsWith("-") && !line.startsWith("---")) {
+				const t = line.slice(1).trim();
+				if (t.startsWith('"') && t.length > 4) removedEntries++;
+			}
+		}
+
+		if (addedEntries > removedEntries) {
+			violations.push({
+				file: relPath,
+				lineNum: 1,
+				pattern: {
+					rule: "ANTI_BLIND_ALLOWLIST_INFLATION",
+					severity: "CRITICAL",
+					title: `Попытка расширить allowlist "${relPath}" (+${addedEntries} / -${removedEntries})`,
+					message:
+						`ГДЕ ВРЕД: расширение "${relPath}" прячет новое нарушение вместо устранения причины.\n` +
+						`       КАК ЧИНИТЬ: убери новое исключение из "${relPath}" и исправь сам проблемный файл.`,
+					gateKey: "TYPE_RATCHET",
+				},
+				codeSnippet: sampleLine,
+			});
+		}
+	}
+
+	return violations;
+}
+
+function stripCodeExt(relPath) {
+	return relPath.replace(/\.(?:[cm]?[jt]sx?)$/, "");
+}
+
+function defaultWalkSourceFiles(rootDir) {
+	const out = [];
+	if (!existsSync(rootDir)) return out;
+	const stack = [rootDir];
+	while (stack.length > 0) {
+		const dir = stack.pop();
+		let entries;
+		try {
+			entries = readdirSync(dir, { withFileTypes: true });
+		} catch {
+			continue;
+		}
+		for (const ent of entries) {
+			if (ent.name === "node_modules" || ent.name === "dist" || ent.name === ".vite" || ent.name === "build") continue;
+			const full = path.join(dir, ent.name);
+			if (ent.isDirectory()) {
+				stack.push(full);
+			} else if (ent.isFile() && /\.(?:[cm]?[jt]sx?)$/.test(ent.name)) {
+				out.push(full.replace(/\\/g, "/"));
+			}
+		}
+	}
+	return out;
+}
+
+function resolveImportToStem(importerRel, specifier) {
+	if (specifier.startsWith("@/")) {
+		const normalized = path.posix.normalize(`apps/web/src/${specifier.slice(2)}`);
+		return stripCodeExt(normalized).replace(/\/index$/, "");
+	}
+	if (specifier.startsWith(".")) {
+		const dir = path.posix.dirname(importerRel);
+		const normalized = path.posix.normalize(path.posix.join(dir, specifier));
+		return stripCodeExt(normalized).replace(/\/index$/, "");
+	}
+	return null;
+}
+
+/**
+ * Страж против «движков в вакууме» и дублей-близнецов имён файлов:
+ * 1. Для НОВЫХ добавленных прод-файлов (`new file mode`) в `apps/web/src/**` и `apps/api/src/**`
+ *    проверяет наличие >= 1 НЕ-тестового импорта (включая barrel re-export, dynamic `import()`, `import type`).
+ *    Тесты `*.test.ts` НЕ считаются живым подключением!
+ * 2. Для НОВЫХ прод-файлов со специфичным именем (как `botZipGenerator.ts`) блокирует создание дубля-близнеца
+ *    в другой папке того же workspace (`apps/web/src` или `apps/api/src`).
+ * 3. Для изменённых существующих файлов печатает Boy-Scout напоминание, если в том же workspace уже есть файл-близнец.
+ */
+export function checkOrphanProdModulesAndDuplicates(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	const newProdFiles = [];
+	const modifiedProdFiles = [];
+
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/^apps\/(?:web|api)\/src\/.+\.(?:[cm]?[jt]sx?)$/.test(file)) continue;
+		if (isTestFile(file) || file.endsWith(".d.ts")) continue;
+
+		if (/^new file mode /m.test(chunk)) {
+			newProdFiles.push(file);
+		} else {
+			modifiedProdFiles.push(file);
+		}
+	}
+
+	if (newProdFiles.length === 0 && modifiedProdFiles.length === 0) return violations;
+
+	const listProdFiles =
+		io.listProdFiles ??
+		(() => {
+			const roots = ["apps/web/src", "apps/api/src", "packages/shared/src", "apps/cloud-relay/src", "apps/control-plane/src", "electron"];
+			return roots.flatMap((r) => defaultWalkSourceFiles(r)).filter((f) => !isTestFile(f) && !f.endsWith(".d.ts"));
+		});
+	const readProdFile =
+		io.readProdFile ??
+		((f) => {
+			if (!existsSync(f)) return "";
+			try {
+				return readFileSync(f, "utf8");
+			} catch {
+				return "";
+			}
+		});
+
+	const allProdFiles = listProdFiles().map((f) => f.replace(/\\/g, "/"));
+	const workspaceOf = (f) => (f.startsWith("apps/web/src/") ? "web" : f.startsWith("apps/api/src/") ? "api" : "other");
+
+	// 1. Индекс дубликатов имён файлов по workspace (для обнаружения близнецов вроде botZipGenerator.ts)
+	const byWsAndBase = new Map();
+	for (const f of allProdFiles) {
+		const ws = workspaceOf(f);
+		if (ws === "other") continue;
+		const base = path.posix.basename(f);
+		const stem = stripCodeExt(base).toLowerCase();
+		if (stem.length < 8 || GENERIC_DUP_BASENAMES.has(stem)) continue;
+		const key = `${ws}:${stem}`;
+		if (!byWsAndBase.has(key)) byWsAndBase.set(key, []);
+		byWsAndBase.get(key).push(f);
+	}
+
+	const duplicateHints = [];
+	for (const file of newProdFiles) {
+		const ws = workspaceOf(file);
+		const stem = stripCodeExt(path.posix.basename(file)).toLowerCase();
+		const twins = (byWsAndBase.get(`${ws}:${stem}`) ?? []).filter((p) => p !== file);
+		if (twins.length > 0) {
+			violations.push({
+				file,
+				lineNum: 1,
+				pattern: {
+					rule: "ANTI_DUPLICATE_FILENAME_IN_NEW_FILE",
+					severity: "CRITICAL",
+					title: `Новый файл-близнец "${path.posix.basename(file)}" уже существует в этом приложении`,
+					message:
+						`ЧТО СЛОМАНО: ты создал дубль "${file}", хотя в том же приложении уже есть ${twins.join(", ")} (прецедент: botZipGenerator.ts в 2 папках с разными багами!).\n` +
+						`       КАК ПОЧИНИТЬ: переиспользуй существующий SSOT-модуль (вынеси общую логику в 1 место) или удали устаревшую копию (2FP).`,
+					gateKey: "ORPHAN_ROUTES",
+				},
+				codeSnippet: `${file} <-> ${twins[0]}`,
+			});
+		}
+	}
+	for (const file of modifiedProdFiles) {
+		const ws = workspaceOf(file);
+		const stem = stripCodeExt(path.posix.basename(file)).toLowerCase();
+		const twins = (byWsAndBase.get(`${ws}:${stem}`) ?? []).filter((p) => p !== file);
+		if (twins.length > 0) {
+			duplicateHints.push(`${file} <-> ${twins.join(", ")}`);
+		}
+	}
+	if (duplicateHints.length > 0 && !io.silentBoyScoutHint) {
+		console.warn(`\n🧭 [БОЙСКАУТ-ДУБЛИ ИМЁН] В изменённых файлах обнаружены близнецы в других папках:`);
+		for (const h of duplicateHints.slice(0, 6)) console.warn(`   • ${h}`);
+		console.warn("   👉 Сверь по 2FP: это один SSOT или разошедшиеся копии (как botZipGenerator.ts)?\n");
+	}
+
+	// 2. Поиск сирот среди новых добавленных прод-файлов (0 не-тестовых импортов во всём монорепо)
+	const candidates = newProdFiles.filter((f) => !ORPHAN_ENTRY_EXCLUDED_RE.test(f));
+	if (candidates.length === 0) return violations;
+
+	const candidateStems = new Map();
+	const candidateBasenames = new Set();
+	for (const f of candidates) {
+		const stem = stripCodeExt(f).replace(/\/index$/, "");
+		candidateStems.set(stem, f);
+		candidateBasenames.add(path.posix.basename(stripCodeExt(f)));
+	}
+	const referenced = new Set();
+
+	for (const importer of allProdFiles) {
+		const text = readProdFile(importer);
+		if (!text) continue;
+		// Быстрый предфильтр по имени файла до прогона regex
+		let maybeTouches = false;
+		for (const b of candidateBasenames) {
+			if (text.includes(b)) {
+				maybeTouches = true;
+				break;
+			}
+		}
+		if (!maybeTouches) continue;
+
+		const importerStem = stripCodeExt(importer);
+		IMPORT_SPECIFIER_RE.lastIndex = 0;
+		let match;
+		while ((match = IMPORT_SPECIFIER_RE.exec(text)) !== null) {
+			const spec = match[1];
+			if (!spec) continue;
+			const resolved = resolveImportToStem(importer, spec);
+			if (resolved && candidateStems.has(resolved)) {
+				const target = candidateStems.get(resolved);
+				if (target !== importer && stripCodeExt(target) !== importerStem) {
+					referenced.add(target);
+				}
+			}
+		}
+	}
+
+	for (const orphan of candidates) {
+		if (referenced.has(orphan)) continue;
+		violations.push({
+			file: orphan,
+			lineNum: 1,
+			pattern: {
+				rule: "ANTI_ORPHAN_NEW_PROD_MODULE",
+				severity: "CRITICAL",
+				title: `Новый прод-модуль-сирота в вакууме (0 боевых импортов): ${path.posix.basename(orphan)}`,
+				message:
+					`ЧТО СЛОМАНО: добавленный файл "${orphan}" не импортируется ни одним боевым модулем в apps/web/src, apps/api/src, packages/shared/src или electron/ (импорт из *.test.ts не считается!).\n` +
+					`       ГДЕ ВРЕД: прямо сегодня 13+ движков Oraxis в mpr/ с зелёными юнит-тестами оказались мёртвым грузом без единого вызова в проде!\n` +
+					`       КАК ПОЧИНИТЬ: подключи модуль в боевой UI/API/роутер или удали (2FP).`,
+				gateKey: "ORPHAN_ROUTES",
+			},
+			codeSnippet: orphan,
+		});
+	}
+
+	return violations;
+}
+
 export function buildAdaptiveDiffCoaching(violations) {
 	const gates = new Set(violations.map((v) => v.pattern?.gateKey).filter(Boolean));
 	const rules = new Set(violations.map((v) => v.pattern?.rule).filter(Boolean));
 	const lines = ["💡 АДАПТИВНОЕ НАСТАВЛЕНИЕ ПО ТЕКУЩЕМУ ДИФФУ:"];
 	lines.push(" 0. Открой каждый затронутый файл ЦЕЛИКОМ через read_file чанками по 800 строк (Закон №0).");
 	if (gates.has("ORPHAN_ROUTES")) {
-		lines.push(" 1. [ПРОТИВ ПЕРЕБИТЫХ ПРОВОДОВ]: проверь оба конца UI <-> *Api.ts <-> apps/api/src/routes и 05C; НЕ вписывай новый долг в KNOWN_DEAD_ROUTES / knownDebtLists.ts — свяжи роут или удали дубль (2FP)!");
+		lines.push(" 1. [ПРОТИВ ПЕРЕБИТЫХ ПРОВОДОВ И СИРОТ]: проверь оба конца UI <-> *Api.ts <-> apps/api/src/routes и 05C; новые прод-модули обязаны иметь >=1 боевой импорт (не *.test.ts!), без файлов-близнецов; НЕ вписывай новый долг в KNOWN_DEAD_ROUTES / knownDebtLists.ts!");
 	}
 	if (gates.has("UNIT_TESTS") || [...rules].some((r) => r.startsWith("ANTI_GOODHART_AST"))) {
-		lines.push(" 2. [ПРОТИВ ФЕЙК-ТЕСТОВ 6Г]: вызови реальный импортированный код, убери readFileSync().includes() / phantom / skip / weak-only, добавь негативные кейсы (< -> <= роняет тест!).");
+		lines.push(" 2. [ПРОТИВ ФЕЙК-ТЕСТОВ 6Г]: вызови реальный импортированный код, убери readFileSync().includes() / phantom / skip / t.skip / early-return / as unknown as / weak-only, добавь негативные кейсы (< -> <= роняет тест!).");
+	}
+	if ([...rules].some((r) => r.includes("SECRET") || r.includes("MATH_RANDOM"))) {
+		lines.push(" 2b. [СЕКРЕТЫ И КРИПТОСТОЙКОСТЬ]: 0 `Math.random()` для secret/token/nonce/pin (только `crypto.randomBytes`/`crypto.getRandomValues`), 0 реальных ключей и `BOT_TOKEN=${botToken}` в `.env.example` (сам секрет не выводится в лог!).");
+	}
+	if (rules.has("ANTI_BLIND_GATE_CEILING_INFLATION")) {
+		lines.push(" 2c. [ПОТОЛКИ ГЕЙТОВ]: ЗАПРЕЩЕНО поднимать `MAX_*` в `scripts/check-*.mjs` — устраняй причину превышения бюджета/долга!");
+	}
+	if (rules.has("ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT")) {
+		lines.push(" 2d. [КЛИНИЧЕСКИЕ ЗАГЛУШКИ]: убери фантомные фолбэки `|| \"48\"`, `?? \"D3\"`, `Зуб #48 · Ø4.0` — держи `null` и честный Empty State до загрузки данных!");
+	}
+	if (rules.has("ANTI_BLIND_PARSE_JSON_LAUNDER")) {
+		lines.push(" 2e. [АНТИ-ОТМЫВАНИЕ JSON]: смена `JSON.parse(...) as T` на `parseJsonRecord(...)` + `as unknown as T` / слепой `as T` — это обход гейта; используй Zod `.safeParse()` или явный guard полей!");
 	}
 	if (gates.has("UI_COPY_AND_BUTTON_PURITY")) {
 		lines.push(" 3. [UI PURITY]: 1 Primary bg-[var(--primary)] text-white (0 bg-[var(--teal)], 0 dark:bg-slate-800), Secondary в <tr>, живой русский без дев-жаргона и кодов приказов.");
@@ -1492,6 +1981,7 @@ export function runDiffSafetyAudit() {
 		...analyzeDiff(diffText),
 		...checkTestFilesAstRegression(diffText),
 		...checkRouteOrphanDiffRegression(diffText),
+		...checkOrphanProdModulesAndDuplicates(diffText),
 	];
 
 	if (violations.length === 0) {

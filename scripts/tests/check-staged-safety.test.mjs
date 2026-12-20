@@ -3,6 +3,10 @@ import { test } from "node:test";
 import {
 	analyzeDiff,
 	buildAdaptiveDiffCoaching,
+	checkAllowlistInflation,
+	checkBaselineDiff,
+	checkGateCeilingInflation,
+	checkOrphanProdModulesAndDuplicates,
 	checkRouteOrphanDiffRegression,
 	checkTestFilesAstRegression,
 	codeOnly,
@@ -10,6 +14,7 @@ import {
 	extractParityDebt,
 	FORBIDDEN_DIFF_PATTERNS,
 	FORBIDDEN_TEST_PATTERNS,
+	maskSecretSnippet,
 	NON_NULL_RE,
 	RAW_MONEY_MATH_RE,
 } from "../check-staged-safety.mjs";
@@ -850,4 +855,300 @@ test("Hardened anti-cheat diff rules: spread launder, Object.assign, cast helper
 		hits("apps/web/src/components/billing/Pay.tsx", "const parsed = parseStrictRublesToKopecks(refundRub);"),
 		[],
 	);
+});
+
+test("Hardened staged-safety guards ALL baseline JSON ratchets, CSS z-index >= 300, and SOAP/3-Tier/1-тап jargon", () => {
+	// 1. ui-purity-baseline.json inflation blocked; brand new rule key allowed
+	const uiInflatedDiff = [
+		"diff --git a/scripts/config/ui-purity-baseline.json b/scripts/config/ui-purity-baseline.json",
+		"--- a/scripts/config/ui-purity-baseline.json",
+		"+++ b/scripts/config/ui-purity-baseline.json",
+		"@@ -40,2 +40,3 @@",
+		'-    "css_important": 4767,',
+		'+    "css_important": 4800,',
+		'+    "new_future_rule": 5',
+	].join("\n");
+	const uiHits = checkBaselineDiff(uiInflatedDiff);
+	assert.equal(uiHits.length, 1, `Expected only css_important inflation, got: ${JSON.stringify(uiHits)}`);
+	assert.equal(uiHits[0].pattern.rule, "ANTI_BLIND_BASELINE_REGRESSION");
+	assert.equal(uiHits[0].file, "scripts/config/ui-purity-baseline.json");
+
+	// 2. backend-rot-baseline.json inflation blocked
+	const brInflatedDiff = [
+		"diff --git a/scripts/config/backend-rot-baseline.json b/scripts/config/backend-rot-baseline.json",
+		"--- a/scripts/config/backend-rot-baseline.json",
+		"+++ b/scripts/config/backend-rot-baseline.json",
+		"@@ -26,1 +26,1 @@",
+		'-    "unsealed_mutation_zod_schema": 0,',
+		'+    "unsealed_mutation_zod_schema": 2,',
+	].join("\n");
+	assert.equal(checkBaselineDiff(brInflatedDiff)[0]?.pattern?.rule, "ANTI_BLIND_BASELINE_REGRESSION");
+
+	// 3. systemic-hygiene-baseline.json totals inflation blocked; totals shrink allowed
+	const hygInflated = [
+		"diff --git a/scripts/config/systemic-hygiene-baseline.json b/scripts/config/systemic-hygiene-baseline.json",
+		"--- a/scripts/config/systemic-hygiene-baseline.json",
+		"+++ b/scripts/config/systemic-hygiene-baseline.json",
+		'   "totals": {',
+		'-    "utc_date_slice": 124,',
+		'+    "utc_date_slice": 125,',
+	].join("\n");
+	assert.equal(checkBaselineDiff(hygInflated)[0]?.pattern?.rule, "ANTI_BLIND_BASELINE_REGRESSION");
+
+	const hygShrunk = hygInflated.replace("125", "120");
+	assert.deepEqual(checkBaselineDiff(hygShrunk), []);
+
+	// 4. CSS monster z-index >= 300 blocked; <= 200 allowed
+	assert.ok(hits("apps/web/src/components/x/modal.css", ".m { z-index: 9999; }").includes("ANTI_BLIND_MONSTER_ZINDEX_CSS"));
+	assert.deepEqual(hits("apps/web/src/components/x/modal.css", ".m { z-index: 200; }"), []);
+
+	// 5. Newly covered jargon in UI diff
+	assert.ok(hits("apps/web/src/components/visit/Note.tsx", "<span>Дневник приёма (SOAP)</span>").includes("ANTI_BLIND_DEV_JARGON"));
+	assert.ok(hits("apps/web/src/components/visit/Note.tsx", "<span>Выберите в 1 тап</span>").includes("ANTI_BLIND_DEV_JARGON"));
+	assert.ok(hits("apps/web/src/components/visit/Note.tsx", "<span>Celeron-Ready режим</span>").includes("ANTI_BLIND_DEV_JARGON"));
+	assert.ok(hits("apps/web/src/components/visit/Note.tsx", "<span>3-Tier план</span>").includes("ANTI_BLIND_DEV_JARGON"));
+});
+
+test("Hardened GateHardener guards: Math.random secret, embedded secrets (redacted), t.skip, ceiling/allowlist inflation, phantom clinical defaults", () => {
+	// 1. Math.random() in secret/token/nonce/pin (single-line + multiline)
+	assert.ok(
+		hits("apps/web/src/components/settings/telegram/botZipGenerator.ts", "CRM_SYNC_SECRET=dente_secret_${Math.random().toString(36).slice(2, 10)}").includes(
+			"ANTI_BLIND_MATH_RANDOM_SECRET",
+		),
+	);
+	const multilineSecretDiff = [
+		"diff --git a/apps/api/src/auth/pin.ts b/apps/api/src/auth/pin.ts",
+		"--- a/apps/api/src/auth/pin.ts",
+		"+++ b/apps/api/src/auth/pin.ts",
+		"@@ -1,0 +1,2 @@",
+		"+const sessionToken =",
+		"+  Math.random().toString(36).slice(2);",
+	].join("\n");
+	assert.ok(
+		analyzeDiff(multilineSecretDiff).some((v) => v.pattern.rule === "ANTI_BLIND_MATH_RANDOM_SECRET"),
+		"Multiline Math.random() for sessionToken must be caught",
+	);
+	assert.deepEqual(
+		hits("apps/api/src/auth/pin.ts", "const sessionToken = crypto.randomBytes(32).toString('base64url');"),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/ui/Sparkline.tsx", "const jitterPx = Math.random() * 4;"),
+		[],
+	);
+
+	// 2. Embedded secrets (redacted in output!) — synthetic fake values only (Mandate 8af)
+	const fakeTgToken = ["123456789", ":", "A".repeat(35)].join("");
+	const secretViolations = analyzeDiff(diffWith("apps/api/src/bot.ts", `const tg = "${fakeTgToken}";`));
+	assert.equal(secretViolations.length, 1);
+	assert.equal(secretViolations[0].pattern.rule, "ANTI_BLIND_EMBEDDED_SECRET");
+	assert.equal(secretViolations[0].codeSnippet.includes(fakeTgToken), false, "Secret value must NEVER be printed in snippet");
+	assert.match(secretViolations[0].codeSnippet, /<REDACTED_SECRET>/);
+
+	const fakeOpenAi = ["sk-", "proj-", "z".repeat(24)].join("");
+	assert.ok(hits("apps/api/src/ai.ts", `const k = "${fakeOpenAi}";`).includes("ANTI_BLIND_EMBEDDED_SECRET"));
+	assert.ok(hits("apps/web/src/components/settings/telegram/botZipGenerator.ts", 'BOT_TOKEN=${botToken || "your_bot_token_here"}').includes("ANTI_BLIND_EMBEDDED_SECRET"));
+	assert.deepEqual(hits("apps/web/src/components/settings/telegram/botZipGenerator.ts", "BOT_TOKEN=your_bot_token_here"), []);
+	assert.ok(hits("apps/api/src/relay.ts", 'const s = "dev-edge-relay-secret-token";').includes("ANTI_BLIND_EMBEDDED_SECRET"));
+	assert.equal(maskSecretSnippet(`token=${fakeTgToken}`, /\b\d{8,11}:[A-Za-z0-9_-]{35}\b/), "token=<REDACTED_SECRET>");
+
+	// 3. t.skip() / ctx.skip() in tests
+	assert.ok(hits("apps/api/src/tests/db.test.ts", "if (!db) return t.skip('no db');").includes("ANTI_BLIND_TEST_EARLY_SKIP"));
+	assert.ok(hits("apps/api/src/tests/db.test.ts", "ctx.skip('skipping');").includes("ANTI_BLIND_TEST_EARLY_SKIP"));
+	assert.deepEqual(hits("apps/api/src/tests/db.test.ts", "assert.equal(result.ok, true);"), []);
+
+	// 4. Gate ceiling inflation (MAX_SCRIPTS_CEILING) & allowlist inflation
+	const ceilingDiff = [
+		"diff --git a/scripts/check-scripts-budget.mjs b/scripts/check-scripts-budget.mjs",
+		"--- a/scripts/check-scripts-budget.mjs",
+		"+++ b/scripts/check-scripts-budget.mjs",
+		"@@ -29,1 +29,1 @@",
+		"-export const MAX_SCRIPTS_CEILING = 205;",
+		"+export const MAX_SCRIPTS_CEILING = 220;",
+	].join("\n");
+	assert.equal(checkGateCeilingInflation(ceilingDiff)[0]?.pattern?.rule, "ANTI_BLIND_GATE_CEILING_INFLATION");
+	assert.deepEqual(
+		checkGateCeilingInflation(ceilingDiff.replace("220", "200")),
+		[],
+		"Lowering MAX_SCRIPTS_CEILING must be allowed",
+	);
+
+	const allowlistDiff = [
+		"diff --git a/scripts/config/raw-lazy-allowlist.json b/scripts/config/raw-lazy-allowlist.json",
+		"--- a/scripts/config/raw-lazy-allowlist.json",
+		"+++ b/scripts/config/raw-lazy-allowlist.json",
+		"@@ -1,1 +1,2 @@",
+		' "existing.tsx",',
+		'+ "newBypass.tsx",',
+	].join("\n");
+	assert.equal(checkAllowlistInflation(allowlistDiff)[0]?.pattern?.rule, "ANTI_BLIND_ALLOWLIST_INFLATION");
+	assert.deepEqual(
+		checkAllowlistInflation(allowlistDiff.replace('+ "newBypass.tsx",', '- "existing.tsx",')),
+		[],
+		"Shrinking allowlist must be allowed",
+	);
+
+	// 5. Phantom clinical defaults (|| "48", ?? "D3", : "D3", 35 Н·см, Зуб #48 · Ø4.0)
+	assert.ok(hits("apps/web/src/components/ImplantCard.tsx", 'const tooth = activeTooth || "48";').includes("ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT"));
+	assert.ok(hits("apps/web/src/components/ImplantCard.tsx", 'const d = boneDensity ?? "D3";').includes("ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT"));
+	assert.ok(hits("apps/web/src/components/ImplantCard.tsx", 'const summary = { boneClass: "D3" };').includes("ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT"));
+	assert.ok(hits("apps/web/src/components/ImplantCard.tsx", "<span>Зуб #48 · Ø4.0×10.0 · D3 · 35 Н·см</span>").includes("ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT"));
+	assert.deepEqual(hits("apps/web/src/components/ImplantCard.tsx", "type BoneDensity = 'D1' | 'D2' | 'D3' | 'D4';"), []);
+	assert.deepEqual(hits("apps/web/src/components/ImplantCard.tsx", "const tooth = activeTooth ?? null;"), []);
+	assert.deepEqual(hits("apps/web/src/components/demo/demoModeModules/implant.ts", 'const tooth = activeTooth || "48";'), []);
+});
+
+test("checkOrphanProdModulesAndDuplicates blocks unwired new engines (test-only import does NOT count!) and duplicate filenames", () => {
+	const newEngineDiff = [
+		"diff --git a/apps/web/src/components/radiology/mpr/cbctGhostEngine.ts b/apps/web/src/components/radiology/mpr/cbctGhostEngine.ts",
+		"new file mode 100644",
+		"--- /dev/null",
+		"+++ b/apps/web/src/components/radiology/mpr/cbctGhostEngine.ts",
+		"@@ -0,0 +1,2 @@",
+		"+export function ghostCalc(x: number) { return x * 2; }",
+	].join("\n");
+
+	// Orphan: only referenced in a test file (NOT in listProdFiles) -> MUST FAIL!
+	const orphanHits = checkOrphanProdModulesAndDuplicates(newEngineDiff, {
+		silentBoyScoutHint: true,
+		listProdFiles: () => [
+			"apps/web/src/components/radiology/mpr/cbctGhostEngine.ts",
+			"apps/web/src/components/radiology/CbctStudio.tsx",
+		],
+		readProdFile: () => "export function CbctStudio() { return null; }",
+	});
+	assert.equal(orphanHits.length, 1);
+	assert.equal(orphanHits[0].pattern.rule, "ANTI_ORPHAN_NEW_PROD_MODULE");
+	assert.match(orphanHits[0].pattern.message, /ЧТО СЛОМАНО/);
+	assert.match(orphanHits[0].pattern.message, /КАК ПОЧИНИТЬ/);
+
+	// Wired via @/ alias import in production file -> MUST PASS!
+	const wiredHits = checkOrphanProdModulesAndDuplicates(newEngineDiff, {
+		silentBoyScoutHint: true,
+		listProdFiles: () => [
+			"apps/web/src/components/radiology/mpr/cbctGhostEngine.ts",
+			"apps/web/src/components/radiology/CbctStudio.tsx",
+		],
+		readProdFile: (f) =>
+			f.endsWith("CbctStudio.tsx")
+				? 'import { ghostCalc } from "@/components/radiology/mpr/cbctGhostEngine"; export const v = ghostCalc(2);'
+				: "export function ghostCalc(x: number) { return x * 2; }",
+	});
+	assert.deepEqual(wiredHits, []);
+
+	// Wired via relative dynamic import -> MUST PASS!
+	const dynamicHits = checkOrphanProdModulesAndDuplicates(newEngineDiff, {
+		silentBoyScoutHint: true,
+		listProdFiles: () => [
+			"apps/web/src/components/radiology/mpr/cbctGhostEngine.ts",
+			"apps/web/src/components/radiology/CbctStudio.tsx",
+		],
+		readProdFile: (f) =>
+			f.endsWith("CbctStudio.tsx")
+				? 'export const load = () => import("./mpr/cbctGhostEngine");'
+				: "",
+	});
+	assert.deepEqual(dynamicHits, []);
+
+	// Duplicate filename twin (like botZipGenerator.ts in 2 dirs) -> MUST FAIL!
+	const dupDiff = [
+		"diff --git a/apps/web/src/features/settings/botZipGenerator.ts b/apps/web/src/features/settings/botZipGenerator.ts",
+		"new file mode 100644",
+		"--- /dev/null",
+		"+++ b/apps/web/src/features/settings/botZipGenerator.ts",
+		"@@ -0,0 +1,2 @@",
+		"+export function buildZip() {}",
+	].join("\n");
+	const dupHits = checkOrphanProdModulesAndDuplicates(dupDiff, {
+		silentBoyScoutHint: true,
+		listProdFiles: () => [
+			"apps/web/src/features/settings/botZipGenerator.ts",
+			"apps/web/src/components/settings/telegram/botZipGenerator.ts",
+			"apps/web/src/features/settings/Panel.tsx",
+		],
+		readProdFile: (f) =>
+			f.endsWith("Panel.tsx") ? 'import { buildZip } from "./botZipGenerator"; export { buildZip };' : "",
+	});
+	assert.equal(dupHits.length, 1);
+	assert.equal(dupHits[0].pattern.rule, "ANTI_DUPLICATE_FILENAME_IN_NEW_FILE");
+	assert.match(dupHits[0].pattern.message, /botZipGenerator\.ts/);
+
+	// Coaching routes new rules cleanly
+	const coaching = buildAdaptiveDiffCoaching([
+		{ pattern: { gateKey: "ORPHAN_ROUTES", rule: "ANTI_ORPHAN_NEW_PROD_MODULE" } },
+		{ pattern: { gateKey: "SECURITY_AND_MED_REDLINES", rule: "ANTI_BLIND_EMBEDDED_SECRET" } },
+		{ pattern: { gateKey: "BUNDLE_AND_SCRIPTS_BUDGET", rule: "ANTI_BLIND_GATE_CEILING_INFLATION" } },
+		{ pattern: { gateKey: "MOCK_DEFAULTS", rule: "ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT" } },
+	]).join("\n");
+	assert.match(coaching, /новые прод-модули обязаны иметь >=1 боевой импорт/);
+	assert.match(coaching, /СЕКРЕТЫ И КРИПТОСТОЙКОСТЬ/);
+	assert.match(coaching, /ПОТОЛКИ ГЕЙТОВ/);
+	assert.match(coaching, /КЛИНИЧЕСКИЕ ЗАГЛУШКИ/);
+});
+
+test("ANTI_GOODHART_AST catches new test-early-return-guard and test-unsafe-double-cast regressions", () => {
+	const diffNew = [
+		"diff --git a/apps/api/src/tests/sneakyNew.test.ts b/apps/api/src/tests/sneakyNew.test.ts",
+		"new file mode 100644",
+		"--- /dev/null",
+		"+++ b/apps/api/src/tests/sneakyNew.test.ts",
+	].join("\n");
+	const sneakyText = `
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { calc } from "../calc.js";
+it("bails out silently and casts stub", () => {
+  const row = null as unknown as { v: number };
+  if (!row) return;
+  assert.equal(calc(row.v), 1);
+});
+`;
+	const astRules = checkTestFilesAstRegression(diffNew, {
+		readBefore: () => "",
+		readAfter: () => sneakyText,
+	}).map((v) => v.pattern.rule);
+	assert.ok(astRules.includes("ANTI_GOODHART_AST_TEST_EARLY_RETURN_GUARD"));
+	assert.ok(astRules.includes("ANTI_GOODHART_AST_TEST_UNSAFE_DOUBLE_CAST"));
+});
+
+test("ANTI_BLIND_PARSE_JSON_LAUNDER catches parseJsonRecord/parseJsonUnknown/JSON.parse followed by as unknown as or blind as T", () => {
+	// Single-line blind cast after parseJsonRecord
+	assert.ok(
+		hits("apps/web/src/helpers/imagingHelpers.ts", "const parsed = parseJsonRecord(raw); return parsed as unknown as ImagingViewerLocalDraft;").includes(
+			"ANTI_BLIND_PARSE_JSON_LAUNDER",
+		),
+	);
+	// Multiline smuggling across lines in the same added block (actual peer bypass!)
+	const multilineLaunder = [
+		"diff --git a/apps/web/src/components/orthodontics/cephalometricPersistence.ts b/apps/web/src/components/orthodontics/cephalometricPersistence.ts",
+		"--- a/apps/web/src/components/orthodontics/cephalometricPersistence.ts",
+		"+++ b/apps/web/src/components/orthodontics/cephalometricPersistence.ts",
+		"@@ -135,0 +135,3 @@",
+		"+const parsed = parseJsonRecord(raw);",
+		"+if (!parsed) return null;",
+		"+return parsed as unknown as CephalometricSavedStudy;",
+	].join("\n");
+	const launderHits = analyzeDiff(multilineLaunder);
+	assert.ok(
+		launderHits.some((v) => v.pattern.rule === "ANTI_BLIND_PARSE_JSON_LAUNDER"),
+		`Expected ANTI_BLIND_PARSE_JSON_LAUNDER on multiline parseJsonRecord -> as unknown as, got: ${JSON.stringify(launderHits.map((h) => h.pattern.rule))}`,
+	);
+	// Blind single `as ConcreteType` after parseJsonUnknown
+	assert.ok(
+		hits("apps/web/src/helpers/storageHelpers.ts", "const x = parseJsonUnknown(raw); return x as VisitLocalDraft;").includes(
+			"ANTI_BLIND_PARSE_JSON_LAUNDER",
+		),
+	);
+	// Safe Zod / guard usage MUST pass cleanly!
+	assert.deepEqual(
+		hits("apps/web/src/helpers/storageHelpers.ts", "const parsed = parseJsonUnknown(raw); const res = VisitDraftSchema.safeParse(parsed);"),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/helpers/storageHelpers.ts", "const parsed = JSON.parse(raw) as unknown; return isValidDraft(parsed) ? parsed : null;"),
+		[],
+	);
+	// Coaching message mentions parseJsonRecord bypass
+	const c = buildAdaptiveDiffCoaching([{ pattern: { gateKey: "TYPE_RATCHET", rule: "ANTI_BLIND_PARSE_JSON_LAUNDER" } }]).join("\n");
+	assert.match(c, /АНТИ-ОТМЫВАНИЕ JSON/);
 });
