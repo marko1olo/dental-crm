@@ -4,6 +4,8 @@
 
 import { z } from "zod";
 
+export const MAX_SETTLEMENT_BONUS_KOPECKS = 1_000_000_000; // 10 000 000 ₽ за расчётный период врача
+
 export const payrollCalculationsQuerySchema = z
 	.object({
 		doctorId: z.string().optional(),
@@ -61,7 +63,12 @@ export const closeSettlementSchema = z
 		fixedSalaryKopecks: z.number().int().optional(),
 		fixedSalaryRub: z.number().optional(),
 		serviceSalaryPriceKopecks: z.number().int().optional(),
-		bonusesTotalKopecks: z.number().int().optional(),
+		bonusesTotalKopecks: z
+			.number({ invalid_type_error: "Премия должна быть целым числом в копейках" })
+			.int("Премия должна быть целым числом в копейках")
+			.min(0, "Премия не может быть отрицательной")
+			.max(MAX_SETTLEMENT_BONUS_KOPECKS, "Премия превышает допустимый лимит за период (10 000 000 ₽)")
+			.optional(),
 		penaltiesTotalKopecks: z.number().int().optional(),
 		payoutModel: z.enum(["percentage", "chair_rental"]).optional(),
 		categoryPercent: z.number().optional(),

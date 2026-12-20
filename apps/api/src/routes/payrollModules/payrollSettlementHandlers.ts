@@ -68,6 +68,22 @@ export async function closeSettlementHandler(
 				message: "Подтверждение начислений других врачей клиники запрещено",
 			});
 		}
+
+		if (body.bonusesTotalKopecks !== undefined && body.bonusesTotalKopecks > 0) {
+			return reply.code(403).send({
+				error: "PermissionDenied",
+				permission: "payroll.read",
+				role: payoutAccess.role,
+				message: "Врач не может самостоятельно начислять премию к своей ведомости",
+			});
+		}
+	}
+
+	if (body.doctorId === "all" && body.bonusesTotalKopecks !== undefined && body.bonusesTotalKopecks > 0) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Индивидуальную премию нельзя начислить пакетом всем врачам сразу — укажите конкретного врача",
+		});
 	}
 
 	const effectiveMarkPaid = isOwnDoctor ? false : (body.markPaid ?? true);
@@ -166,6 +182,8 @@ export async function closeSettlementHandler(
 				});
 
 				const signedPayoutKopecks = payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
+				const batchBonusesKop = payrollResult.kpiBonusEarnedKop ?? 0;
+				const batchNdflKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
 				const rkoNumber = body.rkoNumber || `РКО-${doc.id.slice(0, 4).toUpperCase()}-${periodKey}`;
 
 				const res = await closeSettlementPeriodInDb({
@@ -180,14 +198,17 @@ export async function closeSettlementHandler(
 					materialsCostKopecks: payrollResult.totalMaterialDeductionsKop,
 					netBaseRevenueKopecks: payrollResult.totalNetBaseKop,
 					categoryPercent: doc.commissionPercent,
+					// calculatedPieceworkKopecks отражает полное начисление до налогов для отчёта рентабельности врачей
 					calculatedPieceworkKopecks: payrollResult.grossPayoutBeforeTaxKop,
 					fixedSalaryKopecks: payrollResult.chairRentalKop || 0,
 					serviceSalaryPriceKopecks: payrollResult.serviceSalaryPriceKop ?? 0,
-					bonusesTotalKopecks: 0,
+					bonusesTotalKopecks: batchBonusesKop,
 					penaltiesTotalKopecks: payrollResult.priorDebtDeductedKop ?? 0,
 					totalAccruedKopecks: payrollResult.grossPayoutBeforeTaxKop,
-					ndfl13Kopecks: payrollResult.ndfl13TaxKop || 0,
+					ndfl13Kopecks: batchNdflKop,
 					netPayoutKopecks: signedPayoutKopecks,
+					laborCode137DeferredKopecks: payrollResult.laborCode137DeferredKop ?? 0,
+					negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
 					rkoNumber,
 					markPaid: signedPayoutKopecks > 0 ? effectiveMarkPaid : false,
 				}, tx);
@@ -321,6 +342,10 @@ export async function closeSettlementHandler(
 			),
 		}));
 
+		const manualBonusKop = !isOwnDoctor && body.bonusesTotalKopecks !== undefined
+			? body.bonusesTotalKopecks
+			: 0;
+
 		const payrollResult = calculateDoctorPeriodPayroll({
 			doctorId: resolvedDocId,
 			doctorName,
@@ -334,6 +359,7 @@ export async function closeSettlementHandler(
 			chairRentalKop: isRental ? shiftsCount * doctorSettings.defaultShiftRateKop : 0,
 			advancePayoutKop: 0,
 			taxRegime: doctorSettings.taxRegime,
+			...(manualBonusKop > 0 ? { manualAdjustmentKop: manualBonusKop } : {}),
 			refundDeductions,
 			unallocatedLabKop,
 			identSalaryModel: body.identSalaryModel,
@@ -347,7 +373,8 @@ export async function closeSettlementHandler(
 		const matKop = payrollResult.totalMaterialDeductionsKop;
 		const netBaseKop = payrollResult.totalNetBaseKop;
 		const totalAccruedKop = payrollResult.grossPayoutBeforeTaxKop;
-		const ndflKop = payrollResult.ndfl13TaxKop || 0;
+		const totalBonusesKop = (payrollResult.kpiBonusEarnedKop ?? 0) + manualBonusKop;
+		const ndflKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
 		const chairRentalKop = payrollResult.chairRentalKop || 0;
 		const serviceSalaryKop = payrollResult.serviceSalaryPriceKop ?? 0;
 		const priorDebtDeductedKop = payrollResult.priorDebtDeductedKop ?? 0;
@@ -388,7 +415,7 @@ export async function closeSettlementHandler(
 			calculatedPieceworkKopecks: totalAccruedKop,
 			fixedSalaryKopecks: chairRentalKop,
 			serviceSalaryPriceKopecks: serviceSalaryKop,
-			bonusesTotalKopecks: 0,
+			bonusesTotalKopecks: totalBonusesKop,
 			penaltiesTotalKopecks: priorDebtDeductedKop,
 			totalAccruedKopecks: totalAccruedKop,
 			ndfl13Kopecks: ndflKop,

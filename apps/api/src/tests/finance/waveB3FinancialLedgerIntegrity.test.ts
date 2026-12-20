@@ -69,6 +69,7 @@ const ORG_SHIFT_ID = fixtureUuid(TEST_NS, 5);
 const ORG_LEDGER_ID = fixtureUuid(TEST_NS, 6);
 const ORG_RECONCILE_ID = fixtureUuid(TEST_NS, 7);
 const ORG_FAMILY_DEBT_ID = fixtureUuid(TEST_NS, 8);
+const ORG_PAYROLL_BONUS_ID = fixtureUuid(TEST_NS, 9);
 
 const ALL_FIXTURE_ORGS = [
 	ORG_PNL_ID,
@@ -79,6 +80,7 @@ const ALL_FIXTURE_ORGS = [
 	ORG_LEDGER_ID,
 	ORG_RECONCILE_ID,
 	ORG_FAMILY_DEBT_ID,
+	ORG_PAYROLL_BONUS_ID,
 ] as const;
 
 function makeHeaders(orgId: string, userId: string, role: string): Record<string, string> {
@@ -436,6 +438,250 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		);
 		assert.ok(cashOp);
 		assert.equal(cashOp.amountKopecks, 87_000n);
+	});
+
+	test("2b. DF-BUG-03 Payroll bonusesTotalKopecks validates bad/oversized inputs, blocks self-award & batch abuse, and recalculates NDFL/net payout in PG18", async () => {
+		const { ownerId, doctorId, patientId } = await seedClinicCore({
+			orgId: ORG_PAYROLL_BONUS_ID,
+			name: "Payroll Bonus Audit Clinic",
+			ownerSlot: 90,
+			doctorSlot: 91,
+			patientSlot: 92,
+		});
+
+		const serviceId = fixtureUuid(TEST_NS, 93);
+		const apptOctId = fixtureUuid(TEST_NS, 94);
+		const visitOctId = fixtureUuid(TEST_NS, 95);
+		const apptNovId = fixtureUuid(TEST_NS, 96);
+		const visitNovId = fixtureUuid(TEST_NS, 97);
+
+		await withFixtureTenant(ORG_PAYROLL_BONUS_ID, async (tx) => {
+			await tx
+				.update(cashBoxes)
+				.set({ balanceKopecks: 50_000_000n })
+				.where(and(eq(cashBoxes.organizationId, ORG_PAYROLL_BONUS_ID), eq(cashBoxes.type, "main")));
+
+			await tx.insert(serviceCatalogItems).values({
+				id: serviceId,
+				organizationId: ORG_PAYROLL_BONUS_ID,
+				title: "Сложное эндодонтическое лечение",
+				code: "B01.065.002",
+				category: "therapy",
+				basePriceKopecks: 400_000n,
+				priceKopecks: 400_000n,
+			});
+
+			// Период 2026-10: 400 000 коп выручки (25% = 100 000 сдельщина + ручная премия 50 000)
+			await tx.insert(appointments).values({
+				id: apptOctId,
+				organizationId: ORG_PAYROLL_BONUS_ID,
+				patientId,
+				doctorUserId: doctorId,
+				startsAt: new Date("2026-10-12T09:00:00.000Z"),
+				endsAt: new Date("2026-10-12T10:00:00.000Z"),
+				status: "completed",
+			});
+			await tx.insert(visits).values({
+				id: visitOctId,
+				organizationId: ORG_PAYROLL_BONUS_ID,
+				patientId,
+				appointmentId: apptOctId,
+				status: "signed",
+				signedAt: new Date("2026-10-12T10:00:00.000Z"),
+			});
+			await tx.insert(treatmentItems).values({
+				organizationId: ORG_PAYROLL_BONUS_ID,
+				patientId,
+				visitId: visitOctId,
+				serviceId,
+				title: "Сложное эндодонтическое лечение",
+				quantity: "1",
+				priceKopecks: 400_000n,
+				unitPriceKopecks: 400_000n,
+				status: "completed",
+			});
+			await tx.insert(payments).values({
+				organizationId: ORG_PAYROLL_BONUS_ID,
+				patientId,
+				visitId: visitOctId,
+				amountKopecks: 400_000n,
+				method: "cash",
+				status: "paid",
+				paidAt: new Date("2026-10-12T10:30:00.000Z"),
+				clientMutationId: generateUuidV7(),
+			});
+
+			// Период 2026-11: 60 000 000 коп выручки (600 000 ₽ -> авто-KPI премия +2% = 1 200 000 коп)
+			await tx.insert(appointments).values({
+				id: apptNovId,
+				organizationId: ORG_PAYROLL_BONUS_ID,
+				patientId,
+				doctorUserId: doctorId,
+				startsAt: new Date("2026-11-12T09:00:00.000Z"),
+				endsAt: new Date("2026-11-12T11:00:00.000Z"),
+				status: "completed",
+			});
+			await tx.insert(visits).values({
+				id: visitNovId,
+				organizationId: ORG_PAYROLL_BONUS_ID,
+				patientId,
+				appointmentId: apptNovId,
+				status: "signed",
+				signedAt: new Date("2026-11-12T11:00:00.000Z"),
+			});
+			await tx.insert(treatmentItems).values({
+				organizationId: ORG_PAYROLL_BONUS_ID,
+				patientId,
+				visitId: visitNovId,
+				serviceId,
+				title: "Комплексная реабилитация",
+				quantity: "1",
+				priceKopecks: 60_000_000n,
+				unitPriceKopecks: 60_000_000n,
+				status: "completed",
+			});
+			await tx.insert(payments).values({
+				organizationId: ORG_PAYROLL_BONUS_ID,
+				patientId,
+				visitId: visitNovId,
+				amountKopecks: 60_000_000n,
+				method: "cash",
+				status: "paid",
+				paidAt: new Date("2026-11-12T11:30:00.000Z"),
+				clientMutationId: generateUuidV7(),
+			});
+		});
+
+		// 1. Негативные валидации: отрицательная, дробная, NaN/нечисло, гигантская премия -> 400 ValidationError
+		for (const badBonus of [-5000, 123.45, "NaN", 10_000_000_000]) {
+			const badRes = await app.inject({
+				method: "POST",
+				url: "/api/v1/payroll/close-settlement",
+				headers: {
+					...makeHeaders(ORG_PAYROLL_BONUS_ID, ownerId, "owner"),
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				},
+				payload: {
+					doctorId,
+					periodStart: "2026-10-01",
+					periodEnd: "2026-10-31",
+					categoryPercent: 25,
+					bonusesTotalKopecks: badBonus,
+					markPaid: false,
+				},
+			});
+			assert.equal(badRes.statusCode, 400, `Expected 400 for bonus=${String(badBonus)}, got ${badRes.body}`);
+		}
+
+		// 2. Врач со scope="own" не имеет права начислить сам себе премию -> 403 PermissionDenied
+		const selfBonusRes = await app.inject({
+			method: "POST",
+			url: "/api/v1/payroll/close-settlement",
+			headers: {
+				...makeHeaders(ORG_PAYROLL_BONUS_ID, doctorId, "doctor"),
+				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			},
+			payload: {
+				doctorId,
+				periodStart: "2026-10-01",
+				periodEnd: "2026-10-31",
+				bonusesTotalKopecks: 50_000,
+			},
+		});
+		assert.equal(selfBonusRes.statusCode, 403, selfBonusRes.body);
+
+		// 3. Ручную премию нельзя применить пакетом на doctorId="all" -> 400 ValidationError
+		const batchManualBonusRes = await app.inject({
+			method: "POST",
+			url: "/api/v1/payroll/close-settlement",
+			headers: {
+				...makeHeaders(ORG_PAYROLL_BONUS_ID, ownerId, "owner"),
+				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			},
+			payload: {
+				doctorId: "all",
+				periodStart: "2026-11-01",
+				periodEnd: "2026-11-30",
+				bonusesTotalKopecks: 50_000,
+			},
+		});
+		assert.equal(batchManualBonusRes.statusCode, 400, batchManualBonusRes.body);
+
+		// 4. Одиночное закрытие периода 2026-10 с честной премией 50 000 коп (500 ₽):
+		// 400 000 * 25% = 100 000 + 50 000 премия = 150 000 accrued; НДФЛ 13% = 19 500; netPayout = 130 500 коп (1 305 ₽)
+		const singleRes = await app.inject({
+			method: "POST",
+			url: "/api/v1/payroll/close-settlement",
+			headers: {
+				...makeHeaders(ORG_PAYROLL_BONUS_ID, ownerId, "owner"),
+				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			},
+			payload: {
+				doctorId,
+				periodStart: "2026-10-01",
+				periodEnd: "2026-10-31",
+				payoutModel: "percentage",
+				categoryPercent: 25,
+				bonusesTotalKopecks: 50_000,
+				markPaid: true,
+			},
+		});
+		assert.equal(singleRes.statusCode, 200, singleRes.body);
+		const singleBody = JSON.parse(singleRes.body);
+		assert.equal(singleBody.statement.grossRevenueRub, 4000);
+		assert.equal(singleBody.statement.netPayoutRub, 1305);
+
+		const [octSaved] = await withFixtureTenant(ORG_PAYROLL_BONUS_ID, async (tx) =>
+			tx
+				.select()
+				.from(doctorPayrollStatements)
+				.where(eq(doctorPayrollStatements.id, singleBody.statementId)),
+		);
+		assert.ok(octSaved);
+		assert.equal(octSaved.bonusesTotalKopecks, 50_000n);
+		assert.equal(octSaved.totalAccruedKopecks, 150_000n);
+		assert.equal(octSaved.calculatedPieceworkKopecks, octSaved.totalAccruedKopecks);
+		assert.equal(octSaved.ndfl13Kopecks, 19_500n);
+		assert.equal(octSaved.netPayoutKopecks, 130_500n);
+
+		// 5. Пакетное закрытие периода 2026-11 (doctorId="all"): авто-KPI премия +2% (1 200 000 коп) сохраняется в БД, НЕ 0!
+		const batchRes = await app.inject({
+			method: "POST",
+			url: "/api/v1/payroll/close-settlement",
+			headers: {
+				...makeHeaders(ORG_PAYROLL_BONUS_ID, ownerId, "owner"),
+				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			},
+			payload: {
+				doctorId: "all",
+				periodStart: "2026-11-01",
+				periodEnd: "2026-11-30",
+				markPaid: false,
+			},
+		});
+		assert.equal(batchRes.statusCode, 200, batchRes.body);
+		const batchBody = JSON.parse(batchRes.body);
+		const docBatchStmt = (batchBody.statements as Array<{ id: string; doctorId: string; grossRevenueRub: number; netPayoutRub: number }>).find(
+			(s) => s.doctorId === doctorId,
+		);
+		assert.ok(docBatchStmt);
+		// Дефолт commissionPercent из users/seed для therapy — 25% или 30%, проверяем консистентность БД и KPI +2% (1 200 000 коп)
+		const [novSaved] = await withFixtureTenant(ORG_PAYROLL_BONUS_ID, async (tx) =>
+			tx
+				.select()
+				.from(doctorPayrollStatements)
+				.where(eq(doctorPayrollStatements.id, docBatchStmt.id)),
+		);
+		assert.ok(novSaved);
+		assert.equal(novSaved.bonusesTotalKopecks, 1_200_000n);
+		assert.equal(novSaved.totalAccruedKopecks, novSaved.netPayoutKopecks + novSaved.ndfl13Kopecks);
+		assert.equal(docBatchStmt.grossRevenueRub, 600_000);
+		assert.equal(docBatchStmt.netPayoutRub * 100, Number(novSaved.netPayoutKopecks));
 	});
 
 	test("3. FIN-5 Refund engine reads configured taxationSystem (osn/psn) and blocks card/SBP refunds from main cash drawer", async () => {
@@ -907,6 +1153,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				period: "2026-08",
 				grossRevenueKopecks: 0n,
 				netPayoutKopecks: -50_000n,
+				negativeCarryOverKopecks: 50_000n,
 				isFinalized: true,
 			});
 

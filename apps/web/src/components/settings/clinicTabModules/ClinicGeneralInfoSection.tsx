@@ -65,16 +65,16 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 		: rawClinicName;
 
 	const displayedLegalName =
-		dashboard?.clinicSettings?.profile?.legalName ||
-		clinicDraftLegal ||
+		dashboard?.clinicSettings?.profile?.legalName?.trim() ||
+		clinicDraftLegal.trim() ||
 		(capabilities.scalePreset === "solo_doctor"
 			? "ИП Врач-стоматолог"
-			: "ООО «Стоматология ДЕНТЕ»");
+			: "Юрлицо клиники не указано");
 
 	const displayedAddress =
-		dashboard?.clinicSettings?.profile?.address ||
-		clinicDraftAddress ||
-		"г. Москва, ул. Клиническая, д. 1";
+		dashboard?.clinicSettings?.profile?.address?.trim() ||
+		clinicDraftAddress.trim() ||
+		"Адрес клиники не указан";
 
 	const rawTimezone =
 		dashboard?.clinicSettings?.profile?.timezone ||

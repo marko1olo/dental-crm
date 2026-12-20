@@ -220,6 +220,8 @@ export async function closeSettlementPeriodInDb(
 					totalAccruedKopecks: totalAccruedKop,
 					ndfl13Kopecks: ndflKop,
 					netPayoutKopecks: payoutKop,
+					laborCode137DeferredKopecks: laborCode137DeferredKop,
+					negativeCarryOverKopecks: negativeCarryOverKop,
 					isFinalized: true,
 					rkoNumber: rkoNumber,
 					paidAt: params.markPaid && payoutKop > 0n ? now : existingRows[0].paidAt,

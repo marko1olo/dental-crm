@@ -291,7 +291,9 @@ export function WhatsappSettingsPanelContent({
 				)}
 
 				{/* Шаблоны сервисных сообщений */}
-				<WhatsappTemplatesSection />
+				<WhatsappTemplatesSection
+					clinicPhone={connectedPhone ?? (phoneInput.trim() || null)}
+				/>
 
 				{/* Лимиты отправки и анти-спам защита */}
 				<WhatsappAntiBanLimitsSection />

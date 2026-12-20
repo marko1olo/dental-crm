@@ -18,11 +18,13 @@ import {
 export interface WhatsappTemplatesSectionProps {
 	templates?: WhatsappNotificationTemplate[];
 	onUpdateTemplate?: (template: WhatsappNotificationTemplate) => void;
+	clinicPhone?: string | null | undefined;
 }
 
 export function WhatsappTemplatesSection({
 	templates = DEFAULT_WHATSAPP_TEMPLATES,
 	onUpdateTemplate,
+	clinicPhone,
 }: WhatsappTemplatesSectionProps) {
 	const [activeTemplateId, setActiveTemplateId] = useState<string>("reminder_24h");
 	const [localTemplates, setLocalTemplates] =
@@ -64,13 +66,18 @@ export function WhatsappTemplatesSection({
 		showToast(`Переменная ${variable} добавлена в шаблон`, "info");
 	};
 
-	// Рендер живого предпросмотра с подстановкой тестовых данных
+	// Рендер живого предпросмотра с подстановкой реального телефона клиники или явной метки переменной
+	const resolvedClinicPhone =
+		typeof clinicPhone === "string" && clinicPhone.trim().length > 0
+			? clinicPhone.trim()
+			: "[Телефон клиники из карточки]";
+
 	const renderPreview = (content: string) => {
 		return content
-			.replace(/\{\{patient_name\}\}/g, "Иван Иванович")
-			.replace(/\{\{doctor\}\}/g, "Др. Смирнова Е.А.")
-			.replace(/\{\{time\}\}/g, "завтра в 14:30")
-			.replace(/\{\{clinic_phone\}\}/g, "+7 (495) 789-00-11");
+			.replace(/\{\{patient_name\}\}/g, "[Имя пациента]")
+			.replace(/\{\{doctor\}\}/g, "[ФИО врача]")
+			.replace(/\{\{time\}\}/g, "[Дата и время визита]")
+			.replace(/\{\{clinic_phone\}\}/g, resolvedClinicPhone);
 	};
 
 	return (
