@@ -300,8 +300,9 @@
     "state": "pc_light",
     "filename": "treatment_plan_pc_light_1440x900.png",
     "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h49-odontogram-phase3\\treatment_plan_pc_light_1440x900.png",
-    "sizeKb": 177.9,
-    "md5": "949b80c9fcf28b6aea9aedbcf2e7ba95",
+    "xrayPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h49-odontogram-phase3\\treatment_plan_pc_light_1440x900.xray.json",
+    "sizeKb": 176.3,
+    "md5": "9da54cd300aa3964488b11eaec3e12d1",
     "xrayPassed": true,
     "xrayBlockers": [],
     "xrayWarnings": [],
@@ -310,11 +311,8 @@
     "runtimeErrors": [],
     "http4xxUrls": [],
     "archCheck": {
-      "upperTop": 180,
-      "lowerTop": 309,
-      "parentDir": "column",
-      "upperOrder": "1",
-      "lowerOrder": "3"
+      "upperTop": null,
+      "lowerTop": null
     },
     "scrollOverflowPx": 0
   },
@@ -323,8 +321,9 @@
     "state": "pc_dark",
     "filename": "treatment_plan_pc_dark_1440x900.png",
     "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h49-odontogram-phase3\\treatment_plan_pc_dark_1440x900.png",
-    "sizeKb": 176.3,
-    "md5": "1c8e576f97a7c203fcda9be98bf1fcc2",
+    "xrayPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h49-odontogram-phase3\\treatment_plan_pc_dark_1440x900.xray.json",
+    "sizeKb": 173.8,
+    "md5": "888930acbda7e56a5c4083236e0be67f",
     "xrayPassed": true,
     "xrayBlockers": [],
     "xrayWarnings": [],
@@ -333,11 +332,8 @@
     "runtimeErrors": [],
     "http4xxUrls": [],
     "archCheck": {
-      "upperTop": 180,
-      "lowerTop": 309,
-      "parentDir": "column",
-      "upperOrder": "1",
-      "lowerOrder": "3"
+      "upperTop": null,
+      "lowerTop": null
     },
     "scrollOverflowPx": 0
   },
@@ -346,8 +342,9 @@
     "state": "mobile_light",
     "filename": "treatment_plan_mobile_light_390x844.png",
     "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h49-odontogram-phase3\\treatment_plan_mobile_light_390x844.png",
-    "sizeKb": 191.9,
-    "md5": "da43ff17945e0d86c10dad97073ec49d",
+    "xrayPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h49-odontogram-phase3\\treatment_plan_mobile_light_390x844.xray.json",
+    "sizeKb": 189.7,
+    "md5": "e22d8fb9a71cc01ff9927ed6a3acbbc7",
     "xrayPassed": true,
     "xrayBlockers": [],
     "xrayWarnings": [],
@@ -356,11 +353,8 @@
     "runtimeErrors": [],
     "http4xxUrls": [],
     "archCheck": {
-      "upperTop": 316,
-      "lowerTop": 384,
-      "parentDir": "column",
-      "upperOrder": "1",
-      "lowerOrder": "3"
+      "upperTop": null,
+      "lowerTop": null
     },
     "scrollOverflowPx": 0
   },
@@ -369,8 +363,9 @@
     "state": "mobile_dark",
     "filename": "treatment_plan_mobile_dark_390x844.png",
     "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h49-odontogram-phase3\\treatment_plan_mobile_dark_390x844.png",
-    "sizeKb": 193,
-    "md5": "890e6555ad7c781f285d935ae2ca15a6",
+    "xrayPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h49-odontogram-phase3\\treatment_plan_mobile_dark_390x844.xray.json",
+    "sizeKb": 190.6,
+    "md5": "a25857991a04b7db471fae95eec7e273",
     "xrayPassed": true,
     "xrayBlockers": [],
     "xrayWarnings": [],
@@ -379,11 +374,8 @@
     "runtimeErrors": [],
     "http4xxUrls": [],
     "archCheck": {
-      "upperTop": 316,
-      "lowerTop": 384,
-      "parentDir": "column",
-      "upperOrder": "1",
-      "lowerOrder": "3"
+      "upperTop": null,
+      "lowerTop": null
     },
     "scrollOverflowPx": 0
   }

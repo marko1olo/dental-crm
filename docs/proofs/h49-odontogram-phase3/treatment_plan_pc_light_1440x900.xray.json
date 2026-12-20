@@ -7,11 +7,11 @@
   "theme": "light",
   "splashScreenDetected": false,
   "horizontalOverflowPx": 0,
-  "topChromeHeightPx": 145,
+  "topChromeHeightPx": 141,
   "topChromeElements": [
     {
       "selector": "div.dente-segmented-bar.box-border.p-1",
-      "top": 109,
+      "top": 105,
       "height": 36
     }
   ],
@@ -31,7 +31,7 @@
       "text": "Утвердить выбранный план («Оптимум»)",
       "rect": {
         "x": 982,
-        "y": 806,
+        "y": 810,
         "w": 375,
         "h": 48
       },
@@ -47,111 +47,8 @@
   "viewportClippedControls": [],
   "containerOverflowControlsCount": 0,
   "containerOverflowControls": [],
-  "textCollisionsCount": 17,
-  "textCollisions": [
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Воронова Елена Павловна",
-      "second": "Тарифы и этапы",
-      "overlapPx": "91x11"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Анатомия",
-      "second": "Фильтр сметы по зубу",
-      "overlapPx": "59x14"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "2D",
-      "second": "Фильтр сметы по зубу",
-      "overlapPx": "15x14"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Таблица",
-      "second": "Нажмите на зуб для отбора процедур",
-      "overlapPx": "47x14"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Взрослый",
-      "second": "Нажмите на зуб для отбора процедур",
-      "overlapPx": "59x14"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Детский",
-      "second": "Нажмите на зуб для отбора процедур",
-      "overlapPx": "38x14"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Инструменты",
-      "second": "Скрыть формулу",
-      "overlapPx": "74x13"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Верхняя челюсть (18–28)",
-      "second": "Верхняя челюсть (18–28)",
-      "overlapPx": "148x10"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Врач",
-      "second": "Нижняя челюсть (48–38)",
-      "overlapPx": "26x12"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Пациент",
-      "second": "Нижняя челюсть (48–38)",
-      "overlapPx": "48x12"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "3D-вид",
-      "second": "Нижняя челюсть (48–38)",
-      "overlapPx": "12x12"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Группа зубов",
-      "second": "1 визит · по плану",
-      "overlapPx": "75x14"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Быстрые статусы:",
-      "second": "Этапы (1)",
-      "overlapPx": "59x7"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Палитра",
-      "second": "Вариант выбран",
-      "overlapPx": "13x6"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Классификатор (",
-      "second": "Этапы (1)",
-      "overlapPx": "13x6"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "49",
-      "second": "Этапы (1)",
-      "overlapPx": "14x6"
-    },
-    {
-      "kind": "TEXT_OVERLAP",
-      "first": "Режим осмотра",
-      "second": "Выбрать вариант",
-      "overlapPx": "20x6"
-    }
-  ],
+  "textCollisionsCount": 0,
+  "textCollisions": [],
   "distinctFontSizesCount": 5,
   "typographyBloatCount": 0,
   "typographyBloat": [],
@@ -169,15 +66,7 @@
   "allCapsViolations": [],
   "inputIconOverlapsCount": 0,
   "inputIconOverlaps": [],
-  "rawMachineLeaks": [
-    {
-      "kind": "UUID",
-      "samples": [
-        "01a293bb-a68b-71fa-b87b-e5ab949c9407"
-      ],
-      "count": 1
-    }
-  ],
+  "rawMachineLeaks": [],
   "darkModeWhiteBlobsCount": 0,
   "darkModeWhiteBlobs": [],
   "blueDarkCardsCount": 0,
@@ -191,7 +80,7 @@
   "brokenImages": [],
   "duplicateSvgIdsCount": 0,
   "duplicateSvgIds": [],
-  "stackedModalsCount": 2,
+  "stackedModalsCount": 0,
   "modalOccludedByNavCount": 0,
   "modalOccludedByNav": [],
   "toastCoveringControlsCount": 0,
@@ -200,89 +89,13 @@
   "duplicateCardCodes": [],
   "toolbarHeightMismatchesCount": 0,
   "toolbarHeightMismatches": [],
-  "overlappingControlsCount": 15,
-  "overlappingControls": [
-    {
-      "first": "ЕщёИнструменты",
-      "second": "Скрыть формулуСкрыть",
-      "overlapPx": "125x29"
-    },
-    {
-      "first": "Ещё (+8)",
-      "second": "Этапы (1)",
-      "overlapPx": "7x24"
-    },
-    {
-      "first": "Ещё (+8)",
-      "second": "ВыбратьВыбрать вариант",
-      "overlapPx": "56x24"
-    },
-    {
-      "first": "Палитра",
-      "second": "ВыбранВариант выбран",
-      "overlapPx": "90x24"
-    },
-    {
-      "first": "Классификатор (49)",
-      "second": "ВыбранВариант выбран",
-      "overlapPx": "24x24"
-    },
-    {
-      "first": "Классификатор (49)",
-      "second": "Этапы (1)",
-      "overlapPx": "100x24"
-    },
-    {
-      "first": "Режим осмотра",
-      "second": "Этапы (1)",
-      "overlapPx": "7x24"
-    },
-    {
-      "first": "Режим осмотра",
-      "second": "ВыбратьВыбрать вариант",
-      "overlapPx": "116x24"
-    },
-    {
-      "first": "Здоров",
-      "second": "Этапы (1)",
-      "overlapPx": "77x4"
-    },
-    {
-      "first": "Кариес",
-      "second": "Этапы (1)",
-      "overlapPx": "31x4"
-    },
-    {
-      "first": "Кариес",
-      "second": "ВыбратьВыбрать вариант",
-      "overlapPx": "37x4"
-    },
-    {
-      "first": "Пломба",
-      "second": "ВыбратьВыбрать вариант",
-      "overlapPx": "81x4"
-    },
-    {
-      "first": "Пульпит",
-      "second": "ВыбратьВыбрать вариант",
-      "overlapPx": "83x4"
-    },
-    {
-      "first": "Коронка",
-      "second": "ВыбратьВыбрать вариант",
-      "overlapPx": "64x4"
-    },
-    {
-      "first": "Имплант",
-      "second": "Этапы (1)",
-      "overlapPx": "83x4"
-    }
-  ],
+  "overlappingControlsCount": 0,
+  "overlappingControls": [],
   "fabOverlapsCount": 0,
   "fabOverlaps": [],
   "cbctBlankCanvasesCount": 0,
   "cbctBlankCanvases": [],
-  "totalSvgIds": 1490,
+  "totalSvgIds": 298,
   "scrollOverflowPx": 0,
   "archCheck": {
     "upperTop": null,
