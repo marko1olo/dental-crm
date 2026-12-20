@@ -195,7 +195,7 @@ export function verifyAndSignBatchEmrSha256(params: {
 				emrSignerInfo: {
 					name: params.doctorName,
 					phoneMasked: params.session.maskedPhone,
-					snils: params.doctorSnils || "123-456-789 00",
+					...(params.doctorSnils?.trim() ? { snils: params.doctorSnils.trim() } : {}),
 					lawBasis: isSessionPep
 						? "63-ФЗ ст. 9 (ПЭП текущей сессии МИС) + Приказ Минздрава РФ 947н"
 						: "63-ФЗ ст. 9 (ПЭП СМС) + Приказ Минздрава РФ 947н",

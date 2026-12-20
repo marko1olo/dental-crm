@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 import type { Kopecks } from "../../money.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "../../time/clinicTime.js";
 import { generateDoctorShiftNumber } from "../../utils/idGenerators.js";
 import {
 	type DoctorShiftAppointment,
@@ -108,6 +109,7 @@ export interface CalculateDoctorShiftQueueParams {
 	readonly doctorId: string;
 	readonly shiftDateIso?: string;
 	readonly currentTimeIso?: string;
+	readonly clinicTimezone?: string | undefined;
 	readonly patientBalances?: Record<string, { depositBalanceKop: Kopecks; familyWalletBalanceKop?: Kopecks }>;
 	readonly pagerEvents?: readonly AssistantPagerEvent[];
 	readonly statutoryEmrDeadlineHours?: number; // Standard: 24h per Order 947n
@@ -126,18 +128,28 @@ export interface CalculateDoctorShiftQueueParams {
  * - Unclosed Outpatient Records (043/у) list with statutory deadlines.
  * - Real-time operational shift metrics.
  */
+function toClinicDateYmd(value: string, timeZone: string): string {
+	const trimmed = value.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return "";
+	return formatDateIsoInTimeZone(parsed, timeZone);
+}
+
 export function calculateDoctorShiftQueue(
 	params: CalculateDoctorShiftQueueParams,
 ): DoctorShiftQueueResult {
+	const tzCandidate = params.clinicTimezone?.trim();
+	const clinicTimezone = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
 	const currentIso = params.currentTimeIso ?? new Date().toISOString();
-	const targetDate = (params.shiftDateIso ? params.shiftDateIso.split("T")[0] : null) ?? currentIso.split("T")[0] ?? "1970-01-01";
+	const targetDate = (params.shiftDateIso ? toClinicDateYmd(params.shiftDateIso, clinicTimezone) : "") || toClinicDateYmd(currentIso, clinicTimezone);
 	const deadlineHours = params.statutoryEmrDeadlineHours ?? 24;
 
 	// 1. Filter and sort appointments strictly for this doctor and shift date
 	const doctorAppointments = params.appointments
 		.filter((apt) => {
 			if (apt.doctorId !== params.doctorId) return false;
-			const aptDate = apt.startsAtIso.split("T")[0];
+			const aptDate = toClinicDateYmd(apt.startsAtIso, clinicTimezone);
 			return aptDate === targetDate;
 		})
 		.sort((a, b) => new Date(a.startsAtIso).getTime() - new Date(b.startsAtIso).getTime());

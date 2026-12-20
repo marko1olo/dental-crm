@@ -271,7 +271,7 @@ export function formatSeniorNurseDisposalActData(options: {
 		actDate,
 		organizationName: options.organizationName ?? 'ООО "ДЕНТЕ КЛИНИК"',
 		organizationInn: options.organizationInn ?? "",
-		organizationAddress: options.organizationAddress ?? "г. Москва, ул. Клиническая, д. 10, стр. 2",
+		organizationAddress: options.organizationAddress ?? "",
 		departmentName: options.departmentName ?? "Стоматологическое отделение",
 		cabinetName: options.cabinetName ?? "Кабинет №1 (Терапия / Хирургия)",
 		basisRu:

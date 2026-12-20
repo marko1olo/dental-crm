@@ -24,6 +24,10 @@
 import { z } from "zod";
 import { formatKopecksRu } from "../money.js";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+} from "../time/clinicTime.js";
+import {
 	expenseCategorySchema,
 	type ExpenseCategory,
 	EXPENSE_CATEGORY_LABELS_RU as CANONICAL_EXPENSE_CATEGORY_LABELS_RU,
@@ -419,6 +423,8 @@ export interface ClinicExpensesA4ReportParams {
 	clinicName?: string;
 	organizationName?: string;
 	periodMonthYear?: string;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | undefined;
 	chairCostResult: ChairHourCostResult;
 	categoryTotalsKopecks?: Record<ExpenseCategory, number>;
 	sampleVisits?: VisitMarginResult[];
@@ -434,7 +440,13 @@ export function formatClinicExpensesAndChairCostA4Report(
 ): string {
 	const clinic = params.clinicName ?? "СТОМАТОЛОГИЧЕСКАЯ КЛИНИКА «ДЕНТЕ»";
 	const org = params.organizationName ?? "ООО / ИП СТОМАТОЛОГИЧЕСКАЯ ПРАКТИКА";
-	const period = params.periodMonthYear ?? new Date().toISOString().slice(0, 7);
+	const periodParts = getClinicWallClockParts(
+		params.referenceDate ?? new Date(),
+		params.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE,
+	);
+	const period =
+		params.periodMonthYear ??
+		`${periodParts.year}-${String(periodParts.month).padStart(2, "0")}`;
 	const auditor = params.auditorName ?? "Финансовый управляющий / Главный врач";
 	const r = params.chairCostResult;
 

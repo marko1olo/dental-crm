@@ -398,6 +398,7 @@ export interface InstallmentReminderOutput {
 export function generateInstallmentReminder(params: {
 	patientName: string;
 	clinicName: string;
+	clinicPhone?: string | undefined;
 	plan: InstallmentPlan;
 	targetItem?: InternalInstallmentScheduleItem | null | undefined;
 	sbpQrUrl?: string | undefined;
@@ -430,7 +431,9 @@ export function generateInstallmentReminder(params: {
 	const cleanPhone = (params.plan.patientPhone || "").replace(/\D/g, "");
 	const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageText)}`;
 
-	const smsText = `Клиника ${params.clinicName}: очередной платеж по рассрочке ${amountFormatted} до ${dueDateRu}. Остаток: ${remainingDebtFormatted}. Тел: +7 (495) 000-00-00`;
+	const clinicPhone = params.clinicPhone?.trim() || "";
+	const smsPhoneSuffix = clinicPhone ? `. Тел: ${clinicPhone}` : "";
+	const smsText = `Клиника ${params.clinicName}: очередной платеж по рассрочке ${amountFormatted} до ${dueDateRu}. Остаток: ${remainingDebtFormatted}${smsPhoneSuffix}`;
 
 	return {
 		patientName: params.patientName,
@@ -515,7 +518,7 @@ export function createDefaultInternalInstallmentsPreset(
 	patientName: string,
 	presetType: TreatmentPresetType = "aligners",
 	startDateIso: string = new Date().toISOString(),
-	patientPhone: string = "+7 (926) 000-00-00",
+	patientPhone: string = "",
 ): InstallmentPlan {
 	const cfg = TREATMENT_INSTALLMENT_PRESETS[presetType];
 	const totalKop = rublesToKopecks(cfg.totalRubles);

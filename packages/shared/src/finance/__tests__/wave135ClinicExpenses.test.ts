@@ -512,6 +512,23 @@ describe("Wave 135: Clinic Expenses & Chair-Hour Cost Allocation Engine", () => 
 		);
 	});
 
+	it("8b. formatClinicExpensesAndChairCostA4Report: defaults periodMonthYear in clinicTimezone (no UTC midnight drift)", () => {
+		const chairCost = calculateSoloDoctorChairCost(6_000_000, 1_000_000, 22, 8, 0.75);
+		const instant = new Date("2026-12-31T21:30:00.000Z");
+		const mskReport = formatClinicExpensesAndChairCostA4Report({
+			clinicTimezone: "Europe/Moscow",
+			referenceDate: instant,
+			chairCostResult: chairCost,
+		});
+		const utcReport = formatClinicExpensesAndChairCostA4Report({
+			clinicTimezone: "UTC",
+			referenceDate: instant,
+			chairCostResult: chairCost,
+		});
+		assert.ok(mskReport.includes("Отчетный период: 2027-01"));
+		assert.ok(utcReport.includes("Отчетный период: 2026-12"));
+	});
+
 	// ─────────────────────────────────────────────────────────────────────────
 	// 8. Engine Namespace Export
 	// ─────────────────────────────────────────────────────────────────────────

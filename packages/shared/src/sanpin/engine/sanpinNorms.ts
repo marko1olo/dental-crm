@@ -128,7 +128,7 @@ export const DEFAULT_CLINIC_LEGAL: ClinicLegalInfo = {
 	name: "ООО «Стоматологическая клиника ДЕНТЕ»",
 	ogrn: "1027700123456",
 	inn: "",
-	address: "г. Москва, ул. Клиническая, д. 10",
+	address: "",
 	chiefDoctor: "Смирнов А. В.",
 	headNurse: "Иванова М. П.",
 	licenseNumber: "№ ЛО41-01137-77/00368421",

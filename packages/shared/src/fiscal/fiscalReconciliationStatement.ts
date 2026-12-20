@@ -28,9 +28,9 @@ export interface ClinicFiscalRequisites {
 export const DEFAULT_CLINIC_FISCAL_REQUISITES: ClinicFiscalRequisites = {
 	name: "ООО «Стоматологическая клиника ДЕНТЕ»",
 	inn: "",
-	kpp: "770101001",
+	kpp: "",
 	ogrn: "1027700123456",
-	address: "г. Москва, ул. Клиническая, д. 10",
+	address: "",
 	licenseNumber: "№ ЛО41-01137-77/00368421",
 	kktRegNumber: "0004829104058291",
 	kktSerialNumber: "019482019482",

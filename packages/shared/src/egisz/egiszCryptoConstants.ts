@@ -114,7 +114,7 @@ export interface CadesBesSignature {
 	messageDigestHex: string;
 	cadesType: "CADES_BES" | "CADES_T" | "CADES_X_LONG_TYPE_1";
 	signerRole: SignerRole;
-	signerSnils: string;
+	signerSnils?: string | undefined;
 	signerOgrn?: string | undefined;
 	rawCertificateBase64?: string | undefined;
 }
@@ -151,8 +151,17 @@ export const cadesBesSignatureSchema = z
 		messageDigestHex: z.string().min(32),
 		cadesType: z.enum(["CADES_BES", "CADES_T", "CADES_X_LONG_TYPE_1"]),
 		signerRole: z.enum(["DOCTOR", "CLINIC_MO", "CHIEF_DOCTOR"]),
-		signerSnils: z.string().min(11),
+		signerSnils: z.string().min(11).optional(),
 		signerOgrn: z.string().optional(),
 		rawCertificateBase64: z.string().optional(),
 	})
-	.strict();
+	.strict()
+	.superRefine((data, ctx) => {
+		if (data.signerRole !== "CLINIC_MO" && (!data.signerSnils || data.signerSnils.trim().length < 11)) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["signerSnils"],
+				message: "Для подписи врача или главного врача обязателен СНИЛС подписанта.",
+			});
+		}
+	});

@@ -20,7 +20,7 @@ export const patientCasePresenterInputSchema = z.object({
 	patientFullName: z.string().min(2),
 	doctorFullName: z.string().min(2),
 	clinicName: z.string().default("Стоматологическая клиника"),
-	clinicPhone: z.string().default("+7 (000) 000-00-00"),
+	clinicPhone: z.string().default(""),
 	planTitle: z.string().default("Комплексный план лечения"),
 	items: z.array(rawPlanItemSchema).min(1),
 	patientMainConcern: z.string().optional(),

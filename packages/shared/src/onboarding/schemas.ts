@@ -74,7 +74,7 @@ export const clinicScheduleDraftSchema = z
 export const clinicProfileOnboardingSchema = z
 	.object({
 		clinicName: z.string().min(1, "Название клиники обязательно").default("Стоматология"),
-		phone: z.string().default("+7 (999) 000-00-00"),
+		phone: z.string().default(""),
 		timezone: z.string().min(1).default("Europe/Moscow"),
 		mode: clinicOperationalModeSchema.default("solo_doctor"),
 		legalName: z.string().optional(),

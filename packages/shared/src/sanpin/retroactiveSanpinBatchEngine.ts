@@ -72,7 +72,7 @@ export function generateRetroactiveSanpinBatch(
 	}
 
 	const rng = new DeterministicRng(options.seed ?? 1337);
-	const orgId = options.organizationId || "00000000-0000-0000-0000-000000000001";
+	const orgId = options.organizationId?.trim() || "";
 	const workingDaysSet = new Set(options.workingDaysOfWeek ?? [1, 2, 3, 4, 5, 6]); // Пн-Сб
 	const holidaysSet = new Set(options.holidays ?? []);
 	const dutyDaysSet = new Set(options.dutyDays ?? []);

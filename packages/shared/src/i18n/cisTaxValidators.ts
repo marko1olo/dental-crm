@@ -7,6 +7,7 @@
  * - Pure BigInt RF KND 1151156 Code "1" (150 000 RUB cap) vs Code "2" (expensive, unlimited) resolver
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "../time/clinicTime.js";
 import { resolveTaxDeductionCategoryShared } from "../finance/tax/classification.js";
 import { coerceMinorUnitsBigInt } from "./cisCurrencies.js";
 
@@ -238,7 +239,7 @@ export function getNdflCode1AnnualLimitKopecks(taxYear: number): bigint {
  */
 export function resolveNdflDeductionCode(
 	input: ResolveNdflDeductionInput,
-	taxYear: number = 2026,
+	taxYear: number = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year,
 ): NdflDeductionResolution {
 	const limitKop = getNdflCode1AnnualLimitKopecks(taxYear);
 	const buildResult = (
@@ -312,7 +313,7 @@ export interface NdflSplitSummaryBigInt {
  */
 export function calculateNdflDeductionSplitBigInt(
 	lines: readonly NdflSplitLineInput[],
-	taxYear: number = 2026,
+	taxYear: number = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year,
 ): NdflSplitSummaryBigInt {
 	let code1GrossKopecks = 0n;
 	let code2GrossKopecks = 0n;

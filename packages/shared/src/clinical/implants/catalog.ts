@@ -8,6 +8,11 @@
  * ══════════════════════════════════════════════════════════════════════════════
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../../time/clinicTime.js";
 import type {
 	FastImplantPassportData,
 	MischBoneDensity,
@@ -286,11 +291,17 @@ export function generateWarrantyPassportRecord(
 		installationDateIso?: string;
 		warrantyYears?: number;
 		clinicName?: string;
+		clinicTimezone?: string | undefined;
 	} = {},
 ): FastImplantPassportData {
 	const brandStr = data.brand || data.implantBrand || "Dentium";
 	const spec = getImplantSystemSpec(brandStr);
 	const modelStr = data.model || data.implantModel || "SuperLine";
+	const candidateTz = data.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 
 	return {
 		toothFdi: data.toothFdi ?? 46,
@@ -305,7 +316,7 @@ export function generateWarrantyPassportRecord(
 		lotNumber: data.lotNumber?.trim() || "",
 		serialNumber: data.serialNumber?.trim() || undefined,
 		catalogArticle: data.catalogArticle || `${spec.id.toUpperCase()}-${data.diameterMm ?? spec.defaultDiameterMm}-${data.lengthMm ?? spec.defaultLengthMm}`,
-		dateIso: data.dateIso || data.installationDateIso || new Date().toISOString().split("T")[0] || "2026-01-01",
+		dateIso: data.dateIso || data.installationDateIso || getClinicTodayYmd(resolvedTz),
 		patientName: data.patientName?.trim() || "Пациент не выбран",
 		patientId: data.patientId,
 		doctorName: data.doctorName?.trim() || "Врач-хирург",

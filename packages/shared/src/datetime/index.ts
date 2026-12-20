@@ -8,7 +8,15 @@ import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatDateIsoInTimeZone,
 	formatInClinicTz,
+	isValidIanaTimeZone,
 } from "../time/clinicTime.js";
+
+function resolveClinicTz(timeZone?: string | null): string {
+	const candidate = timeZone?.trim();
+	return candidate && isValidIanaTimeZone(candidate)
+		? candidate
+		: DEFAULT_CLINIC_TIMEZONE;
+}
 
 export const clockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export type ClockTime = z.infer<typeof clockTimeSchema>;
@@ -165,15 +173,19 @@ export function parseTimeToMinutes(value: string | null | undefined): number | n
 /**
  * Format a Date, ISO string or timestamp to canonical ISO date YYYY-MM-DD.
  */
-export function formatIsoDate(date: Date | string | number = new Date()): string {
-	if (!date) return todayIsoDateOnly();
+export function formatIsoDate(
+	date: Date | string | number = new Date(),
+	timeZone?: string | null,
+): string {
+	const tz = resolveClinicTz(timeZone);
+	if (!date) return formatDateIsoInTimeZone(new Date(), tz);
 	if (typeof date === "string") {
 		const normalized = normalizeDateOnlyString(date);
 		if (normalized) return normalized;
 	}
 	const d = date instanceof Date ? date : new Date(date);
-	if (Number.isNaN(d.getTime())) return todayIsoDateOnly();
-	return formatDateIsoInTimeZone(d, DEFAULT_CLINIC_TIMEZONE);
+	if (Number.isNaN(d.getTime())) return formatDateIsoInTimeZone(new Date(), tz);
+	return formatDateIsoInTimeZone(d, tz);
 }
 
 /**
@@ -182,6 +194,7 @@ export function formatIsoDate(date: Date | string | number = new Date()): string
  */
 export function formatDateRu(
 	value: string | Date | number | null | undefined,
+	timeZone?: string | null,
 ): string {
 	if (!value) return "—";
 
@@ -202,8 +215,8 @@ export function formatDateRu(
 	const d = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(d.getTime())) return "—";
 
-	// Full timestamps render in the canonical clinic wall clock (never machine-local/UTC slice).
-	return formatInClinicTz(d, DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY");
+	// Full timestamps render in the clinic wall clock (never machine-local/UTC slice).
+	return formatInClinicTz(d, resolveClinicTz(timeZone), "DD.MM.YYYY");
 }
 
 /**
@@ -212,13 +225,14 @@ export function formatDateRu(
  */
 export function formatDateTimeRu(
 	value: string | Date | number | null | undefined,
+	timeZone?: string | null,
 ): string {
 	if (!value) return "—";
 	const d = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(d.getTime())) return "—";
 
-	// Wall clock in canonical clinic timezone — never machine-local getHours().
-	return formatInClinicTz(d, DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY HH:mm");
+	// Wall clock in clinic timezone — never machine-local getHours().
+	return formatInClinicTz(d, resolveClinicTz(timeZone), "DD.MM.YYYY HH:mm");
 }
 
 /**

@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "../../time/clinicTime.js";
 import type {
 	DoctorShiftSchedule,
 	FreeSlotInterval,
@@ -195,7 +196,8 @@ export function buildZonedIsoString(
 	}
 
 	const [yStr, monStr, dStr] = cleanDate.split("-");
-	const year = Number(yStr) || 2026;
+	const fallbackYear = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year;
+	const year = Number(yStr) || fallbackYear;
 	const month = Number(monStr) || 1;
 	const day = Number(dStr) || 1;
 

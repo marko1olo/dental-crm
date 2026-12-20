@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "../../time/clinicTime.js";
 import type { ScheduledAppointment } from "./collisionSchemas.js";
 import { areIntervalsOverlapping, type ScheduleOverlapItem } from "./overlapAndReserveEngine.js";
 import {
@@ -47,6 +48,21 @@ export interface FreeScheduleInterval {
 	timeOfDay: "morning" | "day" | "evening";
 }
 
+function resolveEffectiveShiftTimeZone(timezone: string | null | undefined, fallback: string): string {
+	const candidate = timezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : fallback;
+}
+
+function matchesDateKeyInTimeZone(raw: string | Date | null | undefined, dateKey: string, timeZone: string): boolean {
+	if (!raw) return false;
+	if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) {
+		return raw.trim() === dateKey;
+	}
+	const parsed = raw instanceof Date ? raw : new Date(raw);
+	if (Number.isNaN(parsed.getTime())) return false;
+	return formatDateIsoInTimeZone(parsed, timeZone) === dateKey;
+}
+
 export function findFreeScheduleIntervals(
 	params: FindFreeScheduleIntervalsParams,
 ): FreeScheduleInterval[] {
@@ -93,6 +109,7 @@ export function findFreeScheduleIntervals(
 	}
 
 	const diffDays = Math.min(60, Math.max(0, Math.round((toObj.getTime() - fromObj.getTime()) / 86400000)));
+	const effectiveTz = resolveEffectiveShiftTimeZone(timezone, DEFAULT_CLINIC_TIMEZONE);
 	const results: FreeScheduleInterval[] = [];
 
 	for (let d = 0; d <= diffDays; d++) {
@@ -110,11 +127,7 @@ export function findFreeScheduleIntervals(
 		const dateKey = `${yyyy}-${mm}-${dd}`;
 
 		const dayAppts = activeAppointments
-			.filter((a) => {
-				const raw = a.startsAt || a.startTime || a.startAt || "";
-				const str = typeof raw === "string" ? raw : raw instanceof Date ? raw.toISOString() : "";
-				return str.slice(0, 10) === dateKey;
-			})
+			.filter((a) => matchesDateKeyInTimeZone(a.startsAt || a.startTime || a.startAt, dateKey, effectiveTz))
 			.map((a) => {
 				const startRaw = a.startsAt || a.startTime || a.startAt || "";
 				const aStartMin = parseTimeStringToMinutes(startRaw);
@@ -344,7 +357,9 @@ export function findDoctorFreeSlots(params: FindDoctorFreeSlotsParams): DayFreeS
 		const dayEndHour = perDayWindow ? Math.min(perDayWindow.endHour, clinicEndHour) : clinicEndHour;
 
 		const daySlots: DoctorFreeSlot[] = [];
-		const dayAppts = activeAppointments.filter((a) => (typeof a.startsAt === "string" ? a.startsAt.slice(0, 10) : "") === dateKey);
+		const dayAppts = activeAppointments.filter((a) =>
+			matchesDateKeyInTimeZone(a.startsAt, dateKey, resolveEffectiveShiftTimeZone(timezone, "UTC")),
+		);
 		const parsedBreaks = breakIntervals.map((b) => {
 			const [bStartH, bStartM] = b.startTime.split(":").map(Number);
 			const [bEndH, bEndM] = b.endTime.split(":").map(Number);

@@ -57,7 +57,9 @@ describe("canonical datetime formatters and minute parsers", () => {
 	});
 
 	test("formatIsoDate converts dates to YYYY-MM-DD", () => {
-		assert.strictEqual(formatIsoDate(new Date(2026, 4, 24)), "2026-05-24");
+		assert.strictEqual(formatIsoDate(new Date("2026-05-24T12:00:00Z")), "2026-05-24");
+		assert.strictEqual(formatIsoDate("2026-05-23T22:00:00Z", "Europe/Moscow"), "2026-05-24");
+		assert.strictEqual(formatIsoDate("2026-05-23T22:00:00Z", "UTC"), "2026-05-23");
 		assert.strictEqual(formatIsoDate("2026-05-24T14:30:00Z"), "2026-05-24");
 		assert.strictEqual(formatIsoDate("24.05.2026"), "2026-05-24");
 	});
@@ -65,7 +67,9 @@ describe("canonical datetime formatters and minute parsers", () => {
 	test("formatDateRu converts dates to Russian DD.MM.YYYY", () => {
 		assert.strictEqual(formatDateRu("2026-05-24"), "24.05.2026");
 		assert.strictEqual(formatDateRu("24.05.2026"), "24.05.2026");
-		assert.strictEqual(formatDateRu(new Date(2026, 4, 24)), "24.05.2026");
+		assert.strictEqual(formatDateRu(new Date("2026-05-24T12:00:00Z")), "24.05.2026");
+		assert.strictEqual(formatDateRu("2026-05-23T22:00:00Z", "Europe/Moscow"), "24.05.2026");
+		assert.strictEqual(formatDateRu("2026-05-23T22:00:00Z", "UTC"), "23.05.2026");
 		assert.strictEqual(formatDateRu(null), "—");
 		assert.strictEqual(formatDateRu(""), "—");
 	});

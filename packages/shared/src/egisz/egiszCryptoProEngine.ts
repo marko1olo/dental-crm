@@ -118,6 +118,12 @@ export function createCadesBesDetachedSignature(params: {
 	customSignatureValueHex?: string | undefined;
 }): CadesBesSignature {
 	const cert = parseX509Certificate(params.certificate);
+	const normalizedSnils = cert.snils?.trim() || undefined;
+	if (params.signerRole !== "CLINIC_MO" && !normalizedSnils) {
+		throw new Error(
+			"В сертификате подписи отсутствует СНИЛС подписанта — невозможно сформировать подпись CAdES-BES для ЕГИСЗ.",
+		);
+	}
 	const canonical = canonicalizeCdaXml(params.canonicalXml);
 	const signedDate = params.signingTime ?? new Date();
 	const signedAt = signedDate.toISOString();
@@ -158,7 +164,7 @@ export function createCadesBesDetachedSignature(params: {
 		messageDigestHex: messageDigestHex.toUpperCase(),
 		cadesType: "CADES_BES",
 		signerRole: params.signerRole,
-		signerSnils: cert.snils || "00000000000",
+		...(normalizedSnils ? { signerSnils: normalizedSnils } : {}),
 		signerOgrn: cert.ogrn || undefined,
 	};
 

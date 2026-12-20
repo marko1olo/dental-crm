@@ -24,7 +24,7 @@ export interface ClinicLegalRequisites {
 export const DEFAULT_CLINIC_LEGAL_REQUISITES: ClinicLegalRequisites = {
 	clinicFullName: "Общество с ограниченной ответственностью «ДЕНТЕ СТОМАТОЛОГИЯ»",
 	clinicBrandName: "DENTE Стоматологическая Клиника",
-	clinicAddress: "127006, г. Москва, ул. Долгоруковская, д. 21, стр. 1",
+	clinicAddress: "",
 	clinicPhone: "+7 (495) 777-22-33",
 	clinicEmail: "info@dente-clinic.ru",
 	clinicInn: "7707441122",

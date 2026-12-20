@@ -15,6 +15,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { z } from "zod";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	isValidIanaTimeZone,
+} from "../time/clinicTime.js";
 import { generateSecureUuid } from "../utils/idGenerators.js";
 
 export const TIMELINE_CATEGORIES = [
@@ -265,14 +270,20 @@ export const TIMELINE_CATEGORY_META: Record<TimelineCategory, TimelineCategoryMe
 export function groupTimelineEntriesByDate(
 	entries: readonly PatientTimelineEntry[],
 	order: "desc" | "asc" = "desc",
+	clinicTimezone?: string | null,
 ): TimelineGroupedByDate[] {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 	const map = new Map<string, PatientTimelineEntry[]>();
 
 	for (const entry of entries) {
 		const dt = new Date(entry.occurredAt);
 		const dateKey = Number.isNaN(dt.getTime())
 			? "unknown-date"
-			: (dt.toISOString().split("T")[0] ?? "unknown-date");
+			: formatDateIsoInTimeZone(dt, resolvedTz);
 
 		const list = map.get(dateKey) ?? [];
 		list.push(entry);

@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "../../time/clinicTime.js";
 import { formatKopecksRu, parseKopecks } from "../../money.js";
 import type { PassportData } from "./types.js";
 
@@ -49,7 +50,7 @@ export function formatDateFullRussian(val: unknown): string {
 		if (dotMatch) {
 			const day = Number.parseInt(dotMatch[1] ?? "1", 10);
 			const month = Number.parseInt(dotMatch[2] ?? "1", 10) - 1;
-			const year = Number.parseInt(dotMatch[3] ?? "2026", 10);
+			const year = Number.parseInt(dotMatch[3] ?? String(getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year), 10);
 			d = new Date(year, month, day);
 		} else {
 			d = new Date(trimmed);
@@ -88,7 +89,7 @@ export function calculatePatientAgeNumber(
 		if (dotMatch) {
 			const day = Number.parseInt(dotMatch[1] ?? "1", 10);
 			const month = Number.parseInt(dotMatch[2] ?? "1", 10) - 1;
-			const year = Number.parseInt(dotMatch[3] ?? "2026", 10);
+			const year = Number.parseInt(dotMatch[3] ?? String(getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year), 10);
 			bDate = new Date(year, month, day);
 		} else {
 			bDate = new Date(trimmed);
@@ -138,7 +139,7 @@ export function formatDateRussianDayMonthYear(val: unknown): string {
 		if (dotMatch) {
 			const day = Number.parseInt(dotMatch[1] ?? "1", 10);
 			const month = Number.parseInt(dotMatch[2] ?? "1", 10) - 1;
-			const year = Number.parseInt(dotMatch[3] ?? "2026", 10);
+			const year = Number.parseInt(dotMatch[3] ?? String(getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year), 10);
 			d = new Date(year, month, day);
 		} else {
 			d = new Date(trimmed);

@@ -12,6 +12,11 @@
 
 import type { Kopecks } from "../../money.js";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../../time/clinicTime.js";
+import {
 	generateDeterministicOrSecureInteger,
 	generateDoctorShiftNumber,
 	generateDoctorShiftId,
@@ -116,6 +121,7 @@ export function adaptToDoctorShiftAppointments(params: {
 	doctorName?: string | undefined;
 	doctorSpecialty?: string | undefined;
 	shiftDateIso?: string | undefined;
+	clinicTimezone?: string | undefined;
 	patients?: readonly RawPatientInput[] | undefined;
 	chairs?: readonly RawChairInput[] | undefined;
 }): DoctorShiftAppointment[] {
@@ -124,9 +130,14 @@ export function adaptToDoctorShiftAppointments(params: {
 		return [];
 	}
 
+	const candidateTz = params.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 	const targetDate = params.shiftDateIso
 		? params.shiftDateIso.split("T")[0]
-		: new Date().toISOString().split("T")[0];
+		: getClinicTodayYmd(resolvedTz);
 
 	const targetDocId = params.doctorId?.trim();
 	const patientsList = Array.isArray(params.patients) ? params.patients : [];
@@ -529,7 +540,7 @@ export function verifyAndSignBatchEmr(params: {
 				emrSignerInfo: {
 					name: params.doctorName,
 					phoneMasked: params.session.maskedPhone,
-					snils: params.doctorSnils || "123-456-789 00",
+					...(params.doctorSnils?.trim() ? { snils: params.doctorSnils.trim() } : {}),
 					lawBasis: isSessionPep
 						? "63-ФЗ ст. 9 (ПЭП текущей сессии МИС) + Приказ Минздрава РФ 947н"
 						: "63-ФЗ ст. 9 (ПЭП СМС) + Приказ Минздрава РФ 947н",

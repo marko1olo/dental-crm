@@ -21,7 +21,7 @@ import type {
 	SterileTrayCheck,
 	SurfaceDisinfectionCheck,
 } from "./types.js";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../../time/clinicTime.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd, isValidIanaTimeZone } from "../../time/clinicTime.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. BACTERICIDAL LAMP HOURS & FLEET ENGINE (Р 3.5.1904-04)
@@ -455,6 +455,7 @@ export function createCabinetReadinessRecord(params: {
 	isolationCofferdam: CofferdamCheck;
 	notes?: string | undefined;
 	timestamp?: string | undefined;
+	clinicTimezone?: string | undefined;
 	paperJournalMode?: boolean | undefined;
 	nurseBypassedPaperLog?: boolean | undefined;
 }): CabinetReadinessRecord {
@@ -469,8 +470,16 @@ export function createCabinetReadinessRecord(params: {
 		nurseBypassedPaperLog: params.nurseBypassedPaperLog,
 	});
 
+	const tzCandidate = params.clinicTimezone?.trim();
+	const clinicTimezone = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
 	const now = params.timestamp || new Date().toISOString();
-	const id = generateCabinetReadinessId(now.slice(0, 10), params.cabinetNumber);
+	const parsedNow = new Date(now);
+	const nowDateYmd = /^\d{4}-\d{2}-\d{2}$/.test(now.trim())
+		? now.trim()
+		: Number.isNaN(parsedNow.getTime())
+			? getClinicTodayYmd(clinicTimezone)
+			: formatDateIsoInTimeZone(parsedNow, clinicTimezone);
+	const id = generateCabinetReadinessId(nowDateYmd, params.cabinetNumber);
 	const operatorName = params.operatorStaffFullName || "Персонал клиники";
 
 	const digitalStampHash = calculateCabinetStampHash({

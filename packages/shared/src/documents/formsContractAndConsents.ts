@@ -63,7 +63,7 @@ export const paidServiceContract736PayloadSchema = z.object({
 	clinicAddress: z.string().trim().max(240).default(""),
 	clinicOgrn: z.string().trim().max(32).default("1234567890123"),
 	clinicInn: z.string().trim().max(16).default(""),
-	clinicKpp: z.string().trim().max(16).nullable().optional().default("770101001"),
+	clinicKpp: z.string().trim().max(16).nullable().optional(),
 	medicalLicenseNumber: z.string().trim().max(64).default(DEFAULT_CLINIC_LICENSE_NUMBER),
 	medicalLicenseDate: z.string().trim().max(32).default(DEFAULT_CLINIC_LICENSE_DATE),
 	medicalLicenseIssuer: z.string().trim().max(160).default(DEFAULT_CLINIC_LICENSE_ISSUER),
