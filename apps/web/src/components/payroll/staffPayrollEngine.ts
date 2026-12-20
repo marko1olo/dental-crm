@@ -397,8 +397,8 @@ export function calculateAdministratorStaffPayroll(input: AdministratorStaffPayr
 
 export function calculateConsolidatedStaffPayroll(params: ConsolidatedPayrollCalculationParams): ConsolidatedStaffPayrollSummary {
 	const clinicName = params.clinicName ?? "Стоматологическая клиника DENTE";
-	const organizationInn = params.organizationInn ?? "7701984512";
-	const organizationKpp = params.organizationKpp ?? "770101001";
+	const organizationInn = params.organizationInn ?? "";
+	const organizationKpp = params.organizationKpp ?? "";
 
 	const records: StaffPayrollRecord[] = [];
 	let doctorGrossRev = 0;

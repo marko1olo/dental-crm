@@ -175,9 +175,9 @@ export function generateTaxDeductionCertificate(params: {
 		taxYear = new Date(receipt.receiptDateIso).getFullYear(),
 		customCertNumber,
 		alreadyClaimedYearRub = 0,
-		clinicKpp = "770101001",
-		clinicOgrn = "1157746001234",
-		clinicLicenseNum = "ЛО41-01137-77/00345678 от 12.04.2021",
+		clinicKpp = "",
+		clinicOgrn = "",
+		clinicLicenseNum = "",
 	} = params;
 
 	const breakdown = calculateTaxDeductionBreakdown(

@@ -6,11 +6,12 @@
  */
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
-import { kopecksToRubles } from "@dental/shared";
+import { kopecksToRubles, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders.js";
 import { parseJsonEnvelope } from "../../../lib/apiResponseHandler.js";
+import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
 import { DenteSkeleton, ResponsiveModalSurface } from "../../ui/index.js";
 import {
@@ -26,13 +27,22 @@ const DoctorPayoutMobileWallet = lazyWithRetry(() =>
 	})),
 );
 
-function getMonthBounds(monthStr: string): { from: string; to: string } {
-	const [year, month] = monthStr.split("-").map(Number);
-	const y = year || new Date().getFullYear();
-	const m = (month || 1) - 1;
-	const firstDay = new Date(Date.UTC(y, m, 1, 0, 0, 0, 0));
-	const lastDay = new Date(Date.UTC(y, m + 1, 0, 23, 59, 59, 999));
-	return { from: firstDay.toISOString(), to: lastDay.toISOString() };
+function getMonthBounds(
+	monthStr: string,
+	clinicTimezone?: string | null,
+): { from: string; to: string } {
+	const fallbackYmd = todayDateKeyInTimeZone(
+		resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"),
+	);
+	const [yearPart, monthPart] = monthStr.split("-").map(Number);
+	const y = Number.isInteger(yearPart) && (yearPart ?? 0) > 1900 ? (yearPart as number) : Number(fallbackYmd.slice(0, 4));
+	const m = Number.isInteger(monthPart) && (monthPart ?? 0) >= 1 && (monthPart ?? 0) <= 12 ? (monthPart as number) : Number(fallbackYmd.slice(5, 7));
+	const mm = String(m).padStart(2, "0");
+	const lastDayOfMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+	return {
+		from: `${y}-${mm}-01`,
+		to: `${y}-${mm}-${String(lastDayOfMonth).padStart(2, "0")}`,
+	};
 }
 
 export interface DoctorWalletOverlayModalProps {
@@ -49,8 +59,12 @@ export const DoctorWalletOverlayModal: React.FC<DoctorWalletOverlayModalProps> =
 	onClose,
 }) => {
 	const isDemo = isDemoShowcaseMode();
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
 	const [month, setMonth] = useState<string>(() =>
-		isDemo ? "2026-10" : new Date().toISOString().slice(0, 7),
+		isDemo ? "2026-10" : todayDateKeyInTimeZone(resolvedTz).slice(0, 7),
 	);
 	const [report, setReport] = useState<DoctorPayoutReport | null>(() =>
 		isDemo ? DEMO_SHOWCASE_REPORT : null,
@@ -65,10 +79,8 @@ export const DoctorWalletOverlayModal: React.FC<DoctorWalletOverlayModalProps> =
 				return;
 			}
 			setIsLoading(true);
+			const { from: startDate, to: endDate } = getMonthBounds(selectedMonth, resolvedTz);
 			try {
-				const { from, to } = getMonthBounds(selectedMonth);
-				const startDate = from.slice(0, 10);
-				const endDate = to.slice(0, 10);
 				const res = await fetch(
 					`/api/v1/payroll/calculations?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
 					{ headers: getDenteAuthHeaders() },
@@ -83,7 +95,7 @@ export const DoctorWalletOverlayModal: React.FC<DoctorWalletOverlayModalProps> =
 				console.warn("[DoctorWalletOverlayModal] Failed to load payroll calculations:", err);
 				setReport({
 					scope: "all",
-					period: { from: `${selectedMonth}-01`, to: `${selectedMonth}-28` },
+					period: { from: startDate, to: endDate },
 					rows: [],
 					totals: {
 						revenueRub: 0,
@@ -105,7 +117,7 @@ export const DoctorWalletOverlayModal: React.FC<DoctorWalletOverlayModalProps> =
 				setIsLoading(false);
 			}
 		},
-		[isDemo],
+		[isDemo, resolvedTz],
 	);
 
 	useEffect(() => {

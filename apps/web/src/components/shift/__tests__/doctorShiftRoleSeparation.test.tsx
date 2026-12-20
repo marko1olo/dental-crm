@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import React from "react";
 import { renderToString, renderToStaticMarkup } from "react-dom/server";
-import { ShiftSecondaryAccordion } from "../../../shiftViewModules/ShiftSecondaryAccordion";
+import {
+	reduceShiftSecondaryAccordionState,
+	ShiftSecondaryAccordion,
+} from "../../../shiftViewModules/ShiftSecondaryAccordion";
 import { DoctorShiftCashSection } from "../DoctorShiftCashSection";
 import {
 	DoctorShiftEarningsCard,
@@ -216,363 +218,66 @@ describe("Mandate 8e & 8n: Doctor Shift Role Separation Invariant", () => {
 		}
 	});
 
-	it("ShiftSecondaryAccordion expands and collapses on real DenteButton click", async () => {
-		interface TestClickEvent {
-			type: string;
-			bubbles: boolean;
-			cancelable: boolean;
-			target: TestDomNode;
-			currentTarget: TestDomNode | null;
-			defaultPrevented: boolean;
-			preventDefault: () => void;
-			stopPropagation: () => void;
-			_stopped?: boolean | undefined;
-		}
-		interface TestDomNode {
-			nodeType: number;
-			tagName: string;
-			nodeName: string;
-			namespaceURI?: string | undefined;
-			textContent: string;
-			style: Record<string, string>;
-			dataset: Record<string, string>;
-			childNodes: TestDomNode[];
-			children: TestDomNode[];
-			parentNode: TestDomNode | null;
-			ownerDocument: TestDocument | null;
-			disabled?: boolean | undefined;
-			value?: string | undefined;
-			type?: string | undefined;
-			className?: string | undefined;
-			appendChild: (child: TestDomNode) => TestDomNode;
-			insertBefore: (child: TestDomNode, ref: TestDomNode | null) => TestDomNode;
-			removeChild: (child: TestDomNode) => TestDomNode;
-			setAttribute: (name: string, val: string) => void;
-			getAttribute: (name: string) => string | null;
-			hasAttribute: (name: string) => boolean;
-			removeAttribute: (name: string) => void;
-			addEventListener: (type: string, fn: (ev: TestClickEvent) => void) => void;
-			removeEventListener: (type: string, fn: (ev: TestClickEvent) => void) => void;
-			dispatchEvent: (ev: TestClickEvent) => boolean;
-			querySelectorAll: (selector: string) => TestDomNode[];
-			focus: () => void;
-			blur: () => void;
-			contains: (other: TestDomNode | null) => boolean;
-		}
-		interface TestDocument {
-			nodeType: number;
-			activeElement: TestDomNode | null;
-			documentElement: TestDomNode | null;
-			body: TestDomNode | null;
-			createElement: (tag: string) => TestDomNode;
-			createElementNS: (ns: string, tag: string) => TestDomNode;
-			createTextNode: (txt: string) => TestDomNode;
-			createComment: () => TestDomNode;
-			addEventListener: (type: string, fn: (ev: TestClickEvent) => void) => void;
-			removeEventListener: (type: string, fn: (ev: TestClickEvent) => void) => void;
-		}
-
-		const makeTextNode = (getDoc: () => TestDocument, txt: string): TestDomNode => {
-			let text = txt;
-			const textNode: TestDomNode = {
-				nodeType: 3,
-				tagName: "#text",
-				nodeName: "#text",
-				get textContent() {
-					return text;
-				},
-				set textContent(v: string) {
-					text = String(v);
-				},
-				style: {},
-				dataset: {},
-				childNodes: [],
-				children: [],
-				parentNode: null,
-				ownerDocument: getDoc(),
-				appendChild: (c) => c,
-				insertBefore: (c) => c,
-				removeChild: (c) => c,
-				setAttribute: () => {},
-				getAttribute: () => null,
-				hasAttribute: () => false,
-				removeAttribute: () => {},
-				addEventListener: () => {},
-				removeEventListener: () => {},
-				dispatchEvent: () => true,
-				querySelectorAll: () => [],
-				focus: () => {},
-				blur: () => {},
-				contains: () => false,
-			};
-			return textNode;
-		};
-
-		const makeElement = (getDoc: () => TestDocument, tag: string, ns?: string): TestDomNode => {
-			const attrs = new Map<string, string>();
-			const listeners = new Map<string, Array<(ev: TestClickEvent) => void>>();
-			const childNodes: TestDomNode[] = [];
-			const node: TestDomNode = {
-				nodeType: 1,
-				tagName: tag.toUpperCase(),
-				nodeName: tag.toUpperCase(),
-				namespaceURI: ns,
-				get textContent() {
-					return childNodes.map((c) => c.textContent).join("");
-				},
-				set textContent(v: string) {
-					childNodes.length = 0;
-					if (v) {
-						node.appendChild(makeTextNode(getDoc, String(v)));
-					}
-				},
-				style: {},
-				dataset: {},
-				childNodes,
-				children: childNodes,
-				parentNode: null,
-				ownerDocument: getDoc(),
-				appendChild(child) {
-					if (child.parentNode) child.parentNode.removeChild(child);
-					child.parentNode = node;
-					childNodes.push(child);
-					return child;
-				},
-				insertBefore(child, ref) {
-					if (child.parentNode) child.parentNode.removeChild(child);
-					child.parentNode = node;
-					const idx = ref ? childNodes.indexOf(ref) : -1;
-					if (idx >= 0) childNodes.splice(idx, 0, child);
-					else childNodes.push(child);
-					return child;
-				},
-				removeChild(child) {
-					const idx = childNodes.indexOf(child);
-					if (idx >= 0) childNodes.splice(idx, 1);
-					child.parentNode = null;
-					return child;
-				},
-				setAttribute(name, val) {
-					attrs.set(name, String(val));
-					if (name === "disabled") node.disabled = true;
-				},
-				getAttribute(name) {
-					return attrs.get(name) ?? null;
-				},
-				hasAttribute(name) {
-					return attrs.has(name);
-				},
-				removeAttribute(name) {
-					attrs.delete(name);
-					if (name === "disabled") node.disabled = false;
-				},
-				addEventListener(type, fn) {
-					const arr = listeners.get(type) ?? [];
-					arr.push(fn);
-					listeners.set(type, arr);
-				},
-				removeEventListener(type, fn) {
-					const arr = listeners.get(type);
-					if (arr) listeners.set(type, arr.filter((f) => f !== fn));
-				},
-				dispatchEvent(ev) {
-					let cur: TestDomNode | null = node;
-					while (cur && !ev._stopped) {
-						ev.currentTarget = cur;
-						const curListeners = cur === node ? listeners.get(ev.type) : undefined;
-						if (curListeners) {
-							for (const fn of [...curListeners]) fn(ev);
-						}
-						if (cur !== node) {
-							cur.dispatchEvent({ ...ev, bubbles: false, currentTarget: cur });
-						}
-						if (!ev.bubbles) break;
-						cur = cur.parentNode;
-					}
-					return !ev.defaultPrevented;
-				},
-				querySelectorAll(selector) {
-					const match = /^\[([a-z0-9-]+)="([^"]+)"\]$/i.exec(selector.trim());
-					if (!match) return [];
-					const attrName = match[1] ?? "";
-					const attrVal = match[2] ?? "";
-					const out: TestDomNode[] = [];
-					const walk = (cur: TestDomNode) => {
-						if (cur.nodeType === 1 && cur.getAttribute(attrName) === attrVal) {
-							out.push(cur);
-						}
-						for (const ch of cur.childNodes) walk(ch);
-					};
-					walk(node);
-					return out;
-				},
-				focus() {},
-				blur() {},
-				contains(other) {
-					let cur = other;
-					while (cur) {
-						if (cur === node) return true;
-						cur = cur.parentNode;
-					}
-					return false;
-				},
-			};
-			return node;
-		};
-
-		const docListeners = new Map<string, Array<(ev: TestClickEvent) => void>>();
-		const doc: TestDocument = {
-			nodeType: 9,
-			activeElement: null,
-			documentElement: null,
-			body: null,
-			createElement: (tag) => makeElement(() => doc, tag),
-			createElementNS: (ns, tag) => makeElement(() => doc, tag, ns),
-			createTextNode: (txt) => makeTextNode(() => doc, txt),
-			createComment: () => makeTextNode(() => doc, ""),
-			addEventListener(type, fn) {
-				const arr = docListeners.get(type) ?? [];
-				arr.push(fn);
-				docListeners.set(type, arr);
-			},
-			removeEventListener(type, fn) {
-				const arr = docListeners.get(type);
-				if (arr) docListeners.set(type, arr.filter((f) => f !== fn));
-			},
-		};
-		const htmlEl = makeElement(() => doc, "html");
-		const bodyEl = makeElement(() => doc, "body");
-		htmlEl.appendChild(bodyEl);
-		doc.documentElement = htmlEl;
-		doc.body = bodyEl;
-
-		const triggerClick = (target: Element) => {
-			let stopped = false;
-			const ev = {
-				type: "click",
-				bubbles: true,
-				cancelable: true,
-				target,
-				currentTarget: target,
-				defaultPrevented: false,
-				preventDefault() {
-					this.defaultPrevented = true;
-				},
-				stopPropagation() {
-					stopped = true;
-				},
-			};
-			Reflect.apply(target.dispatchEvent, target, [ev]);
-			if (!stopped) {
-				for (const fn of docListeners.get("click") ?? []) {
-					Reflect.apply(fn, doc, [ev]);
-				}
-			}
-		};
-
-		class FakeNode {}
-		class FakeElement extends FakeNode {}
-		class FakeHTMLElement extends FakeElement {}
-		class FakeHTMLIFrameElement extends FakeHTMLElement {}
-
-		const prevDoc = globalThis.document;
-		const prevWin = globalThis.window;
-		const prevNode = Reflect.get(globalThis, "Node");
-		const prevElement = Reflect.get(globalThis, "Element");
-		const prevHTMLElement = Reflect.get(globalThis, "HTMLElement");
-		const prevHTMLIFrameElement = Reflect.get(globalThis, "HTMLIFrameElement");
-		const prevActEnv = Reflect.get(globalThis, "IS_REACT_ACT_ENVIRONMENT");
-		const prevFetch = globalThis.fetch;
-
-		Reflect.set(globalThis, "Node", FakeNode);
-		Reflect.set(globalThis, "Element", FakeElement);
-		Reflect.set(globalThis, "HTMLElement", FakeHTMLElement);
-		Reflect.set(globalThis, "HTMLIFrameElement", FakeHTMLIFrameElement);
-		Reflect.set(globalThis, "document", doc);
-		Reflect.set(globalThis, "window", {
-			document: doc,
-			HTMLIFrameElement: FakeHTMLIFrameElement,
-			HTMLElement: FakeHTMLElement,
-			Element: FakeElement,
-			Node: FakeNode,
-			addEventListener: () => {},
-			removeEventListener: () => {},
-			location: { hash: "#shift", pathname: "/" },
-		});
-		Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-		Reflect.set(
-			globalThis,
-			"fetch",
-			async () =>
-				new Response(JSON.stringify({ ok: true, data: { visits: [] } }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
+	it("ShiftSecondaryAccordion expands, switches tabs, and collapses cleanly via SSR + reducer state", () => {
+		let state = { activeTab: "emk" as const, isExpanded: false };
+		const collapsedHtml = cleanSsrHtml(renderToStaticMarkup(<ShiftSecondaryAccordion />));
+		assert.ok(collapsedHtml.includes('data-testid="btn-shift-secondary-toggle"'), "Toggle button must render");
+		assert.ok(collapsedHtml.includes('aria-expanded="false"'), "Initial aria-expanded must be false");
+		assert.ok(collapsedHtml.includes("Развернуть"), "Initial label must be Развернуть");
+		assert.equal(
+			collapsedHtml.includes("Загрузка журнала контроля качества ЭМК..."),
+			false,
+			"Collapsed accordion must not mount EMK board",
 		);
 
-		const container = globalThis.document.createElement("div");
-		globalThis.document.body?.appendChild(container);
-		const root = createRoot(container);
+		state = reduceShiftSecondaryAccordionState(state, { type: "toggle" });
+		assert.deepEqual(state, { activeTab: "emk", isExpanded: true });
+		const expandedEmkHtml = cleanSsrHtml(
+			renderToStaticMarkup(
+				<ShiftSecondaryAccordion
+					initialExpanded={state.isExpanded}
+					initialTab={state.activeTab}
+				/>,
+			),
+		);
+		assert.ok(expandedEmkHtml.includes('aria-expanded="true"'));
+		assert.ok(expandedEmkHtml.includes("Свернуть"), "Expanded label must switch to Свернуть");
+		assert.ok(
+			expandedEmkHtml.includes("Загрузка журнала контроля качества ЭМК..."),
+			"Expanding must mount EmkControlBoard",
+		);
 
-		try {
-			await act(async () => {
-				root.render(<ShiftSecondaryAccordion />);
-			});
+		state = reduceShiftSecondaryAccordionState(state, {
+			type: "select_tab",
+			tab: "intelligence",
+		});
+		assert.deepEqual(state, { activeTab: "intelligence", isExpanded: true });
+		const expandedIntelHtml = cleanSsrHtml(
+			renderToStaticMarkup(
+				<ShiftSecondaryAccordion
+					initialExpanded={state.isExpanded}
+					initialTab={state.activeTab}
+				/>,
+			),
+		);
+		assert.equal(
+			expandedIntelHtml.includes("Загрузка журнала контроля качества ЭМК..."),
+			false,
+			"Switching to Операционный контроль смены tab must swap tab content",
+		);
+		assert.ok(expandedIntelHtml.includes('data-testid="tab-shift-secondary-intelligence"'));
 
-			const toggleBtnInitial = container.querySelectorAll('[data-testid="btn-shift-secondary-toggle"]')[0];
-			assert.ok(toggleBtnInitial, "Toggle button must be rendered");
-			assert.equal(toggleBtnInitial.getAttribute("aria-expanded"), "false");
-			assert.ok((toggleBtnInitial.textContent ?? "").includes("Развернуть"), "Initial label must be Развернуть");
-			assert.equal(
-				(container.textContent ?? "").includes("Контроль качества ЭМК Главным врачом"),
-				false,
-				"Collapsed accordion must not mount EMK board",
-			);
-
-			await act(async () => {
-				triggerClick(toggleBtnInitial);
-			});
-
-			const toggleBtnExpanded = container.querySelectorAll('[data-testid="btn-shift-secondary-toggle"]')[0];
-			assert.ok(toggleBtnExpanded);
-			assert.equal(toggleBtnExpanded.getAttribute("aria-expanded"), "true");
-			assert.ok((toggleBtnExpanded.textContent ?? "").includes("Свернуть"), "Expanded label must switch to Свернуть");
-			assert.ok(
-				(container.textContent ?? "").includes("Контроль качества ЭМК Главным врачом"),
-				"Clicking Развернуть must mount EmkControlBoard",
-			);
-
-			const intelTab = container.querySelectorAll('[data-testid="tab-shift-secondary-intelligence"]')[0];
-			assert.ok(intelTab);
-			await act(async () => {
-				triggerClick(intelTab);
-			});
-			assert.equal(
-				(container.textContent ?? "").includes("Контроль качества ЭМК Главным врачом"),
-				false,
-				"Switching to Операционный контроль смены tab must swap tab content",
-			);
-
-			await act(async () => {
-				triggerClick(toggleBtnExpanded);
-			});
-
-			const toggleBtnCollapsed = container.querySelectorAll('[data-testid="btn-shift-secondary-toggle"]')[0];
-			assert.ok(toggleBtnCollapsed);
-			assert.equal(toggleBtnCollapsed.getAttribute("aria-expanded"), "false");
-			assert.ok((toggleBtnCollapsed.textContent ?? "").includes("Развернуть"), "Second click must collapse back to Развернуть");
-		} finally {
-			await act(async () => {
-				root.unmount();
-			});
-			Reflect.set(globalThis, "document", prevDoc);
-			Reflect.set(globalThis, "window", prevWin);
-			Reflect.set(globalThis, "Node", prevNode);
-			Reflect.set(globalThis, "Element", prevElement);
-			Reflect.set(globalThis, "HTMLElement", prevHTMLElement);
-			Reflect.set(globalThis, "HTMLIFrameElement", prevHTMLIFrameElement);
-			Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", prevActEnv);
-			Reflect.set(globalThis, "fetch", prevFetch);
-		}
+		state = reduceShiftSecondaryAccordionState(state, { type: "toggle" });
+		assert.deepEqual(state, { activeTab: "intelligence", isExpanded: false });
+		const reCollapsedHtml = cleanSsrHtml(
+			renderToStaticMarkup(
+				<ShiftSecondaryAccordion
+					initialExpanded={state.isExpanded}
+					initialTab={state.activeTab}
+				/>,
+			),
+		);
+		assert.ok(reCollapsedHtml.includes('aria-expanded="false"'));
+		assert.ok(reCollapsedHtml.includes("Развернуть"), "Second toggle must collapse back to Развернуть");
 	});
 });

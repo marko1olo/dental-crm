@@ -249,6 +249,8 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						setCountedCashInput={state.setCountedCashInput}
 						onToggleShift={state.handleToggleShift}
 						clinicId={props.clinicId}
+						fiscalMetaError={state.fiscalMetaError}
+						onRetryFiscalMeta={state.retryLoadFiscalMeta}
 					/>
 				)}
 
@@ -257,6 +259,8 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						tapeText={state.tapeText}
 						isCopied={state.isCopied}
 						onCopyTape={state.handleCopyTape}
+						operationsError={state.recentOperationsError}
+						onRetryOperations={state.retryLoadRecentOperations}
 					/>
 				)}
 			</div>

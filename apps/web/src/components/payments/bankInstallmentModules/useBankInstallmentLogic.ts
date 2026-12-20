@@ -5,6 +5,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	BANK_INSTALLMENT_PROVIDERS,
@@ -81,15 +82,15 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 	};
 
 	const handleCopyLink = async () => {
-		try {
-			await navigator.clipboard.writeText(linkData.deepLinkUrl);
+		const ok = await copyToClinicClipboard(linkData.deepLinkUrl);
+		if (ok) {
 			setIsCopied(true);
 			showToast(
 				"Ссылка на банковскую рассрочку скопирована в буфер обмена",
 				"success",
 			);
 			setTimeout(() => setIsCopied(false), 2500);
-		} catch {
+		} else {
 			showToast("Не удалось скопировать ссылку", "error");
 		}
 	};
@@ -105,12 +106,12 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 			return;
 		}
 		if (!patientId?.trim()) {
-			if (typeof navigator !== "undefined" && navigator.clipboard) {
-				await navigator.clipboard.writeText(linkData.formattedSmsText);
-			}
+			const copied = await copyToClinicClipboard(linkData.formattedSmsText);
 			showToast(
-				`СМС-отправка доступна из карты пациента. Текст со ссылкой для ${cleanPhone} скопирован в буфер обмена`,
-				"info",
+				copied
+					? `СМС-отправка доступна из карты пациента. Текст со ссылкой для ${cleanPhone} скопирован в буфер обмена`
+					: `СМС-отправка доступна из карты пациента. Не удалось скопировать текст для ${cleanPhone}`,
+				copied ? "info" : "warning",
 				4000,
 			);
 			return;
@@ -136,22 +137,22 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 				);
 				setTimeout(() => setIsSmsSent(false), 4000);
 			} else {
-				if (typeof navigator !== "undefined" && navigator.clipboard) {
-					await navigator.clipboard.writeText(linkData.formattedSmsText);
-				}
+				const copied = await copyToClinicClipboard(linkData.formattedSmsText);
 				showToast(
-					`СМС-шлюз офлайн. Текст со ссылкой для ${cleanPhone} скопирован в буфер обмена`,
-					"info",
+					copied
+						? `СМС-шлюз офлайн. Текст со ссылкой для ${cleanPhone} скопирован в буфер обмена`
+						: `СМС-шлюз офлайн. Не удалось скопировать текст для ${cleanPhone}`,
+					copied ? "info" : "warning",
 					4000,
 				);
 			}
 		} catch {
-			if (typeof navigator !== "undefined" && navigator.clipboard) {
-				await navigator.clipboard.writeText(linkData.formattedSmsText);
-			}
+			const copied = await copyToClinicClipboard(linkData.formattedSmsText);
 			showToast(
-				`СМС-шлюз офлайн. Текст со ссылкой для ${cleanPhone} скопирован в буфер обмена`,
-				"info",
+				copied
+					? `СМС-шлюз офлайн. Текст со ссылкой для ${cleanPhone} скопирован в буфер обмена`
+					: `СМС-шлюз офлайн. Не удалось скопировать текст для ${cleanPhone}`,
+				copied ? "info" : "warning",
 				4000,
 			);
 		}

@@ -11,6 +11,10 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders.js";
+import {
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 
 export interface CloseShiftPayload {
@@ -54,19 +58,7 @@ export async function executeCloseShiftDbTransaction(payload: CloseShiftPayload)
 		if (res.ok) {
 			succeeded = true;
 		} else {
-			let parsedMessage = "";
-			try {
-				const errRaw: unknown = await res.json();
-				if (errRaw && typeof errRaw === "object") {
-					const msg = Reflect.get(errRaw, "message");
-					if (typeof msg === "string") {
-						parsedMessage = msg;
-					}
-				}
-			} catch (parseErr: unknown) {
-				clientLogger.warn(`[executeCloseShiftDbTransaction] Ошибка разбора JSON ответа ${canonicalEndpoint}`, parseErr, { module: "Shift" });
-			}
-			errorReason = parsedMessage || `Ошибка сервера (${res.status})`;
+			errorReason = await readApiErrorMessage(res, "Ошибка закрытия смены");
 		}
 	} catch (endpointErr: unknown) {
 		clientLogger.warn(`[executeCloseShiftDbTransaction] Сбой при вызове ${canonicalEndpoint}`, endpointErr, { module: "Shift" });
@@ -108,7 +100,12 @@ export async function executeOpenShiftDbTransaction(payload: OpenShiftPayload): 
 	try {
 		const res = await fetch(canonicalEndpoint, { method: "POST", headers: buildShiftMutationHeaders(), body });
 		if (res.ok) return true;
-		clientLogger.warn(`[executeOpenShiftDbTransaction] Ошибка ответа ${canonicalEndpoint}`, { status: res.status }, { module: "Shift" });
+		const errorMessage = await readApiErrorMessage(res, "Ошибка открытия смены");
+		clientLogger.warn(
+			`[executeOpenShiftDbTransaction] Ошибка ответа ${canonicalEndpoint}`,
+			{ status: res.status, message: errorMessage },
+			{ module: "Shift" },
+		);
 	} catch (endpointErr: unknown) {
 		clientLogger.warn(`[executeOpenShiftDbTransaction] Сбой при вызове ${canonicalEndpoint}`, endpointErr, { module: "Shift" });
 	}
@@ -126,39 +123,17 @@ async function readCashboxDrawerTransferResponse(
 	fallbackErrorPrefix: string,
 ): Promise<unknown> {
 	if (!res.ok) {
-		let message = "";
-		try {
-			const errRaw: unknown = await res.json();
-			if (errRaw && typeof errRaw === "object") {
-				const directMsg = Reflect.get(errRaw, "message");
-				if (typeof directMsg === "string" && directMsg.length > 0) {
-					message = directMsg;
-				} else {
-					const dataField = Reflect.get(errRaw, "data");
-					if (dataField && typeof dataField === "object") {
-						const nestedMsg = Reflect.get(dataField, "message");
-						if (typeof nestedMsg === "string" && nestedMsg.length > 0) {
-							message = nestedMsg;
-						}
-					}
-				}
-			}
-		} catch (parseErr: unknown) {
-			clientLogger.warn(`${fallbackErrorPrefix} (${res.status}) JSON parse failed`, parseErr, { module: "Shift" });
-			throw new Error(
-				parseErr instanceof Error
-					? `Ошибка чтения ответа (${res.status})`
-					: `${fallbackErrorPrefix} (${res.status})`,
-			);
-		}
-		throw new Error(message || `${fallbackErrorPrefix} (${res.status})`);
+		const message = await readApiErrorMessage(res, fallbackErrorPrefix);
+		throw new Error(message);
 	}
+	let raw: unknown;
 	try {
-		return await res.json();
+		raw = await res.json();
 	} catch (parseErr: unknown) {
 		clientLogger.warn(`${fallbackErrorPrefix} success JSON parse failed`, parseErr, { module: "Shift" });
-		return null;
+		throw new Error(`${fallbackErrorPrefix}: сервер вернул некорректный ответ (HTTP ${res.status})`);
 	}
+	return unwrapApiEnvelope(raw);
 }
 
 export interface CashIntroductionRequest {

@@ -228,6 +228,34 @@ export async function fetchTaxProfiles(): Promise<readonly ClinicTaxProfile[]> {
 	return parsed.profiles;
 }
 
+export async function upsertTaxProfile(input: {
+	readonly clinicId?: string | null | undefined;
+	readonly taxSystem: MixedVatTaxSystem;
+	readonly usnVatRegime: UsnVatRegime;
+	readonly medicalVatExempt: boolean;
+	readonly retailDefaultVatRate: Ffd12VatRate;
+	readonly effectiveFrom: string;
+	readonly effectiveTo?: string | null | undefined;
+}): Promise<ClinicTaxProfile> {
+	const res = await fetch("/api/fiscal/tax-profiles", {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
+		body: JSON.stringify(input),
+	});
+	const parsed = await parseJsonEnvelope(
+		res,
+		z.object({
+			ok: z.literal(true),
+			profile: clinicTaxProfileSchema,
+		}),
+		"Не удалось сохранить налоговый профиль клиники",
+	);
+	return parsed.profile;
+}
+
 export async function previewMixedReceipt(
 	input: MixedReceiptPreviewRequest,
 ): Promise<MixedReceiptPreviewResponse> {

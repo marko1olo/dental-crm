@@ -3,8 +3,12 @@ import {
 	type Ffd12OperationType,
 	type Ffd12TaxationSystem,
 	computeFpd54Fz,
+	formatDateKeyInTimeZone,
 	kopecksToNumericString,
+	resolveValidIanaTimeZone,
 } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore";
+import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import {
 	FFD12_CORRECTION_LABELS,
@@ -43,6 +47,8 @@ export interface GenerateFiscalReceiptParams {
 	readonly payerType?: "individual" | "legal_entity" | undefined;
 	readonly buyerInn?: string | undefined;
 	readonly buyerName?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly now?: Date | undefined;
 }
 
 const TAXATION_NAMES: Record<Ffd12TaxationSystem, string> = {
@@ -50,21 +56,38 @@ const TAXATION_NAMES: Record<Ffd12TaxationSystem, string> = {
 };
 
 export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): FiscalReceiptResult {
+	const storeState = useAppStore.getState();
+	const storeProfile = storeState.clinicProfileDraft ?? storeState.dashboard?.clinicSettings?.profile;
+	const isDemo = isDemoShowcaseMode();
+	const defaultClinicName =
+		storeProfile?.legalName?.trim() ||
+		storeProfile?.clinicName?.trim() ||
+		(isDemo ? "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»" : "Наименование клиники не указано");
+	const defaultClinicInn =
+		storeProfile?.inn?.trim() ||
+		(isDemo ? "7707083893" : "");
+	const defaultClinicAddress =
+		storeProfile?.address?.trim() ||
+		(isDemo ? "г. Москва, ул. Профсоюзная, д. 42" : "");
+
 	const {
 		items, splitPayment, patientId, patientName, customerContact,
-		cashierFullName = "Кассир-администратор", cashierInn, clinicLegalName = "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
-		clinicInn = "7707083893", clinicAddress = "г. Москва, ул. Профсоюзная, д. 42", taxationSystem = "usn_income",
+		cashierFullName = "Кассир-администратор", cashierInn, clinicLegalName = defaultClinicName,
+		clinicInn = defaultClinicInn, clinicAddress = defaultClinicAddress, taxationSystem = "usn_income",
 		customReceiptNumber, shiftNumber = 42, operationType = "income", isCorrection = false,
 		correctionType, correctionDocDate, correctionDocNumber, correctionReason, originalReceiptNumber,
 		originalFiscalDocumentNumber, originalFiscalSign, refundReason, payerType = "individual", buyerInn, buyerName,
+		clinicTimezone, now: nowParam,
 	} = params;
 
 	const fiscalData = mapTreatmentItemsToFiscalReceipt(items);
 	const payments = calculateSplitPaymentAllocation(fiscalData.totalKopecks, splitPayment);
-	const now = new Date();
+	const now = nowParam ?? new Date();
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone ?? storeProfile?.timezone, "Europe/Moscow");
+	const clinicYear = formatDateKeyInTimeZone(now, resolvedTz).slice(0, 4);
 	const isWarrantyZeroAct = payments.totalKopecks === 0;
 	const prefix = isWarrantyZeroAct ? "АКТ-ГАР" : operationType === "income_return" ? "CHK-RET" : isCorrection ? "CHK-COR" : "CHK";
-	const receiptNumber = customReceiptNumber || `${prefix}-${now.getFullYear()}-0001`;
+	const receiptNumber = customReceiptNumber || `${prefix}-${clinicYear}-0001`;
 	const fnSerial = isWarrantyZeroAct ? "0000000000000000" : "9960440301234567";
 	const fiscalDocumentNumber = isWarrantyZeroAct ? "0" : "1001";
 	const fiscalSign = isWarrantyZeroAct ? "0000000000" : computeFpd54Fz({ fnSerial, fiscalDocumentNumber, issuedAt: now, totalKopecks: payments.totalKopecks, operationType });
@@ -80,7 +103,7 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 
 	return {
 		receiptNumber, receiptDateIso: now.toISOString(),
-		receiptDateRu: now.toLocaleString("ru-RU", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+		receiptDateRu: new Intl.DateTimeFormat("ru-RU", { timeZone: resolvedTz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(now),
 		fnSerial, fiscalDocumentNumber, fiscalSign, shiftNumber, cashierFullName, ...(cashierInn ? { cashierInn } : {}),
 		clinicLegalName, clinicInn, clinicAddress, taxationSystem, taxationSystemName: TAXATION_NAMES[taxationSystem] || "УСН Доходы",
 		customerContact, patientName, patientId, items: fiscalData.items, payments, totalRub: payments.totalRub, totalKopecks: payments.totalKopecks,

@@ -1,4 +1,9 @@
 import { useMemo } from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { MobileShiftAppointmentSummary } from "./MobileShiftCockpit";
 import { formatClockTime } from "./shiftPrintStatements";
 
@@ -34,6 +39,7 @@ export interface UseShiftRealtimeTelemetryOptions {
 	readonly patientsById: ReadonlyMap<string, ShiftTelemetryPatient>;
 	readonly currentPatient?: ShiftTelemetryPatient | null | undefined;
 	readonly todayIso: string;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export interface ShiftRealtimeTelemetry {
@@ -57,6 +63,7 @@ export function useShiftRealtimeTelemetry({
 	todayAppointments,
 	patientsById,
 	currentPatient,
+	clinicTimezone,
 }: UseShiftRealtimeTelemetryOptions): ShiftRealtimeTelemetry {
 	const completedCount = useMemo(
 		() => todayAppointments.filter((app: ShiftTelemetryAppointment) => ["completed", "done"].includes(String(app.status || "").toLowerCase())).length,
@@ -80,7 +87,11 @@ export function useShiftRealtimeTelemetry({
 		return Math.min(100, Math.round(((completedCount + inProgressCount) / todayAppointments.length) * 100));
 	}, [todayAppointments.length, completedCount, inProgressCount]);
 
-	const hasActiveOvertime = useMemo(() => new Date().getHours() >= 21, []);
+	const hasActiveOvertime = useMemo(() => {
+		const trimmedTz = clinicTimezone?.trim() ?? "";
+		const resolvedTz = trimmedTz && isValidIanaTimeZone(trimmedTz) ? trimmedTz : DEFAULT_CLINIC_TIMEZONE;
+		return getClinicWallClockParts(new Date(), resolvedTz).hour >= 21;
+	}, [clinicTimezone]);
 
 	const mobileAppointments = useMemo((): readonly MobileShiftAppointmentSummary[] => {
 		return todayAppointments.map((app: ShiftTelemetryAppointment) => {

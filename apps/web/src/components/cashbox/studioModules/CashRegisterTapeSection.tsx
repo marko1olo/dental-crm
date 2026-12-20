@@ -6,22 +6,43 @@
  */
 
 import React from "react";
-import { Check, Copy } from "lucide-react";
+import { AlertTriangle, Check, Copy } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton.js";
 
 export interface CashRegisterTapeSectionProps {
 	readonly tapeText: string;
 	readonly isCopied: boolean;
 	readonly onCopyTape: () => void;
+	readonly operationsError?: string | null | undefined;
+	readonly onRetryOperations?: (() => void) | undefined;
 }
 
 export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = ({
 	tapeText,
 	isCopied,
 	onCopyTape,
+	operationsError,
+	onRetryOperations,
 }) => {
 	return (
 		<div className="space-y-2.5">
+			{operationsError && (
+				<div
+					className="p-2.5 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] text-xs text-[var(--danger)] flex flex-wrap items-center justify-between gap-2"
+					role="alert"
+					data-testid="cash-operations-load-error"
+				>
+					<div className="flex items-center gap-2 min-w-0">
+						<AlertTriangle className="w-4 h-4 shrink-0" />
+						<span>{operationsError}</span>
+					</div>
+					{onRetryOperations && (
+						<DenteButton type="button" variant="secondary" size="sm" onClick={onRetryOperations}>
+							Повторить
+						</DenteButton>
+					)}
+				</div>
+			)}
 			<div className="flex items-center justify-between">
 				<span className="text-xs font-semibold text-[var(--muted)]">
 					Контрольная лента операций

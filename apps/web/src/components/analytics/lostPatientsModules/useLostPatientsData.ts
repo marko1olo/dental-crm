@@ -4,6 +4,7 @@ import {
 	getClinicWallClockParts,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -144,20 +145,27 @@ export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = [])
 			const response = await fetch("/api/analytics/lost-patients-filters", {
 				headers,
 			});
-			if (!response.ok) throw new Error(`Ошибка загрузки (${response.status})`);
-			const data = await response.json();
+			if (!response.ok) {
+				clientLogger.warn("[useLostPatientsData] Lost patients request failed", { status: response.status });
+				throw new Error(`Ошибка загрузки (${response.status})`);
+			}
+			const data: unknown = unwrapApiEnvelope(await response.json());
 			if (Array.isArray(data)) {
-				const enriched = data.map((p) => ({
-					...p,
-					lastTreatmentCategory:
-						p.lastTreatmentCategory &&
-						["sanitation", "implantation", "orthodontics", "general_therapy"].includes(p.lastTreatmentCategory)
-							? p.lastTreatmentCategory
-							: "general_therapy",
-				}));
+				const enriched: LostPatientRow[] = data
+					.filter((item): item is LostPatientRow => isPlainRecord(item) && typeof item.id === "string")
+					.map((p) => ({
+						...p,
+						lastTreatmentCategory:
+							p.lastTreatmentCategory &&
+							["sanitation", "implantation", "orthodontics", "general_therapy"].includes(p.lastTreatmentCategory)
+								? p.lastTreatmentCategory
+								: "general_therapy",
+					}));
 				setPatients(enriched);
 			} else {
+				clientLogger.warn("[useLostPatientsData] Unexpected non-array lost patients payload");
 				setPatients([]);
+				setError("Сервер вернул неожиданный формат данных удержания пациентов");
 			}
 		} catch (err: unknown) {
 			clientLogger.warn(

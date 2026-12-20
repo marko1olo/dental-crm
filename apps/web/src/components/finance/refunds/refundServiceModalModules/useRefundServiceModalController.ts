@@ -12,6 +12,11 @@ import {
 	previewRefundByItems,
 	type RefundByItemsPreviewResponse,
 } from "../../../cashbox/v3F1F2CashboxApi.js";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -30,10 +35,6 @@ import { DEFAULT_CLINIC_INFO, DEFAULT_FALLBACK_SERVICES } from "./refundConstant
 import { buildRefundFiscalPayload, mapServicesToRefundableItems } from "./refundUtils";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function readOptionalString(record: Record<string, unknown>, key: string): string | undefined {
 	const value = Reflect.get(record, key);
@@ -127,7 +128,7 @@ export async function executeCashboxRefundApiCall(
 	});
 
 	if (res.ok) {
-		const rawData: unknown = await res.json();
+		const rawData: unknown = unwrapApiEnvelope(await res.json());
 		const resData = isPlainRecord(rawData) ? rawData : {};
 		const status = readOptionalString(resData, "status");
 		const isOffline = status === "hardware_offline";
@@ -153,12 +154,11 @@ export async function executeCashboxRefundApiCall(
 		};
 	}
 
-	let errData: Record<string, unknown> = {};
+	let errMsg = `Не удалось оформить возврат (HTTP ${res.status})`;
+	let errData: unknown = null;
 	try {
-		const parsedErr: unknown = await res.json();
-		if (isPlainRecord(parsedErr)) {
-			errData = parsedErr;
-		}
+		errData = await res.json();
+		errMsg = extractErrorMessageFromPayload(errData, errMsg, res.status);
 	} catch (parseErr) {
 		clientLogger.warn("[useRefundServiceModalController] Error JSON parse failed", {
 			status: res.status,
@@ -169,11 +169,6 @@ export async function executeCashboxRefundApiCall(
 		status: res.status,
 		errData,
 	}, { module: "Finance" });
-	const rawMessage = Reflect.get(errData, "message");
-	const errMsg =
-		typeof rawMessage === "string" && rawMessage.trim()
-			? rawMessage
-			: `Не удалось оформить возврат (HTTP ${res.status})`;
 	return {
 		ok: false,
 		isOffline: false,

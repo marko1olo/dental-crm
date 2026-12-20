@@ -19,6 +19,7 @@ import { generateQrCodeSvg, generateUuidV7, rublesToKopecks } from "@dental/shar
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import { copyToClinicClipboard } from "../ui/CopyableValue.js";
 
 const sbpQrRawResponseSchema = z.object({
 	success: z.boolean().optional(),
@@ -182,35 +183,5 @@ export function injectSbpCenterLogo(svg: string, size = 160): string {
  * Copies the SBP link to clipboard with a legacy-browser fallback.
  */
 export async function copySbpUrlToClipboard(url: string): Promise<boolean> {
-	if (!url) return false;
-	try {
-		if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
-			await navigator.clipboard.writeText(url);
-			return true;
-		}
-	} catch (clipErr: unknown) {
-		clientLogger.warn("[sbpQrEngine] navigator.clipboard.writeText недоступен, фоллбек на execCommand", clipErr, {
-			module: "Billing",
-		});
-	}
-
-	try {
-		if (typeof document !== "undefined") {
-			const textArea = document.createElement("textarea");
-			textArea.value = url;
-			textArea.style.position = "fixed";
-			textArea.style.left = "-9999px";
-			document.body.appendChild(textArea);
-			textArea.select();
-			const success = document.execCommand("copy");
-			document.body.removeChild(textArea);
-			return success;
-		}
-	} catch (fallbackErr: unknown) {
-		clientLogger.warn("[sbpQrEngine] Fallback execCommand('copy') завершился с ошибкой", fallbackErr, {
-			module: "Billing",
-		});
-		return false;
-	}
-	return false;
+	return copyToClinicClipboard(url);
 }

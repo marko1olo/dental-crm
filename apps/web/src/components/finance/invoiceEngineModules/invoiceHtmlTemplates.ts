@@ -10,6 +10,14 @@ export function generateCompletedActAndWarrantyHtml(params: CompletedWorksActPar
 	const actDateStr = params.actDateIso ? new Date(params.actDateIso).toLocaleDateString("ru-RU") : new Date().toLocaleDateString("ru-RU");
 	const contractDateStr = params.contractDateIso ? new Date(params.contractDateIso).toLocaleDateString("ru-RU") : actDateStr;
 
+	const innKppLine = params.clinic.inn
+		? `ИНН: ${params.clinic.inn}${params.clinic.kpp?.trim() ? ` / КПП: ${params.clinic.kpp.trim()}` : ""}`
+		: params.clinic.kpp?.trim()
+			? `КПП: ${params.clinic.kpp.trim()}`
+			: "";
+	const ogrnLine = params.clinic.ogrn?.trim() ? `<div>ОГРН: ${params.clinic.ogrn.trim()}</div>` : "";
+	const phoneLine = params.clinic.phone?.trim() ? `<div>Телефон: <strong>${params.clinic.phone.trim()}</strong></div>` : "";
+
 	return `<!DOCTYPE html>
 <html lang="ru"><head><meta charset="UTF-8"><title>Акт выполненных работ и гарантийный талон № ${params.actNumber}</title>
 <style>${invoicePrintStyles}</style></head>
@@ -18,13 +26,13 @@ export function generateCompletedActAndWarrantyHtml(params: CompletedWorksActPar
 		<tr>
 			<td style="width: 60%;">
 				<div class="clinic-title">${params.clinic.legalName || params.clinic.name}</div>
-				<div>Лицензия № ${params.clinic.licenseNumber || "ЛО41-01137-77/00368421"} от ${params.clinic.licenseDate || "12.10.2021"} г.</div>
+				${params.clinic.licenseNumber?.trim() ? `<div>Лицензия № ${params.clinic.licenseNumber.trim()}${params.clinic.licenseDate?.trim() ? ` от ${params.clinic.licenseDate.trim()} г.` : ""}</div>` : ""}
 				<div>Адрес: ${params.clinic.address}</div>
 			</td>
 			<td style="width: 40%; text-align: right;">
-				<div>ИНН: ${params.clinic.inn} / КПП: ${params.clinic.kpp || "770101001"}</div>
-				<div>ОГРН: ${params.clinic.ogrn || "1027700132195"}</div>
-				<div>Телефон: <strong>${params.clinic.phone || "+7 (495) 789-01-23"}</strong></div>
+				${innKppLine ? `<div>${innKppLine}</div>` : ""}
+				${ogrnLine}
+				${phoneLine}
 			</td>
 		</tr>
 	</table>

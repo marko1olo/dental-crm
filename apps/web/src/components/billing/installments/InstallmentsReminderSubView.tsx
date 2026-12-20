@@ -7,7 +7,7 @@
 import React from "react";
 import { Copy, MessageSquare, Send } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, copyToClinicClipboard } from "../../ui";
 
 interface InstallmentsReminderSubViewProps {
 	readonly reminderData: {
@@ -23,9 +23,13 @@ export const InstallmentsReminderSubView: React.FC<InstallmentsReminderSubViewPr
 	reminderData,
 	onCancel,
 }) => {
-	const handleCopy = () => {
-		navigator.clipboard.writeText(reminderData.messageText);
-		showToast("Текст напоминания скопирован в буфер обмена", "success");
+	const handleCopy = async () => {
+		const ok = await copyToClinicClipboard(reminderData.messageText);
+		if (ok) {
+			showToast("Текст напоминания скопирован в буфер обмена", "success");
+		} else {
+			showToast("Не удалось скопировать текст напоминания", "warning");
+		}
 	};
 
 	return (

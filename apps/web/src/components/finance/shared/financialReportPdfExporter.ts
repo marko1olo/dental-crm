@@ -1,4 +1,9 @@
 import { formatKopecksRu, rublesToKopecks, type ManagerialPnlReport } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { ClinicAnalyticsSSOT } from "../../analytics/analyticsCatalogData";
 import type {
 	AssistantPayrollItem,
@@ -687,6 +692,12 @@ export function downloadFinancialReportPdf(input: FinancialPdfReportInput): Uint
 	return bytes;
 }
 
+export function resolvePdfTodayYmd(clinicTimezone?: string | null, now: Date = new Date()): string {
+	const candidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	return getClinicTodayYmd(tz, now);
+}
+
 function moneyKopecksPdf(kopecks: number | bigint | null | undefined): string {
 	const safe = typeof kopecks === "bigint" ? kopecks : Math.round(kopecks ?? 0);
 	return formatKopecksRu(safe).replace(/₽/g, "руб.");
@@ -699,6 +710,7 @@ function moneyRubPdf(rub: number | null | undefined): string {
 export function exportExecutiveAnalyticsPdf(
 	data: ClinicAnalyticsSSOT,
 	clinicName = "Стоматологическая клиника",
+	clinicTimezone?: string | null,
 ): Uint8Array {
 	const rows: FinancialPdfTableRow[] = [
 		{ cells: ["Способы оплаты кассы", "", ""], isSection: true },
@@ -729,7 +741,7 @@ export function exportExecutiveAnalyticsPdf(
 		subtitle: "Выручка кассы, загрузка кресел и эффективность врачей",
 		clinicName,
 		periodLabel: data.periodLabel,
-		filename: `Аналитика_${data.period}_${new Date().toISOString().slice(0, 10)}.pdf`,
+		filename: `Аналитика_${data.period}_${resolvePdfTodayYmd(clinicTimezone)}.pdf`,
 		kpis: [
 			{ label: "Выручка кассы", value: moneyKopecksPdf(data.revenueKopecks) },
 			{ label: "Средний чек", value: moneyKopecksPdf(data.averageCheckKopecks) },
@@ -800,6 +812,7 @@ export function exportDoctorPayrollReportPdf(
 	roleTab: "doctors" | "assistants",
 	periodLabel: string,
 	clinicName = "Стоматологическая клиника",
+	clinicTimezone?: string | null,
 ): Uint8Array {
 	if (roleTab === "assistants") {
 		let totalGrossKop = 0;
@@ -835,7 +848,7 @@ export function exportDoctorPayrollReportPdf(
 			subtitle: "Смены, часы работы, НДФЛ и сумма к выплате",
 			clinicName,
 			periodLabel,
-			filename: `Ведомость_ассистенты_${new Date().toISOString().slice(0, 10)}.pdf`,
+			filename: `Ведомость_ассистенты_${resolvePdfTodayYmd(clinicTimezone)}.pdf`,
 			kpis: [
 				{ label: "Сотрудников", value: String(assistants.length) },
 				{ label: "Начислено (Gross)", value: moneyKopecksPdf(totalGrossKop) },
@@ -886,7 +899,7 @@ export function exportDoctorPayrollReportPdf(
 		subtitle: "Начисления, закрытые визиты и выработка по специалистам",
 		clinicName,
 		periodLabel,
-		filename: `Ведомость_врачи_${new Date().toISOString().slice(0, 10)}.pdf`,
+		filename: `Ведомость_врачи_${resolvePdfTodayYmd(clinicTimezone)}.pdf`,
 		kpis: [
 			{ label: "Врачей в ведомости", value: String(doctors.length) },
 			{ label: "Закрыто визитов", value: String(totalVisits) },
@@ -920,6 +933,7 @@ export interface ExecutiveSummaryPdfSectionInput {
 		readonly appointmentsCompleted: number;
 	}[];
 	readonly clinicName?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 /**
@@ -978,7 +992,7 @@ export function exportExecutiveSummaryReportPdf(input: ExecutiveSummaryPdfSectio
 		subtitle: "Кассовая выручка, динамика поступлений и выработка врачей",
 		clinicName: input.clinicName || "Стоматологическая клиника",
 		periodLabel: input.periodLabel,
-		filename: `Финансы_${new Date().toISOString().slice(0, 10)}.pdf`,
+		filename: `Финансы_${resolvePdfTodayYmd(input.clinicTimezone)}.pdf`,
 		kpis: [
 			{ label: "Выручка кассы", value: moneyKopecksPdf(totalRevKop) },
 			{ label: "Записей / визитов", value: String(input.visitsTotal) },

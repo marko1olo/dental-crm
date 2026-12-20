@@ -1,6 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { kopecksMul, rubToKopecks, toExactKopecks } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore.js";
+import { isDemoShowcaseMode } from "../../../utils/demoModeEngine.js";
 import { showToast } from "../../GlobalToast.js";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import {
 	generateFiscalReceipt54Fz,
 	type FiscalReceipt54FzResult,
@@ -9,19 +12,30 @@ import {
 import type { CashReceiptPrintModalProps } from "./cashReceiptPrintTypes.js";
 
 export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
+	const storeProfile = useAppStore(
+		(s) => s.clinicProfileDraft ?? s.dashboard?.clinicSettings?.profile,
+	);
+	const isDemo = isDemoShowcaseMode();
 	const {
 		receipt,
 		invoice,
-		clinicName = "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
-		clinicInn = "",
-		clinicAddress = "",
+		clinicName = storeProfile?.legalName?.trim() ||
+			storeProfile?.clinicName?.trim() ||
+			(isDemo ? "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»" : "Наименование клиники не указано"),
+		clinicInn = storeProfile?.inn?.trim() || "",
+		clinicAddress = storeProfile?.address?.trim() || "",
 		cashierFullName = "Кассир",
 		attendingDoctorName = "Врач-стоматолог",
 		defaultFormat = "80mm",
 	} = props;
+	const clinicTimezone = storeProfile?.timezone;
 
 	const [format, setFormat] = useState<"80mm" | "a4">(defaultFormat);
 	const [isCopied, setIsCopied] = useState<boolean>(false);
+
+	useEffect(() => {
+		setIsCopied(false);
+	}, [receipt?.receiptNumber, invoice?.id, format]);
 
 	const effectiveReceipt: FiscalReceipt54FzResult = useMemo(() => {
 		if (receipt) return receipt;
@@ -114,6 +128,7 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 				clinicLegalName: clinicName,
 				clinicInn: clinicInn || "",
 				clinicAddress: clinicAddress || "",
+				clinicTimezone,
 				customReceiptNumber: invoice.number,
 			});
 		}
@@ -128,9 +143,10 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 			clinicLegalName: clinicName,
 			clinicInn: clinicInn || "",
 			clinicAddress: clinicAddress || "",
+			clinicTimezone,
 			customReceiptNumber: "ЧЕК-0001",
 		});
-	}, [receipt, invoice, cashierFullName, clinicName, clinicInn, clinicAddress]);
+	}, [receipt, invoice, cashierFullName, clinicName, clinicInn, clinicAddress, clinicTimezone]);
 
 	const handlePrint = () => {
 		window.print();
@@ -157,10 +173,13 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 			`Сайт ОФД: ${effectiveReceipt.ofdUrl}`,
 		];
 
-		await navigator.clipboard.writeText(textLines.join("\n"));
-		setIsCopied(true);
-		showToast("Реквизиты чека скопированы в буфер обмена", "success");
-		setTimeout(() => setIsCopied(false), 2000);
+		const copied = await copyToClinicClipboard(textLines.join("\n"));
+		setIsCopied(copied);
+		if (copied) {
+			showToast("Реквизиты чека скопированы в буфер обмена", "success");
+		} else {
+			showToast("Не удалось скопировать реквизиты чека", "warning");
+		}
 	};
 
 	return {

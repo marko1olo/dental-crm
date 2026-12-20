@@ -119,13 +119,23 @@ function parseFiscalTapeOperation(rawItem: unknown): FiscalTapeOperationItem | n
 	};
 }
 
-export async function fetchClinicFiscalMeta(): Promise<{ kktRegNumber: string; ofdName: string } | null> {
+export async function fetchClinicFiscalMeta(): Promise<{ kktRegNumber: string; ofdName: string }> {
 	const res = await fetch("/api/settings/clinic/fiscal", { headers: denteClinicalReadHeaders() });
-	if (!res.ok) return null;
+	if (!res.ok) {
+		const errRaw = await parseJsonUnknownLogged(res, "fetchClinicFiscalMeta:error");
+		const message =
+			extractApiErrorMessage(errRaw) ||
+			`Не удалось загрузить настройки ККТ и ОФД (HTTP ${res.status})`;
+		clientLogger.warn("[cashRegisterApi] Ошибка загрузки настроек ККТ/ОФД", { status: res.status, message }, { module: "Cashbox" });
+		throw new Error(message);
+	}
 	const raw = await parseJsonUnknownLogged(res, "fetchClinicFiscalMeta");
 	const unwrapped = unwrapApiEnvelope(raw);
 	const fiscal = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
-	if (!fiscal) return null;
+	if (!fiscal) {
+		clientLogger.warn("[cashRegisterApi] Некорректный ответ настроек ККТ/ОФД", { module: "Cashbox" });
+		throw new Error("Сервер вернул некорректный ответ настроек ККТ и ОФД");
+	}
 	const kkmActive = Boolean(fiscal["kkmActive"]);
 	const serial = typeof fiscal["kkmSerialNumber"] === "string" ? fiscal["kkmSerialNumber"].trim() : "";
 	const model = typeof fiscal["kkmModel"] === "string" ? fiscal["kkmModel"].trim() : "";
@@ -139,10 +149,20 @@ export async function fetchClinicFiscalMeta(): Promise<{ kktRegNumber: string; o
 
 export async function fetchCashRecentOperations(): Promise<FiscalTapeOperationItem[]> {
 	const res = await fetch("/api/cash/operation-list", { headers: denteClinicalReadHeaders() });
-	if (!res.ok) return [];
+	if (!res.ok) {
+		const errRaw = await parseJsonUnknownLogged(res, "fetchCashRecentOperations:error");
+		const message =
+			extractApiErrorMessage(errRaw) ||
+			`Не удалось загрузить ленту операций кассы (HTTP ${res.status})`;
+		clientLogger.warn("[cashRegisterApi] Ошибка загрузки операций кассы", { status: res.status, message }, { module: "Cashbox" });
+		throw new Error(message);
+	}
 	const raw = await parseJsonUnknownLogged(res, "fetchCashRecentOperations");
 	const unwrapped = unwrapApiEnvelope(raw);
-	if (!Array.isArray(unwrapped)) return [];
+	if (!Array.isArray(unwrapped)) {
+		clientLogger.warn("[cashRegisterApi] Некорректный формат ленты операций кассы", { module: "Cashbox" });
+		throw new Error("Сервер вернул некорректный список операций кассы");
+	}
 	const items: FiscalTapeOperationItem[] = [];
 	for (const entry of unwrapped.slice(0, 10)) {
 		const parsed = parseFiscalTapeOperation(entry);
@@ -410,6 +430,5 @@ export function buildPaymentPayload(params: {
 		payload.certificateAmountRub = effectiveTotalRubDisplay;
 	}
 
-	void clientLogger;
 	return payload;
 }

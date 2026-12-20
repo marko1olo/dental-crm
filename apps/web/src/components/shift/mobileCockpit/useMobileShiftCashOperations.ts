@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import {
 	introduceCashToCashboxApi,
@@ -80,19 +81,8 @@ export function useMobileShiftCashOperations({
 				}),
 			});
 			if (!resClose.ok) {
-				let message = "";
-				try {
-					const errRaw: unknown = await resClose.json();
-					if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-						message = (errRaw as { message: string }).message;
-					}
-				} catch (parseErr) {
-					showToast(
-						parseErr instanceof Error ? `Ошибка чтения ответа (${resClose.status})` : `Ошибка закрытия смены (${resClose.status})`,
-						"error",
-					);
-				}
-				throw new Error(message || `Ошибка закрытия смены (${resClose.status})`);
+				const message = await readApiErrorMessage(resClose, "Ошибка закрытия смены");
+				throw new Error(message);
 			}
 
 			showToast(`Фискальный Z-отчёт смены снят. Инкассировано: ${withdrawAmount} ₽`, "success");

@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { ShieldCheck } from "lucide-react";
+import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton.js";
 import { DenteInput } from "../../ui/DenteInput.js";
 import { CashRegisterFiscalSagaPanel } from "./CashRegisterFiscalSagaPanel.js";
@@ -34,6 +34,8 @@ export interface CashRegisterShiftSectionProps {
 	readonly setCountedCashInput: (val: string) => void;
 	readonly onToggleShift: () => void;
 	readonly clinicId?: string | undefined;
+	readonly fiscalMetaError?: string | null | undefined;
+	readonly onRetryFiscalMeta?: (() => void) | undefined;
 }
 
 export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> = ({
@@ -50,6 +52,8 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	countedCashInput,
 	setCountedCashInput,
 	clinicId,
+	fiscalMetaError,
+	onRetryFiscalMeta,
 }) => {
 	const parsedCountedKopecks = rubToKopecks(Number(countedCashInput) || 0);
 	const drawerDiffKopecks = parsedCountedKopecks - initialCashDrawerKopecks;
@@ -57,6 +61,23 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 
 	return (
 		<div className="space-y-1.5 sm:space-y-3">
+			{fiscalMetaError && (
+				<div
+					className="p-2.5 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] text-xs text-[var(--danger)] flex flex-wrap items-center justify-between gap-2"
+					role="alert"
+					data-testid="fiscal-meta-load-error"
+				>
+					<div className="flex items-center gap-2 min-w-0">
+						<AlertTriangle className="w-4 h-4 shrink-0" />
+						<span>{fiscalMetaError}</span>
+					</div>
+					{onRetryFiscalMeta && (
+						<DenteButton type="button" variant="secondary" size="sm" onClick={onRetryFiscalMeta}>
+							Повторить
+						</DenteButton>
+					)}
+				</div>
+			)}
 			<div className="py-1.5 px-2.5 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
 				<div>
 					<div className="text-xs font-semibold text-[var(--ink-muted)]">Кассовая смена</div>

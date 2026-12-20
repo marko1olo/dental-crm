@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
 	formatKopecksRu,
 	generateUuidV7,
@@ -17,6 +17,7 @@ import {
 	ShieldCheck,
 	XCircle,
 } from "lucide-react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../../ui";
 import {
 	confirmPaymentSagaTerminalRequest,
@@ -88,6 +89,7 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 }) => {
 	const [isExpanded, setIsExpanded] = useState(defaultExpanded);
 	const [patients, setPatients] = useState<SagaPatientOption[]>([]);
+	const [patientsLoadError, setPatientsLoadError] = useState<string | null>(null);
 	const [selectedPatientId, setSelectedPatientId] = useState("");
 	const [channel, setChannel] = useState<PaymentSagaChannel>("pos_sb_pilot");
 	const [amountRub, setAmountRub] = useState("1500");
@@ -106,21 +108,40 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 	const [markingResult, setMarkingResult] = useState<CrptMarkingValidationResponse | null>(null);
 	const [markingError, setMarkingError] = useState<string | null>(null);
 
-	useEffect(() => {
-		if (!isOpen) return;
-		let active = true;
-		void fetchPatientsForShiftSaga().then((list) => {
-			if (!active) return;
+	const loadPatients = useCallback(async (isActiveRef?: { current: boolean }) => {
+		setPatientsLoadError(null);
+		try {
+			const list = await fetchPatientsForShiftSaga();
+			if (isActiveRef && !isActiveRef.current) return;
 			setPatients(list);
 			const first = list[0];
 			if (first) {
 				setSelectedPatientId((prev) => prev || first.id);
 			}
-		});
+		} catch (err: unknown) {
+			if (isActiveRef && !isActiveRef.current) return;
+			const message =
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось загрузить список пациентов";
+			clientLogger.warn(
+				"[PaymentSagaAndMarkingPanel] Ошибка загрузки пациентов",
+				err,
+				{ module: "Shift" },
+			);
+			setPatients([]);
+			setPatientsLoadError(message);
+		}
+	}, []);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		const isActiveRef = { current: true };
+		void loadPatients(isActiveRef);
 		return () => {
-			active = false;
+			isActiveRef.current = false;
 		};
-	}, [isOpen]);
+	}, [isOpen, loadPatients]);
 
 	const upsertSaga = (nextSaga: PaymentExecutionSagaDto) => {
 		setSagas((prev) => {
@@ -272,6 +293,27 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 				<div className={hideCollapseToggle ? "space-y-3" : "pt-3 border-t border-[var(--line)] space-y-3"}>
 					{/* Запуск новой или сверка зависшей операции терминала */}
 					<div className="space-y-2">
+						{patientsLoadError && (
+							<div
+								className="p-2.5 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-xs text-[var(--danger)] flex flex-wrap items-center justify-between gap-2"
+								role="alert"
+								data-testid="saga-patients-load-error"
+							>
+								<div className="flex items-center gap-2 min-w-0">
+									<AlertTriangle className="w-4 h-4 shrink-0" />
+									<span>{patientsLoadError}</span>
+								</div>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => void loadPatients()}
+								>
+									Повторить
+								</DenteButton>
+							</div>
+						)}
+
 						<DenteSelect
 							label="Пациент"
 							value={selectedPatientId}
@@ -279,7 +321,7 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 							ariaLabel="Пациент для терминальной операции"
 							options={
 								patients.length === 0
-									? [{ value: "", label: "Список пациентов пуст" }]
+									? [{ value: "", label: patientsLoadError ? "Ошибка загрузки списка" : "Список пациентов пуст" }]
 									: patients.map((p) => ({
 											value: p.id,
 											label: p.fullName,

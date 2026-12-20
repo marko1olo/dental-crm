@@ -8,7 +8,9 @@ import {
 	EXPENSE_CATEGORY_LABELS_RU,
 	type ExpenseCategory,
 	type ExpensePaymentMethod,
+	resolveValidIanaTimeZone,
 	rubToKopecks,
+	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { createExpense } from "../../lib/expensesApi";
@@ -55,11 +57,8 @@ const EXPENSE_PAYMENT_METHODS: readonly ExpensePaymentMethod[] = [
 
 const AMOUNT_PRESETS = [1000, 3000, 5000, 10000, 25000, 50000, 100000];
 
-function toLocalIsoDate(date = new Date()): string {
-	const y = date.getFullYear();
-	const m = String(date.getMonth() + 1).padStart(2, "0");
-	const d = String(date.getDate()).padStart(2, "0");
-	return `${y}-${m}-${d}`;
+function resolveExpenseTodayIso(clinicTimezone?: string | null): string {
+	return todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"));
 }
 
 export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
@@ -70,8 +69,9 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 }) => {
 	const appLogic = useAppLogicContext();
 	const auth = appLogic.auth;
+	const clinicTimezone = appLogic.dashboard?.clinicSettings?.profile?.timezone;
 
-	const todayIso = toLocalIsoDate();
+	const todayIso = resolveExpenseTodayIso(clinicTimezone);
 
 	const [category, setCategory] = useState<ExpenseCategory>(initialCategory);
 	const [amountRubStr, setAmountRubStr] = useState<string>("");
@@ -85,14 +85,14 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 	useEffect(() => {
 		if (isOpen) {
 			setCategory(initialCategory);
-			setExpenseDate(toLocalIsoDate());
+			setExpenseDate(resolveExpenseTodayIso(clinicTimezone));
 			setAmountRubStr("");
 			setVendorName("");
 			setDescription("");
 			setPaymentMethod("cashless_invoice");
 			setErrorMessage(null);
 		}
-	}, [isOpen, initialCategory]);
+	}, [isOpen, initialCategory, clinicTimezone]);
 
 	const handleSafeClose = useCallback(() => {
 		if (!isSubmitting) {

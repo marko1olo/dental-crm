@@ -99,7 +99,14 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 	const activePatient = useShiftActivePatient({ dashboard, patientsById, inChairAppointment });
 	const staffMeta = useShiftStaffMetadata({ dashboard, inChairAppointment });
 	const queues = useShiftAppointmentQueues({ todayAppointments, inChairAppointment, patientsById });
-	const telemetry = useShiftRealtimeTelemetry({ todayAppointments, inChairAppointments: queues.inChairAppointments, patientsById, currentPatient: activePatient.currentPatient, todayIso });
+	const telemetry = useShiftRealtimeTelemetry({
+		todayAppointments,
+		inChairAppointments: queues.inChairAppointments,
+		patientsById,
+		currentPatient: activePatient.currentPatient,
+		todayIso,
+		clinicTimezone: dashboard?.clinicSettings?.profile?.timezone,
+	});
 	const financial = useShiftFinancialSummary({
 		todayAppointments,
 		payments: effectivePayments,

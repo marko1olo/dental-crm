@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { FileCode2, Check } from 'lucide-react';
 import {
+  DEFAULT_CLINIC_TIMEZONE,
+  getClinicTodayYmd,
+  isValidIanaTimeZone,
+} from '@dental/shared/time/clinicTime';
+import {
   generateOneCEnterpriseXml,
   type OneCDocumentType,
   type OneCExportParams,
@@ -35,6 +40,7 @@ export interface OneCExportButtonProps {
   clinicName?: string | undefined;
   clinicInn?: string | undefined;
   clinicKpp?: string | undefined;
+  clinicTimezone?: string | null | undefined;
   items: readonly OneCExportItem[];
   totalRub: number;
   contractNumber?: string | undefined;
@@ -67,7 +73,8 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
   doctorName = 'Врач стоматолог',
   clinicName = 'ООО «ДЕНТЕ СТОМАТОЛОГИЯ»',
   clinicInn = '',
-  clinicKpp = '770101001',
+  clinicKpp = '',
+  clinicTimezone,
   items,
   totalRub,
   contractNumber = 'Д-2026/01',
@@ -98,7 +105,10 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
 
     setIsExporting(true);
     try {
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const tz = typeof clinicTimezone === 'string' && clinicTimezone.trim() && isValidIanaTimeZone(clinicTimezone.trim())
+        ? clinicTimezone.trim()
+        : DEFAULT_CLINIC_TIMEZONE;
+      const todayIso = getClinicTodayYmd(tz, new Date());
       const effectiveDate = documentDate || todayIso;
       const exportId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `exp-${Date.now()}`;
 

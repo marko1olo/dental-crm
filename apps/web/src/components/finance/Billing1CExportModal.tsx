@@ -20,7 +20,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 	const patientId = (props.patientId ?? "").trim();
 	const clinicName = props.clinicName || "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»";
 	const clinicInn = props.clinicInn || "";
-	const clinicKpp = props.clinicKpp || "770101001";
+	const clinicKpp = props.clinicKpp?.trim() || "";
 	const contractNumber = props.contractNumber || "Д-2026/01";
 	const doctorName = props.doctorName || "Врач стоматолог";
 

@@ -1,7 +1,9 @@
 import {
 	type Dashboard,
+	formatDateKeyInTimeZone,
 	kopecksToNumericString,
 	parseKopecks,
+	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 
@@ -35,9 +37,16 @@ type PaymentMethod = Payment["method"];
  * Возвращает null, если дату разобрать нельзя: пропущенный платёж лучше
  * посчитанного не в тот день.
  */
-export function localDayKey(value: Date | string): string | null {
+export function localDayKey(
+	value: Date | string,
+	clinicTimezone?: string | null,
+): string | null {
 	if (value instanceof Date) {
-		return Number.isNaN(value.getTime()) ? null : dayKeyFromDate(value);
+		if (Number.isNaN(value.getTime())) return null;
+		if (clinicTimezone) {
+			return formatDateKeyInTimeZone(value, resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"));
+		}
+		return dayKeyFromDate(value);
 	}
 	if (typeof value !== "string") return null;
 	const trimmed = (value ?? "").trim();
@@ -47,7 +56,11 @@ export function localDayKey(value: Date | string): string | null {
 	const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
 	if (dateOnly) return trimmed;
 	const parsed = new Date(trimmed);
-	return Number.isNaN(parsed.getTime()) ? null : dayKeyFromDate(parsed);
+	if (Number.isNaN(parsed.getTime())) return null;
+	if (clinicTimezone) {
+		return formatDateKeyInTimeZone(parsed, resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"));
+	}
+	return dayKeyFromDate(parsed);
 }
 
 function dayKeyFromDate(date: Date): string {
@@ -155,6 +168,7 @@ const METHOD_ORDER: readonly PaymentMethod[] = [
 export function summarizeCashDay(
 	payments: readonly Payment[] | null | undefined,
 	dayKey: string,
+	clinicTimezone?: string | null,
 ): CashDaySummary {
 	const totals = new Map<PaymentMethod, { kopecks: number; count: number }>();
 	let receivedKopecks = 0;
@@ -167,7 +181,7 @@ export function summarizeCashDay(
 
 	for (const payment of payments ?? []) {
 		if (!payment) continue;
-		if (localDayKey(payment.paidAt ?? payment.createdAt ?? "") !== dayKey)
+		if (localDayKey(payment.paidAt ?? payment.createdAt ?? "", clinicTimezone) !== dayKey)
 			continue;
 		const kopecks = paymentKopecks(payment);
 		if (kopecks <= 0) continue;

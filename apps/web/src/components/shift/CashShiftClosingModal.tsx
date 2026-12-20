@@ -11,7 +11,7 @@
  * - Integer Kopeck Math: Strict rubToKopecks/kopecksToRub without floating-point errors.
  */
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -76,30 +76,49 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 	const cashierFullName = cashierFullNameProp || cashierName || "Администратор / Кассир";
 
 	const [autoFetchedData, setAutoFetchedData] = useState<CashShiftAutoFetchedData | null>(null);
+	const [shiftLoadError, setShiftLoadError] = useState<string | null>(null);
+	const [isShiftLoading, setIsShiftLoading] = useState<boolean>(false);
 	const needsAutoFetch = incomeCashRubProp === undefined;
+
+	const loadCurrentShift = useCallback(async (isActiveRef?: { current: boolean }) => {
+		if (!needsAutoFetch) return;
+		setIsShiftLoading(true);
+		setShiftLoadError(null);
+		try {
+			const data = await fetchCurrentCashShift();
+			if (isActiveRef && !isActiveRef.current) return;
+			setAutoFetchedData(data);
+		} catch (err: unknown) {
+			if (isActiveRef && !isActiveRef.current) return;
+			const message =
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Ошибка соединения с сервером при загрузке кассовой смены";
+			clientLogger.warn(
+				"[CashShiftClosingModal] Не удалось загрузить данные кассовой смены",
+				err,
+				{ module: "Shift" },
+			);
+			setAutoFetchedData(null);
+			setShiftLoadError(message);
+		} finally {
+			if (!isActiveRef || isActiveRef.current) {
+				setIsShiftLoading(false);
+			}
+		}
+	}, [needsAutoFetch]);
 
 	useEffect(() => {
 		if (!isOpen || !needsAutoFetch) return;
-		let isMounted = true;
-		fetchCurrentCashShift()
-			.then((data) => {
-				if (isMounted && data) {
-					setAutoFetchedData(data);
-				}
-			})
-			.catch((err: unknown) => {
-				clientLogger.warn(
-					"[CashShiftClosingModal] Не удалось загрузить данные кассовой смены",
-					err,
-					{ module: "Shift" },
-				);
-			});
+		const isActiveRef = { current: true };
+		void loadCurrentShift(isActiveRef);
 		return () => {
-			isMounted = false;
+			isActiveRef.current = false;
 		};
-	}, [isOpen, needsAutoFetch]);
+	}, [isOpen, needsAutoFetch, loadCurrentShift]);
 
-	const shiftNumber = autoFetchedData?.shiftNumber ?? shiftNumberProp ?? 1;
+	const hasShiftData = !needsAutoFetch || autoFetchedData !== null;
+	const shiftNumber = autoFetchedData?.shiftNumber ?? shiftNumberProp ?? (hasShiftData ? 1 : 0);
 	const initialChangeFundRub =
 		initialChangeFundRubProp ?? autoFetchedData?.initialChangeFundRub ?? 0;
 	const cashInDrawerRub = cashInDrawerRubProp ?? autoFetchedData?.cashInDrawerRub;
@@ -177,6 +196,8 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 		if (!isOpen) {
 			hasUserEditedCountedCashRef.current = false;
 			setAutoFetchedData(null);
+			setShiftLoadError(null);
+			setIsShiftLoading(false);
 			setIsTerminalReconciled(true);
 			setEncashmentOption("retain_change");
 			setPrintZReport(true);
@@ -257,7 +278,13 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 			open={isOpen}
 			onClose={handleSurfaceClose}
 			title="Закрытие смены и Z-отчёт"
-			subtitle={`Смена №${shiftNumber} • ${cashierFullName} • ${clinicLegalName}`}
+			subtitle={
+				shiftLoadError
+					? `Данные смены не загружены • ${cashierFullName} • ${clinicLegalName}`
+					: isShiftLoading
+						? `Загрузка смены... • ${cashierFullName} • ${clinicLegalName}`
+						: `Смена №${shiftNumber} • ${cashierFullName} • ${clinicLegalName}`
+			}
 			size="lg"
 			testId="cash-shift-closing-modal"
 			footer={
@@ -319,35 +346,60 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 					/>
 
 					{closingSectionTab === "summary" ? (
-						<CashShiftRevenueAndCashPanel
-							hasOpenShift={autoFetchedData?.hasOpenShift}
-							netRevenueRub={netRevenueRub}
-							initialChangeFundRub={initialChangeFundRub}
-							totalReturnRub={totalReturnRub}
-							totalInsuranceRub={totalInsuranceRub}
-							totalCashRevenue={totalCashRevenue}
-							totalCardRevenue={totalCardRevenue}
-							totalSbpRevenue={totalSbpRevenue}
-							totalAdvanceOffset={totalAdvanceOffset}
-							expectedCashInDrawer={expectedCashInDrawer}
-							countedCashRub={countedCashRub}
-							onCountedCashChange={(val) => {
-								hasUserEditedCountedCashRef.current = true;
-								setCountedCashRub(val);
-							}}
-							isCashMatched={isCashMatched}
-							discrepancyRub={discrepancyRub}
-							isTerminalReconciled={isTerminalReconciled}
-							onToggleTerminalReconciled={() => setIsTerminalReconciled((prev) => !prev)}
-							hasRealAcquiringData={hasRealAcquiringData}
-							acquiringReport={acquiringReport}
-							encashmentOption={encashmentOption}
-							onEncashmentOptionChange={setEncashmentOption}
-							changeFundRetainRub={changeFundRetainRub}
-							onChangeFundRetainChange={setChangeFundRetainRub}
-							printZReport={printZReport}
-							onPrintZReportChange={setPrintZReport}
-						/>
+						shiftLoadError ? (
+							<div
+								className="p-4 rounded-xl border bg-[var(--danger-soft)] border-[var(--danger)] text-[var(--danger)] flex flex-wrap items-center justify-between gap-3 text-xs"
+								role="alert"
+								data-testid="shift-load-error-alert"
+							>
+								<div className="flex items-start gap-2 min-w-0">
+									<AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+									<div className="space-y-0.5">
+										<div className="font-semibold">Не удалось загрузить данные кассовой смены</div>
+										<div>{shiftLoadError}. Нулевые суммы не подставляются, чтобы избежать ошибочного Z-отчёта.</div>
+									</div>
+								</div>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => void loadCurrentShift()}
+									data-testid="btn-retry-load-shift"
+								>
+									Повторить
+								</DenteButton>
+							</div>
+						) : (
+							<CashShiftRevenueAndCashPanel
+								hasOpenShift={autoFetchedData?.hasOpenShift}
+								netRevenueRub={netRevenueRub}
+								initialChangeFundRub={initialChangeFundRub}
+								totalReturnRub={totalReturnRub}
+								totalInsuranceRub={totalInsuranceRub}
+								totalCashRevenue={totalCashRevenue}
+								totalCardRevenue={totalCardRevenue}
+								totalSbpRevenue={totalSbpRevenue}
+								totalAdvanceOffset={totalAdvanceOffset}
+								expectedCashInDrawer={expectedCashInDrawer}
+								countedCashRub={countedCashRub}
+								onCountedCashChange={(val) => {
+									hasUserEditedCountedCashRef.current = true;
+									setCountedCashRub(val);
+								}}
+								isCashMatched={isCashMatched}
+								discrepancyRub={discrepancyRub}
+								isTerminalReconciled={isTerminalReconciled}
+								onToggleTerminalReconciled={() => setIsTerminalReconciled((prev) => !prev)}
+								hasRealAcquiringData={hasRealAcquiringData}
+								acquiringReport={acquiringReport}
+								encashmentOption={encashmentOption}
+								onEncashmentOptionChange={setEncashmentOption}
+								changeFundRetainRub={changeFundRetainRub}
+								onChangeFundRetainChange={setChangeFundRetainRub}
+								printZReport={printZReport}
+								onPrintZReportChange={setPrintZReport}
+							/>
+						)
 					) : (
 						<PaymentSagaAndMarkingPanel
 							isOpen={isOpen}
