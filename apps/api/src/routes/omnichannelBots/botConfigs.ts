@@ -355,12 +355,20 @@ export async function saveBotConfigHandler({ tx, organizationId: orgId, principa
 	});
 }
 
-/**
- * GET /api/bots/:botId/status
- * Телеметрия, состояние задержек и счетчики сообщений рантайма бота.
- */
-export async function getBotStatusHandler({ organizationId: orgId, request, reply }: TenantBotContext) {
-	const rawParams = request.params;
+interface ResolvedBotTarget {
+	botId: string;
+	channel: BotChannel;
+	botConfigId: string;
+}
+
+function resolveAuthorizedBotTarget(params: {
+	rawParams: unknown;
+	orgId: string;
+	request: FastifyRequest;
+	reply: FastifyReply;
+	deniedMessage: string;
+}): ResolvedBotTarget | null {
+	const { rawParams, orgId, request, reply, deniedMessage } = params;
 	const botId =
 		typeof rawParams === "object" &&
 		rawParams !== null &&
@@ -370,19 +378,87 @@ export async function getBotStatusHandler({ organizationId: orgId, request, repl
 			: "";
 	const parts = botId.split(":");
 	const channel = parseBotChannelSegment(parts[0]);
-	const targetOrgId = parts.length >= 3 ? parts[1] : orgId;
-	const botConfigId = parts.length >= 3 ? parts[2] : "default";
+	const targetOrgId = parts.length >= 2 ? parts[1] : orgId;
+	const botConfigId = parts.length >= 3 && parts[2] ? parts[2] : "default";
 
 	if (targetOrgId !== orgId) {
+		request.log.warn(
+			{ orgId, targetOrgId, botId },
+			"[Bots] Cross-tenant botId access denied",
+		);
+		reply.code(403).send({
+			error: "AccessDenied",
+			message: deniedMessage,
+		});
+		return null;
+	}
+
+	const directRuntime = omnichannelBotEngine.getBot(botId);
+	if (directRuntime && directRuntime.organizationId !== orgId) {
+		request.log.warn(
+			{ orgId, runtimeOrgId: directRuntime.organizationId, botId },
+			"[Bots] Cross-tenant bot runtime ownership mismatch denied",
+		);
+		reply.code(403).send({
+			error: "AccessDenied",
+			message: deniedMessage,
+		});
+		return null;
+	}
+
+	return { botId, channel, botConfigId };
+}
+
+function buildZipContentDisposition(clinicName: string, channel: BotChannel): string {
+	const utf8Slug =
+		clinicName
+			.toLowerCase()
+			.replace(/[^a-z0-9а-яё]+/gi, "-")
+			.replace(/^-+|-+$/g, "")
+			.slice(0, 25) || "clinic";
+	const asciiSlug = clinicName
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/gi, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 25);
+	const asciiFilename = asciiSlug ? `dente-bot-${asciiSlug}-${channel}.zip` : "bot.zip";
+	const utf8Filename = `dente-bot-${utf8Slug}-${channel}.zip`;
+	const encodedUtf8Filename = encodeURIComponent(utf8Filename).replace(
+		/['()*]/g,
+		(ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+	);
+	return `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedUtf8Filename}`;
+}
+
+/**
+ * GET /api/bots/:botId/status
+ * Телеметрия, состояние задержек и счетчики сообщений рантайма бота.
+ */
+export async function getBotStatusHandler({ organizationId: orgId, request, reply }: TenantBotContext) {
+	const target = resolveAuthorizedBotTarget({
+		rawParams: request.params,
+		orgId,
+		request,
+		reply,
+		deniedMessage: "Доступ к телеметрии бота чужой организации запрещён.",
+	});
+	if (!target) return;
+	const { botId, channel, botConfigId } = target;
+
+	const runtime =
+		omnichannelBotEngine.getBot(botId) ||
+		omnichannelBotEngine.getBotByChannel(channel, orgId, botConfigId);
+
+	if (runtime && runtime.organizationId !== orgId) {
+		request.log.warn(
+			{ orgId, runtimeOrgId: runtime.organizationId, botId },
+			"[Bots] Cross-tenant bot status runtime mismatch denied",
+		);
 		return reply.code(403).send({
 			error: "AccessDenied",
 			message: "Доступ к телеметрии бота чужой организации запрещён.",
 		});
 	}
-
-	const runtime =
-		omnichannelBotEngine.getBot(botId) ||
-		omnichannelBotEngine.getBotByChannel(channel, orgId, botConfigId);
 
 	if (!runtime) {
 		return reply.send({
@@ -419,37 +495,19 @@ export async function getBotStatusHandler({ organizationId: orgId, request, repl
 }
 
 /**
- * GET /api/bots/metrics
- * Общие метрики движка ботов по всей системе.
- */
-export async function getEngineMetricsHandler({ reply }: TenantBotContext) {
-	const metrics = omnichannelBotEngine.getEngineMetrics();
-	return reply.send(metrics);
-}
-
-/**
  * GET /api/bots/:botId/export-source & GET /api/bots/:botId/export-zip
  * Выгрузка автономного ZIP-архива с исходным кодом демона бота (Node.js/Docker/Systemd).
  */
 export async function exportZipHandler({ organizationId: orgId, request, reply, runReadTx }: StreamBotContext) {
-	const rawParams = request.params;
-	const botId =
-		typeof rawParams === "object" &&
-		rawParams !== null &&
-		"botId" in rawParams &&
-		typeof rawParams.botId === "string"
-			? rawParams.botId
-			: "";
-	const parts = botId.split(":");
-	const channel = parseBotChannelSegment(parts[0]);
-	const targetOrgId = parts.length >= 3 ? parts[1] : orgId;
-
-	if (targetOrgId !== orgId) {
-		return reply.code(403).send({
-			error: "AccessDenied",
-			message: "Нельзя экспортировать исходный код бота чужой организации.",
-		});
-	}
+	const target = resolveAuthorizedBotTarget({
+		rawParams: request.params,
+		orgId,
+		request,
+		reply,
+		deniedMessage: "Нельзя экспортировать исходный код бота чужой организации.",
+	});
+	if (!target) return;
+	const { botId, channel } = target;
 
 	let clinicName = "Клиника ДЕНТЕ";
 	const orgRecords = await runReadTx((tx) =>
@@ -471,16 +529,8 @@ export async function exportZipHandler({ organizationId: orgId, request, reply, 
 		channel,
 	});
 
-	const safeSlug = clinicName
-		.toLowerCase()
-		.replace(/[^a-z0-9а-яё]+/gi, "-")
-		.slice(0, 25);
-
 	reply.header("Content-Type", "application/zip");
-	reply.header(
-		"Content-Disposition",
-		`attachment; filename="dente-bot-${safeSlug}-${channel}.zip"`,
-	);
+	reply.header("Content-Disposition", buildZipContentDisposition(clinicName, channel));
 	reply.header("Cache-Control", "no-cache, no-store, must-revalidate");
 
 	return reply.send(zipStream);

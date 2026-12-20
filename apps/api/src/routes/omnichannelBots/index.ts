@@ -17,7 +17,6 @@ import {
 	exportZipHandler,
 	getBotConfigsHandler,
 	getBotStatusHandler,
-	getEngineMetricsHandler,
 	saveBotConfigHandler,
 } from "./botConfigs.js";
 import { handleMaxWebhook } from "./channelMax.js";
@@ -161,17 +160,7 @@ export async function registerOmnichannelBotRoutes(
 		handler: async (ctx) => getBotStatusHandler(ctx),
 	});
 
-	/**
-	 * GET /api/bots/metrics
-	 * Общие метрики движка ботов по всей системе.
-	 */
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/bots/metrics",
-		permission: "communications.read",
-		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async (ctx) => getEngineMetricsHandler(ctx),
-	});
+	// (2FP-сирота GET /api/bots/metrics удалена: отдавала глобальные метрики всех тенантов без потребителя.)
 
 	/**
 	 * GET /api/bots/:botId/export-zip

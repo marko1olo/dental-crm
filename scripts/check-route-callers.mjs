@@ -925,7 +925,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/attachments/:param/download",
 	"GET /api/bots/:param/export-zip",
 	"GET /api/bots/:param/status",
-	"GET /api/bots/metrics",
 	"GET /api/cash/expense-reasons",
 	"GET /api/cashbox/patients/:param/balance",
 	"GET /api/cashbox/shifts/:param/acquiring-reconciliations",

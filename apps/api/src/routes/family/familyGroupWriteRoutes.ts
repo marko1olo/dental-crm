@@ -120,6 +120,15 @@ export async function executeCreateFamilyGroup(params: {
 	txClient: TenantDb;
 }): Promise<ExecuteCreateFamilyGroupResult> {
 	const { organizationId, data, txClient: tx } = params;
+	const trimmedName = data.name.trim();
+	if (trimmedName.length === 0) {
+		return {
+			success: false,
+			status: 400,
+			error: "ValidationError",
+			message: "Проверьте данные: нужно непустое имя.",
+		};
+	}
 	if (data.headPatientId) {
 		const [head] = await tx
 			.select({ id: patients.id, familyGroupId: patients.familyGroupId })
@@ -159,7 +168,7 @@ export async function executeCreateFamilyGroup(params: {
 
 	const [created] = await tx.insert(familyGroups).values({
 		organizationId,
-		name: data.name,
+		name: trimmedName,
 		headPatientId: data.headPatientId || null,
 		balance: kopecksToNumericString(0),
 		balanceKopecks: 0n,
@@ -379,7 +388,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 			const familyUpdates: Partial<typeof familyGroups.$inferInsert> = {
 				updatedAt: new Date(),
 			};
-			if (data.name !== undefined) familyUpdates.name = data.name;
+			if (data.name !== undefined) familyUpdates.name = data.name.trim();
 			if (data.headPatientId !== undefined) familyUpdates.headPatientId = data.headPatientId;
 
 			const [updated] = await tx

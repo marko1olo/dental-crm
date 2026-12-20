@@ -38,7 +38,53 @@ import {
 	renderWatermarkedPatientsPdfExport,
 } from "../services/sec6/index.js";
 
-const EXPORT_BATCH_SIZE = 500;
+const EXPORT_BATCH_SIZE = 250;
+const MAX_PDF_EXPORT_ROWS = 250;
+
+export function createJsonArrayExportStream<T>(params: {
+	fetchBatches: () => AsyncGenerator<readonly T[], void, unknown>;
+	onComplete?: ((stats: { rowsExported: number; dataSha256: string }) => Promise<void>) | undefined;
+	onError?: ((err: unknown) => void) | undefined;
+}): Readable {
+	return Readable.from(
+		(async function* () {
+			const dataHash = crypto.createHash("sha256").update("[");
+			let rowsExported = 0;
+			let isFirstRow = true;
+
+			yield '{"success":true,"data":[';
+			try {
+				for await (const batch of params.fetchBatches()) {
+					if (batch.length === 0) continue;
+					const serializedParts: string[] = [];
+					for (const item of batch) {
+						const itemJson = JSON.stringify(item);
+						serializedParts.push(isFirstRow ? itemJson : `,${itemJson}`);
+						isFirstRow = false;
+						rowsExported += 1;
+					}
+					if (serializedParts.length > 0) {
+						const chunk = serializedParts.join("");
+						dataHash.update(chunk);
+						yield chunk;
+					}
+				}
+				dataHash.update("]");
+
+				if (params.onComplete) {
+					await params.onComplete({
+						rowsExported,
+						dataSha256: dataHash.digest("hex"),
+					});
+				}
+				yield "]}";
+			} catch (err) {
+				params.onError?.(err);
+				throw err;
+			}
+		})(),
+	);
+}
 
 const exportFormatQuerySchema = z
 	.object({
@@ -66,7 +112,7 @@ function escapeCsvField(value: unknown): string {
 export async function registerExportRoutes(app: FastifyInstance) {
 	/**
 	 * GET /api/export/patients
-	 * Экспорт картотеки пациентов (потоковый CSV батчами по 500 строк).
+	 * Экспорт картотеки пациентов (потоковый CSV/JSON батчами по 250 строк, PDF с лимитом 250).
 	 */
 	defineStreamRoute(app, {
 		method: "GET",
@@ -143,7 +189,20 @@ export async function registerExportRoutes(app: FastifyInstance) {
 					}
 
 					if (format === "pdf") {
-						const dbPatients = await runReadTx((tx) => getPatientsFromDb(orgId, {}, tx));
+						const dbPatients = await runReadTx((tx) =>
+							getPatientsFromDb(orgId, { limit: MAX_PDF_EXPORT_ROWS + 1 }, tx),
+						);
+						if (dbPatients.length > MAX_PDF_EXPORT_ROWS) {
+							request.log.warn(
+								{ orgId, maxRows: MAX_PDF_EXPORT_ROWS },
+								"[Export] PDF patients export rejected: row limit exceeded",
+							);
+							return reply.code(413).send({
+								error: "ExportTooLarge",
+								maxRows: MAX_PDF_EXPORT_ROWS,
+								message: `Выгрузка в PDF ограничена ${MAX_PDF_EXPORT_ROWS} записями. Используйте потоковый CSV или JSON для полной выгрузки.`,
+							});
+						}
 						const sanitizedPatients = stripDiagnosisPayload(dbPatients, { strict: true });
 						const watermarkText = buildExportPdfWatermarkText({
 							actorFullName: armor.actorFullName,
@@ -266,39 +325,64 @@ export async function registerExportRoutes(app: FastifyInstance) {
 						return reply.send(csvStream);
 					}
 
-					const dbPatients = await runReadTx((tx) =>
-						getPatientsFromDb(orgId, {}, tx),
-					);
-					const sanitizedPatients = stripDiagnosisPayload(dbPatients, { strict: true });
-					const data = sanitizedPatients.map((p) => ({
-						id: p.id,
-						fullName: p.fullName,
-						phone: p.phone,
-						birthDate: p.birthDate,
-						status: p.status,
-						notes: p.notes ? sanitizeClinicalString(p.notes, { strict: true }) : null,
-						balanceRub: p.balanceRub ?? 0,
-						balanceKopecks: rublesToKopecks(p.balanceRub ?? 0),
-					}));
-					if (approvalId) {
-						const payloadSha = crypto
-							.createHash("sha256")
-							.update(JSON.stringify(data))
-							.digest("hex");
-						await finalizeExportApprovalStats({
-							organizationId: orgId,
-							approvalId,
-							rowsExported: data.length,
-							exportSha256: payloadSha,
-							actorUserId,
-							runWriteTx,
-						});
-					}
+					reply.header("Content-Type", "application/json; charset=utf-8");
+					const jsonStream = createJsonArrayExportStream({
+						fetchBatches: async function* () {
+							let cursor: { createdAt: string; id: string } | undefined;
+							while (true) {
+								const batch = await runReadTx((tx) =>
+									getPatientsFromDb(
+										orgId,
+										{
+											limit: EXPORT_BATCH_SIZE,
+											cursor,
+										},
+										tx,
+									),
+								);
+								if (batch.length === 0) break;
 
-					return reply.code(200).send({
-						success: true,
-						data,
+								const sanitizedPatients = stripDiagnosisPayload(batch, {
+									strict: true,
+								});
+								yield sanitizedPatients.map((p) => ({
+									id: p.id,
+									fullName: p.fullName,
+									phone: p.phone,
+									birthDate: p.birthDate,
+									status: p.status,
+									notes: p.notes ? sanitizeClinicalString(p.notes, { strict: true }) : null,
+									balanceRub: p.balanceRub ?? 0,
+									balanceKopecks: rublesToKopecks(p.balanceRub ?? 0),
+								}));
+
+								if (batch.length < EXPORT_BATCH_SIZE) break;
+								const lastPatient = batch[batch.length - 1];
+								if (!lastPatient) break;
+								cursor = {
+									createdAt: lastPatient.createdAt,
+									id: lastPatient.id,
+								};
+							}
+						},
+						onComplete: approvalId
+							? async ({ rowsExported, dataSha256 }) => {
+									await finalizeExportApprovalStats({
+										organizationId: orgId,
+										approvalId,
+										rowsExported,
+										exportSha256: dataSha256,
+										actorUserId,
+										runWriteTx,
+									});
+								}
+							: undefined,
+						onError: (err) => {
+							request.log.error({ err, orgId }, "[Export] Error streaming patients JSON");
+						},
 					});
+
+					return reply.code(200).send(jsonStream);
 				}
 
 				return reply.code(401).send({
@@ -317,7 +401,7 @@ export async function registerExportRoutes(app: FastifyInstance) {
 
 	/**
 	 * GET /api/export/leads
-	 * Экспорт CRM-лидов (потоковый CSV батчами по 500 строк).
+	 * Экспорт CRM-лидов (потоковый CSV/JSON батчами по 250 строк).
 	 */
 	defineStreamRoute(app, {
 		method: "GET",
@@ -382,7 +466,16 @@ export async function registerExportRoutes(app: FastifyInstance) {
 								);
 								const batch = await runReadTx((tx) =>
 									tx
-										.select()
+										.select({
+											id: crmLeads.id,
+											name: crmLeads.name,
+											phone: crmLeads.phone,
+											source: crmLeads.source,
+											status: crmLeads.status,
+											notes: crmLeads.notes,
+											expectedRevenue: crmLeads.expectedRevenue,
+											createdAt: crmLeads.createdAt,
+										})
 										.from(crmLeads)
 										.where(
 											cursorCondition
@@ -429,26 +522,65 @@ export async function registerExportRoutes(app: FastifyInstance) {
 					return reply.send(csvStream);
 				}
 
-				const leads = await runReadTx((tx) =>
-					tx
-						.select()
-						.from(crmLeads)
-						.where(eq(crmLeads.organizationId, orgId)),
-				);
+				reply.header("Content-Type", "application/json; charset=utf-8");
+				const leadsJsonStream = createJsonArrayExportStream({
+					fetchBatches: async function* () {
+						let cursor: TimestampIdCursor | undefined;
+						while (true) {
+							const cursorCondition = buildAscTimestampIdKeysetCondition(
+								crmLeads.createdAt,
+								crmLeads.id,
+								cursor,
+							);
+							const batch = await runReadTx((tx) =>
+								tx
+									.select({
+										id: crmLeads.id,
+										name: crmLeads.name,
+										phone: crmLeads.phone,
+										source: crmLeads.source,
+										status: crmLeads.status,
+										notes: crmLeads.notes,
+										expectedRevenue: crmLeads.expectedRevenue,
+										createdAt: crmLeads.createdAt,
+									})
+									.from(crmLeads)
+									.where(
+										cursorCondition
+											? and(eq(crmLeads.organizationId, orgId), cursorCondition)
+											: eq(crmLeads.organizationId, orgId),
+									)
+									.orderBy(asc(crmLeads.createdAt), asc(crmLeads.id))
+									.limit(EXPORT_BATCH_SIZE),
+							);
+							if (batch.length === 0) break;
 
-				return reply.code(200).send({
-					success: true,
-					data: leads.map((lead) => ({
-						id: lead.id,
-						name: lead.name,
-						phone: lead.phone,
-						source: lead.source,
-						status: lead.status,
-						notes: lead.notes ? sanitizeClinicalString(lead.notes, { strict: true }) : null,
-						expectedRevenue: lead.expectedRevenue,
-						createdAt: lead.createdAt,
-					})),
+							yield batch.map((lead) => ({
+								id: lead.id,
+								name: lead.name,
+								phone: lead.phone,
+								source: lead.source,
+								status: lead.status,
+								notes: lead.notes ? sanitizeClinicalString(lead.notes, { strict: true }) : null,
+								expectedRevenue: lead.expectedRevenue,
+								createdAt: lead.createdAt,
+							}));
+
+							if (batch.length < EXPORT_BATCH_SIZE) break;
+							const lastLead = batch[batch.length - 1];
+							if (!lastLead) break;
+							cursor = {
+								ts: lastLead.createdAt,
+								id: lastLead.id,
+							};
+						}
+					},
+					onError: (err) => {
+						request.log.error({ err, orgId }, "[Export] Error streaming leads JSON");
+					},
 				});
+
+				return reply.code(200).send(leadsJsonStream);
 			} catch (err) {
 				request.log.error({ err }, "[Export] Error exporting leads");
 				return reply.code(500).send({
