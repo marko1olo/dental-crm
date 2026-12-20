@@ -26,9 +26,11 @@ export async function registerCurrencyRoutes(
 		allowAdminSecretBypass: true,
 	} as const;
 
+	// Мандат 8bo: сырой adminSecret не открывает мутации валюты — смена валюты
+	// клиники необратима (CurrencyImmutableAfterTransactionsError) и требует
+	// живой staff-сессии с правом settings.write.
 	const writeAuth = {
 		requireStaffToken: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	defineTenantQuery(app, {
