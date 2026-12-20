@@ -26,6 +26,8 @@ export interface MarketingDashboardViewProps {
 	readonly clinicName?: string;
 	readonly onNavigateToRecalls?: (category?: string) => void;
 	readonly embedded?: boolean;
+	readonly initialChannelKey?: string | null | undefined;
+	readonly onClearFocusedChannel?: (() => void) | undefined;
 }
 
 /**
@@ -40,6 +42,8 @@ export interface MarketingKpiCardsGridProps {
  */
 export interface MarketingChannelAttributionTableProps {
 	readonly channels: readonly ChannelFunnelMetric[];
+	readonly selectedChannelKey?: string | null | undefined;
+	readonly onSelectChannel?: ((channelKey: string) => void) | undefined;
 }
 
 /**
@@ -52,6 +56,8 @@ export interface MarketingFunnelStagesChartProps {
 		readonly adminPercent: number;
 	};
 	readonly onOpenDetailedAudit: () => void;
+	readonly selectedChannelLabel?: string | null | undefined;
+	readonly onResetChannelFilter?: (() => void) | undefined;
 }
 
 /**

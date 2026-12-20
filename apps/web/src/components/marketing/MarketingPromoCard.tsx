@@ -5,6 +5,9 @@
 
 import React from "react";
 import { Tag, Sparkles } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteMoney } from "../ui/DenteMoney";
 import type { MarketingPromo } from "./marketingTypes";
 
 export interface MarketingPromoCardProps {
@@ -19,17 +22,9 @@ export const MarketingPromoCard: React.FC<MarketingPromoCardProps> = ({
 	onSelect,
 }) => {
 	return (
-		<div
+		<article
 			className={`marketing-promo-card ${isSelected ? "marketing-promo-card--selected" : ""}`}
 			onClick={() => onSelect(promo.id)}
-			onKeyDown={(e) => {
-				if (e.key === "Enter" || e.key === " ") {
-					e.preventDefault();
-					onSelect(promo.id);
-				}
-			}}
-			role="button"
-			tabIndex={0}
 			data-testid={`promo-card-${promo.id}`}
 		>
 			<div className="marketing-promo-card__top">
@@ -48,7 +43,21 @@ export const MarketingPromoCard: React.FC<MarketingPromoCardProps> = ({
 				</span>
 			</div>
 
-			<h4 className="marketing-promo-card__title">{promo.title}</h4>
+			<h4 className="m-0">
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					fullWidth
+					multiline
+					className="marketing-promo-card__title justify-start text-left px-0 py-1 hover:bg-transparent hover:text-[var(--primary)]"
+					onClick={(e) => {
+						e.stopPropagation();
+						onSelect(promo.id);
+					}}
+				>
+					{promo.title}
+				</DenteButton>
+			</h4>
 
 			<div className="marketing-promo-card__discount">
 				<Sparkles size={12} className="text-[var(--primary)]" aria-hidden="true" />
@@ -73,11 +82,15 @@ export const MarketingPromoCard: React.FC<MarketingPromoCardProps> = ({
 				<div className="marketing-mini-stat-sep" />
 				<div className="marketing-mini-stat">
 					<span className="marketing-mini-stat__val">
-						{(promo.stats.revenueRub / 1000).toFixed(0)}k ₽
+						{promo.stats.revenueRub > 0 ? (
+							<DenteMoney kopecks={rublesToKopecks(promo.stats.revenueRub)} size="xs" align="left" />
+						) : (
+							<span className="font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+						)}
 					</span>
 					<span className="marketing-mini-stat__lbl">выручка</span>
 				</div>
 			</div>
-		</div>
+		</article>
 	);
 };

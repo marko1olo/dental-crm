@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
-import { Globe } from "lucide-react";
+import { ChevronRight, Globe } from "lucide-react";
 import {
+	DenteButton,
 	DenteCard,
 	DenteEmptyState,
 	DenteMoney,
@@ -24,6 +25,8 @@ export interface OnlineBookingChannelsTableProps {
 	readonly channels: readonly SelfBookingChannelMetric[];
 	readonly selectedChannelKey: string;
 	readonly onSelectChannelKey: (key: string) => void;
+	readonly onOpenChannelFunnel?: ((channelKey: string) => void) | undefined;
+	readonly subTabsSlot?: React.ReactNode | undefined;
 	readonly savedHours: number;
 	readonly onlineSummary: OnlineBookingSummary;
 }
@@ -32,6 +35,8 @@ export function OnlineBookingChannelsTable({
 	channels,
 	selectedChannelKey,
 	onSelectChannelKey,
+	onOpenChannelFunnel,
+	subTabsSlot,
 	savedHours,
 	onlineSummary,
 }: OnlineBookingChannelsTableProps) {
@@ -57,12 +62,20 @@ export function OnlineBookingChannelsTable({
 				key: "channel",
 				header: "Канал самозаписи",
 				render: (ch) => (
-					<div className="flex items-center gap-2 font-semibold text-[var(--ink)] min-w-0">
-						<OnlineBookingChannelIcon type={ch.iconType} />
-						<span className="whitespace-normal leading-snug" title={ch.nameRu}>
-							{ch.nameRu}
-						</span>
-					</div>
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="h-auto py-1 px-1.5 -ml-1.5 justify-start text-left font-semibold text-[var(--ink)] hover:text-[var(--primary)] max-w-full"
+						onClick={() => {
+							if (onOpenChannelFunnel) onOpenChannelFunnel(ch.key);
+							else onSelectChannelKey(ch.key);
+						}}
+						title={`Открыть воронку канала «${ch.nameRu}»`}
+						leftIcon={<OnlineBookingChannelIcon type={ch.iconType} />}
+						rightIcon={<ChevronRight className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
+					>
+						<span className="whitespace-normal leading-snug">{ch.nameRu}</span>
+					</DenteButton>
 				),
 			},
 			{
@@ -137,7 +150,7 @@ export function OnlineBookingChannelsTable({
 			},
 			{
 				key: "romi",
-				header: "ROMI",
+				header: "Окупаемость",
 				align: "right",
 				render: (ch) => {
 					const romi = calcChannelRomi(ch.revenueKopecks, ch.spentKopecks);
@@ -149,43 +162,40 @@ export function OnlineBookingChannelsTable({
 				},
 			},
 		],
-		[],
+		[onOpenChannelFunnel, onSelectChannelKey],
 	);
 
 	return (
-		<DenteCard
-			title="Каналы самозаписи"
-			subtitle={savedHours > 0 ? `Сэкономлено времени: ${savedHours} ч.` : undefined}
-			headerActions={
-				channels.length > 0 ? (
-					<div className="hidden sm:block w-52 max-w-full">
-						<DenteSelect
-							ariaLabel="Фильтр по каналу записи"
-							value={selectedChannelKey}
-							onChange={onSelectChannelKey}
-							options={selectOptions}
-						/>
+		<DenteCard padding="sm">
+			<div className="space-y-2.5">
+				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[var(--line-subtle)]">
+					<div className="flex flex-wrap items-center gap-2 min-w-0">
+						{subTabsSlot ?? (
+							<h3 className="text-sm font-semibold text-[var(--ink)] m-0">Каналы самозаписи</h3>
+						)}
+						{savedHours > 0 && (
+							<span className="hidden lg:inline text-xs text-[var(--ink-muted)] whitespace-nowrap">
+								Сэкономлено: {savedHours} ч.
+							</span>
+						)}
 					</div>
-				) : undefined
-			}
-		>
-			<div className="space-y-3">
-				{channels.length > 0 && (
-					<div className="sm:hidden w-full">
-						<DenteSelect
-							ariaLabel="Фильтр по каналу записи"
-							value={selectedChannelKey}
-							onChange={onSelectChannelKey}
-							options={selectOptions}
-						/>
-					</div>
-				)}
+					{channels.length > 0 && (
+						<div className="w-full sm:w-52 max-w-full shrink-0">
+							<DenteSelect
+								ariaLabel="Фильтр по каналу записи"
+								value={selectedChannelKey}
+								onChange={onSelectChannelKey}
+								options={selectOptions}
+							/>
+						</div>
+					)}
+				</div>
 				<DenteVirtualTable
 					rows={visibleChannels}
 					columns={columns}
 					getRowKey={(ch) => ch.key}
-					rowHeightPx={48}
-					containerHeightPx={420}
+					rowHeightPx={46}
+					containerHeightPx={460}
 					ariaLabel="Каналы автоматической самозаписи"
 					emptyState={
 						<DenteEmptyState
@@ -227,12 +237,23 @@ export function OnlineBookingChannelsTable({
 										</span>
 									</div>
 									<div className="text-right">
-										<span className="text-[11px] text-[var(--ink-muted)] block">ROMI</span>
+										<span className="text-[11px] text-[var(--ink-muted)] block">Окупаемость</span>
 										<span className="font-semibold text-[var(--primary)] tabular-nums">
 											{romi === null ? "—" : romi > 0 ? `+${romi}%` : `${romi}%`}
 										</span>
 									</div>
 								</div>
+								{onOpenChannelFunnel && (
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										className="self-start min-h-[44px] h-11 px-3"
+										onClick={() => onOpenChannelFunnel(ch.key)}
+										rightIcon={<ChevronRight className="w-4 h-4" />}
+									>
+										Воронка канала
+									</DenteButton>
+								)}
 							</div>
 						);
 					}}
@@ -255,7 +276,7 @@ export function OnlineBookingChannelsTable({
 								Выручка: <DenteMoney kopecks={onlineSummary.totalRevenueKopecks} size="xs" emphasize="positive" />
 							</span>
 							<span className="text-[var(--ink-muted)]">
-								ROMI:{" "}
+								Окупаемость:{" "}
 								<strong className="text-[var(--primary)]">
 									{onlineSummary.romiPercent !== null
 										? onlineSummary.romiPercent > 0

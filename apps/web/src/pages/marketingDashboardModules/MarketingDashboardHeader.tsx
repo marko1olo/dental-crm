@@ -88,16 +88,18 @@ export function MarketingDashboardHeader({
 					CSV
 				</DenteButton>
 
-				<DenteButton
-					variant="primary"
-					size="md"
-					className="marketing-header-promo-btn"
-					onClick={onOpenNewPromoModal}
-					data-testid="marketing-create-promo-btn"
-					leftIcon={<Plus className="w-4 h-4 shrink-0" />}
-				>
-					Новая акция
-				</DenteButton>
+				{!embedded && (
+					<DenteButton
+						variant="primary"
+						size="md"
+						className="marketing-header-promo-btn"
+						onClick={onOpenNewPromoModal}
+						data-testid="marketing-create-promo-btn"
+						leftIcon={<Plus className="w-4 h-4 shrink-0" />}
+					>
+						Новая акция
+					</DenteButton>
+				)}
 			</div>
 		</header>
 	);

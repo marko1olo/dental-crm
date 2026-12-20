@@ -12,8 +12,8 @@ import { formatKopecksToRub } from "@dental/shared";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { showToast } from "../../components/GlobalToast";
 import { DEFAULT_PATIENT_SEGMENTS } from "../../components/marketing/marketingPresets";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { fetchMarketingCohortSegmentsApi } from "../../services/marketingApi";
 import type { PatientSegmentOption } from "../../components/marketing/marketingTypes";
 
 export interface MarketingSegmentsCohortCardProps {
@@ -35,24 +35,10 @@ export function MarketingSegmentsCohortCard({
 	const [rfmSummary, setRfmSummary] = useState<RfmSummary | null>(null);
 
 	useEffect(() => {
-		let isMounted = true;
-		fetch("/api/marketing/cohort-segments", {
-			headers: denteClinicalReadHeaders(),
-		})
-			.then((res) => {
-				if (!res.ok) {
-					clientLogger.warn(
-						"[MarketingCohort] Failed to load cohorts",
-						{ status: res.status },
-						{ module: "MarketingSegmentsCohortCard" },
-					);
-					return null;
-				}
-				return res.json();
-			})
-			.then((raw) => {
-				const data = raw?.data ?? raw;
-				if (!isMounted || !data) return;
+		const controller = new AbortController();
+		fetchMarketingCohortSegmentsApi({ signal: controller.signal })
+			.then((data) => {
+				if (controller.signal.aborted) return;
 				if (Array.isArray(data.segments) && data.segments.length > 0) {
 					setSegments(data.segments);
 				}
@@ -65,13 +51,14 @@ export function MarketingSegmentsCohortCard({
 				}
 			})
 			.catch((err) => {
+				if (controller.signal.aborted) return;
 				clientLogger.error("[MarketingCohort] Failed to load cohorts", err, {
 					module: "MarketingSegmentsCohortCard",
 				});
 				showToast("Не удалось загрузить сегменты базы", "warning");
 			});
 		return () => {
-			isMounted = false;
+			controller.abort();
 		};
 	}, []);
 

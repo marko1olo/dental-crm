@@ -10,6 +10,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "node:test";
+import { useAppStore } from "../../../store/appStore";
 import {
 	ALL_TIME_FROM_ISO,
 	allTimeCustomRange,
@@ -21,11 +22,13 @@ import {
 import { createEmptyAnalyticsState, fetchClinicAnalyticsSSOT } from "../analyticsCatalogData";
 
 describe("R30 MC-7: период «Всё время»", () => {
+	const originalFetch = globalThis.fetch;
+	const originalDraft = useAppStore.getState().clinicProfileDraft;
+
 	afterEach(() => {
 		globalThis.fetch = originalFetch;
+		useAppStore.setState({ clinicProfileDraft: originalDraft });
 	});
-
-	const originalFetch = globalThis.fetch;
 
 	test("1. Прямой маппинг: all → custom, остальные значения честны", () => {
 		assert.equal(mapDateRangeToAnalyticsPeriod("all"), "custom");
@@ -114,5 +117,33 @@ describe("R30 MC-7: период «Всё время»", () => {
 		const empty = createEmptyAnalyticsState(mapDateRangeToAnalyticsPeriod("all"));
 		assert.equal(empty.period, "custom");
 		assert.equal(empty.periodLabel, "Всё время");
+	});
+
+	test("10. todayIso и allTimeCustomRange уважают clinicTimezone на границе полуночи (UTC vs Москва/Владивосток/Нью-Йорк)", () => {
+		// 22:30 UTC: в Москве (UTC+3) и Владивостоке (UTC+10) уже 2026-12-19, в Нью-Йорке (UTC-5) ещё 2026-12-18
+		const midnightBoundary = new Date("2026-12-18T22:30:00Z");
+		assert.equal(todayIso("Europe/Moscow", midnightBoundary), "2026-12-19");
+		assert.equal(todayIso("Asia/Vladivostok", midnightBoundary), "2026-12-19");
+		assert.equal(todayIso("Europe/Kaliningrad", midnightBoundary), "2026-12-19");
+		assert.equal(todayIso("America/New_York", midnightBoundary), "2026-12-18");
+
+		// 14:30 UTC: во Владивостоке (UTC+10) уже 2026-12-19 00:30, а в Москве/Калининграде ещё 2026-12-18
+		const vladivostokMidnight = new Date("2026-12-18T14:30:00Z");
+		assert.equal(todayIso("Asia/Vladivostok", vladivostokMidnight), "2026-12-19");
+		assert.equal(todayIso("Europe/Moscow", vladivostokMidnight), "2026-12-18");
+		assert.equal(todayIso("Europe/Kaliningrad", vladivostokMidnight), "2026-12-18");
+
+		const vladRange = allTimeCustomRange("Asia/Vladivostok", vladivostokMidnight);
+		assert.deepEqual(vladRange, { from: "1970-01-01", to: "2026-12-19" });
+
+		// Без явного параметра timeZone берётся из clinicProfileDraft в appStore
+		useAppStore.setState({
+			clinicProfileDraft: {
+				...originalDraft,
+				timezone: "Asia/Vladivostok",
+			},
+		});
+		assert.equal(todayIso(undefined, vladivostokMidnight), "2026-12-19");
+		assert.equal(allTimeCustomRange(undefined, vladivostokMidnight).to, "2026-12-19");
 	});
 });

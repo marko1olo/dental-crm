@@ -51,13 +51,13 @@
 		display: inline;
 	}
 
-	.marketing-period-segmented.dente-segmented-bar .marketing-period-btn {
-		flex: 1 1 auto !important;
-		min-width: 0 !important;
-		min-height: 44px !important;
-		height: auto !important;
-		padding: 0 8px !important;
-		font-size: 12px !important;
+	.marketing-dashboard-controls .marketing-period-segmented.dente-segmented-bar .marketing-period-btn {
+		flex: 1 1 auto;
+		min-width: 0;
+		min-height: 44px;
+		height: auto;
+		padding: 0 8px;
+		font-size: 12px;
 	}
 
 	.marketing-header-promo-btn {

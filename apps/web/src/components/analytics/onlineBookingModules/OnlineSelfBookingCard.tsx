@@ -1,6 +1,7 @@
 import React from "react";
 import { Bot } from "lucide-react";
-import { formatKopecksRu, type Kopecks } from "@dental/shared";
+import type { Kopecks } from "@dental/shared";
+import { DenteMoney } from "../../ui";
 import type {
 	OnlineBookingComparisonData,
 	OnlineBookingSummary,
@@ -55,15 +56,11 @@ export function OnlineSelfBookingCard({
 				</div>
 				<div className="flex justify-between py-1.5 border-b border-[var(--line)]">
 					<span className="text-[var(--muted)]">Выручка от пациентов:</span>
-					<span className="font-bold text-[var(--teal)]">
-						{formatKopecksRu(onlineSummary.totalRevenueKopecks || (0 as Kopecks))}
-					</span>
+					<DenteMoney kopecks={onlineSummary.totalRevenueKopecks || (0 as Kopecks)} size="xs" emphasize="positive" />
 				</div>
 				<div className="flex justify-between py-1.5 border-b border-[var(--line)]">
 					<span className="text-[var(--muted)]">Средний чек:</span>
-					<span className="font-bold text-[var(--ink)]">
-						{formatKopecksRu(onlineSummary.avgCheckKopecks || (0 as Kopecks))}
-					</span>
+					<DenteMoney kopecks={onlineSummary.avgCheckKopecks || (0 as Kopecks)} size="xs" />
 				</div>
 				<div className="flex justify-between py-1.5">
 					<span className="text-[var(--muted)]">Человеко-часов сэкономлено:</span>

@@ -8,8 +8,11 @@ import {
 	savePatientFieldRequirements,
 } from "../../patients/patientFieldRequirementsConfig";
 import { showToast } from "../../GlobalToast";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	fetchPatientFieldRequirementsApi,
+	updatePatientFieldRequirementsApi,
+} from "../../../services/patientsApi";
 import { DenteButton, DenteSwitch } from "../../ui";
 
 export function PatientFieldRequirementsSettings() {
@@ -17,37 +20,21 @@ export function PatientFieldRequirementsSettings() {
 	const [isSaved, setIsSaved] = useState(false);
 
 	useEffect(() => {
-		let isMounted = true;
-		fetch("/api/marketing/patient-field-requirements", {
-			headers: denteClinicalReadHeaders(),
-		})
-			.then((res) => (res.ok ? res.json() : null))
-			.then((serverData) => {
-				if (!isMounted || !serverData || typeof serverData !== "object") return;
-				const envelope = serverData as { data?: unknown };
-				const raw = envelope.data && typeof envelope.data === "object" ? envelope.data : serverData;
-				const rec = raw as Partial<PatientFieldRequirements>;
-				const next: PatientFieldRequirements = {
-					...loadPatientFieldRequirements(),
-					...(typeof rec.requirePhone === "boolean" ? { requirePhone: rec.requirePhone } : {}),
-					...(typeof rec.requireAdvertisingSource === "boolean"
-						? { requireAdvertisingSource: rec.requireAdvertisingSource }
-						: {}),
-					...(typeof rec.requireSnils === "boolean" ? { requireSnils: rec.requireSnils } : {}),
-					...(typeof rec.requireBirthDate === "boolean"
-						? { requireBirthDate: rec.requireBirthDate }
-						: {}),
-				};
+		const controller = new AbortController();
+		fetchPatientFieldRequirementsApi({ signal: controller.signal })
+			.then((next) => {
+				if (controller.signal.aborted || !next) return;
 				setRequirements(next);
 				savePatientFieldRequirements(next);
 			})
 			.catch((err) => {
+				if (controller.signal.aborted) return;
 				clientLogger.warn("Offline/fallback mode while loading patient field requirements", err, {
 					module: "PatientFieldRequirementsSettings",
 				});
 			});
 		return () => {
-			isMounted = false;
+			controller.abort();
 		};
 	}, []);
 
@@ -60,18 +47,7 @@ export function PatientFieldRequirementsSettings() {
 		savePatientFieldRequirements(requirements);
 		setIsSaved(true);
 		try {
-			const res = await fetch("/api/marketing/patient-field-requirements", {
-				method: "PUT",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					...denteClinicalMutationHeaders(),
-				},
-				body: JSON.stringify(requirements),
-			});
-			if (!res.ok) {
-				throw new Error(`Server returned status ${res.status}`);
-			}
+			await updatePatientFieldRequirementsApi(requirements, { idempotencyKey: generateUuidV7() });
 			showToast("Настройки обязательности полей сохранены на сервере", "success");
 		} catch (err) {
 			clientLogger.warn("Saved patient field requirements to local cache only", err, {
@@ -88,18 +64,7 @@ export function PatientFieldRequirementsSettings() {
 		savePatientFieldRequirements(resetReq);
 		setIsSaved(true);
 		try {
-			const res = await fetch("/api/marketing/patient-field-requirements", {
-				method: "PUT",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					...denteClinicalMutationHeaders(),
-				},
-				body: JSON.stringify(resetReq),
-			});
-			if (!res.ok) {
-				throw new Error(`Server returned status ${res.status}`);
-			}
+			await updatePatientFieldRequirementsApi(resetReq, { idempotencyKey: generateUuidV7() });
 			showToast("Настройки сброшены по умолчанию", "success");
 		} catch (err) {
 			clientLogger.warn("Failed to reset patient field requirements on server", err, {
@@ -159,7 +124,7 @@ export function PatientFieldRequirementsSettings() {
 							key: "requireAdvertisingSource",
 							label: "Рекламный источник",
 							badge: "Обязательно",
-							desc: "Обязывает выбрать источник (Сайт, Карты, Сарафан) для 100% точности ROMI.",
+							desc: "Обязывает выбрать источник (Сайт, Карты, Сарафан) для точной оценки окупаемости рекламы.",
 						},
 						{
 							key: "requireSnils",

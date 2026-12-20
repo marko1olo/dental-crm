@@ -8,8 +8,8 @@
 import React, { lazy, Suspense } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../components/GlobalToast";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { createMarketingPromoApi } from "../../services/marketingApi";
 import { MarketingNewPromoModal } from "../../components/marketing/MarketingNewPromoModal";
 import type { FunnelLead } from "../../components/leads/leadsFunnelEngine";
 
@@ -70,34 +70,16 @@ export function MarketingDashboardModals({
 				onClose={onCloseNewPromoModal}
 				onSave={async (newPromo) => {
 					try {
-						const res = await fetch("/api/marketing/promos", {
-							method: "POST",
-							headers: {
-								...denteClinicalMutationHeaders(),
-								"Content-Type": "application/json",
-								"Idempotency-Key": generateUuidV7(),
-							},
-							body: JSON.stringify(newPromo),
-						});
-						if (!res.ok) {
-							let msg = "Не удалось сохранить акцию";
-							try {
-								const err = (await res.json()) as { message?: string };
-								if (err?.message) msg = err.message;
-							} catch (parseErr) {
-								clientLogger.warn("[Marketing] Non-JSON error response", parseErr, {
-									module: "MarketingDashboardModals",
-								});
-							}
-							showToast(msg, "error");
-							return;
-						}
+						await createMarketingPromoApi(newPromo, { idempotencyKey: generateUuidV7() });
 						showToast(`Акция «${newPromo.title}» сохранена`, "success");
 					} catch (err) {
 						clientLogger.error("[Marketing] Failed to persist promo", err, {
 							module: "MarketingDashboardModals",
 						});
-						showToast("Сетевая ошибка при сохранении акции", "error");
+						showToast(
+							err instanceof Error ? err.message : "Не удалось сохранить акцию",
+							"error",
+						);
 					}
 				}}
 			/>

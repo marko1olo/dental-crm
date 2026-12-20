@@ -13,6 +13,7 @@
 import React, { useEffect, useId, useState } from "react";
 import { Calendar } from "lucide-react";
 import { logger } from "../../utils/logger";
+import { useAppStore } from "../../store/appStore";
 import { exportExecutiveAnalyticsPdf } from "../finance/shared/financialReportPdfExporter";
 import {
 	type AnalyticsPeriod,
@@ -43,6 +44,9 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	initialPeriod = "month",
 }) => {
 	const titleId = useId();
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [period, setPeriod] = useState<AnalyticsPeriod>(initialPeriod);
 	const [data, setData] = useState<ClinicAnalyticsSSOT>(() =>
 		createEmptyAnalyticsState(initialPeriod),
@@ -62,7 +66,11 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 		setHasError(false);
 
 		// R30 MC-7: при custom («Всё время») передаём честный диапазон from/to
-		fetchClinicAnalyticsSSOT(period, controller.signal, period === "custom" ? allTimeCustomRange() : undefined)
+		fetchClinicAnalyticsSSOT(
+			period,
+			controller.signal,
+			period === "custom" ? allTimeCustomRange(clinicTimezone) : undefined,
+		)
 			.then((res) => {
 				if (isMounted) {
 					setData(res);
@@ -84,7 +92,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 			isMounted = false;
 			controller.abort();
 		};
-	}, [isOpen, period]);
+	}, [clinicTimezone, isOpen, period]);
 
 	if (!isOpen) return null;
 
@@ -107,7 +115,11 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	const refreshData = () => {
 		setIsLoading(true);
 		setHasError(false);
-		fetchClinicAnalyticsSSOT(period, undefined, period === "custom" ? allTimeCustomRange() : undefined)
+		fetchClinicAnalyticsSSOT(
+			period,
+			undefined,
+			period === "custom" ? allTimeCustomRange(clinicTimezone) : undefined,
+		)
 			.then((res) => {
 				setData(res);
 				setIsLoading(false);

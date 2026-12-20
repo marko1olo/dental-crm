@@ -19,16 +19,16 @@
 	flex: 1 1 220px;
 	min-width: 200px;
 }
-.curator-search-input {
+.curator-queue-toolbar .curator-search-input-wrapper .curator-search-input {
 	width: 100%;
-	height: 34px !important;
-	min-height: 34px !important;
-	padding: 6px 14px 6px 38px !important;
-	font-size: 13px !important;
-	background-color: var(--paper-soft) !important;
-	color: var(--ink) !important;
-	border: 1px solid var(--line) !important;
-	border-radius: 8px !important;
+	height: 34px;
+	min-height: 34px;
+	padding: 6px 14px 6px 38px;
+	font-size: 13px;
+	background-color: var(--paper-soft);
+	color: var(--ink);
+	border: 1px solid var(--line);
+	border-radius: 8px;
 	outline: none;
 }
 .curator-search-icon {

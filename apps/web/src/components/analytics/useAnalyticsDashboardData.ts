@@ -23,12 +23,14 @@ import {
 export function useClinicAnalyticsSSOT(
 	initialPeriod: AnalyticsPeriod = "month",
 	customRange?: { from: string; to: string },
+	options?: { readonly enabled?: boolean | undefined },
 ) {
+	const enabled = options?.enabled ?? true;
 	const [period, setPeriod] = useState<AnalyticsPeriod>(initialPeriod);
 	const [data, setData] = useState<ClinicAnalyticsSSOT>(() =>
 		createEmptyAnalyticsState(initialPeriod),
 	);
-	const [loading, setLoading] = useState<boolean>(true);
+	const [loading, setLoading] = useState<boolean>(enabled);
 	const [error, setError] = useState<string | null>(null);
 	const [retryToken, setRetryToken] = useState(0);
 
@@ -41,6 +43,10 @@ export function useClinicAnalyticsSSOT(
 	const retry = useCallback(() => setRetryToken((t) => t + 1), []);
 
 	useEffect(() => {
+		if (!enabled) {
+			setLoading(false);
+			return;
+		}
 		let isMounted = true;
 		const controller = new AbortController();
 
@@ -69,7 +75,7 @@ export function useClinicAnalyticsSSOT(
 			isMounted = false;
 			controller.abort();
 		};
-	}, [period, retryToken, customRange?.from, customRange?.to]);
+	}, [enabled, period, retryToken, customRange?.from, customRange?.to]);
 
 	const handleExportCsv = useCallback(
 		(clinicName?: string) => {

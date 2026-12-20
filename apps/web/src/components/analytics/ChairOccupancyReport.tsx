@@ -8,8 +8,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Armchair, Printer, RefreshCw } from "lucide-react";
-import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { Armchair, CalendarClock, Printer, RefreshCw } from "lucide-react";
+import { useAppStore } from "../../store/appStore";
 import { parseJsonEnvelope, isPlainRecord } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
@@ -77,6 +77,7 @@ export interface ChairOccupancyReportProps {
 	readonly period?: string;
 	readonly onPeriodChange?: (period: string) => void;
 	readonly onPrint?: () => void;
+	readonly hidePeriodSelector?: boolean | undefined;
 }
 
 type OccupancyPeriod = "day" | "week" | "month" | "quarter" | "year" | "custom";
@@ -303,8 +304,12 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	period = "month",
 	onPeriodChange,
 	onPrint,
+	hidePeriodSelector = false,
 }) => {
-	const appLogic = useOptionalAppLogicContext();
+	const dashboardAppointments = useAppStore((s) => s.dashboard?.appointments);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [activePeriod, setActivePeriod] = useState<OccupancyPeriod>(
 		isOccupancyPeriod(period) ? period : "month",
 	);
@@ -334,7 +339,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 			// R30 MC-7: «Всё время» (custom) — честный диапазон from/to вместо тихого месяца
 			const periodQuery =
 				p === "custom"
-					? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayIso())}`
+					? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayIso(clinicTimezone))}`
 					: `period=${encodeURIComponent(p)}`;
 			const [occRes, kpiRes] = await Promise.allSettled([
 				fetch(`/api/v1/manager/reports/chair-occupancy?${periodQuery}`, {
@@ -513,9 +518,8 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	const clinicStatusMeta = getStatusBadgeMeta(clinicStatus);
 
 	const appointmentsSource = useMemo<readonly AppointmentHeatmapInput[]>(() => {
-		const list = appLogic?.dashboard?.appointments;
-		return Array.isArray(list) ? list : [];
-	}, [appLogic?.dashboard?.appointments]);
+		return Array.isArray(dashboardAppointments) ? dashboardAppointments : [];
+	}, [dashboardAppointments]);
 
 	const chairsCountForGrid = Math.max(1, chairs.length);
 
@@ -595,10 +599,31 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				header: `Статус нормы (${corridorSpanLabel})`,
 				render: (chair) => {
 					const meta = getStatusBadgeMeta(chair.status);
+					const isUnderNorm = chair.utilizationPercent < corridorMinPct;
 					return (
-						<DenteBadge tone={meta.tone} dot>
-							{meta.label}
-						</DenteBadge>
+						<div className="flex items-center gap-2">
+							<DenteBadge tone={meta.tone} dot>
+								{meta.label}
+							</DenteBadge>
+							{isUnderNorm ? (
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									clinicalAutonomy
+									leftIcon={<CalendarClock className="w-3.5 h-3.5 text-[var(--primary)]" />}
+									onClick={() => {
+										navigateToScheduleFreeSlots({
+											chairId: chair.chairId,
+											chairName: chair.chairName,
+											clinicTimezone: typeof clinicTimezone === "string" ? clinicTimezone : null,
+										});
+									}}
+									title="Открыть свободные окна в расписании"
+								>
+									Окна
+								</DenteButton>
+							) : null}
+						</div>
 					);
 				},
 			},
@@ -627,44 +652,46 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				),
 			},
 		],
-		[corridorMinPct, corridorMaxPct, corridorSpanLabel],
+		[clinicTimezone, corridorMinPct, corridorMaxPct, corridorSpanLabel],
 	);
 
 	return (
-		<div className="space-y-6" data-testid="chair-occupancy-report">
-			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
-				<DenteSegmented
-					options={PERIOD_OPTIONS}
-					value={activePeriod}
-					onChange={handlePeriodSelect}
-					size="sm"
-					ariaLabel="Период загрузки кресел"
-				/>
-
-				<div className="flex items-center justify-end gap-2 shrink-0">
-					<DenteButton
-						variant="secondary"
+		<div className="space-y-4 sm:space-y-6" data-testid="chair-occupancy-report">
+			{!hidePeriodSelector && (
+				<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteSegmented
+						options={PERIOD_OPTIONS}
+						value={activePeriod}
+						onChange={handlePeriodSelect}
 						size="sm"
-						clinicalAutonomy
-						loading={loading}
-						leftIcon={<RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />}
-						onClick={() => void fetchChairs(activePeriod)}
-						title="Обновить загрузку"
-						aria-label="Обновить загрузку"
+						ariaLabel="Период загрузки кресел"
 					/>
-					{onPrint ? (
+
+					<div className="flex items-center justify-end gap-2 shrink-0">
 						<DenteButton
 							variant="secondary"
 							size="sm"
 							clinicalAutonomy
-							leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
-							onClick={onPrint}
-						>
-							Печать отчёта
-						</DenteButton>
-					) : null}
+							loading={loading}
+							leftIcon={<RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />}
+							onClick={() => void fetchChairs(activePeriod)}
+							title="Обновить загрузку"
+							aria-label="Обновить загрузку"
+						/>
+						{onPrint ? (
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								clinicalAutonomy
+								leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
+								onClick={onPrint}
+							>
+								Печать отчёта
+							</DenteButton>
+						) : null}
+					</div>
 				</div>
-			</div>
+			)}
 
 			<div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
 				<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
@@ -789,10 +816,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 							navigateToScheduleFreeSlots({
 								chairId: typeof row.chairId === "string" ? row.chairId : null,
 								chairName: typeof row.chairName === "string" ? row.chairName : null,
-								clinicTimezone:
-									typeof appLogic?.clinicProfileDraft?.timezone === "string"
-										? appLogic.clinicProfileDraft.timezone
-										: null,
+								clinicTimezone: typeof clinicTimezone === "string" ? clinicTimezone : null,
 							});
 						}}
 						series={[
@@ -877,6 +901,24 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 									<div className="font-semibold text-[var(--warn-fg)] tabular-nums">{chair.freeHours} ч.</div>
 								</div>
 							</div>
+							{chair.utilizationPercent < corridorMinPct ? (
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									fullWidth
+									clinicalAutonomy
+									leftIcon={<CalendarClock className="w-4 h-4 text-[var(--primary)]" />}
+									onClick={() => {
+										navigateToScheduleFreeSlots({
+											chairId: chair.chairId,
+											chairName: chair.chairName,
+											clinicTimezone: typeof clinicTimezone === "string" ? clinicTimezone : null,
+										});
+									}}
+								>
+									Открыть свободные окна
+								</DenteButton>
+							) : null}
 						</div>
 					);
 				}}

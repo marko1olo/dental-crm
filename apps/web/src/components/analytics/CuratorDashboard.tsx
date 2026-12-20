@@ -2,10 +2,11 @@ import React, { useMemo, useState } from "react";
 import {
 	type CuratorFunnelStage,
 	type CuratorPatientQueueItem,
+	type Dashboard,
 	calculateCuratorMetrics,
 	filterAndSortCuratorQueue,
 } from "@dental/shared";
-import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { CuratorConversionFunnel } from "./CuratorConversionFunnel";
 import { CuratorQueueCard } from "./CuratorQueueCard";
@@ -34,15 +35,18 @@ export interface CuratorAssignmentTarget {
 export interface CuratorDashboardProps {
 	readonly onOpenPatientPlan?: ((patientId: string, planId: string) => void) | undefined;
 	readonly onOpenPatientCard?: ((patientId: string) => void) | undefined;
+	readonly dashboard?: Dashboard | null | undefined;
 	readonly className?: string | undefined;
 }
 
 export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 	onOpenPatientPlan,
 	onOpenPatientCard,
+	dashboard: propDashboard,
 	className = "",
 }) => {
-	const { dashboard } = useAppLogicContext();
+	const storeDashboard = useAppStore((s) => s.dashboard);
+	const dashboard = propDashboard !== undefined ? propDashboard : storeDashboard;
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const isSoloDoctor = clinicMode === "solo_doctor";
 	const [selectedCuratorId, setSelectedCuratorId] = useState<string>("all");

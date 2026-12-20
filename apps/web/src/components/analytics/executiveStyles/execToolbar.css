@@ -41,11 +41,11 @@
 	border-color: var(--line);
 }
 
-.executive-period-chips .secondary-button.active {
-	background: var(--teal) !important;
-	color: var(--on-teal, #ffffff) !important;
-	border-color: var(--teal) !important;
-	font-weight: 600 !important;
+.executive-canonical-toolbar .executive-period-chips .secondary-button.active {
+	background: var(--teal);
+	color: var(--on-teal, #ffffff);
+	border-color: var(--teal);
+	font-weight: 600;
 	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.3);
 }
 

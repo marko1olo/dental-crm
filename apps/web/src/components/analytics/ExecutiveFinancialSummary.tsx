@@ -20,6 +20,7 @@ import { rublesToKopecks } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { useAppStore } from "../../store/appStore";
 import { ALL_TIME_FROM_ISO, todayIso } from "./periodMapping";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -339,6 +340,9 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	const [chartType, setChartType] = useState<ChartVisualizationType>("area");
 	const [smoothChart, setSmoothChart] = useState<boolean>(false);
 	const isMobile = useIsMobile();
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [selectedRange, setSelectedRange] = useState<ChartDateRange | null>(null);
 
 	useEffect(() => {
@@ -370,7 +374,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 			// R30 MC-7: «Всё время» (custom) — честный диапазон from/to вместо тихого месяца
 			const periodQuery =
 				p === "custom"
-					? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayIso())}`
+					? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayIso(clinicTimezone))}`
 					: `period=${encodeURIComponent(p)}`;
 			const res = await fetch(`/api/v1/manager/reports/financial?${periodQuery}`, {
 				headers: denteClinicalReadHeaders(),
@@ -406,7 +410,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 
 		setSummary(isDemoShowcaseMode() ? buildDemoFinancialSummary() : createEmptySummary());
 		setLoading(false);
-	}, []);
+	}, [clinicTimezone]);
 
 	useEffect(() => {
 		void fetchSummary(activePeriod);
@@ -477,11 +481,11 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					</div>
 					<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
 						{loading ? (
-							"..."
+							<span className="text-[var(--ink-muted)] font-mono tabular-nums">—</span>
 						) : (
 							<DenteMoney
 								kopecks={chartModel.filteredRevenueKopecks}
-								size="hero"
+								size={isMobile ? "md" : "hero"}
 								align="left"
 							/>
 						)}
@@ -499,7 +503,11 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						<FileText className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					</div>
 					<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight font-mono tabular-nums">
-						{loading ? "..." : (data?.invoicesCount || 0).toLocaleString("ru-RU")}
+						{loading ? (
+							<span className="text-[var(--ink-muted)]">—</span>
+						) : (
+							(data?.invoicesCount || 0).toLocaleString("ru-RU")
+						)}
 					</div>
 					<div className="hidden sm:flex text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1 items-center gap-1 flex-wrap">
 						<span>На сумму</span>
@@ -513,24 +521,22 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 
 				<div className="col-span-2 sm:col-span-1">
 					<DenteCard padding="sm">
-						<div className="flex sm:block items-center justify-between gap-2">
-							<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] sm:mb-1 gap-1.5">
-								<span>Средний чек</span>
-								<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" />
-							</div>
-							<div className="text-base sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-								{loading ? (
-									"..."
-								) : (
-									<DenteMoney
-										kopecks={resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)}
-										size={isMobile ? "md" : "hero"}
-										align="left"
-									/>
-								)}
-							</div>
+						<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-0.5 sm:mb-1 gap-1.5">
+							<span>Средний чек</span>
+							<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						</div>
-						<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-1">
+						<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
+							{loading ? (
+								<span className="text-[var(--ink-muted)] font-mono tabular-nums">—</span>
+							) : (
+								<DenteMoney
+									kopecks={resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)}
+									size={isMobile ? "md" : "hero"}
+									align="left"
+								/>
+							)}
+						</div>
+						<div className="text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1">
 							Выручка на один завершённый наряд
 						</div>
 					</DenteCard>

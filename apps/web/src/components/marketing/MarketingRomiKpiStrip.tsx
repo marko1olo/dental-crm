@@ -34,7 +34,7 @@ export function MarketingRomiKpiStrip({ summary }: MarketingRomiKpiStripProps) {
 			<div className="romi-kpi-item">
 				<span className="romi-kpi-label">Расход</span>
 				<strong className="romi-kpi-value text-[var(--ink)]">
-					<DenteMoney kopecks={summary.totalSpentKopecks} size="md" align="left" className="!text-base sm:!text-lg !font-extrabold" />
+					<DenteMoney kopecks={summary.totalSpentKopecks} size="md" align="left" className="font-extrabold" />
 				</strong>
 				<span className="romi-kpi-hint hidden md:inline">За период</span>
 			</div>
@@ -52,7 +52,7 @@ export function MarketingRomiKpiStrip({ summary }: MarketingRomiKpiStripProps) {
 			<div className="romi-kpi-item">
 				<span className="romi-kpi-label">Выручка</span>
 				<strong className="romi-kpi-value text-[var(--ink)]">
-					<DenteMoney kopecks={summary.totalRevenueKopecks} size="md" align="left" className="!text-base sm:!text-lg !font-extrabold" />
+					<DenteMoney kopecks={summary.totalRevenueKopecks} size="md" align="left" className="font-extrabold" />
 				</strong>
 				<span className="romi-kpi-hint hidden md:inline-flex items-center gap-1 flex-wrap">
 					<span>Ср. чек:</span>
@@ -63,7 +63,7 @@ export function MarketingRomiKpiStrip({ summary }: MarketingRomiKpiStripProps) {
 			<div className="romi-kpi-item">
 				<span className="romi-kpi-label">Повторные</span>
 				<strong className="romi-kpi-value text-[var(--ok-fg)]">
-					<DenteMoney kopecks={summary.overallLtvKopecks} size="md" align="left" className="!text-base sm:!text-lg !font-extrabold" />
+					<DenteMoney kopecks={summary.overallLtvKopecks} size="md" align="left" className="font-extrabold" />
 				</strong>
 				<span className="romi-kpi-hint hidden md:inline">
 					Повторных: {summary.totalRepeatVisitsCount} ({summary.overallRepeatRatePercent}%)

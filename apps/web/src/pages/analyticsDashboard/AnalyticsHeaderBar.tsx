@@ -16,7 +16,7 @@ import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import type { ClinicMode } from "../../lib/clinicCapabilities";
-import type { StaffRole } from "@dental/shared";
+import { canViewFinancialReports, type StaffRole } from "@dental/shared";
 import { BRANCH_OPTIONS, DATE_RANGES } from "./constants";
 import type { AnalyticsHeaderBarProps } from "./types";
 
@@ -32,7 +32,7 @@ export function resolveAnalyticsHeaderVisibility(params: {
 	const showMarketing = !isSoloDoctor && params.hasMarketingModule;
 	const showBranches = !isSoloDoctor && params.hasMultipleChairs;
 	const showPnl =
-		["owner", "manager", "accountant", "head_doctor"].includes(params.selectedWorkspaceRole) ||
+		canViewFinancialReports(params.selectedWorkspaceRole) ||
 		(params.selectedWorkspaceRole === "doctor" && (isSoloDoctor || params.clinicMode === "one_chair"));
 	return { isSoloDoctor, showCurators, showMarketing, showBranches, showPnl };
 }
@@ -93,7 +93,7 @@ export function AnalyticsHeaderBar({
 
 	const sectionTabs = [
 		{ value: "executive" as const, label: "Директор" },
-		{ value: "reports" as const, label: "Отчёты" },
+		...(showPnl ? [{ value: "reports" as const, label: "Отчёты" }] : []),
 		{ value: "operational" as const, label: "Графики" },
 		...(showCurators && !isCompactScreen ? [{ value: "curators" as const, label: "Кураторы" }] : []),
 	];
@@ -105,7 +105,7 @@ export function AnalyticsHeaderBar({
 		analyticsSection === "clinic";
 
 	return (
-		<header className="analytics-header flex flex-wrap items-center justify-between gap-2">
+		<header className="analytics-header flex flex-wrap items-center justify-between gap-1.5 pb-1.5">
 			<div className="analytics-header-title-group flex flex-wrap items-center gap-2 max-w-full">
 				<h2
 					className="analytics-title max-sm:sr-only"
@@ -262,7 +262,7 @@ export function AnalyticsHeaderBar({
 											) : undefined
 										}
 									>
-										Сквозной маркетинг и ROMI
+										Сквозной маркетинг и окупаемость
 									</DenteButton>
 								)}
 
@@ -289,46 +289,48 @@ export function AnalyticsHeaderBar({
 									Сводный пульт клиники
 								</DenteButton>
 
-								<div className="my-1 border-t border-[var(--line)]" />
-
-								<DenteButton
-									variant="ghost"
-									size="sm"
-									fullWidth
-									className="justify-start text-[var(--primary)] font-semibold"
-									role="menuitem"
-									onClick={() => {
-										if (onOpenExecutiveStudio) {
-											onOpenExecutiveStudio();
-										} else {
-											setAnalyticsSection("executive");
-										}
-										setIsSectionMoreOpen(false);
-									}}
-									data-testid="btn-open-executive-analytics-studio"
-									title="Открыть управленческую аналитику и кассу"
-									leftIcon={<TrendingUp size={14} className="text-[var(--primary)]" />}
-								>
-									Управленческая студия
-								</DenteButton>
-
 								{showPnl && (
-									<DenteButton
-										variant="ghost"
-										size="sm"
-										fullWidth
-										className="justify-start text-[var(--primary)] font-semibold"
-										role="menuitem"
-										onClick={() => {
-											onOpenFinancialAnalytics();
-											setIsSectionMoreOpen(false);
-										}}
-										data-testid="btn-open-financial-analytics-modal"
-										title="Открыть финансовую аналитику доходов, расходов и кассовых остатков"
-										leftIcon={<DollarSign size={14} className="text-[var(--primary)]" />}
-									>
-										Финансовая аналитика
-									</DenteButton>
+									<>
+										<div className="my-1 border-t border-[var(--line)]" />
+
+										<DenteButton
+											variant="ghost"
+											size="sm"
+											fullWidth
+											className="justify-start text-[var(--primary)] font-semibold"
+											role="menuitem"
+											onClick={() => {
+												if (onOpenExecutiveStudio) {
+													onOpenExecutiveStudio();
+												} else {
+													setAnalyticsSection("executive");
+												}
+												setIsSectionMoreOpen(false);
+											}}
+											data-testid="btn-open-executive-analytics-studio"
+											title="Открыть управленческую аналитику и кассу"
+											leftIcon={<TrendingUp size={14} className="text-[var(--primary)]" />}
+										>
+											Управленческая студия
+										</DenteButton>
+
+										<DenteButton
+											variant="ghost"
+											size="sm"
+											fullWidth
+											className="justify-start text-[var(--primary)] font-semibold"
+											role="menuitem"
+											onClick={() => {
+												onOpenFinancialAnalytics();
+												setIsSectionMoreOpen(false);
+											}}
+											data-testid="btn-open-financial-analytics-modal"
+											title="Открыть финансовую аналитику доходов, расходов и кассовых остатков"
+											leftIcon={<DollarSign size={14} className="text-[var(--primary)]" />}
+										>
+											Финансовая аналитика
+										</DenteButton>
+									</>
 								)}
 							</div>
 						)}
@@ -339,6 +341,7 @@ export function AnalyticsHeaderBar({
 			{analyticsSection !== "executive" &&
 				analyticsSection !== "clinic" &&
 				analyticsSection !== "reports" &&
+				analyticsSection !== "operational" &&
 				analyticsSection !== "marketing" && (
 				<div
 					className="analytics-toolbar flex flex-wrap items-center gap-2"

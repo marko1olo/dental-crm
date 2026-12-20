@@ -1,6 +1,8 @@
 import type React from "react";
 import { useState } from "react";
-import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { buildClinicHashUrl } from "../../router/routeResolver";
+import { useAppStore } from "../../store/appStore";
+import { usePatientStore } from "../../store/patientStore";
 import type { RecallCohortData } from "./analyticsWidgetData.js";
 import { LostPatientOfferModal } from "./LostPatientOfferModal";
 import { LostPatientsRecallCohortsTable } from "./LostPatientsRecallCohortsTable";
@@ -22,7 +24,8 @@ export interface LostPatientsPanelProps {
 export const LostPatientsPanel: React.FC<LostPatientsPanelProps> = ({
 	recallCohorts: propRecallCohorts = [],
 }) => {
-	const { setSelectedPatientId, clinicName } = useAppLogicContext();
+	const setSelectedPatientId = usePatientStore((s) => s.setSelectedPatientId);
+	const clinicName = useAppStore((s) => s.clinicProfileDraft?.clinicName);
 	const [activeTab, setActiveTab] = useState<TabMode>("risk_list");
 
 	const {
@@ -54,7 +57,7 @@ export const LostPatientsPanel: React.FC<LostPatientsPanelProps> = ({
 
 	const handleOpenPatientCard = (patientId: string) => {
 		setSelectedPatientId?.(patientId);
-		window.location.hash = "#patients";
+		window.location.hash = buildClinicHashUrl({ view: "patients", entityId: patientId });
 	};
 
 	return (

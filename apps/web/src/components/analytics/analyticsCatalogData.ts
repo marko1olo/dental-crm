@@ -16,6 +16,7 @@ import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import {
 	escapeCsvCell,
+	formatDateKeyInTimeZone,
 	formatKopecksCompactSpacedRu,
 	formatKopecksToRub,
 	kopecksToRubles,
@@ -536,7 +537,7 @@ export function exportAnalyticsToCsv(data: ClinicAnalyticsSSOT, clinicName?: str
 	link.setAttribute("href", url);
 	link.setAttribute(
 		"download",
-		`Dente_Analytics_${data.period}_${new Date().toISOString().slice(0, 10)}.csv`,
+		`Dente_Analytics_${data.period}_${formatDateKeyInTimeZone(new Date(), "Europe/Moscow")}.csv`,
 	);
 	document.body.appendChild(link);
 	link.click();

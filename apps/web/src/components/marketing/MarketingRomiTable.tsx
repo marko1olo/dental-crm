@@ -20,6 +20,7 @@ import { MarketingRomiTableHeader } from "./MarketingRomiTableHeader.js";
 import { MarketingSourcesCardsGrid } from "./MarketingSourcesCardsGrid.js";
 import { useMarketingRomiChannels } from "./useMarketingRomiChannels.js";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import { DenteMoney } from "../ui/DenteMoney";
 import { DenteVirtualTable, type DenteVirtualColumn } from "../ui/DenteVirtualTable";
@@ -47,7 +48,11 @@ export function buildRomiBarChartData(
 		}));
 }
 
-export function MarketingRomiTable() {
+export interface MarketingRomiTableProps {
+	readonly onOpenChannelFunnel?: ((channelKey: string) => void) | undefined;
+}
+
+export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTableProps = {}) {
 	const isMobile = useIsMobile(768);
 	const [isAddingChannel, setIsAddingChannel] = useState(false);
 	const {
@@ -75,7 +80,19 @@ export function MarketingRomiTable() {
 			header: "Канал рекламы",
 			render: (m) => (
 				<div className="romi-channel-info">
-					<strong className="romi-channel-name">{m.nameRu}</strong>
+					{onOpenChannelFunnel ? (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={() => onOpenChannelFunnel(m.channelKey)}
+							className="romi-channel-name px-0 py-0 h-auto text-left justify-start hover:text-[var(--primary)] hover:underline"
+							title={`Открыть воронку канала «${m.nameRu}»`}
+						>
+							{m.nameRu}
+						</DenteButton>
+					) : (
+						<strong className="romi-channel-name">{m.nameRu}</strong>
+					)}
 					<span className="romi-channel-badge">{m.categoryRu}</span>
 				</div>
 			),
@@ -225,7 +242,7 @@ export function MarketingRomiTable() {
 			widthClass: "w-12",
 			render: (m) => <MarketingRomiRemoveButton metric={m} onRemoveChannel={handleRemoveChannel} />,
 		},
-	], [getInputValue, handleInputBlur, handleInputChange, handleRemoveChannel]);
+	], [getInputValue, handleInputBlur, handleInputChange, handleRemoveChannel, onOpenChannelFunnel]);
 
 	return (
 		<section className="marketing-romi-card" aria-label="Окупаемость рекламы и каналов привлечения" data-testid="marketing-romi-table-section">
@@ -320,7 +337,11 @@ export function MarketingRomiTable() {
 					</DenteChartCard>
 
 					<div className="mt-3 pt-3 border-t border-[var(--line)]">
-						<MarketingSourcesCardsGrid metrics={calculatedMetrics} onSyncWithCrm={handleSyncWithCrm} />
+						<MarketingSourcesCardsGrid
+							metrics={calculatedMetrics}
+							onSyncWithCrm={handleSyncWithCrm}
+							onOpenChannelFunnel={onOpenChannelFunnel}
+						/>
 					</div>
 				</>
 			)}

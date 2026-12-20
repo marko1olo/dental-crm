@@ -19,6 +19,7 @@ import {
 	CreditCard,
 	Download,
 	FileText,
+	MoreHorizontal,
 	Printer,
 	Repeat,
 	Users,
@@ -41,7 +42,7 @@ import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { showToast } from "../GlobalToast";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
-import { DenteButton, DenteSegmented, DenteSelect, type DenteSegmentedOption } from "../ui";
+import { DenteButton, DentePopover, DenteSegmented, DenteSelect, type DenteSegmentedOption } from "../ui";
 import {
 	generateManagerReportsCsv,
 	type ManagerReportsDataBundle,
@@ -89,10 +90,11 @@ export function resolveExecutiveDashboardVisibility(params: {
 		!isSoloDoctor &&
 		canViewAllDoctorPayrolls(params.selectedWorkspaceRole);
 	const showChairsTab = !isSoloDoctor || params.hasMultipleChairs;
-	const showPnlButton =
+	const showFinancialTab =
 		canViewFinancialReports(params.selectedWorkspaceRole) ||
 		(params.selectedWorkspaceRole === "doctor" && (isSoloDoctor || params.clinicMode === "one_chair"));
-	return { isSoloDoctor, showPayrollTab, showChairsTab, showPnlButton };
+	const showPnlButton = showFinancialTab;
+	return { isSoloDoctor, showPayrollTab, showChairsTab, showFinancialTab, showPnlButton };
 }
 
 const exportSummaryEnvelopeSchema = z.object({
@@ -215,23 +217,39 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 		onPeriodChange,
 		onNavigateToSection,
 		onOpenFinancialAnalytics,
+		workspaceRole,
 	} = props;
 
 	const isMobile = useIsMobile();
 	const { hasPayrollModule, hasMultipleChairs } = useWorkspaceProfile();
-	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const storeWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const selectedWorkspaceRole = workspaceRole ?? storeWorkspaceRole;
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const { isSoloDoctor, isMultiBranch, canViewExecutiveHq } = useActiveBranchContext();
 	const showNetworkHqTab = !isSoloDoctor && isMultiBranch && canViewExecutiveHq;
-	const { showPayrollTab, showChairsTab, showPnlButton } = resolveExecutiveDashboardVisibility({
+	const { showPayrollTab, showChairsTab, showFinancialTab, showPnlButton } = resolveExecutiveDashboardVisibility({
 		clinicMode,
 		selectedWorkspaceRole,
 		hasPayrollModule,
 		hasMultipleChairs,
 	});
+	const fallbackTab: ExecutiveActiveTab = showFinancialTab
+		? "financial"
+		: showChairsTab
+			? "chairs"
+			: "rebooking";
 
 	const [activeTab, setActiveTab] = useState<ExecutiveActiveTab>(() => {
-		if (initialTab && (initialTab !== "payroll" || showPayrollTab)) return initialTab;
+		if (
+			initialTab &&
+			(initialTab !== "payroll" || showPayrollTab) &&
+			(initialTab !== "financial" || showFinancialTab)
+		) {
+			return initialTab;
+		}
 		if (typeof window !== "undefined") {
 			const savedTab =
 				(typeof sessionStorage !== "undefined" ? sessionStorage.getItem("dente_executive_tab") : null) ||
@@ -240,15 +258,15 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 				(savedTab === "payroll" && showPayrollTab) ||
 				(savedTab === "chairs" && showChairsTab) ||
 				(savedTab === "network_hq" && showNetworkHqTab) ||
-				savedTab === "financial" ||
-				savedTab === "rebooking" ||
-				savedTab === "receivables"
+				(savedTab === "financial" && showFinancialTab) ||
+				(savedTab === "receivables" && showFinancialTab) ||
+				savedTab === "rebooking"
 			) {
 				return savedTab;
 			}
 			const h = window.location.hash.toLowerCase();
 			const s = window.location.search.toLowerCase();
-			if (h.includes("network_hq") || s.includes("network_hq")) {
+			if (showNetworkHqTab && (h.includes("network_hq") || s.includes("network_hq"))) {
 				return "network_hq";
 			}
 			if (
@@ -268,14 +286,26 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			if (h.includes("rebooking") || s.includes("rebooking") || h.includes("retention") || s.includes("retention")) {
 				return "rebooking";
 			}
-			if (h.includes("receivables") || s.includes("receivables") || h.includes("debt")) {
+			if (showFinancialTab && (h.includes("receivables") || s.includes("receivables") || h.includes("debt"))) {
 				return "receivables";
 			}
 		}
-		return "financial";
+		return fallbackTab;
 	});
 	const [currentPeriod, setCurrentPeriod] = useState<string>(period);
 	const [isPnlModalOpen, setIsPnlModalOpen] = useState(false);
+
+	useEffect(() => {
+		if (
+			initialTab &&
+			(initialTab !== "payroll" || showPayrollTab) &&
+			(initialTab !== "financial" || showFinancialTab)
+		) {
+			setActiveTab(initialTab);
+		} else if (!showFinancialTab && (activeTab === "financial" || activeTab === "receivables")) {
+			setActiveTab(fallbackTab);
+		}
+	}, [activeTab, fallbackTab, initialTab, showFinancialTab, showPayrollTab]);
 
 	// R30 MC-7: внешний селектор должен вести внутренний период (сегменты синхронны)
 	useEffect(() => {
@@ -296,9 +326,10 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 
 	const loadExecutiveExportBundle = useCallback(async () => {
 		// R30 MC-7: legacy periodQuerySchema не знает custom — «Всё время» уходит честным from/to
+		const clinicTodayIso = todayCalendarIso(clinicTimezone);
 		const periodQuery =
 			currentPeriod === "custom"
-				? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayCalendarIso())}`
+				? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(clinicTodayIso)}`
 				: `period=${encodeURIComponent(currentPeriod)}`;
 		const [sumRes, recRes, svcRes] = await Promise.all([
 			fetch(`/api/reports/summary?${periodQuery}`, {
@@ -350,10 +381,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			});
 		}
 
-		const now = new Date();
-		const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-		const fromIso = sumPayload.period?.from ? sumPayload.period.from.slice(0, 10) : todayIso;
-		const toIso = sumPayload.period?.to ? sumPayload.period.to.slice(0, 10) : todayIso;
+		const fallbackTodayIso = todayCalendarIso(clinicTimezone);
+		const fromIso = sumPayload.period?.from ? sumPayload.period.from.slice(0, 10) : fallbackTodayIso;
+		const toIso = sumPayload.period?.to ? sumPayload.period.to.slice(0, 10) : fallbackTodayIso;
 
 		return {
 			fromIso,
@@ -367,7 +397,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 				scheduleLoad: null,
 			} satisfies ManagerReportsDataBundle,
 		};
-	}, [currentPeriod]);
+	}, [clinicTimezone, currentPeriod]);
 
 	const handleExportCsv = useCallback(async () => {
 		try {
@@ -406,13 +436,17 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 	}, [loadExecutiveExportBundle]);
 
 	const tabOptions: DenteSegmentedOption<ExecutiveActiveTab>[] = [
-		{
-			value: "financial",
-			label: "Финансы",
-			shortLabel: "Финансы",
-			icon: <CreditCard className="w-4 h-4" />,
-			testId: "executive-tab-financial",
-		},
+		...(showFinancialTab
+			? [
+					{
+						value: "financial" as const,
+						label: "Финансы",
+						shortLabel: "Финансы",
+						icon: <CreditCard className="w-4 h-4" />,
+						testId: "executive-tab-financial",
+					},
+				]
+			: []),
 		...(showPayrollTab
 			? [
 					{
@@ -442,13 +476,17 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			icon: <Repeat className="w-4 h-4" />,
 			testId: "executive-tab-rebooking",
 		},
-		{
-			value: "receivables",
-			label: "Дебиторка",
-			shortLabel: "Дебиторка",
-			icon: <Wallet className="w-4 h-4" />,
-			testId: "executive-tab-receivables",
-		},
+		...(showFinancialTab
+			? [
+					{
+						value: "receivables" as const,
+						label: "Дебиторка",
+						shortLabel: "Дебиторка",
+						icon: <Wallet className="w-4 h-4" />,
+						testId: "executive-tab-receivables",
+					},
+				]
+			: []),
 		...(showNetworkHqTab
 			? [
 					{
@@ -477,34 +515,125 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 						ariaLabel="Вкладки финансового пульта"
 					/>
 				</div>
-				<div className="md:hidden grid grid-cols-2 gap-2 w-full">
-					<DenteSelect
-						ariaLabel="Раздел финансового пульта"
-						value={activeTab}
-						onChange={(val) => {
-							const matched = tabOptions.find((t) => t.value === val);
-							if (matched) setActiveTab(matched.value);
-						}}
-						options={tabOptions.map((o) => ({ value: o.value, label: o.shortLabel ?? o.label }))}
-					/>
-					<DenteSelect
-						ariaLabel="Период сводки"
-						value={currentPeriod}
-						onChange={handlePeriodSelect}
-						options={[
-							{ value: "day", label: "Сегодня" },
-							{ value: "week", label: "Неделя" },
-							{ value: "month", label: "Месяц" },
-							{ value: "quarter", label: "Квартал" },
-							{ value: "year", label: "Год" },
-							{ value: "custom", label: "Всё время" },
-						]}
-					/>
+				<div className="md:hidden flex items-center gap-1.5 w-full min-w-0">
+					<div className="flex-1 min-w-0">
+						<DenteSelect
+							ariaLabel="Раздел финансового пульта"
+							value={activeTab}
+							onChange={(val) => {
+								const matched = tabOptions.find((t) => t.value === val);
+								if (matched) setActiveTab(matched.value);
+							}}
+							options={tabOptions.map((o) => ({ value: o.value, label: o.shortLabel ?? o.label }))}
+						/>
+					</div>
+					<div className="w-[138px] shrink-0">
+						<DenteSelect
+							ariaLabel="Период сводки"
+							value={currentPeriod}
+							onChange={handlePeriodSelect}
+							options={[
+								{ value: "day", label: "Сегодня" },
+								{ value: "week", label: "Неделя" },
+								{ value: "month", label: "Месяц" },
+								{ value: "quarter", label: "Квартал" },
+								{ value: "year", label: "Год" },
+								{ value: "custom", label: "Всё время" },
+							]}
+						/>
+					</div>
+					{activeTab !== "payroll" && (
+						<DentePopover
+							align="end"
+							side="bottom"
+							widthPx={205}
+							trigger={
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									className="min-h-[44px] h-11 min-w-[44px] w-11 px-0 shrink-0"
+									clinicalAutonomy
+									title="Экспорт и печать отчёта"
+									aria-label="Экспорт и печать отчёта"
+									leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
+								/>
+							}
+						>
+							{(close) => (
+								<div className="flex flex-col gap-1">
+									{showPnlButton && (
+										<DenteButton
+											variant="ghost"
+											size="sm"
+											fullWidth
+											className="justify-start min-h-[44px] font-semibold text-[var(--primary)]"
+											clinicalAutonomy
+											leftIcon={<Calculator className="w-4 h-4 text-[var(--primary)]" />}
+											onClick={() => {
+												close();
+												if (onOpenFinancialAnalytics) onOpenFinancialAnalytics();
+												else if (onNavigateToSection) onNavigateToSection("financial_analytics");
+												else setIsPnlModalOpen(true);
+											}}
+										>
+											Прибыль и отчёт
+										</DenteButton>
+									)}
+									{showFinancialTab && (
+										<>
+											<DenteButton
+												variant="ghost"
+												size="sm"
+												fullWidth
+												className="justify-start min-h-[44px]"
+												clinicalAutonomy
+												leftIcon={<Download className="w-4 h-4 text-[var(--primary)]" />}
+												onClick={() => {
+													close();
+													void handleExportCsv();
+												}}
+											>
+												Экспорт CSV
+											</DenteButton>
+											<DenteButton
+												variant="ghost"
+												size="sm"
+												fullWidth
+												className="justify-start min-h-[44px]"
+												clinicalAutonomy
+												leftIcon={<FileText className="w-4 h-4 text-[var(--primary)]" />}
+												onClick={() => {
+													close();
+													void handleExportPdf();
+												}}
+											>
+												Скачать PDF
+											</DenteButton>
+										</>
+									)}
+									<DenteButton
+										variant="ghost"
+										size="sm"
+										fullWidth
+										className="justify-start min-h-[44px]"
+										clinicalAutonomy
+										leftIcon={<Printer className="w-4 h-4 text-[var(--primary)]" />}
+										onClick={() => {
+											close();
+											handlePrint();
+										}}
+									>
+										Распечатать
+									</DenteButton>
+								</div>
+							)}
+						</DentePopover>
+					)}
 				</div>
 
 				{activeTab !== "payroll" && (
-					<div className="flex flex-col md:flex-row md:items-center md:justify-end gap-2 w-full md:w-auto ml-auto">
-						<div className="hidden md:block w-28">
+					<div className="hidden md:flex md:flex-row md:items-center md:justify-end gap-2 w-auto ml-auto">
+						<div className="hidden md:block w-[138px]">
 							<DenteSelect
 								ariaLabel="Период сводки"
 								value={currentPeriod}
@@ -519,42 +648,44 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 								]}
 							/>
 						</div>
-						<div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto">
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className="shrink-0 max-md:flex-1 max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:px-2 max-md:text-xs md:w-auto"
-								onClick={() => void handleExportCsv()}
-								data-testid="executive-export-csv-btn"
-								clinicalAutonomy
-								leftIcon={isMobile ? undefined : <Download className="w-3.5 h-3.5 shrink-0" />}
-								title="Выгрузить сводный отчёт в CSV"
-							>
-								<span className="md:hidden">CSV</span>
-								<span className="hidden md:inline">Экспорт CSV</span>
-							</DenteButton>
+						<div className="flex flex-wrap items-center gap-1.5 w-auto">
+							{showFinancialTab && (
+								<>
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										className="shrink-0"
+										onClick={() => void handleExportCsv()}
+										data-testid="executive-export-csv-btn"
+										clinicalAutonomy
+										leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
+										title="Выгрузить сводный отчёт в CSV"
+									>
+										<span>Экспорт CSV</span>
+									</DenteButton>
+
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										className="shrink-0"
+										onClick={() => void handleExportPdf()}
+										data-testid="executive-export-pdf-btn"
+										clinicalAutonomy
+										leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
+										title="Скачать сводный отчёт в PDF"
+									>
+										<span>Скачать PDF</span>
+									</DenteButton>
+								</>
+							)}
 
 							<DenteButton
 								variant="secondary"
 								size="sm"
-								className="shrink-0 max-md:flex-1 md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:px-2 max-md:text-xs"
-								onClick={() => void handleExportPdf()}
-								data-testid="executive-export-pdf-btn"
-								clinicalAutonomy
-								leftIcon={isMobile ? undefined : <FileText className="w-3.5 h-3.5 shrink-0" />}
-								title="Скачать сводный отчёт в PDF"
-							>
-								<span className="md:hidden">PDF</span>
-								<span className="hidden md:inline">Скачать PDF</span>
-							</DenteButton>
-
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className="shrink-0 max-md:flex-1 md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:px-2 max-md:text-xs"
+								className="shrink-0"
 								onClick={handlePrint}
 								clinicalAutonomy
-								leftIcon={isMobile ? undefined : <Printer className="w-3.5 h-3.5 shrink-0" />}
+								leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
 								title="Распечатать отчёт"
 							>
 								<span>Печать</span>
@@ -564,9 +695,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 								<DenteButton
 									variant="primary"
 									size="sm"
-									className="max-md:basis-full max-md:w-full md:flex-none md:w-auto max-md:min-h-[44px] max-md:h-11 max-md:px-3 max-md:text-sm"
+									className="shrink-0"
 									clinicalAutonomy
-									leftIcon={isMobile ? undefined : <Calculator className="w-3.5 h-3.5 shrink-0" />}
+									leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />}
 									onClick={() => {
 										if (onOpenFinancialAnalytics) onOpenFinancialAnalytics();
 										else if (onNavigateToSection) onNavigateToSection("financial_analytics");
@@ -583,7 +714,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 
 			{/* Контент активного экрана */}
 			<div className="executive-active-view-wrapper min-h-[400px]">
-				{activeTab === "financial" && (
+				{activeTab === "financial" && showFinancialTab && (
 					<ExecutiveFinancialSummary
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
@@ -591,7 +722,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					/>
 				)}
 
-				{activeTab === "payroll" && (
+				{activeTab === "payroll" && showPayrollTab && (
 					<DoctorPayrollReport
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
@@ -603,6 +734,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					<ChairOccupancyReport
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
+						hidePeriodSelector
 					/>
 				)}
 
@@ -611,10 +743,11 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
 						onPrint={handlePrint}
+						hidePeriodSelector
 					/>
 				)}
 
-				{activeTab === "receivables" && (
+				{activeTab === "receivables" && showFinancialTab && (
 					<ExecutiveReceivablesPanel period={currentPeriod} />
 				)}
 
@@ -625,7 +758,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 				)}
 			</div>
 
-			{isPnlModalOpen && (
+			{isPnlModalOpen && showPnlButton && (
 				<Suspense fallback={null}>
 					<ManagerialPnlDashboardModal
 						isOpen={isPnlModalOpen}

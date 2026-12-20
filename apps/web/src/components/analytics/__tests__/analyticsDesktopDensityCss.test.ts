@@ -26,7 +26,7 @@ test("PnlActionFooter renders single primary CTA, secondary print/export buttons
 	);
 	assert.ok(emptyMarkup.includes('class="pnl-footer"'));
 	assert.equal((emptyMarkup.match(/pnl-footer-btn-primary/g) ?? []).length, 1);
-	assert.equal((emptyMarkup.match(/pnl-footer-btn-secondary/g) ?? []).length, 2);
+	assert.equal((emptyMarkup.match(/pnl-footer-btn-secondary/g) ?? []).length, 3);
 	assert.ok(emptyMarkup.includes('data-testid="financial-privacy-note"'));
 	assert.equal(emptyMarkup.includes('disabled=""'), false);
 
@@ -77,6 +77,7 @@ test("ExecutiveAnalyticsStudioHeader, Footer & ExecutiveDashboard respect role v
 		hasMultipleChairs: true,
 	});
 	assert.equal(adminVis.showPayrollTab, false);
+	assert.equal(adminVis.showFinancialTab, false);
 	assert.equal(adminVis.showPnlButton, false);
 
 	const headerHtml = renderToStaticMarkup(

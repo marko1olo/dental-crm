@@ -5,16 +5,19 @@
  */
 
 import React from "react";
-import { Users, CreditCard, TrendingUp, Sparkles } from "lucide-react";
+import { Users, CreditCard, TrendingUp, Sparkles, ChevronRight } from "lucide-react";
 import type { AdvertisingChannelMetric } from "@dental/shared";
 import { DenteBadge } from "../ui/DenteBadge";
+import { DenteButton } from "../ui/DenteButton";
 import { DenteMoney } from "../ui/DenteMoney";
+import "../../styles/marketingStyles/marketingSourceCards.css";
 
 export interface MarketingSourceCardProps {
 	readonly metric: AdvertisingChannelMetric;
+	readonly onOpenChannelFunnel?: ((channelKey: string) => void) | undefined;
 }
 
-export function MarketingSourceCard({ metric }: MarketingSourceCardProps) {
+export function MarketingSourceCard({ metric, onOpenChannelFunnel }: MarketingSourceCardProps) {
 	const badgeTone: "info" | "success" | "danger" | "neutral" =
 		metric.romiStatus === "organic"
 			? "info"
@@ -39,7 +42,7 @@ export function MarketingSourceCard({ metric }: MarketingSourceCardProps) {
 			<div className="my-1">
 				<span className="text-[10.5px] font-bold text-[var(--muted)] block">Выручка по кассовым чекам</span>
 				<strong className="marketing-source-card-revenue">
-					<DenteMoney kopecks={metric.revenueKopecks} size="md" align="left" className="!text-base !font-bold" />
+					<DenteMoney kopecks={metric.revenueKopecks} size="md" align="left" className="font-bold" />
 				</strong>
 			</div>
 
@@ -65,6 +68,18 @@ export function MarketingSourceCard({ metric }: MarketingSourceCardProps) {
 					<strong className="text-[var(--ink)] whitespace-nowrap"><DenteMoney kopecks={metric.cacKopecks} size="xs" align="left" /></strong>
 				</div>
 			</div>
+			{onOpenChannelFunnel && (
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					fullWidth
+					className="mt-2"
+					onClick={() => onOpenChannelFunnel(metric.channelKey)}
+					rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
+				>
+					Воронка канала
+				</DenteButton>
+			)}
 		</div>
 	);
 }

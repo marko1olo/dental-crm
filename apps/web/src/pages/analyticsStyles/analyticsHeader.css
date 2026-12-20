@@ -6,8 +6,8 @@
 }
 .analytics-header {
 	display: flex; align-items: center; justify-content: space-between;
-	gap: 10px; flex-wrap: wrap; padding-bottom: 10px;
-	border-bottom: 1px solid var(--line); min-height: 44px; height: auto;
+	gap: 8px; flex-wrap: wrap; padding-bottom: 6px;
+	border-bottom: 1px solid var(--line); min-height: 40px; height: auto;
 	box-sizing: border-box;
 }
 .analytics-header-title-group {
@@ -36,10 +36,10 @@
 .analytics-tab-btn:hover:not(.analytics-tab-btn--active) {
 	background: var(--paper-soft); border-color: var(--primary); color: var(--ink);
 }
-.analytics-tab-btn--active {
-	background: var(--primary) !important; color: var(--on-primary, #ffffff) !important;
-	border-color: var(--primary) !important; font-weight: 700 !important;
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15) !important;
+.analytics-section-tabs .analytics-tab-btn--active {
+	background: var(--primary); color: var(--on-primary, #ffffff);
+	border-color: var(--primary); font-weight: 700;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 .analytics-toolbar {
 	display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -62,13 +62,13 @@
 .analytics-segmented-btn:hover:not(.analytics-segmented-btn--active) {
 	color: var(--ink); background: var(--paper); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
-.analytics-segmented-btn--active {
-	background: var(--primary-hover, var(--primary)); color: var(--on-primary, #ffffff) !important;
+.analytics-segmented .analytics-segmented-btn--active {
+	background: var(--primary-hover, var(--primary)); color: var(--on-primary, #ffffff);
 	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.35), 0 1px 2px rgba(0, 0, 0, 0.1);
 	font-weight: 600; border-color: transparent;
 }
-.analytics-segmented-btn--active:hover {
-	background: var(--primary-hover, var(--primary)); color: var(--on-primary, #ffffff) !important;
+.analytics-segmented .analytics-segmented-btn--active:hover {
+	background: var(--primary-hover, var(--primary)); color: var(--on-primary, #ffffff);
 }
 .analytics-action-btn {
 	min-height: 36px; padding: 0 12px;
@@ -94,4 +94,16 @@
 .analytics-dropdown-menu {
 	background: var(--paper); border: 1px solid var(--line); color: var(--ink);
 	box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+}
+@media (max-width: 840px) {
+	.analytics-dashboard {
+		padding: 0 10px 96px 10px;
+		margin-top: -18px;
+		gap: 8px;
+	}
+	.analytics-header {
+		padding-bottom: 2px;
+		min-height: 36px;
+		gap: 6px;
+	}
 }

@@ -23,7 +23,7 @@ import {
 	fetchMarketingRomiChannelsApi,
 	saveMarketingRomiCampaignsApi,
 } from "../../services/marketingApi.js";
-import { useOptionalAppLogicContext, type AppLogicContextType } from "../../contexts/AppLogicContext.js";
+import { useAppStore } from "../../store/appStore.js";
 import { DEFAULT_DENTE_CHANNELS } from "./marketingRomiPresets.js";
 import type { RomiFieldKey } from "./MarketingRomiTableRow.js";
 
@@ -45,13 +45,20 @@ function readNumberField(obj: Record<string, unknown>, key: string): number | un
 	return typeof val === "number" && Number.isFinite(val) ? val : undefined;
 }
 
-function extractCrmDataset(appLogic: AppLogicContextType | null | undefined): {
+function readKopecksField(obj: Record<string, unknown>, key: string): number | bigint | undefined {
+	const val = obj[key];
+	return typeof val === "bigint" || (typeof val === "number" && Number.isFinite(val))
+		? val
+		: undefined;
+}
+
+function extractCrmDataset(dashboard: ReturnType<typeof useAppStore.getState>["dashboard"]): {
 	readonly patients: CrmMetricsInput["patients"];
 	readonly appointments: CrmMetricsInput["appointments"];
 	readonly payments: CrmMetricsInput["payments"];
 	readonly communicationEvents: NonNullable<CrmMetricsInput["communicationEvents"]>;
 } {
-	const rawPatients = appLogic?.dashboard?.patients ?? appLogic?.patients ?? [];
+	const rawPatients = dashboard?.patients ?? [];
 	const patients: Array<CrmMetricsInput["patients"][number]> = [];
 	if (Array.isArray(rawPatients)) {
 		for (const item of rawPatients) {
@@ -76,11 +83,7 @@ function extractCrmDataset(appLogic: AppLogicContextType | null | undefined): {
 		}
 	}
 
-	const rawAppointments =
-		appLogic?.dashboard?.appointments ??
-		appLogic?.appointments ??
-		appLogic?.sortedAppointments ??
-		[];
+	const rawAppointments = dashboard?.appointments ?? [];
 	const appointments: Array<CrmMetricsInput["appointments"][number]> = [];
 	if (Array.isArray(rawAppointments)) {
 		for (const item of rawAppointments) {
@@ -96,19 +99,16 @@ function extractCrmDataset(appLogic: AppLogicContextType | null | undefined): {
 		}
 	}
 
-	const rawPayments =
-		appLogic?.dashboard?.payments ?? appLogic?.payments ?? appLogic?.activePayments ?? [];
+	const rawPayments = dashboard?.payments ?? [];
 	const payments: Array<CrmMetricsInput["payments"][number]> = [];
 	if (Array.isArray(rawPayments)) {
 		for (const item of rawPayments) {
 			if (!isPlainRecord(item) || typeof item.id !== "string" || typeof item.patientId !== "string") {
 				continue;
 			}
-			const rawKop = item.amountKopecks;
 			const amountKopecks =
-				typeof rawKop === "bigint" || (typeof rawKop === "number" && Number.isFinite(rawKop))
-					? rawKop
-					: undefined;
+				readKopecksField(item, "amountKopecks") ??
+				readKopecksField(item, "totalKopecks");
 			payments.push({
 				id: item.id,
 				patientId: item.patientId,
@@ -120,7 +120,7 @@ function extractCrmDataset(appLogic: AppLogicContextType | null | undefined): {
 		}
 	}
 
-	const rawEvents = appLogic?.dashboard?.communicationEvents ?? [];
+	const rawEvents = dashboard?.communicationEvents ?? [];
 	const communicationEvents: Array<NonNullable<CrmMetricsInput["communicationEvents"]>[number]> = [];
 	if (Array.isArray(rawEvents)) {
 		for (const item of rawEvents) {
@@ -139,10 +139,10 @@ function extractCrmDataset(appLogic: AppLogicContextType | null | undefined): {
 }
 
 export function useMarketingRomiChannels() {
-	const appLogic = useOptionalAppLogicContext();
+	const dashboard = useAppStore((s) => s.dashboard);
 	const [channels, setChannels] = useState<AdvertisingChannelInput[]>(() => {
 		if (isDemoShowcaseMode()) return [...DEFAULT_DENTE_CHANNELS];
-		const dataset = extractCrmDataset(appLogic);
+		const dataset = extractCrmDataset(dashboard);
 		if (dataset.patients.length > 0) {
 			return aggregateCrmMarketingMetrics(dataset);
 		}
@@ -242,7 +242,7 @@ export function useMarketingRomiChannels() {
 			})
 			.catch((err) => {
 				logger.error("[useMarketingRomiChannels] Load error:", err);
-				showToast("Не удалось загрузить данные ROMI", "error", 6000, {
+				showToast("Не удалось загрузить данные окупаемости", "error", 6000, {
 					label: "Повторить",
 					onAction: () => loadRomiFromServer(),
 				});
@@ -250,7 +250,7 @@ export function useMarketingRomiChannels() {
 	}, []);
 
 	const handleSyncWithCrm = useCallback(() => {
-		const dataset = extractCrmDataset(appLogic);
+		const dataset = extractCrmDataset(dashboard);
 		const customBudgetsKopecks: Record<string, number> = {};
 		for (const ch of channels) {
 			if (ch.spentKopecks > 0) customBudgetsKopecks[ch.channelKey] = ch.spentKopecks;
@@ -263,7 +263,7 @@ export function useMarketingRomiChannels() {
 		fetchMarketingRomiChannelsApi()
 			.catch((err) => {
 				logger.error("[useMarketingRomiChannels] Sync error:", err);
-				showToast("Не удалось синхронизировать метрики ROMI", "error", 6000, {
+				showToast("Не удалось синхронизировать метрики окупаемости", "error", 6000, {
 					label: "Повторить",
 					onAction: handleSyncWithCrm,
 				});
@@ -273,7 +273,7 @@ export function useMarketingRomiChannels() {
 		setSyncMessage(
 			`Синхронизировано с CRM: учтено ${dataset.patients.length} пациентов (${totalPatients} первичных), ${formatAppointmentsCount(dataset.appointments.length)}, ${dataset.payments.length} оплат (выручка ${formatKopecksToRub(totalRevKopecks)})`,
 		);
-	}, [appLogic, channels, persistChannels]);
+	}, [dashboard, channels, persistChannels]);
 
 	const handleSaveNewChannel = useCallback(
 		(newEntry: AdvertisingChannelInput) => persistChannels([...channels, newEntry]),

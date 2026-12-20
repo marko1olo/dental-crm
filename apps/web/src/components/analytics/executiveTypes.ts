@@ -41,6 +41,7 @@ export interface ExecutiveDashboardProps {
 	readonly onOpenFinancialAnalytics?: (() => void) | undefined;
 	readonly hideBottomBar?: boolean | undefined;
 	readonly hideHeaderToolbar?: boolean | undefined;
+	readonly workspaceRole?: string | undefined;
 }
 
 export function formatRublesClean(val: number): string {

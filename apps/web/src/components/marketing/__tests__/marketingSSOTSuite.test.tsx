@@ -146,9 +146,10 @@ test("2.4. MarketingView renders accessible layout classes without raw inline ov
 	assert.ok(html.includes('data-testid="btn-marketing-primary-cta"'));
 });
 
-test("3.1. resolveClinicRoute routes #marketing, #romi, #campaigns to analytics/marketing view", () => {
+test("3.1. resolveClinicRoute routes #marketing, #romi, #campaigns to marketing/analytics views", () => {
 	assert.equal(resolveClinicRoute("", "#marketing").view, "analytics");
 	assert.equal(resolveClinicRoute("", "#romi").view, "analytics");
 	assert.equal(resolveClinicRoute("", "#campaigns").view, "analytics");
-	assert.equal(resolveClinicRoute("", "#marketing").subTab, "marketing");
+	assert.equal(resolveClinicRoute("", "#marketing").subTab, "marketing_view");
+	assert.equal(resolveClinicRoute("", "#campaigns").subTab, "marketing");
 });

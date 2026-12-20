@@ -1,6 +1,7 @@
 import React from "react";
 import { PhoneCall } from "lucide-react";
-import { formatKopecksRu, type Kopecks } from "@dental/shared";
+import type { Kopecks } from "@dental/shared";
+import { DenteMoney } from "../../ui";
 import type {
 	AdminPhoneFunnelMetric,
 	OnlineBookingComparisonData,
@@ -60,9 +61,7 @@ export function AdminTelephonyCard({
 				</div>
 				<div className="flex justify-between py-1.5 border-b border-[var(--line)]">
 					<span className="text-[var(--muted)]">Выручка от звонков:</span>
-					<span className="font-bold text-[var(--ink)]">
-						{formatKopecksRu(adminFunnel.revenueKopecks || (0 as Kopecks))}
-					</span>
+					<DenteMoney kopecks={adminFunnel.revenueKopecks || (0 as Kopecks)} size="xs" />
 				</div>
 				<div className="flex justify-between py-1.5 border-b border-[var(--line)]">
 					<span className="text-[var(--muted)]">Ср. длительность разговора:</span>

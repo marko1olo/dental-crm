@@ -14,9 +14,14 @@ import "../../styles/marketingStyles/marketingSourceCards.css";
 export interface MarketingSourcesCardsGridProps {
 	readonly metrics: readonly AdvertisingChannelMetric[];
 	readonly onSyncWithCrm?: () => void;
+	readonly onOpenChannelFunnel?: ((channelKey: string) => void) | undefined;
 }
 
-export function MarketingSourcesCardsGrid({ metrics, onSyncWithCrm }: MarketingSourcesCardsGridProps) {
+export function MarketingSourcesCardsGrid({
+	metrics,
+	onSyncWithCrm,
+	onOpenChannelFunnel,
+}: MarketingSourcesCardsGridProps) {
 	return (
 		<div className="flex flex-col gap-3 w-full" data-testid="marketing-sources-grid-section">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -42,7 +47,11 @@ export function MarketingSourcesCardsGrid({ metrics, onSyncWithCrm }: MarketingS
 
 			<div className="marketing-source-cards-grid">
 				{metrics.map((m) => (
-					<MarketingSourceCard key={m.id} metric={m} />
+					<MarketingSourceCard
+						key={m.id}
+						metric={m}
+						onOpenChannelFunnel={onOpenChannelFunnel}
+					/>
 				))}
 			</div>
 		</div>

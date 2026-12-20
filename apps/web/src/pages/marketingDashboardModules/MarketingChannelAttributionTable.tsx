@@ -6,13 +6,15 @@
  */
 
 import React from "react";
-import { Globe } from "lucide-react";
+import { ChevronRight, Globe } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
-import { DenteMoney } from "../../components/ui";
+import { DenteButton, DenteMoney } from "../../components/ui";
 import type { MarketingChannelAttributionTableProps } from "./marketingDashboardTypes";
 
 export function MarketingChannelAttributionTable({
 	channels,
+	selectedChannelKey,
+	onSelectChannel,
 }: MarketingChannelAttributionTableProps) {
 	const maxLeads = Math.max(...channels.map((c) => c.leadsCount), 1);
 
@@ -33,13 +35,23 @@ export function MarketingChannelAttributionTable({
 					const barPercent = Math.round((ch.leadsCount / maxLeads) * 100);
 					const spendKop = rublesToKopecks(ch.spendRub || 0);
 					const cacKop = rublesToKopecks(ch.cacRub || 0);
+					const isSelected = selectedChannelKey === ch.channelKey;
 
 					return (
-						<div
+						<DenteButton
 							key={ch.channelKey}
-							className="marketing-channel-row"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							multiline
+							onClick={() => onSelectChannel?.(ch.channelKey)}
+							className={`p-0 hover:bg-transparent ${
+								onSelectChannel ? "cursor-pointer" : ""
+							} ${isSelected ? "ring-1 ring-[var(--primary)]/30 bg-[var(--primary-soft)]" : ""}`}
+							title={onSelectChannel ? `Открыть воронку канала «${ch.channelLabel}»` : undefined}
 							data-testid={`channel-row-${ch.channelKey}`}
 						>
+							<span className="marketing-channel-row w-full">
 							<div className="marketing-channel-left">
 								<span
 									className="marketing-channel-bullet"
@@ -86,8 +98,13 @@ export function MarketingChannelAttributionTable({
 										)}
 									</span>
 								</div>
+
+								{onSelectChannel ? (
+									<ChevronRight className="w-4 h-4 text-[var(--ink-muted)] shrink-0 ml-1" aria-hidden="true" />
+								) : null}
 							</div>
-						</div>
+							</span>
+						</DenteButton>
 					);
 				})}
 			</div>

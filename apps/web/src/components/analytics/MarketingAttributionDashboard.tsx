@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Zap } from "lucide-react";
-import { OnlineBookingConversionPanel } from "./OnlineBookingConversionPanel";
+import { OnlineBookingConversionPanel, type OnlineBookingPeriod } from "./OnlineBookingConversionPanel";
 import { MarketingRomiTable } from "../marketing/MarketingRomiTable";
 import { MarketingAttributionHeader } from "./marketingModules/MarketingAttributionHeader";
 import { PatientFieldRequirementsSettings } from "./marketingModules/PatientFieldRequirementsSettings";
-import { DenteButton, DenteMoney, DenteSelect } from "../ui";
+import { DenteButton, DenteMoney } from "../ui";
 import { hasAuthenticatedSession } from "../../lib/denteRequestHeaders";
 import {
 	RevenueAutopilotView,
@@ -14,6 +14,7 @@ import {
 
 export function MarketingAttributionDashboard() {
 	const [activeSection, setActiveSection] = useState<"attribution" | "romi" | "field_settings">("attribution");
+	const [attributionPeriod, setAttributionPeriod] = useState<OnlineBookingPeriod>("30d");
 	const [showAutopilotCockpit, setShowAutopilotCockpit] = useState(false);
 	const [ownBaseReport, setOwnBaseReport] = useState<AttributedPaymentsReportDto | null>(null);
 	const [ownBaseError, setOwnBaseError] = useState<string | null>(null);
@@ -59,11 +60,24 @@ export function MarketingAttributionDashboard() {
 	}
 
 	return (
-		<div className="space-y-3 sm:space-y-4" data-testid="marketing-attribution-dashboard">
+		<div className="space-y-2.5 sm:space-y-3" data-testid="marketing-attribution-dashboard">
 			<MarketingAttributionHeader
 				activeSection={activeSection}
 				onSelectSection={setActiveSection}
-				hideMobileSelect={activeSection === "attribution"}
+				period={attributionPeriod}
+				onPeriodChange={setAttributionPeriod}
+				mobileRightAction={
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						type="button"
+						className="min-h-[44px] h-11 min-w-[44px] w-11 px-0 shrink-0"
+						aria-label="Автопилот по базе"
+						title="Автопилот по базе"
+						leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
+						onClick={() => setShowAutopilotCockpit(true)}
+					/>
+				}
 				rightAction={
 					<div
 						className="flex items-center gap-2 shrink-0"
@@ -95,22 +109,8 @@ export function MarketingAttributionDashboard() {
 
 			{activeSection === "attribution" && (
 				<OnlineBookingConversionPanel
-					mobileHeaderPrefix={
-						<DenteSelect
-							ariaLabel="Раздел маркетинга"
-							value={activeSection}
-							onChange={(val) => {
-								if (val === "attribution" || val === "romi" || val === "field_settings") {
-									setActiveSection(val);
-								}
-							}}
-							options={[
-								{ value: "attribution", label: "Онлайн-запись" },
-								{ value: "romi", label: "Окупаемость" },
-								{ value: "field_settings", label: "Поля записи" },
-							]}
-						/>
-					}
+					period={attributionPeriod}
+					onPeriodChange={setAttributionPeriod}
 				/>
 			)}
 			{activeSection === "romi" && <MarketingRomiTable />}

@@ -11,15 +11,42 @@
  */
 
 import type { AnalyticsPeriod } from "./analyticsCatalogData.js";
-import type { ExecutivePeriod } from "@dental/shared";
+import {
+	type ExecutivePeriod,
+	formatDateKeyInTimeZone,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
+import { useAppStore } from "../../store/appStore.js";
+
+/** Каноническая IANA таймзона по умолчанию для клиники РФ. */
+export const DEFAULT_ANALYTICS_CLINIC_TIMEZONE = "Europe/Moscow";
 
 /** Нижняя граница «Всё время» для from= запросов. */
 export const ALL_TIME_FROM_ISO = "1970-01-01";
 
-/** Локальная календарная дата «сегодня» в формате YYYY-MM-DD. */
-export function todayIso(): string {
-	const now = new Date();
-	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+/**
+ * Определяет действующую IANA-таймзону клиники (явный параметр -> профиль в сторе -> Europe/Moscow).
+ * Никогда не полагается на локальную таймзону ОС браузера.
+ */
+export function resolveClinicCalendarTimeZone(clinicTimezone?: string | null): string {
+	const storeState = useAppStore.getState();
+	const draftTz = storeState.clinicProfileDraft?.timezone;
+	const dashboardTz = storeState.dashboard?.clinicSettings?.profile?.timezone;
+	const candidate =
+		(typeof clinicTimezone === "string" && clinicTimezone.trim()) ||
+		(typeof draftTz === "string" && draftTz.trim()) ||
+		(typeof dashboardTz === "string" && dashboardTz.trim()) ||
+		DEFAULT_ANALYTICS_CLINIC_TIMEZONE;
+	return resolveValidIanaTimeZone(candidate, DEFAULT_ANALYTICS_CLINIC_TIMEZONE);
+}
+
+/** Календарная дата «сегодня» в таймзоне клиники в формате YYYY-MM-DD. */
+export function todayIso(
+	clinicTimezone?: string | null,
+	now: Date = new Date(),
+): string {
+	const tz = resolveClinicCalendarTimeZone(clinicTimezone);
+	return formatDateKeyInTimeZone(now, tz);
 }
 
 /** Диапазон «Всё время» для параметров from/to. */
@@ -28,8 +55,11 @@ export interface CustomRange {
 	readonly to: string;
 }
 
-export function allTimeCustomRange(): CustomRange {
-	return { from: ALL_TIME_FROM_ISO, to: todayIso() };
+export function allTimeCustomRange(
+	clinicTimezone?: string | null,
+	now: Date = new Date(),
+): CustomRange {
+	return { from: ALL_TIME_FROM_ISO, to: todayIso(clinicTimezone, now) };
 }
 
 const DATE_RANGE_TO_PERIOD: Readonly<Record<string, AnalyticsPeriod>> = {

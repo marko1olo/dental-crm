@@ -8,6 +8,7 @@
 
 import React from "react";
 import { Megaphone, Plus, BarChart3, Tag, TrendingUp, Users } from "lucide-react";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
 import { DenteSelect } from "../ui/DenteSelect";
@@ -32,9 +33,10 @@ export function MarketingViewHeader({
 	onSelectTab,
 	onOpenNewPromoModal,
 }: MarketingViewHeaderProps) {
+	const isCompact = useIsMobile(640);
 	return (
-		<div className="marketing-header-row min-h-[48px] mb-3 flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--line)]">
-			<div className="marketing-header-title-wrap flex items-center gap-2.5 min-w-0 shrink-0">
+		<div className="marketing-header-row min-h-[44px] mb-1.5 sm:mb-3 flex flex-nowrap sm:flex-wrap items-center justify-between gap-2 pb-1.5 sm:pb-2.5 border-b border-[var(--line)]">
+			<div className="marketing-header-title-wrap hidden sm:flex items-center gap-2.5 min-w-0 shrink-0">
 				<div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
 					<Megaphone size={18} aria-hidden="true" />
 				</div>
@@ -44,24 +46,9 @@ export function MarketingViewHeader({
 					</h2>
 				</div>
 			</div>
+			<h2 className="sr-only sm:hidden">Акции и реклама клиники</h2>
 
-			{activeTab === "promos" && (
-				<div className="marketing-header-actions flex items-center gap-2 shrink-0 ml-auto sm:order-3">
-					<DenteButton
-						variant="primary"
-						size="md"
-						onClick={onOpenNewPromoModal}
-						data-testid="btn-marketing-primary-cta"
-						title="Создать новую рекламную кампанию или акцию"
-						leftIcon={<Plus className="w-4 h-4" />}
-					>
-						<span className="hidden sm:inline">Запустить акцию</span>
-						<span className="sm:hidden">Акция</span>
-					</DenteButton>
-				</div>
-			)}
-
-			<div className="w-full sm:hidden order-3">
+			<div className="flex-1 min-w-0 sm:hidden">
 				<DenteSelect
 					ariaLabel="Разделы маркетинга"
 					value={activeTab}
@@ -76,6 +63,21 @@ export function MarketingViewHeader({
 					}))}
 				/>
 			</div>
+
+			{activeTab === "promos" && (
+				<div className="marketing-header-actions flex items-center gap-2 shrink-0 sm:ml-auto sm:order-3">
+					<DenteButton
+						variant="primary"
+						size="md"
+						onClick={onOpenNewPromoModal}
+						data-testid="btn-marketing-primary-cta"
+						title="Создать новую рекламную кампанию или акцию"
+						leftIcon={<Plus className="w-4 h-4" />}
+					>
+						{isCompact ? "Акция" : "Запустить акцию"}
+					</DenteButton>
+				</div>
+			)}
 
 			<nav className="hidden sm:block min-w-0 flex-1 order-3 sm:order-2 overflow-x-auto no-scrollbar" aria-label="Разделы маркетинга">
 				<DenteSegmented

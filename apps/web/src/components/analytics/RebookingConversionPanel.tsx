@@ -61,6 +61,7 @@ export interface RebookingConversionPanelProps {
 	readonly period?: string | undefined;
 	readonly onPeriodChange?: ((period: string) => void) | undefined;
 	readonly onPrint?: (() => void) | undefined;
+	readonly hidePeriodSelector?: boolean | undefined;
 }
 
 const PERIOD_OPTIONS = [
@@ -80,8 +81,12 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 	period = "month",
 	onPeriodChange,
 	onPrint,
+	hidePeriodSelector = false,
 }) => {
 	const [activePeriod, setActivePeriod] = useState<string>(period);
+	useEffect(() => {
+		setActivePeriod(period);
+	}, [period]);
 	const [isSoloDoctor, setIsSoloDoctor] = useState<boolean>(false);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [loadError, setLoadError] = useState<string | null>(null);
@@ -251,53 +256,55 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 			className="rebooking-conversion-panel space-y-4 max-w-full overflow-x-clip pb-20"
 			data-testid="rebooking-conversion-panel"
 		>
-			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
-				<DenteSegmented
-					options={PERIOD_OPTIONS.map((opt) => ({
-						value: opt.value,
-						label: opt.label,
-					}))}
-					value={activePeriod}
-					onChange={handlePeriodSelect}
-					size="sm"
-					ariaLabel="Период конверсии"
-					className="w-full sm:w-auto"
-				/>
-
-				<div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-					<DenteCheckbox
-						label="Соло-практика"
-						checked={isSoloDoctor}
-						onChange={(e) => setIsSoloDoctor(e.target.checked)}
-						className="inline-flex items-center gap-2 px-2.5 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] cursor-pointer select-none"
+			{!hidePeriodSelector && (
+				<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+					<DenteSegmented
+						options={PERIOD_OPTIONS.map((opt) => ({
+							value: opt.value,
+							label: opt.label,
+						}))}
+						value={activePeriod}
+						onChange={handlePeriodSelect}
+						size="sm"
+						ariaLabel="Период конверсии"
+						className="w-full sm:w-auto"
 					/>
 
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						onClick={() => void fetchConversionData()}
-						clinicalAutonomy
-						leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
-						title="Обновить данные"
-						aria-label="Обновить аналитику повторной записи"
-					>
-						<span className="hidden sm:inline">Обновить</span>
-					</DenteButton>
+					<div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+						<DenteCheckbox
+							label="Соло-практика"
+							checked={isSoloDoctor}
+							onChange={(e) => setIsSoloDoctor(e.target.checked)}
+							className="inline-flex items-center gap-2 px-2.5 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] cursor-pointer select-none"
+						/>
 
-					{onPrint && (
 						<DenteButton
 							variant="secondary"
 							size="sm"
-							onClick={onPrint}
+							onClick={() => void fetchConversionData()}
 							clinicalAutonomy
-							leftIcon={<Printer className="w-3.5 h-3.5" />}
-							title="Печать аналитики"
+							leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
+							title="Обновить данные"
+							aria-label="Обновить аналитику повторной записи"
 						>
-							<span className="hidden sm:inline">Печать</span>
+							<span className="hidden sm:inline">Обновить</span>
 						</DenteButton>
-					)}
+
+						{onPrint && (
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={onPrint}
+								clinicalAutonomy
+								leftIcon={<Printer className="w-3.5 h-3.5" />}
+								title="Печать аналитики"
+							>
+								<span className="hidden sm:inline">Печать</span>
+							</DenteButton>
+						)}
+					</div>
 				</div>
-			</div>
+			)}
 
 			{loadError && (
 				<div className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-xs text-[var(--danger)] flex items-center justify-between gap-2">

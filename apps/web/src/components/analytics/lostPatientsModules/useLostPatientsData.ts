@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { useAppStore } from "../../../store/appStore";
 import { deriveLocalLostPatients } from "./deriveLocalLostPatients";
 import {
 	computeLostPatientsKpis,
@@ -13,12 +15,13 @@ import {
 import type { LostPatientRow } from "./lostPatientTypes";
 
 export function deriveRecallCohorts(patients: readonly LostPatientRow[]): RecallCohortData[] {
-	const categories: { key: CohortTreatmentCategory; label: string; estRevKop: number }[] = [
-		{ key: "sanitation", label: "Санация полости рта", estRevKop: 650_000 },
-		{ key: "implantation", label: "Имплантация", estRevKop: 2_500_000 },
-		{ key: "orthodontics", label: "Ортодонтия", estRevKop: 1_800_000 },
-		{ key: "general_therapy", label: "Терапия и эндодонтия", estRevKop: 550_000 },
+	const categories: { key: CohortTreatmentCategory; label: string; demoEstRevKop: number }[] = [
+		{ key: "sanitation", label: "Санация полости рта", demoEstRevKop: 650_000 },
+		{ key: "implantation", label: "Имплантация", demoEstRevKop: 2_500_000 },
+		{ key: "orthodontics", label: "Ортодонтия", demoEstRevKop: 1_800_000 },
+		{ key: "general_therapy", label: "Терапия и эндодонтия", demoEstRevKop: 550_000 },
 	];
+	const isDemo = isDemoShowcaseMode();
 
 	const now = new Date();
 	const prev6mDate = new Date(now.getFullYear(), now.getMonth() - 6, 1);
@@ -66,7 +69,7 @@ export function deriveRecallCohorts(patients: readonly LostPatientRow[]): Recall
 			rate6m: rates.rate6m,
 			returned12m,
 			rate12m: rates.rate12m,
-			recallRevenueKopecks: returned6m * cat.estRevKop,
+			recallRevenueKopecks: isDemo ? returned6m * cat.demoEstRevKop : 0,
 			healthTone: rates.healthTone,
 		});
 	}
@@ -75,7 +78,7 @@ export function deriveRecallCohorts(patients: readonly LostPatientRow[]): Recall
 }
 
 export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = []) {
-	const { auth, dashboard } = useAppLogicContext();
+	const dashboard = useAppStore((s) => s.dashboard);
 	const [patients, setPatients] = useState<LostPatientRow[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [error, setError] = useState<string | null>(null);
@@ -88,9 +91,7 @@ export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = [])
 		setLoading(true);
 		setError(null);
 		try {
-			const headers: Record<string, string> = auth
-				? auth.denteClinicalReadHeaders()
-				: {};
+			const headers = denteClinicalReadHeaders();
 			const response = await fetch("/api/analytics/lost-patients-filters", {
 				headers,
 			});
@@ -116,7 +117,7 @@ export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = [])
 		} finally {
 			setLoading(false);
 		}
-	}, [auth, dashboard]);
+	}, [dashboard]);
 
 	useEffect(() => {
 		fetchLostPatients();

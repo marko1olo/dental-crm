@@ -6,23 +6,21 @@
 
 @media (max-width: 768px) {
 	.marketing-zone {
-		padding: 12px 12px 84px 12px;
+		padding: 0 10px 96px 10px;
+		margin-top: -16px;
+		gap: 8px;
 		max-width: 100vw;
 		overflow-x: clip;
 		box-sizing: border-box;
 	}
 
 	.marketing-header-row {
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		max-height: none;
-		min-height: auto;
+		min-height: 44px;
 		gap: 8px;
-	}
-
-	.marketing-header-title-wrap {
-		flex: 1 1 0%;
-		flex-shrink: 1;
-		min-width: 0;
+		padding-bottom: 6px;
+		margin-bottom: 4px;
 	}
 
 	.marketing-header-title {
@@ -84,8 +82,31 @@
 	}
 
 	.marketing-promos-col {
-		padding: 12px;
+		padding: 10px;
 		border-radius: 12px;
+		gap: 8px;
+	}
+
+	.marketing-promos-scroll {
+		max-height: none;
+		overflow-y: visible;
+		padding-right: 0;
+		gap: 6px;
+	}
+
+	.marketing-promo-card {
+		padding: 8px 10px;
+		gap: 3px;
+	}
+
+	.marketing-promo-card__stats-strip {
+		padding: 3px 8px;
+		margin-top: 1px;
+	}
+
+	.marketing-mini-stat {
+		flex-direction: row;
+		gap: 4px;
 	}
 
 	.marketing-add-btn {

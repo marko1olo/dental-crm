@@ -8,8 +8,8 @@
 import { useEffect, useState } from "react";
 import { kopecksToRubles } from "@dental/shared";
 import { showToast } from "../../components/GlobalToast";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { fetchMarketingAttributionApi } from "../../services/marketingApi";
 import {
 	type ChannelSpendMap,
 	getDefaultChannelSpendMap,
@@ -24,23 +24,13 @@ export function useMarketingLiveSpends() {
 		useState<MarketingAttributionSummary | null>(null);
 
 	useEffect(() => {
-		let cancelled = false;
+		const controller = new AbortController();
 		async function fetchLiveSpends() {
 			try {
-				const res = await fetch("/api/marketing/attribution", {
-					headers: denteClinicalReadHeaders(),
+				const data = await fetchMarketingAttributionApi(undefined, {
+					signal: controller.signal,
 				});
-				if (!res.ok) {
-					clientLogger.warn(
-						"[MarketingLiveSpends] Failed to fetch attribution",
-						{ status: res.status },
-						{ module: "useMarketingLiveSpends" },
-					);
-					return;
-				}
-				const raw = await res.json();
-				const data = raw?.data ?? raw;
-				if (cancelled || !data) return;
+				if (controller.signal.aborted) return;
 
 				if (data.summary && typeof data.summary.onlineSharePercent === "number") {
 					setAttributionSummary({
@@ -55,7 +45,7 @@ export function useMarketingLiveSpends() {
 				const liveSpends: Partial<ChannelSpendMap> = {};
 				if (Array.isArray(data.selfBookingChannels)) {
 					for (const ch of data.selfBookingChannels) {
-						const rub = Math.round(kopecksToRubles(ch.spentKopecks || 0));
+						const rub = Math.round(kopecksToRubles(Number(ch.spentKopecks) || 0));
 						if (ch.key === "gis_2" || ch.key === "gis2") {
 							liveSpends.gis_2 = rub;
 							liveSpends.gis2 = rub;
@@ -76,17 +66,18 @@ export function useMarketingLiveSpends() {
 				}
 				if (data.telephonyAdminFunnel) {
 					liveSpends.other = Math.round(
-						kopecksToRubles(data.telephonyAdminFunnel.spentKopecks || 0),
+						kopecksToRubles(Number(data.telephonyAdminFunnel.spentKopecks) || 0),
 					);
 				}
 
-				if (!cancelled && Object.keys(liveSpends).length > 0) {
+				if (!controller.signal.aborted && Object.keys(liveSpends).length > 0) {
 					setCustomSpends((prev) => ({
 						...prev,
 						...liveSpends,
 					}));
 				}
 			} catch (err) {
+				if (controller.signal.aborted) return;
 				clientLogger.error("[MarketingLiveSpends] Network error fetching attribution", err, {
 					module: "useMarketingLiveSpends",
 				});
@@ -94,9 +85,9 @@ export function useMarketingLiveSpends() {
 			}
 		}
 
-		fetchLiveSpends();
+		void fetchLiveSpends();
 		return () => {
-			cancelled = true;
+			controller.abort();
 		};
 	}, []);
 

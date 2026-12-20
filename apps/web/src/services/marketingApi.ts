@@ -41,6 +41,54 @@ const romiChannelsResponseSchema = z.object({
 	channels: z.array(advertisingChannelInputSchema).optional(),
 });
 
+const selfBookingChannelDtoSchema = z.object({
+	key: z.string(),
+	nameRu: z.string().nullable().optional(),
+	categoryRu: z.string().nullable().optional(),
+	viewsCount: z.union([z.number(), z.string()]).nullable().optional(),
+	slotSelectedCount: z.union([z.number(), z.string()]).nullable().optional(),
+	bookingsCount: z.union([z.number(), z.string()]).nullable().optional(),
+	attendedCount: z.union([z.number(), z.string()]).nullable().optional(),
+	noShowCount: z.union([z.number(), z.string()]).nullable().optional(),
+	paidPatientsCount: z.union([z.number(), z.string()]).nullable().optional(),
+	revenueKopecks: z.union([z.number(), z.string()]).nullable().optional(),
+	spentKopecks: z.union([z.number(), z.string()]).nullable().optional(),
+});
+
+const marketingAttributionPayloadSchema = z.object({
+	selfBookingChannels: z.array(selfBookingChannelDtoSchema).optional(),
+	telephonyAdminFunnel: z.record(z.string(), z.unknown()).optional(),
+	summary: z
+		.object({
+			onlineSharePercent: z.number().optional(),
+			adminSharePercent: z.number().optional(),
+		})
+		.optional(),
+});
+
+export type MarketingAttributionPayload = z.infer<typeof marketingAttributionPayloadSchema>;
+
+const cohortSegmentItemSchema = z.object({
+	id: z.string(),
+	name: z.string(),
+	count: z.number(),
+	description: z.string(),
+	revenueKopecks: z.number().optional(),
+});
+
+const marketingCohortSegmentsPayloadSchema = z.object({
+	segments: z.array(cohortSegmentItemSchema).optional(),
+	rfm: z
+		.object({
+			vipCount: z.number().optional(),
+			loyalCount: z.number().optional(),
+			sleepingCount: z.number().optional(),
+		})
+		.optional(),
+});
+
+export type MarketingCohortSegmentsPayload = z.infer<typeof marketingCohortSegmentsPayloadSchema>;
+
 function isMarketingPromo(value: unknown): value is MarketingPromo {
 	return (
 		isPlainRecord(value) &&
@@ -362,4 +410,44 @@ export async function saveMarketingRomiCampaignsApi(
 		const msg = await readApiErrorMessage(res, `HTTP ${res.status}`);
 		throw new HttpResponseError(msg, res.status);
 	}
+}
+
+export async function fetchMarketingAttributionApi(
+	period?: string,
+	options?: MarketingRequestOptions,
+): Promise<MarketingAttributionPayload> {
+	const qs = period ? `?period=${encodeURIComponent(period)}` : "";
+	const res = await fetch(apiPath(`/api/marketing/attribution${qs}`), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `HTTP ${res.status}`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		marketingAttributionPayloadSchema,
+		"Ошибка чтения статистики атрибуции",
+	);
+}
+
+export async function fetchMarketingCohortSegmentsApi(
+	options?: MarketingRequestOptions,
+): Promise<MarketingCohortSegmentsPayload> {
+	const res = await fetch(apiPath("/api/marketing/cohort-segments"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `HTTP ${res.status}`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		marketingCohortSegmentsPayloadSchema,
+		"Ошибка чтения сегментов базы",
+	);
 }

@@ -10,6 +10,7 @@ import { MarketingPromoCard } from "./MarketingPromoCard";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
 import { DenteInput } from "../ui/DenteInput";
+import { DenteSelect } from "../ui/DenteSelect";
 import { DenteEmptyState } from "../ui/DenteEmptyState";
 
 export interface MarketingPromosListProps {
@@ -42,7 +43,7 @@ export const MarketingPromosList: React.FC<MarketingPromosListProps> = ({
 
 	return (
 		<div className="marketing-promos-col" data-testid="marketing-promos-list">
-			<div className="marketing-col-header flex items-center justify-between gap-2">
+			<div className="marketing-col-header hidden sm:flex items-center justify-between gap-2">
 				<DenteSegmented
 					size="sm"
 					value={activeTab}
@@ -78,14 +79,31 @@ export const MarketingPromosList: React.FC<MarketingPromosListProps> = ({
 				</DenteButton>
 			</div>
 
-			<DenteInput
-				value={searchQuery}
-				onChange={(e) => setSearchQuery(e.target.value)}
-				onClear={searchQuery ? () => setSearchQuery("") : undefined}
-				placeholder="Поиск по названию или промокоду…"
-				leftIcon={<Search className="w-4 h-4" />}
-				data-testid="marketing-promos-search"
-			/>
+			<div className="flex items-center gap-1.5 w-full min-w-0">
+				<div className="flex-1 min-w-0">
+					<DenteInput
+						value={searchQuery}
+						onChange={(e) => setSearchQuery(e.target.value)}
+						onClear={searchQuery ? () => setSearchQuery("") : undefined}
+						placeholder="Поиск по названию или промокоду…"
+						leftIcon={<Search className="w-4 h-4" />}
+						data-testid="marketing-promos-search"
+					/>
+				</div>
+				<div className="w-[144px] shrink-0 sm:hidden">
+					<DenteSelect
+						ariaLabel="Статус акций"
+						value={activeTab}
+						onChange={(val) => {
+							if (val === "active" || val === "archived") setActiveTab(val);
+						}}
+						options={[
+							{ value: "active", label: `Активные (${activeCount})` },
+							{ value: "archived", label: `Архив (${archivedCount})` },
+						]}
+					/>
+				</div>
+			</div>
 
 			<div className="marketing-promos-scroll">
 				{filteredPromos.length === 0 ? (

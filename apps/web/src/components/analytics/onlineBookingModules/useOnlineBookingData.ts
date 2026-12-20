@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Kopecks } from "@dental/shared";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchMarketingAttributionApi } from "../../../services/marketingApi";
 import {
 	computeOnlineComparison,
 	computeOnlineSummary,
@@ -17,16 +17,16 @@ import type {
 
 export interface SelfBookingChannelDto {
 	readonly key: string;
-	readonly nameRu?: string | null;
-	readonly categoryRu?: string | null;
-	readonly viewsCount?: number | string | null;
-	readonly slotSelectedCount?: number | string | null;
-	readonly bookingsCount?: number | string | null;
-	readonly attendedCount?: number | string | null;
-	readonly noShowCount?: number | string | null;
-	readonly paidPatientsCount?: number | string | null;
-	readonly revenueKopecks?: number | string | null;
-	readonly spentKopecks?: number | string | null;
+	readonly nameRu?: string | null | undefined;
+	readonly categoryRu?: string | null | undefined;
+	readonly viewsCount?: number | string | null | undefined;
+	readonly slotSelectedCount?: number | string | null | undefined;
+	readonly bookingsCount?: number | string | null | undefined;
+	readonly attendedCount?: number | string | null | undefined;
+	readonly noShowCount?: number | string | null | undefined;
+	readonly paidPatientsCount?: number | string | null | undefined;
+	readonly revenueKopecks?: number | string | null | undefined;
+	readonly spentKopecks?: number | string | null | undefined;
 }
 
 function mapIconType(key: string): SelfBookingChannelMetric["iconType"] {
@@ -38,8 +38,16 @@ function mapIconType(key: string): SelfBookingChannelMetric["iconType"] {
 	return "wa";
 }
 
-export function useOnlineBookingData() {
-	const [period, setPeriod] = useState<OnlineBookingPeriod>("30d");
+export function useOnlineBookingData(
+	externalPeriod?: OnlineBookingPeriod,
+	onExternalPeriodChange?: (p: OnlineBookingPeriod) => void,
+) {
+	const [internalPeriod, setInternalPeriod] = useState<OnlineBookingPeriod>("30d");
+	const period = externalPeriod ?? internalPeriod;
+	const setPeriod = (next: OnlineBookingPeriod) => {
+		setInternalPeriod(next);
+		onExternalPeriodChange?.(next);
+	};
 	const [selectedChannelKey, setSelectedChannelKey] = useState<string>("all");
 	const [activeTab, setActiveTab] = useState<
 		"self_booking" | "admin_comparison" | "funnel"
@@ -59,25 +67,9 @@ export function useOnlineBookingData() {
 			try {
 				setLoading(true);
 				setError(null);
-				const res = await fetch(
-					`/api/marketing/attribution?period=${encodeURIComponent(period)}`,
-					{
-						headers: denteClinicalReadHeaders(),
-						signal: controller.signal,
-					},
-				);
-				if (!res.ok) {
-					if (isMounted) {
-						setChannels(DEFAULT_ONLINE_CHANNELS);
-						setAdminFunnel(DEFAULT_ADMIN_PHONE_FUNNEL);
-						setError(`Не удалось загрузить атрибуцию (HTTP ${res.status})`);
-					}
-					return;
-				}
-				const data = (await res.json()) as {
-					selfBookingChannels?: SelfBookingChannelDto[];
-					telephonyAdminFunnel?: Record<string, unknown>;
-				};
+				const data = await fetchMarketingAttributionApi(period, {
+					signal: controller.signal,
+				});
 				if (isMounted && Array.isArray(data.selfBookingChannels)) {
 					const mapped = data.selfBookingChannels.map((c: SelfBookingChannelDto) => ({
 						key: c.key,

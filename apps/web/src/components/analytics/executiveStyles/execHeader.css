@@ -27,16 +27,16 @@
 		background: transparent;
 		border-radius: 10px;
 	}
-	.executive-period-chips .secondary-button.active {
-		background: var(--paper) !important;
-		color: var(--ink) !important;
-		border: 1px solid var(--line) !important;
+	.executive-canonical-toolbar .executive-period-chips .secondary-button.active {
+		background: var(--paper);
+		color: var(--ink);
+		border: 1px solid var(--line);
 		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 	}
-	:is([data-theme="dark"], [data-theme="night"], .dark) .executive-period-chips .secondary-button.active {
-		background: var(--paper-strong) !important;
-		color: var(--ink) !important;
-		border-color: var(--line) !important;
+	:is([data-theme="dark"], [data-theme="night"], .dark) .executive-canonical-toolbar .executive-period-chips .secondary-button.active {
+		background: var(--paper-strong);
+		color: var(--ink);
+		border-color: var(--line);
 	}
 	.executive-toolbar-actions {
 		display: none;

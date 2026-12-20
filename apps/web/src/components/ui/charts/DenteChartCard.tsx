@@ -301,16 +301,25 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 						) : null}
 						{hasSmoothControl ? (
 							<DenteButton
-								variant="ghost"
+								variant="secondary"
 								size="sm"
-								aria-pressed={smooth}
+								role="switch"
+								aria-checked={smooth}
 								onClick={() => onSmoothChange(!smooth)}
-								className={`max-md:min-h-[44px] border ${
+								className={`max-md:min-h-[44px] gap-2 ${
 									smooth
-										? "border-[var(--primary)]/50 bg-[var(--primary)]/10 text-[var(--primary)]"
-										: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+										: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 							>
+								<span
+									aria-hidden="true"
+									className={`inline-flex items-center w-7 h-4 rounded-full p-0.5 transition-colors shrink-0 ${
+										smooth ? "bg-[var(--primary)] justify-end" : "bg-[var(--line)] justify-start"
+									}`}
+								>
+									<span className="w-3 h-3 rounded-full bg-[var(--paper-strong)] shadow-xs" />
+								</span>
 								<span>Сгладить</span>
 							</DenteButton>
 						) : null}

@@ -20,13 +20,14 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 	const totalRevKop = summary.totalRevenueKopecks ?? rublesToKopecks(summary.totalRevenueRub || 0);
 	const cacKop = rublesToKopecks(summary.cacRub || 0);
 	const cplKop = rublesToKopecks(summary.cplRub || 0);
+	const hasRomiData = summary.totalMarketingSpendRub > 0 || totalRevKop > 0;
 
 	return (
 		<div className="marketing-section-card" data-testid="marketing-roi-section">
 			<div className="marketing-section-card-header">
 				<h2 className="marketing-section-title">
 					<TrendingUp size={16} className="text-[var(--primary)]" />
-					<span>Окупаемость рекламы (ROMI)</span>
+					<span>Окупаемость рекламы</span>
 				</h2>
 				<span className="marketing-section-badge">Эффективность рекламы</span>
 			</div>
@@ -34,10 +35,14 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 			<div className="marketing-romi-hero">
 				<div className="marketing-romi-main">
 					<span className="marketing-romi-val">
-						{summary.romiPercent > 0 ? `+${summary.romiPercent}%` : `${summary.romiPercent}%`}
+						{!hasRomiData
+							? "—"
+							: summary.romiPercent > 0
+								? `+${summary.romiPercent}%`
+								: `${summary.romiPercent}%`}
 					</span>
 					<span className="marketing-romi-label">
-						Итоговая рентабельность инвестиций в маркетинг
+						Итоговая отдача на рекламный бюджет
 					</span>
 				</div>
 				<div className="text-right">
@@ -53,19 +58,27 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 			<div className="marketing-romi-details">
 				<div className="marketing-romi-detail-box">
 					<span className="marketing-romi-detail-val">
-						<DenteMoney kopecks={cacKop} size="sm" align="left" />
+						{summary.showUpLeads > 0 && cacKop > 0 ? (
+							<DenteMoney kopecks={cacKop} size="sm" align="left" />
+						) : (
+							<span className="font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+						)}
 					</span>
 					<span className="marketing-romi-detail-lbl">
-						CAC (Стоимость привлечения пациента)
+						Стоимость привлечения пациента
 					</span>
 				</div>
 
 				<div className="marketing-romi-detail-box">
 					<span className="marketing-romi-detail-val">
-						<DenteMoney kopecks={cplKop} size="sm" align="left" />
+						{summary.totalLeads > 0 && cplKop > 0 ? (
+							<DenteMoney kopecks={cplKop} size="sm" align="left" />
+						) : (
+							<span className="font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+						)}
 					</span>
 					<span className="marketing-romi-detail-lbl">
-						CPL (Стоимость входящей заявки)
+						Стоимость входящей заявки
 					</span>
 				</div>
 			</div>
@@ -74,7 +87,7 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 				<div className="marketing-best-channel-box flex items-center gap-2 flex-wrap sm:flex-nowrap">
 					<Flame size={15} className="shrink-0 text-amber-500" />
 					<span className="text-xs leading-normal">
-						Лидер по окупаемости: <strong>{topChannel.channelLabel}</strong> ({topChannel.romiPercent}% ROMI)
+						Лидер по окупаемости: <strong>{topChannel.channelLabel}</strong> ({topChannel.romiPercent}% окупаемости)
 					</span>
 				</div>
 			)}

@@ -7,8 +7,12 @@ import { LostPatientsPanel } from "../../components/analytics/LostPatientsPanel"
 import { MarketingAttributionDashboard } from "../../components/analytics/MarketingAttributionDashboard";
 import { FreedSlotsPanel } from "../../components/schedule/FreedSlotsPanel";
 import { emitClinicEvent, navigateToStudio } from "../../lib/clinicEventBus";
+import { buildClinicHashUrl } from "../../router/routeResolver";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
+import { useSettingsStore } from "../../store/settingsStore";
+import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
+import { resolveAnalyticsHeaderVisibility } from "./AnalyticsHeaderBar";
 import type { AnalyticsSubDashboardsProps } from "./types";
 import { mapDateRangeToExecutivePeriod, mapPeriodToDateRange } from "../../components/analytics/periodMapping";
 
@@ -26,12 +30,30 @@ export function AnalyticsSubDashboards({
 	isFinancialAnalyticsOpen,
 	setIsFinancialAnalyticsOpen,
 }: AnalyticsSubDashboardsProps) {
+	const { hasLeadsKanban, hasMarketingModule, hasMultipleChairs } = useWorkspaceProfile();
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const { showPnl } = resolveAnalyticsHeaderVisibility({
+		clinicMode,
+		selectedWorkspaceRole,
+		hasLeadsKanban,
+		hasMarketingModule,
+		hasMultipleChairs,
+	});
+
 	return (
 		<>
 			{(analyticsSection === "executive" || analyticsSection === "clinic" || analyticsSection === "operational" || analyticsSection === "reports") && (
 				<ExecutiveDashboard
 					hideHeaderToolbar={false}
-					initialTab={analyticsSection === "operational" ? "chairs" : (analyticsSection === "reports" ? "financial" : undefined)}
+					workspaceRole={selectedWorkspaceRole}
+					initialTab={
+						analyticsSection === "operational"
+							? "chairs"
+							: analyticsSection === "reports"
+								? (showPnl ? "financial" : "chairs")
+								: undefined
+					}
 					period={mapDateRangeToExecutivePeriod(dateRange)}
 					onPeriodChange={(p) => {
 						// R30 MC-7: обратный маппинг знает custom → «Всё время», сегменты синхронны
@@ -40,7 +62,7 @@ export function AnalyticsSubDashboards({
 
 					onNavigateToSection={(s) => {
 						if (s === "financial_analytics") {
-							setIsFinancialAnalyticsOpen(true);
+							if (showPnl) setIsFinancialAnalyticsOpen(true);
 						} else if (
 							s === "executive" ||
 							s === "reports" ||
@@ -54,7 +76,9 @@ export function AnalyticsSubDashboards({
 							setAnalyticsSection(s);
 						}
 					}}
-					onOpenFinancialAnalytics={() => setIsFinancialAnalyticsOpen(true)}
+					onOpenFinancialAnalytics={() => {
+						if (showPnl) setIsFinancialAnalyticsOpen(true);
+					}}
 				/>
 			)}
 
@@ -69,10 +93,16 @@ export function AnalyticsSubDashboards({
 					onOpenPatientCard={(patientId) => {
 						usePatientStore.getState().setSelectedPatientId(patientId);
 						useAppStore.getState().setCurrentView("patients");
+						if (typeof window !== "undefined") {
+							window.location.hash = buildClinicHashUrl({ view: "patients", entityId: patientId });
+						}
 					}}
 					onOpenPatientPlan={(patientId, planId) => {
 						usePatientStore.getState().setSelectedPatientId(patientId);
 						useAppStore.getState().setCurrentView("pipeline");
+						if (typeof window !== "undefined") {
+							window.location.hash = buildClinicHashUrl({ view: "treatment_plans", entityId: patientId });
+						}
 						emitClinicEvent("workspace:navigate", {
 							view: "treatment_plans",
 							entityId: planId,
@@ -113,7 +143,7 @@ export function AnalyticsSubDashboards({
 				<FreedSlotsPanel />
 			)}
 
-			{isFinancialAnalyticsOpen && (
+			{showPnl && isFinancialAnalyticsOpen && (
 				<Suspense fallback={null}>
 					<ManagerialPnlDashboardModal
 						isOpen={isFinancialAnalyticsOpen}

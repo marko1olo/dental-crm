@@ -23,13 +23,18 @@ import "./MarketingDashboardView.css";
 export type { MarketingDashboardViewProps };
 
 export function MarketingDashboardView({
-	clinicName = "Стоматология ДЕНТЕ",
+	clinicName = "Клиника",
 	onNavigateToRecalls,
 	embedded = false,
+	initialChannelKey = null,
+	onClearFocusedChannel,
 }: MarketingDashboardViewProps) {
 	const {
 		period,
 		setPeriod,
+		selectedChannelKey,
+		setSelectedChannelKey,
+		selectedChannelLabel,
 		summary,
 		channels,
 		stages,
@@ -37,13 +42,14 @@ export function MarketingDashboardView({
 		topChannel,
 		handleExportCsv,
 		leads,
+		funnelLeads,
 		isFullAnalyticsOpen,
 		setIsFullAnalyticsOpen,
 		isLeakDetectorOpen,
 		setIsLeakDetectorOpen,
 		isNewPromoModalOpen,
 		setIsNewPromoModalOpen,
-	} = useMarketingDashboardData();
+	} = useMarketingDashboardData(initialChannelKey);
 
 	return (
 		<section
@@ -63,11 +69,23 @@ export function MarketingDashboardView({
 
 			<div className="marketing-dashboard-grid">
 				<div className="marketing-col">
-					<MarketingChannelAttributionTable channels={channels} />
+					<MarketingChannelAttributionTable
+						channels={channels}
+						selectedChannelKey={selectedChannelKey}
+						onSelectChannel={(key) => {
+							setSelectedChannelKey((prev) => (prev === key ? null : key));
+							setIsFullAnalyticsOpen(true);
+						}}
+					/>
 					<MarketingFunnelStagesChart
 						stages={stages}
 						intakeSplit={intakeSplit}
 						onOpenDetailedAudit={() => setIsFullAnalyticsOpen(true)}
+						selectedChannelLabel={selectedChannelLabel}
+						onResetChannelFilter={() => {
+							setSelectedChannelKey(null);
+							onClearFocusedChannel?.();
+						}}
 					/>
 				</div>
 
@@ -80,7 +98,7 @@ export function MarketingDashboardView({
 			</div>
 
 			<MarketingDashboardModals
-				leads={leads}
+				leads={selectedChannelKey ? funnelLeads : leads}
 				isFullAnalyticsOpen={isFullAnalyticsOpen}
 				onCloseFullAnalytics={() => setIsFullAnalyticsOpen(false)}
 				isLeakDetectorOpen={isLeakDetectorOpen}

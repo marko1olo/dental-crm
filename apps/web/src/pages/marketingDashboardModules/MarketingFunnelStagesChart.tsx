@@ -7,7 +7,7 @@
  */
 
 import React, { useMemo } from "react";
-import { BarChart3, ChevronRight, Globe, Users } from "lucide-react";
+import { BarChart3, ChevronRight, Globe, RotateCcw, Users } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { DenteFunnelChart, type FunnelStageItem } from "../../components/ui/charts";
 import type { MarketingFunnelStagesChartProps } from "./marketingDashboardTypes";
@@ -16,6 +16,8 @@ export function MarketingFunnelStagesChart({
 	stages,
 	intakeSplit,
 	onOpenDetailedAudit,
+	selectedChannelLabel,
+	onResetChannelFilter,
 }: MarketingFunnelStagesChartProps) {
 	// Каноническая воронка клиники (Мандат 8n, 8x): Лид -> Запись -> Визит -> План -> Оплата
 	const canonicalKeys = new Set(["new", "consult_booked", "showed_up", "treatment_plan_accepted", "paid"]);
@@ -37,18 +39,34 @@ export function MarketingFunnelStagesChart({
 			<div className="marketing-section-card-header">
 				<h2 className="marketing-section-title">
 					<BarChart3 size={16} className="text-[var(--primary)]" />
-					<span>Конверсионная воронка (CR)</span>
+					<span>
+						{selectedChannelLabel
+							? `Воронка канала: ${selectedChannelLabel}`
+							: "Конверсионная воронка (CR)"}
+					</span>
 				</h2>
-				<DenteButton
-					variant="ghost"
-					size="sm"
-					className="marketing-modal-link text-[var(--primary)]"
-					onClick={onOpenDetailedAudit}
-					data-testid="open-funnel-modal-link"
-					rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
-				>
-					Подробный аудит
-				</DenteButton>
+				<div className="flex items-center gap-1.5">
+					{selectedChannelLabel && onResetChannelFilter && (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={onResetChannelFilter}
+							leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
+						>
+							Все каналы
+						</DenteButton>
+					)}
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="marketing-modal-link text-[var(--primary)]"
+						onClick={onOpenDetailedAudit}
+						data-testid="open-funnel-modal-link"
+						rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
+					>
+						Подробный аудит
+					</DenteButton>
+				</div>
 			</div>
 
 			<DenteFunnelChart

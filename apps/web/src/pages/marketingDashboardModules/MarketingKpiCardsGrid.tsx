@@ -22,6 +22,7 @@ export function MarketingKpiCardsGrid({ summary }: MarketingKpiCardsGridProps) {
 	const spendKop = rublesToKopecks(summary.totalMarketingSpendRub || 0);
 	const cplKop = rublesToKopecks(summary.cplRub || 0);
 	const revKop = summary.totalRevenueKopecks ?? rublesToKopecks(summary.totalRevenueRub || 0);
+	const hasRomiBase = spendKop > 0 || revKop > 0;
 
 	return (
 		<div className="marketing-dashboard-kpis">
@@ -32,11 +33,15 @@ export function MarketingKpiCardsGrid({ summary }: MarketingKpiCardsGridProps) {
 					<Sliders size={16} className="marketing-kpi-icon" />
 				</div>
 				<div className="marketing-kpi-value">
-					<DenteMoney kopecks={spendKop} size="md" align="left" className="!text-xl !font-bold" />
+					<DenteMoney kopecks={spendKop} size="md" align="left" className="text-xl font-bold" />
 				</div>
 				<div className="marketing-kpi-sub flex items-center gap-1 flex-wrap">
-					<span>CPL:</span>
-					<strong><DenteMoney kopecks={cplKop} size="xs" align="left" /> / лид</strong>
+					<span>Стоимость лида:</span>
+					{summary.totalLeads > 0 && spendKop > 0 ? (
+						<strong><DenteMoney kopecks={cplKop} size="xs" align="left" /> / лид</strong>
+					) : (
+						<strong className="font-mono tabular-nums">—</strong>
+					)}
 				</div>
 			</div>
 
@@ -69,14 +74,18 @@ export function MarketingKpiCardsGrid({ summary }: MarketingKpiCardsGridProps) {
 				</div>
 			</div>
 
-			{/* KPI 4: ROMI & Revenue */}
+			{/* KPI 4: Окупаемость рекламы & Выручка */}
 			<div className="marketing-kpi-card" data-testid="kpi-romi-revenue">
 				<div className="marketing-kpi-top">
-					<span className="marketing-kpi-label">Окупаемость ROMI</span>
+					<span className="marketing-kpi-label">Окупаемость рекламы</span>
 					<TrendingUp size={16} className="marketing-kpi-icon" />
 				</div>
 				<div className="marketing-kpi-value">
-					{summary.romiPercent > 0 ? `+${summary.romiPercent}%` : `${summary.romiPercent}%`}
+					{!hasRomiBase
+						? "—"
+						: summary.romiPercent > 0
+							? `+${summary.romiPercent}%`
+							: `${summary.romiPercent}%`}
 				</div>
 				<div className="marketing-kpi-sub flex items-center gap-1 flex-wrap">
 					<span>Выручка:</span>

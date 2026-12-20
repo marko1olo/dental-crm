@@ -4,6 +4,7 @@ import { formatPhoneNumber } from "../../utils/inputSanitation";
 import { classifyChurnRisk } from "./analyticsWidgetData.js";
 import { LostPatientActionsMenu } from "./lostPatientsModules/LostPatientActionsMenu";
 import type { LostPatientRow } from "./lostPatientsModules/lostPatientTypes";
+import { DenteButton } from "../ui/DenteButton";
 import "./styles/analyticsStudio.css";
 
 export interface LostPatientCardProps {
@@ -45,11 +46,18 @@ export const LostPatientCard: React.FC<LostPatientCardProps> = ({
 		<div className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--teal)] transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
 			<div className="min-w-0 flex-1">
 				<div className="flex items-center gap-2 flex-wrap">
-					<span className="font-semibold text-[var(--ink)] text-sm">
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						multiline
+						onClick={() => onOpenCard(patient.id)}
+						className="justify-start text-left font-semibold text-[var(--ink)] hover:text-[var(--primary)] text-sm px-1.5 -mx-1.5 py-1 underline-offset-2 hover:underline"
+						title="Открыть медицинскую карту пациента"
+					>
 						{patient?.patientName && patient.patientName !== "Пациент"
 							? patient.patientName
 							: (patient?.patientName || "Пациент")}
-					</span>
+					</DenteButton>
 					<span className={`px-2 py-0.5 rounded border text-xs font-medium ${badgeClass}`}>
 						{risk.bandLabel}
 					</span>
