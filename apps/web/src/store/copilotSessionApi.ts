@@ -10,10 +10,11 @@ import { generateUuidV7 } from "@dental/shared";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	hasClinicalAuthToken,
 } from "../lib/denteRequestHeaders";
 import { resolveApiOrigin, resolveApiUrl } from "../lib/resolveApiUrl";
 import { showToast } from "../components/GlobalToast";
-import { logger } from "../utils/logger";
+import { clientLogger, logger } from "../utils/logger";
 import type { CopilotThread, AiMemoryFact } from "./copilotStore";
 
 export function generateSessionUuid(): string {
@@ -52,6 +53,7 @@ function unwrapEnvelope<T>(json: unknown): T {
 }
 
 export async function fetchRemoteSessions(params?: { patientId?: string; q?: string }): Promise<CopilotThread[] | null> {
+	if (!hasClinicalAuthToken()) return null;
 	try {
 		const url = new URL("/api/agent/sessions", resolveApiOrigin());
 		if (params?.patientId) url.searchParams.set("patientId", params.patientId);
@@ -63,7 +65,10 @@ export async function fetchRemoteSessions(params?: { patientId?: string; q?: str
 			headers: getReadAuthHeaders(),
 		});
 
-		if (!res.ok) return null;
+		if (!res.ok) {
+			clientLogger.warn(`[copilotSessionApi] fetchRemoteSessions HTTP ${res.status}`);
+			return null;
+		}
 		const rawJson: unknown = await res.json();
 		const unwrapped = unwrapEnvelope<{ sessions?: unknown[] } | unknown[]>(rawJson);
 		const rootObj = rawJson as { sessions?: unknown[] } | null;
@@ -115,7 +120,7 @@ export async function createRemoteSession(payload: {
 	summary?: string;
 	title?: string;
 }): Promise<boolean> {
-	if (!isSessionUuid(payload.id)) return false;
+	if (!isSessionUuid(payload.id) || !hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl("/api/agent/sessions"), {
 			method: "POST",
@@ -141,7 +146,7 @@ export async function updateRemoteSession(id: string, patch: {
 	patientId?: string | null;
 	activeView?: string;
 }): Promise<boolean> {
-	if (!isSessionUuid(id)) return false;
+	if (!isSessionUuid(id) || !hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(id)}`), {
 			method: "PATCH",
@@ -163,7 +168,7 @@ export async function updateRemoteSession(id: string, patch: {
 }
 
 export async function deleteRemoteSession(id: string): Promise<boolean> {
-	if (!isSessionUuid(id)) return false;
+	if (!isSessionUuid(id) || !hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(id)}`), {
 			method: "DELETE",
@@ -184,14 +189,17 @@ export async function deleteRemoteSession(id: string): Promise<boolean> {
 }
 
 export async function fetchRemoteMessages(sessionId: string): Promise<unknown[] | null> {
-	if (!isSessionUuid(sessionId)) return null;
+	if (!isSessionUuid(sessionId) || !hasClinicalAuthToken()) return null;
 	try {
 		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(sessionId)}/messages`), {
 			method: "GET",
 			credentials: "include",
 			headers: getReadAuthHeaders(),
 		});
-		if (!res.ok) return null;
+		if (!res.ok) {
+			clientLogger.warn(`[copilotSessionApi] fetchRemoteMessages HTTP ${res.status}`);
+			return null;
+		}
 		const rawJson: unknown = await res.json();
 		const unwrapped = unwrapEnvelope<{ messages?: unknown[] } | unknown[]>(rawJson);
 		const rootObj = rawJson as { messages?: unknown[] } | null;
@@ -209,7 +217,7 @@ export async function appendRemoteMessage(sessionId: string, message: {
 	content: string;
 	toolCalls?: unknown[] | null;
 }): Promise<boolean> {
-	if (!isSessionUuid(sessionId)) return false;
+	if (!isSessionUuid(sessionId) || !hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(sessionId)}/messages`), {
 			method: "POST",
@@ -231,13 +239,17 @@ export async function appendRemoteMessage(sessionId: string, message: {
 }
 
 export async function fetchRemoteMemoryFacts(): Promise<AiMemoryFact[] | null> {
+	if (!hasClinicalAuthToken()) return null;
 	try {
 		const res = await fetch(resolveApiUrl("/api/agent/memory"), {
 			method: "GET",
 			credentials: "include",
 			headers: getReadAuthHeaders(),
 		});
-		if (!res.ok) return null;
+		if (!res.ok) {
+			clientLogger.warn(`[copilotSessionApi] fetchRemoteMemoryFacts HTTP ${res.status}`);
+			return null;
+		}
 		const rawJson: unknown = await res.json();
 		const unwrapped = unwrapEnvelope<{ memoryFacts?: AiMemoryFact[] } | AiMemoryFact[]>(rawJson);
 		const rootObj = rawJson as { memoryFacts?: AiMemoryFact[] } | null;
@@ -251,6 +263,7 @@ export async function fetchRemoteMemoryFacts(): Promise<AiMemoryFact[] | null> {
 }
 
 export async function saveRemoteMemoryFacts(memoryFacts: AiMemoryFact[]): Promise<boolean> {
+	if (!hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl("/api/agent/memory"), {
 			method: "PUT",
@@ -274,13 +287,17 @@ export async function saveRemoteMemoryFacts(memoryFacts: AiMemoryFact[]): Promis
 type CopilotSessionSettingsMap = { [key: string]: unknown };
 
 export async function fetchRemoteSettings(): Promise<Record<string, unknown> | null> {
+	if (!hasClinicalAuthToken()) return null;
 	try {
 		const res = await fetch(resolveApiUrl("/api/agent/settings"), {
 			method: "GET",
 			credentials: "include",
 			headers: getReadAuthHeaders(),
 		});
-		if (!res.ok) return null;
+		if (!res.ok) {
+			clientLogger.warn(`[copilotSessionApi] fetchRemoteSettings HTTP ${res.status}`);
+			return null;
+		}
 		const rawJson: unknown = await res.json();
 		const unwrapped = unwrapEnvelope<{ settings?: Record<string, unknown> }>(rawJson);
 		const rootObj = rawJson as { settings?: Record<string, unknown> } | null;
@@ -297,6 +314,7 @@ export async function fetchRemoteSettings(): Promise<Record<string, unknown> | n
 }
 
 export async function saveRemoteSettings(settings: Record<string, unknown>): Promise<boolean> {
+	if (!hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl("/api/agent/settings"), {
 			method: "PUT",
@@ -361,6 +379,7 @@ export async function executeRemoteAgentAction(payload: {
 }
 
 export async function fetchSpeechGatewayHealth(): Promise<Record<string, unknown> | null> {
+	if (!hasClinicalAuthToken()) return null;
 	try {
 		const res = await fetch(resolveApiUrl("/api/speech/gateway-health"), {
 			method: "GET",
@@ -369,12 +388,15 @@ export async function fetchSpeechGatewayHealth(): Promise<Record<string, unknown
 				Accept: "application/json",
 			}),
 		});
-		if (!res.ok) return null;
+		if (!res.ok) {
+			clientLogger.warn(`[copilotSessionApi] fetchSpeechGatewayHealth HTTP ${res.status}`);
+			return null;
+		}
 		const rawJson: unknown = await res.json();
 		const unwrapped = unwrapEnvelope<Record<string, unknown> | null>(rawJson);
 		return unwrapped && typeof unwrapped === "object" ? unwrapped : null;
 	} catch (err) {
-		logger.info("[copilotSessionApi] Speech gateway health check offline:", err);
+		clientLogger.warn("[copilotSessionApi] Speech gateway health check offline:", err);
 		return null;
 	}
 }

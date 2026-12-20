@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 import { loadPendingSpeechChunks, operatorWorkflowFailureMessage, responseErrorMessage } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { hasClinicalAuthToken } from "../../../lib/denteRequestHeaders";
 import { useAppStore } from "../../../store/appStore";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { useShallow } from "zustand/react/shallow";
@@ -31,6 +32,7 @@ export function useVisitSpeechGateway({ auth, setError, dashboard, activeOrganiz
 	}, [setError]);
 
 	const loadSpeechGatewayStatus = useCallback(async (options: { silent?: boolean } = {}): Promise<SpeechGatewayStatus | null> => {
+		if (!hasClinicalAuthToken()) return null;
 		try {
 			const res = await fetchWithHandling("/api/speech/status", { cache: "no-store", headers: auth.denteClinicalReadHeaders() });
 			if (!res.ok) throw new Error(await responseErrorMessage(res, "Состояние распознавания недоступно"));
@@ -41,6 +43,7 @@ export function useVisitSpeechGateway({ auth, setError, dashboard, activeOrganiz
 	}, [auth.denteClinicalReadHeaders, handleGatewayError, setSpeechGatewayStatus]);
 
 	const loadSpeechGatewayHealthReport = useCallback(async (options: { silent?: boolean } = {}) => {
+		if (!hasClinicalAuthToken()) return;
 		try {
 			const res = await fetchWithHandling("/api/speech/gateway-health", { cache: "no-store", headers: auth.denteClinicalReadHeaders() });
 			if (!res.ok) throw new Error(await responseErrorMessage(res, "Проверка распознавания недоступна"));
@@ -49,6 +52,7 @@ export function useVisitSpeechGateway({ auth, setError, dashboard, activeOrganiz
 	}, [auth.denteClinicalReadHeaders, handleGatewayError, setSpeechGatewayHealthReport]);
 
 	const loadSpeechProviderRuntimeStatuses = useCallback(async (options: { silent?: boolean } = {}) => {
+		if (!hasClinicalAuthToken()) return;
 		try {
 			const res = await fetchWithHandling("/api/speech/providers/runtime", { cache: "no-store", headers: auth.denteClinicalReadHeaders() });
 			if (!res.ok) throw new Error(await responseErrorMessage(res, "Провайдеры распознавания недоступны"));
@@ -57,6 +61,7 @@ export function useVisitSpeechGateway({ auth, setError, dashboard, activeOrganiz
 	}, [auth.denteClinicalReadHeaders, handleGatewayError, setSpeechProviderRuntimeStatuses]);
 
 	const loadSpeechRecordingStrategy = useCallback(async (options: { silent?: boolean } = {}) => {
+		if (!hasClinicalAuthToken()) return;
 		try {
 			const res = await fetchWithHandling("/api/speech/recording-strategy", {
 				method: "POST", headers: auth.denteClinicalReadHeaders({ "Content-Type": "application/json" }),
@@ -68,6 +73,7 @@ export function useVisitSpeechGateway({ auth, setError, dashboard, activeOrganiz
 	}, [auth.denteClinicalReadHeaders, handleGatewayError, isOnline, selectedSpecialty, setSpeechRecordingStrategy]);
 
 	const loadSpeechRecordingRecovery = useCallback(async (options: { silent?: boolean } = {}) => {
+		if (!hasClinicalAuthToken()) return;
 		try {
 			if (!dashboard?.activeVisit?.id || !dashboard?.activeVisit?.patientId) { setSpeechRecordingRecovery(null); return; }
 			const params = new URLSearchParams({ limit: "5", visitId: dashboard.activeVisit.id, patientId: dashboard.activeVisit.patientId });
@@ -78,6 +84,7 @@ export function useVisitSpeechGateway({ auth, setError, dashboard, activeOrganiz
 	}, [auth.denteClinicalReadHeaders, dashboard?.activeVisit?.id, dashboard?.activeVisit?.patientId, handleGatewayError, setSpeechRecordingRecovery]);
 
 	const refreshSpeechRuntime = useCallback(async (options: { silent?: boolean } = {}) => {
+		if (!hasClinicalAuthToken()) return;
 		await Promise.all([loadSpeechGatewayStatus(options), loadSpeechGatewayHealthReport(options), loadSpeechProviderRuntimeStatuses(options), loadSpeechRecordingStrategy(options), loadSpeechRecordingRecovery(options)]);
 	}, [loadSpeechGatewayStatus, loadSpeechGatewayHealthReport, loadSpeechProviderRuntimeStatuses, loadSpeechRecordingStrategy, loadSpeechRecordingRecovery]);
 

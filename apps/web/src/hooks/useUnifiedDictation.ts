@@ -24,8 +24,9 @@ import {
 	isOnDeviceSttRunnable,
 } from "../services/voice/onDeviceSttService";
 import { showToast } from "../components/GlobalToast";
+import { hasClinicalAuthToken } from "../lib/denteRequestHeaders";
 import { readDenteClinicToken, readDenteStaffToken } from "../lib/safeLocalStorage";
-import { logger } from "../utils/logger";
+import { clientLogger, logger } from "../utils/logger";
 
 function isSpeechProviderRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -134,55 +135,70 @@ export function useUnifiedDictation(
 		if (typeof window === "undefined" || typeof navigator === "undefined" || typeof fetch !== "function") {
 			return;
 		}
-		if (!readDenteStaffToken() && !readDenteClinicToken()) {
-			return;
-		}
 		let cancelled = false;
-		void Promise.all([fetchSpeechGatewayHealth(), fetchOnDeviceSttStatus()]).then(
-			([report, onDeviceRes]) => {
-				if (cancelled || !report) return;
-				const providers = Array.isArray(report.providers)
-					? report.providers.filter(isSpeechProviderRecord)
-					: [];
-				const gemini = providers.find((p) => String(p.providerId || "").includes("gemini"));
-				const whisper = providers.find(
-					(p) => String(p.providerId || "").includes("whisper") || String(p.providerId || "").includes("groq"),
-				);
-				const geminiReady = Boolean(gemini && (gemini.healthLevel === "ready" || gemini.safeToUseInVisit));
-				const whisperReady = Boolean(whisper && (whisper.healthLevel === "ready" || whisper.safeToUseInVisit));
-				const onDeviceReady = isOnDeviceSttRunnable(onDeviceRes.status);
-				const availableKeys = typeof report.totalAvailableKeys === "number" ? report.totalAvailableKeys : 0;
-				const serverEnabled = report.serverTranscriptionEnabled !== false;
-				const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
-				const cloudReady = isOnline && serverEnabled && (geminiReady || whisperReady || availableKeys > 0);
-				const activeProviderLabel = cloudReady
-					? "Потоковая диктовка"
-					: onDeviceReady
-						? DICTATION_MODE_LABELS.on_device_stt
-						: DICTATION_MODE_LABELS.browser_speech;
-				const fallbackReason = cloudReady
-					? null
-					: onDeviceReady
-						? "Облачное распознавание недоступно — активен локальный голосовой модуль"
-						: isOnline
-							? "Облачные ключи не настроены; используется браузерная диктовка (требует интернет)"
-							: "Нет сети и не загружен локальный голосовой модуль";
-				setSpeechHealth({
-					checked: true,
-					cloudReady,
-					geminiReady,
-					whisperReady,
-					onDeviceReady,
-					activeProviderLabel,
-					fallbackReason,
+		let checkedToken = "";
+
+		const checkSpeechHealth = () => {
+			if (cancelled || !hasClinicalAuthToken()) return;
+			const currentToken = readDenteStaffToken() || readDenteClinicToken();
+			if (!currentToken || currentToken === checkedToken) return;
+			checkedToken = currentToken;
+			void Promise.all([fetchSpeechGatewayHealth(), fetchOnDeviceSttStatus()])
+				.then(([report, onDeviceRes]) => {
+					if (cancelled || !report) return;
+					const providers = Array.isArray(report.providers)
+						? report.providers.filter(isSpeechProviderRecord)
+						: [];
+					const gemini = providers.find((p) => String(p.providerId || "").includes("gemini"));
+					const whisper = providers.find(
+						(p) => String(p.providerId || "").includes("whisper") || String(p.providerId || "").includes("groq"),
+					);
+					const geminiReady = Boolean(gemini && (gemini.healthLevel === "ready" || gemini.safeToUseInVisit));
+					const whisperReady = Boolean(whisper && (whisper.healthLevel === "ready" || whisper.safeToUseInVisit));
+					const onDeviceReady = isOnDeviceSttRunnable(onDeviceRes.status);
+					const availableKeys = typeof report.totalAvailableKeys === "number" ? report.totalAvailableKeys : 0;
+					const serverEnabled = report.serverTranscriptionEnabled !== false;
+					const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
+					const cloudReady = isOnline && serverEnabled && (geminiReady || whisperReady || availableKeys > 0);
+					const activeProviderLabel = cloudReady
+						? "Потоковая диктовка"
+						: onDeviceReady
+							? DICTATION_MODE_LABELS.on_device_stt
+							: DICTATION_MODE_LABELS.browser_speech;
+					const fallbackReason = cloudReady
+						? null
+						: onDeviceReady
+							? "Облачное распознавание недоступно — активен локальный голосовой модуль"
+							: isOnline
+								? "Облачные ключи не настроены; используется браузерная диктовка (требует интернет)"
+								: "Нет сети и не загружен локальный голосовой модуль";
+					setSpeechHealth({
+						checked: true,
+						cloudReady,
+						geminiReady,
+						whisperReady,
+						onDeviceReady,
+						activeProviderLabel,
+						fallbackReason,
+					});
+					if (!cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
+						clientRef.current.setMode(onDeviceReady ? "on_device_stt" : "browser_speech");
+					}
+				})
+				.catch((err: unknown) => {
+					if (!cancelled) {
+						clientLogger.warn("[useUnifiedDictation] Speech gateway health check failed:", err);
+					}
 				});
-				if (!cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
-					clientRef.current.setMode(onDeviceReady ? "on_device_stt" : "browser_speech");
-				}
-			},
-		);
+		};
+
+		checkSpeechHealth();
+		window.addEventListener("dente:auth-updated", checkSpeechHealth);
+		window.addEventListener("storage", checkSpeechHealth);
 		return () => {
 			cancelled = true;
+			window.removeEventListener("dente:auth-updated", checkSpeechHealth);
+			window.removeEventListener("storage", checkSpeechHealth);
 		};
 	}, [options.preferredMode, options.autoFallback]);
 

@@ -4,7 +4,7 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders, denteClinicalReadHeaders, hasClinicalAuthToken } from "../../../lib/denteRequestHeaders";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { isPlainRecord } from "../../../utils/typeGuards";
@@ -177,13 +177,17 @@ export function parseChatMsgs(
 }
 
 export async function hydrateCopilotThreadMessages(sId: string): Promise<CopilotChatMessage[] | null> {
+  if (!hasClinicalAuthToken()) return null;
   try {
     const res = await fetch(`/api/agent/sessions/${encodeURIComponent(sId)}/messages`, {
       method: "GET",
       credentials: "include",
       headers: denteClinicalReadHeaders(),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      clientLogger.warn(`[CopilotStudioModal] Hydrate session HTTP ${res.status}`);
+      return null;
+    }
     const rawJson: unknown = await res.json();
     const unwrapped =
       rawJson && typeof rawJson === "object" && "data" in rawJson

@@ -136,6 +136,7 @@ export interface CopilotStoreState {
 	hydrateSessionsFromBackend: () => Promise<void>;
 	loadRemoteSettings: () => Promise<void>;
 	loadThreadMessages: (threadId: string) => Promise<CopilotMessage[]>;
+	resetSessionState: () => void;
 	addToolLog: (log: Omit<ToolExecutionLog, "id" | "timestamp">) => void;
 	setActiveDiff: (diff: ActiveDiff | null) => void;
 	applyActiveDiff: () => Promise<boolean>;

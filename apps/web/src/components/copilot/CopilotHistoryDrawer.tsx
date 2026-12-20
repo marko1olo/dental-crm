@@ -13,6 +13,7 @@ import { DenteButton, DenteInput, ResponsiveModalSurface } from "../ui/index.js"
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { fetchRemoteSessions } from "../../store/copilotSessionApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import { showToast } from "../GlobalToast";
 
 export interface CopilotHistoryDrawerProps {
@@ -88,10 +89,24 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 		const trimmed = searchQuery.trim();
 		if (!isOpen || isDemoShowcaseMode() || !trimmed) { setRemoteThreads([]); return; }
 		let active = true;
-		const timer = setTimeout(() => {
-			void fetchRemoteSessions({ q: trimmed }).then((res) => { if (active && Array.isArray(res)) setRemoteThreads(res); });
-		}, 250);
-		return () => { active = false; clearTimeout(timer); };
+		let timer: ReturnType<typeof setTimeout> | null = null;
+		const runSearch = () => {
+			if (!active || !hasClinicalAuthToken()) return;
+			if (timer) clearTimeout(timer);
+			timer = setTimeout(() => {
+				if (!active || !hasClinicalAuthToken()) return;
+				void fetchRemoteSessions({ q: trimmed }).then((res) => { if (active && Array.isArray(res)) setRemoteThreads(res); });
+			}, 250);
+		};
+		runSearch();
+		window.addEventListener("dente:auth-updated", runSearch);
+		window.addEventListener("storage", runSearch);
+		return () => {
+			active = false;
+			if (timer) clearTimeout(timer);
+			window.removeEventListener("dente:auth-updated", runSearch);
+			window.removeEventListener("storage", runSearch);
+		};
 	}, [isOpen, searchQuery]);
 
 	useOverlayEscapeStack({

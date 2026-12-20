@@ -272,7 +272,10 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		setActiveStaffUser(null);
 		setIsPrivacyShieldActive(false);
 		setIsSessionLocked(false);
-		if (typeof window !== "undefined") window.location.hash = "#/auth/login";
+		if (typeof window !== "undefined") {
+			window.dispatchEvent(new Event("dente:auth-updated"));
+			window.location.hash = "#/auth/login";
+		}
 	}, []);
 
 	const handleFullStaffLock = useCallback(() => {

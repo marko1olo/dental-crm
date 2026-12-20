@@ -9,11 +9,10 @@ import { create } from "zustand";
 import { logger } from "../utils/logger";
 import { showToast } from "../components/GlobalToast";
 import {
-	readDenteClinicToken,
-	readDenteStaffToken,
 	safeLocalStorageGetJson,
 	safeLocalStorageSetJson,
 } from "../lib/safeLocalStorage";
+import { hasClinicalAuthToken } from "../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { type ContextTelemetryData, PRODUCTION_TELEMETRY, SHOWCASE_TELEMETRY } from "../components/copilot/telemetry/telemetryTypes";
 import { SHOWCASE_MEMORY_FACTS, SHOWCASE_THREADS, SHOWCASE_TOOL_LOGS } from "./copilotShowcaseData";
@@ -79,6 +78,7 @@ import type {
 } from "./copilotStoreTypes";
 
 const initialState = getInitialCopilotState();
+let copilotAuthEpoch = 0;
 
 export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	settings: {
@@ -278,19 +278,24 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	},
 
 	hydrateSessionsFromBackend: async () => {
-		if (isDemoShowcaseMode()) return;
+		if (isDemoShowcaseMode() || !hasClinicalAuthToken()) return;
+		const reqEpoch = copilotAuthEpoch;
 		try {
 			const remoteFacts = await fetchRemoteMemoryFacts();
+			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
 			if (remoteFacts && Array.isArray(remoteFacts) && remoteFacts.length > 0) {
 				set({ memoryFacts: remoteFacts });
 				safeLocalStorageSetJson("dente_copilot_memory", remoteFacts);
 			}
 		} catch (err) {
-			logger.info("[copilotStore] Offline fallback for memory facts:", err);
+			logger.warn("[copilotStore] Offline fallback for memory facts:", err);
 		}
+		if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
 		await get().loadRemoteSettings();
+		if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
 		try {
 			const remote = await fetchRemoteSessions();
+			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
 			if (!remote || remote.length === 0) return;
 			set((state) => {
 				const existingMap = new Map(state.threads.map((t) => [t.id, t]));
@@ -307,14 +312,16 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 				return { threads: merged, activeThreadId: state.activeThreadId || (merged[0]?.id || "") };
 			});
 		} catch (err) {
-			logger.info("[copilotStore] Offline fallback for remote sessions:", err);
+			logger.warn("[copilotStore] Offline fallback for remote sessions:", err);
 		}
 	},
 
 	loadRemoteSettings: async () => {
-		if (isDemoShowcaseMode()) return;
+		if (isDemoShowcaseMode() || !hasClinicalAuthToken()) return;
+		const reqEpoch = copilotAuthEpoch;
 		try {
 			const remoteSettings = await fetchRemoteSettings();
+			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
 			if (remoteSettings && typeof remoteSettings === "object" && Object.keys(remoteSettings).length > 0) {
 				set((state) => {
 					const merged = { ...state.settings, ...remoteSettings };
@@ -331,16 +338,18 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 				});
 			}
 		} catch (err) {
-			logger.info("[copilotStore] Offline fallback for remote settings:", err);
+			logger.warn("[copilotStore] Offline fallback for remote settings:", err);
 		}
 	},
 
 	loadThreadMessages: async (threadId: string): Promise<CopilotMessage[]> => {
 		const cached = get().threadMessages[threadId];
 		if (cached && cached.length > 0) return cached;
-		if (isDemoShowcaseMode() || !isSessionUuid(threadId)) return [];
+		if (isDemoShowcaseMode() || !isSessionUuid(threadId) || !hasClinicalAuthToken()) return [];
+		const reqEpoch = copilotAuthEpoch;
 		try {
 			const remoteMsgs = await fetchRemoteMessages(threadId);
+			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return [];
 			if (remoteMsgs && remoteMsgs.length > 0) {
 				const parsed: CopilotMessage[] = (remoteMsgs as unknown[]).map((raw: unknown, idx: number): CopilotMessage => {
 					const m = (typeof raw === "object" && raw !== null ? raw : {}) as {
@@ -369,9 +378,24 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 				return parsed;
 			}
 		} catch (err) {
-			logger.info("[copilotStore] Offline fallback for thread messages:", err);
+			logger.warn("[copilotStore] Offline fallback for thread messages:", err);
 		}
 		return cached || [];
+	},
+
+	resetSessionState: () => {
+		copilotAuthEpoch += 1;
+		set({
+			memoryFacts: [],
+			threads: [],
+			activeThreadId: "",
+			threadMessages: {},
+			threadSearchQuery: "",
+			toolExecutionLogs: [],
+			activeDiff: null,
+			undoBatches: [],
+			unconfirmedDraft: null,
+		});
 	},
 
 	addToolLog: (log) => {
@@ -458,12 +482,21 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 
 if (typeof window !== "undefined") {
 	const syncAuthenticatedCopilot = () => {
-		if (!readDenteClinicToken() && !readDenteStaffToken()) return;
+		if (!hasClinicalAuthToken()) {
+			if (!isDemoShowcaseMode()) {
+				useCopilotStore.getState().resetSessionState();
+			}
+			return;
+		}
 		void useCopilotStore.getState().hydrateSessionsFromBackend();
-		void useCopilotStore.getState().loadRemoteSettings();
 	};
-	setTimeout(syncAuthenticatedCopilot, 50);
+	const initialSyncTimer = setTimeout(syncAuthenticatedCopilot, 50);
+	if (typeof initialSyncTimer === "object" && initialSyncTimer !== null && "unref" in initialSyncTimer) {
+		const unrefFn = Reflect.get(initialSyncTimer, "unref");
+		if (typeof unrefFn === "function") Reflect.apply(unrefFn, initialSyncTimer, []);
+	}
 	window.addEventListener("dente:auth-updated", syncAuthenticatedCopilot);
+	window.addEventListener("storage", syncAuthenticatedCopilot);
 	let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	window.addEventListener("resize", () => {
 		if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);

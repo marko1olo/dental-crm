@@ -22,7 +22,7 @@ import { CopilotSettingsTrustTab } from "./settings/CopilotSettingsTrustTab";
 import { CopilotSettingsPersonaTab } from "./settings/CopilotSettingsPersonaTab";
 import { CopilotSettingsVoicePrivacyTab, type VoiceGatewayUiStatus } from "./settings/CopilotSettingsVoicePrivacyTab";
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { denteClinicalReadHeaders, hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { DenteButton, DenteInput, DenteSegmented, DenteSelect, ResponsiveModalSurface } from "../ui/index.js";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
@@ -67,86 +67,106 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 
 	React.useEffect(() => {
 		if (!isOpen || typeof window === "undefined") return;
-		const controller = new AbortController();
-		setVoiceGatewayStatus("checking");
-		void fetch("/api/speech/gateway-health", {
-			method: "GET",
-			credentials: "include",
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-			signal: controller.signal,
-		})
-			.then(async (res) => {
-				if (controller.signal.aborted) return;
-				if (res.status === 429) {
-					setVoiceGatewayStatus("rate_limited");
-					return;
-				}
-				if (!res.ok) {
-					setVoiceGatewayStatus("unavailable");
-					return;
-				}
-				const raw: unknown = await res.json();
-				const payload = unwrapApiEnvelope(raw);
-				const rec = payload !== null && typeof payload === "object" ? payload : null;
-				const totalConfiguredKeys =
-					rec && "totalConfiguredKeys" in rec && typeof rec.totalConfiguredKeys === "number"
-						? rec.totalConfiguredKeys
-						: undefined;
-				const totalAvailableKeys =
-					rec && "totalAvailableKeys" in rec && typeof rec.totalAvailableKeys === "number"
-						? rec.totalAvailableKeys
-						: undefined;
-				const totalCoolingDownKeys =
-					rec && "totalCoolingDownKeys" in rec && typeof rec.totalCoolingDownKeys === "number"
-						? rec.totalCoolingDownKeys
-						: 0;
-				const serverTranscriptionEnabled =
-					rec && "serverTranscriptionEnabled" in rec && typeof rec.serverTranscriptionEnabled === "boolean"
-						? rec.serverTranscriptionEnabled
-						: undefined;
-				const geminiConfigured =
-					rec && "geminiConfigured" in rec ? rec.geminiConfigured : undefined;
-				const whisperAvailable =
-					rec && "whisperAvailable" in rec ? rec.whisperAvailable : undefined;
-				const configured =
-					rec && "configured" in rec ? rec.configured : undefined;
-				const okFlag =
-					rec && "ok" in rec ? rec.ok : undefined;
-				const healthy =
-					rec && "healthy" in rec ? rec.healthy : undefined;
+		let controller: AbortController | null = null;
+		let checkedToken = "";
 
-				if (typeof totalAvailableKeys === "number" && typeof totalConfiguredKeys === "number") {
-					if (totalConfiguredKeys === 0 && !serverTranscriptionEnabled) {
-						setVoiceGatewayStatus("unconfigured");
-					} else if (totalAvailableKeys === 0 && totalCoolingDownKeys > 0) {
-						setVoiceGatewayStatus("rate_limited");
-					} else if (totalAvailableKeys > 0) {
-						setVoiceGatewayStatus("ready");
-					} else {
-						setVoiceGatewayStatus("unconfigured");
-					}
-					return;
-				}
-
-				const hasCloudVoice =
-					geminiConfigured === true ||
-					whisperAvailable === true ||
-					configured === true ||
-					okFlag === true;
-				if (geminiConfigured === false && whisperAvailable !== true) {
-					setVoiceGatewayStatus("unconfigured");
-				} else if (healthy === false || !hasCloudVoice) {
-					setVoiceGatewayStatus("unavailable");
-				} else {
-					setVoiceGatewayStatus("ready");
-				}
+		const loadHealth = () => {
+			if (!hasClinicalAuthToken()) return;
+			const currentToken = denteClinicalReadHeaders().Authorization ?? "authed";
+			if (currentToken === checkedToken) return;
+			checkedToken = currentToken;
+			controller?.abort();
+			const activeController = new AbortController();
+			controller = activeController;
+			setVoiceGatewayStatus("checking");
+			void fetch("/api/speech/gateway-health", {
+				method: "GET",
+				credentials: "include",
+				headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+				signal: activeController.signal,
 			})
-			.catch((err: unknown) => {
-				if (controller.signal.aborted) return;
-				clientLogger.info("[CopilotSettingsModal] Voice gateway health unavailable:", err);
-				setVoiceGatewayStatus("unavailable");
-			});
-		return () => controller.abort();
+				.then(async (res) => {
+					if (activeController.signal.aborted) return;
+					if (res.status === 429) {
+						setVoiceGatewayStatus("rate_limited");
+						return;
+					}
+					if (!res.ok) {
+						clientLogger.warn(`[CopilotSettingsModal] Voice gateway health HTTP ${res.status}`);
+						setVoiceGatewayStatus("unavailable");
+						return;
+					}
+					const raw: unknown = await res.json();
+					const payload = unwrapApiEnvelope(raw);
+					const rec = payload !== null && typeof payload === "object" ? payload : null;
+					const totalConfiguredKeys =
+						rec && "totalConfiguredKeys" in rec && typeof rec.totalConfiguredKeys === "number"
+							? rec.totalConfiguredKeys
+							: undefined;
+					const totalAvailableKeys =
+						rec && "totalAvailableKeys" in rec && typeof rec.totalAvailableKeys === "number"
+							? rec.totalAvailableKeys
+							: undefined;
+					const totalCoolingDownKeys =
+						rec && "totalCoolingDownKeys" in rec && typeof rec.totalCoolingDownKeys === "number"
+							? rec.totalCoolingDownKeys
+							: 0;
+					const serverTranscriptionEnabled =
+						rec && "serverTranscriptionEnabled" in rec && typeof rec.serverTranscriptionEnabled === "boolean"
+							? rec.serverTranscriptionEnabled
+							: undefined;
+					const geminiConfigured =
+						rec && "geminiConfigured" in rec ? rec.geminiConfigured : undefined;
+					const whisperAvailable =
+						rec && "whisperAvailable" in rec ? rec.whisperAvailable : undefined;
+					const configured =
+						rec && "configured" in rec ? rec.configured : undefined;
+					const okFlag =
+						rec && "ok" in rec ? rec.ok : undefined;
+					const healthy =
+						rec && "healthy" in rec ? rec.healthy : undefined;
+
+					if (typeof totalAvailableKeys === "number" && typeof totalConfiguredKeys === "number") {
+						if (totalConfiguredKeys === 0 && !serverTranscriptionEnabled) {
+							setVoiceGatewayStatus("unconfigured");
+						} else if (totalAvailableKeys === 0 && totalCoolingDownKeys > 0) {
+							setVoiceGatewayStatus("rate_limited");
+						} else if (totalAvailableKeys > 0) {
+							setVoiceGatewayStatus("ready");
+						} else {
+							setVoiceGatewayStatus("unconfigured");
+						}
+						return;
+					}
+
+					const hasCloudVoice =
+						geminiConfigured === true ||
+						whisperAvailable === true ||
+						configured === true ||
+						okFlag === true;
+					if (geminiConfigured === false && whisperAvailable !== true) {
+						setVoiceGatewayStatus("unconfigured");
+					} else if (healthy === false || !hasCloudVoice) {
+						setVoiceGatewayStatus("unavailable");
+					} else {
+						setVoiceGatewayStatus("ready");
+					}
+				})
+				.catch((err: unknown) => {
+					if (activeController.signal.aborted) return;
+					clientLogger.warn("[CopilotSettingsModal] Voice gateway health unavailable:", err);
+					setVoiceGatewayStatus("unavailable");
+				});
+		};
+
+		loadHealth();
+		window.addEventListener("dente:auth-updated", loadHealth);
+		window.addEventListener("storage", loadHealth);
+		return () => {
+			controller?.abort();
+			window.removeEventListener("dente:auth-updated", loadHealth);
+			window.removeEventListener("storage", loadHealth);
+		};
 	}, [isOpen]);
 
 	React.useEffect(() => {

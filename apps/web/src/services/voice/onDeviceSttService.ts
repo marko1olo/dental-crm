@@ -13,10 +13,10 @@ import {
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
-	hasAuthenticatedSession,
+	hasClinicalAuthToken,
 } from "../../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../../lib/resolveApiUrl";
-import { logger } from "../../utils/logger";
+import { clientLogger } from "../logging/clientLogger";
 
 function unwrapEnvelope(json: unknown): unknown {
 	if (json && typeof json === "object" && "data" in json) {
@@ -31,7 +31,7 @@ export async function fetchOnDeviceSttStatus(): Promise<{
 	readonly status: OnDeviceSttStatusResponse | null;
 	readonly errorMessage: string | null;
 }> {
-	if (!hasAuthenticatedSession()) {
+	if (!hasClinicalAuthToken()) {
 		return {
 			ok: false,
 			status: null,
@@ -46,6 +46,7 @@ export async function fetchOnDeviceSttStatus(): Promise<{
 			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
 		});
 		if (!res.ok) {
+			clientLogger.warn(`[onDeviceSttService] on-device STT status HTTP ${res.status}`);
 			return {
 				ok: false,
 				status: null,
@@ -72,7 +73,7 @@ export async function fetchOnDeviceSttStatus(): Promise<{
 			errorMessage: null,
 		};
 	} catch (err: unknown) {
-		logger.warn("[onDeviceSttService] Failed to fetch on-device STT status:", err);
+		clientLogger.warn("[onDeviceSttService] Failed to fetch on-device STT status:", err);
 		return {
 			ok: false,
 			status: null,
@@ -89,7 +90,7 @@ export async function downloadOnDeviceSttModelClient(
 	readonly model: OnDeviceSttModelRuntimeState | null;
 	readonly errorMessage: string | null;
 }> {
-	if (!hasAuthenticatedSession()) {
+	if (!hasClinicalAuthToken()) {
 		return {
 			ok: false,
 			model: null,
@@ -130,7 +131,7 @@ export async function downloadOnDeviceSttModelClient(
 		}
 		return { ok: true, model: parsed.data, errorMessage: null };
 	} catch (err: unknown) {
-		logger.warn("[onDeviceSttService] Failed to download on-device STT model:", err);
+		clientLogger.warn("[onDeviceSttService] Failed to download on-device STT model:", err);
 		return {
 			ok: false,
 			model: null,
@@ -142,7 +143,7 @@ export async function downloadOnDeviceSttModelClient(
 export async function deleteOnDeviceSttModelClient(
 	modelId: string,
 ): Promise<{ readonly ok: boolean; readonly removed: boolean }> {
-	if (!hasAuthenticatedSession()) {
+	if (!hasClinicalAuthToken()) {
 		return { ok: false, removed: false };
 	}
 	try {
@@ -166,7 +167,7 @@ export async function deleteOnDeviceSttModelClient(
 		);
 		return { ok: true, removed };
 	} catch (err: unknown) {
-		logger.warn("[onDeviceSttService] Failed to delete on-device STT model:", err);
+		clientLogger.warn("[onDeviceSttService] Failed to delete on-device STT model:", err);
 		return { ok: false, removed: false };
 	}
 }

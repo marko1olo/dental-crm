@@ -18,6 +18,11 @@ import {
 	fetchRemoteSettings,
 } from "../../../store/copilotSessionApi";
 import { setRuntimeDemoMode } from "../../../lib/demoMode";
+import {
+	DENTE_STAFF_TOKEN_KEY,
+	resetInMemoryAuthTokens,
+	safeLocalStorageSetItem,
+} from "../../../lib/safeLocalStorage";
 import { CopilotSettingsModal } from "../CopilotSettingsModal";
 import { CopilotSettingsTrustTab, normalizeTrustLevel } from "../settings/CopilotSettingsTrustTab";
 import { CopilotSettingsModelRouting, MODERN_BYOK_MODELS, SERVER_MANAGED_TIERS } from "../settings/CopilotSettingsModelRouting";
@@ -190,6 +195,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 
 		try {
 			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-jwt-inquisition");
 			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 				const rawUrl = String(input);
 				const pathname = rawUrl.startsWith("http") ? new URL(rawUrl).pathname : rawUrl.split("?")[0]!;
@@ -236,6 +242,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 			await new Promise((r) => setTimeout(r, 10));
 			assert.ok(deletedIds.some((u) => u.includes(uuidA)), "clearThreads must DELETE remote UUID sessions");
 		} finally {
+			resetInMemoryAuthTokens();
 			globalThis.fetch = originalFetch;
 		}
 	});
@@ -262,6 +269,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 		const capturedActionBodies: Array<Record<string, unknown>> = [];
 		try {
 			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-jwt-inquisition");
 			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 				const rawUrl = String(input);
 				const pathname = rawUrl.startsWith("http") ? new URL(rawUrl).pathname : rawUrl.split("?")[0]!;
@@ -323,6 +331,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 			assert.equal(diffPassOk, true);
 			assert.equal(useCopilotStore.getState().activeDiff?.applied, true);
 		} finally {
+			resetInMemoryAuthTokens();
 			globalThis.fetch = originalFetch;
 		}
 	});
@@ -333,6 +342,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 		const uuidPin = "01945000-0000-7000-8000-000000000202";
 		try {
 			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-jwt-inquisition");
 			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 				const rawUrl = String(input);
 				const pathname = rawUrl.startsWith("http") ? new URL(rawUrl).pathname : rawUrl.split("?")[0]!;
@@ -409,6 +419,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 			await useCopilotStore.getState().hydrateSessionsFromBackend();
 			assert.equal(useCopilotStore.getState().threads[0]?.pinned, true);
 		} finally {
+			resetInMemoryAuthTokens();
 			globalThis.fetch = originalFetch;
 		}
 	});

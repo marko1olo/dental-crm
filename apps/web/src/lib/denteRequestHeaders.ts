@@ -83,6 +83,11 @@ export function hasAuthenticatedSession(): boolean {
 	);
 }
 
+/** Проверка наличия реального токена сотрудника или клиники (`staffToken || clinicToken`) без демо-подстановки */
+export function hasClinicalAuthToken(): boolean {
+	return Boolean(readDenteStaffToken() || readDenteClinicToken());
+}
+
 /** Совместимость для клинических мутаций (студия визиографа, ЭМК, диагностика) */
 export const denteClinicalMutationHeaders = getDenteAuthHeaders;
 

@@ -17,6 +17,7 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { denteQueryClient } from "../../lib/queryClient";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../lib/query/clinicQueryKeys";
+import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import { useSettingsStore } from "../../store/settingsStore";
 
 export interface DashboardLoaderLogicProps {
@@ -171,11 +172,13 @@ export function useDashboardLoaderLogic({
 				// обрабатывается прямо здесь (setAccessUnlockRequired выше) — именно
 				// этого добивались внешние .catch(), которые раньше не срабатывали.
 			}
-			void loadPersistenceHealthRef.current?.({
-				silent: true,
-				...(options.adminSecret !== undefined ? { adminSecret: options.adminSecret } : {}),
-			});
-			void refreshSpeechRuntimeRef.current?.({ silent: true });
+			if (hasClinicalAuthToken()) {
+				void loadPersistenceHealthRef.current?.({
+					silent: true,
+					...(options.adminSecret !== undefined ? { adminSecret: options.adminSecret } : {}),
+				});
+				void refreshSpeechRuntimeRef.current?.({ silent: true });
+			}
 		},
 		[
 			authRef,

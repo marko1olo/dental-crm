@@ -49,12 +49,13 @@ describe("AI Copilot & Voice Red Team Runtime Regressions", () => {
 			});
 		}) as typeof fetch;
 
-		// Case A: Node / jsdom with undefined window
+		// Case A: Node / jsdom with undefined window (with authenticated token)
 		Object.defineProperty(globalThis, "window", {
 			value: undefined,
 			configurable: true,
 			writable: true,
 		});
+		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-jwt-p02");
 
 		const sessionId = "01945000-0000-7000-8000-000000000011";
 		assert.equal(await createRemoteSession({ id: sessionId, title: "Осмотр 36" }), true);

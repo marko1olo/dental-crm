@@ -28,6 +28,7 @@ import {
 	downloadOnDeviceSttModelClient,
 	fetchOnDeviceSttStatus,
 } from "../../../../services/voice/onDeviceSttService";
+import { hasClinicalAuthToken } from "../../../../lib/denteRequestHeaders";
 
 export type OfflineVoicePackKey =
 	| "gigaam-v3-e2e-ctc-int8"
@@ -193,10 +194,12 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 	useEffect(() => {
 		if (initialPacks) return;
 		let cancelled = false;
+		let hydratedForToken = "";
 
-		const hydrateStatus = async (): Promise<void> => {
+		const hydrateStatus = async (forceDesktopCheck = false): Promise<void> => {
+			if (cancelled) return;
 			const bridge = getDesktopSttBridge();
-			if (bridge?.listPackages) {
+			if (forceDesktopCheck && bridge?.listPackages) {
 				try {
 					const desktopRes = await bridge.listPackages();
 					if (!cancelled && Array.isArray(desktopRes.packages)) {
@@ -227,6 +230,15 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 				}
 			}
 
+			if (!hasClinicalAuthToken()) {
+				hydratedForToken = "";
+				setPacks(DEFAULT_OFFLINE_VOICE_PACKS);
+				return;
+			}
+			const tokenMarker = "authenticated";
+			if (hydratedForToken === tokenMarker) return;
+			hydratedForToken = tokenMarker;
+
 			const apiRes = await fetchOnDeviceSttStatus();
 			if (!cancelled && apiRes.ok && apiRes.status) {
 				const readyIds = new Set(
@@ -244,9 +256,17 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 			}
 		};
 
-		void hydrateStatus();
+		const onAuthChange = () => {
+			void hydrateStatus(false);
+		};
+
+		void hydrateStatus(true);
+		window.addEventListener("dente:auth-updated", onAuthChange);
+		window.addEventListener("storage", onAuthChange);
 		return () => {
 			cancelled = true;
+			window.removeEventListener("dente:auth-updated", onAuthChange);
+			window.removeEventListener("storage", onAuthChange);
 		};
 	}, [initialPacks]);
 
