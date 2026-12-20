@@ -14,6 +14,7 @@ import { useFinanceModalsNavigation } from "./hooks/useFinanceModalsNavigation.j
 import { useFinanceCashShift } from "./hooks/useFinanceCashShift.js";
 import { useFinanceTransactionsData } from "./hooks/useFinanceTransactionsData.js";
 import { onClinicEvent } from "../../lib/clinicEventBus";
+import { navigateClinicHash, subscribeClinicHashRoute } from "../../router/hashRouteBus";
 import { useClinicDomainInvalidation } from "../../lib/query/index.js";
 
 export function clearPendingCheckoutStorage(
@@ -153,12 +154,16 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 				clientLogger.warn("[FinanceView] Ошибка парсинга pending checkout", err, { module: "Finance" });
 			}
 		};
-		syncPendingCheckout();
 		const unsubClinicEv_0 = onClinicEvent("pending-checkout:ready", () => { syncPendingCheckout(); });
-		window.addEventListener("hashchange", syncPendingCheckout);
+		const unsubRoute = subscribeClinicHashRoute(
+			() => {
+				syncPendingCheckout();
+			},
+			{ immediate: true },
+		);
 		return () => {
 			unsubClinicEv_0();
-			window.removeEventListener("hashchange", syncPendingCheckout);
+			unsubRoute();
 		};
 	}, [modals.setIsSplitPaymentOpen]);
 
@@ -385,9 +390,9 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 		isTimesheetT13Open: modals.isTimesheetT13Open,
 		loadDashboard: refreshFinanceDomains,
 		money,
-		onGoToDocuments: props.onGoToDocuments ?? (() => { window.location.hash = "documents"; }),
-		onGoToPrices: props.onGoToPrices ?? (() => { props.setSettingsTab?.("prices"); window.location.hash = "settings/prices"; }),
-		onGoToVisit: props.onGoToVisit ?? (() => { window.location.hash = "visit"; }),
+		onGoToDocuments: props.onGoToDocuments ?? (() => { navigateClinicHash({ view: "documents", preserveParams: true }); }),
+		onGoToPrices: props.onGoToPrices ?? (() => { props.setSettingsTab?.("prices"); navigateClinicHash({ view: "settings", subTab: "prices", preserveParams: true }); }),
+		onGoToVisit: props.onGoToVisit ?? (() => { navigateClinicHash({ view: "visit", preserveParams: true }); }),
 		onRecordPayment: handleRecordPayment,
 		paymentAmount: effectivePaymentAmount,
 		paymentFeedback: props.paymentFeedback ?? "",

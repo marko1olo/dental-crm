@@ -8,6 +8,7 @@ import {
 	resolveEffectivePatient,
 } from "../useFinanceView.js";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 
 export interface UseFinancePendingCheckoutAndPaymentParams {
 	readonly billingSummary: Dashboard["billingSummary"] | null;
@@ -75,12 +76,16 @@ export function useFinancePendingCheckoutAndPayment(params: UseFinancePendingChe
 				});
 			}
 		};
-		syncPendingCheckout();
 		const unsubClinicEv_0 = onClinicEvent("pending-checkout:ready", () => { syncPendingCheckout(); });
-		window.addEventListener("hashchange", syncPendingCheckout);
+		const unsubRoute = subscribeClinicHashRoute(
+			() => {
+				syncPendingCheckout();
+			},
+			{ immediate: true },
+		);
 		return () => {
 			unsubClinicEv_0();
-			window.removeEventListener("hashchange", syncPendingCheckout);
+			unsubRoute();
 		};
 	}, [onOpenSplitPayment]);
 

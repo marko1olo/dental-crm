@@ -4,7 +4,7 @@
  * Wave W69 / S2-01 — 6Г Behavioral Suite & Железный храповик единой маршрутизации:
  * (a) 100% согласованность `routeResolver.ts` <-> `routeUtils.ts` на канонических и алиас-маршрутах
  * (b) Поведенческие инварианты `hashRouteBus.ts` (1 ref-counted listener, 0 утечек, Back/Forward, query preservation)
- * (c) Монотонный храповик на сырые `window.addEventListener("hashchange", ...)` вне `apps/web/src/router/` (<= 13)
+ * (c) Монотонный храповик на сырые `window.addEventListener("hashchange", ...)` вне `apps/web/src/router/` (= 0)
  */
 
 import assert from "node:assert/strict";
@@ -195,7 +195,7 @@ function installMockBrowser(initialUrl = "http://127.0.0.1:5173/#shift"): MockBr
 	};
 }
 
-const MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER = 4;
+const MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER = 0;
 const MAX_RAW_ONHASHCHANGE_FILES_OUTSIDE_ROUTER = 0;
 const MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER = 90;
 
@@ -207,16 +207,20 @@ const MIGRATED_CORE_FILES = [
 	"components/Omnibar.tsx",
 	"components/auth/AuthHub.tsx",
 	"components/communications/communicationsViewModules/useCommunicationsNavigation.ts",
+	"components/copilot/host/useCopilotGlobalEvents.ts",
 	"components/patients/patientsViewModules/usePatientsRouteAndEvents.ts",
 	"components/sanpin/registers/useSanpinRegistersLogic.ts",
 	"components/schedule/scheduleViewModules/controller/useScheduleModalStates.ts",
 	"components/telephony/headerCapsule/TelephonyHeaderCapsule.tsx",
+	"components/visit/view/useVisitViewState.ts",
 	"features/settings-onboarding/shell/SettingsWorkspaceShell.tsx",
 	"hooks/appLogic/appLogicModules/useAppNavigationSync.ts",
 	"hooks/domains/useNavigationRouter.ts",
 	"pages/analyticsDashboard/AnalyticsDashboardView.tsx",
 	"shiftViewModules/useShiftViewController.ts",
 	"views/financeView/hooks/useFinanceModalsNavigation.ts",
+	"views/financeView/hooks/useFinancePendingCheckoutAndPayment.ts",
+	"views/financeView/useFinanceView.ts",
 ] as const;
 
 afterEach(() => {
@@ -628,7 +632,7 @@ describe("W69 / S2-01 (c): Железный монотонный храпови�
 		assert.equal(afterRegex.locationHashAssignCount, 1);
 	});
 
-	it(`число файлов с сырым addEventListener('hashchange') вне apps/web/src/router/ строго <= ${MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER} (было 21 -> 13 -> 4)`, () => {
+	it(`число файлов с сырым addEventListener('hashchange') вне apps/web/src/router/ строго <= ${MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER} (было 21 -> 13 -> 4 -> 0)`, () => {
 		const scan = scanRawHashchangeListeners();
 
 		assert.equal(
@@ -681,6 +685,11 @@ describe("W69 / S2-01 (c): Железный монотонный храпови�
 			scan.filesWithRawLocationHashAssignOutsideRouter.includes("shiftViewModules/useShiftViewController.ts"),
 			false,
 			"shiftViewModules/useShiftViewController.ts должен навигировать через navigateClinicHash",
+		);
+		assert.equal(
+			scan.filesWithRawLocationHashAssignOutsideRouter.includes("views/financeView/useFinanceView.ts"),
+			false,
+			"views/financeView/useFinanceView.ts должен навигировать через navigateClinicHash",
 		);
 		assert.equal(
 			scan.routerFilesWithRawLocationHashAssign.includes("router/hashRouteBus.ts"),

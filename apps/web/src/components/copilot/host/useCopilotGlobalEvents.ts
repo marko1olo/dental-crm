@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../../../store/appStore';
 import { useCopilotStore } from '../../../store/copilotStore';
-import { resolveClinicRoute } from '../../../router/routeResolver';
+import { subscribeClinicHashRoute } from '../../../router/hashRouteBus';
 import type { CopilotUiMessage, PendingConfirmation } from '../copilotTypes';
 import type { SpecialtyCategoryKey } from '../../visit/clinicalCatalog/clinicalProtocolsCatalog';
 import { onClinicEvent } from "../../../lib/clinicEventBus";
@@ -73,27 +73,26 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
   const dictationHotkey = useCopilotStore((s) => s.settings.globalDictationHotkey) || "F9";
 
   useEffect(() => {
-    const checkAndTrigger = () => {
-      const search = window.location?.search ?? '';
-      const params = new URLSearchParams(search);
-      const hash = window.location?.hash || '';
-      if (resolveClinicRoute(search, hash).studio?.kind !== 'copilot') {
-        const hashToken = hash.split(/[?&]/)[0] || '';
-        const isCopilotRequested =
-          params.get('copilot') === 'drawer' ||
-          params.get('copilot') === 'studio' ||
-          params.get('copilot') === 'open' ||
-          params.get('ai') === '1' ||
-          params.get('assistant') === '1' ||
-          ['#copilot-drawer', '#copilot-studio', '#ai', '#assistant', '#chairside-copilot'].includes(hashToken);
+    const unsubRoute = subscribeClinicHashRoute(
+      (snap) => {
+        const { params, hash, route } = snap;
+        if (route.studio?.kind !== 'copilot') {
+          const hashToken = hash.split(/[?&]/)[0] || '';
+          const isCopilotRequested =
+            params.get('copilot') === 'drawer' ||
+            params.get('copilot') === 'studio' ||
+            params.get('copilot') === 'open' ||
+            params.get('ai') === '1' ||
+            params.get('assistant') === '1' ||
+            ['#copilot-drawer', '#copilot-studio', '#ai', '#assistant', '#chairside-copilot'].includes(hashToken);
 
-        if (isCopilotRequested) optsRef.current.openDrawer();
-      }
-      if (params.get('hud') === 'open' || hash.includes('chairside-hud')) optsRef.current.openHud();
-      if (params.get('voice') === 'open' || hash.includes('voice-stenographer')) optsRef.current.openVoiceModal();
-    };
-
-    checkAndTrigger();
+          if (isCopilotRequested) optsRef.current.openDrawer();
+        }
+        if (params.get('hud') === 'open' || hash.includes('chairside-hud')) optsRef.current.openHud();
+        if (params.get('voice') === 'open' || hash.includes('voice-stenographer')) optsRef.current.openVoiceModal();
+      },
+      { immediate: true },
+    );
 
     window.__denteCopilot = {
       open: () => optsRef.current.openDrawer(),
@@ -180,9 +179,6 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
     const handleOpenTreatmentPlan = () => optsRef.current.openTreatmentPlanCopilot();
     const handleCloseTreatmentPlan = () => optsRef.current.closeTreatmentPlanCopilot();
 
-    window.addEventListener('hashchange', checkAndTrigger);
-    window.addEventListener('popstate', checkAndTrigger);
-
     const unsubClinicEv_0 = onClinicEvent("copilot:toggle", () => { handleCustomToggle(); });
     const unsubClinicEv_open = onClinicEvent("copilot:open", (detail) => { handleOpenCopilot(detail); });
     const unsubClinicEv_1 = onClinicEvent("copilot:close", () => { handleCloseDrawer(); });
@@ -203,8 +199,7 @@ export function useCopilotGlobalEvents(opts: UseCopilotGlobalEventsOptions): voi
     });
 
     return () => {
-      window.removeEventListener('hashchange', checkAndTrigger);
-      window.removeEventListener('popstate', checkAndTrigger);
+      unsubRoute();
       unsubClinicEv_0();
       unsubClinicEv_open();
       unsubClinicEv_1();

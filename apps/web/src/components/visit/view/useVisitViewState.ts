@@ -23,6 +23,20 @@ import { useVisitBillingState } from "./viewStateModules/useVisitBillingState";
 import { useVisitToothHandlers } from "./viewStateModules/useVisitToothHandlers";
 import { useVisitModalsState } from "./viewStateModules/useVisitModalsState";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
+import {
+	getClinicHashRouteSnapshot,
+	subscribeClinicHashRoute,
+	type ClinicHashRouteSnapshot,
+} from "../../../router/hashRouteBus";
+
+function isQueueCockpitRequested(snap: ClinicHashRouteSnapshot): boolean {
+	return (
+		snap.hash.includes("queue") ||
+		snap.hash.includes("cockpit") ||
+		snap.params.get("cockpit") === "true" ||
+		snap.params.get("queue") === "true"
+	);
+}
 
 export function useVisitViewState(rawProps?: Partial<VisitViewProps>) {
 	const appLogic = useOptionalAppLogicContext();
@@ -63,8 +77,12 @@ export function useVisitViewState(rawProps?: Partial<VisitViewProps>) {
 	const [visitSubViewTab, setVisitSubViewTab] = useState<string>(() => {
 		if (props.visitSubViewTab) return props.visitSubViewTab;
 		if (typeof window !== "undefined") {
-			const p = new URLSearchParams(window.location.search);
-			const urlTab = p.get("subtab") || p.get("tab");
+			const snap = getClinicHashRouteSnapshot();
+			const urlTab =
+				(snap.appView === "visit" ? snap.route.subTab : undefined) ||
+				snap.params.get("subTab") ||
+				snap.params.get("subtab") ||
+				snap.params.get("tab");
 			if (urlTab) return urlTab;
 		}
 		return "odontogram";
@@ -88,31 +106,15 @@ export function useVisitViewState(rawProps?: Partial<VisitViewProps>) {
 	const [isSurfaceMode, setIsSurfaceMode] = useState<boolean>(false);
 	const [isQueueCockpitForced, setIsQueueCockpitForced] = useState<boolean>(() => {
 		if (typeof window === "undefined") return false;
-		return (
-			window.location.hash.includes("queue") ||
-			window.location.hash.includes("cockpit") ||
-			window.location.search.includes("cockpit=true") ||
-			window.location.search.includes("queue=true")
-		);
+		return isQueueCockpitRequested(getClinicHashRouteSnapshot());
 	});
 
 	useEffect(() => {
-		const handleHashOrStateChange = () => {
-			if (
-				window.location.hash.includes("queue") ||
-				window.location.hash.includes("cockpit") ||
-				window.location.search.includes("cockpit=true") ||
-				window.location.search.includes("queue=true")
-			) {
+		return subscribeClinicHashRoute((snap) => {
+			if (isQueueCockpitRequested(snap)) {
 				setIsQueueCockpitForced(true);
 			}
-		};
-		window.addEventListener("hashchange", handleHashOrStateChange);
-		window.addEventListener("popstate", handleHashOrStateChange);
-		return () => {
-			window.removeEventListener("hashchange", handleHashOrStateChange);
-			window.removeEventListener("popstate", handleHashOrStateChange);
-		};
+		});
 	}, []);
 
 	// Модальные окна приёма
