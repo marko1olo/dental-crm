@@ -1,8 +1,7 @@
 import React from "react";
-import { createPortal } from "react-dom";
 import { buildCanonicalLanHttpsOrigin } from "@dental/shared";
-import { QrCode, Radio, ShieldCheck, Wifi, X } from "lucide-react";
-import { DenteButton, DenteSegmented } from "../ui";
+import { QrCode, Radio, ShieldCheck, Wifi } from "lucide-react";
+import { DenteSegmented, ResponsiveModalSurface } from "../ui";
 import type { DeviceRole } from "./lanQrEngine";
 import { LanClientJoinWizard } from "./lanQrModal/LanClientJoinWizard";
 import { LanConnectionActions } from "./lanQrModal/LanConnectionActions";
@@ -21,7 +20,7 @@ export interface LanQrConnectionModalProps {
 
 export const LanQrConnectionModal: React.FC<LanQrConnectionModalProps> = ({ isOpen, onClose, initialRole = "doctor" }) => {
 	const c = useLanConnection(isOpen, initialRole, onClose);
-	if (!isOpen || typeof document === "undefined") return null;
+	if (typeof document === "undefined") return null;
 
 	const canonicalClientOrigin =
 		c.lanInfo?.lanHttpsOrigin ||
@@ -33,31 +32,23 @@ export const LanQrConnectionModal: React.FC<LanQrConnectionModalProps> = ({ isOp
 			preferLocalMdns: !c.lanInfo?.clinicHexId,
 		});
 
-	return createPortal(
-		<div className="lan-qr-modal-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[var(--backdrop,rgba(15,23,42,0.65))] backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="lan-qr-modal-title" data-testid="lan-qr-connection-modal" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-			<div className="relative w-full max-w-xl max-h-[90vh] sm:max-h-[92vh] flex flex-col rounded-t-[24px] rounded-b-none sm:rounded-2xl shadow-2xl border border-[var(--line)] overflow-hidden overflow-x-clip bg-[var(--paper)] text-[var(--ink)]">
-				<div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0"><div className="w-9 h-1 rounded-full bg-[var(--line)] pointer-events-none" /></div>
-				<div className="min-h-[56px] px-4 sm:px-5 py-2.5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2 shrink-0">
-					<div className="flex items-center gap-3 min-w-0">
-						<div className="flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)] shrink-0"><QrCode className="w-5 h-5" /></div>
-						<div className="min-w-0 space-y-0.5">
-							<h2 id="lan-qr-modal-title" className="text-sm sm:text-base font-semibold tracking-tight text-[var(--ink)] flex items-center gap-2 truncate">
-								Сеть клиники и подключение
-								{c.hasActiveHotspot && <span className="h-5 px-2 rounded-full text-xs font-medium bg-[var(--success-soft,rgba(16,185,129,0.12))] text-[var(--primary)] inline-flex items-center gap-1"><Radio className="w-3 h-3 animate-pulse" />Точка доступа</span>}
-							</h2>
-							<p className="text-xs text-[var(--ink-muted,var(--muted))] truncate">Защищённое локальное подключение кабинетов без интернета</p>
-						</div>
-					</div>
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						data-testid="lan-qr-modal-close-btn"
-						aria-label="Закрыть окно"
-					>
-						<X className="w-4 h-4 shrink-0" />
-					</DenteButton>
-				</div>
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Сеть клиники и подключение"
+			subtitle="Защищённое локальное подключение кабинетов без интернета"
+			size="md"
+			testId="lan-qr-connection-modal"
+			headerActions={
+				c.hasActiveHotspot ? (
+					<span className="h-5 px-2 rounded-full text-xs font-medium bg-[var(--success-soft,rgba(16,185,129,0.12))] text-[var(--primary)] inline-flex items-center gap-1"><Radio className="w-3 h-3 animate-pulse" />Точка доступа</span>
+				) : undefined
+			}
+			footer={
+				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted,var(--muted))]"><ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" /><span>Защищённое подключение по локальной сети клиники</span></div>
+			}
+		>
 				<div className="px-5 pt-2.5 pb-2 border-b border-[var(--line)] bg-[var(--paper)] space-y-2 shrink-0">
 					<LanWizardModeTabs mode={c.wizardMode} onChange={c.setWizardMode} />
 					{c.wizardMode === "host" && (
@@ -81,7 +72,7 @@ export const LanQrConnectionModal: React.FC<LanQrConnectionModalProps> = ({ isOp
 						/>
 					)}
 				</div>
-				<div className="p-4 overflow-y-auto space-y-3">
+				<div className="p-4 space-y-3">
 					{c.wizardMode === "client" ? (
 						<LanClientJoinWizard
 							initialOrigin={canonicalClientOrigin}
@@ -115,11 +106,6 @@ export const LanQrConnectionModal: React.FC<LanQrConnectionModalProps> = ({ isOp
 						<LanTroubleshootingGuide interfaces={c.lanInfo?.interfaces} showDetails={c.showHotspotDetails} onToggleDetails={() => c.setShowHotspotDetails(!c.showHotspotDetails)} />
 					)}
 				</div>
-				<div className="h-14 px-5 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between shrink-0">
-					<div className="flex items-center gap-2 text-xs text-[var(--ink-muted,var(--muted))]"><ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" /><span>Защищённое подключение по локальной сети клиники</span></div>
-				</div>
-			</div>
-		</div>,
-		document.body,
+		</ResponsiveModalSurface>
 	);
 };
