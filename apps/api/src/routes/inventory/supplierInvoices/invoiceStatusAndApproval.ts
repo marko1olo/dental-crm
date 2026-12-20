@@ -16,14 +16,17 @@ import {
 	getDefaultExpirationDate,
 	normalizeDateToIso,
 } from "../../../services/inventory/fefoStockService.js";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	normalizeInventoryUnit,
 	INVENTORY_UNITS_METADATA,
 	basisPointsFromPercent,
 	kopecksToRubles,
 	percentageOfKopecks,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { acceptanceWaybillBodySchema } from "../types.js";
 
 const INVENTORY_WRITE_AUTH = {
@@ -265,9 +268,11 @@ export const handleAcceptanceWaybillRequest = async (
 				);
 				const isDepletedByDeficit = remainingInBatch <= 0;
 
+				const tz = resolveValidIanaTimeZone(await clinicTimeZone(targetOrgId, tx));
+				const currentYear = getClinicWallClockParts(new Date(), tz).year;
 				const batchNumber =
 					(item.batchNumber || item.lotNumber || "").trim() ||
-					`LOT-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
+					`LOT-${currentYear}-${Date.now().toString().slice(-4)}`;
 				const expirationDate =
 					normalizeDateToIso(item.expirationDate) || getDefaultExpirationDate();
 				const manufactureDate = normalizeDateToIso(item.manufactureDate);

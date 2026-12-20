@@ -3,11 +3,13 @@ import {
 	generateLabGuestPortalToken,
 	type LabPortalTokenSecurityDeps,
 } from "../portalModules/labPortalTokenSecurity.js";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	normalizeVitaShade,
 	VALID_FDI_TOOTH_NUMBERS,
 	isValidUuid,
 	labOrderStatusSchema,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	kopecksToRubles,
 	kopecksToNumericString,
@@ -17,6 +19,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import { appointments, labItems, labOrders, patients, treatmentPlans, users, visits } from "../../../db/schema.js";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	calculateBusinessDaysDueDate,
 	mapStageToLabOrderStatus,
@@ -289,8 +292,10 @@ export async function insertLabOrderInDb(
 	const effectiveAttachedImage = data.attachedImageUrl || data.attachedXrayUrl || null;
 
 	const now = new Date();
-	const yy = String(now.getFullYear()).slice(-2);
-	const mm = String(now.getMonth() + 1).padStart(2, "0");
+	const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+	const nowWall = getClinicWallClockParts(now, tz);
+	const yy = String(nowWall.year).slice(-2);
+	const mm = String(nowWall.month).padStart(2, "0");
 	// F41 (R21 P1): короткий суффикс номера наряда теперь CSPRNG (32 бита), а не производная
 	// от secureToken/orgId — иначе фолбэк-поиск гарантийного паспорта по `ЛАБ-YYMM-XXXX`
 	// перебирается (16 бит = 65536 комбинаций на месяц).

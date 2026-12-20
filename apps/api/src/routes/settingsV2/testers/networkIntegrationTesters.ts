@@ -1,4 +1,5 @@
 import type { ConnectionTestResult } from "@dental/shared";
+import { isPlainRecord, parseJsonStringSafe } from "../../../lib/safeHttpJson.js";
 import { isPrivateBridgeHost } from "../../systemRoutes/systemHealthHandlers.js";
 import {
 	buildTesterResult,
@@ -8,13 +9,28 @@ import {
 	type TesterExecutionContext,
 } from "./testerUtils.js";
 
-function resolveMessengerProbeTarget(ctx: TesterExecutionContext): {
-	channel: string;
-	token: string;
-	smsProvider: string;
-} | null {
+type MessengerProbeTarget =
+	| { readonly kind: "unconfigured"; readonly code: string; readonly summaryRu: string; readonly remediationHintRu?: string | undefined }
+	| { readonly kind: "error"; readonly code: string; readonly summaryRu: string; readonly remediationHintRu?: string | undefined }
+	| { readonly kind: "telegram"; readonly token: string }
+	| { readonly kind: "max"; readonly token: string; readonly legacyEndpoint?: boolean | undefined }
+	| { readonly kind: "sms"; readonly token: string; readonly smsProvider: string }
+	| { readonly kind: "vk_group"; readonly token: string; readonly groupId: string }
+	| { readonly kind: "vk_account"; readonly token: string; readonly vkUserId?: string | null | undefined }
+	| { readonly kind: "wa_green_api"; readonly instanceId: string; readonly token: string }
+	| { readonly kind: "wa_waba"; readonly phoneNumberId: string; readonly token: string }
+	| { readonly kind: "custom"; readonly channel: "vk" | "whatsapp"; readonly token: string };
+
+function parseProbeJsonBody(bodyText: string, provider: string): Record<string, unknown> | null {
+	if (!bodyText.trim()) return null;
+	const parsed = parseJsonStringSafe(bodyText, { provider, operation: "connectionProbe" });
+	return parsed.ok && isPlainRecord(parsed.data) ? parsed.data : null;
+}
+
+function resolveMessengerProbeTarget(ctx: TesterExecutionContext): MessengerProbeTarget | null {
 	const raw = ctx.rawTarget.toLowerCase();
 	const requestedChannel = ctx.overrides.channel?.toLowerCase();
+	const fallback = ctx.messengerFallback;
 
 	const tgToken = ctx.secrets.get("integrations.telegram.bot_token") ?? "";
 	const vkToken = ctx.secrets.get("integrations.vk.confirmation_token") ?? "";
@@ -23,32 +39,227 @@ function resolveMessengerProbeTarget(ctx: TesterExecutionContext): {
 	const smsKey = ctx.secrets.get("integrations.sms.api_key") ?? "";
 	const smsProvider = readStringSetting(ctx.settings, "integrations.sms.provider", "none");
 
-	if (raw === "messenger_telegram" || requestedChannel === "telegram") {
-		const token = ctx.overrides.apiKey || tgToken;
-		return token ? { channel: "telegram", token, smsProvider } : null;
-	}
-	if (raw === "messenger_vk" || requestedChannel === "vk") {
-		const token = ctx.overrides.apiKey || vkToken;
-		return token ? { channel: "vk", token, smsProvider } : null;
-	}
-	if (raw === "messenger_whatsapp" || requestedChannel === "whatsapp") {
-		const token = ctx.overrides.apiKey || waToken;
-		return token ? { channel: "whatsapp", token, smsProvider } : null;
-	}
-	if (raw === "messenger_max" || requestedChannel === "max") {
-		const token = ctx.overrides.apiKey || maxToken;
-		return token ? { channel: "max", token, smsProvider } : null;
-	}
-	if (raw === "messenger_sms" || requestedChannel === "sms") {
-		const token = ctx.overrides.apiKey || smsKey;
-		return token ? { channel: "sms", token, smsProvider } : null;
+	if (raw === "messenger_tg_account" || requestedChannel === "tg_account") {
+		if (fallback?.telegramAccount) {
+			return {
+				kind: fallback.telegramAccount.kind,
+				code:
+					fallback.telegramAccount.kind === "unconfigured"
+						? "TG_ACCOUNT_NOT_CONFIGURED"
+						: "TG_ACCOUNT_MTPROTO_UNAVAILABLE",
+				summaryRu: fallback.telegramAccount.reasonRu,
+				remediationHintRu:
+					"Для личного аккаунта Telegram настройте TELEGRAM_API_ID / TELEGRAM_API_HASH и MTProto-клиент.",
+			};
+		}
+		return {
+			kind: "unconfigured",
+			code: "TG_ACCOUNT_NOT_CONFIGURED",
+			summaryRu:
+				"Личный аккаунт Telegram не подключен. Для MTProto-подключения требуются TELEGRAM_API_ID и TELEGRAM_API_HASH.",
+		};
 	}
 
-	if (tgToken) return { channel: "telegram", token: tgToken, smsProvider };
-	if (maxToken) return { channel: "max", token: maxToken, smsProvider };
-	if (vkToken) return { channel: "vk", token: vkToken, smsProvider };
-	if (waToken) return { channel: "whatsapp", token: waToken, smsProvider };
-	if (smsKey) return { channel: "sms", token: smsKey, smsProvider };
+	if (raw === "messenger_vk_account" || requestedChannel === "vk_account") {
+		if (fallback?.vkAccount?.kind === "ok") {
+			return {
+				kind: "vk_account",
+				token: fallback.vkAccount.token,
+				vkUserId: fallback.vkAccount.vkUserId,
+			};
+		}
+		if (fallback?.vkAccount?.kind === "error") {
+			return {
+				kind: "error",
+				code: "VK_ACCOUNT_TOKEN_ERROR",
+				summaryRu: fallback.vkAccount.reasonRu,
+			};
+		}
+		if (ctx.overrides.apiKey) {
+			return { kind: "vk_account", token: ctx.overrides.apiKey };
+		}
+		return {
+			kind: "unconfigured",
+			code: "VK_ACCOUNT_NOT_CONFIGURED",
+			summaryRu:
+				fallback?.vkAccount?.reasonRu ??
+				"Канал VK Аккаунт еще не настроен. Нажмите «Настроить», чтобы ввести токен или отсканировать QR.",
+		};
+	}
+
+	if (raw === "messenger_telegram" || requestedChannel === "telegram" || requestedChannel === "tg_bot") {
+		if (ctx.overrides.apiKey) return { kind: "telegram", token: ctx.overrides.apiKey };
+		if (tgToken) return { kind: "telegram", token: tgToken };
+		if (fallback?.telegramBot?.kind === "ok") {
+			return { kind: "telegram", token: fallback.telegramBot.token };
+		}
+		if (fallback?.telegramBot?.kind === "error") {
+			return {
+				kind: "error",
+				code: "TELEGRAM_BOT_TOKEN_ERROR",
+				summaryRu: fallback.telegramBot.reasonRu,
+			};
+		}
+		return null;
+	}
+
+	if (raw === "messenger_vk" || requestedChannel === "vk" || requestedChannel === "vk_group") {
+		if (ctx.overrides.apiKey) return { kind: "custom", channel: "vk", token: ctx.overrides.apiKey };
+		if (vkToken) return { kind: "custom", channel: "vk", token: vkToken };
+		if (fallback?.vkGroup?.kind === "ok") {
+			return {
+				kind: "vk_group",
+				token: fallback.vkGroup.token,
+				groupId: fallback.vkGroup.groupId,
+			};
+		}
+		if (fallback?.vkGroup?.kind === "error") {
+			return {
+				kind: "error",
+				code: "VK_GROUP_TOKEN_ERROR",
+				summaryRu: fallback.vkGroup.reasonRu,
+			};
+		}
+		return null;
+	}
+
+	if (raw === "messenger_wa_phone" || requestedChannel === "wa_phone") {
+		if (fallback?.whatsappPhone?.kind === "ok") {
+			return {
+				kind: "wa_green_api",
+				instanceId: fallback.whatsappPhone.instanceId,
+				token: fallback.whatsappPhone.token,
+			};
+		}
+		if (fallback?.whatsappPhone?.kind === "error") {
+			return {
+				kind: "error",
+				code: "WHATSAPP_GREEN_API_TOKEN_ERROR",
+				summaryRu: fallback.whatsappPhone.reasonRu,
+			};
+		}
+		return null;
+	}
+
+	if (raw === "messenger_wa_waba" || requestedChannel === "wa_waba") {
+		if (fallback?.whatsappWaba?.kind === "ok") {
+			return {
+				kind: "wa_waba",
+				phoneNumberId: fallback.whatsappWaba.phoneNumberId,
+				token: fallback.whatsappWaba.token,
+			};
+		}
+		if (fallback?.whatsappWaba?.kind === "error") {
+			return {
+				kind: "error",
+				code: "WHATSAPP_WABA_TOKEN_ERROR",
+				summaryRu: fallback.whatsappWaba.reasonRu,
+			};
+		}
+		return null;
+	}
+
+	if (raw === "messenger_whatsapp" || requestedChannel === "whatsapp") {
+		if (ctx.overrides.apiKey) {
+			return { kind: "custom", channel: "whatsapp", token: ctx.overrides.apiKey };
+		}
+		if (waToken) return { kind: "custom", channel: "whatsapp", token: waToken };
+		if (fallback?.whatsappWaba?.kind === "ok") {
+			return {
+				kind: "wa_waba",
+				phoneNumberId: fallback.whatsappWaba.phoneNumberId,
+				token: fallback.whatsappWaba.token,
+			};
+		}
+		if (fallback?.whatsappPhone?.kind === "ok") {
+			return {
+				kind: "wa_green_api",
+				instanceId: fallback.whatsappPhone.instanceId,
+				token: fallback.whatsappPhone.token,
+			};
+		}
+		const waErr =
+			fallback?.whatsappWaba?.kind === "error"
+				? fallback.whatsappWaba
+				: fallback?.whatsappPhone?.kind === "error"
+					? fallback.whatsappPhone
+					: undefined;
+		if (waErr) {
+			return {
+				kind: "error",
+				code: "WHATSAPP_TOKEN_ERROR",
+				summaryRu: waErr.reasonRu,
+			};
+		}
+		return null;
+	}
+
+	if (raw === "messenger_max" || requestedChannel === "max" || requestedChannel === "max_bot") {
+		if (ctx.overrides.apiKey) return { kind: "max", token: ctx.overrides.apiKey };
+		if (maxToken) return { kind: "max", token: maxToken };
+		if (fallback?.maxBot?.kind === "ok") {
+			return { kind: "max", token: fallback.maxBot.token, legacyEndpoint: true };
+		}
+		if (fallback?.maxBot?.kind === "error") {
+			return {
+				kind: "error",
+				code: "MAX_BOT_TOKEN_ERROR",
+				summaryRu: fallback.maxBot.reasonRu,
+			};
+		}
+		return null;
+	}
+
+	if (raw === "messenger_sms" || requestedChannel === "sms") {
+		const token = ctx.overrides.apiKey || smsKey;
+		return token ? { kind: "sms", token, smsProvider } : null;
+	}
+
+	if (tgToken) return { kind: "telegram", token: tgToken };
+	if (maxToken) return { kind: "max", token: maxToken };
+	if (vkToken) return { kind: "custom", channel: "vk", token: vkToken };
+	if (waToken) return { kind: "custom", channel: "whatsapp", token: waToken };
+	if (smsKey) return { kind: "sms", token: smsKey, smsProvider };
+
+	if (fallback?.telegramBot?.kind === "ok") return { kind: "telegram", token: fallback.telegramBot.token };
+	if (fallback?.maxBot?.kind === "ok") return { kind: "max", token: fallback.maxBot.token, legacyEndpoint: true };
+	if (fallback?.vkGroup?.kind === "ok") {
+		return { kind: "vk_group", token: fallback.vkGroup.token, groupId: fallback.vkGroup.groupId };
+	}
+	if (fallback?.whatsappWaba?.kind === "ok") {
+		return {
+			kind: "wa_waba",
+			phoneNumberId: fallback.whatsappWaba.phoneNumberId,
+			token: fallback.whatsappWaba.token,
+		};
+	}
+	if (fallback?.whatsappPhone?.kind === "ok") {
+		return {
+			kind: "wa_green_api",
+			instanceId: fallback.whatsappPhone.instanceId,
+			token: fallback.whatsappPhone.token,
+		};
+	}
+
+	const fallbackError =
+		fallback?.telegramBot?.kind === "error"
+			? fallback.telegramBot
+			: fallback?.maxBot?.kind === "error"
+				? fallback.maxBot
+				: fallback?.vkGroup?.kind === "error"
+					? fallback.vkGroup
+					: fallback?.whatsappWaba?.kind === "error"
+						? fallback.whatsappWaba
+						: fallback?.whatsappPhone?.kind === "error"
+							? fallback.whatsappPhone
+							: undefined;
+	if (fallbackError) {
+		return {
+			kind: "error",
+			code: "MESSENGER_TOKEN_ERROR",
+			summaryRu: fallbackError.reasonRu,
+		};
+	}
 	return null;
 }
 
@@ -69,7 +280,29 @@ export async function runMessengersTester(
 		});
 	}
 
-	if (target.channel === "telegram") {
+	if (target.kind === "unconfigured") {
+		return buildTesterResult({
+			ok: false,
+			status: "not_configured",
+			startedAtMs,
+			code: target.code,
+			summaryRu: target.summaryRu,
+			remediationHintRu: target.remediationHintRu,
+		});
+	}
+
+	if (target.kind === "error") {
+		return buildTesterResult({
+			ok: false,
+			status: "error",
+			startedAtMs,
+			code: target.code,
+			summaryRu: target.summaryRu,
+			remediationHintRu: target.remediationHintRu,
+		});
+	}
+
+	if (target.kind === "telegram") {
 		const url = new URL(`https://api.telegram.org/bot${encodeURIComponent(target.token)}/getMe`);
 		const probe = await probeHttpEndpointWithTimeout({
 			circuitKey: `tester:${ctx.organizationId}:telegram`,
@@ -87,7 +320,13 @@ export async function runMessengersTester(
 				remediationHintRu: "Проверьте исходящий доступ к api.telegram.org.",
 			});
 		}
-		const ok = probe.statusCode >= 200 && probe.statusCode < 300;
+		const json = parseProbeJsonBody(probe.bodyText, "telegram_bot");
+		const description = typeof json?.description === "string" ? json.description : undefined;
+		const resultObj = isPlainRecord(json?.result) ? json.result : null;
+		const username = typeof resultObj?.username === "string" ? resultObj.username : undefined;
+		const httpOk = probe.statusCode >= 200 && probe.statusCode < 300;
+		const ok = httpOk && json?.ok !== false;
+		const botLabel = username ? ` (@${username})` : "";
 		return buildTesterResult({
 			ok,
 			status: ok ? "ok" : "error",
@@ -96,14 +335,195 @@ export async function runMessengersTester(
 			httpStatus: probe.statusCode,
 			endpointRedacted: "https://api.telegram.org/bot***/getMe",
 			summaryRu: ok
-				? "Telegram-бот клиники отвечает и авторизован."
-				: `Telegram отклонил токен бота (HTTP ${probe.statusCode}).`,
+				? `Telegram-бот клиники${botLabel} отвечает и авторизован.`
+				: description
+					? `Telegram отклонил токен бота: ${description}`
+					: `Telegram отклонил токен бота (HTTP ${probe.statusCode}).`,
 			remediationHintRu: ok ? undefined : "Проверьте токен бота у @BotFather и сохраните заново.",
 		});
 	}
 
-	if (target.channel === "max") {
-		const url = new URL("https://platform-api.max.ru/me");
+	if (target.kind === "vk_group") {
+		const params = new URLSearchParams({
+			group_id: target.groupId.replace(/^club|^public/, ""),
+			access_token: target.token,
+			v: "5.199",
+		});
+		const probe = await probeHttpEndpointWithTimeout({
+			circuitKey: `tester:${ctx.organizationId}:vk_group`,
+			url: new URL(`https://api.vk.com/method/groups.getById?${params.toString()}`),
+			fetchFn: ctx.fetchFn,
+		});
+		if (!probe.ok) {
+			return buildTesterResult({
+				ok: false,
+				status: probe.status,
+				startedAtMs,
+				code: probe.code,
+				endpointRedacted: probe.endpointRedacted,
+				summaryRu: probe.reason,
+			});
+		}
+		const json = parseProbeJsonBody(probe.bodyText, "vk_group");
+		const vkError = isPlainRecord(json?.error) ? json.error : null;
+		const vkErrorMsg = typeof vkError?.error_msg === "string" ? vkError.error_msg : undefined;
+		const ok = probe.statusCode >= 200 && probe.statusCode < 300 && !vkError && Boolean(json?.response);
+		return buildTesterResult({
+			ok,
+			status: ok ? "ok" : "error",
+			startedAtMs,
+			code: ok ? "VK_GROUP_OK" : "VK_GROUP_ERROR",
+			httpStatus: probe.statusCode,
+			endpointRedacted: probe.endpointRedacted,
+			summaryRu: ok
+				? "Связь с сообществом ВКонтакте подтверждена."
+				: `Проверка ВКонтакте не пройдена: ${vkErrorMsg || `HTTP ${probe.statusCode}`}`,
+		});
+	}
+
+	if (target.kind === "vk_account") {
+		const params = new URLSearchParams({
+			access_token: target.token,
+			v: "5.199",
+		});
+		if (target.vkUserId) {
+			params.set("user_ids", target.vkUserId.replace(/^id/, ""));
+		}
+		const probe = await probeHttpEndpointWithTimeout({
+			circuitKey: `tester:${ctx.organizationId}:vk_account`,
+			url: new URL(`https://api.vk.com/method/users.get?${params.toString()}`),
+			fetchFn: ctx.fetchFn,
+		});
+		if (!probe.ok) {
+			return buildTesterResult({
+				ok: false,
+				status: probe.status,
+				startedAtMs,
+				code: probe.code,
+				endpointRedacted: probe.endpointRedacted,
+				summaryRu: probe.reason,
+			});
+		}
+		const json = parseProbeJsonBody(probe.bodyText, "vk_account");
+		const vkError = isPlainRecord(json?.error) ? json.error : null;
+		const vkErrorMsg = typeof vkError?.error_msg === "string" ? vkError.error_msg : undefined;
+		const ok =
+			probe.statusCode >= 200 &&
+			probe.statusCode < 300 &&
+			!vkError &&
+			Array.isArray(json?.response) &&
+			json.response.length > 0;
+		return buildTesterResult({
+			ok,
+			status: ok ? "ok" : "error",
+			startedAtMs,
+			code: ok ? "VK_ACCOUNT_OK" : "VK_ACCOUNT_ERROR",
+			httpStatus: probe.statusCode,
+			endpointRedacted: probe.endpointRedacted,
+			summaryRu: ok
+				? "Связь с личным аккаунтом ВКонтакте подтверждена."
+				: `Проверка личного аккаунта ВКонтакте не пройдена: ${vkErrorMsg || `HTTP ${probe.statusCode}`}`,
+		});
+	}
+
+	if (target.kind === "wa_green_api") {
+		const url = new URL(
+			`https://api.green-api.com/waInstance${encodeURIComponent(target.instanceId)}/getStateInstance/${encodeURIComponent(target.token)}`,
+		);
+		const probe = await probeHttpEndpointWithTimeout({
+			circuitKey: `tester:${ctx.organizationId}:wa_green_api`,
+			url,
+			fetchFn: ctx.fetchFn,
+		});
+		const redacted = "https://api.green-api.com/waInstance***/getStateInstance/***";
+		if (!probe.ok) {
+			return buildTesterResult({
+				ok: false,
+				status: probe.status,
+				startedAtMs,
+				code: probe.code,
+				endpointRedacted: redacted,
+				summaryRu: probe.reason,
+			});
+		}
+		const json = parseProbeJsonBody(probe.bodyText, "wa_green_api");
+		const stateInstance = typeof json?.stateInstance === "string" ? json.stateInstance : undefined;
+		const errMsg = typeof json?.message === "string" ? json.message : undefined;
+		if (probe.statusCode < 200 || probe.statusCode >= 300) {
+			return buildTesterResult({
+				ok: false,
+				status: "error",
+				startedAtMs,
+				code: "WHATSAPP_GREEN_API_HTTP_ERROR",
+				httpStatus: probe.statusCode,
+				endpointRedacted: redacted,
+				summaryRu: errMsg || `Green-API вернул HTTP ${probe.statusCode}`,
+			});
+		}
+		if (stateInstance && stateInstance !== "authorized") {
+			return buildTesterResult({
+				ok: false,
+				status: "error",
+				startedAtMs,
+				code: "WHATSAPP_GREEN_API_UNAUTHORIZED",
+				httpStatus: probe.statusCode,
+				endpointRedacted: redacted,
+				summaryRu: `Инстанс WhatsApp не авторизован (состояние: ${stateInstance}).`,
+			});
+		}
+		return buildTesterResult({
+			ok: true,
+			status: "ok",
+			startedAtMs,
+			code: "WHATSAPP_GREEN_API_OK",
+			httpStatus: probe.statusCode,
+			endpointRedacted: redacted,
+			summaryRu: "Связь с WhatsApp (Green-API) подтверждена.",
+		});
+	}
+
+	if (target.kind === "wa_waba") {
+		const url = new URL(
+			`https://graph.facebook.com/v20.0/${encodeURIComponent(target.phoneNumberId)}?fields=id,display_phone_number`,
+		);
+		const probe = await probeHttpEndpointWithTimeout({
+			circuitKey: `tester:${ctx.organizationId}:wa_waba`,
+			url,
+			headers: { Authorization: `Bearer ${target.token}` },
+			fetchFn: ctx.fetchFn,
+		});
+		if (!probe.ok) {
+			return buildTesterResult({
+				ok: false,
+				status: probe.status,
+				startedAtMs,
+				code: probe.code,
+				endpointRedacted: probe.endpointRedacted,
+				summaryRu: probe.reason,
+			});
+		}
+		const json = parseProbeJsonBody(probe.bodyText, "wa_waba");
+		const wabaError = isPlainRecord(json?.error) ? json.error : null;
+		const wabaErrorMsg = typeof wabaError?.message === "string" ? wabaError.message : undefined;
+		const wabaId = typeof json?.id === "string" ? json.id : undefined;
+		const ok = probe.statusCode >= 200 && probe.statusCode < 300 && !wabaError && Boolean(wabaId);
+		return buildTesterResult({
+			ok,
+			status: ok ? "ok" : "error",
+			startedAtMs,
+			code: ok ? "WHATSAPP_WABA_OK" : "WHATSAPP_WABA_ERROR",
+			httpStatus: probe.statusCode,
+			endpointRedacted: probe.endpointRedacted,
+			summaryRu: ok
+				? "Связь с WhatsApp Cloud API подтверждена."
+				: `WhatsApp Cloud API вернул ошибку: ${wabaErrorMsg || `HTTP ${probe.statusCode}`}`,
+		});
+	}
+
+	if (target.kind === "max") {
+		const url = new URL(
+			target.legacyEndpoint ? "https://platform-api2.max.ru/me" : "https://platform-api.max.ru/me",
+		);
 		const probe = await probeHttpEndpointWithTimeout({
 			circuitKey: `tester:${ctx.organizationId}:max`,
 			url,
@@ -120,6 +540,8 @@ export async function runMessengersTester(
 				summaryRu: probe.reason,
 			});
 		}
+		const json = parseProbeJsonBody(probe.bodyText, "max_bot");
+		const maxMsg = typeof json?.message === "string" ? json.message : undefined;
 		const ok = probe.statusCode >= 200 && probe.statusCode < 300;
 		return buildTesterResult({
 			ok,
@@ -130,11 +552,13 @@ export async function runMessengersTester(
 			endpointRedacted: probe.endpointRedacted,
 			summaryRu: ok
 				? "Подключение к мессенджеру MAX подтверждено."
-				: `Шлюз MAX вернул ошибку (HTTP ${probe.statusCode}).`,
+				: maxMsg
+					? `MAX API отклонил запрос: ${maxMsg}`
+					: `Шлюз MAX вернул ошибку (HTTP ${probe.statusCode}).`,
 		});
 	}
 
-	if (target.channel === "sms") {
+	if (target.kind === "sms") {
 		const smsUrl =
 			target.smsProvider === "smsc"
 				? new URL(`https://smsc.ru/sys/balance.php?apikey=${encodeURIComponent(target.token)}&fmt=3`)

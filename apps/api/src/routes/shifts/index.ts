@@ -3,26 +3,21 @@
  *
  * Fastify route group for Doctor Shift Cockpit & Auto-Close Synchronization (Mandates 8e, 8n).
  * - POST /api/shifts/auto-close-check: Runs on-demand inspection and closes expired shifts.
- * - GET /api/shifts/status: Returns live shift status, schedule bounds and expiry metadata.
+ * - POST /api/shifts/send-shift-summary: Dispatches doctor shift summary report.
  */
 
-import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
-	defineTenantQuery,
 } from "../../core/routeFactories.js";
-import { cashBoxShifts } from "../../db/schema.js";
 import { sendTelegramTextMessage } from "../../telegramTransport.js";
 import {
 	configuredBotToken,
 	runtimeSettingsForRequestedOrganization,
 } from "../telegram/telegramRuntimeResolver.js";
 import {
-	DEFAULT_MAX_SHIFT_HOURS,
-	DEFAULT_SHIFT_BUFFER_MINUTES,
 	checkAndAutoCloseExpiredShifts,
 	type AutoCloseExpiredShiftsOptions,
 } from "./shiftAutoCloseService.js";
@@ -52,11 +47,6 @@ const sendShiftSummarySchema = z
 const SHIFTS_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
-} as const;
-
-const SHIFTS_READ_AUTH = {
-	...SHIFTS_AUTH,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
@@ -100,55 +90,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 	});
 
 	/**
-	 * 2. GET /api/shifts/status
-	 * Returns current status of doctor/clinic shifts with schedule bounds.
-	 */
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/shifts/status",
-		permission: { anyOf: ["schedule.read", "finance.read", "clinical.read"] },
-		authOptions: SHIFTS_READ_AUTH,
-		handler: async ({ organizationId: orgId, tx, reply }) => {
-			const openShifts = await tx
-				.select()
-				.from(cashBoxShifts)
-				.where(
-					and(
-						eq(cashBoxShifts.organizationId, orgId),
-						eq(cashBoxShifts.status, "open"),
-					),
-				);
-
-			const hasOpenShift = openShifts.length > 0;
-			const primaryShift = openShifts[0];
-
-			const statusData = {
-				hasOpenShift,
-				activeShiftsCount: openShifts.length,
-				primaryShift: primaryShift
-					? {
-							id: primaryShift.id,
-							shiftNumber: primaryShift.shiftNumber,
-							openedAt: primaryShift.openedAt,
-							openedByUserId: primaryShift.openedByUserId,
-							startBalanceKopecks: Number(primaryShift.startBalanceKopecks ?? 0),
-							startBalanceRub: Number(primaryShift.startBalanceKopecks ?? 0) / 100,
-						}
-					: null,
-				autoClosedShiftsCount: 0,
-				defaultBufferMinutes: DEFAULT_SHIFT_BUFFER_MINUTES,
-				defaultMaxShiftHours: DEFAULT_MAX_SHIFT_HOURS,
-			};
-
-			return reply.send({
-				success: true,
-				...statusData,
-			});
-		},
-	});
-
-	/**
-	 * 3. POST /api/shifts/send-shift-summary
+	 * 2. POST /api/shifts/send-shift-summary
 	 * Dispatches doctor shift summary report to clinic management / chief doctor (Telegram / Email)
 	 * Mandates 8e, 8n (1-click shift handover).
 	 */

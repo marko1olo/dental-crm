@@ -217,7 +217,13 @@ export async function loadClinicCloudKktContextInTx(
 	}
 
 	const companyInn =
-		clinicRows[0]?.legalInn?.trim() || orgRows[0]?.inn?.trim() || "0000000000";
+		clinicRows[0]?.legalInn?.trim() || orgRows[0]?.inn?.trim() || "";
+	if (!companyInn) {
+		throw new CloudKktConfigError(
+			providerCode,
+			"Не указан ИНН организации или клиники для облачной кассы.",
+		);
+	}
 	const companyEmail = orgRows[0]?.email?.trim() || undefined;
 	const clinicTimeZone = clinicRows[0]?.timezone?.trim() || "Europe/Moscow";
 	const defaultTaxSystem = normalizeTaxSystem(taxProfile.taxSystem);

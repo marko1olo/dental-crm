@@ -185,7 +185,7 @@ export async function registerRevenueAutopilotRoutes(
 			const res = await acknowledgeOrResolveNpsResponse({
 				organizationId,
 				npsId: params.id,
-				actorUserId: identity.userId || "00000000-0000-0000-0000-000000000000",
+				actorUserId: identity.userId || null,
 				resolutionNote: body.resolutionNote,
 				acknowledgeOnly: body.acknowledgeOnly,
 			});

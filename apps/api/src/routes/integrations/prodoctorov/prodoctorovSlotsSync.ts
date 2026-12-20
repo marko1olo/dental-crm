@@ -3,6 +3,7 @@
  * Layer 1: Расчет свободных слотов расписания врачей и генерация YML-прейскуранта 804н.
  */
 
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { and, eq, lt, ne, sql } from "drizzle-orm";
 import { formatDateKeyInTimeZone, formatKopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { type TenantDb } from "../../../db/client.js";
@@ -405,6 +406,7 @@ export async function calculateAvailableSlots(
 
 	// 3. Расчет диапазона локальных дат клиники (до 30 дней вперед)
 	const now = new Date();
+	const wallNow = getClinicWallClockParts(now, clinicTimeZone);
 	const todayClinicStr = new Intl.DateTimeFormat("en-CA", {
 		timeZone: clinicTimeZone,
 		year: "numeric",
@@ -415,13 +417,23 @@ export async function calculateAvailableSlots(
 	const effectiveStartStr = startDateStr ?? todayClinicStr;
 	const startParts = effectiveStartStr.split("-").map(Number);
 	const startUtcCalendar = new Date(
-		Date.UTC(startParts[0] ?? 2026, (startParts[1] ?? 1) - 1, startParts[2] ?? 1),
+		Date.UTC(
+			startParts[0] ?? wallNow.year,
+			(startParts[1] ?? wallNow.month) - 1,
+			startParts[2] ?? wallNow.day,
+		),
 	);
 
 	const requestedEndCalendar = endDateStr
 		? (() => {
 				const p = endDateStr.split("-").map(Number);
-				return new Date(Date.UTC(p[0] ?? 2026, (p[1] ?? 1) - 1, p[2] ?? 1));
+				return new Date(
+					Date.UTC(
+						p[0] ?? wallNow.year,
+						(p[1] ?? wallNow.month) - 1,
+						p[2] ?? wallNow.day,
+					),
+				);
 			})()
 		: new Date(startUtcCalendar.getTime() + 14 * 24 * 60 * 60 * 1000);
 

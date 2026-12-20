@@ -98,7 +98,10 @@ export function validateCdaParams(p: CdaValidationInput): CdaValidationResult {
 	const icd10Code = readStr(obj, "icd10Code");
 	const c = {
 		docKind: readStr(obj, "docKind") || "108",
-		documentId: readStr(obj, "documentId") || "00000000-0000-0000-0000-000000000000",
+		documentId:
+			"documentId" in obj
+				? (readStr(obj, "documentId") ?? "")
+				: "preflight-draft",
 		visitDate: visitDateRaw ? new Date(visitDateRaw) : new Date(),
 		patient: {
 			patientId: readStr(obj, "patientId"),

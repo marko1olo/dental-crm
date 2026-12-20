@@ -4,6 +4,17 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import { clinicEncryptedSecrets, clinicSettingsV2 } from "../../db/schema/settingsV2.js";
+import {
+	denteMaxBotConfigs,
+	denteTelegramAccountConfigs,
+	denteTelegramBotConfigs,
+	denteVkBotConfigs,
+	denteVkUserAccounts,
+	denteWhatsappBotConfigs,
+} from "../../db/schema.js";
+import type { TenantDb } from "../../db/client.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import {
 	runBackupStorageTester,
@@ -23,9 +34,229 @@ import {
 	resolveTesterDescriptor,
 	TESTER_DESCRIPTORS,
 	type CanonicalTesterTarget,
+	type MessengerFallbackConfig,
 	type TesterCandidateOverrides,
 	type TesterExecutionContext,
 } from "./testers/testerUtils.js";
+
+const logger = createApiLogger("connectionTestersRoutes");
+
+function safeResolveOmnichannelToken(
+	raw: string | null | undefined,
+	organizationId: string,
+	channelLabel: string,
+): { ok: true; token: string | null } | { ok: false; reasonRu: string } {
+	if (!raw || !raw.trim()) {
+		return { ok: true, token: null };
+	}
+	try {
+		return { ok: true, token: OmnichannelTokenVault.resolveToken(raw, organizationId) };
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId, channelLabel },
+			"[connectionTestersRoutes] Token decryption failed during messenger probe",
+		);
+		return {
+			ok: false,
+			reasonRu: `Не удалось расшифровать токен канала ${channelLabel}. Пересохраните токен в настройках.`,
+		};
+	}
+}
+
+async function loadMessengerFallbackConfig(
+	tx: TenantDb,
+	organizationId: string,
+	rawTarget: string,
+	requestedChannel: string | undefined,
+): Promise<MessengerFallbackConfig> {
+	const raw = rawTarget.trim().toLowerCase();
+	const channel = requestedChannel?.trim().toLowerCase();
+	const isAll = raw === "messengers" && !channel;
+	const wantTgBot = isAll || raw === "messenger_telegram" || channel === "telegram" || channel === "tg_bot";
+	const wantTgAccount = raw === "messenger_tg_account" || channel === "tg_account";
+	const wantVkGroup = isAll || raw === "messenger_vk" || channel === "vk" || channel === "vk_group";
+	const wantVkAccount = raw === "messenger_vk_account" || channel === "vk_account";
+	const wantWaPhone = isAll || raw === "messenger_wa_phone" || raw === "messenger_whatsapp" || channel === "wa_phone" || channel === "whatsapp";
+	const wantWaWaba = isAll || raw === "messenger_wa_waba" || raw === "messenger_whatsapp" || channel === "wa_waba" || channel === "whatsapp";
+	const wantMax = isAll || raw === "messenger_max" || channel === "max" || channel === "max_bot";
+
+	const out: {
+		telegramBot?: MessengerFallbackConfig["telegramBot"];
+		telegramAccount?: MessengerFallbackConfig["telegramAccount"];
+		vkGroup?: MessengerFallbackConfig["vkGroup"];
+		vkAccount?: MessengerFallbackConfig["vkAccount"];
+		whatsappPhone?: MessengerFallbackConfig["whatsappPhone"];
+		whatsappWaba?: MessengerFallbackConfig["whatsappWaba"];
+		maxBot?: MessengerFallbackConfig["maxBot"];
+	} = {};
+
+	if (wantTgBot) {
+		const rows = await tx
+			.select()
+			.from(denteTelegramBotConfigs)
+			.where(eq(denteTelegramBotConfigs.organizationId, organizationId));
+		const cfg = rows.find((c) => c.botConfigId !== "tg_account" && c.botConfigId !== "account") ?? rows[0];
+		if (cfg && cfg.mode !== "disabled" && cfg.tokenSecretRef) {
+			const resolved = safeResolveOmnichannelToken(cfg.tokenSecretRef, organizationId, "Telegram");
+			if (!resolved.ok) {
+				out.telegramBot = { kind: "error", reasonRu: resolved.reasonRu };
+			} else if (resolved.token) {
+				out.telegramBot = { kind: "ok", token: resolved.token };
+			}
+		}
+	}
+
+	if (wantTgAccount) {
+		const [acc] = await tx
+			.select()
+			.from(denteTelegramAccountConfigs)
+			.where(eq(denteTelegramAccountConfigs.organizationId, organizationId))
+			.limit(1);
+		if (!acc || !acc.isActive || !acc.sessionStringEncrypted) {
+			out.telegramAccount = {
+				kind: "unconfigured",
+				reasonRu:
+					"Личный аккаунт Telegram не подключен. Для MTProto-подключения требуются TELEGRAM_API_ID и TELEGRAM_API_HASH.",
+			};
+		} else if (!process.env.TELEGRAM_API_ID?.trim() || !process.env.TELEGRAM_API_HASH?.trim()) {
+			out.telegramAccount = {
+				kind: "error",
+				reasonRu:
+					"MTProto-шлюз не настроен на сервере (отсутствуют TELEGRAM_API_ID / TELEGRAM_API_HASH).",
+			};
+		} else {
+			out.telegramAccount = {
+				kind: "error",
+				reasonRu: "Живая проверка MTProto-сессии недоступна без активного MTProto-клиента.",
+			};
+		}
+	}
+
+	if (wantVkGroup) {
+		const rows = await tx
+			.select()
+			.from(denteVkBotConfigs)
+			.where(eq(denteVkBotConfigs.organizationId, organizationId));
+		const cfg = rows.find((c) => c.botConfigId !== "vk_account" && c.botConfigId !== "account") ?? rows[0];
+		if (cfg && cfg.groupId && (cfg.tokenSecretRef || cfg.groupToken)) {
+			const resolved = safeResolveOmnichannelToken(
+				cfg.tokenSecretRef || cfg.groupToken,
+				organizationId,
+				"ВКонтакте",
+			);
+			if (!resolved.ok) {
+				out.vkGroup = { kind: "error", reasonRu: resolved.reasonRu };
+			} else if (resolved.token) {
+				out.vkGroup = { kind: "ok", token: resolved.token, groupId: cfg.groupId };
+			}
+		}
+	}
+
+	if (wantVkAccount) {
+		const [acc] = await tx
+			.select()
+			.from(denteVkUserAccounts)
+			.where(eq(denteVkUserAccounts.organizationId, organizationId))
+			.limit(1);
+		if (!acc || !acc.isActive || (!acc.accessToken && !acc.tokenSecretRef)) {
+			out.vkAccount = {
+				kind: "unconfigured",
+				reasonRu:
+					"Канал VK Аккаунт еще не настроен. Нажмите «Настроить», чтобы ввести токен или отсканировать QR.",
+			};
+		} else {
+			const resolved = safeResolveOmnichannelToken(
+				acc.tokenSecretRef || acc.accessToken,
+				organizationId,
+				"VK Аккаунт",
+			);
+			if (!resolved.ok) {
+				out.vkAccount = { kind: "error", reasonRu: resolved.reasonRu };
+			} else if (!resolved.token) {
+				out.vkAccount = {
+					kind: "unconfigured",
+					reasonRu: "Токен личного аккаунта ВКонтакте не задан.",
+				};
+			} else {
+				out.vkAccount = { kind: "ok", token: resolved.token, vkUserId: acc.vkUserId };
+			}
+		}
+	}
+
+	if (wantWaPhone || wantWaWaba) {
+		const rows = await tx
+			.select()
+			.from(denteWhatsappBotConfigs)
+			.where(eq(denteWhatsappBotConfigs.organizationId, organizationId));
+		if (wantWaPhone) {
+			const waPhone = rows.find((c) => c.provider === "green_api" || Boolean(c.greenApiInstanceId));
+			if (waPhone && waPhone.greenApiInstanceId && (waPhone.greenApiToken || waPhone.tokenSecretRef)) {
+				const resolved = safeResolveOmnichannelToken(
+					waPhone.greenApiToken || waPhone.tokenSecretRef,
+					organizationId,
+					"WhatsApp",
+				);
+				if (!resolved.ok) {
+					out.whatsappPhone = { kind: "error", reasonRu: resolved.reasonRu };
+				} else if (resolved.token) {
+					out.whatsappPhone = {
+						kind: "ok",
+						instanceId: waPhone.greenApiInstanceId,
+						token: resolved.token,
+					};
+				}
+			}
+		}
+		if (wantWaWaba) {
+			const waWaba =
+				rows.find((c) => c.provider === "cloud_api" || (!c.greenApiInstanceId && Boolean(c.phoneNumberId))) ??
+				rows[0];
+			if (
+				waWaba &&
+				waWaba.provider !== "green_api" &&
+				waWaba.phoneNumberId &&
+				(waWaba.accessToken || waWaba.tokenSecretRef)
+			) {
+				const resolved = safeResolveOmnichannelToken(
+					waWaba.accessToken || waWaba.tokenSecretRef,
+					organizationId,
+					"WhatsApp",
+				);
+				if (!resolved.ok) {
+					out.whatsappWaba = { kind: "error", reasonRu: resolved.reasonRu };
+				} else if (resolved.token) {
+					out.whatsappWaba = {
+						kind: "ok",
+						phoneNumberId: waWaba.phoneNumberId,
+						token: resolved.token,
+					};
+				}
+			}
+		}
+	}
+
+	if (wantMax) {
+		const [cfg] = await tx
+			.select()
+			.from(denteMaxBotConfigs)
+			.where(eq(denteMaxBotConfigs.organizationId, organizationId))
+			.limit(1);
+		if (cfg && (cfg.maxBotToken || cfg.tokenSecretRef)) {
+			const resolved = safeResolveOmnichannelToken(
+				cfg.maxBotToken || cfg.tokenSecretRef,
+				organizationId,
+				"MAX",
+			);
+			if (!resolved.ok) {
+				out.maxBot = { kind: "error", reasonRu: resolved.reasonRu };
+			} else if (resolved.token) {
+				out.maxBot = { kind: "ok", token: resolved.token };
+			}
+		}
+	}
+
+	return out;
+}
 
 const targetParamsSchema = z
 	.object({
@@ -220,7 +451,7 @@ export function createConnectionTestersRoutes(
 				const overrides: TesterCandidateOverrides = parsedBody.data ?? {};
 
 				// 1. Short READ ONLY TX: resolve settings & vault secrets before external I/O
-				const { settingsMap, secretsMap } = await runReadTx(async (tx) => {
+				const { settingsMap, secretsMap, messengerFallback } = await runReadTx(async (tx) => {
 					const sRows = await tx
 						.select({
 							scopeType: clinicSettingsV2.scopeType,
@@ -256,7 +487,17 @@ export function createConnectionTestersRoutes(
 						}
 					}
 
-					return { settingsMap: sMap, secretsMap: secMap };
+					const fallback =
+						descriptor.target === "messengers"
+							? await loadMessengerFallbackConfig(
+									tx,
+									organizationId,
+									parsedParams.data.target,
+									overrides.channel,
+								)
+							: undefined;
+
+					return { settingsMap: sMap, secretsMap: secMap, messengerFallback: fallback };
 				});
 
 				// 2. External I/O strictly OUTSIDE open PG transactions (AbortSignal.timeout(5000))
@@ -268,6 +509,7 @@ export function createConnectionTestersRoutes(
 					secrets: secretsMap,
 					overrides,
 					fetchFn,
+					...(messengerFallback !== undefined ? { messengerFallback } : {}),
 				});
 
 				// 3. Short WRITE TX: stamp lastVerifiedAt on vault secrets for this target if stored

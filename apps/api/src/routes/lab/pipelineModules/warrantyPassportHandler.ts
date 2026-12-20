@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	calculateWarrantyTerms,
 	formatDateKeyInTimeZone,
@@ -188,8 +189,8 @@ export async function buildWarrantyPassportSnapshotInTx(
 			}
 
 			const primaryItem = items[0];
-			const baseDate = order.completedAt ?? order.createdAt;
-			const baseYear = baseDate ? new Date(baseDate).getFullYear() : new Date().getFullYear();
+			const baseDate = order.completedAt ?? order.createdAt ?? new Date();
+			const baseYear = getClinicWallClockParts(baseDate, resolvedClinicTimeZone).year;
 			const formattedOrderNum = order.orderNumber && (order.orderNumber.startsWith("ЛАБ-") || order.orderNumber.startsWith("ЗТЛ-") || order.orderNumber.startsWith("ЛО-"))
 				? order.orderNumber
 				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${order.id.slice(0, 6).toUpperCase()}`);

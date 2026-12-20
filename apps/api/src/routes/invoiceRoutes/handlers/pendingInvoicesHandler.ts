@@ -1,10 +1,15 @@
-import { kopecksToRubles } from "@dental/shared";
+import { formatInClinicTz, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import {
+	kopecksToRubles,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalReadContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { patientInvoices, payments } from "../../../db/schema/billing.js";
 import { patients } from "../../../db/schema/patients.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 
 /** GET /api/invoices/pending — Hot queue of unpaid invoices for cashbox 54-FZ */
 export async function handlePendingInvoices(
@@ -20,7 +25,7 @@ export async function handlePendingInvoices(
 	if (!context) return;
 	const orgId = context.organizationId;
 
-	const { invoiceRows, paidRows } = await withTenantReadCtx(orgId, async (tx) => {
+	const { invoiceRows, paidRows, tz } = await withTenantReadCtx(orgId, async (tx) => {
 		const rows = await tx
 			.select({
 				id: patientInvoices.id,
@@ -75,7 +80,11 @@ export async function handlePendingInvoices(
 						)
 				: [];
 
-		return { invoiceRows: rows, paidRows: linkedPayments };
+		return {
+			invoiceRows: rows,
+			paidRows: linkedPayments,
+			tz: resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx)),
+		};
 	});
 
 	const pendingInvoices = invoiceRows.map((inv) => {
@@ -87,9 +96,8 @@ export async function handlePendingInvoices(
 			return sum + Number(p.amountKopecks ?? 0);
 		}, 0);
 		const remainingAmountKopecks = Math.max(0, totalAmountKopecks - paidAmountKopecks);
-		const year = inv.createdAt
-			? new Date(inv.createdAt).getFullYear()
-			: new Date().getFullYear();
+		const refInstant = inv.createdAt ?? new Date();
+		const year = getClinicWallClockParts(refInstant, tz).year;
 		const invoiceNumber = `СЧ-${year}-${inv.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 
 		return {
@@ -110,10 +118,8 @@ export async function handlePendingInvoices(
 			status: inv.status,
 			issuedAt: inv.issuedAt?.toISOString() || null,
 			paidAt: inv.paidAt?.toISOString() || null,
-			createdAt: inv.createdAt?.toISOString() || new Date().toISOString(),
-			date: inv.createdAt
-				? new Date(inv.createdAt).toLocaleDateString("ru-RU")
-				: new Date().toLocaleDateString("ru-RU"),
+			createdAt: inv.createdAt?.toISOString() || refInstant.toISOString(),
+			date: formatInClinicTz(refInstant, tz, "DD.MM.YYYY"),
 		};
 	});
 

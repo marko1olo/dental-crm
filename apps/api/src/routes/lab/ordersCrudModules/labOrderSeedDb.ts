@@ -1,3 +1,4 @@
+import { DEMO_SHOWCASE_ORG_ID, isDemoOrganizationId } from "@dental/shared";
 import type { TenantDb } from "../../../db/rls.js";
 import { labOrders, patients, users } from "../../../db/schema.js";
 import { eq } from "drizzle-orm";
@@ -6,6 +7,9 @@ import { eq } from "drizzle-orm";
  * DB query helper: Seeds deterministic demo lab orders if empty for demo organization.
  */
 export async function seedDemoLabOrdersIfEmpty(tx: TenantDb, orgId: string) {
+	if (orgId !== DEMO_SHOWCASE_ORG_ID && !isDemoOrganizationId(orgId)) {
+		return;
+	}
 	const orgPatients = await tx
 		.select()
 		.from(patients)
@@ -32,7 +36,7 @@ export async function seedDemoLabOrdersIfEmpty(tx: TenantDb, orgId: string) {
 				patientId: p0.id,
 				doctorId: doc0?.id ?? null,
 				doctorName: doc0?.fullName ?? "Д-р Воронов А. В.",
-				laboratoryName: "Арт-Дент Лаб (CAD/CAM центр)",
+				laboratoryName: "Демо-лаборатория CAD/CAM",
 				secureToken: `SEC-DEMO-${orgId.slice(0, 8)}-101`,
 				toothFdi: "16",
 				material: "Керамика IPS e.max Press (Ivoclar)",
@@ -50,7 +54,7 @@ export async function seedDemoLabOrdersIfEmpty(tx: TenantDb, orgId: string) {
 				patientId: p1.id,
 				doctorId: doc0?.id ?? null,
 				doctorName: doc0?.fullName ?? "Д-р Воронов А. В.",
-				laboratoryName: "Арт-Дент Лаб (CAD/CAM центр)",
+				laboratoryName: "Демо-лаборатория CAD/CAM",
 				secureToken: `SEC-DEMO-${orgId.slice(0, 8)}-102`,
 				toothFdi: "21",
 				material: "Диоксид циркония ZrO2 Katana ML",
@@ -68,7 +72,7 @@ export async function seedDemoLabOrdersIfEmpty(tx: TenantDb, orgId: string) {
 				patientId: p2.id,
 				doctorId: doc0?.id ?? null,
 				doctorName: doc0?.fullName ?? "Д-р Воронов А. В.",
-				laboratoryName: "Арт-Дент Лаб (CAD/CAM центр)",
+				laboratoryName: "Демо-лаборатория CAD/CAM",
 				secureToken: `SEC-DEMO-${orgId.slice(0, 8)}-103`,
 				toothFdi: "46",
 				material: "Диоксид циркония Prettau Anterior",
@@ -86,7 +90,7 @@ export async function seedDemoLabOrdersIfEmpty(tx: TenantDb, orgId: string) {
 				patientId: p3.id,
 				doctorId: doc0?.id ?? null,
 				doctorName: doc0?.fullName ?? "Д-р Воронов А. В.",
-				laboratoryName: "Арт-Дент Лаб (CAD/CAM центр)",
+				laboratoryName: "Демо-лаборатория CAD/CAM",
 				secureToken: `SEC-DEMO-${orgId.slice(0, 8)}-104`,
 				toothFdi: "36",
 				material: "Металлокерамика Co-Cr Noritake",

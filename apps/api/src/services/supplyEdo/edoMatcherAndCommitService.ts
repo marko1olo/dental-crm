@@ -512,7 +512,7 @@ export async function commitEdoUpd(
 	let totalOrderKopecks = 0;
 	let totalBaseUnitsAdded = 0;
 	const impactedVisitIdsSet = new Set<string>();
-	const poItemInserts: Array<typeof purchaseOrderItems.$inferInsert> = [];
+	const poItemInserts: Array<Omit<typeof purchaseOrderItems.$inferInsert, "purchaseOrderId">> = [];
 
 	for (const line of input.lines) {
 		const invItem = itemById.get(line.inventoryItemId);
@@ -686,7 +686,6 @@ export async function commitEdoUpd(
 
 		poItemInserts.push({
 			organizationId,
-			purchaseOrderId: input.purchaseOrderId ?? "00000000-0000-0000-0000-000000000000",
 			inventoryItemId: invItem.id,
 			supplierSku: line.supplierSku,
 			itemTitle: line.supplierItemName,
@@ -758,11 +757,13 @@ export async function commitEdoUpd(
 			throw new SupplyEdoDomainError(500, "PurchaseOrderCreateFailed", "Не удалось создать заказ по УПД.");
 		}
 		finalPurchaseOrderId = createdPo.id;
-		for (const itemRow of poItemInserts) {
-			itemRow.purchaseOrderId = createdPo.id;
-		}
 		if (poItemInserts.length > 0) {
-			await tx.insert(purchaseOrderItems).values(poItemInserts);
+			await tx.insert(purchaseOrderItems).values(
+				poItemInserts.map((itemRow) => ({
+					...itemRow,
+					purchaseOrderId: createdPo.id,
+				})),
+			);
 		}
 	}
 

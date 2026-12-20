@@ -20,6 +20,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	formatDateKeyInTimeZone,
 	resolveValidIanaTimeZone,
@@ -119,7 +120,11 @@ function parseBankDate(
 		trimmed,
 	);
 	if (ruMatch) {
-		const yyyy = ruMatch[3] ?? "2026";
+		const fallbackYear = getClinicWallClockParts(
+			new Date(),
+			resolveValidIanaTimeZone(timeZone),
+		).year;
+		const yyyy = ruMatch[3] ?? String(fallbackYear);
 		const mm = ruMatch[2] ?? "01";
 		const dd = ruMatch[1] ?? "01";
 		const dateKey = `${yyyy}-${mm}-${dd}`;

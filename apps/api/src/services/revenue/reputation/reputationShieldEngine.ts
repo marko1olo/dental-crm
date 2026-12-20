@@ -400,7 +400,7 @@ export async function processPatientNpsRating(params: {
 export async function acknowledgeOrResolveNpsResponse(params: {
 	readonly organizationId: string;
 	readonly npsId: string;
-	readonly actorUserId: string;
+	readonly actorUserId: string | null | undefined;
 	readonly resolutionNote: string;
 	readonly acknowledgeOnly?: boolean | undefined;
 	readonly now?: Date | undefined;
@@ -410,7 +410,7 @@ export async function acknowledgeOrResolveNpsResponse(params: {
 		const [updated] = await tx
 			.update(npsFeedbackResponses)
 			.set({
-				acknowledgedByUserId: params.actorUserId,
+				acknowledgedByUserId: params.actorUserId ?? null,
 				acknowledgedAt: now,
 				resolutionNote: params.resolutionNote,
 				...(params.acknowledgeOnly ? {} : { resolvedAt: now }),

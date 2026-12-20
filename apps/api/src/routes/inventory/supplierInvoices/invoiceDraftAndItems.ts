@@ -10,6 +10,7 @@ import {
 	inventoryTransactions,
 	stockBatches,
 } from "../../../db/schema.js";
+import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
@@ -254,7 +255,7 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 				>();
 
 				for (const r of receipts) {
-					const meta = (r.metadata as Record<string, unknown> | null) || {};
+					const meta = toPlainRecord(r.metadata);
 					let waybillNumber =
 						typeof meta.waybillNumber === "string" && meta.waybillNumber.trim()
 							? meta.waybillNumber.trim()

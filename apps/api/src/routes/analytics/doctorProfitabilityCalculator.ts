@@ -309,7 +309,7 @@ export async function calculateDoctorProfitability(
 			const fromDate =
 				startDate ??
 				wallClockToUtcInTimeZone(monthStartKey, 0, 0, tz) ??
-				new Date(toDate.getFullYear(), toDate.getMonth(), 1, 0, 0, 0, 0);
+				new Date(`${monthStartKey}T00:00:00.000Z`);
 			const fromStr = formatDateKeyInTimeZone(fromDate, tz);
 			const toStr = formatDateKeyInTimeZone(toDate, tz);
 

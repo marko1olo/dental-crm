@@ -30,31 +30,36 @@ const DESKTOP_CTX: DentalToolContext = {
 
 type JsonObject = Record<string, unknown>;
 
+function isPlainRecord(value: unknown): value is JsonObject {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function expectObject(value: unknown, context: string): JsonObject {
-	assert.ok(
-		typeof value === "object" && value !== null && !Array.isArray(value),
-		`СЛОМАНО [${context}]: ожидался объект ответа инструмента, получено ${String(value)}. Не глуши контракт через as any.`,
-	);
+	if (!isPlainRecord(value)) {
+		assert.fail(
+			`СЛОМАНО [${context}]: ожидался объект ответа инструмента, получено ${String(value)}. Не глуши контракт через as any.`,
+		);
+	}
 	return value;
 }
 
 function getString(obj: JsonObject, key: string, context: string): string {
 	const value = obj[key];
-	assert.equal(
-		typeof value,
-		"string",
-		`СЛОМАНО [${context}]: поле "${key}" обязано быть строкой, получено ${typeof value}.`,
-	);
+	if (typeof value !== "string") {
+		assert.fail(
+			`СЛОМАНО [${context}]: поле "${key}" обязано быть строкой, получено ${typeof value}.`,
+		);
+	}
 	return value;
 }
 
 function getNumber(obj: JsonObject, key: string, context: string): number {
 	const value = obj[key];
-	assert.equal(
-		typeof value,
-		"number",
-		`СЛОМАНО [${context}]: поле "${key}" обязано быть числом, получено ${typeof value}.`,
-	);
+	if (typeof value !== "number") {
+		assert.fail(
+			`СЛОМАНО [${context}]: поле "${key}" обязано быть числом, получено ${typeof value}.`,
+		);
+	}
 	return value;
 }
 

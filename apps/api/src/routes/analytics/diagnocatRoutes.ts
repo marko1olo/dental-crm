@@ -1,9 +1,51 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicDayBoundsUtc,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { radiologyAiFindings, radiologyAiReports } from "../../db/schema.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
+
+function pad2(n: number): string {
+	return String(n).padStart(2, "0");
+}
+
+export function resolveAiDiagnosticsRangeStartUtc(
+	range: string | undefined,
+	ianaTz: string,
+	now: Date = new Date(),
+): Date | undefined {
+	if (!range) return undefined;
+	const tz = resolveValidIanaTimeZone(ianaTz || DEFAULT_CLINIC_TIMEZONE);
+	const wall = getClinicWallClockParts(now, tz);
+	if (range === "today") {
+		return getClinicDayBoundsUtc(`${wall.year}-${pad2(wall.month)}-${pad2(wall.day)}`, tz).startUtc;
+	}
+	if (range === "week") {
+		const isoWeekday = new Date(Date.UTC(wall.year, wall.month - 1, wall.day)).getUTCDay();
+		const daysSinceMonday = isoWeekday === 0 ? 6 : isoWeekday - 1;
+		const mondayUtc = new Date(Date.UTC(wall.year, wall.month - 1, wall.day - daysSinceMonday));
+		const mondayYmd = `${mondayUtc.getUTCFullYear()}-${pad2(mondayUtc.getUTCMonth() + 1)}-${pad2(mondayUtc.getUTCDate())}`;
+		return getClinicDayBoundsUtc(mondayYmd, tz).startUtc;
+	}
+	if (range === "month" || range === "last_month") {
+		return getClinicDayBoundsUtc(`${wall.year}-${pad2(wall.month)}-01`, tz).startUtc;
+	}
+	if (range === "quarter" || range === "last_3_months") {
+		const quarterStartMonth = Math.floor((wall.month - 1) / 3) * 3 + 1;
+		return getClinicDayBoundsUtc(`${wall.year}-${pad2(quarterStartMonth)}-01`, tz).startUtc;
+	}
+	if (range === "year" || range === "this_year") {
+		return getClinicDayBoundsUtc(`${wall.year}-01-01`, tz).startUtc;
+	}
+	return undefined;
+}
 
 const diagnocatAnalyticsQuerySchema = z
 	.object({
@@ -90,22 +132,8 @@ export async function registerDiagnocatAnalyticsRoutes(app: FastifyInstance) {
 
 			try {
 				const { range } = parsedQuery.data;
-				let startDate: Date | undefined;
-				const now = new Date();
-
-				if (range === "today") {
-					startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-				} else if (range === "week") {
-					const dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
-					startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek, 0, 0, 0, 0);
-				} else if (range === "month" || range === "last_month") {
-					startDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-				} else if (range === "quarter" || range === "last_3_months") {
-					const quarterMonth = Math.floor(now.getMonth() / 3) * 3;
-					startDate = new Date(now.getFullYear(), quarterMonth, 1, 0, 0, 0, 0);
-				} else if (range === "year" || range === "this_year") {
-					startDate = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
-				}
+				const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+				const startDate = resolveAiDiagnosticsRangeStartUtc(range, tz, new Date());
 
 				const stats = await fetchAiDiagnosticStats(orgId, startDate, tx);
 

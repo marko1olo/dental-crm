@@ -30,9 +30,10 @@ import {
 	type Raw1cSupplierInvoiceRow,
 	type Raw1cTreatmentRow,
 } from "./enterpriseData1cPackageMapper.pure.js";
-import type {
-	EnterpriseData1cExportResult,
-	EnterpriseDataExportOptions,
+import {
+	EnterpriseData1cError,
+	type EnterpriseData1cExportResult,
+	type EnterpriseDataExportOptions,
 } from "./enterpriseData1cTypes.js";
 import { generateEnterpriseData1cXml } from "./enterpriseData1cXmlBuilder.pure.js";
 
@@ -53,6 +54,15 @@ export async function exportEnterpriseData1cInTx(
 		.from(organizations)
 		.where(eq(organizations.id, organizationId))
 		.limit(1);
+
+	const organizationInn = orgRow?.inn?.trim();
+	if (!organizationInn) {
+		throw new EnterpriseData1cError(
+			"MISSING_ORGANIZATION_INN",
+			"Не указан ИНН организации для выгрузки 1С EnterpriseData 1.15+.",
+			400,
+		);
+	}
 
 	const [clinicRow] = await tx
 		.select({ timezone: clinics.timezone })
@@ -191,7 +201,7 @@ export async function exportEnterpriseData1cInTx(
 	const pkg = buildEnterpriseDataPackageFromRows({
 		organizationId,
 		organizationName: orgRow?.name ?? "Стоматологическая клиника",
-		organizationInn: orgRow?.inn ?? "0000000000",
+		organizationInn,
 		organizationKpp: orgRow?.kpp,
 		tz,
 		createdAtIso: new Date().toISOString(),

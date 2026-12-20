@@ -1,10 +1,13 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { safeLogError } from "../../observability/logger.js";
 import { z } from "zod";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
 import { inventoryQuery } from "../../db/inventoryQuery.js";
 import { getRequestIdentity } from "../../security/identity.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	fefoStockService,
 	getDefaultExpirationDate,
@@ -198,6 +201,8 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 		const effectiveUserId = identity.userId ?? null;
 
 		try {
+			const tz = resolveValidIanaTimeZone(await clinicTimeZone(targetOrgId, tx));
+			const currentYear = getClinicWallClockParts(new Date(), tz).year;
 			const batch = await fefoStockService.receiveBatch(tx, {
 				organizationId: targetOrgId,
 				inventoryItemId: data.inventoryItemId,
@@ -205,7 +210,7 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 				batchNumber:
 					data.batchNumber ||
 					data.lotNumber ||
-					`LOT-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`,
+					`LOT-${currentYear}-${Date.now().toString().slice(-4)}`,
 				expirationDate: data.expirationDate || getDefaultExpirationDate(),
 				manufactureDate: data.manufactureDate ?? null,
 				quantity: data.quantity,

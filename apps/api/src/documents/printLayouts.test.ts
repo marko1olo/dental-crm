@@ -15,22 +15,40 @@ import {
 const SAMPLE_PATIENT: Patient = {
 	id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
 	organizationId: "11111111-1111-4111-8111-111111111111",
+	status: "active",
 	fullName: "Соколова Мария Андреевна",
 	birthDate: "1991-04-18",
+	gender: "female",
 	phone: "+7 (900) 555-12-34",
+	email: null,
+	notes: null,
+	administrativeProfile: null,
+	balanceRub: 0,
+	balanceKopecks: 0,
 	createdAt: "2026-09-01T10:00:00.000Z",
 	updatedAt: "2026-09-01T10:00:00.000Z",
 };
 
 const SAMPLE_CLINIC: ClinicProfile = {
 	organizationId: "11111111-1111-4111-8111-111111111111",
-	name: "Клиника Северная Стоматология",
+	clinicName: "Клиника Северная Стоматология",
 	legalName: "ООО «Северная Стоматология»",
 	inn: "7810001122",
 	ogrn: "1207800011223",
 	address: "г. Санкт-Петербург, Невский пр., д. 100",
 	phone: "+7 (812) 300-00-01",
+	mode: "small_clinic",
 	timezone: "Europe/Moscow",
+	defaultVisitMinutes: 30,
+	scheduleDefaults: {
+		workdayStart: "09:00",
+		workdayEnd: "21:00",
+		workingDays: [1, 2, 3, 4, 5, 6],
+		appointmentBufferMinutes: 0,
+	},
+	networkEnabled: false,
+	egiszEnabled: false,
+	updatedAt: "2026-09-01T10:00:00.000Z",
 };
 
 function makePostVisitDoc(withPayload: boolean): GeneratedDocument {

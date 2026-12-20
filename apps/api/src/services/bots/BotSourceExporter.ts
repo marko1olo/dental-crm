@@ -1,3 +1,8 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import zlib from "node:zlib";
 import { ZipFile } from "yazl";
 
@@ -26,16 +31,17 @@ export class ZipArchiveBuilder {
 		});
 	}
 
-	public build(): Buffer {
+	public build(timeZone: string = DEFAULT_CLINIC_TIMEZONE): Buffer {
 		const chunks: Buffer[] = [];
 		const centralDirectoryEntries: Buffer[] = [];
 		let currentOffset = 0;
 
 		const now = new Date();
+		const parts = getClinicWallClockParts(now, resolveValidIanaTimeZone(timeZone));
 		const dosTime =
-			((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xffff;
+			((parts.hour << 11) | (parts.minute << 5) | (parts.second >> 1)) & 0xffff;
 		const dosDate =
-			(((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xffff;
+			(((Math.max(1980, parts.year) - 1980) << 9) | (parts.month << 5) | parts.day) & 0xffff;
 
 		for (const file of this.files) {
 			const nameBuf = Buffer.from(file.name, "utf8");
@@ -134,6 +140,7 @@ export class BotSourceExporter {
 		channel: "telegram" | "vk" | "whatsapp" | "max";
 		botTokenMasked?: string;
 		denteApiUrl?: string;
+		clinicTimezone?: string;
 	}): Array<{ path: string; content: string | Buffer }> {
 		const files: Array<{ path: string; content: string | Buffer }> = [];
 		const addFile = (path: string, content: string | Buffer) => {
@@ -141,6 +148,7 @@ export class BotSourceExporter {
 		};
 		const clinicSlug = params.clinicName.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, "-").slice(0, 30);
 		const apiUrl = params.denteApiUrl || "https://crm.dente.clinic";
+		const clinicTimezone = params.clinicTimezone?.trim() || "Europe/Moscow";
 
 		// 1. package.json
 		addFile(
@@ -203,6 +211,7 @@ export class BotSourceExporter {
 				`# Настройки автономного бота клиники "${params.clinicName}"`,
 				`CLINIC_NAME="${params.clinicName}"`,
 				`ORGANIZATION_ID="${params.organizationId}"`,
+				`CLINIC_TIMEZONE="${clinicTimezone}"`,
 				`DENTE_API_URL="${apiUrl}"`,
 				`DENTE_API_SECRET="your-dente-api-key-here"`,
 				"",
@@ -283,6 +292,15 @@ export class BotSourceExporter {
 				"const orgId = process.env.ORGANIZATION_ID;",
 				"const tgToken = process.env.TELEGRAM_BOT_TOKEN;",
 				"const denteApiUrl = process.env.DENTE_API_URL || 'https://crm.dente.clinic';",
+				`const clinicTimezone = process.env.CLINIC_TIMEZONE?.trim() || ${JSON.stringify(clinicTimezone)};`,
+				"",
+				"function formatClinicDateYmd(instant: Date, timeZone: string): string {",
+				"  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);",
+				"  const year = parts.find((p) => p.type === 'year')?.value ?? '';",
+				"  const month = parts.find((p) => p.type === 'month')?.value ?? '';",
+				"  const day = parts.find((p) => p.type === 'day')?.value ?? '';",
+				"  return `${year}-${month}-${day}`;",
+				"}",
 				"",
 				"if (!tgToken && !process.env.VK_COMMUNITY_TOKEN) {",
 				"  botLog('error', '❌ ОШИБКА: Не задан TELEGRAM_BOT_TOKEN или VK_COMMUNITY_TOKEN в .env');",
@@ -324,7 +342,7 @@ export class BotSourceExporter {
 				"",
 				"  // 1. Онлайн-запись: запрос реальных свободных окон через DENTE API",
 				"  if (text.includes('запис') || payload === 'booking:start') {",
-				"    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);",
+				"    const tomorrow = formatClinicDateYmd(new Date(Date.now() + 86400000), clinicTimezone);",
 				"    try {",
 				"      const slotsRes = await fetch(`${denteApiUrl}/api/public/booking/available-slots?organizationId=${orgId}&date=${tomorrow}`, { signal: AbortSignal.timeout(10_000) });",
 				"      const slotsData = (await slotsRes.json()) as { slots?: Array<{ time: string; availableDoctorIds?: string[] }> };",
@@ -532,6 +550,7 @@ export class BotSourceExporter {
 		channel: "telegram" | "vk" | "whatsapp" | "max";
 		botTokenMasked?: string;
 		denteApiUrl?: string;
+		clinicTimezone?: string;
 	}): NodeJS.ReadableStream {
 		const zip = new ZipFile();
 		const files = BotSourceExporter.buildPackageFiles(params);
@@ -553,6 +572,7 @@ export class BotSourceExporter {
 		channel: "telegram" | "vk" | "whatsapp" | "max";
 		botTokenMasked?: string;
 		denteApiUrl?: string;
+		clinicTimezone?: string;
 	}): Buffer {
 		const builder = new ZipArchiveBuilder();
 		for (const f of BotSourceExporter.buildPackageFiles(params)) {

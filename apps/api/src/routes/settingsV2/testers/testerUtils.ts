@@ -38,6 +38,38 @@ export interface TesterCandidateOverrides {
 	readonly deviceName?: string | undefined;
 }
 
+export interface MessengerFallbackConfig {
+	readonly telegramBot?:
+		| { readonly kind: "ok"; readonly token: string }
+		| { readonly kind: "error"; readonly reasonRu: string }
+		| undefined;
+	readonly telegramAccount?:
+		| { readonly kind: "unconfigured"; readonly reasonRu: string }
+		| { readonly kind: "error"; readonly reasonRu: string }
+		| undefined;
+	readonly vkGroup?:
+		| { readonly kind: "ok"; readonly token: string; readonly groupId: string }
+		| { readonly kind: "error"; readonly reasonRu: string }
+		| undefined;
+	readonly vkAccount?:
+		| { readonly kind: "ok"; readonly token: string; readonly vkUserId?: string | null | undefined }
+		| { readonly kind: "error"; readonly reasonRu: string }
+		| { readonly kind: "unconfigured"; readonly reasonRu: string }
+		| undefined;
+	readonly whatsappPhone?:
+		| { readonly kind: "ok"; readonly instanceId: string; readonly token: string }
+		| { readonly kind: "error"; readonly reasonRu: string }
+		| undefined;
+	readonly whatsappWaba?:
+		| { readonly kind: "ok"; readonly phoneNumberId: string; readonly token: string }
+		| { readonly kind: "error"; readonly reasonRu: string }
+		| undefined;
+	readonly maxBot?:
+		| { readonly kind: "ok"; readonly token: string }
+		| { readonly kind: "error"; readonly reasonRu: string }
+		| undefined;
+}
+
 export interface TesterExecutionContext {
 	readonly organizationId: string;
 	readonly canonicalTarget: CanonicalTesterTarget;
@@ -46,6 +78,7 @@ export interface TesterExecutionContext {
 	readonly secrets: ReadonlyMap<string, string>;
 	readonly overrides: TesterCandidateOverrides;
 	readonly fetchFn: typeof fetch;
+	readonly messengerFallback?: MessengerFallbackConfig | undefined;
 }
 
 export interface TesterDescriptor {
@@ -87,8 +120,12 @@ export const TESTER_DESCRIPTORS: readonly TesterDescriptor[] = [
 		aliases: [
 			"messengers",
 			"messenger_telegram",
+			"messenger_tg_account",
 			"messenger_whatsapp",
+			"messenger_wa_phone",
+			"messenger_wa_waba",
 			"messenger_vk",
+			"messenger_vk_account",
 			"messenger_max",
 			"messenger_sms",
 		],

@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
-import { generateUuidV7 } from "@dental/shared";
+import { formatInClinicTz, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import {
+	generateUuidV7,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { type TenantDb, withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import {
@@ -11,7 +15,7 @@ import {
 	warrantyCertificates,
 } from "../../../db/schema.js";
 import { quickWriteoffOrthopedicProtocol } from "../../../services/treatmentConsumables/bundleWriteoffService.js";
-import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../../../services/reports/managerReports/timezone.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 
 export interface LabOrderMarkInstalledInput {
 	readonly clinicalNotes?: string | undefined;
@@ -44,7 +48,8 @@ export async function executeLabOrderMarkInstalled(
 		if (order.isLockedInstalled) return { kind: "already_locked" as const };
 
 		const now = new Date();
-		const dateStr = now.toLocaleDateString("ru-RU");
+		const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+		const dateStr = formatInClinicTz(now, tz, "DD.MM.YYYY");
 		const noteSuffix = input.clinicalNotes ? ` ${input.clinicalNotes}` : "";
 		const appendNote = `[${dateStr} INSTALLED]: Конструкция припасована и зафиксирована в полости рта.${noteSuffix}`;
 		const finalNotes = order.clinicalNotes ? `${order.clinicalNotes}\n${appendNote}` : appendNote;
@@ -94,7 +99,7 @@ export async function executeLabOrderMarkInstalled(
 				.where(and(eq(labItems.labOrderId, order.id), eq(labItems.organizationId, orgId)));
 
 			const baseDate = order.completedAt ?? now;
-			const baseYear = baseDate ? new Date(baseDate).getFullYear() : new Date().getFullYear();
+			const baseYear = getClinicWallClockParts(baseDate, tz).year;
 			const formattedOrderNum = order.orderNumber && (order.orderNumber.startsWith("ЛАБ-") || order.orderNumber.startsWith("ЗТЛ-") || order.orderNumber.startsWith("ЛО-"))
 				? order.orderNumber
 				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${order.id.slice(0, 6).toUpperCase()}`);
@@ -160,10 +165,11 @@ export async function executeLabOrderMarkInstalled(
 						},
 					];
 
-			const expirationDate = new Date(now.getTime());
-			expirationDate.setFullYear(expirationDate.getFullYear() + 2);
+			const nowWall = getClinicWallClockParts(now, tz);
+			const expirationDate = new Date(
+				Date.UTC(nowWall.year + 2, nowWall.month - 1, nowWall.day, nowWall.hour, nowWall.minute, nowWall.second),
+			);
 			const nextRecallDate = new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000);
-			const tz = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
 			const dateFmt = new Intl.DateTimeFormat("en-CA", {
 				timeZone: tz,
 				year: "numeric",

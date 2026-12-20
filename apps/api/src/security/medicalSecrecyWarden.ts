@@ -571,8 +571,7 @@ function isOperationalBillingOrScheduleRequest(request: FastifyRequest): boolean
 		urlPath.startsWith("/api/appointments") ||
 		urlPath.startsWith("/api/schedule") ||
 		urlPath.startsWith("/api/network/schedule") ||
-		urlPath.startsWith("/api/network/pricelist") ||
-		urlPath.startsWith("/api/export/pricelist")
+		urlPath.startsWith("/api/network/pricelist")
 	);
 }
 

@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	basisPointsFromPercent,
 	kopecksToRubles,
 	percentageOfKopecks,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -14,6 +16,7 @@ import { invoiceItems, patientInvoices } from "../../../db/schema/billing.js";
 import { treatmentItems } from "../../../db/schema/clinical.js";
 import { patients } from "../../../db/schema/patients.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { formatInvoiceNumber } from "../invoiceCalculationHelpers.js";
 import { createInvoiceSchema, type CreateInvoiceInput } from "../types.js";
 
@@ -166,6 +169,8 @@ export async function handleCreateInvoice(
 			);
 		}
 
+		const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+
 		// 1. Проверяем существование пациента
 		const [patient] = await tx
 			.select({ id: patients.id, fullName: patients.fullName })
@@ -199,9 +204,10 @@ export async function handleCreateInvoice(
 				.limit(1);
 
 			if (existingInvoice) {
-				const year = existingInvoice.createdAt
-					? new Date(existingInvoice.createdAt).getFullYear()
-					: new Date().getFullYear();
+				const year = getClinicWallClockParts(
+					existingInvoice.createdAt ?? now,
+					tz,
+				).year;
 				const invoiceNumber = `СЧ-${year}-${existingInvoice.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 
 				const existingItemsRows = await tx
@@ -297,6 +303,7 @@ export async function handleCreateInvoice(
 			kind: "created" as const,
 			patientName: patient.fullName,
 			insertedItems,
+			tz,
 		};
 	});
 
@@ -332,7 +339,7 @@ export async function handleCreateInvoice(
 		return reply.code(200).send(responsePayload);
 	}
 
-	const year = now.getFullYear();
+	const year = getClinicWallClockParts(now, result.tz).year;
 	const generatedNumber = formatInvoiceNumber(data.documentType ?? "invoice", data.patientId);
 	const invoiceNumber = generatedNumber || `СЧ-${year}-${invoiceId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 

@@ -3,10 +3,12 @@
  * legacy MIS data sanitizer (phones, dates, money in BIGINT kopecks, RTF/HTML, emails, FDI teeth).
  */
 
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	isValidDateParts,
 	normalizePhone,
 	normalizePhoneDigits,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	splitLine,
 	todayDateKeyInTimeZone,
@@ -187,9 +189,11 @@ export function sanitizeDateValue(
 		return { dateIso: null, warningReason: null };
 	}
 
-	const clinicTz = options.clinicTimezone ?? "Europe/Moscow";
+	const clinicTz = resolveValidIanaTimeZone(options.clinicTimezone);
 	const todayIso = todayDateKeyInTimeZone(clinicTz);
-	const currentYear = Number.parseInt(todayIso.slice(0, 4), 10) || 2026;
+	const currentYear =
+		Number.parseInt(todayIso.slice(0, 4), 10) ||
+		getClinicWallClockParts(new Date(), clinicTz).year;
 	const minYear = options.minYear ?? 1905;
 
 	if (typeof rawValue === "number") {

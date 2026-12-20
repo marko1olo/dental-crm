@@ -1,3 +1,4 @@
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { formatDateKeyInTimeZone, shiftCalendarDay } from "@dental/shared";
 import { and, asc, eq, gt, lt, ne } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -265,10 +266,15 @@ export async function handleGetNextFreeSlots(
 			);
 
 		const now = new Date();
+		const wallNow = getClinicWallClockParts(now, clinicTimeZone);
 		const todayClinicStr = formatCalendarDateInZone(now, clinicTimeZone);
 		const todayParts = todayClinicStr.split("-").map(Number);
 		const baseUtcDay = new Date(
-			Date.UTC(todayParts[0] ?? 2026, (todayParts[1] ?? 1) - 1, todayParts[2] ?? 1),
+			Date.UTC(
+				todayParts[0] ?? wallNow.year,
+				(todayParts[1] ?? wallNow.month) - 1,
+				todayParts[2] ?? wallNow.day,
+			),
 		);
 
 		const minOffset = Math.min(...offsets);

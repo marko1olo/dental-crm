@@ -51,7 +51,7 @@ export interface CloudFiscalProviderConfig {
 	readonly password?: string | undefined;
 	readonly apiKey?: string | undefined;
 	readonly login?: string | undefined;
-	readonly companyInn: string;
+	readonly companyInn?: string | undefined;
 	readonly companyEmail?: string | undefined;
 	readonly paymentAddress?: string | undefined;
 	readonly timeoutMs?: number | undefined;
@@ -375,10 +375,31 @@ export async function dispatchCloudOrMiddlewareReceipt(
 			cfg.provider === "life_pay" ||
 			(cfg.provider === "cloud_kassir" && cfg.publicId && cfg.apiSecret)
 		) {
+			const organizationId = cfg.organizationId?.trim() ?? "";
+			if (!organizationId) {
+				return {
+					success: false,
+					status: "hardware_offline",
+					receiptIssuedAt: nowIso,
+					errorCode: "CLOUD_KKT_MISSING_ORGANIZATION_ID",
+					errorMessage:
+						"Не указан идентификатор организации (organizationId) для облачной кассы.",
+				};
+			}
+			const companyInn = cfg.companyInn?.trim() ?? "";
+			if (!companyInn) {
+				return {
+					success: false,
+					status: "hardware_offline",
+					receiptIssuedAt: nowIso,
+					errorCode: "CLOUD_KKT_MISSING_COMPANY_INN",
+					errorMessage: "Не указан ИНН организации или клиники для облачной кассы.",
+				};
+			}
 			const cloudInput = fromFfd12ReceiptPayloadToCloudInput({
-				organizationId: cfg.organizationId || "00000000-0000-0000-0000-000000000000",
+				organizationId,
 				externalRequestId: cfg.externalRequestId,
-				companyInn: cfg.companyInn,
+				companyInn,
 				companyEmail: cfg.companyEmail,
 				paymentAddress: cfg.paymentAddress,
 				receipt,

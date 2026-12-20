@@ -1,3 +1,4 @@
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import crypto from "node:crypto";
 import {
 	DLP_EXPORT_APPROVAL_HEADER,
@@ -11,6 +12,7 @@ import {
 	type CreateExportApprovalResponse,
 	type DlpExportScope,
 	escapeHtml,
+	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
@@ -492,9 +494,13 @@ export function buildExportPdfWatermarkText(params: {
 		for (const p of parts) {
 			map.set(p.type, p.value);
 		}
-		const dd = map.get("day") ?? "01";
-		const mm = map.get("month") ?? "01";
-		const yyyy = map.get("year") ?? "2026";
+		const wallFallback = getClinicWallClockParts(
+			exportedAt,
+			resolveValidIanaTimeZone(params.timezone),
+		);
+		const dd = map.get("day") ?? String(wallFallback.day).padStart(2, "0");
+		const mm = map.get("month") ?? String(wallFallback.month).padStart(2, "0");
+		const yyyy = map.get("year") ?? String(wallFallback.year);
 		const hh = map.get("hour") ?? "00";
 		const min = map.get("minute") ?? "00";
 		formattedDate = `${dd}.${mm}.${yyyy} ${hh}:${min}`;

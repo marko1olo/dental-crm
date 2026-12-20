@@ -127,7 +127,7 @@ export function resolveDemoUser(
 			organizationId: DEMO_SHOWCASE_ORG_ID,
 			fullName: "Д-р Соколов А. В.",
 			role: "doctor",
-			phone: "+7 (999) 111-22-33",
+			phone: null,
 			email: "doctor@clinic.com",
 			snils: null,
 			passwordHash: null,

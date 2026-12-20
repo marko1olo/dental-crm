@@ -12,6 +12,7 @@ import {
 	pricelistDoctorPayrolls,
 	users,
 } from "../../db/schema.js";
+import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
 	type DoctorCompletedServiceItem,
 	type DoctorRefundDeductionItem,
@@ -230,14 +231,8 @@ export interface DoctorPayrollSettings {
 }
 
 export function resolveDoctorPayrollSettings(uiPreferences: unknown): DoctorPayrollSettings {
-	const prefs =
-		uiPreferences && typeof uiPreferences === "object" && !Array.isArray(uiPreferences)
-			? (uiPreferences as Record<string, unknown>)
-			: null;
-	const payrollRaw =
-		prefs?.payroll && typeof prefs.payroll === "object" && !Array.isArray(prefs.payroll)
-			? (prefs.payroll as Record<string, unknown>)
-			: prefs;
+	const prefs = toPlainRecordOrNull(uiPreferences);
+	const payrollRaw = toPlainRecordOrNull(prefs?.payroll) ?? prefs;
 	const payoutModel: "percentage" | "chair_rental" =
 		payrollRaw?.payoutModel === "chair_rental" ? "chair_rental" : "percentage";
 	const taxRegime: "employee" | "self_employed" =

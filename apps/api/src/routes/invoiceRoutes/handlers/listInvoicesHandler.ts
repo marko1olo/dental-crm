@@ -1,7 +1,9 @@
+import { formatInClinicTz, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	kopecksToRubles,
 	multiplyKopecksFractional,
 	resolveInvoiceTotalAmountRub,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
@@ -13,6 +15,7 @@ import { withTenantReadCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices, payments } from "../../../db/schema/billing.js";
 import { cashBoxes, cashOperations } from "../../../db/schema/finance.js";
 import { patients } from "../../../db/schema/patients.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { invoiceListQuerySchema } from "../types.js";
 
 /** GET /api/invoices & /api/v1/billing/invoices */
@@ -171,9 +174,10 @@ export async function handleListInvoices(
 			paidRows: invPayments,
 			incomeOps: opsRows,
 			orgCashBoxes: boxesRows,
+			tz: resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx)),
 		};
 	};
-	const { invoiceRows: rawFetchedRows, rawItems, paidRows, incomeOps, orgCashBoxes } = externalCtx
+	const { invoiceRows: rawFetchedRows, rawItems, paidRows, incomeOps, orgCashBoxes, tz } = externalCtx
 		? await runQuery(externalCtx.tx)
 		: await withTenantReadCtx(orgId, runQuery);
 
@@ -240,7 +244,8 @@ export async function handleListInvoices(
 		const paidAmountRub = kopecksToRubles(paidAmountKopecks);
 		const remainingAmountKopecks = Math.max(0, totalAmountKopecks - paidAmountKopecks);
 		const remainingAmountRub = kopecksToRubles(remainingAmountKopecks);
-		const year = inv.createdAt ? new Date(inv.createdAt).getFullYear() : new Date().getFullYear();
+		const refInstant = inv.createdAt ?? new Date();
+		const year = getClinicWallClockParts(refInstant, tz).year;
 		const invoiceNumber = `СЧ-${year}-${inv.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 
 		const matchingItems = rawItems
@@ -269,8 +274,8 @@ export async function handleListInvoices(
 			issuedAt: inv.issuedAt?.toISOString() || null,
 			paidAt: inv.paidAt?.toISOString() || null,
 			updatedAt: inv.updatedAt.toISOString(),
-			createdAt: inv.createdAt?.toISOString() || new Date().toISOString(),
-			date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString("ru-RU") : new Date().toLocaleDateString("ru-RU"),
+			createdAt: inv.createdAt?.toISOString() || refInstant.toISOString(),
+			date: formatInClinicTz(refInstant, tz, "DD.MM.YYYY"),
 			items: matchingItems,
 		};
 	});

@@ -374,36 +374,44 @@ export function buildAllDenteTelegramOutboxItems(
 	const runtime = resolveDenteTelegramOutboxRuntimeScope(runtimeScope);
 	const organizationScope = runtime.settings.organizationId;
 
-	const taskItems: DenteTelegramOutboxItem[] = state.communicationTasks
-		.filter(
-			(task) =>
-				task.channel === "telegram" &&
-				task.organizationId === organizationScope &&
-				task.status === "needs_call",
-		)
-		.map((task) => {
+	const taskItems: DenteTelegramOutboxItem[] = state.communicationTasks.flatMap(
+		(task) => {
+			if (
+				task.channel !== "telegram" ||
+				task.organizationId !== organizationScope ||
+				task.status !== "needs_call"
+			) {
+				return [];
+			}
+			const patientId = task.patientId?.trim();
+			if (!patientId) {
+				return [];
+			}
 			const templateKind = telegramTemplateKindForTask(task);
-			return {
-				id: `task:${task.id}`,
-				organizationId: organizationScope,
-				subjectType: "patient",
-				subjectId: task.patientId ?? "00000000-0000-0000-0000-000000000000",
-				chatLinkId: null,
-				templateKind,
-				title: task.title,
-				previewText: task.body.slice(0, 100),
-				scheduledAt: task.dueAt ?? now,
-				deliveryStatus: "ready",
-				taskId: task.id,
-				patientId: task.patientId ?? null,
-				appointmentId: task.appointmentId ?? null,
-				replyMarkup: null,
-				photoUrl: null,
-				warnings: [],
-				blockedReason: null,
-				source: "communication_task",
-			};
-		});
+			return [
+				{
+					id: `task:${task.id}`,
+					organizationId: organizationScope,
+					subjectType: "patient" as const,
+					subjectId: patientId,
+					chatLinkId: null,
+					templateKind,
+					title: task.title,
+					previewText: task.body.slice(0, 100),
+					scheduledAt: task.dueAt ?? now,
+					deliveryStatus: "ready" as const,
+					taskId: task.id,
+					patientId,
+					appointmentId: task.appointmentId ?? null,
+					replyMarkup: null,
+					photoUrl: null,
+					warnings: [],
+					blockedReason: null,
+					source: "communication_task" as const,
+				},
+			];
+		},
+	);
 
 	const paymentReminderItems = buildDenteTelegramPaymentReminderItems(
 		runtime,

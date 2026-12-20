@@ -24,6 +24,7 @@ export interface KktLanConfig {
 	readonly password?: string | undefined;
 	readonly deviceNumber?: number | undefined;
 	readonly externalRequestId?: string | undefined;
+	readonly companyInn?: string | undefined;
 	readonly useShtrikhFfd12Tlv?: boolean | undefined;
 }
 

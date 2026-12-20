@@ -241,11 +241,23 @@ export async function renderDmsRegistryExport(
 	}
 
 	const validTz = resolveValidIanaTimeZone(tz);
+	const clinicInn = clinicRow?.legalInn?.trim() || orgRow?.inn?.trim() || "";
+	const clinicOgrn = orgRow?.ogrn?.trim() || "";
+	const insurerInn = registry.insurerInn?.trim() || "";
+
+	if (format === "xml" && (!clinicInn || !insurerInn)) {
+		throw new DmsClaimsRegistryError(
+			400,
+			"MISSING_DMS_REQUISITES",
+			"Для XML-экспорта реестра ДМС необходимо указать ИНН клиники и страховой компании.",
+		);
+	}
+
 	const clinicInfo: DmsRegistryClinicInfo = {
 		nameRu: orgRow?.name || clinicRow?.name || "Стоматологическая клиника",
-		inn: orgRow?.inn || "0000000000",
+		inn: clinicInn,
 		kpp: orgRow?.kpp || clinicRow?.kpp || "",
-		ogrn: orgRow?.ogrn || "0000000000000",
+		ogrn: clinicOgrn,
 		addressRu: clinicRow?.address || orgRow?.legalAddress || "Не указан",
 		phone: clinicRow?.phone || orgRow?.website || "Не указан",
 		...(orgRow?.email ? { email: orgRow.email } : {}),
@@ -261,7 +273,7 @@ export async function renderDmsRegistryExport(
 	const insuranceCompany: DmsRegistryInsuranceCompanyInfo = {
 		companyId: registry.contractId || registry.insurerKey,
 		nameRu: registry.insurerName,
-		inn: registry.insurerInn || "0000000000",
+		inn: insurerInn,
 		contractNumber: registry.contractId
 			? `ДМС-${registry.contractId.slice(0, 8).toUpperCase()}`
 			: "Б/Н",

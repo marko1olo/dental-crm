@@ -1,4 +1,9 @@
-import { kopecksToNumericString, parseKopecks } from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import {
+	kopecksToNumericString,
+	parseKopecks,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -17,6 +22,7 @@ import {
 } from "../../security/permissions.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { getClinicSettingsFromDb } from "../../db/settingsQuery.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	FamilyWalletError,
 	familyWalletService,
@@ -213,7 +219,8 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 				});
 			}
 			const query = queryParsed.data;
-			const taxYear = query.taxYear || String(new Date().getFullYear());
+			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+			const taxYear = query.taxYear || String(getClinicWallClockParts(new Date(), tz).year);
 			const parsedTaxYear = Number.parseInt(taxYear, 10);
 			if (!/^\d{4}$/.test(taxYear) || !Number.isInteger(parsedTaxYear) || parsedTaxYear < 2000 || parsedTaxYear > 2100) {
 				return reply.code(400).send({

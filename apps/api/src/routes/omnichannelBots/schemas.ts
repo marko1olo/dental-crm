@@ -19,12 +19,6 @@ export const saveBotConfigSchema = z
 	})
 	.strict();
 
-export const testConnectionSchema = z
-	.object({
-		channelId: z.string().trim().min(1),
-	})
-	.strict();
-
 export const sendOperatorMessageSchema = z
 	.object({
 		channel: z.enum(["telegram", "vk", "whatsapp", "max"]),

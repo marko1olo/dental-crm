@@ -1,3 +1,8 @@
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import {
+	resolveValidIanaTimeZone,
+	wallClockToUtcInTimeZone,
+} from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../../db/rls.js";
 import {
@@ -7,6 +12,7 @@ import {
 	temperatureHumidityEquipments,
 	temperatureHumidityLogs,
 } from "../../../../db/schema.js";
+import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import {
 	getDefaultBactericidalEquipments,
 	getDefaultTemperatureHumidityEquipments,
@@ -28,8 +34,15 @@ export async function executeShiftBactericidalAndClimateLogs(
 		activeEquips = await tx.insert(bactericidalEquipments).values(getDefaultBactericidalEquipments(organizationId)).returning();
 	}
 	if (activeEquips.length > 0) {
-		const sessStart = new Date(); sessStart.setHours(8, 0, 0, 0);
-		const sessEnd = new Date(); sessEnd.setHours(8, 30, 0, 0);
+		const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+		const effectiveDateStr = wallClockToUtcInTimeZone(todayStr, 8, 0, tz)
+			? todayStr
+			: getClinicTodayYmd(tz);
+		const sessStart =
+			wallClockToUtcInTimeZone(effectiveDateStr, 8, 0, tz) ?? new Date();
+		const sessEnd =
+			wallClockToUtcInTimeZone(effectiveDateStr, 8, 30, tz) ??
+			new Date(sessStart.getTime() + 30 * 60_000);
 		const bactLogsToInsert = activeEquips.map((bactEquip) => {
 			const currentHours = Number(bactEquip.totalOperatingHours || 0);
 			const nextHours = (currentHours + 0.5).toFixed(2);

@@ -9,6 +9,19 @@ import {
 } from "../baseRenderUtils.js";
 import { checkList, signatureBlock } from "../signatureRenderUtils.js";
 
+function readPayloadString(payload: unknown, key: string): string | undefined {
+	if (!isPlainRecord(payload)) return undefined;
+	const value = payload[key];
+	return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function readPayloadStringArray(payload: unknown, key: string): string[] | undefined {
+	if (!isPlainRecord(payload)) return undefined;
+	const value = payload[key];
+	if (!Array.isArray(value)) return undefined;
+	return value.filter((item): item is string => typeof item === "string");
+}
+
 /**
  * Отдельное согласие на получение рекламных и маркетинговых сообщений (ч. 1 ст. 18 Федерального закона № 38-ФЗ «О рекламе», 156-ФЗ, 152-ФЗ).
  * Полностью отделено от согласия на обработку ПДн для медицинских целей и от сервисных уведомлений о записи/гарантии.
@@ -17,18 +30,19 @@ export function marketingCommunicationsConsent(
 	document: GeneratedDocument,
 	patient: Patient,
 ): string {
-	const rawPayload = isPlainRecord(document.payload) ? document.payload : undefined;
 	const operatorName =
-		typeof rawPayload?.operatorLegalName === "string" && rawPayload.operatorLegalName.trim()
-			? rawPayload.operatorLegalName.trim()
-			: "Медицинская организация (Клиника)";
-	const channels = Array.isArray(rawPayload?.channels)
-		? rawPayload.channels.filter((item): item is string => typeof item === "string")
-		: ["SMS", "Telegram / VK / MAX", "Электронная почта (e-mail)", "Голосовые вызовы"];
+		readPayloadString(document.payload, "operatorLegalName") ??
+		"Медицинская организация (Клиника)";
+	const channels =
+		readPayloadStringArray(document.payload, "channels") ?? [
+			"SMS",
+			"Telegram / VK / MAX",
+			"Электронная почта (e-mail)",
+			"Голосовые вызовы",
+		];
 	const revocationEmailOrChannel =
-		typeof rawPayload?.revocationChannel === "string" && rawPayload.revocationChannel.trim()
-			? rawPayload.revocationChannel.trim()
-			: "в регистратуре клиники по письменному заявлению либо в личном кабинете / по ответу «СТОП»";
+		readPayloadString(document.payload, "revocationChannel") ??
+		"в регистратуре клиники по письменному заявлению либо в личном кабинете / по ответу «СТОП»";
 
 	return `<h2>Отдельное согласие на получение информационных и рекламных рассылок (ч. 1 ст. 18 ФЗ № 38-ФЗ)</h2>
     <div class="notice">
@@ -59,31 +73,24 @@ export function personalDataDisseminationConsent(
 	document: GeneratedDocument,
 	patient: Patient,
 ): string {
-	const rawPayload = isPlainRecord(document.payload) ? document.payload : undefined;
 	const operatorName =
-		typeof rawPayload?.operatorLegalName === "string" && rawPayload.operatorLegalName.trim()
-			? rawPayload.operatorLegalName.trim()
-			: "Медицинская организация (Клиника)";
+		readPayloadString(document.payload, "operatorLegalName") ??
+		"Медицинская организация (Клиника)";
 	const operatorInn =
-		typeof rawPayload?.operatorInn === "string" && rawPayload.operatorInn.trim()
-			? rawPayload.operatorInn.trim()
-			: "________________________";
+		readPayloadString(document.payload, "operatorInn") ??
+		"________________________";
 	const infoResources =
-		typeof rawPayload?.informationResources === "string" && rawPayload.informationResources.trim()
-			? rawPayload.informationResources.trim()
-			: "официальный сайт клиники и официальные сообщества в российских соцсетях (VK, Telegram, MAX)";
+		readPayloadString(document.payload, "informationResources") ??
+		"официальный сайт клиники и официальные сообщества в российских соцсетях (VK, Telegram, MAX)";
 	const allowedCategories =
-		typeof rawPayload?.allowedCategories === "string" && rawPayload.allowedCategories.trim()
-			? rawPayload.allowedCategories.trim()
-			: "фотографии полости рта / улыбки (обезличенные клинико-эстетические результаты «до и после»); без раскрытия ФИО, даты рождения и контактов";
+		readPayloadString(document.payload, "allowedCategories") ??
+		"фотографии полости рта / улыбки (обезличенные клинико-эстетические результаты «до и после»); без раскрытия ФИО, даты рождения и контактов";
 	const conditionsAndProhibitions =
-		typeof rawPayload?.conditionsAndProhibitions === "string" && rawPayload.conditionsAndProhibitions.trim()
-			? rawPayload.conditionsAndProhibitions.trim()
-			: "передача и обработка иными третьими лицами без обезличивания запрещена; раскрытие ФИО, адреса, диагноза и контактов запрещено";
+		readPayloadString(document.payload, "conditionsAndProhibitions") ??
+		"передача и обработка иными третьими лицами без обезличивания запрещена; раскрытие ФИО, адреса, диагноза и контактов запрещено";
 	const retentionTerm =
-		typeof rawPayload?.retentionTerm === "string" && rawPayload.retentionTerm.trim()
-			? rawPayload.retentionTerm.trim()
-			: "до отзыва настоящего согласия субъектом персональных данных";
+		readPayloadString(document.payload, "retentionTerm") ??
+		"до отзыва настоящего согласия субъектом персональных данных";
 
 	return `<h2>Согласие на обработку персональных данных, разрешенных субъектом для распространения (ст. 10.1 ФЗ № 152-ФЗ)</h2>
     <div class="notice">

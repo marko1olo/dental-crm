@@ -337,7 +337,7 @@ export async function printKktFiscalReceipt(
 			return await dispatchCloudOrMiddlewareReceipt(receipt, {
 				provider: "kkm_server",
 				baseUrl: `http://${cfg.host}:${cfg.port}`,
-				companyInn: "0000000000",
+				...(cfg.companyInn?.trim() ? { companyInn: cfg.companyInn.trim() } : {}),
 				externalRequestId: cfg.externalRequestId || `kkm-${Date.now()}`,
 				timeoutMs: cfg.timeoutMs,
 			});

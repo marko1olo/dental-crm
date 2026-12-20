@@ -1,4 +1,9 @@
-import { kopecksToNumericString, parseKopecks } from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import {
+	kopecksToNumericString,
+	parseKopecks,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
@@ -10,6 +15,7 @@ import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import { familyGroups, patientRelationships, patients } from "../../db/schema.js";
 import { serializeBigIntsForJson } from "../../lib/moneyBigint.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	addFamilyMemberSchema,
@@ -218,6 +224,39 @@ export async function executeAddFamilyMember(params: {
 	}
 
 	return { success: true, status: 200, body: { success: true, patientId, familyGroupId, canSpendFamilyWallet } };
+}
+
+export function isPatientAdultInClinicTz(
+	birthDate: Date | string | null | undefined,
+	ianaTz: string,
+	now: Date = new Date(),
+): boolean {
+	if (!birthDate) return true;
+	const tz = resolveValidIanaTimeZone(ianaTz);
+	const todayParts = getClinicWallClockParts(now, tz);
+	const rawBirth = typeof birthDate === "string" ? birthDate.trim() : "";
+	const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(rawBirth);
+	let birthYear: number;
+	let birthMonth: number;
+	let birthDay: number;
+	if (ymdMatch) {
+		birthYear = Number(ymdMatch[1]);
+		birthMonth = Number(ymdMatch[2]);
+		birthDay = Number(ymdMatch[3]);
+	} else {
+		const b = new Date(birthDate);
+		if (Number.isNaN(b.getTime())) return true;
+		const bParts = getClinicWallClockParts(b, tz);
+		birthYear = bParts.year;
+		birthMonth = bParts.month;
+		birthDay = bParts.day;
+	}
+	let age = todayParts.year - birthYear;
+	const mDiff = todayParts.month - birthMonth;
+	if (mDiff < 0 || (mDiff === 0 && todayParts.day < birthDay)) {
+		age--;
+	}
+	return age >= 18;
 }
 
 export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
@@ -510,18 +549,11 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 
 				let nextHeadId: string | null = null;
 				if (remainingMembers.length > 0) {
+					const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
 					const now = new Date();
-					const adults = remainingMembers.filter((m) => {
-						if (!m.birthDate) return true;
-						const b = new Date(m.birthDate);
-						if (Number.isNaN(b.getTime())) return true;
-						let age = now.getFullYear() - b.getFullYear();
-						const mDiff = now.getMonth() - b.getMonth();
-						if (mDiff < 0 || (mDiff === 0 && now.getDate() < b.getDate())) {
-							age--;
-						}
-						return age >= 18;
-					});
+					const adults = remainingMembers.filter((m) =>
+						isPatientAdultInClinicTz(m.birthDate, tz, now),
+					);
 
 					nextHeadId = adults[0]?.id ?? remainingMembers[0]?.id ?? null;
 				}

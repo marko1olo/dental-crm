@@ -1,4 +1,10 @@
-import { isValidUuid, kopecksToRubles, resolveCostKopecks } from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import {
+	isValidUuid,
+	kopecksToRubles,
+	resolveCostKopecks,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -11,6 +17,7 @@ import {
 	getDefaultExpirationDate,
 } from "../../services/inventory/fefoStockService.js";
 import { InsufficientStockError } from "../../services/treatmentConsumablesService.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { inventoryStockBodySchema } from "./types.js";
 
 const INVENTORY_WRITE_AUTH = {
@@ -82,11 +89,13 @@ async function handleStockAdjustment(
 			const userContext = request.user;
 			const identity = getRequestIdentity(request);
 			const effectiveUserId = identity.userId ?? userContext?.id ?? null;
+			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+			const currentYear = getClinicWallClockParts(new Date(), tz).year;
 			const batchNumber =
 				parsedStock.data.batchNumber ||
 				parsedStock.data.lotNumber ||
 				item.lotNumber ||
-				`BATCH-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
+				`BATCH-${currentYear}-${Date.now().toString().slice(-4)}`;
 			const expirationDate =
 				parsedStock.data.expirationDate ||
 				item.expirationDate ||
@@ -360,13 +369,15 @@ async function handleBatchStockAdjustment(
 					: itemCostKop > 0n
 						? kopecksToRubles(Number(itemCostKop))
 						: undefined;
+			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+			const currentYear = getClinicWallClockParts(new Date(), tz).year;
 			await fefoStockService.receiveBatch(tx, {
 				organizationId,
 				inventoryItemId: item.id,
 				batchNumber:
 					adj.batchNumber ||
 					item.lotNumber ||
-					`INV-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`,
+					`INV-${currentYear}-${Date.now().toString().slice(-4)}`,
 				expirationDate: adj.expirationDate || item.expirationDate || getDefaultExpirationDate(),
 				quantity: adj.adjustment,
 				purchasePricePerUnit: purchasePrice,

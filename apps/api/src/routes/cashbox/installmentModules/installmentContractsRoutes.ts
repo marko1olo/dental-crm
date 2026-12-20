@@ -2,11 +2,13 @@
  * installmentContractsRoutes.ts — Contract Creation (with 54-FZ Down Payment) & Queries.
  */
 
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	generate0PercentInstallmentSchedule,
 	kopecksToRubles,
 	nonNegativeMoneyRubSchema,
 	positiveMoneyRubSchema,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
@@ -32,6 +34,7 @@ import {
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import {
 	resolveCashBoxPaymentMethod,
@@ -248,7 +251,9 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 
 			const now = new Date();
 			await assertAccountingPeriodOpen(tx, orgId, now);
-			const contractNumber = `РАСС-${now.getFullYear()}-${randomInt(100000, 1000000)}`;
+			const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+			const contractYear = getClinicWallClockParts(now, tz).year;
+			const contractNumber = `РАСС-${contractYear}-${randomInt(100000, 1000000)}`;
 			const invoiceTag = lockedInvoice ? ` [invoice:${lockedInvoice.id}]` : "";
 			const compositeNotes = `[idempotency:${idempotencyKey}]${invoiceTag} ${notes || ""}`.trim();
 

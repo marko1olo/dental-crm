@@ -1,3 +1,4 @@
+import { getClinicDayBoundsUtc, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	calculateDmsRegistryTotals,
 	calculateItemDmsSplit,
@@ -65,40 +66,6 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 
 			const { insurerKey, contractId, patientId, period, search, format } = parsed.data;
 
-			// 1. Динамическое вычисление дат периода
-			const now = new Date();
-			let startDateStr = parsed.data.periodStart;
-			let endDateStr = parsed.data.periodEnd;
-
-			if (!startDateStr || !endDateStr) {
-				const year = now.getFullYear();
-				const month = now.getMonth();
-
-				if (period === "prev_month") {
-					const prevMonthDate = new Date(year, month - 1, 1);
-					const prevYear = prevMonthDate.getFullYear();
-					const prevMonth = prevMonthDate.getMonth();
-					const lastDay = new Date(prevYear, prevMonth + 1, 0).getDate();
-					startDateStr = `${prevYear}-${String(prevMonth + 1).padStart(2, "0")}-01`;
-					endDateStr = `${prevYear}-${String(prevMonth + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-				} else if (period === "quarter") {
-					const quarterIndex = Math.floor(month / 3);
-					const startMonth = quarterIndex * 3;
-					const endMonth = startMonth + 2;
-					const lastDay = new Date(year, endMonth + 1, 0).getDate();
-					startDateStr = `${year}-${String(startMonth + 1).padStart(2, "0")}-01`;
-					endDateStr = `${year}-${String(endMonth + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-				} else {
-					const lastDay = new Date(year, month + 1, 0).getDate();
-					startDateStr = `${year}-${String(month + 1).padStart(2, "0")}-01`;
-					endDateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-				}
-			}
-
-			const periodStartTs = new Date(`${startDateStr}T00:00:00.000Z`);
-			const periodEndTs = new Date(`${endDateStr}T23:59:59.999Z`);
-			const matchedInsurer = insurerKey && insurerKey !== "all" ? INSURER_DIRECTORY[insurerKey] : null;
-
 			const [foundOrg] = await tx
 				.select()
 				.from(organizations)
@@ -110,6 +77,45 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 				.from(clinics)
 				.where(eq(clinics.organizationId, orgId))
 				.limit(1);
+
+			const resolvedClinicTimeZone = resolveValidIanaTimeZone(foundClinic?.timezone);
+
+			// 1. Динамическое вычисление дат периода в часовом поясе клиники
+			const now = new Date();
+			const wall = getClinicWallClockParts(now, resolvedClinicTimeZone);
+			let startDateStr = parsed.data.periodStart;
+			let endDateStr = parsed.data.periodEnd;
+
+			if (!startDateStr || !endDateStr) {
+				const year = wall.year;
+				const monthIndex = wall.month - 1;
+
+				if (period === "prev_month") {
+					const prevMonthDate = new Date(Date.UTC(year, monthIndex - 1, 1));
+					const prevYear = prevMonthDate.getUTCFullYear();
+					const prevMonth = prevMonthDate.getUTCMonth();
+					const lastDay = new Date(Date.UTC(prevYear, prevMonth + 1, 0)).getUTCDate();
+					startDateStr = `${prevYear}-${String(prevMonth + 1).padStart(2, "0")}-01`;
+					endDateStr = `${prevYear}-${String(prevMonth + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+				} else if (period === "quarter") {
+					const quarterIndex = Math.floor(monthIndex / 3);
+					const startMonth = quarterIndex * 3;
+					const endMonth = startMonth + 2;
+					const lastDay = new Date(Date.UTC(year, endMonth + 1, 0)).getUTCDate();
+					startDateStr = `${year}-${String(startMonth + 1).padStart(2, "0")}-01`;
+					endDateStr = `${year}-${String(endMonth + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+				} else {
+					const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+					startDateStr = `${year}-${String(monthIndex + 1).padStart(2, "0")}-01`;
+					endDateStr = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+				}
+			}
+
+			const periodStartTs = getClinicDayBoundsUtc(startDateStr, resolvedClinicTimeZone).startUtc;
+			const periodEndTs = new Date(
+				getClinicDayBoundsUtc(endDateStr, resolvedClinicTimeZone).endUtc.getTime() - 1,
+			);
+			const matchedInsurer = insurerKey && insurerKey !== "all" ? INSURER_DIRECTORY[insurerKey] : null;
 
 			let resolvedContract: typeof insuranceContracts.$inferSelect | null = null;
 			if (contractId) {
@@ -245,7 +251,6 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			chiefAccountantNameRu: org?.signatoryName || "",
 		};
 
-		const resolvedClinicTimeZone = resolveValidIanaTimeZone(clinicRow?.timezone);
 		// 3. Данные страховой компании
 		const insurerTitle =
 			contract?.companyName ||
@@ -254,13 +259,13 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 		const insurerInn = matchedInsurer?.inn || "";
 
 		const contractNumber = contract?.id
-			? `ДМС-${now.getFullYear()}/${contract.id.slice(0, 4).toUpperCase()}`
+			? `ДМС-${wall.year}/${contract.id.slice(0, 4).toUpperCase()}`
 			: insurerKey && insurerKey !== "all"
 				? "Б/Н"
-				: `ДМС-${now.getFullYear()}/СВОД`;
+				: `ДМС-${wall.year}/СВОД`;
 		const contractDate = contract?.createdAt
 			? formatDateKeyInTimeZone(contract.createdAt, resolvedClinicTimeZone)
-			: `${now.getFullYear()}-01-01`;
+			: `${wall.year}-01-01`;
 
 		const insuranceCompanyInfo: DmsRegistryInsuranceCompanyInfo = {
 			companyId: contract?.id || insurerKey || "all",

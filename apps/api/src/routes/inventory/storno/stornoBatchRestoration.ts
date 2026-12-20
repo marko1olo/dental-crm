@@ -4,7 +4,13 @@
  */
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { kopecksToNumericString, resolveCostKopecks, toExactKopecks } from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import {
+	kopecksToNumericString,
+	resolveCostKopecks,
+	resolveValidIanaTimeZone,
+	toExactKopecks,
+} from "@dental/shared";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	inventoryItems,
@@ -12,6 +18,7 @@ import {
 	stockBatches,
 } from "../../../db/schema.js";
 import { getDefaultExpirationDate } from "../../../services/inventory/fefoStockService.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	buildStornoJournalNote,
 	type StornoMaterialTarget,
@@ -264,12 +271,14 @@ export async function restoreStockAndBatchesForMaterial(
 			restoredBatchAllocations.push({ batchId: existingBatch.id, qty: remainingToRestore });
 		} else {
 			const defaultExpDate = targetItem.expirationDate || getDefaultExpirationDate();
+			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+			const currentYear = getClinicWallClockParts(new Date(), tz).year;
 			const [createdBatch] = await tx
 				.insert(stockBatches)
 				.values({
 					organizationId,
 					inventoryItemId: targetItem.id,
-					batchNumber: `STORNO-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`,
+					batchNumber: `STORNO-${currentYear}-${Date.now().toString().slice(-4)}`,
 					expirationDate: defaultExpDate,
 					initialQty: String(remainingToRestore),
 					remainingQty: String(remainingToRestore),

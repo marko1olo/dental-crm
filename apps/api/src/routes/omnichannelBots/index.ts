@@ -21,7 +21,7 @@ import {
 	saveBotConfigHandler,
 } from "./botConfigs.js";
 import { handleMaxWebhook } from "./channelMax.js";
-import { getMessengersOverviewHandler, handleTestConnection } from "./channelOverview.js";
+import { getMessengersOverviewHandler } from "./channelOverview.js";
 import { handleVkWebhook } from "./channelVk.js";
 import {
 	handleReleaseChat,
@@ -134,18 +134,6 @@ export async function registerOmnichannelBotRoutes(
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
 		handler: async (ctx) => getMessengersOverviewHandler(ctx),
-	});
-
-	/**
-	 * POST /api/messengers/test-connection
-	 * Тестирование связи с выбранным каналом мессенджера с реальной HTTP-пробой вне PG TX.
-	 */
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/messengers/test-connection",
-		permission: "communications.write",
-		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async (ctx) => handleTestConnection(ctx),
 	});
 
 	/**

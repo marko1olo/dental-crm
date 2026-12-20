@@ -752,22 +752,27 @@ export async function receiveStockTransferInTx(
 			);
 		const fromClinic = clinicRows.find((c) => c.id === transfer.fromClinicId);
 		const toClinic = clinicRows.find((c) => c.id === transfer.toClinicId);
-		const sourceInn =
-			(await resolveClinicLegalInnInTx(
-				tx,
-				params.organizationId,
-				transfer.fromClinicId,
-				fromClinic?.legalInn,
-				orgRow?.inn,
-			)) ?? "0000000000";
-		const targetInn =
-			(await resolveClinicLegalInnInTx(
-				tx,
-				params.organizationId,
-				transfer.toClinicId,
-				toClinic?.legalInn,
-				orgRow?.inn,
-			)) ?? "0000000000";
+		const sourceInn = await resolveClinicLegalInnInTx(
+			tx,
+			params.organizationId,
+			transfer.fromClinicId,
+			fromClinic?.legalInn,
+			orgRow?.inn,
+		);
+		const targetInn = await resolveClinicLegalInnInTx(
+			tx,
+			params.organizationId,
+			transfer.toClinicId,
+			toClinic?.legalInn,
+			orgRow?.inn,
+		);
+		if (!sourceInn || !targetInn) {
+			throw new NetworkDomainError(
+				400,
+				"MissingClinicLegalInn",
+				"Невозможно провести межфилиальное списание (клиринг): не указан ИНН клиники или организации.",
+			);
+		}
 
 		await tx.insert(interBranchClearingEntries).values({
 			organizationId: params.organizationId,

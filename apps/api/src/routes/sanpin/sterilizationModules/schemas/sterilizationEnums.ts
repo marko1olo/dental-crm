@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { isPlainRecord } from "../../../../lib/safeHttpJson.js";
 
 export function normalizeSterilizationBody(raw: unknown): Record<string, unknown> {
-	if (!raw || typeof raw !== "object") return {};
-	const body = { ...(raw as Record<string, unknown>) };
+	if (!isPlainRecord(raw)) return {};
+	const body: Record<string, unknown> = { ...raw };
 
 	if (body.sterilizerType) {
 		const st = String(body.sterilizerType).toLowerCase();

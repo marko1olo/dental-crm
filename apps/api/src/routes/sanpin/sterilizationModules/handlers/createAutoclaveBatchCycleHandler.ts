@@ -3,6 +3,10 @@
  * Экспресс-запуск нормативного батча автоклава с автофиксацией нормы очистки и списанием расходников.
  */
 import {
+	getClinicDayBoundsUtc,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
+import {
 	computePackagingExpirationDate,
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
@@ -45,7 +49,7 @@ export async function handleQuickNormCycle({
 	const todayKey = todayDateKeyInTimeZone(tz, now);
 	const todayStart =
 		wallClockToUtcInTimeZone(todayKey, 0, 0, tz) ??
-		new Date(now.getFullYear(), now.getMonth(), now.getDate());
+		getClinicDayBoundsUtc(todayKey, tz).startUtc;
 	const [lastCycle] = await tx
 		.select({ cycleNumber: sterilizationLogs.cycleNumber })
 		.from(sterilizationLogs)
@@ -56,7 +60,8 @@ export async function handleQuickNormCycle({
 	const cycleNumber = (lastCycle?.cycleNumber ?? 0) + 1;
 	const barcode = String(body.barcode || "").trim() || `BATCH-C${String(cycleNumber).padStart(2, "0")}-${todayKey.replace(/-/g, "")}`;
 	const expiresAt = computePackagingExpirationDate(packagingType as SterilizationPackagingType, now);
-	const cycleTimeLabel = String(body.cycleName || body.shiftCycleName || (now.getHours() < 12 ? "Утренний цикл" : now.getHours() < 17 ? "Дневной цикл" : "Вечерний цикл"));
+	const { hour: clinicHour } = getClinicWallClockParts(now, tz);
+	const cycleTimeLabel = String(body.cycleName || body.shiftCycleName || (clinicHour < 12 ? "Утренний цикл" : clinicHour < 17 ? "Дневной цикл" : "Вечерний цикл"));
 	const itemsDescription = String(body.itemsDescription || `${cycleTimeLabel} автоклавирования (${batchSize} упаковок: смотровые лотки, боры, наконечники, хирургия)`);
 	const indicatorType = String(body.indicatorType || (body.indicatorClass === "4" ? "class4_multivariable" : "class5_integrating"));
 

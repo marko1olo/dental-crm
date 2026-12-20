@@ -3,6 +3,7 @@
  */
 
 import { rublesToKopecks, type DoctorCompletedServiceItem } from "@dental/shared";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	CATEGORY_LABELS_RU,
 	formatDateIsoInTimeZone,
@@ -55,13 +56,12 @@ export interface PayrollTreatmentRow {
 }
 
 function resolveTierSalaryPriceKop(tierPrices: unknown): number | undefined {
-	if (!tierPrices || typeof tierPrices !== "object") return undefined;
-	const record = tierPrices as Record<string, unknown>;
-	if (typeof record.salaryPriceKopecks === "number" && Number.isFinite(record.salaryPriceKopecks) && record.salaryPriceKopecks >= 0) {
-		return Math.round(record.salaryPriceKopecks);
+	if (!isPlainRecord(tierPrices)) return undefined;
+	if (typeof tierPrices.salaryPriceKopecks === "number" && Number.isFinite(tierPrices.salaryPriceKopecks) && tierPrices.salaryPriceKopecks >= 0) {
+		return Math.round(tierPrices.salaryPriceKopecks);
 	}
-	if (typeof record.salaryPriceRub === "number" && Number.isFinite(record.salaryPriceRub) && record.salaryPriceRub >= 0) {
-		return rublesToKopecks(record.salaryPriceRub);
+	if (typeof tierPrices.salaryPriceRub === "number" && Number.isFinite(tierPrices.salaryPriceRub) && tierPrices.salaryPriceRub >= 0) {
+		return rublesToKopecks(tierPrices.salaryPriceRub);
 	}
 	return undefined;
 }

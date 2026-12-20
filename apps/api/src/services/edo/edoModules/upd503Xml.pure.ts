@@ -136,9 +136,6 @@ export function generateUpd503Xml(input: GenerateUpd503Input): GeneratedUpd503Re
 	const docDateRu = isoDateToRuDot(input.documentDateIso);
 	const infoDateRu = isoDateToRuDot(todayIso);
 	const dateCompact = input.documentDateIso.replace(/-/g, "");
-	const fileId =
-		input.fileId ||
-		`ON_NSCHFDOPPR_${input.buyer.inn || "0000000000"}_${input.seller.inn || "0000000000"}_${dateCompact}_${input.documentNumber.replace(/[^A-Za-z0-9_-]/g, "")}`;
 
 	const totalExclVatKopecks = sumKopecksBigInt(
 		input.lines.map((l) => l.netExclVatKopecks),
@@ -157,6 +154,20 @@ export function generateUpd503Xml(input: GenerateUpd503Input): GeneratedUpd503Re
 			422,
 		);
 	}
+
+	const buyerInn = input.buyer.inn?.trim() ?? "";
+	const sellerInn = input.seller.inn?.trim() ?? "";
+	if (!input.fileId && (!buyerInn || !sellerInn)) {
+		throw new EdoDocumentError(
+			"MISSING_UPD_PARTY_INN",
+			"Для формирования УПД 5.03 требуется ИНН продавца и покупателя (или явный идентификатор fileId).",
+			400,
+		);
+	}
+
+	const fileId =
+		input.fileId ||
+		`ON_NSCHFDOPPR_${buyerInn}_${sellerInn}_${dateCompact}_${input.documentNumber.replace(/[^A-Za-z0-9_-]/g, "")}`;
 
 	const xmlLines: string[] = [];
 	xmlLines.push('<?xml version="1.0" encoding="UTF-8"?>');

@@ -21,7 +21,6 @@ import {
 	type TimestampIdCursor,
 } from "../db/keysetPagination.js";
 import { getPatientsFromDb } from "../db/patientsQuery.js";
-import { handleExportPricelist } from "./pricelist/handlersExportAndReprice.js";
 import { crmLeads } from "../db/schema.js";
 import {
 	fetchRoleMatrixOverrides,
@@ -457,23 +456,6 @@ export async function registerExportRoutes(app: FastifyInstance) {
 					message: "Не удалось сформировать экспорт лидов",
 				});
 			}
-		},
-	});
-
-	/**
-	 * GET /api/export/pricelist
-	 * Канонический экспорт прейскуранта услуг клиники.
-	 */
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/export/pricelist",
-		permission: { anyOf: ["clinical.read", "settings.read", "finance.read"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-		},
-		handler: async ({ organizationId, request, reply }) => {
-			return handleExportPricelist(request, reply, organizationId);
 		},
 	});
 }

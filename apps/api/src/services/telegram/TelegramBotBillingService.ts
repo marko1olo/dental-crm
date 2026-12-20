@@ -9,6 +9,10 @@
  *    пропускаются ВСЕГДА, даже при 100% исчерпании квоты тарифа Free!
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import { and, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
@@ -314,8 +318,9 @@ export class TelegramBotBillingService {
 		endIso: string;
 	} {
 		const [yearStr, monthStr] = periodKey.split("-");
-		const year = Number.parseInt(yearStr ?? "2026", 10);
-		const month = Number.parseInt(monthStr ?? "10", 10) - 1;
+		const wallNow = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
+		const year = Number.parseInt(yearStr ?? String(wallNow.year), 10);
+		const month = Number.parseInt(monthStr ?? String(wallNow.month), 10) - 1;
 
 		const start = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
 		const end = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));

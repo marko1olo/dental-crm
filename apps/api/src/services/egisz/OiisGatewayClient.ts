@@ -98,7 +98,7 @@ export class OiisGatewayClient {
 	constructor(config?: Partial<OiisGatewayConfig>) {
 		this.config = {
 			baseUrl: (config?.baseUrl || process.env.EGISZ_N3_BASE_URL || "https://api.n3health.ru/egisz/v1").replace(/\/+$/, ""),
-			guid: config?.guid || process.env.EGISZ_N3_GUID || "00000000-0000-0000-0000-000000000000",
+			guid: config?.guid || process.env.EGISZ_N3_GUID || "",
 			lpuId: config?.lpuId || process.env.EGISZ_N3_LPU_ID || "1.2.643.5.1.13.13.12.2.77.1001",
 			clinicOid: config?.clinicOid || process.env.EGISZ_CLINIC_OID || "1.2.643.5.1.13.13.12.2.77.1001",
 			frmoId: config?.frmoId || process.env.EGISZ_FRMO_ID || null,
@@ -161,6 +161,21 @@ export class OiisGatewayClient {
 			};
 		}
 
+		if (process.env.EGISZ_REAL_HTTP === "1" && !this.config.guid) {
+			return {
+				success: false,
+				transactionId,
+				status: "Rejected",
+				errorMessage: "Отсутствует обязательный GUID шлюза ЕГИСЗ (EGISZ_N3_GUID).",
+				validationIssues: [
+					{
+						code: "MISSING_EGISZ_GUID",
+						message: "Укажите EGISZ_N3_GUID перед отправкой документа в РЭМД.",
+					},
+				],
+			};
+		}
+
 		// 3. Real HTTP dispatch to OIIS Gateway
 		const endpoint = `${this.config.baseUrl}/remd/documents`;
 		const payload = {
@@ -198,8 +213,8 @@ export class OiisGatewayClient {
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json; charset=utf-8",
 			Accept: "application/json",
-			"X-N3-Auth-Guid": this.config.guid,
 			"X-N3-LPU-ID": this.config.lpuId,
+			...(this.config.guid ? { "X-N3-Auth-Guid": this.config.guid } : {}),
 		};
 
 		if (this.config.apiKey) {
@@ -271,11 +286,19 @@ export class OiisGatewayClient {
 			};
 		}
 
+		if (process.env.EGISZ_REAL_HTTP === "1" && !this.config.guid) {
+			return {
+				transactionId,
+				status: "Error",
+				statusDescription: "Отсутствует обязательный GUID шлюза ЕГИСЗ (EGISZ_N3_GUID).",
+			};
+		}
+
 		const endpoint = `${this.config.baseUrl}/remd/documents/${encodeURIComponent(transactionId)}/status`;
 		const headers: Record<string, string> = {
 			Accept: "application/json",
-			"X-N3-Auth-Guid": this.config.guid,
 			"X-N3-LPU-ID": this.config.lpuId,
+			...(this.config.guid ? { "X-N3-Auth-Guid": this.config.guid } : {}),
 		};
 
 		if (this.config.apiKey) {
