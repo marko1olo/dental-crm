@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { staffRoleEnumValues } from "../security/staffValidation.js";
 
 export const aiJobKindSchema = z.enum([
 	"voice_transcription",
@@ -88,23 +89,8 @@ export const clinicModeSchema = z.enum([
 
 export type ClinicMode = z.infer<typeof clinicModeSchema>;
 
-export const staffRoleSchema = z.enum([
-	"owner",
-	"admin",
-	"head_doctor",
-	"manager",
-	"accountant",
-	"senior_admin",
-	"administrator",
-	"registrar",
-	"doctor",
-	"senior_nurse",
-	"assistant",
-	"curator",
-	"call_center_operator",
-	"marketer",
-	"dental_technician",
-]);
+// SSOT-производная (F-05): роли сотрудника канонически определены в security/staffValidation.ts
+export const staffRoleSchema = z.enum(staffRoleEnumValues);
 
 export type StaffRole = z.infer<typeof staffRoleSchema>;
 

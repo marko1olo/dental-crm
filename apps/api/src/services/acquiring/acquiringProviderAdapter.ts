@@ -22,6 +22,7 @@ import {
 	type OutboundCircuitBreakerOptions,
 } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { ACQUIRING_PROVIDER_CODES } from "./acquiringProviderCodes.js";
 
 const logger = createApiLogger("acquiringProviderAdapter");
 
@@ -30,19 +31,11 @@ const MAX_SAFE_KOPECKS = BigInt(Number.MAX_SAFE_INTEGER);
 const MIN_SAFE_KOPECKS = BigInt(Number.MIN_SAFE_INTEGER);
 const DEFAULT_ACQUIRING_TIMEOUT_MS = 10_000;
 
-export const ACQUIRING_PROVIDER_CODES = [
-	"tbank",
-	"yookassa",
-	"alfa",
-	"tochka",
-	"stripe",
-	"kaspi",
-	"payme",
-	"click",
-] as const;
+// F-01 (S08): SSOT кодов провайдеров — листовой модуль acquiringProviderCodes.ts
+export { ACQUIRING_PROVIDER_CODES };
+export type { AcquiringProviderCode };
 
 export const acquiringProviderCodeSchema = z.enum(ACQUIRING_PROVIDER_CODES);
-export type AcquiringProviderCode = z.infer<typeof acquiringProviderCodeSchema>;
 
 export const ACQUIRING_CURRENCY_CODES = [
 	"RUB",

@@ -12,15 +12,15 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1651,
-	"uniquePaths": 1429,
-	"duplicateCount": 3,
+	"totalOperations": 1649,
+	"uniquePaths": 1427,
+	"duplicateCount": 0,
 	"factoryBreakdown": {
 		"tenant_query": 493,
-		"tenant_mutation": 599,
-		"stream_route": 305,
-		"public_route": 221,
-		"webhook_route": 30,
+		"tenant_mutation": 598,
+		"stream_route": 307,
+		"public_route": 219,
+		"webhook_route": 29,
 		"websocket_upgrade": 3,
 		"raw_http": 0
 	}
@@ -6847,20 +6847,6 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
-		"operationId": "get_api_public_booking_by_organizationIdby_doctors_2",
-		"method": "GET",
-		"path": "/api/public-booking/{organizationId}/doctors",
-		"factoryKind": "public_route",
-		"permission": null,
-		"idempotency": null,
-		"deprecated": true,
-		"duplicateOf": "/api/public/booking/{organizationId}/doctors",
-		"tag": "public-booking",
-		"hasParams": true,
-		"hasQuery": false,
-		"hasBody": false
-	},
-	{
 		"operationId": "get_api_public_booking_by_organizationIdby_slots",
 		"method": "GET",
 		"path": "/api/public/booking/{organizationId}/slots",
@@ -6912,20 +6898,6 @@ export const DENTE_API_OPERATIONS = [
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "public",
-		"hasParams": false,
-		"hasQuery": false,
-		"hasBody": false
-	},
-	{
-		"operationId": "get_api_public_booking_doctors_2",
-		"method": "GET",
-		"path": "/api/public-booking/doctors",
-		"factoryKind": "public_route",
-		"permission": null,
-		"idempotency": null,
-		"deprecated": true,
-		"duplicateOf": "/api/public/booking/doctors",
-		"tag": "public-booking",
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
@@ -7598,6 +7570,20 @@ export const DENTE_API_OPERATIONS = [
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "sberbank",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_sbp_status_by_idby",
+		"method": "GET",
+		"path": "/api/sbp/status/{id}",
+		"factoryKind": "stream_route",
+		"permission": "finance.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "sbp",
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
@@ -11668,20 +11654,6 @@ export const DENTE_API_OPERATIONS = [
 		"path": "/api/billing/fiscal-queue/retry-all",
 		"factoryKind": "stream_route",
 		"permission": "finance.write",
-		"idempotency": null,
-		"deprecated": false,
-		"duplicateOf": null,
-		"tag": "billing",
-		"hasParams": false,
-		"hasQuery": false,
-		"hasBody": false
-	},
-	{
-		"operationId": "post_api_billing_sbp_webhook",
-		"method": "POST",
-		"path": "/api/billing/sbp/webhook",
-		"factoryKind": "webhook_route",
-		"permission": null,
 		"idempotency": null,
 		"deprecated": false,
 		"duplicateOf": null,
@@ -19433,6 +19405,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_sbp_generate_qr",
+		"method": "POST",
+		"path": "/api/sbp/generate-qr",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "sbp",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "post_api_sbp_qr_by_idby_refund",
 		"method": "POST",
 		"path": "/api/sbp/qr/{id}/refund",
@@ -21531,20 +21517,6 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": true
-	},
-	{
-		"operationId": "post_api_v1_visits_by_visitIdby_complete",
-		"method": "POST",
-		"path": "/api/v1/visits/{visitId}/complete",
-		"factoryKind": "tenant_mutation",
-		"permission": "clinical.write",
-		"idempotency": "optional_header",
-		"deprecated": true,
-		"duplicateOf": "/api/visits/{visitId}/complete",
-		"tag": "visits",
-		"hasParams": true,
-		"hasQuery": false,
-		"hasBody": false
 	},
 	{
 		"operationId": "post_api_visits_by_visitIdby_apply_plan_items",

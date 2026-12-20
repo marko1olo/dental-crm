@@ -14,6 +14,36 @@ function isPlainRecord(val: unknown): val is Record<string, unknown> {
 	return Boolean(val) && typeof val === "object" && !Array.isArray(val);
 }
 
+/**
+ * UUIDv7 (GEMINI.md 8d/8zp: Idempotency-Key обязан быть UUIDv7).
+ * Инлайн-копия канонического generateUuidV7 из @dental/shared (sync/hashing.ts):
+ * n8n-пакет сознательно без runtime-зависимостей. 48-битный unix-ts в мс,
+ * monotonic-счётчик внутри одной миллисекунды, версия 7, вариант 10 (RFC 9562).
+ */
+let lastTimestampMs = 0;
+let sequenceCounter = 0;
+export function generateUuidV7(): string {
+	const now = Date.now();
+	if (now === lastTimestampMs) {
+		sequenceCounter = (sequenceCounter + 1) & 0xfff;
+	} else {
+		lastTimestampMs = now;
+		sequenceCounter = 0;
+	}
+	const bytes = new Uint8Array(crypto.randomBytes(16));
+	bytes[0] = Math.floor(now / 0x10000000000) & 0xff;
+	bytes[1] = Math.floor(now / 0x100000000) & 0xff;
+	bytes[2] = Math.floor(now / 0x1000000) & 0xff;
+	bytes[3] = Math.floor(now / 0x10000) & 0xff;
+	bytes[4] = Math.floor(now / 0x100) & 0xff;
+	bytes[5] = now & 0xff;
+	bytes[6] = 0x70 | ((sequenceCounter >> 8) & 0x0f);
+	bytes[7] = sequenceCounter & 0xff;
+	bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+	const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
 function toJsonValue(val: unknown): JsonValue {
 	if (
 		val === null ||
@@ -97,7 +127,7 @@ export async function callDenteOpenApi(
 	};
 	if (params.method !== "GET") {
 		headers["Content-Type"] = "application/json; charset=utf-8";
-		headers["Idempotency-Key"] = crypto.randomUUID();
+		headers["Idempotency-Key"] = generateUuidV7();
 	}
 
 	const controller = new AbortController();
@@ -192,6 +222,8 @@ export class Dente implements DenteNodeType {
 				options: [
 					{ name: "Т-Банк", value: "tbank" },
 					{ name: "ЮKassa", value: "yookassa" },
+					{ name: "Альфа-Банк", value: "alfa" },
+					{ name: "Точка", value: "tochka" },
 					{ name: "Stripe", value: "stripe" },
 					{ name: "Kaspi Pay", value: "kaspi" },
 					{ name: "Payme", value: "payme" },

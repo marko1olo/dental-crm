@@ -209,7 +209,7 @@ export interface VisitPostCompletionPipelineResult {
 }
 
 /**
- * 3.1. Сквозное завершение приёма в Fastify API / PostgreSQL 18 (/api/v1/visits/:visitId/complete)
+ * 3.1. Сквозное завершение приёма в Fastify API / PostgreSQL 18 (/api/visits/:visitId/complete)
  */
 export async function executeVisitCompletionEndpoint(
 	ctx: VisitPostCompletionContext,
@@ -256,7 +256,7 @@ export async function executeVisitCompletionEndpoint(
 	try {
 		try {
 			const primaryRes = await fetchWithHandling(
-				`/api/v1/visits/${ctx.effectiveVisitId}/complete`,
+				`/api/visits/${ctx.effectiveVisitId}/complete`,
 				{
 					method: "POST",
 					headers: denteClinicalMutationHeaders({
@@ -268,35 +268,16 @@ export async function executeVisitCompletionEndpoint(
 			);
 			return await extractEarnings(primaryRes);
 		} catch (primaryErr) {
-			logger.warn("[visitCompletionPipeline] Primary complete failed, trying fallback:", primaryErr);
-			try {
-				const fallbackRes = await fetchWithHandling(
-					`/api/visits/${ctx.effectiveVisitId}/complete`,
-					{
-						method: "POST",
-						headers: denteClinicalMutationHeaders({
-							"Content-Type": "application/json",
-							"Idempotency-Key": completionIdempotencyKey,
-						}),
-						body: JSON.stringify({
-							diary: ctx.effectiveDiary,
-							status: "completed",
-						}),
-					},
-				);
-				return await extractEarnings(fallbackRes);
-			} catch (fallbackErr) {
-				logger.warn("[visitCompletionPipeline] Fallback completion failed, enqueuing to offlineStore:", fallbackErr);
-				void useOfflineStore.getState().enqueue({
-					entityType: "visit",
-					entityId: ctx.effectiveVisitId,
-					action: "update",
-					payload,
-				}).catch((enqueueErr) => {
-					logger.error("[visitCompletionPipeline] Failed to enqueue visit completion to offlineStore:", enqueueErr);
-				});
-				return undefined;
-			}
+			logger.warn("[visitCompletionPipeline] Complete failed, enqueuing to offlineStore:", primaryErr);
+			void useOfflineStore.getState().enqueue({
+				entityType: "visit",
+				entityId: ctx.effectiveVisitId,
+				action: "update",
+				payload,
+			}).catch((enqueueErr) => {
+				logger.error("[visitCompletionPipeline] Failed to enqueue visit completion to offlineStore:", enqueueErr);
+			});
+			return undefined;
 		}
 	} catch (err) {
 		logger.warn("[visitCompletionPipeline] executeVisitCompletionEndpoint exception, enqueuing to offlineStore:", err);
