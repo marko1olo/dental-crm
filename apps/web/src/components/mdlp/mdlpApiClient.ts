@@ -1,7 +1,9 @@
 import { type ChestnyZnakScannedItem, createChestnyZnakScannedItem, generateUuidV7 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
 import { isPlainRecord, parseJsonEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
+import { useAppStore } from "../../store/appStore.js";
 import { logger } from "../../utils/logger.js";
 import { type MdlpOfflinePackage } from "./mdlpModal/types.js";
 
@@ -215,7 +217,14 @@ export async function fetchMdlpLiveQueue(): Promise<MdlpOfflinePackage[]> {
 		const rawQueue = data.items ?? data.queue;
 		if (!rawQueue) return [];
 
-		const todayStr = new Date().toISOString().slice(0, 10);
+		const storeState = useAppStore.getState();
+		const rawTz =
+			storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+		const clinicTz =
+			typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
+				? rawTz.trim()
+				: DEFAULT_CLINIC_TIMEZONE;
+		const todayStr = getClinicTodayYmd(clinicTz);
 		const dateCompact = todayStr.replace(/-/g, "");
 
 		return rawQueue.map((item, idx) => ({

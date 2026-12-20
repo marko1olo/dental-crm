@@ -24,6 +24,7 @@ import type { DiaryState } from "../../lib/protocols/protocolTypes";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { logger } from "../../utils/logger";
+import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import {
 	assembleVisitStoreCompletedServices,
 	mergeExplicitAndStoreServices,
@@ -134,29 +135,32 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 					dashboard?.clinicSettings?.profile?.clinicName ||
 					"Стоматологическая клиника «DENTE»";
 
-				const rawDiary = overrideInput?.diary || options?.diary || {};
-				const diaryAny = rawDiary as Record<string, unknown>;
+				const rawDiary: unknown = overrideInput?.diary || options?.diary || {};
+				const diaryRec = isPlainRecord(rawDiary) ? rawDiary : undefined;
+				const diaryComplaint = readOptionalStringProp(diaryRec, "complaint")?.trim();
+				const diaryAnamnesis = readOptionalStringProp(diaryRec, "anamnesis")?.trim();
+				const diaryStatusLocalis = readOptionalStringProp(diaryRec, "statusLocalis")?.trim();
+				const diaryObjectiveStatus = readOptionalStringProp(diaryRec, "objectiveStatus")?.trim();
 				const effectiveComplaint =
-					(typeof diaryAny.complaint === "string" && diaryAny.complaint.trim()) ||
+					diaryComplaint ||
 					(typeof activeVisit?.complaint === "string" && activeVisit.complaint.trim()) ||
 					"Жалоб на момент осмотра активно не предъявляет.";
 				const effectiveAnamnesis =
-					(typeof rawDiary.anamnesis === "string" && rawDiary.anamnesis.trim()) ||
+					diaryAnamnesis ||
 					(typeof activeVisit?.anamnesis === "string" && activeVisit.anamnesis.trim()) ||
 					"Соматически здоров. Аллергоанамнез не отягощен.";
 				const effectiveStatusLocalis =
-					(typeof rawDiary.statusLocalis === "string" && rawDiary.statusLocalis.trim()) ||
-					(typeof (rawDiary as { objectiveStatus?: unknown }).objectiveStatus === "string" &&
-						String((rawDiary as { objectiveStatus?: unknown }).objectiveStatus).trim()) ||
+					diaryStatusLocalis ||
+					diaryObjectiveStatus ||
 					(typeof activeVisit?.objectiveStatus === "string" && activeVisit.objectiveStatus.trim()) ||
 					"Слизистая оболочка полости рта бледно-розовая, влажная.";
 				const effectiveDiary = {
 					complaint: effectiveComplaint,
 					anamnesis: effectiveAnamnesis,
 					statusLocalis: effectiveStatusLocalis,
-					diagnosisIcd10: rawDiary.diagnosisIcd10 || "Z01.2",
-					diagnosisTooth: rawDiary.diagnosisTooth || "",
-					treatmentDescription: rawDiary.treatmentDescription || "Проведен осмотр и санация полости рта.",
+					diagnosisIcd10: readOptionalStringProp(diaryRec, "diagnosisIcd10") || "Z01.2",
+					diagnosisTooth: readOptionalStringProp(diaryRec, "diagnosisTooth") || "",
+					treatmentDescription: readOptionalStringProp(diaryRec, "treatmentDescription") || "Проведен осмотр и санация полости рта.",
 				};
 
 				const effectiveCompletedPlan =
@@ -212,13 +216,14 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 				const doctorEarningsDeltaKopecks = pipelineResult.doctorEarningsDeltaKopecks;
 				const doctorTodayTotalKopecks = pipelineResult.doctorTodayTotalKopecks;
 
+				const dashboardUnknown: unknown = dashboard;
+				const dashboardRec = isPlainRecord(dashboardUnknown) ? dashboardUnknown : undefined;
+				const activeDoctorRec = isPlainRecord(dashboardRec?.activeDoctor)
+					? dashboardRec.activeDoctor
+					: undefined;
 				const effectiveDoctorId =
-					(activeVisit && "doctorId" in activeVisit && typeof (activeVisit as { doctorId?: unknown }).doctorId === "string"
-						? ((activeVisit as { doctorId: string }).doctorId)
-						: undefined) ||
-					(dashboard && "activeDoctor" in dashboard && typeof (dashboard as { activeDoctor?: { id?: string } }).activeDoctor?.id === "string"
-						? (dashboard as { activeDoctor: { id: string } }).activeDoctor.id
-						: undefined);
+					readOptionalStringProp(activeVisit, "doctorId") ||
+					readOptionalStringProp(activeDoctorRec, "id");
 
 				let createdInvoice: {
 					invoiceId: string;

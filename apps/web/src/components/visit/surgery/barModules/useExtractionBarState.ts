@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import {
 	buildStandardExtractionProtocolText,
 	buildPostExtractionMemoText,
@@ -88,8 +89,13 @@ export function useExtractionBarState({
 			patientName, toothFdi: effectiveTooth, doctorName, complexity,
 			hasSutures: selectedHemostasis.includes("vicryl_suture") || complexity !== "simple", sutureRemovalDays: 7,
 		});
-		navigator.clipboard?.writeText(memo);
-		showToast("Памятка пациенту после удаления скопирована в буфер (WhatsApp / SMS)", "success");
+		void copyToClinicClipboard(memo).then((ok) => {
+			if (!ok) {
+				showToast("Не удалось скопировать памятку пациенту в буфер обмена", "error", 3500);
+				return;
+			}
+			showToast("Памятка пациенту после удаления скопирована в буфер (WhatsApp / SMS)", "success");
+		});
 	}, [complexity, doctorName, effectiveTooth, patientName, selectedHemostasis]);
 
 	const handleSelectSuture = useCallback((suture: string) => {

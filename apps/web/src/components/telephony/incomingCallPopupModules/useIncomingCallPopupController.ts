@@ -15,6 +15,7 @@ import {
 } from "../../../store/telephonyStore";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { computeQuickBookingSlots, type QuickSlotType } from "../IncomingCallQuickBooking";
 import { captureLeadFromIncomingCall } from "../telephonyAttribution";
 import { useIncomingCallData } from "../useIncomingCallData";
@@ -368,9 +369,14 @@ export function useIncomingCallPopupController(
 			appointmentStartsAt: upcomingAppointment.startsAt,
 			clinicName: dashboard?.clinicSettings?.profile?.clinicName || DEFAULT_CLINIC_BRAND_NAME,
 		});
-		navigator.clipboard?.writeText(msg).then(() => {
-			setSmsCopied(true);
-			showToast("Текст SMS-подтверждения скопирован в буфер", "success");
+		void copyToClinicClipboard(msg).then((copied) => {
+			if (copied) {
+				setSmsCopied(true);
+				showToast("Текст SMS-подтверждения скопирован в буфер", "success");
+			} else {
+				setSmsCopied(false);
+				showToast("Не удалось скопировать текст SMS-подтверждения", "warning");
+			}
 		});
 	};
 
@@ -419,8 +425,13 @@ export function useIncomingCallPopupController(
 
 	const handleCopyPhone = () => {
 		if (!currentCall?.phone) return;
-		navigator.clipboard?.writeText(currentCall.phone);
-		showToast("Номер телефона скопирован", "info");
+		void copyToClinicClipboard(currentCall.phone).then((copied) => {
+			if (copied) {
+				showToast("Номер телефона скопирован", "info");
+			} else {
+				showToast("Не удалось скопировать номер телефона", "warning");
+			}
+		});
 	};
 
 	const handleToggleDnd = () => {

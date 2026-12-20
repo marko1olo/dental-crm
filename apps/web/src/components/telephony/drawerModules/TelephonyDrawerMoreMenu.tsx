@@ -3,6 +3,7 @@ import React from "react";
 import type { IncomingCallPayload, PatientUpcomingAppointmentSummary } from "../../../store/telephonyTypes";
 import type { CallAttribution } from "../telephonyAttribution";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { DenteButton } from "../../ui/DenteButton";
 
 export interface TelephonyDrawerMoreMenuProps {
@@ -60,8 +61,13 @@ export function TelephonyDrawerMoreMenu({
 				type="button"
 				onClick={() => {
 					if (currentCall?.phone) {
-						navigator.clipboard?.writeText(currentCall.phone);
-						showToast("Номер телефона скопирован", "info");
+						void copyToClinicClipboard(currentCall.phone).then((copied) => {
+							if (copied) {
+								showToast("Номер телефона скопирован", "info");
+							} else {
+								showToast("Не удалось скопировать номер телефона", "warning");
+							}
+						});
 					}
 					onClose();
 				}}

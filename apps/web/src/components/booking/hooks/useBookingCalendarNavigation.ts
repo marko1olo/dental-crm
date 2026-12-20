@@ -1,28 +1,44 @@
 import { useMemo, useState } from "react";
-import { buildCalendarDays, localDateString } from "../engine/bookingCalendarUtils";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { buildCalendarDays } from "../engine/bookingCalendarUtils";
 
-export function useBookingCalendarNavigation(initialDate?: string) {
-	const todayDateStr = useMemo(() => localDateString(), []);
+function shiftMonthAnchor(current: Date, deltaMonths: number, tz: string): Date {
+	const parts = getClinicWallClockParts(current, tz);
+	return new Date(Date.UTC(parts.year, parts.month - 1 + deltaMonths, 1, 12, 0, 0));
+}
+
+export function useBookingCalendarNavigation(
+	initialDate?: string,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
+) {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const todayDateStr = useMemo(() => getClinicTodayYmd(resolvedTz, referenceDate), [resolvedTz, referenceDate]);
 	const [selectedDate, setSelectedDate] = useState<string>(initialDate || todayDateStr);
-	const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
+	const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
+		const [y = 2026, m = 1] = todayDateStr.split("-").map(Number);
+		return new Date(Date.UTC(y, m - 1, 1, 12, 0, 0));
+	});
 
 	const calendarDays = useMemo(() => {
-		return buildCalendarDays(calendarMonth, selectedDate, todayDateStr);
-	}, [calendarMonth, selectedDate, todayDateStr]);
+		return buildCalendarDays(calendarMonth, selectedDate, todayDateStr, resolvedTz);
+	}, [calendarMonth, selectedDate, todayDateStr, resolvedTz]);
 
 	const monthLabel = useMemo(() => {
 		return calendarMonth.toLocaleDateString("ru-RU", {
 			month: "long",
 			year: "numeric",
+			timeZone: resolvedTz,
 		});
-	}, [calendarMonth]);
+	}, [calendarMonth, resolvedTz]);
 
 	const handlePrevMonth = () => {
-		setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+		setCalendarMonth((prev) => shiftMonthAnchor(prev, -1, resolvedTz));
 	};
 
 	const handleNextMonth = () => {
-		setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+		setCalendarMonth((prev) => shiftMonthAnchor(prev, 1, resolvedTz));
 	};
 
 	return {

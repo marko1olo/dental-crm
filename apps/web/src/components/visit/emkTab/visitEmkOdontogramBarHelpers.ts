@@ -1,6 +1,7 @@
 import type { VisitToothUiState } from "../../../store/visitStore";
 import { loadStoredTeethData } from "../../odontogram/odontogramStorage";
 import { toVisitToothUiState } from "../useVisitEmkToothSync";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import type { DentitionMode } from "@dental/shared";
 
 export interface BuildToothStateParams {
@@ -25,23 +26,22 @@ export function buildEffectiveToothStateByCode({
 		if (!source) return;
 		if (Array.isArray(source)) {
 			for (const item of source) {
-				if (!item || typeof item !== "object") continue;
-				const rec = item as { toothNumber?: number | string; code?: string; state?: string };
-				const code = String(rec.toothNumber ?? rec.code ?? "").trim();
-				const rawState = String(rec.state ?? "").trim();
+				if (!isPlainRecord(item)) continue;
+				const rawCode = item.toothNumber ?? item.code;
+				const code = typeof rawCode === "string" || typeof rawCode === "number" ? String(rawCode).trim() : "";
+				const rawState = typeof item.state === "string" ? item.state.trim() : "";
 				if (!code || !rawState) continue;
 				merged[code] = toVisitToothUiState(rawState);
 			}
 			return;
 		}
-		if (typeof source === "object") {
-			const obj = source as Record<string, unknown>;
-			if ("toothStates" in obj || "teeth" in obj) {
-				applySource(obj.toothStates);
-				applySource(obj.teeth);
+		if (isPlainRecord(source)) {
+			if ("toothStates" in source || "teeth" in source) {
+				applySource(source.toothStates);
+				applySource(source.teeth);
 				return;
 			}
-			for (const [code, rawState] of Object.entries(obj)) {
+			for (const [code, rawState] of Object.entries(source)) {
 				if (!rawState || typeof rawState !== "string") continue;
 				merged[String(code).trim()] = toVisitToothUiState(rawState);
 			}

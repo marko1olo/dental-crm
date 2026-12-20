@@ -1,5 +1,17 @@
 import { useEffect, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import type { CallerLookupResult, IncomingCallPayload } from "../../../store/telephonyTypes";
+
+function isCallerLookupResult(value: unknown): value is CallerLookupResult {
+	return (
+		isPlainRecord(value) &&
+		typeof value.found === "boolean" &&
+		isPlainRecord(value.financialSummary) &&
+		Array.isArray(value.somaticAlerts) &&
+		Array.isArray(value.allergyAlerts) &&
+		Array.isArray(value.acutePainAlerts)
+	);
+}
 import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
@@ -44,10 +56,17 @@ export function useServerCallerLookup(
 					signal: controller.signal,
 				});
 
-				if (!res.ok) return;
-				const data: CallerLookupResult = await res.json();
-				if (isMounted && data) {
+				if (!res.ok) {
+					clientLogger.warn("[useServerCallerLookup] Caller lookup returned non-OK status", {
+						status: res.status,
+					});
+					return;
+				}
+				const data: unknown = unwrapApiEnvelope(await res.json());
+				if (isMounted && isCallerLookupResult(data)) {
 					setServerLookup(data);
+				} else if (isMounted) {
+					clientLogger.warn("[useServerCallerLookup] Unexpected caller lookup payload shape");
 				}
 			} catch (err: unknown) {
 				if (err instanceof Error && err.name === "AbortError") return;

@@ -275,4 +275,27 @@ describe("4. 1-Click Express Guarantee Letters for Statutory DMS (Order 804n)", 
 		assert.ok(keys.includes("alfastrakhovanie"));
 		assert.ok(keys.includes("reso_garantiya"));
 	});
+
+	it("4.3 Evaluates gift certificate expiry strictly in clinicTimezone across UTC midnight", async () => {
+		const { generateLuhn16Certificate, redeemGiftCertificate } = await import("../loyaltyCatalogData.js");
+		const midnightUtc = new Date("2026-12-31T21:30:00.000Z");
+		const cert = {
+			id: "cert-tz-1",
+			serialNumber: generateLuhn16Certificate("9900", 123456),
+			nominalKop: 500000,
+			nominalRub: 5000,
+			currentBalanceKop: 500000,
+			currentBalanceRub: 5000,
+			issuedAtIso: "2026-01-01",
+			expiresAtIso: "2026-12-31",
+			status: "active" as const,
+			buyerPatientId: "pat-1",
+		};
+		const mskRes = redeemGiftCertificate(cert, 500000, undefined, "Europe/Moscow", midnightUtc);
+		const nyRes = redeemGiftCertificate(cert, 500000, undefined, "America/New_York", midnightUtc);
+		assert.equal(mskRes.success, false);
+		assert.equal(mskRes.newStatus, "expired");
+		assert.equal(nyRes.success, true);
+		assert.equal(nyRes.newStatus, "depleted");
+	});
 });

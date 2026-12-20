@@ -9,6 +9,7 @@ import {
 	calculatePercentDiscountKopecks,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { type MdlpScanMode, isAcceptanceMode, isSpoilageMode } from "./types.js";
 
 export function useMdlpXmlExport(
@@ -58,12 +59,12 @@ export function useMdlpXmlExport(
 
 	const handleCopyXml = async () => {
 		if (!generatedXml) return;
-		try {
-			await navigator.clipboard.writeText(generatedXml);
+		const ok = await copyToClinicClipboard(generatedXml);
+		if (ok) {
 			setIsCopied(true);
 			showToast("XML скопирован в буфер обмена", "success");
 			setTimeout(() => setIsCopied(false), 2000);
-		} catch {
+		} else {
 			showToast("Не удалось скопировать XML", "error");
 		}
 	};

@@ -1,6 +1,7 @@
 import { CalendarCheck, ChevronDown, Copy, UserCheck } from "lucide-react";
 import React from "react";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue.js";
 import { DenteButton } from "../../../ui/DenteButton";
 import { CHANNEL_BADGE_COLORS, type CallAttribution } from "../../telephonyAttribution";
 import { IncomingCallerStatusBadge } from "../../incomingCallerCard/IncomingCallerStatusBadge";
@@ -73,8 +74,13 @@ export function TelephonyDrawerIdentityHeader({
 							size="sm"
 							type="button"
 							onClick={() => {
-								navigator.clipboard?.writeText(phone);
-								showToast("Номер телефона скопирован", "info");
+								void copyToClinicClipboard(phone).then((copied) => {
+									if (copied) {
+										showToast("Номер телефона скопирован", "info");
+									} else {
+										showToast("Не удалось скопировать номер телефона", "warning");
+									}
+								});
 							}}
 							className="h-auto min-h-0 px-1 py-0 text-[10px] text-[var(--muted)] hover:text-[var(--ink)] underline"
 							title="Скопировать номер"

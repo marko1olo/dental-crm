@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import {
 	SURGICAL_OPERATION_NORMS,
 	FALLBACK_SURGICAL_NORM,
@@ -138,7 +139,15 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 		});
 		if (ok) setIsMaterialsDeducted(true);
 	};
-	const handleCopy = () => { navigator.clipboard?.writeText(protocolText); showToast("Протокол операции скопирован", "success"); };
+	const handleCopy = () => {
+		void copyToClinicClipboard(protocolText).then((ok) => {
+			if (!ok) {
+				showToast("Не удалось скопировать протокол операции в буфер обмена", "error", 3500);
+				return;
+			}
+			showToast("Протокол операции скопирован", "success");
+		});
+	};
 
 	return {
 		selectedTooth, setSelectedTooth, effectiveTooth, selectedNormId, currentNorm, protocolText, setProtocolText,

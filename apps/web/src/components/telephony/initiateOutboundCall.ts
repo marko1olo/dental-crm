@@ -6,6 +6,7 @@
  * activates softphone HUD, registers communication event and falls back gracefully.
  */
 
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { formatPhoneDisplay, normalizePhoneDigits, useTelephonyStore } from "../../store/telephonyStore";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -90,18 +91,22 @@ export async function initiateOutboundCall(req: OutboundCallRequest): Promise<bo
 		});
 
 		if (!res.ok) {
+			clientLogger.warn("[initiateOutboundCall] Outbound call rejected", { status: res.status });
 			store.endCall();
 			showToast("АТС не настроена в клинике", "warning");
 			return false;
 		}
 
-		let data: { error?: string; status?: string } | null = null;
+		let data: unknown = null;
 		try {
-			data = (await res.json()) as { error?: string; status?: string } | null;
+			data = unwrapApiEnvelope(await res.json());
 		} catch (parseErr) {
 			clientLogger.warn("[initiateOutboundCall] Failed to parse outbound call JSON:", parseErr);
 		}
-		if (data && (data.error || data.status === "failed" || data.status === "error")) {
+		if (
+			isPlainRecord(data) &&
+			(Boolean(data.error) || data.status === "failed" || data.status === "error")
+		) {
 			store.endCall();
 			showToast("АТС не настроена в клинике", "warning");
 			return false;

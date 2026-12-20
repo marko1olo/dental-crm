@@ -1,5 +1,9 @@
 import { generateUuidV7 } from "@dental/shared";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { LEAD_STATUS_VALUES, type Lead, type LeadStatus, useLeadsStore } from "../../../store/leadsStore";
@@ -14,7 +18,7 @@ function isLeadStatus(val: unknown): val is LeadStatus {
 }
 
 function parseCreatedLeadRecord(raw: unknown): Lead | null {
-	const unwrapped = isPlainRecord(raw) && "data" in raw && isPlainRecord(raw.data) ? raw.data : raw;
+	const unwrapped = unwrapApiEnvelope(raw);
 	if (!isPlainRecord(unwrapped)) return null;
 	if (typeof unwrapped.id !== "string" || typeof unwrapped.name !== "string") return null;
 	return {
@@ -78,15 +82,15 @@ export async function captureLeadFromIncomingCall(
 			let errMsg = "Ошибка при сохранении лида";
 			try {
 				const body: unknown = await res.json();
-				const msgVal = isPlainRecord(body) ? Reflect.get(body, "message") : undefined;
-				if (typeof msgVal === "string" && msgVal.trim()) errMsg = msgVal;
+				errMsg = extractErrorMessageFromPayload(body, errMsg, res.status);
 			} catch (parseErr: unknown) {
 				clientLogger.warn("[captureLeadFromIncomingCall] Failed to parse error JSON", parseErr);
 			}
+			clientLogger.warn("[captureLeadFromIncomingCall] Lead capture rejected", { status: res.status });
 			return { success: false, attribution, message: errMsg };
 		}
 
-		const createdRaw: unknown = await res.json();
+		const createdRaw: unknown = unwrapApiEnvelope(await res.json());
 		const createdLead = parseCreatedLeadRecord(createdRaw);
 		const createdLeadId = createdLead?.id ?? (isPlainRecord(createdRaw) && typeof createdRaw.id === "string" ? createdRaw.id : undefined);
 

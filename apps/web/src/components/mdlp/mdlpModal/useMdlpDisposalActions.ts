@@ -7,6 +7,7 @@ import {
 import { showToast } from "../../GlobalToast";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
+import { useAppStore } from "../../../store/appStore.js";
 import { logger } from "../../../utils/logger.js";
 import {
 	type MdlpOfflinePackage,
@@ -89,11 +90,17 @@ export function useMdlpDisposalActions(
 		disposalIdempotencyKeyRef.current = null;
 	}, [scannedItems]);
 
+	const resolveStoreClinicTz = (): string | undefined => {
+		const storeState = useAppStore.getState();
+		return storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+	};
+
 	const handleDeferredDisposal = async () => {
+		const clinicTz = resolveStoreClinicTz();
 		let itemsToQueue = scannedItems;
 		if (itemsToQueue.length === 0) {
 			if (isDemoShowcaseMode()) {
-				itemsToQueue = createShiftCarpulesBatch(10).map((it) => ({
+				itemsToQueue = createShiftCarpulesBatch(10, clinicTz).map((it) => ({
 					...it,
 					tradeName: `${it.tradeName} [ДЕМО]`,
 				}));
@@ -136,7 +143,7 @@ export function useMdlpDisposalActions(
 
 		// Если на складе нет или включен демонстрационный режим
 		if (isDemoShowcaseMode()) {
-			const batch = createShiftCarpulesBatch(10).map((it) => ({
+			const batch = createShiftCarpulesBatch(10, resolveStoreClinicTz()).map((it) => ({
 				...it,
 				tradeName: `${it.tradeName} [ДЕМО]`,
 			}));
@@ -191,7 +198,7 @@ export function useMdlpDisposalActions(
 		let itemsToDispose = scannedItems;
 		if (itemsToDispose.length === 0) {
 			if (isDemoShowcaseMode()) {
-				itemsToDispose = createShiftCarpulesBatch(10).map((it) => ({
+				itemsToDispose = createShiftCarpulesBatch(10, resolveStoreClinicTz()).map((it) => ({
 					...it,
 					tradeName: `${it.tradeName} [ДЕМО]`,
 				}));

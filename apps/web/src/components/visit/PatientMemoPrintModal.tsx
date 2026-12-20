@@ -17,6 +17,7 @@ import {
 } from "../../lib/clinicalProtocols";
 import { showToast } from "../GlobalToast";
 import { DenteButton, ResponsiveModalSurface } from "../ui";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 
 export interface PatientMemoPrintModalProps {
 	readonly isOpen: boolean;
@@ -84,14 +85,15 @@ export function PatientMemoPrintModal({
 	}, [selectedMemoId, memoRenderOptions]);
 
 	const handleCopy = () => {
-		try {
-			navigator.clipboard.writeText(fullText);
+		void copyToClinicClipboard(fullText).then((ok) => {
+			if (!ok) {
+				showToast("Не удалось скопировать текст памятки в буфер обмена", "error", 3500);
+				return;
+			}
 			setIsCopied(true);
 			showToast("Текст памятки скопирован в буфер для отправки пациенту", "success", 3500);
 			setTimeout(() => setIsCopied(false), 2000);
-		} catch {
-			showToast("Не удалось скопировать текст в буфер", "warning", 3000);
-		}
+		});
 	};
 
 	const handlePrint = () => {

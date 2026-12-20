@@ -14,6 +14,7 @@ import { VisitSurgeryProtocolEditor } from "./modules/VisitSurgeryProtocolEditor
 import { VisitSurgeryFooterActions } from "./modules/VisitSurgeryFooterActions";
 import { showToast } from "../../GlobalToast";
 import { DenteButton, ResponsiveModalSurface } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 export interface VisitSurgeryProtocolTabProps {
 	patientId?: string | undefined;
@@ -91,7 +92,15 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 			<VisitSurgeryCategoryCockpit s={s} patientName={patientName} doctorName={doctorName} onAddToInvoice={onAddToInvoice} />
 			<VisitSurgeryProtocolEditor
 				protocolText={s.protocolText} onChangeText={s.setProtocolText}
-				onCopy={() => { navigator.clipboard?.writeText(s.protocolText); showToast("Протокол операции скопирован", "success"); }}
+				onCopy={() => {
+					void copyToClinicClipboard(s.protocolText).then((ok) => {
+						if (!ok) {
+							showToast("Не удалось скопировать протокол операции в буфер обмена", "error", 3500);
+							return;
+						}
+						showToast("Протокол операции скопирован", "success");
+					});
+				}}
 			/>
 			<VisitSurgeryFooterActions
 				s={s}

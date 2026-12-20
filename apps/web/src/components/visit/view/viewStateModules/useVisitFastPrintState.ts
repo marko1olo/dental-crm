@@ -9,6 +9,7 @@
 
 import { useMemo, useCallback } from "react";
 import { showToast } from "../../../GlobalToast";
+import { isPlainRecord } from "../../../../utils/typeGuards";
 import { calculateActivePatientCriticalBadges } from "../visitCriticalBadges";
 import { executeApplySomaticNormAutonomy } from "../visitViewAutonomyActions";
 import {
@@ -90,8 +91,8 @@ export function useVisitFastPrintState({
 		if (!activePlan) return 0;
 		const rawDate =
 			("createdAt" in activePlan ? activePlan.createdAt : undefined) ||
-			("plannedAt" in (activePlan as Record<string, unknown>)
-				? String((activePlan as Record<string, unknown>).plannedAt)
+			(isPlainRecord(activePlan) && "plannedAt" in activePlan && activePlan.plannedAt != null
+				? String(activePlan.plannedAt)
 				: undefined) ||
 			("completedAt" in activePlan ? activePlan.completedAt : undefined) ||
 			undefined;
@@ -110,13 +111,14 @@ export function useVisitFastPrintState({
 			activeAppointment?.status === "closed" ||
 			visitNoteForm?.status === "completed" ||
 			visitNoteForm?.status === "signed";
+		const visitNoteRec = isPlainRecord(visitNoteForm) ? visitNoteForm : undefined;
 		const revisionCount =
-			typeof visitNoteForm === "object" && visitNoteForm !== null && "revisionCount" in visitNoteForm
-				? Number((visitNoteForm as { revisionCount?: unknown }).revisionCount ?? 0)
+			visitNoteRec && "revisionCount" in visitNoteRec
+				? Number(visitNoteRec.revisionCount ?? 0)
 				: 0;
 		const isRevising =
-			typeof visitNoteForm === "object" && visitNoteForm !== null && "isRevising" in visitNoteForm
-				? Boolean((visitNoteForm as { isRevising?: unknown }).isRevising)
+			visitNoteRec && "isRevising" in visitNoteRec
+				? Boolean(visitNoteRec.isRevising)
 				: false;
 		const watermarkText =
 			revisionCount > 0 || isRevising

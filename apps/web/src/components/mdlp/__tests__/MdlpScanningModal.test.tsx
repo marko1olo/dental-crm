@@ -111,4 +111,12 @@ describe("MDLP / Chestny Znak Scanning Modal (Mandate 8e & Demo Isolation Invari
 		assert.ok(html.includes("АКТ-СПИСАНИЕ-0042"));
 		assert.ok(html.includes("Списание материалов"));
 	});
+
+	it("createShiftCarpulesBatch resolves series year/month in clinicTimezone across UTC midnight", () => {
+		const midnightUtc = new Date("2026-12-31T21:30:00.000Z");
+		const vladivostokBatch = createShiftCarpulesBatch(2, "Asia/Vladivostok", midnightUtc);
+		const nyBatch = createShiftCarpulesBatch(2, "America/New_York", midnightUtc);
+		assert.ok(vladivostokBatch[0]?.series?.startsWith("ART-202701"));
+		assert.ok(nyBatch[0]?.series?.startsWith("ART-202612"));
+	});
 });

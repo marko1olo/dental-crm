@@ -6,6 +6,7 @@ import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 export interface VisitSurgeryPerioBarProps {
 	readonly effectiveTooth: number;
@@ -91,10 +92,13 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 				"4. ХОЛОД: Сухой холод в первые сутки на 15 мин с перерывами 30 мин.\n" +
 				"5. ШВЫ: Наложен микрохирургический шов. Снятие швов через 12–14 дней.";
 
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			void navigator.clipboard.writeText(memo);
+		void copyToClinicClipboard(memo).then((ok) => {
+			if (!ok) {
+				showToast("Не удалось скопировать памятку пациенту в буфер обмена", "error", 3500);
+				return;
+			}
 			showToast("Памятка пациенту скопирована в буфер обмена", "success");
-		}
+		});
 	}, [effectiveTooth, isEmergency]);
 
 	const renderControls = () => (

@@ -96,4 +96,28 @@ describe("MDLP Senior Nurse Act Modal & Background Approval (Mandates 8e, 8k, 8n
 		assert.ok(html.includes("Медсестра ЦСО не требуется"));
 		assert.ok(html.includes("Единоличное утверждение МОЛ"));
 	});
+
+	it("9. executeSeniorNurseDisposalActInBackground stamps actDate and actNumber in clinicTimezone across UTC midnight", async () => {
+		const midnightUtc = new Date("2026-12-31T21:30:00.000Z");
+		const items = [
+			createCarpuleQueueItem("010460700836012421SN12345\x1d911234\x1d92crypto", {
+				id: "disp-tz-1",
+				costRub: 420,
+			}),
+		];
+		const mskAct = await executeSeniorNurseDisposalActInBackground({
+			items,
+			clinicTimezone: "Europe/Moscow",
+			now: midnightUtc,
+		});
+		const nyAct = await executeSeniorNurseDisposalActInBackground({
+			items,
+			clinicTimezone: "America/New_York",
+			now: midnightUtc,
+		});
+		assert.strictEqual(mskAct.actDate, "2027-01-01");
+		assert.ok(mskAct.actNumber.startsWith("АКТ-ВЫБЫТИЕ-20270101-"));
+		assert.strictEqual(nyAct.actDate, "2026-12-31");
+		assert.ok(nyAct.actNumber.startsWith("АКТ-ВЫБЫТИЕ-20261231-"));
+	});
 });

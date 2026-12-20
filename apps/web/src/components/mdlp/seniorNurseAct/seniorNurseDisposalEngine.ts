@@ -3,10 +3,14 @@ import {
 	type SeniorNurseDisposalActData,
 	formatSeniorNurseDisposalActData,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
 
 export interface BackgroundDisposalActOptions {
 	readonly items: readonly MdlpCarpuleQueueItem[];
+	readonly clinicTimezone?: string | undefined;
+	readonly now?: Date | undefined;
 	readonly organizationName?: string | undefined;
 	readonly organizationInn?: string | undefined;
 	readonly organizationAddress?: string | undefined;
@@ -21,10 +25,19 @@ export interface BackgroundDisposalActOptions {
 export async function executeSeniorNurseDisposalActInBackground(
 	options: BackgroundDisposalActOptions,
 ): Promise<SeniorNurseDisposalActData> {
-	const now = new Date();
-	const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+	const now = options.now ?? new Date();
+	const storeState = useAppStore.getState();
+	const rawTz =
+		options.clinicTimezone ??
+		storeState.clinicProfileDraft?.timezone ??
+		storeState.dashboard?.clinicSettings?.profile?.timezone;
+	const clinicTz =
+		typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
+			? rawTz.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
+	const actDate = getClinicTodayYmd(clinicTz, now);
+	const dateStr = actDate.replace(/-/g, "");
 	const actNumber = `АКТ-ВЫБЫТИЕ-${dateStr}-${String((now.getTime() % 900) + 100)}`;
-	const actDate = now.toISOString().slice(0, 10);
 	const approverRole = options.approverRole ?? "doctor";
 	const approverName = options.approverName ?? "Врач-стоматолог";
 

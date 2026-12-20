@@ -1,4 +1,5 @@
 import { type ChestnyZnakScannedItem, createChestnyZnakScannedItem } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 
 export const SAMPLE_BARCODES = [
@@ -108,9 +109,17 @@ export function getEmergencyDispensePresets(
 }
 
 /** Пакетное формирование карпул анестетика за смену без поштучного сканирования у кресла (Мандат 8n) */
-export function createShiftCarpulesBatch(count = 10): readonly ChestnyZnakScannedItem[] {
-	const now = new Date();
-	const series = `ART-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`;
+export function createShiftCarpulesBatch(
+	count = 10,
+	clinicTimezone?: string | undefined,
+	now: Date = new Date(),
+): readonly ChestnyZnakScannedItem[] {
+	const resolvedTz =
+		typeof clinicTimezone === "string" && isValidIanaTimeZone(clinicTimezone.trim())
+			? clinicTimezone.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
+	const parts = getClinicWallClockParts(now, resolvedTz);
+	const series = `ART-${parts.year}${String(parts.month).padStart(2, "0")}`;
 	const batch: ChestnyZnakScannedItem[] = [];
 
 	for (let i = 1; i <= count; i++) {

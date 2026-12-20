@@ -11,6 +11,7 @@
  *   POST /api/appointments (isCito + allowEmergencyOverride) -> POST /api/appointments/:id/visit.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	generateUuidV7,
@@ -240,10 +241,10 @@ function buildCitoTimeWindow(
 			startMs = parsed;
 		}
 	} else if (initialContext?.dateKey) {
-		const now = new Date();
-		const hh = String(now.getHours()).padStart(2, "0");
-		const mm = String(now.getMinutes()).padStart(2, "0");
-		const iso = fromDateTimeLocalValue(`${initialContext.dateKey}T${hh}:${mm}`, timezone);
+		const tzCandidate = timezone?.trim();
+		const tz = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
+		const hhmm = formatInClinicTz(new Date(), tz, "HH:mm");
+		const iso = fromDateTimeLocalValue(`${initialContext.dateKey}T${hhmm}`, timezone);
 		const parsed = Date.parse(iso);
 		if (Number.isFinite(parsed)) {
 			startMs = parsed;

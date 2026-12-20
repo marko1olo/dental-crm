@@ -1,8 +1,10 @@
 import { Check, CheckCircle2, Copy, Phone, Printer, RotateCcw } from "lucide-react";
-import React from "react";
-import { useCallback, useId, useState } from "react";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AuthArtBackground } from "../auth/AuthArtBackground";
 import type { AuthArtPack } from "../auth/authArtSelector";
+import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { DenteButton } from "../ui/DenteButton";
 import type { BookingConfirmationData, BookingDoctorData, BookingSlotItem, ClinicBranch } from "./contracts/bookingContracts";
 import { BookingElectronicTicket } from "./BookingElectronicTicket";
@@ -27,7 +29,11 @@ export interface BookingConfirmationViewProps {
 	readonly theme?: "light" | "dark" | "night" | "calm_teal" | "contrast" | "auto" | undefined;
 	readonly className?: string | undefined;
 	readonly isFloating?: boolean | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
+
+const COPY_FEEDBACK_RESET_MS = 2000;
 
 export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = ({
 	confirmationData,
@@ -43,12 +49,26 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 	theme,
 	className = "",
 	isFloating = true,
+	clinicTimezone,
+	referenceDate,
 }) => {
 	const [copiedTicket, setCopiedTicket] = useState(false);
+	const copiedTimerRef = useRef<number | null>(null);
 	const headingId = useId();
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+
+	useEffect(() => {
+		return () => {
+			if (copiedTimerRef.current !== null) {
+				window.clearTimeout(copiedTimerRef.current);
+				copiedTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	const reference = confirmationData?.referenceNumber || `DNT-${Date.now().toString().slice(-6)}`;
-	const dateStr = confirmationData?.date || selectedDate || new Date().toISOString().slice(0, 10);
+	const dateStr = confirmationData?.date || selectedDate || getClinicTodayYmd(resolvedTz, referenceDate);
 	const timeStr = confirmationData?.time || selectedSlot?.time || "10:00";
 	const doctorFullName = confirmationData?.doctor?.fullName || selectedDoctor?.fullName || "Дежурный специалист";
 	const branchName = confirmationData?.branch?.name || selectedBranch?.name || "";
@@ -61,11 +81,21 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 	const endsAt = confirmationData?.endsAt || selectedSlot?.endsAt || new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
 	const handleCopyTicket = useCallback(() => {
-		if (reference && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			void navigator.clipboard.writeText(reference);
-			setCopiedTicket(true);
-			setTimeout(() => setCopiedTicket(false), 2000);
-		}
+		if (!reference) return;
+		void copyToClinicClipboard(reference).then((ok) => {
+			if (ok) {
+				setCopiedTicket(true);
+				if (copiedTimerRef.current !== null) {
+					window.clearTimeout(copiedTimerRef.current);
+				}
+				copiedTimerRef.current = window.setTimeout(() => {
+					setCopiedTicket(false);
+					copiedTimerRef.current = null;
+				}, COPY_FEEDBACK_RESET_MS);
+			} else {
+				showToast("Не удалось скопировать номер талона", "error");
+			}
+		});
 	}, [reference]);
 
 	return (

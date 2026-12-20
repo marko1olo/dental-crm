@@ -4,7 +4,9 @@ import {
 	calculateChestnyZnakSummary,
 	createChestnyZnakScannedItem,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
+import { useAppStore } from "../../../store/appStore.js";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine.js";
 import { submitMdlpBarcodeScan } from "../mdlpScanningPresets.js";
 import {
@@ -38,8 +40,15 @@ export function useMdlpModalState(props: MdlpScanningModalProps) {
 	const scannerInputId = useId();
 	const [mode, setMode] = useState<MdlpScanMode>(initialMode);
 	const [barcodeInput, setBarcodeInput] = useState("");
+	const storeTz = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const clinicTz =
+		typeof storeTz === "string" && isValidIanaTimeZone(storeTz.trim())
+			? storeTz.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
 	const [docNum, setDocNum] = useState(() => buildDefaultDocNum(initialMode, isDemo));
-	const [docDate, setDocDate] = useState(() => new Date().toISOString().slice(0, 10));
+	const [docDate, setDocDate] = useState(() => getClinicTodayYmd(clinicTz));
 	const [scannedItems, setScannedItems] = useState<readonly ChestnyZnakScannedItem[]>([]);
 	const inputRef = useRef<HTMLInputElement>(null);
 

@@ -1,5 +1,9 @@
 import { useCallback, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import {
+	extractErrorMessageFromPayload,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { isValidRussianPhone } from "../engine/bookingPhoneUtils";
 
@@ -43,17 +47,19 @@ export function useBookingSmsState(
 					body: JSON.stringify({ phone: patientPhone, organizationId }),
 				});
 				if (!response.ok) {
-					let errData: { message?: string; error?: string } = {};
+					let errMsg = "Служба СМС временно недоступна. Запись переключена в режим предварительной брони.";
 					try {
-						errData = (await response.json()) as { message?: string; error?: string };
+						const rawErr: unknown = unwrapApiEnvelope(await response.json());
+						errMsg = extractErrorMessageFromPayload(rawErr, errMsg, response.status);
 					} catch (parseErr) {
 						clientLogger.warn("[useBookingSmsState] send-otp error JSON parse failed", {
 							status: response.status,
 							error: String(parseErr),
 						});
 					}
+					clientLogger.warn("[useBookingSmsState] send-otp rejected", { status: response.status });
 					setIsSmsFallbackActive(true);
-					setSmsError(errData?.message || errData?.error || "Служба СМС временно недоступна. Запись переключена в режим предварительной брони.");
+					setSmsError(errMsg);
 					showToast?.("Служба СМС временно недоступна. Вы можете завершить бронь без СМС — администратор перезвонит вам.", "info");
 					return;
 				}
@@ -92,16 +98,18 @@ export function useBookingSmsState(
 					}),
 				});
 				if (!response.ok) {
-					let errData: { message?: string; error?: string } = {};
+					let errMsg = "Неверный код. Проверьте правильность ввода.";
 					try {
-						errData = (await response.json()) as { message?: string; error?: string };
+						const rawErr: unknown = unwrapApiEnvelope(await response.json());
+						errMsg = extractErrorMessageFromPayload(rawErr, errMsg, response.status);
 					} catch (parseErr) {
 						clientLogger.warn("[useBookingSmsState] verify-otp error JSON parse failed", {
 							status: response.status,
 							error: String(parseErr),
 						});
 					}
-					setSmsError(errData?.message || errData?.error || "Неверный код. Проверьте правильность ввода.");
+					clientLogger.warn("[useBookingSmsState] verify-otp rejected", { status: response.status });
+					setSmsError(errMsg);
 					return;
 				}
 			} catch (err) {

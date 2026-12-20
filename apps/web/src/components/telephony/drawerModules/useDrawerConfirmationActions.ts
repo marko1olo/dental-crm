@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { generateUuidV7, type Dashboard } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import type { IncomingCallPayload } from "../../../store/telephonyTypes";
 import type { UseIncomingCallDataResult } from "../useIncomingCallData";
 import { generateAppointmentConfirmationMessage, openWhatsAppChat } from "../../../store/telephonyStore";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+
+const COPY_FEEDBACK_RESET_MS = 2000;
 
 export function useDrawerConfirmationActions(params: {
 	currentCall: IncomingCallPayload | null;
@@ -15,8 +18,18 @@ export function useDrawerConfirmationActions(params: {
 }) {
 	const { currentCall, callData, dashboard } = params;
 	const [smsCopied, setSmsCopied] = useState(false);
+	const copiedTimerRef = useRef<number | null>(null);
 	const [isConfirmingAppointment, setIsConfirmingAppointment] = useState(false);
 	const [confirmedAppointmentId, setConfirmedAppointmentId] = useState<string | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (copiedTimerRef.current !== null) {
+				window.clearTimeout(copiedTimerRef.current);
+				copiedTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	const handleConfirmAppointment = async () => {
 		const upcoming = callData.upcomingAppointment;
@@ -94,10 +107,21 @@ export function useDrawerConfirmationActions(params: {
 			appointmentStartsAt: callData.upcomingAppointment.startsAt,
 			clinicName: dashboard?.clinicSettings?.profile?.clinicName || "DENTE",
 		});
-		navigator.clipboard?.writeText(msg).then(() => {
-			setSmsCopied(true);
-			showToast("Текст SMS-подтверждения скопирован в буфер", "success");
-			setTimeout(() => setSmsCopied(false), 2000);
+		void copyToClinicClipboard(msg).then((copied) => {
+			if (copied) {
+				setSmsCopied(true);
+				showToast("Текст SMS-подтверждения скопирован в буфер", "success");
+				if (copiedTimerRef.current !== null) {
+					window.clearTimeout(copiedTimerRef.current);
+				}
+				copiedTimerRef.current = window.setTimeout(() => {
+					copiedTimerRef.current = null;
+					setSmsCopied(false);
+				}, COPY_FEEDBACK_RESET_MS);
+			} else {
+				setSmsCopied(false);
+				showToast("Не удалось скопировать текст SMS-подтверждения", "warning");
+			}
 		});
 	};
 

@@ -1,4 +1,5 @@
 import { generateUuidV7, parseUtmFromUrl } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { clientLogger } from "../../../utils/logger";
 import type { BookingConfirmationData, BookingDoctorData, BookingSlotItem, ClinicBranch } from "../contracts/bookingContracts";
@@ -168,6 +169,8 @@ export interface WaitlistSubmissionParams {
 	selectedBranch: ClinicBranch;
 	referenceNumber: string;
 	hasAgreedToPrivacy: boolean;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | number | undefined;
 }
 
 export async function submitWaitlistRequest(params: WaitlistSubmissionParams): Promise<BookingConfirmationData> {
@@ -183,9 +186,13 @@ export async function submitWaitlistRequest(params: WaitlistSubmissionParams): P
 		selectedBranch,
 		referenceNumber,
 		hasAgreedToPrivacy,
+		clinicTimezone,
+		referenceDate,
 	} = params;
 
-	const dateStr = selectedDate || new Date().toISOString().slice(0, 10);
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const dateStr = selectedDate || getClinicTodayYmd(resolvedTz, referenceDate);
 	const finalConfirmation: BookingConfirmationData = {
 		referenceNumber,
 		branch: selectedBranch,

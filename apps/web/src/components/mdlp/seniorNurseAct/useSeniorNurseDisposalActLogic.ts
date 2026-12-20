@@ -4,7 +4,9 @@ import {
 	generateSeniorNurseDisposalActHtml,
 	rublesToKopecks,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useEffect, useMemo, useState } from "react";
+import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
 import {
 	type DeductionLineItem,
@@ -23,12 +25,19 @@ export function useSeniorNurseDisposalActLogic(props: SeniorNurseDisposalActModa
 		initialPaperJournalAcknowledged = true, backgroundMode = false, autoApproveOnMount = false,
 	} = props;
 
-	const now = new Date();
-	const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+	const storeTz = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const clinicTz =
+		typeof storeTz === "string" && isValidIanaTimeZone(storeTz.trim())
+			? storeTz.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
+	const todayIso = getClinicTodayYmd(clinicTz);
+	const dateStr = todayIso.replace(/-/g, "");
 	const [actNumber, setActNumber] = useState<string>(
 		() => `АКТ-ВЫБЫТИЕ-${dateStr}-001`,
 	);
-	const [actDate, setActDate] = useState<string>(() => now.toISOString().slice(0, 10));
+	const [actDate, setActDate] = useState<string>(() => todayIso);
 	const [approverRole, setApproverRole] = useState<
 		"doctor" | "senior_nurse" | "administrator" | "authorized_staff"
 	>(initialApproverRole);

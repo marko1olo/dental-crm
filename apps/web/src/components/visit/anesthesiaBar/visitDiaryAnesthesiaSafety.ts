@@ -1,4 +1,5 @@
 import type { DiaryState } from "../../../lib/protocols/protocolTypes";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export interface PatientAnesthesiaSafetyFlags {
 	hasLidocaineAllergy: boolean;
@@ -14,15 +15,16 @@ export function extractPatientAnesthesiaProfile(
 	activePatient: unknown,
 	diary: Partial<DiaryState> | Record<string, unknown>,
 ): PatientAnesthesiaSafetyFlags {
-	const p = (
-		activePatient && typeof activePatient === "object" ? activePatient : {}
-	) as Record<string, unknown>;
-	const clinical = (p.clinicalSafetyProfile || {}) as Record<string, unknown>;
-	const admin = (p.administrativeProfile || {}) as Record<string, unknown>;
-	const adminClinical = (admin.clinicalSafetyProfile || {}) as Record<
-		string,
-		unknown
-	>;
+	const p: Record<string, unknown> = isPlainRecord(activePatient) ? activePatient : {};
+	const clinical: Record<string, unknown> = isPlainRecord(p.clinicalSafetyProfile)
+		? p.clinicalSafetyProfile
+		: {};
+	const admin: Record<string, unknown> = isPlainRecord(p.administrativeProfile)
+		? p.administrativeProfile
+		: {};
+	const adminClinical: Record<string, unknown> = isPlainRecord(admin.clinicalSafetyProfile)
+		? admin.clinicalSafetyProfile
+		: {};
 
 	const checkText = (needle: string): boolean => {
 		const n = needle.toLowerCase();
@@ -83,7 +85,7 @@ export function extractPatientAnesthesiaProfile(
 		typeof p.weightKg === "number" && p.weightKg > 0
 			? p.weightKg
 			: typeof admin.weightKg === "number" && admin.weightKg > 0
-				? (admin.weightKg as number)
+				? admin.weightKg
 				: 70;
 
 	return {

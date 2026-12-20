@@ -7,7 +7,7 @@
 import { CheckCircle2, Share2, ShieldAlert, SlidersHorizontal } from "lucide-react";
 import React, { useId, useState } from "react";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
-import { DenteButton } from "../ui";
+import { DenteButton, copyToClinicClipboard } from "../ui";
 import { AnesthesiaStudioModal } from "./AnesthesiaStudioModal";
 import {
 	type AnestheticDrugId,
@@ -226,11 +226,11 @@ export function ChairsideAnesthesiaQuickBar(props: ChairsideAnesthesiaQuickBarPr
 			carpulesCount,
 			targetArea: props.targetToothNumberFdi ? `зуб ${props.targetToothNumberFdi}` : "область вмешательства",
 		});
-		try {
-			await navigator.clipboard.writeText(memo);
+		const ok = await copyToClinicClipboard(memo);
+		if (ok) {
 			triggerToast("Памятка скопирована в буфер");
-		} catch {
-			triggerToast("Памятка сформирована");
+		} else {
+			triggerToast("Не удалось скопировать памятку в буфер");
 		}
 	};
 

@@ -15,6 +15,7 @@ import {
 	kopecksToNumericString,
 	calculatePercentDiscountKopecks,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 
 export {
 	generateLuhn16Certificate,
@@ -249,11 +250,19 @@ export interface GiftCertificateRedemptionResult {
 	readonly success: boolean; readonly certificateId: string; readonly serialNumber: string; readonly previousBalanceKop: number; readonly redeemedAmountKop: number; readonly newBalanceKop: number; readonly coveredInvoiceAmountKop: number; readonly remainingInvoiceAmountKop: number; readonly newStatus: "active" | "depleted" | "expired" | "cancelled"; readonly errorMessageRu?: string;
 }
 
-export function redeemGiftCertificate(certificate: GiftCertificate, invoiceAmountKop: number, currentDateIso: string = new Date().toISOString().slice(0, 10)): GiftCertificateRedemptionResult {
+export function redeemGiftCertificate(
+	certificate: GiftCertificate,
+	invoiceAmountKop: number,
+	currentDateIso?: string | undefined,
+	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
+	now: Date = new Date(),
+): GiftCertificateRedemptionResult {
+	const resolvedTz = isValidIanaTimeZone(clinicTimezone) ? clinicTimezone : DEFAULT_CLINIC_TIMEZONE;
+	const effectiveDateIso = currentDateIso ?? getClinicTodayYmd(resolvedTz, now);
 	if (!validateGiftCertificateSerial(certificate.serialNumber)) return { success: false, certificateId: certificate.id, serialNumber: certificate.serialNumber, previousBalanceKop: certificate.currentBalanceKop, redeemedAmountKop: 0, newBalanceKop: certificate.currentBalanceKop, coveredInvoiceAmountKop: 0, remainingInvoiceAmountKop: invoiceAmountKop, newStatus: certificate.status, errorMessageRu: "Недействительный номер сертификата (ошибка контрольной суммы)" };
 	if (certificate.status === "depleted") return { success: false, certificateId: certificate.id, serialNumber: certificate.serialNumber, previousBalanceKop: 0, redeemedAmountKop: 0, newBalanceKop: 0, coveredInvoiceAmountKop: 0, remainingInvoiceAmountKop: invoiceAmountKop, newStatus: "depleted", errorMessageRu: "Баланс сертификата полностью исчерпан" };
 	if (certificate.status === "cancelled") return { success: false, certificateId: certificate.id, serialNumber: certificate.serialNumber, previousBalanceKop: certificate.currentBalanceKop, redeemedAmountKop: 0, newBalanceKop: certificate.currentBalanceKop, coveredInvoiceAmountKop: 0, remainingInvoiceAmountKop: invoiceAmountKop, newStatus: "cancelled", errorMessageRu: "Сертификат аннулирован администрацией клиники" };
-	if (currentDateIso > certificate.expiresAtIso) return { success: false, certificateId: certificate.id, serialNumber: certificate.serialNumber, previousBalanceKop: certificate.currentBalanceKop, redeemedAmountKop: 0, newBalanceKop: certificate.currentBalanceKop, coveredInvoiceAmountKop: 0, remainingInvoiceAmountKop: invoiceAmountKop, newStatus: "expired", errorMessageRu: `Срок действия сертификата истек ${certificate.expiresAtIso}` };
+	if (effectiveDateIso > certificate.expiresAtIso) return { success: false, certificateId: certificate.id, serialNumber: certificate.serialNumber, previousBalanceKop: certificate.currentBalanceKop, redeemedAmountKop: 0, newBalanceKop: certificate.currentBalanceKop, coveredInvoiceAmountKop: 0, remainingInvoiceAmountKop: invoiceAmountKop, newStatus: "expired", errorMessageRu: `Срок действия сертификата истек ${certificate.expiresAtIso}` };
 	const redeemedAmountKop = Math.min(certificate.currentBalanceKop, Math.max(0, invoiceAmountKop));
 	const newBalanceKop = certificate.currentBalanceKop - redeemedAmountKop;
 	return { success: true, certificateId: certificate.id, serialNumber: certificate.serialNumber, previousBalanceKop: certificate.currentBalanceKop, redeemedAmountKop, newBalanceKop, coveredInvoiceAmountKop: redeemedAmountKop, remainingInvoiceAmountKop: Math.max(0, invoiceAmountKop - redeemedAmountKop), newStatus: newBalanceKop === 0 ? "depleted" : "active" };

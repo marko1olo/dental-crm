@@ -1,4 +1,5 @@
 import { Calendar } from "lucide-react";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type React from "react";
 import { useMemo } from "react";
 import { DenteButton } from "../ui/DenteButton";
@@ -8,6 +9,8 @@ export interface BookingDaysRibbonProps {
 	readonly onSelectDate: (dateStr: string) => void;
 	readonly showFullMonthCalendar: boolean;
 	readonly onToggleMonthCalendar: () => void;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 const RU_WEEKDAYS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
@@ -16,12 +19,19 @@ const RU_MONTHS = [
 	"июл", "авг", "сен", "окт", "ноя", "дек",
 ];
 
-const formatToYmd = (d: Date) => {
-	const year = d.getFullYear();
-	const month = String(d.getMonth() + 1).padStart(2, "0");
-	const day = String(d.getDate()).padStart(2, "0");
-	return `${year}-${month}-${day}`;
-};
+function shiftYmd(baseYmd: string, deltaDays: number): { ymd: string; dayNumber: number; weekday: number; monthIdx: number } {
+	const [y = 1970, m = 1, d = 1] = baseYmd.split("-").map(Number);
+	const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+	const yy = dt.getUTCFullYear();
+	const mm = dt.getUTCMonth();
+	const dd = dt.getUTCDate();
+	return {
+		ymd: `${yy}-${String(mm + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`,
+		dayNumber: dd,
+		weekday: dt.getUTCDay(),
+		monthIdx: mm,
+	};
+}
 
 export interface RibbonDayItem {
 	dateStr: string;
@@ -32,44 +42,49 @@ export interface RibbonDayItem {
 	isSelected: boolean;
 }
 
+export function buildBookingRibbonDays(
+	selectedDate: string,
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): RibbonDayItem[] {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const todayStr = getClinicTodayYmd(resolvedTz, referenceDate);
+	const tomorrowStr = shiftYmd(todayStr, 1).ymd;
+
+	const result: RibbonDayItem[] = [];
+	for (let i = 0; i < 14; i++) {
+		const shifted = shiftYmd(todayStr, i);
+		const isToday = shifted.ymd === todayStr;
+		const isTomorrow = shifted.ymd === tomorrowStr;
+		result.push({
+			dateStr: shifted.ymd,
+			dayNumber: shifted.dayNumber,
+			weekdayTitle: isToday
+				? "Сегодня"
+				: isTomorrow
+					? "Завтра"
+					: RU_WEEKDAYS[shifted.weekday] || "",
+			monthTitle: RU_MONTHS[shifted.monthIdx] || "",
+			isToday,
+			isSelected: shifted.ymd === selectedDate,
+		});
+	}
+	return result;
+}
+
 export const BookingDaysRibbon: React.FC<BookingDaysRibbonProps> = ({
 	selectedDate,
 	onSelectDate,
 	showFullMonthCalendar,
 	onToggleMonthCalendar,
+	clinicTimezone,
+	referenceDate,
 }) => {
-	const ribbonDays = useMemo(() => {
-		const result: RibbonDayItem[] = [];
-		const today = new Date();
-		today.setHours(0, 0, 0, 0);
-		const todayStr = formatToYmd(today);
-
-		const tomorrow = new Date(today);
-		tomorrow.setDate(today.getDate() + 1);
-		const tomorrowStr = formatToYmd(tomorrow);
-
-		for (let i = 0; i < 14; i++) {
-			const d = new Date(today);
-			d.setDate(today.getDate() + i);
-			const dStr = formatToYmd(d);
-			const isToday = dStr === todayStr;
-			const isTomorrow = dStr === tomorrowStr;
-
-			result.push({
-				dateStr: dStr,
-				dayNumber: d.getDate(),
-				weekdayTitle: isToday
-					? "Сегодня"
-					: isTomorrow
-						? "Завтра"
-						: RU_WEEKDAYS[d.getDay()] || "",
-				monthTitle: RU_MONTHS[d.getMonth()] || "",
-				isToday,
-				isSelected: dStr === selectedDate,
-			});
-		}
-		return result;
-	}, [selectedDate]);
+	const ribbonDays = useMemo(
+		() => buildBookingRibbonDays(selectedDate, clinicTimezone, referenceDate),
+		[selectedDate, clinicTimezone, referenceDate],
+	);
 
 	return (
 		<div className="dbw-ribbon-section">

@@ -1,5 +1,7 @@
 import { useCallback } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import type { MedicalRecordData } from "../types/recordDataTypes";
 import {
 	generateMedicalRecordPrintHtml,
@@ -69,15 +71,15 @@ export function useRecordExports({ formData, effectiveIsDraft, setCopiedToast }:
 	}, [formData]);
 
 	const handleCopyText = useCallback(() => {
-		navigator.clipboard
-			.writeText(generateMedicalRecordPlainText(formData))
-			.then(() => {
-				setCopiedToast(true);
-				setTimeout(() => setCopiedToast(false), 2500);
-			})
-			.catch((error) => {
-				clientLogger.warn("EMR plain text clipboard copy failed", error);
-			});
+		void copyToClinicClipboard(generateMedicalRecordPlainText(formData)).then((ok) => {
+			if (!ok) {
+				clientLogger.warn("EMR plain text clipboard copy failed");
+				showToast("Не удалось скопировать текст медицинской карты в буфер обмена", "error", 3500);
+				return;
+			}
+			setCopiedToast(true);
+			setTimeout(() => setCopiedToast(false), 2500);
+		});
 	}, [formData, setCopiedToast]);
 
 	return { handlePrint, handleExportXml, handleExportJson, handleCopyText };

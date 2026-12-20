@@ -1,6 +1,6 @@
 import { Copy, Download } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, copyToClinicClipboard } from "../../ui";
 import { showToast } from "../../GlobalToast.js";
 
 export interface SeniorNurseDisposalActMoreMenuProps {
@@ -15,10 +15,13 @@ export const SeniorNurseDisposalActMoreMenu: React.FC<SeniorNurseDisposalActMore
 	onCloseMenu,
 }) => {
 	const handleCopy = () => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(actNumber);
-			showToast(`Номер акта ${actNumber} скопирован`, "success");
-		}
+		void copyToClinicClipboard(actNumber).then((ok) => {
+			if (ok) {
+				showToast(`Номер акта ${actNumber} скопирован`, "success");
+			} else {
+				showToast("Не удалось скопировать номер акта", "warning");
+			}
+		});
 	};
 
 	return (

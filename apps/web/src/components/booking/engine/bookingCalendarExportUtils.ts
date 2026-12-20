@@ -1,11 +1,17 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	formatGoogleDate,
 	formatIcsDate,
 	formatYandexDate,
 } from "../../../utils/formatters";
 
-export function generateBookingReference(): string {
-	const currentYear = new Date().getFullYear();
+export function generateBookingReference(
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): string {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const currentYear = getClinicTodayYmd(resolvedTz, referenceDate).slice(0, 4);
 	let rand4 = 1000 + (Date.now() % 9000);
 	if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
 		const ubuf = new Uint32Array(1);

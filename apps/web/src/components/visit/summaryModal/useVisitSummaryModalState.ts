@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import { rublesToKopecks, type Appointment } from "@dental/shared";
+import { rublesToKopecks, shiftCalendarDay, type Appointment } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicDayBoundsUtc, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type { VisitDiaryEntry043, FdiToothRecord, ToothSurface } from "../../emr";
 import type { PaymentMethodTab } from "../../cashbox/cashRegisterSplitsData.js";
 import { useVisitCompletion, assembleVisitStoreCompletedServices } from "../useVisitCompletion";
@@ -282,9 +283,10 @@ export function useVisitSummaryModalState(
 			onClose();
 			onScheduleNextVisit();
 		} else {
-			const d = new Date();
-			d.setDate(d.getDate() + 5);
-			d.setHours(10, 0, 0, 0);
+			const tzRaw = appLogic?.dashboard?.clinicSettings?.profile?.timezone;
+			const tz = typeof tzRaw === "string" && isValidIanaTimeZone(tzRaw.trim()) ? tzRaw.trim() : DEFAULT_CLINIC_TIMEZONE;
+			const targetDateYmd = shiftCalendarDay(getClinicTodayYmd(tz), 5);
+			const d = new Date(getClinicDayBoundsUtc(targetDateYmd, tz).startUtc.getTime() + 10 * 3_600_000);
 			const draft: Appointment = {
 				id: `new-stage-${Date.now()}`,
 				organizationId: appLogic?.dashboard?.activeVisit?.organizationId || "org-1",

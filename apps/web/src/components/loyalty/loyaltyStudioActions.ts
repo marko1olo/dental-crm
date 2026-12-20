@@ -6,6 +6,7 @@
 import { generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import {
 	validateGiftCertificateSerial,
@@ -473,7 +474,10 @@ export async function actionVerifyCertificate(params: {
 					setVerifiedCertificate(null);
 					return;
 				}
-				const redeemRes = redeemGiftCertificate(cert, currentInvoiceAmountKop);
+				const storeState = useAppStore.getState();
+				const clinicTimezone =
+					storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+				const redeemRes = redeemGiftCertificate(cert, currentInvoiceAmountKop, undefined, clinicTimezone);
 				const coveredMsg =
 					redeemRes.coveredInvoiceAmountKop > 0
 						? `, к зачёту: ${formatKopecksToRubles(redeemRes.coveredInvoiceAmountKop)}`

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { showToast } from "../../GlobalToast.js";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { logger } from "../../../utils/logger.js";
 import {
 	generateWaveformBars,
@@ -115,17 +117,22 @@ export function useCallAudioPlayerState(
 		}
 	};
 
-	const handleCopyTranscript = () => {
+	const handleCopyTranscript = async () => {
 		const fullText = transcriptUtterances
 			.map(
 				(u) =>
 					`[${u.startTimeSeconds}s] ${u.speaker === "operator" ? "Оператор" : "Пациент"}: ${u.text}`,
 			)
 			.join("\n");
-		navigator.clipboard?.writeText(fullText).then(() => {
+		const copied = await copyToClinicClipboard(fullText);
+		if (copied) {
 			setCopiedTranscript(true);
+			showToast("Расшифровка звонка скопирована", "success");
 			setTimeout(() => setCopiedTranscript(false), 2000);
-		});
+		} else {
+			setCopiedTranscript(false);
+			showToast("Не удалось скопировать расшифровку в буфер обмена", "warning");
+		}
 	};
 
 	const progressPct = audioDuration > 0 ? (currentTime / audioDuration) * 100 : 0;

@@ -66,7 +66,7 @@ export interface FastPrintPatientMemoParams {
 export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams): string {
 	const patientName = params.activePatient?.fullName || params.activePatient?.name || "Пациент";
 	const doctorName = params.activeDoctor?.fullName || params.activeDoctor?.name || "Лечащий врач";
-	const phone = params.emergencyPhone || "+7 (495) 000-00-00";
+	const phone = params.emergencyPhone?.trim() || "";
 
 	let memoTitle = "Памятка пациенту после стоматологического лечения";
 	let memoPoints: string[] = [];
@@ -128,7 +128,7 @@ export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams
 	</ol>
 	<div class="footer">
 		<div>Лечащий врач: <strong>${doctorName}</strong></div>
-		<div>Экстренная связь: <strong>${phone}</strong></div>
+		${phone ? `<div>Экстренная связь: <strong>${phone}</strong></div>` : ""}
 	</div>
 </body>
 </html>`;

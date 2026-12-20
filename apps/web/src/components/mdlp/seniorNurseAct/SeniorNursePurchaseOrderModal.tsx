@@ -1,6 +1,7 @@
 import { Check, Copy, Printer } from "lucide-react";
 import React, { useState } from "react";
-import { DenteButton, ResponsiveModalSurface } from "../../ui";
+import { DenteButton, ResponsiveModalSurface, copyToClinicClipboard } from "../../ui";
+import { showToast } from "../../GlobalToast.js";
 import { formatSupplierPurchaseOrderTextRu, type SupplierPurchaseOrderView } from "../../inventory/inventoryMath.js";
 import { SeniorNursePoTable } from "./SeniorNursePoTable.js";
 
@@ -19,11 +20,14 @@ export const SeniorNursePurchaseOrderModal: React.FC<SeniorNursePurchaseOrderMod
 
 	const handleCopyPoText = () => {
 		const text = formatSupplierPurchaseOrderTextRu(po);
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(text);
-		}
-		setCopiedPo(true);
-		setTimeout(() => setCopiedPo(false), 2500);
+		void copyToClinicClipboard(text).then((ok) => {
+			if (ok) {
+				setCopiedPo(true);
+				setTimeout(() => setCopiedPo(false), 2500);
+			} else {
+				showToast("Не удалось скопировать заказ поставщику", "warning");
+			}
+		});
 	};
 
 	const handlePrintPo = () => {

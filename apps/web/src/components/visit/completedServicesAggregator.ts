@@ -7,6 +7,7 @@
  */
 
 import { money } from "../../utils/financeUtils";
+import { isPlainRecord } from "../../utils/typeGuards";
 import {
 	parseRubAmount,
 	roundToKopecks,
@@ -332,8 +333,8 @@ export function filterServiceCatalog(
 	const results: FilteredCatalogService[] = [];
 
 	for (const item of catalog) {
-		if (!item || typeof item !== "object") continue;
-		const catItem = item as Record<string, unknown>;
+		if (!isPlainRecord(item)) continue;
+		const catItem = item;
 		if (catItem.active === false) continue;
 
 		const code = typeof catItem.code === "string" ? catItem.code.trim() : "";

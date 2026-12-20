@@ -8,6 +8,7 @@
 
 import { formatRuDateShort } from "../../../../utils/dateUtils";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
 import type { A4DocumentMedicalCardData } from "@dental/shared";
 import type {
 	FastPrintPatientContext,
@@ -90,41 +91,42 @@ export function printHtmlViaIframe(htmlContent: string, documentTitle = "Печ�
 }
 
 export function extractClinicRequisites(dashboard: FastPrintDashboardContext | null | undefined): FastPrintClinicRequisites {
-	const clinicSettings = dashboard?.clinicSettings as Record<string, unknown> | undefined;
-	const profile = (clinicSettings?.profile || {}) as Record<string, unknown>;
-	const organization = dashboard?.organization as Record<string, unknown> | undefined;
+	const dashboardRec = isPlainRecord(dashboard) ? dashboard : undefined;
+	const clinicSettings = isPlainRecord(dashboardRec?.clinicSettings) ? dashboardRec.clinicSettings : undefined;
+	const profile = isPlainRecord(clinicSettings?.profile) ? clinicSettings.profile : undefined;
+	const organization = isPlainRecord(dashboardRec?.organization) ? dashboardRec.organization : undefined;
 
 	const clinicName =
-		(organization?.name as string | undefined) ||
-		(dashboard?.organizationName as string | undefined) ||
-		(clinicSettings?.clinicName as string | undefined) ||
-		(profile?.brandName as string | undefined) ||
+		readOptionalStringProp(organization, "name") ||
+		readOptionalStringProp(dashboardRec, "organizationName") ||
+		readOptionalStringProp(clinicSettings, "clinicName") ||
+		readOptionalStringProp(profile, "brandName") ||
 		"Стоматологическая клиника";
 	const clinicAddress =
-		(organization?.address as string | undefined) ||
-		(clinicSettings?.address as string | undefined) ||
-		(profile?.address as string | undefined) ||
+		readOptionalStringProp(organization, "address") ||
+		readOptionalStringProp(clinicSettings, "address") ||
+		readOptionalStringProp(profile, "address") ||
 		"—";
 	const clinicPhone =
-		(organization?.phone as string | undefined) ||
-		(clinicSettings?.phone as string | undefined) ||
-		(profile?.phone as string | undefined) ||
+		readOptionalStringProp(organization, "phone") ||
+		readOptionalStringProp(clinicSettings, "phone") ||
+		readOptionalStringProp(profile, "phone") ||
 		"—";
 	const clinicOgrn =
-		(organization?.ogrn as string | undefined) ||
-		(clinicSettings?.ogrn as string | undefined) ||
-		(profile?.ogrn as string | undefined) ||
+		readOptionalStringProp(organization, "ogrn") ||
+		readOptionalStringProp(clinicSettings, "ogrn") ||
+		readOptionalStringProp(profile, "ogrn") ||
 		"—";
 	const clinicInn =
-		(organization?.inn as string | undefined) ||
-		(clinicSettings?.inn as string | undefined) ||
-		(profile?.inn as string | undefined) ||
+		readOptionalStringProp(organization, "inn") ||
+		readOptionalStringProp(clinicSettings, "inn") ||
+		readOptionalStringProp(profile, "inn") ||
 		"—";
 	const license =
-		(organization?.licenseNumber as string | undefined) ||
-		(organization?.license as string | undefined) ||
-		(clinicSettings?.licenseNumber as string | undefined) ||
-		(profile?.medicalLicenseNumber as string | undefined) ||
+		readOptionalStringProp(organization, "licenseNumber") ||
+		readOptionalStringProp(organization, "license") ||
+		readOptionalStringProp(clinicSettings, "licenseNumber") ||
+		readOptionalStringProp(profile, "medicalLicenseNumber") ||
 		"—";
 
 	return {

@@ -23,6 +23,12 @@ import { PrescriptionModal } from "../../../prescriptions/PrescriptionModal";
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
 import { useVisitStore } from "../../../../store/visit";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { showToast } from "../../../GlobalToast";
 import type {
 	VisitModalPatientEntity,
@@ -140,6 +146,11 @@ export interface ClinicalSupportModalsProps {
 	readonly appendToEMKField: (field: string, text: string) => void;
 }
 
+function resolveClinicTimeZone(profile: Record<string, unknown> | undefined): string {
+	const candidate = readOptionalStringProp(profile, "timezone");
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
+
 export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 	effectiveActiveModal,
 	isEmergencyModalOpen,
@@ -164,6 +175,17 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 	setToothState,
 	appendToEMKField,
 }) => {
+	const toRec = (val: unknown): Record<string, unknown> | undefined =>
+		isPlainRecord(val) ? val : undefined;
+	const dashboardRec = toRec(dashboard);
+	const clinicSettingsRec = toRec(dashboardRec?.clinicSettings);
+	const clinicProfileRec = toRec(clinicSettingsRec?.profile);
+	const organizationRec = toRec(dashboardRec?.organization);
+	const activeVisitRec = toRec(dashboardRec?.activeVisit);
+	const activeApptRec = toRec(activeAppointment);
+	const activePatientRec = toRec(activePatient);
+	const clinicTimezone = resolveClinicTimeZone(clinicProfileRec);
+
 	return (
 		<>
 			{/* Emergency Rescue монтируется централизованно в ModalOrchestrator (Single-Door, Depth = 1) */}
@@ -171,36 +193,31 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 			{/* Warranty Passport Modal (Мандаты 8e, 8k — Авто-заполнение из выполненных услуг визита и 0 ₽ переделка) */}
 			{(effectiveActiveModal === "warranty_passport" || isWarrantyModalOpen) && (() => {
 				const fromStore = useVisitStore.getState().completedServices || [];
-				const rawAppt = activeAppointment as Record<string, unknown> | null | undefined;
-				const rawActiveVisit = (dashboard as Record<string, unknown> | null | undefined)?.activeVisit as Record<string, unknown> | null | undefined;
 				const fromAppt =
-					rawAppt?.completedServices ||
-					rawAppt?.services ||
-					rawActiveVisit?.completedServices ||
+					activeApptRec?.completedServices ||
+					activeApptRec?.services ||
+					activeVisitRec?.completedServices ||
 					[];
 				const sourceList = fromStore.length > 0 ? fromStore : fromAppt;
+				const todayInClinicTz = formatDateIsoInTimeZone(new Date(), clinicTimezone);
 				const completedStagesForWarranty: CompletedTreatmentStage[] = Array.isArray(sourceList)
-					? sourceList.map((rawService: unknown, idx: number) => {
-							const s =
-								typeof rawService === "object" && rawService !== null
-									? (rawService as Record<string, unknown>)
-									: {};
+					? sourceList.filter(isPlainRecord).map((s, idx: number) => {
 							const title =
-								(typeof s.name === "string" && s.name) ||
-								(typeof s.title === "string" && s.title) ||
-								(typeof s.serviceTitle === "string" && s.serviceTitle) ||
-								(typeof s.serviceName === "string" && s.serviceName) ||
+								readOptionalStringProp(s, "name") ||
+								readOptionalStringProp(s, "title") ||
+								readOptionalStringProp(s, "serviceTitle") ||
+								readOptionalStringProp(s, "serviceName") ||
 								"Стоматологическая услуга";
 							const tooth = s.tooth ?? s.toothNumber ?? s.toothCode;
 							const code = s.code ?? s.code804n ?? s.serviceCode;
-							const rawDate = typeof s.date === "string" ? s.date : undefined;
+							const rawDate = readOptionalStringProp(s, "date");
 							return {
 								stageNumber: idx + 1,
 								stageTitle: title,
 								serviceTitle: title,
 								toothNumber: tooth !== undefined && tooth !== null ? String(tooth) : undefined,
 								serviceCode804n: code !== undefined && code !== null ? String(code) : undefined,
-								performedAt: rawDate || new Date().toISOString().slice(0, 10),
+								performedAt: rawDate || todayInClinicTz,
 							};
 						})
 					: [];
@@ -234,8 +251,8 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 						doctorName={activeDoctor?.fullName || activeDoctor?.name || "Лечащий врач"}
 						doctorId={activeDoctor?.id}
 						clinicName={
-							((dashboard as Record<string, unknown> | null | undefined)?.clinicSettings as { profile?: { brandName?: string } } | undefined)?.profile?.brandName ||
-							(dashboard?.organization as { name?: string } | undefined)?.name ||
+							readOptionalStringProp(clinicProfileRec, "brandName") ||
+							readOptionalStringProp(organizationRec, "name") ||
 							"ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"
 						}
 						initialDiagnosis={
@@ -302,7 +319,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 						useUiSurfaceStore.getState().closePrimaryModal("informed_consent");
 					}}
 					patientId={activePatient?.id || undefined}
-					visitId={activeAppointment?.id || ((dashboard as Record<string, unknown> | null | undefined)?.activeVisit as { id?: string } | undefined)?.id || undefined}
+					visitId={activeAppointment?.id || readOptionalStringProp(activeVisitRec, "id") || undefined}
 					patient={
 						activePatient
 							? {
@@ -310,22 +327,25 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 									fullName: activePatient.fullName || activePatient.name || "Пациент",
 									birthDate: (typeof activePatient.birthDate === "string" ? activePatient.birthDate : undefined) || undefined,
 									phone: activePatient.phone || undefined,
-									passport: ((activePatient as Record<string, unknown>).passport as string | undefined) || undefined,
-									snils: ((activePatient as Record<string, unknown>).snils as string | undefined) || undefined,
+									passport: readOptionalStringProp(activePatientRec, "passport") || undefined,
+									snils: readOptionalStringProp(activePatientRec, "snils") || undefined,
 									address: activePatient.address || undefined,
-									cardNumber: (typeof activePatient.cardNumber === "string" ? activePatient.cardNumber : undefined) || ((activePatient as Record<string, unknown>).medCardNumber as string | undefined) || activePatient.id,
+									cardNumber:
+										(typeof activePatient.cardNumber === "string" ? activePatient.cardNumber : undefined) ||
+										readOptionalStringProp(activePatientRec, "medCardNumber") ||
+										activePatient.id,
 								}
 							: undefined
 					}
 					doctorName={(activeDoctor?.fullName || activeDoctor?.name) || undefined}
 					clinicName={
-						((dashboard as Record<string, unknown> | null | undefined)?.clinicSettings as { profile?: { brandName?: string } } | undefined)?.profile?.brandName ||
-						(dashboard?.organization as { name?: string } | undefined)?.name ||
+						readOptionalStringProp(clinicProfileRec, "brandName") ||
+						readOptionalStringProp(organizationRec, "name") ||
 						"ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"
 					}
 					licenseNumber={
-						((dashboard as Record<string, unknown> | null | undefined)?.clinicSettings as { profile?: { medicalLicenseNumber?: string } } | undefined)?.profile?.medicalLicenseNumber ||
-						(dashboard?.organization as { licenseNumber?: string } | undefined)?.licenseNumber ||
+						readOptionalStringProp(clinicProfileRec, "medicalLicenseNumber") ||
+						readOptionalStringProp(organizationRec, "licenseNumber") ||
 						"ЛО41-01137-77/00368421"
 					}
 					diagnosisIcd={
@@ -372,7 +392,10 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 									name: activePatient.name || undefined,
 									birthDate: (typeof activePatient.birthDate === "string" ? activePatient.birthDate : undefined) || undefined,
 									cardNumber: (typeof activePatient.cardNumber === "string" ? activePatient.cardNumber : undefined),
-									medicalCardNumber: ((activePatient as Record<string, unknown>).medicalCardNumber as string | undefined) || ((activePatient as Record<string, unknown>).medCardNumber as string | undefined) || undefined,
+									medicalCardNumber:
+										readOptionalStringProp(activePatientRec, "medicalCardNumber") ||
+										readOptionalStringProp(activePatientRec, "medCardNumber") ||
+										undefined,
 									allergies: activePatient.allergies || undefined,
 									chronicDiseases: activePatient.chronicDiseases || undefined,
 								}
@@ -383,23 +406,23 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 					doctorName={(activeDoctor?.fullName || activeDoctor?.name) || "Врач-стоматолог"}
 					doctorSpecialty={activeDoctor?.specialty || "Врач-стоматолог"}
 					clinicName={
-						((dashboard as Record<string, unknown> | null | undefined)?.clinicSettings as { profile?: { brandName?: string } } | undefined)?.profile?.brandName ||
-						(dashboard?.organization as { name?: string } | undefined)?.name ||
+						readOptionalStringProp(clinicProfileRec, "brandName") ||
+						readOptionalStringProp(organizationRec, "name") ||
 						"Медицинская организация"
 					}
 					clinicAddress={
-						((dashboard as Record<string, unknown> | null | undefined)?.clinicSettings as { profile?: { address?: string } } | undefined)?.profile?.address ||
-						(dashboard?.organization as { address?: string } | undefined)?.address ||
+						readOptionalStringProp(clinicProfileRec, "address") ||
+						readOptionalStringProp(organizationRec, "address") ||
 						""
 					}
 					clinicPhone={
-						((dashboard as Record<string, unknown> | null | undefined)?.clinicSettings as { profile?: { phone?: string } } | undefined)?.profile?.phone ||
-						(dashboard?.organization as { phone?: string } | undefined)?.phone ||
+						readOptionalStringProp(clinicProfileRec, "phone") ||
+						readOptionalStringProp(organizationRec, "phone") ||
 						""
 					}
 					clinicOgrn={
-						((dashboard as Record<string, unknown> | null | undefined)?.clinicSettings as { profile?: { ogrn?: string } } | undefined)?.profile?.ogrn ||
-						(dashboard?.organization as { ogrn?: string } | undefined)?.ogrn ||
+						readOptionalStringProp(clinicProfileRec, "ogrn") ||
+						readOptionalStringProp(organizationRec, "ogrn") ||
 						""
 					}
 					diary={{

@@ -13,6 +13,7 @@ import {
 	createFamilyGroupApi,
 } from "../../services/patientsApi";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import {
 	calculateTierProgression,
 	calculateLoyaltyRedemption,
@@ -320,19 +321,14 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	});
 
 	const handleCopyReferralLink = () => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard
-				.writeText(patientReferralLink)
-				.then(() => {
-					showToast("Реферальная ссылка скопирована в буфер обмена", "success");
-				})
-				.catch((err) => {
-					clientLogger.warn("[LoyaltyStudioModal] Failed to copy referral link", err, { module: "useLoyaltyStudioState" });
-					showToast("Не удалось скопировать реферальную ссылку", "warning");
-				});
-			return;
-		}
-		showToast("Буфер обмена недоступен", "warning");
+		void copyToClinicClipboard(patientReferralLink).then((ok) => {
+			if (ok) {
+				showToast("Реферальная ссылка скопирована в буфер обмена", "success");
+			} else {
+				clientLogger.warn("[LoyaltyStudioModal] Failed to copy referral link", undefined, { module: "useLoyaltyStudioState" });
+				showToast("Не удалось скопировать реферальную ссылку", "warning");
+			}
+		});
 	};
 
 	const handleSendReferralInvite = async () => {

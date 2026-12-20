@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
-import { DenteButton, DenteSelect, ResponsiveModalSurface } from "../ui";
+import { DenteButton, DenteSelect, ResponsiveModalSurface, copyToClinicClipboard } from "../ui";
 import {
 	CARPULE_PRESETS,
 	CLINICAL_FAST_PRESETS,
@@ -104,7 +104,7 @@ export const AnesthesiaStudioModal: React.FC<AnesthesiaStudioModalProps> = ({
 	const [techniqueId, setTechniqueId] = useState<InjectionTechniqueId>("infiltration");
 	const [carpulesCount, setCarpulesCount] = useState<number>(1.0);
 	const [isAspirationNegative, setIsAspirationNegative] = useState<boolean>(true);
-	const [toastMsg, setToastMsg] = useState<string | null>(null);
+	const [toastState, setToastState] = useState<{ msg: string; tone: "info" | "warning" } | null>(null);
 
 	const isPediatric = patientAgeYears < 18 || (typeof patientWeightKg === "number" && patientWeightKg > 0 && patientWeightKg < 40);
 	const weight = resolveClinicalDefaultWeightKg(patientWeightKg, patientAgeYears, isPediatric);
@@ -129,10 +129,10 @@ export const AnesthesiaStudioModal: React.FC<AnesthesiaStudioModalProps> = ({
 
 	if (!isOpen) return null;
 
-	const showToast = (msg: string) => {
-		setToastMsg(msg);
+	const showToast = (msg: string, tone: "info" | "warning" = "info") => {
+		setToastState({ msg, tone });
 		if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-		toastTimerRef.current = setTimeout(() => setToastMsg(null), 2500);
+		toastTimerRef.current = setTimeout(() => setToastState(null), 2500);
 	};
 
 	const applyPreset = (preset: ClinicalFastPresetItem) => {
@@ -178,10 +178,12 @@ export const AnesthesiaStudioModal: React.FC<AnesthesiaStudioModalProps> = ({
 			patientName, doctorName, drugTradeName: drugName, carpulesCount,
 			targetArea: targetToothNumberFdi ? `зуб ${targetToothNumberFdi}` : "область вмешательства",
 		});
-		try {
-			await navigator.clipboard.writeText(memo);
+		const ok = await copyToClinicClipboard(memo);
+		if (ok) {
 			showToast("Памятка скопирована в буфер");
-		} catch { showToast("Памятка сформирована"); }
+		} else {
+			showToast("Не удалось скопировать памятку в буфер", "warning");
+		}
 	};
 
 	const openEmergency = () => {
@@ -494,10 +496,21 @@ export const AnesthesiaStudioModal: React.FC<AnesthesiaStudioModalProps> = ({
 					</p>
 				</div>
 
-				{toastMsg && (
-					<div className="px-4 py-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] text-xs font-semibold flex items-center gap-1.5" role="status">
-						<CheckCircle2 size={14} className="text-[var(--primary)] shrink-0" />
-						<span>{toastMsg}</span>
+				{toastState && (
+					<div
+						className={`px-4 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 ${
+							toastState.tone === "warning"
+								? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200"
+								: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink)]"
+						}`}
+						role="status"
+					>
+						{toastState.tone === "warning" ? (
+							<AlertTriangle size={14} className="text-amber-600 shrink-0" />
+						) : (
+							<CheckCircle2 size={14} className="text-[var(--primary)] shrink-0" />
+						)}
+						<span>{toastState.msg}</span>
 					</div>
 				)}
 			</div>

@@ -17,11 +17,19 @@ import {
 	Edit3,
 } from "lucide-react";
 import { DenteButton } from "../../../ui";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { MedicalRecordData, ClinicalVisitDiaryEntry } from "../../types/recordDataTypes";
 import { showToast } from "../../../GlobalToast";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { denteQueryClient } from "../../../../lib/queryClient";
 import { useCatalogQuery } from "../../../../lib/query/index";
+import { useAppStore } from "../../../../store/appStore";
 import { reviseDiaryEntryApi } from "../../../../services/emrApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { DiaryRevisionHistoryPanel } from "../../../../features/medlegal/chairside/DiaryRevisionHistoryPanel";
@@ -30,6 +38,7 @@ import { RecordNewDiaryInlineForm } from "./RecordNewDiaryInlineForm";
 export interface RecordDiariesTabProps {
 	readonly formData: MedicalRecordData;
 	readonly activeTooth?: number | string | null | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly onOpenProtocolGenerator?: (() => void) | undefined;
 	readonly onOpenInternalProtocolGenerator: (tooth?: string | number) => void;
 	readonly onAddDiary?: ((entry: ClinicalVisitDiaryEntry) => void) | undefined;
@@ -44,10 +53,18 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 	function RecordDiariesTab({
 		formData,
 		activeTooth,
+		clinicTimezone,
 		onOpenProtocolGenerator,
 		onOpenInternalProtocolGenerator,
 		onAddDiary,
 	}) {
+		const storeTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
+		const resolvedClinicTimezone = useMemo(() => {
+			const candidate = clinicTimezone ?? storeTimezone;
+			return typeof candidate === "string" && isValidIanaTimeZone(candidate)
+				? candidate
+				: DEFAULT_CLINIC_TIMEZONE;
+		}, [clinicTimezone, storeTimezone]);
 		const cardKey = formData.passport.medicalCardNumber || formData.passport.patientFullName || "common";
 		const draftStorageKey = `dente:record_diary_draft:${cardKey}`;
 		useCatalogQuery("anesthetics", {
@@ -78,7 +95,9 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 		const [editingDiaryIndex, setEditingDiaryIndex] = useState<number | null>(null);
 
+		const COPY_FEEDBACK_RESET_MS = 2000;
 		const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+		const copiedTimerRef = useRef<number | null>(null);
 
 		// Восстановление черновика при монтировании (Zero Keystroke Loss)
 		useEffect(() => {
@@ -86,16 +105,18 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 				if (typeof sessionStorage !== "undefined") {
 					const saved = sessionStorage.getItem(draftStorageKey);
 					if (saved) {
-						const parsed = JSON.parse(saved);
-						if (parsed.subjective) setSubjective(parsed.subjective);
-						if (parsed.objective) setObjective(parsed.objective);
-						if (parsed.diagnosisText) setDiagnosisText(parsed.diagnosisText);
-						if (parsed.icd10Code) setIcd10Code(parsed.icd10Code);
-						if (parsed.protocol) setProtocol(parsed.protocol);
-						if (parsed.anesthesia) setAnesthesia(parsed.anesthesia);
-						if (parsed.materials) setMaterials(parsed.materials);
-						if (parsed.selectedTooth) setSelectedTooth(parsed.selectedTooth);
-						setIsFormOpen(true);
+						const parsed: unknown = JSON.parse(saved);
+						if (isPlainRecord(parsed)) {
+							if (typeof parsed.subjective === "string" && parsed.subjective) setSubjective(parsed.subjective);
+							if (typeof parsed.objective === "string" && parsed.objective) setObjective(parsed.objective);
+							if (typeof parsed.diagnosisText === "string" && parsed.diagnosisText) setDiagnosisText(parsed.diagnosisText);
+							if (typeof parsed.icd10Code === "string" && parsed.icd10Code) setIcd10Code(parsed.icd10Code);
+							if (typeof parsed.protocol === "string" && parsed.protocol) setProtocol(parsed.protocol);
+							if (typeof parsed.anesthesia === "string" && parsed.anesthesia) setAnesthesia(parsed.anesthesia);
+							if (typeof parsed.materials === "string" && parsed.materials) setMaterials(parsed.materials);
+							if (typeof parsed.selectedTooth === "string" && parsed.selectedTooth) setSelectedTooth(parsed.selectedTooth);
+							setIsFormOpen(true);
+						}
 					}
 				}
 			} catch (error) {
@@ -132,6 +153,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		useEffect(() => {
 			return () => {
 				if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+				if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
 			};
 		}, []);
 
@@ -181,8 +203,8 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 				return;
 			}
 			const now = new Date();
-			const entryDate = now.toISOString().slice(0, 10);
-			const entryTime = now.toTimeString().slice(0, 5);
+			const entryDate = formatDateIsoInTimeZone(now, resolvedClinicTimezone);
+			const entryTime = formatInClinicTz(now, resolvedClinicTimezone, "HH:mm");
 
 			if (editingDiaryIndex !== null) {
 				const existing = formData.visitDiaries[editingDiaryIndex];
@@ -300,6 +322,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 			onAddDiary,
 			handleClearDraft,
 			defaultTooth,
+			resolvedClinicTimezone,
 		]);
 
 		const handleCopyDiaryText = useCallback((diary: ClinicalVisitDiaryEntry, idx: number) => {
@@ -311,15 +334,20 @@ A: ${diary.assessmentDiagnosisText} [${diary.assessmentIcd10Code}]
 P: ${diary.procedureProtocol}
 ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` : ""}${diary.appliedMaterials ? `Материалы: ${diary.appliedMaterials}\n` : ""}`;
 
-			if (typeof navigator !== "undefined" && navigator.clipboard) {
-				navigator.clipboard.writeText(text).then(() => {
-					setCopiedIndex(idx);
-					setTimeout(() => setCopiedIndex(null), 2000);
-				}).catch((error) => {
-					clientLogger.warn("Ошибка копирования в буфер обмена", error, { module: "RecordDiariesTab" });
+			void copyToClinicClipboard(text).then((ok) => {
+				if (!ok) {
 					showToast("Не удалось скопировать текст дневника в буфер обмена", "error", 3500);
-				});
-			}
+					return;
+				}
+				setCopiedIndex(idx);
+				if (copiedTimerRef.current !== null) {
+					window.clearTimeout(copiedTimerRef.current);
+				}
+				copiedTimerRef.current = window.setTimeout(() => {
+					copiedTimerRef.current = null;
+					setCopiedIndex(null);
+				}, COPY_FEEDBACK_RESET_MS);
+			});
 		}, []);
 
 		const handleStartEditDiary = useCallback((diary: ClinicalVisitDiaryEntry, idx: number) => {
