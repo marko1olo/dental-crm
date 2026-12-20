@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildFnsKnd1151156Xml } from "@dental/shared";
+import { buildFnsKnd1151156Xml, safeParseKopecks } from "@dental/shared";
 import {
 	canonicalizeCdaXml,
 	escapeXml,
@@ -25,10 +25,10 @@ import {
 } from "../egiszRemdEngine";
 
 function parseRublesToKopecks(rublesInput: string | number): number {
-	const clean = String(rublesInput || "").trim().replace(",", ".");
-	const parsed = Number.parseFloat(clean);
-	if (Number.isNaN(parsed) || parsed < 0) return 0;
-	return Math.round(parsed * 100);
+	const raw = String(rublesInput ?? "").trim();
+	const parsed = safeParseKopecks(raw);
+	if (parsed === null || parsed < 0) return 0;
+	return parsed;
 }
 
 describe("cdaR2XmlBuilder — HL7 CDA R2 Generation & Legal Standards", () => {
@@ -220,17 +220,15 @@ describe("cdaR2XmlBuilder — HL7 CDA R2 Generation & Legal Standards", () => {
 		);
 	});
 
-	it("5. Exact Integer Kopeck Conversion & Financial Precision", () => {
-		// Round-trip precision
-		assert.equal(formatKopecksToRubles(1250050), "12500.50");
-		assert.equal(parseRublesToKopecks("12500.50"), 1250050);
-		assert.equal(parseRublesToKopecks("12500,50"), 1250050);
-		assert.equal(formatKopecksToRubles(0), "0.00");
-		assert.equal(parseRublesToKopecks("0.00"), 0);
-
-		// Extreme/negative values
-		assert.equal(parseRublesToKopecks("-500"), 0);
-		assert.equal(formatKopecksToRubles(-100), "-1.00");
+	it("5. Exact Integer Kopeck Conversion & Financial Precision (real @dental/shared safeParseKopecks SUT)", () => {
+		assert.equal(formatKopecksToRubles(1250050), "12500.50", "СЛОМАНО: formatKopecksToRubles(1250050) должен вернуть '12500.50'.");
+		assert.equal(parseRublesToKopecks("12500.50"), 1250050, "СЛОМАНО: safeParseKopecks('12500.50') должен вернуть 1250050 коп.");
+		assert.equal(parseRublesToKopecks("12500,50"), 1250050, "СЛОМАНО: safeParseKopecks('12500,50') должен понимать русскую запятую.");
+		assert.equal(parseRublesToKopecks("15 000,25"), 1500025, "СЛОМАНО (МИНА ПРОБЕЛОВ): сумма с пробелом '15 000,25' обязана парситься в 1500025 коп., а не в 15 коп. или 0!");
+		assert.equal(formatKopecksToRubles(0), "0.00", "СЛОМАНО: форматирование 0 коп. не дало '0.00'.");
+		assert.equal(parseRublesToKopecks("0.00"), 0, "СЛОМАНО: '0.00' должно парситься в 0.");
+		assert.equal(parseRublesToKopecks("-500"), 0, "СЛОМАНО: отрицательная сумма '-500' обязана отсекаться в 0 в налоговой справке.");
+		assert.equal(formatKopecksToRubles(-100), "-1.00", "СЛОМАНО: formatKopecksToRubles(-100) должен вернуть '-1.00'.");
 	});
 
 	it("6. Generates FNS Tax Certificate (КНД 1151156) XML", () => {

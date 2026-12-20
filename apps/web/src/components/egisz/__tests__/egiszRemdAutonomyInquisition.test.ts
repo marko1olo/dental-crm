@@ -14,7 +14,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks, safeParseKopecks } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EgiszRemdHubModal } from "../EgiszRemdHubModal";
@@ -28,10 +28,10 @@ import {
 } from "../egiszRemdEngine";
 
 function parseRublesToKopecks(rublesInput: string | number): number {
-	const clean = String(rublesInput || "").trim().replace(",", ".");
-	const parsed = Number.parseFloat(clean);
-	if (!Number.isFinite(parsed) || parsed < 0) return 0;
-	return rublesToKopecks(parsed);
+	const raw = String(rublesInput ?? "").trim();
+	const parsed = safeParseKopecks(raw);
+	if (parsed === null || parsed < 0) return 0;
+	return parsed;
 }
 import {
 	buildCdaXml,
@@ -287,19 +287,20 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 	 * 3. ORDER ED-7-11/755@: EXACT KOPECK MATH & CYRILLIC XML INTEGRITY
 	 * ═══════════════════════════════════════════════════════════════════════════ */
 	describe("3. Order ED-7-11/755@: Exact Kopeck Math & Cyrillic XML", () => {
-		it("3.1 Financial math strictly preserves integer kopecks without float drift", () => {
+		it("3.1 Financial math strictly preserves integer kopecks without float drift (real @dental/shared safeParseKopecks)", () => {
 			// Test known floating point drift values: 0.1 + 0.2 = 0.30000000000000004
 			const kop1 = parseRublesToKopecks("0.10");
 			const kop2 = parseRublesToKopecks("0.20");
 			const totalKop = kop1 + kop2;
-			assert.equal(totalKop, 30);
-			assert.equal(formatKopecksToRubles(totalKop), "0.30");
+			assert.equal(totalKop, 30, "СЛОМАНО: 0.10 + 0.20 в копейках обязаны дать ровно 30 коп. без float-хвоста 0.30000000000000004.");
+			assert.equal(formatKopecksToRubles(totalKop), "0.30", "СЛОМАНО: formatKopecksToRubles(30) обязан вернуть '0.30'.");
 
-			// Large transactions
-			const largeRubles = "1234567.89";
-			const largeKop = parseRublesToKopecks(largeRubles);
-			assert.equal(largeKop, 123456789);
-			assert.equal(formatKopecksToRubles(largeKop), "1234567.89");
+			// Large transactions & space-separated input
+			const largeKop = parseRublesToKopecks("1 234 567,89");
+			assert.equal(largeKop, 123456789, "СЛОМАНО (МИНА ПРОБЕЛОВ): '1 234 567,89' должен парситься в 123456789 коп. — реальный @dental/shared safeParseKopecks, а не локальная копипаста.");
+			assert.equal(formatKopecksToRubles(largeKop), "1234567.89", "СЛОМАНО: обратное форматирование крупной суммы потеряло копейки.");
+			assert.equal(parseRublesToKopecks("не число"), 0, "СЛОМАНО: мусорная строка обязана возвращать 0 (а не NaN).");
+			assert.equal(rublesToKopecks(19.99), 1999, "СЛОМАНО: rublesToKopecks(19.99) должен дать ровно 1999 коп.");
 		});
 
 		it("3.2 Validates Russian FNS Cyrillic XML tag structure and detects tag imbalance", () => {

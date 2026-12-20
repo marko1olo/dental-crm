@@ -38,6 +38,17 @@ export interface BulkPriceAdjusterSheetProps {
 	readonly onApplied: (updatedMap: ReadonlyMap<string, number>) => Promise<void> | void;
 }
 
+function parseLocalizedNumber(raw: string): number {
+	const normalized = raw.replace(/\u00a0|\s+/g, "").replace(",", ".");
+	if (!normalized || !/^-?\d+(?:\.\d+)?$/.test(normalized)) return 0;
+	const parsed = Number(normalized);
+	return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function parseBulkAdjustInput(raw: string): number {
+	return parseLocalizedNumber(raw);
+}
+
 /**
  * Клиентский предпросмотр копеечного пересчёта (идентичен серверному BigInt расчёту).
  */
@@ -125,8 +136,8 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 		return allItems;
 	}, [effectiveScope, hasSelection, selectedIds, allItems, hasCategoryFilter, visibleCategoryItems]);
 
-	const parsedPercent = Number(percentInput.replace(",", ".")) || 0;
-	const parsedFixedRub = Number(fixedRubInput.replace(",", ".")) || 0;
+	const parsedPercent = parseBulkAdjustInput(percentInput);
+	const parsedFixedRub = parseBulkAdjustInput(fixedRubInput);
 
 	const previewRows = useMemo(() => {
 		return targetItems.slice(0, 8).map((item) => {

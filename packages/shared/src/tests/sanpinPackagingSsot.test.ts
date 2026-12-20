@@ -45,9 +45,11 @@ describe("SANPIN 3.3686-21 PACKAGING & STERILIZATION SSOT SUITE", () => {
 		});
 
 		it("falls back safely for unknown package size", () => {
-			const fallback = getSanpinPackageSize("unknown_size" as any);
-			assert.ok(fallback);
-			assert.equal(fallback.id, "size_100x200");
+			const fallback = Reflect.apply(getSanpinPackageSize, undefined, ["unknown_size"]) as ReturnType<
+				typeof getSanpinPackageSize
+			>;
+			assert.ok(fallback, "СЛОМАНО: getSanpinPackageSize обязан возвращать дефолтный размер вместо undefined/краша.");
+			assert.equal(fallback.id, "size_100x200", `СЛОМАНО: дефолтный размер пакета '${fallback.id}' вместо 'size_100x200'.`);
 		});
 	});
 
@@ -76,8 +78,10 @@ describe("SANPIN 3.3686-21 PACKAGING & STERILIZATION SSOT SUITE", () => {
 		});
 
 		it("falls back to default material on unknown id", () => {
-			const fallback = getSanpinPackagingMaterial("non_existent" as any);
-			assert.equal(fallback.id, "kraft_self_seal");
+			const fallback = Reflect.apply(getSanpinPackagingMaterial, undefined, ["non_existent"]) as ReturnType<
+				typeof getSanpinPackagingMaterial
+			>;
+			assert.equal(fallback.id, "kraft_self_seal", `СЛОМАНО: дефолтный материал '${fallback.id}' вместо 'kraft_self_seal'.`);
 		});
 	});
 

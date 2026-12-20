@@ -138,11 +138,22 @@ describe("Prescription Statutory Engine — Order 1094n (Формы 107-1/у, 14
 		// Rule rejection: 148-1/u-88 cannot have more than 1 item
 		const invalidMultiItem = {
 			...validated,
-			items: [validated.items[0]!, validated.items[0]!],
+			items: [validated.items[0], validated.items[0]],
 		};
-		const multiCheck = verifyPrescriptionStatutoryValidity(invalidMultiItem as any);
-		assert.equal(multiCheck.isValid, false);
-		assert.ok(multiCheck.errors.some((e) => e.includes("максимум 1")));
+		const multiCheck: ReturnType<typeof verifyPrescriptionStatutoryValidity> = Reflect.apply(
+			verifyPrescriptionStatutoryValidity,
+			undefined,
+			[invalidMultiItem],
+		);
+		assert.equal(
+			multiCheck.isValid,
+			false,
+			"СЛОМАНО: бланк 148-1/у-88 обязан отклоняться при >1 препарате в одном рецепте (строгий лимит 1 позиция).",
+		);
+		assert.ok(
+			multiCheck.errors.some((e) => e.includes("максимум 1")),
+			`СЛОМАНО: сообщение об ошибке не указывает лимит 'максимум 1': ${JSON.stringify(multiCheck.errors)}.`,
+		);
 	});
 
 	it("4. Form 148-1/u-04(л) Preferential Prescription: Benefit codes, SNILS & OMS Policy", () => {

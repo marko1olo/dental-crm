@@ -70,10 +70,14 @@ describe("Branded Kopecks & Financial Compiler Walls", () => {
 				() => assertIntegerKopecks(Number.NEGATIVE_INFINITY),
 				/Копейки должны быть конечным целым числом/,
 			);
-			assert.throws(
-				() => assertIntegerKopecks("100" as unknown as number),
-				/Копейки должны быть конечным целым числом/,
-			);
+			const nonNumericValues: unknown[] = ["100", null, undefined, {}, []];
+			for (const bad of nonNumericValues) {
+				assert.throws(
+					() => Reflect.apply(assertIntegerKopecks, undefined, [bad]),
+					/Копейки должны быть конечным целым числом/,
+					`СЛОМАНО (Мандат 8bm): assertIntegerKopecks обязан отклонять нечисловое значение ${JSON.stringify(bad)}! Пропуск строки "100" или null в расчёте сметы/кассы даёт конкатенацию "100" + 50 = "10050" и портит чек.`,
+				);
+			}
 		});
 
 		it("rejects unsafe integers exceeding Number.MAX_SAFE_INTEGER", () => {

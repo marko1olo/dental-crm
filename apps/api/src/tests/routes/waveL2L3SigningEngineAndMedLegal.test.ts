@@ -1134,8 +1134,7 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 	});
 
 	it("7. FORCE RLS under dente_rls_tester isolates all 8 new DDL 0330 tables + Mutation Interrogation on audit hash chain", async () => {
-		const countsInOrgB = await db.transaction(async (tx) => {
-			await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
+		const countsInOrgB = await withFixtureTenant(ORG_B, async (tx) => {
 			await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
 			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
 			const pepRows = await tx.select({ id: pepAgreements.id }).from(pepAgreements).where(eq(pepAgreements.organizationId, ORG_A));
@@ -1157,13 +1156,21 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 				copyRows.length,
 			];
 		});
-		assert.deepEqual(countsInOrgB, [0, 0, 0, 0, 0, 0, 0, 0]);
+		assert.deepEqual(
+			countsInOrgB,
+			[0, 0, 0, 0, 0, 0, 0, 0],
+			[
+				`СЛОМАНО (КРИТИЧЕСКАЯ УТЕЧКА МЕЖДУ КЛИНИКАМИ, FORCE RLS): под ролью dente_rls_tester и арендатором ORG_B стали видны строки ORG_A: ${JSON.stringify(countsInOrgB)}.`,
+				"КЛИНИКА: одна стоматология прочитала чужие ПЭП-согласия, пакеты подписей, судебные досье и гарантийные претензии другой клиники!",
+				"ЗАПРЕЩЕНО: отключать DENTE_STRICT_TENANT_DB_TRAP, обходить withFixtureTenant/withTenantCtx или ослаблять этот assert.",
+				"КУДА СМОТРЕТЬ: DDL 0330 политики ENABLE/FORCE ROW LEVEL SECURITY и вызовы withFixtureTenant (SET LOCAL app.current_tenant).",
+			].join(" "),
+		);
 
 		// Mutation interrogation 1: cross-tenant INSERT under dente_rls_tester must fail WITH CHECK (42501)
 		await assert.rejects(
 			() =>
-				db.transaction(async (tx) => {
-					await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
+				withFixtureTenant(ORG_B, async (tx) => {
 					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
 					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
 					await tx.insert(pepAgreements).values({
@@ -1178,6 +1185,11 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 				const pgErr = err as { code?: string; cause?: { code?: string } };
 				return pgErr?.code === "42501" || pgErr?.cause?.code === "42501";
 			},
+			[
+				"СЛОМАНО (КРИТИЧЕСКАЯ ДЫРА ЗАПИСИ МЕЖДУ КЛИНИКАМИ, FORCE RLS WITH CHECK): вставка в pep_agreements от имени ORG_B с organization_id=ORG_A не отклонилась кодом PostgreSQL 42501.",
+				"ПОЧЕМУ ТАК БЫВАЕТ В ТЕСТЕ: под DENTE_STRICT_TENANT_DB_TRAP=1 прямой db.transaction без withFixtureTenant/withTenantCtx падает с UNSCOPED_TENANT_DB_ACCESS, а в бою без SET LOCAL app.current_tenant FORCE RLS молча прячет строки.",
+				"КУДА СМОТРЕТЬ: apps/api/src/tests/routes/waveL2L3SigningEngineAndMedLegal.test.ts (используй withFixtureTenant) и WITH CHECK политику таблицы pep_agreements.",
+			].join(" "),
 		);
 
 		// Mutation interrogation 2: verifyAuditHashChain() passes on clean chain and computeAuditEventEntryHash detects tampering (and PG18 blocks/catches direct UPDATE)

@@ -126,7 +126,7 @@ describe("Red Team Inquisition: Consents & Legal Documents SSOT", () => {
 		assert.notEqual(hash1, hash3, "Different patients must yield different hashes");
 	});
 
-	it("2.1. Mandate 8e: Doctor Autonomy — ZERO disabled buttons in ConsentStudioModal", () => {
+	it("2.1. Mandate 8e: Doctor Autonomy — ZERO disabled or aria-disabled controls in ConsentStudioModal", () => {
 		const html = renderToStaticMarkup(
 			<ConsentStudioModal
 				isOpen={true}
@@ -135,9 +135,40 @@ describe("Red Team Inquisition: Consents & Legal Documents SSOT", () => {
 			/>,
 		);
 
-		assert.equal(html.includes("disabled"), false, "All buttons MUST be clickable per Mandate 8e");
-		assert.ok(html.includes("Подписать пакет согласий"));
-		assert.ok(html.includes("Печать бланка А4"));
+		const htmlDisabledControls = [
+			...html.matchAll(/<(?:button|input|select|textarea)\b[^>]*\sdisabled(?:=["'][^"']*["']|(?=[\s/>]))/gi),
+		].map((m) => m[0]);
+		const ariaDisabledControls = [
+			...html.matchAll(/<(?:button|input|select|textarea)\b[^>]*\saria-disabled=["']true["']/gi),
+		].map((m) => m[0]);
+
+		assert.deepEqual(
+			htmlDisabledControls,
+			[],
+			[
+				`СЛОМАНО (Мандат 8e): найдены заблокированные HTML-контролы (${htmlDisabledControls.length} шт.): ${htmlDisabledControls.join(" | ")}.`,
+				"КЛИНИКА: врач у кресла не может подписать или распечатать согласие, если Primary CTA или чекбоксы заблокированы атрибутом disabled.",
+				"ЗАПРЕЩЕНО: возвращать наивный html.includes('disabled') (ложно срабатывает на Tailwind disabled:opacity-50) или добавлять .skip.",
+				"КУДА СМОТРЕТЬ: apps/web/src/components/documents/DocumentsStudioModal.tsx — сними disabled с кнопок действий (оставь мягкую подсказку вместо блокировки).",
+			].join(" "),
+		);
+		assert.deepEqual(
+			ariaDisabledControls,
+			[],
+			[
+				`СЛОМАНО (Мандат 8e / a11y): найдены aria-disabled="true" контролы (${ariaDisabledControls.length} шт.): ${ariaDisabledControls.join(" | ")}.`,
+				"КЛИНИКА: скринридер и клавиатурная навигация объявляют кнопку подписания/печати недоступной.",
+				"КУДА СМОТРЕТЬ: apps/web/src/components/documents/DocumentsStudioModal.tsx — убери aria-disabled='true' у интерактивных кнопок студии согласий.",
+			].join(" "),
+		);
+		assert.ok(
+			html.includes("Подписать пакет согласий"),
+			"СЛОМАНО: в ConsentStudioModal отсутствует главный CTA «Подписать пакет согласий». Врач не сможет подписать пакет бланков перед приёмом. Проверь DocumentsStudioModal.tsx.",
+		);
+		assert.ok(
+			html.includes("Печать бланка А4"),
+			"СЛОМАНО: в ConsentStudioModal отсутствует кнопка «Печать бланка А4». В клинике без планшета врач обязан напечатать бумажный бланк. Проверь DocumentsStudioModal.tsx.",
+		);
 	});
 
 	it("2.2. Mandate 8am: Exactly ONE Primary CTA button (#0d9488 / --primary) on the screen", () => {

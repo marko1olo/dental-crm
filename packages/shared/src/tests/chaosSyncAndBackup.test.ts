@@ -61,7 +61,7 @@ describe("CHAOS AUDIT 1: LAN P2P Dispatcher & Clinical Messaging Stress", () => 
 				senderRole: "doctor_tablet",
 				senderName: `Планшет ${i % 20}`,
 				organizationId: "org-stress-1",
-				payload: event as unknown as Record<string, unknown>,
+				payload: { ...event },
 				messageId: `flood-msg-${i}`,
 			});
 
@@ -92,7 +92,7 @@ describe("CHAOS AUDIT 1: LAN P2P Dispatcher & Clinical Messaging Stress", () => 
 			senderRole: "doctor_tablet",
 			senderName: "Планшет 1",
 			organizationId: "org-clinic-1",
-			payload: event as unknown as Record<string, unknown>,
+			payload: { ...event },
 		});
 
 		// Attacker alters payload (e.g. changing status to 'sanitized' or changing patient)

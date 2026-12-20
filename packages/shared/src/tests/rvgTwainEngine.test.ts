@@ -251,15 +251,21 @@ describe("Wave 17: RVG TWAIN & Clinical Dental Radiology Hardware Suite", () => 
 			assert.ok(milkEnriched.anatomicRegion.includes("Молочный зуб верхний правый (54)"));
 
 			// Invalid tooth code rejection (e.g. tooth 99)
-			assert.throws(() => {
-				engine.enrichFrameWithDicomMetadata(rawFrame, {
-					patientId: "PAT-ERR",
-					patientName: "Тест",
-					doctorId: "DOC-1",
-					doctorName: "Врач",
-					toothFdiNumber: 99 as any,
-				});
-			}, /Некорректный номер зуба/);
+			assert.throws(
+				() =>
+					Reflect.apply(engine.enrichFrameWithDicomMetadata, engine, [
+						rawFrame,
+						{
+							patientId: "PAT-ERR",
+							patientName: "Тест",
+							doctorId: "DOC-1",
+							doctorName: "Врач",
+							toothFdiNumber: 99,
+						},
+					]),
+				/Некорректный номер зуба/,
+				"СЛОМАНО: визиограф обязан отклонять несуществующий код зуба FDI 99, иначе снимок прикрепится к повреждённой формуле пациента.",
+			);
 		});
 
 		it("1.6 Protocol constants & utility helpers verification", () => {

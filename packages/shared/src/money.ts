@@ -246,7 +246,8 @@ export function safeParseKopecks(
 		if (Number.isInteger(value)) return toExactKopecks(value * KOPECKS_IN_RUBLE);
 		return safeParseKopecks(value.toFixed(2));
 	}
-	const text = value.trim();
+	const text = value.replace(/[\s\u00a0\u202f]+/g, "").replace(",", ".");
+	if (text === "") return toExactKopecks(0);
 	const match = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(text);
 	if (!match) return null;
 	const [, sign, whole, fraction = ""] = match;

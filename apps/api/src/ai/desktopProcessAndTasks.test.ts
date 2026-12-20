@@ -1,10 +1,10 @@
 /**
  * desktopProcessAndTasks.test.ts — Тестирование выполнения процессов, менеджера задач и планировщика:
- * 1. run_workstation_command: синхронный возврат быстрых команд, авто-переход в фон по WaitMsBeforeAsync.
- * 2. manage_task: list, status, kill, send_input для фоновых процессов.
- * 3. schedule: однократный таймер, cron-расписание, раннее пробуждение по завершению задачи.
+ * 1. run_workstation_command: синхронный возврат быстрых команд, авто-переход в фон по WaitMsBeforeAsync, защита от опасных команд.
+ * 2. manage_task: list, status, kill, send_input + негативные проверки отсутствующего taskId/input.
+ * 3. schedule: однократный таймер, cron-расписание, раннее пробуждение по завершению задачи, взаимоисключение параметров.
  *
- * Sweet Spot 200-300 строк (Мандат 8b / 8zi).
+ * Все ответы сужаются честными runtime type-guards (0 `as any` / 0 `as unknown as`).
  */
 
 import assert from "node:assert/strict";
@@ -28,6 +28,45 @@ const DESKTOP_CTX: DentalToolContext = {
 	allowLocalExecution: true,
 };
 
+type JsonObject = Record<string, unknown>;
+
+function expectObject(value: unknown, context: string): JsonObject {
+	assert.ok(
+		typeof value === "object" && value !== null && !Array.isArray(value),
+		`СЛОМАНО [${context}]: ожидался объект ответа инструмента, получено ${String(value)}. Не глуши контракт через as any.`,
+	);
+	return value;
+}
+
+function getString(obj: JsonObject, key: string, context: string): string {
+	const value = obj[key];
+	assert.equal(
+		typeof value,
+		"string",
+		`СЛОМАНО [${context}]: поле "${key}" обязано быть строкой, получено ${typeof value}.`,
+	);
+	return value;
+}
+
+function getNumber(obj: JsonObject, key: string, context: string): number {
+	const value = obj[key];
+	assert.equal(
+		typeof value,
+		"number",
+		`СЛОМАНО [${context}]: поле "${key}" обязано быть числом, получено ${typeof value}.`,
+	);
+	return value;
+}
+
+function getArray(obj: JsonObject, key: string, context: string): unknown[] {
+	const value = obj[key];
+	assert.ok(
+		Array.isArray(value),
+		`СЛОМАНО [${context}]: поле "${key}" обязано быть массивом, получено ${typeof value}.`,
+	);
+	return value;
+}
+
 describe("Desktop Agent Harness — Процессы и Менеджер Задач (Task Engine)", () => {
 	let prevIsDesktopExe: string | undefined;
 
@@ -38,6 +77,11 @@ describe("Desktop Agent Harness — Процессы и Менеджер Зад�
 	});
 
 	afterEach(() => {
+		for (const task of workstationTasks.list()) {
+			if (task.status === "running") {
+				workstationTasks.kill(task.taskId);
+			}
+		}
 		if (prevIsDesktopExe === undefined) {
 			delete process.env.IS_DESKTOP_EXE;
 		} else {
@@ -46,100 +90,168 @@ describe("Desktop Agent Harness — Процессы и Менеджер Зад�
 	});
 
 	test("run_workstation_command: синхронное выполнение быстрой команды", async () => {
-		const res = (await handleRunWorkstationCommand(
-			{
-				commandLine:
-					"node -e \"console.log('DENTE_HARNESS_SYNCHRONOUS_PASS')\"",
-				diagnosticTarget: "custom",
-				waitMsBeforeAsync: 5000,
-				isDaemon: false,
-			},
-			DESKTOP_CTX,
-		)) as any;
+		const res = expectObject(
+			await handleRunWorkstationCommand(
+				{
+					commandLine: "node -e \"console.log('DENTE_HARNESS_SYNCHRONOUS_PASS')\"",
+					diagnosticTarget: "custom",
+					waitMsBeforeAsync: 5000,
+					isDaemon: false,
+				},
+				DESKTOP_CTX,
+			),
+			"run_workstation_command.sync",
+		);
 
-		assert.strictEqual(res.success, true);
-		assert.strictEqual(res.status, "completed");
-		assert.strictEqual(res.exitCode, 0);
-		assert.ok(res.stdout.includes("DENTE_HARNESS_SYNCHRONOUS_PASS"));
+		assert.strictEqual(res.success, true, "СЛОМАНО: быстрая безопасная команда node -e не выполнилась синхронно.");
+		assert.strictEqual(res.status, "completed", `СЛОМАНО: ожидался status='completed', получено ${JSON.stringify(res.status)}.`);
+		assert.strictEqual(res.exitCode, 0, `СЛОМАНО: команда завершилась с ненулевым exitCode=${String(res.exitCode)}.`);
+		assert.ok(
+			getString(res, "stdout", "run_workstation_command.sync").includes("DENTE_HARNESS_SYNCHRONOUS_PASS"),
+			"СЛОМАНО: stdout не содержит ожидаемый маркер DENTE_HARNESS_SYNCHRONOUS_PASS.",
+		);
+	});
+
+	test("run_workstation_command: блокирует деструктивные команды и пустой ввод", async () => {
+		const emptyRes = expectObject(
+			await handleRunWorkstationCommand(
+				{ commandLine: "", diagnosticTarget: "custom", waitMsBeforeAsync: 1000, isDaemon: false },
+				DESKTOP_CTX,
+			),
+			"run_workstation_command.empty",
+		);
+		assert.strictEqual(emptyRes.success, false, "СЛОМАНО: пустая команда не была отклонена.");
+
+		const destructiveRes = expectObject(
+			await handleRunWorkstationCommand(
+				{ commandLine: "rm -rf /", diagnosticTarget: "custom", waitMsBeforeAsync: 1000, isDaemon: false },
+				DESKTOP_CTX,
+			),
+			"run_workstation_command.destructive",
+		);
+		assert.strictEqual(
+			destructiveRes.success,
+			false,
+			"СЛОМАНО (КРИТИЧЕСКАЯ ДЫРА БЕЗОПАСНОСТИ): деструктивная команда 'rm -rf /' прошла Red Team Guard! Проверь isCommandSafe в desktopSecurity.ts.",
+		);
+		assert.ok(
+			getString(destructiveRes, "error", "run_workstation_command.destructive").includes("Отказ безопасности"),
+			"СЛОМАНО: блокировка опасной команды вернула сообщение без метки 'Отказ безопасности'.",
+		);
+
+		const deniedFlagRes = expectObject(
+			await handleRunWorkstationCommand(
+				{ commandLine: "node -v", diagnosticTarget: "custom", waitMsBeforeAsync: 1000, isDaemon: false },
+				{ ...DESKTOP_CTX, allowLocalExecution: false },
+			),
+			"run_workstation_command.allowLocalExecution_false",
+		);
+		assert.strictEqual(
+			deniedFlagRes.success,
+			false,
+			"СЛОМАНО: allowLocalExecution=false не заблокировал запуск команды на рабочей станции!",
+		);
 	});
 
 	test("run_workstation_command: авто-переход в фоновый режим по таймауту WaitMsBeforeAsync", async () => {
-		// Команда работает 1500 мс, а таймаут синхронности 250 мс
-		const res = (await handleRunWorkstationCommand(
-			{
-				commandLine:
-					"node -e \"setTimeout(() => console.log('LATE_LOG'), 1500)\"",
-				diagnosticTarget: "custom",
-				waitMsBeforeAsync: 250,
-				isDaemon: false,
-			},
-			DESKTOP_CTX,
-		)) as any;
+		const res = expectObject(
+			await handleRunWorkstationCommand(
+				{
+					commandLine: "node -e \"setTimeout(() => console.log('LATE_LOG'), 1500)\"",
+					diagnosticTarget: "custom",
+					waitMsBeforeAsync: 250,
+					isDaemon: false,
+				},
+				DESKTOP_CTX,
+			),
+			"run_workstation_command.bg",
+		);
 
-		assert.strictEqual(res.success, true);
-		assert.strictEqual(res.status, "background");
-		assert.ok(res.taskId);
-		assert.ok(res.pid > 0);
+		assert.strictEqual(res.success, true, "СЛОМАНО: долгая команда не перешла корректно в фон.");
+		assert.strictEqual(res.status, "background", `СЛОМАНО: ожидался статус 'background', получено ${JSON.stringify(res.status)}.`);
+		const taskId = getString(res, "taskId", "run_workstation_command.bg");
+		assert.ok(getNumber(res, "pid", "run_workstation_command.bg") > 0, "СЛОМАНО: фоновая задача не получила валидный PID (> 0).");
 
-		// Проверяем наличие задачи в WorkstationTaskManager
 		const tasks = workstationTasks.list();
-		assert.ok(tasks.some((t) => t.taskId === res.taskId));
+		assert.ok(
+			tasks.some((t) => t.taskId === taskId),
+			`СЛОМАНО: созданная фоновая задача ${taskId} не зарегистрирована в workstationTasks.`,
+		);
 
-		// Очищаем фоновый процесс
-		workstationTasks.kill(res.taskId);
+		workstationTasks.kill(taskId);
 	});
 
-	test("manage_task: list, status, kill и send_input", async () => {
-		// Запускаем интерактивный процесс Node.js
-		const startRes = (await handleRunWorkstationCommand(
-			{
-				commandLine:
-					"node -e \"process.stdin.on('data', d => { if (d.toString().trim() === 'exit') process.exit(0); }); setInterval(() => {}, 1000);\"",
-				waitMsBeforeAsync: 200,
-				isDaemon: true,
-			},
-			DESKTOP_CTX,
-		)) as any;
+	test("manage_task: list, status, kill, send_input и негативные проверки taskId/input", async () => {
+		const missingTaskId = expectObject(
+			await handleManageTask({ action: "status" }, DESKTOP_CTX),
+			"manage_task.missing_id",
+		);
+		assert.strictEqual(missingTaskId.success, false, "СЛОМАНО: manage_task(status) без taskId не вернул ошибку.");
 
-		assert.strictEqual(startRes.success, true);
-		const taskId = startRes.taskId;
+		const unknownTask = expectObject(
+			await handleManageTask({ action: "status", taskId: "nonexistent-task-id" }, DESKTOP_CTX),
+			"manage_task.unknown_id",
+		);
+		assert.strictEqual(unknownTask.success, false, "СЛОМАНО: запрос несуществующей задачи вернул успех.");
 
-		// 1. Action: list
-		const listRes = (await handleManageTask(
-			{ action: "list" },
-			DESKTOP_CTX,
-		)) as any;
-		assert.strictEqual(listRes.success, true);
-		assert.ok(listRes.tasks.some((t: any) => t.taskId === taskId));
+		const startRes = expectObject(
+			await handleRunWorkstationCommand(
+				{
+					commandLine:
+						"node -e \"process.stdin.on('data', d => { if (d.toString().trim() === 'exit') process.exit(0); }); setInterval(() => {}, 1000);\"",
+					waitMsBeforeAsync: 200,
+					isDaemon: true,
+				},
+				DESKTOP_CTX,
+			),
+			"manage_task.start_daemon",
+		);
+		assert.strictEqual(startRes.success, true, "СЛОМАНО: не удалось запустить фоновый демон для теста manage_task.");
+		const taskId = getString(startRes, "taskId", "manage_task.start_daemon");
 
-		// 2. Action: status
-		const statusRes = (await handleManageTask(
-			{ action: "status", taskId },
-			DESKTOP_CTX,
-		)) as any;
-		assert.strictEqual(statusRes.success, true);
-		assert.strictEqual(statusRes.task.taskId, taskId);
-		assert.strictEqual(statusRes.task.status, "running");
+		const listRes = expectObject(
+			await handleManageTask({ action: "list" }, DESKTOP_CTX),
+			"manage_task.list",
+		);
+		assert.strictEqual(listRes.success, true, "СЛОМАНО: manage_task(list) вернул отказ.");
+		const listedTasks = getArray(listRes, "tasks", "manage_task.list").map((entry, idx) =>
+			expectObject(entry, `manage_task.list[${idx}]`),
+		);
+		assert.ok(listedTasks.some((t) => t.taskId === taskId), "СЛОМАНО: запущенный демон отсутствует в списке manage_task(list).");
 
-		// 3. Action: send_input
-		const inputRes = (await handleManageTask(
-			{ action: "send_input", taskId, input: "ping_stdin" },
-			DESKTOP_CTX,
-		)) as any;
-		assert.strictEqual(inputRes.success, true);
+		const statusRes = expectObject(
+			await handleManageTask({ action: "status", taskId }, DESKTOP_CTX),
+			"manage_task.status",
+		);
+		assert.strictEqual(statusRes.success, true, "СЛОМАНО: manage_task(status) вернул отказ для живого демона.");
+		const runningTask = expectObject(statusRes.task, "manage_task.status.task");
+		assert.strictEqual(runningTask.taskId, taskId, "СЛОМАНО: status вернул чужой taskId.");
+		assert.strictEqual(runningTask.status, "running", "СЛОМАНО: только что запущенный демон не в статусе 'running'.");
 
-		// 4. Action: kill
-		const killRes = (await handleManageTask(
-			{ action: "kill", taskId },
-			DESKTOP_CTX,
-		)) as any;
-		assert.strictEqual(killRes.success, true);
+		const missingInputRes = expectObject(
+			await handleManageTask({ action: "send_input", taskId }, DESKTOP_CTX),
+			"manage_task.send_input_missing",
+		);
+		assert.strictEqual(missingInputRes.success, false, "СЛОМАНО: send_input без поля input обязан возвращать ошибку.");
 
-		const finalStatus = (await handleManageTask(
-			{ action: "status", taskId },
-			DESKTOP_CTX,
-		)) as any;
-		assert.strictEqual(finalStatus.task.status, "killed");
+		const inputRes = expectObject(
+			await handleManageTask({ action: "send_input", taskId, input: "ping_stdin" }, DESKTOP_CTX),
+			"manage_task.send_input",
+		);
+		assert.strictEqual(inputRes.success, true, "СЛОМАНО: send_input не смог передать данные в stdin живого процесса.");
+
+		const killRes = expectObject(
+			await handleManageTask({ action: "kill", taskId }, DESKTOP_CTX),
+			"manage_task.kill",
+		);
+		assert.strictEqual(killRes.success, true, "СЛОМАНО: manage_task(kill) не смог завершить тестовый процесс.");
+
+		const finalStatus = expectObject(
+			await handleManageTask({ action: "status", taskId }, DESKTOP_CTX),
+			"manage_task.final_status",
+		);
+		const killedTask = expectObject(finalStatus.task, "manage_task.final_status.task");
+		assert.strictEqual(killedTask.status, "killed", "СЛОМАНО: после kill статус задачи не перешёл в 'killed'.");
 	});
 });
 
@@ -153,6 +265,7 @@ describe("Desktop Agent Harness — Планировщик Таймеров (Sch
 	});
 
 	afterEach(() => {
+		workstationSchedules.clear();
 		if (prevIsDesktopExe === undefined) {
 			delete process.env.IS_DESKTOP_EXE;
 		} else {
@@ -161,84 +274,93 @@ describe("Desktop Agent Harness — Планировщик Таймеров (Sch
 	});
 
 	test("schedule: установка однократного таймера durationSeconds", async () => {
-		const res = (await handleSchedule(
-			{
-				prompt: "Напомнить врачу проверить результаты КЛКТ 3D",
-				durationSeconds: 30,
-				timerCondition: "never",
-			},
-			DESKTOP_CTX,
-		)) as any;
+		const res = expectObject(
+			await handleSchedule(
+				{
+					prompt: "Напомнить врачу проверить результаты КЛКТ 3D",
+					durationSeconds: 30,
+					timerCondition: "never",
+				},
+				DESKTOP_CTX,
+			),
+			"schedule.one_shot",
+		);
 
-		assert.strictEqual(res.success, true);
-		assert.strictEqual(res.mode, "one_shot");
-		assert.strictEqual(res.durationSeconds, 30);
-		assert.ok(res.scheduleId);
-		assert.ok(res.firesAtIso);
+		assert.strictEqual(res.success, true, "СЛОМАНО: однократный таймер не создался.");
+		assert.strictEqual(res.mode, "one_shot", "СЛОМАНО: режим таймера обязан быть 'one_shot'.");
+		assert.strictEqual(res.durationSeconds, 30, "СЛОМАНО: потеряно значение durationSeconds=30.");
+		const scheduleId = getString(res, "scheduleId", "schedule.one_shot");
+		assert.ok(getString(res, "firesAtIso", "schedule.one_shot").includes("T"), "СЛОМАНО: firesAtIso не похож на ISO-дату.");
 
 		const list = workstationSchedules.list();
-		assert.ok(list.some((s) => s.scheduleId === res.scheduleId));
+		assert.ok(list.some((s) => s.scheduleId === scheduleId), "СЛОМАНО: созданный таймер отсутствует в workstationSchedules.list().");
 	});
 
 	test("schedule: установка периодического cron-расписания", async () => {
-		const res = (await handleSchedule(
-			{
-				prompt: "Регламентная калибровка датчика визиографа",
-				cronExpression: "0 9 * * *",
-				maxIterations: 5,
-			},
-			DESKTOP_CTX,
-		)) as any;
+		const res = expectObject(
+			await handleSchedule(
+				{
+					prompt: "Регламентная калибровка датчика визиографа",
+					cronExpression: "0 9 * * *",
+					maxIterations: 5,
+				},
+				DESKTOP_CTX,
+			),
+			"schedule.cron",
+		);
 
-		assert.strictEqual(res.success, true);
-		assert.strictEqual(res.mode, "cron");
-		assert.strictEqual(res.cronExpression, "0 9 * * *");
+		assert.strictEqual(res.success, true, "СЛОМАНО: cron-расписание не создалось.");
+		assert.strictEqual(res.mode, "cron", "СЛОМАНО: режим периодического таймера обязан быть 'cron'.");
+		assert.strictEqual(res.cronExpression, "0 9 * * *", "СЛОМАНО: потеряно cron-выражение '0 9 * * *'.");
 	});
 
 	test("schedule: раннее пробуждение (early_cancelled) при завершении целевой задачи taskId", async () => {
 		const targetTaskId = "task-dent-mock-12345";
-		const sched = (await handleSchedule(
-			{
-				prompt: "Ждем завершения тяжелого импорта снимков КЛКТ",
-				durationSeconds: 300,
-				timerCondition: targetTaskId,
-			},
-			DESKTOP_CTX,
-		)) as any;
+		const sched = expectObject(
+			await handleSchedule(
+				{
+					prompt: "Ждем завершения тяжелого импорта снимков КЛКТ",
+					durationSeconds: 300,
+					timerCondition: targetTaskId,
+				},
+				DESKTOP_CTX,
+			),
+			"schedule.early_cancel",
+		);
 
-		assert.strictEqual(sched.success, true);
-		assert.strictEqual(sched.timerCondition, targetTaskId);
+		assert.strictEqual(sched.success, true, "СЛОМАНО: таймер с timerCondition не создался.");
+		assert.strictEqual(sched.timerCondition, targetTaskId, "СЛОМАНО: timerCondition потерян при создании таймера.");
+		const scheduleId = getString(sched, "scheduleId", "schedule.early_cancel");
 
-		// Симулируем завершение задачи targetTaskId
 		const cancelled = workstationSchedules.notifyTaskFinished(targetTaskId);
-		assert.ok(cancelled.includes(sched.scheduleId));
+		assert.ok(
+			cancelled.includes(scheduleId),
+			`СЛОМАНО: notifyTaskFinished('${targetTaskId}') не разбудил/не отменил ожидающий таймер ${scheduleId}.`,
+		);
 
-		const found = workstationSchedules
-			.list()
-			.find((s) => s.scheduleId === sched.scheduleId);
-		assert.ok(found);
-		assert.strictEqual(found.status, "early_cancelled");
+		const found = workstationSchedules.list().find((s) => s.scheduleId === scheduleId);
+		assert.ok(found, "СЛОМАНО: отменённый таймер пропал из реестра.");
+		assert.strictEqual(found.status, "early_cancelled", "СЛОМАНО: статус таймера после завершения целевой задачи обязан быть 'early_cancelled'.");
 	});
 
 	test("schedule: валидация взаимоисключающих параметров", async () => {
-		// Ничего не передано
-		const emptyRes = (await handleSchedule(
-			{
-				prompt: "Пустой таймер",
-			},
-			DESKTOP_CTX,
-		)) as any;
-		assert.strictEqual(emptyRes.success, false);
+		const emptyRes = expectObject(
+			await handleSchedule({ prompt: "Пустой таймер" }, DESKTOP_CTX),
+			"schedule.empty",
+		);
+		assert.strictEqual(emptyRes.success, false, "СЛОМАНО: таймер без durationSeconds и cronExpression обязан отклоняться.");
 
-		// Передано и то, и другое
-		const bothRes = (await handleSchedule(
-			{
-				prompt: "Конфликтный таймер",
-				durationSeconds: 60,
-				cronExpression: "*/5 * * * *",
-			},
-			DESKTOP_CTX,
-		)) as any;
-		assert.strictEqual(bothRes.success, false);
+		const bothRes = expectObject(
+			await handleSchedule(
+				{
+					prompt: "Конфликтный таймер",
+					durationSeconds: 60,
+					cronExpression: "*/5 * * * *",
+				},
+				DESKTOP_CTX,
+			),
+			"schedule.conflict",
+		);
+		assert.strictEqual(bothRes.success, false, "СЛОМАНО: одновременная передача durationSeconds и cronExpression обязана отклоняться.");
 	});
 });

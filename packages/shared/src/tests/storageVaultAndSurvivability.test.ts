@@ -87,12 +87,27 @@ test("Storage Vault and Offline Survivability Engine", async (t) => {
 
 		assert.equal(verifyDatabaseSnapshot(snapshot).valid, true);
 
-		// Tamper with rows
-		(snapshot.tables.mutations.rows[0] as any).data = "tampered_by_attacker";
+		// Tamper with rows without unsafe casts
+		const firstRow: unknown = snapshot.tables.mutations.rows[0];
+		assert.ok(
+			typeof firstRow === "object" && firstRow !== null && !Array.isArray(firstRow),
+			"СЛОМАНО: первая строка таблицы mutations в снапшоте обязана быть объектом.",
+		);
+		snapshot.tables.mutations.rows[0] = { ...firstRow, data: "tampered_by_attacker" };
 		const tamperedResult = verifyDatabaseSnapshot(snapshot);
-		assert.equal(tamperedResult.valid, false);
-		assert.ok(tamperedResult.mismatchedTables.includes("mutations"));
-		assert.ok(tamperedResult.mismatchedTables.includes("rootSha256"));
+		assert.equal(
+			tamperedResult.valid,
+			false,
+			"СЛОМАНО (КРИТИЧЕСКАЯ ДЫРА ЦЕЛОСТНОСТИ БЭКАПА): подмена строки в таблице mutations не была обнаружена SHA-256 проверкой снапшота!",
+		);
+		assert.ok(
+			tamperedResult.mismatchedTables.includes("mutations"),
+			`СЛОМАНО: таблица 'mutations' не попала в mismatchedTables: ${JSON.stringify(tamperedResult.mismatchedTables)}.`,
+		);
+		assert.ok(
+			tamperedResult.mismatchedTables.includes("rootSha256"),
+			`СЛОМАНО: корневой хэш 'rootSha256' не зафиксировал подмену строки: ${JSON.stringify(tamperedResult.mismatchedTables)}.`,
+		);
 	});
 
 	await t.test("3. Dry-Run Restore Validator: validates healthy archive without writing to persistent storage", () => {

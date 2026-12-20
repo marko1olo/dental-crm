@@ -120,7 +120,7 @@ describe("Instantaneous Clinical P2P Events & Message Envelopes", () => {
 			senderRole: "doctor_tablet",
 			senderName: "Планшет Кабинета 1",
 			organizationId: "org-dente-main",
-			payload: chairEvent as unknown as Record<string, unknown>,
+			payload: { ...chairEvent },
 		});
 
 		// Tamper with payload

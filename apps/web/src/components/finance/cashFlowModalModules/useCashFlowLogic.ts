@@ -117,8 +117,13 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 
 	const handleSubmit = async (e?: React.FormEvent) => {
 		if (e) e.preventDefault();
-		const amount = Number.parseFloat(cashFlowAmount.replace(",", "."));
-		if (!amount || Number.isNaN(amount) || amount <= 0) {
+		const normalizedAmount = cashFlowAmount.replace(/[\s\u00a0]+/g, "").replace(",", ".");
+		if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedAmount)) {
+			showToast("Укажите корректную сумму операции (например, 15 000 или 1500,50 ₽)", "warning");
+			return;
+		}
+		const amount = Number.parseFloat(normalizedAmount);
+		if (!Number.isFinite(amount) || amount <= 0) {
 			showToast("Укажите корректную сумму операции (больше 0 ₽)", "warning");
 			return;
 		}

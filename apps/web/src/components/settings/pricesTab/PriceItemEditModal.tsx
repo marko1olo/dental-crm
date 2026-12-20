@@ -231,9 +231,13 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 							if (isDrawerMode && onCostChange) {
 								onCostChange(val);
 							} else if (setEditServiceForm && editServiceForm) {
+								const normalizedCost = val.replace(/[\s\u00a0]+/g, "").replace(",", ".");
+								const parsedCost = /^\d+(?:\.\d{1,2})?$/.test(normalizedCost)
+									? Number.parseFloat(normalizedCost)
+									: 0;
 								setEditServiceForm({
 									...editServiceForm,
-									materialsCostRub: Number.parseFloat(val.replace(",", ".")) || 0,
+									materialsCostRub: Number.isFinite(parsedCost) ? parsedCost : 0,
 								});
 							}
 						}}

@@ -46,11 +46,11 @@ describe("extractErrorDetails via DenteApiClient — structured error envelope (
 				params: { shiftId: "42" },
 			},
 		};
-		const failStub = (async (): Promise<Response> =>
+		const failStub: typeof fetch = async (): Promise<Response> =>
 			new Response(JSON.stringify(envelope), {
 				status: 409,
 				headers: { "Content-Type": "application/json" },
-			})) as unknown as typeof fetch;
+			});
 
 		const clientWithStub = new DenteApiClient({ baseUrl: "http://test.local", fetchFn: failStub });
 		let caught: unknown = null;
@@ -70,11 +70,11 @@ describe("extractErrorDetails via DenteApiClient — structured error envelope (
 	});
 
 	it("still degrades to HttpStatus-code fallback for non-canonical error payloads", async () => {
-		const failStub = (async (): Promise<Response> =>
+		const failStub: typeof fetch = async (): Promise<Response> =>
 			new Response(JSON.stringify({ error: "ValidationError", message: "Плохой запрос" }), {
 				status: 400,
 				headers: { "Content-Type": "application/json" },
-			})) as unknown as typeof fetch;
+			});
 		const client = new DenteApiClient({ baseUrl: "http://test.local", fetchFn: failStub });
 		let caught: unknown = null;
 		try {
@@ -82,7 +82,38 @@ describe("extractErrorDetails via DenteApiClient — structured error envelope (
 		} catch (err: unknown) {
 			caught = err;
 		}
-		assert.ok(caught instanceof DenteApiError);
-		assert.equal((caught as DenteApiError).code, "ValidationError");
+		assert.ok(
+			caught instanceof DenteApiError,
+			"СЛОМАНО: DenteApiClient обязан оборачивать HTTP 400 в DenteApiError, а не пробрасывать сырой объект или возвращать null.",
+		);
+		assert.equal(
+			caught.code,
+			"ValidationError",
+			`СЛОМАНО: потерян код ошибки ValidationError из ответа 400 (получено: ${caught.code}).`,
+		);
+	});
+
+	it("rejects HTTP 500 with HTML gateway body and preserves status code", async () => {
+		const html502: typeof fetch = async (): Promise<Response> =>
+			new Response("<html><body>502 Bad Gateway</body></html>", {
+				status: 502,
+				headers: { "Content-Type": "text/html" },
+			});
+		const client = new DenteApiClient({ baseUrl: "http://test.local", fetchFn: html502 });
+		let caught: unknown = null;
+		try {
+			await client.request({ method: "POST", path: "/api/cashbox/pay" });
+		} catch (err: unknown) {
+			caught = err;
+		}
+		assert.ok(
+			caught instanceof DenteApiError,
+			"СЛОМАНО (Мандат 8bi): при HTTP 502 с HTML-телом от nginx/прокси клиент обязан выбросить DenteApiError (не падать необработанным SyntaxError из JSON.parse и не глотать сбой).",
+		);
+		assert.equal(
+			caught.status,
+			502,
+			`СЛОМАНО: потерян реальный HTTP-статус 502 при HTML-ответе прокси (получено ${caught.status}).`,
+		);
 	});
 });

@@ -136,7 +136,12 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 			setSagaError("Выберите пациента из списка для запуска терминальной операции.");
 			return;
 		}
-		const parsedRub = Number(amountRub.replace(",", "."));
+		const normalizedAmount = amountRub.replace(/[\s\u00a0]+/g, "").replace(",", ".");
+		if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedAmount)) {
+			setSagaError("Укажите корректную сумму операции в рублях (например, 1500 или 1500,50).");
+			return;
+		}
+		const parsedRub = Number(normalizedAmount);
 		const amountKopecks = rubToKopecks(Number.isFinite(parsedRub) ? parsedRub : 0);
 		if (amountKopecks <= 0) {
 			setSagaError("Укажите положительную сумму операции.");
