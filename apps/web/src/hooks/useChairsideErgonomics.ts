@@ -22,6 +22,7 @@ import {
 	type ScannedBarcodeDetail,
 } from "../lib/chairsideErgonomics";
 import { emitClinicEvent, onClinicEvent } from "../lib/clinicEventBus";
+import { copyToClinicClipboard } from "../components/ui/CopyableValue";
 
 export interface UseChairsideErgonomicsReturn {
 	readonly lastPastedImage: PastedImageDetail | null;
@@ -90,16 +91,7 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 
 	const copyPastedImageDataUrl = useCallback(async (): Promise<boolean> => {
 		if (!lastPastedImage?.dataUrl) return false;
-		try {
-			if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-				await navigator.clipboard.writeText(lastPastedImage.dataUrl);
-				return true;
-			}
-			return false;
-		} catch (err: unknown) {
-			logger.warn("[Chairside] Failed to copy pasted image data URL:", err);
-			return false;
-		}
+		return copyToClinicClipboard(lastPastedImage.dataUrl);
 	}, [lastPastedImage]);
 
 	useEffect(() => {

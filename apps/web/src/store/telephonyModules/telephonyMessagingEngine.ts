@@ -53,15 +53,17 @@ export function generateOrthopedicReadyMessage(
 	const mat = params.material || "ортопедическая конструкция";
 	const doc = params.doctorName || "лечащего врача";
 	const clinic = params.clinicName || "DENTE";
-	const phone = params.clinicPhone || "+7 (495) 000-00-00";
+	const phone = params.clinicPhone?.trim() || "";
 	const bookingUrl = params.bookingUrl || "https://dente.ru/book";
 
 	if (params.channel === "sms") {
-		return `${firstName}, ваша работа (${mat}, зуб ${teeth}) поступила в клинику ${clinic}. Ждем вас на примерку/фиксацию к д-ру ${doc}. Запись: ${phone}`;
+		const contactSuffix = phone ? ` Запись: ${phone}` : "";
+		return `${firstName}, ваша работа (${mat}, зуб ${teeth}) поступила в клинику ${clinic}. Ждем вас на примерку/фиксацию к д-ру ${doc}.${contactSuffix}`;
 	}
 
 	const orderStr = params.orderNumber ? ` по наряду № ${params.orderNumber}` : "";
-	return `Добрый день, ${firstName}! Рады сообщить, что ваша ортопедическая работа${orderStr} (${mat}, зуб ${teeth}) готова и доставлена в клинику ${clinic}. Доктор ${doc} готов провести примерку и постоянную фиксацию. Пожалуйста, сообщите удобное время для визита по тел. ${phone} или запишитесь онлайн: ${bookingUrl}. С заботой, стоматология ${clinic}!`;
+	const phonePhrase = phone ? ` по тел. ${phone}` : "";
+	return `Добрый день, ${firstName}! Рады сообщить, что ваша ортопедическая работа${orderStr} (${mat}, зуб ${teeth}) готова и доставлена в клинику ${clinic}. Доктор ${doc} готов провести примерку и постоянную фиксацию. Пожалуйста, сообщите удобное время для визита${phonePhrase} или запишитесь онлайн: ${bookingUrl}. С заботой, стоматология ${clinic}!`;
 }
 
 /**

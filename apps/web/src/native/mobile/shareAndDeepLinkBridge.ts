@@ -12,6 +12,7 @@ import type {
 import { getMobileNativeApi } from "./platform";
 import { triggerHaptic } from "./hapticsAndAudio";
 import { logger } from "../../utils/logger";
+import { copyToClinicClipboard } from "../../components/ui/CopyableValue";
 
 /**
  * Parses and normalizes incoming mobile deep link URL (e.g. `dente://open-visit?patientId=pat-100&visitId=vis-200`).
@@ -198,16 +199,12 @@ export async function shareClinicalDocumentMobile(params: {
 	}
 
 	// 5. Clipboard Fallback
-	if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-		try {
-			await navigator.clipboard.writeText(`${shareTitle}\n\n${textContent}\n${shareUrl}`);
-			triggerHaptic("light");
-			return { success: true, sharedVia: "clipboard", urlOrPayload: shareUrl };
-		} catch (err: unknown) {
-			logger.warn("[mobileBridge] clipboard.writeText failed:", err);
-			// Ignore clipboard failure
-		}
+	const copied = await copyToClinicClipboard(`${shareTitle}\n\n${textContent}\n${shareUrl}`);
+	if (copied) {
+		triggerHaptic("light");
+		return { success: true, sharedVia: "clipboard", urlOrPayload: shareUrl };
 	}
+	logger.warn("[mobileBridge] clipboard copy failed");
 
 	return {
 		success: false,

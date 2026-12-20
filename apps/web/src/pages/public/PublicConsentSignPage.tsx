@@ -10,6 +10,8 @@ import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, FileSignature, ShieldCheck } from "lucide-react";
 import { generateUuidV7, sha256Hex } from "@dental/shared";
+import { DenteButton } from "../../components/ui/DenteButton";
+import { extractErrorMessageFromPayload, isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { PublicBudgetSignaturePad } from "./PublicBudgetSignaturePad";
 
@@ -27,6 +29,18 @@ interface ConsentShareInfo {
 	kind: string;
 	patientId: string;
 	visitId?: string | null | undefined;
+}
+
+function isConsentShareInfo(value: unknown): value is ConsentShareInfo {
+	if (!isPlainRecord(value)) return false;
+	return (
+		typeof value.valid === "boolean" &&
+		typeof value.patientName === "string" &&
+		typeof value.clinicName === "string" &&
+		typeof value.title === "string" &&
+		typeof value.kind === "string" &&
+		typeof value.patientId === "string"
+	);
 }
 
 const CONSENT_LEGAL_TEXT =
@@ -66,20 +80,37 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 			if (!res.ok) {
 				let msg = "Срок действия ссылки истёк или ссылка недействительна.";
 				try {
-					const data = (await res.json()) as { message?: string };
-					if (data?.message) msg = data.message;
+					const errRaw: unknown = await res.json();
+					msg = extractErrorMessageFromPayload(
+						errRaw,
+						"Срок действия ссылки истёк или ссылка недействительна.",
+						res.status,
+					);
 				} catch (parseErr) {
 					clientLogger.warn("[PublicConsentSignPage] Non-JSON share-info error", parseErr, {
 						module: "PublicConsentSignPage",
+						status: res.status,
 					});
 				}
+				clientLogger.warn("[PublicConsentSignPage] share-info returned non-OK", {
+					status: res.status,
+					module: "PublicConsentSignPage",
+				});
 				setError(msg);
 				setIsLoading(false);
 				return;
 			}
-			const raw = (await res.json()) as { data?: ConsentShareInfo } | ConsentShareInfo;
-			const data = ("data" in raw && raw.data ? raw.data : raw) as ConsentShareInfo;
-			setInfo(data);
+			const raw: unknown = await res.json();
+			const unwrapped = unwrapApiEnvelope(raw);
+			if (!isConsentShareInfo(unwrapped) || !unwrapped.valid) {
+				clientLogger.warn("[PublicConsentSignPage] Invalid share-info payload shape", {
+					module: "PublicConsentSignPage",
+				});
+				setError("Не удалось загрузить данные согласия. Повторите попытку или запросите новую ссылку.");
+				setIsLoading(false);
+				return;
+			}
+			setInfo(unwrapped);
 		} catch (err) {
 			clientLogger.warn("[PublicConsentSignPage] Ошибка проверки ссылки", err, {
 				module: "PublicConsentSignPage",
@@ -136,13 +167,27 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 				if (!res.ok) {
 					let msg = "Не удалось сохранить подпись. Попробуйте повторить.";
 					try {
-						const data = (await res.json()) as { message?: string };
-						if (data?.message) msg = data.message;
+						const errRaw: unknown = await res.json();
+						const unwrappedErr = unwrapApiEnvelope(errRaw);
+						const payloadForMsg =
+							isPlainRecord(unwrappedErr) && (typeof unwrappedErr.message === "string" || typeof unwrappedErr.error === "string")
+								? unwrappedErr
+								: errRaw;
+						msg = extractErrorMessageFromPayload(
+							payloadForMsg,
+							"Не удалось сохранить подпись. Попробуйте повторить.",
+							res.status,
+						);
 					} catch (parseErr) {
 						clientLogger.warn("[PublicConsentSignPage] Non-JSON sign error", parseErr, {
 							module: "PublicConsentSignPage",
+							status: res.status,
 						});
 					}
+					clientLogger.warn("[PublicConsentSignPage] consent sign returned non-OK", {
+						status: res.status,
+						module: "PublicConsentSignPage",
+					});
 					setError(msg);
 					return;
 				}
@@ -208,6 +253,17 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 					<p className="text-xs text-[var(--ink-muted,#94a3b8)]">
 						Обратитесь к администратору клиники или лечащему врачу для получения актуальной ссылки.
 					</p>
+					{token && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={() => void fetchInfo(token)}
+							className="max-md:min-h-[44px]"
+						>
+							Повторить
+						</DenteButton>
+					)}
 				</div>
 			</div>
 		);

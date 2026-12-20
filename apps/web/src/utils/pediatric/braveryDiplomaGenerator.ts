@@ -15,6 +15,11 @@
  */
 
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	getCachedActiveStaffUser,
 	getCachedClinicDashboard,
 	getCachedClinicProfile,
@@ -53,6 +58,8 @@ export interface ResolveBraveryDiplomaOptions {
 	awardReasonRu?: string | undefined;
 	awardedDateIso?: string | undefined;
 	isDemoOverride?: boolean | undefined;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | number | undefined;
 }
 
 const DEMO_DOCTOR_NAME = "Д-р Соколов А. В.";
@@ -214,20 +221,26 @@ export function resolveBraveryDiplomaRequisites(
 	const resolvedPatientName = options.patientName?.trim() || "Юный пациент";
 
 	// 4. Номер диплома
+	const candidateTz = options.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const todayIso = getClinicTodayYmd(resolvedTz, options.referenceDate);
+
 	let resolvedDiplomaNumber = options.diplomaNumber?.trim() || "";
 	if (!resolvedDiplomaNumber) {
 		if (isDemo) {
 			resolvedDiplomaNumber = DEMO_DIPLOMA_NUMBER;
 		} else {
-			const currentYear = new Date().getFullYear();
+			const currentYear = Number.parseInt(todayIso.slice(0, 4), 10);
 			const entropy = Math.floor(1000 + Math.random() * 9000);
 			resolvedDiplomaNumber = `Диплом-${currentYear}-${entropy}`;
 		}
 	}
 
 	// 5. Дата
-	const resolvedDateIso =
-		options.awardedDateIso || new Date().toISOString().slice(0, 10);
+	const resolvedDateIso = options.awardedDateIso || todayIso;
 	const parts = resolvedDateIso.split("-");
 	const issueDateRu =
 		parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : resolvedDateIso;

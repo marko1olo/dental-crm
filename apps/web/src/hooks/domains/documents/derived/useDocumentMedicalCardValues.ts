@@ -7,6 +7,7 @@ import type {
 	PhotoVideoConsentMaterial,
 	StaffMember,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { type ClinicProfileDraft, type VisitNoteForm } from "../../../../AppConstants";
 import { toDateInputValue } from "../../../../AppHelpers";
 import type { DocumentState } from "../../../../store/documentStore";
@@ -84,11 +85,14 @@ export function useDocumentMedicalCardValues({
 		};
 	}
 
+	const rawClinicTz = dashboard?.clinicSettings?.profile?.timezone?.trim();
+	const resolvedTz = rawClinicTz && isValidIanaTimeZone(rawClinicTz) ? rawClinicTz : DEFAULT_CLINIC_TIMEZONE;
+
 	function dentalMedicalCardVisitDateValue(): string {
 		return (
 			documentState.recordExtractPeriodEnd.trim() ||
 			toDateInputValue(activeAppointment?.startsAt) ||
-			new Date().toISOString().slice(0, 10)
+			getClinicTodayYmd(resolvedTz)
 		);
 	}
 
@@ -163,7 +167,7 @@ export function useDocumentMedicalCardValues({
 				medicalCardNumber:
 					patientWithCard?.medicalCardNumber?.trim() ||
 					patientWithCard?.cardNumber?.trim() ||
-					`043/у-${new Date().getFullYear()}-${documentPatient?.id?.slice(0, 8).toUpperCase() ?? "PATIENT"}`,
+					`МК-${getClinicTodayYmd(resolvedTz).slice(0, 4)}-${documentPatient?.id?.slice(0, 8).toUpperCase() ?? "PATIENT"}`,
 			},
 			doctor: {
 				fullName: doctor.fullName || activeDoctor?.fullName || "—",

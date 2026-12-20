@@ -23,11 +23,28 @@ import {
 	responseErrorMessage,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
-import { getErrorStatus } from "../../../lib/apiResponseHandler";
+import { getErrorStatus, isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { useClinicDomainInvalidation } from "../../../lib/query/index";
 import { useAppStore } from "../../../store/appStore";
 import { useShallow } from "zustand/react/shallow";
+
+function isClinicSettingsObject(
+	value: unknown,
+): value is Dashboard["clinicSettings"] {
+	return isPlainRecord(value);
+}
+
+function isPricelistAnalysisResponse(
+	value: unknown,
+): value is DentalPricelistAnalysisResponse {
+	return (
+		isPlainRecord(value) &&
+		Array.isArray(value.items) &&
+		Array.isArray(value.summary) &&
+		Array.isArray(value.warnings)
+	);
+}
 
 export interface ClinicProfileAndRulesAuthContext {
 	settingsAccessHeaders: (headers?: Record<string, string>) => Record<string, string>;
@@ -130,8 +147,11 @@ export function useClinicProfileAndRulesLogic({
 					throw new Error(
 						await responseErrorMessage(response, "Профиль клиники не сохранен"),
 					);
-				const clinicSettings =
-					(await response.json()) as Dashboard["clinicSettings"];
+				const rawSettings: unknown = unwrapApiEnvelope(await response.json());
+				if (!isClinicSettingsObject(rawSettings)) {
+					throw new Error("Профиль клиники не сохранен: сервер вернул неожиданный ответ.");
+				}
+				const clinicSettings = rawSettings;
 				setDashboard((current) =>
 					current
 						? {
@@ -221,16 +241,12 @@ export function useClinicProfileAndRulesLogic({
 				throw new Error(
 					await responseErrorMessage(response, "Прайс-лист не разобран"),
 				);
-			const analysis = (await response.json()) as DentalPricelistAnalysisResponse;
-			if (
-				!analysis ||
-				!Array.isArray(analysis.items) ||
-				!Array.isArray(analysis.summary) ||
-				!Array.isArray(analysis.warnings)
-			)
+			const rawAnalysis: unknown = unwrapApiEnvelope(await response.json());
+			if (!isPricelistAnalysisResponse(rawAnalysis))
 				throw new Error(
 					"Прайс-лист не разобран: сервер вернул ответ без разобранных позиций.",
 				);
+			const analysis = rawAnalysis;
 			setPricelistAnalysis(analysis);
 			setError(null);
 		} catch (analysisError) {

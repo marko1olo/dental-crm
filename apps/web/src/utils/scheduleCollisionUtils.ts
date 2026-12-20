@@ -1,4 +1,22 @@
 import { type Appointment, type Dashboard, areIntervalsOverlapping } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicDayBoundsUtc,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+
+function shiftIsoCalendarDay(dateYmd: string, days: number): string {
+	const [yearStr, monthStr, dayStr] = dateYmd.split("-");
+	const year = Number.parseInt(yearStr ?? "", 10);
+	const month = Number.parseInt(monthStr ?? "", 10);
+	const day = Number.parseInt(dayStr ?? "", 10);
+	if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+		return dateYmd;
+	}
+	return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
 
 export type SuggestedSlot = {
 	timeDisplay: string;
@@ -67,6 +85,7 @@ export type ResourceCollisionOptions = {
 	formatTimeFn?: ((iso: string) => string) | undefined;
 	allowCitoOverbooking?: boolean | undefined;
 	isCito?: boolean | undefined;
+	clinicTimezone?: string | undefined;
 };
 
 export function findNearestAvailableSlot(
@@ -94,6 +113,11 @@ export function findNearestAvailableSlot(
 
 	const durationMs = draftEnd - draftStart;
 	const format = options.formatTimeFn ?? ((iso: string) => iso.slice(11, 16));
+	const candidateTz = options.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 
 	const activeAppointments = (appointments ?? []).filter((a) => {
 		if (options.excludeAppointmentId && a.id === options.excludeAppointmentId)
@@ -147,12 +171,12 @@ export function findNearestAvailableSlot(
 	}
 	boundaryCandidates.sort((a, b) => a - b);
 
-	const draftDateStr = new Date(draftStart).toISOString().slice(0, 10);
+	const draftDateStr = formatDateIsoInTimeZone(draftStart, resolvedTz);
 
 	for (const candStart of boundaryCandidates) {
 		const candEnd = candStart + durationMs;
-		const candDateStr = new Date(candStart).toISOString().slice(0, 10);
-		if (candDateStr === draftDateStr && new Date(candStart).getUTCHours() < 21) {
+		const candDateStr = formatDateIsoInTimeZone(candStart, resolvedTz);
+		if (candDateStr === draftDateStr && getClinicWallClockParts(candStart, resolvedTz).hour < 21) {
 			if (isIntervalFree(candStart, candEnd)) {
 				const startsAtIso = new Date(candStart).toISOString();
 				const endsAtIso = new Date(candEnd).toISOString();
@@ -172,9 +196,9 @@ export function findNearestAvailableSlot(
 	for (let offset = stepMs; offset <= 8 * 3600_000; offset += stepMs) {
 		const candStart = initialCandStart + offset;
 		const candEnd = candStart + durationMs;
-		const candDateStr = new Date(candStart).toISOString().slice(0, 10);
+		const candDateStr = formatDateIsoInTimeZone(candStart, resolvedTz);
 		if (candDateStr !== draftDateStr) break;
-		if (new Date(candStart).getUTCHours() >= 21) break;
+		if (getClinicWallClockParts(candStart, resolvedTz).hour >= 21) break;
 
 		if (isIntervalFree(candStart, candEnd)) {
 			const startsAtIso = new Date(candStart).toISOString();
@@ -189,10 +213,9 @@ export function findNearestAvailableSlot(
 		}
 	}
 
-	// Priority 3: Scan earlier on the same day (between 08:00 and draftStart)
-	const morningStart = new Date(draftStart);
-	morningStart.setUTCHours(8, 0, 0, 0);
-	const morningStartMs = morningStart.getTime();
+	// Priority 3: Scan earlier on the same clinic day (between 08:00 and draftStart)
+	const morningStartMs =
+		getClinicDayBoundsUtc(draftDateStr, resolvedTz).startUtc.getTime() + 8 * 3600_000;
 
 	if (draftStart > morningStartMs) {
 		for (
@@ -215,16 +238,15 @@ export function findNearestAvailableSlot(
 		}
 	}
 
-	// Priority 4: Tomorrow morning (09:00 UTC)
-	const nextDay = new Date(draftStart);
-	nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-	nextDay.setUTCHours(9, 0, 0, 0);
-	const nextDayStartMs = nextDay.getTime();
+	// Priority 4: Tomorrow morning (09:00 in clinic timezone)
+	const nextDateStr = shiftIsoCalendarDay(draftDateStr, 1);
+	const nextDayStartMs =
+		getClinicDayBoundsUtc(nextDateStr, resolvedTz).startUtc.getTime() + 9 * 3600_000;
 
 	for (let offset = 0; offset <= 8 * 3600_000; offset += stepMs) {
 		const candStart = nextDayStartMs + offset;
 		const candEnd = candStart + durationMs;
-		if (new Date(candStart).getUTCHours() >= 21) break;
+		if (getClinicWallClockParts(candStart, resolvedTz).hour >= 21) break;
 
 		if (isIntervalFree(candStart, candEnd)) {
 			const startsAtIso = new Date(candStart).toISOString();

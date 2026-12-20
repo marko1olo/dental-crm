@@ -11,7 +11,7 @@
  */
 
 import { z } from "zod";
-import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -196,27 +196,36 @@ export class KktLanPrinterService {
 				headers: denteClinicalReadHeaders({ "Content-Type": "application/json" }),
 			});
 			if (res.ok) {
-				const data = await res.json();
-				if (data.status) {
-					if (data.status.online) {
+				const rawData: unknown = unwrapApiEnvelope(await res.json());
+				const statusObj = isPlainRecord(rawData) && isPlainRecord(rawData.status) ? rawData.status : null;
+				if (statusObj) {
+					const online = Boolean(statusObj.online);
+					if (online) {
 						this.recordSuccess();
 					} else {
 						this.recordFailure();
 					}
 					return {
-						online: Boolean(data.status.online),
-						paperOk: Boolean(data.status.paperOk),
-						coverClosed: Boolean(data.status.coverClosed),
-						fnPresent: Boolean(data.status.fnPresent),
-						fnFiscalized: Boolean(data.status.fnFiscalized),
-						latencyMs: data.status.latencyMs ?? 8,
-						modelName: data.status.modelName ?? (cfg.protocol === "shtrih" ? "ШТРИХ-М-01Ф (LAN)" : "АТОЛ 27Ф (LAN)"),
-						fnSerial: data.status.fnSerial,
-						kktSerialNumber: data.status.kktSerialNumber,
-						error: data.status.error ?? undefined,
+						online,
+						paperOk: Boolean(statusObj.paperOk),
+						coverClosed: Boolean(statusObj.coverClosed),
+						fnPresent: Boolean(statusObj.fnPresent),
+						fnFiscalized: Boolean(statusObj.fnFiscalized),
+						latencyMs: typeof statusObj.latencyMs === "number" ? statusObj.latencyMs : 8,
+						modelName:
+							typeof statusObj.modelName === "string"
+								? statusObj.modelName
+								: cfg.protocol === "shtrih"
+									? "ШТРИХ-М-01Ф (LAN)"
+									: "АТОЛ 27Ф (LAN)",
+						...(typeof statusObj.fnSerial === "string" ? { fnSerial: statusObj.fnSerial } : {}),
+						...(typeof statusObj.kktSerialNumber === "string" ? { kktSerialNumber: statusObj.kktSerialNumber } : {}),
+						error: typeof statusObj.error === "string" ? statusObj.error : undefined,
 						checkedAt: nowIso,
 					};
 				}
+			} else {
+				logger.debug("[KktLanPrinterService] Device status check returned non-OK", { status: res.status });
 			}
 		} catch (statusErr) {
 			logger.debug("[KktLanPrinterService] Fallback device status check failed:", statusErr);
@@ -441,26 +450,50 @@ export class KktLanPrinterService {
 			});
 
 			if (res.ok) {
-				const data = await res.json();
-				const isOffline = data.status === "hardware_offline";
+				const rawData: unknown = unwrapApiEnvelope(await res.json());
+				if (!isPlainRecord(rawData)) {
+					this.recordFailure();
+					logger.warn("[KktLanPrinterService] Invalid fiscal receipt response payload");
+					return {
+						success: false,
+						status: "hardware_offline",
+						error: "Некорректный формат ответа сервера печати чека.",
+					};
+				}
+				const statusStr = typeof rawData.status === "string" && rawData.status ? rawData.status : "printed";
+				const isOffline =
+					statusStr === "hardware_offline" || statusStr === "queued_offline" || statusStr === "error";
 				if (isOffline) {
 					this.recordFailure();
 				} else {
 					this.recordSuccess();
 				}
+				const fiscalDocNumRaw = rawData.fiscalDocumentNumber;
+				const fiscalDocNum =
+					typeof fiscalDocNumRaw === "string" || typeof fiscalDocNumRaw === "number"
+						? String(fiscalDocNumRaw)
+						: undefined;
+				const hardwareWarning =
+					typeof rawData.hardwareWarning === "string" && rawData.hardwareWarning
+						? rawData.hardwareWarning
+						: undefined;
+				const resultStatus: FiscalReceiptPrintResult["status"] = isOffline ? "hardware_offline" : "printed";
 				return {
 					success: !isOffline,
-					status: data.status || "printed",
-					queueId: data.queueId,
-					fiscalSign: isOffline ? undefined : data.fiscalSign,
-					fiscalDocNum: isOffline ? undefined : (data.fiscalDocumentNumber ? String(data.fiscalDocumentNumber) : undefined),
-					fnSerial: isOffline ? undefined : data.fnSerial,
-					printedAt: data.receiptIssuedAt || now.toISOString(),
-					qrString: isOffline ? undefined : data.qrString,
-					ofdVerificationUrl: isOffline ? undefined : data.ofdVerificationUrl,
-					error: isOffline ? data.hardwareWarning || "Кассовый аппарат временно недоступен (чек помещен в очередь отложенной печати)" : undefined,
+					status: resultStatus,
+					queueId: typeof rawData.queueId === "string" ? rawData.queueId : undefined,
+					fiscalSign: isOffline ? undefined : typeof rawData.fiscalSign === "string" ? rawData.fiscalSign : undefined,
+					fiscalDocNum: isOffline ? undefined : fiscalDocNum,
+					fnSerial: isOffline ? undefined : typeof rawData.fnSerial === "string" ? rawData.fnSerial : undefined,
+					printedAt: typeof rawData.receiptIssuedAt === "string" && rawData.receiptIssuedAt ? rawData.receiptIssuedAt : now.toISOString(),
+					qrString: isOffline ? undefined : typeof rawData.qrString === "string" ? rawData.qrString : undefined,
+					ofdVerificationUrl: isOffline ? undefined : typeof rawData.ofdVerificationUrl === "string" ? rawData.ofdVerificationUrl : undefined,
+					error: isOffline
+						? hardwareWarning || "Кассовый аппарат временно недоступен (чек помещен в очередь отложенной печати)"
+						: undefined,
 				};
 			}
+			logger.warn("[KktLanPrinterService] Fiscal receipt request returned non-OK", { status: res.status });
 		} catch (err: unknown) {
 			this.recordFailure();
 			const errorMsg = err instanceof Error ? err.message : "Сетевой сбой отправки чека";

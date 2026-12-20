@@ -9,6 +9,7 @@ import {
 	responseErrorMessage,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
+import { copyToClinicClipboard } from "../../../components/ui/CopyableValue";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { useAppStore } from "../../../store/appStore";
 import { useSettingsStore } from "../../../store/settingsStore";
@@ -241,25 +242,13 @@ export function useTelegramPatientNotifications({
 			setError(message);
 			return;
 		}
-		try {
-			if (navigator.clipboard?.writeText) {
-				await navigator.clipboard.writeText(text);
-			} else {
-				const area = document.createElement("textarea");
-				area.value = text;
-				area.setAttribute("readonly", "true");
-				area.style.position = "fixed";
-				area.style.left = "-9999px";
-				document.body.appendChild(area);
-				area.select();
-				document.execCommand("copy");
-				document.body.removeChild(area);
-			}
+		const ok = await copyToClinicClipboard(text);
+		if (ok) {
 			setTelegramLinkActionState(`${label} скопирован`);
 			setError(null);
-		} catch {
+		} else {
 			showToast(
-				actionFailureToast("Операция завершилась ошибкой", null),
+				actionFailureToast("Не удалось скопировать в буфер обмена", null),
 				"error",
 			);
 			setTelegramLinkActionState(null);

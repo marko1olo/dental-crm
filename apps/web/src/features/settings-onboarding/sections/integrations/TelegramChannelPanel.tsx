@@ -1,6 +1,7 @@
 import { Copy, Globe, RefreshCw, Send, SlidersHorizontal, Unplug } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
+import { copyToClinicClipboard } from "../../../../components/ui/CopyableValue";
 import {
 	DenteBadge,
 	DenteButton,
@@ -151,11 +152,14 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 	};
 
 	const handleCopyWebhook = () => {
-		if (!effectiveWebhookUrl || typeof navigator === "undefined" || !navigator.clipboard) {
-			return;
-		}
-		void navigator.clipboard.writeText(effectiveWebhookUrl);
-		showToast("Адрес приёма событий скопирован", "info");
+		if (!effectiveWebhookUrl) return;
+		void copyToClinicClipboard(effectiveWebhookUrl).then((ok) => {
+			if (ok) {
+				showToast("Адрес приёма событий скопирован", "info");
+			} else {
+				showToast("Не удалось скопировать адрес приёма событий", "error");
+			}
+		});
 	};
 
 	return (

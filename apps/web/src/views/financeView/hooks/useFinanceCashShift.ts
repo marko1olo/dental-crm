@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import type { Dashboard, Payment } from "@dental/shared";
 import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
@@ -337,8 +338,9 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			await propsOnCloseShift();
 		} else {
 			try {
-				const now = new Date();
-				const localDateCompact = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+				const rawClinicTz = dashboard?.clinicSettings?.profile?.timezone?.trim();
+				const resolvedTz = rawClinicTz && isValidIanaTimeZone(rawClinicTz) ? rawClinicTz : DEFAULT_CLINIC_TIMEZONE;
+				const localDateCompact = getClinicTodayYmd(resolvedTz).replaceAll("-", "");
 				const zNumber = `Z-${localDateCompact}-${shiftNumber}`;
 				await closeShiftMutation.mutateAsync({
 					cashierFullName: paymentFiscalCashierName || undefined,
@@ -361,7 +363,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		safeLocalStorageRemoveItem("dente_cash_shift_delta_kop");
 		void invalidateDomains(["billing", "invoices"]);
 		void fetchServerCashBoxBalance();
-	}, [propsOnCloseShift, closeShiftMutation, paymentFiscalCashierName, shiftNumber, invalidateDomains, fetchServerCashBoxBalance]);
+	}, [propsOnCloseShift, closeShiftMutation, paymentFiscalCashierName, shiftNumber, invalidateDomains, fetchServerCashBoxBalance, dashboard?.clinicSettings?.profile?.timezone]);
 
 	const handleCashIn = useCallback(
 		async (amountRub: number, basis: string, typeAlias?: string) => {

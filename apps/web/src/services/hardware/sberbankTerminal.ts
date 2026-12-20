@@ -35,6 +35,7 @@ import {
 	generateUuidV7,
 } from "@dental/shared";
 import { z } from "zod";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { hardwarePrinter } from "./HardwarePrinter.js";
 import { showToast } from "../../components/GlobalToast.js";
@@ -306,7 +307,7 @@ export class SberbankTerminalService {
 
 			if (res.ok) {
 				const rawJson: unknown = await res.json();
-				const parsed = reconcileRrnResponseSchema.safeParse(rawJson);
+				const parsed = reconcileRrnResponseSchema.safeParse(unwrapApiEnvelope(rawJson));
 				if (!parsed.success) {
 					const invalidMsg = "Некорректный формат ответа службы сверки RRN.";
 					this.updateStatus("communication_error", invalidMsg);
@@ -337,6 +338,7 @@ export class SberbankTerminalService {
 			}
 
 			// Fail safely if endpoint is unreachable or returns error
+			logger.warn("[SberbankTerminalService] reconcileByRrn returned non-OK", { status: res.status, rrn });
 			const failMsg = `Служба сверки RRN вернула код ${res.status}. Автоматическая сверка отклонена. Проверьте бумажный чек терминала.`;
 			this.updateStatus("communication_error", failMsg);
 			return {
@@ -507,7 +509,7 @@ export class SberbankTerminalService {
 		if (!res.ok) {
 			let err: unknown = null;
 			try {
-				err = await res.json();
+				err = unwrapApiEnvelope(await res.json());
 			} catch (parseErr) {
 				logger.warn("[SberbankTerminalService] registerBackendSession error JSON parse failed", {
 					status: res.status,
@@ -543,7 +545,7 @@ export class SberbankTerminalService {
 
 			if (res.ok) {
 				const rawJson: unknown = await res.json();
-				const parsed = sberPosTransactionResponseSchema.safeParse(rawJson);
+				const parsed = sberPosTransactionResponseSchema.safeParse(unwrapApiEnvelope(rawJson));
 				if (!parsed.success) {
 					const msg = "Некорректный формат ответа терминала Сбербанка";
 					this.updateStatus("communication_error", msg);
@@ -554,7 +556,7 @@ export class SberbankTerminalService {
 			let errPayload: { message?: string | undefined; error?: string | undefined } = {};
 			try {
 				const rawErr: unknown = await res.json();
-				const parsedErr = terminalErrorPayloadSchema.safeParse(rawErr);
+				const parsedErr = terminalErrorPayloadSchema.safeParse(unwrapApiEnvelope(rawErr));
 				if (parsedErr.success) {
 					errPayload = parsedErr.data;
 				}
@@ -564,6 +566,7 @@ export class SberbankTerminalService {
 					error: String(parseErr),
 				});
 			}
+			logger.warn("[SberbankTerminalService] dispatchDriverCommand returned non-OK", { status: res.status });
 			const msg =
 				errPayload.message ||
 				`Терминал вернул ошибку выполнения команды (HTTP ${res.status})`;

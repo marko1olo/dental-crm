@@ -1,6 +1,7 @@
 import { Check, Copy, MessageSquare } from "lucide-react";
 import React, { useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
+import { copyToClinicClipboard } from "../../../../components/ui/CopyableValue";
 import { DenteBadge, DenteButton, DenteCard, DenteInput } from "../../../../components/ui";
 import {
 	ClinicSecretVaultInput,
@@ -26,10 +27,13 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 			: "/api/max/webhook";
 
 	const handleCopyWebhook = () => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(webhookUrl);
-			showToast("Адрес приёма событий MAX скопирован", "info");
-		}
+		void copyToClinicClipboard(webhookUrl).then((ok) => {
+			if (ok) {
+				showToast("Адрес приёма событий MAX скопирован", "info");
+			} else {
+				showToast("Не удалось скопировать адрес приёма событий MAX", "error");
+			}
+		});
 	};
 
 	return (

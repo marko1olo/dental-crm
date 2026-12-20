@@ -3,6 +3,7 @@
  * Standards: DICOM Part 3, Mandate 8b (<= 120 lines).
  */
 
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import { getDesktopNativeApi } from "./platformDetection";
 import type { LaunchCtViewerParams, LaunchCtViewerResult } from "./types";
@@ -17,13 +18,14 @@ function parseLaunchViewerResponse(raw: unknown): {
 	error?: string;
 	canFallbackToInternalStudio?: boolean;
 } | null {
-	if (!raw || typeof raw !== "object") return null;
-	const success = "success" in raw && typeof raw.success === "boolean" ? raw.success : false;
-	const viewerName = "viewerName" in raw && typeof raw.viewerName === "string" ? raw.viewerName : undefined;
-	const error = "error" in raw && typeof raw.error === "string" ? raw.error : undefined;
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (!isPlainRecord(unwrapped)) return null;
+	const success = typeof unwrapped.success === "boolean" ? unwrapped.success : false;
+	const viewerName = typeof unwrapped.viewerName === "string" ? unwrapped.viewerName : undefined;
+	const error = typeof unwrapped.error === "string" ? unwrapped.error : undefined;
 	const canFallbackToInternalStudio =
-		"canFallbackToInternalStudio" in raw && typeof raw.canFallbackToInternalStudio === "boolean"
-			? raw.canFallbackToInternalStudio
+		typeof unwrapped.canFallbackToInternalStudio === "boolean"
+			? unwrapped.canFallbackToInternalStudio
 			: undefined;
 	return {
 		success,
@@ -73,7 +75,7 @@ export async function launchExternalCtViewer(params: LaunchCtViewerParams): Prom
 				body: JSON.stringify(params),
 			});
 			if (res.ok) {
-				const parsed = parseLaunchViewerResponse(await res.json());
+				const parsed = parseLaunchViewerResponse(unwrapApiEnvelope(await res.json()));
 				if (parsed?.success) {
 					return { success: true, viewerName: parsed.viewerName || "Нативный просмотрщик КТ" };
 				}

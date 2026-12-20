@@ -19,6 +19,12 @@ import {
 	kopecksToRubles as kopecksToRublesShared,
 	rublesToKopecks as rublesToKopecksShared,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 
 import {
 	formatDateTime,
@@ -190,9 +196,18 @@ export function formatRussianDate(
 }
 
 /**
- * Преобразует объект Date в строку формата «ГГГГ-ММ-ДД» (local YYYY-MM-DD).
+ * Преобразует объект Date в строку формата «ГГГГ-ММ-ДД».
+ * При переданном IANA `timeZone` форматирует строго в поясе клиники;
+ * без `timeZone` сохраняет календарные поля переданного `Date` (для `new Date(y, m, d)`).
  */
-export function localDateString(date: Date = new Date()): string {
+export function localDateString(
+	date: Date = new Date(),
+	timeZone?: string | null,
+): string {
+	const candidateTz = timeZone?.trim();
+	if (candidateTz && isValidIanaTimeZone(candidateTz)) {
+		return formatDateIsoInTimeZone(date, candidateTz);
+	}
 	const year = date.getFullYear();
 	const month = String(date.getMonth() + 1).padStart(2, "0");
 	const day = String(date.getDate()).padStart(2, "0");
@@ -222,17 +237,20 @@ export function formatRussianDateTime(
 
 		const day = parts.find((p) => p.type === "day")?.value ?? "01";
 		const month = parts.find((p) => p.type === "month")?.value ?? "01";
-		const year = parts.find((p) => p.type === "year")?.value ?? "2026";
+		const year =
+			parts.find((p) => p.type === "year")?.value ??
+			String(getClinicWallClockParts(d, DEFAULT_CLINIC_TIMEZONE).year);
 		const hour = parts.find((p) => p.type === "hour")?.value ?? "00";
 		const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
 
 		return `${day}.${month}.${year} ${hour}:${minute}`;
 	} catch {
-		const day = String(d.getDate()).padStart(2, "0");
-		const month = String(d.getMonth() + 1).padStart(2, "0");
-		const year = d.getFullYear();
-		const hour = String(d.getHours()).padStart(2, "0");
-		const min = String(d.getMinutes()).padStart(2, "0");
+		const fallbackParts = getClinicWallClockParts(d, DEFAULT_CLINIC_TIMEZONE);
+		const day = String(fallbackParts.day).padStart(2, "0");
+		const month = String(fallbackParts.month).padStart(2, "0");
+		const year = fallbackParts.year;
+		const hour = String(fallbackParts.hour).padStart(2, "0");
+		const min = String(fallbackParts.minute).padStart(2, "0");
 		return `${day}.${month}.${year} ${hour}:${min}`;
 	}
 }
@@ -243,18 +261,46 @@ export function formatRussianDateTime(
 export function formatBirthDate(
 	value: string | null | undefined,
 	includeAge = false,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
 ): string {
 	if (!value) return "—";
 	const dateGost = formatRussianDateGost(value);
 	if (dateGost === "—" || !includeAge) return dateGost;
 
-	const d = new Date(value);
-	if (Number.isNaN(d.getTime())) return dateGost;
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 
-	const now = new Date();
-	let age = now.getFullYear() - d.getFullYear();
-	const m = now.getMonth() - d.getMonth();
-	if (m < 0 || (m === 0 && now.getDate() < d.getDate())) {
+	let birthYear: number;
+	let birthMonth: number;
+	let birthDay: number;
+	const trimmed = value.trim();
+	const isoDateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	const ruDateOnly = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(trimmed);
+	if (isoDateOnly) {
+		birthYear = Number(isoDateOnly[1]);
+		birthMonth = Number(isoDateOnly[2]);
+		birthDay = Number(isoDateOnly[3]);
+	} else if (ruDateOnly) {
+		birthYear = Number(ruDateOnly[3]);
+		birthMonth = Number(ruDateOnly[2]);
+		birthDay = Number(ruDateOnly[1]);
+	} else {
+		const d = new Date(trimmed);
+		if (Number.isNaN(d.getTime())) return dateGost;
+		const birthParts = getClinicWallClockParts(d, resolvedTz);
+		birthYear = birthParts.year;
+		birthMonth = birthParts.month;
+		birthDay = birthParts.day;
+	}
+
+	const nowParts = getClinicWallClockParts(referenceDate ?? new Date(), resolvedTz);
+	let age = nowParts.year - birthYear;
+	const m = nowParts.month - birthMonth;
+	if (m < 0 || (m === 0 && nowParts.day < birthDay)) {
 		age--;
 	}
 

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { z } from "zod";
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { getDenteAuthHeaders } from "../lib/denteRequestHeaders";
 import { getDemoShowcaseLeads } from "../utils/demoModeEngine";
@@ -150,12 +151,6 @@ const createPatientFromLeadResultSchema = z.object({
 	message: z.string().optional(),
 });
 
-function unwrapApiData(raw: unknown): unknown {
-	return typeof raw === "object" && raw !== null && "data" in raw
-		? Reflect.get(raw, "data")
-		: raw;
-}
-
 function isLeadRecord(value: unknown): value is Lead {
 	if (typeof value !== "object" || value === null) return false;
 	const id = Reflect.get(value, "id");
@@ -198,7 +193,7 @@ function extractPartialLeadPatch(value: unknown): Partial<Lead> {
 }
 
 export function parseConvertLeadResult(raw: unknown): ConvertLeadResult {
-	const data = unwrapApiData(raw);
+	const data = unwrapApiEnvelope(raw);
 	const parsed = convertLeadResultSchema.safeParse(data);
 	if (!parsed.success) {
 		throw new Error("Некорректный ответ сервера при записи лида на приём.");
@@ -218,7 +213,7 @@ export function parseCreatePatientFromLeadResult(raw: unknown): {
 	alreadyExisted?: boolean;
 	message?: string;
 } {
-	const data = unwrapApiData(raw);
+	const data = unwrapApiEnvelope(raw);
 	const parsed = createPatientFromLeadResultSchema.safeParse(data);
 	if (!parsed.success) {
 		throw new Error("Некорректный ответ сервера при создании карты пациента из лида.");
@@ -248,12 +243,15 @@ async function leadsFailureMessage(
 ): Promise<string> {
 	let serverMessage = "";
 	try {
-		const payload: unknown = await response.json();
-		if (typeof payload === "object" && payload !== null) {
-			const msg = Reflect.get(payload, "message");
-			if (typeof msg === "string") {
-				serverMessage = msg.trim();
-			}
+		const rawPayload: unknown = await response.json();
+		const unwrapped = unwrapApiEnvelope(rawPayload);
+		const candidate = isPlainRecord(unwrapped) && typeof unwrapped.message === "string"
+			? unwrapped
+			: isPlainRecord(rawPayload)
+				? rawPayload
+				: null;
+		if (candidate && typeof candidate.message === "string") {
+			serverMessage = candidate.message.trim();
 		}
 	} catch (err: unknown) {
 		logger.debug("[leadsStore] Failed to parse error response JSON:", err);
@@ -301,7 +299,7 @@ export const useLeadsStore = create<LeadsState>((set, get) => ({
 				);
 			}
 			const raw: unknown = await res.json();
-			const data = unwrapApiData(raw);
+			const data = unwrapApiEnvelope(raw);
 			const parsed = Array.isArray(data) ? data.filter(isLeadRecord) : [];
 			set({
 				leads:
@@ -423,9 +421,8 @@ export const useLeadsStore = create<LeadsState>((set, get) => ({
 			}
 
 			const raw: unknown = await res.json();
-			const data = unwrapApiData(raw);
-			const rawLeads =
-				typeof data === "object" && data !== null ? Reflect.get(data, "leads") : undefined;
+			const data = unwrapApiEnvelope(raw);
+			const rawLeads = isPlainRecord(data) ? data.leads : undefined;
 			if (Array.isArray(rawLeads)) {
 				const validLeads = rawLeads.filter(isLeadRecord);
 				const updatedMap = new Map(validLeads.map((l) => [l.id, l]));
@@ -461,7 +458,7 @@ export const useLeadsStore = create<LeadsState>((set, get) => ({
 				);
 			}
 			const raw: unknown = await res.json();
-			const leadCandidate = unwrapApiData(raw);
+			const leadCandidate = unwrapApiEnvelope(raw);
 			if (!isLeadRecord(leadCandidate)) {
 				throw new Error("Некорректный ответ сервера при создании лида.");
 			}
@@ -491,7 +488,7 @@ export const useLeadsStore = create<LeadsState>((set, get) => ({
 				);
 			}
 			const raw: unknown = await res.json();
-			const updatedData = unwrapApiData(raw);
+			const updatedData = unwrapApiEnvelope(raw);
 			const updatedLead = isLeadRecord(updatedData)
 				? updatedData
 				: extractPartialLeadPatch(updatedData);
@@ -524,7 +521,7 @@ export const useLeadsStore = create<LeadsState>((set, get) => ({
 					),
 				);
 			}
-			const json: unknown = await res.json();
+			const json: unknown = unwrapApiEnvelope(await res.json());
 			const result = parseConvertLeadResult(json);
 			const nextStatus: LeadStatus =
 				(result.hasAppointmentDates ?? Boolean(payload.appointmentStart))
@@ -591,7 +588,7 @@ export const useLeadsStore = create<LeadsState>((set, get) => ({
 					),
 				);
 			}
-			const raw: unknown = await res.json();
+			const raw: unknown = unwrapApiEnvelope(await res.json());
 			const data = parseCreatePatientFromLeadResult(raw);
 			set({
 				leads: get().leads.map((l) =>

@@ -5,6 +5,11 @@
 
 import type { KraftPackageVerificationVerdict } from "@dental/shared";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	parseSanpinBarcode,
 	parseUniversalBarcode,
 } from "../usbBarcodeScanner.js";
@@ -13,7 +18,15 @@ import {
  * Verifies SanPiN 3.3686-21 sterilization package barcode:
  * Checks integrity, autoclave cycle, packaging date, shelf life, and expiration.
  */
-export function verifyKraftPackageBarcode(rawBarcode: string): KraftPackageVerificationVerdict {
+export function verifyKraftPackageBarcode(
+	rawBarcode: string,
+	clinicTimezone?: string | undefined,
+): KraftPackageVerificationVerdict {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 	if (!rawBarcode || typeof rawBarcode !== "string" || !rawBarcode.trim()) {
 		return {
 			isValid: false,
@@ -27,7 +40,7 @@ export function verifyKraftPackageBarcode(rawBarcode: string): KraftPackageVerif
 	const clean = rawBarcode.trim();
 
 	// 1. Structured SanPiN barcode
-	const sanpin = parseSanpinBarcode(clean);
+	const sanpin = parseSanpinBarcode(clean, resolvedTz);
 	if (sanpin) {
 		const isExpired = sanpin.isExpired ?? false;
 		let daysRemaining: number | undefined;
@@ -94,7 +107,7 @@ export function verifyKraftPackageBarcode(rawBarcode: string): KraftPackageVerif
 			rawBarcode: clean,
 			status: "sterile_valid",
 			batchId: gs1.batchLot ? `LOT-${gs1.batchLot}` : `GTIN-${gs1.gtin}`,
-			packDateFormatted: new Date().toISOString().slice(0, 10),
+			packDateFormatted: getClinicTodayYmd(resolvedTz),
 			expDateFormatted: gs1.expirationDate || "2027-12-31",
 			daysLifespan: 365,
 			daysRemaining: 180,

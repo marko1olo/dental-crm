@@ -128,6 +128,7 @@ export interface TreatmentPlanAiAuditOptions {
 	readonly doctorFullName?: string | undefined;
 	readonly doctorSpecialty?: string | undefined;
 	readonly clinicName?: string | undefined;
+	readonly clinicPhone?: string | undefined;
 	readonly userPrompt?: string | undefined;
 	readonly authHeaders?: Record<string, string> | undefined;
 	readonly timeoutMs?: number | undefined;

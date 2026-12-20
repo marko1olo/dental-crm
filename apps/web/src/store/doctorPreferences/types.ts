@@ -172,4 +172,5 @@ export interface DoctorPreferencesState {
 	resetPreferences: () => void;
 	applySpecialtyPreset: (specialty: DoctorSpecialtyKey) => void;
 	loadServerPreferences: () => Promise<void>;
+	syncError?: string | null | undefined;
 }

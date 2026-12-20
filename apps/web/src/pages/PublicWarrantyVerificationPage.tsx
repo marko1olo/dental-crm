@@ -15,7 +15,7 @@ import {
 import { DentalCrown } from "../components/icons/DentalIcons";
 import { DenteButton } from "../components/ui/DenteButton";
 import { DenteInput } from "../components/ui/DenteInput";
-import { isPlainRecord } from "../lib/apiResponseHandler";
+import { extractErrorMessageFromPayload, isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { clientLogger } from "../services/logging/clientLogger";
 
 interface PublicWarrantyItem {
@@ -49,6 +49,20 @@ interface PublicWarrantyCertificate {
 
 export interface PublicWarrantyVerificationPageProps {
 	readonly certificateNumber?: string | null;
+}
+
+function parsePublicWarrantyItem(value: unknown): PublicWarrantyItem | null {
+	if (!isPlainRecord(value)) return null;
+	return {
+		...(typeof value.toothNumber === "string" ? { toothNumber: value.toothNumber } : {}),
+		...(typeof value.clinicalWorkTitle === "string" ? { clinicalWorkTitle: value.clinicalWorkTitle } : {}),
+		...(typeof value.materialName === "string" ? { materialName: value.materialName } : {}),
+		...(typeof value.manufacturer === "string" ? { manufacturer: value.manufacturer } : {}),
+		...(typeof value.vitaShade === "string" ? { vitaShade: value.vitaShade } : {}),
+		...(typeof value.lotNumber === "string" ? { lotNumber: value.lotNumber } : {}),
+		...(typeof value.serviceCode804n === "string" ? { serviceCode804n: value.serviceCode804n } : {}),
+		...(typeof value.labOrderNumber === "string" ? { labOrderNumber: value.labOrderNumber } : {}),
+	};
 }
 
 function formatDateRu(isoStr?: string | null): string {
@@ -90,50 +104,52 @@ export function PublicWarrantyVerificationPage({
 
 		try {
 			const res = await fetch(`/api/public/warranty/${encodeURIComponent(trimmed)}`);
-			let parsedJson: { message?: string; certificate?: PublicWarrantyCertificate } | null = null;
+			let rawPayload: unknown = null;
+			let parsedCertificate: PublicWarrantyCertificate | undefined;
 			try {
-				const raw: unknown = await res.json();
-				if (isPlainRecord(raw)) {
-					const certCandidate = isPlainRecord(raw.certificate)
-						? {
-								certificateNumber: typeof raw.certificate.certificateNumber === "string" ? raw.certificate.certificateNumber : "",
-								status: typeof raw.certificate.status === "string" ? raw.certificate.status : "unknown",
-								clinicName: typeof raw.certificate.clinicName === "string" ? raw.certificate.clinicName : "",
-								...(typeof raw.certificate.clinicLegalName === "string" ? { clinicLegalName: raw.certificate.clinicLegalName } : {}),
-								...(typeof raw.certificate.clinicPhone === "string" ? { clinicPhone: raw.certificate.clinicPhone } : {}),
-								...(typeof raw.certificate.clinicAddress === "string" ? { clinicAddress: raw.certificate.clinicAddress } : {}),
-								...(typeof raw.certificate.clinicWebsite === "string" ? { clinicWebsite: raw.certificate.clinicWebsite } : {}),
-								warrantyMonths: typeof raw.certificate.warrantyMonths === "number" ? raw.certificate.warrantyMonths : 0,
-								serviceLifeMonths: typeof raw.certificate.serviceLifeMonths === "number" ? raw.certificate.serviceLifeMonths : 0,
-								issuedAt: typeof raw.certificate.issuedAt === "string" ? raw.certificate.issuedAt : "",
-								expiresAt: typeof raw.certificate.expiresAt === "string" ? raw.certificate.expiresAt : "",
-								...(typeof raw.certificate.nextRecallDate === "string" || raw.certificate.nextRecallDate === null
-									? { nextRecallDate: raw.certificate.nextRecallDate }
-									: {}),
-								...(Array.isArray(raw.certificate.items) ? { items: raw.certificate.items.filter(isPlainRecord) } : {}),
-								integritySha256: typeof raw.certificate.integritySha256 === "string" ? raw.certificate.integritySha256 : "",
-								...(typeof raw.certificate.notes === "string" || raw.certificate.notes === null
-									? { notes: raw.certificate.notes }
-									: {}),
-						  }
+				rawPayload = await res.json();
+				const unwrapped = unwrapApiEnvelope(rawPayload);
+				const source = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawPayload) ? rawPayload : null;
+				if (source && isPlainRecord(source.certificate)) {
+					const rawCert = source.certificate;
+					const parsedItems = Array.isArray(rawCert.items)
+						? rawCert.items.map(parsePublicWarrantyItem).filter((it): it is PublicWarrantyItem => it !== null)
 						: undefined;
-					parsedJson = {
-						...(typeof raw.message === "string" ? { message: raw.message } : {}),
-						...(certCandidate ? { certificate: certCandidate } : {}),
+					parsedCertificate = {
+						certificateNumber: typeof rawCert.certificateNumber === "string" ? rawCert.certificateNumber : "",
+						status: typeof rawCert.status === "string" ? rawCert.status : "unknown",
+						clinicName: typeof rawCert.clinicName === "string" ? rawCert.clinicName : "",
+						...(typeof rawCert.clinicLegalName === "string" ? { clinicLegalName: rawCert.clinicLegalName } : {}),
+						...(typeof rawCert.clinicPhone === "string" ? { clinicPhone: rawCert.clinicPhone } : {}),
+						...(typeof rawCert.clinicAddress === "string" ? { clinicAddress: rawCert.clinicAddress } : {}),
+						...(typeof rawCert.clinicWebsite === "string" ? { clinicWebsite: rawCert.clinicWebsite } : {}),
+						warrantyMonths: typeof rawCert.warrantyMonths === "number" ? rawCert.warrantyMonths : 0,
+						serviceLifeMonths: typeof rawCert.serviceLifeMonths === "number" ? rawCert.serviceLifeMonths : 0,
+						issuedAt: typeof rawCert.issuedAt === "string" ? rawCert.issuedAt : "",
+						expiresAt: typeof rawCert.expiresAt === "string" ? rawCert.expiresAt : "",
+						...(typeof rawCert.nextRecallDate === "string" || rawCert.nextRecallDate === null
+							? { nextRecallDate: rawCert.nextRecallDate }
+							: {}),
+						...(parsedItems !== undefined ? { items: parsedItems } : {}),
+						integritySha256: typeof rawCert.integritySha256 === "string" ? rawCert.integritySha256 : "",
+						...(typeof rawCert.notes === "string" || rawCert.notes === null ? { notes: rawCert.notes } : {}),
 					};
 				}
 			} catch (parseErr) {
-				clientLogger.warn("[PublicWarrantyVerificationPage] Non-JSON warranty response", parseErr);
+				clientLogger.warn("[PublicWarrantyVerificationPage] Non-JSON warranty response", parseErr, {
+					status: res.status,
+				});
 			}
 
 			if (!res.ok) {
-				setError(
-					parsedJson?.message ||
-						`Гарантийный паспорт ${trimmed} не найден. Проверьте правильность введенного номера или отсканируйте актуальный QR-код.`,
-				);
+				clientLogger.warn("[PublicWarrantyVerificationPage] Warranty lookup returned non-OK", {
+					status: res.status,
+				});
+				const fallback = `Гарантийный паспорт ${trimmed} не найден. Проверьте правильность введенного номера или отсканируйте актуальный QR-код.`;
+				setError(extractErrorMessageFromPayload(rawPayload, fallback, res.status));
 				setCertificate(null);
-			} else if (parsedJson?.certificate) {
-				setCertificate(parsedJson.certificate);
+			} else if (parsedCertificate) {
+				setCertificate(parsedCertificate);
 				setError(null);
 			} else {
 				setError("Не удалось получить данные сертификата.");
@@ -234,8 +250,21 @@ export function PublicWarrantyVerificationPage({
 							</p>
 						</div>
 					</div>
-					<div className="pt-2 text-xs text-[var(--ink-muted)] border-t border-[var(--danger)]/20">
-						Если вы только что вышли от врача, данные могут загружаться в течение 1–2 минут. При возникновении вопросов обратитесь в регистратуру клиники.
+					<div className="pt-2 text-xs text-[var(--ink-muted)] border-t border-[var(--danger)]/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+						<span>
+							Если вы только что вышли от врача, данные могут загружаться в течение 1–2 минут. При возникновении вопросов обратитесь в регистратуру клиники.
+						</span>
+						{(activeCert || inputCert).trim() && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="md"
+								onClick={() => void fetchWarranty(activeCert || inputCert)}
+								className="shrink-0 max-md:min-h-[44px]"
+							>
+								Повторить
+							</DenteButton>
+						)}
 					</div>
 				</div>
 			)}

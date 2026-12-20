@@ -24,6 +24,7 @@ import type {
 	TaxDeductionApplicationForm,
 	UiLanguage,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 export type { OdontogramViewMode };
 import {
 	safeLocalStorageGetItem,
@@ -112,7 +113,7 @@ export const defaultUiPreferences: UiPreferences = {
 	scheduleStatusFilter: "all",
 	scheduleDateFilter: "",
 	paymentMethod: "card",
-	taxDocumentYear: new Date().getFullYear(),
+	taxDocumentYear: Number.parseInt(getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE).slice(0, 4), 10),
 	selectedDocumentKind: "patient_intake_questionnaire",
 	taxApplicationForm: "knd_1151156",
 	taxApplicationDeliveryChannel: "paper",
@@ -166,8 +167,7 @@ export function loadUiPreferences(): UiPreferences {
 		};
 		// Prevent parasitic yesterday/stale date filter leak into new sessions (Mandates 8d, 8n)
 		if (prefs.scheduleDateFilter) {
-			const d = new Date();
-			const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+			const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 			if (prefs.scheduleDateFilter <= todayIso) {
 				prefs.scheduleDateFilter = "";
 			}

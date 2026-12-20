@@ -6,12 +6,41 @@ import type { ShiftMostLoadedResource } from "../components/shift/intelligence/S
 import { DenteButton } from "../components/ui";
 import { EmkControlBoard } from "../components/visit/EmkControlBoard";
 
+export type ShiftSecondaryTab = "emk" | "intelligence";
+
+export interface ShiftSecondaryAccordionState {
+	readonly activeTab: ShiftSecondaryTab;
+	readonly isExpanded: boolean;
+}
+
+export type ShiftSecondaryAccordionAction =
+	| { readonly type: "toggle" }
+	| { readonly type: "select_tab"; readonly tab: ShiftSecondaryTab };
+
+export function reduceShiftSecondaryAccordionState(
+	state: ShiftSecondaryAccordionState,
+	action: ShiftSecondaryAccordionAction,
+): ShiftSecondaryAccordionState {
+	if (action.type === "toggle") {
+		return {
+			...state,
+			isExpanded: !state.isExpanded,
+		};
+	}
+	return {
+		activeTab: action.tab,
+		isExpanded: true,
+	};
+}
+
 export interface ShiftSecondaryAccordionProps {
 	dashboard?: Dashboard | undefined;
 	mostLoadedResource?: ShiftMostLoadedResource | string | null | undefined;
 	activeQueueRole?: string | undefined;
 	rolesWorthShowing?: boolean | undefined;
 	staffRoleLabels?: Record<string, string> | undefined;
+	initialExpanded?: boolean | undefined;
+	initialTab?: ShiftSecondaryTab | undefined;
 }
 
 export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = ({
@@ -20,9 +49,14 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 	activeQueueRole,
 	rolesWorthShowing,
 	staffRoleLabels,
+	initialExpanded = false,
+	initialTab = "emk",
 }) => {
-	const [secondaryTab, setSecondaryTab] = useState<"emk" | "intelligence">("emk");
-	const [isSecondaryExpanded, setIsSecondaryExpanded] = useState<boolean>(false);
+	const [accordionState, setAccordionState] = useState<ShiftSecondaryAccordionState>({
+		activeTab: initialTab,
+		isExpanded: initialExpanded,
+	});
+	const { activeTab: secondaryTab, isExpanded: isSecondaryExpanded } = accordionState;
 
 	return (
 		<section
@@ -41,10 +75,7 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 						variant={secondaryTab === "emk" && isSecondaryExpanded ? "secondary" : "ghost"}
 						size="sm"
 						data-testid="tab-shift-secondary-emk"
-						onClick={() => {
-							setSecondaryTab("emk");
-							if (!isSecondaryExpanded) setIsSecondaryExpanded(true);
-						}}
+						onClick={() => setAccordionState((prev) => reduceShiftSecondaryAccordionState(prev, { type: "select_tab", tab: "emk" }))}
 					>
 						Контроль качества ЭМК
 					</DenteButton>
@@ -53,10 +84,7 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 						variant={secondaryTab === "intelligence" && isSecondaryExpanded ? "secondary" : "ghost"}
 						size="sm"
 						data-testid="tab-shift-secondary-intelligence"
-						onClick={() => {
-							setSecondaryTab("intelligence");
-							if (!isSecondaryExpanded) setIsSecondaryExpanded(true);
-						}}
+						onClick={() => setAccordionState((prev) => reduceShiftSecondaryAccordionState(prev, { type: "select_tab", tab: "intelligence" }))}
 					>
 						Операционный контроль смены
 					</DenteButton>
@@ -67,7 +95,7 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 					variant="secondary"
 					size="sm"
 					data-testid="btn-shift-secondary-toggle"
-					onClick={() => setIsSecondaryExpanded(!isSecondaryExpanded)}
+					onClick={() => setAccordionState((prev) => reduceShiftSecondaryAccordionState(prev, { type: "toggle" }))}
 					aria-expanded={isSecondaryExpanded}
 					rightIcon={isSecondaryExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
 				>

@@ -1,3 +1,8 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../services/logging/clientLogger";
 
 /**
@@ -9,29 +14,18 @@ export function calendarDayInTimeZone(
 	moment: Date,
 	timeZone?: string | null,
 ): string {
-	if (timeZone) {
-		try {
-			// en-CA даёт ISO-подобный вид ГГГГ-ММ-ДД. Тот же приём, что на сервере в
-			// routes/dayConfirmations.ts: готовой функции «мгновение → местная дата» в
-			// стандартной библиотеке нет.
-			return new Intl.DateTimeFormat("en-CA", {
-				timeZone,
-				year: "numeric",
-				month: "2-digit",
-				day: "2-digit",
-			}).format(moment);
-		} catch (err: unknown) {
-			// Пояс не разобран — считаем по местному. Пустая дата в поле медицинского
-			// документа хуже даты, посчитанной по поясу рабочей машины.
-			clientLogger.warn(
-				"[dateTimeUtils] Некорректный часовой пояс в calendarDayInTimeZone, используем системный пояс",
-				{ timeZone, error: err instanceof Error ? err.message : String(err) },
-				{ module: "dateTimeUtils" },
-			);
+	const candidateTz = timeZone?.trim();
+	if (candidateTz) {
+		if (isValidIanaTimeZone(candidateTz)) {
+			return formatDateIsoInTimeZone(moment, candidateTz);
 		}
+		clientLogger.warn(
+			"[dateTimeUtils] Некорректный часовой пояс в calendarDayInTimeZone, используем пояс клиники по умолчанию",
+			{ timeZone: candidateTz },
+			{ module: "dateTimeUtils" },
+		);
 	}
-	const pad = (value: number) => String(value).padStart(2, "0");
-	return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+	return formatDateIsoInTimeZone(moment, DEFAULT_CLINIC_TIMEZONE);
 }
 
 /**
@@ -362,21 +356,32 @@ export function isValidDateParts(
 	);
 }
 
-export function toDateInputValue(value: string | null | undefined): string {
+export function toDateInputValue(
+	value: string | null | undefined,
+	timeZone?: string | null,
+): string {
 	const trimmed = value?.trim() ?? "";
 	if (!trimmed) return "";
-	const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
-	if (iso && isValidDateParts(Number(iso[1]), Number(iso[2]), Number(iso[3])))
-		return `${iso[1]}-${iso[2]}-${iso[3]}`;
+	const hasExplicitOffsetInstant =
+		/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(
+			trimmed,
+		);
+	if (!hasExplicitOffsetInstant) {
+		const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+		if (iso && isValidDateParts(Number(iso[1]), Number(iso[2]), Number(iso[3])))
+			return `${iso[1]}-${iso[2]}-${iso[3]}`;
+	}
 	const ru = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(trimmed);
 	if (ru && isValidDateParts(Number(ru[3]), Number(ru[2]), Number(ru[1])))
 		return `${ru[3]}-${ru[2]}-${ru[1]}`;
 	const parsed = new Date(trimmed);
 	if (Number.isNaN(parsed.getTime())) return trimmed;
-	const local = new Date(
-		parsed.getTime() - parsed.getTimezoneOffset() * 60_000,
-	);
-	return local.toISOString().slice(0, 10);
+	const candidateTz = timeZone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	return formatDateIsoInTimeZone(parsed, resolvedTz);
 }
 
 export function isDateInputValue(value: string): boolean {

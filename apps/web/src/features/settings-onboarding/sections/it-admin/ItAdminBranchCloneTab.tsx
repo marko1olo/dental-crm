@@ -5,6 +5,7 @@ import {
 	type ClinicConfigBundleV2,
 	type ConfigAuditSnapshot,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useQueryClient } from "@tanstack/react-query";
 import {
 	AlertTriangle,
@@ -140,7 +141,7 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 				try {
 					const a = document.createElement("a");
 					a.href = url;
-					a.download = `dente-config-${bundle.scope}-${new Date().toISOString().slice(0, 10)}.json`;
+					a.download = `dente-config-${bundle.scope}-${getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)}.json`;
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);

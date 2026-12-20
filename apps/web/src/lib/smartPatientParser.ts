@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { textToNumbers } from "./stringUtils";
 
 export interface ParsedPatientData {
@@ -22,16 +23,14 @@ function isRealPastDateOnly(value: string): boolean {
 	const month = Number(match[2]);
 	const day = Number(match[3]);
 	if (month < 1 || month > 12 || day < 1 || day > 31) return false;
-	const asDate = new Date(year, month - 1, day);
+	const probe = new Date(Date.UTC(year, month - 1, day));
 	if (
-		asDate.getFullYear() !== year ||
-		asDate.getMonth() !== month - 1 ||
-		asDate.getDate() !== day
+		probe.getUTCFullYear() !== year ||
+		probe.getUTCMonth() !== month - 1 ||
+		probe.getUTCDate() !== day
 	)
 		return false;
-	const endOfToday = new Date();
-	endOfToday.setHours(23, 59, 59, 999);
-	return asDate.getTime() <= endOfToday.getTime();
+	return value <= getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 }
 
 export function parsePatientDictationLocal(input: string): ParsedPatientData {

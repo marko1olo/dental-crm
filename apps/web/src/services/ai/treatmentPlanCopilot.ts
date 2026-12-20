@@ -520,7 +520,7 @@ export function buildChairsidePatientCasePresentation(
 		patientFullName: options.patientName?.trim() || "Уважаемый Пациент",
 		doctorFullName: (options.doctorFullName || options.doctorName)?.trim() || "Лечащий врач",
 		clinicName: options.clinicName?.trim() || "DENTE Стоматология",
-		clinicPhone: "+7 (495) 000-00-00",
+		clinicPhone: options.clinicPhone?.trim() || "",
 		planTitle: options.selectedTierTitle?.trim() || "Комплексный план лечения",
 		items: effectiveItems,
 		installmentAvailable: true,

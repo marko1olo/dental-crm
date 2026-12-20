@@ -42,6 +42,7 @@ import { logger } from "../utils/logger";
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 
 import {
 	denteClinicalMutationHeaders,
@@ -254,7 +255,7 @@ export function parseWhatsappSettingsPayload(
 	}
 	let payload: unknown;
 	try {
-		payload = JSON.parse(trimmed);
+		payload = unwrapApiEnvelope(JSON.parse(trimmed));
 	} catch (parseErr: unknown) {
 		logger.debug("[useWhatsappSettings] Malformed settings JSON payload:", parseErr);
 		return { ok: false, status };
@@ -397,8 +398,8 @@ export function useWhatsappSettings() {
 				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
-				const rawStatus: unknown = await res.json();
-				if (isPlainObject(rawStatus)) {
+				const rawStatus: unknown = unwrapApiEnvelope(await res.json());
+				if (isPlainRecord(rawStatus)) {
 					setStatus({
 						channel: "whatsapp",
 						connected: propOf(rawStatus, "connected") === true,

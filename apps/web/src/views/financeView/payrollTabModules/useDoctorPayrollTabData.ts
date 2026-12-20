@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { calculateDoctorPeriodPayroll, type DoctorCompletedServiceItem, type DoctorPayrollResult } from "@dental/shared/payroll";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type { PayrollDoctorOption } from "./types";
 import { fetchDoctorEarningsWithStatusApi } from "../../../components/payroll/fetchDoctorEarningsApi";
 import { exportDoctorPayrollCsv, printDoctorPayslipHtml } from "./payrollTabExportUtils";
@@ -17,6 +18,8 @@ export interface UseDoctorPayrollTabDataParams {
 	readonly clinicName?: string | undefined;
 	readonly doctorsList?: readonly PayrollDoctorOption[] | undefined;
 	readonly services?: readonly DoctorCompletedServiceItem[] | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 export interface UseDoctorPayrollTabDataReturn {
@@ -37,10 +40,28 @@ export interface UseDoctorPayrollTabDataReturn {
 	readonly doctors: readonly PayrollDoctorOption[];
 }
 
+export function resolveCurrentPayrollPeriodBounds(
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): { readonly start: string; readonly end: string } {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const todayYmd = getClinicTodayYmd(resolvedTz, referenceDate);
+	const [y = 2026, m = 1] = todayYmd.split("-").map(Number);
+	const ym = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}`;
+	const lastDay = String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0");
+	return {
+		start: `${ym}-01`,
+		end: `${ym}-${lastDay}`,
+	};
+}
+
 export function useDoctorPayrollTabData({
 	clinicName,
 	doctorsList,
 	services = [],
+	clinicTimezone,
+	referenceDate,
 }: UseDoctorPayrollTabDataParams): UseDoctorPayrollTabDataReturn {
 	const brandingClinicName = useDocumentBrandingStore((s) => s.clinicName);
 	const effectiveClinicName = clinicName || brandingClinicName || "Стоматологическая клиника";
@@ -93,17 +114,12 @@ export function useDoctorPayrollTabData({
 	}, [doctorsList, apiDoctors]);
 
 	const [selectedDoctorId, setSelectedDoctorId] = useState<string>(() => doctors[0]?.id || "");
-	const [periodStart, setPeriodStart] = useState<string>(() => {
-		const now = new Date();
-		return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-	});
-	const [periodEnd, setPeriodEnd] = useState<string>(() => {
-		const now = new Date();
-		const y = now.getFullYear();
-		const m = now.getMonth();
-		const lastDay = String(new Date(y, m + 1, 0).getDate()).padStart(2, "0");
-		return `${y}-${String(m + 1).padStart(2, "0")}-${lastDay}`;
-	});
+	const [periodStart, setPeriodStart] = useState<string>(
+		() => resolveCurrentPayrollPeriodBounds(clinicTimezone, referenceDate).start,
+	);
+	const [periodEnd, setPeriodEnd] = useState<string>(
+		() => resolveCurrentPayrollPeriodBounds(clinicTimezone, referenceDate).end,
+	);
 
 	const [apiServices, setApiServices] = useState<DoctorCompletedServiceItem[]>([]);
 	const [isLoading, setIsLoading] = useState<boolean>(false);

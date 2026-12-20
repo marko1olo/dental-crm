@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { panelFailureCause } from "../lib/panelStateText";
 import { logger } from "../utils/logger";
 import {
@@ -158,7 +159,7 @@ export function usePatientResource<T>(
 					setError(`${panelFailureCause(res.status)}.`);
 					return;
 				}
-				const parsed = (await res.json()) as T;
+				const parsed = unwrapApiEnvelope(await res.json()) as T;
 				// Повторная проверка: разбор тела — тоже await, за это время
 				// пациент мог смениться.
 				if (cancelled) return;

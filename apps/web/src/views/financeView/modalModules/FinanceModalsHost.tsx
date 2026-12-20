@@ -63,7 +63,7 @@ export function FinanceModalsHost({
 	const clinicName = profile?.clinicName || s.dashboard?.clinicName || "Стоматология ДЕНТЕ Премиум";
 	const clinicLegalName = profile?.legalName || clinicName;
 	const clinicInn = profile?.inn || "";
-	const clinicKpp = profile?.kpp || "770101001";
+	const clinicKpp = profile?.kpp || "";
 	const depositRub = resolvePatientDepositRub(docPat);
 	const effDepositRub = resolvePatientDepositRub(effPat);
 

@@ -1,4 +1,5 @@
 import { GOST_CRYPTO_OIDS } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../lib/denteRequestHeaders";
 import { logger } from "./logger";
 
@@ -262,16 +263,14 @@ export async function checkCryptoProNativeBridge(): Promise<boolean> {
 			headers: { ...denteClinicalReadHeaders(), Accept: "application/json" },
 		});
 		if (!res.ok) {
+			logger.debug("[CryptoPro] native status returned non-OK", { status: res.status });
 			cachedNativeStatus = { available: false, timestamp: Date.now() };
 			return false;
 		}
-		const data: unknown = await res.json();
+		const data: unknown = unwrapApiEnvelope(await res.json());
 		const isAvail =
-			typeof data === "object" &&
-			data !== null &&
-			"success" in data &&
+			isPlainRecord(data) &&
 			Boolean(data.success) &&
-			"signingAvailable" in data &&
 			Boolean(data.signingAvailable);
 		cachedNativeStatus = { available: isAvail, timestamp: Date.now() };
 		return isAvail;
@@ -425,26 +424,31 @@ export async function getPersonalCertificates(): Promise<CryptoProCertificate[]>
 			let errMessage: string | undefined;
 			let errCode: string | undefined;
 			try {
-				const parsedErr: unknown = await res.json();
-				if (typeof parsedErr === "object" && parsedErr !== null) {
-					if ("message" in parsedErr && typeof parsedErr.message === "string") errMessage = parsedErr.message;
-					if ("code" in parsedErr && typeof parsedErr.code === "string") errCode = parsedErr.code;
+				const rawErr: unknown = await res.json();
+				const unwrappedErr = unwrapApiEnvelope(rawErr);
+				const errSource =
+					isPlainRecord(unwrappedErr) && (typeof unwrappedErr.message === "string" || typeof unwrappedErr.code === "string")
+						? unwrappedErr
+						: isPlainRecord(rawErr)
+							? rawErr
+							: null;
+				if (errSource) {
+					if (typeof errSource.message === "string") errMessage = errSource.message;
+					if (typeof errSource.code === "string") errCode = errSource.code;
 				}
 			} catch (parseErr) {
 				logger.debug("CryptoPro certificates JSON parse failed", parseErr);
 			}
+			logger.warn("[CryptoPro] native certificates returned non-OK", { status: res.status, code: errCode });
 			if (res.status === 503 || errCode === "CSP_NOT_INSTALLED") {
 				throw new Error("КриптоПро CSP не обнаружен в операционной системе. Доступна работа в автономном режиме и печать бумажного бланка для личной подписи врача.");
 			}
 			throw new Error(errMessage || `Не удалось получить сертификаты КриптоПро (HTTP ${res.status})`);
 		}
-		const data: unknown = await res.json();
+		const data: unknown = unwrapApiEnvelope(await res.json());
 		const certsRaw =
-			typeof data === "object" &&
-			data !== null &&
-			"success" in data &&
+			isPlainRecord(data) &&
 			Boolean(data.success) &&
-			"certificates" in data &&
 			Array.isArray(data.certificates)
 				? data.certificates
 				: null;
@@ -453,7 +457,7 @@ export async function getPersonalCertificates(): Promise<CryptoProCertificate[]>
 		}
 
 		return certsRaw
-			.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
+			.filter(isPlainRecord)
 			.map((cert) => {
 			const subjectName = String(cert.subjectName || `CN=${cert.doctorFullName || "Врач клиники"}`);
 			const doctorFullName = cert.doctorFullName ? String(cert.doctorFullName) : subjectName;
@@ -608,14 +612,39 @@ export async function signBase64WithCertificate(
 		} = {};
 		try {
 			const rawJson: unknown = await res.json();
-			if (typeof rawJson === "object" && rawJson !== null) {
-				data = {
-					...("success" in rawJson && typeof rawJson.success === "boolean" ? { success: rawJson.success } : {}),
-					...("signatureBase64" in rawJson && typeof rawJson.signatureBase64 === "string" ? { signatureBase64: rawJson.signatureBase64 } : {}),
-					...("message" in rawJson && typeof rawJson.message === "string" ? { message: rawJson.message } : {}),
-					...("code" in rawJson && typeof rawJson.code === "string" ? { code: rawJson.code } : {}),
-				};
-			}
+			const unwrapped = unwrapApiEnvelope(rawJson);
+			const source = isPlainRecord(unwrapped) ? unwrapped : null;
+			const rawRec = isPlainRecord(rawJson) ? rawJson : null;
+			const resolvedSuccess =
+				source && typeof source.success === "boolean"
+					? source.success
+					: rawRec && typeof rawRec.success === "boolean"
+						? rawRec.success
+						: undefined;
+			const resolvedSig =
+				source && typeof source.signatureBase64 === "string"
+					? source.signatureBase64
+					: rawRec && typeof rawRec.signatureBase64 === "string"
+						? rawRec.signatureBase64
+						: undefined;
+			const resolvedMsg =
+				source && typeof source.message === "string"
+					? source.message
+					: rawRec && typeof rawRec.message === "string"
+						? rawRec.message
+						: undefined;
+			const resolvedCode =
+				source && typeof source.code === "string"
+					? source.code
+					: rawRec && typeof rawRec.code === "string"
+						? rawRec.code
+						: undefined;
+			data = {
+				...(resolvedSuccess !== undefined ? { success: resolvedSuccess } : {}),
+				...(resolvedSig !== undefined ? { signatureBase64: resolvedSig } : {}),
+				...(resolvedMsg !== undefined ? { message: resolvedMsg } : {}),
+				...(resolvedCode !== undefined ? { code: resolvedCode } : {}),
+			};
 		} catch (parseErr) {
 			logger.debug("CryptoPro sign JSON parse failed", parseErr);
 		}

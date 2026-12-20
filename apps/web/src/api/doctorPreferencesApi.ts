@@ -1,5 +1,9 @@
 import { generateUuidV7 } from "@dental/shared";
-import { isPlainRecord } from "../lib/apiResponseHandler";
+import {
+	isPlainRecord,
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -10,17 +14,33 @@ import type { DoctorPreferences } from "../store/doctorPreferencesStore";
 /**
  * Fetches doctor clinical preferences from PostgreSQL (127.0.0.1:5432).
  */
-export async function fetchDoctorPreferencesFromApi(): Promise<Partial<DoctorPreferences> | null> {
-	try {
-		const res = await fetch("/api/settings/doctor-preferences", {
-			headers: denteClinicalReadHeaders(),
+export async function fetchDoctorPreferencesFromApi(): Promise<Partial<DoctorPreferences>> {
+	const res = await fetch("/api/settings/doctor-preferences", {
+		headers: denteClinicalReadHeaders(),
+	});
+	if (!res.ok) {
+		const message = await readApiErrorMessage(
+			res,
+			"Не удалось загрузить настройки врача",
+		);
+		clientLogger.warn("[doctorPreferencesApi] Failed to fetch doctor preferences", {
+			status: res.status,
+			message,
 		});
-		if (!res.ok) return null;
-		const data: unknown = await res.json();
-		if (!isPlainRecord(data)) return null;
-		const prefs = data.preferences;
-		if (!isPlainRecord(prefs)) return null;
-		const parsed: Partial<DoctorPreferences> = {};
+		throw new Error(message);
+	}
+	const raw: unknown = await res.json();
+	const data: unknown = unwrapApiEnvelope(raw);
+	if (!isPlainRecord(data)) {
+		clientLogger.warn("[doctorPreferencesApi] Invalid doctor preferences payload");
+		throw new Error("Сервер вернул некорректный формат настроек врача");
+	}
+	const prefs = data.preferences;
+	if (!isPlainRecord(prefs)) {
+		clientLogger.warn("[doctorPreferencesApi] Missing preferences object in response");
+		throw new Error("Сервер не вернул объект настроек врача");
+	}
+	const parsed: Partial<DoctorPreferences> = {};
 		if (
 			prefs.defaultVisitDuration === 15 ||
 			prefs.defaultVisitDuration === 30 ||
@@ -119,10 +139,6 @@ export async function fetchDoctorPreferencesFromApi(): Promise<Partial<DoctorPre
 			parsed.favoriteProsthoCement = prefs.favoriteProsthoCement;
 		}
 		return parsed;
-	} catch (err: unknown) {
-		clientLogger.warn("[doctorPreferencesApi] Failed to fetch doctor preferences", err);
-		return null;
-	}
 }
 
 /**
@@ -144,7 +160,18 @@ export async function saveDoctorPreferencesToApi(
 				specialty: specialty || preferences.specialty,
 			}),
 		});
-		return res.ok;
+		if (!res.ok) {
+			const message = await readApiErrorMessage(
+				res,
+				"Не удалось сохранить настройки врача",
+			);
+			clientLogger.warn("[doctorPreferencesApi] Failed to save doctor preferences", {
+				status: res.status,
+				message,
+			});
+			return false;
+		}
+		return true;
 	} catch (err: unknown) {
 		clientLogger.warn("[doctorPreferencesApi] Failed to save doctor preferences", err);
 		return false;

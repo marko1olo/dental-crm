@@ -28,6 +28,7 @@ import { executeDocumentVoidAutonomy, executeOpenLatestDocumentAutonomy } from "
 import { DocumentsTemplateGridContainer } from "./templateGridModules/DocumentsTemplateGridContainer";
 import { useAppLogicContext } from "../contexts/AppLogicContext";
 import { useDocumentStore } from "../store/documentStore";
+import { isPlainRecord } from "../utils/typeGuards";
 import type { Egisz043uPayload } from "../components/egisz/egiszRemdEngine";
 import type { DocumentModalsContainerProps } from "../components/documents/tabs/modals/types";
 import type { DocumentsViewControllerResult, DocumentsViewProps } from "./types";
@@ -338,7 +339,7 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 			selectedDocumentCreateGuidanceId, patient: activePatient,
 			doctorName: activeDoctor?.fullName,
 			clinicName: clinicProfileDraft?.clinicName || clinicProfileDraft?.legalName,
-			clinicProfileDraft, formProps: props as Record<string, unknown>,
+			clinicProfileDraft, formProps: isPlainRecord(props) ? props : undefined,
 		},
 		catalogViewProps: {
 			patient: activePatient, patientName, doctorName: activeDoctor?.fullName,

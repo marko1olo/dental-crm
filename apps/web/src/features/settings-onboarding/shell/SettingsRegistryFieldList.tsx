@@ -8,6 +8,7 @@ import {
 } from "@dental/shared/settings";
 import { z } from "zod";
 import { showToast } from "../../../components/GlobalToast";
+import { copyToClinicClipboard } from "../../../components/ui/CopyableValue";
 import {
 	DenteBadge,
 	DenteButton,
@@ -222,11 +223,13 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 		const currentVal = entry.value ?? def.defaultValue;
 
 		const handleCopyKey = () => {
-			if (typeof navigator !== "undefined" && navigator.clipboard) {
-				void navigator.clipboard.writeText(def.key).then(() => {
+			void copyToClinicClipboard(def.key).then((ok) => {
+				if (ok) {
 					showToast(`Ключ скопирован: ${def.key}`, "info");
-				});
-			}
+				} else {
+					showToast("Не удалось скопировать ключ параметра", "error");
+				}
+			});
 		};
 
 		return (

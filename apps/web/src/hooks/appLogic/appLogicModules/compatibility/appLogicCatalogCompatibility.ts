@@ -6,6 +6,7 @@
 
 import { generateUuidV7 } from "@dental/shared";
 import { responseErrorMessage } from "../../../../AppHelpers";
+import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { denteQueryClient } from "../../../../lib/queryClient";
 import { invalidateClinicDomains } from "../../../../lib/query/index";
 import { logger } from "../../../../utils/logger";
@@ -61,7 +62,7 @@ export function buildServiceCatalogCompatibility(
 				reportCatalogError(appStore, errMsg);
 				return null;
 			}
-			const result: unknown = await response.json();
+			const result: unknown = unwrapApiEnvelope(await response.json());
 			await invalidateClinicDomains(denteQueryClient, ["catalogs", "billing", "staffSettings"]);
 			return result;
 		} catch (err: unknown) {
@@ -85,7 +86,7 @@ export function buildServiceCatalogCompatibility(
 				reportCatalogError(appStore, errMsg);
 				return null;
 			}
-			const result: unknown = await response.json();
+			const result: unknown = unwrapApiEnvelope(await response.json());
 			await invalidateClinicDomains(denteQueryClient, ["catalogs", "billing", "staffSettings"]);
 			return result;
 		} catch (err: unknown) {

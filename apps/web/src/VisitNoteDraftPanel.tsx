@@ -24,6 +24,7 @@ import {
 	DenteButton,
 	DenteSelect,
 	DenteTextarea,
+	copyToClinicClipboard,
 } from "./components/ui/index.js";
 import { clientLogger } from "./utils/logger";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
@@ -270,19 +271,17 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 		]
 			.filter(Boolean)
 			.join("\n");
-		if (
-			block &&
-			typeof navigator !== "undefined" &&
-			navigator.clipboard?.writeText
-		) {
-			void navigator.clipboard.writeText(block).then(
-				() => showToast("Черновик скопирован в буфер обмена.", "success"),
-				() =>
+		if (block) {
+			void copyToClinicClipboard(block).then((ok) => {
+				if (ok) {
+					showToast("Черновик скопирован в буфер обмена.", "success");
+				} else {
 					showToast(
 						"Не удалось скопировать — выделите текст вручную.",
 						"error",
-					),
-			);
+					);
+				}
+			});
 		}
 	}, [draft, onApply]);
 

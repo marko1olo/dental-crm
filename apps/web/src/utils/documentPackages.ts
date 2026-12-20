@@ -6,6 +6,11 @@ import {
 	type DocumentKind,
 	type GeneratedDocument,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { postVisitCarePresets } from "../postVisitCareData";
 
 export type DocumentPackageId = "primary" | "clinical" | "tax" | "referral" | "hospital";
@@ -290,6 +295,8 @@ export interface DocumentPackagePresetOptions {
 	taxYear?: number;
 	clinicName?: string;
 	procedureType?: keyof typeof CLINICAL_CONSENT_PRESETS;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | number | undefined;
 }
 
 /**
@@ -299,7 +306,14 @@ export function buildDocumentPackageStatePatch(
 	packageId: DocumentPackageId,
 	options: DocumentPackagePresetOptions = {},
 ): Record<string, unknown> {
-	const currentYear = options.taxYear || new Date().getFullYear();
+	const candidateTz = options.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const currentYear =
+		options.taxYear ||
+		Number.parseInt(getClinicTodayYmd(resolvedTz, options.referenceDate).slice(0, 4), 10);
 	const procedureType = options.procedureType || "therapy_endo_restoration";
 	const procPreset = CLINICAL_CONSENT_PRESETS[procedureType] || CLINICAL_CONSENT_PRESETS.therapy_endo_restoration;
 

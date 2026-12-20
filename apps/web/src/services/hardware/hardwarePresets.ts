@@ -24,6 +24,7 @@
 
 import { isDesktopApp, watchDesktopDicomFolder } from "../../native/desktopBridge.js";
 import { VisiographPacsWatcherService } from "./visiographPacsWatcher.js";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import { logger } from "../../utils/logger.js";
 
@@ -625,12 +626,11 @@ export async function testHardwareConnection(
 		const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
 
 		if (resp.ok) {
-			const rawJson: unknown = await resp.json();
-			const parsed = typeof rawJson === "object" && rawJson !== null ? rawJson : {};
-			const connected = Reflect.get(parsed, "connected") === true;
-			const isDetected = Reflect.get(parsed, "isDetected") === true;
-			const rawStatusMsg = Reflect.get(parsed, "statusMessage");
-			const statusMessage = typeof rawStatusMsg === "string" ? rawStatusMsg : undefined;
+			const rawJson: unknown = unwrapApiEnvelope(await resp.json());
+			const parsed = isPlainRecord(rawJson) ? rawJson : {};
+			const connected = parsed.connected === true;
+			const isDetected = parsed.isDetected === true;
+			const statusMessage = typeof parsed.statusMessage === "string" ? parsed.statusMessage : undefined;
 
 			if (connected || isDetected) {
 				return {
@@ -662,6 +662,7 @@ export async function testHardwareConnection(
 				},
 			};
 		}
+		logger.debug("[HardwareStudio] Sensor status gateway returned non-OK", { status: resp.status });
 	} catch (err) {
 		logger.debug("[HardwareStudio] Sensor status gateway unreachable, checking path syntax:", err);
 	}

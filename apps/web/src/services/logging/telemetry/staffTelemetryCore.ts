@@ -88,7 +88,7 @@ export class StaffTelemetryService {
 	 * Запись события действий персонала в локальный буфер, P2P трансляция и планирование синхронизации
 	 */
 	public recordAction(input: RecordStaffActionInput): StaffActionAuditEntry {
-		const orgId = input.organizationId || this.currentOrgId || "00000000-0000-0000-0000-000000000000";
+		const orgId = input.organizationId?.trim() || this.currentOrgId?.trim() || "";
 		const actorUserId = input.actorUserId || this.currentUserId || null;
 		const actorRole = input.actorRole || this.currentUserRole || null;
 		const actorName = input.actorName || this.currentUserName || null;

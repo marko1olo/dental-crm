@@ -16,6 +16,11 @@ import {
 	type TaxDeductionApplicationForm,
 	type TreatmentPlanAcceptanceVariant,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { imagingKindLabels, imagingSourceLabels } from "../../../imagingUiLabels";
 import { pricelistSourceKindLabels } from "../../../pricelistUiMeta";
 import {
@@ -300,6 +305,8 @@ export function normalizedServiceCategory(
 
 export function normalizeUiPreferencesPayload(
 	parsed: unknown,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
 ): UiPreferences | null {
 	if (
 		!parsed ||
@@ -395,8 +402,12 @@ export function normalizeUiPreferencesPayload(
 				isBoundedPreferenceString,
 			);
 			if (val) {
-				const d = new Date();
-				const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+				const candidateTz = clinicTimezone?.trim();
+				const resolvedTz =
+					candidateTz && isValidIanaTimeZone(candidateTz)
+						? candidateTz
+						: DEFAULT_CLINIC_TIMEZONE;
+				const todayIso = getClinicTodayYmd(resolvedTz, referenceDate);
 				if (val <= todayIso) return "";
 			}
 			return val;

@@ -1,4 +1,5 @@
 import type { StoreApi } from "zustand";
+import { extractErrorMessageFromPayload, isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { logger } from "../../../utils/logger.js";
 import { showToast } from "../../../components/GlobalToast";
 import {
@@ -239,17 +240,19 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 								}),
 							});
 							if (!res.ok) {
-								let errMessage: string | undefined;
+								let errMsg = `Ошибка перевода звонка (${res.status})`;
 								try {
 									const errRaw: unknown = await res.json();
-									if (typeof errRaw === "object" && errRaw !== null && "message" in errRaw && typeof errRaw.message === "string") {
-										errMessage = errRaw.message;
-									}
+									const unwrapped = unwrapApiEnvelope(errRaw);
+									const payloadForMsg =
+										isPlainRecord(unwrapped) && (typeof unwrapped.message === "string" || typeof unwrapped.error === "string")
+											? unwrapped
+											: errRaw;
+									errMsg = extractErrorMessageFromPayload(payloadForMsg, "Ошибка перевода звонка", res.status);
 								} catch (parseErr) {
 									logger.warn("[Telephony] SIP transfer error JSON parse failed", parseErr);
 								}
-								const errMsg = errMessage || `Ошибка перевода звонка (${res.status})`;
-								logger.warn("[Telephony] SIP transfer error:", errMsg);
+								logger.warn("[Telephony] SIP transfer error:", { status: res.status, errMsg });
 								showToast(errMsg, "error");
 							} else {
 								showToast(`Звонок успешно переведён на ${targetExtension}`, "success");
@@ -303,17 +306,19 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 								}),
 							});
 							if (!res.ok) {
-								let errMessage: string | undefined;
+								let errMsg = `Ошибка перевода звонка (${res.status})`;
 								try {
 									const errRaw: unknown = await res.json();
-									if (typeof errRaw === "object" && errRaw !== null && "message" in errRaw && typeof errRaw.message === "string") {
-										errMessage = errRaw.message;
-									}
+									const unwrapped = unwrapApiEnvelope(errRaw);
+									const payloadForMsg =
+										isPlainRecord(unwrapped) && (typeof unwrapped.message === "string" || typeof unwrapped.error === "string")
+											? unwrapped
+											: errRaw;
+									errMsg = extractErrorMessageFromPayload(payloadForMsg, "Ошибка перевода звонка", res.status);
 								} catch (parseErr) {
 									logger.warn("[Telephony] Attended SIP transfer error JSON parse failed", parseErr);
 								}
-								const errMsg = errMessage || `Ошибка перевода звонка (${res.status})`;
-								logger.warn("[Telephony] Attended SIP transfer error:", errMsg);
+								logger.warn("[Telephony] Attended SIP transfer error:", { status: res.status, errMsg });
 								showToast(errMsg, "error");
 							} else {
 								showToast(`Звонок переведён на ${targetExtension}`, "success");

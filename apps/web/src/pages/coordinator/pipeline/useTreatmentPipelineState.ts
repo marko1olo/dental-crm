@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { showToast } from "../../../components/GlobalToast";
+import { copyToClinicClipboard } from "../../../components/ui/CopyableValue";
 import {
 	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
@@ -117,6 +119,9 @@ export interface UseTreatmentPipelineStateReturn {
 	handleCopyOrGenerateLink: (card: PipelineCard) => Promise<void>;
 }
 
+const COPY_FEEDBACK_RESET_MS = 3000;
+const ERROR_BANNER_RESET_MS = 6000;
+
 export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 	const appLogic = useOptionalAppLogicContext();
 	const [data, setData] = useState<PipelineResponse | null>(null);
@@ -131,6 +136,20 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 	const [selectedDoctorId, setSelectedDoctorId] = useState<string>("all");
 	const [activeMobileStage, setActiveMobileStage] = useState<PipelineStage>("requires_budget");
 	const [copiedToken, setCopiedToken] = useState<string | null>(null);
+	const copiedTimerRef = useRef<number | null>(null);
+	const dropoutTimerRef = useRef<number | null>(null);
+	useEffect(() => {
+		return () => {
+			if (copiedTimerRef.current !== null) {
+				window.clearTimeout(copiedTimerRef.current);
+				copiedTimerRef.current = null;
+			}
+			if (dropoutTimerRef.current !== null) {
+				window.clearTimeout(dropoutTimerRef.current);
+				dropoutTimerRef.current = null;
+			}
+		};
+	}, []);
 	const [isGeneratingLink, setIsGeneratingLink] = useState<string | null>(null);
 	const [selectedCardForPresenter, setSelectedCardForPresenter] = useState<PipelineCard | null>(null);
 
@@ -366,14 +385,26 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 
 			if (token) {
 				const fullUrl = `${window.location.origin}/public/budget/${token}`;
-				await navigator.clipboard.writeText(fullUrl);
-				setCopiedToken(card.id);
-				setTimeout(() => setCopiedToken(null), 3000);
+				const ok = await copyToClinicClipboard(fullUrl);
+				if (ok) {
+					setCopiedToken(card.id);
+					if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+					copiedTimerRef.current = window.setTimeout(() => {
+						copiedTimerRef.current = null;
+						setCopiedToken(null);
+					}, COPY_FEEDBACK_RESET_MS);
+				} else {
+					showToast("Не удалось скопировать ссылку на смету", "warning");
+				}
 			}
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : "Ошибка создания ссылки на смету";
 			setDropoutMessage(msg);
-			setTimeout(() => setDropoutMessage(null), 6000);
+			if (dropoutTimerRef.current !== null) window.clearTimeout(dropoutTimerRef.current);
+			dropoutTimerRef.current = window.setTimeout(() => {
+				dropoutTimerRef.current = null;
+				setDropoutMessage(null);
+			}, ERROR_BANNER_RESET_MS);
 		} finally {
 			setIsGeneratingLink(null);
 		}

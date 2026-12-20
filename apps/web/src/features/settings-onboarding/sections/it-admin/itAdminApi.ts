@@ -4,6 +4,7 @@ import {
 	type ClinicConfigBundleV2,
 	type ConfigAuditSnapshot,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { HttpResponseError, readApiErrorMessage } from "../../../../lib/apiResponseHandler";
@@ -442,7 +443,7 @@ export async function downloadSanitizedDiagnosticsBundle(): Promise<void> {
 	);
 	await triggerBrowserBlobDownload(
 		blob,
-		`dente-diagnostics-${new Date().toISOString().slice(0, 10)}.zip`,
+		`dente-diagnostics-${getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)}.zip`,
 	);
 }
 

@@ -24,6 +24,11 @@ import {
 	type SanpinScheduleDailyLoadReport,
 	type SanpinSyncOptions,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useCallback, useMemo, useState } from "react";
 import { showToast } from "../../components/GlobalToast";
 
@@ -42,27 +47,31 @@ export interface UseSanpinScheduleSyncLogicProps {
 
 export type DateRangePreset = "today" | "yesterday" | "this_week" | "this_month" | "last_month" | "custom";
 
-export function getDateRangeFromPreset(preset: DateRangePreset): { startDate: string; endDate: string } {
-	const now = new Date();
-	const todayIso = now.toISOString().slice(0, 10);
+export function getDateRangeFromPreset(
+	preset: DateRangePreset,
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): { startDate: string; endDate: string } {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const todayIso = getClinicTodayYmd(resolvedTz, referenceDate);
+	const [baseYear = 2026, baseMonth = 1, baseDay = 1] = todayIso.split("-").map(Number);
+	const todayUtc = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay));
 
 	if (preset === "today") {
 		return { startDate: todayIso, endDate: todayIso };
 	}
 
 	if (preset === "yesterday") {
-		const yest = new Date(now);
-		yest.setUTCDate(yest.getUTCDate() - 1);
+		const yest = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay - 1));
 		const yestIso = yest.toISOString().slice(0, 10);
 		return { startDate: yestIso, endDate: yestIso };
 	}
 
 	if (preset === "this_week") {
-		const monday = new Date(now);
-		const day = monday.getUTCDay() || 7; // 1=Пн..7=Вс
-		monday.setUTCDate(monday.getUTCDate() - day + 1);
-		const sunday = new Date(monday);
-		sunday.setUTCDate(sunday.getUTCDate() + 6);
+		const day = todayUtc.getUTCDay() || 7; // 1=Пн..7=Вс
+		const monday = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay - day + 1));
+		const sunday = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay - day + 7));
 		return {
 			startDate: monday.toISOString().slice(0, 10),
 			endDate: sunday.toISOString().slice(0, 10),
@@ -70,8 +79,8 @@ export function getDateRangeFromPreset(preset: DateRangePreset): { startDate: st
 	}
 
 	if (preset === "this_month") {
-		const firstDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-		const lastDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
+		const firstDay = new Date(Date.UTC(baseYear, baseMonth - 1, 1));
+		const lastDay = new Date(Date.UTC(baseYear, baseMonth, 0));
 		return {
 			startDate: firstDay.toISOString().slice(0, 10),
 			endDate: lastDay.toISOString().slice(0, 10),
@@ -79,8 +88,8 @@ export function getDateRangeFromPreset(preset: DateRangePreset): { startDate: st
 	}
 
 	if (preset === "last_month") {
-		const firstDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-		const lastDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0));
+		const firstDay = new Date(Date.UTC(baseYear, baseMonth - 2, 1));
+		const lastDay = new Date(Date.UTC(baseYear, baseMonth - 1, 0));
 		return {
 			startDate: firstDay.toISOString().slice(0, 10),
 			endDate: lastDay.toISOString().slice(0, 10),
@@ -194,13 +203,14 @@ export function exportSanpinDailyLoadReportToCsv(report: SanpinScheduleDailyLoad
 }
 
 export function useSanpinScheduleSyncLogic(props: UseSanpinScheduleSyncLogicProps = {}) {
+	const clinicTimezone = props.dashboard?.clinicSettings?.profile?.timezone;
 	const initialPreset: DateRangePreset = "this_month";
 	const initialRange = useMemo(() => {
 		if (props.defaultStartDate && props.defaultEndDate) {
 			return { startDate: props.defaultStartDate, endDate: props.defaultEndDate };
 		}
-		return getDateRangeFromPreset(initialPreset);
-	}, [props.defaultStartDate, props.defaultEndDate]);
+		return getDateRangeFromPreset(initialPreset, clinicTimezone);
+	}, [props.defaultStartDate, props.defaultEndDate, clinicTimezone]);
 
 	const [dateRange, setDateRange] = useState(initialRange);
 	const [activePreset, setActivePreset] = useState<DateRangePreset>(initialPreset);
@@ -272,11 +282,11 @@ export function useSanpinScheduleSyncLogic(props: UseSanpinScheduleSyncLogicProp
 	const handleSelectPreset = useCallback((preset: DateRangePreset) => {
 		setActivePreset(preset);
 		if (preset !== "custom") {
-			const range = getDateRangeFromPreset(preset);
+			const range = getDateRangeFromPreset(preset, clinicTimezone);
 			setDateRange(range);
 			setSelectedDate(range.startDate);
 		}
-	}, []);
+	}, [clinicTimezone]);
 
 	// Ретроспективная генерация записей для выбранного дня или всего диапазона
 	const handleGenerateDayJournals = useCallback(

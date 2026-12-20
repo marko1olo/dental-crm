@@ -313,7 +313,7 @@ export const useOnboardingStore = create<OnboardingState>()(
 					});
 
 					if (res.ok) {
-						const raw: unknown = await res.json();
+						const raw: unknown = unwrapApiEnvelope(await res.json());
 						const count = readCreatedCount(raw, selectedServiceCodes.length);
 						set({
 							seedStatus: "seeded",
@@ -334,7 +334,7 @@ export const useOnboardingStore = create<OnboardingState>()(
 					});
 
 					if (fallbackRes.ok) {
-						const raw: unknown = await fallbackRes.json();
+						const raw: unknown = unwrapApiEnvelope(await fallbackRes.json());
 						const count = readCreatedCount(raw, selectedServiceCodes.length);
 						set({
 							seedStatus: "seeded",
@@ -515,7 +515,10 @@ export const useOnboardingStore = create<OnboardingState>()(
 						method: "GET",
 						headers: denteClinicalReadHeaders(),
 					});
-					if (!res.ok) return;
+					if (!res.ok) {
+						logger.debug("Onboarding hydrateFromServer returned non-OK", { status: res.status });
+						return;
+					}
 					let raw: unknown = null;
 					try {
 						raw = await res.json();

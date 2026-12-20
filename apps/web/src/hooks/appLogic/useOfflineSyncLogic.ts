@@ -4,6 +4,19 @@ import type {
 	LocalBridgeUsePlansResponse,
 } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+
+function isPersistenceIntegrityPayload(
+	value: unknown,
+): value is PersistenceIntegrityReport & { meta?: PersistenceHealth } {
+	return isPlainRecord(value);
+}
+
+function isLocalBridgeUsePlansPayload(
+	value: unknown,
+): value is LocalBridgeUsePlansResponse {
+	return isPlainRecord(value) && "readiness" in value;
+}
 import { useRealtimeSyncAndToastStore } from "../../store/useRealtimeSyncAndToastStore";
 import { showToast } from "../../components/GlobalToast";
 import { actionFailureToast } from "../../lib/panelStateText";
@@ -198,9 +211,11 @@ export function useOfflineSyncLogic({
 							"Проверка сервера не выполнена",
 						),
 					);
-				const report = (await response.json()) as PersistenceIntegrityReport & {
-					meta?: PersistenceHealth;
-				};
+				const rawReport: unknown = unwrapApiEnvelope(await response.json());
+				if (!isPersistenceIntegrityPayload(rawReport)) {
+					throw new Error("Проверка сервера не выполнена: некорректный формат ответа.");
+				}
+				const report = rawReport;
 				setPersistenceIntegrity(report);
 				setPersistenceHealth(normalizePersistenceHealth(report));
 			} catch (healthError) {
@@ -240,9 +255,11 @@ export function useOfflineSyncLogic({
 							"Проверка резервной копии не выполнена",
 						),
 					);
-				const report = (await response.json()) as PersistenceIntegrityReport & {
-					meta?: PersistenceHealth;
-				};
+				const rawReport: unknown = unwrapApiEnvelope(await response.json());
+				if (!isPersistenceIntegrityPayload(rawReport)) {
+					throw new Error("Проверка резервной копии не выполнена: некорректный формат ответа.");
+				}
+				const report = rawReport;
 				setPersistenceIntegrity(report);
 				if (report.meta) setPersistenceHealth(report.meta);
 			} catch (verifyError) {
@@ -361,7 +378,11 @@ export function useOfflineSyncLogic({
 							"План локального модуля недоступен",
 						),
 					);
-				const payload = (await response.json()) as LocalBridgeUsePlansResponse;
+				const rawPayload: unknown = unwrapApiEnvelope(await response.json());
+				if (!isLocalBridgeUsePlansPayload(rawPayload)) {
+					throw new Error("План локального модуля недоступен: некорректный формат ответа.");
+				}
+				const payload = rawPayload;
 				setLocalBridgeUsePlans(payload);
 				setLocalBridgeReadiness(payload.readiness);
 			} catch (planError) {

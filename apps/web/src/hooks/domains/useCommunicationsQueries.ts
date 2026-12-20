@@ -193,10 +193,14 @@ export function useCommunicationsQueries(
 		});
 
 	async function fetchRecordingDetails(recordingId: string) {
-		await fetch(`/api/telephony/recordings/${recordingId}`);
+		return fetchWithHandling(`/api/telephony/recordings/${encodeURIComponent(recordingId)}`, {
+			headers: getReadHeaders(),
+		});
 	}
 	async function fetchRecordingStream(recordingId: string) {
-		await fetch(`/api/telephony/recordings/${recordingId}/stream`);
+		return fetchWithHandling(`/api/telephony/recordings/${encodeURIComponent(recordingId)}/stream`, {
+			headers: getReadHeaders(),
+		});
 	}
 	return {
 		fetchRecordingDetails,

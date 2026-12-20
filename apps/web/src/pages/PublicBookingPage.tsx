@@ -22,7 +22,7 @@ import { DEMO_PATIENT_CABINET } from "../components/portal/patientCabinet/patien
 import type { PatientPersonalCabinetData } from "../components/portal/patientCabinet/patientCabinetEngine";
 import { generateUuidV7 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../lib/demoMode";
-import { isPlainRecord } from "../lib/apiResponseHandler";
+import { extractErrorMessageFromPayload, isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import {
 	ClinicBrandingProvider,
 	normalizeClinicBrandingConfig,
@@ -143,26 +143,45 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			: "/api/public/booking/default-clinic?allowDefault=1";
 
 		fetch(targetUrl)
-			.then((res) => (res.ok ? res.json() : null))
-			.then((raw) => {
+			.then((res) => {
+				if (!res.ok) {
+					clientLogger.warn("[PublicBookingPage] Clinic info request returned non-OK", {
+						status: res.status,
+						module: "PublicBookingPage",
+					});
+					return null;
+				}
+				return res.json();
+			})
+			.then((raw: unknown) => {
 				if (cancelled) return;
-				const json = raw?.data ?? raw;
-				if (json?.organizationId) {
-					setEffectiveOrgId(json.organizationId);
-				} else if (organizationId) {
-					setEffectiveOrgId(organizationId);
+				const unwrapped = unwrapApiEnvelope(raw);
+				const json = isPlainRecord(unwrapped) ? unwrapped : null;
+				const resolvedOrgId =
+					json && typeof json.organizationId === "string" && json.organizationId
+						? json.organizationId
+						: organizationId;
+				if (resolvedOrgId) {
+					setEffectiveOrgId(resolvedOrgId);
 				}
-				if (json?.name || json?.address || json?.phone || json?.licenseNumber || json?.workHours) {
-					setClinicInfo((prev) => ({
-						name: json.name || prev.name,
-						address: json.address || prev.address,
-						workHours: json.workHours || prev.workHours,
-						phone: json.phone || prev.phone,
-						license: json.licenseNumber || null,
-					}));
-				}
-				if (isPlainRecord(json?.branding)) {
-					setClinicBranding(normalizeClinicBrandingConfig(json.branding, json.name));
+				if (json) {
+					const name = typeof json.name === "string" ? json.name : undefined;
+					const address = typeof json.address === "string" ? json.address : undefined;
+					const workHours = typeof json.workHours === "string" ? json.workHours : undefined;
+					const phone = typeof json.phone === "string" ? json.phone : undefined;
+					const licenseNumber = typeof json.licenseNumber === "string" ? json.licenseNumber : undefined;
+					if (name || address || phone || licenseNumber || workHours) {
+						setClinicInfo((prev) => ({
+							name: name || prev.name,
+							address: address || prev.address,
+							workHours: workHours || prev.workHours,
+							phone: phone || prev.phone,
+							license: licenseNumber || null,
+						}));
+					}
+					if (isPlainRecord(json.branding)) {
+						setClinicBranding(normalizeClinicBrandingConfig(json.branding, name));
+					}
 				}
 				setIsResolvingClinic(false);
 			})
@@ -199,14 +218,27 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 					},
 					body: JSON.stringify({ initData: tg.initData, organizationId: effectiveOrgId }),
 				})
-					.then((res) => (res.ok ? res.json() : null))
-					.then((raw) => {
-						const json = raw?.data ?? raw;
-						if (json?.token) {
+					.then((res) => {
+						if (!res.ok) {
+							clientLogger.warn("[PublicBookingPage] Telegram WebApp auth returned non-OK", {
+								status: res.status,
+								module: "PublicBookingPage",
+							});
+							return null;
+						}
+						return res.json();
+					})
+					.then((raw: unknown) => {
+						const unwrapped = unwrapApiEnvelope(raw);
+						const token =
+							isPlainRecord(unwrapped) && typeof unwrapped.token === "string" && unwrapped.token
+								? unwrapped.token
+								: null;
+						if (token) {
 							if (typeof window !== "undefined") {
-								localStorage.setItem("dente_portal_token", json.token);
+								localStorage.setItem("dente_portal_token", token);
 							}
-							setPortalToken(json.token);
+							setPortalToken(token);
 							setActiveMode("cabinet");
 							setIsCabinetModalOpen(true);
 						}
@@ -245,16 +277,30 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			if (res.ok || res.status === 202) {
 				setOtpSent(true);
 			} else {
-				let errMessage: string | undefined;
+				let errMessage = "Не удалось отправить SMS-код подтверждения";
 				try {
-					const errJson = (await res.json()) as { error?: string } | null;
-					errMessage = errJson?.error;
+					const errRaw: unknown = await res.json();
+					const unwrappedErr = unwrapApiEnvelope(errRaw);
+					const payloadForMsg =
+						isPlainRecord(unwrappedErr) && (typeof unwrappedErr.message === "string" || typeof unwrappedErr.error === "string")
+							? unwrappedErr
+							: errRaw;
+					errMessage = extractErrorMessageFromPayload(
+						payloadForMsg,
+						"Не удалось отправить SMS-код подтверждения",
+						res.status,
+					);
 				} catch (parseErr) {
 					clientLogger.warn("[PublicBookingPage] Failed to parse send-otp error response", parseErr, {
 						module: "PublicBookingPage",
+						status: res.status,
 					});
 				}
-				setAuthError(errMessage || "Не удалось отправить SMS-код подтверждения");
+				clientLogger.warn("[PublicBookingPage] send-otp returned non-OK", {
+					status: res.status,
+					module: "PublicBookingPage",
+				});
+				setAuthError(errMessage);
 			}
 		} catch (err) {
 			clientLogger.warn("[PublicBookingPage] Network error sending OTP", err, {
@@ -288,27 +334,39 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 				body: JSON.stringify({ phone: loginPhone.trim(), code: otpCode.trim(), organizationId: effectiveOrgId }),
 			});
 			if (res.ok) {
-				const raw = await res.json();
-				const json = raw?.data ?? raw;
-				if (json?.token) {
+				const raw: unknown = await res.json();
+				const json = unwrapApiEnvelope(raw);
+				const token = isPlainRecord(json) && typeof json.token === "string" && json.token ? json.token : null;
+				if (token) {
 					if (typeof window !== "undefined") {
-						localStorage.setItem("dente_portal_token", json.token);
+						localStorage.setItem("dente_portal_token", token);
 					}
-					setPortalToken(json.token);
+					setPortalToken(token);
 					setIsCabinetModalOpen(true);
 					return;
 				}
 			}
-			let errMessage: string | undefined;
-			try {
-				const errJson = (await res.json()) as { error?: string } | null;
-				errMessage = errJson?.error;
-			} catch (parseErr) {
-				clientLogger.warn("[PublicBookingPage] Failed to parse verify-otp error response", parseErr, {
+			let errMessage = "Неверный или просроченный SMS-код";
+			if (!res.ok) {
+				try {
+					const errRaw: unknown = await res.json();
+					errMessage = extractErrorMessageFromPayload(
+						errRaw,
+						"Неверный или просроченный SMS-код",
+						res.status,
+					);
+				} catch (parseErr) {
+					clientLogger.warn("[PublicBookingPage] Failed to parse verify-otp error response", parseErr, {
+						module: "PublicBookingPage",
+						status: res.status,
+					});
+				}
+				clientLogger.warn("[PublicBookingPage] verify-otp returned non-OK", {
+					status: res.status,
 					module: "PublicBookingPage",
 				});
 			}
-			setAuthError(errMessage || "Неверный или просроченный SMS-код");
+			setAuthError(errMessage);
 		} catch (err) {
 			clientLogger.warn("[PublicBookingPage] Network error verifying OTP", err, {
 				module: "PublicBookingPage",

@@ -1,4 +1,4 @@
-import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import { DEFAULT_LAN_PROBE_TIMEOUT_MS, type DiscoveredLanServer, type LanDiscoveryOptions } from "./types";
 import { cachedDiscoveredServer, persistDiscoveredServer } from "./lanStorageState";
@@ -34,13 +34,14 @@ export async function probeCandidateServer(
 			method: "GET", cache: "no-store", headers: { "x-dente-client": "lan-discovery" }, signal: signal || null,
 		});
 		if (!res.ok) {
+			logger.debug(`[LanDiscovery] Discovery returned non-OK (${res.status}) for ${baseUrl}`);
 			if (signal?.aborted) return null;
 			const healthRes = await fetch(`${cleanBase}/api/health`, { method: "GET", cache: "no-store", signal: signal || null });
 			if (!healthRes.ok) return null;
 			const latencyMs = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startTime));
 			return createFallbackProbeServer(cleanBase, latencyMs);
 		}
-		const rawData: unknown = await res.json();
+		const rawData: unknown = unwrapApiEnvelope(await res.json());
 		if (!isPlainRecord(rawData)) {
 			logger.debug(`[LanDiscovery] Invalid discovery payload for ${baseUrl}`);
 			return null;

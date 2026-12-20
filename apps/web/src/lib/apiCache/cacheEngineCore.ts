@@ -6,6 +6,7 @@
  */
 
 import { logger } from "../../utils/logger";
+import { unwrapApiEnvelope } from "../apiResponseHandler";
 import {
 	createMemoryLruCache,
 	estimateObjectByteSize,
@@ -443,7 +444,7 @@ export async function cachedApiFetch<T = unknown>(
 		const contentType = response.headers.get("content-type") || "";
 		let data: T;
 		if (contentType.includes("application/json")) {
-			data = (await response.json()) as T;
+			data = unwrapApiEnvelope(await response.json()) as T;
 		} else {
 			const text = await response.text();
 			if (!coerceTextResponse<T>(text)) {

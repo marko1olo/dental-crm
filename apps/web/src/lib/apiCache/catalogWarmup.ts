@@ -19,6 +19,7 @@ import {
 	setCachedApiResponse,
 } from "./cacheEngineCore";
 import { getDenteAuthHeaders } from "../denteRequestHeaders";
+import { unwrapApiEnvelope } from "../apiResponseHandler";
 import { readDenteClinicToken, readDenteStaffToken } from "../safeLocalStorage";
 import { logger } from "../../utils/logger";
 
@@ -125,7 +126,7 @@ function refreshOnlineCatalogs(controller: AbortController): void {
 					signal: controller.signal,
 				});
 				if (res.ok && !controller.signal.aborted) {
-					const json: unknown = await res.json();
+					const json: unknown = unwrapApiEnvelope(await res.json());
 					setCachedApiResponse(url, json);
 				}
 			} catch (err) {

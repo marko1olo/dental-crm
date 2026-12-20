@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../components/GlobalToast.js";
 import { fetchVkBotSettings } from "../features/settings-onboarding/sections/integrations/integrationsApi.js";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../lib/apiResponseHandler.js";
 import { getDenteAuthHeaders } from "../lib/denteRequestHeaders.js";
+import { clientLogger } from "../services/logging/clientLogger.js";
 
 export interface VkCommunitySettings {
 	configured: boolean;
@@ -34,6 +40,19 @@ export interface VkGroupProfile {
 	photo_200?: string;
 }
 
+function isVkPersonalAccount(value: unknown): value is VkPersonalAccount {
+	return isPlainRecord(value) && typeof value.id === "string" && typeof value.vkUserId === "string";
+}
+
+function isVkGroupProfile(value: unknown): value is VkGroupProfile {
+	return (
+		isPlainRecord(value) &&
+		typeof value.id === "number" &&
+		typeof value.name === "string" &&
+		typeof value.screen_name === "string"
+	);
+}
+
 export function useVkSettings(serverBaseUrl?: string) {
 	const baseUrl = serverBaseUrl ? serverBaseUrl.replace(/\/+$/, "") : "";
 
@@ -62,8 +81,14 @@ export function useVkSettings(serverBaseUrl?: string) {
 			// 2. Личный аккаунт
 			const accRes = await fetch(`${baseUrl}/api/vk/account/status`, { headers });
 			if (accRes.ok) {
-				const accData = (await accRes.json()) as { connected: boolean; account: VkPersonalAccount | null };
-				setPersonalAccount(accData.connected ? accData.account : null);
+				const accData: unknown = unwrapApiEnvelope(await accRes.json());
+				if (isPlainRecord(accData) && accData.connected === true && isVkPersonalAccount(accData.account)) {
+					setPersonalAccount(accData.account);
+				} else {
+					setPersonalAccount(null);
+				}
+			} else {
+				clientLogger.warn("[useVkSettings] Failed to load VK account status", { status: accRes.status });
 			}
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : "Не удалось загрузить настройки ВКонтакте";
@@ -96,18 +121,26 @@ export function useVkSettings(serverBaseUrl?: string) {
 					body: JSON.stringify(params),
 				});
 
-				const data = await res.json();
 				if (!res.ok) {
-					const msg = data.message || "Ошибка подключения сообщества ВКонтакте";
+					let msg = "Ошибка подключения сообщества ВКонтакте";
+					try {
+						const rawErr: unknown = await res.json();
+						msg = extractErrorMessageFromPayload(rawErr, msg, res.status);
+					} catch (parseErr) {
+						clientLogger.warn("[useVkSettings] connectCommunity error parse failed", parseErr);
+					}
+					clientLogger.warn("[useVkSettings] connectCommunity rejected", { status: res.status });
 					setError(msg);
 					showToast(msg, "error");
 					return { ok: false, error: msg };
 				}
 
+				const data: unknown = unwrapApiEnvelope(await res.json());
+				const group = isPlainRecord(data) && isVkGroupProfile(data.group) ? data.group : undefined;
 				showToast("Сообщество ВКонтакте успешно подключено!", "success");
-				setVerifyResult({ ok: true, group: data.group });
+				setVerifyResult(group ? { ok: true, group } : { ok: true });
 				await fetchAll();
-				return { ok: true, group: data.group };
+				return { ok: true, group };
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : "Не удалось связаться с сервером";
 				setError(msg);
@@ -132,17 +165,28 @@ export function useVkSettings(serverBaseUrl?: string) {
 					body: JSON.stringify(params || {}),
 				});
 
-				const data = await res.json();
 				if (!res.ok) {
-					const msg = data.message || "Ошибка проверки связи с ВКонтакте";
+					let msg = "Ошибка проверки связи с ВКонтакте";
+					try {
+						const rawErr: unknown = await res.json();
+						msg = extractErrorMessageFromPayload(rawErr, msg, res.status);
+					} catch (parseErr) {
+						clientLogger.warn("[useVkSettings] verifyCommunity error parse failed", parseErr);
+					}
+					clientLogger.warn("[useVkSettings] verifyCommunity rejected", { status: res.status });
 					setVerifyResult({ ok: false, error: msg });
 					showToast(msg, "error");
 					return { ok: false, error: msg };
 				}
 
-				setVerifyResult({ ok: true, group: data.group });
-				showToast(`Связь с ВКонтакте проверена: «${data.group.name}»`, "success");
-				return { ok: true, group: data.group };
+				const data: unknown = unwrapApiEnvelope(await res.json());
+				const group = isPlainRecord(data) && isVkGroupProfile(data.group) ? data.group : undefined;
+				setVerifyResult(group ? { ok: true, group } : { ok: true });
+				showToast(
+					group?.name ? `Связь с ВКонтакте проверена: «${group.name}»` : "Связь с ВКонтакте проверена",
+					"success",
+				);
+				return { ok: true, group };
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : "Ошибка сетевого запроса";
 				setVerifyResult({ ok: false, error: msg });
@@ -168,7 +212,10 @@ export function useVkSettings(serverBaseUrl?: string) {
 				await fetchAll();
 				return true;
 			}
-		} catch {
+			clientLogger.warn("[useVkSettings] disconnectCommunity rejected", { status: res.status });
+			showToast("Не удалось отключить сообщество ВКонтакте", "error");
+		} catch (err) {
+			clientLogger.warn("[useVkSettings] disconnectCommunity failed", err);
 			showToast("Не удалось отключить сообщество ВКонтакте", "error");
 		} finally {
 			setSaving(false);
@@ -188,17 +235,25 @@ export function useVkSettings(serverBaseUrl?: string) {
 					body: JSON.stringify(params),
 				});
 
-				const data = await res.json();
 				if (!res.ok) {
-					const msg = data.message || "Ошибка подключения страницы ВКонтакте";
+					let msg = "Ошибка подключения страницы ВКонтакте";
+					try {
+						const rawErr: unknown = await res.json();
+						msg = extractErrorMessageFromPayload(rawErr, msg, res.status);
+					} catch (parseErr) {
+						clientLogger.warn("[useVkSettings] connectPersonalAccount error parse failed", parseErr);
+					}
+					clientLogger.warn("[useVkSettings] connectPersonalAccount rejected", { status: res.status });
 					setError(msg);
 					showToast(msg, "error");
 					return { ok: false, error: msg };
 				}
 
+				const data: unknown = unwrapApiEnvelope(await res.json());
+				const profile = isPlainRecord(data) ? data.profile : undefined;
 				showToast("Личная страница ВКонтакте подключена!", "success");
 				await fetchAll();
-				return { ok: true, profile: data.profile };
+				return { ok: true, profile };
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : "Не удалось связаться с сервером";
 				setError(msg);
@@ -224,7 +279,10 @@ export function useVkSettings(serverBaseUrl?: string) {
 				await fetchAll();
 				return true;
 			}
-		} catch {
+			clientLogger.warn("[useVkSettings] disconnectPersonalAccount rejected", { status: res.status });
+			showToast("Не удалось отключить страницу ВКонтакте", "error");
+		} catch (err) {
+			clientLogger.warn("[useVkSettings] disconnectPersonalAccount failed", err);
 			showToast("Не удалось отключить страницу ВКонтакте", "error");
 		} finally {
 			setSaving(false);

@@ -165,7 +165,7 @@ export function SmartParsePreview({
 				setAiError(dictationFailureText(response.status));
 				return;
 			}
-			const raw: unknown = await response.json();
+			const raw: unknown = unwrapApiEnvelope(await response.json());
 			const data = parseSmartParsedPayload(raw);
 			if (!data) {
 				logger.error(

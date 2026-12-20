@@ -15,6 +15,11 @@
  */
 
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	parseGs1DataMatrix as parseGs1DataMatrixFn,
 	triggerHaptic,
 	type ParsedGs1DataMatrix,
@@ -124,7 +129,10 @@ export function validateEan13Checksum(code: string): boolean {
  * Supports structured format: BATCH#SERIAL|AUTOCLAVE|CYC{N}|PACK_DATE|EXP_DATE|OPERATOR|TOOLSET
  * and standard 1D format: SANPIN-MELAG01-042-20260822-001 or KB{BATCH}{SERIAL}
  */
-export function parseSanpinBarcode(rawCode: string): ParsedSanpinSterilizationBarcode | null {
+export function parseSanpinBarcode(
+	rawCode: string,
+	clinicTimezone?: string | undefined,
+): ParsedSanpinSterilizationBarcode | null {
 	if (!rawCode || typeof rawCode !== "string") return null;
 	const clean = rawCode.trim();
 
@@ -187,11 +195,16 @@ export function parseSanpinBarcode(rawCode: string): ParsedSanpinSterilizationBa
 				serialNumber,
 			};
 		}
+		const candidateTz = clinicTimezone?.trim();
+		const resolvedTz =
+			candidateTz && isValidIanaTimeZone(candidateTz)
+				? candidateTz
+				: DEFAULT_CLINIC_TIMEZONE;
 		return {
 			batchId: clean,
 			autoclaveId: parts[0] || "CSO-01",
 			cycleNumber: 1,
-			packDate: new Date().toISOString().slice(0, 10),
+			packDate: getClinicTodayYmd(resolvedTz),
 		};
 	}
 

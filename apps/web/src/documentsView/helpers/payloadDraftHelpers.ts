@@ -4,6 +4,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
 import { logger } from "../../utils/logger";
+import { isPlainRecord } from "../../utils/typeGuards";
 import {
 	localSavedAtFresh,
 	organizationScopedLocalStorageKey,
@@ -98,8 +99,8 @@ function cleanString(val: unknown, maxLen = 4000): string {
 export function normalizeMedicalRecordExtractDocumentDraftFields(
 	value: unknown,
 ): MedicalRecordExtractDocumentDraftFields | null {
-	if (!value || typeof value !== "object") return null;
-	const c = value as Record<string, unknown>;
+	if (!isPlainRecord(value)) return null;
+	const c = value;
 	return {
 		recordExtractPeriodStart: cleanString(c.recordExtractPeriodStart, 40),
 		recordExtractPeriodEnd: cleanString(c.recordExtractPeriodEnd, 40),

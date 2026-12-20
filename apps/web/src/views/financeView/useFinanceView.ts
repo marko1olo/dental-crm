@@ -56,15 +56,19 @@ export function resolveEffectiveBillingSummary({ pendingCheckout, billingSummary
 	};
 }
 
-export function resolveEffectivePatient({ pendingCheckout, dashboard, documentPatient, activePatient, selectedPatientId }: { pendingCheckout?: PendingCheckout | null | undefined; dashboard?: Dashboard | null | undefined; documentPatient?: Partial<Patient> | { id: string; fullName: string; [key: string]: unknown } | null | undefined; activePatient?: Partial<Patient> | { id: string; fullName: string; [key: string]: unknown } | null | undefined; selectedPatientId?: string | null | undefined }): Patient | null {
+export function resolveEffectivePatient({ pendingCheckout, dashboard, documentPatient, activePatient, selectedPatientId, organizationId }: { pendingCheckout?: PendingCheckout | null | undefined; dashboard?: Dashboard | null | undefined; documentPatient?: Partial<Patient> | { id: string; fullName: string; [key: string]: unknown } | null | undefined; activePatient?: Partial<Patient> | { id: string; fullName: string; [key: string]: unknown } | null | undefined; selectedPatientId?: string | null | undefined; organizationId?: string | null | undefined }): Patient | null {
 	if (pendingCheckout?.patientId) {
 		const found = dashboard?.patients?.find((p) => p.id === pendingCheckout.patientId);
 		if (found) return found;
 		if (documentPatient?.id === pendingCheckout.patientId) return documentPatient as Patient;
+		const resolvedOrganizationId =
+			(typeof organizationId === "string" && organizationId.trim()) ||
+			dashboard?.clinicSettings?.profile?.organizationId?.trim() ||
+			"";
 		const nowIso = new Date().toISOString();
 		const fallbackPatient: Patient = {
 			id: pendingCheckout.patientId,
-			organizationId: dashboard?.patients?.[0]?.organizationId || "00000000-0000-0000-0000-000000000000",
+			organizationId: resolvedOrganizationId,
 			status: "active",
 			fullName: pendingCheckout.patientName || "Пациент",
 			birthDate: null,

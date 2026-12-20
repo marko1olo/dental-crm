@@ -1,4 +1,9 @@
 import type { Chair, ClinicMode, Dashboard, StaffMember } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { DEMO_CHIEF_DOCTOR } from "../../../components/auth/staffUnlockState";
 import { logger } from "../../../utils/logger";
 import {
@@ -130,9 +135,16 @@ export function createOfflineFallbackDashboard(
 		name?: string;
 		mode?: string;
 		scale?: string;
+		timezone?: string;
 		hasDemoData?: boolean;
 		withDemoData?: boolean;
 	} | null;
+
+	const candidateTz = profile?.timezone?.trim();
+	const clinicTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 
 	const orgId = profile?.organizationId || profile?.id || DEMO_SHOWCASE_ORG_ID;
 	const clinicName = profile?.name || "Автономный кабинет врача DENTE";
@@ -195,7 +207,7 @@ export function createOfflineFallbackDashboard(
 	const isDemoModeActive = isDemoShowcaseMode() && isDemoOrg;
 	const shouldSeedDemo = isDemoOrg && (options?.withDemoData === true || profile?.withDemoData === true || profile?.hasDemoData === true || isDemoModeActive);
 
-	const today = new Date().toISOString().slice(0, 10);
+	const today = getClinicTodayYmd(clinicTz);
 
 	const starterPatients = shouldSeedDemo
 		? getDemoShowcasePatients().map((p) => ({ ...p, organizationId: DEMO_SHOWCASE_ORG_ID }))
@@ -253,7 +265,7 @@ export function createOfflineFallbackDashboard(
 				address: null,
 				phone: null,
 				mode: (isSolo ? "solo_doctor" : profile?.mode === "solo_doctor" ? "solo_doctor" : "small_clinic") as ClinicMode,
-				timezone: "Europe/Moscow",
+				timezone: clinicTz,
 				defaultVisitMinutes: 30,
 				scheduleDefaults: {
 					workdayStart: "09:00",

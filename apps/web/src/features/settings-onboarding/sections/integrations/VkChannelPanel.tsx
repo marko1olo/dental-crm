@@ -1,6 +1,7 @@
 import { Copy, Globe, Send } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
+import { copyToClinicClipboard } from "../../../../components/ui/CopyableValue";
 import { DenteButton, DenteCard, DenteInput, DenteTextarea } from "../../../../components/ui";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
@@ -71,10 +72,13 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 
 	const handleCopyCallback = () => {
 		if (!callbackUrl) return;
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(callbackUrl);
-			showToast("Адрес приёма событий ВКонтакте скопирован", "info");
-		}
+		void copyToClinicClipboard(callbackUrl).then((ok) => {
+			if (ok) {
+				showToast("Адрес приёма событий ВКонтакте скопирован", "info");
+			} else {
+				showToast("Не удалось скопировать адрес приёма событий ВКонтакте", "error");
+			}
+		});
 	};
 
 	const handleSendTest = async () => {
