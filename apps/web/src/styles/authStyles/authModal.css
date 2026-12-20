@@ -1,5 +1,7 @@
 /* Base Modal Box */
 .auth-modal {
+	position: relative;
+	z-index: var(--z-modal, 115);
 	width: 100%;
 	max-width: 500px;
 	padding: 36px 40px;

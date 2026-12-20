@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BookingMonthCalendar } from "../../BookingMonthCalendar";
 import {
 	generateGoogleCalendarUrl,
 	generateIcsCalendarContent,
@@ -65,5 +68,23 @@ describe("Booking Steps: Calendar & Icon Utilities", () => {
 		assert.ok(rootFacade.PublicBookingWidget);
 		assert.ok(rootFacade.default);
 		assert.equal(rootFacade.PublicBookingWidget, rootFacade.default);
+	});
+
+	it("BookingMonthCalendar renders icon-only prev/next nav buttons with aria-label", () => {
+		const html = renderToStaticMarkup(
+			<BookingMonthCalendar
+				showFullMonthCalendar={true}
+				monthLabel="Сентябрь 2026"
+				onPrevMonth={() => {}}
+				onNextMonth={() => {}}
+				calendarDays={[]}
+				onSelectDate={() => {}}
+			/>,
+		);
+		for (const label of ["Предыдущий месяц", "Следующий месяц"]) {
+			const match = html.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`));
+			assert.ok(match, `Missing nav button ${label}`);
+			assert.ok(match[0].includes("dente-ui-btn--icon-only"), `Expected icon-only class on ${label}`);
+		}
 	});
 });

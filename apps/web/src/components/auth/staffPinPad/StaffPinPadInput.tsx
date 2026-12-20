@@ -113,9 +113,8 @@ export function StaffPinPadInput({
 					disabled={loading}
 					onClick={onBackspace}
 					aria-label="Удалить цифру"
-				>
-					<Delete size={20} />
-				</DenteButton>
+					leftIcon={<Delete className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 
 			{isDemoShowcaseMode() && (selectedUser?.id === DEMO_CHIEF_DOCTOR.id || listPhase !== "ready") && (

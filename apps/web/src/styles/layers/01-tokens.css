@@ -36,6 +36,10 @@
 	--z-popover: 40;
 	--z-sheet: 50;
 	--z-studio: 100;
+	--z-drawer-overlay: 100;
+	--z-drawer: 105;
+	--z-modal-overlay: 110;
+	--z-modal: 115;
 	--z-modal-popover: 150;
 	--z-toast: 200;
 

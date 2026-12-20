@@ -302,15 +302,35 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 						{data.toothFdi ? `Зуб FDI #${data.toothFdi}` : "Зуб FDI #____"}
 					</span>
 					<div className="flex items-center gap-2 print:hidden">
-						<DenteButton variant="ghost" size="md" onClick={handleShareWhatsApp} className="text-[var(--primary)]" title="Поделиться в WhatsApp" aria-label="Поделиться в WhatsApp" data-testid="btn-share-whatsapp">
-							<Share2 size={16} />
-						</DenteButton>
-						<DenteButton variant="ghost" size="md" onClick={handleShareTelegram} className="text-[var(--primary)]" title="Поделиться в Telegram" aria-label="Поделиться в Telegram" data-testid="btn-share-telegram">
-							<Send size={16} />
-						</DenteButton>
-						<DenteButton variant="ghost" size="md" onClick={handleCopy} title="Скопировать данные паспорта" aria-label="Скопировать данные паспорта" data-testid="btn-copy-passport-card">
-							<Copy size={16} />
-						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="md"
+							onClick={handleShareWhatsApp}
+							className="text-[var(--primary)]"
+							title="Поделиться в WhatsApp"
+							aria-label="Поделиться в WhatsApp"
+							data-testid="btn-share-whatsapp"
+							leftIcon={<Share2 className="w-4 h-4 shrink-0 text-current" />}
+						/>
+						<DenteButton
+							variant="ghost"
+							size="md"
+							onClick={handleShareTelegram}
+							className="text-[var(--primary)]"
+							title="Поделиться в Telegram"
+							aria-label="Поделиться в Telegram"
+							data-testid="btn-share-telegram"
+							leftIcon={<Send className="w-4 h-4 shrink-0 text-current" />}
+						/>
+						<DenteButton
+							variant="ghost"
+							size="md"
+							onClick={handleCopy}
+							title="Скопировать данные паспорта"
+							aria-label="Скопировать данные паспорта"
+							data-testid="btn-copy-passport-card"
+							leftIcon={<Copy className="w-4 h-4 shrink-0 text-current" />}
+						/>
 						<DenteButton
 							variant="primary"
 							size="md"
@@ -509,7 +529,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 						<QrCode size={26} className="text-[var(--primary)] shrink-0" />
 					)}
 					<div className="text-[10px] leading-tight font-mono">
-						<span className="font-bold text-[var(--ink)] block">Верифицирован QR</span>
+						<span className="font-bold text-[var(--ink)] block">QR проверен</span>
 						<span className="text-[var(--muted)] truncate block max-w-[120px]">{data.passportId || "PASSPORT"}</span>
 					</div>
 				</div>

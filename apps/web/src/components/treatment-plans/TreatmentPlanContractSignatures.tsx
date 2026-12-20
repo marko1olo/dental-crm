@@ -79,7 +79,7 @@ export const TreatmentPlanContractSignatures: React.FC<TreatmentPlanContractSign
 						<div className="p-2.5 rounded-xl bg-[var(--teal-soft)] border border-[var(--teal)] space-y-1">
 							<div className="flex items-center gap-1.5 text-[var(--teal)] font-bold text-[10px]">
 								<Check size={13} />
-								<span>Подписано ЭЦП</span>
+								<span>Подписано вручную</span>
 							</div>
 							<img
 								src={signedAgreement.signatureBase64}

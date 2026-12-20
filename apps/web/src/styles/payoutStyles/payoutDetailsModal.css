@@ -6,7 +6,7 @@
 .doctor-wallet-sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--z-modal-overlay, 110);
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -16,6 +16,7 @@
 }
 .doctor-wallet-sheet-surface {
   position: relative;
+  z-index: var(--z-modal, 115);
   width: 100%;
   max-height: 88dvh;
   background: var(--paper);

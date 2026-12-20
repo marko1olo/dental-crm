@@ -102,4 +102,19 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		assert.ok(!/\sdisabled(?==|\s|>|\/)/i.test(html));
 		assert.ok(!/aria-disabled="true"/i.test(html));
 	});
+
+	it("38. icon-only action buttons keep testids, aria-labels, and dente-ui-btn--icon-only", () => {
+		const record = createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem", patientName: "Иванов И. И." });
+		const html = renderToString(<ImplantPassportCard data={record} />);
+		for (const [testId, label] of [
+			["btn-share-whatsapp", "Поделиться в WhatsApp"],
+			["btn-share-telegram", "Поделиться в Telegram"],
+			["btn-copy-passport-card", "Скопировать данные паспорта"],
+		] as const) {
+			const match = html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>`));
+			assert.ok(match, `Missing button ${testId}`);
+			assert.ok(match[0].includes(`aria-label="${label}"`), `Missing aria-label on ${testId}`);
+			assert.ok(match[0].includes("dente-ui-btn--icon-only"), `Expected icon-only class on ${testId}`);
+		}
+	});
 });

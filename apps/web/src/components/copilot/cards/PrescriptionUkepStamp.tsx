@@ -12,7 +12,11 @@ export const PrescriptionUkepStamp: React.FC<PrescriptionUkepStampProps> = ({
   isSigned,
   prescription,
 }) => {
-  if (isSigned) {
+  const certificate = prescription.ukepCertificate?.trim() ?? '';
+  const signedAt = prescription.ukepSignedAt?.trim() ?? '';
+  const hasRealSignature = isSigned && certificate.length > 0 && signedAt.length > 0;
+
+  if (hasRealSignature) {
     return (
       <div className="copilot-rx-ukep-stamp signed">
         <FileSignature size={18} className="text-[var(--teal)] flex-shrink-0" />
@@ -21,10 +25,10 @@ export const PrescriptionUkepStamp: React.FC<PrescriptionUkepStampProps> = ({
             Электронный документ подписан УКЭП
           </div>
           <div className="text-[11px] text-[var(--ink)] mt-0.5">
-            Сертификат: <code className="font-mono">{prescription.ukepCertificate || '00E10352F71B39D48C19'}</code>
+            Сертификат: <code className="font-mono">{certificate}</code>
           </div>
           <div className="text-[10px] text-[var(--muted)]">
-            Владелец: {prescription.doctorName} • {prescription.ukepSignedAt || '31.08.2026 22:30'}
+            Владелец: {prescription.doctorName} • {signedAt}
           </div>
         </div>
       </div>
@@ -34,7 +38,7 @@ export const PrescriptionUkepStamp: React.FC<PrescriptionUkepStampProps> = ({
   return (
     <div className="copilot-rx-ukep-stamp">
       <AlertCircle size={15} className="text-[var(--amber)] flex-shrink-0" />
-      <span>Черновик рецепта. Требуется подписание УКЭП врача.</span>
+      <span>Не подписано электронной подписью. Черновик рецепта.</span>
     </div>
   );
 };

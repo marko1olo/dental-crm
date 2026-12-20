@@ -4,21 +4,14 @@
    Strict limit: <= 120 lines (Mandate 8b)
    ═══════════════════════════════════════════════════════════════════ */
 
-:root {
-	--z-drawer-overlay: 1000;
-	--z-drawer: 1001;
-	--z-modal-overlay: 1100;
-	--z-modal: 1101;
-}
-
-/* Base Modal Overlay with Glassmorphism */
+/* Base Modal Overlay with Glassmorphism (tokens live in styles/layers/01-tokens.css) */
 .modal-overlay {
 	position: fixed;
 	inset: 0;
 	background: rgba(15, 23, 42, 0.52);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
-	z-index: var(--z-modal-overlay, 1100);
+	z-index: var(--z-modal-overlay, 110);
 	animation: modal-fade-in 0.2s ease-out;
 	display: flex;
 	align-items: center;
@@ -33,7 +26,7 @@
 	background: rgba(15, 23, 42, 0.4);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
-	z-index: var(--z-drawer-overlay, 1000);
+	z-index: var(--z-drawer-overlay, 100);
 	animation: modal-fade-in 0.2s ease-out;
 }
 

@@ -15,6 +15,7 @@
 	flex-direction: column;
 	overflow: hidden;
 	position: relative;
+	z-index: var(--z-modal, 115);
 }
 .egisz-modal-container {
 	background: var(--paper, #ffffff);

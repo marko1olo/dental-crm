@@ -5,7 +5,7 @@
 .photo-editor-overlay {
 	position: absolute;
 	inset: 0;
-	z-index: 50;
+	z-index: var(--z-modal-overlay, 110);
 	background: rgba(0, 0, 0, 0.85);
 	backdrop-filter: blur(10px);
 	display: flex;
@@ -15,6 +15,8 @@
 }
 
 .photo-editor-modal {
+	position: relative;
+	z-index: var(--z-modal, 115);
 	background: var(--paper, #ffffff);
 	border-radius: 16px;
 	width: 100%;

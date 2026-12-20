@@ -2,7 +2,8 @@ import React from 'react';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToString } from 'react-dom/server';
-import { PatientProfileCard, ScheduleSlotPickerCard, PrescriptionCard, Prescription107Card } from '../cards';
+import { PatientProfileCard, ScheduleSlotPickerCard, PrescriptionCard } from '../cards';
+import { PrescriptionUkepStamp } from '../cards/PrescriptionUkepStamp';
 
 describe('Copilot Clinical Cards', () => {
   it('renders PatientProfileCard with avatar, balance, allergies, and open card button', () => {
@@ -58,5 +59,26 @@ describe('Copilot Clinical Cards', () => {
     const html = renderToString(<PrescriptionCard prescription={rxData} onPrint={() => {}} onSignUkep={() => {}} />);
     assert.ok(html.includes('Рецептурный бланк') && html.includes('Tab. Nimesulidi 100 мг'));
     assert.ok(html.includes('00E10352F71B39D48C19') && html.includes('Печать рецепта'));
+  });
+
+  it('never fabricates hardcoded UKEP certificate or date when signature metadata is missing', () => {
+    const baseRx = {
+      series: '77-АА', number: '004822', patientName: 'Иванова Мария Петровна',
+      doctorName: 'Д-р Петров И.С.', drugs: [],
+    };
+    const cases = [
+      { isSigned: true, prescription: { ...baseRx, isSignedUkep: true } },
+      { isSigned: true, prescription: { ...baseRx, isSignedUkep: true, ukepCertificate: '   ', ukepSignedAt: '' } },
+      { isSigned: true, prescription: { ...baseRx, isSignedUkep: true, ukepCertificate: 'REAL-CERT-1', ukepSignedAt: '' } },
+      { isSigned: true, prescription: { ...baseRx, isSignedUkep: true, ukepCertificate: '', ukepSignedAt: '01.09.2026 10:00' } },
+      { isSigned: false, prescription: { ...baseRx, isSignedUkep: false } },
+    ];
+    for (const c of cases) {
+      const html = renderToString(<PrescriptionUkepStamp isSigned={c.isSigned} prescription={c.prescription} />);
+      assert.equal(html.includes('00E10352F71B39D48C19'), false, 'Must never render hardcoded fake certificate');
+      assert.equal(html.includes('31.08.2026'), false, 'Must never render hardcoded fake timestamp');
+      assert.equal(html.includes('УКЭП'), false, 'Must not claim УКЭП without complete signature metadata');
+      assert.ok(html.includes('Не подписано электронной подписью'), 'Must show honest unsigned label');
+    }
   });
 });

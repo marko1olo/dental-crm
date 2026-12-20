@@ -85,9 +85,8 @@ export function WhatsAppChatHeader({
 							onClick={onClose}
 							className="min-h-[44px] min-w-[44px] text-[var(--ink-muted)]"
 							aria-label="Назад / Закрыть чат"
-						>
-							<ArrowLeft size={18} />
-						</DenteButton>
+							leftIcon={<ArrowLeft className="w-4 h-4 shrink-0 text-current" />}
+						/>
 					)}
 
 					{/* Patient Avatar */}
@@ -165,9 +164,8 @@ export function WhatsAppChatHeader({
 						className="min-h-[44px] min-w-[44px] text-[var(--ink-muted)]"
 						title="Обновить переписку"
 						aria-label="Обновить переписку"
-					>
-						<RefreshCw size={18} className={isLoading ? "animate-spin" : ""} />
-					</DenteButton>
+						leftIcon={<RefreshCw className={`w-4 h-4 shrink-0 text-current ${isLoading ? "animate-spin" : ""}`} />}
+					/>
 
 					<DenteButton
 						variant="ghost"
@@ -177,9 +175,8 @@ export function WhatsAppChatHeader({
 						className="min-h-[44px] min-w-[44px] text-[var(--ink-muted)]"
 						title="Поиск по сообщениям"
 						aria-label="Поиск по сообщениям"
-					>
-						<Search size={18} />
-					</DenteButton>
+						leftIcon={<Search className="w-4 h-4 shrink-0 text-current" />}
+					/>
 
 					<DenteButton
 						variant="ghost"
@@ -189,9 +186,8 @@ export function WhatsAppChatHeader({
 						className="min-h-[44px] min-w-[44px] text-[var(--primary)] hover:bg-[var(--primary-soft)]"
 						title={`Позвонить пациенту ${formattedPhone}`}
 						aria-label={`Позвонить пациенту ${formattedPhone}`}
-					>
-						<Phone size={18} />
-					</DenteButton>
+						leftIcon={<Phone className="w-4 h-4 shrink-0 text-current" />}
+					/>
 
 					<DenteButton
 						variant="primary"
@@ -228,9 +224,8 @@ export function WhatsAppChatHeader({
 									onClick={onClearSearch}
 									className="dente-search-clear h-6 min-h-0 px-1"
 									aria-label="Очистить поиск"
-								>
-									<X className="w-4 h-4 shrink-0" />
-								</DenteButton>
+									leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+								/>
 							) : undefined
 						}
 					/>

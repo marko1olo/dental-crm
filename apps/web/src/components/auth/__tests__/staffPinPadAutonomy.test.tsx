@@ -187,4 +187,24 @@ describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () =>
 		assert.equal(keyRes.shouldSubmit, true);
 		assert.equal(keyRes.targetUser.id, "doc-solo-1");
 	});
+
+	it("5. backspace DenteButton renders icon-only modifier class and aria-label", () => {
+		const html = renderToStaticMarkup(
+			<StaffPinPadInput
+				selectedUser={singleStaffList[0]}
+				pin="1"
+				loading={false}
+				errorShake={false}
+				errorText={null}
+				listPhase="ready"
+				onKeyPress={() => {}}
+				onBackspace={() => {}}
+				onReset={() => {}}
+				onDemoLogin={() => {}}
+			/>,
+		);
+		const backspaceTag = html.match(/<button[^>]*aria-label="Удалить цифру"[^>]*>/);
+		assert.ok(backspaceTag, "Backspace button must keep aria-label");
+		assert.ok(backspaceTag[0].includes("dente-ui-btn--icon-only"), "Backspace button must use leftIcon icon-only mode");
+	});
 });

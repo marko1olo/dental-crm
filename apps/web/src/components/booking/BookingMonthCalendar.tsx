@@ -33,9 +33,8 @@ export const BookingMonthCalendar: React.FC<BookingMonthCalendarProps> = ({
 					className="dbw-calendar-nav-btn"
 					onClick={onPrevMonth}
 					aria-label="Предыдущий месяц"
-				>
-					<ChevronLeft size={20} />
-				</DenteButton>
+					leftIcon={<ChevronLeft className="w-4 h-4 shrink-0 text-current" />}
+				/>
 				<div className="dbw-calendar-month-label text-base font-bold">
 					{monthLabel}
 				</div>
@@ -46,9 +45,8 @@ export const BookingMonthCalendar: React.FC<BookingMonthCalendarProps> = ({
 					className="dbw-calendar-nav-btn"
 					onClick={onNextMonth}
 					aria-label="Следующий месяц"
-				>
-					<ChevronRight size={20} />
-				</DenteButton>
+					leftIcon={<ChevronRight className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 
 			<div className="dbw-calendar-weekdays" role="row">

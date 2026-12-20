@@ -6,7 +6,7 @@
 .egisz-remd-overlay {
 	position: fixed;
 	inset: 0;
-	z-index: 50;
+	z-index: var(--z-modal-overlay, 110);
 	background: rgba(0, 0, 0, 0.5);
 	backdrop-filter: blur(4px);
 	display: flex;
@@ -31,7 +31,7 @@
 	inset: 0;
 	width: 100vw;
 	height: 100dvh;
-	z-index: 200;
+	z-index: var(--z-studio, 100);
 	background: rgba(9, 13, 14, 0.96);
 	display: flex;
 	align-items: flex-start;

@@ -82,6 +82,13 @@ describe("Chat & Omnichannel Messaging Autonomy Suite (Mandates 8e, 8d, 8k, 8n, 
 			const closeBtnMatch = html.match(/<button[^>]*aria-label="Назад \/ Закрыть чат"[^>]*>/);
 			assert.ok(closeBtnMatch, "Close button markup must be present");
 			assert.ok(closeBtnMatch[0].includes("min-h-[44px]") && closeBtnMatch[0].includes("min-w-[44px]"), "Close button touch target must be >= 44x44px");
+			assert.ok(closeBtnMatch[0].includes("dente-ui-btn--icon-only"), "Close button must use icon-only leftIcon slot");
+
+			for (const label of ["Обновить переписку", "Поиск по сообщениям", "Позвонить пациенту"]) {
+				const iconBtnMatch = html.match(new RegExp(`<button[^>]*aria-label="${label}[^"]*"[^>]*>`));
+				assert.ok(iconBtnMatch, `Missing header icon button ${label}`);
+				assert.ok(iconBtnMatch[0].includes("dente-ui-btn--icon-only"), `Expected dente-ui-btn--icon-only on ${label}`);
+			}
 
 			// Check attachment button touch targets
 			const attachBtnMatch = html.match(/<button[^>]*data-testid="whatsapp-attach-file-btn"[^>]*>/);

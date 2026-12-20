@@ -58,7 +58,7 @@
 	height: 100dvh;
 	background: rgba(0, 0, 0, 0.45);
 	backdrop-filter: blur(4px);
-	z-index: 50;
+	z-index: var(--z-modal-overlay, 110);
 	display: flex;
 	justify-content: flex-end;
 	animation: denteFadeIn 0.2s ease-out;
@@ -75,7 +75,7 @@
 	display: flex;
 	flex-direction: column;
 	box-shadow: -8px 0 32px rgba(0, 0, 0, 0.2);
-	z-index: 51;
+	z-index: var(--z-modal, 115);
 	animation: denteSlideLeft 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 	overflow: hidden;
 }
