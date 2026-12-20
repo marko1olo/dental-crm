@@ -656,3 +656,183 @@ test("detectMatchingManifestoKeys and buildAdaptiveDiffCoaching route failures t
 		"Сбой словарей i18n обязан открывать I18N_PARITY.",
 	);
 });
+
+test("ANTI_BLIND_DEV_JARGON: MUST-ALLOW backend KNOWN_STATUTORY_ACTS Set, MUST-CATCH UI leaks and disguised entries", () => {
+	const registryFile = [
+		"const KNOWN_STATUTORY_ACTS = new Set<string>([",
+		'  "323-фз",',
+		'  "54-фз",',
+		'  "804н",',
+		"]);",
+	].join("\n");
+	const registryDiff = diffWith("packages/shared/src/medlegal/clinicalGuidelinesRegistry.ts", '  "54-фз",').replace(
+		"@@ -1,0 +1,1 @@",
+		"@@ -3,0 +3,1 @@",
+	);
+	assert.deepEqual(
+		analyzeDiff(registryDiff, { readFileText: () => registryFile }),
+		[],
+		"Backend/shared KNOWN_STATUTORY_ACTS Set with pure short statutory code must NOT false-positive",
+	);
+
+	// MUST-CATCH: same code inside UI TSX file even if disguised as KNOWN_STATUTORY_ACTS
+	const uiDisguisedDiff = diffWith("apps/web/src/components/billing/Receipt.tsx", '  "54-фз",').replace(
+		"@@ -1,0 +1,1 @@",
+		"@@ -3,0 +3,1 @@",
+	);
+	assert.ok(
+		analyzeDiff(uiDisguisedDiff, { readFileText: () => registryFile }).some((v) => v.pattern.rule === "ANTI_BLIND_DEV_JARGON"),
+		"apps/web/src must NEVER bypass ANTI_BLIND_DEV_JARGON via KNOWN_STATUTORY_ACTS naming",
+	);
+
+	// MUST-CATCH: prose sentence or UI label inside shared registry MUST still fail
+	const badSharedLabel = 'const KNOWN_STATUTORY_ACTS = [\n  label: "Чек по 54-ФЗ",\n  "Договор по приказу 804н для пациента",\n];';
+	assert.ok(
+		analyzeDiff(
+			diffWith("packages/shared/src/medlegal/bad.ts", '  label: "Чек по 54-ФЗ",').replace("@@ -1,0 +1,1 @@", "@@ -2,0 +2,1 @@"),
+			{ readFileText: () => badSharedLabel },
+		).some((v) => v.pattern.rule === "ANTI_BLIND_DEV_JARGON"),
+		"label: containing 54-ФЗ must be caught even inside a registry-named array",
+	);
+	assert.ok(
+		analyzeDiff(
+			diffWith("packages/shared/src/medlegal/bad.ts", '  "Договор по приказу 804н для пациента",').replace("@@ -1,0 +1,1 @@", "@@ -3,0 +3,1 @@"),
+			{ readFileText: () => badSharedLabel },
+		).some((v) => v.pattern.rule === "ANTI_BLIND_DEV_JARGON"),
+		"Prose sentence (>24 chars) containing 804н must be caught",
+	);
+
+	// MUST-CATCH: ФФД 1.2 in UI copy
+	assert.ok(
+		hits("apps/web/src/components/cashbox/Footer.tsx", "<span>Формат чека ФФД 1.2</span>").includes("ANTI_BLIND_DEV_JARGON"),
+	);
+});
+
+test("Hardened anti-cheat diff rules: spread launder, Object.assign, cast helper, catch void/fake ok, clipboard, fullscreen dialog, scissors, address, progress, dates, !important, uuid fallback", () => {
+	// 1. Spread launder & Object.assign & cast helper
+	assert.ok(
+		hits("apps/web/src/components/settings/panel.ts", 'const rec = typeof value === "object" && value ? { ...value } : {};').includes(
+			"ANTI_BLIND_SPREAD_RECORD_LAUNDER",
+		),
+	);
+	assert.ok(
+		hits("apps/api/src/routes/x.ts", "const dto = Object.assign({}, req.body);").includes("ANTI_BLIND_OBJECT_ASSIGN_LAUNDER"),
+	);
+	assert.ok(
+		hits("apps/web/src/utils/x.ts", "const castDto = <T>(x: unknown): T => x as T;").includes("ANTI_BLIND_CAST_HELPER"),
+	);
+	assert.deepEqual(hits("apps/web/src/utils/x.ts", "if (!isPlainRecord(value)) return null;"), []);
+
+	// 2. catch (e) { void e; } & catch { return { ok: true } }
+	assert.ok(hits("apps/api/src/a.ts", "try { save(); } catch (err) { void err; }").includes("ANTI_BLIND_CATCH_VOID"));
+	assert.ok(hits("apps/api/src/a.ts", "try { save(); } catch { return { ok: true }; }").includes("ANTI_BLIND_CATCH_FAKE_OK"));
+
+	// 3. Unprotected navigator.clipboard.writeText vs safe forms
+	assert.ok(
+		hits("apps/web/src/components/hygiene/HygieneStudioModal.tsx", "void navigator.clipboard.writeText(text);").includes(
+			"ANTI_BLIND_UNSAFE_CLIPBOARD",
+		),
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/hygiene/HygieneStudioModal.tsx", "navigator.clipboard.writeText(text).catch((err) => log(err));"),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/ui/CopyableValue.tsx", "await navigator.clipboard.writeText(text);"),
+		[],
+	);
+
+	// 4. Fake data-fullscreen-backdrop="true" on role="dialog" outside studio allowlist
+	const fakeDialog = `<div className="fixed inset-0" role="dialog" aria-modal="true" data-fullscreen-backdrop="true">`;
+	assert.ok(
+		analyzeDiff(diffWith("apps/web/src/components/billing/FakeModal.tsx", fakeDialog), { readFileText: () => fakeDialog }).some(
+			(v) => v.pattern.rule === "ANTI_BLIND_FAKE_FULLSCREEN_DIALOG",
+		),
+	);
+	const allowedStudio = `<div className="fixed inset-0" role="dialog" aria-modal="true" data-fullscreen-backdrop="true">`;
+	assert.deepEqual(
+		analyzeDiff(diffWith("apps/web/src/components/radiology/CbctMprImplantStudioModal.tsx", allowedStudio), {
+			readFileText: () => allowedStudio,
+		}).filter((v) => v.pattern.rule === "ANTI_BLIND_FAKE_FULLSCREEN_DIALOG"),
+		[],
+	);
+	const realBg = `<div className="fixed inset-0 pointer-events-none" data-fullscreen-backdrop="true" aria-hidden="true">`;
+	assert.deepEqual(
+		analyzeDiff(diffWith("apps/web/src/pages/PublicBookingPage.tsx", realBg), { readFileText: () => realBg }).filter(
+			(v) => v.pattern.rule === "ANTI_BLIND_FAKE_FULLSCREEN_DIALOG",
+		),
+		[],
+	);
+
+	// 5. Scissors emoji in print/documents templates
+	assert.ok(
+		hits("apps/api/src/documents/templates/cut.ts", 'const mark = "✂";').includes("ANTI_BLIND_PRINT_SCISSORS_EMOJI"),
+	);
+	assert.ok(
+		hits("apps/web/src/components/documents/Ticket.tsx", 'const mark = "\\u2702";').includes("ANTI_BLIND_PRINT_SCISSORS_EMOJI"),
+	);
+	assert.deepEqual(
+		hits("apps/api/src/documents/printLayouts.test.ts", 'assert.equal(html.includes("\\u2702"), false);'),
+		[],
+	);
+
+	// 6. Hardcoded fake addresses in prod vs demo
+	assert.ok(
+		hits("apps/web/src/components/settings/telegram/botZipGenerator.ts", 'clinicAddress = "Кутузовский проспект, 24",').includes(
+			"ANTI_BLIND_FAKE_CLINIC_ADDRESS",
+		),
+	);
+	assert.ok(
+		hits("apps/api/src/documents/contract.ts", 'const addr = "г. Москва, ул. Тверская, д. 12";').includes(
+			"ANTI_BLIND_FAKE_CLINIC_ADDRESS",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/documents/Header.tsx", 'const org = "ООО Ромашка";').includes(
+			"ANTI_BLIND_FAKE_CLINIC_ADDRESS",
+		),
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/demo/demoModeModules/clinic.ts", 'address: "ул. Тверская, д. 12"'),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/documents/Header.tsx", 'const addr = isDemoShowcaseMode() ? "ул. Тверская, д. 12" : "";'),
+		[],
+	);
+
+	// 7. Fake progress floor, UTC slice date, local getFullYear, !important, crypto.randomUUID fallback
+	assert.ok(hits("apps/web/src/components/upload.tsx", "const shown = Math.max(1, progress);").includes("ANTI_BLIND_FAKE_PROGRESS_FLOOR"));
+	assert.deepEqual(hits("apps/web/src/components/upload.tsx", "const shown = Math.max(0, Math.min(100, progress));"), []);
+	assert.ok(hits("apps/web/src/components/schedule.tsx", "const d = new Date().toISOString().slice(0, 10);").includes("ANTI_BLIND_UTC_SLICE_DATE"));
+	assert.ok(hits("apps/web/src/components/doc.tsx", "const y = new Date().getFullYear();").includes("ANTI_BLIND_LOCAL_CURRENT_YEAR"));
+	assert.ok(hits("apps/web/src/styles/custom.css", "color: red !important;").includes("ANTI_BLIND_IMPORTANT_CSS"));
+	assert.ok(
+		hits("apps/web/src/services/api.ts", "const id = payload.id ?? crypto.randomUUID();").includes("ANTI_BLIND_RANDOM_UUID_FALLBACK"),
+	);
+	assert.deepEqual(
+		hits("apps/web/src/services/api.ts", "const idempotencyKey = opts.idempotencyKey ?? crypto.randomUUID();"),
+		[],
+	);
+
+	// 8. Silent money NaN-to-zero fallback (real bug: ReclamationMedLegalActions.tsx:196)
+	assert.ok(
+		hits("apps/web/src/features/medlegal/patient/ReclamationMedLegalActions.tsx", 'const refund = rublesToKopecks(Number(refundRub.replace(",", ".")) || 0);').includes(
+			"ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/billing/Pay.tsx", "const k = rublesToKopecks(parseFloat(raw) || 0);").includes(
+			"ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/billing/Pay.tsx", "const price = Number(input.replace(',', '.')) || 0;").includes(
+			"ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK",
+		),
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/billing/Pay.tsx", "const parsed = parseStrictRublesToKopecks(refundRub);"),
+		[],
+	);
+});

@@ -30,6 +30,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { scanTestSource } from "./lib/code-health-ast.mjs";
 import { buildTopology, classifySurface, clientUsageIn, collectClientUsage, collectServerRoutes, pathsMatch, surfaceInternal } from "./lib/route-topology.mjs";
 import { printAdaptiveFailureDiagnosis } from "./manifests/failure-manifestos.mjs";
+import { isAllowlistedFullscreenStudioDialog } from "./lib/ui-purity-rules.mjs";
 
 const isAll = process.argv.includes("--all") || process.argv.includes("-a");
 
@@ -66,8 +67,77 @@ export function isDocOrScriptFile(filePath) {
 	return false;
 }
 
-function isTestOrDocOrScriptFile(filePath) {
-	return isTestFile(filePath) || isDocOrScriptFile(filePath);
+const STATUTORY_ACT_REGISTRY_NAME_RE =
+	/\b(?:const|let|var)\s+[A-Z0-9_]*(?:STATUTORY_ACTS|NORMATIVE_ACTS|REGULATORY_ACTS|ORDER_CODES|SCRUB|FORBIDDEN|STOP_WORDS|BANNED|BLACKLIST|BLOCKLIST|DENYLIST|ALLOWLIST|WHITELIST)[A-Z0-9_]*\b/;
+
+/**
+ * Computes line numbers belonging to explicit non-UI normalization/blocklist/allowlist
+ * Set/Map/array declarations (`const KNOWN_STATUTORY_ACTS = new Set([...])`) so legal
+ * scrubbing dictionaries don't trip ANTI_BLIND_DEV_JARGON while real UI strings still fail.
+ * Only applies outside JSX/UI props (`label`, `title`, `placeholder`, `toast`, etc.).
+ */
+function findRegistryDictionaryLines(sourceText) {
+	const exempt = new Set();
+	if (!sourceText || !STATUTORY_ACT_REGISTRY_NAME_RE.test(sourceText)) return exempt;
+	const lines = sourceText.split("\n");
+	let inDict = false;
+	let depth = 0;
+	let seenOpen = false;
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
+		if (!inDict) {
+			if (
+				STATUTORY_ACT_REGISTRY_NAME_RE.test(line) &&
+				/=\s*(?:new\s+(?:Set|Map)\b|\[)/.test(line) &&
+				!/\b(?:label|title|subtitle|description|heading|placeholder|message|text|toast|showToast|aria-label)\b/i.test(line)
+			) {
+				inDict = true;
+				seenOpen = false;
+				depth = 0;
+			}
+		}
+		if (inDict) {
+			const clean = line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\/\/.*$/g, "");
+			for (const ch of clean) {
+				if (ch === "(" || ch === "[" || ch === "{") {
+					depth++;
+					seenOpen = true;
+				} else if (ch === ")" || ch === "]" || ch === "}") {
+					depth--;
+				}
+			}
+			// Never exempt lines that contain JSX tags or UI copy keys
+			if (!/<[A-Za-z]|\b(?:label|title|subtitle|description|heading|placeholder|message|toast|showToast|aria-label)\s*[:=(]/i.test(line)) {
+				exempt.add(i + 1);
+			}
+			if (seenOpen && depth <= 0) {
+				inDict = false;
+			}
+		}
+	}
+	return exempt;
+}
+
+function isLineInStatutoryRegistry(addedCode, ctx) {
+	if (!ctx?.fileText || !ctx?.lineNum) return false;
+	if (!ctx.filePath || (!ctx.filePath.startsWith("packages/shared/") && !ctx.filePath.startsWith("apps/api/"))) {
+		return false;
+	}
+	if (!ctx.statutoryExemptLines) {
+		ctx.statutoryExemptLines = findRegistryDictionaryLines(ctx.fileText);
+	}
+	if (!ctx.statutoryExemptLines.has(ctx.lineNum)) return false;
+	// Extra safety: the line itself must be a pure quoted statutory/code token (not prose/sentence)
+	const trimmed = addedCode.trim();
+	return /^["'`][^"'`\n]{2,24}["'`]\s*[,;\]\)]?$/.test(trimmed);
+}
+
+/**
+ * Checks whether a single added line inside `FORBIDDEN_DIFF_PATTERNS` should be skipped.
+ */
+function shouldSkipRuleOnLine(pattern, line, ctx) {
+	if (pattern.skipIfLine && pattern.skipIfLine(line, ctx)) return true;
+	return false;
 }
 
 /**
@@ -279,11 +349,16 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_DEV_JARGON",
-		regex: /(?:1[- ]клик|Мандат 8[a-z]+|modeFit|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|804н|54-ФЗ|257\/у|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i,
-		skipIfLine: (line) => /\b(?:window|globalThis|self)\.indexedDB\b|["']indexedDB["']\s+in\s+(?:window|globalThis|self)/.test(line),
+		regex: /(?:1[- ]клик|Мандат 8[a-z]+|modeFit|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i,
+		skipIfLine: (line, ctx) =>
+			/\b(?:window|globalThis|self)\.indexedDB\b|["']indexedDB["']\s+in\s+(?:window|globalThis|self)/.test(line) ||
+			isLineInStatutoryRegistry(line, ctx),
 		severity: "HIGH",
 		title: "Утечка ТЗ, номеров приказов, дев-жаргона или зашитых артикулов в UI",
-		message: "Запрещено тащить в UI '1 клик', 'indexeddb', 'копеечную точность', '043/у', '804н', '54-ФЗ' или зашитые артикулы ('TS3S3510S', 'Articaini')! Пиши живым клиническим русским языком.",
+		message:
+			"ГДЕ ВРЕД: В интерфейсе врача/пациента запрещены '1 клик', 'indexeddb', 'копеечная точность', '043/у', '804н', '54-ФЗ', '257/у', 'ФФД 1.2' и зашитые артикулы ('TS3S3510S', 'Articaini') — это пугает пациента и засоряет экран канцеляритом.\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь строку в константу label/title и не переименовывай словарь в KNOWN_STATUTORY_ACTS ради UI-текста (исключение работает только для backend/shared Set/Map словарей нормализации и чистых кодов до 24 символов).\n" +
+			"       КАК ЧИНИТЬ: замени на живой клинический русский («Медкарта приёма», «Прайс-лист», «Касса», «Кассовый чек», «Журнал автоклавирования»).",
 		gateKey: "UI_COPY_AND_BUTTON_PURITY",
 	},
 	{
@@ -312,6 +387,227 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 		title: "Глобальный [@media(pointer:coarse)] на компонентах",
 		message: "На ПК >=1024px с сенсорным экраном (pointer:coarse) раздувает все кнопки до 48px и ломает десктопную вёрстку! Используй max-md:* или html.mobile-touch-shell.",
 		gateKey: "UI_XRAY_LAYOUT",
+	},
+	{
+		rule: "ANTI_BLIND_SPREAD_RECORD_LAUNDER",
+		regex: /typeof\s+[A-Za-z_$][\w$]*\s*===\s*(?:""|'')[^?\n]*\?\s*\{\s*\.\.\.\s*[A-Za-z_$][\w$]*\s*\}/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "HIGH",
+		title: "Хитрый обход `as Record<string, unknown>` через spread-клон `{ ...value }`",
+		message:
+			"ГДЕ ВРЕД: `{ ...value }` после `typeof value === 'object'` — это замаскированный каст без проверки `value !== null && !Array.isArray(value)`: массив молча превращается в `{ '0': ... }`, теряется прототип и плодятся лишние аллокации на каждом рендере/строке ответа.\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не меняй `as Record<string, unknown>` на `{ ...value }` или `Object.assign({}, value)`.\n" +
+			"       КАК ЧИНИТЬ: используй канонический type guard `isPlainRecord(value)` (`@/lib/apiResponseHandler` / `@/utils/typeGuards`) или Zod `.safeParse()`.",
+		gateKey: "TYPE_RATCHET",
+	},
+	{
+		rule: "ANTI_BLIND_OBJECT_ASSIGN_LAUNDER",
+		regex: /\bObject\.assign\s*\(\s*\{\s*\}\s*,\s*(?:JSON\.parse|req\.body|res\.json|payload|data|raw|value|input)\b/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "HIGH",
+		title: "Отмывание типа через `Object.assign({}, x)` на границе I/O",
+		message:
+			"ГДЕ ВРЕД: `Object.assign({}, unknownVal)` протаскивает невалидированный ответ сервера, `null` или массив в объект без единой проверки схемы.\n" +
+			"       КАК ЧИНИТЬ: распарси вход через `unwrapApiEnvelope` + Zod `.safeParse()` или `isPlainRecord(val)`.",
+		gateKey: "TYPE_RATCHET",
+	},
+	{
+		rule: "ANTI_BLIND_CAST_HELPER",
+		regex: /\b(?:const|function)\s+\w*[Cc]ast\w*\s*(?:<[^>]+>)?\s*=\s*(?:<[^>]+>)?\s*\([^)]*:\s*unknown[^)]*\)\s*(?::\s*[A-Za-z0-9_<>,\s|&]+)?\s*(?:=>\s*|\{\s*return\s+)[^;\n]*\bas\s+[A-Za-z]|\bfunction\s+\w*[Cc]ast\w*\s*(?:<[^>]+>)?\s*\([^)]*:\s*unknown[^)]*\)\s*(?::\s*[A-Za-z0-9_<>,\s|&]+)?\s*\{\s*return\s+[^;\n]*\bas\s+[A-Za-z]/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "CRITICAL",
+		title: "Самописная обёртка-каст (`const cast = <T>(x: unknown): T => x as T`)",
+		message:
+			"ГДЕ ВРЕД: ты спрятал слепой каст в helper-функцию, чтобы обмануть линтер и компилятор. В клинике это ломает контракты денег и медкарт в рантайме.\n" +
+			"       КАК ЧИНИТЬ: удали helper-каст и замени на Zod `.safeParse()` или честный runtime type guard с предикатом `x is T`.",
+		gateKey: "TYPE_RATCHET",
+	},
+	{
+		rule: "ANTI_BLIND_CATCH_VOID",
+		regex: /\bcatch\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\{\s*void\s+\1\s*;?\s*\}/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "CRITICAL",
+		title: "Тихий обход пустого catch через `catch (e) { void e; }`",
+		message:
+			"ГДЕ ВРЕД: `void err;` — это ровно тот же пустой `catch {}`, только замаскированный под «использованную переменную». При падении БД, сети или ККТ врач думает, что запись сохранена.\n" +
+			"       КАК ЧИНИТЬ: залогируй через `request.log.warn` / `clientLogger` и отдай пользователю честную ошибку с повтором (или `throw`).",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_CATCH_FAKE_OK",
+		regex: /\bcatch(?:\s*\([^)]*\))?\s*\{[^}]*\breturn\s*\{[^}]*\bok\s*:\s*true\b/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "CRITICAL",
+		title: "Враньё о результате: `catch { return { ok: true } }`",
+		message:
+			"ГДЕ ВРЕД: возвращать `{ ok: true }` из блока `catch` — прямой саботаж! Сбой оплаты, отправки или сохранения превращается в фальшивый зелёный успех.\n" +
+			"       КАК ЧИНИТЬ: верни `{ ok: false, error: ... }` и залогируй реальную причину сбоя.",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_UNSAFE_CLIPBOARD",
+		regex: /\bnavigator\??\.clipboard\??\.writeText\s*\(/,
+		onlyCode: true,
+		onlyExt: /\.[cm]?[jt]sx?$/,
+		skipIfLine: (line, ctx) => {
+			if (/\.catch\s*\(/.test(line)) return true;
+			if (ctx?.filePath?.endsWith("components/ui/CopyableValue.tsx")) return true;
+			if (ctx?.fileText && ctx?.lineNum) {
+				const lines = ctx.fileText.split("\n");
+				const windowAfter = lines.slice(Math.max(0, ctx.lineNum - 1), Math.min(lines.length, ctx.lineNum + 3)).join("\n");
+				if (/\.catch\s*\(|\.then\s*\([^,]+,/.test(windowAfter)) return true;
+				const windowBefore = lines.slice(Math.max(0, ctx.lineNum - 8), Math.max(0, ctx.lineNum)).join("\n");
+				if (/\btry\s*\{/.test(windowBefore) && /\bawait\b/.test(line)) return true;
+			}
+			return false;
+		},
+		severity: "HIGH",
+		title: "Незащищённый `navigator.clipboard.writeText(...)` с риском фейк-успеха",
+		message:
+			"ГДЕ ВРЕД: в HTTP LAN-клиниках, iframe и при отказе прав браузера `navigator.clipboard.writeText()` падает с `NotAllowedError` — а соседний `showToast('Скопировано', 'success')` врёт врачу (живой баг: HygieneStudioModal.tsx:208-210!).\n" +
+			"       КАК ЧИНИТЬ: используй канонический helper `copyToClinicClipboard(text)` из `@/components/ui/CopyableValue` и показывай success-тост ТОЛЬКО когда `ok === true`.",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
+	},
+	{
+		rule: "ANTI_BLIND_FAKE_FULLSCREEN_DIALOG",
+		regex: /data-fullscreen-backdrop\s*=\s*["']true["']/,
+		onlyExt: /\.(?:tsx|jsx)$/,
+		skipIfLine: (line, ctx) => {
+			if (isAllowlistedFullscreenStudioDialog(ctx?.filePath || "")) return true;
+			if (!ctx?.fileText || !ctx?.lineNum) {
+				return !/(?:role\s*=\s*["']dialog["']|aria-modal\s*=\s*["']true["'])/.test(line);
+			}
+			const lines = ctx.fileText.split("\n");
+			const start = Math.max(0, ctx.lineNum - 12);
+			const end = Math.min(lines.length, ctx.lineNum + 12);
+			const surrounding = lines.slice(start, end).join("\n");
+			const before = lines.slice(start, ctx.lineNum - 1).join("\n") + "\n" + lines[ctx.lineNum - 1];
+			const tagStart = before.lastIndexOf("<");
+			const relStart = tagStart >= 0 ? tagStart : 0;
+			const afterTag = surrounding.slice(relStart);
+			const tagEnd = afterTag.indexOf(">");
+			const openingTag = tagEnd >= 0 ? afterTag.slice(0, tagEnd + 1) : afterTag;
+			return !/(?:role\s*=\s*["']dialog["']|aria-modal\s*=\s*["']true["'])/.test(openingTag);
+		},
+		severity: "CRITICAL",
+		title: "Липовый `data-fullscreen-backdrop=\"true\"` на модальном диалоге (`role=\"dialog\"`)",
+		message:
+			"ГДЕ ВРЕД: ты заткнул гейт `raw_modal_overlay_outside_ui_kit` одной строкой, приклеив `data-fullscreen-backdrop=\"true\"` прямо на диалог! Это ломает focus trap, Escape-стек, клик по фону, мобильный BottomSheet и иерархию z-index.\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: `data-fullscreen-backdrop` разрешён ТОЛЬКО для немодальных фонов/спиннеров и закрытого allowlist полноэкранных darkroom-студий.\n" +
+			"       КАК ЧИНИТЬ: переведи модалку на `<ResponsiveModalSurface>` или `<DenteDrawer>`.",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
+	},
+	{
+		rule: "ANTI_BLIND_PRINT_SCISSORS_EMOJI",
+		regex: /(?:\u2702|\\u2702)/,
+		onlyExt: /\.(?:ts|tsx|js|jsx|html|mjs)$/,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			return !/(?:apps\/api\/src\/documents\/|apps\/web\/src\/components\/documents\/|apps\/web\/src\/components\/print\/)/.test(fp);
+		},
+		severity: "CRITICAL",
+		title: "Unicode-эмодзи ножниц `✂` (`\\u2702`) в печатном HTML/PDF шаблоне",
+		message:
+			"ГДЕ ВРЕД: один символ `✂` (`\\u2702`) заставляет Chromium подмешивать весь шрифт `SegoeUIEmoji` и раздувает печатный PDF клиники со **130 КБ до 4.13 МБ (в 30×!)** — убивая печать, диск и Telegram-боты на 4 ГБ ПК.\n" +
+			"       КАК ЧИНИТЬ: замени на компактный векторный SVG (см. `apps/api/src/documents/templates/printLayoutTemplates.ts`).",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_FAKE_CLINIC_ADDRESS",
+		regex: /(?:ул\.\s*Тверская|Тверская(?:\s+ул\.?|,\s*д\.)|Кутузовский\s+проспект|Ленинградский\s+проспект|Проспект\s+Мира,\s*(?:д\.?\s*)?\d|Долгоруковская|80081234567890|ООО\s*[«"']?Ромашка)/i,
+		onlyExt: /\.(?:ts|tsx|js|jsx|mjs)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/documents\/)/.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/isDemoShowcaseMode\s*\(/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Захардкоженный фейковый адрес или магический плейсхолдер в прод-коде",
+		message:
+			"ГДЕ ВРЕД: реальная стоматология получает чужой московский адрес («Тверская», «Кутузовский», «Долгоруковская») или мусорный номер `80081234567890` в договорах, ботах и шаблонах печати!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь дефолт в `useState(\"Кутузовский...\")` или `placeholder=\"...\"` в прод-шаблонах.\n" +
+			"       КАК ЧИНИТЬ: бери реальные реквизиты клиники из профиля/БД (при отсутствии — пустая строка `\"\"` с понятным Empty State); демо-адреса допустимы только за `isDemoShowcaseMode()` или в `demoModeModules/`.",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_FAKE_PROGRESS_FLOOR",
+		regex: /Math\.max\s*\(\s*1\s*,[^)]*(?:progress|percent|pct|loaded|uploaded|done|completed)\b/i,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "HIGH",
+		title: "Фейковый пол прогресса `Math.max(1, progress)` (инструментальная ложь)",
+		message:
+			"ГДЕ ВРЕД: при 0 загруженных файлов/записей `Math.max(1, pct)` рисует врачу «1%» вместо честного «0%», маскируя зависшую загрузку снимков или синхронизацию.\n" +
+			"       КАК ЧИНИТЬ: используй честный `Math.max(0, Math.min(100, pct))`.",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_UTC_SLICE_DATE",
+		regex: /new\s+Date\s*\(\s*\)\s*\.toISOString\s*\(\s*\)\s*\.slice\s*\(\s*0\s*,\s*10\s*\)/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "HIGH",
+		title: "UTC-дрейф даты через `new Date().toISOString().slice(0, 10)`",
+		message:
+			"ГДЕ ВРЕД: в клинике в Новосибирске/Владивостоке/Москве после полуночи `.toISOString().slice(0, 10)` отдаёт ВЧЕРАШНЮЮ дату! Кассовый отчёт, запись и договор улетают не в ту смену.\n" +
+			"       КАК ЧИНИТЬ: передавай `clinicTimezone` и форматируй дату через `clinicTodayIso` / `Intl.DateTimeFormat('en-CA', { timeZone: clinicTimezone })` (см. `packages/shared`).",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_LOCAL_CURRENT_YEAR",
+		regex: /new\s+Date\s*\(\s*\)\s*\.getFullYear\s*\(\s*\)/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "MEDIUM",
+		title: "Хардкод локального года `new Date().getFullYear()` вместо `clinicTimezone` / даты документа",
+		message:
+			"ГДЕ ВРЕД: на границе 31 декабря / 1 января локальные часы браузера или UTC-сервера расходятся с `clinicTimezone` — номера договоров, справок НДФЛ и ДМС получают неверный год.\n" +
+			"       КАК ЧИНИТЬ: вычисляй год из серверного `todayIso` / `clinicTimezone` или даты самого документа/платежа.",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_IMPORTANT_CSS",
+		regex: /!important\b/,
+		onlyExt: /\.css$/,
+		severity: "HIGH",
+		title: "Костыль `!important` в CSS (нарушение 6-слойного CSS DAG, Мандат 8ak)",
+		message:
+			"ГДЕ ВРЕД: `!important` ломает каскад тем Light/Dark, перебивает Tailwind-утилиты и превращает стили в непредсказуемую свалку.\n" +
+			"       КАК ЧИНИТЬ: задай правильный слой `@layer` в `styles/index.css` и специфичность токенов (`:root[data-theme=\"...\"]`), не заливая стиль `!important`.",
+		gateKey: "CSS_TOKENS",
+	},
+	{
+		rule: "ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK",
+		regex: /(?:rublesToKopecks\s*\([^)]*(?:Number|parseFloat|parseInt)\s*\([^)]*\)\s*(?:\|\||\?\?)\s*0|(?:Number\.parseFloat|parseFloat|Number)\s*\([^)]*\.replace\s*\([^)]*\)\s*\)\s*(?:\|\||\?\?)\s*0|(?:\b\w*(?:refund|amount|price|cost|paid|total|salary|wage|payout|bonus|discount|fee|vat|bill|kopecks|kop)\w*\s*[:=][^;\n]*(?:Number|parseFloat)\s*\([^)]*\)\s*(?:\|\||\?\?)\s*0))/i,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "CRITICAL",
+		title: "Тихий денежный фолбэк `Number(...) || 0` — \"15 000\" превращается в 0 ₽!",
+		message:
+			"ГДЕ ВРЕД: если врач или администратор введёт сумму с пробелом (\"15 000\"), \"15000 руб\" или запятую при `.replace(',', '.')` (только первую!), `Number(...)` вернёт `NaN`, а `|| 0` МОЛЧА обнулит возврат/счёт/зарплату (живой баг: ReclamationMedLegalActions.tsx:196!).\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не заменяй `|| 0` на `?? 0` и не оборачивай в `Math.max(0, Number(x) || 0)`.\n" +
+			"       КАК ЧИНИТЬ: парси сумму через строгий парсер (`parseRublesToKopecks` / удаление всех пробелов `/\\s+/g` + проверка `Number.isFinite(parsed) && parsed >= 0`), и при невалидном вводе показывай честную ошибку валидации вместо молчаливого `0 ₽`!",
+		gateKey: "DICE_AUDIT",
+	},
+	{
+		rule: "ANTI_BLIND_RANDOM_UUID_FALLBACK",
+		regex: /\?\?\s*(?:globalThis\.)?crypto\.randomUUID\s*\(|\|\|\s*(?:globalThis\.)?crypto\.randomUUID\s*\(/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line) => /idempotency/i.test(line),
+		severity: "HIGH",
+		title: "Фейковый `crypto.randomUUID()` как фолбэк отсутствующего серверного ID",
+		message:
+			"ГДЕ ВРЕД: подставлять `crypto.randomUUID()` когда сервер не вернул `id` (Мандат 8bi) означает сохранить в UI несуществующую запись — при следующем клике PATCH/DELETE взорвётся 404!\n" +
+			"       КАК ЧИНИТЬ: проверь `res.ok` + Zod-контракт и бросай явную ошибку при отсутствии `id` (для `Idempotency-Key` генерируй ключ явно ДО запроса).",
+		gateKey: "FETCH_AND_IO_BOUNDARIES",
 	},
 ];
 
@@ -422,15 +718,15 @@ export function checkBaselineDiff(diffText) {
 	return violations;
 }
 
-function checkContiguousAddedBlock(block, file, violations) {
+function checkContiguousAddedBlock(block, file, violations, ctxForFile) {
 	if (!block || block.length <= 1) return;
-	const fullBlockCode = block.map((b) => b.code).join("\n");
-	const blockCodeOnly = block.map((b) => codeOnly(b.code)).join("\n");
 	const firstLineNum = block[0].lineNum;
 
 	for (const p of FORBIDDEN_DIFF_PATTERNS) {
 		if (p.onlyExt && !p.onlyExt.test(file)) continue;
-		const filtered = p.skipIfLine ? block.filter((b) => !p.skipIfLine(b.code)) : block;
+		const filtered = p.skipIfLine
+			? block.filter((b) => !shouldSkipRuleOnLine(p, b.code, { ...ctxForFile, lineNum: b.lineNum }))
+			: block;
 		if (filtered.length <= 1) continue;
 		const subject = p.onlyCode
 			? filtered.map((b) => codeOnly(b.code)).join("\n")
@@ -451,17 +747,41 @@ function checkContiguousAddedBlock(block, file, violations) {
 	}
 }
 
-export function analyzeDiff(diffText) {
+export function analyzeDiff(diffText, io = {}) {
 	const violations = [...checkBaselineDiff(diffText)];
 	const lines = diffText.split("\n");
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
 
 	let currentFile = null;
 	let currentLineNum = 0;
 	let contiguousAdded = [];
+	const fileCtxCache = new Map();
+
+	const getCtxForFile = (filePath) => {
+		if (!filePath) return null;
+		if (!fileCtxCache.has(filePath)) {
+			fileCtxCache.set(filePath, {
+				filePath: filePath.replace(/\\/g, "/"),
+				fileText: readFileText(filePath),
+				statutoryExemptLines: null,
+			});
+		}
+		return fileCtxCache.get(filePath);
+	};
 
 	const flushContiguous = () => {
 		if (contiguousAdded.length > 0 && currentFile && !isDocOrScriptFile(currentFile) && !isTestFile(currentFile)) {
-			checkContiguousAddedBlock(contiguousAdded, currentFile, violations);
+			checkContiguousAddedBlock(contiguousAdded, currentFile, violations, getCtxForFile(currentFile));
 		}
 		contiguousAdded = [];
 	};
@@ -516,9 +836,11 @@ export function analyzeDiff(diffText) {
 				!trimmed.includes("@ts-") && !trimmed.includes("biome-") && !trimmed.includes("eslint-");
 			if (isNormalComment) continue;
 
+			const fileCtx = getCtxForFile(currentFile);
+			const lineCtx = fileCtx ? { ...fileCtx, lineNum: currentLineNum } : null;
 			for (const p of FORBIDDEN_DIFF_PATTERNS) {
 				if (p.onlyExt && !p.onlyExt.test(currentFile)) continue;
-				if (p.skipIfLine && p.skipIfLine(addedCode)) continue;
+				if (shouldSkipRuleOnLine(p, addedCode, lineCtx)) continue;
 				const subject = p.onlyCode ? codeOnly(addedCode) : addedCode;
 				if (p.regex.test(subject)) {
 					violations.push({
@@ -572,9 +894,14 @@ function defaultReadHeadText(file) {
 		return execFileSync("git", ["show", `HEAD:${file}`], {
 			encoding: "utf8",
 			maxBuffer: 16 * 1024 * 1024,
-			stdio: ["ignore", "pipe", "ignore"],
+			stdio: ["ignore", "pipe", "pipe"],
 		});
-	} catch {
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
+		// New untracked/added files legitimately do not exist in HEAD
+		if (!/does not exist|exists on disk, but not in/i.test(msg)) {
+			process.stderr.write(`[check-staged-safety] warn: git show HEAD:${file} failed: ${msg.split("\n")[0]}\n`);
+		}
 		return "";
 	}
 }
@@ -585,10 +912,13 @@ function defaultReadTargetText(file, stagedOnly) {
 			return execFileSync("git", ["show", `:${file}`], {
 				encoding: "utf8",
 				maxBuffer: 16 * 1024 * 1024,
-				stdio: ["ignore", "pipe", "ignore"],
+				stdio: ["ignore", "pipe", "pipe"],
 			});
-		} catch {
-			// fallback to working tree below
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			if (!/does not exist|exists on disk, but not in/i.test(msg)) {
+				process.stderr.write(`[check-staged-safety] warn: git show :${file} failed (falling back to working tree): ${msg.split("\n")[0]}\n`);
+			}
 		}
 	}
 	return existsSync(file) ? readFileSync(file, "utf8") : null;
@@ -1042,13 +1372,22 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if (gates.has("UI_COPY_AND_BUTTON_PURITY")) {
 		lines.push(" 3. [UI PURITY]: 1 Primary bg-[var(--primary)] text-white (0 bg-[var(--teal)], 0 dark:bg-slate-800), Secondary в <tr>, живой русский без дев-жаргона и кодов приказов.");
 	}
-	if ([...rules].some((r) => r.includes("ANY") || r.includes("CAST") || r.includes("NON_NULL") || r.includes("CATCH"))) {
-		lines.push(" 4. [ТИПЫ И БОЙСКАУТ]: вместо any/!/каста — Zod safeParse, type guards, guard-clause (if (!x) return), явный лог/throw в catch + зачистка соседних долгов в файле.");
+	if ([...rules].some((r) => r.includes("ANY") || r.includes("CAST") || r.includes("NON_NULL") || r.includes("CATCH") || r.includes("SPREAD") || r.includes("OBJECT_ASSIGN"))) {
+		lines.push(" 4. [ТИПЫ И БОЙСКАУТ]: вместо any/!/каста/`{ ...x }` — Zod safeParse, `isPlainRecord()`, guard-clause (if (!x) return), явный лог/throw в catch + зачистка соседних долгов в файле.");
 	}
 	if ([...rules].some((r) => r.includes("MONEY"))) {
 		lines.push(" 5. [ДЕНЬГИ 8bm]: только BIGINT *Kopecks и @dental/shared/src/money.ts (0 ручных / 100 и * 0.01).");
 	}
-	lines.push(" 6. Повтори: node scripts/check-staged-safety.mjs");
+	if ([...rules].some((r) => r.includes("CLIPBOARD"))) {
+		lines.push(" 6. [БУФЕР ОБМЕНА]: замени голый navigator.clipboard.writeText(...) на copyToClinicClipboard(text) из @/components/ui/CopyableValue и показывай success-тост только при ok === true.");
+	}
+	if ([...rules].some((r) => r.includes("FULLSCREEN_DIALOG"))) {
+		lines.push(" 7. [МОДАЛКИ]: НЕ клей data-fullscreen-backdrop=\"true\" на role=\"dialog\" — переведи на <ResponsiveModalSurface> / <DenteDrawer>.");
+	}
+	if ([...rules].some((r) => r.includes("SCISSORS") || r.includes("ADDRESS") || r.includes("PROGRESS") || r.includes("UTC_SLICE") || r.includes("LOCAL_CURRENT_YEAR"))) {
+		lines.push(" 8. [ПЕЧАТЬ/ДАТЫ/ЧЕСТНОСТЬ]: 0 эмодзи \\u2702 в PDF (только SVG), 0 фейковых адресов (Тверская/Кутузовский/Долгоруковская), 0 Math.max(1, pct), даты строго в clinicTimezone!");
+	}
+	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;
 }
 

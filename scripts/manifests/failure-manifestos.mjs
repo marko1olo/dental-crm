@@ -388,6 +388,35 @@ export const FAILURE_MANIFESTOS = {
 		],
 	},
 
+	BUTTON_STYLES: {
+		title: "CANONICAL BUTTON & CONTROL PURITY GATE (МАНДАТ 8am / 8e)",
+		summary: "Нарушена иерархия кнопок (кислотный #2dd4bf, bg-[var(--teal)], градиенты, забор Primary CTA в <tr>, сырой <button>, uppercase или дубль [X] + «Закрыть»).",
+		clinicalDanger:
+			"Когда на экране 5 залитых бирюзовых кнопок или кислотный #2dd4bf с чёрным шрифтом в тёмном кабинете, глаза врача устают за смену, он промахивается мимо главного CTA, а в перчатках на 390x844 не попадает в мелкие кнопки <44px.",
+		rottenPatchWarning:
+			"НЕ ПЫТАЙСЯ OBХОДИТЬ ГЕЙТ: не выноси стиль в inline `style={{ background: '#2dd4bf' }}`, не прячь `<button>` за локальную обёртку `const Btn = () => <button />`, не клей `data-fullscreen-backdrop=\"true\"` на `role=\"dialog\"` и не вешай `pointer-events-none` / `disabled` на Primary CTA!",
+		remediationSteps: [
+			"1. Главный CTA экрана/модалки: строго 1 `<DenteButton variant=\"primary\">` (`bg-[var(--primary)] text-white`, `h-9` ПК / `h-11` mobile).",
+			"2. В строках таблиц `<tr>` и карточках: только Secondary/Ghost (`var(--paper)` + `border-[var(--line)]`).",
+			"3. Закрытие модалки: 1 `[X]` в шапке (без дубля кнопки «Закрыть»).",
+			"4. Проверь повторно: `npm run check:buttons && npm run check:ui-purity -- --ratchet --no-tighten`.",
+		],
+	},
+
+	CSS_TOKENS: {
+		title: "CSS TOKENS & 6-LAYER CASCADE DAG GATE (МАНДАТ 8bh / 8ak)",
+		summary: "Обнаружен `!important`, неслойная утилита `.flex-1`/`.hidden`, неопределённый CSS-токен или глобальный `@media (pointer: coarse)`.",
+		clinicalDanger:
+			"`!important` и неслойные утилиты вне `@layer` перебивают Tailwind `sm:flex-none` / `md:hidden`, режут кнопки и ломают контраст Dark/Light Mode на сенсорных ПК-моноблоках >=1024px.",
+		rottenPatchWarning:
+			"ЗАПРЕЩЕНО заливать конфликт специфичности `!important`, `z-[9999]` или глобальным `@media (pointer: coarse)` (44px тач-таргеты — строго внутри `max-width: 768px` или `html.mobile-touch-shell`).",
+		remediationSteps: [
+			"1. Открой `[ФАЙЛ:СТРОКА]` и найди конфликтующее правило.",
+			"2. Перенеси стиль в правильный `@layer` внутри 6-слойного DAG `styles/index.css` и используй семантические `--paper`, `--ink`, `--line`, `--primary`.",
+			"3. Проверь повторно: `npm run check:css-tokens`.",
+		],
+	},
+
 	UI_COPY_AND_BUTTON_PURITY: {
 		title: "FRONTEND UI PURITY, COPY & ANTI-ROT GATE (МАНДАТ 8am / 8x / 8zg)",
 		summary: "AST-сканер и поведенческий SSR-аудит выявили визуальный/текстовый брак: кислотные/синие плашки, Primary-заборы, дев-жаргон или коды приказов.",
@@ -604,8 +633,23 @@ export const FAILURE_SIGNAL_ROUTERS = [
 		commandHint: "npm run check:ui-xray",
 	},
 	{
+		gateKey: "CSS_TOKENS",
+		pattern: /ANTI_BLIND_IMPORTANT_CSS|check:css-tokens|css-tokens|unlayered_css_utility|CSS DAG/i,
+		commandHint: "npm run check:css-tokens",
+	},
+	{
+		gateKey: "BUTTON_STYLES",
+		pattern: /ANTI_BLIND_SOLID_VAR_TEAL_BTN|ANTI_BLIND_CIRCUS_COLORS|ANTI_BLIND_UPPERCASE|ANTI_BLIND_WINDOW_DIALOG|ANTI_BLIND_HARD_RELOAD|check:buttons/i,
+		commandHint: "npm run check:buttons && npm run check:ui-purity -- --ratchet --no-tighten",
+	},
+	{
+		gateKey: "DIFF_SAFETY",
+		pattern: /ANTI_BLIND_SPREAD_RECORD_LAUNDER|ANTI_BLIND_OBJECT_ASSIGN_LAUNDER|ANTI_BLIND_CAST_HELPER|ANTI_BLIND_CATCH_VOID|ANTI_BLIND_CATCH_FAKE_OK|ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK|ANTI_BLIND_UTC_SLICE_DATE|ANTI_BLIND_LOCAL_CURRENT_YEAR|ANTI_BLIND_FAKE_PROGRESS_FLOOR|ANTI_BLIND_PRINT_SCISSORS_EMOJI|ANTI_BLIND_FAKE_CLINIC_ADDRESS|ANTI_BLIND_UNSAFE_CLIPBOARD|ANTI_BLIND_FAKE_FULLSCREEN_DIALOG|ANTI_BLIND_RANDOM_UUID_FALLBACK/i,
+		commandHint: "npm run check:diff",
+	},
+	{
 		gateKey: "UI_COPY_AND_BUTTON_PURITY",
-		pattern: /check-ui-purity|ANTI_BLIND_SOLID_VAR_TEAL|ANTI_BLIND_BLUE_DARK_CARD|ANTI_BLIND_DEV_JARGON|ANTI_BLIND_GLOBAL_POINTER_COARSE|bg-\[var\(--teal\)\]|#2dd4bf|slate-800|043\/у|804н/i,
+		pattern: /check-ui-purity|ANTI_BLIND_SOLID_VAR_TEAL|ANTI_BLIND_BLUE_DARK_CARD|ANTI_BLIND_DEV_JARGON|ANTI_BLIND_GLOBAL_POINTER_COARSE|bg-\[var\(--teal\)\]|#2dd4bf|slate-800|043\/у|804н|ФФД\s*1\.2/i,
 		commandHint: "npm run check:ui-purity && npm run check:buttons",
 	},
 	{

@@ -91,6 +91,24 @@ export const UI_KIT_MIGRATION_RULE_KEYS = [
 
 export const ALL_UI_PURITY_RULE_KEYS = [...UI_PURITY_RULE_KEYS, ...UI_KIT_MIGRATION_RULE_KEYS];
 
+// Allowlisted fullscreen studios / radiology darkrooms allowed to combine fixed inset-0 + data-fullscreen-backdrop="true" + role="dialog"
+export const FULLSCREEN_STUDIO_DIALOG_ALLOWLIST = [
+	{ pattern: /(?:^|\/)DicomViewerModal\.tsx$/i, reason: "Полноэкранный DICOM-просмотрщик (darkroom viewport)" },
+	{ pattern: /(?:^|\/)ImagingAuxiliaryModals\.tsx$/i, reason: "Полноэкранная студия цифровой рентгенологии и КЛКТ" },
+	{ pattern: /(?:^|\/)PlanScanViewerModal\.tsx$/i, reason: "Полноэкранный darkroom просмотра плана/скана" },
+	{ pattern: /(?:^|\/)DsdAestheticStudioModal\.tsx$/i, reason: "Полноэкранная студия цифрового дизайна улыбки (DSD)" },
+	{ pattern: /(?:^|\/)PrescriptionStudioModal\.tsx$/i, reason: "Полноэкранная рабочая студия рецептов" },
+	{ pattern: /(?:^|\/)CbctMprImplantStudioModal\.tsx$/i, reason: "Полноэкранная 3D-студия КЛКТ и имплантации (darkroom)" },
+	{ pattern: /(?:^|\/)DirectRvgCaptureModal\.tsx$/i, reason: "Полноэкранный захват RVG-сенсора (darkroom)" },
+	{ pattern: /(?:^|\/)HotFolderIntakeModal\.tsx$/i, reason: "Полноэкранный приём снимков из hot-folder (darkroom)" },
+	{ pattern: /(?:^|\/)MobilePatientShowcaseOverlay\.tsx$/i, reason: "Полноэкранная демонстрация снимка пациенту на мобильном" },
+];
+
+export function isAllowlistedFullscreenStudioDialog(filePath) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	return FULLSCREEN_STUDIO_DIALOG_ALLOWLIST.some((entry) => entry.pattern.test(norm));
+}
+
 export const UI_PURITY_GUIDANCE = {
 	circus_or_neon_button:
 		"[ЧТО НАРУШЕНО] На интерактивной кнопке/чипе использован кислотный циан #2dd4bf или цирковые жёлто-фиолетовые цвета (в className или inline style). -> " +
@@ -375,17 +393,28 @@ export function scanTsxUiPurity(filePath, content) {
 							ts.isIdentifier(p.name) &&
 							p.name.text === "data-fullscreen-backdrop",
 					);
+					const ariaModalVals = readAttrTexts(opening, new Set(["aria-modal"])).map((a) => a.text.trim().toLowerCase());
+					const isDialogOverlay = roleVal === "dialog" || ariaModalVals.includes("true");
 					const isAllowlistedFullscreen =
 						/(?:^|\/)(?:AuthArtBackground|DoctorPrivacyShield|DoctorPrivacyShieldContainer|GlobalToast)(?:\.|\/|$)/i.test(
 							normalizedPath,
 						);
-					if (!hasFullscreenAttr && !isAllowlistedFullscreen) {
+					const isAllowlistedStudioDialog = isAllowlistedFullscreenStudioDialog(normalizedPath);
+					if (hasFullscreenAttr && isDialogOverlay && !isAllowlistedStudioDialog) {
 						push(
 							"raw_modal_overlay_outside_ui_kit",
 							opening.getStart(sf),
 							`<${tagName}>`,
 							classValue,
-							"Ручной оверлей fixed inset-0 вне ResponsiveModalSurface. Переведи на <ResponsiveModalSurface>/<DenteDrawer> или добавь data-fullscreen-backdrop='true' для фонового экрана.",
+							"Читерский обход гейта: data-fullscreen-backdrop=\"true\" приклеен прямо на role=\"dialog\"/aria-modal=\"true\" вне allowlist полноэкранных студий! Это ломает focus trap, Escape-стек, клик по фону, мобильный BottomSheet и z-index DAG. Переведи модалку на <ResponsiveModalSurface> или <DenteDrawer>.",
+						);
+					} else if (!hasFullscreenAttr && !isAllowlistedFullscreen) {
+						push(
+							"raw_modal_overlay_outside_ui_kit",
+							opening.getStart(sf),
+							`<${tagName}>`,
+							classValue,
+							"Ручной оверлей fixed inset-0 вне ResponsiveModalSurface. Переведи на <ResponsiveModalSurface>/<DenteDrawer> или добавь data-fullscreen-backdrop='true' ТОЛЬКО для немодального фонового экрана/спиннера.",
 						);
 					}
 				}
@@ -805,6 +834,106 @@ export function scanTsxUiPurity(filePath, content) {
 		);
 	}
 
+	return findings;
+}
+
+/**
+ * AST-детектор незащищённых вызовов `navigator.clipboard.writeText(...)`.
+ * Ловит голый `void navigator.clipboard.writeText(text)` и `await navigator.clipboard.writeText(text)`
+ * вне `try { ... } catch`, без `.catch(...)` и без 2-го обработчика отказа в `.then(ok, err)`.
+ */
+export function scanUnsafeClipboardCalls(filePath, content) {
+	const scriptKind = filePath.endsWith(".tsx")
+		? ts.ScriptKind.TSX
+		: filePath.endsWith(".jsx")
+			? ts.ScriptKind.JSX
+			: filePath.endsWith(".js") || filePath.endsWith(".mjs")
+				? ts.ScriptKind.JS
+				: ts.ScriptKind.TS;
+	const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, scriptKind);
+	const findings = [];
+
+	const isInsideTryWithCatch = (node) => {
+		// Synchronous try/catch only catches a rejected promise when it is awaited (or returned in an async fn).
+		let isAwaited = false;
+		let checkAwait = node.parent;
+		while (checkAwait && ts.isParenthesizedExpression(checkAwait)) checkAwait = checkAwait.parent;
+		if (checkAwait && (ts.isAwaitExpression(checkAwait) || ts.isReturnStatement(checkAwait))) {
+			isAwaited = true;
+		}
+		if (!isAwaited) return false;
+
+		let cur = node.parent;
+		while (cur) {
+			if (ts.isFunctionLike(cur)) {
+				// Inner function boundaries break outer try/catch capture
+				return false;
+			}
+			if (ts.isTryStatement(cur) && cur.catchClause) {
+				let walk = node;
+				while (walk && walk !== cur) {
+					if (walk === cur.tryBlock) return true;
+					walk = walk.parent;
+				}
+			}
+			cur = cur.parent;
+		}
+		return false;
+	};
+
+	const hasChainRejectionHandler = (callNode) => {
+		let cur = callNode;
+		while (cur.parent) {
+			if (ts.isParenthesizedExpression(cur.parent) || ts.isAwaitExpression(cur.parent)) {
+				cur = cur.parent;
+				continue;
+			}
+			if (ts.isPropertyAccessExpression(cur.parent) && cur.parent.expression === cur && cur.parent.parent && ts.isCallExpression(cur.parent.parent)) {
+				const methodName = cur.parent.name.text;
+				const outerCall = cur.parent.parent;
+				if (methodName === "catch" && outerCall.arguments.length >= 1) {
+					return true;
+				}
+				if (methodName === "then" && outerCall.arguments.length >= 2) {
+					return true;
+				}
+				if (methodName === "then" || methodName === "finally") {
+					cur = outerCall;
+					continue;
+				}
+			}
+			break;
+		}
+		return false;
+	};
+
+	const visit = (node) => {
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			node.expression.name.text === "writeText"
+		) {
+			const receiverText = node.expression.expression.getText(sf).replace(/\s+/g, "");
+			if (/(?:navigator|globalThis\.navigator|window\.navigator)\??\.clipboard$/.test(receiverText)) {
+				const safe = hasChainRejectionHandler(node) || isInsideTryWithCatch(node);
+				if (!safe) {
+					const pos = node.getStart(sf);
+					const line = sf.getLineAndCharacterOfPosition(pos).line + 1;
+					findings.push({
+						rule: "unsafe_clipboard_write_text",
+						file: filePath,
+						line,
+						snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 140),
+						message:
+							"Незащищённый navigator.clipboard.writeText(...) без try/catch и .catch()! В HTTP LAN-клиниках, iframe или при отказе прав браузера промис падает с NotAllowedError, а соседний showToast(..., 'success') врёт врачу, что текст скопирован. Замени на copyToClinicClipboard(text) из @/components/ui/CopyableValue и проверяй булев результат.",
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, visit);
+	};
+
+	visit(sf);
 	return findings;
 }
 

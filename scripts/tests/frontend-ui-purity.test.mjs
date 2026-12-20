@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { scanWebUiTree } from "../check-ui-purity.mjs";
-import { ALL_UI_PURITY_RULE_KEYS, scanCssUiPurity, scanTsxUiPurity } from "../lib/ui-purity-rules.mjs";
+import { ALL_UI_PURITY_RULE_KEYS, scanCssUiPurity, scanTsxUiPurity, scanUnsafeClipboardCalls } from "../lib/ui-purity-rules.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..", "..");
@@ -294,4 +294,66 @@ test("H-63 / MINE-45: UI purity AST detector bans duplicate formatKopecks* decla
 		0,
 		"Pure ES re-export from @dental/shared must produce 0 duplicate_format_kopecks_clone findings",
 	);
+});
+
+test("Hardened raw_modal_overlay_outside_ui_kit blocks fake data-fullscreen-backdrop='true' on role='dialog' outside studio allowlist", () => {
+	const fakeModal = `<div className="fixed inset-0 z-[100] bg-black/60" role="dialog" aria-modal="true" data-fullscreen-backdrop="true"><span>Модалка</span></div>`;
+	const fakeHits = scanTsxUiPurity("apps/web/src/components/billing/FakeCheatModal.tsx", fakeModal);
+	assert.equal(
+		fakeHits.filter((h) => h.rule === "raw_modal_overlay_outside_ui_kit").length,
+		1,
+		"Fake data-fullscreen-backdrop='true' on role='dialog' outside studio allowlist MUST be blocked",
+	);
+
+	const allowedStudio = `<div className="fixed inset-0 z-[100] bg-black/80" role="dialog" aria-modal="true" data-fullscreen-backdrop="true"><span>КЛКТ</span></div>`;
+	const studioHits = scanTsxUiPurity("apps/web/src/components/radiology/CbctMprImplantStudioModal.tsx", allowedStudio);
+	assert.equal(
+		studioHits.filter((h) => h.rule === "raw_modal_overlay_outside_ui_kit").length,
+		0,
+		"Allowlisted fullscreen radiology darkroom studio must pass",
+	);
+
+	const nonModalBg = `<div className="fixed inset-0 pointer-events-none" data-fullscreen-backdrop="true" aria-hidden="true" />`;
+	const bgHits = scanTsxUiPurity("apps/web/src/pages/PublicBookingPage.tsx", nonModalBg);
+	assert.equal(
+		bgHits.filter((h) => h.rule === "raw_modal_overlay_outside_ui_kit").length,
+		0,
+		"Non-modal fullscreen backdrop without role='dialog' must pass",
+	);
+});
+
+test("scanUnsafeClipboardCalls catches bare/unawaited navigator.clipboard.writeText and allows try/catch or .catch()", () => {
+	const unsafeSrc = `
+		export function copyMemo(text: string) {
+			void navigator.clipboard.writeText(text);
+		}
+		export function syncTryDoesNotCatchPromise(text: string) {
+			try {
+				void navigator.clipboard.writeText(text);
+			} catch (err) {
+				console.error(err);
+			}
+		}
+	`;
+	const unsafeHits = scanUnsafeClipboardCalls("apps/web/src/components/hygiene/HygieneStudioModal.tsx", unsafeSrc);
+	assert.equal(unsafeHits.length, 2, `Expected both bare and unawaited-in-try clipboard calls to fail, got: ${JSON.stringify(unsafeHits)}`);
+
+	const safeSrc = `
+		export async function copySafeAwait(text: string) {
+			try {
+				await navigator.clipboard.writeText(text);
+				return true;
+			} catch {
+				return false;
+			}
+		}
+		export function copySafeCatch(text: string, onErr: (e: unknown) => void) {
+			navigator.clipboard.writeText(text).catch(onErr);
+		}
+		export function copySafeThenPair(text: string, onOk: () => void, onErr: (e: unknown) => void) {
+			void navigator.clipboard.writeText(text).then(onOk, onErr);
+		}
+	`;
+	const safeHits = scanUnsafeClipboardCalls("apps/web/src/components/hygiene/SafeCopy.tsx", safeSrc);
+	assert.deepEqual(safeHits, [], `Properly handled clipboard calls must pass, got: ${JSON.stringify(safeHits)}`);
 });
