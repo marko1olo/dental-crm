@@ -33,9 +33,8 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 				onClick={onBack}
 				aria-label="Назад к списку диалогов"
 				data-testid="btn-mobile-chat-back"
-			>
-				<ArrowLeft className="w-5 h-5 shrink-0" />
-			</DenteButton>
+				leftIcon={<ArrowLeft className="w-5 h-5 shrink-0 text-current" />}
+			/>
 
 			<div
 				className="mobile-chat-patient-header"
@@ -83,9 +82,8 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 						aria-label="Открыть карту пациента"
 						title="Открыть карту пациента"
 						data-testid="btn-mobile-chat-patient-card"
-					>
-						<User className="w-4 h-4 shrink-0" />
-					</DenteButton>
+						leftIcon={<User className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				)}
 				{onQuickBook && (
 					<DenteButton
@@ -97,9 +95,8 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 						aria-label="Записать на приём"
 						title="Записать на приём"
 						data-testid="btn-mobile-chat-quick-book"
-					>
-						<CalendarCheck className="w-4 h-4 shrink-0" />
-					</DenteButton>
+						leftIcon={<CalendarCheck className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				)}
 
 				<DenteButton
@@ -111,9 +108,8 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 					aria-label="Перехватить диалог"
 					title={isCurrentMobileIntercepted ? "Оператор на линии" : "Перехватить диалог у бота"}
 					data-testid="btn-mobile-chat-takeover"
-				>
-					{isCurrentMobileIntercepted ? <Shield className="w-4 h-4 shrink-0" /> : <UserCheck className="w-4 h-4 shrink-0" />}
-				</DenteButton>
+					leftIcon={isCurrentMobileIntercepted ? <Shield className="w-4 h-4 shrink-0 text-current" /> : <UserCheck className="w-4 h-4 shrink-0 text-current" />}
+				/>
 
 				{/* Direct Phone Call Button */}
 				{activePatient.phone && (

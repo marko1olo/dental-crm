@@ -32,9 +32,8 @@ export function VisitHeaderFastPrintCluster({
 				className="h-9 min-h-[36px] min-w-[36px] w-9 px-0 rounded-none text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title="Печать дневника приёма (Медицинская карта)"
 				aria-label="Печать дневника"
-			>
-				<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
-			</DenteButton>
+				leftIcon={<Printer className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+			/>
 			<DenteButton
 				type="button"
 				variant="ghost"
@@ -44,9 +43,8 @@ export function VisitHeaderFastPrintCluster({
 				className="h-9 min-h-[36px] min-w-[36px] w-9 px-0 rounded-none text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title="Печать акта выполненных работ"
 				aria-label="Печать Акта выполненных работ"
-			>
-				<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-			</DenteButton>
+				leftIcon={<FileText className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+			/>
 			<DenteButton
 				type="button"
 				variant="ghost"
@@ -56,9 +54,8 @@ export function VisitHeaderFastPrintCluster({
 				className="h-9 min-h-[36px] min-w-[36px] w-9 px-0 rounded-none text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title="Печать сметы и плана лечения"
 				aria-label="Печать Сметы и плана лечения"
-			>
-				<Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
-			</DenteButton>
+				leftIcon={<Calculator className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+			/>
 		</div>
 	);
 }

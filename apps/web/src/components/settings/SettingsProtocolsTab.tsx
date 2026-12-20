@@ -363,9 +363,8 @@ export function SettingsProtocolsTab() {
 									onClick={() => setSearchQuery("")}
 									className="dente-search-clear !h-6 !min-h-0 !px-1"
 									aria-label="Очистить поиск"
-								>
-									<X size={13} />
-								</DenteButton>
+									leftIcon={<X size={13} className="shrink-0 text-current" />}
+								/>
 							)}
 						</div>
 						<div className="dente-filter-chips" role="group" aria-label="Фильтр протоколов по специальностям">
@@ -460,9 +459,8 @@ export function SettingsProtocolsTab() {
 											onClick={() => handleEdit(template)}
 											title="Редактировать"
 											aria-label={`Редактировать шаблон «${template.title}»`}
-										>
-											<Edit2 size={16} />
-										</DenteButton>
+											leftIcon={<Edit2 size={16} className="shrink-0 text-current" />}
+										/>
 										<DenteButton
 											variant="destructive"
 											size="sm"
@@ -472,9 +470,8 @@ export function SettingsProtocolsTab() {
 											title="Удалить"
 											aria-label={`Удалить шаблон «${template.title}»`}
 											disabled={loading}
-										>
-											<Trash2 size={16} />
-										</DenteButton>
+											leftIcon={<Trash2 size={16} className="shrink-0 text-current" />}
+										/>
 									</div>
 								</article>
 							))}

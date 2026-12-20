@@ -66,9 +66,8 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 								className="pc-close-btn !w-9 !h-9 !px-0"
 								onClick={onClose}
 								aria-label="Закрыть"
-							>
-								<X className="w-4 h-4" />
-							</DenteButton>
+								leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+							/>
 						</div>
 					</div>
 
@@ -122,9 +121,8 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 						className="pc-close-btn !w-9 !h-9 !px-0"
 						onClick={onClose}
 						aria-label="Закрыть"
-					>
-						<X className="w-4 h-4" />
-					</DenteButton>
+						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				</div>
 
 				<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>

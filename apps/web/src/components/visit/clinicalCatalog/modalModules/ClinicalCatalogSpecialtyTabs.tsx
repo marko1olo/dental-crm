@@ -31,9 +31,8 @@ export function ClinicalCatalogSpecialtyTabs({
 						onClick={() => scrollTabs("left")}
 						className="w-6 h-6 px-0 bg-[var(--paper-strong)] border-[var(--glass-border)] hover:text-[var(--teal-dark)] hover:border-[var(--teal)]"
 						aria-label="Прокрутить вкладки влево"
-					>
-						<ChevronLeft className="w-3.5 h-3.5 shrink-0" />
-					</DenteButton>
+						leftIcon={<ChevronLeft className="w-3.5 h-3.5 shrink-0 text-current" />}
+					/>
 				</div>
 			)}
 
@@ -77,9 +76,8 @@ export function ClinicalCatalogSpecialtyTabs({
 						onClick={() => scrollTabs("right")}
 						className="w-6 h-6 px-0 bg-[var(--paper-strong)] border-[var(--glass-border)] hover:text-[var(--teal-dark)] hover:border-[var(--teal)]"
 						aria-label="Прокрутить вкладки вправо"
-					>
-						<ChevronRight className="w-3.5 h-3.5 shrink-0" />
-					</DenteButton>
+						leftIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0 text-current" />}
+					/>
 				</div>
 			)}
 		</div>

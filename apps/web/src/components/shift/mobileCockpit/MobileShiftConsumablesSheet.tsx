@@ -35,9 +35,8 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 						className="mobile-shift-sheet-close-btn"
 						onClick={onClose}
 						aria-label="Закрыть"
-					>
-						<X className="w-4 h-4 shrink-0" />
-					</DenteButton>
+						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				</div>
 
 				<div className="mobile-shift-sheet-body">
@@ -69,9 +68,8 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 										onClick={() => handleAdjustConsumable(item.id, -1)}
 										aria-label={`Уменьшить ${item.name}`}
 										data-testid={`btn-dec-${item.id}`}
-									>
-										<Minus className="w-3.5 h-3.5 shrink-0" />
-									</DenteButton>
+										leftIcon={<Minus className="w-3.5 h-3.5 shrink-0 text-current" />}
+									/>
 									<span
 										style={{
 											minWidth: "28px",
@@ -92,9 +90,8 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 										onClick={() => handleAdjustConsumable(item.id, 1)}
 										aria-label={`Увеличить ${item.name}`}
 										data-testid={`btn-inc-${item.id}`}
-									>
-										<Plus className="w-3.5 h-3.5 shrink-0" />
-									</DenteButton>
+										leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-current" />}
+									/>
 								</div>
 							</div>
 						))}

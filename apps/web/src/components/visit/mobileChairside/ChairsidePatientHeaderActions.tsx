@@ -39,9 +39,8 @@ export const ChairsidePatientHeaderActions: React.FC<
 					aria-label="Дневник приёма"
 					title="Дневник приёма"
 					data-testid={`${testId}-diary-drawer-btn`}
-				>
-					<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<FileText className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				/>
 			)}
 
 			{handleOpenPrescription && (
@@ -53,9 +52,8 @@ export const ChairsidePatientHeaderActions: React.FC<
 					aria-label="Рецептурный бланк на лекарства"
 					title="Рецепты на лекарства"
 					data-testid={`${testId}-prescription-btn`}
-				>
-					<Pill className="w-4 h-4 shrink-0" aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<Pill className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				/>
 			)}
 
 			{onPrintCard && (
@@ -67,9 +65,8 @@ export const ChairsidePatientHeaderActions: React.FC<
 					aria-label="Печать медицинской карты приёма"
 					title="Медицинская карта приёма (печать со штампом)"
 					data-testid={`${testId}-print-btn`}
-				>
-					<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<Printer className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				/>
 			)}
 
 			{handleOpenLabOrder && (
@@ -81,9 +78,8 @@ export const ChairsidePatientHeaderActions: React.FC<
 					aria-label="Наряд ЗТЛ"
 					title="Наряд в лабораторию"
 					data-testid={`${testId}-lab-btn`}
-				>
-					<FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<FlaskConical className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				/>
 			)}
 
 			{onOpenWarrantyModal && (
@@ -95,9 +91,8 @@ export const ChairsidePatientHeaderActions: React.FC<
 					aria-label="Гарантийный паспорт"
 					title="Гарантийный паспорт"
 					data-testid={`${testId}-warranty-btn`}
-				>
-					<ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<ShieldCheck className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				/>
 			)}
 
 			{onClose && (
@@ -108,9 +103,8 @@ export const ChairsidePatientHeaderActions: React.FC<
 					className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)] !p-0"
 					aria-label="Свернуть приём"
 					data-testid={`${testId}-close-btn`}
-				>
-					<X className="w-5 h-5 shrink-0" aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<X className="w-5 h-5 shrink-0 text-current" aria-hidden="true" />}
+				/>
 			)}
 		</div>
 	);

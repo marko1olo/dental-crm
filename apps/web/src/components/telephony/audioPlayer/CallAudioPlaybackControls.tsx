@@ -88,14 +88,14 @@ export function CallAudioPlaybackControls({
 					title={isPlaying ? "Пауза" : "Воспроизвести запись"}
 					aria-label={isPlaying ? "Пауза" : "Воспроизвести запись"}
 					data-testid="call-audio-player-toggle"
-				>
-					{/* Desktop density literal: min-h-[36px] min-w-[36px] w-9 h-9 sm:w-8 sm:h-8 sm:min-h-[32px] sm:min-w-[32px] */}
-					{isPlaying ? (
-						<Pause size={18} className="text-white fill-white" />
-					) : (
-						<Play size={18} className="ml-0.5 text-white fill-white" />
-					)}
-				</DenteButton>
+					leftIcon={
+						isPlaying ? (
+							<Pause size={18} className="shrink-0 text-white fill-white" />
+						) : (
+							<Play size={18} className="shrink-0 ml-0.5 text-white fill-white" />
+						)
+					}
+				/>
 
 				{/* Skip buttons: min-h-[32px] min-w-[32px] h-8 w-8 with 44px mobile touch targets */}
 				<DenteButton
@@ -106,9 +106,8 @@ export function CallAudioPlaybackControls({
 					className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-11 w-11 sm:h-8 sm:w-8 px-0 rounded-xl"
 					title="Назад на 10 сек"
 					aria-label="Назад на 10 секунд"
-				>
-					<RotateCcw size={16} />
-				</DenteButton>
+					leftIcon={<RotateCcw size={16} className="shrink-0 text-current" />}
+				/>
 				<DenteButton
 					variant="secondary"
 					size="sm"
@@ -117,9 +116,8 @@ export function CallAudioPlaybackControls({
 					className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-11 w-11 sm:h-8 sm:w-8 px-0 rounded-xl"
 					title="Вперед на 10 сек"
 					aria-label="Вперед на 10 секунд"
-				>
-					<RotateCw size={16} />
-				</DenteButton>
+					leftIcon={<RotateCw size={16} className="shrink-0 text-current" />}
+				/>
 
 				<span className="font-mono text-xs text-[var(--ink,#0f172a)] font-bold pl-1">
 					{formatDurationTimer(currentTime)} / {formatDurationTimer(audioDuration)}
@@ -152,13 +150,14 @@ export function CallAudioPlaybackControls({
 					className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-11 w-11 sm:h-8 sm:w-8 px-0 rounded-xl"
 					title={isMuted ? "Включить звук" : "Выключить звук"}
 					aria-label={isMuted ? "Включить звук" : "Выключить звук"}
-				>
-					{isMuted ? (
-						<VolumeX size={16} className="text-[var(--danger,#ef4444)]" />
-					) : (
-						<Volume2 size={16} />
-					)}
-				</DenteButton>
+					leftIcon={
+						isMuted ? (
+							<VolumeX size={16} className="shrink-0 text-[var(--danger,#ef4444)]" />
+						) : (
+							<Volume2 size={16} className="shrink-0 text-current" />
+						)
+					}
+				/>
 				{recordingUrl && (
 					<DenteButton
 						variant="secondary"
@@ -169,9 +168,8 @@ export function CallAudioPlaybackControls({
 						className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-11 w-11 sm:h-8 sm:w-8 px-0 rounded-xl"
 						title="Скачать запись разговора (MP3)"
 						aria-label="Скачать запись разговора"
-					>
-						<Download size={16} />
-					</DenteButton>
+						leftIcon={<Download size={16} className="shrink-0 text-current" />}
+					/>
 				)}
 			</div>
 		</div>

@@ -74,9 +74,8 @@ export const PnlHeader: React.FC<PnlHeaderProps> = ({
 					title="Обновить расчёт"
 					aria-label="Обновить расчёт"
 					className="!w-8 !h-8 max-md:!w-11 max-md:!h-11 !p-0"
-				>
-					<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<RefreshCw className={`w-3.5 h-3.5 shrink-0 text-current ${loading ? "animate-spin" : ""}`} aria-hidden="true" />}
+				/>
 
 				<DenteButton
 					type="button"
@@ -86,9 +85,8 @@ export const PnlHeader: React.FC<PnlHeaderProps> = ({
 					title="Закрыть"
 					aria-label="Закрыть"
 					className="!w-8 !h-8 max-md:!w-11 max-md:!h-11 !p-0"
-				>
-					<X className="w-4 h-4 shrink-0" aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<X className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				/>
 			</div>
 		</div>
 	);

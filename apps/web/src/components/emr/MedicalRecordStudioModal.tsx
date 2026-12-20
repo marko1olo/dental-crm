@@ -326,17 +326,11 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 						<div className="emr-studio-actions">
 							{activeTab === "overview" && (
 								<div className="emr-studio-zoom-toolbar inline-flex items-center gap-1 border border-[var(--glass-border,#cbd5e1)] rounded-md px-1 py-0.5 bg-[var(--paper,#f8fafc)] h-8">
-									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.max(0.5, Number((v - 0.1).toFixed(1))))} disabled={zoomScale <= 0.5} title="Уменьшить масштаб" className="h-7 min-h-0 px-1">
-										<ZoomOut className="w-3.5 h-3.5" />
-									</DenteButton>
+									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.max(0.5, Number((v - 0.1).toFixed(1))))} disabled={zoomScale <= 0.5} title="Уменьшить масштаб" aria-label="Уменьшить масштаб" className="h-7 min-h-0 px-1" leftIcon={<ZoomOut className="w-3.5 h-3.5 shrink-0 text-current" />} />
 									<span className="text-[11px] font-bold min-w-9 text-center select-none">{Math.round(zoomScale * 100)}%</span>
-									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.min(1.5, Number((v + 0.1).toFixed(1))))} disabled={zoomScale >= 1.5} title="Увеличить масштаб" className="h-7 min-h-0 px-1">
-										<ZoomIn className="w-3.5 h-3.5" />
-									</DenteButton>
+									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.min(1.5, Number((v + 0.1).toFixed(1))))} disabled={zoomScale >= 1.5} title="Увеличить масштаб" aria-label="Увеличить масштаб" className="h-7 min-h-0 px-1" leftIcon={<ZoomIn className="w-3.5 h-3.5 shrink-0 text-current" />} />
 									{zoomScale !== 1.0 && (
-										<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale(1.0)} title="Сбросить масштаб" className="h-7 min-h-0 px-1 text-[var(--muted,#64748b)]">
-											<RotateCcw className="w-3 h-3" />
-										</DenteButton>
+										<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale(1.0)} title="Сбросить масштаб" aria-label="Сбросить масштаб" className="h-7 min-h-0 px-1 text-[var(--muted,#64748b)]" leftIcon={<RotateCcw className="w-3 h-3 shrink-0 text-current" />} />
 									)}
 								</div>
 							)}
@@ -373,12 +367,8 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 								<span className="sm:hidden">{isSaving ? "Сохранение..." : "Сохранить"}</span>
 							</DenteButton>
 
-							<DenteButton type="button" variant="secondary" size="sm" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-fullscreen !p-0 !gap-0" onClick={() => setIsFullscreen((v) => !v)} title={isFullscreen ? "Свернуть" : "На весь экран"} aria-label={isFullscreen ? "Свернуть" : "На весь экран"}>
-								{isFullscreen ? <Minimize2 className="w-4 h-4 shrink-0" /> : <Maximize2 className="w-4 h-4 shrink-0" />}
-							</DenteButton>
-							<DenteButton type="button" variant="secondary" size="sm" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-close !p-0 !gap-0" onClick={handleClose} title="Закрыть окно" aria-label="Закрыть окно">
-								<X className="w-5 h-5 shrink-0" />
-							</DenteButton>
+							<DenteButton type="button" variant="secondary" size="sm" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-fullscreen !p-0 !gap-0" onClick={() => setIsFullscreen((v) => !v)} title={isFullscreen ? "Свернуть" : "На весь экран"} aria-label={isFullscreen ? "Свернуть" : "На весь экран"} leftIcon={isFullscreen ? <Minimize2 className="w-4 h-4 shrink-0 text-current" /> : <Maximize2 className="w-4 h-4 shrink-0 text-current" />} />
+							<DenteButton type="button" variant="secondary" size="sm" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-close !p-0 !gap-0" onClick={handleClose} title="Закрыть окно" aria-label="Закрыть окно" leftIcon={<X className="w-5 h-5 shrink-0 text-current" />} />
 						</div>
 					</header>
 

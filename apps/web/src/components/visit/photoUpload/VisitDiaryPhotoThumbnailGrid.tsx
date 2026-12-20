@@ -103,9 +103,8 @@ export function VisitDiaryPhotoThumbnailGrid({
 											className="w-8 h-8 px-0 rounded-lg bg-black/60 hover:bg-black/80 text-white"
 											title="Увеличить снимок на весь экран"
 											aria-label="Увеличить снимок на весь экран"
-										>
-											<Search className="w-4 h-4 shrink-0 drop-shadow-md" />
-										</DenteButton>
+											leftIcon={<Search className="w-4 h-4 shrink-0 text-current drop-shadow-md" />}
+										/>
 										{onDsdPhotoOpen && (
 											<DenteButton
 												type="button"
@@ -122,9 +121,8 @@ export function VisitDiaryPhotoThumbnailGrid({
 												title="DSD: Анализ эстетики улыбки для этого фото"
 												aria-label="Анализ эстетики улыбки"
 												data-testid={`btn-dsd-photo-${att.id}`}
-											>
-												<Sparkles className="w-4 h-4 shrink-0 text-teal-200" />
-											</DenteButton>
+												leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-teal-200" />}
+											/>
 										)}
 									</div>
 
@@ -165,9 +163,8 @@ export function VisitDiaryPhotoThumbnailGrid({
 													className="w-6 h-6 min-h-0 px-0 rounded-md bg-black/60 hover:bg-[var(--bad-fg)] text-white"
 													title="Удалить фото из дневника (с защитой от случайного клика)"
 													aria-label="Удалить фото из дневника"
-												>
-													<Trash2 className="w-3.5 h-3.5 shrink-0" />
-												</DenteButton>
+													leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0 text-current" />}
+												/>
 											)}
 										</div>
 									)}
@@ -185,7 +182,7 @@ export function VisitDiaryPhotoThumbnailGrid({
 												? "bg-[var(--paper-strong)] text-[var(--ink)] font-medium"
 												: "text-[var(--muted)]"
 										}`}
-										title="Включать ли данный снимок в печать медицинской карты приёма"
+										title="Включать ли этот снимок в печать медицинской карты приёма"
 										rightIcon={isSelectedForPrint ? <CheckSquare className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" /> : <Square className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
 									>
 										<span className="truncate flex items-center gap-1">

@@ -172,7 +172,7 @@ export function MaxSettingsPanel({
 			<div className="messenger-panel-title">
 				<h3>MAX (VK Max)</h3>
 				<p>
-					Российский мессенджер MAX (business.max.ru). Требует верифицированного
+					Российский мессенджер MAX (business.max.ru). Нужен подтверждённый
 					бизнес-аккаунта и ключа бота из его панели.
 				</p>
 			</div>
@@ -292,9 +292,8 @@ export function MaxSettingsPanel({
 							className="btn-icon"
 							aria-label="Скопировать адрес уведомлений"
 							title="Скопировать"
-						>
-							<Copy size={14} />
-						</DenteButton>
+							leftIcon={<Copy size={14} className="shrink-0 text-current" />}
+						/>
 						<a
 							href="https://business.max.ru"
 							target="_blank"
@@ -380,9 +379,8 @@ export function MaxSettingsPanel({
 							className="btn-secondary"
 							aria-label="Обновить данные"
 							title="Обновить"
-						>
-							<RefreshCw size={14} />
-						</DenteButton>
+							leftIcon={<RefreshCw size={14} className="shrink-0 text-current" />}
+						/>
 						{dirty ? (
 							<span
 								className="messenger-dirty-badge"
@@ -467,7 +465,7 @@ export function MaxSettingsPanel({
 						>
 							business.max.ru
 						</a>{" "}
-						с верифицированным бизнес-аккаунтом → Чат-боты → создайте бота.
+						с подтверждённым бизнес-аккаунтом → Чат-боты → создайте бота.
 						Скопируйте идентификатор бота и ключ доступа, затем передайте
 						платформе MAX адрес уведомлений выше.
 					</p>

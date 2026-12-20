@@ -166,9 +166,8 @@ export const SettingsPricesCategoryGroup: React.FC<
 									size="sm"
 									onClick={() => onEditService(item)}
 									aria-label={`Редактировать услугу ${item.title}`}
-								>
-									<Edit3 size={15} />
-								</DenteButton>
+									leftIcon={<Edit3 size={15} className="shrink-0 text-current" />}
+								/>
 								<DenteButton
 									type="button"
 									variant="destructive-ghost"
@@ -177,9 +176,8 @@ export const SettingsPricesCategoryGroup: React.FC<
 									aria-busy={deletingServiceId === item.id}
 									onClick={() => onDeleteService(item.id)}
 									aria-label={`Удалить услугу ${item.title}`}
-								>
-									<Trash2 size={15} />
-								</DenteButton>
+									leftIcon={<Trash2 size={15} className="shrink-0 text-current" />}
+								/>
 							</div>
 						</div>
 					</div>

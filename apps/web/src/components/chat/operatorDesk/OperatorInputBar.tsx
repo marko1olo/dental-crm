@@ -57,6 +57,7 @@ export function OperatorInputBar({
 					type="button"
 					onClick={handleSend}
 					disabled={isSending}
+					className="min-w-[44px] min-h-[44px]"
 					leftIcon={isSending ? <RefreshCw size={15} className="animate-spin" /> : <Send size={15} />}
 					data-testid="operator-send-btn"
 					aria-label="Отправить сообщение"

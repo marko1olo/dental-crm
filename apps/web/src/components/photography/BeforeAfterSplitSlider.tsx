@@ -204,9 +204,8 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 								onClick={() => updateSplit(50)}
 								title="Сброс шторки на 50%"
 								aria-label="Сброс шторки"
-							>
-								<RotateCcw size={14} />
-							</DenteButton>
+								leftIcon={<RotateCcw size={14} className="shrink-0 text-current" />}
+							/>
 							{onSwap && (
 								<DenteButton
 									type="button"
@@ -216,9 +215,8 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 									onClick={handleSwap}
 									title="Поменять местами До и После"
 									aria-label="Поменять местами"
-								>
-									<RefreshCw size={14} />
-								</DenteButton>
+									leftIcon={<RefreshCw size={14} className="shrink-0 text-current" />}
+								/>
 							)}
 							<DenteButton
 								type="button"
@@ -228,9 +226,8 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 								onClick={() => setIsFullscreen((prev) => !prev)}
 								title={isFullscreen ? 'Свернуть' : 'На весь экран'}
 								aria-label="Режим презентации"
-							>
-								{isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-							</DenteButton>
+								leftIcon={isFullscreen ? <Minimize2 size={14} className="shrink-0 text-current" /> : <Maximize2 size={14} className="shrink-0 text-current" />}
+							/>
 							{onClose && (
 								<DenteButton
 									type="button"
@@ -240,9 +237,8 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 									onClick={onClose}
 									title="Закрыть"
 									aria-label="Закрыть"
-								>
-									<X size={16} />
-								</DenteButton>
+									leftIcon={<X size={16} className="shrink-0 text-current" />}
+								/>
 							)}
 						</div>
 					</div>

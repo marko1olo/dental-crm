@@ -123,9 +123,8 @@ export const InsuranceContractCard: React.FC<InsuranceContractCardProps> = ({
 						className="w-9 h-9 p-0 text-[var(--muted)]"
 						title="Редактировать договор"
 						aria-label={`Редактировать договор ${contract.companyName}`}
-					>
-						<Edit2 size={15} />
-					</DenteButton>
+						leftIcon={<Edit2 size={15} className="shrink-0 text-current" />}
+					/>
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -135,9 +134,8 @@ export const InsuranceContractCard: React.FC<InsuranceContractCardProps> = ({
 						className="w-9 h-9 p-0 text-[var(--muted)]"
 						title="Убрать из работы"
 						aria-label={`Убрать из работы договор ${contract.companyName}`}
-					>
-						<Trash2 size={15} />
-					</DenteButton>
+						leftIcon={<Trash2 size={15} className="shrink-0 text-current" />}
+					/>
 				</div>
 			</div>
 

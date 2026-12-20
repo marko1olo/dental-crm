@@ -107,8 +107,8 @@ export const PhotoSlotCard: React.FC<PhotoSlotCardProps> = ({
 						Настроить
 					</DenteButton>
 					<div style={{ display: 'flex', gap: '4px' }}>
-						<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn" onClick={onUploadClick} title="Заменить снимок" aria-label="Заменить снимок"><Upload size={14} /></DenteButton>
-						<DenteButton type="button" variant="destructive-ghost" size="sm" className="photo-touch-btn danger" onClick={onDeleteClick} title="Удалить" aria-label="Удалить"><Trash2 size={14} /></DenteButton>
+						<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn" onClick={onUploadClick} title="Заменить снимок" aria-label="Заменить снимок" leftIcon={<Upload size={14} className="shrink-0 text-current" />} />
+						<DenteButton type="button" variant="destructive-ghost" size="sm" className="photo-touch-btn danger" onClick={onDeleteClick} title="Удалить" aria-label="Удалить" leftIcon={<Trash2 size={14} className="shrink-0 text-current" />} />
 					</div>
 				</div>
 			)}

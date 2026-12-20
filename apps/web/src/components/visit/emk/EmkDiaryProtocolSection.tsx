@@ -121,9 +121,8 @@ export function EmkDiaryProtocolSection({
 							className="w-6 h-6 min-h-0 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							title="Жирный"
 							aria-label="Жирный"
-						>
-							<Bold className="w-3 h-3 shrink-0" />
-						</DenteButton>
+							leftIcon={<Bold className="w-3 h-3 shrink-0 text-current" />}
+						/>
 						<DenteButton
 							type="button"
 							variant="ghost"
@@ -132,9 +131,8 @@ export function EmkDiaryProtocolSection({
 							className="w-6 h-6 min-h-0 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							title="Курсив"
 							aria-label="Курсив"
-						>
-							<Italic className="w-3 h-3 shrink-0" />
-						</DenteButton>
+							leftIcon={<Italic className="w-3 h-3 shrink-0 text-current" />}
+						/>
 						<DenteButton
 							type="button"
 							variant="ghost"
@@ -143,9 +141,8 @@ export function EmkDiaryProtocolSection({
 							className="w-6 h-6 min-h-0 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							title="Список"
 							aria-label="Список"
-						>
-							<List className="w-3 h-3 shrink-0" />
-						</DenteButton>
+							leftIcon={<List className="w-3 h-3 shrink-0 text-current" />}
+						/>
 						<DenteButton
 							type="button"
 							variant="destructive-ghost"
@@ -154,9 +151,8 @@ export function EmkDiaryProtocolSection({
 							className="w-6 h-6 min-h-0 px-0 text-[var(--ink-muted)] hover:text-red-500"
 							title="Очистить"
 							aria-label="Очистить"
-						>
-							<Eraser className="w-3 h-3 shrink-0" />
-						</DenteButton>
+							leftIcon={<Eraser className="w-3 h-3 shrink-0 text-current" />}
+						/>
 					</div>
 				</div>
 

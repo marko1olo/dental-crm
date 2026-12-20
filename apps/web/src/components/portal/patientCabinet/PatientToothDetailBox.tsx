@@ -224,9 +224,8 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 					aria-label="Закрыть информацию о зубе"
 					data-testid="close-tooth-details-btn"
 					className="w-8 h-8 min-h-0 !px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
-				>
-					<X className="w-4 h-4" />
-				</DenteButton>
+					leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 
 			{isLoading && (
@@ -393,9 +392,8 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 										setActiveScanPreview(null);
 									}}
 									className="min-w-[28px] h-7 !px-1.5 text-slate-300"
-								>
-									<X className="w-3.5 h-3.5" />
-								</DenteButton>
+									leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+								/>
 							</div>
 							<img
 								src={activeScanPreview.url}

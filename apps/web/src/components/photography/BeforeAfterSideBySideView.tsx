@@ -40,9 +40,9 @@ export const BeforeAfterSideBySideView: React.FC<BeforeAfterSideBySideViewProps>
 	return (
 		<div style={{ position: 'relative', width: '100%', maxWidth: '1100px' }}>
 			<div style={{ position: 'absolute', top: '12px', right: '12px', display: 'flex', gap: '6px', zIndex: 30 }}>
-				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[36px] px-2 bg-[var(--paper-strong)]/85 text-white border-white/15 hover:bg-[var(--paper-strong)]" onClick={onZoomIn} title="Увеличить" aria-label="Увеличить"><ZoomIn size={16} /></DenteButton>
-				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[36px] px-2 bg-[var(--paper-strong)]/85 text-white border-white/15 hover:bg-[var(--paper-strong)]" onClick={onZoomOut} title="Уменьшить" aria-label="Уменьшить"><ZoomOut size={16} /></DenteButton>
-				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[36px] px-2 bg-[var(--paper-strong)]/85 text-white border-white/15 hover:bg-[var(--paper-strong)]" onClick={onResetAlignment} title="Сброс 1:1" aria-label="Сброс 1:1"><RotateCcw size={16} /></DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[36px] px-2 bg-[var(--paper-strong)]/85 text-white border-white/15 hover:bg-[var(--paper-strong)]" onClick={onZoomIn} title="Увеличить" aria-label="Увеличить" leftIcon={<ZoomIn size={16} className="shrink-0 text-current" />} />
+				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[36px] px-2 bg-[var(--paper-strong)]/85 text-white border-white/15 hover:bg-[var(--paper-strong)]" onClick={onZoomOut} title="Уменьшить" aria-label="Уменьшить" leftIcon={<ZoomOut size={16} className="shrink-0 text-current" />} />
+				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[36px] px-2 bg-[var(--paper-strong)]/85 text-white border-white/15 hover:bg-[var(--paper-strong)]" onClick={onResetAlignment} title="Сброс 1:1" aria-label="Сброс 1:1" leftIcon={<RotateCcw size={16} className="shrink-0 text-current" />} />
 			</div>
 
 			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', width: '100%', height: '520px' }}>

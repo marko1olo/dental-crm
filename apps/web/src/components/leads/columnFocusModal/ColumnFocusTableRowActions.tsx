@@ -50,9 +50,8 @@ export const ColumnFocusTableRowActions: React.FC<
 					className="expanded-focus-table-action-btn !w-7 !h-7 !min-h-0 !px-0"
 					title={`В ${nextStageInfo.label}`}
 					aria-label={`Перевести в ${nextStageInfo.label}`}
-				>
-					<ArrowRight className="w-3.5 h-3.5" />
-				</DenteButton>
+					leftIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			)}
 			{lead.status !== "trash" && (
 				<DenteButton
@@ -62,9 +61,8 @@ export const ColumnFocusTableRowActions: React.FC<
 					className="expanded-focus-table-action-btn !w-7 !h-7 !min-h-0 !px-0"
 					title="Записать на приём"
 					aria-label="Записать на приём"
-				>
-					<Calendar className="w-3.5 h-3.5" />
-				</DenteButton>
+					leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			)}
 			{lead.existingPatient ? (
 				<DenteButton
@@ -75,9 +73,8 @@ export const ColumnFocusTableRowActions: React.FC<
 					title={`Открыть карту: ${lead.existingPatient.fullName}`}
 					aria-label={`Открыть карту: ${lead.existingPatient.fullName}`}
 					data-testid={`expanded-table-open-patient-btn-${lead.id}`}
-				>
-					<UserCheck className="w-3.5 h-3.5" />
-				</DenteButton>
+					leftIcon={<UserCheck className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			) : (
 				<DenteButton
 					variant="secondary"
@@ -87,9 +84,8 @@ export const ColumnFocusTableRowActions: React.FC<
 					title="Создать карту пациента"
 					aria-label="Создать карту пациента"
 					data-testid={`expanded-table-create-patient-btn-${lead.id}`}
-				>
-					<UserPlus className="w-3.5 h-3.5" />
-				</DenteButton>
+					leftIcon={<UserPlus className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			)}
 		</div>
 	);

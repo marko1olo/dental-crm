@@ -49,9 +49,8 @@ export const RecallHubHeader: React.FC<RecallHubHeaderProps> = ({
 						className="recall-close-btn recall-close-btn--mobile p-0"
 						onClick={onClose}
 						aria-label="Закрыть модальное окно"
-					>
-						<X size={20} />
-					</DenteButton>
+						leftIcon={<X size={20} className="shrink-0 text-current" />}
+					/>
 				) : null}
 			</div>
 
@@ -95,9 +94,8 @@ export const RecallHubHeader: React.FC<RecallHubHeaderProps> = ({
 						className="recall-close-btn recall-close-btn--desktop p-0"
 						onClick={onClose}
 						aria-label="Закрыть модальное окно"
-					>
-						<X size={20} />
-					</DenteButton>
+						leftIcon={<X size={20} className="shrink-0 text-current" />}
+					/>
 				) : null}
 			</div>
 		</header>

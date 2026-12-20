@@ -46,9 +46,8 @@ export const LeadsMobileTopBar: React.FC<LeadsMobileTopBarProps> = ({
 						className="leads-mobile-icon-btn !px-0"
 						aria-label={isSearchOpen ? "Скрыть поиск" : "Открыть поиск"}
 						data-testid="mobile-leads-search-toggle"
-					>
-						<Search className="w-4 h-4" />
-					</DenteButton>
+						leftIcon={<Search className="w-4 h-4 shrink-0 text-current" />}
+					/>
 
 					<LeadsMobileMenuDropdown
 						onOpenAnalytics={onOpenAnalytics}
@@ -74,9 +73,8 @@ export const LeadsMobileTopBar: React.FC<LeadsMobileTopBarProps> = ({
 									onClick={() => setSearchQuery("")}
 									className="w-7 h-7 min-h-0 px-0"
 									aria-label="Очистить поиск"
-								>
-									<X className="w-3.5 h-3.5" />
-								</DenteButton>
+									leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+								/>
 							) : undefined
 						}
 						data-testid="mobile-leads-search-input"

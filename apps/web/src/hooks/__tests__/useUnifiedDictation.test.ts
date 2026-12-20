@@ -57,7 +57,8 @@ describe("F5 useUnifiedDictation & Gemini-First Auth Contracts (6G)", () => {
 	it("renders useUnifiedDictation and useShortDictation in gemini_live mode by default", () => {
 		const html = renderToString(React.createElement(DictationHarnessView));
 		assert.ok(html.includes('data-mode="gemini_live"'));
-		assert.ok(html.includes("Gemini Live"));
+		assert.ok(html.includes('data-provider="Потоковая диктовка"'));
+		assert.ok(!html.includes("Gemini Live"));
 		assert.ok(!html.includes("forbidden-admin-secret-value"));
 	});
 

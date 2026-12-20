@@ -119,9 +119,8 @@ export function DiagnosticsStudyCard({
 							title="Открыть на 2-м мониторе (в отдельном окне)"
 							aria-label="Открыть на 2-м мониторе"
 							data-testid={`visit-scan-popout-${study.id}`}
-						>
-							<ExternalLink className="w-2.5 h-2.5 shrink-0" />
-						</DenteButton>
+							leftIcon={<ExternalLink className="w-2.5 h-2.5 shrink-0 text-current" />}
+						/>
 					)}
 					<DenteButton
 						type="button"
@@ -135,9 +134,8 @@ export function DiagnosticsStudyCard({
 						title="На весь экран / окно"
 						aria-label="На весь экран"
 						data-testid={`visit-scan-maximize-${study.id}`}
-					>
-						<Maximize2 className="w-2.5 h-2.5 shrink-0" />
-					</DenteButton>
+						leftIcon={<Maximize2 className="w-2.5 h-2.5 shrink-0 text-current" />}
+					/>
 					<span className="text-[var(--teal,#0d9488)] group-hover:text-white transition-colors" title="Открыть во вьюере">
 						<Eye size={9} />
 					</span>
@@ -238,9 +236,8 @@ export function DiagnosticsPhotoCard({
 					className="pointer-events-auto w-6 h-6 min-h-0 px-0 rounded-md bg-black/70 hover:bg-rose-600 text-rose-300 hover:text-white"
 					title="Удалить снимок"
 					aria-label="Удалить снимок"
-				>
-					<Trash2 className="w-3 h-3 shrink-0" />
-				</DenteButton>
+					leftIcon={<Trash2 className="w-3 h-3 shrink-0 text-current" />}
+				/>
 			</div>
 			{variant === "gallery" ? (
 				<div className="absolute bottom-0 inset-x-0 p-1 bg-gradient-to-t from-black/95 via-black/60 to-transparent flex items-center justify-end text-white text-[9px]">

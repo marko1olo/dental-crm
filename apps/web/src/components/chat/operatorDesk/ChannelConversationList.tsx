@@ -75,9 +75,8 @@ export function ChannelConversationList({
 							className="text-[var(--ink-muted)]"
 							title="Обновить список диалогов"
 							aria-label="Обновить список диалогов"
-						>
-							<RefreshCw size={14} className={isLoadingList ? "animate-spin" : ""} />
-						</DenteButton>
+							leftIcon={<RefreshCw size={14} className={`shrink-0 text-current ${isLoadingList ? "animate-spin" : ""}`} />}
+						/>
 					</div>
 				</div>
 
@@ -98,9 +97,8 @@ export function ChannelConversationList({
 								onClick={() => onSetSearchQuery("")}
 								className="dente-search-clear h-6 min-h-0 px-1"
 								aria-label="Очистить поиск"
-							>
-								<X className="w-4 h-4 shrink-0" />
-							</DenteButton>
+								leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+							/>
 						) : undefined
 					}
 				/>

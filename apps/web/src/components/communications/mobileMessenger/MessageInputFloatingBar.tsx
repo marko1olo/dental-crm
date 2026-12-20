@@ -62,9 +62,8 @@ export const MessageInputFloatingBar: React.FC<MessageInputFloatingBarProps> = (
 						onClick={onRemoveAttachedFile}
 						aria-label="Удалить вложение"
 						className="!px-1.5"
-					>
-						<X className="w-4 h-4 shrink-0" />
-					</DenteButton>
+						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				</div>
 			)}
 
@@ -88,9 +87,8 @@ export const MessageInputFloatingBar: React.FC<MessageInputFloatingBarProps> = (
 					onClick={handleTriggerAttach}
 					aria-label="Прикрепить снимок"
 					title="Прикрепить снимок"
-				>
-					<Paperclip className="w-4 h-4 shrink-0 text-[var(--muted)]" />
-				</DenteButton>
+					leftIcon={<Paperclip className="w-4 h-4 shrink-0 text-[var(--muted)]" />}
+				/>
 
 				<DenteTextarea
 					ref={textareaRef}
@@ -129,9 +127,8 @@ export const MessageInputFloatingBar: React.FC<MessageInputFloatingBarProps> = (
 					aria-label="Отправить сообщение"
 					title="Отправить"
 					data-testid="btn-mobile-chat-send"
-				>
-					<Send className="w-4 h-4 shrink-0" />
-				</DenteButton>
+					leftIcon={<Send className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 		</>
 	);
