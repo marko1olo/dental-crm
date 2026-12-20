@@ -5,7 +5,10 @@ import {
 	buildAdaptiveDiffCoaching,
 	checkAllowlistInflation,
 	checkBaselineDiff,
+	checkCssCommentBalance,
+	checkDenteButtonIconChildren,
 	checkGateCeilingInflation,
+	checkLowModalZIndexCss,
 	checkOrphanProdModulesAndDuplicates,
 	checkRouteOrphanDiffRegression,
 	checkTestFilesAstRegression,
@@ -1151,4 +1154,262 @@ test("ANTI_BLIND_PARSE_JSON_LAUNDER catches parseJsonRecord/parseJsonUnknown/JSO
 	// Coaching message mentions parseJsonRecord bypass
 	const c = buildAdaptiveDiffCoaching([{ pattern: { gateKey: "TYPE_RATCHET", rule: "ANTI_BLIND_PARSE_JSON_LAUNDER" } }]).join("\n");
 	assert.match(c, /АНТИ-ОТМЫВАНИЕ JSON/);
+});
+
+test("Wave 2 guard 1: ANTI_BLIND_BROKEN_CSS_COMMENT catches orphan '* ', stray '*/', unclosed '/*' with 0 FP on valid CSS", () => {
+	// Negative: orphan '* ' comment line without opening '/*' (copilotHudShell.css:1 bug)
+	const orphanHits = analyzeDiff(diffWith("apps/web/src/components/copilot/hud.css", " * ChairsideCopilotHUD.css — broken"));
+	assert.ok(orphanHits.some((v) => v.pattern.rule === "ANTI_BLIND_BROKEN_CSS_COMMENT"));
+	assert.match(orphanHits[0].pattern.message, /открывающего `\/\*`/);
+
+	// Negative: stray '*/' without opening '/*'
+	const strayHits = checkCssCommentBalance(diffWith("apps/web/src/a.css", " */"), { readFileText: () => null });
+	assert.ok(strayHits.some((v) => v.pattern.rule === "ANTI_BLIND_BROKEN_CSS_COMMENT"));
+	assert.match(strayHits[0].pattern.title, /Лишнее закрытие/);
+
+	// Negative: unclosed '/*' in added CSS hunk
+	const unclosedDiff = [
+		"diff --git a/apps/web/src/a.css b/apps/web/src/a.css",
+		"--- a/apps/web/src/a.css",
+		"+++ b/apps/web/src/a.css",
+		"@@ -1,0 +1,2 @@",
+		"+/* opened comment",
+		"+.btn { color: red; }",
+	].join("\n");
+	const unclosedHits = checkCssCommentBalance(unclosedDiff, { readFileText: () => null });
+	assert.ok(unclosedHits.some((v) => v.pattern.rule === "ANTI_BLIND_BROKEN_CSS_COMMENT"));
+	assert.match(unclosedHits[0].pattern.title, /Незакрытый CSS-комментарий/);
+
+	// Positive: universal selectors, pseudo-elements, class wildcards, calc multiplication, valid block comment
+	for (const okLine of [
+		"* { box-sizing: border-box; }",
+		"*::before, *::after { box-sizing: inherit; }",
+		"*.active { color: var(--primary); }",
+		"* > div { min-width: 0; }",
+		".x { width: calc(100% * 2); }",
+		"/* valid single-line comment */",
+	]) {
+		assert.deepEqual(
+			checkCssCommentBalance(diffWith("apps/web/src/clean.css", okLine), { readFileText: () => null }),
+			[],
+			`False positive on valid CSS: ${okLine}`,
+		);
+	}
+
+	// Positive: editing a valid closing '*/' whose opening '/*' lives in context above (real file text provided!)
+	const fullCss = "/**\n * Header comment\n * Details\n */\n.btn { color: red; }\n";
+	const validCloseDiff = [
+		"diff --git a/apps/web/src/clean.css b/apps/web/src/clean.css",
+		"--- a/apps/web/src/clean.css",
+		"+++ b/apps/web/src/clean.css",
+		"@@ -2,3 +2,3 @@",
+		"  * Header comment",
+		"  * Details",
+		"+ */",
+	].join("\n");
+	assert.deepEqual(checkCssCommentBalance(validCloseDiff, { readFileText: () => fullCss }), []);
+
+	// Mutation test: replacing valid '/**' with missing opening slash MUST fail immediately
+	const mutatedCss = "\n * Header comment\n * Details\n */\n.btn { color: red; }\n";
+	const mutatedHits = checkCssCommentBalance(
+		validCloseDiff.replace("  * Header comment", "+ * Header comment"),
+		{ readFileText: () => mutatedCss },
+	);
+	assert.ok(mutatedHits.some((v) => v.pattern.rule === "ANTI_BLIND_BROKEN_CSS_COMMENT"));
+});
+
+test("Wave 2 guard 2: ANTI_BLIND_FAKE_GOST_SIGNATURE blocks unverified GOST/EDS claims (RU+EN) and spares real checks/comments/tests", () => {
+	// Negative: unverified stamps (ExportContextCard / PrescriptionUkepStamp / Latin GOST)
+	for (const bad of [
+		"<span>{doctorName} (ЭЦП ГОСТ Р 34.10)</span>",
+		'const label = "ГОСТ Р 34.10 · ЭЦП";',
+		'const label = "GOST 34.10 · QES";',
+		"<span>Электронный документ подписан УКЭП</span>",
+		"<span>Подписано ЭЦП</span>",
+	]) {
+		const res = analyzeDiff(diffWith("apps/web/src/components/imaging/ExportCard.tsx", bad), { readFileText: () => bad });
+		assert.ok(
+			res.some((v) => v.pattern.rule === "ANTI_BLIND_FAKE_GOST_SIGNATURE"),
+			`Expected ANTI_BLIND_FAKE_GOST_SIGNATURE for: ${bad}`,
+		);
+		assert.match(res.find((v) => v.pattern.rule === "ANTI_BLIND_FAKE_GOST_SIGNATURE").pattern.message, /isVerifiedDigitalSignature/);
+	}
+
+	// Positive: guarded by isVerifiedDigitalSignature nearby (radiologyLegalWatermark.ts / ExportContextCard.tsx pattern)
+	const guardedFile = [
+		"const hasVerifiedSig = isVerifiedDigitalSignature(doctor);",
+		'const stamp = hasVerifiedSig ? "Документ подписан ЭЦП врача" : "Контроль SHA-256 · без ЭЦП";',
+	].join("\n");
+	assert.deepEqual(
+		analyzeDiff(
+			diffWith("apps/web/src/components/radiology/radiologyLegalWatermark.ts", 'const stamp = hasVerifiedSig ? "Документ подписан ЭЦП врача" : "Контроль SHA-256 · без ЭЦП";').replace("@@ -1,0 +1,1 @@", "@@ -2,0 +2,1 @@"),
+			{ readFileText: () => guardedFile },
+		),
+		[],
+	);
+
+	// Positive: comments, negative disclaimers, and tests
+	assert.deepEqual(hits("apps/web/src/components/radiology/radiologyLegalWatermark.ts", " * Never label as ГОСТ Р 34.10 · ЭЦП"), []);
+	assert.deepEqual(hits("apps/api/src/routes/egisz.ts", 'const msg = "Документ не подписан УКЭП врача.";'), []);
+	assert.deepEqual(hits("apps/web/src/components/imaging/ExportCard.test.tsx", 'const s = "ЭЦП ГОСТ Р 34.10";'), []);
+
+	// Mutation test: removing isVerifiedDigitalSignature guard in the file MUST turn pass -> FAIL
+	const unguardedFile = 'const stamp = "Документ подписан ЭЦП врача";';
+	assert.ok(
+		analyzeDiff(
+			diffWith("apps/web/src/components/radiology/radiologyLegalWatermark.ts", unguardedFile),
+			{ readFileText: () => unguardedFile },
+		).some((v) => v.pattern.rule === "ANTI_BLIND_FAKE_GOST_SIGNATURE"),
+	);
+});
+
+test("Wave 2 guard 3: ANTI_BLIND_DEAD_VOID_THEN_ASSIGN catches single-line and multiline void .then local assignment without FP", () => {
+	// Negative: single-line (backupExportEngine.ts pattern)
+	const badSingle = hits("apps/web/src/services/backupExportEngine.ts", "void getCache(id).then((v) => { localVar = v; });");
+	assert.ok(badSingle.includes("ANTI_BLIND_DEAD_VOID_THEN_ASSIGN"));
+
+	// Negative: multiline across 3 lines
+	const badMulti = [
+		"diff --git a/apps/web/src/services/backupExportEngine.ts b/apps/web/src/services/backupExportEngine.ts",
+		"--- a/apps/web/src/services/backupExportEngine.ts",
+		"+++ b/apps/web/src/services/backupExportEngine.ts",
+		"@@ -10,0 +10,4 @@",
+		"+void loadFromIdb(key).then((val) => {",
+		"+  cachedContent = val;",
+		"+});",
+		"+if (cachedContent) return cachedContent;",
+	].join("\n");
+	const multiHits = analyzeDiff(badMulti);
+	const found = multiHits.find((v) => v.pattern.rule === "ANTI_BLIND_DEAD_VOID_THEN_ASSIGN");
+	assert.ok(found, `Expected ANTI_BLIND_DEAD_VOID_THEN_ASSIGN on multiline diff, got ${JSON.stringify(multiHits.map((h) => h.pattern.rule))}`);
+	assert.match(found.pattern.message, /await/);
+
+	// Positive: proper await, React setState, ref.current mutation, const declaration inside callback, equality check
+	for (const okLine of [
+		"const cached = await loadFromIdb(key);",
+		"void loadFromIdb(key).then((val) => { setState(val); });",
+		"void loadFromIdb(key).then((val) => { ref.current = val; });",
+		"void loadFromIdb(key).then((val) => { const next = val; log(next); });",
+		"void loadFromIdb(key).then((val) => { if (val === 1) reload(); });",
+	]) {
+		assert.deepEqual(
+			hits("apps/web/src/services/backupExportEngine.ts", okLine),
+			[],
+			`False positive on legitimate code: ${okLine}`,
+		);
+	}
+});
+
+test("Wave 2 guard 4: ANTI_BLIND_DENTE_BUTTON_ICON_CHILD catches bare/wrapped icon children and spares leftIcon/text", () => {
+	// Negative: bare icon child (DirectRvgViewportToolbar.tsx bug), arrow fn with `>` in attr, fragment-wrapped, span-wrapped
+	for (const badJsx of [
+		`<DenteButton onClick={() => zoomIn()} aria-label="Увеличить"><Plus /></DenteButton>`,
+		`<DenteButton variant="ghost"><X className="w-4 h-4" /></DenteButton>`,
+		`<DenteButton><> <Plus /> </></DenteButton>`,
+		`<DenteButton><span><Trash2 /></span></DenteButton>`,
+	]) {
+		const res = checkDenteButtonIconChildren(diffWith("apps/web/src/components/radiology/Toolbar.tsx", badJsx));
+		assert.equal(res.length, 1, `Expected 1 hit for: ${badJsx}, got ${JSON.stringify(res)}`);
+		assert.equal(res[0].pattern.rule, "ANTI_BLIND_DENTE_BUTTON_ICON_CHILD");
+		assert.match(res[0].pattern.message, /leftIcon=/);
+		assert.match(res[0].pattern.message, /чёрточку/);
+	}
+
+	// Positive: leftIcon / rightIcon / text / span text / icon+text
+	for (const okJsx of [
+		`<DenteButton leftIcon={<Plus className="w-4 h-4" />} aria-label="Увеличить" />`,
+		`<DenteButton leftIcon={<Plus />}><span>Добавить</span></DenteButton>`,
+		`<DenteButton rightIcon={<ChevronRight />}>Далее</DenteButton>`,
+		`<DenteButton>Сохранить</DenteButton>`,
+		`<DenteButton><span>Сохранить</span></DenteButton>`,
+		`<DenteButton><Plus /> Добавить</DenteButton>`,
+	]) {
+		assert.deepEqual(
+			checkDenteButtonIconChildren(diffWith("apps/web/src/components/radiology/Toolbar.tsx", okJsx)),
+			[],
+			`False positive on valid DenteButton: ${okJsx}`,
+		);
+	}
+});
+
+test("Wave 2 guard 5: ANTI_BLIND_BACKDROP_BLUR_NO_LOW_SPEC requires .low-spec-mode awareness (order-independent) and catches inline TSX blur", () => {
+	// Negative: CSS blur without .low-spec-mode
+	const cssNoLowSpec = analyzeDiff(diffWith("apps/web/src/components/x/panel.css", ".panel { backdrop-filter: blur(8px); }"));
+	assert.ok(cssNoLowSpec.some((v) => v.pattern.rule === "ANTI_BLIND_BACKDROP_BLUR_NO_LOW_SPEC"));
+	assert.match(cssNoLowSpec.find((v) => v.pattern.rule === "ANTI_BLIND_BACKDROP_BLUR_NO_LOW_SPEC").pattern.message, /\.low-spec-mode/);
+
+	// Positive: CSS blur WITH .low-spec-mode below it in the same hunk (order-independent!)
+	const cssWithLowSpecBelow = [
+		"diff --git a/apps/web/src/components/x/panel.css b/apps/web/src/components/x/panel.css",
+		"--- a/apps/web/src/components/x/panel.css",
+		"+++ b/apps/web/src/components/x/panel.css",
+		"@@ -1,0 +1,2 @@",
+		"+.panel { backdrop-filter: blur(8px); }",
+		"+.low-spec-mode .panel { backdrop-filter: none; }",
+	].join("\n");
+	assert.deepEqual(analyzeDiff(cssWithLowSpecBelow), []);
+
+	// Positive: hardwareBlurSuppression.css and backdrop-filter: none
+	assert.deepEqual(hits("apps/web/src/styles/hardwareStyles/hardwareBlurSuppression.css", ".low-spec-mode * { backdrop-filter: none; }"), []);
+	assert.deepEqual(hits("apps/web/src/components/x/panel.css", ".panel { backdrop-filter: none; }"), []);
+
+	// Negative: inline TSX backdropFilter blur without lowSpec guard
+	const tsxBlur = hits("apps/web/src/components/x/Panel.tsx", '<div style={{ backdropFilter: "blur(6px)" }} />');
+	assert.ok(tsxBlur.includes("ANTI_BLIND_BACKDROP_BLUR_NO_LOW_SPEC"));
+	// Positive: inline TSX guarded by lowSpecMode
+	assert.deepEqual(
+		hits("apps/web/src/components/x/Panel.tsx", '<div style={{ backdropFilter: isLowSpec ? "none" : "blur(6px)" }} />'),
+		[],
+	);
+});
+
+test("Wave 2 guard 6: ANTI_BLIND_LOW_MODAL_ZINDEX_CSS blocks z-index <= 55 on modal/backdrop/bottom-sheet while sparing high layers and non-modals", () => {
+	// Negative: canonical & hyphenated modal/backdrop/bottom-sheet selectors with z-index <= 55
+	for (const badCss of [
+		".modal-overlay { z-index: 50; }",
+		".modal-backdrop { z-index: 40; }",
+		".drawer-backdrop { z-index: 55; }",
+		".bottom-sheet { z-index: 50; }",
+		".warranty-modal-overlay { z-index: 50; }",
+		".dente-tooth-drawer-backdrop { z-index: var(--z-sheet, 50); }",
+		".sanpin-bottom-sheet-backdrop { z-index: 50; }",
+	]) {
+		const res = checkLowModalZIndexCss(diffWith("apps/web/src/components/x/modal.css", badCss), { readFileText: () => badCss });
+		assert.equal(res.length, 1, `Expected 1 hit for: ${badCss}, got ${JSON.stringify(res)}`);
+		assert.equal(res[0].pattern.rule, "ANTI_BLIND_LOW_MODAL_ZINDEX_CSS");
+		assert.match(res[0].pattern.message, /--z-studio/);
+	}
+
+	// Positive: proper studio/modal-overlay layers (>= 100), non-modal overlays, child selectors
+	for (const okCss of [
+		".modal-overlay { z-index: var(--z-studio, 100); }",
+		".dente-tooth-drawer-backdrop { z-index: var(--z-modal-overlay, 110); }",
+		".modal-overlay .inner-icon { z-index: 2; }",
+		".bottom-sheet-item { z-index: 1; }",
+		".photo-slot-triage-overlay { z-index: 3; }",
+		".rvg-acquiring-overlay { z-index: 30; }",
+		".mobile-tab-bar { z-index: 41; }",
+	]) {
+		assert.deepEqual(
+			checkLowModalZIndexCss(diffWith("apps/web/src/components/x/modal.css", okCss), { readFileText: () => okCss }),
+			[],
+			`False positive on valid CSS z-index: ${okCss}`,
+		);
+	}
+
+	// Coaching message routes all 6 new rules
+	const coaching = buildAdaptiveDiffCoaching([
+		{ pattern: { gateKey: "CSS_TOKENS", rule: "ANTI_BLIND_BROKEN_CSS_COMMENT" } },
+		{ pattern: { gateKey: "SECURITY_AND_MED_REDLINES", rule: "ANTI_BLIND_FAKE_GOST_SIGNATURE" } },
+		{ pattern: { gateKey: "TYPESCRIPT_COMPILER", rule: "ANTI_BLIND_DEAD_VOID_THEN_ASSIGN" } },
+		{ pattern: { gateKey: "BUTTON_STYLES", rule: "ANTI_BLIND_DENTE_BUTTON_ICON_CHILD" } },
+		{ pattern: { gateKey: "UI_XRAY_LAYOUT", rule: "ANTI_BLIND_LOW_MODAL_ZINDEX_CSS" } },
+		{ pattern: { gateKey: "CSS_TOKENS", rule: "ANTI_BLIND_BACKDROP_BLUR_NO_LOW_SPEC" } },
+	]).join("\n");
+	assert.match(coaching, /CSS-КОММЕНТАРИИ/);
+	assert.match(coaching, /ЧЕСТНАЯ ПОДПИСЬ ГОСТ\/ЭЦП/);
+	assert.match(coaching, /МЁРТВЫЙ `\.then\(\)`/);
+	assert.match(coaching, /DenteButton ИКОНКА/);
+	assert.match(coaching, /СЛОИ МОДАЛОК/);
+	assert.match(coaching, /LOW-SPEC GPU/);
 });

@@ -28,6 +28,7 @@
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { scanTestSource } from "./lib/code-health-ast.mjs";
 import { buildTopology, classifySurface, clientUsageIn, collectClientUsage, collectServerRoutes, pathsMatch, surfaceInternal } from "./lib/route-topology.mjs";
 import { printAdaptiveFailureDiagnosis } from "./manifests/failure-manifestos.mjs";
@@ -774,6 +775,76 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			"       КАК ЧИНИТЬ: держи `null` / `\"\"` до реальной загрузки данных и показывай честный Empty State («Выберите снимок или зуб»).",
 		gateKey: "MOCK_DEFAULTS",
 	},
+	{
+		rule: "ANTI_BLIND_FAKE_GOST_SIGNATURE",
+		regex: /(?:ЭЦП\s+(?:ГОСТ|GOST)\s*(?:Р\s*)?34\.10|(?:ГОСТ|GOST)\s*(?:Р\s*)?34\.10\s*[·•|—-]\s*(?:ЭЦП|EDS|QES)|подписан[оа]?\s+(?:ЭЦП|УКЭП))/i,
+		onlyExt: /\.(?:[cm]?[jt]sx?)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:demoModeModules\/|\/demo\/|sampleData\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			if (/(?:^|[^а-яёА-ЯЁ])(?:не\s+подписан|без\s+эцп|без\s+подписи|не\s+является\s+(?:эцп|гост|укэп)|не\s+имитир|требуется\s+подписани)/i.test(line)) return true;
+			const sigGuardRe = /(?:isVerifiedDigitalSignature|verifySignature|verifyDetached|pkcs7|cryptopro|signatureHash|digitalSignatureHash|cadesplugin|hasVerifiedSig|cryptoPro|createSignature|signDocument|certificateSerialNumber|certThumbprint|isElectronicSigned)/i;
+			if (sigGuardRe.test(line)) return true;
+			if (ctx?.fileText && ctx?.lineNum) {
+				const fileLines = ctx.fileText.split("\n");
+				const from = Math.max(0, ctx.lineNum - 16);
+				const to = Math.min(fileLines.length, ctx.lineNum + 15);
+				const win = fileLines.slice(from, to).join("\n");
+				if (sigGuardRe.test(win)) return true;
+			}
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Фейковый штамп ГОСТ/ЭЦП/УКЭП без реальной криптографической проверки",
+		message:
+			"ГДЕ ВРЕД: строки «ЭЦП ГОСТ Р 34.10» / «ГОСТ Р 34.10 · ЭЦП» / «подписано ЭЦП» без проверки отсоединенной подписи вводят врача и пациента в заблуждение и создают юридический риск (живые прецеденты: ExportContextCard.tsx, PrescriptionUkepStamp.tsx, TreatmentPlanContractSignatures.tsx)!\n" +
+			"       КАК ЧИНИТЬ: ставь метку подписи строго за реальной проверкой (`isVerifiedDigitalSignature` / `verifySignature` / `pkcs7` / `cryptopro` / `signatureHash`), а для контрольного дайджеста пиши честно «контроль SHA-256 · без ЭЦП».",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_DEAD_VOID_THEN_ASSIGN",
+		regex: /\bvoid\s+(?:[A-Za-z_$][\w$.?()\[\]'"`, \t]{0,120})\.then\s*\(\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{(?:[^}]{0,260}?[;\n{])?\s*([A-Za-z_$][\w$]*)\s*=(?![=>])/m,
+		onlyCode: true,
+		onlyExt: /\.(?:[cm]?[jt]sx?)$/,
+		severity: "CRITICAL",
+		title: "Мёртвый `void ... .then(() => { localVar = ... })` — синхронное чтение всегда получает старое/null значение",
+		message:
+			"ГДЕ ВРЕД: `void promise.then((v) => { localVar = v; });` запускает микрозадачу, поэтому синхронный `if (localVar)` ниже ВСЕГДА читает `null`/старое значение (живой баг: backupExportEngine.ts:461-472)!\n" +
+			"       КАК ЧИНИТЬ: Используй `await`, а не синхронное чтение переменной после `.then()`! Сделай функцию `async` и присваивай через `const value = await promise;`.",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_BACKDROP_BLUR_NO_LOW_SPEC",
+		regex: /(?:(?:-webkit-)?backdrop-filter\s*:\s*blur\s*\(|(?:Webkit)?[Bb]ackdropFilter\s*:\s*(?:["'`][^"'`]*blur\s*\(|[^,}\n]*blur\s*\())/i,
+		onlyExt: /\.(?:css|tsx|jsx)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/hardwareBlurSuppression\.css$/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			if (/backdrop-filter\s*:\s*none\b/i.test(line)) return true;
+			if (fp.endsWith(".css")) {
+				if (ctx?.fileText && /\.low-spec-mode\b/.test(ctx.fileText)) return true;
+				if (ctx?.hunkText && /\.low-spec-mode\b/.test(ctx.hunkText)) return true;
+				return false;
+			}
+			// Inline TSX/JSX backdropFilter: allow only when guarded by lowSpec/low-spec-mode nearby
+			if (/low[-_]?spec/i.test(line)) return true;
+			if (ctx?.fileText && ctx?.lineNum) {
+				const fileLines = ctx.fileText.split("\n");
+				const from = Math.max(0, ctx.lineNum - 6);
+				const to = Math.min(fileLines.length, ctx.lineNum + 6);
+				if (/low[-_]?spec/i.test(fileLines.slice(from, to).join("\n"))) return true;
+			}
+			return false;
+		},
+		severity: "MEDIUM",
+		title: "Размытие `backdrop-filter: blur(...)` без явного учёта `.low-spec-mode`",
+		message:
+			"ГДЕ ВРЕД: новые правила `backdrop-filter: blur(...)` (и особенно inline `style={{ backdropFilter: 'blur(...)' }}` в TSX) нагружают GPU на слабых ПК 4 ГБ ОЗУ в клиниках (Мандат 8t/8wx)!\n" +
+			"       КАК ЧИНИТЬ: для CSS добавь явный fallback `.low-spec-mode <selector> { backdrop-filter: none; }` (рядом с правилом; глобальная страховка живёт в `hardwareBlurSuppression.css`); для TSX вынеси blur в CSS-класс вместо inline-стиля либо учитывай `lowSpecMode`.",
+		gateKey: "CSS_TOKENS",
+	},
 ];
 
 export const FORBIDDEN_TEST_PATTERNS = [
@@ -987,14 +1058,460 @@ export function checkGateCeilingInflation(diffText) {
 	return violations;
 }
 
+function stripCssStringsForCommentScan(line) {
+	return line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
+}
+
+const CSS_UNIVERSAL_STAR_RE = /^\*\s*(?:$|\{|,|::|:|[>+~.#\[])/;
+const CSS_LEGACY_STAR_HACK_RE = /^\*[a-z-]+\s*:/i;
+
+function computeCssCommentStateMap(text) {
+	const lines = text.split(/\r?\n/);
+	const inCommentBeforeLine = [];
+	let inComment = false;
+	let openLine = 0;
+	for (let i = 0; i < lines.length; i++) {
+		inCommentBeforeLine.push(inComment);
+		const line = stripCssStringsForCommentScan(lines[i] ?? "");
+		let pos = 0;
+		while (pos < line.length) {
+			if (!inComment) {
+				const openIdx = line.indexOf("/*", pos);
+				const closeIdx = line.indexOf("*/", pos);
+				if (closeIdx !== -1 && (openIdx === -1 || closeIdx < openIdx)) {
+					pos = closeIdx + 2;
+				} else if (openIdx !== -1) {
+					inComment = true;
+					openLine = i + 1;
+					pos = openIdx + 2;
+				} else {
+					break;
+				}
+			} else {
+				const closeIdx = line.indexOf("*/", pos);
+				if (closeIdx !== -1) {
+					inComment = false;
+					pos = closeIdx + 2;
+				} else {
+					break;
+				}
+			}
+		}
+	}
+	return { inCommentBeforeLine, unclosedAtEof: inComment, unclosedOpenLine: openLine };
+}
+
+/**
+ * Страж непарных/сломанных CSS-комментариев:
+ * - ловит строку `* Заголовок...` / `* ChairsideCopilotHUD.css` без открывающего `/*`
+ * - ловит лишний `*/` без `/*` и незакрытый `/*` в добавляемых CSS-хунках
+ * - не даёт ложных срабатываний на `* { ... }`, `*::before`, `*.foo`, `calc(100% * 2)` и валидные `/** ... * /`
+ */
+export function checkCssCommentBalance(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!file.endsWith(".css") || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const fileText = readFileText(file);
+		const fileState = fileText ? computeCssCommentStateMap(fileText) : null;
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const headerMatch = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = headerMatch ? Number.parseInt(headerMatch[1], 10) - 1 : 0;
+			let hunkInComment = false;
+			let hunkOpenLine = 0;
+			let reportedOrphan = false;
+			let reportedStrayClose = false;
+			let reportedUnclosed = false;
+
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					const added = raw.slice(1);
+					const clean = stripCssStringsForCommentScan(added);
+					const trimmed = clean.trim();
+					const inCommentAtStart = fileState ? Boolean(fileState.inCommentBeforeLine[lineNum - 1]) : hunkInComment;
+
+					if (
+						!reportedOrphan &&
+						!inCommentAtStart &&
+						/^\*\s+[^\s{,>+~:.#\[]/.test(trimmed) &&
+						!CSS_UNIVERSAL_STAR_RE.test(trimmed) &&
+						!CSS_LEGACY_STAR_HACK_RE.test(trimmed)
+					) {
+						reportedOrphan = true;
+						violations.push({
+							file,
+							lineNum,
+							pattern: {
+								rule: "ANTI_BLIND_BROKEN_CSS_COMMENT",
+								severity: "CRITICAL",
+								title: "Сломанный CSS-комментарий (строка начинается с `* ` без открывающего `/*`)",
+								message:
+									"ЧТО СЛОМАНО: строка комментария без открывающего `/*` (прецедент: copilotHudShell.css:1 `* ChairsideCopilotHUD.css`) превращается в битый CSS-селектор и ломает парсинг правил ниже!\n" +
+									"       КАК ПОЧИНИТЬ: открой блок `/*` или `/**` перед строкой комментария и закрой его парным `*/` (универсальные селекторы `* { ... }`, `*::before`, `*.cls` не блокируются).",
+								gateKey: "CSS_TOKENS",
+							},
+							codeSnippet: added.trim(),
+						});
+					}
+
+					let pos = 0;
+					let localInComment = inCommentAtStart;
+					while (pos < clean.length) {
+						if (!localInComment) {
+							const openIdx = clean.indexOf("/*", pos);
+							const closeIdx = clean.indexOf("*/", pos);
+							if (closeIdx !== -1 && (openIdx === -1 || closeIdx < openIdx)) {
+								if (!reportedStrayClose) {
+									reportedStrayClose = true;
+									violations.push({
+										file,
+										lineNum,
+										pattern: {
+											rule: "ANTI_BLIND_BROKEN_CSS_COMMENT",
+											severity: "CRITICAL",
+											title: "Лишнее закрытие CSS-комментария `*/` без открывающего `/*`",
+											message:
+												"ЧТО СЛОМАНО: найден непарный `*/` вне открытого комментария — парсер CSS молча отбрасывает соседние правила!\n" +
+												"       КАК ПОЧИНИТЬ: удали лишний `*/` или добавь парный открывающий `/*`.",
+											gateKey: "CSS_TOKENS",
+										},
+										codeSnippet: added.trim(),
+									});
+								}
+								pos = closeIdx + 2;
+							} else if (openIdx !== -1) {
+								localInComment = true;
+								hunkInComment = true;
+								hunkOpenLine = lineNum;
+								pos = openIdx + 2;
+							} else {
+								break;
+							}
+						} else {
+							const closeIdx = clean.indexOf("*/", pos);
+							if (closeIdx !== -1) {
+								localInComment = false;
+								hunkInComment = false;
+								pos = closeIdx + 2;
+							} else {
+								break;
+							}
+						}
+					}
+					if (!fileState) {
+						hunkInComment = localInComment;
+					}
+				} else if (!raw.startsWith("-")) {
+					lineNum++;
+					if (!fileState) {
+						const cleanCtx = stripCssStringsForCommentScan(raw.startsWith(" ") ? raw.slice(1) : raw);
+						let pos = 0;
+						while (pos < cleanCtx.length) {
+							if (!hunkInComment) {
+								const openIdx = cleanCtx.indexOf("/*", pos);
+								if (openIdx !== -1) {
+									hunkInComment = true;
+									hunkOpenLine = lineNum;
+									pos = openIdx + 2;
+								} else break;
+							} else {
+								const closeIdx = cleanCtx.indexOf("*/", pos);
+								if (closeIdx !== -1) {
+									hunkInComment = false;
+									pos = closeIdx + 2;
+								} else break;
+							}
+						}
+					}
+				}
+			}
+
+			if (!reportedUnclosed) {
+				if (fileState ? fileState.unclosedAtEof : hunkInComment) {
+					reportedUnclosed = true;
+					violations.push({
+						file,
+						lineNum: fileState ? fileState.unclosedOpenLine : hunkOpenLine || 1,
+						pattern: {
+							rule: "ANTI_BLIND_BROKEN_CSS_COMMENT",
+							severity: "CRITICAL",
+							title: "Незакрытый CSS-комментарий `/*` без парного `*/`",
+							message:
+								"ЧТО СЛОМАНО: дисбаланс `/*`/`*/` проглатывает все последующие CSS-правила до конца файла!\n" +
+								"       КАК ПОЧИНИТЬ: добавь парный закрывающий `*/` в конце комментария.",
+							gateKey: "CSS_TOKENS",
+						},
+						codeSnippet: "/* ... (missing */)",
+					});
+				}
+			}
+		}
+	}
+
+	return violations;
+}
+
+const NON_ICON_JSX_CHILDREN = new Set(["Fragment", "Trans", "FormattedMessage", "Outlet", "Suspense", "Slot"]);
+
+function unwrapSingleIconChild(node, sf) {
+	if (!node) return null;
+	if (ts.isJsxFragment(node)) {
+		const sig = node.children.filter((ch) => {
+			if (ts.isJsxText(ch)) return ch.text.trim().length > 0;
+			if (ts.isJsxExpression(ch) && !ch.expression) return false;
+			return true;
+		});
+		return sig.length === 1 ? unwrapSingleIconChild(sig[0], sf) : null;
+	}
+	if (ts.isJsxElement(node)) {
+		const tag = node.openingElement.tagName.getText(sf);
+		if (tag === "span" || tag === "i") {
+			const sig = node.children.filter((ch) => {
+				if (ts.isJsxText(ch)) return ch.text.trim().length > 0;
+				if (ts.isJsxExpression(ch) && !ch.expression) return false;
+				return true;
+			});
+			return sig.length === 1 ? unwrapSingleIconChild(sig[0], sf) : null;
+		}
+		if (node.children.length === 0 && /^[A-Z][A-Za-z0-9]*$/.test(tag) && !NON_ICON_JSX_CHILDREN.has(tag)) {
+			return tag;
+		}
+		return null;
+	}
+	if (ts.isJsxSelfClosingElement(node)) {
+		const tag = node.tagName.getText(sf);
+		if (/^[A-Z][A-Za-z0-9]*$/.test(tag) && !NON_ICON_JSX_CHILDREN.has(tag)) {
+			return tag;
+		}
+	}
+	return null;
+}
+
+/**
+ * AST-страж `DenteButton`: ловит `<DenteButton ...><Plus ... /></DenteButton>` (включая `<><Plus /></>`
+ * и `<span><Plus /></span>` — 1 иконка без текста и без `leftIcon`/`rightIcon`), которая сжимает SVG в чёрточку.
+ */
+export function checkDenteButtonIconChildren(diffText) {
+	const violations = [];
+	if (!diffText) return violations;
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/\.(?:tsx|jsx)$/.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const headerMatch = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = headerMatch ? Number.parseInt(headerMatch[1], 10) - 1 : 0;
+			let block = [];
+
+			const flushBlock = () => {
+				if (block.length === 0) return;
+				const joined = block.map((b) => b.code).join("\n");
+				if (joined.includes("<DenteButton")) {
+					const wrapped = `const __denteBtnGuard = (<>\n${joined}\n</>);`;
+					const scriptKind = file.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TSX;
+					const sf = ts.createSourceFile(file, wrapped, ts.ScriptTarget.Latest, true, scriptKind);
+					const baseLine = block[0].lineNum;
+					const visit = (node) => {
+						if (ts.isJsxElement(node)) {
+							const tag = node.openingElement.tagName.getText(sf);
+							if (tag === "DenteButton") {
+								const attrs = node.openingElement.attributes.properties;
+								const hasIconProp = attrs.some(
+									(p) =>
+										ts.isJsxAttribute(p) &&
+										ts.isIdentifier(p.name) &&
+										(p.name.text === "leftIcon" || p.name.text === "rightIcon"),
+								);
+								if (!hasIconProp) {
+									const sigChildren = node.children.filter((ch) => {
+										if (ts.isJsxText(ch)) return ch.text.trim().length > 0;
+										if (ts.isJsxExpression(ch) && !ch.expression) return false;
+										return true;
+									});
+									if (sigChildren.length === 1) {
+										const iconTag = unwrapSingleIconChild(sigChildren[0], sf);
+										if (iconTag) {
+											const relLine = sf.getLineAndCharacterOfPosition(node.openingElement.getStart(sf)).line;
+											const exactLine = Math.max(baseLine, baseLine + relLine - 1);
+											violations.push({
+												file,
+												lineNum: exactLine,
+												pattern: {
+													rule: "ANTI_BLIND_DENTE_BUTTON_ICON_CHILD",
+													severity: "HIGH",
+													title: `<DenteButton> с голой иконкой <${iconTag} /> в children (сплющивается в чёрточку!)`,
+													message:
+														`ЧТО СЛОМАНО: в DenteButton.tsx флаг \`isIconOnly\` проверяет отсутствие \`children\` — когда \`<${iconTag} />\` передана в \`children\`, кнопка оставляет \`px-2.5/px-3.5\` и сжимает SVG в чёрточку (прецедент: DirectRvgViewportToolbar.tsx:37-119)!\n` +
+														`       КАК ПОЧИНИТЬ: Передай иконку через \`leftIcon={<${iconTag} />}\` + \`aria-label\`, иначе кнопка сожмёт SVG в чёрточку!`,
+													gateKey: "BUTTON_STYLES",
+												},
+												codeSnippet: `<DenteButton ...><${iconTag} /></DenteButton>`,
+											});
+										}
+									}
+								}
+							}
+						}
+						ts.forEachChild(node, visit);
+					};
+					visit(sf);
+				}
+				block = [];
+			};
+
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					block.push({ lineNum, code: raw.slice(1) });
+				} else {
+					flushBlock();
+					if (!raw.startsWith("-")) lineNum++;
+				}
+			}
+			flushBlock();
+		}
+	}
+
+	return violations;
+}
+
+const LOW_MODAL_TARGET_SEL_RE =
+	/(?:^\.(?:modal-overlay|modal-backdrop|drawer-backdrop|bottom-sheet|bottom-sheet-backdrop)$|\.(?:[a-z0-9-]+-)?(?:modal-overlay|modal-backdrop|drawer-backdrop|bottom-sheet|bottom-sheet-backdrop|sheet-backdrop|sheet-overlay|auth-overlay|editor-overlay|signing-backdrop|journal-backdrop|remd-backdrop|diagnostic-backdrop)(?:--[a-z0-9-]+)?(?::[a-z-]+)?$)/i;
+
+/**
+ * Страж низкого `z-index <= 55` на модальных оверлеях/бэкдропах/bottom-sheet в CSS,
+ * предотвращающий опускание модалок под `--z-studio: 100` (прецедент: warrantyPassport.css, toothDrawerRoot.css, sanpinBottomSheet.css).
+ */
+export function checkLowModalZIndexCss(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!file.endsWith(".css") || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const addedLines = new Map();
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					addedLines.set(lineNum, raw.slice(1));
+				} else if (!raw.startsWith("-")) {
+					lineNum++;
+				}
+			}
+		}
+		if (addedLines.size === 0) continue;
+
+		const fileText = readFileText(file);
+		const scanText = fileText ?? [...addedLines.values()].join("\n");
+		const cleanCss = scanText.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+		const blockRe = /([^{}]+)\{([^{}]*)\}/g;
+		let bm;
+		while ((bm = blockRe.exec(cleanCss)) !== null) {
+			const selectorPart = bm[1].trim();
+			const bodyPart = bm[2];
+			const selCandidates = selectorPart.replace(/^@[^{]+\{/, "").split(",");
+			const matchesModal = selCandidates.some((sel) => {
+				const s = sel.trim();
+				if (!s) return false;
+				const tokens = s.split(/[\s>+~]+/);
+				const last = tokens[tokens.length - 1] ?? "";
+				return LOW_MODAL_TARGET_SEL_RE.test(last);
+			});
+			if (!matchesModal) continue;
+
+			const zMatch = bodyPart.match(/\bz-index\s*:\s*(?:(\d+)|var\(\s*--z-[a-z0-9-]+\s*,\s*(\d+)\s*\))\s*(?:!important)?\s*(?:;|$)/i);
+			if (!zMatch) continue;
+			const zVal = Number(zMatch[1] ?? zMatch[2]);
+			if (!Number.isFinite(zVal) || zVal > 55) continue;
+
+			const zLineNum = fileText
+				? cleanCss.slice(0, bm.index + bm[1].length + 1 + (zMatch.index ?? 0)).split("\n").length
+				: null;
+			if (fileText && zLineNum !== null && !addedLines.has(zLineNum)) continue;
+
+			const reportLine = zLineNum ?? [...addedLines.keys()][0] ?? 1;
+			violations.push({
+				file,
+				lineNum: reportLine,
+				pattern: {
+					rule: "ANTI_BLIND_LOW_MODAL_ZINDEX_CSS",
+					severity: "HIGH",
+					title: `Низкий \`z-index: ${zVal}\` (<= 55) на модальном оверлее/бэкдропе/bottom-sheet`,
+					message:
+						`ЧТО СЛОМАНО: \`${selectorPart.replace(/\s+/g, " ").slice(0, 70)}\` получил \`z-index: ${zVal}\` — модалка/шторка уходит под студии (\`--z-studio: 100\`) и перекрывается верхними панелями (прецеденты: warrantyPassport.css, toothDrawerRoot.css, sanpinBottomSheet.css)!\n` +
+						`       КАК ПОЧИНИТЬ: используй \`z-index: var(--z-studio, 100)\` или \`var(--z-modal-overlay, 110)\` (единая шкала 20..200).`,
+					gateKey: "UI_XRAY_LAYOUT",
+				},
+				codeSnippet: `${selectorPart.replace(/\s+/g, " ").slice(0, 50)} { z-index: ${zVal}; }`,
+			});
+		}
+	}
+
+	return violations;
+}
+
 function checkContiguousAddedBlock(block, file, violations, ctxForFile) {
 	if (!block || block.length <= 1) return;
 	const firstLineNum = block[0].lineNum;
+	const hunkText = block.map((b) => b.code).join("\n");
 
 	for (const p of FORBIDDEN_DIFF_PATTERNS) {
 		if (p.onlyExt && !p.onlyExt.test(file)) continue;
 		const filtered = p.skipIfLine
-			? block.filter((b) => !shouldSkipRuleOnLine(p, b.code, { ...ctxForFile, lineNum: b.lineNum }))
+			? block.filter((b) => !shouldSkipRuleOnLine(p, b.code, { ...ctxForFile, hunkText, lineNum: b.lineNum }))
 			: block;
 		if (filtered.length <= 1) continue;
 		const subject = p.onlyCode
@@ -1022,6 +1539,9 @@ export function analyzeDiff(diffText, io = {}) {
 		...checkBaselineDiff(diffText),
 		...checkGateCeilingInflation(diffText),
 		...checkAllowlistInflation(diffText),
+		...checkCssCommentBalance(diffText, io),
+		...checkDenteButtonIconChildren(diffText),
+		...checkLowModalZIndexCss(diffText, io),
 	];
 	const lines = diffText.split("\n");
 	const readFileText =
@@ -1038,6 +1558,7 @@ export function analyzeDiff(diffText, io = {}) {
 
 	let currentFile = null;
 	let currentLineNum = 0;
+	let currentHunkText = "";
 	let contiguousAdded = [];
 	const fileCtxCache = new Map();
 
@@ -1060,13 +1581,15 @@ export function analyzeDiff(diffText, io = {}) {
 		contiguousAdded = [];
 	};
 
-	for (const line of lines) {
+	for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+		const line = lines[lineIdx];
 		if (line.startsWith("diff --git ")) {
 			flushContiguous();
 			// diff --git a/path/to/file b/path/to/file (anchor on whitespace before b/ so web/, lib/, lab/ never break parsing)
 			const match = line.match(/\s+b\/(.+)$/);
 			currentFile = match ? match[1] : null;
 			currentLineNum = 0;
+			currentHunkText = "";
 			continue;
 		}
 
@@ -1075,6 +1598,14 @@ export function analyzeDiff(diffText, io = {}) {
 			// @@ -start,len +start,len @@
 			const match = line.match(/\+(\d+)/);
 			currentLineNum = match ? Number.parseInt(match[1], 10) - 1 : 0;
+			// Pre-collect full added text of this hunk so order-independent checks (e.g. .low-spec-mode below blur) work honestly
+			const hunkAdded = [];
+			for (let j = lineIdx + 1; j < lines.length; j++) {
+				const next = lines[j];
+				if (next.startsWith("diff --git ") || next.startsWith("@@ ")) break;
+				if (next.startsWith("+") && !next.startsWith("+++")) hunkAdded.push(next.slice(1));
+			}
+			currentHunkText = hunkAdded.join("\n");
 			continue;
 		}
 
@@ -1111,7 +1642,7 @@ export function analyzeDiff(diffText, io = {}) {
 			if (isNormalComment) continue;
 
 			const fileCtx = getCtxForFile(currentFile);
-			const lineCtx = fileCtx ? { ...fileCtx, lineNum: currentLineNum } : null;
+			const lineCtx = fileCtx ? { ...fileCtx, hunkText: currentHunkText, lineNum: currentLineNum } : { hunkText: currentHunkText, lineNum: currentLineNum };
 			for (const p of FORBIDDEN_DIFF_PATTERNS) {
 				if (p.onlyExt && !p.onlyExt.test(currentFile)) continue;
 				if (shouldSkipRuleOnLine(p, addedCode, lineCtx)) continue;
@@ -1945,6 +2476,24 @@ export function buildAdaptiveDiffCoaching(violations) {
 	}
 	if (rules.has("ANTI_BLIND_PARSE_JSON_LAUNDER")) {
 		lines.push(" 2e. [АНТИ-ОТМЫВАНИЕ JSON]: смена `JSON.parse(...) as T` на `parseJsonRecord(...)` + `as unknown as T` / слепой `as T` — это обход гейта; используй Zod `.safeParse()` или явный guard полей!");
+	}
+	if (rules.has("ANTI_BLIND_BROKEN_CSS_COMMENT")) {
+		lines.push(" 2f. [CSS-КОММЕНТАРИИ]: проверь парность `/* ... */` и не оставляй строки `* текст` без открывающего `/*`!");
+	}
+	if (rules.has("ANTI_BLIND_FAKE_GOST_SIGNATURE")) {
+		lines.push(" 2g. [ЧЕСТНАЯ ПОДПИСЬ ГОСТ/ЭЦП]: не пиши «ЭЦП ГОСТ Р 34.10» / «подписано ЭЦП» без реальной проверки (`isVerifiedDigitalSignature` / `pkcs7` / `cryptopro`); для дайджеста пиши «контроль SHA-256 · без ЭЦП».");
+	}
+	if (rules.has("ANTI_BLIND_DEAD_VOID_THEN_ASSIGN")) {
+		lines.push(" 2h. [МЁРТВЫЙ `.then()`]: замени `void p.then(v => { localVar = v; })` на `await` — иначе синхронное чтение ниже всегда видит `null`!");
+	}
+	if (rules.has("ANTI_BLIND_DENTE_BUTTON_ICON_CHILD")) {
+		lines.push(" 2i. [DenteButton ИКОНКА]: передавай одиночную Lucide-иконку через `leftIcon={<Icon />}` + `aria-label`, а не через `children`!");
+	}
+	if (rules.has("ANTI_BLIND_LOW_MODAL_ZINDEX_CSS")) {
+		lines.push(" 2j. [СЛОИ МОДАЛОК]: не опускай `.modal-overlay` / `.drawer-backdrop` / `.bottom-sheet` до `z-index <= 55` — ставь `var(--z-studio, 100)` / `var(--z-modal-overlay, 110)`!");
+	}
+	if (rules.has("ANTI_BLIND_BACKDROP_BLUR_NO_LOW_SPEC")) {
+		lines.push(" 2k. [LOW-SPEC GPU]: для `backdrop-filter: blur(...)` добавь правило `.low-spec-mode <sel> { backdrop-filter: none; }` (и не клади blur в inline-стили TSX).");
 	}
 	if (gates.has("UI_COPY_AND_BUTTON_PURITY")) {
 		lines.push(" 3. [UI PURITY]: 1 Primary bg-[var(--primary)] text-white (0 bg-[var(--teal)], 0 dark:bg-slate-800), Secondary в <tr>, живой русский без дев-жаргона и кодов приказов.");
