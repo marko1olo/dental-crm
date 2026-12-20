@@ -16,7 +16,7 @@ import { useVisitStore } from "../../store/visitStore";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export {
@@ -184,7 +184,7 @@ export async function deductPeriodontalConsumablesSoftOverdraft(
 		}
 		let isOverdraft = false;
 		try {
-			const parsed: unknown = await res.json();
+			const parsed: unknown = unwrapApiEnvelope(await res.json());
 			isOverdraft = isPlainRecord(parsed) ? Boolean(Reflect.get(parsed, "isOverdraft")) : false;
 		} catch (parseErr) {
 			clientLogger.warn("[perioCatalogData] Failed to parse response JSON:", parseErr);

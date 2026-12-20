@@ -7,6 +7,11 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
@@ -90,21 +95,44 @@ export function useSterilizationDrawerLogic(
 				});
 			}
 
+			if (!res || !res.ok) {
+				let errorMessage = "Не удалось утвердить цикл автоклава";
+				if (res) {
+					try {
+						const rawErr: unknown = await res.json();
+						const errObj = unwrapApiEnvelope(rawErr);
+						const fallbackMsg =
+							isPlainRecord(errObj) && typeof errObj.message === "string" && errObj.message.trim()
+								? errObj.message.trim()
+								: errorMessage;
+						errorMessage = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
+					} catch (parseErr) {
+						clientLogger.warn("[useSterilizationDrawerLogic] quick-norm error body parse failed", {
+							error: String(parseErr),
+						});
+					}
+					clientLogger.warn("[useSterilizationDrawerLogic] quick-norm rejected by server", {
+						status: res.status,
+					});
+				}
+				showToast(errorMessage, "error");
+				return;
+			}
+
+			let approvedRecord: unknown = payload;
+			try {
+				approvedRecord = unwrapApiEnvelope(await res.json());
+			} catch (parseErr) {
+				clientLogger.warn("[useSterilizationDrawerLogic] quick-norm JSON parse failed", {
+					error: String(parseErr),
+				});
+			}
+
 			showToast(
 				`Цикл автоклава (${activePreset.temperatureC}°C / ${activePreset.pressureBar} бар) утверждён: норма, ${packsCount} наборов`,
 				"success",
 			);
 			if (onCycleApproved) {
-				let approvedRecord: unknown = payload;
-				if (res?.ok) {
-					try {
-						approvedRecord = await res.json();
-					} catch (parseErr) {
-						clientLogger.warn("[useSterilizationDrawerLogic] quick-norm JSON parse failed", {
-							error: String(parseErr),
-						});
-					}
-				}
 				onCycleApproved(approvedRecord);
 			}
 			onClose?.();
@@ -112,12 +140,7 @@ export function useSterilizationDrawerLogic(
 			clientLogger.warn("[useSterilizationDrawerLogic] handleApprove unexpected error", {
 				error: String(err),
 			});
-			showToast(
-				`Цикл стерилизации утверждён (${activePreset.temperatureC}°C, норма)`,
-				"success",
-			);
-			if (onCycleApproved) onCycleApproved(payload);
-			onClose?.();
+			showToast("Ошибка при утверждении цикла стерилизации", "error");
 		} finally {
 			inFlightRef.current = false;
 			setIsSubmitting(false);

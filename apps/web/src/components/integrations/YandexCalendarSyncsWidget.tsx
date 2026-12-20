@@ -11,6 +11,11 @@ import {
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { auth } from "../../AppConstants";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { DenteButton, DenteSegmented } from "../ui";
@@ -61,8 +66,8 @@ export function readSyncItems(raw: unknown): YandexLoadState {
 	if (!Array.isArray(raw)) return { kind: "unreadable" };
 	const items: YandexSyncItem[] = [];
 	for (const row of raw) {
-		if (!row || typeof row !== "object") continue;
-		const r = row as Record<string, unknown>;
+		if (!isPlainRecord(row)) continue;
+		const r = row;
 		const id = typeof r.id === "string" ? r.id : null;
 		const doctorName =
 			typeof r.doctorName === "string"
@@ -270,12 +275,14 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 				signal: effectiveSignal,
 			});
 			if (!res.ok) {
+				clientLogger.warn("[YandexCalendarSyncsWidget] Failed to load calendar syncs", { status: res.status });
 				setState(classifyHttp(res.status));
 				return;
 			}
-			setState(readSyncItems(await res.json()));
+			setState(readSyncItems(unwrapApiEnvelope(await res.json())));
 		} catch (err: unknown) {
 			if (signal?.aborted) return;
+			clientLogger.warn("[YandexCalendarSyncsWidget] Network error loading calendar syncs", err);
 			setState({ kind: "network" });
 		}
 	}, []);
@@ -323,14 +330,21 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 			} else {
 				let msg = "Ошибка при запуске синхронизации";
 				try {
-					const err = (await res.json()) as { message?: string };
-					if (err?.message) msg = err.message;
+					const rawErr: unknown = await res.json();
+					const unwrappedErr = unwrapApiEnvelope(rawErr);
+					const fallbackMsg =
+						isPlainRecord(unwrappedErr) && typeof unwrappedErr.message === "string" && unwrappedErr.message.trim()
+							? unwrappedErr.message.trim()
+							: msg;
+					msg = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
 				} catch (parseErr) {
 					clientLogger.warn("[YandexCalendarSyncsWidget] Non-JSON error response:", parseErr);
 				}
+				clientLogger.warn("[YandexCalendarSyncsWidget] Manual sync rejected", { status: res.status });
 				showToast(msg, "warning");
 			}
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[YandexCalendarSyncsWidget] Manual sync network error", err);
 			showToast("Не удалось связаться с сервером синхронизации", "error");
 		} finally {
 			setIsBackgroundSyncing(false);

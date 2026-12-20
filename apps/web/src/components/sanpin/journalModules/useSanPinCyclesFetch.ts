@@ -6,6 +6,13 @@
  */
 
 import { useState, useCallback, useEffect } from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	formatInClinicTz,
+} from "@dental/shared/time/clinicTime";
+import { showToast } from "../../GlobalToast";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -46,13 +53,14 @@ function normalizeIndicatorClass(indicatorType: string | null | undefined): "4" 
 }
 
 function isRawSanPinCycleRow(item: unknown): item is RawSanPinCycleRow {
-	return typeof item === "object" && item !== null;
+	return isPlainRecord(item);
 }
 
 function mapCycleRow(d: RawSanPinCycleRow, idx: number): SanPinCycleEntry {
 	const rawDate = d.timestamp ? new Date(d.timestamp) : new Date();
-	const dateStr = rawDate.toISOString().slice(0, 10);
-	const timeStr = rawDate.toTimeString().slice(0, 5);
+	const safeDate = Number.isNaN(rawDate.getTime()) ? new Date() : rawDate;
+	const dateStr = formatDateIsoInTimeZone(safeDate, DEFAULT_CLINIC_TIMEZONE);
+	const timeStr = formatInClinicTz(safeDate, DEFAULT_CLINIC_TIMEZONE, "HH:mm");
 	const isNorm = d.status === "passed" || d.passedIndicator !== false;
 	// Честный маппинг: только данные из БД, никаких выдуманных автоклавов/штрихкодов/операторов.
 	const batchMatch = d.notes?.match(/Партия\s+(\d+)/) || d.itemsDescription?.match(/Партия\s+(\d+)/);
@@ -106,7 +114,7 @@ export function useSanPinCyclesFetch(period: SanPinJournalPeriod) {
 			}
 
 			if (res && res.ok) {
-				const data: unknown = await res.json();
+				const data: unknown = unwrapApiEnvelope(await res.json());
 				if (Array.isArray(data) && data.length > 0) {
 					setCycles(data.filter(isRawSanPinCycleRow).map(mapCycleRow));
 					return;
@@ -115,10 +123,24 @@ export function useSanPinCyclesFetch(period: SanPinJournalPeriod) {
 					setCycles(isDemoShowcaseMode() ? DEFAULT_CYCLES : []);
 					return;
 				}
+				clientLogger.warn("[useSanPinCyclesFetch] Unexpected non-array sterilization cycles payload");
+				if (!isDemoShowcaseMode() && !isTestOrSsr) {
+					showToast("Не удалось разобрать данные журнала автоклавирования — повторите попытку", "error");
+				}
+			} else if (res) {
+				clientLogger.warn("[useSanPinCyclesFetch] Sterilization cycles request failed", { status: res.status });
+				if (!isDemoShowcaseMode() && !isTestOrSsr) {
+					showToast("Не удалось загрузить журнал автоклавирования — повторите попытку", "error");
+				}
+			} else if (!isDemoShowcaseMode() && !isTestOrSsr) {
+				showToast("Не удалось загрузить журнал автоклавирования — повторите попытку", "error");
 			}
 			setCycles(isDemoShowcaseMode() ? DEFAULT_CYCLES : []);
 		} catch (err) {
 			clientLogger.warn("Fastify API /api/sanpin/sterilization unavailable", err);
+			if (!isDemoShowcaseMode() && !isTestOrSsr) {
+				showToast("Не удалось загрузить журнал автоклавирования — повторите попытку", "error");
+			}
 			setCycles(isDemoShowcaseMode() ? DEFAULT_CYCLES : []);
 		} finally {
 			setIsLoading(false);

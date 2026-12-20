@@ -1,4 +1,5 @@
 import type { EgiszEndpointOutcome, EgiszTone } from "../egiszAvailability";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export type DoctorSpecialtyCode =
 	| "therapist"
@@ -144,8 +145,8 @@ export function readBlankPermissions(
 	if (!Array.isArray(raw)) return { kind: "unreadable" };
 	const rows: EgiszPermissionItem[] = [];
 	for (const entry of raw) {
-		if (!entry || typeof entry !== "object") continue;
-		const row = entry as Record<string, unknown>;
+		if (!isPlainRecord(entry)) continue;
+		const row = entry;
 		if (
 			typeof row.id !== "string" ||
 			typeof row.formCode !== "string" ||

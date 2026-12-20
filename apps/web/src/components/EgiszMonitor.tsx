@@ -9,6 +9,8 @@ import {
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useAppLogicContext } from "../contexts/AppLogicContext";
+import { unwrapApiEnvelope } from "../lib/apiResponseHandler";
+import { clientLogger } from "../services/logging/clientLogger";
 import {
 	classifyFailedHttpStatus,
 	type EgiszEndpointOutcome,
@@ -123,11 +125,15 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 		): Promise<EgiszEndpointOutcome<T>> => {
 			try {
 				const res = await fetch(url, { headers });
-				if (!res.ok) return classifyFailedHttpStatus(res.status);
-				return read(await res.json());
-			} catch {
+				if (!res.ok) {
+					clientLogger.warn("[EgiszMonitor] Endpoint returned non-OK status", { url, status: res.status });
+					return classifyFailedHttpStatus(res.status);
+				}
+				return read(unwrapApiEnvelope(await res.json()));
+			} catch (err: unknown) {
 				// Сеть или неразбираемый JSON. Состояние неизвестно — и так и будет
 				// показано, вместо подстановки «готово к отправке».
+				clientLogger.warn("[EgiszMonitor] Endpoint request failed", err, { url });
 				return { kind: "network" };
 			}
 		};

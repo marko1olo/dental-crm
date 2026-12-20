@@ -5,6 +5,11 @@ import {
 	type CreateBactericidalEquipmentDto,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
@@ -46,8 +51,20 @@ export function useNewEquipmentForm({
 				showToast("Облучатель/рециркулятор успешно поставлен на учет", "success");
 				onSuccess();
 			} else {
-				const err = await res.json();
-				showToast(err.message || "Ошибка при регистрации прибора", "error");
+				let message = "Ошибка при регистрации прибора";
+				try {
+					const rawErr: unknown = await res.json();
+					const errPayload = unwrapApiEnvelope(rawErr);
+					const fallbackMsg =
+						isPlainRecord(errPayload) && typeof errPayload.message === "string" && errPayload.message.trim()
+							? errPayload.message.trim()
+							: message;
+					message = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
+				} catch (parseErr) {
+					clientLogger.warn("useNewEquipmentForm error body parse failed", parseErr);
+				}
+				clientLogger.warn("useNewEquipmentForm request rejected", { status: res.status });
+				showToast(message, "error");
 			}
 		} catch (err) {
 			clientLogger.warn("useNewEquipmentForm failed", err);

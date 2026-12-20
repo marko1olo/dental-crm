@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { PsoCleaningLog } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -90,15 +91,25 @@ export function usePsoRegisterLogic(appLogic?: SanpinAppLogicContext | null) {
 				}
 			}
 			if (res && res.ok) {
-				const data = await res.json();
-				setLogs(Array.isArray(data) && data.length > 0 ? data : (isDemoShowcaseMode() ? DEFAULT_PSO_DEMO_LOGS : []));
-			} else if (isDemoShowcaseMode()) {
-				setLogs(DEFAULT_PSO_DEMO_LOGS);
+				const data = unwrapApiEnvelope(await res.json());
+				const rows = Array.isArray(data)
+					? data.filter((item): item is PsoCleaningLog => isPlainRecord(item))
+					: [];
+				setLogs(rows.length > 0 ? rows : (isDemoShowcaseMode() ? DEFAULT_PSO_DEMO_LOGS : []));
 			} else {
-				setLogs([]);
+				if (res) {
+					clientLogger.warn("[usePsoRegisterLogic] PSO tests request returned non-OK status", { status: res.status });
+				}
+				if (!isDemoShowcaseMode()) {
+					showToast("Не удалось загрузить данные журнала очистки — повторите попытку", "error");
+				}
+				setLogs(isDemoShowcaseMode() ? DEFAULT_PSO_DEMO_LOGS : []);
 			}
 		} catch (err) {
 			clientLogger.warn("[usePsoRegisterLogic] fetchLogs failed", { error: String(err) });
+			if (!isDemoShowcaseMode()) {
+				showToast("Не удалось загрузить данные журнала очистки — повторите попытку", "error");
+			}
 			setLogs(isDemoShowcaseMode() ? DEFAULT_PSO_DEMO_LOGS : []);
 		} finally {
 			setLoading(false);

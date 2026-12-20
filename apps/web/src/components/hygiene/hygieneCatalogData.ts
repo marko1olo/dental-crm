@@ -10,6 +10,7 @@ import { showToast } from "../GlobalToast";
 import { DentePrintEngine } from "../print/DentePrintEngine";
 import { useVisitStore } from "../../store/visitStore";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { calculateOhiSScore, generateUuidV7, rublesToKopecks } from "@dental/shared";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
@@ -327,23 +328,23 @@ export async function deductWarehouseHygieneConsumables(options: {
 			}),
 		});
 		if (response.ok) {
-			const data = await response.json();
-			const count = data.deductedItems?.length ?? 5;
+			const data: unknown = unwrapApiEnvelope(await response.json());
+			const deductedItems = isPlainRecord(data) && Array.isArray(data.deductedItems) ? data.deductedItems : undefined;
+			const count = deductedItems?.length ?? 5;
 			if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
-				emitClinicEvent("inventory:updated", { type: "quick-writeoff-visit-bundle", visitType: "hygiene", deductedItems: data.deductedItems });
+				emitClinicEvent("inventory:updated", { type: "quick-writeoff-visit-bundle", visitType: "hygiene", deductedItems });
 			}
 			showToast(`Склад: списан комплект профгигиены (${count} поз., мягкий овердрафт активен)`, "success", 3000);
 			return true;
 		}
-		if (response.status !== 401) {
-			clientLogger.warn("Warehouse deduction responded with non-OK status", { status: response.status }, { module: "hygieneCatalogData" });
-		}
+		clientLogger.warn("Warehouse deduction responded with non-OK status", { status: response.status }, { module: "hygieneCatalogData" });
+		showToast(`Не удалось списать комплект профгигиены со склада (${response.status})`, "error", 3500);
+		return false;
 	} catch (err) {
 		clientLogger.warn("Warehouse deduction network failure", err, { module: "hygieneCatalogData" });
-		// Офлайн-автономия врача: при сбое сети приём не блокируется
+		showToast("Сетевая ошибка при списании расходников гигиены", "error", 3500);
+		return false;
 	}
-	showToast("Склад: расходники гигиены учтены в карте приёма", "info", 2500);
-	return true;
 }
 
 export function dispatchHygieneInvoiceAndServices(protocol: CleaningProtocol): void {

@@ -22,13 +22,11 @@ import {
 } from '../auditTrailEngine';
 import { mapRawToAuditEntryParams } from './auditUtils';
 import type { StaffActionAuditEntry } from '@dental/shared';
+import { isPlainRecord, unwrapApiEnvelope } from '../../../lib/apiResponseHandler';
 import { denteClinicalReadHeaders } from '../../../lib/denteRequestHeaders';
 import clientLogger from '../../../services/logging/clientLogger';
 import { DentePrintEngine } from '../../print/DentePrintEngine';
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import { copyToClinicClipboard } from '../../ui/CopyableValue';
 
 function extractLogsArray(raw: unknown): Array<Record<string, unknown>> {
 	if (!isPlainRecord(raw)) return [];
@@ -139,13 +137,30 @@ export function useAuditTrailHubModalController({
 				]);
 
 				const rawEvents: Array<Record<string, unknown>> = [];
+				let anyFailed = false;
+				let anySucceeded = false;
 				if (logsRes.status === 'fulfilled' && logsRes.value.ok) {
-					const raw: unknown = await logsRes.value.json();
+					const raw: unknown = unwrapApiEnvelope(await logsRes.value.json());
 					rawEvents.push(...extractLogsArray(raw));
+					anySucceeded = true;
+				} else {
+					anyFailed = true;
+					clientLogger.warn('Ошибка загрузки журнала системного аудита', {
+						status: logsRes.status === 'fulfilled' ? logsRes.value.status : 'network_error',
+					}, { module: 'useAuditTrailHubModalController' });
 				}
 				if (medRes.status === 'fulfilled' && medRes.value.ok) {
-					const raw: unknown = await medRes.value.json();
+					const raw: unknown = unwrapApiEnvelope(await medRes.value.json());
 					rawEvents.push(...extractLogsArray(raw));
+					anySucceeded = true;
+				} else {
+					anyFailed = true;
+					clientLogger.warn('Ошибка загрузки журнала доступа к медкартам', {
+						status: medRes.status === 'fulfilled' ? medRes.value.status : 'network_error',
+					}, { module: 'useAuditTrailHubModalController' });
+				}
+				if (isMounted && anyFailed && !anySucceeded) {
+					showToast('Не удалось загрузить журнал аудита — повторите попытку');
 				}
 
 				// Also include offline buffer from clientLogger
@@ -249,22 +264,17 @@ export function useAuditTrailHubModalController({
 	}, [entries, anomalies]);
 
 	const handleCopyHash = useCallback((hash: string): void => {
-		if (typeof navigator === 'undefined' || !navigator.clipboard) {
-			showToast('Буфер обмена недоступен');
-			return;
-		}
-		navigator.clipboard
-			.writeText(hash)
-			.then(() => {
+		void copyToClinicClipboard(hash).then((ok) => {
+			if (ok) {
 				setCopiedHash(hash);
 				showToast('Хэш SHA-256 скопирован в буфер!');
-			})
-			.catch((err) => {
-				clientLogger.warn('Не удалось скопировать хэш SHA-256', err, {
+			} else {
+				clientLogger.warn('Не удалось скопировать хэш SHA-256', undefined, {
 					module: 'useAuditTrailHubModalController',
 				});
 				showToast('Не удалось скопировать хэш в буфер');
-			});
+			}
+		});
 	}, [showToast]);
 
 	const handleExportJson = useCallback((): void => {

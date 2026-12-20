@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { DenteButton } from "../../ui/index.js";
 
@@ -12,14 +13,20 @@ export interface SanPinJournalBatchButtonsProps {
 	readonly isAutofilling: boolean;
 	readonly onQuickBatchNorm?: ((batchSize: number, regime: "134" | "121", cycleName?: string) => void) | undefined;
 	readonly onQuickPsoNorm?: (() => void) | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 export function SanPinJournalBatchButtons({
 	isAutofilling,
 	onQuickBatchNorm,
 	onQuickPsoNorm,
+	clinicTimezone,
+	referenceDate,
 }: SanPinJournalBatchButtonsProps) {
-	const currentHour = new Date().getHours();
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const currentHour = getClinicWallClockParts(referenceDate ?? new Date(), resolvedTz).hour;
 	const defaultCycle = currentHour < 12 ? "Утренний цикл" : currentHour < 17 ? "Дневной цикл" : "Вечерний цикл";
 
 	return (

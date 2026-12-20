@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { BactericidalEquipment, BactericidalLogEntry } from "@dental/shared";
+import { showToast } from "../../GlobalToast";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { executePreShift30Min } from "../bactericidalShiftHelpers";
@@ -27,19 +29,30 @@ export function useBactericidalState() {
 				fetch("/api/registers/bactericidal/logs", { headers }),
 			]);
 			if (equipRes.ok) {
-				const equipData = (await equipRes.json()) as BactericidalEquipment[];
-				setEquipments(Array.isArray(equipData) ? equipData : []);
+				const equipData = unwrapApiEnvelope(await equipRes.json());
+				setEquipments(
+					Array.isArray(equipData)
+						? equipData.filter((item): item is BactericidalEquipment => isPlainRecord(item))
+						: [],
+				);
 			} else {
 				clientLogger.warn("Failed to load bactericidal equipments", { status: equipRes.status });
+				showToast("Не удалось загрузить список бактерицидных приборов — повторите попытку", "error");
 			}
 			if (logRes.ok) {
-				const logData = (await logRes.json()) as BactericidalLogItem[];
-				setLogs(Array.isArray(logData) ? logData : []);
+				const logData = unwrapApiEnvelope(await logRes.json());
+				setLogs(
+					Array.isArray(logData)
+						? logData.filter((item): item is BactericidalLogItem => isPlainRecord(item))
+						: [],
+				);
 			} else {
 				clientLogger.warn("Failed to load bactericidal logs", { status: logRes.status });
+				showToast("Не удалось загрузить журнал бактерицидной обработки — повторите попытку", "error");
 			}
 		} catch (err) {
 			clientLogger.error("Failed to load bactericidal data", err);
+			showToast("Не удалось загрузить данные журнала — повторите попытку", "error");
 		} finally {
 			setLoading(false);
 		}

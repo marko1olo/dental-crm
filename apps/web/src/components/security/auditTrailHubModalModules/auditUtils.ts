@@ -1,3 +1,4 @@
+import { isPlainRecord } from '../../../utils/typeGuards';
 import type {
 	AuditEventType,
 	AuditEventCategory,
@@ -29,8 +30,8 @@ function normalizeAuditEntityType(val: unknown): AuditEntityType {
 function normalizeAuditPayloadValue(val: unknown): AuditPayload['oldValue'] {
 	if (val === null || val === undefined) return undefined;
 	if (typeof val === 'string' || typeof val === 'number') return val;
-	if (typeof val === 'object' && !Array.isArray(val)) {
-		return val as Record<string, unknown>;
+	if (isPlainRecord(val)) {
+		return val;
 	}
 	return String(val);
 }
@@ -75,7 +76,11 @@ export function mapRawToAuditEntryParams(raw: Record<string, unknown>): CreateAu
 		actionDesc = 'Авторизация в системе';
 	}
 
-	const details = (raw.details || raw.meta || {}) as Record<string, unknown>;
+	const details: Record<string, unknown> = isPlainRecord(raw.details)
+		? raw.details
+		: isPlainRecord(raw.meta)
+			? raw.meta
+			: {};
 
 	return {
 		id: typeof raw.id === 'string' ? raw.id : undefined,

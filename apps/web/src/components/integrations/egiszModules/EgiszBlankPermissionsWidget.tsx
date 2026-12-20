@@ -1,6 +1,8 @@
 import { AlertTriangle, FileText, History, Info, RefreshCcw, ShieldCheck, ShieldOff } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { auth } from "../../../AppConstants";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import { classifyFailedHttpStatus, type EgiszEndpointOutcome, resolveEgiszCatalogState } from "../egiszAvailability";
@@ -25,12 +27,14 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 				signal: effectiveSignal,
 			});
 			if (!res.ok) {
+				clientLogger.warn("[EgiszBlankPermissionsWidget] Failed to load blank permissions", { status: res.status });
 				setOutcome(classifyFailedHttpStatus(res.status));
 				return;
 			}
-			setOutcome(readBlankPermissions(await res.json()));
-		} catch {
+			setOutcome(readBlankPermissions(unwrapApiEnvelope(await res.json())));
+		} catch (err: unknown) {
 			if (signal?.aborted) return;
+			clientLogger.warn("[EgiszBlankPermissionsWidget] Network error loading blank permissions", err);
 			setOutcome({ kind: "network" });
 		}
 	}, []);
@@ -52,22 +56,44 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 					body: JSON.stringify(patch),
 				});
 				if (!res.ok) {
+					clientLogger.warn("[EgiszBlankPermissionsWidget] Failed to save blank permission", {
+						id: item.id,
+						status: res.status,
+					});
 					showToast("Не удалось сохранить правило выгрузки бланка ЕГИСЗ", "error");
 					return;
 				}
-				const updated = (await res.json()) as EgiszPermissionItem;
-				const cleaned = cleanBlankLabel(updated.formCode ?? item.formCode, updated.fieldName ?? item.fieldName);
+				const rawUpdated: unknown = unwrapApiEnvelope(await res.json());
+				if (!isPlainRecord(rawUpdated)) {
+					clientLogger.warn("[EgiszBlankPermissionsWidget] Unexpected non-object PATCH response", { id: item.id });
+					showToast("Сервер вернул неожиданный ответ при сохранении правила ЕГИСЗ", "error");
+					return;
+				}
+				const nextFormCode = typeof rawUpdated.formCode === "string" ? rawUpdated.formCode : item.formCode;
+				const nextFieldName = typeof rawUpdated.fieldName === "string" ? rawUpdated.fieldName : item.fieldName;
+				const nextExportAllowed = typeof rawUpdated.isExportAllowed === "boolean" ? rawUpdated.isExportAllowed : item.isExportAllowed;
+				const nextOptOut = typeof rawUpdated.patientOptOutRespect === "boolean" ? rawUpdated.patientOptOutRespect : item.patientOptOutRespect;
+				const cleaned = cleanBlankLabel(nextFormCode, nextFieldName);
 				setOutcome((prev) => {
 					if (!prev || prev.kind !== "ok") return prev;
 					return {
 						kind: "ok",
 						data: prev.data.map((r) =>
-							r.id === item.id ? { ...r, ...updated, formCode: cleaned.title, fieldName: cleaned.subtitle } : r,
+							r.id === item.id
+								? {
+										...r,
+										formCode: cleaned.title,
+										fieldName: cleaned.subtitle,
+										isExportAllowed: nextExportAllowed,
+										patientOptOutRespect: nextOptOut,
+									}
+								: r,
 						),
 					};
 				});
 				showToast(`Правило для «${item.formCode}» сохранено в базе данных`, "success");
-			} catch {
+			} catch (err: unknown) {
+				clientLogger.warn("[EgiszBlankPermissionsWidget] Network error saving blank permission", err);
 				showToast("Сетевая ошибка при сохранении правила ЕГИСЗ", "error");
 			} finally {
 				setUpdatingId(null);

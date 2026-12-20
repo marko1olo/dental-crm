@@ -1,5 +1,7 @@
 import { generateUuidV7, type BactericidalEquipment } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { executePreShift30Min, executeShiftAutopilot } from "../bactericidalShiftHelpers";
@@ -34,18 +36,20 @@ export async function openMorningShiftAction({
 			headers,
 			body: JSON.stringify({
 				equipmentId: targetId,
-				date: new Date().toISOString().slice(0, 10),
+				date: formatDateIsoInTimeZone(new Date(), DEFAULT_CLINIC_TIMEZONE),
 			}),
 		});
 
 		if (res.ok) {
-			const data = await res.json();
-			showToast(
-				data.message || "Утренняя смена открыта: бактерицидная обработка 30 мин + норма зафиксированы!",
-				"success",
-			);
+			const data = unwrapApiEnvelope(await res.json());
+			const msg =
+				isPlainRecord(data) && typeof data.message === "string" && data.message.trim()
+					? data.message
+					: "Утренняя смена открыта: бактерицидная обработка 30 мин + норма зафиксированы!";
+			showToast(msg, "success");
 			await onRefresh();
 		} else {
+			clientLogger.warn("open-morning-shift returned non-OK status, using fallback", { status: res.status });
 			await executePreShift30Min(targetId, currentEquips, onRefresh);
 		}
 	} catch (err) {
@@ -84,19 +88,21 @@ export async function closeEveningShiftAction({
 			headers,
 			body: JSON.stringify({
 				equipmentId: targetId,
-				date: new Date().toISOString().slice(0, 10),
+				date: formatDateIsoInTimeZone(new Date(), DEFAULT_CLINIC_TIMEZONE),
 				shiftHours: 6,
 			}),
 		});
 
 		if (res.ok) {
-			const data = await res.json();
-			showToast(
-				data.message || "Вечерняя смена закрыта: финальная дезинфекция и наработка ламп зафиксированы!",
-				"success",
-			);
+			const data = unwrapApiEnvelope(await res.json());
+			const msg =
+				isPlainRecord(data) && typeof data.message === "string" && data.message.trim()
+					? data.message
+					: "Вечерняя смена закрыта: финальная дезинфекция и наработка ламп зафиксированы!";
+			showToast(msg, "success");
 			await onRefresh();
 		} else {
+			clientLogger.warn("close-evening-shift returned non-OK status, using fallback", { status: res.status });
 			await executeShiftAutopilot(6, currentEquips, onRefresh);
 		}
 	} catch (err) {

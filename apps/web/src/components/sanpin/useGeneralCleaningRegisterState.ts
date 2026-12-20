@@ -1,5 +1,7 @@
 import type { GeneralCleaningLog } from "@dental/shared";
 import { useEffect, useMemo, useState } from "react";
+import { showToast } from "../GlobalToast.js";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
@@ -25,13 +27,20 @@ export function useGeneralCleaningRegisterState() {
 				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
-				const data = await res.json();
-				setLogs(data);
+				const data = unwrapApiEnvelope(await res.json());
+				if (Array.isArray(data)) {
+					setLogs(data.filter((item): item is GeneralCleaningLog => isPlainRecord(item)));
+				} else {
+					clientLogger.warn("Unexpected non-array cleaning logs payload");
+					setLogs([]);
+				}
 			} else {
 				clientLogger.warn("Failed to load cleaning logs", { status: res.status });
+				showToast("Не удалось загрузить журнал генеральных уборок — повторите попытку", "error");
 			}
 		} catch (err) {
 			clientLogger.error("Failed to load cleaning logs", err);
+			showToast("Не удалось загрузить журнал генеральных уборок — повторите попытку", "error");
 		} finally {
 			setLoading(false);
 		}

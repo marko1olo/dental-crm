@@ -1,4 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { SanpinRegisterTab } from "../sanpinNavigationConfig";
@@ -11,7 +17,7 @@ import type {
 } from "../sanpinConsolidatedExportHelpers";
 
 function isSanpinRegisterSummary(val: unknown): val is SanpinRegisterSummary {
-	return typeof val === "object" && val !== null;
+	return isPlainRecord(val);
 }
 
 export function useSanpinRegistersLogic(
@@ -35,13 +41,19 @@ export function useSanpinRegistersLogic(
 			const headers = auth ? auth.denteClinicalReadHeaders() : { "Content-Type": "application/json" };
 			const res = await fetch("/api/registers/summary", { headers });
 			if (res.ok) {
-				const data: unknown = await res.json();
+				const data: unknown = unwrapApiEnvelope(await res.json());
 				if (isSanpinRegisterSummary(data)) {
 					setSummary(data);
+				} else {
+					clientLogger.warn("Unexpected non-object SanPiN summary payload");
 				}
+			} else {
+				clientLogger.warn("Failed to load SanPiN summary", { status: res.status });
+				showToast("Не удалось загрузить сводку журналов — повторите попытку", "error");
 			}
 		} catch (err) {
 			clientLogger.error("Failed to load SanPiN summary", err);
+			showToast("Не удалось загрузить сводку журналов — повторите попытку", "error");
 		}
 	}, [auth]);
 
@@ -75,7 +87,7 @@ export function useSanpinRegistersLogic(
 			setAutoFilling(true);
 			const operatorName = appLogic?.activeDoctor?.fullName || "Медсестра ЦСО / Врач";
 			const headNurseName = appLogic?.clinic?.legalEntityName || "Ответственный по СанПиН";
-			const todayIso = new Date().toISOString().slice(0, 10);
+			const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 			const bundle = generateSanpinShiftAutopilotBundle({
 				date: todayIso, operatorFullName: operatorName, headNurseFullName: headNurseName,
 			});
@@ -86,6 +98,7 @@ export function useSanpinRegistersLogic(
 				method: "POST", headers, body: JSON.stringify(bundle),
 			});
 			if (!res.ok) {
+				clientLogger.warn("Failed to autofill shift registers", { status: res.status });
 				showToast("Сервер отклонил авто-заполнение смены", "error");
 				return;
 			}
@@ -105,18 +118,19 @@ export function useSanpinRegistersLogic(
 		if (period === "day") return handleAutofillShift();
 		try {
 			setAutoFilling(true);
-			const now = new Date();
+			const { year, month } = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
 			const headers = auth && auth.denteClinicalMutationHeaders
 				? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
 				: { "Content-Type": "application/json" };
 			const res = await fetch("/api/registers/autofill-month", {
 				method: "POST", headers, body: JSON.stringify({
-					year: now.getFullYear(), month: now.getMonth() + 1,
+					year, month,
 					operatorFullName: appLogic?.activeDoctor?.fullName || "Медсестра ЦСО",
 					headNurseFullName: appLogic?.clinic?.legalEntityName || "Ответственный",
 				}),
 			});
 			if (!res.ok) {
+				clientLogger.warn("Failed to autofill period registers", { status: res.status });
 				showToast("Сервер отклонил авто-заполнение журналов за период", "error");
 				return;
 			}

@@ -10,7 +10,7 @@ export function generateRetroactiveDossierPrintHtml(
 	meta: DossierPrintMeta = {},
 ): string {
 	const clinicName = meta.clinicName || "ООО «Стоматологическая клиника ДЕНТЕ»";
-	const clinicAddress = meta.clinicAddress || "г. Москва, ул. Клиническая, д. 24, стр. 1";
+	const clinicAddress = meta.clinicAddress?.trim() || "";
 	const chiefDoctor = meta.chiefDoctorName || "Главный врач";
 	const headNurse = meta.headNurseName || days[0]?.nurseFullName || "Главная медсестра";
 	const periodLabel = meta.periodLabelRu || "За отчетный период";
@@ -28,7 +28,7 @@ export function generateRetroactiveDossierPrintHtml(
 	<div class="cover-page page-break">
 		<div>
 			<div class="cover-header">${clinicName}</div>
-			<div style="font-size: 9pt; color: #64748b; margin-top: 2px;">${clinicAddress}</div>
+			${clinicAddress ? `<div style="font-size: 9pt; color: #64748b; margin-top: 2px;">${clinicAddress}</div>` : ""}
 			<div class="cover-title">СВОДНОЕ ДОСЬЕ ПРОИЗВОДСТВЕННОГО КОНТРОЛЯ И РЕЕСТРЫ САНПИН</div>
 			<div class="cover-subtitle">Соответствие СанПиН 3.3686-21, СанПиН 2.1.3684-21, Р 3.5.1904-04 и Приказу Минздравсоцразвития № 706н</div>
 			<div style="font-size: 11pt; margin-top: 8px; font-weight: 600; color: #1e293b;">Отчетный период: ${periodLabel} (Всего смен: ${stats.workingDaysCount})</div>

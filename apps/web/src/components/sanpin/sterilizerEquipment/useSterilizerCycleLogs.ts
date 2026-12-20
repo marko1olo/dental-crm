@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -43,10 +49,10 @@ export function useSterilizerCycleLogs(equipmentId?: string | null, equipmentNam
 			setLoading(true);
 			const res = await fetch("/api/sanpin/sterilization", { headers: getSterilizerHeaders() });
 			if (res.ok) {
-				const data = (await res.json()) as unknown;
+				const data: unknown = unwrapApiEnvelope(await res.json());
 				if (Array.isArray(data)) {
 					const cycleItems = data.filter(
-						(item): item is RawSterilizationCycleItem => typeof item === "object" && item !== null,
+						(item): item is RawSterilizationCycleItem => isPlainRecord(item),
 					);
 					const matched: SterilizerCycleLogItem[] = cycleItems
 						.filter((item) => !equipmentId || item.autoclaveId === equipmentId || (item.deviceName && item.deviceName.includes(equipmentName || "")))
@@ -69,9 +75,15 @@ export function useSterilizerCycleLogs(equipmentId?: string | null, equipmentNam
 					setLogs(matched);
 					return;
 				}
+				clientLogger.warn("Unexpected non-array sterilizer cycles payload");
+				showToast("Не удалось разобрать данные циклов автоклава — повторите попытку", "error");
+			} else {
+				clientLogger.warn("Failed to fetch sterilizer cycles", { status: res.status });
+				showToast("Не удалось загрузить журнал циклов автоклава — повторите попытку", "error");
 			}
 		} catch (err) {
 			clientLogger.warn("Failed to fetch sterilizer cycles", err);
+			showToast("Не удалось загрузить журнал циклов автоклава — повторите попытку", "error");
 		} finally {
 			setLoading(false);
 		}
@@ -82,7 +94,7 @@ export function useSterilizerCycleLogs(equipmentId?: string | null, equipmentNam
 	const handleQuickLogCycle = async () => {
 		try {
 			setLoggingCycle(true);
-			const todayDateStr = new Date().toISOString().slice(0, 10);
+			const todayDateStr = formatDateIsoInTimeZone(new Date(), DEFAULT_CLINIC_TIMEZONE);
 			const payload = {
 				deviceName: equipmentName || "Автоклав паровой (B-класс)", autoclaveId: equipmentId || undefined,
 				cycleNumber: logs.length + 1, temperatureCelsius: 134, pressureBar: 2.1, durationMin: 5,
@@ -97,17 +109,23 @@ export function useSterilizerCycleLogs(equipmentId?: string | null, equipmentNam
 				await fetchCycles();
 				if (onCycleLogged) onCycleLogged();
 			} else {
-				const fallbackItem: SterilizerCycleLogItem = {
-					id: `quick-${Date.now()}`, cycleNumber: logs.length + 1,
-					timestamp: new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
-					regimeName: "134°C / 2.1 бар / 5 мин", tempC: 134, pressureBar: 2.1, exposureMin: 5,
-					indicatorResult: "КТ-1..КТ-5: 5/5 Норма (5 класс)", testType: "class_5_integrator", packsCount: 14,
-					operatorName: "Медсестра ЦСО", status: "sterile_passed",
-				};
-				setLogs([fallbackItem, ...logs]);
-				showToast("Цикл 134°C зафиксирован в журнале автоклавирования", "success");
+				let message = "Не удалось зарегистрировать цикл автоклава на сервере";
+				try {
+					const rawErr: unknown = await res.json();
+					const errObj = unwrapApiEnvelope(rawErr);
+					const fallbackMsg =
+						isPlainRecord(errObj) && typeof errObj.message === "string" && errObj.message.trim()
+							? errObj.message.trim()
+							: message;
+					message = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
+				} catch (parseErr) {
+					clientLogger.warn("Failed to parse sterilizer cycle error response", parseErr);
+				}
+				clientLogger.warn("Quick log sterilizer cycle rejected", { status: res.status });
+				showToast(message, "error");
 			}
 		} catch (e) {
+			clientLogger.warn("Quick log sterilizer cycle network error", e);
 			showToast("Сетевая ошибка при регистрации цикла", "error");
 		} finally {
 			setLoggingCycle(false);

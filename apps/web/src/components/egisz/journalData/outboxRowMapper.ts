@@ -2,6 +2,7 @@
  * outboxRowMapper.ts — Normalizes backend outbox row into RemdDocumentRecord
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type {
 	EgiszClinicInfo,
@@ -279,9 +280,15 @@ export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown)
 		status = "error";
 	}
 
+	const tzCandidate = (readStr(clinicObj, "clinicTimezone") || readStr(clinicObj, "timezone") || readStr(rawClinic, "timezone")).trim();
+	const clinicTimezone = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
 	const createdAt = String(item.createdAt || new Date().toISOString());
 	const updatedAt = String(item.updatedAt || createdAt);
-	const encounterDate = String(item.encounterDate || createdAt.slice(0, 10));
+	const parsedCreatedAt = new Date(createdAt);
+	const fallbackEncounterDate = Number.isNaN(parsedCreatedAt.getTime())
+		? ""
+		: formatDateIsoInTimeZone(parsedCreatedAt, clinicTimezone);
+	const encounterDate = String(item.encounterDate || fallbackEncounterDate);
 
 	let validationError: RemdValidationError | undefined = parseValidationError(item.validationError, updatedAt);
 	if (!validationError && (item.lastErrorMessage || item.lastErrorClass || status === "error" || status === "rejected_by_egisz")) {

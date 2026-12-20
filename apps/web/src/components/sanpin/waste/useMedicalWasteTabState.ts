@@ -1,5 +1,7 @@
 import type { MedicalWasteLog } from "@dental/shared";
 import { useEffect, useMemo, useState } from "react";
+import { showToast } from "../../GlobalToast";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { WasteSummaryStats } from "./MedicalWasteKpiGrid";
@@ -21,13 +23,20 @@ export function useMedicalWasteTabState() {
 				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
-				const data = await res.json();
-				setLogs(data);
+				const data = unwrapApiEnvelope(await res.json());
+				if (Array.isArray(data)) {
+					setLogs(data.filter((item): item is MedicalWasteLog => isPlainRecord(item)));
+				} else {
+					clientLogger.warn("Unexpected non-array waste logs payload");
+					setLogs([]);
+				}
 			} else {
 				clientLogger.warn("Failed to load waste logs", { status: res.status });
+				showToast("Не удалось загрузить журнал медицинских отходов — повторите попытку", "error");
 			}
 		} catch (err) {
 			clientLogger.error("Failed to load waste logs", err);
+			showToast("Не удалось загрузить журнал медицинских отходов — повторите попытку", "error");
 		} finally {
 			setLoading(false);
 		}

@@ -1,6 +1,11 @@
 import { generateUuidV7, type GeneralCleaningLog } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useMemo, useState } from "react";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
@@ -56,8 +61,8 @@ export function useGeneralCleaningScheduleState(
 			if (res.ok) {
 				let count = 20;
 				try {
-					const data = (await res.json()) as { count?: number };
-					if (typeof data.count === "number" && data.count > 0) count = data.count;
+					const data = unwrapApiEnvelope(await res.json());
+					if (isPlainRecord(data) && typeof data.count === "number" && data.count > 0) count = data.count;
 				} catch (parseErr) {
 					clientLogger.debug("cleaning autopilot-month response parse failed", parseErr);
 				}
@@ -66,11 +71,17 @@ export function useGeneralCleaningScheduleState(
 			} else {
 				let message = "Ошибка при генерации графика уборок";
 				try {
-					const err = (await res.json()) as { message?: string };
-					if (err.message) message = err.message;
+					const rawErr: unknown = await res.json();
+					const errObj = unwrapApiEnvelope(rawErr);
+					const fallbackMsg =
+						isPlainRecord(errObj) && typeof errObj.message === "string" && errObj.message.trim()
+							? errObj.message.trim()
+							: message;
+					message = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
 				} catch (parseErr) {
 					clientLogger.debug("cleaning autopilot-month error parse failed", parseErr);
 				}
+				clientLogger.warn("handleGenerateMonthlySchedule rejected", { status: res.status });
 				showToast(message, "error");
 			}
 		} catch (err) {

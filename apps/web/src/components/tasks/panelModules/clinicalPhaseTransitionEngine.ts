@@ -1,6 +1,11 @@
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
-import type { ClinicalPhaseCode, ClinicalTask } from "../clinicalTasksTypes";
+import type { ClinicalPhaseCode } from "../clinicalTasksTypes";
 
 export function getLoadFailureMessage(status: number, serverMessage: string | null): string {
 	if (serverMessage && /[а-яё]/i.test(serverMessage)) return serverMessage;
@@ -64,21 +69,29 @@ export async function submitPhaseCompletion(params: CompletePhaseParams): Promis
 		};
 	}
 
-	let payload: (ClinicalTask & { message?: string }) | { message?: string } | null = null;
+	let rawPayload: unknown = null;
 	try {
-		payload = (await response.json()) as (ClinicalTask & { message?: string }) | { message?: string } | null;
+		rawPayload = await response.json();
 	} catch (err) {
 		logger.error("[Dente phase-completion]", err);
 	}
 
 	if (!response.ok) {
-		const message = payload && typeof payload === "object" && typeof payload.message === "string" ? payload.message : null;
-		return { ok: false, status: response.status, errorMessage: getActionFailureMessage(response.status, message) };
+		const fallbackMsg =
+			isPlainRecord(rawPayload) && typeof rawPayload.message === "string" ? rawPayload.message : null;
+		const resolved =
+			rawPayload !== null
+				? extractErrorMessageFromPayload(rawPayload, fallbackMsg ?? "", response.status)
+				: fallbackMsg;
+		const candidateMessage = resolved && resolved !== ` (HTTP ${response.status})` ? resolved : fallbackMsg;
+		return { ok: false, status: response.status, errorMessage: getActionFailureMessage(response.status, candidateMessage) };
 	}
 
-	const createdTitle = payload && typeof payload === "object" && "title" in payload && typeof payload.title === "string"
-		? payload.title
-		: "задача передачи";
+	const payload = unwrapApiEnvelope(rawPayload);
+	const createdTitle =
+		isPlainRecord(payload) && typeof payload.title === "string" && payload.title.trim()
+			? payload.title
+			: "задача передачи";
 
 	return { ok: true, status: response.status, createdTitle };
 }

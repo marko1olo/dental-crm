@@ -20,6 +20,7 @@ import {
 	printHygieneHomeCareMemo,
 } from "./hygieneCatalogData";
 import { showToast } from "../GlobalToast";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { HygieneStudioOhisSection } from "./HygieneStudioOhisSection";
 import { HygieneStudioProtocolSection } from "./HygieneStudioProtocolSection";
@@ -61,14 +62,18 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				const res = await fetch(`/api/patients/${encodeURIComponent(targetPatientId)}/hygiene-indices/latest`, {
 					headers: getDenteAuthHeaders(),
 				});
-				if (!res.ok) return;
-				const json: unknown = await res.json();
-				const latest =
-					typeof json === "object" && json !== null && "latest" in json
-						? (json as { latest?: { ohi_s?: unknown } }).latest
-						: undefined;
-				if (!isCancelled && latest && typeof latest.ohi_s === "number") {
-					setDynamicPreviousOhiS(latest as { ohi_s: number; date?: string });
+				if (!res.ok) {
+					clientLogger.warn("Failed to load latest hygiene indices", { status: res.status }, { module: "HygieneStudioModal" });
+					return;
+				}
+				const json: unknown = unwrapApiEnvelope(await res.json());
+				const latestRaw = isPlainRecord(json) && "latest" in json ? json.latest : json;
+				if (!isCancelled && isPlainRecord(latestRaw) && typeof latestRaw.ohi_s === "number") {
+					const parsedLatest: { ohi_s: number; date?: string } = {
+						ohi_s: latestRaw.ohi_s,
+						...(typeof latestRaw.date === "string" ? { date: latestRaw.date } : {}),
+					};
+					setDynamicPreviousOhiS(parsedLatest);
 				}
 			} catch (err) {
 				clientLogger.warn("Failed to load latest hygiene indices", err, { module: "HygieneStudioModal" });
@@ -190,10 +195,10 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 					});
 					if (!res.ok) {
 						clientLogger.warn("Failed to persist hygiene indices on server", { status: res.status, statusText: res.statusText }, { module: "HygieneStudioModal" });
-						showToast("Индексы гигиены зафиксированы в карте приёма (ошибка сохранения на сервере: " + res.status + ")", "error", 4000);
-					} else {
-						commitIdempotencyKeyRef.current = null;
+						showToast(`Не удалось сохранить индексы гигиены на сервере (${res.status}). Повторите попытку.`, "error", 4000);
+						return;
 					}
+					commitIdempotencyKeyRef.current = null;
 				} catch (netErr) {
 					clientLogger.warn("Network/offline persistence fallback", netErr, { module: "HygieneStudioModal" });
 					showToast("Индексы гигиены зафиксированы в локальной карте приёма", "info", 3000);

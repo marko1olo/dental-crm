@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	getLastActivePatient,
 	saveLastActivePatient,
 	type LastActivePatientData,
 	type RecentPatientItem,
 } from "./recentPatientStorage";
+
+function isRecentPatientItem(value: unknown): value is RecentPatientItem {
+	return (
+		isPlainRecord(value) &&
+		(typeof value.patientId === "string" || typeof value.id === "string")
+	);
+}
 
 export function useRecentPatients() {
 	const context = useAppLogicContext();
@@ -31,13 +40,14 @@ export function useRecentPatients() {
 		})
 			.then(async (response) => {
 				if (!response.ok) {
+					clientLogger.warn("[useRecentPatients] Recent patients request failed", { status: response.status });
 					throw new Error(`История карточек: ответ ${response.status}`);
 				}
-				return response.json();
+				return unwrapApiEnvelope(await response.json());
 			})
-			.then((data) => {
+			.then((data: unknown) => {
 				if (!active) return;
-				const list = Array.isArray(data) ? data : [];
+				const list = Array.isArray(data) ? data.filter(isRecentPatientItem) : [];
 				setPatients(list);
 				if (list.length > 0 && list[0]) {
 					const first = list[0];
@@ -55,7 +65,8 @@ export function useRecentPatients() {
 				setFailed(false);
 				setLoading(false);
 			})
-			.catch(() => {
+			.catch((err: unknown) => {
+				clientLogger.warn("[useRecentPatients] Failed to load recent patients", err);
 				if (!active) return;
 				setFailed(true);
 				setLoading(false);

@@ -1,4 +1,9 @@
 import { generateUuidV7, type CreateMedicalWasteLogDto } from "@dental/shared";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
@@ -19,11 +24,17 @@ export async function submitMedicalWasteEntry(payload: CreateMedicalWasteLogDto)
 		}
 		let errorMessage = "Ошибка при сохранении";
 		try {
-			const err = (await res.json()) as { message?: string };
-			if (err.message) errorMessage = err.message;
+			const rawErr: unknown = await res.json();
+			const errObj = unwrapApiEnvelope(rawErr);
+			const fallbackMsg =
+				isPlainRecord(errObj) && typeof errObj.message === "string" && errObj.message.trim()
+					? errObj.message.trim()
+					: errorMessage;
+			errorMessage = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
 		} catch (parseErr) {
 			clientLogger.debug("submitMedicalWasteEntry error parse failed", parseErr);
 		}
+		clientLogger.warn("submitMedicalWasteEntry rejected", { status: res.status });
 		showToast(errorMessage, "error");
 		return false;
 	} catch (err) {
