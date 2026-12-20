@@ -51,6 +51,7 @@ export interface ExecuteCopyConfirmationFlowParams {
   durationMinutes: number;
   dashboard?: Dashboard | null | undefined;
   initialSlot?: QuickBookingSlotInfo | null | undefined;
+  copyFn?: ((text: string) => Promise<boolean>) | undefined;
 }
 
 export function formatBookingConfirmationText({
@@ -98,8 +99,9 @@ export function formatBookingConfirmationText({
 
 export async function copyBookingConfirmationToClipboard(
   text: string,
+  copyFn: (text: string) => Promise<boolean> = copyToClinicClipboard,
 ): Promise<boolean> {
-  const ok = await copyToClinicClipboard(text);
+  const ok = await copyFn(text);
   showToast(
     ok
       ? "Детали записи скопированы в буфер обмена для отправки пациенту"
@@ -142,5 +144,6 @@ export async function executeCopyConfirmationFlow(params: ExecuteCopyConfirmatio
     clinicPhone: dashboard?.clinicSettings?.profile?.phone || "",
     clinicTimezone: dashboard?.clinicSettings?.profile?.timezone,
   });
-  await copyBookingConfirmationToClipboard(text);
+  await copyBookingConfirmationToClipboard(text, params.copyFn);
+  return text;
 }

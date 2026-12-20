@@ -63,6 +63,109 @@ export interface UseQuickBookingPatientSearchOptions {
     | undefined;
 }
 
+export interface ExecuteCreateInlinePatientParams {
+  readonly newPatientFullName: string;
+  readonly newPatientPhone: string;
+  readonly newPatientBirthDate: string;
+  readonly searchQuery: string;
+  readonly dashboard?: Dashboard | null | undefined;
+  readonly setDashboard?: ((next: Dashboard) => void) | undefined;
+  readonly setSelectedPatient: (p: Patient | null) => void;
+  readonly setPatientId: (id: string) => void;
+  readonly setSearchQuery: (q: string) => void;
+  readonly setShowInlineNewPatient: (show: boolean) => void;
+  readonly focusNameInput?: (() => void) | undefined;
+  readonly onQuickCreatePatient?:
+    | ((data: { fullName: string; phone?: string | null }) => Promise<{ id: string; fullName: string; phone?: string | null } | null | void>)
+    | undefined;
+}
+
+export async function executeCreateInlinePatient(
+  params: ExecuteCreateInlinePatientParams,
+): Promise<Patient | null> {
+  const {
+    newPatientFullName, newPatientPhone, newPatientBirthDate, searchQuery,
+    dashboard, setDashboard, setSelectedPatient, setPatientId,
+    setSearchQuery, setShowInlineNewPatient, focusNameInput, onQuickCreatePatient,
+  } = params;
+  const nameCandidate =
+    newPatientFullName.trim() ||
+    (newPatientPhone.trim() ? `Пациент (${newPatientPhone.trim()})` : "") ||
+    searchQuery.trim();
+
+  if (!nameCandidate) {
+    showToast("Укажите имя или телефон нового пациента", "warning");
+    focusNameInput?.();
+    return null;
+  }
+
+  const cleanPhone = newPatientPhone.trim()
+    ? normalizePhoneToNational(newPatientPhone.trim())
+    : null;
+
+  let createdPatient: Patient | null = null;
+  if (typeof onQuickCreatePatient === "function") {
+    try {
+      const customCreated = await onQuickCreatePatient({
+        fullName: nameCandidate,
+        phone: newPatientPhone.trim() || cleanPhone || null,
+      });
+      if (customCreated && customCreated.id) {
+        createdPatient = buildMinimalSchedulePatient({
+          id: customCreated.id,
+          fullName: customCreated.fullName || nameCandidate,
+          phone: customCreated.phone || cleanPhone || newPatientPhone.trim() || null,
+        });
+      }
+    } catch (e) {
+      logger.error("[QuickBookingPatientSearch] onQuickCreatePatient custom handler error:", e);
+    }
+  }
+
+  if (!createdPatient) {
+    try {
+      const result = await quickCreateSchedulePatient({
+        fullName: nameCandidate,
+        phone: cleanPhone || newPatientPhone.trim() || null,
+        birthDate: newPatientBirthDate.trim() || null,
+        allowDuplicate: true,
+      });
+      if (result.patient) {
+        createdPatient = result.patient;
+      } else if (result.wasConflict && result.existingPatientId) {
+        createdPatient = buildMinimalSchedulePatient({
+          id: result.existingPatientId,
+          fullName: nameCandidate,
+          phone: cleanPhone || newPatientPhone.trim() || null,
+          birthDate: newPatientBirthDate.trim() || null,
+        });
+      }
+    } catch (err) {
+      clientLogger.warn("[useQuickBookingPatientSearch] POST /api/patients failed:", err);
+      showToast(
+        err instanceof Error ? err.message : "Ошибка сети при создании пациента",
+        "error",
+      );
+    }
+  }
+
+  if (!createdPatient || !createdPatient.id) {
+    return null;
+  }
+
+  if (typeof setDashboard === "function" && dashboard) {
+    const updatedPatients = [createdPatient, ...(dashboard.patients || [])];
+    setDashboard({ ...dashboard, patients: updatedPatients });
+  }
+
+  setSelectedPatient(createdPatient);
+  setPatientId(createdPatient.id);
+  setSearchQuery(createdPatient.fullName);
+  setShowInlineNewPatient(false);
+  showToast(`Пациент «${createdPatient.fullName}» создан!`, "success");
+  return createdPatient;
+}
+
 export function useQuickBookingPatientSearch({
   dashboard,
   initialSlot,
@@ -242,83 +345,15 @@ export function useQuickBookingPatientSearch({
 
   const handleCreateInlinePatient = async (e: React.FormEvent) => {
     e.preventDefault();
-    const nameCandidate =
-      newPatientFullName.trim() ||
-      (newPatientPhone.trim() ? `Пациент (${newPatientPhone.trim()})` : "") ||
-      searchQuery.trim();
-
-    if (!nameCandidate) {
-      showToast("Укажите имя или телефон нового пациента", "warning");
-      newPatientFullNameInputRef.current?.focus();
-      return;
-    }
-
     setIsCreatingPatient(true);
     try {
-      const cleanPhone = newPatientPhone.trim()
-        ? normalizePhoneToNational(newPatientPhone.trim())
-        : null;
-
-      let createdPatient: Patient | null = null;
-      if (typeof onQuickCreatePatient === "function") {
-        try {
-          const customCreated = await onQuickCreatePatient({
-            fullName: nameCandidate,
-            phone: newPatientPhone.trim() || cleanPhone || null,
-          });
-          if (customCreated && customCreated.id) {
-            createdPatient = buildMinimalSchedulePatient({
-              id: customCreated.id,
-              fullName: customCreated.fullName || nameCandidate,
-              phone: customCreated.phone || cleanPhone || newPatientPhone.trim() || null,
-            });
-          }
-        } catch (e) {
-          logger.error("[QuickBookingPatientSearch] onQuickCreatePatient custom handler error:", e);
-        }
-      }
-
-      if (!createdPatient) {
-        try {
-          const result = await quickCreateSchedulePatient({
-            fullName: nameCandidate,
-            phone: cleanPhone || newPatientPhone.trim() || null,
-            birthDate: newPatientBirthDate.trim() || null,
-            allowDuplicate: true,
-          });
-          if (result.patient) {
-            createdPatient = result.patient;
-          } else if (result.wasConflict && result.existingPatientId) {
-            createdPatient = buildMinimalSchedulePatient({
-              id: result.existingPatientId,
-              fullName: nameCandidate,
-              phone: cleanPhone || newPatientPhone.trim() || null,
-              birthDate: newPatientBirthDate.trim() || null,
-            });
-          }
-        } catch (err) {
-          clientLogger.warn("[useQuickBookingPatientSearch] POST /api/patients failed:", err);
-          showToast(
-            err instanceof Error ? err.message : "Ошибка сети при создании пациента",
-            "error",
-          );
-        }
-      }
-
-      if (!createdPatient || !createdPatient.id) {
-        return;
-      }
-
-      if (typeof setDashboard === "function" && dashboard) {
-        const updatedPatients = [createdPatient, ...(dashboard.patients || [])];
-        setDashboard({ ...dashboard, patients: updatedPatients });
-      }
-
-      setSelectedPatient(createdPatient);
-      setPatientId(createdPatient.id);
-      setSearchQuery(createdPatient.fullName);
-      setShowInlineNewPatient(false);
-      showToast(`Пациент «${createdPatient.fullName}» создан!`, "success");
+      await executeCreateInlinePatient({
+        newPatientFullName, newPatientPhone, newPatientBirthDate, searchQuery,
+        dashboard, setDashboard, setSelectedPatient, setPatientId,
+        setSearchQuery, setShowInlineNewPatient,
+        focusNameInput: () => newPatientFullNameInputRef.current?.focus(),
+        onQuickCreatePatient,
+      });
     } catch (err) {
       logger.error("Failed to create inline patient", err);
       showToast("Не удалось создать пациента", "error");

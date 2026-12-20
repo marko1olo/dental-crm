@@ -4,21 +4,15 @@
  * DENTE Dental CRM — Wave 42 StomX & IDENT Parity: AppointmentModal Active Visit Autonomy
  * SSOT for Mandates 8b, 8zi, 8e (Doctor Autonomy & Unblocked Patient Select).
  *
- * Scope:
- * 1. AppointmentModal: Unblocked Patient Select on Active Visit (Mandate 8e Doctor Autonomy).
- *    - Soft informative warning badge instead of blocking modal/disabled state.
+ * Uses SSR renderToStaticMarkup (Mandate 8wx, 0 createRoot / setupMockDom).
  */
 
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import assert from "node:assert/strict";
-import { describe, it, beforeEach } from "node:test";
+import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
-import {
-	setupMockDom,
-	findNodeByTestId,
-} from "./scheduleMockDomHarness";
 import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
 const mockDashboard: Dashboard = createTestDashboard({
@@ -88,76 +82,120 @@ const mockDashboard: Dashboard = createTestDashboard({
 	activeVisit: null,
 });
 
-describe("Wave 42: AppointmentModal Active Visit Autonomy (Mandate 8e)", () => {
-	const mockDom = setupMockDom();
+function buildAppointmentWithOpenVisit(): Appointment {
+	return createTestAppointment({
+		id: "apt-1",
+		organizationId: "org-1",
+		patientId: "pat-1",
+		doctorUserId: "doc-1",
+		cabinet: "1",
+		startsAt: "2026-09-08T10:00:00.000Z",
+		endsAt: "2026-09-08T11:00:00.000Z",
+		status: "in_treatment",
+		type: "treatment",
+		notes: "Лечение кариеса",
+		createdAt: "2026-09-08T09:00:00.000Z",
+		updatedAt: "2026-09-08T09:00:00.000Z",
+	});
+}
 
-	beforeEach(() => {
-		mockDom.mockDoc.body.children.length = 0;
-		if (typeof localStorage !== "undefined" && typeof localStorage.clear === "function") {
-			localStorage.clear();
-		}
+describe("Wave 42: AppointmentModal Active Visit Autonomy (Mandate 8e)", () => {
+	it("keeps patient selector enabled when hasOpenVisit is true and renders informative warning badge", () => {
+		const appointmentWithOpenVisit = buildAppointmentWithOpenVisit();
+		const dashboardWithActiveVisit: Dashboard = createTestDashboard({
+			...mockDashboard,
+			activeVisit: {
+				id: "visit-1",
+				appointmentId: "apt-1",
+				patientId: "pat-1",
+				doctorId: "doc-1",
+			},
+		});
+
+		const html = renderToStaticMarkup(
+			<QuickBookingDrawer
+				isOpen={true}
+				onClose={() => {}}
+				editingAppointment={appointmentWithOpenVisit}
+				dashboard={dashboardWithActiveVisit}
+				toDateTimeLocalValue={(iso) => (iso ? iso.slice(0, 16) : "")}
+				fromDateTimeLocalValue={(val) => val}
+			/>,
+		);
+
+		const patientBtnMatch = html.match(/<button[^>]*data-testid="select-appointment-patient"[^>]*>/);
+		assert.ok(patientBtnMatch, "Patient select button must render");
+		assert.strictEqual(
+			/\bdisabled(?:=|[\s>])/.test(patientBtnMatch[0]),
+			false,
+			"Patient select must NOT be disabled even when hasOpenVisit is true (Mandate 8e)",
+		);
+
+		assert.ok(
+			html.includes('data-testid="appointment-open-visit-warning"'),
+			"Informative warning badge must be rendered",
+		);
+		assert.match(
+			html,
+			/активный визит.*новую карту/i,
+			"Warning must inform that active visit does not block creating/switching card",
+		);
 	});
 
-	describe("AppointmentModal: Unblocked Patient Select on Active Visit (Mandate 8e)", () => {
-		it("does NOT disable patient selector when hasOpenVisit is true and shows warning badge", async () => {
-			const container = document.createElement("div");
-			const root: Root = createRoot(container);
+	it("omits active visit warning when activeVisit is null or belongs to a different patient/appointment", () => {
+		const appointment = buildAppointmentWithOpenVisit();
 
-			const appointmentWithOpenVisit: Appointment = createTestAppointment({
-				id: "apt-1",
-				organizationId: "org-1",
-				patientId: "pat-1",
-				doctorUserId: "doc-1",
-				cabinet: "1",
-				startsAt: "2026-09-08T10:00:00.000Z",
-				endsAt: "2026-09-08T11:00:00.000Z",
-				status: "in_treatment",
-				type: "treatment",
-				notes: "Лечение кариеса",
-				createdAt: "2026-09-08T09:00:00.000Z",
-				updatedAt: "2026-09-08T09:00:00.000Z",
-			});
+		const noVisitHtml = renderToStaticMarkup(
+			<QuickBookingDrawer
+				isOpen={true}
+				onClose={() => {}}
+				editingAppointment={appointment}
+				dashboard={mockDashboard}
+				toDateTimeLocalValue={(iso) => (iso ? iso.slice(0, 16) : "")}
+				fromDateTimeLocalValue={(val) => val}
+			/>,
+		);
+		assert.strictEqual(
+			noVisitHtml.includes('data-testid="appointment-open-visit-warning"'),
+			false,
+			"Warning badge must NOT appear when activeVisit is null",
+		);
 
-			const mockDashboardWithActiveVisit: Dashboard = createTestDashboard({
-				...mockDashboard,
-				activeVisit: {
-					id: "visit-1",
-					appointmentId: "apt-1",
-					patientId: "pat-1",
-					doctorId: "doc-1",
-				},
-			});
-
-			await act(async () => {
-				root.render(
-					<QuickBookingDrawer
-						isOpen={true}
-						onClose={() => {}}
-						editingAppointment={appointmentWithOpenVisit}
-						dashboard={mockDashboardWithActiveVisit}
-						toDateTimeLocalValue={(iso) => (iso ? iso.slice(0, 16) : "")}
-						fromDateTimeLocalValue={(val) => val}
-					/>,
-				);
-			});
-
-			// Verify patient select is NOT disabled per Mandate 8e
-			const patientSelect = findNodeByTestId(document.body, "select-appointment-patient");
-			assert.ok(patientSelect, "Patient select must exist");
-			assert.equal(
-				Boolean(patientSelect.disabled),
-				false,
-				"Patient select must NOT be disabled even when hasOpenVisit is true (Mandate 8e Doctor Autonomy)",
-			);
-
-			// Verify informative warning banner is displayed instead of blocking error
-			const warningBadge = findNodeByTestId(document.body, "appointment-open-visit-warning");
-			assert.ok(warningBadge, "Informative warning badge must be displayed");
-			assert.match(
-				warningBadge.textContent,
-				/активный визит.*новую карту/i,
-				"Warning should inform that active visit will be moved to new patient card",
-			);
+		const otherPatientDashboard = createTestDashboard({
+			...mockDashboard,
+			activeVisit: {
+				id: "visit-other",
+				appointmentId: "apt-other",
+				patientId: "pat-2",
+				doctorId: "doc-2",
+			},
 		});
+		const otherVisitHtml = renderToStaticMarkup(
+			<QuickBookingDrawer
+				isOpen={true}
+				onClose={() => {}}
+				editingAppointment={appointment}
+				dashboard={otherPatientDashboard}
+				toDateTimeLocalValue={(iso) => (iso ? iso.slice(0, 16) : "")}
+				fromDateTimeLocalValue={(val) => val}
+			/>,
+		);
+		assert.strictEqual(
+			otherVisitHtml.includes('data-testid="appointment-open-visit-warning"'),
+			false,
+			"Warning badge must NOT appear when activeVisit belongs to another patient and appointment",
+		);
+	});
+
+	it("renders empty markup when drawer is closed", () => {
+		const closedHtml = renderToStaticMarkup(
+			<QuickBookingDrawer
+				isOpen={false}
+				onClose={() => {}}
+				editingAppointment={buildAppointmentWithOpenVisit()}
+				dashboard={mockDashboard}
+			/>,
+		);
+		assert.strictEqual(closedHtml, "", "Closed QuickBookingDrawer must render nothing");
 	});
 });

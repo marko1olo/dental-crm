@@ -7,6 +7,48 @@ import type {
 	QuickAddChairModalProps,
 } from "./types";
 
+export function resolveQuickAddChairDefaults(
+	existingChairsCount: number,
+	initialData?: QuickAddChairData | null,
+): { isEditMode: boolean; defaultChairName: string; defaultRoomName: string } {
+	const safeCount = Number.isFinite(existingChairsCount) && existingChairsCount > 0 ? Math.floor(existingChairsCount) : 0;
+	const isEditMode = Boolean(initialData?.id);
+	const defaultChairName = isEditMode
+		? initialData?.name || `Кресло ${safeCount + 1}`
+		: `Кресло ${safeCount + 1}`;
+	const defaultRoomName = isEditMode
+		? initialData?.room || `Кабинет ${safeCount + 1}`
+		: `Кабинет ${safeCount + 1}`;
+	return { isEditMode, defaultChairName, defaultRoomName };
+}
+
+export function buildQuickAddChairPayload(input: {
+	chairName: string;
+	roomNumber: string;
+	defaultChairName: string;
+	defaultRoomName: string;
+	selectedSpecialty: string;
+	selectedColor: string;
+	isActive: boolean;
+	defaultDoctorId: string;
+	branchId: string;
+	initialData?: QuickAddChairData | null | undefined;
+}): { finalName: string; finalRoom: string; payload: QuickAddChairData } {
+	const finalName = input.chairName.trim() || input.defaultChairName;
+	const finalRoom = input.roomNumber.trim() || input.defaultRoomName;
+	const payload: QuickAddChairData = {
+		...(input.initialData?.id ? { id: input.initialData.id } : {}),
+		name: finalName,
+		room: finalRoom,
+		specialization: input.selectedSpecialty,
+		color: input.selectedColor,
+		isActive: input.isActive,
+		defaultDoctorId: input.defaultDoctorId.trim() || null,
+		...(input.branchId ? { branchId: input.branchId } : {}),
+	};
+	return { finalName, finalRoom, payload };
+}
+
 export function useQuickAddChairForm(props: QuickAddChairModalProps) {
 	const {
 		isOpen,
@@ -16,9 +58,10 @@ export function useQuickAddChairForm(props: QuickAddChairModalProps) {
 		initialData,
 		onUpdateChair,
 	} = props;
-	const isEditMode = Boolean(initialData?.id);
-	const defaultChairName = isEditMode ? initialData?.name || `Кресло ${existingChairsCount + 1}` : `Кресло ${existingChairsCount + 1}`;
-	const defaultRoomName = isEditMode ? initialData?.room || `Кабинет ${existingChairsCount + 1}` : `Кабинет ${existingChairsCount + 1}`;
+	const { isEditMode, defaultChairName, defaultRoomName } = resolveQuickAddChairDefaults(
+		existingChairsCount,
+		initialData,
+	);
 
 	const [chairName, setChairName] = useState("");
 	const [roomNumber, setRoomNumber] = useState("");
@@ -67,8 +110,18 @@ export function useQuickAddChairForm(props: QuickAddChairModalProps) {
 	const handleSubmit = async (e?: React.FormEvent) => {
 		if (e) e.preventDefault();
 		if (isSubmitting) return;
-		const finalName = chairName.trim() || defaultChairName;
-		const finalRoom = roomNumber.trim() || defaultRoomName;
+		const { finalName, finalRoom, payload } = buildQuickAddChairPayload({
+			chairName,
+			roomNumber,
+			defaultChairName,
+			defaultRoomName,
+			selectedSpecialty,
+			selectedColor,
+			isActive,
+			defaultDoctorId,
+			branchId,
+			initialData,
+		});
 
 		if (!chairName.trim() && !isEditMode) {
 			showToast(`Название не указано. Создано «${finalName}» (${finalRoom})`, "info", 4000);
@@ -76,16 +129,6 @@ export function useQuickAddChairForm(props: QuickAddChairModalProps) {
 
 		setIsSubmitting(true);
 		try {
-			const payload: QuickAddChairData = {
-				...(initialData?.id ? { id: initialData.id } : {}),
-				name: finalName,
-				room: finalRoom,
-				specialization: selectedSpecialty,
-				color: selectedColor,
-				isActive,
-				defaultDoctorId: defaultDoctorId.trim() || null,
-				...(branchId ? { branchId } : {}),
-			};
 			await submitChairData({ isEditMode, finalName, payload, initialData, onUpdateChair, onAddChair, onClose });
 			setChairName("");
 			setRoomNumber("");

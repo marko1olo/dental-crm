@@ -38,6 +38,16 @@ export { formatEmergencyRelativeNotice };
 export { calculateAllEmergencyDosages };
 export type { EmergencyRelativeNoticeParams, EmergencyRescueModalProps };
 
+export function triggerEmergencyActPrint(
+	printFn?: (() => void) | undefined,
+	notifyToast: (text: string, type: 'info' | 'success' | 'warning' | 'error') => void = showToast,
+): void {
+	if (typeof printFn === 'function') {
+		printFn();
+	}
+	notifyToast("Отправлено на печать: Акт передачи пациента бригаде СМП", "info");
+}
+
 export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.ReactElement | null {
 	const { isOpen, onClose, onApplyToDiary, clinicName, clinicAddress, clinicPhone, cabinetNumber, doctorFullName, initialPatientName, initialPatientGender } = props;
 	const dashboardProfile = useAppStore((s) => s.dashboard?.clinicSettings?.profile);
@@ -107,8 +117,11 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 	};
 
 	const handlePrintEmergencyAct = () => {
-		if (typeof window !== 'undefined' && typeof window.print === 'function') window.print();
-		showToast("Отправлено на печать: Акт передачи пациента бригаде СМП", "info");
+		triggerEmergencyActPrint(
+			typeof window !== 'undefined' && typeof window.print === 'function'
+				? () => window.print()
+				: undefined,
+		);
 	};
 
 	const handleCopyRelativeNotice = async () => {

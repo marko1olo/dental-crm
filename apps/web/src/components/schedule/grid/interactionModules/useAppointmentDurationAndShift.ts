@@ -13,6 +13,57 @@ import {
   type ChairMaintenanceBlock,
 } from "../../../../utils/scheduleCollisionUtils";
 
+export type DurationAdjustResult =
+  | { readonly ok: true; readonly newEndIso: string; readonly newDurationMinutes: number }
+  | { readonly ok: false; readonly reason: "below_min" | "invalid_time" };
+
+export function computeAdjustedAppointmentDuration(
+  appt: Pick<Appointment, "startsAt" | "endsAt">,
+  deltaMinutes: number,
+  minDurationMinutes = 15,
+): DurationAdjustResult {
+  const startMs = Date.parse(appt.startsAt);
+  const currentEndMs = Date.parse(appt.endsAt);
+  if (!Number.isFinite(startMs) || !Number.isFinite(currentEndMs) || !Number.isFinite(deltaMinutes)) {
+    return { ok: false, reason: "invalid_time" };
+  }
+  const newEndMs = currentEndMs + deltaMinutes * 60000;
+  const minDurationMs = minDurationMinutes * 60000;
+  if (newEndMs - startMs < minDurationMs) {
+    return { ok: false, reason: "below_min" };
+  }
+  return {
+    ok: true,
+    newEndIso: new Date(newEndMs).toISOString(),
+    newDurationMinutes: Math.round((newEndMs - startMs) / 60000),
+  };
+}
+
+export type LatenessShiftResult =
+  | { readonly ok: true; readonly newStartIso: string; readonly newEndIso: string }
+  | { readonly ok: false; readonly reason: "invalid_time" };
+
+export function computeShiftedAppointmentLateness(
+  appt: Pick<Appointment, "startsAt" | "endsAt">,
+  shiftMinutes: number,
+): LatenessShiftResult {
+  const startMs = Date.parse(appt.startsAt);
+  const endMs = Date.parse(appt.endsAt);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || !Number.isFinite(shiftMinutes)) {
+    return { ok: false, reason: "invalid_time" };
+  }
+  const shiftMs = shiftMinutes * 60000;
+  return {
+    ok: true,
+    newStartIso: new Date(startMs + shiftMs).toISOString(),
+    newEndIso: new Date(endMs + shiftMs).toISOString(),
+  };
+}
+
+export function buildLatenessShiftMessage(patientDisplayName: string, formattedNewStart: string): string {
+  return `Здравствуйте, ${patientDisplayName}! Ваш прием в клинике перенесен на ${formattedNewStart}. Ждем Вас!`;
+}
+
 export function useAppointmentDurationAndShift(
   appointments: Appointment[],
   dashboard: Dashboard,
@@ -31,17 +82,17 @@ export function useAppointmentDurationAndShift(
 ) {
   const handleAdjustAppointmentDuration = useCallback(
     (appt: Appointment, deltaMinutes: number) => {
-      const startMs = Date.parse(appt.startsAt);
-      const currentEndMs = Date.parse(appt.endsAt);
-      const newEndMs = currentEndMs + deltaMinutes * 60000;
-      const minDurationMs = 15 * 60000;
-
-      if (newEndMs - startMs < minDurationMs) {
-        showToast("Минимальная длительность приема — 15 минут", "warning", 3000);
+      const adjusted = computeAdjustedAppointmentDuration(appt, deltaMinutes, 15);
+      if (!adjusted.ok) {
+        if (adjusted.reason === "below_min") {
+          showToast("Минимальная длительность приема — 15 минут", "warning", 3000);
+        } else {
+          showToast("Некорректное время приёма", "warning", 3000);
+        }
         return;
       }
 
-      const newEndIso = new Date(newEndMs).toISOString();
+      const { newEndIso, newDurationMinutes: newDuration } = adjusted;
       const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "Пациент";
       const isCito = isCitoAppointment(appt);
 
@@ -73,7 +124,6 @@ export function useAppointmentDurationAndShift(
         showToast(`Внимание: ${collisionCheck.message}. Время изменено с совмещением слотов`, "warning", 4500);
       }
 
-      const newDuration = Math.round((newEndMs - startMs) / 60000);
       const newStart = formatTime ? formatTime(appt.startsAt) : toDateTimeLocalValue(appt.startsAt, timezone).slice(11, 16);
       const newEnd = formatTime ? formatTime(newEndIso) : toDateTimeLocalValue(newEndIso, timezone).slice(11, 16);
 
@@ -94,11 +144,12 @@ export function useAppointmentDurationAndShift(
 
   const handleShiftAppointmentLateness = useCallback(
     (appt: Appointment, shiftMinutes: number) => {
-      const shiftMs = shiftMinutes * 60000;
-      const newStartMs = Date.parse(appt.startsAt) + shiftMs;
-      const newEndMs = Date.parse(appt.endsAt) + shiftMs;
-      const newStartIso = new Date(newStartMs).toISOString();
-      const newEndIso = new Date(newEndMs).toISOString();
+      const shifted = computeShiftedAppointmentLateness(appt, shiftMinutes);
+      if (!shifted.ok) {
+        showToast("Некорректное время приёма", "warning", 3000);
+        return;
+      }
+      const { newStartIso, newEndIso } = shifted;
 
       const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "Пациент";
       const formattedNewStart = formatTime ? formatTime(newStartIso) : toDateTimeLocalValue(newStartIso, timezone).slice(11, 16);
@@ -132,7 +183,7 @@ export function useAppointmentDurationAndShift(
         showToast(`Внимание: ${collisionCheck.message}. Прием сдвинут с совмещением слотов`, "warning", 4500);
       }
 
-      const messageText = `Здравствуйте, ${pName}! Ваш прием в клинике перенесен на ${formattedNewStart}. Ждем Вас!`;
+      const messageText = buildLatenessShiftMessage(pName, formattedNewStart);
       void copyToClinicClipboard(messageText).then((ok) => {
         if (!ok) {
           clientLogger.warn("[useAppointmentDurationAndShift] Clipboard write failed");

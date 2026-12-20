@@ -17,6 +17,16 @@ export {
   QuickStatusSelector,
 };
 
+export function applyTechnicalBreakPresetDraft(
+  preset: { readonly reason: string; readonly comment?: string | undefined },
+  currentComment: string,
+): { readonly reason: string; readonly comment: string } {
+  return {
+    reason: preset.reason,
+    comment: preset.comment && !currentComment ? preset.comment : currentComment,
+  };
+}
+
 export function QuickPresetChipsBar({
   reason,
   setReason,
@@ -150,9 +160,10 @@ export function QuickPresetChipsBar({
                   size="sm"
                   data-testid={`chip-block-${preset.label}`}
                   onClick={() => {
-                    setReason(preset.reason);
-                    if (preset.comment && !comment) {
-                      setComment(preset.comment);
+                    const next = applyTechnicalBreakPresetDraft(preset, comment);
+                    setReason(next.reason);
+                    if (next.comment !== comment) {
+                      setComment(next.comment);
                     }
                   }}
                 >

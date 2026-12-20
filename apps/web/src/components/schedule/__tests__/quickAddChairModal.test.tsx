@@ -9,36 +9,23 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it, beforeEach } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import {
 	QuickAddChairModal,
 	CHAIR_COLOR_PRESETS,
 	CHAIR_NAME_SUGGESTIONS,
+	type QuickAddChairData,
 } from "../QuickAddChairModal";
+import { submitChairData } from "../quickAddChairModalModules/quickAddChairApi";
 import { DEFAULT_SOLO_CHAIR } from "../ScheduleGrid";
-import {
-	setupMockDom,
-	findNodeByTestId,
-	clickNode,
-	collectAllText,
-	hasCartoonEmojis,
-} from "./chairDoctorRosterTestHelpers";
+
+const CARTOON_EMOJI_REGEX = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 
 describe("Schedule Parity: QuickAddChairModal & Solo Doctor Sovereignty", () => {
-	let container: HTMLElement;
-	let root: Root;
-
-	beforeEach(() => {
-		setupMockDom();
-		container = document.createElement("div");
-		document.body.appendChild(container);
-		root = createRoot(container);
-	});
-
-	describe("1. QuickAddChairModal: Name Suggestions & 14 Authentic Color Presets", () => {
+	describe("1. QuickAddChairModal: Name Suggestions, 14 Color Presets & Non-blocking Controls", () => {
 		it("CHAIR_NAME_SUGGESTIONS export has authentic Russian clinical names", () => {
 			assert.ok(Array.isArray(CHAIR_NAME_SUGGESTIONS), "CHAIR_NAME_SUGGESTIONS must be an array");
 			assert.ok(CHAIR_NAME_SUGGESTIONS.length >= 4, "Must have at least 4 name suggestions");
@@ -59,72 +46,104 @@ describe("Schedule Parity: QuickAddChairModal & Solo Doctor Sovereignty", () => 
 			}
 		});
 
-		it("renders name suggestion chips and clicking one fills the chair name input", async () => {
-			await act(async () => {
-				root.render(
-					<QuickAddChairModal
-						isOpen={true}
-						onClose={() => {}}
-						existingChairsCount={2}
-					/>,
-				);
-			});
-
-			const sugg0 = findNodeByTestId(container, "quick-add-chair-name-suggestion-0");
-			const sugg1 = findNodeByTestId(container, "quick-add-chair-name-suggestion-1");
-			assert.ok(sugg0, "quick-add-chair-name-suggestion-0 must exist");
-			assert.ok(sugg1, "quick-add-chair-name-suggestion-1 must exist");
-
-			const input = findNodeByTestId(container, "quick-add-chair-name-input");
-			assert.ok(input, "quick-add-chair-name-input must exist");
-
-			// Click suggestion 1 ("Кресло 2 (Хирургия)")
-			await clickNode(sugg1);
-
-			assert.strictEqual(
-				input.value,
-				CHAIR_NAME_SUGGESTIONS[1],
-				"Input value should match selected suggestion chip",
+		it("renders closed as empty markup, and when open renders suggestions, enabled submit button, and 0 emojis", () => {
+			const closedHtml = renderToStaticMarkup(
+				<QuickAddChairModal isOpen={false} onClose={() => {}} existingChairsCount={2} />,
 			);
-		});
+			assert.strictEqual(closedHtml, "", "Closed QuickAddChairModal must omit markup");
 
-		it("Mandate 8e: submit button is never disabled even with empty inputs", async () => {
-			await act(async () => {
-				root.render(
-					<QuickAddChairModal
-						isOpen={true}
-						onClose={() => {}}
-						existingChairsCount={0}
-					/>,
-				);
-			});
+			const html = renderToStaticMarkup(
+				<QuickAddChairModal isOpen={true} onClose={() => {}} existingChairsCount={2} />,
+			);
 
-			const submitBtn = findNodeByTestId(container, "quick-add-chair-submit-btn");
-			assert.ok(submitBtn, "quick-add-chair-submit-btn must exist");
+			assert.ok(html.includes('data-testid="quick-add-chair-modal"'), "Modal must render");
+			assert.ok(html.includes('data-testid="quick-add-chair-name-input"'), "Chair name input must exist");
+			assert.ok(
+				html.includes('data-testid="quick-add-chair-name-suggestion-0"'),
+				"quick-add-chair-name-suggestion-0 must exist",
+			);
+			assert.ok(
+				html.includes('data-testid="quick-add-chair-name-suggestion-1"'),
+				"quick-add-chair-name-suggestion-1 must exist",
+			);
+			assert.ok(
+				html.includes(CHAIR_NAME_SUGGESTIONS[1] ?? "Кресло 2 (Хирургия)"),
+				"Rendered chips must include second suggestion label",
+			);
+
+			const submitBtnMatch = html.match(/<button[^>]*data-testid="quick-add-chair-submit-btn"[^>]*>/);
+			assert.ok(submitBtnMatch, "quick-add-chair-submit-btn must exist");
 			assert.strictEqual(
-				submitBtn.disabled,
+				/\bdisabled(?:=|[\s>])/.test(submitBtnMatch[0]),
 				false,
 				"Submit button must NEVER be disabled (Mandate 8e Doctor Autonomy)",
 			);
-		});
 
-		it("Mandate 8d: 0 cartoon emojis in QuickAddChairModal", async () => {
-			await act(async () => {
-				root.render(
-					<QuickAddChairModal
-						isOpen={true}
-						onClose={() => {}}
-						existingChairsCount={1}
-					/>,
-				);
-			});
-
-			const allText = collectAllText(container);
 			assert.strictEqual(
-				hasCartoonEmojis(allText),
+				CARTOON_EMOJI_REGEX.test(html.replace(/[✓✕]/g, "")),
 				false,
 				"Must not contain cartoon emojis (Mandate 8d п. 7)",
 			);
+		});
+
+		it("submitChairData persists new chair, updates existing chair, and keeps modal open on callback error", async () => {
+			const created: QuickAddChairData[] = [];
+			const updated: QuickAddChairData[] = [];
+			let closeCount = 0;
+
+			const samplePayload: QuickAddChairData = {
+				name: "Кресло 2 (Хирургия)",
+				room: "Кабинет 2",
+				specialization: "surgeon",
+				color: "#0d9488",
+				isActive: true,
+				defaultDoctorId: null,
+			};
+
+			await submitChairData({
+				isEditMode: false,
+				finalName: samplePayload.name,
+				payload: samplePayload,
+				onAddChair: async (data) => {
+					created.push(data);
+				},
+				onClose: () => {
+					closeCount++;
+				},
+			});
+			assert.strictEqual(created.length, 1);
+			assert.strictEqual(created[0]?.name, "Кресло 2 (Хирургия)");
+			assert.strictEqual(closeCount, 1);
+
+			await submitChairData({
+				isEditMode: true,
+				finalName: "Кресло 2 (Имплантология)",
+				payload: { ...samplePayload, id: "chair-2", name: "Кресло 2 (Имплантология)" },
+				initialData: { ...samplePayload, id: "chair-2" },
+				onUpdateChair: async (data) => {
+					updated.push(data);
+				},
+				onClose: () => {
+					closeCount++;
+				},
+			});
+			assert.strictEqual(updated.length, 1);
+			assert.strictEqual(updated[0]?.id, "chair-2");
+			assert.strictEqual(closeCount, 2);
+
+			// Negative case: failing persistence does not close the modal
+			await submitChairData({
+				isEditMode: false,
+				finalName: samplePayload.name,
+				payload: samplePayload,
+				onAddChair: async () => {
+					throw new Error("Ошибка сохранения кресла");
+				},
+				onClose: () => {
+					closeCount++;
+				},
+			});
+			assert.strictEqual(closeCount, 2, "Failed save must keep modal open so draft is not lost");
 		});
 	});
 

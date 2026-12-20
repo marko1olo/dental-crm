@@ -19,6 +19,34 @@ export interface UseQuickBookingDraftParams {
   onClose: () => void;
 }
 
+export interface QuickBookingPatientResetters {
+  readonly setSelectedPatient: (p: null) => void;
+  readonly setPatientId: (id: string) => void;
+  readonly setSearchQuery: (q: string) => void;
+  readonly setShowInlineNewPatient: (show: boolean) => void;
+  readonly setNewPatientFullName: (name: string) => void;
+  readonly setNewPatientPhone: (phone: string) => void;
+  readonly setNewPatientBirthDate: (bd: string) => void;
+}
+
+export function purgeQuickBookingDraft(patientSearch: QuickBookingPatientResetters): void {
+  safeLocalStorageRemoveItem("dente_quick_booking_draft");
+  try {
+    if (typeof globalThis !== "undefined" && globalThis.localStorage) {
+      globalThis.localStorage.removeItem("dente_quick_booking_draft");
+    }
+  } catch (err: unknown) {
+    clientLogger.warn("Failed to purge storage draft", err, { module: "useQuickBookingDraft" });
+  }
+  patientSearch.setSelectedPatient(null);
+  patientSearch.setPatientId("");
+  patientSearch.setSearchQuery("");
+  patientSearch.setShowInlineNewPatient(false);
+  patientSearch.setNewPatientFullName("");
+  patientSearch.setNewPatientPhone("");
+  patientSearch.setNewPatientBirthDate("");
+}
+
 export function useQuickBookingDraft({
   comment, reason, initialSlot, patientSearch,
   onClose,
@@ -35,21 +63,7 @@ export function useQuickBookingDraft({
   // При закрытии шторки по Escape/Отмена/Backdrop — обязательный сброс локального черновика,
   // предотвращающий утечку данных прошлого пациента следующему.
   const purgeDraftState = useCallback(() => {
-    safeLocalStorageRemoveItem("dente_quick_booking_draft");
-    try {
-      if (typeof globalThis !== "undefined" && globalThis.localStorage) {
-        globalThis.localStorage.removeItem("dente_quick_booking_draft");
-      }
-    } catch (err: unknown) {
-      clientLogger.warn("Failed to purge storage draft", err, { module: "useQuickBookingDraft" });
-    }
-    patientSearch.setSelectedPatient(null);
-    patientSearch.setPatientId("");
-    patientSearch.setSearchQuery("");
-    patientSearch.setShowInlineNewPatient(false);
-    patientSearch.setNewPatientFullName("");
-    patientSearch.setNewPatientPhone("");
-    patientSearch.setNewPatientBirthDate("");
+    purgeQuickBookingDraft(patientSearch);
   }, [patientSearch]);
 
   const handleDiscardDraftAndClose = useCallback(() => {

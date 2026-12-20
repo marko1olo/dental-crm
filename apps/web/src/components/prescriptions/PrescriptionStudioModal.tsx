@@ -10,6 +10,7 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { AlertTriangle, Clock, FileText, ShieldCheck, Sparkles } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import {
 	CANONICAL_DENTAL_DRUGS,
@@ -28,6 +29,61 @@ import {
 } from "./studio";
 import "./prescriptionStudio.css";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+
+export async function copyPrescriptionPatientMemo(params: {
+	readonly selectedDrugs: readonly DentalOutpatientDrug[];
+	readonly clinicName: string;
+	readonly clinicPhone: string;
+	readonly patientName: string;
+	readonly doctorName: string;
+	readonly copyFn?: ((text: string) => Promise<boolean>) | undefined;
+}): Promise<{ readonly status: "empty" | "copied" | "failed"; readonly text: string }> {
+	const {
+		selectedDrugs,
+		clinicName,
+		clinicPhone,
+		patientName,
+		doctorName,
+		copyFn = copyToClinicClipboard,
+	} = params;
+	if (selectedDrugs.length === 0) {
+		if (typeof window !== "undefined") {
+			emitClinicEvent("toast:show", { text: "Выберите хотя бы один препарат", type: "warning" });
+		}
+		return { status: "empty", text: "" };
+	}
+
+	const memoMeds = selectedDrugs.map((d) => ({
+		tradeNameRu: d.tradeName,
+		activeSubstanceRu: d.activeSubstanceRu,
+		dosageRu: d.dosageRu,
+		formRu: d.formRu,
+		signaRu: d.signaRussian,
+	}));
+
+	const text = formatPatientPrescriptionMemo({
+		clinicName,
+		clinicPhone,
+		patientName,
+		doctorName,
+		medications: memoMeds,
+	});
+
+	const ok = await copyFn(text);
+	if (ok) {
+		emitClinicEvent("toast:show", {
+			text: "Схема приёма лекарств скопирована для отправки пациенту в мессенджер",
+			type: "success",
+		});
+		return { status: "copied", text };
+	}
+
+	emitClinicEvent("toast:show", {
+		text: "Не удалось скопировать схему приёма в буфер обмена",
+		type: "warning",
+	});
+	return { status: "failed", text };
+}
 
 export interface PrescriptionStudioModalProps {
 	readonly isOpen: boolean;
@@ -143,61 +199,34 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 	}, [activeCategory, searchQuery]);
 
 	const handleCopyPatientMemo = useCallback(() => {
-		if (selectedDrugs.length === 0) {
-			if (typeof window !== "undefined") {
-				emitClinicEvent("toast:show", { text: "Выберите хотя бы один препарат", type: "warning" });
-			}
-			return;
-		}
-
-		const memoMeds = selectedDrugs.map((d) => ({
-			tradeNameRu: d.tradeName,
-			activeSubstanceRu: d.activeSubstanceRu,
-			dosageRu: d.dosageRu,
-			formRu: d.formRu,
-			signaRu: d.signaRussian,
-		}));
-
-		const text = formatPatientPrescriptionMemo({
+		void copyPrescriptionPatientMemo({
+			selectedDrugs,
 			clinicName,
 			clinicPhone,
 			patientName,
 			doctorName,
-			medications: memoMeds,
+		}).then((res) => {
+			if (res.status === "copied") {
+				setIsMemoCopied(true);
+				setTimeout(() => setIsMemoCopied(false), 2500);
+			}
 		});
-
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(text).catch((err: unknown) => {
-				if (typeof window !== "undefined") {
-					emitClinicEvent("toast:show", {
-								text: `Не удалось скопировать в буфер обмена: ${err instanceof Error ? err.message : "ошибка доступа"}`,
-								type: "error",
-							});
-				}
-			});
-		}
-		if (typeof window !== "undefined") {
-			emitClinicEvent("toast:show", { text: "Схема приёма лекарств скопирована для отправки пациенту в мессенджер", type: "success" });
-		}
-		setIsMemoCopied(true);
-		setTimeout(() => setIsMemoCopied(false), 2500);
 	}, [clinicName, clinicPhone, patientName, doctorName, selectedDrugs]);
 
 	const handleCopySoap = useCallback(() => {
 		const text = formatSoapPrescriptionText(selectedDrugs);
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(text).catch((err: unknown) => {
-				if (typeof window !== "undefined") {
-					emitClinicEvent("toast:show", {
-								text: `Не удалось скопировать назначение: ${err instanceof Error ? err.message : "ошибка буфера"}`,
-								type: "error",
-							});
-				}
-			});
-		}
 		if (onInsertToDiary) onInsertToDiary(text);
-		setIsSoapCopied(true);
-		setTimeout(() => setIsSoapCopied(false), 2500);
+		void copyToClinicClipboard(text).then((ok) => {
+			if (ok) {
+				setIsSoapCopied(true);
+				setTimeout(() => setIsSoapCopied(false), 2500);
+			} else {
+				emitClinicEvent("toast:show", {
+					text: "Не удалось скопировать назначение в буфер обмена",
+					type: "warning",
+				});
+			}
+		});
 	}, [selectedDrugs, onInsertToDiary]);
 
 	const handlePrint = useCallback(() => {

@@ -45,6 +45,93 @@ export interface UseScheduleChairShiftBulkOpsProps {
     | undefined;
 }
 
+export function executeAssignDoctorWeek(params: {
+  readonly chairId: string;
+  readonly docId: string;
+  readonly fullWeek?: boolean | undefined;
+  readonly doctors: UseScheduleChairShiftBulkOpsProps["doctors"];
+  readonly effectiveChairs: UseScheduleChairShiftBulkOpsProps["effectiveChairs"];
+  readonly dateKey: string;
+  readonly staffList?: Dashboard["clinicSettings"]["staff"] | undefined;
+  readonly setLocalChairAssignments: UseScheduleChairShiftBulkOpsProps["setLocalChairAssignments"];
+  readonly onAssignChairDoctor?: UseScheduleChairShiftBulkOpsProps["onAssignChairDoctor"];
+}): ChairDoctorShiftAssignment | null {
+  const {
+    chairId, docId, fullWeek = false, doctors, effectiveChairs, dateKey,
+    staffList, setLocalChairAssignments, onAssignChairDoctor,
+  } = params;
+  const doc = doctors.find((d) => d.id === docId) || doctors[0];
+  const chair = effectiveChairs.find((c) => c.id === chairId) || {
+    id: chairId,
+    name: "Кресло",
+  };
+  if (!doc) return null;
+
+  const specialty = resolveBulkDoctorSpecialty(doc.specialties, doc.role);
+  const doctorName = doc.fullName || "Врач";
+
+  const assignment: ChairDoctorShiftAssignment = {
+    chairId,
+    doctorId: doc.id,
+    doctorName,
+    doctorSpecialty: specialty,
+    shiftPreset: "full",
+    shiftLabel: fullWeek ? "Весь день (Пн–Вс)" : "Весь день (Пн–Пт)",
+    shiftHours: "08:00–20:00",
+    startHour: 8,
+    endHour: 20,
+    subShifts: [
+      {
+        doctorId: doc.id,
+        doctorName,
+        doctorSpecialty: specialty,
+        startHour: 8,
+        endHour: 20,
+        shiftHours: "08:00–20:00",
+      },
+    ],
+  };
+
+  const mondayIso = getMondayOfWeekIso(dateKey);
+  const dayOffsets = fullWeek ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4];
+  const weekDays = dayOffsets.map((offset) => addDaysToDateIso(mondayIso, offset));
+
+  if (typeof window !== "undefined") {
+    for (const dayIso of weekDays) {
+      const existingKey = `dente_chair_doctor_assignments_${dayIso}`;
+      const parsed = safeLocalStorageGetJson<Record<string, ChairDoctorShiftAssignment>>(existingKey, {});
+      parsed[chairId] = assignment;
+      safeLocalStorageSetJson(existingKey, parsed, true);
+    }
+
+    const currentShifts = safeLocalStorageGetJson<DoctorShift[]>("dente_doctor_shifts", []);
+    const updatedShifts = applyDoctorChairWeeklyTemplate(currentShifts, {
+      weekStartDateIso: mondayIso,
+      templateId: fullWeek ? "seven_day_full" : "five_day_standard",
+      doctorId: doc.id,
+      chairId,
+      staffList: staffList || doctors,
+    });
+    safeLocalStorageSetJson("dente_doctor_shifts", updatedShifts);
+  }
+
+  setLocalChairAssignments((prev) => ({
+    ...prev,
+    [chairId]: assignment,
+  }));
+
+  if (typeof onAssignChairDoctor === "function") {
+    onAssignChairDoctor(chairId, assignment);
+  }
+
+  showToast(
+    `Врач ${formatDoctorShortName(doctorName)} закреплен за креслом «${chair.name}» на ${fullWeek ? "всю неделю (Пн–Вс)" : "рабочую неделю (Пн–Пт)"}`,
+    "success",
+    3500,
+  );
+  return assignment;
+}
+
 export function useScheduleChairShiftBulkOps({
   doctors,
   effectiveChairs,
@@ -56,84 +143,17 @@ export function useScheduleChairShiftBulkOps({
 }: UseScheduleChairShiftBulkOpsProps) {
   const handleAssignDoctorWeek = useCallback(
     (chairId: string, docId: string, fullWeek = false) => {
-      const doc = doctors.find((d) => d.id === docId) || doctors[0];
-      const chair = effectiveChairs.find((c) => c.id === chairId) || {
-        id: chairId,
-        name: "Кресло",
-      };
-      if (!doc) return;
-
-      const specialty = resolveBulkDoctorSpecialty(doc.specialties, doc.role);
-      const doctorName = doc.fullName || "Врач";
-
-      const assignment: ChairDoctorShiftAssignment = {
+      executeAssignDoctorWeek({
         chairId,
-        doctorId: doc.id,
-        doctorName,
-        doctorSpecialty: specialty,
-        shiftPreset: "full",
-        shiftLabel: fullWeek ? "Весь день (Пн–Вс)" : "Весь день (Пн–Пт)",
-        shiftHours: "08:00–20:00",
-        startHour: 8,
-        endHour: 20,
-        subShifts: [
-          {
-            doctorId: doc.id,
-            doctorName,
-            doctorSpecialty: specialty,
-            startHour: 8,
-            endHour: 20,
-            shiftHours: "08:00–20:00",
-          },
-        ],
-      };
-
-      const mondayIso = getMondayOfWeekIso(dateKey);
-      const dayOffsets = fullWeek ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4];
-      const weekDays = dayOffsets.map((offset) =>
-        addDaysToDateIso(mondayIso, offset),
-      );
-
-      if (typeof window !== "undefined") {
-        for (const dayIso of weekDays) {
-          const existingKey = `dente_chair_doctor_assignments_${dayIso}`;
-          const parsed = safeLocalStorageGetJson<Record<string, ChairDoctorShiftAssignment>>(
-            existingKey,
-            {},
-          );
-          parsed[chairId] = assignment;
-          safeLocalStorageSetJson(existingKey, parsed, true);
-        }
-
-        const currentShifts = safeLocalStorageGetJson<DoctorShift[]>(
-          "dente_doctor_shifts",
-          [],
-        );
-        const updatedShifts = applyDoctorChairWeeklyTemplate(currentShifts, {
-          weekStartDateIso: mondayIso,
-          templateId: fullWeek ? "seven_day_full" : "five_day_standard",
-          doctorId: doc.id,
-          chairId,
-          staffList:
-            dashboard?.clinicSettings?.staff || doctors,
-        });
-        safeLocalStorageSetJson("dente_doctor_shifts", updatedShifts);
-      }
-
-      setLocalChairAssignments((prev) => ({
-        ...prev,
-        [chairId]: assignment,
-      }));
-
-      if (typeof onAssignChairDoctor === "function") {
-        onAssignChairDoctor(chairId, assignment);
-      }
-
-      showToast(
-        `Врач ${formatDoctorShortName(doctorName)} закреплен за креслом «${chair.name}» на ${fullWeek ? "всю неделю (Пн–Вс)" : "рабочую неделю (Пн–Пт)"}`,
-        "success",
-        3500,
-      );
+        docId,
+        fullWeek,
+        doctors,
+        effectiveChairs,
+        dateKey,
+        staffList: dashboard?.clinicSettings?.staff,
+        setLocalChairAssignments,
+        onAssignChairDoctor,
+      });
     },
     [
       doctors,

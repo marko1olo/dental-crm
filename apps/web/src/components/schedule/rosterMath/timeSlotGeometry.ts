@@ -253,7 +253,7 @@ export async function syncShiftsWithServer(
 	currentAssignments: Record<string, ChairDoctorShiftAssignment>,
 	chairsList?: readonly { id: string; name?: string | undefined; roomNumber?: string | undefined; room?: string | null | undefined }[] | undefined,
 ): Promise<boolean> {
-	if (!targetDateKey || !currentAssignments) return false;
+	if (!targetDateKey.trim() || !currentAssignments) return false;
 
 	const shiftsToSend: SyncShiftPayload[] = [];
 

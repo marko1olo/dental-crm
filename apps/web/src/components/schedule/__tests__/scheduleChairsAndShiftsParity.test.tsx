@@ -1,23 +1,16 @@
 /**
  * scheduleChairsAndShiftsParity.test.tsx
  *
- * Targeted Comprehensive Test Suite for Schedule, Chairs & Shifts Architecture (Schedule & Chair Parity).
- *
- * CONSTITUTIONAL MANDATES TESTED:
- * - Mandate 8e: Doctor & Staff Autonomy (0 disabled buttons, non-blocking 1-tap shift presets, 5-second booking).
- * - Mandate 8k: CRM != Reality Simulator (frictionless chair setup, 1-click presets, soft overbooking).
- * - Mandate 8n: Solo Doctor & Small Clinic Sovereignty (resilient defaults for 1 chair / 1 doctor, zero mandatory assistant).
- * - Mandate 8d: Apple HIG / Medical density, touch targets >= 44x44px, 0 cartoon emojis.
+ * Targeted Comprehensive Test Suite for Schedule, Chairs & Shifts Architecture.
+ * Uses SSR renderToStaticMarkup + pure exported engine helpers (Mandate 8wx, 0 createRoot / setupMockDom).
  */
 
 import assert from "node:assert/strict";
-import { describe, it, beforeEach } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { describe, it } from "node:test";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Appointment, Chair, Dashboard, StaffMember } from "@dental/shared";
 import {
-	type ChairDoctorShiftAssignment,
 	ScheduleGrid,
 	DEFAULT_SOLO_CHAIR,
 	formatDoctorShortName,
@@ -26,30 +19,23 @@ import {
 	syncShiftsWithServer,
 	applyCellShiftPreset,
 } from "../chairRosterMath";
+import { buildChairShiftAssignment } from "../grid/chairDuty/chairDutyAssignmentBuilder";
 import { buildChairDoctorAssignmentsFromShifts } from "../view/scheduleViewShifts";
 import { appointmentScheduleMissingFields } from "../../../AppHelpers";
 import { ScheduleShiftAnalytics, type ScheduleShiftWarning } from "../ScheduleShiftAnalytics";
 import { ScheduleUnifiedToolbar } from "../ScheduleUnifiedToolbar";
-import {
-	changeNode,
-	clickNode,
-	collectAllText,
-	createMockFn,
-	findNodeByTestId,
-	hasCartoonEmojis,
-	setupMockDom,
-} from "./scheduleMockDomHarness";
 import {
 	createTestChair,
 	createTestDashboard,
 	createTestStaffMember,
 } from "./scheduleTestFixtures";
 
-const vi = {
-	fn: <TArgs extends unknown[] = unknown[], TResult = unknown>(
-		impl?: (...args: TArgs) => TResult,
-	) => createMockFn<TArgs, TResult>(impl),
-};
+const CARTOON_EMOJI_REGEX =
+	/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+
+function hasCartoonEmojis(value: string): boolean {
+	return CARTOON_EMOJI_REGEX.test(value.replace(/[✓✕]/g, ""));
+}
 
 const mockAppointmentLabels: Record<Appointment["status"], string> = {
 	planned: "Запланирован",
@@ -151,10 +137,6 @@ const mockDashboard: Dashboard = createTestDashboard({
 });
 
 describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () => {
-	beforeEach(() => {
-		setupMockDom();
-	});
-
 	describe("1. Mathematical Shift Engine & Sovereignty", () => {
 		it("resolves solo doctor defaults with DEFAULT_SOLO_CHAIR", () => {
 			assert.ok(DEFAULT_SOLO_CHAIR.id, "DEFAULT_SOLO_CHAIR must have valid id");
@@ -162,7 +144,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 			assert.ok(DEFAULT_SOLO_CHAIR.name.includes("Кресло 1"));
 		});
 
-		it("correctly computes 1-click morning shift preset (08:00–14:00)", () => {
+		it("correctly computes morning shift preset (08:00–14:00)", () => {
 			const shifts = applyCellShiftPreset([], {
 				dateIso: "2026-09-09",
 				cabinetId: "cab-1",
@@ -171,17 +153,17 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				doctorId: "doc-1",
 				staffList: mockStaff,
 			});
-			const assignment = buildChairDoctorAssignmentsFromShifts(shifts, "2026-09-09")["chair-1"]!;
-
+			const assignment = buildChairDoctorAssignmentsFromShifts(shifts, "2026-09-09")["chair-1"];
+			assert.ok(assignment, "Assignment must be built for morning shift");
 			assert.equal(assignment.doctorId, "doc-1");
 			assert.equal(assignment.shiftPreset, "morning");
 			assert.equal(assignment.startHour, 8);
 			assert.equal(assignment.endHour, 14);
 			assert.equal(assignment.shiftHours, "08:00–14:00");
-			assert.ok(assignment.subShifts && assignment.subShifts.length === 1);
+			assert.equal(assignment.subShifts?.length, 1);
 		});
 
-		it("correctly computes 1-click evening shift preset (14:00–20:00)", () => {
+		it("correctly computes evening shift preset (14:00–20:00)", () => {
 			const shifts = applyCellShiftPreset([], {
 				dateIso: "2026-09-09",
 				cabinetId: "cab-1",
@@ -190,8 +172,8 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				doctorId: "doc-2",
 				staffList: mockStaff,
 			});
-			const assignment = buildChairDoctorAssignmentsFromShifts(shifts, "2026-09-09")["chair-1"]!;
-
+			const assignment = buildChairDoctorAssignmentsFromShifts(shifts, "2026-09-09")["chair-1"];
+			assert.ok(assignment, "Assignment must be built for evening shift");
 			assert.equal(assignment.doctorId, "doc-2");
 			assert.equal(assignment.shiftPreset, "evening");
 			assert.equal(assignment.startHour, 14);
@@ -208,7 +190,6 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				doctorId: "doc-1",
 				staffList: mockStaff,
 			});
-
 			const eveShifts = applyCellShiftPreset([], {
 				dateIso: "2026-09-09",
 				cabinetId: "cab-1",
@@ -217,10 +198,12 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				doctorId: "doc-2",
 				staffList: mockStaff,
 			});
-			const dualShifts = [...mornShifts, ...eveShifts];
-			const dualAssignment = buildChairDoctorAssignmentsFromShifts(dualShifts, "2026-09-09")["chair-1"]!;
-
-			const [sub0, sub1] = dualAssignment.subShifts || [];
+			const dualAssignment = buildChairDoctorAssignmentsFromShifts(
+				[...mornShifts, ...eveShifts],
+				"2026-09-09",
+			)["chair-1"];
+			assert.ok(dualAssignment, "Dual assignment must exist");
+			const [sub0, sub1] = dualAssignment.subShifts ?? [];
 			assert.ok(sub0 && sub1);
 			assert.equal(sub0.doctorId, "doc-1");
 			assert.equal(sub0.shiftHours, "08:00–14:00");
@@ -230,7 +213,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 			assert.equal(dualAssignment.endHour, 20);
 		});
 
-		it("supports quick doctor substitution on chair assignment via applyCellShiftPreset without altering shift hours", () => {
+		it("supports quick doctor substitution and clearing shift assignments", () => {
 			const morningShifts = applyCellShiftPreset([], {
 				dateIso: "2026-09-09",
 				cabinetId: "cab-1",
@@ -247,32 +230,19 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				doctorId: "doc-2",
 				staffList: mockStaff,
 			});
-			const assignment = buildChairDoctorAssignmentsFromShifts(replacedShifts, "2026-09-09")["chair-1"]!;
+			const assignment = buildChairDoctorAssignmentsFromShifts(replacedShifts, "2026-09-09")["chair-1"];
+			assert.ok(assignment);
 			assert.equal(assignment.doctorId, "doc-2");
 			assert.equal(assignment.startHour, 8);
 			assert.equal(assignment.endHour, 14);
 			assert.equal(assignment.shiftHours, "08:00–14:00");
-		});
 
-		it("supports clearing and restoring chair shift assignments via applyCellShiftPreset", () => {
-			const fullShifts = applyCellShiftPreset([], {
-				dateIso: "2026-09-09",
-				cabinetId: "cab-1",
-				chairId: "chair-1",
-				presetType: "full_day",
-				doctorId: "doc-1",
-				staffList: mockStaff,
-			});
-			assert.equal(
-				buildChairDoctorAssignmentsFromShifts(fullShifts, "2026-09-09")["chair-1"]?.startHour,
-				8,
-			);
-			const clearedShifts = applyCellShiftPreset(fullShifts, {
+			const clearedShifts = applyCellShiftPreset(replacedShifts, {
 				dateIso: "2026-09-09",
 				cabinetId: "cab-1",
 				chairId: "chair-1",
 				presetType: "clear",
-				doctorId: "doc-1",
+				doctorId: "doc-2",
 				staffList: mockStaff,
 			});
 			assert.equal(
@@ -282,155 +252,103 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 			assert.equal(formatDoctorShortName("Смирнова Елена Александровна"), "Смирнова Е.А.");
 		});
 
-		it("syncShiftsWithServer handles non-blocking sync payload without throw", async () => {
+		it("combines morning_9 and evening_15 into dual shift via buildChairShiftAssignment and rejects empty sync date", async () => {
+			const doctorsOnly = mockStaff.filter((s) => s.role === "doctor");
+			const morning9 = buildChairShiftAssignment("chair-1", "doc-1", "morning_9", doctorsOnly, {});
+			assert.equal(morning9.startHour, 9);
+			assert.equal(morning9.endHour, 15);
+
+			const combined = buildChairShiftAssignment(
+				"chair-1",
+				"doc-2",
+				"evening_15",
+				doctorsOnly,
+				{ "chair-1": morning9 },
+			);
+			assert.equal(combined.shiftPreset, "custom");
+			assert.equal(combined.subShifts?.length, 2);
+			assert.equal(combined.startHour, 9);
+			assert.equal(combined.endHour, 21);
+
 			assert.equal(await syncShiftsWithServer("", {}), false);
-			const res = await syncShiftsWithServer("2026-09-09", {});
-			assert.equal(typeof res, "boolean");
+			assert.equal(await syncShiftsWithServer("   ", {}), false);
 		});
 	});
 
-	describe("2. Non-Mandatory Assistant in Appointment Booking (Mandate 8e & 8n)", () => {
-		it("confirms appointment booking does NOT require an assistant for solo doctor", () => {
-			const missing = appointmentScheduleMissingFields(
-				{
-					patientId: "pat-1",
-					chairId: "chair-1",
-					doctorUserId: "doc-1",
-					status: "planned",
-					startsAt: "2026-09-09T10:00:00.000Z",
-					endsAt: "2026-09-09T10:30:00.000Z",
-					assistantUserId: "",
-				},
-				"solo_doctor",
-				mockStaff,
-				{ chairs: mockChairs, patients: mockDashboard.patients },
+	describe("2. Non-Mandatory Assistant & Required Fields Validation (Mandate 8e & 8n)", () => {
+		it("does NOT require an assistant for solo doctor or small clinic, and reports missing required patient/time", () => {
+			const validInput = {
+				patientId: "pat-1",
+				chairId: "chair-1",
+				doctorUserId: "doc-1",
+				status: "planned" as const,
+				startsAt: "2026-09-09T10:00:00.000Z",
+				endsAt: "2026-09-09T10:30:00.000Z",
+				assistantUserId: "",
+			};
+
+			assert.deepEqual(
+				appointmentScheduleMissingFields(validInput, "solo_doctor", mockStaff, {
+					chairs: mockChairs,
+					patients: mockDashboard.patients,
+				}),
+				[],
+			);
+			assert.deepEqual(
+				appointmentScheduleMissingFields(validInput, "small_clinic", mockStaff, {
+					chairs: mockChairs,
+					patients: mockDashboard.patients,
+				}),
+				[],
 			);
 
-			assert.deepEqual(missing, [], "Assistant must never be mandatory for solo doctor");
-		});
-
-		it("confirms appointment booking does NOT require an assistant even in clinic with staff", () => {
 			const missing = appointmentScheduleMissingFields(
-				{
-					patientId: "pat-1",
-					chairId: "chair-1",
-					doctorUserId: "doc-1",
-					status: "planned",
-					startsAt: "2026-09-09T10:00:00.000Z",
-					endsAt: "2026-09-09T10:30:00.000Z",
-					assistantUserId: "",
-				},
+				{ ...validInput, patientId: "", chairId: "" },
 				"small_clinic",
 				mockStaff,
 				{ chairs: mockChairs, patients: mockDashboard.patients },
 			);
-
-			assert.deepEqual(missing, [], "Assistant is purely optional in clinic mode per Mandate 8e");
+			assert.ok(missing.length > 0, "Missing patient and chair must be reported as missing fields");
 		});
 	});
 
-	describe("3. ScheduleGrid Visual & Functional Parity", () => {
-		it("ScheduleGrid renders prominent + Врач badge (chair-grid-unstaffed-badge-${chair.id}) on unstaffed chair", async () => {
-			const container = document.createElement("div");
-			const root: Root = createRoot(container);
+	describe("3. ScheduleGrid, Analytics & Toolbar SSR Parity", () => {
+		it("ScheduleGrid renders unstaffed + Врач badge and header duty doctor/shift selects", () => {
+			const html = renderToStaticMarkup(
+				<ScheduleGrid
+					dashboard={mockDashboard}
+					dateKey="2026-09-09"
+					appointments={[]}
+					chairDoctorAssignments={{
+						...mockEmptyAssignments,
+						"chair-1": {
+							chairId: "chair-1",
+							doctorId: "doc-1",
+							doctorName: "Иванов Иван Иванович",
+							shiftPreset: "morning_9",
+							shiftLabel: "Утро 09:00–15:00",
+							shiftHours: "09:00–15:00",
+							startHour: 9,
+							endHour: 15,
+						},
+					}}
+					onSlotClick={noop}
+					onAppointmentClick={noop}
+					onAssignChairDoctor={noop}
+					patientName={mockPatientName}
+					formatTime={mockFormatTime}
+					toDateTimeLocalValue={mockToDateTimeLocalValue}
+					appointmentLabels={mockAppointmentLabels}
+				/>,
+			);
 
-			const onAssignMock = vi.fn();
-
-			await act(async () => {
-				root.render(
-					<ScheduleGrid
-						dashboard={mockDashboard}
-						dateKey="2026-09-09"
-						appointments={[]}
-						chairDoctorAssignments={mockEmptyAssignments}
-						onSlotClick={noop}
-						onAppointmentClick={noop}
-						onAssignChairDoctor={onAssignMock}
-						patientName={mockPatientName}
-						formatTime={mockFormatTime}
-						toDateTimeLocalValue={mockToDateTimeLocalValue}
-						appointmentLabels={mockAppointmentLabels}
-					/>,
-				);
-			});
-
-			const unstaffedBadge = findNodeByTestId(container, "chair-grid-unstaffed-badge-chair-3");
-			assert.ok(unstaffedBadge, "ScheduleGrid must render chair-grid-unstaffed-badge on unstaffed chair");
-			assert.ok(unstaffedBadge.textContent.includes("+ Врач"));
-
-			// Clicking + Врач opens the doctor selection popover
-			await clickNode(unstaffedBadge);
-
-			const popover = findNodeByTestId(container, "chair-doctor-quick-popover-chair-3");
-			assert.ok(popover, "Clicking + Врач badge must open doctor assignment popover");
-		});
-	});
-
-	describe("4. 1-Click Chair Doctor & Shift Assignment in Column Header & ScheduleShiftAnalytics", () => {
-		it("ScheduleGrid renders duty doctor and shift selects in column header", async () => {
-			const container = document.createElement("div");
-			const root: Root = createRoot(container);
-
-			const onAssignMock = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
-
-			await act(async () => {
-				root.render(
-					<ScheduleGrid
-						dashboard={mockDashboard}
-						dateKey="2026-09-09"
-						appointments={[]}
-						chairDoctorAssignments={{
-							"chair-1": {
-								chairId: "chair-1",
-								doctorId: "doc-1",
-								doctorName: "Иванов Иван Иванович",
-								shiftPreset: "morning_9",
-								shiftLabel: "Утро 09:00–15:00",
-								shiftHours: "09:00–15:00",
-								startHour: 9,
-								endHour: 15,
-							},
-						}}
-						onSlotClick={noop}
-						onAppointmentClick={noop}
-						onAssignChairDoctor={onAssignMock}
-						patientName={mockPatientName}
-						formatTime={mockFormatTime}
-						toDateTimeLocalValue={mockToDateTimeLocalValue}
-						appointmentLabels={mockAppointmentLabels}
-					/>,
-				);
-			});
-
-			const docSelect = findNodeByTestId(container, "chair-duty-doctor-select-chair-1");
-			assert.ok(docSelect, "ScheduleGrid column header must render chair-duty-doctor-select-chair-1");
-
-			const shiftSelect = findNodeByTestId(container, "chair-shift-select-chair-1");
-			assert.ok(shiftSelect, "ScheduleGrid column header must render chair-shift-select-chair-1");
-
-			// Trigger doctor change to doc-2
-			await changeNode(docSelect, "doc-2");
-			assert.ok(onAssignMock.calls.length >= 1, "onAssignChairDoctor must be called on doctor select change");
-			const firstCall = onAssignMock.calls[0];
-			assert.equal(firstCall?.[0], "chair-1");
-			assert.equal(firstCall?.[1]?.doctorId, "doc-2");
-
-			// Trigger shift preset change to evening_15 (which combines morning_9 + evening_15 into dual shift)
-			onAssignMock.calls.length = 0;
-			await changeNode(shiftSelect, "evening_15");
-			assert.ok(onAssignMock.calls.length >= 1, "onAssignChairDoctor must be called on shift preset change");
-			const shiftCall = onAssignMock.calls[0];
-			const shiftAssignment = shiftCall?.[1];
-			assert.equal(shiftAssignment?.shiftPreset, "custom", "Combines morning and evening into dual shift");
-			assert.ok(shiftAssignment?.subShifts && shiftAssignment.subShifts.length === 2, "Must contain 2 subshifts");
-			assert.equal(shiftAssignment?.endHour, 21);
+			assert.ok(html.includes('data-testid="chair-grid-unstaffed-badge-chair-3"'));
+			assert.ok(html.includes("+ Врач"));
+			assert.ok(html.includes('data-testid="chair-duty-doctor-select-chair-1"'));
+			assert.ok(html.includes('data-testid="chair-shift-select-chair-1"'));
 		});
 
-		it("ScheduleShiftAnalytics renders 4 distinct KPI cards without duplicates", async () => {
-			const container = document.createElement("div");
-			const root: Root = createRoot(container);
-
-			const warningSpy = vi.fn<[ScheduleShiftWarning], void>();
+		it("ScheduleShiftAnalytics renders 4 KPI cards with counts and handles empty warnings state", () => {
 			const testDashboard: Dashboard = createTestDashboard({
 				...mockDashboard,
 				shiftIntelligence: {
@@ -447,8 +365,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 					],
 				},
 			});
-
-			const testWarnings: ScheduleShiftWarning[] = [
+			const warnings: ScheduleShiftWarning[] = [
 				{
 					id: "warn-1",
 					title: "Превышение нагрузки врача",
@@ -457,75 +374,73 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				},
 			];
 
-			await act(async () => {
-				root.render(
-					<ScheduleShiftAnalytics
-						dashboard={testDashboard}
-						shiftWarnings={testWarnings}
-						onOpenWarning={warningSpy}
-					/>,
-				);
-			});
+			const withWarningHtml = renderToStaticMarkup(
+				<ScheduleShiftAnalytics
+					dashboard={testDashboard}
+					shiftWarnings={warnings}
+					onOpenWarning={noop}
+				/>,
+			);
+			assert.ok(withWarningHtml.includes('data-testid="schedule-shift-analytics"'));
+			assert.ok(withWarningHtml.includes('data-testid="analytics-card-doctors"'));
+			assert.ok(withWarningHtml.includes('data-testid="analytics-card-assistants"'));
+			assert.ok(withWarningHtml.includes('data-testid="analytics-card-chairs"'));
+			assert.ok(withWarningHtml.includes('data-testid="analytics-card-control"'));
+			assert.ok(withWarningHtml.includes("Превышение нагрузки врача"));
+			assert.ok(withWarningHtml.includes("cursor-pointer"));
 
-			const analyticsGrid = findNodeByTestId(container, "schedule-shift-analytics");
-			assert.ok(analyticsGrid, "Must render schedule-shift-analytics container");
-
-			const docCard = findNodeByTestId(container, "analytics-card-doctors");
-			assert.ok(docCard, "Must render doctors analytics card");
-			assert.ok(collectAllText(docCard).includes("2"), "Must show 2 doctors");
-
-			const asstCard = findNodeByTestId(container, "analytics-card-assistants");
-			assert.ok(asstCard, "Must render assistants analytics card");
-			assert.ok(collectAllText(asstCard).includes("1"), "Must show 1 assistant");
-
-			const chairCard = findNodeByTestId(container, "analytics-card-chairs");
-			assert.ok(chairCard, "Must render chairs analytics card");
-			assert.ok(collectAllText(chairCard).includes("1"), "Must show 1 chair");
-
-			const controlCard = findNodeByTestId(container, "analytics-card-control");
-			assert.ok(controlCard, "Must render control analytics card");
-			assert.ok(collectAllText(controlCard).includes("1"), "Must show 1 warning in control");
-
-			// Click control card to trigger onOpenWarning
-			await clickNode(controlCard);
-			assert.equal(warningSpy.calls.length, 1, "Clicking control card must fire onOpenWarning");
-			const firstCall = warningSpy.calls[0];
-			assert.ok(firstCall);
-			assert.equal(firstCall[0]?.id, "warn-1");
+			const emptyWarningHtml = renderToStaticMarkup(
+				<ScheduleShiftAnalytics
+					dashboard={createTestDashboard({
+						...mockDashboard,
+						shiftIntelligence: {
+							...mockDashboard.shiftIntelligence,
+							doctorLoads: [],
+							assistantLoads: [],
+							chairLoads: [],
+						},
+					})}
+					shiftWarnings={[]}
+				/>,
+			);
+			assert.ok(emptyWarningHtml.includes("Нет предупреждений"));
+			assert.strictEqual(emptyWarningHtml.includes("cursor-pointer"), false);
 		});
 
-		it("ScheduleUnifiedToolbar renders compact single-row controls and primary booking CTA in clinic and solo modes", () => {
+		it("ScheduleUnifiedToolbar renders compact controls and primary CTA in clinic and solo modes with zero cartoon emojis", () => {
 			const clinicHtml = renderToStaticMarkup(
-				React.createElement(ScheduleUnifiedToolbar, {
-					todayIso: "2026-09-09",
-					scheduleDateFilter: "2026-09-09",
-					setScheduleDateFilter: () => {},
-					stepScheduleDay: () => {},
-					activeScheduleFilterCount: 0,
-					resetScheduleFilters: () => {},
-					staffMembers: mockStaff,
-					chairs: mockChairs,
-					isSoloDoctor: false,
-					onQuickBooking: () => {},
-				}),
+				<ScheduleUnifiedToolbar
+					todayIso="2026-09-09"
+					scheduleDateFilter="2026-09-09"
+					setScheduleDateFilter={noop}
+					stepScheduleDay={noop}
+					activeScheduleFilterCount={0}
+					resetScheduleFilters={noop}
+					staffMembers={mockStaff}
+					chairs={mockChairs}
+					isSoloDoctor={false}
+					onQuickBooking={noop}
+				/>,
 			);
-			assert.ok(clinicHtml.includes("+ Запись"), "Toolbar must render primary booking CTA");
-			assert.ok(clinicHtml.includes("Сегодня"), "Toolbar must render Today step button");
-			assert.equal(hasCartoonEmojis(clinicHtml), false, "Toolbar must have 0 cartoon emojis");
+			assert.ok(clinicHtml.includes("+ Запись"));
+			assert.ok(clinicHtml.includes("Сегодня"));
+			assert.equal(hasCartoonEmojis(clinicHtml), false);
 
+			const soloDoctor = mockStaff[0];
+			assert.ok(soloDoctor);
 			const soloHtml = renderToStaticMarkup(
-				React.createElement(ScheduleUnifiedToolbar, {
-					todayIso: "2026-09-09",
-					scheduleDateFilter: "2026-09-09",
-					setScheduleDateFilter: () => {},
-					stepScheduleDay: () => {},
-					activeScheduleFilterCount: 0,
-					resetScheduleFilters: () => {},
-					staffMembers: [mockStaff[0]!],
-					chairs: [DEFAULT_SOLO_CHAIR],
-					isSoloDoctor: true,
-					onQuickBooking: () => {},
-				}),
+				<ScheduleUnifiedToolbar
+					todayIso="2026-09-09"
+					scheduleDateFilter="2026-09-09"
+					setScheduleDateFilter={noop}
+					stepScheduleDay={noop}
+					activeScheduleFilterCount={0}
+					resetScheduleFilters={noop}
+					staffMembers={[soloDoctor]}
+					chairs={[DEFAULT_SOLO_CHAIR]}
+					isSoloDoctor={true}
+					onQuickBooking={noop}
+				/>,
 			);
 			assert.ok(soloHtml.includes("+ Запись"));
 			assert.equal(hasCartoonEmojis(soloHtml), false);

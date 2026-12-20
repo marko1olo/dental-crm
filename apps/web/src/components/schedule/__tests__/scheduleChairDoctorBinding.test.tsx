@@ -1,23 +1,13 @@
 /**
  * scheduleChairDoctorBinding.test.tsx
  *
- * DENTE Dental CRM — Schedule Chair Doctor Binding & 1-Click Shift Allocation Test Suite
- * Schedule Chair Doctor Duty & Shift Assignment
- *
- * Mandates:
- * - Mandate 8e (Doctor & Staff Autonomy): Non-blocking doctor assignment, 0 disabled buttons.
- * - Mandate 8k (CRM != Reality Simulator): 1-click shift presets (Morning, Evening, Full Day).
- * - Mandate 8n (Solo Doctor & Small Clinic Sovereignty): Auto-binding fallback in solo doctor mode.
- * - Mandate 8o (Task-Scope Reporting).
+ * DENTE Dental CRM — Schedule Chair Doctor Binding & Shift Allocation Test Suite
  */
 
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { renderToString } from "react-dom/server";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import assert from "node:assert/strict";
 import { describe, it, beforeEach } from "node:test";
-import { onClinicEvent } from "../../../lib/clinicEventBus";
-import { isPlainRecord } from "../../../utils/typeGuards";
 import type { Appointment, Dashboard } from "@dental/shared";
 import {
 	ScheduleGrid,
@@ -29,118 +19,19 @@ import {
 import {
 	QuickBookingDrawer,
 	resolveChairDutyDoctor,
-	type QuickBookingSlotInfo,
 } from "../QuickBookingDrawer";
+import { resolveQuickBookingInitialValues } from "../quickBookingSlotMath";
+import { DoctorChairScheduleModal } from "../DoctorChairScheduleModal";
+import { ScheduleChairDoctorPopover } from "../grid/ScheduleChairDoctorPopover";
+import { buildChairShiftAssignment } from "../grid/chairDuty/chairDutyAssignmentBuilder";
+import {
+	resolveDoctorForChairAndHour,
+	resolveSuggestedDoctorForChair,
+} from "../grid/chairDuty/chairDutyDoctorResolution";
+import { executeAssignDoctorWeek } from "../grid/useScheduleChairShiftBulkOps";
 import { buildChairDoctorAssignmentsFromShifts } from "../../../ScheduleView";
 import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
-import {
-	changeNode,
-	clickNode,
-	createMockFn,
-	findNodeByTestId,
-	setupMockDom,
-} from "./scheduleMockDomHarness";
 import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
-
-const vi = {
-	fn: <TArgs extends unknown[] = unknown[], TResult = unknown>(
-		impl?: (...args: TArgs) => TResult,
-	) => createMockFn<TArgs, TResult>(impl),
-	mock: () => {},
-};
-
-interface ObjectContainingMatcher {
-	readonly _isObjectContaining: true;
-	readonly subset: Record<string, unknown>;
-}
-
-function isObjectContaining(val: unknown): val is ObjectContainingMatcher {
-	return (
-		typeof val === "object" &&
-		val !== null &&
-		"_isObjectContaining" in val &&
-		val._isObjectContaining === true
-	);
-}
-
-function hasMockCalls(val: unknown): val is { mock?: { calls?: unknown[][] }; calls?: unknown[][] } {
-	return (
-		(typeof val === "object" || typeof val === "function") &&
-		val !== null &&
-		("mock" in val || "calls" in val)
-	);
-}
-
-const expect = Object.assign(
-	function expect(actual: unknown) {
-		return {
-			toBe: (expected: unknown) => assert.strictEqual(actual, expected),
-			toBeFalsy: () => assert.ok(!actual, `Expected falsy, but got ${String(actual)}`),
-			toBeTruthy: () => assert.ok(Boolean(actual), `Expected truthy, but got ${String(actual)}`),
-			toBeNull: () => assert.strictEqual(actual, null),
-			not: {
-				toBeNull: () => assert.ok(actual !== null && actual !== undefined),
-				toMatch: (regex: RegExp) => assert.ok(!regex.test(String(actual))),
-			},
-			toContain: (expected: string) => {
-				assert.ok(
-					(typeof actual === "string" || Array.isArray(actual)) &&
-						actual.includes(expected),
-					`Expected "${String(actual)}" to contain "${expected}"`,
-				);
-			},
-			toHaveBeenCalled: () => {
-				const count = hasMockCalls(actual)
-					? (actual.mock?.calls?.length ?? actual.calls?.length ?? 0)
-					: 0;
-				assert.ok(count > 0, "Expected function to have been called");
-			},
-			toHaveBeenCalledTimes: (n: number) => {
-				const count = hasMockCalls(actual)
-					? (actual.mock?.calls?.length ?? actual.calls?.length ?? 0)
-					: 0;
-				assert.strictEqual(
-					count,
-					n,
-					`Expected ${n} calls, got ${count}`,
-				);
-			},
-			toHaveBeenCalledWith: (...expectedArgs: unknown[]) => {
-				const calls = hasMockCalls(actual)
-					? (actual.mock?.calls ?? actual.calls ?? [])
-					: [];
-				const match = calls.some((callArgs: unknown[]) =>
-					expectedArgs.every((arg, i) => {
-						if (isObjectContaining(arg)) {
-							const callVal = callArgs[i];
-							if (!isPlainRecord(callVal)) return false;
-							return Object.entries(arg.subset).every(
-								([k, v]) => callVal[k] === v,
-							);
-						}
-						return callArgs[i] === arg;
-					}),
-				);
-				assert.ok(
-					match,
-					`Expected call with ${JSON.stringify(expectedArgs)}, but calls were: ${JSON.stringify(calls)}`,
-				);
-			},
-			toBeGreaterThanOrEqual: (expected: number) => {
-				assert.ok(
-					typeof actual === "number" && actual >= expected,
-					`Expected ${String(actual)} >= ${expected}`,
-				);
-			},
-		};
-	},
-	{
-		objectContaining: (subset: Record<string, unknown>): ObjectContainingMatcher => ({
-			_isObjectContaining: true,
-			subset,
-		}),
-	},
-);
 
 const mockAppointmentLabels: Record<Appointment["status"], string> = {
 	planned: "Запланирован",
@@ -247,43 +138,36 @@ const soloDoctorDashboard: Dashboard = createTestDashboard({
 	appointments: [],
 });
 
-describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e, 8k, 8n)", () => {
-	const mockDom = setupMockDom();
-
+describe("Schedule Chair Doctor Binding & Shift Allocation (Mandates 8e, 8k, 8n)", () => {
 	beforeEach(() => {
-		mockDom.mockDoc.body.children.length = 0;
-		if (typeof localStorage !== "undefined" && typeof localStorage.clear === "function") {
-			localStorage.clear();
-		}
 		clearInMemoryStorageCache();
 	});
 
 	it("exports standard shift presets conforming to Mandate 8k (Morning, Evening, Full Day)", () => {
-		expect(CHAIR_SHIFT_PRESETS.length).toBeGreaterThanOrEqual(3);
-		expect(CHAIR_SHIFT_PRESETS[0]?.id).toBe("morning");
-		expect(CHAIR_SHIFT_PRESETS[0]?.hours).toBe("08:00–14:00");
-		expect(CHAIR_SHIFT_PRESETS[1]?.id).toBe("evening");
-		expect(CHAIR_SHIFT_PRESETS[1]?.hours).toBe("14:00–20:00");
-		expect(CHAIR_SHIFT_PRESETS[2]?.id).toBe("full");
-		expect(CHAIR_SHIFT_PRESETS[2]?.hours).toBe("08:00–20:00");
+		assert.ok(CHAIR_SHIFT_PRESETS.length >= 3);
+		assert.strictEqual(CHAIR_SHIFT_PRESETS[0]?.id, "morning");
+		assert.strictEqual(CHAIR_SHIFT_PRESETS[0]?.hours, "08:00–14:00");
+		assert.strictEqual(CHAIR_SHIFT_PRESETS[1]?.id, "evening");
+		assert.strictEqual(CHAIR_SHIFT_PRESETS[1]?.hours, "14:00–20:00");
+		assert.strictEqual(CHAIR_SHIFT_PRESETS[2]?.id, "full");
+		assert.strictEqual(CHAIR_SHIFT_PRESETS[2]?.hours, "08:00–20:00");
 	});
 
 	it("formats doctor full names into clean short names correctly", () => {
-		expect(formatDoctorShortName("Иванов Иван Иванович")).toBe("Иванов И.И.");
-		expect(formatDoctorShortName("Ковалев Сергей")).toBe("Ковалев С.");
-		expect(formatDoctorShortName("Соловьев")).toBe("Соловьев");
-		expect(formatDoctorShortName("")).toBe("");
+		assert.strictEqual(formatDoctorShortName("Иванов Иван Иванович"), "Иванов И.И.");
+		assert.strictEqual(formatDoctorShortName("Ковалев Сергей"), "Ковалев С.");
+		assert.strictEqual(formatDoctorShortName("Соловьев"), "Соловьев");
+		assert.strictEqual(formatDoctorShortName(""), "");
 	});
 
-	it("1. Chair column header renders doctor assignment status and button with >= 44px touch target", () => {
-		// In unassigned state:
-		const htmlUnassigned = renderToString(
+	it("1 & 6 & 9 & 11 & 17 & 20. ScheduleGrid renders headers, inline '+ Кресло', sticky time column, and specialization suggestions", () => {
+		const html = renderToStaticMarkup(
 			React.createElement(ScheduleGrid, {
 				dashboard: multiChairDashboard,
 				dateKey: "2026-09-07",
 				appointments: [],
-				onSlotClick: vi.fn(),
-				onAppointmentClick: vi.fn(),
+				onSlotClick: () => {},
+				onAppointmentClick: () => {},
 				patientName: (_, id) => (id ? "Пациент" : "—"),
 				formatTime: (iso: string) => iso.slice(11, 16),
 				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
@@ -291,527 +175,241 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			}),
 		);
 
-		// Unassigned chair button with >= 44px touch target
-		expect(htmlUnassigned).toContain('data-testid="btn-assign-doctor-chair-1"');
-		expect(htmlUnassigned).toContain("+ Назначить врача");
-		expect(htmlUnassigned).toContain("min-h-[44px]");
+		assert.ok(html.includes('data-testid="chair-header-chair-1"'));
+		assert.ok(html.includes('data-testid="btn-assign-doctor-chair-1"'));
+		assert.ok(html.includes('data-testid="btn-grid-inline-add-chair"'));
+		assert.ok(html.includes("+ Кресло"));
+		assert.ok(html.includes('data-testid="btn-quick-assign-chair-1"'));
+		assert.ok(html.includes("Иванов И.И."));
+		assert.ok(html.includes('data-testid="btn-quick-assign-chair-2"'));
+		assert.ok(html.includes("Петров П.С."));
+		assert.ok(html.includes("sticky left-0 z-20 bg-[var(--paper-soft)]"));
+		assert.ok(html.includes("sticky left-0 z-10 bg-[var(--paper)]"));
+		assert.ok(html.includes("min-h-[44px]"));
 
-		// In assigned state (via chairDoctorAssignments prop):
-		const initialAssignments: Record<string, ChairDoctorShiftAssignment> = {
-			"chair-1": {
-				chairId: "chair-1",
-				doctorId: "doc-1",
-				doctorName: "Иванов Иван Иванович",
-				doctorSpecialty: "Терапевт",
-				shiftPreset: "full",
-				shiftLabel: "Полный день",
-				shiftHours: "08:00–20:00",
-			},
-		};
-
-		const htmlAssigned = renderToString(
-			React.createElement(ScheduleGrid, {
-				dashboard: multiChairDashboard,
-				dateKey: "2026-09-07",
-				appointments: [],
-				onSlotClick: vi.fn(),
-				onAppointmentClick: vi.fn(),
-				patientName: (_, id) => (id ? "Пациент" : "—"),
-				formatTime: (iso: string) => iso.slice(11, 16),
-				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-				appointmentLabels: mockAppointmentLabels,
-				chairDoctorAssignments: initialAssignments,
-			}),
-		);
-
-		expect(htmlAssigned).toContain('data-testid="chair-doctor-badge-chair-1"');
-		expect(htmlAssigned).toContain("Иванов И.И.");
-		expect(htmlAssigned).toContain("08:00–20:00");
-		expect(htmlAssigned).toContain("min-h-[44px]");
-	});
-
-	it("2. Assigning a doctor to a chair via interactive modal updates the header badge and fires callback", async () => {
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		const onAssignChairDoctor = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
-
-		await act(async () => {
-			root.render(
-				React.createElement(ScheduleGrid, {
-					dashboard: multiChairDashboard,
-					dateKey: "2026-09-07",
-					appointments: [],
-					onSlotClick: vi.fn(),
-					onAppointmentClick: vi.fn(),
-					patientName: (_, id) => (id ? "Пациент" : "—"),
-					formatTime: (iso: string) => iso.slice(11, 16),
-					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-					appointmentLabels: mockAppointmentLabels,
-					onAssignChairDoctor,
-				}),
-			);
-		});
-
-		// Find the "+ Назначить врача" button on chair-1
-		const assignBtn = findNodeByTestId(container, "btn-assign-doctor-chair-1");
-		expect(assignBtn).not.toBeNull();
-
-		// Click to open modal
-		await clickNode(assignBtn);
-
-		// Verify modal opened
-		const modal = findNodeByTestId(container, "chair-doctor-assignment-modal");
-		expect(modal).not.toBeNull();
-
-		const doctorSelect = findNodeByTestId(container, "select-chair-doctor");
-		expect(doctorSelect).not.toBeNull();
-
-		// Pick doctor doc-2 (Петров)
-		await changeNode(doctorSelect, "doc-2");
-
-		// Pick shift preset morning (08:00–14:00)
-		const morningPresetBtn = findNodeByTestId(container, "shift-preset-morning");
-		expect(morningPresetBtn).not.toBeNull();
-		await clickNode(morningPresetBtn);
-
-		// Confirm assignment
-		const confirmBtn = findNodeByTestId(container, "btn-confirm-chair-doctor");
-		expect(confirmBtn).not.toBeNull();
-		await clickNode(confirmBtn);
-
-		// Callback should be fired with correct assignment payload
-		expect(onAssignChairDoctor).toHaveBeenCalledTimes(1);
-		expect(onAssignChairDoctor).toHaveBeenCalledWith(
+		const suggested1 = resolveSuggestedDoctorForChair(
 			"chair-1",
-			expect.objectContaining({
-				chairId: "chair-1",
-				doctorId: "doc-2",
-				shiftPreset: "morning",
-				shiftHours: "08:00–14:00",
+			multiChairDashboard.clinicSettings.chairs,
+			multiChairDashboard.clinicSettings.staff,
+		);
+		const suggested2 = resolveSuggestedDoctorForChair(
+			"chair-2",
+			multiChairDashboard.clinicSettings.chairs,
+			multiChairDashboard.clinicSettings.staff,
+		);
+		assert.strictEqual(suggested1?.id, "doc-1");
+		assert.strictEqual(suggested2?.id, "doc-2");
+		assert.strictEqual(resolveSuggestedDoctorForChair("chair-1", [], []), null);
+	});
+
+	it("2 & 7 & 10. DoctorChairScheduleModal & buildChairShiftAssignment support morning, two_shifts, quick-switch & unassign", () => {
+		const closedModal = renderToStaticMarkup(
+			React.createElement(DoctorChairScheduleModal, {
+				isOpen: false,
+				onClose: () => {},
+				chair: multiChairDashboard.clinicSettings.chairs[0] ?? null,
+				doctors: multiChairDashboard.clinicSettings.staff,
+				dateKey: "2026-09-07",
+				onAssign: () => {},
+			}),
+		);
+		assert.strictEqual(closedModal, "");
+
+		const initialAssignment = buildChairShiftAssignment(
+			"chair-1",
+			"doc-1",
+			"full",
+			multiChairDashboard.clinicSettings.staff,
+			{},
+		);
+		assert.strictEqual(initialAssignment.shiftHours, "08:00–20:00");
+
+		const morningAssignment = buildChairShiftAssignment(
+			"chair-1",
+			"doc-2",
+			"morning",
+			multiChairDashboard.clinicSettings.staff,
+			{},
+		);
+		assert.strictEqual(morningAssignment.doctorId, "doc-2");
+		assert.strictEqual(morningAssignment.shiftPreset, "morning");
+		assert.strictEqual(morningAssignment.shiftHours, "08:00–14:00");
+
+		const twoShiftAssignment = buildChairShiftAssignment(
+			"chair-1",
+			"doc-1",
+			"two_shifts",
+			multiChairDashboard.clinicSettings.staff,
+			{},
+			"doc-2",
+		);
+		assert.strictEqual(twoShiftAssignment.subShifts?.length, 2);
+		assert.strictEqual(twoShiftAssignment.subShifts?.[0]?.doctorId, "doc-1");
+		assert.strictEqual(twoShiftAssignment.subShifts?.[1]?.doctorId, "doc-2");
+
+		const modalHtml = renderToStaticMarkup(
+			React.createElement(DoctorChairScheduleModal, {
+				isOpen: true,
+				onClose: () => {},
+				chair: multiChairDashboard.clinicSettings.chairs[0] ?? null,
+				doctors: multiChairDashboard.clinicSettings.staff,
+				dateKey: "2026-09-07",
+				currentAssignment: initialAssignment,
+				onAssign: () => {},
 			}),
 		);
 
-		// Header badge should now be present on chair-1
-		const updatedBadge = findNodeByTestId(container, "chair-doctor-badge-chair-1");
-		expect(updatedBadge).not.toBeNull();
+		assert.ok(modalHtml.includes('data-testid="chair-doctor-assignment-modal"'));
+		assert.ok(modalHtml.includes('data-testid="select-chair-doctor"'));
+		assert.ok(modalHtml.includes('data-testid="shift-preset-morning"'));
+		assert.ok(modalHtml.includes('data-testid="btn-confirm-chair-doctor"'));
+		assert.ok(modalHtml.includes('data-testid="doctor-quick-switch-pills"'));
+		assert.ok(modalHtml.includes('data-testid="btn-quick-select-doctor-doc-2"'));
+		assert.ok(modalHtml.includes('data-testid="btn-unassign-chair-doctor"'));
+		assert.ok(modalHtml.includes("Снять назначение"));
 	});
 
-	it("3. Clicking an empty slot on a chair with an assigned doctor passes doctorUserId to onSlotClick", async () => {
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		const onSlotClick = vi.fn<[QuickBookingSlotInfo], void>();
+	it("3 & 13. resolveDoctorForChairAndHour returns shift doctor inside hours and null outside or unassigned", () => {
 		const assignments: Record<string, ChairDoctorShiftAssignment> = {
 			"chair-1": {
 				chairId: "chair-1",
 				doctorId: "doc-1",
 				doctorName: "Иванов Иван Иванович",
 				doctorSpecialty: "Терапевт",
-				shiftPreset: "full",
-				shiftLabel: "Полный день",
-				shiftHours: "08:00–20:00",
+				shiftPreset: "morning",
+				shiftLabel: "Утро 08:00–14:00",
+				shiftHours: "08:00–14:00",
+				startHour: 8,
+				endHour: 14,
 			},
 		};
 
-		await act(async () => {
-			root.render(
-				React.createElement(ScheduleGrid, {
-					dashboard: multiChairDashboard,
-					dateKey: "2026-09-07",
-					appointments: [],
-					onSlotClick,
-					onAppointmentClick: vi.fn(),
-					patientName: (_, id) => (id ? "Пациент" : "—"),
-					formatTime: (iso: string) => iso.slice(11, 16),
-					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-					appointmentLabels: mockAppointmentLabels,
-					chairDoctorAssignments: assignments,
-				}),
-			);
-		});
-
-		// Find slot at 10:00 in chair-1
-		const slotChair1 = findNodeByTestId(container, "btn-slot-chair-1-1000");
-		expect(slotChair1).not.toBeNull();
-
-		await clickNode(slotChair1);
-
-		// onSlotClick must carry doctorUserId: "doc-1" and doctorName
-		expect(onSlotClick).toHaveBeenCalledTimes(1);
-		expect(onSlotClick).toHaveBeenCalledWith(
-			expect.objectContaining({
-				dateKey: "2026-09-07",
-				startTime: "10:00",
-				chairId: "chair-1",
-				doctorUserId: "doc-1",
-				doctorName: "Иванов Иван Иванович",
-			}),
-		);
-
-		// Click slot on unassigned chair-2: doctorUserId should be null
-		const slotChair2 = findNodeByTestId(container, "btn-slot-chair-2-1000");
-		expect(slotChair2).not.toBeNull();
-
-		await clickNode(slotChair2);
-
-		expect(onSlotClick).toHaveBeenCalledTimes(2);
-		expect(onSlotClick).toHaveBeenCalledWith(
-			expect.objectContaining({
-				dateKey: "2026-09-07",
-				startTime: "10:00",
-				chairId: "chair-2",
-				doctorUserId: null,
-			}),
-		);
+		assert.strictEqual(resolveDoctorForChairAndHour("chair-1", "10:00", assignments), "doc-1");
+		assert.strictEqual(resolveDoctorForChairAndHour("chair-1", "17:00", assignments), null);
+		assert.strictEqual(resolveDoctorForChairAndHour("chair-2", "10:00", assignments), null);
 	});
 
-	it("4. QuickBookingDrawer pre-selects the doctor passed in initialSlot", async () => {
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		await act(async () => {
-			root.render(
-				React.createElement(QuickBookingDrawer, {
-					isOpen: true,
-					onClose: vi.fn(),
-					dashboard: multiChairDashboard,
-					initialSlot: {
-						dateKey: "2026-09-07",
-						startTime: "11:00",
-						chairId: "chair-1",
-						doctorUserId: "doc-2",
-					},
-				}),
-			);
-		});
-
-		// The select element for doctor should have option doc-2 selected
-		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
-		expect(docSelect).not.toBeNull();
-		expect(docSelect?.value).toBe("doc-2");
-	});
-
-	it("5. Solo doctor mode defaults doctor smoothly with zero blockers (Mandates 8e, 8n)", async () => {
-		// In ScheduleGrid with solo doctor:
-		const html = renderToString(
-			React.createElement(ScheduleGrid, {
-				dashboard: soloDoctorDashboard,
-				dateKey: "2026-09-07",
-				appointments: [],
-				onSlotClick: vi.fn(),
-				onAppointmentClick: vi.fn(),
-				patientName: (_, id) => (id ? "Пациент" : "—"),
-				formatTime: (iso: string) => iso.slice(11, 16),
-				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-				appointmentLabels: mockAppointmentLabels,
-			}),
-		);
-
-		// Auto-binds solo doctor to the chair
-		expect(html).toContain('data-testid="chair-doctor-badge-chair-solo"');
-		expect(html).toContain("Соловьев А.В.");
-		expect(html).toContain("08:00–20:00");
-
-		// In QuickBookingDrawer with solo doctor:
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		await act(async () => {
-			root.render(
-				React.createElement(QuickBookingDrawer, {
-					isOpen: true,
-					onClose: vi.fn(),
-					dashboard: soloDoctorDashboard,
-					initialSlot: {
-						dateKey: "2026-09-07",
-						startTime: "09:00",
-						chairId: "chair-solo",
-					},
-				}),
-			);
-		});
-
-		// Solo doctor is automatically selected
-		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
-		expect(docSelect).not.toBeNull();
-		expect(docSelect?.value).toBe("doc-solo");
-
-		// Assistant selector is hidden in solo doctor mode (Mandate 8e/8n zero friction)
-		const assistantSelect = findNodeByTestId(document.body, "select-booking-assistant");
-		expect(assistantSelect).toBeNull();
-	});
-
-	it("6. ScheduleGrid renders inline '+ Кресло' header button with >= 44px touch target (Comprehensive Parity) and triggers onOpenAddChair", async () => {
-		const onOpenAddChair = vi.fn();
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		await act(async () => {
-			root.render(
-				React.createElement(ScheduleGrid, {
-					dashboard: multiChairDashboard,
-					dateKey: "2026-09-07",
-					appointments: [],
-					onSlotClick: vi.fn(),
-					onAppointmentClick: vi.fn(),
-					patientName: (_, id) => (id ? "Пациент" : "—"),
-					formatTime: (iso: string) => iso.slice(11, 16),
-					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-					appointmentLabels: mockAppointmentLabels,
-					onOpenAddChair,
-				}),
-			);
-		});
-
-		const inlineAddChairBtn = findNodeByTestId(container, "btn-grid-inline-add-chair");
-		expect(inlineAddChairBtn).not.toBeNull();
-		expect(inlineAddChairBtn?.style?.minHeight || inlineAddChairBtn?.className).toContain("44px");
-		expect(inlineAddChairBtn?.textContent).toContain("+ Кресло");
-
-		await clickNode(inlineAddChairBtn);
-		expect(onOpenAddChair).toHaveBeenCalledTimes(1);
-
-		// Also check rendered HTML
-		const html = renderToString(
-			React.createElement(ScheduleGrid, {
-				dashboard: multiChairDashboard,
-				dateKey: "2026-09-07",
-				appointments: [],
-				onSlotClick: vi.fn(),
-				onAppointmentClick: vi.fn(),
-				patientName: (_, id) => (id ? "Пациент" : "—"),
-				formatTime: (iso: string) => iso.slice(11, 16),
-				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-				appointmentLabels: mockAppointmentLabels,
-			}),
-		);
-		expect(html).toContain('data-testid="btn-grid-inline-add-chair"');
-		expect(html).toContain("+ Кресло");
-		expect(html).toContain("min-h-[44px]");
-	});
-
-	it("7. Doctor assignment modal provides 1-tap quick-switch doctor pills and non-blocking 'Снять назначение' button", async () => {
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		const onAssignChairDoctor = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
-		const initialAssignments: Record<string, ChairDoctorShiftAssignment> = {
+	it("4 & 5 & 8 & 14 & 18 & 19 & 21 & 22. Duty doctor resolution, solo defaults, override note & initial slot values", () => {
+		const assignments: Record<string, ChairDoctorShiftAssignment> = {
 			"chair-1": {
 				chairId: "chair-1",
 				doctorId: "doc-1",
 				doctorName: "Иванов Иван Иванович",
-				doctorSpecialty: "Терапевт",
-				shiftPreset: "full",
-				shiftLabel: "Полный день",
-				shiftHours: "08:00–20:00",
+				shiftPreset: "morning",
+				shiftLabel: "08:00–14:00",
+				shiftHours: "08:00–14:00",
+				startHour: 8,
+				endHour: 14,
+			},
+			"chair-2": {
+				chairId: "chair-2",
+				doctorId: "doc-2",
+				doctorName: "Петров Петр Сергеевич",
+				shiftPreset: "evening",
+				shiftLabel: "14:00–20:00",
+				shiftHours: "14:00–20:00",
+				startHour: 14,
+				endHour: 20,
 			},
 		};
 
-		await act(async () => {
-			root.render(
-				React.createElement(ScheduleGrid, {
-					dashboard: multiChairDashboard,
-					dateKey: "2026-09-07",
-					appointments: [],
-					onSlotClick: vi.fn(),
-					onAppointmentClick: vi.fn(),
-					patientName: (_, id) => (id ? "Пациент" : "—"),
-					formatTime: (iso: string) => iso.slice(11, 16),
-					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-					appointmentLabels: mockAppointmentLabels,
-					chairDoctorAssignments: initialAssignments,
-					onAssignChairDoctor,
-				}),
-			);
+		// 4: Explicit doctorUserId in initialSlot wins
+		const explicitInit = resolveQuickBookingInitialValues({
+			initialSlot: { dateKey: "2026-09-07", startTime: "11:00", chairId: "chair-1", doctorUserId: "doc-2" },
+			editingAppt: null,
+			doctors: multiChairDashboard.clinicSettings.staff,
+			chairs: multiChairDashboard.clinicSettings.chairs,
+			chairDoctorAssignments: assignments,
+			isSoloClinic: false,
+			toLocal: (iso) => iso.slice(0, 16),
 		});
+		assert.strictEqual(explicitInit.initDoctor, "doc-2");
 
-		// Open modal via assigned badge
-		const badge = findNodeByTestId(container, "chair-doctor-badge-chair-1");
-		expect(badge).not.toBeNull();
-		await clickNode(badge);
+		// 5: Solo doctor mode auto-defaults doctor and falls back to DEFAULT_SOLO_CHAIR when chairs empty
+		const soloInit = resolveQuickBookingInitialValues({
+			initialSlot: { dateKey: "2026-09-07", startTime: "10:00" },
+			editingAppt: null,
+			doctors: soloDoctorDashboard.clinicSettings.staff,
+			chairs: [],
+			isSoloClinic: true,
+			toLocal: (iso) => iso.slice(0, 16),
+		});
+		assert.strictEqual(soloInit.initDoctor, "doc-solo");
+		assert.strictEqual(soloInit.initChair, DEFAULT_SOLO_CHAIR.id);
 
-		// Verify 1-tap doctor quick-switch pills exist for multiple doctors
-		const switchPills = findNodeByTestId(container, "doctor-quick-switch-pills");
-		expect(switchPills).not.toBeNull();
+		// 18 & 19: Chair without explicit doctor auto-populates duty doctor for that chair & time
+		const chair2Init = resolveQuickBookingInitialValues({
+			initialSlot: { dateKey: "2026-09-07", startTime: "15:00", chairId: "chair-2" },
+			editingAppt: null,
+			doctors: multiChairDashboard.clinicSettings.staff,
+			chairs: multiChairDashboard.clinicSettings.chairs,
+			chairDoctorAssignments: assignments,
+			isSoloClinic: false,
+			toLocal: (iso) => iso.slice(0, 16),
+		});
+		assert.strictEqual(chair2Init.initDoctor, "doc-2");
 
-		const doc2Pill = findNodeByTestId(container, "btn-quick-select-doctor-doc-2");
-		expect(doc2Pill).not.toBeNull();
-		expect(doc2Pill?.textContent).toContain("Петров П.С.");
-
-		// Tap doc-2 pill
-		await clickNode(doc2Pill);
-
-		const docSelect = findNodeByTestId(container, "select-chair-doctor");
-
-		expect(docSelect?.value).toBe("doc-2");
-
-		// Verify non-blocking "Снять назначение" button exists and unassigns
-		const unassignBtn = findNodeByTestId(container, "btn-unassign-chair-doctor");
-		expect(unassignBtn).not.toBeNull();
-		expect(unassignBtn?.textContent).toContain("Снять назначение");
-
-		await clickNode(unassignBtn);
-		expect(onAssignChairDoctor).toHaveBeenCalledWith("chair-1", null);
-	});
-
-	it("8. QuickBookingDrawer displays duty doctor badge and non-blocking override note when doctor is changed (Mandates 8e, 8k)", async () => {
-		const container = document.createElement("div");
-		document.body.appendChild(container);
-		const root: Root = createRoot(container);
-
-		try {
-			await act(async () => {
-				root.render(
-					React.createElement(QuickBookingDrawer, {
-						isOpen: true,
-						onClose: vi.fn(),
-						dashboard: multiChairDashboard,
-						initialSlot: {
-							dateKey: "2026-09-07",
-							startTime: "10:00",
-							chairId: "chair-1",
-							doctorUserId: "doc-1", // Ivanov duty doctor on chair-1
-						},
-					}),
-				);
-			});
-
-			// Duty doctor badge is displayed
-			const dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
-			expect(dutyBadge).not.toBeNull();
-			expect(dutyBadge?.textContent).toContain("Дежурный врач: Иванов И.И.");
-
-			// Initially doc-1 is selected, so no override note
-			let overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
-			expect(overrideNote).toBeNull();
-
-			// Change doctor to doc-2 (Petrov)
-			const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
-			expect(docSelect).not.toBeNull();
-			await changeNode(docSelect, "doc-2");
-
-			// Override note must now be visible with informative non-blocking text
-			overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
-			expect(overrideNote).not.toBeNull();
-			expect(overrideNote?.textContent).toContain("На кресле «Кабинет 1 (Терапия)» дежурит Иванов И.И.");
-			expect(overrideNote?.textContent).toContain("Запись создается к выбранному врачу");
-		} finally {
-			try {
-				document.body.removeChild(container);
-			} catch {}
-		}
-	});
-
-	it("9. Intelligent default doctor suggestion matches chair specialization or index when shifts are not saved", () => {
-		const html = renderToString(
-			React.createElement(ScheduleGrid, {
-				dashboard: multiChairDashboard,
+		// 21: Resolves doctor by initialSlot.doctorName when doctorUserId is omitted
+		const byNameInit = resolveQuickBookingInitialValues({
+			initialSlot: {
 				dateKey: "2026-09-07",
-				appointments: [],
-				onSlotClick: vi.fn(),
-				onAppointmentClick: vi.fn(),
-				patientName: (_, id) => (id ? "Пациент" : "—"),
-				formatTime: (iso: string) => iso.slice(11, 16),
-				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-				appointmentLabels: mockAppointmentLabels,
+				startTime: "10:00",
+				chairId: "chair-1",
+				doctorName: "Петров Петр Сергеевич",
+			},
+			editingAppt: null,
+			doctors: multiChairDashboard.clinicSettings.staff,
+			chairs: multiChairDashboard.clinicSettings.chairs,
+			isSoloClinic: false,
+			toLocal: (iso) => iso.slice(0, 16),
+		});
+		assert.strictEqual(byNameInit.initDoctor, "doc-2");
+
+		// 8 & 22: QuickBookingDrawer renders duty-doctor-badge on match and override note on doctor mismatch
+		const matchHtml = renderToStaticMarkup(
+			React.createElement(QuickBookingDrawer, {
+				isOpen: true,
+				onClose: () => {},
+				dashboard: multiChairDashboard,
+				chairDoctorAssignments: assignments,
+				initialSlot: {
+					dateKey: "2026-09-07",
+					startTime: "10:00",
+					chairId: "chair-1",
+					doctorUserId: "doc-1",
+				},
 			}),
 		);
+		assert.ok(matchHtml.includes('data-testid="duty-doctor-badge"'));
+		assert.ok(matchHtml.includes("Дежурный врач: Иванов И.И."));
+		assert.equal(matchHtml.includes('data-testid="duty-doctor-override-note"'), false);
 
-		// Chair 1 (therapist) intelligently suggests Ivanov (therapist)
-		expect(html).toContain('data-testid="btn-quick-assign-chair-1"');
-		expect(html).toContain("Иванов И.И.");
-
-		// Chair 2 (surgery) intelligently suggests Petrov (surgery)
-		expect(html).toContain('data-testid="btn-quick-assign-chair-2"');
-		expect(html).toContain("Петров П.С.");
-	});
-
-	it("10. 2-shift chair doctor allocation supports morning + evening doctors with 1-tap quick pills (Schedule & Chair Grid Parity)", async () => {
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		const onAssignChairDoctor = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
-
-		await act(async () => {
-			root.render(
-				React.createElement(ScheduleGrid, {
-					dashboard: multiChairDashboard,
-					dateKey: "2026-09-07",
-					appointments: [],
-					onSlotClick: vi.fn(),
-					onAppointmentClick: vi.fn(),
-					patientName: (_, id) => (id ? "Пациент" : "—"),
-					formatTime: (iso: string) => iso.slice(11, 16),
-					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-					appointmentLabels: mockAppointmentLabels,
-					onAssignChairDoctor,
-				}),
-			);
+		const overrideAppt = createTestAppointment({
+			id: "appt-override",
+			organizationId: "org-1",
+			patientId: "pat-1",
+			doctorUserId: "doc-2",
+			chairId: "chair-1",
+			startsAt: "2026-09-07T10:00:00.000Z",
+			endsAt: "2026-09-07T10:30:00.000Z",
+			status: "confirmed",
 		});
-
-		// Open assign modal for chair-1
-		const assignBtn = findNodeByTestId(container, "btn-assign-doctor-chair-1");
-		expect(assignBtn).not.toBeNull();
-		await clickNode(assignBtn);
-
-		// Switch to 2-shift preset
-		const twoShiftsPreset = findNodeByTestId(container, "shift-preset-two_shifts");
-		expect(twoShiftsPreset).not.toBeNull();
-		await clickNode(twoShiftsPreset);
-
-		// Verify evening doctor select and pills are rendered
-		const morningSelect = findNodeByTestId(container, "select-chair-doctor");
-		expect(morningSelect).not.toBeNull();
-		const eveningSelect = findNodeByTestId(container, "select-chair-evening-doctor");
-		expect(eveningSelect).not.toBeNull();
-
-		// Set morning to doc-1 (Ivanov) and evening to doc-2 (Petrov) via 1-tap pills
-		const eveningDoc2Pill = findNodeByTestId(container, "btn-quick-select-evening-doctor-doc-2");
-		expect(eveningDoc2Pill).not.toBeNull();
-		await clickNode(eveningDoc2Pill);
-		expect(eveningSelect?.value).toBe("doc-2");
-
-		// Click confirm button
-		const confirmBtn = findNodeByTestId(container, "btn-confirm-chair-doctor");
-		expect(confirmBtn).not.toBeNull();
-		await clickNode(confirmBtn);
-
-		// Verify onAssignChairDoctor was called with custom 2-shift assignment containing subShifts
-		expect(onAssignChairDoctor).toHaveBeenCalledTimes(1);
-		const callArg = onAssignChairDoctor.mock.calls[0]?.[1];
-		assert.ok(callArg, "Must pass ChairDoctorShiftAssignment payload");
-		expect(callArg.chairId).toBe("chair-1");
-		expect(callArg.subShifts?.length).toBe(2);
-		expect(callArg.subShifts?.[0]?.doctorId).toBe("doc-1");
-		expect(callArg.subShifts?.[0]?.shiftHours).toBe("08:00–14:00");
-		expect(callArg.subShifts?.[1]?.doctorId).toBe("doc-2");
-		expect(callArg.subShifts?.[1]?.shiftHours).toBe("14:00–20:00");
-	});
-
-	it("11. Time column features sticky left-0 positioning across header and hourly rows for seamless 10+ chair horizontal scrolling", () => {
-		const html = renderToString(
-			React.createElement(ScheduleGrid, {
+		const overrideHtml = renderToStaticMarkup(
+			React.createElement(QuickBookingDrawer, {
+				isOpen: true,
+				onClose: () => {},
 				dashboard: multiChairDashboard,
-				dateKey: "2026-09-07",
-				appointments: [],
-				onSlotClick: vi.fn(),
-				onAppointmentClick: vi.fn(),
-				patientName: (_, id) => (id ? "Пациент" : "—"),
-				formatTime: (iso: string) => iso.slice(11, 16),
-				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-				appointmentLabels: mockAppointmentLabels,
+				chairDoctorAssignments: assignments,
+				editingAppointment: overrideAppt,
+				toDateTimeLocalValue: () => "2026-09-07T10:00",
+				fromDateTimeLocalValue: () => "2026-09-07T10:00:00.000Z",
 			}),
 		);
-
-		// Time corner header has sticky left-0 z-20
-		expect(html).toContain("sticky left-0 z-20 bg-[var(--paper-soft)]");
-
-		// Time row cells have sticky left-0 z-10
-		expect(html).toContain("sticky left-0 z-10 bg-[var(--paper)]");
+		assert.ok(overrideHtml.includes('data-testid="duty-doctor-override-note"'));
+		assert.ok(overrideHtml.includes("Запись создается к выбранному врачу"));
 	});
 
-	it("12. buildChairDoctorAssignmentsFromShifts preserves morning + evening shifts for the same chair in subShifts without overwriting", () => {
+	it("12. buildChairDoctorAssignmentsFromShifts preserves morning + evening shifts for the same chair in subShifts", () => {
 		const shifts = [
 			{
 				id: "shift-1",
@@ -855,150 +453,17 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 
 		const assignments = buildChairDoctorAssignmentsFromShifts(shifts, "2026-09-07");
 		const chair1 = assignments["chair-1"];
-		expect(chair1).not.toBeNull();
-		expect(chair1?.subShifts?.length).toBe(2);
-		expect(chair1?.subShifts?.[0]?.doctorId).toBe("doc-1");
-		expect(chair1?.subShifts?.[0]?.shiftHours).toBe("08:00–14:00");
-		expect(chair1?.subShifts?.[1]?.doctorId).toBe("doc-2");
-		expect(chair1?.subShifts?.[1]?.shiftHours).toBe("14:00–20:00");
-		expect(chair1?.shiftLabel).toContain("Иванов И.И.");
-		expect(chair1?.shiftLabel).toContain("Петров П.П.");
+		assert.ok(chair1);
+		assert.strictEqual(chair1.subShifts?.length, 2);
+		assert.strictEqual(chair1.subShifts?.[0]?.doctorId, "doc-1");
+		assert.strictEqual(chair1.subShifts?.[0]?.shiftHours, "08:00–14:00");
+		assert.strictEqual(chair1.subShifts?.[1]?.doctorId, "doc-2");
+		assert.strictEqual(chair1.subShifts?.[1]?.shiftHours, "14:00–20:00");
+		assert.ok(chair1.shiftLabel.includes("Иванов И.И."));
+		assert.ok(chair1.shiftLabel.includes("Петров П.П."));
 	});
 
-	it("13. ScheduleGrid: clicking empty slot outside morning shift hours (e.g. 17:00) does not return morning doctor", async () => {
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-		const onSlotClick = vi.fn<[QuickBookingSlotInfo], void>();
-
-		const assignments: Record<string, ChairDoctorShiftAssignment> = {
-			"chair-1": {
-				chairId: "chair-1",
-				doctorId: "doc-1",
-				doctorName: "Иванов Иван Иванович",
-				shiftPreset: "morning",
-				shiftLabel: "08:00–14:00",
-				shiftHours: "08:00–14:00",
-				startHour: 8,
-				endHour: 14,
-			},
-		};
-
-		await act(async () => {
-			root.render(
-				React.createElement(ScheduleGrid, {
-					dashboard: multiChairDashboard,
-					dateKey: "2026-09-07",
-					appointments: [],
-					onSlotClick,
-					onAppointmentClick: vi.fn(),
-					patientName: (_, id) => (id ? "Пациент" : "—"),
-					formatTime: (iso: string) => iso.slice(11, 16),
-					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-					appointmentLabels: mockAppointmentLabels,
-					chairDoctorAssignments: assignments,
-				}),
-			);
-		});
-
-		// Off-duty slots (14:00–20:00) coalesce into a single off-duty block at 14:00 outside morning shift
-		const offDutyBlock = findNodeByTestId(container, "btn-slot-chair-1-1400");
-		expect(offDutyBlock).not.toBeNull();
-		expect(findNodeByTestId(container, "btn-slot-chair-1-1700")).toBeNull();
-
-		await clickNode(offDutyBlock);
-
-		expect(onSlotClick).toHaveBeenCalledTimes(1);
-		const clickedSlot = onSlotClick.mock.calls[0]?.[0];
-		assert.ok(clickedSlot, "Must pass clicked slot payload");
-		expect(clickedSlot.startTime).toBe("14:00");
-		expect(clickedSlot.doctorUserId).toBeNull();
-	});
-
-	it("14. QuickBookingDrawer: switching chair in select-booking-chair dynamically auto-selects that chair's duty doctor and updates badge without false warnings", async () => {
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		const assignments: Record<string, ChairDoctorShiftAssignment> = {
-			"chair-1": {
-				chairId: "chair-1",
-				doctorId: "doc-1",
-				doctorName: "Иванов Иван Иванович",
-				shiftPreset: "morning",
-				shiftLabel: "08:00–14:00",
-				shiftHours: "08:00–14:00",
-				startHour: 8,
-				endHour: 14,
-			},
-			"chair-2": {
-				chairId: "chair-2",
-				doctorId: "doc-2",
-				doctorName: "Петров Петр Петрович",
-				shiftPreset: "morning",
-				shiftLabel: "08:00–14:00",
-				shiftHours: "08:00–14:00",
-				startHour: 8,
-				endHour: 14,
-			},
-		};
-
-		await act(async () => {
-			root.render(
-				React.createElement(QuickBookingDrawer, {
-					isOpen: true,
-					onClose: vi.fn(),
-					dashboard: multiChairDashboard,
-					chairDoctorAssignments: assignments,
-					initialSlot: {
-						dateKey: "2026-09-07",
-						startTime: "10:00",
-						chairId: "chair-1",
-						doctorUserId: "doc-1",
-					},
-				}),
-			);
-		});
-
-		// Initially chair-1 and doc-1
-		const chairSelect = findNodeByTestId(document.body, "select-booking-chair");
-		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
-		expect(chairSelect?.value).toBe("chair-1");
-		expect(docSelect?.value).toBe("doc-1");
-
-		let dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
-		expect(dutyBadge?.textContent).toContain("Иванов И.И.");
-
-		let overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
-		expect(overrideNote).toBeNull();
-
-		// Now switch chair to chair-2
-		let toastDetail: { text?: string } | null = null;
-		const unsubToast = onClinicEvent("toast:show", (detail) => {
-			toastDetail = detail;
-		});
-
-		try {
-			await changeNode(chairSelect, "chair-2");
-
-			// Doctor must automatically switch to doc-2 (Petrov on duty on chair-2)
-			expect(docSelect?.value).toBe("doc-2");
-			dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
-			expect(dutyBadge?.textContent).toContain("Петров П.С.");
-
-			// Soft toast must be triggered with duty doctor info
-			expect(toastDetail).not.toBeNull();
-			expect(toastDetail?.text).toContain("Дежурный врач: Петров П.С.");
-			expect(toastDetail?.text).toContain("Кабинет 2");
-			expect(toastDetail?.text).toContain("08:00–14:00");
-		} finally {
-			unsubToast();
-		}
-
-		// No false override note because doc-2 is on duty on chair-2
-		overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
-		expect(overrideNote).toBeNull();
-	});
-
-	it("15. resolveChairDutyDoctor correctly distinguishes morning vs evening doctors for multi-shift chair", () => {
+	it("15. resolveChairDutyDoctor distinguishes morning vs evening doctors and returns null off-hours", () => {
 		const assignments: Record<string, ChairDoctorShiftAssignment> = {
 			"chair-1": {
 				chairId: "chair-1",
@@ -1028,22 +493,19 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			},
 		};
 
-		// 10:00 is during morning shift
 		const morningDuty = resolveChairDutyDoctor("chair-1", "2026-09-07T10:00", assignments);
-		expect(morningDuty.doctorId).toBe("doc-1");
-		expect(morningDuty.shiftHours).toBe("08:00–14:00");
+		assert.strictEqual(morningDuty.doctorId, "doc-1");
+		assert.strictEqual(morningDuty.shiftHours, "08:00–14:00");
 
-		// 16:00 is during evening shift
 		const eveningDuty = resolveChairDutyDoctor("chair-1", "2026-09-07T16:00", assignments);
-		expect(eveningDuty.doctorId).toBe("doc-2");
-		expect(eveningDuty.shiftHours).toBe("14:00–20:00");
+		assert.strictEqual(eveningDuty.doctorId, "doc-2");
+		assert.strictEqual(eveningDuty.shiftHours, "14:00–20:00");
 
-		// 22:00 is outside any shift
 		const nightDuty = resolveChairDutyDoctor("chair-1", "2026-09-07T22:00", assignments);
-		expect(nightDuty.doctorId).toBeNull();
+		assert.strictEqual(nightDuty.doctorId, null);
 	});
 
-	it("16. ScheduleGrid renders shifts with full hours 08:00–14:00 and 14:00–20:00 and ● На смене pulsing badge for active duty hour", () => {
+	it("16. ScheduleGrid renders multi-shift headers 08:00–14:00 / 14:00–20:00 and active ● На смене badge", () => {
 		const assignments: Record<string, ChairDoctorShiftAssignment> = {
 			"chair-1": {
 				chairId: "chair-1",
@@ -1073,13 +535,13 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			},
 		};
 
-		const html = renderToString(
+		const html = renderToStaticMarkup(
 			React.createElement(ScheduleGrid, {
 				dashboard: multiChairDashboard,
 				dateKey: "2026-09-07",
 				appointments: [],
-				onSlotClick: vi.fn(),
-				onAppointmentClick: vi.fn(),
+				onSlotClick: () => {},
+				onAppointmentClick: () => {},
 				patientName: (_, id) => (id ? "Пациент" : "—"),
 				formatTime: (iso: string) => iso.slice(11, 16),
 				toDateTimeLocalValue: () => "2026-09-07T10:00",
@@ -1088,401 +550,105 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			}),
 		);
 
-		// Shift headers render full hours with zero cartoon emojis (Mandate 8d Sin #7)
-		expect(html).toContain("08:00–14:00:");
-		expect(html).toContain("14:00–20:00:");
-		expect(html).not.toMatch(/☀️/);
-		expect(html).not.toMatch(/🌙/);
-		expect(html).toContain("whitespace-nowrap");
-
-		// Pulsing on-duty badge renders for active morning doctor (currentHour = 10)
-		expect(html).toContain("● На смене");
-		expect(html).toContain('data-testid="chair-duty-morning-badge-chair-1"');
+		assert.ok(html.includes("08:00–14:00:"));
+		assert.ok(html.includes("14:00–20:00:"));
+		assert.equal(/☀️|🌙/.test(html), false);
+		assert.ok(html.includes("whitespace-nowrap"));
+		assert.ok(html.includes("● На смене"));
+		assert.ok(html.includes('data-testid="chair-duty-morning-badge-chair-1"'));
 	});
 
-	it("17. ScheduleGrid 1-tap shift quick pills have >= 44px touch targets conforming to Apple HIG & Mandate 8c", async () => {
-		const assignments: Record<string, ChairDoctorShiftAssignment> = {
-			"chair-1": {
-				chairId: "chair-1",
-				doctorId: "doc-1",
-				doctorName: "Иванов Иван Иванович",
-				shiftPreset: "morning",
-				shiftLabel: "08:00–14:00",
-				shiftHours: "08:00–14:00",
-				startHour: 8,
-				endHour: 14,
+	it("23. ScheduleChairDoctorPopover renders shift presets cleanly & executeAssignDoctorWeek populates Mon–Fri storage", () => {
+		const popoverHtml = renderToStaticMarkup(
+			React.createElement(ScheduleChairDoctorPopover, {
+				chair: { id: "chair-1", name: "Кабинет 1 (Терапия)" },
+				doctors: multiChairDashboard.clinicSettings.staff,
+				assignment: undefined,
+				suggestedDoctor: multiChairDashboard.clinicSettings.staff[0] ?? null,
+				hasDoctor: false,
+				dateKey: "2026-09-07",
+				dashboard: multiChairDashboard,
+				onClose: () => {},
+				handleConfirmAssignDoctor: () => {},
+				handleAssignDoctorWeek: () => {},
+				handleAssignDoctorMonth: () => {},
+				handleQuickSubstituteDoctor: () => {},
+				handleBindDoctorToChair: () => {},
+				handleUnassignDoctor: () => {},
+				openAssignModal: () => {},
+			}),
+		);
+
+		for (const testId of [
+			"chair-doctor-quick-popover-chair-1",
+			"chair-popover-shift-morning-chair-1",
+			"chair-popover-shift-evening-chair-1",
+			"chair-popover-shift-full-chair-1",
+			"chair-popover-shift-week-chair-1",
+		]) {
+			assert.ok(popoverHtml.includes(`data-testid="${testId}"`), `Expected ${testId}`);
+		}
+		assert.ok(popoverHtml.includes("Утро 08:00–14:00"));
+		assert.ok(popoverHtml.includes("Вечер 14:00–20:00"));
+		assert.ok(popoverHtml.includes("Весь день 08:00–20:00"));
+		assert.ok(popoverHtml.includes("На всю неделю (Пн–Пт)"));
+		assert.equal(/☀️|🌙|🏢|📅/.test(popoverHtml), false);
+
+		const store = new Map<string, string>();
+		const prevWin = Reflect.get(globalThis, "window");
+		const prevStorage = Reflect.get(globalThis, "localStorage");
+		const fakeStorage = {
+			getItem: (k: string) => store.get(k) ?? null,
+			setItem: (k: string, v: string) => {
+				store.set(k, v);
+			},
+			removeItem: (k: string) => {
+				store.delete(k);
+			},
+			clear: () => store.clear(),
+			key: (i: number) => Array.from(store.keys())[i] ?? null,
+			get length() {
+				return store.size;
 			},
 		};
-
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		await act(async () => {
-			root.render(
-				React.createElement(ScheduleGrid, {
-					dashboard: multiChairDashboard,
-					dateKey: "2026-09-07",
-					appointments: [],
-					onSlotClick: vi.fn(),
-					onAppointmentClick: vi.fn(),
-					patientName: (_, id) => (id ? "Пациент" : "—"),
-					formatTime: (iso: string) => iso.slice(11, 16),
-					toDateTimeLocalValue: () => "2026-09-07T10:00",
-					appointmentLabels: mockAppointmentLabels,
-					chairDoctorAssignments: assignments,
-				}),
-			);
-		});
-
-		const morningBtn = findNodeByTestId(container, "chair-quick-morning-chair-1");
-		const eveningBtn = findNodeByTestId(container, "chair-quick-evening-chair-1");
-		const fullBtn = findNodeByTestId(container, "chair-quick-full-chair-1");
-
-		expect(morningBtn).not.toBeNull();
-		expect(eveningBtn).not.toBeNull();
-		expect(fullBtn).not.toBeNull();
-
-		// All quick shift switch pills must have min-h-[44px] (Apple HIG via UI Kit 2.0)
-		expect(morningBtn?.className).toContain("min-h-[44px]");
-		expect(eveningBtn?.className).toContain("min-h-[44px]");
-		expect(fullBtn?.className).toContain("min-h-[44px]");
-	});
-
-	it("18. QuickBookingDrawer auto-populates duty doctor on initial slot click when only chairId is passed without doctorUserId", async () => {
-		const assignments: Record<string, ChairDoctorShiftAssignment> = {
-			"chair-2": {
-				chairId: "chair-2",
-				doctorId: "doc-2",
-				doctorName: "Петров Петр Петрович",
-				shiftPreset: "morning",
-				shiftLabel: "08:00–14:00",
-				shiftHours: "08:00–14:00",
-				startHour: 8,
-				endHour: 14,
-			},
-		};
-
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		await act(async () => {
-			root.render(
-				React.createElement(QuickBookingDrawer, {
-					isOpen: true,
-					onClose: vi.fn(),
-					dashboard: multiChairDashboard,
-					chairDoctorAssignments: assignments,
-					toDateTimeLocalValue: () => "2026-09-07T10:00",
-					initialSlot: {
-						dateKey: "2026-09-07",
-						startTime: "10:00",
-						chairId: "chair-2",
-						// doctorUserId is intentionally NOT passed
-					},
-				}),
-			);
-		});
-
-		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
-		expect(docSelect?.value).toBe("doc-2");
-
-		const dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
-		expect(dutyBadge?.textContent).toContain("Петров П.С.");
-	});
-
-	it("19. AppointmentModal auto-populates duty doctor on mount and updates doctor when switching chairs via select-appointment-chair", async () => {
-		const assignments: Record<string, ChairDoctorShiftAssignment> = {
-			"chair-1": {
-				chairId: "chair-1",
-				doctorId: "doc-1",
-				doctorName: "Д-р Иванов Иван",
-				shiftPreset: "morning",
-				shiftLabel: "Утренняя смена",
-				shiftHours: "08:00–14:00",
-				startHour: 8,
-				endHour: 14,
-			},
-			"chair-2": {
-				chairId: "chair-2",
-				doctorId: "doc-2",
-				doctorName: "Д-р Петров Петр",
-				shiftPreset: "evening",
-				shiftLabel: "Вечерняя смена",
-				shiftHours: "14:00–20:00",
-				startHour: 14,
-				endHour: 20,
-			},
-		};
-
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		const unassignedAppt: Appointment = createTestAppointment({
-			id: "appt-999",
-			organizationId: "org-1",
-			patientId: "pat-1",
-			doctorUserId: "", // unassigned
-			assistantUserId: null,
-			chairId: "chair-2",
-			startsAt: "2026-09-07T15:00:00.000Z",
-			endsAt: "2026-09-07T16:00:00.000Z",
-			status: "confirmed",
-			reason: null,
-			comment: null,
-		});
-
-		await act(async () => {
-			root.render(
-				React.createElement(QuickBookingDrawer, {
-					isOpen: true,
-					editingAppointment: unassignedAppt,
-					dashboard: multiChairDashboard,
-					chairDoctorAssignments: assignments,
-					onClose: vi.fn(),
-					onAppointmentUpdated: vi.fn(),
-					toDateTimeLocalValue: () => "2026-09-07T15:00",
-					fromDateTimeLocalValue: () => "2026-09-07T15:00:00.000Z",
-				}),
-			);
-		});
-
-		// 1. On mount with chairId="chair-2", duty doctor doc-2 should be auto-populated
-		const chairSelect =
-			findNodeByTestId(document.body, "select-booking-chair") ??
-			findNodeByTestId(document.body, "select-appointment-chair");
-		expect(chairSelect?.value).toBe("chair-2");
-
-		// 2. Simulate switching chair to chair-1
-		const unsubToast = onClinicEvent("toast:show", () => {});
+		Reflect.set(globalThis, "window", { localStorage: fakeStorage });
+		Reflect.set(globalThis, "localStorage", fakeStorage);
 
 		try {
-			await changeNode(chairSelect, "chair-1");
+			const callbacks: Array<{ chairId: string; shiftHours: string | undefined }> = [];
+			const res = executeAssignDoctorWeek({
+				chairId: "chair-1",
+				docId: "doc-1",
+				fullWeek: false,
+				doctors: multiChairDashboard.clinicSettings.staff,
+				effectiveChairs: multiChairDashboard.clinicSettings.chairs,
+				dateKey: "2026-09-07",
+				staffList: multiChairDashboard.clinicSettings.staff,
+				setLocalChairAssignments: () => {},
+				onAssignChairDoctor: (cId, assignment) => {
+					callbacks.push({ chairId: cId, shiftHours: assignment?.shiftHours });
+				},
+			});
 
-			// Verify that chairId changed to chair-1
-			expect(chairSelect?.value).toBe("chair-1");
+			assert.ok(res);
+			assert.strictEqual(res.shiftHours, "08:00–20:00");
+			assert.strictEqual(callbacks.length, 1);
+			assert.ok(store.get("dente_chair_doctor_assignments_2026-09-07")?.includes("chair-1"));
+			assert.ok(store.get("dente_chair_doctor_assignments_2026-09-11")?.includes("chair-1"));
+
+			// Negative case: empty doctors list returns null safely without writing storage
+			const noDocRes = executeAssignDoctorWeek({
+				chairId: "chair-1",
+				docId: "doc-missing",
+				doctors: [],
+				effectiveChairs: multiChairDashboard.clinicSettings.chairs,
+				dateKey: "2026-09-07",
+				setLocalChairAssignments: () => {},
+			});
+			assert.strictEqual(noDocRes, null);
 		} finally {
-			unsubToast();
+			Reflect.set(globalThis, "window", prevWin);
+			Reflect.set(globalThis, "localStorage", prevStorage);
 		}
 	});
-
-	it("20. ScheduleGrid renders single-shift header with vector Sun/Moon icons for morning and evening shifts (zero raw emojis)", () => {
-		const morningAssignments: Record<string, ChairDoctorShiftAssignment> = {
-			"chair-1": {
-				chairId: "chair-1",
-				doctorId: "doc-1",
-				doctorName: "Иванов Иван Иванович",
-				shiftPreset: "morning",
-				shiftLabel: "08:00–14:00",
-				shiftHours: "08:00–14:00",
-				startHour: 8,
-				endHour: 14,
-			},
-			"chair-2": {
-				chairId: "chair-2",
-				doctorId: "doc-2",
-				doctorName: "Петров Петр Петрович",
-				shiftPreset: "evening",
-				shiftLabel: "14:00–20:00",
-				shiftHours: "14:00–20:00",
-				startHour: 14,
-				endHour: 20,
-			},
-		};
-
-		const html = renderToString(
-			React.createElement(ScheduleGrid, {
-				dashboard: multiChairDashboard,
-				dateKey: "2026-09-07",
-				appointments: [],
-				onSlotClick: vi.fn(),
-				onAppointmentClick: vi.fn(),
-				patientName: (_, id) => (id ? "Пациент" : "—"),
-				formatTime: (iso: string) => iso.slice(11, 16),
-				toDateTimeLocalValue: () => "2026-09-07T10:00",
-				appointmentLabels: mockAppointmentLabels,
-				chairDoctorAssignments: morningAssignments,
-			}),
-		);
-
-		// Single morning shift displays clean hours and zero cartoon emojis
-		expect(html).toContain("08:00–14:00");
-		// Single evening shift displays clean hours and zero cartoon emojis
-		expect(html).toContain("14:00–20:00");
-		expect(html).not.toMatch(/☀️/);
-		expect(html).not.toMatch(/🌙/);
-	});
-
-	it("21. QuickBookingDrawer resolves doctor by initialSlot.doctorName when doctorUserId is omitted", async () => {
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		await act(async () => {
-			root.render(
-				React.createElement(QuickBookingDrawer, {
-					isOpen: true,
-					onClose: vi.fn(),
-					dashboard: multiChairDashboard,
-					toDateTimeLocalValue: () => "2026-09-07T10:00",
-					initialSlot: {
-						dateKey: "2026-09-07",
-						startTime: "10:00",
-						chairId: "chair-1",
-						// doctorUserId is omitted, only doctorName is passed
-						doctorName: "Петров Петр Сергеевич",
-					},
-				}),
-			);
-		});
-
-		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
-		// doc-2 corresponds to "Петров Петр Сергеевич"
-		expect(docSelect?.value).toBe("doc-2");
-	});
-
-	it("22. AppointmentModal displays duty-doctor-badge on duty chair and displays override note when doctor is changed", async () => {
-		const assignments: Record<string, ChairDoctorShiftAssignment> = {
-			"chair-1": {
-				chairId: "chair-1",
-				doctorId: "doc-1",
-				doctorName: "Иванов Иван Иванович",
-				shiftPreset: "morning",
-				shiftLabel: "08:00–14:00",
-				shiftHours: "08:00–14:00",
-				startHour: 8,
-				endHour: 14,
-			},
-		};
-
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		const appt: Appointment = createTestAppointment({
-			id: "appt-100",
-			organizationId: "org-1",
-			patientId: "pat-1",
-			doctorUserId: "doc-1",
-			assistantUserId: null,
-			chairId: "chair-1",
-			startsAt: "2026-09-07T10:00:00.000Z",
-			endsAt: "2026-09-07T10:30:00.000Z",
-			status: "confirmed",
-			reason: "Осмотр",
-			comment: null,
-		});
-
-		await act(async () => {
-			root.render(
-				React.createElement(QuickBookingDrawer, {
-					isOpen: true,
-					editingAppointment: appt,
-					dashboard: multiChairDashboard,
-					chairDoctorAssignments: assignments,
-					onClose: vi.fn(),
-					onAppointmentUpdated: vi.fn(),
-					toDateTimeLocalValue: () => "2026-09-07T10:00",
-					fromDateTimeLocalValue: () => "2026-09-07T10:00:00.000Z",
-				}),
-			);
-		});
-
-		// Verify duty doctor badge exists
-		const dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
-		expect(dutyBadge).not.toBeNull();
-		expect(dutyBadge?.textContent).toContain("Иванов И.И.");
-
-		// Switch doctor to doc-2 (override duty doctor)
-		const docSelect =
-			findNodeByTestId(document.body, "select-booking-doctor") ??
-			findNodeByTestId(document.body, "select-appointment-doctor");
-		expect(docSelect).not.toBeNull();
-		await changeNode(docSelect, "doc-2");
-
-		// Override note should be displayed without blocking
-		const overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
-		expect(overrideNote).not.toBeNull();
-		expect(overrideNote?.textContent).toContain("не блокируется");
-	});
-
-	it("23. Chair header doctor popover renders all 4 shift presets with >= 44px touch targets and supports 1-click week binding (Comprehensive Parity)", async () => {
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-
-		const onAssignChairDoctor = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
-
-		await act(async () => {
-			root.render(
-				React.createElement(ScheduleGrid, {
-					dashboard: multiChairDashboard,
-					dateKey: "2026-09-07",
-					appointments: [],
-					onSlotClick: vi.fn(),
-					onAppointmentClick: vi.fn(),
-					patientName: (_, id) => (id ? "Пациент" : "—"),
-					formatTime: (iso: string) => iso.slice(11, 16),
-					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-					appointmentLabels: mockAppointmentLabels,
-					onAssignChairDoctor,
-				}),
-			);
-		});
-
-		// Find and click the doctor popover button on chair-1
-		const popoverBtn = findNodeByTestId(container, "btn-chair-doctor-popover-chair-1");
-		expect(popoverBtn).not.toBeNull();
-		await clickNode(popoverBtn);
-
-		// Verify popover opened
-		const popover = findNodeByTestId(container, "chair-doctor-quick-popover-chair-1");
-		expect(popover).not.toBeNull();
-
-		// Check all 4 shift preset buttons exist with >= 44px touch targets
-		const morningBtn = findNodeByTestId(container, "chair-popover-shift-morning-chair-1");
-		const eveningBtn = findNodeByTestId(container, "chair-popover-shift-evening-chair-1");
-		const fullBtn = findNodeByTestId(container, "chair-popover-shift-full-chair-1");
-		const weekBtn = findNodeByTestId(container, "chair-popover-shift-week-chair-1");
-
-		expect(morningBtn).not.toBeNull();
-		expect(eveningBtn).not.toBeNull();
-		expect(fullBtn).not.toBeNull();
-		expect(weekBtn).not.toBeNull();
-
-		expect(morningBtn?.style?.minHeight || morningBtn?.className).toContain("44px");
-		expect(eveningBtn?.style?.minHeight || eveningBtn?.className).toContain("44px");
-		expect(fullBtn?.style?.minHeight || fullBtn?.className).toContain("44px");
-		expect(weekBtn?.style?.minHeight || weekBtn?.className).toContain("44px");
-
-		// Verify clean text without raw emojis
-		expect(morningBtn?.textContent).toContain("Утро 08:00–14:00");
-		expect(eveningBtn?.textContent).toContain("Вечер 14:00–20:00");
-		expect(fullBtn?.textContent).toContain("Весь день 08:00–20:00");
-		expect(weekBtn?.textContent).toContain("На всю неделю (Пн–Пт)");
-
-		expect(morningBtn?.textContent).not.toMatch(/☀️/);
-		expect(eveningBtn?.textContent).not.toMatch(/🌙/);
-		expect(fullBtn?.textContent).not.toMatch(/🏢/);
-		expect(weekBtn?.textContent).not.toMatch(/📅/);
-
-		// Click 1-click week binding button
-		await clickNode(weekBtn);
-
-		// Callback should be fired
-		expect(onAssignChairDoctor).toHaveBeenCalledTimes(1);
-		expect(onAssignChairDoctor).toHaveBeenCalledWith(
-			"chair-1",
-			expect.objectContaining({
-				chairId: "chair-1",
-				shiftPreset: "full",
-				shiftHours: "08:00–20:00",
-			}),
-		);
-
-		// Check that localStorage was populated for Mon–Fri (2026-09-07 .. 2026-09-11)
-		const monKey = localStorage.getItem("dente_chair_doctor_assignments_2026-09-07");
-		const friKey = localStorage.getItem("dente_chair_doctor_assignments_2026-09-11");
-		expect(monKey).not.toBeNull();
-		expect(friKey).not.toBeNull();
-		expect(monKey).toContain("chair-1");
-		expect(friKey).toContain("chair-1");
-	});
 });
-

@@ -32,6 +32,12 @@ export type QuickNotesAndConflictSectionProps = Pick<
   | "setStartsAtLocal"
 >;
 
+export function applyRefusalReasonToComment(comment: string, reasonNameRu: string): string {
+  const tag = `[Отмена: ${reasonNameRu}]`;
+  const clean = comment.replace(/\[Отмена:[^\]]*\]/g, "").trim();
+  return clean ? `${tag} ${clean}` : tag;
+}
+
 export function QuickNotesAndConflictSection({
   status,
   setStatus,
@@ -100,9 +106,7 @@ export function QuickNotesAndConflictSection({
                 variant="secondary"
                 size="sm"
                 onClick={() => {
-                  const tag = `[Отмена: ${refuse.nameRu}]`;
-                  const clean = comment.replace(/\[Отмена:[^\]]*\]/g, "").trim();
-                  setComment(clean ? `${tag} ${clean}` : tag);
+                  setComment(applyRefusalReasonToComment(comment, refuse.nameRu));
                 }}
                 className="active:scale-95"
               >
